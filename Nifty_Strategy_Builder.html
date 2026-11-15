@@ -60,6 +60,13 @@
     .positive { color: var(--green); }
     .negative { color: var(--red); }
     .muted { color: var(--muted); }
+    .rule-controls { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
+    .rule-controls .control input { width: 132px; }
+    .rule-notes { margin: 0; padding: 0 16px 16px 30px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .rule-notes li { margin: 3px 0; }
+    .rule-notes li.positive { color: var(--green); }
+    .rule-notes li.negative { color: var(--red); }
+    .rule-notes li.warning { color: var(--amber); }
     .top-actions { display: flex; align-items: center; gap: 8px; }
     .quiet-btn, .primary-btn { min-height: 36px; padding: 0 12px; }
     .primary-btn { color: white; border-color: var(--blue); background: #456fe0; font-weight: 700; }
@@ -290,6 +297,18 @@
               <tbody id="legsBody"></tbody>
             </table>
           </div>
+        </section>
+
+        <section class="panel" aria-label="Trading-system rule check">
+          <div class="panel-heading"><h2>Rule check</h2><span class="market-label" id="ruleCheckStatus">Enter account size and exit plan</span></div>
+          <div class="rule-controls">
+            <div class="control"><label for="riskPct">Risk per trade (%)</label><input id="riskPct" type="number" min="0.1" max="2" step="0.05" value="0.75"></div>
+            <div class="control"><label for="accountSize">Account size (₹)</label><input id="accountSize" type="number" min="1000" step="1000" value="100000"></div>
+            <div class="control"><label for="targetPct">Target % of max profit</label><input id="targetPct" type="number" min="5" max="100" step="5" value="30"></div>
+            <div class="control"><label for="stopPct">Stop % of max loss</label><input id="stopPct" type="number" min="5" max="100" step="5" value="60"></div>
+            <button class="quiet-btn small-btn" id="checkRulesBtn" type="button">Check rules</button>
+          </div>
+          <ul class="rule-notes" id="ruleNotes"></ul>
         </section>
 
         <aside class="panel right-panel" aria-label="Ready-made strategies">
@@ -896,6 +915,57 @@
           metricMarkup('Breakeven(s)*', be)
         ].join('');
         $('#payoffMetrics').innerHTML = rows;
+      }
+
+      function ruleMoney(value) {
+        if (value === null || value === undefined || !Number.isFinite(value)) return '--';
+        if (value >= 10000000) return '₹' + (value / 10000000).toFixed(2) + ' Cr';
+        if (value >= 100000) return '₹' + (value / 100000).toFixed(2) + ' L';
+        return '₹' + Math.round(value).toLocaleString('en-IN');
+      }
+
+      function renderRules() {
+        const account = Math.max(0, number($('#accountSize').value));
+        const targetPct = Math.min(100, Math.max(5, number($('#targetPct').value)));
+        const stopPct = Math.min(100, Math.max(5, number($('#stopPct').value)));
+        const stats = getPayoffStats();
+        const hasPremium = totalPremium() !== null;
+        const riskPerTradePct = 0.5 + (0.5 * Math.min(100, Math.max(0, number($('#riskPct')?.value || 0.75))) / 100);
+        const maxLoss = stats.maxLoss;
+        const maxLossAbs = maxLoss === null || maxLoss === undefined || !Number.isFinite(maxLoss) ? null : Math.abs(maxLoss);
+        const riskBudget = account * (Math.min(5, Math.max(0.1, number($('#riskPct')?.value || 0.75))) / 100);
+        const riskWithin = maxLossAbs !== null && Number.isFinite(maxLossAbs) && riskBudget > 0 && maxLossAbs <= riskBudget;
+        const daysToExpiry = timeToExpiryYears() === null ? null : timeToExpiryYears() * 365.25;
+        const notes = [];
+        if (!state.legs.length) {
+          notes.push({ text: 'Add at least one strategy leg before running the trading-system check.', tone: 'warning' });
+        } else if (!hasPremium) {
+          notes.push({ text: 'Enter a traded entry price for every leg to compute risk; the system requires defined-risk spreads.', tone: 'warning' });
+        } else if (maxLoss === -Infinity || maxLoss === Infinity) {
+          notes.push({ text: 'This setup does not define a finite maximum loss. The core system requires defined-risk spreads only.', tone: 'warning' });
+        } else if (!riskWithin) {
+          notes.push({ text: `Maximum loss ₹${format(maxLossAbs)}. This exceeds the ₹${ruleMoney(riskBudget)} per-trade budget; reduce lots or move to a smaller strike width.`, tone: 'negative' });
+        } else {
+          notes.push({ text: `Maximum loss ₹${format(maxLossAbs)} is within the per-trade budget of ₹${ruleMoney(riskBudget)}.`, tone: 'positive' });
+        }
+        if (maxLossAbs !== null && Number.isFinite(maxLossAbs) && stats.maxProfit !== Infinity && stats.maxProfit !== null && stats.maxProfit > 0) {
+          const targetLevel = stats.maxProfit * (targetPct / 100);
+          const stopLevel = maxLossAbs * (stopPct / 100);
+          notes.push({ text: `Plan to take profit at ${targetPct}% of max profit (₹${ruleMoney(targetLevel)}) and stop at ${stopPct}% of max loss (₹${ruleMoney(stopLevel)}).`, tone: 'positive' });
+        }
+        if (daysToExpiry === null) {
+          notes.push({ text: 'Could not estimate time to expiry from the current NSE snapshot.', tone: 'warning' });
+        } else if (daysToExpiry < 30 || daysToExpiry > 60) {
+          notes.push({ text: `Estimated ${Math.round(daysToExpiry)} days to expiry; the core system favours 30–60 days.`, tone: 'warning' });
+        } else {
+          notes.push({ text: `Estimated ${Math.round(daysToExpiry)} days to expiry is within the preferred 30–60 day window.`, tone: '' });
+        }
+        if (state.legs.length > 5) {
+          notes.push({ text: `This strategy has ${state.legs.length} legs loaded; keep no more than 3–5 active positions at one time.`, tone: 'warning' });
+        }
+        const notesList = notes.map((note) => `<li class="${note.tone}">${note.text}</li>`).join('');
+        $('#ruleNotes').innerHTML = `<ol>${notesList || '<li>No checks ran yet.</li>'}</ol>`;
+        $('#ruleCheckStatus').textContent = state.legs.length ? 'Risk and exit checks ready' : 'Add strategy legs first';
       }
 
       function renderMoveScenarios() {
@@ -1740,6 +1810,7 @@
       function renderAll() {
         renderLegs();
         renderMetrics();
+        renderRules();
         renderMoveScenarios();
         renderOiMetrics();
         renderStrategyBots();
@@ -2011,6 +2082,10 @@
         });
       });
       $('#lotSize').addEventListener('input', renderAll);
+      $('#accountSize').addEventListener('input', renderRules);
+      $('#targetPct').addEventListener('input', renderRules);
+      $('#stopPct').addEventListener('input', renderRules);
+      $('#checkRulesBtn').addEventListener('click', renderRules);
       $('#calcScenarioBtn').addEventListener('click', () => {
         const spot = number($('#scenarioSpot').value);
         const result = $('#scenarioResult');
@@ -2114,6 +2189,7 @@
       state.paperTrades = readPaperTrades();
       if (activePaperTrade()) state.expiry = activePaperTrade().expiry;
       renderPaperTrade();
+      renderRules();
       const cachedAtStart = readCachedChain();
       if (cachedAtStart) {
         state.chain = cachedAtStart.chain;
