@@ -1,0 +1,209 @@
+
+'use strict';
+
+const http = require('node:http');
+const { readFile } = require('node:fs/promises');
+const path = require('node:path');
+
+const HOST = process.env.HOST || '127.0.0.1';
+const DEFAULT_PORT = 8765;
+const resolvePort = (value) => {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : DEFAULT_PORT;
+};
+const PORT = resolvePort(process.env.PORT);
+const APP_PATH = path.join(__dirname, 'Nifty_Strategy_Builder.html');
+const PORTFOLIO_PATH = path.join(__dirname, 'Nifty_Portfolio.html');
+const NSE_BASE = 'https://www.nseindia.com';
+const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36';
+const expiryCacheTtl = 60_000;
+const chainCacheTtl = 5_000;
+let expiryCache = null;
+let expiryRequest = null;
+const chainCache = new Map();
+const chainRequests = new Map();
+
+async function fetchNseJson(url) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const response = await fetch(url, {
+      headers: {
+        Accept: 'application/json',
+        Referer: `${NSE_BASE}/option-chain`,
+        'User-Agent': USER_AGENT
+      },
+      signal: controller.signal,
+      cache: 'no-store'
+    });
+    if (!response.ok) {
+      throw new Error(`NSE returned HTTP ${response.status}.`);
+    }
+    try {
+      return await response.json();
+    } catch {
+      throw new Error('NSE returned a non-JSON response. Try again later.');
+    }
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function getExpiryDates() {
+  if (expiryCache && expiryCache.expiresAt > Date.now()) {
+    return expiryCache.expiryDates;
+  }
+  if (expiryRequest) {
+    return expiryRequest;
+  }
+
+  expiryRequest = (async () => {
+    const data = await fetchNseJson(`${NSE_BASE}/api/option-chain-contract-info?symbol=NIFTY`);
+    if (!Array.isArray(data.expiryDates) || !data.expiryDates.length) {
+      throw new Error('NSE returned no NIFTY expiry dates.');
+    }
+    expiryCache = { expiryDates: data.expiryDates, expiresAt: Date.now() + expiryCacheTtl };
+    return expiryCache.expiryDates;
+  })();
+  try {
+    return await expiryRequest;
+  } finally {
+    expiryRequest = null;
+  }
+}
+
+async function getOptionChain(expiry) {
+  const cached = chainCache.get(expiry);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
+  if (chainRequests.has(expiry)) {
+    return chainRequests.get(expiry);
+  }
+
+  const request = (async () => {
+    const url = new URL(`${NSE_BASE}/api/option-chain-v3`);
+    url.searchParams.set('type', 'Indices');
+    url.searchParams.set('symbol', 'NIFTY');
+    url.searchParams.set('expiry', expiry);
+    const source = await fetchNseJson(url);
+    const records = source.records;
+    if (!records || !Array.isArray(records.data) || !records.data.length) {
+      throw new Error(`NSE returned no option rows for ${expiry}.`);
+    }
+
+    const rows = records.data.map((row) => ({
+      ...row,
+      expiryDate: row.expiryDates || expiry
+    }));
+    const data = {
+      records: {
+        underlyingValue: Number(records.underlyingValue),
+        timestamp: records.timestamp || '',
+        expiryDates: await getExpiryDates(),
+        selectedExpiry: expiry,
+        data: rows
+      }
+    };
+    chainCache.set(expiry, { data, expiresAt: Date.now() + chainCacheTtl });
+    return data;
+  })();
+  chainRequests.set(expiry, request);
+  try {
+    return await request;
+  } finally {
+    if (chainRequests.get(expiry) === request) {
+      chainRequests.delete(expiry);
+    }
+  }
+}
+
+function sendJson(response, status, data) {
+  response.writeHead(status, {
+    'Cache-Control': 'no-store',
+    'Content-Type': 'application/json; charset=utf-8'
+  });
+  response.end(JSON.stringify(data));
+}
+
+const server = http.createServer(async (request, response) => {
+  const url = new URL(request.url, `http://${HOST}:${PORT}`);
+  if (request.method !== 'GET') {
+    sendJson(response, 405, { error: 'Only GET requests are supported.' });
+    return;
+  }
+
+  if (url.pathname === '/health') {
+    sendJson(response, 200, { status: 'ok' });
+    return;
+  }
+
+  if (url.pathname === '/api/option-chain') {
+    if (url.searchParams.get('symbol') !== 'NIFTY') {
+      sendJson(response, 400, { error: 'Only the NIFTY option chain is supported.' });
+      return;
+    }
+    try {
+      const expiryDates = await getExpiryDates();
+      const requestedExpiry = url.searchParams.get('expiry');
+      const expiry = requestedExpiry || expiryDates[0];
+      if (!expiryDates.includes(expiry)) {
+        sendJson(response, 400, { error: 'The selected expiry is not in the current NSE contract list. Refresh and try again.' });
+        return;
+      }
+      const data = await getOptionChain(expiry);
+      sendJson(response, 200, data);
+    } catch (error) {
+      const message = error.name === 'AbortError'
+        ? 'NSE did not respond within 15 seconds.'
+        : error.message;
+      console.error(`NSE option-chain request failed: ${message}`);
+      sendJson(response, 502, { error: message });
+    }
+    return;
+  }
+
+  if (url.pathname === '/' || url.pathname === '/Nifty_Strategy_Builder.html') {
+    try {
+      const html = await readFile(APP_PATH);
+      response.writeHead(200, {
+        'Cache-Control': 'no-store',
+        'Content-Type': 'text/html; charset=utf-8'
+      });
+      response.end(html);
+    } catch (error) {
+      console.error(`Could not read the strategy builder page: ${error.message}`);
+      sendJson(response, 500, { error: 'Could not load Nifty_Strategy_Builder.html.' });
+    }
+    return;
+  }
+
+  if (url.pathname === '/portfolio' || url.pathname === '/Nifty_Portfolio.html') {
+    try {
+      const html = await readFile(PORTFOLIO_PATH);
+      response.writeHead(200, {
+        'Cache-Control': 'no-store',
+        'Content-Type': 'text/html; charset=utf-8'
+      });
+      response.end(html);
+    } catch (error) {
+      console.error(`Could not read the portfolio page: ${error.message}`);
+      sendJson(response, 500, { error: 'Could not load Nifty_Portfolio.html.' });
+    }
+    return;
+  }
+
+  sendJson(response, 404, { error: 'Not found.' });
+});
+
+server.listen(PORT, HOST, () => {
+  const address = server.address();
+  const listenPort = (address && typeof address === 'object') ? address.port : PORT;
+  console.log(`Nifty Strategy Builder: http://${HOST}:${listenPort}/`);
+  console.log('Close this window to stop the local NSE data bridge.');
+});
+
+server.on('error', (error) => {
+  console.error(`Could not start the local NSE data bridge: ${error.message}`);
+  process.exitCode = 1;
+});

@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11151d">
+  <title>NIFTY Portfolio Workbench</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0e1117;
+      --panel: #151a23;
+      --raised: #1b222e;
+      --border: #2b3442;
+      --text: #e8edf5;
+      --muted: #8c98a9;
+      --blue: #638cff;
+      --green: #39c98a;
+      --red: #ff6b76;
+      --amber: #f4c46a;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--bg); color: var(--text); font: 14px/1.45 Inter, "Segoe UI", Arial, sans-serif; }
+    button, select, input { font: inherit; }
+    button, select, input { color: var(--text); background: var(--raised); border: 1px solid var(--border); border-radius: 7px; }
+    button { min-height: 34px; padding: 0 11px; cursor: pointer; }
+    button:hover { border-color: #53647b; background: #222b38; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    input, select { min-height: 34px; padding: 0 9px; }
+    a { color: inherit; }
+    .app { max-width: 1600px; margin: 0 auto; padding: 18px 22px 30px; }
+    .topbar, .brand, .top-actions, .nav, .market-summary, .panel-heading, .toolbar, .controls, .portfolio-actions { display: flex; align-items: center; }
+    .topbar { justify-content: space-between; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+    .brand { gap: 10px; }
+    .brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: #b6c7ff; background: #1e2d4b; font-weight: 800; }
+    .brand-title { font-size: 15px; font-weight: 750; }
+    .brand-caption, .muted, .market-label, .hint, .footnote { color: var(--muted); }
+    .brand-caption { font-size: 11px; }
+    .nav { gap: 6px; }
+    .nav a { padding: 8px 11px; border-radius: 7px; color: var(--muted); text-decoration: none; }
+    .nav a[aria-current="page"] { color: #c6d3ff; background: #1e2d4b; }
+    .top-actions { gap: 7px; flex-wrap: wrap; }
+    .primary { color: white; border-color: var(--blue); background: #456fe0; font-weight: 700; }
+    .primary:hover { background: #547ef0; }
+    .panel { min-width: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); overflow: hidden; }
+    .market-panel { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 13px 15px; }
+    .control { display: grid; gap: 5px; }
+    .control label { color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; }
+    .control select { min-width: 155px; }
+    .control input { width: 110px; }
+    .market-value { font-size: 14px; font-weight: 750; }
+    .market-label { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+    .market-summary { gap: 22px; margin-left: auto; }
+    .status { flex-basis: 100%; min-height: 17px; color: var(--muted); font-size: 11px; }
+    .status.error { color: var(--amber); }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, .75fr); gap: 14px; align-items: start; }
+    .left, .right { display: grid; gap: 14px; min-width: 0; }
+    .panel-heading { justify-content: space-between; gap: 10px; padding: 13px 15px; border-bottom: 1px solid var(--border); }
+    .panel-heading h1, .panel-heading h2 { margin: 0; font-size: 14px; font-weight: 750; }
+    .panel-heading small { color: var(--muted); font-size: 10px; }
+    .toolbar { flex-wrap: wrap; gap: 8px; padding: 12px; }
+    .toolbar select { min-width: min(320px, 100%); }
+    .toolbar .hint { margin-left: auto; font-size: 10px; }
+    .scroll { overflow-x: auto; padding: 0 8px 8px; }
+    table { width: 100%; min-width: 730px; border-collapse: collapse; }
+    th { padding: 9px 7px; color: var(--muted); background: #121720; font-size: 9px; text-align: left; text-transform: uppercase; letter-spacing: .06em; }
+    td { padding: 6px 5px; border-top: 1px solid #252d39; vertical-align: middle; }
+    td input, td select { width: 100%; min-width: 62px; min-height: 30px; padding: 0 5px; font-size: 11px; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .position-table { table-layout: fixed; }
+    .position-table th:nth-child(1) { width: 11%; }
+    .position-table th:nth-child(2) { width: 9%; }
+    .position-table th:nth-child(3) { width: 9%; }
+    .position-table th:nth-child(4) { width: 15%; }
+    .position-table th:nth-child(5) { width: 13%; }
+    .position-table th:nth-child(6) { width: 12%; }
+    .position-table th:nth-child(7) { width: 16%; }
+    .position-table th:nth-child(8) { width: 5%; }
+    .remove { min-height: 27px; width: 28px; padding: 0; color: var(--muted); }
+    .empty { padding: 28px 12px; color: var(--muted); text-align: center; }
+    .toolbar .danger { color: #ffb1b8; }
+    .summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px; }
+    .metric { min-width: 0; padding: 10px; border: 1px solid #252d39; border-radius: 8px; background: #111720; }
+    .metric-label { color: var(--muted); font-size: 9px; letter-spacing: .05em; text-transform: uppercase; }
+    .metric-value { margin-top: 4px; font-size: 14px; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .positive { color: var(--green); }
+    .negative { color: var(--red); }
+    .amber { color: var(--amber); }
+    .chart-wrap { padding: 10px 12px 12px; }
+    canvas { display: block; width: 100%; height: 250px; }
+    .scenario { padding: 12px; border-top: 1px solid var(--border); }
+    .scenario h3 { margin: 0 0 9px; font-size: 12px; }
+    .controls { gap: 8px; flex-wrap: wrap; }
+    .controls .control { flex: 1 1 120px; }
+    .controls input { width: 100%; }
+    .scenario-result { min-width: 120px; }
+    .portfolio-actions { gap: 7px; flex-wrap: wrap; padding: 0 12px 12px; }
+    .portfolio-actions select, .portfolio-actions input { min-width: 0; flex: 1 1 140px; }
+    .saved-status { min-height: 15px; padding: 0 12px 10px; font-size: 10px; color: var(--muted); }
+    .footnote { margin: 12px 2px 0; font-size: 10px; }
+    .toast { position: fixed; right: 18px; bottom: 18px; z-index: 4; max-width: min(420px, calc(100vw - 36px)); padding: 11px 14px; border: 1px solid var(--border); border-radius: 8px; background: #202a38; box-shadow: 0 10px 30px #0006; }
+    .toast[hidden] { display: none; }
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } .right { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+    @media (max-width: 650px) {
+      .app { padding: 12px 10px 22px; }
+      .topbar { align-items: flex-start; }
+      .market-summary { order: 4; flex-basis: 100%; justify-content: space-between; margin-left: 0; }
+      .market-panel .control { flex: 1 1 130px; }
+      .market-panel .control select, .market-panel .control input { width: 100%; min-width: 0; }
+      .right { grid-template-columns: 1fr; }
+      .toolbar .hint { flex-basis: 100%; margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">N</div>
+        <div><div class="brand-title">NIFTY Portfolio Workbench</div><div class="brand-caption">Combine positions and inspect portfolio-level expiry risk</div></div>
+      </div>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="/">Strategy builder</a>
+        <a href="/portfolio" aria-current="page">Portfolio</a>
+      </nav>
+      <div class="top-actions">
+        <button id="refreshBtn" type="button">Refresh chain</button>
+        <button id="exportBtn" type="button">Export CSV</button>
+      </div>
+    </header>
+
+    <section class="panel market-panel" aria-label="Portfolio market settings">
+      <div class="control">
+        <label for="underlying">Underlying</label>
+        <select id="underlying" aria-label="Underlying"><option value="NIFTY">NIFTY 50</option></select>
+      </div>
+      <div class="control">
+        <label for="expirySelect">Shared expiry</label>
+        <select id="expirySelect" aria-label="Shared option expiry"><option value="">Loading expiries...</option></select>
+      </div>
+      <div class="control">
+        <label for="lotSize">Lot size (units)</label>
+        <input id="lotSize" type="number" min="1" step="1" value="65" inputmode="numeric">
+      </div>
+      <div class="market-summary">
+        <div><div class="market-label">NIFTY spot</div><div class="market-value" id="spotValue">--</div></div>
+        <div><div class="market-label">NSE timestamp</div><div class="market-value" id="marketTime">--</div></div>
+      </div>
+      <div id="status" class="status" role="status" aria-live="polite">Loading NIFTY option-chain data...</div>
+    </section>
+
+    <div class="layout">
+      <div class="left">
+        <section class="panel" aria-label="Portfolio positions">
+          <div class="panel-heading">
+            <h1>Portfolio positions</h1>
+            <small id="positionCount">0 legs</small>
+          </div>
+          <div class="toolbar">
+            <label class="control" for="templateSelect"><span class="market-label">Add strategy</span>
+              <select id="templateSelect">
+                <option value="">Choose a NIFTY template...</option>
+                <option value="long-call">Long call</option>
+                <option value="long-put">Long put</option>
+                <option value="bull-call">Bull call spread</option>
+                <option value="bear-put">Bear put spread</option>
+                <option value="bull-put">Bull put spread</option>
+                <option value="bear-call">Bear call spread</option>
+                <option value="long-straddle">Long straddle</option>
+                <option value="short-straddle">Short straddle</option>
+                <option value="iron-condor">Iron condor</option>
+              </select>
+            </label>
+            <button id="addTemplateBtn" class="primary" type="button">Add template</button>
+            <button id="addCallBtn" type="button">+ Call</button>
+            <button id="addPutBtn" type="button">+ Put</button>
+            <button id="clearBtn" class="danger" type="button">Clear all</button>
+            <span class="hint">Each row is one option leg. All legs use the shared expiry.</span>
+          </div>
+          <div class="scroll">
+            <table class="position-table">
+              <thead><tr>
+                <th>Side</th><th>Lots</th><th>Type</th><th class="num">Strike</th><th class="num">Entry price</th><th class="num">NSE LTP</th><th class="num">Live P&amp;L</th><th></th>
+              </tr></thead>
+              <tbody id="positionsBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" aria-label="Combined expiry payoff">
+          <div class="panel-heading"><h2>Combined expiry payoff</h2><small id="payoffExpiry">Shared expiry</small></div>
+          <div class="chart-wrap"><canvas id="payoffChart" aria-label="Combined portfolio profit or loss at expiry against NIFTY level"></canvas></div>
+          <div class="scenario">
+            <h3>What-if expiry scenario</h3>
+            <div class="controls">
+              <div class="control"><label for="scenarioSpot">NIFTY at expiry</label><input id="scenarioSpot" type="number" min="0" step="50" placeholder="Index level"></div>
+              <button id="calculateScenarioBtn" class="primary" type="button">Calculate</button>
+              <div class="metric scenario-result"><div class="metric-label">Estimated portfolio P&amp;L</div><div id="scenarioResult" class="metric-value">--</div></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="right">
+        <section class="panel" aria-label="Portfolio risk summary">
+          <div class="panel-heading"><h2>Portfolio risk summary</h2><small>Expiry intrinsic value</small></div>
+          <div class="summary-grid" id="summaryMetrics"></div>
+          <p class="footnote" style="padding:0 12px 12px;margin:0">Calculated from entered premiums and the selected lot size. Unlimited tail risk is shown explicitly. Fees, slippage, early exercise, and margin are excluded.</p>
+        </section>
+
+        <section class="panel" aria-label="Saved portfolios">
+          <div class="panel-heading"><h2>Saved portfolios</h2><small>This browser only</small></div>
+          <div class="toolbar">
+            <label class="control" for="portfolioName"><span class="market-label">Portfolio name</span><input id="portfolioName" type="text" maxlength="60" placeholder="e.g. Weekly hedge"></label>
+            <button id="savePortfolioBtn" class="primary" type="button">Save</button>
+          </div>
+          <div class="portfolio-actions">
+            <select id="savedPortfolios" aria-label="Saved portfolios"><option value="">No saved portfolios</option></select>
+            <button id="loadPortfolioBtn" type="button">Load</button>
+            <button id="deletePortfolioBtn" type="button">Delete</button>
+          </div>
+          <div id="savedStatus" class="saved-status" role="status" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+    <p class="footnote">NSE data can be delayed or unavailable outside market hours. A portfolio is a calculation and paper review tool only; this page does not place orders or provide investment advice. Saved portfolios remain in this browser.</p>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    (() => {
+      'use strict';
+      const $ = (selector) => document.querySelector(selector);
+      const storageKey = 'nifty-saved-portfolios-v1';
+      const state = { positions: [], chain: null, expiry: '', requestId: 0 };
+      const templates = {
+        'long-call': [['BUY', 'CE', 0, 1]],
+        'long-put': [['BUY', 'PE', 0, 1]],
+        'bull-call': [['BUY', 'CE', 0, 1], ['SELL', 'CE', 200, 1]],
+        'bear-put': [['BUY', 'PE', 0, 1], ['SELL', 'PE', -200, 1]],
+        'bull-put': [['SELL', 'PE', -200, 1], ['BUY', 'PE', -400, 1]],
+        'bear-call': [['SELL', 'CE', 200, 1], ['BUY', 'CE', 400, 1]],
+        'long-straddle': [['BUY', 'CE', 0, 1], ['BUY', 'PE', 0, 1]],
+        'short-straddle': [['SELL', 'CE', 0, 1], ['SELL', 'PE', 0, 1]],
+        'iron-condor': [['BUY', 'PE', -400, 1], ['SELL', 'PE', -200, 1], ['SELL', 'CE', 200, 1], ['BUY', 'CE', 400, 1]]
+      };
+      const number = (value) => {
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : null;
+      };
+      const spot = () => number(state.chain?.records?.underlyingValue) || 0;
+      const lotSize = () => {
+        const value = Number($('#lotSize').value);
+        return Number.isInteger(value) && value > 0 ? value : null;
+      };
+      const anchorStrike = () => {
+        const liveStrikes = strikes();
+        const target = spot() || 24000;
+        if (liveStrikes.length) return liveStrikes.reduce((best, value) => Math.abs(value - target) < Math.abs(best - target) ? value : best);
+        return Math.round(target / 50) * 50;
+      };
+      const strikes = () => Array.from(new Set((state.chain?.records?.data || [])
+        .filter((row) => row.expiryDate === state.expiry && Number.isFinite(Number(row.strikePrice)))
+        .map((row) => Number(row.strikePrice)))).sort((a, b) => a - b);
+      const quoteFor = (position) => {
+        const row = (state.chain?.records?.data || []).find((item) =>
+          item.expiryDate === state.expiry && Number(item.strikePrice) === Number(position.strike));
+        const value = Number(row?.[position.type]?.lastPrice);
+        return Number.isFinite(value) && value > 0 ? value : null;
+      };
+      const validEntry = (position) => Number.isFinite(Number(position.entryPrice))
+        && position.entryPrice !== null && Number(position.entryPrice) >= 0;
+      const units = (position) => Number(position.lots) * (lotSize() || 0);
+      const fmt = (value, digits = 2) => Number.isFinite(value)
+        ? value.toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+        : '--';
+      const signed = (value) => `${value > 0 ? '+' : ''}${fmt(value)}`;
+      const toast = (message) => {
+        const element = $('#toast');
+        element.textContent = message;
+        element.hidden = false;
+        clearTimeout(toast.timer);
+        toast.timer = setTimeout(() => { element.hidden = true; }, 3500);
+      };
+      const newPosition = (side, type, strike, lots = 1, entryPrice = null) => ({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        side, type, strike: Number(strike), lots: Number(lots), entryPrice
+      });
+
+      function legPnlAt(position, expirySpot) {
+        if (!validEntry(position) || !lotSize()) return null;
+        const intrinsic = position.type === 'CE'
+          ? Math.max(expirySpot - Number(position.strike), 0)
+          : Math.max(Number(position.strike) - expirySpot, 0);
+        const direction = position.side === 'BUY' ? 1 : -1;
+        return (intrinsic - Number(position.entryPrice)) * direction * units(position);
+      }
+
+      function portfolioPnlAt(expirySpot) {
+        if (!state.positions.length || state.positions.some((position) => !validEntry(position)) || !lotSize()) return null;
+        return state.positions.reduce((total, position) => total + legPnlAt(position, expirySpot), 0);
+      }
+
+      function portfolioStats() {
+        if (!state.positions.length || state.positions.some((position) => !validEntry(position)) || !lotSize()) {
+          return { maxProfit: null, maxLoss: null, breakevens: [] };
+        }
+        const points = Array.from(new Set([0, ...state.positions.map((position) => Number(position.strike))]))
+          .filter((value) => value >= 0).sort((a, b) => a - b);
+        const outcomes = points.map((value) => ({ spot: value, pnl: portfolioPnlAt(value) }));
+        const callSlope = state.positions.reduce((total, position) => position.type === 'CE'
+          ? total + (position.side === 'BUY' ? 1 : -1) * units(position)
+          : total, 0);
+        let min = Math.min(...outcomes.map((item) => item.pnl));
+        let max = Math.max(...outcomes.map((item) => item.pnl));
+        const breakevens = [];
+        outcomes.forEach((point, index) => {
+          if (Math.abs(point.pnl) < 0.005) breakevens.push(point.spot);
+          if (index === 0) return;
+          const previous = outcomes[index - 1];
+          if ((point.pnl < 0 && previous.pnl > 0) || (point.pnl > 0 && previous.pnl < 0)) {
+            breakevens.push(previous.spot - previous.pnl * (point.spot - previous.spot) / (point.pnl - previous.pnl));
+          }
+        });
+        const last = outcomes[outcomes.length - 1];
+        if (Math.abs(callSlope) > 1e-8) {
+          if (callSlope > 0) max = Infinity;
+          else min = -Infinity;
+          if (Math.abs(last.pnl) > 0.005) {
+            const crossing = last.spot - last.pnl / callSlope;
+            if (crossing > last.spot) breakevens.push(crossing);
+          }
+        }
+        return {
+          maxProfit: max,
+          maxLoss: min,
+          breakevens: Array.from(new Set(breakevens.map((value) => Math.round(value * 100) / 100))).sort((a, b) => a - b)
+        };
+      }
+
+      function metric(label, value, tone = '') {
+        return `<div class="metric"><div class="metric-label">${label}</div><div class="metric-value ${tone}">${value}</div></div>`;
+      }
+
+      function renderRows() {
+        const body = $('#positionsBody');
+        $('#positionCount').textContent = `${state.positions.length} ${state.positions.length === 1 ? 'leg' : 'legs'}`;
+        if (!state.positions.length) {
+          body.innerHTML = '<tr><td class="empty" colspan="8">No positions yet. Add a call, put, or strategy template.</td></tr>';
+          return;
+        }
+        body.innerHTML = state.positions.map((position, index) => {
+          const ltp = quoteFor(position);
+          const livePnl = ltp !== null && validEntry(position) && lotSize()
+            ? (ltp - Number(position.entryPrice)) * (position.side === 'BUY' ? 1 : -1) * units(position)
+            : null;
+          const tone = livePnl === null ? '' : livePnl >= 0 ? 'positive' : 'negative';
+          return `<tr data-index="${index}">
+            <td><select class="side" aria-label="Position ${index + 1} side"><option ${position.side === 'BUY' ? 'selected' : ''}>BUY</option><option ${position.side === 'SELL' ? 'selected' : ''}>SELL</option></select></td>
+            <td><input class="lots" aria-label="Position ${index + 1} lots" type="number" min="1" step="1" value="${position.lots}"></td>
+            <td><select class="type" aria-label="Position ${index + 1} option type"><option ${position.type === 'CE' ? 'selected' : ''}>CE</option><option ${position.type === 'PE' ? 'selected' : ''}>PE</option></select></td>
+            <td><input class="strike" aria-label="Position ${index + 1} strike" type="number" min="0" step="50" value="${position.strike}"></td>
+            <td><input class="entry" aria-label="Position ${index + 1} entry price" type="number" min="0" step="0.05" value="${validEntry(position) ? position.entryPrice : ''}" placeholder="required"></td>
+            <td class="num ${ltp === null ? 'muted' : ''}">${ltp === null ? '--' : fmt(ltp)}</td>
+            <td class="num ${tone}">${livePnl === null ? '--' : signed(livePnl)}</td>
+            <td><button class="remove" type="button" aria-label="Remove position ${index + 1}">×</button></td>
+          </tr>`;
+        }).join('');
+      }
+
+      function renderSummary() {
+        const premium = state.positions.length && state.positions.every(validEntry) && lotSize()
+          ? state.positions.reduce((total, position) => total
+            + Number(position.entryPrice) * units(position) * (position.side === 'SELL' ? 1 : -1), 0)
+          : null;
+        const livePnl = state.positions.length && state.positions.every((position) => quoteFor(position) !== null && validEntry(position)) && lotSize()
+          ? state.positions.reduce((total, position) => total
+            + (quoteFor(position) - Number(position.entryPrice)) * (position.side === 'BUY' ? 1 : -1) * units(position), 0)
+          : null;
+        const stats = portfolioStats();
+        const breakevens = stats.breakevens.length ? stats.breakevens.map((value) => fmt(value, 0)).join(' / ') : '--';
+        const maxProfit = stats.maxProfit === Infinity ? 'Unlimited' : stats.maxProfit === null ? '--' : fmt(stats.maxProfit);
+        const maxLoss = stats.maxLoss === -Infinity ? 'Unlimited'
+          : stats.maxLoss === null ? '--'
+            : stats.maxLoss >= 0 ? 'None' : fmt(Math.abs(stats.maxLoss));
+        $('#summaryMetrics').innerHTML = [
+          metric('Net credit / (debit)', premium === null ? '--' : signed(premium), premium === null ? '' : premium >= 0 ? 'positive' : 'negative'),
+          metric('Open P&L at NSE LTP', livePnl === null ? '--' : signed(livePnl), livePnl === null ? '' : livePnl >= 0 ? 'positive' : 'negative'),
+          metric('Max expiry profit', maxProfit, 'positive'),
+          metric('Max expiry loss', maxLoss, 'negative'),
+          metric('Expiry breakeven(s)', breakevens),
+          metric('Open positions', String(state.positions.length))
+        ].join('');
+        $('#payoffExpiry').textContent = state.expiry || 'Shared expiry';
+      }
+
+      function drawChart() {
+        const canvas = $('#payoffChart');
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width) return;
+        const ratio = window.devicePixelRatio || 1;
+        canvas.width = Math.round(rect.width * ratio);
+        canvas.height = Math.round(rect.height * ratio);
+        const ctx = canvas.getContext('2d');
+        ctx.scale(ratio, ratio);
+        const width = rect.width;
+        const height = rect.height;
+        ctx.clearRect(0, 0, width, height);
+        if (!state.positions.length || state.positions.some((position) => !validEntry(position)) || !lotSize()) {
+          ctx.fillStyle = '#8c98a9';
+          ctx.font = '12px Segoe UI, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Add positions and enter premium values to plot expiry payoff', width / 2, height / 2);
+          return;
+        }
+        const anchor = spot() || anchorStrike();
+        const allStrikes = state.positions.map((position) => Number(position.strike));
+        const minX = Math.max(0, Math.min(anchor - 1000, ...allStrikes) - 200);
+        const maxX = Math.max(anchor + 1000, ...allStrikes) + 200;
+        const points = Array.from({ length: 121 }, (_, index) => {
+          const x = minX + (maxX - minX) * index / 120;
+          return { x, y: portfolioPnlAt(x) };
+        });
+        const minY = Math.min(0, ...points.map((point) => point.y));
+        const maxY = Math.max(0, ...points.map((point) => point.y));
+        const pad = { left: 58, right: 12, top: 12, bottom: 26 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+        const spread = Math.max(maxY - minY, 1);
+        const yMin = minY - spread * .08;
+        const yMax = maxY + spread * .08;
+        const px = (value) => pad.left + (value - minX) / (maxX - minX) * plotW;
+        const py = (value) => pad.top + (yMax - value) / (yMax - yMin) * plotH;
+        ctx.strokeStyle = '#252d39';
+        ctx.lineWidth = 1;
+        for (let index = 0; index <= 4; index += 1) {
+          const y = pad.top + plotH * index / 4;
+          ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(width - pad.right, y); ctx.stroke();
+        }
+        ctx.strokeStyle = '#758196';
+        ctx.beginPath(); ctx.moveTo(pad.left, py(0)); ctx.lineTo(width - pad.right, py(0)); ctx.stroke();
+        ctx.strokeStyle = '#7194ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        points.forEach((point, index) => {
+          if (index === 0) ctx.moveTo(px(point.x), py(point.y));
+          else ctx.lineTo(px(point.x), py(point.y));
+        });
+        ctx.stroke();
+        ctx.fillStyle = '#8c98a9';
+        ctx.font = '10px Segoe UI, sans-serif';
+        ctx.textAlign = 'right';
+        for (let index = 0; index <= 4; index += 1) {
+          const value = yMax - (yMax - yMin) * index / 4;
+          ctx.fillText(fmt(value, 0), pad.left - 7, pad.top + plotH * index / 4 + 3);
+        }
+        ctx.textAlign = 'center';
+        ctx.fillText(fmt(minX, 0), pad.left, height - 7);
+        ctx.fillText(fmt(maxX, 0), width - pad.right, height - 7);
+        ctx.textAlign = 'left';
+        ctx.fillText('NIFTY at expiry', pad.left + 4, height - 7);
+      }
+
+      function renderAll() {
+        renderRows();
+        renderSummary();
+        drawChart();
+      }
+
+      function setStatus(message, isError = false) {
+        const status = $('#status');
+        status.textContent = message;
+        status.classList.toggle('error', isError);
+      }
+
+      function setExpiryOptions(expiries, selected) {
+        const select = $('#expirySelect');
+        const valid = Array.from(new Set(expiries.filter((expiry) => typeof expiry === 'string' && expiry.trim())));
+        select.replaceChildren();
+        valid.forEach((expiry) => select.append(new Option(expiry, expiry)));
+        state.expiry = valid.includes(selected) ? selected : valid[0] || '';
+        select.value = state.expiry;
+      }
+
+      async function refreshChain() {
+        const requestId = ++state.requestId;
+        const button = $('#refreshBtn');
+        button.disabled = true;
+        setStatus(`Refreshing NIFTY option chain${state.expiry ? ` for ${state.expiry}` : ''}...`);
+        try {
+          const query = new URLSearchParams({ symbol: 'NIFTY' });
+          if (state.expiry) query.set('expiry', state.expiry);
+          const response = await fetch(`/api/option-chain?${query}`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+          const payload = await response.json().catch(() => null);
+          if (!response.ok) throw new Error(payload?.error || `Option-chain service returned HTTP ${response.status}.`);
+          if (!payload?.records || !Array.isArray(payload.records.expiryDates) || !Array.isArray(payload.records.data)) {
+            throw new Error('The option-chain response is missing required data.');
+          }
+          if (requestId !== state.requestId) return;
+          state.chain = payload;
+          state.expiry = payload.records.selectedExpiry || state.expiry;
+          setExpiryOptions(payload.records.expiryDates, state.expiry);
+          $('#spotValue').textContent = fmt(spot());
+          $('#marketTime').textContent = payload.records.timestamp || 'Unavailable';
+          setStatus(`NSE data loaded · ${strikes().length} strikes for ${state.expiry}.`);
+          renderAll();
+        } catch (error) {
+          if (requestId !== state.requestId) return;
+          setStatus(`Live NSE sync failed. You can still build a manual portfolio. (${error.message})`, true);
+        } finally {
+          if (requestId === state.requestId) button.disabled = false;
+        }
+      }
+
+      function addOne(side, type, offset = 0, qty = 1) {
+        const strike = anchorStrike() + offset;
+        const available = strikes();
+        const selected = available.length
+          ? available.reduce((best, value) => Math.abs(value - strike) < Math.abs(best - strike) ? value : best)
+          : strike;
+        state.positions.push(newPosition(side, type, selected, qty));
+        renderAll();
+      }
+
+      function addTemplate() {
+        const key = $('#templateSelect').value;
+        if (!key || !templates[key]) {
+          toast('Choose a strategy template first.');
+          return;
+        }
+        const anchor = anchorStrike();
+        templates[key].forEach(([side, type, offset, qty]) => {
+          const target = anchor + offset;
+          const available = strikes();
+          const strike = available.length
+            ? available.reduce((best, value) => Math.abs(value - target) < Math.abs(best - target) ? value : best)
+            : target;
+          state.positions.push(newPosition(side, type, strike, qty));
+        });
+        $('#templateSelect').value = '';
+        renderAll();
+        toast('Strategy legs added to the portfolio.');
+      }
+
+      function exportCsv() {
+        if (!state.positions.length) {
+          toast('Add at least one position before exporting.');
+          return;
+        }
+        const header = ['Underlying', 'Expiry', 'Side', 'Lots', 'Option Type', 'Strike', 'Entry Price', 'NSE LTP', 'Live P&L'];
+        const rows = state.positions.map((position) => {
+          const ltp = quoteFor(position);
+          const pnl = ltp !== null && validEntry(position) && lotSize()
+            ? (ltp - Number(position.entryPrice)) * (position.side === 'BUY' ? 1 : -1) * units(position)
+            : '';
+          return ['NIFTY', state.expiry, position.side, position.lots, position.type, position.strike,
+            validEntry(position) ? Number(position.entryPrice).toFixed(2) : '', ltp ?? '', pnl === '' ? '' : pnl.toFixed(2)];
+        });
+        const csv = [header, ...rows].map((row) => row.map((cell) =>
+          `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\r\n');
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        link.download = `nifty-portfolio-${state.expiry || 'manual'}.csv`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+      }
+
+      function readPortfolios() {
+        try {
+          const data = JSON.parse(localStorage.getItem(storageKey) || '[]');
+          return Array.isArray(data) ? data.filter((item) => item && typeof item.name === 'string' && Array.isArray(item.positions)) : [];
+        } catch (error) {
+          console.error('Could not read saved portfolios:', error);
+          $('#savedStatus').textContent = 'Saved portfolios could not be read from browser storage.';
+          return [];
+        }
+      }
+
+      function writePortfolios(portfolios) {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(portfolios));
+          return true;
+        } catch (error) {
+          console.error('Could not save portfolios:', error);
+          $('#savedStatus').textContent = 'Portfolio could not be saved in this browser.';
+          return false;
+        }
+      }
+
+      function renderSavedPortfolios(selectName = '') {
+        const select = $('#savedPortfolios');
+        const portfolios = readPortfolios();
+        select.replaceChildren();
+        if (!portfolios.length) {
+          select.append(new Option('No saved portfolios', ''));
+          select.disabled = true;
+        } else {
+          select.append(new Option('Select a portfolio...', ''));
+          portfolios.forEach((item) => select.append(new Option(item.name, item.name)));
+          select.disabled = false;
+          select.value = portfolios.some((item) => item.name === selectName) ? selectName : '';
+        }
+        $('#loadPortfolioBtn').disabled = portfolios.length === 0;
+        $('#deletePortfolioBtn').disabled = portfolios.length === 0;
+      }
+
+      function savePortfolio() {
+        const name = $('#portfolioName').value.trim();
+        if (!name) {
+          toast('Enter a portfolio name before saving.');
+          $('#portfolioName').focus();
+          return;
+        }
+        const saved = readPortfolios();
+        const item = {
+          name,
+          savedAt: new Date().toISOString(),
+          expiry: state.expiry,
+          lotSize: lotSize() || 65,
+          positions: state.positions.map(({ id, side, type, strike, lots, entryPrice }) => ({
+            id, side, type, strike: Number(strike), lots: Number(lots), entryPrice: validEntry({ entryPrice }) ? Number(entryPrice) : null
+          }))
+        };
+        const match = saved.findIndex((entry) => entry.name.toLowerCase() === name.toLowerCase());
+        if (match >= 0) saved[match] = item;
+        else saved.unshift(item);
+        if (!writePortfolios(saved.slice(0, 50))) return;
+        renderSavedPortfolios(name);
+        $('#savedStatus').textContent = `Saved "${name}" on this browser.`;
+      }
+
+      function loadPortfolio() {
+        const name = $('#savedPortfolios').value;
+        const item = readPortfolios().find((entry) => entry.name === name);
+        if (!item) {
+          toast('Select a saved portfolio to load.');
+          return;
+        }
+        state.positions = item.positions.filter((position) =>
+          ['BUY', 'SELL'].includes(position.side) && ['CE', 'PE'].includes(position.type)
+          && Number.isFinite(Number(position.strike)) && Number(position.strike) >= 0
+          && Number.isInteger(Number(position.lots)) && Number(position.lots) > 0)
+          .map((position) => newPosition(position.side, position.type, Number(position.strike),
+            Number(position.lots), position.entryPrice === null ? null : Number(position.entryPrice)));
+        $('#lotSize').value = String(Number.isInteger(Number(item.lotSize)) && Number(item.lotSize) > 0 ? Number(item.lotSize) : 65);
+        $('#portfolioName').value = item.name;
+        if (item.expiry) {
+          state.expiry = item.expiry;
+          $('#expirySelect').value = item.expiry;
+        }
+        $('#savedStatus').textContent = `Loaded "${item.name}".`;
+        renderAll();
+        refreshChain();
+      }
+
+      function deletePortfolio() {
+        const name = $('#savedPortfolios').value;
+        if (!name) {
+          toast('Select a saved portfolio to delete.');
+          return;
+        }
+        if (!window.confirm(`Delete "${name}" from this browser?`)) return;
+        if (!writePortfolios(readPortfolios().filter((item) => item.name !== name))) return;
+        renderSavedPortfolios();
+        $('#savedStatus').textContent = `Deleted "${name}".`;
+      }
+
+      $('#addCallBtn').addEventListener('click', () => addOne('BUY', 'CE'));
+      $('#addPutBtn').addEventListener('click', () => addOne('BUY', 'PE'));
+      $('#addTemplateBtn').addEventListener('click', addTemplate);
+      $('#clearBtn').addEventListener('click', () => {
+        if (!state.positions.length) return;
+        if (!window.confirm('Remove every position from the current portfolio?')) return;
+        state.positions = [];
+        renderAll();
+      });
+      $('#refreshBtn').addEventListener('click', refreshChain);
+      $('#exportBtn').addEventListener('click', exportCsv);
+      $('#expirySelect').addEventListener('change', () => {
+        state.expiry = $('#expirySelect').value;
+        refreshChain();
+      });
+      $('#lotSize').addEventListener('change', () => {
+        if (!lotSize()) {
+          toast('Lot size must be a positive whole number.');
+          $('#lotSize').value = '65';
+        }
+        renderAll();
+      });
+      $('#positionsBody').addEventListener('change', (event) => {
+        const row = event.target.closest('tr[data-index]');
+        if (!row) return;
+        const position = state.positions[Number(row.dataset.index)];
+        if (!position) return;
+        if (event.target.classList.contains('side')) position.side = event.target.value;
+        if (event.target.classList.contains('type')) position.type = event.target.value;
+        if (event.target.classList.contains('strike')) {
+          position.strike = Math.max(0, Number(event.target.value) || 0);
+          event.target.value = String(position.strike);
+        }
+        if (event.target.classList.contains('lots')) {
+          const value = Number(event.target.value);
+          if (!Number.isInteger(value) || value < 1) {
+            toast('Position lots must be a positive whole number.');
+            position.lots = 1;
+          } else position.lots = value;
+        }
+        if (event.target.classList.contains('entry')) {
+          const value = event.target.value === '' ? null : Number(event.target.value);
+          if (value !== null && (!Number.isFinite(value) || value < 0)) {
+            toast('Entry price must be zero or greater.');
+            position.entryPrice = null;
+          } else position.entryPrice = value;
+        }
+        renderAll();
+      });
+      $('#positionsBody').addEventListener('click', (event) => {
+        const button = event.target.closest('.remove');
+        const row = button?.closest('tr[data-index]');
+        if (!row) return;
+        state.positions.splice(Number(row.dataset.index), 1);
+        renderAll();
+      });
+      $('#calculateScenarioBtn').addEventListener('click', () => {
+        const value = Number($('#scenarioSpot').value);
+        if (!Number.isFinite(value) || value <= 0) {
+          toast('Enter a valid NIFTY expiry level.');
+          return;
+        }
+        const pnl = portfolioPnlAt(value);
+        if (pnl === null) {
+          $('#scenarioResult').textContent = 'Enter all premiums';
+          $('#scenarioResult').className = 'metric-value amber';
+          return;
+        }
+        $('#scenarioResult').textContent = signed(pnl);
+        $('#scenarioResult').className = `metric-value ${pnl >= 0 ? 'positive' : 'negative'}`;
+      });
+      $('#savePortfolioBtn').addEventListener('click', savePortfolio);
+      $('#loadPortfolioBtn').addEventListener('click', loadPortfolio);
+      $('#deletePortfolioBtn').addEventListener('click', deletePortfolio);
+      $('#savedPortfolios').addEventListener('change', () => {
+        $('#portfolioName').value = $('#savedPortfolios').value;
+      });
+      window.addEventListener('resize', drawChart);
+      renderSavedPortfolios();
+      renderAll();
+      refreshChain();
+    })();
+  </script>
+</body>
+</html>
