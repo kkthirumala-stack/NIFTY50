@@ -1,0 +1,2143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11151d">
+  <title>Nifty Strategy Builder</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0e1117;
+      --panel: #151a23;
+      --panel-raised: #1b222e;
+      --panel-hover: #222b38;
+      --border: #2b3442;
+      --text: #e8edf5;
+      --muted: #8c98a9;
+      --blue: #638cff;
+      --blue-soft: #1e2d4b;
+      --green: #39c98a;
+      --green-soft: #173a30;
+      --red: #ff6b76;
+      --red-soft: #48252c;
+      --amber: #f4c46a;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.45 Inter, "Segoe UI", Arial, sans-serif;
+    }
+    button, select, input { font: inherit; }
+    button, select {
+      color: var(--text);
+      background: var(--panel-raised);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+    button { cursor: pointer; }
+    button:hover { border-color: #53647b; background: var(--panel-hover); }
+    button:focus-visible, select:focus-visible, input:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+    .app { max-width: 1600px; margin: 0 auto; padding: 18px 22px 32px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 16px; }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-mark {
+      display: grid; place-items: center; width: 36px; height: 36px;
+      border-radius: 10px; background: var(--blue-soft); color: #a9bdff; font-weight: 800;
+    }
+    .brand-title { font-size: 16px; font-weight: 750; letter-spacing: .1px; }
+    .brand-caption { color: var(--muted); font-size: 12px; }
+    .market-strip { display: flex; align-items: center; gap: 24px; }
+    .market-value { font-weight: 750; font-size: 15px; }
+    .market-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+    .positive { color: var(--green); }
+    .negative { color: var(--red); }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .quiet-btn, .primary-btn { min-height: 36px; padding: 0 12px; }
+    .primary-btn { color: white; border-color: var(--blue); background: #456fe0; font-weight: 700; }
+    .primary-btn:hover { background: #547ef0; }
+    .market-panel {
+      display: flex; flex-wrap: wrap; align-items: end; gap: 12px;
+      padding: 13px 15px; margin-bottom: 14px;
+      border: 1px solid var(--border); border-radius: 10px; background: var(--panel);
+    }
+    .control { display: grid; gap: 5px; }
+    .control label { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .045em; text-transform: uppercase; }
+    .control select, .control input { min-height: 34px; padding: 0 10px; min-width: 150px; }
+    .control input {
+      width: 100px; color: var(--text); background: var(--panel-raised);
+      border: 1px solid var(--border); border-radius: 7px;
+    }
+    .market-or { align-self: center; padding: 0 2px; color: var(--muted); font-size: 12px; }
+    .market-spacer { flex: 1; }
+    .sync-status { color: var(--muted); font-size: 12px; min-height: 17px; }
+    .sync-status.error { color: var(--amber); }
+    .layout { display: grid; grid-template-columns: minmax(470px, 1fr) minmax(0, 1.55fr); gap: 14px; align-items: start; }
+    .left-column { display: grid; gap: 14px; min-width: 0; }
+    .analysis-panel { min-width: 0; }
+    .panel { border: 1px solid var(--border); background: var(--panel); border-radius: 10px; overflow: hidden; }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+    .panel-heading h2 { margin: 0; font-size: 14px; font-weight: 750; }
+    .heading-actions { display: flex; gap: 7px; }
+    .small-btn { min-height: 30px; padding: 0 10px; font-size: 12px; }
+    .editor-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 12px; }
+    .hint { margin-left: auto; color: var(--muted); font-size: 11px; }
+    .table-scroll { overflow-x: auto; padding: 0 8px; }
+    table { width: 100%; border-collapse: collapse; min-width: 650px; }
+    .legs-table { min-width: 0; table-layout: fixed; }
+    .legs-table th, .legs-table td { padding-right: 4px; padding-left: 4px; }
+    .legs-table th { font-size: 9px; letter-spacing: .035em; }
+    .legs-table th:nth-child(1) { width: 12%; }
+    .legs-table th:nth-child(2) { width: 8%; }
+    .legs-table th:nth-child(3) { width: 7%; }
+    .legs-table th:nth-child(4) { width: 14%; }
+    .legs-table th:nth-child(5) { width: 9%; }
+    .legs-table th:nth-child(6) { width: 8%; }
+    .legs-table th:nth-child(7) { width: 14%; }
+    .legs-table th:nth-child(8) { width: 19%; }
+    .legs-table th:nth-child(9) { width: 9%; }
+    .legs-table .leg-select, .legs-table .leg-input { width: 100%; min-width: 0; padding-right: 2px; padding-left: 3px; font-size: 11px; }
+    .legs-table .remove-btn { width: 24px; }
+    th { padding: 9px 10px; color: var(--muted); text-align: left; font-size: 10px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; background: #121720; }
+    td { padding: 8px 10px; border-top: 1px solid #252d39; vertical-align: middle; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .leg-select, .leg-input { min-height: 30px; padding: 0 7px; font-size: 12px; }
+    .leg-input { width: 70px; color: var(--text); background: var(--panel-raised); border: 1px solid var(--border); border-radius: 6px; }
+    .action-buy { color: var(--green); font-weight: 800; }
+    .action-sell { color: var(--red); font-weight: 800; }
+    .type-tag { display: inline-block; min-width: 34px; padding: 3px 6px; border-radius: 5px; text-align: center; background: #242d3b; font-size: 11px; font-weight: 750; }
+    .remove-btn { width: 28px; height: 28px; padding: 0; color: var(--muted); }
+    .empty-state { padding: 34px 16px; color: var(--muted); text-align: center; }
+    .summary-bar { display: flex; flex-wrap: wrap; gap: 10px; padding: 13px 16px; border-top: 1px solid var(--border); }
+    .metric { min-width: 125px; flex: 1; padding: 9px 11px; background: #111720; border: 1px solid #252d39; border-radius: 8px; }
+    .metric-label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .05em; }
+    .metric-value { margin-top: 3px; font-weight: 750; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .chart-wrap { padding: 18px 16px 12px; }
+    canvas { display: block; width: 100%; height: 300px; cursor: grab; touch-action: pan-y; }
+    canvas.is-dragging { cursor: grabbing; }
+    .chart-note { color: var(--muted); font-size: 11px; margin: 4px 2px 0; }
+    .chart-toggles { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px 0; }
+    .chart-toggle { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; color: var(--muted); background: #111720; border: 1px solid #252d39; border-radius: 7px; font-size: 11px; cursor: pointer; }
+    .chart-toggle input { width: 14px; height: 14px; margin: 0; accent-color: var(--blue); }
+    .chart-toggle:has(input:checked) { color: var(--text); border-color: #3a4658; }
+    .chart-view-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 16px 0; }
+    .chart-drag-hint { color: var(--muted); font-size: 11px; }
+    .paper-intro { margin: 0; padding: 12px 16px 4px; color: var(--muted); font-size: 12px; }
+    .paper-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
+    .paper-controls .control input { width: 90px; }
+    .paper-status { flex: 1 1 220px; color: var(--muted); font-size: 11px; }
+    .paper-status.warning { color: var(--amber); }
+    .crown-bots { padding: 0 16px 14px; }
+    .crown-bots-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
+    .crown-bots-heading h3 { margin: 0; font-size: 12px; }
+    .bot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .bot-card { min-width: 0; padding: 10px; border: 1px solid #252d39; border-radius: 8px; background: #111720; }
+    .bot-card h4 { margin: 0 0 5px; font-size: 11px; }
+    .bot-card p { margin: 0; color: var(--muted); font-size: 11px; }
+    .bot-card .bot-status { display: block; margin-top: 6px; color: var(--muted); }
+    .bot-card .bot-status.positive { color: var(--green); }
+    .bot-card .bot-status.warning { color: var(--amber); }
+    .bot-action { margin-top: 8px; }
+    .strategy-bots { padding: 0 12px 12px; }
+    .strategy-bots .bot-grid { grid-template-columns: 1fr; }
+    .strategy-bots-note { margin: 0; padding: 0 12px 12px; color: var(--muted); font-size: 10px; }
+    .strategy-picker { padding: 0 12px; }
+    .strategy-picker .control { width: 100%; }
+    .strategy-picker select { width: 100%; }
+    .historical-strategy { margin: 10px 12px; padding: 11px; border: 1px solid #6c5730; border-radius: 8px; background: #211d16; }
+    .historical-strategy summary { cursor: pointer; font-size: 12px; font-weight: 700; }
+    .historical-strategy[open] { display: grid; gap: 9px; }
+    .historical-strategy h3 { margin: 0; font-size: 12px; }
+    .historical-strategy p { margin: 0; color: var(--muted); font-size: 11px; }
+    .historical-strategy .history-warning { color: var(--amber); }
+    .history-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .history-metric { min-width: 0; padding: 7px; border: 1px solid #3b3426; border-radius: 6px; background: #17150f; }
+    .history-metric dt { color: var(--muted); font-size: 10px; }
+    .history-metric dd { margin: 2px 0 0; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+    @media (max-width: 620px) { .bot-grid { grid-template-columns: 1fr; } }
+    .paper-events { display: grid; gap: 6px; padding: 0 16px 14px; color: var(--muted); font-size: 11px; }
+    .paper-event { padding: 7px 9px; border: 1px solid #252d39; border-radius: 6px; background: #111720; }
+    .oi-legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 12px 16px 0; color: var(--muted); font-size: 11px; }
+    .oi-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .oi-swatch { display: inline-block; width: 9px; height: 9px; border-radius: 3px; }
+    .oi-swatch.call { background: #ff6b76; }
+    .oi-swatch.put { background: #39c98a; }
+    .scenario-panel { border-top: 1px solid var(--border); }
+    .scenario-heading { padding: 12px 16px 0; font-size: 12px; font-weight: 750; }
+    .scenario-tools { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
+    .scenario-tools input { width: 120px; }
+    .scenario-result { min-width: 150px; }
+    .right-panel { min-width: 0; }
+    .right-intro { padding: 13px 14px 4px; color: var(--muted); font-size: 12px; }
+    .strategy-filters { display: flex; gap: 6px; padding: 11px 14px; overflow-x: auto; }
+    .filter-chip { flex: 0 0 auto; padding: 6px 9px; font-size: 11px; color: var(--muted); }
+    .filter-chip.active { color: #b7c8ff; background: var(--blue-soft); border-color: #324c81; }
+    .strategy-list { display: grid; gap: 8px; padding: 4px 12px 14px; max-height: 620px; overflow-y: auto; }
+    .strategy-doc-panel { margin-top: 18px; }
+    .strategy-doc-content { padding: 12px 16px 18px; color: var(--text); }
+    .strategy-doc-content h3 { margin: 16px 0 8px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+    .strategy-doc-content h4 { margin: 12px 0 6px; font-size: 13px; }
+    .strategy-doc-content p, .strategy-doc-content li { color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .strategy-doc-content ul { margin: 8px 0 10px 18px; padding: 0; }
+    .strategy-doc-content strong { color: var(--text); }
+    .strategy-doc-content .doc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+    .strategy-doc-content .doc-card { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #111720; }
+    .strategy-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px; text-align: left; }
+    .strategy-card strong { display: block; font-size: 12px; }
+    .strategy-card small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .strategy-arrow { color: var(--muted); font-size: 18px; }
+    .footer-note { margin: 14px 2px 0; color: var(--muted); font-size: 11px; }
+    .toast { position: fixed; right: 18px; bottom: 18px; z-index: 3; max-width: min(440px, calc(100vw - 36px)); padding: 11px 14px; border: 1px solid var(--border); border-radius: 8px; background: #202a38; box-shadow: 0 10px 30px #0006; }
+    .toast[hidden] { display: none; }
+    @media (max-width: 1100px) {
+      .layout { grid-template-columns: 1fr; }
+      .left-column { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+      .right-panel { position: static; }
+      .strategy-list { max-height: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 650px) {
+      .app { padding: 12px 10px 24px; }
+      .topbar { align-items: flex-start; flex-wrap: wrap; }
+      .left-column { grid-template-columns: 1fr; }
+      .market-strip { order: 3; width: 100%; justify-content: space-between; gap: 8px; }
+      .market-panel { align-items: stretch; }
+      .market-panel .control { flex: 1 1 130px; }
+      .market-panel select { min-width: 0; width: 100%; }
+      .market-spacer { display: none; }
+      .sync-status { flex: 1 1 100%; }
+      .strategy-list { grid-template-columns: 1fr; }
+      .hint { flex-basis: 100%; margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">N</div>
+        <div>
+          <div class="brand-title">Nifty Strategy Builder</div>
+          <div class="brand-caption">Build and review option strategies</div>
+        </div>
+      </div>
+      <div class="market-strip">
+        <div><div class="market-label">NIFTY 50</div><div class="market-value" id="spotValue">--</div></div>
+        <div><div class="market-label">ATM strike</div><div class="market-value" id="atmValue">--</div></div>
+        <div><div class="market-label">NSE data time</div><div class="market-value" id="marketTime">--</div></div>
+      </div>
+      <div class="top-actions">
+        <a class="quiet-btn" href="/portfolio" style="display:inline-flex;align-items:center;text-decoration:none">Portfolio</a>
+        <button class="quiet-btn" id="refreshBtn" type="button">↻ Refresh</button>
+        <button class="primary-btn" id="exportBtn" type="button">Export CSV</button>
+      </div>
+    </header>
+
+    <section class="market-panel" aria-label="Market and expiry settings">
+      <div class="control">
+        <label for="expirySelect">Expiry Date</label>
+        <select id="expirySelect" aria-label="Option expiry"><option value="">Loading expiries…</option></select>
+      </div>
+      <span class="market-or" aria-hidden="true">OR</span>
+      <div class="control">
+        <label for="strikeSelect">Strike Price</label>
+        <select id="strikeSelect" aria-label="Strategy anchor strike" disabled><option value="">Loading strikes…</option></select>
+      </div>
+      <div class="control">
+        <label for="lotSize">Lot size (units)</label>
+        <input id="lotSize" type="number" min="1" step="1" value="65">
+      </div>
+      <div class="market-spacer"></div>
+      <div id="status" class="sync-status" role="status" aria-live="polite">Loading NSE option chain…</div>
+    </section>
+
+    <div class="layout">
+      <div class="left-column">
+        <section class="panel" aria-label="Strategy legs">
+          <div class="panel-heading">
+            <h2 id="strategyTitle">Option Strategy</h2>
+            <div class="heading-actions">
+              <button class="small-btn" id="clearBtn" type="button">Clear</button>
+              <button class="primary-btn small-btn" id="addLegBtn" type="button">＋ Add leg</button>
+            </div>
+          </div>
+          <div class="strategy-picker">
+            <div class="control">
+              <label for="strategyTemplateSelect">Select a NIFTY strategy</label>
+              <select id="strategyTemplateSelect" aria-describedby="strategyPickerHelp">
+                <option value="">Select a strategy…</option>
+              </select>
+            </div>
+            <p class="chart-note" id="strategyPickerHelp">Selecting a strategy loads its option legs here and updates the payoff graph on the right.</p>
+          </div>
+          <div class="editor-toolbar">
+            <button class="small-btn" id="addCallBtn" type="button">＋ Call</button>
+            <button class="small-btn" id="addPutBtn" type="button">＋ Put</button>
+            <span class="hint">Option LTPs are read from the selected expiry chain.</span>
+          </div>
+          <div class="table-scroll">
+            <table class="legs-table">
+              <thead><tr>
+                <th>Action</th><th>Qty (lots)</th><th>Type</th><th class="num">Strike</th><th class="num">Entry</th><th class="num">LTP</th><th class="num" title="Unrealized P&amp;L at NSE LTP, excluding charges and slippage">Profit</th><th class="num">Net premium</th><th></th>
+              </tr></thead>
+              <tbody id="legsBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <aside class="panel right-panel" aria-label="Ready-made strategies">
+          <div class="panel-heading"><h2>Strategy ideas</h2><span class="market-label">Templates</span></div>
+          <div class="right-intro">Choose a live NIFTY template to load editable legs and review its payoff. Confirm current prices and risks before any trade.</div>
+          <section class="strategy-bots" aria-label="Strategy suggestion bots">
+            <div class="crown-bots-heading"><h3>Multi-bot suggestions</h3><span class="market-label">PREVIEW ONLY</span></div>
+            <div class="bot-grid">
+              <article class="bot-card"><h4>1 · OI balance bot</h4><p>Uses total put/call open interest as a simple directional tilt.</p><span class="bot-status" id="oiBiasBotStatus" role="status" aria-live="polite">Waiting for fresh NSE option-chain data.</span><button class="quiet-btn small-btn bot-action" id="oiBiasSuggestionBtn" type="button" disabled>Load suggested preview</button></article>
+              <article class="bot-card"><h4>2 · OI levels bot</h4><p>Compares the strongest put-OI support and call-OI resistance around spot.</p><span class="bot-status" id="oiLevelsBotStatus" role="status" aria-live="polite">Waiting for fresh NSE option-chain data.</span><button class="quiet-btn small-btn bot-action" id="oiLevelsSuggestionBtn" type="button" disabled>Load suggested preview</button></article>
+              <article class="bot-card"><h4>3 · Consensus and risk bot</h4><p>Prefers defined-risk templates and checks whether the first two bots agree.</p><span class="bot-status" id="consensusBotStatus" role="status" aria-live="polite">Waiting for fresh NSE option-chain data.</span><button class="quiet-btn small-btn bot-action" id="consensusSuggestionBtn" type="button" disabled>Load suggested preview</button></article>
+              <article class="bot-card"><h4>4 · i2gain snapshot rules check</h4><p>Checks whether the available source material defines enough rules for a reliable match.</p><span class="bot-status" id="snapshotBotStatus" role="status" aria-live="polite">Waiting for strategy source details.</span></article>
+            </div>
+          </section>
+          <p class="strategy-bots-note">These are transparent heuristics, not validated signals or i2gain rules. The photos identify strategy names but do not establish complete entry, exit, adjustment, or risk rules. A preview only loads editable legs; it never places an order.</p>
+          <details class="historical-strategy">
+            <summary>Historical ADANIENT example · 27 Apr 2023 (read-only)</summary>
+            <p class="history-warning">Historical screenshot only. This expiry has passed; this is not a live or actionable trade.</p>
+            <dl class="history-metrics">
+              <div class="history-metric"><dt>Screenshot probability of profit</dt><dd>68.12% (reported)</dd></div>
+              <div class="history-metric"><dt>Screenshot maximum profit</dt><dd>+674,670 (10.10%)</dd></div>
+              <div class="history-metric"><dt>Screenshot maximum loss</dt><dd>Undefined</dd></div>
+              <div class="history-metric"><dt>Screenshot risk/reward</dt><dd>Undefined</dd></div>
+              <div class="history-metric"><dt>Screenshot breakevens</dt><dd>1,472–2,119</dd></div>
+              <div class="history-metric"><dt>Screenshot net credit</dt><dd>+181,595 (2.72%)</dd></div>
+              <div class="history-metric"><dt>Estimated margin/premium</dt><dd>874,670 (reported)</dd></div>
+            </dl>
+            <p>The displayed probability is a platform estimate, not a guarantee or verified expectancy. The screenshot reports no defined maximum loss, so it does not establish a finite risk cap.</p>
+            <p>The individual legs are not legible enough to confirm every side, strike, quantity, and entry price. This historical entry is read-only and is not loaded into the NIFTY legs or payoff chart.</p>
+          </details>
+          <div class="strategy-filters" role="group" aria-label="Filter strategy templates">
+            <button class="filter-chip active" data-filter="All" type="button">All</button>
+            <button class="filter-chip" data-filter="Bullish" type="button">Bullish</button>
+            <button class="filter-chip" data-filter="Bearish" type="button">Bearish</button>
+            <button class="filter-chip" data-filter="Neutral" type="button">Neutral</button>
+          </div>
+          <div class="strategy-list" id="strategyList"></div>
+        </aside>
+      </div>
+
+      <section class="panel analysis-panel" aria-label="Payoff, summary, and profit and loss">
+        <div class="panel-heading"><h2>Payoff, OI &amp; P&amp;L</h2><span class="market-label" id="analysisExpiry">Selected expiry</span></div>
+          <div class="chart-toggles" role="group" aria-label="Toggle chart layers">
+            <label class="chart-toggle"><input id="showPayoff" type="checkbox" checked>Expiry P&amp;L</label>
+            <label class="chart-toggle"><input id="showTheoreticalPnl" type="checkbox" checked>Modeled P&amp;L before expiry</label>
+            <label class="chart-toggle"><input id="showCallOi" type="checkbox" checked>Call OI</label>
+            <label class="chart-toggle"><input id="showPutOi" type="checkbox" checked>Put OI</label>
+          </div>
+          <div class="chart-view-actions"><span class="chart-drag-hint">Drag the chart left or right to explore strikes.</span><button class="quiet-btn small-btn" id="fitChartBtn" type="button">Fit chart</button></div>
+          <div class="oi-legend" aria-label="Combined chart legend">
+            <span><i class="oi-swatch" style="background:#d98236"></i>Expiry P&amp;L · solid</span>
+            <span><i class="oi-swatch" style="background:#7194ff"></i>Modeled P&amp;L before expiry · dotted</span>
+            <span><i class="oi-swatch call"></i>Call open interest</span>
+            <span><i class="oi-swatch put"></i>Put open interest</span>
+            <span>P&amp;L · left axis · OI · right axis</span>
+          </div>
+          <div class="chart-wrap"><canvas id="payoffChart2" aria-label="Expiry payoff, modeled P and L, and open interest by underlying price"></canvas><p id="combinedChartNote" class="chart-note">Modeled P&amp;L estimates pre-expiry value using NSE implied volatility (or IV inferred from NSE LTP), time remaining, and Black–Scholes with a 6.5% risk-free rate; it is not an executable quote. Green/orange shading shows expiry profit/loss. You can edit each leg’s traded entry price.</p></div>
+          <div class="summary-bar" id="payoffMetrics"></div>
+          <div class="summary-bar" id="oiMetrics"></div>
+        <section class="scenario-panel" aria-label="Expiry profit and loss scenario">
+          <h3 class="scenario-heading">Expiry P&amp;L scenario</h3>
+          <div class="scenario-tools">
+            <div class="control"><label for="scenarioSpot">NIFTY at expiry</label><input id="scenarioSpot" type="number" min="0" step="50" placeholder="Enter index level"></div>
+            <button class="primary-btn small-btn" id="calcScenarioBtn" type="button">Calculate</button>
+            <div class="metric scenario-result"><div class="metric-label">Estimated P&amp;L</div><div id="scenarioResult" class="metric-value">--</div></div>
+          </div>
+          <p class="chart-note" style="padding: 0 16px 16px">Estimated expiry intrinsic value only; excludes charges, slippage, and early exit value. Not live MTM.</p>
+        </section>
+        <section class="scenario-panel" aria-label="Expiry profit and loss for moves from NIFTY spot">
+          <h3 class="scenario-heading">Expiry P&amp;L at moves from spot</h3>
+          <div class="summary-bar" id="moveScenarioMetrics"></div>
+          <p class="chart-note" style="padding: 0 16px 16px">Shows estimated expiry P&amp;L at spot -1,000, -800, +800, and +1,000 points. Uses entered leg premiums and lot size; excludes fees, slippage, and early-exit value. A scenario is not a forecast or profit guarantee.</p>
+        </section>
+      </section>
+    </div>
+    <section class="panel strategy-doc-panel" aria-label="Option trading system">
+      <div class="panel-heading"><h2>Option Trading System</h2><span class="market-label">BEST PRACTICE</span></div>
+      <div class="strategy-doc-content">
+        <h3>Best core strategy</h3>
+        <p><strong>Best beginner-to-intermediate system:</strong> use defined-risk spreads first, especially <strong>bull call spreads</strong>, <strong>bear put spreads</strong>, <strong>bull put spreads</strong>, and <strong>bear call spreads</strong>. These trade better than naked options because they limit risk and are easier to manage.</p>
+        <div class="doc-grid">
+          <div class="doc-card">
+            <h4>Best market conditions</h4>
+            <ul>
+              <li>Range-bound or mildly directional markets</li>
+              <li>30–60 days to expiry</li>
+              <li>Moderate implied volatility</li>
+              <li>Avoid major event-driven volatility spikes</li>
+            </ul>
+          </div>
+          <div class="doc-card">
+            <h4>Risk rules</h4>
+            <ul>
+              <li>Risk only 0.5%–1% of the account per trade</li>
+              <li>Keep 3–5 active positions max</li>
+              <li>Never enter without a target and stop</li>
+              <li>Reduce or exit early if the thesis breaks</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>Recommended build strategy</h3>
+        <p>Start with one of these core setups:</p>
+        <ul>
+          <li><strong>Bull Put Spread</strong> for neutral to slightly bullish ranges</li>
+          <li><strong>Bear Call Spread</strong> for neutral to slightly bearish ranges</li>
+          <li><strong>Bull Call Spread</strong> for stronger bullish direction</li>
+          <li><strong>Bear Put Spread</strong> for stronger bearish direction</li>
+        </ul>
+        <p>Only advance to iron condors, calendars, or diagonals after you can show consistent review results over a meaningful sample of trades.</p>
+
+        <h3>Execution framework</h3>
+        <p>Before placing the trade, ask:</p>
+        <ul>
+          <li>What is the market context: sideways, trending, or choppy?</li>
+          <li>Is volatility elevated or compressed?</li>
+          <li>Is the trade near a key event that could break your thesis?</li>
+          <li>Do I know my maximum loss and target profit?</li>
+        </ul>
+        <p>Use a straightforward plan: define the setup, size the trade, monitor it, and review at the end of every session. The best options system is the one you can repeat without panic.</p>
+
+        <h3>What not to build around</h3>
+        <ul>
+          <li>Naked calls and puts</li>
+          <li>Very short-dated options with no defined risk</li>
+          <li>Complex multi-leg trades without clear risk mapping</li>
+          <li>Strategy hopping between videos without journaling</li>
+        </ul>
+
+        <h3>Entry rules</h3>
+        <ul>
+          <li>Directional bias is clear</li>
+          <li>Support/resistance or trend structure is favorable</li>
+          <li>Premium is not too expensive</li>
+          <li>The spread has a realistic reward-to-risk ratio</li>
+        </ul>
+
+        <h3>Exit rules</h3>
+        <ul>
+          <li>Define maximum loss tolerance before entering</li>
+          <li>Define target profit level before entering</li>
+          <li>Set a stop-loss or adjustment rule</li>
+          <li>If the trade moves against you quickly, reduce or exit early</li>
+        </ul>
+
+        <h3>Greeks to learn first</h3>
+        <ul>
+          <li>Delta — directional sensitivity</li>
+          <li>Theta — time decay</li>
+          <li>Vega — volatility sensitivity</li>
+          <li>Gamma — acceleration of delta changes</li>
+        </ul>
+
+        <h3>Best mental model</h3>
+        <p>Think in terms of probability of success, defined risk, consistency, position sizing, and rules over emotion. The best options system is the one you can repeat without panic.</p>
+
+        <h3>Simple trading framework</h3>
+        <ul>
+          <li><strong>Step 1 — Define market context:</strong> Is the market trending, ranging, or choppy? Is volatility high or low? Is the trade near earnings or a major event?</li>
+          <li><strong>Step 2 — Pick the trade:</strong> Use a Bull Put Spread for neutral-to-bullish ranges, Bear Call Spread for neutral-to-bearish ranges, Bull Call Spread for directional breakouts, Bear Put Spread for directional breakdowns.</li>
+          <li><strong>Step 3 — Size the position:</strong> Risk only a small fraction of the account; keep position count low.</li>
+          <li><strong>Step 4 — Manage the trade:</strong> Check daily or at least every few sessions. Do not ignore it.</li>
+          <li><strong>Step 5 — Review after every trade:</strong> Journal setup, reason for entry, expected move, result, and lesson learned.</li>
+        </ul>
+
+        <h3>Final recommendation</h3>
+        <ul>
+          <li>Bull Put Spread for neutral-to-bullish range markets</li>
+          <li>Bear Call Spread for neutral-to-bearish range markets</li>
+          <li>Add Bull Call Spread and Bear Put Spread for stronger directional setups</li>
+        </ul>
+
+        <h3>Bottom line</h3>
+        <p>The best options strategy to build around is not the flashiest one. It is the one that gives you defined risk, good probability, and a process you can repeat under pressure.</p>
+
+        <h3>30-Day learning plan</h3>
+        <ul>
+          <li><strong>Week 1:</strong> Learn option basics — calls, puts, premium, intrinsic value, time value, and how spreads reduce risk.</li>
+          <li><strong>Week 2:</strong> Practice vertical spreads on paper; review P&amp;L diagrams; study delta and theta.</li>
+          <li><strong>Week 3:</strong> Trade small sizes with strict rules; track 20–30 trades; review winners and losers separately.</li>
+          <li><strong>Week 4:</strong> Add risk and trade journaling; focus on consistency before considering advanced strategies.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="panel paper-panel" aria-label="Crown strategy paper trading">
+      <div class="panel-heading"><h2>Crown strategy · paper trading</h2><span class="market-label">SIMULATED ONLY</span></div>
+      <p class="paper-intro">Rule-based paper simulation of the attached Crown diagram: sell the ATM straddle, buy wings about the combined straddle premium away, then consider 50-point inward rolls at each ₹500-per-lot profit step. The suggestion bots do not place orders. The butterfly condition is interpreted as at least ₹500-per-lot expiry-scenario P&amp;L at both current wing strikes; verify this interpretation against your source rules. This setup has no demonstrated edge or stop-loss.</p>
+      <div class="paper-controls">
+        <div class="control"><label for="paperLots">Lots</label><input id="paperLots" type="number" min="1" step="1" value="1"></div>
+        <button class="primary-btn small-btn" id="startPaperTradeBtn" type="button">Start Crown paper trade</button>
+        <button class="quiet-btn small-btn" id="closePaperTradeBtn" type="button" disabled>Close paper trade</button>
+        <span class="paper-status" id="paperStatus" role="status" aria-live="polite">Paper trade not started.</span>
+      </div>
+      <div class="summary-bar" id="paperMetrics"></div>
+      <section class="crown-bots" aria-label="Crown strategy suggestion bots">
+        <div class="crown-bots-heading"><h3>Crown rule bots</h3><span class="market-label">SUGGESTIONS ONLY</span></div>
+        <div class="bot-grid">
+          <article class="bot-card"><h4>1 · Entry setup</h4><p>Checks the ATM straddle premium and nearest quoted protective wings.</p><span class="bot-status" id="entryBotStatus" role="status" aria-live="polite">Waiting for NSE option-chain data.</span></article>
+          <article class="bot-card"><h4>2 · ₹500 profit ladder</h4><p>Checks total simulated P&amp;L per lot and the next 50-point inward wing adjustment.</p><span class="bot-status" id="rollBotStatus" role="status" aria-live="polite">Waiting for an open Crown paper trade.</span><button class="quiet-btn small-btn bot-action" id="applyPaperRollBtn" type="button" disabled>Apply suggested paper adjustment</button></article>
+          <article class="bot-card"><h4>3 · Two-sided butterfly</h4><p>Checks expiry P&amp;L at the put and call wing strikes; any result is a scenario, not a forecast.</p><span class="bot-status" id="butterflyBotStatus" role="status" aria-live="polite">Waiting for an open Crown paper trade.</span></article>
+          <article class="bot-card"><h4>4 · Data and risk guard</h4><p>Reports quote freshness and current defined expiry risk before paper adjustments.</p><span class="bot-status" id="riskBotStatus" role="status" aria-live="polite">Waiting for NSE option-chain data.</span></article>
+        </div>
+      </section>
+      <div class="paper-events" id="paperEvents" aria-label="Paper trade activity"></div>
+      <p class="chart-note" style="padding: 0 16px 14px">Paper fills use NSE bid/ask when available and fall back to LTP; open positions are marked at the bid/ask midpoint when possible. Fees, market impact, and actual execution are excluded. Suggested adjustments require fresh NSE data (no more than five minutes old) and explicit confirmation in this paper simulation; stale snapshots do not trigger recommendations.</p>
+    </section>
+    <p class="footer-note">NSE option-chain prices and expiry dates are fetched from NSE and refreshed every minute while this page is visible. The displayed timestamp is supplied by NSE; prices may be from the last market session when the market is closed. For local use, run Run_Nifty_Strategy_Builder.bat; deployed sites use the same-origin data service. Educational calculator only, not investment advice.</p>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    (() => {
+      'use strict';
+      const $ = (selector) => document.querySelector(selector);
+      const expirySelect = $('#expirySelect');
+      const strikeSelect = $('#strikeSelect');
+      const legsBody = $('#legsBody');
+      const statusEl = $('#status');
+      const chainCacheKey = 'nifty-option-chain-cache-v1';
+      const paperTradesCacheKey = 'nifty-paper-trades-v1';
+      const paperProfitStep = 500;
+      const paperRollPoints = 50;
+      const paperFreshQuoteWindow = 5 * 60 * 1000;
+      const state = { chain: null, chainSource: '', expiry: '', strike: null, legs: [], activeFilter: 'All', refreshTimer: null, activeTemplateName: null, requestController: null, requestId: 0, chartPanOffset: 0, chartPlot: null, chartDrag: null, paperTrades: [] };
+      const templates = [
+        { name: 'Buy Call', group: 'Bullish', note: 'Long call · bullish', legs: [['BUY','CE',0,1]] },
+        { name: 'Buy Put', group: 'Bearish', note: 'Long put · bearish', legs: [['BUY','PE',0,1]] },
+        { name: 'Bull Call Spread', group: 'Bullish', note: 'Call debit spread', legs: [['BUY','CE',0,1],['SELL','CE',200,1]] },
+        { name: 'Bear Put Spread', group: 'Bearish', note: 'Put debit spread', legs: [['BUY','PE',0,1],['SELL','PE',-200,1]] },
+        { name: 'Short Straddle', group: 'Neutral', note: 'Short ATM call + put', legs: [['SELL','CE',0,1],['SELL','PE',0,1]] },
+        { name: 'Crown', group: 'Neutral', note: 'Short-volatility iron fly · ATM straddle + wings', legs: [['SELL','CE',0,1],['SELL','PE',0,1],['BUY','CE',200,1],['BUY','PE',-200,1]] },
+        { name: 'Long Straddle', group: 'Neutral', note: 'Long ATM call + put', legs: [['BUY','CE',0,1],['BUY','PE',0,1]] },
+        { name: 'Long Straddle - 800 Point Move', group: 'Neutral', note: 'ATM call + put · unlimited profit potential; max loss is debit', anchor: 'spot', legs: [['BUY','CE',0,1],['BUY','PE',0,1]] },
+        { name: 'Balanced Expiry Spread', group: 'Neutral', note: 'Balanced expiry-based condor', legs: [['BUY','PE',-400,1],['SELL','PE',-200,1],['SELL','CE',200,1],['BUY','CE',400,1]] },
+        { name: 'Iron Condor', group: 'Neutral', note: 'Defined-wing four-leg setup', legs: [['BUY','PE',-400,1],['SELL','PE',-200,1],['SELL','CE',200,1],['BUY','CE',400,1]] },
+        { name: 'Call Ratio Backspread', group: 'Bullish', note: 'One short call, two long calls', legs: [['SELL','CE',0,1],['BUY','CE',200,2]] },
+        { name: 'Put Credit Spread', group: 'Bullish', note: 'Defined-risk put credit', legs: [['SELL','PE',-200,1],['BUY','PE',-400,1]] },
+        { name: 'Call Credit Spread', group: 'Bearish', note: 'Defined-risk call credit', legs: [['SELL','CE',200,1],['BUY','CE',400,1]] },
+        { name: 'Nifty Strike Combo', group: 'Neutral', note: 'Custom strike-based multi-leg setup', legs: [['SELL','CE',0,1],['BUY','CE',250,1],['SELL','PE',0,1],['BUY','PE',-250,1],['BUY','CE',150,1],['SELL','CE',300,1],['SELL','CE',400,1],['BUY','PE',-150,1],['SELL','PE',-100,1],['SELL','PE',-450,1]] }
+      ];
+
+      const number = (value) => {
+        const n = Number(value);
+        return Number.isFinite(n) ? n : 0;
+      };
+      const format = (value, digits = 2) => Number.isFinite(value)
+        ? value.toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+        : '--';
+      const formatSigned = (value) => (value > 0 ? '+' : '') + format(value);
+      const getSpot = () => number(state.chain?.records?.underlyingValue);
+      const getAtm = () => {
+        const strikes = getStrikes();
+        if (!strikes.length) return getSpot() ? Math.round(getSpot() / 50) * 50 : 0;
+        return strikes.reduce((closest, strike) => Math.abs(strike - getSpot()) < Math.abs(closest - getSpot()) ? strike : closest, strikes[0]);
+      };
+      const getStrategyAnchor = () => getStrikes().includes(Number(state.strike)) ? Number(state.strike) : getAtm();
+      const getStrikes = () => Array.from(new Set((state.chain?.records?.data || [])
+        .filter((row) => row.expiryDate === state.expiry && Number.isFinite(Number(row.strikePrice)))
+        .map((row) => Number(row.strikePrice)))).sort((a, b) => a - b);
+      const quoteFor = (leg) => {
+        const row = (state.chain?.records?.data || []).find((item) =>
+          item.expiryDate === state.expiry && Number(item.strikePrice) === Number(leg.strike));
+        const quote = row?.[leg.type];
+        const lastPrice = Number(quote?.lastPrice);
+        return Number.isFinite(lastPrice) && lastPrice > 0 ? lastPrice : null;
+      };
+      const optionQuoteFor = (leg) => (state.chain?.records?.data || []).find((item) =>
+        item.expiryDate === state.expiry && Number(item.strikePrice) === Number(leg.strike))?.[leg.type] || null;
+      const hasEntryPrice = (leg) => leg.entryPrice !== null
+        && leg.entryPrice !== undefined
+        && Number.isFinite(Number(leg.entryPrice))
+        && Number(leg.entryPrice) >= 0;
+      const getOiRows = () => (state.chain?.records?.data || [])
+        .filter((row) => row.expiryDate === state.expiry && Number.isFinite(Number(row.strikePrice)))
+        .map((row) => ({
+          strike: Number(row.strikePrice),
+          callOi: Number(row.CE?.openInterest),
+          putOi: Number(row.PE?.openInterest)
+        }))
+        .filter((row) => Number.isFinite(row.callOi) || Number.isFinite(row.putOi))
+        .sort((a, b) => a.strike - b.strike);
+      const getOiLevels = () => {
+        const spot = getSpot();
+        const rows = getOiRows();
+        const support = rows.filter((row) => row.strike < spot && Number.isFinite(row.putOi))
+          .reduce((best, row) => !best || row.putOi > best.putOi ? row : best, null);
+        const resistance = rows.filter((row) => row.strike > spot && Number.isFinite(row.callOi))
+          .reduce((best, row) => !best || row.callOi > best.callOi ? row : best, null);
+        return { support, resistance };
+      };
+      const formatOi = (value) => {
+        if (!Number.isFinite(value)) return '--';
+        if (value >= 10000000) return (value / 10000000).toFixed(2) + ' Cr';
+        if (value >= 100000) return (value / 100000).toFixed(2) + ' L';
+        return Math.round(value).toLocaleString('en-IN');
+      };
+      const units = (leg) => number(leg.qty) * number($('#lotSize').value);
+      const signedPremium = (leg) => {
+        if (!hasEntryPrice(leg)) return 0;
+        return (leg.action === 'BUY' ? -1 : 1) * Number(leg.entryPrice) * units(leg);
+      };
+      const unrealizedProfit = (leg, marketPrice = quoteFor(leg)) => {
+        if (!hasEntryPrice(leg) || marketPrice === null) return null;
+        const direction = leg.action === 'BUY' ? 1 : -1;
+        return (marketPrice - Number(leg.entryPrice)) * direction * units(leg);
+      };
+      const totalPremium = () => {
+        if (!state.legs.length || state.legs.some((leg) => !hasEntryPrice(leg))) return null;
+        return state.legs.reduce((sum, leg) => sum + signedPremium(leg), 0);
+      };
+
+      function showToast(message) {
+        const toast = $('#toast');
+        toast.textContent = message;
+        toast.hidden = false;
+        clearTimeout(showToast.timer);
+        showToast.timer = setTimeout(() => { toast.hidden = true; }, 3500);
+      }
+
+      function safeExpiryDate(value) {
+        const text = String(value || '').trim();
+        const nseDate = text.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/);
+        const isoDate = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        if (nseDate) {
+          const month = months.findIndex((name) => name.toLowerCase() === nseDate[2].toLowerCase());
+          if (month < 0) return null;
+          const parsed = new Date(Number(nseDate[3]), month, Number(nseDate[1]));
+          return parsed.getDate() === Number(nseDate[1]) ? parsed : null;
+        }
+        if (isoDate) {
+          const parsed = new Date(Number(isoDate[1]), Number(isoDate[2]) - 1, Number(isoDate[3]));
+          return parsed.getFullYear() === Number(isoDate[1])
+            && parsed.getMonth() === Number(isoDate[2]) - 1
+            && parsed.getDate() === Number(isoDate[3]) ? parsed : null;
+        }
+        const parsed = new Date(text);
+        return Number.isNaN(parsed.getTime()) ? null : parsed;
+      }
+
+      function saveCachedChain(chain) {
+        try {
+          localStorage.setItem(chainCacheKey, JSON.stringify({ savedAt: Date.now(), chain }));
+        } catch (error) {
+          console.warn('Could not cache the latest NSE option chain:', error);
+        }
+      }
+
+      function readCachedChain() {
+        try {
+          const cached = JSON.parse(localStorage.getItem(chainCacheKey) || 'null');
+          const records = cached?.chain?.records;
+          if (!Array.isArray(records?.expiryDates) || !Array.isArray(records?.data)) return null;
+          const expiryDates = Array.from(new Set(records.expiryDates.filter((expiry) =>
+            typeof expiry === 'string' && safeExpiryDate(expiry))));
+          if (!expiryDates.length || !Number.isFinite(cached.savedAt)) return null;
+          return {
+            savedAt: cached.savedAt,
+            chain: { ...cached.chain, records: { ...records, expiryDates } }
+          };
+        } catch (error) {
+          console.warn('Could not read the cached NSE option chain:', error);
+          return null;
+        }
+      }
+
+      function populateExpiries(expiries, source = 'nse') {
+        const previous = state.expiry;
+        const validExpiries = Array.from(new Set(expiries.filter((expiry) =>
+          typeof expiry === 'string' && expiry.trim() && safeExpiryDate(expiry))));
+        expirySelect.replaceChildren();
+        validExpiries.forEach((expiry) => {
+          const option = document.createElement('option');
+          option.value = expiry;
+          const date = safeExpiryDate(expiry);
+          option.textContent = date
+            ? date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+              + (source === 'demo' ? ' · demo' : source === 'cached-nse' ? ' · cached' : '')
+            : expiry;
+          expirySelect.append(option);
+        });
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const nearest = validExpiries.find((expiry) => {
+          const date = safeExpiryDate(expiry);
+          return date && date >= today;
+        }) || validExpiries[0] || '';
+        state.expiry = validExpiries.includes(previous) ? previous : nearest;
+        expirySelect.value = state.expiry;
+        populateStrikes(state.strike);
+      }
+
+      function populateStrikes(preferredStrike = state.strike) {
+        const strikes = getStrikes();
+        strikeSelect.replaceChildren();
+        strikeSelect.disabled = strikes.length === 0;
+        if (!strikes.length) {
+          const option = document.createElement('option');
+          option.value = '';
+          option.textContent = 'No strikes available';
+          strikeSelect.append(option);
+          state.strike = null;
+          return;
+        }
+        const selected = strikes.includes(Number(preferredStrike)) ? Number(preferredStrike) : getAtm();
+        strikes.forEach((strike) => {
+          const option = document.createElement('option');
+          option.value = String(strike);
+          option.textContent = `${format(strike, 0)}${strike === getAtm() ? ' · ATM' : ''}`;
+          strikeSelect.append(option);
+        });
+        state.strike = selected;
+        strikeSelect.value = String(selected);
+      }
+
+      function expiryOptions(selected) {
+        const strikes = getStrikes();
+        if (!strikes.length) return '<option value="">No strikes available</option>';
+        return strikes.map((strike) => `<option value="${strike}" ${Number(strike) === Number(selected) ? 'selected' : ''}>${format(strike, 0)}</option>`).join('');
+      }
+
+      function renderLegs() {
+        if (!state.legs.length) {
+          legsBody.innerHTML = '<tr><td class="empty-state" colspan="9">No legs yet. Add a call or put, or choose a strategy template.</td></tr>';
+          return;
+        }
+        legsBody.innerHTML = state.legs.map((leg, index) => {
+          const marketPrice = quoteFor(leg);
+          const net = signedPremium(leg);
+          const profit = unrealizedProfit(leg, marketPrice);
+          return `<tr data-leg="${index}">
+            <td><select class="leg-select action-select" aria-label="Leg ${index + 1} action">
+              <option ${leg.action === 'BUY' ? 'selected' : ''}>BUY</option><option ${leg.action === 'SELL' ? 'selected' : ''}>SELL</option>
+            </select></td>
+            <td><input class="leg-input qty-input" aria-label="Leg ${index + 1} quantity in lots" type="number" min="1" step="1" value="${leg.qty}"></td>
+            <td><select class="leg-select type-select" aria-label="Leg ${index + 1} option type">
+              <option ${leg.type === 'CE' ? 'selected' : ''}>CE</option><option ${leg.type === 'PE' ? 'selected' : ''}>PE</option>
+            </select></td>
+            <td class="num"><select class="leg-select strike-select" aria-label="Leg ${index + 1} strike">${expiryOptions(leg.strike)}</select></td>
+            <td class="num"><input class="leg-input entry-price-input" aria-label="Leg ${index + 1} traded entry price" type="number" min="0" step="0.05" value="${hasEntryPrice(leg) ? Number(leg.entryPrice) : ''}" placeholder="--"></td>
+            <td class="num ${marketPrice === null ? 'muted' : ''}">${marketPrice === null ? '--' : format(marketPrice)}</td>
+            <td class="num ${profit === null ? 'muted' : profit >= 0 ? 'positive' : 'negative'}">${profit === null ? '--' : formatSigned(profit)}</td>
+            <td class="num ${hasEntryPrice(leg) ? net >= 0 ? 'positive' : 'negative' : 'muted'}">${hasEntryPrice(leg) ? format(net) : '--'}</td>
+            <td><button class="remove-btn" type="button" aria-label="Remove leg ${index + 1}">×</button></td>
+          </tr>`;
+        }).join('');
+      }
+
+      function payoffAt(expirySpot) {
+        return state.legs.reduce((sum, leg) => {
+          const strike = number(leg.strike);
+          const intrinsic = leg.type === 'CE' ? Math.max(expirySpot - strike, 0) : Math.max(strike - expirySpot, 0);
+          if (!hasEntryPrice(leg)) return NaN;
+          const entry = Number(leg.entryPrice);
+          const sign = leg.action === 'BUY' ? 1 : -1;
+          return sum + (intrinsic - entry) * sign * units(leg);
+        }, 0);
+      }
+
+      function nseAsOf() {
+        const timestamp = String(state.chain?.records?.timestamp || '');
+        const match = timestamp.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+        if (!match) return new Date();
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const month = months.findIndex((name) => name.toLowerCase() === match[2].toLowerCase());
+        if (month < 0) return new Date();
+        return new Date(Date.UTC(
+          Number(match[3]), month, Number(match[1]),
+          Number(match[4]), Number(match[5]), Number(match[6] || 0)
+        ) - 330 * 60 * 1000);
+      }
+
+      function timeToExpiryYears() {
+        const expiry = safeExpiryDate(state.expiry);
+        if (!expiry) return null;
+        const expiryClose = Date.UTC(expiry.getFullYear(), expiry.getMonth(), expiry.getDate(), 10);
+        return Math.max(0, (expiryClose - nseAsOf().getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+      }
+
+      function normalCdf(value) {
+        const sign = value < 0 ? -1 : 1;
+        const x = Math.abs(value) / Math.sqrt(2);
+        const t = 1 / (1 + 0.3275911 * x);
+        const erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+        return 0.5 * (1 + sign * erf);
+      }
+
+      function optionModelPrice(type, spot, strike, years, volatility) {
+        if (years <= 0) return type === 'CE' ? Math.max(spot - strike, 0) : Math.max(strike - spot, 0);
+        if (spot <= 0 || strike <= 0 || volatility <= 0) return null;
+        const rate = 0.065;
+        const sigmaTime = volatility * Math.sqrt(years);
+        const d1 = (Math.log(spot / strike) + (rate + volatility * volatility / 2) * years) / sigmaTime;
+        const d2 = d1 - sigmaTime;
+        const discountedStrike = strike * Math.exp(-rate * years);
+        const price = type === 'CE'
+          ? spot * normalCdf(d1) - discountedStrike * normalCdf(d2)
+          : discountedStrike * normalCdf(-d2) - spot * normalCdf(-d1);
+        return Number.isFinite(price) ? Math.max(0, price) : null;
+      }
+
+      function impliedVolatilityFor(leg, years) {
+        if (years <= 0) return 0;
+        const quote = optionQuoteFor(leg);
+        const publishedIv = Number(quote?.impliedVolatility);
+        if (Number.isFinite(publishedIv) && publishedIv > 0 && publishedIv <= 500) return publishedIv / 100;
+        const marketPrice = quoteFor(leg);
+        const spot = getSpot();
+        const strike = number(leg.strike);
+        if (marketPrice === null || spot <= 0 || strike <= 0) return null;
+        const intrinsic = leg.type === 'CE' ? Math.max(spot - strike, 0) : Math.max(strike - spot, 0);
+        if (marketPrice < intrinsic - 0.05) return null;
+        let low = 0.0001;
+        let high = 5;
+        if (optionModelPrice(leg.type, spot, strike, years, high) < marketPrice) return null;
+        for (let iteration = 0; iteration < 60; iteration++) {
+          const middle = (low + high) / 2;
+          const price = optionModelPrice(leg.type, spot, strike, years, middle);
+          if (price === null) return null;
+          if (price > marketPrice) high = middle;
+          else low = middle;
+        }
+        return (low + high) / 2;
+      }
+
+      function modeledPnlAt(underlying, model = getModeledLegs()) {
+        if (!model) return null;
+        if (model.years === 0) return payoffAt(underlying);
+        let total = 0;
+        for (const item of model.legs) {
+          const modelPrice = optionModelPrice(item.leg.type, underlying, number(item.leg.strike), model.years, item.volatility);
+          if (modelPrice === null) return null;
+          total += (modelPrice - Number(item.leg.entryPrice)) * item.positionSign * units(item.leg);
+        }
+        return total;
+      }
+
+      function getModeledLegs() {
+        if (!state.legs.length || state.legs.some((leg) => !hasEntryPrice(leg))) return null;
+        const years = timeToExpiryYears();
+        if (years === null) return null;
+        if (years === 0) return { years, legs: [] };
+        const legs = [];
+        for (const leg of state.legs) {
+          const volatility = impliedVolatilityFor(leg, years);
+          if (volatility === null) return null;
+          legs.push({ leg, volatility, positionSign: leg.action === 'BUY' ? 1 : -1 });
+        }
+        return { years, legs };
+      }
+
+      function getPayoffStats() {
+        if (!state.legs.length || state.legs.some((leg) => !hasEntryPrice(leg))) {
+          return { maxProfit: null, maxLoss: null, breakevens: [] };
+        }
+        const breakpoints = Array.from(new Set([0, ...state.legs.map((leg) => number(leg.strike))]))
+          .filter((strike) => strike >= 0)
+          .sort((a, b) => a - b);
+        const values = breakpoints.map((spot) => ({ spot, pnl: payoffAt(spot) }));
+        const rightSlope = state.legs.reduce((slope, leg) => {
+          if (leg.type !== 'CE') return slope;
+          return slope + (leg.action === 'BUY' ? 1 : -1) * units(leg);
+        }, 0);
+        let min = Math.min(...values.map((point) => point.pnl));
+        let max = Math.max(...values.map((point) => point.pnl));
+        const breakevens = [];
+        values.forEach((point, index) => {
+          if (point.pnl === 0) breakevens.push(point.spot);
+          if (index > 0) {
+            const previous = values[index - 1];
+            if ((point.pnl > 0 && previous.pnl < 0) || (point.pnl < 0 && previous.pnl > 0)) {
+              const crossing = previous.spot - previous.pnl * (point.spot - previous.spot) / (point.pnl - previous.pnl);
+              breakevens.push(crossing);
+            }
+          }
+        });
+        const last = values[values.length - 1];
+        if (Math.abs(rightSlope) > 1e-8) {
+          if (rightSlope > 0) max = Infinity;
+          else min = -Infinity;
+          if (last.pnl !== 0) {
+            const crossing = last.spot - last.pnl / rightSlope;
+            if (crossing > last.spot) breakevens.push(crossing);
+          }
+        }
+        return { maxProfit: max, maxLoss: min, breakevens: Array.from(new Set(breakevens.map((value) => Math.round(value * 100) / 100))) };
+      }
+
+      function metricMarkup(label, value, tone = '') {
+        return `<div class="metric"><div class="metric-label">${label}</div><div class="metric-value ${tone}">${value}</div></div>`;
+      }
+
+      function renderMetrics() {
+        const premium = totalPremium();
+        const stats = getPayoffStats();
+        const be = stats.breakevens.length ? stats.breakevens.map((value) => format(value, 0)).join(' / ') : '--';
+        const maxProfit = stats.maxProfit === Infinity ? 'Unlimited' : stats.maxProfit === null ? '--' : format(stats.maxProfit);
+        const maxLoss = stats.maxLoss === -Infinity ? 'Unlimited' : stats.maxLoss === null ? '--' : format(stats.maxLoss);
+        const rows = [
+          metricMarkup('Net premium', premium === null ? '--' : formatSigned(premium), premium === null ? '' : premium >= 0 ? 'positive' : 'negative'),
+          metricMarkup('Max profit*', maxProfit, 'positive'),
+          metricMarkup('Max loss*', maxLoss, 'negative'),
+          metricMarkup('Breakeven(s)*', be)
+        ].join('');
+        $('#payoffMetrics').innerHTML = rows;
+      }
+
+      function renderMoveScenarios() {
+        const spot = getSpot();
+        const canCalculate = spot > 0 && state.legs.length > 0 && state.legs.every(hasEntryPrice);
+        const scenarios = [-1000, -800, 800, 1000].map((move) => {
+          const target = Math.max(0, spot + move);
+          const pnl = canCalculate ? payoffAt(target) : null;
+          const direction = move < 0 ? '-' : '+';
+          const label = `${direction}${format(Math.abs(move), 0)} pts · ${spot ? format(target, 0) : '--'}`;
+          return metricMarkup(label, pnl === null ? '--' : formatSigned(pnl),
+            pnl === null ? '' : pnl >= 0 ? 'positive' : 'negative');
+        });
+        $('#moveScenarioMetrics').innerHTML = scenarios.join('');
+      }
+
+      function renderOiMetrics() {
+        const rows = getOiRows();
+        const { support, resistance } = getOiLevels();
+        const supportLabel = support ? `${format(support.strike, 0)} · ${formatOi(support.putOi)}` : '--';
+        const resistanceLabel = resistance ? `${format(resistance.strike, 0)} · ${formatOi(resistance.callOi)}` : '--';
+        $('#oiMetrics').innerHTML = [
+          metricMarkup('OI support · strongest put below spot', supportLabel, 'positive'),
+          metricMarkup('OI resistance · strongest call above spot', resistanceLabel, 'negative'),
+          metricMarkup('Strikes with OI', String(rows.length), ''),
+          metricMarkup('Data source', state.chainSource === 'cached-nse' ? 'Cached NSE' : state.chainSource === 'nse' ? 'NSE' : 'Unavailable', '')
+        ].join('');
+      }
+
+      function readPaperTrades() {
+        try {
+          const stored = JSON.parse(localStorage.getItem(paperTradesCacheKey) || '[]');
+          return Array.isArray(stored)
+            ? stored.filter((trade) => trade && typeof trade.id === 'string'
+              && typeof trade.status === 'string' && Array.isArray(trade.positions) && Array.isArray(trade.events))
+              : [];
+        } catch (error) {
+          console.error('Could not read saved paper trades:', error);
+          return [];
+        }
+      }
+
+      function savePaperTrades() {
+        try {
+          localStorage.setItem(paperTradesCacheKey, JSON.stringify(state.paperTrades.slice(0, 20)));
+        } catch (error) {
+          console.error('Could not save paper trades:', error);
+          showToast('Paper trade could not be saved in this browser.');
+        }
+      }
+
+      function activePaperTrade() {
+        return state.paperTrades.find((trade) => trade.status === 'open') || null;
+      }
+
+      function nseTimestampParts() {
+        const timestamp = String(state.chain?.records?.timestamp || '');
+        const match = timestamp.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+        if (!match) return null;
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const month = months.findIndex((name) => name.toLowerCase() === match[2].toLowerCase());
+        if (month < 0) return null;
+        return {
+          key: `${match[3]}-${String(month + 1).padStart(2, '0')}-${String(Number(match[1])).padStart(2, '0')}`,
+          hour: Number(match[4]),
+          minute: Number(match[5]),
+          time: new Date(Date.UTC(Number(match[3]), month, Number(match[1]), Number(match[4]), Number(match[5]), Number(match[6] || 0)) - 330 * 60 * 1000)
+        };
+      }
+
+      function paperQuotesAreFresh() {
+        const parts = nseTimestampParts();
+        if (state.chainSource !== 'nse' || !parts) return false;
+        const age = Date.now() - parts.time.getTime();
+        return age >= -paperFreshQuoteWindow && age <= paperFreshQuoteWindow;
+      }
+
+      function paperTradePnl(trade) {
+        if (state.expiry !== trade.expiry) return null;
+        let value = trade.cashFlow;
+        for (const position of trade.positions) {
+          if (!position.qty) continue;
+          const marketPrice = paperMarkPrice(position);
+          if (marketPrice === null) return null;
+          value += position.qty * trade.lotSize * marketPrice;
+        }
+        return value;
+      }
+
+      function paperExpiryPnlAtSpot(trade, spot) {
+        return trade.cashFlow + trade.positions.reduce((sum, position) => {
+          const intrinsic = position.type === 'CE'
+            ? Math.max(spot - position.strike, 0)
+            : Math.max(position.strike - spot, 0);
+          return sum + position.qty * trade.lotSize * intrinsic;
+        }, 0);
+      }
+
+      function paperExpiryRisk(trade) {
+        const breakpoints = Array.from(new Set([0, ...trade.positions.map((position) => position.strike)]));
+        const outcomes = breakpoints.map((spot) => trade.cashFlow + trade.positions.reduce((sum, position) => {
+          const intrinsic = position.type === 'CE'
+            ? Math.max(spot - position.strike, 0)
+            : Math.max(position.strike - spot, 0);
+          return sum + position.qty * trade.lotSize * intrinsic;
+        }, 0));
+        const minimum = Math.min(...outcomes);
+        const maximum = Math.max(...outcomes);
+        return { maxLoss: Math.max(0, -minimum), maxProfit: Math.max(0, maximum) };
+      }
+
+      function paperMarkPrice(position) {
+        const quote = optionQuoteFor(position);
+        const bid = Number(quote?.buyPrice1);
+        const ask = Number(quote?.sellPrice1);
+        const validBid = Number.isFinite(bid) && bid > 0;
+        const validAsk = Number.isFinite(ask) && ask > 0;
+        if (validBid && validAsk) return (bid + ask) / 2;
+        const lastPrice = quoteFor(position);
+        if (lastPrice !== null) return lastPrice;
+        if (validBid) return bid;
+        if (validAsk) return ask;
+        return null;
+      }
+
+      function paperFillPrice(action, position) {
+        const quote = optionQuoteFor(position);
+        const sidePrice = Number(action === 'BUY' ? quote?.sellPrice1 : quote?.buyPrice1);
+        if (Number.isFinite(sidePrice) && sidePrice > 0) return sidePrice;
+        return quoteFor(position);
+      }
+
+      function paperExecute(trade, action, type, strike, lots, price) {
+        const quantity = action === 'BUY' ? lots : -lots;
+        const position = trade.positions.find((item) => item.type === type && item.strike === strike);
+        if (position) {
+          position.qty += quantity;
+        } else {
+          trade.positions.push({ type, strike, qty: quantity });
+        }
+        trade.positions = trade.positions.filter((item) => item.qty !== 0);
+        trade.cashFlow += (action === 'SELL' ? 1 : -1) * price * lots * trade.lotSize;
+      }
+
+      function addPaperEvent(trade, text) {
+        trade.events.unshift({ at: Date.now(), text });
+        trade.events = trade.events.slice(0, 30);
+      }
+
+      function paperDateKey(value) {
+        const date = safeExpiryDate(value);
+        return date ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` : '';
+      }
+
+      function paperExpirySnapshotReached(trade, parts = nseTimestampParts()) {
+        if (!parts) return false;
+        const expiryKey = paperDateKey(trade.expiry);
+        return parts.key > expiryKey
+          || (parts.key === expiryKey && (parts.hour > 15 || (parts.hour === 15 && parts.minute >= 30)));
+      }
+
+      function settlePaperTrade(trade, spot, reason) {
+        if (spot <= 0) return false;
+        for (const position of [...trade.positions]) {
+          const intrinsic = position.type === 'CE'
+            ? Math.max(spot - position.strike, 0)
+            : Math.max(position.strike - spot, 0);
+          paperExecute(trade, position.qty > 0 ? 'SELL' : 'BUY', position.type, position.strike, Math.abs(position.qty), intrinsic);
+        }
+        trade.status = 'closed';
+        trade.closedAt = Date.now();
+        trade.closeReason = reason;
+        trade.finalPnl = trade.cashFlow;
+        trade.positions = [];
+        addPaperEvent(trade, `${reason} at NIFTY ${format(spot, 0)}; final simulated P&L ${formatSigned(trade.finalPnl)}.`);
+        savePaperTrades();
+        return true;
+      }
+
+      function monitorPaperTrade() {
+        const trade = activePaperTrade();
+        if (!trade) return;
+        const timestamp = nseTimestampParts();
+        if (paperExpirySnapshotReached(trade, timestamp)) {
+          settlePaperTrade(trade, getSpot(), 'Expiry settlement');
+          return;
+        }
+        if (!paperQuotesAreFresh()) return;
+
+        const pnl = paperTradePnl(trade);
+        if (pnl === null) return;
+        const targetPnl = paperProfitStep * trade.lots * (trade.rollCount + 1);
+        if (pnl < targetPnl) {
+          if (trade.pendingAdjustment || trade.adjustmentNote) {
+            delete trade.pendingAdjustment;
+            trade.adjustmentNote = '';
+            savePaperTrades();
+          }
+          return;
+        }
+
+        const nextCallWing = trade.callWing - paperRollPoints;
+        const nextPutWing = trade.putWing + paperRollPoints;
+        if (nextCallWing <= trade.atmStrike || nextPutWing >= trade.atmStrike) {
+          trade.adjustmentNote = 'Wings are one strike from the short ATM straddle; the rule bot will not suggest another inward adjustment.';
+          delete trade.pendingAdjustment;
+          savePaperTrades();
+          return;
+        }
+        const prices = [
+          paperFillPrice('SELL', { type: 'CE', strike: trade.callWing }),
+          paperFillPrice('SELL', { type: 'PE', strike: trade.putWing }),
+          paperFillPrice('BUY', { type: 'CE', strike: nextCallWing }),
+          paperFillPrice('BUY', { type: 'PE', strike: nextPutWing })
+        ];
+        if (prices.some((price) => price === null)) {
+          trade.adjustmentNote = 'Waiting for valid NSE bid/ask quotes or LTPs for all four wing options before suggesting an adjustment.';
+          delete trade.pendingAdjustment;
+          savePaperTrades();
+          return;
+        }
+        trade.pendingAdjustment = { callWing: nextCallWing, putWing: nextPutWing, targetPnl };
+        trade.adjustmentNote = '';
+        savePaperTrades();
+      }
+
+      function applyPaperRoll() {
+        const trade = activePaperTrade();
+        if (!trade || !trade.pendingAdjustment) return;
+        if (!paperQuotesAreFresh()) {
+          showToast('A fresh NSE snapshot (no more than five minutes old) is required to apply a suggested paper adjustment.');
+          renderCrownBots(trade);
+          return;
+        }
+        monitorPaperTrade();
+        if (!trade.pendingAdjustment) {
+          showToast('The profit trigger or option quotes changed; no paper adjustment was applied.');
+          renderPaperTrade();
+          return;
+        }
+        const { callWing: nextCallWing, putWing: nextPutWing, targetPnl } = trade.pendingAdjustment;
+        const pnl = paperTradePnl(trade);
+        if (pnl === null || pnl < targetPnl) {
+          delete trade.pendingAdjustment;
+          savePaperTrades();
+          showToast('The profit trigger is no longer met; no paper adjustment was applied.');
+          renderPaperTrade();
+          return;
+        }
+        const oldCall = paperFillPrice('SELL', { type: 'CE', strike: trade.callWing });
+        const oldPut = paperFillPrice('SELL', { type: 'PE', strike: trade.putWing });
+        const newCall = paperFillPrice('BUY', { type: 'CE', strike: nextCallWing });
+        const newPut = paperFillPrice('BUY', { type: 'PE', strike: nextPutWing });
+        if ([oldCall, oldPut, newCall, newPut].some((price) => price === null)) {
+          showToast('Valid quotes are required for all four wings; no paper adjustment was applied.');
+          return;
+        }
+        paperExecute(trade, 'SELL', 'CE', trade.callWing, trade.lots, oldCall);
+        paperExecute(trade, 'BUY', 'CE', nextCallWing, trade.lots, newCall);
+        paperExecute(trade, 'SELL', 'PE', trade.putWing, trade.lots, oldPut);
+        paperExecute(trade, 'BUY', 'PE', nextPutWing, trade.lots, newPut);
+        trade.callWing = nextCallWing;
+        trade.putWing = nextPutWing;
+        trade.rollCount += 1;
+        delete trade.pendingAdjustment;
+        trade.adjustmentNote = '';
+        addPaperEvent(trade, `Rule-bot suggestion applied in paper simulation: call wing ${format(nextCallWing, 0)}, put wing ${format(nextPutWing, 0)} after reaching ${format(targetPnl)} total P&L.`);
+        monitorPaperTrade();
+        savePaperTrades();
+        renderPaperTrade();
+      }
+
+      function startPaperTrade() {
+        if (activePaperTrade()) {
+          showToast('Close the active paper trade before starting another.');
+          return;
+        }
+        const lots = Math.floor(number($('#paperLots').value));
+        const spot = getSpot();
+        const strikes = getStrikes();
+        const lotSize = number($('#lotSize').value);
+        if (lots < 1 || lotSize < 1 || spot <= 0 || !strikes.length) {
+          showToast('Enter at least one lot and sync valid NSE spot and strike data first.');
+          return;
+        }
+        const atmStrike = getAtm();
+        const callPremium = paperFillPrice('SELL', { type: 'CE', strike: atmStrike });
+        const putPremium = paperFillPrice('SELL', { type: 'PE', strike: atmStrike });
+        if (callPremium === null || putPremium === null) {
+          showToast('Executable-side NSE quotes or LTPs are required for the ATM call and put.');
+          return;
+        }
+        const straddlePremium = callPremium + putPremium;
+        const targetDistance = Math.max(paperRollPoints, Math.round(straddlePremium / paperRollPoints) * paperRollPoints);
+        const upperStrikes = strikes.filter((strike) => strike > atmStrike);
+        const lowerStrikes = strikes.filter((strike) => strike < atmStrike);
+        const closestQuotedStrike = (candidates, target, type) => candidates
+          .filter((strike) => paperFillPrice('BUY', { type, strike }) !== null)
+          .sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0] ?? null;
+        const callWing = closestQuotedStrike(upperStrikes, atmStrike + targetDistance, 'CE');
+        const putWing = closestQuotedStrike(lowerStrikes, atmStrike - targetDistance, 'PE');
+        if (callWing === null || putWing === null) {
+          showToast('NSE does not provide strikes on both sides of ATM for protective wings.');
+          return;
+        }
+        if (Math.abs(callWing - atmStrike - targetDistance) > 100
+          || Math.abs(atmStrike - putWing - targetDistance) > 100) {
+          showToast('No quoted protective wings are close to the premium-based target distance.');
+          return;
+        }
+        const callWingPrice = paperFillPrice('BUY', { type: 'CE', strike: callWing });
+        const putWingPrice = paperFillPrice('BUY', { type: 'PE', strike: putWing });
+        if (callWingPrice === null || putWingPrice === null) {
+          showToast('Executable-side NSE quotes or LTPs are required for both protective wings.');
+          return;
+        }
+        const creditPerPoint = callPremium + putPremium - callWingPrice - putWingPrice;
+        const callWidth = callWing - atmStrike;
+        const putWidth = atmStrike - putWing;
+        const maxLoss = Math.max(0, (Math.max(callWidth, putWidth) - creditPerPoint) * lotSize * lots);
+        const trade = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          status: 'open',
+          createdAt: Date.now(),
+          expiry: state.expiry,
+          spotAtEntry: spot,
+          atmStrike,
+          callWing,
+          putWing,
+          initialCallWing: callWing,
+          initialPutWing: putWing,
+          targetDistance,
+          straddlePremium,
+          creditPerPoint,
+          initialCredit: creditPerPoint * lotSize * lots,
+          maxLoss,
+          lots,
+          lotSize,
+          cashFlow: 0,
+          positions: [],
+          rollCount: 0,
+          pendingAdjustment: null,
+          events: []
+        };
+        paperExecute(trade, 'SELL', 'CE', atmStrike, lots, callPremium);
+        paperExecute(trade, 'SELL', 'PE', atmStrike, lots, putPremium);
+        paperExecute(trade, 'BUY', 'CE', callWing, lots, callWingPrice);
+        paperExecute(trade, 'BUY', 'PE', putWing, lots, putWingPrice);
+        const timestamp = state.chain?.records?.timestamp || 'timestamp unavailable';
+        addPaperEvent(trade, `Started at NIFTY ${format(spot, 0)} using NSE snapshot ${timestamp}; short ATM ${format(atmStrike, 0)} straddle, long wings ${format(putWing, 0)} PE / ${format(callWing, 0)} CE.`);
+        state.paperTrades.unshift(trade);
+        state.paperTrades = state.paperTrades.slice(0, 20);
+        savePaperTrades();
+        renderPaperTrade();
+      }
+
+      function closePaperTrade() {
+        const trade = activePaperTrade();
+        if (!trade) return;
+        const executions = trade.positions.map((position) => ({
+          position,
+          price: paperFillPrice(position.qty > 0 ? 'SELL' : 'BUY', position)
+        }));
+        if (executions.some((item) => item.price === null)) {
+          showToast('Cannot close the paper trade until all open options have valid NSE quotes or LTPs.');
+          return;
+        }
+        executions.forEach(({ position, price }) => {
+          paperExecute(trade, position.qty > 0 ? 'SELL' : 'BUY', position.type, position.strike, Math.abs(position.qty), price);
+        });
+        trade.status = 'closed';
+        trade.closedAt = Date.now();
+        trade.closeReason = 'Manual close at NSE LTP';
+        trade.finalPnl = trade.cashFlow;
+        trade.positions = [];
+        addPaperEvent(trade, `Manually closed at NSE LTP; final simulated P&L ${formatSigned(trade.finalPnl)}.`);
+        savePaperTrades();
+        renderPaperTrade();
+      }
+
+      function setBotStatus(id, text, tone = '') {
+        const element = $(`#${id}`);
+        element.textContent = text;
+        element.className = `bot-status${tone ? ` ${tone}` : ''}`;
+      }
+
+      function renderStrategyBots() {
+        const fresh = paperQuotesAreFresh();
+        const buttons = ['oiBiasSuggestionBtn', 'oiLevelsSuggestionBtn', 'consensusSuggestionBtn'];
+        buttons.forEach((id) => { $(`#${id}`).disabled = true; });
+        if (!state.chain || !getStrikes().length) {
+          setBotStatus('oiBiasBotStatus', 'Waiting for synchronized NSE option-chain data.');
+          setBotStatus('oiLevelsBotStatus', 'Waiting for synchronized NSE option-chain data.');
+          setBotStatus('consensusBotStatus', 'Waiting for synchronized NSE option-chain data.');
+          setBotStatus('snapshotBotStatus', 'No live market context yet; snapshot names alone are not enough to reconstruct rules.');
+          return;
+        }
+        if (!fresh) {
+          const message = 'Snapshot is stale or cached; refresh during market hours to enable suggestions.';
+          setBotStatus('oiBiasBotStatus', message, 'warning');
+          setBotStatus('oiLevelsBotStatus', message, 'warning');
+          setBotStatus('consensusBotStatus', message, 'warning');
+          setBotStatus('snapshotBotStatus', 'Known names: Monthly Calendar/Ratio Strangle, Partially Covered Ratio Strangle, NBLR, and Batman. Full rules are not available, so no direct match is suggested.', 'warning');
+          return;
+        }
+
+        const oiRows = getOiRows();
+        const callOiTotal = oiRows.reduce((total, row) => total + (Number.isFinite(row.callOi) && row.callOi > 0 ? row.callOi : 0), 0);
+        const putOiTotal = oiRows.reduce((total, row) => total + (Number.isFinite(row.putOi) && row.putOi > 0 ? row.putOi : 0), 0);
+        if (!callOiTotal || !putOiTotal) {
+          const message = 'The current chain does not contain usable call and put OI totals.';
+          setBotStatus('oiBiasBotStatus', message, 'warning');
+          setBotStatus('oiLevelsBotStatus', message, 'warning');
+          setBotStatus('consensusBotStatus', message, 'warning');
+          setBotStatus('snapshotBotStatus', 'Historical snapshot strategy names are not enough to derive current entry/exit rules.', 'warning');
+          return;
+        }
+
+        const pcr = putOiTotal / callOiTotal;
+        const pcrBias = pcr >= 1.15 ? 'bullish' : pcr <= 0.85 ? 'bearish' : 'neutral';
+        const pcrTemplate = pcrBias === 'bullish' ? 'Bull Call Spread' : pcrBias === 'bearish' ? 'Bear Put Spread' : 'Iron Condor';
+        const pcrTone = pcrBias === 'neutral' ? '' : 'positive';
+        setBotStatus('oiBiasBotStatus', `Aggregate OI PCR ${format(pcr)} → ${pcrBias} heuristic (≥1.15 bullish, ≤0.85 bearish); candidate: ${pcrTemplate}.`, pcrTone);
+        $('#oiBiasSuggestionBtn').disabled = false;
+        $('#oiBiasSuggestionBtn').textContent = `Load ${pcrTemplate} preview`;
+        $('#oiBiasSuggestionBtn').dataset.template = pcrTemplate;
+
+        const { support, resistance } = getOiLevels();
+        if (!support || !resistance) {
+          setBotStatus('oiLevelsBotStatus', 'A strong put-OI support and call-OI resistance on both sides of spot are required.', 'warning');
+          setBotStatus('consensusBotStatus', 'Consensus unavailable because the OI-level bot has no two-sided boundaries.', 'warning');
+          setBotStatus('snapshotBotStatus', 'i2gain photo names are recorded, but their full trading rules are not available for a direct automated match.', 'warning');
+          return;
+        }
+
+        const spot = getSpot();
+        const supportDistance = spot - support.strike;
+        const resistanceDistance = resistance.strike - spot;
+        const levelsBias = supportDistance + 50 < resistanceDistance
+          ? 'bullish'
+          : resistanceDistance + 50 < supportDistance ? 'bearish' : 'neutral';
+        const levelsTemplate = levelsBias === 'bullish' ? 'Bull Call Spread' : levelsBias === 'bearish' ? 'Bear Put Spread' : 'Iron Condor';
+        setBotStatus('oiLevelsBotStatus', `Strongest OI levels: support ${format(support.strike, 0)} (${format(supportDistance, 0)} points away), resistance ${format(resistance.strike, 0)} (${format(resistanceDistance, 0)} points away) → ${levelsBias} heuristic; candidate: ${levelsTemplate}.`, levelsBias === 'neutral' ? '' : 'positive');
+        $('#oiLevelsSuggestionBtn').disabled = false;
+        $('#oiLevelsSuggestionBtn').textContent = `Load ${levelsTemplate} preview`;
+        $('#oiLevelsSuggestionBtn').dataset.template = levelsTemplate;
+
+        const agreement = pcrBias === levelsBias && pcrBias !== 'neutral';
+        const consensusBias = agreement ? pcrBias : 'neutral / mixed';
+        const consensusTemplate = agreement ? (pcrBias === 'bullish' ? 'Bull Call Spread' : 'Bear Put Spread') : 'Iron Condor';
+        setBotStatus('consensusBotStatus', `PCR and OI-level bots ${agreement ? `agree on a ${consensusBias} tilt` : 'do not agree on a directional tilt'}; defined-risk candidate: ${consensusTemplate}.`, agreement ? 'positive' : '');
+        $('#consensusSuggestionBtn').disabled = false;
+        $('#consensusSuggestionBtn').textContent = `Load ${consensusTemplate} preview`;
+        $('#consensusSuggestionBtn').dataset.template = consensusTemplate;
+        setBotStatus('snapshotBotStatus', 'Historical names found, but the photos do not specify complete entry, exit, adjustment, and risk rules. These generic suggestions are not equivalent to i2gain strategies.', 'warning');
+      }
+
+      function renderCrownBots(trade) {
+        const active = trade?.status === 'open';
+        const fresh = paperQuotesAreFresh();
+        const strikes = getStrikes();
+        const atmStrike = getAtm();
+        const callPremium = strikes.length ? paperFillPrice('SELL', { type: 'CE', strike: atmStrike }) : null;
+        const putPremium = strikes.length ? paperFillPrice('SELL', { type: 'PE', strike: atmStrike }) : null;
+
+        if (active) {
+          setBotStatus('entryBotStatus', `Paper trade open: short ${format(trade.atmStrike, 0)} CE/PE; long wings ${format(trade.putWing, 0)} PE and ${format(trade.callWing, 0)} CE.`);
+        } else if (!state.chain || !strikes.length) {
+          setBotStatus('entryBotStatus', 'Waiting for synchronized NSE option-chain data.');
+        } else if (!fresh) {
+          setBotStatus('entryBotStatus', 'NSE snapshot is stale or cached; the entry bot will not suggest wing strikes.', 'warning');
+        } else if (callPremium === null || putPremium === null) {
+          setBotStatus('entryBotStatus', 'No usable ATM bid/ask or LTP yet; the bot will not estimate wing strikes.', 'warning');
+        } else {
+          const distance = Math.max(paperRollPoints, Math.round((callPremium + putPremium) / paperRollPoints) * paperRollPoints);
+          const closestQuotedStrike = (candidates, target, type) => candidates
+            .filter((strike) => paperFillPrice('BUY', { type, strike }) !== null)
+            .sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0] ?? null;
+          const callWing = closestQuotedStrike(strikes.filter((strike) => strike > atmStrike), atmStrike + distance, 'CE');
+          const putWing = closestQuotedStrike(strikes.filter((strike) => strike < atmStrike), atmStrike - distance, 'PE');
+          setBotStatus('entryBotStatus', callWing === null || putWing === null
+            ? `Combined ATM premium ${format(callPremium + putPremium)}; quoted protective wings are not available on both sides.`
+            : Math.abs(callWing - atmStrike - distance) > 100 || Math.abs(atmStrike - putWing - distance) > 100
+              ? `Combined ATM premium ${format(callPremium + putPremium)} implies about ${format(distance, 0)} points, but the available quoted wings are too far from that target.`
+            : `Rule-based candidate: sell ATM ${format(atmStrike, 0)} CE/PE; combined premium ${format(callPremium + putPremium)} → about ${format(distance, 0)} points; quoted wings ${format(putWing, 0)} PE / ${format(callWing, 0)} CE. Paper preview only.`);
+        }
+
+        $('#applyPaperRollBtn').disabled = !active || !trade.pendingAdjustment || !fresh;
+        if (!active) {
+          setBotStatus('rollBotStatus', 'Start a Crown paper trade to monitor the ₹500-per-lot trigger.');
+          setBotStatus('butterflyBotStatus', 'Start a Crown paper trade to check the two-sided scenario condition.');
+          setBotStatus('riskBotStatus', state.chain
+            ? `${fresh ? 'Fresh' : 'Stale or cached'} NSE snapshot; no open paper position to assess.${fresh ? '' : ' Suggestions are paused.'}`
+            : 'Waiting for NSE option-chain data.', fresh || !state.chain ? '' : 'warning');
+          return;
+        }
+
+        const pnl = paperTradePnl(trade);
+        const targetPnl = paperProfitStep * trade.lots * (trade.rollCount + 1);
+        const pending = trade.pendingAdjustment;
+        if (!fresh) {
+          setBotStatus('rollBotStatus', 'Snapshot is stale/cached; rule-bot recommendations are paused until a fresh NSE quote.');
+        } else if (pnl === null) {
+          setBotStatus('rollBotStatus', 'Current expiry does not match the open paper trade; no roll suggestion is available.', 'warning');
+        } else if (pending) {
+          setBotStatus('rollBotStatus', `Trigger met (${format(pnl)} / ${format(targetPnl)} total). Suggest selling the old wings and buying ${format(pending.putWing, 0)} PE / ${format(pending.callWing, 0)} CE; confirm to update the paper simulation.`, 'positive');
+        } else if (trade.adjustmentNote) {
+          setBotStatus('rollBotStatus', trade.adjustmentNote, 'warning');
+        } else {
+          const pnlPerLot = pnl / trade.lots;
+          setBotStatus('rollBotStatus', `Paper P&L ${format(pnlPerLot)} per lot; next trigger ${format(paperProfitStep * (trade.rollCount + 1))} per lot. Each confirmed step moves both wings inward ${format(paperRollPoints, 0)} points.`);
+        }
+
+        const putWingPnl = paperExpiryPnlAtSpot(trade, trade.putWing) / trade.lots;
+        const callWingPnl = paperExpiryPnlAtSpot(trade, trade.callWing) / trade.lots;
+        const initialPutWing = trade.initialPutWing ?? trade.putWing;
+        const initialCallWing = trade.initialCallWing ?? trade.callWing;
+        if (putWingPnl >= paperProfitStep && callWingPnl >= paperProfitStep) {
+          setBotStatus('butterflyBotStatus', `Both wing-strike expiry scenarios meet the threshold (${format(putWingPnl)} PE side / ${format(callWingPnl)} CE side per lot). Diagram-based paper idea: add ${trade.lots} long ${format(initialPutWing, 0)} PE and ${trade.lots} long ${format(initialCallWing, 0)} CE, plus sell ${2 * trade.lots} ${format(initialPutWing + paperRollPoints, 0)} PE and ${2 * trade.lots} ${format(initialCallWing - paperRollPoints, 0)} CE. Review the interpretation; not applied.`, 'positive');
+        } else {
+          setBotStatus('butterflyBotStatus', `Interpreted check: expiry P&L at current put/call wings is ${format(putWingPnl)} / ${format(callWingPnl)} per lot; both must reach ${format(paperProfitStep)}. No butterfly suggestion yet.`);
+        }
+
+        const risk = paperExpiryRisk(trade);
+        setBotStatus('riskBotStatus', `${fresh ? 'Fresh' : 'Stale/cached'} snapshot · current maximum expiry loss estimate ${format(risk.maxLoss)} · no stop-loss rule is defined.${fresh ? '' : ' Recommendations are paused.'}`, 'warning');
+      }
+
+      function renderPaperTrade() {
+        const trade = activePaperTrade() || state.paperTrades[0] || null;
+        const active = trade?.status === 'open';
+        expirySelect.disabled = Boolean(active);
+        if (active) $('#paperLots').value = String(trade.lots);
+        $('#paperLots').disabled = Boolean(active);
+        $('#startPaperTradeBtn').disabled = Boolean(active);
+        $('#closePaperTradeBtn').disabled = !active;
+        const status = $('#paperStatus');
+        const metrics = $('#paperMetrics');
+        const events = $('#paperEvents');
+        status.classList.toggle('warning', false);
+        if (!trade) {
+          status.textContent = 'Paper trade not started.';
+          metrics.innerHTML = metricMarkup('Strategy', 'Crown · spot-based') + metricMarkup('Expiry', state.expiry || '--') + metricMarkup('Size', '1 lot default');
+          events.replaceChildren();
+          renderCrownBots(null);
+          return;
+        }
+        const fresh = paperQuotesAreFresh();
+        if (active) {
+          const timestamp = state.chain?.records?.timestamp || 'timestamp unavailable';
+          status.textContent = fresh
+            ? `Open · rule-bot suggestions enabled · NSE snapshot ${timestamp}.`
+            : `Open · stale/cached snapshot ${timestamp}; rule-bot suggestions paused.`;
+          status.classList.toggle('warning', !fresh);
+        } else {
+          status.textContent = `${trade.closeReason || 'Closed'} · ${trade.expiry}.`;
+        }
+        const currentPnl = active ? paperTradePnl(trade) : trade.finalPnl;
+        const risk = active ? paperExpiryRisk(trade) : { maxLoss: trade.maxLoss };
+        const pnlLabel = currentPnl === null ? '--' : formatSigned(currentPnl);
+        const nextTarget = paperProfitStep * trade.lots * (trade.rollCount + 1);
+        metrics.innerHTML = [
+          metricMarkup('Spot at entry', format(trade.spotAtEntry, 0)),
+          metricMarkup('Position size', `${trade.lots} lot(s) · ${format(trade.lotSize, 0)} units/lot`),
+          metricMarkup('ATM / wings', `${format(trade.atmStrike, 0)} · ${format(trade.putWing, 0)} PE / ${format(trade.callWing, 0)} CE`),
+          metricMarkup('Initial net credit', formatSigned(trade.initialCredit), trade.initialCredit >= 0 ? 'positive' : 'negative'),
+          metricMarkup(active ? 'Current max expiry loss*' : 'Initial max expiry loss*', format(risk.maxLoss), 'negative'),
+          metricMarkup(active ? 'Total paper P&L' : 'Final paper P&L', pnlLabel, currentPnl === null ? '' : currentPnl >= 0 ? 'positive' : 'negative'),
+          metricMarkup('Next adjustment trigger', active ? `${format(nextTarget)} total` : '—')
+        ].join('');
+        renderCrownBots(active ? trade : null);
+        events.replaceChildren();
+        const notes = [];
+        if (trade.adjustmentNote) notes.push(trade.adjustmentNote);
+        if (active && trade.pendingAdjustment) notes.push(`Rule bot suggests a paper adjustment at ${format(trade.pendingAdjustment.targetPnl)} total P&L; confirm it above to apply.`);
+        if (active && !fresh) notes.push('Suggestions resume only after NSE publishes a fresh snapshot; displayed P&L is the last available mark.');
+        trade.events.forEach((item) => notes.push(new Date(item.at).toLocaleString() + ' · ' + item.text));
+        notes.forEach((text) => {
+          const line = document.createElement('div');
+          line.className = 'paper-event';
+          line.textContent = text;
+          events.append(line);
+        });
+      }
+
+      function drawCombinedChart(canvas) {
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const width = Math.max(1, rect.width);
+        const height = 300;
+        const scale = window.devicePixelRatio || 1;
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+        canvas.style.height = height + 'px';
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+        ctx.clearRect(0, 0, width, height);
+        const showPayoff = $('#showPayoff').checked;
+        const showTheoreticalPnl = $('#showTheoreticalPnl').checked;
+        const showCallOi = $('#showCallOi').checked;
+        const showPutOi = $('#showPutOi').checked;
+        if (!showPayoff && !showTheoreticalPnl && !showCallOi && !showPutOi) {
+          ctx.fillStyle = '#8c98a9';
+          ctx.font = '13px Segoe UI, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Turn on a chart layer above to display data', width / 2, height / 2);
+          return;
+        }
+
+        const center = getSpot() || getAtm();
+        if (!center) {
+          ctx.fillStyle = '#8c98a9';
+          ctx.font = '13px Segoe UI, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('NSE market data is not available yet', width / 2, height / 2);
+          return;
+        }
+        const strikes = state.legs.map((leg) => number(leg.strike)).filter((strike) => strike > 0);
+        const range = Math.max(center * 0.08, ...strikes.map((strike) => Math.abs(strike - center) * 1.35), 1000);
+        const spanX = range * 2;
+        const baseMinX = center - range;
+        const minX = Math.max(0, baseMinX + state.chartPanOffset);
+        const maxX = minX + spanX;
+        const pad = { top: 42, right: width < 500 ? 48 : 64, bottom: 42, left: width < 500 ? 54 : 72 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+        state.chartPlot = { left: pad.left, width: plotW, span: spanX };
+        const x = (strike) => pad.left + (strike - minX) / (maxX - minX) * plotW;
+        const allRows = getOiRows();
+        const rows = allRows.filter((row) => row.strike >= minX && row.strike <= maxX);
+        const oiRows = rows.filter((row) => (showCallOi && Number.isFinite(row.callOi)) || (showPutOi && Number.isFinite(row.putOi)));
+        const maxOi = Math.max(1, ...oiRows.flatMap((row) => [
+          showCallOi ? row.callOi : 0,
+          showPutOi ? row.putOi : 0
+        ]).filter(Number.isFinite));
+        const yOi = (value) => pad.top + plotH - value / maxOi * plotH;
+        const hasPayoff = state.legs.length > 0 && state.legs.every(hasEntryPrice);
+        const model = showTheoreticalPnl ? getModeledLegs() : null;
+        const hasTheoreticalPnl = Boolean(model);
+        const payoffPoints = showPayoff && hasPayoff
+          ? Array.from({ length: 201 }, (_, index) => {
+            const spot = minX + (maxX - minX) * index / 200;
+            return { spot, pnl: payoffAt(spot) };
+          })
+          : [];
+        const theoreticalPoints = showTheoreticalPnl && hasTheoreticalPnl
+          ? Array.from({ length: 201 }, (_, index) => {
+            const spot = minX + (maxX - minX) * index / 200;
+            return { spot, pnl: modeledPnlAt(spot, model) };
+          }).filter((point) => Number.isFinite(point.pnl))
+          : [];
+        const pnlPoints = [...payoffPoints, ...theoreticalPoints];
+        let minY = Math.min(0, ...pnlPoints.map((point) => point.pnl));
+        let maxY = Math.max(0, ...pnlPoints.map((point) => point.pnl));
+        if (minY === maxY) { minY -= 1; maxY += 1; }
+        const yPadding = (maxY - minY) * 0.1 || 1;
+        minY -= yPadding;
+        maxY += yPadding;
+        const yPnl = (pnl) => pad.top + (maxY - pnl) / (maxY - minY) * plotH;
+        const { support, resistance } = getOiLevels();
+
+        ctx.font = '10px Segoe UI, sans-serif';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i <= 4; i++) {
+          const py = pad.top + plotH * i / 4;
+          ctx.strokeStyle = '#2b3442';
+          ctx.beginPath(); ctx.moveTo(pad.left, py); ctx.lineTo(width - pad.right, py); ctx.stroke();
+          if ((showPayoff && hasPayoff) || (showTheoreticalPnl && hasTheoreticalPnl)) {
+            const value = maxY - (maxY - minY) * i / 4;
+            ctx.fillStyle = '#a9bdff';
+            ctx.textAlign = 'right';
+            ctx.fillText(format(value, 0), pad.left - 8, py);
+          }
+          if (showCallOi || showPutOi) {
+            ctx.fillStyle = '#8c98a9';
+            ctx.textAlign = 'left';
+            ctx.fillText(formatOi(maxOi * (4 - i) / 4), width - pad.right + 8, py);
+          }
+        }
+
+        const slot = plotW / Math.max(1, oiRows.length);
+        const barWidth = Math.max(2, Math.min(12, slot * 0.32));
+        oiRows.forEach((row) => {
+          const centerX = x(row.strike);
+          if (showCallOi && Number.isFinite(row.callOi)) {
+            const barHeight = row.callOi / maxOi * plotH;
+            ctx.fillStyle = 'rgba(255, 107, 118, 0.55)';
+            ctx.fillRect(centerX - barWidth - 1, pad.top + plotH - barHeight, barWidth, barHeight);
+          }
+          if (showPutOi && Number.isFinite(row.putOi)) {
+            const barHeight = row.putOi / maxOi * plotH;
+            ctx.fillStyle = 'rgba(57, 201, 138, 0.55)';
+            ctx.fillRect(centerX + 1, pad.top + plotH - barHeight, barWidth, barHeight);
+          }
+        });
+
+        if (showPayoff && hasPayoff) {
+          const zeroY = yPnl(0);
+          const fillExpirySegment = (coordinates, profitable) => {
+            ctx.fillStyle = profitable ? 'rgba(57, 201, 138, 0.18)' : 'rgba(237, 125, 49, 0.20)';
+            ctx.beginPath();
+            coordinates.forEach(([pointX, pointY], pointIndex) => {
+              if (pointIndex === 0) ctx.moveTo(pointX, pointY);
+              else ctx.lineTo(pointX, pointY);
+            });
+            ctx.closePath();
+            ctx.fill();
+          };
+          payoffPoints.slice(1).forEach((point, index) => {
+            const previous = payoffPoints[index];
+            const previousX = x(previous.spot);
+            const pointX = x(point.spot);
+            const previousY = yPnl(previous.pnl);
+            const pointY = yPnl(point.pnl);
+            if (previous.pnl * point.pnl < 0) {
+              const crossingX = previousX + (pointX - previousX) * (-previous.pnl) / (point.pnl - previous.pnl);
+              fillExpirySegment([[previousX, zeroY], [previousX, previousY], [crossingX, zeroY]], previous.pnl > 0);
+              fillExpirySegment([[crossingX, zeroY], [pointX, pointY], [pointX, zeroY]], point.pnl > 0);
+            } else {
+              fillExpirySegment([
+                [previousX, zeroY],
+                [previousX, previousY],
+                [pointX, pointY],
+                [pointX, zeroY]
+              ], (previous.pnl + point.pnl) >= 0);
+            }
+          });
+          ctx.strokeStyle = '#d98236';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          payoffPoints.forEach((point, index) => {
+            if (index === 0) ctx.moveTo(x(point.spot), yPnl(point.pnl));
+            else ctx.lineTo(x(point.spot), yPnl(point.pnl));
+          });
+          ctx.stroke();
+        }
+        if (showTheoreticalPnl && hasTheoreticalPnl) {
+          ctx.strokeStyle = '#7186ff';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([2, 5]);
+          ctx.beginPath();
+          theoreticalPoints.forEach((point, index) => {
+            if (index === 0) ctx.moveTo(x(point.spot), yPnl(point.pnl));
+            else ctx.lineTo(x(point.spot), yPnl(point.pnl));
+          });
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if ((showPayoff && hasPayoff) || (showTheoreticalPnl && hasTheoreticalPnl)) {
+          ctx.strokeStyle = '#738096';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath(); ctx.moveTo(pad.left, yPnl(0)); ctx.lineTo(width - pad.right, yPnl(0)); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if (showPayoff && !hasPayoff) {
+          ctx.fillStyle = '#f4c46a';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillText('Expiry P&L unavailable: enter a valid traded price for each leg', pad.left + plotW / 2, pad.top + 16);
+        }
+        if (showTheoreticalPnl && !hasTheoreticalPnl) {
+          ctx.fillStyle = '#f4c46a';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillText('Modeled P&L unavailable: valid entry prices and NSE option quotes are required', pad.left + plotW / 2, pad.top + 30);
+        }
+
+        if (showPayoff && hasPayoff) {
+          getPayoffStats().breakevens.forEach((breakeven) => {
+            if (breakeven < minX || breakeven > maxX) return;
+            const breakevenX = x(breakeven);
+            ctx.strokeStyle = 'rgba(232, 237, 245, 0.55)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([2, 4]);
+            ctx.beginPath(); ctx.moveTo(breakevenX, pad.top); ctx.lineTo(breakevenX, pad.top + plotH); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#e8edf5';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'alphabetic';
+            ctx.fillText(`BE ${format(breakeven, 0)}`, breakevenX, height - 31);
+          });
+        }
+
+        const drawLevel = (level, color, label, labelY) => {
+          if (!level || level.strike < minX || level.strike > maxX) return;
+          const levelX = x(level.strike);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.moveTo(levelX, pad.top); ctx.lineTo(levelX, pad.top + plotH); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = color;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillText(`${label} ${format(level.strike, 0)}`, levelX, labelY);
+        };
+        const supportLabel = support && `Support ${format(support.strike, 0)}`;
+        const resistanceLabel = resistance && `Resistance ${format(resistance.strike, 0)}`;
+        const levelLabelsOverlap = showPutOi && showCallOi && support && resistance
+          && Math.abs(x(support.strike) - x(resistance.strike))
+            < (ctx.measureText(supportLabel).width + ctx.measureText(resistanceLabel).width) / 2 + 8;
+        if (showPutOi) drawLevel(support, '#39c98a', 'Support', 16);
+        if (showCallOi) drawLevel(resistance, '#ff6b76', 'Resistance', levelLabelsOverlap ? 31 : 16);
+
+        ctx.fillStyle = '#8c98a9';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        (width < 500 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).forEach((ratio) => {
+          ctx.fillText(format(minX + (maxX - minX) * ratio, 0), pad.left + plotW * ratio, height - 19);
+        });
+        const spotX = x(center);
+        if (spotX >= pad.left && spotX <= width - pad.right) {
+          ctx.strokeStyle = '#f4c46a';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath(); ctx.moveTo(spotX, pad.top); ctx.lineTo(spotX, pad.top + plotH); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#f4c46a';
+          ctx.textAlign = 'center';
+          ctx.fillText('Spot ' + format(center, 0), spotX, height - 4);
+        }
+        if ((showPayoff && hasPayoff) || (showTheoreticalPnl && hasTheoreticalPnl)) {
+          ctx.save();
+          ctx.translate(14, pad.top + plotH / 2);
+          ctx.rotate(-Math.PI / 2);
+          ctx.fillStyle = '#a9bdff';
+          ctx.textAlign = 'center';
+          ctx.fillText('Estimated P&L', 0, 0);
+          ctx.restore();
+        }
+        if (showCallOi || showPutOi) {
+          ctx.save();
+          ctx.translate(width - 10, pad.top + plotH / 2);
+          ctx.rotate(Math.PI / 2);
+          ctx.fillStyle = '#8c98a9';
+          ctx.textAlign = 'center';
+          ctx.fillText('Open interest · contracts', 0, 0);
+          ctx.restore();
+        }
+      }
+
+      function renderAll() {
+        renderLegs();
+        renderMetrics();
+        renderMoveScenarios();
+        renderOiMetrics();
+        renderStrategyBots();
+        renderPaperTrade();
+        drawCombinedChart($('#payoffChart2'));
+      }
+
+      function createLeg(action = 'BUY', type = 'CE', strike = getStrategyAnchor(), qty = 1) {
+        const leg = { action, type, strike: Number(strike), qty: Number(qty), entryPrice: null, entryPriceManual: false };
+        leg.entryPrice = quoteFor(leg);
+        return leg;
+      }
+      function addLeg(action = 'BUY', type = 'CE', offset = 0, qty = 1) {
+        if (!getStrikes().length) {
+          showToast('Sync NSE option-chain data before adding a leg.');
+          return;
+        }
+        const strike = findStrike(getStrategyAnchor() + offset);
+        state.legs.push(createLeg(action, type, strike, qty));
+        renderAll();
+      }
+      function findStrike(target) {
+        const strikes = getStrikes();
+        return strikes.length ? strikes.reduce((a, b) => Math.abs(b - target) < Math.abs(a - target) ? b : a) : Math.round(target / 50) * 50;
+      }
+
+      function loadTemplate(name) {
+        const template = templates.find((item) => item.name === name);
+        if (!template) return false;
+        if (!getStrikes().length) {
+          showToast('Sync NSE option-chain data before loading a strategy.');
+          return false;
+        }
+        state.activeTemplateName = template.name;
+        const anchor = template.anchor === 'spot' ? getAtm() : getStrategyAnchor();
+        state.legs = template.legs.map(([action, type, offset, qty]) => createLeg(action, type, findStrike(anchor + offset), qty));
+        $('#strategyTitle').textContent = template.name;
+        $('#strategyTemplateSelect').value = template.name;
+        renderAll();
+        return true;
+      }
+
+      function clearSelectedStrategy() {
+        state.activeTemplateName = null;
+        $('#strategyTemplateSelect').value = '';
+      }
+
+      function refreshTemplateForExpiry() {
+        if (!state.activeTemplateName) return;
+        const template = templates.find((item) => item.name === state.activeTemplateName);
+        if (!template) return;
+        const anchor = template.anchor === 'spot' ? getAtm() : getStrategyAnchor();
+        state.legs = template.legs.map(([action, type, offset, qty]) => createLeg(action, type, findStrike(anchor + offset), qty));
+        $('#strategyTitle').textContent = template.name;
+        renderAll();
+      }
+
+      function renderStrategies() {
+        const list = $('#strategyList');
+        list.replaceChildren();
+        const strategySelect = $('#strategyTemplateSelect');
+        strategySelect.replaceChildren(new Option('Select a strategy…', ''));
+        ['Bullish', 'Bearish', 'Neutral'].forEach((groupName) => {
+          const group = document.createElement('optgroup');
+          group.label = groupName;
+          templates.filter((item) => item.group === groupName).forEach((item) => {
+            group.append(new Option(`${item.name} — ${item.note}`, item.name));
+          });
+          strategySelect.append(group);
+        });
+          strategySelect.value = state.activeTemplateName || '';
+        const expiryDate = safeExpiryDate(state.expiry);
+        const expiryLabel = expiryDate
+          ? expiryDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+          : 'expiry unavailable';
+        const anchorLabel = getStrikes().length ? format(getStrategyAnchor(), 0) : 'strike unavailable';
+        $('.right-intro').textContent = `Live NIFTY templates are anchored to ${expiryLabel} at ${anchorLabel}. Select a template to review its editable legs and payoff. Confirm current prices and risks before any trade.`;
+        templates.filter((item) => state.activeFilter === 'All' || item.group === state.activeFilter).forEach((item) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'strategy-card';
+          button.innerHTML = `<span><strong>${item.name}</strong><small>${item.note}</small></span><span class="strategy-arrow">›</span>`;
+          button.addEventListener('click', () => {
+            loadTemplate(item.name);
+          });
+          list.append(button);
+        });
+      }
+
+      function updateMarketHeader() {
+        const spot = getSpot();
+        $('#spotValue').textContent = spot ? format(spot) : '--';
+        $('#atmValue').textContent = state.chain ? format(getAtm(), 0) : '--';
+        $('#marketTime').textContent = state.chain?.records?.timestamp || (state.chainSource === 'cached-nse' ? 'Cached NSE' : '--');
+        $('#analysisExpiry').textContent = state.expiry || 'Selected expiry';
+      }
+
+      async function fetchChain() {
+        const button = $('#refreshBtn');
+        if (window.location.protocol === 'file:') {
+          statusEl.classList.add('error');
+          statusEl.textContent = 'NSE data needs the local bridge. Start Run_Nifty_Strategy_Builder.bat and open http://127.0.0.1:8765/.';
+          return;
+        }
+        state.requestController?.abort();
+        const controller = new AbortController();
+        state.requestController = controller;
+        const requestId = ++state.requestId;
+        button.disabled = true;
+        statusEl.classList.remove('error');
+        statusEl.textContent = `Loading NSE option-chain data${state.expiry ? ` for ${state.expiry}` : ''}…`;
+        try {
+          const query = new URLSearchParams({ symbol: 'NIFTY' });
+          if (state.expiry) query.set('expiry', state.expiry);
+          const response = await fetch(`/api/option-chain?${query}`, { headers: { Accept: 'application/json' }, signal: controller.signal, cache: 'no-store' });
+          if (!response.ok) {
+            const error = await response.json().catch(() => null);
+            throw new Error(error?.error || `Option-chain service returned HTTP ${response.status}.`);
+          }
+          const data = await response.json();
+          if (!data?.records || !Array.isArray(data.records.expiryDates) || !Array.isArray(data.records.data)) {
+            throw new Error('The NSE response did not contain the expected option-chain data.');
+          }
+          if (requestId !== state.requestId) return;
+          const previousExpiry = state.chain?.records?.selectedExpiry || state.expiry;
+          const availableExpiries = Array.from(new Set(data.records.expiryDates.filter((expiry) =>
+            typeof expiry === 'string' && safeExpiryDate(expiry))));
+          if (!availableExpiries.length) {
+            throw new Error('NSE returned no valid expiry dates.');
+          }
+          state.chain = data;
+          state.chainSource = 'nse';
+          state.expiry = data.records.selectedExpiry || state.expiry;
+          saveCachedChain(state.chain);
+          populateExpiries(availableExpiries);
+          if (previousExpiry && previousExpiry !== state.expiry && !state.activeTemplateName) {
+            state.legs = state.legs.map((leg) => leg.entryPriceManual ? leg : { ...leg, entryPrice: quoteFor(leg) });
+          }
+          if (state.activeTemplateName) {
+            refreshTemplateForExpiry();
+          } else if (!state.legs.length && !state.initialStrategyLoaded) {
+            state.initialStrategyLoaded = loadTemplate('Nifty Strike Combo');
+          } else {
+            state.legs = state.legs.map((leg) => {
+              const strikes = getStrikes();
+              return strikes.includes(Number(leg.strike)) ? leg : { ...leg, strike: findStrike(leg.strike) };
+            });
+          }
+          updateMarketHeader();
+          if (!$('#scenarioSpot').value) $('#scenarioSpot').value = String(Math.round(getAtm() / 50) * 50);
+          const dataTime = data.records.timestamp || 'timestamp unavailable';
+          statusEl.textContent = `NSE data · ${dataTime} · ${getStrikes().length} strikes for ${state.expiry}`;
+          renderStrategies();
+          monitorPaperTrade();
+          renderAll();
+        } catch (error) {
+          if (requestId !== state.requestId || error.name === 'AbortError') return;
+          if (!state.chain) {
+            const cached = readCachedChain();
+            if (cached) {
+              state.chain = cached.chain;
+              state.chainSource = 'cached-nse';
+              state.expiry = activePaperTrade()?.expiry || state.chain.records.selectedExpiry || state.chain.records.data[0]?.expiryDate || '';
+              populateExpiries(cached.chain.records.expiryDates, 'cached-nse');
+              statusEl.textContent = `Live NSE sync failed; using cached NSE data from ${new Date(cached.savedAt).toLocaleString()}.`;
+            } else {
+              statusEl.textContent = `NSE sync failed. No live or cached prices are available. (${error.message})`;
+            }
+          } else {
+            const loadedExpiries = new Set(state.chain.records.data.map((row) => row.expiryDate));
+            if (!activePaperTrade() && !loadedExpiries.has(state.expiry) && loadedExpiries.size === 1) {
+              state.expiry = loadedExpiries.values().next().value;
+              expirySelect.value = state.expiry;
+              populateStrikes(null);
+            }
+            statusEl.textContent = `NSE sync failed; showing the last loaded ${state.chainSource === 'cached-nse' ? 'cached NSE' : 'NSE'} data. (${error.message})`;
+          }
+          if (state.activeTemplateName) {
+            refreshTemplateForExpiry();
+          } else if (getStrikes().length) {
+            state.legs = state.legs.map((leg) => {
+              const strikes = getStrikes();
+              return strikes.includes(Number(leg.strike)) ? leg : { ...leg, strike: findStrike(leg.strike) };
+            });
+          }
+          updateMarketHeader();
+          statusEl.classList.add('error');
+          renderStrategies();
+          renderAll();
+          console.error('Nifty option-chain sync failed:', error);
+        } finally {
+          if (requestId === state.requestId) {
+            state.requestController = null;
+            button.disabled = false;
+          }
+        }
+      }
+
+      function exportCsv() {
+        if (!state.legs.length) {
+          showToast('Add at least one leg before exporting.');
+          return;
+        }
+        const header = ['Expiry', 'Action', 'Quantity (lots)', 'Option Type', 'Strike', 'Entry Price', 'LTP', 'Profit (LTP mark)', 'Net Premium'];
+        const rows = state.legs.map((leg) => [
+          state.expiry, leg.action, leg.qty, leg.type, leg.strike, hasEntryPrice(leg) ? Number(leg.entryPrice).toFixed(2) : '',
+          quoteFor(leg) ?? '', unrealizedProfit(leg) === null ? '' : unrealizedProfit(leg).toFixed(2),
+          hasEntryPrice(leg) ? signedPremium(leg).toFixed(2) : ''
+        ]);
+        const csv = [header, ...rows].map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\r\n');
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        link.download = `nifty-strategy-${state.expiry || 'expiry'}.csv`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+      }
+
+      expirySelect.addEventListener('change', () => {
+        state.expiry = expirySelect.value;
+        fetchChain();
+      });
+      strikeSelect.addEventListener('change', () => {
+        state.strike = Number(strikeSelect.value);
+        if (state.activeTemplateName) {
+          refreshTemplateForExpiry();
+        }
+        renderStrategies();
+      });
+      $('#refreshBtn').addEventListener('click', fetchChain);
+      $('#addLegBtn').addEventListener('click', () => {
+        clearSelectedStrategy();
+        addLeg();
+      });
+      $('#addCallBtn').addEventListener('click', () => {
+        clearSelectedStrategy();
+        addLeg('BUY', 'CE');
+      });
+      $('#addPutBtn').addEventListener('click', () => {
+        clearSelectedStrategy();
+        addLeg('BUY', 'PE');
+      });
+      $('#clearBtn').addEventListener('click', () => {
+        clearSelectedStrategy();
+        state.legs = [];
+        $('#strategyTitle').textContent = 'Option Strategy';
+        renderAll();
+      });
+      $('#exportBtn').addEventListener('click', exportCsv);
+      $('#strategyTemplateSelect').addEventListener('change', (event) => {
+        const templateName = event.currentTarget.value;
+        if (templateName && !loadTemplate(templateName)) {
+          event.currentTarget.value = state.activeTemplateName || '';
+        }
+      });
+      $('#startPaperTradeBtn').addEventListener('click', startPaperTrade);
+      $('#closePaperTradeBtn').addEventListener('click', closePaperTrade);
+      $('#applyPaperRollBtn').addEventListener('click', applyPaperRoll);
+      ['oiBiasSuggestionBtn', 'oiLevelsSuggestionBtn', 'consensusSuggestionBtn'].forEach((id) => {
+        $(`#${id}`).addEventListener('click', (event) => {
+          if (!paperQuotesAreFresh()) {
+            renderStrategyBots();
+            showToast('Refresh the NSE option chain before loading a bot suggestion.');
+            return;
+          }
+          const templateName = event.currentTarget.dataset.template;
+          if (!templateName || !loadTemplate(templateName)) {
+            showToast('The suggested template could not be loaded. Sync the NSE option chain and try again.');
+          }
+        });
+      });
+      $('#lotSize').addEventListener('input', renderAll);
+      $('#calcScenarioBtn').addEventListener('click', () => {
+        const spot = number($('#scenarioSpot').value);
+        const result = $('#scenarioResult');
+        if (spot <= 0) {
+          showToast('Enter a valid Nifty expiry level.');
+          return;
+        }
+        if (state.legs.some((leg) => !hasEntryPrice(leg))) {
+          result.textContent = 'Enter leg prices';
+          result.className = 'metric-value neutral';
+          return;
+        }
+        const pnl = payoffAt(spot);
+        result.textContent = formatSigned(pnl);
+        result.className = `metric-value ${pnl >= 0 ? 'positive' : 'negative'}`;
+      });
+      legsBody.addEventListener('change', (event) => {
+        const row = event.target.closest('tr[data-leg]');
+        if (!row) return;
+        const leg = state.legs[Number(row.dataset.leg)];
+        if (event.target.classList.contains('action-select')) leg.action = event.target.value;
+        if (event.target.classList.contains('type-select')) {
+          leg.type = event.target.value;
+          if (!leg.entryPriceManual) leg.entryPrice = quoteFor(leg);
+        }
+        if (event.target.classList.contains('strike-select')) {
+          leg.strike = Number(event.target.value);
+          if (!leg.entryPriceManual) leg.entryPrice = quoteFor(leg);
+        }
+        if (event.target.classList.contains('entry-price-input')) {
+          leg.entryPrice = event.target.value === '' ? null : Number(event.target.value);
+          leg.entryPriceManual = true;
+        }
+        if (event.target.classList.contains('qty-input')) leg.qty = Math.max(1, Math.floor(number(event.target.value)));
+        clearSelectedStrategy();
+        renderAll();
+      });
+      legsBody.addEventListener('click', (event) => {
+        const button = event.target.closest('.remove-btn');
+        const row = button?.closest('tr[data-leg]');
+        if (!row) return;
+        clearSelectedStrategy();
+        state.legs.splice(Number(row.dataset.leg), 1);
+        renderAll();
+      });
+      ['#showPayoff', '#showTheoreticalPnl', '#showCallOi', '#showPutOi'].forEach((selector) => {
+        $(selector).addEventListener('change', () => {
+          drawCombinedChart($('#payoffChart2'));
+        });
+      });
+      const chartCanvas = $('#payoffChart2');
+      chartCanvas.addEventListener('pointerdown', (event) => {
+        const rect = chartCanvas.getBoundingClientRect();
+        const plot = state.chartPlot;
+        const pointerX = event.clientX - rect.left;
+        if (!plot || pointerX < plot.left || pointerX > plot.left + plot.width) return;
+        state.chartDrag = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startOffset: state.chartPanOffset,
+          plotWidth: plot.width,
+          span: plot.span
+        };
+        chartCanvas.classList.add('is-dragging');
+        chartCanvas.setPointerCapture(event.pointerId);
+      });
+      chartCanvas.addEventListener('pointermove', (event) => {
+        const drag = state.chartDrag;
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        const delta = event.clientX - drag.startX;
+        state.chartPanOffset = drag.startOffset - delta / drag.plotWidth * drag.span;
+        drawCombinedChart(chartCanvas);
+        event.preventDefault();
+      });
+      const finishChartDrag = (event) => {
+        if (!state.chartDrag || state.chartDrag.pointerId !== event.pointerId) return;
+        state.chartDrag = null;
+        chartCanvas.classList.remove('is-dragging');
+        if (chartCanvas.hasPointerCapture(event.pointerId)) chartCanvas.releasePointerCapture(event.pointerId);
+      };
+      chartCanvas.addEventListener('pointerup', finishChartDrag);
+      chartCanvas.addEventListener('pointercancel', finishChartDrag);
+      chartCanvas.addEventListener('lostpointercapture', (event) => {
+        if (state.chartDrag && state.chartDrag.pointerId === event.pointerId) {
+          state.chartDrag = null;
+          chartCanvas.classList.remove('is-dragging');
+        }
+      });
+      $('#fitChartBtn').addEventListener('click', () => {
+        state.chartPanOffset = 0;
+        drawCombinedChart(chartCanvas);
+      });
+      document.querySelectorAll('.filter-chip').forEach((button) => button.addEventListener('click', () => {
+        state.activeFilter = button.dataset.filter;
+        document.querySelectorAll('.filter-chip').forEach((chip) => chip.classList.toggle('active', chip === button));
+        renderStrategies();
+      }));
+      window.addEventListener('resize', () => {
+        drawCombinedChart($('#payoffChart2'));
+      });
+      state.paperTrades = readPaperTrades();
+      if (activePaperTrade()) state.expiry = activePaperTrade().expiry;
+      renderPaperTrade();
+      const cachedAtStart = readCachedChain();
+      if (cachedAtStart) {
+        state.chain = cachedAtStart.chain;
+        state.chainSource = 'cached-nse';
+        state.expiry = activePaperTrade()?.expiry || state.chain.records.selectedExpiry || state.chain.records.data[0]?.expiryDate || '';
+        populateExpiries(state.chain.records.expiryDates, 'cached-nse');
+        statusEl.textContent = `Showing cached NSE data from ${new Date(cachedAtStart.savedAt).toLocaleString()}; refreshing.`;
+      }
+      updateMarketHeader();
+      if (state.chain) {
+        $('#scenarioSpot').value = String(Math.round(getAtm() / 50) * 50);
+        loadTemplate('Nifty Strike Combo');
+        state.initialStrategyLoaded = true;
+      }
+      renderStrategies();
+      if (window.location.protocol === 'file:') {
+        statusEl.classList.add('error');
+        statusEl.textContent = 'NSE data needs the local bridge. Start Run_Nifty_Strategy_Builder.bat and open http://127.0.0.1:8765/.';
+      } else {
+        fetchChain();
+        state.refreshTimer = setInterval(() => {
+          if (!document.hidden && !$('#refreshBtn').disabled) fetchChain();
+        }, 60_000);
+      }
+    })();
+  </script>
+</body>
+</html>
