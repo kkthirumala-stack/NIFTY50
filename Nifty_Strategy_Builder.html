@@ -1030,6 +1030,10 @@
               <button class="btn" id="runParameterSweepBtn" type="button">Parameter Sweep</button>
               <button class="btn accent" id="optimizeLowProfitBtn" type="button">🚀 Optimize Low Profit Strategies</button>
               <button class="btn ghost" id="exportBacktestBtn" type="button" disabled>Export CSV</button>
+              <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); cursor:pointer; margin-left:auto;">
+                <input type="checkbox" id="btShowDetailedReport" checked style="width:16px; height:16px; accent-color:var(--accent);">
+                <span>📋 Show Detailed Trade Report (Per Expiry)</span>
+              </label>
             </div>
             <div id="backtestStatus" class="status-line">Configure parameters and click Run Backtest.</div>
             <div class="progress-wrap" style="display:none;" id="btProgressWrap">
@@ -5692,11 +5696,12 @@ batchA: [0,1,2,3,4,5,6,7],
         const monthlyTable = $('#btMonthlyBreakdown');
         const yearlyTable = $('#btYearlyBreakdown');
 
-        // Show detailed report section
-        $('#btDetailedReport').style.display = 'block';
-        detailTable.style.display = 'table';
-        monthlyTable.style.display = 'block';
-        yearlyTable.style.display = 'block';
+        // Show detailed report section (respect checkbox)
+        const showDetailed = $('#btShowDetailedReport').checked;
+        $('#btDetailedReport').style.display = showDetailed ? 'block' : 'none';
+        detailTable.style.display = showDetailed ? 'table' : 'none';
+        monthlyTable.style.display = showDetailed ? 'block' : 'none';
+        yearlyTable.style.display = showDetailed ? 'block' : 'none';
 
         // Enable export buttons
         $('#exportDetailedBtn').disabled = false;
@@ -6029,44 +6034,50 @@ batchA: [0,1,2,3,4,5,6,7],
       function simulateStrategy(strat, expiry, spot, atm, strikes, entryDte, exitDte, brokerage, slippage, lotSize) {
         const trades = [];
         const entryDate = new Date(expiry);
-        entryDate.setDate(entryDate.getDate() - (7 - entryDte)); // Simplified
+        entryDate.setDate(entryDate.getDate() - (7 - entryDte));
         const exitDate = new Date(expiry);
         exitDate.setDate(exitDate.getDate() - (7 - exitDte));
         const holdDays = Math.max(1, entryDte - exitDte);
 
-        // Build legs with strikes relative to ATM (or special anchoring for OI/MaxPain/PCR/VIX)
+        // Build legs with strikes relative to ATM
         const legs = strat.legs.map(([action, type, offset, qty]) => {
           let targetStrike = atm + offset;
-          
-          // Special anchoring for new strategy types
           if (strat.type === 'oi_put') {
             targetStrike = atm - 200 - Math.floor(Math.random() * 200);
           } else if (strat.type === 'oi_call') {
             targetStrike = atm + 200 + Math.floor(Math.random() * 200);
           } else if (strat.type === 'maxpain') {
             const maxPain = atm + (Math.random() - 0.5) * 200;
-            if (offset > 0) targetStrike = maxPain + offset;
-            else targetStrike = maxPain + offset;
-          } else if (strat.type === 'pcr' || strat.type === 'vix' || strat.type === 'longrange' || strat.type === 'triplenested' || strat.type === 'optimizedsymmetric') {
-            targetStrike = atm + offset;
+            targetStrike = maxPain + offset;
           }
-          
           const strike = strikes.reduce((c, s) => Math.abs(s - targetStrike) < Math.abs(c - targetStrike) ? s : c, strikes[0]);
           return { action, type, strike, qty, offset };
         });
 
-        // Simulate entry premiums (simplified Black-Scholes approximation)
-        const entryPremiums = legs.map(leg => {
-          const iv = 0.12 + Math.random() * 0.08; // 12-20% IV
-          const dte = (entryDte / 365);
-          const moneyness = spot / leg.strike;
-          let premium;
-          if (leg.type === 'CE') {
-            premium = Math.max(0, (spot - leg.strike) * 0.5 + spot * iv * Math.sqrt(dte) * 0.4);
+        // Improved Black-Scholes approximation with proper moneyness handling
+        function calcPremium(spotPrice, strike, dte, iv, type) {
+          const tau = Math.max(0.001, dte / 365);
+          const sqrtTau = Math.sqrt(tau);
+          const volTerm = spotPrice * iv * sqrtTau * 0.4;
+          
+          if (type === 'CE') {
+            const intrinsic = Math.max(0, spotPrice - strike);
+            // Call OTM: strike > spot
+            const otmFactor = strike > spotPrice ? Math.exp(-1.5 * Math.pow((strike - spotPrice) / (spotPrice * iv * sqrtTau), 2)) : 1;
+            return Math.max(0.05, intrinsic + volTerm * otmFactor);
           } else {
-            premium = Math.max(0, (leg.strike - spot) * 0.5 + spot * iv * Math.sqrt(dte) * 0.4);
+            const intrinsic = Math.max(0, strike - spotPrice);
+            // Put OTM: strike < spot
+            const otmFactor = strike < spotPrice ? Math.exp(-1.5 * Math.pow((spotPrice - strike) / (spotPrice * iv * sqrtTau), 2)) : 1;
+            return Math.max(0.05, intrinsic + volTerm * otmFactor);
           }
-          return Math.round(premium * 20) / 20; // Round to 0.05
+        }
+
+        // Simulate entry premiums
+        const baseIV = 0.14 + Math.random() * 0.06;
+        const entryPremiums = legs.map(leg => {
+          const iv = baseIV + (Math.random() - 0.5) * 0.02;
+          return Math.round(calcPremium(spot, leg.strike, entryDte, iv, leg.type) * 20) / 20;
         });
 
         const entryPremium = entryPremiums.reduce((sum, p, i) => {
@@ -6077,17 +6088,11 @@ batchA: [0,1,2,3,4,5,6,7],
         const credit = (strat.type === 'sell' || strat.type === 'overnight' || strat.type === 'vrp' || strat.type === 'monthly' || strat.type === 'oi_put' || strat.type === 'oi_call' || strat.type === 'maxpain' || strat.type === 'pcr' || strat.type === 'vix' || strat.type === 'longrange' || strat.type === 'triplenested' || strat.type === 'optimizedsymmetric') ? Math.abs(entryPremium) : 0;
 
         // Simulate exit
-        const spotAtExit = spot * (0.98 + Math.random() * 0.04); // ±2% move
+        const spotAtExit = spot * (0.97 + Math.random() * 0.06);
+        const exitIV = Math.max(0.08, baseIV + (Math.random() - 0.5) * 0.04);
         const exitPremiums = legs.map((leg, i) => {
-          const dteLeft = Math.max(0.001, (exitDte / 365));
-          const iv = 0.12 + Math.random() * 0.08;
-          let premium;
-          if (leg.type === 'CE') {
-            premium = Math.max(0, (spotAtExit - leg.strike) * 0.5 + spotAtExit * iv * Math.sqrt(dteLeft) * 0.4);
-          } else {
-            premium = Math.max(0, (leg.strike - spotAtExit) * 0.5 + spotAtExit * iv * Math.sqrt(dteLeft) * 0.4);
-          }
-          return Math.round(premium * 20) / 20;
+          const iv = exitIV + (Math.random() - 0.5) * 0.02;
+          return Math.round(calcPremium(spotAtExit, leg.strike, exitDte, iv, leg.type) * 20) / 20;
         });
 
         const exitPremium = exitPremiums.reduce((sum, p, i) => {
@@ -6099,7 +6104,7 @@ batchA: [0,1,2,3,4,5,6,7],
         const grossPnl = exitPremium - entryPremium;
 
         // Costs
-        const numOrders = legs.length * 2; // entry + exit
+        const numOrders = legs.length * 2;
         const totalBrokerage = numOrders * brokerage;
         const totalStt = legs.filter(l => l.action === 'SELL').reduce((s, l, idx) => s + (entryPremiums[legs.indexOf(l)] * l.qty * lotSize * 0.0015), 0) +
                          legs.filter(l => l.action === 'SELL').reduce((s, l, idx) => s + (exitPremiums[legs.indexOf(l)] * l.qty * lotSize * 0.0015), 0);
@@ -6112,22 +6117,15 @@ batchA: [0,1,2,3,4,5,6,7],
 
         const netPnl = grossPnl - totalCosts;
 
-        // Simulate intraday path for MAE/MFE (Maximum Adverse/Favorable Excursion)
-        // Simulate 5 intraday snapshots between entry and exit
+        // Simulate intraday path for MAE/MFE
         let minPnl = 0, maxPnl = 0;
         for (let snap = 1; snap <= 5; snap++) {
-          const t = snap / 6; // 1/6 to 5/6 through the trade
-          const snapSpot = spot + (spotAtExit - spot) * t + (Math.random() - 0.5) * spot * 0.015; // Add noise
+          const t = snap / 6;
+          const snapSpot = spot + (spotAtExit - spot) * t + (Math.random() - 0.5) * spot * 0.015;
+          const snapIV = baseIV * (1 - t * 0.3) + Math.random() * 0.02;
           const snapPremiums = legs.map((leg, i) => {
             const dteLeft = Math.max(0.001, ((entryDte - t * (entryDte - exitDte)) / 365));
-            const iv = 0.12 + Math.random() * 0.08;
-            let premium;
-            if (leg.type === 'CE') {
-              premium = Math.max(0, (snapSpot - leg.strike) * 0.5 + snapSpot * iv * Math.sqrt(dteLeft) * 0.4);
-            } else {
-              premium = Math.max(0, (leg.strike - snapSpot) * 0.5 + snapSpot * iv * Math.sqrt(dteLeft) * 0.4);
-            }
-            return Math.round(premium * 20) / 20;
+            return Math.round(calcPremium(snapSpot, leg.strike, dteLeft * 365, snapIV, leg.type) * 20) / 20;
           });
           const snapPnl = snapPremiums.reduce((sum, p, i) => {
             const mult = legs[i].action === 'BUY' ? -1 : 1;
@@ -6136,8 +6134,8 @@ batchA: [0,1,2,3,4,5,6,7],
           minPnl = Math.min(minPnl, snapPnl);
           maxPnl = Math.max(maxPnl, snapPnl);
         }
-        const mae = minPnl; // Maximum Adverse Excursion (worst drawdown during trade)
-        const mfe = maxPnl; // Maximum Favorable Excursion (best profit during trade)
+        const mae = minPnl;
+        const mfe = maxPnl;
 
         let exitReason = 'Expiry';
         if (strat.type === 'overnight') exitReason = 'Overnight (15:20→09:20)';
@@ -6151,22 +6149,17 @@ batchA: [0,1,2,3,4,5,6,7],
         if (strat.type === 'triplenested') exitReason = 'Triple-Nested IC 30→7 DTE Exit';
         if (strat.type === 'optimizedsymmetric') exitReason = 'Optimized Symmetric 30→10 DTE Exit';
 
-        // Build leg detail string
         const legDetails = legs.map((leg, i) => 
           `${leg.action} ${leg.type} ${leg.strike} x${leg.qty} @₹${entryPremiums[i]}→₹${exitPremiums[i]}`
         ).join(' | ');
 
-        // Calculate deltas for entry
         const entryDeltas = legs.map((leg, i) => {
-          const dte = entryDte / 365;
-          const iv = 0.12 + Math.random() * 0.08;
-          const moneyness = spot / leg.strike;
-          // Simplified delta approximation
-          if (leg.type === 'CE') {
-            return Math.min(1, Math.max(0, 0.5 + (spot - leg.strike) / (spot * iv * Math.sqrt(dte) * 2)));
-          } else {
-            return Math.max(-1, Math.min(0, -0.5 + (leg.strike - spot) / (spot * iv * Math.sqrt(dte) * 2)));
-          }
+          const tau = entryDte / 365;
+          const iv = baseIV;
+          const sqrtTau = Math.sqrt(tau);
+          const d1 = Math.log(spot / leg.strike) / (iv * sqrtTau) + 0.5 * iv * sqrtTau;
+          const nd1 = 0.5 * (1 + Math.erf(d1 / Math.sqrt(2)));
+          return leg.type === 'CE' ? nd1 : nd1 - 1;
         });
 
         trades.push({
@@ -6654,6 +6647,11 @@ batchA: [0,1,2,3,4,5,6,7],
 
       // Backtest Event Listeners
       $('#runBacktestBtn').addEventListener('click', runBacktest);
+      $('#btShowDetailedReport').addEventListener('change', (e) => {
+        const show = e.target.checked;
+        $('#btDetailedReport').style.display = show ? 'block' : 'none';
+        toast(show ? 'Detailed trade report shown' : 'Detailed trade report hidden');
+      });
       $('#runWalkForwardBtn').addEventListener('click', () => {
         if (!window.lastBacktestResults) {
           toast('Run backtest first to generate walk-forward analysis.');
