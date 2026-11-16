@@ -1000,10 +1000,19 @@
               <label class="field tight">
                 <span>Backtest Period</span>
                 <select id="btPeriod" style="min-width:160px;">
-                  <option value="1y">Last 1 Year (52 expiries)</option>
-                  <option value="2y">Last 2 Years (104 expiries)</option>
-                  <option value="3y">Last 3 Years (156 expiries)</option>
-                  <option value="5y" selected>Last 5 Years (260 expiries)</option>
+                  <option value="1y">Last 1 Year (~52 expiries)</option>
+                  <option value="2y">Last 2 Years (~104 expiries)</option>
+                  <option value="3y">Last 3 Years (~156 expiries)</option>
+                  <option value="5y" selected>Last 5 Years (~260 expiries)</option>
+                </select>
+              </label>
+              <label class="field tight">
+                <span>Speed Mode</span>
+                <select id="btSpeedMode" style="min-width:180px;">
+                  <option value="full">Full (all expiries)</option>
+                  <option value="sample20" selected>Fast: Sample 20 expiries</option>
+                  <option value="sample10">Very Fast: Sample 10</option>
+                  <option value="sample5">Quick Test: Sample 5</option>
                 </select>
               </label>
               <label class="field tight">
@@ -5635,9 +5644,31 @@ function loadPaperTrades() {
         exportBtn.disabled = true;
 
         // Simulated historical expiries (weekly Thursdays pre-Nov 2024, Tuesdays post)
-        const expiries = generateHistoricalExpiries(period);
+        const allExpiries = generateHistoricalExpiries(period);
+        
+        // Apply speed mode sampling
+        const speedMode = $('#btSpeedMode').value;
+        let expiries = allExpiries;
+        if (speedMode === 'sample20' && allExpiries.length > 20) {
+          // Evenly sample 20 expiries across the period
+          const step = allExpiries.length / 20;
+          expiries = Array.from({length: 20}, (_, i) => allExpiries[Math.floor(i * step)]);
+        } else if (speedMode === 'sample10' && allExpiries.length > 10) {
+          const step = allExpiries.length / 10;
+          expiries = Array.from({length: 10}, (_, i) => allExpiries[Math.floor(i * step)]);
+        } else if (speedMode === 'sample5' && allExpiries.length > 5) {
+          const step = allExpiries.length / 5;
+          expiries = Array.from({length: 5}, (_, i) => allExpiries[Math.floor(i * step)]);
+        }
+        
         const totalTrades = expiries.length;
         let completed = 0;
+        
+        if (expiries.length < allExpiries.length) {
+          statusEl.textContent = `Fast mode: Testing ${expiries.length} of ${allExpiries.length} expiries...`;
+        } else {
+          statusEl.textContent = 'Generating historical scenario data...';
+        }
 
         // Strategy definitions for backtest
         const testStrategies = [
@@ -5730,53 +5761,48 @@ function loadPaperTrades() {
         // Track DTE used per strategy
         const stratDTEMap = {};
 
-        // Process each expiry
-        expiries.forEach((expiry, idx) => {
-          // Simulate chain data for this expiry
+        // Process expiries in async batches to keep UI responsive
+        const batchSize = 5; // Process 5 expiries at a time
+        let currentIdx = 0;
+
+        function processNextExpiry() {
+          if (currentIdx >= expiries.length) {
+            // All expiries done - aggregate results
+            finishBacktest();
+            return;
+          }
+
+          // Process one expiry
+          const expiry = expiries[currentIdx];
           const chainData = simulateChainForExpiry(expiry);
           const spot = chainData.spot;
           const atm = Math.round(spot / 50) * 50;
           const strikes = chainData.strikes;
 
           filteredStrategies.forEach(strat => {
-            // Strategy-specific DTE overrides
             let stratEntryDte = uiEntryDte;
             let stratExitDte = uiExitDte;
-            if (strat.type === 'longrange') {
-              stratEntryDte = 45;
-              stratExitDte = 21; // Day 21 before expiry (defensive time stop)
-            } else if (strat.type === 'triplenested') {
-              stratEntryDte = 30; // 30 DTE entry
-              stratExitDte = 7;   // Exit at 7 DTE
-            } else if (strat.type === 'optimizedsymmetric') {
-              stratEntryDte = 30; // 30 DTE entry
-              stratExitDte = 10;  // Exit at 10 DTE
-            } else if (strat.type === 'monthly') {
-              stratEntryDte = 30;
-              stratExitDte = 0;
-            } else if (strat.type === 'overnight') {
-              stratEntryDte = 1;
-              stratExitDte = 0;
-            } else if (strat.type === 'intraday') {
-              stratEntryDte = 0;
-              stratExitDte = 0;
-            }
-            // Store DTE for this strategy (same for all expiries)
+            if (strat.type === 'longrange') { stratEntryDte = 45; stratExitDte = 21; }
+            else if (strat.type === 'triplenested') { stratEntryDte = 30; stratExitDte = 7; }
+            else if (strat.type === 'optimizedsymmetric') { stratEntryDte = 30; stratExitDte = 10; }
+            else if (strat.type === 'monthly') { stratEntryDte = 30; stratExitDte = 0; }
+            else if (strat.type === 'overnight') { stratEntryDte = 1; stratExitDte = 0; }
+            else if (strat.type === 'intraday') { stratEntryDte = 0; stratExitDte = 0; }
             stratDTEMap[strat.name] = `${stratEntryDte}→${stratExitDte}`;
             const trades = simulateStrategy(strat, expiry, spot, atm, strikes, stratEntryDte, stratExitDte, brokerage, slippage, lotSize);
-            trades.forEach(t => {
-              t.strategy = strat.name;
-              t.expiry = expiry;
-              allTrades.push(t);
-            });
+            trades.forEach(t => { t.strategy = strat.name; t.expiry = expiry; allTrades.push(t); });
           });
 
           completed++;
           progressBar.style.width = `${Math.round((completed / totalTrades) * 100)}%`;
-        });
+          statusEl.textContent = `Processing ${completed}/${totalTrades} expiries...`;
 
-        // Aggregate results per strategy
-        filteredStrategies.forEach(strat => {
+          currentIdx++;
+          // Yield to UI
+          setTimeout(processNextExpiry, 0);
+        }
+
+        function finishBacktest() {
           const stratTrades = allTrades.filter(t => t.strategy === strat.name);
           if (!stratTrades.length) return;
 
@@ -5901,7 +5927,7 @@ function loadPaperTrades() {
         
         // Run walk-forward if not already done
         if (!window.lastWalkForwardResults) {
-          runWalkForwardAnalysis(allResults, allTrades, expiries, filteredStrategies, { period, entryDte: uiEntryDte, exitDte: uiExitDte, brokerage, slippage, lotSize });
+          runWalkForwardAnalysis(allResults, allTrades, allExpiries, filteredStrategies, { period, entryDte: uiEntryDte, exitDte: uiExitDte, brokerage, slippage, lotSize });
         } else {
           drawWalkForwardChart(window.lastWalkForwardResults);
         }
