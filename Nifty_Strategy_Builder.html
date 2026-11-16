@@ -1024,7 +1024,7 @@
                 <input id="btLotSize" type="number" min="1" step="1" value="65" style="width:80px;">
               </label>
             </div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; align-items:center;">
               <button class="btn primary" id="runBacktestBtn" type="button">Run Backtest</button>
               <button class="btn" id="runWalkForwardBtn" type="button">Walk-Forward Analysis</button>
               <button class="btn" id="runParameterSweepBtn" type="button">Parameter Sweep</button>
@@ -1034,6 +1034,30 @@
                 <input type="checkbox" id="btShowDetailedReport" checked style="width:16px; height:16px; accent-color:var(--accent);">
                 <span>📋 Show Detailed Trade Report (Per Expiry)</span>
               </label>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; font-size:12px;">
+              <label style="display:flex; align-items:center; gap:6px;">
+                <span style="color:var(--muted);">Sort by:</span>
+                <select id="btSortBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                  <option value="totalPnl">Total P&L (Highest First)</option>
+                  <option value="winRate">Win Rate % (Highest First)</option>
+                  <option value="avgPnl">Avg P&L per Trade</option>
+                  <option value="sharpe">Sharpe Ratio</option>
+                  <option value="profitFactor">Profit Factor</option>
+                  <option value="maxDD">Max Drawdown (Lowest First)</option>
+                  <option value="costPct">Cost % (Lowest First)</option>
+                </select>
+              </label>
+              <label style="display:flex; align-items:center; gap:6px;">
+                <span style="color:var(--muted);">Top N:</span>
+                <select id="btTopN" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); width:100px;">
+                  <option value="">All</option>
+                  <option value="5">Top 5</option>
+                  <option value="10">Top 10</option>
+                  <option value="20">Top 20</option>
+                </select>
+              </label>
+              <span id="btSortHint" style="color:var(--muted); margin-left:auto; align-self:center;">Click strategy name to load into builder</span>
             </div>
             <div id="backtestStatus" class="status-line">Configure parameters and click Run Backtest.</div>
             <div class="progress-wrap" style="display:none;" id="btProgressWrap">
@@ -5299,7 +5323,7 @@ batchA: [0,1,2,3,4,5,6,7],
       });
 
       // Paper Trading Controls
-      function loadPaperTrades() {
+function loadPaperTrades() {
         try {
           state.paperTrades = JSON.parse(localStorage.getItem(paperTradesCacheKey) || '[]');
         } catch (_) { state.paperTrades = []; }
@@ -5310,6 +5334,105 @@ batchA: [0,1,2,3,4,5,6,7],
         } catch (_) {}
       }
 
+      // Load strategy from backtest results into builder
+      window.loadStrategyFromBacktest = function(strategyName) {
+        // Find strategy in testStrategies (backtest definitions)
+        const testStrategies = [
+          { name: 'Short Strangle ±300', legs: [['SELL','PE',-300,1],['SELL','CE',300,1]], type: 'sell' },
+          { name: 'Short Strangle ±200', legs: [['SELL','PE',-200,1],['SELL','CE',200,1]], type: 'sell' },
+          { name: 'Iron Condor 200/400', legs: [['BUY','PE',-400,1],['SELL','PE',-200,1],['SELL','CE',200,1],['BUY','CE',400,1]], type: 'sell' },
+          { name: 'ATM Iron Fly 300pt', legs: [['SELL','CE',0,1],['SELL','PE',0,1],['BUY','CE',300,1],['BUY','PE',-300,1]], type: 'sell' },
+          { name: 'Iron Fly + Ratio Adj', legs: [['SELL','CE',0,1],['SELL','PE',0,1],['BUY','CE',250,1],['BUY','PE',-250,1],['SELL','CE',400,1],['SELL','CE',500,1],['SELL','PE',-300,1],['SELL','PE',-450,1]], type: 'sell' },
+          { name: 'Jade Lizard', legs: [['SELL','PE',-600,1],['SELL','CE',350,1],['BUY','CE',450,1]], type: 'sell' },
+          { name: 'Reverse Jade Lizard', legs: [['SELL','CE',600,1],['SELL','PE',-350,1],['BUY','PE',-450,1]], type: 'sell' },
+          { name: 'Batman Strategy', legs: [['BUY','CE',300,1],['SELL','CE',600,2],['BUY','CE',900,1],['BUY','PE',-300,1],['SELL','PE',-600,2],['BUY','PE',-900,1]], type: 'sell' },
+          { name: '2-SD Iron Condor', legs: [['BUY','PE',-1000,1],['SELL','PE',-800,1],['SELL','CE',800,1],['BUY','CE',1000,1]], type: 'sell' },
+          { name: 'Put BWB', legs: [['BUY','PE',0,1],['SELL','PE',-300,2],['BUY','PE',-700,1]], type: 'sell' },
+          { name: 'Call BWB', legs: [['BUY','CE',0,1],['SELL','CE',300,2],['BUY','CE',700,1]], type: 'sell' },
+          { name: 'Super Strangle', legs: [['BUY','PE',-1200,1],['SELL','PE',-900,1],['SELL','CE',900,1],['BUY','CE',1200,1]], type: 'sell' },
+          { name: 'Overnight Iron Fly', legs: [['SELL','CE',0,1],['SELL','PE',0,1],['BUY','CE',200,1],['BUY','PE',-200,1]], type: 'overnight' },
+          { name: 'Conditional 1x2 Put Ratio', legs: [['BUY','PE',0,1],['SELL','PE',-250,2]], type: 'sell' },
+          { name: 'Post-Noon Short Put', legs: [['SELL','PE',-200,1],['BUY','PE',-400,1]], type: 'intraday' },
+          { name: 'Long ATM Butterfly 0DTE', legs: [['BUY','CE',-100,1],['SELL','CE',0,2],['BUY','CE',100,1]], type: 'buy' },
+          { name: 'Monthly Put Write 0.94', legs: [['SELL','PE',-1200,1]], type: 'monthly' },
+          { name: 'VRP-Gated Strangle', legs: [['SELL','PE',-300,1],['SELL','CE',300,1],['BUY','PE',-500,1],['BUY','CE',500,1]], type: 'vrp' },
+          { name: 'Deep ITM Long Call', legs: [['BUY','CE',-1000,1]], type: 'buy' },
+          { name: 'PUT SELL OI Anchored', legs: [['SELL','PE',-1,1]], type: 'oi_put' },
+          { name: 'CALL SELL OI Anchored', legs: [['SELL','CE',1,1]], type: 'oi_call' },
+          { name: 'MAX PAIN Strangle', legs: [['SELL','CE',200,1],['SELL','PE',-200,1],['BUY','CE',400,1],['BUY','PE',-400,1]], type: 'maxpain' },
+          { name: 'PCR Contrarian Strangle', legs: [['SELL','CE',250,1],['BUY','CE',450,1],['SELL','PE',-250,1],['BUY','PE',-450,1]], type: 'pcr' },
+          { name: 'VIX Regime IC', legs: [['SELL','CE',200,1],['BUY','CE',400,1],['SELL','PE',-200,1],['BUY','PE',-400,1]], type: 'vix' },
+          { name: 'Put Ratio Backspread', legs: [['SELL','PE',0,1],['BUY','PE',-200,2]], type: 'sell' },
+          { name: 'Call Ratio Backspread', legs: [['SELL','CE',0,1],['BUY','CE',200,2]], type: 'sell' },
+          { name: 'Asymmetric BWB', legs: [['BUY','CE',0,1],['SELL','CE',100,2],['BUY','CE',300,1]], type: 'sell' },
+          { name: 'Crown Strategy (Initial Iron Fly)', legs: [['SELL','CE',0,1],['SELL','PE',0,1],['BUY','CE',300,1],['BUY','PE',-300,1]], type: 'sell' },
+          { name: 'Long Range (10-Leg)', legs: [['BUY','CE',0,1],['BUY','PE',0,1],['SELL','CE',600,2],['SELL','PE',-600,2],['BUY','CE',1200,1],['BUY','PE',-1200,1],['SELL','CE',1800,3],['SELL','PE',-1800,3],['BUY','CE',2400,2],['BUY','PE',-2400,2]], type: 'longrange' },
+          { name: 'Triple-Nested Iron Condor (12-Leg)', legs: [['BUY','PE',-900,1],['BUY','PE',-600,1],['BUY','PE',-300,1],['BUY','CE',300,1],['BUY','CE',600,1],['BUY','CE',900,1],['SELL','PE',-600,1],['SELL','PE',-300,1],['SELL','CE',300,1],['SELL','CE',600,1],['SELL','PE',-900,1],['SELL','CE',900,1]], type: 'triplenested' },
+          { name: 'Optimized Symmetric 12-Leg', legs: [['BUY','PE',-50,1],['BUY','PE',-750,1],['BUY','PE',-1750,1],['BUY','PE',-2350,1],['BUY','CE',50,1],['BUY','CE',750,1],['BUY','CE',1750,1],['BUY','CE',2350,1],['SELL','PE',-550,1],['SELL','PE',-1350,1],['SELL','CE',550,1],['SELL','CE',1350,1]], type: 'optimizedsymmetric' }
+        ];
+        
+        const strat = testStrategies.find(s => s.name === strategyName);
+        if (!strat) {
+          toast('Strategy not found in backtest definitions');
+          return;
+        }
+        
+        // Convert to builder format (5-element array: action, type, offset, qty, entryPrice)
+        const builderLegs = strat.legs.map(leg => {
+          const [action, type, offset, qty] = leg;
+          return [action, type, offset, qty, null]; // entryPrice will be estimated
+        });
+        
+        // Load into state
+        state.legs = builderLegs.map((leg, i) => ({
+          action: leg[0],
+          type: leg[1],
+          strike: leg[2],
+          qty: leg[3],
+          offset: leg[2],
+          entryPrice: leg[4],
+          entryPriceManual: false
+        }));
+        
+        // Update active template name
+        state.activeTemplateName = strat.name;
+        
+        // Switch to appropriate tab
+        const tabMap = {
+          'sell': 'non-directional',
+          'overnight': 'non-directional',
+          'intraday': 'non-directional',
+          'buy': 'non-directional',
+          'monthly': 'non-directional',
+          'vrp': 'non-directional',
+          'oi_put': 'non-directional',
+          'oi_call': 'non-directional',
+          'maxpain': 'non-directional',
+          'pcr': 'non-directional',
+          'vix': 'non-directional',
+          'longrange': 'non-directional',
+          'triplenested': 'non-directional',
+          'optimizedsymmetric': 'non-directional'
+        };
+        
+        const targetTab = tabMap[strat.type] || 'non-directional';
+        
+        // Update tab buttons
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector(`[data-tab="${targetTab}"]`)?.classList.add('active');
+        
+        // Update tab panels
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        document.getElementById(`tab-${targetTab}`)?.classList.add('active');
+        
+        // Re-render
+        renderStrategies();
+        refreshStrikes();
+        renderAll();
+        
+        toast(`Loaded "${strategyName}" into builder. Click "Re-estimate Prices" to get current premiums.`);
+      };
+      
       $('#startPaperBtn').addEventListener('click', () => {
         if (!state.legs.length || !state.legs.every(hasEntryPrice)) {
           toast('Load a complete strategy with prices first.');
@@ -5616,29 +5739,63 @@ batchA: [0,1,2,3,4,5,6,7],
           });
         });
 
-        // Sort by Sharpe
-        allResults.sort((a, b) => Number(b.sharpe) - Number(a.sharpe));
+        // Sort function
+        function applySortAndFilter() {
+          const sortBy = $('#btSortBy').value;
+          const topN = $('#btTopN').value;
+          
+          let sorted = [...allResults];
+          
+          switch (sortBy) {
+            case 'totalPnl': sorted.sort((a, b) => b.totalPnl - a.totalPnl); break;
+            case 'winRate': sorted.sort((a, b) => Number(b.winRate) - Number(a.winRate)); break;
+            case 'avgPnl': sorted.sort((a, b) => b.avgPnl - a.avgPnl); break;
+            case 'sharpe': sorted.sort((a, b) => Number(b.sharpe) - Number(a.sharpe)); break;
+            case 'profitFactor': sorted.sort((a, b) => {
+              const pfA = a.profitFactor === '∞' ? 999 : Number(a.profitFactor);
+              const pfB = b.profitFactor === '∞' ? 999 : Number(b.profitFactor);
+              return pfB - pfA;
+            }); break;
+            case 'maxDD': sorted.sort((a, b) => a.maxDD - b.maxDD); break;
+            case 'costPct': sorted.sort((a, b) => {
+              const cA = a.costPct === 'N/A' ? 999 : Number(a.costPct);
+              const cB = b.costPct === 'N/A' ? 999 : Number(b.costPct);
+              return cA - cB;
+            }); break;
+          }
+          
+          if (topN) sorted = sorted.slice(0, parseInt(topN));
+          
+          // Render results with clickable strategy names
+          resultsBody.innerHTML = sorted.map(r => `
+            <tr style="cursor:pointer;" onclick="loadStrategyFromBacktest('${r.name.replace(/'/g, "\\'")}')">
+              <td><strong style="color:var(--accent); text-decoration:underline;">${r.name}</strong></td>
+              <td class="num">${r.dte}</td>
+              <td class="num">${r.trades}</td>
+              <td class="num">${r.winRate}%</td>
+              <td class="num ${r.totalPnl >= 0 ? 'positive' : 'negative'}">${formatMoney(r.totalPnl)}</td>
+              <td class="num ${r.avgPnl >= 0 ? 'positive' : 'negative'}">${formatMoney(r.avgPnl)}</td>
+              <td class="num negative">${formatMoney(r.maxDD)}</td>
+              <td class="num ${Number(r.sharpe) > 0 ? 'positive' : (Number(r.sharpe) < 0 ? 'negative' : '')}">${r.sharpe}</td>
+              <td class="num">${r.profitFactor}</td>
+              <td class="num">${r.costPct}%</td>
+            </tr>
+          `).join('');
+          
+          // Update equity curve for top strategy
+          if (sorted.length > 0) {
+            const bestStrat = sorted[0];
+            const bestTrades = allTrades.filter(t => t.strategy === bestStrat.name).sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
+            drawEquityCurve(bestTrades);
+          }
+        }
 
-        // Render results
-        resultsBody.innerHTML = allResults.map(r => `
-          <tr>
-            <td><strong>${r.name}</strong></td>
-            <td class="num">${r.dte}</td>
-            <td class="num">${r.trades}</td>
-            <td class="num">${r.winRate}%</td>
-            <td class="num ${r.totalPnl >= 0 ? 'positive' : 'negative'}">${formatMoney(r.totalPnl)}</td>
-            <td class="num ${r.avgPnl >= 0 ? 'positive' : 'negative'}">${formatMoney(r.avgPnl)}</td>
-            <td class="num negative">${formatMoney(r.maxDD)}</td>
-            <td class="num ${Number(r.sharpe) > 0 ? 'positive' : (Number(r.sharpe) < 0 ? 'negative' : '')}">${r.sharpe}</td>
-            <td class="num">${r.profitFactor}</td>
-            <td class="num">${r.costPct}%</td>
-          </tr>
-        `).join('');
+        // Initial render
+        applySortAndFilter();
 
-        // Draw equity curve for best strategy
-        const bestStrat = allResults[0];
-        const bestTrades = allTrades.filter(t => t.strategy === bestStrat.name).sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
-        drawEquityCurve(bestTrades);
+        // Add sort change listeners
+        $('#btSortBy').addEventListener('change', applySortAndFilter);
+        $('#btTopN').addEventListener('change', applySortAndFilter);
 
         // Render trade log (last 20)
         const recentTrades = allTrades.slice(-20).reverse();
