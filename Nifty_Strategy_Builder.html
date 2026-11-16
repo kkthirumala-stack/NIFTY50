@@ -228,6 +228,10 @@
     .dir-btn[data-dir="Bearish"][aria-pressed="true"] { background: var(--red); }
     .dir-btn[data-dir="Non-Directional"][aria-pressed="true"] { background: #4a5563; }
     .dir-btn[data-dir="High-POP"][aria-pressed="true"] { background: var(--violet); }
+    .dir-btn[data-dir="Quant Lab"][aria-pressed="true"] { background: var(--teal); }
+    .dir-btn[data-dir="Multi-Leg"][aria-pressed="true"] { background: var(--amber); }
+    .dir-btn[data-dir="Winning Multi-Leg"][aria-pressed="true"] { background: var(--green); }
+    .dir-btn[data-dir="Other Strategies"][aria-pressed="true"] { background: var(--amber); }
     .dir-btn[data-dir="All"][aria-pressed="true"] { background: var(--teal); }
     .dir-btn .count { font-size: 10px; font-weight: 700; opacity: .75; }
 
@@ -658,13 +662,9 @@
           <span class="muted" id="templateCount"></span>
         </div>
 <div class="direction-filters" id="directionFilters" role="group" aria-label="Filter strategies">
-          <button class="dir-btn" type="button" data-dir="Bullish" aria-pressed="false">Bullish <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Bearish" aria-pressed="false">Bearish <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Non-Directional" aria-pressed="false">Non-Directional <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="High-POP" aria-pressed="false" style="color:var(--violet); font-weight:800;">⭐ >90% POP <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Quant Lab" aria-pressed="false" style="color:var(--teal); font-weight:800;">🧪 Quant Lab <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Multi-Leg" aria-pressed="false" style="color:var(--amber); font-weight:800;">📊 Multi-Leg by POP <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="All" aria-pressed="true">All strategies <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Winning Multi-Leg" aria-pressed="true" style="color:var(--green); font-weight:800;">🏆 Winning Multi-Leg <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Other Strategies" aria-pressed="false">📋 Other Strategies <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="All" aria-pressed="false">All strategies <span class="count"></span></button>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:12px; align-items:center;">
           <label style="display:flex; align-items:center; gap:6px;">
@@ -2023,7 +2023,7 @@
         expiry: '',
         strike: null,
         legs: [],
-        activeFilter: 'All',
+        activeFilter: 'Winning Multi-Leg',
         refreshTimer: null,
         activeTemplateName: null,
         chartPanOffset: 0,
@@ -4618,6 +4618,8 @@ batchA: [0,1,2,3,4,5,6,7],
         
         let filtered = templates.filter((t) => {
           if (filter === 'All') return true;
+          if (filter === 'Winning Multi-Leg') return (t.legs && t.legs.length >= 6) && (t.pop || 0) >= 75;
+          if (filter === 'Other Strategies') return !((t.legs && t.legs.length >= 6) && (t.pop || 0) >= 75);
           if (filter === 'High-POP') return Boolean(t.isHighPop);
           if (filter === 'Multi-Leg') return Boolean(t.isHighPop) && (t.legs && t.legs.length >= 6);
           return t.group === filter;
@@ -4657,6 +4659,8 @@ batchA: [0,1,2,3,4,5,6,7],
           if (dir === 'All') cnt = templates.length;
           else if (dir === 'High-POP') cnt = templates.filter((t) => t.isHighPop).length;
           else if (dir === 'Multi-Leg') cnt = templates.filter((t) => t.isHighPop && t.legs && t.legs.length >= 6).length;
+          else if (dir === 'Winning Multi-Leg') cnt = templates.filter((t) => (t.legs && t.legs.length >= 6) && (t.pop || 0) >= 75).length;
+          else if (dir === 'Other Strategies') cnt = templates.filter((t) => !((t.legs && t.legs.length >= 6) && (t.pop || 0) >= 75)).length;
           else cnt = templates.filter((t) => t.group === dir).length;
           const countSpan = btn.querySelector('.count');
           if (countSpan) countSpan.textContent = `(${cnt})`;
