@@ -1368,7 +1368,7 @@
         <details class="board extra" aria-label="AI multi-bot engine">
           <summary><span>🤖 AI Multi-Bot Engine & OI/PCR/Max Pain Live Analytics</span></summary>
           <div class="doc-body" style="max-height:600px; overflow-y:auto;">
-            <h3>AI Multi-Bot Architecture (18 Engines)</h3>
+            <h3>AI Multi-Bot Architecture (22 Engines)</h3>
             <div class="bot-grid" id="aiBotGrid" style="margin-bottom:16px;"></div>
 
             <h3>Market Regime Classifier (Real-Time)</h3>
@@ -5269,7 +5269,7 @@ batchA: [0,1,2,3,4,5,6,7],
               state.dteRef = data.daysToMaturityCalculated;
             }
             state.activeTemplateName = data.strategyAssetClass || data.name || 'Imported WideRange';
-            refreshStrikes();
+            populateStrikes();
             renderAll();
             toast(`Loaded ${state.legs.length}-leg strategy: ${state.activeTemplateName}`);
           } catch (err) {
@@ -5508,7 +5508,7 @@ function loadPaperTrades() {
         
         // Re-render
         renderStrategies();
-        refreshStrikes();
+        populateStrikes();
         renderAll();
         
         toast(`Loaded "${strategyName}" into builder. Click "Re-estimate Prices" to get current premiums.`);
@@ -5602,7 +5602,7 @@ function loadPaperTrades() {
         state.legs = JSON.parse(JSON.stringify(s.legs));
         state.activeTemplateName = s.name;
         state.expiry = s.expiry || state.expiry;
-        refreshStrikes();
+        populateStrikes();
         renderAll();
         toast(`Loaded paper strategy: ${s.name}`);
         e.target.value = '';
@@ -5802,43 +5802,51 @@ function loadPaperTrades() {
           setTimeout(processNextExpiry, 0);
         }
 
-        function finishBacktest() {
-          const stratTrades = allTrades.filter(t => t.strategy === strat.name);
-          if (!stratTrades.length) return;
+function finishBacktest() {
+          // Aggregate results per strategy
+          filteredStrategies.forEach(strat => {
+            const stratTrades = allTrades.filter(t => t.strategy === strat.name);
+            if (!stratTrades.length) return;
 
-          const wins = stratTrades.filter(t => t.pnl > 0).length;
-          const totalPnl = stratTrades.reduce((s, t) => s + t.pnl, 0);
-          const avgPnl = totalPnl / stratTrades.length;
-          const maxDD = Math.min(0, ...stratTrades.map(t => t.pnl));
-          const grossProfit = stratTrades.filter(t => t.pnl > 0).reduce((s, t) => s + t.pnl, 0);
-          const grossLoss = Math.abs(stratTrades.filter(t => t.pnl < 0).reduce((s, t) => s + t.pnl, 0));
-          const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : '∞';
-          const totalCosts = stratTrades.reduce((s, t) => s + t.costs, 0);
-          const totalCredit = stratTrades.reduce((s, t) => s + (t.credit || 0), 0);
-          const costPct = totalCredit > 0 ? ((totalCosts / totalCredit) * 100).toFixed(1) : 'N/A';
+            const wins = stratTrades.filter(t => t.pnl > 0).length;
+            const totalPnl = stratTrades.reduce((s, t) => s + t.pnl, 0);
+            const avgPnl = totalPnl / stratTrades.length;
+            const maxDD = Math.min(0, ...stratTrades.map(t => t.pnl));
+            const grossProfit = stratTrades.filter(t => t.pnl > 0).reduce((s, t) => s + t.pnl, 0);
+            const grossLoss = Math.abs(stratTrades.filter(t => t.pnl < 0).reduce((s, t) => s + t.pnl, 0));
+            const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : '∞';
+            const totalCosts = stratTrades.reduce((s, t) => s + t.costs, 0);
+            const totalCredit = stratTrades.reduce((s, t) => s + (t.credit || 0), 0);
+            const costPct = totalCredit > 0 ? ((totalCosts / totalCredit) * 100).toFixed(1) : 'N/A';
 
-          // Simple Sharpe approximation
-          const returns = stratTrades.map(t => t.pnl);
-          const meanRet = returns.reduce((s, r) => s + r, 0) / returns.length;
-          const stdRet = Math.sqrt(returns.reduce((s, r) => s + Math.pow(r - meanRet, 2), 0) / returns.length);
-          const sharpe = stdRet > 0 ? (meanRet / stdRet * Math.sqrt(52)).toFixed(2) : 'N/A';
+            // Simple Sharpe approximation
+            const returns = stratTrades.map(t => t.pnl);
+            const meanRet = returns.reduce((s, r) => s + r, 0) / returns.length;
+            const stdRet = Math.sqrt(returns.reduce((s, r) => s + Math.pow(r - meanRet, 2), 0) / returns.length);
+            const sharpe = stdRet > 0 ? (meanRet / stdRet * Math.sqrt(52)).toFixed(2) : 'N/A';
 
-          allResults.push({
-            name: strat.name,
-            dte: stratDTEMap[strat.name] || `${uiEntryDte}→${uiExitDte}`,
-            trades: stratTrades.length,
-            winRate: ((wins / stratTrades.length) * 100).toFixed(1),
-            totalPnl,
-            avgPnl,
-            maxDD,
-            sharpe,
-            profitFactor,
-            costPct
+            allResults.push({
+              name: strat.name,
+              dte: stratDTEMap[strat.name] || `${uiEntryDte}→${uiExitDte}`,
+              trades: stratTrades.length,
+              winRate: ((wins / stratTrades.length) * 100).toFixed(1),
+              totalPnl,
+              avgPnl,
+              maxDD,
+              sharpe,
+              profitFactor,
+              costPct
+            });
           });
-        });
 
-        // Sort function
-        function applySortAndFilter() {
+          // Compute bestTrades for drawdown chart (needs function scope)
+          const bestSorted = allResults.sort((a,b) => b.totalPnl - a.totalPnl)[0];
+          const bestTrades = bestSorted
+            ? allTrades.filter(t => t.strategy === bestSorted.name).sort((a,b) => new Date(a.expiry) - new Date(b.expiry))
+            : [];
+
+          // Sort function
+          function applySortAndFilter() {
           const sortBy = $('#btSortBy').value;
           const topN = $('#btTopN').value;
           
@@ -5865,7 +5873,20 @@ function loadPaperTrades() {
           if (topN) sorted = sorted.slice(0, parseInt(topN));
           
           // Render results with clickable strategy names
-          resultsBody.innerHTML = sorted.map(r => `
+          resultsBody.innerHTML = sorted.map(r => {
+            // Calculate additional metrics for the row
+            const stratTrades = allTrades.filter(t => t.strategy === r.name);
+            const returns = stratTrades.map(t => t.pnl);
+            const meanRet = returns.reduce((s, v) => s + v, 0) / returns.length || 0;
+            const stdRet = Math.sqrt(returns.reduce((s, v) => s + Math.pow(v - meanRet, 2), 0) / returns.length || 1);
+            const downsideRet = Math.sqrt(returns.filter(v => v < meanRet).reduce((s, v) => s + Math.pow(v - meanRet, 2), 0) / returns.length || 1);
+            const calmar = r.maxDD !== 0 ? (r.totalPnl / Math.abs(r.maxDD)).toFixed(2) : 'N/A';
+            const sortino = downsideRet > 0 ? (meanRet / downsideRet * Math.sqrt(52)).toFixed(2) : 'N/A';
+            // Longest losing streak
+            let streak = 0, maxStreak = 0;
+            returns.forEach(v => { if (v < 0) { streak++; maxStreak = Math.max(maxStreak, streak); } else { streak = 0; } });
+            
+            return `
             <tr style="cursor:pointer;" onclick="loadStrategyFromBacktest('${r.name.replace(/'/g, "\\'")}')">
               <td><strong style="color:var(--accent); text-decoration:underline;">${r.name}</strong></td>
               <td class="num">${r.dte}</td>
@@ -5875,10 +5896,13 @@ function loadPaperTrades() {
               <td class="num ${r.avgPnl >= 0 ? 'positive' : 'negative'}">${formatMoney(r.avgPnl)}</td>
               <td class="num negative">${formatMoney(r.maxDD)}</td>
               <td class="num ${Number(r.sharpe) > 0 ? 'positive' : (Number(r.sharpe) < 0 ? 'negative' : '')}">${r.sharpe}</td>
+              <td class="num">${calmar}</td>
+              <td class="num">${sortino}</td>
               <td class="num">${r.profitFactor}</td>
               <td class="num">${r.costPct}%</td>
-            </tr>
-          `).join('');
+              <td class="num">${maxStreak}</td>
+            </tr>`;
+          }).join('');
           
           // Update equity curve for top strategy
           if (sorted.length > 0) {
@@ -5939,7 +5963,11 @@ function loadPaperTrades() {
         generateDetailedReport(allTrades, filteredStrategies);
       }
 
-      // ===================== DETAILED TRADE REPORT GENERATOR (ORATS/QuantConnect Style) =====================
+      // Start async expiry processing
+      processNextExpiry();
+    }
+
+    // ===================== DETAILED TRADE REPORT GENERATOR (ORATS/QuantConnect Style) =====================
       function generateDetailedReport(allTrades, strategies) {
         const detailedBody = $('#btDetailedBody');
         const monthlyBody = $('#btMonthlyBody');
@@ -7385,7 +7413,7 @@ function loadPaperTrades() {
 
       // ===================== AI MULTI-BOT ENGINE & OI/PCR/MAX PAIN ANALYTICS =====================
 
-      // AI Bot Definitions (18 Engines)
+      // AI Bot Definitions (22 Engines)
       const aiBots = [
         { id: 'meanRev', name: 'Mean Reversion Bot', regime: ['RANGING'], desc: 'Sells strangles at OI extremes, buys back at mean', color: 'var(--teal)', active: false },
         { id: 'trendFollow', name: 'Trend Following Bot', regime: ['TRENDING_UP', 'TRENDING_DOWN'], desc: 'Buys pullbacks in trend direction, trails stops', color: 'var(--blue)', active: false },
@@ -7469,7 +7497,7 @@ function loadPaperTrades() {
           <div style="margin-bottom:6px;"><strong>${bot.name}</strong> → ${suggestion.reason}</div>
           <div style="margin-bottom:6px; font-family:monospace; font-size:10px;">${legsHtml}</div>
           <div style="display:flex; gap:6px;">
-            <button class="btn small" onclick="applyAISuggestion('${botId}', ${JSON.stringify(suggestion.legs).replace(/"/g, '"')})" style="background:${bot.color}; border-color:${bot.color}; color:#fff;">✅ Apply Legs</button>
+            <button class="btn small" onclick="applyAISuggestion('${botId}', ${JSON.stringify(suggestion.legs).replace(/\"/g, '"')})" style="background:${bot.color}; border-color:${bot.color}; color:#fff;">✅ Apply Legs</button>
             <button class="btn small ghost" onclick="document.getElementById('aiSuggestion-${botId}').style.display='none'">Dismiss</button>
           </div>
         `;
@@ -7942,7 +7970,7 @@ function loadPaperTrades() {
           </tr>
         `).join('');
 
-        statusEl.textContent = `✅ Analysis complete. Regime: ${regime} | VIX: ${vix.toFixed(1)} | PCR: ${pcr.toFixed(2)} | Max Pain: ${maxPain || 'N/A'} | ${aiBots.filter(b => b.active).length}/18 bots active`;
+        statusEl.textContent = `✅ Analysis complete. Regime: ${regime} | VIX: ${vix.toFixed(1)} | PCR: ${pcr.toFixed(2)} | Max Pain: ${maxPain || 'N/A'} | ${aiBots.filter(b => b.active).length}/${aiBots.length} bots active`;
         statusEl.className = 'status-line';
 
         $('#autoTradeBtn').disabled = false;
