@@ -1080,6 +1080,7 @@
                 <select id="btSortBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
                   <option value="totalPnl">Total P&L (Highest First)</option>
                   <option value="winRate">Win Rate % (Highest First)</option>
+                  <option value="pop">POP % (Highest First)</option>
                   <option value="avgPnl">Avg P&L per Trade</option>
                   <option value="sharpe">Sharpe Ratio</option>
                   <option value="profitFactor">Profit Factor</option>
@@ -5854,6 +5855,7 @@ function finishBacktest() {
               dte: stratDTEMap[strat.name] || `${uiEntryDte}→${uiExitDte}`,
               trades: stratTrades.length,
               winRate: ((wins / stratTrades.length) * 100).toFixed(1),
+              pop: strat.pop || ((wins / stratTrades.length) * 100).toFixed(1),
               totalPnl,
               avgPnl,
               maxDD,
@@ -5881,6 +5883,7 @@ function finishBacktest() {
             case 'winRate': sorted.sort((a, b) => Number(b.winRate) - Number(a.winRate)); break;
             case 'avgPnl': sorted.sort((a, b) => b.avgPnl - a.avgPnl); break;
             case 'sharpe': sorted.sort((a, b) => Number(b.sharpe) - Number(a.sharpe)); break;
+            case 'pop': sorted.sort((a, b) => Number(b.pop) - Number(a.pop)); break;
             case 'profitFactor': sorted.sort((a, b) => {
               const pfA = a.profitFactor === '∞' ? 999 : Number(a.profitFactor);
               const pfB = b.profitFactor === '∞' ? 999 : Number(b.profitFactor);
