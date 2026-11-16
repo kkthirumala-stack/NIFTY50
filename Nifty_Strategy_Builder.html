@@ -666,6 +666,36 @@
           <button class="dir-btn" type="button" data-dir="Multi-Leg" aria-pressed="false" style="color:var(--amber); font-weight:800;">📊 Multi-Leg by POP <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="All" aria-pressed="true">All strategies <span class="count"></span></button>
         </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:12px; align-items:center;">
+          <label style="display:flex; align-items:center; gap:6px;">
+            <span style="color:var(--muted);">Sort by:</span>
+            <select id="stratSortBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+              <option value="name">Name (A-Z)</option>
+              <option value="credit">Net Credit (High to Low)</option>
+              <option value="maxProfit">Max Profit (High to Low)</option>
+              <option value="maxLoss">Max Loss (Low to High)</option>
+              <option value="pop">POP % (High to Low)</option>
+              <option value="margin">Margin (Low to High)</option>
+              <option value="roc">ROC % (High to Low)</option>
+              <option value="legs">Legs Count (Few to Many)</option>
+            </select>
+          </label>
+          <label style="display:flex; align-items:center; gap:6px;">
+            <span style="color:var(--muted);">Filter:</span>
+            <select id="stratFilterBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+              <option value="all">All</option>
+              <option value="credit">Credit > 0 (Net Credit)</option>
+              <option value="debit">Debit (Net Debit)</option>
+              <option value="highpop">POP >= 80%</option>
+              <option value="medpop">POP 60-80%</option>
+              <option value="lowmargin">Margin < 5L</option>
+              <option value="highroc">ROC > 10%</option>
+              <option value="multileg">6+ Legs</option>
+              <option value="research">Research-Backed Only</option>
+            </select>
+          </label>
+          <span id="stratSortHint" style="color:var(--muted); margin-left:auto;">Click strategy card to load</span>
+        </div>
         <div class="template-scroll">
           <div class="template-grid" id="templateGrid"></div>
         </div>
@@ -4556,12 +4586,41 @@ batchA: [0,1,2,3,4,5,6,7],
 
       function renderStrategies() {
         const filter = state.activeFilter;
-        const filtered = templates.filter((t) => {
+        const sortBy = $('#stratSortBy')?.value || 'name';
+        const filterBy = $('#stratFilterBy')?.value || 'all';
+        
+        let filtered = templates.filter((t) => {
           if (filter === 'All') return true;
           if (filter === 'High-POP') return Boolean(t.isHighPop);
           if (filter === 'Multi-Leg') return Boolean(t.isHighPop) && (t.legs && t.legs.length >= 6);
           return t.group === filter;
         });
+
+        // Additional filters
+        if (filterBy === 'credit') filtered = filtered.filter(t => (t.netCreditTarget || 0) > 0);
+        else if (filterBy === 'debit') filtered = filtered.filter(t => (t.netCreditTarget || 0) <= 0);
+        else if (filterBy === 'highpop') filtered = filtered.filter(t => (t.pop || 0) >= 80);
+        else if (filterBy === 'medpop') filtered = filtered.filter(t => (t.pop || 0) >= 60 && (t.pop || 0) < 80);
+        else if (filterBy === 'lowmargin') filtered = filtered.filter(t => (t.margin || 0) < 5);
+        else if (filterBy === 'highroc') filtered = filtered.filter(t => (t.roc || 0) > 10);
+        else if (filterBy === 'multileg') filtered = filtered.filter(t => (t.legs || []).length >= 6);
+        else if (filterBy === 'research') filtered = filtered.filter(t => t.research || t.note?.includes('2024') || t.note?.includes('2025') || t.note?.includes('2026'));
+
+        // Sort
+        filtered.sort((a, b) => {
+          switch (sortBy) {
+            case 'name': return a.name.localeCompare(b.name);
+            case 'credit': return (b.netCreditTarget || 0) - (a.netCreditTarget || 0);
+            case 'maxProfit': return (b.maxProfit || 0) - (a.maxProfit || 0);
+            case 'maxLoss': return (a.maxLoss || 0) - (b.maxLoss || 0);
+            case 'pop': return (b.pop || 0) - (a.pop || 0);
+            case 'margin': return (a.margin || 0) - (b.margin || 0);
+            case 'roc': return (b.roc || 0) - (a.roc || 0);
+            case 'legs': return (a.legs?.length || 0) - (b.legs?.length || 0);
+            default: return 0;
+          }
+        });
+
         $('#templateCount').textContent = `${filtered.length} setups`;
 
         // Update counts on filter buttons
@@ -4577,10 +4636,19 @@ batchA: [0,1,2,3,4,5,6,7],
         });
 
         $('#templateGrid').innerHTML = filtered.map((t) => `
-          <div class="tcard ${state.activeTemplateName === t.name ? 'active' : ''}" data-name="${t.name}">
+          <div class="tcard ${state.activeTemplateName === t.name ? 'active' : ''}" data-name="${t.name}" style="cursor:pointer;">
             ${t.svg}
             <div class="tname">${t.name}</div>
             <div class="tnote">${t.note}</div>
+            <div style="font-size:9px; color:var(--muted); margin-top:4px; display:flex; gap:8px; flex-wrap:wrap;">
+              ${t.netCreditTarget ? `<span>💰 ${formatMoney(t.netCreditTarget)}</span>` : ''}
+              ${t.maxProfit ? `<span>🎯 ${formatMoney(t.maxProfit)}</span>` : ''}
+              ${t.maxLoss ? `<span>🛡 ${formatMoney(t.maxLoss)}</span>` : ''}
+              ${t.pop ? `<span>📊 ${t.pop}% POP</span>` : ''}
+              ${t.margin ? `<span>💼 ${t.margin}L</span>` : ''}
+              ${t.roc ? `<span>📈 ${t.roc}% ROC</span>` : ''}
+              ${t.legs ? `<span>🔗 ${t.legs.length} legs</span>` : ''}
+            </div>
           </div>
         `).join('');
       }
@@ -4984,6 +5052,10 @@ batchA: [0,1,2,3,4,5,6,7],
           renderStrategies();
         });
       });
+
+      // Strategy Sort/Filter Controls
+      $('#stratSortBy')?.addEventListener('change', renderStrategies);
+      $('#stratFilterBy')?.addEventListener('change', renderStrategies);
 
       // Template Selection
       $('#templateGrid').addEventListener('click', (e) => {
