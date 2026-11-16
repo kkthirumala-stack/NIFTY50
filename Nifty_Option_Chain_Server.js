@@ -118,6 +118,40 @@ async function getOptionChain(expiry) {
   }
 }
 
+const STATIC_TYPES = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml'
+};
+
+async function serveHtmlFile(response, filePath, errorMessage) {
+  try {
+    const html = await readFile(filePath);
+    response.writeHead(200, {
+      'Cache-Control': 'no-store',
+      'Content-Type': 'text/html; charset=utf-8'
+    });
+    response.end(html);
+  } catch (error) {
+    console.error(`${errorMessage}: ${error.message}`);
+    sendJson(response, 500, { error: errorMessage });
+  }
+}
+
+async function serveStaticFile(response, filePath) {
+  try {
+    const body = await readFile(filePath);
+    response.writeHead(200, {
+      'Cache-Control': 'no-store',
+      'Content-Type': STATIC_TYPES[path.extname(filePath)] || 'application/octet-stream'
+    });
+    response.end(body);
+  } catch {
+    sendJson(response, 404, { error: 'Not found.' });
+  }
+}
+
 function sendJson(response, status, data) {
   response.writeHead(status, {
     'Cache-Control': 'no-store',
@@ -164,32 +198,19 @@ const server = http.createServer(async (request, response) => {
   }
 
   if (url.pathname === '/' || url.pathname === '/Nifty_Strategy_Builder.html') {
-    try {
-      const html = await readFile(APP_PATH);
-      response.writeHead(200, {
-        'Cache-Control': 'no-store',
-        'Content-Type': 'text/html; charset=utf-8'
-      });
-      response.end(html);
-    } catch (error) {
-      console.error(`Could not read the strategy builder page: ${error.message}`);
-      sendJson(response, 500, { error: 'Could not load Nifty_Strategy_Builder.html.' });
-    }
+    await serveHtmlFile(response, APP_PATH, 'Could not load Nifty_Strategy_Builder.html.');
     return;
   }
 
   if (url.pathname === '/portfolio' || url.pathname === '/Nifty_Portfolio.html') {
-    try {
-      const html = await readFile(PORTFOLIO_PATH);
-      response.writeHead(200, {
-        'Cache-Control': 'no-store',
-        'Content-Type': 'text/html; charset=utf-8'
-      });
-      response.end(html);
-    } catch (error) {
-      console.error(`Could not read the portfolio page: ${error.message}`);
-      sendJson(response, 500, { error: 'Could not load Nifty_Portfolio.html.' });
-    }
+    await serveHtmlFile(response, PORTFOLIO_PATH, 'Could not load Nifty_Portfolio.html.');
+    return;
+  }
+
+  // Allowlisted same-directory assets only: no traversal, no arbitrary paths.
+  const assetName = STATIC_TYPES[path.extname(url.pathname)] && path.basename(url.pathname);
+  if (assetName && assetName === url.pathname.slice(1)) {
+    await serveStaticFile(response, path.join(__dirname, assetName));
     return;
   }
 
@@ -205,5 +226,5 @@ server.listen(PORT, HOST, () => {
 
 server.on('error', (error) => {
   console.error(`Could not start the local NSE data bridge: ${error.message}`);
-  process.exitCode = 1;
+  process.exit(1);
 });
