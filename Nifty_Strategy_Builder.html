@@ -232,6 +232,7 @@
     .dir-btn[data-dir="Multi-Leg"][aria-pressed="true"] { background: var(--amber); }
     .dir-btn[data-dir="Winning Multi-Leg"][aria-pressed="true"] { background: var(--green); }
     .dir-btn[data-dir="Core Featured"][aria-pressed="true"] { background: var(--green); }
+    .dir-btn[data-dir="Reverse Strategies"][aria-pressed="true"] { background: var(--violet); }
     .dir-btn[data-dir="Other Strategies"][aria-pressed="true"] { background: var(--amber); }
     .dir-btn[data-dir="All"][aria-pressed="true"] { background: var(--teal); }
     .dir-btn .count { font-size: 10px; font-weight: 700; opacity: .75; }
@@ -664,6 +665,7 @@
         </div>
 <div class="direction-filters" id="directionFilters" role="group" aria-label="Filter strategies">
           <button class="dir-btn" type="button" data-dir="Core Featured" aria-pressed="true" style="color:var(--green); font-weight:800;">🏆 Core Featured <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Reverse Strategies" aria-pressed="false" style="color:var(--violet); font-weight:800;">🔄 Reverse Strategies <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Other Strategies" aria-pressed="false">📋 Other Strategies <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="All" aria-pressed="false">All strategies <span class="count"></span></button>
         </div>
@@ -3326,6 +3328,71 @@ batchA: [0,1,2,3,4,5,6,7],
           netCreditTarget: 3776,
           dte: 44,
           skewWarp: 0.81
+        },
+        // ============ REVERSE VARIANTS FOR CORE FEATURED STRATEGIES ============
+        {
+          name: 'Put Ratio Backspread (REVERSE - Short Vol)',
+          group: 'Bearish',
+          isHighPop: true,
+          note: 'REVERSE: Sell 2x OTM Put, Buy 1x ATM Put. Short vol / credit structure. Profits from sideways/up moves. Max loss if large down move.',
+          adjustmentNote: '💡 <strong>Reverse Logic:</strong> Flip ratio from 1:2 long to 2:1 short. Collect premium, max profit = credit received. Risk: large downside below short strikes. Best when VIX >20 (expensive wings to sell).',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,34 30,34 50,14 70,14 90,34" stroke="#15824c" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['SELL', 'PE', -200, 2],   // 2x Short Put
+            ['BUY', 'PE', 0, 1]         // 1x Buy ATM Put (hedge)
+          ],
+          reverseStrategy: true,
+          recommendedDTE: 30,
+          profitTargetPct: 50
+        },
+        {
+          name: 'ATM Iron Fly Wide Wings 300pt (REVERSE - Long Vol)',
+          group: 'Non-Directional',
+          isHighPop: false,
+          note: 'REVERSE: Long Iron Fly / Debit Butterfly. Buy ATM Straddle, Sell wings. Debit paid = max loss. Profits from large moves beyond ±300.',
+          adjustmentNote: '💡 <strong>Reverse Logic:</strong> Buy ATM CE+PE, Sell ±300 CE/PE. Net debit = max loss. Profit zone: >±300 from ATM. Best when VIX low (<15) and expecting big move. Exit at 100% profit or stop at 1.5x debit.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,10 30,10 50,30 70,10 90,10" stroke="#cf3746" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'CE', 0, 1],       // Buy ATM Call
+            ['BUY', 'PE', 0, 1],       // Buy ATM Put
+            ['SELL', 'CE', 300, 1],    // Sell Call wing
+            ['SELL', 'PE', -300, 1]    // Sell Put wing
+          ],
+          reverseStrategy: true,
+          recommendedDTE: 45,
+          profitTargetPct: 100
+        },
+        {
+          name: 'Deep ITM Long Call (REVERSE - Short Call Spread)',
+          group: 'Bearish',
+          isHighPop: true,
+          note: 'REVERSE: Sell Deep ITM Call, Buy OTM Call. Credit spread. Profits from sideways/down. Alternative to short futures.',
+          adjustmentNote: '💡 <strong>Reverse Logic:</strong> Sell ITM CE (delta ~0.85), Buy OTM CE (delta ~0.15). Net credit received. Max loss if spot rallies above short strike. Best when expecting range-bound or down.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,34 50,14 90,14" stroke="#cf3746" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['SELL', 'CE', -1000, 1],  // Sell ITM Call
+            ['BUY', 'CE', 500, 1]      // Buy OTM Call (hedge)
+          ],
+          reverseStrategy: true,
+          recommendedDTE: 30,
+          profitTargetPct: 50
+        },
+        {
+          name: 'Long ATM Butterfly 0DTE (REVERSE - Short Butterfly)',
+          group: 'Non-Directional',
+          isHighPop: true,
+          note: 'REVERSE: Short Butterfly / Condor. Sell ATM Straddle, Buy wings. Credit received = max profit. Profits from range-bound expiry.',
+          adjustmentNote: '💡 <strong>Reverse Logic:</strong> Sell ATM CE+PE, Buy ±100 CE/PE wings. Net credit = max profit. Max loss if spot moves beyond ±100. Best for 0DTE expiry with low expected move. Exit at 50% profit or stop at 2x credit.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,34 30,14 50,34 70,14 90,34" stroke="#15824c" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['SELL', 'CE', 0, 2],      // Sell 2x ATM Call
+            ['SELL', 'PE', 0, 2],      // Sell 2x ATM Put
+            ['BUY', 'CE', 100, 1],     // Buy Call wing
+            ['BUY', 'PE', -100, 1]     // Buy Put wing
+          ],
+          reverseStrategy: true,
+          recommendedDTE: 0,
+          profitTargetPct: 50
         }
       ];
       const number = (value) => {
@@ -4628,7 +4695,8 @@ batchA: [0,1,2,3,4,5,6,7],
         let filtered = templates.filter((t) => {
           if (filter === 'All') return true;
           if (filter === 'Core Featured') return coreFeaturedNames.includes(t.name);
-          if (filter === 'Other Strategies') return !coreFeaturedNames.includes(t.name);
+          if (filter === 'Reverse Strategies') return t.reverseStrategy === true;
+          if (filter === 'Other Strategies') return !coreFeaturedNames.includes(t.name) && !t.reverseStrategy;
           if (filter === 'High-POP') return Boolean(t.isHighPop);
           if (filter === 'Multi-Leg') return Boolean(t.isHighPop) && (t.legs && t.legs.length >= 6);
           return t.group === filter;
@@ -4670,7 +4738,8 @@ batchA: [0,1,2,3,4,5,6,7],
           else if (dir === 'Multi-Leg') cnt = templates.filter((t) => t.isHighPop && t.legs && t.legs.length >= 6).length;
           else if (dir === 'Winning Multi-Leg') cnt = templates.filter((t) => (t.legs && t.legs.length >= 6) && (t.pop || 0) >= 75).length;
           else if (dir === 'Core Featured') cnt = coreFeaturedNames.filter(n => templates.some(t => t.name === n)).length;
-          else if (dir === 'Other Strategies') cnt = templates.filter((t) => !coreFeaturedNames.includes(t.name)).length;
+          else if (dir === 'Reverse Strategies') cnt = templates.filter((t) => t.reverseStrategy === true).length;
+          else if (dir === 'Other Strategies') cnt = templates.filter((t) => !coreFeaturedNames.includes(t.name) && !t.reverseStrategy).length;
           else cnt = templates.filter((t) => t.group === dir).length;
           const countSpan = btn.querySelector('.count');
           if (countSpan) countSpan.textContent = `(${cnt})`;
