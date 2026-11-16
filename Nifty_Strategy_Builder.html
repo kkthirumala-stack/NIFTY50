@@ -5766,40 +5766,47 @@ function loadPaperTrades() {
         let currentIdx = 0;
 
         function processNextExpiry() {
-          if (currentIdx >= expiries.length) {
-            // All expiries done - aggregate results
-            finishBacktest();
-            return;
+          try {
+            if (currentIdx >= expiries.length) {
+              // All expiries done - aggregate results
+              finishBacktest();
+              return;
+            }
+
+            // Process one expiry
+            const expiry = expiries[currentIdx];
+            const chainData = simulateChainForExpiry(expiry);
+            const spot = chainData.spot;
+            const atm = Math.round(spot / 50) * 50;
+            const strikes = chainData.strikes;
+
+            filteredStrategies.forEach(strat => {
+              let stratEntryDte = uiEntryDte;
+              let stratExitDte = uiExitDte;
+              if (strat.type === 'longrange') { stratEntryDte = 45; stratExitDte = 21; }
+              else if (strat.type === 'triplenested') { stratEntryDte = 30; stratExitDte = 7; }
+              else if (strat.type === 'optimizedsymmetric') { stratEntryDte = 30; stratExitDte = 10; }
+              else if (strat.type === 'monthly') { stratEntryDte = 30; stratExitDte = 0; }
+              else if (strat.type === 'overnight') { stratEntryDte = 1; stratExitDte = 0; }
+              else if (strat.type === 'intraday') { stratEntryDte = 0; stratExitDte = 0; }
+              stratDTEMap[strat.name] = `${stratEntryDte}→${stratExitDte}`;
+              const trades = simulateStrategy(strat, expiry, spot, atm, strikes, stratEntryDte, stratExitDte, brokerage, slippage, lotSize);
+              trades.forEach(t => { t.strategy = strat.name; t.expiry = expiry; allTrades.push(t); });
+            });
+
+            completed++;
+            progressBar.style.width = `${Math.round((completed / totalTrades) * 100)}%`;
+            statusEl.textContent = `Processing ${completed}/${totalTrades} expiries...`;
+
+            currentIdx++;
+            // Yield to UI
+            setTimeout(processNextExpiry, 0);
+          } catch (err) {
+            console.error('Backtest error at expiry index', currentIdx, ':', err);
+            statusEl.textContent = `❌ Backtest error: ${err.message || err}`;
+            statusEl.className = 'status-line error';
+            progressWrap.style.display = 'none';
           }
-
-          // Process one expiry
-          const expiry = expiries[currentIdx];
-          const chainData = simulateChainForExpiry(expiry);
-          const spot = chainData.spot;
-          const atm = Math.round(spot / 50) * 50;
-          const strikes = chainData.strikes;
-
-          filteredStrategies.forEach(strat => {
-            let stratEntryDte = uiEntryDte;
-            let stratExitDte = uiExitDte;
-            if (strat.type === 'longrange') { stratEntryDte = 45; stratExitDte = 21; }
-            else if (strat.type === 'triplenested') { stratEntryDte = 30; stratExitDte = 7; }
-            else if (strat.type === 'optimizedsymmetric') { stratEntryDte = 30; stratExitDte = 10; }
-            else if (strat.type === 'monthly') { stratEntryDte = 30; stratExitDte = 0; }
-            else if (strat.type === 'overnight') { stratEntryDte = 1; stratExitDte = 0; }
-            else if (strat.type === 'intraday') { stratEntryDte = 0; stratExitDte = 0; }
-            stratDTEMap[strat.name] = `${stratEntryDte}→${stratExitDte}`;
-            const trades = simulateStrategy(strat, expiry, spot, atm, strikes, stratEntryDte, stratExitDte, brokerage, slippage, lotSize);
-            trades.forEach(t => { t.strategy = strat.name; t.expiry = expiry; allTrades.push(t); });
-          });
-
-          completed++;
-          progressBar.style.width = `${Math.round((completed / totalTrades) * 100)}%`;
-          statusEl.textContent = `Processing ${completed}/${totalTrades} expiries...`;
-
-          currentIdx++;
-          // Yield to UI
-          setTimeout(processNextExpiry, 0);
         }
 
 function finishBacktest() {
@@ -5912,8 +5919,7 @@ function finishBacktest() {
           }
         }
 
-        // Initial render
-        applySortAndFilter();
+        // Initial render - will be called after chart containers are shown
 
         // Add sort change listeners
         $('#btSortBy').addEventListener('change', applySortAndFilter);
@@ -5944,6 +5950,9 @@ function finishBacktest() {
         progressWrap.style.display = 'none';
         statusEl.textContent = `Backtest complete: ${expiries.length} expiries × ${testStrategies.length} strategies = ${allTrades.length} simulated trades.`;
         statusEl.className = 'status-line';
+
+        // Initial render of sorted/filtered results (now that chart containers are visible)
+        applySortAndFilter();
 
         // Draw additional charts
         drawDrawdownChart(bestTrades);
