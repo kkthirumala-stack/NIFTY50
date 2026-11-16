@@ -231,6 +231,7 @@
     .dir-btn[data-dir="Quant Lab"][aria-pressed="true"] { background: var(--teal); }
     .dir-btn[data-dir="Multi-Leg"][aria-pressed="true"] { background: var(--amber); }
     .dir-btn[data-dir="Winning Multi-Leg"][aria-pressed="true"] { background: var(--green); }
+    .dir-btn[data-dir="Core Featured"][aria-pressed="true"] { background: var(--green); }
     .dir-btn[data-dir="Other Strategies"][aria-pressed="true"] { background: var(--amber); }
     .dir-btn[data-dir="All"][aria-pressed="true"] { background: var(--teal); }
     .dir-btn .count { font-size: 10px; font-weight: 700; opacity: .75; }
@@ -662,7 +663,7 @@
           <span class="muted" id="templateCount"></span>
         </div>
 <div class="direction-filters" id="directionFilters" role="group" aria-label="Filter strategies">
-          <button class="dir-btn" type="button" data-dir="Winning Multi-Leg" aria-pressed="true" style="color:var(--green); font-weight:800;">🏆 Winning Multi-Leg <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Core Featured" aria-pressed="true" style="color:var(--green); font-weight:800;">🏆 Core Featured <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Other Strategies" aria-pressed="false">📋 Other Strategies <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="All" aria-pressed="false">All strategies <span class="count"></span></button>
         </div>
@@ -2023,7 +2024,7 @@
         expiry: '',
         strike: null,
         legs: [],
-        activeFilter: 'Winning Multi-Leg',
+        activeFilter: 'Core Featured',
         refreshTimer: null,
         activeTemplateName: null,
         chartPanOffset: 0,
@@ -4616,10 +4617,18 @@ batchA: [0,1,2,3,4,5,6,7],
         const sortBy = $('#stratSortBy')?.value || 'name';
         const filterBy = $('#stratFilterBy')?.value || 'all';
         
+        const coreFeaturedNames = [
+          'Optimized Symmetric 12-Leg',
+          'Put Ratio Backspread',
+          'ATM Iron Fly Wide Wings (300pt)',
+          'Deep ITM Long Call (Futures Sub)',
+          'Long ATM Butterfly 0DTE (Low Cap)'
+        ];
+        
         let filtered = templates.filter((t) => {
           if (filter === 'All') return true;
-          if (filter === 'Winning Multi-Leg') return (t.legs && t.legs.length >= 6) && (t.pop || 0) >= 75;
-          if (filter === 'Other Strategies') return !((t.legs && t.legs.length >= 6) && (t.pop || 0) >= 75);
+          if (filter === 'Core Featured') return coreFeaturedNames.includes(t.name);
+          if (filter === 'Other Strategies') return !coreFeaturedNames.includes(t.name);
           if (filter === 'High-POP') return Boolean(t.isHighPop);
           if (filter === 'Multi-Leg') return Boolean(t.isHighPop) && (t.legs && t.legs.length >= 6);
           return t.group === filter;
@@ -4660,7 +4669,8 @@ batchA: [0,1,2,3,4,5,6,7],
           else if (dir === 'High-POP') cnt = templates.filter((t) => t.isHighPop).length;
           else if (dir === 'Multi-Leg') cnt = templates.filter((t) => t.isHighPop && t.legs && t.legs.length >= 6).length;
           else if (dir === 'Winning Multi-Leg') cnt = templates.filter((t) => (t.legs && t.legs.length >= 6) && (t.pop || 0) >= 75).length;
-          else if (dir === 'Other Strategies') cnt = templates.filter((t) => !((t.legs && t.legs.length >= 6) && (t.pop || 0) >= 75)).length;
+          else if (dir === 'Core Featured') cnt = coreFeaturedNames.filter(n => templates.some(t => t.name === n)).length;
+          else if (dir === 'Other Strategies') cnt = templates.filter((t) => !coreFeaturedNames.includes(t.name)).length;
           else cnt = templates.filter((t) => t.group === dir).length;
           const countSpan = btn.querySelector('.count');
           if (countSpan) countSpan.textContent = `(${cnt})`;
