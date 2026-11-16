@@ -5489,6 +5489,13 @@ function loadPaperTrades() {
           toast('Strategy not found in backtest definitions');
           return;
         }
+
+        const anchor = getStrategyAnchor();
+        const strikes = getStrikes();
+        if (!strikes.length) {
+          toast('Load an expiry option chain first.');
+          return;
+        }
         
         // Convert to builder format (5-element array: action, type, offset, qty, entryPrice)
         const builderLegs = strat.legs.map(leg => {
@@ -5496,16 +5503,20 @@ function loadPaperTrades() {
           return [action, type, offset, qty, null]; // entryPrice will be estimated
         });
         
-        // Load into state
-        state.legs = builderLegs.map((leg, i) => ({
-          action: leg[0],
-          type: leg[1],
-          strike: leg[2],
-          qty: leg[3],
-          offset: leg[2],
-          entryPrice: leg[4],
-          entryPriceManual: false
-        }));
+        // Load into state - convert offsets to absolute strikes
+        state.legs = builderLegs.map((leg, i) => {
+          const target = anchor + leg[2];
+          const strike = strikes.reduce((c, s) => Math.abs(s - target) < Math.abs(c - target) ? s : c, strikes[0]);
+          return {
+            action: leg[0],
+            type: leg[1],
+            strike: strike,
+            qty: leg[3],
+            offset: leg[2],
+            entryPrice: leg[4],
+            entryPriceManual: false
+          };
+        });
         
         // Update active template name
         state.activeTemplateName = strat.name;
