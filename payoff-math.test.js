@@ -37,11 +37,15 @@ test('optionModelPrice returns intrinsic at expiry', () => {
 test('optionModelPrice rejects invalid inputs and stays arbitrage-bounded', () => {
   assert.equal(optionModelPrice('CE', 0, 100, 1, 0.2), null);
   assert.equal(optionModelPrice('CE', 100, 0, 1, 0.2), null);
-  assert.equal(optionModelPrice('CE', 100, 100, 1, 0), null);
+  assert.equal(optionModelPrice('CE', 100, 100, 1, -0.1), null); // negative vol invalid
+  assert.equal(optionModelPrice('CE', NaN, 100, 1, 0.2), null); // NaN spot invalid
   const call = optionModelPrice('CE', 100, 100, 0.5, 0.2);
   assert.ok(call > 0 && call < 100); // below spot bound
   const put = optionModelPrice('PE', 100, 100, 0.5, 0.2);
   assert.ok(put > 0 && put < 100 * Math.exp(-0.065 * 0.5)); // below discounted strike bound
+  // Zero vol is deterministic and priceable
+  const zeroVol = optionModelPrice('CE', 100, 100, 1, 0);
+  assert.ok(Number.isFinite(zeroVol) && zeroVol > 0);
 });
 
 test('payoffAt matches intrinsic payoff for a bull call spread', () => {
@@ -83,7 +87,7 @@ test('computePayoffStats interpolates breakeven crossings', () => {
   const legs = [{ action: 'BUY', type: 'CE', strike: 24000, qty: 1, entryPrice: 300 }];
   const stats = computePayoffStats({ legs, lotSize: 1, spot: 24000, years: 0.02 });
   assert.deepEqual(stats.breakevens, [24300]); // strike + premium
-  assert.equal(stats.maxProfit, Infinity);
+  assert.equal(stats.maxProfit, null); // unbounded right slope -> null (JSON-safe)
   assert.equal(stats.maxLoss, -300);
 });
 
@@ -101,7 +105,7 @@ test('computePayoffStats caps payoff below highest strike (no infinite loss)', (
 test('computePayoffStats marks infinite max profit for unlimited right slope', () => {
   const legs = [{ action: 'BUY', type: 'CE', strike: 24000, qty: 2, entryPrice: 300 }];
   const stats = computePayoffStats({ legs, lotSize: LOT, spot: 24000, years: 0.02 });
-  assert.equal(stats.maxProfit, Infinity);
+  assert.equal(stats.maxProfit, null); // unbounded right slope -> null (JSON-safe)
   assert.equal(stats.maxLoss, -2 * 300 * LOT);
   assert.deepEqual(stats.breakevens, [24300]); // strike + premium
 });
@@ -112,7 +116,7 @@ test('computePayoffStats ignores unpriced legs when calculating tail risk', () =
     { action: 'BUY', type: 'CE', strike: 24200, qty: 1, entryPrice: null }
   ];
   const stats = computePayoffStats({ legs, lotSize: 1, spot: 24000, years: 0.02 });
-  assert.equal(stats.maxProfit, Infinity);
+  assert.equal(stats.maxProfit, null); // unpriced leg ignored, right slope unbounded -> null
   assert.equal(stats.maxLoss, -300);
   assert.deepEqual(stats.breakevens, [24300]);
 });
@@ -121,7 +125,7 @@ test('computePayoffStats marks infinite max loss for negative right slope', () =
   const legs = [{ action: 'SELL', type: 'CE', strike: 24000, qty: 1, entryPrice: 300 }];
   const stats = computePayoffStats({ legs, lotSize: 1, spot: 24000, years: 0.02 });
   assert.equal(stats.maxProfit, 300);
-  assert.equal(stats.maxLoss, -Infinity);
+  assert.equal(stats.maxLoss, null); // naked short call: unbounded downside -> null (JSON-safe)
   assert.deepEqual(stats.breakevens, [24300]);
 });
 

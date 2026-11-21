@@ -6502,7 +6502,17 @@ function loadPaperTrades() {
           { name: 'Calendar Spread', legs: [['SELL','CE',0,1],['BUY','CE',100,1]], type: 'sell' }
         ];
         
-        const strat = testStrategies.find(s => s.name === strategyName);
+        let strat = testStrategies.find(s => s.name === strategyName);
+        let isTemplate = false;
+        if (!strat && typeof templates !== 'undefined') {
+          const t = templates.find(t => t.name === strategyName);
+          if (t) {
+            const g = (t.group || 'Non-Directional');
+            const typeMap = { 'Non-Directional': 'sell', 'Quant Lab': 'sell', Bullish: 'bullish', Bearish: 'bearish' };
+            strat = { name: t.name, legs: t.legs, type: typeMap[g] || 'sell' };
+            isTemplate = true;
+          }
+        }
         if (!strat) {
           toast('Strategy not found in backtest definitions');
           return;
@@ -7046,9 +7056,12 @@ function finishBacktest() {
 
         // Initial render - will be called after chart containers are shown
 
-        // Add sort change listeners
-        $('#btSortBy').addEventListener('change', applySortAndFilter);
-        $('#btTopN').addEventListener('change', applySortAndFilter);
+        // Add sort change listeners (bound once to avoid accumulation across runs)
+        if (!window.__btSortBound) {
+          $('#btSortBy').addEventListener('change', applySortAndFilter);
+          $('#btTopN').addEventListener('change', applySortAndFilter);
+          window.__btSortBound = true;
+        }
 
         // Render trade log (last 20)
         const recentTrades = allTrades.slice(-20).reverse();
@@ -7179,8 +7192,12 @@ function finishBacktest() {
           renderYearlyBreakdown(filtered);
         }
 
-        strategyFilter.addEventListener('change', applyFilters);
-        yearFilter.addEventListener('change', applyFilters);
+        // Detail filters bound once to avoid accumulation across runs
+        if (!window.__btDetailBound) {
+          strategyFilter.addEventListener('change', applyFilters);
+          yearFilter.addEventListener('change', applyFilters);
+          window.__btDetailBound = true;
+        }
 
         // Render detailed trade table
         function renderDetailedTable(trades) {
@@ -11104,10 +11121,14 @@ function finishBacktest() {
         }
         // Fallback: use ATM IV estimate from chain spot
         if (!realizedVol && state.chain) {
-          const spot = state.spot || state.chain.spot || 24000;
+          const spot = getSpot() || 24000;
           const atm = Math.round(spot / 50) * 50;
-          const atmEntry = state.chain.chain.find(d => Math.abs(Number(d.strike || 0) - atm) < 25);
-          realizedVol = atmEntry ? Number(atmEntry.ce_iv || atmEntry.pe_iv || 0) : 16;
+          let realizedVolAtm = 16;
+          if (state.chain && state.chain.chain && Array.isArray(state.chain.chain)) {
+            const atmEntry = state.chain.chain.find(d => Math.abs(Number(d.strike || 0) - atm) < 25);
+            realizedVolAtm = atmEntry ? Number(atmEntry.ce_iv || atmEntry.pe_iv || 0) : 16;
+          }
+          realizedVol = realizedVolAtm || 16;
         }
         if (!realizedVol) realizedVol = 16; // default NIFTY IV
 
@@ -11474,7 +11495,7 @@ function finishBacktest() {
 
         simIdx = 0;
         simData = [];
-        const spot = state.spot || state.chain.spot || 24000;
+        const spot = getSpot() || 24000;
         const atm = Math.round(spot / 50) * 50;
 
         // Generate intraday path (GBM)
@@ -11570,7 +11591,7 @@ function finishBacktest() {
         const t = templates.find(t => t.name === name);
         if (!t) { toast('Select a strategy.'); return; }
 
-        const spot = state.spot || state.chain.spot || 24000;
+        const spot = getSpot() || 24000;
         const atm = Math.round(spot / 50) * 50;
         const dte = Number($('#simDTE').textContent.replace('DTE: ', '')) || 30;
 
@@ -11706,7 +11727,7 @@ function finishBacktest() {
         const minPop = Number($('#algoPop').value);
         const maxLegs = Number($('#algoLegs').value);
 
-        const spot = state.spot || state.chain.spot || 24000;
+        const spot = getSpot() || 24000;
         const atm = Math.round(spot / 50) * 50;
 
         const candidates = templates.filter(t => {
@@ -11744,7 +11765,7 @@ function finishBacktest() {
       // ── Futures Dashboard & Heatmap ──
       function updateFuturesData() {
         if (!state.chain) return;
-        const spot = state.spot || state.chain.spot || 24000;
+        const spot = getSpot() || 24000;
         const futPrice = spot * (1 + 0.002);
         // Derive OI from chain data (sum of CE + PE OI if available)
         let totalOi = 0;
