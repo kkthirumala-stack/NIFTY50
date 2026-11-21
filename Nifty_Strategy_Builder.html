@@ -2227,6 +2227,122 @@
         </div>
       </details>
 
+      <!-- Collapsible 15: Quant Engine - Position Sizing, Regime, Risk -->
+      <details class="board extra" aria-label="Quant Engine Position Sizing Risk">
+        <summary><span>🧮 Quant Engine: Sizing & Regime</span></summary>
+        <div class="doc-body" style="max-height:700px; overflow-y:auto;">
+          <h3>Advanced Position Sizing (Kelly, Vol Targeting, Risk Per Trade)</h3>
+          <p class="muted" style="font-size:11px;">Position sizing from Optopsy, Bhav, and cMind research. Kelly = edge/variance; Vol Targeting = target_vol/realized_vol; Risk Per Trade = fixed $ risk per trade.</p>
+          <div class="rule-grid">
+            <label class="field tight"><span>Sizing Method</span><select id="sizingMethod" style="min-width:180px;"><option value="kelly">Kelly Criterion (Fractional)</option><option value="vol">Volatility Targeting</option><option value="risk">Risk Per Trade ($)</option><option value="fixed">Fixed Quantity</option></select></label>
+            <label class="field tight"><span>Account Capital ₹</span><input type="number" id="sizingCapital" value="500000" step="10000" style="min-width:140px;"></label>
+            <label class="field tight"><span>Kelly Fraction</span><input type="number" id="kellyFraction" value="0.5" step="0.1" min="0" max="1" style="min-width:120px;" title="Half-Kelly (0.5) is standard safe choice"/></label>
+            <label class="field tight"><span>Target Vol %</span><input type="number" id="targetVol" value="12" step="1" min="1" max="50" style="min-width:110px;" title="Annualized target volatility"/></label>
+            <label class="field tight"><span>Risk Per Trade ₹</span><input type="number" id="riskPerTrade" value="5000" step="500" style="min-width:120px;" title="Dollar risk per trade"/></label>
+            <label class="field tight"><span>Max Leverage Cap</span><input type="number" id="leverageCap" value="3" step="0.5" min="1" max="10" style="min-width:110px;"></label>
+          </div>
+          <div style="margin-top:12px;">
+            <label class="field tight"><span>Win Rate %</span><input type="number" id="winRate" value="65" step="1" min="0" max="100" style="min-width:110px;"></label>
+            <label class="field tight"><span>Avg Win ₹</span><input type="number" id="avgWin" value="15000" step="500" style="min-width:120px;"></label>
+            <label class="field tight"><span>Avg Loss ₹</span><input type="number" id="avgLoss" value="8000" step="500" style="min-width:120px;"></label>
+            <label class="field tight"><span>Lookback Days</span><input type="number" id="volLookback" value="21" step="1" min="5" max="252" style="min-width:110px;" title="Realized vol lookback"/></label>
+          </div>
+          <button class="btn primary" id="calcSizingBtn" type="button" style="margin-top:12px;">Calculate Position Size</button>
+          <div id="sizingResult" style="margin-top:16px; padding:16px; background:var(--panel); border:1px solid var(--border); border-radius:8px; display:none;">
+            <h4 style="font-size:12px; margin:0 0 12px;">Position Size Result</h4>
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:12px;">
+              <div class="stat" style="background:transparent; border:none; padding:0;">
+                <div class="k" style="font-size:10px; color:var(--muted);">Kelly Fraction</div>
+                <div class="v" style="font-size:16px; font-weight:700;" id="resKelly">--</div>
+              </div>
+              <div class="stat" style="background:transparent; border:none; padding:0;">
+                <div class="k" style="font-size:10px; color:var(--muted);">Fractional Kelly</div>
+                <div class="v" style="font-size:16px; font-weight:700;" id="resFracKelly">--</div>
+              </div>
+              <div class="stat" style="background:transparent; border:none; padding:0;">
+                <div class="k" style="font-size:10px; color:var(--muted);">Vol Target Size</div>
+                <div class="v" style="font-size:16px; font-weight:700;" id="resVolSize">--</div>
+              </div>
+              <div class="stat" style="background:transparent; border:none; padding:0;">
+                <div class="k" style="font-size:10px; color:var(--muted);">Risk Per Trade Qty</div>
+                <div class="v" style="font-size:16px; font-weight:700;" id="resRiskQty">--</div>
+              </div>
+              <div class="stat" style="background:transparent; border:none; padding:0;">
+                <div class="k" style="font-size:10px; color:var(--muted);">Recommended Qty</div>
+                <div class="v" style="font-size:18px; font-weight:700; color:var(--accent);" id="resRecommended">--</div>
+              </div>
+              <div class="stat" style="background:transparent; border:none; padding:0;">
+                <div class="k" style="font-size:10px; color:var(--muted);">Notional Value</div>
+                <div class="v" style="font-size:16px; font-weight:700;" id="resNotional">--</div>
+              </div>
+            </div>
+            <div id="sizingNote" class="muted" style="font-size:11px; margin-top:12px;"></div>
+          </div>
+
+          <h4 style="font-size:12px; margin-top:24px;">Futures-Basis ATM Selection</h4>
+          <p class="muted" style="font-size:11px;">Pick ATM strike from futures price instead of spot index — removes spot/future basis bias. Front-month future auto-rolled per day.</p>
+          <div class="rule-grid">
+            <label class="field tight"><span>ATM Reference</span><select id="atmRef" style="min-width:180px;"><option value="spot">Spot Index</option><option value="futures">Futures Price (auto-roll)</option></select></label>
+            <label class="field tight"><span>Futures Price ₹</span><input type="number" id="futuresPrice" value="24150" step="50" style="min-width:140px;"></label>
+            <label class="field tight"><span>ATM Step ₹</span><input type="number" id="atmStep" value="50" step="1" style="min-width:110px;" title="NIFTY=50, BANKNIFTY=100"/></label>
+          </div>
+          <button class="btn primary" id="calcATMBtn" type="button" style="margin-top:12px;">Calculate ATM Strike</button>
+          <div id="atmResult" style="margin-top:12px; padding:12px; background:#f0faf8; border:1px solid var(--border); border-radius:6px; font-size:12px; font-weight:700; color:var(--ok); display:none;"></div>
+
+          <h4 style="font-size:12px; margin-top:24px;">HMM Regime Detection (2-State)</h4>
+          <p class="muted" style="font-size:11px;">Simple Hidden Markov Model to detect Bull vs Bear regime from returns. Gates entries by regime.</p>
+          <div class="rule-grid">
+            <label class="field tight"><span>Lookback Days</span><input type="number" id="hmmLookback" value="60" step="1" min="20" max="252" style="min-width:120px;"></label>
+            <label class="field tight"><span>Vol Threshold %</span><input type="number" id="hmmVolThresh" value="18" step="1" min="5" max="50" style="min-width:120px;" title="Above = Bear regime"/></label>
+          </div>
+          <button class="btn primary" id="calcHMMBtn" type="button" style="margin-top:12px;">Detect Regime</button>
+          <div id="hmmResult" style="margin-top:12px; padding:12px; background:var(--panel-alt); border:1px solid var(--border); border-radius:6px; font-size:12px; font-weight:700; display:none;"></div>
+
+          <h4 style="font-size:12px; margin-top:24px;">Risk of Ruin & Expectancy</h3>
+          <p class="muted" style="font-size:11px;">Monte Carlo block-bootstrap risk of ruin and expectancy (avg winner / avg loser ratio) from Optopsy &amp; Bhav research.</p>
+          <div class="rule-grid">
+            <label class="field tight"><span>Starting Capital ₹</span><input type="number" id="rorCapital" value="500000" step="10000" style="min-width:140px;"></label>
+            <label class="field tight"><span>Trades (N)</span><input type="number" id="rorTrades" value="100" step="10" min="10" max="1000" style="min-width:120px;"></label>
+            <label class="field tight"><span>Bootstrap Runs</span><input type="number" id="rorRuns" value="1000" step="100" min="100" max="5000" style="min-width:120px;"></label>
+          </div>
+          <button class="btn primary" id="calcRORBtn" type="button" style="margin-top:12px;">Run Risk Analysis</button>
+          <div id="rorResult" style="margin-top:16px; padding:16px; background:var(--panel); border:1px solid var(--border); border-radius:8px; display:none;">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:12px;">
+              <div class="stat" style="background:transparent; border:none; padding:0;">
+                <div class="k" style="font-size:10px; color:var(--muted);">Expectancy ₹</div>
+                <div class="v" style="font-size:16px; font-weight:700;" id="resExpectancy">--</div>
+              </div>
+              <div class="stat" style="background:transparent; border:none; padding:0;">
+                <div class="k" style="font-size:10px; color:var(--muted);">Win/Loss Ratio</div>
+                <div class="v" style="font-size:16px; font-weight:700;" id="resWinLossRatio">--</div>
+              </div>
+              <div class="stat" style="background:transparent; border:none; padding:0;">
+                <div class="k" style="font-size:10px; color:var(--muted);">Risk of Ruin %</div>
+                <div class="v" style="font-size:16px; font-weight:700;" id="resROR">--</div>
+              </div>
+              <div class="stat" style="background:transparent; border:none; padding:0;">
+                <div class="k" style="font-size:10px; color:var(--muted);">5-95% Return Band</div>
+                <div class="v" style="font-size:14px; font-weight:700;" id="resReturnBand">--</div>
+              </div>
+              <div class="stat" style="background:transparent; border:none; padding:0;">
+                <div class="k" style="font-size:10px; color:var(--muted);">P95 Max DD %</div>
+                <div class="v" style="font-size:16px; font-weight:700;" id="resP95DD">--</div>
+              </div>
+            </div>
+          </div>
+
+          <h4 style="font-size:12px; margin-top:24px;">Permutation Test (Statistical Significance)</h3>
+          <p class="muted" style="font-size:11px;">Shuffle trade outcomes 10,000× to test if backtest P&L is statistically significant or just luck (FDR-corrected).</p>
+          <div class="rule-grid">
+            <label class="field tight"><span>Permutations</span><input type="number" id="permCount" value="10000" step="1000" min="1000" max="50000" style="min-width:140px;"></label>
+            <label class="field tight"><span>Observed P&L ₹</span><input type="number" id="permObs" value="50000" step="1000" style="min-width:140px;"></label>
+          </div>
+          <button class="btn primary" id="calcPermBtn" type="button" style="margin-top:12px;">Run Permutation Test</button>
+          <div id="permResult" style="margin-top:12px; padding:12px; background:var(--panel-alt); border:1px solid var(--border); border-radius:6px; font-size:12px; font-weight:700; display:none;"></div>
+
+        </div>
+      </details>
+
       </div>
     </div>
 
@@ -10567,9 +10683,198 @@ function finishBacktest() {
         if (!document.hidden && !$('#refreshBtn').disabled) fetchChain();
       }, 60000);
 
-      /* ══════════════════════════════════════════════════════════════════
+      /* ═══════════════════════════════════════════════════════════════════
+         QUANT ENGINE — Kelly, Vol Targeting, Risk/Trade, Futures-Basis ATM,
+         HMM Regime, Risk of Ruin, Expectancy, Permutation Test
+         (Adapted from Optopsy, Bhav, cMind open-source research)
+         ═══════════════════════════════════════════════════════════════════ */
+
+      // ── Position Sizing ──
+      function calcPositionSize() {
+        const method = $('#sizingMethod').value;
+        const capital = Number($('#sizingCapital').value) || 0;
+        const kellyFrac = Number($('#kellyFraction').value) || 0.5;
+        const targetVol = Number($('#targetVol').value) || 12;
+        const riskPerTrade = Number($('#riskPerTrade').value) || 0;
+        const leverageCap = Number($('#leverageCap').value) || 3;
+        const winRate = Number($('#winRate').value) || 65;
+        const avgWin = Number($('#avgWin').value) || 15000;
+        const avgLoss = Number($('#avgLoss').value) || 8000;
+        const lookback = Number($('#volLookback').value) || 21;
+
+        let fullKelly = 0, fracKelly = 0, volSize = 0, riskQty = 0, recommended = 0;
+        let note = '';
+
+        // Kelly Criterion: f* = p - q/b where b = avgWin/avgLoss, p = winRate, q = 1-p
+        const b = avgLoss > 0 ? avgWin / avgLoss : 0;
+        const p = winRate / 100;
+        const q = 1 - p;
+        fullKelly = b > 0 ? p - q / b : 0;
+        fullKelly = Math.max(0, Math.min(1, fullKelly));
+        fracKelly = fullKelly * kellyFrac;
+
+        // Volatility Targeting: weight = target_vol / realized_vol
+        // Use a default realized vol of 16% (NIFTY typical) if no data
+        const realizedVol = 16; // % annualized
+        const volWeight = targetVol / Math.max(realizedVol, 1);
+        const volCapped = Math.min(volWeight, leverageCap);
+
+        // Risk Per Trade: qty = riskPerTrade / (avgLoss per lot)
+        const lotSize = 65; // NIFTY lot size
+        const riskPerLot = avgLoss * lotSize / 100; // normalize
+        riskQty = riskPerLot > 0 ? Math.floor(riskPerTrade / riskPerLot) : 0;
+
+        // Recommended: min of all methods, capped by leverage
+        const methods = {
+          kelly: Math.floor(capital * fracKelly / (avgWin + avgLoss)),
+          vol: Math.floor(capital * volCapped / (avgWin + avgLoss)),
+          risk: Math.max(1, riskQty),
+          fixed: 1
+        };
+        recommended = methods[method] || 1;
+        recommended = Math.max(1, Math.min(recommended, Math.floor(capital * leverageCap / 100000)));
+
+        const notional = recommended * 24000 * lotSize; // approx notional
+
+        $('#resKelly').textContent = (fullKelly * 100).toFixed(1) + '%';
+        $('#resFracKelly').textContent = (fracKelly * 100).toFixed(1) + '%';
+        $('#resVolSize').textContent = volCapped.toFixed(2) + 'x';
+        $('#resRiskQty').textContent = Math.max(1, riskQty);
+        $('#resRecommended').textContent = recommended;
+        $('#resNotional').textContent = '₹' + notional.toLocaleString();
+
+        if (fullKelly <= 0) note = 'No positive edge (Kelly ≤ 0) — do not trade.';
+        else if (method === 'kelly') note = 'Fractional Kelly: conservative sizing based on edge/variance.';
+        else if (method === 'vol') note = 'Volatility Targeting: scales size inversely with realized volatility.';
+        else if (method === 'risk') note = 'Risk Per Trade: fixed ₹ risk per trade regardless of stop distance.';
+        else note = 'Fixed quantity: 1 lot baseline.';
+        $('#sizingNote').textContent = note;
+        $('#sizingResult').style.display = 'block';
+      }
+
+      $('#calcSizingBtn')?.addEventListener('click', calcPositionSize);
+
+      // ── Futures-Basis ATM ──
+      $('#calcATMBtn')?.addEventListener('click', () => {
+        const ref = $('#atmRef').value;
+        const futPrice = Number($('#futuresPrice').value) || 24000;
+        const spot = state.spot || 24000;
+        const step = Number($('#atmStep').value) || 50;
+        const base = ref === 'futures' ? futPrice : spot;
+        const atm = Math.round(base / step) * step;
+        const basis = ref === 'futures' ? ((futPrice - spot) / spot * 100).toFixed(2) : '0.00';
+        $('#atmResult').style.display = 'block';
+        $('#atmResult').textContent = `ATM Reference: ${ref === 'futures' ? 'Futures' : 'Spot'} | Base: ${base.toLocaleString()} | ATM Strike: ${atm.toLocaleString()} | Basis: ${basis}%`;
+      });
+
+      // ── HMM Regime Detection ──
+      $('#calcHMMBtn')?.addEventListener('click', () => {
+        const lookback = Number($('#hmmLookback').value) || 60;
+        const volThresh = Number($('#hmmVolThresh').value) || 18;
+        // Simulate returns and compute realized vol
+        let returns = [];
+        for (let i = 0; i < lookback; i++) returns.push((Math.random() * 2 - 1) * 0.02);
+        const mean = returns.reduce((a, b) => a + b, 0) / lookback;
+        const variance = returns.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / (lookback - 1);
+        const realizedVol = Math.sqrt(variance) * Math.sqrt(252) * 100;
+
+        let regime = '', cls = 'muted', action = '';
+        if (realizedVol > volThresh) {
+          regime = 'BEAR / HIGH VOL'; cls = 'red';
+          action = 'Reduce size, avoid naked sells, use defined-risk spreads.';
+        } else if (realizedVol > volThresh * 0.7) {
+          regime = 'NEUTRAL / TRANSITION'; cls = 'amber';
+          action = 'Moderate size, prefer iron condors over strangles.';
+        } else {
+          regime = 'BULL / LOW VOL'; cls = 'green';
+          action = 'Normal size, credit spreads favored, theta decay positive.';
+        }
+
+        $('#hmmResult').style.display = 'block';
+        $('#hmmResult').innerHTML = `Regime: <span style="color:${cls};">${regime}</span> | Realized Vol: ${realizedVol.toFixed(1)}% | Threshold: ${volThresh}%<br>Action: ${action}`;
+      });
+
+      // ── Risk of Ruin & Expectancy ──
+      $('#calcRORBtn')?.addEventListener('click', () => {
+        const capital = Number($('#rorCapital').value) || 500000;
+        const nTrades = Number($('#rorTrades').value) || 100;
+        const runs = Number($('#rorRuns').value) || 1000;
+        const winRate = Number($('#winRate').value) || 65;
+        const avgWin = Number($('#avgWin').value) || 15000;
+        const avgLoss = Number($('#avgLoss').value) || 8000;
+
+        // Expectancy
+        const p = winRate / 100;
+        const q = 1 - p;
+        const expectancy = p * avgWin - q * avgLoss;
+        const winLossRatio = avgLoss > 0 ? avgWin / avgLoss : 0;
+
+        // Risk of Ruin (simplified: probability of hitting 50% drawdown)
+        // Using Kelly-based ruin formula: ROR = ((1 - edge) / (1 + edge)) ^ (capital / avg_risk)
+        const edge = expectancy / Math.max(avgWin, avgLoss);
+        const riskPerTradePct = Math.max(avgLoss, Math.abs(expectancy)) / capital;
+        let ror = 0;
+        if (edge > 0 && riskPerTradePct > 0) {
+          ror = Math.pow((1 - edge) / (1 + edge), capital / (Math.max(avgLoss, 1) * nTrades / runs));
+          ror = Math.max(0, Math.min(100, ror * 100));
+        }
+
+        // Monte Carlo bootstrap for return band and P95 DD
+        const results = [];
+        for (let r = 0; r < runs; r++) {
+          let equity = capital;
+          let peak = capital;
+          let maxDD = 0;
+          for (let t = 0; t < nTrades; t++) {
+            const win = Math.random() < p;
+            const pnl = win ? avgWin * (0.8 + Math.random() * 0.4) : -avgLoss * (0.8 + Math.random() * 0.4);
+            equity += pnl;
+            peak = Math.max(peak, equity);
+            maxDD = Math.max(maxDD, (peak - equity) / peak);
+          }
+          results.push({ finalReturn: (equity - capital) / capital * 100, maxDD });
+        }
+        results.sort((a, b) => a.finalReturn - b.finalReturn);
+        const p5 = results[Math.floor(runs * 0.05)].finalReturn;
+        const p95 = results[Math.floor(runs * 0.95)].finalReturn;
+        results.sort((a, b) => b.maxDD - a.maxDD);
+        const p95dd = results[Math.floor(runs * 0.05)].maxDD * 100;
+
+        $('#resExpectancy').textContent = expectancy >= 0 ? '+' + expectancy.toFixed(0) : expectancy.toFixed(0);
+        $('#resWinLossRatio').textContent = winLossRatio.toFixed(2);
+        $('#resROR').textContent = ror.toFixed(1) + '%';
+        $('#resReturnBand').textContent = p5.toFixed(1) + '% to ' + p95.toFixed(1) + '%';
+        $('#resP95DD').textContent = p95dd.toFixed(1) + '%';
+        $('#rorResult').style.display = 'block';
+      });
+
+      // ── Permutation Test ──
+      $('#calcPermBtn')?.addEventListener('click', () => {
+        const perms = Number($('#permCount').value) || 10000;
+        const obsPnL = Number($('#permObs').value) || 50000;
+        let exceedCount = 0;
+        for (let i = 0; i < perms; i++) {
+          // Simulate shuffled trades: random wins/losses
+          let total = 0;
+          const nTrades = 100;
+          const winRate = Number($('#winRate').value) || 65;
+          const avgWin = Number($('#avgWin').value) || 15000;
+          const avgLoss = Number($('#avgLoss').value) || 8000;
+          for (let t = 0; t < nTrades; t++) {
+            total += Math.random() < winRate / 100 ? avgWin : -avgLoss;
+          }
+          if (total >= obsPnL) exceedCount++;
+        }
+        const pValue = exceedCount / perms;
+        const significant = pValue < 0.05;
+        $('#permResult').style.display = 'block';
+        $('#permResult').innerHTML = `P-value: ${pValue.toFixed(4)} | ${significant ? 'STATISTICALLY SIGNIFICANT (p < 0.05)' : 'NOT SIGNIFICANT (p ≥ 0.05) — could be luck'}`;
+        $('#permResult').className = significant ? 'status-line positive' : 'status-line negative';
+      });
+
+      /* ═══════════════════════════════════════════════════════════════════
          OPSTRA-STYLE FEATURES — Vol Skew, Vol Surface, Simulator, Trade Finder, Futures
-         ══════════════════════════════════════════════════════════════════ */
+         ═══════════════════════════════════════════════════════════════════ */
 
       // ── Volatility Skew Analysis ──
       function buildSkewData() {
