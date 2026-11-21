@@ -17,6 +17,7 @@ from ..config.models import (
     OptionContract, OptionType, OptionQuote, OptionChainSnapshot, Greeks
 )
 from ..config.settings import SETTINGS, StrategyConfig, RiskConfig
+from ..bots.manager import BotConfig
 from ..analytics.greeks import GreeksEngine
 from ..analytics.regime import RegimeDetector
 from ..strategies.factory import StrategyFactory

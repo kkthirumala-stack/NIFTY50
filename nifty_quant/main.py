@@ -23,6 +23,7 @@ from nifty_quant.strategies.engine import create_strategy_manager, StrategyManag
 from nifty_quant.risk.sizing import create_position_sizer, PositionSizer
 from nifty_quant.backtest.engine import create_backtest_engine, BacktestEngine, WalkForwardOptimizer
 from nifty_quant.analytics.reporting import create_report_generator, create_plot_generator, ReportGenerator
+from nifty_quant.bots.manager import BotConfig
 
 
 def run_backtest(
@@ -239,7 +240,7 @@ def run_multi_strategy_comparison(
 
 def main():
     parser = argparse.ArgumentParser(description="Nifty Quantitative Options Strategy Framework")
-    parser.add_argument('command', choices=['backtest', 'optimize', 'compare', 'analyze'],
+    parser.add_argument('command', choices=['backtest', 'optimize', 'compare', 'analyze', 'dashboard', 'bot', 'paper'],
                         help='Command to run')
     parser.add_argument('--symbol', default='NIFTY', help='Symbol to trade')
     parser.add_argument('--start', default='2023-01-01', help='Start date (YYYY-MM-DD)')
@@ -253,6 +254,9 @@ def main():
     parser.add_argument('--data-source', default='mock', choices=['mock', 'moneyticks', 'stolo', 'tejhq'],
                         help='Data source')
     parser.add_argument('--output', default='./results', help='Output directory')
+    parser.add_argument('--port', type=int, default=8000, help='Dashboard port')
+    parser.add_argument('--name', default=None, help='Bot name (for bot command)')
+    parser.add_argument('--template', default='iron_condor', help='Strategy template (for bot command)')
 
     args = parser.parse_args()
 
@@ -284,6 +288,48 @@ def main():
     elif args.command == 'analyze':
         logger.info("Analysis mode - load existing results")
         # Would load and analyze existing backtest results
+    elif args.command == 'dashboard':
+        from nifty_quant.dashboard.api import create_dashboard_api
+        from nifty_quant.bots.manager import create_multi_bot_manager
+        logger.info(f"Starting dashboard on port {args.port}...")
+        bot_mgr = create_multi_bot_manager()
+        api = create_dashboard_api(multi_bot_manager=bot_mgr)
+        api.run(host="0.0.0.0", port=args.port)
+    elif args.command == 'bot':
+        from nifty_quant.bots.manager import create_multi_bot_manager
+        import asyncio
+        async def run_bot():
+            bot_mgr = create_multi_bot_manager()
+            name = args.name or f"Bot-{args.strategy}"
+            await bot_mgr.add_bot(BotConfig(
+                bot_id=name.replace(" ", "_")[:20],
+                name=name,
+                strategy_template=args.template,
+                capital=args.capital,
+            ))
+            logger.info(f"Bot '{name}' created with strategy '{args.template}'")
+            await bot_mgr.start_all()
+            logger.info("All bots started. Press Ctrl+C to stop.")
+            try:
+                await asyncio.sleep(3600)
+            except KeyboardInterrupt:
+                await bot_mgr.stop_all()
+        asyncio.run(run_bot())
+    elif args.command == 'paper':
+        from nifty_quant.paper.engine import create_paper_trading_engine
+        import asyncio
+        async def run_paper():
+            engine = create_paper_trading_engine(initial_cash=args.capital)
+            await engine.start()
+            logger.info(f"Paper trading started with Rs.{args.capital:,.0f} capital")
+            try:
+                while engine.running:
+                    await asyncio.sleep(1)
+            except KeyboardInterrupt:
+                await engine.stop()
+            summary = engine.get_account_summary()
+            logger.info(f"Final: Equity=Rs.{summary['equity']:,.0f}, P&L=Rs.{summary['total_pnl']:,.0f}")
+        asyncio.run(run_paper())
 
 
 if __name__ == "__main__":

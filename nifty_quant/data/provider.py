@@ -118,7 +118,7 @@ class MockDataProvider(DataProvider):
         spot = spot_row['close']
 
         atm = round(spot / 50) * 50
-        strikes = list(range(int(atm) - 500, int(atm) + 550, 50))
+        strikes = list(range(int(atm) - 1000, int(atm) + 1050, 50))
 
         contracts = {}
         vix = self._get_vix_at(at)
