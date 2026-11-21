@@ -118,8 +118,8 @@ class MockDataProvider(DataProvider):
         spot = spot_row['close']
 
         atm = round(spot / 50) * 50
-        strikes = list(range(int(atm) - 1000, int(atm) + 1050, 50))
-
+        # Extend strike range to support wide strategies like 12-leg (needs ±2350)
+        strikes = list(range(int(atm) - 2500, int(atm) + 2550, 50))
         contracts = {}
         vix = self._get_vix_at(at)
         days_to_expiry = (expiry - at.date()).days
@@ -131,14 +131,27 @@ class MockDataProvider(DataProvider):
                 moneyness = strike / spot
                 if opt_type == OptionType.CALL:
                     intrinsic = max(spot - strike, 0)
-                    delta = 0.5 + 0.3 * np.tanh((spot - strike) / (spot * 0.02))
+                    # Proper delta: ITM -> 1, ATM -> 0.5, OTM -> 0
+                    d1 = (np.log(spot / strike) + (0.05 + 0.5 * (vix/100)**2) * t) / ((vix/100) * np.sqrt(t)) if t > 0 else 0
+                    from scipy.stats import norm
+                    delta = norm.cdf(d1) if t > 0 else (1.0 if strike < spot else 0.0)
                 else:
                     intrinsic = max(strike - spot, 0)
-                    delta = -0.5 - 0.3 * np.tanh((strike - spot) / (spot * 0.02))
+                    # Proper delta for put: ITM -> -1, ATM -> -0.5, OTM -> 0
+                    d1 = (np.log(spot / strike) + (0.05 + 0.5 * (vix/100)**2) * t) / ((vix/100) * np.sqrt(t)) if t > 0 else 0
+                    from scipy.stats import norm
+                    delta = norm.cdf(d1) - 1 if t > 0 else (-1.0 if strike > spot else 0.0)
 
                 iv = vix / 100 * (0.9 + 0.2 * abs(moneyness - 1) * 5)
-                time_value = spot * iv * np.sqrt(t) * 0.4 * np.exp(-0.5 * ((strike - spot) / (spot * 0.1))**2)
-                price = max(intrinsic + time_value * 0.3, 0.5)
+                # Better time value: higher for ATM, lower for far OTM/ITM
+                # Use a more realistic formula
+                if opt_type == OptionType.CALL:
+                    time_value = max(0, spot * iv * np.sqrt(t) * 0.4 * np.exp(-0.5 * ((strike - spot) / (spot * 0.1))**2))
+                else:
+                    time_value = max(0, spot * iv * np.sqrt(t) * 0.4 * np.exp(-0.5 * ((strike - spot) / (spot * 0.1))**2))
+                
+                # Price = intrinsic + time value
+                price = max(intrinsic + time_value, 0.5)
 
                 gamma = 0.01 / spot * np.exp(-0.5 * ((strike - spot) / (spot * 0.05))**2) / (iv * np.sqrt(t))
                 theta = -price * 0.02 / max(days_to_expiry, 1)

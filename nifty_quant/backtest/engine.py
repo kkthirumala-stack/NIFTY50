@@ -159,15 +159,17 @@ class BacktestEngine:
             regime_signal = self.regime_detector.detect_regime(
                 chain, market_snapshot.spot, market_snapshot.vix,
                 market_snapshot.pcr, market_snapshot.realized_vol, decision_time
-            )
+)
 
             # Manage existing positions
             closed = self.strategy_manager.manage_positions(chain, market_snapshot, regime_signal)
             for pos in closed:
                 self._close_position(pos, chain, decision_time)
 
-            # Check for new entry (only at 15:15 for 45 DTE strategies)
-            if decision_time.time() == pd.Timestamp("15:15").time():
+            # Check for new entry (at or after 15:15 for 45 DTE strategies, or first tick of day if no exact match)
+            entry_window = decision_time.time() >= pd.Timestamp("15:15").time()
+            # Also allow entry on first data point of the day if no 15:15 data
+            if entry_window:
                 should_enter, reason = self.strategy_manager.should_enter_trade(chain, market_snapshot, regime_signal)
                 if should_enter:
                     self._enter_new_position(chain, market_snapshot, regime_signal, decision_time)
@@ -181,11 +183,38 @@ class BacktestEngine:
     ):
         """Enter a new position with proper sizing"""
 
-        # Build position
-        position = self.strategy_manager.builder.build_iron_condor(
-            chain, market_data.spot, timestamp,
-            quantity=1  # Will be adjusted by sizer
-        )
+        # Build position based on configured strategy type
+        position = None
+        strategy_type = self.strategy_config.strategy_type
+
+        if strategy_type == StrategyType.IRON_CONDOR:
+            position = self.strategy_manager.builder.build_iron_condor(
+                chain, market_data.spot, timestamp, quantity=1
+            )
+        elif strategy_type == StrategyType.IRON_BUTTERFLY:
+            position = self.strategy_manager.builder.build_iron_butterfly(
+                chain, market_data.spot, timestamp, quantity=1
+            )
+        elif strategy_type == StrategyType.SHORT_STRADDLE:
+            position = self.strategy_manager.builder.build_short_straddle(
+                chain, market_data.spot, timestamp, quantity=1
+            )
+        elif strategy_type == StrategyType.SHORT_STRANGLE:
+            position = self.strategy_manager.builder.build_short_strangle(
+                chain, market_data.spot, timestamp, quantity=1
+            )
+        elif strategy_type == StrategyType.RATIO_SPREAD:
+            position = self.strategy_manager.builder.build_ratio_spread(
+                chain, market_data.spot, timestamp, quantity=1
+            )
+        elif strategy_type == StrategyType.JADE_LIZARD:
+            position = self.strategy_manager.builder.build_jade_lizard(
+                chain, market_data.spot, timestamp, quantity=1
+            )
+        elif strategy_type == StrategyType.BUTTERFLY:
+            position = self.strategy_manager.builder.build_butterfly(
+                chain, market_data.spot, timestamp, quantity=1
+            )
 
         if not position:
             return
@@ -204,8 +233,7 @@ class BacktestEngine:
         # Adjust position quantity
         for leg in position.legs:
             leg.quantity = sizing_result.lots
-
-        # Recalculate metrics with new quantity
+# Recalculate metrics with new quantity
         position.net_premium = sum(leg.entry_price * leg.side.value * leg.quantity for leg in position.legs)
         position.max_profit = abs(position.net_premium) * self.strategy_config.profit_target_pct
         position.max_loss = abs(position.net_premium) * self.strategy_config.stop_loss_pct
@@ -219,16 +247,41 @@ class BacktestEngine:
 
     def _close_position(self, position: MultiLegPosition, chain: OptionChainSnapshot, timestamp: datetime):
         """Close a position and record trade"""
+        from nifty_quant.config.models import TradeRecord
 
-        # Calculate costs
         costs = self._calculate_costs(position)
 
-        # Create trade record
-        trade = self.strategy_manager.create_trade_record(position, costs)
+        # Calculate max favorable/adverse during holding period (simplified)
+        # In practice would track intraday highs/lows
+        max_favorable = max(0, position.current_pnl)
+        max_adverse = min(0, position.current_pnl)
+
+        trade = TradeRecord(
+            position=position,
+            entry_time=position.entry_time,
+            exit_time=timestamp,
+            entry_spot=position.entry_spot,
+            exit_spot=chain.spot_price,
+            net_premium=position.net_premium,
+            realized_pnl=position.realized_pnl,
+            max_favorable_pnl=max_favorable,
+            max_adverse_pnl=max_adverse,
+            holding_days=(timestamp.date() - position.entry_time.date()).days,
+            exit_reason=position.exit_reason,
+            strategy_type=position.strategy_type,
+            dte_at_entry=position.entry_dte,
+            dte_at_exit=min((leg.contract.expiry - timestamp.date()).days for leg in position.legs),
+            rolls=position.rolls_count,
+            commission=costs['commission'],
+            slippage=costs['slippage'],
+            taxes=costs['stt'] + costs['exchange_charges'] + costs['gst'] + costs['sebi'] + costs['stamp_duty'],
+            net_pnl_after_costs=position.realized_pnl - costs['total']
+        )
 
         # Update capital
         self.current_capital += trade.net_pnl_after_costs
-        self.peak_capital = max(self.peak_capital, self.current_capital)
+        if self.current_capital > self.peak_capital:
+            self.peak_capital = self.current_capital
 
         # Record
         self.all_trades.append(trade)

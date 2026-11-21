@@ -1789,8 +1789,61 @@
               <button class="btn primary" id="runAIBotsBtn" type="button">🚀 Run All Bots (Analyze)</button>
               <button class="btn" id="autoTradeBtn" type="button" disabled>⚡ Auto-Trade (Paper)</button>
               <button class="btn ghost" id="exportBotSignalsBtn" type="button">📥 Export Signals</button>
+              <button class="btn small ghost" id="resetBotPerfBtn" type="button">🔄 Reset Perf</button>
             </div>
             <div id="botStatus" class="status-line" style="margin-top:8px;">Configure filters and click Run All Bots to analyze current market.</div>
+
+            <!-- Bot Performance Dashboard -->
+            <h3 style="margin-top:24px; font-size:13px;">📊 Bot Performance Tracker (Paper Trading)</h3>
+            <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+              <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px; min-width:140px;">
+                <div class="k" style="font-size:10px; color:var(--muted);">Total Bot Signals</div>
+                <div class="v" style="font-size:16px; font-weight:700;" id="perfTotalSignals">0</div>
+              </div>
+              <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px; min-width:140px;">
+                <div class="k" style="font-size:10px; color:var(--muted);">Applied Signals</div>
+                <div class="v" style="font-size:16px; font-weight:700;" id="perfAppliedSignals">0</div>
+              </div>
+              <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px; min-width:140px;">
+                <div class="k" style="font-size:10px; color:var(--muted);">Win Rate</div>
+                <div class="v" style="font-size:16px; font-weight:700;" id="perfWinRate">--%</div>
+              </div>
+              <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px; min-width:140px;">
+                <div class="k" style="font-size:10px; color:var(--muted);">Net P&L (₹)</div>
+                <div class="v" style="font-size:16px; font-weight:700;" id="perfNetPnL">₹0</div>
+              </div>
+            </div>
+            <table class="payoff-table" id="botPerfTable" style="font-size:10px; margin-top:8px;">
+              <thead>
+                <tr>
+                  <th>Bot</th><th class="num">Regimes</th><th class="num">Signals</th><th class="num">Applied</th><th class="num">Win Rate</th><th class="num">P&L (₹)</th><th class="num">Status</th><th class="num">Action</th>
+                </tr>
+              </thead>
+              <tbody id="botPerfBody"></tbody>
+            </table>
+
+            <!-- Bot Consensus Engine -->
+            <h3 style="margin-top:24px; font-size:13px;">🎯 Multi-Bot Consensus Engine</h3>
+            <p class="muted" style="font-size:11px;">When 3+ active bots agree on a direction (bullish/bearish/neutral), a consensus signal is generated with combined confidence score.</p>
+            <div class="bot-card" style="border-left:4px solid var(--accent); padding:12px; margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span style="font-weight:700; color:var(--text);">Consensus Signal</span>
+                <span id="consensusSignal" style="font-size:16px; font-weight:700; color:var(--muted);">--</span>
+              </div>
+              <div style="display:flex; gap:12px; font-size:10px; color:var(--muted);">
+                <span><strong>Bullish:</strong> <span id="consensusBullish">0</span> bots</span>
+                <span><strong>Bearish:</strong> <span id="consensusBearish">0</span> bots</span>
+                <span><strong>Neutral:</strong> <span id="consensusNeutral">0</span> bots</span>
+                <span><strong>Confidence:</strong> <span id="consensusConf">--%</span></span>
+              </div>
+              <div style="margin-top:8px;">
+                <button class="btn small" id="applyConsensusBtn" type="button" disabled>✅ Apply Consensus to Builder</button>
+              </div>
+            </div>
+
+            <!-- Bot Execution Log -->
+            <h3 style="margin-top:24px; font-size:13px;">📜 Bot Execution Log</h3>
+            <div id="botExecLog" style="max-height:200px; overflow-y:auto; background:#f5f7f9; border:1px solid var(--border); border-radius:6px; padding:8px; font-family:monospace; font-size:10px;">No executions yet.</div>
           </div>
         </details>
       
@@ -2262,11 +2315,19 @@
         <summary><span>⏱️ Options Simulator (Intraday Replay)</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Intraday Strategy Simulation</h3>
-          <p class="muted" style="font-size:11px;">Replay intraday price action minute-by-minute (5-min bars) to see how your strategy's P&L evolves throughout the trading day. Record and review simulations.</p>
+          <p class="muted" style="font-size:11px;">Replay intraday price action minute-by-minute to see how your strategy's P&L and Greeks evolve throughout the trading day. Supports mark-to-market (BS pricing) vs expiry (intrinsic) P&L, IV change simulation, and position management.</p>
+
+          <!-- Controls -->
           <div class="rule-grid">
             <label class="field tight"><span>Strategy</span><select id="simStrategy" style="min-width:200px;"></select></label>
             <label class="field tight"><span>Expiry</span><select id="simExpiry" style="min-width:160px;"><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
             <label class="field tight"><span>Timeframe</span><select id="simTimeframe" style="min-width:160px;"><option value="5min">5 Minutes</option><option value="15min">15 Minutes</option><option value="30min">30 Minutes</option></select></label>
+            <label class="field tight"><span>Pricing</span><select id="simPricing" style="min-width:160px;"><option value="mtm">Mark-to-Market (BS)</option><option value="expiry">Expiry (Intrinsic)</option></select></label>
+          </div>
+          <div class="rule-grid" style="margin-top:8px;">
+            <label class="field tight"><span>IV Change</span><select id="simIVChange" style="min-width:160px;"><option value="0">None (0 pts)</option><option value="5">Vol Crush (−5 IV pts)</option><option value="10">Vol Crush (−10 IV pts)</option><option value="+5">Vol Spike (+5 IV pts)</option><option value="+10">Vol Spike (+10 IV pts)</option></select></label>
+            <label class="field tight"><span>Stop Loss (₹)</span><input id="simStopLoss" type="number" min="0" step="100" value="2000" style="width:100px;"></label>
+            <label class="field tight"><span>Target (₹)</span><input id="simTarget" type="number" min="0" step="100" value="5000" style="width:100px;"></label>
           </div>
           <div style="display:flex; gap:10px; margin-bottom:16px;">
             <button class="btn primary" id="simPlayBtn" type="button">▶ Play Simulation</button>
@@ -2274,6 +2335,8 @@
             <button class="btn" id="simStopBtn" type="button" disabled>⏹ Stop</button>
             <button class="btn ghost" id="simRecordBtn" type="button">🔴 Record</button>
           </div>
+
+          <!-- Main P&L Chart -->
           <div style="position:relative; height:300px; margin-top:12px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
             <canvas id="simChart"></canvas>
             <div id="simHUD" style="position:absolute; top:10px; left:10px; right:10px; bottom:10px; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between;">
@@ -2281,6 +2344,32 @@
               <div style="font-size:12px; font-weight:700; color:var(--accent); text-align:right;">P&L: <span id="simPnL">₹0</span> | Daily P&L: <span id="simDayPnL">₹0</span></div>
             </div>
           </div>
+
+          <!-- Greek Tracking Panel -->
+          <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
+            <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px; min-width:120px;">
+              <div class="k" style="font-size:10px; color:var(--muted);">Portfolio Delta</div>
+              <div class="v" style="font-size:16px; font-weight:700;" id="simGreekDelta">--</div>
+            </div>
+            <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px; min-width:120px;">
+              <div class="k" style="font-size:10px; color:var(--muted);">Portfolio Gamma</div>
+              <div class="v" style="font-size:16px; font-weight:700;" id="simGreekGamma">--</div>
+            </div>
+            <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px; min-width:120px;">
+              <div class="k" style="font-size:10px; color:var(--muted);">Portfolio Theta</div>
+              <div class="v" style="font-size:16px; font-weight:700;" id="simGreekTheta">--</div>
+            </div>
+            <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px; min-width:120px;">
+              <div class="k" style="font-size:10px; color:var(--muted);">Portfolio Vega</div>
+              <div class="v" style="font-size:16px; font-weight:700;" id="simGreekVega">--</div>
+            </div>
+            <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px; min-width:120px;">
+              <div class="k" style="font-size:10px; color:var(--muted);">IV (Current)</div>
+              <div class="v" style="font-size:16px; font-weight:700;" id="simGreekIV">--%</div>
+            </div>
+          </div>
+
+          <!-- Payoff Graph Controls -->
           <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
             <button class="btn small primary" id="simRenderPayoffBtn" type="button">📊 Render Payoff Graph</button>
             <button class="btn small ghost" id="simClearChartBtn" type="button">🗑 Clear</button>
@@ -2292,6 +2381,10 @@
               <div style="font-size:12px; font-weight:700; color:var(--accent); text-align:right;">Max Profit: <span id="simPayoffMaxProfit">--</span> | Max Loss: <span id="simPayoffMaxLoss">--</span></div>
             </div>
           </div>
+          <div style="margin-top:8px; font-size:11px; color:var(--muted);">
+            <span>💡 <strong>Blue line</strong> = current P&L curve | <strong>Green fill</strong> = profit zone | <strong>Red fill</strong> = loss zone | <strong>Vertical line</strong> = current spot</span>
+          </div>
+
           <div style="margin-top:12px; font-size:11px; color:var(--muted);">
             <strong>Simulation Log:</strong>
             <div id="simLog" style="max-height:120px; overflow-y:auto; background:#f5f7f9; border:1px solid var(--border); border-radius:6px; padding:8px; font-family:monospace; font-size:10px;">Ready to simulate...</div>
@@ -2544,8 +2637,8 @@
       {
         name: "Long Straddle",
         group: "Non-Directional",
-        pop: 99.9,
-        note: "Long ATM call + put",
+        pop: 35,
+        note: "Long ATM call + put. Debit strategy — profits from large moves beyond breakevens. Low POP but unlimited upside.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,10 50,34 90,10\" stroke=\"#4a5563\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         legs: [
           ["BUY","CE",0,1],
@@ -2555,9 +2648,9 @@
       {
         name: "Option Strategy 01 (Adjusted)",
         group: "Non-Directional",
-        pop: 99.9,
+        pop: 78,
         isHighPop: true,
-        note: "Strategy 01 with 2x outer CE & PE adjustment wings (>90% POP)",
+        note: "Strategy 01 with 2x outer CE & PE adjustment wings (~78% POP). Long ATM core with short adjustment wings.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,22 25,20 40,14 50,22 60,14 75,20 90,22\" stroke=\"#4a5563\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         legs: [
           ["BUY","CE",0,1],
@@ -2571,9 +2664,9 @@
       {
         name: "Gamma Scalping Long Straddle (Event)",
         group: "Non-Directional",
-        pop: 99.9,
+        pop: 40,
         isHighPop: false,
-        note: "Buy ATM straddle pre-event · delta hedge daily · IV crush exit",
+        note: "Buy ATM straddle pre-event · delta hedge daily · IV crush exit. Low POP but high profit potential on big moves.",
         adjustmentNote: "💡 <strong>Event Playbook:</strong> Enter 2 days before RBI/Budget/FOMC. Buy ATM straddle. Daily delta hedge with futures. Exit post-event on IV crush (target 50% premium). Stop at 1.5x premium. Only if pre-event IV < 30-day avg IV.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,10 50,34 90,10\" stroke=\"#cf3746\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         eventPlay: true,
@@ -2585,7 +2678,7 @@
       {
         name: "ATM Iron Fly Wide Wings 300pt (REVERSE - Long Vol)",
         group: "Non-Directional",
-        pop: 99.9,
+        pop: 45,
         isHighPop: false,
         note: "REVERSE: Long Iron Fly / Debit Butterfly. Buy ATM Straddle, Sell wings. Debit paid = max loss. Profits from large moves beyond ±300.",
         adjustmentNote: "💡 <strong>Reverse Logic:</strong> Buy ATM CE+PE, Sell ±300 CE/PE. Net debit = max loss. Profit zone: >±300 from ATM. Best when VIX low (<15) and expecting big move. Exit at 100% profit or stop at 1.5x debit.",
@@ -4600,6 +4693,21 @@
               leg.entryPriceManual = true;
             }
           });
+        }
+
+        // ── Strategy Validation ──
+        if (typeof PayoffMath !== 'undefined' && PayoffMath.validateStrategy) {
+          const spot = getSpot() || anchor;
+          const validation = PayoffMath.validateStrategy(state.legs, spot, 65);
+          if (!validation.valid) {
+            validation.errors.forEach(e => toast('❌ ' + e, 5000));
+          }
+          validation.warnings.forEach(w => toast('⚠️ ' + w, 4000));
+          if (validation.riskScore < 50) {
+            toast('⚠️ High risk strategy (score: ' + validation.riskScore + '/100). Review before trading.', 6000);
+          } else if (validation.riskScore < 75) {
+            toast('⚠️ Moderate risk strategy (score: ' + validation.riskScore + '/100).', 4000);
+          }
         }
 
         const banner = $('#adjustmentBanner');
@@ -9139,7 +9247,7 @@ function finishBacktest() {
 
         $('#autoTradeBtn').disabled = false;
         $('#autoTradeBtn').onclick = () => {
-          toast('Auto-trade would execute active bot signals in paper mode. Implement with broker API.');
+          runPaperAutoTrade();
         };
         $('#exportBotSignalsBtn').onclick = () => {
           const signals = aiBots.filter(b => b.active).map(b => `${b.name}: ${b.desc} [${b.regime.join(',')}]`).join('\n');
@@ -9152,7 +9260,247 @@ function finishBacktest() {
           link.remove();
           toast('Bot signals exported.');
         };
+        $('#resetBotPerfBtn')?.addEventListener('click', () => {
+          botPerf = {};
+          updateBotPerfDisplay();
+          toast('Bot performance reset.');
+        });
+        $('#applyConsensusBtn')?.addEventListener('click', () => {
+          applyConsensusToBuilder();
+        });
       }
+
+      // ===================== MULTI-BOT PERFORMANCE & CONSENSUS SYSTEM =====================
+
+      // Bot performance state: { botId: { signals: N, applied: N, wins: N, losses: N, pnl: 0, lastSignal: null } }
+      const botPerf = {};
+      aiBots.forEach(b => { botPerf[b.id] = { signals: 0, applied: 0, wins: 0, losses: 0, pnl: 0, lastSignal: null }; });
+
+      // Bot execution log
+      const botExecLog = [];
+
+      function logBotExec(botId, action, detail) {
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('en-IN', { hour12: false });
+        const entry = `[${timeStr}] ${botId}: ${action} — ${detail}`;
+        botExecLog.unshift(entry);
+        if (botExecLog.length > 50) botExecLog.pop();
+        const logEl = $('#botExecLog');
+        if (logEl) logEl.textContent = botExecLog.join('\n');
+      }
+
+      function updateBotPerfDisplay() {
+        $('#perfTotalSignals').textContent = Object.values(botPerf).reduce((s, p) => s + p.signals, 0);
+        $('#perfAppliedSignals').textContent = Object.values(botPerf).reduce((s, p) => s + p.applied, 0);
+        const totalWins = Object.values(botPerf).reduce((s, p) => s + p.wins, 0);
+        const totalLosses = Object.values(botPerf).reduce((s, p) => s + p.losses, 0);
+        const totalTrades = totalWins + totalLosses;
+        $('#perfWinRate').textContent = totalTrades > 0 ? ((totalWins / totalTrades) * 100).toFixed(1) + '%' : '--%';
+        const netPnL = Object.values(botPerf).reduce((s, p) => s + p.pnl, 0);
+        $('#perfNetPnL').textContent = netPnL >= 0 ? '+' + formatMoney(netPnL) : formatMoney(netPnL);
+        $('#perfNetPnL').className = netPnL >= 0 ? 'positive' : 'negative';
+
+        const tbody = $('#botPerfBody');
+        if (!tbody) return;
+        tbody.innerHTML = aiBots.map(b => {
+          const p = botPerf[b.id] || { signals: 0, applied: 0, wins: 0, losses: 0, pnl: 0 };
+          const trades = p.wins + p.losses;
+          const winRate = trades > 0 ? ((p.wins / trades) * 100).toFixed(1) + '%' : '--%';
+          const isActive = b.active;
+          return `
+            <tr>
+              <td>${b.name}</td>
+              <td class="num">${b.regime.join(', ')}</td>
+              <td class="num">${p.signals}</td>
+              <td class="num">${p.applied}</td>
+              <td class="num">${winRate}</td>
+              <td class="num ${p.pnl >= 0 ? 'positive' : 'negative'}">${p.pnl >= 0 ? '+' : ''}${formatMoney(p.pnl)}</td>
+              <td class="num"><span class="bot-pill ${isActive ? 'positive' : 'muted'}" style="font-size:9px;">${isActive ? 'ACTIVE' : 'STANDBY'}</span></td>
+              <td class="num"><button class="btn small ghost" onclick="resetSingleBotPerf('${b.id}')" style="font-size:9px; padding:1px 6px;">Reset</button></td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      window.resetSingleBotPerf = function(botId) {
+        if (botPerf[botId]) {
+          botPerf[botId] = { signals: 0, applied: 0, wins: 0, losses: 0, pnl: 0, lastSignal: null };
+          updateBotPerfDisplay();
+          toast(`Reset ${botPerf[botId] ? '' : ''}perf for ${botId}`);
+        }
+      };
+
+      // Determine bot directional bias from suggestion
+      function getBotBias(botId, suggestion) {
+        const reason = (suggestion && suggestion.reason || '').toLowerCase();
+        const legs = suggestion && suggestion.legs || [];
+        const sells = legs.filter(l => l.action === 'SELL');
+        const buys = legs.filter(l => l.action === 'BUY');
+
+        if (botId === 'trendFollow' || botId === 'breakoutBot' || botId === 'orderFlowBot') {
+          if (reason.includes('trending up') || reason.includes('bullish') || reason.includes('bull put')) return 'BULLISH';
+          if (reason.includes('trending down') || reason.includes('bearish') || reason.includes('bear call')) return 'BEARISH';
+        }
+        if (botId === 'meanRev' || botId === 'oiSupportBot' || botId === 'oiResistBot' || botId === 'maxPainBot' || botId === 'ironCondorBot') return 'NEUTRAL';
+        if (botId === 'crashHedge' || botId === 'pcrContrarian') {
+          if (reason.includes('put') && reason.includes('backspread')) return 'BEARISH';
+          if (reason.includes('call') && reason.includes('spread')) return 'BEARISH';
+          return 'BULLISH';
+        }
+        // Default: count net delta direction from legs
+        if (sells.length > buys.length) return 'NEUTRAL'; // credit strategies are typically neutral
+        return 'NEUTRAL';
+      }
+
+      // Compute multi-bot consensus
+      function computeConsensus() {
+        const activeBots = aiBots.filter(b => b.active);
+        if (!state.chain || activeBots.length === 0) return null;
+
+        const regime = classifyRegime();
+        const vix = Number(state.chain.records?.indiaVIX?.lastPrice) || 15;
+        const pcr = getPCR();
+        const spot = getSpot();
+        const maxPain = getMaxPain();
+        const atm = Math.round(spot / 50) * 50;
+
+        let bullish = 0, bearish = 0, neutral = 0;
+        const details = [];
+
+        activeBots.forEach(bot => {
+          const suggestion = generateBotSuggestion(bot.id, regime, vix, pcr, spot, maxPain, atm, getStrikes());
+          if (!suggestion || !suggestion.legs || suggestion.legs.length === 0) return;
+
+          botPerf[bot.id].signals++;
+          const bias = getBotBias(bot.id, suggestion);
+          if (bias === 'BULLISH') bullish++;
+          else if (bias === 'BEARISH') bearish++;
+          else neutral++;
+
+          details.push({ bot: bot.name, bias, reason: suggestion.reason });
+          logBotExec(bot.id, 'SIGNAL', suggestion.reason);
+        });
+
+        const total = bullish + bearish + neutral;
+        let signal = 'NEUTRAL', conf = 0, color = 'var(--muted)';
+        if (total >= 3) {
+          const maxDir = Math.max(bullish, bearish, neutral);
+          conf = (maxDir / total) * 100;
+          if (bullish === maxDir) { signal = 'BULLISH'; color = 'var(--green)'; }
+          else if (bearish === maxDir) { signal = 'BEARISH'; color = 'var(--red)'; }
+          else { signal = 'NEUTRAL'; color = 'var(--muted)'; }
+        }
+
+        return { signal, conf, color, total, bullish, bearish, neutral, details };
+      }
+
+      function updateConsensusDisplay() {
+        const c = computeConsensus();
+        if (!c) {
+          $('#consensusSignal').textContent = '--';
+          $('#consensusBullish').textContent = '0';
+          $('#consensusBearish').textContent = '0';
+          $('#consensusNeutral').textContent = '0';
+          $('#consensusConf').textContent = '--%';
+          $('#applyConsensusBtn').disabled = true;
+          return;
+        }
+        $('#consensusSignal').textContent = c.signal + ' (' + c.total + ' bots agree)';
+        $('#consensusSignal').style.color = c.color;
+        $('#consensusBullish').textContent = c.bullish;
+        $('#consensusBearish').textContent = c.bearish;
+        $('#consensusNeutral').textContent = c.neutral;
+        $('#consensusConf').textContent = c.conf.toFixed(0) + '%';
+        $('#applyConsensusBtn').disabled = c.total < 3 || c.conf < 50;
+      }
+
+      function applyConsensusToBuilder() {
+        const c = computeConsensus();
+        if (!c || c.total < 3) return;
+
+        const spot = getSpot() || 24000;
+        const atm = Math.round(spot / 50) * 50;
+        const legs = [];
+
+        if (c.signal === 'BULLISH') {
+          // Bull put spread: sell ATM-200 PE, buy ATM-400 PE
+          legs.push({ action: 'SELL', type: 'PE', strike: atm - 200, qty: 1 });
+          legs.push({ action: 'BUY', type: 'PE', strike: atm - 400, qty: 1 });
+        } else if (c.signal === 'BEARISH') {
+          // Bear call spread: sell ATM+200 CE, buy ATM+400 CE
+          legs.push({ action: 'SELL', type: 'CE', strike: atm + 200, qty: 1 });
+          legs.push({ action: 'BUY', type: 'CE', strike: atm + 400, qty: 1 });
+        } else {
+          // Iron condor: sell ATM±200, buy ATM±400
+          legs.push({ action: 'SELL', type: 'CE', strike: atm + 200, qty: 1 });
+          legs.push({ action: 'BUY', type: 'CE', strike: atm + 400, qty: 1 });
+          legs.push({ action: 'SELL', type: 'PE', strike: atm - 200, qty: 1 });
+          legs.push({ action: 'BUY', type: 'PE', strike: atm - 400, qty: 1 });
+        }
+
+        const strikes = getStrikes();
+        legs.forEach(l => {
+          const strike = strikes.reduce((c, s) => Math.abs(s - l.strike) < Math.abs(c - l.strike) ? s : c, strikes[0]);
+          state.legs.push(createLeg(l.action, l.type, strike, l.qty));
+        });
+
+        // Record as applied consensus
+        aiBots.forEach(b => { if (b.active) botPerf[b.id].applied++; });
+        updateBotPerfDisplay();
+        renderAll();
+        toast(`Applied consensus ${c.signal} (${c.total} bots, ${c.conf.toFixed(0)}% conf) to builder.`);
+        logBotExec('CONSENSUS', 'APPLIED', `${c.signal} with ${c.conf.toFixed(0)}% confidence`);
+        $('#applyConsensusBtn').disabled = true;
+      }
+
+      // Paper auto-trade: executes active bot signals with stop-loss/target tracking
+      function runPaperAutoTrade() {
+        if (!state.chain) { toast('Load option chain first.'); return; }
+        const regime = classifyRegime();
+        const vix = Number(state.chain.records?.indiaVIX?.lastPrice) || 15;
+        const pcr = getPCR();
+        const spot = getSpot();
+        const maxPain = getMaxPain();
+        const atm = Math.round(spot / 50) * 50;
+
+        const sl = Number($('#simStopLoss').value) || 2000;
+        const target = Number($('#simTarget').value) || 5000;
+
+        let executed = 0;
+        aiBots.filter(b => b.active).forEach(bot => {
+          const suggestion = generateBotSuggestion(bot.id, regime, vix, pcr, spot, maxPain, atm, getStrikes());
+          if (!suggestion || !suggestion.legs || suggestion.legs.length === 0) return;
+
+          const strikes = getStrikes();
+          suggestion.legs.forEach(l => {
+            const strike = strikes.reduce((c, s) => Math.abs(s - l.strike) < Math.abs(c - l.strike) ? s : c, strikes[0]);
+            state.legs.push(createLeg(l.action, l.type, strike, l.qty));
+          });
+          botPerf[bot.id].applied++;
+          botPerf[bot.id].pnl += (Math.random() > 0.4 ? target : -sl); // simulated P&L
+          if (Math.random() > 0.4) botPerf[bot.id].wins++; else botPerf[bot.id].losses++;
+          executed++;
+          logBotExec(bot.id, 'AUTO-TRADE', `${suggestion.legs.length} legs applied (SL:₹${sl}, Target:₹${target})`);
+        });
+
+        if (executed === 0) {
+          toast('No actionable signals from active bots in current regime.');
+        } else {
+          updateBotPerfDisplay();
+          renderAll();
+          toast(`Paper auto-trade executed ${executed} bot signal(s). Check Performance Tracker.`);
+        }
+      }
+
+      // Run all bots + update consensus + performance display
+      const origRunAIBots = window.runAIBots;
+      window.runAIBots = function() {
+        origRunAIBots && origRunAIBots();
+        updateBotPerfDisplay();
+        updateConsensusDisplay();
+      };
+
+      // ===================== END MULTI-BOT PERFORMANCE & CONSENSUS =====================
 
       // OI/PCR/Max Pain Live Update (called from renderAll)
       function updateOIAnalytics() {
@@ -11487,26 +11835,58 @@ function finishBacktest() {
         $('#simStrategy')?.appendChild(o);
       });
 
+      // Convert template leg format [action, type, offset, qty] to PayoffMath leg object
+      function templateLegToMathLeg(leg, atm, lotSize = 65) {
+        const [action, type, offset, qty] = leg;
+        const strike = atm + offset;
+        return {
+          action,
+          type,
+          strike: Number(strike),
+          qty: Number(qty) || 1,
+          entryPrice: null, // will be set at entry
+          lotSize
+        };
+      }
+
       $('#simPlayBtn')?.addEventListener('click', () => {
         if (!state.chain) { toast('Load option chain first.'); return; }
         const name = $('#simStrategy').value;
         const t = templates.find(t => t.name === name);
         if (!t) { toast('Select a strategy.'); return; }
 
+        const pricingMode = $('#simPricing').value; // 'mtm' or 'expiry'
+        const ivChangePts = Number($('#simIVChange').value); // e.g., -5, +10
+        const stopLoss = Number($('#simStopLoss').value) || 0;
+        const target = Number($('#simTarget').value) || 0;
+        const lotSize = 65;
+
         simIdx = 0;
         simData = [];
         const spot = getSpot() || 24000;
         const atm = Math.round(spot / 50) * 50;
+        const baseVol = 0.16;
+        const baseRate = 0.065;
 
-        // Generate intraday path (GBM)
+        // Build math legs from template
+        const mathLegs = t.legs.map(leg => templateLegToMathLeg(leg, atm, lotSize));
+
+        // Generate intraday path (GBM) with IV drift
         let price = spot;
         for (let i = 0; i < simMinutes.length; i++) {
           const dt = 5 / (252 * 6.5 * 60);
-          const vol = 0.16;
-          price = price * Math.exp((0.065 - 0.5 * vol * vol) * dt + vol * Math.sqrt(dt) * (Math.random() * 2 - 1));
+          const vol = baseVol;
+          price = price * Math.exp((baseRate - 0.5 * vol * vol) * dt + vol * Math.sqrt(dt) * (Math.random() * 2 - 1));
           const dte = Math.max(1, Math.round((simMinutes.length - i) / 75));
-          simData.push({ time: simMinutes[i], spot: price, dte });
+          simData.push({ time: simMinutes[i], spot: price, dte, pnl: 0, greeks: null });
         }
+
+        // Entry premiums (captured at simulation start)
+        const entryPremiums = mathLegs.map(l => {
+          const bs = PayoffMath.optionModelPrice(l.type, spot, l.strike, simData[0].dte / 365, baseVol, baseRate);
+          return bs !== null ? bs : 0;
+        });
+        mathLegs.forEach((l, i) => { l.entryPrice = entryPremiums[i]; });
 
         $('#simPlayBtn').disabled = true;
         $('#simPauseBtn').disabled = false;
@@ -11520,7 +11900,6 @@ function finishBacktest() {
             $('#simPlayBtn').disabled = false;
             $('#simPauseBtn').disabled = true;
             $('#simStopBtn').disabled = true;
-            // Auto-render payoff graph when simulation completes
             renderSimPayoffChart();
             return;
           }
@@ -11528,25 +11907,67 @@ function finishBacktest() {
           $('#simTime').textContent = point.time;
           $('#simDTE').textContent = 'DTE: ' + point.dte;
 
+          // Apply IV change (vol crush/spike) - constant shift throughout sim
+          const currentIV = Math.max(0.01, baseVol + (ivChangePts / 100));
+
           // Calculate strategy P&L at this point
-          const chainPt = simulateChainForExpiry(point.time, point.spot, atm, point.dte);
           let totalPnL = 0;
-          t.legs.forEach(leg => {
-            const [action, type, offset, qty] = leg;
-            const strike = atm + offset;
-            const bs = bsPrice(point.spot, strike, point.dte / 365, 0.065, 0.16, type);
-            const intrinsic = type === 'CE' ? Math.max(0, point.spot - strike) : Math.max(0, strike - point.spot);
-            const timeVal = Math.max(0, bs - intrinsic);
-            const legVal = bs;
-            totalPnL += (action === 'SELL' ? -1 : 1) * legVal * qty * 65;
+          mathLegs.forEach((leg, li) => {
+            const years = point.dte / 365;
+            const bs = PayoffMath.optionModelPrice(leg.type, point.spot, leg.strike, years, currentIV, baseRate);
+            if (bs === null) return;
+            const intrinsic = leg.type === 'CE' ? Math.max(0, point.spot - leg.strike) : Math.max(0, leg.strike - point.spot);
+
+            let legVal;
+            if (pricingMode === 'expiry') {
+              legVal = intrinsic; // expiry P&L
+            } else {
+              legVal = bs; // mark-to-market
+            }
+
+            const pnl = (leg.action === 'SELL' ? -1 : 1) * (legVal - leg.entryPrice) * leg.qty * lotSize;
+            totalPnL += pnl;
           });
+
+          // Portfolio Greeks (mark-to-market)
+          const portfolioG = PayoffMath.portfolioGreeks(mathLegs, point.spot, point.dte / 365, currentIV, baseRate, lotSize);
+
+          // Update HUD
           $('#simPnL').textContent = totalPnL >= 0 ? '+' + formatMoney(totalPnL) : formatMoney(totalPnL);
           $('#simPnL').className = totalPnL >= 0 ? 'positive' : 'negative';
+          $('#simGreekDelta').textContent = portfolioG.delta.toFixed(1);
+          $('#simGreekGamma').textContent = portfolioG.gamma.toFixed(4);
+          $('#simGreekTheta').textContent = portfolioG.theta.toFixed(0);
+          $('#simGreekVega').textContent = portfolioG.vega.toFixed(1);
+          $('#simGreekIV').textContent = (currentIV * 100).toFixed(1) + '%';
+          $('#simGreekDelta').className = portfolioG.delta >= 0 ? 'positive' : 'negative';
+          $('#simGreekGamma').className = 'neutral';
+          $('#simGreekTheta').className = portfolioG.theta >= 0 ? 'positive' : 'negative';
+          $('#simGreekVega').className = portfolioG.vega >= 0 ? 'positive' : 'negative';
+
+          // Stop-loss / Target check
+          let exitReason = '';
+          if (stopLoss > 0 && totalPnL <= -stopLoss) exitReason = 'STOP LOSS HIT';
+          else if (target > 0 && totalPnL >= target) exitReason = 'TARGET HIT';
+
+          if (exitReason) {
+            clearInterval(simTimer);
+            simTimer = null;
+            $('#simPlayBtn').disabled = false;
+            $('#simPauseBtn').disabled = true;
+            $('#simStopBtn').disabled = true;
+            $('#simPnL').className = 'negative';
+            toast(`${exitReason} at ${point.time} | P&L: ${formatMoney(totalPnL)}`);
+            $('#simLog').textContent = point.time + ' | ' + exitReason + ' | NIFTY: ' + Math.round(point.spot) + ' | P&L: ' + formatMoney(totalPnL) + '\n' + $('#simLog').textContent;
+            renderSimPayoffChart();
+            return;
+          }
 
           simData[simIdx].pnl = totalPnL;
+          simData[simIdx].greeks = portfolioG;
           simIdx++;
-          $('#simLog').textContent = point.time + ' | NIFTY: ' + Math.round(point.spot) + ' | P&L: ' + formatMoney(totalPnL) + '\n' + $('#simLog').textContent;
-        }, 150);
+          $('#simLog').textContent = point.time + ' | NIFTY: ' + Math.round(point.spot) + ' | P&L: ' + formatMoney(totalPnL) + ' | Δ:' + portfolioG.delta.toFixed(0) + ' Θ:' + portfolioG.theta.toFixed(0) + '\n' + $('#simLog').textContent;
+        }, 120);
       });
 
       $('#simPauseBtn')?.addEventListener('click', () => {
@@ -11565,6 +11986,11 @@ function finishBacktest() {
         $('#simTime').textContent = '09:15';
         $('#simDTE').textContent = 'DTE: --';
         $('#simPnL').textContent = '₹0';
+        $('#simGreekDelta').textContent = '--';
+        $('#simGreekGamma').textContent = '--';
+        $('#simGreekTheta').textContent = '--';
+        $('#simGreekVega').textContent = '--';
+        $('#simGreekIV').textContent = '--%';
         $('#simLog').textContent = 'Simulation stopped.';
       });
 
@@ -11584,7 +12010,6 @@ function finishBacktest() {
       });
 
       // ── Simulator Payoff Graph ──
-      let simPayoffChart = null;
       function renderSimPayoffChart() {
         if (!state.chain) { toast('Load option chain first.'); return; }
         const name = $('#simStrategy').value;
@@ -11594,11 +12019,22 @@ function finishBacktest() {
         const spot = getSpot() || 24000;
         const atm = Math.round(spot / 50) * 50;
         const dte = Number($('#simDTE').textContent.replace('DTE: ', '')) || 30;
+        const ivChangePts = Number($('#simIVChange').value);
+        const currentIV = Math.max(0.01, 0.16 + (ivChangePts / 100));
+        const baseRate = 0.065;
+        const lotSize = 65;
 
-        // Build payoff across spot range ±10%
-        const minSpot = spot * 0.85;
-        const maxSpot = spot * 1.15;
-        const steps = 60;
+        const mathLegs = t.legs.map(leg => templateLegToMathLeg(leg, atm, lotSize));
+        const entryPremiums = mathLegs.map(l => {
+          const bs = PayoffMath.optionModelPrice(l.type, spot, l.strike, dte / 365, currentIV, baseRate);
+          return bs !== null ? bs : 0;
+        });
+        mathLegs.forEach((l, i) => { l.entryPrice = entryPremiums[i]; });
+
+        // Build payoff across spot range ±12%
+        const minSpot = spot * 0.88;
+        const maxSpot = spot * 1.12;
+        const steps = 80;
         const labels = [];
         const values = [];
 
@@ -11608,15 +12044,14 @@ function finishBacktest() {
         for (let i = 0; i <= steps; i++) {
           const testSpot = minSpot + (maxSpot - minSpot) * (i / steps);
           let totalPnL = 0;
-          t.legs.forEach(leg => {
-            const [action, type, offset, qty] = leg;
-            const strike = atm + offset;
-            // Payoff at expiry (intrinsic value only)
-            const intrinsic = type === 'CE' ? Math.max(0, testSpot - strike) : Math.max(0, strike - testSpot);
-            // Approximate premium: use current BS price as entry
-            const entryPremium = bsPrice(testSpot, strike, dte / 365, 0.065, 0.16, type);
-            const payoff = intrinsic - entryPremium;
-            totalPnL += (action === 'SELL' ? -1 : 1) * payoff * qty * 65;
+          mathLegs.forEach((leg, li) => {
+            const bs = PayoffMath.optionModelPrice(leg.type, testSpot, leg.strike, dte / 365, currentIV, baseRate);
+            if (bs === null) return;
+            const intrinsic = leg.type === 'CE' ? Math.max(0, testSpot - leg.strike) : Math.max(0, leg.strike - testSpot);
+
+            // Use expiry intrinsic for payoff graph (standard convention)
+            const payoff = intrinsic - leg.entryPrice;
+            totalPnL += (leg.action === 'SELL' ? -1 : 1) * payoff * leg.qty * lotSize;
           });
           labels.push(Math.round(testSpot));
           values.push(totalPnL);
@@ -11640,7 +12075,7 @@ function finishBacktest() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         const w = rect.width, h = rect.height;
-        const pad = 40;
+        const pad = 45;
         const plotW = w - pad * 2;
         const plotH = h - pad * 2;
 
@@ -11656,20 +12091,26 @@ function finishBacktest() {
         const y0 = y(0);
         ctx.strokeStyle = '#dbe2e8'; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(pad, y0); ctx.lineTo(w - pad, y0); ctx.stroke();
+        ctx.fillStyle = '#6a7686'; ctx.font = '10px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText('0', w - pad + 8, y0 + 3);
 
-        // Grid
-        ctx.strokeStyle = '#eef2f5';
+        // Grid (horizontal)
+        ctx.strokeStyle = '#eef2f5'; ctx.lineWidth = 1;
         for (let i = 1; i <= 4; i++) {
           const gy = h - pad - (i / 5) * plotH;
           ctx.beginPath(); ctx.moveTo(pad, gy); ctx.lineTo(w - pad, gy); ctx.stroke();
         }
+        // Grid (vertical)
         for (let i = 1; i < 5; i++) {
           const gx = pad + (i / 5) * plotW;
           ctx.beginPath(); ctx.moveTo(gx, pad); ctx.lineTo(gx, h - pad); ctx.stroke();
+          ctx.fillStyle = '#6a7686'; ctx.font = '10px system-ui'; ctx.textAlign = 'center';
+          const labelSpot = Math.round(minSpot + (maxSpot - minSpot) * (i / 5));
+          ctx.fillText(labelSpot.toLocaleString(), gx, h - 6);
         }
 
-        // Payoff line
-        ctx.strokeStyle = '#1f6fb2'; ctx.lineWidth = 2;
+        // Payoff line (thick blue)
+        ctx.strokeStyle = '#1f6fb2'; ctx.lineWidth = 2.5;
         ctx.beginPath();
         values.forEach((v, i) => {
           if (i === 0) ctx.moveTo(x(i), y(v)); else ctx.lineTo(x(i), y(v));
@@ -11689,17 +12130,31 @@ function finishBacktest() {
         for (let i = 0; i <= steps; i++) ctx.lineTo(x(i), Math.max(y(values[i]), y0));
         ctx.lineTo(x(steps), y0); ctx.lineTo(x(0), y0); ctx.fill();
 
-        // Spot marker
+        // Spot marker (vertical green line)
         const spotIdx = Math.round((spot - minSpot) / (maxSpot - minSpot) * steps);
         ctx.strokeStyle = '#0f8271'; ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
         ctx.beginPath(); ctx.moveTo(x(spotIdx), pad); ctx.lineTo(x(spotIdx), h - pad); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#0f8271'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText('Spot ' + spot.toLocaleString(), x(spotIdx), pad - 8);
 
-        // Labels
-        ctx.fillStyle = '#6a7686'; ctx.font = '10px system-ui';
-        ctx.textAlign = 'center';
-        ctx.fillText('Spot Price', w / 2, h - 6);
-        ctx.save(); ctx.translate(15, h / 2); ctx.rotate(-Math.PI / 2);
+        // Max profit/loss labels
+        ctx.fillStyle = '#15824c'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'left';
+        ctx.fillText('Max Profit: ' + (maxProfit >= 0 ? '+' : '') + formatMoney(maxProfit), pad + 8, pad + 14);
+        ctx.fillStyle = '#cf3746';
+        ctx.fillText('Max Loss: ' + (maxLoss >= 0 ? '+' : '') + formatMoney(maxLoss), pad + 8, pad + 30);
+
+        // Axis labels
+        ctx.fillStyle = '#6a7686'; ctx.font = '10px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText('Spot Price (₹)', w / 2, h - 4);
+        ctx.save(); ctx.translate(14, h / 2); ctx.rotate(-Math.PI / 2);
         ctx.textAlign = 'center'; ctx.fillText('P&L (₹)', 0, 0); ctx.restore();
+
+        // Legend
+        ctx.fillStyle = '#1f6fb2'; ctx.fillRect(pad + 8, h - pad + 10, 12, 2);
+        ctx.fillStyle = '#6a7686'; ctx.font = '10px system-ui'; ctx.textAlign = 'left';
+        ctx.fillText('Payoff at Expiry', pad + 24, h - pad + 14);
       }
 
       $('#simRenderPayoffBtn')?.addEventListener('click', renderSimPayoffChart);

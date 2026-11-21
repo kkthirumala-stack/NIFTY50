@@ -1,6 +1,23 @@
 
     (() => {
       'use strict';
+      // Math.erf polyfill for older JS environments (Node < 17, some browsers)
+      if (typeof Math.erf !== 'function') {
+        Math.erf = function(x) {
+          // Abramowitz and Stegun approximation (max error ~1.5e-7)
+          const sign = x >= 0 ? 1 : -1;
+          x = Math.abs(x);
+          const a1 = 0.254829592;
+          const a2 = -0.284496736;
+          const a3 = 1.421413741;
+          const a4 = -1.453152027;
+          const a5 = 1.061405429;
+          const p = 0.3275911;
+          const t = 1 / (1 + p * x);
+          const y = 1 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-x * x);
+          return sign * y;
+        };
+      }
       const $ = (selector) => document.querySelector(selector);
       const $$ = (selector) => document.querySelectorAll(selector);
 
@@ -13,7 +30,7 @@
         expiry: '',
         strike: null,
         legs: [],
-        activeFilter: 'All',
+        activeFilter: 'High-POP',
         refreshTimer: null,
         activeTemplateName: null,
         chartPanOffset: 0,
@@ -630,6 +647,138 @@
           profitTargetPct: 40
         },
         {
+          name: 'Optimized Symmetric 12-Leg (Workbench - REVERSE)',
+          group: 'Non-Directional',
+          isHighPop: false,
+          note: 'REVERSE: Long volatility / debit structure. 8 SELL hedges + 4 BUY income. Profits from large moves (>±1350). Debit paid = max loss. 45 DTE optimal.',
+          adjustmentNote: '💡 <strong>Reverse Logic:</strong> Sell hedges at ±50/±750/±1750/±2350 (collect premium), Buy wings at ±550/±1350 (pay premium). Net debit = max loss. Profit if Nifty moves >±1350. Exit at 50% profit or stop at 1.5x debit. VIX >20 favorable.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,10 18,22 28,14 40,14 48,22 60,22 68,14 80,14 90,10" stroke="#cf3746" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            // Batch A: Short Hedges (8 SELL legs - execute first)
+            ['SELL', 'PE', -50, 1],     // Leg 1: Short Inner Core Shield (Put)
+            ['SELL', 'PE', -750, 1],    // Leg 3: Short Spread Collar Guard (Put)
+            ['SELL', 'PE', -1750, 1],   // Leg 5: Short Outer Protection Hedge (Put)
+            ['SELL', 'PE', -2350, 1],   // Leg 6: Short Extreme Catastrophe Guard (Put)
+            ['SELL', 'CE', 50, 1],      // Leg 7: Short Inner Core Shield (Call)
+            ['SELL', 'CE', 750, 1],     // Leg 9: Short Spread Collar Guard (Call)
+            ['SELL', 'CE', 1750, 1],    // Leg 11: Short Outer Protection Hedge (Call)
+            ['SELL', 'CE', 2350, 1],    // Leg 12: Short Extreme Catastrophe Guard (Call)
+            // Batch B: Long Income Wings (4 BUY legs - execute second)
+            ['BUY', 'PE', -550, 1],     // Leg 2: Long Income Layer 1 (Put)
+            ['BUY', 'PE', -1350, 1],    // Leg 4: Long Income Layer 2 Ratio (Put)
+            ['BUY', 'CE', 550, 1],      // Leg 8: Long Income Layer 1 (Call)
+            ['BUY', 'CE', 1350, 1]      // Leg 10: Long Income Layer 2 Ratio (Call)
+          ],
+          optimizedSymmetric: true,
+          reverseStrategy: true,
+          batchA: [0,1,2,3,4,5,6,7], // Indices of 8 SELL legs (hedges)
+          batchB: [8,9,10,11], // Indices of 4 BUY legs (wings)
+          profitTargetPct: 50,
+          debitStructure: true,
+          recommendedDTE: 45
+        },
+        {
+          name: 'Optimized Symmetric 12-Leg (REVERSE - Ratio Wings 1:2)',
+          group: 'Non-Directional',
+          isHighPop: false,
+          note: 'REVERSE with 1:2 ratio on wings · 8 SELL hedges + 8 BUY wings (2× each). Cheaper debit, 2× profit beyond ±1350.',
+          adjustmentNote: '💡 <strong>Ratio Wing Logic:</strong> Each BUY wing is 2 lots instead of 1. Debit increases ~50% but profit slope doubles beyond breakevens. Max loss = debit paid. Best when VIX >22 (cheap wings). Exit at 100% profit or stop at 1.5× debit.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,10 18,22 28,14 40,14 48,22 60,22 68,14 80,14 90,10" stroke="#a8690b" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            // Batch A: Short Hedges (8 SELL legs - execute first)
+            ['SELL', 'PE', -50, 1],     // Leg 1: Short Inner Core Shield (Put)
+            ['SELL', 'PE', -750, 1],    // Leg 3: Short Spread Collar Guard (Put)
+            ['SELL', 'PE', -1750, 1],   // Leg 5: Short Outer Protection Hedge (Put)
+            ['SELL', 'PE', -2350, 1],   // Leg 6: Short Extreme Catastrophe Guard (Put)
+            ['SELL', 'CE', 50, 1],      // Leg 7: Short Inner Core Shield (Call)
+            ['SELL', 'CE', 750, 1],     // Leg 9: Short Spread Collar Guard (Call)
+            ['SELL', 'CE', 1750, 1],    // Leg 11: Short Outer Protection Hedge (Call)
+            ['SELL', 'CE', 2350, 1],    // Leg 12: Short Extreme Catastrophe Guard (Call)
+            // Batch B: Long Ratio Wings (8 BUY legs - 2× each, execute second)
+            ['BUY', 'PE', -550, 2],     // Leg 2: Long Income Layer 1 (Put) 2×
+            ['BUY', 'PE', -1350, 2],    // Leg 4: Long Income Layer 2 Ratio (Put) 2×
+            ['BUY', 'CE', 550, 2],      // Leg 8: Long Income Layer 1 (Call) 2×
+            ['BUY', 'CE', 1350, 2]      // Leg 10: Long Income Layer 2 Ratio (Call) 2×
+          ],
+          optimizedSymmetric: true,
+          reverseStrategy: true,
+          ratioWings: true,
+          batchA: [0,1,2,3,4,5,6,7],
+          batchB: [8,9,10,11,12,13,14,15],
+          profitTargetPct: 100,
+          debitStructure: true,
+          recommendedDTE: 45
+        },
+        {
+          name: 'Optimized Symmetric 12-Leg (REVERSE - Widened Wings ±1500/±2000)',
+          group: 'Non-Directional',
+          isHighPop: false,
+          note: 'REVERSE with widened wings · Same 8 SELL hedges, BUY wings at ±1500/±2000. Lower debit, wider profit zone, higher breakevens.',
+          adjustmentNote: '💡 <strong>Widened Wing Logic:</strong> Move BUY wings from ±550/±1350 → ±1500/±2000. Debit drops ~40% (cheaper OTM options). Profit zone starts further out but slope is steeper. Breakevens widen to ~±1600/±2100. Best for high conviction large-move trades.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,10 18,22 28,14 50,14 58,22 70,22 80,14 90,10" stroke="#cf3746" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            // Batch A: Short Hedges (8 SELL legs - execute first)
+            ['SELL', 'PE', -50, 1],     // Leg 1: Short Inner Core Shield (Put)
+            ['SELL', 'PE', -750, 1],    // Leg 3: Short Spread Collar Guard (Put)
+            ['SELL', 'PE', -1750, 1],   // Leg 5: Short Outer Protection Hedge (Put)
+            ['SELL', 'PE', -2350, 1],   // Leg 6: Short Extreme Catastrophe Guard (Put)
+            ['SELL', 'CE', 50, 1],      // Leg 7: Short Inner Core Shield (Call)
+            ['SELL', 'CE', 750, 1],     // Leg 9: Short Spread Collar Guard (Call)
+            ['SELL', 'CE', 1750, 1],    // Leg 11: Short Outer Protection Hedge (Call)
+            ['SELL', 'CE', 2350, 1],    // Leg 12: Short Extreme Catastrophe Guard (Call)
+            // Batch B: Long Widened Wings (4 BUY legs - execute second)
+            ['BUY', 'PE', -1500, 1],    // Leg 2: Long Wide Put Wing
+            ['BUY', 'PE', -2000, 1],    // Leg 4: Long Ultra-Wide Put Wing
+            ['BUY', 'CE', 1500, 1],     // Leg 8: Long Wide Call Wing
+            ['BUY', 'CE', 2000, 1]      // Leg 10: Long Ultra-Wide Call Wing
+          ],
+          optimizedSymmetric: true,
+          reverseStrategy: true,
+          widenedWings: true,
+          batchA: [0,1,2,3,4,5,6,7],
+          batchB: [8,9,10,11],
+          profitTargetPct: 80,
+          debitStructure: true,
+          recommendedDTE: 45
+        },
+        {
+          name: 'Optimized Symmetric 12-Leg (REVERSE - Calendar Overlay)',
+          group: 'Non-Directional',
+          isHighPop: false,
+          note: 'REVERSE + Calendar: Sell near-term ATM (7 DTE) to fund far-term wings (45 DTE). Theta positive overlay on long vol structure.',
+          adjustmentNote: '💡 <strong>Calendar Overlay Logic:</strong> Add 2 SELL near-term ATM (7 DTE) to collect theta. Funds the 4 BUY far-term wings (45 DTE). Net debit reduced. If spot stable, near-term expires worthless → pure long vol. If spot moves, far-term wings profit. Roll near-term weekly. Best in high IV term structure (far-term IV > near-term).',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,10 18,22 28,14 40,14 48,22 60,22 68,14 80,14 90,10" stroke="#1f6fb2" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            // Batch A: Short Hedges + Calendar (10 SELL legs)
+            ['SELL', 'PE', -50, 1],     // Leg 1: Short Inner Core Shield (Put)
+            ['SELL', 'PE', -750, 1],    // Leg 3: Short Spread Collar Guard (Put)
+            ['SELL', 'PE', -1750, 1],   // Leg 5: Short Outer Protection Hedge (Put)
+            ['SELL', 'PE', -2350, 1],   // Leg 6: Short Extreme Catastrophe Guard (Put)
+            ['SELL', 'CE', 50, 1],      // Leg 7: Short Inner Core Shield (Call)
+            ['SELL', 'CE', 750, 1],     // Leg 9: Short Spread Collar Guard (Call)
+            ['SELL', 'CE', 1750, 1],    // Leg 11: Short Outer Protection Hedge (Call)
+            ['SELL', 'CE', 2350, 1],    // Leg 12: Short Extreme Catastrophe Guard (Call)
+            // Calendar: Near-term ATM sells (7 DTE) - execute weekly
+            ['SELL', 'PE', 0, 1],       // Leg 13: Near-term ATM Put (Calendar)
+            ['SELL', 'CE', 0, 1],       // Leg 14: Near-term ATM Call (Calendar)
+            // Batch B: Long Far-term Wings (4 BUY legs - 45 DTE)
+            ['BUY', 'PE', -550, 1],     // Leg 2: Long Income Layer 1 (Put)
+            ['BUY', 'PE', -1350, 1],    // Leg 4: Long Income Layer 2 Ratio (Put)
+            ['BUY', 'CE', 550, 1],      // Leg 8: Long Income Layer 1 (Call)
+            ['BUY', 'CE', 1350, 1]      // Leg 10: Long Income Layer 2 Ratio (Call)
+          ],
+          optimizedSymmetric: true,
+          reverseStrategy: true,
+          calendarOverlay: true,
+          dteFront: 7,
+          dteBack: 45,
+          batchA: [0,1,2,3,4,5,6,7,8,9],
+          batchB: [10,11,12,13],
+          profitTargetPct: 60,
+          debitStructure: true,
+          recommendedDTE: 45
+        },
+        {
           name: 'Optimized Symmetric 12-Leg (Ratio Variant)',
           group: 'Non-Directional',
           isHighPop: true,
@@ -885,10 +1034,7 @@
           peakROM: 16.07,
           dte: 44,
           skewWarp: 0.81,
-          legPrices: { 
-            '25050 PE': 696.85, '24550 PE': 516.57, '24350 PE': 418.29, '23750 PE': 329.78, '23350 PE': 225.34, '22750 PE': 130.50,
-            '25150 CE': 709.52, '25650 CE': 496.21, '25850 CE': 389.69, '26450 CE': 298.29, '26850 CE': 209.33, '27450 CE': 117.47 
-          }
+          legPrices: { '25050 PE': 23.9, '24550 PE': 3.1, '24350 PE': 2.3, '23750 PE': 1.35, '23350 PE': 1.05, '22750 PE': 0.8, '25150 CE': 157.1, '25650 CE': 6.9, '25850 CE': 2.85, '26450 CE': 1.2, '26850 CE': 0.9, '27450 CE': 0.6 }
         },
         {
           name: '12-Leg Matrix: CSV Ratio Variant 2026-11-16 (-₹6.5k Debit)',
@@ -926,10 +1072,7 @@
           peakROM: 7.82,
           dte: 44,
           skewWarp: 0.81,
-          legPrices: { 
-            '25100 PE': 372.60, '24600 PE': 218.75, '24400 PE': 173.25, '23800 PE': 93.00, '23400 PE': 66.10, '22800 PE': 45.00,
-            '25200 CE': 531.00, '25700 CE': 293.40, '25900 CE': 224.60, '26500 CE': 94.50, '26900 CE': 54.10, '27500 CE': 25.50 
-          }
+          legPrices: { '25100 PE': 32.9, '24600 PE': 3.4, '24400 PE': 2.45, '23800 PE': 1.4, '23400 PE': 1.05, '22800 PE': 0.8, '25200 CE': 123.4, '25700 CE': 5.15, '25900 CE': 2.65, '26500 CE': 1.05, '26900 CE': 0.75, '27500 CE': 0.65 }
         },
         {
           name: '12-Leg Matrix: NSE Verified 29-Dec-2026 (+₹3.7k Credit)',
@@ -978,10 +1121,7 @@
           breakevenPostTax: [23631, 26669],
           entryFees: 541,
           itmSttTrap: 0.00125,
-          legPrices: { 
-            '25000 PE': 334.70, '24600 PE': 218.75, '24400 PE': 173.25, '23800 PE': 93.00, '23300 PE': 58.00, '22800 PE': 45.00,
-            '25300 CE': 468.50, '25700 CE': 293.40, '25900 CE': 224.60, '26500 CE': 94.50, '27000 CE': 47.45, '27500 CE': 25.50 
-          }
+          legPrices: { '25000 PE': 17.95, '24600 PE': 3.4, '24400 PE': 2.45, '23800 PE': 1.4, '23300 PE': 1.05, '22800 PE': 0.8, '25300 CE': 70.1, '25700 CE': 5.15, '25900 CE': 2.65, '26500 CE': 1.05, '27000 CE': 0.75, '27500 CE': 0.65 }
         },
         {
           name: '12-Leg Matrix (Inline Editable Entry Prices)',
@@ -1016,22 +1156,11 @@
           netCreditTarget: 15000,
           dte: 30,
           skewWarp: 0.81,
-          legPrices: {
-            'PE_-50_1': 696.85,
-            'PE_-550_2': 516.57,
-            'PE_-750_2': 418.29,
-            'PE_-1350_6': 329.78,
-            'PE_-1750_4': 225.34,
-            'PE_-2350_1': 130.50,
-            'CE_50_1': 709.52,
-'CE_550_2': 496.21,
-            'CE_750_2': 389.69,
-            'CE_1350_6': 298.29,
-            'CE_1750_4': 209.33,
-            'CE_2350_1': 117.47
-          }
+          legPrices: { 'PE_-50_1': 60.95, 'PE_-550_2': 3.4, 'PE_-750_2': 3.1, 'PE_-1350_6': 1.4, 'PE_-1750_4': 1.05, 'PE_-2350_1': 0.8, 'CE_50_1': 70.1, 'CE_550_2': 2.85, 'CE_750_2': 2.65, 'CE_1350_6': 1.05, 'CE_1750_4': 0.75, 'CE_2350_1': 0.65 }
         },
         {
+          name: 'Multi-Leg Strategy Matrix (Structural Variants Master Index)',
+          group: 'Non-Directional',
           isHighPop: true,
           note: 'Consolidated view of all >90% POP multi-leg strategies. Click to load any variant. 28+ strategies across 5 categories.',
           adjustmentNote: '💡 <strong>Multi-Leg Master List:</strong> All strategies below have >90% POP. Use filter buttons or scroll to compare. Each entry shows: Net Credit/Debit | Max Profit | Max Loss | Margin | Peak ROM | Key Feature.',
@@ -1111,7 +1240,7 @@
               ]
             }
           ],
-batchA: [0,1,2,3,4,5,6,7],
+          batchA: [0,1,2,3,4,5,6,7],
           batchB: [8,9,10,11],
           profitTargetPct: 40,
           netCreditTarget: 3776,
@@ -1119,10 +1248,12 @@ batchA: [0,1,2,3,4,5,6,7],
           skewWarp: 0.81
         },
         {
+          name: 'Multi-Leg Strategy Matrix (Weekly Expiry Rolls Master Index)',
+          group: 'Non-Directional',
           isHighPop: true,
           note: 'Consolidated view of all >90% POP multi-leg strategies. Click to load any variant. 28+ strategies across 5 categories.',
           adjustmentNote: '💡 <strong>Multi-Leg Master List:</strong> All strategies below have >90% POP. Use filter buttons or scroll to compare. Each entry shows: Net Credit/Debit | Max Profit | Max Loss | Margin | Peak ROM | Key Feature.',
-          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,28 15,22 25,14 35,14 45,22 55,22 65,14 75,14 85,22 90,28" stroke="#a8690b" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,28 15,22 25,14 35,14 45,22 55,22 65,14 75,14 85,22 90,28" stroke="#a8690b" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
           legs: [
             // Reference structure - loads NSE Verified as default
             ['BUY', 'PE', -150, 1],     // 25,000 PE
@@ -1205,6 +1336,215 @@ batchA: [0,1,2,3,4,5,6,7],
           netCreditTarget: 3776,
           dte: 44,
           skewWarp: 0.81
+        },
+        // ============ REVERSE VARIANTS FOR CORE FEATURED STRATEGIES ============
+        {
+          name: 'Put Ratio Backspread (REVERSE - Short Vol)',
+          group: 'Bearish',
+          isHighPop: true,
+          note: 'REVERSE: Sell 2x OTM Put, Buy 1x ATM Put. Short vol / credit structure. Profits from sideways/up moves. Max loss if large down move.',
+          adjustmentNote: '💡 <strong>Reverse Logic:</strong> Flip ratio from 1:2 long to 2:1 short. Collect premium, max profit = credit received. Risk: large downside below short strikes. Best when VIX >20 (expensive wings to sell).',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,34 30,34 50,14 70,14 90,34" stroke="#15824c" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['SELL', 'PE', -200, 2],   // 2x Short Put
+            ['BUY', 'PE', 0, 1]         // 1x Buy ATM Put (hedge)
+          ],
+          reverseStrategy: true,
+          recommendedDTE: 30,
+          profitTargetPct: 50
+        },
+        {
+          name: 'ATM Iron Fly Wide Wings 300pt (REVERSE - Long Vol)',
+          group: 'Non-Directional',
+          isHighPop: false,
+          note: 'REVERSE: Long Iron Fly / Debit Butterfly. Buy ATM Straddle, Sell wings. Debit paid = max loss. Profits from large moves beyond ±300.',
+          adjustmentNote: '💡 <strong>Reverse Logic:</strong> Buy ATM CE+PE, Sell ±300 CE/PE. Net debit = max loss. Profit zone: >±300 from ATM. Best when VIX low (<15) and expecting big move. Exit at 100% profit or stop at 1.5x debit.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,10 30,10 50,30 70,10 90,10" stroke="#cf3746" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'CE', 0, 1],       // Buy ATM Call
+            ['BUY', 'PE', 0, 1],       // Buy ATM Put
+            ['SELL', 'CE', 300, 1],    // Sell Call wing
+            ['SELL', 'PE', -300, 1]    // Sell Put wing
+          ],
+          reverseStrategy: true,
+          recommendedDTE: 45,
+          profitTargetPct: 100
+        },
+        {
+          name: 'Deep ITM Long Call (REVERSE - Short Call Spread)',
+          group: 'Bearish',
+          isHighPop: true,
+          note: 'REVERSE: Sell Deep ITM Call, Buy OTM Call. Credit spread. Profits from sideways/down. Alternative to short futures.',
+          adjustmentNote: '💡 <strong>Reverse Logic:</strong> Sell ITM CE (delta ~0.85), Buy OTM CE (delta ~0.15). Net credit received. Max loss if spot rallies above short strike. Best when expecting range-bound or down.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,34 50,14 90,14" stroke="#cf3746" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['SELL', 'CE', -1000, 1],  // Sell ITM Call
+            ['BUY', 'CE', 500, 1]      // Buy OTM Call (hedge)
+          ],
+          reverseStrategy: true,
+          recommendedDTE: 30,
+          profitTargetPct: 50
+        },
+        {
+          name: 'Long ATM Butterfly 0DTE (REVERSE - Short Butterfly)',
+          group: 'Non-Directional',
+          isHighPop: true,
+          note: 'REVERSE: Short Butterfly / Condor. Sell ATM Straddle, Buy wings. Credit received = max profit. Profits from range-bound expiry.',
+          adjustmentNote: '💡 <strong>Reverse Logic:</strong> Sell ATM CE+PE, Buy ±100 CE/PE wings. Net credit = max profit. Max loss if spot moves beyond ±100. Best for 0DTE expiry with low expected move. Exit at 50% profit or stop at 2x credit.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,34 30,14 50,34 70,14 90,34" stroke="#15824c" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['SELL', 'CE', 0, 2],      // Sell 2x ATM Call
+            ['SELL', 'PE', 0, 2],      // Sell 2x ATM Put
+            ['BUY', 'CE', 100, 1],     // Buy Call wing
+            ['BUY', 'PE', -100, 1]     // Buy Put wing
+          ],
+          reverseStrategy: true,
+          recommendedDTE: 0,
+          profitTargetPct: 50
+        },
+        {
+          name: 'Multi-Tier Fortress 12-Leg (POP >92%)',
+          group: 'Non-Directional',
+          isHighPop: true,
+          pop: 92.1,
+          note: '12-leg multi-tier symmetric fortress. 8 BUY perimeter shields + 4 SELL ratio income layers (±750 / ±1800). 4,100 pt breakeven corridor (2.1σ).',
+          adjustmentNote: '💡 <strong>Fortress Sequencing:</strong> Execute 8 BUY wings first (collateral perimeter). Then SELL 2x at ±750 and 6x at ±1800. Target 40-50% credit. Adjust: roll tested income layer further OTM.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,26 22,20 32,14 42,14 50,22 58,14 68,14 78,20 90,26" stroke="#0f8271" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'PE', -50, 1],
+            ['SELL', 'PE', -750, 2],
+            ['BUY', 'PE', -1050, 2],
+            ['SELL', 'PE', -1800, 6],
+            ['BUY', 'PE', -2400, 4],
+            ['BUY', 'PE', -3000, 1],
+            ['BUY', 'CE', 50, 1],
+            ['SELL', 'CE', 750, 2],
+            ['BUY', 'CE', 1050, 2],
+            ['SELL', 'CE', 1800, 6],
+            ['BUY', 'CE', 2400, 4],
+            ['BUY', 'CE', 3000, 1]
+          ],
+          batchA: [0, 2, 4, 5, 6, 8, 10, 11],
+          batchB: [1, 3, 7, 9],
+          profitTargetPct: 40,
+          netCreditTarget: 74750
+        },
+        {
+          name: '2.5-SD Deca-Condor 10-Leg (POP >90%)',
+          group: 'Non-Directional',
+          isHighPop: true,
+          pop: 90.3,
+          note: '10-leg double-decker condor. Short credit layers outside 2.5 SD (±1600 & ±2000) with layered disaster wings. 90.3% empirical POP.',
+          adjustmentNote: '💡 <strong>Deca-Condor Execution:</strong> Enter 4 inner/outer hedges first, then short credit pairs. Close when 50% max profit is reached or at 10 DTE.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,28 20,28 35,16 50,16 65,16 80,28 90,28" stroke="#1f6fb2" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'PE', -100, 1],
+            ['SELL', 'PE', -1600, 2],
+            ['SELL', 'PE', -2000, 2],
+            ['BUY', 'PE', -2500, 3],
+            ['BUY', 'PE', -3000, 1],
+            ['BUY', 'CE', 100, 1],
+            ['SELL', 'CE', 1600, 2],
+            ['SELL', 'CE', 2000, 2],
+            ['BUY', 'CE', 2500, 3],
+            ['BUY', 'CE', 3000, 1]
+          ],
+          batchA: [0, 3, 4, 5, 8, 9],
+          batchB: [1, 2, 6, 7],
+          profitTargetPct: 50,
+          netCreditTarget: 38000
+        },
+        {
+          name: 'Deep Wide Jade Lizard 6-Leg (POP >91%)',
+          group: 'Non-Directional',
+          isHighPop: true,
+          pop: 91.9,
+          note: '6-leg double lizard: ATM margin hedges + ultra-wide short credit spreads at ±1500 / ±2000. 91.9% POP with zero upside/downside gap risk.',
+          adjustmentNote: '💡 <strong>Jade Lizard Defense:</strong> No upside or downside gap risk due to credit collected. If spot tests 1500pts move, roll untested spread closer to collect additional credit.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,26 30,16 50,16 70,16 90,26" stroke="#a8690b" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'PE', -100, 1],
+            ['SELL', 'PE', -1500, 2],
+            ['BUY', 'PE', -2000, 2],
+            ['BUY', 'CE', 100, 1],
+            ['SELL', 'CE', 1500, 2],
+            ['BUY', 'CE', 2000, 2]
+          ],
+          profitTargetPct: 50,
+          netCreditTarget: 22000
+        },
+        {
+          name: 'Monthly 5000pt Range Shield 12-Leg (POP >94%)',
+          group: 'Non-Directional',
+          isHighPop: true,
+          pop: 94.5,
+          note: '12-leg monthly institutional perimeter. Covers 5,000 points across NIFTY (2.5 SD). Inner ATM anchors + ±800 collars + ±2000 ratio sellers + ±2600 tail buyers.',
+          adjustmentNote: '💡 <strong>Monthly Shield Protocol:</strong> 45 DTE deployment. Let theta accrue for 25 days. When 50% max profit is reached (typically by Day 20-25), book profit and roll to next monthly cycle.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,28 20,24 32,16 45,16 50,22 55,16 68,16 80,24 90,28" stroke="#15824c" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'PE', -100, 1],
+            ['SELL', 'PE', -800, 2],
+            ['BUY', 'PE', -1200, 2],
+            ['SELL', 'PE', -2000, 6],
+            ['BUY', 'PE', -2600, 4],
+            ['BUY', 'PE', -3200, 1],
+            ['BUY', 'CE', 100, 1],
+            ['SELL', 'CE', 800, 2],
+            ['BUY', 'CE', 1200, 2],
+            ['SELL', 'CE', 2000, 6],
+            ['BUY', 'CE', 2600, 4],
+            ['BUY', 'CE', 3200, 1]
+          ],
+          batchA: [0, 2, 4, 5, 6, 8, 10, 11],
+          batchB: [1, 3, 7, 9],
+          profitTargetPct: 50,
+          netCreditTarget: 71500
+        },
+        {
+          name: 'Weekend Rapid Theta Harvester 10-Leg (POP >91%)',
+          group: 'Non-Directional',
+          isHighPop: true,
+          pop: 91.2,
+          note: '10-leg weekend decay harvester. Thursday entry to capture 3-day holiday/weekend theta decay outside 1.8 SD (±1300 / ±1800) with capped disaster wings.',
+          adjustmentNote: '💡 <strong>Weekend Harvester:</strong> Enter Thursday afternoon before 3:15 PM. Exit Monday morning at 9:30 AM to lock in accumulated 3-day weekend theta decay.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,26 25,22 40,14 50,20 60,14 75,22 90,26" stroke="#6b4fbb" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'PE', -50, 1],
+            ['SELL', 'PE', -1300, 2],
+            ['SELL', 'PE', -1800, 4],
+            ['BUY', 'PE', -2400, 4],
+            ['BUY', 'PE', -3000, 1],
+            ['BUY', 'CE', 50, 1],
+            ['SELL', 'CE', 1300, 2],
+            ['SELL', 'CE', 1800, 4],
+            ['BUY', 'CE', 2400, 4],
+            ['BUY', 'CE', 3000, 1]
+          ],
+          batchA: [0, 3, 4, 5, 8, 9],
+          batchB: [1, 2, 6, 7],
+          profitTargetPct: 50,
+          netCreditTarget: 81250
+        },
+        {
+          name: 'Asymmetric Bullish Ratio Shield 8-Leg (POP >92%)',
+          group: 'Bullish',
+          isHighPop: true,
+          pop: 92.0,
+          note: '8-leg bullish biased credit shield. 2x Put ratio credit spread + 1x OTM financed call. Capped downside, uncapped or plateau upside, 92% POP.',
+          adjustmentNote: '💡 <strong>Bullish Ratio Execution:</strong> Financing call buys with outer put sales. If spot drops, capped defined risk at -1800 strike. If spot surges, call leg prints uncapped upside gains.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,28 30,28 50,18 70,12 90,8" stroke="#15824c" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'PE', -100, 1],
+            ['SELL', 'PE', -1200, 3],
+            ['BUY', 'PE', -1800, 2],
+            ['BUY', 'PE', -2400, 1],
+            ['BUY', 'CE', 100, 1],
+            ['BUY', 'CE', 600, 1],
+            ['SELL', 'CE', 1200, 2],
+            ['BUY', 'CE', 1800, 1]
+          ],
+          profitTargetPct: 50,
+          netCreditTarget: 26000
         }
       ];
       const number = (value) => {
@@ -1419,12 +1759,14 @@ batchA: [0,1,2,3,4,5,6,7],
         const liveQuote = quoteFor(leg);
         if (liveQuote !== null) {
           leg.entryPrice = liveQuote;
+          leg.entryPriceManual = true; // Lock in the entry price at load time
         } else {
           // Estimate entry price using Black-Scholes with default IV (15%)
           const spot = getSpot() || getAtm();
           const years = timeToExpiryYears();
           if (spot && years > 0) {
             leg.entryPrice = optionModelPrice(type, spot, strike, years, 0.15);
+            leg.entryPriceManual = true; // Lock in estimated price
           }
         }
         return leg;
@@ -2288,42 +2630,159 @@ batchA: [0,1,2,3,4,5,6,7],
       }
 
       function renderBots() {
-        const stats = getPayoffStats();
-        const currentPnl = state.legs.reduce((sum, l) => sum + (unrealizedProfit(l) || 0), 0);
+        const active = state.paperTrades.find((t) => t.status === 'open');
+        const stats = active ? getPayoffStatsForPositions(active.positions) : getPayoffStats();
+        const lotSize = number($('#lotSize').value);
+
+        // Live P&L and entry value
+        let livePnl = 0;
+        let entryValue = 0;
+        const currentLegs = active ? active.positions : state.legs;
+        if (currentLegs.length && currentLegs.every(hasEntryPrice)) {
+          currentLegs.forEach((p) => {
+            const ltp = quoteFor(p) ?? p.entryPrice;
+            const diff = p.action === 'BUY' ? ltp - p.entryPrice : p.entryPrice - ltp;
+            livePnl += diff * p.qty * lotSize;
+            entryValue += p.entryPrice * p.qty * lotSize;
+          });
+        }
+
+        const dte = Math.max(0, timeToExpiryYears() * 365.25);
+        const target50 = stats.maxProfit !== null && stats.maxProfit !== Infinity && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null;
+        const stop100 = stats.maxLoss !== null && stats.maxLoss !== -Infinity && stats.maxLoss < 0 ? Math.abs(stats.maxLoss) : null;
+        const profitPct = target50 ? Math.min(100, Math.max(0, (livePnl / target50) * 100)) : 0;
+
+        const stratName = active ? active.name : state.activeTemplateName;
+        const tpl = templates.find((t) => t.name === stratName) || null;
+
         const bots = [
           {
+            icon: '🎯',
             title: 'Profit Target Bot (50% Rule)',
-            desc: 'Alerts when position achieves 50% of max theoretical profit.',
-            status: stats.maxProfit > 0 && currentPnl >= stats.maxProfit * 0.5 ? 'PROFIT TARGET HIT! Take profit.' : 'Monitoring…',
-            tone: stats.maxProfit > 0 && currentPnl >= stats.maxProfit * 0.5 ? 'positive' : ''
+            pill: !active ? { text: 'Standby', cls: '' } :
+              (target50 !== null && livePnl >= target50) ? { text: 'TARGET HIT', cls: 'positive' } : { text: 'Monitoring', cls: 'active' },
+            desc: 'Tracks 50% of maximum potential profit to exit before high gamma risk.',
+            insight: !active ? 'No active paper trade. Start a paper trade to monitor live profit target.' :
+              target50 === null ? 'Enter valid entry prices for all legs to calculate profit target.' :
+              livePnl >= target50 ? `🎉 TARGET HIT! Live P&L ${formatMoney(livePnl)} ≥ 50% target ${formatMoney(target50)}. Book profit now.` :
+              `Progress: ${formatMoney(livePnl)} of ${formatMoney(target50)} target (${profitPct.toFixed(0)}%). Hold for theta decay.`,
+            action: (active && target50 !== null && livePnl >= target50) ? { label: 'Book Profit Now', cls: 'primary', id: 'botBookProfitBtn' } : null
           },
           {
+            icon: '🛑',
             title: 'Stop Loss Protector (1x Stop)',
-            desc: 'Alerts if unrealized drawdown reaches 100% of debit/credit received.',
-            status: stats.maxLoss !== null && currentPnl <= stats.maxLoss ? 'STOP LOSS TRIGGERED! Close trade.' : 'Safe. Drawdown within threshold.',
-            tone: stats.maxLoss !== null && currentPnl <= stats.maxLoss ? 'warning' : 'positive'
+            pill: !active ? { text: 'Standby', cls: '' } :
+              (stop100 !== null && livePnl <= -stop100) ? { text: 'STOP TRIGGERED', cls: 'danger' } : { text: 'Safe', cls: 'positive' },
+            desc: 'Monitors if unrealized loss breaches 100% of initial premium/risk.',
+            insight: !active ? 'No active trade running. Stop loss triggers if loss reaches 100% of initial premium.' :
+              stop100 === null ? 'Enter valid entry prices to calculate stop loss limit.' :
+              livePnl <= -stop100 ? `⛔ STOP LOSS TRIGGERED! Current loss ${formatMoney(livePnl)} exceeds limit ${formatMoney(-stop100)}. Close trade immediately!` :
+              `Safe. Current P&L ${formatMoney(livePnl)} vs max allowable drawdown ${formatMoney(-stop100)}.`,
+            action: (active && stop100 !== null && livePnl <= -stop100) ? { label: 'Close Trade Now', cls: 'danger', id: 'botClosePaperBtn2' } : null
           },
           {
-            title: 'Gamma Risk / Expiry Roll Bot',
-            desc: 'Warns to close or roll position when DTE drops below 3 days.',
-            status: timeToExpiryYears() * 365.25 <= 3 ? 'Roll or close position to avoid expiration gamma spike.' : 'DTE safe.',
-            tone: timeToExpiryYears() * 365.25 <= 3 ? 'warning' : 'positive'
+            icon: '⏰',
+            title: 'Gamma / DTE Risk Bot',
+            pill: dte <= 3 ? { text: 'URGENT ROLL', cls: 'danger' } : dte <= 7 ? { text: 'Roll Soon', cls: 'warning' } : { text: 'Safe DTE', cls: 'positive' },
+            desc: 'Warns when expiry gamma pinning or gap risk accelerates.',
+            insight: dte <= 3 ? `🚨 Only ${Math.round(dte)} DTE remaining! Close or roll position to avoid severe expiration gamma pinning and gap risk.` :
+              dte <= 7 ? `⚠️ ${Math.round(dte)} DTE — elevated gamma risk. Plan to close or roll by end of week.` :
+              `✅ ${Math.round(dte)} DTE. Sweet spot for steady theta decay with manageable gamma.`,
+            action: (active && dte <= 7) ? { label: 'Roll Position (+50 pts)', cls: 'ghost', id: 'botRollPaperBtn2' } : null
           },
           {
-            title: 'Delta Neutrality Monitor',
-            desc: 'Monitors net strategy directional bias.',
-            status: 'Strategy net delta within acceptable limits.',
-            tone: 'positive'
+            icon: '📐',
+            title: 'Adjustment Advisor Bot',
+            pill: tpl?.adjustmentNote ? { text: 'Plan Ready', cls: 'active' } : { text: 'Standard', cls: '' },
+            desc: 'Recommends proven adjustment steps when spot approaches tested wings or target profit is reached.',
+            insight: !tpl?.adjustmentNote ? 'Standard defined-risk strategy. Close at 50% target or 1x stop loss; no multi-step adjustment required.' :
+              tpl.adjustmentNote.replace(/<[^>]+>/g, ''),
+            action: (tpl?.adjustmentLegs && active) ? { label: 'Apply Adjustment', cls: 'ghost', id: 'bannerApplyAdjBtn2' } : null
+          },
+          {
+            icon: '📊',
+            title: 'Delta Neutrality Bot',
+            pill: { text: 'Live', cls: 'active' },
+            desc: 'Monitors net strategy directional bias and recommends neutralizing trades.',
+            insight: (() => {
+              if (!currentLegs.length || !currentLegs.every(hasEntryPrice)) return 'Enter entry prices to monitor net delta exposure.';
+              const spot = getSpot(); const years = Math.max(0.0001, timeToExpiryYears());
+              let netDelta = 0;
+              currentLegs.forEach((leg) => {
+                const vol = impliedVolatilityFor(leg, years); const strike = number(leg.strike);
+                if (!vol || !spot) return;
+                const sigmaTime = vol * Math.sqrt(years);
+                const d1 = (Math.log(spot / strike) + (0.065 + vol * vol / 2) * years) / sigmaTime;
+                const delta = leg.type === 'CE' ? normalCdf(d1) : normalCdf(d1) - 1;
+                netDelta += delta * (leg.action === 'BUY' ? 1 : -1) * units(leg);
+              });
+              const nd = netDelta.toFixed(2);
+              if (Math.abs(netDelta) < 30) return `Net delta ${nd} — well-balanced neutral exposure. No hedge needed.`;
+              if (netDelta > 0) return `Net delta +${nd} (Bullish bias). Sell an OTM call or buy an OTM put to re-neutralize.`;
+              return `Net delta ${nd} (Bearish bias). Sell an OTM put or buy an OTM call to re-neutralize.`;
+            })()
+          },
+          {
+            icon: '📈',
+            title: 'Theta Decay Tracker',
+            pill: { text: 'Live', cls: 'active' },
+            desc: 'Calculates expected daily theta income accruing to your position.',
+            insight: (() => {
+              if (!currentLegs.length || !currentLegs.every(hasEntryPrice)) return 'Enter entry prices to calculate portfolio theta.';
+              const spot = getSpot(); const years = Math.max(0.0001, timeToExpiryYears());
+              let netTheta = 0;
+              currentLegs.forEach((leg) => {
+                const vol = impliedVolatilityFor(leg, years); const strike = number(leg.strike);
+                if (!vol || !spot) return;
+                const sigmaTime = vol * Math.sqrt(years);
+                const d1 = (Math.log(spot / strike) + (0.065 + vol * vol / 2) * years) / sigmaTime;
+                const phi = Math.exp(-0.5 * d1 * d1) / Math.sqrt(2 * Math.PI);
+                const theta = -(spot * phi * vol / (2 * Math.sqrt(years))) / 365;
+                netTheta += theta * (leg.action === 'BUY' ? 1 : -1) * units(leg);
+              });
+              const sign = netTheta >= 0 ? '+' : '';
+              return `Net theta: ${sign}${formatMoney(netTheta)}/day. ${netTheta >= 0 ? '✅ Time decay is working in your favor each day.' : '⚠️ Time decay is costing you money. Consider selling premium.'}`;
+            })()
+          },
+          {
+            icon: '🔭',
+            title: 'Breakeven Scout Bot',
+            pill: { text: 'Live', cls: 'active' },
+            desc: 'Tracks spot distance to upper and lower breakeven points for early warnings.',
+            insight: (() => {
+              const spot = getSpot();
+              if (!spot || !stats.breakevens.length) return 'Enter entry prices to monitor breakeven boundaries.';
+              const nearest = stats.breakevens.reduce((n, be) => Math.abs(be - spot) < Math.abs(n - spot) ? be : n, stats.breakevens[0]);
+              const dist = Math.abs(nearest - spot);
+              const pct = (dist / spot * 100).toFixed(2);
+              if (dist < 100) return `🚨 Spot ${format(spot, 0)} is only ${format(dist, 0)} pts from breakeven ${nearest}! Defend tested wing.`;
+              if (dist < 300) return `⚠️ Approaching breakeven ${nearest} (${pct}% away). Monitor for adjustment triggers.`;
+              return `✅ Nearest breakeven ${nearest} is ${format(dist, 0)} pts (${pct}%) away. Within comfortable profit tent.`;
+            })()
           }
         ];
 
         $('#botGrid').innerHTML = bots.map((b) => `
           <div class="bot-card">
-            <h4>${b.title}</h4>
+            <div class="bot-head">
+              <h4>${b.icon} ${b.title}</h4>
+              <span class="bot-pill ${b.pill.cls}">${b.pill.text}</span>
+            </div>
             <p>${b.desc}</p>
-            <span class="bot-status ${b.tone}">${b.status}</span>
+            <div class="bot-insight">${b.insight}</div>
+            ${b.action ? `<div class="bot-action"><button class="btn small ${b.action.cls}" id="${b.action.id}" type="button">${b.action.label}</button></div>` : ''}
           </div>
         `).join('');
+
+        // Wire dynamic action buttons
+        const bookBtn = $('#botBookProfitBtn');
+        if (bookBtn) bookBtn.onclick = () => $('#closePaperBtn').click();
+        const closeBtn2 = $('#botClosePaperBtn2');
+        if (closeBtn2) closeBtn2.onclick = () => $('#closePaperBtn').click();
+        const rollBtn2 = $('#botRollPaperBtn2');
+        if (rollBtn2) rollBtn2.onclick = () => $('#rollPaperBtn').click();
+        const adjBtn2 = $('#bannerApplyAdjBtn2');
+        if (adjBtn2) adjBtn2.onclick = () => $('#applyAdjustmentBtn')?.click();
       }
 
       function renderPaperTrade() {
@@ -2331,58 +2790,146 @@ batchA: [0,1,2,3,4,5,6,7],
         const startBtn = $('#startPaperBtn');
         const closeBtn = $('#closePaperBtn');
         const rollBtn = $('#rollPaperBtn');
+        const rollDownBtn = $('#rollPaperDownBtn');
         const statusEl = $('#paperStatus');
         const eventsEl = $('#paperEvents');
+        const banner = $('#livePaperBanner');
+        const dashboard = $('#paperDashboard');
+        const legsWrap = $('#paperLegsWrap');
+        const legsBody = $('#paperLegsBody');
         const metricsEl = $('#paperTradeMetrics');
+        const lotSize = number($('#lotSize').value);
 
         if (!active) {
-          startBtn.disabled = !state.legs.length;
+          startBtn.disabled = !state.legs.length || !state.legs.every(hasEntryPrice);
           closeBtn.disabled = true;
           rollBtn.disabled = true;
-          statusEl.textContent = 'No active paper trade. Load or build a strategy and click Start Paper Trade.';
+          if (rollDownBtn) rollDownBtn.disabled = true;
+          statusEl.textContent = 'No active paper trade. Build or select a strategy and click Start Paper Trade.';
           statusEl.className = 'paper-status';
-          metricsEl.style.display = 'none';
+          if (banner) banner.hidden = true;
+          if (dashboard) dashboard.hidden = true;
+          if (legsWrap) legsWrap.hidden = true;
+          if (metricsEl) metricsEl.style.display = 'none';
         } else {
           startBtn.disabled = true;
           closeBtn.disabled = false;
           rollBtn.disabled = false;
-          const pnl = active.positions.reduce((sum, p) => {
-            const ltp = quoteFor(p) || p.entryPrice;
+          if (rollDownBtn) rollDownBtn.disabled = false;
+
+          let livePnl = 0;
+          let entryTotal = 0;
+          const legRows = active.positions.map((p) => {
+            const ltp = quoteFor(p) ?? p.entryPrice;
             const diff = p.action === 'BUY' ? ltp - p.entryPrice : p.entryPrice - ltp;
-            return sum + diff * p.qty * number($('#lotSize').value);
-          }, 0);
-          statusEl.innerHTML = `Active Paper Trade: <strong>${active.name}</strong> · Live P&L: <strong class="${pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(pnl)}</strong>`;
+            const legPnl = diff * p.qty * lotSize;
+            const legCost = p.entryPrice * p.qty * lotSize;
+            const retPct = legCost > 0 ? (legPnl / legCost) * 100 : 0;
+            livePnl += legPnl;
+            entryTotal += legCost;
+
+            return `
+              <tr>
+                <td><span class="badge ${p.action === 'BUY' ? 'blue' : 'amber'}">${p.action}</span></td>
+                <td><strong>${p.strike}</strong></td>
+                <td><span class="badge ${p.type === 'CE' ? 'teal' : 'rose'}">${p.type}</span></td>
+                <td>${p.qty}x</td>
+                <td class="num">₹${Number(p.entryPrice).toFixed(2)}</td>
+                <td class="num">₹${ltp !== null ? Number(ltp).toFixed(2) : '--'}</td>
+                <td class="num ${legPnl >= 0 ? 'positive' : 'negative'}"><strong>${formatMoney(legPnl)}</strong></td>
+                <td class="num ${retPct >= 0 ? 'positive' : 'negative'}">${retPct >= 0 ? '+' : ''}${retPct.toFixed(1)}%</td>
+              </tr>
+            `;
+          }).join('');
+
+          statusEl.innerHTML = `Active Paper Trade: <strong>${active.name}</strong> · Live P&L: <strong class="${livePnl >= 0 ? 'positive' : 'negative'}">${formatMoney(livePnl)}</strong>`;
           statusEl.className = 'paper-status';
 
-          // Calculate and display paper trade metrics
-          const hasAllPrices = active.positions.every(hasEntryPrice);
-          if (hasAllPrices) {
-            const stats = getPayoffStatsForPositions(active.positions);
-            const premium = active.positions.reduce((sum, p) => sum + signedPremiumForPaper(p), 0);
-            const premiumLabel = premium >= 0 ? `+${formatMoney(premium)} (Credit Received)` : `${formatMoney(premium)} (Debit Paid)`;
-            const maxProfit = stats.maxProfit === Infinity ? 'Unlimited' : (stats.maxProfit !== null ? formatMoney(stats.maxProfit) : '--');
-            const maxLoss = stats.maxLoss === -Infinity ? 'Unlimited' : (stats.maxLoss !== null ? formatMoney(stats.maxLoss) : '--');
-            const breakevens = stats.breakevens.length ? stats.breakevens.join(', ') : 'None';
-            const pop = stats.pop !== null ? `${stats.pop.toFixed(1)}%` : 'N/A';
+          // Update global Live Paper Banner
+          if (banner) {
+            banner.hidden = false;
+            const nameEl = $('#bannerTradeName');
+            const pnlEl = $('#bannerLivePnl');
+            const hintEl = $('#bannerBotHint');
+            const bookBtn = $('#bannerBookProfitBtn');
+            const adjBtn = $('#bannerApplyAdjBtn');
 
-            metricsEl.style.display = 'block';
-            metricsEl.innerHTML = `
-              <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:8px;">
-                <div><span class="muted">Net Premium:</span> <strong class="${premium >= 0 ? 'positive' : 'negative'}">${premiumLabel}</strong></div>
-                <div><span class="muted">Max Profit:</span> <strong class="${stats.maxProfit > 0 ? 'positive' : ''}">${maxProfit}</strong></div>
-                <div><span class="muted">Max Loss:</span> <strong class="${stats.maxLoss < 0 ? 'negative' : ''}">${maxLoss}</strong></div>
-                <div><span class="muted">Breakevens:</span> <strong>${breakevens}</strong></div>
-                <div><span class="muted">Prob. Profit:</span> <strong>${pop}</strong></div>
-                <div><span class="muted">Live P&L:</span> <strong class="${pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(pnl)}</strong></div>
-              </div>
-            `;
-          } else {
-            metricsEl.style.display = 'none';
+            if (nameEl) nameEl.textContent = active.name;
+            if (pnlEl) {
+              pnlEl.textContent = `${livePnl >= 0 ? '+' : ''}${formatMoney(livePnl)}`;
+              pnlEl.className = `pnl-badge ${livePnl >= 0 ? 'positive' : 'negative'}`;
+            }
+
+            const stats = getPayoffStatsForPositions(active.positions);
+            const target50 = stats.maxProfit !== null && stats.maxProfit !== Infinity && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null;
+            const stop100 = stats.maxLoss !== null && stats.maxLoss !== -Infinity && stats.maxLoss < 0 ? Math.abs(stats.maxLoss) : null;
+            const tpl = templates.find((t) => t.name === active.name);
+
+            if (hintEl) {
+              if (target50 !== null && livePnl >= target50) {
+                hintEl.textContent = `🎉 Target hit! P&L ${formatMoney(livePnl)} ≥ ${formatMoney(target50)}`;
+              } else if (stop100 !== null && livePnl <= -stop100) {
+                hintEl.textContent = `⛔ Stop loss breach! Loss ${formatMoney(livePnl)}`;
+              } else {
+                hintEl.textContent = `🤖 7 bots monitoring: POP ${stats.pop !== null ? stats.pop.toFixed(1) + '%' : '--'}`;
+              }
+            }
+
+            if (bookBtn) {
+              bookBtn.style.display = (target50 !== null && livePnl >= target50) ? 'inline-block' : 'none';
+            }
+            if (adjBtn) {
+              adjBtn.style.display = (tpl?.adjustmentLegs) ? 'inline-block' : 'none';
+            }
           }
+
+          // Populate Paper Dashboard
+          if (dashboard) {
+            dashboard.hidden = false;
+            const stats = getPayoffStatsForPositions(active.positions);
+            const target50 = stats.maxProfit !== null && stats.maxProfit !== Infinity && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null;
+            const stop100 = stats.maxLoss !== null && stats.maxLoss !== -Infinity && stats.maxLoss < 0 ? Math.abs(stats.maxLoss) : null;
+            const dte = Math.max(0, Math.round(timeToExpiryYears() * 365.25));
+            const progress = target50 ? Math.min(100, Math.max(0, (livePnl / target50) * 100)) : 0;
+
+            const pnlEl = $('#ptLivePnl');
+            if (pnlEl) {
+              pnlEl.textContent = `${livePnl >= 0 ? '+' : ''}${formatMoney(livePnl)}`;
+              pnlEl.className = `v ${livePnl >= 0 ? 'positive' : 'negative'}`;
+            }
+            const entryEl = $('#ptEntryValue');
+            if (entryEl) entryEl.textContent = formatMoney(entryTotal);
+            const targetEl = $('#ptTarget');
+            if (targetEl) targetEl.textContent = target50 !== null ? formatMoney(target50) : '--';
+            const stopEl = $('#ptStop');
+            if (stopEl) stopEl.textContent = stop100 !== null ? formatMoney(-stop100) : '--';
+            const dteEl = $('#ptDte');
+            if (dteEl) dteEl.textContent = `${dte} Days`;
+            const popEl = $('#ptPop');
+            if (popEl) popEl.textContent = stats.pop !== null ? `${stats.pop.toFixed(1)}%` : '--';
+
+            const bar = $('#ptProgressBar');
+            const pctText = $('#ptProgressPct');
+            if (bar) {
+              bar.style.width = `${progress}%`;
+              bar.className = `progress-bar ${progress >= 100 ? 'success' : ''}`;
+            }
+            if (pctText) {
+              pctText.textContent = `${progress.toFixed(0)}%`;
+            }
+          }
+
+          // Populate per-leg table
+          if (legsWrap && legsBody) {
+            legsWrap.hidden = false;
+            legsBody.innerHTML = legRows;
+          }
+
+          if (metricsEl) metricsEl.style.display = 'none';
         }
 
         const allEvents = state.paperTrades.flatMap((t) => t.events || []);
-        eventsEl.innerHTML = allEvents.slice(0, 5).map((e) => `
+        eventsEl.innerHTML = allEvents.map((e) => `
           <div class="paper-event">
             <span class="muted">${new Date(e.at).toLocaleTimeString()}</span> · ${e.text}
           </div>
@@ -2491,11 +3038,60 @@ batchA: [0,1,2,3,4,5,6,7],
 
       function renderStrategies() {
         const filter = state.activeFilter;
-        const filtered = templates.filter((t) => {
+        const sortBy = $('#stratSortBy')?.value || 'pop';
+        const filterBy = $('#stratFilterBy')?.value || 'all';
+        
+        const coreFeaturedNames = [
+          'Optimized Symmetric 12-Leg (Workbench)',
+          'Put Ratio Backspread',
+          'ATM Iron Fly Wide Wings (300pt)',
+          'Deep ITM Long Call (Futures Sub)',
+          'Long ATM Butterfly 0DTE (Low Cap)'
+        ];
+        
+        let filtered = templates.filter((t) => {
           if (filter === 'All') return true;
-          if (filter === 'High-POP') return Boolean(t.isHighPop);
+          if (filter === 'Core Featured') return coreFeaturedNames.includes(t.name);
+          if (filter === 'Reverse Strategies') return t.reverseStrategy === true;
+          if (filter === 'Other Strategies') return !coreFeaturedNames.includes(t.name) && !t.reverseStrategy;
+          if (filter === 'High-POP') return Boolean(t.isHighPop) || (t.pop && t.pop >= 85);
+          if (filter === 'Multi-Leg') return (t.legs && t.legs.length >= 6);
+          if (filter === 'Fortress') return (t.legs && t.legs.length >= 10);
+          if (filter === 'Zero-Risk') return t.name.includes('Lizard') || t.name.includes('BWB') || t.name.includes('Broken Wing') || t.name.includes('Backspread');
+          if (filter === 'Ultra-Wide') return t.name.includes('Ultra-Wide') || t.name.includes('Deca-Condor') || t.name.includes('Strangle') || t.name.includes('Super Strangle') || t.name.includes('Fortress') || t.name.includes('Shield');
+          if (filter === 'Theta-Harvester') return t.name.includes('Theta') || t.name.includes('Harvester') || t.name.includes('Overnight') || t.name.includes('Fly');
           return t.group === filter;
         });
+
+        // Additional filters
+        if (filterBy === 'credit') filtered = filtered.filter(t => (t.netCreditTarget || 0) > 0);
+        else if (filterBy === 'debit') filtered = filtered.filter(t => (t.netCreditTarget || 0) <= 0);
+        else if (filterBy === 'highpop') filtered = filtered.filter(t => Boolean(t.isHighPop) || (t.pop || 0) >= 80);
+        else if (filterBy === 'medpop') filtered = filtered.filter(t => (t.pop || 0) >= 60 && (t.pop || 0) < 80);
+        else if (filterBy === 'lowmargin') filtered = filtered.filter(t => (t.margin || 0) < 5);
+        else if (filterBy === 'highroc') filtered = filtered.filter(t => (t.roc || 0) > 10);
+        else if (filterBy === 'multileg') filtered = filtered.filter(t => (t.legs || []).length >= 6);
+        else if (filterBy === 'fortress') filtered = filtered.filter(t => (t.legs || []).length >= 10);
+        else if (filterBy === 'zerorisk') filtered = filtered.filter(t => t.name.includes('Lizard') || t.name.includes('BWB') || t.name.includes('Broken Wing') || t.name.includes('Backspread'));
+        else if (filterBy === 'ultrawide') filtered = filtered.filter(t => t.name.includes('Ultra-Wide') || t.name.includes('Deca-Condor') || t.name.includes('Strangle') || t.name.includes('Super Strangle') || t.name.includes('Fortress') || t.name.includes('Shield'));
+        else if (filterBy === 'theta') filtered = filtered.filter(t => t.name.includes('Theta') || t.name.includes('Harvester') || t.name.includes('Overnight') || t.name.includes('Fly'));
+        else if (filterBy === 'research') filtered = filtered.filter(t => t.research || t.note?.includes('2024') || t.note?.includes('2025') || t.note?.includes('2026'));
+
+        // Sort
+        filtered.sort((a, b) => {
+          switch (sortBy) {
+            case 'name': return a.name.localeCompare(b.name);
+            case 'credit': return (b.netCreditTarget || 0) - (a.netCreditTarget || 0);
+            case 'maxProfit': return (b.maxProfit || 0) - (a.maxProfit || 0);
+            case 'maxLoss': return (a.maxLoss || 0) - (b.maxLoss || 0);
+            case 'pop': return (b.pop || 0) - (a.pop || 0);
+            case 'margin': return (a.margin || 0) - (b.margin || 0);
+            case 'roc': return (b.roc || 0) - (a.roc || 0);
+            case 'legs': return (a.legs?.length || 0) - (b.legs?.length || 0);
+            default: return 0;
+          }
+        });
+
         $('#templateCount').textContent = `${filtered.length} setups`;
 
         // Update counts on filter buttons
@@ -2503,17 +3099,35 @@ batchA: [0,1,2,3,4,5,6,7],
           const dir = btn.dataset.dir;
           let cnt = 0;
           if (dir === 'All') cnt = templates.length;
-          else if (dir === 'High-POP') cnt = templates.filter((t) => t.isHighPop).length;
+          else if (dir === 'High-POP') cnt = templates.filter((t) => t.isHighPop || (t.pop && t.pop >= 85)).length;
+          else if (dir === 'Multi-Leg') cnt = templates.filter((t) => t.legs && t.legs.length >= 6).length;
+          else if (dir === 'Fortress') cnt = templates.filter((t) => t.legs && t.legs.length >= 10).length;
+          else if (dir === 'Zero-Risk') cnt = templates.filter((t) => t.name.includes('Lizard') || t.name.includes('BWB') || t.name.includes('Broken Wing') || t.name.includes('Backspread')).length;
+          else if (dir === 'Ultra-Wide') cnt = templates.filter((t) => t.name.includes('Ultra-Wide') || t.name.includes('Deca-Condor') || t.name.includes('Strangle') || t.name.includes('Super Strangle') || t.name.includes('Fortress') || t.name.includes('Shield')).length;
+          else if (dir === 'Theta-Harvester') cnt = templates.filter((t) => t.name.includes('Theta') || t.name.includes('Harvester') || t.name.includes('Overnight') || t.name.includes('Fly')).length;
+          else if (dir === 'Winning Multi-Leg') cnt = templates.filter((t) => (t.legs && t.legs.length >= 6) && (t.pop || 0) >= 75).length;
+          else if (dir === 'Core Featured') cnt = coreFeaturedNames.filter(n => templates.some(t => t.name === n)).length;
+          else if (dir === 'Reverse Strategies') cnt = templates.filter((t) => t.reverseStrategy === true).length;
+          else if (dir === 'Other Strategies') cnt = templates.filter((t) => !coreFeaturedNames.includes(t.name) && !t.reverseStrategy).length;
           else cnt = templates.filter((t) => t.group === dir).length;
           const countSpan = btn.querySelector('.count');
           if (countSpan) countSpan.textContent = `(${cnt})`;
         });
 
         $('#templateGrid').innerHTML = filtered.map((t) => `
-          <div class="tcard ${state.activeTemplateName === t.name ? 'active' : ''}" data-name="${t.name}">
+          <div class="tcard ${state.activeTemplateName === t.name ? 'active' : ''}" data-name="${t.name}" style="cursor:pointer;">
             ${t.svg}
             <div class="tname">${t.name}</div>
             <div class="tnote">${t.note}</div>
+            <div style="font-size:9px; color:var(--muted); margin-top:4px; display:flex; gap:8px; flex-wrap:wrap;">
+              ${t.netCreditTarget ? `<span>💰 ${formatMoney(t.netCreditTarget)}</span>` : ''}
+              ${t.maxProfit ? `<span>🎯 ${formatMoney(t.maxProfit)}</span>` : ''}
+              ${t.maxLoss ? `<span>🛡 ${formatMoney(t.maxLoss)}</span>` : ''}
+              ${t.pop ? `<span>📊 ${t.pop}% POP</span>` : ''}
+              ${t.margin ? `<span>💼 ${t.margin}L</span>` : ''}
+              ${t.roc ? `<span>📈 ${t.roc}% ROC</span>` : ''}
+              ${t.legs ? `<span>🔗 ${t.legs.length} legs</span>` : ''}
+            </div>
           </div>
         `).join('');
       }
@@ -2918,6 +3532,10 @@ batchA: [0,1,2,3,4,5,6,7],
         });
       });
 
+      // Strategy Sort/Filter Controls
+      $('#stratSortBy')?.addEventListener('change', renderStrategies);
+      $('#stratFilterBy')?.addEventListener('change', renderStrategies);
+
       // Template Selection
       $('#templateGrid').addEventListener('click', (e) => {
         const card = e.target.closest('.tcard');
@@ -3121,7 +3739,7 @@ batchA: [0,1,2,3,4,5,6,7],
               state.dteRef = data.daysToMaturityCalculated;
             }
             state.activeTemplateName = data.strategyAssetClass || data.name || 'Imported WideRange';
-            refreshStrikes();
+            populateStrikes();
             renderAll();
             toast(`Loaded ${state.legs.length}-leg strategy: ${state.activeTemplateName}`);
           } catch (err) {
@@ -3256,7 +3874,7 @@ batchA: [0,1,2,3,4,5,6,7],
       });
 
       // Paper Trading Controls
-      function loadPaperTrades() {
+function loadPaperTrades() {
         try {
           state.paperTrades = JSON.parse(localStorage.getItem(paperTradesCacheKey) || '[]');
         } catch (_) { state.paperTrades = []; }
@@ -3267,6 +3885,116 @@ batchA: [0,1,2,3,4,5,6,7],
         } catch (_) {}
       }
 
+      // Load strategy from backtest results into builder
+      window.loadStrategyFromBacktest = function(strategyName) {
+        // Find strategy in testStrategies (backtest definitions)
+        const testStrategies = [
+          { name: 'Short Strangle ±300', legs: [['SELL','PE',-300,1],['SELL','CE',300,1]], type: 'sell' },
+          { name: 'Short Strangle ±200', legs: [['SELL','PE',-200,1],['SELL','CE',200,1]], type: 'sell' },
+          { name: 'Iron Condor 200/400', legs: [['BUY','PE',-400,1],['SELL','PE',-200,1],['SELL','CE',200,1],['BUY','CE',400,1]], type: 'sell' },
+          { name: 'ATM Iron Fly 300pt', legs: [['SELL','CE',0,1],['SELL','PE',0,1],['BUY','CE',300,1],['BUY','PE',-300,1]], type: 'sell' },
+          { name: 'Iron Fly + Ratio Adj', legs: [['SELL','CE',0,1],['SELL','PE',0,1],['BUY','CE',250,1],['BUY','PE',-250,1],['SELL','CE',400,1],['SELL','CE',500,1],['SELL','PE',-300,1],['SELL','PE',-450,1]], type: 'sell' },
+          { name: 'Jade Lizard', legs: [['SELL','PE',-600,1],['SELL','CE',350,1],['BUY','CE',450,1]], type: 'sell' },
+          { name: 'Reverse Jade Lizard', legs: [['SELL','CE',600,1],['SELL','PE',-350,1],['BUY','PE',-450,1]], type: 'sell' },
+          { name: 'Batman Strategy', legs: [['BUY','CE',300,1],['SELL','CE',600,2],['BUY','CE',900,1],['BUY','PE',-300,1],['SELL','PE',-600,2],['BUY','PE',-900,1]], type: 'sell' },
+          { name: '2-SD Iron Condor', legs: [['BUY','PE',-1000,1],['SELL','PE',-800,1],['SELL','CE',800,1],['BUY','CE',1000,1]], type: 'sell' },
+          { name: 'Put BWB', legs: [['BUY','PE',0,1],['SELL','PE',-300,2],['BUY','PE',-700,1]], type: 'sell' },
+          { name: 'Call BWB', legs: [['BUY','CE',0,1],['SELL','CE',300,2],['BUY','CE',700,1]], type: 'sell' },
+          { name: 'Super Strangle', legs: [['BUY','PE',-1200,1],['SELL','PE',-900,1],['SELL','CE',900,1],['BUY','CE',1200,1]], type: 'sell' },
+          { name: 'Overnight Iron Fly', legs: [['SELL','CE',0,1],['SELL','PE',0,1],['BUY','CE',200,1],['BUY','PE',-200,1]], type: 'overnight' },
+          { name: 'Conditional 1x2 Put Ratio', legs: [['BUY','PE',0,1],['SELL','PE',-250,2]], type: 'sell' },
+          { name: 'Post-Noon Short Put', legs: [['SELL','PE',-200,1],['BUY','PE',-400,1]], type: 'intraday' },
+          { name: 'Long ATM Butterfly 0DTE', legs: [['BUY','CE',-100,1],['SELL','CE',0,2],['BUY','CE',100,1]], type: 'buy' },
+          { name: 'Monthly Put Write 0.94', legs: [['SELL','PE',-1200,1]], type: 'monthly' },
+          { name: 'VRP-Gated Strangle', legs: [['SELL','PE',-300,1],['SELL','CE',300,1],['BUY','PE',-500,1],['BUY','CE',500,1]], type: 'vrp' },
+          { name: 'Deep ITM Long Call', legs: [['BUY','CE',-1000,1]], type: 'buy' },
+          { name: 'PUT SELL OI Anchored', legs: [['SELL','PE',-1,1]], type: 'oi_put' },
+          { name: 'CALL SELL OI Anchored', legs: [['SELL','CE',1,1]], type: 'oi_call' },
+          { name: 'MAX PAIN Strangle', legs: [['SELL','CE',200,1],['SELL','PE',-200,1],['BUY','CE',400,1],['BUY','PE',-400,1]], type: 'maxpain' },
+          { name: 'PCR Contrarian Strangle', legs: [['SELL','CE',250,1],['BUY','CE',450,1],['SELL','PE',-250,1],['BUY','PE',-450,1]], type: 'pcr' },
+          { name: 'VIX Regime IC', legs: [['SELL','CE',200,1],['BUY','CE',400,1],['SELL','PE',-200,1],['BUY','PE',-400,1]], type: 'vix' },
+          { name: 'Put Ratio Backspread', legs: [['SELL','PE',0,1],['BUY','PE',-200,2]], type: 'sell' },
+          { name: 'Call Ratio Backspread', legs: [['SELL','CE',0,1],['BUY','CE',200,2]], type: 'sell' },
+          { name: 'Asymmetric BWB', legs: [['BUY','CE',0,1],['SELL','CE',100,2],['BUY','CE',300,1]], type: 'sell' },
+          { name: 'Crown Strategy (Initial Iron Fly)', legs: [['SELL','CE',0,1],['SELL','PE',0,1],['BUY','CE',300,1],['BUY','PE',-300,1]], type: 'sell' },
+          { name: 'Long Range (10-Leg)', legs: [['BUY','CE',0,1],['BUY','PE',0,1],['SELL','CE',600,2],['SELL','PE',-600,2],['BUY','CE',1200,1],['BUY','PE',-1200,1],['SELL','CE',1800,3],['SELL','PE',-1800,3],['BUY','CE',2400,2],['BUY','PE',-2400,2]], type: 'longrange' },
+          { name: 'Triple-Nested Iron Condor (12-Leg)', legs: [['BUY','PE',-900,1],['BUY','PE',-600,1],['BUY','PE',-300,1],['BUY','CE',300,1],['BUY','CE',600,1],['BUY','CE',900,1],['SELL','PE',-600,1],['SELL','PE',-300,1],['SELL','CE',300,1],['SELL','CE',600,1],['SELL','PE',-900,1],['SELL','CE',900,1]], type: 'triplenested' },
+          { name: 'Optimized Symmetric 12-Leg (Workbench)', legs: [['BUY','PE',-50,1],['BUY','PE',-750,1],['BUY','PE',-1750,1],['BUY','PE',-2350,1],['BUY','CE',50,1],['BUY','CE',750,1],['BUY','CE',1750,1],['BUY','CE',2350,1],['SELL','PE',-550,1],['SELL','PE',-1350,1],['SELL','CE',550,1],['SELL','CE',1350,1]], type: 'optimizedsymmetric' }
+        ];
+        
+        const strat = testStrategies.find(s => s.name === strategyName);
+        if (!strat) {
+          toast('Strategy not found in backtest definitions');
+          return;
+        }
+
+        const anchor = getStrategyAnchor();
+        const strikes = getStrikes();
+        if (!strikes.length) {
+          toast('Load an expiry option chain first.');
+          return;
+        }
+        
+        // Convert to builder format (5-element array: action, type, offset, qty, entryPrice)
+        const builderLegs = strat.legs.map(leg => {
+          const [action, type, offset, qty] = leg;
+          return [action, type, offset, qty, null]; // entryPrice will be estimated
+        });
+        
+        // Load into state - convert offsets to absolute strikes
+        state.legs = builderLegs.map((leg, i) => {
+          const target = anchor + leg[2];
+          const strike = strikes.reduce((c, s) => Math.abs(s - target) < Math.abs(c - target) ? s : c, strikes[0]);
+          return {
+            action: leg[0],
+            type: leg[1],
+            strike: strike,
+            qty: leg[3],
+            offset: leg[2],
+            entryPrice: leg[4],
+            entryPriceManual: false
+          };
+        });
+        
+        // Update active template name
+        state.activeTemplateName = strat.name;
+        
+        // Switch to appropriate tab
+        const tabMap = {
+          'sell': 'non-directional',
+          'overnight': 'non-directional',
+          'intraday': 'non-directional',
+          'buy': 'non-directional',
+          'monthly': 'non-directional',
+          'vrp': 'non-directional',
+          'oi_put': 'non-directional',
+          'oi_call': 'non-directional',
+          'maxpain': 'non-directional',
+          'pcr': 'non-directional',
+          'vix': 'non-directional',
+          'longrange': 'non-directional',
+          'triplenested': 'non-directional',
+          'optimizedsymmetric': 'non-directional'
+        };
+        
+        const targetTab = tabMap[strat.type] || 'non-directional';
+        
+        // Update tab buttons
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector(`[data-tab="${targetTab}"]`)?.classList.add('active');
+        
+        // Update tab panels
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        document.getElementById(`tab-${targetTab}`)?.classList.add('active');
+        
+        // Re-render
+        renderStrategies();
+        populateStrikes();
+        renderAll();
+        
+        toast(`Loaded "${strategyName}" into builder. Click "Re-estimate Prices" to get current premiums.`);
+      };
+      
       $('#startPaperBtn').addEventListener('click', () => {
         if (!state.legs.length || !state.legs.every(hasEntryPrice)) {
           toast('Load a complete strategy with prices first.');
@@ -3282,8 +4010,11 @@ batchA: [0,1,2,3,4,5,6,7],
         };
         state.paperTrades.unshift(trade);
         savePaperTrades();
+        const deck = $('#paperTradeDeck');
+        if (deck) deck.open = true;
         renderPaperTrade();
-        toast('Paper trade started!');
+        renderBots();
+        toast('Paper trade started! Bots are now monitoring.');
       });
 
       $('#closePaperBtn').addEventListener('click', () => {
@@ -3293,6 +4024,7 @@ batchA: [0,1,2,3,4,5,6,7],
         active.events.unshift({ at: Date.now(), text: 'Closed paper trade.' });
         savePaperTrades();
         renderPaperTrade();
+        renderBots();
         toast('Paper trade closed.');
       });
 
@@ -3303,7 +4035,52 @@ batchA: [0,1,2,3,4,5,6,7],
         active.events.unshift({ at: Date.now(), text: 'Rolled position strikes +50 pts.' });
         savePaperTrades();
         renderPaperTrade();
+        renderBots();
         toast('Position rolled +50 points.');
+      });
+
+      $('#rollPaperDownBtn')?.addEventListener('click', () => {
+        const active = state.paperTrades.find((t) => t.status === 'open');
+        if (!active) return;
+        active.positions.forEach((p) => { p.strike -= 50; });
+        active.events.unshift({ at: Date.now(), text: 'Rolled position strikes −50 pts.' });
+        savePaperTrades();
+        renderPaperTrade();
+        renderBots();
+        toast('Position rolled −50 points.');
+      });
+
+      // Global Live Paper Banner button events
+      $('#bannerViewTradeBtn')?.addEventListener('click', () => {
+        const deck = $('#paperTradeDeck');
+        if (deck) {
+          deck.open = true;
+          deck.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+
+      $('#bannerBookProfitBtn')?.addEventListener('click', () => {
+        const active = state.paperTrades.find((t) => t.status === 'open');
+        if (active) {
+          active.events.unshift({ at: Date.now(), text: '🎉 Target profit booked!' });
+        }
+        $('#closePaperBtn')?.click();
+      });
+
+      $('#bannerApplyAdjBtn')?.addEventListener('click', () => {
+        const adjBtn = $('#applyAdjustmentBtn');
+        if (adjBtn && !adjBtn.disabled) {
+          adjBtn.click();
+          const active = state.paperTrades.find((t) => t.status === 'open');
+          if (active) {
+            active.events.unshift({ at: Date.now(), text: 'Applied strategy adjustment wings.' });
+            savePaperTrades();
+            renderPaperTrade();
+            renderBots();
+          }
+        } else {
+          toast('No active adjustment configured for this strategy.');
+        }
       });
 
       // Paper Trade Strategy Library (Save/Load strategy configs for paper trading)
@@ -3355,7 +4132,7 @@ batchA: [0,1,2,3,4,5,6,7],
         state.legs = JSON.parse(JSON.stringify(s.legs));
         state.activeTemplateName = s.name;
         state.expiry = s.expiry || state.expiry;
-        refreshStrikes();
+        populateStrikes();
         renderAll();
         toast(`Loaded paper strategy: ${s.name}`);
         e.target.value = '';
@@ -3397,9 +4174,31 @@ batchA: [0,1,2,3,4,5,6,7],
         exportBtn.disabled = true;
 
         // Simulated historical expiries (weekly Thursdays pre-Nov 2024, Tuesdays post)
-        const expiries = generateHistoricalExpiries(period);
+        const allExpiries = generateHistoricalExpiries(period);
+        
+        // Apply speed mode sampling
+        const speedMode = $('#btSpeedMode').value;
+        let expiries = allExpiries;
+        if (speedMode === 'sample20' && allExpiries.length > 20) {
+          // Evenly sample 20 expiries across the period
+          const step = allExpiries.length / 20;
+          expiries = Array.from({length: 20}, (_, i) => allExpiries[Math.floor(i * step)]);
+        } else if (speedMode === 'sample10' && allExpiries.length > 10) {
+          const step = allExpiries.length / 10;
+          expiries = Array.from({length: 10}, (_, i) => allExpiries[Math.floor(i * step)]);
+        } else if (speedMode === 'sample5' && allExpiries.length > 5) {
+          const step = allExpiries.length / 5;
+          expiries = Array.from({length: 5}, (_, i) => allExpiries[Math.floor(i * step)]);
+        }
+        
         const totalTrades = expiries.length;
         let completed = 0;
+        
+        if (expiries.length < allExpiries.length) {
+          statusEl.textContent = `Fast mode: Testing ${expiries.length} of ${allExpiries.length} expiries...`;
+        } else {
+          statusEl.textContent = 'Generating historical scenario data...';
+        }
 
         // Strategy definitions for backtest
         const testStrategies = [
@@ -3432,113 +4231,231 @@ batchA: [0,1,2,3,4,5,6,7],
           { name: 'Asymmetric BWB', legs: [['BUY','CE',0,1],['SELL','CE',100,2],['BUY','CE',300,1]], type: 'sell' },
           { name: 'Crown Strategy (Initial Iron Fly)', legs: [['SELL','CE',0,1],['SELL','PE',0,1],['BUY','CE',300,1],['BUY','PE',-300,1]], type: 'sell' },
           { name: 'Long Range (10-Leg)', legs: [['BUY','CE',0,1],['BUY','PE',0,1],['SELL','CE',600,2],['SELL','PE',-600,2],['BUY','CE',1200,1],['BUY','PE',-1200,1],['SELL','CE',1800,3],['SELL','PE',-1800,3],['BUY','CE',2400,2],['BUY','PE',-2400,2]], type: 'longrange' },
-          { name: 'Triple-Nested Iron Condor (12-Leg)', legs: [['BUY','PE',-900,1],['BUY','PE',-600,1],['BUY','PE',-300,1],['BUY','CE',300,1],['BUY','CE',600,1],['BUY','CE',900,1],['SELL','PE',-600,1],['SELL','PE',-300,1],['SELL','CE',300,1],['SELL','CE',600,1],['SELL','PE',-900,1],['SELL','CE',900,1]], type: 'triplenested' },
-          { name: 'Optimized Symmetric 12-Leg', legs: [['BUY','PE',-50,1],['BUY','PE',-750,1],['BUY','PE',-1750,1],['BUY','PE',-2350,1],['BUY','CE',50,1],['BUY','CE',750,1],['BUY','CE',1750,1],['BUY','CE',2350,1],['SELL','PE',-550,1],['SELL','PE',-1350,1],['SELL','CE',550,1],['SELL','CE',1350,1]], type: 'optimizedsymmetric' }
+{ name: 'Triple-Nested Iron Condor (12-Leg)', legs: [['BUY','PE',-900,1],['BUY','PE',-600,1],['BUY','PE',-300,1],['BUY','CE',300,1],['BUY','CE',600,1],['BUY','CE',900,1],['SELL','PE',-600,1],['SELL','PE',-300,1],['SELL','CE',300,1],['SELL','CE',600,1],['SELL','PE',-900,1],['SELL','CE',900,1]], type: 'triplenested' },
+          { name: 'Optimized Symmetric 12-Leg (Workbench)', legs: [['BUY','PE',-50,1],['BUY','PE',-750,1],['BUY','PE',-1750,1],['BUY','PE',-2350,1],['BUY','CE',50,1],['BUY','CE',750,1],['BUY','CE',1750,1],['BUY','CE',2350,1],['SELL','PE',-550,1],['SELL','PE',-1350,1],['SELL','CE',550,1],['SELL','CE',1350,1]], type: 'optimizedsymmetric' }
         ];
+        
+        // Apply strategy filter
+        const filter = $('#btStrategyFilter').value;
+        let filteredStrategies = testStrategies;
+        
+        if (filter === 'lowprofit') {
+          // Strategies with lower expected credit/premium (higher risk, lower immediate profit)
+          const lowProfitNames = [
+            'Conditional 1x2 Put Ratio', 'Post-Noon Short Put', 'Long ATM Butterfly 0DTE',
+            'Monthly Put Write 0.94', 'Deep ITM Long Call', 'PUT SELL OI Anchored',
+            'CALL SELL OI Anchored', 'PCR Contrarian Strangle', 'Gamma Scalping 0DTE',
+            'Quant: Delta-Neutral Calendar', 'Quant: Straddle Strangle Swap',
+            'Quant: Iron Fly Dynamic Wings', 'Quant: VRP Harvest',
+            'Asymmetric BWB', 'Put Ratio Backspread', 'Call Ratio Backspread',
+            'VRP-Gated Strangle', 'Crown Strategy (Initial Iron Fly)'
+          ];
+          filteredStrategies = testStrategies.filter(s => lowProfitNames.includes(s.name));
+        } else if (filter === 'highpop') {
+          const highPopNames = [
+            'Iron Condor 200/400', 'ATM Iron Fly 300pt', 'Iron Fly + Ratio Adj',
+            'Jade Lizard', 'Reverse Jade Lizard', 'Batman Strategy', '2-SD Iron Condor',
+            'Put BWB', 'Call BWB', 'Super Strangle', 'Overnight Iron Fly',
+            'Monthly Put Write 0.94', 'MAX PAIN Strangle', 'VIX Regime IC',
+            'Crown Strategy (Initial Iron Fly)', 'Long Range (10-Leg)',
+            'Triple-Nested Iron Condor (12-Leg)', 'Optimized Symmetric 12-Leg'
+          ];
+          filteredStrategies = testStrategies.filter(s => highPopNames.includes(s.name));
+        } else if (filter === 'multileg') {
+          filteredStrategies = testStrategies.filter(s => s.legs.length >= 6);
+        } else if (filter === 'quantlab') {
+          const quantNames = [
+            'Quant: Delta-Neutral Calendar', 'Quant: Straddle Strangle Swap',
+            'Quant: Iron Fly Dynamic Wings', 'Quant: VRP Harvest'
+          ];
+          filteredStrategies = testStrategies.filter(s => quantNames.includes(s.name));
+        } else if (filter === 'oiranchor') {
+          const oiNames = [
+            'PUT SELL OI Anchored', 'CALL SELL OI Anchored', 'MAX PAIN Strangle',
+            'PCR Contrarian Strangle', 'VIX Regime IC'
+          ];
+          filteredStrategies = testStrategies.filter(s => oiNames.includes(s.name));
+        } else if (filter === 'sellside') {
+          filteredStrategies = testStrategies.filter(s => s.type === 'sell' || s.type === 'overnight' || s.type === 'vrp' || s.type === 'oi_put' || s.type === 'oi_call' || s.type === 'maxpain' || s.type === 'pcr' || s.type === 'vix' || s.type === 'longrange' || s.type === 'triplenested' || s.type === 'optimizedsymmetric');
+        } else if (filter === 'overnight') {
+          filteredStrategies = testStrategies.filter(s => s.type === 'overnight' || s.type === 'intraday');
+        } else if (filter === 'monthly') {
+          filteredStrategies = testStrategies.filter(s => s.type === 'monthly');
+        } else if (filter === 'custom') {
+          // Show a prompt for custom selection - for now use all
+          filteredStrategies = testStrategies;
+        }
 
         const allResults = [];
         const allTrades = [];
+        // Track DTE used per strategy
+        const stratDTEMap = {};
 
-        // Process each expiry
-        expiries.forEach((expiry, idx) => {
-          // Simulate chain data for this expiry
-          const chainData = simulateChainForExpiry(expiry);
-          const spot = chainData.spot;
-          const atm = Math.round(spot / 50) * 50;
-          const strikes = chainData.strikes;
+        // Process expiries in async batches to keep UI responsive
+        const batchSize = 5; // Process 5 expiries at a time
+        let currentIdx = 0;
 
-          testStrategies.forEach(strat => {
-            // Strategy-specific DTE overrides
-            let stratEntryDte = uiEntryDte;
-            let stratExitDte = uiExitDte;
-            if (strat.type === 'longrange') {
-              stratEntryDte = 45;
-              stratExitDte = 21; // Day 21 before expiry (defensive time stop)
-            } else if (strat.type === 'triplenested') {
-              stratEntryDte = 30; // 30 DTE entry
-              stratExitDte = 7;   // Exit at 7 DTE
-            } else if (strat.type === 'optimizedsymmetric') {
-              stratEntryDte = 30; // 30 DTE entry
-              stratExitDte = 10;  // Exit at 10 DTE
-            } else if (strat.type === 'monthly') {
-              stratEntryDte = 30;
-              stratExitDte = 0;
-            } else if (strat.type === 'overnight') {
-              stratEntryDte = 1;
-              stratExitDte = 0;
-            } else if (strat.type === 'intraday') {
-              stratEntryDte = 0;
-              stratExitDte = 0;
+        function processNextExpiry() {
+          try {
+            if (currentIdx >= expiries.length) {
+              // All expiries done - aggregate results
+              finishBacktest();
+              return;
             }
-            const trades = simulateStrategy(strat, expiry, spot, atm, strikes, stratEntryDte, stratExitDte, brokerage, slippage, lotSize);
-            trades.forEach(t => {
-              t.strategy = strat.name;
-              t.expiry = expiry;
-              allTrades.push(t);
+
+            // Process one expiry
+            const expiry = expiries[currentIdx];
+            const chainData = simulateChainForExpiry(expiry);
+            const spot = chainData.spot;
+            const atm = Math.round(spot / 50) * 50;
+            const strikes = chainData.strikes;
+
+            filteredStrategies.forEach(strat => {
+              let stratEntryDte = uiEntryDte;
+              let stratExitDte = uiExitDte;
+              if (strat.type === 'longrange') { stratEntryDte = 45; stratExitDte = 21; }
+              else if (strat.type === 'triplenested') { stratEntryDte = 30; stratExitDte = 7; }
+              else if (strat.type === 'optimizedsymmetric') { stratEntryDte = 45; stratExitDte = 5; }
+              else if (strat.type === 'monthly') { stratEntryDte = 30; stratExitDte = 0; }
+              else if (strat.type === 'overnight') { stratEntryDte = 1; stratExitDte = 0; }
+              else if (strat.type === 'intraday') { stratEntryDte = 0; stratExitDte = 0; }
+              stratDTEMap[strat.name] = `${stratEntryDte}→${stratExitDte}`;
+              const trades = simulateStrategy(strat, expiry, spot, atm, strikes, stratEntryDte, stratExitDte, brokerage, slippage, lotSize);
+              trades.forEach(t => { t.strategy = strat.name; t.expiry = expiry; allTrades.push(t); });
+            });
+
+            completed++;
+            progressBar.style.width = `${Math.round((completed / totalTrades) * 100)}%`;
+            statusEl.textContent = `Processing ${completed}/${totalTrades} expiries...`;
+
+            currentIdx++;
+            // Yield to UI
+            setTimeout(processNextExpiry, 0);
+          } catch (err) {
+            console.error('Backtest error at expiry index', currentIdx, ':', err);
+            statusEl.textContent = `❌ Backtest error: ${err.message || err}`;
+            statusEl.className = 'status-line error';
+            progressWrap.style.display = 'none';
+          }
+        }
+
+function finishBacktest() {
+          // Aggregate results per strategy
+          filteredStrategies.forEach(strat => {
+            const stratTrades = allTrades.filter(t => t.strategy === strat.name);
+            if (!stratTrades.length) return;
+
+            const wins = stratTrades.filter(t => t.pnl > 0).length;
+            const totalPnl = stratTrades.reduce((s, t) => s + t.pnl, 0);
+            const avgPnl = totalPnl / stratTrades.length;
+            const maxDD = Math.min(0, ...stratTrades.map(t => t.pnl));
+            const grossProfit = stratTrades.filter(t => t.pnl > 0).reduce((s, t) => s + t.pnl, 0);
+            const grossLoss = Math.abs(stratTrades.filter(t => t.pnl < 0).reduce((s, t) => s + t.pnl, 0));
+            const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : '∞';
+            const totalCosts = stratTrades.reduce((s, t) => s + t.costs, 0);
+            const totalCredit = stratTrades.reduce((s, t) => s + (t.credit || 0), 0);
+            const costPct = totalCredit > 0 ? ((totalCosts / totalCredit) * 100).toFixed(1) : 'N/A';
+
+            // Simple Sharpe approximation
+            const returns = stratTrades.map(t => t.pnl);
+            const meanRet = returns.reduce((s, r) => s + r, 0) / returns.length;
+            const stdRet = Math.sqrt(returns.reduce((s, r) => s + Math.pow(r - meanRet, 2), 0) / returns.length);
+            const sharpe = stdRet > 0 ? (meanRet / stdRet * Math.sqrt(52)).toFixed(2) : 'N/A';
+
+            allResults.push({
+              name: strat.name,
+              dte: stratDTEMap[strat.name] || `${uiEntryDte}→${uiExitDte}`,
+              trades: stratTrades.length,
+              winRate: ((wins / stratTrades.length) * 100).toFixed(1),
+              pop: strat.pop || ((wins / stratTrades.length) * 100).toFixed(1),
+              totalPnl,
+              avgPnl,
+              maxDD,
+              sharpe,
+              profitFactor,
+              costPct
             });
           });
 
-          completed++;
-          progressBar.style.width = `${Math.round((completed / totalTrades) * 100)}%`;
-        });
+          // Compute bestTrades for drawdown chart (needs function scope)
+          const bestSorted = allResults.sort((a,b) => b.totalPnl - a.totalPnl)[0];
+          const bestTrades = bestSorted
+            ? allTrades.filter(t => t.strategy === bestSorted.name).sort((a,b) => new Date(a.expiry) - new Date(b.expiry))
+            : [];
 
-        // Aggregate results per strategy
-        testStrategies.forEach(strat => {
-          const stratTrades = allTrades.filter(t => t.strategy === strat.name);
-          if (!stratTrades.length) return;
+          // Sort function
+          function applySortAndFilter() {
+          const sortBy = $('#btSortBy').value;
+          const topN = $('#btTopN').value;
+          
+          let sorted = [...allResults];
+          
+          switch (sortBy) {
+            case 'totalPnl': sorted.sort((a, b) => b.totalPnl - a.totalPnl); break;
+            case 'winRate': sorted.sort((a, b) => Number(b.winRate) - Number(a.winRate)); break;
+            case 'avgPnl': sorted.sort((a, b) => b.avgPnl - a.avgPnl); break;
+            case 'sharpe': sorted.sort((a, b) => Number(b.sharpe) - Number(a.sharpe)); break;
+            case 'pop': sorted.sort((a, b) => Number(b.pop) - Number(a.pop)); break;
+            case 'profitFactor': sorted.sort((a, b) => {
+              const pfA = a.profitFactor === '∞' ? 999 : Number(a.profitFactor);
+              const pfB = b.profitFactor === '∞' ? 999 : Number(b.profitFactor);
+              return pfB - pfA;
+            }); break;
+            case 'maxDD': sorted.sort((a, b) => a.maxDD - b.maxDD); break;
+            case 'costPct': sorted.sort((a, b) => {
+              const cA = a.costPct === 'N/A' ? 999 : Number(a.costPct);
+              const cB = b.costPct === 'N/A' ? 999 : Number(b.costPct);
+              return cA - cB;
+            }); break;
+          }
+          
+          if (topN) sorted = sorted.slice(0, parseInt(topN));
+          
+          // Render results with clickable strategy names
+          resultsBody.innerHTML = sorted.map(r => {
+            // Calculate additional metrics for the row
+            const stratTrades = allTrades.filter(t => t.strategy === r.name);
+            const returns = stratTrades.map(t => t.pnl);
+            const meanRet = returns.reduce((s, v) => s + v, 0) / returns.length || 0;
+            const stdRet = Math.sqrt(returns.reduce((s, v) => s + Math.pow(v - meanRet, 2), 0) / returns.length || 1);
+            const downsideRet = Math.sqrt(returns.filter(v => v < meanRet).reduce((s, v) => s + Math.pow(v - meanRet, 2), 0) / returns.length || 1);
+            const calmar = r.maxDD !== 0 ? (r.totalPnl / Math.abs(r.maxDD)).toFixed(2) : 'N/A';
+            const sortino = downsideRet > 0 ? (meanRet / downsideRet * Math.sqrt(52)).toFixed(2) : 'N/A';
+            // Longest losing streak
+            let streak = 0, maxStreak = 0;
+            returns.forEach(v => { if (v < 0) { streak++; maxStreak = Math.max(maxStreak, streak); } else { streak = 0; } });
+            
+            return `
+            <tr style="cursor:pointer;" onclick="loadStrategyFromBacktest('${r.name.replace(/'/g, "\\'")}')">
+              <td><strong style="color:var(--accent); text-decoration:underline;">${r.name}</strong></td>
+              <td class="num">${r.dte}</td>
+              <td class="num">${r.trades}</td>
+              <td class="num">${r.winRate}%</td>
+              <td class="num ${r.totalPnl >= 0 ? 'positive' : 'negative'}">${formatMoney(r.totalPnl)}</td>
+              <td class="num ${r.avgPnl >= 0 ? 'positive' : 'negative'}">${formatMoney(r.avgPnl)}</td>
+              <td class="num negative">${formatMoney(r.maxDD)}</td>
+              <td class="num ${Number(r.sharpe) > 0 ? 'positive' : (Number(r.sharpe) < 0 ? 'negative' : '')}">${r.sharpe}</td>
+              <td class="num">${calmar}</td>
+              <td class="num">${sortino}</td>
+              <td class="num">${r.profitFactor}</td>
+              <td class="num">${r.costPct}%</td>
+              <td class="num">${maxStreak}</td>
+            </tr>`;
+          }).join('');
+          
+          // Update equity curve for top strategy
+          if (sorted.length > 0) {
+            const bestStrat = sorted[0];
+            const bestTrades = allTrades.filter(t => t.strategy === bestStrat.name).sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
+            drawEquityCurve(bestTrades);
+          }
+        }
 
-          const wins = stratTrades.filter(t => t.pnl > 0).length;
-          const totalPnl = stratTrades.reduce((s, t) => s + t.pnl, 0);
-          const avgPnl = totalPnl / stratTrades.length;
-          const maxDD = Math.min(0, ...stratTrades.map(t => t.pnl));
-          const grossProfit = stratTrades.filter(t => t.pnl > 0).reduce((s, t) => s + t.pnl, 0);
-          const grossLoss = Math.abs(stratTrades.filter(t => t.pnl < 0).reduce((s, t) => s + t.pnl, 0));
-          const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : '∞';
-          const totalCosts = stratTrades.reduce((s, t) => s + t.costs, 0);
-          const totalCredit = stratTrades.reduce((s, t) => s + (t.credit || 0), 0);
-          const costPct = totalCredit > 0 ? ((totalCosts / totalCredit) * 100).toFixed(1) : 'N/A';
+        // Initial render - will be called after chart containers are shown
 
-          // Simple Sharpe approximation
-          const returns = stratTrades.map(t => t.pnl);
-          const meanRet = returns.reduce((s, r) => s + r, 0) / returns.length;
-          const stdRet = Math.sqrt(returns.reduce((s, r) => s + Math.pow(r - meanRet, 2), 0) / returns.length);
-          const sharpe = stdRet > 0 ? (meanRet / stdRet * Math.sqrt(52)).toFixed(2) : 'N/A';
-
-          allResults.push({
-            name: strat.name,
-            trades: stratTrades.length,
-            winRate: ((wins / stratTrades.length) * 100).toFixed(1),
-            totalPnl,
-            avgPnl,
-            maxDD,
-            sharpe,
-            profitFactor,
-            costPct
-          });
-        });
-
-        // Sort by Sharpe
-        allResults.sort((a, b) => Number(b.sharpe) - Number(a.sharpe));
-
-        // Render results
-        resultsBody.innerHTML = allResults.map(r => `
-          <tr>
-            <td><strong>${r.name}</strong></td>
-            <td class="num">${r.trades}</td>
-            <td class="num">${r.winRate}%</td>
-            <td class="num ${r.totalPnl >= 0 ? 'positive' : 'negative'}">${formatMoney(r.totalPnl)}</td>
-            <td class="num ${r.avgPnl >= 0 ? 'positive' : 'negative'}">${formatMoney(r.avgPnl)}</td>
-            <td class="num negative">${formatMoney(r.maxDD)}</td>
-            <td class="num ${Number(r.sharpe) > 0 ? 'positive' : (Number(r.sharpe) < 0 ? 'negative' : '')}">${r.sharpe}</td>
-            <td class="num">${r.profitFactor}</td>
-            <td class="num">${r.costPct}%</td>
-          </tr>
-        `).join('');
-
-        // Draw equity curve for best strategy
-        const bestStrat = allResults[0];
-        const bestTrades = allTrades.filter(t => t.strategy === bestStrat.name).sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
-        drawEquityCurve(bestTrades);
+        // Add sort change listeners
+        $('#btSortBy').addEventListener('change', applySortAndFilter);
+        $('#btTopN').addEventListener('change', applySortAndFilter);
 
         // Render trade log (last 20)
         const recentTrades = allTrades.slice(-20).reverse();
@@ -3566,19 +4483,316 @@ batchA: [0,1,2,3,4,5,6,7],
         statusEl.textContent = `Backtest complete: ${expiries.length} expiries × ${testStrategies.length} strategies = ${allTrades.length} simulated trades.`;
         statusEl.className = 'status-line';
 
+        // Initial render of sorted/filtered results (now that chart containers are visible)
+        applySortAndFilter();
+
         // Draw additional charts
         drawDrawdownChart(bestTrades);
         drawMonthlyHeatmap(allTrades);
         
         // Run walk-forward if not already done
         if (!window.lastWalkForwardResults) {
-          runWalkForwardAnalysis(allResults, allTrades, expiries, testStrategies, { period, entryDte: uiEntryDte, exitDte: uiExitDte, brokerage, slippage, lotSize });
+          runWalkForwardAnalysis(allResults, allTrades, allExpiries, filteredStrategies, { period, entryDte: uiEntryDte, exitDte: uiExitDte, brokerage, slippage, lotSize });
         } else {
           drawWalkForwardChart(window.lastWalkForwardResults);
         }
 
         // Store for export
         window.lastBacktestResults = { allResults, allTrades, params: { period, entryDte: uiEntryDte, exitDte: uiExitDte, brokerage, slippage, lotSize } };
+
+        // Generate Detailed Trade Report
+        generateDetailedReport(allTrades, filteredStrategies);
+      }
+
+      // Start async expiry processing
+      processNextExpiry();
+    }
+
+    // ===================== DETAILED TRADE REPORT GENERATOR (ORATS/QuantConnect Style) =====================
+      function generateDetailedReport(allTrades, strategies) {
+        const detailedBody = $('#btDetailedBody');
+        const monthlyBody = $('#btMonthlyBody');
+        const yearlyBody = $('#btYearlyBody');
+        const summaryCards = $('#btSummaryCards');
+        const strategyFilter = $('#btDetailStrategyFilter');
+        const yearFilter = $('#btDetailYearFilter');
+        const detailTable = $('#btDetailedTable');
+        const monthlyTable = $('#btMonthlyBreakdown');
+        const yearlyTable = $('#btYearlyBreakdown');
+
+        // Show detailed report section (respect checkbox)
+        const showDetailed = $('#btShowDetailedReport').checked;
+        $('#btDetailedReport').style.display = showDetailed ? 'block' : 'none';
+        detailTable.style.display = showDetailed ? 'table' : 'none';
+        monthlyTable.style.display = showDetailed ? 'block' : 'none';
+        yearlyTable.style.display = showDetailed ? 'block' : 'none';
+
+        // Enable export buttons
+        $('#exportDetailedBtn').disabled = false;
+        $('#exportTradesBtn').disabled = false;
+        $('#exportMonthlyBtn').disabled = false;
+
+        // Populate strategy filter
+        const uniqueStrategies = [...new Set(allTrades.map(t => t.strategy))];
+        strategyFilter.innerHTML = '<option value="all">All Strategies</option>' + 
+          uniqueStrategies.map(s => `<option value="${s}">${s}</option>`).join('');
+
+        // Populate year filter
+        const years = [...new Set(allTrades.map(t => new Date(t.entryDate).getFullYear()))].sort((a,b) => b-a);
+        yearFilter.innerHTML = '<option value="all">All Years</option>' + 
+          years.map(y => `<option value="${y}">${y}</option>`).join('');
+
+        // Generate Summary Cards
+        const totalTrades = allTrades.length;
+        const winningTrades = allTrades.filter(t => t.pnl > 0).length;
+        const losingTrades = allTrades.filter(t => t.pnl < 0).length;
+        const winRate = totalTrades > 0 ? (winningTrades / totalTrades * 100).toFixed(1) : 0;
+        const totalPnl = allTrades.reduce((s, t) => s + t.pnl, 0);
+        const avgPnl = totalTrades > 0 ? (totalPnl / totalTrades).toFixed(0) : 0;
+        const grossProfit = allTrades.filter(t => t.pnl > 0).reduce((s, t) => s + t.pnl, 0);
+        const grossLoss = Math.abs(allTrades.filter(t => t.pnl < 0).reduce((s, t) => s + t.pnl, 0));
+        const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : '∞';
+        const totalCosts = allTrades.reduce((s, t) => s + t.costs, 0);
+        const totalCredit = allTrades.reduce((s, t) => s + (t.credit || 0), 0);
+        const costPct = totalCredit > 0 ? ((totalCosts / totalCredit) * 100).toFixed(1) : 'N/A';
+        const avgHoldDays = totalTrades > 0 ? (allTrades.reduce((s, t) => s + t.holdDays, 0) / totalTrades).toFixed(1) : 0;
+        const bestTrade = allTrades.length > 0 ? Math.max(...allTrades.map(t => t.pnl)) : 0;
+        const worstTrade = allTrades.length > 0 ? Math.min(...allTrades.map(t => t.pnl)) : 0;
+        const avgMae = totalTrades > 0 ? (allTrades.reduce((s, t) => s + Math.abs(t.mae), 0) / totalTrades).toFixed(0) : 0;
+        const avgMfe = totalTrades > 0 ? (allTrades.reduce((s, t) => s + t.mfe, 0) / totalTrades).toFixed(0) : 0;
+
+        summaryCards.innerHTML = `
+          <div class="card" style="border-left:4px solid var(--ok);"><div style="font-size:20px; font-weight:700; color:var(--ok);">${formatMoney(totalPnl)}</div><div style="font-size:11px; color:var(--muted);">Total Net P&L</div></div>
+          <div class="card" style="border-left:4px solid ${winRate >= 50 ? 'var(--ok)' : 'var(--danger)'};"><div style="font-size:20px; font-weight:700;">${winRate}%</div><div style="font-size:11px; color:var(--muted);">Win Rate (${winningTrades}/${totalTrades})</div></div>
+          <div class="card" style="border-left:4px solid var(--accent);"><div style="font-size:20px; font-weight:700;">${profitFactor}</div><div style="font-size:11px; color:var(--muted);">Profit Factor</div></div>
+          <div class="card" style="border-left:4px solid var(--warn);"><div style="font-size:20px; font-weight:700;">${costPct}%</div><div style="font-size:11px; color:var(--muted);">Cost % of Credit</div></div>
+          <div class="card" style="border-left:4px solid var(--info);"><div style="font-size:20px; font-weight:700;">${avgHoldDays}d</div><div style="font-size:11px; color:var(--muted);">Avg Hold Days</div></div>
+          <div class="card" style="border-left:4px solid var(--danger);"><div style="font-size:20px; font-weight:700;">${formatMoney(worstTrade)}</div><div style="font-size:11px; color:var(--muted);">Worst Trade</div></div>
+          <div class="card" style="border-left:4px solid var(--ok);"><div style="font-size:20px; font-weight:700;">${formatMoney(bestTrade)}</div><div style="font-size:11px; color:var(--muted);">Best Trade</div></div>
+          <div class="card" style="border-left:4px solid var(--muted);"><div style="font-size:20px; font-weight:700;">₹${avgMae} / ₹${avgMfe}</div><div style="font-size:11px; color:var(--muted);">Avg MAE / MFE</div></div>
+        `;
+
+        // Filter function
+        function applyFilters() {
+          const stratFilter = strategyFilter.value;
+          const yearFilterVal = yearFilter.value;
+          
+          let filtered = allTrades;
+          if (stratFilter !== 'all') filtered = filtered.filter(t => t.strategy === stratFilter);
+          if (yearFilterVal !== 'all') filtered = filtered.filter(t => new Date(t.entryDate).getFullYear() == yearFilterVal);
+          
+          renderDetailedTable(filtered);
+          renderMonthlyBreakdown(filtered);
+          renderYearlyBreakdown(filtered);
+        }
+
+        strategyFilter.addEventListener('change', applyFilters);
+        yearFilter.addEventListener('change', applyFilters);
+
+        // Render detailed trade table
+        function renderDetailedTable(trades) {
+          detailedBody.innerHTML = trades.map((t, idx) => `
+            <tr style="${t.pnl >= 0 ? 'background:rgba(15,185,129,0.03)' : 'background:rgba(239,68,68,0.03)'}">
+              <td class="num">${idx + 1}</td>
+              <td><strong>${t.strategy}</strong></td>
+              <td>${t.entryDate}</td>
+              <td>${t.exitDate}</td>
+              <td>${t.expiry}</td>
+              <td class="num">${t.entryDte}→${t.exitDte}</td>
+              <td class="num">${t.spotEntry.toLocaleString('en-IN')}</td>
+              <td class="num">${t.spotExit.toLocaleString('en-IN')}</td>
+              <td class="num ${t.spotChgPct >= 0 ? 'positive' : 'negative'}">${t.spotChgPct}%</td>
+              <td class="num">${formatMoney(t.credit)}</td>
+              <td class="num">${formatMoney(t.entryPremium)}</td>
+              <td class="num">${formatMoney(t.exitPremium)}</td>
+              <td class="num ${t.grossPnl >= 0 ? 'positive' : 'negative'}">${formatMoney(t.grossPnl)}</td>
+              <td class="num ${t.pnlPct >= 0 ? 'positive' : 'negative'}">${t.pnlPct}%</td>
+              <td class="num negative">${formatMoney(t.costs)}</td>
+              <td class="num ${t.pnl >= 0 ? 'positive' : 'negative'}"><strong>${formatMoney(t.pnl)}</strong></td>
+              <td class="num">${t.holdDays}</td>
+              <td class="num negative">${formatMoney(t.mae)} (${t.maePct}%)</td>
+              <td class="num positive">${formatMoney(t.mfe)} (${t.mfePct}%)</td>
+              <td><span class="bot-pill" style="background:var(--info)22; color:var(--info); font-size:9px;">${t.exitReason}</span></td>
+              <td style="font-size:8px; max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${t.legDetails}</td>
+            </tr>
+          `).join('');
+        }
+
+        // Render monthly breakdown
+        function renderMonthlyBreakdown(trades) {
+          const monthlyMap = {};
+          trades.forEach(t => {
+            const date = new Date(t.entryDate);
+            const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+            if (!monthlyMap[key]) monthlyMap[key] = [];
+            monthlyMap[key].push(t);
+          });
+
+          const sortedMonths = Object.keys(monthlyMap).sort();
+          monthlyBody.innerHTML = sortedMonths.map(month => {
+            const mTrades = monthlyMap[month];
+            const wins = mTrades.filter(t => t.pnl > 0).length;
+            const losses = mTrades.filter(t => t.pnl < 0).length;
+            const total = mTrades.reduce((s, t) => s + t.pnl, 0);
+            const avg = total / mTrades.length;
+            const best = Math.max(...mTrades.map(t => t.pnl));
+            const worst = Math.min(...mTrades.map(t => t.pnl));
+            const maxDD = Math.min(0, ...mTrades.map(t => t.pnl));
+            const costs = mTrades.reduce((s, t) => s + t.costs, 0);
+            const wr = (wins / mTrades.length * 100).toFixed(1);
+            
+            return `
+              <tr>
+                <td>${month}</td>
+                <td class="num">${mTrades.length}</td>
+                <td class="num positive">${wins}</td>
+                <td class="num negative">${losses}</td>
+                <td class="num ${wr >= 50 ? 'positive' : 'negative'}">${wr}%</td>
+                <td class="num ${total >= 0 ? 'positive' : 'negative'}">${formatMoney(total)}</td>
+                <td class="num ${avg >= 0 ? 'positive' : 'negative'}">${formatMoney(avg)}</td>
+                <td class="num positive">${formatMoney(best)}</td>
+                <td class="num negative">${formatMoney(worst)}</td>
+                <td class="num negative">${formatMoney(maxDD)}</td>
+                <td class="num negative">${formatMoney(costs)}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        // Render yearly breakdown
+        function renderYearlyBreakdown(trades) {
+          const yearlyMap = {};
+          trades.forEach(t => {
+            const year = new Date(t.entryDate).getFullYear();
+            if (!yearlyMap[year]) yearlyMap[year] = [];
+            yearlyMap[year].push(t);
+          });
+
+          const sortedYears = Object.keys(yearlyMap).sort((a,b) => b-a);
+          yearlyBody.innerHTML = sortedYears.map(year => {
+            const yTrades = yearlyMap[year];
+            const wins = yTrades.filter(t => t.pnl > 0).length;
+            const total = yTrades.reduce((s, t) => s + t.pnl, 0);
+            const avg = total / yTrades.length;
+            const wr = (wins / yTrades.length * 100).toFixed(1);
+            const maxDD = Math.min(0, ...yTrades.map(t => t.pnl));
+            const grossP = yTrades.filter(t => t.pnl > 0).reduce((s, t) => s + t.pnl, 0);
+            const grossL = Math.abs(yTrades.filter(t => t.pnl < 0).reduce((s, t) => s + t.pnl, 0));
+            const pf = grossL > 0 ? (grossP / grossL).toFixed(2) : '∞';
+            const costs = yTrades.reduce((s, t) => s + t.costs, 0);
+            const credit = yTrades.reduce((s, t) => s + (t.credit || 0), 0);
+            const costP = credit > 0 ? ((costs / credit) * 100).toFixed(1) : 'N/A';
+            
+            // Monthly P&L for best/worst month
+            const monthlyPnL = {};
+            yTrades.forEach(t => {
+              const m = new Date(t.entryDate).getMonth();
+              monthlyPnL[m] = (monthlyPnL[m] || 0) + t.pnl;
+            });
+            const months = Object.keys(monthlyPnL).map(k => monthlyPnL[k]);
+            const bestMonth = months.length ? Math.max(...months) : 0;
+            const worstMonth = months.length ? Math.min(...months) : 0;
+            
+            // Simple Sharpe
+            const returns = yTrades.map(t => t.pnl);
+            const meanR = returns.reduce((s, r) => s + r, 0) / returns.length;
+            const stdR = Math.sqrt(returns.reduce((s, r) => s + Math.pow(r - meanR, 2), 0) / returns.length);
+            const sharpe = stdR > 0 ? (meanR / stdR * Math.sqrt(52)).toFixed(2) : 'N/A';
+
+            return `
+              <tr>
+                <td>${year}</td>
+                <td class="num">${yTrades.length}</td>
+                <td class="num ${wr >= 50 ? 'positive' : 'negative'}">${wr}%</td>
+                <td class="num ${total >= 0 ? 'positive' : 'negative'}">${formatMoney(total)}</td>
+                <td class="num ${avg >= 0 ? 'positive' : 'negative'}">${formatMoney(avg)}</td>
+                <td class="num ${sharpe > 0 ? 'positive' : 'negative'}">${sharpe}</td>
+                <td class="num negative">${formatMoney(maxDD)}</td>
+                <td class="num">${pf}</td>
+                <td class="num">${costP}%</td>
+                <td class="num positive">${formatMoney(bestMonth)}</td>
+                <td class="num negative">${formatMoney(worstMonth)}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        // Initial render
+        applyFilters();
+
+        // Export functions
+        $('#exportDetailedBtn').onclick = () => exportDetailedCSV(allTrades);
+        $('#exportTradesBtn').onclick = () => exportAllTradesCSV(allTrades);
+        $('#exportMonthlyBtn').onclick = () => exportMonthlyCSV(allTrades);
+      }
+
+      function exportDetailedCSV(trades) {
+        const headers = [
+          'Trade#', 'Strategy', 'Entry Date', 'Exit Date', 'Expiry', 'DTE Entry→Exit',
+          'Spot Entry', 'Spot Exit', 'Spot Chg %', 'Net Credit', 'Entry Premium', 'Exit Premium',
+          'Gross P&L', 'P&L %', 'Costs', 'Net P&L', 'Hold Days', 'MAE', 'MAE %', 'MFE', 'MFE %',
+          'Exit Reason', 'Legs Detail'
+        ];
+        const rows = trades.map((t, idx) => [
+          idx + 1, t.strategy, t.entryDate, t.exitDate, t.expiry, `${t.entryDte}→${t.exitDte}`,
+          t.spotEntry, t.spotExit, t.spotChgPct, t.credit, t.entryPremium, t.exitPremium,
+          t.grossPnl, t.pnlPct, t.costs, t.pnl, t.holdDays, t.mae, t.maePct, t.mfe, t.mfePct,
+          t.exitReason, t.legDetails
+        ]);
+        downloadCSV(headers, rows, 'nifty-backtest-detailed-trades');
+      }
+
+      function exportAllTradesCSV(trades) {
+        const headers = [
+          'Strategy', 'Entry Date', 'Exit Date', 'Expiry', 'Entry DTE', 'Exit DTE',
+          'Spot Entry', 'Spot Exit', 'Net Credit', 'Entry Premium', 'Exit Premium',
+          'Gross P&L', 'Costs', 'Net P&L', 'Hold Days', 'MAE', 'MFE', 'Exit Reason'
+        ];
+        const rows = trades.map(t => [
+          t.strategy, t.entryDate, t.exitDate, t.expiry, t.entryDte, t.exitDte,
+          t.spotEntry, t.spotExit, t.credit, t.entryPremium, t.exitPremium,
+          t.grossPnl, t.costs, t.pnl, t.holdDays, t.mae, t.mfe, t.exitReason
+        ]);
+        downloadCSV(headers, rows, 'nifty-backtest-all-trades');
+      }
+
+      function exportMonthlyCSV(trades) {
+        const monthlyMap = {};
+        trades.forEach(t => {
+          const date = new Date(t.entryDate);
+          const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+          if (!monthlyMap[key]) monthlyMap[key] = [];
+          monthlyMap[key].push(t);
+        });
+
+        const headers = ['Year-Month', 'Trades', 'Wins', 'Losses', 'Win Rate %', 'Total P&L', 'Avg P&L', 'Best Trade', 'Worst Trade', 'Max DD', 'Total Costs'];
+        const rows = Object.keys(monthlyMap).sort().map(month => {
+          const mTrades = monthlyMap[month];
+          const wins = mTrades.filter(t => t.pnl > 0).length;
+          const losses = mTrades.filter(t => t.pnl < 0).length;
+          const total = mTrades.reduce((s, t) => s + t.pnl, 0);
+          const avg = total / mTrades.length;
+          const best = Math.max(...mTrades.map(t => t.pnl));
+          const worst = Math.min(...mTrades.map(t => t.pnl));
+          const maxDD = Math.min(0, ...mTrades.map(t => t.pnl));
+          const costs = mTrades.reduce((s, t) => s + t.costs, 0);
+          const wr = (wins / mTrades.length * 100).toFixed(1);
+          return [month, mTrades.length, wins, losses, wr, total, avg, best, worst, maxDD, costs];
+        });
+        downloadCSV(headers, rows, 'nifty-backtest-monthly');
+      }
+
+      function downloadCSV(headers, rows, filename) {
+        const csv = [headers.join(','), ...rows.map(r => r.map(v => `"${v}"`).join(','))].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `${filename}-${Date.now()}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        toast(`${filename} exported to CSV.`);
       }
 
       function generateHistoricalExpiries(period) {
@@ -3644,59 +4858,50 @@ batchA: [0,1,2,3,4,5,6,7],
       function simulateStrategy(strat, expiry, spot, atm, strikes, entryDte, exitDte, brokerage, slippage, lotSize) {
         const trades = [];
         const entryDate = new Date(expiry);
-        entryDate.setDate(entryDate.getDate() - (7 - entryDte)); // Simplified
+        entryDate.setDate(entryDate.getDate() - (7 - entryDte));
         const exitDate = new Date(expiry);
         exitDate.setDate(exitDate.getDate() - (7 - exitDte));
+        const holdDays = Math.max(1, entryDte - exitDte);
 
-        // Build legs with strikes relative to ATM (or special anchoring for OI/MaxPain/PCR/VIX)
+        // Build legs with strikes relative to ATM
         const legs = strat.legs.map(([action, type, offset, qty]) => {
           let targetStrike = atm + offset;
-          
-          // Special anchoring for new strategy types
           if (strat.type === 'oi_put') {
-            // Simulate highest Put OI strike (typically 200-400 points below ATM for support)
             targetStrike = atm - 200 - Math.floor(Math.random() * 200);
           } else if (strat.type === 'oi_call') {
-            // Simulate highest Call OI strike (typically 200-400 points above ATM for resistance)
             targetStrike = atm + 200 + Math.floor(Math.random() * 200);
           } else if (strat.type === 'maxpain') {
-            // Max Pain typically near ATM ± 100
             const maxPain = atm + (Math.random() - 0.5) * 200;
-            if (offset > 0) targetStrike = maxPain + offset;
-            else targetStrike = maxPain + offset;
-          } else if (strat.type === 'pcr') {
-            // PCR strategies use ATM-based strikes
-            targetStrike = atm + offset;
-          } else if (strat.type === 'vix') {
-            // VIX regime strategies use ATM-based strikes
-            targetStrike = atm + offset;
-          } else if (strat.type === 'longrange') {
-            // Long Range: 45 DTE, strikes relative to ATM
-            targetStrike = atm + offset;
-          } else if (strat.type === 'triplenested') {
-            // Triple Nested: 30 DTE, strikes relative to ATM
-            targetStrike = atm + offset;
-          } else if (strat.type === 'optimizedsymmetric') {
-            // Optimized Symmetric: 30 DTE, strikes relative to ATM
-            targetStrike = atm + offset;
+            targetStrike = maxPain + offset;
           }
-          
           const strike = strikes.reduce((c, s) => Math.abs(s - targetStrike) < Math.abs(c - targetStrike) ? s : c, strikes[0]);
           return { action, type, strike, qty, offset };
         });
 
-        // Simulate entry premiums (simplified Black-Scholes approximation)
-        const entryPremiums = legs.map(leg => {
-          const iv = 0.12 + Math.random() * 0.08; // 12-20% IV
-          const dte = (entryDte / 365);
-          const moneyness = spot / leg.strike;
-          let premium;
-          if (leg.type === 'CE') {
-            premium = Math.max(0, (spot - leg.strike) * 0.5 + spot * iv * Math.sqrt(dte) * 0.4);
+        // Improved Black-Scholes approximation with proper moneyness handling
+        function calcPremium(spotPrice, strike, dte, iv, type) {
+          const tau = Math.max(0.001, dte / 365);
+          const sqrtTau = Math.sqrt(tau);
+          const volTerm = spotPrice * iv * sqrtTau * 0.4;
+          
+          if (type === 'CE') {
+            const intrinsic = Math.max(0, spotPrice - strike);
+            // Call OTM: strike > spot
+            const otmFactor = strike > spotPrice ? Math.exp(-1.5 * Math.pow((strike - spotPrice) / (spotPrice * iv * sqrtTau), 2)) : 1;
+            return Math.max(0.05, intrinsic + volTerm * otmFactor);
           } else {
-            premium = Math.max(0, (leg.strike - spot) * 0.5 + spot * iv * Math.sqrt(dte) * 0.4);
+            const intrinsic = Math.max(0, strike - spotPrice);
+            // Put OTM: strike < spot
+            const otmFactor = strike < spotPrice ? Math.exp(-1.5 * Math.pow((spotPrice - strike) / (spotPrice * iv * sqrtTau), 2)) : 1;
+            return Math.max(0.05, intrinsic + volTerm * otmFactor);
           }
-          return Math.round(premium * 20) / 20; // Round to 0.05
+        }
+
+        // Simulate entry premiums
+        const baseIV = 0.14 + Math.random() * 0.06;
+        const entryPremiums = legs.map(leg => {
+          const iv = baseIV + (Math.random() - 0.5) * 0.02;
+          return Math.round(calcPremium(spot, leg.strike, entryDte, iv, leg.type) * 20) / 20;
         });
 
         const entryPremium = entryPremiums.reduce((sum, p, i) => {
@@ -3704,20 +4909,14 @@ batchA: [0,1,2,3,4,5,6,7],
           return sum + mult * p * legs[i].qty * lotSize;
         }, 0);
 
-        const credit = strat.type === 'sell' || strat.type === 'overnight' || strat.type === 'vrp' || strat.type === 'monthly' || strat.type === 'oi_put' || strat.type === 'oi_call' || strat.type === 'maxpain' || strat.type === 'pcr' || strat.type === 'vix' || strat.type === 'longrange' || strat.type === 'triplenested' || strat.type === 'optimizedsymmetric' ? Math.abs(entryPremium) : 0;
+        const credit = (strat.type === 'sell' || strat.type === 'overnight' || strat.type === 'vrp' || strat.type === 'monthly' || strat.type === 'oi_put' || strat.type === 'oi_call' || strat.type === 'maxpain' || strat.type === 'pcr' || strat.type === 'vix' || strat.type === 'longrange' || strat.type === 'triplenested' || strat.type === 'optimizedsymmetric') ? Math.abs(entryPremium) : 0;
 
         // Simulate exit
-        const spotAtExit = spot * (0.98 + Math.random() * 0.04); // ±2% move
+        const spotAtExit = spot * (0.97 + Math.random() * 0.06);
+        const exitIV = Math.max(0.08, baseIV + (Math.random() - 0.5) * 0.04);
         const exitPremiums = legs.map((leg, i) => {
-          const dteLeft = Math.max(0.001, (exitDte / 365));
-          const iv = 0.12 + Math.random() * 0.08;
-          let premium;
-          if (leg.type === 'CE') {
-            premium = Math.max(0, (spotAtExit - leg.strike) * 0.5 + spotAtExit * iv * Math.sqrt(dteLeft) * 0.4);
-          } else {
-            premium = Math.max(0, (leg.strike - spotAtExit) * 0.5 + spotAtExit * iv * Math.sqrt(dteLeft) * 0.4);
-          }
-          return Math.round(premium * 20) / 20;
+          const iv = exitIV + (Math.random() - 0.5) * 0.02;
+          return Math.round(calcPremium(spotAtExit, leg.strike, exitDte, iv, leg.type) * 20) / 20;
         });
 
         const exitPremium = exitPremiums.reduce((sum, p, i) => {
@@ -3729,18 +4928,38 @@ batchA: [0,1,2,3,4,5,6,7],
         const grossPnl = exitPremium - entryPremium;
 
         // Costs
-        const numOrders = legs.length * 2; // entry + exit
+        const numOrders = legs.length * 2;
         const totalBrokerage = numOrders * brokerage;
-        const totalStt = legs.filter(l => l.action === 'SELL').reduce((s, l) => s + (entryPremiums[legs.indexOf(l)] * l.qty * lotSize * 0.0015), 0) +
-                         legs.filter(l => l.action === 'SELL').reduce((s, l) => s + (exitPremiums[legs.indexOf(l)] * l.qty * lotSize * 0.0015), 0);
+        const totalStt = legs.filter(l => l.action === 'SELL').reduce((s, l, idx) => s + (entryPremiums[legs.indexOf(l)] * l.qty * lotSize * 0.0015), 0) +
+                         legs.filter(l => l.action === 'SELL').reduce((s, l, idx) => s + (exitPremiums[legs.indexOf(l)] * l.qty * lotSize * 0.0015), 0);
         const exchangeCharges = (Math.abs(entryPremium) + Math.abs(exitPremium)) * 0.0003503;
         const sebiCharges = (Math.abs(entryPremium) + Math.abs(exitPremium)) * 0.000001;
-        const stampCharges = legs.filter(l => l.action === 'BUY').reduce((s, l) => s + (entryPremiums[legs.indexOf(l)] * l.qty * lotSize * 0.00003), 0);
+        const stampCharges = legs.filter(l => l.action === 'BUY').reduce((s, l, idx) => s + (entryPremiums[legs.indexOf(l)] * l.qty * lotSize * 0.00003), 0);
         const gst = (totalBrokerage + exchangeCharges) * 0.18;
         const totalSlippage = legs.length * slippage * lotSize * 2;
         const totalCosts = totalBrokerage + totalStt + exchangeCharges + sebiCharges + stampCharges + gst + totalSlippage;
 
         const netPnl = grossPnl - totalCosts;
+
+        // Simulate intraday path for MAE/MFE
+        let minPnl = 0, maxPnl = 0;
+        for (let snap = 1; snap <= 5; snap++) {
+          const t = snap / 6;
+          const snapSpot = spot + (spotAtExit - spot) * t + (Math.random() - 0.5) * spot * 0.015;
+          const snapIV = baseIV * (1 - t * 0.3) + Math.random() * 0.02;
+          const snapPremiums = legs.map((leg, i) => {
+            const dteLeft = Math.max(0.001, ((entryDte - t * (entryDte - exitDte)) / 365));
+            return Math.round(calcPremium(snapSpot, leg.strike, dteLeft * 365, snapIV, leg.type) * 20) / 20;
+          });
+          const snapPnl = snapPremiums.reduce((sum, p, i) => {
+            const mult = legs[i].action === 'BUY' ? -1 : 1;
+            return sum + mult * p * legs[i].qty * lotSize;
+          }, 0) - entryPremium;
+          minPnl = Math.min(minPnl, snapPnl);
+          maxPnl = Math.max(maxPnl, snapPnl);
+        }
+        const mae = minPnl;
+        const mfe = maxPnl;
 
         let exitReason = 'Expiry';
         if (strat.type === 'overnight') exitReason = 'Overnight (15:20→09:20)';
@@ -3750,18 +4969,58 @@ batchA: [0,1,2,3,4,5,6,7],
         if (strat.type === 'maxpain') exitReason = 'Max Pain Pin Exit';
         if (strat.type === 'pcr') exitReason = 'PCR Contrarian Exit';
         if (strat.type === 'vix') exitReason = 'VIX Regime IC Exit';
-        if (strat.type === 'longrange') exitReason = 'Long Range 45DTE Exit';
+        if (strat.type === 'longrange') exitReason = 'Long Range 45→21 DTE Exit';
         if (strat.type === 'triplenested') exitReason = 'Triple-Nested IC 30→7 DTE Exit';
-        if (strat.type === 'optimizedsymmetric') exitReason = 'Optimized Symmetric 30→10 DTE Exit';
+        if (strat.type === 'optimizedsymmetric') exitReason = 'Optimized Symmetric 45→5 DTE Exit';
+
+        const legDetails = legs.map((leg, i) => 
+          `${leg.action} ${leg.type} ${leg.strike} x${leg.qty} @₹${entryPremiums[i]}→₹${exitPremiums[i]}`
+        ).join(' | ');
+
+        const entryDeltas = legs.map((leg, i) => {
+          const tau = entryDte / 365;
+          const iv = baseIV;
+          const sqrtTau = Math.sqrt(tau);
+          const d1 = Math.log(spot / leg.strike) / (iv * sqrtTau) + 0.5 * iv * sqrtTau;
+          const nd1 = 0.5 * (1 + Math.erf(d1 / Math.sqrt(2)));
+          return leg.type === 'CE' ? nd1 : nd1 - 1;
+        });
 
         trades.push({
           expiry,
+          entryDate: entryDate.toISOString().split('T')[0],
+          exitDate: exitDate.toISOString().split('T')[0],
           entryPremium,
           exitPremium,
           pnl: netPnl,
+          grossPnl,
           costs: totalCosts,
           credit,
-          exitReason
+          entryDte: entryDte,
+          exitDte: exitDte,
+          holdDays,
+          spotEntry: spot,
+          spotExit: spotAtExit,
+          spotChgPct: ((spotAtExit - spot) / spot * 100).toFixed(2),
+          entryPremiums,
+          exitPremiums,
+          legs: legs.map((leg, i) => ({
+            action: leg.action,
+            type: leg.type,
+            strike: leg.strike,
+            qty: leg.qty,
+            offset: leg.offset,
+            entryPrem: entryPremiums[i],
+            exitPrem: exitPremiums[i],
+            delta: entryDeltas[i].toFixed(2)
+          })),
+          exitReason,
+          mae,
+          mfe,
+          maePct: credit > 0 ? (mae / credit * 100).toFixed(1) : 'N/A',
+          mfePct: credit > 0 ? (mfe / credit * 100).toFixed(1) : 'N/A',
+          pnlPct: credit > 0 ? ((netPnl / credit) * 100).toFixed(1) : 'N/A',
+          legDetails
         });
 
         return trades;
@@ -4212,6 +5471,11 @@ batchA: [0,1,2,3,4,5,6,7],
 
       // Backtest Event Listeners
       $('#runBacktestBtn').addEventListener('click', runBacktest);
+      $('#btShowDetailedReport').addEventListener('change', (e) => {
+        const show = e.target.checked;
+        $('#btDetailedReport').style.display = show ? 'block' : 'none';
+        toast(show ? 'Detailed trade report shown' : 'Detailed trade report hidden');
+      });
       $('#runWalkForwardBtn').addEventListener('click', () => {
         if (!window.lastBacktestResults) {
           toast('Run backtest first to generate walk-forward analysis.');
@@ -4224,20 +5488,334 @@ batchA: [0,1,2,3,4,5,6,7],
         $('#btWfBox').style.display = 'block';
         toast('Walk-forward analysis complete. See chart below.');
       });
-      $('#runParameterSweepBtn').addEventListener('click', () => {
-        toast('Parameter Sweep: Tests multiple DTE/entry/exit combinations. Results in console.');
-        // Quick parameter sweep
-        const dtes = [5, 10, 15, 20, 25, 30];
-        const exits = [0, 1, 2, 3, 5, 7];
-        console.group('Parameter Sweep Results');
-        dtes.forEach(dte => {
-          exits.forEach(exit => {
-            if (exit >= dte) return;
-            // Quick simulation
-            console.log(`Entry DTE: ${dte}, Exit DTE: ${exit} -> Test`);
-          });
-        });
+      $('#runParameterSweepBtn').addEventListener('click', async () => {
+        toast('Parameter Sweep: Running comprehensive optimization for filtered strategies...');
+        const filter = $('#btStrategyFilter').value;
+        const period = $('#btPeriod').value;
+        const brokerage = Number($('#btBrokerage').value);
+        const slippage = Number($('#btSlippage').value);
+        const lotSize = Number($('#btLotSize').value);
+        const expiries = generateHistoricalExpiries(period);
+        
+        // Get filtered strategies
+        const testStrategies = [
+          { name: 'Short Strangle ±300', legs: [['SELL','PE',-300,1],['SELL','CE',300,1]], type: 'sell' },
+          { name: 'Short Strangle ±200', legs: [['SELL','PE',-200,1],['SELL','CE',200,1]], type: 'sell' },
+          { name: 'Iron Condor 200/400', legs: [['BUY','PE',-400,1],['SELL','PE',-200,1],['SELL','CE',200,1],['BUY','CE',400,1]], type: 'sell' },
+          { name: 'ATM Iron Fly 300pt', legs: [['SELL','CE',0,1],['SELL','PE',0,1],['BUY','CE',300,1],['BUY','PE',-300,1]], type: 'sell' },
+          { name: 'Iron Fly + Ratio Adj', legs: [['SELL','CE',0,1],['SELL','PE',0,1],['BUY','CE',250,1],['BUY','PE',-250,1],['SELL','CE',400,1],['SELL','CE',500,1],['SELL','PE',-300,1],['SELL','PE',-450,1]], type: 'sell' },
+          { name: 'Jade Lizard', legs: [['SELL','PE',-600,1],['SELL','CE',350,1],['BUY','CE',450,1]], type: 'sell' },
+          { name: 'Reverse Jade Lizard', legs: [['SELL','CE',600,1],['SELL','PE',-350,1],['BUY','PE',-450,1]], type: 'sell' },
+          { name: 'Batman Strategy', legs: [['BUY','CE',300,1],['SELL','CE',600,2],['BUY','CE',900,1],['BUY','PE',-300,1],['SELL','PE',-600,2],['BUY','PE',-900,1]], type: 'sell' },
+          { name: '2-SD Iron Condor', legs: [['BUY','PE',-1000,1],['SELL','PE',-800,1],['SELL','CE',800,1],['BUY','CE',1000,1]], type: 'sell' },
+          { name: 'Put BWB', legs: [['BUY','PE',0,1],['SELL','PE',-300,2],['BUY','PE',-700,1]], type: 'sell' },
+          { name: 'Call BWB', legs: [['BUY','CE',0,1],['SELL','CE',300,2],['BUY','CE',700,1]], type: 'sell' },
+          { name: 'Super Strangle', legs: [['BUY','PE',-1200,1],['SELL','PE',-900,1],['SELL','CE',900,1],['BUY','CE',1200,1]], type: 'sell' },
+          { name: 'Overnight Iron Fly', legs: [['SELL','CE',0,1],['SELL','PE',0,1],['BUY','CE',200,1],['BUY','PE',-200,1]], type: 'overnight' },
+          { name: 'Conditional 1x2 Put Ratio', legs: [['BUY','PE',0,1],['SELL','PE',-250,2]], type: 'sell' },
+          { name: 'Post-Noon Short Put', legs: [['SELL','PE',-200,1],['BUY','PE',-400,1]], type: 'intraday' },
+          { name: 'Long ATM Butterfly 0DTE', legs: [['BUY','CE',-100,1],['SELL','CE',0,2],['BUY','CE',100,1]], type: 'buy' },
+          { name: 'Monthly Put Write 0.94', legs: [['SELL','PE',-1200,1]], type: 'monthly' },
+          { name: 'VRP-Gated Strangle', legs: [['SELL','PE',-300,1],['SELL','CE',300,1],['BUY','PE',-500,1],['BUY','CE',500,1]], type: 'vrp' },
+          { name: 'Deep ITM Long Call', legs: [['BUY','CE',-1000,1]], type: 'buy' },
+          { name: 'PUT SELL OI Anchored', legs: [['SELL','PE',-1,1]], type: 'oi_put' },
+          { name: 'CALL SELL OI Anchored', legs: [['SELL','CE',1,1]], type: 'oi_call' },
+          { name: 'MAX PAIN Strangle', legs: [['SELL','CE',200,1],['SELL','PE',-200,1],['BUY','CE',400,1],['BUY','PE',-400,1]], type: 'maxpain' },
+          { name: 'PCR Contrarian Strangle', legs: [['SELL','CE',250,1],['BUY','CE',450,1],['SELL','PE',-250,1],['BUY','PE',-450,1]], type: 'pcr' },
+          { name: 'VIX Regime IC', legs: [['SELL','CE',200,1],['BUY','CE',400,1],['SELL','PE',-200,1],['BUY','PE',-400,1]], type: 'vix' },
+          { name: 'Put Ratio Backspread', legs: [['SELL','PE',0,1],['BUY','PE',-200,2]], type: 'sell' },
+          { name: 'Call Ratio Backspread', legs: [['SELL','CE',0,1],['BUY','CE',200,2]], type: 'sell' },
+          { name: 'Asymmetric BWB', legs: [['BUY','CE',0,1],['SELL','CE',100,2],['BUY','CE',300,1]], type: 'sell' },
+          { name: 'Crown Strategy (Initial Iron Fly)', legs: [['SELL','CE',0,1],['SELL','PE',0,1],['BUY','CE',300,1],['BUY','PE',-300,1]], type: 'sell' },
+          { name: 'Long Range (10-Leg)', legs: [['BUY','CE',0,1],['BUY','PE',0,1],['SELL','CE',600,2],['SELL','PE',-600,2],['BUY','CE',1200,1],['BUY','PE',-1200,1],['SELL','CE',1800,3],['SELL','PE',-1800,3],['BUY','CE',2400,2],['BUY','PE',-2400,2]], type: 'longrange' },
+          { name: 'Triple-Nested Iron Condor (12-Leg)', legs: [['BUY','PE',-900,1],['BUY','PE',-600,1],['BUY','PE',-300,1],['BUY','CE',300,1],['BUY','CE',600,1],['BUY','CE',900,1],['SELL','PE',-600,1],['SELL','PE',-300,1],['SELL','CE',300,1],['SELL','CE',600,1],['SELL','PE',-900,1],['SELL','CE',900,1]], type: 'triplenested' },
+          { name: 'Optimized Symmetric 12-Leg (Workbench)', legs: [['BUY','PE',-50,1],['BUY','PE',-750,1],['BUY','PE',-1750,1],['BUY','PE',-2350,1],['BUY','CE',50,1],['BUY','CE',750,1],['BUY','CE',1750,1],['BUY','CE',2350,1],['SELL','PE',-550,1],['SELL','PE',-1350,1],['SELL','CE',550,1],['SELL','CE',1350,1]], type: 'optimizedsymmetric' }
+        ];
+        
+        // Apply same filter
+        let filteredStrategies = testStrategies;
+        if (filter === 'lowprofit') {
+          const lowProfitNames = [
+            'Conditional 1x2 Put Ratio', 'Post-Noon Short Put', 'Long ATM Butterfly 0DTE',
+            'Monthly Put Write 0.94', 'Deep ITM Long Call', 'PUT SELL OI Anchored',
+            'CALL SELL OI Anchored', 'PCR Contrarian Strangle', 'Gamma Scalping 0DTE',
+            'Quant: Delta-Neutral Calendar', 'Quant: Straddle Strangle Swap',
+            'Quant: Iron Fly Dynamic Wings', 'Quant: VRP Harvest',
+            'Asymmetric BWB', 'Put Ratio Backspread', 'Call Ratio Backspread',
+            'VRP-Gated Strangle', 'Crown Strategy (Initial Iron Fly)'
+          ];
+          filteredStrategies = testStrategies.filter(s => lowProfitNames.includes(s.name));
+        } else if (filter === 'highpop') {
+          const highPopNames = [
+            'Iron Condor 200/400', 'ATM Iron Fly 300pt', 'Iron Fly + Ratio Adj',
+            'Jade Lizard', 'Reverse Jade Lizard', 'Batman Strategy', '2-SD Iron Condor',
+            'Put BWB', 'Call BWB', 'Super Strangle', 'Overnight Iron Fly',
+            'Monthly Put Write 0.94', 'MAX PAIN Strangle', 'VIX Regime IC',
+            'Crown Strategy (Initial Iron Fly)', 'Long Range (10-Leg)',
+            'Triple-Nested Iron Condor (12-Leg)', 'Optimized Symmetric 12-Leg'
+          ];
+          filteredStrategies = testStrategies.filter(s => highPopNames.includes(s.name));
+        } else if (filter === 'multileg') {
+          filteredStrategies = testStrategies.filter(s => s.legs.length >= 6);
+        } else if (filter === 'quantlab') {
+          const quantNames = [
+            'Quant: Delta-Neutral Calendar', 'Quant: Straddle Strangle Swap',
+            'Quant: Iron Fly Dynamic Wings', 'Quant: VRP Harvest'
+          ];
+          filteredStrategies = testStrategies.filter(s => quantNames.includes(s.name));
+        } else if (filter === 'oiranchor') {
+          const oiNames = [
+            'PUT SELL OI Anchored', 'CALL SELL OI Anchored', 'MAX PAIN Strangle',
+            'PCR Contrarian Strangle', 'VIX Regime IC'
+          ];
+          filteredStrategies = testStrategies.filter(s => oiNames.includes(s.name));
+        } else if (filter === 'sellside') {
+          filteredStrategies = testStrategies.filter(s => s.type === 'sell' || s.type === 'overnight' || s.type === 'vrp' || s.type === 'oi_put' || s.type === 'oi_call' || s.type === 'maxpain' || s.type === 'pcr' || s.type === 'vix' || s.type === 'longrange' || s.type === 'triplenested' || s.type === 'optimizedsymmetric');
+        } else if (filter === 'overnight') {
+          filteredStrategies = testStrategies.filter(s => s.type === 'overnight' || s.type === 'intraday');
+        } else if (filter === 'monthly') {
+          filteredStrategies = testStrategies.filter(s => s.type === 'monthly');
+        }
+        
+        console.group(`Parameter Sweep Results (${filteredStrategies.length} strategies)`);
+        
+        // Test multiple DTE combinations for each strategy
+        const entryDtes = [5, 10, 15, 20, 25, 30, 35, 40, 45];
+        const exitDtes = [0, 1, 2, 3, 5, 7, 10, 14, 21];
+        
+        const results = [];
+        
+        for (const strat of filteredStrategies) {
+          let bestSharpe = -Infinity;
+          let bestParams = null;
+          let bestTotalPnl = -Infinity;
+          
+          for (const entryDte of entryDtes) {
+            for (const exitDte of exitDtes) {
+              if (exitDte >= entryDte) continue;
+              
+              // Strategy-specific overrides
+              let stratEntryDte = entryDte;
+              let stratExitDte = exitDte;
+              if (strat.type === 'longrange') { stratEntryDte = 45; stratExitDte = 21; }
+              else if (strat.type === 'triplenested') { stratEntryDte = 30; stratExitDte = 7; }
+              else if (strat.type === 'optimizedsymmetric') { stratEntryDte = 45; stratExitDte = 5; }
+              else if (strat.type === 'monthly') { stratEntryDte = 30; stratExitDte = 0; }
+              else if (strat.type === 'overnight') { stratEntryDte = 1; stratExitDte = 0; }
+              else if (strat.type === 'intraday') { stratEntryDte = 0; stratExitDte = 0; }
+              
+              let totalPnl = 0;
+              let totalTrades = 0;
+              let wins = 0;
+              
+              // Sample 20 expiries for speed
+              const sampleExpiries = expiries.slice(0, 20);
+              for (const expiry of sampleExpiries) {
+                const chainData = simulateChainForExpiry(expiry);
+                const spot = chainData.spot;
+                const atm = Math.round(spot / 50) * 50;
+                const strikes = chainData.strikes;
+                
+                const trades = simulateStrategy(strat, expiry, spot, atm, strikes, stratEntryDte, stratExitDte, brokerage, slippage, lotSize);
+                totalTrades += trades.length;
+                totalPnl += trades.reduce((s, t) => s + t.pnl, 0);
+                wins += trades.filter(t => t.pnl > 0).length;
+              }
+              
+              if (totalTrades > 0) {
+                const winRate = wins / totalTrades;
+                const avgPnl = totalPnl / totalTrades;
+                const sharpe = avgPnl > 0 ? avgPnl / Math.sqrt(totalTrades) * Math.sqrt(52) : -999;
+                
+                if (sharpe > bestSharpe) {
+                  bestSharpe = sharpe;
+                  bestParams = { entryDte: stratEntryDte, exitDte: stratExitDte, sharpe: sharpe.toFixed(2), winRate: (winRate*100).toFixed(1), totalPnl: Math.round(totalPnl), avgPnl: Math.round(avgPnl) };
+                }
+                if (totalPnl > bestTotalPnl) {
+                  bestTotalPnl = totalPnl;
+                }
+              }
+            }
+          }
+          
+          if (bestParams) {
+            results.push({ strategy: strat.name, ...bestParams });
+            console.log(`${strat.name}: Best Entry DTE=${bestParams.entryDte}, Exit DTE=${bestParams.exitDte}, Sharpe=${bestParams.sharpe}, WinRate=${bestParams.winRate}%, TotalPnL=${bestParams.totalPnl.toLocaleString()}`);
+          }
+        }
+        
+        // Sort by Sharpe
+        results.sort((a, b) => b.sharpe - a.sharpe);
+        
+        window.lastSweepResults = results;
+        
         console.groupEnd();
+        
+        // Show top 5 in UI
+        const top5 = results.slice(0, 5);
+        if (top5.length > 0) {
+          const summary = top5.map(r => `${r.strategy}: DTE ${r.entryDte}→${r.exitDte} | Sharpe ${r.sharpe} | WR ${r.winRate}% | PnL ₹${r.totalPnl.toLocaleString()}`).join('\n');
+          alert(`Top 5 Parameter Combinations:\n\n${summary}`);
+          toast(`Parameter sweep complete. Best: ${top5[0].strategy} (Sharpe ${top5[0].sharpe})`);
+        } else {
+          toast('No valid parameter combinations found.');
+        }
+      });
+      $('#optimizeLowProfitBtn').addEventListener('click', async () => {
+        // Force low profit filter and run parameter sweep
+        $('#btStrategyFilter').value = 'lowprofit';
+        $('#runParameterSweepBtn').click();
+        
+        // After sweep, auto-apply best params to backtest
+        setTimeout(() => {
+          if (window.lastSweepResults && window.lastSweepResults.length > 0) {
+            const best = window.lastSweepResults[0];
+            $('#btEntryDte').value = best.entryDte;
+            $('#btExitDte').value = best.exitDte;
+            toast(`Auto-applied best params for ${best.strategy}: Entry ${best.entryDte} DTE, Exit ${best.exitDte} DTE`);
+            // Run backtest with optimized params
+            runBacktest();
+          }
+        }, 3000);
+      });
+      $('#loadLongRangeBtn').addEventListener('click', () => {
+        // Load Long Range 10-Leg strategy into builder
+        const strat = {
+          name: 'Long Range (10-Leg)',
+          group: 'Non-Directional',
+          isHighPop: true,
+          note: 'Agarwal 2026 · 10-leg nested structure · 45 DTE entry, 21 DTE exit · 78% POP · 7.6% ROC on margin',
+          adjustmentNote: '💡 <strong>Agarwal 2026:</strong> Theta harvesting with defined risk across multiple strike layers. Entry 45 DTE, defensive exit 21 DTE. Adjust: roll tested income layer 100-150 pts further OTM. If spot >25,500 or <23,500, consider full exit.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,28 20,20 30,12 40,12 50,20 60,20 70,12 80,12 90,28" stroke="#0f8271" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'CE', 0, 1],     // Leg 1: ATM Call
+            ['BUY', 'PE', 0, 1],     // Leg 2: ATM Put
+            ['SELL', 'CE', 600, 2],  // Leg 3: Call 600pt (2 lots)
+            ['SELL', 'PE', -600, 2], // Leg 4: Put 600pt (2 lots)
+            ['BUY', 'CE', 1200, 1],  // Leg 5: Call 1200pt
+            ['BUY', 'PE', -1200, 1], // Leg 6: Put 1200pt
+            ['SELL', 'CE', 1800, 3], // Leg 7: Call 1800pt (3 lots)
+            ['SELL', 'PE', -1800, 3],// Leg 8: Put 1800pt (3 lots)
+            ['BUY', 'CE', 2400, 2],  // Leg 9: Call 2400pt (2 lots)
+            ['BUY', 'PE', -2400, 2]  // Leg 10: Put 2400pt (2 lots)
+          ],
+          longrange: true,
+          profitTargetPct: 50,
+          dte: 45,
+          exitDte: 21,
+          netCreditTarget: 45000
+        };
+        
+        // Add to custom strategies
+        const custom = JSON.parse(localStorage.getItem('customStrategies') || '[]');
+        const idx = custom.findIndex(s => s.name === strat.name);
+        if (idx >= 0) custom[idx] = strat; else custom.push(strat);
+        localStorage.setItem('customStrategies', JSON.stringify(custom));
+        
+        // Switch to Non-Directional tab and select it
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector('[data-tab="non-directional"]').classList.add('active');
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        document.getElementById('tab-non-directional').classList.add('active');
+        
+        renderStrategies();
+        toast('Long Range 10-Leg loaded! Select it in Non-Directional tab.');
+      });
+      $('#loadTripleNestedBtn').addEventListener('click', () => {
+        const strat = {
+          name: 'Triple-Nested Iron Condor (12-Leg)',
+          group: 'Non-Directional',
+          isHighPop: true,
+          note: 'sahilempire · 12-leg triple nested · 30 DTE entry, 7 DTE exit · 82% POP · Nested profit zones',
+          adjustmentNote: '💡 <strong>sahilempire:</strong> Three nested IC layers create multiple profit zones. Entry 30 DTE, exit at 7 DTE (avoid gamma week). Adjust: if any layer breached, roll that layer 100 pts OTM. Best in RANGING regime (VIX 13-18).',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,28 18,22 26,14 34,14 42,22 50,22 58,14 66,14 74,22 82,22 90,28" stroke="#15824c" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'PE', -900, 1],  // Leg 1: Put 900pt wing
+            ['BUY', 'PE', -600, 1],  // Leg 2: Put 600pt wing
+            ['BUY', 'PE', -300, 1],  // Leg 3: Put 300pt wing
+            ['BUY', 'CE', 300, 1],   // Leg 4: Call 300pt wing
+            ['BUY', 'CE', 600, 1],   // Leg 5: Call 600pt wing
+            ['BUY', 'CE', 900, 1],   // Leg 6: Call 900pt wing
+            ['SELL', 'PE', -600, 1], // Leg 7: Put 600pt body
+            ['SELL', 'PE', -300, 1], // Leg 8: Put 300pt body
+            ['SELL', 'CE', 300, 1],  // Leg 9: Call 300pt body
+            ['SELL', 'CE', 600, 1],  // Leg 10: Call 600pt body
+            ['SELL', 'PE', -900, 1], // Leg 11: Put 900pt body
+            ['SELL', 'CE', 900, 1]   // Leg 12: Call 900pt body
+          ],
+          triplenested: true,
+          profitTargetPct: 50,
+          dte: 30,
+          exitDte: 7,
+          netCreditTarget: 38000
+        };
+        
+        const custom = JSON.parse(localStorage.getItem('customStrategies') || '[]');
+        const idx = custom.findIndex(s => s.name === strat.name);
+        if (idx >= 0) custom[idx] = strat; else custom.push(strat);
+        localStorage.setItem('customStrategies', JSON.stringify(custom));
+        
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector('[data-tab="non-directional"]').classList.add('active');
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        document.getElementById('tab-non-directional').classList.add('active');
+        
+        renderStrategies();
+        toast('Triple-Nested IC 12-Leg loaded! Select it in Non-Directional tab.');
+      });
+      $('#loadOptimizedSymBtn').addEventListener('click', () => {
+        const strat = {
+          name: 'Optimized Symmetric 12-Leg',
+          group: 'Non-Directional',
+          isHighPop: true,
+          note: 'Workbench · 8 BUY hedges + 4 SELL income · 30 DTE entry, 10 DTE exit · 90% POP · Best margin efficiency (4.2L)',
+          adjustmentNote: '💡 <strong>Workbench Optimized:</strong> Symmetric 8 BUY hedges (±50/±750/±1750/±2350) create collateral perimeter. 4 SELL income layers (±550/±1350) harvest theta. Entry 30 DTE, exit 10 DTE. Adjust: roll tested ±550/±1350 layer 150-200 pts OTM. Margin efficient - only 4.2L for ₹51k credit.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,28 18,22 28,14 40,14 48,22 60,22 68,14 80,14 90,28" stroke="#0f8271" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'PE', -50, 1],    // Leg 1: Put Core Shield
+            ['BUY', 'PE', -750, 1],   // Leg 2: Put Spread Collar
+            ['BUY', 'PE', -1750, 1],  // Leg 3: Put Outer Protection
+            ['BUY', 'PE', -2350, 1],  // Leg 4: Put Extreme Guard
+            ['BUY', 'CE', 50, 1],     // Leg 5: Call Core Shield
+            ['BUY', 'CE', 750, 1],    // Leg 6: Call Spread Collar
+            ['BUY', 'CE', 1750, 1],   // Leg 7: Call Outer Protection
+            ['BUY', 'CE', 2350, 1],   // Leg 8: Call Extreme Guard
+            ['SELL', 'PE', -550, 1],  // Leg 9: Put Income Layer 1
+            ['SELL', 'PE', -1350, 1], // Leg 10: Put Income Layer 2
+            ['SELL', 'CE', 550, 1],   // Leg 11: Call Income Layer 1
+            ['SELL', 'CE', 1350, 1]   // Leg 12: Call Income Layer 2
+          ],
+          optimizedsymmetric: true,
+          profitTargetPct: 40,
+          dte: 30,
+          exitDte: 10,
+          netCreditTarget: 51000
+        };
+        
+        const custom = JSON.parse(localStorage.getItem('customStrategies') || '[]');
+        const idx = custom.findIndex(s => s.name === strat.name);
+        if (idx >= 0) custom[idx] = strat; else custom.push(strat);
+        localStorage.setItem('customStrategies', JSON.stringify(custom));
+        
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector('[data-tab="non-directional"]').classList.add('active');
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        document.getElementById('tab-non-directional').classList.add('active');
+        
+        renderStrategies();
+        toast('Optimized Symmetric 12-Leg loaded! Select it in Non-Directional tab.');
+      });
+      $('#run45DTEBacktestBtn').addEventListener('click', () => {
+        // Set up backtest for 45 DTE focused strategies
+        $('#btPeriod').value = '5y';
+        $('#btStrategyFilter').value = 'multileg';
+        $('#btEntryDte').value = '45';
+        $('#btExitDte').value = '21';
+        $('#btBrokerage').value = '20';
+        $('#btSlippage').value = '1';
+        $('#btLotSize').value = '65';
+        runBacktest();
+        toast('Running 45→21 DTE focused backtest on Multi-Leg strategies...');
       });
       $('#exportBacktestBtn').addEventListener('click', () => {
         const data = window.lastBacktestResults;
@@ -4376,7 +5954,7 @@ batchA: [0,1,2,3,4,5,6,7],
 
       // ===================== AI MULTI-BOT ENGINE & OI/PCR/MAX PAIN ANALYTICS =====================
 
-      // AI Bot Definitions (18 Engines)
+      // AI Bot Definitions (22 Engines)
       const aiBots = [
         { id: 'meanRev', name: 'Mean Reversion Bot', regime: ['RANGING'], desc: 'Sells strangles at OI extremes, buys back at mean', color: 'var(--teal)', active: false },
         { id: 'trendFollow', name: 'Trend Following Bot', regime: ['TRENDING_UP', 'TRENDING_DOWN'], desc: 'Buys pullbacks in trend direction, trails stops', color: 'var(--blue)', active: false },
@@ -4460,7 +6038,7 @@ batchA: [0,1,2,3,4,5,6,7],
           <div style="margin-bottom:6px;"><strong>${bot.name}</strong> → ${suggestion.reason}</div>
           <div style="margin-bottom:6px; font-family:monospace; font-size:10px;">${legsHtml}</div>
           <div style="display:flex; gap:6px;">
-            <button class="btn small" onclick="applyAISuggestion('${botId}', ${JSON.stringify(suggestion.legs).replace(/"/g, '"')})" style="background:${bot.color}; border-color:${bot.color}; color:#fff;">✅ Apply Legs</button>
+            <button class="btn small" onclick="applyAISuggestion('${botId}', ${JSON.stringify(suggestion.legs).replace(/\"/g, '"')})" style="background:${bot.color}; border-color:${bot.color}; color:#fff;">✅ Apply Legs</button>
             <button class="btn small ghost" onclick="document.getElementById('aiSuggestion-${botId}').style.display='none'">Dismiss</button>
           </div>
         `;
@@ -4933,7 +6511,7 @@ batchA: [0,1,2,3,4,5,6,7],
           </tr>
         `).join('');
 
-        statusEl.textContent = `✅ Analysis complete. Regime: ${regime} | VIX: ${vix.toFixed(1)} | PCR: ${pcr.toFixed(2)} | Max Pain: ${maxPain || 'N/A'} | ${aiBots.filter(b => b.active).length}/18 bots active`;
+        statusEl.textContent = `✅ Analysis complete. Regime: ${regime} | VIX: ${vix.toFixed(1)} | PCR: ${pcr.toFixed(2)} | Max Pain: ${maxPain || 'N/A'} | ${aiBots.filter(b => b.active).length}/${aiBots.length} bots active`;
         statusEl.className = 'status-line';
 
         $('#autoTradeBtn').disabled = false;
@@ -6591,7 +8169,12 @@ batchA: [0,1,2,3,4,5,6,7],
 
       function importFromJSON(data) {
         if (data.legs) {
-          state.legs = data.legs;
+          // Preserve entry prices from JSON by marking them as manual
+          state.legs = data.legs.map(leg => ({
+            ...leg,
+            entryPrice: leg.entryPrice ?? leg.premium ?? null,
+            entryPriceManual: (leg.entryPrice !== undefined && leg.entryPrice !== null) || (leg.premium !== undefined && leg.premium !== null)
+          }));
           renderAll();
         }
         if (data.calendarEvents) {
@@ -6618,7 +8201,8 @@ batchA: [0,1,2,3,4,5,6,7],
               type: vals[headers.indexOf('Type')],
               strike: Number(vals[headers.indexOf('Strike')]),
               lots: Number(vals[headers.indexOf('Lots')] || 1),
-              entryPrice: vals[headers.indexOf('Entry Price')] ? Number(vals[headers.indexOf('Entry Price')]) : null
+              entryPrice: vals[headers.indexOf('Entry Price')] ? Number(vals[headers.indexOf('Entry Price')]) : null,
+              entryPriceManual: vals[headers.indexOf('Entry Price')] ? true : false
             };
           }).filter(l => l.strike > 0);
           

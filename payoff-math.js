@@ -293,6 +293,235 @@
     };
   }
 
+  // Expected move (1 SD) for NIFTY: spot * vol * sqrt(T), in points.
+  // Also returns the upper/lower strike levels for the expected move range.
+  function expectedMove(spot, vol, years) {
+    if (!Number.isFinite(spot) || !Number.isFinite(vol) || !Number.isFinite(years) || spot <= 0 || vol <= 0 || years <= 0) {
+      return { move: 0, upper: spot, lower: spot };
+    }
+    const move = spot * vol * Math.sqrt(Math.max(0.001, years));
+    return {
+      move,
+      upper: spot + move,
+      lower: spot - move,
+      pct: (move / spot) * 100
+    };
+  }
+
+  // Probability of touch (not just profit): chance spot breaches a strike before expiry.
+  // Approximation: 2 * (1 - N(d)) where d = |ln(spot/strike)| / (vol * sqrt(T)) for OTM strikes.
+  // For ITM strikes, uses the complementary formulation.
+  function probabilityOfTouch(spot, strike, years, vol, rate = 0.065) {
+    if (!Number.isFinite(spot) || !Number.isFinite(strike) || !Number.isFinite(years)
+      || !Number.isFinite(vol) || spot <= 0 || strike <= 0 || vol <= 0 || years <= 0) return null;
+    const sigmaTime = vol * Math.sqrt(Math.max(0.001, years));
+    const d = Math.abs(Math.log(spot / strike)) / sigmaTime;
+    // Probability of ever touching = 2 * (1 - N(d)) for OTM; capped at [0.1, 99.9]
+    const touchProb = 2 * (1 - normalCdf(d)) * 100;
+    return Math.min(99.9, Math.max(0.1, touchProb));
+  }
+
+  // Indian options cost model (2026): brokerage ₹20/order, STT 0.15% (sell side premium),
+  // exchange 0.03503%, SEBI ₹10/cr, stamp 0.003% (buy side premium), GST 18% on brokerage+exchange+SEBI.
+  // Returns per-leg and total costs for both entry and exit.
+  function computeStrategyCosts(legs, lotSize = 65, premiums = null) {
+    const BROKERAGE_PER_ORDER = 20;
+    const STT_RATE = 0.0015;        // 0.15% on sell side premium
+    const EXCHANGE_RATE = 0.0003503; // 0.03503%
+    const SEBI_PER_CR = 10;         // ₹10 per crore
+    const STAMP_RATE = 0.00003;     // 0.003% on buy side premium
+    const GST_RATE = 0.18;          // 18% on (brokerage + exchange + SEBI)
+
+    const lots = Number(lotSize) || 65;
+    const legCosts = legs.map((leg, i) => {
+      const premium = (premiums && premiums[i] !== undefined) ? Number(premiums[i]) : Number(leg.entryPrice || 0);
+      const qty = Number(leg.qty) || 1;
+      const contractValue = premium * qty * lots;
+      const isBuy = leg.action === 'BUY';
+
+      // Brokerage: ₹20 per order (per leg per side)
+      const brokerage = BROKERAGE_PER_ORDER;
+
+      // STT: 0.15% of premium, sell side only
+      const stt = isBuy ? 0 : contractValue * STT_RATE;
+
+      // Exchange: 0.03503% of contract value
+      const exchange = contractValue * EXCHANGE_RATE;
+
+      // SEBI: ₹10 per crore
+      const sebi = (contractValue / 10000000) * SEBI_PER_CR;
+
+      // Stamp duty: 0.003% of premium, buy side only
+      const stamp = isBuy ? contractValue * STAMP_RATE : 0;
+
+      // GST: 18% on (brokerage + exchange + SEBI)
+      const gst = (brokerage + exchange + sebi) * GST_RATE;
+
+      const total = brokerage + stt + exchange + sebi + stamp + gst;
+
+      return {
+        legIndex: i,
+        action: leg.action,
+        type: leg.type,
+        strike: Number(leg.strike),
+        premium,
+        qty,
+        contractValue,
+        brokerage,
+        stt,
+        exchange,
+        sebi,
+        stamp,
+        gst,
+        total,
+        netPremium: isBuy ? -(premium * qty * lots + total) : (premium * qty * lots - total)
+      };
+    });
+
+    const totals = legCosts.reduce((acc, c) => ({
+      brokerage: acc.brokerage + c.brokerage,
+      stt: acc.stt + c.stt,
+      exchange: acc.exchange + c.exchange,
+      sebi: acc.sebi + c.sebi,
+      stamp: acc.stamp + c.stamp,
+      gst: acc.gst + c.gst,
+      total: acc.total + c.total,
+      netPremium: acc.netPremium + c.netPremium
+    }), { brokerage: 0, stt: 0, exchange: 0, sebi: 0, stamp: 0, gst: 0, total: 0, netPremium: 0 });
+
+    return { legCosts, totals };
+  }
+
+  // Rough SPAN-style margin estimate for NIFTY option selling.
+  // For defined-risk spreads: margin ≈ (max loss per lot) × lots + SPAN buffer.
+  // For naked sells: margin ≈ (spot × lotSize × margin%) − premium received.
+  function estimateMargin(legs, spot, lotSize = 65) {
+    const lots = Number(lotSize) || 65;
+    const s = Number(spot) || 24000;
+
+    // Separate sells and buys
+    const sells = legs.filter(l => l.action === 'SELL');
+    const buys = legs.filter(l => l.action === 'BUY');
+
+    // Net premium per lot
+    let netCreditPerLot = 0;
+    legs.forEach(l => {
+      const premium = Number(l.entryPrice || 0) * Number(l.qty || 1);
+      if (l.action === 'SELL') netCreditPerLot += premium;
+      else netCreditPerLot -= premium;
+    });
+
+    // For naked short straddle/strangle: SPAN ≈ (spot × lotSize × 15%) − credit
+    // For spreads: margin ≈ max loss per leg set × lots
+    let margin = 0;
+
+    if (sells.length > 0 && buys.length === 0) {
+      // Naked selling: worst case = (strike − 0) × lots for puts, or unlimited for calls
+      // Use conservative: ATM strike × lotSize × 12% (typical SPAN for NIFTY naked)
+      const atm = Math.round(s / 50) * 50;
+      const nakedMargin = atm * lots * 0.12; // 12% of notional
+      margin = Math.max(0, nakedMargin - netCreditPerLot * lots);
+    } else if (sells.length > 0 && buys.length > 0) {
+      // Defined risk: compute max loss from payoff
+      // Rough estimate: (wing width − net credit) × lots
+      const strikes = [...sells, ...buys].map(l => Number(l.strike)).sort((a, b) => a - b);
+      const wingWidth = strikes.length > 1 ? strikes[strikes.length - 1] - strikes[0] : 500;
+      margin = Math.max(0, (wingWidth - netCreditPerLot) * lots);
+    } else {
+      // Long-only: premium paid is the max loss
+      margin = Math.abs(netCreditPerLot) * lots;
+    }
+
+    // Add exposure margin (typically 3-5% for index options)
+    const exposureMargin = s * lots * 0.03;
+    return {
+      spnMargin: Math.round(margin),
+      exposureMargin: Math.round(exposureMargin),
+      totalMargin: Math.round(margin + exposureMargin),
+      netCreditPerLot: Math.round(netCreditPerLot),
+      marginToCreditRatio: netCreditPerLot > 0 ? (margin + exposureMargin) / (netCreditPerLot * lots) : null
+    };
+  }
+
+  // Validate a multi-leg strategy for risk, margin, and cost sanity.
+  // Returns { valid, warnings, errors, riskScore (0-100) }.
+  function validateStrategy(legs, spot, lotSize = 65) {
+    const warnings = [];
+    const errors = [];
+    let riskScore = 100;
+
+    if (!Array.isArray(legs) || legs.length === 0) {
+      errors.push('Strategy has no legs.');
+      return { valid: false, warnings, errors, riskScore: 0 };
+    }
+
+    const s = Number(spot) || 24000;
+    const sells = legs.filter(l => l.action === 'SELL');
+    const buys = legs.filter(l => l.action === 'BUY');
+    const nakedSells = sells.filter(l => {
+      // A naked sell has no corresponding buy at a further OTM strike of same type
+      const sameTypeBuys = buys.filter(b => b.type === l.type);
+      if (l.type === 'CE') {
+        // For CE sell, protection is a CE buy at higher strike
+        return !sameTypeBuys.some(b => Number(b.strike) > Number(l.strike));
+      } else {
+        // For PE sell, protection is a PE buy at lower strike
+        return !sameTypeBuys.some(b => Number(b.strike) < Number(l.strike));
+      }
+    });
+
+    // Check for undefined risk (naked calls especially)
+    const nakedCalls = nakedSells.filter(l => l.type === 'CE');
+    if (nakedCalls.length > 0) {
+      errors.push(`Naked Call sell(s) detected at strike(s): ${nakedCalls.map(l => l.strike).join(', ')}. Unlimited risk.`);
+      riskScore -= 40;
+    }
+    const nakedPuts = nakedSells.filter(l => l.type === 'PE');
+    if (nakedPuts.length > 0) {
+      warnings.push(`Naked Put sell(s) detected at strike(s): ${nakedPuts.map(l => l.strike).join(', ')}. Large downside risk.`);
+      riskScore -= 15;
+    }
+
+    // Check for zero-priced legs
+    const unpriced = legs.filter(l => !Number.isFinite(Number(l.entryPrice)) || Number(l.entryPrice) <= 0);
+    if (unpriced.length > 0) {
+      warnings.push(`${unpriced.length} leg(s) missing entry price. Payoff/POP estimates may be inaccurate.`);
+      riskScore -= 10;
+    }
+
+    // Check leg count
+    if (legs.length > 24) {
+      warnings.push(`High leg count (${legs.length}). Execution complexity and costs increase significantly.`);
+      riskScore -= 10;
+    }
+
+    // Check for excessive width
+    const allStrikes = legs.map(l => Number(l.strike)).filter(n => Number.isFinite(n));
+    if (allStrikes.length > 1) {
+      const width = Math.max(...allStrikes) - Math.min(...allStrikes);
+      const widthPct = (width / s) * 100;
+      if (widthPct > 15) {
+        warnings.push(`Wide strike range (${widthPct.toFixed(1)}% of spot). Lower capital efficiency.`);
+        riskScore -= 5;
+      }
+    }
+
+    // Margin check
+    const margin = estimateMargin(legs, s, lotSize);
+    if (margin.marginToCreditRatio && margin.marginToCreditRatio > 10) {
+      warnings.push(`Margin-to-credit ratio ${margin.marginToCreditRatio.toFixed(1)}x. Low return on margin.`);
+      riskScore -= 10;
+    }
+
+    return {
+      valid: errors.length === 0,
+      warnings,
+      errors,
+      riskScore: Math.max(0, Math.min(100, riskScore)),
+      margin
+    };
+  }
+
   return {
     normalCdf,
     normalInv,
@@ -304,6 +533,11 @@
     rightSlopeOf,
     computeBreakevens,
     estimatePop,
-    computePayoffStats
+    computePayoffStats,
+    expectedMove,
+    probabilityOfTouch,
+    computeStrategyCosts,
+    estimateMargin,
+    validateStrategy
   };
 });
