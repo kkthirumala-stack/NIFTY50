@@ -689,7 +689,7 @@
               <option value="credit">Net Credit (High to Low)</option>
               <option value="maxProfit">Max Profit (High to Low)</option>
               <option value="maxLoss">Max Loss (Low to High)</option>
-              <option value="pop">POP % (High to Low)</option>
+              <option value="pop" selected>POP % (High to Low)</option>
               <option value="margin">Margin (Low to High)</option>
               <option value="roc">ROC % (High to Low)</option>
               <option value="legs">Legs Count (Few to Many)</option>
@@ -2688,28 +2688,28 @@
           name: 'Optimized Symmetric 12-Leg (Workbench)',
           group: 'Non-Directional',
           isHighPop: true,
-          note: 'Symmetric ±50/±550/±750/±1350/±1750/±2350. 8 BUY hedges first, 4 SELL income layers. Debit-drag minimized.',
-          adjustmentNote: '💡 <strong>Margin Sequencing:</strong> Batch A (8 BUY hedges: ±50/±750/±1750/±2350) → collateral perimeter. Batch B (4 SELL income: ±550/±1350) → SPAN offsets. Target 35-45% credit. Adjust: roll tested income layer further OTM.',
+          note: 'Symmetric ±500/±1100/±1500/±2200/±2700/±3300. 3 SELL + 3 BUY per side = defined risk both wings. Credit spreads (±500/±1100, ±1500/±2200) + financed catastrophe wings (±2700/±3300). ~1.5 SD short strikes for >85% POP.',
+          adjustmentNote: '💡 <strong>Margin Sequencing:</strong> Batch A (7 SELL legs: ±500/±1500/±3300) → collect credit first. Batch B (5 BUY legs: ±1100/±2200/±2700) → buy protection with premium. Target 35-45% net credit. Defined risk both sides via balanced long/short leg counts.',
           svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,28 18,22 28,14 40,14 48,22 60,22 68,14 80,14 90,28" stroke="#1f6fb2" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
           legs: [
-            // Batch A: Protective Collateral Legs (8 BUY legs - execute first)
-            ['BUY', 'PE', -50, 1],     // Leg 1: Inner Open Core Shield (Put)
-            ['BUY', 'PE', -750, 1],    // Leg 3: Spread Collar Guard (Put)
-            ['BUY', 'PE', -1750, 1],   // Leg 5: Outer Protection Hedge (Put)
-            ['BUY', 'PE', -2350, 1],   // Leg 6: Extreme Catastrophe Guard (Put)
-            ['BUY', 'CE', 50, 1],      // Leg 7: Inner Open Core Shield (Call)
-            ['BUY', 'CE', 750, 1],     // Leg 9: Spread Collar Guard (Call)
-            ['BUY', 'CE', 1750, 1],    // Leg 11: Outer Protection Hedge (Call)
-            ['BUY', 'CE', 2350, 1],    // Leg 12: Extreme Catastrophe Guard (Call)
-            // Batch B: High-Ratio Premium Writers (4 SELL legs - execute second)
-            ['SELL', 'PE', -550, 1],   // Leg 2: Income Layer 1 (Put)
-            ['SELL', 'PE', -1350, 1],  // Leg 4: Income Layer 2 Ratio (Put)
-            ['SELL', 'CE', 550, 1],    // Leg 8: Income Layer 1 (Call)
-            ['SELL', 'CE', 1350, 1]    // Leg 10: Income Layer 2 Ratio (Call)
+            // Put side: 2 credit spreads + 1 financed catastrophe wing (3 short / 3 long = defined risk)
+            ['SELL', 'PE', -500, 1],     // Leg 1: Income Layer 1 (Put) - sell ~1.5 SD OTM
+            ['BUY', 'PE', -1100, 1],     // Leg 2: Protection Layer 1 (Put) - buy further OTM
+            ['SELL', 'PE', -1500, 1],    // Leg 3: Income Layer 2 Ratio (Put) - sell ~2.5 SD OTM
+            ['BUY', 'PE', -2200, 1],     // Leg 4: Protection Layer 2 Ratio (Put) - buy further OTM
+            ['BUY', 'PE', -2700, 1],     // Leg 5: Catastrophe Hedge (Put) - buy outer wing
+            ['SELL', 'PE', -3300, 1],    // Leg 6: Catastrophe Finance (Put) - sell further OTM to fund hedge
+            // Call side: 2 credit spreads + 1 financed catastrophe wing (3 short / 3 long = defined risk)
+            ['SELL', 'CE', 500, 1],      // Leg 7: Income Layer 1 (Call) - sell ~1.5 SD OTM
+            ['BUY', 'CE', 1100, 1],      // Leg 8: Protection Layer 1 (Call) - buy further OTM
+            ['SELL', 'CE', 1500, 1],     // Leg 9: Income Layer 2 Ratio (Call) - sell ~2.5 SD OTM
+            ['BUY', 'CE', 2200, 1],      // Leg 10: Protection Layer 2 Ratio (Call) - buy further OTM
+            ['BUY', 'CE', 2700, 1],      // Leg 11: Catastrophe Hedge (Call) - buy outer wing
+            ['SELL', 'CE', 3300, 1]      // Leg 12: Catastrophe Finance (Call) - sell further OTM to fund hedge
           ],
           optimizedSymmetric: true,
-          batchA: [0,1,2,3,4,5,6,7], // Indices of 8 BUY legs
-          batchB: [8,9,10,11], // Indices of 4 SELL legs
+          batchA: [0,2,3,5,7,9,11], // Indices of 7 SELL legs (income + finance)
+          batchB: [1,4,6,8,10], // Indices of 5 BUY legs (protection + catastrophe)
           profitTargetPct: 40
         },
         {
@@ -5104,7 +5104,7 @@
 
       function renderStrategies() {
         const filter = state.activeFilter;
-        const sortBy = $('#stratSortBy')?.value || 'name';
+        const sortBy = $('#stratSortBy')?.value || 'pop';
         const filterBy = $('#stratFilterBy')?.value || 'all';
         
         const coreFeaturedNames = [
