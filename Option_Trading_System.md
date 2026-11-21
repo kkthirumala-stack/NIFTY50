@@ -1,50 +1,53 @@
 # Option Trading System
 
-## Best Core Strategy
+## Recommended Core Strategy
 
-The best beginner-to-intermediate options strategy is a defined-risk spread strategy, especially:
+For many beginner-to-intermediate traders, a sensible starting point is a defined-risk vertical spread strategy, especially:
 
-- Bull Call Spread
-- Bear Put Spread
-- Bull Put Spread
-- Bear Call Spread
+- Bull Call Spread (debit spread)
+- Bear Put Spread (debit spread)
+- Bull Put Spread (credit spread)
+- Bear Call Spread (credit spread)
 
-These are superior for most retail traders because they:
+These are reasonable for most retail traders because they:
 
-- define maximum loss upfront
+- define maximum loss upfront at expiration
 - limit emotional decision-making
-- require less capital than naked options
-- work better in range-bound or mildly directional markets
-- are easier to track and review
+- require less capital than naked short options
+- have simpler payoff profiles than multi-leg structures, which makes them easier to track and review
+
+Note: "defined risk" describes the payoff at expiration. Execution risks (slippage, assignment, early exercise, liquidity) still apply.
 
 ## Recommended Build Strategy
 
 Use a two-layer system:
 
 ### Layer 1: Core Setup
-Trade only defined-risk spreads in the following conditions:
+Trade only defined-risk spreads, matched to the market view:
 
-- Bull Call Spread: slightly bullish market
-- Bear Put Spread: slightly bearish market
-- Bull Put Spread: neutral to bullish range market
-- Bear Call Spread: neutral to bearish range market
+- Bull Call Spread: moderately bullish — needs an upward move to profit (debit paid)
+- Bear Put Spread: moderately bearish — needs a downward move to profit (debit paid)
+- Bull Put Spread: neutral to mildly bullish — profits from stall or rise (credit collected)
+- Bear Call Spread: neutral to mildly bearish — profits from stall or decline (credit collected)
 
-Best market environment:
+Supportive market environment (evaluate, do not treat as a rule):
 
-- sideways or modest trend
-- not near major earnings or extreme volatility shocks
-- 30 to 60 days to expiration
-- moderate implied volatility, not extreme
+- sideways or modest trend, with no strong conflicting signal
+- away from major earnings or known volatility shocks unless the risk is understood
+- expiration selected to match the thesis: ~30-60 DTE is a common example for credit spreads, but shorter or longer can be right depending on underlying, costs, and liquidity
+- moderate implied volatility — neither unusually cheap nor a volatility spike
+
+Debit spreads need a directional move; credit spreads need the underlying to stay on the right side of the short strike. Neither is "better for range-bound markets" — they answer different questions.
 
 ### Layer 2: Advanced Setup (Only After You Have Consistency)
-After you have 50–100 reviewed trades, add:
+After you have demonstrated consistency over a meaningful sample (for example 50-100 fully reviewed trades) and understand your edge and costs, consider adding:
 
 - Iron Condors
 - Calendar Spreads
 - Diagonal Spreads
 - Short premium strategies with strict risk rules
 
-Do not start here. Most traders fail because they advance too early.
+Do not start here. Most traders fail because they advance too early. Note that the trade count is a milestone, not proof of skill — winning record, risk discipline, and a reliable review process are what matter.
 
 ## Risk Rules
 
@@ -68,7 +71,7 @@ A simple example:
 - Bull Put Spread: sell a put spread in a range or mild uptrend
 - Bear Call Spread: sell a call spread in a range or mild downtrend
 
-These are good starter trades because they capture time decay while keeping risk defined.
+These are good starter trades because they can collect time decay while keeping the payoff risk defined. Before relying on them, confirm liquidity (bid-ask width), commission and slippage costs, and the plan for handling early assignment or expiration.
 
 ## Exit Rules
 
@@ -78,11 +81,21 @@ Before entering, define:
 - target profit level
 - stop-loss or adjustment rule
 
-Example:
+Example thresholds (illustrative only — calibrate to your own tested edge, costs, and volatility regime):
 
-- Target: 25% to 40% of max profit
-- Stop: 50% to 70% of max loss or a breakdown in the trade thesis
-- If the trade moves against you quickly, reduce or exit early
+- Target: 25% to 40% of max profit, measured as the change in position P/L from entry (premium received minus current mark, or move in spread value for debit spreads)
+- Stop: 50% to 70% of the maximum loss the position can incur beyond entry, or exit if the reason for the trade no longer holds
+- If the trade moves against you quickly, reduce or exit early rather than adding size
+
+Be explicit in your journal which basis you use for "max profit" and "max loss" (per-share, per-contract, or whole-position currency) so results across trades are comparable.
+
+## Execution Risks to Understand
+
+- **Liquidity and bid-ask spread:** wide spreads can erase the modeled edge; prefer strikes with real volume and open interest and use limit orders.
+- **Commissions and slippage:** account for round-trip costs per leg before sizing a trade.
+- **Assignment and early exercise:** short legs, especially American-style options, can be exercised before expiration, creating stock positions or margin calls if unhandled.
+- **Expiration handling:** define in advance what you will do if the position is near the money at expiration — close, roll, or accept assignment.
+- **Defined risk vs. defined outcome:** maximum loss is defined at expiration but the intraday mark can move before then, which is a real stress event even if the final loss is bounded.
 
 ## Greeks to Learn First
 
@@ -151,18 +164,20 @@ Avoid these as your primary system:
 
 ## Final Recommendation
 
-If you want one practical strategy to build around, use:
+If you want a practical structure to build around, consider:
 
-- Bull Put Spread for neutral-to-bullish range markets
-- Bear Call Spread for neutral-to-bearish range markets
+- Bull Put Spread for neutral-to-mildly-bullish markets
+- Bear Call Spread for neutral-to-mildly-bearish markets
 
 Then add:
 
 - Bull Call Spread and Bear Put Spread for stronger directional setups
 
-This is the best beginner-to-advanced foundation because it creates a repeatable, low-drama structure that scales with discipline.
+This sequence is a common beginner-to-intermediate foundation because it creates a repeatable, low-drama process that scales with discipline — not because it guarantees profit. Whether a spread is the right choice depends on your tested edge, underlying volatility, and freedom from unmanaged execution risk.
 
 ## 30-Day Learning Plan
+
+This plan is a study schedule, not a readiness test. Each week should end with a review of what you did and did not understand.
 
 ### Week 1
 - Learn option basics
@@ -170,22 +185,22 @@ This is the best beginner-to-advanced foundation because it creates a repeatable
 - Learn how spreads reduce risk
 
 ### Week 2
-- Practice vertical spreads on paper
-- Review profit/loss diagrams
-- Study delta and theta
+- Practice vertical spreads on paper or in a simulator
+- Review profit/loss diagrams, including how Greek exposures change through the trade
+- Study delta and theta; then add vega and gamma
 
 ### Week 3
-- Trade small sizes with strict rules
-- Track 20 to 30 trades
-- Review winners and losers separately
+- Trade small sizes with strict rules (or continue in the simulator if unclear)
+- Track every attempt, including paper trades
+- Review winners and losers separately, comparing actual outcome to the plan
 
 ### Week 4
-- Add risk and trade journaling
-- Focus on consistency
-- Only then consider more advanced strategies
+- Add explicit risk management and trade journaling
+- Focus on consistency of process (entry criteria, sizing, exits), not just P/L
+- Only consider more advanced strategies once the core process is genuinely repeatable
 
 ## Bottom Line
 
-The best options strategy to build around is not the flashiest one. It is the one that gives you defined risk, good probability, and a process you can repeat under pressure.
+The right options strategy to build around is not the flashiest one. It is the one you can under­stand, size responsibly, and repeat under pressure — with defined risk, tested edge, and consistent process.
 
-For most traders, that means starting with vertical spreads and building a structured plan around them.
+For many traders, a reasonable starting point is vertical spreads with a structured plan around them, provided execution risks (liquidity, slippage, assignment, expiration handling) are understood and managed.

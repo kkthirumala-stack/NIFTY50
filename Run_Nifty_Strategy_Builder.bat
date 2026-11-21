@@ -2,13 +2,20 @@
 setlocal
 cd /d "%~dp0"
 
-where node >nul 2>nul
-if errorlevel 1 (
-  echo Node.js is required. Install Node.js, then run this file again.
-  pause
-  exit /b 1
-)
+echo.
+echo ==========================================
+echo   NIFTY Strategy Builder
+echo ==========================================
+echo.
+echo Opening Nifty_Strategy_Builder.html in default browser...
+echo.
+echo Note: Live NSE data requires manual CSV upload or API credentials.
+echo The app works fully offline with simulated data for backtesting.
+echo.
 
-start "Nifty Strategy Builder NSE Bridge" "%ComSpec%" /k node "%~dp0Nifty_Option_Chain_Server.js"
-timeout /t 2 /nobreak >nul
-start "" "http://127.0.0.1:8765/"
+start "" "%~dp0Nifty_Strategy_Builder.html"
+
+echo.
+echo If browser doesn't open, double-click Nifty_Strategy_Builder.html manually.
+echo.
+pause

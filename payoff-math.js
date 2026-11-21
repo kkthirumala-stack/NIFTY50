@@ -55,9 +55,12 @@
   }
 
   // Slope of the payoff for spot above the highest strike (calls only).
+  // Unpriced legs are excluded, matching payoffAt's treatment of those legs.
   function rightSlopeOf(legs, lotSize) {
     return legs.reduce((slope, leg) => {
-      if (leg.type !== 'CE') return slope;
+      const entry = Number(leg.entryPrice);
+      if (leg.entryPrice === null || leg.entryPrice === undefined
+        || !Number.isFinite(entry) || entry < 0 || leg.type !== 'CE') return slope;
       return slope + (leg.action === 'BUY' ? 1 : -1) * Number(leg.qty) * lotSize;
     }, 0);
   }
@@ -81,30 +84,35 @@
     return breakevens;
   }
 
-  // Estimate probability of profit from breakevens around the current spot.
-  // `payoffFn` is called at the midpoint of two breakevens to decide whether
-  // the profit region lies between or outside them. Returns a clamped
-  // percentage in [0.1, 99.9], or null when the inputs cannot support an
-  // estimate.
-  function estimatePop(breakevens, spot, years, vol, payoffFn, rightSlope, maxProfit, lastPnl) {
-    if (spot <= 0 || breakevens.length === 0) return null;
+  // Estimate probability of profit across all intervals separated by the
+  // breakevens. `payoffFn` classifies each interval as profitable or not.
+  // Returns a clamped percentage in [0.1, 99.9], or null without valid inputs.
+  function estimatePop(breakevens, spot, years, vol, payoffFn) {
+    if (!(spot > 0) || !(vol > 0) || !breakevens.length || typeof payoffFn !== 'function') return null;
     const stdDev = spot * vol * Math.sqrt(Math.max(0.001, years));
-    let pop;
-    if (breakevens.length === 1) {
-      const be = breakevens[0];
-      const isBullish = rightSlope > 0 || (maxProfit > 0 && lastPnl > 0);
-      const z = (be - spot) / stdDev;
-      pop = isBullish ? (1 - normalCdf(z)) * 100 : normalCdf(z) * 100;
-    } else {
-      const b1 = Math.min(breakevens[0], breakevens[1]);
-      const b2 = Math.max(breakevens[0], breakevens[1]);
-      const z1 = (b1 - spot) / stdDev;
-      const z2 = (b2 - spot) / stdDev;
-      const probBetween = (normalCdf(z2) - normalCdf(z1)) * 100;
-      const centerProfit = payoffFn((b1 + b2) / 2) > 0;
-      pop = centerProfit ? probBetween : Math.max(0, 100 - probBetween);
+    if (!Number.isFinite(stdDev) || stdDev <= 0) return null;
+
+    const points = Array.from(new Set(breakevens.filter(Number.isFinite)))
+      .sort((a, b) => a - b);
+    if (!points.length) return null;
+
+    let profitableProbability = 0;
+    for (let index = 0; index <= points.length; index += 1) {
+      const low = index === 0 ? -Infinity : points[index - 1];
+      const high = index === points.length ? Infinity : points[index];
+      const probe = low === -Infinity
+        ? high - Math.max(stdDev, 1)
+        : high === Infinity
+          ? low + Math.max(stdDev, 1)
+          : (low + high) / 2;
+      if (payoffFn(probe) <= 0) continue;
+
+      const lowerProbability = low === -Infinity ? 0 : normalCdf((low - spot) / stdDev);
+      const upperProbability = high === Infinity ? 1 : normalCdf((high - spot) / stdDev);
+      profitableProbability += Math.max(0, upperProbability - lowerProbability) * 100;
     }
-    return Math.min(99.9, Math.max(0.1, pop));
+
+    return Math.min(99.9, Math.max(0.1, profitableProbability));
   }
 
   // Pure version of the UI's getPayoffStats(). Returns null metrics when no
@@ -122,11 +130,16 @@
       return { maxProfit: null, maxLoss: null, breakevens: [], pop: null };
     }
 
-    const breakpoints = Array.from(new Set([0, ...legs.map((leg) => Number(leg.strike))]))
+    const pricedLegs = legs.filter((leg) => {
+      const entry = Number(leg.entryPrice);
+      return leg.entryPrice !== null && leg.entryPrice !== undefined
+        && Number.isFinite(entry) && entry >= 0;
+    });
+    const breakpoints = Array.from(new Set([0, ...pricedLegs.map((leg) => Number(leg.strike))]))
       .filter((s) => s >= 0 && Number.isFinite(s))
       .sort((a, b) => a - b);
     const values = breakpoints.map((s) => ({ spot: s, pnl: payoff(s) }));
-    const slope = rightSlopeOf(legs, lotSize);
+    const slope = rightSlopeOf(pricedLegs, lotSize);
 
     let min = Math.min(...values.map((p) => p.pnl));
     let max = Math.max(...values.map((p) => p.pnl));
@@ -142,7 +155,7 @@
       }
     }
 
-    const pop = estimatePop(breakevens, spot, years, vol, payoff, slope, max, last.pnl);
+    const pop = estimatePop(breakevens, spot, years, vol, payoff);
 
     return {
       maxProfit: max,

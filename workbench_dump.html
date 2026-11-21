@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NIFTY 12-Leg Opstra Simulator & Payoff Workbench (₹)</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8;
+    --green: #22c55e; --red: #ef4444; --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; background: var(--panel); padding: 14px 18px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 14px; }
+  h1 { margin: 0; font-size: 1.15rem; }
+  .sub { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+  .btn { background: #2563eb; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.85rem; }
+  .btn:hover { background: #1d4ed8; }
+  .btn-danger { background: #dc2626; }
+  .btn-secondary { background: #334155; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tab { padding: 10px 16px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; color: var(--muted); cursor: pointer; font-weight: 600; }
+  .tab.active { background: #1e3a8a; color: #fff; border-color: var(--accent); }
+  .section { display: none; }
+  .section.active { display: block; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; background: var(--panel); padding: 14px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 14px; }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+  select, input[type="range"], input[type="number"] { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 6px 8px; border-radius: 6px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .card h4 { margin: 0 0 6px 0; font-size: 0.78rem; color: var(--muted); text-transform: uppercase; }
+  .card .val { font-size: 1.15rem; font-weight: 700; }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+  .chart-box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 14px; }
+  canvas { width: 100%; height: 340px; display: block; background: #0b1120; border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 8px; overflow: hidden; font-size: 0.85rem; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+  th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3) { text-align: left; }
+  th { background: #0f172a; color: var(--muted); }
+  td input { width: 80px; text-align: right; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>NIFTY 12-Leg Strategy, Opstra Paper Simulator & Backtester (₹)</h1>
+    <div class="sub" id="statusLine">Lot Size: 65 | Expiry: 29-Dec-2026 | Zero-Dependency Local App</div>
+  </div>
+  <div style="display:flex; gap:8px;">
+    <button class="btn" onclick="syncNSE()">🔄 Sync Live NSE</button>
+    <button class="btn btn-danger" onclick="stopServer()">⏻ Stop Server</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab(0)">1. Payoff & Legs Canvas</div>
+  <div class="tab" onclick="switchTab(1)">2. Opstra Paper Simulator & Auto-Adj</div>
+</div>
+
+<!-- TAB 1 -->
+<div class="section active" id="tab0">
+  <div class="controls">
+    <label>Strategy Preset
+      <select id="presetSelect" onchange="loadPreset()">
+        <option value="widerange">WideRange 29-Dec-2026 (+₹51,025.00 Credit)</option>
+        <option value="center">NSE 29-Dec-2026 Center-Profit (+₹3,776.50 Credit)</option>
+        <option value="ratio">2026-11-16 CSV Ratio Variant (-₹6,584.50 Debit)</option>
+      </select>
+    </label>
+    <label>Target Spot Price: <strong id="spotLabel">25111</strong>
+      <input type="range" id="spotSlider" min="22000" max="28000" step="10" value="25111" oninput="recalc()" />
+    </label>
+    <label>Days to Expiry (DTE): <strong id="dteLabel">44</strong>
+      <input type="range" id="dteSlider" min="0" max="60" step="1" value="44" oninput="recalc()" />
+    </label>
+    <label>IV Shock (%): <strong id="ivLabel">0.0%</strong>
+      <input type="range" id="ivSlider" min="-10" max="15" step="0.5" value="0" oninput="recalc()" />
+    </label>
+    <div style="display:flex; flex-direction:column; justify-content:center; gap:6px; font-size:0.85rem;">
+      <label style="flex-direction:row; align-items:center;"><input type="checkbox" id="toggleA" checked onchange="recalc()"> Batch A (Long Wings)</label>
+      <label style="flex-direction:row; align-items:center;"><input type="checkbox" id="toggleB" checked onchange="recalc()"> Batch B (Short Ratio)</label>
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="card"><h4>Net Entry Cashflow</h4><div class="val" id="cardCashflow">₹0.00</div></div>
+    <div class="card"><h4>Max Expiry Profit</h4><div class="val pos" id="cardMaxProfit">₹0.00</div></div>
+    <div class="card"><h4>Max Expiry Loss</h4><div class="val neg" id="cardMaxLoss">₹0.00</div></div>
+    <div class="card"><h4>Live MTM at Spot</h4><div class="val" id="cardLiveMtm">₹0.00</div></div>
+    <div class="card"><h4>Breakevens (Expiry)</h4><div class="val" id="cardBreakevens">--</div></div>
+  </div>
+
+  <div class="chart-box">
+    <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:0.82rem; color:var(--muted);">
+      <span><strong>Payoff Diagram:</strong> Green/Red = Expiry P&L | Cyan Dashed = T+N MTM Curve | Yellow = Current Spot</span>
+      <span id="hoverReadout">Hover chart to inspect Spot & P&L</span>
+    </div>
+    <canvas id="payoffCanvas"></canvas>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>#</th><th>Tier Name</th><th>Batch</th><th>Action</th><th>Lots (Qty)</th><th>Strike</th><th>Type</th><th>Entry Price (₹)</th><th>Cashflow (₹)</th>
+      </tr>
+    </thead>
+    <tbody id="legsBody"></tbody>
+  </table>
+</div>
+
+<!-- TAB 2 -->
+<div class="section" id="tab1">
+  <div class="controls">
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+      <button class="btn" onclick="stepDay(-1)">⏮ -1 Day</button>
+      <button class="btn" onclick="stepDay(1)">⏭ +1 Day</button>
+      <button class="btn btn-secondary" onclick="rollStrikes(-50)">⬅ Roll -50</button>
+      <button class="btn btn-secondary" onclick="rollStrikes(50)">➡ Roll +50</button>
+    </div>
+    <label>Simulated Spot: <strong id="simSpotLabel">25111</strong>
+      <input type="range" id="simSpotSlider" min="22000" max="28000" step="10" value="25111" oninput="syncSimFromSlider()" />
+    </label>
+    <label>Remaining DTE: <strong id="simDteLabel">44</strong>
+      <input type="range" id="simDteSlider" min="0" max="60" step="1" value="44" oninput="syncSimFromSlider()" />
+    </label>
+  </div>
+  <div class="chart-box">
+    <canvas id="simCanvas"></canvas>
+  </div>
+</div>
+
+<script>
+const LOT_SIZE = 65;
+const BASE_IV = 0.14;
+const R = 0.07;
+
+const PRESETS = {
+  widerange: [
+    { tier: "Far Put Wing", batch: "A", side: "BUY", lots: 4, strike: 22800, type: "PE", price: 45.00 },
+    { tier: "Mid Put Wing", batch: "A", side: "BUY", lots: 4, strike: 23300, type: "PE", price: 58.00 },
+    { tier: "Inner Put Guard", batch: "A", side: "BUY", lots: 2, strike: 23800, type: "PE", price: 93.00 },
+    { tier: "Short Put Outer", batch: "B", side: "SELL", lots: 3, strike: 24400, type: "PE", price: 173.25 },
+    { tier: "Short Put Core", batch: "B", side: "SELL", lots: 3, strike: 24600, type: "PE", price: 218.75 },
+    { tier: "Short Put Inner", batch: "B", side: "SELL", lots: 2, strike: 25000, type: "PE", price: 334.70 },
+    { tier: "Short Call Inner", batch: "B", side: "SELL", lots: 2, strike: 25300, type: "CE", price: 468.50 },
+    { tier: "Short Call Core", batch: "B", side: "SELL", lots: 3, strike: 25700, type: "CE", price: 293.40 },
+    { tier: "Short Call Outer", batch: "B", side: "SELL", lots: 3, strike: 25900, type: "CE", price: 224.60 },
+    { tier: "Inner Call Guard", batch: "A", side: "BUY", lots: 2, strike: 26500, type: "CE", price: 94.50 },
+    { tier: "Mid Call Wing", batch: "A", side: "BUY", lots: 2, strike: 27000, type: "CE", price: 47.45 },
+    { tier: "Far Call Wing", batch: "A", side: "BUY", lots: 2, strike: 27500, type: "CE", price: 25.50 }
+  ],
+  center: [
+    { tier: "Far Put Wing", batch: "A", side: "BUY", lots: 4, strike: 23300, type: "PE", price: 58.00 },
+    { tier: "Mid Put Wing", batch: "A", side: "BUY", lots: 4, strike: 23800, type: "PE", price: 93.00 },
+    { tier: "Short Put Outer", batch: "B", side: "SELL", lots: 4, strike: 24600, type: "PE", price: 218.75 },
+    { tier: "Short Put ATM", batch: "B", side: "SELL", lots: 4, strike: 25000, type: "PE", price: 334.70 },
+    { tier: "Short Call ATM", batch: "B", side: "SELL", lots: 4, strike: 25300, type: "CE", price: 468.50 },
+    { tier: "Short Call Outer", batch: "B", side: "SELL", lots: 4, strike: 25700, type: "CE", price: 293.40 },
+    { tier: "Mid Call Wing", batch: "A", side: "BUY", lots: 4, strike: 26500, type: "CE", price: 94.50 },
+    { tier: "Far Call Wing", batch: "A", side: "BUY", lots: 4, strike: 27000, type: "CE", price: 47.45 }
+  ],
+  ratio: [
+    { tier: "Long Put Hedge", batch: "A", side: "BUY", lots: 6, strike: 24400, type: "PE", price: 173.25 },
+    { tier: "Short Put Ratio", batch: "B", side: "SELL", lots: 4, strike: 25000, type: "PE", price: 334.70 },
+    { tier: "Short Call Ratio", batch: "B", side: "SELL", lots: 4, strike: 25300, type: "CE", price: 468.50 },
+    { tier: "Long Call Hedge", batch: "A", side: "BUY", lots: 6, strike: 25900, type: "CE", price: 224.60 }
+  ]
+};
+
+let legs = [];
+let hoverSpot = null;
+
+function normCDF(x) {
+  const t = 1 / (1 + 0.2316419 * Math.abs(x));
+  const d = 0.3989423 * Math.exp(-x * x / 2);
+  let prob = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return x > 0 ? 1 - prob : prob;
+}
+
+function bsPrice(S, K, T, r, sigma, type) {
+  if (T <= 0.0001) return type === "CE" ? Math.max(0, S - K) : Math.max(0, K - S);
+  const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * Math.sqrt(T));
+  const d2 = d1 - sigma * Math.sqrt(T);
+  if (type === "CE") return S * normCDF(d1) - K * Math.exp(-r * T) * normCDF(d2);
+  return K * Math.exp(-r * T) * normCDF(-d2) - S * normCDF(-d1);
+}
+
+function fmtINR(val) {
+  const sign = val < 0 ? "-" : "";
+  return sign + "₹" + Math.abs(val).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function loadPreset() {
+  const key = document.getElementById("presetSelect").value;
+  legs = JSON.parse(JSON.stringify(PRESETS[key]));
+  renderTable();
+  recalc();
+}
+
+function renderTable() {
+  const tbody = document.getElementById("legsBody");
+  tbody.innerHTML = "";
+  legs.forEach((leg, i) => {
+    const qty = leg.lots * LOT_SIZE;
+    const cf = (leg.side === "SELL" ? 1 : -1) * leg.price * qty;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${i + 1}</td>
+      <td>${leg.tier}</td>
+      <td>${leg.batch}</td>
+      <td class="${leg.side === 'SELL' ? 'pos' : 'neg'}">${leg.side}</td>
+      <td>${leg.lots} (${qty})</td>
+      <td>${leg.strike}</td>
+      <td>${leg.type}</td>
+      <td><input type="number" step="0.05" value="${leg.price}" onchange="updatePrice(${i}, this.value)"></td>
+      <td class="${cf >= 0 ? 'pos' : 'neg'}">${fmtINR(cf)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function updatePrice(idx, val) {
+  legs[idx].price = parseFloat(val) || 0;
+  renderTable();
+  recalc();
+}
+
+function activeLegs() {
+  const useA = document.getElementById("toggleA").checked;
+  const useB = document.getElementById("toggleB").checked;
+  return legs.filter(l => (l.batch === "A" && useA) || (l.batch === "B" && useB));
+}
+
+function evalPortfolio(spot, dte, ivShock) {
+  const act = activeLegs();
+  const T = Math.max(0, dte) / 365;
+  const sigma = Math.max(0.03, BASE_IV + ivShock / 100);
+  let expiryPnl = 0;
+  let mtmPnl = 0;
+  act.forEach(l => {
+    const qty = l.lots * LOT_SIZE;
+    const dir = l.side === "SELL" ? 1 : -1;
+    const intrinsic = l.type === "CE" ? Math.max(0, spot - l.strike) : Math.max(0, l.strike - spot);
+    const theo = bsPrice(spot, l.strike, T, R, sigma, l.type);
+    expiryPnl += dir * (l.price - intrinsic) * qty;
+    mtmPnl += dir * (l.price - theo) * qty;
+  });
+  return { expiryPnl, mtmPnl };
+}
+
+function recalc() {
+  const spot = parseFloat(document.getElementById("spotSlider").value);
+  const dte = parseFloat(document.getElementById("dteSlider").value);
+  const iv = parseFloat(document.getElementById("ivSlider").value);
+  document.getElementById("spotLabel").textContent = spot;
+  document.getElementById("dteLabel").textContent = dte;
+  document.getElementById("ivLabel").textContent = iv.toFixed(1) + "%";
+  document.getElementById("simSpotSlider").value = spot;
+  document.getElementById("simSpotLabel").textContent = spot;
+  document.getElementById("simDteSlider").value = dte;
+  document.getElementById("simDteLabel").textContent = dte;
+
+  const act = activeLegs();
+  const netCf = act.reduce((acc, l) => acc + (l.side === "SELL" ? 1 : -1) * l.price * l.lots * LOT_SIZE, 0);
+  const cfEl = document.getElementById("cardCashflow");
+  cfEl.textContent = fmtINR(netCf);
+  cfEl.className = "val " + (netCf >= 0 ? "pos" : "neg");
+
+  const minS = 22000, maxS = 28000, step = 25;
+  let maxP = -Infinity, minP = Infinity;
+  const breakevens = [];
+  let prevP = null, prevS = null;
+
+  for (let s = minS; s <= maxS; s += step) {
+    const { expiryPnl } = evalPortfolio(s, dte, iv);
+    if (expiryPnl > maxP) maxP = expiryPnl;
+    if (expiryPnl < minP) minP = expiryPnl;
+    if (prevP !== null && ((prevP < 0 && expiryPnl >= 0) || (prevP >= 0 && expiryPnl < 0))) {
+      const be = prevS + (0 - prevP) * (s - prevS) / (expiryPnl - prevP);
+      breakevens.push(Math.round(be));
+    }
+    prevP = expiryPnl;
+    prevS = s;
+  }
+
+  document.getElementById("cardMaxProfit").textContent = fmtINR(maxP);
+  document.getElementById("cardMaxLoss").textContent = fmtINR(minP);
+  const live = evalPortfolio(spot, dte, iv).mtmPnl;
+  const liveEl = document.getElementById("cardLiveMtm");
+  liveEl.textContent = fmtINR(live);
+  liveEl.className = "val " + (live >= 0 ? "pos" : "neg");
+  document.getElementById("cardBreakevens").textContent = breakevens.length ? breakevens.join(" / ") : "None";
+
+  drawChart("payoffCanvas", spot, dte, iv);
+  drawChart("simCanvas", spot, dte, iv);
+}
+
+function drawChart(canvasId, currentSpot, dte, iv) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0) return;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width, H = rect.height;
+  const pad = { top: 20, right: 24, bottom: 32, left: 78 };
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
+
+  const minS = 22200, maxS = 27800, step = 25;
+  const pts = [];
+  let minY = -25000, maxY = 25000;
+
+  for (let s = minS; s <= maxS; s += step) {
+    const res = evalPortfolio(s, dte, iv);
+    pts.push({ s, exp: res.expiryPnl, mtm: res.mtmPnl });
+    minY = Math.min(minY, res.expiryPnl, res.mtmPnl);
+    maxY = Math.max(maxY, res.expiryPnl, res.mtmPnl);
+  }
+  const yMargin = (maxY - minY) * 0.12 || 10000;
+  minY -= yMargin; maxY += yMargin;
+
+  const xMap = s => pad.left + ((s - minS) / (maxS - minS)) * plotW;
+  const yMap = v => pad.top + ((maxY - v) / (maxY - minY)) * plotH;
+  const zeroY = yMap(0);
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Grid & Y labels
+  ctx.strokeStyle = "#1e293b";
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "11px system-ui";
+  ctx.textAlign = "right";
+  for (let i = 0; i <= 5; i++) {
+    const val = minY + (i / 5) * (maxY - minY);
+    const y = yMap(val);
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+    ctx.fillText("₹" + Math.round(val / 1000) + "k", pad.left - 8, y + 4);
+  }
+
+  // X labels
+  ctx.textAlign = "center";
+  for (let s = 22500; s <= 27500; s += 500) {
+    const x = xMap(s);
+    ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, H - pad.bottom); ctx.stroke();
+    ctx.fillText(s, x, H - 10);
+  }
+
+  // Zero line
+  ctx.strokeStyle = "#64748b";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(pad.left, zeroY); ctx.lineTo(W - pad.right, zeroY); ctx.stroke();
+
+  // Green Expiry Shaded Area
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(pad.left, pad.top, plotW, Math.max(0, zeroY - pad.top));
+  ctx.clip();
+  ctx.beginPath();
+  ctx.moveTo(xMap(pts[0].s), zeroY);
+  pts.forEach(p => ctx.lineTo(xMap(p.s), yMap(p.exp)));
+  ctx.lineTo(xMap(pts[pts.length - 1].s), zeroY);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(34, 197, 94, 0.22)";
+  ctx.fill();
+  ctx.restore();
+
+  // Red Expiry Shaded Area
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(pad.left, zeroY, plotW, Math.max(0, H - pad.bottom - zeroY));
+  ctx.clip();
+  ctx.beginPath();
+  ctx.moveTo(xMap(pts[0].s), zeroY);
+  pts.forEach(p => ctx.lineTo(xMap(p.s), yMap(p.exp)));
+  ctx.lineTo(xMap(pts[pts.length - 1].s), zeroY);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(239, 68, 68, 0.22)";
+  ctx.fill();
+  ctx.restore();
+
+  // Expiry Curve
+  ctx.strokeStyle = "#22c55e";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(xMap(p.s), yMap(p.exp)) : ctx.lineTo(xMap(p.s), yMap(p.exp)));
+  ctx.stroke();
+
+  // T+N MTM Curve
+  ctx.strokeStyle = "#38bdf8";
+  ctx.setLineDash([6, 4]);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(xMap(p.s), yMap(p.mtm)) : ctx.lineTo(xMap(p.s), yMap(p.mtm)));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Current Spot Marker
+  const sx = xMap(currentSpot);
+  ctx.strokeStyle = "#f59e0b";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(sx, pad.top); ctx.lineTo(sx, H - pad.bottom); ctx.stroke();
+
+  // Hover Crosshair
+  if (hoverSpot && hoverSpot >= minS && hoverSpot <= maxS) {
+    const hx = xMap(hoverSpot);
+    const hVal = evalPortfolio(hoverSpot, dte, iv);
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(hx, pad.top); ctx.lineTo(hx, H - pad.bottom); ctx.stroke();
+    document.getElementById("hoverReadout").textContent =
+      `Spot: ${Math.round(hoverSpot)} | Expiry P&L: ${fmtINR(hVal.expiryPnl)} | T+N MTM: ${fmtINR(hVal.mtmPnl)}`;
+  }
+}
+
+document.getElementById("payoffCanvas").addEventListener("mousemove", e => {
+  const rect = e.target.getBoundingClientRect();
+  const padLeft = 78, padRight = 24;
+  const ratio = (e.clientX - rect.left - padLeft) / (rect.width - padLeft - padRight);
+  hoverSpot = 22200 + ratio * (27800 - 22200);
+  recalc();
+});
+
+function switchTab(idx) {
+  document.querySelectorAll(".tab").forEach((t, i) => t.classList.toggle("active", i === idx));
+  document.querySelectorAll(".section").forEach((s, i) => s.classList.toggle("active", i === idx));
+  recalc();
+}
+
+function stepDay(delta) {
+  const slider = document.getElementById("dteSlider");
+  slider.value = Math.max(0, Math.min(60, parseInt(slider.value) - delta));
+  recalc();
+}
+
+function rollStrikes(pts) {
+  legs.forEach(l => l.strike += pts);
+  renderTable();
+  recalc();
+}
+
+function syncSimFromSlider() {
+  document.getElementById("spotSlider").value = document.getElementById("simSpotSlider").value;
+  document.getElementById("dteSlider").value = document.getElementById("simDteSlider").value;
+  recalc();
+}
+
+async function syncNSE() {
+  try {
+    const res = await fetch("/api/nse");
+    const data = await res.json();
+    if (data.spot) {
+      document.getElementById("spotSlider").value = Math.round(data.spot);
+    }
+    if (data.quotes) {
+      legs.forEach(l => {
+        const key = `${l.strike}_${l.type}`;
+        if (data.quotes[key]) l.price = data.quotes[key];
+      });
+      renderTable();
+    }
+    document.getElementById("statusLine").textContent = `Synced: ${data.source} (${data.timestamp}) | Spot: ${data.spot}`;
+    recalc();
+  } catch (err) {
+    alert("Could not reach local Python server. Make sure you launched via Run_Workbench.bat / launch_workbench.py.");
+  }
+}
+
+async function stopServer() {
+  try { await fetch("/api/shutdown", { method: "POST" }); } catch (e) {}
+  document.body.innerHTML = "<h2 style='padding:40px;text-align:center;'>Workbench Server Stopped. You may close this tab.</h2>";
+}
+
+window.addEventListener("resize", recalc);
+window.addEventListener("DOMContentLoaded", loadPreset);
+</script>
+</body>
+</html>

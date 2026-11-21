@@ -17,6 +17,36 @@ async function getAvailablePort() {
   return port;
 }
 
+async function startServer({ preload = '', port }) {
+  const nodeArgs = [];
+  if (preload) {
+    nodeArgs.push('--import', `data:text/javascript,${encodeURIComponent(preload)}`);
+  }
+  nodeArgs.push(path.join(__dirname, 'Nifty_Option_Chain_Server.js'));
+  const child = spawn(process.execPath, nodeArgs, {
+    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
+    stdio: ['ignore', 'ignore', 'pipe']
+  });
+  let stderr = '';
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (chunk) => { stderr += chunk; });
+
+  const baseUrl = `http://127.0.0.1:${port}`;
+  let ready = false;
+  for (let attempt = 0; attempt < 50 && !ready; attempt += 1) {
+    if (child.exitCode !== null) {
+      throw new Error(`Server exited before becoming ready: ${stderr}`);
+    }
+    try {
+      ready = (await fetch(`${baseUrl}/health`)).ok;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  }
+  assert.equal(ready, true, `Server did not become ready: ${stderr}`);
+  return { child, stderr, baseUrl };
+}
+
 test('coalesces simultaneous option-chain requests for the same expiry', async (t) => {
   const port = await getAvailablePort();
   const preload = `
@@ -39,32 +69,8 @@ test('coalesces simultaneous option-chain requests for the same expiry', async (
       };
     };
   `;
-  const child = spawn(process.execPath, [
-    '--import',
-    `data:text/javascript,${encodeURIComponent(preload)}`,
-    path.join(__dirname, 'Nifty_Option_Chain_Server.js')
-  ], {
-    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
-    stdio: ['ignore', 'ignore', 'pipe']
-  });
-  let stderr = '';
-  child.stderr.setEncoding('utf8');
-  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  const { child, baseUrl } = await startServer({ preload, port });
   t.after(() => child.kill());
-
-  const baseUrl = `http://127.0.0.1:${port}`;
-  let ready = false;
-  for (let attempt = 0; attempt < 50 && !ready; attempt += 1) {
-    if (child.exitCode !== null) {
-      throw new Error(`Server exited before becoming ready: ${stderr}`);
-    }
-    try {
-      ready = (await fetch(`${baseUrl}/health`)).ok;
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-  }
-  assert.equal(ready, true, `Server did not become ready: ${stderr}`);
 
   const endpoint = `${baseUrl}/api/option-chain?symbol=NIFTY`;
   const [firstResponse, secondResponse] = await Promise.all([
@@ -135,32 +141,58 @@ test('accepts an ephemeral port value of 0', async (t) => {
   assert.equal(response.status, 200);
 });
 
-test('serves the portfolio workbench route', async (t) => {
+test('returns 502 with the NSE error message when NSE fails', async (t) => {
   const port = await getAvailablePort();
-  const child = spawn(process.execPath, [
-    path.join(__dirname, 'Nifty_Option_Chain_Server.js')
-  ], {
-    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
-    stdio: ['ignore', 'ignore', 'pipe']
-  });
-  let stderr = '';
-  child.stderr.setEncoding('utf8');
-  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  const preload = `
+    globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({}) });
+  `;
+  const { child, baseUrl } = await startServer({ preload, port });
   t.after(() => child.kill());
 
-  const baseUrl = `http://127.0.0.1:${port}`;
-  let ready = false;
-  for (let attempt = 0; attempt < 50 && !ready; attempt += 1) {
-    if (child.exitCode !== null) {
-      throw new Error(`Server exited before becoming ready: ${stderr}`);
-    }
-    try {
-      ready = (await fetch(`${baseUrl}/health`)).ok;
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-  }
-  assert.equal(ready, true, `Server did not become ready: ${stderr}`);
+  const response = await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY`);
+  assert.equal(response.status, 502);
+  const payload = await response.json();
+  assert.equal(payload.error, 'NSE returned HTTP 503.');
+});
+
+test('rejects a non-NIFTY symbol and an unknown expiry with 400', async (t) => {
+  const port = await getAvailablePort();
+  const preload = `
+    globalThis.fetch = async (input) => {
+      if (String(input).includes('option-chain-contract-info')) {
+        return { ok: true, json: async () => ({ expiryDates: ['05-Jun-2027'] }) };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          records: {
+            underlyingValue: 24000,
+            timestamp: 'chain-1',
+            data: [{ expiryDates: '05-Jun-2027' }]
+          }
+        })
+      };
+    };
+  `;
+  const { child, baseUrl } = await startServer({ preload, port });
+  t.after(() => child.kill());
+
+  const wrongSymbol = await fetch(`${baseUrl}/api/option-chain?symbol=BANKNIFTY`);
+  assert.equal(wrongSymbol.status, 400);
+  assert.equal((await wrongSymbol.json()).error, 'Only the NIFTY option chain is supported.');
+
+  const unknownExpiry = await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY&expiry=01-Jan-2099`);
+  assert.equal(unknownExpiry.status, 400);
+  assert.equal(
+    (await unknownExpiry.json()).error,
+    'The selected expiry is not in the current NSE contract list. Refresh and try again.'
+  );
+});
+
+test('serves the portfolio workbench route', async (t) => {
+  const port = await getAvailablePort();
+  const { child, baseUrl } = await startServer({ port });
+  t.after(() => child.kill());
 
   const response = await fetch(`${baseUrl}/portfolio`);
   assert.equal(response.status, 200);

@@ -106,6 +106,17 @@ test('computePayoffStats marks infinite max profit for unlimited right slope', (
   assert.deepEqual(stats.breakevens, [24300]); // strike + premium
 });
 
+test('computePayoffStats ignores unpriced legs when calculating tail risk', () => {
+  const legs = [
+    { action: 'BUY', type: 'CE', strike: 24000, qty: 1, entryPrice: 300 },
+    { action: 'BUY', type: 'CE', strike: 24200, qty: 1, entryPrice: null }
+  ];
+  const stats = computePayoffStats({ legs, lotSize: 1, spot: 24000, years: 0.02 });
+  assert.equal(stats.maxProfit, Infinity);
+  assert.equal(stats.maxLoss, -300);
+  assert.deepEqual(stats.breakevens, [24300]);
+});
+
 test('computePayoffStats marks infinite max loss for negative right slope', () => {
   const legs = [{ action: 'SELL', type: 'CE', strike: 24000, qty: 1, entryPrice: 300 }];
   const stats = computePayoffStats({ legs, lotSize: 1, spot: 24000, years: 0.02 });
@@ -189,42 +200,38 @@ test('computeBreakevens returns empty when payoff never crosses zero', () => {
 
 test('estimatePop returns null without spot or breakevens', () => {
   const payoffFn = () => 0;
-  assert.equal(estimatePop([], 24000, 0.02, 0.15, payoffFn, 0, 0, 0), null);
-  assert.equal(estimatePop([24000], 0, 0.02, 0.15, payoffFn, 0, 0, 0), null);
+  assert.equal(estimatePop([], 24000, 0.02, 0.15, payoffFn), null);
+  assert.equal(estimatePop([24000], 0, 0.02, 0.15, payoffFn), null);
 });
 
-test('estimatePop single bullish breakeven is above 50% when spot below breakeven', () => {
-  // Buy call: breakeven 24300, spot 24000 -> chance to rally past it
-  const payoffFn = (s) => s - 24300;
-  const pop = estimatePop([24300], 24000, 0.02, 0.15, payoffFn, 1, Infinity, 200);
-  assert.ok(pop > 0.1 && pop < 50, `expected modest bullish pop, got ${pop}`);
+test('estimatePop computes probability for one breakeven', () => {
+  const profitAbove = (s) => s > 24300 ? 1 : -1;
+  const profitBelow = (s) => s < 24300 ? 1 : -1;
+  const abovePop = estimatePop([24300], 24000, 0.02, 0.15, profitAbove);
+  const belowPop = estimatePop([24300], 24000, 0.02, 0.15, profitBelow);
+  assert.ok(abovePop > 0.1 && abovePop < 50);
+  assert.ok(belowPop > 50 && belowPop <= 99.9);
+  assert.ok(Math.abs(abovePop + belowPop - 100) < 0.5);
 });
 
-test('estimatePop single bearish breakeven mirrors the bullish case', () => {
-  // Short call: profit below breakeven 24300, spot 24000
-  const payoffFn = (s) => 24300 - s;
-  const pop = estimatePop([24300], 24000, 0.02, 0.15, payoffFn, -1, 300, -300);
-  assert.ok(pop > 50 && pop <= 99.9, `expected high bearish pop, got ${pop}`);
+test('estimatePop sums profitable intervals across three breakevens', () => {
+  // Profit below 100 or above 300; the middle interval and interval after 500 lose.
+  const payoffFn = (s) => (s < 100 || (s > 300 && s < 500) ? 1 : -1);
+  const actual = estimatePop([100, 300, 500], 300, 0.1, 0.3, payoffFn);
+  const sigma = 300 * 0.3 * Math.sqrt(0.1);
+  const expected = (normalCdf((100 - 300) / sigma)
+    + normalCdf((500 - 300) / sigma) - normalCdf((300 - 300) / sigma)) * 100;
+  assert.ok(Math.abs(actual - expected) < 0.01, `expected ${expected}, got ${actual}`);
 });
 
-test('estimatePop two breakevens uses midpoint payoff to pick region', () => {
-  // Short strangle: profit between 23500 and 24500, spot 24000
-  const profitBetween = (s) => (s > 23500 && s < 24500 ? 100 : -100);
-  const inside = estimatePop([23500, 24500], 24000, 0.02, 0.15, profitBetween, 0, 500, 100);
-  // Long strangle: profit outside the same band
-  const profitOutside = (s) => (s > 23500 && s < 24500 ? -100 : 100);
-  const outside = estimatePop([23500, 24500], 24000, 0.02, 0.15, profitOutside, 0, 500, 100);
-  assert.ok(inside > 50, `inside pop should be high, got ${inside}`);
-  assert.ok(outside < 50, `outside pop should be low, got ${outside}`);
-  assert.ok(Math.abs(inside + outside - 100) < 0.5, 'regions should be complementary');
-});
+test('estimatePop handles disjoint profitable regions and clamps bounds', () => {
+  const payoffFn = (s) => (s < 190 || s > 210 ? 1 : -1);
+  const pop = estimatePop([190, 210], 200, 0.1, 0.3, payoffFn);
+  const sigma = 200 * 0.3 * Math.sqrt(0.1);
+  const expected = (normalCdf((190 - 200) / sigma)
+    + 1 - normalCdf((210 - 200) / sigma)) * 100;
+  assert.ok(Math.abs(pop - expected) < 0.01, `expected ${expected}, got ${pop}`);
 
-test('estimatePop clamps extreme z-scores into (0.1, 99.9]', () => {
-  const payoffFn = () => 1;
-  // Bullish leg needing an impossible rally: pop floors at 0.1
-  const low = estimatePop([99999], 24000, 0.001, 0.15, payoffFn, 1, Infinity, 1);
-  // Bearish leg already deep in profit: pop caps at 99.9
-  const high = estimatePop([99999], 24000, 0.001, 0.15, payoffFn, -1, 1, -1);
-  assert.equal(low, 0.1);
-  assert.equal(high, 99.9);
+  const clamped = estimatePop([99999], 24000, 0.001, 0.15, () => -1);
+  assert.equal(clamped, 0.1);
 });

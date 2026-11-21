@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#11151d">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231e2d4b'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='18' font-weight='700' fill='%23a9bdff' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
   <title>NIFTY Portfolio Workbench</title>
   <style>
     :root {
@@ -563,8 +564,10 @@
         const link = document.createElement('a');
         link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
         link.download = `nifty-portfolio-${state.expiry || 'manual'}.csv`;
+        document.body.append(link);
         link.click();
-        URL.revokeObjectURL(link.href);
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       }
 
       function readPortfolios() {
@@ -646,11 +649,15 @@
             Number(position.lots), position.entryPrice === null ? null : Number(position.entryPrice)));
         $('#lotSize').value = String(Number.isInteger(Number(item.lotSize)) && Number(item.lotSize) > 0 ? Number(item.lotSize) : 65);
         $('#portfolioName').value = item.name;
-        if (item.expiry) {
+        const availableExpiries = Array.from($('#expirySelect').options).map((option) => option.value);
+        const expiryAvailable = Boolean(item.expiry) && availableExpiries.includes(item.expiry);
+        if (expiryAvailable) {
           state.expiry = item.expiry;
           $('#expirySelect').value = item.expiry;
         }
-        $('#savedStatus').textContent = `Loaded "${item.name}".`;
+        $('#savedStatus').textContent = !item.expiry || expiryAvailable
+          ? `Loaded "${item.name}".`
+          : `Loaded "${item.name}". Saved expiry ${item.expiry} is no longer listed; showing ${state.expiry || 'the current expiry'} instead.`;
         renderAll();
         refreshChain();
       }
