@@ -14,7 +14,7 @@ const resolvePort = (value) => {
 const PORT = resolvePort(process.env.PORT);
 const APP_PATH = path.join(__dirname, 'Nifty_Strategy_Builder.html');
 const PORTFOLIO_PATH = path.join(__dirname, 'Nifty_Portfolio.html');
-const NSE_BASE = 'https://www.nseindia.com';
+const NSE_BASE = 'https://www.nseindia.in';
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36';
 const expiryCacheTtl = 60_000;
 const chainCacheTtl = 5_000;
