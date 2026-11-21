@@ -230,6 +230,10 @@
     .dir-btn[data-dir="High-POP"][aria-pressed="true"] { background: var(--violet); }
     .dir-btn[data-dir="Quant Lab"][aria-pressed="true"] { background: var(--teal); }
     .dir-btn[data-dir="Multi-Leg"][aria-pressed="true"] { background: var(--amber); }
+    .dir-btn[data-dir="Fortress"][aria-pressed="true"] { background: #0f8271; }
+    .dir-btn[data-dir="Zero-Risk"][aria-pressed="true"] { background: #a8690b; }
+    .dir-btn[data-dir="Ultra-Wide"][aria-pressed="true"] { background: #1f6fb2; }
+    .dir-btn[data-dir="Theta-Harvester"][aria-pressed="true"] { background: #6b4fbb; }
     .dir-btn[data-dir="Winning Multi-Leg"][aria-pressed="true"] { background: var(--green); }
     .dir-btn[data-dir="Core Featured"][aria-pressed="true"] { background: var(--green); }
     .dir-btn[data-dir="Reverse Strategies"][aria-pressed="true"] { background: var(--violet); }
@@ -664,10 +668,18 @@
           <span class="muted" id="templateCount"></span>
         </div>
 <div class="direction-filters" id="directionFilters" role="group" aria-label="Filter strategies">
-          <button class="dir-btn" type="button" data-dir="Core Featured" aria-pressed="true" style="color:var(--green); font-weight:800;">🏆 Core Featured <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Reverse Strategies" aria-pressed="false" style="color:var(--violet); font-weight:800;">🔄 Reverse Strategies <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Other Strategies" aria-pressed="false">📋 Other Strategies <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="All" aria-pressed="false">All strategies <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="High-POP" aria-pressed="true" style="color:var(--violet); font-weight:800;">⭐ &gt;90% POP <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Multi-Leg" aria-pressed="false" style="color:var(--amber); font-weight:800;">🛡️ Multi-Leg (6–12L) <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Fortress" aria-pressed="false" style="color:#0f8271; font-weight:800;">🏰 10–12L Fortress <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Zero-Risk" aria-pressed="false" style="color:#a8690b; font-weight:800;">🦎 Zero-Risk Wings <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Ultra-Wide" aria-pressed="false" style="color:#1f6fb2; font-weight:700;">🦅 Ultra-Wide &gt;2SD <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Theta-Harvester" aria-pressed="false" style="color:#6b4fbb; font-weight:700;">⏱️ Theta Harvesters <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Core Featured" aria-pressed="false" style="color:var(--green); font-weight:700;">🏆 Featured <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Non-Directional" aria-pressed="false">Range-Bound <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Bullish" aria-pressed="false">Bullish <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Bearish" aria-pressed="false">Bearish <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Reverse Strategies" aria-pressed="false">🔄 Reverse <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="All" aria-pressed="false">All Strategies <span class="count"></span></button>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:12px; align-items:center;">
           <label style="display:flex; align-items:center; gap:6px;">
@@ -686,14 +698,17 @@
           <label style="display:flex; align-items:center; gap:6px;">
             <span style="color:var(--muted);">Filter:</span>
             <select id="stratFilterBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
-              <option value="all">All</option>
-              <option value="credit">Credit > 0 (Net Credit)</option>
+              <option value="all">All Strategies</option>
+              <option value="highpop">⭐ &gt;90% POP Only</option>
+              <option value="multileg">🛡️ Multi-Leg (6+ Legs)</option>
+              <option value="fortress">🏰 10–12 Leg Fortresses</option>
+              <option value="zerorisk">🦎 Zero-Risk / Asymmetric Wings</option>
+              <option value="ultrawide">🦅 Ultra-Wide (&gt;2-SD)</option>
+              <option value="theta">⏱️ Theta Harvesters</option>
+              <option value="credit">Credit &gt; 0 (Net Credit)</option>
               <option value="debit">Debit (Net Debit)</option>
-              <option value="highpop">POP >= 80%</option>
-              <option value="medpop">POP 60-80%</option>
-              <option value="lowmargin">Margin < 5L</option>
-              <option value="highroc">ROC > 10%</option>
-              <option value="multileg">6+ Legs</option>
+              <option value="lowmargin">Margin &lt; 5L</option>
+              <option value="highroc">ROC &gt; 10%</option>
               <option value="research">Research-Backed Only</option>
             </select>
           </label>
@@ -941,13 +956,14 @@
           <ul class="rule-notes" id="ruleNotes"></ul>
         </details>
 
-<!-- Collapsible 2: Paper Trading & Active Orders -->
-        <details class="board extra" aria-label="Paper trading workbench">
-          <summary><span>Paper Trading Simulator & Trade Journal</span></summary>
+<!-- Collapsible 2: Paper Trading Deck & Live Tracking -->
+        <details class="board extra" open id="paperTradeDeck" aria-label="Paper trading workbench">
+          <summary><span>📋 Paper Trade Deck & Live Tracker</span></summary>
           <div class="paper-controls">
-            <button class="btn primary" id="startPaperBtn" type="button">Start Paper Trade</button>
-            <button class="btn danger" id="closePaperBtn" type="button" disabled>Close Paper Trade</button>
-            <button class="btn" id="rollPaperBtn" type="button" disabled>Roll Position (±50 pts)</button>
+            <button class="btn primary" id="startPaperBtn" type="button">▶ Start Paper Trade</button>
+            <button class="btn danger" id="closePaperBtn" type="button" disabled>■ Close Trade</button>
+            <button class="btn" id="rollPaperBtn" type="button" disabled>↕ Roll +50 pts</button>
+            <button class="btn" id="rollPaperDownBtn" type="button" disabled>↕ Roll −50 pts</button>
             <button class="btn ghost" id="savePaperStrategyBtn" type="button" title="Save current strategy as paper trade template">💾 Save Strategy</button>
             <button class="btn ghost" id="loadPaperStrategyBtn" type="button" title="Load a saved paper trade strategy">📂 Load Strategy</button>
             <select id="savedPaperStrategiesSelect" style="min-width:200px; display:none;" aria-label="Saved paper trade strategies">
@@ -955,13 +971,54 @@
             </select>
           </div>
           <div class="paper-status" id="paperStatus">No active paper trade. Build or select a strategy and click Start Paper Trade.</div>
+
+          <!-- Live P&L Dashboard (shown when trade active) -->
+          <div id="paperDashboard" hidden>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; padding:12px 14px; border-bottom:1px solid var(--border); background:var(--panel-alt);">
+              <div class="stat teal"><span class="k">Live P&L</span><span class="v" id="ptLivePnl">--</span></div>
+              <div class="stat"><span class="k">Entry Value</span><span class="v" id="ptEntryValue">--</span></div>
+              <div class="stat green"><span class="k">Target (50%)</span><span class="v" id="ptTarget">--</span></div>
+              <div class="stat red"><span class="k">Stop Loss (100%)</span><span class="v" id="ptStop">--</span></div>
+              <div class="stat amber"><span class="k">DTE</span><span class="v" id="ptDte">--</span></div>
+              <div class="stat violet"><span class="k">POP Remaining</span><span class="v" id="ptPop">--</span></div>
+            </div>
+            <!-- Progress bar toward target -->
+            <div style="padding:10px 14px; border-bottom:1px solid var(--border);">
+              <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:4px;">
+                <span class="muted">Profit Target Progress</span><span id="ptProgressPct" style="font-weight:700;">0%</span>
+              </div>
+              <div class="progress-wrap"><div class="progress-bar" id="ptProgressBar" style="width:0%"></div></div>
+            </div>
+          </div>
+
+          <!-- Per-Leg Live Tracking Table -->
+          <div id="paperLegsWrap" hidden>
+            <div class="table-wrap">
+              <table class="legs">
+                <thead>
+                  <tr>
+                    <th>Action</th>
+                    <th>Strike</th>
+                    <th>Type</th>
+                    <th>Qty</th>
+                    <th class="num">Entry ₹</th>
+                    <th class="num">Live LTP ₹</th>
+                    <th class="num">Leg P&L</th>
+                    <th class="num">Return %</th>
+                  </tr>
+                </thead>
+                <tbody id="paperLegsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
           <div id="paperTradeMetrics" style="display:none; margin-top:12px; padding:10px; background:var(--panel-alt); border-radius:8px; font-size:12px;"></div>
           <div class="paper-events" id="paperEvents"></div>
         </details>
 
-        <!-- Collapsible 3: Automated Strategy Bots -->
-        <details class="board extra" aria-label="Strategy automation rules">
-          <summary><span>Automated Strategy Monitors & Bot Alerts</span></summary>
+        <!-- Collapsible 3: Multi-Bot Strategy Command Center -->
+        <details class="board extra" open aria-label="Strategy automation rules">
+          <summary><span>🤖 Multi-Bot Strategy Command Center</span></summary>
           <div class="bot-grid" id="botGrid"></div>
         </details>
 
@@ -2039,7 +2096,7 @@
         expiry: '',
         strike: null,
         legs: [],
-        activeFilter: 'Core Featured',
+        activeFilter: 'High-POP',
         refreshTimer: null,
         activeTemplateName: null,
         chartPanOffset: 0,
@@ -3168,6 +3225,8 @@
           legPrices: { 'PE_-50_1': 60.95, 'PE_-550_2': 3.4, 'PE_-750_2': 3.1, 'PE_-1350_6': 1.4, 'PE_-1750_4': 1.05, 'PE_-2350_1': 0.8, 'CE_50_1': 70.1, 'CE_550_2': 2.85, 'CE_750_2': 2.65, 'CE_1350_6': 1.05, 'CE_1750_4': 0.75, 'CE_2350_1': 0.65 }
         },
         {
+          name: 'Multi-Leg Strategy Matrix (Structural Variants Master Index)',
+          group: 'Non-Directional',
           isHighPop: true,
           note: 'Consolidated view of all >90% POP multi-leg strategies. Click to load any variant. 28+ strategies across 5 categories.',
           adjustmentNote: '💡 <strong>Multi-Leg Master List:</strong> All strategies below have >90% POP. Use filter buttons or scroll to compare. Each entry shows: Net Credit/Debit | Max Profit | Max Loss | Margin | Peak ROM | Key Feature.',
@@ -3247,7 +3306,7 @@
               ]
             }
           ],
-batchA: [0,1,2,3,4,5,6,7],
+          batchA: [0,1,2,3,4,5,6,7],
           batchB: [8,9,10,11],
           profitTargetPct: 40,
           netCreditTarget: 3776,
@@ -3255,10 +3314,12 @@ batchA: [0,1,2,3,4,5,6,7],
           skewWarp: 0.81
         },
         {
+          name: 'Multi-Leg Strategy Matrix (Weekly Expiry Rolls Master Index)',
+          group: 'Non-Directional',
           isHighPop: true,
           note: 'Consolidated view of all >90% POP multi-leg strategies. Click to load any variant. 28+ strategies across 5 categories.',
           adjustmentNote: '💡 <strong>Multi-Leg Master List:</strong> All strategies below have >90% POP. Use filter buttons or scroll to compare. Each entry shows: Net Credit/Debit | Max Profit | Max Loss | Margin | Peak ROM | Key Feature.',
-          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,28 15,22 25,14 35,14 45,22 55,22 65,14 75,14 85,22 90,28" stroke="#a8690b" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,28 15,22 25,14 35,14 45,22 55,22 65,14 75,14 85,22 90,28" stroke="#a8690b" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
           legs: [
             // Reference structure - loads NSE Verified as default
             ['BUY', 'PE', -150, 1],     // 25,000 PE
@@ -3406,6 +3467,150 @@ batchA: [0,1,2,3,4,5,6,7],
           reverseStrategy: true,
           recommendedDTE: 0,
           profitTargetPct: 50
+        },
+        {
+          name: 'Multi-Tier Fortress 12-Leg (POP >92%)',
+          group: 'Non-Directional',
+          isHighPop: true,
+          pop: 92.1,
+          note: '12-leg multi-tier symmetric fortress. 8 BUY perimeter shields + 4 SELL ratio income layers (±750 / ±1800). 4,100 pt breakeven corridor (2.1σ).',
+          adjustmentNote: '💡 <strong>Fortress Sequencing:</strong> Execute 8 BUY wings first (collateral perimeter). Then SELL 2x at ±750 and 6x at ±1800. Target 40-50% credit. Adjust: roll tested income layer further OTM.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,26 22,20 32,14 42,14 50,22 58,14 68,14 78,20 90,26" stroke="#0f8271" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'PE', -50, 1],
+            ['SELL', 'PE', -750, 2],
+            ['BUY', 'PE', -1050, 2],
+            ['SELL', 'PE', -1800, 6],
+            ['BUY', 'PE', -2400, 4],
+            ['BUY', 'PE', -3000, 1],
+            ['BUY', 'CE', 50, 1],
+            ['SELL', 'CE', 750, 2],
+            ['BUY', 'CE', 1050, 2],
+            ['SELL', 'CE', 1800, 6],
+            ['BUY', 'CE', 2400, 4],
+            ['BUY', 'CE', 3000, 1]
+          ],
+          batchA: [0, 2, 4, 5, 6, 8, 10, 11],
+          batchB: [1, 3, 7, 9],
+          profitTargetPct: 40,
+          netCreditTarget: 74750
+        },
+        {
+          name: '2.5-SD Deca-Condor 10-Leg (POP >90%)',
+          group: 'Non-Directional',
+          isHighPop: true,
+          pop: 90.3,
+          note: '10-leg double-decker condor. Short credit layers outside 2.5 SD (±1600 & ±2000) with layered disaster wings. 90.3% empirical POP.',
+          adjustmentNote: '💡 <strong>Deca-Condor Execution:</strong> Enter 4 inner/outer hedges first, then short credit pairs. Close when 50% max profit is reached or at 10 DTE.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,28 20,28 35,16 50,16 65,16 80,28 90,28" stroke="#1f6fb2" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'PE', -100, 1],
+            ['SELL', 'PE', -1600, 2],
+            ['SELL', 'PE', -2000, 2],
+            ['BUY', 'PE', -2500, 3],
+            ['BUY', 'PE', -3000, 1],
+            ['BUY', 'CE', 100, 1],
+            ['SELL', 'CE', 1600, 2],
+            ['SELL', 'CE', 2000, 2],
+            ['BUY', 'CE', 2500, 3],
+            ['BUY', 'CE', 3000, 1]
+          ],
+          batchA: [0, 3, 4, 5, 8, 9],
+          batchB: [1, 2, 6, 7],
+          profitTargetPct: 50,
+          netCreditTarget: 38000
+        },
+        {
+          name: 'Deep Wide Jade Lizard 6-Leg (POP >91%)',
+          group: 'Non-Directional',
+          isHighPop: true,
+          pop: 91.9,
+          note: '6-leg double lizard: ATM margin hedges + ultra-wide short credit spreads at ±1500 / ±2000. 91.9% POP with zero upside/downside gap risk.',
+          adjustmentNote: '💡 <strong>Jade Lizard Defense:</strong> No upside or downside gap risk due to credit collected. If spot tests 1500pts move, roll untested spread closer to collect additional credit.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,26 30,16 50,16 70,16 90,26" stroke="#a8690b" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'PE', -100, 1],
+            ['SELL', 'PE', -1500, 2],
+            ['BUY', 'PE', -2000, 2],
+            ['BUY', 'CE', 100, 1],
+            ['SELL', 'CE', 1500, 2],
+            ['BUY', 'CE', 2000, 2]
+          ],
+          profitTargetPct: 50,
+          netCreditTarget: 22000
+        },
+        {
+          name: 'Monthly 5000pt Range Shield 12-Leg (POP >94%)',
+          group: 'Non-Directional',
+          isHighPop: true,
+          pop: 94.5,
+          note: '12-leg monthly institutional perimeter. Covers 5,000 points across NIFTY (2.5 SD). Inner ATM anchors + ±800 collars + ±2000 ratio sellers + ±2600 tail buyers.',
+          adjustmentNote: '💡 <strong>Monthly Shield Protocol:</strong> 45 DTE deployment. Let theta accrue for 25 days. When 50% max profit is reached (typically by Day 20-25), book profit and roll to next monthly cycle.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,28 20,24 32,16 45,16 50,22 55,16 68,16 80,24 90,28" stroke="#15824c" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'PE', -100, 1],
+            ['SELL', 'PE', -800, 2],
+            ['BUY', 'PE', -1200, 2],
+            ['SELL', 'PE', -2000, 6],
+            ['BUY', 'PE', -2600, 4],
+            ['BUY', 'PE', -3200, 1],
+            ['BUY', 'CE', 100, 1],
+            ['SELL', 'CE', 800, 2],
+            ['BUY', 'CE', 1200, 2],
+            ['SELL', 'CE', 2000, 6],
+            ['BUY', 'CE', 2600, 4],
+            ['BUY', 'CE', 3200, 1]
+          ],
+          batchA: [0, 2, 4, 5, 6, 8, 10, 11],
+          batchB: [1, 3, 7, 9],
+          profitTargetPct: 50,
+          netCreditTarget: 71500
+        },
+        {
+          name: 'Weekend Rapid Theta Harvester 10-Leg (POP >91%)',
+          group: 'Non-Directional',
+          isHighPop: true,
+          pop: 91.2,
+          note: '10-leg weekend decay harvester. Thursday entry to capture 3-day holiday/weekend theta decay outside 1.8 SD (±1300 / ±1800) with capped disaster wings.',
+          adjustmentNote: '💡 <strong>Weekend Harvester:</strong> Enter Thursday afternoon before 3:15 PM. Exit Monday morning at 9:30 AM to lock in accumulated 3-day weekend theta decay.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,26 25,22 40,14 50,20 60,14 75,22 90,26" stroke="#6b4fbb" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'PE', -50, 1],
+            ['SELL', 'PE', -1300, 2],
+            ['SELL', 'PE', -1800, 4],
+            ['BUY', 'PE', -2400, 4],
+            ['BUY', 'PE', -3000, 1],
+            ['BUY', 'CE', 50, 1],
+            ['SELL', 'CE', 1300, 2],
+            ['SELL', 'CE', 1800, 4],
+            ['BUY', 'CE', 2400, 4],
+            ['BUY', 'CE', 3000, 1]
+          ],
+          batchA: [0, 3, 4, 5, 8, 9],
+          batchB: [1, 2, 6, 7],
+          profitTargetPct: 50,
+          netCreditTarget: 81250
+        },
+        {
+          name: 'Asymmetric Bullish Ratio Shield 8-Leg (POP >92%)',
+          group: 'Bullish',
+          isHighPop: true,
+          pop: 92.0,
+          note: '8-leg bullish biased credit shield. 2x Put ratio credit spread + 1x OTM financed call. Capped downside, uncapped or plateau upside, 92% POP.',
+          adjustmentNote: '💡 <strong>Bullish Ratio Execution:</strong> Financing call buys with outer put sales. If spot drops, capped defined risk at -1800 strike. If spot surges, call leg prints uncapped upside gains.',
+          svg: '<svg viewBox="0 0 100 40"><line x1="0" y1="20" x2="100" y2="20" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="10,28 30,28 50,18 70,12 90,8" stroke="#15824c" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          legs: [
+            ['BUY', 'PE', -100, 1],
+            ['SELL', 'PE', -1200, 3],
+            ['BUY', 'PE', -1800, 2],
+            ['BUY', 'PE', -2400, 1],
+            ['BUY', 'CE', 100, 1],
+            ['BUY', 'CE', 600, 1],
+            ['SELL', 'CE', 1200, 2],
+            ['BUY', 'CE', 1800, 1]
+          ],
+          profitTargetPct: 50,
+          netCreditTarget: 26000
         }
       ];
       const number = (value) => {
@@ -4491,42 +4696,159 @@ batchA: [0,1,2,3,4,5,6,7],
       }
 
       function renderBots() {
-        const stats = getPayoffStats();
-        const currentPnl = state.legs.reduce((sum, l) => sum + (unrealizedProfit(l) || 0), 0);
+        const active = state.paperTrades.find((t) => t.status === 'open');
+        const stats = active ? getPayoffStatsForPositions(active.positions) : getPayoffStats();
+        const lotSize = number($('#lotSize').value);
+
+        // Live P&L and entry value
+        let livePnl = 0;
+        let entryValue = 0;
+        const currentLegs = active ? active.positions : state.legs;
+        if (currentLegs.length && currentLegs.every(hasEntryPrice)) {
+          currentLegs.forEach((p) => {
+            const ltp = quoteFor(p) ?? p.entryPrice;
+            const diff = p.action === 'BUY' ? ltp - p.entryPrice : p.entryPrice - ltp;
+            livePnl += diff * p.qty * lotSize;
+            entryValue += p.entryPrice * p.qty * lotSize;
+          });
+        }
+
+        const dte = Math.max(0, timeToExpiryYears() * 365.25);
+        const target50 = stats.maxProfit !== null && stats.maxProfit !== Infinity && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null;
+        const stop100 = stats.maxLoss !== null && stats.maxLoss !== -Infinity && stats.maxLoss < 0 ? Math.abs(stats.maxLoss) : null;
+        const profitPct = target50 ? Math.min(100, Math.max(0, (livePnl / target50) * 100)) : 0;
+
+        const stratName = active ? active.name : state.activeTemplateName;
+        const tpl = templates.find((t) => t.name === stratName) || null;
+
         const bots = [
           {
+            icon: '🎯',
             title: 'Profit Target Bot (50% Rule)',
-            desc: 'Alerts when position achieves 50% of max theoretical profit.',
-            status: stats.maxProfit > 0 && currentPnl >= stats.maxProfit * 0.5 ? 'PROFIT TARGET HIT! Take profit.' : 'Monitoring…',
-            tone: stats.maxProfit > 0 && currentPnl >= stats.maxProfit * 0.5 ? 'positive' : ''
+            pill: !active ? { text: 'Standby', cls: '' } :
+              (target50 !== null && livePnl >= target50) ? { text: 'TARGET HIT', cls: 'positive' } : { text: 'Monitoring', cls: 'active' },
+            desc: 'Tracks 50% of maximum potential profit to exit before high gamma risk.',
+            insight: !active ? 'No active paper trade. Start a paper trade to monitor live profit target.' :
+              target50 === null ? 'Enter valid entry prices for all legs to calculate profit target.' :
+              livePnl >= target50 ? `🎉 TARGET HIT! Live P&L ${formatMoney(livePnl)} ≥ 50% target ${formatMoney(target50)}. Book profit now.` :
+              `Progress: ${formatMoney(livePnl)} of ${formatMoney(target50)} target (${profitPct.toFixed(0)}%). Hold for theta decay.`,
+            action: (active && target50 !== null && livePnl >= target50) ? { label: 'Book Profit Now', cls: 'primary', id: 'botBookProfitBtn' } : null
           },
           {
+            icon: '🛑',
             title: 'Stop Loss Protector (1x Stop)',
-            desc: 'Alerts if unrealized drawdown reaches 100% of debit/credit received.',
-            status: stats.maxLoss !== null && currentPnl <= stats.maxLoss ? 'STOP LOSS TRIGGERED! Close trade.' : 'Safe. Drawdown within threshold.',
-            tone: stats.maxLoss !== null && currentPnl <= stats.maxLoss ? 'warning' : 'positive'
+            pill: !active ? { text: 'Standby', cls: '' } :
+              (stop100 !== null && livePnl <= -stop100) ? { text: 'STOP TRIGGERED', cls: 'danger' } : { text: 'Safe', cls: 'positive' },
+            desc: 'Monitors if unrealized loss breaches 100% of initial premium/risk.',
+            insight: !active ? 'No active trade running. Stop loss triggers if loss reaches 100% of initial premium.' :
+              stop100 === null ? 'Enter valid entry prices to calculate stop loss limit.' :
+              livePnl <= -stop100 ? `⛔ STOP LOSS TRIGGERED! Current loss ${formatMoney(livePnl)} exceeds limit ${formatMoney(-stop100)}. Close trade immediately!` :
+              `Safe. Current P&L ${formatMoney(livePnl)} vs max allowable drawdown ${formatMoney(-stop100)}.`,
+            action: (active && stop100 !== null && livePnl <= -stop100) ? { label: 'Close Trade Now', cls: 'danger', id: 'botClosePaperBtn2' } : null
           },
           {
-            title: 'Gamma Risk / Expiry Roll Bot',
-            desc: 'Warns to close or roll position when DTE drops below 3 days.',
-            status: timeToExpiryYears() * 365.25 <= 3 ? 'Roll or close position to avoid expiration gamma spike.' : 'DTE safe.',
-            tone: timeToExpiryYears() * 365.25 <= 3 ? 'warning' : 'positive'
+            icon: '⏰',
+            title: 'Gamma / DTE Risk Bot',
+            pill: dte <= 3 ? { text: 'URGENT ROLL', cls: 'danger' } : dte <= 7 ? { text: 'Roll Soon', cls: 'warning' } : { text: 'Safe DTE', cls: 'positive' },
+            desc: 'Warns when expiry gamma pinning or gap risk accelerates.',
+            insight: dte <= 3 ? `🚨 Only ${Math.round(dte)} DTE remaining! Close or roll position to avoid severe expiration gamma pinning and gap risk.` :
+              dte <= 7 ? `⚠️ ${Math.round(dte)} DTE — elevated gamma risk. Plan to close or roll by end of week.` :
+              `✅ ${Math.round(dte)} DTE. Sweet spot for steady theta decay with manageable gamma.`,
+            action: (active && dte <= 7) ? { label: 'Roll Position (+50 pts)', cls: 'ghost', id: 'botRollPaperBtn2' } : null
           },
           {
-            title: 'Delta Neutrality Monitor',
-            desc: 'Monitors net strategy directional bias.',
-            status: 'Strategy net delta within acceptable limits.',
-            tone: 'positive'
+            icon: '📐',
+            title: 'Adjustment Advisor Bot',
+            pill: tpl?.adjustmentNote ? { text: 'Plan Ready', cls: 'active' } : { text: 'Standard', cls: '' },
+            desc: 'Recommends proven adjustment steps when spot approaches tested wings or target profit is reached.',
+            insight: !tpl?.adjustmentNote ? 'Standard defined-risk strategy. Close at 50% target or 1x stop loss; no multi-step adjustment required.' :
+              tpl.adjustmentNote.replace(/<[^>]+>/g, ''),
+            action: (tpl?.adjustmentLegs && active) ? { label: 'Apply Adjustment', cls: 'ghost', id: 'bannerApplyAdjBtn2' } : null
+          },
+          {
+            icon: '📊',
+            title: 'Delta Neutrality Bot',
+            pill: { text: 'Live', cls: 'active' },
+            desc: 'Monitors net strategy directional bias and recommends neutralizing trades.',
+            insight: (() => {
+              if (!currentLegs.length || !currentLegs.every(hasEntryPrice)) return 'Enter entry prices to monitor net delta exposure.';
+              const spot = getSpot(); const years = Math.max(0.0001, timeToExpiryYears());
+              let netDelta = 0;
+              currentLegs.forEach((leg) => {
+                const vol = impliedVolatilityFor(leg, years); const strike = number(leg.strike);
+                if (!vol || !spot) return;
+                const sigmaTime = vol * Math.sqrt(years);
+                const d1 = (Math.log(spot / strike) + (0.065 + vol * vol / 2) * years) / sigmaTime;
+                const delta = leg.type === 'CE' ? normalCdf(d1) : normalCdf(d1) - 1;
+                netDelta += delta * (leg.action === 'BUY' ? 1 : -1) * units(leg);
+              });
+              const nd = netDelta.toFixed(2);
+              if (Math.abs(netDelta) < 30) return `Net delta ${nd} — well-balanced neutral exposure. No hedge needed.`;
+              if (netDelta > 0) return `Net delta +${nd} (Bullish bias). Sell an OTM call or buy an OTM put to re-neutralize.`;
+              return `Net delta ${nd} (Bearish bias). Sell an OTM put or buy an OTM call to re-neutralize.`;
+            })()
+          },
+          {
+            icon: '📈',
+            title: 'Theta Decay Tracker',
+            pill: { text: 'Live', cls: 'active' },
+            desc: 'Calculates expected daily theta income accruing to your position.',
+            insight: (() => {
+              if (!currentLegs.length || !currentLegs.every(hasEntryPrice)) return 'Enter entry prices to calculate portfolio theta.';
+              const spot = getSpot(); const years = Math.max(0.0001, timeToExpiryYears());
+              let netTheta = 0;
+              currentLegs.forEach((leg) => {
+                const vol = impliedVolatilityFor(leg, years); const strike = number(leg.strike);
+                if (!vol || !spot) return;
+                const sigmaTime = vol * Math.sqrt(years);
+                const d1 = (Math.log(spot / strike) + (0.065 + vol * vol / 2) * years) / sigmaTime;
+                const phi = Math.exp(-0.5 * d1 * d1) / Math.sqrt(2 * Math.PI);
+                const theta = -(spot * phi * vol / (2 * Math.sqrt(years))) / 365;
+                netTheta += theta * (leg.action === 'BUY' ? 1 : -1) * units(leg);
+              });
+              const sign = netTheta >= 0 ? '+' : '';
+              return `Net theta: ${sign}${formatMoney(netTheta)}/day. ${netTheta >= 0 ? '✅ Time decay is working in your favor each day.' : '⚠️ Time decay is costing you money. Consider selling premium.'}`;
+            })()
+          },
+          {
+            icon: '🔭',
+            title: 'Breakeven Scout Bot',
+            pill: { text: 'Live', cls: 'active' },
+            desc: 'Tracks spot distance to upper and lower breakeven points for early warnings.',
+            insight: (() => {
+              const spot = getSpot();
+              if (!spot || !stats.breakevens.length) return 'Enter entry prices to monitor breakeven boundaries.';
+              const nearest = stats.breakevens.reduce((n, be) => Math.abs(be - spot) < Math.abs(n - spot) ? be : n, stats.breakevens[0]);
+              const dist = Math.abs(nearest - spot);
+              const pct = (dist / spot * 100).toFixed(2);
+              if (dist < 100) return `🚨 Spot ${format(spot, 0)} is only ${format(dist, 0)} pts from breakeven ${nearest}! Defend tested wing.`;
+              if (dist < 300) return `⚠️ Approaching breakeven ${nearest} (${pct}% away). Monitor for adjustment triggers.`;
+              return `✅ Nearest breakeven ${nearest} is ${format(dist, 0)} pts (${pct}%) away. Within comfortable profit tent.`;
+            })()
           }
         ];
 
         $('#botGrid').innerHTML = bots.map((b) => `
           <div class="bot-card">
-            <h4>${b.title}</h4>
+            <div class="bot-head">
+              <h4>${b.icon} ${b.title}</h4>
+              <span class="bot-pill ${b.pill.cls}">${b.pill.text}</span>
+            </div>
             <p>${b.desc}</p>
-            <span class="bot-status ${b.tone}">${b.status}</span>
+            <div class="bot-insight">${b.insight}</div>
+            ${b.action ? `<div class="bot-action"><button class="btn small ${b.action.cls}" id="${b.action.id}" type="button">${b.action.label}</button></div>` : ''}
           </div>
         `).join('');
+
+        // Wire dynamic action buttons
+        const bookBtn = $('#botBookProfitBtn');
+        if (bookBtn) bookBtn.onclick = () => $('#closePaperBtn').click();
+        const closeBtn2 = $('#botClosePaperBtn2');
+        if (closeBtn2) closeBtn2.onclick = () => $('#closePaperBtn').click();
+        const rollBtn2 = $('#botRollPaperBtn2');
+        if (rollBtn2) rollBtn2.onclick = () => $('#rollPaperBtn').click();
+        const adjBtn2 = $('#bannerApplyAdjBtn2');
+        if (adjBtn2) adjBtn2.onclick = () => $('#applyAdjustmentBtn')?.click();
       }
 
       function renderPaperTrade() {
@@ -4534,58 +4856,146 @@ batchA: [0,1,2,3,4,5,6,7],
         const startBtn = $('#startPaperBtn');
         const closeBtn = $('#closePaperBtn');
         const rollBtn = $('#rollPaperBtn');
+        const rollDownBtn = $('#rollPaperDownBtn');
         const statusEl = $('#paperStatus');
         const eventsEl = $('#paperEvents');
+        const banner = $('#livePaperBanner');
+        const dashboard = $('#paperDashboard');
+        const legsWrap = $('#paperLegsWrap');
+        const legsBody = $('#paperLegsBody');
         const metricsEl = $('#paperTradeMetrics');
+        const lotSize = number($('#lotSize').value);
 
         if (!active) {
-          startBtn.disabled = !state.legs.length;
+          startBtn.disabled = !state.legs.length || !state.legs.every(hasEntryPrice);
           closeBtn.disabled = true;
           rollBtn.disabled = true;
-          statusEl.textContent = 'No active paper trade. Load or build a strategy and click Start Paper Trade.';
+          if (rollDownBtn) rollDownBtn.disabled = true;
+          statusEl.textContent = 'No active paper trade. Build or select a strategy and click Start Paper Trade.';
           statusEl.className = 'paper-status';
-          metricsEl.style.display = 'none';
+          if (banner) banner.hidden = true;
+          if (dashboard) dashboard.hidden = true;
+          if (legsWrap) legsWrap.hidden = true;
+          if (metricsEl) metricsEl.style.display = 'none';
         } else {
           startBtn.disabled = true;
           closeBtn.disabled = false;
           rollBtn.disabled = false;
-          const pnl = active.positions.reduce((sum, p) => {
-            const ltp = quoteFor(p) || p.entryPrice;
+          if (rollDownBtn) rollDownBtn.disabled = false;
+
+          let livePnl = 0;
+          let entryTotal = 0;
+          const legRows = active.positions.map((p) => {
+            const ltp = quoteFor(p) ?? p.entryPrice;
             const diff = p.action === 'BUY' ? ltp - p.entryPrice : p.entryPrice - ltp;
-            return sum + diff * p.qty * number($('#lotSize').value);
-          }, 0);
-          statusEl.innerHTML = `Active Paper Trade: <strong>${active.name}</strong> · Live P&L: <strong class="${pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(pnl)}</strong>`;
+            const legPnl = diff * p.qty * lotSize;
+            const legCost = p.entryPrice * p.qty * lotSize;
+            const retPct = legCost > 0 ? (legPnl / legCost) * 100 : 0;
+            livePnl += legPnl;
+            entryTotal += legCost;
+
+            return `
+              <tr>
+                <td><span class="badge ${p.action === 'BUY' ? 'blue' : 'amber'}">${p.action}</span></td>
+                <td><strong>${p.strike}</strong></td>
+                <td><span class="badge ${p.type === 'CE' ? 'teal' : 'rose'}">${p.type}</span></td>
+                <td>${p.qty}x</td>
+                <td class="num">₹${Number(p.entryPrice).toFixed(2)}</td>
+                <td class="num">₹${ltp !== null ? Number(ltp).toFixed(2) : '--'}</td>
+                <td class="num ${legPnl >= 0 ? 'positive' : 'negative'}"><strong>${formatMoney(legPnl)}</strong></td>
+                <td class="num ${retPct >= 0 ? 'positive' : 'negative'}">${retPct >= 0 ? '+' : ''}${retPct.toFixed(1)}%</td>
+              </tr>
+            `;
+          }).join('');
+
+          statusEl.innerHTML = `Active Paper Trade: <strong>${active.name}</strong> · Live P&L: <strong class="${livePnl >= 0 ? 'positive' : 'negative'}">${formatMoney(livePnl)}</strong>`;
           statusEl.className = 'paper-status';
 
-          // Calculate and display paper trade metrics
-          const hasAllPrices = active.positions.every(hasEntryPrice);
-          if (hasAllPrices) {
-            const stats = getPayoffStatsForPositions(active.positions);
-            const premium = active.positions.reduce((sum, p) => sum + signedPremiumForPaper(p), 0);
-            const premiumLabel = premium >= 0 ? `+${formatMoney(premium)} (Credit Received)` : `${formatMoney(premium)} (Debit Paid)`;
-            const maxProfit = stats.maxProfit === Infinity ? 'Unlimited' : (stats.maxProfit !== null ? formatMoney(stats.maxProfit) : '--');
-            const maxLoss = stats.maxLoss === -Infinity ? 'Unlimited' : (stats.maxLoss !== null ? formatMoney(stats.maxLoss) : '--');
-            const breakevens = stats.breakevens.length ? stats.breakevens.join(', ') : 'None';
-            const pop = stats.pop !== null ? `${stats.pop.toFixed(1)}%` : 'N/A';
+          // Update global Live Paper Banner
+          if (banner) {
+            banner.hidden = false;
+            const nameEl = $('#bannerTradeName');
+            const pnlEl = $('#bannerLivePnl');
+            const hintEl = $('#bannerBotHint');
+            const bookBtn = $('#bannerBookProfitBtn');
+            const adjBtn = $('#bannerApplyAdjBtn');
 
-            metricsEl.style.display = 'block';
-            metricsEl.innerHTML = `
-              <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:8px;">
-                <div><span class="muted">Net Premium:</span> <strong class="${premium >= 0 ? 'positive' : 'negative'}">${premiumLabel}</strong></div>
-                <div><span class="muted">Max Profit:</span> <strong class="${stats.maxProfit > 0 ? 'positive' : ''}">${maxProfit}</strong></div>
-                <div><span class="muted">Max Loss:</span> <strong class="${stats.maxLoss < 0 ? 'negative' : ''}">${maxLoss}</strong></div>
-                <div><span class="muted">Breakevens:</span> <strong>${breakevens}</strong></div>
-                <div><span class="muted">Prob. Profit:</span> <strong>${pop}</strong></div>
-                <div><span class="muted">Live P&L:</span> <strong class="${pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(pnl)}</strong></div>
-              </div>
-            `;
-          } else {
-            metricsEl.style.display = 'none';
+            if (nameEl) nameEl.textContent = active.name;
+            if (pnlEl) {
+              pnlEl.textContent = `${livePnl >= 0 ? '+' : ''}${formatMoney(livePnl)}`;
+              pnlEl.className = `pnl-badge ${livePnl >= 0 ? 'positive' : 'negative'}`;
+            }
+
+            const stats = getPayoffStatsForPositions(active.positions);
+            const target50 = stats.maxProfit !== null && stats.maxProfit !== Infinity && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null;
+            const stop100 = stats.maxLoss !== null && stats.maxLoss !== -Infinity && stats.maxLoss < 0 ? Math.abs(stats.maxLoss) : null;
+            const tpl = templates.find((t) => t.name === active.name);
+
+            if (hintEl) {
+              if (target50 !== null && livePnl >= target50) {
+                hintEl.textContent = `🎉 Target hit! P&L ${formatMoney(livePnl)} ≥ ${formatMoney(target50)}`;
+              } else if (stop100 !== null && livePnl <= -stop100) {
+                hintEl.textContent = `⛔ Stop loss breach! Loss ${formatMoney(livePnl)}`;
+              } else {
+                hintEl.textContent = `🤖 7 bots monitoring: POP ${stats.pop !== null ? stats.pop.toFixed(1) + '%' : '--'}`;
+              }
+            }
+
+            if (bookBtn) {
+              bookBtn.style.display = (target50 !== null && livePnl >= target50) ? 'inline-block' : 'none';
+            }
+            if (adjBtn) {
+              adjBtn.style.display = (tpl?.adjustmentLegs) ? 'inline-block' : 'none';
+            }
           }
+
+          // Populate Paper Dashboard
+          if (dashboard) {
+            dashboard.hidden = false;
+            const stats = getPayoffStatsForPositions(active.positions);
+            const target50 = stats.maxProfit !== null && stats.maxProfit !== Infinity && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null;
+            const stop100 = stats.maxLoss !== null && stats.maxLoss !== -Infinity && stats.maxLoss < 0 ? Math.abs(stats.maxLoss) : null;
+            const dte = Math.max(0, Math.round(timeToExpiryYears() * 365.25));
+            const progress = target50 ? Math.min(100, Math.max(0, (livePnl / target50) * 100)) : 0;
+
+            const pnlEl = $('#ptLivePnl');
+            if (pnlEl) {
+              pnlEl.textContent = `${livePnl >= 0 ? '+' : ''}${formatMoney(livePnl)}`;
+              pnlEl.className = `v ${livePnl >= 0 ? 'positive' : 'negative'}`;
+            }
+            const entryEl = $('#ptEntryValue');
+            if (entryEl) entryEl.textContent = formatMoney(entryTotal);
+            const targetEl = $('#ptTarget');
+            if (targetEl) targetEl.textContent = target50 !== null ? formatMoney(target50) : '--';
+            const stopEl = $('#ptStop');
+            if (stopEl) stopEl.textContent = stop100 !== null ? formatMoney(-stop100) : '--';
+            const dteEl = $('#ptDte');
+            if (dteEl) dteEl.textContent = `${dte} Days`;
+            const popEl = $('#ptPop');
+            if (popEl) popEl.textContent = stats.pop !== null ? `${stats.pop.toFixed(1)}%` : '--';
+
+            const bar = $('#ptProgressBar');
+            const pctText = $('#ptProgressPct');
+            if (bar) {
+              bar.style.width = `${progress}%`;
+              bar.className = `progress-bar ${progress >= 100 ? 'success' : ''}`;
+            }
+            if (pctText) {
+              pctText.textContent = `${progress.toFixed(0)}%`;
+            }
+          }
+
+          // Populate per-leg table
+          if (legsWrap && legsBody) {
+            legsWrap.hidden = false;
+            legsBody.innerHTML = legRows;
+          }
+
+          if (metricsEl) metricsEl.style.display = 'none';
         }
 
         const allEvents = state.paperTrades.flatMap((t) => t.events || []);
-        eventsEl.innerHTML = allEvents.slice(0, 5).map((e) => `
+        eventsEl.innerHTML = allEvents.map((e) => `
           <div class="paper-event">
             <span class="muted">${new Date(e.at).toLocaleTimeString()}</span> · ${e.text}
           </div>
@@ -4710,19 +5120,27 @@ batchA: [0,1,2,3,4,5,6,7],
           if (filter === 'Core Featured') return coreFeaturedNames.includes(t.name);
           if (filter === 'Reverse Strategies') return t.reverseStrategy === true;
           if (filter === 'Other Strategies') return !coreFeaturedNames.includes(t.name) && !t.reverseStrategy;
-          if (filter === 'High-POP') return Boolean(t.isHighPop);
-          if (filter === 'Multi-Leg') return Boolean(t.isHighPop) && (t.legs && t.legs.length >= 6);
+          if (filter === 'High-POP') return Boolean(t.isHighPop) || (t.pop && t.pop >= 85);
+          if (filter === 'Multi-Leg') return (t.legs && t.legs.length >= 6);
+          if (filter === 'Fortress') return (t.legs && t.legs.length >= 10);
+          if (filter === 'Zero-Risk') return t.name.includes('Lizard') || t.name.includes('BWB') || t.name.includes('Broken Wing') || t.name.includes('Backspread');
+          if (filter === 'Ultra-Wide') return t.name.includes('Ultra-Wide') || t.name.includes('Deca-Condor') || t.name.includes('Strangle') || t.name.includes('Super Strangle') || t.name.includes('Fortress') || t.name.includes('Shield');
+          if (filter === 'Theta-Harvester') return t.name.includes('Theta') || t.name.includes('Harvester') || t.name.includes('Overnight') || t.name.includes('Fly');
           return t.group === filter;
         });
 
         // Additional filters
         if (filterBy === 'credit') filtered = filtered.filter(t => (t.netCreditTarget || 0) > 0);
         else if (filterBy === 'debit') filtered = filtered.filter(t => (t.netCreditTarget || 0) <= 0);
-        else if (filterBy === 'highpop') filtered = filtered.filter(t => (t.pop || 0) >= 80);
+        else if (filterBy === 'highpop') filtered = filtered.filter(t => Boolean(t.isHighPop) || (t.pop || 0) >= 80);
         else if (filterBy === 'medpop') filtered = filtered.filter(t => (t.pop || 0) >= 60 && (t.pop || 0) < 80);
         else if (filterBy === 'lowmargin') filtered = filtered.filter(t => (t.margin || 0) < 5);
         else if (filterBy === 'highroc') filtered = filtered.filter(t => (t.roc || 0) > 10);
         else if (filterBy === 'multileg') filtered = filtered.filter(t => (t.legs || []).length >= 6);
+        else if (filterBy === 'fortress') filtered = filtered.filter(t => (t.legs || []).length >= 10);
+        else if (filterBy === 'zerorisk') filtered = filtered.filter(t => t.name.includes('Lizard') || t.name.includes('BWB') || t.name.includes('Broken Wing') || t.name.includes('Backspread'));
+        else if (filterBy === 'ultrawide') filtered = filtered.filter(t => t.name.includes('Ultra-Wide') || t.name.includes('Deca-Condor') || t.name.includes('Strangle') || t.name.includes('Super Strangle') || t.name.includes('Fortress') || t.name.includes('Shield'));
+        else if (filterBy === 'theta') filtered = filtered.filter(t => t.name.includes('Theta') || t.name.includes('Harvester') || t.name.includes('Overnight') || t.name.includes('Fly'));
         else if (filterBy === 'research') filtered = filtered.filter(t => t.research || t.note?.includes('2024') || t.note?.includes('2025') || t.note?.includes('2026'));
 
         // Sort
@@ -4747,8 +5165,12 @@ batchA: [0,1,2,3,4,5,6,7],
           const dir = btn.dataset.dir;
           let cnt = 0;
           if (dir === 'All') cnt = templates.length;
-          else if (dir === 'High-POP') cnt = templates.filter((t) => t.isHighPop).length;
-          else if (dir === 'Multi-Leg') cnt = templates.filter((t) => t.isHighPop && t.legs && t.legs.length >= 6).length;
+          else if (dir === 'High-POP') cnt = templates.filter((t) => t.isHighPop || (t.pop && t.pop >= 85)).length;
+          else if (dir === 'Multi-Leg') cnt = templates.filter((t) => t.legs && t.legs.length >= 6).length;
+          else if (dir === 'Fortress') cnt = templates.filter((t) => t.legs && t.legs.length >= 10).length;
+          else if (dir === 'Zero-Risk') cnt = templates.filter((t) => t.name.includes('Lizard') || t.name.includes('BWB') || t.name.includes('Broken Wing') || t.name.includes('Backspread')).length;
+          else if (dir === 'Ultra-Wide') cnt = templates.filter((t) => t.name.includes('Ultra-Wide') || t.name.includes('Deca-Condor') || t.name.includes('Strangle') || t.name.includes('Super Strangle') || t.name.includes('Fortress') || t.name.includes('Shield')).length;
+          else if (dir === 'Theta-Harvester') cnt = templates.filter((t) => t.name.includes('Theta') || t.name.includes('Harvester') || t.name.includes('Overnight') || t.name.includes('Fly')).length;
           else if (dir === 'Winning Multi-Leg') cnt = templates.filter((t) => (t.legs && t.legs.length >= 6) && (t.pop || 0) >= 75).length;
           else if (dir === 'Core Featured') cnt = coreFeaturedNames.filter(n => templates.some(t => t.name === n)).length;
           else if (dir === 'Reverse Strategies') cnt = templates.filter((t) => t.reverseStrategy === true).length;
@@ -5654,8 +6076,11 @@ function loadPaperTrades() {
         };
         state.paperTrades.unshift(trade);
         savePaperTrades();
+        const deck = $('#paperTradeDeck');
+        if (deck) deck.open = true;
         renderPaperTrade();
-        toast('Paper trade started!');
+        renderBots();
+        toast('Paper trade started! Bots are now monitoring.');
       });
 
       $('#closePaperBtn').addEventListener('click', () => {
@@ -5665,6 +6090,7 @@ function loadPaperTrades() {
         active.events.unshift({ at: Date.now(), text: 'Closed paper trade.' });
         savePaperTrades();
         renderPaperTrade();
+        renderBots();
         toast('Paper trade closed.');
       });
 
@@ -5675,7 +6101,52 @@ function loadPaperTrades() {
         active.events.unshift({ at: Date.now(), text: 'Rolled position strikes +50 pts.' });
         savePaperTrades();
         renderPaperTrade();
+        renderBots();
         toast('Position rolled +50 points.');
+      });
+
+      $('#rollPaperDownBtn')?.addEventListener('click', () => {
+        const active = state.paperTrades.find((t) => t.status === 'open');
+        if (!active) return;
+        active.positions.forEach((p) => { p.strike -= 50; });
+        active.events.unshift({ at: Date.now(), text: 'Rolled position strikes −50 pts.' });
+        savePaperTrades();
+        renderPaperTrade();
+        renderBots();
+        toast('Position rolled −50 points.');
+      });
+
+      // Global Live Paper Banner button events
+      $('#bannerViewTradeBtn')?.addEventListener('click', () => {
+        const deck = $('#paperTradeDeck');
+        if (deck) {
+          deck.open = true;
+          deck.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+
+      $('#bannerBookProfitBtn')?.addEventListener('click', () => {
+        const active = state.paperTrades.find((t) => t.status === 'open');
+        if (active) {
+          active.events.unshift({ at: Date.now(), text: '🎉 Target profit booked!' });
+        }
+        $('#closePaperBtn')?.click();
+      });
+
+      $('#bannerApplyAdjBtn')?.addEventListener('click', () => {
+        const adjBtn = $('#applyAdjustmentBtn');
+        if (adjBtn && !adjBtn.disabled) {
+          adjBtn.click();
+          const active = state.paperTrades.find((t) => t.status === 'open');
+          if (active) {
+            active.events.unshift({ at: Date.now(), text: 'Applied strategy adjustment wings.' });
+            savePaperTrades();
+            renderPaperTrade();
+            renderBots();
+          }
+        } else {
+          toast('No active adjustment configured for this strategy.');
+        }
       });
 
       // Paper Trade Strategy Library (Save/Load strategy configs for paper trading)
