@@ -2281,6 +2281,17 @@
               <div style="font-size:12px; font-weight:700; color:var(--accent); text-align:right;">P&L: <span id="simPnL">₹0</span> | Daily P&L: <span id="simDayPnL">₹0</span></div>
             </div>
           </div>
+          <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+            <button class="btn small primary" id="simRenderPayoffBtn" type="button">📊 Render Payoff Graph</button>
+            <button class="btn small ghost" id="simClearChartBtn" type="button">🗑 Clear</button>
+          </div>
+          <div style="position:relative; height:260px; margin-top:8px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
+            <canvas id="simPayoffChart"></canvas>
+            <div id="simPayoffHUD" style="position:absolute; top:8px; left:8px; right:8px; bottom:8px; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between;">
+              <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted);"><span id="simPayoffSpot">Spot: --</span><span id="simPayoffDTE">DTE: --</span></div>
+              <div style="font-size:12px; font-weight:700; color:var(--accent); text-align:right;">Max Profit: <span id="simPayoffMaxProfit">--</span> | Max Loss: <span id="simPayoffMaxLoss">--</span></div>
+            </div>
+          </div>
           <div style="margin-top:12px; font-size:11px; color:var(--muted);">
             <strong>Simulation Log:</strong>
             <div id="simLog" style="max-height:120px; overflow-y:auto; background:#f5f7f9; border:1px solid var(--border); border-radius:6px; padding:8px; font-family:monospace; font-size:10px;">Ready to simulate...</div>
@@ -11488,6 +11499,8 @@ function finishBacktest() {
             $('#simPlayBtn').disabled = false;
             $('#simPauseBtn').disabled = true;
             $('#simStopBtn').disabled = true;
+            // Auto-render payoff graph when simulation completes
+            renderSimPayoffChart();
             return;
           }
           const point = simData[simIdx];
@@ -11548,6 +11561,141 @@ function finishBacktest() {
           toast('No simulation data to record.');
         }
       });
+
+      // ── Simulator Payoff Graph ──
+      let simPayoffChart = null;
+      function renderSimPayoffChart() {
+        if (!state.chain) { toast('Load option chain first.'); return; }
+        const name = $('#simStrategy').value;
+        const t = templates.find(t => t.name === name);
+        if (!t) { toast('Select a strategy.'); return; }
+
+        const spot = state.spot || state.chain.spot || 24000;
+        const atm = Math.round(spot / 50) * 50;
+        const dte = Number($('#simDTE').textContent.replace('DTE: ', '')) || 30;
+
+        // Build payoff across spot range ±10%
+        const minSpot = spot * 0.85;
+        const maxSpot = spot * 1.15;
+        const steps = 60;
+        const labels = [];
+        const values = [];
+
+        let maxProfit = -Infinity;
+        let maxLoss = Infinity;
+
+        for (let i = 0; i <= steps; i++) {
+          const testSpot = minSpot + (maxSpot - minSpot) * (i / steps);
+          let totalPnL = 0;
+          t.legs.forEach(leg => {
+            const [action, type, offset, qty] = leg;
+            const strike = atm + offset;
+            // Payoff at expiry (intrinsic value only)
+            const intrinsic = type === 'CE' ? Math.max(0, testSpot - strike) : Math.max(0, strike - testSpot);
+            // Approximate premium: use current BS price as entry
+            const entryPremium = bsPrice(testSpot, strike, dte / 365, 0.065, 0.16, type);
+            const payoff = intrinsic - entryPremium;
+            totalPnL += (action === 'SELL' ? -1 : 1) * payoff * qty * 65;
+          });
+          labels.push(Math.round(testSpot));
+          values.push(totalPnL);
+          maxProfit = Math.max(maxProfit, totalPnL);
+          maxLoss = Math.min(maxLoss, totalPnL);
+        }
+
+        $('#simPayoffSpot').textContent = 'Spot: ' + spot.toLocaleString();
+        $('#simPayoffDTE').textContent = 'DTE: ' + dte;
+        $('#simPayoffMaxProfit').textContent = maxProfit >= 0 ? '+' + formatMoney(maxProfit) : formatMoney(maxProfit);
+        $('#simPayoffMaxProfit').className = maxProfit >= 0 ? 'positive' : 'negative';
+        $('#simPayoffMaxLoss').textContent = maxLoss >= 0 ? '+' + formatMoney(maxLoss) : formatMoney(maxLoss);
+        $('#simPayoffMaxLoss').className = maxLoss >= 0 ? 'positive' : 'negative';
+
+        const canvas = $('#simPayoffChart');
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = rect.width * 2;
+        canvas.height = rect.height * 2;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(2, 2);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const w = rect.width, h = rect.height;
+        const pad = 40;
+        const plotW = w - pad * 2;
+        const plotH = h - pad * 2;
+
+        const allValues = values;
+        const minV = Math.min(...allValues);
+        const maxV = Math.max(...allValues);
+        const vRange = maxV - minV || 1;
+
+        const x = (i) => pad + (i / steps) * plotW;
+        const y = (v) => h - pad - ((v - minV) / vRange) * plotH;
+
+        // Zero line
+        const y0 = y(0);
+        ctx.strokeStyle = '#dbe2e8'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad, y0); ctx.lineTo(w - pad, y0); ctx.stroke();
+
+        // Grid
+        ctx.strokeStyle = '#eef2f5';
+        for (let i = 1; i <= 4; i++) {
+          const gy = h - pad - (i / 5) * plotH;
+          ctx.beginPath(); ctx.moveTo(pad, gy); ctx.lineTo(w - pad, gy); ctx.stroke();
+        }
+        for (let i = 1; i < 5; i++) {
+          const gx = pad + (i / 5) * plotW;
+          ctx.beginPath(); ctx.moveTo(gx, pad); ctx.lineTo(gx, h - pad); ctx.stroke();
+        }
+
+        // Payoff line
+        ctx.strokeStyle = '#1f6fb2'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        values.forEach((v, i) => {
+          if (i === 0) ctx.moveTo(x(i), y(v)); else ctx.lineTo(x(i), y(v));
+        });
+        ctx.stroke();
+
+        // Fill above/below zero
+        ctx.fillStyle = '#15824c22';
+        ctx.beginPath();
+        ctx.moveTo(x(0), y(values[0]));
+        for (let i = 0; i <= steps; i++) ctx.lineTo(x(i), Math.min(y(values[i]), y0));
+        ctx.lineTo(x(steps), y0); ctx.lineTo(x(0), y0); ctx.fill();
+
+        ctx.fillStyle = '#cf374622';
+        ctx.beginPath();
+        ctx.moveTo(x(0), y(values[0]));
+        for (let i = 0; i <= steps; i++) ctx.lineTo(x(i), Math.max(y(values[i]), y0));
+        ctx.lineTo(x(steps), y0); ctx.lineTo(x(0), y0); ctx.fill();
+
+        // Spot marker
+        const spotIdx = Math.round((spot - minSpot) / (maxSpot - minSpot) * steps);
+        ctx.strokeStyle = '#0f8271'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x(spotIdx), pad); ctx.lineTo(x(spotIdx), h - pad); ctx.stroke();
+
+        // Labels
+        ctx.fillStyle = '#6a7686'; ctx.font = '10px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText('Spot Price', w / 2, h - 6);
+        ctx.save(); ctx.translate(15, h / 2); ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = 'center'; ctx.fillText('P&L (₹)', 0, 0); ctx.restore();
+      }
+
+      $('#simRenderPayoffBtn')?.addEventListener('click', renderSimPayoffChart);
+
+      $('#simClearChartBtn')?.addEventListener('click', () => {
+        const canvas = $('#simPayoffChart');
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        $('#simPayoffSpot').textContent = 'Spot: --';
+        $('#simPayoffDTE').textContent = 'DTE: --';
+        $('#simPayoffMaxProfit').textContent = '--';
+        $('#simPayoffMaxLoss').textContent = '--';
+      });
+
+      // Auto-render payoff when simulation completes
+      const origSimInterval = setInterval;
+      // (auto-render handled inside play loop end via check below)
 
       // ── Options Algorithm / Trade Finder ──
       function findTradeOpportunities() {
