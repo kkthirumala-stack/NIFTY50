@@ -1208,21 +1208,28 @@
                   <option value="sample5">Quick Test: Sample 5</option>
                 </select>
               </label>
-              <label class="field tight">
-                <span>Strategy Filter</span>
-                <select id="btStrategyFilter" style="min-width:280px;">
-                  <option value="all">All Strategies (28)</option>
-                  <option value="lowprofit">Low Profit Strategies Only</option>
-                  <option value="highpop">High POP (>=75%) Only</option>
-                  <option value="multileg">Multi-Leg (6+ legs) Only</option>
-                  <option value="quantlab">Quant Lab Only</option>
-                  <option value="oiranchor">OI/PCR/Max Pain Anchored Only</option>
-                  <option value="sellside">Sell-Side Defined Risk Only</option>
-                  <option value="overnight">Overnight/Intraday Only</option>
-                  <option value="monthly">Monthly Only</option>
-                  <option value="custom">Custom Selection...</option>
-                </select>
-              </label>
+                  <label class="field tight">
+                    <span>Strategy Filter</span>
+                    <select id="btStrategyFilter" style="min-width:280px;">
+                      <option value="all">All Strategies</option>
+                      <option value="lowprofit">Low Profit Strategies Only</option>
+                      <option value="highpop">High POP (>=75%) Only</option>
+                      <option value="multileg">Multi-Leg (6+ legs) Only</option>
+                      <option value="quantlab">Quant Lab Only</option>
+                      <option value="oiranchor">OI/PCR/Max Pain Anchored Only</option>
+                      <option value="sellside">Sell-Side Defined Risk Only</option>
+                      <option value="overnight">Overnight/Intraday Only</option>
+                      <option value="monthly">Monthly Only</option>
+                      <option value="custom">Custom: Select One Strategy</option>
+                    </select>
+                  </label>
+                  <!-- Individual strategy selector (shown when Custom is picked) -->
+                  <label class="field tight" id="btCustomStrategyLabel" style="display:none;">
+                    <span>Select Strategy</span>
+                    <select id="btCustomStrategy" style="min-width:280px;">
+                      <option value="">-- Choose a strategy --</option>
+                    </select>
+                  </label>
               <label class="field tight">
                 <span>Entry DTE</span>
                 <select id="btEntryDte" style="min-width:120px;">
@@ -6993,8 +7000,16 @@ function loadPaperTrades() {
         } else if (filter === 'monthly') {
           filteredStrategies = testStrategies.filter(s => s.type === 'monthly');
         } else if (filter === 'custom') {
-          // Show a prompt for custom selection - for now use all
-          filteredStrategies = testStrategies;
+          const customName = $('#btCustomStrategy').value;
+          if (customName) {
+            filteredStrategies = testStrategies.filter(s => s.name === customName);
+            statusEl.textContent = `Custom backtest: ${customName} — generating scenario data...`;
+          } else {
+            statusEl.textContent = 'Please select a strategy from the dropdown above.';
+            progressWrap.style.display = 'none';
+            resultsTable.style.display = 'none';
+            return;
+          }
         }
 
         const allResults = [];
@@ -8189,6 +8204,42 @@ function finishBacktest() {
 
       // Backtest Event Listeners
       $('#runBacktestBtn').addEventListener('click', runBacktest);
+
+      // ── Individual Strategy Selector ──
+      const allStrategyNames = [
+        'Short Strangle ±300', 'Short Strangle ±200', 'Iron Condor 200/400', 'ATM Iron Fly 300pt',
+        'Iron Fly + Ratio Adj', 'Jade Lizard', 'Reverse Jade Lizard', 'Batman Strategy',
+        '2-SD Iron Condor', 'Put BWB', 'Call BWB', 'Super Strangle', 'Overnight Iron Fly',
+        'Conditional 1x2 Put Ratio', 'Post-Noon Short Put', 'Long ATM Butterfly 0DTE',
+        'Monthly Put Write 0.94', 'VRP-Gated Strangle', 'Deep ITM Long Call',
+        'PUT SELL OI Anchored', 'CALL SELL OI Anchored', 'MAX PAIN Strangle',
+        'PCR Contrarian Strangle', 'VIX Regime IC', 'Put Ratio Backspread', 'Call Ratio Backspread',
+        'Asymmetric BWB', 'Crown Strategy (Initial Iron Fly)', 'Long Range (10-Leg)',
+        'Triple-Nested Iron Condor (12-Leg)', 'Optimized Symmetric 12-Leg (Workbench)',
+        'Monthly 5000pt Range Shield 12-Leg', 'Multi-Tier Fortress 12-Leg',
+        'Asymmetric Bullish Ratio Shield 8-Leg', 'Deep Wide Jade Lizard 6-Leg',
+        '2.5-SD Deca-Condor 10-Leg', 'Mega Range All-In-One 24-Leg', 'Short Put',
+        'Covered Call', 'Protective Put', 'Long Call Butterfly', 'Long Put Butterfly',
+        'Short Straddle', 'Calendar Spread'
+      ];
+
+      const customStrategySelect = $('#btCustomStrategy');
+      const customStrategyLabel = $('#btCustomStrategyLabel');
+      const strategyFilterSelect = $('#btStrategyFilter');
+
+      allStrategyNames.forEach(name => {
+        const o = document.createElement('option');
+        o.value = name; o.textContent = name;
+        customStrategySelect?.appendChild(o);
+      });
+
+      strategyFilterSelect?.addEventListener('change', () => {
+        if (strategyFilterSelect.value === 'custom') {
+          customStrategyLabel.style.display = 'flex';
+        } else {
+          customStrategyLabel.style.display = 'none';
+        }
+      });
       $('#btShowDetailedReport').addEventListener('change', (e) => {
         const show = e.target.checked;
         $('#btDetailedReport').style.display = show ? 'block' : 'none';
@@ -8694,6 +8745,7 @@ function finishBacktest() {
         { id: 'maxPainBot', name: 'Max Pain Pin Bot', regime: ['RANGING'], desc: 'Strangles around Max Pain 2-3 days before expiry', color: 'var(--violet)', active: false },
         { id: 'pcrContrarian', name: 'PCR Contrarian Bot', regime: ['RANGING', 'HIGH_VOL'], desc: 'Extreme PCR (>1.3/<0.7) → opposite side credit spread', color: 'var(--amber)', active: false },
         { id: 'vixMeanRev', name: 'VIX Mean Reversion Bot', regime: ['HIGH_VOL', 'CRASH'], desc: 'Sells IV spike (VIX>25), buys back at mean', color: 'var(--violet)', active: false },
+        { id: 'volCrush', name: 'Vol Crush Bot', regime: ['HIGH_VOL'], desc: 'Sell IV when VIX > 18, iron fly tight wings for vol crush', color: 'var(--amber)', active: false },
         { id: 'eventBot', name: 'Event Vol Crush Bot', regime: ['HIGH_VOL'], desc: 'Pre-event straddle/iron fly, exit post-event IV crush', color: 'var(--blue)', active: false },
         { id: 'crashHedge', name: 'Crash Hedge Bot', regime: ['CRASH'], desc: 'Long puts, put ratio backspreads, tail protection', color: 'var(--red)', active: false },
         { id: 'breakoutBot', name: 'Breakout Momentum Bot', regime: ['BREAKOUT'], desc: 'OI surge + volume breakout → directional CE/PE', color: 'var(--amber)', active: false },
@@ -8842,6 +8894,59 @@ function finishBacktest() {
                 { action: 'SELL', type: 'PE', strike: atm, qty: 1 },
                 { action: 'BUY', type: 'PE', strike: atm - 200, qty: 2 }
               ]
+            };
+          
+          case 'putSellBot': // Put Sell OI Bot
+            if (regime !== 'RANGING' && regime !== 'TRENDING_UP') return null;
+            const hp = getHighestPutOI();
+            if (!hp) return null;
+            return {
+              reason: `Highest Put OI at ${hp.strike} (${formatOi(hp.putOi)}). Sell PE for support, buy wing ${hp.strike - 200}PE.`,
+              legs: [
+                { action: 'SELL', type: 'PE', strike: hp.strike, qty: 1 },
+                { action: 'BUY', type: 'PE', strike: hp.strike - 200, qty: 1 }
+              ]
+            };
+          
+          case 'callSellBot': // Call Sell OI Bot
+            if (regime !== 'RANGING' && regime !== 'TRENDING_DOWN') return null;
+            const hc = getHighestCallOI();
+            if (!hc) return null;
+            return {
+              reason: `Highest Call OI at ${hc.strike} (${formatOi(hc.callOi)}). Sell CE for resistance, buy wing ${hc.strike + 200}CE.`,
+              legs: [
+                { action: 'SELL', type: 'CE', strike: hc.strike, qty: 1 },
+                { action: 'BUY', type: 'CE', strike: hc.strike + 200, qty: 1 }
+              ]
+            };
+          
+          case 'vixMeanRev': // VIX Mean Reversion
+            if (vix < 22) return { reason: `VIX ${vix.toFixed(1)} < 22, not elevated enough. Wait for IV spike.`, legs: [] };
+            return {
+              reason: `IV spike (VIX ${vix.toFixed(1)}). Sell ATM straddle for vol crush, buy wings.`,
+              legs: [
+                { action: 'SELL', type: 'CE', strike: atm, qty: 1 },
+                { action: 'SELL', type: 'PE', strike: atm, qty: 1 },
+                { action: 'BUY', type: 'CE', strike: atm + 300, qty: 1 },
+                { action: 'BUY', type: 'PE', strike: atm - 300, qty: 1 }
+              ]
+            };
+          
+          case 'breakoutBot': // Breakout Momentum
+            if (regime !== 'BREAKOUT' && regime !== 'TRENDING_UP' && regime !== 'TRENDING_DOWN') return null;
+            const dir = pcr > 1.1 ? 'UP' : pcr < 0.9 ? 'DOWN' : 'NEUTRAL';
+            if (dir === 'NEUTRAL') return null;
+            return {
+              reason: `Breakout: ${dir} (PCR ${pcr.toFixed(2)}). Directional ${dir === 'UP' ? 'CE' : 'PE'} spread.`,
+              legs: dir === 'UP'
+                ? [
+                    { action: 'BUY', type: 'CE', strike: atm + 100, qty: 1 },
+                    { action: 'SELL', type: 'CE', strike: atm + 400, qty: 1 }
+                  ]
+                : [
+                    { action: 'BUY', type: 'PE', strike: atm - 100, qty: 1 },
+                    { action: 'SELL', type: 'PE', strike: atm - 400, qty: 1 }
+                  ]
             };
           
           case 'ironCondorBot': // Iron Condor Manager: Adjustments for existing IC
@@ -9024,11 +9129,24 @@ function finishBacktest() {
             }
             return { reason: 'Optimized Symmetric not loaded. Select template first.', legs: [] };
           
-          case 'orderFlowBot': // Order Flow
-            return { reason: 'Order flow bot requires live tape data. Not available in simulation.', legs: [] };
+          case 'orderFlowBot': // Order Flow / Tape Bot
+            if (regime !== 'BREAKOUT' && regime !== 'TRENDING_UP' && regime !== 'TRENDING_DOWN') {
+              return { reason: `Order flow: No clear directional tape (regime: ${regime}). Waiting for breakout.`, legs: [] };
+            }
+            const bias = pcr > 1.05 ? 'BULLISH (put writing unwind)' : pcr < 0.95 ? 'BEARISH (call writing unwind)' : 'NEUTRAL';
+            const strike = pcr > 1.05 ? atm + 100 : atm - 100;
+            const type = pcr > 1.05 ? 'CE' : 'PE';
+            return {
+              reason: `Tape reading: ${bias} (PCR ${pcr.toFixed(2)}). Flow suggests ${pcr > 1.05 ? 'upside' : 'downside'} move.`,
+              legs: [
+                { action: 'BUY', type, strike, qty: 1 },
+                { action: 'SELL', type, strike: type === 'CE' ? strike + 300 : strike - 300, qty: 1 }
+              ]
+            };
           
           case 'regimeBot': // Regime Classifier
-            return { reason: `Current regime: ${regime} (VIX ${vix.toFixed(1)}, PCR ${pcr.toFixed(2)}). Other bots gated by this.`, legs: [] };
+            const activeBots = aiBots.filter(b => b.regime.includes(regime) || b.regime.includes('ALL')).map(b => b.name).join(', ');
+            return { reason: `Regime: ${regime} (VIX ${vix.toFixed(1)}, PCR ${pcr.toFixed(2)}). Active bots: ${activeBots}.`, legs: [] };
           
           default:
             return null;
@@ -11901,6 +12019,7 @@ function finishBacktest() {
             $('#simPauseBtn').disabled = true;
             $('#simStopBtn').disabled = true;
             renderSimPayoffChart();
+            renderSimPnLChart();
             return;
           }
           const point = simData[simIdx];
@@ -12009,7 +12128,7 @@ function finishBacktest() {
         }
       });
 
-      // ── Simulator Payoff Graph ──
+      // ── Simulator Payoff Graph (Industry-Grade) ──
       function renderSimPayoffChart() {
         if (!state.chain) { toast('Load option chain first.'); return; }
         const name = $('#simStrategy').value;
@@ -12031,40 +12150,47 @@ function finishBacktest() {
         });
         mathLegs.forEach((l, i) => { l.entryPrice = entryPremiums[i]; });
 
-        // Build payoff across spot range ±12%
-        const minSpot = spot * 0.88;
-        const maxSpot = spot * 1.12;
-        const steps = 80;
+        // Build payoff across spot range ±15%
+        const minSpot = spot * 0.85;
+        const maxSpot = spot * 1.15;
+        const steps = 120;
         const labels = [];
-        const values = [];
+        const t0Values = [];   // T+0 mark-to-market P&L (BS)
+        const expValues = [];  // Expiry intrinsic P&L
 
         let maxProfit = -Infinity;
         let maxLoss = Infinity;
 
         for (let i = 0; i <= steps; i++) {
           const testSpot = minSpot + (maxSpot - minSpot) * (i / steps);
-          let totalPnL = 0;
+          let t0PnL = 0;
+          let expPnL = 0;
           mathLegs.forEach((leg, li) => {
             const bs = PayoffMath.optionModelPrice(leg.type, testSpot, leg.strike, dte / 365, currentIV, baseRate);
-            if (bs === null) return;
             const intrinsic = leg.type === 'CE' ? Math.max(0, testSpot - leg.strike) : Math.max(0, leg.strike - testSpot);
-
-            // Use expiry intrinsic for payoff graph (standard convention)
-            const payoff = intrinsic - leg.entryPrice;
-            totalPnL += (leg.action === 'SELL' ? -1 : 1) * payoff * leg.qty * lotSize;
+            const sign = leg.action === 'SELL' ? -1 : 1;
+            if (bs !== null) t0PnL += sign * (bs - leg.entryPrice) * leg.qty * lotSize;
+            expPnL += sign * (intrinsic - leg.entryPrice) * leg.qty * lotSize;
           });
           labels.push(Math.round(testSpot));
-          values.push(totalPnL);
-          maxProfit = Math.max(maxProfit, totalPnL);
-          maxLoss = Math.min(maxLoss, totalPnL);
+          t0Values.push(t0PnL);
+          expValues.push(expPnL);
+          maxProfit = Math.max(maxProfit, t0PnL, expPnL);
+          maxLoss = Math.min(maxLoss, t0PnL, expPnL);
         }
 
+        // HUD updates
         $('#simPayoffSpot').textContent = 'Spot: ' + spot.toLocaleString();
         $('#simPayoffDTE').textContent = 'DTE: ' + dte;
         $('#simPayoffMaxProfit').textContent = maxProfit >= 0 ? '+' + formatMoney(maxProfit) : formatMoney(maxProfit);
         $('#simPayoffMaxProfit').className = maxProfit >= 0 ? 'positive' : 'negative';
         $('#simPayoffMaxLoss').textContent = maxLoss >= 0 ? '+' + formatMoney(maxLoss) : formatMoney(maxLoss);
         $('#simPayoffMaxLoss').className = maxLoss >= 0 ? 'positive' : 'negative';
+
+        // P&L at current spot (T+0)
+        const spotIdx = Math.round((spot - minSpot) / (maxSpot - minSpot) * steps);
+        const spotT0PnL = t0Values[spotIdx] || 0;
+        const spotExpPnL = expValues[spotIdx] || 0;
 
         const canvas = $('#simPayoffChart');
         const rect = canvas.parentElement.getBoundingClientRect();
@@ -12075,11 +12201,11 @@ function finishBacktest() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         const w = rect.width, h = rect.height;
-        const pad = 45;
+        const pad = 50;
         const plotW = w - pad * 2;
         const plotH = h - pad * 2;
 
-        const allValues = values;
+        const allValues = [...t0Values, ...expValues];
         const minV = Math.min(...allValues);
         const maxV = Math.max(...allValues);
         const vRange = maxV - minV || 1;
@@ -12087,74 +12213,127 @@ function finishBacktest() {
         const x = (i) => pad + (i / steps) * plotW;
         const y = (v) => h - pad - ((v - minV) / vRange) * plotH;
 
-        // Zero line
+        // Zero line (prominent)
         const y0 = y(0);
-        ctx.strokeStyle = '#dbe2e8'; ctx.lineWidth = 1;
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(pad, y0); ctx.lineTo(w - pad, y0); ctx.stroke();
-        ctx.fillStyle = '#6a7686'; ctx.font = '10px system-ui'; ctx.textAlign = 'center';
-        ctx.fillText('0', w - pad + 8, y0 + 3);
+        ctx.fillStyle = '#64748b'; ctx.font = '10px system-ui'; ctx.textAlign = 'right';
+        ctx.fillText('0', pad - 6, y0 + 3);
 
         // Grid (horizontal)
-        ctx.strokeStyle = '#eef2f5'; ctx.lineWidth = 1;
+        ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
         for (let i = 1; i <= 4; i++) {
           const gy = h - pad - (i / 5) * plotH;
           ctx.beginPath(); ctx.moveTo(pad, gy); ctx.lineTo(w - pad, gy); ctx.stroke();
         }
         // Grid (vertical)
+        ctx.fillStyle = '#64748b'; ctx.font = '10px system-ui'; ctx.textAlign = 'center';
         for (let i = 1; i < 5; i++) {
           const gx = pad + (i / 5) * plotW;
           ctx.beginPath(); ctx.moveTo(gx, pad); ctx.lineTo(gx, h - pad); ctx.stroke();
-          ctx.fillStyle = '#6a7686'; ctx.font = '10px system-ui'; ctx.textAlign = 'center';
           const labelSpot = Math.round(minSpot + (maxSpot - minSpot) * (i / 5));
           ctx.fillText(labelSpot.toLocaleString(), gx, h - 6);
         }
 
-        // Payoff line (thick blue)
-        ctx.strokeStyle = '#1f6fb2'; ctx.lineWidth = 2.5;
+        // Fill: T+0 curve above/below zero (light blue)
+        ctx.fillStyle = '#bfdbfe33';
         ctx.beginPath();
-        values.forEach((v, i) => {
+        ctx.moveTo(x(0), y(t0Values[0]));
+        for (let i = 0; i <= steps; i++) ctx.lineTo(x(i), Math.min(y(t0Values[i]), y0));
+        ctx.lineTo(x(steps), y0); ctx.lineTo(x(0), y0); ctx.fill();
+
+        ctx.fillStyle = '#fecaca33';
+        ctx.beginPath();
+        ctx.moveTo(x(0), y(t0Values[0]));
+        for (let i = 0; i <= steps; i++) ctx.lineTo(x(i), Math.max(y(t0Values[i]), y0));
+        ctx.lineTo(x(steps), y0); ctx.lineTo(x(0), y0); ctx.fill();
+
+        // T+0 Payoff line (blue, solid, thick)
+        ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        t0Values.forEach((v, i) => {
           if (i === 0) ctx.moveTo(x(i), y(v)); else ctx.lineTo(x(i), y(v));
         });
         ctx.stroke();
 
-        // Fill above/below zero
-        ctx.fillStyle = '#15824c22';
+        // Expiry Payoff line (green, dashed)
+        ctx.strokeStyle = '#15803d'; ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
         ctx.beginPath();
-        ctx.moveTo(x(0), y(values[0]));
-        for (let i = 0; i <= steps; i++) ctx.lineTo(x(i), Math.min(y(values[i]), y0));
-        ctx.lineTo(x(steps), y0); ctx.lineTo(x(0), y0); ctx.fill();
+        expValues.forEach((v, i) => {
+          if (i === 0) ctx.moveTo(x(i), y(v)); else ctx.lineTo(x(i), y(v));
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
 
-        ctx.fillStyle = '#cf374622';
-        ctx.beginPath();
-        ctx.moveTo(x(0), y(values[0]));
-        for (let i = 0; i <= steps; i++) ctx.lineTo(x(i), Math.max(y(values[i]), y0));
-        ctx.lineTo(x(steps), y0); ctx.lineTo(x(0), y0); ctx.fill();
-
-        // Spot marker (vertical green line)
-        const spotIdx = Math.round((spot - minSpot) / (maxSpot - minSpot) * steps);
-        ctx.strokeStyle = '#0f8271'; ctx.lineWidth = 2;
+        // Spot marker (vertical line)
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
         ctx.setLineDash([6, 4]);
         ctx.beginPath(); ctx.moveTo(x(spotIdx), pad); ctx.lineTo(x(spotIdx), h - pad); ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = '#0f8271'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
         ctx.fillText('Spot ' + spot.toLocaleString(), x(spotIdx), pad - 8);
 
+        // Spot P&L markers (dots)
+        const spotY0 = y(spotT0PnL);
+        const spotY1 = y(spotExpPnL);
+        // T+0 dot
+        ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(x(spotIdx), spotY0, 4, 0, Math.PI * 2); ctx.fill();
+        // Expiry dot
+        ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.arc(x(spotIdx), spotY1, 4, 0, Math.PI * 2); ctx.fill();
+        // Spot P&L label
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText('T+0: ' + (spotT0PnL >= 0 ? '+' : '') + formatMoney(spotT0PnL), x(spotIdx), spotY0 - 10);
+        ctx.fillText('Exp: ' + (spotExpPnL >= 0 ? '+' : '') + formatMoney(spotExpPnL), x(spotIdx), spotY1 + 16);
+
+        // Strike markers (vertical lines at each leg strike)
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        const strikes = new Set();
+        mathLegs.forEach(l => strikes.add(l.strike));
+        strikes.forEach(strike => {
+          if (strike < minSpot || strike > maxSpot) return;
+          const si = Math.round((strike - minSpot) / (maxSpot - minSpot) * steps);
+          ctx.beginPath(); ctx.moveTo(x(si), pad); ctx.lineTo(x(si), h - pad); ctx.stroke();
+          ctx.fillStyle = '#64748b'; ctx.font = '9px system-ui'; ctx.textAlign = 'center';
+          ctx.fillText(strike.toLocaleString(), x(si), h - 20);
+        });
+        ctx.setLineDash([]);
+
+        // Breakeven markers for T+0 curve (where it crosses zero)
+        for (let i = 1; i <= steps; i++) {
+          const v0 = t0Values[i - 1], v1 = t0Values[i];
+          if ((v0 <= 0 && v1 > 0) || (v0 >= 0 && v1 < 0)) {
+            // Linear interpolation for crossing point
+            const t = v0 / (v0 - v1);
+            const bi = (i - 1) + t;
+            const bx = x(bi);
+            ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(bx, y0, 3.5, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(bx, y0 - 6); ctx.lineTo(bx, y0 + 6); ctx.stroke();
+          }
+        }
+
         // Max profit/loss labels
-        ctx.fillStyle = '#15824c'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'left';
+        ctx.fillStyle = '#15803d'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'left';
         ctx.fillText('Max Profit: ' + (maxProfit >= 0 ? '+' : '') + formatMoney(maxProfit), pad + 8, pad + 14);
-        ctx.fillStyle = '#cf3746';
+        ctx.fillStyle = '#dc2626';
         ctx.fillText('Max Loss: ' + (maxLoss >= 0 ? '+' : '') + formatMoney(maxLoss), pad + 8, pad + 30);
 
         // Axis labels
-        ctx.fillStyle = '#6a7686'; ctx.font = '10px system-ui'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#64748b'; ctx.font = '10px system-ui'; ctx.textAlign = 'center';
         ctx.fillText('Spot Price (₹)', w / 2, h - 4);
-        ctx.save(); ctx.translate(14, h / 2); ctx.rotate(-Math.PI / 2);
+        ctx.save(); ctx.translate(16, h / 2); ctx.rotate(-Math.PI / 2);
         ctx.textAlign = 'center'; ctx.fillText('P&L (₹)', 0, 0); ctx.restore();
 
         // Legend
-        ctx.fillStyle = '#1f6fb2'; ctx.fillRect(pad + 8, h - pad + 10, 12, 2);
-        ctx.fillStyle = '#6a7686'; ctx.font = '10px system-ui'; ctx.textAlign = 'left';
-        ctx.fillText('Payoff at Expiry', pad + 24, h - pad + 14);
+        const ly = h - pad + 14;
+        ctx.fillStyle = '#2563eb'; ctx.fillRect(pad + 8, ly - 6, 14, 2);
+        ctx.fillStyle = '#64748b'; ctx.font = '10px system-ui'; ctx.textAlign = 'left';
+        ctx.fillText('T+0 (Mark-to-Market)', pad + 26, ly);
+        ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.moveTo(pad + 8, ly + 12); ctx.lineTo(pad + 22, ly + 12); ctx.setLineDash([5,4]); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#64748b';
+        ctx.fillText('Expiry (Intrinsic)', pad + 26, ly + 14);
       }
 
       $('#simRenderPayoffBtn')?.addEventListener('click', renderSimPayoffChart);
@@ -12168,6 +12347,79 @@ function finishBacktest() {
         $('#simPayoffMaxProfit').textContent = '--';
         $('#simPayoffMaxLoss').textContent = '--';
       });
+
+      // ── Simulator P&L Over Time Chart ──
+      function renderSimPnLChart() {
+        if (!simData.length) return;
+        const canvas = $('#simChart');
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = rect.width * 2;
+        canvas.height = rect.height * 2;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(2, 2);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const w = rect.width, h = rect.height;
+        const pad = 45;
+        const plotW = w - pad * 2;
+        const plotH = h - pad * 2;
+
+        const pnls = simData.map(d => d.pnl || 0);
+        const times = simData.map(d => d.time);
+        const minV = Math.min(...pnls);
+        const maxV = Math.max(...pnls);
+        const vRange = maxV - minV || 1;
+
+        const x = (i) => pad + (i / (pnls.length - 1)) * plotW;
+        const y = (v) => h - pad - ((v - minV) / vRange) * plotH;
+        const y0 = y(0);
+
+        // Zero line
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(pad, y0); ctx.lineTo(w - pad, y0); ctx.stroke();
+        ctx.fillStyle = '#64748b'; ctx.font = '10px system-ui'; ctx.textAlign = 'right';
+        ctx.fillText('0', pad - 6, y0 + 3);
+
+        // Grid
+        ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
+        for (let i = 1; i <= 4; i++) {
+          const gy = h - pad - (i / 5) * plotH;
+          ctx.beginPath(); ctx.moveTo(pad, gy); ctx.lineTo(w - pad, gy); ctx.stroke();
+        }
+        for (let i = 1; i < pnls.length; i += Math.ceil(pnls.length / 6)) {
+          const gx = x(i);
+          ctx.beginPath(); ctx.moveTo(gx, pad); ctx.lineTo(gx, h - pad); ctx.stroke();
+          ctx.fillStyle = '#64748b'; ctx.font = '9px system-ui'; ctx.textAlign = 'center';
+          ctx.fillText(times[i], gx, h - 6);
+        }
+
+        // P&L line
+        const pnlColor = pnls[pnls.length - 1] >= 0 ? '#15803d' : '#dc2626';
+        ctx.strokeStyle = pnlColor; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        pnls.forEach((v, i) => {
+          if (i === 0) ctx.moveTo(x(i), y(v)); else ctx.lineTo(x(i), y(v));
+        });
+        ctx.stroke();
+
+        // Fill above/below zero
+        ctx.fillStyle = pnlColor + '22';
+        ctx.beginPath();
+        ctx.moveTo(x(0), y(pnls[0]));
+        for (let i = 0; i < pnls.length; i++) ctx.lineTo(x(i), Math.min(y(pnls[i]), y0));
+        ctx.lineTo(x(pnls.length - 1), y0); ctx.lineTo(x(0), y0); ctx.fill();
+
+        // Final P&L label
+        const lastPnl = pnls[pnls.length - 1];
+        ctx.fillStyle = pnlColor; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'right';
+        ctx.fillText('Final P&L: ' + (lastPnl >= 0 ? '+' : '') + formatMoney(lastPnl), w - pad - 6, pad + 14);
+
+        // Axis labels
+        ctx.fillStyle = '#64748b'; ctx.font = '10px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText('Time', w / 2, h - 4);
+        ctx.save(); ctx.translate(16, h / 2); ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = 'center'; ctx.fillText('P&L (₹)', 0, 0); ctx.restore();
+      }
 
       // Auto-render payoff when simulation completes
       const origSimInterval = setInterval;
