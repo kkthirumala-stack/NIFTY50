@@ -669,7 +669,7 @@
           <span class="muted" id="templateCount"></span>
         </div>
 <div class="direction-filters" id="directionFilters" role="group" aria-label="Filter strategies">
-          <button class="dir-btn" type="button" data-dir="High-POP" aria-pressed="true" style="color:var(--violet); font-weight:800;">⭐ &gt;90% POP <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="High-POP" aria-pressed="true" style="color:var(--violet); font-weight:800;">⭐ Multi-Leg Wide ≥90% POP <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Multi-Leg" aria-pressed="false" style="color:var(--amber); font-weight:800;">🛡️ Multi-Leg (6–12L) <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Fortress" aria-pressed="false" style="color:#0f8271; font-weight:800;">🏰 10–12L Fortress <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Zero-Risk" aria-pressed="false" style="color:#a8690b; font-weight:800;">🦎 Zero-Risk Wings <span class="count"></span></button>
@@ -700,7 +700,7 @@
             <span style="color:var(--muted);">Filter:</span>
             <select id="stratFilterBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
               <option value="all">All Strategies</option>
-              <option value="highpop">⭐ &gt;90% POP Only</option>
+              <option value="highpop">⭐ Multi-Leg Wide ≥90% POP Only</option>
               <option value="multileg">🛡️ Multi-Leg (6+ Legs)</option>
               <option value="fortress">🏰 10–12 Leg Fortresses</option>
               <option value="zerorisk">🦎 Zero-Risk / Asymmetric Wings</option>
@@ -953,11 +953,12 @@
                 <label class="field tight"><span>Lot Size</span>
                   <input type="number" id="btLotSize" value="75" step="1" min="1" style="width:70px; padding:5px 8px; border-radius:5px; border:1px solid var(--border);">
                 </label>
-                <button class="btn primary" id="runBacktestBtn" type="button">▶ Run Backtest</button>
-                <button class="btn ghost" id="clearBacktestBtn" type="button" style="display:none;">🗑 Clear</button>
+                <button class="btn primary" id="runBacktestBtn" type="button">&#9654; Run Backtest</button>
+                <button class="btn" id="runMcBtn" type="button" title="Run 20 simulations and show average + confidence band">&#128200; Monte Carlo (20x)</button>
+                <button class="btn ghost" id="clearBacktestBtn" type="button" style="display:none;">&#128465; Clear</button>
               </div>
               <div style="margin-top:8px; font-size:11px; color:var(--muted);">
-                ⚡ Simulates day-by-day NIFTY spot movement using GBM. Strategy P&amp;L computed at each simulated spot via Black-Scholes. Each run is a new random path.
+                ⚡ <strong>Single Run</strong>: Simulates one random NIFTY path (GBM) day-by-day, pricing each leg via Black-Scholes at current spot. | <strong>Monte Carlo 20x</strong>: Runs 20 paths showing Avg, P10 (worst 10%) and P90 (best 10%) confidence band. Each run = new random path.
               </div>
             </div>
             <div id="btSummary" style="display:none; padding:12px 16px; border-bottom:1px solid var(--border); background:#f0faf8;">
@@ -5126,12 +5127,14 @@
           'Long ATM Butterfly 0DTE (Low Cap)'
         ];
         
+        const isWideStrategy = (t) => t.name.includes('Ultra-Wide') || t.name.includes('Deca-Condor') || t.name.includes('Strangle') || t.name.includes('Super Strangle') || t.name.includes('Fortress') || t.name.includes('Shield') || t.name.includes('Range') || t.name.includes('Multi-Tier') || t.name.includes('Jade Lizard') || t.name.includes('Iron Condor') || t.name.includes(' IC ') || t.name.endsWith(' IC') || t.name.includes('Long Range');
+
         let filtered = templates.filter((t) => {
           if (filter === 'All') return true;
           if (filter === 'Core Featured') return coreFeaturedNames.includes(t.name);
           if (filter === 'Reverse Strategies') return t.reverseStrategy === true;
           if (filter === 'Other Strategies') return !coreFeaturedNames.includes(t.name) && !t.reverseStrategy;
-          if (filter === 'High-POP') return Boolean(t.isHighPop) || (t.pop && t.pop >= 85);
+          if (filter === 'High-POP') return (t.legs && t.legs.length >= 6) && isWideStrategy(t) && (t.pop && t.pop >= 90);
           if (filter === 'Multi-Leg') return (t.legs && t.legs.length >= 6);
           if (filter === 'Fortress') return (t.legs && t.legs.length >= 10);
           if (filter === 'Zero-Risk') return t.name.includes('Lizard') || t.name.includes('BWB') || t.name.includes('Broken Wing') || t.name.includes('Backspread');
@@ -5143,7 +5146,7 @@
         // Additional filters
         if (filterBy === 'credit') filtered = filtered.filter(t => (t.netCreditTarget || 0) > 0);
         else if (filterBy === 'debit') filtered = filtered.filter(t => (t.netCreditTarget || 0) <= 0);
-        else if (filterBy === 'highpop') filtered = filtered.filter(t => Boolean(t.isHighPop) || (t.pop || 0) >= 80);
+        else if (filterBy === 'highpop') filtered = filtered.filter(t => (t.legs || []).length >= 6 && isWideStrategy(t) && (t.pop || 0) >= 90);
         else if (filterBy === 'medpop') filtered = filtered.filter(t => (t.pop || 0) >= 60 && (t.pop || 0) < 80);
         else if (filterBy === 'lowmargin') filtered = filtered.filter(t => (t.margin || 0) < 5);
         else if (filterBy === 'highroc') filtered = filtered.filter(t => (t.roc || 0) > 10);
@@ -5176,7 +5179,7 @@
           const dir = btn.dataset.dir;
           let cnt = 0;
           if (dir === 'All') cnt = templates.length;
-          else if (dir === 'High-POP') cnt = templates.filter((t) => t.isHighPop || (t.pop && t.pop >= 85)).length;
+          else if (dir === 'High-POP') cnt = templates.filter((t) => (t.legs && t.legs.length >= 6) && isWideStrategy(t) && (t.pop && t.pop >= 90)).length;
           else if (dir === 'Multi-Leg') cnt = templates.filter((t) => t.legs && t.legs.length >= 6).length;
           else if (dir === 'Fortress') cnt = templates.filter((t) => t.legs && t.legs.length >= 10).length;
           else if (dir === 'Zero-Risk') cnt = templates.filter((t) => t.name.includes('Lizard') || t.name.includes('BWB') || t.name.includes('Broken Wing') || t.name.includes('Backspread')).length;
@@ -5200,7 +5203,7 @@
               ${t.netCreditTarget ? `<span>💰 ${formatMoney(t.netCreditTarget)}</span>` : ''}
               ${t.maxProfit ? `<span>🎯 ${formatMoney(t.maxProfit)}</span>` : ''}
               ${t.maxLoss ? `<span>🛡 ${formatMoney(t.maxLoss)}</span>` : ''}
-              ${t.pop ? `<span>📊 ${t.pop}% POP</span>` : ''}
+              ${t.pop ? `<span style="color:${t.pop>=90?'#15824c':t.pop>=75?'#0f8271':t.pop>=60?'#a8690b':'#cf3746'}; font-weight:600; background:${t.pop>=90?'#e4f5ec':t.pop>=75?'#e6f4f1':t.pop>=60?'#fdf3e0':'#fdeaec'}; padding:1px 5px; border-radius:3px;">📊 ${t.pop}% POP${t.pop>=90?' ⭐':''}</span>` : ''}
               ${t.margin ? `<span>💼 ${t.margin}L</span>` : ''}
               ${t.roc ? `<span>📈 ${t.roc}% ROC</span>` : ''}
               ${t.legs ? `<span>🔗 ${t.legs.length} legs</span>` : ''}
@@ -10391,15 +10394,24 @@ function finishBacktest() {
   'use strict';
 
   /* ── Dates ─────────────────────────────────────────── */
-  function initDates() {
-    const today = new Date();
-    const start = new Date(today);
+  window.initBtDates = function initDates() {
+    var today = new Date();
+    var start = new Date(today);
     start.setDate(start.getDate() - 90);
-    const fmt = function(d) { return d.toISOString().slice(0,10); };
+    var fmt = function(d) { return d.toISOString().slice(0,10); };
     var s = document.getElementById('btStartDate');
     var e = document.getElementById('btEndDate');
     if (s && !s.value) s.value = fmt(start);
     if (e && !e.value) e.value = fmt(today);
+    // Auto-populate spot from live state
+    var spotEl = document.getElementById('btSpot');
+    if (spotEl && typeof state !== 'undefined' && state.spot && state.spot > 0) {
+      spotEl.value = Math.round(state.spot / 50) * 50;
+    }
+    // Auto-populate lot size from #lotSize input
+    var lotEl = document.getElementById('btLotSize');
+    var uiLot = document.getElementById('lotSize');
+    if (lotEl && uiLot && uiLot.value) lotEl.value = uiLot.value;
   }
 
   /* ── Normal CDF ─────────────────────────────────────── */
@@ -10649,12 +10661,15 @@ function finishBacktest() {
         var dpFmt  = (r.dailyPnl>=0?'+':'')+R+Math.abs(Math.round(r.dailyPnl)).toLocaleString('en-IN');
         var cpFmt  = (r.cumPnl>=0?'+':'')+R+Math.abs(Math.round(r.cumPnl)).toLocaleString('en-IN');
         var status = r.dailyPnl>=0?'✅ Profit':'❌ Loss';
-        return '<tr>' +
+        var rowBg = '';
+        if (r.dailyPnl > 5000) rowBg = 'background:#e8f8f0;';
+        else if (r.dailyPnl < -5000) rowBg = 'background:#fdf0f2;';
+        return '<tr style="'+rowBg+'">' +
           '<td>'+r.day+'</td>' +
           '<td>'+r.date+'</td>' +
           '<td class="num">'+R+spotFmt+'</td>' +
           '<td class="num" style="color:'+dc+';">'+chgFmt+'</td>' +
-          '<td class="num" style="color:'+gc+';">'+dpFmt+'</td>' +
+          '<td class="num" style="color:'+gc+'; font-weight:'+(Math.abs(r.dailyPnl)>5000?'700':'400')+';">'+dpFmt+'</td>' +
           '<td class="num" style="color:'+cc+'; font-weight:600;">'+cpFmt+'</td>' +
           '<td style="text-align:center;">'+status+'</td>' +
           '</tr>';
@@ -10686,24 +10701,13 @@ function finishBacktest() {
 
   /* ── Wire up ─────────────────────────────────────────── */
   document.addEventListener('DOMContentLoaded', function() {
-    initDates();
+    initBtDates();
     var runBtn = document.getElementById('runBacktestBtn');
     if (runBtn) runBtn.addEventListener('click', runBacktest);
     var clrBtn = document.getElementById('clearBacktestBtn');
     if (clrBtn) clrBtn.addEventListener('click', clearBacktest);
-    var tabBtn = document.getElementById('tabBacktest');
-    if (tabBtn) tabBtn.addEventListener('click', function() {
-      initDates();
-      // Show viewBacktest, hide others
-      ['viewPayoff','viewChain','viewTable','viewGreeks','viewBacktest'].forEach(function(id) {
-        var el = document.getElementById(id);
-        if (el) el.hidden = (id !== 'viewBacktest');
-      });
-      // Update aria
-      document.querySelectorAll('.tabs .tab').forEach(function(btn) {
-        btn.setAttribute('aria-selected', btn.id === 'tabBacktest' ? 'true' : 'false');
-      });
-    });
+    // tabBacktest is handled by the generic tab handler ($('.tab').forEach)
+    // We only need to call initDates on tab show — handled via state.activeTab watch below
   });
 
 })();
