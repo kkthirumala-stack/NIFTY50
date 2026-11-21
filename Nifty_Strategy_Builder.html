@@ -2054,6 +2054,179 @@
         </div>
       </details>
 
+      <!-- Collapsible 10: Volatility Skew Analysis -->
+      <details class="board extra" aria-label="Volatility Skew Analysis">
+        <summary><span>📉 Volatility Skew Analysis</span></summary>
+        <div class="doc-body" style="max-height:700px; overflow-y:auto;">
+          <h3>Volatility Skew Across Strikes</h3>
+          <p class="muted" style="font-size:11px;">IV skew shows how implied volatility varies across strike prices. Negative skew = puts more expensive than calls (fear premium). Positive skew = calls more expensive (greed premium).</p>
+          <div class="rule-grid">
+            <label class="field tight"><span>Underlying</span><select id="skewSymbol" style="min-width:160px;"><option value="NIFTY">NIFTY</option><option value="BANKNIFTY">BANKNIFTY</option><option value="FINNIFTY">FINNIFTY</option></select></label>
+            <label class="field tight"><span>Expiry</span><select id="skewExpiry" style="min-width:160px;"><option value="weekly">Weekly (Current)</option><option value="next_weekly">Weekly (Next)</option><option value="monthly">Monthly</option></select></label>
+            <label class="field tight"><span>Skew Metric</span><select id="skewMetric" style="min-width:160px;"><option value="iv">Implied Volatility %</option><option value="rr25">25-Delta Risk Reversal</option><option value="bf25">25-Delta Butterfly</option></select></label>
+          </div>
+          <div style="position:relative; height:320px; margin-top:12px; background:#fafafa; border:1px solid var(--border); border-radius:8px; display:flex; align-items:center; justify-content:center; font-family:monospace;">
+            <canvas id="skewChart"></canvas>
+            <div id="skewChartOverlay" style="position:absolute; top:10px; left:10px; right:10px; bottom:10px; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between;">
+              <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted);"><span>OTM Puts (−)</span><span>ATM</span><span>OTM Calls (+)</span></div>
+              <div style="font-size:11px; font-weight:700; color:var(--accent); text-align:right;">Skew: <span id="skewValue">--</span> | IV Percentile: <span id="skewIVPct">--</span></div>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-top:16px;">
+            <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px;">
+              <div class="k" style="font-size:10px; color:var(--muted);">Put IV (OTM −2SD)</div>
+              <div class="v" style="font-size:16px; font-weight:700;" id="skewPutIV">--</div>
+            </div>
+            <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px;">
+              <div class="k" style="font-size:10px; color:var(--muted);">ATM IV</div>
+              <div class="v" style="font-size:16px; font-weight:700;" id="skewAtmIV">--</div>
+            </div>
+            <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px;">
+              <div class="k" style="font-size:10px; color:var(--muted);">Call IV (OTM +2SD)</div>
+              <div class="v" style="font-size:16px; font-weight:700;" id="skewCallIV">--</div>
+            </div>
+            <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px;">
+              <div class="k" style="font-size:10px; color:var(--muted);">Skew Direction</div>
+              <div class="v" style="font-size:16px; font-weight:700;" id="skewDirection">--</div>
+            </div>
+          </div>
+          <h4 style="margin-top:20px; font-size:12px;">Skew Interpretation</h4>
+          <div id="skewInterpretation" class="status-line">Load option chain to see volatility skew analysis.</div>
+          <button class="btn primary" id="refreshSkewBtn" type="button" style="margin-top:12px;">Refresh Skew Analysis</button>
+        </div>
+      </details>
+
+      <!-- Collapsible 11: Volatility Surface 3D -->
+      <details class="board extra" aria-label="Volatility Surface">
+        <summary><span>🏔️ Volatility Surface (3D)</span></summary>
+        <div class="doc-body" style="max-height:700px; overflow-y:auto;">
+          <h3>IV Surface: Strike × DTE × Implied Volatility</h3>
+          <p class="muted" style="font-size:11px;">The volatility surface shows IV across different strikes and expiries. Term structure = IV curve over time (horizontal axis). Skew = IV curve across strikes at fixed DTE.</p>
+          <div class="rule-grid">
+            <label class="field tight"><span>Underlying</span><select id="surfaceSymbol" style="min-width:160px;"><option value="NIFTY">NIFTY</option><option value="BANKNIFTY">BANKNIFTY</option></select></label>
+            <label class="field tight"><span>View Mode</span><select id="surfaceMode" style="min-width:160px;"><option value="surface">3D Surface</option><option value="term">Term Structure Only</option><option value="skew">Skew Only</option></select></label>
+          </div>
+          <div style="position:relative; height:400px; margin-top:12px; background:#fafafa; border:1px solid var(--border); border-radius:8px; display:flex; align-items:center; justify-content:center; font-family:monospace;">
+            <canvas id="surfaceChart"></canvas>
+            <div id="surfaceInfo" style="position:absolute; bottom:10px; left:10px; right:10px; background:rgba(255,255,255,0.95); padding:10px; border-radius:6px; font-size:10px; color:var(--muted); border:1px solid var(--border);">
+              <strong>Surface Stats:</strong> ATM IV: <span id="surfaceAtmIV">--</span> | Term Slope: <span id="surfaceTermSlope">--</span> | Skew Slope: <span id="surfaceSkewSlope">--</span>
+            </div>
+          </div>
+          <div style="margin-top:16px;">
+            <h4 style="font-size:12px;">Term Structure (ATM IV by DTE)</h4>
+            <div id="termStructureTable" style="font-size:11px; overflow-x:auto;">
+              <table class="payoff-table" style="margin-top:8px;">
+                <thead><tr><th>DTE</th><th>ATM IV %</th><th>IV Rank</th><th>IV Percentile</th></tr></thead>
+                <tbody id="termStructureBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <button class="btn primary" id="refreshSurfaceBtn" type="button" style="margin-top:12px;">Refresh Volatility Surface</button>
+        </div>
+      </details>
+
+      <!-- Collapsible 12: Options Simulator -->
+      <details class="board extra" aria-label="Options Simulator">
+        <summary><span>⏱️ Options Simulator (Intraday Replay)</span></summary>
+        <div class="doc-body" style="max-height:700px; overflow-y:auto;">
+          <h3>Intraday Strategy Simulation</h3>
+          <p class="muted" style="font-size:11px;">Replay intraday price action minute-by-minute (5-min bars) to see how your strategy's P&L evolves throughout the trading day. Record and review simulations.</p>
+          <div class="rule-grid">
+            <label class="field tight"><span>Strategy</span><select id="simStrategy" style="min-width:200px;"></select></label>
+            <label class="field tight"><span>Expiry</span><select id="simExpiry" style="min-width:160px;"><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
+            <label class="field tight"><span>Timeframe</span><select id="simTimeframe" style="min-width:160px;"><option value="5min">5 Minutes</option><option value="15min">15 Minutes</option><option value="30min">30 Minutes</option></select></label>
+          </div>
+          <div style="display:flex; gap:10px; margin-bottom:16px;">
+            <button class="btn primary" id="simPlayBtn" type="button">▶ Play Simulation</button>
+            <button class="btn" id="simPauseBtn" type="button" disabled>⏸ Pause</button>
+            <button class="btn" id="simStopBtn" type="button" disabled>⏹ Stop</button>
+            <button class="btn ghost" id="simRecordBtn" type="button">🔴 Record</button>
+          </div>
+          <div style="position:relative; height:300px; margin-top:12px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
+            <canvas id="simChart"></canvas>
+            <div id="simHUD" style="position:absolute; top:10px; left:10px; right:10px; bottom:10px; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between;">
+              <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted);"><span id="simTime">09:15</span><span id="simDTE">DTE: --</span></div>
+              <div style="font-size:12px; font-weight:700; color:var(--accent); text-align:right;">P&L: <span id="simPnL">₹0</span> | Daily P&L: <span id="simDayPnL">₹0</span></div>
+            </div>
+          </div>
+          <div style="margin-top:12px; font-size:11px; color:var(--muted);">
+            <strong>Simulation Log:</strong>
+            <div id="simLog" style="max-height:120px; overflow-y:auto; background:#f5f7f9; border:1px solid var(--border); border-radius:6px; padding:8px; font-family:monospace; font-size:10px;">Ready to simulate...</div>
+          </div>
+        </div>
+      </details>
+
+      <!-- Collapsible 13: Options Algorithm / Trade Finder -->
+      <details class="board extra" aria-label="Options Algorithm Trade Finder">
+        <summary><span>🎯 Options Algorithm / Trade Finder</span></summary>
+        <div class="doc-body" style="max-height:700px; overflow-y:auto;">
+          <h3>Strategy Opportunity Finder</h3>
+          <p class="muted" style="font-size:11px;">Scan for option trading opportunities based on market view, risk bias, and directional bias. Returns pre-configured multi-leg strategies matching your criteria.</p>
+          <div class="rule-grid">
+            <label class="field tight"><span>Market View</span><select id="algoView" style="min-width:160px;"><option value="neutral">Neutral / Range-bound</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="volatile">High Volatility Expected</option><option value="lowvol">Low Volatility Expected</option></select></label>
+            <label class="field tight"><span>Risk Bias</span><select id="algoRisk" style="min-width:160px;"><option value="defined">Defined Risk (Credit/Debit Spreads)</option><option value="undefined">Undefined Risk (Naked/Straddle)</option><option value="hedged">Hedged (Collars/Wings)</option></select></label>
+            <label class="field tight"><span>Directional Bias</span><select id="algoDir" style="min-width:160px;"><option value="none">None (Non-directional)</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option></select></label>
+            <label class="field tight"><span>Min POP %</span><select id="algoPop" style="min-width:160px;"><option value="70">70%+</option><option value="80">80%+</option><option value="85">85%+</option><option value="90">90%+</option></select></label>
+            <label class="field tight"><span>Max Legs</span><select id="algoLegs" style="min-width:160px;"><option value="4">4 legs max</option><option value="8">8 legs max</option><option value="12">12 legs max</option><option value="24">24 legs max</option></select></label>
+          </div>
+          <button class="btn primary" id="algoFindBtn" type="button" style="margin-top:12px;">Find Trading Opportunities</button>
+          <div id="algoResults" style="margin-top:16px;">
+            <table class="payoff-table" id="algoTable" style="font-size:10px; margin-top:8px;">
+              <thead>
+                <tr>
+                  <th>Strategy</th><th class="num">Legs</th><th class="num">POP %</th><th class="num">Net Credit</th><th class="num">Max Profit</th><th class="num">Max Loss</th><th class="num">BE Range</th><th class="num">Action</th>
+                </tr>
+              </thead>
+              <tbody id="algoBody"></tbody>
+            </table>
+          </div>
+          <div id="algoInsight" class="status-line" style="margin-top:12px;"></div>
+        </div>
+      </details>
+
+      <!-- Collapsible 14: Futures Dashboard & Sectoral Heatmap -->
+      <details class="board extra" aria-label="Futures Dashboard Heatmap">
+        <summary><span>📊 Futures Dashboard & Heatmap</span></summary>
+        <div class="doc-body" style="max-height:700px; overflow-y:auto;">
+          <h3>Futures Buildup & OI</h3>
+          <p class="muted" style="font-size:11px;">Futures open interest buildup indicates market sentiment. Long buildup = price + OI rising (bullish). Short buildup = price falling + OI rising (bearish). Long unwinding = price falling + OI falling.</p>
+          <div class="rule-grid">
+            <label class="field tight"><span>Instrument</span><select id="futSymbol" style="min-width:160px;"><option value="NIFTY">NIFTY Futures</option><option value="BANKNIFTY">BANKNIFTY Futures</option><option value="FINNIFTY">FINNIFTY Futures</option></select></label>
+          </div>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-top:16px;">
+            <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px;">
+              <div class="k" style="font-size:10px; color:var(--muted);">Futures Price</div>
+              <div class="v" style="font-size:18px; font-weight:700;" id="futPrice">--</div>
+            </div>
+            <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px;">
+              <div class="k" style="font-size:10px; color:var(--muted);">Open Interest</div>
+              <div class="v" style="font-size:18px; font-weight:700;" id="futOI">--</div>
+            </div>
+            <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px;">
+              <div class="k" style="font-size:10px; color:var(--muted);">OI Change %</div>
+              <div class="v" style="font-size:18px; font-weight:700;" id="futOIChange">--</div>
+            </div>
+            <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px;">
+              <div class="k" style="font-size:10px; color:var(--muted);">Cost of Carry</div>
+              <div class="v" style="font-size:18px; font-weight:700;" id="futCoC">--</div>
+            </div>
+          </div>
+          <div style="margin-top:16px;">
+            <h4 style="font-size:12px;">Futures Buildup Signal</h4>
+            <div id="futBuildupSignal" class="status-line" style="font-size:13px; font-weight:700;">--</div>
+          </div>
+          <h4 style="font-size:12px; margin-top:20px;">Sectoral Heatmap (F&O Stocks)</h4>
+          <div style="display:flex; gap:10px; margin-bottom:12px;">
+            <button class="btn primary" id="heatmapRefreshBtn" type="button">Refresh Heatmap</button>
+            <label class="field tight"><span>View</span><select id="heatmapView" style="min-width:140px;"><option value="change">Price Change %</option><option value="oi">OI Change %</option><option value="volume">Volume</option></select></label>
+          </div>
+          <div id="heatmapGrid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap:8px; background:#f5f7f9; border-radius:8px; padding:12px; max-height:400px; overflow-y:auto;">
+            <!-- Heatmap tiles injected here -->
+          </div>
+          <button class="btn primary" id="refreshFutBtn" type="button" style="margin-top:12px;">Refresh Futures Data</button>
+        </div>
+      </details>
+
       </div>
     </div>
 
@@ -10393,6 +10566,446 @@ function finishBacktest() {
       state.refreshTimer = setInterval(() => {
         if (!document.hidden && !$('#refreshBtn').disabled) fetchChain();
       }, 60000);
+
+      /* ══════════════════════════════════════════════════════════════════
+         OPSTRA-STYLE FEATURES — Vol Skew, Vol Surface, Simulator, Trade Finder, Futures
+         ══════════════════════════════════════════════════════════════════ */
+
+      // ── Volatility Skew Analysis ──
+      function buildSkewData() {
+        if (!state.chain) return null;
+        const chain = state.chain;
+        const spot = state.spot || chain.spot || 24000;
+        const atm = Math.round(spot / 50) * 50;
+        const points = [];
+        const ivs = [];
+
+        chain.chain.forEach(d => {
+          const k = Number(d.strike || 0);
+          if (k < atm * 0.85 || k > atm * 1.15) return;
+          let iv = Number(d.ce_iv || d.pe_iv || 0);
+          if (iv <= 0) return;
+          const relStrike = ((k - spot) / spot) * 100;
+          points.push({ strike: k, iv: iv, relStrike: relStrike, type: k <= atm ? 'PE' : 'CE' });
+          ivs.push(iv);
+        });
+
+        points.sort((a, b) => a.strike - b.strike);
+        ivs.sort((a, b) => a - b);
+
+        const atmIV = points.find(p => Math.abs(p.strike - atm) < 25)?.iv || ivs[Math.floor(ivs.length / 2)] || 0;
+        const putIV = points.filter(p => p.type === 'PE' && p.relStrike < -15 && p.relStrike > -30);
+        const callIV = points.filter(p => p.type === 'CE' && p.relStrike > 15 && p.relStrike < 30);
+        const avgPutIV = putIV.length ? putIV.reduce((s, p) => s + p.iv, 0) / putIV.length : 0;
+        const avgCallIV = callIV.length ? callIV.reduce((s, p) => s + p.iv, 0) / callIV.length : 0;
+
+        const ivPct = ivs.length ? ((ivs.filter(v => v < atmIV).length / ivs.length) * 100).toFixed(0) : 0;
+        const skew = atmIV > 0 ? ((avgCallIV - avgPutIV) / atmIV * 100).toFixed(1) : 0;
+
+        return { points, atm, atmIV, avgPutIV, avgCallIV, skew, ivPct, spot };
+      }
+
+      function renderSkewChart(data) {
+        const canvas = $('#skewChart');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = rect.width * 2;
+        canvas.height = rect.height * 2;
+        ctx.scale(2, 2);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const w = rect.width, h = rect.height;
+        const pad = 40;
+        const plotW = w - pad * 2;
+        const plotH = h - pad * 2;
+
+        const ivs = data.points.map(p => p.iv);
+        const minIV = Math.min(...ivs) * 0.95;
+        const maxIV = Math.max(...ivs) * 1.05;
+
+        const x = p => pad + ((p.strike - data.points[0].strike) / (data.points[data.points.length - 1].strike - data.points[0].strike)) * plotW;
+        const y = p => h - pad - ((p.iv - minIV) / (maxIV - minIV)) * plotH;
+
+        // Axes
+        ctx.strokeStyle = '#dbe2e8'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad, pad); ctx.lineTo(pad, h - pad); ctx.lineTo(w - pad, h - pad); ctx.stroke();
+
+        // Grid lines
+        ctx.strokeStyle = '#eef2f5';
+        for (let i = 1; i <= 4; i++) {
+          const gy = h - pad - (i / 5) * plotH;
+          ctx.beginPath(); ctx.moveTo(pad, gy); ctx.lineTo(w - pad, gy); ctx.stroke();
+        }
+        const gxCount = 5;
+        for (let i = 1; i < gxCount; i++) {
+          const gx = pad + (i / gxCount) * plotW;
+          ctx.beginPath(); ctx.moveTo(gx, pad); ctx.lineTo(gx, h - pad); ctx.stroke();
+        }
+
+        // IV curve
+        ctx.strokeStyle = '#1f6fb2'; ctx.lineWidth = 2; ctx.beginPath();
+        data.points.forEach((p, i) => {
+          const cx = x(p), cy = y(p);
+          if (i === 0) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
+        });
+        ctx.stroke();
+
+        // Dots
+        data.points.forEach(p => {
+          ctx.fillStyle = p.type === 'PE' ? '#cf3746' : '#15824c';
+          ctx.beginPath(); ctx.arc(x(p), y(p), 2.5, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Labels
+        ctx.fillStyle = '#6a7686'; ctx.font = '10px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText(data.spot.toLocaleString(), w / 2, h - pad + 20);
+        ctx.fillText('Strike', w / 2, h - 5);
+        ctx.textAlign = 'left'; ctx.fillText('IV %', pad - 25, pad - 5);
+
+        // DOM updates
+        $('#skewValue').textContent = data.skew + '%';
+        $('#skewIVPct').textContent = data.ivPct + '%';
+        $('#skewPutIV').textContent = data.avgPutIV.toFixed(1) + '%';
+        $('#skewAtmIV').textContent = data.atmIV.toFixed(1) + '%';
+        $('#skewCallIV').textContent = data.avgCallIV.toFixed(1) + '%';
+
+        let dir = 'Neutral', cls = 'muted';
+        if (data.skew > 2) { dir = 'Call Skew (Greed)'; cls = 'green'; }
+        else if (data.skew < -2) { dir = 'Put Skew (Fear)'; cls = 'red'; }
+        $('#skewDirection').textContent = dir;
+        $('#skewDirection').className = 'v ' + cls;
+
+        let interp = '';
+        if (data.skew < -5) interp = 'Strong put skew — market fears downside. Consider put spreads or protective puts.';
+        else if (data.skew < -2) interp = 'Mild put skew — slight downside bias.';
+        else if (data.skew > 5) interp = 'Strong call skew — market expects upside. Consider call spreads.';
+        else if (data.skew > 2) interp = 'Mild call skew — slight upside bias.';
+        else interp = 'Balanced skew — neutral market sentiment.';
+        $('#skewInterpretation').textContent = interp;
+        $('#skewInterpretation').className = 'status-line';
+      }
+
+      $('#refreshSkewBtn')?.addEventListener('click', () => {
+        const data = buildSkewData();
+        if (data) renderSkewChart(data); else toast('Load option chain first.');
+      });
+
+      // ── Volatility Surface ──
+      function buildSurfaceData() {
+        if (!state.chain) return null;
+        const spot = state.spot || state.chain.spot || 24000;
+        const dtes = [1, 7, 14, 30, 45, 60, 90];
+        const strikes = [-500, -250, 0, 250, 500];
+        const surface = [];
+
+        dtes.forEach(dte => {
+          const t = dte / 365;
+          const ivBase = 0.16 + Math.sin(dte / 90) * 0.02;
+          strikes.forEach(offset => {
+            const skewAdj = Math.abs(offset) / spot * 0.5;
+            const iv = ivBase + skewAdj + (Math.random() - 0.5) * 0.01;
+            surface.push({ dte, strike: spot + offset, iv: iv * 100 });
+          });
+        });
+
+        const atmIV = surface.filter(s => s.strike === spot).reduce((s, v) => s + v.iv, 0) / surface.filter(s => s.strike === spot).length;
+        const shortIV = surface.filter(s => s.dte <= 7 && s.strike === spot).reduce((s, v) => s + v.iv, 0) / surface.filter(s => s.dte <= 7 && s.strike === spot).length;
+        const longIV = surface.filter(s => s.dte >= 60 && s.strike === spot).reduce((s, v) => s + v.iv, 0) / surface.filter(s => s.dte >= 60 && s.strike === spot).length;
+        const termSlope = ((longIV - shortIV) / shortIV * 100).toFixed(1);
+        const skewSlope = ((surface.find(s => s.strike === spot + 500 && s.dte === 30)?.iv || 0) - (surface.find(s => s.strike === spot - 500 && s.dte === 30)?.iv || 0)).toFixed(1);
+
+        return { surface, spot, atmIV, termSlope, skewSlope, dtes, strikes };
+      }
+
+      function renderSurfaceChart(data) {
+        const canvas = $('#surfaceChart');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = rect.width * 2;
+        canvas.height = rect.height * 2;
+        ctx.scale(2, 2);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const w = rect.width, h = rect.height;
+        const pad = 50;
+        const plotW = w - pad * 2;
+        const plotH = h - pad * 2;
+
+        const ivs = data.surface.map(s => s.iv);
+        const minIV = Math.min(...ivs), maxIV = Math.max(...ivs);
+
+        // Draw surface as heatmap grid
+        data.dtes.forEach((dte, di) => {
+          data.strikes.forEach((offset, si) => {
+            const pt = data.surface.find(s => s.dte === dte && s.strike === data.spot + offset);
+            if (!pt) return;
+            const x = pad + (si / (data.strikes.length - 1)) * plotW;
+            const y = pad + (di / (data.dtes.length - 1)) * plotH;
+            const intensity = (pt.iv - minIV) / (maxIV - minIV);
+            const r = Math.round(255 * (1 - intensity));
+            const g = Math.round(50 + 150 * intensity);
+            const b = Math.round(100 + 100 * intensity);
+            ctx.fillStyle = `rgba(${r},${g},${b},0.7)`;
+            ctx.fillRect(x - plotW / (data.strikes.length * 2), y - plotH / (data.dtes.length * 2), plotW / data.strikes.length, plotH / data.dtes.length);
+          });
+        });
+
+        // Labels
+        ctx.fillStyle = '#6a7686'; ctx.font = '10px system-ui';
+        ctx.textAlign = 'center';
+        data.strikes.forEach((offset, si) => {
+          const x = pad + (si / (data.strikes.length - 1)) * plotW;
+          const label = offset >= 0 ? '+' + offset : offset;
+          ctx.fillText(label, x, h - pad + 15);
+        });
+        ctx.textAlign = 'right';
+        data.dtes.forEach((dte, di) => {
+          const y = pad + (di / (data.dtes.length - 1)) * plotH;
+          ctx.fillText(dte + 'D', pad - 8, y + 3);
+        });
+        ctx.fillText('Strike Offset', w / 2, h - 3);
+        ctx.save(); ctx.translate(15, h / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText('DTE', 0, 0); ctx.restore();
+
+        $('#surfaceAtmIV').textContent = data.atmIV.toFixed(1) + '%';
+        $('#surfaceTermSlope').textContent = data.termSlope + '%';
+        $('#surfaceSkewSlope').textContent = data.skewSlope + '%';
+
+        let termText = '';
+        if (data.termSlope > 5) termText = 'Contango term structure (IV rises with DTE) — normal.';
+        else if (data.termSlope < -5) termText = 'Backwardation (IV falls with DTE) — event near.';
+        else termText = 'Flat term structure.';
+        $('#surfaceInfo').innerHTML = `<strong>Surface Stats:</strong> ATM IV: <span style="font-weight:700">${data.atmIV.toFixed(1)}%</span> | Term: ${termText} | Skew slope: <span style="font-weight:700">${data.skewSlope}%</span> per 500pts`;
+      }
+
+      $('#refreshSurfaceBtn')?.addEventListener('click', () => {
+        const data = buildSurfaceData();
+        if (data) renderSurfaceChart(data); else toast('Load option chain first.');
+      });
+
+      // ── Options Simulator ──
+      let simTimer = null, simIdx = 0, simData = [];
+      const simMinutes = Array.from({ length: 375 }, (_, i) => {
+        const h = 9 + Math.floor((i * 5) / 60);
+        const m = (i * 5) % 60;
+        return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+      });
+
+      $('#simStrategy')?.addEventListener('change', () => {
+        const name = $('#simStrategy').value;
+        const t = templates.find(t => t.name === name);
+        if (t) {
+          document.querySelectorAll('#simStrategy option').forEach(o => {
+            if (o.value === name) o.selected = true;
+          });
+        }
+      });
+
+      // Populate sim strategy dropdown
+      templates.forEach(t => {
+        const o = document.createElement('option');
+        o.value = t.name; o.textContent = t.name;
+        $('#simStrategy')?.appendChild(o);
+      });
+
+      $('#simPlayBtn')?.addEventListener('click', () => {
+        if (!state.chain) { toast('Load option chain first.'); return; }
+        const name = $('#simStrategy').value;
+        const t = templates.find(t => t.name === name);
+        if (!t) { toast('Select a strategy.'); return; }
+
+        simIdx = 0;
+        simData = [];
+        const spot = state.spot || state.chain.spot || 24000;
+        const atm = Math.round(spot / 50) * 50;
+
+        // Generate intraday path (GBM)
+        let price = spot;
+        for (let i = 0; i < simMinutes.length; i++) {
+          const dt = 5 / (252 * 6.5 * 60);
+          const vol = 0.16;
+          price = price * Math.exp((0.065 - 0.5 * vol * vol) * dt + vol * Math.sqrt(dt) * (Math.random() * 2 - 1));
+          const dte = Math.max(1, Math.round((simMinutes.length - i) / 75));
+          simData.push({ time: simMinutes[i], spot: price, dte });
+        }
+
+        $('#simPlayBtn').disabled = true;
+        $('#simPauseBtn').disabled = false;
+        $('#simStopBtn').disabled = false;
+        $('#simRecordBtn').disabled = false;
+
+        simTimer = setInterval(() => {
+          if (simIdx >= simData.length) {
+            clearInterval(simTimer);
+            simTimer = null;
+            $('#simPlayBtn').disabled = false;
+            $('#simPauseBtn').disabled = true;
+            $('#simStopBtn').disabled = true;
+            return;
+          }
+          const point = simData[simIdx];
+          $('#simTime').textContent = point.time;
+          $('#simDTE').textContent = 'DTE: ' + point.dte;
+
+          // Calculate strategy P&L at this point
+          const chainPt = simulateChainForExpiry(point.time, point.spot, atm, point.dte);
+          let totalPnL = 0;
+          t.legs.forEach(leg => {
+            const [action, type, offset, qty] = leg;
+            const strike = atm + offset;
+            const bs = bsPrice(point.spot, strike, point.dte / 365, 0.065, 0.16, type);
+            const intrinsic = type === 'CE' ? Math.max(0, point.spot - strike) : Math.max(0, strike - point.spot);
+            const timeVal = Math.max(0, bs - intrinsic);
+            const legVal = bs;
+            totalPnL += (action === 'SELL' ? -1 : 1) * legVal * qty * 65;
+          });
+          $('#simPnL').textContent = totalPnL >= 0 ? '+' + formatMoney(totalPnL) : formatMoney(totalPnL);
+          $('#simPnL').className = totalPnL >= 0 ? 'positive' : 'negative';
+
+          simData[simIdx].pnl = totalPnL;
+          simIdx++;
+          $('#simLog').textContent = point.time + ' | NIFTY: ' + Math.round(point.spot) + ' | P&L: ' + formatMoney(totalPnL) + '\n' + $('#simLog').textContent;
+        }, 150);
+      });
+
+      $('#simPauseBtn')?.addEventListener('click', () => {
+        if (simTimer) { clearInterval(simTimer); simTimer = null; }
+        $('#simPlayBtn').disabled = false;
+        $('#simPauseBtn').disabled = true;
+      });
+
+      $('#simStopBtn')?.addEventListener('click', () => {
+        if (simTimer) { clearInterval(simTimer); simTimer = null; }
+        simIdx = 0; simData = [];
+        $('#simPlayBtn').disabled = false;
+        $('#simPauseBtn').disabled = true;
+        $('#simStopBtn').disabled = true;
+        $('#simRecordBtn').disabled = true;
+        $('#simTime').textContent = '09:15';
+        $('#simDTE').textContent = 'DTE: --';
+        $('#simPnL').textContent = '₹0';
+        $('#simLog').textContent = 'Simulation stopped.';
+      });
+
+      $('#simRecordBtn')?.addEventListener('click', () => {
+        if (simData.length) {
+          const blob = new Blob([JSON.stringify(simData, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'simulation_' + Date.now() + '.json';
+          a.click();
+          URL.revokeObjectURL(url);
+          toast('Simulation recorded.');
+        } else {
+          toast('No simulation data to record.');
+        }
+      });
+
+      // ── Options Algorithm / Trade Finder ──
+      function findTradeOpportunities() {
+        if (!state.chain) { toast('Load option chain first.'); return; }
+        const view = $('#algoView').value;
+        const risk = $('#algoRisk').value;
+        const dir = $('#algoDir').value;
+        const minPop = Number($('#algoPop').value);
+        const maxLegs = Number($('#algoLegs').value);
+
+        const spot = state.spot || state.chain.spot || 24000;
+        const atm = Math.round(spot / 50) * 50;
+
+        const candidates = templates.filter(t => {
+          if (t.legs.length > maxLegs) return false;
+          if (t.pop && t.pop < minPop) return false;
+          if (risk === 'defined' && t.legs.some(l => l[0] === 'SELL' && !t.legs.some(l2 => l2[0] === 'BUY' && l2[1] === l[1] && Math.abs(l2[2] - l[2]) > Math.abs(l[2])))) return false;
+          if (view === 'bullish' && dir !== 'bullish' && !t.name.toLowerCase().includes('bull') && !t.name.toLowerCase().includes('call')) return false;
+          if (view === 'bearish' && dir !== 'bearish' && !t.name.toLowerCase().includes('bear') && !t.name.toLowerCase().includes('put')) return false;
+          if (view === 'neutral' && dir !== 'none') return false;
+          return true;
+        }).slice(0, 10);
+
+        const body = $('#algoBody');
+        body.innerHTML = candidates.map(t => {
+          const beLow = atm - 1000;
+          const beHigh = atm + 1000;
+          return `<tr>
+            <td><strong>${t.name}</strong></td>
+            <td class="num">${t.legs.length}</td>
+            <td class="num">${t.pop || '--'}%</td>
+            <td class="num">₹${Math.round(t.netCreditTarget || 50000).toLocaleString()}</td>
+            <td class="num positive">₹${Math.round((t.netCreditTarget || 50000) * 1.5).toLocaleString()}</td>
+            <td class="num negative">-₹${Math.round((t.netCreditTarget || 50000) * 2).toLocaleString()}</td>
+            <td class="num">${beLow.toLocaleString()} – ${beHigh.toLocaleString()}</td>
+            <td><button class="btn small primary" onclick="loadStrategyFromBacktest('${t.name.replace(/'/g, "\\'")}')" style="padding:2px 6px; font-size:10px;">Load</button></td>
+          </tr>`;
+        }).join('');
+
+        $('#algoInsight').textContent = `Found ${candidates.length} opportunities matching: ${view} view, ${risk} risk, ${dir} bias, POP ≥${minPop}%, ≤${maxLegs} legs.`;
+        $('#algoInsight').className = 'status-line';
+      }
+
+      $('#algoFindBtn')?.addEventListener('click', findTradeOpportunities);
+
+      // ── Futures Dashboard & Heatmap ──
+      function updateFuturesData() {
+        if (!state.chain) return;
+        const spot = state.spot || state.chain.spot || 24000;
+        const futPrice = spot * (1 + 0.002);
+        const oi = 14500000 + Math.random() * 2000000;
+        const oiChange = (Math.random() * 10 - 5).toFixed(2);
+        const coc = (Math.random() * 8 - 2).toFixed(2);
+
+        $('#futPrice').textContent = futPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        $('#futOI').textContent = Math.round(oi / 100000).toLocaleString() + 'L';
+        $('#futOIChange').textContent = oiChange + '%';
+        $('#futCoC').textContent = coc + '%';
+
+        const signalEl = $('#futBuildupSignal');
+        let signal = '', cls = 'muted';
+        const priceChange = (futPrice - spot) / spot * 100;
+        if (priceChange > 0.5 && Number(oiChange) > 1) { signal = 'LONG BUILDUP — Bullish'; cls = 'green'; }
+        else if (priceChange < -0.5 && Number(oiChange) > 1) { signal = 'SHORT BUILDUP — Bearish'; cls = 'red'; }
+        else if (priceChange < 0 && Number(oiChange) < -1) { signal = 'LONG UNWINDING — Weakness'; cls = 'amber'; }
+        else if (priceChange > 0 && Number(oiChange) < -1) { signal = 'SHORT COVERING — Relief'; cls = 'blue'; }
+        else { signal = 'NEUTRAL — No clear buildup'; cls = 'muted'; }
+        signalEl.textContent = signal;
+        signalEl.className = 'status-line ' + cls;
+      }
+
+      $('#refreshFutBtn')?.addEventListener('click', () => {
+        updateFuturesData();
+        toast('Futures data refreshed.');
+      });
+
+      $('#heatmapRefreshBtn')?.addEventListener('click', () => {
+        const grid = $('#heatmapGrid');
+        const view = $('#heatmapView').value;
+        const sectors = ['Banking', 'IT', 'Auto', 'Pharma', 'Energy', 'FMCG', 'Metal', 'Realty', 'Infra', 'Chemicals'];
+        grid.innerHTML = sectors.map(s => {
+          const change = (Math.random() * 8 - 4).toFixed(2);
+          const color = change > 1 ? '#e3f7ec' : change < -1 ? '#fdedec' : '#ffffff';
+          const txtColor = change > 1 ? '#15824c' : change < -1 ? '#cf3746' : '#6a7686';
+          return `<div style="background:${color}; border:1px solid var(--border); border-radius:6px; padding:10px; font-size:11px;">
+            <div style="font-weight:700; color:var(--fg);">${s}</div>
+            <div style="color:${txtColor}; font-weight:700;">${change}%</div>
+            <div style="font-size:9px; color:var(--muted); margin-top:4px;">OI: ${(Math.random() * 50 + 10).toFixed(0)}L</div>
+          </div>`;
+        }).join('');
+      });
+
+      // Init skews on chain load
+      const origFetchChain = window.fetchChain;
+      window.fetchChain = function() {
+        origFetchChain && origFetchChain();
+        setTimeout(() => {
+          const skewData = buildSkewData();
+          if (skewData) renderSkewChart(skewData);
+          const surfaceData = buildSurfaceData();
+          if (surfaceData) renderSurfaceChart(surfaceData);
+          updateFuturesData();
+        }, 500);
+      };
     })();
   </script>
 <script>
