@@ -2943,6 +2943,26 @@
         ]
       },
       {
+        name: "Monthly 5000pt Wide Condor 24-Contract (Center-Max, POP >94%)",
+        group: "Non-Directional",
+        pop: 94.1,
+        isHighPop: true,
+        exactStrikes: true,
+        note: "Clean symmetric replacement shape: SELL 6× ±2,200 strangle, BUY 6× ±2,800 wings — 24 contracts, 5,600-pt ladder. Unlike the patched 16-leg shield, the whole centre strip is the max-profit zone (≈₹11k at 45 DTE / 13% IV) with no ATM dip and no mid-band notch. Breakevens ±2,224 (1.9σ); defined max loss ≈₹2.59L; modelled POP ≈94%.",
+        adjustmentNote: "💡 <strong>Wide Condor Protocol:</strong> Deploy at 45 DTE with the full 6-lot ladder. Book at 50% of credit (usually Day 20-25). If spot presses ±2,000, roll that short side 300-400 pts outward and re-centre the wing. Never leg into the ±2,800 wings separately — they are what keeps the 6-lot ratio defined. At higher IV the credit (and POP) improve; at IV <13% skip the trade.",
+        svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,32 24,26 36,11 50,8 64,11 76,26 90,32\" stroke=\"#1f6fb2\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+        batchA: [1,3],
+        batchB: [0,2],
+        profitTargetPct: 50,
+        netCreditTarget: 11000,
+        legs: [
+          ["SELL","PE",-2200,6],
+          ["BUY","PE",-2800,6],
+          ["SELL","CE",2200,6],
+          ["BUY","CE",2800,6]
+        ]
+      },
+      {
         name: "Mega Range All-In-One 24-Leg (POP >95%)",
         group: "Non-Directional",
         pop: 95.8,
@@ -4880,6 +4900,24 @@
           return;
         }
 
+        // Templates that need exact anchor-relative strikes (e.g. monthly wing
+        // ladders outside the exchange's published strike window) skip the
+        // nearest-listed-strike snap; entry prices fall back to model pricing.
+        if (tpl.exactStrikes) {
+          state.activeTemplateName = name;
+          state.legs = tpl.legs.map((legData) => {
+            const action = legData[0];
+            const type = legData[1];
+            const offset = legData[2];
+            const qty = legData[3];
+            const strike = Math.round((anchor + offset) / 50) * 50;
+            return createLeg(action, type, strike, qty);
+          });
+          toast(`${name}: strikes placed exactly at anchor offsets (model prices where live quotes are unavailable).`);
+          renderAll();
+          return;
+        }
+
         // Standard template loading
         state.activeTemplateName = name;
         state.legs = tpl.legs.map((legData) => {
@@ -4979,7 +5017,12 @@
           const ltp = quoteFor(leg);
           const pnl = unrealizedProfit(leg);
           const premium = signedPremium(leg);
-          const strikeOptions = strikes.map((s) => `<option value="${s}" ${s === leg.strike ? 'selected' : ''}>${s}</option>`).join('');
+          // Keep exact-strike templates editable even when the strike sits
+          // outside the exchange's published window for this expiry.
+          const legStrikes = Number.isFinite(leg.strike) && !strikes.includes(leg.strike)
+            ? [...strikes, leg.strike].sort((a, b) => a - b)
+            : strikes;
+          const strikeOptions = legStrikes.map((s) => `<option value="${s}" ${s === leg.strike ? 'selected' : ''}>${s}</option>`).join('');
           return `
             <tr data-leg="${idx}">
               <td>
