@@ -1429,6 +1429,12 @@
                   <option value="100">100% Win Only</option>
                 </select>
               </label>
+              <label style="display:flex; align-items:center; gap:6px;">
+                <span style="color:var(--muted);">Year:</span>
+                <select id="btYearFilter" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                  <option value="all">All Years</option>
+                </select>
+              </label>
               <span id="btSortHint" style="color:var(--muted); margin-left:auto; align-self:center;">Score = 0–100 blend of Sortino, Profit Factor, Calmar &amp; win rate (trade-count weighted). Click a strategy to load it.</span>
             </div>
             <div id="backtestStatus" class="status-line">Configure parameters and click Run Backtest.</div>
@@ -7506,8 +7512,15 @@ function finishBacktest() {
           function applySortAndFilter() {
           const sortBy = $('#btSortBy').value;
           const topN = $('#btTopN').value;
+          const yearVal = $('#btYearFilter') ? $('#btYearFilter').value : 'all';
+          const sourceTrades = yearVal === 'all'
+            ? allTrades
+            : allTrades.filter(t => String(new Date(t.expiry).getFullYear()) === yearVal);
+          const sourceResults = yearVal === 'all'
+            ? allResults
+            : aggregateStrategyRows(sourceTrades, filteredStrategies);
           
-          let sorted = [...allResults];
+          let sorted = [...sourceResults];
           
           switch (sortBy) {
             case 'score': sorted.sort((a, b) => (b.score || 0) - (a.score || 0)); break;
@@ -7538,7 +7551,7 @@ function finishBacktest() {
           // Render results with clickable strategy names
           resultsBody.innerHTML = sorted.map((r, idx) => {
             // Calculate additional metrics for the row
-            const stratTrades = allTrades.filter(t => t.strategy === r.name);
+            const stratTrades = sourceTrades.filter(t => t.strategy === r.name);
             const returns = stratTrades.map(t => t.pnl);
             const meanRet = returns.reduce((s, v) => s + v, 0) / returns.length || 0;
             const stdRet = Math.sqrt(returns.reduce((s, v) => s + Math.pow(v - meanRet, 2), 0) / returns.length || 1);
@@ -7573,7 +7586,7 @@ function finishBacktest() {
           // Update equity curve for top strategy
           if (sorted.length > 0) {
             const bestStrat = sorted[0];
-            const bestTrades = allTrades.filter(t => t.strategy === bestStrat.name).sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
+            const bestTrades = sourceTrades.filter(t => t.strategy === bestStrat.name).sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
             drawEquityCurve(bestTrades);
           }
         }
@@ -7585,6 +7598,7 @@ function finishBacktest() {
           $('#btSortBy').addEventListener('change', applySortAndFilter);
           $('#btTopN').addEventListener('change', applySortAndFilter);
           $('#btWinFilter')?.addEventListener('change', applySortAndFilter);
+          $('#btYearFilter')?.addEventListener('change', applySortAndFilter);
           window.__btSortBound = true;
         }
 
@@ -7631,9 +7645,63 @@ function finishBacktest() {
         // Store for export
         window.lastBacktestResults = { allResults, allTrades, params: { period, entryDte: uiEntryDte, exitDte: uiExitDte, brokerage, slippage, lotSize, expiries: allExpiries } };
         populateBacktestPayoff();
+        populateYearFilter();
 
         // Generate Detailed Trade Report
         generateDetailedReport(allTrades, filteredStrategies);
+      }
+
+      // Aggregates a subset of trades (e.g., one year) into per-strategy result rows.
+      function aggregateStrategyRows(trades, strategies) {
+        const rows = [];
+        (strategies || []).forEach((strat) => {
+          const st = trades.filter((t) => t.strategy === strat.name);
+          if (!st.length) return;
+          const wins = st.filter((t) => t.pnl > 0).length;
+          const totalPnl = st.reduce((s, t) => s + t.pnl, 0);
+          const avgPnl = totalPnl / st.length;
+          const maxDD = Math.min(0, ...st.map((t) => t.pnl));
+          const grossProfit = st.filter((t) => t.pnl > 0).reduce((s, t) => s + t.pnl, 0);
+          const grossLoss = Math.abs(st.filter((t) => t.pnl < 0).reduce((s, t) => s + t.pnl, 0));
+          const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : '\u221e';
+          const returns = st.map((t) => t.pnl);
+          const meanRet = returns.reduce((s, v) => s + v, 0) / returns.length;
+          const stdRet = Math.sqrt(returns.reduce((s, v) => s + Math.pow(v - meanRet, 2), 0) / returns.length);
+          const sharpe = stdRet > 0 ? (meanRet / stdRet * Math.sqrt(52)).toFixed(2) : 'N/A';
+          const downside = Math.sqrt(returns.filter((v) => v < meanRet).reduce((s, v) => s + Math.pow(v - meanRet, 2), 0) / returns.length || 0);
+          const sortinoVal = downside > 0 ? (meanRet / downside * Math.sqrt(52)) : 0;
+          const calmarVal = maxDD !== 0 ? (totalPnl / Math.abs(maxDD)) : 0;
+          const winsArr = st.filter((t) => t.pnl > 0).map((t) => t.pnl);
+          const lossArr = st.filter((t) => t.pnl < 0).map((t) => t.pnl);
+          const avgWin = winsArr.length ? winsArr.reduce((a, b) => a + b, 0) / winsArr.length : 0;
+          const avgLoss = lossArr.length ? lossArr.reduce((a, b) => a + b, 0) / lossArr.length : 0;
+          const payoffRatio = avgLoss !== 0 ? Math.abs(avgWin / avgLoss) : (avgWin > 0 ? 99 : 0);
+          const clamp01 = (x) => Math.max(0, Math.min(1, x));
+          const pfNum = Number.isFinite(Number(profitFactor)) ? Number(profitFactor) : 3;
+          const rawScore = 100 * (0.40 * clamp01(sortinoVal / 4) + 0.25 * clamp01((pfNum - 1) / 2) + 0.20 * clamp01(calmarVal / 3) + 0.15 * clamp01(wins / st.length));
+          const confidence = 0.6 + 0.4 * Math.min(1, Math.sqrt(st.length / 20));
+          const totCredit = st.reduce((s, t) => s + (t.credit || 0), 0);
+          rows.push({
+            name: strat.name,
+            dte: `${st[0].entryDte}\u2192${st[0].exitDte}`,
+            trades: st.length,
+            winRate: ((wins / st.length) * 100).toFixed(1),
+            pop: ((wins / st.length) * 100).toFixed(1),
+            totalPnl, avgPnl, maxDD, sharpe, profitFactor,
+            costPct: totCredit > 0 ? ((st.reduce((s, t) => s + t.costs, 0) / totCredit) * 100).toFixed(1) : 'N/A',
+            sortino: sortinoVal, calmar: calmarVal, score: rawScore * confidence, payoffRatio
+          });
+        });
+        return rows;
+      }
+
+      function populateYearFilter() {
+        const sel = $('#btYearFilter');
+        if (!sel || !window.lastBacktestResults) return;
+        const years = [...new Set((window.lastBacktestResults.allTrades || []).map((t) => String(new Date(t.expiry).getFullYear())))].sort().reverse();
+        const prev = sel.value;
+        sel.innerHTML = '<option value="all">All Years</option>' + years.map((y) => `<option value="${y}">${y}</option>`).join('');
+        if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
       }
 
       // ── Backtest Payoff Graph: plot a realized trade on the expiry payoff curve ──
