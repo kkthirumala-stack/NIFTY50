@@ -9109,6 +9109,86 @@ function finishBacktest() {
       const importBtn = $('#btImportHistoricalBtn');
       if (importBtn && importBtn.parentNode) importBtn.parentNode.insertBefore(autoBtn, importBtn.nextSibling);
 
+      // ── Direct CSV download from free sources (NSE archives, Shoonya, etc.) ──
+      const sourcePresets = [
+        { label: 'NSE Archives Bhavcopy (2025 weekly)', value: 'https://archives.nseindia.com/content/historical/DERIVATIVES/2025/Jan/nfo20250101.zip' },
+        { label: 'NSE Archives Bhavcopy (2026 weekly)', value: 'https://archives.nseindia.com/content/historical/DERIVATIVES/2026/Jan/nfo20260101.zip' },
+        { label: 'Custom URL…', value: '' },
+      ];
+      const srcDiv = document.createElement('div');
+      srcDiv.className = 'sim-controls';
+      srcDiv.style.marginTop = '8px';
+      srcDiv.innerHTML = `
+        <label class="sim-field" style="flex:2 1 220px;">
+          <span class="sim-label">Free Source</span>
+          <select id="btSourcePreset" style="width:100%; padding:6px 8px; border:1px solid var(--border); border-radius:6px; background:var(--panel); color:var(--text);">
+            ${sourcePresets.map(p => `<option value="${p.value}">${p.label}</option>`).join('')}
+          </select>
+        </label>
+        <label class="sim-field" style="flex:3 1 300px;">
+          <span class="sim-label">CSV / ZIP URL</span>
+          <input type="url" id="btCsvUrl" placeholder="Paste direct CSV/ZIP URL (NSE bhavcopy, Shoonya, Kaggle export, etc.)" style="width:100%; padding:6px 8px; border:1px solid var(--border); border-radius:6px; background:var(--panel); color:var(--text);">
+        </label>
+        <button class="btn" id="btDownloadCsvBtn" type="button" style="flex:0 0 auto; margin-left:8px;">⬇ Download & Parse</button>
+      `;
+      if (importBtn && importBtn.parentNode) importBtn.parentNode.insertBefore(srcDiv, importBtn.nextSibling.nextSibling);
+
+      // Sync preset → URL input
+      const presetSel = $('#btSourcePreset'), urlIn = $('#btCsvUrl');
+      if (presetSel && urlIn) {
+        presetSel.addEventListener('change', () => { if (presetSel.value) urlIn.value = presetSel.value; });
+      }
+
+      // Download & parse with CORS handling
+      async function downloadAndParseCsv() {
+        const url = (urlIn && urlIn.value || '').trim();
+        const status = $('#btHistoricalStatus');
+        const btn = $('#btDownloadCsvBtn');
+        if (!url) { status.textContent = 'Enter a CSV/ZIP URL first.'; return; }
+        if (btn) btn.disabled = true;
+        status.textContent = 'Downloading…';
+        try {
+          // Try direct fetch first (works if server allows CORS or via local bridge proxy)
+          let res = await fetch(url, { cache: 'no-store', mode: 'cors' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const ct = res.headers.get('content-type') || '';
+          let text;
+          if (ct.includes('zip') || url.endsWith('.zip')) {
+            // ZIP: read as arrayBuffer, use JSZip if available, else fall back
+            const ab = await res.arrayBuffer();
+            // Fallback: simple ZIP without JSZip (can't parse here, tell user)
+            status.textContent = 'ZIP download OK — please extract & use "Import Historical" on the CSV file. JSZip not bundled.';
+            if (btn) btn.disabled = false;
+            return;
+          } else {
+            text = await res.text();
+          }
+          const added = parseCsvToChains(text);
+          saveHistoricalToStorage();
+          // Point backtest window at 2025-2026 if not already
+          const sEl = $('#btStartDate'), eEl = $('#btEndDate');
+          if (sEl && eEl) { sEl.value = '2025-01-01'; eEl.value = '2026-12-31'; }
+          const pEl = $('#btPeriod'); if (pEl) pEl.value = 'custom';
+          const keys = window.realChainData ? Object.keys(window.realChainData).sort() : [];
+          const range = keys.length ? ` (${keys[0]} → ${keys[keys.length - 1]})` : '';
+          status.textContent = `Downloaded & parsed ${added} expiry snapshots${range}. Saved.`;
+          toast(`Downloaded & parsed ${added} historical snapshots.`);
+          runBacktest();
+        } catch (err) {
+          console.error('CSV download failed:', err);
+          // CORS failure hint
+          const msg = err.name === 'TypeError' && err.message.includes('Failed to fetch')
+            ? 'CORS blocked — run local bridge (port 8765) or use a CORS proxy (e.g. https://corsproxy.io/?' + encodeURIComponent(url) + '). Or download file manually and use "Import Historical".'
+            : 'Error: ' + err.message;
+          status.textContent = msg;
+          toast(msg);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      }
+      const dlBtn = $('#btDownloadCsvBtn');
+      if (dlBtn) dlBtn.addEventListener('click', downloadAndParseCsv);
+
       // Also persist CSV imports
       const origLoad = loadHistoricalCsv;
       loadHistoricalCsv = function(file) {
