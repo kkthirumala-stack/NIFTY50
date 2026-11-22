@@ -161,6 +161,7 @@ function sendJson(response, status, data) {
 }
 
 const server = http.createServer(async (request, response) => {
+  console.log(`Request: ${request.method} ${request.url}`);
   const url = new URL(request.url, `http://${HOST}:${PORT}`);
   if (request.method !== 'GET') {
     sendJson(response, 405, { error: 'Only GET requests are supported.' });

@@ -84,8 +84,9 @@
 
     /* Revamp: Enhanced tcard with mini payoff */
     .tcard { display: grid; gap: 5px; padding: 8px 8px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .1s; }
-    .tcard:hover { border-color: var(--teal); box-shadow: 0 0 0 2px #0f827114; }
-    .tcard.active { border-color: var(--teal); box-shadow: 0 0 0 2px #0f827122; background: var(--teal-soft); }
+    .tcard:hover { border-color: var(--teal); box-shadow: 0 0 0 2px #0f827114; transform: translateY(-1px); }
+    .tcard:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-color: var(--teal); }
+    .tcard.active { border-color: var(--teal); box-shadow: 0 0 0 2px #0f827122; background: var(--teal-soft); border-color: var(--teal); font-weight: 700; }
     .tcard .thead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .tcard .tname { font-size: 11px; font-weight: 700; color: var(--text); line-height: 1.3; overflow-wrap: anywhere; min-width: 0; }
     .tcard .tpop { font-size: 9.5px; font-weight: 800; color: var(--green); white-space: nowrap; }
@@ -262,6 +263,40 @@
       color: var(--muted);
     }
     .status-line.is-error { color: var(--amber); font-weight: 600; }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+    .status-badge.connected { background: var(--green-soft); color: var(--green); border-color: var(--green); }
+    .status-badge.refreshing { background: var(--blue-soft); color: var(--blue); border-color: var(--blue); }
+    .status-badge.delayed { background: var(--amber-soft); color: var(--amber); border-color: var(--amber); }
+    .status-badge.failed { background: var(--red-soft); color: var(--red); border-color: var(--red); }
+    .status-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .status-badge.refreshing .dot { animation: pulse-dot 1s infinite; }
+
+    .skeleton {
+      background: linear-gradient(90deg, #e0e6ec 25%, #f0f4f8 50%, #e0e6ec 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 4px;
+    }
+    body.dark .skeleton {
+      background: linear-gradient(90deg, #2d3743 25%, #3a4654 50%, #2d3743 75%);
+      background-size: 200% 100%;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    .skeleton-chip { height: 24px; width: 120px; display: inline-block; }
+    .skeleton-row { height: 28px; margin: 4px 0; width: 100%; }
+    .skeleton-metric { height: 40px; width: 100%; }
 
     .workspace {
       display: grid;
@@ -683,11 +718,11 @@
     <div class="nav-spacer"></div>
     <div class="chip-row" id="marketStatusChips">
       <span class="chip info" title="NSE Market">📊 NIFTY <span id="mktSpot">--</span></span>
-      <span class="chip offline" id="mktStatusChip" title="Market status">🔴 Market Closed</span>
+      <span class="chip offline" id="mktStatusChip" title="Market status">Market Closed</span>
       <span class="chip info" id="mktTimeChip" title="Server time">⏱ --:--:--</span>
     </div>
     <div class="nav-actions">
-      <button class="theme-toggle" id="themeToggle" type="button" title="Toggle dark mode">🌓 Theme</button>
+      <button class="theme-toggle" id="themeToggle" type="button" title="Toggle dark mode">Theme</button>
       <button class="nav-btn" id="refreshBtn" type="button">Refresh NSE data</button>
       <button class="nav-btn solid" id="exportBtn" type="button">Export CSV</button>
     </div>
@@ -721,8 +756,19 @@
           <input id="lotSize" type="number" min="1" step="1" value="65" inputmode="numeric" aria-label="Lot size in units">
         </label>
       </div>
-      <div class="stat-row" id="statRow" aria-label="Market snapshot"></div>
+      <div class="stat-row" id="statRow" aria-label="Market snapshot">
+          <span class="skeleton skeleton-chip" id="sklSpot"></span>
+          <span class="skeleton skeleton-chip" id="sklAtm"></span>
+          <span class="skeleton skeleton-chip" id="sklPcr"></span>
+          <span class="skeleton skeleton-chip" id="sklIv"></span>
+          <span class="skeleton skeleton-chip" id="sklDte"></span>
+          <span class="skeleton skeleton-chip" id="sklLot"></span>
+        </div>
       <div id="status" class="status-line" role="status" aria-live="polite">Loading NSE option chain…</div>
+      <span id="dataSourceStatus" class="status-badge" title="Data source health">Connecting…</span>
+      <div id="inlineDisclaimer" style="font-size:10.5px; color:var(--muted); margin-top:8px; line-height:1.5;">
+        <strong>Disclaimer:</strong> NIFTY Strategy Builder is an educational decision-support tool. It does not provide financial or investment advice and does not execute real-money brokerage orders. Market data sourced live from the local NSE India bridge. Options trading involves substantial risk; past performance does not guarantee future results. <a href="https://www.rbi.org.in" target="_blank" rel="noopener" style="color:var(--teal);">Full disclaimer</a>.
+      </div>
     </section>
 
     <!-- Global Live Paper Trade Status Strip (Active Across All Tabs) -->
@@ -733,12 +779,12 @@
           LIVE PAPER TRADE: <span id="bannerTradeName" style="color:var(--text);">--</span>
         </span>
         <span class="pnl-badge positive" id="bannerLivePnl">+₹0</span>
-        <span class="muted" id="bannerBotHint" style="font-size:11.5px;">🤖 All bots monitoring trade.</span>
+        <span class="muted" id="bannerBotHint" style="font-size:11.5px;">All bots monitoring trade.</span>
       </div>
       <div style="display:flex; align-items:center; gap:8px;">
         <button class="btn small" id="bannerApplyAdjBtn" type="button" style="display:none; background:#fff; border-color:#d4a757; color:#874f07; font-weight:700;">Apply Adjustment</button>
         <button class="btn small primary" id="bannerBookProfitBtn" type="button" style="display:none;">Book Profit</button>
-        <button class="btn small" id="bannerViewTradeBtn" type="button">Open Paper Deck ➜</button>
+        <button class="btn small" id="bannerViewTradeBtn" type="button">Open Paper Deck</button>
       </div>
     </div>
 
@@ -752,42 +798,42 @@
       </div>
       <div class="feature-grid">
         <a href="#payoff" class="feature-card primary" onclick="event.preventDefault(); switchTab('viewPayoff');" title="View strategy payoff graph and Greeks">
-          <span class="f-icon" aria-hidden="true">📈</span>
+          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Payoff Chart</span>
           <span class="f-sub">Risk-reward profile, Greeks, breakevens</span>
         </a>
         <a href="#backtest" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-backtest');" title="Backtest strategy performance">
-          <span class="f-icon" aria-hidden="true">🔙</span>
+          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Backtester</span>
           <span class="f-sub">37+ strategies, walk-forward, drawdown</span>
         </a>
         <a href="#paper" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('paperTradeDeck');" title="Paper trading deck">
-          <span class="f-icon" aria-hidden="true">📄</span>
+          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Paper Trading</span>
           <span class="f-sub">Save/load positions, track P&L live</span>
         </a>
         <a href="#skew" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-skew');" title="Volatility skew analysis">
-          <span class="f-icon" aria-hidden="true">📉</span>
+          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Vol Skew</span>
           <span class="f-sub">IV term structure, skew interpretation</span>
         </a>
         <a href="#surface" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-surface');" title="Volatility surface 3D">
-          <span class="f-icon" aria-hidden="true">🏔️</span>
+          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Vol Surface</span>
           <span class="f-sub">Strike × DTE × IV heatmap</span>
         </a>
         <a href="#simulator" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('section-simulator');" title="Options simulator">
-          <span class="f-icon" aria-hidden="true">⏱️</span>
+          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Simulator</span>
           <span class="f-sub">Intraday replay, minute-by-minute P&L</span>
         </a>
         <a href="#algo" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-algo');" title="Trade finder algorithm">
-          <span class="f-icon" aria-hidden="true">🎯</span>
+          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Trade Finder</span>
           <span class="f-sub">Filter by view, risk bias, POP%</span>
         </a>
         <a href="#quant" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-quant');" title="Quant engine position sizing">
-          <span class="f-icon" aria-hidden="true">🧮</span>
+          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Quant Engine</span>
           <span class="f-sub">Kelly, Vol targeting, Risk of Ruin</span>
         </a>
@@ -801,17 +847,17 @@
           <span class="muted" id="templateCount"></span>
         </div>
 <div class="direction-filters" id="directionFilters" role="group" aria-label="Filter strategies">
-          <button class="dir-btn" type="button" data-dir="High-POP" aria-pressed="true" style="color:var(--violet); font-weight:800;">⭐ Multi-Leg Wide ≥90% POP <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Multi-Leg" aria-pressed="false" style="color:var(--amber); font-weight:800;">🛡️ Multi-Leg (6–12L) <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Fortress" aria-pressed="false" style="color:#0f8271; font-weight:800;">🏰 10–12L Fortress <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Zero-Risk" aria-pressed="false" style="color:#a8690b; font-weight:800;">🦎 Zero-Risk Wings <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Ultra-Wide" aria-pressed="false" style="color:#1f6fb2; font-weight:700;">🦅 Ultra-Wide &gt;2SD <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Theta-Harvester" aria-pressed="false" style="color:#6b4fbb; font-weight:700;">⏱️ Theta Harvesters <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Core Featured" aria-pressed="false" style="color:var(--green); font-weight:700;">🏆 Featured <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="High-POP" aria-pressed="true" style="color:var(--violet); font-weight:800;">Multi-Leg Wide ≥90% POP <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Multi-Leg" aria-pressed="false" style="color:var(--amber); font-weight:800;">Multi-Leg (6–12L) <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Fortress" aria-pressed="false" style="color:#0f8271; font-weight:800;">10–12L Fortress <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Zero-Risk" aria-pressed="false" style="color:#a8690b; font-weight:800;">Zero-Risk Wings <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Ultra-Wide" aria-pressed="false" style="color:#1f6fb2; font-weight:700;">Ultra-Wide &gt;2SD <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Theta-Harvester" aria-pressed="false" style="color:#6b4fbb; font-weight:700;">Theta Harvesters <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Core Featured" aria-pressed="false" style="color:var(--green); font-weight:700;">Featured <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Non-Directional" aria-pressed="false">Range-Bound <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Bullish" aria-pressed="false">Bullish <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Bearish" aria-pressed="false">Bearish <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Reverse Strategies" aria-pressed="false">🔄 Reverse <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Reverse Strategies" aria-pressed="false">Reverse <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="All" aria-pressed="false">All Strategies <span class="count"></span></button>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:12px; align-items:center;">
@@ -832,12 +878,12 @@
             <span style="color:var(--muted);">Filter:</span>
             <select id="stratFilterBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
               <option value="all">All Strategies</option>
-              <option value="highpop">⭐ Multi-Leg Wide ≥90% POP Only</option>
-              <option value="multileg">🛡️ Multi-Leg (6+ Legs)</option>
-              <option value="fortress">🏰 10–12 Leg Fortresses</option>
-              <option value="zerorisk">🦎 Zero-Risk / Asymmetric Wings</option>
-              <option value="ultrawide">🦅 Ultra-Wide (&gt;2-SD)</option>
-              <option value="theta">⏱️ Theta Harvesters</option>
+<option value="highpop">Multi-Leg Wide ≥90% POP Only</option>
+              <option value="multileg">Multi-Leg (6+ Legs)</option>
+              <option value="fortress">10–12 Leg Fortresses</option>
+              <option value="zerorisk">Zero-Risk / Asymmetric Wings</option>
+              <option value="ultrawide">Ultra-Wide (>2-SD)</option>
+              <option value="theta">Theta Harvesters</option>
               <option value="credit">Credit &gt; 0 (Net Credit)</option>
               <option value="debit">Debit (Net Debit)</option>
               <option value="lowmargin">Margin &lt; 5L</option>
@@ -858,8 +904,8 @@
             <h2 id="positionTitle">Positions</h2>
             <div class="heading-actions">
               <span class="muted" id="positionCount">0 legs</span>
-              <button class="btn small ghost" id="exportStrategyCsvBtn" type="button" title="Export current strategy as CSV" disabled>📥 CSV</button>
-              <button class="btn small ghost" id="exportStrategyJsonBtn" type="button" title="Export current strategy as JSON" disabled>📋 JSON</button>
+              <button class="btn small ghost" id="exportStrategyCsvBtn" type="button" title="Export current strategy as CSV" disabled>Export CSV</button>
+              <button class="btn small ghost" id="exportStrategyJsonBtn" type="button" title="Export current strategy as JSON" disabled>Export JSON</button>
               <input type="file" id="importStrategyJson" accept=".json,.txt" title="Load WideRange JSON/TXT strategy file" style="display:none;" aria-label="Import strategy JSON">
               <button class="btn small ghost" id="importStrategyJsonBtn" type="button" title="Import WideRange JSON/TXT strategy file">📤 Load JSON</button>
               <button class="btn small ghost" id="reestimatePricesBtn" type="button" title="Re-estimate entry prices using Black-Scholes for missing strikes" disabled>🔄 Re-estimate</button>
@@ -926,7 +972,7 @@
             <button class="tab" id="tabChain" role="tab" aria-selected="false" data-tab="chain">Option Chain</button>
             <button class="tab" id="tabTable" role="tab" aria-selected="false" data-tab="table">Payoff Table</button>
             <button class="tab" id="tabGreeks" role="tab" aria-selected="false" data-tab="greeks">Greeks Exposure</button>
-            <button class="tab" id="tabBacktest" role="tab" aria-selected="false" data-tab="backtest">📈 Backtest</button>
+            <button class="tab" id="tabBacktest" role="tab" aria-selected="false" data-tab="backtest"> Backtest</button>
           </nav>
 
           <!-- Tab 1: Payoff Chart View -->
@@ -967,13 +1013,15 @@
             </div>
 
             <div class="metric-strip" id="metricStrip">
-              <div class="metric"><span class="k">Max Profit</span><span class="v" id="mMaxProfit">--</span></div>
-              <div class="metric"><span class="k">Max Loss</span><span class="v" id="mMaxLoss">--</span></div>
-              <div class="metric"><span class="k">Risk : Reward</span><span class="v" id="mRiskReward">--</span></div>
-              <div class="metric"><span class="k">Breakeven(s)</span><span class="v" id="mBreakeven">--</span></div>
-              <div class="metric"><span class="k">Probability of Profit (POP)</span><span class="v" id="mPop">--</span></div>
-              <div class="metric"><span class="k">Net Premium</span><span class="v" id="mNetPremium">--</span></div>
+               <div class="metric"><span class="k">Max Profit</span><span class="v" id="mMaxProfit">--</span></div>
+               <div class="metric"><span class="k">Max Loss</span><span class="v" id="mMaxLoss">--</span></div>
+               <div class="metric"><span class="k">Risk : Reward</span><span class="v" id="mRiskReward">--</span></div>
+               <div class="metric"><span class="k">Breakeven(s)</span><span class="v" id="mBreakeven">--</span></div>
+               <div class="metric"><span class="k">Probability of Profit (POP)</span><span class="v" id="mPop">--</span></div>
+               <div class="metric"><span class="k">Net Premium</span><span class="v" id="mNetPremium">--</span></div>
+              <div class="metric"><span class="k">Margin Required</span><span class="v" id="mMargin">--</span></div>
             </div>
+            <div class="skeleton skeleton-metric" id="sklMetrics"></div>
 
             <div class="scenario-row">
               <label class="field tight">
@@ -1024,7 +1072,52 @@
                     <th class="num">OI</th>
                   </tr>
                 </thead>
-                <tbody id="chainBody"></tbody>
+                <tbody id="chainBody">
+                  <tr class="skeleton">
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td style="text-align:center;" class="skeleton"></td>
+                    <td style="text-align:center;" class="skeleton"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                  </tr>
+                  <tr class="skeleton">
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td style="text-align:center;" class="skeleton"></td>
+                    <td style="text-align:center;" class="skeleton"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                  </tr>
+                  <tr class="skeleton">
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td style="text-align:center;" class="skeleton"></td>
+                    <td style="text-align:center;" class="skeleton"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                  </tr>
+                  <tr class="skeleton">
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td style="text-align:center;" class="skeleton"></td>
+                    <td style="text-align:center;" class="skeleton"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                    <td class="skeleton skeleton-chip"></td>
+                  </tr>
+                </tbody>
               </table>
             </div>
           </div>
@@ -1091,14 +1184,16 @@
 
 <!-- Collapsible 2: Paper Trading Deck & Live Tracking -->
         <details class="board extra" open id="paperTradeDeck" aria-label="Paper trading workbench">
-          <summary><span>📋 Paper Trade Deck & Live Tracker</span></summary>
+          <summary><span> Paper Trade Deck & Live Tracker</span></summary>
           <div class="paper-controls">
-            <button class="btn primary" id="startPaperBtn" type="button">▶ Start Paper Trade</button>
-            <button class="btn danger" id="closePaperBtn" type="button" disabled>■ Close Trade</button>
-            <button class="btn" id="rollPaperBtn" type="button" disabled>↕ Roll +50 pts</button>
-            <button class="btn" id="rollPaperDownBtn" type="button" disabled>↕ Roll −50 pts</button>
-            <button class="btn ghost" id="savePaperStrategyBtn" type="button" title="Save current strategy as paper trade template">💾 Save Strategy</button>
-            <button class="btn ghost" id="loadPaperStrategyBtn" type="button" title="Load a saved paper trade strategy">📂 Load Strategy</button>
+            <button class="btn primary" id="startPaperBtn" type="button">Start Paper Trade</button>
+            <button class="btn secondary" id="createPaperTradeBtn" type="button">Create New Trade</button>
+            <button class="btn secondary" id="loadSamplePaperTradeBtn" type="button">Load Sample Trade</button>
+            <button class="btn danger" id="closePaperBtn" type="button" disabled>Close Trade</button>
+            <button class="btn" id="rollPaperBtn" type="button" disabled>Roll +50 pts</button>
+            <button class="btn" id="rollPaperDownBtn" type="button" disabled>Roll −50 pts</button>
+            <button class="btn ghost" id="savePaperStrategyBtn" type="button" title="Save current strategy as paper trade template">Save Strategy</button>
+            <button class="btn ghost" id="loadPaperStrategyBtn" type="button" title="Load a saved paper trade strategy">Load Strategy</button>
             <select id="savedPaperStrategiesSelect" style="min-width:200px; display:none;" aria-label="Saved paper trade strategies">
               <option value="">-- Select saved strategy --</option>
             </select>
@@ -1151,7 +1246,7 @@
 
         <!-- Collapsible 3: Multi-Bot Strategy Command Center -->
         <details class="board extra" open aria-label="Strategy automation rules">
-          <summary><span>🤖 Multi-Bot Strategy Command Center</span></summary>
+          <summary><span>Multi-Bot Strategy Command Center</span></summary>
           <div class="bot-grid" id="botGrid"></div>
         </details>
 
@@ -1280,11 +1375,11 @@
               <button class="btn primary" id="runBacktestBtn" type="button">Run Backtest</button>
               <button class="btn" id="runWalkForwardBtn" type="button">Walk-Forward Analysis</button>
               <button class="btn" id="runParameterSweepBtn" type="button">Parameter Sweep</button>
-              <button class="btn accent" id="optimizeLowProfitBtn" type="button">🚀 Optimize Low Profit Strategies</button>
+              <button class="btn accent" id="optimizeLowProfitBtn" type="button"> Optimize Low Profit Strategies</button>
               <button class="btn ghost" id="exportBacktestBtn" type="button" disabled>Export CSV</button>
               <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); cursor:pointer; margin-left:auto;">
                 <input type="checkbox" id="btShowDetailedReport" checked style="width:16px; height:16px; accent-color:var(--accent);">
-                <span>📋 Show Detailed Trade Report (Per Expiry)</span>
+                <span> Show Detailed Trade Report (Per Expiry)</span>
               </label>
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; font-size:12px;">
@@ -1367,11 +1462,11 @@
             <!-- DETAILED PER-TRADE REPORT (ORATS/QuantConnect Style) -->
             <div id="btDetailedReport" style="display:none; margin-top:24px;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
-                <h3 style="margin:0;">📋 Detailed Trade Report (Per Expiry)</h3>
+                <h3 style="margin:0;"> Detailed Trade Report (Per Expiry)</h3>
                 <div style="display:flex; gap:8px;">
-                  <button class="btn ghost" id="exportDetailedBtn" type="button" disabled>📥 Export Detailed CSV</button>
-                  <button class="btn ghost" id="exportTradesBtn" type="button" disabled>📥 Export All Trades CSV</button>
-                  <button class="btn ghost" id="exportMonthlyBtn" type="button" disabled>📥 Export Monthly CSV</button>
+                  <button class="btn ghost" id="exportDetailedBtn" type="button" disabled> Export Detailed CSV</button>
+                  <button class="btn ghost" id="exportTradesBtn" type="button" disabled> Export All Trades CSV</button>
+                  <button class="btn ghost" id="exportMonthlyBtn" type="button" disabled> Export Monthly CSV</button>
                 </div>
               </div>
 
@@ -1512,12 +1607,12 @@
             <!-- 45 DTE LONG-RANGE STRATEGY RECOMMENDATION (Research-Backed) -->
             <div style="margin-top:24px; padding:16px; background:linear-gradient(135deg, rgba(15,185,129,0.1), rgba(31,111,178,0.1)); border:1px solid var(--ok); border-radius:12px;">
               <h3 style="margin:0 0 12px; color:var(--ok); display:flex; align-items:center; gap:8px;">
-                <span>🎯</span> 45 DTE Long-Range Strategy Recommendation
+                <span></span> 45 DTE Long-Range Strategy Recommendation
               </h3>
               
               <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:16px;">
                 <div style="background:var(--card); padding:12px; border-radius:8px; border-left:4px solid var(--ok);">
-                  <h4 style="margin:0 0 8px; color:var(--ok); font-size:13px;">🏆 TOP PICK: Long Range 10-Leg (Agarwal 2026)</h4>
+                  <h4 style="margin:0 0 8px; color:var(--ok); font-size:13px;"> TOP PICK: Long Range 10-Leg (Agarwal 2026)</h4>
                   <p style="margin:0 0 8px; font-size:11px; line-height:1.6;"><strong>Structure:</strong> 2 BUY ATM straddles + 4 SELL 600pt wings (2×) + 2 BUY 1200pt wings + 6 SELL 1800pt wings (3×) + 4 BUY 2400pt wings (2×)</p>
                   <p style="margin:0 0 8px; font-size:11px; line-height:1.6;"><strong>Entry:</strong> 45 DTE (Monthly expiry) → <strong>Exit:</strong> 21 DTE (defensive time stop)</p>
                   <p style="margin:0 0 8px; font-size:11px; line-height:1.6;"><strong>Expected Net Credit:</strong> ~₹45,000 | <strong>Max Profit:</strong> ~₹65,000 | <strong>Max Loss:</strong> ~₹25,000</p>
@@ -1555,7 +1650,7 @@
               </div>
 
               <div style="background:rgba(0,0,0,0.03); padding:12px; border-radius:8px; font-size:11px; line-height:1.7;">
-                <strong>📋 45 DTE Best Practices (from ORATS/DTR/iPresage/QuantifiedTrader research):</strong>
+                <strong> 45 DTE Best Practices (from ORATS/DTR/iPresage/QuantifiedTrader research):</strong>
                 <ul style="margin:8px 0 0 18px; padding:0;">
                   <li><strong>Entry Timing:</strong> 45 calendar days before monthly expiry (Tuesday post-Nov 2024)</li>
                   <li><strong>Exit Rule:</strong> Close at 21 DTE (defensive time stop) OR 50% profit target, whichever comes first</li>
@@ -1569,10 +1664,10 @@
               </div>
 
               <div style="display:flex; gap:8px; margin-top:16px; flex-wrap:wrap;">
-                <button class="btn primary" id="loadLongRangeBtn" type="button">📥 Load Long Range 10-Leg to Builder</button>
-                <button class="btn" id="loadTripleNestedBtn" type="button">📥 Load Triple-Nested 12-Leg</button>
-                <button class="btn" id="loadOptimizedSymBtn" type="button">📥 Load Optimized Symmetric 12-Leg</button>
-                <button class="btn accent" id="run45DTEBacktestBtn" type="button">🚀 Run 45 DTE Focused Backtest</button>
+                <button class="btn primary" id="loadLongRangeBtn" type="button"> Load Long Range 10-Leg to Builder</button>
+                <button class="btn" id="loadTripleNestedBtn" type="button"> Load Triple-Nested 12-Leg</button>
+                <button class="btn" id="loadOptimizedSymBtn" type="button"> Load Optimized Symmetric 12-Leg</button>
+                <button class="btn accent" id="run45DTEBacktestBtn" type="button"> Run 45 DTE Focused Backtest</button>
               </div>
             </div>
           </div>
@@ -1580,7 +1675,7 @@
 
         <!-- Collapsible 6: AI Multi-Bot Engine & OI/PCR/Max Pain Analytics -->
         <details class="board extra" aria-label="AI multi-bot engine">
-          <summary><span>🤖 AI Multi-Bot Engine & OI/PCR/Max Pain Live Analytics</span></summary>
+          <summary><span>AI Multi-Bot Engine & OI/PCR/Max Pain Live Analytics</span></summary>
           <div class="doc-body" style="max-height:600px; overflow-y:auto;">
             <h3>AI Multi-Bot Architecture (22 Engines)</h3>
             <div class="bot-grid" id="aiBotGrid" style="margin-bottom:16px;"></div>
@@ -1590,12 +1685,12 @@
               <label class="field tight">
                 <span>Regime</span>
                 <select id="regimeSelect" style="min-width:180px;" disabled>
-                  <option value="RANGING">🟢 RANGING (VIX 13-18, PCR 0.9-1.1)</option>
-                  <option value="TRENDING_UP">🔵 TRENDING UP (VIX <18, PCR <0.9)</option>
-                  <option value="TRENDING_DOWN">🔴 TRENDING DOWN (VIX <18, PCR >1.2)</option>
-                  <option value="HIGH_VOL">🟠 HIGH VOL (VIX 18-25)</option>
-                  <option value="CRASH">🟣 CRASH (VIX >25)</option>
-                  <option value="BREAKOUT">🟤 BREAKOUT (VIX spike + OI surge)</option>
+                  <option value="RANGING">RANGING (VIX 13-18, PCR 0.9-1.1)</option>
+                  <option value="TRENDING_UP">TRENDING UP (VIX <18, PCR <0.9)</option>
+                  <option value="TRENDING_DOWN">TRENDING DOWN (VIX <18, PCR >1.2)</option>
+                  <option value="HIGH_VOL">HIGH VOL (VIX 18-25)</option>
+                  <option value="CRASH">CRASH (VIX >25)</option>
+                  <option value="BREAKOUT">BREAKOUT (VIX spike + OI surge)</option>
                 </select>
               </label>
               <label class="field tight">
@@ -1667,7 +1762,7 @@
             <h3>Profit Optimization Rules (Research-Backed)</h3>
             <div class="rule-grid" style="margin-bottom:16px;">
               <div style="grid-column:1/-1;">
-                <strong>🎯 Entry Filters (ALL must pass):</strong>
+                <strong> Entry Filters (ALL must pass):</strong>
               </div>
               <label class="field tight">
                 <input type="checkbox" id="fltVix" checked> VIX 13-22 (no trade >25)
@@ -1691,7 +1786,7 @@
                 <input type="checkbox" id="fltMargin" checked> Position ≤10% capital / leg ≤2% risk
               </label>
               <div style="grid-column:1/-1;">
-                <strong>🛡️ Exit Rules (Hard Stops):</strong>
+                <strong> Exit Rules (Hard Stops):</strong>
               </div>
               <label class="field tight">
                 <input type="checkbox" id="fltExit50" checked> Profit target: 50% of max credit
@@ -1793,9 +1888,9 @@
             </table>
 
             <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
-              <button class="btn primary" id="runAIBotsBtn" type="button">🚀 Run All Bots (Analyze)</button>
+              <button class="btn primary" id="runAIBotsBtn" type="button"> Run All Bots (Analyze)</button>
               <button class="btn" id="autoTradeBtn" type="button" disabled>⚡ Auto-Trade (Paper)</button>
-              <button class="btn ghost" id="exportBotSignalsBtn" type="button">📥 Export Signals</button>
+              <button class="btn ghost" id="exportBotSignalsBtn" type="button"> Export Signals</button>
               <button class="btn small ghost" id="resetBotPerfBtn" type="button">🔄 Reset Perf</button>
             </div>
             <div id="botStatus" class="status-line" style="margin-top:8px;">Configure filters and click Run All Bots to analyze current market.</div>
@@ -1830,7 +1925,7 @@
             </table>
 
             <!-- Bot Consensus Engine -->
-            <h3 style="margin-top:24px; font-size:13px;">🎯 Multi-Bot Consensus Engine</h3>
+            <h3 style="margin-top:24px; font-size:13px;"> Multi-Bot Consensus Engine</h3>
             <p class="muted" style="font-size:11px;">When 3+ active bots agree on a direction (bullish/bearish/neutral), a consensus signal is generated with combined confidence score.</p>
             <div class="bot-card" style="border-left:4px solid var(--accent); padding:12px; margin-bottom:12px;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
@@ -2018,15 +2113,15 @@
 
       <!-- Collapsible 8: Chart Enhancements -->
       <details class="board extra" aria-label="Chart enhancements">
-        <summary><span>📈 Chart Enhancements — Dual Tabs & Hover HUD</span></summary>
+        <summary><span> Chart Enhancements — Dual Tabs & Hover HUD</span></summary>
         <div class="doc-body" style="max-height:600px; overflow-y:auto;">
 
           <h3>Dual Chart Tabs</h3>
           <div class="tabs" style="display:flex; gap:4px; margin-bottom:12px; border-bottom:1px solid var(--border);">
             <button class="tab active" data-chart="payoff" style="padding:8px 16px; cursor:pointer; background:none; border:none; border-bottom:2px solid var(--teal); color:var(--teal); font-weight:600;">📊 Payoff / T+0 / Risk Dome</button>
             <button class="tab" data-chart="greeks" style="padding:8px 16px; cursor:pointer; background:none; border:none; border-bottom:2px solid transparent; color:var(--muted);">🔢 Greeks Surface (Delta/Gamma/Theta/Vega)</button>
-            <button class="tab" data-chart="iv" style="padding:8px 16px; cursor:pointer; background:none; border:none; border-bottom:2px solid transparent; color:var(--muted);">📈 IV Surface & Skew</button>
-            <button class="tab" data-chart="pnl_dist" style="padding:8px 16px; cursor:pointer; background:none; border:none; border-bottom:2px solid transparent; color:var(--muted);">📉 P&L Distribution (Monte Carlo)</button>
+            <button class="tab" data-chart="iv" style="padding:8px 16px; cursor:pointer; background:none; border:none; border-bottom:2px solid transparent; color:var(--muted);"> IV Surface & Skew</button>
+            <button class="tab" data-chart="pnl_dist" style="padding:8px 16px; cursor:pointer; background:none; border:none; border-bottom:2px solid transparent; color:var(--muted);"> P&L Distribution (Monte Carlo)</button>
           </div>
 
           <div class="chart-box" style="position:relative;">
@@ -2091,7 +2186,7 @@
                 <option value="simulation">🎮 Simulation Mode (Offline)</option>
                 <option value="python_workbench">🐍 Python Workbench (Port 8765) — Fallback Data</option>
                 <option value="yahoo_finance">📊 Yahoo Finance (Free) — Spot + VIX</option>
-                <option value="zerodha">📈 Zerodha Kite Connect (WebSocket)</option>
+                <option value="zerodha"> Zerodha Kite Connect (WebSocket)</option>
                 <option value="angelone">📊 Angel One SmartAPI (WebSocket)</option>
                 <option value="truedata">🔴 TrueData (WebSocket)</option>
                 <option value="dhan">💰 Dhan HQ (WebSocket)</option>
@@ -2107,7 +2202,7 @@
           
           <!-- Zerodha Kite Connect Config -->
           <div id="zerodhaConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);">
-            <h4>📈 Zerodha Kite Connect Setup</h4>
+            <h4> Zerodha Kite Connect Setup</h4>
             <div class="rule-grid">
               <label class="field tight"><span>API Key</span><input type="text" id="zerodhaApiKey" placeholder="your_api_key" style="min-width:200px;"></label>
               <label class="field tight"><span>Access Token</span><input type="text" id="zerodhaAccessToken" placeholder="your_access_token" style="min-width:200px;"></label>
@@ -2248,7 +2343,7 @@
 
       <!-- Collapsible 10: Volatility Skew Analysis -->
       <details class="board extra" id="section-skew" aria-label="Volatility Skew Analysis">
-        <summary><span>📉 Volatility Skew Analysis</span></summary>
+        <summary><span> Volatility Skew Analysis</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Volatility Skew Across Strikes</h3>
           <p class="muted" style="font-size:11px;">IV skew shows how implied volatility varies across strike prices. Negative skew = puts more expensive than calls (fear premium). Positive skew = calls more expensive (greed premium).</p>
@@ -2319,7 +2414,7 @@
 
       <!-- Collapsible 12: Options Simulator -->
       <details class="board extra" id="section-simulator" aria-label="Options Simulator">
-        <summary><span>⏱️ Options Simulator (Intraday Replay)</span></summary>
+        <summary><span> Options Simulator (Intraday Replay)</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Intraday Strategy Simulation</h3>
           <p class="muted" style="font-size:11px;">Replay intraday price action minute-by-minute to see how your strategy's P&L and Greeks evolve throughout the trading day. Supports mark-to-market (BS pricing) vs expiry (intrinsic) P&L, IV change simulation, and position management.</p>
@@ -2401,7 +2496,7 @@
 
       <!-- Collapsible 13: Options Algorithm / Trade Finder -->
       <details class="board extra" id="section-algo" aria-label="Options Algorithm Trade Finder">
-        <summary><span>🎯 Options Algorithm / Trade Finder</span></summary>
+        <summary><span> Options Algorithm / Trade Finder</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Strategy Opportunity Finder</h3>
           <p class="muted" style="font-size:11px;">Scan for option trading opportunities based on market view, risk bias, and directional bias. Returns pre-configured multi-leg strategies matching your criteria.</p>
@@ -2620,12 +2715,21 @@
       const $ = (selector) => document.querySelector(selector);
       const $$ = (selector) => document.querySelectorAll(selector);
 
+      // Format a Date as DD MMM YYYY HH:mm:ss IST (UTC+5:30)
+      function formatISTDateTime(d = new Date()) {
+        const local = new Date(d.getTime() + 5 * 60 * 60 * 1000 + 30 * 60 * 1000);
+        const pad = (n) => String(n).padStart(2, '0');
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return `${pad(local.getDate())} ${months[local.getMonth()]} ${local.getFullYear()} ${pad(local.getHours())}:${pad(local.getMinutes())}:${pad(local.getSeconds())} IST`;
+      }
+
       const chainCacheKey = 'nifty-option-chain-cache-v1';
       const paperTradesCacheKey = 'nifty-paper-trades-v1';
 
       const state = {
         chain: null,
         chainSource: '',
+        dataSourceState: 'loading',
         expiry: '',
         strike: null,
         legs: [],
@@ -4291,6 +4395,24 @@
           putChg: Number(row.PE?.change) || 0
         })).sort((a, b) => a.strike - b.strike);
 
+      // Adapter for legacy OPSTRA-style analytics (skew/surface/futures/HMM) that
+      // expect rows shaped { strike, ce_iv, pe_iv, ce_oi, pe_oi, ... }. Built from
+      // the canonical NSE shape (records.data with CE/PE objects) so legacy code
+      // works on live data instead of crashing on a non-existent `chain.chain`.
+      const getLegacyChainRows = () => (state.chain?.records?.data || [])
+        .filter((row) => Number.isFinite(Number(row.strikePrice)))
+        .map((row) => ({
+          strike: Number(row.strikePrice),
+          ce_iv: Number(row.CE?.impliedVolatility) || 0,
+          pe_iv: Number(row.PE?.impliedVolatility) || 0,
+          ce_oi: Number(row.CE?.openInterest) || 0,
+          pe_oi: Number(row.PE?.openInterest) || 0,
+          ce_ltp: Number(row.CE?.lastPrice) || 0,
+          pe_ltp: Number(row.PE?.lastPrice) || 0,
+          ce_chg: Number(row.CE?.change) || 0,
+          pe_chg: Number(row.PE?.change) || 0
+        })).sort((a, b) => a.strike - b.strike);
+
       const getOiLevels = () => {
         const spot = getSpot();
         const rows = getOiRows();
@@ -4820,6 +4942,15 @@
         $('#mBreakeven').textContent = stats.breakevens.length ? stats.breakevens.join(', ') : '--';
         $('#mPop').textContent = stats.pop !== null ? `${stats.pop.toFixed(1)}%` : '--';
 
+        // Margin Required: for defined-risk structures, max loss already includes
+        // the lot-size multiplier (payoffAt multiplies by lotSize), so it is itself
+        // the capital at risk. Do NOT multiply by lot size again.
+        const marginEst = (stats.maxLoss !== null && Number.isFinite(stats.maxLoss))
+          ? Math.abs(stats.maxLoss)
+          : null;
+        $('#mMargin').textContent = marginEst !== null ? formatMoney(marginEst) : '--';
+        $('#mMargin').className = 'v';
+
         if (premium !== null) {
           const label = premium >= 0 ? `+${formatMoney(premium)} (Credit)` : `${formatMoney(premium)} (Debit)`;
           $('#mNetPremium').textContent = label;
@@ -5196,18 +5327,27 @@
 
       function renderGreeks() {
         const body = $('#greeksBody');
-        if (!state.legs.length || state.legs.some((l) => !hasEntryPrice(l))) {
-          body.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">Add positions with valid entry prices to calculate Greeks.</td></tr>';
+        if (!state.legs.length) {
+          body.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">Add strategy legs to calculate Greeks.</td></tr>';
           return;
         }
-        const spot = getSpot();
+        // Greeks depend on spot/strike/time/IV — not on entry price — so compute
+        // from live chain spot when available, else fall back to ATM/spot default.
+        const spot = getSpot() || getAtm() || 24000;
         const years = Math.max(0.0001, timeToExpiryYears());
         let netDelta = 0, netGamma = 0, netTheta = 0, netVega = 0;
 
         const rows = state.legs.map((leg) => {
-          const mult = (leg.action === 'BUY' ? 1 : -1) * units(leg);
-          const vol = impliedVolatilityFor(leg, years);
           const strike = number(leg.strike);
+          if (!(spot > 0) || !(strike > 0)) {
+            return `
+            <tr>
+              <td><strong>${leg.action} ${leg.qty}x ${leg.strike} ${leg.type}</strong></td>
+              <td class="num" colspan="5" style="color:var(--amber)">Invalid strike/spot</td>
+            </tr>`;
+          }
+          const mult = (leg.action === 'BUY' ? 1 : -1) * units(leg);
+          const vol = Math.max(0.01, impliedVolatilityFor(leg, years));
           const rate = 0.065;
           const sigmaTime = vol * Math.sqrt(years);
           const d1 = (Math.log(spot / strike) + (rate + vol * vol / 2) * years) / sigmaTime;
@@ -5329,7 +5469,7 @@
 
         const bots = [
           {
-            icon: '🎯',
+            icon: '',
             title: 'Profit Target Bot (50% Rule)',
             pill: !active ? { text: 'Standby', cls: '' } :
               (target50 !== null && livePnl >= target50) ? { text: 'TARGET HIT', cls: 'positive' } : { text: 'Monitoring', cls: 'active' },
@@ -5395,7 +5535,7 @@
             })()
           },
           {
-            icon: '📈',
+            icon: '',
             title: 'Theta Decay Tracker',
             pill: { text: 'Live', cls: 'active' },
             desc: 'Calculates expected daily theta income accruing to your position.',
@@ -5543,7 +5683,7 @@
               } else if (stop100 !== null && livePnl <= -stop100) {
                 hintEl.textContent = `⛔ Stop loss breach! Loss ${formatMoney(livePnl)}`;
               } else {
-                hintEl.textContent = `🤖 7 bots monitoring: POP ${stats.pop !== null ? stats.pop.toFixed(1) + '%' : '--'}`;
+                hintEl.textContent = `7 bots monitoring: POP ${stats.pop !== null ? stats.pop.toFixed(1) + '%' : '--'}`;
               }
             }
 
@@ -5792,7 +5932,7 @@
         $('#templateGrid').innerHTML = filtered.map((t) => {
           const popPct = Math.min(100, Math.max(0, t.pop || 0));
           return `
-          <div class="tcard ${state.activeTemplateName === t.name ? 'active' : ''}" data-name="${t.name}" onclick="loadTemplate('${t.name.replace(/'/g, "\\'")}')">
+          <div class="tcard ${state.activeTemplateName === t.name ? 'active' : ''}" data-name="${t.name}" role="button" tabindex="0" aria-label="Load strategy: ${t.name}" onclick="loadTemplate('${t.name.replace(/'/g, "\\'")}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${t.name.replace(/'/g, "\\'")}');}">
             <div class="thead">
               <div class="tname">${t.name}</div>
               ${t.pop ? `<span class="tpop">${t.pop}% POP${t.pop>=90?' ⭐':''}</span>` : ''}
@@ -5803,7 +5943,7 @@
             </div>
             <div style="font-size:9px; color:var(--muted); margin-top:6px; display:flex; gap:8px; flex-wrap:wrap;">
               ${t.netCreditTarget ? `<span>💰 ${formatMoney(t.netCreditTarget)}</span>` : ''}
-              ${t.maxProfit ? `<span>🎯 ${formatMoney(t.maxProfit)}</span>` : ''}
+              ${t.maxProfit ? `<span> ${formatMoney(t.maxProfit)}</span>` : ''}
               ${t.maxLoss ? `<span>🛡 ${formatMoney(t.maxLoss)}</span>` : ''}
               ${t.margin ? `<span>💼 ${t.margin}L</span>` : ''}
               ${t.legs ? `<span>🔗 ${t.legs.length} legs</span>` : ''}
@@ -6064,15 +6204,62 @@
         updateExportButtons();
       }
 
+      function toggleSkeletons(visible) {
+        const skeletonIds = ['sklSpot', 'sklAtm', 'sklPcr', 'sklIv', 'sklDte', 'sklLot', 'sklMetrics'];
+        skeletonIds.forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.style.display = visible ? 'block' : 'none';
+        });
+        const skeletonRows = document.querySelectorAll('#chainBody tr.skeleton');
+        skeletonRows.forEach((r) => { r.style.display = visible ? '' : 'none'; });
+      }
+
+      function setDataSourceState(s) {
+        state.dataSourceState = s;
+        const statusEl = $('#status');
+        const badge = $('#dataSourceStatus');
+        const marketChip = $('#mktStatusChip');
+        switch (s) {
+          case 'loading':
+            if (statusEl) statusEl.textContent = 'Loading NSE option chain…';
+            if (badge) badge.className = 'status-badge refreshing';
+            if (badge) badge.innerHTML = '<span class="dot"></span>Refreshing';
+            if (marketChip) marketChip.className = 'chip offline';
+            if (marketChip) marketChip.innerHTML = 'Loading';
+            break;
+          case 'connected':
+            if (badge) badge.className = 'status-badge connected';
+            if (badge) badge.innerHTML = '<span class="dot"></span>Connected';
+            if (statusEl && document.hidden === false) {
+              statusEl.textContent = `Live data updated: ${formatISTDateTime(new Date())} (NSE India)`;
+            }
+            break;
+          case 'delayed':
+            if (statusEl) statusEl.textContent = 'Showing cached NSE snapshot (delayed).';
+            if (badge) badge.className = 'status-badge delayed';
+            if (badge) badge.innerHTML = '<span class="dot"></span>Delayed (Cache)';
+            break;
+          case 'failed':
+            if (statusEl) statusEl.textContent = 'NSE connection failed.';
+            if (statusEl) statusEl.className = 'status-line is-error';
+            if (badge) badge.className = 'status-badge failed';
+            if (badge) badge.innerHTML = '<span class="dot"></span>Failed';
+            break;
+        }
+      }
+
       async function fetchChain() {
         const statusEl = $('#status');
         const refreshBtn = $('#refreshBtn');
-        statusEl.textContent = 'Fetching live NSE option chain…';
-        statusEl.className = 'status-line';
-        refreshBtn.disabled = true;
+        setDataSourceState('loading');
+        if (refreshBtn) refreshBtn.disabled = true;
+        if (statusEl) statusEl.className = 'status-line';
+        toggleSkeletons(true);
 
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 15000);
+        const timeout = setTimeout(() => {
+          controller.abort();
+        }, 10000);
 
         try {
           const url = `/api/option-chain?symbol=NIFTY${state.expiry ? `&expiry=${encodeURIComponent(state.expiry)}` : ''}`;
@@ -6111,7 +6298,8 @@
             renderAll();
           }
 
-          statusEl.textContent = `Live data updated at ${new Date().toLocaleTimeString()} (NSE India)`;
+          statusEl.textContent = `Live data updated: ${formatISTDateTime(new Date())} (NSE India)`;
+          setDataSourceState('connected');
         } catch (err) {
           console.warn('NSE fetch failed, checking cache:', err);
           const cached = localStorage.getItem(chainCacheKey);
@@ -6123,14 +6311,17 @@
               populateExpiries(state.chain.records.expiryDates || []);
               updateMarketHeader();
               renderAll();
-              statusEl.textContent = `Showing cached NSE snapshot from ${new Date(parsed.savedAt).toLocaleTimeString()}`;
+              statusEl.textContent = `Showing cached NSE snapshot from ${formatISTDateTime(new Date(parsed.savedAt))}`;
+              setDataSourceState('delayed');
             } catch (_) {
               statusEl.textContent = 'Could not load option chain data. Verify local server bridge is running.';
               statusEl.className = 'status-line is-error';
+              setDataSourceState('failed');
             }
           } else {
             statusEl.textContent = `NSE fetch failed (${err.message}). Showing current snapshot.`;
             statusEl.className = 'status-line is-error';
+            setDataSourceState('failed');
           }
           
           // Fallback: If no chain data at all, generate simulated expiries for offline mode
@@ -6158,6 +6349,7 @@
         } finally {
           clearTimeout(timeout);
           refreshBtn.disabled = false;
+          toggleSkeletons(false);
         }
       }
 
@@ -6192,8 +6384,21 @@
       $$('.tab').forEach((tab) => {
         tab.addEventListener('click', () => {
           const target = tab.dataset.tab;
+          // Chart-enhancement buttons also use class ".tab" but carry data-chart
+          // (no data-tab) and are handled separately — skip them here.
+          if (!target) return;
           state.activeTab = target;
           $$('.tab').forEach((t) => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
+          // Backtest lives in its own <details> section, not a #view* tab-pane.
+          // Route to it instead of hiding every pane (which left a blank area).
+          if (target === 'backtest') {
+            const bt = document.getElementById('section-backtest');
+            if (bt) {
+              if ('open' in bt) bt.open = true;
+              bt.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            return;
+          }
           $$('.tab-pane').forEach((p) => {
             const isTarget = p.id === `view${target.charAt(0).toUpperCase() + target.slice(1)}`;
             p.hidden = !isTarget;
@@ -6536,16 +6741,28 @@
 
       // Scenario Simulator
       $('#calcScenarioBtn').addEventListener('click', () => {
-        const spotVal = number($('#scenarioSpot').value) || getSpot();
+        const el = $('#scenarioResult');
+        const spotInput = number($('#scenarioSpot').value);
+        const spotVal = spotInput || getSpot() || getAtm() || 24000;
         const dteVal = number($('#scenarioDte').value);
         const ivVal = number($('#scenarioIvShift').value) / 100;
+        if (!state.legs.length) {
+          el.textContent = 'Add strategy legs first';
+          el.className = 'v amber';
+          return;
+        }
+        const missing = state.legs.filter((leg) => !hasEntryPrice(leg));
+        if (missing.length) {
+          el.textContent = 'Load option chain for entry prices';
+          el.className = 'v amber';
+          return;
+        }
         const pnl = modeledPnlAt(spotVal, dteVal, ivVal);
-        const el = $('#scenarioResult');
-        if (pnl !== null) {
-          el.textContent = formatMoney(pnl);
+        if (pnl !== null && Number.isFinite(pnl)) {
+          el.textContent = formatMoney(pnl) + ` @ Spot ${Math.round(spotVal).toLocaleString('en-IN')}`;
           el.className = `v ${pnl >= 0 ? 'positive' : 'negative'}`;
         } else {
-          el.textContent = 'Enter all leg prices';
+          el.textContent = 'Could not simulate — check legs';
           el.className = 'v amber';
         }
       });
@@ -6722,7 +6939,41 @@ function loadPaperTrades() {
         toast('Paper trade started! Bots are now monitoring.');
       });
 
-      $('#closePaperBtn').addEventListener('click', () => {
+      $('#createPaperTradeBtn').addEventListener('click', () => {
+        if (!state.legs.length || !state.legs.every(hasEntryPrice)) {
+          toast('Load a complete strategy with prices first.');
+          return;
+        }
+        const trade = {
+          id: 'trade-' + Date.now(),
+          name: state.activeTemplateName || 'Custom Strategy',
+          expiry: state.expiry,
+          status: 'open',
+          positions: JSON.parse(JSON.stringify(state.legs)),
+          events: [{ at: Date.now(), text: `Created new paper trade: ${state.activeTemplateName || 'Custom Strategy'}` }]
+        };
+        state.paperTrades.unshift(trade);
+        savePaperTrades();
+        const deck = $('#paperTradeDeck');
+        if (deck) deck.open = true;
+        renderPaperTrade();
+        renderBots();
+        toast('New paper trade created!');
+      });
+
+      $('#loadSamplePaperTradeBtn').addEventListener('click', () => {
+        const sampleName = 'Iron Condor Wide';
+        const tpl = templates.find((t) => t.name === sampleName);
+        if (tpl) {
+          loadTemplate(tpl.name);
+          toast(`Loaded sample strategy: ${sampleName}`);
+        } else {
+          loadTemplate('Bull Call Spread');
+          toast('Loaded sample strategy: Bull Call Spread');
+        }
+      });
+
+      function closePaperTrade() {
         const active = state.paperTrades.find((t) => t.status === 'open');
         if (!active) return;
         active.status = 'closed';
@@ -6731,7 +6982,8 @@ function loadPaperTrades() {
         renderPaperTrade();
         renderBots();
         toast('Paper trade closed.');
-      });
+      }
+      $('#closePaperBtn').addEventListener('click', closePaperTrade);
 
       $('#rollPaperBtn').addEventListener('click', () => {
         const active = state.paperTrades.find((t) => t.status === 'open');
@@ -8821,7 +9073,7 @@ function finishBacktest() {
           <div style="margin-bottom:6px;"><strong>${bot.name}</strong> → ${suggestion.reason}</div>
           <div style="margin-bottom:6px; font-family:monospace; font-size:10px;">${legsHtml}</div>
           <div style="display:flex; gap:6px;">
-            <button class="btn small" onclick="applyAISuggestion('${botId}', ${JSON.stringify(suggestion.legs).replace(/\"/g, '"')})" style="background:${bot.color}; border-color:${bot.color}; color:#fff;">✅ Apply Legs</button>
+            <button class="btn small" data-bot="${botId}" data-legs="${JSON.stringify(suggestion.legs).replace(/"/g, '&quot;')}" onclick="applyAISuggestion(this.dataset.bot, this.dataset.legs)" style="background:${bot.color}; border-color:${bot.color}; color:#fff;">Apply Legs</button>
             <button class="btn small ghost" onclick="document.getElementById('aiSuggestion-${botId}').style.display='none'">Dismiss</button>
           </div>
         `;
@@ -8973,21 +9225,23 @@ function finishBacktest() {
             }
             return { reason: 'Position within range. No adjustment needed.', legs: [] };
           
-          case 'oiSupportBot': // OI Support Seller
-            const hp = getHighestPutOI();
-            if (!hp) return null;
+          case 'oiSupportBot': { // OI Support Seller
+            const hpRes = getHighestPutOI();
+            if (!hpRes) return null;
             return {
-              reason: `Highest Put OI at ${hp.strike} (${formatOi(hp.putOi)}). Sell for support.`,
-              legs: [{ action: 'SELL', type: 'PE', strike: hp.strike, qty: 1 }]
+              reason: `Highest Put OI at ${hpRes.strike} (${formatOi(hpRes.putOi)}). Sell for support.`,
+              legs: [{ action: 'SELL', type: 'PE', strike: hpRes.strike, qty: 1 }]
             };
+          }
           
-          case 'oiResistBot': // OI Resistance Seller
-            const hc = getHighestCallOI();
-            if (!hc) return null;
+          case 'oiResistBot': { // OI Resistance Seller
+            const hcRes = getHighestCallOI();
+            if (!hcRes) return null;
             return {
-              reason: `Highest Call OI at ${hc.strike} (${formatOi(hc.callOi)}). Sell for resistance.`,
-              legs: [{ action: 'SELL', type: 'CE', strike: hc.strike, qty: 1 }]
+              reason: `Highest Call OI at ${hcRes.strike} (${formatOi(hcRes.callOi)}). Sell for resistance.`,
+              legs: [{ action: 'SELL', type: 'CE', strike: hcRes.strike, qty: 1 }]
             };
+          }
           
           case 'maxPainBot': // Max Pain Pin
             if (!maxPain) return null;
@@ -9845,7 +10099,7 @@ function finishBacktest() {
 
         // Check take profit
         if (currentPnl >= maxProfitTarget) {
-          $('#trailStatus').innerHTML = `🎯 <strong>TAKE PROFIT HIT</strong>: ${formatMoney(currentPnl)} ≥ ${formatMoney(maxProfitTarget)} (${tpPct}%). <button class="btn small primary" onclick="closePaperTrade()">Book Profit Now</button>`;
+          $('#trailStatus').innerHTML = ` <strong>TAKE PROFIT HIT</strong>: ${formatMoney(currentPnl)} ≥ ${formatMoney(maxProfitTarget)} (${tpPct}%). <button class="btn small primary" onclick="closePaperTrade()">Book Profit Now</button>`;
           $('#trailStatus').className = 'status-line';
           if (trailingInterval) clearInterval(trailingInterval);
           trailingActive = false;
@@ -11414,7 +11668,7 @@ function finishBacktest() {
       // Market status chip updater
       function updateMarketStatus() {
         const now = new Date();
-        const timeStr = now.toLocaleTimeString('en-IN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const timeStr = now.toLocaleTimeString('en-IN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' IST';
         const chip = $('#mktTimeChip');
         if (chip) chip.textContent = '⏱ ' + timeStr;
         const spot = state.spot || null;
@@ -11422,14 +11676,18 @@ function finishBacktest() {
         if (spotEl) spotEl.textContent = spot ? spot.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '--';
         const statusChip = $('#mktStatusChip');
         if (statusChip) {
-          const isMarketOpen = now.getDay() >= 1 && now.getDay() <= 5 && now.getHours() >= 9 && now.getHours() < 15;
-          if (isMarketOpen) {
-            statusChip.className = 'chip live';
-            statusChip.innerHTML = '🟢 Market Open';
-          } else {
-            statusChip.className = 'chip offline';
-            statusChip.innerHTML = '🔴 Market Closed';
+          // Only show market hours when data source is connected; otherwise defer to setDataSourceState()
+          if (state.dataSourceState === 'connected') {
+            const isMarketOpen = now.getDay() >= 1 && now.getDay() <= 5 && now.getHours() >= 9 && now.getHours() < 15;
+            if (isMarketOpen) {
+              statusChip.className = 'chip live';
+              statusChip.innerHTML = 'Market Open';
+            } else {
+              statusChip.className = 'chip offline';
+              statusChip.innerHTML = 'Market Closed';
+            }
           }
+          // When state is 'loading', 'delayed', 'failed', setDataSourceState() manages the chip
         }
       }
       updateMarketStatus();
@@ -11577,8 +11835,9 @@ function finishBacktest() {
         const volThresh = Number($('#hmmVolThresh').value) || 18;
         // Use real IV from chain as volatility proxy, or spot history if available
         let realizedVol = 0;
-        if (state.chain && state.chain.chain && state.chain.chain.length > 0) {
-          const ivs = state.chain.chain
+        const hmmRows = getLegacyChainRows();
+        if (hmmRows.length > 0) {
+          const ivs = hmmRows
             .map(d => Number(d.ce_iv || d.pe_iv || 0))
             .filter(v => v > 0);
           if (ivs.length > 0) {
@@ -11590,8 +11849,8 @@ function finishBacktest() {
           const spot = getSpot() || 24000;
           const atm = Math.round(spot / 50) * 50;
           let realizedVolAtm = 16;
-          if (state.chain && state.chain.chain && Array.isArray(state.chain.chain)) {
-            const atmEntry = state.chain.chain.find(d => Math.abs(Number(d.strike || 0) - atm) < 25);
+          if (hmmRows.length > 0) {
+            const atmEntry = hmmRows.find(d => Math.abs(Number(d.strike || 0) - atm) < 25);
             realizedVolAtm = atmEntry ? Number(atmEntry.ce_iv || atmEntry.pe_iv || 0) : 16;
           }
           realizedVol = realizedVolAtm || 16;
@@ -11699,13 +11958,12 @@ function finishBacktest() {
       // ── Volatility Skew Analysis ──
       function buildSkewData() {
         if (!state.chain) return null;
-        const chain = state.chain;
-        const spot = state.spot || chain.spot || 24000;
+        const spot = getSpot() || 24000;
         const atm = Math.round(spot / 50) * 50;
         const points = [];
         const ivs = [];
 
-        chain.chain.forEach(d => {
+        getLegacyChainRows().forEach(d => {
           const k = Number(d.strike || 0);
           if (k < atm * 0.85 || k > atm * 1.15) return;
           let iv = Number(d.ce_iv || d.pe_iv || 0);
@@ -11819,15 +12077,14 @@ function finishBacktest() {
       // ── Volatility Surface ──
       function buildSurfaceData() {
         if (!state.chain) return null;
-        const chain = state.chain;
-        const spot = state.spot || chain.spot || 24000;
+        const spot = getSpot() || 24000;
         const dtes = [1, 7, 14, 30, 45, 60, 90];
         const strikes = [-500, -250, 0, 250, 500];
         const surface = [];
 
         // Build a lookup of IV by strike from chain data
         const ivByStrike = {};
-        chain.chain.forEach(d => {
+        getLegacyChainRows().forEach(d => {
           const k = Number(d.strike || 0);
           const ceIv = Number(d.ce_iv || 0);
           const peIv = Number(d.pe_iv || 0);
@@ -11912,15 +12169,31 @@ function finishBacktest() {
         ctx.fillText('Strike Offset', w / 2, h - 3);
         ctx.save(); ctx.translate(15, h / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText('DTE', 0, 0); ctx.restore();
 
-        $('#surfaceAtmIV').textContent = data.atmIV.toFixed(1) + '%';
-        $('#surfaceTermSlope').textContent = data.termSlope + '%';
-        $('#surfaceSkewSlope').textContent = data.skewSlope + '%';
-
         let termText = '';
         if (data.termSlope > 5) termText = 'Contango term structure (IV rises with DTE) — normal.';
         else if (data.termSlope < -5) termText = 'Backwardation (IV falls with DTE) — event near.';
         else termText = 'Flat term structure.';
-        $('#surfaceInfo').innerHTML = `<strong>Surface Stats:</strong> ATM IV: <span style="font-weight:700">${data.atmIV.toFixed(1)}%</span> | Term: ${termText} | Skew slope: <span style="font-weight:700">${data.skewSlope}%</span> per 500pts`;
+        // Rebuild the info line while PRESERVING the stat span ids, so later reads
+        // of #surfaceAtmIV / #surfaceTermSlope / #surfaceSkewSlope keep working.
+        $('#surfaceInfo').innerHTML = `<strong>Surface Stats:</strong> ATM IV: <span id="surfaceAtmIV" style="font-weight:700">${data.atmIV.toFixed(1)}%</span> | Term Slope: <span id="surfaceTermSlope" style="font-weight:700">${data.termSlope}%</span> | Skew Slope: <span id="surfaceSkewSlope" style="font-weight:700">${data.skewSlope}%</span><br><span style="color:var(--muted)">${termText}</span>`;
+
+        // Populate the Term Structure (ATM IV by DTE) table.
+        const termBody = $('#termStructureBody');
+        if (termBody && Array.isArray(data.dtes)) {
+          const atmPts = data.dtes.map((dte) => data.surface.find((s) => s.dte === dte && Math.abs(s.strike - data.spot) < 1));
+          const ivs = atmPts.map((p) => (p ? p.iv : 0)).filter((v) => v > 0);
+          const sorted = [...ivs].sort((a, b) => a - b);
+          const rankPct = (iv) => {
+            if (!sorted.length) return 0;
+            const below = sorted.filter((v) => v < iv).length;
+            return Math.round((below / sorted.length) * 100);
+          };
+          termBody.innerHTML = data.dtes.map((dte, i) => {
+            const p = atmPts[i];
+            const iv = p ? p.iv : 0;
+            return `<tr><td>${dte}D</td><td class="num">${iv ? iv.toFixed(1) + '%' : '--'}</td><td class="num">${iv ? rankPct(iv) + '%' : '--'}</td><td class="num">${iv ? rankPct(iv) + '%' : '--'}</td></tr>`;
+          }).join('');
+        }
       }
 
       $('#refreshSurfaceBtn')?.addEventListener('click', () => {
@@ -12477,18 +12750,17 @@ function finishBacktest() {
         // Derive OI from chain data (sum of CE + PE OI if available)
         let totalOi = 0;
         let oiCount = 0;
-        if (state.chain.chain) {
-          state.chain.chain.forEach(d => {
-            const ceOi = Number(d.ce_oi || 0);
-            const peOi = Number(d.pe_oi || 0);
-            if (ceOi > 0) { totalOi += ceOi; oiCount++; }
-            if (peOi > 0) { totalOi += peOi; oiCount++; }
-          });
-        }
+        const legacyRows = getLegacyChainRows();
+        legacyRows.forEach(d => {
+          const ceOi = Number(d.ce_oi || 0);
+          const peOi = Number(d.pe_oi || 0);
+          if (ceOi > 0) { totalOi += ceOi; oiCount++; }
+          if (peOi > 0) { totalOi += peOi; oiCount++; }
+        });
         const oi = oiCount > 0 ? totalOi : 14500000;
         // OI change from chain (compare CE vs PE OI imbalance as proxy)
-        const ceTotal = state.chain.chain ? state.chain.chain.reduce((s, d) => s + Number(d.ce_oi || 0), 0) : 0;
-        const peTotal = state.chain.chain ? state.chain.chain.reduce((s, d) => s + Number(d.pe_oi || 0), 0) : 0;
+        const ceTotal = legacyRows.reduce((s, d) => s + Number(d.ce_oi || 0), 0);
+        const peTotal = legacyRows.reduce((s, d) => s + Number(d.pe_oi || 0), 0);
         const oiChange = ceTotal > 0 && peTotal > 0 ? ((ceTotal - peTotal) / peTotal * 100).toFixed(2) : '0.00';
         // Cost of carry proxy from futures-spot basis
         const coc = ((futPrice - spot) / spot * 100).toFixed(2);
@@ -12543,6 +12815,14 @@ function finishBacktest() {
           updateFuturesData();
         }, 500);
       };
+
+      // Expose functions referenced by inline HTML event handlers.
+      // Inline handlers run in global scope, so IIFE-scoped functions must be
+      // bridged onto window or they throw ReferenceError when clicked.
+      window.loadTemplate = loadTemplate;
+      window.showAISuggestion = showAISuggestion;
+      window.applyAISuggestion = applyAISuggestion;
+      window.closePaperTrade = closePaperTrade;
     })();
   </script>
 <script>
@@ -12567,6 +12847,7 @@ function finishBacktest() {
     var uiLot = document.getElementById('lotSize');
     if (lotEl && uiLot && uiLot.value) lotEl.value = uiLot.value;
   }
+  </script>
 
 </body>
 </html>
