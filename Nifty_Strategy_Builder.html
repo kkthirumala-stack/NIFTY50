@@ -350,6 +350,21 @@
     .dir-btn[data-dir="All"][aria-pressed="true"] { background: var(--teal); }
     .dir-btn .count { font-size: 10px; font-weight: 700; opacity: .75; }
 
+    /* Flat strategy name list (replaces category buckets) */
+    .strategy-name-list { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); margin: 10px 12px 8px; overflow: hidden; }
+    .strategy-list-head { display: flex; align-items: center; gap: 6px; padding: 9px 12px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
+    .strategy-list-items { max-height: 420px; overflow-y: auto; }
+    .strategy-list-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; cursor: pointer; font-size: 12.5px; transition: background .1s, border-color .1s; }
+    .strategy-list-row:last-child { border-bottom: none; }
+    .strategy-list-row:hover { background: var(--panel-alt); }
+    .strategy-list-row:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+    .strategy-list-row.selected { background: var(--teal-soft); border-left-color: var(--teal); font-weight: 700; }
+    .strategy-list-row .sl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .strategy-list-row .sl-pop { font-size: 10px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+    .strategy-list-row.selected .sl-pop { color: var(--teal-dark); }
+    .strategy-list-empty { padding: 14px 12px; font-size: 11.5px; color: var(--muted); text-align: center; }
+    body.dark .strategy-list-row:hover { background: var(--panel-alt); }
+
     .template-scroll { max-height: 620px; overflow-y: auto; padding: 8px 10px 12px; }
     .template-grid { display: block; }
     .strat-group-head { display: flex; align-items: center; gap: 8px; margin: 12px 0 7px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--text); }
@@ -853,20 +868,13 @@
           <h2>Strategies</h2>
           <span class="muted" id="templateCount"></span>
         </div>
-<div class="direction-filters" id="directionFilters" role="group" aria-label="Filter strategies">
-          <button class="dir-btn" type="button" data-dir="High-POP" aria-pressed="false" style="color:var(--violet); font-weight:800;">Multi-Leg Wide ≥90% POP <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Multi-Leg" aria-pressed="false" style="color:var(--amber); font-weight:800;">Multi-Leg (6–12L) <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Fortress" aria-pressed="false" style="color:#0f8271; font-weight:800;">10–12L Fortress <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Zero-Risk" aria-pressed="false" style="color:#a8690b; font-weight:800;">Zero-Risk Wings <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Ultra-Wide" aria-pressed="false" style="color:#1f6fb2; font-weight:700;">Ultra-Wide &gt;2SD <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Theta-Harvester" aria-pressed="false" style="color:#6b4fbb; font-weight:700;">Theta Harvesters <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Core Featured" aria-pressed="false" style="color:var(--green); font-weight:700;">Featured <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Non-Directional" aria-pressed="false">Range-Bound <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Bullish" aria-pressed="false">Bullish <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Bearish" aria-pressed="false">Bearish <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="Reverse Strategies" aria-pressed="false">Reverse <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="All" aria-pressed="true" style="color:var(--teal); font-weight:800;">All Strategies <span class="count"></span></button>
-        </div>
+<div class="strategy-name-list" role="listbox" aria-label="Select a strategy">
+  <div class="strategy-list-head">
+    <span id="strategyListCount"></span> strategies
+    <span class="muted" style="font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px; margin-left:8px;">click a name to load it</span>
+  </div>
+  <div class="strategy-list-items" id="strategyListItems"></div>
+</div>
         <div style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:12px; align-items:center;">
           <label style="display:flex; align-items:center; gap:6px;">
             <span style="color:var(--muted);">Sort by:</span>
@@ -5674,6 +5682,40 @@
         return n >= 3;
       }
 
+      // ── Flat strategy name list: click a name to load that strategy ──
+      function renderStrategyList() {
+        const sortBy = $('#stratSortBy')?.value || 'pop';
+        const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
+        let list = templates.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter));
+        list.sort((a, b) => {
+          switch (sortBy) {
+            case 'name': return a.name.localeCompare(b.name);
+            case 'credit': return (b.netCreditTarget || 0) - (a.netCreditTarget || 0);
+            case 'maxProfit': return (b.maxProfit || 0) - (a.maxProfit || 0);
+            case 'maxLoss': return (a.maxLoss || 0) - (b.maxLoss || 0);
+            case 'pop': return (b.pop || 0) - (a.pop || 0);
+            case 'margin': return (a.margin || 0) - (b.margin || 0);
+            case 'roc': return (b.roc || 0) - (a.roc || 0);
+            case 'legs': return (a.legs?.length || 0) - (b.legs?.length || 0);
+            default: return 0;
+          }
+        });
+        $('#strategyListCount').textContent = list.length;
+        const active = state.activeTemplateName || '';
+        const esc = (s) => String(s).replace(/'/g, "\\'");
+        $('#strategyListItems').innerHTML = list.map((t) => {
+          const sel = active === t.name ? 'selected' : '';
+          const pop = t.pop ? `${t.pop}% POP${t.pop >= 90 ? ' ⭐' : ''}` : '—';
+          return `<div class="strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0"
+            onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${esc(t.name)}');}">
+            <div class="sl-name">${t.name}</div>
+            <div class="sl-pop">${pop}</div>
+          </div>`;
+        }).join('');
+        if (!list.length) $('#strategyListItems').innerHTML = '<div class="strategy-list-empty">No strategies match.</div>';
+      }
+
       function renderStrategies() {
         const filter = state.activeFilter;
         const sortBy = $('#stratSortBy')?.value || 'pop';
@@ -5802,6 +5844,7 @@
         gridHtml += `<div class="strat-group-grid" data-group="other">${otherList.map(cardHtml).join('')}</div>`;
         if (!otherList.length) gridHtml += `<div class="strat-empty">No other strategies for this filter.</div>`;
         $('#templateGrid').innerHTML = gridHtml;
+        renderStrategyList();
       }
 
       function applyCrownStep() {
