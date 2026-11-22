@@ -7199,6 +7199,7 @@ function loadPaperTrades() {
               else if (strat.type === 'monthly') { stratEntryDte = 30; stratExitDte = 0; }
               else if (strat.type === 'overnight') { stratEntryDte = 1; stratExitDte = 0; }
               else if (strat.type === 'intraday') { stratEntryDte = 0; stratExitDte = 0; }
+              else if (strat.shortStraddle || strat.strategyType === 'straddle') { stratEntryDte = 0; stratExitDte = 0; }
               stratDTEMap[strat.name] = `${stratEntryDte}→${stratExitDte}`;
               const trades = simulateStrategy(strat, expiry, spot, atm, strikes, stratEntryDte, stratExitDte, brokerage, slippage, lotSize);
               trades.forEach(t => { t.strategy = strat.name; t.expiry = expiry; allTrades.push(t); });
@@ -8074,10 +8075,40 @@ function finishBacktest() {
           return Math.round(calcPremium(spotAtExit, leg.strike, exitDte, iv, leg.type) * 20) / 20;
         });
 
-        const exitPremium = exitPremiums.reduce((sum, p, i) => {
+        // Per-leg stop-loss: strategy-configured legSLPct; when set, a SELL leg stops if its
+        // premium rises against by >= legSLPct% from entry (exit price = stop price).
+        const legSLPct = strat.legSLPct;
+        const slToCost = strat.slToCost;
+        const stoppedLegIdx = [];
+        let finalExitPremiums = exitPremiums;
+        if (legSLPct && legSLPct > 0) {
+          finalExitPremiums = exitPremiums.map((p, i) => {
+            const leg = legs[i];
+            if (leg.action === 'SELL') {
+              const stopPx = Math.round(entryPremiums[i] * (1 + legSLPct / 100) * 20) / 20;
+              if (p >= stopPx) { stoppedLegIdx.push(i); return stopPx; }
+            }
+            return p;
+          });
+        }
+        // SL-to-cost: when any leg hits SL, remaining open legs exit at breakeven (entry price)
+        let finalExitPremium = finalExitPremiums.reduce((sum, p, i) => {
           const mult = legs[i].action === 'BUY' ? -1 : 1;
           return sum + mult * p * legs[i].qty * lotSize;
         }, 0);
+        if (stoppedLegIdx.length && slToCost) {
+          finalExitPremiums = finalExitPremiums.map((p, i) => {
+            if (stoppedLegIdx.includes(i)) return p;
+            const leg = legs[i];
+            if (leg.action === 'SELL') return entryPremiums[i]; // remaining short exits at breakeven
+            return p;
+          });
+          finalExitPremium = finalExitPremiums.reduce((sum, p, i) => {
+            const mult = legs[i].action === 'BUY' ? -1 : 1;
+            return sum + mult * p * legs[i].qty * lotSize;
+          }, 0);
+        }
+        const exitPremium = finalExitPremium;
 
         // P&L
         const grossPnl = exitPremium - entryPremium;
@@ -8129,7 +8160,7 @@ function finishBacktest() {
         if (strat.type === 'optimizedsymmetric') exitReason = 'Optimized Symmetric 45→5 DTE Exit';
 
         const legDetails = legs.map((leg, i) => 
-          `${leg.action} ${leg.type} ${leg.strike} x${leg.qty} @₹${entryPremiums[i]}→₹${exitPremiums[i]}`
+          `${leg.action} ${leg.type} ${leg.strike} x${leg.qty} @₹${entryPremiums[i]}→₹${finalExitPremiums[i]}`
         ).join(' | ');
 
         const entryDeltas = legs.map((leg, i) => {
@@ -8158,7 +8189,7 @@ function finishBacktest() {
           spotExit: spotAtExit,
           spotChgPct: ((spotAtExit - spot) / spot * 100).toFixed(2),
           entryPremiums,
-          exitPremiums,
+          exitPremiums: finalExitPremiums,
           legs: legs.map((leg, i) => ({
             action: leg.action,
             type: leg.type,
@@ -8166,7 +8197,7 @@ function finishBacktest() {
             qty: leg.qty,
             offset: leg.offset,
             entryPrem: entryPremiums[i],
-            exitPrem: exitPremiums[i],
+            exitPrem: finalExitPremiums[i],
             delta: entryDeltas[i].toFixed(2)
           })),
           exitReason,
@@ -8760,6 +8791,7 @@ function finishBacktest() {
               else if (strat.type === 'monthly') { stratEntryDte = 30; stratExitDte = 0; }
               else if (strat.type === 'overnight') { stratEntryDte = 1; stratExitDte = 0; }
               else if (strat.type === 'intraday') { stratEntryDte = 0; stratExitDte = 0; }
+              else if (strat.shortStraddle || strat.strategyType === 'straddle') { stratEntryDte = 0; stratExitDte = 0; }
               
               let totalPnl = 0;
               let totalTrades = 0;
