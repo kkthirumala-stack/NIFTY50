@@ -351,7 +351,14 @@
     .dir-btn .count { font-size: 10px; font-weight: 700; opacity: .75; }
 
     .template-scroll { max-height: 620px; overflow-y: auto; padding: 8px 10px 12px; }
-    .template-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .template-grid { display: block; }
+    .strat-group-head { display: flex; align-items: center; gap: 8px; margin: 12px 0 7px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--text); }
+    .strat-group-head:first-child { margin-top: 2px; }
+    .strat-group-head::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+    .strat-group-count { background: var(--teal-soft, #e6f4f1); color: var(--teal); border-radius: 999px; padding: 1px 8px; font-size: 10px; letter-spacing: 0; }
+    .strat-group-note { font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); font-size: 9px; }
+    .strat-group-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .strat-empty { font-size: 10.5px; color: var(--muted); padding: 6px 2px 10px; }
     .tcard {
       display: grid;
       gap: 4px;
@@ -683,7 +690,7 @@
     @media (max-width: 1080px) {
       .workspace { grid-template-columns: 1fr; }
       .template-scroll { max-height: 300px; }
-      .template-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+      .strat-group-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
       .direction-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .dir-btn { justify-content: center; }
       .dir-btn .count { display: none; }
@@ -5848,6 +5855,29 @@
         `;
       }
 
+      // ── Strategy ranking: split into "Best" vs "Other" using ALL criteria ──
+      const RESEARCH_RE = /(20\d{2}|research|Bhat|Vilkov|Agarwal|Pillai|ORATS|DTR|iPresage|sahilempire)/i;
+      function strategySignals(t) {
+        const ml = Number(t.maxLoss);
+        const definedRisk = Number.isFinite(ml) && ml !== 0;          // bounded loss
+        const highPop = Number(t.pop) >= 90;                          // >= 90% POP
+        const positiveEcon = Number(t.netCreditTarget) > 0 || Number(t.maxProfit) > 0;
+        const researchBacked = !!t.research || RESEARCH_RE.test(t.note || '');
+        return { definedRisk, highPop, positiveEcon, researchBacked };
+      }
+      function strategyScore(t) {
+        const s = strategySignals(t);
+        const ml = Math.abs(Number(t.maxLoss) || 0);
+        const rr = ml > 0 ? Math.min(5, Math.abs(Number(t.maxProfit) || 0) / ml) : 0;
+        return (s.definedRisk ? 100 : 0) + (s.highPop ? 100 : 0) + (s.positiveEcon ? 100 : 0) + (s.researchBacked ? 100 : 0)
+          + (Number(t.pop) || 0) + (Number(t.netCreditTarget) || 0) / 1000 + rr * 10;
+      }
+      function isBestStrategy(t) {
+        const s = strategySignals(t);
+        const n = (s.definedRisk ? 1 : 0) + (s.highPop ? 1 : 0) + (s.positiveEcon ? 1 : 0) + (s.researchBacked ? 1 : 0);
+        return n >= 3;
+      }
+
       function renderStrategies() {
         const filter = state.activeFilter;
         const sortBy = $('#stratSortBy')?.value || 'pop';
@@ -5929,7 +5959,17 @@
           if (countSpan) countSpan.textContent = `(${cnt})`;
         });
 
-        $('#templateGrid').innerHTML = filtered.map((t) => {
+        // Partition into Best vs Other. On top of the strict qualifiers, always
+        // surface a top-scored tier (min 5, ~15% of results, capped at 12) so the
+        // Best group stays meaningful under every filter. Best is ranked by score.
+        const scoredAll = filtered.map((t) => ({ t, sc: strategyScore(t) }));
+        const topN = Math.min(12, Math.max(5, Math.ceil(filtered.length * 0.15)));
+        const topSet = new Set([...scoredAll].sort((a, b) => b.sc - a.sc).slice(0, topN).map((x) => x.t.name));
+        const isBest = (t) => isBestStrategy(t) || topSet.has(t.name);
+        const bestList = filtered.filter(isBest).sort((a, b) => strategyScore(b) - strategyScore(a));
+        const otherList = filtered.filter((t) => !isBest(t));
+
+        const cardHtml = (t) => {
           const popPct = Math.min(100, Math.max(0, t.pop || 0));
           return `
           <div class="tcard ${state.activeTemplateName === t.name ? 'active' : ''}" data-name="${t.name}" role="button" tabindex="0" aria-label="Load strategy: ${t.name}" onclick="loadTemplate('${t.name.replace(/'/g, "\\'")}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${t.name.replace(/'/g, "\\'")}');}">
@@ -5949,9 +5989,17 @@
               ${t.legs ? `<span>🔗 ${t.legs.length} legs</span>` : ''}
               ${t.isHighPop ? `<span style="color:#6b4fbb; font-weight:700;">⭐ High-POP</span>` : ''}
             </div>
-          </div>
-        `;
-        }).join('');
+          </div>`;
+        };
+
+        let gridHtml = '';
+        gridHtml += `<div class="strat-group-head"><span>Best Strategies</span><span class="strat-group-count">${bestList.length}</span><span class="strat-group-note">ranked by POP, defined risk, credit &amp; research</span></div>`;
+        gridHtml += `<div class="strat-group-grid" data-group="best">${bestList.map(cardHtml).join('')}</div>`;
+        if (!bestList.length) gridHtml += `<div class="strat-empty">No strategies meet the Best bar for this filter.</div>`;
+        gridHtml += `<div class="strat-group-head"><span>Other Strategies</span><span class="strat-group-count">${otherList.length}</span></div>`;
+        gridHtml += `<div class="strat-group-grid" data-group="other">${otherList.map(cardHtml).join('')}</div>`;
+        if (!otherList.length) gridHtml += `<div class="strat-empty">No other strategies for this filter.</div>`;
+        $('#templateGrid').innerHTML = gridHtml;
       }
 
       function applyCrownStep() {
