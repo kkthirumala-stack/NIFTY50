@@ -1402,9 +1402,10 @@
               <label style="display:flex; align-items:center; gap:6px;">
                 <span style="color:var(--muted);">Sort by:</span>
                 <select id="btSortBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                  <option value="score" selected>Score (Best Overall)</option>
                   <option value="totalPnl">Total P&L (Highest First)</option>
                   <option value="winRate">Win Rate % (Highest First)</option>
-                  <option value="pop" selected>POP % (Highest First)</option>
+                  <option value="pop">POP % (Highest First)</option>
                   <option value="avgPnl">Avg P&L per Trade</option>
                   <option value="sharpe">Sharpe Ratio</option>
                   <option value="profitFactor">Profit Factor</option>
@@ -1428,7 +1429,7 @@
                   <option value="100">100% Win Only</option>
                 </select>
               </label>
-              <span id="btSortHint" style="color:var(--muted); margin-left:auto; align-self:center;">Click strategy name to load into builder</span>
+              <span id="btSortHint" style="color:var(--muted); margin-left:auto; align-self:center;">Score = 0–100 blend of Sortino, Profit Factor, Calmar &amp; win rate (trade-count weighted). Click a strategy to load it.</span>
             </div>
             <div id="backtestStatus" class="status-line">Configure parameters and click Run Backtest.</div>
             <div class="progress-wrap" style="display:none;" id="btProgressWrap">
@@ -1438,9 +1439,11 @@
               <thead>
                 <tr>
                   <th>Strategy</th>
+                  <th class="num">Score</th>
                   <th class="num">Entry→Exit DTE</th>
                   <th class="num">Trades</th>
                   <th class="num">Win Rate</th>
+                  <th class="num">Payoff</th>
                   <th class="num">Total P&L</th>
                   <th class="num">Avg P&L</th>
                   <th class="num">Max DD</th>
@@ -7454,6 +7457,26 @@ function finishBacktest() {
             const stdRet = Math.sqrt(returns.reduce((s, r) => s + Math.pow(r - meanRet, 2), 0) / returns.length);
             const sharpe = stdRet > 0 ? (meanRet / stdRet * Math.sqrt(52)).toFixed(2) : 'N/A';
 
+            // Risk-adjusted composites (industry practice: Sortino/PF/Calmar + payoff vs win rate, trade-count weighted)
+            const downsideRet = Math.sqrt(returns.filter(v => v < meanRet).reduce((s, v) => s + Math.pow(v - meanRet, 2), 0) / returns.length || 0);
+            const sortinoVal = downsideRet > 0 ? (meanRet / downsideRet * Math.sqrt(52)) : 0;
+            const calmarVal = maxDD !== 0 ? (totalPnl / Math.abs(maxDD)) : 0;
+            const winsArr = stratTrades.filter(t => t.pnl > 0).map(t => t.pnl);
+            const lossArr = stratTrades.filter(t => t.pnl < 0).map(t => t.pnl);
+            const avgWin = winsArr.length ? winsArr.reduce((a, b) => a + b, 0) / winsArr.length : 0;
+            const avgLoss = lossArr.length ? lossArr.reduce((a, b) => a + b, 0) / lossArr.length : 0;
+            const payoffRatio = avgLoss !== 0 ? Math.abs(avgWin / avgLoss) : (avgWin > 0 ? 99 : 0);
+            const clamp01 = (x) => Math.max(0, Math.min(1, x));
+            const pfNum = Number.isFinite(Number(profitFactor)) ? Number(profitFactor) : 3;
+            const rawScore = 100 * (
+              0.40 * clamp01(sortinoVal / 4) +
+              0.25 * clamp01((pfNum - 1) / 2) +
+              0.20 * clamp01(calmarVal / 3) +
+              0.15 * clamp01(wins / stratTrades.length)
+            );
+            const confidence = 0.6 + 0.4 * Math.min(1, Math.sqrt(stratTrades.length / 20));
+            const score = rawScore * confidence;
+
             allResults.push({
               name: strat.name,
               dte: stratDTEMap[strat.name] || `${uiEntryDte}→${uiExitDte}`,
@@ -7465,7 +7488,11 @@ function finishBacktest() {
               maxDD,
               sharpe,
               profitFactor,
-              costPct
+              costPct,
+              sortino: sortinoVal,
+              calmar: calmarVal,
+              score,
+              payoffRatio
             });
           });
 
@@ -7483,6 +7510,7 @@ function finishBacktest() {
           let sorted = [...allResults];
           
           switch (sortBy) {
+            case 'score': sorted.sort((a, b) => (b.score || 0) - (a.score || 0)); break;
             case 'totalPnl': sorted.sort((a, b) => b.totalPnl - a.totalPnl); break;
             case 'winRate': sorted.sort((a, b) => Number(b.winRate) - Number(a.winRate)); break;
             case 'avgPnl': sorted.sort((a, b) => b.avgPnl - a.avgPnl); break;
@@ -7508,7 +7536,7 @@ function finishBacktest() {
           if (topN) sorted = sorted.slice(0, parseInt(topN));
           
           // Render results with clickable strategy names
-          resultsBody.innerHTML = sorted.map(r => {
+          resultsBody.innerHTML = sorted.map((r, idx) => {
             // Calculate additional metrics for the row
             const stratTrades = allTrades.filter(t => t.strategy === r.name);
             const returns = stratTrades.map(t => t.pnl);
@@ -7517,16 +7545,19 @@ function finishBacktest() {
             const downsideRet = Math.sqrt(returns.filter(v => v < meanRet).reduce((s, v) => s + Math.pow(v - meanRet, 2), 0) / returns.length || 1);
             const calmar = r.maxDD !== 0 ? (r.totalPnl / Math.abs(r.maxDD)).toFixed(2) : 'N/A';
             const sortino = downsideRet > 0 ? (meanRet / downsideRet * Math.sqrt(52)).toFixed(2) : 'N/A';
+            const isTop = sortBy === 'score' && idx === 0;
             // Longest losing streak
             let streak = 0, maxStreak = 0;
             returns.forEach(v => { if (v < 0) { streak++; maxStreak = Math.max(maxStreak, streak); } else { streak = 0; } });
             
             return `
-            <tr style="cursor:pointer;" onclick="loadStrategyFromBacktest('${r.name.replace(/'/g, "\\'")}')">
-              <td><strong style="color:var(--accent); text-decoration:underline;">${r.name}</strong></td>
+            <tr style="cursor:pointer;${isTop ? ' background:#e8f5f1;' : ''}" onclick="loadStrategyFromBacktest('${r.name.replace(/'/g, "\\'")}')">
+              <td><strong style="color:var(--accent); text-decoration:underline;">${isTop ? '★ ' : ''}${r.name}</strong></td>
+              <td class="num ${r.score >= 50 ? 'positive' : ''}" style="font-weight:700;">${(r.score || 0).toFixed(1)}</td>
               <td class="num">${r.dte}</td>
               <td class="num">${r.trades}</td>
               <td class="num">${r.winRate}%</td>
+              <td class="num">${r.payoffRatio ? Number(r.payoffRatio).toFixed(2) : '--'}</td>
               <td class="num ${r.totalPnl >= 0 ? 'positive' : 'negative'}">${formatMoney(r.totalPnl)}</td>
               <td class="num ${r.avgPnl >= 0 ? 'positive' : 'negative'}">${formatMoney(r.avgPnl)}</td>
               <td class="num negative">${formatMoney(r.maxDD)}</td>
@@ -11686,8 +11717,8 @@ function finishBacktest() {
 
         // Backtest results
         if (includeBacktest && window.lastBacktestResults) {
-          const btHeaders = ['Strategy', 'Trades', 'Win Rate %', 'Total P&L', 'Avg P&L', 'Max DD', 'Sharpe', 'Calmar', 'Sortino', 'Profit Factor', 'Cost %', 'Longest Lose Streak'];
-          const btRows = window.lastBacktestResults.allResults.map(r => [r.name, r.trades, r.winRate, r.totalPnl, r.avgPnl, r.maxDD, r.sharpe, r.calmar, r.sortino, r.profitFactor, r.costPct, r.maxLoseStreak]);
+          const btHeaders = ['Strategy', 'Score', 'Trades', 'Win Rate %', 'Payoff', 'Total P&L', 'Avg P&L', 'Max DD', 'Sharpe', 'Calmar', 'Sortino', 'Profit Factor', 'Cost %', 'Longest Lose Streak'];
+          const btRows = window.lastBacktestResults.allResults.map(r => [r.name, (r.score || 0).toFixed(1), r.trades, r.winRate, r.payoffRatio ? Number(r.payoffRatio).toFixed(2) : '', r.totalPnl, r.avgPnl, r.maxDD, r.sharpe, r.calmar, r.sortino, r.profitFactor, r.costPct, r.maxLoseStreak]);
           sections.push({ name: 'Backtest Results', headers: btHeaders, rows: btRows });
         }
 
