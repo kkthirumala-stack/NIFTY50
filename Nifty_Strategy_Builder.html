@@ -561,6 +561,117 @@
     .metric .k { display: block; font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; color: #6a7686; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .metric .v { display: block; margin-top: 3px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+    /* ===== Options Simulator style (backtest dashboard) ===== */
+    .sim-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 2px 0 14px; }
+    .sim-title { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.01em; color: var(--text); }
+    .sim-head .sim-actions { display: flex; gap: 8px; margin-left: auto; }
+    .sim-btn {
+      min-height: 38px; padding: 0 16px; border: 0; border-radius: 8px;
+      background: var(--teal); color: #fff; font-size: 12.5px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 7px;
+      transition: background .15s, box-shadow .15s;
+    }
+    .sim-btn:hover:not(:disabled) { background: var(--teal-dark); box-shadow: 0 4px 12px #0f827133; }
+    .sim-btn.outline { background: var(--panel); color: var(--teal-dark); border: 1.5px solid var(--teal); }
+    .sim-btn.outline:hover:not(:disabled) { background: var(--teal-soft); box-shadow: none; }
+    .sim-btn:disabled { opacity: .55; }
+
+    .sim-controls {
+      display: flex; flex-wrap: wrap; gap: 16px 14px; align-items: center;
+      padding: 16px 16px 14px; background: var(--panel-alt);
+      border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px;
+    }
+    .sim-field { position: relative; display: grid; gap: 2px; flex: 1 1 150px; min-width: 140px; }
+    .sim-field > .sim-label {
+      position: absolute; top: -8px; left: 11px; z-index: 1; padding: 0 5px;
+      background: var(--panel-alt); font-size: 9.5px; font-weight: 700;
+      letter-spacing: .05em; text-transform: uppercase; color: var(--muted);
+      pointer-events: none;
+    }
+    .sim-field > select, .sim-field > input {
+      width: 100%; min-height: 46px; padding: 8px 12px;
+      border: 1.5px solid var(--border-strong); border-radius: 9px;
+      background: var(--panel); font-size: 13px; font-weight: 600; color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .sim-field > select:hover, .sim-field > input:hover { border-color: var(--teal); }
+    .sim-field > select:focus, .sim-field > input:focus { border-color: var(--teal); outline: none; box-shadow: 0 0 0 3px #0f82711f; }
+    body.dark .sim-field > select, body.dark .sim-field > input { background: #1c242f; color: var(--text); }
+
+    .sim-toggle { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--text); white-space: nowrap; }
+    .sim-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .sim-toggle .track { position: relative; flex: 0 0 auto; width: 46px; height: 26px; border-radius: 9999px; background: #c3ccd6; transition: background .2s; }
+    .sim-toggle .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0000004d; transition: transform .2s; }
+    .sim-toggle input:checked + .track { background: var(--teal); }
+    .sim-toggle input:checked + .track::after { transform: translateX(20px); }
+
+    .sim-info {
+      display: flex; flex-wrap: wrap; align-items: stretch; margin-bottom: 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      box-shadow: 0 1px 2px #0d1b2a0a; overflow: hidden;
+    }
+    .sim-info .cell { flex: 1 1 110px; min-width: 0; padding: 11px 16px; border-right: 1px solid var(--border); }
+    .sim-info .cell:last-child { border-right: 0; }
+    .sim-info .k { display: block; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .sim-info .v { display: block; margin-top: 2px; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sim-info .cell.brand .k { color: var(--teal-dark); }
+    .sim-info .cell.brand .v { font-size: 17px; letter-spacing: .01em; }
+    .sim-info .cell.action { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; border-right: 0; }
+
+    .sim-timeline {
+      position: relative; margin-bottom: 12px; padding: 30px 14px 14px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      box-shadow: 0 1px 2px #0d1b2a0a;
+    }
+    .sim-timestamp {
+      position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
+      padding: 4px 14px; border-radius: 8px; white-space: nowrap;
+      background: var(--teal-soft); color: var(--teal-dark);
+      border: 1px solid #a8d5ce; font-size: 12.5px; font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    body.dark .sim-timestamp { background: #14483d; border-color: #1f6b5c; color: #a7e3d9; }
+    .sim-steps { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+    .sim-step {
+      min-height: 40px; padding: 0 15px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background: var(--panel);
+      font-size: 12.5px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums;
+      transition: border-color .12s, background .12s;
+    }
+    .sim-step:hover { border-color: var(--teal); background: var(--teal-soft); color: var(--teal-dark); }
+    .sim-play {
+      min-height: 40px; padding: 0 24px; border: 0; border-radius: 8px;
+      background: var(--teal); color: #fff; font-size: 13px; font-weight: 800;
+      display: inline-flex; align-items: center; gap: 8px;
+      transition: background .15s, box-shadow .15s;
+    }
+    .sim-play:hover:not(:disabled) { background: var(--teal-dark); box-shadow: 0 4px 12px #0f827133; }
+    .sim-play:disabled { opacity: .6; cursor: progress; }
+    .sim-speed { display: inline-flex; align-items: center; gap: 8px; }
+    .sim-speed .lbl { font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+    .sim-speed select { min-height: 40px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--panel); font-size: 12.5px; font-weight: 600; }
+    .sim-speed select:hover { border-color: var(--teal); }
+
+    .sim-tabs { display: flex; gap: 34px; justify-content: center; border-bottom: 1px solid var(--border); margin: 4px 0 16px; }
+    .sim-tab { padding: 10px 4px; border: 0; border-bottom: 3px solid transparent; background: none; font-size: 12.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .sim-tab:hover { color: var(--text); }
+    .sim-tab[aria-selected="true"] { color: var(--teal-dark); border-bottom-color: var(--teal); }
+    .sim-pane[hidden] { display: none !important; }
+
+    .sim-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 12px; margin: 4px 0 14px; }
+    .sim-metric { padding: 12px 14px; background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--teal); border-radius: 10px; box-shadow: 0 1px 2px #0d1b2a0a; }
+    .sim-metric .k { font-size: 9.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .sim-metric .v { margin-top: 4px; font-size: 23px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .sim-metric .sub { margin-top: 3px; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .sim-metric.green { border-left-color: var(--green); }
+    .sim-metric.green .v { color: var(--green); }
+    .sim-metric.red { border-left-color: var(--red); }
+    .sim-metric.red .v { color: var(--red); }
+    .sim-metric.violet { border-left-color: var(--violet); }
+    .sim-metric.amber { border-left-color: var(--amber); }
+    .sim-metric.blue { border-left-color: var(--blue); }
+    .sim-adv-label { margin: 16px 0 2px; font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+
     .chain-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--panel-alt); }
     .chain-table { min-width: 760px; }
     .chain-table th, .chain-table td { font-size: 11px; padding: 6px 7px; }
@@ -1303,12 +1414,29 @@
         <!-- Collapsible 5: Strategy Backtesting Framework -->
         <details class="board extra" id="section-backtest" aria-label="Strategy backtesting">
           <summary><span>Strategy Backtester & Validation Engine</span></summary>
-          <div class="doc-body" style="max-height:500px; overflow-y:auto;">
-            <h3>Historical Backtesting (Simulated)</h3>
-            <div class="rule-grid" style="margin-bottom:16px;">
-              <label class="field tight">
-                <span>Backtest Period</span>
-                <select id="btPeriod" style="min-width:160px;">
+          <div class="doc-body">
+
+            <!-- Simulator header -->
+            <div class="sim-head">
+              <h3 class="sim-title">Options Simulator</h3>
+              <div class="sim-actions">
+                <button class="sim-btn" id="runBacktestBtn" type="button">▶ New Simulation</button>
+                <button class="sim-btn outline" id="exportBacktestBtn" type="button" disabled>Saved Simulations</button>
+              </div>
+            </div>
+
+            <!-- Control bar: material-style outlined fields -->
+            <div class="sim-controls">
+              <label class="sim-field" style="flex:1 1 150px;">
+                <span class="sim-label">Index / Stock</span>
+                <select id="simUnderlying">
+                  <option value="NIFTY" selected>NIFTY</option>
+                  <option value="BANKNIFTY">BANKNIFTY</option>
+                </select>
+              </label>
+              <label class="sim-field" style="flex:1 1 150px;">
+                <span class="sim-label">Backtest Period</span>
+                <select id="btPeriod">
                   <option value="custom">Custom (use dates)</option>
                   <option value="1y" selected>Last 1 Year (~52 expiries)</option>
                   <option value="2y">Last 2 Years (~104 expiries)</option>
@@ -1316,48 +1444,78 @@
                   <option value="5y">Last 5 Years (~260 expiries)</option>
                 </select>
               </label>
-              <label class="field tight">
-                <span>From Date</span>
+              <label class="sim-field" style="flex:1 1 160px;">
+                <span class="sim-label">Start Date</span>
                 <input type="date" id="btStartDate">
               </label>
-              <label class="field tight">
-                <span>To Date</span>
+              <label class="sim-field" style="flex:1 1 160px;">
+                <span class="sim-label">Pay-off Date</span>
                 <input type="date" id="btEndDate">
               </label>
-              <label class="field tight">
-                <span>Speed Mode</span>
-                <select id="btSpeedMode" style="min-width:180px;">
+              <label class="sim-toggle" style="margin-left:auto;">
+                <input type="checkbox" id="btShowDetailedReport" checked>
+                <span class="track"></span>
+                <span>Record Simulation</span>
+              </label>
+            </div>
+
+            <!-- Info strip: Spot / Futures / Lot / IV -->
+            <div class="sim-info">
+              <div class="cell brand"><span class="k">Index</span><span class="v">NIFTY</span></div>
+              <div class="cell"><span class="k">Spot Price</span><span class="v" id="simSpot">--</span></div>
+              <div class="cell"><span class="k">Futures Price</span><span class="v" id="simFutures">--</span></div>
+              <div class="cell"><span class="k">Lot Size</span><span class="v" id="simLotSize">65</span></div>
+              <div class="cell"><span class="k">ATM IV</span><span class="v" id="simIv">--</span></div>
+              <div class="cell action"><button class="sim-btn outline" id="simViewIvBtn" type="button">📈 View IV Chart</button></div>
+            </div>
+
+            <!-- Timeline playback bar -->
+            <div class="sim-timeline">
+              <span class="sim-timestamp" id="simTimestamp">Simulation Window</span>
+              <div class="sim-steps">
+                <button class="sim-step" data-step="-30" type="button">|−1M</button>
+                <button class="sim-step" data-step="-7" type="button">|−1W</button>
+                <button class="sim-step" data-step="-1" type="button">|−1D</button>
+                <button class="sim-play" id="simPlayBtn" type="button">▶ Play</button>
+                <div class="sim-speed"><span class="lbl">Speed</span>                <select id="btSpeedMode" style="min-width:170px;">
                   <option value="full">Full (all expiries)</option>
                   <option value="sample20">Fast: Sample 20 expiries</option>
                   <option value="sample10">Very Fast: Sample 10</option>
                   <option value="sample5">Quick Test: Sample 5</option>
+                </select></div>
+                <button class="sim-step" data-step="1" type="button">|+1D</button>
+                <button class="sim-step" data-step="7" type="button">|+1W</button>
+                <button class="sim-step" data-step="30" type="button">|+1M</button>
+              </div>
+            </div>
+
+            <!-- Advanced parameters -->
+            <div class="sim-adv-label">Parameters</div>
+            <div class="sim-controls">
+              <label class="sim-field" style="flex:2 1 260px;">
+                <span class="sim-label">Strategy Filter</span>
+                <select id="btStrategyFilter" style="width:100%;">
+                  <option value="all">All Strategies</option>
+                  <option value="lowprofit">Low Profit Strategies Only</option>
+                  <option value="highpop">High POP (>=75%) Only</option>
+                  <option value="multileg">Multi-Leg (6+ legs) Only</option>
+                  <option value="quantlab">Quant Lab Only</option>
+                  <option value="oiranchor">OI/PCR/Max Pain Anchored Only</option>
+                  <option value="sellside">Sell-Side Defined Risk Only</option>
+                  <option value="overnight">Overnight/Intraday Only</option>
+                  <option value="monthly">Monthly Only</option>
+                  <option value="custom">Custom: Select One Strategy</option>
                 </select>
               </label>
-                  <label class="field tight">
-                    <span>Strategy Filter</span>
-                    <select id="btStrategyFilter" style="min-width:280px;">
-                      <option value="all">All Strategies</option>
-                      <option value="lowprofit">Low Profit Strategies Only</option>
-                      <option value="highpop">High POP (>=75%) Only</option>
-                      <option value="multileg">Multi-Leg (6+ legs) Only</option>
-                      <option value="quantlab">Quant Lab Only</option>
-                      <option value="oiranchor">OI/PCR/Max Pain Anchored Only</option>
-                      <option value="sellside">Sell-Side Defined Risk Only</option>
-                      <option value="overnight">Overnight/Intraday Only</option>
-                      <option value="monthly">Monthly Only</option>
-                      <option value="custom">Custom: Select One Strategy</option>
-                    </select>
-                  </label>
-                  <!-- Individual strategy selector (shown when Custom is picked) -->
-                  <label class="field tight" id="btCustomStrategyLabel" style="display:none;">
-                    <span>Select Strategy</span>
-                    <select id="btCustomStrategy" style="min-width:280px;">
-                      <option value="">-- Choose a strategy --</option>
-                    </select>
-                  </label>
-              <label class="field tight">
-                <span>Entry DTE</span>
-                <select id="btEntryDte" style="min-width:120px;">
+              <label class="sim-field" id="btCustomStrategyLabel" style="display:none; flex:2 1 260px;">
+                <span class="sim-label">Select Strategy</span>
+                <select id="btCustomStrategy" style="width:100%;">
+                  <option value="">-- Choose a strategy --</option>
+                </select>
+              </label>
+              <label class="sim-field" style="flex:1 1 110px;">
+                <span class="sim-label">Entry DTE</span>
+                <select id="btEntryDte" style="width:100%;">
                   <option value="45">45 DTE (~2 months)</option>
                   <option value="30">30 DTE (~1.5 months)</option>
                   <option value="21">21 DTE (~1 month)</option>
@@ -1372,9 +1530,9 @@
                   <option value="0">0 DTE (Expiry Day)</option>
                 </select>
               </label>
-              <label class="field tight">
-                <span>Exit DTE</span>
-                <select id="btExitDte" style="min-width:120px;">
+              <label class="sim-field" style="flex:1 1 110px;">
+                <span class="sim-label">Exit DTE</span>
+                <select id="btExitDte" style="width:100%;">
                   <option value="0">0 DTE (Expiry Close)</option>
                   <option value="1">1 DTE</option>
                   <option value="2">2 DTE</option>
@@ -1388,30 +1546,44 @@
                   <option value="45">45 DTE</option>
                 </select>
               </label>
-              <label class="field tight">
-                <span>Brokerage ₹/order</span>
-                <input id="btBrokerage" type="number" min="0" max="100" step="1" value="20" style="width:80px;">
+              <label class="sim-field" style="flex:1 1 100px;">
+                <span class="sim-label">Brokerage ₹/order</span>
+                <input id="btBrokerage" type="number" min="0" max="100" step="1" value="20">
               </label>
-              <label class="field tight">
-                <span>Slippage ₹/unit</span>
-                <input id="btSlippage" type="number" min="0" max="10" step="0.5" value="1" style="width:80px;">
+              <label class="sim-field" style="flex:1 1 100px;">
+                <span class="sim-label">Slippage ₹/unit</span>
+                <input id="btSlippage" type="number" min="0" max="10" step="0.5" value="1">
               </label>
-              <label class="field tight">
-                <span>Lot Size</span>
-                <input id="btLotSize" type="number" min="1" step="1" value="65" style="width:80px;">
-              </label>
-            </div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; align-items:center;">
-              <button class="btn primary" id="runBacktestBtn" type="button">Run Backtest</button>
-              <button class="btn" id="runWalkForwardBtn" type="button">Walk-Forward Analysis</button>
-              <button class="btn" id="runParameterSweepBtn" type="button">Parameter Sweep</button>
-              <button class="btn accent" id="optimizeLowProfitBtn" type="button"> Optimize Low Profit Strategies</button>
-              <button class="btn ghost" id="exportBacktestBtn" type="button" disabled>Export CSV</button>
-              <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); cursor:pointer; margin-left:auto;">
-                <input type="checkbox" id="btShowDetailedReport" checked style="width:16px; height:16px; accent-color:var(--accent);">
-                <span> Show Detailed Trade Report (Per Expiry)</span>
+              <label class="sim-field" style="flex:1 1 90px;">
+                <span class="sim-label">Lot Size</span>
+                <input id="btLotSize" type="number" min="1" step="1" value="65">
               </label>
             </div>
+
+            <!-- Tabs -->
+            <div class="sim-tabs" role="tablist">
+              <button class="sim-tab" data-pane="pane-results" role="tab" aria-selected="true" type="button">Strategies</button>
+              <button class="sim-tab" data-pane="pane-trades" role="tab" aria-selected="false" type="button">Trade Log</button>
+              <button class="sim-tab" data-pane="pane-detailed" role="tab" aria-selected="false" type="button">Detailed</button>
+            </div>
+
+            <div class="sim-pane" id="pane-results">
+              <!-- Summary metric cards -->
+              <div class="sim-metrics" id="btSummaryMetrics">
+                <div class="sim-metric"><span class="k">Total Trades</span><span class="v" id="simMetTrades">0</span><span class="sub">Simulated</span></div>
+                <div class="sim-metric green"><span class="k">Win Rate</span><span class="v" id="simMetWin">--</span><span class="sub">% of trades</span></div>
+                <div class="sim-metric"><span class="k">Total P&amp;L</span><span class="v" id="simMetPnl">₹0</span><span class="sub">all strategies</span></div>
+                <div class="sim-metric violet"><span class="k">Sharpe</span><span class="v" id="simMetSharpe">--</span><span class="sub">risk-adjusted</span></div>
+                <div class="sim-metric red"><span class="k">Max DD</span><span class="v" id="simMetDD">₹0</span><span class="sub">worst loss</span></div>
+                <div class="sim-metric amber"><span class="k">Profit Factor</span><span class="v" id="simMetPf">--</span><span class="sub">gross profit/loss</span></div>
+              </div>
+
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin:4px 0 10px;">
+                <button class="btn" id="runWalkForwardBtn" type="button">Walk-Forward Analysis</button>
+                <button class="btn" id="runParameterSweepBtn" type="button">Parameter Sweep</button>
+                <button class="btn accent" id="optimizeLowProfitBtn" type="button">Optimize Low Profit Strategies</button>
+                <span style="margin-left:auto; font-size:12px; color:var(--muted);">Detailed report toggle above</span>
+              </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; font-size:12px;">
               <label style="display:flex; align-items:center; gap:6px;">
                 <span style="color:var(--muted);">Sort by:</span>
@@ -1512,7 +1684,9 @@
               </div>
               <div id="btPayoffStats" style="display:flex; gap:14px; flex-wrap:wrap; font-size:11px;">Run a backtest to plot a trade's payoff.</div>
             </div>
+          </div>
 
+          <div class="sim-pane" id="pane-trades">
             <div id="btTradeLog" style="display:none; margin-top:16px; max-height:200px; overflow-y:auto;">
               <h4 style="font-size:11px; color:var(--muted); margin:0 0 8px;">Recent Trades (last 20)</h4>
               <table class="legs" style="font-size:10px;">
@@ -1524,7 +1698,9 @@
                 <tbody id="btTradeLogBody"></tbody>
               </table>
             </div>
+          </div>
 
+          <div class="sim-pane" id="pane-detailed" hidden>
             <!-- DETAILED PER-TRADE REPORT (ORATS/QuantConnect Style) -->
             <div id="btDetailedReport" style="display:none; margin-top:24px;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
@@ -1633,6 +1809,7 @@
                 </div>
               </div>
             </div>
+          </div>
 
             <hr style="margin:16px 0; border-color:var(--border);">
             <h3>Backtest Methodology & Cost Model</h3>
@@ -7080,6 +7257,9 @@ function loadPaperTrades() {
         chartBox.style.display = 'none';
         tradeLog.style.display = 'none';
         exportBtn.disabled = true;
+        showSimPane('pane-results');
+        const playBtn = $('#simPlayBtn');
+        if (playBtn) { playBtn.disabled = true; playBtn.textContent = '⏸ Running…'; }
 
         // Simulated historical expiries (weekly Thursdays pre-Nov 2024, Tuesdays post)
         const allExpiries = getBacktestExpiries();
@@ -7452,6 +7632,13 @@ function finishBacktest() {
 
         // Generate Detailed Trade Report
         generateDetailedReport(allTrades, filteredStrategies);
+
+        // Simulator dashboard: summary metric cards + bring results tab forward
+        renderSimMetrics(allTrades);
+        showSimPane('pane-results');
+        const playBtn = $('#simPlayBtn');
+        if (playBtn) { playBtn.disabled = false; playBtn.textContent = '▶ Play'; }
+        updateSimInfoStrip();
       }
 
       // Aggregates a subset of trades (e.g., one year) into per-strategy result rows.
@@ -8658,6 +8845,109 @@ function finishBacktest() {
       // Backtest Event Listeners
       $('#runBacktestBtn').addEventListener('click', runBacktest);
 
+      // ── Options Simulator dashboard wiring ──
+      function showSimPane(pane) {
+        document.querySelectorAll('.sim-tab').forEach(b => b.setAttribute('aria-selected', 'false'));
+        document.querySelectorAll('.sim-pane').forEach(p => p.setAttribute('hidden', ''));
+        const tab = document.querySelector('.sim-tab[data-pane="' + pane + '"]');
+        const paneEl = document.getElementById(pane);
+        if (tab) tab.setAttribute('aria-selected', 'true');
+        if (paneEl) paneEl.removeAttribute('hidden');
+      }
+      document.querySelectorAll('.sim-tab').forEach(b => {
+        b.addEventListener('click', () => showSimPane(b.getAttribute('data-pane')));
+      });
+
+      // Portfolio-level summary metric cards for the simulator dashboard
+      function renderSimMetrics(trades) {
+        trades = trades || [];
+        const setCard = (id, txt, colorCls) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.textContent = txt;
+          el.style.color = colorCls || '';
+        };
+        const n = trades.length;
+        setCard('simMetTrades', String(n));
+        if (!n) {
+          setCard('simMetWin', '--');
+          setCard('simMetPnl', '₹0');
+          setCard('simMetSharpe', '--');
+          setCard('simMetDD', '₹0');
+          setCard('simMetPf', '--');
+          return;
+        }
+        const wins = trades.filter(t => t.pnl > 0).length;
+        const winRate = (wins / n) * 100;
+        const totalPnl = trades.reduce((s, t) => s + t.pnl, 0);
+        const grossProfit = trades.filter(t => t.pnl > 0).reduce((s, t) => s + t.pnl, 0);
+        const grossLoss = Math.abs(trades.filter(t => t.pnl < 0).reduce((s, t) => s + t.pnl, 0));
+        const pf = grossLoss > 0 ? (grossProfit / grossLoss) : (grossProfit > 0 ? Infinity : 0);
+        const rets = trades.map(t => t.pnl);
+        const mean = rets.reduce((a, b) => a + b, 0) / n;
+        const std = Math.sqrt(rets.reduce((a, b) => a + (b - mean) * (b - mean), 0) / n);
+        const sharpe = std > 0 ? (mean / std) * Math.sqrt(52) : 0;
+        // Equity-curve max drawdown (peak-to-trough on cumulative P&L)
+        let cum = 0, peak = 0, maxDD = 0;
+        rets.forEach(v => { cum += v; if (cum > peak) peak = cum; const dd = cum - peak; if (dd < maxDD) maxDD = dd; });
+
+        setCard('simMetWin', winRate.toFixed(1) + '%', winRate >= 50 ? 'var(--green)' : 'var(--red)');
+        setCard('simMetPnl', formatMoney(totalPnl), totalPnl >= 0 ? 'var(--green)' : 'var(--red)');
+        setCard('simMetSharpe', Number.isFinite(sharpe) ? sharpe.toFixed(2) : '--', sharpe > 0 ? 'var(--green)' : (sharpe < 0 ? 'var(--red)' : ''));
+        setCard('simMetDD', formatMoney(maxDD), maxDD < 0 ? 'var(--red)' : '');
+        setCard('simMetPf', pf === Infinity ? '∞' : pf.toFixed(2));
+      }
+
+      // Info strip population (lot size always; spot/futures from live inputs when available)
+      function updateSimInfoStrip() {
+        const lot = $('#btLotSize');
+        if (lot && document.getElementById('simLotSize')) document.getElementById('simLotSize').textContent = lot.value || '65';
+        const fut = $('#futuresPrice');
+        if (fut && fut.value && document.getElementById('simFutures')) {
+          const futVal = Number(fut.value);
+          if (futVal > 0) {
+            document.getElementById('simFutures').textContent = futVal.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+            document.getElementById('simSpot').textContent = (futVal / 1.002).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          }
+        }
+        const ts = document.getElementById('simTimestamp');
+        const s = $('#btStartDate'), e = $('#btEndDate');
+        if (ts) ts.textContent = (s && s.value && e && e.value) ? ('Window ' + s.value + ' → ' + e.value) : 'Simulation Window';
+      }
+
+      // Play/Pause runs the simulation
+      const simPlayBtn = $('#simPlayBtn');
+      if (simPlayBtn) {
+        simPlayBtn.addEventListener('click', () => {
+          showSimPane('pane-results');
+          runBacktest();
+        });
+      }
+
+      // Timeline step buttons shift the backtest window
+      document.querySelectorAll('.sim-step').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const days = Number(btn.getAttribute('data-step') || 0);
+          if (!days) return;
+          ['btStartDate', 'btEndDate'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el && el.value) {
+              const dt = new Date(el.value);
+              if (!isNaN(dt.getTime())) { dt.setDate(dt.getDate() + days); el.value = dt.toISOString().slice(0, 10); }
+            }
+          });
+          updateSimInfoStrip();
+        });
+      });
+
+      // View IV chart jumps to the skew/IV section
+      const simIvBtn = $('#simViewIvBtn');
+      if (simIvBtn) simIvBtn.addEventListener('click', () => { if (window.switchTab) window.switchTab('section-skew'); });
+
+      // Keep lot-size info in sync
+      document.getElementById('btLotSize')?.addEventListener('input', updateSimInfoStrip);
+      updateSimInfoStrip();
+
       // ── Individual Strategy Selector ──
       // Every builder template is testable: the curated backtest definitions are
       // merged with any template not already covered, so the selector lists ALL
@@ -8690,7 +8980,7 @@ function finishBacktest() {
 
       strategyFilterSelect?.addEventListener('change', () => {
         if (strategyFilterSelect.value === 'custom') {
-          customStrategyLabel.style.display = 'flex';
+          customStrategyLabel.style.display = 'grid';
         } else {
           customStrategyLabel.style.display = 'none';
         }
