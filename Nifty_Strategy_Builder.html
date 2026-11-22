@@ -832,7 +832,7 @@
         <a href="#simulator" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('section-simulator');" title="Options simulator">
           <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Simulator</span>
-          <span class="f-sub">Intraday replay, minute-by-minute P&L</span>
+          <span class="f-sub">45-day trade replay, day-by-day P&L</span>
         </a>
         <a href="#algo" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-algo');" title="Trade finder algorithm">
           <span class="f-icon" aria-hidden="true">●</span>
@@ -1412,6 +1412,13 @@
                   <option value="20">Top 20</option>
                 </select>
               </label>
+              <label style="display:flex; align-items:center; gap:6px;">
+                <span style="color:var(--muted);">Win Rate:</span>
+                <select id="btWinFilter" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                  <option value="all">All Results</option>
+                  <option value="100">100% Win Only</option>
+                </select>
+              </label>
               <span id="btSortHint" style="color:var(--muted); margin-left:auto; align-self:center;">Click strategy name to load into builder</span>
             </div>
             <div id="backtestStatus" class="status-line">Configure parameters and click Run Backtest.</div>
@@ -1454,6 +1461,26 @@
                 <canvas id="btWalkForwardChart" height="220"></canvas>
               </div>
             </div>
+            <!-- BACKTEST PAYOFF GRAPH (realized trade on payoff curve) -->
+            <div id="btPayoffBox" style="margin-top:18px; padding-top:12px; border-top:1px dashed var(--border);">
+              <h4 style="font-size:12px; margin:0 0 8px;">Backtest Payoff Graph</h4>
+              <p class="muted" style="font-size:11px; margin:0 0 8px;">Plot a backtested trade's expiry payoff curve with its entry spot, exit spot and realized P&amp;L.</p>
+              <div class="rule-grid">
+                <label class="field tight"><span>Strategy</span><select id="btPayoffStrategy" style="min-width:240px;"></select></label>
+                <label class="field tight"><span>Trade</span><select id="btPayoffTrade" style="min-width:240px;"></select></label>
+              </div>
+              <div style="margin:10px 0;">
+                <button class="btn primary" id="btPayoffRenderBtn" type="button">Show Payoff</button>
+              </div>
+              <div style="position:relative; height:320px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
+                <canvas id="btPayoffChart"></canvas>
+              </div>
+              <div style="display:flex; gap:12px; flex-wrap:wrap; font-size:10px; color:var(--muted); margin:6px 0 8px;">
+                <span>Green/Red = profit/loss zones</span><span>| entry spot</span><span>| exit spot</span><span>&#9679; realized P&amp;L</span>
+              </div>
+              <div id="btPayoffStats" style="display:flex; gap:14px; flex-wrap:wrap; font-size:11px;">Run a backtest to plot a trade's payoff.</div>
+            </div>
+
             <div id="btTradeLog" style="display:none; margin-top:16px; max-height:200px; overflow-y:auto;">
               <h4 style="font-size:11px; color:var(--muted); margin:0 0 8px;">Recent Trades (last 20)</h4>
               <table class="legs" style="font-size:10px;">
@@ -2421,16 +2448,16 @@
 
       <!-- Collapsible 12: Options Simulator -->
       <details class="board extra" id="section-simulator" aria-label="Options Simulator">
-        <summary><span> Options Simulator (Intraday Replay)</span></summary>
+        <summary><span> Options Simulator (45-Day Trade)</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
-          <h3>Intraday Strategy Simulation</h3>
-          <p class="muted" style="font-size:11px;">Replay intraday price action minute-by-minute to see how your strategy's P&L and Greeks evolve throughout the trading day. Supports mark-to-market (BS pricing) vs expiry (intrinsic) P&L, IV change simulation, and position management.</p>
+          <h3>45-Day Strategy Simulation</h3>
+          <p class="muted" style="font-size:11px;">Replay price action over a 45-day holding period (day-by-day) to see how your strategy's P&L and Greeks evolve from entry to expiry. Supports mark-to-market (BS pricing) vs expiry (intrinsic) P&L, IV change simulation, and position management.</p>
 
           <!-- Controls -->
           <div class="rule-grid">
             <label class="field tight"><span>Strategy</span><select id="simStrategy" style="min-width:200px;"></select></label>
             <label class="field tight"><span>Expiry</span><select id="simExpiry" style="min-width:160px;"><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
-            <label class="field tight"><span>Timeframe</span><select id="simTimeframe" style="min-width:160px;"><option value="5min">5 Minutes</option><option value="15min">15 Minutes</option><option value="30min">30 Minutes</option></select></label>
+            <label class="field tight"><span>Timeframe</span><select id="simTimeframe" style="min-width:160px;"><option value="45d" selected>45 Days (Daily)</option></select></label>
             <label class="field tight"><span>Pricing</span><select id="simPricing" style="min-width:160px;"><option value="mtm">Mark-to-Market (BS)</option><option value="expiry">Expiry (Intrinsic)</option></select></label>
           </div>
           <div class="rule-grid" style="margin-top:8px;">
@@ -2449,7 +2476,7 @@
           <div style="position:relative; height:300px; margin-top:12px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
             <canvas id="simChart"></canvas>
             <div id="simHUD" style="position:absolute; top:10px; left:10px; right:10px; bottom:10px; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between;">
-              <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted);"><span id="simTime">09:15</span><span id="simDTE">DTE: --</span></div>
+              <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted);"><span id="simTime">Day 0</span><span id="simDTE">DTE: --</span></div>
               <div style="font-size:12px; font-weight:700; color:var(--accent); text-align:right;">P&L: <span id="simPnL">₹0</span> | Daily P&L: <span id="simDayPnL">₹0</span></div>
             </div>
           </div>
@@ -7465,6 +7492,10 @@ function finishBacktest() {
             }); break;
           }
           
+          // Keep only 100% win-rate strategies when requested
+          const winFilter = $('#btWinFilter') ? $('#btWinFilter').value : 'all';
+          if (winFilter === '100') sorted = sorted.filter(r => r.trades > 0 && Number(r.winRate) >= 100);
+          
           if (topN) sorted = sorted.slice(0, parseInt(topN));
           
           // Render results with clickable strategy names
@@ -7513,6 +7544,7 @@ function finishBacktest() {
         if (!window.__btSortBound) {
           $('#btSortBy').addEventListener('change', applySortAndFilter);
           $('#btTopN').addEventListener('change', applySortAndFilter);
+          $('#btWinFilter')?.addEventListener('change', applySortAndFilter);
           window.__btSortBound = true;
         }
 
@@ -7558,10 +7590,123 @@ function finishBacktest() {
 
         // Store for export
         window.lastBacktestResults = { allResults, allTrades, params: { period, entryDte: uiEntryDte, exitDte: uiExitDte, brokerage, slippage, lotSize } };
+        populateBacktestPayoff();
 
         // Generate Detailed Trade Report
         generateDetailedReport(allTrades, filteredStrategies);
       }
+
+      // ── Backtest Payoff Graph: plot a realized trade on the expiry payoff curve ──
+      function populateBacktestPayoff() {
+        const sel = $('#btPayoffStrategy');
+        const tradeSel = $('#btPayoffTrade');
+        if (!sel || !window.lastBacktestResults) return;
+        const trades = window.lastBacktestResults.allTrades || [];
+        const names = [...new Set(trades.map((t) => t.strategy))].sort();
+        const prev = sel.value;
+        sel.innerHTML = names.map((n) => `<option value="${n}">${n}</option>`).join('');
+        if (prev && names.includes(prev)) sel.value = prev;
+        const populateTrades = () => {
+          if (!tradeSel) return;
+          const list = trades.filter((t) => t.strategy === sel.value);
+          tradeSel.innerHTML = list.map((t, i) =>
+            `<option value="${i}">${t.entryDate} → ${t.exitDate} · ${Math.round(t.spotEntry)}→${Math.round(t.spotExit)} · ${formatMoney(t.pnl)}</option>`
+          ).join('');
+        };
+        populateTrades();
+        if (!sel.__btPayoffBound) {
+          sel.addEventListener('change', populateTrades);
+          sel.__btPayoffBound = true;
+        }
+      }
+
+      function renderBacktestPayoff() {
+        if (!window.lastBacktestResults) { toast('Run a backtest first.'); return; }
+        const sel = $('#btPayoffStrategy');
+        const tradeSel = $('#btPayoffTrade');
+        const canvas = $('#btPayoffChart');
+        if (!sel || !canvas) return;
+        const lotSize = (window.lastBacktestResults.params && window.lastBacktestResults.params.lotSize) || 65;
+        const list = (window.lastBacktestResults.allTrades || []).filter((t) => t.strategy === sel.value);
+        const trade = list[Number(tradeSel && tradeSel.value) || 0];
+        if (!trade || !Array.isArray(trade.legs)) { toast('No trade selected.'); return; }
+
+        const span = Math.max(600, Math.abs(trade.spotExit - trade.spotEntry) * 1.6, trade.spotEntry * 0.12);
+        const lo = trade.spotEntry - span, hi = trade.spotEntry + span;
+        const xs = [], ys = [];
+        for (let i = 0; i <= 140; i++) {
+          const s = lo + (i / 140) * (hi - lo);
+          xs.push(s);
+          ys.push(trade.legs.reduce((sum, l) => {
+            const intrinsic = l.type === 'CE' ? Math.max(0, s - l.strike) : Math.max(0, l.strike - s);
+            const diff = l.action === 'BUY' ? intrinsic - l.entryPrem : l.entryPrem - intrinsic;
+            return sum + diff * l.qty * lotSize;
+          }, 0));
+        }
+        // Breakevens via sign changes on the expiry curve
+        const bes = [];
+        for (let i = 1; i < ys.length; i++) {
+          if ((ys[i - 1] < 0 && ys[i] >= 0) || (ys[i - 1] > 0 && ys[i] <= 0)) {
+            const x0 = xs[i - 1], x1 = xs[i], y0 = ys[i - 1], y1 = ys[i];
+            bes.push(x0 + (0 - y0) / ((y1 - y0) || 1) * (x1 - x0));
+          }
+        }
+
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const w = Math.max(320, Math.round(rect.width) || 0), h = Math.max(180, Math.round(rect.height) || 0);
+        canvas.width = w * 2; canvas.height = h * 2;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(2, 0, 0, 2, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        const padL = 62, padR = 14, padT = 14, padB = 26;
+        const pw = w - padL - padR, ph = h - padT - padB;
+        let minY = Math.min(0, Math.min.apply(null, ys)), maxY = Math.max(0, Math.max.apply(null, ys));
+        if (minY === maxY) { minY -= 1; maxY += 1; }
+        const xOf = (x) => padL + ((x - lo) / (hi - lo || 1)) * pw;
+        const yOf = (y) => padT + ph - ((y - minY) / (maxY - minY || 1)) * ph;
+
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1; ctx.beginPath();
+        ctx.moveTo(padL, yOf(0)); ctx.lineTo(padL + pw, yOf(0)); ctx.stroke();
+        ctx.fillStyle = '#64748b'; ctx.font = '10px monospace';
+        ctx.fillText(formatMoney(maxY), 3, padT + 8);
+        ctx.fillText(formatMoney(minY), 3, padT + ph);
+        ctx.fillText('0', 3, yOf(0) + 3);
+
+        // Profit (green) / loss (red) segments
+        ctx.lineWidth = 2.4;
+        for (let i = 1; i < xs.length; i++) {
+          ctx.strokeStyle = (ys[i - 1] + ys[i]) >= 0 ? '#15803d' : '#b91c1c';
+          ctx.beginPath(); ctx.moveTo(xOf(xs[i - 1]), yOf(ys[i - 1])); ctx.lineTo(xOf(xs[i]), yOf(ys[i])); ctx.stroke();
+        }
+        const vline = (x, color) => {
+          ctx.strokeStyle = color; ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.moveTo(xOf(x), padT); ctx.lineTo(xOf(x), padT + ph); ctx.stroke(); ctx.setLineDash([]);
+        };
+        vline(trade.spotEntry, '#1f6fb2');
+        vline(trade.spotExit, '#f59e0b');
+        bes.forEach((b) => { ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(xOf(b), yOf(0), 3, 0, Math.PI * 2); ctx.fill(); });
+        // Realized P&L dot at exit spot
+        ctx.fillStyle = trade.pnl >= 0 ? '#15803d' : '#b91c1c';
+        ctx.beginPath(); ctx.arc(xOf(trade.spotExit), yOf(trade.pnl), 5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+
+        const st = $('#btPayoffStats');
+        if (st) {
+          st.innerHTML = [
+            ['Strategy', sel.value],
+            ['Trade', `${trade.entryDate} → ${trade.exitDate}`],
+            ['Entry Spot', Math.round(trade.spotEntry).toLocaleString('en-IN')],
+            ['Exit Spot', Math.round(trade.spotExit).toLocaleString('en-IN')],
+            ['Realized P&L', formatMoney(trade.pnl)],
+            ['Expiry Max Profit', formatMoney(maxY)],
+            ['Expiry Max Loss', formatMoney(minY)],
+            ['Breakevens', bes.length ? bes.map((b) => b.toFixed(1)).join(', ') : '--']
+          ].map((kv) => `<span><span class="muted">${kv[0]}:</span> <strong>${kv[1]}</strong></span>`).join('');
+        }
+      }
+
+      $('#btPayoffRenderBtn')?.addEventListener('click', renderBacktestPayoff);
+
 
       // Start async expiry processing
       processNextExpiry();
@@ -12295,11 +12440,9 @@ function finishBacktest() {
 
       // ── Options Simulator ──
       let simTimer = null, simIdx = 0, simData = [];
-      const simMinutes = Array.from({ length: 375 }, (_, i) => {
-        const h = 9 + Math.floor((i * 5) / 60);
-        const m = (i * 5) % 60;
-        return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
-      });
+      // 45-day holding period, one step per day (Day 0 = entry, Day 45 = expiry)
+      const SIM_DAYS = 45;
+      const simDays = Array.from({ length: SIM_DAYS + 1 }, (_, i) => `Day ${i}`);
 
       $('#simStrategy')?.addEventListener('change', () => {
         const name = $('#simStrategy').value;
@@ -12354,14 +12497,14 @@ function finishBacktest() {
         // Build math legs from template
         const mathLegs = t.legs.map(leg => templateLegToMathLeg(leg, atm, lotSize));
 
-        // Generate intraday path (GBM) with IV drift
+        // Generate 45-day path (daily GBM) with IV drift
         let price = spot;
-        for (let i = 0; i < simMinutes.length; i++) {
-          const dt = 5 / (252 * 6.5 * 60);
+        for (let i = 0; i < simDays.length; i++) {
+          const dt = 1 / 252;
           const vol = baseVol;
           price = price * Math.exp((baseRate - 0.5 * vol * vol) * dt + vol * Math.sqrt(dt) * (Math.random() * 2 - 1));
-          const dte = Math.max(1, Math.round((simMinutes.length - i) / 75));
-          simData.push({ time: simMinutes[i], spot: price, dte, pnl: 0, greeks: null });
+          const dte = Math.max(0, (simDays.length - 1) - i);
+          simData.push({ time: simDays[i], spot: price, dte, pnl: 0, greeks: null });
         }
 
         // Entry premiums (captured at simulation start)
@@ -12397,7 +12540,7 @@ function finishBacktest() {
           // Calculate strategy P&L at this point
           let totalPnL = 0;
           mathLegs.forEach((leg, li) => {
-            const years = point.dte / 365;
+            const years = Math.max(1 / 365.25, point.dte / 365);
             const bs = PayoffMath.optionModelPrice(leg.type, point.spot, leg.strike, years, currentIV, baseRate);
             if (bs === null) return;
             const intrinsic = leg.type === 'CE' ? Math.max(0, point.spot - leg.strike) : Math.max(0, leg.strike - point.spot);
@@ -12414,7 +12557,7 @@ function finishBacktest() {
           });
 
           // Portfolio Greeks (mark-to-market)
-          const portfolioG = PayoffMath.portfolioGreeks(mathLegs, point.spot, point.dte / 365, currentIV, baseRate, lotSize);
+          const portfolioG = PayoffMath.portfolioGreeks(mathLegs, point.spot, Math.max(1 / 365.25, point.dte / 365), currentIV, baseRate, lotSize);
 
           // Update HUD
           $('#simPnL').textContent = totalPnL >= 0 ? '+' + formatMoney(totalPnL) : formatMoney(totalPnL);
@@ -12467,7 +12610,7 @@ function finishBacktest() {
         $('#simPauseBtn').disabled = true;
         $('#simStopBtn').disabled = true;
         $('#simRecordBtn').disabled = true;
-        $('#simTime').textContent = '09:15';
+        $('#simTime').textContent = 'Day 0';
         $('#simDTE').textContent = 'DTE: --';
         $('#simPnL').textContent = '₹0';
         $('#simGreekDelta').textContent = '--';
