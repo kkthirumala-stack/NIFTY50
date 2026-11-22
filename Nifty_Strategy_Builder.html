@@ -887,6 +887,8 @@
               <option value="margin">Margin (Low to High)</option>
               <option value="roc">ROC % (High to Low)</option>
               <option value="legs">Legs Count (Few to Many)</option>
+              <option value="backtestScore">Backtest Score (High to Low)</option>
+              <option value="winRate">Backtest Win Rate (High to Low)</option>
             </select>
           </label>
           <label style="display:flex; align-items:center; gap:6px;">
@@ -5673,13 +5675,36 @@
         const s = strategySignals(t);
         const ml = Math.abs(Number(t.maxLoss) || 0);
         const rr = ml > 0 ? Math.min(5, Math.abs(Number(t.maxProfit) || 0) / ml) : 0;
-        return (s.definedRisk ? 100 : 0) + (s.highPop ? 100 : 0) + (s.positiveEcon ? 100 : 0) + (s.researchBacked ? 100 : 0)
+        let score = (s.definedRisk ? 100 : 0) + (s.highPop ? 100 : 0) + (s.positiveEcon ? 100 : 0) + (s.researchBacked ? 100 : 0)
           + (Number(t.pop) || 0) + (Number(t.netCreditTarget) || 0) / 1000 + rr * 10;
+        // Realized performance dominates when available — overrides pure theoretical POP ranking
+        const m = btMetrics(t.name);
+        if (m) {
+          score += (Number(m.score) || 0) * 2;
+          if (m.totalPnl < 0) score -= 200;
+          if (hasPoorBacktest(t)) score -= 300;
+        }
+        return score;
       }
       function isBestStrategy(t) {
         const s = strategySignals(t);
         const n = (s.definedRisk ? 1 : 0) + (s.highPop ? 1 : 0) + (s.positiveEcon ? 1 : 0) + (s.researchBacked ? 1 : 0);
         return n >= 3;
+      }
+
+      // ── Realized backtest metrics lookup ──
+      function btMetrics(name) {
+        return (window.strategyBacktests && window.strategyBacktests[name]) || null;
+      }
+      // A strategy is "poor" when its theoretical POP is high but the realized backtest is weak
+      // (low win rate, profit factor < 1, or a losing total). Drives warning badges.
+      function hasPoorBacktest(t) {
+        const m = btMetrics(t.name);
+        if (!m) return false;
+        const theoPop = Number(t.pop) || 0;
+        const winRate = Number(m.winRate) || 0;
+        const pf = m.profitFactor === '∞' ? 999 : Number(m.profitFactor);
+        return theoPop >= 80 && (winRate < 50 || pf < 1 || (Number(m.totalPnl) || 0) < 0);
       }
 
       // ── Flat strategy name list: click a name to load that strategy ──
@@ -5697,6 +5722,8 @@
             case 'margin': return (a.margin || 0) - (b.margin || 0);
             case 'roc': return (b.roc || 0) - (a.roc || 0);
             case 'legs': return (a.legs?.length || 0) - (b.legs?.length || 0);
+            case 'backtestScore': return (btMetrics(b.name)?.score || 0) - (btMetrics(a.name)?.score || 0);
+            case 'winRate': return (btMetrics(b.name)?.winRate || 0) - (btMetrics(a.name)?.winRate || 0);
             default: return 0;
           }
         });
@@ -5705,11 +5732,14 @@
         const esc = (s) => String(s).replace(/'/g, "\\'");
         $('#strategyListItems').innerHTML = list.map((t) => {
           const sel = active === t.name ? 'selected' : '';
-          const pop = t.pop ? `${t.pop}% POP${t.pop >= 90 ? ' ⭐' : ''}` : '—';
+          const m = btMetrics(t.name);
+          const poor = hasPoorBacktest(t);
+          const pop = m ? `${m.winRate}% WR (POP ${t.pop || 0}%)` : (t.pop ? `${t.pop}% POP${t.pop >= 90 ? ' ⭐' : ''}` : '—');
+          const warn = poor ? `<span style="color:#cf3746; font-weight:800;" title="High theoretical POP but poor historical performance">⚠</span>` : '';
           return `<div class="strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0"
             onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${esc(t.name)}');}">
-            <div class="sl-name">${t.name}</div>
+            <div class="sl-name">${t.name} ${warn}</div>
             <div class="sl-pop">${pop}</div>
           </div>`;
         }).join('');
@@ -5812,12 +5842,16 @@
 
         const cardHtml = (t) => {
           const popPct = Math.min(100, Math.max(0, t.pop || 0));
+          const m = btMetrics(t.name);
+          const poor = hasPoorBacktest(t);
+          const warnBadge = poor ? `<div style="background:#fee2e2;color:#991b1b;padding:4px 8px;border-radius:12px;font-size:9.5px;font-weight:800;margin:-4px -4px 4px;">🔴 High theoretical POP but poor historical performance</div>` : '';
           return `
           <div class="tcard ${state.activeTemplateName === t.name ? 'active' : ''}" data-name="${t.name}" role="button" tabindex="0" aria-label="Load strategy: ${t.name}" onclick="loadTemplate('${t.name.replace(/'/g, "\\'")}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${t.name.replace(/'/g, "\\'")}');}">
             <div class="thead">
               <div class="tname">${t.name}</div>
               ${t.pop ? `<span class="tpop">${t.pop}% POP${t.pop>=90?' ⭐':''}</span>` : ''}
             </div>
+            ${warnBadge}
             <div class="tnote">${t.note}</div>
             <div class="tmini">
               <div class="tmini-fill" style="width:${popPct}%"></div>
@@ -5829,6 +5863,10 @@
               ${t.margin ? `<span>💼 ${t.margin}L</span>` : ''}
               ${t.legs ? `<span>🔗 ${t.legs.length} legs</span>` : ''}
               ${t.isHighPop ? `<span style="color:#6b4fbb; font-weight:700;">⭐ High-POP</span>` : ''}
+              ${m ? `<span style="color:#15824c; font-weight:700;">WR ${m.winRate}%</span>` : ''}
+              ${m ? `<span style="color:#0f8271; font-weight:700;">PF ${m.profitFactor === '∞' ? '∞' : Number(m.profitFactor).toFixed(2)}</span>` : ''}
+              ${m ? `<span style="color:#cf3746; font-weight:700;">DD ${formatMoney(m.maxDD)}</span>` : ''}
+              ${m && m.score != null ? `<span style="color:#6b4fbb; font-weight:700;">Score ${m.score.toFixed(1)}</span>` : ''}
             </div>
             <div style="margin-top:8px;">
               <button type="button" class="btn small ghost" style="font-size:10px; padding:2px 8px;" onclick="event.stopPropagation(); backtestStrategy('${t.name.replace(/'/g, "\\'")}')" title="Load this strategy into the backtest panel and run it">🧪 Backtest</button>
@@ -7361,6 +7399,29 @@ function finishBacktest() {
 
         // Store for export
         window.lastBacktestResults = { allResults, allTrades, params: { period, entryDte: uiEntryDte, exitDte: uiExitDte, brokerage, slippage, lotSize, expiries: allExpiries } };
+
+        // Persist realized backtest metrics back onto strategy templates + localStorage
+        // so strategy ranking / cards can use historical performance instead of theoretical POP alone.
+        if (!window.strategyBacktests) window.strategyBacktests = {};
+        allResults.forEach((r) => {
+          const entry = {
+            winRate: Number(r.winRate) || 0,
+            totalPnl: r.totalPnl,
+            avgPnl: r.avgPnl,
+            maxDD: r.maxDD,
+            sharpe: r.sharpe,
+            profitFactor: r.profitFactor,
+            score: r.score,
+            payoffRatio: r.payoffRatio,
+            trades: r.trades,
+            runAt: Date.now()
+          };
+          window.strategyBacktests[r.name] = entry;
+          const tpl = templates.find((t) => t.name === r.name);
+          if (tpl) tpl.backtest = entry;
+        });
+        try { localStorage.setItem('niftyStrategyBacktests', JSON.stringify(window.strategyBacktests)); } catch (e) { /* storage unavailable */ }
+
         populateBacktestPayoff();
         populateYearFilter();
 
@@ -11675,6 +11736,21 @@ function finishBacktest() {
 
       // ===================== INITIALIZE =====================
       loadPaperTrades();
+
+      // Hydrate persisted realized backtest metrics onto strategies (from prior backtests)
+      window.strategyBacktests = {};
+      try {
+        const savedBt = localStorage.getItem('niftyStrategyBacktests');
+        if (savedBt) {
+          const parsed = JSON.parse(savedBt);
+          if (parsed && typeof parsed === 'object') window.strategyBacktests = parsed;
+        }
+      } catch (e) { /* storage unavailable */ }
+      Object.keys(window.strategyBacktests || {}).forEach((name) => {
+        const tpl = templates.find((t) => t.name === name);
+        if (tpl) tpl.backtest = window.strategyBacktests[name];
+      });
+
       renderStrategies();
       fetchChain();
       state.refreshTimer = setInterval(() => {
