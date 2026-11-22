@@ -7782,7 +7782,21 @@ function finishBacktest() {
         };
         vline(trade.spotEntry, '#1f6fb2');
         vline(trade.spotExit, '#f59e0b');
-        bes.forEach((b) => { ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(xOf(b), yOf(0), 3, 0, Math.PI * 2); ctx.fill(); });
+        // Expiry spot marker (the payoff curve is evaluated at expiry)
+        const expirySpot = Number(trade.expirySpot || trade.spotEntry);
+        const expiryY = trade.legs.reduce((sum, l) => {
+          const intrinsic = l.type === 'CE' ? Math.max(0, expirySpot - l.strike) : Math.max(0, l.strike - expirySpot);
+          const diff = l.action === 'BUY' ? intrinsic - l.entryPrem : l.entryPrem - intrinsic;
+          return sum + diff * l.qty * lotSize;
+        }, 0);
+        ctx.fillStyle = expiryY >= 0 ? '#15803d' : '#b91c1c';
+        ctx.beginPath(); ctx.arc(xOf(expirySpot), yOf(expiryY), 5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#0f8271'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#0f8271';
+        ctx.beginPath(); ctx.arc(xOf(expirySpot), yOf(expiryY), 8, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = '#0f8271';
+        ctx.beginPath(); ctx.moveTo(xOf(expirySpot), padT); ctx.lineTo(xOf(expirySpot), padT + ph); ctx.stroke(); ctx.setLineDash([]);
         // Realized P&L dot at exit spot
         ctx.fillStyle = trade.pnl >= 0 ? '#15803d' : '#b91c1c';
         ctx.beginPath(); ctx.arc(xOf(trade.spotExit), yOf(trade.pnl), 5, 0, Math.PI * 2); ctx.fill();
@@ -7795,6 +7809,8 @@ function finishBacktest() {
             ['Trade', `${trade.entryDate} → ${trade.exitDate}`],
             ['Entry Spot', Math.round(trade.spotEntry).toLocaleString('en-IN')],
             ['Exit Spot', Math.round(trade.spotExit).toLocaleString('en-IN')],
+            ['Expiry Spot', Math.round(expirySpot).toLocaleString('en-IN')],
+            ['Expiry P&L', formatMoney(expiryY)],
             ['Realized P&L', formatMoney(trade.pnl)],
             ['Expiry Max Profit', formatMoney(maxY)],
             ['Expiry Max Loss', formatMoney(minY)],
@@ -8361,6 +8377,7 @@ function finishBacktest() {
 
         trades.push({
           expiry,
+          expirySpot: spot,
           entryDate: entryDate.toISOString().split('T')[0],
           exitDate: exitDate.toISOString().split('T')[0],
           entryPremium,
