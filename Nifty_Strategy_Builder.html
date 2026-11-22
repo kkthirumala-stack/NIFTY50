@@ -1560,6 +1560,21 @@
               </label>
             </div>
 
+            <!-- Historical CSV import -->
+            <div class="sim-adv-label">Historical NSE Data (optional)</div>
+            <div class="sim-controls">
+              <label class="sim-field" style="flex:3 1 300px;">
+                <span class="sim-label">Option Chain CSV</span>
+                <input type="file" id="btHistoricalCsv" accept=".csv">
+              </label>
+              <label class="sim-field" style="flex:1 1 150px;">
+                <span class="sim-label">Synthetic IV Fallback</span>
+                <input id="btFallbackIv" type="number" min="5" max="100" step="1" value="14">
+              </label>
+              <button class="btn primary" id="btImportHistoricalBtn" type="button" style="flex:0 0 auto; margin-left:8px;">Import Historical</button>
+              <span id="btHistoricalStatus" style="font-size:11px; color:var(--muted); margin-left:auto;">No historical CSV loaded</span>
+            </div>
+
             <!-- Tabs -->
             <div class="sim-tabs" role="tablist">
               <button class="sim-tab" data-pane="pane-results" role="tab" aria-selected="true" type="button">Strategies</button>
@@ -8167,6 +8182,24 @@ function finishBacktest() {
       function getBacktestExpiries() {
         const sEl = $('#btStartDate');
         const eEl = $('#btEndDate');
+        const data = window.realChainData;
+        // If real CSV data loaded, derive expiries from its keys within the window.
+        if (data && Object.keys(data).length > 0) {
+          const keys = Object.keys(data).sort();
+          const keysWithin = keys.filter(k => {
+            if (sEl && eEl && sEl.value && eEl.value) {
+              const s = new Date(sEl.value), e = new Date(eEl.value), dk = new Date(k);
+              return !isNaN(s.getTime()) && !isNaN(e.getTime()) && dk >= s && dk <= e;
+            }
+            return true;
+          });
+          if (keysWithin.length) {
+            return keysWithin.map(k => {
+              const dd = new Date(k + 'T00:00:00Z');
+              return formatExpiryDate(dd);
+            });
+          }
+        }
         if (sEl && eEl && sEl.value && eEl.value) {
           const s = new Date(sEl.value), e = new Date(eEl.value);
           if (!isNaN(s.getTime()) && !isNaN(e.getTime()) && s < e) {
@@ -8204,6 +8237,19 @@ function finishBacktest() {
       }
 
       function simulateChainForExpiry(expiry) {
+        // If a historical NSE option-chain CSV has been imported, use its real spot/strikes.
+        const data = window.realChainData;
+        if (data && Object.keys(data).length > 0) {
+          const key = normalizeExpiryKey(expiry);
+          const real = data[key];
+          if (real && isFinite(real.spot) && real.spot > 0) {
+            const spot = real.spot;
+            const atm = Math.round(spot / 50) * 50;
+            const strikes = [];
+            for (let i = -60; i <= 60; i++) strikes.push(atm + i * 50);
+            return { spot, atm, strikes, expiry, iv: real.iv };
+          }
+        }
         // Generate realistic spot and strikes based on expiry date
         const baseSpot = 22000 + Math.random() * 4000; // 22k-26k range
         const spot = Math.round(baseSpot / 50) * 50;
@@ -8213,6 +8259,14 @@ function finishBacktest() {
           strikes.push(atm + i * 50);
         }
         return { spot, atm, strikes, expiry };
+      }
+
+      // Normalize an expiry label like "24-Mar-2026", "2025-03-24", "24/03/2025" → "2025-03-24"
+      function normalizeExpiryKey(expiry) {
+        if (!expiry) return '';
+        const d = new Date(expiry);
+        if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+        return String(expiry).trim();
       }
 
       function simulateStrategy(strat, expiry, spot, atm, strikes, entryDte, exitDte, brokerage, slippage, lotSize) {
@@ -8873,6 +8927,87 @@ function finishBacktest() {
         $('#btExitDte').value = '0';
         toast('Running Backtest for 2025…');
         runBacktest();
+      });
+
+      // ── Historical NSE CSV import → real-data backtest ──
+      // window.realChainData: { 'YYYY-MM-DD': { spot, iv } } keyed by expiry (or trade date).
+      window.realChainData = null;
+      function csvParseDate(s) {
+        if (!s) return null;
+        s = String(s).trim();
+        if (!s) return null;
+        // Epoch milliseconds / seconds
+        if (/^\d{10,13}$/.test(s)) {
+          let n = Number(s);
+          if (s.length === 10) n *= 1000;
+          const d = new Date(n);
+          return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+        }
+        // dd-Mon-yyyy / dd/mm/yyyy / yyyy-mm-dd / ISO timestamp
+        const direct = new Date(s);
+        if (!isNaN(direct.getTime())) return direct.toISOString().slice(0, 10);
+        const m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+        if (m) {
+          let [, a, b, y] = m;
+          y = String(y).length === 2 ? '20' + y : y;
+          // Assume dd/mm/yyyy if first part > 12 else try both
+          const dd = new Date(`${y}-${b.padStart(2,'0')}-${a.padStart(2,'0')}T00:00:00Z`);
+          if (!isNaN(dd.getTime())) return dd.toISOString().slice(0, 10);
+        }
+        return null;
+      }
+      function parseCsvToChains(text) {
+        const data = {};
+        const rows = text.split(/\r?\n/).filter(l => l.trim());
+        if (rows.length < 2) { window.realChainData = data; return 0; }
+        const header = rows[0].split(',').map(h => h.trim().toLowerCase().replace(/[^a-z0-9]/g, ''));
+        const col = (...names) => header.findIndex(h => names.some(n => h === n || h.includes(n)));
+        const iDate = col('date', 'datetime', 'timestamp', 'tradedate', 'tradedt');
+        const iExpiry = col('expiry', 'expirydt', 'expiration', 'expirydate');
+        const iSpot = col('spot', 'underlying', 'spotprice', 'nifty', 'indexclose', 'ltp');
+        const iCeIv = col('ceiv', 'calliv', 'callimpliedvol', 'ceimpliedvol');
+        const iPeIv = col('peiv', 'putiv', 'putimpliedvol', 'peimpliedvol');
+        const fallbackEl = $('#btFallbackIv');
+        const fallbackIv = fallbackEl && isFinite(parseFloat(fallbackEl.value)) ? parseFloat(fallbackEl.value) / 100 : 0.14;
+        let added = 0;
+        for (let r = 1; r < rows.length; r++) {
+          const parts = rows[r].split(',');
+          const cell = (idx) => (idx >= 0 && idx < parts.length) ? parts[idx].trim() : '';
+          const dateStr = csvParseDate(cell(iDate));
+          const expKey = csvParseDate(cell(iExpiry)) || dateStr;
+          if (!expKey) continue;
+          const spot = parseFloat(cell(iSpot));
+          if (!isFinite(spot) || spot <= 0) continue;
+          const ceIv = parseFloat(cell(iCeIv));
+          const peIv = parseFloat(cell(iPeIv));
+          const iv = isFinite(ceIv) && ceIv > 0 ? ceIv / 100 : (isFinite(peIv) && peIv > 0 ? peIv / 100 : fallbackIv);
+          // Keep the latest trade-date snapshot for each expiry key
+          if (!data[expKey] || (dateStr && dateStr > (data[expKey].asOf || ''))) {
+            data[expKey] = { spot, iv, asOf: dateStr || expKey };
+            if (!data[expKey]._counted) { added++; data[expKey]._counted = true; }
+          }
+        }
+        Object.keys(data).forEach(k => delete data[k]._counted);
+        window.realChainData = data;
+        return added;
+      }
+      function loadHistoricalCsv(file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const text = String(e.target.result || '');
+          const added = parseCsvToChains(text);
+          const keys = window.realChainData ? Object.keys(window.realChainData).sort() : [];
+          const range = keys.length ? ` (${keys[0]} → ${keys[keys.length - 1]})` : '';
+          $('#btHistoricalStatus').textContent = `Loaded ${added} expiry snapshots${range}. Running backtest…`;
+          toast(`Imported ${added} historical expiry snapshots.`);
+          runBacktest();
+        };
+        reader.readAsText(file);
+      }
+      $('#btImportHistoricalBtn').addEventListener('click', () => {
+        const input = $('#btHistoricalCsv');
+        if (input && input.files && input.files[0]) { loadHistoricalCsv(input.files[0]); input.value = ''; }
+        else { $('#btHistoricalStatus').textContent = 'No file selected. Pick a historical option-chain CSV first.'; }
       });
 
       // ── Options Simulator dashboard wiring ──
