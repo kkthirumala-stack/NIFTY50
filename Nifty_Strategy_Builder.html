@@ -1295,11 +1295,20 @@
               <label class="field tight">
                 <span>Backtest Period</span>
                 <select id="btPeriod" style="min-width:160px;">
-                  <option value="1y">Last 1 Year (~52 expiries)</option>
+                  <option value="custom">Custom (use dates)</option>
+                  <option value="1y" selected>Last 1 Year (~52 expiries)</option>
                   <option value="2y">Last 2 Years (~104 expiries)</option>
                   <option value="3y">Last 3 Years (~156 expiries)</option>
                   <option value="5y">Last 5 Years (~260 expiries)</option>
                 </select>
+              </label>
+              <label class="field tight">
+                <span>From Date</span>
+                <input type="date" id="btStartDate">
+              </label>
+              <label class="field tight">
+                <span>To Date</span>
+                <input type="date" id="btEndDate">
               </label>
               <label class="field tight">
                 <span>Speed Mode</span>
@@ -7235,7 +7244,7 @@ function loadPaperTrades() {
         exportBtn.disabled = true;
 
         // Simulated historical expiries (weekly Thursdays pre-Nov 2024, Tuesdays post)
-        const allExpiries = generateHistoricalExpiries(period);
+        const allExpiries = getBacktestExpiries();
         
         // Apply speed mode sampling
         const speedMode = $('#btSpeedMode').value;
@@ -7589,7 +7598,7 @@ function finishBacktest() {
         }
 
         // Store for export
-        window.lastBacktestResults = { allResults, allTrades, params: { period, entryDte: uiEntryDte, exitDte: uiExitDte, brokerage, slippage, lotSize } };
+        window.lastBacktestResults = { allResults, allTrades, params: { period, entryDte: uiEntryDte, exitDte: uiExitDte, brokerage, slippage, lotSize, expiries: allExpiries } };
         populateBacktestPayoff();
 
         // Generate Detailed Trade Report
@@ -8023,6 +8032,43 @@ function finishBacktest() {
           d.setMonth(d.getMonth() + 1);
         }
         return expiries;
+      }
+
+      // Monthly expiries between two explicit dates (inclusive), capped at today.
+      function generateExpiriesInRange(startStr, endStr) {
+        const start = new Date(startStr);
+        const end = new Date(endStr);
+        const expiries = [];
+        if (isNaN(start.getTime()) || isNaN(end.getTime()) || start >= end) return expiries;
+        const today = new Date();
+        const hardEnd = end < today ? end : today;
+        let d = new Date(start.getFullYear(), start.getMonth(), 1);
+        while (d <= hardEnd) {
+          const dayOfWeek = d.getDay();
+          const targetDay = d < new Date('2024-11-01') ? 4 : 2; // Thu pre-Nov-2024, Tue after
+          let daysUntil = (targetDay - dayOfWeek + 7) % 7;
+          if (daysUntil === 0) daysUntil = 7;
+          const expiry = new Date(d);
+          expiry.setDate(expiry.getDate() + daysUntil);
+          if (expiry >= start && expiry <= hardEnd) expiries.push(formatExpiryDate(expiry));
+          d.setMonth(d.getMonth() + 1);
+        }
+        return expiries;
+      }
+
+      // Resolve the backtest window from the explicit From/To dates when valid,
+      // otherwise fall back to the Backtest Period preset.
+      function getBacktestExpiries() {
+        const sEl = $('#btStartDate');
+        const eEl = $('#btEndDate');
+        if (sEl && eEl && sEl.value && eEl.value) {
+          const s = new Date(sEl.value), e = new Date(eEl.value);
+          if (!isNaN(s.getTime()) && !isNaN(e.getTime()) && s < e) {
+            const list = generateExpiriesInRange(sEl.value, eEl.value);
+            if (list.length) return list;
+          }
+        }
+        return generateHistoricalExpiries($('#btPeriod') ? $('#btPeriod').value : '5y');
       }
 
       function generateSimulatedExpiries() {
@@ -8740,7 +8786,7 @@ function finishBacktest() {
         }
         const data = window.lastBacktestResults;
         runWalkForwardAnalysis(data.allResults, data.allTrades, 
-          generateHistoricalExpiries(data.params.period),
+          (data.params.expiries || getBacktestExpiries()),
           [], data.params);
         $('#btWfBox').style.display = 'block';
         toast('Walk-forward analysis complete. See chart below.');
@@ -8752,7 +8798,7 @@ function finishBacktest() {
         const brokerage = Number($('#btBrokerage').value);
         const slippage = Number($('#btSlippage').value);
         const lotSize = Number($('#btLotSize').value);
-        const expiries = generateHistoricalExpiries(period);
+        const expiries = getBacktestExpiries();
         
         // Get filtered strategies
         const testStrategies = [
@@ -13239,17 +13285,33 @@ function finishBacktest() {
   window.initBtDates = function initDates() {
     var today = new Date();
     var start = new Date(today);
-    start.setDate(start.getDate() - 90);
+    start.setFullYear(start.getFullYear() - 1);
     var fmt = function(d) { return d.toISOString().slice(0,10); };
     var s = document.getElementById('btStartDate');
     var e = document.getElementById('btEndDate');
     if (s && !s.value) s.value = fmt(start);
     if (e && !e.value) e.value = fmt(today);
-    // Auto-populate spot from live state
-    var spotEl = document.getElementById('btSpot');
-    if (spotEl && typeof state !== 'undefined' && state.spot && state.spot > 0) {
-      spotEl.value = Math.round(state.spot / 50) * 50;
+    // Keep the period preset and the From/To dates in sync
+    var periodSel = document.getElementById('btPeriod');
+    if (periodSel && !periodSel.__dateSync) {
+      periodSel.addEventListener('change', function() {
+        var v = periodSel.value;
+        if (v === 'custom') return;
+        var yrs = ({ '1y': 1, '2y': 2, '3y': 3, '5y': 5 })[v] || 1;
+        var to = new Date(); var from = new Date(); from.setFullYear(from.getFullYear() - yrs);
+        if (s) s.value = fmt(from);
+        if (e) e.value = fmt(to);
+      });
+      periodSel.__dateSync = true;
     }
+    [s, e].forEach(function(el) {
+      if (el && !el.__dateMark) {
+        el.addEventListener('change', function() {
+          if (periodSel) periodSel.value = 'custom';
+        });
+        el.__dateMark = true;
+      }
+    });
     // Auto-populate lot size from #lotSize input
     var lotEl = document.getElementById('btLotSize');
     var uiLot = document.getElementById('lotSize');
