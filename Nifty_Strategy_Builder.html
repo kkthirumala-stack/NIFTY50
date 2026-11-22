@@ -2498,6 +2498,34 @@
             <strong>Simulation Log:</strong>
             <div id="simLog" style="max-height:120px; overflow-y:auto; background:#f5f7f9; border:1px solid var(--border); border-radius:6px; padding:8px; font-family:monospace; font-size:10px;">Ready to simulate...</div>
           </div>
+
+          <!-- Backdated Payoff Simulator -->
+          <div style="margin-top:20px; padding-top:14px; border-top:1px dashed var(--border);">
+            <h4 style="margin:0 0 6px; font-size:13px;">Backdated Payoff Simulator</h4>
+            <p class="muted" style="font-size:11px; margin:0 0 10px;">Pick a past date to reconstruct that day's chain (Black-Scholes with a deterministic seed), load any strategy, and see the payoff graph plus a simulated P&amp;L path to expiry.</p>
+            <div class="rule-grid">
+              <label class="field tight"><span>Entry Date</span><input type="date" id="bdDate"></label>
+              <label class="field tight"><span>Spot on Date</span><input type="number" id="bdSpot" min="1000" step="50" placeholder="auto (seeded)"></label>
+              <label class="field tight"><span>IV %</span><input type="number" id="bdIv" min="1" max="200" step="0.5" value="15"></label>
+              <label class="field tight"><span>DTE</span><input type="number" id="bdDte" min="1" max="120" step="1" value="30"></label>
+              <label class="field tight"><span>Strategy</span><select id="bdStrategy" style="min-width:220px;"></select></label>
+              <label class="field tight"><span>Seed</span><input type="number" id="bdSeed" step="1" placeholder="auto from date"></label>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0;">
+              <button class="btn primary" id="bdRunBtn" type="button">Simulate Backdated Payoff</button>
+            </div>
+            <div id="bdMeta" style="font-size:11px; color:var(--muted); margin-bottom:8px;">--</div>
+            <div style="position:relative; height:300px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
+              <canvas id="bdPayoffChart"></canvas>
+            </div>
+            <div style="display:flex; gap:12px; flex-wrap:wrap; font-size:10px; color:var(--muted); margin:6px 0 12px;">
+              <span>Solid = Expiry P&amp;L</span><span>Dashed = T+0 mark-to-market</span><span>&#9679; breakeven</span><span>| spot</span>
+            </div>
+            <div style="position:relative; height:220px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
+              <canvas id="bdEquityChart"></canvas>
+            </div>
+            <div id="bdStats" style="display:flex; gap:14px; flex-wrap:wrap; font-size:11px; margin-top:8px;">--</div>
+          </div>
         </div>
       </details>
 
@@ -12684,6 +12712,179 @@ function finishBacktest() {
         $('#simPayoffMaxProfit').textContent = '--';
         $('#simPayoffMaxLoss').textContent = '--';
       });
+
+      // ── Backdated Payoff Simulator ──
+      // Reconstructs a past date's chain via Black-Scholes (deterministic seed),
+      // then draws the expiry / T+0 payoff curves plus a simulated MTM path.
+      (function initBackdatedSimulator() {
+        const dateEl = $('#bdDate');
+        const runBtn = $('#bdRunBtn');
+        if (!dateEl || !runBtn) return;
+
+        const d0 = new Date();
+        d0.setDate(d0.getDate() - 45);
+        dateEl.value = d0.toISOString().slice(0, 10);
+
+        const stratEl = $('#bdStrategy');
+        if (stratEl) {
+          stratEl.innerHTML = templates
+            .filter((t) => Array.isArray(t.legs) && t.legs.length)
+            .map((t) => `<option value="${t.name}">${t.name}</option>`)
+            .join('');
+        }
+
+        const hashSeed = (str) => {
+          let h = 2166136261 >>> 0;
+          for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+          return h >>> 0;
+        };
+        const mulberry32 = (a) => () => {
+          a |= 0; a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        const gauss = (rnd) => {
+          let u = 0, v = 0;
+          while (!u) u = rnd();
+          while (!v) v = rnd();
+          return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+        };
+        const round50 = (x) => Math.max(50, Math.round(x / 50) * 50);
+
+        function drawSeries(canvas, xVals, series, opts) {
+          if (!canvas) return;
+          const rect = canvas.parentElement.getBoundingClientRect();
+          const w = Math.max(320, Math.round(rect.width) || 0);
+          const h = Math.max(160, Math.round(rect.height) || 0);
+          canvas.width = w * 2; canvas.height = h * 2;
+          const ctx = canvas.getContext('2d');
+          ctx.setTransform(2, 0, 0, 2, 0, 0);
+          ctx.clearRect(0, 0, w, h);
+          const padL = 54, padR = 12, padT = 14, padB = 24;
+          const pw = w - padL - padR, ph = h - padT - padB;
+          const all = series.reduce((acc, s) => acc.concat(s.data), []);
+          let minY = Math.min.apply(null, all), maxY = Math.max.apply(null, all);
+          if (opts && opts.zero) { minY = Math.min(minY, 0); maxY = Math.max(maxY, 0); }
+          if (!isFinite(minY) || !isFinite(maxY)) { minY = -1; maxY = 1; }
+          if (minY === maxY) { minY -= 1; maxY += 1; }
+          const xMin = Math.min.apply(null, xVals), xMax = Math.max.apply(null, xVals);
+          const xOf = (x) => padL + ((x - xMin) / (xMax - xMin || 1)) * pw;
+          const yOf = (y) => padT + ph - ((y - minY) / (maxY - minY || 1)) * ph;
+          ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1; ctx.beginPath();
+          ctx.moveTo(padL, yOf(0)); ctx.lineTo(padL + pw, yOf(0)); ctx.stroke();
+          ctx.fillStyle = '#64748b'; ctx.font = '10px monospace';
+          ctx.fillText(formatMoney(maxY), 3, padT + 8);
+          ctx.fillText(formatMoney(minY), 3, padT + ph);
+          ctx.fillText('0', 3, yOf(0) + 3);
+          series.forEach((s) => {
+            ctx.strokeStyle = s.color; ctx.lineWidth = s.width || 2;
+            ctx.setLineDash(s.dash || []);
+            ctx.beginPath();
+            s.data.forEach((y, i) => { const px = xOf(xVals[i]), py = yOf(y); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+            ctx.stroke(); ctx.setLineDash([]);
+          });
+          ((opts && opts.markers) || []).forEach((m) => {
+            const px = xOf(m.x);
+            if (m.type === 'be') {
+              ctx.fillStyle = m.color || '#111827'; ctx.beginPath(); ctx.arc(px, yOf(0), 3.5, 0, Math.PI * 2); ctx.fill();
+            } else {
+              ctx.strokeStyle = m.color || '#ef4444'; ctx.setLineDash([4, 3]);
+              ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke(); ctx.setLineDash([]);
+            }
+          });
+        }
+
+        function run() {
+          const dateStr = dateEl.value || new Date().toISOString().slice(0, 10);
+          const dte = Math.max(1, Number($('#bdDte').value) || 30);
+          const iv = Math.max(1, Number($('#bdIv').value) || 15) / 100;
+          const lot = Math.max(1, Number($('#lotSize') && $('#lotSize').value) || 65);
+          const seedInput = $('#bdSeed') ? $('#bdSeed').value : '';
+          const seed = seedInput ? Number(seedInput) : hashSeed(dateStr + '|' + (stratEl ? stratEl.value : ''));
+          const spotInput = Number($('#bdSpot').value);
+          const spot = spotInput > 0 ? spotInput : 22000 + (hashSeed(dateStr) % 6000);
+          const atm = round50(spot);
+          const years = dte / 365.25;
+          const tpl = templates.find((t) => t.name === (stratEl ? stratEl.value : '')) || templates[0];
+
+          const legs = (tpl.legs || []).map((l) => {
+            const action = l[0], type = l[1], off = Number(l[2]), qty = Number(l[3]) || 1;
+            const strike = round50(atm + off);
+            const entry = optionModelPrice(type, spot, strike, years, iv);
+            return { action, type, strike, qty, entryPrice: entry == null ? 0 : entry };
+          });
+          if (!legs.length) { toast('Selected strategy has no legs.'); return; }
+
+          const span = Math.max(800, spot * 0.16);
+          const xs = [], expiry = [], t0 = [];
+          for (let i = 0; i <= 120; i++) {
+            const s = (spot - span) + (i / 120) * (span * 2);
+            xs.push(s);
+            expiry.push(legs.reduce((sum, l) => {
+              const intrinsic = l.type === 'CE' ? Math.max(0, s - l.strike) : Math.max(0, l.strike - s);
+              const diff = l.action === 'BUY' ? intrinsic - l.entryPrice : l.entryPrice - intrinsic;
+              return sum + diff * l.qty * lot;
+            }, 0));
+            t0.push(legs.reduce((sum, l) => {
+              const val = optionModelPrice(l.type, s, l.strike, years, iv);
+              if (val == null) return sum;
+              const diff = l.action === 'BUY' ? val - l.entryPrice : l.entryPrice - val;
+              return sum + diff * l.qty * lot;
+            }, 0));
+          }
+          const stats = computePayoffStats({ legs, lotSize: lot, spot, years, vol: iv });
+          const bes = stats.breakevens || [];
+
+          drawSeries($('#bdPayoffChart'), xs, [
+            { color: '#0f8271', data: expiry, width: 2.4 },
+            { color: '#1f6fb2', data: t0, width: 1.6, dash: [5, 4] }
+          ], { zero: true, markers: [{ type: 'spot', x: spot, color: '#ef4444' }].concat(bes.map((b) => ({ type: 'be', x: b }))) });
+
+          const rnd = mulberry32(seed >>> 0);
+          const dt = 1 / 365.25;
+          let sWalk = spot;
+          const path = [spot];
+          for (let i = 1; i <= dte; i++) {
+            sWalk = sWalk * Math.exp(-0.5 * iv * iv * dt + iv * Math.sqrt(dt) * gauss(rnd));
+            path.push(sWalk);
+          }
+          const days = path.map((_, i) => i);
+          const eq = path.map((sp, i) => {
+            const rem = Math.max(1 / 365.25, (dte - i) / 365.25);
+            return legs.reduce((sum, l) => {
+              const val = optionModelPrice(l.type, sp, l.strike, rem, iv);
+              if (val == null) return sum;
+              const diff = l.action === 'BUY' ? val - l.entryPrice : l.entryPrice - val;
+              return sum + diff * l.qty * lot;
+            }, 0);
+          });
+          drawSeries($('#bdEquityChart'), days, [{ color: '#7c3aed', data: eq, width: 2 }], { zero: true });
+
+          const netPremium = legs.reduce((sum, l) => sum + (l.action === 'SELL' ? 1 : -1) * l.entryPrice * l.qty * lot, 0);
+          const exp = new Date(dateStr); exp.setDate(exp.getDate() + dte);
+          const finalPnl = eq[eq.length - 1];
+          const minEq = Math.min.apply(null, eq), maxEq = Math.max.apply(null, eq);
+          const meta = $('#bdMeta');
+          if (meta) meta.innerHTML = `<strong>${tpl.name}</strong> · Entry ${dateStr} · Expiry ${exp.toISOString().slice(0, 10)} · Spot ${Math.round(spot).toLocaleString('en-IN')} · ATM ${atm} · IV ${(iv * 100).toFixed(1)}% · DTE ${dte} · Lot ${lot}`;
+          const st = $('#bdStats');
+          if (st) {
+            st.innerHTML = [
+              ['Net Premium', formatMoney(netPremium)],
+              ['Max Profit', stats.maxProfit === null || stats.maxProfit === undefined ? '--' : formatMoney(stats.maxProfit)],
+              ['Max Loss', stats.maxLoss === null || stats.maxLoss === undefined ? '--' : formatMoney(stats.maxLoss)],
+              ['Breakeven', bes.length ? bes.map((b) => b.toFixed(1)).join(', ') : '--'],
+              ['POP', stats.pop !== null && stats.pop !== undefined ? stats.pop.toFixed(1) + '%' : '--'],
+              ['Path Final P&L', formatMoney(finalPnl)],
+              ['Path Min', formatMoney(minEq)],
+              ['Path Max', formatMoney(maxEq)]
+            ].map((kv) => `<span><span class="muted">${kv[0]}:</span> <strong>${kv[1]}</strong></span>`).join('');
+          }
+        }
+
+        runBtn.addEventListener('click', run);
+        setTimeout(run, 500);
+      })();
 
       // ── Simulator P&L Over Time Chart ──
       function renderSimPnLChart() {
