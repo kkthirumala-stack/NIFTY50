@@ -6881,7 +6881,8 @@ function loadPaperTrades() {
           { name: 'Short Straddle', legs: [['SELL','CE',0,1],['SELL','PE',0,1]], type: 'sell' },
           { name: 'Calendar Spread', legs: [['SELL','CE',0,1],['BUY','CE',100,1]], type: 'sell' }
         ];
-        
+        getExtraTemplateStrategies(testStrategies).forEach((s) => testStrategies.push(s));
+
         let strat = testStrategies.find(s => s.name === strategyName);
         let isTemplate = false;
         if (!strat && typeof templates !== 'undefined') {
@@ -7252,7 +7253,8 @@ function loadPaperTrades() {
           { name: 'Short Straddle', legs: [['SELL','CE',0,1],['SELL','PE',0,1]], type: 'sell' },
           { name: 'Calendar Spread', legs: [['SELL','CE',0,1],['BUY','CE',100,1]], type: 'sell' }
         ];
-        
+        getExtraTemplateStrategies(testStrategies).forEach((s) => testStrategies.push(s));
+
         // Apply strategy filter
         const filter = $('#btStrategyFilter').value;
         let filteredStrategies = testStrategies;
@@ -7509,7 +7511,7 @@ function finishBacktest() {
         tradeLog.style.display = 'block';
         exportBtn.disabled = false;
         progressWrap.style.display = 'none';
-        statusEl.textContent = `Backtest complete: ${expiries.length} expiries × ${testStrategies.length} strategies = ${allTrades.length} simulated trades.`;
+        statusEl.textContent = `Backtest complete: ${expiries.length} expiries × ${filteredStrategies.length} strategies = ${allTrades.length} simulated trades.`;
         statusEl.className = 'status-line';
 
         // Initial render of sorted/filtered results (now that chart containers are visible)
@@ -8506,7 +8508,18 @@ function finishBacktest() {
       $('#runBacktestBtn').addEventListener('click', runBacktest);
 
       // ── Individual Strategy Selector ──
-      const allStrategyNames = [
+      // Every builder template is testable: the curated backtest definitions are
+      // merged with any template not already covered, so the selector lists ALL
+      // strategies (not just the original curated subset).
+      function getExtraTemplateStrategies(existing) {
+        const have = new Set((existing || []).map((s) => s.name));
+        return templates
+          .filter((t) => Array.isArray(t.legs) && t.legs.length && !have.has(t.name))
+          .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group }));
+      }
+
+      const allStrategyNames = [...new Set([
+        // Curated backtest definitions (may include strategies not in the builder grid)
         'Short Strangle ±300', 'Short Strangle ±200', 'Iron Condor 200/400', 'ATM Iron Fly 300pt',
         'Iron Fly + Ratio Adj', 'Jade Lizard', 'Reverse Jade Lizard', 'Batman Strategy',
         '2-SD Iron Condor', 'Put BWB', 'Call BWB', 'Super Strangle', 'Overnight Iron Fly',
@@ -8520,8 +8533,10 @@ function finishBacktest() {
         'Asymmetric Bullish Ratio Shield 5-Leg', 'Deep Wide Jade Lizard 3-Leg',
         '2.5-SD Deca-Condor 8-Leg', 'Mega Range All-In-One 24-Leg', 'Short Put',
         'Covered Call', 'Protective Put', 'Long Call Butterfly', 'Long Put Butterfly',
-        'Short Straddle', 'Calendar Spread'
-      ];
+        'Short Straddle', 'Calendar Spread',
+        // Every builder template with defined legs
+        ...templates.filter((t) => Array.isArray(t.legs) && t.legs.length).map((t) => t.name)
+      ])];
 
       const customStrategySelect = $('#btCustomStrategy');
       const customStrategyLabel = $('#btCustomStrategyLabel');
@@ -8613,7 +8628,8 @@ function finishBacktest() {
           { name: 'Short Straddle', legs: [['SELL','CE',0,1],['SELL','PE',0,1]], type: 'sell' },
           { name: 'Calendar Spread', legs: [['SELL','CE',0,1],['BUY','CE',100,1]], type: 'sell' }
         ];
-        
+        getExtraTemplateStrategies(testStrategies).forEach((s) => testStrategies.push(s));
+
         // Apply same filter
         let filteredStrategies = testStrategies;
         if (filter === 'lowprofit') {
