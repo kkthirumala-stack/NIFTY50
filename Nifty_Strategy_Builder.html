@@ -9017,7 +9017,11 @@ function finishBacktest() {
       (function initHistoricalCache() {
         try {
           const saved = localStorage.getItem(STORAGE_KEY);
-          if (saved) {
+          const savedTs = localStorage.getItem(STORAGE_KEY + '_ts');
+          const now = Date.now();
+          const dataExists = saved && typeof saved === 'object' && Object.keys(JSON.parse(saved) || {}).length > 0;
+          const isFresh = !savedTs || (now - Number(savedTs)) < 24 * 60 * 60 * 1000; // fresh if <24h
+          if (dataExists && isFresh) {
             const obj = JSON.parse(saved);
             if (obj && typeof obj === 'object' && Object.keys(obj).length > 0) {
               window.realChainData = obj;
@@ -9025,6 +9029,11 @@ function finishBacktest() {
               const range = keys.length ? ` (${keys[0]} → ${keys[keys.length - 1]})` : '';
               $('#btHistoricalStatus').textContent = `Auto-loaded ${keys.length} expiry snapshots from localStorage${range}.`;
             }
+          }
+          // If no saved data or data is stale, trigger automatic fetch from the local bridge
+          if (!dataExists || !isFresh) {
+            // Defer auto-fetch so saved-data UI renders first
+            setTimeout(autoFetchAndSave2025_2026, 2000);
           }
         } catch (_) { }
       })();
@@ -9050,6 +9059,7 @@ function finishBacktest() {
       function saveHistoricalToStorage() {
         if (window.realChainData && Object.keys(window.realChainData).length) {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(window.realChainData));
+          try { localStorage.setItem(STORAGE_KEY + '_ts', String(Date.now())); } catch (_) { }
         }
       }
 
