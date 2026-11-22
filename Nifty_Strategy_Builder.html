@@ -854,7 +854,7 @@
           <span class="muted" id="templateCount"></span>
         </div>
 <div class="direction-filters" id="directionFilters" role="group" aria-label="Filter strategies">
-          <button class="dir-btn" type="button" data-dir="High-POP" aria-pressed="true" style="color:var(--violet); font-weight:800;">Multi-Leg Wide ≥90% POP <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="High-POP" aria-pressed="false" style="color:var(--violet); font-weight:800;">Multi-Leg Wide ≥90% POP <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Multi-Leg" aria-pressed="false" style="color:var(--amber); font-weight:800;">Multi-Leg (6–12L) <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Fortress" aria-pressed="false" style="color:#0f8271; font-weight:800;">10–12L Fortress <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Zero-Risk" aria-pressed="false" style="color:#a8690b; font-weight:800;">Zero-Risk Wings <span class="count"></span></button>
@@ -865,7 +865,7 @@
           <button class="dir-btn" type="button" data-dir="Bullish" aria-pressed="false">Bullish <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Bearish" aria-pressed="false">Bearish <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Reverse Strategies" aria-pressed="false">Reverse <span class="count"></span></button>
-          <button class="dir-btn" type="button" data-dir="All" aria-pressed="false">All Strategies <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="All" aria-pressed="true" style="color:var(--teal); font-weight:800;">All Strategies <span class="count"></span></button>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:12px; align-items:center;">
           <label style="display:flex; align-items:center; gap:6px;">
@@ -897,6 +897,10 @@
               <option value="highroc">ROC &gt; 10%</option>
               <option value="research">Research-Backed Only</option>
             </select>
+          </label>
+          <label style="display:flex; align-items:center; gap:6px;">
+            <span style="color:var(--muted);">Name filter:</span>
+            <input id="stratNameFilter" type="text" placeholder="Filter by strategy name..." style="padding:3px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:170px;">
           </label>
           <span id="stratSortHint" style="color:var(--muted); margin-left:auto;">Click strategy card to load</span>
         </div>
@@ -2813,7 +2817,8 @@
         expiry: '',
         strike: null,
         legs: [],
-        activeFilter: 'High-POP',
+        activeFilter: 'All',
+        stratNameFilter: '',
         refreshTimer: null,
         activeTemplateName: null,
         chartPanOffset: 0,
@@ -5711,6 +5716,10 @@
         else if (filterBy === 'theta') filtered = filtered.filter(t => t.name.includes('Theta') || t.name.includes('Harvester') || t.name.includes('Overnight') || t.name.includes('Fly'));
         else if (filterBy === 'research') filtered = filtered.filter(t => t.research || t.note?.includes('2024') || t.note?.includes('2025') || t.note?.includes('2026'));
 
+        // Name filter (one tree — narrow the whole list by strategy name)
+        const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
+        if (nameFilter) filtered = filtered.filter((t) => t.name.toLowerCase().includes(nameFilter));
+
         // Sort
         filtered.sort((a, b) => {
           switch (sortBy) {
@@ -5746,6 +5755,7 @@
           else cnt = templates.filter((t) => t.group === dir).length;
           const countSpan = btn.querySelector('.count');
           if (countSpan) countSpan.textContent = `(${cnt})`;
+          btn.setAttribute('aria-pressed', dir === filter ? 'true' : 'false');
         });
 
         // Partition into Best vs Other. On top of the strict qualifiers, always
@@ -5777,6 +5787,9 @@
               ${t.margin ? `<span>💼 ${t.margin}L</span>` : ''}
               ${t.legs ? `<span>🔗 ${t.legs.length} legs</span>` : ''}
               ${t.isHighPop ? `<span style="color:#6b4fbb; font-weight:700;">⭐ High-POP</span>` : ''}
+            </div>
+            <div style="margin-top:8px;">
+              <button type="button" class="btn small ghost" style="font-size:10px; padding:2px 8px;" onclick="event.stopPropagation(); backtestStrategy('${t.name.replace(/'/g, "\\'")}')" title="Load this strategy into the backtest panel and run it">🧪 Backtest</button>
             </div>
           </div>`;
         };
@@ -6259,6 +6272,10 @@
       // Strategy Sort/Filter Controls
       $('#stratSortBy')?.addEventListener('change', renderStrategies);
       $('#stratFilterBy')?.addEventListener('change', renderStrategies);
+      $('#stratNameFilter')?.addEventListener('input', (e) => {
+        state.stratNameFilter = e.target.value;
+        renderStrategies();
+      });
 
       // Template Selection
       $('#templateGrid').addEventListener('click', (e) => {
@@ -6714,6 +6731,36 @@ function loadPaperTrades() {
         renderAll();
         
         toast(`Loaded "${strategyName}" into builder. Click "Re-estimate Prices" to get current premiums.`);
+      };
+
+      // Load a sidebar strategy INTO the backtest panel and run it immediately.
+      // Used by the "Backtest" button on every strategy card so any strategy can
+      // be tested without first opening the backtest dropdown manually.
+      function backtestStrategy(strategyName) {
+        if (!strategyName) return;
+        const filterSel = document.getElementById('btStrategyFilter');
+        const customSel = document.getElementById('btCustomStrategy');
+        const customLabel = document.getElementById('btCustomStrategyLabel');
+        if (!filterSel || !customSel) {
+          toast('Backtest panel not found.');
+          return;
+        }
+        // Ensure the strategy exists as an option (the curated dropdown is a
+        // subset; getExtraTemplateStrategies() makes every template testable).
+        if (![...customSel.options].some((o) => o.value === strategyName)) {
+          const o = document.createElement('option');
+          o.value = strategyName;
+          o.textContent = strategyName;
+          customSel.appendChild(o);
+        }
+        customSel.value = strategyName;
+        filterSel.value = 'custom';
+        if (customLabel) customLabel.style.display = 'flex';
+        // Open the backtest section, then run the single-strategy backtest.
+        if (typeof window.switchTab === 'function') window.switchTab('section-backtest');
+        const runBtn = document.getElementById('runBacktestBtn');
+        if (runBtn) runBtn.click();
+        toast(`Backtesting "${strategyName}"...`);
       };
       
       $('#startPaperBtn').addEventListener('click', () => {
@@ -12934,6 +12981,7 @@ function finishBacktest() {
       // Inline handlers run in global scope, so IIFE-scoped functions must be
       // bridged onto window or they throw ReferenceError when clicked.
       window.loadTemplate = loadTemplate;
+      window.backtestStrategy = backtestStrategy;
       window.showAISuggestion = showAISuggestion;
       window.applyAISuggestion = applyAISuggestion;
       window.closePaperTrade = closePaperTrade;
