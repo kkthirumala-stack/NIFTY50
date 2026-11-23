@@ -204,6 +204,58 @@ const server = http.createServer(async (request, response) => {
     return;
   }
 
+  // Server-side fetch proxy: bypasses CORS & lets us add NSE headers
+  // GET /api/proxy?url=<encoded_url>
+  if (url.pathname === '/api/proxy') {
+    const target = url.searchParams.get('url');
+    if (!target) {
+      sendJson(response, 400, { error: 'Missing required query param: url' });
+      return;
+    }
+    let targetUrl;
+    try {
+      targetUrl = new URL(target);
+    } catch {
+      sendJson(response, 400, { error: 'Invalid url parameter' });
+      return;
+    }
+    // Safety: only allow https (and http for local dev)
+    if (!['http:', 'https:'].includes(targetUrl.protocol)) {
+      sendJson(response, 400, { error: 'Only http/https URLs allowed' });
+      return;
+    }
+    try {
+      const res = await fetch(targetUrl, {
+        headers: {
+          'User-Agent': USER_AGENT,
+          'Accept': 'text/csv,application/csv,application/zip,application/octet-stream,*/*',
+          'Accept-Language': 'en-US,en;q=0.9',
+          'Referer': 'https://www.nseindia.com/',
+          'Cache-Control': 'no-cache'
+        },
+        cache: 'no-store'
+      });
+      if (!res.ok) {
+        sendJson(response, 502, { error: `Upstream ${res.status} ${res.statusText}` });
+        return;
+      }
+      const ct = res.headers.get('content-type') || '';
+      const isBinary = ct.includes('zip') || ct.includes('octet-stream') || targetUrl.pathname.endsWith('.zip');
+      if (isBinary) {
+        const arrayBuffer = await res.arrayBuffer();
+        const base64 = Buffer.from(arrayBuffer).toString('base64');
+        sendJson(response, 200, { base64, contentType: ct, filename: targetUrl.pathname.split('/').pop() });
+      } else {
+        const text = await res.text();
+        sendJson(response, 200, { text, contentType: ct });
+      }
+    } catch (err) {
+      console.error('Proxy fetch failed:', err);
+      sendJson(response, 502, { error: err.message || 'Proxy fetch failed' });
+    }
+    return;
+  }
+
   if (url.pathname === '/' || url.pathname === '/Nifty_Strategy_Builder.html') {
     await serveHtmlFile(response, APP_PATH, 'Could not load Nifty_Strategy_Builder.html.');
     return;

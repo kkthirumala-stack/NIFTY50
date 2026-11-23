@@ -9149,29 +9149,27 @@ function finishBacktest() {
         presetSel.addEventListener('change', () => { if (presetSel.value) urlIn.value = presetSel.value; });
       }
 
-      // Download & parse with CORS handling
+      // Download & parse via bridge proxy (server-side fetch, no CORS)
       async function downloadAndParseCsv() {
         const url = (urlIn && urlIn.value || '').trim();
         const status = $('#btHistoricalStatus');
         const btn = $('#btDownloadCsvBtn');
         if (!url) { status.textContent = 'Enter a CSV/ZIP URL first.'; return; }
         if (btn) btn.disabled = true;
-        status.textContent = 'Downloading…';
+        status.textContent = 'Downloading via bridge…';
         try {
-          // Try direct fetch first (works if server allows CORS or via local bridge proxy)
-          let res = await fetch(url, { cache: 'no-store', mode: 'cors' });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          const ct = res.headers.get('content-type') || '';
+          const bridgeUrl = 'http://127.0.0.1:8765/api/proxy?url=' + encodeURIComponent(url);
+          const res = await fetch(bridgeUrl, { cache: 'no-store' });
+          if (!res.ok) throw new Error('Bridge ' + res.status);
+          const j = await res.json();
           let text;
-          if (ct.includes('zip') || url.endsWith('.zip')) {
-            // ZIP: read as arrayBuffer, use JSZip if available, else fall back
-            const ab = await res.arrayBuffer();
-            // Fallback: simple ZIP without JSZip (can't parse here, tell user)
-            status.textContent = 'ZIP download OK — please extract & use "Import Historical" on the CSV file. JSZip not bundled.';
+          if (j.base64) {
+            // ZIP: base64 returned — browser can't unzip without JSZip; tell user to extract manually
+            status.textContent = 'ZIP received — extract CSV & use "Import Historical".';
             if (btn) btn.disabled = false;
             return;
           } else {
-            text = await res.text();
+            text = j.text || '';
           }
           const added = parseCsvToChains(text);
           saveHistoricalToStorage();
@@ -9186,9 +9184,8 @@ function finishBacktest() {
           runBacktest();
         } catch (err) {
           console.error('CSV download failed:', err);
-          // CORS failure hint
           const msg = err.name === 'TypeError' && err.message.includes('Failed to fetch')
-            ? 'CORS blocked — run local bridge (port 8765) or use a CORS proxy (e.g. https://corsproxy.io/?' + encodeURIComponent(url) + '). Or download file manually and use "Import Historical".'
+            ? 'Bridge not reachable — start local bridge (node Nifty_Option_Chain_Server.js) on port 8765, or download CSV manually and use "Import Historical".'
             : 'Error: ' + err.message;
           status.textContent = msg;
           toast(msg);
