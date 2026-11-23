@@ -7379,6 +7379,21 @@ function loadPaperTrades() {
           const customName = $('#btCustomStrategy').value;
           if (customName) {
             filteredStrategies = testStrategies.filter(s => s.name === customName);
+            // Fallback: build a single-strategy entry straight from the template list
+            // so any template can be backtested one at a time.
+            if (!filteredStrategies.length) {
+              const tplList = (typeof templates !== 'undefined' && Array.isArray(templates)) ? templates : (window.templates || []);
+              const tpl = tplList.find(t => t.name === customName);
+              if (tpl && Array.isArray(tpl.legs) && tpl.legs.length) {
+                filteredStrategies = [{ name: tpl.name, legs: tpl.legs, type: tpl.type || 'sell', group: tpl.group }];
+              }
+            }
+            if (!filteredStrategies.length) {
+              statusEl.textContent = `Strategy "${customName}" not found in backtest set.`;
+              progressWrap.style.display = 'none';
+              resultsTable.style.display = 'none';
+              return;
+            }
             statusEl.textContent = `Custom backtest: ${customName} — generating scenario data...`;
           } else {
             statusEl.textContent = 'Please select a strategy from the dropdown above.';
@@ -9382,7 +9397,9 @@ function finishBacktest() {
           .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group }));
       }
 
-      const allStrategyNames = [
+      // Curated single-strategy picks (always testable), plus every template strategy
+      // so "one strategy at a time" backtesting can target ALL strategies.
+      const curatedStrategyNames = [
     "Long Range (10-Leg)",
     "Triple-Nested Iron Condor (12-Leg)",
     "Optimized Symmetric 12-Leg (Workbench)",
@@ -9390,6 +9407,10 @@ function finishBacktest() {
     "Multi-Tier Fortress 10-Leg",
     "Mega Range All-In-One 24-Leg",
 ];
+      const templateStrategyNames = templates
+        .filter((t) => Array.isArray(t.legs) && t.legs.length && t.name)
+        .map((t) => t.name);
+      const allStrategyNames = [...new Set([...curatedStrategyNames, ...templateStrategyNames])];
 
       const customStrategySelect = $('#btCustomStrategy');
       const customStrategyLabel = $('#btCustomStrategyLabel');
