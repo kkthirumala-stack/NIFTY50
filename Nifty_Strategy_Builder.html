@@ -73,7 +73,6 @@
     .feature-card.primary:hover { border-color: var(--green); }
     .feature-card.secondary:hover { border-color: var(--violet); }
     .feature-card.tertiary:hover { border-color: var(--amber); }
-    .feature-card .f-icon { font-size: 22px; line-height: 1; }
     .feature-card .f-title { font-size: 12px; font-weight: 700; color: var(--text); line-height: 1.3; }
     .feature-card .f-sub { font-size: 9.5px; color: var(--muted); line-height: 1.4; margin-top: auto; }
 
@@ -359,7 +358,8 @@
     .strategy-list-row:hover { background: var(--panel-alt); }
     .strategy-list-row:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
     .strategy-list-row.selected { background: var(--teal-soft); border-left-color: var(--teal); font-weight: 700; }
-    .strategy-list-row .sl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .strategy-list-row .sl-name { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+    .payoff-empty { padding: 20px; color: var(--muted); background: var(--panel-alt); }
     .strategy-list-row .sl-pop { font-size: 10px; font-weight: 800; color: var(--muted); white-space: nowrap; }
     .strategy-list-row.selected .sl-pop { color: var(--teal-dark); }
     .strategy-list-empty { padding: 14px 12px; font-size: 11.5px; color: var(--muted); text-align: center; }
@@ -845,14 +845,14 @@
       </div>
     </div>
     <nav aria-label="Main navigation">
-      <a href="/" aria-current="page">Strategy builder</a>
+      <a href="Nifty_Strategy_Builder.html" aria-current="page">Strategy builder</a>
       <a href="Nifty_Portfolio.html">Portfolio</a>
     </nav>
     <div class="nav-spacer"></div>
     <div class="chip-row" id="marketStatusChips">
       <span class="chip info" title="NSE Market">📊 NIFTY <span id="mktSpot">--</span></span>
-      <span class="chip offline" id="mktStatusChip" title="Market status">Market Closed</span>
-      <span class="chip info" id="mktTimeChip" title="Server time">⏱ --:--:--</span>
+      <span class="chip offline" id="mktStatusChip" title="Quote source status">Loading</span>
+      <span class="chip info" id="mktTimeChip" title="India Standard Time">⏱ --:--:--</span>
     </div>
     <div class="nav-actions">
       <button class="theme-toggle" id="themeToggle" type="button" title="Toggle dark mode">Theme</button>
@@ -931,42 +931,34 @@
       </div>
       <div class="feature-grid">
         <a href="#payoff" class="feature-card primary" onclick="event.preventDefault(); switchTab('viewPayoff');" title="View strategy payoff graph and Greeks">
-          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Payoff Chart</span>
           <span class="f-sub">Risk-reward profile, Greeks, breakevens</span>
         </a>
         <a href="#backtest" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-backtest');" title="Backtest strategy performance">
-          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Backtester</span>
           <span class="f-sub">37+ strategies, walk-forward, drawdown</span>
         </a>
         <a href="#paper" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('paperTradeDeck');" title="Paper trading deck">
-          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Paper Trading</span>
           <span class="f-sub">Save/load positions, track P&L live</span>
         </a>
         <a href="#skew" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-skew');" title="Volatility skew analysis">
-          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Vol Skew</span>
           <span class="f-sub">IV term structure, skew interpretation</span>
         </a>
         <a href="#surface" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-surface');" title="Volatility surface 3D">
-          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Vol Surface</span>
           <span class="f-sub">Strike × DTE × IV heatmap</span>
         </a>
         <a href="#simulator" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('section-simulator');" title="Options simulator">
-          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Simulator</span>
           <span class="f-sub">45-day trade replay, day-by-day P&L</span>
         </a>
         <a href="#algo" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-algo');" title="Trade finder algorithm">
-          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Trade Finder</span>
           <span class="f-sub">Filter by view, risk bias, POP%</span>
         </a>
         <a href="#quant" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-quant');" title="Quant engine position sizing">
-          <span class="f-icon" aria-hidden="true">●</span>
           <span class="f-title">Quant Engine</span>
           <span class="f-sub">Kelly, Vol targeting, Risk of Ruin</span>
         </a>
@@ -1140,7 +1132,8 @@
               </div>
             </div>
 
-            <div class="chart-box">
+            <div id="payoffEmpty" class="payoff-empty">Choose a strategy or add a position to see its payoff.</div>
+            <div class="chart-box" id="payoffChartBox" hidden>
               <canvas id="payoffChart" height="320"></canvas>
             </div>
 
@@ -5244,6 +5237,10 @@
 
       function drawCombinedChart(canvas) {
         if (!canvas) return;
+        const hasPositions = state.legs.length > 0;
+        $('#payoffEmpty').hidden = hasPositions;
+        $('#payoffChartBox').hidden = !hasPositions;
+        if (!hasPositions) return;
         const rect = canvas.getBoundingClientRect();
         const width = Math.max(1, rect.width);
         const height = 320;
@@ -6110,21 +6107,27 @@
 
       function updateMarketHeader() {
         const spot = getSpot();
+        const spotChip = $('#mktSpot');
+        const simulated = state.chainSource === 'simulated';
+        if (spotChip) spotChip.textContent = spot > 0 && !simulated ? format(spot, 2) : '--';
         const atm = getAtm();
         const rows = getOiRows();
         const totalCallOi = rows.reduce((s, r) => s + r.callOi, 0);
         const totalPutOi = rows.reduce((s, r) => s + r.putOi, 0);
         const pcr = totalCallOi > 0 ? (totalPutOi / totalCallOi).toFixed(2) : '--';
-        const dte = Math.round(timeToExpiryYears() * 365.25);
+        const expiryTime = safeExpiryDate(state.expiry);
+        const hoursLeft = expiryTime ? (expiryTime.getTime() - Date.now()) / 3_600_000 : null;
+        const dte = hoursLeft === null ? '--' : hoursLeft <= 0 ? 'Expired'
+          : hoursLeft < 24 ? `${Math.ceil(hoursLeft)} hr` : `${Math.floor(hoursLeft / 24)} d ${Math.floor(hoursLeft % 24)} hr`;
         const atmRow = rows.find((r) => r.strike === atm);
         const atmIv = atmRow ? (atmRow.callIv || atmRow.putIv || 0).toFixed(1) : '--';
 
         $('#statRow').innerHTML = `
-          <div class="stat teal"><span class="k">NIFTY Spot</span><span class="v">${format(spot, 2)}</span></div>
+          <div class="stat teal"><span class="k">${simulated ? 'Model spot' : 'NIFTY Spot'}</span><span class="v">${format(spot, 2)}</span></div>
           <div class="stat"><span class="k">ATM Strike</span><span class="v">${atm}</span></div>
           <div class="stat"><span class="k">PCR (OI)</span><span class="v">${pcr}</span></div>
           <div class="stat violet"><span class="k">ATM IV</span><span class="v">${atmIv}%</span></div>
-          <div class="stat amber"><span class="k">DTE</span><span class="v">${dte} Days</span></div>
+          <div class="stat amber"><span class="k">Time to expiry (now)</span><span class="v">${dte}</span></div>
           <div class="stat"><span class="k">Lot Size</span><span class="v">${$('#lotSize').value}</span></div>
         `;
       }
@@ -6631,17 +6634,20 @@
             if (badge) badge.className = 'status-badge connected';
             if (badge) badge.innerHTML = '<span class="dot"></span>Connected';
             if (statusEl) statusEl.textContent = `NSE snapshot · Exchange timestamp: ${state.chain?.records?.timestamp || 'unavailable'}`;
+            if (marketChip) { marketChip.className = 'chip info'; marketChip.textContent = 'NSE Snapshot'; }
             break;
           case 'delayed':
             if (statusEl) statusEl.textContent = `Showing last available NSE snapshot · Exchange timestamp: ${state.chain?.records?.timestamp || 'unavailable'}`;
             if (badge) badge.className = 'status-badge delayed';
             if (badge) badge.innerHTML = '<span class="dot"></span>Delayed (Cache)';
+            if (marketChip) { marketChip.className = 'chip offline'; marketChip.textContent = 'Cached Snapshot'; }
             break;
           case 'failed':
             if (statusEl) statusEl.textContent = 'NSE connection failed.';
             if (statusEl) statusEl.className = 'status-line is-error';
             if (badge) badge.className = 'status-badge failed';
             if (badge) badge.innerHTML = '<span class="dot"></span>Failed';
+            if (marketChip) { marketChip.className = 'chip offline'; marketChip.textContent = 'NSE Unavailable'; }
             break;
         }
       }
@@ -6690,11 +6696,7 @@
             }
           });
 
-          if (!state.legs.length && !state.activeTemplateName) {
-            loadTemplate('Bull Call Spread');
-          } else {
-            renderAll();
-          }
+          renderAll();
 
           setDataSourceState('connected');
         } catch (err) {
@@ -12595,27 +12597,9 @@ function finishBacktest() {
       // Market status chip updater
       function updateMarketStatus() {
         const now = new Date();
-        const timeStr = now.toLocaleTimeString('en-IN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' IST';
+        const timeStr = now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' IST';
         const chip = $('#mktTimeChip');
         if (chip) chip.textContent = '⏱ ' + timeStr;
-        const spot = state.spot || null;
-        const spotEl = $('#mktSpot');
-        if (spotEl) spotEl.textContent = spot ? spot.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '--';
-        const statusChip = $('#mktStatusChip');
-        if (statusChip) {
-          // Only show market hours when data source is connected; otherwise defer to setDataSourceState()
-          if (state.dataSourceState === 'connected') {
-            const isMarketOpen = now.getDay() >= 1 && now.getDay() <= 5 && now.getHours() >= 9 && now.getHours() < 15;
-            if (isMarketOpen) {
-              statusChip.className = 'chip live';
-              statusChip.innerHTML = 'Market Open';
-            } else {
-              statusChip.className = 'chip offline';
-              statusChip.innerHTML = 'Market Closed';
-            }
-          }
-          // When state is 'loading', 'delayed', 'failed', setDataSourceState() manages the chip
-        }
       }
       updateMarketStatus();
       setInterval(updateMarketStatus, 1000);
