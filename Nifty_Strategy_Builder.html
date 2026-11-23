@@ -9283,7 +9283,7 @@ function finishBacktest() {
       });
 
       // Historical CSV import and provenance.
-      let historicalCsv = null;
+      window.window.historicalCsv = null;
       const historyStatus = $('#btHistoricalStatus');
       const clearHistoryBtn = $('#btClearHistoricalBtn');
       $('#btImportHistoricalBtn').addEventListener('click', async () => {
@@ -9293,7 +9293,7 @@ function finishBacktest() {
         try {
           if (file.size > 10 * 1024 * 1024) throw new Error('Choose a CSV under 10 MB.');
           const parsed = BacktestCore.parseCsv(await file.text());
-          historicalCsv = parsed;
+          window.historicalCsv = parsed;
           const start = parsed.observations[0].iso;
           const end = parsed.observations.at(-1).iso;
           $('#btStartDate').value = start;
@@ -9309,7 +9309,7 @@ function finishBacktest() {
         }
       });
       clearHistoryBtn.addEventListener('click', () => {
-        historicalCsv = null;
+        window.historicalCsv = null;
         clearHistoryBtn.hidden = true;
         historyStatus.textContent = 'Synthetic mode. No historical CSV loaded.';
         runBacktest();
@@ -14343,7 +14343,13 @@ function finishBacktest() {
       legs: scenarioLegs,
       start: startStr,
       end: endStr,
-      startSpot: strategy.spot || 24000,
+      startSpot: (() => {
+        if (window.historicalCsv) {
+          const spot = BacktestCore.spotOnOrBefore(window.historicalCsv.observations, startStr);
+          if (spot) return spot.spot;
+        }
+        return strategy.spot || 24000;
+      })(),
       vol: (strategy.iv || 14.5) / 100,
       lotSize: strategy.lotSize || 50,
       slippage: 0.5,
