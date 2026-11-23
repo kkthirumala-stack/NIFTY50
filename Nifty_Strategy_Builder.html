@@ -1784,6 +1784,7 @@
                 <input id="btFallbackIv" type="number" min="5" max="100" step="1" value="14">
               </label>
               <button class="btn primary" id="btImportHistoricalBtn" type="button" style="flex:0 0 auto; margin-left:8px;">Import Historical</button>
+              <button class="btn primary" id="runDayWiseInSim" type="button" style="flex:0 0 auto; margin-left:8px;" onclick="runDayWiseInSim()">Run Day-by-Day</button>
               <span id="btHistoricalStatus" role="status" style="font-size:11px; color:var(--muted); margin-left:auto;">Synthetic mode. Import a CSV with Date, Spot, optional Expiry, and optional IV (%) to use observed spots.</span>
               <button class="btn" id="btClearHistoricalBtn" type="button" hidden>Remove data</button>
             </div>
@@ -1961,6 +1962,9 @@
               <p style="margin:0 0 12px; font-size:13px;">Day-by-day P&L simulation runs in the dedicated Day-by-Day Backtest tab.</p>
               <button class="btn primary" type="button" onclick="openDayWiseBacktest()" style="font-weight:700;">Open Day-by-Day Backtest</button>
             </div>
+          </div>
+          <div class="sim-pane" id="pane-daywise-sim" hidden>
+            <div id="dayWiseSimResults" style="padding:20px;"></div>
           </div>
           <div class="sim-pane" id="pane-detailed" hidden>
             <!-- DETAILED PER-TRADE REPORT (ORATS/QuantConnect Style) -->
@@ -14317,6 +14321,45 @@ function finishBacktest() {
   }
 
   // ── Complete Day-by-Day Institutional Simulation Runner ──
+  
+  window.runDayWiseInSim = function() {
+    const expirySelect = document.getElementById('expirySelect');
+    if (!expirySelect || !expirySelect.value) { alert('Please select an expiry first.'); return; }
+    
+    const strategy = window.getBuilderScenario();
+    if (!strategy || !strategy.legs) { alert('No strategy loaded.'); return; }
+    
+    scenarioLegs = strategy.legs;
+    
+    // Auto-calculate range (30 days before expiry)
+    const expiryDate = new Date(expirySelect.value);
+    const startDate = new Date(expiryDate);
+    startDate.setDate(expiryDate.getDate() - 30);
+    
+    const startStr = startDate.toISOString().split('T')[0];
+    const endStr = expiryDate.toISOString().split('T')[0];
+    
+    const config = {
+      legs: scenarioLegs,
+      start: startStr,
+      end: endStr,
+      startSpot: strategy.spot || 24000,
+      vol: (strategy.iv || 14.5) / 100,
+      lotSize: strategy.lotSize || 50,
+      slippage: 0.5,
+      sample: randGaussian
+    };
+    
+    try {
+      const result = BacktestCore.scenario(config);
+      const resContainer = document.getElementById('dayWiseSimResults');
+      resContainer.innerHTML = '<h3>Simulation Results: ' + startStr + ' to ' + endStr + '</h3><p>PnL: ' + result.rows[result.rows.length-1].cumNetPnl + '</p>';
+      showSimPane('pane-daywise-sim');
+    } catch (e) {
+      alert('Error running simulation: ' + e.message);
+    }
+  };
+
   window.runDayWiseSimulation = function() {
     opstraPausePlay();
     let result;
