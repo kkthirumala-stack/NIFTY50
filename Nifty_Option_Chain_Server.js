@@ -23,6 +23,9 @@ let expiryRequest = null;
 const chainCache = new Map();
 const chainRequests = new Map();
 
+// CORS headers so the HTML can be opened as file:// and still fetch http://127.0.0.1:8765/...
+const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*' };
+
 async function fetchNseJson(url) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15_000);
@@ -129,6 +132,7 @@ async function serveHtmlFile(response, filePath, errorMessage) {
   try {
     const html = await readFile(filePath);
     response.writeHead(200, {
+      ...CORS_HEADERS,
       'Cache-Control': 'no-store',
       'Content-Type': 'text/html; charset=utf-8'
     });
@@ -143,6 +147,7 @@ async function serveStaticFile(response, filePath) {
   try {
     const body = await readFile(filePath);
     response.writeHead(200, {
+      ...CORS_HEADERS,
       'Cache-Control': 'no-store',
       'Content-Type': STATIC_TYPES[path.extname(filePath)] || 'application/octet-stream'
     });
@@ -154,6 +159,7 @@ async function serveStaticFile(response, filePath) {
 
 function sendJson(response, status, data) {
   response.writeHead(status, {
+    ...CORS_HEADERS,
     'Cache-Control': 'no-store',
     'Content-Type': 'application/json; charset=utf-8'
   });
