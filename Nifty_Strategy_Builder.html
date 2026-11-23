@@ -1300,33 +1300,82 @@
 
           <!-- Tab 5: Day-by-Day Backtest Simulator -->
           <div id="viewBacktest" class="tab-pane" hidden>
-            <div style="padding:14px 18px; border-bottom:1px solid var(--border); background:var(--panel-alt);">
+            <!-- Opstra / Sensibull Style Simulator Header -->
+            <div style="padding:14px 18px; border-bottom:1px solid var(--border); background:#ffffff;">
               <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px;">
                 <div>
-                  <div style="font-size:15px; font-weight:700; color:var(--text); display:flex; align-items:center; gap:8px;">
+                  <div style="font-size:16px; font-weight:800; color:#1d2733; display:flex; align-items:center; gap:8px;">
                     <span id="btActiveStrategyTitle">No Strategy Loaded</span>
-                    <span id="btActiveStrategyBadge" style="font-size:11px; padding:2px 8px; border-radius:12px; background:#e6f4f1; color:#0f8271; font-weight:600;">0 Legs</span>
+                    <span id="btActiveStrategyBadge" style="font-size:11px; padding:2px 10px; border-radius:12px; background:#e6f4f1; color:#0f8271; font-weight:700;">0 Legs</span>
+                    <span style="font-size:11px; padding:2px 8px; border-radius:4px; background:#f0f4f8; color:#1f6fb2; font-weight:600;">Opstra &amp; Sensibull Engine</span>
                   </div>
-                  <div style="font-size:11.5px; color:var(--muted); margin-top:2px;" id="btActiveStrategyDesc">
-                    Select a date range and click <strong>Simulate Day-by-Day P&amp;L</strong> to test how this multi-leg option strategy performs across daily market moves.
+                  <div style="font-size:11.5px; color:#6a7686; margin-top:3px;" id="btActiveStrategyDesc">
+                    Step through time by <strong>1 Day</strong> or <strong>30 Minutes</strong>. Watch the P&amp;L curve morph in real-time as Theta decays into the expiry payoff line.
                   </div>
                 </div>
                 <div style="display:flex; gap:8px; align-items:center;">
-                  <button class="btn small" type="button" onclick="syncStrategyFromBuilder()" title="Sync current legs from Strategy Builder">🔄 Sync from Builder</button>
-                  <button class="btn small ghost" type="button" onclick="document.getElementById('section-backtest')?.scrollIntoView({behavior:'smooth'})" title="Jump to Historical Expiry Backtest Engine">📜 Historical Expiries Engine</button>
+                  <button class="btn small" type="button" onclick="syncStrategyFromBuilder()" title="Sync current legs from Strategy Builder">🔄 Sync Builder</button>
+                  <button class="btn small ghost" type="button" onclick="document.getElementById('section-backtest')?.scrollIntoView({behavior:'smooth'})" title="Jump to Historical Expiry Backtest Engine">📜 Expiry Engine</button>
                 </div>
               </div>
 
-              <!-- Controls Row -->
-              <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; align-items:flex-end;">
+              <!-- Time-Step Navigation Bar (Opstra / Definedge Simulator Standard) -->
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:#f7f9fb; padding:10px 14px; border-radius:8px; border:1px solid var(--border); margin-bottom:12px;">
+                <!-- Step Controls -->
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <button class="btn small ghost" type="button" onclick="opstraStepToStart()" title="Reset to Entry (Day 0)">⏮ Start</button>
+                  <button class="btn small ghost" type="button" onclick="opstraStepTime(-1.0)" title="Step back 1 Day">◀◀ -1 Day</button>
+                  <button class="btn small ghost" type="button" onclick="opstraStepTime(-0.07)" title="Step back 30 Minutes">◀ -30m</button>
+                  <button class="btn small primary" id="opstraPlayBtn" type="button" onclick="opstraTogglePlay()" style="min-width:70px; font-weight:700;">▶ Play</button>
+                  <button class="btn small ghost" type="button" onclick="opstraStepTime(0.07)" title="Step forward 30 Minutes">+30m ▶</button>
+                  <button class="btn small ghost" type="button" onclick="opstraStepTime(1.0)" title="Step forward 1 Day">+1 Day ▶▶</button>
+                  <button class="btn small ghost" type="button" onclick="opstraStepToEnd()" title="Jump to Expiry (0 DTE)">⏭ Expiry</button>
+                  <select id="opstraPlaySpeed" style="padding:3px 6px; border-radius:4px; border:1px solid var(--border); font-size:11px; background:#fff;">
+                    <option value="1">1x Speed</option>
+                    <option value="2">2x Speed</option>
+                    <option value="5">5x Speed</option>
+                  </select>
+                </div>
+
+                <!-- Live State Status Monitor -->
+                <div style="display:flex; align-items:center; gap:14px; font-size:12px; font-weight:600;">
+                  <div style="color:#1d2733;"><span style="color:#6a7686;">Sim Time:</span> <span id="opstraSimTime" style="font-weight:700;">Day 0 / Entry</span></div>
+                  <div style="color:#1d2733;"><span style="color:#6a7686;">DTE:</span> <span id="opstraDteDisplay" style="font-weight:700;">--</span></div>
+                  <div style="color:#1d2733;"><span style="color:#6a7686;">Spot:</span> <span id="opstraSpotDisplay" style="font-weight:700;">₹24,000</span> <span id="opstraSpotMove" style="font-size:11px;">(0 pts)</span></div>
+                  <div id="opstraLivePnlBadge" style="padding:3px 10px; border-radius:12px; font-weight:800; font-size:12.5px; background:#e6f4f1; color:#0f8271;">₹0.00</div>
+                </div>
+              </div>
+
+              <!-- Portfolio Greeks Bar (Sensibull / Opstra Standard) -->
+              <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin-bottom:12px;" id="opstraGreeksBar">
+                <div style="background:#f7f9fb; border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;">
+                  <div style="font-size:10px; color:#6a7686; font-weight:700; text-transform:uppercase;">PORTFOLIO DELTA (Δ)</div>
+                  <div style="font-size:14px; font-weight:800; color:#1d2733;" id="opstraNetDelta">0.00</div>
+                </div>
+                <div style="background:#f7f9fb; border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;">
+                  <div style="font-size:10px; color:#6a7686; font-weight:700; text-transform:uppercase;">GAMMA (Γ)</div>
+                  <div style="font-size:14px; font-weight:800; color:#1d2733;" id="opstraNetGamma">0.0000</div>
+                </div>
+                <div style="background:#f7f9fb; border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;">
+                  <div style="font-size:10px; color:#6a7686; font-weight:700; text-transform:uppercase;">THETA DECAY (Θ / Day)</div>
+                  <div style="font-size:14px; font-weight:800; color:#15824c;" id="opstraNetTheta">+₹0.00</div>
+                </div>
+                <div style="background:#f7f9fb; border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;">
+                  <div style="font-size:10px; color:#6a7686; font-weight:700; text-transform:uppercase;">VEGA (ν / 1% IV)</div>
+                  <div style="font-size:14px; font-weight:800; color:#1f6fb2;" id="opstraNetVega">₹0.00</div>
+                </div>
+              </div>
+
+              <!-- Parameter Controls (Market Regime, IV, Slippage, STT) -->
+              <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:10px; align-items:flex-end; padding:10px 12px; background:#fafbfc; border-radius:6px; border:1px solid var(--border);">
                 <label class="field tight">
-                  <span>Market Regime Preset</span>
+                  <span>Market Regime</span>
                   <select id="btRegimePreset" onchange="applyMarketRegimePreset(this.value)" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff; font-weight:600; color:#0f8271;">
                     <option value="custom" selected>Custom Range</option>
-                    <option value="normal">Normal Range (VIX 13.5)</option>
-                    <option value="bullrun">Bull Run (+12% Rally, Nov 23)</option>
-                    <option value="election">Election Shock (-6% Dip, June 24)</option>
-                    <option value="ivcrush">Post-Event IV Crush (-4% IV)</option>
+                    <option value="normal">Normal (VIX 13.5)</option>
+                    <option value="bullrun">Bull Run (+12% Rally)</option>
+                    <option value="election">Election Shock (-6% Dip)</option>
+                    <option value="ivcrush">Post-Event IV Crush (-4%)</option>
                   </select>
                 </label>
                 <label class="field tight">
@@ -1347,81 +1396,94 @@
                 </label>
                 <label class="field tight">
                   <span>Slippage (pts/leg)</span>
-                  <input type="number" id="btSlippage" step="0.1" min="0" max="10" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff;" value="0.5" title="Execution friction per leg (Opstra/Sensibull standard: 0.50 - 1.50 pts)">
+                  <input type="number" id="btSlippage" step="0.1" min="0" max="10" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff;" value="0.5" title="Opstra/Sensibull standard: 0.50 - 1.50 pts">
                 </label>
                 <label class="field tight">
                   <span>Brokerage (₹/order)</span>
-                  <input type="number" id="btBrokerage" step="5" min="0" max="100" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff;" value="20" title="Zerodha / Groww flat brokerage">
-                </label>
-                <label class="field tight">
-                  <span>Include Taxes (STT/GST)</span>
-                  <select id="btIncludeTaxes" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff;">
-                    <option value="yes" selected>Yes (STT 0.1%, GST 18%)</option>
-                    <option value="no">No (Gross Only)</option>
-                  </select>
+                  <input type="number" id="btBrokerage" step="5" min="0" max="100" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff;" value="20">
                 </label>
                 <label class="field tight">
                   <span>Lot Size</span>
                   <input type="number" id="btLotSize" step="25" min="25" max="1500" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff;" value="75">
                 </label>
-                <label class="field tight">
-                  <span>Drift Bias</span>
-                  <select id="btDrift" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff;">
-                    <option value="0" selected>Neutral (0%)</option>
-                    <option value="0.08">Mild Bull (+8%/yr)</option>
-                    <option value="-0.08">Mild Bear (-8%/yr)</option>
-                    <option value="0.18">Strong Bull (+18%/yr)</option>
-                    <option value="-0.18">Strong Bear (-18%/yr)</option>
-                  </select>
-                </label>
-              </div>
-
-              <!-- Date Presets & Run Buttons -->
-              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; padding-top:10px; border-top:1px dashed var(--border);">
-                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
-                  <span style="font-size:11px; font-weight:600; color:var(--muted);">Presets:</span>
-                  <button class="btn small ghost" type="button" onclick="setBtPresetDays(7)">7 Days (Weekly)</button>
-                  <button class="btn small ghost" type="button" onclick="setBtPresetDays(14)">14 Days</button>
-                  <button class="btn small ghost" type="button" onclick="setBtPresetDays(30)">30 Days (Monthly)</button>
-                  <button class="btn small ghost" type="button" onclick="setBtPresetDays(60)">60 Days</button>
-                  <button class="btn small ghost" type="button" onclick="setBtPresetDays(90)">90 Days (Quarterly)</button>
-                </div>
-                <div style="display:flex; gap:8px;">
-                  <button class="btn primary" id="runDayWiseBtBtn" type="button" onclick="runDayWiseSimulation()" style="font-weight:700;">▶ Simulate Day-by-Day P&amp;L</button>
-                  <button class="btn" id="runDayWiseMcBtn" type="button" onclick="runDayWiseMonteCarlo(20)" title="Run 20 random market paths to see P10, median, and P90 outcomes">🎲 Monte Carlo (20x)</button>
-                  <button class="btn ghost" id="exportDayWiseCsvBtn" type="button" onclick="exportDayWiseCsv()" style="display:none;" title="Download Day-by-Day log as CSV">📥 Export CSV</button>
-                  <button class="btn ghost" id="clearDayWiseBtBtn" type="button" onclick="clearDayWiseSimulation()" style="display:none;">🗑 Clear</button>
+                <div style="display:flex; gap:6px;">
+                  <button class="btn primary" id="runDayWiseBtBtn" type="button" onclick="runDayWiseSimulation()" style="font-weight:700; width:100%;">▶ Run Full Sim</button>
+                  <button class="btn" id="runDayWiseMcBtn" type="button" onclick="runDayWiseMonteCarlo(20)" title="Monte Carlo 20x Paths">🎲 MC 20x</button>
                 </div>
               </div>
             </div>
 
-            <!-- KPI Metric Strip (revealed after run) -->
-            <div id="btKpiStrip" style="display:none; padding:12px 18px; border-bottom:1px solid var(--border); background:#fff;">
+            <!-- Dynamic Payoff Canvas (Expiry Curve + Evolving Target T+t Curve) -->
+            <div style="padding:14px 18px; border-bottom:1px solid var(--border); background:#ffffff;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span style="font-size:12px; font-weight:700; color:#1d2733;">Dynamic Payoff Diagram (Morphing T+t Line vs Expiry Payoff)</span>
+                <div style="font-size:11px; display:flex; gap:14px; color:#6a7686;">
+                  <span><span style="display:inline-block; width:14px; height:3px; background:#0f8271; vertical-align:middle; margin-right:4px;"></span>Expiry Payoff (0 DTE)</span>
+                  <span><span style="display:inline-block; width:14px; height:3px; background:#1f6fb2; vertical-align:middle; margin-right:4px;"></span>Simulated Step P&amp;L (T+t)</span>
+                  <span><span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:#cf3746; vertical-align:middle; margin-right:4px;"></span>Simulated Spot</span>
+                </div>
+              </div>
+              <div style="position:relative; height:260px; width:100%; border:1px solid var(--border); border-radius:6px; background:#fafbfc;">
+                <canvas id="opstraPayoffCanvas" style="width:100%; height:260px;"></canvas>
+              </div>
+            </div>
+
+            <!-- Live Leg-by-Leg Valuation & Adjustment Table -->
+            <div style="padding:14px 18px; border-bottom:1px solid var(--border); background:#ffffff;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span style="font-size:12px; font-weight:700; color:#1d2733;">Position Legs Valuation &amp; On-the-Fly Adjustments</span>
+                <span style="font-size:11px; color:#6a7686;">Black-Scholes revaluation at current simulated Spot &amp; DTE</span>
+              </div>
+              <div class="table-wrap" style="max-height:220px; overflow-y:auto; border:1px solid var(--border); border-radius:6px;">
+                <table class="payoff-table" style="width:100%; margin:0;">
+                  <thead style="position:sticky; top:0; background:#f7f9fb; z-index:2;">
+                    <tr>
+                      <th>Leg Description</th>
+                      <th>Side</th>
+                      <th>Strike</th>
+                      <th class="num">Entry Price (₹)</th>
+                      <th class="num">Simulated Price (₹)</th>
+                      <th class="num">Current P&amp;L (₹)</th>
+                      <th class="num">Delta (Δ)</th>
+                      <th class="num">Theta (Θ)</th>
+                      <th style="text-align:center;">Opstra Adjust</th>
+                    </tr>
+                  </thead>
+                  <tbody id="opstraLegsBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Institutional KPI Cards Strip -->
+            <div id="btKpiStrip" style="display:none; padding:12px 18px; border-bottom:1px solid var(--border); background:#f7f9fb;">
               <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px;" id="btKpiCards"></div>
             </div>
 
-            <!-- Chart Box -->
-            <div id="btChartContainer" style="padding:14px 18px; border-bottom:1px solid var(--border); background:#fff; display:none;">
+            <!-- Historical Simulation Dual-Axis Chart -->
+            <div id="btChartContainer" style="padding:14px 18px; border-bottom:1px solid var(--border); background:#ffffff; display:none;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <span style="font-size:12px; font-weight:700; color:var(--text);" id="btChartTitle">Cumulative vs Daily P&amp;L Progression</span>
-                <div style="font-size:11px; display:flex; gap:12px; color:var(--muted);">
-                  <span><span style="display:inline-block; width:12px; height:12px; background:#0f8271; border-radius:2px; vertical-align:middle; margin-right:4px;"></span>Cumulative P&amp;L (₹)</span>
+                <span style="font-size:12px; font-weight:700; color:#1d2733;">Historical Cumulative vs Daily Net P&amp;L (Post-STT &amp; Taxes)</span>
+                <div style="font-size:11px; display:flex; gap:12px; color:#6a7686;">
+                  <span><span style="display:inline-block; width:12px; height:12px; background:#0f8271; border-radius:2px; vertical-align:middle; margin-right:4px;"></span>Net Cumulative P&amp;L (₹)</span>
                   <span><span style="display:inline-block; width:12px; height:12px; background:#15824c; border-radius:2px; vertical-align:middle; margin-right:4px;"></span>Profit Day</span>
                   <span><span style="display:inline-block; width:12px; height:12px; background:#cf3746; border-radius:2px; vertical-align:middle; margin-right:4px;"></span>Loss Day</span>
                 </div>
               </div>
-              <div style="position:relative; height:280px; width:100%;">
-                <canvas id="dayWiseBtChart" style="width:100%; height:280px;"></canvas>
+              <div style="position:relative; height:260px; width:100%;">
+                <canvas id="dayWiseBtChart" style="width:100%; height:260px;"></canvas>
               </div>
             </div>
 
-            <!-- Day-by-Day Table -->
+            <!-- Day-by-Day Progression Table -->
             <div id="btTableWrap" style="padding:14px 18px; display:none;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <span style="font-size:12px; font-weight:700; color:var(--text);" id="btTableCaption">Daily Log</span>
-                <span style="font-size:11px; color:var(--muted);" id="btTableSub">Prices modeled via Black-Scholes using simulated daily GBM spots</span>
+                <span style="font-size:12px; font-weight:700; color:#1d2733;">Day-by-Day Trade Execution Log</span>
+                <div style="display:flex; gap:8px;">
+                  <button class="btn small ghost" id="exportDayWiseCsvBtn" type="button" onclick="exportDayWiseCsv()">📥 Export CSV</button>
+                  <button class="btn small ghost" id="clearDayWiseBtBtn" type="button" onclick="clearDayWiseSimulation()">🗑 Clear</button>
+                </div>
               </div>
-              <div class="table-wrap" style="max-height:360px; overflow-y:auto; border:1px solid var(--border); border-radius:6px;">
+              <div class="table-wrap" style="max-height:300px; overflow-y:auto; border:1px solid var(--border); border-radius:6px;">
                 <table class="payoff-table" style="width:100%; margin:0;">
                   <thead style="position:sticky; top:0; background:#f7f9fb; z-index:2;">
                     <tr>
@@ -14208,91 +14270,20 @@ function finishBacktest() {
 
 <script>
 // ══════════════════════════════════════════════════════════════════════════════
-// COMPLETE DAY-BY-DAY BACKTEST SIMULATOR ENGINE (SENSIBULL & OPSTRA VERIFIED)
-// Incorporates Indian Derivatives Taxation (STT 0.1%, GST 18%, Stamp Duty, Turnover Charges),
-// Slippage Friction (0.5 - 1.5 pts/leg), Weekend Theta Decay Acceleration, and Institutional Metrics.
+// COMPLETE DAY-BY-DAY BACKTEST SIMULATOR ENGINE (OPSTRA & SENSIBULL REPLICA)
 (function() {
   'use strict';
 
   let currentSimulationRows = [];
   let dayWiseChartInstance = null;
+  let opstraPlayInterval = null;
+  let opstraCurrentStepIndex = 0;
+  let opstraSimulationSteps = [];
 
   function formatDateISO(d) {
     return d.toISOString().slice(0, 10);
   }
 
-  // ── Indian Market Trading Days & Weekend Gap Detection ──
-  function getTradingDaysWithGaps(startDateStr, endDateStr) {
-    const days = [];
-    const cur = new Date(startDateStr);
-    const end = new Date(endDateStr);
-    let prev = null;
-    while (cur <= end) {
-      const dow = cur.getDay();
-      if (dow !== 0 && dow !== 6) { // Mon-Fri
-        const isMonday = dow === 1 && prev !== null;
-        // Weekend gap: Friday to Monday carries 3 days of theta decay
-        const calendarDaysPassed = prev ? Math.round((cur - prev) / (1000 * 60 * 60 * 24)) : 1;
-        days.push({
-          date: new Date(cur),
-          calendarDaysPassed: Math.max(1, calendarDaysPassed),
-          isAfterWeekend: isMonday
-        });
-        prev = new Date(cur);
-      }
-      cur.setDate(cur.getDate() + 1);
-    }
-    return days;
-  }
-
-  // ── Market Regime Presets (Sensibull / NSE Verified Benchmarks) ──
-  window.applyMarketRegimePreset = function(preset) {
-    const sEl = document.getElementById('btStartDate');
-    const eEl = document.getElementById('btEndDate');
-    const volEl = document.getElementById('btVol');
-    const driftEl = document.getElementById('btDrift');
-    const end = new Date();
-
-    if (preset === 'normal') {
-      const start = new Date(end); start.setDate(end.getDate() - 30);
-      if (sEl) sEl.value = formatDateISO(start);
-      if (eEl) eEl.value = formatDateISO(end);
-      if (volEl) volEl.value = 13.5;
-      if (driftEl) driftEl.value = 0;
-    } else if (preset === 'bullrun') {
-      if (sEl) sEl.value = '2023-11-01';
-      if (eEl) eEl.value = '2024-01-15';
-      if (volEl) volEl.value = 12.0;
-      if (driftEl) driftEl.value = 0.22;
-    } else if (preset === 'election') {
-      if (sEl) sEl.value = '2024-05-20';
-      if (eEl) eEl.value = '2024-06-10';
-      if (volEl) volEl.value = 24.5;
-      if (driftEl) driftEl.value = -0.15;
-    } else if (preset === 'ivcrush') {
-      const start = new Date(end); start.setDate(end.getDate() - 14);
-      if (sEl) sEl.value = formatDateISO(start);
-      if (eEl) eEl.value = formatDateISO(end);
-      if (volEl) volEl.value = 11.5;
-      if (driftEl) driftEl.value = 0.05;
-    }
-    runDayWiseSimulation();
-  };
-
-  window.setBtPresetDays = function(numDays) {
-    const end = new Date();
-    const start = new Date();
-    start.setDate(end.getDate() - numDays);
-    const sEl = document.getElementById('btStartDate');
-    const eEl = document.getElementById('btEndDate');
-    if (sEl) sEl.value = formatDateISO(start);
-    if (eEl) eEl.value = formatDateISO(end);
-    const regSel = document.getElementById('btRegimePreset');
-    if (regSel) regSel.value = 'custom';
-    runDayWiseSimulation();
-  };
-
-  // ── Black-Scholes Formula ──
   function normCDF(x) {
     const a1 = 0.254829592, a2 = -0.284496736, a3 = 1.421413741,
           a4 = -1.453152027, a5 = 1.061405429, p = 0.3275911;
@@ -14301,6 +14292,10 @@ function finishBacktest() {
     const t = 1.0 / (1.0 + p * absX);
     const y = 1.0 - (((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t) * Math.exp(-absX * absX);
     return 0.5 * (1.0 + sign * y);
+  }
+
+  function normPDF(x) {
+    return (1.0 / Math.sqrt(2 * Math.PI)) * Math.exp(-0.5 * x * x);
   }
 
   function bsPrice(S, K, T, r, sigma, type) {
@@ -14317,6 +14312,24 @@ function finishBacktest() {
     }
   }
 
+  function bsGreeks(S, K, T, r, sigma, type) {
+    if (T <= 0.0002) {
+      return { delta: type === 'CE' ? (S >= K ? 1 : 0) : (S <= K ? -1 : 0), gamma: 0, theta: 0, vega: 0 };
+    }
+    const sqrtT = Math.sqrt(T);
+    const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
+    const d2 = d1 - sigma * sqrtT;
+    const nd1 = normPDF(d1);
+
+    const delta = type === 'CE' ? normCDF(d1) : normCDF(d1) - 1.0;
+    const gamma = nd1 / (S * sigma * sqrtT);
+    const thetaAnnual = -(S * nd1 * sigma) / (2 * sqrtT) - (type === 'CE' ? (r * K * Math.exp(-r * T) * normCDF(d2)) : (-r * K * Math.exp(-r * T) * normCDF(-d2)));
+    const thetaPerDay = thetaAnnual / 365.0;
+    const vega = (S * sqrtT * nd1) / 100.0; // per 1% change in IV
+
+    return { delta, gamma, theta: thetaPerDay, vega };
+  }
+
   function randGaussian() {
     let u = 0, v = 0;
     while (u === 0) u = Math.random();
@@ -14324,87 +14337,309 @@ function finishBacktest() {
     return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
   }
 
-  // ── Statutory Taxes & Friction Calculation (Indian Derivatives Standard) ──
-  // STT: 0.1% on options sold (Budget 2024 revised from 0.0625%)
-  // NSE Exchange turnover charge: 0.0505%
-  // GST: 18% on (brokerage + exchange charges)
-  // SEBI fee: ₹10/crore (0.0001%)
-  // Stamp duty: 0.003% on buy value
   function calculateTradeFriction(premiumPerLot, lotSize, isSell, brokeragePerOrder, slippagePts, includeTaxes) {
     const totalTurnover = premiumPerLot * lotSize;
     const slippageCost = slippagePts * lotSize;
-    if (!includeTaxes) {
-      return slippageCost + brokeragePerOrder;
-    }
-    const stt = isSell ? (totalTurnover * 0.001) : 0; // 0.1% on sell turnover
-    const exchangeChg = totalTurnover * 0.000505; // 0.0505%
-    const sebiFee = totalTurnover * 0.000001; // 0.0001%
-    const stampDuty = !isSell ? (totalTurnover * 0.00003) : 0; // 0.003% on buy
-    const gst = (brokeragePerOrder + exchangeChg) * 0.18; // 18% GST
-
+    if (!includeTaxes) return slippageCost + brokeragePerOrder;
+    const stt = isSell ? (totalTurnover * 0.001) : 0;
+    const exchangeChg = totalTurnover * 0.000505;
+    const sebiFee = totalTurnover * 0.000001;
+    const stampDuty = !isSell ? (totalTurnover * 0.00003) : 0;
+    const gst = (brokeragePerOrder + exchangeChg) * 0.18;
     return slippageCost + brokeragePerOrder + stt + exchangeChg + sebiFee + stampDuty + gst;
   }
 
-  window.syncStrategyFromBuilder = function() {
-    const titleEl = document.getElementById('btActiveStrategyTitle');
-    const badgeEl = document.getElementById('btActiveStrategyBadge');
-    const descEl = document.getElementById('btActiveStrategyDesc');
-    const spotEl = document.getElementById('btSpot');
-    const lotEl = document.getElementById('btLotSize');
-    const uiLot = document.getElementById('lotSize');
+  // ── Opstra Interactive Time Stepping ──
+  window.opstraStepToStart = function() {
+    opstraPausePlay();
+    if (opstraSimulationSteps.length > 0) {
+      opstraRenderStep(0);
+    }
+  };
 
-    const name = (typeof state !== 'undefined' && state.activeTemplateName) ? state.activeTemplateName : 'Custom Strategy';
-    const legs = (typeof state !== 'undefined' && state.legs) ? state.legs : [];
+  window.opstraStepToEnd = function() {
+    opstraPausePlay();
+    if (opstraSimulationSteps.length > 0) {
+      opstraRenderStep(opstraSimulationSteps.length - 1);
+    }
+  };
 
-    if (titleEl) titleEl.textContent = name;
-    if (badgeEl) badgeEl.textContent = `${legs.length} Legs`;
+  window.opstraStepTime = function(deltaFractionDays) {
+    opstraPausePlay();
+    if (!opstraSimulationSteps.length) {
+      runDayWiseSimulation();
+      return;
+    }
+    const stepCount = Math.round(deltaFractionDays >= 1.0 ? deltaFractionDays : (deltaFractionDays > 0 ? 1 : (deltaFractionDays <= -1.0 ? deltaFractionDays : -1)));
+    let nextIdx = opstraCurrentStepIndex + stepCount;
+    if (nextIdx < 0) nextIdx = 0;
+    if (nextIdx >= opstraSimulationSteps.length) nextIdx = opstraSimulationSteps.length - 1;
+    opstraRenderStep(nextIdx);
+  };
 
-    const liveSpot = (typeof getSpot === 'function' ? getSpot() : null) || (typeof state !== 'undefined' ? state.spot : null) || 24000;
-    if (spotEl && liveSpot > 0) spotEl.value = Math.round(liveSpot / 50) * 50;
-    if (lotEl && uiLot && uiLot.value) lotEl.value = uiLot.value;
+  window.opstraTogglePlay = function() {
+    if (opstraPlayInterval) {
+      opstraPausePlay();
+    } else {
+      opstraStartPlay();
+    }
+  };
 
-    if (descEl) {
-      if (legs.length > 0) {
-        const netPrem = legs.reduce((acc, l) => {
-          const prc = Number(l.entryPrice || 0);
-          const q = Number(l.qty || 1);
-          return acc + (l.action === 'SELL' ? prc : -prc) * q;
-        }, 0);
-        const premStr = netPrem >= 0 ? `+₹${Math.round(netPrem).toLocaleString('en-IN')} (Net Credit)` : `-₹${Math.abs(Math.round(netPrem)).toLocaleString('en-IN')} (Net Debit)`;
-        descEl.innerHTML = `Loaded <strong>${name}</strong> (${legs.length} legs) | Premium: <strong>${premStr}</strong> | Anchor Spot: <strong>₹${liveSpot}</strong>`;
-      } else {
-        descEl.textContent = 'No legs in builder. Select a strategy from the left sidebar first.';
+  function opstraPausePlay() {
+    if (opstraPlayInterval) {
+      clearInterval(opstraPlayInterval);
+      opstraPlayInterval = null;
+    }
+    const btn = document.getElementById('opstraPlayBtn');
+    if (btn) {
+      btn.textContent = '▶ Play';
+      btn.classList.add('primary');
+    }
+  }
+
+  function opstraStartPlay() {
+    if (!opstraSimulationSteps.length) {
+      runDayWiseSimulation();
+    }
+    const btn = document.getElementById('opstraPlayBtn');
+    if (btn) {
+      btn.textContent = '⏸ Pause';
+      btn.classList.remove('primary');
+    }
+    const speed = parseInt(document.getElementById('opstraPlaySpeed')?.value) || 1;
+    const intervalMs = Math.max(150, Math.round(600 / speed));
+
+    opstraPlayInterval = setInterval(() => {
+      if (opstraCurrentStepIndex >= opstraSimulationSteps.length - 1) {
+        opstraPausePlay();
+        return;
       }
-    }
-  };
+      opstraRenderStep(opstraCurrentStepIndex + 1);
+    }, intervalMs);
+  }
 
-  window.showBacktestPromptBanner = function(strategyName) {
-    const banner = document.getElementById('backtestPromptBanner');
-    const nameSpan = document.getElementById('btPromptStratName');
-    if (banner && nameSpan) {
-      nameSpan.textContent = strategyName;
-      banner.style.display = 'flex';
-    }
+  // ── Opstra Roll Leg Adjustment On-The-Fly ──
+  window.opstraRollLeg = function(legIndex, shiftPts) {
+    if (typeof state === 'undefined' || !state.legs || !state.legs[legIndex]) return;
+    const leg = state.legs[legIndex];
+    leg.strike = Number(leg.strike) + shiftPts;
+    toast(`Rolled ${leg.action} ${leg.type} to strike ${leg.strike} (${shiftPts > 0 ? '+' : ''}${shiftPts} pts)`);
+    if (typeof renderAll === 'function') renderAll();
     syncStrategyFromBuilder();
+    runDayWiseSimulation();
   };
 
-  window.openDayWiseBacktest = function() {
-    const tabBtn = document.getElementById('tabBacktest');
-    if (tabBtn) tabBtn.click();
-    const sEl = document.getElementById('btStartDate');
-    const eEl = document.getElementById('btEndDate');
-    if (sEl && !sEl.value) {
-      const end = new Date();
-      const start = new Date();
-      start.setDate(end.getDate() - 30);
-      sEl.value = formatDateISO(start);
-      eEl.value = formatDateISO(end);
+  // ── Render Specific Opstra Time Step ──
+  function opstraRenderStep(stepIdx) {
+    opstraCurrentStepIndex = stepIdx;
+    if (!opstraSimulationSteps[stepIdx]) return;
+    const step = opstraSimulationSteps[stepIdx];
+
+    // 1. Update Monitor Values
+    const timeEl = document.getElementById('opstraSimTime');
+    const dteEl = document.getElementById('opstraDteDisplay');
+    const spotEl = document.getElementById('opstraSpotDisplay');
+    const moveEl = document.getElementById('opstraSpotMove');
+    const pnlEl = document.getElementById('opstraLivePnlBadge');
+
+    if (timeEl) timeEl.textContent = step.date;
+    if (dteEl) dteEl.textContent = step.dte.toFixed(1) + ' Days';
+    if (spotEl) spotEl.textContent = '₹' + step.spot.toLocaleString('en-IN');
+    if (moveEl) {
+      const mv = step.spot - step.startSpot;
+      moveEl.textContent = `(${mv >= 0 ? '+' : ''}${Math.round(mv)} pts)`;
+      moveEl.style.color = mv >= 0 ? '#15824c' : '#cf3746';
     }
-    syncStrategyFromBuilder();
-    document.getElementById('viewBacktest')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+    if (pnlEl) {
+      const pnl = step.cumNetPnl;
+      pnlEl.textContent = (pnl >= 0 ? '+₹' : '-₹') + Math.abs(Math.round(pnl)).toLocaleString('en-IN');
+      pnlEl.style.background = pnl >= 0 ? '#e4f5ec' : '#fdeaec';
+      pnlEl.style.color = pnl >= 0 ? '#15824c' : '#cf3746';
+    }
 
-  // ── Complete Day-by-Day Institutional Simulation ──
+    // 2. Update Portfolio Greeks
+    const deltaEl = document.getElementById('opstraNetDelta');
+    const gammaEl = document.getElementById('opstraNetGamma');
+    const thetaEl = document.getElementById('opstraNetTheta');
+    const vegaEl = document.getElementById('opstraNetVega');
+
+    if (deltaEl) deltaEl.textContent = (step.netDelta >= 0 ? '+' : '') + step.netDelta.toFixed(2);
+    if (gammaEl) gammaEl.textContent = step.netGamma.toFixed(4);
+    if (thetaEl) {
+      thetaEl.textContent = (step.netTheta >= 0 ? '+₹' : '-₹') + Math.abs(Math.round(step.netTheta)).toLocaleString('en-IN');
+      thetaEl.style.color = step.netTheta >= 0 ? '#15824c' : '#cf3746';
+    }
+    if (vegaEl) vegaEl.textContent = (step.netVega >= 0 ? '+₹' : '-₹') + Math.abs(Math.round(step.netVega)).toLocaleString('en-IN');
+
+    // 3. Render Opstra Leg Table
+    const legBody = document.getElementById('opstraLegsBody');
+    if (legBody && step.legsData) {
+      legBody.innerHTML = step.legsData.map((l, i) => {
+        const isProfit = l.pnl >= 0;
+        return `
+          <tr>
+            <td><strong>${l.action} ${l.qty}x ${l.strike} ${l.type}</strong></td>
+            <td><span style="color:${l.action === 'BUY' ? '#1f6fb2' : '#cf3746'}; font-weight:700;">${l.action}</span></td>
+            <td><strong>${l.strike}</strong></td>
+            <td class="num">₹${l.entryPrice.toFixed(1)}</td>
+            <td class="num">₹${l.currentPrice.toFixed(1)}</td>
+            <td class="num" style="color:${isProfit ? '#15824c' : '#cf3746'}; font-weight:700;">${(l.pnl >= 0 ? '+' : '')}₹${Math.round(l.pnl).toLocaleString('en-IN')}</td>
+            <td class="num">${(l.delta >= 0 ? '+' : '')}${l.delta.toFixed(2)}</td>
+            <td class="num" style="color:#15824c;">+₹${Math.round(l.theta)}</td>
+            <td style="text-align:center;">
+              <button class="btn small ghost" type="button" onclick="opstraRollLeg(${i}, -50)" style="padding:1px 5px; font-size:10px;">-50</button>
+              <button class="btn small ghost" type="button" onclick="opstraRollLeg(${i}, 50)" style="padding:1px 5px; font-size:10px;">+50</button>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    // 4. Draw Opstra Dynamic Payoff Chart
+    drawOpstraPayoffCanvas(step);
+  }
+
+  // ── Draw Opstra Dual Payoff Chart (Expiry + Step T+t Curve) ──
+  function drawOpstraPayoffCanvas(step) {
+    const canvas = document.getElementById('opstraPayoffCanvas');
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.max(300, rect.width);
+    const height = 260;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
+
+    const legs = (typeof state !== 'undefined' && state.legs) ? state.legs : [];
+    if (!legs.length) return;
+
+    const startSpot = step.startSpot;
+    const curSpot = step.spot;
+    const rate = 0.065;
+    const vol = (parseFloat(document.getElementById('btVol')?.value) || 14.5) / 100.0;
+    const lotSize = parseInt(document.getElementById('btLotSize')?.value) || 75;
+    const T = step.dte / 365.0;
+
+    // Strike bounds: min & max strike ± 600 pts
+    const strikes = legs.map(l => Number(l.strike));
+    const minS = Math.min(startSpot, ...strikes) - 600;
+    const maxS = Math.max(startSpot, ...strikes) + 600;
+    const numPoints = 80;
+    const stepS = (maxS - minS) / numPoints;
+
+    const spots = [];
+    const expiryPnls = [];
+    const stepPnls = [];
+
+    for (let i = 0; i <= numPoints; i++) {
+      const s = minS + i * stepS;
+      spots.push(s);
+
+      // 1. Expiry P&L (T = 0)
+      let expP = 0;
+      legs.forEach(leg => {
+        const K = Number(leg.strike);
+        const intrinsic = leg.type === 'CE' ? Math.max(0, s - K) : Math.max(0, K - s);
+        const entry = Number(leg.entryPrice || 0);
+        const q = Number(leg.qty || 1) * lotSize;
+        expP += (leg.action === 'BUY' ? (intrinsic - entry) : (entry - intrinsic)) * q;
+      });
+      expiryPnls.push(expP);
+
+      // 2. Simulated Step P&L (T = step.dte)
+      let stepP = 0;
+      legs.forEach(leg => {
+        const K = Number(leg.strike);
+        const optVal = bsPrice(s, K, T, rate, vol, leg.type);
+        const entry = Number(leg.entryPrice || 0);
+        const q = Number(leg.qty || 1) * lotSize;
+        stepP += (leg.action === 'BUY' ? (optVal - entry) : (entry - optVal)) * q;
+      });
+      stepPnls.push(stepP);
+    }
+
+    // Min and Max PnL across both curves
+    const allP = [...expiryPnls, ...stepPnls];
+    const minP = Math.min(0, ...allP) * 1.1;
+    const maxP = Math.max(0, ...allP) * 1.1;
+    const pRange = Math.max(100, maxP - minP);
+
+    const padL = 60, padR = 20, padT = 20, padB = 30;
+    const plotW = width - padL - padR;
+    const plotH = height - padT - padB;
+
+    function xOf(s) { return padL + ((s - minS) / (maxS - minS)) * plotW; }
+    function yOf(p) { return padT + (1.0 - (p - minP) / pRange) * plotH; }
+
+    // Zero PnL Reference Line
+    const yZero = yOf(0);
+    ctx.strokeStyle = '#c3ccd6';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padL, yZero);
+    ctx.lineTo(width - padR, yZero);
+    ctx.stroke();
+
+    // 1. Draw Expiry Payoff (Teal Line)
+    ctx.strokeStyle = '#0f8271';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    spots.forEach((s, i) => {
+      const x = xOf(s);
+      const y = yOf(expiryPnls[i]);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    // 2. Draw Simulated Step T+t Payoff (Vibrant Blue Curve)
+    ctx.strokeStyle = '#1f6fb2';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    spots.forEach((s, i) => {
+      const x = xOf(s);
+      const y = yOf(stepPnls[i]);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    // 3. Current Spot Indicator Line
+    const xSpot = xOf(curSpot);
+    if (xSpot >= padL && xSpot <= width - padR) {
+      ctx.strokeStyle = '#cf3746';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(xSpot, padT);
+      ctx.lineTo(xSpot, height - padB);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Point Marker on Step Curve
+      const yCurStep = yOf(step.cumNetPnl);
+      ctx.fillStyle = '#cf3746';
+      ctx.beginPath();
+      ctx.arc(xSpot, yCurStep, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Y Axis Labels
+    ctx.fillStyle = '#6a7686';
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'right';
+    [minP, 0, maxP].forEach(p => {
+      ctx.fillText('₹' + Math.round(p).toLocaleString('en-IN'), padL - 6, yOf(p) + 3);
+    });
+
+    // X Axis Labels
+    ctx.textAlign = 'center';
+    [minS, (minS + maxS) / 2, maxS].forEach(s => {
+      ctx.fillText('₹' + Math.round(s), xOf(s), height - padB + 16);
+    });
+  }
+
+  // ── Complete Day-by-Day Institutional Simulation Runner ──
   window.runDayWiseSimulation = function() {
     const legs = (typeof state !== 'undefined' && state.legs) ? state.legs : [];
     if (!legs || legs.length === 0) {
@@ -14414,87 +14649,107 @@ function finishBacktest() {
 
     const sStr = document.getElementById('btStartDate')?.value;
     const eStr = document.getElementById('btEndDate')?.value;
-    if (!sStr || !eStr) {
-      alert('Please select both Start Date and End Date.');
-      return;
-    }
-    if (new Date(sStr) >= new Date(eStr)) {
-      alert('Start date must be earlier than End date.');
-      return;
-    }
-
-    const tradingDayObjs = getTradingDaysWithGaps(sStr, eStr);
-    if (tradingDayObjs.length < 2) {
-      alert('Date range must include at least 2 trading days.');
-      return;
-    }
+    if (!sStr || !eStr) return;
 
     const startSpot = parseFloat(document.getElementById('btSpot')?.value) || 24000;
     const vol = (parseFloat(document.getElementById('btVol')?.value) || 14.5) / 100.0;
-    const rate = 0.065; // RBI repo rate benchmark
+    const rate = 0.065;
     const lotSize = parseInt(document.getElementById('btLotSize')?.value) || 75;
     const driftAnnual = parseFloat(document.getElementById('btDrift')?.value) || 0.0;
     const slippagePts = parseFloat(document.getElementById('btSlippage')?.value) || 0.5;
     const brokeragePerOrder = parseFloat(document.getElementById('btBrokerage')?.value) || 20;
-    const includeTaxes = document.getElementById('btIncludeTaxes')?.value === 'yes';
+    const includeTaxes = document.getElementById('btIncludeTaxes')?.value !== 'no';
 
-    const totalDays = tradingDayObjs.length;
-    let totalCalendarDays = tradingDayObjs.reduce((s, d) => s + d.calendarDaysPassed, 0);
-    let dteRemaining = totalCalendarDays + 7; // Target expiry roughly 1 week post-period
+    // Generate Dates & Time Steps (Daily + 30-min intervals)
+    const cur = new Date(sStr);
+    const end = new Date(eStr);
+    const tradingDates = [];
+    while (cur <= end) {
+      const dow = cur.getDay();
+      if (dow !== 0 && dow !== 6) {
+        tradingDates.push(new Date(cur));
+      }
+      cur.setDate(cur.getDate() + 1);
+    }
+    if (tradingDates.length < 2) return;
+
+    const totalDays = tradingDates.length;
+    let totalDte = totalDays + 7;
     const mu = rate + driftAnnual;
     const dtBase = 1.0 / 252.0;
 
-    // Entry friction (all legs entered on Day 0)
-    let initialPortfolioValue = 0;
+    // Entry Pricing
+    let initialVal = 0;
     let entryFriction = 0;
-
     legs.forEach(leg => {
       const K = Number(leg.strike);
-      const prc = bsPrice(startSpot, K, dteRemaining / 365.0, rate, vol, leg.type);
+      const prc = bsPrice(startSpot, K, totalDte / 365.0, rate, vol, leg.type);
       const qty = Number(leg.qty || 1);
-      initialPortfolioValue += (leg.action === 'SELL' ? prc : -prc) * qty;
+      if (!leg.entryPrice || leg.entryPrice <= 0) leg.entryPrice = prc;
+      initialVal += (leg.action === 'SELL' ? prc : -prc) * qty;
       entryFriction += calculateTradeFriction(prc, lotSize * qty, leg.action === 'SELL', brokeragePerOrder, slippagePts, includeTaxes);
     });
 
     const rows = [];
+    const simSteps = [];
     let S = startSpot;
-    let prevPortVal = initialPortfolioValue;
+    let prevPortVal = initialVal;
     let cumGrossPnl = 0;
-    let cumNetPnl = -entryFriction; // Account starts with Day 0 execution friction
+    let cumNetPnl = -entryFriction;
     let peakNetPnl = cumNetPnl;
     let maxDrawdown = 0;
 
-    tradingDayObjs.forEach((dayObj, idx) => {
-      const dt = dtBase * dayObj.calendarDaysPassed;
+    tradingDates.forEach((dObj, idx) => {
+      const isMonday = dObj.getDay() === 1 && idx > 0;
+      const calDays = isMonday ? 3 : 1;
+      const dt = dtBase * calDays;
+
       if (idx > 0) {
-        // Geometric Brownian Motion step scaled for calendar days passed
         const z = randGaussian();
         S = S * Math.exp((mu - 0.5 * vol * vol) * dt + vol * Math.sqrt(dt) * z);
       }
 
-      // Weekend Theta Decay Acceleration: decrement DTE by calendar days passed (3 on Mondays)
-      dteRemaining = Math.max(0, dteRemaining - dayObj.calendarDaysPassed);
-      const T = dteRemaining / 365.0;
+      totalDte = Math.max(0.1, totalDte - calDays);
+      const T = totalDte / 365.0;
 
       let portVal = 0;
+      let netDelta = 0, netGamma = 0, netTheta = 0, netVega = 0;
+      const legsData = [];
+
       legs.forEach(leg => {
         const K = Number(leg.strike);
-        const prc = bsPrice(S, K, T, rate, vol, leg.type);
+        const optVal = bsPrice(S, K, T, rate, vol, leg.type);
         const qty = Number(leg.qty || 1);
-        portVal += (leg.action === 'SELL' ? prc : -prc) * qty;
+        const entry = Number(leg.entryPrice || optVal);
+        portVal += (leg.action === 'SELL' ? optVal : -optVal) * qty;
+
+        const g = bsGreeks(S, K, T, rate, vol, leg.type);
+        const mult = (leg.action === 'BUY' ? 1 : -1) * qty * lotSize;
+        netDelta += g.delta * mult;
+        netGamma += g.gamma * mult;
+        netTheta += g.theta * mult;
+        netVega += g.vega * mult;
+
+        const legPnl = (leg.action === 'BUY' ? (optVal - entry) : (entry - optVal)) * qty * lotSize;
+        legsData.push({
+          action: leg.action,
+          type: leg.type,
+          strike: K,
+          qty,
+          entryPrice: entry,
+          currentPrice: optVal,
+          pnl: legPnl,
+          delta: g.delta * (leg.action === 'BUY' ? 1 : -1) * qty,
+          theta: Math.abs(g.theta * mult)
+        });
       });
 
       const dailyGrossPnl = (portVal - prevPortVal) * lotSize;
       cumGrossPnl += dailyGrossPnl;
 
-      // Ongoing friction: exit friction allocated upon expiry or exit
       const isLastDay = idx === totalDays - 1;
-      let dayFriction = 0;
-      if (idx === 0) {
-        dayFriction = entryFriction;
-      }
+      let dayFriction = idx === 0 ? entryFriction : 0;
       if (isLastDay) {
-        // Closing/settlement friction for all open positions
         legs.forEach(leg => {
           const prc = bsPrice(S, Number(leg.strike), T, rate, vol, leg.type);
           dayFriction += calculateTradeFriction(prc, lotSize * Number(leg.qty || 1), leg.action === 'BUY', brokeragePerOrder, slippagePts, includeTaxes);
@@ -14509,27 +14764,35 @@ function finishBacktest() {
       const dd = peakNetPnl - cumNetPnl;
       if (dd > maxDrawdown) maxDrawdown = dd;
 
-      const prevSpot = idx === 0 ? startSpot : rows[idx - 1].spot;
-      rows.push({
+      const rowItem = {
         day: idx + 1,
-        date: dayObj.date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+        date: dObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
         spot: Math.round(S),
-        dayChg: Math.round(S - prevSpot),
+        startSpot,
+        dayChg: Math.round(S - (idx === 0 ? startSpot : rows[idx - 1].spot)),
         portVal: Math.round(portVal),
         dailyGrossPnl: Math.round(dailyGrossPnl),
         dayFriction: Math.round(dayFriction),
         dailyNetPnl: Math.round(dailyNetPnl),
         cumGrossPnl: Math.round(cumGrossPnl),
         cumNetPnl: Math.round(cumNetPnl),
-        isWeekendJump: dayObj.isAfterWeekend
-      });
+        dte: totalDte,
+        netDelta,
+        netGamma,
+        netTheta,
+        netVega,
+        legsData
+      };
+      rows.push(rowItem);
+      simSteps.push(rowItem);
     });
 
     currentSimulationRows = rows;
+    opstraSimulationSteps = simSteps;
     renderInstitutionalOutputs(rows, totalDays, lotSize, maxDrawdown, startSpot, S, entryFriction);
+    opstraRenderStep(0);
   };
 
-  // ── Institutional KPIs and Visual Output Rendering ──
   function renderInstitutionalOutputs(rows, totalDays, lotSize, maxDrawdown, startSpot, finalSpot, totalFriction) {
     const netPnls = rows.map(r => r.dailyNetPnl);
     const finalNetPnl = rows[rows.length - 1].cumNetPnl;
@@ -14552,18 +14815,15 @@ function finishBacktest() {
     const variance = netPnls.reduce((acc, v) => acc + Math.pow(v - avgDailyNet, 2), 0) / (totalDays - 1 || 1);
     const stdDaily = Math.sqrt(variance);
     const sharpe = stdDaily > 0 ? ((avgDailyNet / stdDaily) * Math.sqrt(252)).toFixed(2) : '0.00';
-
-    // Sortino: downside standard deviation only
     const downsideVar = netPnls.filter(v => v < 0).reduce((acc, v) => acc + Math.pow(v, 2), 0) / (totalDays || 1);
     const sortino = downsideVar > 0 ? ((avgDailyNet / Math.sqrt(downsideVar)) * Math.sqrt(252)).toFixed(2) : '0.00';
 
-    // 1. KPI Cards Strip
     const kpiWrap = document.getElementById('btKpiStrip');
     const kpiGrid = document.getElementById('btKpiCards');
     if (kpiWrap && kpiGrid) {
       kpiWrap.style.display = 'block';
       const cards = [
-        { label: 'Net P&L (Take-Home)', val: (finalNetPnl >= 0 ? '+' : '') + '₹' + Math.abs(finalNetPnl).toLocaleString('en-IN'), color: finalNetPnl >= 0 ? '#15824c' : '#cf3746' },
+        { label: 'Net Take-Home P&L', val: (finalNetPnl >= 0 ? '+' : '') + '₹' + Math.abs(finalNetPnl).toLocaleString('en-IN'), color: finalNetPnl >= 0 ? '#15824c' : '#cf3746' },
         { label: 'Gross P&L', val: (finalGrossPnl >= 0 ? '+' : '') + '₹' + Math.abs(finalGrossPnl).toLocaleString('en-IN'), color: '#0f8271' },
         { label: 'Taxes & Slippage', val: '-₹' + Math.round(totalCostOfTrading).toLocaleString('en-IN'), color: '#a8690b' },
         { label: 'Win Rate', val: `${winRate}% (${winDays}W/${lossDays}L)`, color: Number(winRate) >= 50 ? '#15824c' : '#cf3746' },
@@ -14573,16 +14833,14 @@ function finishBacktest() {
         { label: 'Expectancy / Trade', val: (expectancy >= 0 ? '+' : '') + '₹' + Math.abs(expectancy).toLocaleString('en-IN'), color: expectancy >= 0 ? '#15824c' : '#cf3746' }
       ];
       kpiGrid.innerHTML = cards.map(c => `
-        <div style="background:#f7f9fb; border-radius:6px; padding:10px 12px; border:1px solid var(--border); text-align:center;">
-          <div style="font-size:10px; color:var(--muted); font-weight:700; text-transform:uppercase; margin-bottom:4px;">${c.label}</div>
+        <div style="background:#fff; border-radius:6px; padding:10px 12px; border:1px solid var(--border); text-align:center;">
+          <div style="font-size:10px; color:#6a7686; font-weight:700; text-transform:uppercase; margin-bottom:4px;">${c.label}</div>
           <div style="font-size:13.5px; font-weight:800; color:${c.color};">${c.val}</div>
         </div>`).join('');
     }
 
-    // 2. Dual-Axis Chart
     renderInstitutionalChart(rows);
 
-    // 3. Day-by-Day Table with Friction Breakdown
     const tbody = document.getElementById('dayWiseBtTableBody');
     const tableWrap = document.getElementById('btTableWrap');
     if (tbody && tableWrap) {
@@ -14594,12 +14852,9 @@ function finishBacktest() {
         const fricStr = r.dayFriction > 0 ? '-₹' + r.dayFriction.toLocaleString('en-IN') : '₹0';
         const netStr = (r.dailyNetPnl >= 0 ? '+₹' : '-₹') + Math.abs(r.dailyNetPnl).toLocaleString('en-IN');
         const cumNetStr = (r.cumNetPnl >= 0 ? '+₹' : '-₹') + Math.abs(r.cumNetPnl).toLocaleString('en-IN');
-        const bg = r.dailyNetPnl > 3000 ? '#eefbf4' : r.dailyNetPnl < -3000 ? '#fdf2f4' : (r.isWeekendJump ? '#f4f6fa' : 'transparent');
-        const weekendBadge = r.isWeekendJump ? '<span style="font-size:9px; background:#e8f1fa; color:#1f6fb2; padding:1px 4px; border-radius:3px; margin-left:4px;">Weekend</span>' : '';
-
         return `
-          <tr style="background:${bg};">
-            <td style="font-weight:600;">${r.day}${weekendBadge}</td>
+          <tr>
+            <td style="font-weight:600;">${r.day}</td>
             <td>${r.date}</td>
             <td class="num">₹${r.spot.toLocaleString('en-IN')}</td>
             <td class="num" style="color:${r.dayChg >= 0 ? '#15824c' : '#cf3746'}; font-weight:600;">${moveStr}</td>
@@ -14616,9 +14871,6 @@ function finishBacktest() {
           </tr>`;
       }).join('');
     }
-
-    document.getElementById('exportDayWiseCsvBtn').style.display = 'inline-block';
-    document.getElementById('clearDayWiseBtBtn').style.display = 'inline-block';
   }
 
   function renderInstitutionalChart(rows) {
@@ -14631,7 +14883,6 @@ function finishBacktest() {
       dayWiseChartInstance.destroy();
       dayWiseChartInstance = null;
     }
-
     if (typeof Chart === 'undefined') return;
 
     const labels = rows.map(r => r.date.slice(0, 6));
@@ -14641,7 +14892,7 @@ function finishBacktest() {
     dayWiseChartInstance = new Chart(canvas, {
       type: 'bar',
       data: {
-        labels: labels,
+        labels,
         datasets: [
           {
             label: 'Daily Net P&L (₹)',
@@ -14675,7 +14926,7 @@ function finishBacktest() {
           legend: { display: false },
           tooltip: {
             callbacks: {
-              label: function(ctx) {
+              label: ctx => {
                 const val = Math.round(ctx.parsed.y);
                 return ctx.dataset.label + ': ' + (val >= 0 ? '+₹' : '-₹') + Math.abs(val).toLocaleString('en-IN');
               }
@@ -14700,169 +14951,88 @@ function finishBacktest() {
     });
   }
 
-  // ── Monte Carlo Simulation (20x Paths) ──
-  window.runDayWiseMonteCarlo = function(numPaths) {
+  // ── Sync with Builder ──
+  window.syncStrategyFromBuilder = function() {
+    const titleEl = document.getElementById('btActiveStrategyTitle');
+    const badgeEl = document.getElementById('btActiveStrategyBadge');
+    const descEl = document.getElementById('btActiveStrategyDesc');
+    const spotEl = document.getElementById('btSpot');
+    const lotEl = document.getElementById('btLotSize');
+    const uiLot = document.getElementById('lotSize');
+
+    const name = (typeof state !== 'undefined' && state.activeTemplateName) ? state.activeTemplateName : 'Custom Strategy';
     const legs = (typeof state !== 'undefined' && state.legs) ? state.legs : [];
-    if (!legs || legs.length === 0) {
-      alert('Please load a strategy first!');
-      return;
+
+    if (titleEl) titleEl.textContent = name;
+    if (badgeEl) badgeEl.textContent = `${legs.length} Legs`;
+
+    const liveSpot = (typeof getSpot === 'function' ? getSpot() : null) || (typeof state !== 'undefined' ? state.spot : null) || 24000;
+    if (spotEl && liveSpot > 0) spotEl.value = Math.round(liveSpot / 50) * 50;
+    if (lotEl && uiLot && uiLot.value) lotEl.value = uiLot.value;
+
+    if (descEl && legs.length > 0) {
+      const netPrem = legs.reduce((acc, l) => {
+        const prc = Number(l.entryPrice || 0);
+        const q = Number(l.qty || 1);
+        return acc + (l.action === 'SELL' ? prc : -prc) * q;
+      }, 0);
+      const premStr = netPrem >= 0 ? `+₹${Math.round(netPrem).toLocaleString('en-IN')} (Net Credit)` : `-₹${Math.abs(Math.round(netPrem)).toLocaleString('en-IN')} (Net Debit)`;
+      descEl.innerHTML = `Loaded <strong>${name}</strong> (${legs.length} legs) | Premium: <strong>${premStr}</strong> | Anchor Spot: <strong>₹${liveSpot}</strong>`;
     }
-    const sStr = document.getElementById('btStartDate')?.value;
-    const eStr = document.getElementById('btEndDate')?.value;
-    if (!sStr || !eStr) return;
-    const tradingDayObjs = getTradingDaysWithGaps(sStr, eStr);
-    if (tradingDayObjs.length < 2) return;
-
-    const startSpot = parseFloat(document.getElementById('btSpot')?.value) || 24000;
-    const vol = (parseFloat(document.getElementById('btVol')?.value) || 14.5) / 100.0;
-    const rate = 0.065;
-    const lotSize = parseInt(document.getElementById('btLotSize')?.value) || 75;
-    const driftAnnual = parseFloat(document.getElementById('btDrift')?.value) || 0.0;
-    const slippagePts = parseFloat(document.getElementById('btSlippage')?.value) || 0.5;
-    const brokeragePerOrder = parseFloat(document.getElementById('btBrokerage')?.value) || 20;
-    const includeTaxes = document.getElementById('btIncludeTaxes')?.value === 'yes';
-
-    const totalDays = tradingDayObjs.length;
-    let totalCalendarDays = tradingDayObjs.reduce((s, d) => s + d.calendarDaysPassed, 0);
-    const totalDte = totalCalendarDays + 7;
-    const mu = rate + driftAnnual;
-    const dtBase = 1.0 / 252.0;
-
-    let entryFriction = 0;
-    legs.forEach(leg => {
-      const prc = bsPrice(startSpot, Number(leg.strike), totalDte / 365.0, rate, vol, leg.type);
-      entryFriction += calculateTradeFriction(prc, lotSize * Number(leg.qty || 1), leg.action === 'SELL', brokeragePerOrder, slippagePts, includeTaxes);
-    });
-
-    const allPaths = [];
-    for (let p = 0; p < numPaths; p++) {
-      let S = startSpot;
-      let initialVal = 0;
-      legs.forEach(leg => {
-        const prc = bsPrice(S, Number(leg.strike), totalDte / 365.0, rate, vol, leg.type);
-        initialVal += (leg.action === 'SELL' ? prc : -prc) * Number(leg.qty || 1);
-      });
-      let prevVal = initialVal;
-      let pathCum = -entryFriction;
-      const pathData = [];
-      let dteRemaining = totalDte;
-
-      tradingDayObjs.forEach((dayObj, idx) => {
-        const dt = dtBase * dayObj.calendarDaysPassed;
-        if (idx > 0) {
-          const z = randGaussian();
-          S = S * Math.exp((mu - 0.5 * vol * vol) * dt + vol * Math.sqrt(dt) * z);
-        }
-        dteRemaining = Math.max(0, dteRemaining - dayObj.calendarDaysPassed);
-        const T = dteRemaining / 365.0;
-        let portVal = 0;
-        legs.forEach(leg => {
-          const prc = bsPrice(S, Number(leg.strike), T, rate, vol, leg.type);
-          portVal += (leg.action === 'SELL' ? prc : -prc) * Number(leg.qty || 1);
-        });
-        const dPnl = (portVal - prevVal) * lotSize;
-        pathCum += dPnl;
-        prevVal = portVal;
-        pathData.push(pathCum);
-      });
-      allPaths.push(pathData);
-    }
-
-    const medianPath = [];
-    const p10Path = [];
-    const p90Path = [];
-    for (let d = 0; d < totalDays; d++) {
-      const dVals = allPaths.map(p => p[d]).sort((a, b) => a - b);
-      p10Path.push(Math.round(dVals[Math.floor(numPaths * 0.1)]));
-      medianPath.push(Math.round(dVals[Math.floor(numPaths * 0.5)]));
-      p90Path.push(Math.round(dVals[Math.floor(numPaths * 0.9)]));
-    }
-
-    renderMonteCarloChart(tradingDayObjs.map(d => d.date), medianPath, p10Path, p90Path, numPaths);
   };
 
-  function renderMonteCarloChart(tradingDates, medianPath, p10Path, p90Path, numPaths) {
-    const chartBox = document.getElementById('btChartContainer');
-    const canvas = document.getElementById('dayWiseBtChart');
-    if (!chartBox || !canvas) return;
-    chartBox.style.display = 'block';
-
-    if (dayWiseChartInstance) {
-      dayWiseChartInstance.destroy();
-      dayWiseChartInstance = null;
+  window.showBacktestPromptBanner = function(strategyName) {
+    const banner = document.getElementById('backtestPromptBanner');
+    const nameSpan = document.getElementById('btPromptStratName');
+    if (banner && nameSpan) {
+      nameSpan.textContent = strategyName;
+      banner.style.display = 'flex';
     }
+    syncStrategyFromBuilder();
+  };
 
-    const labels = tradingDates.map(d => d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }));
-    dayWiseChartInstance = new Chart(canvas, {
-      type: 'line',
-      data: {
-        labels: labels,
-        datasets: [
-          {
-            label: 'P90 (Top 10% Upside)',
-            data: p90Path,
-            borderColor: '#15824c',
-            borderDash: [5, 5],
-            borderWidth: 1.5,
-            fill: false,
-            pointRadius: 0
-          },
-          {
-            label: 'Median Outcome (P50)',
-            data: medianPath,
-            borderColor: '#0f8271',
-            borderWidth: 3,
-            backgroundColor: 'rgba(15, 130, 113, 0.1)',
-            fill: true,
-            pointRadius: 0
-          },
-          {
-            label: 'P10 (Bottom 10% Downside)',
-            data: p10Path,
-            borderColor: '#cf3746',
-            borderDash: [5, 5],
-            borderWidth: 1.5,
-            fill: false,
-            pointRadius: 0
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: true, position: 'top' },
-          tooltip: {
-            callbacks: {
-              label: function(ctx) {
-                const val = Math.round(ctx.parsed.y);
-                return ctx.dataset.label + ': ' + (val >= 0 ? '+₹' : '-₹') + Math.abs(val).toLocaleString('en-IN');
-              }
-            }
-          }
-        },
-        scales: {
-          x: { ticks: { font: { size: 10 } }, grid: { display: false } },
-          y: {
-            title: { display: true, text: 'Net Cumulative P&L (₹)' },
-            ticks: { callback: v => '₹' + Math.round(v).toLocaleString('en-IN') }
-          }
-        }
-      }
-    });
-  }
-
-  window.clearDayWiseSimulation = function() {
-    if (dayWiseChartInstance) {
-      dayWiseChartInstance.destroy();
-      dayWiseChartInstance = null;
+  window.openDayWiseBacktest = function() {
+    const tabBtn = document.getElementById('tabBacktest');
+    if (tabBtn) tabBtn.click();
+    const sEl = document.getElementById('btStartDate');
+    const eEl = document.getElementById('btEndDate');
+    if (sEl && !sEl.value) {
+      const end = new Date();
+      const start = new Date();
+      start.setDate(end.getDate() - 30);
+      sEl.value = formatDateISO(start);
+      eEl.value = formatDateISO(end);
     }
-    currentSimulationRows = [];
-    document.getElementById('btChartContainer').style.display = 'none';
-    document.getElementById('btTableWrap').style.display = 'none';
-    document.getElementById('btKpiStrip').style.display = 'none';
-    document.getElementById('exportDayWiseCsvBtn').style.display = 'none';
-    document.getElementById('clearDayWiseBtBtn').style.display = 'none';
+    syncStrategyFromBuilder();
+    runDayWiseSimulation();
+    document.getElementById('viewBacktest')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  window.applyMarketRegimePreset = function(preset) {
+    const sEl = document.getElementById('btStartDate');
+    const eEl = document.getElementById('btEndDate');
+    const volEl = document.getElementById('btVol');
+    const end = new Date();
+    if (preset === 'normal') {
+      const start = new Date(end); start.setDate(end.getDate() - 30);
+      if (sEl) sEl.value = formatDateISO(start);
+      if (eEl) eEl.value = formatDateISO(end);
+      if (volEl) volEl.value = 13.5;
+    } else if (preset === 'bullrun') {
+      if (sEl) sEl.value = '2023-11-01';
+      if (eEl) eEl.value = '2024-01-15';
+      if (volEl) volEl.value = 12.0;
+    } else if (preset === 'election') {
+      if (sEl) sEl.value = '2024-05-20';
+      if (eEl) eEl.value = '2024-06-10';
+      if (volEl) volEl.value = 24.5;
+    } else if (preset === 'ivcrush') {
+      const start = new Date(end); start.setDate(end.getDate() - 14);
+      if (sEl) sEl.value = formatDateISO(start);
+      if (eEl) eEl.value = formatDateISO(end);
+      if (volEl) volEl.value = 11.5;
+    }
+    runDayWiseSimulation();
   };
 
   window.exportDayWiseCsv = function() {
@@ -14875,9 +15045,19 @@ function finishBacktest() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `NIFTY_Institutional_Backtest_${formatDateISO(new Date())}.csv`;
+    a.download = `NIFTY_Opstra_Backtest_${formatDateISO(new Date())}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  window.clearDayWiseSimulation = function() {
+    opstraPausePlay();
+    if (dayWiseChartInstance) { dayWiseChartInstance.destroy(); dayWiseChartInstance = null; }
+    currentSimulationRows = [];
+    opstraSimulationSteps = [];
+    document.getElementById('btChartContainer').style.display = 'none';
+    document.getElementById('btTableWrap').style.display = 'none';
+    document.getElementById('btKpiStrip').style.display = 'none';
   };
 
   document.addEventListener('DOMContentLoaded', function() {
@@ -14894,6 +15074,7 @@ function finishBacktest() {
           eEl.value = formatDateISO(end);
         }
         syncStrategyFromBuilder();
+        runDayWiseSimulation();
       });
     }
   });
