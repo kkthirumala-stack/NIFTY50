@@ -1301,207 +1301,203 @@
           <!-- Tab 5: Day-by-Day Backtest Simulator -->
           <div id="viewBacktest" class="tab-pane" hidden>
             <!-- Opstra / Sensibull Style Simulator Header -->
-            <div style="padding:14px 18px; border-bottom:1px solid var(--border); background:#ffffff;">
-              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px;">
-                <div>
-                  <div style="font-size:16px; font-weight:800; color:#1d2733; display:flex; align-items:center; gap:8px;">
-                    <span id="btActiveStrategyTitle">No Strategy Loaded</span>
-                    <span id="btActiveStrategyBadge" style="font-size:11px; padding:2px 10px; border-radius:12px; background:#e6f4f1; color:#0f8271; font-weight:700;">0 Legs</span>
-                    <span style="font-size:11px; padding:2px 8px; border-radius:4px; background:#f0f4f8; color:#1f6fb2; font-weight:600;">Opstra &amp; Sensibull Engine</span>
+            <div style="padding:10px 16px; border-bottom:1px solid var(--border); background:#ffffff; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+              <div>
+                <div style="font-size:15px; font-weight:800; color:#1d2733; display:flex; align-items:center; gap:8px;">
+                  <span id="btActiveStrategyTitle">No Strategy Loaded</span>
+                  <span id="btActiveStrategyBadge" style="font-size:11px; padding:2px 8px; border-radius:10px; background:#e6f4f1; color:#0f8271; font-weight:700;">0 Legs</span>
+                  <span style="font-size:11px; padding:2px 8px; border-radius:4px; background:#f0f4f8; color:#1f6fb2; font-weight:600;">Opstra &amp; Sensibull Suite</span>
+                </div>
+                <div style="font-size:11px; color:#6a7686; margin-top:2px;" id="btActiveStrategyDesc">
+                  Interactive side-by-side simulator. Step through time, observe Greeks &amp; morphing payoff curves in real time.
+                </div>
+              </div>
+              <div style="display:flex; gap:8px; align-items:center;">
+                <button class="btn small primary" type="button" onclick="openOpstraInSeparateWindow()" title="Open simulator in a detached separate window" style="background:#0f8271; font-weight:700; color:#fff;">⧉ Separate Window</button>
+                <button class="btn small" type="button" onclick="syncStrategyFromBuilder()" title="Sync current legs from Strategy Builder">🔄 Sync Builder</button>
+                <button class="btn small ghost" type="button" onclick="document.getElementById('section-backtest')?.scrollIntoView({behavior:'smooth'})" title="Jump to Historical Expiry Backtest Engine">📜 Expiry Engine</button>
+              </div>
+            </div>
+
+            <!-- Optimized Side-by-Side 2-Column Layout -->
+            <div style="display:grid; grid-template-columns: minmax(430px, 47%) minmax(460px, 53%); gap:12px; padding:12px 14px; background:var(--bg); align-items:start;">
+
+              <!-- LEFT COLUMN: Time-Step Navigation, Greeks & Controls -->
+              <div style="display:flex; flex-direction:column; gap:10px;">
+
+                <!-- 1. Time-Step Navigation Bar -->
+                <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
+                  <div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+                    <span>⏱️ Time-Step Stepper (Opstra Controls)</span>
+                    <span id="opstraLivePnlBadge" style="padding:2px 8px; border-radius:10px; font-weight:800; font-size:11.5px; background:#e6f4f1; color:#0f8271;">₹0.00</span>
                   </div>
-                  <div style="font-size:11.5px; color:#6a7686; margin-top:3px;" id="btActiveStrategyDesc">
-                    Step through time by <strong>1 Day</strong> or <strong>30 Minutes</strong>. Watch the P&amp;L curve morph in real-time as Theta decays into the expiry payoff line.
+
+                  <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
+                    <button class="btn small ghost" type="button" onclick="opstraStepToStart()" title="Reset to Entry (Day 0)" style="padding:3px 7px;">⏮ Start</button>
+                    <button class="btn small ghost" type="button" onclick="opstraStepTime(-1.0)" title="Step back 1 Day" style="padding:3px 7px;">◀◀ -1D</button>
+                    <button class="btn small ghost" type="button" onclick="opstraStepTime(-0.07)" title="Step back 30 Minutes" style="padding:3px 7px;">◀ -30m</button>
+                    <button class="btn small primary" id="opstraPlayBtn" type="button" onclick="opstraTogglePlay()" style="min-width:65px; font-weight:700; padding:3px 9px;">▶ Play</button>
+                    <button class="btn small ghost" type="button" onclick="opstraStepTime(0.07)" title="Step forward 30 Minutes" style="padding:3px 7px;">+30m ▶</button>
+                    <button class="btn small ghost" type="button" onclick="opstraStepTime(1.0)" title="Step forward 1 Day" style="padding:3px 7px;">+1D ▶▶</button>
+                    <button class="btn small ghost" type="button" onclick="opstraStepToEnd()" title="Jump to Expiry (0 DTE)" style="padding:3px 7px;">⏭ Expiry</button>
+                    <select id="opstraPlaySpeed" style="padding:2px 5px; border-radius:4px; border:1px solid var(--border); font-size:11px; background:#fff;">
+                      <option value="1">1x</option>
+                      <option value="2">2x</option>
+                      <option value="5">5x</option>
+                    </select>
+                  </div>
+
+                  <!-- Status Readout -->
+                  <div style="display:flex; justify-content:space-between; align-items:center; background:#f7f9fb; padding:6px 10px; border-radius:4px; font-size:11px; color:#1d2733; font-weight:600;">
+                    <div><span style="color:#6a7686;">Time:</span> <span id="opstraSimTime" style="font-weight:700;">Day 0</span></div>
+                    <div><span style="color:#6a7686;">DTE:</span> <span id="opstraDteDisplay" style="font-weight:700;">--</span></div>
+                    <div><span style="color:#6a7686;">Spot:</span> <span id="opstraSpotDisplay" style="font-weight:700;">₹24,000</span> <span id="opstraSpotMove" style="font-size:10.5px;">(0 pts)</span></div>
                   </div>
                 </div>
-                <div style="display:flex; gap:8px; align-items:center;">
-                  <button class="btn small" type="button" onclick="syncStrategyFromBuilder()" title="Sync current legs from Strategy Builder">🔄 Sync Builder</button>
-                  <button class="btn small ghost" type="button" onclick="document.getElementById('section-backtest')?.scrollIntoView({behavior:'smooth'})" title="Jump to Historical Expiry Backtest Engine">📜 Expiry Engine</button>
-                </div>
-              </div>
 
-              <!-- Time-Step Navigation Bar (Opstra / Definedge Simulator Standard) -->
-              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:#f7f9fb; padding:10px 14px; border-radius:8px; border:1px solid var(--border); margin-bottom:12px;">
-                <!-- Step Controls -->
-                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <button class="btn small ghost" type="button" onclick="opstraStepToStart()" title="Reset to Entry (Day 0)">⏮ Start</button>
-                  <button class="btn small ghost" type="button" onclick="opstraStepTime(-1.0)" title="Step back 1 Day">◀◀ -1 Day</button>
-                  <button class="btn small ghost" type="button" onclick="opstraStepTime(-0.07)" title="Step back 30 Minutes">◀ -30m</button>
-                  <button class="btn small primary" id="opstraPlayBtn" type="button" onclick="opstraTogglePlay()" style="min-width:70px; font-weight:700;">▶ Play</button>
-                  <button class="btn small ghost" type="button" onclick="opstraStepTime(0.07)" title="Step forward 30 Minutes">+30m ▶</button>
-                  <button class="btn small ghost" type="button" onclick="opstraStepTime(1.0)" title="Step forward 1 Day">+1 Day ▶▶</button>
-                  <button class="btn small ghost" type="button" onclick="opstraStepToEnd()" title="Jump to Expiry (0 DTE)">⏭ Expiry</button>
-                  <select id="opstraPlaySpeed" style="padding:3px 6px; border-radius:4px; border:1px solid var(--border); font-size:11px; background:#fff;">
-                    <option value="1">1x Speed</option>
-                    <option value="2">2x Speed</option>
-                    <option value="5">5x Speed</option>
-                  </select>
+                <!-- 2. Portfolio Greeks Strip -->
+                <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;" id="opstraGreeksBar">
+                  <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
+                    <div style="font-size:9.5px; color:#6a7686; font-weight:700;">DELTA (Δ)</div>
+                    <div style="font-size:13px; font-weight:800; color:#1d2733;" id="opstraNetDelta">0.00</div>
+                  </div>
+                  <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
+                    <div style="font-size:9.5px; color:#6a7686; font-weight:700;">GAMMA (Γ)</div>
+                    <div style="font-size:13px; font-weight:800; color:#1d2733;" id="opstraNetGamma">0.0000</div>
+                  </div>
+                  <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
+                    <div style="font-size:9.5px; color:#6a7686; font-weight:700;">THETA (Θ/day)</div>
+                    <div style="font-size:13px; font-weight:800; color:#15824c;" id="opstraNetTheta">+₹0</div>
+                  </div>
+                  <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
+                    <div style="font-size:9.5px; color:#6a7686; font-weight:700;">VEGA (ν/1%)</div>
+                    <div style="font-size:13px; font-weight:800; color:#1f6fb2;" id="opstraNetVega">₹0</div>
+                  </div>
                 </div>
 
-                <!-- Live State Status Monitor -->
-                <div style="display:flex; align-items:center; gap:14px; font-size:12px; font-weight:600;">
-                  <div style="color:#1d2733;"><span style="color:#6a7686;">Sim Time:</span> <span id="opstraSimTime" style="font-weight:700;">Day 0 / Entry</span></div>
-                  <div style="color:#1d2733;"><span style="color:#6a7686;">DTE:</span> <span id="opstraDteDisplay" style="font-weight:700;">--</span></div>
-                  <div style="color:#1d2733;"><span style="color:#6a7686;">Spot:</span> <span id="opstraSpotDisplay" style="font-weight:700;">₹24,000</span> <span id="opstraSpotMove" style="font-size:11px;">(0 pts)</span></div>
-                  <div id="opstraLivePnlBadge" style="padding:3px 10px; border-radius:12px; font-weight:800; font-size:12.5px; background:#e6f4f1; color:#0f8271;">₹0.00</div>
+                <!-- 3. Parameter Controls -->
+                <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
+                  <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:8px;">
+                    <label class="field tight">
+                      <span>Regime</span>
+                      <select id="btRegimePreset" onchange="applyMarketRegimePreset(this.value)" style="padding:4px 6px; font-size:11px;">
+                        <option value="custom" selected>Custom</option>
+                        <option value="normal">Normal (13.5 IV)</option>
+                        <option value="bullrun">Bull Run (+12%)</option>
+                        <option value="election">Election (-6%)</option>
+                        <option value="ivcrush">IV Crush (-4%)</option>
+                      </select>
+                    </label>
+                    <label class="field tight">
+                      <span>Start Date</span>
+                      <input type="date" id="btStartDate" style="padding:4px 6px; font-size:11px;">
+                    </label>
+                    <label class="field tight">
+                      <span>End Date</span>
+                      <input type="date" id="btEndDate" style="padding:4px 6px; font-size:11px;">
+                    </label>
+                    <label class="field tight">
+                      <span>Start Spot (₹)</span>
+                      <input type="number" id="btSpot" step="50" style="padding:4px 6px; font-size:11px;" value="24000">
+                    </label>
+                    <label class="field tight">
+                      <span>IV %</span>
+                      <input type="number" id="btVol" step="0.5" style="padding:4px 6px; font-size:11px;" value="14.5">
+                    </label>
+                    <label class="field tight">
+                      <span>Slippage (pts)</span>
+                      <input type="number" id="btSlippage" step="0.1" style="padding:4px 6px; font-size:11px;" value="0.5">
+                    </label>
+                  </div>
+                  <div style="display:flex; gap:6px;">
+                    <button class="btn primary" id="runDayWiseBtBtn" type="button" onclick="runDayWiseSimulation()" style="font-weight:700; flex:1; padding:5px 10px;">▶ Run Simulation</button>
+                    <button class="btn" id="runDayWiseMcBtn" type="button" onclick="runDayWiseMonteCarlo(20)" title="Monte Carlo 20x Paths" style="padding:5px 10px;">🎲 MC 20x</button>
+                    <button class="btn ghost" type="button" onclick="clearDayWiseSimulation()" style="padding:5px 8px;">🗑</button>
+                  </div>
                 </div>
+
+                <!-- 4. Position Legs Valuation & Adjustments Table -->
+                <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
+                  <div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:6px; display:flex; justify-content:space-between;">
+                    <span>Position Legs (Real-Time Revaluation)</span>
+                    <span style="font-size:10px; color:#6a7686;">Roll ±50 to adjust</span>
+                  </div>
+                  <div class="table-wrap" style="max-height:190px; overflow-y:auto; border:1px solid var(--border); border-radius:4px;">
+                    <table class="payoff-table" style="width:100%; margin:0; font-size:11px;">
+                      <thead style="position:sticky; top:0; background:#f7f9fb; z-index:2;">
+                        <tr>
+                          <th>Leg</th>
+                          <th class="num">Entry</th>
+                          <th class="num">Live</th>
+                          <th class="num">P&amp;L (₹)</th>
+                          <th class="num">Δ</th>
+                          <th style="text-align:center;">Roll</th>
+                        </tr>
+                      </thead>
+                      <tbody id="opstraLegsBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+
               </div>
 
-              <!-- Portfolio Greeks Bar (Sensibull / Opstra Standard) -->
-              <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin-bottom:12px;" id="opstraGreeksBar">
-                <div style="background:#f7f9fb; border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;">
-                  <div style="font-size:10px; color:#6a7686; font-weight:700; text-transform:uppercase;">PORTFOLIO DELTA (Δ)</div>
-                  <div style="font-size:14px; font-weight:800; color:#1d2733;" id="opstraNetDelta">0.00</div>
+              <!-- RIGHT COLUMN: Payoff Canvas, KPIs, and Charts -->
+              <div style="display:flex; flex-direction:column; gap:10px;">
+
+                <!-- 1. Dynamic Payoff Canvas (Expiry vs Step T+t Curve) -->
+                <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <span style="font-size:11.5px; font-weight:700; color:#1d2733;">Dynamic Payoff Diagram</span>
+                    <div style="font-size:10px; display:flex; gap:10px; color:#6a7686;">
+                      <span><span style="display:inline-block; width:10px; height:2.5px; background:#0f8271; vertical-align:middle; margin-right:3px;"></span>Expiry (0 DTE)</span>
+                      <span><span style="display:inline-block; width:10px; height:2.5px; background:#1f6fb2; vertical-align:middle; margin-right:3px;"></span>Live (T+t)</span>
+                      <span><span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#cf3746; vertical-align:middle; margin-right:3px;"></span>Spot</span>
+                    </div>
+                  </div>
+                  <div style="position:relative; height:230px; width:100%; border:1px solid var(--border); border-radius:4px; background:#fafbfc;">
+                    <canvas id="opstraPayoffCanvas" style="width:100%; height:230px;"></canvas>
+                  </div>
                 </div>
-                <div style="background:#f7f9fb; border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;">
-                  <div style="font-size:10px; color:#6a7686; font-weight:700; text-transform:uppercase;">GAMMA (Γ)</div>
-                  <div style="font-size:14px; font-weight:800; color:#1d2733;" id="opstraNetGamma">0.0000</div>
+
+                <!-- 2. Institutional KPI Cards Strip -->
+                <div id="btKpiStrip" style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:8px 10px; display:none;">
+                  <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;" id="btKpiCards"></div>
                 </div>
-                <div style="background:#f7f9fb; border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;">
-                  <div style="font-size:10px; color:#6a7686; font-weight:700; text-transform:uppercase;">THETA DECAY (Θ / Day)</div>
-                  <div style="font-size:14px; font-weight:800; color:#15824c;" id="opstraNetTheta">+₹0.00</div>
+
+                <!-- 3. Dual-Axis Net P&L Chart -->
+                <div id="btChartContainer" style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px; display:none;">
+                  <div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:4px;">Cumulative vs Daily Net P&amp;L (After Taxes &amp; Slippage)</div>
+                  <div style="position:relative; height:190px; width:100%;">
+                    <canvas id="dayWiseBtChart" style="width:100%; height:190px;"></canvas>
+                  </div>
                 </div>
-                <div style="background:#f7f9fb; border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;">
-                  <div style="font-size:10px; color:#6a7686; font-weight:700; text-transform:uppercase;">VEGA (ν / 1% IV)</div>
-                  <div style="font-size:14px; font-weight:800; color:#1f6fb2;" id="opstraNetVega">₹0.00</div>
+
+                <!-- 4. Trade Execution Log -->
+                <div id="btTableWrap" style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px; display:none;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <span style="font-size:11.5px; font-weight:700; color:#1d2733;">Trade Execution Log</span>
+                    <button class="btn small ghost" type="button" onclick="exportDayWiseCsv()" style="padding:2px 8px; font-size:10.5px;">📥 CSV</button>
+                  </div>
+                  <div class="table-wrap" style="max-height:160px; overflow-y:auto; border:1px solid var(--border); border-radius:4px;">
+                    <table class="payoff-table" style="width:100%; margin:0; font-size:10.5px;">
+                      <thead style="position:sticky; top:0; background:#f7f9fb; z-index:2;">
+                        <tr>
+                          <th>Day</th>
+                          <th>Date</th>
+                          <th class="num">Spot (₹)</th>
+                          <th class="num">Move</th>
+                          <th class="num">Net Daily</th>
+                          <th class="num">Net Cum.</th>
+                          <th style="text-align:center;">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody id="dayWiseBtTableBody"></tbody>
+                    </table>
+                  </div>
                 </div>
+
               </div>
 
-              <!-- Parameter Controls (Market Regime, IV, Slippage, STT) -->
-              <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:10px; align-items:flex-end; padding:10px 12px; background:#fafbfc; border-radius:6px; border:1px solid var(--border);">
-                <label class="field tight">
-                  <span>Market Regime</span>
-                  <select id="btRegimePreset" onchange="applyMarketRegimePreset(this.value)" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff; font-weight:600; color:#0f8271;">
-                    <option value="custom" selected>Custom Range</option>
-                    <option value="normal">Normal (VIX 13.5)</option>
-                    <option value="bullrun">Bull Run (+12% Rally)</option>
-                    <option value="election">Election Shock (-6% Dip)</option>
-                    <option value="ivcrush">Post-Event IV Crush (-4%)</option>
-                  </select>
-                </label>
-                <label class="field tight">
-                  <span>Start Date</span>
-                  <input type="date" id="btStartDate" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff;">
-                </label>
-                <label class="field tight">
-                  <span>End Date</span>
-                  <input type="date" id="btEndDate" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff;">
-                </label>
-                <label class="field tight">
-                  <span>Start Spot (₹)</span>
-                  <input type="number" id="btSpot" step="50" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff;" value="24000">
-                </label>
-                <label class="field tight">
-                  <span>Implied Vol (IV %)</span>
-                  <input type="number" id="btVol" step="0.5" min="5" max="80" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff;" value="14.5">
-                </label>
-                <label class="field tight">
-                  <span>Slippage (pts/leg)</span>
-                  <input type="number" id="btSlippage" step="0.1" min="0" max="10" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff;" value="0.5" title="Opstra/Sensibull standard: 0.50 - 1.50 pts">
-                </label>
-                <label class="field tight">
-                  <span>Brokerage (₹/order)</span>
-                  <input type="number" id="btBrokerage" step="5" min="0" max="100" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff;" value="20">
-                </label>
-                <label class="field tight">
-                  <span>Lot Size</span>
-                  <input type="number" id="btLotSize" step="25" min="25" max="1500" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:#fff;" value="75">
-                </label>
-                <div style="display:flex; gap:6px;">
-                  <button class="btn primary" id="runDayWiseBtBtn" type="button" onclick="runDayWiseSimulation()" style="font-weight:700; width:100%;">▶ Run Full Sim</button>
-                  <button class="btn" id="runDayWiseMcBtn" type="button" onclick="runDayWiseMonteCarlo(20)" title="Monte Carlo 20x Paths">🎲 MC 20x</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Dynamic Payoff Canvas (Expiry Curve + Evolving Target T+t Curve) -->
-            <div style="padding:14px 18px; border-bottom:1px solid var(--border); background:#ffffff;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <span style="font-size:12px; font-weight:700; color:#1d2733;">Dynamic Payoff Diagram (Morphing T+t Line vs Expiry Payoff)</span>
-                <div style="font-size:11px; display:flex; gap:14px; color:#6a7686;">
-                  <span><span style="display:inline-block; width:14px; height:3px; background:#0f8271; vertical-align:middle; margin-right:4px;"></span>Expiry Payoff (0 DTE)</span>
-                  <span><span style="display:inline-block; width:14px; height:3px; background:#1f6fb2; vertical-align:middle; margin-right:4px;"></span>Simulated Step P&amp;L (T+t)</span>
-                  <span><span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:#cf3746; vertical-align:middle; margin-right:4px;"></span>Simulated Spot</span>
-                </div>
-              </div>
-              <div style="position:relative; height:260px; width:100%; border:1px solid var(--border); border-radius:6px; background:#fafbfc;">
-                <canvas id="opstraPayoffCanvas" style="width:100%; height:260px;"></canvas>
-              </div>
-            </div>
-
-            <!-- Live Leg-by-Leg Valuation & Adjustment Table -->
-            <div style="padding:14px 18px; border-bottom:1px solid var(--border); background:#ffffff;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <span style="font-size:12px; font-weight:700; color:#1d2733;">Position Legs Valuation &amp; On-the-Fly Adjustments</span>
-                <span style="font-size:11px; color:#6a7686;">Black-Scholes revaluation at current simulated Spot &amp; DTE</span>
-              </div>
-              <div class="table-wrap" style="max-height:220px; overflow-y:auto; border:1px solid var(--border); border-radius:6px;">
-                <table class="payoff-table" style="width:100%; margin:0;">
-                  <thead style="position:sticky; top:0; background:#f7f9fb; z-index:2;">
-                    <tr>
-                      <th>Leg Description</th>
-                      <th>Side</th>
-                      <th>Strike</th>
-                      <th class="num">Entry Price (₹)</th>
-                      <th class="num">Simulated Price (₹)</th>
-                      <th class="num">Current P&amp;L (₹)</th>
-                      <th class="num">Delta (Δ)</th>
-                      <th class="num">Theta (Θ)</th>
-                      <th style="text-align:center;">Opstra Adjust</th>
-                    </tr>
-                  </thead>
-                  <tbody id="opstraLegsBody"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- Institutional KPI Cards Strip -->
-            <div id="btKpiStrip" style="display:none; padding:12px 18px; border-bottom:1px solid var(--border); background:#f7f9fb;">
-              <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px;" id="btKpiCards"></div>
-            </div>
-
-            <!-- Historical Simulation Dual-Axis Chart -->
-            <div id="btChartContainer" style="padding:14px 18px; border-bottom:1px solid var(--border); background:#ffffff; display:none;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <span style="font-size:12px; font-weight:700; color:#1d2733;">Historical Cumulative vs Daily Net P&amp;L (Post-STT &amp; Taxes)</span>
-                <div style="font-size:11px; display:flex; gap:12px; color:#6a7686;">
-                  <span><span style="display:inline-block; width:12px; height:12px; background:#0f8271; border-radius:2px; vertical-align:middle; margin-right:4px;"></span>Net Cumulative P&amp;L (₹)</span>
-                  <span><span style="display:inline-block; width:12px; height:12px; background:#15824c; border-radius:2px; vertical-align:middle; margin-right:4px;"></span>Profit Day</span>
-                  <span><span style="display:inline-block; width:12px; height:12px; background:#cf3746; border-radius:2px; vertical-align:middle; margin-right:4px;"></span>Loss Day</span>
-                </div>
-              </div>
-              <div style="position:relative; height:260px; width:100%;">
-                <canvas id="dayWiseBtChart" style="width:100%; height:260px;"></canvas>
-              </div>
-            </div>
-
-            <!-- Day-by-Day Progression Table -->
-            <div id="btTableWrap" style="padding:14px 18px; display:none;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <span style="font-size:12px; font-weight:700; color:#1d2733;">Day-by-Day Trade Execution Log</span>
-                <div style="display:flex; gap:8px;">
-                  <button class="btn small ghost" id="exportDayWiseCsvBtn" type="button" onclick="exportDayWiseCsv()">📥 Export CSV</button>
-                  <button class="btn small ghost" id="clearDayWiseBtBtn" type="button" onclick="clearDayWiseSimulation()">🗑 Clear</button>
-                </div>
-              </div>
-              <div class="table-wrap" style="max-height:300px; overflow-y:auto; border:1px solid var(--border); border-radius:6px;">
-                <table class="payoff-table" style="width:100%; margin:0;">
-                  <thead style="position:sticky; top:0; background:#f7f9fb; z-index:2;">
-                    <tr>
-                      <th style="width:50px;">Day</th>
-                      <th>Date</th>
-                      <th class="num">NIFTY Spot (₹)</th>
-                      <th class="num">Daily Move</th>
-                      <th class="num">Option Value (₹)</th>
-                      <th class="num">Gross P&amp;L (₹)</th>
-                      <th class="num">Friction &amp; Taxes (₹)</th>
-                      <th class="num">Net P&amp;L (₹)</th>
-                      <th class="num">Net Cum. P&amp;L (₹)</th>
-                      <th style="text-align:center;">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody id="dayWiseBtTableBody"></tbody>
-                </table>
-              </div>
             </div>
           </div>
           <!-- END viewBacktest -->

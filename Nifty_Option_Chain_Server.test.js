@@ -199,3 +199,14 @@ test('serves the portfolio workbench route', async (t) => {
   assert.match(response.headers.get('content-type'), /text\/html/);
   assert.match(await response.text(), /NIFTY Portfolio Workbench/);
 });
+
+test('serves the backtest simulator route in separate window', async (t) => {
+  const port = await getAvailablePort();
+  const { child, baseUrl } = await startServer({ port });
+  t.after(() => child.kill());
+
+  const response = await fetch(`${baseUrl}/backtest`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /text\/html/);
+  assert.match(await response.text(), /OPTIONS SIMULATOR &amp; BACKTESTER/);
+});

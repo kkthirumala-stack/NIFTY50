@@ -14,6 +14,7 @@ const resolvePort = (value) => {
 const PORT = resolvePort(process.env.PORT);
 const APP_PATH = path.join(__dirname, 'Nifty_Strategy_Builder.html');
 const PORTFOLIO_PATH = path.join(__dirname, 'Nifty_Portfolio.html');
+const SIMULATOR_PATH = path.join(__dirname, 'backtest_simulator.html');
 const NSE_BASE = 'https://www.nseindia.in';
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36';
 const expiryCacheTtl = 60_000;
@@ -263,6 +264,11 @@ const server = http.createServer(async (request, response) => {
 
   if (url.pathname === '/portfolio' || url.pathname === '/Nifty_Portfolio.html') {
     await serveHtmlFile(response, PORTFOLIO_PATH, 'Could not load Nifty_Portfolio.html.');
+    return;
+  }
+
+  if (url.pathname === '/backtest' || url.pathname === '/simulator' || url.pathname === '/backtest_simulator.html') {
+    await serveHtmlFile(response, SIMULATOR_PATH, 'Could not load backtest_simulator.html.');
     return;
   }
 
