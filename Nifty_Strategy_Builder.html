@@ -846,7 +846,7 @@
     </div>
     <nav aria-label="Main navigation">
       <a href="/" aria-current="page">Strategy builder</a>
-      <a href="/portfolio">Portfolio</a>
+      <a href="Nifty_Portfolio.html">Portfolio</a>
     </nav>
     <div class="nav-spacer"></div>
     <div class="chip-row" id="marketStatusChips">
@@ -1315,12 +1315,12 @@
               <div style="display:flex; gap:8px; align-items:center;">
                 <button class="btn small primary" type="button" onclick="openOpstraInSeparateWindow()" title="Open simulator in a detached separate window" style="background:#0f8271; font-weight:700; color:#fff;">⧉ Separate Window</button>
                 <button class="btn small" type="button" onclick="syncStrategyFromBuilder()" title="Sync current legs from Strategy Builder">🔄 Sync Builder</button>
-                <button class="btn small ghost" type="button" onclick="document.getElementById('section-backtest')?.scrollIntoView({behavior:'smooth'})" title="Jump to Historical Expiry Backtest Engine">📜 Expiry Engine</button>
+                <button class="btn small ghost" type="button" onclick="document.getElementById('section-backtest').open = true; document.getElementById('section-backtest').scrollIntoView({behavior:'smooth'})" title="Jump to Historical Expiry Backtest Engine">📜 Expiry Engine</button>
               </div>
             </div>
 
             <!-- Optimized Side-by-Side 2-Column Layout -->
-            <div style="display:grid; grid-template-columns: minmax(430px, 47%) minmax(460px, 53%); gap:12px; padding:12px 14px; background:var(--bg); align-items:start;">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap:12px; padding:12px 14px; background:var(--bg); align-items:start;">
 
               <!-- LEFT COLUMN: Time-Step Navigation, Greeks & Controls -->
               <div style="display:flex; flex-direction:column; gap:10px;">
@@ -1335,9 +1335,7 @@
                   <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
                     <button class="btn small ghost" type="button" onclick="opstraStepToStart()" title="Reset to Entry (Day 0)" style="padding:3px 7px;">⏮ Start</button>
                     <button class="btn small ghost" type="button" onclick="opstraStepTime(-1.0)" title="Step back 1 Day" style="padding:3px 7px;">◀◀ -1D</button>
-                    <button class="btn small ghost" type="button" onclick="opstraStepTime(-0.07)" title="Step back 30 Minutes" style="padding:3px 7px;">◀ -30m</button>
                     <button class="btn small primary" id="opstraPlayBtn" type="button" onclick="opstraTogglePlay()" style="min-width:65px; font-weight:700; padding:3px 9px;">▶ Play</button>
-                    <button class="btn small ghost" type="button" onclick="opstraStepTime(0.07)" title="Step forward 30 Minutes" style="padding:3px 7px;">+30m ▶</button>
                     <button class="btn small ghost" type="button" onclick="opstraStepTime(1.0)" title="Step forward 1 Day" style="padding:3px 7px;">+1D ▶▶</button>
                     <button class="btn small ghost" type="button" onclick="opstraStepToEnd()" title="Jump to Expiry (0 DTE)" style="padding:3px 7px;">⏭ Expiry</button>
                     <select id="opstraPlaySpeed" style="padding:2px 5px; border-radius:4px; border:1px solid var(--border); font-size:11px; background:#fff;">
@@ -1383,18 +1381,18 @@
                       <select id="btRegimePreset" onchange="applyMarketRegimePreset(this.value)" style="padding:4px 6px; font-size:11px;">
                         <option value="custom" selected>Custom</option>
                         <option value="normal">Normal (13.5 IV)</option>
-                        <option value="bullrun">Bull Run (+12%)</option>
-                        <option value="election">Election (-6%)</option>
-                        <option value="ivcrush">IV Crush (-4%)</option>
+                        <option value="bullrun">Low IV (12%)</option>
+                        <option value="election">High IV (24.5%)</option>
+                        <option value="ivcrush">Lower IV (11.5%)</option>
                       </select>
                     </label>
                     <label class="field tight">
                       <span>Start Date</span>
-                      <input type="date" id="btStartDate" style="padding:4px 6px; font-size:11px;">
+                      <input type="date" id="scenarioStartDate" style="padding:4px 6px; font-size:11px;">
                     </label>
                     <label class="field tight">
-                      <span>End Date</span>
-                      <input type="date" id="btEndDate" style="padding:4px 6px; font-size:11px;">
+                      <span>Expiry Date</span>
+                      <input type="date" id="scenarioEndDate" style="padding:4px 6px; font-size:11px;">
                     </label>
                     <label class="field tight">
                       <span>Start Spot (₹)</span>
@@ -1406,7 +1404,7 @@
                     </label>
                     <label class="field tight">
                       <span>Slippage (pts)</span>
-                      <input type="number" id="btSlippage" step="0.1" style="padding:4px 6px; font-size:11px;" value="0.5">
+                      <input type="number" id="scenarioSlippage" min="0" step="0.1" style="padding:4px 6px; font-size:11px;" value="0.5">
                     </label>
                   </div>
                   <div style="display:flex; gap:6px;">
@@ -1414,6 +1412,7 @@
                     <button class="btn" id="runDayWiseMcBtn" type="button" onclick="runDayWiseMonteCarlo(20)" title="Monte Carlo 20x Paths" style="padding:5px 10px;">🎲 MC 20x</button>
                     <button class="btn ghost" type="button" onclick="clearDayWiseSimulation()" style="padding:5px 8px;">🗑</button>
                   </div>
+                  <p id="scenarioStatus" role="status" style="margin:6px 0 0; color:var(--muted)">Synthetic scenario. Daily marks; no exchange holiday calendar or settlement fees.</p>
                 </div>
 
                 <!-- 4. Position Legs Valuation & Adjustments Table -->
@@ -1686,7 +1685,7 @@
             <!-- Methodology note: transparency about how the backtest is priced -->
             <div id="btMethodNote" style="display:flex; gap:8px; align-items:flex-start; font-size:10px; line-height:1.5; color:var(--muted); background:var(--panel-alt); border:1px solid var(--border); border-left:3px solid var(--teal); border-radius:6px; padding:7px 10px; margin-bottom:12px;">
               <span style="flex:0 0 auto;">ℹ️</span>
-              <span><strong style="color:var(--text);">Methodology:</strong> Black-Scholes pricing with real ATM IV; causal entry/exit spots from the loaded NIFTY series (no look-ahead); expiry legs settle to intrinsic; brokerage, STT, exchange/SEBI charges, stamp duty, GST and slippage are all deducted. Results are net of costs.</span>
+              <span><strong style="color:var(--text);">Methodology:</strong> Option prices and costs are modeled, not executed fills. Without a CSV, spots and dates are simulated. With a CSV, only trades with dated entry and exit spot coverage are included; missing IV uses the fallback. This mode cannot verify intraday trades or stops.</span>
             </div>
 
             <!-- Timeline playback bar -->
@@ -1792,7 +1791,8 @@
                 <input id="btFallbackIv" type="number" min="5" max="100" step="1" value="14">
               </label>
               <button class="btn primary" id="btImportHistoricalBtn" type="button" style="flex:0 0 auto; margin-left:8px;">Import Historical</button>
-              <span id="btHistoricalStatus" style="font-size:11px; color:var(--muted); margin-left:auto;">No historical CSV loaded</span>
+              <span id="btHistoricalStatus" role="status" style="font-size:11px; color:var(--muted); margin-left:auto;">Synthetic mode. Import a CSV with Date, Spot, optional Expiry, and optional IV (%) to use observed spots.</span>
+              <button class="btn" id="btClearHistoricalBtn" type="button" hidden>Remove data</button>
             </div>
 
             <!-- Tabs -->
@@ -3225,6 +3225,7 @@
   </div>
 
   <script src="payoff-math.js"></script>
+  <script src="backtest-core.js"></script>
   <script>
     (() => {
       'use strict';
@@ -6220,7 +6221,8 @@
         
         const coreFeaturedNames = [
           'Mega Range All-In-One 24-Leg (POP >95%)',
-          'Optimized Symmetric 12-Leg (Workbench)',          'ATM Iron Fly Wide Wings (300pt)',
+          'Optimized Symmetric 12-Leg (Workbench)',
+          'ATM Iron Fly Wide Wings (300pt)',
           'Deep ITM Long Call (Futures Sub)',
           'Long ATM Butterfly 0DTE (Low Cap)'
         ];
@@ -6628,12 +6630,10 @@
           case 'connected':
             if (badge) badge.className = 'status-badge connected';
             if (badge) badge.innerHTML = '<span class="dot"></span>Connected';
-            if (statusEl && document.hidden === false) {
-              statusEl.textContent = `Live data updated: ${formatISTDateTime(new Date())} (NSE India)`;
-            }
+            if (statusEl) statusEl.textContent = `NSE snapshot · Exchange timestamp: ${state.chain?.records?.timestamp || 'unavailable'}`;
             break;
           case 'delayed':
-            if (statusEl) statusEl.textContent = 'Showing cached NSE snapshot (delayed).';
+            if (statusEl) statusEl.textContent = `Showing last available NSE snapshot · Exchange timestamp: ${state.chain?.records?.timestamp || 'unavailable'}`;
             if (badge) badge.className = 'status-badge delayed';
             if (badge) badge.innerHTML = '<span class="dot"></span>Delayed (Cache)';
             break;
@@ -6696,12 +6696,12 @@
             renderAll();
           }
 
-          statusEl.textContent = `Live data updated: ${formatISTDateTime(new Date())} (NSE India)`;
           setDataSourceState('connected');
         } catch (err) {
           console.warn('NSE fetch failed, checking cache:', err);
-          const cached = localStorage.getItem(chainCacheKey);
-          if (cached && !state.chain) {
+          let cached;
+          try { cached = localStorage.getItem(chainCacheKey); } catch (_) {}
+          if (cached && (!state.chain || state.chainSource === 'simulated')) {
             try {
               const parsed = JSON.parse(cached);
               state.chain = parsed.chain;
@@ -6709,7 +6709,6 @@
               populateExpiries(state.chain.records.expiryDates || []);
               updateMarketHeader();
               renderAll();
-              statusEl.textContent = `Showing cached NSE snapshot from ${formatISTDateTime(new Date(parsed.savedAt))}`;
               setDataSourceState('delayed');
             } catch (_) {
               statusEl.textContent = 'Could not load option chain data. Verify local server bridge is running.';
@@ -6717,9 +6716,7 @@
               setDataSourceState('failed');
             }
           } else {
-            statusEl.textContent = `NSE fetch failed (${err.message}). Showing current snapshot.`;
-            statusEl.className = 'status-line is-error';
-            setDataSourceState('failed');
+            setDataSourceState(state.chain && state.chainSource !== 'simulated' ? 'delayed' : 'failed');
           }
           
           // Fallback: If no chain data at all, generate simulated expiries for offline mode
@@ -6787,16 +6784,6 @@
           if (!target) return;
           state.activeTab = target;
           $$('.tab').forEach((t) => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
-          // Backtest lives in its own <details> section, not a #view* tab-pane.
-          // Route to it instead of hiding every pane (which left a blank area).
-          if (target === 'backtest') {
-            const bt = document.getElementById('section-backtest');
-            if (bt) {
-              if ('open' in bt) bt.open = true;
-              bt.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-            return;
-          }
           $$('.tab-pane').forEach((p) => {
             const isTarget = p.id === `view${target.charAt(0).toUpperCase() + target.slice(1)}`;
             p.hidden = !isTarget;
@@ -7498,7 +7485,9 @@ function loadPaperTrades() {
       window.addEventListener('resize', () => drawCombinedChart($('#payoffChart')));
 
       // Backtesting Engine
+      let expiryRunId = 0;
       function runBacktest() {
+        const runId = ++expiryRunId;
         const period = $('#btPeriod').value;
         const uiEntryDte = Number($('#btEntryDte').value);
         const uiExitDte = Number($('#btExitDte').value);
@@ -7523,12 +7512,22 @@ function loadPaperTrades() {
         chartBox.style.display = 'none';
         tradeLog.style.display = 'none';
         exportBtn.disabled = true;
+        window.lastBacktestResults = null;
+        $('#btPopWinList').style.display = 'none';
+        $('#btDrawdownBox').style.display = 'none';
+        $('#btMonthlyBox').style.display = 'none';
         showSimPane('pane-results');
         const playBtn = $('#simPlayBtn');
         if (playBtn) { playBtn.disabled = true; playBtn.textContent = '⏸ Running…'; }
 
         // Simulated historical expiries (weekly Thursdays pre-Nov 2024, Tuesdays post)
         const allExpiries = getBacktestExpiries();
+        if (!allExpiries.length) {
+          statusEl.textContent = 'No eligible expiry dates in this window. Change the dates or import a CSV with expiry dates and spot coverage.';
+          progressWrap.style.display = 'none';
+          if (playBtn) { playBtn.disabled = false; playBtn.textContent = '▶ Play'; }
+          return;
+        }
         
         // Apply speed mode sampling
         const speedMode = $('#btSpeedMode').value;
@@ -7632,13 +7631,15 @@ function loadPaperTrades() {
         // Track DTE used per strategy
         const stratDTEMap = {};
         // Real historical spot/IV series for causal entry/exit pricing (empty if no CSV loaded)
-        const realSeries = buildRealSpotSeries();
+        const realSeries = historicalCsv?.observations || [];
+        let skippedForCoverage = 0;
 
         // Process expiries in async batches to keep UI responsive
         const batchSize = 5; // Process 5 expiries at a time
         let currentIdx = 0;
 
         function processNextExpiry() {
+          if (runId !== expiryRunId) return;
           try {
             if (currentIdx >= expiries.length) {
               // All expiries done - aggregate results
@@ -7668,20 +7669,13 @@ function loadPaperTrades() {
               // Entry at (expiry - entryDte), exit at (expiry - exitDte); both known by expiry.
               let entrySpot = spot;
               let exitSpotOverride = null;
-              let ivUse = chainData.iv;
+              let ivUse = Number($('#btFallbackIv').value) / 100;
               if (realSeries.length) {
-                const expiryISO = normalizeExpiryKey(expiry);
-                const eSnap = spotOnOrBeforeISO(realSeries, shiftISODays(expiryISO, -stratEntryDte));
-                const xSnap = spotOnOrBeforeISO(realSeries, shiftISODays(expiryISO, -stratExitDte));
-                if (eSnap && isFinite(eSnap.spot) && eSnap.spot > 0) {
-                  entrySpot = eSnap.spot;
-                  if (isFinite(eSnap.iv) && eSnap.iv > 0) ivUse = eSnap.iv;
-                }
-                // Only use a realized exit spot when entry and exit fall on different
-                // snapshots; same-day (0DTE) trades get a realistic intraday draw instead.
-                if (xSnap && eSnap && xSnap.iso !== eSnap.iso && isFinite(xSnap.spot) && xSnap.spot > 0) {
-                  exitSpotOverride = xSnap.spot;
-                }
+                const observed = BacktestCore.historicalTrade(realSeries, expiry, stratEntryDte, stratExitDte);
+                if (!observed) { skippedForCoverage++; return; }
+                entrySpot = observed.entry.spot;
+                ivUse = observed.entry.hasIv ? observed.entry.iv : ivUse;
+                exitSpotOverride = observed.exit.spot;
               }
               const atmUse = Math.round(entrySpot / 50) * 50;
               const strikesUse = [];
@@ -7706,6 +7700,12 @@ function loadPaperTrades() {
         }
 
 function finishBacktest() {
+          if (!allTrades.length) {
+            statusEl.textContent = `No trades with sufficient data. ${skippedForCoverage} candidate trades skipped.`;
+            progressWrap.style.display = 'none';
+            if (playBtn) { playBtn.disabled = false; playBtn.textContent = '▶ Play'; }
+            return;
+          }
           // Aggregate results per strategy
           filteredStrategies.forEach(strat => {
             const stratTrades = allTrades.filter(t => t.strategy === strat.name);
@@ -7918,7 +7918,9 @@ function finishBacktest() {
         tradeLog.style.display = 'block';
         exportBtn.disabled = false;
         progressWrap.style.display = 'none';
-        statusEl.textContent = `Backtest complete: ${expiries.length} expiries × ${filteredStrategies.length} strategies = ${allTrades.length} simulated trades.`;
+        statusEl.textContent = realSeries.length
+          ? `CSV spot-based simulation: ${allTrades.length} modeled trades; ${skippedForCoverage} skipped for missing dated coverage or intraday data.`
+          : `Synthetic simulation: ${allTrades.length} modeled trades across ${expiries.length} dates. No observed spot data.`;
         statusEl.className = 'status-line';
 
         // Initial render of sorted/filtered results (now that chart containers are visible)
@@ -7938,10 +7940,9 @@ function finishBacktest() {
         // Store for export
         window.lastBacktestResults = { allResults, allTrades, params: { period, entryDte: uiEntryDte, exitDte: uiExitDte, brokerage, slippage, lotSize, expiries: allExpiries } };
 
-        // Persist realized backtest metrics back onto strategy templates + localStorage
-        // so strategy ranking / cards can use historical performance instead of theoretical POP alone.
+        // Do not let synthetic runs influence strategy-card rankings.
         if (!window.strategyBacktests) window.strategyBacktests = {};
-        allResults.forEach((r) => {
+        if (realSeries.length) allResults.forEach((r) => {
           const entry = {
             winRate: Number(r.winRate) || 0,
             totalPnl: r.totalPnl,
@@ -7958,7 +7959,7 @@ function finishBacktest() {
           const tpl = templates.find((t) => t.name === r.name);
           if (tpl) tpl.backtest = entry;
         });
-        try { localStorage.setItem('niftyStrategyBacktests', JSON.stringify(window.strategyBacktests)); } catch (e) { /* storage unavailable */ }
+        try { localStorage.setItem('niftyCsvBacktestsV1', JSON.stringify(window.strategyBacktests)); } catch (e) { /* storage unavailable */ }
 
         populateBacktestPayoff();
         populateYearFilter();
@@ -8499,23 +8500,15 @@ function finishBacktest() {
       function getBacktestExpiries() {
         const sEl = $('#btStartDate');
         const eEl = $('#btEndDate');
-        const data = window.realChainData;
-        // If real CSV data loaded, derive expiries from its keys within the window.
-        if (data && Object.keys(data).length > 0) {
-          const keys = Object.keys(data).sort();
-          const keysWithin = keys.filter(k => {
-            if (sEl && eEl && sEl.value && eEl.value) {
-              const s = new Date(sEl.value), e = new Date(eEl.value), dk = new Date(k);
-              return !isNaN(s.getTime()) && !isNaN(e.getTime()) && dk >= s && dk <= e;
-            }
-            return true;
-          });
-          if (keysWithin.length) {
-            return keysWithin.map(k => {
-              const dd = new Date(k + 'T00:00:00Z');
-              return formatExpiryDate(dd);
-            });
+        if (historicalCsv) {
+          const first = historicalCsv.observations[0].iso;
+          const last = historicalCsv.observations.at(-1).iso;
+          const start = sEl?.value || first, end = eEl?.value || last;
+          if (historicalCsv.expiries.length) {
+            return historicalCsv.expiries.filter(k => k >= start && k <= end && k >= first && k <= last)
+              .map(k => formatExpiryDate(new Date(`${k}T12:00:00`)));
           }
+          return generateExpiriesInRange(start > first ? start : first, end < last ? end : last);
         }
         if (sEl && eEl && sEl.value && eEl.value) {
           const s = new Date(sEl.value), e = new Date(eEl.value);
@@ -8554,19 +8547,6 @@ function finishBacktest() {
       }
 
       function simulateChainForExpiry(expiry) {
-        // If a historical NSE option-chain CSV has been imported, use its real spot/strikes.
-        const data = window.realChainData;
-        if (data && Object.keys(data).length > 0) {
-          const key = normalizeExpiryKey(expiry);
-          const real = data[key];
-          if (real && isFinite(real.spot) && real.spot > 0) {
-            const spot = real.spot;
-            const atm = Math.round(spot / 50) * 50;
-            const strikes = [];
-            for (let i = -60; i <= 60; i++) strikes.push(atm + i * 50);
-            return { spot, atm, strikes, expiry, iv: real.iv };
-          }
-        }
         // Generate realistic spot and strikes based on expiry date
         const baseSpot = 22000 + Math.random() * 4000; // 22k-26k range
         const spot = Math.round(baseSpot / 50) * 50;
@@ -8586,33 +8566,6 @@ function finishBacktest() {
         return String(expiry).trim();
       }
 
-      // Build a time-ordered series of real historical spots/IVs from window.realChainData.
-      function buildRealSpotSeries() {
-        const data = window.realChainData;
-        if (!data || typeof data !== 'object') return [];
-        return Object.keys(data)
-          .map((k) => ({ iso: normalizeExpiryKey(k), spot: Number(data[k] && data[k].spot), iv: Number(data[k] && data[k].iv) }))
-          .filter((r) => r.iso && isFinite(r.spot) && r.spot > 0)
-          .sort((a, b) => (a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0));
-      }
-
-      // Shift an ISO date by N days (UTC-safe).
-      function shiftISODays(iso, days) {
-        const d = new Date(iso + 'T00:00:00Z');
-        d.setUTCDate(d.getUTCDate() + days);
-        return d.toISOString().slice(0, 10);
-      }
-
-      // Nearest real snapshot on or before targetISO (causal — never future data).
-      // Falls back to the earliest snapshot when the target predates the series.
-      function spotOnOrBeforeISO(series, targetISO) {
-        if (!series || !series.length) return null;
-        let best = null;
-        for (const r of series) {
-          if (r.iso <= targetISO) best = r; else break;
-        }
-        return best || series[0];
-      }
 
       function simulateStrategy(strat, expiry, spot, atm, strikes, entryDte, exitDte, brokerage, slippage, lotSize, iv, exitSpotOverride) {
         const trades = [];
@@ -9316,290 +9269,38 @@ function finishBacktest() {
         runBacktest();
       });
 
-      // ── Historical NSE CSV import → real-data backtest ──
-      // window.realChainData: { 'YYYY-MM-DD': { spot, iv } } keyed by expiry (or trade date).
-      window.realChainData = null;
-      function csvParseDate(s) {
-        if (!s) return null;
-        s = String(s).trim();
-        if (!s) return null;
-        // Epoch milliseconds / seconds
-        if (/^\d{10,13}$/.test(s)) {
-          let n = Number(s);
-          if (s.length === 10) n *= 1000;
-          const d = new Date(n);
-          return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
-        }
-        // dd-Mon-yyyy / dd/mm/yyyy / yyyy-mm-dd / ISO timestamp
-        const direct = new Date(s);
-        if (!isNaN(direct.getTime())) return direct.toISOString().slice(0, 10);
-        const m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
-        if (m) {
-          let [, a, b, y] = m;
-          y = String(y).length === 2 ? '20' + y : y;
-          // Assume dd/mm/yyyy if first part > 12 else try both
-          const dd = new Date(`${y}-${b.padStart(2,'0')}-${a.padStart(2,'0')}T00:00:00Z`);
-          if (!isNaN(dd.getTime())) return dd.toISOString().slice(0, 10);
-        }
-        return null;
-      }
-      function parseCsvToChains(text) {
-        const data = {};
-        const rows = text.split(/\r?\n/).filter(l => l.trim());
-        if (rows.length < 2) { window.realChainData = data; return 0; }
-        const header = rows[0].split(',').map(h => h.trim().toLowerCase().replace(/[^a-z0-9]/g, ''));
-        const col = (...names) => header.findIndex(h => names.some(n => h === n || h.includes(n)));
-        const iDate = col('date', 'datetime', 'timestamp', 'tradedate', 'tradedt');
-        const iExpiry = col('expiry', 'expirydt', 'expiration', 'expirydate');
-        const iSpot = col('spot', 'underlying', 'spotprice', 'nifty', 'indexclose', 'ltp');
-        const iCeIv = col('ceiv', 'calliv', 'callimpliedvol', 'ceimpliedvol');
-        const iPeIv = col('peiv', 'putiv', 'putimpliedvol', 'peimpliedvol');
-        const fallbackEl = $('#btFallbackIv');
-        const fallbackIv = fallbackEl && isFinite(parseFloat(fallbackEl.value)) ? parseFloat(fallbackEl.value) / 100 : 0.14;
-        let added = 0;
-        for (let r = 1; r < rows.length; r++) {
-          const parts = rows[r].split(',');
-          const cell = (idx) => (idx >= 0 && idx < parts.length) ? parts[idx].trim() : '';
-          const dateStr = csvParseDate(cell(iDate));
-          const expKey = csvParseDate(cell(iExpiry)) || dateStr;
-          if (!expKey) continue;
-          const spot = parseFloat(cell(iSpot));
-          if (!isFinite(spot) || spot <= 0) continue;
-          const ceIv = parseFloat(cell(iCeIv));
-          const peIv = parseFloat(cell(iPeIv));
-          const iv = isFinite(ceIv) && ceIv > 0 ? ceIv / 100 : (isFinite(peIv) && peIv > 0 ? peIv / 100 : fallbackIv);
-          // Keep the latest trade-date snapshot for each expiry key
-          if (!data[expKey] || (dateStr && dateStr > (data[expKey].asOf || ''))) {
-            data[expKey] = { spot, iv, asOf: dateStr || expKey };
-            if (!data[expKey]._counted) { added++; data[expKey]._counted = true; }
-          }
-        }
-        Object.keys(data).forEach(k => delete data[k]._counted);
-        window.realChainData = data;
-        return added;
-      }
-      function loadHistoricalCsv(file) {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const text = String(e.target.result || '');
-          const added = parseCsvToChains(text);
-          const keys = window.realChainData ? Object.keys(window.realChainData).sort() : [];
-          const range = keys.length ? ` (${keys[0]} → ${keys[keys.length - 1]})` : '';
-          $('#btHistoricalStatus').textContent = `Loaded ${added} expiry snapshots${range}. Running backtest…`;
-          toast(`Imported ${added} historical expiry snapshots.`);
-          runBacktest();
-        };
-        reader.readAsText(file);
-      }
-      $('#btImportHistoricalBtn').addEventListener('click', () => {
+      // Historical CSV import and provenance.
+      let historicalCsv = null;
+      const historyStatus = $('#btHistoricalStatus');
+      const clearHistoryBtn = $('#btClearHistoricalBtn');
+      $('#btImportHistoricalBtn').addEventListener('click', async () => {
         const input = $('#btHistoricalCsv');
-        if (input && input.files && input.files[0]) { loadHistoricalCsv(input.files[0]); input.value = ''; }
-        else { $('#btHistoricalStatus').textContent = 'No file selected. Pick a historical option-chain CSV first.'; }
+        const file = input.files?.[0];
+        if (!file) { historyStatus.textContent = 'Choose a historical CSV first.'; return; }
+        try {
+          if (file.size > 10 * 1024 * 1024) throw new Error('Choose a CSV under 10 MB.');
+          const parsed = BacktestCore.parseCsv(await file.text());
+          historicalCsv = parsed;
+          const start = parsed.observations[0].iso;
+          const end = parsed.observations.at(-1).iso;
+          $('#btStartDate').value = start;
+          $('#btEndDate').value = end;
+          $('#btPeriod').value = 'custom';
+          historyStatus.textContent = `${parsed.observations.length} observed dates (${start} to ${end}). ${parsed.expiries.length ? 'CSV expiry dates.' : 'Model-scheduled expiries.'} Option prices are modeled.`;
+          clearHistoryBtn.hidden = false;
+          runBacktest();
+        } catch (error) {
+          historyStatus.textContent = error.message + (historicalCsv ? ' Previous CSV is still active.' : ' Synthetic mode is still active.');
+        } finally {
+          input.value = '';
+        }
       });
-
-      // ── Auto-fetch & localStorage persistence (2025-2026) ──
-      const STORAGE_KEY = 'niftyHistoricalChain_2025_2026';
-      const BRIDGE_URL = 'http://127.0.0.1:8765/api/option-chain';
-      // On startup: auto-load saved 2025-26 data into window.realChainData
-      (function initHistoricalCache() {
-        try {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          const savedTs = localStorage.getItem(STORAGE_KEY + '_ts');
-          const now = Date.now();
-          const dataExists = saved && typeof saved === 'object' && Object.keys(JSON.parse(saved) || {}).length > 0;
-          const isFresh = !savedTs || (now - Number(savedTs)) < 24 * 60 * 60 * 1000; // fresh if <24h
-          if (dataExists && isFresh) {
-            const obj = JSON.parse(saved);
-            if (obj && typeof obj === 'object' && Object.keys(obj).length > 0) {
-              window.realChainData = obj;
-              const keys = Object.keys(obj).sort();
-              const range = keys.length ? ` (${keys[0]} → ${keys[keys.length - 1]})` : '';
-              $('#btHistoricalStatus').textContent = `Auto-loaded ${keys.length} expiry snapshots from localStorage${range}.`;
-            }
-          }
-          // If no saved data or data is stale, trigger automatic fetch from the local bridge
-          if (!dataExists || !isFresh) {
-            // Defer auto-fetch so saved-data UI renders first
-            setTimeout(autoFetchAndSave2025_2026, 2000);
-          }
-        } catch (_) { }
-      })();
-
-      // Generate all weekly NIFTY expiries in 2025-2026 (Tue post-Nov-2024)
-      function generateWeeklyExpiries2025_2026() {
-        const expiries = [];
-        for (let y = 2025; y <= 2026; y++) {
-          for (let m = 0; m < 12; m++) {
-            const first = new Date(Date.UTC(y, m, 1));
-            const dow = first.getUTCDay();
-            const daysToTue = (2 - dow + 7) % 7 || 7;
-            const tue = new Date(Date.UTC(y, m, 1 + daysToTue));
-            if (tue <= new Date('2026-12-31')) {
-              expiries.push(tue.toISOString().slice(0, 10));
-            }
-          }
-        }
-        return expiries.sort();
-      }
-
-      // Save window.realChainData to localStorage
-      function saveHistoricalToStorage() {
-        if (window.realChainData && Object.keys(window.realChainData).length) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(window.realChainData));
-          try { localStorage.setItem(STORAGE_KEY + '_ts', String(Date.now())); } catch (_) { }
-        }
-      }
-
-      // Seed localStorage with live data from local bridge (current spot/IV) spread across 2025-2026 expiries
-      async function autoFetchAndSave2025_2026() {
-        const status = $('#btHistoricalStatus');
-        const btn = $('#btAutoFetchBtn');
-        if (btn) btn.disabled = true;
-        status.textContent = 'Fetching live NSE data from local bridge…';
-        try {
-          const res = await fetch(BRIDGE_URL + '?symbol=NIFTY', { cache: 'no-store' });
-          if (!res.ok) throw new Error('Bridge responded ' + res.status);
-          const data = await res.json();
-          // Extract spot & ATM IV from the live chain
-          const spot = Number(data?.underlyingValue || data?.records?.underlyingValue);
-          if (!isFinite(spot) || spot <= 0) throw new Error('No spot in bridge response');
-          // Pick ATM CE/PE IV average as representative IV
-          let atmIv = 0.14;
-          const records = data?.records?.data || [];
-          const atm = Math.round(spot / 50) * 50;
-          const atmRec = records.find(r => r.strikePrice === atm);
-          if (atmRec) {
-            const ce = atmRec.CE?.impliedVolatility, pe = atmRec.PE?.impliedVolatility;
-            if (isFinite(ce) && ce > 0 && isFinite(pe) && pe > 0) atmIv = (ce + pe) / 2 / 100;
-            else if (isFinite(ce) && ce > 0) atmIv = ce / 100;
-            else if (isFinite(pe) && pe > 0) atmIv = pe / 100;
-          }
-          // Generate 2025-2026 weekly expiry keys and fill with live spot/IV
-          const expKeys = generateWeeklyExpiries2025_2026();
-          const seed = {};
-          expKeys.forEach(k => { seed[k] = { spot, iv: atmIv, asOf: new Date().toISOString().slice(0, 10), seeded: true }; });
-          window.realChainData = seed;
-          saveHistoricalToStorage();
-          // Point the backtest window at 2025-2026 so Run Backtest uses the real data dates
-          const sEl = $('#btStartDate'), eEl = $('#btEndDate');
-          if (sEl && eEl) { sEl.value = '2025-01-01'; eEl.value = '2026-12-31'; }
-          const pEl = $('#btPeriod'); if (pEl) pEl.value = 'custom';
-          const range = expKeys.length ? ` (${expKeys[0]} → ${expKeys[expKeys.length - 1]})` : '';
-          status.textContent = `Auto-fetched & seeded ${expKeys.length} weekly 2025-2026 expiries from live bridge${range}. Saved to localStorage.`;
-          toast(`Seeded ${expKeys.length} 2025-2026 expiry snapshots from live NSE data.`);
-        } catch (err) {
-          console.error('Auto-fetch failed:', err);
-          status.textContent = 'Auto-fetch failed: ' + err.message + ' (ensure local bridge runs on :8765).';
-        } finally {
-          if (btn) btn.disabled = false;
-        }
-      }
-
-      // Add button to UI
-      const autoBtn = document.createElement('button');
-      autoBtn.id = 'btAutoFetchBtn';
-      autoBtn.className = 'btn';
-      autoBtn.type = 'button';
-      autoBtn.textContent = '↻ Auto-Fetch & Save 2025-26';
-      autoBtn.style.marginLeft = '8px';
-      autoBtn.addEventListener('click', autoFetchAndSave2025_2026);
-      const importBtn = $('#btImportHistoricalBtn');
-      if (importBtn && importBtn.parentNode) importBtn.parentNode.insertBefore(autoBtn, importBtn.nextSibling);
-
-      // ── Direct CSV download from free sources (NSE archives, Shoonya, etc.) ──
-      const sourcePresets = [
-        { label: 'NSE Archives Bhavcopy (2025 weekly)', value: 'https://archives.nseindia.com/content/historical/DERIVATIVES/2025/Jan/nfo20250101.zip' },
-        { label: 'NSE Archives Bhavcopy (2026 weekly)', value: 'https://archives.nseindia.com/content/historical/DERIVATIVES/2026/Jan/nfo20260101.zip' },
-        { label: 'Custom URL…', value: '' },
-      ];
-      const srcDiv = document.createElement('div');
-      srcDiv.className = 'sim-controls';
-      srcDiv.style.marginTop = '8px';
-      srcDiv.innerHTML = `
-        <label class="sim-field" style="flex:2 1 220px;">
-          <span class="sim-label">Free Source</span>
-          <select id="btSourcePreset" style="width:100%; padding:6px 8px; border:1px solid var(--border); border-radius:6px; background:var(--panel); color:var(--text);">
-            ${sourcePresets.map(p => `<option value="${p.value}">${p.label}</option>`).join('')}
-          </select>
-        </label>
-        <label class="sim-field" style="flex:3 1 300px;">
-          <span class="sim-label">CSV / ZIP URL</span>
-          <input type="url" id="btCsvUrl" placeholder="Paste direct CSV/ZIP URL (NSE bhavcopy, Shoonya, Kaggle export, etc.)" style="width:100%; padding:6px 8px; border:1px solid var(--border); border-radius:6px; background:var(--panel); color:var(--text);">
-        </label>
-        <button class="btn" id="btDownloadCsvBtn" type="button" style="flex:0 0 auto; margin-left:8px;">⬇ Download & Parse</button>
-      `;
-      if (importBtn && importBtn.parentNode) importBtn.parentNode.insertBefore(srcDiv, importBtn.nextSibling.nextSibling);
-
-      // Sync preset → URL input
-      const presetSel = $('#btSourcePreset'), urlIn = $('#btCsvUrl');
-      if (presetSel && urlIn) {
-        presetSel.addEventListener('change', () => { if (presetSel.value) urlIn.value = presetSel.value; });
-      }
-
-      // Download & parse via bridge proxy (server-side fetch, no CORS)
-      async function downloadAndParseCsv() {
-        const url = (urlIn && urlIn.value || '').trim();
-        const status = $('#btHistoricalStatus');
-        const btn = $('#btDownloadCsvBtn');
-        if (!url) { status.textContent = 'Enter a CSV/ZIP URL first.'; return; }
-        if (btn) btn.disabled = true;
-        status.textContent = 'Downloading via bridge…';
-        try {
-          const bridgeUrl = 'http://127.0.0.1:8765/api/proxy?url=' + encodeURIComponent(url);
-          const res = await fetch(bridgeUrl, { cache: 'no-store' });
-          if (!res.ok) throw new Error('Bridge ' + res.status);
-          const j = await res.json();
-          let text;
-          if (j.base64) {
-            // ZIP: base64 returned — browser can't unzip without JSZip; tell user to extract manually
-            status.textContent = 'ZIP received — extract CSV & use "Import Historical".';
-            if (btn) btn.disabled = false;
-            return;
-          } else {
-            text = j.text || '';
-          }
-          const added = parseCsvToChains(text);
-          saveHistoricalToStorage();
-          // Point backtest window at 2025-2026 if not already
-          const sEl = $('#btStartDate'), eEl = $('#btEndDate');
-          if (sEl && eEl) { sEl.value = '2025-01-01'; eEl.value = '2026-12-31'; }
-          const pEl = $('#btPeriod'); if (pEl) pEl.value = 'custom';
-          const keys = window.realChainData ? Object.keys(window.realChainData).sort() : [];
-          const range = keys.length ? ` (${keys[0]} → ${keys[keys.length - 1]})` : '';
-          status.textContent = `Downloaded & parsed ${added} expiry snapshots${range}. Saved.`;
-          toast(`Downloaded & parsed ${added} historical snapshots.`);
-          runBacktest();
-        } catch (err) {
-          console.error('CSV download failed:', err);
-          const msg = err.name === 'TypeError' && err.message.includes('Failed to fetch')
-            ? 'Bridge not reachable — start local bridge (node Nifty_Option_Chain_Server.js) on port 8765, or download CSV manually and use "Import Historical".'
-            : 'Error: ' + err.message;
-          status.textContent = msg;
-          toast(msg);
-        } finally {
-          if (btn) btn.disabled = false;
-        }
-      }
-      const dlBtn = $('#btDownloadCsvBtn');
-      if (dlBtn) dlBtn.addEventListener('click', downloadAndParseCsv);
-
-      // Also persist CSV imports
-      const origLoad = loadHistoricalCsv;
-      loadHistoricalCsv = function(file) {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const text = String(e.target.result || '');
-          const added = parseCsvToChains(text);
-          saveHistoricalToStorage();
-          const keys = window.realChainData ? Object.keys(window.realChainData).sort() : [];
-          const range = keys.length ? ` (${keys[0]} → ${keys[keys.length - 1]})` : '';
-          $('#btHistoricalStatus').textContent = `Loaded ${added} expiry snapshots${range}. Running backtest…`;
-          toast(`Imported ${added} historical expiry snapshots.`);
-          runBacktest();
-        };
-        reader.readAsText(file);
-      };
-
+      clearHistoryBtn.addEventListener('click', () => {
+        historicalCsv = null;
+        clearHistoryBtn.hidden = true;
+        historyStatus.textContent = 'Synthetic mode. No historical CSV loaded.';
+        runBacktest();
+      });
       // ── Options Simulator dashboard wiring ──
       function showSimPane(pane) {
         document.querySelectorAll('.sim-tab').forEach(b => b.setAttribute('aria-selected', 'false'));
@@ -9823,7 +9524,7 @@ function finishBacktest() {
         const exitDtes = [0, 1, 2, 3, 5, 7, 10, 14, 21];
         
         const results = [];
-        const sweepRealSeries = buildRealSpotSeries();
+        const sweepRealSeries = historicalCsv?.observations || [];
         
         for (const strat of filteredStrategies) {
           let bestSharpe = -Infinity;
@@ -9855,13 +9556,13 @@ function finishBacktest() {
                 const chainData = simulateChainForExpiry(expiry);
                 let entrySpot = chainData.spot;
                 let exitSpotOverride = null;
-                let ivUse = chainData.iv;
+                let ivUse = Number($('#btFallbackIv').value) / 100;
                 if (sweepRealSeries.length) {
-                  const expiryISO = normalizeExpiryKey(expiry);
-                  const eSnap = spotOnOrBeforeISO(sweepRealSeries, shiftISODays(expiryISO, -stratEntryDte));
-                  const xSnap = spotOnOrBeforeISO(sweepRealSeries, shiftISODays(expiryISO, -stratExitDte));
-                  if (eSnap && isFinite(eSnap.spot) && eSnap.spot > 0) { entrySpot = eSnap.spot; if (isFinite(eSnap.iv) && eSnap.iv > 0) ivUse = eSnap.iv; }
-                  if (xSnap && eSnap && xSnap.iso !== eSnap.iso && isFinite(xSnap.spot) && xSnap.spot > 0) exitSpotOverride = xSnap.spot;
+                  const observed = BacktestCore.historicalTrade(sweepRealSeries, expiry, stratEntryDte, stratExitDte);
+                  if (!observed) continue;
+                  entrySpot = observed.entry.spot;
+                  ivUse = observed.entry.hasIv ? observed.entry.iv : ivUse;
+                  exitSpotOverride = observed.exit.spot;
                 }
                 const atm = Math.round(entrySpot / 50) * 50;
                 const strikes = [];
@@ -12857,7 +12558,7 @@ function finishBacktest() {
       // Hydrate persisted realized backtest metrics onto strategies (from prior backtests)
       window.strategyBacktests = {};
       try {
-        const savedBt = localStorage.getItem('niftyStrategyBacktests');
+        const savedBt = localStorage.getItem('niftyCsvBacktestsV1');
         if (savedBt) {
           const parsed = JSON.parse(savedBt);
           if (parsed && typeof parsed === 'object') window.strategyBacktests = parsed;
@@ -14221,6 +13922,12 @@ function finishBacktest() {
       window.showAISuggestion = showAISuggestion;
       window.applyAISuggestion = applyAISuggestion;
       window.closePaperTrade = closePaperTrade;
+      window.getBuilderScenario = () => ({
+        activeTemplateName: state.activeTemplateName || 'Custom strategy',
+        legs: state.legs.map(({action, type, strike, qty, entryPrice}) => ({action, type, strike, qty, entryPrice})),
+        spot: getSpot() || getAtm() || 24000,
+        lotSize: Number($('#lotSize').value)
+      });
     })();
   </script>
 <script>
@@ -14275,55 +13982,49 @@ function finishBacktest() {
   let opstraPlayInterval = null;
   let opstraCurrentStepIndex = 0;
   let opstraSimulationSteps = [];
+  let scenarioLegs = [];
+  const ui = (id) => document.getElementById(id);
+  const setScenarioStatus = (message) => { ui('scenarioStatus').textContent = message; };
+
+  function scenarioConfig() {
+    return {
+      legs: scenarioLegs, start: ui('scenarioStartDate').value, end: ui('scenarioEndDate').value,
+      startSpot: ui('btSpot').valueAsNumber, vol: ui('btVol').valueAsNumber / 100,
+      lotSize: window.getBuilderScenario().lotSize, slippage: ui('scenarioSlippage').valueAsNumber, sample: randGaussian
+    };
+  }
+
+  function fillScenarioDates() {
+    const dates = BacktestCore.defaultRange();
+    if (!ui('scenarioStartDate').value) ui('scenarioStartDate').value = dates.start;
+    if (!ui('scenarioEndDate').value) ui('scenarioEndDate').value = dates.end;
+  }
+
+  window.openOpstraInSeparateWindow = function() {
+    if (!scenarioLegs.length) syncStrategyFromBuilder();
+    const config = scenarioConfig();
+    const payload = {
+      ...window.getBuilderScenario(), legs: config.legs, spot: config.startSpot,
+      startDate: config.start, endDate: config.end, iv: config.vol * 100, slippage: config.slippage
+    };
+    try {
+      localStorage.setItem('opstra_standalone_state', JSON.stringify(payload));
+    } catch {
+      setScenarioStatus('Browser storage is unavailable, so the separate window can’t receive the current strategy.');
+      return;
+    }
+    if (!window.open('backtest_simulator.html', '_blank', 'popup,width=1320,height=900')) {
+      setScenarioStatus('Allow pop-ups to open the separate simulator window.');
+    }
+  };
+
+  window.runDayWiseMonteCarlo = function() {
+    try { setScenarioStatus(BacktestCore.monteCarloSummary(scenarioConfig())); }
+    catch (error) { setScenarioStatus(error.message); }
+  };
 
   function formatDateISO(d) {
     return d.toISOString().slice(0, 10);
-  }
-
-  function normCDF(x) {
-    const a1 = 0.254829592, a2 = -0.284496736, a3 = 1.421413741,
-          a4 = -1.453152027, a5 = 1.061405429, p = 0.3275911;
-    const sign = x < 0 ? -1 : 1;
-    const absX = Math.abs(x) / Math.SQRT2;
-    const t = 1.0 / (1.0 + p * absX);
-    const y = 1.0 - (((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t) * Math.exp(-absX * absX);
-    return 0.5 * (1.0 + sign * y);
-  }
-
-  function normPDF(x) {
-    return (1.0 / Math.sqrt(2 * Math.PI)) * Math.exp(-0.5 * x * x);
-  }
-
-  function bsPrice(S, K, T, r, sigma, type) {
-    if (T <= 0.0002) {
-      return type === 'CE' ? Math.max(0, S - K) : Math.max(0, K - S);
-    }
-    const sqrtT = Math.sqrt(T);
-    const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
-    const d2 = d1 - sigma * sqrtT;
-    if (type === 'CE') {
-      return S * normCDF(d1) - K * Math.exp(-r * T) * normCDF(d2);
-    } else {
-      return K * Math.exp(-r * T) * normCDF(-d2) - S * normCDF(-d1);
-    }
-  }
-
-  function bsGreeks(S, K, T, r, sigma, type) {
-    if (T <= 0.0002) {
-      return { delta: type === 'CE' ? (S >= K ? 1 : 0) : (S <= K ? -1 : 0), gamma: 0, theta: 0, vega: 0 };
-    }
-    const sqrtT = Math.sqrt(T);
-    const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
-    const d2 = d1 - sigma * sqrtT;
-    const nd1 = normPDF(d1);
-
-    const delta = type === 'CE' ? normCDF(d1) : normCDF(d1) - 1.0;
-    const gamma = nd1 / (S * sigma * sqrtT);
-    const thetaAnnual = -(S * nd1 * sigma) / (2 * sqrtT) - (type === 'CE' ? (r * K * Math.exp(-r * T) * normCDF(d2)) : (-r * K * Math.exp(-r * T) * normCDF(-d2)));
-    const thetaPerDay = thetaAnnual / 365.0;
-    const vega = (S * sqrtT * nd1) / 100.0; // per 1% change in IV
-
-    return { delta, gamma, theta: thetaPerDay, vega };
   }
 
   function randGaussian() {
@@ -14331,18 +14032,6 @@ function finishBacktest() {
     while (u === 0) u = Math.random();
     while (v === 0) v = Math.random();
     return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
-  }
-
-  function calculateTradeFriction(premiumPerLot, lotSize, isSell, brokeragePerOrder, slippagePts, includeTaxes) {
-    const totalTurnover = premiumPerLot * lotSize;
-    const slippageCost = slippagePts * lotSize;
-    if (!includeTaxes) return slippageCost + brokeragePerOrder;
-    const stt = isSell ? (totalTurnover * 0.001) : 0;
-    const exchangeChg = totalTurnover * 0.000505;
-    const sebiFee = totalTurnover * 0.000001;
-    const stampDuty = !isSell ? (totalTurnover * 0.00003) : 0;
-    const gst = (brokeragePerOrder + exchangeChg) * 0.18;
-    return slippageCost + brokeragePerOrder + stt + exchangeChg + sebiFee + stampDuty + gst;
   }
 
   // ── Opstra Interactive Time Stepping ──
@@ -14397,6 +14086,8 @@ function finishBacktest() {
     if (!opstraSimulationSteps.length) {
       runDayWiseSimulation();
     }
+    if (!opstraSimulationSteps.length) return;
+    if (opstraCurrentStepIndex === opstraSimulationSteps.length - 1) opstraRenderStep(0);
     const btn = document.getElementById('opstraPlayBtn');
     if (btn) {
       btn.textContent = '⏸ Pause';
@@ -14416,12 +14107,9 @@ function finishBacktest() {
 
   // ── Opstra Roll Leg Adjustment On-The-Fly ──
   window.opstraRollLeg = function(legIndex, shiftPts) {
-    if (typeof state === 'undefined' || !state.legs || !state.legs[legIndex]) return;
-    const leg = state.legs[legIndex];
-    leg.strike = Number(leg.strike) + shiftPts;
-    toast(`Rolled ${leg.action} ${leg.type} to strike ${leg.strike} (${shiftPts > 0 ? '+' : ''}${shiftPts} pts)`);
-    if (typeof renderAll === 'function') renderAll();
-    syncStrategyFromBuilder();
+    const leg = scenarioLegs[legIndex];
+    if (!leg || Number(leg.strike) + shiftPts <= 0) return;
+    scenarioLegs[legIndex] = { ...leg, strike: Number(leg.strike) + shiftPts, entryPrice: null };
     runDayWiseSimulation();
   };
 
@@ -14508,14 +14196,12 @@ function finishBacktest() {
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, width, height);
 
-    const legs = (typeof state !== 'undefined' && state.legs) ? state.legs : [];
+    const legs = step.legsData;
     if (!legs.length) return;
 
     const startSpot = step.startSpot;
     const curSpot = step.spot;
-    const rate = 0.065;
-    const vol = (parseFloat(document.getElementById('btVol')?.value) || 14.5) / 100.0;
-    const lotSize = parseInt(document.getElementById('btLotSize')?.value) || 75;
+    const { rate, vol, lotSize } = step;
     const T = step.dte / 365.0;
 
     // Strike bounds: min & max strike ± 600 pts
@@ -14548,7 +14234,7 @@ function finishBacktest() {
       let stepP = 0;
       legs.forEach(leg => {
         const K = Number(leg.strike);
-        const optVal = bsPrice(s, K, T, rate, vol, leg.type);
+        const optVal = BacktestCore.price(leg.type, s, K, T, vol, rate);
         const entry = Number(leg.entryPrice || 0);
         const q = Number(leg.qty || 1) * lotSize;
         stepP += (leg.action === 'BUY' ? (optVal - entry) : (entry - optVal)) * q;
@@ -14613,7 +14299,7 @@ function finishBacktest() {
       ctx.setLineDash([]);
 
       // Point Marker on Step Curve
-      const yCurStep = yOf(step.cumNetPnl);
+      const yCurStep = yOf(step.cumGrossPnl);
       ctx.fillStyle = '#cf3746';
       ctx.beginPath();
       ctx.arc(xSpot, yCurStep, 4.5, 0, Math.PI * 2);
@@ -14637,159 +14323,19 @@ function finishBacktest() {
 
   // ── Complete Day-by-Day Institutional Simulation Runner ──
   window.runDayWiseSimulation = function() {
-    const legs = (typeof state !== 'undefined' && state.legs) ? state.legs : [];
-    if (!legs || legs.length === 0) {
-      alert('Please load or configure a strategy with at least 1 leg first!');
-      return;
-    }
-
-    const sStr = document.getElementById('btStartDate')?.value;
-    const eStr = document.getElementById('btEndDate')?.value;
-    if (!sStr || !eStr) return;
-
-    const startSpot = parseFloat(document.getElementById('btSpot')?.value) || 24000;
-    const vol = (parseFloat(document.getElementById('btVol')?.value) || 14.5) / 100.0;
-    const rate = 0.065;
-    const lotSize = parseInt(document.getElementById('btLotSize')?.value) || 75;
-    const driftAnnual = parseFloat(document.getElementById('btDrift')?.value) || 0.0;
-    const slippagePts = parseFloat(document.getElementById('btSlippage')?.value) || 0.5;
-    const brokeragePerOrder = parseFloat(document.getElementById('btBrokerage')?.value) || 20;
-    const includeTaxes = document.getElementById('btIncludeTaxes')?.value !== 'no';
-
-    // Generate Dates & Time Steps (Daily + 30-min intervals)
-    const cur = new Date(sStr);
-    const end = new Date(eStr);
-    const tradingDates = [];
-    while (cur <= end) {
-      const dow = cur.getDay();
-      if (dow !== 0 && dow !== 6) {
-        tradingDates.push(new Date(cur));
-      }
-      cur.setDate(cur.getDate() + 1);
-    }
-    if (tradingDates.length < 2) return;
-
-    const totalDays = tradingDates.length;
-    let totalDte = totalDays + 7;
-    const mu = rate + driftAnnual;
-    const dtBase = 1.0 / 252.0;
-
-    // Entry Pricing
-    let initialVal = 0;
-    let entryFriction = 0;
-    legs.forEach(leg => {
-      const K = Number(leg.strike);
-      const prc = bsPrice(startSpot, K, totalDte / 365.0, rate, vol, leg.type);
-      const qty = Number(leg.qty || 1);
-      if (!leg.entryPrice || leg.entryPrice <= 0) leg.entryPrice = prc;
-      initialVal += (leg.action === 'SELL' ? prc : -prc) * qty;
-      entryFriction += calculateTradeFriction(prc, lotSize * qty, leg.action === 'SELL', brokeragePerOrder, slippagePts, includeTaxes);
-    });
-
-    const rows = [];
-    const simSteps = [];
-    let S = startSpot;
-    let prevPortVal = initialVal;
-    let cumGrossPnl = 0;
-    let cumNetPnl = -entryFriction;
-    let peakNetPnl = cumNetPnl;
-    let maxDrawdown = 0;
-
-    tradingDates.forEach((dObj, idx) => {
-      const isMonday = dObj.getDay() === 1 && idx > 0;
-      const calDays = isMonday ? 3 : 1;
-      const dt = dtBase * calDays;
-
-      if (idx > 0) {
-        const z = randGaussian();
-        S = S * Math.exp((mu - 0.5 * vol * vol) * dt + vol * Math.sqrt(dt) * z);
-      }
-
-      totalDte = Math.max(0.1, totalDte - calDays);
-      const T = totalDte / 365.0;
-
-      let portVal = 0;
-      let netDelta = 0, netGamma = 0, netTheta = 0, netVega = 0;
-      const legsData = [];
-
-      legs.forEach(leg => {
-        const K = Number(leg.strike);
-        const optVal = bsPrice(S, K, T, rate, vol, leg.type);
-        const qty = Number(leg.qty || 1);
-        const entry = Number(leg.entryPrice || optVal);
-        portVal += (leg.action === 'SELL' ? optVal : -optVal) * qty;
-
-        const g = bsGreeks(S, K, T, rate, vol, leg.type);
-        const mult = (leg.action === 'BUY' ? 1 : -1) * qty * lotSize;
-        netDelta += g.delta * mult;
-        netGamma += g.gamma * mult;
-        netTheta += g.theta * mult;
-        netVega += g.vega * mult;
-
-        const legPnl = (leg.action === 'BUY' ? (optVal - entry) : (entry - optVal)) * qty * lotSize;
-        legsData.push({
-          action: leg.action,
-          type: leg.type,
-          strike: K,
-          qty,
-          entryPrice: entry,
-          currentPrice: optVal,
-          pnl: legPnl,
-          delta: g.delta * (leg.action === 'BUY' ? 1 : -1) * qty,
-          theta: Math.abs(g.theta * mult)
-        });
-      });
-
-      const dailyGrossPnl = (portVal - prevPortVal) * lotSize;
-      cumGrossPnl += dailyGrossPnl;
-
-      const isLastDay = idx === totalDays - 1;
-      let dayFriction = idx === 0 ? entryFriction : 0;
-      if (isLastDay) {
-        legs.forEach(leg => {
-          const prc = bsPrice(S, Number(leg.strike), T, rate, vol, leg.type);
-          dayFriction += calculateTradeFriction(prc, lotSize * Number(leg.qty || 1), leg.action === 'BUY', brokeragePerOrder, slippagePts, includeTaxes);
-        });
-      }
-
-      const dailyNetPnl = dailyGrossPnl - (idx === 0 ? entryFriction : (isLastDay ? dayFriction : 0));
-      cumNetPnl += (idx === 0 ? dailyGrossPnl : dailyNetPnl);
-      prevPortVal = portVal;
-
-      if (cumNetPnl > peakNetPnl) peakNetPnl = cumNetPnl;
-      const dd = peakNetPnl - cumNetPnl;
-      if (dd > maxDrawdown) maxDrawdown = dd;
-
-      const rowItem = {
-        day: idx + 1,
-        date: dObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
-        spot: Math.round(S),
-        startSpot,
-        dayChg: Math.round(S - (idx === 0 ? startSpot : rows[idx - 1].spot)),
-        portVal: Math.round(portVal),
-        dailyGrossPnl: Math.round(dailyGrossPnl),
-        dayFriction: Math.round(dayFriction),
-        dailyNetPnl: Math.round(dailyNetPnl),
-        cumGrossPnl: Math.round(cumGrossPnl),
-        cumNetPnl: Math.round(cumNetPnl),
-        dte: totalDte,
-        netDelta,
-        netGamma,
-        netTheta,
-        netVega,
-        legsData
-      };
-      rows.push(rowItem);
-      simSteps.push(rowItem);
-    });
-
+    opstraPausePlay();
+    let result;
+    try { result = BacktestCore.scenario(scenarioConfig()); }
+    catch (error) { clearDayWiseSimulation(); setScenarioStatus(error.message); return; }
+    setScenarioStatus('Synthetic scenario. Includes entry brokerage and slippage; excludes taxes and settlement fees.');
+    const { rows, maxDrawdown } = result;
     currentSimulationRows = rows;
-    opstraSimulationSteps = simSteps;
-    renderInstitutionalOutputs(rows, totalDays, lotSize, maxDrawdown, startSpot, S, entryFriction);
+    opstraSimulationSteps = rows;
+    renderInstitutionalOutputs(rows, rows.length, maxDrawdown);
     opstraRenderStep(0);
   };
 
-  function renderInstitutionalOutputs(rows, totalDays, lotSize, maxDrawdown, startSpot, finalSpot, totalFriction) {
+  function renderInstitutionalOutputs(rows, totalDays, maxDrawdown) {
     const netPnls = rows.map(r => r.dailyNetPnl);
     const finalNetPnl = rows[rows.length - 1].cumNetPnl;
     const finalGrossPnl = rows[rows.length - 1].cumGrossPnl;
@@ -14819,14 +14365,14 @@ function finishBacktest() {
     if (kpiWrap && kpiGrid) {
       kpiWrap.style.display = 'block';
       const cards = [
-        { label: 'Net Take-Home P&L', val: (finalNetPnl >= 0 ? '+' : '') + '₹' + Math.abs(finalNetPnl).toLocaleString('en-IN'), color: finalNetPnl >= 0 ? '#15824c' : '#cf3746' },
-        { label: 'Gross P&L', val: (finalGrossPnl >= 0 ? '+' : '') + '₹' + Math.abs(finalGrossPnl).toLocaleString('en-IN'), color: '#0f8271' },
-        { label: 'Taxes & Slippage', val: '-₹' + Math.round(totalCostOfTrading).toLocaleString('en-IN'), color: '#a8690b' },
-        { label: 'Win Rate', val: `${winRate}% (${winDays}W/${lossDays}L)`, color: Number(winRate) >= 50 ? '#15824c' : '#cf3746' },
+        { label: 'Net P&L after entry costs', val: (finalNetPnl >= 0 ? '+₹' : '-₹') + Math.abs(Math.round(finalNetPnl)).toLocaleString('en-IN'), color: finalNetPnl >= 0 ? '#15824c' : '#cf3746' },
+        { label: 'Gross P&L', val: (finalGrossPnl >= 0 ? '+₹' : '-₹') + Math.abs(Math.round(finalGrossPnl)).toLocaleString('en-IN'), color: '#0f8271' },
+        { label: 'Brokerage & Slippage', val: '-₹' + Math.round(totalCostOfTrading).toLocaleString('en-IN'), color: '#a8690b' },
+        { label: 'Profitable Marks', val: `${winRate}% (${winDays}W/${lossDays}L)`, color: Number(winRate) >= 50 ? '#15824c' : '#cf3746' },
         { label: 'Profit Factor', val: profitFactor, color: Number(profitFactor) >= 1.5 ? '#15824c' : Number(profitFactor) >= 1 ? '#0f8271' : '#cf3746' },
         { label: 'Max Drawdown', val: '-₹' + Math.round(maxDrawdown).toLocaleString('en-IN'), color: '#cf3746' },
         { label: 'Sharpe / Sortino', val: `${sharpe} / ${sortino}`, color: Number(sharpe) >= 1 ? '#15824c' : '#0f8271' },
-        { label: 'Expectancy / Trade', val: (expectancy >= 0 ? '+' : '') + '₹' + Math.abs(expectancy).toLocaleString('en-IN'), color: expectancy >= 0 ? '#15824c' : '#cf3746' }
+        { label: 'Average P&L / Mark', val: (expectancy >= 0 ? '+₹' : '-₹') + Math.abs(expectancy).toLocaleString('en-IN'), color: expectancy >= 0 ? '#15824c' : '#cf3746' }
       ];
       kpiGrid.innerHTML = cards.map(c => `
         <div style="background:#fff; border-radius:6px; padding:10px 12px; border:1px solid var(--border); text-align:center;">
@@ -14881,7 +14427,7 @@ function finishBacktest() {
     }
     if (typeof Chart === 'undefined') return;
 
-    const labels = rows.map(r => r.date.slice(0, 6));
+    const labels = rows.map(r => r.iso.slice(5));
     const netDailyPnls = rows.map(r => r.dailyNetPnl);
     const netCumPnls = rows.map(r => r.cumNetPnl);
 
@@ -14949,32 +14495,14 @@ function finishBacktest() {
 
   // ── Sync with Builder ──
   window.syncStrategyFromBuilder = function() {
-    const titleEl = document.getElementById('btActiveStrategyTitle');
-    const badgeEl = document.getElementById('btActiveStrategyBadge');
-    const descEl = document.getElementById('btActiveStrategyDesc');
-    const spotEl = document.getElementById('btSpot');
-    const lotEl = document.getElementById('btLotSize');
-    const uiLot = document.getElementById('lotSize');
-
-    const name = (typeof state !== 'undefined' && state.activeTemplateName) ? state.activeTemplateName : 'Custom Strategy';
-    const legs = (typeof state !== 'undefined' && state.legs) ? state.legs : [];
-
-    if (titleEl) titleEl.textContent = name;
-    if (badgeEl) badgeEl.textContent = `${legs.length} Legs`;
-
-    const liveSpot = (typeof getSpot === 'function' ? getSpot() : null) || (typeof state !== 'undefined' ? state.spot : null) || 24000;
-    if (spotEl && liveSpot > 0) spotEl.value = Math.round(liveSpot / 50) * 50;
-    if (lotEl && uiLot && uiLot.value) lotEl.value = uiLot.value;
-
-    if (descEl && legs.length > 0) {
-      const netPrem = legs.reduce((acc, l) => {
-        const prc = Number(l.entryPrice || 0);
-        const q = Number(l.qty || 1);
-        return acc + (l.action === 'SELL' ? prc : -prc) * q;
-      }, 0);
-      const premStr = netPrem >= 0 ? `+₹${Math.round(netPrem).toLocaleString('en-IN')} (Net Credit)` : `-₹${Math.abs(Math.round(netPrem)).toLocaleString('en-IN')} (Net Debit)`;
-      descEl.innerHTML = `Loaded <strong>${name}</strong> (${legs.length} legs) | Premium: <strong>${premStr}</strong> | Anchor Spot: <strong>₹${liveSpot}</strong>`;
-    }
+    const { activeTemplateName, legs, spot, lotSize } = window.getBuilderScenario();
+    scenarioLegs = legs;
+    ui('btActiveStrategyTitle').textContent = activeTemplateName;
+    ui('btActiveStrategyBadge').textContent = `${legs.length} Legs`;
+    ui('btSpot').value = spot;
+    ui('btActiveStrategyDesc').textContent = `${lotSize} units per lot. Rolls reprice the scenario leg without changing the builder.`;
+    fillScenarioDates();
+    if (!ui('viewBacktest').hidden) runDayWiseSimulation();
   };
 
   window.showBacktestPromptBanner = function(strategyName) {
@@ -14990,29 +14518,17 @@ function finishBacktest() {
   window.openDayWiseBacktest = function() {
     const tabBtn = document.getElementById('tabBacktest');
     if (tabBtn) tabBtn.click();
-    const sEl = document.getElementById('btStartDate');
-    const eEl = document.getElementById('btEndDate');
-    if (sEl && !sEl.value) {
-      const end = new Date();
-      const start = new Date();
-      start.setDate(end.getDate() - 30);
-      sEl.value = formatDateISO(start);
-      eEl.value = formatDateISO(end);
-    }
-    syncStrategyFromBuilder();
-    runDayWiseSimulation();
     document.getElementById('viewBacktest')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   window.applyMarketRegimePreset = function(preset) {
-    const sEl = document.getElementById('btStartDate');
-    const eEl = document.getElementById('btEndDate');
+    const sEl = ui('scenarioStartDate');
+    const eEl = ui('scenarioEndDate');
     const volEl = document.getElementById('btVol');
-    const end = new Date();
+    const defaults = BacktestCore.defaultRange();
     if (preset === 'normal') {
-      const start = new Date(end); start.setDate(end.getDate() - 30);
-      if (sEl) sEl.value = formatDateISO(start);
-      if (eEl) eEl.value = formatDateISO(end);
+      sEl.value = defaults.start;
+      eEl.value = defaults.end;
       if (volEl) volEl.value = 13.5;
     } else if (preset === 'bullrun') {
       if (sEl) sEl.value = '2023-11-01';
@@ -15023,9 +14539,8 @@ function finishBacktest() {
       if (eEl) eEl.value = '2024-06-10';
       if (volEl) volEl.value = 24.5;
     } else if (preset === 'ivcrush') {
-      const start = new Date(end); start.setDate(end.getDate() - 14);
-      if (sEl) sEl.value = formatDateISO(start);
-      if (eEl) eEl.value = formatDateISO(end);
+      sEl.value = defaults.start;
+      eEl.value = defaults.end;
       if (volEl) volEl.value = 11.5;
     }
     runDayWiseSimulation();
@@ -15033,7 +14548,7 @@ function finishBacktest() {
 
   window.exportDayWiseCsv = function() {
     if (!currentSimulationRows.length) return;
-    let csv = 'Day,Date,NIFTY Spot,Daily Move,Option Portfolio Value,Daily Gross PnL,Friction and Taxes,Daily Net PnL,Cumulative Net PnL\n';
+    let csv = 'Day,Date,Synthetic Spot,Daily Move,Option Portfolio Value,Daily Gross PnL,Entry Costs,Daily Net PnL,Cumulative Net PnL\n';
     currentSimulationRows.forEach(r => {
       csv += `${r.day},${r.date},${r.spot},${r.dayChg},${r.portVal},${r.dailyGrossPnl},${r.dayFriction},${r.dailyNetPnl},${r.cumNetPnl}\n`;
     });
@@ -15054,24 +14569,19 @@ function finishBacktest() {
     document.getElementById('btChartContainer').style.display = 'none';
     document.getElementById('btTableWrap').style.display = 'none';
     document.getElementById('btKpiStrip').style.display = 'none';
+    ui('opstraLegsBody').replaceChildren();
+    const canvas = ui('opstraPayoffCanvas');
+    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    ui('opstraSimTime').textContent = 'Not run';
+    ui('opstraDteDisplay').textContent = '–';
+    ui('opstraLivePnlBadge').textContent = '–';
+    setScenarioStatus('Scenario cleared.');
   };
 
   document.addEventListener('DOMContentLoaded', function() {
     const tabBacktestBtn = document.getElementById('tabBacktest');
     if (tabBacktestBtn) {
-      tabBacktestBtn.addEventListener('click', function() {
-        const sEl = document.getElementById('btStartDate');
-        const eEl = document.getElementById('btEndDate');
-        if (sEl && !sEl.value) {
-          const end = new Date();
-          const start = new Date();
-          start.setDate(end.getDate() - 30);
-          sEl.value = formatDateISO(start);
-          eEl.value = formatDateISO(end);
-        }
-        syncStrategyFromBuilder();
-        runDayWiseSimulation();
-      });
+      tabBacktestBtn.addEventListener('click', syncStrategyFromBuilder);
     }
   });
 

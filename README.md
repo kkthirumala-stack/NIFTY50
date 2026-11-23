@@ -10,6 +10,12 @@ A browser-based NIFTY options strategy builder with payoff analysis and an NSE o
 
 Open <http://127.0.0.1:8765/portfolio> for the portfolio workbench. It combines editable NIFTY option legs, calculates combined expiry risk and scenarios, and saves named portfolios in the current browser. Saved portfolios are local to that browser and are not uploaded or synchronized.
 
+## Understand backtest results
+
+- **Daily simulator:** Open Day-by-Day Backtest from the builder after loading a strategy, or visit <http://127.0.0.1:8765/backtest>. The daily path and Monte Carlo paths are synthetic. The end date is a weekday expiry, options settle to intrinsic, and premiums are entered or modeled when missing. Net P&L includes entry brokerage and slippage, not taxes or settlement fees. Weekends are skipped; exchange holidays are not modeled.
+- **Expiry backtest:** No CSV means synthetic spots and model dates. To use observed NIFTY spots, import a local CSV with `Date` and `Spot`, plus optional `Expiry` and `IV` in percent (for example, `14.5`). Use `YYYY-MM-DD`, `DD/MM/YYYY`, or `DD-Mon-YYYY` dates. Supply actual contract dates in `Expiry` if you need to avoid inferred model schedules. Use consistent daily snapshots and use ATM IV when supplied.
+- **Coverage:** The expiry backtest uses only observations on or before the required date, up to four calendar days old. An expiry settlement requires the exact expiry-day observation. Missing coverage and intraday-only trades are skipped. Prices are modeled from those observations, not actual option fills. A historical CSV stays in memory until the page closes or the data is removed.
+
 ## Free deployment from GitHub
 
 This app needs a Node.js server for `/api/option-chain`; GitHub Pages alone only hosts static files and cannot run that server. The included `render.yaml` configures a free Render web service that serves both the page and its same-origin data API.
@@ -23,4 +29,4 @@ Render's free service may sleep when idle, so the first visit or NSE refresh can
 
 ## Verification
 
-Run `npm test` to execute the Node regression tests for the option-chain bridge and server behavior, including the portfolio route.
+Run `npm test` to verify the option-chain bridge and public routes, payoff calculations, historical data handling, and simulation accounting. The same suite runs in GitHub Actions.

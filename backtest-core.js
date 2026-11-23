@@ -1,0 +1,199 @@
+'use strict';
+
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory(require('./payoff-math.js'));
+  } else {
+    root.BacktestCore = factory(root.PayoffMath);
+  }
+})(globalThis, (math) => {
+  const DAY = 86_400_000;
+
+  function isoDay(value) {
+    const text = String(value || '').trim();
+    const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/.exec(text);
+    const local = /^(\d{1,2})[-./](\d{1,2}|[a-z]{3})[-./](\d{4})$/i.exec(text);
+    const parts = iso ? iso.slice(1, 4) : local && [
+      local[3], /^\d+$/.test(local[2]) ? local[2] : months.indexOf(local[2].toLowerCase()) + 1, local[1]
+    ];
+    if (!parts) return '';
+    const key = `${parts[0]}-${String(parts[1]).padStart(2, '0')}-${String(parts[2]).padStart(2, '0')}`;
+    const date = new Date(`${key}T00:00:00Z`);
+    return Number.isFinite(+date) && date.toISOString().slice(0, 10) === key ? key : '';
+  }
+
+  function shiftDay(iso, days) {
+    return new Date(Date.parse(iso) + days * DAY).toISOString().slice(0, 10);
+  }
+
+  function defaultRange(now = new Date()) {
+    let end = now.toISOString().slice(0, 10);
+    while ([0, 6].includes(new Date(end).getUTCDay())) end = shiftDay(end, -1);
+    return { start: shiftDay(end, -30), end };
+  }
+
+  function parseCsv(text, fallbackIv = 0.14) {
+    const records = [];
+    let record = [], value = '', quoted = false;
+    const input = String(text).replace(/^\uFEFF/, '');
+    const flush = () => {
+      record.push(value.trim());
+      if (record.some(Boolean)) records.push(record);
+      record = [];
+      value = '';
+    };
+    for (let i = 0; i < input.length; i++) {
+      const c = input[i];
+      if (c === '"') {
+        if (quoted && input[i + 1] === '"') { value += '"'; i++; }
+        else quoted = !quoted;
+      } else if (!quoted && c === ',') {
+        record.push(value.trim());
+        value = '';
+      } else if (!quoted && (c === '\n' || c === '\r')) {
+        if (c === '\r' && input[i + 1] === '\n') i++;
+        flush();
+      } else {
+        value += c;
+      }
+    }
+    if (quoted) throw new Error('The CSV has an unclosed quotation mark.');
+    flush();
+
+    const header = (records.shift() || []).map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+    const col = (...names) => names.map(name => header.indexOf(name)).find(index => index >= 0) ?? -1;
+    const dateCol = col('tradedate', 'tradedt', 'observationdate', 'date', 'timestamp', 'datetime');
+    const expiryCol = col('expiry', 'expirydate', 'expirydt', 'expiration');
+    const spotCol = col('spot', 'spotprice', 'underlying', 'underlyingvalue', 'underlyingprice', 'indexclose');
+    const ivCols = [col('iv', 'atmiv', 'impliedvolatility'), col('ceiv', 'calliv', 'ceimpliedvolatility'), col('peiv', 'putiv', 'peimpliedvolatility')];
+    if (dateCol < 0 || spotCol < 0) throw new Error('CSV requires an observation Date and a NIFTY Spot column. Expiry and IV are optional.');
+
+    const observations = new Map(), expiries = new Set();
+    for (const row of records) {
+      const iso = isoDay(row[dateCol]);
+      const spot = Number((row[spotCol] || '').replace(/,/g, ''));
+      if (!iso || !Number.isFinite(spot) || spot <= 0) continue;
+      const expiry = isoDay(row[expiryCol]);
+      if (expiry) expiries.add(expiry);
+      const iv = ivCols.map(i => Number((row[i] || '').replace(/%$/, '')) / 100)
+        .find(n => Number.isFinite(n) && n > 0);
+      const previous = observations.get(iso);
+      if (!previous || (!previous.hasIv && iv)) observations.set(iso, { iso, spot, iv: iv || fallbackIv, hasIv: Boolean(iv) });
+    }
+    if (!observations.size) throw new Error('No valid dated NIFTY spot observations were found. Check the CSV dates and prices.');
+    return { observations: [...observations.values()].sort((a, b) => a.iso.localeCompare(b.iso)), expiries: [...expiries].sort() };
+  }
+
+  function spotOnOrBefore(series, target, maxAgeDays = 4) {
+    let low = 0, high = series.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (series[mid].iso <= target) low = mid + 1;
+      else high = mid;
+    }
+    const spot = series[low - 1];
+    return spot && (Date.parse(target) - Date.parse(spot.iso)) / DAY <= maxAgeDays ? spot : null;
+  }
+
+  function historicalTrade(series, expiry, entryDte, exitDte) {
+    const date = isoDay(expiry);
+    if (!date || exitDte >= entryDte) return null;
+    const entry = spotOnOrBefore(series, shiftDay(date, -entryDte));
+    const exit = spotOnOrBefore(series, shiftDay(date, -exitDte), exitDte === 0 ? 0 : 4);
+    return entry && exit && entry.iso < exit.iso ? { entry, exit } : null;
+  }
+
+  function resolveTerms(legs, startSpot, years, vol, rate) {
+    return legs.map(leg => {
+      const { action, type } = leg;
+      const strike = Number(leg.strike), qty = Number(leg.qty);
+      if (!['BUY', 'SELL'].includes(action) || !['CE', 'PE'].includes(type) ||
+        !(Number.isFinite(strike) && strike > 0) || !(Number.isInteger(qty) && qty > 0)) {
+        throw new Error('Every leg needs a valid side, option type, positive strike and whole-number quantity.');
+      }
+      const premium = Number(leg.entryPrice);
+      const observed = leg.entryPrice != null && leg.entryPrice !== '' && Number.isFinite(premium) && premium >= 0;
+      return { action, type, strike, qty, entryPrice: observed ? premium : price(type, startSpot, strike, years, vol, rate) };
+    });
+  }
+
+  const price = (type, spot, strike, years, vol, rate) => {
+    if (years === 0) return type === 'CE' ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
+    return math.optionModelPrice(type, spot, strike, years, vol, rate);
+  };
+
+  function scenario({ legs, start, end, startSpot, vol, lotSize, slippage, brokerage = 20, rate = 0.065, drift = 0, sample }) {
+    if (!isoDay(start) || !isoDay(end) || start >= end) throw new Error('Choose an end date after the start date.');
+    const days = (Date.parse(end) - Date.parse(start)) / DAY;
+    if (days > 366) throw new Error('Choose a scenario of no more than 366 calendar days.');
+    if (![startSpot, vol, lotSize].every(n => Number.isFinite(n) && n > 0) ||
+      !Number.isInteger(lotSize) || ![slippage, brokerage].every(n => Number.isFinite(n) && n >= 0)) {
+      throw new Error('Enter a positive spot, IV and whole lot size, and nonnegative trading costs.');
+    }
+    if (!legs.length) throw new Error('Load a strategy with at least one option leg.');
+    const dates = [];
+    for (let i = 0; i <= days; i++) {
+      const iso = shiftDay(start, i);
+      const weekday = new Date(iso).getUTCDay();
+      if (weekday > 0 && weekday < 6) dates.push(iso);
+    }
+    if (dates.length < 2 || dates.at(-1) !== end) throw new Error('Choose at least two weekdays and a weekday expiry date.');
+    const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(dates[0])) / DAY / 365, vol, rate);
+    const entryCost = terms.reduce((n, leg) => n + brokerage + slippage * lotSize * leg.qty, 0);
+    let spot = startSpot, prevSpot = startSpot, prevNet = 0, prevGross = 0, peak = 0, maxDrawdown = 0;
+    const rows = dates.map((iso, i) => {
+      if (i) {
+        const dt = (Date.parse(iso) - Date.parse(dates[i - 1])) / DAY / 365;
+        spot *= Math.exp((drift - vol ** 2 / 2) * dt + vol * Math.sqrt(dt) * sample());
+      }
+      const dte = (Date.parse(end) - Date.parse(iso)) / DAY;
+      const years = dte / 365;
+      const legsData = terms.map(leg => {
+        const currentPrice = price(leg.type, spot, leg.strike, years, vol, rate);
+        const g = math.optionGreeks(leg.type, spot, leg.strike, years, vol, rate);
+        const sign = leg.action === 'BUY' ? 1 : -1;
+        const units = sign * leg.qty * lotSize;
+        return { ...leg, currentPrice, pnl: (currentPrice - leg.entryPrice) * units,
+          delta: g.delta * sign * leg.qty, gamma: g.gamma * units, theta: g.theta * units, vega: g.vega * units };
+      });
+      const cumGrossPnl = legsData.reduce((n, leg) => n + leg.pnl, 0);
+      const cumNetPnl = cumGrossPnl - entryCost;
+      const row = { day: i + 1, iso, date: iso, spot, startSpot, dayChg: spot - prevSpot, dte, years, vol, rate, lotSize,
+        legsData, portVal: legsData.reduce((n, leg) => n + leg.currentPrice * leg.qty * lotSize * (leg.action === 'BUY' ? 1 : -1), 0),
+        dayFriction: i ? 0 : entryCost, cumGrossPnl, cumNetPnl,
+        dailyGrossPnl: cumGrossPnl - prevGross, dailyNetPnl: cumNetPnl - prevNet,
+        netDelta: legsData.reduce((n, leg) => n + leg.delta * lotSize, 0),
+        netGamma: legsData.reduce((n, leg) => n + leg.gamma, 0),
+        netTheta: legsData.reduce((n, leg) => n + leg.theta, 0),
+        netVega: legsData.reduce((n, leg) => n + leg.vega, 0)
+      };
+      peak = Math.max(peak, cumNetPnl);
+      maxDrawdown = Math.max(maxDrawdown, peak - cumNetPnl);
+      prevNet = cumNetPnl;
+      prevGross = cumGrossPnl;
+      prevSpot = spot;
+      return row;
+    });
+    return { rows, entryCost, maxDrawdown };
+  }
+
+  function monteCarlo(config, count = 20) {
+    const results = Array.from({ length: count }, () => scenario(config).rows.at(-1).cumNetPnl);
+    return {
+      count,
+      wins: results.filter(pnl => pnl > 0).length,
+      mean: results.reduce((total, pnl) => total + pnl, 0) / count,
+      worst: Math.min(...results),
+      best: Math.max(...results)
+    };
+  }
+
+  function monteCarloSummary(config, count = 20) {
+    const result = monteCarlo(config, count);
+    const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+    return `${result.count} synthetic paths · ${result.wins} profitable · Mean ${money.format(result.mean)} · Range ${money.format(result.worst)} to ${money.format(result.best)}`;
+  }
+
+  return { isoDay, parseCsv, historicalTrade, spotOnOrBefore, scenario, monteCarlo, monteCarloSummary, price, defaultRange };
+});
