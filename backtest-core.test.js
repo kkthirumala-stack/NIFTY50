@@ -1,0 +1,75 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { defaultRange, isoDay, parseCsv, historicalTrade, spotOnOrBefore, scenario, monteCarlo } = require('./backtest-core.js');
+
+const within = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
+
+test('parses observation dates independently of expiry and ignores ambiguous option LTP', () => {
+  const csv = '\uFEFFExpiry Date,Date,Underlying Value,CE IV,Note\r\n25-Jan-2027,05/01/2027,"24,100",16,"strikes, averaged"\r\n25-Jan-2027,20/01/2027,24500,,x\r\n25-Jan-2027,31/02/2027,24000,12,x';
+  const parsed = parseCsv(csv);
+  assert.deepEqual(parsed.expiries, ['2027-01-25']);
+  assert.deepEqual(parsed.observations, [
+    { iso: '2027-01-05', spot: 24100, iv: 0.16, hasIv: true },
+    { iso: '2027-01-20', spot: 24500, iv: 0.14, hasIv: false }
+  ]);
+  assert.throws(() => parseCsv('Expiry,LTP\n2027-01-25,10'), /observation Date and a NIFTY Spot/);
+  assert.throws(() => parseCsv('Date,Spot\n2027-01-05,"24100'), /unclosed quotation/);
+  assert.equal(isoDay('29-Feb-2026'), '');
+});
+
+test('historical lookups reject future, stale, same-snapshot, and missing expiry data', () => {
+  const series = parseCsv('Date,Spot\n2027-01-05,24100\n2027-01-20,24500\n2027-01-25,24550').observations;
+  assert.equal(spotOnOrBefore(series, '2027-01-04'), null);
+  assert.equal(spotOnOrBefore(series, '2027-01-11'), null);
+  assert.equal(spotOnOrBefore(series, '2027-01-07').iso, '2027-01-05');
+  assert.equal(historicalTrade(series, '25-Jan-2027', 24, 0), null);
+  assert.equal(historicalTrade(series, '24-Jan-2027', 4, 0), null);
+  assert.equal(historicalTrade(series, '25-Jan-2027', 4, 3), null);
+  assert.equal(historicalTrade(series, '25-Jan-2027', 0, 0), null);
+  assert.deepEqual(historicalTrade(series, '25-Jan-2027', 20, 0), { entry: series[0], exit: series[2] });
+});
+
+const config = {
+  legs: [
+    { action: 'BUY', type: 'CE', strike: 100, qty: 2, entryPrice: 4 },
+    { action: 'SELL', type: 'PE', strike: 120, qty: 1, entryPrice: 3 }
+  ],
+  start: '2027-01-08', end: '2027-01-11', startSpot: 110, vol: 0.2,
+  lotSize: 65, slippage: 0, brokerage: 20, sample: () => 0, drift: 0.02
+};
+
+test('calendar DTE and expiry settlement reconcile long/short legs, quantities, premium, and costs', () => {
+  const { rows, entryCost } = scenario(config);
+  assert.deepEqual(rows.map(r => [r.iso, r.dte]), [['2027-01-08', 3], ['2027-01-11', 0]]);
+  const expiry = rows.at(-1);
+  assert.equal(entryCost, 40);
+  within(expiry.legsData[0].currentPrice, 10);
+  within(expiry.legsData[1].currentPrice, 10);
+  within(expiry.cumGrossPnl, ((10 - 4) * 2 + (3 - 10)) * 65);
+  within(expiry.cumNetPnl, 285);
+  within(rows.reduce((a, r) => a + r.dailyNetPnl, 0), expiry.cumNetPnl);
+  within(scenario({ ...config, slippage: 1 }).rows.at(-1).cumNetPnl, 90);
+});
+
+test('missing premiums are priced without mutating the original legs; a zero premium is preserved', () => {
+  const legs = [{ ...config.legs[0], entryPrice: null }, { ...config.legs[1], entryPrice: 0 }];
+  const { rows } = scenario({ ...config, legs });
+  assert.ok(rows[0].legsData[0].entryPrice > 0);
+  assert.equal(rows[0].legsData[1].entryPrice, 0);
+  assert.deepEqual(legs.map(l => l.entryPrice), [null, 0]);
+});
+
+test('rejects invalid dates and values, and defaults to the last weekday', () => {
+  assert.throws(() => scenario({ ...config, end: config.start }), /after the start/);
+  assert.throws(() => scenario({ ...config, end: '2027-01-10' }), /weekday expiry/);
+  assert.throws(() => scenario({ ...config, end: '2029-01-11' }), /366 calendar/);
+  assert.throws(() => scenario({ ...config, lotSize: 1.5 }), /whole lot size/);
+  assert.deepEqual(defaultRange(new Date('2027-01-10T20:00:00Z')), { start: '2026-12-09', end: '2027-01-08' });
+});
+
+test('Monte Carlo aggregates the results of all requested paths', () => {
+  const result = monteCarlo(config);
+  assert.deepEqual(result, { count: 20, wins: 20, mean: 285, worst: 285, best: 285 });
+});

@@ -210,3 +210,18 @@ test('serves the backtest simulator route in separate window', async (t) => {
   assert.match(response.headers.get('content-type'), /text\/html/);
   assert.match(await response.text(), /OPTIONS SIMULATOR &amp; BACKTESTER/);
 });
+
+test('serves only browser runtime assets and does not offer a URL proxy', async (t) => {
+  const port = await getAvailablePort();
+  const { child, baseUrl } = await startServer({ port });
+  t.after(() => child.kill());
+
+  for (const asset of ['payoff-math.js', 'backtest-core.js']) {
+    const response = await fetch(`${baseUrl}/${asset}`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /text\/javascript/);
+  }
+  for (const route of ['/api/proxy', '/package.json', '/Nifty_Option_Chain_Server.js', '/user_12leg_strategy.json']) {
+    assert.equal((await fetch(baseUrl + route)).status, 404);
+  }
+});
