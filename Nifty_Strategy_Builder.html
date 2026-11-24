@@ -3007,6 +3007,25 @@
         </div>
       </details>
 
+      <!-- Backtest Visualization (PRD Phase 2) -->
+      <details class="board extra" id="section-btviz" aria-label="Backtest Visualization">
+        <summary><span> Backtest Visualization</span></summary>
+        <div class="doc-body" style="padding:12px;">
+          <button class="btn primary" type="button" onclick="renderBacktestViz()">Render Charts</button>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
+            <div style="background:#fff; border:1px solid var(--border); border-radius:6px; padding:8px;">
+              <div style="font-size:11px; font-weight:700; margin-bottom:4px;">Equity Curve</div>
+              <canvas id="btvizEquity" style="width:100%; height:180px;"></canvas>
+            </div>
+            <div style="background:#fff; border:1px solid var(--border); border-radius:6px; padding:8px;">
+              <div style="font-size:11px; font-weight:700; margin-bottom:4px;">Drawdown</div>
+              <canvas id="btvizDrawdown" style="width:100%; height:180px;"></canvas>
+            </div>
+          </div>
+          <div id="btvizStats" style="margin-top:8px; font-size:11px; color:var(--muted);"></div>
+        </div>
+      </details>
+
       <details class="board extra" id="section-simulator" aria-label="Options Simulator">
         <summary><span> Options Simulator (45-Day Trade)</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
@@ -13485,6 +13504,59 @@ window.setUserMode = function(mode) {
   try { m = localStorage.getItem('niftyUserMode') || m; } catch(_) {}
   setUserMode(m);
 })();
+
+window.renderBacktestViz = function() {
+  if (!window.lastBacktestResults || !window.lastBacktestResults.allTrades || !window.lastBacktestResults.allTrades.length) {
+    toast('Run a backtest first.'); return;
+  }
+  const trades = window.lastBacktestResults.allTrades.slice().sort((a,b) => new Date(a.expiry) - new Date(b.expiry));
+  // Equity curve: cumulative P&L
+  const eq = []; let cum = 0, peak = 0, maxDD = 0;
+  const dd = [];
+  trades.forEach(t => {
+    cum += t.pnl;
+    eq.push(cum);
+    peak = Math.max(peak, cum);
+    const d = cum - peak;
+    dd.push(d);
+    maxDD = Math.min(maxDD, d);
+  });
+  const labels = trades.map(t => t.expiry.slice(0,10));
+  // Draw equity
+  function draw(canvasId, data, color, title) {
+    const c = document.getElementById(canvasId);
+    if (!c) return;
+    const rect = c.parentElement.getBoundingClientRect();
+    const w = Math.max(200, rect.width - 16);
+    const h = 180;
+    c.width = w * 2; c.height = h * 2;
+    const ctx = c.getContext('2d'); ctx.scale(2,2); ctx.clearRect(0,0,w,h);
+    const pad = 30;
+    const pw = w - pad*2, ph = h - pad*2;
+    const minV = Math.min(0, ...data), maxV = Math.max(0, ...data);
+    const range = (maxV - minV) || 1;
+    const xOf = i => pad + (i/(data.length-1||1))*pw;
+    const yOf = v => h - pad - ((v - minV)/range)*ph;
+    // zero line
+    ctx.strokeStyle = '#c3ccd6'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad, yOf(0)); ctx.lineTo(w-pad, yOf(0)); ctx.stroke();
+    // line
+    ctx.strokeStyle = color; ctx.lineWidth = 2;
+    ctx.beginPath();
+    data.forEach((v,i) => { const x=xOf(i), y=yOf(v); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+    ctx.stroke();
+    // fill
+    ctx.fillStyle = color + '22';
+    ctx.beginPath();
+    data.forEach((v,i) => { const x=xOf(i), y=yOf(v); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+    ctx.lineTo(xOf(data.length-1), yOf(0)); ctx.lineTo(xOf(0), yOf(0)); ctx.fill();
+  }
+  draw('btvizEquity', eq, '#0f8271', 'Equity');
+  draw('btvizDrawdown', dd, '#cf3746', 'Drawdown');
+  const wins = trades.filter(t => t.pnl > 0).length;
+  const stats = document.getElementById('btvizStats');
+  if (stats) stats.innerHTML = 'Trades: ' + trades.length + ' | Wins: ' + wins + ' (' + (wins/trades.length*100).toFixed(1) + '%) | Final P&L: ' + (cum>=0?'+':'') + Math.round(cum).toLocaleString() + ' | Max Drawdown: ' + Math.round(maxDD).toLocaleString();
+};
 
       window.getBuilderScenario = () => ({
         activeTemplateName: state.activeTemplateName || 'Custom strategy',
