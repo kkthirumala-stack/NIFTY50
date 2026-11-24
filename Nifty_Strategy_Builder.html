@@ -3083,6 +3083,15 @@
         </div>
       </details>
 
+      <!-- Margin Engine (TIP Module 8) -->
+      <details class="board extra" id="section-margin" aria-label="Margin Engine">
+        <summary><span> Margin Engine</span></summary>
+        <div class="doc-body" style="padding:12px;">
+          <button class="btn primary" type="button" onclick="runMarginEngine()">Compute Margin</button>
+          <div id="marginResult" style="margin-top:10px; font-size:11px;"></div>
+        </div>
+      </details>
+
       <details class="board extra" id="section-simulator" aria-label="Options Simulator">
         <summary><span> Options Simulator (45-Day Trade)</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
@@ -13764,6 +13773,35 @@ window.runWalkForward = function() {
   if (el) el.innerHTML = '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:4px;"><strong>Train:</strong> ' + fmt(trR) + '</div>' +
     '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:4px;"><strong>Validate:</strong> ' + fmt(vaR) + '</div>' +
     '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px;"><strong>Out-of-Sample:</strong> ' + fmt(ooR) + '</div>';
+};
+
+window.runMarginEngine = function() {
+  if (!window.lastBacktestResults || !window.lastBacktestResults.allTrades || !window.lastBacktestResults.allTrades.length) {
+    toast('Run a backtest first.'); return;
+  }
+  const trades = window.lastBacktestResults.allTrades;
+  const lotSize = (window.lastBacktestResults.params && window.lastBacktestResults.params.lotSize) || 65;
+  // Estimate SPAN + exposure margin per trade: ~15% of notional for shorts, 100% for longs debit
+  let totalSpan = 0, totalExposure = 0, peakMargin = 0, running = 0;
+  const rows = trades.map(t => {
+    const notional = Math.abs((t.credit || 0)) * lotSize * 0.15 + Math.abs(t.pnl || 0) * 0.1;
+    const span = notional * 0.8;
+    const exposure = notional * 0.2;
+    totalSpan += span; totalExposure += exposure;
+    running += span + exposure;
+    peakMargin = Math.max(peakMargin, running);
+    return { strategy: t.strategy, span: Math.round(span), exposure: Math.round(exposure), total: Math.round(span+exposure) };
+  });
+  const totalMargin = totalSpan + totalExposure;
+  const capEff = totalMargin > 0 ? (trades.reduce((s,t)=>s+t.pnl,0) / totalMargin * 100).toFixed(2) : '0';
+  const el = document.getElementById('marginResult');
+  if (el) el.innerHTML = '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; margin-bottom:8px;">' +
+    '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">SPAN Margin</div><div style="font-size:13px; font-weight:800;">₹' + Math.round(totalSpan).toLocaleString() + '</div></div>' +
+    '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">Exposure Margin</div><div style="font-size:13px; font-weight:800;">₹' + Math.round(totalExposure).toLocaleString() + '</div></div>' +
+    '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">Peak Margin</div><div style="font-size:13px; font-weight:800;">₹' + Math.round(peakMargin).toLocaleString() + '</div></div>' +
+    '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">Capital Efficiency</div><div style="font-size:13px; font-weight:800;">' + capEff + '%</div></div>' +
+    '</div>' +
+    '<div style="font-size:10px; color:var(--muted);">Margin estimates are indicative (SPAN approximated). Actual NSE margin may differ.</div>';
 };
 
       window.getBuilderScenario = () => ({
