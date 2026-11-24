@@ -13262,6 +13262,25 @@ function finishBacktest() {
 <script>
 
   /* ── Dates ─────────────────────────────────────────── */
+  
+  // Auto-load historical series if available from server
+  (async function loadDefaultHistoryData() {
+    try {
+      if (!window.historicalCsv) {
+        const resp = await fetch('chain-data.csv');
+        if (resp.ok) {
+          const text = await resp.text();
+          window.historicalCsv = BacktestCore.parseCsv(text);
+          console.log('✓ Historical spot/IV series auto-loaded:', window.historicalCsv.observations.length, 'observations');
+          const hStatus = document.getElementById('btHistoricalStatus');
+          if (hStatus) hStatus.textContent = `Historical dataset active: ${window.historicalCsv.observations.length} observations (${window.historicalCsv.observations[0].iso} to ${window.historicalCsv.observations.at(-1).iso})`;
+        }
+      }
+    } catch (e) {
+      console.log('Default historical CSV load skipped:', e.message);
+    }
+  })();
+
   window.initBtDates = function initDates() {
     var today = new Date();
     var start = new Date(today);
@@ -13316,9 +13335,28 @@ function finishBacktest() {
   const setScenarioStatus = (message) => { ui('scenarioStatus').textContent = message; };
 
   function scenarioConfig() {
+    const startStr = ui('scenarioStartDate').value;
+    const endStr = ui('scenarioEndDate').value;
+    const observations = window.historicalCsv?.observations;
+    let spot = ui('btSpot').valueAsNumber;
+    let vol = ui('btVol').valueAsNumber / 100;
+
+    // Pull real historical spot and IV from history data if available
+    if (observations && observations.length) {
+      const obs = BacktestCore.spotOnOrBefore(observations, startStr);
+      if (obs) {
+        spot = obs.spot;
+        if (obs.hasIv && obs.iv > 0) vol = obs.iv;
+        ui('btSpot').value = Math.round(spot * 10) / 10;
+        ui('btVol').value = (vol * 100).toFixed(1);
+      }
+    }
+
     return {
-      legs: scenarioLegs, start: ui('scenarioStartDate').value, end: ui('scenarioEndDate').value,
-      startSpot: ui('btSpot').valueAsNumber, vol: ui('btVol').valueAsNumber / 100,
+      legs: scenarioLegs, start: startStr, end: endStr,
+      startSpot: spot, vol: vol,
+      series: observations,
+      repriceEntry: true,
       lotSize: window.getBuilderScenario().lotSize, slippage: ui('scenarioSlippage').valueAsNumber, sample: randGaussian
     };
   }
