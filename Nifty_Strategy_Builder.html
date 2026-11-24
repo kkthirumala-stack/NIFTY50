@@ -862,6 +862,13 @@
   </header>
 
    <div class="shell">
+     <!-- User Mode Selector (PRD Phase 2) -->
+     <div style="display:flex; gap:6px; margin-bottom:8px; align-items:center;">
+       <span style="font-size:11px; font-weight:700; color:var(--muted);">Mode:</span>
+       <button class="btn small" id="modeBeginner" type="button" onclick="setUserMode('beginner')">Beginner</button>
+       <button class="btn small" id="modeIntermediate" type="button" onclick="setUserMode('intermediate')">Intermediate</button>
+       <button class="btn small" id="modeAdvanced" type="button" onclick="setUserMode('advanced')">Advanced</button>
+     </div>
      <!-- Executive Summary Dashboard (PRD) -->
      <section class="board" aria-label="Executive Summary Dashboard" style="margin-bottom:12px;">
        <details class="board extra" open>
@@ -13442,6 +13449,26 @@ window.runAIRecommendations = function() {
   }
   document.getElementById('aiRecResult').innerHTML = html;
 };
+
+window.setUserMode = function(mode) {
+  try { localStorage.setItem('niftyUserMode', mode); } catch(_) {}
+  document.body.setAttribute('data-mode', mode);
+  ['beginner','intermediate','advanced'].forEach(m => {
+    const b = document.getElementById('mode' + m.charAt(0).toUpperCase() + m.slice(1));
+    if (b) b.style.fontWeight = (m === mode) ? '800' : '400';
+  });
+  // Show/hide advanced sections
+  const advSections = ['section-simulator','section-algo','section-skew'];
+  advSections.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = (mode === 'advanced') ? '' : (mode === 'intermediate' ? '' : 'none');
+  });
+};
+(function initUserMode() {
+  let m = 'intermediate';
+  try { m = localStorage.getItem('niftyUserMode') || m; } catch(_) {}
+  setUserMode(m);
+})();
 
       window.getBuilderScenario = () => ({
         activeTemplateName: state.activeTemplateName || 'Custom strategy',
