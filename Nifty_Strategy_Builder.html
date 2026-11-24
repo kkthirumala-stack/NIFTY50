@@ -3059,6 +3059,16 @@
         </div>
       </details>
 
+      <!-- Strategy Scorecards (PRD Req 2) -->
+      <details class="board extra" id="section-scorecards" aria-label="Strategy Scorecards">
+        <summary><span> Strategy Scorecards</span></summary>
+        <div class="doc-body" style="padding:12px;">
+          <select id="scorecardStrat" style="min-width:240px;"></select>
+          <button class="btn primary" type="button" onclick="renderScorecard()" style="margin-left:8px;">Show Card</button>
+          <div id="scorecardResult" style="margin-top:10px;"></div>
+        </div>
+      </details>
+
       <details class="board extra" id="section-simulator" aria-label="Options Simulator">
         <summary><span> Options Simulator (45-Day Trade)</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
@@ -13678,6 +13688,35 @@ window.renderPaperDashboard = function() {
   if (el) el.innerHTML = cards.map(c => '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">' + c.label + '</div><div style="font-size:12px; font-weight:800;">' + c.val + '</div></div>').join('') +
     '<div style="grid-column:1/-1; margin-top:8px; font-size:11px;"><strong>Monthly:</strong> ' +
     Object.entries(monthly).map(([m,v]) => m + ': ' + (v>=0?'+':'') + Math.round(v).toLocaleString()).join(' | ') + '</div>';
+};
+
+(function initScorecard() {
+  const sel = document.getElementById('scorecardStrat');
+  if (!sel) return;
+  sel.innerHTML = templates.filter(t => Array.isArray(t.legs) && t.legs.length)
+    .map(t => '<option value="' + t.name + '">' + t.name + '</option>').join('');
+})();
+
+window.renderScorecard = function() {
+  const name = document.getElementById('scorecardStrat').value;
+  const t = templates.find(x => x.name === name);
+  if (!t) return;
+  const risk = t.legs.length > 8 ? 'High' : t.legs.length > 4 ? 'Medium' : 'Low';
+  const capital = (t.netCreditTarget || 50000);
+  const complexity = t.legs.length > 10 ? 'Advanced' : t.legs.length > 5 ? 'Intermediate' : 'Beginner';
+  const regime = t.name.toLowerCase().includes('bull') ? 'Trending Up' : t.name.toLowerCase().includes('bear') ? 'Trending Down' : 'Ranging/Neutral';
+  const el = document.getElementById('scorecardResult');
+  if (el) el.innerHTML = '<div style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px;">' +
+    '<div style="font-size:14px; font-weight:800; margin-bottom:8px;">' + t.name + '</div>' +
+    '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; font-size:11px;">' +
+    '<div><strong>POP:</strong> ' + (t.pop||'--') + '%</div>' +
+    '<div><strong>Risk Level:</strong> ' + risk + '</div>' +
+    '<div><strong>Capital Required:</strong> ₹' + capital.toLocaleString() + '</div>' +
+    '<div><strong>Expected Return:</strong> ₹' + Math.round(capital*0.3).toLocaleString() + ' - ₹' + Math.round(capital*0.6).toLocaleString() + '</div>' +
+    '<div><strong>Suitable Regime:</strong> ' + regime + '</div>' +
+    '<div><strong>Complexity:</strong> ' + complexity + '</div>' +
+    '<div><strong>Legs:</strong> ' + t.legs.length + '</div>' +
+    '</div></div>';
 };
 
       window.getBuilderScenario = () => ({
