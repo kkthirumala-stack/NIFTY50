@@ -3069,6 +3069,20 @@
         </div>
       </details>
 
+      <!-- Walk-Forward Validation (TIP Phase 4) -->
+      <details class="board extra" id="section-walkfwd" aria-label="Walk-Forward Validation">
+        <summary><span> Walk-Forward Validation</span></summary>
+        <div class="doc-body" style="padding:12px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+            <label class="field tight"><span>Train</span><input type="text" id="wfTrain" value="2023-01-01 to 2023-12-31" style="width:180px;"></label>
+            <label class="field tight"><span>Validate</span><input type="text" id="wfValidate" value="2024-01-01 to 2024-06-30" style="width:180px;"></label>
+            <label class="field tight"><span>OOS</span><input type="text" id="wfOOS" value="2024-07-01 to 2024-12-31" style="width:180px;"></label>
+            <button class="btn primary" type="button" onclick="runWalkForward()">Run</button>
+          </div>
+          <div id="wfResult" style="font-size:11px;"></div>
+        </div>
+      </details>
+
       <details class="board extra" id="section-simulator" aria-label="Options Simulator">
         <summary><span> Options Simulator (45-Day Trade)</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
@@ -13717,6 +13731,39 @@ window.renderScorecard = function() {
     '<div><strong>Complexity:</strong> ' + complexity + '</div>' +
     '<div><strong>Legs:</strong> ' + t.legs.length + '</div>' +
     '</div></div>';
+};
+
+window.runWalkForward = function() {
+  if (!window.historicalCsv || !window.historicalCsv.observations || !window.historicalCsv.observations.length) {
+    toast('Load historical CSV first.'); return;
+  }
+  const obs = window.historicalCsv.observations;
+  const parseRange = (str) => {
+    const parts = str.split('to').map(x => x.trim());
+    return { start: parts[0], end: parts[1] };
+  };
+  const tr = parseRange(document.getElementById('wfTrain').value);
+  const va = parseRange(document.getElementById('wfValidate').value);
+  const oo = parseRange(document.getElementById('wfOOS').value);
+  const legs = [{action:'BUY',type:'CE',strike:0,qty:1},{action:'SELL',type:'PE',strike:0,qty:1}];
+  const runSplit = (r) => {
+    const sub = obs.filter(o => o.iso >= r.start && o.iso <= r.end);
+    if (sub.length < 2) return null;
+    const spot = sub[0].spot;
+    const atm = Math.round(spot / 50) * 50;
+    const lgs = legs.map(l => ({...l, strike: l.type==='CE' ? atm+500 : atm-500, entryPrice: null}));
+    try {
+      const res = BacktestCore.scenario({legs:lgs, start:sub[0].iso, end:sub[sub.length-1].iso, startSpot:spot, vol:sub[0].iv||0.16, lotSize:65, slippage:0.5, series:sub, repriceEntry:true, sample:()=>0.5});
+      const last = res.rows[res.rows.length-1];
+      return { n: res.rows.length, finalPnl: last.cumNetPnl, maxDD: res.maxDrawdown };
+    } catch(e) { return { error: e.message }; }
+  };
+  const trR = runSplit(tr), vaR = runSplit(va), ooR = runSplit(oo);
+  const fmt = (r) => r ? (r.error ? 'Error: ' + r.error : 'Days: ' + r.n + ' | Final P&L: ' + (r.finalPnl>=0?'+':'') + Math.round(r.finalPnl).toLocaleString() + ' | MaxDD: ' + Math.round(r.maxDD).toLocaleString()) : 'N/A';
+  const el = document.getElementById('wfResult');
+  if (el) el.innerHTML = '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:4px;"><strong>Train:</strong> ' + fmt(trR) + '</div>' +
+    '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:4px;"><strong>Validate:</strong> ' + fmt(vaR) + '</div>' +
+    '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px;"><strong>Out-of-Sample:</strong> ' + fmt(ooR) + '</div>';
 };
 
       window.getBuilderScenario = () => ({
