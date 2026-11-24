@@ -2961,6 +2961,20 @@
       </details>
 
       <!-- Collapsible 12: Options Simulator -->
+      <!-- Strategy Comparison Tool (PRD Phase 1) -->
+      <details class="board extra" id="section-compare" aria-label="Strategy Comparison">
+        <summary><span> Strategy Comparison Tool</span></summary>
+        <div class="doc-body" style="padding:12px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+            <select id="cmpStrat1" style="min-width:200px;"></select>
+            <select id="cmpStrat2" style="min-width:200px;"></select>
+            <select id="cmpStrat3" style="min-width:200px;"></select>
+            <button class="btn primary" type="button" onclick="runStrategyComparison()">Compare</button>
+          </div>
+          <div id="cmpResult" style="overflow-x:auto;"></div>
+        </div>
+      </details>
+
       <details class="board extra" id="section-simulator" aria-label="Options Simulator">
         <summary><span> Options Simulator (45-Day Trade)</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
@@ -13318,6 +13332,55 @@ function finishBacktest() {
       window.showAISuggestion = showAISuggestion;
       window.applyAISuggestion = applyAISuggestion;
       window.closePaperTrade = closePaperTrade;
+// Strategy Comparison Tool (PRD Phase 1)
+(function initStrategyComparison() {
+  const sel1 = document.getElementById('cmpStrat1');
+  const sel2 = document.getElementById('cmpStrat2');
+  const sel3 = document.getElementById('cmpStrat3');
+  if (!sel1) return;
+  const opts = templates.filter(t => Array.isArray(t.legs) && t.legs.length)
+    .map(t => '<option value="' + t.name + '">' + t.name + '</option>').join('');
+  sel1.innerHTML = opts; sel2.innerHTML = opts; sel3.innerHTML = '<option value="">(none)</option>' + opts;
+  if (sel2.options.length > 1) sel2.selectedIndex = 1;
+})();
+
+window.runStrategyComparison = function() {
+  const names = [document.getElementById('cmpStrat1').value, document.getElementById('cmpStrat2').value, document.getElementById('cmpStrat3').value].filter(Boolean);
+  const chosen = names.map(n => templates.find(t => t.name === n)).filter(Boolean);
+  if (chosen.length < 2) { toast('Pick at least 2 strategies.'); return; }
+  const spot = getSpot() || 24000;
+  const atm = Math.round(spot / 50) * 50;
+  const lotSize = 65;
+  const rows = chosen.map(t => {
+    const mathLegs = t.legs.map(leg => {
+      const action = leg[0], type = leg[1], offset = leg[2], qty = leg[3];
+      const strike = atm + offset;
+      const bs = PayoffMath.optionModelPrice(type, spot, strike, 30/365, 0.16, 0.065);
+      return { action, type, strike, qty: qty||1, entryPrice: bs !== null ? bs : 0 };
+    });
+    const stats = PayoffMath.computePayoffStats({ legs: mathLegs, lotSize, spot, years: 30/365, vol: 0.16 });
+    const credit = mathLegs.reduce((s,l) => s + (l.action==='SELL'?1:-1)*l.entryPrice*(l.qty||1)*lotSize, 0);
+    const maxLoss = stats.maxLoss;
+    const maxProfit = stats.maxProfit;
+    const rr = (maxLoss && maxLoss !== 0) ? (maxProfit / Math.abs(maxLoss)).toFixed(2) : '--';
+    return { name: t.name, pop: stats.pop, maxProfit, maxLoss, credit, rr, legs: t.legs.length };
+  });
+  const html = '<table class="payoff-table" style="width:100%; font-size:11px;"><thead><tr><th>Metric</th>' +
+    rows.map(r => '<th>' + r.name + '</th>').join('') + '</tr></thead><tbody>' +
+    ['POP','Max Profit','Max Loss','Credit/Debit','Risk/Reward','Legs'].map(m => {
+      const vals = rows.map(r => {
+        if (m==='POP') return (r.pop!==null?r.pop.toFixed(1)+'%':'--');
+        if (m==='Max Profit') return r.maxProfit===null?'--':(r.maxProfit>=0?'+':'')+Math.round(r.maxProfit).toLocaleString();
+        if (m==='Max Loss') return r.maxLoss===null?'--':Math.round(r.maxLoss).toLocaleString();
+        if (m==='Credit/Debit') return (r.credit>=0?'+':'')+Math.round(r.credit).toLocaleString();
+        if (m==='Risk/Reward') return r.rr;
+        if (m==='Legs') return r.legs;
+      });
+      return '<tr><td><strong>' + m + '</strong></td>' + vals.map(v=>'<td class="num">' + v + '</td>').join('') + '</tr>';
+    }).join('') + '</tbody></table>';
+  document.getElementById('cmpResult').innerHTML = html;
+};
+
       window.getBuilderScenario = () => ({
         activeTemplateName: state.activeTemplateName || 'Custom strategy',
         legs: state.legs.map(({action, type, strike, qty, entryPrice}) => ({action, type, strike, qty, entryPrice})),
