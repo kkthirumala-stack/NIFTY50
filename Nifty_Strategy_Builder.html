@@ -3026,6 +3026,21 @@
         </div>
       </details>
 
+      <!-- Stress Testing Engine (PRD Phase 3) -->
+      <details class="board extra" id="section-stress" aria-label="Stress Testing">
+        <summary><span> Stress Testing Engine</span></summary>
+        <div class="doc-body" style="padding:12px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <button class="btn small" type="button" onclick="runStressTest('gapup')">Gap Up +5%</button>
+            <button class="btn small" type="button" onclick="runStressTest('gapdown')">Gap Down -5%</button>
+            <button class="btn small" type="button" onclick="runStressTest('ivcrush')">IV Crush -10pts</button>
+            <button class="btn small" type="button" onclick="runStressTest('ivspike')">IV Spike +10pts</button>
+            <button class="btn small" type="button" onclick="runStressTest('blackswan')">Black Swan -20%</button>
+          </div>
+          <div id="stressResult" style="font-size:11px;"></div>
+        </div>
+      </details>
+
       <details class="board extra" id="section-simulator" aria-label="Options Simulator">
         <summary><span> Options Simulator (45-Day Trade)</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
@@ -13556,6 +13571,36 @@ window.renderBacktestViz = function() {
   const wins = trades.filter(t => t.pnl > 0).length;
   const stats = document.getElementById('btvizStats');
   if (stats) stats.innerHTML = 'Trades: ' + trades.length + ' | Wins: ' + wins + ' (' + (wins/trades.length*100).toFixed(1) + '%) | Final P&L: ' + (cum>=0?'+':'') + Math.round(cum).toLocaleString() + ' | Max Drawdown: ' + Math.round(maxDD).toLocaleString();
+};
+
+window.runStressTest = function(scenario) {
+  if (!state.chain) { toast('Load option chain first.'); return; }
+  const spot = getSpot() || 24000;
+  const atm = Math.round(spot / 50) * 50;
+  const lotSize = 65;
+  const t = templates[0];
+  if (!t) { toast('No strategy template.'); return; }
+  let testSpot = spot, testVol = 0.16;
+  if (scenario === 'gapup') testSpot = spot * 1.05;
+  else if (scenario === 'gapdown') testSpot = spot * 0.95;
+  else if (scenario === 'ivcrush') testVol = 0.06;
+  else if (scenario === 'ivspike') testVol = 0.26;
+  else if (scenario === 'blackswan') testSpot = spot * 0.80;
+  const mathLegs = t.legs.map(leg => {
+    const action = leg[0], type = leg[1], offset = leg[2], qty = leg[3];
+    const strike = atm + offset;
+    const bs = PayoffMath.optionModelPrice(type, spot, strike, 30/365, 0.16, 0.065);
+    return { action, type, strike, qty: qty||1, entryPrice: bs !== null ? bs : 0 };
+  });
+  const stats = PayoffMath.computePayoffStats({ legs: mathLegs, lotSize, spot: testSpot, years: 30/365, vol: testVol });
+  const pnl = stats ? (stats.maxProfit + stats.maxLoss) / 2 : 0;
+  const el = document.getElementById('stressResult');
+  if (el) el.innerHTML = '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:4px;">' +
+    '<strong>' + scenario.toUpperCase() + '</strong> — Spot: ' + Math.round(testSpot).toLocaleString() + ' | IV: ' + (testVol*100).toFixed(1) + '% | ' +
+    'Max Profit: ' + (stats && stats.maxProfit !== null ? Math.round(stats.maxProfit).toLocaleString() : '--') + ' | ' +
+    'Max Loss: ' + (stats && stats.maxLoss !== null ? Math.round(stats.maxLoss).toLocaleString() : '--') + ' | ' +
+    'POP: ' + (stats && stats.pop !== null ? stats.pop.toFixed(1) + '%' : '--') +
+    '</div>';
 };
 
       window.getBuilderScenario = () => ({
