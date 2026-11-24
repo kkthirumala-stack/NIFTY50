@@ -861,8 +861,43 @@
     </div>
   </header>
 
-  <div class="shell">
-    <section class="board market-bar" aria-label="Market and expiry settings">
+   <div class="shell">
+     <!-- Executive Summary Dashboard (PRD) -->
+     <section class="board" aria-label="Executive Summary Dashboard" style="margin-bottom:12px;">
+       <details class="board extra" open>
+         <summary><span> Executive Summary Dashboard</span></summary>
+         <div class="doc-body" style="padding:12px;">
+           <div id="execSummaryGrid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px;">
+             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
+               <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">MARKET REGIME</div>
+               <div class="v" style="font-size:13px; font-weight:800;" id="execRegime">--</div>
+             </div>
+             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
+               <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">VOLATILITY STATE</div>
+               <div class="v" style="font-size:13px; font-weight:800;" id="execVol">--</div>
+             </div>
+             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
+               <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">RECOMMENDED STRATEGY</div>
+               <div class="v" style="font-size:12px; font-weight:800;" id="execStrategy">--</div>
+             </div>
+             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
+               <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">CONFIDENCE SCORE</div>
+               <div class="v" style="font-size:13px; font-weight:800;" id="execConf">--</div>
+             </div>
+             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
+               <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">EXPECTED RANGE</div>
+               <div class="v" style="font-size:11px; font-weight:800;" id="execRange">--</div>
+             </div>
+             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
+               <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">RISK ALERTS</div>
+               <div class="v" style="font-size:11px; font-weight:800;" id="execAlerts">--</div>
+             </div>
+           </div>
+           <div id="execRationale" style="margin-top:8px; font-size:11px; color:var(--muted);"></div>
+         </div>
+       </details>
+     </section>
+     <section class="board market-bar" aria-label="Market and expiry settings">
       <div class="market-row">
         <label class="field grow">
           <span>Select Index / Stock</span>
@@ -6621,7 +6656,8 @@
           state.chainSource = 'nse';
           try { localStorage.setItem(chainCacheKey, JSON.stringify({ savedAt: Date.now(), chain: payload })); } catch (_) {}
 
-          populateExpiries(payload.records.expiryDates || []);
+           populateExpiries(payload.records.expiryDates || []);
+           updateExecSummary();
           updateMarketHeader();
 
           // Refresh market quotes for existing legs
@@ -10200,8 +10236,39 @@ function finishBacktest() {
         const totalOiChange = oiRows.reduce((s, r) => s + Math.abs(r.callChg) + Math.abs(r.putChg), 0);
         if (totalOiChange > 5000000 && vix > 15) regime = 'BREAKOUT';
 
-        return regime;
-      }
+         return regime;
+       }
+
+       function updateExecSummary() {
+         if (!state.chain) return;
+         const regime = classifyRegime();
+         const vix = Number(state.chain.records?.indiaVIX?.lastPrice) || 15;
+         const pcr = getPCR();
+         const spot = getSpot() || 0;
+         const maxPain = getMaxPain() || spot;
+         const volState = vix > 25 ? 'Extreme' : vix > 18 ? 'High' : vix > 13 ? 'Moderate' : 'Low';
+         // Recommend strategy based on regime
+         let rec = 'Iron Condor', conf = 60, rationale = 'Neutral regime - balanced non-directional strategy.';
+         if (regime === 'CRASH' || regime === 'HIGH_VOL') { rec = 'Short Straddle / Strangle'; conf = 75; rationale = 'High volatility - premium selling benefits from IV crush.'; }
+         else if (regime === 'TRENDING_UP') { rec = 'Bull Call Spread'; conf = 70; rationale = 'Uptrend - directional bullish with defined risk.'; }
+         else if (regime === 'TRENDING_DOWN') { rec = 'Bear Put Spread'; conf = 70; rationale = 'Downtrend - directional bearish with defined risk.'; }
+         else if (regime === 'BREAKOUT') { rec = 'Long Straddle'; conf = 65; rationale = 'Breakout likely - long volatility captures large move.'; }
+         // Alerts
+         const alerts = [];
+         if (vix > 25) alerts.push('High VIX');
+         if (pcr < 0.7 || pcr > 1.3) alerts.push('PCR extreme');
+         if (Math.abs(spot - maxPain) > 200) alerts.push('Spot far from max pain');
+         if (!alerts.length) alerts.push('None');
+         const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+         set('execRegime', regime);
+         set('execVol', volState + ' (' + vix.toFixed(1) + ')');
+         set('execStrategy', rec);
+         set('execConf', conf + '%');
+         set('execRange', Math.round(maxPain - 200) + ' - ' + Math.round(maxPain + 200));
+         set('execAlerts', alerts.join(', '));
+         const r = document.getElementById('execRationale');
+         if (r) r.textContent = rationale;
+       }
 
       function getPCR() {
         const rows = getOiRows();
