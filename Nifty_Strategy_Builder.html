@@ -3092,6 +3092,19 @@
         </div>
       </details>
 
+      <!-- Strategy JSON (TIP Module 3) -->
+      <details class="board extra" id="section-stratjson" aria-label="Strategy JSON">
+        <summary><span> Strategy JSON (Export/Import)</span></summary>
+        <div class="doc-body" style="padding:12px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <button class="btn primary" type="button" onclick="exportStrategyJson()">Export JSON</button>
+            <button class="btn" type="button" onclick="importStrategyJson()">Import JSON</button>
+          </div>
+          <textarea id="stratJsonArea" rows="8" style="width:100%; font-family:monospace; font-size:11px;" placeholder='{"name":"...","legs":[["SELL","CE",500,1]],"entryRules":[{"dte":45}],"exitRules":["PROFIT_50_PERCENT"]}'></textarea>
+          <div id="stratJsonStatus" style="margin-top:6px; font-size:11px; color:var(--muted);"></div>
+        </div>
+      </details>
+
       <details class="board extra" id="section-simulator" aria-label="Options Simulator">
         <summary><span> Options Simulator (45-Day Trade)</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
@@ -13802,6 +13815,41 @@ window.runMarginEngine = function() {
     '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">Capital Efficiency</div><div style="font-size:13px; font-weight:800;">' + capEff + '%</div></div>' +
     '</div>' +
     '<div style="font-size:10px; color:var(--muted);">Margin estimates are indicative (SPAN approximated). Actual NSE margin may differ.</div>';
+};
+
+window.exportStrategyJson = function() {
+  const sc = window.getBuilderScenario();
+  const obj = { name: sc.activeTemplateName || 'Custom', legs: sc.legs, entryRules: [{ dte: 45 }], exitRules: ['PROFIT_50_PERCENT','DTE_21'], lotSize: sc.lotSize, spot: sc.spot };
+  document.getElementById('stratJsonArea').value = JSON.stringify(obj, null, 2);
+  const st = document.getElementById('stratJsonStatus');
+  if (st) st.textContent = 'Exported ' + sc.legs.length + ' legs.';
+};
+
+window.importStrategyJson = function() {
+  const txt = document.getElementById('stratJsonArea').value.trim();
+  if (!txt) { toast('Paste JSON first.'); return; }
+  try {
+    const obj = JSON.parse(txt);
+    if (!Array.isArray(obj.legs) || !obj.legs.length) throw new Error('legs array required');
+    // Load legs into state if state.legs exists
+    if (Array.isArray(state.legs)) {
+      state.legs = obj.legs.map(l => {
+        const [action, type, offset, qty] = Array.isArray(l) ? l : [l.action, l.type, l.offset || 0, l.qty || 1];
+        const spot = getSpot() || 24000;
+        const atm = Math.round(spot / 50) * 50;
+        const strike = atm + (offset || 0);
+        return createLeg ? createLeg(action, type, strike, qty || 1) : { action, type, strike, qty: qty||1, entryPrice: null };
+      });
+      if (typeof renderAll === 'function') renderAll();
+    }
+    state.activeTemplateName = obj.name || 'Imported';
+    const st = document.getElementById('stratJsonStatus');
+    if (st) st.textContent = 'Imported ' + obj.legs.length + ' legs as "' + (obj.name||'Imported') + '".';
+    toast('Strategy imported.');
+  } catch (e) {
+    const st = document.getElementById('stratJsonStatus');
+    if (st) st.textContent = 'Error: ' + e.message;
+  }
 };
 
       window.getBuilderScenario = () => ({
