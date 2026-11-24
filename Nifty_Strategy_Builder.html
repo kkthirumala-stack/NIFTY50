@@ -3041,6 +3041,15 @@
         </div>
       </details>
 
+      <!-- Advanced Risk Analytics (PRD Phase 3) -->
+      <details class="board extra" id="section-risk" aria-label="Advanced Risk Analytics">
+        <summary><span> Advanced Risk Analytics</span></summary>
+        <div class="doc-body" style="padding:12px;">
+          <button class="btn primary" type="button" onclick="runRiskAnalytics()">Compute Risk Metrics</button>
+          <div id="riskResult" style="margin-top:10px; display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px;"></div>
+        </div>
+      </details>
+
       <details class="board extra" id="section-simulator" aria-label="Options Simulator">
         <summary><span> Options Simulator (45-Day Trade)</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
@@ -13601,6 +13610,35 @@ window.runStressTest = function(scenario) {
     'Max Loss: ' + (stats && stats.maxLoss !== null ? Math.round(stats.maxLoss).toLocaleString() : '--') + ' | ' +
     'POP: ' + (stats && stats.pop !== null ? stats.pop.toFixed(1) + '%' : '--') +
     '</div>';
+};
+
+window.runRiskAnalytics = function() {
+  if (!window.lastBacktestResults || !window.lastBacktestResults.allTrades || !window.lastBacktestResults.allTrades.length) {
+    toast('Run a backtest first.'); return;
+  }
+  const trades = window.lastBacktestResults.allTrades;
+  const totalPnl = trades.reduce((s,t) => s + t.pnl, 0);
+  const wins = trades.filter(t => t.pnl > 0);
+  const losses = trades.filter(t => t.pnl < 0);
+  const winRate = wins.length / trades.length;
+  const avgWin = wins.length ? wins.reduce((s,t)=>s+t.pnl,0)/wins.length : 0;
+  const avgLoss = losses.length ? Math.abs(losses.reduce((s,t)=>s+t.pnl,0)/losses.length) : 0;
+  const rr = avgLoss > 0 ? (avgWin / avgLoss).toFixed(2) : '∞';
+  const ev = (winRate * avgWin - (1-winRate) * avgLoss).toFixed(0);
+  const kelly = avgLoss > 0 ? ((winRate * avgWin - (1-winRate) * avgLoss) / avgWin * 100).toFixed(1) : '0';
+  const capital = Math.abs(Math.min(0, ...trades.map(t => t.pnl))) || 1;
+  const capEff = (totalPnl / capital * 100).toFixed(1);
+  const riskScore = Math.min(100, Math.max(0, 50 + (winRate - 0.5)*100 - (avgLoss/avgWin)*20)).toFixed(0);
+  const cards = [
+    { label: 'Risk/Reward', val: rr },
+    { label: 'Capital Efficiency', val: capEff + '%' },
+    { label: 'Expected Value (EV)', val: '₹' + Number(ev).toLocaleString() },
+    { label: 'Kelly Fraction', val: kelly + '%' },
+    { label: 'Overall Risk Score', val: riskScore + '/100' },
+    { label: 'Win Rate', val: (winRate*100).toFixed(1) + '%' },
+  ];
+  const el = document.getElementById('riskResult');
+  if (el) el.innerHTML = cards.map(c => '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">' + c.label + '</div><div style="font-size:13px; font-weight:800;">' + c.val + '</div></div>').join('');
 };
 
       window.getBuilderScenario = () => ({
