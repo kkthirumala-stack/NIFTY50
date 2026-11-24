@@ -3050,6 +3050,15 @@
         </div>
       </details>
 
+      <!-- Enhanced Paper Trading Dashboard (PRD Phase 3) -->
+      <details class="board extra" id="section-paper" aria-label="Paper Trading Dashboard">
+        <summary><span> Enhanced Paper Trading Dashboard</span></summary>
+        <div class="doc-body" style="padding:12px;">
+          <button class="btn primary" type="button" onclick="renderPaperDashboard()">Refresh</button>
+          <div id="paperDash" style="margin-top:10px; display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px;"></div>
+        </div>
+      </details>
+
       <details class="board extra" id="section-simulator" aria-label="Options Simulator">
         <summary><span> Options Simulator (45-Day Trade)</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
@@ -13639,6 +13648,36 @@ window.runRiskAnalytics = function() {
   ];
   const el = document.getElementById('riskResult');
   if (el) el.innerHTML = cards.map(c => '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">' + c.label + '</div><div style="font-size:13px; font-weight:800;">' + c.val + '</div></div>').join('');
+};
+
+window.renderPaperDashboard = function() {
+  const trades = (window.lastBacktestResults && window.lastBacktestResults.allTrades) || [];
+  if (!trades.length) { toast('Run a backtest first.'); return; }
+  const totalPnl = trades.reduce((s,t) => s + t.pnl, 0);
+  const wins = trades.filter(t => t.pnl > 0).length;
+  const winRate = (wins / trades.length * 100).toFixed(1);
+  const maxDD = Math.min(0, ...trades.map(t => t.pnl));
+  const best = trades.reduce((a,b) => a.pnl > b.pnl ? a : b);
+  const worst = trades.reduce((a,b) => a.pnl < b.pnl ? a : b);
+  // Monthly grouping
+  const monthly = {};
+  trades.forEach(t => {
+    const m = (t.expiry || '').slice(0,7);
+    if (!monthly[m]) monthly[m] = 0;
+    monthly[m] += t.pnl;
+  });
+  const cards = [
+    { label: 'Cumulative P&L', val: (totalPnl>=0?'+':'') + Math.round(totalPnl).toLocaleString() },
+    { label: 'Win Rate', val: winRate + '%' },
+    { label: 'Max Drawdown', val: Math.round(maxDD).toLocaleString() },
+    { label: 'Best Strategy', val: best.strategy + ' (' + Math.round(best.pnl).toLocaleString() + ')' },
+    { label: 'Worst Strategy', val: worst.strategy + ' (' + Math.round(worst.pnl).toLocaleString() + ')' },
+    { label: 'Total Trades', val: trades.length },
+  ];
+  const el = document.getElementById('paperDash');
+  if (el) el.innerHTML = cards.map(c => '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">' + c.label + '</div><div style="font-size:12px; font-weight:800;">' + c.val + '</div></div>').join('') +
+    '<div style="grid-column:1/-1; margin-top:8px; font-size:11px;"><strong>Monthly:</strong> ' +
+    Object.entries(monthly).map(([m,v]) => m + ': ' + (v>=0?'+':'') + Math.round(v).toLocaleString()).join(' | ') + '</div>';
 };
 
       window.getBuilderScenario = () => ({
