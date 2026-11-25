@@ -1449,7 +1449,9 @@
                     </label>
                     <label class="field tight">
                       <span>Expiry Date</span>
-                      <input type="date" id="scenarioEndDate" style="padding:4px 6px; font-size:11px;">
+                      <select id="scenarioEndDate" onchange="onScenarioExpiryChange()" style="padding:4px 6px; font-size:11px; min-width:150px;">
+                        <option value="">Select Expiry...</option>
+                      </select>
                     </label>
                     <label class="field tight">
                       <span>Start Spot (₹)</span>
@@ -13924,6 +13926,12 @@ window.renderTradeLedger = function() {
           console.log('✓ Historical spot/IV series auto-loaded:', window.historicalCsv.observations.length, 'observations');
           const hStatus = document.getElementById('btHistoricalStatus');
           if (hStatus) hStatus.textContent = `Historical dataset active: ${window.historicalCsv.observations.length} observations (${window.historicalCsv.observations[0].iso} to ${window.historicalCsv.observations.at(-1).iso})`;
+          // Populate the expiry dropdown now that historical data is available
+          populateScenarioExpiries();
+          if (!ui('scenarioStartDate').value) {
+            const d = BacktestCore.defaultRange();
+            ui('scenarioStartDate').value = d.start;
+          }
         }
       }
     } catch (e) {
@@ -13984,6 +13992,95 @@ window.renderTradeLedger = function() {
   const ui = (id) => document.getElementById(id);
   const setScenarioStatus = (message) => { ui('scenarioStatus').textContent = message; };
 
+  function expiryLabel(iso) {
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const d = new Date(`${iso}T12:00:00`);
+    if (isNaN(d.getTime())) return iso;
+    return `${String(d.getUTCDate()).padStart(2, '0')} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  }
+
+  // Generate ISO expiry dates (Tue post-Nov-2024, Thu before) between two dates, capped at today.
+  function generateIsoExpiries(startStr, endStr) {
+    const out = [];
+    const start = new Date(startStr), end = new Date(endStr);
+    if (isNaN(start.getTime()) || isNaN(end.getTime()) || start >= end) return out;
+    const today = new Date();
+    const hardEnd = end < today ? end : today;
+    let d = new Date(start.getFullYear(), start.getMonth(), 1);
+    while (d <= hardEnd) {
+      const dow = d.getDay();
+      const target = d < new Date('2024-11-01') ? 4 : 2;
+      let daysUntil = (target - dow + 7) % 7;
+      if (daysUntil === 0) daysUntil = 7;
+      const expiry = new Date(d);
+      expiry.setDate(expiry.getDate() + daysUntil);
+      if (expiry >= start && expiry <= hardEnd) out.push(expiry.toISOString().slice(0, 10));
+      d.setMonth(d.getMonth() + 1);
+    }
+    return out;
+  }
+
+  // Fill the Expiry dropdown from historical CSV expiries (ISO), else generate them.
+  function populateScenarioExpiries() {
+    const eEl = ui('scenarioEndDate');
+    if (!eEl) return;
+    const prev = eEl.value;
+    eEl.innerHTML = '<option value="">Select Expiry...</option>';
+    const observations = window.historicalCsv?.observations;
+    const first = observations?.[0]?.iso || ui('scenarioStartDate')?.value || '';
+    const last = observations?.at(-1)?.iso || ui('scenarioStartDate')?.value || '';
+    let list = [];
+    if (Array.isArray(window.historicalCsv?.expiries) && window.historicalCsv.expiries.length) {
+      list = window.historicalCsv.expiries.filter(k => k >= first && k <= last);
+    } else if (ui('scenarioStartDate').value) {
+      list = generateIsoExpiries(ui('scenarioStartDate').value, last || ui('scenarioStartDate').value);
+    }
+    const addOption = (iso) => {
+      const key = String(iso || '').slice(0, 10);
+      if (!key) return;
+      const o = document.createElement('option');
+      o.value = key;
+      o.textContent = expiryLabel(key);
+      eEl.appendChild(o);
+    };
+    list.forEach(addOption);
+    const preferred = prev || '';
+    if (preferred) {
+      const found = Array.from(eEl.options).some(o => o.value === preferred);
+      if (!found) addOption(preferred);
+    }
+    if (!eEl.value && list.length) eEl.value = String(list[list.length - 1]).slice(0, 10);
+  }
+
+  function ensureExpiryOption(iso) {
+    const eEl = ui('scenarioEndDate');
+    if (!eEl) return;
+    const key = String(iso || '').slice(0, 10);
+    if (!key) return;
+    let found = false;
+    for (const o of Array.from(eEl.options || [])) { if (o.value === key) { found = true; break; } }
+    if (!found) {
+      const o = document.createElement('option');
+      o.value = key; o.textContent = expiryLabel(key);
+      eEl.appendChild(o);
+    }
+    eEl.value = key;
+  }
+
+  // Called when the user picks an expiry from the dropdown.
+  window.onScenarioExpiryChange = function() {
+    const eEl = ui('scenarioEndDate');
+    const sEl = ui('scenarioStartDate');
+    if (eEl && eEl.value) {
+      const endDate = new Date(`${eEl.value}T12:00:00`);
+      if (sEl && !sEl.value && !isNaN(endDate.getTime())) {
+        const startDate = new Date(endDate.getTime() - 30 * 86400000);
+        sEl.value = startDate.toISOString().slice(0, 10);
+      }
+    }
+    setScenarioStatus('Expiry selected. Historical prices will be matched automatically before simulation.');
+  };
+
   function scenarioConfig() {
     const startStr = ui('scenarioStartDate').value;
     const endStr = ui('scenarioEndDate').value;
@@ -14015,8 +14112,10 @@ window.renderTradeLedger = function() {
 
   function fillScenarioDates() {
     const dates = BacktestCore.defaultRange();
+    populateScenarioExpiries();
     if (!ui('scenarioStartDate').value) ui('scenarioStartDate').value = dates.start;
-    if (!ui('scenarioEndDate').value) ui('scenarioEndDate').value = dates.end;
+    const eEl = ui('scenarioEndDate');
+    if (eEl && !eEl.value) ensureExpiryOption(dates.end);
   }
 
   window.openOpstraInSeparateWindow = function() {
@@ -14746,19 +14845,19 @@ window.renderTradeLedger = function() {
     const defaults = BacktestCore.defaultRange();
     if (preset === 'normal') {
       sEl.value = defaults.start;
-      eEl.value = defaults.end;
+      ensureExpiryOption(defaults.end);
       if (volEl) volEl.value = 13.5;
     } else if (preset === 'bullrun') {
       if (sEl) sEl.value = '2023-11-01';
-      if (eEl) eEl.value = '2024-01-15';
+      ensureExpiryOption('2024-01-15');
       if (volEl) volEl.value = 12.0;
     } else if (preset === 'election') {
       if (sEl) sEl.value = '2024-05-20';
-      if (eEl) eEl.value = '2024-06-10';
+      ensureExpiryOption('2024-06-10');
       if (volEl) volEl.value = 24.5;
     } else if (preset === 'ivcrush') {
       sEl.value = defaults.start;
-      eEl.value = defaults.end;
+      ensureExpiryOption(defaults.end);
       if (volEl) volEl.value = 11.5;
     }
     runDayWiseSimulation();
