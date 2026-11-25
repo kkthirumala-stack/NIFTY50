@@ -145,7 +145,7 @@
     return math.optionModelPrice(type, spot, strike, years, vol, rate);
   };
 
-    function scenario({ legs, start, end, startSpot, vol, lotSize, slippage, brokerage = 20, rate = 0.065, drift = 0, sample, series, repriceEntry = false }) {
+    function scenario({ legs, start, end, startSpot, vol, lotSize, slippage, brokerage = 20, rate = 0.065, drift = 0, sample, series, repriceEntry = false, stopLossPct = 0, profitTargetPct = 0 }) {
     if (!isoDay(start) || !isoDay(end) || start >= end) throw new Error('Choose an end date after the start date.');
     const days = (Date.parse(end) - Date.parse(start)) / DAY;
     if (days > 366) throw new Error('Choose a scenario of no more than 366 calendar days.');
@@ -174,8 +174,13 @@
     if (dates.length < 2 || dates.at(-1) !== end) throw new Error('Choose at least two weekdays and a weekday expiry date.');
     const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(dates[0])) / DAY / 365, vol, rate, repriceEntry);
     const entryCost = terms.reduce((n, leg) => n + brokerage + slippage * lotSize * leg.qty, 0);
+    const premiumRef = Math.abs(terms.reduce((sum, leg) => sum + leg.entryPrice * leg.qty * lotSize * (leg.action === 'BUY' ? 1 : -1), 0));
+    const stopThreshold = premiumRef * (Number(stopLossPct) || 0) / 100;
+    const profitThreshold = premiumRef * (Number(profitTargetPct) || 0) / 100;
     let spot = startSpot, prevSpot = startSpot, prevNet = 0, prevGross = 0, peak = 0, maxDrawdown = 0;
-    const rows = dates.map((iso, i) => {
+    const rows = [];
+    for (let i = 0; i < dates.length; i++) {
+      const iso = dates[i];
       let dayVol = vol;
       let isHistorical = false;
       const randSample = typeof sample === 'function' ? sample : () => 0;
@@ -192,9 +197,6 @@
       } else if (i) {
         const dt = (Date.parse(iso) - Date.parse(dates[i - 1])) / DAY / 365;
         spot *= Math.exp((drift - vol ** 2 / 2) * dt + vol * Math.sqrt(dt) * randSample());
-      } else if (i) {
-        const dt = (Date.parse(iso) - Date.parse(dates[i - 1])) / DAY / 365;
-        spot *= Math.exp((drift - vol ** 2 / 2) * dt + vol * Math.sqrt(dt) * sample());
       }
       const dte = (Date.parse(end) - Date.parse(iso)) / DAY;
       const years = dte / 365;
@@ -220,12 +222,22 @@
       };
       peak = Math.max(peak, cumNetPnl);
       maxDrawdown = Math.max(maxDrawdown, peak - cumNetPnl);
+      let closeReason = null;
+      if (i > 0 && stopThreshold > 0 && cumGrossPnl <= -stopThreshold) closeReason = 'SL';
+      else if (i > 0 && profitThreshold > 0 && cumGrossPnl >= profitThreshold) closeReason = 'PT';
+      if (closeReason) {
+        row.closedEarly = true;
+        row.closeReason = closeReason;
+        row.closeDay = i;
+        rows.push(row);
+        break;
+      }
+      rows.push(row);
       prevNet = cumNetPnl;
       prevGross = cumGrossPnl;
       prevSpot = spot;
-      return row;
-    });
-    return { rows, entryCost, maxDrawdown, dates, terms };
+    }
+    return { rows, entryCost, maxDrawdown, dates: dates.slice(0, rows.length), terms };
   }
 
   function monteCarlo(config, count = 20) {
