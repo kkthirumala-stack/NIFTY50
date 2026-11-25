@@ -1766,6 +1766,14 @@
             <!-- Advanced parameters -->
             <div class="sim-adv-label">Parameters</div>
             <div class="sim-controls">
+              <label class="sim-field" style="flex:1 1 110px;">
+                <span class="sim-label">Stop Loss %</span>
+                <input id="btStopLossPct" type="number" min="0" max="100" step="0.5" value="0">
+              </label>
+              <label class="sim-field" style="flex:1 1 110px;">
+                <span class="sim-label">Profit Target %</span>
+                <input id="btProfitTargetPct" type="number" min="0" max="200" step="0.5" value="0">
+              </label>
               <label class="sim-field" style="flex:2 1 260px;">
                 <span class="sim-label">Strategy Filter</span>
                 <select id="btStrategyFilter" style="width:100%;">
@@ -1869,6 +1877,7 @@
                 <div class="sim-metric red"><span class="k">Max DD</span><span class="v" id="simMetDD">₹0</span><span class="sub">worst loss</span></div>
                 <div class="sim-metric amber"><span class="k">Profit Factor</span><span class="v" id="simMetPf">--</span><span class="sub">gross profit/loss</span></div>
               </div>
+              <div id="btExitRulesBadge" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:10.5px; color:var(--muted); padding:2px 4px 8px; margin-top:-4px;"></div>
 
               <div style="display:flex; gap:8px; flex-wrap:wrap; margin:4px 0 10px;">
                 <button class="btn accent" id="btRun2025Btn" type="button">▶ Backtest 2025</button>
@@ -8074,7 +8083,7 @@ function finishBacktest() {
         }
 
         // Store for export
-        window.lastBacktestResults = { allResults, allTrades, params: { period, entryDte: uiEntryDte, exitDte: uiExitDte, brokerage, slippage, lotSize, expiries: allExpiries } };
+        window.lastBacktestResults = { allResults, allTrades, params: { period, entryDte: uiEntryDte, exitDte: uiExitDte, brokerage, slippage, lotSize, stopLossPct: Number($('#btStopLossPct')?.valueAsNumber ?? 0) || 0, profitTargetPct: Number($('#btProfitTargetPct')?.valueAsNumber ?? 0) || 0, expiries: allExpiries } };
 
         // Do not let synthetic runs influence strategy-card rankings.
         if (!window.strategyBacktests) window.strategyBacktests = {};
@@ -9509,6 +9518,15 @@ function finishBacktest() {
         const ts = document.getElementById('simTimestamp');
         const s = $('#btStartDate'), e = $('#btEndDate');
         if (ts) ts.textContent = (s && s.value && e && e.value) ? ('Window ' + s.value + ' → ' + e.value) : 'Simulation Window';
+        const badge = document.getElementById('btExitRulesBadge');
+        if (badge && window.lastBacktestResults) {
+          const p = window.lastBacktestResults.params;
+          let txt = '';
+          if (p.stopLossPct && p.stopLossPct > 0) txt += `SL ${p.stopLossPct}% `;
+          if (p.profitTargetPct && p.profitTargetPct > 0) txt += `PT ${p.profitTargetPct}%`;
+          badge.style.display = txt ? 'flex' : 'none';
+          badge.innerHTML = txt || 'No exit rules';
+        }
       }
 
       // Play/Pause runs the simulation
@@ -13983,7 +14001,9 @@ window.renderTradeLedger = function() {
       startSpot: spot, vol: vol,
       series: observations,
       repriceEntry: true,
-      lotSize: window.getBuilderScenario().lotSize, slippage: ui('scenarioSlippage').valueAsNumber, sample: randGaussian
+      lotSize: window.getBuilderScenario().lotSize, slippage: Number(ui('btSlippage')?.valueAsNumber ?? ui('scenarioSlippage')?.valueAsNumber ?? 1), sample: randGaussian,
+      stopLossPct: Number(ui('btStopLossPct')?.valueAsNumber ?? 0),
+      profitTargetPct: Number(ui('btProfitTargetPct')?.valueAsNumber ?? 0)
     };
   }
 
