@@ -9,6 +9,8 @@ const backtest = require('../services/backtest');
 const BacktestCore = require('../../backtest-core.js');
 const cache = require('../redis/cache');
 const { getDbOrNull } = require('../db/client');
+const { runFetcher: marketFetcher } = require('../jobs/nse-fetcher.js');
+const cron = require('node-cron');
 
 const app = express();
 app.use(cors());
@@ -195,6 +197,17 @@ app.get('/api/option-chain/spot', async (req, res) => {
   return cachedJson(key, cache.SPOT_TTL_SECONDS, compute, res);
 });
 
+// ── Market data sync (manual trigger for NSE fetcher) ───
+app.post('/api/market/sync', async (req, res) => {
+  try {
+    const { runFetcher } = require('../jobs/nse-fetcher.js');
+    const result = await runFetcher();
+    return res.json({ ok: true, result });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
 // ── Static serve for index.html if gateway is root server ──
 app.use(express.static(path.join(process.cwd())));
 
@@ -209,6 +222,25 @@ async function startServer() {
     if (inserted > 0) {
       console.log(`✓ Seeded ${inserted} rows into option_chain_history from chain-data.csv`);
     }
+  }
+
+  // ── Schedule periodic NSE option-chain fetcher ──────
+  // Cron format: minute hour day-of-month month day-of-week
+  // Default: every 15 minutes during weekdays (Mon-Fri), all day.
+  // Override with MARKET_CRON_EXPR env var, e.g. "0 9 * * 1-5" for 9 AM weekdays.
+  const marketCronExpr = process.env.MARKET_CRON_EXPR || '*/15 * * * *';
+  try {
+    cron.schedule(marketCronExpr, async () => {
+      try {
+        console.log('▶ Scheduled market data sync (cron)');
+        await marketFetcher();
+      } catch (e) {
+        console.error('Scheduled sync error:', e.message);
+      }
+    });
+    console.log(`✓ Market cron started: ${marketCronExpr}`);
+  } catch (e) {
+    console.warn('Could not start market cron:', e.message);
   }
 
   app.listen(PORT, () => {
