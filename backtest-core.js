@@ -96,6 +96,28 @@
     return spot && (Date.parse(target) - Date.parse(spot.iso)) / DAY <= maxAgeDays ? spot : null;
   }
 
+    function spotAtDate(series, target) {
+    if (!series || !series.length) return null;
+    let low = 0, high = series.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (series[mid].iso <= target) low = mid + 1;
+      else high = mid;
+    }
+    const prev = series[low - 1];
+    const next = series[low];
+    if (!prev) return next;
+    if (!next || prev.iso === target) return prev;
+    const tPrev = Date.parse(prev.iso);
+    const tNext = Date.parse(next.iso);
+    const tTarget = Date.parse(target);
+    if (tNext === tPrev) return prev;
+    const alpha = Math.max(0, Math.min(1, (tTarget - tPrev) / (tNext - tPrev)));
+    const spot = prev.spot + (next.spot - prev.spot) * alpha;
+    const iv = prev.iv + ((next.iv || prev.iv) - prev.iv) * alpha;
+    return { iso: target, spot: Math.round(spot * 100) / 100, iv: Math.round(iv * 10000) / 10000, hasIv: true };
+  }
+
   function historicalTrade(series, expiry, entryDte, exitDte) {
     const date = isoDay(expiry);
     if (!date || exitDte >= entryDte) return null;
@@ -156,16 +178,20 @@
     const rows = dates.map((iso, i) => {
       let dayVol = vol;
       let isHistorical = false;
+      const randSample = typeof sample === 'function' ? sample : () => 0;
       if (series && Array.isArray(series) && series.length) {
-        const histObs = spotOnOrBefore(series, iso);
+        const histObs = spotAtDate(series, iso) || spotOnOrBefore(series, iso);
         if (histObs) {
           spot = histObs.spot;
           if (histObs.hasIv && histObs.iv > 0) dayVol = histObs.iv;
           isHistorical = true;
         } else if (i) {
           const dt = (Date.parse(iso) - Date.parse(dates[i - 1])) / DAY / 365;
-          spot *= Math.exp((drift - vol ** 2 / 2) * dt + vol * Math.sqrt(dt) * sample());
+          spot *= Math.exp((drift - vol ** 2 / 2) * dt + vol * Math.sqrt(dt) * randSample());
         }
+      } else if (i) {
+        const dt = (Date.parse(iso) - Date.parse(dates[i - 1])) / DAY / 365;
+        spot *= Math.exp((drift - vol ** 2 / 2) * dt + vol * Math.sqrt(dt) * randSample());
       } else if (i) {
         const dt = (Date.parse(iso) - Date.parse(dates[i - 1])) / DAY / 365;
         spot *= Math.exp((drift - vol ** 2 / 2) * dt + vol * Math.sqrt(dt) * sample());
@@ -219,5 +245,5 @@
     return `${result.count} synthetic paths · ${result.wins} profitable · Mean ${money.format(result.mean)} · Range ${money.format(result.worst)} to ${money.format(result.best)}`;
   }
 
-  return { isoDay, parseCsv, historicalTrade, spotOnOrBefore, scenario, monteCarlo, monteCarloSummary, price, defaultRange };
+  return { isoDay, parseCsv, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange };
 });
