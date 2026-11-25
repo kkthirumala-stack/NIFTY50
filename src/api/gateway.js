@@ -8,6 +8,7 @@ const pricing = require('../services/pricing');
 const backtest = require('../services/backtest');
 const BacktestCore = require('../../backtest-core.js');
 const cache = require('../redis/cache');
+const { getDbOrNull } = require('../db/client');
 
 const app = express();
 app.use(cors());
@@ -163,16 +164,33 @@ app.post('/api/backtest/monte-carlo', (req, res) => {
   }
 });
 
-// ── Option chain / price lookup (cached 30s) ────────────
+// ── Option chain / price lookup (cached 30s, Postgres then CSV fallback) ────────────
 app.get('/api/option-chain/spot', async (req, res) => {
   const key = 'spot:chain-data';
   const compute = async () => {
+    // First, try PostgreSQL if configured
+    const db = await getDbOrNull();
+    if (db) {
+      try {
+        const { rows } = await db.query(
+          'SELECT spot, trade_date, expiry FROM option_chain_history ORDER BY trade_date DESC, expiry DESC LIMIT 1'
+        );
+        if (rows && rows.length) {
+          const r = rows[0];
+          return { spot: r.spot, date: r.trade_date, expiry: r.expiry, cached: 'postgres' };
+        }
+      } catch (e) {
+        console.warn('DB option-chain read failed, falling back to CSV:', e.message);
+      }
+    }
+    // Fall back to CSV
     const csvPath = path.resolve(process.cwd(), 'chain-data.csv');
     if (!fs.existsSync(csvPath)) return { spot: null, error: 'chain-data.csv not found' };
     const content = fs.readFileSync(csvPath, 'utf8');
     const { observations } = BacktestCore.parseCsv(content);
     const first = observations[0];
-    return { spot: first?.spot, date: first?.iso, observations: observations.length };
+    if (first) return { spot: first.spot, date: first.iso, observations: observations.length, cached: 'csv' };
+    return { spot: null, error: 'no observations in CSV' };
   };
   return cachedJson(key, cache.SPOT_TTL_SECONDS, compute, res);
 });
@@ -181,18 +199,36 @@ app.get('/api/option-chain/spot', async (req, res) => {
 app.use(express.static(path.join(process.cwd())));
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`✓ API Gateway listening on http://localhost:${PORT}`);
-  console.log('Available endpoints:');
-  console.log('  GET  /api/health');
-  console.log('  POST /api/greeks');
-  console.log('  POST /api/portfolio-greeks');
-  console.log('  POST /api/payoff-stats');
-  console.log('  POST /api/pop');
-  console.log('  POST /api/expected-move');
-  console.log('  POST /api/probability-of-touch');
-  console.log('  POST /api/strategy/validate');
-  console.log('  POST /api/backtest/scenario');
-  console.log('  POST /api/backtest/monte-carlo');
-  console.log('  GET  /api/option-chain/spot');
+
+async function startServer() {
+  // Seed option_chain_history from chain-data.csv on first run if DB is available
+  const db = await getDbOrNull();
+  if (db) {
+    const repo = require('../db/repo.js');
+    const { inserted } = await repo.seedOptionChainHistory();
+    if (inserted > 0) {
+      console.log(`✓ Seeded ${inserted} rows into option_chain_history from chain-data.csv`);
+    }
+  }
+
+  app.listen(PORT, () => {
+    console.log(`✓ API Gateway listening on http://localhost:${PORT}`);
+    console.log('Available endpoints:');
+    console.log('  GET  /api/health');
+    console.log('  POST /api/greeks');
+    console.log('  POST /api/portfolio-greeks');
+    console.log('  POST /api/payoff-stats');
+    console.log('  POST /api/pop');
+    console.log('  POST /api/expected-move');
+    console.log('  POST /api/probability-of-touch');
+    console.log('  POST /api/strategy/validate');
+    console.log('  POST /api/backtest/scenario');
+    console.log('  POST /api/backtest/monte-carlo');
+    console.log('  GET  /api/option-chain/spot');
+  });
+}
+
+startServer().catch((e) => {
+  console.error('Gateway start failed:', e.message);
+  process.exit(1);
 });
