@@ -86,6 +86,23 @@ test('repriceEntry calculates entryPrice at startSpot so Day 0 gross P&L is exac
   assert.equal(day0.legsData[0].currentPrice, day0.legsData[0].entryPrice);
 });
 
+test('early close truncates rows when stop loss or profit target is breached', () => {
+  const series = (spot) => [
+    { iso: '2027-01-08', spot: 110, iv: 0.2, hasIv: true },
+    { iso: '2027-01-11', spot, iv: 0.2, hasIv: true }
+  ];
+  const slResult = scenario({ ...config, stopLossPct: 10, profitTargetPct: 0, series: series(80) });
+  const slLast = slResult.rows.at(-1);
+  assert.ok(slLast.closedEarly);
+  assert.equal(slLast.closeReason, 'SL');
+  assert.ok(slResult.dates.every((d) => typeof d === 'string'));
+
+  const ptResult = scenario({ ...config, stopLossPct: 0, profitTargetPct: 30, series: series(140) });
+  const ptLast = ptResult.rows.at(-1);
+  assert.ok(ptLast.closedEarly);
+  assert.equal(ptLast.closeReason, 'PT');
+});
+
 test('scenario pulls daily spots and IV from historical series when provided', () => {
   const series = [
     { iso: '2027-01-08', spot: 105, iv: 0.18, hasIv: true },
