@@ -48,6 +48,8 @@
     }
     body.dark .tcard { background: #1c242f; border-color: #2d3743; }
     body.dark .tcard:hover { border-color: var(--teal); box-shadow: 0 0 0 2px #0f827122; }
+    body.dark .exec-hero { background: linear-gradient(135deg, #10231e 0%, #161d26 100%); box-shadow: 0 8px 24px #00000055; }
+    body.dark .exec-hero details { background: transparent; border: none; box-shadow: none; }
     body.dark .board { background: var(--panel); border-color: var(--border); }
     body.dark .paper-event, body.dark .bot-card, body.dark .stat { background: var(--panel-alt); border-color: var(--border); }
     body.dark .tab-pane { background: var(--panel); }
@@ -299,12 +301,36 @@
 
     .workspace {
       display: grid;
-      grid-template-columns: 268px minmax(0, 1fr);
+      grid-template-columns: 272px minmax(0, 1fr) 320px;
       gap: 12px;
       align-items: start;
     }
 
     .rail { padding: 0; overflow: hidden; }
+
+    .risk-rail {
+      position: sticky;
+      top: 12px;
+      align-self: start;
+      height: -webkit-fill-available;
+    }
+    .risk-panel { padding: 12px; display: grid; gap: 10px; }
+    .risk-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .risk-panel-head h2 { margin: 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .risk-hero {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: linear-gradient(135deg, #ffffff 0%, #eef8f6 100%);
+      box-shadow: 0 6px 18px #0f82711f;
+    }
+    body.dark .risk-hero { background: linear-gradient(135deg, #161d26 0%, #12241f 100%); box-shadow: 0 6px 18px #00000033; }
+    .risk-hero .k { font-size: 10px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+    .risk-hero .v { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .risk-rows { display: grid; gap: 6px; }
+    .risk-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-alt); font-size: 11.5px; }
+    .risk-row .k { color: var(--muted); font-weight: 700; }
+    .risk-row .v { font-weight: 800; font-variant-numeric: tabular-nums; }
     .rail-head {
       display: flex;
       align-items: center;
@@ -885,16 +911,16 @@
        <button class="btn small" id="modeIntermediate" type="button" onclick="setUserMode('intermediate')">Intermediate</button>
        <button class="btn small" id="modeAdvanced" type="button" onclick="setUserMode('advanced')">Advanced</button>
      </div>
-     <!-- Executive Summary Dashboard (PRD) -->
-     <section class="board" aria-label="Executive Summary Dashboard" style="margin-bottom:12px;">
-       <details class="board extra" open>
-         <summary><span> Executive Summary Dashboard</span></summary>
-         <div class="doc-body" style="padding:12px;">
-           <div id="execSummaryGrid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px;">
-             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
-               <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">MARKET REGIME</div>
-               <div class="v" style="font-size:13px; font-weight:800;" id="execRegime">--</div>
-             </div>
+<!-- Executive Summary Dashboard (PRD) -->
+      <section class="board exec-hero" aria-label="Executive Summary Dashboard" style="margin-bottom:12px; border:1px solid var(--border-strong); box-shadow:0 8px 24px #0f827122; background:linear-gradient(135deg,#eef8f6 0%,#ffffff 100%);">
+        <details class="board extra" open style="background:transparent; border:none; box-shadow:none;">
+          <summary><span> Executive Summary Dashboard</span></summary>
+          <div class="doc-body" style="padding:16px;">
+            <div id="execSummaryGrid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px;">
+              <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px 14px; text-align:center; box-shadow:0 2px 8px #0000000a;">
+                <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">MARKET REGIME</div>
+                <div class="v" style="font-size:14px; font-weight:800; color:var(--teal-dark);" id="execRegime">--</div>
+              </div>
              <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
                <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">VOLATILITY STATE</div>
                <div class="v" style="font-size:13px; font-weight:800;" id="execVol">--</div>
@@ -1557,9 +1583,13 @@
                   </div>
                 </div>
 
-              </div>
+</div>
 
-            </div>
+      <aside class="board risk-rail" aria-label="Risk metrics">
+        <div class="risk-panel" id="riskPanel"></div>
+      </aside>
+
+    </div>
           </div>
           <!-- END viewBacktest -->
 
@@ -3403,6 +3433,63 @@
       const chainCacheKey = 'nifty-option-chain-cache-v1';
       const paperTradesCacheKey = 'nifty-paper-trades-v1';
 
+      // ── Risk rail renderer ──────────────────────────────────────────────
+      function renderRiskPanel() {
+        const panel = document.getElementById('riskPanel');
+        if (!panel) return;
+        const spot = state.spot || (window.getSpot ? window.getSpot() : 24000);
+        const legs = state.legs || [];
+        const lotSize = state.lotSize != null ? Number(state.lotSize) : 50;
+        const lots = legs.reduce((s, l) => s + Number(l.qty || 1) * lotSize, 0);
+        const pm = window.PayoffMath;
+        let netDelta = 0, netGamma = 0, netTheta = 0, netVega = 0;
+        let grossPremium = 0;
+        let pnl = 0;
+        if (pm && legs.length) {
+          const iv = 0.18; const r = 0.065;
+          for (const leg of legs) {
+            const strike = Number(leg.strike); const type = leg.type; const action = leg.action;
+            const qty = Number(leg.qty || 1);
+            if (!strike || !type || !action) continue;
+            const g = pm.optionGreeks(type, spot, strike, 45/365, iv, r);
+            const sign = action === 'BUY' ? 1 : -1;
+            const mult = sign * qty * lotSize;
+            netDelta += g.delta * qty * lotSize;
+            netGamma += g.gamma * mult;
+            netTheta += g.theta * mult;
+            netVega += g.vega * mult;
+            const price = pm.optionModelPrice(type, spot, strike, 45/365, iv, r);
+            const entry = Number(leg.entryPrice || price);
+            grossPremium += entry * qty * lotSize;
+            pnl += (price - entry) * mult;
+          }
+        }
+        const slPct = Number(window.ui ? window.ui('btStopLossPct')?.valueAsNumber ?? 0 : 0);
+        const ptPct = Number(window.ui ? window.ui('btProfitTargetPct')?.valueAsNumber ?? 0 : 0);
+        const slAmt = grossPremium * slPct / 100;
+        const ptAmt = grossPremium * ptPct / 100;
+        const fmt = (n) => (n >= 0 ? '+' : '') + Math.round(n).toLocaleString('en-IN');
+        const color = pnl >= 0 ? '#15824c' : '#cf3746';
+        panel.innerHTML = `
+          <div class="risk-panel-head">
+            <h2>Risk Dashboard</h2>
+          </div>
+          <div class="risk-hero">
+            <div class="k">Net P&L</div>
+            <div class="v" style="color:${color}">${fmt(pnl)}</div>
+            <div class="k" style="margin-top:8px;">Capital at risk</div>
+            <div class="v" style="color:var(--muted)">${fmt(grossPremium)}</div>
+          </div>
+          <div class="risk-rows">
+            <div class="risk-row"><span class="k">Delta</span><span class="v">${netDelta.toFixed(2)}</span></div>
+            <div class="risk-row"><span class="k">Gamma</span><span class="v">${netGamma.toFixed(4)}</span></div>
+            <div class="risk-row"><span class="k">Theta / day</span><span class="v">${netTheta >= 0 ? '+' : ''}${netTheta.toFixed(0)}</span></div>
+            <div class="risk-row"><span class="k">Vega / 1%</span><span class="v">${netVega >= 0 ? '+' : ''}${netVega.toFixed(0)}</span></div>
+            <div class="risk-row"><span class="k">Lots</span><span class="v">${lots}</span></div>
+            <div class="risk-row"><span class="k">SL / PT</span><span class="v">${slPct ? 'SL '+slPct+'%' : '–'} ${ptPct ? 'PT '+ptPct+'%' : '–'}</span></div>
+          </div>
+        `;
+      }
       const state = {
         chain: null,
         chainSource: '',
@@ -6750,6 +6837,7 @@
         renderPayoffTable();
         renderGreeks();
         renderRules();
+        renderRiskPanel();
         renderBots();
         renderPaperTrade();
         updateOIAnalytics();
