@@ -117,6 +117,11 @@
             <option value="2">2x Speed</option>
             <option value="5">5x Speed</option>
           </select>
+          <span style="margin-left:6px; color:#6a7686; font-weight:700;">Record:</span>
+          <button class="btn small" id="opstraRecordBtn" type="button" onclick="opstraRecordSimulation()" title="Save this simulation to replay later" style="padding:2px 6px; font-size:10.5px;">⏺</button>
+          <button class="btn small" id="opstraReplayBtn" type="button" onclick="opstraReplaySimulation()" title="Load and replay the saved simulation" style="padding:2px 6px; font-size:10.5px;">⏵</button>
+          <button class="btn small ghost" type="button" onclick="opstraClearRecording()" title="Delete saved recording" style="padding:2px 6px; font-size:10.5px;">🗑</button>
+          <span id="opstraRecordingStatus" style="margin-left:auto; color:#0f8271; font-weight:600;"></span>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; background:#f7f9fb; padding:8px 12px; border-radius:4px; font-size:11.5px; font-weight:600;">
           <div><span style="color:#6a7686;">Sim Time:</span> <span id="opstraSimTime" style="font-weight:700;">Day 0</span></div>
@@ -398,6 +403,57 @@
       opstraRenderStep(opstraCurrentStepIndex + 1);
     }, intervalMs);
   }
+
+  const OPSTRA_RECORDING_KEY = 'opstra_simulation_recording';
+
+  window.opstraRecordSimulation = function() {
+    if (!opstraSimulationSteps.length) {
+      toast('Run a simulation first, then record it.');
+      return;
+    }
+    const recording = {
+      savedAt: new Date().toISOString(),
+      legs: state.legs.map(l => ({ ...l })),
+      rows: opstraSimulationSteps,
+      count: opstraSimulationSteps.length
+    };
+    try {
+      localStorage.setItem(OPSTRA_RECORDING_KEY, JSON.stringify(recording));
+      const st = document.getElementById('opstraRecordingStatus');
+      if (st) st.textContent = `Saved ${recording.count} steps`;
+      toast(`Simulation recorded (${recording.count} steps).`);
+    } catch (e) {
+      toast('Could not save recording: ' + e.message);
+    }
+  };
+
+  window.opstraReplaySimulation = function() {
+    let rec;
+    try { rec = JSON.parse(localStorage.getItem(OPSTRA_RECORDING_KEY) || 'null'); }
+    catch { rec = null; }
+    if (!rec || !rec.rows || !rec.rows.length) {
+      toast('No recorded simulation found. Record one first.');
+      return;
+    }
+    opstraPausePlay();
+    if (Array.isArray(rec.legs)) state.legs = rec.legs.map(l => ({ ...l }));
+    opstraSimulationSteps = rec.rows;
+    currentSimulationRows = rec.rows;
+    opstraRenderStep(0);
+    const st = document.getElementById('opstraRecordingStatus');
+    if (st) st.textContent = `Replaying ${rec.count || rec.rows.length} steps`;
+    opstraStartPlay();
+    toast(`Replaying recorded simulation (${rec.rows.length} steps).`);
+  };
+
+  window.opstraClearRecording = function() {
+    try {
+      localStorage.removeItem(OPSTRA_RECORDING_KEY);
+      const st = document.getElementById('opstraRecordingStatus');
+      if (st) st.textContent = 'Recording cleared';
+      toast('Recorded simulation deleted.');
+    } catch (e) { /* ignore */ }
+  };
 
   window.opstraRollLeg = function(i, shift) {
     if (!state.legs[i] || Number(state.legs[i].strike) + shift <= 0) return;

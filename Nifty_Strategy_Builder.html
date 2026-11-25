@@ -1389,14 +1389,20 @@
                     <button class="btn small primary" id="opstraPlayBtn" type="button" onclick="opstraTogglePlay()" style="min-width:65px; font-weight:700; padding:3px 9px;">▶ Play</button>
                     <button class="btn small ghost" type="button" onclick="opstraStepTime(1.0)" title="Step forward 1 Day" style="padding:3px 7px;">+1D ▶▶</button>
                     <button class="btn small ghost" type="button" onclick="opstraStepToEnd()" title="Jump to Expiry (0 DTE)" style="padding:3px 7px;">⏭ Expiry</button>
-                    <select id="opstraPlaySpeed" style="padding:2px 5px; border-radius:4px; border:1px solid var(--border); font-size:11px; background:#fff;">
+<select id="opstraPlaySpeed" style="padding:2px 5px; border-radius:4px; border:1px solid var(--border); font-size:11px; background:#fff;">
                       <option value="1">1x</option>
                       <option value="2">2x</option>
                       <option value="5">5x</option>
                     </select>
+                    <span style="margin-left:6px; color:#6a7686; font-weight:700;">Record:</span>
+                    <button class="btn small" id="opstraRecordBtn" type="button" onclick="opstraRecordSimulation()" title="Save this simulation to replay later" style="padding:1px 6px; font-size:10.5px;">⏺</button>
+                    <button class="btn small" id="opstraReplayBtn" type="button" onclick="opstraReplaySimulation()" title="Load and replay the saved simulation" style="padding:1px 6px; font-size:10.5px;">⏵</button>
+                    <button class="btn small ghost" type="button" onclick="opstraClearRecording()" title="Delete saved recording" style="padding:1px 6px; font-size:10.5px;">🗑</button>
+                    <span id="opstraRecordingStatus" style="margin-left:auto; color:#0f8271; font-weight:600;"></span>
                   </div>
+                </div>
 
-                  <!-- Status Readout -->
+                <!-- Status Readout -->
                   <div style="display:flex; justify-content:space-between; align-items:center; background:#f7f9fb; padding:6px 10px; border-radius:4px; font-size:11px; color:#1d2733; font-weight:600;">
                     <div><span style="color:#6a7686;">Time:</span> <span id="opstraSimTime" style="font-weight:700;">Day 0</span></div>
                     <div><span style="color:#6a7686;">DTE:</span> <span id="opstraDteDisplay" style="font-weight:700;">--</span></div>
@@ -14117,6 +14123,60 @@ window.renderTradeLedger = function() {
       opstraRenderStep(opstraCurrentStepIndex + 1);
     }, intervalMs);
   }
+
+  // ── Opstra Simulation Recording (save/replay) ──
+  const OPSTRA_RECORDING_KEY = 'opstra_simulation_recording';
+
+  window.opstraRecordSimulation = function() {
+    if (!opstraSimulationSteps.length) {
+      if (typeof toast === 'function') toast('Run a simulation first, then record it.');
+      else setScenarioStatus('Run a simulation first, then record it.');
+      return;
+    }
+    const recording = {
+      savedAt: new Date().toISOString(),
+      legs: scenarioLegs.map(l => ({ ...l })),
+      rows: opstraSimulationSteps,
+      count: opstraSimulationSteps.length
+    };
+    try {
+      localStorage.setItem(OPSTRA_RECORDING_KEY, JSON.stringify(recording));
+      const st = ui('opstraRecordingStatus');
+      if (st) st.textContent = `Saved ${recording.count} steps`;
+      if (typeof toast === 'function') toast(`Simulation recorded (${recording.count} steps).`);
+    } catch (e) {
+      if (typeof toast === 'function') toast('Could not save recording: ' + e.message);
+    }
+  };
+
+  window.opstraReplaySimulation = function() {
+    let rec;
+    try { rec = JSON.parse(localStorage.getItem(OPSTRA_RECORDING_KEY) || 'null'); }
+    catch { rec = null; }
+    if (!rec || !rec.rows || !rec.rows.length) {
+      if (typeof toast === 'function') toast('No recorded simulation found. Record one first.');
+      else setScenarioStatus('No recorded simulation found. Record one first.');
+      return;
+    }
+    opstraPausePlay();
+    if (Array.isArray(rec.legs)) scenarioLegs = rec.legs.map(l => ({ ...l }));
+    opstraSimulationSteps = rec.rows;
+    currentSimulationRows = rec.rows;
+    opstraRenderStep(0);
+    const st = ui('opstraRecordingStatus');
+    if (st) st.textContent = `Replaying ${rec.count || rec.rows.length} steps`;
+    opstraStartPlay();
+    if (typeof toast === 'function') toast(`Replaying recorded simulation (${rec.rows.length} steps).`);
+  };
+
+  window.opstraClearRecording = function() {
+    try {
+      localStorage.removeItem(OPSTRA_RECORDING_KEY);
+      const st = ui('opstraRecordingStatus');
+      if (st) st.textContent = 'Recording cleared';
+      if (typeof toast === 'function') toast('Recorded simulation deleted.');
+    } catch (e) { /* ignore */ }
+  };
 
   // ── Opstra Roll Leg Adjustment On-The-Fly ──
   window.opstraRollLeg = function(legIndex, shiftPts) {
