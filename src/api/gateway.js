@@ -166,11 +166,22 @@ app.post('/api/backtest/monte-carlo', (req, res) => {
   }
 });
 
-// ── Option chain / price lookup (cached 30s, Postgres then CSV fallback) ────────────
+// ── Option chain / price lookup (cached 30s, free data first) ────────────
 app.get('/api/option-chain/spot', async (req, res) => {
   const key = 'spot:chain-data';
   const compute = async () => {
-    // First, try PostgreSQL if configured
+    // 1. Try Yahoo Finance for free live spot
+    try {
+      const { getFreeSpot } = require('../services/freedata.js');
+      const freeSpot = await getFreeSpot();
+      if (freeSpot?.spot) {
+        return { spot: freeSpot.spot, source: freeSpot.source, cached: 'freedata' };
+      }
+    } catch (e) {
+      console.warn('Free data spot fetch failed:', e.message);
+    }
+
+    // 2. Try PostgreSQL if configured
     const db = await getDbOrNull();
     if (db) {
       try {
@@ -185,7 +196,7 @@ app.get('/api/option-chain/spot', async (req, res) => {
         console.warn('DB option-chain read failed, falling back to CSV:', e.message);
       }
     }
-    // Fall back to CSV
+    // 3. Fall back to CSV
     const csvPath = path.resolve(process.cwd(), 'chain-data.csv');
     if (!fs.existsSync(csvPath)) return { spot: null, error: 'chain-data.csv not found' };
     const content = fs.readFileSync(csvPath, 'utf8');
@@ -205,6 +216,31 @@ app.post('/api/market/sync', async (req, res) => {
     return res.json({ ok: true, result });
   } catch (e) {
     return res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+// ── AI Recommendation (free rule-based + optional LLM) ──
+app.post('/api/ai/recommend', async (req, res) => {
+  try {
+    const { recommend } = require('../services/ai.js');
+    const input = req.body || {};
+    const result = await recommend({
+      view: input.view || 'neutral',
+      capital: input.capital || 50000,
+      risk: input.risk || 'medium',
+      iv: input.iv || 14,
+      spot: input.spot || 25000,
+      lotSize: input.lotSize || 65,
+      dte: input.dte || 7,
+    }, {
+      apiKey: input.apiKey,
+      ollamaUrl: input.ollamaUrl,
+      model: input.model,
+    });
+    res.json(result);
+  } catch (e) {
+    console.error('AI recommend error:', e.message);
+    res.status(500).json({ error: e.message });
   }
 });
 
