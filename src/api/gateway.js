@@ -7,10 +7,35 @@ const fs = require('fs');
 const pricing = require('../services/pricing');
 const backtest = require('../services/backtest');
 const BacktestCore = require('../../backtest-core.js');
+const cache = require('../redis/cache');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+/**
+ * Cache-or-compute wrapper. `compute` returns a Promise of the result object.
+ * If Redis is configured and a cache hit exists, returns { ...value, cached: true }.
+ * Otherwise computes, stores to Redis, returns { ...value, cached: false }.
+ */
+async function cachedJson(key, ttlSec, compute, res) {
+  try {
+    const hit = await cacheGet(key);
+    if (hit !== null) return res.json({ ...hit, cached: true });
+  } catch {
+    // fall through to compute
+  }
+  const value = await compute();
+  try { await cacheSet(key, value, ttlSec); } catch { /* cache write failure is non-fatal */ }
+  return res.json({ ...value, cached: false });
+}
+
+async function cacheGet(key) {
+  try { return cache.getJson(key); } catch { return null; }
+}
+async function cacheSet(key, value, ttlSec) {
+  try { await cache.setJson(key, value, ttlSec); } catch { /* non-fatal */ }
+}
 
 // ── Health ──────────────────────────────────────────────
 app.get('/api/health', (req, res) => {
@@ -24,8 +49,12 @@ app.post('/api/greeks', (req, res) => {
     || typeof years !== 'number') {
     return res.status(400).json({ error: 'Missing/invalid fields: type, spot, strike, years' });
   }
-  const g = pricing.optionGreeks(type, spot, strike, years, vol);
-  res.json({ delta: g.delta, gamma: g.gamma, theta: g.theta, vega: g.vega, rho: g.rho });
+  const key = `greeks:${type}:${spot}:${strike}:${years}:${vol}:${rate || 0.065}`;
+  const compute = async () => {
+    const g = pricing.optionGreeks(type, spot, strike, years, vol, rate);
+    return { delta: g.delta, gamma: g.gamma, theta: g.theta, vega: g.vega, rho: g.rho };
+  };
+  return cachedJson(key, cache.GREEKS_TTL_SECONDS, compute, res);
 });
 
 // ── Portfolio Greeks ────────────────────────────────────
@@ -34,8 +63,12 @@ app.post('/api/portfolio-greeks', (req, res) => {
   if (!Array.isArray(legs) || typeof spot !== 'number' || typeof years !== 'number') {
     return res.status(400).json({ error: 'Missing/invalid fields: legs, spot, years' });
   }
-  const g = pricing.portfolioGreeks(legs, spot, years, vol, rate, lotSize);
-  res.json({ delta: g.delta, gamma: g.gamma, theta: g.theta, vega: g.vega, rho: g.rho });
+  const key = `greeksp:greeksp:${JSON.stringify({ legs, spot, years, vol, rate, lotSize })}`;
+  const compute = async () => {
+    const g = pricing.portfolioGreeks(legs, spot, years, vol, rate, lotSize);
+    return { delta: g.delta, gamma: g.gamma, theta: g.theta, vega: g.vega, rho: g.rho };
+  };
+  return cachedJson(key, cache.GREEKS_TTL_SECONDS, compute, res);
 });
 
 // ── Payoff / POP ────────────────────────────────────────
@@ -44,8 +77,15 @@ app.post('/api/payoff-stats', (req, res) => {
   if (!Array.isArray(legs) || typeof spot !== 'number' || typeof years !== 'number') {
     return res.status(400).json({ error: 'Missing/invalid fields: legs, spot, years' });
   }
-  const stats = pricing.computePayoffStats({ legs, lotSize, spot, years, vol });
-  res.json({ maxProfit: stats.maxProfit, maxLoss: stats.maxLoss, breakevens: stats.breakevens, pop: stats.pop, slope: stats.slope });
+  const key = `payoff:${JSON.stringify({ legs, lotSize, spot, years, vol })}`;
+  const compute = async () => {
+    const stats = pricing.computePayoffStats({ legs, lotSize, spot, years, vol });
+    return {
+      maxProfit: stats.maxProfit, maxLoss: stats.maxLoss,
+      breakevens: stats.breakevens, pop: stats.pop, slope: stats.slope
+    };
+  };
+  return cachedJson(key, cache.GREEKS_TTL_SECONDS, compute, res);
 });
 
 app.post('/api/pop', (req, res) => {
@@ -53,8 +93,12 @@ app.post('/api/pop', (req, res) => {
   if (typeof spot !== 'number' || typeof years !== 'number' || typeof vol !== 'number') {
     return res.status(400).json({ error: 'Missing/invalid fields: spot, years, vol' });
   }
-  const pop = pricing.estimatePop(breakevens, spot, years, vol);
-  res.json({ pop });
+  const key = `pop:${JSON.stringify({ breakevens, spot, years, vol })}`;
+  const compute = async () => {
+    const pop = pricing.estimatePop(breakevens, spot, years, vol);
+    return { pop };
+  };
+  return cachedJson(key, cache.GREEKS_TTL_SECONDS, compute, res);
 });
 
 // ── Expected move ───────────────────────────────────────
@@ -63,8 +107,12 @@ app.post('/api/expected-move', (req, res) => {
   if (typeof spot !== 'number' || typeof vol !== 'number' || typeof years !== 'number') {
     return res.status(400).json({ error: 'Missing/invalid fields: spot, vol, years' });
   }
-  const m = pricing.expectedMove(spot, vol, years);
-  res.json({ move: m.move, upper: m.upper, lower: m.lower, pct: m.pct });
+  const key = `expectedmove:${spot}:${vol}:${years}`;
+  const compute = async () => {
+    const m = pricing.expectedMove(spot, vol, years);
+    return { move: m.move, upper: m.upper, lower: m.lower, pct: m.pct };
+  };
+  return cachedJson(key, cache.GREEKS_TTL_SECONDS, compute, res);
 });
 
 // ── Probability of touch ────────────────────────────────
@@ -73,8 +121,12 @@ app.post('/api/probability-of-touch', (req, res) => {
   if (typeof spot !== 'number' || typeof strike !== 'number' || typeof years !== 'number' || typeof vol !== 'number') {
     return res.status(400).json({ error: 'Missing/invalid fields: spot, strike, years, vol' });
   }
-  const p = pricing.probabilityOfTouch(spot, strike, years, vol, rate);
-  res.json({ touchProb: p });
+  const key = `touch:${spot}:${strike}:${years}:${vol}:${rate || 0.065}`;
+  const compute = async () => {
+    const p = pricing.probabilityOfTouch(spot, strike, years, vol, rate);
+    return { touchProb: p };
+  };
+  return cachedJson(key, cache.GREEKS_TTL_SECONDS, compute, res);
 });
 
 // ── Strategy validation ─────────────────────────────────
@@ -83,8 +135,9 @@ app.post('/api/strategy/validate', (req, res) => {
   if (!Array.isArray(legs) || typeof spot !== 'number') {
     return res.status(400).json({ error: 'Missing/invalid fields: legs, spot' });
   }
-  const result = pricing.validateStrategy(legs, spot, lotSize);
-  res.json(result);
+  const key = `validate:${JSON.stringify({ legs, spot, lotSize })}`;
+  const compute = async () => pricing.validateStrategy(legs, spot, lotSize);
+  return cachedJson(key, cache.GREEKS_TTL_SECONDS, compute, res);
 });
 
 // ── Backtest scenario ───────────────────────────────────
@@ -110,21 +163,18 @@ app.post('/api/backtest/monte-carlo', (req, res) => {
   }
 });
 
-// ── Option chain / price lookup ─────────────────────────
-app.get('/api/option-chain/spot', (req, res) => {
-  // Try loading the live CSV if available
-  try {
+// ── Option chain / price lookup (cached 30s) ────────────
+app.get('/api/option-chain/spot', async (req, res) => {
+  const key = 'spot:chain-data';
+  const compute = async () => {
     const csvPath = path.resolve(process.cwd(), 'chain-data.csv');
-    if (fs.existsSync(csvPath)) {
-      const content = fs.readFileSync(csvPath, 'utf8');
-      const { observations } = BacktestCore.parseCsv(content);
-      const first = observations[0];
-      res.json({ spot: first?.spot, date: first?.iso, observations: observations.length });
-    }
-  } catch (e) {
-    // ignore
-  }
-  res.json({ spot: null, error: 'chain-data.csv not found or failed to parse' });
+    if (!fs.existsSync(csvPath)) return { spot: null, error: 'chain-data.csv not found' };
+    const content = fs.readFileSync(csvPath, 'utf8');
+    const { observations } = BacktestCore.parseCsv(content);
+    const first = observations[0];
+    return { spot: first?.spot, date: first?.iso, observations: observations.length };
+  };
+  return cachedJson(key, cache.SPOT_TTL_SECONDS, compute, res);
 });
 
 // ── Static serve for index.html if gateway is root server ──
