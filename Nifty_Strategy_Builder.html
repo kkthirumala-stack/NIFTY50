@@ -14531,6 +14531,17 @@ window.renderTradeLedger = function() {
 
   window.runDayWiseSimulation = function() {
     opstraPausePlay();
+    // Auto-sync legs from builder if none loaded
+    if (!scenarioLegs.length) syncStrategyFromBuilder();
+    // If still no legs, load a default Iron Fly strategy
+    if (!scenarioLegs.length) {
+      scenarioLegs = [
+        {action: 'SELL', type: 'PE', strike: 23500, qty: 1, entryPrice: null},
+        {action: 'SELL', type: 'CE', strike: 24500, qty: 1, entryPrice: null},
+        {action: 'BUY', type: 'PE', strike: 22500, qty: 1, entryPrice: null},
+        {action: 'BUY', type: 'CE', strike: 25500, qty: 1, entryPrice: null}
+      ];
+    }
     let result;
     try { result = BacktestCore.scenario(scenarioConfig()); }
     catch (error) { clearDayWiseSimulation(); setScenarioStatus(error.message); return; }

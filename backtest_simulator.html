@@ -669,6 +669,16 @@
 
   function runDayWiseSimulation() {
     opstraPausePlay();
+    // Auto-load default 12-Leg Workbench if no legs
+    if (!state.legs.length) {
+      state.legs = [
+        { action: 'SELL', type: 'PE', strike: 23500, qty: 1, entryPrice: null },
+        { action: 'SELL', type: 'CE', strike: 24500, qty: 1, entryPrice: null },
+        { action: 'BUY', type: 'PE', strike: 22500, qty: 1, entryPrice: null },
+        { action: 'BUY', type: 'CE', strike: 25500, qty: 1, entryPrice: null }
+      ];
+      document.getElementById('btActiveStrategyBadge').textContent = state.legs.length + ' Legs';
+    }
     let result;
     try { result = BacktestCore.scenario(scenarioConfig()); }
     catch (error) { clearDayWiseSimulation(); status(error.message); return; }
