@@ -24,7 +24,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NIFTY Options Simulator</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f8271'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='18' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EB%3C/text%3E%3C/svg%3E">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="./libs/chart.umd.min.js"></script>
+  <script>if (typeof Chart === 'undefined') { document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"><\/script>'); }</script>
   <script src="payoff-math.js"></script>
   <script src="backtest-core.js"></script>
   <style>
@@ -267,7 +268,7 @@
   let state = {
     activeTemplateName: 'Optimized Symmetric 12-Leg',
     legs: [],
-    spot: 24000
+    spot: PayoffMath.CONFIG.FALLBACK_SPOT
   };
 
   let currentSimulationRows = [];
@@ -318,6 +319,13 @@
     return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
   }
 
+  // Re-derive strikes from ATM + offset whenever the legs were auto-generated (not user-edited).
+  function rebaseAutoLegs(spot) {
+    if (!state.autoOffsets) return;
+    const step = PayoffMath.CONFIG.STRIKE_STEP, atm = Math.round(spot / step) * step;
+    state.legs = state.autoOffsets.map(([action, type, off]) => ({ action, type, strike: atm + off, qty: 1, entryPrice: null }));
+  }
+
   function syncWithParent() {
     try {
       const cached = localStorage.getItem('opstra_standalone_state');
@@ -325,7 +333,7 @@
         const parsed = JSON.parse(cached);
         state.activeTemplateName = parsed.activeTemplateName || 'Custom strategy';
         state.legs = Array.isArray(parsed.legs) ? parsed.legs : [];
-        state.spot = parsed.spot || 24000;
+        state.spot = parsed.spot || PayoffMath.CONFIG.FALLBACK_SPOT;
         document.getElementById('btActiveStrategyTitle').textContent = state.activeTemplateName;
         document.getElementById('btActiveStrategyBadge').textContent = state.legs.length + ' Legs';
         document.getElementById('btSpot').value = state.spot;
@@ -339,22 +347,11 @@
       }
     } catch (_) {}
 
-    // Fallback: Default 12-Leg Workbench if empty
+    // Fallback: Default 12-Leg Workbench if empty (strikes are ATM-relative and re-based on the start spot)
     if (!state.legs.length) {
-      state.legs = [
-        { action: 'SELL', type: 'PE', strike: 23500, qty: 1, entryPrice: 65 },
-        { action: 'BUY', type: 'PE', strike: 22900, qty: 1, entryPrice: 28 },
-        { action: 'SELL', type: 'PE', strike: 22500, qty: 1, entryPrice: 16 },
-        { action: 'BUY', type: 'PE', strike: 21800, qty: 1, entryPrice: 7 },
-        { action: 'BUY', type: 'PE', strike: 21300, qty: 1, entryPrice: 4 },
-        { action: 'SELL', type: 'PE', strike: 20700, qty: 1, entryPrice: 2 },
-        { action: 'SELL', type: 'CE', strike: 24500, qty: 1, entryPrice: 72 },
-        { action: 'BUY', type: 'CE', strike: 25100, qty: 1, entryPrice: 31 },
-        { action: 'SELL', type: 'CE', strike: 25500, qty: 1, entryPrice: 18 },
-        { action: 'BUY', type: 'CE', strike: 26200, qty: 1, entryPrice: 8 },
-        { action: 'BUY', type: 'CE', strike: 26700, qty: 1, entryPrice: 4 },
-        { action: 'SELL', type: 'CE', strike: 27300, qty: 1, entryPrice: 2 }
-      ];
+      state.autoOffsets = [['SELL','PE',-500],['BUY','PE',-1100],['SELL','PE',-1500],['BUY','PE',-2200],['BUY','PE',-2700],['SELL','PE',-3300],
+                           ['SELL','CE',500],['BUY','CE',1100],['SELL','CE',1500],['BUY','CE',2200],['BUY','CE',2700],['SELL','CE',3300]];
+      rebaseAutoLegs(state.spot);
     }
     runDayWiseSimulation();
   }
@@ -457,6 +454,7 @@
 
   window.opstraRollLeg = function(i, shift) {
     if (!state.legs[i] || Number(state.legs[i].strike) + shift <= 0) return;
+    state.autoOffsets = null; // user edit: stop re-basing
     state.legs[i].strike = Number(state.legs[i].strike) + shift;
     state.legs[i].entryPrice = null;
     runDayWiseSimulation();
@@ -653,12 +651,13 @@
       }
     }
 
+    rebaseAutoLegs(spot);
     return {
       legs: state.legs, start: startStr, end: endStr,
       startSpot: spot, vol: vol,
       series: observations,
       repriceEntry: true,
-      lotSize: ui('btLotSize').valueAsNumber, slippage: ui('btSlippage').valueAsNumber, sample: randGaussian
+      lotSize: ui('btLotSize').valueAsNumber, slippage: ui('btSlippage').valueAsNumber, sample: randGaussian, fullCosts: true
     };
   }
 
@@ -671,18 +670,20 @@
     opstraPausePlay();
     // Auto-load default 12-Leg Workbench if no legs
     if (!state.legs.length) {
-      state.legs = [
-        { action: 'SELL', type: 'PE', strike: 23500, qty: 1, entryPrice: null },
-        { action: 'SELL', type: 'CE', strike: 24500, qty: 1, entryPrice: null },
-        { action: 'BUY', type: 'PE', strike: 22500, qty: 1, entryPrice: null },
-        { action: 'BUY', type: 'CE', strike: 25500, qty: 1, entryPrice: null }
-      ];
+      state.autoOffsets = [['SELL','PE',-500],['SELL','CE',500],['BUY','PE',-1500],['BUY','CE',1500]];
+      rebaseAutoLegs(ui('btSpot').valueAsNumber || state.spot);
       document.getElementById('btActiveStrategyBadge').textContent = state.legs.length + ' Legs';
     }
     let result;
     try { result = BacktestCore.scenario(scenarioConfig()); }
     catch (error) { clearDayWiseSimulation(); status(error.message); return; }
-    status('Synthetic scenario. Includes entry brokerage and slippage; excludes taxes and settlement fees.');
+    {
+      const src = {}; result.rows.forEach(r => { src[r.spotSource] = (src[r.spotSource] || 0) + 1; });
+      const note = src.interpolated || src['carried-forward'] || src.backfilled
+        ? ` Path: ${src.observed || 0} observed, ${src.interpolated || 0} interpolated, ${(src['carried-forward'] || 0) + (src.backfilled || 0)} carried (data has no daily closes for those days).`
+        : (src.simulated ? ' Path: synthetic random walk.' : ' Path: observed history.');
+      status('Net P&L includes brokerage, slippage, STT, exchange, SEBI, stamp duty and GST on entry and exit.' + note);
+    }
     const { rows, maxDrawdown } = result;
     currentSimulationRows = rows;
     opstraSimulationSteps = rows;
@@ -697,7 +698,7 @@
       const winRate = ((wins / rows.length) * 100).toFixed(1);
       kpiGrid.innerHTML = `
         <div style="background:#f7f9fb; border:1px solid var(--border); border-radius:4px; padding:6px; text-align:center;">
-          <div style="font-size:9.5px; color:#6a7686; font-weight:700;">NET AFTER ENTRY COSTS</div>
+          <div style="font-size:9.5px; color:#6a7686; font-weight:700;">NET AFTER ALL COSTS</div>
           <div style="font-size:13px; font-weight:800; color:${finalNet >= 0 ? '#15824c' : '#cf3746'};">${(finalNet >= 0 ? '+₹' : '-₹')}${Math.abs(Math.round(finalNet)).toLocaleString('en-IN')}</div>
         </div>
         <div style="background:#f7f9fb; border:1px solid var(--border); border-radius:4px; padding:6px; text-align:center;">
@@ -802,9 +803,9 @@
 
   window.exportDayWiseCsv = function() {
     if (!currentSimulationRows.length) return;
-    let csv = 'Day,Date,Synthetic Spot,Move,Daily Net PnL,Cum Net PnL\n';
+    let csv = 'Day,Date,Spot,Spot Source,Move,Daily Net PnL,Cum Net PnL,Exit Cost\n';
     currentSimulationRows.forEach(r => {
-      csv += `${r.day},${r.date},${r.spot},${r.dayChg},${r.dailyNetPnl},${r.cumNetPnl}\n`;
+      csv += `${r.day},${r.date},${r.spot},${r.spotSource},${r.dayChg},${r.dailyNetPnl},${r.cumNetPnl},${r.exitCost}\n`;
     });
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);

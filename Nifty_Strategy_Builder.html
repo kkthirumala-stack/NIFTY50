@@ -871,7 +871,20 @@
     .sim-tab { font-size: 10px; padding: 6px 2px; }
   }
   </style>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="./libs/chart.umd.min.js"></script>
+  <script>
+    // Local copy first (offline-safe); fall back to the CDN; warn visibly if neither loads.
+    if (typeof Chart === 'undefined') { document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"><\/script>'); }
+    window.addEventListener('DOMContentLoaded', function () {
+      if (typeof Chart === 'undefined') {
+        var b = document.createElement('div');
+        b.setAttribute('role', 'alert');
+        b.style.cssText = 'background:#fdf3e0;color:#7a4a05;border:1px solid #e0b25a;padding:8px 12px;font:13px sans-serif';
+        b.textContent = 'Chart library not found: add libs/chart.umd.min.js (Chart.js 4.4.0) for offline use. Tables and the payoff chart still work.';
+        document.body.insertBefore(b, document.body.firstChild);
+      }
+    });
+  </script>
 </head>
 <body>
   <header class="topnav">
@@ -1467,7 +1480,7 @@
                     </label>
                     <label class="field tight">
                       <span>Start Date</span>
-                      <input type="date" id="scenarioStartDate" style="padding:4px 6px; font-size:11px;">
+                      <input type="date" id="scenarioStartDate" onchange="onScenarioStartDateChange()" style="padding:4px 6px; font-size:11px;">
                     </label>
                     <label class="field tight">
                       <span>Expiry Date</span>
@@ -3433,28 +3446,32 @@
       function renderRiskPanel() {
         const panel = document.getElementById('riskPanel');
         if (!panel) return;
-        const spot = state.spot || (window.getSpot ? window.getSpot() : 24000);
+        const nsb = window.__NSB;
+        const spot = (nsb && nsb.getSpot()) || state.spot || PayoffMath.CONFIG.FALLBACK_SPOT;
         const legs = state.legs || [];
-        const lotSize = state.lotSize != null ? Number(state.lotSize) : 50;
-        const lots = legs.reduce((s, l) => s + Number(l.qty || 1) * lotSize, 0);
+        const lotSize = Number(document.getElementById('lotSize')?.value) || Number(state.lotSize) || PayoffMath.CONFIG.LOT_SIZE; // single source of truth: Lot Size input
+        const lots = legs.reduce((s, l) => s + Number(l.qty || 1), 0);
         const pm = window.PayoffMath;
         let netDelta = 0, netGamma = 0, netTheta = 0, netVega = 0;
         let grossPremium = 0;
         let pnl = 0;
         if (pm && legs.length) {
-          const iv = 0.18; const r = 0.065;
+          const r = pm.CONFIG.RISK_FREE_RATE;
+          // Expiry and IV come from the loaded chain (same helpers the main payoff engine uses)
+          const yrs = nsb ? Math.max(1 / 365, nsb.timeToExpiryYears()) : 7 / 365;
           for (const leg of legs) {
             const strike = Number(leg.strike); const type = leg.type; const action = leg.action;
             const qty = Number(leg.qty || 1);
             if (!strike || !type || !action) continue;
-            const g = pm.optionGreeks(type, spot, strike, 45/365, iv, r);
+            const iv = nsb ? nsb.impliedVolatilityFor(leg, yrs) : pm.CONFIG.DEFAULT_IV;
+            const g = pm.optionGreeks(type, spot, strike, yrs, iv, r);
             const sign = action === 'BUY' ? 1 : -1;
             const mult = sign * qty * lotSize;
-            netDelta += g.delta * qty * lotSize;
+            netDelta += g.delta * mult; // signed: SELL legs reduce delta
             netGamma += g.gamma * mult;
             netTheta += g.theta * mult;
             netVega += g.vega * mult;
-            const price = pm.optionModelPrice(type, spot, strike, 45/365, iv, r);
+            const price = pm.optionModelPrice(type, spot, strike, yrs, iv, r);
             const entry = Number(leg.entryPrice || price);
             grossPremium += entry * qty * lotSize;
             pnl += (price - entry) * mult;
@@ -4936,25 +4953,36 @@
       // which is loaded before this script.
       const { normalCdf, optionModelPrice, payoffAt: payoffOfLegs, computePayoffStats } = PayoffMath;
 
+      // ATM implied vol (decimal) from the live chain; DEFAULT_IV only when no chain IV exists.
+      function atmIvDecimal() {
+        const rows = getOiRows().filter((r) => (r.callIv > 0 || r.putIv > 0));
+        const spot = getSpot();
+        if (!rows.length || !(spot > 0)) return PayoffMath.CONFIG.DEFAULT_IV;
+        const r = rows.reduce((best, x) => Math.abs(x.strike - spot) < Math.abs(best.strike - spot) ? x : best);
+        const ivs = [r.callIv, r.putIv].filter((v) => v > 0 && v <= 500);
+        return ivs.length ? (ivs.reduce((a, b) => a + b, 0) / ivs.length) / 100 : PayoffMath.CONFIG.DEFAULT_IV;
+      }
+
       function impliedVolatilityFor(leg, years) {
-        if (years <= 0) return 0.15;
+        if (years <= 0) return atmIvDecimal();
         const quote = optionQuoteFor(leg);
         const published = Number(quote?.impliedVolatility);
         if (Number.isFinite(published) && published > 0 && published <= 500) return published / 100;
         const marketPrice = quoteFor(leg);
         const spot = getSpot();
         const strike = number(leg.strike);
-        if (marketPrice === null || spot <= 0 || strike <= 0) return 0.15;
+        if (marketPrice === null || spot <= 0 || strike <= 0) return atmIvDecimal();
         let low = 0.001, high = 4.0;
         for (let i = 0; i < 40; i++) {
           const mid = (low + high) / 2;
           const p = optionModelPrice(leg.type, spot, strike, years, mid);
-          if (p === null) return 0.15;
+          if (p === null) return atmIvDecimal();
           if (p > marketPrice) high = mid;
           else low = mid;
         }
         return (low + high) / 2;
       }
+      window.__NSB = { impliedVolatilityFor, timeToExpiryYears, getSpot, atmIvDecimal };
 
       const payoffAt = (spot) => payoffOfLegs(state.legs, spot, number($('#lotSize').value));
 
@@ -4977,7 +5005,7 @@
           lotSize: number($('#lotSize').value),
           spot: getSpot(),
           years: Math.max(0.001, timeToExpiryYears()),
-          vol: 0.15,
+          vol: atmIvDecimal(),
           payoffFn: payoffAt
         });
       }
@@ -5020,11 +5048,11 @@
           leg.entryPrice = liveQuote;
           leg.entryPriceManual = true; // Lock in the entry price at load time
         } else {
-          // Estimate entry price using Black-Scholes with default IV (15%)
+          // Estimate entry price using Black-Scholes with the chain's ATM IV
           const spot = getSpot() || getAtm();
           const years = timeToExpiryYears();
           if (spot && years > 0) {
-            leg.entryPrice = optionModelPrice(type, spot, strike, years, 0.15);
+            leg.entryPrice = optionModelPrice(type, spot, strike, years, atmIvDecimal());
             leg.entryPriceManual = true; // Lock in estimated price
           }
         }
@@ -5325,7 +5353,7 @@
         // ── Strategy Validation ──
         if (typeof PayoffMath !== 'undefined' && PayoffMath.validateStrategy) {
           const spot = getSpot() || anchor;
-          const validation = PayoffMath.validateStrategy(state.legs, spot, 65);
+          const validation = PayoffMath.validateStrategy(state.legs, spot, number($('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE);
           if (!validation.valid) {
             validation.errors.forEach(e => toast('❌ ' + e, 5000));
           }
@@ -5475,6 +5503,10 @@
         $('#payoffChartBox').hidden = !hasPositions;
         if (!hasPositions) return;
         const rect = canvas.getBoundingClientRect();
+        if (rect.width < 120) {
+          requestAnimationFrame(() => drawCombinedChart(canvas));
+          return;
+        }
         const width = Math.max(1, rect.width);
         const height = 320;
         const scale = window.devicePixelRatio || 1;
@@ -5844,7 +5876,7 @@
         }
         // Greeks depend on spot/strike/time/IV — not on entry price — so compute
         // from live chain spot when available, else fall back to ATM/spot default.
-        const spot = getSpot() || getAtm() || 24000;
+        const spot = getSpot() || getAtm() || PayoffMath.CONFIG.FALLBACK_SPOT;
         const years = Math.max(0.0001, timeToExpiryYears());
         let netDelta = 0, netGamma = 0, netTheta = 0, netVega = 0;
 
@@ -5859,7 +5891,7 @@
           }
           const mult = (leg.action === 'BUY' ? 1 : -1) * units(leg);
           const vol = Math.max(0.01, impliedVolatilityFor(leg, years));
-          const rate = 0.065;
+          const rate = PayoffMath.CONFIG.RISK_FREE_RATE;
           const sigmaTime = vol * Math.sqrt(years);
           const d1 = (Math.log(spot / strike) + (rate + vol * vol / 2) * years) / sigmaTime;
 
@@ -6035,7 +6067,7 @@
                 const vol = impliedVolatilityFor(leg, years); const strike = number(leg.strike);
                 if (!vol || !spot) return;
                 const sigmaTime = vol * Math.sqrt(years);
-                const d1 = (Math.log(spot / strike) + (0.065 + vol * vol / 2) * years) / sigmaTime;
+                const d1 = (Math.log(spot / strike) + (PayoffMath.CONFIG.RISK_FREE_RATE + vol * vol / 2) * years) / sigmaTime;
                 const delta = leg.type === 'CE' ? normalCdf(d1) : normalCdf(d1) - 1;
                 netDelta += delta * (leg.action === 'BUY' ? 1 : -1) * units(leg);
               });
@@ -6058,7 +6090,7 @@
                 const vol = impliedVolatilityFor(leg, years); const strike = number(leg.strike);
                 if (!vol || !spot) return;
                 const sigmaTime = vol * Math.sqrt(years);
-                const d1 = (Math.log(spot / strike) + (0.065 + vol * vol / 2) * years) / sigmaTime;
+                const d1 = (Math.log(spot / strike) + (PayoffMath.CONFIG.RISK_FREE_RATE + vol * vol / 2) * years) / sigmaTime;
                 const phi = Math.exp(-0.5 * d1 * d1) / Math.sqrt(2 * Math.PI);
                 const theta = -(spot * phi * vol / (2 * Math.sqrt(years))) / 365;
                 netTheta += theta * (leg.action === 'BUY' ? 1 : -1) * units(leg);
@@ -6297,7 +6329,7 @@
         let pop = null;
         const spot = getSpot();
         const years = Math.max(0.001, timeToExpiryYears());
-        const vol = 0.15;
+        const vol = atmIvDecimal();
         if (spot > 0 && breakevens.length > 0) {
           const stdDev = spot * vol * Math.sqrt(years);
           if (breakevens.length === 1) {
@@ -6900,11 +6932,13 @@
         }, 10000);
 
         try {
-          const url = `/api/option-chain?symbol=NIFTY${state.expiry ? `&expiry=${encodeURIComponent(state.expiry)}` : ''}`;
+          const apiBase = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
+          const url = `${apiBase}/api/option-chain?symbol=NIFTY${state.expiry ? `&expiry=${encodeURIComponent(state.expiry)}` : ''}`;
           const res = await fetch(url, { signal: controller.signal });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const payload = await res.json();
           if (!payload?.records) throw new Error('Malformed chain data');
+          if (!Array.isArray(payload.records.data) || !payload.records.data.length) throw new Error('No option chain found for this expiry');
 
           state.chain = payload;
           state.chainSource = 'nse';
@@ -6925,7 +6959,7 @@
                 const spot = getSpot() || getAtm();
                 const years = timeToExpiryYears();
                 if (spot && years > 0) {
-                  leg.entryPrice = optionModelPrice(leg.type, spot, number(leg.strike), years, 0.15);
+                  leg.entryPrice = optionModelPrice(leg.type, spot, number(leg.strike), years, atmIvDecimal());
                 }
               }
             }
@@ -6948,7 +6982,7 @@
               renderAll();
               setDataSourceState('delayed');
             } catch (_) {
-              statusEl.textContent = 'Could not load option chain data. Verify local server bridge is running.';
+              statusEl.textContent = 'NSE unavailable: ' + (err && err.name === 'AbortError' ? 'request timed out after 10 s' : (err && err.message) || 'unknown error') + '. Start the local server (npm start) and press Refresh.';
               statusEl.className = 'status-line is-error';
               setDataSourceState('failed');
             }
@@ -7208,7 +7242,7 @@
             if (liveQuote !== null) {
               leg.entryPrice = liveQuote;
             } else {
-              leg.entryPrice = optionModelPrice(leg.type, spot, number(leg.strike), years, 0.15);
+              leg.entryPrice = optionModelPrice(leg.type, spot, number(leg.strike), years, atmIvDecimal());
               updated++;
             }
           }
@@ -7369,7 +7403,7 @@
       $('#calcScenarioBtn').addEventListener('click', () => {
         const el = $('#scenarioResult');
         const spotInput = number($('#scenarioSpot').value);
-        const spotVal = spotInput || getSpot() || getAtm() || 24000;
+        const spotVal = spotInput || getSpot() || getAtm() || PayoffMath.CONFIG.FALLBACK_SPOT;
         const dteVal = number($('#scenarioDte').value);
         const ivVal = number($('#scenarioIvShift').value) / 100;
         if (!state.legs.length) {
@@ -8295,7 +8329,7 @@ function finishBacktest() {
         const tradeSel = $('#btPayoffTrade');
         const canvas = $('#btPayoffChart');
         if (!sel || !canvas) return;
-        const lotSize = (window.lastBacktestResults.params && window.lastBacktestResults.params.lotSize) || 65;
+        const lotSize = (window.lastBacktestResults.params && window.lastBacktestResults.params.lotSize) || PayoffMath.getLotSize();
         const list = (window.lastBacktestResults.allTrades || []).filter((t) => t.strategy === sel.value);
         const trade = list[Number(tradeSel && tradeSel.value) || 0];
         if (!trade || !Array.isArray(trade.legs)) { toast('No trade selected.'); return; }
@@ -8951,12 +8985,12 @@ function finishBacktest() {
         // Costs
         const numOrders = legs.length * 2;
         const totalBrokerage = numOrders * brokerage;
-        const totalStt = legs.filter(l => l.action === 'SELL').reduce((s, l, idx) => s + (entryPremiums[legs.indexOf(l)] * l.qty * lotSize * 0.0015), 0) +
-                         legs.filter(l => l.action === 'SELL').reduce((s, l, idx) => s + (exitPremiums[legs.indexOf(l)] * l.qty * lotSize * 0.0015), 0);
-        const exchangeCharges = (Math.abs(entryPremium) + Math.abs(exitPremium)) * 0.0003503;
-        const sebiCharges = (Math.abs(entryPremium) + Math.abs(exitPremium)) * 0.000001;
-        const stampCharges = legs.filter(l => l.action === 'BUY').reduce((s, l, idx) => s + (entryPremiums[legs.indexOf(l)] * l.qty * lotSize * 0.00003), 0);
-        const gst = (totalBrokerage + exchangeCharges) * 0.18;
+        const totalStt = legs.filter(l => l.action === 'SELL').reduce((s, l, idx) => s + (entryPremiums[legs.indexOf(l)] * l.qty * lotSize * PayoffMath.FEES.stt), 0) +
+                         legs.filter(l => l.action === 'SELL').reduce((s, l, idx) => s + (exitPremiums[legs.indexOf(l)] * l.qty * lotSize * PayoffMath.FEES.stt), 0);
+        const exchangeCharges = (Math.abs(entryPremium) + Math.abs(exitPremium)) * PayoffMath.FEES.exchange;
+        const sebiCharges = (Math.abs(entryPremium) + Math.abs(exitPremium)) * (PayoffMath.FEES.sebiPerCrore / 1e7);
+        const stampCharges = legs.filter(l => l.action === 'BUY').reduce((s, l, idx) => s + (entryPremiums[legs.indexOf(l)] * l.qty * lotSize * PayoffMath.FEES.stampDuty), 0);
+        const gst = (totalBrokerage + exchangeCharges + sebiCharges) * PayoffMath.FEES.gst;
         const totalSlippage = legs.length * slippage * lotSize * 2;
         const totalCosts = totalBrokerage + totalStt + exchangeCharges + sebiCharges + stampCharges + gst + totalSlippage;
 
@@ -10880,7 +10914,7 @@ function finishBacktest() {
         const c = computeConsensus();
         if (!c || c.total < 3) return;
 
-        const spot = getSpot() || 24000;
+        const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
         const atm = Math.round(spot / 50) * 50;
         const legs = [];
 
@@ -12864,7 +12898,7 @@ function finishBacktest() {
         const volCapped = Math.min(volWeight, leverageCap);
 
         // Risk Per Trade: qty = riskPerTrade / (avgLoss per lot)
-        const lotSize = 65; // NIFTY lot size
+        const lotSize = PayoffMath.getLotSize();
         const riskPerLot = avgLoss * lotSize / 100; // normalize
         riskQty = riskPerLot > 0 ? Math.floor(riskPerTrade / riskPerLot) : 0;
 
@@ -12901,9 +12935,9 @@ function finishBacktest() {
       // ── Futures-Basis ATM ──
       $('#calcATMBtn')?.addEventListener('click', () => {
         const ref = $('#atmRef').value;
-        const futPrice = Number($('#futuresPrice').value) || 24000;
-        const spot = state.spot || 24000;
-        const step = Number($('#atmStep').value) || 50;
+        const futPrice = Number($('#futuresPrice').value) || PayoffMath.CONFIG.FALLBACK_SPOT;
+        const spot = state.spot || PayoffMath.CONFIG.FALLBACK_SPOT;
+        const step = Number($('#atmStep').value) || PayoffMath.CONFIG.STRIKE_STEP;
         const base = ref === 'futures' ? futPrice : spot;
         const atm = Math.round(base / step) * step;
         const basis = ref === 'futures' ? ((futPrice - spot) / spot * 100).toFixed(2) : '0.00';
@@ -12928,7 +12962,7 @@ function finishBacktest() {
         }
         // Fallback: use ATM IV estimate from chain spot
         if (!realizedVol && state.chain) {
-          const spot = getSpot() || 24000;
+          const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
           const atm = Math.round(spot / 50) * 50;
           let realizedVolAtm = 16;
           if (hmmRows.length > 0) {
@@ -13040,7 +13074,7 @@ function finishBacktest() {
       // ── Volatility Skew Analysis ──
       function buildSkewData() {
         if (!state.chain) return null;
-        const spot = getSpot() || 24000;
+        const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
         const atm = Math.round(spot / 50) * 50;
         const points = [];
         const ivs = [];
@@ -13159,7 +13193,7 @@ function finishBacktest() {
       // ── Volatility Surface ──
       function buildSurfaceData() {
         if (!state.chain) return null;
-        const spot = getSpot() || 24000;
+        const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
         const dtes = [1, 7, 14, 30, 45, 60, 90];
         const strikes = [-500, -250, 0, 250, 500];
         const surface = [];
@@ -13369,7 +13403,7 @@ function finishBacktest() {
           const dateStr = dateEl.value || new Date().toISOString().slice(0, 10);
           const dte = Math.max(1, Number($('#bdDte').value) || 30);
           const iv = Math.max(1, Number($('#bdIv').value) || 15) / 100;
-          const lot = Math.max(1, Number($('#lotSize') && $('#lotSize').value) || 65);
+          const lot = Math.max(1, Number($('#lotSize') && $('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE);
           const seedInput = $('#bdSeed') ? $('#bdSeed').value : '';
           const seed = seedInput ? Number(seedInput) : hashSeed(dateStr + '|' + (stratEl ? stratEl.value : ''));
           const spotInput = Number($('#bdSpot').value);
@@ -13465,7 +13499,7 @@ function finishBacktest() {
         const minPop = Number($('#algoPop').value);
         const maxLegs = Number($('#algoLegs').value);
 
-        const spot = getSpot() || 24000;
+        const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
         const atm = Math.round(spot / 50) * 50;
 
         const candidates = templates.filter(t => {
@@ -13503,7 +13537,7 @@ function finishBacktest() {
       // ── Futures Dashboard & Heatmap ──
       function updateFuturesData() {
         if (!state.chain) return;
-        const spot = getSpot() || 24000;
+        const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
         const futPrice = spot * (1 + 0.002);
         // Derive OI from chain data (sum of CE + PE OI if available)
         let totalOi = 0;
@@ -13598,9 +13632,9 @@ window.runStrategyComparison = function() {
   const names = [document.getElementById('cmpStrat1').value, document.getElementById('cmpStrat2').value, document.getElementById('cmpStrat3').value].filter(Boolean);
   const chosen = names.map(n => templates.find(t => t.name === n)).filter(Boolean);
   if (chosen.length < 2) { toast('Pick at least 2 strategies.'); return; }
-  const spot = getSpot() || 24000;
+  const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
   const atm = Math.round(spot / 50) * 50;
-  const lotSize = 65;
+  const lotSize = PayoffMath.getLotSize();
   const rows = chosen.map(t => {
     const mathLegs = t.legs.map(leg => {
       const action = leg[0], type = leg[1], offset = leg[2], qty = leg[3];
@@ -13636,7 +13670,7 @@ window.runAIRecommendations = function() {
   const regime = classifyRegime();
   const vix = Number(state.chain.records?.indiaVIX?.lastPrice) || 15;
   const pcr = getPCR();
-  const spot = getSpot() || 24000;
+  const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
   const maxPain = getMaxPain() || spot;
   // Score each strategy
   const scored = templates.filter(t => Array.isArray(t.legs) && t.legs.length).map(t => {
@@ -13759,9 +13793,9 @@ window.renderBacktestViz = function() {
 
 window.runStressTest = function(scenario) {
   if (!state.chain) { toast('Load option chain first.'); return; }
-  const spot = getSpot() || 24000;
+  const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
   const atm = Math.round(spot / 50) * 50;
-  const lotSize = 65;
+  const lotSize = PayoffMath.getLotSize();
   const t = templates[0];
   if (!t) { toast('No strategy template.'); return; }
   let testSpot = spot, testVol = 0.16;
@@ -13895,7 +13929,7 @@ window.runWalkForward = function() {
     const atm = Math.round(spot / 50) * 50;
     const lgs = legs.map(l => ({...l, strike: l.type==='CE' ? atm+500 : atm-500, entryPrice: null}));
     try {
-      const res = BacktestCore.scenario({legs:lgs, start:sub[0].iso, end:sub[sub.length-1].iso, startSpot:spot, vol:sub[0].iv||0.16, lotSize:65, slippage:0.5, series:sub, repriceEntry:true, sample:()=>0.5});
+      const res = BacktestCore.scenario({legs:lgs, start:sub[0].iso, end:sub[sub.length-1].iso, startSpot:spot, vol:sub[0].iv||0.16, lotSize:PayoffMath.getLotSize(), slippage:0.5, series:sub, repriceEntry:true, sample:()=>0.5});
       const last = res.rows[res.rows.length-1];
       return { n: res.rows.length, finalPnl: last.cumNetPnl, maxDD: res.maxDrawdown };
     } catch(e) { return { error: e.message }; }
@@ -13913,7 +13947,7 @@ window.runMarginEngine = function() {
     toast('Run a backtest first.'); return;
   }
   const trades = window.lastBacktestResults.allTrades;
-  const lotSize = (window.lastBacktestResults.params && window.lastBacktestResults.params.lotSize) || 65;
+  const lotSize = (window.lastBacktestResults.params && window.lastBacktestResults.params.lotSize) || PayoffMath.getLotSize();
   // Estimate SPAN + exposure margin per trade: ~15% of notional for shorts, 100% for longs debit
   let totalSpan = 0, totalExposure = 0, peakMargin = 0, running = 0;
   const rows = trades.map(t => {
@@ -13955,7 +13989,7 @@ window.importStrategyJson = function() {
     if (Array.isArray(state.legs)) {
       state.legs = obj.legs.map(l => {
         const [action, type, offset, qty] = Array.isArray(l) ? l : [l.action, l.type, l.offset || 0, l.qty || 1];
-        const spot = getSpot() || 24000;
+        const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
         const atm = Math.round(spot / 50) * 50;
         const strike = atm + (offset || 0);
         return createLeg ? createLeg(action, type, strike, qty || 1) : { action, type, strike, qty: qty||1, entryPrice: null };
@@ -13991,7 +14025,7 @@ window.renderTradeLedger = function() {
       window.getBuilderScenario = () => ({
         activeTemplateName: state.activeTemplateName || 'Custom strategy',
         legs: state.legs.map(({action, type, strike, qty, entryPrice}) => ({action, type, strike, qty, entryPrice})),
-        spot: getSpot() || getAtm() || 24000,
+        spot: getSpot() || getAtm() || PayoffMath.CONFIG.FALLBACK_SPOT,
         lotSize: Number($('#lotSize').value)
       });
     })();
@@ -14011,12 +14045,16 @@ window.renderTradeLedger = function() {
           console.log('✓ Historical spot/IV series auto-loaded:', window.historicalCsv.observations.length, 'observations');
           const hStatus = document.getElementById('btHistoricalStatus');
           if (hStatus) hStatus.textContent = `Observed spot/IV dataset active: ${window.historicalCsv.observations.length} observations (${window.historicalCsv.observations[0].iso} to ${window.historicalCsv.observations.at(-1).iso}). Option marks are modelled unless option-close columns are imported.`;
-          // Populate the expiry dropdown now that historical data is available
-          populateScenarioExpiries();
+          // Anchor the default scenario to the most recent complete 30-day
+          // historical window rather than to the computer's current date.
           if (!ui('scenarioStartDate').value) {
-            const d = BacktestCore.defaultRange();
-            ui('scenarioStartDate').value = d.start;
+            const last = window.historicalCsv.observations.at(-1).iso;
+            const target = Date.parse(`${last}T00:00:00Z`) - 30 * 86400000;
+            const anchor = window.historicalCsv.observations.filter(o => Date.parse(`${o.iso}T00:00:00Z`) <= target).at(-1);
+            ui('scenarioStartDate').value = (anchor || window.historicalCsv.observations[0]).iso;
           }
+          // Populate after the start date is set so every expiry is valid for it.
+          populateScenarioExpiries();
         }
       }
     } catch (e) {
@@ -14112,13 +14150,13 @@ window.renderTradeLedger = function() {
     const prev = eEl.value;
     eEl.innerHTML = '<option value="">Select Expiry...</option>';
     const observations = window.historicalCsv?.observations;
-    const first = observations?.[0]?.iso || ui('scenarioStartDate')?.value || '';
+    const start = ui('scenarioStartDate')?.value || observations?.[0]?.iso || '';
     const last = observations?.at(-1)?.iso || ui('scenarioStartDate')?.value || '';
     let list = [];
     if (Array.isArray(window.historicalCsv?.expiries) && window.historicalCsv.expiries.length) {
-      list = window.historicalCsv.expiries.filter(k => k >= first && k <= last);
-    } else if (ui('scenarioStartDate').value) {
-      list = generateIsoExpiries(ui('scenarioStartDate').value, last || ui('scenarioStartDate').value);
+      list = window.historicalCsv.expiries.filter(k => k > start && k <= last);
+    } else if (start) {
+      list = generateIsoExpiries(start, last || start);
     }
     const addOption = (iso) => {
       const key = String(iso || '').slice(0, 10);
@@ -14129,13 +14167,31 @@ window.renderTradeLedger = function() {
       eEl.appendChild(o);
     };
     list.forEach(addOption);
-    const preferred = prev || '';
-    if (preferred) {
-      const found = Array.from(eEl.options).some(o => o.value === preferred);
-      if (!found) addOption(preferred);
+    const hasPrevious = list.includes(prev);
+    if (hasPrevious) eEl.value = prev;
+    else if (list.length) {
+      // Choose the available expiry closest to a conventional 30-day trade.
+      const target = Date.parse(`${start}T00:00:00Z`) + 30 * 86400000;
+      eEl.value = list.reduce((best, iso) => Math.abs(Date.parse(`${iso}T00:00:00Z`) - target) < Math.abs(Date.parse(`${best}T00:00:00Z`) - target) ? iso : best);
     }
-    if (!eEl.value && list.length) eEl.value = String(list[list.length - 1]).slice(0, 10);
   }
+
+  window.onScenarioStartDateChange = function() {
+    const sEl = ui('scenarioStartDate');
+    const observations = window.historicalCsv?.observations || [];
+    const selected = BacktestCore.isoDay(sEl?.value);
+    if (!selected) { populateScenarioExpiries(); return; }
+    if (observations.length) {
+      const observed = observations.filter(o => o.iso <= selected).at(-1);
+      if (!observed) {
+        setScenarioStatus('Choose a start date within the loaded historical dataset.');
+        return;
+      }
+      if (observed.iso !== selected) sEl.value = observed.iso;
+      setScenarioStatus(`Start date aligned to the observed historical snapshot: ${observed.iso}.`);
+    }
+    populateScenarioExpiries();
+  };
 
   function ensureExpiryOption(iso) {
     const eEl = ui('scenarioEndDate');
@@ -14198,8 +14254,8 @@ window.renderTradeLedger = function() {
 
   function fillScenarioDates() {
     const dates = BacktestCore.defaultRange();
-    populateScenarioExpiries();
     if (!ui('scenarioStartDate').value) ui('scenarioStartDate').value = dates.start;
+    populateScenarioExpiries();
     const eEl = ui('scenarioEndDate');
     if (eEl && !eEl.value) ensureExpiryOption(dates.end);
   }
@@ -14445,6 +14501,10 @@ window.renderTradeLedger = function() {
     const canvas = document.getElementById('opstraPayoffCanvas');
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
+        if (rect.width < 120) {
+          requestAnimationFrame(() => drawOpstraPayoffCanvas(step));
+          return;
+        }
     const width = Math.max(300, rect.width);
     const height = 260;
     const dpr = window.devicePixelRatio || 1;
@@ -14615,10 +14675,10 @@ window.renderTradeLedger = function() {
           const spot = BacktestCore.spotOnOrBefore(window.historicalCsv.observations, startStr);
           if (spot) return spot.spot;
         }
-        return strategy.spot || 24000;
+        return strategy.spot || PayoffMath.CONFIG.FALLBACK_SPOT;
       })(),
       vol: (strategy.iv || 14.5) / 100,
-      lotSize: strategy.lotSize || 65,
+      lotSize: strategy.lotSize || PayoffMath.getLotSize(),
       slippage: 0.5,
       quotes: window.historicalCsv?.optionQuotes,
       repriceEntry: true,

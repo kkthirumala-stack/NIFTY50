@@ -14,6 +14,37 @@
 })(typeof globalThis !== 'undefined' ? globalThis : Function('return this')(), () => {
   'use strict';
 
+  // ── Single source of truth for market parameters and statutory charges ──
+  // Mutable on purpose: the UI may override LOT_SIZE etc. at runtime. Nothing else in
+  // the code base should hardcode these numbers.
+  const CONFIG = {
+    LOT_SIZE: 65,            // NIFTY lot size (NSE revises this; verify against the latest NSE circular)
+    RISK_FREE_RATE: 0.065,   // annualised, continuous
+    DEFAULT_IV: 0.15,        // last-resort volatility when neither chain IV nor a market price exists
+    STRIKE_STEP: 50,         // NIFTY strike interval
+    FALLBACK_SPOT: 24000     // only used by pure functions called without a spot
+  };
+  // Indian F&O options charges. Verify against the current NSE / SEBI / Finance Act schedule.
+  const FEES = {
+    brokeragePerOrder: 20,   // INR per executed order (broker specific)
+    stt: 0.0015,             // on premium, SELL side only (rate effective Apr-2026 per Budget 2026; verify)
+    exchange: 0.0003503,     // NSE transaction charge on premium turnover
+    sebiPerCrore: 10,        // INR per crore of premium turnover
+    stampDuty: 0.00003,      // on premium, BUY side only
+    gst: 0.18                // on brokerage + exchange + SEBI
+  };
+  // Lot size from the UI input when running in a browser, else CONFIG.
+  function getLotSize() {
+    try {
+      if (typeof document !== 'undefined') {
+        const el = document.getElementById('lotSize');
+        const v = el ? Number(el.value) : NaN;
+        if (Number.isFinite(v) && v > 0) return v;
+      }
+    } catch (e) { /* non-browser */ }
+    return CONFIG.LOT_SIZE;
+  }
+
   // Abramowitz & Stegun 7.1.26 rational approximation of erf.
   function normalCdf(val) {
     const sign = val < 0 ? -1 : 1;
@@ -64,7 +95,7 @@
 
   // Black-Scholes Greeks for a single option. Returns {delta, gamma, theta, vega, rho}.
   // theta is per-year; vega/rho are per 1.0 (100%) vol/rate change.
-  function optionGreeks(type, spot, strike, years, vol, rate = 0.065) {
+  function optionGreeks(type, spot, strike, years, vol, rate = CONFIG.RISK_FREE_RATE) {
     const g = { delta: 0, gamma: 0, theta: 0, vega: 0, rho: 0 };
     if (years <= 0 || !Number.isFinite(spot) || !Number.isFinite(strike)
       || spot <= 0 || strike <= 0 || !Number.isFinite(vol) || vol <= 0) return g;
@@ -91,7 +122,7 @@
   }
 
   // Portfolio Greeks: qty-weighted sum over priced legs (qty in lots, lotSize multiplier).
-  function portfolioGreeks(legs, spot, years, vol, rate = 0.065, lotSize = 1) {
+  function portfolioGreeks(legs, spot, years, vol, rate = CONFIG.RISK_FREE_RATE, lotSize = 1) {
     const agg = { delta: 0, gamma: 0, theta: 0, vega: 0, rho: 0 };
     if (!Array.isArray(legs) || !legs.length) return agg;
     legs.forEach((leg) => {
@@ -110,7 +141,7 @@
 
   // Implied volatility solver (bisection on vega-bracketed price). Returns null
   // when no vol in [volMin, volMax] reproduces `target`, or when inputs are invalid.
-  function impliedVolatility(type, spot, strike, years, target, rate = 0.065,
+  function impliedVolatility(type, spot, strike, years, target, rate = CONFIG.RISK_FREE_RATE,
     volMin = 1e-4, volMax = 5, tol = 1e-6, maxIter = 100) {
     if (!Number.isFinite(target) || target < 0 || years <= 0) return null;
     if (!Number.isFinite(spot) || !Number.isFinite(strike) || spot <= 0 || strike <= 0) return null;
@@ -135,7 +166,7 @@
   // Black-Scholes price; returns intrinsic value at expiry (years <= 0)
   // and null when the inputs cannot produce a finite price. `rate` defaults
   // to 0.065 (6.5%) but is configurable; `vol === 0` prices deterministically.
-  function optionModelPrice(type, spot, strike, years, vol, rate = 0.065) {
+  function optionModelPrice(type, spot, strike, years, vol, rate = CONFIG.RISK_FREE_RATE) {
     if (years <= 0) {
       if (!Number.isFinite(spot) || !Number.isFinite(strike)) return null;
       return type === 'CE' ? Math.max(spot - strike, 0) : Math.max(strike - spot, 0);
@@ -242,7 +273,7 @@
   // leg has an entry price; otherwise samples the payoff at every strike,
   // interpolates breakevens, handles the infinite right tail, and estimates
   // POP from a normal (zero-drift) distribution around the spot.
-  function computePayoffStats({ legs, lotSize, spot, years, vol = 0.15, rate = 0.065, payoffFn }) {
+  function computePayoffStats({ legs, lotSize, spot, years, vol = CONFIG.DEFAULT_IV, rate = CONFIG.RISK_FREE_RATE, payoffFn }) {
     const payoff = payoffFn || ((s) => payoffAt(legs, s, lotSize));
     const hasPrice = legs.some((leg) => {
       const entry = Number(leg.entryPrice);
@@ -311,7 +342,7 @@
   // Probability of touch (not just profit): chance spot breaches a strike before expiry.
   // Approximation: 2 * (1 - N(d)) where d = |ln(spot/strike)| / (vol * sqrt(T)) for OTM strikes.
   // For ITM strikes, uses the complementary formulation.
-  function probabilityOfTouch(spot, strike, years, vol, rate = 0.065) {
+  function probabilityOfTouch(spot, strike, years, vol, rate = CONFIG.RISK_FREE_RATE) {
     if (!Number.isFinite(spot) || !Number.isFinite(strike) || !Number.isFinite(years)
       || !Number.isFinite(vol) || spot <= 0 || strike <= 0 || vol <= 0 || years <= 0) return null;
     const sigmaTime = vol * Math.sqrt(Math.max(0.001, years));
@@ -324,15 +355,15 @@
   // Indian options cost model (2026): brokerage ₹20/order, STT 0.15% (sell side premium),
   // exchange 0.03503%, SEBI ₹10/cr, stamp 0.003% (buy side premium), GST 18% on brokerage+exchange+SEBI.
   // Returns per-leg and total costs for both entry and exit.
-  function computeStrategyCosts(legs, lotSize = 65, premiums = null) {
-    const BROKERAGE_PER_ORDER = 20;
-    const STT_RATE = 0.0015;        // 0.15% on sell side premium
-    const EXCHANGE_RATE = 0.0003503; // 0.03503%
-    const SEBI_PER_CR = 10;         // ₹10 per crore
-    const STAMP_RATE = 0.00003;     // 0.003% on buy side premium
-    const GST_RATE = 0.18;          // 18% on (brokerage + exchange + SEBI)
+  function computeStrategyCosts(legs, lotSize = CONFIG.LOT_SIZE, premiums = null, options = {}) {
+    const BROKERAGE_PER_ORDER = Number.isFinite(options.brokerage) ? options.brokerage : FEES.brokeragePerOrder;
+    const STT_RATE = FEES.stt;
+    const EXCHANGE_RATE = FEES.exchange;
+    const SEBI_PER_CR = FEES.sebiPerCrore;
+    const STAMP_RATE = FEES.stampDuty;
+    const GST_RATE = FEES.gst;
 
-    const lots = Number(lotSize) || 65;
+    const lots = Number(lotSize) || CONFIG.LOT_SIZE;
     const legCosts = legs.map((leg, i) => {
       const premium = (premiums && premiums[i] !== undefined) ? Number(premiums[i]) : Number(leg.entryPrice || 0);
       const qty = Number(leg.qty) || 1;
@@ -395,9 +426,9 @@
   // Rough SPAN-style margin estimate for NIFTY option selling.
   // For defined-risk spreads: margin ≈ (max loss per lot) × lots + SPAN buffer.
   // For naked sells: margin ≈ (spot × lotSize × margin%) − premium received.
-  function estimateMargin(legs, spot, lotSize = 65) {
-    const lots = Number(lotSize) || 65;
-    const s = Number(spot) || 24000;
+  function estimateMargin(legs, spot, lotSize = CONFIG.LOT_SIZE) {
+    const lots = Number(lotSize) || CONFIG.LOT_SIZE;
+    const s = Number(spot) || CONFIG.FALLBACK_SPOT;
 
     // Separate sells and buys
     const sells = legs.filter(l => l.action === 'SELL');
@@ -418,15 +449,20 @@
     if (sells.length > 0 && buys.length === 0) {
       // Naked selling: worst case = (strike − 0) × lots for puts, or unlimited for calls
       // Use conservative: ATM strike × lotSize × 12% (typical SPAN for NIFTY naked)
-      const atm = Math.round(s / 50) * 50;
+      const atm = Math.round(s / CONFIG.STRIKE_STEP) * CONFIG.STRIKE_STEP;
       const nakedMargin = atm * lots * 0.12; // 12% of notional
       margin = Math.max(0, nakedMargin - netCreditPerLot * lots);
     } else if (sells.length > 0 && buys.length > 0) {
       // Defined risk: compute max loss from payoff
       // Rough estimate: (wing width − net credit) × lots
-      const strikes = [...sells, ...buys].map(l => Number(l.strike)).sort((a, b) => a - b);
-      const wingWidth = strikes.length > 1 ? strikes[strikes.length - 1] - strikes[0] : 500;
-      margin = Math.max(0, (wingWidth - netCreditPerLot) * lots);
+      const st = computePayoffStats({ legs, lotSize: lots, spot: s, years: 7 / 365 });
+      if (st && Number.isFinite(st.maxLoss)) {
+        margin = Math.max(0, -st.maxLoss);            // already in INR incl. qty and lot size
+      } else {
+        // Loss is unbounded (e.g. unhedged short call leg): fall back to the naked-sell heuristic
+        const atm = Math.round(s / CONFIG.STRIKE_STEP) * CONFIG.STRIKE_STEP;
+        margin = Math.max(0, atm * lots * 0.12 - netCreditPerLot * lots);
+      }
     } else {
       // Long-only: premium paid is the max loss
       margin = Math.abs(netCreditPerLot) * lots;
@@ -445,7 +481,7 @@
 
   // Validate a multi-leg strategy for risk, margin, and cost sanity.
   // Returns { valid, warnings, errors, riskScore (0-100) }.
-  function validateStrategy(legs, spot, lotSize = 65) {
+  function validateStrategy(legs, spot, lotSize = CONFIG.LOT_SIZE) {
     const warnings = [];
     const errors = [];
     let riskScore = 100;
@@ -455,7 +491,7 @@
       return { valid: false, warnings, errors, riskScore: 0 };
     }
 
-    const s = Number(spot) || 24000;
+    const s = Number(spot) || CONFIG.FALLBACK_SPOT;
     const sells = legs.filter(l => l.action === 'SELL');
     const buys = legs.filter(l => l.action === 'BUY');
     const nakedSells = sells.filter(l => {
@@ -523,6 +559,9 @@
   }
 
   return {
+    CONFIG,
+    FEES,
+    getLotSize,
     normalCdf,
     normalInv,
     optionModelPrice,

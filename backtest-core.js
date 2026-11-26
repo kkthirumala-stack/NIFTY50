@@ -33,7 +33,7 @@
     return { start: shiftDay(end, -30), end };
   }
 
-  function parseCsv(text, fallbackIv = 0.14) {
+  function parseCsv(text, fallbackIv = math.CONFIG.DEFAULT_IV) {
     const records = [];
     let record = [], value = '', quoted = false;
     const input = String(text).replace(/^\uFEFF/, '');
@@ -79,8 +79,10 @@
       if (!iso || !Number.isFinite(spot) || spot <= 0) continue;
       const expiry = isoDay(row[expiryCol]);
       if (expiry) expiries.add(expiry);
-      const iv = ivCols.map(i => Number((row[i] || '').replace(/%$/, '')) / 100)
-        .find(n => Number.isFinite(n) && n > 0);
+      const iv = ivCols.map(i => {
+        const raw = Number((row[i] || '').replace(/%$/, ''));
+        return Number.isFinite(raw) && raw > 0 ? (raw >= 1 ? raw / 100 : raw) : NaN; // percent or decimal form
+      }).find(n => Number.isFinite(n) && n > 0 && n <= 5);
       const previous = observations.get(iso);
       if (!previous || (!previous.hasIv && iv)) observations.set(iso, { iso, spot, iv: iv || fallbackIv, hasIv: Boolean(iv) });
 
@@ -166,7 +168,7 @@
     return math.optionModelPrice(type, spot, strike, years, vol, rate);
   };
 
-  function scenario({ legs, start, end, startSpot, vol, lotSize, slippage, brokerage = 20, rate = 0.065, drift = 0, sample, series, quotes, repriceEntry = false, stopLossPct = 0, profitTargetPct = 0 }) {
+  function scenario({ legs, start, end, startSpot, vol, lotSize, slippage, brokerage = 20, rate = math.CONFIG.RISK_FREE_RATE, drift = 0, sample, series, quotes, repriceEntry = false, stopLossPct = 0, profitTargetPct = 0, fullCosts = false }) {
     // Work exclusively with ISO dates after accepting the supported input formats.
     // Comparing the original strings makes DD/MM/YYYY inputs compare incorrectly.
     start = isoDay(start);
@@ -201,7 +203,11 @@
     }
     if (dates.length < 2 || dates.at(-1) !== end) throw new Error('Choose at least two weekdays and a weekday expiry date.');
     const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(dates[0])) / DAY / 365, vol, rate, repriceEntry, quotes, dates[0], end);
-    const entryCost = terms.reduce((n, leg) => n + brokerage + slippage * lotSize * leg.qty, 0);
+    const slipCost = (legList) => legList.reduce((n, leg) => n + slippage * lotSize * leg.qty, 0);
+    // fullCosts: brokerage + STT + exchange + SEBI + stamp + GST via the shared FEES table, on entry AND on exit.
+    const entryCost = fullCosts
+      ? math.computeStrategyCosts(terms, lotSize, terms.map(t => t.entryPrice), { brokerage }).totals.total + slipCost(terms)
+      : terms.reduce((n, leg) => n + brokerage + slippage * lotSize * leg.qty, 0);
     const premiumRef = Math.abs(terms.reduce((sum, leg) => sum + leg.entryPrice * leg.qty * lotSize * (leg.action === 'BUY' ? 1 : -1), 0));
     const stopThreshold = premiumRef * (Number(stopLossPct) || 0) / 100;
     const profitThreshold = premiumRef * (Number(profitTargetPct) || 0) / 100;
@@ -211,6 +217,7 @@
       const iso = dates[i];
       let dayVol = vol;
       let isHistorical = false;
+      let spotSource = 'simulated';
       const randSample = typeof sample === 'function' ? sample : () => 0;
       if (series && Array.isArray(series) && series.length) {
         const histObs = spotAtDate(series, iso) || spotOnOrBefore(series, iso);
@@ -218,6 +225,10 @@
           spot = histObs.spot;
           if (histObs.hasIv && histObs.iv > 0) dayVol = histObs.iv;
           isHistorical = true;
+          // Be explicit: only exact dates in the series are observations; the rest are derived.
+          spotSource = series.some(o => o.iso === iso) ? 'observed'
+            : series[0].iso > iso ? 'backfilled'
+            : series[series.length - 1].iso < iso ? 'carried-forward' : 'interpolated';
         } else if (i) {
           const dt = (Date.parse(iso) - Date.parse(dates[i - 1])) / DAY / 365;
           spot *= Math.exp((drift - vol ** 2 / 2) * dt + vol * Math.sqrt(dt) * randSample());
@@ -238,9 +249,16 @@
           delta: g.delta * sign * leg.qty, gamma: g.gamma * units, theta: g.theta * units, vega: g.vega * units };
       });
       const cumGrossPnl = legsData.reduce((n, leg) => n + leg.pnl, 0);
-      const cumNetPnl = cumGrossPnl - entryCost;
+      // Cost of closing everything at this day's marks. Legs expiring worthless need no closing order.
+      let exitCost = 0;
+      if (fullCosts) {
+        const closing = legsData.filter(l => !(dte === 0 && l.currentPrice === 0))
+          .map(l => ({ action: l.action === 'BUY' ? 'SELL' : 'BUY', type: l.type, strike: l.strike, qty: l.qty, entryPrice: l.currentPrice }));
+        exitCost = closing.length ? math.computeStrategyCosts(closing, lotSize, closing.map(l => l.entryPrice), { brokerage }).totals.total + slipCost(closing) : 0;
+      }
+      const cumNetPnl = cumGrossPnl - entryCost - exitCost;
       const row = { day: i + 1, iso, date: iso, spot, startSpot, dayChg: spot - prevSpot, dte, years, vol: dayVol, rate, lotSize,
-        isHistorical,
+        isHistorical, spotSource, exitCost,
         legsData, portVal: legsData.reduce((n, leg) => n + leg.currentPrice * leg.qty * lotSize * (leg.action === 'BUY' ? 1 : -1), 0),
         dayFriction: i ? 0 : entryCost, cumGrossPnl, cumNetPnl,
         dailyGrossPnl: cumGrossPnl - prevGross, dailyNetPnl: cumNetPnl - prevNet,
@@ -272,7 +290,10 @@
 
   function monteCarlo(config, count = 20) {
     if (!Number.isInteger(count) || count < 1) throw new Error('Monte Carlo path count must be a positive whole number.');
-    const results = Array.from({ length: count }, () => scenario(config).rows.at(-1).cumNetPnl);
+    const gaussian = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+    // A loaded historical series would pin every path to the same observed prices, so strip it here.
+    const cfg = { ...config, series: undefined, quotes: undefined, sample: typeof config.sample === 'function' ? config.sample : gaussian };
+    const results = Array.from({ length: count }, () => scenario(cfg).rows.at(-1).cumNetPnl);
     return {
       count,
       wins: results.filter(pnl => pnl > 0).length,

@@ -12,7 +12,7 @@ test('parses observation dates independently of expiry and ignores ambiguous opt
   assert.deepEqual(parsed.expiries, ['2027-01-25']);
   assert.deepEqual(parsed.observations, [
     { iso: '2027-01-05', spot: 24100, iv: 0.16, hasIv: true },
-    { iso: '2027-01-20', spot: 24500, iv: 0.14, hasIv: false }
+    { iso: '2027-01-20', spot: 24500, iv: require('./payoff-math.js').CONFIG.DEFAULT_IV, hasIv: false }
   ]);
   assert.throws(() => parseCsv('Expiry,LTP\n2027-01-25,10'), /observation Date and a NIFTY Spot/);
   assert.throws(() => parseCsv('Date,Spot\n2027-01-05,"24100'), /unclosed quotation/);
