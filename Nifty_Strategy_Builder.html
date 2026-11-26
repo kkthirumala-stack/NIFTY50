@@ -980,7 +980,6 @@
       <button class="theme-toggle" id="themeToggle" type="button" title="Toggle dark mode">Theme</button>
       <button class="nav-btn" id="refreshBtn" type="button">Refresh NSE data</button>
       <button class="nav-btn solid" id="exportBtn" type="button">Export CSV</button>
-      <button class="nav-btn" id="aiAnalyzeBtn" type="button" onclick="analyzeWithGemini()">✨ Analyze with Gemini</button>
     </div>
   </header>
 
@@ -1003,16 +1002,6 @@
        <button class="btn small" id="modeBeginner" type="button" onclick="setUserMode('beginner')">Beginner</button>
        <button class="btn small" id="modeIntermediate" type="button" onclick="setUserMode('intermediate')">Intermediate</button>
         <button class="btn small" id="modeAdvanced" type="button" onclick="setUserMode('advanced')">Advanced</button>
-      </div>
-      <div class="card" style="margin-bottom:12px;">
-        <h2>AI Trade Analysis</h2>
-        <button class="btn primary" id="aiAnalyzeBtn2" type="button" onclick="analyzeWithGemini()" aria-controls="aiOutput" aria-busy="false">✨ Analyze with Gemini</button>
-        <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn small" id="aiCopyBtn" type="button" onclick="copyAiAnalysis()" aria-controls="aiOutput">Copy</button>
-          <button class="btn small" id="aiRetryBtn" type="button" onclick="runAiAnalysisRetry()" aria-controls="aiOutput">Run again</button>
-        </div>
-        <div id="aiStatus" style="font-size:0.78rem; color:var(--muted); margin-top:8px; min-height:1.2em;"></div>
-        <div id="aiOutput" role="status" aria-live="polite" aria-atomic="true" style="display:none; margin-top:10px; background:#0b1120; border:1px solid #334155; border-radius:8px; padding:12px; white-space:pre-wrap; font-size:0.86rem; line-height:1.5; color:var(--text);"></div>
       </div>
 <!-- Executive Summary Dashboard (PRD) -->
       <section class="board exec-hero" aria-label="Executive Summary Dashboard" style="margin-bottom:12px; border:1px solid var(--border-strong); box-shadow:0 8px 24px #0f827122; background:linear-gradient(135deg,#eef8f6 0%,#ffffff 100%);">
@@ -14207,111 +14196,6 @@ window.renderTradeLedger = function() {
         lotSize: Number($('#lotSize').value)
       });
     })();
-
-  let aiInFlight = false;
-  window.aiLastClick = 0;
-  function setAiAnalyzing(on) {
-    ['aiAnalyzeBtn', 'aiAnalyzeBtn2'].forEach((id) => {
-      const btn = document.getElementById(id);
-      if (!btn) return;
-      btn.disabled = on;
-      btn.setAttribute('aria-busy', on ? 'true' : 'false');
-      btn.setAttribute('aria-label', on ? 'Analyzing, please wait' : 'Analyze with Gemini');
-      btn.textContent = on ? 'Analyzing…' : '✨ Analyze with Gemini';
-    });
-    ['aiCopyBtn', 'aiRetryBtn'].forEach((id) => {
-      const b = document.getElementById(id);
-      if (!b) return;
-      b.disabled = on;
-      b.setAttribute('aria-busy', on ? 'true' : 'false');
-    });
-    const status = document.getElementById('aiStatus');
-    if (status) status.textContent = on ? 'Thinking…' : '';
-  }
-
-  async function runAiAnalysis() {
-    if (aiInFlight) return;
-    aiInFlight = true;
-
-    const box = document.getElementById('aiOutput');
-    if (!box) { aiInFlight = false; return; }
-
-    setAiAnalyzing(true);
-    box.style.display = 'block';
-    box.removeAttribute('data-error');
-    box.textContent = 'Querying Gemini via server…';
-
-    try {
-      const spot = state.spot || getSpot() || 0;
-      const legs = state.legs || [];
-      if (!Array.isArray(legs) || !legs.length) {
-        box.textContent = 'Add at least one strategy leg before running the AI analysis.';
-        return;
-      }
-      const stats = typeof getPayoffStats === 'function' ? getPayoffStats() : {};
-      const premium = typeof totalPremium === 'function' ? totalPremium() : 0;
-      const apiBase = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
-      const res = await fetch(`${apiBase}/api/analyze`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spot, legs, maxProfit: stats.maxProfit ?? null, maxLoss: stats.maxLoss ?? null, netPrem: premium, breakevens: stats.breakevens || [], greeks: null })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        const msg = data?.error || `HTTP ${res.status}`;
-        box.textContent = 'Analysis error: ' + msg;
-        box.setAttribute('data-error', 'true');
-        if (/API key/i.test(msg)) box.textContent += ' — set GEMINI_API_KEY on the server.';
-        box.dataset.model = data.model || '';
-        return;
-      }
-      const text = data.analysis || 'No analysis generated.';
-      box.textContent = text;
-      box.dataset.model = data.model || '';
-      box.removeAttribute('data-error');
-      try { pushAiHistory(text); } catch { /* best-effort */ }
-    } catch (err) {
-      let msg = 'Could not reach the server.';
-      if (/API key/i.test(err?.message || '')) msg = 'Server missing GEMINI_API_KEY. Set it before starting Nifty_Option_Chain_Server.js.';
-      else if (err?.message?.includes('401') || err?.message?.includes('403')) msg = 'Invalid Gemini API key.';
-      box.textContent = msg + ' ' + (err?.message || '');
-      box.setAttribute('data-error', 'true');
-    } finally {
-      aiInFlight = false;
-      setAiAnalyzing(false);
-    }
-  }
-
-  const AI_HISTORY_LIMIT = 5;
-  const aiHistory = [];
-  function pushAiHistory(text) {
-    aiHistory.unshift({ text, at: Date.now() });
-    if (aiHistory.length > AI_HISTORY_LIMIT) aiHistory.length = AI_HISTORY_LIMIT;
-    try { sessionStorage.setItem('aiHistory', JSON.stringify(aiHistory)); } catch { /* best-effort */ }
-  }
-
-  window.analyzeWithGemini = async function() {
-    const now = Date.now();
-    if (window.aiLastClick && now - window.aiLastClick < 800) return;
-    window.aiLastClick = now;
-    await runAiAnalysis();
-  };
-
-  window.runAiAnalysisRetry = async function() {
-    const box = document.getElementById('aiOutput');
-    if (box) { box.style.display = 'block'; box.removeAttribute('data-error'); box.textContent = 'Querying Gemini via server…'; }
-    await runAiAnalysis();
-  };
-
-  window.copyAiAnalysis = async function() {
-    const box = document.getElementById('aiOutput');
-    if (!box || !box.textContent) return;
-    try {
-      await navigator.clipboard.writeText(box.textContent);
-      const b = document.getElementById('aiCopyBtn');
-      if (b) { b.textContent = 'Copied!'; b.setAttribute('aria-checked', 'true'); setTimeout(() => { b.textContent = 'Copy'; b.removeAttribute('aria-checked'); }, 1500); }
-    } catch (err) { /* clipboard unavailable */ }
-  };
 
   </script>
 <script>
