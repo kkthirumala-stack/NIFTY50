@@ -145,8 +145,12 @@
     return math.optionModelPrice(type, spot, strike, years, vol, rate);
   };
 
-    function scenario({ legs, start, end, startSpot, vol, lotSize, slippage, brokerage = 20, rate = 0.065, drift = 0, sample, series, repriceEntry = false, stopLossPct = 0, profitTargetPct = 0 }) {
-    if (!isoDay(start) || !isoDay(end) || start >= end) throw new Error('Choose an end date after the start date.');
+  function scenario({ legs, start, end, startSpot, vol, lotSize, slippage, brokerage = 20, rate = 0.065, drift = 0, sample, series, repriceEntry = false, stopLossPct = 0, profitTargetPct = 0 }) {
+    // Work exclusively with ISO dates after accepting the supported input formats.
+    // Comparing the original strings makes DD/MM/YYYY inputs compare incorrectly.
+    start = isoDay(start);
+    end = isoDay(end);
+    if (!start || !end || start >= end) throw new Error('Choose an end date after the start date.');
     const days = (Date.parse(end) - Date.parse(start)) / DAY;
     if (days > 366) throw new Error('Choose a scenario of no more than 366 calendar days.');
 
@@ -163,6 +167,9 @@
     if (![startSpot, vol, lotSize].every(n => Number.isFinite(n) && n > 0) ||
       !Number.isInteger(lotSize) || ![slippage, brokerage].every(n => Number.isFinite(n) && n >= 0)) {
       throw new Error('Enter a positive spot, IV and whole lot size, and nonnegative trading costs.');
+    }
+    if (![stopLossPct, profitTargetPct].every(n => Number.isFinite(Number(n)) && Number(n) >= 0)) {
+      throw new Error('Enter nonnegative stop-loss and profit-target percentages.');
     }
     if (!legs.length) throw new Error('Load a strategy with at least one option leg.');
     const dates = [];
@@ -241,6 +248,7 @@
   }
 
   function monteCarlo(config, count = 20) {
+    if (!Number.isInteger(count) || count < 1) throw new Error('Monte Carlo path count must be a positive whole number.');
     const results = Array.from({ length: count }, () => scenario(config).rows.at(-1).cumNetPnl);
     return {
       count,
