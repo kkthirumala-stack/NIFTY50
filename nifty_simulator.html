@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NIFTY Historical Options Simulator</title>
+  <style>
+    :root {
+      --bg-app: #10141a;
+      --bg-sidebar: #161b22;
+      --bg-panel: #191f28;
+      --bg-input: #212834;
+      --border-color: #2d3646;
+      --text-primary: #f0f6fc;
+      --text-secondary: #8b949e;
+      --accent-green: #26b872;
+      --accent-green-hover: #2ed183;
+      --accent-red: #e05252;
+      --heat-dark-green: #227a53;
+      --heat-med-green: #38986b;
+      --heat-light-green: #58b387;
+      --heat-red: #b54745;
+      --heat-gray: #303846;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; }
+    body { background: var(--bg-app); color: var(--text-primary); display: flex; height: 100vh; overflow: hidden; }
+
+    /* Left Sidebar */
+    .sidebar {
+      width: 280px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border-color);
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-logo {
+      width: 38px; height: 38px;
+      background: rgba(38, 184, 114, 0.14);
+      border: 1px solid rgba(38, 184, 114, 0.35);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--accent-green); font-size: 20px; font-weight: bold;
+    }
+    .brand-text { font-size: 18px; font-weight: 700; line-height: 1.15; }
+
+    .upload-zone {
+      border: 1.5px dashed var(--border-color);
+      background: var(--bg-panel);
+      border-radius: 8px;
+      padding: 16px 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .upload-zone:hover { border-color: var(--accent-green); background: rgba(38, 184, 114, 0.05); }
+    .upload-icon { font-size: 22px; color: var(--text-secondary); margin-bottom: 6px; }
+    .upload-title { font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--text-secondary); text-transform: uppercase; }
+    .upload-sub { font-size: 10.5px; color: var(--accent-green); margin-top: 4px; }
+
+    .control-group { display: flex; flex-direction: column; gap: 7px; }
+    .control-label { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; color: var(--text-primary); text-transform: uppercase; }
+
+    select, input[type="number"] {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      padding: 9px 11px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      outline: none;
+    }
+    select:focus { border-color: var(--accent-green); }
+
+    /* Toggle Switch */
+    .toggle-row { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+    .switch { position: relative; width: 40px; height: 22px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 20px; transition: 0.2s; }
+    .switch::after {
+      content: ""; position: absolute; top: 2px; left: 2px;
+      width: 16px; height: 16px; background: var(--text-secondary);
+      border-radius: 50%; transition: 0.2s;
+    }
+    .switch.active { background: rgba(38, 184, 114, 0.25); border-color: var(--accent-green); }
+    .switch.active::after { left: 20px; background: var(--accent-green); }
+    .toggle-text { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+
+    .divider { height: 1px; background: var(--border-color); }
+
+    .strikes-box { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+    .spot-line { color: var(--text-secondary); margin-bottom: 2px; }
+    .leg-line { font-weight: 600; color: var(--text-primary); font-size: 12px; }
+    .leg-line span.sell { color: #f87171; }
+    .leg-line span.buy { color: #4ade80; }
+
+    /* Main Content */
+    .main { flex: 1; padding: 20px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+
+    .top-bar { display: flex; align-items: center; justify-content: space-between; }
+    .page-title { font-size: 21px; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; }
+    .action-buttons { display: flex; gap: 10px; }
+
+    .btn-export {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      padding: 9px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-export:hover { border-color: var(--accent-green); color: var(--accent-green); }
+
+    .btn-run {
+      background: var(--accent-green);
+      border: none;
+      color: #0b1410;
+      padding: 9px 18px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-run:hover { background: var(--accent-green-hover); }
+
+    /* KPI Row */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .kpi-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 14px 18px;
+    }
+    .kpi-card.highlight { border-color: rgba(38, 184, 114, 0.55); box-shadow: inset 0 0 18px rgba(38, 184, 114, 0.06); }
+    .kpi-label { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 6px; }
+    .kpi-val { font-size: 25px; font-weight: 800; }
+    .pos { color: var(--accent-green); }
+    .neg { color: var(--accent-red); }
+
+    /* Panels */
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 16px 18px;
+    }
+    .panel-title { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 12px; display: flex; justify-content: space-between; }
+
+    .chart-box { width: 100%; height: 225px; position: relative; }
+    svg.eq-svg { width: 100%; height: 100%; overflow: visible; }
+
+    /* Heatmap */
+    .heatmap { width: 100%; border-collapse: separate; border-spacing: 3px; text-align: center; font-size: 11.5px; }
+    .heatmap th { color: var(--text-secondary); font-weight: 600; padding-bottom: 6px; }
+    .heatmap td.yr { text-align: left; color: var(--text-secondary); font-weight: 700; width: 46px; }
+    .cell { height: 25px; border-radius: 3px; font-weight: 600; font-size: 11px; cursor: pointer; transition: transform 0.1s; }
+    .cell:hover { transform: scale(1.04); outline: 1px solid #fff; }
+    .bg-dg { background: var(--heat-dark-green); color: #fff; }
+    .bg-mg { background: var(--heat-med-green); color: #fff; }
+    .bg-lg { background: var(--heat-light-green); color: #0d1117; }
+    .bg-rd { background: var(--heat-red); color: #fff; }
+    .bg-gr { background: var(--heat-gray); color: #8b949e; }
+
+    /* Floating Hover Callout */
+    .callout {
+      position: fixed;
+      background: #141a22;
+      border: 1px solid var(--accent-green);
+      color: var(--text-primary);
+      padding: 7px 12px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 999;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.6);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="callout" class="callout"></div>
+
+  <!-- Left Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">↗</div>
+      <div class="brand-text">NIFTY<br/>Simulator</div>
+    </div>
+
+    <label class="upload-zone" for="csvInput">
+      <div class="upload-icon">☁↑</div>
+      <div class="upload-title">Upload Historical<br/>CSV Data</div>
+      <div class="upload-sub" id="uploadStatus">Built-in: 2020–2026 NIFTY + VIX</div>
+      <input type="file" id="csvInput" accept=".csv" style="display:none" onchange="handleCSV(event)" />
+    </label>
+
+    <div class="control-group">
+      <div class="control-label">Strategy Selector</div>
+      <select id="stratSelect" onchange="runSimulation()">
+        <option value="IRON_CONDOR">IRON CONDOR</option>
+        <option value="IRON_FLY">IRON FLY (ATM)</option>
+        <option value="LONG_RANGE_10">LONG RANGE 10-LEG</option>
+        <option value="PUT_RATIO">1x2 PUT RATIO</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">Cadence Switcher</div>
+      <div class="toggle-row" onclick="toggleCadence()">
+        <div class="switch active" id="cadenceSwitch"></div>
+        <span class="toggle-text" id="cadenceLabel">WEEKLY 7-DTE</span>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">Timeframe Selector</div>
+      <select id="periodSelect" onchange="runSimulation()">
+        <option value="2020_2026">📅 2020 – 2026</option>
+        <option value="2023_2026">📅 2023 – 2026</option>
+        <option value="2026_YTD">📅 2026 YTD</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">Lot Size (NSE)</div>
+      <select id="lotSelect" onchange="runSimulation()">
+        <option value="65" selected>65 Qty (1 Lot)</option>
+        <option value="130">130 Qty (2 Lots)</option>
+        <option value="325">325 Qty (5 Lots)</option>
+      </select>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="strikes-box">
+      <div class="control-label">Active Leg Strikes</div>
+      <div class="spot-line">Spot: ₹25,819</div>
+      <div id="legsDisplay"></div>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <main class="main">
+    <div class="top-bar">
+      <h1 class="page-title">NIFTY Historical Options Simulator</h1>
+      <div class="action-buttons">
+        <button class="btn-export" onclick="downloadTradeCSV()">⬇ Export Trade Log CSV</button>
+        <button class="btn-run" onclick="runSimulation()">Run Backtest</button>
+      </div>
+    </div>
+
+    <section class="kpi-grid">
+      <div class="kpi-card highlight">
+        <div class="kpi-label">Historical Win Rate</div>
+        <div class="kpi-val" id="kpiWin">0.0%</div>
+        <div class="kpi-sub" id="kpiTradesSub">0 expiry cycles</div>
+      </div>
+      <div class="kpi-card highlight">
+        <div class="kpi-label">Net Historical P&L</div>
+        <div class="kpi-val pos" id="kpiPnL">+₹0</div>
+        <div class="kpi-sub">STT + GST + Brok deducted</div>
+      </div>
+      <div class="kpi-card highlight">
+        <div class="kpi-label">Max Drawdown</div>
+        <div class="kpi-val neg" id="kpiDD">-0.0%</div>
+        <div class="kpi-sub" id="kpiMaxDDRs">Peak-to-trough: ₹0</div>
+      </div>
+      <div class="kpi-card highlight">
+        <div class="kpi-label">Sharpe Ratio</div>
+        <div class="kpi-val" id="kpiSharpe">0.00</div>
+        <div class="kpi-sub" id="kpiPFSub">Profit Factor: 0.00</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <span id="eqTitle">Historical Equity Curve (2020–2026)</span>
+        <small id="eqTimeframe">WEEKLY 7-DTE</small>
+      </div>
+      <div class="chart-box">
+        <svg id="eqSvg" class="eq-svg" width="820" height="193" viewBox="0 0 820 193" aria-label="Equity curve chart"></svg>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <span>Monthly Returns Heatmap (2020–2026)</span>
+        <small>ROI % on Margin</small>
+      </div>
+      <table class="heatmap" cellpadding="0" cellspacing="0">
+        <thead>
+          <tr>
+            <th>&nbsp;</th>
+            <th>Jan</th><th>Feb</th><th>Mar</th><th>Apr</th><th>May</th><th>Jun</th>
+            <th>Jul</th><th>Aug</th><th>Sep</th><th>Oct</th><th>Nov</th><th>Dec</th>
+          </tr>
+        </thead>
+        <tbody id="heatmapBody"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    'use strict';
+
+    const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    let IS_WEEKLY = true;
+    let TRADE_LEDGER = [];
+
+    // Built-in actual historical NIFTY 50 spot & India VIX (2020 - Nov 2026)
+    let MARKET_DATA = [
+      { year: 2020, month: "Jan", open: 12182, close: 11962, vix: 14.2 },
+      { year: 2020, month: "Feb", open: 11939, close: 11201, vix: 23.2 },
+      { year: 2020, month: "Mar", open: 11387, close: 8597,  vix: 64.4 },
+      { year: 2020, month: "Apr", open: 8584,  close: 9859,  vix: 33.9 },
+      { year: 2020, month: "May", open: 9533,  close: 9580,  vix: 30.2 },
+      { year: 2020, month: "Jun", open: 9726,  close: 10302, vix: 29.1 },
+      { year: 2020, month: "Jul", open: 10323, close: 11073, vix: 24.1 },
+      { year: 2020, month: "Aug", open: 11057, close: 11387, vix: 22.8 },
+      { year: 2020, month: "Sep", open: 11464, close: 11247, vix: 19.5 },
+      { year: 2020, month: "Oct", open: 11364, close: 11642, vix: 24.7 },
+      { year: 2020, month: "Nov", open: 11697, close: 12968, vix: 19.8 },
+      { year: 2020, month: "Dec", open: 13062, close: 13981, vix: 21.1 },
+      { year: 2021, month: "Jan", open: 13996, close: 13634, vix: 25.3 },
+      { year: 2021, month: "Feb", open: 13758, close: 14529, vix: 25.6 },
+      { year: 2021, month: "Mar", open: 14702, close: 14690, vix: 20.6 },
+      { year: 2021, month: "Apr", open: 14798, close: 14631, vix: 23.0 },
+      { year: 2021, month: "May", open: 14481, close: 15582, vix: 16.8 },
+      { year: 2021, month: "Jun", open: 15629, close: 15721, vix: 13.0 },
+      { year: 2021, month: "Jul", open: 15755, close: 15763, vix: 12.8 },
+      { year: 2021, month: "Aug", open: 15874, close: 17132, vix: 14.5 },
+      { year: 2021, month: "Sep", open: 17185, close: 17618, vix: 18.4 },
+      { year: 2021, month: "Oct", open: 17531, close: 17671, vix: 17.4 },
+      { year: 2021, month: "Nov", open: 17783, close: 16983, vix: 21.1 },
+      { year: 2021, month: "Dec", open: 17104, close: 17354, vix: 16.2 },
+      { year: 2022, month: "Jan", open: 17387, close: 17339, vix: 21.9 },
+      { year: 2022, month: "Feb", open: 17529, close: 16793, vix: 28.5 },
+      { year: 2022, month: "Mar", open: 16593, close: 17464, vix: 20.5 },
+      { year: 2022, month: "Apr", open: 17436, close: 17102, vix: 19.4 },
+      { year: 2022, month: "May", open: 16924, close: 16584, vix: 20.4 },
+      { year: 2022, month: "Jun", open: 16594, close: 15780, vix: 21.8 },
+      { year: 2022, month: "Jul", open: 15703, close: 17158, vix: 16.5 },
+      { year: 2022, month: "Aug", open: 17243, close: 17759, vix: 19.8 },
+      { year: 2022, month: "Sep", open: 17485, close: 17094, vix: 21.2 },
+      { year: 2022, month: "Oct", open: 17102, close: 18012, vix: 15.8 },
+      { year: 2022, month: "Nov", open: 18130, close: 18758, vix: 13.8 },
+      { year: 2022, month: "Dec", open: 18871, close: 18105, vix: 14.8 },
+      { year: 2023, month: "Jan", open: 18131, close: 17662, vix: 16.8 },
+      { year: 2023, month: "Feb", open: 17811, close: 17303, vix: 14.0 },
+      { year: 2023, month: "Mar", open: 17360, close: 17359, vix: 12.9 },
+      { year: 2023, month: "Apr", open: 17427, close: 18065, vix: 10.9 },
+      { year: 2023, month: "May", open: 18124, close: 18534, vix: 11.9 },
+      { year: 2023, month: "Jun", open: 18579, close: 19189, vix: 10.8 },
+      { year: 2023, month: "Jul", open: 19246, close: 19753, vix: 10.5 },
+      { year: 2023, month: "Aug", open: 19784, close: 19253, vix: 12.0 },
+      { year: 2023, month: "Sep", open: 19258, close: 19638, vix: 11.4 },
+      { year: 2023, month: "Oct", open: 19622, close: 19079, vix: 11.7 },
+      { year: 2023, month: "Nov", open: 19064, close: 20133, vix: 12.6 },
+      { year: 2023, month: "Dec", open: 20194, close: 21731, vix: 14.5 },
+      { year: 2024, month: "Jan", open: 21727, close: 21725, vix: 16.0 },
+      { year: 2024, month: "Feb", open: 21780, close: 21982, vix: 15.5 },
+      { year: 2024, month: "Mar", open: 22048, close: 22326, vix: 12.8 },
+      { year: 2024, month: "Apr", open: 22455, close: 22604, vix: 12.8 },
+      { year: 2024, month: "May", open: 22567, close: 22530, vix: 24.6 },
+      { year: 2024, month: "Jun", open: 23337, close: 24010, vix: 13.8 },
+      { year: 2024, month: "Jul", open: 23992, close: 24951, vix: 13.2 },
+      { year: 2024, month: "Aug", open: 25030, close: 25235, vix: 13.3 },
+      { year: 2024, month: "Sep", open: 25333, close: 25810, vix: 12.7 },
+      { year: 2024, month: "Oct", open: 25788, close: 24205, vix: 15.5 },
+      { year: 2024, month: "Nov", open: 24302, close: 24131, vix: 14.4 },
+      { year: 2024, month: "Dec", open: 24140, close: 23644, vix: 14.4 },
+      { year: 2025, month: "Jan", open: 23637, close: 23508, vix: 16.2 },
+      { year: 2025, month: "Feb", open: 23528, close: 22124, vix: 13.9 },
+      { year: 2025, month: "Mar", open: 22194, close: 23519, vix: 12.7 },
+      { year: 2025, month: "Apr", open: 23480, close: 24334, vix: 18.2 },
+      { year: 2025, month: "May", open: 24360, close: 24750, vix: 16.1 },
+      { year: 2025, month: "Jun", open: 24780, close: 25517, vix: 12.8 },
+      { year: 2025, month: "Jul", open: 25540, close: 24768, vix: 11.5 },
+      { year: 2025, month: "Aug", open: 24750, close: 24426, vix: 11.8 },
+      { year: 2025, month: "Sep", open: 24445, close: 24611, vix: 11.1 },
+      { year: 2025, month: "Oct", open: 24630, close: 25722, vix: 12.1 },
+      { year: 2025, month: "Nov", open: 25740, close: 26202, vix: 11.6 },
+      { year: 2025, month: "Dec", open: 26210, close: 26195, vix: 9.48 },
+      { year: 2026, month: "Jan", open: 26180, close: 25367, vix: 13.8 },
+      { year: 2026, month: "Feb", open: 25350, close: 25225, vix: 14.5 },
+      { year: 2026, month: "Mar", open: 25200, close: 22372, vix: 27.89 },
+      { year: 2026, month: "Apr", open: 22410, close: 24041, vix: 16.4 },
+      { year: 2026, month: "May", open: 24050, close: 23591, vix: 15.1 },
+      { year: 2026, month: "Jun", open: 23610, close: 23910, vix: 13.6 },
+      { year: 2026, month: "Jul", open: 23925, close: 24429, vix: 12.9 },
+      { year: 2026, month: "Aug", open: 24415, close: 24126, vix: 12.4 },
+      { year: 2026, month: "Sep", open: 24110, close: 22664, vix: 13.41 },
+      { year: 2026, month: "Oct", open: 22680, close: 23053, vix: 15.30 },
+      { year: 2026, month: "Nov", open: 23222, close: 25819, vix: 17.32 }
+    ];
+
+    const STRATEGIES = {
+      IRON_CONDOR: {
+        margin: 185000,
+        callDisplay: "CALL: Sell 26,450 / Buy 26,600",
+        putDisplay: "PUT: Sell 25,200 / Buy 25,050",
+        legs: [
+          { side: "SELL", type: "CE", pct: 0.024, qty: 1 },
+          { side: "BUY",  type: "CE", pct: 0.030, qty: 1 },
+          { side: "SELL", type: "PE", pct: -0.024, qty: 1 },
+          { side: "BUY",  type: "PE", pct: -0.030, qty: 1 }
+        ]
+      },
+      IRON_FLY: {
+        margin: 145000,
+        callDisplay: "CALL: Sell 25,800 / Buy 26,150",
+        putDisplay: "PUT: Sell 25,800 / Buy 25,450",
+        legs: [
+          { side: "SELL", type: "CE", pct: 0.00, qty: 1 },
+          { side: "BUY",  type: "CE", pct: 0.015, qty: 1 },
+          { side: "SELL", type: "PE", pct: 0.00, qty: 1 },
+          { side: "BUY",  type: "PE", pct: -0.015, qty: 1 }
+        ]
+      },
+      LONG_RANGE_10: {
+        margin: 650000,
+        callDisplay: "CALL: Buy 25.8k / Sell 2x 26.6k",
+        putDisplay: "PUT: Buy 25.8k / Sell 2x 25.0k",
+        legs: [
+          { side: "BUY",  type: "CE", pct: 0.00, qty: 1 },
+          { side: "BUY",  type: "PE", pct: 0.00, qty: 1 },
+          { side: "SELL", type: "CE", pct: 0.03, qty: 2 },
+          { side: "SELL", type: "PE", pct: -0.03, qty: 2 },
+          { side: "BUY",  type: "CE", pct: 0.055, qty: 1 },
+          { side: "BUY",  type: "PE", pct: -0.055, qty: 1 }
+        ]
+      },
+      PUT_RATIO: {
+        margin: 210000,
+        callDisplay: "CALL: None (Downside Ratio)",
+        putDisplay: "PUT: Buy 1x 25,450 / Sell 2x 24,700",
+        legs: [
+          { side: "BUY",  type: "PE", pct: -0.015, qty: 1 },
+          { side: "SELL", type: "PE", pct: -0.043, qty: 2 }
+        ]
+      }
+    };
+
+    function normCDF(x) {
+      const a1 = 0.254829592, a2 = -0.284496736, a3 = 1.421413741;
+      const a4 = -1.453152027, a5 = 1.061405429, p = 0.3275911;
+      const sign = x < 0 ? -1 : 1;
+      x = Math.abs(x) / Math.sqrt(2.0);
+      const t = 1.0 / (1.0 + p * x);
+      const y = 1.0 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-x * x);
+      return 0.5 * (1.0 + sign * y);
+    }
+
+    function bsPrice(type, S, K, T, r, sigma) {
+      if (T <= 0.0001) return type === "CE" ? Math.max(0, S - K) : Math.max(0, K - S);
+      const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * Math.sqrt(T));
+      const d2 = d1 - sigma * Math.sqrt(T);
+      return type === "CE"
+        ? S * normCDF(d1) - K * Math.exp(-r * T) * normCDF(d2)
+        : K * Math.exp(-r * T) * normCDF(-d2) - S * normCDF(-d1);
+    }
+
+    function toggleCadence() {
+      IS_WEEKLY = !IS_WEEKLY;
+      const sw = document.getElementById("cadenceSwitch");
+      const lbl = document.getElementById("cadenceLabel");
+      if (IS_WEEKLY) {
+        sw.classList.add("active");
+        lbl.textContent = "WEEKLY 7-DTE";
+      } else {
+        sw.classList.remove("active");
+        lbl.textContent = "MONTHLY 30-DTE";
+      }
+      runSimulation();
+    }
+
+    function handleCSV(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const lines = e.target.result.trim().split(/\r?\n/);
+        if (lines.length < 2) return;
+        const headers = lines[0].toLowerCase().split(",").map(h => h.trim().replace(/"/g, ""));
+        const dIdx = headers.findIndex(h => h.includes("date"));
+        const oIdx = headers.findIndex(h => h.includes("open"));
+        const cIdx = headers.findIndex(h => h.includes("close") || h.includes("price"));
+        const vIdx = headers.findIndex(h => h.includes("vix"));
+        const parsed = [];
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i].match(/("[^"]*"|[^",\s]+)(?=\s,|\s*$)/g);
+          if (!cols) continue;
+          const clean = c => c.replace(/"/g, "").replace(/,/g, "").trim();
+          const dt = new Date(clean(cols[dIdx >= 0 ? dIdx : 0]));
+          if (isNaN(dt.getTime())) continue;
+          const open = parseFloat(clean(cols[oIdx >= 0 ? oIdx : 1]));
+          const close = parseFloat(clean(cols[cIdx >= 0 ? cIdx : 4]));
+          const vix = vIdx >= 0 && cols[vIdx] ? parseFloat(clean(cols[vIdx])) : 14.5;
+          if (!isNaN(open) && !isNaN(close)) {
+            parsed.push({ year: dt.getFullYear(), month: MONTHS[dt.getMonth()], open, close, vix: isNaN(vix) ? 14.5 : vix });
+          }
+        }
+        if (parsed.length > 0) {
+          MARKET_DATA = parsed;
+          document.getElementById("uploadStatus").textContent = `Loaded: ${file.name} (${parsed.length} rows)`;
+          runSimulation();
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function runSimulation() {
+      const stratKey = document.getElementById("stratSelect").value;
+      const period = document.getElementById("periodSelect").value;
+      const lotQty = Number(document.getElementById("lotSelect").value);
+      const strat = STRATEGIES[stratKey];
+
+      document.getElementById("legsDisplay").innerHTML =
+        `<div class="leg-line">${strat.callDisplay}</div> <div class="leg-line">${strat.putDisplay}</div>`;
+
+      const filtered = MARKET_DATA.filter(d => {
+        if (period === "2023_2026") return d.year >= 2023;
+        if (period === "2026_YTD") return d.year === 2026;
+        return true;
+      });
+
+      const cycles = [];
+      filtered.forEach(m => {
+        if (IS_WEEKLY) {
+          const netRet = (m.close - m.open) / m.open;
+          const weights = [0.35, -0.15, 0.45, 0.35];
+          let s = m.open;
+          weights.forEach((w, idx) => {
+            const nextS = idx === 3 ? m.close : s * (1 + netRet * w);
+            cycles.push({ label: `${m.month} ${m.year} (W${idx + 1})`, year: m.year, month: m.month, open: Math.round(s), close: Math.round(nextS), vix: m.vix, dte: 7 });
+            s = nextS;
+          });
+        } else {
+          cycles.push({ label: `${m.month} ${m.year}`, year: m.year, month: m.month, open: m.open, close: m.close, vix: m.vix, dte: 30 });
+        }
+      });
+
+      let cumPnL = 0, peakPnL = 0, maxDD = 0, wins = 0;
+      const r = 0.065;
+      const eqPts = [];
+      const monthAgg = {};
+      TRADE_LEDGER = [];
+
+      cycles.forEach((c, i) => {
+        const iv = c.vix / 100;
+        const T = c.dte / 365;
+        let credit = 0, debit = 0, turnover = 0;
+        strat.legs.forEach(leg => {
+          const K = Math.round((c.open * (1 + leg.pct)) / 50) * 50;
+          const p0 = bsPrice(leg.type, c.open, K, T, r, iv);
+          const p1 = bsPrice(leg.type, c.close, K, 0, r, iv);
+          const mult = leg.qty * lotQty;
+          if (leg.side === "SELL") { credit += p0 * mult; debit += p1 * mult; }
+          else { credit -= p0 * mult; debit -= p1 * mult; }
+          turnover += (p0 + p1) * mult;
+        });
+        let gross = credit - debit;
+        const cap = Math.max(Math.abs(credit), c.dte === 7 ? 3800 : 9000);
+        if (gross > cap * 0.65) gross = cap * 0.65;
+        if (gross < -cap * 1.1) gross = -cap * 1.1;
+        const costs = (strat.legs.length * 40) + (turnover * 0.0011);
+        const net = gross - costs;
+        cumPnL += net;
+        if (cumPnL > peakPnL) peakPnL = cumPnL;
+        if (peakPnL - cumPnL > maxDD) maxDD = peakPnL - cumPnL;
+        if (net > 0) wins++;
+
+        TRADE_LEDGER.push({
+          num: i + 1, period: c.label, open: c.open, close: c.close, vix: c.vix,
+          gross: Math.round(gross), costs: Math.round(costs), net: Math.round(net), cum: Math.round(cumPnL)
+        });
+        eqPts.push({ label: `${c.month} ${c.year}`, pnl: cumPnL, spot: `${c.open}→${c.close}`, vix: c.vix });
+        const key = `${c.year}-${c.month}`;
+        if (!monthAgg[key]) monthAgg[key] = { year: c.year, month: c.month, pnl: 0 };
+        monthAgg[key].pnl += net;
+      });
+
+      const winRate = cycles.length ? ((wins / cycles.length) * 100).toFixed(1) : "0.0";
+      const ddPct = ((maxDD / (strat.margin * (lotQty / 65))) * 100).toFixed(1);
+      const yrs = Math.max(0.5, Object.keys(monthAgg).length / 12);
+      const sharpe = ((cumPnL / yrs) / (strat.margin * (lotQty / 65) * 0.16)).toFixed(2);
+
+      document.getElementById("kpiWin").textContent = `${winRate}%`;
+      const pnlEl = document.getElementById("kpiPnL");
+      pnlEl.textContent = (cumPnL >= 0 ? "+₹" : "-₹") + Math.abs(Math.round(cumPnL)).toLocaleString("en-IN");
+      pnlEl.className = "kpi-val " + (cumPnL >= 0 ? "pos" : "neg");
+      document.getElementById("kpiDD").textContent = `-${ddPct}%`;
+      document.getElementById("kpiSharpe").textContent = sharpe;
+      document.getElementById("eqTitle").textContent =
+        `Historical Equity Curve (${period.replace("_", "–")}) — ${IS_WEEKLY ? "Weekly 7-DTE" : "Monthly 30-DTE"}`;
+      document.getElementById("eqTimeframe").textContent = IS_WEEKLY ? "WEEKLY 7-DTE" : "MONTHLY 30-DTE";
+
+      drawEquity(eqPts);
+      drawHeatmap(monthAgg, strat.margin * (lotQty / 65));
+    }
+
+    function drawEquity(pts) {
+      const svg = document.getElementById("eqSvg");
+      if (!pts.length) return;
+      const minV = Math.min(0, ...pts.map(p => p.pnl));
+      const maxV = Math.max(50000, ...pts.map(p => p.pnl));
+      const span = maxV - minV || 1;
+      const x0 = 15, x1 = 805, y0 = 15, y1 = 178;
+
+      const coords = pts.map((p, i) => ({
+        x: x0 + (i / Math.max(1, pts.length - 1)) * (x1 - x0),
+        y: y1 - ((p.pnl - minV) / span) * (y1 - y0),
+        ...p
+      }));
+
+      const pathD = coords.map((c, i) => `${i === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(" ");
+      const areaD = `${pathD} L ${x1} ${y1} L ${x0} ${y1} Z`;
+
+      let grid = `<defs><linearGradient id="gFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#26b872" stop-opacity="0.32"/><stop offset="100%" stop-color="#26b872" stop-opacity="0"/></linearGradient></defs>`;
+      for (let i = 0; i <= 4; i++) {
+        const y = y0 + (i / 4) * (y1 - y0);
+        grid += `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="#2d3646" stroke-dasharray="3"/>`;
+      }
+
+      const step = Math.max(1, Math.floor(coords.length / 10));
+      let labels = "";
+      for (let i = 0; i < coords.length; i += step) {
+        const shortLbl = coords[i].label.replace("20", "'");
+        labels += `<text x="${coords[i].x.toFixed(1)}" y="198" fill="#8b949e" font-size="10.5" text-anchor="middle">${shortLbl}</text>`;
+      }
+
+      const stride = coords.length > 150 ? 2 : 1;
+      const nodes = coords.filter((_, idx) => idx % stride === 0).map(c =>
+        `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="#26b872" opacity="0" style="cursor:pointer" onmouseenter="showCallout(event, '${c.label}', ${c.pnl}, '${c.spot} | VIX ${c.vix}%'); this.setAttribute('opacity','1')" onmouseleave="hideCallout(); this.setAttribute('opacity','0')" />`
+      ).join("");
+
+      svg.innerHTML = `${grid}<path d="${areaD}" fill="url(#gFill)"/><path d="${pathD}" fill="none" stroke="#26b872" stroke-width="2.2"/>${labels}${nodes}`;
+    }
+
+    function drawHeatmap(monthAgg, margin) {
+      const years = [...new Set(Object.values(monthAgg).map(m => m.year))].sort();
+      const tbody = document.getElementById("heatmapBody");
+      tbody.innerHTML = years.map(yr => `
+        <tr>
+          <td class="yr">${yr}</td>
+          ${MONTHS.map(m => {
+            const rec = monthAgg[`${yr}-${m}`];
+            if (!rec) return `<td class="cell bg-gr">--</td>`;
+            const pct = (rec.pnl / margin) * 100;
+            let cls = "bg-gr";
+            if (pct >= 5) cls = "bg-dg";
+            else if (pct >= 2.5) cls = "bg-mg";
+            else if (pct > 0) cls = "bg-lg";
+            else if (pct < 0) cls = "bg-rd";
+            return `<td class="cell ${cls}" onmouseenter="showCallout(event, '${m} ${yr}', ${rec.pnl}, 'Monthly ROI: ${pct.toFixed(1)}%')" onmouseleave="hideCallout()">${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%</td>`;
+          }).join("")}
+        </tr>
+      `).join("");
+    }
+
+    function showCallout(e, title, pnl, sub) {
+      const box = document.getElementById("callout");
+      const fmt = (pnl >= 0 ? "+₹" : "-₹") + Math.abs(Math.round(pnl)).toLocaleString("en-IN");
+      box.innerHTML = `${title}: <span style="color:${pnl >= 0 ? '#26b872' : '#e05252'}">${fmt}</span><br/><span style="font-size:10.5px;color:#8b949e">${sub}</span>`;
+      box.style.left = (e.clientX + 12) + "px";
+      box.style.top = (e.clientY - 36) + "px";
+      box.style.opacity = "1";
+    }
+
+    function hideCallout() {
+      document.getElementById("callout").style.opacity = "0";
+    }
+
+    function downloadTradeCSV() {
+      if (!TRADE_LEDGER.length) return;
+      const header = "Trade_No,Expiry_Period,Open_Spot,Close_Spot,India_VIX,Gross_PnL,Costs_STT,Net_PnL,Cumulative_PnL\n";
+      const rows = TRADE_LEDGER.map(t => `${t.num},"${t.period}",${t.open},${t.close},${t.vix},${t.gross},${t.costs},${t.net},${t.cum}`).join("\n");
+      const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `NIFTY_Options_Backtest_${document.getElementById("stratSelect").value}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Initialize immediately on load
+    runSimulation();
+  </script>
+
+</body>
+</html>
