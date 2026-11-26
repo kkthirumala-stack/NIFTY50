@@ -6626,15 +6626,24 @@
       // ── Update P&L summary cards from a template ──
       window.updateSummaryCards = function (t) {
         if (!t) { document.getElementById('summaryMaxProfit').textContent = '+₹0'; document.getElementById('summaryMaxLoss').textContent = '-₹0'; document.getElementById('summaryRR').textContent = '—'; document.getElementById('summaryBE').textContent = '—'; document.getElementById('summaryMargin').textContent = '₹0'; return; }
-        const mp = t.maxProfit || 0;
-        const ml = t.maxLoss || 0;
-        const rr = mp > 0 && ml < 0 ? (mp / Math.abs(ml)).toFixed(1) : '—';
-        const be = t.breakevenLow !== undefined ? [t.breakevenLow, t.breakevenHigh] : null;
-        document.getElementById('summaryMaxProfit').textContent = '₹' + Math.round(mp).toLocaleString('en-IN');
-        document.getElementById('summaryMaxLoss').textContent = '₹' + Math.abs(Math.round(ml)).toLocaleString('en-IN');
+        const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
+        const lotSize = PayoffMath.getLotSize();
+        const years = 30 / 365;
+        const vol = (t.iv || 14.5) / 100;
+        let stats = null;
+        if ((t.maxProfit === undefined || t.maxProfit === null) || (t.maxLoss === undefined || t.maxLoss === null)) {
+          stats = PayoffMath.computePayoffStats({ legs: t.legs, lotSize, spot, years, vol });
+        }
+        const mp = t.maxProfit != null ? t.maxProfit : (stats ? stats.maxProfit : null);
+        const ml = t.maxLoss != null ? t.maxLoss : (stats ? stats.maxLoss : null);
+        const rr = Number.isFinite(mp) && Number.isFinite(ml) && mp > 0 && ml < 0 ? (mp / Math.abs(ml)).toFixed(1) : '—';
+        const bes = stats ? stats.breakevens : null;
+        const be = (t.breakevenLow != null && t.breakevenHigh != null) ? [t.breakevenLow, t.breakevenHigh] : (bes && bes.length ? bes : null);
+        document.getElementById('summaryMaxProfit').textContent = mp != null ? '₹' + Math.round(mp).toLocaleString('en-IN') : '—';
+        document.getElementById('summaryMaxLoss').textContent = ml != null ? '₹' + Math.abs(Math.round(ml)).toLocaleString('en-IN') : '—';
         document.getElementById('summaryRR').textContent = rr;
         document.getElementById('summaryBE').textContent = be ? '₹' + be.map(v => Math.round(v).toLocaleString('en-IN')).join(' / ') : '—';
-        document.getElementById('summaryMargin').textContent = '₹' + (t.margin || 0).toLocaleString('en-IN');
+        document.getElementById('summaryMargin').textContent = '₹' + ((t.margin !== undefined ? t.margin : 0) || 0).toLocaleString('en-IN');
       };
 
       // ── Hook: on category change also update summary ──
@@ -15205,13 +15214,15 @@ window.renderTradeLedger = function() {
     setScenarioStatus('Scenario cleared.');
   };
 
-  document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function() {
     const tabBacktestBtn = document.getElementById('tabBacktest');
     if (tabBacktestBtn) {
       tabBacktestBtn.addEventListener('click', syncStrategyFromBuilder);
     }
-    // ── Initialize ready-made strategies grid and summary cards ──
+    // â”€â”€ Initialize ready-made strategies grid and summary cards â”€â”€
     if (window.renderReadyStrategies) renderReadyStrategies();
+    // Initialize top-spot with whatever spot is currently available
+    updateMarketHeader();
   });
 
 })();
