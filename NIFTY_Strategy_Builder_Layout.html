@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NIFTY Strategy Builder</title>
+<style>
+:root{
+  --bg:#f5f7fa;
+  --panel:#ffffff;
+  --border:#e1e4e8;
+  --text:#17222e;
+  --muted:#6b7a8d;
+  --accent:#007a3d;
+  --accent-hover:#006631;
+  --accent-soft:#eaf6ee;
+  --red:#d93025;
+  --red-soft:#fdecec;
+  --blue:#1a73e8;
+  --gray:#8993a0;
+  --green:#0f9d58;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif; }
+body{ background:var(--bg); color:var(--text); height:100vh; display:flex; flex-direction:column; }
+
+/* Top bar */
+.topbar{ background:var(--panel); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 16px; height:48px; }
+.topbar-left{ display:flex; align-items:center; gap:14px; }
+.search{ display:flex; align-items:center; gap:8px; border:1px solid var(--border); background:#fff; border-radius:20px; padding:4px 12px; color:var(--muted); font-size:13px; }
+.search input{ border:none; outline:none; background:transparent; color:var(--text); font-size:13px; width:150px; }
+.symbol-chip{ border:1px solid var(--border); border-radius:6px; padding:4px 10px; background:#fff; font-size:13px; font-weight:600; }
+.symbol-chip .sym{ color:var(--accent); font-weight:700; }
+.symbol-chip .chg{ color:var(--green); font-size:12px; margin-left:6px; }
+.topbar-actions{ display:flex; align-items:center; gap:12px; }
+.icon-btn{ background:#f1f3f5; border:1px solid var(--border); border-radius:8px; width:36px; height:36px; display:grid; place-items:center; cursor:pointer; color:var(--muted); font-size:14px; }
+.icon-btn:hover{ background:#e7e9ec; }
+.settings{ background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:6px 12px; font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:6px; }
+.settings:hover{ border-color:var(--accent); }
+
+/* Main grid */
+.main{ display:flex; flex:1; overflow:hidden; }
+.left{ width:430px; border-right:1px solid var(--border); background:var(--panel); overflow-y:auto; display:flex; flex-direction:column; }
+.right{ flex:1; background:var(--bg); display:flex; flex-direction:column; overflow:hidden; }
+
+/* Left panel */
+.section{ padding:14px 16px; border-bottom:1px solid var(--border); }
+.section:last-child{ border-bottom:none; }
+.section-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+.section-title{ font-size:12px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--muted); }
+.btn-sm{ background:#fff; border:1px solid var(--border); border-radius:6px; padding:4px 10px; font-size:12px; cursor:pointer; color:var(--text); display:flex; align-items:center; gap:6px; }
+.btn-sm:hover{ border-color:var(--accent); color:var(--accent); }
+.btn-sm.blue{ background:var(--accent); color:#fff; border-color:var(--accent); }
+.btn-sm.blue:hover{ background:var(--accent-hover); }
+
+.leg-table{ width:100%; border-collapse:collapse; font-size:13px; }
+.leg-table th{ text-align:left; font-size:11px; font-weight:600; color:var(--muted); text-transform:uppercase; padding:6px 4px; border-bottom:1px solid var(--border); }
+.leg-table td{ padding:7px 4px; border-bottom:1px solid #f0f2f5; vertical-align:middle; }
+.leg-row{ background:#fff; }
+.leg-check{ width:20px; }
+.leg-input{ width:100%; border:1px solid var(--border); border-radius:5px; padding:4px 8px; font-size:12px; background:#fff; color:var(--text); }
+.leg-input:focus{ border-color:var(--blue); outline:none; }
+.leg-act{ color:var(--blue); cursor:pointer; font-size:11px; }
+.leg-act:hover{ text-decoration:underline; }
+
+.leg-controls{ display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+.shift-row{ display:flex; align-items:center; gap:6px; margin-top:10px; font-size:12px; color:var(--muted); }
+.shift-btn{ width:24px; height:24px; border:1px solid var(--border); border-radius:4px; background:#fff; cursor:pointer; display:grid; place-items:center; font-size:13px; }
+.shift-btn:hover{ border-color:var(--accent); }
+.mult-row{ margin-top:10px; display:flex; align-items:center; gap:8px; }
+.mult-row label{ font-size:12px; color:var(--muted); }
+.mult-select{ border:1px solid var(--border); border-radius:5px; padding:4px 8px; font-size:12px; background:#fff; color:var(--text); width:70px; }
+
+.leg-actions{ display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
+.btn-add-edit{ background:#fff; border:1px solid var(--accent); border-radius:6px; padding:8px 16px; color:var(--accent); font-weight:700; font-size:13px; cursor:pointer; }
+.btn-add-edit:hover{ background:var(--accent-soft); }
+.btn-draft{ background:#fff; border:1px solid var(--border); border-radius:6px; padding:8px 16px; color:var(--muted); font-weight:600; font-size:13px; cursor:pointer; }
+.btn-draft:hover{ background:#f1f3f5; }
+.btn-trade-all{ background:var(--blue); border:none; border-radius:6px; padding:10px 20px; color:#fff; font-weight:700; font-size:13px; cursor:pointer; flex:1; min-width:140px; }
+.btn-trade-all:hover{ background:#1557b0; }
+.manual{ margin-top:10px; display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); cursor:pointer; }
+.manual input{ width:14px; height:14px; accent-color:var(--accent); }
+.manual:hover{ color:var(--accent); }
+
+/* Bottom ready-made */
+.ready-made{ border-top:1px solid var(--border); padding:12px 16px; background:var(--panel); }
+.ready-tabs{ display:flex; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+.ready-tab{ background:transparent; border:1px solid var(--border); border-radius:20px; padding:4px 14px; font-size:12px; font-weight:600; color:var(--muted); cursor:pointer; }
+.ready-tab.active{ border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
+.ready-sub{ font-size:12px; color:var(--muted); margin-bottom:8px; display:flex; align-items:center; gap:6px; }
+.ready-sub a{ color:var(--blue); text-decoration:none; font-weight:600; font-size:12px; }
+.ready-sub a:hover{ text-decoration:underline; }
+.strategy-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.strategy-card{ border:1px solid var(--border); border-radius:8px; background:#fff; padding:10px; cursor:pointer; transition:transform .1s,border-color .15s; }
+.strategy-card:hover{ border-color:var(--accent); transform:translateY(-1px); }
+.strategy-mini{ width:100%; height:52px; border:1px solid #e7e9ec; border-radius:6px; background:#f7f9fb; position:relative; margin-bottom:8px; overflow:hidden; }
+.strategy-line{ position:absolute; left:6px; top:50%; height:2px; background:linear-gradient(90deg,#6b7a8d 0%,#0f9d58 40%,#0f9d58 100%); width:78%; transform:translateY(-50%); border-radius:2px; }
+.strategy-dot{ position:absolute; width:7px; height:7px; background:#0f9d58; border-radius:50%; top:50%; left:84%; transform:translate(-50%,-50%); box-shadow:0 0 0 2px rgba(15,157,88,0.15); }
+.strategy-name{ font-weight:700; font-size:12px; margin-bottom:4px; color:var(--text); }
+.strategy-tag{ font-size:10px; padding:2px 6px; border-radius:10px; display:inline-block; font-weight:700; }
+.strategy-tag.bullish{ background:#eaf6ee; color:var(--accent); }
+.strategy-tag.bearish{ background:var(--red-soft); color:var(--red); }
+.strategy-tag.neutral{ background:#eef1f6; color:var(--muted); }
+
+/* Right panel */
+.right-header{ background:var(--panel); border-bottom:1px solid var(--border); padding:10px 16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.pnl-grid{ display:flex; gap:10px; flex-wrap:wrap; }
+.pnl-card{ border:1px solid var(--border); border-radius:8px; background:#fff; padding:10px 12px; min-width:150px; }
+.pnl-title{ font-size:11px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px; }
+.pnl-val{ font-size:15px; font-weight:800; color:var(--text); }
+.pnl-val.pos{ color:var(--green); }
+.pnl-val.neg{ color:var(--red); }
+.pnl-sub{ font-size:11px; color:var(--muted); margin-top:2px; display:flex; align-items:center; gap:4px; }
+
+.graph-tabs{ display:flex; border-bottom:1px solid var(--border); background:#fff; }
+.graph-tab{ background:none; border:none; border-bottom:2px solid transparent; padding:8px 16px; font-size:12px; font-weight:700; color:var(--muted); cursor:pointer; }
+.graph-tab.active{ color:var(--accent); border-bottom-color:var(--accent); }
+.graph-tab:hover{ color:var(--accent); }
+.graph-actions{ margin-left:auto; display:flex; align-items:center; gap:8px; }
+.sd-fixed{ border:1px solid var(--border); border-radius:5px; padding:2px 8px; font-size:11px; color:var(--muted); background:#fff; cursor:pointer; }
+.sd-fixed:hover{ border-color:var(--accent); color:var(--accent); }
+.open-interest{ border:1px solid var(--border); border-radius:5px; padding:4px 10px; font-size:11px; color:var(--muted); background:#fff; cursor:pointer; }
+.open-interest:hover{ border-color:var(--accent); color:var(--accent); }
+
+.graph-wrap{ flex:1; background:#fff; position:relative; overflow:hidden; display:flex; flex-direction:column; }
+.graph-legend{ padding:8px 16px; border-bottom:1px solid #f0f2f5; font-size:12px; color:var(--muted); display:flex; gap:20px; align-items:center; }
+.legend-item{ display:flex; align-items:center; gap:6px; font-size:11.5px; }
+.legend-dot{ width:10px; height:10px; border-radius:50%; }
+.legend-dot.green{ background:var(--green); }
+.legend-dot.red{ background:var(--red); }
+.legend-dot.blue{ background:var(--blue); }
+
+.graph-area{ flex:1; position:relative; padding:16px; overflow:hidden; }
+.graph-svg{ width:100%; height:100%; display:block; }
+.current-price{ position:absolute; top:14px; left:50%; transform:translateX(-50%); background:#fff; border:1px solid var(--border); border-radius:5px; padding:2px 10px; font-size:11.5px; color:var(--text); font-weight:600; z-index:5; white-space:nowrap; }
+.projected{ position:absolute; bottom:14px; left:40%; background:var(--green); color:#fff; border-radius:5px; padding:4px 10px; font-size:12px; font-weight:700; z-index:5; white-space:nowrap; }
+.zoom-out{ position:absolute; top:14px; right:14px; border:1px solid var(--border); border-radius:6px; padding:6px 10px; font-size:11px; background:#fff; cursor:pointer; color:var(--text); z-index:10; }
+.zoom-out:hover{ background:#f1f3f5; }
+
+.axis-labels{ position:absolute; bottom:0; left:0; right:0; height:24px; display:flex; justify-content:space-between; padding:0 16px; font-size:10.5px; color:var(--muted); pointer-events:none; }
+.axis-y{ position:absolute; top:0; bottom:24px; left:0; width:40px; display:flex; flex-direction:column; justify-content:space-between; padding:4px 4px 4px 2px; font-size:10.5px; color:var(--muted); pointer-events:none; text-align:right; }
+
+@media (max-width: 900px){
+  .main{ flex-direction:column; }
+  .left{ width:100%; border-right:none; border-bottom:1px solid var(--border); max-height:48vh; }
+  .right{ height:52vh; }
+  .strategy-grid{ grid-template-columns:repeat(2,1fr); }
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="search"><span>🔍</span><input placeholder="Search scrips, strategies..." /></div>
+    <div class="symbol-chip"><span class="sym">NIFTY</span> 25884.50 <span class="chg">+0.25%</span></div>
+  </div>
+  <div class="topbar-actions">
+    <div class="icon-btn" title="Chart">📈</div>
+    <div class="icon-btn" title="Info">ℹ️</div>
+    <div class="settings">⚙ Settings</div>
+  </div>
+</div>
+
+<div class="main">
+  <div class="left">
+    <div class="section">
+      <div class="section-head"><div class="section-title">New Strategy</div><div class="btn-sm" onclick="clearTrades()">Clear New Trades</div></div>
+      <table class="leg-table">
+        <thead>
+          <tr>
+            <th style="width:26px"></th>
+            <th style="width:72px">B/S</th>
+            <th style="width:78px">Expiry</th>
+            <th style="width:92px">Strike</th>
+            <th style="width:56px">Type</th>
+            <th style="width:52px">Lots</th>
+            <th style="width:82px">Price</th>
+            <th style="width:34px"></th>
+          </tr>
+        </thead>
+        <tbody id="legBody">
+          <tr class="leg-row">
+            <td class="leg-check"><input type="checkbox" checked /></td>
+            <td><select class="leg-input"><option>B</option><option>S</option></select></td>
+            <td><select class="leg-input"><option>01 Dec</option><option>08 Dec</option><option>15 Dec</option></select></td>
+            <td><input class="leg-input" value="25900" /></td>
+            <td><select class="leg-input"><option>CE</option><option>PE</option></select></td>
+            <td><select class="leg-input"><option>1</option><option>2</option><option>5</option></select></td>
+            <td><input class="leg-input" value="195.85" /></td>
+            <td><div class="leg-act" onclick="removeRow(this)">🗑</div></td>
+          </tr>
+          <tr class="leg-row">
+            <td class="leg-check"><input type="checkbox" checked /></td>
+            <td><select class="leg-input"><option>B</option><option>S</option></select></td>
+            <td><select class="leg-input"><option>01 Dec</option><option>08 Dec</option><option>15 Dec</option></select></td>
+            <td><input class="leg-input" value="26100" /></td>
+            <td><select class="leg-input"><option>CE</option><option>PE</option></select></td>
+            <td><select class="leg-input"><option>1</option><option>2</option><option>5</option></select></td>
+            <td><input class="leg-input" value="105.8" /></td>
+            <td><div class="leg-act" onclick="removeRow(this)">🗑</div></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="leg-controls">
+        <button class="btn-sm" onclick="addRow()">+ Add Leg</button>
+      </div>
+
+      <div class="shift-row">
+        <button class="shift-btn" onclick="shiftStrikes(-1)">−</button>
+        <span style="font-weight:600">Shift</span>
+        <button class="shift-btn" onclick="shiftStrikes(1)">+</button>
+      </div>
+
+      <div class="mult-row">
+        <label>Multiplier</label>
+        <select class="mult-select"><option>1</option><option>2</option><option>5</option></select>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; margin-top:14px; font-size:12px; color:var(--muted);">
+        <div>Price <b>₹90.05</b></div>
+        <div>Premium Pay ₹5,853</div>
+      </div>
+
+      <div class="leg-actions">
+        <button class="btn-add-edit" onclick="addRow()">Add/Edit</button>
+        <button class="btn-draft" onclick="addToDrafts()">Add to Drafts</button>
+        <button class="btn-trade-all" onclick="tradeAll()">Trade All</button>
+      </div>
+
+      <div class="manual"><input type="checkbox" id="manualPl" /><label for="manualPl">Manual P/L</label> <a href="#" style="font-size:11px;color:var(--blue);margin-left:6px;">Add Manual P/L</a></div>
+    </div>
+
+    <div class="ready-made">
+      <div class="ready-tabs">
+        <div class="ready-tab active" onclick="setTab(this,'Bullish')">Bullish</div>
+        <div class="ready-tab" onclick="setTab(this,'Bearish')">Bearish</div>
+        <div class="ready-tab" onclick="setTab(this,'Neutral')">Neutral</div>
+        <div class="ready-tab" onclick="setTab(this,'Others')">Others</div>
+      </div>
+      <div class="ready-sub">Please click on a ready-made strategy to load it <a href="#">Learn Options Strategies</a></div>
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:12px; color:var(--muted);"><span>Expiry</span> <select class="leg-input" style="width:90px"><option>01 Dec</option></select></div>
+      <div class="strategy-grid" id="strategyGrid"></div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="right-header">
+      <div class="pnl-grid">
+        <div class="pnl-card"><div class="pnl-title">Max Profit</div><div class="pnl-val pos">+₹7,147</div></div>
+        <div class="pnl-card"><div class="pnl-title">Max Loss</div><div class="pnl-val neg">-₹5,853</div></div>
+        <div class="pnl-card"><div class="pnl-title">Reward / Risk <span style="font-weight:400;font-size:11px;color:var(--muted);margin-left:4px;">1/x</span></div><div class="pnl-val">1.2</div></div>
+        <div class="pnl-card"><div class="pnl-title">POP</div><div class="pnl-val">45%</div></div>
+        <div class="pnl-card"><div class="pnl-title">Time Value</div><div class="pnl-val">3,465</div></div>
+        <div class="pnl-card"><div class="pnl-title">Intrinsic Value</div><div class="pnl-val">2,389</div></div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; margin-left:auto;">
+        <label style="font-size:11px;color:var(--muted);font-weight:600">Breakeven</label>
+        <div class="btn-sm" style="padding:4px 10px">Target</div>
+        <div class="btn-sm" style="padding:4px 10px">Expiry</div>
+        <div class="icon-btn" title="Info" style="font-size:12px">ℹ️</div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-left:8px">25990 (+0.4%)</div>
+    </div>
+
+    <div class="graph-tabs">
+      <button class="graph-tab active" onclick="setGraphTab(this)">Payoff Graph</button>
+      <button class="graph-tab" onclick="setGraphTab(this)">P&L Table</button>
+      <button class="graph-tab" onclick="setGraphTab(this)">Greeks</button>
+      <button class="graph-tab" onclick="setGraphTab(this)">Strategy Chart</button>
+    </div>
+
+    <div class="graph-wrap">
+      <div class="graph-legend">
+        <div class="legend-item"><div class="legend-dot green"></div><span>OI data at 25900</span></div>
+        <div class="legend-item"><div class="legend-dot red"></div><span>Call OI 78.33L</span></div>
+        <div class="legend-item"><div class="legend-dot green"></div><span>Put OI 62.84L</span></div>
+        <div style="height:10px;width:1px;background:var(--border);"></div>
+        <div class="legend-item"><div class="legend-dot red" style="background:transparent;border:2px solid var(--red);border-radius:0;"></div><span>On Expiry</span></div>
+        <div class="legend-item"><div class="legend-dot blue" style="background:transparent;border:2px solid var(--blue);border-radius:0;"></div><span>On Target Date</span></div>
+      </div>
+
+      <div class="graph-area">
+        <div class="current-price">Current price: 25884.50</div>
+        <div class="projected">Projected profit: ₹13</div>
+        <div class="axis-y" id="axisY"></div>
+        <div class="axis-labels" id="axisX"></div>
+        <svg class="graph-svg" id="payoffSvg" viewBox="0 0 1000 360" preserveAspectRatio="none"></svg>
+        <div class="zoom-out" onclick="zoomOut()">🔍 Zoom Out</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const legBody = document.getElementById("legBody");
+const strategyGrid = document.getElementById("strategyGrid");
+
+function addRow(){
+  const tr = document.createElement("tr");
+  tr.className = "leg-row";
+  tr.innerHTML = `
+    <td class="leg-check"><input type="checkbox" /></td>
+    <td><select class="leg-input"><option>B</option><option>S</option></select></td>
+    <td><select class="leg-input"><option>01 Dec</option><option>08 Dec</option><option>15 Dec</option></select></td>
+    <td><input class="leg-input" value="25900" /></td>
+    <td><select class="leg-input"><option>CE</option><option>PE</option></select></td>
+    <td><select class="leg-input"><option>1</option><option>2</option><option>5</option></select></td>
+    <td><input class="leg-input" value="100" /></td>
+    <td><div class="leg-act" onclick="removeRow(this)">🗑</div></td>
+  `;
+  legBody.appendChild(tr);
+}
+function removeRow(btn){
+  if(legBody.children.length <= 1) return;
+  btn.closest("tr").remove();
+}
+function clearTrades(){ legBody.innerHTML = ""; }
+function shiftStrikes(dir){
+  document.querySelectorAll("#legBody input").forEach(inp=>{
+    if(inp.closest("td").previousElementSibling && inp.closest("td").previousElementSibling.querySelector("select").previousElementSibling){
+      // strike input is the 4th cell (index 3)
+    }
+  });
+  // simpler: strike input = cells[3]
+  document.querySelectorAll("#legBody tr").forEach(tr=>{
+    const cells = tr.querySelectorAll("td");
+    const strike = cells[3].querySelector("input");
+    if(strike) strike.value = Number(strike.value || 0) + (dir * 50);
+  });
+}
+function addToDrafts(){ alert("Added to Drafts"); }
+function tradeAll(){ alert("Placing all trades"); }
+
+const strategies = [
+  { name:"Buy Call", tag:"bullish", tagLabel:"Bullish", path:"M 60 280 L 260 280 L 460 60" },
+  { name:"Sell Put", tag:"bullish", tagLabel:"Bullish", path:"M 60 60 L 260 60 L 460 280" },
+  { name:"Bull Call Spread", tag:"bullish", tagLabel:"Bullish", path:"M 60 280 L 220 280 L 300 140 L 460 140" },
+  { name:"Bull Put Spread", tag:"bullish", tagLabel:"Bullish", path:"M 60 140 L 220 140 L 300 280 L 460 280" },
+  { name:"Buy Put", tag:"bearish", tagLabel:"Bearish", path:"M 60 60 L 260 60 L 460 280" },
+  { name:"Sell Call", tag:"bearish", tagLabel:"Bearish", path:"M 60 280 L 260 280 L 460 60" },
+  { name:"Bear Call Spread", tag:"bearish", tagLabel:"Bearish", path:"M 60 140 L 220 140 L 300 280 L 460 280" },
+  { name:"Bear Put Spread", tag:"bearish", tagLabel:"Bearish", path:"M 60 280 L 220 280 L 300 140 L 460 140" },
+  { name:"Long Straddle", tag:"neutral", tagLabel:"Neutral", path:"M 60 280 L 260 60 L 460 280" },
+  { name:"Short Straddle", tag:"neutral", tagLabel:"Neutral", path:"M 60 60 L 260 280 L 460 60" },
+  { name:"Iron Condor", tag:"neutral", tagLabel:"Neutral", path:"M 60 220 L 180 220 L 260 60 L 340 60 L 420 220 L 460 220" },
+  { name:"Iron Butterfly", tag:"neutral", tagLabel:"Neutral", path:"M 60 280 L 220 280 L 260 60 L 300 280 L 460 280" },
+  { name:"Long Strangle", tag:"others", tagLabel:"Others", path:"M 60 240 L 160 240 L 260 60 L 360 60 L 460 240" },
+  { name:"Short Strangle", tag:"others", tagLabel:"Others", path:"M 60 60 L 160 60 L 260 240 L 360 240 L 460 60" },
+  { name:"Ratio Spread", tag:"others", tagLabel:"Others", path:"M 60 280 L 200 280 L 260 120 L 460 120" },
+  { name:"Calendar Spread", tag:"others", tagLabel:"Others", path:"M 60 180 L 260 60 L 460 180" }
+];
+
+function setTab(el, tag){
+  document.querySelectorAll(".ready-tab").forEach(t=>{ t.classList.remove("active"); });
+  el.classList.add("active");
+  renderStrategies(tag);
+}
+function renderStrategies(tag){
+  const active = document.querySelector(".ready-tab.active").textContent.trim();
+  const list = tag ? strategies.filter(s=>s.tagLabel===tag) : strategies.filter(s=>s.tagLabel===active);
+  strategyGrid.innerHTML = list.map(s=>
+    `<div class="strategy-card" onclick="loadStrategy('${s.name}')">
+      <div class="strategy-mini"><svg width="100%" height="100%"><path d="${s.path}" fill="none" stroke="#0f9d58" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="strategy-name">${s.name}</div>
+      <div class="strategy-tag ${s.tag}">${s.tagLabel}</div>
+    </div>`
+  ).join("");
+}
+function loadStrategy(name){ alert("Loaded: " + name); }
+
+renderStrategies();
+
+/* Payoff graph */
+function setGraphTab(el){
+  document.querySelectorAll(".graph-tab").forEach(t=>t.classList.remove("active"));
+  el.classList.add("active");
+}
+function drawPayoff(){
+  const svg = document.getElementById("payoffSvg");
+  const width = 1000, height = 360;
+  const yZero = 260;
+  const spots = [25400,25500,25600,25700,25800,25884,25900,26000,26100,26200,26300,26400,26500];
+  const minY = 40, maxY = yZero;
+  const xStep = (width - 120) / (spots.length - 1);
+  const toX = (i) => 60 + i * xStep;
+  const toY = (v) => yZero - (v / 7000) * (yZero - minY);
+  let d = "";
+  spots.forEach((s,i)=>{
+    let pnl = 0;
+    // rough synthetic payoff: bull call spread 25900C/26100C
+    pnl += Math.max(0, s - 25900) * 65 - 195.85 * 65;
+    pnl -= (Math.max(0, s - 26100) * 65 - 105.8 * 65);
+    const y = toY(pnl);
+    d += (i===0 ? "M" : "L") + toX(i) + " " + y + " ";
+  });
+  // expiry line (red, angular)
+  let dex = "";
+  spots.forEach((s,i)=>{
+    let pnl = Math.max(0, s - 25900) * 65 - Math.max(0, s - 26100) * 65 - (195.85-105.8)*65;
+    const y = toY(pnl);
+    dex += (i===0 ? "M" : "L") + toX(i) + " " + y + " ";
+  });
+  svg.innerHTML = `
+    <line x1="60" y1="${yZero}" x2="${width-40}" y2="${yZero}" stroke="#e1e4e8" stroke-dasharray="4" />
+    <path d="${d}" fill="none" stroke="#0f9d58" stroke-width="2.5" stroke-linejoin="round" />
+    <path d="${dex}" fill="none" stroke="#d93025" stroke-width="2" stroke-linejoin="round" />
+    ${spots.map((s,i)=>`<circle cx="${toX(i)}" cy="${toY(Math.max(0, s - 25900) * 65 - Math.max(0, s - 26100) * 65 - (195.85-105.8)*65)}" r="3" fill="#d93025" opacity="0" />`).join("")}
+  `;
+  const labels = ["25,400","25,500","25,600","25,700","25,800","Spot","25,900","26,000","26,100","26,200","26,300","26,400","26,500"];
+  document.getElementById("axisX").innerHTML = labels.map((l,i)=>`<span style="position:absolute;left:${toX(i)}px;transform:translateX(-50%);">${l}</span>`).join("");
+  document.getElementById("axisY").innerHTML = ["+6,000","+4,000","+2,000","0","-2,000","-4,000","-6,000"].map((l,idx)=>`<div style="margin-bottom:${(height-80)/6}px">${l}</div>`).join("");
+}
+drawPayoff();
+window.addEventListener("resize", drawPayoff);
+function zoomOut(){ alert("Zoomed out"); }
+</script>
+</body>
+</html>
