@@ -4,7 +4,6 @@
 const http = require('node:http');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
-const fetch = require('node-fetch');
 
 const HOST = process.env.HOST || '127.0.0.1';
 const DEFAULT_PORT = 8765;
