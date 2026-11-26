@@ -203,6 +203,30 @@ function sendJson(response, status, data) {
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+const GEMINI_TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS || 30000);
+const GEMINI_MAX_RETRIES = Number(process.env.GEMINI_MAX_RETRIES || 2);
+
+function isRetryableGeminiError(status, error) {
+  const msg = error?.message || '';
+  return status === 429 || status === 503 || status === 408 || /fetch failed|network|ECONNRESET|ETIMEDOUT|timeout/i.test(msg);
+}
+
+async function fetchWithRetry(url, options) {
+  let lastError;
+  for (let attempt = 0; attempt <= GEMINI_MAX_RETRIES; attempt++) {
+    try {
+      return await fetch(url, { ...options, signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS) });
+    } catch (error) {
+      lastError = error;
+      const status = error && error.status ? error.status : (error && error.response && error.response.status);
+      if (!isRetryableGeminiError(status, error) || attempt === GEMINI_MAX_RETRIES) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
+    }
+  }
+  throw lastError;
+}
 
 async function handleGeminiAnalyze(request, response) {
   let body = {};
@@ -237,50 +261,73 @@ async function handleGeminiAnalyze(request, response) {
     const strike = Number(l.strike);
     const premium = Number(l.premium ?? entry);
     const lots = Number(l.lots ?? l.qty ?? 1);
-    const action = l.action === 'BUY' ? 'BUY' : 'SELL';
-    const type = l.type === 'CE' ? 'Call (CE)' : 'Put (PE)';
-    return `${i + 1}. ${action} ${type} Strike=${strike} Premium=${premium} Lots=${lots} Qty=${lots * 75}`;
+    const qty = Number(l.qty ?? lots * 75);
+    const action = String(l.action).toUpperCase() === 'BUY' ? 'BUY' : 'SELL';
+    const type = String(l.type).toUpperCase() === 'CE' ? 'Call (CE)' : 'Put (PE)';
+    return `${i + 1}. ${action} ${type} Strike=${strike} Premium=${premium} Lots=${lots} Qty=${qty}`;
   }).join('\n');
 
-  const prompt = `You are an expert NSE options strategist. Analyze this NIFTY multi-leg options strategy.
+  const buys = legs.filter((l) => String(l.action).toUpperCase() === 'BUY').length;
+  const hasCall = legs.some((l) => String(l.type).toUpperCase() === 'CE');
+  const hasPut = legs.some((l) => String(l.type).toUpperCase() === 'PE');
+  let strategyHint = 'Multi-leg options strategy';
+  if (legs.length === 1) strategyHint = buys ? 'Single-leg long option' : 'Single-leg short option';
+  else if (hasCall && hasPut && buys === legs.length - buys) strategyHint = 'Straddle/Strangle/Iron Condor family';
+  else if (!hasPut) strategyHint = buys >= legs.length - buys ? 'Call-only debit structure' : 'Call credit structure';
+  else if (!hasCall) strategyHint = buys >= legs.length - buys ? 'Put-only debit structure' : 'Put credit structure';
 
-Spot: ${spot}
-Max Profit: ${maxProfit}
-Max Loss: ${maxLoss}
-Net Premium: ${netPrem}
-Breakevens: ${Array.isArray(breakevens) ? breakevens.join(', ') : breakevens}
+  const prompt = `You are an expert NSE options strategist and risk manager. Analyze the following NIFTY trade and return a concise, actionable report.
 
-Greek Aggregates:
-Delta: ${greeks?.delta}
-Gamma: ${greeks?.gamma}
-Theta/Day: ${greeks?.theta}
-Vega: ${greeks?.vega}
+Strategy family: ${strategyHint}
+Spot (NIFTY): ${spot ?? 'unknown'}
+Max Profit: ${maxProfit ?? 'unbounded/unknown'}
+Max Loss: ${maxLoss ?? 'unknown'}
+Net Premium: ${netPrem ?? 'unknown'}
+Breakevens: ${Array.isArray(breakevens) ? (breakevens.join(', ') || 'n/a') : (breakevens ?? 'n/a')}
 
-Strategy Legs (Entry):
+Greek Aggregates (per day where noted):
+Delta: ${greeks?.delta ?? 'n/a'}  Gamma: ${greeks?.gamma ?? 'n/a'}  Theta/Day: ${greeks?.theta ?? 'n/a'}  Vega: ${greeks?.vega ?? 'n/a'}
+
+Legs (entry):
 ${legLines}
 
-Provide a concise, actionable AI analysis: market rationale, expected payoff, risk profile, and suggested adjustments. Keep it under 400 words.`;
+Return EXACTLY these sections in plain text, each on its own line:
+Outlook: ...
+Payoff: ...
+Risk: ...
+Adjustments: ...
+Confidence: <low|medium|high> — one-line reason.
+
+Be specific to the actual strikes and premiums. Flag if the structure is undefined-risk. Keep the whole report under 350 words. Do not add disclaimers or extra sections.`;
 
   try {
-    const geminiResponse = await fetch(
+    const geminiResponse = await fetchWithRetry(
       `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: 'You are a disciplined, risk-first NSE options strategist. You never give personalized financial advice and you always prioritize capital preservation and undefined-risk warnings.' }]
+          },
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.7, maxOutputTokens: 1024 }
+          generationConfig: { temperature: 0.4, maxOutputTokens: 1024, topP: 0.9 }
         })
       }
     );
 
     const data = await geminiResponse.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!geminiResponse.ok) {
       sendJson(response, 502, { error: data?.error?.message || 'Gemini request failed.' });
       return;
     }
-    sendJson(response, 200, { analysis: text || 'No analysis generated.' });
+    const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).filter(Boolean).join('\n') || '';
+    if (!text) {
+      const blockReason = data?.promptFeedback?.blockReason || 'empty response';
+      sendJson(response, 502, { error: `Gemini returned no text (${blockReason}).` });
+      return;
+    }
+    sendJson(response, 200, { analysis: text.trim(), model: GEMINI_MODEL });
   } catch (error) {
     sendJson(response, 502, { error: error.message || 'Gemini request failed.' });
   }
