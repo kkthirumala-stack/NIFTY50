@@ -124,6 +124,12 @@ test('browser: builder, simulator, portfolio, and 375px layout', { timeout: 60_0
     const page = await mobile.newPage();
     await page.goto(base + path);
     assert.deepEqual(await page.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth]), [375, 375], path);
+    if (path === '/') {
+      await page.waitForFunction(() => document.querySelector('#mktStatusChip')?.textContent === 'NSE Snapshot');
+      await page.locator('#strategyListItems .strategy-list-row').first().click();
+      await page.locator('#tabBacktest').click();
+      assert.deepEqual(await page.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth]), [375, 375], 'embedded simulator');
+    }
   }));
   assert.deepEqual(errors, []);
 
