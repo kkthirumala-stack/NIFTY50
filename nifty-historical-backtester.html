@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NIFTY Historical Options Backtester (2020–2026 + Daily/Weekly CSV)</title>
+  <style>
+    :root {
+      --bg-app: #11161d;
+      --bg-sidebar: #141a22;
+      --bg-panel: #19202a;
+      --bg-input: #202834;
+      --border-color: #2a3442;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b98a9;
+      --accent-green: #2ea06b;
+      --accent-green-hover: #36b57a;
+      --accent-red: #d9534f;
+      --heatmap-dark-green: #226f4c;
+      --heatmap-med-green: #388e66;
+      --heatmap-light-green: #80b398;
+      --heatmap-gray: #3b4452;
+      --heatmap-red: #c95149;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; }
+    body { background: var(--bg-app); color: var(--text-primary); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+    header { height: 58px; background: var(--bg-sidebar); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 600; }
+    .brand-icon { width: 28px; height: 28px; background: rgba(46,160,107,0.15); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--accent-green); font-weight: bold; }
+    .header-controls { display: flex; align-items: center; gap: 10px; }
+    .pill-control { background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary); padding: 6px 12px; border-radius: 6px; font-size: 12.5px; }
+    .btn-run { background: var(--accent-green); color: #fff; border: none; padding: 7px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-run:hover { background: var(--accent-green-hover); }
+
+    .workspace { display: flex; flex: 1; overflow: hidden; }
+    .param-sidebar { width: 315px; background: var(--bg-panel); border-right: 1px solid var(--border-color); padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; }
+    .section-title { font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; color: var(--text-primary); text-transform: uppercase; }
+    .form-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .form-row label { font-size: 12.5px; color: var(--text-secondary); min-width: 95px; }
+    .form-row select, .form-row input { flex: 1; background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary); padding: 6px 10px; border-radius: 5px; font-size: 12.5px; outline: none; }
+
+    .upload-box { border: 1px dashed var(--border-color); background: var(--bg-input); border-radius: 6px; padding: 10px; text-align: center; font-size: 11.5px; color: var(--text-secondary); cursor: pointer; line-height: 1.4; }
+    .upload-box:hover { border-color: var(--accent-green); color: var(--text-primary); }
+    .divider { height: 1px; background: var(--border-color); margin: 4px 0; }
+    .leg-row { display: flex; justify-content: space-between; font-size: 12.5px; padding: 3px 0; }
+    .leg-row span:first-child { color: var(--text-secondary); }
+    .leg-row span:last-child { font-weight: 600; }
+
+    .main-content { flex: 1; padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .kpi-card { background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px 18px; }
+    .kpi-label { font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 6px; }
+    .kpi-value { font-size: 22px; font-weight: 700; }
+    .kpi-sub { font-size: 11px; color: var(--text-secondary); margin-top: 3px; }
+    .positive { color: var(--accent-green); }
+    .negative { color: var(--accent-red); }
+
+    .card { background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 8px; padding: 16px 18px; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 700; text-transform: uppercase; margin-bottom: 12px; }
+    .chart-wrapper { width: 100%; height: 215px; }
+    svg.equity-chart { width: 100%; height: 100%; overflow: visible; }
+
+    .heatmap-table { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 12px; text-align: center; }
+    .heatmap-table th { color: var(--text-secondary); font-weight: 500; padding-bottom: 6px; }
+    .heatmap-table td.year-col { color: var(--text-secondary); font-weight: 600; text-align: left; width: 48px; }
+    .heatmap-cell { height: 25px; border-radius: 3px; font-size: 11px; font-weight: 600; color: #fff; cursor: pointer; }
+    .c-dark-green { background: var(--heatmap-dark-green); }
+    .c-med-green { background: var(--heatmap-med-green); }
+    .c-light-green { background: var(--heatmap-light-green); color: #11161d; }
+    .c-gray { background: var(--heatmap-gray); color: #8b98a9; }
+    .c-red { background: var(--heatmap-red); }
+
+    .tooltip { position: fixed; background: #141a22; border: 1px solid var(--accent-green); color: var(--text-primary); padding: 8px 12px; border-radius: 6px; font-size: 12px; pointer-events: none; opacity: 0; z-index: 100; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+  </style>
+</head>
+<body>
+
+  <div id="hoverTooltip" class="tooltip"></div>
+
+  <header>
+    <div class="brand">
+      <div class="brand-icon">↗</div>
+      <span>NIFTY Historical Options Simulator</span>
+    </div>
+    <div class="header-controls">
+      <div class="pill-control" id="dataModeBadge">📊 Dataset: 2020–Nov 2026 NIFTY + India VIX</div>
+      <button class="btn-run" onclick="executeBacktest()">Run Backtest</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="param-sidebar">
+      <div class="section-title">Historical Data Engine</div>
+      <label class="upload-box" for="csvFileInput">
+        📂 <strong>Upload Daily or Monthly NIFTY CSV</strong><br/>
+        <span id="csvFileName">Supports Date,Open,Close,VIX (Auto-groups Weekly)</span>
+        <input type="file" id="csvFileInput" accept=".csv" style="display:none" onchange="handleCSVUpload(event)" />
+      </label>
+
+      <div class="divider"></div>
+      <div class="section-title">Strategy & Expiry Cadence</div>
+
+      <div class="form-row">
+        <label>Strategy</label>
+        <select id="strategySelect" onchange="executeBacktest()">
+          <option value="IRON_CONDOR">IRON CONDOR (2.5% / 5% Wings)</option>
+          <option value="LONG_RANGE_10">LONG RANGE 10-LEG (Agarwal)</option>
+          <option value="OVERNIGHT_FLY">IRON FLY (ATM Straddle + Wings)</option>
+          <option value="PUT_RATIO_1X2">1x2 PUT RATIO (Vilkov)</option>
+        </select>
+      </div>
+
+      <div class="form-row">
+        <label>Cadence</label>
+        <select id="cadenceSelect" onchange="executeBacktest()">
+          <option value="AUTO">Auto-Detect (Monthly / Weekly CSV)</option>
+          <option value="WEEKLY_SIM">Weekly 7-DTE (4 Cycles / Month)</option>
+          <option value="MONTHLY">Monthly 30-DTE (1 Cycle / Month)</option>
+        </select>
+      </div>
+
+      <div class="form-row">
+        <label>Timeframe</label>
+        <select id="timeframeSelect" onchange="executeBacktest()">
+          <option value="ALL">2020 – Nov 2026 (Full 7-Yr Cycle)</option>
+          <option value="RECENT">2024 – Nov 2026 (Recent 3 Yrs)</option>
+          <option value="2026">2026 YTD (Jan – Nov 2026)</option>
+        </select>
+      </div>
+
+      <div class="form-row">
+        <label>Lot Size</label>
+        <select id="lotSizeSelect" onchange="executeBacktest()">
+          <option value="65" selected>65 (Current NSE)</option>
+          <option value="75">75</option>
+          <option value="50">50</option>
+        </select>
+      </div>
+
+      <div class="form-row">
+        <label>Profit Target %</label>
+        <input type="number" id="tpInput" value="65" min="10" max="100" onchange="executeBacktest()" />
+      </div>
+
+      <div class="form-row">
+        <label>Stop Loss %</label>
+        <input type="number" id="slInput" value="100" min="25" max="300" onchange="executeBacktest()" />
+      </div>
+
+      <div class="divider"></div>
+      <div class="section-title">Current Strikes (Spot: ₹25,819)</div>
+      <div id="legDetailsContainer"></div>
+    </aside>
+
+    <main class="main-content">
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Historical Win Rate</div>
+          <div class="kpi-value positive" id="kpiWinRate">--%</div>
+          <div class="kpi-sub" id="kpiTradesSub">0 expiry cycles</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Net Historical P&L</div>
+          <div class="kpi-value positive" id="kpiNetProfit">₹0</div>
+          <div class="kpi-sub" id="kpiCostSub">STT + GST + Brok deducted</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Max Drawdown</div>
+          <div class="kpi-value negative" id="kpiMaxDD">0.0%</div>
+          <div class="kpi-sub" id="kpiMaxDDRs">Peak-to-trough: ₹0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Sharpe Ratio</div>
+          <div class="kpi-value" id="kpiSharpe">0.00</div>
+          <div class="kpi-sub" id="kpiPFSub">Profit Factor: 0.00</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <span id="chartHeaderTitle">Historical Equity Curve — NIFTY 50 Actual Spot & India VIX</span>
