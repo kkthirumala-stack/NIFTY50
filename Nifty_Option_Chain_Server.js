@@ -4,7 +4,6 @@
 const http = require('node:http');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
-const { getJson, setJson } = require('./src/redis/cache');
 
 const HOST = process.env.HOST || '127.0.0.1';
 const DEFAULT_PORT = 8765;
@@ -27,11 +26,24 @@ const chainRequests = new Map();
 
 // Redis is optional: when REDIS_URL is unset or Redis is unreachable these
 // helpers resolve to null / no-op so the in-memory caches below stay authoritative.
+// The redis module is required lazily and only when configured, so the server
+// never loads it (or opens sockets) in environments without Redis.
+function redisConfigured() {
+  return Boolean(process.env.REDIS_URL || process.env.REDIS_HOST);
+}
 async function cacheGet(key) {
-  try { return await getJson(key); } catch { return null; }
+  if (!redisConfigured()) return null;
+  try {
+    const { getJson } = require('./src/redis/cache');
+    return await getJson(key);
+  } catch { return null; }
 }
 async function cacheSet(key, value, ttlSeconds) {
-  try { await setJson(key, value, ttlSeconds); } catch { /* cache write is best-effort */ }
+  if (!redisConfigured()) return;
+  try {
+    const { setJson } = require('./src/redis/cache');
+    await setJson(key, value, ttlSeconds);
+  } catch { /* cache write is best-effort */ }
 }
 
 // CORS headers so the HTML can be opened as file:// and still fetch http://127.0.0.1:8765/...
