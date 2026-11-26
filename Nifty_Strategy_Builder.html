@@ -301,20 +301,16 @@
 
 .workspace {
       display: grid;
-      grid-template-columns: 280px minmax(0, 1fr) 320px;
-      grid-template-rows: auto auto;
+      /* Primary workflow: choose a strategy, define legs, then assess payoff. */
+      grid-template-columns: 250px minmax(520px, 1.1fr) minmax(420px, .9fr);
       gap: 12px;
       align-items: start;
     }
 
-    .rail { grid-area: 1 / 1 / 2 / 2; padding: 0; overflow: hidden; }
-
-    .risk-rail { grid-area: 2 / 3 / 3 / 4; position: sticky; top: 12px; align-self: start; height: -webkit-fill-available; }
-      position: sticky;
-      top: 12px;
-      align-self: start;
-      height: -webkit-fill-available;
-    }
+    .rail { grid-column: 1; padding: 0; overflow: hidden; position: sticky; top: 12px; }
+    section.board[aria-label="Positions"] { grid-column: 2; }
+    .street { grid-column: 3; display: grid; gap: 12px; min-width: 0; }
+    .risk-rail { position: static; height: auto; }
     .risk-panel { padding: 12px; display: grid; gap: 10px; }
     .risk-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
     .risk-panel-head h2 { margin: 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -379,20 +375,20 @@
     /* Flat strategy name list (replaces category buckets) */
     .strategy-name-list { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); margin: 10px 12px 8px; overflow: hidden; }
     .strategy-list-head { display: flex; align-items: center; gap: 6px; padding: 9px 12px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
-    .strategy-list-items { max-height: 420px; overflow-y: auto; }
-    .strategy-list-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; cursor: pointer; font-size: 12.5px; transition: background .1s, border-color .1s; }
+    .strategy-list-items { max-height: calc(100vh - 280px); min-height: 360px; overflow-y: auto; }
+    .strategy-list-row { display: flex; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; cursor: pointer; font-size: 12.5px; transition: background .1s, border-color .1s; }
     .strategy-list-row:last-child { border-bottom: none; }
     .strategy-list-row:hover { background: var(--panel-alt); }
     .strategy-list-row:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
     .strategy-list-row.selected { background: var(--teal-soft); border-left-color: var(--teal); font-weight: 700; }
     .strategy-list-row .sl-name { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
     .payoff-empty { padding: 20px; color: var(--muted); background: var(--panel-alt); }
-    .strategy-list-row .sl-pop { font-size: 10px; font-weight: 800; color: var(--muted); white-space: nowrap; }
-    .strategy-list-row.selected .sl-pop { color: var(--teal-dark); }
+    /* The left rail is intentionally name-only; payoff detail belongs in the analysis panel. */
+    .strategy-list-row .sl-pop { display: none; }
     .strategy-list-empty { padding: 14px 12px; font-size: 11.5px; color: var(--muted); text-align: center; }
     body.dark .strategy-list-row:hover { background: var(--panel-alt); }
 
-    .template-scroll { max-height: 620px; overflow-y: auto; padding: 8px 10px 12px; }
+    .template-scroll { display: none; }
     .template-grid { display: block; }
     .strat-group-head { display: flex; align-items: center; gap: 8px; margin: 12px 0 7px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--text); }
     .strat-group-head:first-child { margin-top: 2px; }
@@ -423,10 +419,6 @@
       overflow-wrap: anywhere;
     }
     .tcard .tnote { font-size: 9px; color: var(--muted); }
-
-    .street { grid-area: 2 / 2 / 3 / 3; display: grid; gap: 12px; min-width: 0; }
-
-    section.board[aria-label="Positions"] { grid-area: 2 / 1 / 3 / 2; }
 
     .panel-head {
       display: flex;
@@ -844,6 +836,7 @@
 
     @media (max-width: 1080px) {
       .workspace { grid-template-columns: 1fr; }
+      .rail, section.board[aria-label="Positions"], .street { grid-column: 1; position: static; }
       .template-scroll { max-height: 300px; }
       .strat-group-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
       .direction-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -1896,7 +1889,7 @@
               </label>
               <button class="btn primary" id="btImportHistoricalBtn" type="button" style="flex:0 0 auto; margin-left:8px;">Import Historical</button>
               <button class="btn primary" id="runDayWiseInSim" type="button" style="flex:0 0 auto; margin-left:8px;" onclick="runDayWiseInSim()">Run Day-by-Day</button>
-              <span id="btHistoricalStatus" role="status" style="font-size:11px; color:var(--muted); margin-left:auto;">Synthetic mode. Import a CSV with Date, Spot, optional Expiry, and optional IV (%) to use observed spots.</span>
+              <span id="btHistoricalStatus" role="status" style="font-size:11px; color:var(--muted); margin-left:auto;">Modelled marks. Import Date, Spot and IV for observed underlyings; add Expiry, Strike, Option Type and Close for exact historical option prices.</span>
               <button class="btn" id="btClearHistoricalBtn" type="button" hidden>Remove data</button>
             </div>
 
@@ -9530,7 +9523,8 @@ function finishBacktest() {
           $('#btStartDate').value = start;
           $('#btEndDate').value = end;
           $('#btPeriod').value = 'custom';
-          historyStatus.textContent = `${parsed.observations.length} observed dates (${start} to ${end}). ${parsed.expiries.length ? 'CSV expiry dates.' : 'Model-scheduled expiries.'} Option prices are modeled.`;
+          const quoteCount = Object.keys(parsed.optionQuotes || {}).length;
+          historyStatus.textContent = `${parsed.observations.length} observed dates (${start} to ${end}). ${quoteCount ? `${quoteCount} historical option closes available.` : 'Option marks will be modelled; import Expiry, Strike, Option Type and Close for exact closes.'}`;
           clearHistoryBtn.hidden = false;
           runBacktest();
         } catch (error) {
@@ -9542,7 +9536,7 @@ function finishBacktest() {
       clearHistoryBtn.addEventListener('click', () => {
         window.historicalCsv = null;
         clearHistoryBtn.hidden = true;
-        historyStatus.textContent = 'Synthetic mode. No historical CSV loaded.';
+        historyStatus.textContent = 'Modelled marks. No historical data loaded.';
         runBacktest();
       });
       // ── Options Simulator dashboard wiring ──
@@ -14016,7 +14010,7 @@ window.renderTradeLedger = function() {
           window.historicalCsv = BacktestCore.parseCsv(text);
           console.log('✓ Historical spot/IV series auto-loaded:', window.historicalCsv.observations.length, 'observations');
           const hStatus = document.getElementById('btHistoricalStatus');
-          if (hStatus) hStatus.textContent = `Historical dataset active: ${window.historicalCsv.observations.length} observations (${window.historicalCsv.observations[0].iso} to ${window.historicalCsv.observations.at(-1).iso})`;
+          if (hStatus) hStatus.textContent = `Observed spot/IV dataset active: ${window.historicalCsv.observations.length} observations (${window.historicalCsv.observations[0].iso} to ${window.historicalCsv.observations.at(-1).iso}). Option marks are modelled unless option-close columns are imported.`;
           // Populate the expiry dropdown now that historical data is available
           populateScenarioExpiries();
           if (!ui('scenarioStartDate').value) {
@@ -14169,7 +14163,7 @@ window.renderTradeLedger = function() {
         sEl.value = startDate.toISOString().slice(0, 10);
       }
     }
-    setScenarioStatus('Expiry selected. Historical prices will be matched automatically before simulation.');
+    setScenarioStatus('Expiry selected. Observed spots/IV will be used; option closes are historical only when the imported CSV provides them.');
   };
 
   function scenarioConfig() {
@@ -14193,7 +14187,8 @@ window.renderTradeLedger = function() {
     return {
       legs: scenarioLegs, start: startStr, end: endStr,
       startSpot: spot, vol: vol,
-      series: observations,
+       series: observations,
+       quotes: window.historicalCsv?.optionQuotes,
       repriceEntry: true,
       lotSize: window.getBuilderScenario().lotSize, slippage: Number(ui('btSlippage')?.valueAsNumber ?? ui('scenarioSlippage')?.valueAsNumber ?? 1), sample: randGaussian,
       stopLossPct: Number(ui('btStopLossPct')?.valueAsNumber ?? 0),
@@ -14625,6 +14620,8 @@ window.renderTradeLedger = function() {
       vol: (strategy.iv || 14.5) / 100,
       lotSize: strategy.lotSize || 65,
       slippage: 0.5,
+      quotes: window.historicalCsv?.optionQuotes,
+      repriceEntry: true,
       sample: randGaussian
     };
     
@@ -14735,8 +14732,12 @@ window.renderTradeLedger = function() {
     let result;
     try { result = BacktestCore.scenario(scenarioConfig()); }
     catch (error) { clearDayWiseSimulation(); setScenarioStatus(error.message); return; }
-    setScenarioStatus('Synthetic scenario. Includes entry brokerage and slippage; excludes taxes and settlement fees.');
     const { rows, maxDrawdown } = result;
+    const totalMarks = rows.length * (rows[0]?.legsData.length || 0);
+    const historyLabel = result.historicalMarks
+      ? `${result.historicalMarks}/${totalMarks} option marks use imported historical closes; the remaining marks are modelled.`
+      : 'Observed spot/IV history is used when available; option marks are modelled.';
+    setScenarioStatus(`${historyLabel} Includes entry brokerage and slippage; excludes taxes and settlement fees.`);
     currentSimulationRows = rows;
     opstraSimulationSteps = rows;
     renderInstitutionalOutputs(rows, rows.length, maxDrawdown);

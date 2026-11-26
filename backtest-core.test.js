@@ -19,6 +19,16 @@ test('parses observation dates independently of expiry and ignores ambiguous opt
   assert.equal(isoDay('29-Feb-2026'), '');
 });
 
+test('imports option-close quotes when a historical CSV identifies date, expiry, strike, and type', () => {
+  const parsed = parseCsv([
+    'Date,Expiry,Spot,Strike,Option Type,Close',
+    '2027-01-08,2027-01-11,110,100,CE,7.25',
+    '2027-01-08,2027-01-11,110,120,PE,5'
+  ].join('\n'));
+  assert.equal(parsed.optionQuotes['2027-01-08|2027-01-11|CE|100'], 7.25);
+  assert.equal(parsed.optionQuotes['2027-01-08|2027-01-11|PE|120'], 5);
+});
+
 test('historical lookups reject future, stale, same-snapshot, and missing expiry data', () => {
   const series = parseCsv('Date,Spot\n2027-01-05,24100\n2027-01-20,24500\n2027-01-25,24550').observations;
   assert.equal(spotOnOrBefore(series, '2027-01-04'), null);
@@ -130,4 +140,20 @@ test('scenario pulls daily spots and IV from historical series when provided', (
   assert.equal(result.rows[1].vol, 0.22);
   assert.equal(result.rows[1].isHistorical, true);
   within(result.rows[0].cumGrossPnl, 0); // entry repriced at historical spot
+});
+
+test('scenario uses exact historical option closes when supplied and labels their source', () => {
+  const quotes = {
+    '2027-01-08|2027-01-11|CE|100': 7,
+    '2027-01-08|2027-01-11|PE|120': 5,
+    '2027-01-11|2027-01-11|CE|100': 10,
+    '2027-01-11|2027-01-11|PE|120': 10
+  };
+  const result = scenario({ ...config, repriceEntry: true, quotes });
+  const [entry, expiry] = result.rows;
+  assert.deepEqual(entry.legsData.map(leg => leg.currentPrice), [7, 5]);
+  assert.deepEqual(expiry.legsData.map(leg => leg.currentPrice), [10, 10]);
+  assert.ok(expiry.legsData.every(leg => leg.priceSource === 'historical'));
+  assert.equal(result.historicalMarks, 4);
+  within(expiry.cumNetPnl, 25);
 });
