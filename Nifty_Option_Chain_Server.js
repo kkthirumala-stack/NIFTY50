@@ -4,6 +4,7 @@
 const http = require('node:http');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
+const fetch = require('node-fetch');
 
 const HOST = process.env.HOST || '127.0.0.1';
 const DEFAULT_PORT = 8765;
@@ -200,16 +201,107 @@ function sendJson(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
-const server = http.createServer(async (request, response) => {
-  console.log(`Request: ${request.method} ${request.url}`);
-  const url = new URL(request.url, `http://${HOST}:${PORT}`);
-  if (request.method !== 'GET') {
-    sendJson(response, 405, { error: 'Only GET requests are supported.' });
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+
+async function handleGeminiAnalyze(request, response) {
+  let body = {};
+  try {
+    const raw = await new Promise((resolve, reject) => {
+      let data = '';
+      request.on('data', (chunk) => { data += chunk; });
+      request.on('end', () => {
+        try { resolve(JSON.parse(data)); } catch { reject(new Error('Invalid JSON body.')); }
+      });
+      request.on('error', reject);
+    });
+    body = raw;
+  } catch (error) {
+    sendJson(response, 400, { error: error.message });
     return;
   }
 
+  const { spot, legs, maxProfit, maxLoss, netPrem, breakevens, greeks } = body;
+  if (!Array.isArray(legs) || !legs.length) {
+    sendJson(response, 400, { error: 'No legs provided.' });
+    return;
+  }
+
+  if (!GEMINI_API_KEY) {
+    sendJson(response, 500, { error: 'GEMINI_API_KEY is not set on the server.' });
+    return;
+  }
+
+  const legLines = legs.map((l, i) => {
+    const entry = Number(l.entryPrice ?? l.premium ?? 0);
+    const strike = Number(l.strike);
+    const premium = Number(l.premium ?? entry);
+    const lots = Number(l.lots ?? l.qty ?? 1);
+    const action = l.action === 'BUY' ? 'BUY' : 'SELL';
+    const type = l.type === 'CE' ? 'Call (CE)' : 'Put (PE)';
+    return `${i + 1}. ${action} ${type} Strike=${strike} Premium=${premium} Lots=${lots} Qty=${lots * 75}`;
+  }).join('\n');
+
+  const prompt = `You are an expert NSE options strategist. Analyze this NIFTY multi-leg options strategy.
+
+Spot: ${spot}
+Max Profit: ${maxProfit}
+Max Loss: ${maxLoss}
+Net Premium: ${netPrem}
+Breakevens: ${Array.isArray(breakevens) ? breakevens.join(', ') : breakevens}
+
+Greek Aggregates:
+Delta: ${greeks?.delta}
+Gamma: ${greeks?.gamma}
+Theta/Day: ${greeks?.theta}
+Vega: ${greeks?.vega}
+
+Strategy Legs (Entry):
+${legLines}
+
+Provide a concise, actionable AI analysis: market rationale, expected payoff, risk profile, and suggested adjustments. Keep it under 400 words.`;
+
+  try {
+    const geminiResponse = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.7, maxOutputTokens: 1024 }
+        })
+      }
+    );
+
+    const data = await geminiResponse.json();
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!geminiResponse.ok) {
+      sendJson(response, 502, { error: data?.error?.message || 'Gemini request failed.' });
+      return;
+    }
+    sendJson(response, 200, { analysis: text || 'No analysis generated.' });
+  } catch (error) {
+    sendJson(response, 502, { error: error.message || 'Gemini request failed.' });
+  }
+}
+
+const server = http.createServer(async (request, response) => {
+  console.log(`Request: ${request.method} ${request.url}`);
+  const url = new URL(request.url, `http://${HOST}:${PORT}`);
+
   if (url.pathname === '/health') {
     sendJson(response, 200, { status: 'ok' });
+    return;
+  }
+
+  if (request.method === 'POST' && url.pathname === '/api/analyze') {
+    await handleGeminiAnalyze(request, response);
+    return;
+  }
+
+  if (request.method !== 'GET') {
+    sendJson(response, 405, { error: 'Only GET requests are supported.' });
     return;
   }
 
