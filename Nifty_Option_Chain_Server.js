@@ -4,6 +4,7 @@
 const http = require('node:http');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
+const { getJson, setJson } = require('./src/redis/cache');
 
 const HOST = process.env.HOST || '127.0.0.1';
 const DEFAULT_PORT = 8765;
@@ -23,6 +24,15 @@ let expiryCache = null;
 let expiryRequest = null;
 const chainCache = new Map();
 const chainRequests = new Map();
+
+// Redis is optional: when REDIS_URL is unset or Redis is unreachable these
+// helpers resolve to null / no-op so the in-memory caches below stay authoritative.
+async function cacheGet(key) {
+  try { return await getJson(key); } catch { return null; }
+}
+async function cacheSet(key, value, ttlSeconds) {
+  try { await setJson(key, value, ttlSeconds); } catch { /* cache write is best-effort */ }
+}
 
 // CORS headers so the HTML can be opened as file:// and still fetch http://127.0.0.1:8765/...
 const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*' };
@@ -57,6 +67,11 @@ async function getExpiryDates() {
   if (expiryCache && expiryCache.expiresAt > Date.now()) {
     return expiryCache.expiryDates;
   }
+  const redisExpiry = await cacheGet('nse:expiry:nifty');
+  if (Array.isArray(redisExpiry) && redisExpiry.length) {
+    expiryCache = { expiryDates: redisExpiry, expiresAt: Date.now() + expiryCacheTtl };
+    return redisExpiry;
+  }
   if (expiryRequest) {
     return expiryRequest;
   }
@@ -67,6 +82,7 @@ async function getExpiryDates() {
       throw new Error('NSE returned no NIFTY expiry dates.');
     }
     expiryCache = { expiryDates: data.expiryDates, expiresAt: Date.now() + expiryCacheTtl };
+    await cacheSet('nse:expiry:nifty', data.expiryDates, 60);
     return expiryCache.expiryDates;
   })();
   try {
@@ -80,6 +96,11 @@ async function getOptionChain(expiry) {
   const cached = chainCache.get(expiry);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.data;
+  }
+  const redisChain = await cacheGet(`nse:chain:${expiry}`);
+  if (redisChain && redisChain.records) {
+    chainCache.set(expiry, { data: redisChain, expiresAt: Date.now() + chainCacheTtl });
+    return redisChain;
   }
   if (chainRequests.has(expiry)) {
     return chainRequests.get(expiry);
@@ -110,6 +131,7 @@ async function getOptionChain(expiry) {
       }
     };
     chainCache.set(expiry, { data, expiresAt: Date.now() + chainCacheTtl });
+    await cacheSet(`nse:chain:${expiry}`, data, 5);
     return data;
   })();
   chainRequests.set(expiry, request);
