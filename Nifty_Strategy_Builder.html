@@ -903,6 +903,44 @@
     .sim-tabs { gap: 8px; }
     .sim-tab { font-size: 10px; padding: 6px 2px; }
   }
+
+    /* Mockup layout additions */
+    .topbar-layout {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 8px 18px; background: var(--panel); border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .topbar-layout .topbar-left { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .topbar-layout .search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); background: var(--panel); border-radius: 20px; padding: 5px 12px; color: var(--muted); font-size: 13px; }
+    .topbar-layout .search input { border: none; outline: none; background: transparent; color: var(--text); font-size: 13px; width: 150px; }
+    .topbar-layout .symbol-chip { border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; background: var(--panel); font-size: 13px; font-weight: 600; }
+    .topbar-layout .symbol-chip .sym { color: var(--teal); font-weight: 700; }
+    .topbar-layout .symbol-chip .chg { color: var(--green); font-size: 12px; margin-left: 6px; }
+    .topbar-layout .topbar-actions { display: flex; align-items: center; gap: 10px; }
+    .topbar-layout .icon-btn { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; color: var(--muted); font-size: 14px; }
+    .topbar-layout .icon-btn:hover { background: var(--teal-soft); }
+    .topbar-layout .settings { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; color: var(--text); }
+    .topbar-layout .settings:hover { border-color: var(--teal); }
+
+    .pnl-summary-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 12px; }
+    .pnl-summary-row .pnl-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; }
+    .pnl-summary-row .pnl-title { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 3px; }
+    .pnl-summary-row .pnl-val { font-size: 16px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+    .pnl-summary-row .pnl-val.pos { color: var(--green); }
+    .pnl-summary-row .pnl-val.neg { color: var(--red); }
+
+    .strategy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; padding: 12px 14px; }
+    .strategy-grid .strategy-card { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); padding: 9px; cursor: pointer; transition: transform .1s, border-color .15s; }
+    .strategy-grid .strategy-card:hover { border-color: var(--teal); transform: translateY(-1px); box-shadow: 0 4px 12px #0d1b2a14; }
+    .strategy-grid .strategy-mini { width: 100%; height: 42px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-alt); margin-bottom: 7px; overflow: hidden; }
+    .strategy-grid .strategy-name { font-weight: 700; font-size: 11px; margin-bottom: 4px; color: var(--text); line-height: 1.25; }
+    .strategy-grid .strategy-tag { font-size: 9px; padding: 2px 7px; border-radius: 10px; display: inline-block; font-weight: 700; text-transform: uppercase; }
+    .strategy-grid .strategy-tag.bullish { background: var(--green-soft); color: var(--green); }
+    .strategy-grid .strategy-tag.bearish { background: var(--red-soft); color: var(--red); }
+    .strategy-grid .strategy-tag.neutral { background: var(--blue-soft); color: var(--blue); }
+    .strategy-grid .strategy-tag.others { background: var(--amber-soft); color: var(--amber); }
+    @media (max-width: 1080px) { .pnl-summary-row { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 720px) { .pnl-summary-row { grid-template-columns: repeat(2, 1fr); } }
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>
@@ -945,8 +983,20 @@
     </div>
   </header>
 
-   <div class="shell">
-     <!-- User Mode Selector (PRD Phase 2) -->
+<div class="topbar-layout">
+      <div class="topbar-left">
+        <div class="search"><span>🔍</span><input placeholder="Search strategies..." /></div>
+        <div class="symbol-chip"><span class="sym">NIFTY</span> <span id="topSpot">--</span> <span class="chg">+0.00%</span></div>
+      </div>
+      <div class="topbar-actions">
+        <div class="icon-btn" title="Chart">📈</div>
+        <div class="icon-btn" title="Info">ℹ️</div>
+        <div class="settings">⚙ Settings</div>
+      </div>
+    </div>
+
+    <div class="shell">
+      <!-- User Mode Selector (PRD Phase 2) -->
      <div style="display:flex; gap:6px; margin-bottom:8px; align-items:center;">
        <span style="font-size:11px; font-weight:700; color:var(--muted);">Mode:</span>
        <button class="btn small" id="modeBeginner" type="button" onclick="setUserMode('beginner')">Beginner</button>
@@ -1091,6 +1141,14 @@
       </div>
     </section>
 
+    <div class="pnl-summary-row">
+      <div class="pnl-card"><div class="pnl-title">Max Profit</div><div class="pnl-val pos" id="summaryMaxProfit">+₹0</div></div>
+      <div class="pnl-card"><div class="pnl-title">Max Loss</div><div class="pnl-val neg" id="summaryMaxLoss">-₹0</div></div>
+      <div class="pnl-card"><div class="pnl-title">Reward / Risk</div><div class="pnl-val" id="summaryRR">—</div></div>
+      <div class="pnl-card"><div class="pnl-title">Breakeven</div><div class="pnl-val" id="summaryBE">—</div></div>
+      <div class="pnl-card"><div class="pnl-title">Est. Margin</div><div class="pnl-val" id="summaryMargin">₹0</div></div>
+    </div>
+
     <div class="workspace">
       <aside class="board rail" aria-label="Strategy templates">
         <div class="rail-head">
@@ -1147,6 +1205,25 @@
           <div class="template-grid" id="templateGrid"></div>
         </div>
       </aside>
+
+      <!-- Ready-Made Strategies (category tabs: Bullish/Bearish/Neutral/Others) -->
+      <section class="board" aria-label="Ready-made Strategies">
+        <div class="panel-head">
+          <h2 id="readyStratTitle">Ready-Made Strategies</h2>
+          <div class="btn-sm ghost" style="padding:4px 10px;background:#fff;border:none;border-radius:6px;font-size:12px;">View All Features</div>
+        </div>
+        <div class="section-head">
+          <span class="muted">Category:</span>
+          <select id="stratCatSelect" onchange="renderReadyStrategies()">
+            <option value="all">All</option>
+            <option value="bullish">Bullish</option>
+            <option value="bearish">Bearish</option>
+            <option value="neutral">Neutral</option>
+            <option value="others">Others</option>
+          </select>
+        </div>
+        <div class="strategy-grid" id="readyStrategiesGrid"></div>
+      </section>
 
         <section class="board" aria-label="Positions">
           <div class="panel-head">
@@ -6405,6 +6482,8 @@
       function updateMarketHeader() {
         const spot = getSpot();
         const spotChip = $('#mktSpot');
+        const topSpot = $('#topSpot');
+        if (topSpot) topSpot.textContent = spot > 0 && !simulated ? format(spot, 2) : '--';
         const simulated = state.chainSource === 'simulated';
         if (spotChip) spotChip.textContent = spot > 0 && !simulated ? format(spot, 2) : '--';
         const atm = getAtm();
@@ -6513,6 +6592,53 @@
         }).join('');
         if (!list.length) $('#strategyListItems').innerHTML = '<div class="strategy-list-empty">No strategies match.</div>';
       }
+
+      // ── Ready‑made strategies grid (Bullish / Bearish / Neutral / Others) ──
+      window.renderReadyStrategies = function () {
+        const cat = document.getElementById('stratCatSelect').value || 'all';
+        const grid = document.getElementById('readyStrategiesGrid');
+
+        const category = (t) => {
+          const n = (t.name || '').toLowerCase();
+          if (/bull|long.call|buy.put.sell|spread.*bull|iron.*condor.*bull|j|lizard|big.lizard/.test(n)) return 'bullish';
+          if (/bear|long.put|sell.call|spread.*bear|iron.*condor.*bear|iron.fly/.test(n)) return 'bearish';
+          if (/straddle|strangle|iron.condor|iron.fly|butterfly|j|lizard|big.lizard|ratio/.test(n)) return 'neutral';
+          return 'others';
+        };
+
+        const filtered = templates.filter((t) => cat === 'all' || category(t) === cat);
+
+        grid.innerHTML = filtered.map((t) => {
+          const catFriendly = { bullish: 'Bullish', bearish: 'Bearish', neutral: 'Neutral', others: 'Others' }[category(t)];
+          const tagCls = { bullish: 'bullish', bearish: 'bearish', neutral: 'neutral', others: 'others' }[category(t)];
+          const svg = t.svg || '<svg viewBox="0 0 100 40"><rect width="100" height="40" fill="var(--panel-alt)" stroke="var(--border)"/></svg>';
+          return `<div class="strategy-card" onclick="loadTemplate('${t.name.replace(/'/g,"\\'")}')">
+            <div class="strategy-mini"><svg width="100%" height="100%" viewBox="0 0 100 40" preserveAspectRatio="none">${svg}</svg></div>
+            <div class="strategy-name">${t.name}</div>
+            <div class="strategy-tag ${tagCls}">${catFriendly}</div>
+          </div>`;
+        }).join('');
+
+        // also update summary KPIs from the first visible template
+        if (filtered.length && window.updateSummaryCards) window.updateSummaryCards(filtered[0]);
+      };
+
+      // ── Update P&L summary cards from a template ──
+      window.updateSummaryCards = function (t) {
+        if (!t) { document.getElementById('summaryMaxProfit').textContent = '+₹0'; document.getElementById('summaryMaxLoss').textContent = '-₹0'; document.getElementById('summaryRR').textContent = '—'; document.getElementById('summaryBE').textContent = '—'; document.getElementById('summaryMargin').textContent = '₹0'; return; }
+        const mp = t.maxProfit || 0;
+        const ml = t.maxLoss || 0;
+        const rr = mp > 0 && ml < 0 ? (mp / Math.abs(ml)).toFixed(1) : '—';
+        const be = t.breakevenLow !== undefined ? [t.breakevenLow, t.breakevenHigh] : null;
+        document.getElementById('summaryMaxProfit').textContent = '₹' + Math.round(mp).toLocaleString('en-IN');
+        document.getElementById('summaryMaxLoss').textContent = '₹' + Math.abs(Math.round(ml)).toLocaleString('en-IN');
+        document.getElementById('summaryRR').textContent = rr;
+        document.getElementById('summaryBE').textContent = be ? '₹' + be.map(v => Math.round(v).toLocaleString('en-IN')).join(' / ') : '—';
+        document.getElementById('summaryMargin').textContent = '₹' + (t.margin || 0).toLocaleString('en-IN');
+      };
+
+      // ── Hook: on category change also update summary ──
+      document.getElementById('stratCatSelect').onchange = function() { renderReadyStrategies(); };
 
       function renderStrategies() {
         const filter = state.activeFilter;
@@ -15084,6 +15210,8 @@ window.renderTradeLedger = function() {
     if (tabBacktestBtn) {
       tabBacktestBtn.addEventListener('click', syncStrategyFromBuilder);
     }
+    // ── Initialize ready-made strategies grid and summary cards ──
+    if (window.renderReadyStrategies) renderReadyStrategies();
   });
 
 })();
