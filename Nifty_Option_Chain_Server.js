@@ -4,7 +4,7 @@
 const http = require('node:http');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
-const fetch = require('node-fetch');
+const fetchNse = require('node-fetch');
 
 const HOST = process.env.HOST || '127.0.0.1';
 const DEFAULT_PORT = 8765;
@@ -54,7 +54,7 @@ async function fetchNseJson(url) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15_000);
   try {
-    const response = await fetch(url, {
+    const response = await fetchNse(url, {
       headers: {
         Accept: 'application/json',
         Referer: `${NSE_BASE}/option-chain`,
@@ -129,14 +129,18 @@ async function getOptionChain(expiry) {
     if (!records || !Array.isArray(records.data) || !records.data.length) {
       throw new Error(`NSE returned no option rows for ${expiry}.`);
     }
+    const spot = Number(records.underlyingValue);
+    if (!Number.isFinite(spot) || spot <= 0) {
+      throw new Error(`NSE returned no valid NIFTY spot for ${expiry}.`);
+    }
 
     const rows = records.data.map((row) => ({
       ...row,
-      expiryDate: row.expiryDates || expiry
+      expiryDate: row?.expiryDate || row?.expiryDates || expiry
     }));
     const data = {
       records: {
-        underlyingValue: Number(records.underlyingValue),
+        underlyingValue: spot,
         timestamp: records.timestamp || '',
         expiryDates: await getExpiryDates(),
         selectedExpiry: expiry,
@@ -161,7 +165,10 @@ const STATIC_TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.csv': 'text/csv; charset=utf-8',
 };
-const PUBLIC_ASSETS = new Set(['payoff-math.js', 'backtest-core.js', 'chain-data.csv', 'libs/chart.umd.min.js']);
+const PUBLIC_ASSETS = new Map([
+  'payoff-math.js', 'backtest-core.js', 'chain-data.csv', 'src/expand-boards.js'
+].map((file) => [file, file]));
+PUBLIC_ASSETS.set('libs/chart.umd.min.js', 'node_modules/chart.js/dist/chart.umd.js');
 
 async function serveHtmlFile(response, filePath, errorMessage) {
   try {
@@ -202,71 +209,94 @@ function sendJson(response, status, data) {
 }
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || '';
+const GEMINI_ENABLED = process.env.GEMINI_ANALYSIS_ENABLED === 'true'
+  && Boolean(GEMINI_API_KEY) && /^gemini-[a-z0-9.-]+$/i.test(GEMINI_MODEL);
+const ANALYSIS_MAX_BYTES = 16 * 1024;
+let analysisInFlight = 0;
+let analysisAttempts = [];
 
 async function handleGeminiAnalyze(request, response) {
-  let body = {};
+  if (!GEMINI_ENABLED) {
+    request.resume();
+    sendJson(response, 503, { error: 'AI analysis is not enabled on this server.' });
+    return;
+  }
+  if (request.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    request.resume();
+    sendJson(response, 415, { error: 'Send an application/json request.' });
+    return;
+  }
+  if (Number(request.headers['content-length']) > ANALYSIS_MAX_BYTES) {
+    request.resume();
+    sendJson(response, 413, { error: 'Analysis request is too large.' });
+    return;
+  }
+  let body;
   try {
-    const raw = await new Promise((resolve, reject) => {
-      let data = '';
-      request.on('data', (chunk) => { data += chunk; });
-      request.on('end', () => {
-        try { resolve(JSON.parse(data)); } catch { reject(new Error('Invalid JSON body.')); }
-      });
-      request.on('error', reject);
-    });
-    body = raw;
-  } catch (error) {
-    sendJson(response, 400, { error: error.message });
+    const chunks = [];
+    let bytes = 0;
+    for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+      bytes += chunk.length;
+      if (bytes > ANALYSIS_MAX_BYTES) {
+        request.resume();
+        sendJson(response, 413, { error: 'Analysis request is too large.' });
+        return;
+      }
+      chunks.push(chunk);
+    }
+    body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    if (!response.destroyed) sendJson(response, 400, { error: 'Invalid JSON body.' });
     return;
   }
 
-  const { spot, legs, maxProfit, maxLoss, netPrem, breakevens, greeks } = body;
-  if (!Array.isArray(legs) || !legs.length) {
-    sendJson(response, 400, { error: 'No legs provided.' });
+  const positive = (n) => Number.isFinite(n) && n > 0;
+  const whole = (n) => Number.isSafeInteger(n) && n >= 1 && n <= 10000;
+  const { spot, legs, lotSize, maxProfit, maxLoss, netPrem, breakevens } = body ?? {};
+  if (!positive(spot) || !whole(lotSize) || !Array.isArray(legs) || !legs.length || legs.length > 48 ||
+      legs.some((leg) => !leg || !['BUY', 'SELL'].includes(leg.action) ||
+        !['CE', 'PE'].includes(leg.type) || !positive(leg.strike) || !whole(leg.qty) ||
+        !Number.isFinite(leg.entryPrice) || leg.entryPrice < 0)) {
+    sendJson(response, 400, { error: 'Provide a valid spot, lot size, and 1 to 48 priced option legs.' });
     return;
   }
 
-  if (!GEMINI_API_KEY) {
-    sendJson(response, 500, { error: 'GEMINI_API_KEY is not set on the server.' });
+  const now = Date.now();
+  analysisAttempts = analysisAttempts.filter((time) => now - time < 60_000);
+  if (analysisInFlight >= 2 || analysisAttempts.length >= 10) {
+    sendJson(response, 429, { error: 'AI analysis is busy. Try again shortly.' });
     return;
   }
 
-  const legLines = legs.map((l, i) => {
-    const entry = Number(l.entryPrice ?? l.premium ?? 0);
-    const strike = Number(l.strike);
-    const premium = Number(l.premium ?? entry);
-    const lots = Number(l.lots ?? l.qty ?? 1);
-    const action = l.action === 'BUY' ? 'BUY' : 'SELL';
-    const type = l.type === 'CE' ? 'Call (CE)' : 'Put (PE)';
-    return `${i + 1}. ${action} ${type} Strike=${strike} Premium=${premium} Lots=${lots} Qty=${lots * 75}`;
-  }).join('\n');
+  const legLines = legs.map((l, i) =>
+    `${i + 1}. ${l.action} ${l.type} Strike=${l.strike} Premium=${l.entryPrice} Lots=${l.qty} Qty=${l.qty * lotSize}`
+  ).join('\n');
+  const amount = (n) => Number.isFinite(n) ? n : 'not provided';
 
-  const prompt = `You are an expert NSE options strategist. Analyze this NIFTY multi-leg options strategy.
+  const prompt = `Explain the modeled payoff and key risks of this NIFTY options position for educational purposes. Do not claim verified profitability or recommend placing a trade.
 
 Spot: ${spot}
-Max Profit: ${maxProfit}
-Max Loss: ${maxLoss}
-Net Premium: ${netPrem}
-Breakevens: ${Array.isArray(breakevens) ? breakevens.join(', ') : breakevens}
-
-Greek Aggregates:
-Delta: ${greeks?.delta}
-Gamma: ${greeks?.gamma}
-Theta/Day: ${greeks?.theta}
-Vega: ${greeks?.vega}
+Modeled max profit: ${amount(maxProfit)}
+Modeled max loss: ${amount(maxLoss)}
+Net premium: ${amount(netPrem)}
+Breakevens: ${Array.isArray(breakevens) ? breakevens.slice(0, 48).filter(positive).join(', ') : 'not provided'}
 
 Strategy Legs (Entry):
 ${legLines}
 
-Provide a concise, actionable AI analysis: market rationale, expected payoff, risk profile, and suggested adjustments. Keep it under 400 words.`;
+Keep it under 400 words.`;
 
+  analysisAttempts.push(now);
+  analysisInFlight++;
   try {
     const geminiResponse = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: { temperature: 0.7, maxOutputTokens: 1024 }
@@ -274,15 +304,22 @@ Provide a concise, actionable AI analysis: market rationale, expected payoff, ri
       }
     );
 
-    const data = await geminiResponse.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!geminiResponse.ok) {
-      sendJson(response, 502, { error: data?.error?.message || 'Gemini request failed.' });
+      await geminiResponse.body?.cancel();
+      sendJson(response, 502, { error: 'AI analysis provider is unavailable.' });
       return;
     }
-    sendJson(response, 200, { analysis: text || 'No analysis generated.' });
-  } catch (error) {
-    sendJson(response, 502, { error: error.message || 'Gemini request failed.' });
+    const data = await geminiResponse.json();
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (typeof text !== 'string' || !text.trim()) {
+      sendJson(response, 502, { error: 'The AI provider did not return an analysis.' });
+      return;
+    }
+    sendJson(response, 200, { analysis: text.trim() });
+  } catch {
+    sendJson(response, 502, { error: 'AI analysis provider is unavailable.' });
+  } finally {
+    analysisInFlight--;
   }
 }
 
@@ -347,7 +384,7 @@ const server = http.createServer(async (request, response) => {
 
   const assetName = url.pathname.slice(1);
   if (PUBLIC_ASSETS.has(assetName)) {
-    await serveStaticFile(response, path.join(__dirname, assetName));
+    await serveStaticFile(response, path.join(__dirname, PUBLIC_ASSETS.get(assetName)));
     return;
   }
 

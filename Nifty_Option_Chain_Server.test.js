@@ -17,14 +17,23 @@ async function getAvailablePort() {
   return port;
 }
 
-async function startServer({ preload = '', port }) {
+async function startServer({ preload = '', port, env = {} }) {
   const nodeArgs = [];
   if (preload) {
-    nodeArgs.push('--import', `data:text/javascript,${encodeURIComponent(preload)}`);
+    const bridge = `
+      import { createRequire } from 'node:module';
+      const require = createRequire(${JSON.stringify(__filename)});
+      require('node-fetch');
+      require.cache[require.resolve('node-fetch')].exports = (...args) => globalThis.fetch(...args);
+    `;
+    nodeArgs.push('--import', `data:text/javascript,${encodeURIComponent(preload + bridge)}`);
   }
   nodeArgs.push(path.join(__dirname, 'Nifty_Option_Chain_Server.js'));
   const child = spawn(process.execPath, nodeArgs, {
-    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
+    env: {
+      ...process.env, HOST: '127.0.0.1', PORT: String(port), REDIS_URL: '', REDIS_HOST: '',
+      GEMINI_ANALYSIS_ENABLED: 'false', GEMINI_API_KEY: '', GEMINI_MODEL: '', ...env
+    },
     stdio: ['ignore', 'ignore', 'pipe']
   });
   let stderr = '';
@@ -155,6 +164,27 @@ test('returns 502 with the NSE error message when NSE fails', async (t) => {
   assert.equal(payload.error, 'NSE returned HTTP 503.');
 });
 
+test('rejects an invalid spot snapshot without caching it', async (t) => {
+  const { child, baseUrl } = await startServer({
+    port: await getAvailablePort(),
+    preload: `
+      let attempts = 0;
+      globalThis.fetch = async (url) => ({
+        ok: true, json: async () => String(url).includes('contract-info') ? { expiryDates: ['05-Jun-2027'] } :
+          { records: { underlyingValue: ++attempts > 1 ? 24000 : null, data: [{ expiryDate: '05-Jun-2027' }] } }
+      });
+    `
+  });
+  t.after(() => child.kill());
+  const endpoint = baseUrl + '/api/option-chain?symbol=NIFTY';
+  const invalid = await fetch(endpoint);
+  assert.equal(invalid.status, 502);
+  assert.match((await invalid.json()).error, /no valid NIFTY spot/);
+  const valid = await fetch(endpoint);
+  assert.equal(valid.status, 200);
+  assert.equal((await valid.json()).records.underlyingValue, 24000);
+});
+
 test('rejects a non-NIFTY symbol and an unknown expiry with 400', async (t) => {
   const port = await getAvailablePort();
   const preload = `
@@ -216,7 +246,7 @@ test('serves only browser runtime assets and does not offer a URL proxy', async 
   const { child, baseUrl } = await startServer({ port });
   t.after(() => child.kill());
 
-  for (const asset of ['payoff-math.js', 'backtest-core.js']) {
+  for (const asset of ['payoff-math.js', 'backtest-core.js', 'libs/chart.umd.min.js', 'src/expand-boards.js']) {
     const response = await fetch(`${baseUrl}/${asset}`);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), /text\/javascript/);
@@ -224,4 +254,56 @@ test('serves only browser runtime assets and does not offer a URL proxy', async 
   for (const route of ['/api/proxy', '/package.json', '/Nifty_Option_Chain_Server.js', '/user_12leg_strategy.json']) {
     assert.equal((await fetch(baseUrl + route)).status, 404);
   }
+});
+
+const validAnalysis = {
+  spot: 24000, lotSize: 65, legs: [{ action: 'BUY', type: 'CE', strike: 24000, entryPrice: 0, qty: 2 }]
+};
+const postAnalysis = (baseUrl, body, contentType = 'application/json') => fetch(baseUrl + '/api/analyze', {
+  method: 'POST', headers: { 'Content-Type': contentType }, body
+});
+
+test('AI analysis is disabled unless explicitly configured', async (t) => {
+  const { child, baseUrl } = await startServer({
+    port: await getAvailablePort(), env: { GEMINI_API_KEY: 'test-only', GEMINI_MODEL: 'gemini-fake' }
+  });
+  t.after(() => child.kill());
+  const response = await postAnalysis(baseUrl, JSON.stringify(validAnalysis));
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /not enabled/);
+});
+
+test('AI analysis validates input, sends the configured auth and actual lot size, and limits requests', async (t) => {
+  const { child, baseUrl } = await startServer({
+    port: await getAvailablePort(),
+    env: { GEMINI_API_KEY: 'test-only', GEMINI_MODEL: 'gemini-fake', GEMINI_ANALYSIS_ENABLED: 'true' },
+    preload: `
+      let calls = 0;
+      globalThis.fetch = async (url, opts) => {
+        if (!String(url).endsWith('/gemini-fake:generateContent') || opts.headers['x-goog-api-key'] !== 'test-only' ||
+            !opts.signal || !JSON.parse(opts.body).contents[0].parts[0].text.includes('Premium=0 Lots=2 Qty=130'))
+          throw new Error('unexpected provider request');
+        if (++calls === 1) return { ok: false };
+        return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Fixture analysis' }] } }] }) };
+      };
+    `
+  });
+  t.after(() => child.kill());
+  assert.equal((await postAnalysis(baseUrl, 'null', 'text/plain')).status, 415);
+  assert.equal((await postAnalysis(baseUrl, 'x'.repeat(16_385))).status, 413);
+  for (const invalid of ['null', '{', JSON.stringify({ ...validAnalysis, legs: [null] }),
+    JSON.stringify({ ...validAnalysis, lotSize: 1.5 })]) {
+    assert.equal((await postAnalysis(baseUrl, invalid)).status, 400);
+  }
+  const payload = JSON.stringify(validAnalysis);
+  const failed = await postAnalysis(baseUrl, payload);
+  assert.equal(failed.status, 502);
+  assert.deepEqual(await failed.json(), { error: 'AI analysis provider is unavailable.' });
+  for (let i = 0; i < 9; i++) {
+    const ok = await postAnalysis(baseUrl, payload);
+    assert.equal(ok.status, 200);
+    assert.deepEqual(await ok.json(), { analysis: 'Fixture analysis' });
+  }
+  assert.equal((await postAnalysis(baseUrl, payload)).status, 429);
+  assert.equal((await fetch(baseUrl + '/health')).status, 200);
 });
