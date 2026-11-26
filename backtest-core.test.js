@@ -64,14 +64,23 @@ test('missing premiums are priced without mutating the original legs; a zero pre
 test('rejects invalid dates and values, and defaults to the last weekday', () => {
   assert.throws(() => scenario({ ...config, end: config.start }), /after the start/);
   assert.throws(() => scenario({ ...config, end: '2027-01-10' }), /weekday expiry/);
+  assert.throws(() => scenario({ ...config, start: '11/01/2027', end: '08/01/2027' }), /after the start/);
   assert.throws(() => scenario({ ...config, end: '2029-01-11' }), /366 calendar/);
   assert.throws(() => scenario({ ...config, lotSize: 1.5 }), /whole lot size/);
+  assert.throws(() => scenario({ ...config, stopLossPct: -1 }), /nonnegative stop-loss/);
   assert.deepEqual(defaultRange(new Date('2027-01-10T20:00:00Z')), { start: '2026-12-09', end: '2027-01-08' });
 });
 
 test('Monte Carlo aggregates the results of all requested paths', () => {
   const result = monteCarlo(config);
   assert.deepEqual(result, { count: 20, wins: 20, mean: 285, worst: 285, best: 285 });
+  assert.throws(() => monteCarlo(config, 0), /positive whole number/);
+  assert.throws(() => monteCarlo(config, 1.5), /positive whole number/);
+});
+
+test('scenario normalizes supported date formats before calculating dates', () => {
+  const result = scenario({ ...config, start: '08/01/2027', end: '11/01/2027' });
+  assert.deepEqual(result.rows.map(row => row.iso), ['2027-01-08', '2027-01-11']);
 });
 
 test('repriceEntry calculates entryPrice at startSpot so Day 0 gross P&L is exactly zero', () => {
