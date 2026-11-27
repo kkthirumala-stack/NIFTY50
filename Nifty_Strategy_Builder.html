@@ -146,6 +146,18 @@
     .color-legend .swatch.info { background: var(--blue); }
     .color-legend .swatch.special { background: var(--violet); }
 
+    /* Risk alert banner (color-coded) */
+    .risk-alert-banner {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 14px; margin-bottom: 12px;
+      border-left: 4px solid var(--teal); border-radius: 8px;
+      background: var(--panel); box-shadow: var(--shadow-sm);
+      font-size: 12px; font-weight: 600; color: var(--text);
+    }
+    .risk-alert-label { font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; color: var(--muted); white-space: nowrap; }
+    .risk-alert-items { flex: 1; line-height: 1.4; }
+    body.dark .risk-alert-banner { background: var(--panel-alt); }
+
     /* Revamp: Quick launch feature grid */
     .feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; padding: 12px 14px 4px; }
     .feature-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 13px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-alt); cursor: pointer; transition: transform .1s, border-color .15s, box-shadow .15s; text-decoration: none; color: inherit; }
@@ -1116,6 +1128,17 @@
     .strategy-grid .strategy-tag.others { background: var(--amber-soft); color: var(--amber); }
     @media (max-width: 1080px) { .pnl-summary-row { grid-template-columns: repeat(3, 1fr); } }
     @media (max-width: 720px) { .pnl-summary-row { grid-template-columns: repeat(2, 1fr); } }
+
+    /* Strategy comparison table */
+    .compare-content { display: grid; gap: 10px; }
+    .compare-selectors { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 8px; }
+    .compare-selectors .field { display: grid; gap: 4px; }
+    .compare-selectors .field > span { font-size: var(--text-xs); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+    .compare-table th, .compare-table td { border-bottom: 1px solid var(--border); padding: 7px 10px; text-align: center; font-size: 11px; }
+    .compare-table th:first-child, .compare-table td:first-child { text-align: left; color: var(--muted); font-weight: 700; }
+    .compare-table th { background: var(--panel-alt); border-bottom: 2px solid var(--border); }
+    .compare-table td { color: var(--text); font-weight: 600; }
+
     @media (max-width: 900px) {
       .workspace { grid-template-columns: 1fr; gap: 10px; }
       .rail, .risk-rail { position: static; top: auto; grid-column: auto; }
@@ -1217,40 +1240,71 @@
         <span class="legend-item"><span class="swatch special"></span> Special</span>
       </div>
       <!-- Executive Summary Dashboard (PRD) -->
-      <section class="board exec-hero" aria-label="Executive Summary Dashboard" style="margin-bottom:12px; border:1px solid var(--border-strong); box-shadow:0 8px 24px #0f827122; background:linear-gradient(135deg,#eef8f6 0%,#ffffff 100%);">
+      <section class="board exec-hero" aria-label="AI Summary Dashboard" style="margin-bottom:12px; border:1px solid var(--border-strong); box-shadow:0 8px 24px #0f827122; background:linear-gradient(135deg,#eef8f6 0%,#ffffff 100%);">
         <details class="board extra" open style="background:transparent; border:none; box-shadow:none;">
-          <summary><span> Executive Summary Dashboard</span></summary>
+          <summary><span> 🤖 AI Summary Dashboard</span></summary>
           <div class="doc-body" style="padding:16px;">
-            <div id="execSummaryGrid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px;">
-              <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px 14px; text-align:center; box-shadow:0 2px 8px #0000000a;">
-                <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">MARKET REGIME</div>
-                <div class="v" style="font-size:14px; font-weight:800; color:var(--teal-dark);" id="execRegime">--</div>
+            <!-- Market Snapshot -->
+            <div class="market-snapshot" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; margin-bottom:14px;">
+              <div class="stat teal" style="text-align:center;">
+                <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">SPOT</div>
+                <div class="v" style="font-size:13px; font-weight:800; color:var(--teal-dark);" id="execSpot">--</div>
               </div>
-             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
-               <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">VOLATILITY STATE</div>
-               <div class="v" style="font-size:13px; font-weight:800;" id="execVol">--</div>
-             </div>
-             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
-               <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">RECOMMENDED STRATEGY</div>
-               <div class="v" style="font-size:12px; font-weight:800;" id="execStrategy">--</div>
-             </div>
-             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
-               <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">CONFIDENCE SCORE</div>
-               <div class="v" style="font-size:13px; font-weight:800;" id="execConf">--</div>
-             </div>
-             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
-               <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">EXPECTED RANGE</div>
-               <div class="v" style="font-size:11px; font-weight:800;" id="execRange">--</div>
-             </div>
-             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
-               <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">RISK ALERTS</div>
-               <div class="v" style="font-size:11px; font-weight:800;" id="execAlerts">--</div>
-             </div>
-           </div>
-           <div id="execRationale" style="margin-top:8px; font-size:11px; color:var(--muted);"></div>
-         </div>
-       </details>
-     </section>
+              <div class="stat" style="text-align:center;">
+                <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">ATM STRIKE</div>
+                <div class="v" style="font-size:13px; font-weight:800;" id="execAtm">--</div>
+              </div>
+              <div class="stat" style="text-align:center;">
+                <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">PCR</div>
+                <div class="v" style="font-size:13px; font-weight:800;" id="execPcr">--</div>
+              </div>
+              <div class="stat" style="text-align:center;">
+                <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">VIX</div>
+                <div class="v" style="font-size:13px; font-weight:800;" id="execVix">--</div>
+              </div>
+              <div class="stat" style="text-align:center;">
+                <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">DTE</div>
+                <div class="v" style="font-size:13px; font-weight:800;" id="execDte">--</div>
+              </div>
+            </div>
+
+            <!-- Regime + Recommendation -->
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-bottom:14px;">
+              <div class="stat teal" style="text-align:center;">
+                <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">MARKET REGIME</div>
+                <div class="v" style="font-size:15px; font-weight:800; color:var(--teal-dark);" id="execRegime">--</div>
+              </div>
+              <div class="stat green" style="text-align:center;">
+                <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">VOLATILITY STATE</div>
+                <div class="v" style="font-size:13px; font-weight:800;" id="execVol">--</div>
+              </div>
+              <div class="stat violet" style="text-align:center;">
+                <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">RECOMMENDED</div>
+                <div class="v" style="font-size:12px; font-weight:800;" id="execStrategy">--</div>
+              </div>
+              <div class="stat blue" style="text-align:center;">
+                <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">CONFIDENCE</div>
+                <div class="v" style="font-size:13px; font-weight:800;" id="execConf">--</div>
+              </div>
+              <div class="stat amber" style="text-align:center;">
+                <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">EXPECTED RANGE</div>
+                <div class="v" style="font-size:11px; font-weight:800;" id="execRange">--</div>
+              </div>
+            </div>
+
+            <!-- Risk Alerts Banner -->
+            <div id="execAlertsBanner" class="risk-alert-banner" aria-label="Risk alerts">
+              <span class="risk-alert-label">⚠ Risk Alerts</span>
+              <span class="risk-alert-items" id="execAlerts">--</span>
+            </div>
+
+            <!-- AI Rationale -->
+            <div id="execRationale" style="margin-top:10px; font-size:11.5px; color:var(--text); line-height:1.5; padding:10px 12px; background:var(--panel-alt); border-radius:8px; border-left:3px solid var(--teal);">
+              <strong>AI Assessment:</strong> <span id="execRationaleText">Loading market data…</span>
+            </div>
+          </div>
+        </details>
+      </section>
      <section class="board market-bar" aria-label="Market and expiry settings">
       <div class="market-row">
         <label class="field grow">
@@ -1381,6 +1435,37 @@
       <div class="pnl-card"><div class="pnl-title">Breakeven</div><div class="pnl-val" id="summaryBE">—</div></div>
       <div class="pnl-card"><div class="pnl-title">Est. Margin</div><div class="pnl-val" id="summaryMargin">₹0</div></div>
     </div>
+
+    <!-- Strategy Comparison Panel -->
+    <section class="board compare-panel" aria-label="Strategy Comparison" style="margin-bottom:12px;">
+      <details class="board extra" open>
+        <summary><span> ⚖️ Strategy Comparison</span><span class="muted" style="margin-left:8px; font-size:10px;">Select 2-4 strategies to compare side-by-side</span></summary>
+        <div class="compare-content" style="padding:12px 16px;">
+          <div class="compare-selectors" id="compareSelectors" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; margin-bottom:12px;">
+            <label class="field"><span>Strategy 1</span><select id="cmpStrategy1" class="cmp-select"><option value="">Select strategy...</option></select></label>
+            <label class="field"><span>Strategy 2</span><select id="cmpStrategy2" class="cmp-select"><option value="">Select strategy...</option></select></label>
+            <label class="field"><span>Strategy 3</span><select id="cmpStrategy3" class="cmp-select"><option value="">Select strategy...</option></select></label>
+            <label class="field"><span>Strategy 4</span><select id="cmpStrategy4" class="cmp-select"><option value="">Select strategy...</option></select></label>
+          </div>
+          <div id="cmpTableContainer" style="overflow-x:auto; margin-top:8px;">
+            <table class="compare-table" style="width:100%; border-collapse:collapse; font-size:11px;">
+              <thead>
+                <tr style="background:var(--panel-alt); border-bottom:2px solid var(--border);">
+                  <th style="padding:8px 10px; text-align:left; font-weight:700; color:var(--text);">Metric</th>
+                  <th style="padding:8px 10px; text-align:center; font-weight:700; color:var(--text);">Strategy 1</th>
+                  <th style="padding:8px 10px; text-align:center; font-weight:700; color:var(--text);">Strategy 2</th>
+                  <th style="padding:8px 10px; text-align:center; font-weight:700; color:var(--text);">Strategy 3</th>
+                  <th style="padding:8px 10px; text-align:center; font-weight:700; color:var(--text);">Strategy 4</th>
+                </tr>
+              </thead>
+              <tbody id="cmpTableBody">
+                <tr><td colspan="5" style="padding:20px; text-align:center; color:var(--muted);">Select strategies above to compare</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+    </section>
 
     <div class="workspace">
       <aside class="board rail" aria-label="Strategy templates">
@@ -1595,23 +1680,34 @@
             </div>
             <div class="skeleton skeleton-metric" id="sklMetrics"></div>
 
-            <div class="scenario-row">
-              <label class="field tight">
-                <span>Target Spot (₹)</span>
-                <input id="scenarioSpot" type="number" step="50" placeholder="e.g. 24000">
-              </label>
-              <label class="field tight">
-                <span>Target DTE (days)</span>
-                <input id="scenarioDte" type="number" min="0" max="90" step="1" value="0">
-              </label>
-              <label class="field tight">
-                <span>IV Shift (+/-% pt)</span>
-                <input id="scenarioIvShift" type="number" min="-50" max="50" step="1" value="0">
-              </label>
-              <button class="btn primary" id="calcScenarioBtn" type="button">Simulate P&L</button>
-              <div class="scenario-result">
-                <div class="k">Estimated Outcome</div>
-                <div class="v" id="scenarioResult">--</div>
+<div class="scenario-row">
+                <div class="scenario-presets" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:6px; margin-bottom:8px; font-size:11px;">
+                  <button class="btn small ghost" title="Spot -2%" onclick="$('#scenarioSpot').value = ''; const spot=getSpot()||PayoffMath.CONFIG.FALLBACK_SPOT; $('#scenarioSpot').value=Math.round(spot*0.98)/1;$('#calcScenarioBtn').click()">Spot -2%</button>
+                  <button class="btn small ghost" title="Spot -1%" onclick="$('#scenarioSpot').value = ''; const spot=getSpot()||PayoffMath.CONFIG.FALLBACK_SPOT; $('#scenarioSpot').value=Math.round(spot*0.99)/1;$('#calcScenarioBtn').click()">Spot -1%</button>
+                  <button class="btn small ghost" title="Current Spot" onclick="$('#calcScenarioBtn').click()">Current</button>
+                  <button class="btn small ghost" title="Spot +1%" onclick="$('#scenarioSpot').value = ''; const spot=getSpot()||PayoffMath.CONFIG.FALLBACK_SPOT; $('#scenarioSpot').value=Math.round(spot*1.01)/1;$('#calcScenarioBtn').click()">Spot +1%</button>
+                  <button class="btn small ghost" title="Spot +2%" onclick="$('#scenarioSpot').value = ''; const spot=getSpot()||PayoffMath.CONFIG.FALLBACK_SPOT; $('#scenarioSpot').value=Math.round(spot*1.02)/1;$('#calcScenarioBtn').click()">Spot +2%</button>
+                  <button class="btn small ghost" title="IV -10%" onclick="$('#scenarioIvShift').value = -10; $('#calcScenarioBtn').click()">IV -10%</button>
+                  <button class="btn small ghost" title="IV +10%" onclick="$('#scenarioIvShift').value = 10; $('#calcScenarioBtn').click()">IV +10%</button>
+                  <button class="btn small ghost" title="Full Grid" onclick="simulateAllScenarios()">Full Grid</button>
+                </div>
+                <label class="field tight">
+                  <span>Target Spot (₹)</span>
+                  <input id="scenarioSpot" type="number" step="50" placeholder="e.g. 24000">
+                </label>
+                <label class="field tight">
+                  <span>Target DTE (days)</span>
+                  <input id="scenarioDte" type="number" min="0" max="90" step="1" value="0">
+                </label>
+                <label class="field tight">
+                  <span>IV Shift (+/- pts)</span>
+                  <input id="scenarioIvShift" type="number" min="-50" max="50" step="1" value="0">
+                </label>
+                <button class="btn primary" id="calcScenarioBtn" type="button">Simulate P&L</button>
+                <div class="scenario-result">
+                  <div class="k">Estimated Outcome</div>
+                  <div class="v" id="scenarioResult">--</div>
+                </div>
               </div>
             </div>
           </div>
@@ -3798,10 +3894,16 @@
         let netDelta = 0, netGamma = 0, netTheta = 0, netVega = 0;
         let grossPremium = 0;
         let pnl = 0;
+        let dte = 45; // default
         if (pm && legs.length) {
           const r = pm.CONFIG.RISK_FREE_RATE;
           // Expiry and IV come from the loaded chain (same helpers the main payoff engine uses)
           const yrs = nsb ? Math.max(1 / 365, nsb.timeToExpiryYears()) : 7 / 365;
+          // Get DTE from chain if available
+          if (nsb && nsb.timeToExpiryYears) {
+            dte = Math.round(1 / (nsb.timeToExpiryYears() * 365.25));
+            if (dte < 1) dte = 1;
+          }
           for (const leg of legs) {
             const strike = Number(leg.strike); const type = leg.type; const action = leg.action;
             const qty = Number(leg.qty || 1);
@@ -3826,9 +3928,56 @@
         const ptAmt = grossPremium * ptPct / 100;
         const fmt = (n) => (n >= 0 ? '+' : '') + Math.round(n).toLocaleString('en-IN');
         const color = pnl >= 0 ? '#15824c' : '#cf3746';
+
+        // ── Position Health Score (0-100) ──
+        let health = 100;
+        // Delta risk
+        if (Math.abs(netDelta) > 0.5) health -= 30;
+        else if (Math.abs(netDelta) > 0.3) health -= 15;
+        // Gamma risk
+        if (Math.abs(netGamma) > 10) health -= 25;
+        else if (Math.abs(netGamma) > 5) health -= 10;
+        // DTE risk
+        if (dte < 7) health -= 30;
+        else if (dte > 60) health -= 10;
+        // Breakeven check
+        const stats = pm.computePayoffStats({ legs, lotSize, spot, years: Math.max(1/365, (nsb?nsb.timeToExpiryYears():7/365)), vol: pm.CONFIG.DEFAULT_IV || 0.16 });
+        if (stats && stats.breakevens && stats.breakevens.length) {
+          const closestBE = Math.min(...stats.breakevens.map(b => Math.abs(spot - b)));
+          if (closestBE < 50) health -= 20;
+          else if (closestBE > 1000) health -= 10;
+        }
+        // IV risk (use default or approximate from chain)
+        let atmIV = pm.CONFIG.DEFAULT_IV || 0.16;
+        if (nsb && nsb.impliedVolatilityFor) {
+          // approximate ATM IV from first leg
+          const firstLeg = legs[0];
+          if (firstLeg && firstLeg.strike && firstLeg.type) {
+            const approxIV = nsb.impliedVolatilityFor(firstLeg, Math.max(1/365, (nsb.timeToExpiryYears?nsb.timeToExpiryYears():7/365)));
+            if (typeof approxIV === 'number' && Number.isFinite(approxIV) && approxIV > 0) atmIV = approxIV;
+          }
+        }
+        if (atmIV < 0.15 || atmIV > 0.40) health -= 15;
+        // P&L sign
+        if (pnl < 0) health -= 10;
+        // Round and clamp
+        health = Math.max(0, Math.min(100, Math.round(health)));
+        const healthColor = health >= 70 ? '#15824c' : health >= 40 ? '#a8690b' : '#cf3746';
+        const healthLabel = health >= 70 ? '🟢 Healthy' : health >= 40 ? '🟡 Moderate' : '🔴 Caution';
+
         panel.innerHTML = `
           <div class="risk-panel-head">
             <h2>Risk Dashboard</h2>
+            <div class="health-score" style="float:right; background:${healthColor}; color:#fff; padding:6px 10px; border-radius:6px; font-weight:700; font-size:12px; margin-left:12px;">${healthLabel} <span style="font-size:11px;">(${health})</span></div>
+          </div>
+          <div class="risk-alert-banner" style="background:${healthColor}15; border-left:4px solid ${healthColor}; padding:10px 12px; margin:0 0 12px; border-radius:6px;">
+            <div style="font-weight:700; color:${healthColor}; font-size:13px; display:flex; align-items:center; gap:8px;">
+              <span>${health >= 70 ? '🟢' : health >= 40 ? '🟡' : '🔴'}</span>
+              <span>${health >= 70 ? 'Position Healthy' : health >= 40 ? 'Monitor Closely' : 'Action Required'}</span>
+            </div>
+            <div style="font-size:11px; color:var(--muted); margin-top:4px;">
+              ${health >= 70 ? 'Your position is in a good state with manageable risk levels.' : health >= 40 ? 'Some risk factors need attention. Review Greeks and DTE.' : 'High risk detected. Consider adjusting or closing positions.'}
+            </div>
           </div>
           <div class="risk-hero">
             <div class="k">Net P&L</div>
@@ -3841,6 +3990,7 @@
             <div class="risk-row"><span class="k">Gamma</span><span class="v">${netGamma.toFixed(4)}</span></div>
             <div class="risk-row"><span class="k">Theta / day</span><span class="v">${netTheta >= 0 ? '+' : ''}${netTheta.toFixed(0)}</span></div>
             <div class="risk-row"><span class="k">Vega / 1%</span><span class="v">${netVega >= 0 ? '+' : ''}${netVega.toFixed(0)}</span></div>
+            <div class="risk-row"><span class="k">DTE</span><span class="v">${dte}</span></div>
             <div class="risk-row"><span class="k">Lots</span><span class="v">${lots}</span></div>
             <div class="risk-row"><span class="k">SL / PT</span><span class="v">${slPct ? 'SL '+slPct+'%' : '–'} ${ptPct ? 'PT '+ptPct+'%' : '–'}</span></div>
           </div>
@@ -7028,6 +7178,61 @@
         renderStrategyList();
       }
 
+      // ── Strategy Comparison ──
+      function initStrategyComparison() {
+        const templatesByName = [...new Map(templates.map((t) => [t.name, t])).values()];
+        const optionsHtml = templatesByName.map((t) => `<option value="${escHtml(t.name)}">${escHtml(t.name)}</option>`).join('');
+        ['cmpStrategy1','cmpStrategy2','cmpStrategy3','cmpStrategy4'].forEach((id) => {
+          const sel = document.getElementById(id);
+          if (sel) { sel.innerHTML = '<option value="">Select strategy...</option>' + optionsHtml; sel.addEventListener('change', renderStrategyComparison); }
+        });
+        renderStrategyComparison();
+      }
+
+      function renderStrategyComparison() {
+        const tableBody = document.getElementById('cmpTableBody');
+        if (!tableBody) return;
+        const names = ['cmpStrategy1','cmpStrategy2','cmpStrategy3','cmpStrategy4'].map((id) => {
+          const el = document.getElementById(id);
+          return el ? el.value : '';
+        }).filter(Boolean);
+        const validNames = names.filter((n) => n && templates.some((t) => t.name === n));
+        tableBody.innerHTML = '';
+        if (!validNames.length) {
+          tableBody.innerHTML = `<tr><td colspan="5" style="padding:20px; text-align:center; color:var(--muted);">Select strategies above to compare</td></tr>`;
+          return;
+        }
+        const tpls = validNames.map((n) => templates.find((t) => t.name === n));
+        const metrics = [
+          { label: 'Strategy', key: 'name', highlight: true },
+          { label: 'POP %', key: 'pop', fmt: (v) => (v ? v.toFixed(1) : '—') },
+          { label: 'Net Credit', key: 'netCreditTarget', fmt: (v) => (v ? formatMoney(v) : '—') },
+          { label: 'Max Profit', key: 'maxProfit', fmt: (v) => (v ? formatMoney(v) : '—') },
+          { label: 'Max Loss', key: 'maxLoss', fmt: (v) => (v ? formatMoney(v) : '—') },
+          { label: 'Reward / Risk', key: 'rr', fmt: (v) => (v ? v.toFixed(2) : '—') },
+          { label: 'Margin (L)', key: 'margin', fmt: (v) => (v ? v + 'L' : '—') },
+          { label: 'Legs', key: 'legsLen', fmt: (t) => (t.legs ? t.legs.length : '—') },
+          { label: 'Backtest Win Rate', key: 'btWinRate', fmt: (t) => { const m = btMetrics(t.name); return m ? m.winRate + '%' : '—'; } },
+          { label: 'Backtest Score', key: 'btScore', fmt: (t) => { const m = btMetrics(t.name); return m ? m.score.toFixed(1) : '—'; } },
+          { label: 'Risk', key: 'risk', fmt: (t) => { const m = btMetrics(t.name); if (!m) return '—'; const wr = Number(m.winRate) || 0; const pf = m.profitFactor === '∞' ? 999 : Number(m.profitFactor); return wr >= 60 && pf >= 1.2 ? 'Safe' : wr >= 45 && pf >= 0.8 ? 'Moderate' : 'High'; } },
+        ];
+        metrics.forEach((metric) => {
+          const cells = tpls.map((t) => {
+            let val = '';
+            if (metric.key === 'name') val = escHtml(t.name);
+            else if (metric.key === 'rr') { const m = btMetrics(t.name); const ml = Math.abs(Number(t.maxLoss) || 0); val = ml > 0 ? Math.min(5, Math.abs(Number(t.maxProfit) || 0) / ml).toFixed(2) : '—'; }
+            else if (metric.key === 'legsLen') val = (t.legs ? t.legs.length : '—').toString();
+            else if (metric.key === 'btWinRate' || metric.key === 'btScore' || metric.key === 'risk') val = metric.fmt(t);
+            else if (metric.key === 'pop' || metric.key === 'netCreditTarget' || metric.key === 'maxProfit' || metric.key === 'maxLoss' || metric.key === 'margin') val = metric.fmt(t[metric.key]);
+            return `<td class="${metric.highlight ? 'selected-row' : ''}">${val}</td>`;
+          }).join('');
+          const highlightCls = metric.highlight ? '' : 'metric-cell';
+          tableBody.innerHTML += `<tr><td class="${highlightCls}">${escHtml(metric.label)}</td>${cells}</tr>`;
+        });
+      }
+
+
+
       function applyCrownStep() {
         const cs = state.crownState;
         if (!cs || cs.step >= cs.steps.length) {
@@ -7841,7 +8046,31 @@
         }
       });
 
-      // Rule Inputs
+      // Scenario Simulator — Full Grid
+      window.simulateAllScenarios = function() {
+        const el = $('#scenarioResult');
+        if (!state.legs.length) { el.textContent = 'Add strategy legs first'; el.className = 'v amber'; return; }
+        const missing = state.legs.filter((leg) => !hasEntryPrice(leg));
+        if (missing.length) { el.textContent = 'Load option chain for entry prices'; el.className = 'v amber'; return; }
+        const baseSpot = getSpot() || getAtm() || PayoffMath.CONFIG.FALLBACK_SPOT;
+        const dteVal = number($('#scenarioDte').value);
+        const ivShiftBase = number($('#scenarioIvShift').value) / 100;
+        const scenarios = [
+          { label: 'Spot -2%', spot: baseSpot * 0.98, ivShift: ivShiftBase },
+          { label: 'Spot -1%', spot: baseSpot * 0.99, ivShift: ivShiftBase },
+          { label: 'Current', spot: baseSpot, ivShift: ivShiftBase },
+          { label: 'Spot +1%', spot: baseSpot * 1.01, ivShift: ivShiftBase },
+          { label: 'Spot +2%', spot: baseSpot * 1.02, ivShift: ivShiftBase },
+          { label: 'IV -10%', spot: baseSpot, ivShift: ivShiftBase - 0.10 },
+          { label: 'IV +10%', spot: baseSpot, ivShift: ivShiftBase + 0.10 },
+        ];
+        let results = scenarios.map((sc) => {
+          const pnl = modeledPnlAt(Math.round(sc.spot), dteVal, sc.ivShift);
+          return `${sc.label}: ${pnl !== null && Number.isFinite(pnl) ? formatMoney(Math.round(pnl)) : '--'}`;
+        });
+        el.textContent = results.join('  |  ');
+        el.className = 'v';
+      };
       ['#accountSize', '#riskPct', '#targetPct', '#stopPct'].forEach((sel) => {
         $(sel).addEventListener('input', renderRules);
       });
@@ -10964,36 +11193,51 @@ function finishBacktest() {
          return regime;
        }
 
-       function updateExecSummary() {
-         if (!state.chain) return;
-         const regime = classifyRegime();
-         const vix = Number(state.chain.records?.indiaVIX?.lastPrice) || 15;
-         const pcr = getPCR();
-         const spot = getSpot() || 0;
-         const maxPain = getMaxPain() || spot;
-         const volState = vix > 25 ? 'Extreme' : vix > 18 ? 'High' : vix > 13 ? 'Moderate' : 'Low';
-         // Recommend strategy based on regime
-         let rec = 'Iron Condor', conf = 60, rationale = 'Neutral regime - balanced non-directional strategy.';
-         if (regime === 'CRASH' || regime === 'HIGH_VOL') { rec = 'Short Straddle / Strangle'; conf = 75; rationale = 'High volatility - premium selling benefits from IV crush.'; }
-         else if (regime === 'TRENDING_UP') { rec = 'Bull Call Spread'; conf = 70; rationale = 'Uptrend - directional bullish with defined risk.'; }
-         else if (regime === 'TRENDING_DOWN') { rec = 'Bear Put Spread'; conf = 70; rationale = 'Downtrend - directional bearish with defined risk.'; }
-         else if (regime === 'BREAKOUT') { rec = 'Long Straddle'; conf = 65; rationale = 'Breakout likely - long volatility captures large move.'; }
-         // Alerts
-         const alerts = [];
-         if (vix > 25) alerts.push('High VIX');
-         if (pcr < 0.7 || pcr > 1.3) alerts.push('PCR extreme');
-         if (Math.abs(spot - maxPain) > 200) alerts.push('Spot far from max pain');
-         if (!alerts.length) alerts.push('None');
-         const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
-         set('execRegime', regime);
-         set('execVol', volState + ' (' + vix.toFixed(1) + ')');
-         set('execStrategy', rec);
-         set('execConf', conf + '%');
-         set('execRange', Math.round(maxPain - 200) + ' - ' + Math.round(maxPain + 200));
-         set('execAlerts', alerts.join(', '));
-         const r = document.getElementById('execRationale');
-         if (r) r.textContent = rationale;
-       }
+function updateExecSummary() {
+          if (!state.chain) return;
+          const regime = classifyRegime();
+          const vix = Number(state.chain.records?.indiaVIX?.lastPrice) || 15;
+          const pcr = getPCR();
+          const spot = getSpot() || 0;
+          const maxPain = getMaxPain() || spot;
+          const volState = vix > 25 ? 'Extreme' : vix > 18 ? 'High' : vix > 13 ? 'Moderate' : 'Low';
+          // Recommend strategy based on regime
+          let rec = 'Iron Condor', conf = 60, rationale = 'Neutral regime - balanced non-directional strategy.';
+          if (regime === 'CRASH' || regime === 'HIGH_VOL') { rec = 'Short Straddle / Strangle'; conf = 75; rationale = 'High volatility - premium selling benefits from IV crush.'; }
+          else if (regime === 'TRENDING_UP') { rec = 'Bull Call Spread'; conf = 70; rationale = 'Uptrend - directional bullish with defined risk.'; }
+          else if (regime === 'TRENDING_DOWN') { rec = 'Bear Put Spread'; conf = 70; rationale = 'Downtrend - directional bearish with defined risk.'; }
+          else if (regime === 'BREAKOUT') { rec = 'Long Straddle'; conf = 65; rationale = 'Breakout likely - long volatility captures large move.'; }
+          // Alerts
+          const alerts = [];
+          if (vix > 25) alerts.push('High VIX');
+          if (pcr < 0.7 || pcr > 1.3) alerts.push('PCR extreme');
+          if (Math.abs(spot - maxPain) > 200) alerts.push('Spot far from max pain');
+          if (!alerts.length) alerts.push('None');
+          const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+          set('execRegime', regime);
+          set('execVol', volState + ' (' + vix.toFixed(1) + ')');
+          set('execStrategy', rec);
+          set('execConf', conf + '%');
+          set('execRange', Math.round(maxPain - 200) + ' - ' + Math.round(maxPain + 200));
+          set('execSpot', Number(spot).toFixed(0));
+          set('execAtm', Number(Math.round(spot / 100) * 100).toFixed(0));
+          set('execPcr', pcr.toFixed(2));
+          set('execVix', vix.toFixed(1));
+          set('execDte', Math.ceil((maxPain || spot) / 50) * 5 || '--');
+          set('execAlerts', alerts.join(', '));
+          // Update risk alert banner color
+          const banner = document.getElementById('execAlertsBanner');
+          if (banner) {
+            banner.className = 'risk-alert-banner';
+            if (alerts.includes('High VIX')) banner.style.borderLeftColor = 'var(--red)';
+            else if (alerts.includes('PCR extreme')) banner.style.borderLeftColor = 'var(--red)';
+            else if (alerts.includes('Spot far from max pain')) banner.style.borderLeftColor = 'var(--amber)';
+            else banner.style.borderLeftColor = 'var(--teal)';
+          }
+          // Rationale
+          const r = document.getElementById('execRationaleText');
+          if (r) r.textContent = rationale;
+        }
 
       function getPCR() {
         const rows = getOiRows();
@@ -13215,6 +13459,7 @@ if (data.paperTrades) {
       });
 
       renderStrategies();
+      initStrategyComparison();
       fetchChain();
       state.refreshTimer = setInterval(() => {
         if (!document.hidden && !$('#refreshBtn').disabled) fetchChain();
