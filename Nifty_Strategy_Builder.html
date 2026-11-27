@@ -7289,19 +7289,22 @@
             setDataSourceState(state.chain && state.chainSource !== 'simulated' ? 'delayed' : 'failed');
           }
           
-          // Fallback: If no chain data at all, generate simulated expiries for offline mode
+          // Fallback: If no chain data at all, generate simulated chain so the
+          // option chain table and builder render even when NSE is unreachable
+          // (e.g. Render cloud IPs geo-blocked by NSE).
           if (!state.chain) {
             const simulatedExpiries = generateSimulatedExpiries();
             populateExpiries(simulatedExpiries);
             state.chainSource = 'simulated';
-            // Create minimal chain structure for the selected expiry
-            const simChain = simulateChainForExpiry(state.expiry || simulatedExpiries[0]);
+            const expiry = state.expiry || simulatedExpiries[0];
+            const simChain = simulateChainForExpiry(expiry);
+            const rows = buildSimulatedChainRows(simChain.spot, expiry, PayoffMath.CONFIG.DEFAULT_IV);
             state.chain = {
               records: {
                 underlyingValue: simChain.spot,
                 expiryDates: simulatedExpiries,
-                selectedExpiry: state.expiry || simulatedExpiries[0],
-                data: [] // Empty chain data for simulated mode
+                selectedExpiry: expiry,
+                data: rows
               }
             };
             updateMarketHeader();
@@ -9162,6 +9165,48 @@ function finishBacktest() {
           strikes.push(atm + i * 50);
         }
         return { spot, atm, strikes, expiry };
+      }
+
+      // Build full CE/PE option chain rows priced via Black-Scholes so the
+      // option-chain table and builder render when NSE is unreachable
+      // (e.g. Render cloud IPs geo-blocked by NSE).
+      function buildSimulatedChainRows(spot, expiry, baseIvDecimal) {
+        const atm = Math.round(spot / 50) * 50;
+        const exDate = new Date(expiry);
+        const dte = isNaN(exDate.getTime()) ? 7 : Math.max(1, Math.ceil((exDate.getTime() - Date.now()) / 86400000));
+        const T = Math.max(1, dte) / 365;
+        const iv = baseIvDecimal && baseIvDecimal > 0 && baseIvDecimal < 1 ? baseIvDecimal : PayoffMath.CONFIG.DEFAULT_IV;
+        const rows = [];
+        for (let i = -30; i <= 30; i++) {
+          const strike = atm + i * 50;
+          if (strike <= 0) continue;
+          const moneyness = (strike - spot) / spot;
+          const skew = -moneyness * 0.35;
+          const ceIv = Math.max(0.05, iv + skew * 0.5);   // decimal
+          const peIv = Math.max(0.05, iv - skew * 0.5);   // decimal
+          const ceLtp = PayoffMath.optionModelPrice('CE', spot, strike, T, ceIv) || 0;
+          const peLtp = PayoffMath.optionModelPrice('PE', spot, strike, T, peIv) || 0;
+          const distance = Math.abs(i);
+          const ceOi = Math.round(500000 * Math.exp(-distance / 12) + 20000);
+          const peOi = Math.round(520000 * Math.exp(-distance / 11) + 22000);
+          rows.push({
+            expiryDate: expiry,
+            strikePrice: strike,
+            CE: {
+              openInterest: ceOi,
+              impliedVolatility: Math.round(ceIv * 1000) / 10,   // percent
+              lastPrice: Math.round(ceLtp * 100) / 100,
+              change: Math.round((Math.random() - 0.5) * ceLtp * 20) / 100
+            },
+            PE: {
+              openInterest: peOi,
+              impliedVolatility: Math.round(peIv * 1000) / 10,   // percent
+              lastPrice: Math.round(peLtp * 100) / 100,
+              change: Math.round((Math.random() - 0.5) * peLtp * 20) / 100
+            }
+          });
+        }
+        return rows;
       }
 
       // Normalize an expiry label like "24-Mar-2026", "2025-03-24", "24/03/2025" → "2025-03-24"
