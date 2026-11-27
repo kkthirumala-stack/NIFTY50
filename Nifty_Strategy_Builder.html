@@ -9188,6 +9188,30 @@ function finishBacktest() {
         return rows;
       }
 
+      // Render simulated chain data immediately so the UI never shows a
+      // blank/loading state. fetchChain() later upgrades to live NSE data
+      // if reachable (NSE geo-blocks cloud/datacenter IPs).
+      function initializeSimulatedChain() {
+        const expiries = generateSimulatedExpiries();
+        const selected = state.expiry || expiries[0];
+        const chain = simulateChainForExpiry(selected);
+        const rows = buildSimulatedChainRows(chain.spot, selected, PayoffMath.CONFIG.DEFAULT_IV);
+        state.chain = {
+          records: {
+            underlyingValue: chain.spot,
+            expiryDates: expiries,
+            selectedExpiry: selected,
+            data: rows
+          }
+        };
+        state.expiry = selected;
+        state.chainSource = 'simulated';
+        populateExpiries(expiries);
+        setDataSourceState('loading');
+        updateMarketHeader();
+        renderAll();
+      }
+
       // Normalize an expiry label like "24-Mar-2026", "2025-03-24", "24/03/2025" → "2025-03-24"
       function normalizeExpiryKey(expiry) {
         if (!expiry) return '';
@@ -13170,6 +13194,9 @@ if (data.paperTrades) {
 
       renderStrategies();
       initStrategyComparison();
+      // Initialize with simulated chain data so the UI renders immediately,
+      // then fetchChain() will upgrade to live NSE data in the background.
+      initializeSimulatedChain();
       fetchChain();
       state.refreshTimer = setInterval(() => {
         if (!document.hidden && !$('#refreshBtn').disabled) fetchChain();
