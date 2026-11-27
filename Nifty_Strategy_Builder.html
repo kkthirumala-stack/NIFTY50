@@ -1150,7 +1150,66 @@
       .topnav .nav-search { flex: 1 1 100%; max-width: none; }
       .color-legend { order: -1; width: 100%; }
     }
-  </style>
+  
+/* === OPSTRA LAYOUT STYLES === */
+.opstra-header { background: var(--teal); color: #fff; }
+.opstra-header .brand-mark { background: #fff; color: var(--teal); }
+.opstra-header .brand-name { color: #fff; }
+.opstra-header .brand-sub { color: rgba(255,255,255,0.85); }
+.opstra-header .nav-search input { background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+.opstra-header .nav-search input::placeholder { color: rgba(255,255,255,0.6); }
+.opstra-header .nav-search input:focus { background: rgba(255,255,255,0.25); border-color: #fff; }
+.opstra-header .chip-row { gap: 8px; }
+.opstra-header .chip { background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+.opstra-header .chip.teal { background: rgba(255,255,255,0.2); }
+.opstra-header .chip.amber { background: #ffd600; color: #1a1a1a; border-color: #ffd600; }
+
+.opstra-tabs { display: flex; gap: 4px; padding: 0 4px; }
+.opstra-tab { background: transparent; color: rgba(255,255,255,0.85); border: none; padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.opstra-tab:hover { background: rgba(255,255,255,0.15); color: #fff; }
+.opstra-tab.active { background: #fff; color: var(--teal); box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+
+.opstra-market-strip { gap: 8px; flex-wrap: wrap; }
+.opstra-mode-strip { box-shadow: var(--shadow-sm); z-index: 10; }
+
+.opstra-deck { display: grid; grid-template-columns: 360px 1fr 380px; gap: 12px; align-items: start; }
+.opstra-col-left { min-width: 0; }
+.opstra-col-center { min-width: 0; }
+.opstra-col-right { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+
+.opstra-col-left .board,
+.opstra-col-center .board,
+.opstra-col-right .board { margin-bottom: 12px; }
+
+.opstra-col-left .chain-table { font-size: 10.5px; }
+.opstra-col-left .chain-table th { padding: 4px 6px; }
+.opstra-col-left .chain-table td { padding: 4px 6px; }
+.opstra-col-left .chain-controls { margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.opstra-col-left .chain-controls .field { flex: 1 1 140px; }
+
+/* Center column payoff chart full height */
+.opstra-col-center .tab-pane { height: calc(100vh - 380px); min-height: 500px; display: flex; flex-direction: column; }
+.opstra-col-center .chart-box { flex: 1; min-height: 300px; }
+
+/* Right column compact cards */
+.opstra-col-right .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.opstra-col-right .panel-head h2 { margin: 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+/* Responsive */
+@media (max-width: 1400px) {
+  .opstra-deck { grid-template-columns: 320px 1fr 360px; }
+}
+@media (max-width: 1200px) {
+  .opstra-deck { grid-template-columns: 1fr; grid-template-rows: auto auto auto; }
+  .opstra-col-right { flex-direction: row; flex-wrap: wrap; }
+  .opstra-col-right .board { flex: 1 1 300px; min-width: 300px; }
+}
+@media (max-width: 900px) {
+  .opstra-header .opstra-tabs { display: none; }
+  .opstra-header .nav-search { flex: 1 1 100%; max-width: none; margin: 8px 0; }
+  .opstra-mode-strip { flex-direction: column; align-items: stretch; }
+}
+</style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>
     // Local copy first (offline-safe); fall back to the CDN; warn visibly if neither loads.
@@ -1193,52 +1252,54 @@
       }
     }
   </script>
-  <header class="topnav">
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true">N</div>
-      <div class="brand-text">
-        <span class="brand-name">NIFTY Strategy Builder</span>
-        <span class="brand-sub">Options payoff workbench</span>
-      </div>
+  <header class="topnav opstra-header">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">N</div>
+    <div class="brand-text">
+      <span class="brand-name">NIFTY Strategy Builder</span>
+      <span class="brand-sub">Options payoff workbench</span>
     </div>
-    <nav aria-label="Main navigation">
-      <a href="Nifty_Strategy_Builder.html" aria-current="page">Strategy builder</a>
-      <a href="Nifty_Portfolio.html">Portfolio</a>
-    </nav>
-    <div class="nav-search">
-      <span aria-hidden="true">🔍</span>
-      <input id="globalSearch" type="search" placeholder="Search strategies…" aria-label="Search strategies" autocomplete="off">
-    </div>
-    <div class="nav-spacer"></div>
-    <div class="chip-row" id="marketStatusChips">
-      <span class="chip info" title="NSE Market">📊 NIFTY <span id="mktSpot">--</span></span>
-      <span class="chip offline" id="mktStatusChip" title="Quote source status">Loading</span>
-      <span class="chip info" id="mktTimeChip" title="India Standard Time">⏱ --:--:--</span>
-    </div>
-    <div class="nav-actions">
-      <button class="theme-toggle" id="themeToggle" type="button" title="Toggle dark mode">Theme</button>
-      <button class="nav-btn" id="refreshBtn" type="button">Refresh NSE data</button>
-      <button class="nav-btn solid" id="exportBtn" type="button">Export CSV</button>
-    </div>
-  </header>
+  </div>
+  <nav aria-label="Main navigation" class="opstra-tabs">
+    <button class="opstra-tab active" id="tabStrategyLab" data-view="strategy-lab" onclick="switchOpstraView('strategy-lab')">Strategy Lab</button>
+    <button class="opstra-tab" id="tabBacktestReplay" data-view="backtest-replay" onclick="switchOpstraView('backtest-replay')">Backtest & Replay</button>
+    <button class="opstra-tab" id="tabMarketAnalytics" data-view="market-analytics" onclick="switchOpstraView('market-analytics')">Market Analytics</button>
+    <button class="opstra-tab" id="tabQuantBots" data-view="quant-bots" onclick="switchOpstraView('quant-bots')">Quant Bots</button>
+  </nav>
+  <div class="nav-search">
+    <span aria-hidden="true">🔍</span>
+    <input id="globalSearch" type="search" placeholder="Search strategies…" aria-label="Search strategies" autocomplete="off">
+  </div>
+  <div class="nav-spacer"></div>
+  <div class="chip-row opstra-market-strip" id="opstraMarketStrip">
+    <span class="chip teal" id="chipSpot" title="NIFTY Spot">⬢ <span id="topSpot">--</span></span>
+    <span class="chip" id="chipVix" title="India VIX">📈 VIX <span id="opstraVix">--</span></span>
+    <span class="chip" id="chipPcr" title="Put Call Ratio">🔄 PCR <span id="opstraPcr">--</span></span>
+    <span class="chip" id="chipMaxPain" title="Max Pain">🎯 MaxPain <span id="opstraMaxPain">--</span></span>
+    <span class="chip amber" id="chipSimBadge" style="display:none;" title="Simulated">⚡ SIM</span>
+  </div>
+  <div class="nav-actions">
+    <button class="theme-toggle" id="themeToggle" type="button" title="Toggle dark mode">Theme</button>
+    <button class="nav-btn" id="refreshBtn" type="button">Refresh NSE data</button>
+    <button class="nav-btn solid" id="exportBtn" type="button">Export CSV</button>
+  </div>
+</header>
+
+<!-- Opstra Mode Toggle Strip (below header) -->
+<div class="opstra-mode-strip" style="padding:8px 12px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; border-bottom:1px solid var(--border); background:var(--panel-alt);">
+  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+    <span style="font-size:11px; font-weight:700; color:var(--muted);">Mode:</span>
+    <button class="btn small" id="modeBeginner" type="button" onclick="setUserMode('beginner')">Beginner</button>
+    <button class="btn small" id="modeIntermediate" type="button" onclick="setUserMode('intermediate')">Intermediate</button>
+    <button class="btn small" id="modeAdvanced" type="button" onclick="setUserMode('advanced')">Advanced</button>
+  </div>
+  <div style="margin-left:auto; display:flex; align-items:center; gap:8px;">
+    <button class="btn small ghost" id="simulatedToggleBtn" type="button" onclick="toggleSimulatedMode()" style="padding:4px 10px; font-size:11px;">🧪 Simulated</button>
+    <div class="color-legend" style="margin-left:8px;" aria-label="Color legend"><span class="legend-item"><span class="swatch profit"></span> Profit</span><span class="legend-item"><span class="swatch loss"></span> Loss</span><span class="legend-item"><span class="swatch neutral"></span> Neutral</span><span class="legend-item"><span class="swatch caution"></span> Caution</span><span class="legend-item"><span class="swatch info"></span> Info</span><span class="legend-item"><span class="swatch special"></span> Special</span></div>
+  </div>
+</div>
 
     <div class="shell" id="main">
-      <!-- User Mode Selector (PRD Phase 2) -->
-     <div style="display:flex; gap:6px; margin-bottom:8px; align-items:center;">
-       <span style="font-size:11px; font-weight:700; color:var(--muted);">Mode:</span>
-       <button class="btn small" id="modeBeginner" type="button" onclick="setUserMode('beginner')">Beginner</button>
-       <button class="btn small" id="modeIntermediate" type="button" onclick="setUserMode('intermediate')">Intermediate</button>
-        <button class="btn small" id="modeAdvanced" type="button" onclick="setUserMode('advanced')">Advanced</button>
-      </div>
-      <!-- Color legend for semantic status / P&L color coding -->
-      <div class="color-legend" aria-label="Color legend">
-        <span class="legend-item"><span class="swatch profit"></span> Profit</span>
-        <span class="legend-item"><span class="swatch loss"></span> Loss</span>
-        <span class="legend-item"><span class="swatch neutral"></span> Neutral / target</span>
-        <span class="legend-item"><span class="swatch caution"></span> Caution</span>
-        <span class="legend-item"><span class="swatch info"></span> Information</span>
-        <span class="legend-item"><span class="swatch special"></span> Special</span>
-      </div>
       <!-- Executive Summary Dashboard (PRD) -->
       <section class="board exec-hero" aria-label="AI Summary Dashboard" style="margin-bottom:12px; border:1px solid var(--border-strong); box-shadow:0 8px 24px #0f827122; background:linear-gradient(135deg,#eef8f6 0%,#ffffff 100%);">
         <details class="board extra" open style="background:transparent; border:none; box-shadow:none;">
@@ -1467,577 +1528,202 @@
       </details>
     </section>
 
-    <div class="workspace">
-      <aside class="board rail" aria-label="Strategy templates">
-        <div class="rail-head">
-          <h2>Strategies</h2>
-          <span class="muted" id="templateCount"></span>
-        </div>
-<div class="strategy-name-list" role="listbox" aria-label="Select a strategy">
-  <div class="strategy-list-head">
-    <span id="strategyListCount"></span> strategies
-    <span class="muted" style="font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px; margin-left:8px;">click a name to load it</span>
-  </div>
-  <div class="strategy-list-items" id="strategyListItems"></div>
-</div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:12px; align-items:center;">
-          <label style="display:flex; align-items:center; gap:6px;">
-            <span style="color:var(--muted);">Sort by:</span>
-            <select id="stratSortBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
-              <option value="name">Name (A-Z)</option>
-              <option value="credit">Net Credit (High to Low)</option>
-              <option value="maxProfit">Max Profit (High to Low)</option>
-              <option value="maxLoss">Max Loss (Low to High)</option>
-              <option value="pop" selected>POP % (High to Low)</option>
-              <option value="margin">Margin (Low to High)</option>
-              <option value="roc">ROC % (High to Low)</option>
-              <option value="legs">Legs Count (Few to Many)</option>
-              <option value="backtestScore">Backtest Score (High to Low)</option>
-              <option value="winRate">Backtest Win Rate (High to Low)</option>
-            </select>
-          </label>
-          <label style="display:flex; align-items:center; gap:6px;">
-            <span style="color:var(--muted);">Filter:</span>
-            <select id="stratFilterBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
-              <option value="all">All Strategies</option>
-<option value="highpop">Multi-Leg Wide ≥90% POP Only</option>
-              <option value="multileg">Multi-Leg (6+ Legs)</option>
-              <option value="fortress">10–12 Leg Fortresses</option>
-              <option value="zerorisk">Zero-Risk / Asymmetric Wings</option>
-              <option value="ultrawide">Ultra-Wide (>2-SD)</option>
-              <option value="theta">Theta Harvesters</option>
-              <option value="credit">Credit &gt; 0 (Net Credit)</option>
-              <option value="debit">Debit (Net Debit)</option>
-              <option value="lowmargin">Margin &lt; 5L</option>
-              <option value="highroc">ROC &gt; 10%</option>
-              <option value="research">Research-Backed Only</option>
-            </select>
-          </label>
-          <label style="display:flex; align-items:center; gap:6px;">
-            <span style="color:var(--muted);">Name filter:</span>
-            <input id="stratNameFilter" type="text" placeholder="Filter by strategy name..." style="padding:3px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:170px;">
-          </label>
-          <span id="stratSortHint" style="color:var(--muted); margin-left:auto;">Click strategy card to load</span>
-        </div>
-        <div class="template-scroll">
-          <div class="template-grid" id="templateGrid"></div>
-        </div>
-      </aside>
-
-      <!-- Ready-Made Strategies (category tabs: Bullish/Bearish/Neutral/Others) -->
-      <section class="board" aria-label="Ready-made Strategies">
-        <div class="panel-head">
-          <h2 id="readyStratTitle">Ready-Made Strategies</h2>
-          <div class="btn-sm ghost" style="padding:4px 10px;background:#fff;border:none;border-radius:6px;font-size:12px;">View All Features</div>
-        </div>
-        <div class="section-head">
-          <span class="muted">Category:</span>
-          <select id="stratCatSelect" onchange="renderReadyStrategies()">
-            <option value="all">All</option>
-            <option value="bullish">Bullish</option>
-            <option value="bearish">Bearish</option>
-            <option value="neutral">Neutral</option>
-            <option value="others">Others</option>
-          </select>
-        </div>
-        <div class="strategy-grid" id="readyStrategiesGrid"></div>
-      </section>
-
-        <section class="board" aria-label="Positions">
-          <div class="panel-head">
-            <h2 id="positionTitle">Positions</h2>
-            <div class="heading-actions">
-              <span class="muted" id="positionCount">0 legs</span>
-              <button class="btn small ghost" id="exportStrategyCsvBtn" type="button" title="Export current strategy as CSV" disabled>Export CSV</button>
-              <button class="btn small ghost" id="exportStrategyJsonBtn" type="button" title="Export current strategy as JSON" disabled>Export JSON</button>
-              <input type="file" id="importStrategyJson" accept=".json,.txt" title="Load WideRange JSON/TXT strategy file" style="display:none;" aria-label="Import strategy JSON">
-              <button class="btn small ghost" id="importStrategyJsonBtn" type="button" title="Import WideRange JSON/TXT strategy file">📤 Load JSON</button>
-              <button class="btn small ghost" id="reestimatePricesBtn" type="button" title="Re-estimate entry prices using Black-Scholes for missing strikes" disabled>🔄 Re-estimate</button>
-              <button class="btn small" id="backtestStrategyBtn" type="button" style="background:#0f8271; color:#fff; font-weight:600;" title="Simulate day-by-day P&L for loaded strategy" onclick="openDayWiseBacktest()">📈 Backtest</button>
-              <button class="btn small ghost" id="clearBtn" type="button">Clear all</button>
-            </div>
-          </div>
-          <div id="backtestPromptBanner" style="display:none; padding:10px 14px; background:#e6f4f1; border-bottom:1px solid #c2e5de; color:#0b6b5d; font-size:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span style="font-size:16px;">📈</span>
-              <span>Strategy <strong id="btPromptStratName">--</strong> loaded. Want to simulate daily profit/loss across custom dates?</span>
-            </div>
-            <button class="btn small" type="button" onclick="openDayWiseBacktest()" style="background:#0f8271; color:#fff; font-weight:700; border:none; padding:4px 12px; border-radius:4px;">▶ Open Day-by-Day Backtest</button>
-          </div>
-          <div id="adjustmentBanner" style="display:none; padding:9px 13px; background:var(--amber-soft); border-bottom:1px solid #efdcb4; color:var(--amber); font-size:11.5px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-            <div id="adjustmentText"></div>
-            <button class="btn small" id="applyAdjustmentBtn" type="button" style="background:#fff; border-color:#d4a757; color:#874f07; font-weight:700;">Apply Adjustment</button>
-          </div>
-          <div class="position-bar">
-            <div class="field">
-              <span>Side</span>
-              <div class="seg" role="radiogroup" aria-label="Leg side">
-                <label><input type="radio" name="legSide" value="BUY" checked>Buy</label>
-                <label><input type="radio" name="legSide" value="SELL">Sell</label>
-              </div>
-            </div>
-            <div class="field">
-              <span>Option type</span>
-              <div class="seg" role="radiogroup" aria-label="Option type">
-                <label><input type="radio" name="legType" value="CE" checked>Call</label>
-                <label><input type="radio" name="legType" value="PE">Put</label>
-              </div>
-            </div>
-            <label class="field">
-              <span>Strike</span>
-              <select id="chainStrikeSelect" aria-label="Strike for the new leg"><option value="">Loading strikes…</option></select>
-            </label>
-            <div class="field">
-              <span>Lot Qty.</span>
-              <div class="stepper">
-                <button type="button" id="qtyMinus" aria-label="Decrease lot quantity">−</button>
-                <input id="lotQty" type="number" min="1" step="1" value="1" inputmode="numeric" aria-label="Lot quantity">
-                <button type="button" id="qtyPlus" aria-label="Increase lot quantity">+</button>
-              </div>
-            </div>
-            <button class="btn primary" id="addPositionBtn" type="button">Add position</button>
-          </div>
-          <div class="table-wrap">
-            <table class="legs" role="grid" aria-label="Strategy legs">
-              <thead role="rowgroup">
-                <tr role="row">
-                  <th role="columnheader" scope="col" aria-sort="none">Action</th>
-                  <th role="columnheader" scope="col" aria-sort="none">Qty (lots)</th>
-                  <th role="columnheader" scope="col" aria-sort="none">Type</th>
-                  <th role="columnheader" scope="col" class="num" aria-sort="none">Strike</th>
-                  <th role="columnheader" scope="col" class="num" aria-sort="none">Entry</th>
-                  <th role="columnheader" scope="col" class="num" aria-sort="none">LTP</th>
-                  <th role="columnheader" scope="col" class="num" aria-sort="none">P&L</th>
-                  <th role="columnheader" scope="col" class="num" aria-sort="none">Net premium</th>
-                  <th role="columnheader" scope="col" aria-sort="none"></th>
-                </tr>
-              </thead>
-              <tbody id="legsBody" role="rowgroup"></tbody>
-            </table>
-          </div>
-        </section>
-
-      <div class="street">
-        <aside class="board risk-rail" aria-label="Risk metrics">
-          <div class="risk-panel" id="riskPanel"></div>
-        </aside>
-        <!-- Main Strategy Analysis Board with Tabs -->
-        <section class="board" aria-label="Strategy analysis">
-          <nav class="tabs" role="tablist">
-            <button class="tab" id="tabPayoff" role="tab" aria-selected="true" data-tab="payoff">Payoff Chart</button>
-            <button class="tab" id="tabChain" role="tab" aria-selected="false" data-tab="chain">Option Chain</button>
-            <button class="tab" id="tabTable" role="tab" aria-selected="false" data-tab="table">Payoff Table</button>
-            <button class="tab" id="tabGreeks" role="tab" aria-selected="false" data-tab="greeks">Greeks Exposure</button>
-            <button class="tab" id="tabBacktest" role="tab" aria-selected="false" data-tab="backtest">📈 Day-by-Day Backtest</button>
-          </nav>
-
-          <!-- Tab 1: Payoff Chart View -->
-          <div id="viewPayoff" class="tab-pane">
-            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-bottom:1px solid var(--border); background:var(--panel-alt);">
-              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:14px; font-size:11.5px; font-weight:600; color:#55636f;">
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="showPayoff" checked> Expiry Payoff
-                </label>
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="showTheoreticalPnl" checked> Target / T+0 P&L
-                </label>
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="showRiskDome" checked> T+0 Risk Dome (45-pt MA × 0.42)
-                </label>
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="showCallOi" checked> Call OI
-                </label>
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="showPutOi" checked> Put OI
-                </label>
-              </div>
-              <div style="display:flex; gap:8px;">
-                <button class="btn small" id="fitChartBtn" type="button" title="Reset zoom and center at ATM">Reset Zoom</button>
-              </div>
-            </div>
-
-            <div id="payoffEmpty" class="payoff-empty">Choose a strategy or add a position to see its payoff.</div>
-            <div class="chart-box" id="payoffChartBox" hidden>
-              <canvas id="payoffChart" height="320"></canvas>
-            </div>
-
-            <div class="chart-legend">
-              <span><span class="swatch" style="background:#0f8271"></span> Expiry Payoff</span>
-              <span><span class="swatch" style="background:#1f6fb2"></span> Target Date (Theoretical)</span>
-              <span><span class="swatch" style="background:#a8690b"></span> Breakeven</span>
-              <span><span class="swatch" style="background:rgba(207,55,70,0.55)"></span> Call OI</span>
-              <span><span class="swatch" style="background:rgba(21,130,76,0.55)"></span> Put OI</span>
-            </div>
-
-            <div class="metric-strip" id="metricStrip">
-               <div class="metric"><span class="k">Max Profit</span><span class="v" id="mMaxProfit">--</span></div>
-               <div class="metric"><span class="k">Max Loss</span><span class="v" id="mMaxLoss">--</span></div>
-               <div class="metric"><span class="k">Risk : Reward</span><span class="v" id="mRiskReward">--</span></div>
-               <div class="metric"><span class="k">Breakeven(s)</span><span class="v" id="mBreakeven">--</span></div>
-               <div class="metric"><span class="k">Probability of Profit (POP)</span><span class="v" id="mPop">--</span></div>
-               <div class="metric"><span class="k">Net Premium</span><span class="v" id="mNetPremium">--</span></div>
-              <div class="metric"><span class="k">Margin Required</span><span class="v" id="mMargin">--</span></div>
-            </div>
-            <div class="skeleton skeleton-metric" id="sklMetrics"></div>
-
-<div class="scenario-row">
-                <div class="scenario-presets" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:6px; margin-bottom:8px; font-size:11px;">
-                  <button class="btn small ghost" title="Spot -2%" onclick="$('#scenarioSpot').value = ''; const spot=getSpot()||PayoffMath.CONFIG.FALLBACK_SPOT; $('#scenarioSpot').value=Math.round(spot*0.98)/1;$('#calcScenarioBtn').click()">Spot -2%</button>
-                  <button class="btn small ghost" title="Spot -1%" onclick="$('#scenarioSpot').value = ''; const spot=getSpot()||PayoffMath.CONFIG.FALLBACK_SPOT; $('#scenarioSpot').value=Math.round(spot*0.99)/1;$('#calcScenarioBtn').click()">Spot -1%</button>
-                  <button class="btn small ghost" title="Current Spot" onclick="$('#calcScenarioBtn').click()">Current</button>
-                  <button class="btn small ghost" title="Spot +1%" onclick="$('#scenarioSpot').value = ''; const spot=getSpot()||PayoffMath.CONFIG.FALLBACK_SPOT; $('#scenarioSpot').value=Math.round(spot*1.01)/1;$('#calcScenarioBtn').click()">Spot +1%</button>
-                  <button class="btn small ghost" title="Spot +2%" onclick="$('#scenarioSpot').value = ''; const spot=getSpot()||PayoffMath.CONFIG.FALLBACK_SPOT; $('#scenarioSpot').value=Math.round(spot*1.02)/1;$('#calcScenarioBtn').click()">Spot +2%</button>
-                  <button class="btn small ghost" title="IV -10%" onclick="$('#scenarioIvShift').value = -10; $('#calcScenarioBtn').click()">IV -10%</button>
-                  <button class="btn small ghost" title="IV +10%" onclick="$('#scenarioIvShift').value = 10; $('#calcScenarioBtn').click()">IV +10%</button>
-                  <button class="btn small ghost" title="Full Grid" onclick="simulateAllScenarios()">Full Grid</button>
-                </div>
-                <label class="field tight">
-                  <span>Target Spot (₹)</span>
-                  <input id="scenarioSpot" type="number" step="50" placeholder="e.g. 24000">
-                </label>
-                <label class="field tight">
-                  <span>Target DTE (days)</span>
-                  <input id="scenarioDte" type="number" min="0" max="90" step="1" value="0">
-                </label>
-                <label class="field tight">
-                  <span>IV Shift (+/- pts)</span>
-                  <input id="scenarioIvShift" type="number" min="-50" max="50" step="1" value="0">
-                </label>
-                <button class="btn primary" id="calcScenarioBtn" type="button">Simulate P&L</button>
-                <div class="scenario-result">
-                  <div class="k">Estimated Outcome</div>
-                  <div class="v" id="scenarioResult">--</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Tab 2: Option Chain View -->
-          <div id="viewChain" class="tab-pane" hidden>
-            <div class="chain-controls">
-              <span class="muted" style="font-size:11.5px;">Click <strong>B</strong> or <strong>S</strong> to quickly add legs directly into your strategy.</span>
-              <div class="market-spacer"></div>
-              <button class="btn small" id="jumpAtmBtn" type="button">Jump to ATM</button>
-            </div>
-            <div class="table-wrap">
-              <table class="chain-table">
-                <thead>
-                  <tr>
-                    <th colspan="5" style="text-align:center; background:#e8f1fa; color:#1f6fb2; border-right:1px solid var(--border);">CALLS</th>
-                    <th rowspan="2" class="num" style="text-align:center; background:#f7f9fb; width:90px;">STRIKE</th>
-                    <th colspan="5" style="text-align:center; background:#fdeaec; color:#cf3746; border-left:1px solid var(--border);">PUTS</th>
-                  </tr>
-                  <tr>
-                    <th class="num">OI</th>
-                    <th class="num">IV %</th>
-                    <th class="num">LTP</th>
-                    <th style="text-align:center;">Buy</th>
-                    <th style="text-align:center; border-right:1px solid var(--border);">Sell</th>
-                    <th style="text-align:center; border-left:1px solid var(--border);">Buy</th>
-                    <th style="text-align:center;">Sell</th>
-                    <th class="num">LTP</th>
-                    <th class="num">IV %</th>
-                    <th class="num">OI</th>
-                  </tr>
-                </thead>
-                <tbody id="chainBody">
-                  <tr class="skeleton">
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td style="text-align:center;" class="skeleton"></td>
-                    <td style="text-align:center;" class="skeleton"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                  </tr>
-                  <tr class="skeleton">
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td style="text-align:center;" class="skeleton"></td>
-                    <td style="text-align:center;" class="skeleton"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                  </tr>
-                  <tr class="skeleton">
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td style="text-align:center;" class="skeleton"></td>
-                    <td style="text-align:center;" class="skeleton"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                  </tr>
-                  <tr class="skeleton">
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td style="text-align:center;" class="skeleton"></td>
-                    <td style="text-align:center;" class="skeleton"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                    <td class="skeleton skeleton-chip"></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Tab 3: Payoff Table View -->
-          <div id="viewTable" class="tab-pane" hidden>
-            <div class="table-wrap">
-              <table class="payoff-table">
-                <thead>
-                  <tr>
-                    <th>NIFTY Expiry Spot</th>
-                    <th class="num">Expiry P&L (₹)</th>
-                    <th class="num">Target / T+0 P&L (₹)</th>
-                    <th class="num">Return on Margin (%)</th>
-                  </tr>
-                </thead>
-                <tbody id="payoffTableBody"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Tab 4: Greeks View -->
-          <div id="viewGreeks" class="tab-pane" hidden>
-            <div class="table-wrap">
-              <table class="payoff-table">
-                <thead>
-                  <tr>
-                    <th>Position Leg</th>
-                    <th class="num">Delta (Δ)</th>
-                    <th class="num">Gamma (Γ)</th>
-                    <th class="num">Theta (Θ / day)</th>
-                    <th class="num">Vega (ν / 1% IV)</th>
-                    <th class="num">Implied Vol (IV)</th>
-                  </tr>
-                </thead>
-                <tbody id="greeksBody"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Tab 5: Day-by-Day Backtest Simulator -->
-          <div id="viewBacktest" class="tab-pane" hidden>
-            <!-- Opstra / Sensibull Style Simulator Header -->
-            <div style="padding:10px 16px; border-bottom:1px solid var(--border); background:#ffffff; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
-              <div>
-                <div style="font-size:15px; font-weight:800; color:#1d2733; display:flex; align-items:center; gap:8px;">
-                  <span id="btActiveStrategyTitle">No Strategy Loaded</span>
-                  <span id="btActiveStrategyBadge" style="font-size:11px; padding:2px 8px; border-radius:10px; background:#e6f4f1; color:#0f8271; font-weight:700;">0 Legs</span>
-                  <span style="font-size:11px; padding:2px 8px; border-radius:4px; background:#f0f4f8; color:#1f6fb2; font-weight:600;">Opstra &amp; Sensibull Suite</span>
-                </div>
-                <div style="font-size:11px; color:#6a7686; margin-top:2px;" id="btActiveStrategyDesc">
-                  Interactive side-by-side simulator. Step through time, observe Greeks &amp; morphing payoff curves in real time.
-                </div>
-              </div>
-              <div style="display:flex; gap:8px; align-items:center;">
-                <button class="btn small primary" type="button" onclick="openOpstraInSeparateWindow()" title="Open simulator in a detached separate window" style="background:#0f8271; font-weight:700; color:#fff;">⧉ Separate Window</button>
-                <button class="btn small" type="button" onclick="syncStrategyFromBuilder()" title="Sync current legs from Strategy Builder">🔄 Sync Builder</button>
-                <button class="btn small ghost" type="button" onclick="document.getElementById('section-backtest').open = true; document.getElementById('section-backtest').scrollIntoView({behavior:'smooth'})" title="Jump to Historical Expiry Backtest Engine">📜 Expiry Engine</button>
-              </div>
-            </div>
-
-            <!-- Optimized Side-by-Side 2-Column Layout -->
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap:12px; padding:12px 14px; background:var(--bg); align-items:start;">
-
-              <!-- LEFT COLUMN: Time-Step Navigation, Greeks & Controls -->
-              <div style="display:flex; flex-direction:column; gap:10px;">
-
-                <!-- 1. Time-Step Navigation Bar -->
-                <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
-                  <div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
-                    <span>⏱️ Time-Step Stepper (Opstra Controls)</span>
-                    <span id="opstraLivePnlBadge" style="padding:2px 8px; border-radius:10px; font-weight:800; font-size:11.5px; background:#e6f4f1; color:#0f8271;">₹0.00</span>
-                  </div>
-
-                  <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
-                    <button class="btn small ghost" type="button" onclick="opstraStepToStart()" title="Reset to Entry (Day 0)" style="padding:3px 7px;">⏮ Start</button>
-                    <button class="btn small ghost" type="button" onclick="opstraStepTime(-1.0)" title="Step back 1 Day" style="padding:3px 7px;">◀◀ -1D</button>
-                    <button class="btn small primary" id="opstraPlayBtn" type="button" onclick="opstraTogglePlay()" style="min-width:65px; font-weight:700; padding:3px 9px;">▶ Play</button>
-                    <button class="btn small ghost" type="button" onclick="opstraStepTime(1.0)" title="Step forward 1 Day" style="padding:3px 7px;">+1D ▶▶</button>
-                    <button class="btn small ghost" type="button" onclick="opstraStepToEnd()" title="Jump to Expiry (0 DTE)" style="padding:3px 7px;">⏭ Expiry</button>
-<select id="opstraPlaySpeed" style="padding:2px 5px; border-radius:4px; border:1px solid var(--border); font-size:11px; background:#fff;">
-                      <option value="1">1x</option>
-                      <option value="2">2x</option>
-                      <option value="5">5x</option>
-                    </select>
-                    <span style="margin-left:6px; color:#6a7686; font-weight:700;">Record:</span>
-                    <button class="btn small" id="opstraRecordBtn" type="button" onclick="opstraRecordSimulation()" title="Save this simulation to replay later" style="padding:1px 6px; font-size:10.5px;">⏺</button>
-                    <button class="btn small" id="opstraReplayBtn" type="button" onclick="opstraReplaySimulation()" title="Load and replay the saved simulation" style="padding:1px 6px; font-size:10.5px;">⏵</button>
-                    <button class="btn small ghost" type="button" onclick="opstraClearRecording()" title="Delete saved recording" style="padding:1px 6px; font-size:10.5px;">🗑</button>
-                    <span id="opstraRecordingStatus" style="margin-left:auto; color:#0f8271; font-weight:600;"></span>
-                  </div>
-                </div>
-
-                <!-- Status Readout -->
-                  <div style="display:flex; justify-content:space-between; align-items:center; background:#f7f9fb; padding:6px 10px; border-radius:4px; font-size:11px; color:#1d2733; font-weight:600;">
-                    <div><span style="color:#6a7686;">Time:</span> <span id="opstraSimTime" style="font-weight:700;">Day 0</span></div>
-                    <div><span style="color:#6a7686;">DTE:</span> <span id="opstraDteDisplay" style="font-weight:700;">--</span></div>
-                    <div><span style="color:#6a7686;">Spot:</span> <span id="opstraSpotDisplay" style="font-weight:700;">₹24,000</span> <span id="opstraSpotMove" style="font-size:10.5px;">(0 pts)</span></div>
-                  </div>
-                </div>
-
-                <!-- 2. Portfolio Greeks Strip -->
-                <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;" id="opstraGreeksBar">
-                  <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
-                    <div style="font-size:9.5px; color:#6a7686; font-weight:700;">DELTA (Δ)</div>
-                    <div style="font-size:13px; font-weight:800; color:#1d2733;" id="opstraNetDelta">0.00</div>
-                  </div>
-                  <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
-                    <div style="font-size:9.5px; color:#6a7686; font-weight:700;">GAMMA (Γ)</div>
-                    <div style="font-size:13px; font-weight:800; color:#1d2733;" id="opstraNetGamma">0.0000</div>
-                  </div>
-                  <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
-                    <div style="font-size:9.5px; color:#6a7686; font-weight:700;">THETA (Θ/day)</div>
-                    <div style="font-size:13px; font-weight:800; color:#15824c;" id="opstraNetTheta">+₹0</div>
-                  </div>
-                  <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
-                    <div style="font-size:9.5px; color:#6a7686; font-weight:700;">VEGA (ν/1%)</div>
-                    <div style="font-size:13px; font-weight:800; color:#1f6fb2;" id="opstraNetVega">₹0</div>
-                  </div>
-                </div>
-
-                <!-- 3. Parameter Controls -->
-                <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
-                  <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:8px;">
-                    <label class="field tight">
-                      <span>Regime</span>
-                      <select id="btRegimePreset" onchange="applyMarketRegimePreset(this.value)" style="padding:4px 6px; font-size:11px;">
-                        <option value="custom" selected>Custom</option>
-                        <option value="normal">Normal (13.5 IV)</option>
-                        <option value="bullrun">Low IV (12%)</option>
-                        <option value="election">High IV (24.5%)</option>
-                        <option value="ivcrush">Lower IV (11.5%)</option>
-                      </select>
-                    </label>
-                    <label class="field tight">
-                      <span>Start Date</span>
-                      <input type="date" id="scenarioStartDate" onchange="onScenarioStartDateChange()" style="padding:4px 6px; font-size:11px;">
-                    </label>
-                    <label class="field tight">
-                      <span>Expiry Date</span>
-                      <select id="scenarioEndDate" onchange="onScenarioExpiryChange()" style="padding:4px 6px; font-size:11px; min-width:150px;">
-                        <option value="">Select Expiry...</option>
-                      </select>
-                    </label>
-                    <label class="field tight">
-                      <span>Start Spot (₹)</span>
-                      <input type="number" id="btSpot" step="50" style="padding:4px 6px; font-size:11px;" value="24000">
-                    </label>
-                    <label class="field tight">
-                      <span>IV %</span>
-                      <input type="number" id="btVol" step="0.5" style="padding:4px 6px; font-size:11px;" value="14.5">
-                    </label>
-                    <label class="field tight">
-                      <span>Slippage (pts)</span>
-                      <input type="number" id="scenarioSlippage" min="0" step="0.1" style="padding:4px 6px; font-size:11px;" value="0.5">
-                    </label>
-                  </div>
-                  <div style="display:flex; gap:6px;">
-                    <button class="btn primary" id="runDayWiseBtBtn" type="button" onclick="runDayWiseSimulation()" style="font-weight:700; flex:1; padding:5px 10px;">▶ Run Simulation</button>
-                    <button class="btn" id="runDayWiseMcBtn" type="button" onclick="runDayWiseMonteCarlo(20)" title="Monte Carlo 20x Paths" style="padding:5px 10px;">🎲 MC 20x</button>
-                    <button class="btn ghost" type="button" onclick="clearDayWiseSimulation()" style="padding:5px 8px;">🗑</button>
-                  </div>
-                  <p id="scenarioStatus" role="status" style="margin:6px 0 0; color:var(--muted)">Synthetic scenario. Daily marks; no exchange holiday calendar or settlement fees.</p>
-                </div>
-
-                <!-- 4. Position Legs Valuation & Adjustments Table -->
-                <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
-                  <div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:6px; display:flex; justify-content:space-between;">
-                    <span>Position Legs (Real-Time Revaluation)</span>
-                    <span style="font-size:10px; color:#6a7686;">Roll ±50 to adjust</span>
-                  </div>
-                  <div class="table-wrap" style="max-height:190px; overflow-y:auto; border:1px solid var(--border); border-radius:4px;">
-                    <table class="payoff-table" style="width:100%; margin:0; font-size:11px;">
-                      <thead style="position:sticky; top:0; background:#f7f9fb; z-index:2;">
-                        <tr>
-                          <th>Leg</th>
-                          <th style="text-align:center;">Side</th>
-                          <th class="num">Strike</th>
-                          <th class="num">Entry</th>
-                          <th class="num">Live</th>
-                          <th class="num">P&amp;L (₹)</th>
-                          <th class="num">Δ</th>
-                          <th class="num">Θ</th>
-                          <th style="text-align:center;">Roll</th>
-                        </tr>
-                      </thead>
-                      <tbody id="opstraLegsBody"></tbody>
-                    </table>
-                  </div>
-                </div>
-
-              </div>
-
-              <!-- RIGHT COLUMN: Payoff Canvas, KPIs, and Charts -->
-              <div style="display:flex; flex-direction:column; gap:10px;">
-
-                <!-- 1. Dynamic Payoff Canvas (Expiry vs Step T+t Curve) -->
-                <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
-                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                    <span style="font-size:11.5px; font-weight:700; color:#1d2733;">Dynamic Payoff Diagram</span>
-                    <div style="font-size:10px; display:flex; gap:10px; color:#6a7686;">
-                      <span><span style="display:inline-block; width:10px; height:2.5px; background:#0f8271; vertical-align:middle; margin-right:3px;"></span>Expiry (0 DTE)</span>
-                      <span><span style="display:inline-block; width:10px; height:2.5px; background:#1f6fb2; vertical-align:middle; margin-right:3px;"></span>Live (T+t)</span>
-                      <span><span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#cf3746; vertical-align:middle; margin-right:3px;"></span>Spot</span>
-                    </div>
-                  </div>
-                  <div style="position:relative; height:230px; width:100%; border:1px solid var(--border); border-radius:4px; background:#fafbfc;">
-                    <canvas id="opstraPayoffCanvas" style="width:100%; height:230px;"></canvas>
-                  </div>
-                </div>
-
-                <!-- 2. Institutional KPI Cards Strip -->
-                <div id="btKpiStrip" style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:8px 10px; display:none;">
-                  <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;" id="btKpiCards"></div>
-                </div>
-
-                <!-- 3. Dual-Axis Net P&L Chart -->
-                <div id="btChartContainer" style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px; display:none;">
-                  <div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:4px;">Cumulative vs Daily Net P&amp;L (After Taxes &amp; Slippage)</div>
-                  <div style="position:relative; height:190px; width:100%;">
-                    <canvas id="dayWiseBtChart" style="width:100%; height:190px;"></canvas>
-                  </div>
-                </div>
-
-                <!-- 4. Trade Execution Log -->
-                <div id="btTableWrap" style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px; display:none;">
-                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                    <span style="font-size:11.5px; font-weight:700; color:#1d2733;">Trade Execution Log</span>
-                    <button class="btn small ghost" type="button" onclick="exportDayWiseCsv()" style="padding:2px 8px; font-size:10.5px;">📥 CSV</button>
-                  </div>
-                  <div class="table-wrap" style="max-height:160px; overflow-y:auto; border:1px solid var(--border); border-radius:4px;">
-                    <table class="payoff-table" style="width:100%; margin:0; font-size:10.5px;">
-                      <thead style="position:sticky; top:0; background:#f7f9fb; z-index:2;">
-                        <tr>
-                          <th>Day</th>
-                          <th>Date</th>
-                          <th class="num">Spot (₹)</th>
-                          <th class="num">Move</th>
-                          <th class="num">Net Daily</th>
-                          <th class="num">Net Cum.</th>
-                          <th style="text-align:center;">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody id="dayWiseBtTableBody"></tbody>
-                    </table>
-                  </div>
-                </div>
-
-</div>
-
+    <div class="workspace opstra-deck">
+  <!-- LEFT COLUMN: Option Chain -->
+  <aside class="board opstra-col-left" aria-label="Option Chain">
+    <div class="panel-head">
+      <h2>Option Chain</h2>
+      <button class="btn small ghost" id="jumpAtmBtn" type="button" title="Jump to ATM strike">Jump to ATM</button>
     </div>
-          </div>
+    <div class="chain-controls">
+      <span class="muted" style="font-size:11.5px;">Click <strong>B</strong> or <strong>S</strong> to quickly add legs directly into your strategy.</span>
+      <div class="market-spacer"></div>
+      <label class="field tight"><span>Expiry</span><select id="expirySelectChain" aria-label="Option expiry"></select></label>
+      <label class="field tight"><span>Strike Range</span><select id="strikeRangeSelect" aria-label="Strike range"><option value="20">±20</option><option value="40" selected>±40</option><option value="60">±60</option><option value="100">±100</option></select></label>
+    </div>
+    <div class="table-wrap">
+      <table class="chain-table">
+        <thead>
+          <tr>
+            <th colspan="5" style="text-align:center; background:#e8f1fa; color:#1f6fb2; border-right:1px solid var(--border);">CALLS</th>
+            <th rowspan="2" class="num" style="text-align:center; background:#f7f9fb; width:90px;">STRIKE</th>
+            <th colspan="5" style="text-align:center; background:#fdeaec; color:#cf3746; border-left:1px solid var(--border);">PUTS</th>
+          </tr>
+          <tr>
+            <th class="num">OI</th>
+            <th class="num">IV %</th>
+            <th class="num">LTP</th>
+            <th style="text-align:center;">Buy</th>
+            <th style="text-align:center; border-right:1px solid var(--border);">Sell</th>
+            <th style="text-align:center; border-left:1px solid var(--border);">Buy</th>
+            <th style="text-align:center;">Sell</th>
+            <th class="num">LTP</th>
+            <th class="num">IV %</th>
+            <th class="num">OI</th>
+          </tr>
+        </thead>
+        <tbody id="chainBody">
+          <tr class="skeleton"><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td style="text-align:center;" class="skeleton"></td><td style="text-align:center;" class="skeleton"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td></tr>
+          <tr class="skeleton"><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td style="text-align:center;" class="skeleton"></td><td style="text-align:center;" class="skeleton"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td></tr>
+          <tr class="skeleton"><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td style="text-align:center;" class="skeleton"></td><td style="text-align:center;" class="skeleton"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td></tr>
+          <tr class="skeleton"><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td style="text-align:center;" class="skeleton"></td><td style="text-align:center;" class="skeleton"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td><td class="skeleton skeleton-chip"></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </aside>
+
+  <!-- CENTER COLUMN: Payoff / Strategy Analysis -->
+  <section class="board opstra-col-center" aria-label="Strategy analysis">
+    <nav class="tabs" role="tablist">
+      <button class="tab" id="tabPayoff" role="tab" aria-selected="true" data-tab="payoff">Payoff Chart</button>
+      <button class="tab" id="tabTable" role="tab" aria-selected="false" data-tab="table">Payoff Table</button>
+      <button class="tab" id="tabGreeks" role="tab" aria-selected="false" data-tab="greeks">Greeks Exposure</button>
+      <button class="tab" id="tabBacktest" role="tab" aria-selected="false" data-tab="backtest">📈 Day-by-Day Backtest</button>
+    </nav>
+
+    <!-- Tab 1: Payoff Chart View -->
+    <div id="viewPayoff" class="tab-pane">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-bottom:1px solid var(--border); background:var(--panel-alt);">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:14px; font-size:11.5px; font-weight:600; color:#55636f;">
+          <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="showPayoff" checked> Expiry Payoff</label>
+          <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="showTheoreticalPnl" checked> Target / T+0 P&L</label>
+          <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="showRiskDome" checked> T+0 Risk Dome (45-pt MA × 0.42)</label>
+          <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="showCallOi" checked> Call OI</label>
+          <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="showPutOi" checked> Put OI</label>
+        </div>
+        <div style="display:flex; gap:8px;"><button class="btn small" id="fitChartBtn" type="button" title="Reset zoom and center at ATM">Reset Zoom</button></div>
+      </div>
+
+      <div id="payoffEmpty" class="payoff-empty">Choose a strategy or add a position to see its payoff.</div>
+      <div class="chart-box" id="payoffChartBox" hidden><canvas id="payoffChart" height="320"></canvas></div>
+
+      <div class="chart-legend">
+        <span><span class="swatch" style="background:#0f8271"></span> Expiry Payoff</span>
+        <span><span class="swatch" style="background:#1f6fb2"></span> Target Date (Theoretical)</span>
+        <span><span class="swatch" style="background:#a8690b"></span> Breakeven</span>
+        <span><span class="swatch" style="background:rgba(207,55,70,0.55)"></span> Call OI</span>
+        <span><span class="swatch" style="background:rgba(21,130,76,0.55)"></span> Put OI</span>
+      </div>
+
+      <div class="metric-strip" id="metricStrip">
+        <div class="metric"><span class="k">Max Profit</span><span class="v" id="mMaxProfit">--</span></div>
+        <div class="metric"><span class="k">Max Loss</span><span class="v" id="mMaxLoss">--</span></div>
+        <div class="metric"><span class="k">Risk : Reward</span><span class="v" id="mRiskReward">--</span></div>
+        <div class="metric"><span class="k">Breakeven(s)</span><span class="v" id="mBreakeven">--</span></div>
+        <div class="metric"><span class="k">Probability of Profit (POP)</span><span class="v" id="mPop">--</span></div>
+        <div class="metric"><span class="k">Net Premium</span><span class="v" id="mNetPremium">--</span></div>
+        <div class="metric"><span class="k">Margin Required</span><span class="v" id="mMargin">--</span></div>
+      </div>
+      <div class="skeleton skeleton-metric" id="sklMetrics"></div>
+
+      <div class="scenario-row">
+        <div class="scenario-presets" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:6px; margin-bottom:8px; font-size:11px;">
+          <button class="btn small ghost" title="Spot -2%" onclick="const spot=getSpot()||PayoffMath.CONFIG.FALLBACK_SPOT; document.getElementById('scenarioSpot').value=Math.round(spot*0.98); document.getElementById('calcScenarioBtn').click()">Spot -2%</button>
+          <button class="btn small ghost" title="Spot -1%" onclick="const spot=getSpot()||PayoffMath.CONFIG.FALLBACK_SPOT; document.getElementById('scenarioSpot').value=Math.round(spot*0.99); document.getElementById('calcScenarioBtn').click()">Spot -1%</button>
+          <button class="btn small ghost" title="Current Spot" onclick="document.getElementById('calcScenarioBtn').click()">Current</button>
+          <button class="btn small ghost" title="Spot +1%" onclick="const spot=getSpot()||PayoffMath.CONFIG.FALLBACK_SPOT; document.getElementById('scenarioSpot').value=Math.round(spot*1.01); document.getElementById('calcScenarioBtn').click()">Spot +1%</button>
+          <button class="btn small ghost" title="Spot +2%" onclick="const spot=getSpot()||PayoffMath.CONFIG.FALLBACK_SPOT; document.getElementById('scenarioSpot').value=Math.round(spot*1.02); document.getElementById('calcScenarioBtn').click()">Spot +2%</button>
+          <button class="btn small ghost" title="IV -10%" onclick="document.getElementById('scenarioIvShift').value=-10; document.getElementById('calcScenarioBtn').click()">IV -10%</button>
+          <button class="btn small ghost" title="IV +10%" onclick="document.getElementById('scenarioIvShift').value=10; document.getElementById('calcScenarioBtn').click()">IV +10%</button>
+          <button class="btn small ghost" title="Full Grid" onclick="simulateAllScenarios()">Full Grid</button>
+        </div>
+        <label class="field tight"><span>Target Spot (₹)</span><input id="scenarioSpot" type="number" step="50" placeholder="e.g. 24000"></label>
+        <label class="field tight"><span>Target DTE (days)</span><input id="scenarioDte" type="number" min="0" max="90" step="1" value="0"></label>
+        <label class="field tight"><span>IV Shift (+/- pts)</span><input id="scenarioIvShift" type="number" min="-50" max="50" step="1" value="0"></label>
+        <button class="btn primary" id="calcScenarioBtn" type="button">Simulate P&L</button>
+        <div class="scenario-result"><div class="k">Estimated Outcome</div><div class="v" id="scenarioResult">--</div></div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Payoff Table View -->
+    <div id="viewTable" class="tab-pane" hidden>
+      <div class="table-wrap">
+        <table class="payoff-table"><thead><tr><th>NIFTY Expiry Spot</th><th class="num">Expiry P&L (₹)</th><th class="num">Target / T+0 P&L (₹)</th><th class="num">Return on Margin (%)</th></tr></thead><tbody id="payoffTableBody"></tbody></table>
+      </div>
+    </div>
+
+    <!-- Tab 3: Greeks View -->
+    <div id="viewGreeks" class="tab-pane" hidden>
+      <div class="table-wrap">
+        <table class="payoff-table"><thead><tr><th>Position Leg</th><th class="num">Delta (Δ)</th><th class="num">Gamma (Γ)</th><th class="num">Theta (Θ / day)</th><th class="num">Vega (ν / 1% IV)</th><th class="num">Implied Vol (IV)</th></tr></thead><tbody id="greeksBody"></tbody></table>
+      </div>
+    </div>
+
+    <!-- Tab 4: Day-by-Day Backtest Simulator -->
+    <div id="viewBacktest" class="tab-pane" hidden>
+      <div style="padding:10px 16px; border-bottom:1px solid var(--border); background:#ffffff; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+        <div><div style="font-size:15px; font-weight:800; color:#1d2733; display:flex; align-items:center; gap:8px;"><span id="btActiveStrategyTitle">No Strategy Loaded</span><span id="btActiveStrategyBadge" style="font-size:11px; padding:2px 8px; border-radius:10px; background:#e6f4f1; color:#0f8271; font-weight:700;">0 Legs</span><span style="font-size:11px; padding:2px 8px; border-radius:4px; background:#f0f4f8; color:#1f6fb2; font-weight:600;">Opstra & Sensibull Suite</span></div><div style="font-size:11px; color:#6a7686; margin-top:2px;" id="btActiveStrategyDesc">Interactive side-by-side simulator. Step through time, observe Greeks & morphing payoff curves in real time.</div></div>
+        <div style="display:flex; gap:8px; align-items:center;"><button class="btn small primary" type="button" onclick="openOpstraInSeparateWindow()" title="Open simulator in a detached separate window" style="background:#0f8271; font-weight:700; color:#fff;">⧉ Separate Window</button><button class="btn small" type="button" onclick="syncStrategyFromBuilder()" title="Sync current legs from Strategy Builder">🔄 Sync Builder</button><button class="btn small ghost" type="button" onclick="document.getElementById('section-backtest').open = true; document.getElementById('section-backtest').scrollIntoView({behavior:'smooth'})" title="Jump to Historical Expiry Backtest Engine">📜 Expiry Engine</button></div>
+      </div>
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap:12px; padding:12px 14px; background:var(--bg); align-items:start;">
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;"><div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;"><span>⏱️ Time-Step Stepper (Opstra Controls)</span><span id="opstraLivePnlBadge" style="padding:2px 8px; border-radius:10px; font-weight:800; font-size:11.5px; background:#e6f4f1; color:#0f8271;">₹0.00</span></div><div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:8px;"><button class="btn small ghost" type="button" onclick="opstraStepToStart()" title="Reset to Entry (Day 0)" style="padding:3px 7px;">⏮ Start</button><button class="btn small ghost" type="button" onclick="opstraStepTime(-1.0)" title="Step back 1 Day" style="padding:3px 7px;">◀◀ -1D</button><button class="btn small primary" id="opstraPlayBtn" type="button" onclick="opstraTogglePlay()" style="min-width:65px; font-weight:700; padding:3px 9px;">▶ Play</button><button class="btn small ghost" type="button" onclick="opstraStepTime(1.0)" title="Step forward 1 Day" style="padding:3px 7px;">+1D ▶▶</button><button class="btn small ghost" type="button" onclick="opstraStepToEnd()" title="Jump to Expiry (0 DTE)" style="padding:3px 7px;">⏭ Expiry</button><select id="opstraPlaySpeed" style="padding:2px 5px; border-radius:4px; border:1px solid var(--border); font-size:11px; background:#fff;"><option value="1">1x</option><option value="2">2x</option><option value="5">5x</option></select><span style="margin-left:6px; color:#6a7686; font-weight:700;">Record:</span><button class="btn small" id="opstraRecordBtn" type="button" onclick="opstraRecordSimulation()" title="Save this simulation to replay later" style="padding:1px 6px; font-size:10.5px;">⏺</button><button class="btn small" id="opstraReplayBtn" type="button" onclick="opstraReplaySimulation()" title="Load and replay the saved simulation" style="padding:1px 6px; font-size:10.5px;">⏵</button><button class="btn small ghost" type="button" onclick="opstraClearRecording()" title="Delete saved recording" style="padding:1px 6px; font-size:10.5px;">🗑</button><span id="opstraRecordingStatus" style="margin-left:auto; color:#0f8271; font-weight:600;"></span></div></div>
+          <div style="display:flex; justify-content:space-between; align-items:center; background:#f7f9fb; padding:6px 10px; border-radius:4px; font-size:11px; color:#1d2733; font-weight:600;"><div><span style="color:#6a7686;">Time:</span> <span id="opstraSimTime" style="font-weight:700;">Day 0</span></div><div><span style="color:#6a7686;">DTE:</span> <span id="opstraDteDisplay" style="font-weight:700;">--</span></div><div><span style="color:#6a7686;">Spot:</span> <span id="opstraSpotDisplay" style="font-weight:700;">₹24,000</span> <span id="opstraSpotMove" style="font-size:10.5px;">(0 pts)</span></div></div>
+          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;" id="opstraGreeksBar"><div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;"><div style="font-size:9.5px; color:#6a7686; font-weight:700;">DELTA (Δ)</div><div style="font-size:13px; font-weight:800; color:#1d2733;" id="opstraNetDelta">0.00</div></div><div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;"><div style="font-size:9.5px; color:#6a7686; font-weight:700;">GAMMA (Γ)</div><div style="font-size:13px; font-weight:800; color:#1d2733;" id="opstraNetGamma">0.0000</div></div><div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;"><div style="font-size:9.5px; color:#6a7686; font-weight:700;">THETA (Θ/day)</div><div style="font-size:13px; font-weight:800; color:#15824c;" id="opstraNetTheta">+₹0</div></div><div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;"><div style="font-size:9.5px; color:#6a7686; font-weight:700;">VEGA (ν/1%)</div><div style="font-size:13px; font-weight:800; color:#1f6fb2;" id="opstraNetVega">₹0</div></div></div>
+          <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;"><div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:8px;"><label class="field tight"><span>Regime</span><select id="btRegimePreset" onchange="applyMarketRegimePreset(this.value)" style="padding:4px 6px; font-size:11px;"><option value="custom" selected>Custom</option><option value="normal">Normal (13.5 IV)</option><option value="bullrun">Low IV (12%)</option><option value="election">High IV (24.5%)</option><option value="ivcrush">Lower IV (11.5%)</option></select></label><label class="field tight"><span>Start Date</span><input type="date" id="scenarioStartDate" onchange="onScenarioStartDateChange()" style="padding:4px 6px; font-size:11px;"></label><label class="field tight"><span>Expiry Date</span><select id="scenarioEndDate" onchange="onScenarioExpiryChange()" style="padding:4px 6px; font-size:11px; min-width:150px;"><option value="">Select Expiry...</option></select></label><label class="field tight"><span>Start Spot (₹)</span><input type="number" id="btSpot" step="50" style="padding:4px 6px; font-size:11px;" value="24000"></label><label class="field tight"><span>IV %</span><input type="number" id="btVol" step="0.5" style="padding:4px 6px; font-size:11px;" value="14.5"></label><label class="field tight"><span>Slippage (pts)</span><input type="number" id="scenarioSlippage" min="0" step="0.1" style="padding:4px 6px; font-size:11px;" value="0.5"></label></div><div style="display:flex; gap:6px;"><button class="btn primary" id="runDayWiseBtBtn" type="button" onclick="runDayWiseSimulation()" style="font-weight:700; flex:1; padding:5px 10px;">▶ Run Simulation</button><button class="btn" id="runDayWiseMcBtn" type="button" onclick="runDayWiseMonteCarlo(20)" title="Monte Carlo 20x Paths" style="padding:5px 10px;">🎲 MC 20x</button><button class="btn ghost" type="button" onclick="clearDayWiseSimulation()" style="padding:5px 8px;">🗑</button></div><p id="scenarioStatus" role="status" style="margin:6px 0 0; color:var(--muted)">Synthetic scenario. Daily marks; no exchange holiday calendar or settlement fees.</p></div>
+          <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;"><div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:6px; display:flex; justify-content:space-between;"><span>Position Legs (Real-Time Revaluation)</span><span style="font-size:10px; color:#6a7686;">Roll ±50 to adjust</span></div><div class="table-wrap" style="max-height:190px; overflow-y:auto; border:1px solid var(--border); border-radius:4px;"><table class="payoff-table" style="width:100%; margin:0; font-size:11px;"><thead style="position:sticky; top:0; background:#f7f9fb; z-index:2;"><tr><th>Leg</th><th style="text-align:center;">Side</th><th class="num">Strike</th><th class="num">Entry</th><th class="num">Live</th><th class="num">P&L (₹)</th><th class="num">Δ</th><th class="num">Θ</th><th style="text-align:center;">Roll</th></tr></thead><tbody id="opstraLegsBody"></tbody></table></div></div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><span style="font-size:11.5px; font-weight:700; color:#1d2733;">Dynamic Payoff Diagram</span><div style="font-size:10px; display:flex; gap:10px; color:#6a7686;"><span><span style="display:inline-block; width:10px; height:2.5px; background:#0f8271; vertical-align:middle; margin-right:3px;"></span>Expiry (0 DTE)</span><span><span style="display:inline-block; width:10px; height:2.5px; background:#1f6fb2; vertical-align:middle; margin-right:3px;"></span>Live (T+t)</span><span><span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#cf3746; vertical-align:middle; margin-right:3px;"></span>Spot</span></div></div><div style="position:relative; height:230px; width:100%; border:1px solid var(--border); border-radius:4px; background:#fafbfc;"><canvas id="opstraPayoffCanvas" style="width:100%; height:230px;"></canvas></div></div>
+          <div id="btKpiStrip" style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:8px 10px; display:none;"><div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;" id="btKpiCards"></div></div>
+          <div id="btChartContainer" style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px; display:none;"><div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:4px;">Cumulative vs Daily Net P&L (After Taxes & Slippage)</div><div style="position:relative; height:190px; width:100%;"><canvas id="dayWiseBtChart" style="width:100%; height:190px;"></canvas></div></div>
+          <div id="btTableWrap" style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px; display:none;"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><span style="font-size:11.5px; font-weight:700; color:#1d2733;">Trade Execution Log</span><button class="btn small ghost" type="button" onclick="exportDayWiseCsv()" style="padding:2px 8px; font-size:10.5px;">📥 CSV</button></div><div class="table-wrap" style="max-height:160px; overflow-y:auto; border:1px solid var(--border); border-radius:4px;"><table class="payoff-table" style="width:100%; margin:0; font-size:10.5px;"><thead style="position:sticky; top:0; background:#f7f9fb; z-index:2;"><tr><th>Day</th><th>Date</th><th class="num">Spot (₹)</th><th class="num">Move</th><th class="num">Net Daily</th><th class="num">Net Cum.</th><th style="text-align:center;">Status</th></tr></thead><tbody id="dayWiseBtTableBody"></tbody></table></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT COLUMN: Strategy Legs + Greeks + Margin + Risk -->
+  <aside class="opstra-col-right">
+    <section class="board" aria-label="Positions">
+      <div class="panel-head"><h2 id="positionTitle">Positions</h2><div class="heading-actions"><span class="muted" id="positionCount">0 legs</span><button class="btn small ghost" id="exportStrategyCsvBtn" type="button" title="Export current strategy as CSV" disabled>Export CSV</button><button class="btn small ghost" id="exportStrategyJsonBtn" type="button" title="Export current strategy as JSON" disabled>Export JSON</button><input type="file" id="importStrategyJson" accept=".json,.txt" title="Load WideRange JSON/TXT strategy file" style="display:none;" aria-label="Import strategy JSON"><button class="btn small ghost" id="importStrategyJsonBtn" type="button" title="Import WideRange JSON/TXT strategy file">📤 Load JSON</button><button class="btn small ghost" id="reestimatePricesBtn" type="button" title="Re-estimate entry prices using Black-Scholes for missing strikes" disabled>🔄 Re-estimate</button><button class="btn small" id="backtestStrategyBtn" type="button" style="background:#0f8271; color:#fff; font-weight:600;" title="Simulate day-by-day P&L for loaded strategy" onclick="openDayWiseBacktest()">📈 Backtest</button><button class="btn small ghost" id="clearBtn" type="button">Clear all</button></div></div>
+      <div id="backtestPromptBanner" style="display:none; padding:10px 14px; background:#e6f4f1; border-bottom:1px solid #c2e5de; color:#0b6b5d; font-size:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;"><div style="display:flex; align-items:center; gap:8px;"><span style="font-size:16px;">📈</span><span>Strategy <strong id="btPromptStratName">--</strong> loaded. Want to simulate daily profit/loss across custom dates?</span></div><button class="btn small" type="button" onclick="openDayWiseBacktest()" style="background:#0f8271; color:#fff; font-weight:700; border:none; padding:4px 12px; border-radius:4px;">▶ Open Day-by-Day Backtest</button></div>
+      <div id="adjustmentBanner" style="display:none; padding:9px 13px; background:var(--amber-soft); border-bottom:1px solid #efdcb4; color:var(--amber); font-size:11.5px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;"><div id="adjustmentText"></div><button class="btn small" id="applyAdjustmentBtn" type="button" style="background:#fff; border-color:#d4a757; color:#874f07; font-weight:700;">Apply Adjustment</button></div>
+      <div class="position-bar"><div class="field"><span>Side</span><div class="seg" role="radiogroup" aria-label="Leg side"><label><input type="radio" name="legSide" value="BUY" checked>Buy</label><label><input type="radio" name="legSide" value="SELL">Sell</label></div></div><div class="field"><span>Option type</span><div class="seg" role="radiogroup" aria-label="Option type"><label><input type="radio" name="legType" value="CE" checked>Call</label><label><input type="radio" name="legType" value="PE">Put</label></div></div><label class="field"><span>Strike</span><select id="chainStrikeSelect" aria-label="Strike for the new leg"><option value="">Loading strikes…</option></select></label><div class="field"><span>Lot Qty.</span><div class="stepper"><button type="button" id="qtyMinus" aria-label="Decrease lot quantity">−</button><input id="lotQty" type="number" min="1" step="1" value="1" inputmode="numeric" aria-label="Lot quantity"><button type="button" id="qtyPlus" aria-label="Increase lot quantity">+</button></div></div><button class="btn primary" id="addPositionBtn" type="button">Add position</button></div>
+      <div class="table-wrap"><table class="legs" role="grid" aria-label="Strategy legs"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col" aria-sort="none">Action</th><th role="columnheader" scope="col" aria-sort="none">Qty (lots)</th><th role="columnheader" scope="col" aria-sort="none">Type</th><th role="columnheader" scope="col" class="num" aria-sort="none">Strike</th><th role="columnheader" scope="col" class="num" aria-sort="none">Entry</th><th role="columnheader" scope="col" class="num" aria-sort="none">LTP</th><th role="columnheader" scope="col" class="num" aria-sort="none">P&L</th><th role="columnheader" scope="col" class="num" aria-sort="none">Net premium</th><th role="columnheader" scope="col" aria-sort="none"></th></tr></thead><tbody id="legsBody" role="rowgroup"></tbody></table></div>
+    </section>
+
+    <section class="board" aria-label="Net Greeks & Margin">
+      <div class="panel-head"><h2>Net Greeks & Margin</h2></div>
+      <div id="netGreeksMargin" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;">
+        <div style="background:var(--panel-alt); border:1px solid var(--border); border-radius:8px; padding:10px 12px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">Net Delta</div><div id="netDeltaSummary" style="font-size:14px; font-weight:800; color:#1d2733;">0.00</div></div>
+        <div style="background:var(--panel-alt); border:1px solid var(--border); border-radius:8px; padding:10px 12px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">Net Gamma</div><div id="netGammaSummary" style="font-size:14px; font-weight:800; color:#1d2733;">0.0000</div></div>
+        <div style="background:var(--panel-alt); border:1px solid var(--border); border-radius:8px; padding:10px 12px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">Net Theta / day</div><div id="netThetaSummary" style="font-size:14px; font-weight:800; color:#15824c;">+₹0</div></div>
+        <div style="background:var(--panel-alt); border:1px solid var(--border); border-radius:8px; padding:10px 12px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">Net Vega / 1%</div><div id="netVegaSummary" style="font-size:14px; font-weight:800; color:#1f6fb2;">₹0</div></div>
+      </div>
+      <div style="margin-top:10px; display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
+        <div style="background:#e6f4f1; border:1px solid #c2e5de; border-radius:8px; padding:10px 12px; text-align:center;"><div style="font-size:9.5px; color:#0f8271; font-weight:700;">SPAN Margin</div><div id="spanMarginSummary" style="font-size:14px; font-weight:800; color:#0f8271;">₹0</div></div>
+        <div style="background:#f7f9fb; border:1px solid var(--border); border-radius:8px; padding:10px 12px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">Exposure Margin</div><div id="exposureMarginSummary" style="font-size:14px; font-weight:800;">₹0</div></div>
+        <div style="background:#fff8e6; border:1px solid #efdcb4; border-radius:8px; padding:10px 12px; text-align:center;"><div style="font-size:9.5px; color:var(--amber); font-weight:700;">Peak Margin</div><div id="peakMarginSummary" style="font-size:14px; font-weight:800; color:var(--amber);">₹0</div></div>
+      </div>
+    </section>
+
+    <aside class="board risk-rail" aria-label="Risk metrics"><div class="risk-panel" id="riskPanel"></div></aside>
+  </aside>
+
+  <!-- BELOW: Full-width secondary content -->
+  <section class="board" aria-label="Quick Launch" style="margin-bottom:12px;"><div class="section-head"><h3>Quick Launch</h3><div class="section-actions"><button class="btn small ghost" id="featureExpandBtn" type="button">View All Features</button></div></div><div class="feature-categories"><div class="feature-category" data-category="builder"><h4 class="feature-category-title">Builder</h4><div class="feature-grid"><a href="#payoff" class="feature-card primary" onclick="event.preventDefault(); switchTab('payoff');" title="View strategy payoff graph and Greeks"><span class="f-title">Payoff Chart</span><span class="f-sub">Risk-reward profile, Greeks, breakevens</span></a><a href="#paper" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('paperTradeDeck');" title="Paper trading deck"><span class="f-title">Paper Trading</span><span class="f-sub">Save/load positions, track P&L live</span></a></div></div><div class="feature-category feature-category-advanced" data-category="analytics"><h4 class="feature-category-title">Analytics</h4><div class="feature-grid"><a href="#backtest" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-backtest');" title="Backtest strategy performance"><span class="f-title">Backtester</span><span class="f-sub">37+ strategies, walk-forward, drawdown</span></a><a href="#skew" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-skew');" title="Volatility skew analysis"><span class="f-title">Vol Skew</span><span class="f-sub">IV term structure, skew interpretation</span></a><a href="#surface" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-surface');" title="Volatility surface 3D"><span class="f-title">Vol Surface</span><span class="f-sub">Strike × DTE × IV heatmap</span></a><a href="#simulator" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('section-simulator');" title="Options simulator"><span class="f-title">Simulator</span><span class="f-sub">45-day trade replay, day-by-day P&L</span></a></div></div><div class="feature-category feature-category-advanced" data-category="execution"><h4 class="feature-category-title">Execution</h4><div class="feature-grid"><a href="#algo" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-algo');" title="Trade finder algorithm"><span class="f-title">Trade Finder</span><span class="f-sub">Filter by view, risk bias, POP%</span></a><a href="#quant" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-quant');" title="Quant engine position sizing"><span class="f-title">Quant Engine</span><span class="f-sub">Kelly, Vol targeting, Risk of Ruin</span></a></div></div></div></section>
+
+  <section class="board" aria-label="Ready-made Strategies"><div class="panel-head"><h2 id="readyStratTitle">Ready-Made Strategies</h2><div class="btn-sm ghost" style="padding:4px 10px;background:#fff;border:none;border-radius:6px;font-size:12px;">View All Features</div></div><div class="section-head"><span class="muted">Category:</span><select id="stratCatSelect" onchange="renderReadyStrategies()"><option value="all">All</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="neutral">Neutral</option><option value="others">Others</option></select></div><div class="strategy-grid" id="readyStrategiesGrid"></div></section>
+
+  <section class="board compare-panel" aria-label="Strategy Comparison" style="margin-bottom:12px;"><details class="board extra" open><summary><span> ⚖️ Strategy Comparison</span><span class="muted" style="margin-left:8px; font-size:10px;">Select 2-4 strategies to compare side-by-side</span></summary><div class="compare-content" style="padding:12px 16px;"><div class="compare-selectors" id="compareSelectors" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; margin-bottom:12px;"><label class="field"><span>Strategy 1</span><select id="cmpStrategy1" class="cmp-select"><option value="">Select strategy...</option></select></label><label class="field"><span>Strategy 2</span><select id="cmpStrategy2" class="cmp-select"><option value="">Select strategy...</option></select></label><label class="field"><span>Strategy 3</span><select id="cmpStrategy3" class="cmp-select"><option value="">Select strategy...</option></select></label><label class="field"><span>Strategy 4</span><select id="cmpStrategy4" class="cmp-select"><option value="">Select strategy...</option></select></label></div><div id="cmpTableContainer" style="overflow-x:auto; margin-top:8px;"><table class="compare-table" style="width:100%; border-collapse:collapse; font-size:11px;"><thead><tr style="background:var(--panel-alt); border-bottom:2px solid var(--border);"><th style="padding:8px 10px; text-align:left; font-weight:700; color:var(--text);">Metric</th><th style="padding:8px 10px; text-align:center; font-weight:700; color:var(--text);">Strategy 1</th><th style="padding:8px 10px; text-align:center; font-weight:700; color:var(--text);">Strategy 2</th><th style="padding:8px 10px; text-align:center; font-weight:700; color:var(--text);">Strategy 3</th><th style="padding:8px 10px; text-align:center; font-weight:700; color:var(--text);">Strategy 4</th></tr></thead><tbody id="cmpTableBody"><tr><td colspan="5" style="padding:20px; text-align:center; color:var(--muted);">Select strategies above to compare</td></tr></tbody></table></div></div></details></section>
+
+  <details class="board extra" open aria-label="Trading rules evaluation"><summary><span>Trading System Rules Validation</span></summary><div class="rule-grid"><label class="field tight"><span>Account Size (₹)</span><input id="accountSize" type="number" min="10000" step="10000" value="500000"></label><label class="field tight"><span>Max Risk / Trade (%)</span><input id="riskPct" type="number" min="0.1" max="10" step="0.25" value="1.5"></label><label class="field tight"><span>Profit Target (%)</span><input id="targetPct" type="number" min="10" max="100" step="5" value="50"></label><label class="field tight"><span>Stop Loss (%)</span><input id="stopPct" type="number" min="10" max="100" step="5" value="100"></label></div><ul class="rule-notes" id="ruleNotes"></ul></details>
+
+  <details class="board extra" open aria-label="Paper Trading Deck"><summary><span>📓 Paper Trading Deck</span></summary><div style="padding:12px 16px;"><div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px;"><div style="display:flex; align-items:center; gap:10px;"><div style="width:12px; height:12px; border-radius:50%; background:var(--green);"></div><div><div style="font-weight:700; font-size:13px;">Paper Trading</div><div style="font-size:11px; color:var(--muted);">Simulated positions, no real capital</div></div></div><button class="btn primary" type="button" onclick="showPaperDeck()">📓 Open Paper Deck</button></div><div class="paper-metric-grid" id="paperMetrics"></div><div class="paper-trades" id="paperTradeList"></div></div></details>
+
+  <details class="board extra" open aria-label="Historical Expiry Backtest Engine"><summary><span>📜 Historical Expiry Backtest Engine</span></summary><div id="section-backtest" style="padding:12px 16px;"></div></details>
+
+  <details class="board extra" open aria-label="Volatility Surface & Skew"><summary><span>📈 Volatility Surface & Skew</span></summary><div id="section-skew" style="padding:12px 16px;"></div></details>
+
+  <details class="board extra" open aria-label="Trade Finder Algorithm"><summary><span>🔍 Trade Finder Algorithm</span></summary><div id="section-algo" style="padding:12px 16px;"></div></details>
+
+  <details class="board extra" open aria-label="Quant Engine"><summary><span>🧠 Quant Engine</span></summary><div id="section-quant" style="padding:12px 16px;"></div></details>
+
+  <details class="board extra" open aria-label="Simulator"><summary><span>🎮 Simulator</span></summary><div id="section-simulator" style="padding:12px 16px;"></div></details>
+
+  <details class="board extra" open aria-label="Paper Trading Deck (Full)"><summary><span>📓 Paper Trading Deck (Full)</span></summary><div id="paperTradeDeck" style="padding:12px 16px;"></div></details>
+</div>
           <!-- END viewBacktest -->
 
         </section>
@@ -14432,6 +14118,31 @@ window.setUserMode = function(mode) {
   try { m = localStorage.getItem('niftyUserMode') || m; } catch(_) {}
   setUserMode(m);
 })();
+
+// === Opstra view switching ===
+window.switchOpstraView = function(view) {
+  document.querySelectorAll('.opstra-tab').forEach(tab => {
+    tab.classList.toggle('active', tab.dataset.view === view);
+  });
+  const viewMap = {
+    'strategy-lab': 'viewPayoff',
+    'backtest-replay': 'section-backtest',
+    'market-analytics': 'section-risk',
+    'quant-bots': 'section-btviz'
+  };
+  const section = viewMap[view] || 'section-payoff';
+  if (typeof window.switchTab === 'function') window.switchTab(section);
+};
+
+// === Toggle simulated mode badge ===
+window.toggleSimulatedMode = function() {
+  const badge = document.getElementById('chipSimBadge');
+  if (badge) {
+    badge.style.display = (badge.style.display === 'none' || !badge.style.display) ? 'inline-flex' : 'none';
+  }
+  const btn = document.getElementById('simulatedToggleBtn');
+  if (btn) btn.classList.toggle('active');
+};
 
 window.renderBacktestViz = function() {
   if (!window.lastBacktestResults || !window.lastBacktestResults.allTrades || !window.lastBacktestResults.allTrades.length) {
