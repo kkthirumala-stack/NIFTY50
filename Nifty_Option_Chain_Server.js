@@ -213,6 +213,30 @@ const server = http.createServer(async (request, response) => {
     return;
   }
 
+  if (url.pathname === '/api/nse') {
+    try {
+      const expiryDates = await getExpiryDates();
+      const expiry = expiryDates[0];
+      const data = await getOptionChain(expiry);
+      const underlyingValue = data.records?.underlyingValue || 0;
+      const timestamp = data.records?.timestamp || new Date().toLocaleString();
+      sendJson(response, 200, {
+        spot: underlyingValue,
+        source: 'python_workbench',
+        timestamp: timestamp,
+        expiry: expiry,
+        chainLength: Array.isArray(data.records?.data) ? data.records.data.length : 0
+      });
+    } catch (error) {
+      const message = error.name === 'AbortError'
+        ? 'NSE did not respond within 15 seconds.'
+        : error.message;
+      console.error(`NSE /api/nse request failed: ${message}`);
+      sendJson(response, 502, { error: message, spot: null });
+    }
+    return;
+  }
+
   if (url.pathname === '/api/option-chain') {
     if (url.searchParams.get('symbol') !== 'NIFTY') {
       sendJson(response, 400, { error: 'Only the NIFTY option chain is supported.' });
