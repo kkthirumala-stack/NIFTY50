@@ -78,6 +78,73 @@
     .feature-card .f-title { font-size: 12px; font-weight: 700; color: var(--text); line-height: 1.3; }
     .feature-card .f-sub { font-size: 9.5px; color: var(--muted); line-height: 1.4; margin-top: auto; }
 
+    /* Feature Categories - Grouped by workflow */
+    .feature-categories { display: flex; flex-direction: column; gap: 16px; }
+    .feature-category { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .feature-category-title { margin: 0; padding: 10px 14px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; background: var(--panel-alt); border-bottom: 1px solid var(--border); }
+    .feature-category[data-category="builder"] { border-left: 3px solid var(--green); }
+    .feature-category[data-category="analytics"] { border-left: 3px solid var(--violet); }
+    .feature-category[data-category="execution"] { border-left: 3px solid var(--amber); }
+    .feature-category[data-category="advanced"] { border-left: 3px solid var(--teal); }
+
+    /* Progressive disclosure - hide advanced/execution categories for beginner/intermediate */
+    body[data-mode="beginner"] .feature-category-advanced,
+    body[data-mode="intermediate"] .feature-category-advanced { display: none; }
+
+    /* Touch targets for mobile */
+    .feature-card { min-height: 80px; }
+    .nav-btn { min-height: 44px; padding: 0 16px; }
+    .btn { min-height: 44px; }
+    select, input[type="text"], input[type="number"], input[type="date"] { min-height: 44px; padding: 10px 12px; font-size: 16px; } /* Prevents zoom on iOS */
+
+    /* Mobile responsive improvements */
+    @media (max-width: 768px) {
+      .shell { padding: 10px 12px 24px; }
+      .feature-grid { grid-template-columns: 1fr; gap: 8px; }
+      .feature-card { padding: 16px 14px; min-height: 72px; }
+      .feature-category-title { padding: 12px 14px; font-size: 11px; }
+      .topnav { padding: 0 12px; height: 52px; }
+      .brand-name { font-size: 14px; }
+      .nav-btn { padding: 0 12px; font-size: 11px; }
+      .board { border-radius: 8px; }
+      .section-head { padding: 10px 12px 0; }
+      .workspace { gap: 12px; }
+      .rail { min-width: 100%; }
+    }
+    
+    @media (max-width: 480px) {
+      .feature-categories { gap: 12px; }
+      .pnl-summary-row { gap: 8px; flex-wrap: wrap; }
+      .pnl-card { flex: 1 1 calc(50% - 4px); min-width: 140px; }
+    }
+
+    /* Extra small screens (320px - iPhone SE, small Android) */
+    @media (max-width: 375px) {
+      .shell { padding: 8px 10px 16px; }
+      .feature-card { padding: 14px 12px; min-height: 68px; }
+      .f-title { font-size: 11px; }
+      .f-sub { font-size: 8.5px; }
+      .feature-category-title { font-size: 9.5px; padding: 10px 12px; }
+      .topnav { height: 48px; }
+      .brand-name { font-size: 13px; }
+      .nav-btn { padding: 0 10px; font-size: 10px; }
+      .btn { padding: 0 14px; font-size: 11px; }
+      .section-head h3 { font-size: 9.5px; }
+      .pnl-card { flex: 1 1 100%; min-width: 100%; }
+      .pnl-title { font-size: 9px; }
+      .pnl-val { font-size: 13px; }
+      .board { padding: 12px; }
+      .rail-head h2 { font-size: 13px; }
+      .strategy-list-head { font-size: 11px; }
+    }
+
+    /* Small tablets / large phones landscape (375px - 480px) */
+    @media (min-width: 376px) and (max-width: 480px) {
+      .feature-grid { grid-template-columns: repeat(2, 1fr); }
+      .feature-card { padding: 12px 10px; }
+      .pnl-card { flex: 1 1 calc(50% - 4px); }
+    }
+
     /* Revamp: Section header */
     .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px 0; flex-wrap: wrap; }
     .section-head h3 { margin: 0; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
@@ -168,7 +235,7 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      min-height: 32px;
+      min-height: 44px;
       padding: 0 13px;
       border: 1px solid #ffffff42;
       border-radius: 7px;
@@ -509,7 +576,7 @@
       min-height: 32px;
     }
     .btn {
-      min-height: 33px;
+      min-height: 44px;
       padding: 0 14px;
       border: 1px solid var(--border-strong);
       border-radius: 6px;
@@ -589,6 +656,7 @@
     .tab {
       position: relative;
       padding: 10px 12px;
+      min-height: 44px;
       border: 0;
       border-bottom: 2px solid transparent;
       background: transparent;
@@ -958,6 +1026,17 @@
   </script>
 </head>
 <body>
+  <script>
+    // Apply saved theme before first paint to avoid a flash of the wrong theme (FOUC).
+    // Blocking inline script: must run before content renders, and CSS keys on body.dark.
+    // Keep key 'nifty-theme' and its 'dark'/'light' values in sync with initTheme() (~line 12972).
+    try {
+      if (localStorage.getItem('nifty-theme') === 'dark') {
+        document.body.classList.add('dark');
+        document.documentElement.style.colorScheme = 'dark';
+      }
+    } catch (_) { /* storage may throw in private/sandboxed contexts */ }
+  </script>
   <header class="topnav">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">N</div>
@@ -1105,39 +1184,59 @@
           <button class="btn small ghost" id="featureExpandBtn" type="button">View All Features</button>
         </div>
       </div>
-      <div class="feature-grid">
-        <a href="#payoff" class="feature-card primary" onclick="event.preventDefault(); switchTab('viewPayoff');" title="View strategy payoff graph and Greeks">
-          <span class="f-title">Payoff Chart</span>
-          <span class="f-sub">Risk-reward profile, Greeks, breakevens</span>
-        </a>
-        <a href="#backtest" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-backtest');" title="Backtest strategy performance">
-          <span class="f-title">Backtester</span>
-          <span class="f-sub">37+ strategies, walk-forward, drawdown</span>
-        </a>
-        <a href="#paper" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('paperTradeDeck');" title="Paper trading deck">
-          <span class="f-title">Paper Trading</span>
-          <span class="f-sub">Save/load positions, track P&L live</span>
-        </a>
-        <a href="#skew" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-skew');" title="Volatility skew analysis">
-          <span class="f-title">Vol Skew</span>
-          <span class="f-sub">IV term structure, skew interpretation</span>
-        </a>
-        <a href="#surface" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-surface');" title="Volatility surface 3D">
-          <span class="f-title">Vol Surface</span>
-          <span class="f-sub">Strike × DTE × IV heatmap</span>
-        </a>
-        <a href="#simulator" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('section-simulator');" title="Options simulator">
-          <span class="f-title">Simulator</span>
-          <span class="f-sub">45-day trade replay, day-by-day P&L</span>
-        </a>
-        <a href="#algo" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-algo');" title="Trade finder algorithm">
-          <span class="f-title">Trade Finder</span>
-          <span class="f-sub">Filter by view, risk bias, POP%</span>
-        </a>
-        <a href="#quant" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-quant');" title="Quant engine position sizing">
-          <span class="f-title">Quant Engine</span>
-          <span class="f-sub">Kelly, Vol targeting, Risk of Ruin</span>
-        </a>
+      <div class="feature-categories">
+        <!-- Builder Category - Beginner Workflow First -->
+        <div class="feature-category" data-category="builder">
+          <h4 class="feature-category-title">Builder</h4>
+          <div class="feature-grid">
+            <a href="#payoff" class="feature-card primary" onclick="event.preventDefault(); switchTab('viewPayoff');" title="View strategy payoff graph and Greeks">
+              <span class="f-title">Payoff Chart</span>
+              <span class="f-sub">Risk-reward profile, Greeks, breakevens</span>
+            </a>
+            <a href="#paper" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('paperTradeDeck');" title="Paper trading deck">
+              <span class="f-title">Paper Trading</span>
+              <span class="f-sub">Save/load positions, track P&L live</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Analytics Category (Advanced) -->
+        <div class="feature-category feature-category-advanced" data-category="analytics">
+          <h4 class="feature-category-title">Analytics</h4>
+          <div class="feature-grid">
+            <a href="#backtest" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-backtest');" title="Backtest strategy performance">
+              <span class="f-title">Backtester</span>
+              <span class="f-sub">37+ strategies, walk-forward, drawdown</span>
+            </a>
+            <a href="#skew" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-skew');" title="Volatility skew analysis">
+              <span class="f-title">Vol Skew</span>
+              <span class="f-sub">IV term structure, skew interpretation</span>
+            </a>
+            <a href="#surface" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-surface');" title="Volatility surface 3D">
+              <span class="f-title">Vol Surface</span>
+              <span class="f-sub">Strike × DTE × IV heatmap</span>
+            </a>
+            <a href="#simulator" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('section-simulator');" title="Options simulator">
+              <span class="f-title">Simulator</span>
+              <span class="f-sub">45-day trade replay, day-by-day P&L</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Execution Category (Advanced) -->
+        <div class="feature-category feature-category-advanced" data-category="execution">
+          <h4 class="feature-category-title">Execution</h4>
+          <div class="feature-grid">
+            <a href="#algo" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-algo');" title="Trade finder algorithm">
+              <span class="f-title">Trade Finder</span>
+              <span class="f-sub">Filter by view, risk bias, POP%</span>
+            </a>
+            <a href="#quant" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-quant');" title="Quant engine position sizing">
+              <span class="f-title">Quant Engine</span>
+              <span class="f-sub">Kelly, Vol targeting, Risk of Ruin</span>
+            </a>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -6480,11 +6579,11 @@
       }
 
       function updateMarketHeader() {
+        const simulated = state.chainSource === 'simulated';
         const spot = getSpot();
         const spotChip = $('#mktSpot');
         const topSpot = $('#topSpot');
         if (topSpot) topSpot.textContent = spot > 0 && !simulated ? format(spot, 2) : '--';
-        const simulated = state.chainSource === 'simulated';
         if (spotChip) spotChip.textContent = spot > 0 && !simulated ? format(spot, 2) : '--';
         const atm = getAtm();
         const rows = getOiRows();
@@ -7142,15 +7241,17 @@
           if (cached && (!state.chain || state.chainSource === 'simulated')) {
             try {
               const parsed = JSON.parse(cached);
-              state.chain = parsed.chain;
+              const restoredChain = parsed?.chain || (parsed?.records ? parsed : null);
+              if (!restoredChain?.records) throw new Error('Malformed cached chain');
+              state.chain = restoredChain;
               state.chainSource = 'cached-nse';
               populateExpiries(state.chain.records.expiryDates || []);
+              setDataSourceState('delayed');
               updateMarketHeader();
               renderAll();
-              setDataSourceState('delayed');
             } catch (_) {
-              statusEl.textContent = 'NSE unavailable: ' + (err && err.name === 'AbortError' ? 'request timed out after 10 s' : (err && err.message) || 'unknown error') + '. Start the local server (npm start) and press Refresh.';
-              statusEl.className = 'status-line is-error';
+              if (statusEl) statusEl.textContent = 'NSE unavailable: ' + (err && err.name === 'AbortError' ? 'request timed out after 10 s' : (err && err.message) || 'unknown error') + '. Start the local server (npm start) and press Refresh.';
+              if (statusEl) statusEl.className = 'status-line is-error';
               setDataSourceState('failed');
             }
           } else {
@@ -12956,14 +13057,21 @@ function finishBacktest() {
       // Theme toggle
       (function initTheme() {
         const toggle = $('#themeToggle');
-        const saved = localStorage.getItem('nifty-theme');
-        if (saved === 'dark') document.body.classList.add('dark');
-        toggle?.addEventListener('click', () => {
-          const isDark = document.body.classList.toggle('dark');
-          localStorage.setItem('nifty-theme', isDark ? 'dark' : 'light');
-          toggle.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
-        });
-        toggle.title = document.body.classList.contains('dark') ? 'Switch to light mode' : 'Switch to dark mode';
+        let saved = null;
+        try { saved = localStorage.getItem('nifty-theme'); } catch (_) { /* storage may throw */ }
+        if (saved === 'dark') {
+          document.body.classList.add('dark');
+          document.documentElement.style.colorScheme = 'dark';
+        }
+        if (toggle) {
+          toggle.addEventListener('click', () => {
+            const isDark = document.body.classList.toggle('dark');
+            document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+            try { localStorage.setItem('nifty-theme', isDark ? 'dark' : 'light'); } catch (_) { /* storage may throw */ }
+            toggle.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+          });
+          toggle.title = document.body.classList.contains('dark') ? 'Switch to light mode' : 'Switch to dark mode';
+        }
       })();
 
       // Market status chip updater
@@ -13893,14 +14001,19 @@ window.setUserMode = function(mode) {
     if (b) b.style.fontWeight = (m === mode) ? '800' : '400';
   });
   // Show/hide advanced sections
-  const advSections = ['section-simulator','section-algo','section-skew'];
+  const advSections = ['section-simulator','section-algo','section-skew', 'section-surface', 'section-quant'];
   advSections.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = (mode === 'advanced') ? '' : (mode === 'intermediate' ? '' : 'none');
   });
+  // Show/hide advanced feature categories
+  const advCategories = document.querySelectorAll('.feature-category-advanced');
+  advCategories.forEach(el => {
+    el.style.display = (mode === 'advanced') ? '' : (mode === 'intermediate' ? '' : 'none');
+  });
 };
 (function initUserMode() {
-  let m = 'intermediate';
+  let m = 'beginner';
   try { m = localStorage.getItem('niftyUserMode') || m; } catch(_) {}
   setUserMode(m);
 })();
