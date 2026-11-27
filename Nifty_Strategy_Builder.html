@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0f8271">
+  <meta name="color-scheme" content="light dark">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f8271'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='18' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
   <title>NIFTY Strategy Builder</title>
   <style>
@@ -1031,11 +1032,22 @@
     // Blocking inline script: must run before content renders, and CSS keys on body.dark.
     // Keep key 'nifty-theme' and its 'dark'/'light' values in sync with initTheme() (~line 12972).
     try {
-      if (localStorage.getItem('nifty-theme') === 'dark') {
+      const saved = localStorage.getItem('nifty-theme');
+      const dark = saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) {
+        document.body.classList.add('dark');
+        document.documentElement.style.colorScheme = 'dark';
+        document.body.dataset.theme = 'dark';
+      } else if (saved === 'light') {
+        document.documentElement.style.colorScheme = 'light';
+        document.body.dataset.theme = 'light';
+      }
+    } catch (_) {
+      if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
         document.body.classList.add('dark');
         document.documentElement.style.colorScheme = 'dark';
       }
-    } catch (_) { /* storage may throw in private/sandboxed contexts */ }
+    }
   </script>
   <header class="topnav">
     <div class="brand">
@@ -1379,21 +1391,21 @@
             <button class="btn primary" id="addPositionBtn" type="button">Add position</button>
           </div>
           <div class="table-wrap">
-            <table class="legs">
-              <thead>
-                <tr>
-                  <th>Action</th>
-                  <th>Qty (lots)</th>
-                  <th>Type</th>
-                  <th class="num">Strike</th>
-                  <th class="num">Entry</th>
-                  <th class="num">LTP</th>
-                  <th class="num">P&L</th>
-                  <th class="num">Net premium</th>
-                  <th></th>
+            <table class="legs" role="grid" aria-label="Strategy legs">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col" aria-sort="none">Action</th>
+                  <th role="columnheader" scope="col" aria-sort="none">Qty (lots)</th>
+                  <th role="columnheader" scope="col" aria-sort="none">Type</th>
+                  <th role="columnheader" scope="col" class="num" aria-sort="none">Strike</th>
+                  <th role="columnheader" scope="col" class="num" aria-sort="none">Entry</th>
+                  <th role="columnheader" scope="col" class="num" aria-sort="none">LTP</th>
+                  <th role="columnheader" scope="col" class="num" aria-sort="none">P&L</th>
+                  <th role="columnheader" scope="col" class="num" aria-sort="none">Net premium</th>
+                  <th role="columnheader" scope="col" aria-sort="none"></th>
                 </tr>
               </thead>
-              <tbody id="legsBody"></tbody>
+              <tbody id="legsBody" role="rowgroup"></tbody>
             </table>
           </div>
         </section>
@@ -3638,6 +3650,7 @@
       }
       const $ = (selector) => document.querySelector(selector);
       const $$ = (selector) => document.querySelectorAll(selector);
+      const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
       // Format a Date as DD MMM YYYY HH:mm:ss IST (UTC+5:30)
       function formatISTDateTime(d = new Date()) {
@@ -6368,8 +6381,10 @@
           closeBtn.disabled = true;
           rollBtn.disabled = true;
           if (rollDownBtn) rollDownBtn.disabled = true;
-          statusEl.textContent = 'No active paper trade. Build or select a strategy and click Start Paper Trade.';
-          statusEl.className = 'paper-status';
+          if (statusEl) {
+            statusEl.textContent = 'No active paper trade. Build or select a strategy and click Start Paper Trade.';
+            statusEl.className = 'paper-status';
+          }
           if (banner) banner.hidden = true;
           if (dashboard) dashboard.hidden = true;
           if (legsWrap) legsWrap.hidden = true;
@@ -6405,8 +6420,10 @@
             `;
           }).join('');
 
-          statusEl.innerHTML = `Active Paper Trade: <strong>${active.name}</strong> · Live P&L: <strong class="${livePnl >= 0 ? 'positive' : 'negative'}">${formatMoney(livePnl)}</strong>`;
-          statusEl.className = 'paper-status';
+          if (statusEl) {
+            statusEl.innerHTML = `Active Paper Trade: <strong>${escHtml(active.name)}</strong> · Live P&L: <strong class="${livePnl >= 0 ? 'positive' : 'negative'}">${formatMoney(livePnl)}</strong>`;
+            statusEl.className = 'paper-status';
+          }
 
           // Update global Live Paper Banner
           if (banner) {
@@ -6685,7 +6702,7 @@
           return `<div class="strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0"
             onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${esc(t.name)}');}">
-            <div class="sl-name">${t.name} ${warn}</div>
+            <div class="sl-name">${escHtml(t.name)} ${warn}</div>
             <div class="sl-pop">${pop}</div>
           </div>`;
         }).join('');
@@ -6711,9 +6728,10 @@
           const catFriendly = { bullish: 'Bullish', bearish: 'Bearish', neutral: 'Neutral', others: 'Others' }[category(t)];
           const tagCls = { bullish: 'bullish', bearish: 'bearish', neutral: 'neutral', others: 'others' }[category(t)];
           const svg = t.svg || '<svg viewBox="0 0 100 40"><rect width="100" height="40" fill="var(--panel-alt)" stroke="var(--border)"/></svg>';
-          return `<div class="strategy-card" onclick="loadTemplate('${t.name.replace(/'/g,"\\'")}')">
+          return `<div class="strategy-card" role="button" tabindex="0" aria-label="Load strategy: ${escHtml(t.name)}" onclick="loadTemplate('${t.name.replace(/'/g,"\\'")}')"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${t.name.replace(/'/g,"\\'")}');}">
             <div class="strategy-mini"><svg width="100%" height="100%" viewBox="0 0 100 40" preserveAspectRatio="none">${svg}</svg></div>
-            <div class="strategy-name">${t.name}</div>
+            <div class="strategy-name">${escHtml(t.name)}</div>
             <div class="strategy-tag ${tagCls}">${catFriendly}</div>
           </div>`;
         }).join('');
@@ -6849,13 +6867,13 @@
           const poor = hasPoorBacktest(t);
           const warnBadge = poor ? `<div style="background:#fee2e2;color:#991b1b;padding:4px 8px;border-radius:12px;font-size:9.5px;font-weight:800;margin:-4px -4px 4px;">🔴 High theoretical POP but poor historical performance</div>` : '';
           return `
-          <div class="tcard ${state.activeTemplateName === t.name ? 'active' : ''}" data-name="${t.name}" role="button" tabindex="0" aria-label="Load strategy: ${t.name}" onclick="loadTemplate('${t.name.replace(/'/g, "\\'")}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${t.name.replace(/'/g, "\\'")}');}">
+          <div class="tcard ${state.activeTemplateName === t.name ? 'active' : ''}" data-name="${escHtml(t.name)}" role="button" tabindex="0" aria-label="Load strategy: ${escHtml(t.name)}" onclick="loadTemplate('${t.name.replace(/'/g, "\\'")}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${t.name.replace(/'/g, "\\'")}');}">
             <div class="thead">
-              <div class="tname">${t.name}</div>
+              <div class="tname">${escHtml(t.name)}</div>
               ${t.pop ? `<span class="tpop">${t.pop}% POP${t.pop>=90?' ⭐':''}</span>` : ''}
             </div>
             ${warnBadge}
-            <div class="tnote">${t.note}</div>
+            <div class="tnote">${escHtml(t.note || '')}</div>
             <div class="tmini">
               <div class="tmini-fill" style="width:${popPct}%"></div>
             </div>
@@ -8043,8 +8061,10 @@ function loadPaperTrades() {
         const tradeLog = $('#btTradeLog');
         const exportBtn = $('#exportBacktestBtn');
 
-        statusEl.textContent = 'Generating historical scenario data...';
-        statusEl.className = 'status-line';
+        if (statusEl) {
+          statusEl.textContent = 'Generating historical scenario data...';
+          statusEl.className = 'status-line';
+        }
         progressWrap.style.display = 'block';
         progressBar.style.width = '0%';
         resultsTable.style.display = 'none';
@@ -8062,7 +8082,7 @@ function loadPaperTrades() {
         // Simulated historical expiries (weekly Thursdays pre-Nov 2024, Tuesdays post)
         const allExpiries = getBacktestExpiries();
         if (!allExpiries.length) {
-          statusEl.textContent = 'No eligible expiry dates in this window. Change the dates or import a CSV with expiry dates and spot coverage.';
+          if (statusEl) statusEl.textContent = 'No eligible expiry dates in this window. Change the dates or import a CSV with expiry dates and spot coverage.';
           progressWrap.style.display = 'none';
           if (playBtn) { playBtn.disabled = false; playBtn.textContent = '▶ Play'; }
           return;
@@ -8087,7 +8107,7 @@ function loadPaperTrades() {
         let completed = 0;
         
         if (expiries.length < allExpiries.length) {
-          statusEl.textContent = `Fast mode: Testing ${expiries.length} of ${allExpiries.length} expiries...`;
+          if (statusEl) statusEl.textContent = `Fast mode: Testing ${expiries.length} of ${allExpiries.length} expiries...`;
         } else {
           statusEl.textContent = 'Generating historical scenario data...';
         }
@@ -8151,12 +8171,12 @@ function loadPaperTrades() {
               }
             }
             if (!filteredStrategies.length) {
-              statusEl.textContent = `Strategy "${customName}" not found in backtest set.`;
+              if (statusEl) statusEl.textContent = `Strategy "${customName}" not found in backtest set.`;
               progressWrap.style.display = 'none';
               resultsTable.style.display = 'none';
               return;
             }
-            statusEl.textContent = `Custom backtest: ${customName} — generating scenario data...`;
+            if (statusEl) statusEl.textContent = `Custom backtest: ${customName} — generating scenario data...`;
           } else {
             statusEl.textContent = 'Please select a strategy from the dropdown above.';
             progressWrap.style.display = 'none';
@@ -8225,15 +8245,17 @@ function loadPaperTrades() {
 
             completed++;
             progressBar.style.width = `${Math.round((completed / totalTrades) * 100)}%`;
-            statusEl.textContent = `Processing ${completed}/${totalTrades} expiries...`;
+            if (statusEl) statusEl.textContent = `Processing ${completed}/${totalTrades} expiries...`;
 
             currentIdx++;
             // Yield to UI
             setTimeout(processNextExpiry, 0);
           } catch (err) {
             console.error('Backtest error at expiry index', currentIdx, ':', err);
-            statusEl.textContent = `❌ Backtest error: ${err.message || err}`;
-            statusEl.className = 'status-line error';
+            if (statusEl) {
+              statusEl.textContent = `❌ Backtest error: ${err.message || err}`;
+              statusEl.className = 'status-line error';
+            }
             progressWrap.style.display = 'none';
           }
         }
@@ -8457,10 +8479,12 @@ function finishBacktest() {
         tradeLog.style.display = 'block';
         exportBtn.disabled = false;
         progressWrap.style.display = 'none';
-        statusEl.textContent = realSeries.length
-          ? `CSV spot-based simulation: ${allTrades.length} modeled trades; ${skippedForCoverage} skipped for missing dated coverage or intraday data.`
-          : `Synthetic simulation: ${allTrades.length} modeled trades across ${expiries.length} dates. No observed spot data.`;
-        statusEl.className = 'status-line';
+        if (statusEl) {
+          statusEl.textContent = realSeries.length
+            ? `CSV spot-based simulation: ${allTrades.length} modeled trades; ${skippedForCoverage} skipped for missing dated coverage or intraday data.`
+            : `Synthetic simulation: ${allTrades.length} modeled trades across ${expiries.length} dates. No observed spot data.`;
+          statusEl.className = 'status-line';
+        }
 
         // Initial render of sorted/filtered results (now that chart containers are visible)
         applySortAndFilter();
@@ -10769,7 +10793,14 @@ function finishBacktest() {
       }
 
       function applyAISuggestion(botId, legsJson) {
-        const legs = JSON.parse(legsJson);
+        let legs;
+        try {
+          legs = JSON.parse(legsJson);
+          if (!Array.isArray(legs)) throw new Error('Expected array');
+        } catch (e) {
+          console.error('Invalid legsJson:', e);
+          return;
+        }
         const strikes = getStrikes();
         legs.forEach(l => {
           const strike = strikes.reduce((c, s) => Math.abs(s - l.strike) < Math.abs(c - l.strike) ? s : c, strikes[0]);
@@ -10873,12 +10904,16 @@ function finishBacktest() {
       // Run All AI Bots Analysis
       function runAIBots() {
         const statusEl = $('#botStatus');
-        statusEl.textContent = 'Analyzing market regime, OI, PCR, Max Pain...';
-        statusEl.className = 'status-line';
+        if (statusEl) {
+          statusEl.textContent = 'Analyzing market regime, OI, PCR, Max Pain...';
+          statusEl.className = 'status-line';
+        }
 
         if (!state.chain) {
-          statusEl.textContent = 'No option chain data loaded. Click Refresh NSE data first.';
-          statusEl.className = 'status-line is-error';
+          if (statusEl) {
+            statusEl.textContent = 'No option chain data loaded. Click Refresh NSE data first.';
+            statusEl.className = 'status-line is-error';
+          }
           return;
         }
 
@@ -11006,8 +11041,10 @@ function finishBacktest() {
           </tr>
         `).join('');
 
-        statusEl.textContent = `✅ Analysis complete. Regime: ${regime} | VIX: ${vix.toFixed(1)} | PCR: ${pcr.toFixed(2)} | Max Pain: ${maxPain || 'N/A'} | ${aiBots.filter(b => b.active).length}/${aiBots.length} bots active`;
-        statusEl.className = 'status-line';
+        if (statusEl) {
+          statusEl.textContent = `✅ Analysis complete. Regime: ${regime} | VIX: ${vix.toFixed(1)} | PCR: ${pcr.toFixed(2)} | Max Pain: ${maxPain || 'N/A'} | ${aiBots.filter(b => b.active).length}/${aiBots.length} bots active`;
+          statusEl.className = 'status-line';
+        }
 
         $('#autoTradeBtn').disabled = false;
         $('#autoTradeBtn').onclick = () => {
@@ -11710,9 +11747,14 @@ function finishBacktest() {
         if (!date || !notes) return toast('Please fill date and notes.');
         
         const event = { date, type, impact, notes, custom: true };
-        const events = JSON.parse(localStorage.getItem('nifty-calendar-events') || '[]');
+        let events = [];
+        try {
+          const raw = localStorage.getItem('nifty-calendar-events');
+          events = raw ? JSON.parse(raw) : [];
+          if (!Array.isArray(events)) events = [];
+        } catch (_) { events = []; }
         events.push(event);
-        localStorage.setItem('nifty-calendar-events', JSON.stringify(events));
+        try { localStorage.setItem('nifty-calendar-events', JSON.stringify(events)); } catch (_) { /* storage may throw */ }
         
         loadCalendarEvents();
         $('#customEventDate').value = '';
@@ -12857,7 +12899,7 @@ function finishBacktest() {
           regimeBacktest: window.lastRegimeBacktest,
           monteCarlo: window.lastMonteCarlo,
           comparisonMatrix: window.lastComparisonMatrix,
-          calendarEvents: JSON.parse(localStorage.getItem('nifty-calendar-events') || '[]'),
+          calendarEvents: (() => { try { return JSON.parse(localStorage.getItem('nifty-calendar-events') || '[]'); } catch (_) { return []; } })(),
           paperTrades: state.paperTrades
         };
 
@@ -12912,15 +12954,15 @@ function finishBacktest() {
           }));
           renderAll();
         }
-        if (data.calendarEvents) {
-          localStorage.setItem('nifty-calendar-events', JSON.stringify(data.calendarEvents));
-          loadCalendarEvents();
-        }
-        if (data.paperTrades) {
-          state.paperTrades = data.paperTrades;
-          localStorage.setItem('nifty-paper-trades-v1', JSON.stringify(data.paperTrades));
-          loadPaperTrades();
-        }
+if (data.calendarEvents) {
+            try { localStorage.setItem('nifty-calendar-events', JSON.stringify(data.calendarEvents)); } catch (_) { /* storage may throw */ }
+            loadCalendarEvents();
+          }
+if (data.paperTrades) {
+            state.paperTrades = data.paperTrades;
+            try { localStorage.setItem('nifty-paper-trades-v1', JSON.stringify(data.paperTrades)); } catch (_) { /* storage may throw */ }
+            loadPaperTrades();
+          }
       }
 
       function importFromCSV(content) {
