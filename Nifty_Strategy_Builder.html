@@ -4467,6 +4467,103 @@
         ]
       },
       ];
+      // Long Range · 75%+ Win bucket (2026-11-28): structures taught by the
+      // two YouTube channels studied that day (The Option School + Equity
+      // Income), re-validated on the user's own data at 45 DTE on the same
+      // 92 weekly expiries as the 45-DTE bucket, after FULL costs. Gate:
+      // win rate >= 75% AND profitable after full costs — 5 of 11 tested
+      // pass. Two more hit the win rate but LOSE money and are deliberately
+      // NOT here: Equity Income Put Shield (75.0%, −₹50,843) and TOS Put
+      // Ratio Spread (76.1%, −₹75,952). `pt` is the validated profit
+      // target (exit at 50% of entry credit); loadTemplate applies it to
+      // the Back-Dated Simulator. The Day-by-Day backtest holds to exit
+      // DTE and does not use it.
+      const templates75 = [
+      {
+        name: "Long Range 1:4 Call Ratio Spread",
+        group: "Long Range 75%+",
+        pop: 84.3,
+        risk: 'Unlimited',
+        note: "The Option School's 1:4 Call Ratio Spread (buy 1 CE +300, sell 4 CE +800), validated at 45 DTE on 92 weekly expiries: 89.1% win, +₹15,62,635 after full costs — the highest total in this bucket. Unlimited risk: worst single trade −₹3,53,540, max drawdown ₹8,52,974. Tested WITHOUT the channel's weekly OTM-call hedge (multi-expiry, not testable here) — the hedged version's numbers will differ.",
+        adjustmentNote: "Unlimited upside risk past the short calls: if NIFTY rallies toward the +800 shorts, close the trade or buy the weekly OTM-call hedge the channel teaches — do not wait for expiry. The channel's hedge is multi-expiry and cannot be priced in this builder. Hard stop: close if the loss reaches 2× the credit collected.",
+        adjustShort: "⚠ Worst trade −₹3,53,540 · tested WITHOUT the weekly hedge — the hedged version will differ.",
+        dte45Net: 1583884, dte45FullNet: 1562635, dte45Win: 89.1, dte45Trades: 92, dte45DD: 852974, dte45Worst: -353540,
+        pt: 0,
+        maxProfit: 61831, maxLoss: 0, netCreditTarget: 29331,
+        legs: [
+          ["BUY","CE",300,1],
+          ["SELL","CE",800,4]
+        ]
+      },
+      {
+        name: "Long Range Wide Strangle ±1000 (PT 50%)",
+        group: "Long Range 75%+",
+        pop: 73.7,
+        risk: 'Unlimited',
+        note: "Wide short strangle, shorts ±1000, with a 50%-of-credit profit target. Validated at 45 DTE on 92 weekly expiries: 91.3% win — the highest win rate in this bucket — +₹3,26,334 after full costs. Unlimited risk: worst trade −₹1,11,259, max drawdown ₹2,16,128. The target is what lifts the win rate (held to expiry it is 79.3%).",
+        adjustmentNote: "Exit when gross profit reaches 50% of the entry credit — that is the validated management. Hard 2×-credit stop: close the whole trade if the loss reaches 2× the credit collected. No wings means no cap — never let a tested side run; roll a tested short out for a net credit, or close.",
+        adjustShort: "Take profit at 50% of credit. Hard 2×-credit stop — no wings, no cap.",
+        dte45Net: 340231, dte45FullNet: 326334, dte45Win: 91.3, dte45Trades: 92, dte45DD: 216128, dte45Worst: -111259,
+        pt: 50,
+        maxProfit: 15002, maxLoss: 0, netCreditTarget: 15002,
+        legs: [
+          ["SELL","PE",-1000,1],
+          ["SELL","CE",1000,1]
+        ]
+      },
+      {
+        name: "Long Range Wide Strangle ±1000",
+        group: "Long Range 75%+",
+        pop: 73.7,
+        risk: 'Unlimited',
+        note: "Wide short strangle, shorts ±1000, held to expiry. Validated at 45 DTE on 92 weekly expiries: 79.3% win, +₹4,75,683 after full costs — more total profit than the PT-50% version, at a lower win rate and a bigger drawdown (₹3,22,057). Unlimited risk: worst trade −₹1,18,193.",
+        adjustmentNote: "Held to expiry — no profit target. Hard 2×-credit stop: close the whole trade if the loss reaches 2× the credit collected. No wings means no cap — never let a tested side run; roll a tested short out for a net credit, or close.",
+        adjustShort: "Held to expiry — no profit target. Hard 2×-credit stop — no wings, no cap.",
+        dte45Net: 481270, dte45FullNet: 475683, dte45Win: 79.3, dte45Trades: 92, dte45DD: 322057, dte45Worst: -118193,
+        pt: 0,
+        maxProfit: 15002, maxLoss: 0, netCreditTarget: 15002,
+        legs: [
+          ["SELL","PE",-1000,1],
+          ["SELL","CE",1000,1]
+        ]
+      },
+      {
+        name: "Long Range Wide Iron Condor ±1000/±1500 (PT 50%)",
+        group: "Long Range 75%+",
+        pop: 69.7,
+        risk: 'Defined',
+        note: "Wide iron condor, shorts ±1000 with ±1500 wings, with a 50%-of-credit profit target. Validated at 45 DTE on 92 weekly expiries: 87.0% win, +₹1,21,722 after full costs. The safest keeper in this bucket: worst trade −₹26,922, max drawdown ₹84,057, defined max loss −₹23,831. Small average profit (+₹1,323/trade) — it wins often and loses little. The target lifts the win rate from 77.2% held.",
+        adjustmentNote: "Exit when gross profit reaches 50% of the entry credit — that is the validated management. Defined risk: max loss −₹23,831 per set. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
+        adjustShort: "Take profit at 50% of credit. Defined risk — max loss −₹23,831, worst trade −₹26,922.",
+        dte45Net: 146724, dte45FullNet: 121722, dte45Win: 87.0, dte45Trades: 92, dte45DD: 84057, dte45Worst: -26922,
+        pt: 50,
+        maxProfit: 8669, maxLoss: 23831, netCreditTarget: 8669,
+        legs: [
+          ["SELL","PE",-1000,1],
+          ["BUY","PE",-1500,1],
+          ["SELL","CE",1000,1],
+          ["BUY","CE",1500,1]
+        ]
+      },
+      {
+        name: "Long Range Wide Iron Condor ±1000/±1500",
+        group: "Long Range 75%+",
+        pop: 69.7,
+        risk: 'Defined',
+        note: "Wide iron condor, shorts ±1000 with ±1500 wings, held to expiry. Validated at 45 DTE on 92 weekly expiries: 77.2% win, +₹2,34,846 after full costs — more total profit than the PT-50% version. Defined risk: worst trade −₹27,306, max drawdown ₹1,43,154, max loss −₹23,831.",
+        adjustmentNote: "Held to expiry — no profit target. Defined risk: max loss −₹23,831 per set. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
+        adjustShort: "Held to expiry. Defined risk — max loss −₹23,831, worst trade −₹27,306.",
+        dte45Net: 243154, dte45FullNet: 234846, dte45Win: 77.2, dte45Trades: 92, dte45DD: 143154, dte45Worst: -27306,
+        pt: 0,
+        maxProfit: 8669, maxLoss: 23831, netCreditTarget: 8669,
+        legs: [
+          ["SELL","PE",-1000,1],
+          ["BUY","PE",-1500,1],
+          ["SELL","CE",1000,1],
+          ["BUY","CE",1500,1]
+        ]
+      },
+      ];
       const number = (value) => {
         const n = Number(value);
         return Number.isFinite(n) ? n : 0;
@@ -4760,7 +4857,7 @@
       }
 
       function loadTemplate(name) {
-        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined);
+        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined);
         if (!tpl) return;
         const anchor = getStrategyAnchor();
         const strikes = getStrikes();
@@ -5091,6 +5188,16 @@
           } else {
             banner.style.display = 'none';
           }
+        }
+
+        // Long Range 75%+ bucket: a template's validated profit target
+        // applies to the Back-Dated Simulator (scenario() exits when gross
+        // profit reaches PT% of entry credit). The Day-by-Day backtest
+        // holds to exit DTE and does not use it.
+        if (tpl.pt != null) {
+          const simPt = $('#scenarioProfitTargetPct');
+          if (simPt) simPt.value = tpl.pt;
+          if (tpl.pt > 0) toast(`Profit Target ${tpl.pt}% set in the Back-Dated Simulator — the Day-by-Day backtest holds to exit DTE.`);
         }
 
         renderAll();
@@ -6273,6 +6380,10 @@
         const showBucket = state.activeFilter === 'All' || state.activeFilter === 'Non-Directional';
         const bucket = showBucket ? templates45.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
         bucket.sort(sortFn);
+        // Long Range · 75%+ Win bucket: same section rules as the 45-DTE
+        // bucket (All / Non-Directional only, same sort).
+        const bucket75 = showBucket ? templates75.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
+        bucket75.sort(sortFn);
         $('#strategyListCount').textContent = list.length;
         const active = state.activeTemplateName || '';
         const esc = (s) => String(s).replace(/'/g, "\\'");
@@ -6284,7 +6395,7 @@
           const pop = m ? `${m.winRate}% WR (POP ${t.pop || 0}%)` : (t.pop ? `${t.pop}% POP${t.pop >= 90 ? ' ⭐' : ''}` : '—');
           const warn = poor ? `<span style="color:#cf3746; font-weight:800;" title="High theoretical POP but poor historical performance">⚠</span>` : '';
           const dte45 = (isBucket && t.dte45FullNet != null)
-            ? `<div class="sl-dte45${t.dte45FullNet < 0 ? ' neg' : ''}">45-DTE after-tax: ${t.dte45FullNet >= 0 ? '+' : ''}${formatMoney(t.dte45FullNet)} · ${t.dte45Win}% win · ${t.dte45Trades} trades</div>` : '';
+            ? `<div class="sl-dte45${t.dte45FullNet < 0 ? ' neg' : ''}">45-DTE after-tax: ${t.dte45FullNet >= 0 ? '+' : ''}${formatMoney(t.dte45FullNet)} · ${t.dte45Win}% win · ${t.dte45Trades} trades${t.dte45Worst != null ? ` · worst ${formatMoney(t.dte45Worst)}` : ''}</div>` : '';
           const adj = (isBucket && t.adjustShort) ? `<div class="sl-adj">⚙ ${t.adjustShort}</div>` : '';
           return `<div class="strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0"
             onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
@@ -6297,9 +6408,18 @@
         const bucketHtml = bucket.length ? `<div class="strat-group-head"><span>45-DTE Range · ±1000 pts</span><span class="strat-group-count">${bucket.length}</span></div>
           <div class="bucket-note">45 days to expiry · all legs within ±1000 pts of ATM · verified on 92 weekly expiries (after-tax totals) · Take profit 50% of max · close/roll at 21 DTE · hard stop at 2× credit</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing 45-DTE trade</summary><div style="margin-top:4px;">Roll the untested side in when a short strike's delta hits 25–30 (buy back the far spread, re-sell closer) for a net credit. Roll a tested side out only for a net credit — never a debit. Convert a tested condor into an iron fly at the new centre. Close the winning side and keep the tested spread. Close or roll the trade at 21 DTE; inside 14 DTE, close rather than adjust. Never adjust just to avoid booking a loss.</div></details>
-          ${bucket.map((t) => rowHtml(t, true)).join('')}
-          <div class="strat-group-head"><span>All strategies</span><span class="strat-group-count">${list.length}</span></div>` : '';
-        $('#strategyListItems').innerHTML = bucketHtml + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
+          ${bucket.map((t) => rowHtml(t, true)).join('')}` : '';
+        // Long Range · 75%+ Win bucket: channel strategies (The Option School
+        // + Equity Income) re-validated at 45 DTE on the same 92 expiries.
+        // Gate: win rate >= 75% AND profitable after full costs. Two more
+        // hit the win rate but lose money and are NOT here (Put Shield 75.0%,
+        // −₹50,843; TOS Put Ratio 76.1%, −₹75,952).
+        const bucket75Html = bucket75.length ? `<div class="strat-group-head"><span>Long Range · 75%+ Win</span><span class="strat-group-count">${bucket75.length}</span></div>
+          <div class="bucket-note">Long-range structures from the two YouTube channels studied · 45 days to expiry · verified on 92 weekly expiries (after-tax totals) · only win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry credit (applies in the Back-Dated Simulator; Day-by-Day holds to exit DTE)</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Long Range trade</summary><div style="margin-top:4px;">PT 50% rows: exit when gross profit reaches 50% of the entry credit — that management is what the win rate was validated with. Held rows: hold to expiry, close or roll at 21 DTE. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected. The 1:4 Call Ratio Spread is unlimited risk with a −₹3,53,540 worst trade — it was tested WITHOUT the channel's weekly OTM-call hedge, so the hedged version will differ; never let a tested short call run unhedged.</div></details>
+          ${bucket75.map((t) => rowHtml(t, true)).join('')}` : '';
+        const allHead = (bucket.length || bucket75.length) ? `<div class="strat-group-head"><span>All strategies</span><span class="strat-group-count">${list.length}</span></div>` : '';
+        $('#strategyListItems').innerHTML = bucketHtml + bucket75Html + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
       }
 
       // Opstra-style mini payoff diagram for a template card, derived from
@@ -9997,7 +10117,7 @@ function finishBacktest() {
       // strategies (not just the original curated subset).
       function getExtraTemplateStrategies(existing) {
         const have = new Set((existing || []).map((s) => s.name));
-        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [])
+        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [])
           .filter((t) => Array.isArray(t.legs) && t.legs.length && !have.has(t.name))
           .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group }));
       }
