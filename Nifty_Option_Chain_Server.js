@@ -122,6 +122,26 @@ async function getOptionChain(expiry) {
   }
 }
 
+async function fetchYahooQuote(symbol) {
+  const url = new URL('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol));
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+      signal: controller.signal,
+      cache: 'no-store'
+    });
+    if (!response.ok) throw new Error(`Yahoo Finance returned HTTP ${response.status}.`);
+    const data = await response.json();
+    const meta = data && data.chart && data.chart.result && data.chart.result[0] && data.chart.result[0].meta;
+    if (!meta || typeof meta.regularMarketPrice !== 'number') throw new Error('Yahoo Finance returned no market price.');
+    return { symbol: meta.symbol || symbol, price: meta.regularMarketPrice, prevClose: meta.previousClose, currency: meta.currency, exchange: meta.exchangeName };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 const STATIC_TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.csv': 'text/csv; charset=utf-8',
@@ -176,6 +196,29 @@ const server = http.createServer(async (request, response) => {
 
   if (url.pathname === '/health') {
     sendJson(response, 200, { status: 'ok' });
+    return;
+  }
+
+  if (url.pathname === '/api/nse') {
+    try {
+      const expiryDates = await getExpiryDates();
+      const data = await getOptionChain(expiryDates[0]);
+      sendJson(response, 200, { spot: data.records.underlyingValue, source: 'NSE', timestamp: data.records.timestamp || '' });
+    } catch (error) {
+      sendJson(response, 502, { error: error.message });
+    }
+    return;
+  }
+
+  if (url.pathname === '/api/quote') {
+    const symbol = url.searchParams.get('symbol');
+    if (!symbol) { sendJson(response, 400, { error: 'symbol is required.' }); return; }
+    try {
+      const quote = await fetchYahooQuote(symbol);
+      sendJson(response, 200, quote);
+    } catch (error) {
+      sendJson(response, 502, { error: error.message });
+    }
     return;
   }
 

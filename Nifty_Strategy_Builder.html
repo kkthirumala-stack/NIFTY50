@@ -1115,7 +1115,7 @@
         </div>
       </aside>
 
-        <section class="board" aria-label="Positions">
+        <section class="board" id="positionsPanel" aria-label="Positions">
           <div class="panel-head">
             <h2 id="positionTitle">Positions</h2>
             <div class="heading-actions">
@@ -2514,7 +2514,9 @@
               </tbody>
             </table>
 
-            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; align-items:end;">
+              <label class="field tight"><span>Stop Loss (₹)</span><input type="number" id="simStopLoss" value="2000" min="0" step="500" style="min-width:110px;"></label>
+              <label class="field tight"><span>Target (₹)</span><input type="number" id="simTarget" value="5000" min="0" step="500" style="min-width:110px;"></label>
               <button class="btn primary" id="runAIBotsBtn" type="button"> Run All Bots (Analyze)</button>
               <button class="btn" id="autoTradeBtn" type="button" disabled>⚡ Auto-Trade (Paper)</button>
               <button class="btn ghost" id="exportBotSignalsBtn" type="button"> Export Signals</button>
@@ -12081,7 +12083,7 @@ function finishBacktest() {
         $('#liveNseStatus').textContent = 'Fetching from Python Workbench (port 8765)...';
         
         // Test connection first
-        fetch('http://127.0.0.1:8765/api/nse')
+        fetch((location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '') + '/api/nse')
           .then(r => r.json())
           .then(data => {
             if (data.spot) {
@@ -12091,7 +12093,7 @@ function finishBacktest() {
               
               // Poll for updates
               liveNseInterval = setInterval(() => {
-                fetch('http://127.0.0.1:8765/api/nse')
+                fetch((location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '') + '/api/nse')
                   .then(r => r.json())
                   .then(d => {
                     if (d.spot) {
@@ -12125,16 +12127,18 @@ function finishBacktest() {
           try {
             const results = {};
             for (const symbol of symbolList) {
-              const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`;
+              // Use the server-side quote proxy (/api/quote) so this works on
+              // Render too — a direct Yahoo fetch is blocked by CORS in browsers.
+              const apiBase = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
+              const url = `${apiBase}/api/quote?symbol=${encodeURIComponent(symbol)}`;
               const res = await fetch(url);
               const data = await res.json();
-              if (data.chart?.result?.[0]?.meta) {
-                const meta = data.chart.result[0].meta;
+              if (data && typeof data.price === 'number') {
                 results[symbol] = {
-                  price: meta.regularMarketPrice,
-                  prevClose: meta.previousClose,
-                  currency: meta.currency,
-                  exchange: meta.exchangeName
+                  price: data.price,
+                  prevClose: data.prevClose,
+                  currency: data.currency,
+                  exchange: data.exchange
                 };
               }
             }
@@ -12475,23 +12479,22 @@ function finishBacktest() {
         toast(`Testing ${source} connection...`);
         
         if (source === 'proxy') {
-          fetch('http://localhost:3001/health')
+          fetch((location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '') + '/health')
             .then(r => r.json())
             .then(d => toast(`Proxy health: ${d.status} (${d.timestamp})`))
             .catch(e => toast(`Proxy error: ${e.message}`));
         } else if (source === 'python_workbench') {
-          fetch('http://127.0.0.1:8765/api/nse')
+          fetch((location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '') + '/api/nse')
             .then(r => r.json())
             .then(d => toast(`Python Workbench: Spot=${d.spot}, Source=${d.source || 'Snapshot'}, Time=${d.timestamp}`))
             .catch(e => toast(`Python Workbench error: ${e.message}`));
         } else if (source === 'yahoo_finance') {
           const symbols = $('#yahooSymbols').value.trim() || '^NSEI,^INDIAVIX';
-          fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbols.split(',')[0])}`)
+          fetch((location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '') + `/api/quote?symbol=${encodeURIComponent(symbols.split(',')[0])}`)
             .then(r => r.json())
             .then(d => {
-              if (d.chart?.result?.[0]?.meta) {
-                const meta = d.chart.result[0].meta;
-                toast(`Yahoo Finance: ${meta.symbol} = ${meta.regularMarketPrice} (prev: ${meta.previousClose})`);
+              if (d && typeof d.price === 'number') {
+                toast(`Yahoo Finance: ${d.symbol} = ${d.price} (prev: ${d.prevClose})`);
               } else {
                 toast('Yahoo Finance: No data returned');
               }
@@ -13291,7 +13294,26 @@ function finishBacktest() {
         else termText = 'Flat term structure.';
         // Rebuild the info line while PRESERVING the stat span ids, so later reads
         // of #surfaceAtmIV / #surfaceTermSlope / #surfaceSkewSlope keep working.
-        $('#surfaceInfo').innerHTML = `<strong>Surface Stats:</strong> ATM IV: <span id="surfaceAtmIV" style="font-weight:700">${data.atmIV.toFixed(1)}%</span> | Term Slope: <span id="surfaceTermSlope" style="font-weight:700">${data.termSlope}%</span> | Skew Slope: <span id="surfaceSkewSlope" style="font-weight:700">${data.skewSlope}%</span><br><span style="color:var(--muted)">${termText}</span>`;
+        // Update the existing stat spans in place. Do NOT recreate them with
+        // the same ids via innerHTML — duplicate ids break getElementById.
+        const surfaceAtmEl = document.getElementById('surfaceAtmIV');
+        if (surfaceAtmEl) { surfaceAtmEl.textContent = data.atmIV.toFixed(1) + '%'; surfaceAtmEl.style.fontWeight = '700'; }
+        const surfaceTermEl = document.getElementById('surfaceTermSlope');
+        if (surfaceTermEl) { surfaceTermEl.textContent = data.termSlope + '%'; surfaceTermEl.style.fontWeight = '700'; }
+        const surfaceSkewEl = document.getElementById('surfaceSkewSlope');
+        if (surfaceSkewEl) { surfaceSkewEl.textContent = data.skewSlope + '%'; surfaceSkewEl.style.fontWeight = '700'; }
+        let surfaceTermNote = document.getElementById('surfaceTermText');
+        if (!surfaceTermNote) {
+          const surfaceInfoEl = document.getElementById('surfaceInfo');
+          if (surfaceInfoEl) {
+            surfaceInfoEl.appendChild(document.createElement('br'));
+            surfaceTermNote = document.createElement('span');
+            surfaceTermNote.id = 'surfaceTermText';
+            surfaceTermNote.style.color = 'var(--muted)';
+            surfaceInfoEl.appendChild(surfaceTermNote);
+          }
+        }
+        if (surfaceTermNote) surfaceTermNote.textContent = termText;
 
         // Populate the Term Structure (ATM IV by DTE) table.
         const termBody = $('#termStructureBody');
