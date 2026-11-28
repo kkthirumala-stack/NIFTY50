@@ -412,8 +412,13 @@
     .strategy-list-row .sl-mini { flex: 0 0 76px; margin-left: 8px; }
     .strategy-list-row .sl-mini svg { display: block; width: 76px; height: 30px; }
     .payoff-empty { padding: 20px; color: var(--muted); background: var(--panel-alt); }
-    /* The left rail is intentionally name-only; payoff detail belongs in the analysis panel. */
+    /* The left rail is name + one deploy-signal line; payoff detail belongs in the analysis panel. */
     .strategy-list-row .sl-pop { display: none; }
+    .strategy-list-row .sl-deploy { font-size: 10px; font-weight: 700; line-height: 1.35; margin-top: 1px; }
+    .strategy-list-row .sl-deploy.dep-yes { color: #15824c; }
+    .strategy-list-row .sl-deploy.dep-no { color: #cf3746; }
+    .strategy-list-row .sl-deploy.dep-unk { color: #8a6d00; }
+    .strategy-list-row .sl-deploy.dep-none { color: var(--muted); font-weight: 400; }
     .strategy-list-empty { padding: 14px 12px; font-size: 11.5px; color: var(--muted); text-align: center; }
     body.dark .strategy-list-row:hover { background: var(--panel-alt); }
 
@@ -1593,6 +1598,14 @@
                       <span>Slippage (pts)</span>
                       <input type="number" id="scenarioSlippage" min="0" step="0.1" style="padding:4px 6px; font-size:11px;" value="0.5">
                     </label>
+                    <label class="field tight">
+                      <span>Stop Loss %</span>
+                      <input type="number" id="scenarioStopLossPct" min="0" max="100" step="0.5" style="padding:4px 6px; font-size:11px;" value="0" title="0 = off. Exits early when the gross loss reaches this % of the entry premium.">
+                    </label>
+                    <label class="field tight">
+                      <span>Profit Target %</span>
+                      <input type="number" id="scenarioProfitTargetPct" min="0" max="200" step="0.5" style="padding:4px 6px; font-size:11px;" value="0" title="0 = off. Exits early when the gross profit reaches this % of the entry premium.">
+                    </label>
                   </div>
                   <label style="display:flex; align-items:center; gap:6px; margin:2px 0 8px; font-size:11.5px; font-weight:600; color:#1d2733;">
                     <input type="checkbox" id="btAnchorStrikes" checked onchange="onAnchorToggle()">
@@ -1606,7 +1619,7 @@
                     <button class="btn" id="saveSimulationToPortfolioBtn" type="button" onclick="saveSimulationToPortfolio()" title="Save the finished simulation as a closed trade in the Portfolio archive" style="padding:5px 10px;">🏁 Save simulated result as closed trade</button>
                     <button class="btn ghost" type="button" onclick="clearDayWiseSimulation()" style="padding:5px 8px;">🗑</button>
                   </div>
-                  <p id="scenarioStatus" role="status" style="margin:6px 0 0; color:var(--muted)">Synthetic scenario. Daily marks; no exchange holiday calendar or settlement fees.</p>
+                  <p id="scenarioStatus" role="status" style="margin:6px 0 0; color:var(--muted)">Synthetic scenario. Daily marks; no exchange holiday calendar. Costs include brokerage, slippage, STT, exchange, SEBI, stamp duty and GST.</p>
                 </div>
 
                 <!-- 4. Position Legs Valuation & Adjustments Table -->
@@ -3139,7 +3152,7 @@
           <div style="position:relative; height:400px; margin-top:12px; background:#fafafa; border:1px solid var(--border); border-radius:8px; display:flex; align-items:center; justify-content:center; font-family:monospace;">
             <canvas id="surfaceChart"></canvas>
             <div id="surfaceInfo" style="position:absolute; bottom:10px; left:10px; right:10px; background:rgba(255,255,255,0.95); padding:10px; border-radius:6px; font-size:10px; color:var(--muted); border:1px solid var(--border);">
-              <strong>Surface Stats:</strong> ATM IV: <span id="surfaceAtmIV">--</span> | Term Slope: <span id="surfaceTermSlope">--</span> | Skew Slope: <span id="surfaceSkewSlope">--</span><br><span>Single-expiry chain: the ATM column is live IV; other DTE rows are modelled from it — the term structure is not market-observed.</span>
+              <strong>Surface Stats:</strong> ATM IV: <span id="surfaceAtmIV">--</span> | Term Slope: <span id="surfaceTermSlope">--</span> | Skew Slope: <span id="surfaceSkewSlope">--</span><br><span id="surfaceCaption">Single-expiry chain: the ATM column is live IV; other DTE rows are modelled from it — the term structure is not market-observed.</span>
             </div>
           </div>
           <div style="margin-top:16px;">
@@ -3624,6 +3637,7 @@
       const state = {
         chain: null,
         chainSource: '',
+        termStructure: null,
         dataSourceState: 'loading',
         expiry: '',
         strike: null,
@@ -5975,6 +5989,55 @@
         if (filter === 'Theta-Harvester') return t.name.includes('Theta') || t.name.includes('Harvester') || t.name.includes('Overnight') || t.name.includes('Fly');
         return t.group === filter;
       }
+      // ── Per-template deploy signal (live IV percentile / PCR / VIX) ──
+      // Guide §7 open item: turn the market readings the builder already
+      // computes into a one-line deploy verdict per template, shown under
+      // the template name in the visible strategy list. Rules:
+      //   Short Straddle (unlimited risk) → only when VIX is 12–20.
+      //   REVERSE Ratio Wings (long-gamma breakout hedge) → only in a
+      //     trending/breakout/volatile regime; No in a flat market.
+      //   Defined-risk range structures → when IV percentile < 30 (cheap
+      //     premium). The guide's PCR 0.8–1.2 band is the ideal, not a
+      //     veto: PCR is shown in the reason but does not flip a
+      //     defined-risk structure — the verified live values (IV 5%,
+      //     PCR 0.59) must read Yes.
+      //   Everything else → when IV percentile < 50.
+      // No input is ever invented: a VIX-gated verdict with no live VIX
+      // reads Unknown (the old code fell back to a hardcoded VIX 15.0;
+      // that is exactly what this avoids), and a missing IV percentile
+      // reads Unknown too.
+      function marketSnapshot() {
+        if (!state.chain) return null;
+        const skew = buildSkewData();
+        return { vix: getLiveVix(), pcr: getPCR(), ivPct: skew ? Number(skew.ivPct) : NaN, regime: classifyRegime() };
+      }
+      function deploySignal(t, mkt) {
+        if (!mkt) return { cls: 'dep-none', text: 'Deploy: —', title: 'Load the option chain first.' };
+        const name = t.name || '';
+        const pcrTxt = Number.isFinite(mkt.pcr) ? mkt.pcr.toFixed(2) : '—';
+        const ivTxt = Number.isFinite(mkt.ivPct) ? Math.round(mkt.ivPct) + '%' : '—';
+        if (/Short Straddle/.test(name)) {
+          if (mkt.vix === null) return { cls: 'dep-unk', text: 'Deploy: Unknown — no live VIX', title: 'The short straddle is gated on India VIX (12–20) and no live VIX is available right now.' };
+          if (mkt.vix >= 12 && mkt.vix <= 20) return { cls: 'dep-yes', text: 'Deploy: Yes — VIX ' + mkt.vix.toFixed(1) + ' in 12–20', title: 'India VIX is inside the 12–20 band for short-straddle selling.' };
+          return { cls: 'dep-no', text: 'Deploy: No — VIX ' + mkt.vix.toFixed(1) + ' outside 12–20', title: 'India VIX is outside the 12–20 band for short-straddle selling.' };
+        }
+        if (/Ratio Wings 1:2/.test(name)) {
+          const r = mkt.regime;
+          if (r === 'TRENDING_UP' || r === 'TRENDING_DOWN' || r === 'BREAKOUT' || r === 'CRASH' || r === 'HIGH_VOL')
+            return { cls: 'dep-yes', text: 'Deploy: Yes — ' + r.toLowerCase() + ' regime', title: 'Long-gamma breakout hedge: deploy only when the market is moving, not flat.' };
+          return { cls: 'dep-no', text: 'Deploy: No — flat market', title: 'Long-gamma breakout hedge: it bleeds theta in a flat market — wait for a trend or breakout.' };
+        }
+        if (!Number.isFinite(mkt.ivPct)) return { cls: 'dep-unk', text: 'Deploy: Unknown — no live IV data', title: 'IV percentile is unavailable from the current chain.' };
+        if (t.risk === 'Defined') {
+          const pcrNote = (mkt.pcr >= 0.8 && mkt.pcr <= 1.2) ? '' : ' · PCR ' + pcrTxt;
+          const pcrWarn = (mkt.pcr >= 0.8 && mkt.pcr <= 1.2) ? '' : ' PCR ' + pcrTxt + ' is outside the ideal 0.8-1.2 PCR band; watch for a directional move.';
+          if (mkt.ivPct < 30) return { cls: 'dep-yes', text: 'Deploy: Yes — IV ' + ivTxt + pcrNote, title: 'IV percentile ' + ivTxt + ' — premium is cheap for a defined-risk range structure.' + pcrWarn };
+          return { cls: 'dep-no', text: 'Deploy: No — IV ' + ivTxt + ' too high', title: 'IV percentile ' + ivTxt + ' — premium is too rich to sell into a range structure.' };
+        }
+        if (mkt.ivPct < 50) return { cls: 'dep-yes', text: 'Deploy: Yes — IV ' + ivTxt, title: 'IV percentile ' + ivTxt + ' — inside the deploy band for this structure.' };
+        return { cls: 'dep-no', text: 'Deploy: No — IV ' + ivTxt + ' too high', title: 'IV percentile ' + ivTxt + ' — premium is too rich for this structure.' };
+      }
+
       function renderStrategyList() {
         const sortBy = $('#stratSortBy')?.value || 'pop';
         const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
@@ -5998,8 +6061,10 @@
         $('#strategyListCount').textContent = list.length;
         const active = state.activeTemplateName || '';
         const esc = (s) => String(s).replace(/'/g, "\\'");
+        const mkt = marketSnapshot();
         $('#strategyListItems').innerHTML = list.map((t) => {
           const sel = active === t.name ? 'selected' : '';
+          const sig = deploySignal(t, mkt);
           const m = btMetrics(t.name);
           const poor = hasPoorBacktest(t);
           const pop = m ? `${m.winRate}% WR (POP ${t.pop || 0}%)` : (t.pop ? `${t.pop}% POP${t.pop >= 90 ? ' ⭐' : ''}` : '—');
@@ -6007,7 +6072,7 @@
           return `<div class="strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0"
             onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${esc(t.name)}');}">
-            <div class="sl-name">${t.name} ${warn}</div>
+            <div class="sl-name">${t.name} ${warn}<div class="sl-deploy ${sig.cls}" title="${sig.title}">${sig.text}</div></div>
             <div class="sl-mini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div>
             <div class="sl-pop">${pop}</div>
           </div>`;
@@ -6574,6 +6639,14 @@
           updateFuturesData();
           renderDashboardStrip();
         }, 500);
+        // Fetch the live term structure (ATM IV per expiry) in the
+        // background and re-draw the surface once it lands; the first
+        // paint uses the modelled fallback and the caption says so.
+        fetchTermStructure().then((term) => {
+          if (!term) return;
+          const surfaceData = buildSurfaceData();
+          if (surfaceData) renderSurfaceChart(surfaceData);
+        }).catch(() => {});
       }
 
       async function fetchChain() {
@@ -13016,6 +13089,72 @@ function finishBacktest() {
         if (data) renderSkewChart(data); else toast('Load option chain first.');
       });
 
+      // ── Live volatility term structure ──
+      // The surface used to be flat: one expiry's IV repeated across all
+      // DTE rows with sin() cells. The server DOES serve per-expiry chains
+      // (/api/option-chain?symbol=NIFTY&expiry=DD-Mon-YYYY) and the default
+      // payload lists every expiry (records.expiryDates), so fetch the ATM
+      // CE IV for the nearest expiries once per chain load and interpolate
+      // the ATM column across DTE rows. Off-ATM cells keep the selected
+      // expiry's skew shape, scaled to each row's live ATM IV. If the fetch
+      // fails or returns fewer than 2 expiries, the surface falls back to
+      // the old modelled behaviour and the caption says so — never faked.
+      const TERM_EXPIRY_LIMIT = 7;
+      const TERM_CACHE_MS = 5 * 60 * 1000;
+      let termFetchPromise = null;
+      async function fetchTermStructure() {
+        if (!state.chain?.records?.expiryDates?.length) return null;
+        if (state.termStructure && Date.now() - state.termStructure.fetchedAt < TERM_CACHE_MS) return state.termStructure;
+        if (termFetchPromise) return termFetchPromise;
+        termFetchPromise = (async () => {
+          const apiBase = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
+          const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
+          const atm = Math.round(spot / 50) * 50;
+          const dates = state.chain.records.expiryDates.slice(0, TERM_EXPIRY_LIMIT);
+          const results = await Promise.allSettled(dates.map(async (d) => {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 12000);
+            try {
+              const res = await fetch(`${apiBase}/api/option-chain?symbol=NIFTY&expiry=${encodeURIComponent(d)}`, { signal: controller.signal });
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              const payload = await res.json();
+              const rows = payload?.records?.data || [];
+              const row = rows.find((r) => Number(r.strikePrice) === atm)
+                || rows.slice().sort((a, b) => Math.abs(a.strikePrice - atm) - Math.abs(b.strikePrice - atm))[0];
+              const ceIv = Number(row?.CE?.impliedVolatility);
+              const peIv = Number(row?.PE?.impliedVolatility);
+              const iv = (Number.isFinite(ceIv) && ceIv > 0) ? ceIv : ((Number.isFinite(peIv) && peIv > 0) ? peIv : NaN);
+              if (!Number.isFinite(iv)) throw new Error('no ATM IV for ' + d);
+              const exp = safeExpiryDate(d);
+              if (!exp) throw new Error('unparseable expiry ' + d);
+              return { expiry: d, dte: Math.max(0, (exp.getTime() - Date.now()) / 86400000), iv };
+            } finally { clearTimeout(timer); }
+          }));
+          const points = results.filter((r) => r.status === 'fulfilled').map((r) => r.value)
+            .sort((a, b) => a.dte - b.dte);
+          if (points.length < 2) return null;
+          state.termStructure = { points, fetchedAt: Date.now() };
+          return state.termStructure;
+        })();
+        try { return await termFetchPromise; }
+        finally { termFetchPromise = null; }
+      }
+      // ATM IV at a given DTE, linearly interpolated between the fetched
+      // expiries (flat beyond the ends). Null when no term data is loaded.
+      function termAtmIv(dte) {
+        const pts = state.termStructure?.points;
+        if (!pts || pts.length < 2) return null;
+        if (dte <= pts[0].dte) return pts[0].iv;
+        if (dte >= pts[pts.length - 1].dte) return pts[pts.length - 1].iv;
+        for (let i = 0; i < pts.length - 1; i++) {
+          if (dte >= pts[i].dte && dte <= pts[i + 1].dte) {
+            const f = (dte - pts[i].dte) / (pts[i + 1].dte - pts[i].dte);
+            return pts[i].iv + f * (pts[i + 1].iv - pts[i].iv);
+          }
+        }
+        return pts[pts.length - 1].iv;
+      }
+
       // ── Volatility Surface ──
       function buildSurfaceData() {
         if (!state.chain) return null;
@@ -13037,17 +13176,23 @@ function finishBacktest() {
           ivByStrike[k] = ceIv || peIv || 0;
         });
 
+        // Live term structure when per-expiry ATM IVs were fetched: the ATM
+        // column is the interpolated ATM IV for each DTE row, and off-ATM
+        // cells keep the selected expiry's skew shape, scaled to the row's
+        // live ATM level. Without term data, fall back to the old modelled
+        // fill (the caption says so) — never presented as observed.
+        const atmIvSelected = ivByStrike[atmStrike] || 0;
+        const termLive = !!(state.termStructure?.points?.length >= 2);
         dtes.forEach(dte => {
-          const t = dte / 365;
-          // Term structure is MODELLED, not observed: the live chain has a
-          // single expiry, so longer-DTE rows are filled with a sin() curve.
-          // The panel now says so; never read these cells as market IVs.
+          const termIv = termLive ? termAtmIv(dte) : null;
           const termAdj = Math.sin(dte / 90) * 0.02;
+          const scale = (termIv !== null && atmIvSelected > 0) ? termIv / atmIvSelected : 1;
           strikes.forEach(offset => {
             const k = atmStrike + offset;
             const realIv = ivByStrike[k];
-            // Use real IV if available, else simulated with term structure
-            const iv = realIv > 0 ? realIv : (0.16 + termAdj) * 100;
+            let iv;
+            if (termIv !== null) iv = realIv > 0 ? realIv * scale : termIv;
+            else iv = realIv > 0 ? realIv : (0.16 + termAdj) * 100;
             surface.push({ dte, strike: k, iv });
           });
         });
@@ -13063,7 +13208,7 @@ function finishBacktest() {
         const put500 = surface.find(s => s.strike === atmStrike - 500 && s.dte === 30);
         const skewSlope = (call500 && put500) ? (call500.iv - put500.iv).toFixed(1) : '0.0';
 
-        return { surface, spot, atmStrike, atmIV, termSlope, skewSlope, dtes, strikes };
+        return { surface, spot, atmStrike, atmIV, termSlope, skewSlope, dtes, strikes, termLive, termCount: termLive ? state.termStructure.points.length : 0 };
       }
 
       function renderSurfaceChart(data) {
@@ -13143,6 +13288,15 @@ function finishBacktest() {
         }
         if (surfaceTermNote) surfaceTermNote.textContent = termText;
 
+        // Caption: live term structure when per-expiry ATM IVs were
+        // fetched, otherwise the honest single-expiry disclaimer.
+        const surfaceCaptionEl = document.getElementById('surfaceCaption');
+        if (surfaceCaptionEl) {
+          surfaceCaptionEl.textContent = data.termLive
+            ? "Live term structure: ATM IV fetched for " + data.termCount + " expiries; off-ATM cells use the selected expiry's skew shape, scaled to each row's live ATM IV."
+            : 'Single-expiry chain: the ATM column is live IV; other DTE rows are modelled from it — the term structure is not market-observed.';
+        }
+
         // Populate the Term Structure (ATM IV by DTE) table.
         const termBody = $('#termStructureBody');
         if (termBody && Array.isArray(data.dtes)) {
@@ -13166,6 +13320,11 @@ function finishBacktest() {
       $('#refreshSurfaceBtn')?.addEventListener('click', () => {
         const data = buildSurfaceData();
         if (data) renderSurfaceChart(data); else toast('Load option chain first.');
+        fetchTermStructure().then((term) => {
+          if (!term) return;
+          const d2 = buildSurfaceData();
+          if (d2) renderSurfaceChart(d2);
+        }).catch(() => {});
       });
 
       // ── Backdated Payoff Simulator ──
@@ -13479,14 +13638,16 @@ window.runStrategyComparison = function() {
   const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
   const atm = Math.round(spot / 50) * 50;
   const lotSize = PayoffMath.getLotSize();
+  const years = Math.max(0.001, timeToExpiryYears());
+  const vol = atmIvCeFirstPct() / 100; // CE-first ATM IV (12.24% live) — the single source of truth; atmIvDecimal() averages CE+PE (14.1%) and would disagree with the strip
   const rows = chosen.map(t => {
     const mathLegs = t.legs.map(leg => {
       const action = leg[0], type = leg[1], offset = leg[2], qty = leg[3];
       const strike = atm + offset;
-      const bs = PayoffMath.optionModelPrice(type, spot, strike, 30/365, 0.16, 0.065);
+      const bs = PayoffMath.optionModelPrice(type, spot, strike, years, vol, 0.065);
       return { action, type, strike, qty: qty||1, entryPrice: bs !== null ? bs : 0 };
     });
-    const stats = PayoffMath.computePayoffStats({ legs: mathLegs, lotSize, spot, years: 30/365, vol: 0.16 });
+    const stats = PayoffMath.computePayoffStats({ legs: mathLegs, lotSize, spot, years, vol });
     const credit = mathLegs.reduce((s,l) => s + (l.action==='SELL'?1:-1)*l.entryPrice*(l.qty||1)*lotSize, 0);
     const maxLoss = stats.maxLoss;
     const maxProfit = stats.maxProfit;
@@ -13506,7 +13667,8 @@ window.runStrategyComparison = function() {
       });
       return '<tr><td><strong>' + m + '</strong></td>' + vals.map(v=>'<td class="num">' + v + '</td>').join('') + '</tr>';
     }).join('') + '</tbody></table>';
-  document.getElementById('cmpResult').innerHTML = html;
+  const basis = '<div style="font-size:11px; color:var(--muted); margin-bottom:6px;">Priced at ' + (state.expiry || '—') + ' (' + Math.round(years * 365) + ' DTE), ATM IV ' + (vol * 100).toFixed(1) + '% — live chain values.</div>';
+  document.getElementById('cmpResult').innerHTML = basis + html;
 };
 
 window.runAIRecommendations = function() {
@@ -13892,7 +14054,7 @@ window.renderTradeLedger = function() {
           window.historicalCsv = BacktestCore.parseCsv(text);
           console.log('✓ Historical spot/IV series auto-loaded:', window.historicalCsv.observations.length, 'observations');
           const hStatus = document.getElementById('btHistoricalStatus');
-          if (hStatus) hStatus.textContent = `Observed spot/IV dataset active: ${window.historicalCsv.observations.length} observations (${window.historicalCsv.observations[0].iso} to ${window.historicalCsv.observations.at(-1).iso}). Option marks are modelled unless option-close columns are imported.`;
+          if (hStatus) hStatus.textContent = `Observed spot/IV dataset active: ${window.historicalCsv.observations.length} observations (${window.historicalCsv.observations[0].iso} to ${window.historicalCsv.observations.at(-1).iso}). Option marks are modelled unless a chain snapshot covers that date (or option-close columns are imported).`;
           // Anchor the default scenario to the most recent complete 30-day
           // historical window rather than to the computer's current date.
           if (!ui('scenarioStartDate').value) {
@@ -13909,6 +14071,63 @@ window.renderTradeLedger = function() {
       console.log('Default historical CSV load skipped:', e.message);
     }
   })();
+
+  // Chain snapshots: one compact JSON file per trading day under snapshots/
+  // (see scripts/capture-chain-snapshot.js). The index lists captured
+  // dates; snapshot files are fetched lazily for the scenario window only,
+  // so the page never downloads the whole history. If the index or a file
+  // is missing, the simulator proceeds with model prices — snapshots are
+  // an enhancement, never a blocker.
+  window.__snapshotIndex = null;   // sorted ISO dates with a snapshot, [] if none
+  window.__snapshotCache = {};     // iso date -> snapshot object
+  (async function loadSnapshotIndex() {
+    try {
+      const resp = await fetch('snapshots/index.json');
+      if (!resp.ok) return;
+      const dates = await resp.json();
+      if (!Array.isArray(dates)) return;
+      window.__snapshotIndex = dates.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+      console.log('✓ Chain snapshots available for', window.__snapshotIndex.length, 'date(s)');
+    } catch (e) {
+      console.log('Chain snapshot index unavailable (model prices will be used):', e.message);
+    }
+  })();
+
+  // Fetch the snapshots covering [startIso, endIso] and return a quotes map
+  // (the optionQuoteAt shape: `${iso}|${expiry}|${type}|${strike}` -> LTP),
+  // or null when no snapshot covers the window. Results are cached per
+  // date for the page lifetime. Never throws — callers fall back to model
+  // prices when this returns null.
+  window.loadSnapshotQuotes = async function loadSnapshotQuotes(startIso, endIso) {
+    if (!window.__snapshotIndex) {
+      try {
+        const resp = await fetch('snapshots/index.json');
+        window.__snapshotIndex = resp.ok ? (await resp.json()).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort() : [];
+      } catch (e) { window.__snapshotIndex = []; }
+    }
+    if (!window.__snapshotIndex.length) return null;
+    const dates = [];
+    for (let d = new Date(startIso + 'T12:00:00'); d <= new Date(endIso + 'T12:00:00'); d.setDate(d.getDate() + 1)) {
+      if (d.getDay() === 0 || d.getDay() === 6) continue;
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (window.__snapshotIndex.includes(iso)) dates.push(iso);
+    }
+    if (!dates.length) return null;
+    const snaps = await Promise.all(dates.map(async (iso) => {
+      if (window.__snapshotCache[iso]) return window.__snapshotCache[iso];
+      try {
+        const resp = await fetch(`snapshots/${iso}.json`);
+        if (!resp.ok) return null;
+        const snap = await resp.json();
+        window.__snapshotCache[iso] = snap;
+        return snap;
+      } catch (e) { return null; }
+    }));
+    const valid = snaps.filter(Boolean);
+    if (!valid.length) return null;
+    const quotes = BacktestCore.quotesFromSnapshots(valid);
+    return Object.keys(quotes).length ? quotes : null;
+  };
 
   window.initBtDates = function initDates() {
     var today = new Date();
@@ -14094,6 +14313,19 @@ window.renderTradeLedger = function() {
     const slipTab = Number(ui('btSlippage')?.value);
     const slippage = (Number.isFinite(slipPanel) && slipPanel >= 0) ? slipPanel
       : (Number.isFinite(slipTab) && slipTab >= 0) ? slipTab : 1;
+    // Stop Loss / Profit Target: the simulator panel's own fields
+    // (#scenarioStopLossPct / #scenarioProfitTargetPct) are the ones the user
+    // sees — read them first. #btStopLossPct / #btProfitTargetPct live in the
+    // Day-by-Day tab and used to shadow them, so the visible panel had no
+    // working SL/PT at all and every simulation held to expiry.
+    const slPanel = Number(ui('scenarioStopLossPct')?.valueAsNumber);
+    const slTab = Number(ui('btStopLossPct')?.valueAsNumber);
+    const stopLossPct = (Number.isFinite(slPanel) && slPanel >= 0) ? slPanel
+      : (Number.isFinite(slTab) && slTab >= 0) ? slTab : 0;
+    const ptPanel = Number(ui('scenarioProfitTargetPct')?.valueAsNumber);
+    const ptTab = Number(ui('btProfitTargetPct')?.valueAsNumber);
+    const profitTargetPct = (Number.isFinite(ptPanel) && ptPanel >= 0) ? ptPanel
+      : (Number.isFinite(ptTab) && ptTab >= 0) ? ptTab : 0;
     return {
       legs: scenarioLegs, start: startStr, end: endStr,
       startSpot: spot, vol: vol,
@@ -14101,8 +14333,13 @@ window.renderTradeLedger = function() {
        quotes: window.historicalCsv?.optionQuotes,
       repriceEntry: true,
       lotSize: window.getBuilderScenario().lotSize, slippage, sample: randGaussian,
-      stopLossPct: Number(ui('btStopLossPct')?.valueAsNumber ?? 0),
-      profitTargetPct: Number(ui('btProfitTargetPct')?.valueAsNumber ?? 0)
+      stopLossPct, profitTargetPct,
+      // Full costs: entry AND exit now charge brokerage + STT + exchange +
+      // SEBI + stamp + GST via the shared FEES table (BacktestCore.scenario
+      // fullCosts), not just brokerage + slippage. Day-wise P&L is lower by
+      // roughly Rs 1,000-3,000 per set per trade than the old brokerage-only
+      // figures — old totals are not comparable to the new ones.
+      fullCosts: true
     };
   }
 
@@ -14558,7 +14795,7 @@ window.renderTradeLedger = function() {
 
   // ── Complete Day-by-Day Institutional Simulation Runner ──
   
-  window.runDayWiseInSim = function() {
+  window.runDayWiseInSim = async function() {
     const expirySelect = document.getElementById('expirySelect');
     if (!expirySelect || !expirySelect.value) {
       if (typeof toast === 'function') toast('Please select an expiry first.');
@@ -14625,6 +14862,11 @@ window.renderTradeLedger = function() {
       }
     }
 
+    // Chain snapshots: same real-LTP merge as the Back-Dated simulator.
+    try {
+      const snapQuotes = await window.loadSnapshotQuotes(startStr, endStr);
+      if (snapQuotes) config.quotes = { ...(config.quotes || {}), ...snapQuotes };
+    } catch (e) { console.log('Snapshot quotes unavailable (model prices will be used):', e.message); }
     try {
       const result = BacktestCore.scenario(config);
       const rows = result.rows || [];
@@ -14716,7 +14958,7 @@ window.renderTradeLedger = function() {
     }
   };
 
-  window.runDayWiseSimulation = function() {
+  window.runDayWiseSimulation = async function() {
     opstraPausePlay();
     // Auto-sync legs from builder if none loaded
     if (!scenarioLegs.length) syncStrategyFromBuilder();
@@ -14770,8 +15012,17 @@ window.renderTradeLedger = function() {
       }
       if (guardReason) { setScenarioStatus(guardReason); if (typeof toast === 'function') toast(guardReason); return; }
     }
+    // Chain snapshots: real LTPs where a snapshot covers a date in this
+    // window, model prices elsewhere. Loading never blocks the run — a
+    // missing index or file just means model prices for those dates.
+    // Snapshot quotes overlay the CSV's optionQuotes for the same keys.
+    const config = scenarioConfig();
+    try {
+      const snapQuotes = await window.loadSnapshotQuotes(config.start, config.end);
+      if (snapQuotes) config.quotes = { ...(config.quotes || {}), ...snapQuotes };
+    } catch (e) { console.log('Snapshot quotes unavailable (model prices will be used):', e.message); }
     let result;
-    try { result = BacktestCore.scenario(scenarioConfig()); }
+    try { result = BacktestCore.scenario(config); }
     catch (error) { clearDayWiseSimulation(); setScenarioStatus(error.message); return; }
     const { rows, maxDrawdown } = result;
     const totalMarks = rows.length * (rows[0]?.legsData.length || 0);
@@ -14782,7 +15033,7 @@ window.renderTradeLedger = function() {
     const earlyCloseNote = lastRow && lastRow.closedEarly
       ? ` Closed early on ${lastRow.iso} \u2014 ${lastRow.closeReason === 'SL' ? 'Stop Loss' : 'Profit Target'} hit.`
       : '';
-    setScenarioStatus(`${historyLabel} Includes entry brokerage and slippage; excludes taxes and settlement fees.${earlyCloseNote}`);
+    setScenarioStatus(`${historyLabel} Costs include brokerage, slippage, STT, exchange, SEBI, stamp duty and GST (entry and exit).${earlyCloseNote}`);
     currentSimulationRows = rows;
     opstraSimulationSteps = rows;
     renderInstitutionalOutputs(rows, rows.length, maxDrawdown);
@@ -14850,6 +15101,7 @@ window.renderTradeLedger = function() {
         const netStr = (r.dailyNetPnl >= 0 ? '+₹' : '-₹') + Math.abs(r.dailyNetPnl).toLocaleString('en-IN');
         const cumNetStr = (r.cumNetPnl >= 0 ? '+₹' : '-₹') + Math.abs(r.cumNetPnl).toLocaleString('en-IN');
         const srcLabel = { observed: 'Observed', interpolated: 'Interp.', 'carried-forward': 'Carried', backfilled: 'Backfilled', simulated: 'Simulated' }[r.spotSource] || r.spotSource || '--';
+        const quoteLabel = { real: 'Real', model: 'Model', mixed: 'Mixed' }[r.quoteSource] || 'Model';
         return `
           <tr>
             <td style="font-weight:600;">${r.day}</td>
@@ -14861,7 +15113,7 @@ window.renderTradeLedger = function() {
             <td class="num" style="color:#a8690b;">${fricStr}</td>
             <td class="num" style="color:${isWin ? '#15824c' : '#cf3746'}; font-weight:700;">${netStr}</td>
             <td class="num" style="color:${r.cumNetPnl >= 0 ? '#0f8271' : '#cf3746'}; font-weight:800;">${cumNetStr}</td>
-            <td style="text-align:center; font-size:10px; color:#6a7686;" title="Data provenance for this day's spot & IV: Observed = real close, Interp. = interpolated between weekly closes, Carried/Backfilled = no row in the file">${srcLabel}</td>
+            <td style="text-align:center; font-size:10px; color:#6a7686;" title="Data provenance — spot & IV: Observed = real close, Interp. = interpolated between weekly closes, Carried/Backfilled = no row in the file. Option marks: Real = real LTP from a chain snapshot, Model = Black-Scholes model price, Mixed = some legs real, some modelled">${srcLabel} · ${quoteLabel}</td>
             <td style="text-align:center; font-size:11px;">
               <span style="display:inline-block; padding:2px 8px; border-radius:10px; font-weight:700; background:${isWin ? '#e4f5ec' : '#fdeaec'}; color:${isWin ? '#15824c' : '#cf3746'};">
                 ${isWin ? '✅ Profit' : '❌ Loss'}${r.closedEarly ? (r.closeReason === 'SL' ? ' \u00b7 SL exit' : ' \u00b7 PT exit') : ''}

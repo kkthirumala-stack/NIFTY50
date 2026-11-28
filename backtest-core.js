@@ -172,6 +172,37 @@
     return Number.isFinite(value) && value >= 0 ? value : null;
   }
 
+  /**
+   * Build a quotes map from daily chain snapshots (see
+   * scripts/capture-chain-snapshot.js): each snapshot is
+   * { date, expiry, strikes: [{ strike, ceLtp, ceIv, peLtp, peIv }] }.
+   * Accepts one snapshot object or an array of them. Returns a plain
+   * object keyed `${iso}|${expiry}|${type}|${strike}` -> LTP, the same
+   * shape parseCsv produces as optionQuotes and optionQuoteAt reads.
+   * Strikes with a missing/non-finite LTP are skipped (the simulator
+   * then falls back to the Black-Scholes model price for that leg).
+   * The per-strike IVs are stored in the snapshot files for future
+   * per-strike IV work; scenario() prices from the series IV today.
+   */
+  function quotesFromSnapshots(snapshots) {
+    const list = Array.isArray(snapshots) ? snapshots : (snapshots ? [snapshots] : []);
+    const quotes = {};
+    for (const snap of list) {
+      if (!snap || !snap.date || !snap.expiry || !Array.isArray(snap.strikes)) continue;
+      for (const row of snap.strikes) {
+        const strike = Number(row && row.strike);
+        if (!Number.isFinite(strike) || strike <= 0) continue;
+        // Number(null) is 0 — a missing LTP must stay missing, not become a
+        // 0 quote (0 itself is a legitimate LTP for a worthless option).
+        const toLtp = (v) => (v === null || v === undefined || v === '') ? null : Number(v);
+        const ce = toLtp(row.ceLtp), pe = toLtp(row.peLtp);
+        if (Number.isFinite(ce) && ce >= 0) quotes[`${snap.date}|${snap.expiry}|CE|${strike}`] = ce;
+        if (Number.isFinite(pe) && pe >= 0) quotes[`${snap.date}|${snap.expiry}|PE|${strike}`] = pe;
+      }
+    }
+    return quotes;
+  }
+
   function resolveTerms(legs, startSpot, years, vol, rate, repriceEntry = false, quotes, entryIso, expiry) {
     return legs.map(leg => {
       const { action, type } = leg;
@@ -291,8 +322,16 @@
         exitCost = closing.length ? math.computeStrategyCosts(closing, lotSize, closing.map(l => l.entryPrice), { brokerage }).totals.total + slipCost(closing) : 0;
       }
       const cumNetPnl = cumGrossPnl - entryCost - exitCost;
+      // Quote provenance for this day's option marks: 'real' when every leg
+      // priced off a captured chain snapshot (or an imported option-close
+      // column), 'model' when every leg is a Black-Scholes price, 'mixed'
+      // when only some legs have a real LTP (e.g. a strike outside the
+      // snapshot's range, or a date with no snapshot yet). The UI shows
+      // this next to the spot source in the Trade Execution Log.
+      const realMarks = legsData.filter(leg => leg.priceSource === 'historical').length;
+      const quoteSource = realMarks === 0 ? 'model' : realMarks === legsData.length ? 'real' : 'mixed';
       const row = { day: i + 1, iso, date: iso, spot, startSpot, dayChg: spot - prevSpot, dte, years, vol: dayVol, rate, lotSize,
-        isHistorical, spotSource, exitCost,
+        isHistorical, spotSource, quoteSource, exitCost,
         legsData, portVal: legsData.reduce((n, leg) => n + leg.currentPrice * leg.qty * lotSize * (leg.action === 'BUY' ? 1 : -1), 0),
         dayFriction: i ? 0 : entryCost, cumGrossPnl, cumNetPnl,
         dailyGrossPnl: cumGrossPnl - prevGross, dailyNetPnl: cumNetPnl - prevNet,
@@ -483,5 +522,5 @@
     return out;
   }
 
-  return { isoDay, historicalTrades, rollingTrades, parseCsv, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt, reanchorLegs, generateWeeklyExpiries };
+  return { isoDay, historicalTrades, rollingTrades, parseCsv, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt, quotesFromSnapshots, reanchorLegs, generateWeeklyExpiries };
 });

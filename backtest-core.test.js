@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { defaultRange, isoDay, parseCsv, historicalTrade, historicalTrades, rollingTrades, spotOnOrBefore, scenario, monteCarlo } = require('./backtest-core.js');
+const { defaultRange, isoDay, parseCsv, historicalTrade, historicalTrades, rollingTrades, spotOnOrBefore, scenario, monteCarlo, quotesFromSnapshots } = require('./backtest-core.js');
 
 const within = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
 
@@ -162,6 +162,62 @@ test('scenario uses exact historical option closes when supplied and labels thei
   assert.ok(expiry.legsData.every(leg => leg.priceSource === 'historical'));
   assert.equal(result.historicalMarks, 4);
   within(expiry.cumNetPnl, 25);
+});
+
+test('quotesFromSnapshots builds the optionQuoteAt key map from chain snapshots', () => {
+  const snap = {
+    date: '2026-11-27', expiry: '2026-12-01',
+    strikes: [
+      { strike: 25600, ceLtp: 143.75, ceIv: 12.24, peLtp: 158.25, peIv: 15.95 },
+      { strike: 25500, ceLtp: 95.5, ceIv: 12.1, peLtp: 210.0, peIv: 16.2 },
+      { strike: 25700, ceLtp: null, ceIv: 12.3, peLtp: 120.25, peIv: 15.8 }
+    ]
+  };
+  const q = quotesFromSnapshots(snap);
+  assert.equal(q['2026-11-27|2026-12-01|CE|25600'], 143.75);
+  assert.equal(q['2026-11-27|2026-12-01|PE|25600'], 158.25);
+  assert.equal(q['2026-11-27|2026-12-01|CE|25500'], 95.5);
+  assert.equal(q['2026-11-27|2026-12-01|PE|25700'], 120.25);
+  // A null LTP is skipped, not stored as 0 — the leg then model-prices.
+  assert.equal(q['2026-11-27|2026-12-01|CE|25700'], undefined);
+  assert.equal(Object.keys(q).length, 5);
+  // Array form and empty input behave the same way.
+  assert.equal(Object.keys(quotesFromSnapshots([snap])).length, 5);
+  assert.deepEqual(quotesFromSnapshots(null), {});
+  assert.deepEqual(quotesFromSnapshots([]), {});
+});
+
+test('scenario tags each row quoteSource real/model/mixed from snapshot coverage', () => {
+  const full = {
+    '2027-01-08|2027-01-11|CE|100': 7,
+    '2027-01-08|2027-01-11|PE|120': 5,
+    '2027-01-11|2027-01-11|CE|100': 10,
+    '2027-01-11|2027-01-11|PE|120': 10
+  };
+  // Fully covered: both rows price off real LTPs.
+  const covered = scenario({ ...config, repriceEntry: true, quotes: full });
+  assert.deepEqual(covered.rows.map(r => r.quoteSource), ['real', 'real']);
+  assert.deepEqual(covered.rows[0].legsData.map(l => l.currentPrice), [7, 5]);
+
+  // Only the entry date covered: the expiry row falls back to model prices.
+  const entryOnly = {
+    '2027-01-08|2027-01-11|CE|100': 7,
+    '2027-01-08|2027-01-11|PE|120': 5
+  };
+  const partial = scenario({ ...config, repriceEntry: true, quotes: entryOnly });
+  assert.deepEqual(partial.rows.map(r => r.quoteSource), ['real', 'model']);
+  assert.ok(partial.rows[1].legsData.every(l => l.priceSource === 'model'));
+
+  // Only one leg of the entry date covered: that row is mixed.
+  const oneLeg = { '2027-01-08|2027-01-11|CE|100': 7 };
+  const mixed = scenario({ ...config, repriceEntry: true, quotes: oneLeg });
+  assert.equal(mixed.rows[0].quoteSource, 'mixed');
+  assert.deepEqual(mixed.rows[0].legsData.map(l => l.priceSource), ['historical', 'model']);
+
+  // No quotes at all: default behaviour is unchanged — every row is model-priced.
+  const plain = scenario(config);
+  assert.deepEqual(plain.rows.map(r => r.quoteSource), ['model', 'model']);
+  assert.ok(plain.rows.every(r => r.legsData.every(l => l.priceSource === 'model')));
 });
 
 test('historicalTrades prices options with the shared Black-Scholes price, not the old erf() helper', () => {

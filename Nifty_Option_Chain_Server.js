@@ -145,6 +145,7 @@ async function fetchYahooQuote(symbol) {
 const STATIC_TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.csv': 'text/csv; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
 };
 const PUBLIC_ASSETS = new Set(['payoff-math.js', 'backtest-core.js', 'chain-data.csv', 'chain-data-daily.csv', 'libs/chart.umd.min.js']);
 
@@ -259,6 +260,16 @@ const server = http.createServer(async (request, response) => {
 
   if (url.pathname === '/backtest' || url.pathname === '/simulator' || url.pathname === '/backtest_simulator.html') {
     await serveHtmlFile(response, SIMULATOR_PATH, 'Could not load backtest_simulator.html.');
+    return;
+  }
+
+  // Daily chain snapshots: one compact JSON file per trading day under
+  // snapshots/ (see scripts/capture-chain-snapshot.js). Only an exact ISO
+  // date file or the index is servable — anything else falls through to
+  // 404, so no directory traversal or arbitrary file reads.
+  const snapMatch = /^\/snapshots\/(\d{4}-\d{2}-\d{2}\.json|index\.json)$/.exec(url.pathname);
+  if (snapMatch) {
+    await serveStaticFile(response, path.join(__dirname, 'snapshots', snapMatch[1]));
     return;
   }
 
