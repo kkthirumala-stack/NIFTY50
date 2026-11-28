@@ -492,19 +492,40 @@
     }
 
     const s = Number(spot) || CONFIG.FALLBACK_SPOT;
-    const sells = legs.filter(l => l.action === 'SELL');
-    const buys = legs.filter(l => l.action === 'BUY');
-    const nakedSells = sells.filter(l => {
-      // A naked sell has no corresponding buy at a further OTM strike of same type
-      const sameTypeBuys = buys.filter(b => b.type === l.type);
-      if (l.type === 'CE') {
-        // For CE sell, protection is a CE buy at higher strike
-        return !sameTypeBuys.some(b => Number(b.strike) > Number(l.strike));
-      } else {
-        // For PE sell, protection is a PE buy at lower strike
-        return !sameTypeBuys.some(b => Number(b.strike) < Number(l.strike));
+    // Net-quantity check: a sell is only naked if, at the extreme strike for
+    // its type, the net position is still short. Per-leg checks wrongly flag
+    // spreads such as SELL CE +3300 / BUY CE +2700, where the long leg below
+    // caps the loss (net CE quantity at the top strike is 0, slope 0).
+    // For CE, walk strikes high to low and track net long qty (BUY +qty,
+    // SELL -qty); risk is unlimited only if net qty is negative above the
+    // highest strike. For PE, walk low to high; unlimited only if net qty
+    // is negative below the lowest strike.
+    const netQtyAtExtreme = (type) => {
+      const byStrike = new Map();
+      legs.filter(l => l.type === type).forEach(l => {
+        const k = Number(l.strike);
+        byStrike.set(k, (byStrike.get(k) || 0) + (l.action === 'BUY' ? Number(l.qty || 1) : -Number(l.qty || 1)));
+      });
+      const strikes = [...byStrike.keys()].sort((a, b) => a - b);
+      if (!strikes.length) return 0;
+      if (type === 'CE') {
+        let net = 0;
+        for (let i = strikes.length - 1; i >= 0; i--) net += byStrike.get(strikes[i]);
+        return net; // net long qty above the highest CE strike
       }
-    });
+      let net = 0;
+      for (let i = 0; i < strikes.length; i++) net += byStrike.get(strikes[i]);
+      return net; // net long qty below the lowest PE strike
+    };
+    const nakedSells = [];
+    if (netQtyAtExtreme('CE') < 0) {
+      const topCeSell = legs.filter(l => l.action === 'SELL' && l.type === 'CE').sort((a, b) => Number(b.strike) - Number(a.strike))[0];
+      if (topCeSell) nakedSells.push(topCeSell);
+    }
+    if (netQtyAtExtreme('PE') < 0) {
+      const lowPeSell = legs.filter(l => l.action === 'SELL' && l.type === 'PE').sort((a, b) => Number(a.strike) - Number(b.strike))[0];
+      if (lowPeSell) nakedSells.push(lowPeSell);
+    }
 
     // Check for undefined risk (naked calls especially)
     const nakedCalls = nakedSells.filter(l => l.type === 'CE');

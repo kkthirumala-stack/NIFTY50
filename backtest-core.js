@@ -352,35 +352,88 @@
       if (!entryObs || !settleObs) continue;
       const sp=entryObs.spot, ss=settleObs.spot, iv=entryObs.iv||0.15, T=7/365;
       const atm=Math.round(sp/step)*step;
-      const pc = (type,K,T_)=>{ const d1=(Math.log(sp/K)+(r+iv*iv/2)*T_)/(iv*Math.sqrt(T_)),d2=d1-iv*Math.sqrt(T_),Nc=x=>0.5*(1+require('node:util').inspect.length?erf_approx(x):0); return type==='CE'?sp*Nc(d1)-K*Math.exp(-r*T_)*Nc(d2):K*Math.exp(-r*T_)*Nc(-d2)-sp*Nc(-d1); };
-      function erf_approx(x){let s=x,t=x,b=1;for(let i=1;i<25;i++){t*=-x*x/i;s+=t/(2*i+1)}return 2/Math.sqrt(Math.PI)*s;}
-      function N(x){return 0.5*(1+erf_approx(x));}
-      function price(type,K,T_){if(T_<=0)return type==='CE'?Math.max(0,sp-K):Math.max(0,K-sp);const d1=(Math.log(sp/K)+(r+iv*iv/2)*T_)/(iv*Math.sqrt(T_)),d2=d1-iv*Math.sqrt(T_);return type==='CE'?sp*N(d1)-K*Math.exp(-r*T_)*N(d2):K*Math.exp(-r*T_)*N(-d2)-sp*N(-d1);}
+      // Use the shared Black-Scholes price (math.optionModelPrice via the
+      // outer price() helper). The old local price() used N(x) =
+      // 0.5*(1+erf(x)) instead of 0.5*(1+erf(x/sqrt(2))), which overstated
+      // ATM 7-DTE option prices by ~40% (e.g. CE 257 vs the correct 183)
+      // and inflated every historicalTrades total by the same factor.
+      const priceAt = (type, K) => price(type, sp, K, T, iv, r);
       let legs, credit, payoff;
       if (strategy==='short_straddle') {
-        credit=(price('CE',atm,T)+price('PE',atm,T))*lotSize;
+        credit=(priceAt('CE',atm)+priceAt('PE',atm))*lotSize;
         payoff=(Math.max(0,ss-atm)+Math.max(0,atm-ss))*lotSize;
         legs=2;
       } else if (strategy==='iron_condor') {
         const sc=atm+400,bc=atm+800,sp_=atm-400,bp=atm-800;
-        credit=(price('CE',sc,T)-price('CE',bc,T)+price('PE',sp_,T)-price('PE',bp,T))*lotSize;
+        credit=(priceAt('CE',sc)-priceAt('CE',bc)+priceAt('PE',sp_)-priceAt('PE',bp))*lotSize;
         payoff=((Math.max(0,ss-sc)-Math.max(0,ss-bc))+(Math.max(0,sp_-ss)-Math.max(0,bp-ss)))*lotSize;
         legs=4;
       } else if (strategy==='bull_call_spread') {
         const bc2=atm,sc2=atm+200;
-        credit=-(price('CE',bc2,T)-price('CE',sc2,T))*lotSize; // debit, neg credit
+        credit=-(priceAt('CE',bc2)-priceAt('CE',sc2))*lotSize; // debit, neg credit
         payoff=(Math.max(0,ss-bc2)-Math.max(0,ss-sc2))*lotSize;
         legs=2;
       } else { // short_put
-        credit=price('PE',atm,T)*lotSize;
+        credit=priceAt('PE',atm)*lotSize;
         payoff=Math.max(0,atm-ss)*lotSize;
         legs=1;
       }
       const costs=legs*(brokerage+slippage*lotSize);
-      results.push({ date:entryIso, expiry:exp, grossPnl:credit-payoff, entryCost:costs, netPnl:credit-payoff-costs });
+      // Short (credit) strategies: net = credit - payoff. Long (debit)
+      // strategies such as bull_call_spread: credit is a negative debit,
+      // so net = payoff + credit. Using credit - payoff for a debit spread
+      // made it lose on every trade (0/96 wins) regardless of the market.
+      const grossPnl = strategy==='bull_call_spread' ? payoff + credit : credit - payoff;
+      results.push({ date:entryIso, expiry:exp, grossPnl, entryCost:costs, netPnl:grossPnl-costs });
     }
     return results.sort((a,b)=>a.date.localeCompare(b.date));
   }
 
-  return { isoDay, historicalTrades, parseCsv, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt };
+  /**
+   * Rolling weekly backtest for ANY template: enter 7 days before every
+   * weekly expiry in the parsed CSV, hold to expiry, re-enter next week.
+   * legs: [[action, type, offsetFromAtm, qty], ...] (offsets in points).
+   * Returns per-trade {date, expiry, grossPnl, entryCost, netPnl} plus
+   * summary {trades, wins, winRate, totalNet, avgNet, best, worst, maxDrawdown}.
+   * Entry prices are Black-Scholes model prices at entry IV; settlement is
+   * intrinsic value at expiry spot. Same cost model as historicalTrades.
+   */
+  function rollingTrades(hist, templateLegs, { lotSize=65, brokerage=20, slippage=0.5, step=50 }={}) {
+    const { observations, expiries } = hist;
+    if (!expiries || !expiries.length || !Array.isArray(templateLegs) || !templateLegs.length) return { trades: [], wins: 0, winRate: 0, totalNet: 0, avgNet: 0, best: 0, worst: 0, maxDrawdown: 0 };
+    const r = 0.065, trades = [];
+    for (const exp of expiries) {
+      const eDate = new Date(exp + 'T00:00:00Z');
+      const entryIso = new Date(eDate.getTime() - 7*86400000).toISOString().slice(0,10);
+      const entryObs = observations.find(o => o.iso === entryIso) || observations.reduce((best,o) => o.iso<=entryIso && o.iso>=(best?.iso??'') ? o : best, null);
+      const settleObs = observations.find(o => o.iso === exp);
+      if (!entryObs || !settleObs) continue;
+      const sp=entryObs.spot, ss=settleObs.spot, iv=entryObs.iv||0.15, T=7/365;
+      const atm=Math.round(sp/step)*step;
+      const legs = templateLegs.map(l => {
+        const [action, type, off, qty] = l;
+        return { action, type, strike: atm + Number(off||0), qty: Number(qty)||1 };
+      });
+      let credit = 0, payoff = 0;
+      legs.forEach(l => {
+        const entry = price(l.type, sp, l.strike, T, iv, r);
+        const settle = l.type==='CE' ? Math.max(0, ss - l.strike) : Math.max(0, l.strike - ss);
+        credit += (l.action==='SELL' ? entry : -entry) * l.qty * lotSize;
+        payoff += (l.action==='SELL' ? -settle : settle) * l.qty * lotSize;
+      });
+      // credit is net premium received (negative = debit paid); payoff is
+      // net settlement value received. Net = credit + payoff for all.
+      const grossPnl = credit + payoff;
+      const costs = legs.length * (brokerage + slippage * lotSize);
+      trades.push({ date:entryIso, expiry:exp, grossPnl, entryCost:costs, netPnl:grossPnl-costs });
+    }
+    trades.sort((a,b)=>a.date.localeCompare(b.date));
+    const totalNet = trades.reduce((a,x)=>a+x.netPnl,0);
+    const wins = trades.filter(x=>x.netPnl>0).length;
+    let peak=0, maxDrawdown=0, cum=0;
+    trades.forEach(x=>{ cum+=x.netPnl; peak=Math.max(peak,cum); maxDrawdown=Math.max(maxDrawdown, peak-cum); });
+    return { trades, wins, winRate: trades.length ? wins/trades.length : 0, totalNet, avgNet: trades.length ? totalNet/trades.length : 0, best: trades.length ? Math.max(...trades.map(x=>x.netPnl)) : 0, worst: trades.length ? Math.min(...trades.map(x=>x.netPnl)) : 0, maxDrawdown };
+  }
+
+  return { isoDay, historicalTrades, rollingTrades, parseCsv, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt };
 });

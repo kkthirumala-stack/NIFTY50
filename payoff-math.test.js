@@ -9,7 +9,8 @@ const {
   payoffAt,
   computeBreakevens,
   estimatePop,
-  computePayoffStats
+  computePayoffStats,
+  validateStrategy
 } = require('./payoff-math.js');
 
 const LOT = 75;
@@ -238,4 +239,30 @@ test('estimatePop handles disjoint profitable regions and clamps bounds', () => 
 
   const clamped = estimatePop([99999], 24000, 0.001, 0.15, () => -1);
   assert.equal(clamped, 0.1);
+});
+
+test('validateStrategy nets quantities: a sell capped by a lower long leg is not naked', () => {
+  const legs = [
+    { action: 'SELL', type: 'CE', strike: 26100, qty: 1, entryPrice: 100 },
+    { action: 'BUY', type: 'CE', strike: 26700, qty: 1, entryPrice: 50 },
+    { action: 'SELL', type: 'CE', strike: 27100, qty: 1, entryPrice: 20 },
+    { action: 'BUY', type: 'CE', strike: 28300, qty: 1, entryPrice: 5 },
+    { action: 'SELL', type: 'CE', strike: 28900, qty: 1, entryPrice: 2 },
+    { action: 'BUY', type: 'CE', strike: 29500, qty: 1, entryPrice: 1 },
+  ];
+  // Net CE quantity above the highest strike is 0, so risk is defined even
+  // though the top sell has no buy above it.
+  const result = validateStrategy(legs, 25600);
+  assert.equal(result.valid, true);
+  assert.deepEqual(result.errors, []);
+});
+
+test('validateStrategy still flags a truly naked short straddle', () => {
+  const legs = [
+    { action: 'SELL', type: 'CE', strike: 25600, qty: 1, entryPrice: 100 },
+    { action: 'SELL', type: 'PE', strike: 25600, qty: 1, entryPrice: 100 },
+  ];
+  const result = validateStrategy(legs, 25600);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(e => e.includes('Naked Call')));
 });
