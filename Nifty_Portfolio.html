@@ -511,7 +511,7 @@
           return;
         }
         body.innerHTML = closedTrades.map((trade) => {
-          const pnl = Number(trade.finalNetPnl);
+          const pnl = trade.finalNetPnl == null ? NaN : Number(trade.finalNetPnl);
           const tone = !Number.isFinite(pnl) ? '' : pnl >= 0 ? 'positive' : 'negative';
           return `<tr>
             <td>${escapeHtml(String(trade.exitDate || trade.createdAt || '').slice(0, 10))}</td>
@@ -519,7 +519,7 @@
             <td>${escapeHtml(trade.startDate || '--')}</td>
             <td>${escapeHtml(trade.expiry || '--')}</td>
             <td class="num ${tone}">${Number.isFinite(pnl) ? signed(pnl) : '--'}</td>
-            <td class="num">${Number.isFinite(Number(trade.maxDrawdown)) ? fmt(Math.abs(Number(trade.maxDrawdown))) : '--'}</td>
+            <td class="num">${trade.maxDrawdown == null || !Number.isFinite(Number(trade.maxDrawdown)) ? '--' : fmt(Math.abs(Number(trade.maxDrawdown)))}</td>
             <td>${escapeHtml(trade.source || '--')}</td>
           </tr>`;
         }).join('');
