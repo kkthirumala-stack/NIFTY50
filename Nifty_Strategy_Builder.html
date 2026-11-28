@@ -2065,6 +2065,7 @@
 
               <div style="display:flex; gap:8px; flex-wrap:wrap; margin:4px 0 10px;">
                 <button class="btn accent" id="btRun2025Btn" type="button">▶ Backtest 2025</button>
+                <button class="btn accent" id="btRun2526Btn" type="button">▶ Backtest 2025–2026</button>
                 <button class="btn" id="runWalkForwardBtn" type="button">Walk-Forward Analysis</button>
                 <button class="btn" id="runParameterSweepBtn" type="button">Parameter Sweep</button>
                 <button class="btn accent" id="optimizeLowProfitBtn" type="button">Optimize Low Profit Strategies</button>
@@ -2168,6 +2169,8 @@
               </div>
             </div>
 
+            <div id="btDeployReco" style="display:none; margin:14px 0 0; padding:10px 14px; border:1px solid var(--border); border-radius:8px; background:var(--panel-alt); font-size:12px; line-height:1.5;"></div>
+
             <table class="payoff-table" id="btResultsTable" style="display:none; margin-top:16px;">
               <thead>
                 <tr>
@@ -2214,8 +2217,9 @@
                 <label class="field tight"><span>Strategy</span><select id="btPayoffStrategy" style="min-width:240px;"></select></label>
                 <label class="field tight"><span>Trade</span><select id="btPayoffTrade" style="min-width:240px;"></select></label>
               </div>
-              <div style="margin:10px 0;">
+              <div style="margin:10px 0; display:flex; gap:8px; flex-wrap:wrap;">
                 <button class="btn primary" id="btPayoffRenderBtn" type="button">Show Payoff</button>
+                <button class="btn" id="btPayoffDaywiseBtn" type="button">Show Day-wise P&amp;L</button>
               </div>
               <div style="position:relative; height:320px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
                 <canvas id="btPayoffChart"></canvas>
@@ -2224,6 +2228,21 @@
                 <span>Green/Red = profit/loss zones</span><span>| entry spot</span><span>| exit spot</span><span>&#9679; realized P&amp;L</span>
               </div>
               <div id="btPayoffStats" style="display:flex; gap:14px; flex-wrap:wrap; font-size:11px;">Run a backtest to plot a trade's payoff.</div>
+              <div id="btPayoffDaywise" style="display:none; margin-top:14px; padding-top:12px; border-top:1px dashed var(--border);">
+                <h4 style="font-size:12px; margin:0 0 8px;">Day-wise P&amp;L — replayed on historical prices</h4>
+                <p class="muted" style="font-size:11px; margin:0 0 8px;">Each day's mark uses that day's historical NIFTY spot &amp; ATM IV from the daily series (Black-Scholes, same pricing as the backtest). Entry and exit use the trade's recorded premiums, so the final day matches the backtest's realized P&amp;L. Option marks are model prices — the CSV holds spot/IV only, not historical option closes.</p>
+                <div style="position:relative; height:300px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
+                  <canvas id="btPayoffDaywiseChart"></canvas>
+                </div>
+                <div id="btPayoffDaywiseStats" style="display:flex; gap:14px; flex-wrap:wrap; font-size:11px; margin:8px 0;"></div>
+                <div style="max-height:360px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
+                  <table class="payoff-table" style="margin:0; font-size:10px;">
+                    <thead><tr><th>Day</th><th>Date</th><th class="num">Spot</th><th class="num">IV %</th><th class="num">Day P&amp;L</th><th class="num">Cum P&amp;L</th><th>Data</th></tr></thead>
+                    <tbody id="btPayoffDaywiseBody"></tbody>
+                  </table>
+                </div>
+                <div style="margin:10px 0 0;"><button class="btn ghost" id="btPayoffDaywiseExport" type="button">Export Day-wise CSV</button></div>
+              </div>
             </div>
           </div>
 
@@ -7847,6 +7866,27 @@ function finishBacktest() {
             ? allTrades.filter(t => t.strategy === bestSorted.name).sort((a,b) => new Date(a.expiry) - new Date(b.expiry))
             : [];
 
+          // Deploy recommendation (from the full year-filtered set, before
+          // Top N / win-rate slicing): best return per rupee of drawdown
+          // among strategies with >= 10 trades, >= 50% win rate and a
+          // positive total P&L. Calmar = totalPnl / |maxDD|.
+          function renderDeployReco(rows, yearVal) {
+            const el = $('#btDeployReco');
+            if (!el) return;
+            const cands = (rows || []).filter(r => (r.trades || 0) >= 10 && Number(r.winRate) >= 50 && (r.totalPnl || 0) > 0 && (r.maxDD || 0) !== 0)
+              .map(r => ({ ...r, calmar: (r.totalPnl || 0) / Math.abs(r.maxDD || 1) }))
+              .sort((a, b) => (b.calmar - a.calmar) || (Number(b.winRate) - Number(a.winRate)) || ((b.score || 0) - (a.score || 0)));
+            const yr = (yearVal && yearVal !== 'all') ? ` (${yearVal})` : '';
+            if (!cands.length) {
+              el.style.display = 'block';
+              el.innerHTML = `<strong>⭐ Best to deploy:</strong> <span class="muted">no strategy clears the bar (≥10 trades, ≥50% win, positive P&amp;L) in this window${yr}.</span>`;
+              return;
+            }
+            const best = cands[0], second = cands[1];
+            el.style.display = 'block';
+            el.innerHTML = `<strong>⭐ Best to deploy: ${best.name}</strong> — ${Number(best.winRate).toFixed(1)}% win · ${best.trades} trades · total P&amp;L ${formatMoney(best.totalPnl)} · max drawdown ${formatMoney(best.maxDD)} · ₹${best.calmar.toFixed(2)} earned per ₹1 of drawdown${second ? ` · Runner-up: ${second.name} (${Number(second.winRate).toFixed(1)}% win, ${formatMoney(second.totalPnl)})` : ''}. <span class="muted">From this backtest window${yr} — paper results, not a guarantee. Prefer 30–45 DTE in ranging markets, with a stop-loss.</span>`;
+          }
+
           // Sort function
           function applySortAndFilter() {
           const sortBy = $('#btSortBy').value;
@@ -7860,6 +7900,7 @@ function finishBacktest() {
             : aggregateStrategyRows(sourceTrades, filteredStrategies);
           
           let sorted = [...sourceResults];
+          renderDeployReco(sourceResults, yearVal);
           
           switch (sortBy) {
             case 'score': sorted.sort((a, b) => (b.score || 0) - (a.score || 0)); break;
@@ -8239,8 +8280,19 @@ function finishBacktest() {
         };
         vline(trade.spotEntry, '#1f6fb2');
         vline(trade.spotExit, '#f59e0b');
-        // Expiry spot marker (the payoff curve is evaluated at expiry)
-        const expirySpot = Number(trade.expirySpot || trade.spotEntry);
+        // Expiry spot marker (the payoff curve is evaluated at expiry).
+        // NOTE: trade.expirySpot is the ENTRY spot (set that way when the
+        // trade is recorded), so use the true expiry spot: the exit spot
+        // when the trade ran to expiry, else the series spot on the expiry
+        // date. Otherwise the "Expiry P&L" is priced at the wrong spot.
+        let expirySpot = Number(trade.spotExit);
+        if (Number(trade.exitDte) > 0) {
+          const series = window.historicalCsv?.observations || [];
+          const expIso = BacktestCore.isoDay(trade.expiry);
+          const expObs = (expIso && series.length) ? (BacktestCore.spotAtDate(series, expIso) || BacktestCore.spotOnOrBefore(series, expIso)) : null;
+          if (expObs) expirySpot = Number(expObs.spot);
+        }
+        if (!Number.isFinite(expirySpot) || expirySpot <= 0) expirySpot = Number(trade.spotExit || trade.spotEntry);
         const expiryY = trade.legs.reduce((sum, l) => {
           const intrinsic = l.type === 'CE' ? Math.max(0, expirySpot - l.strike) : Math.max(0, l.strike - expirySpot);
           const diff = l.action === 'BUY' ? intrinsic - l.entryPrem : l.entryPrem - intrinsic;
@@ -8277,6 +8329,168 @@ function finishBacktest() {
       }
 
       $('#btPayoffRenderBtn')?.addEventListener('click', renderBacktestPayoff);
+
+      // ── Backtest Payoff Graph, day-wise: replay the selected trade on the
+      // historical series, day by day, with the trade's own recorded entry
+      // premiums and the backtest engine's cost formula — so the final day
+      // matches the backtest's realized P&L. Daily marks are Black-Scholes
+      // (rate 0, identical to the engine — verified in node) at each day's
+      // historical spot & ATM IV. The TRUE expiry sets time-to-expiry, so
+      // trades exited early (e.g. Workbench 45→5 DTE) are priced correctly.
+      let btPayoffDaywiseChart = null;
+      let btPayoffDaywiseRows = null;
+
+      // Engine cost formula (same as simulateStrategy): brokerage per order,
+      // STT on SELL legs at entry + current premiums, exchange + SEBI on
+      // |entry| + |current| premium, stamp on BUY legs at entry, GST, and
+      // slippage on entry + exit.
+      function btPayoffDaywiseCosts(legs, entryPrems, curPrems, brokerage, slippage, lotSize) {
+        const F = PayoffMath.FEES;
+        const entryPremium = entryPrems.reduce((sum, pr, i) => sum + (legs[i].action === 'BUY' ? -1 : 1) * pr * legs[i].qty * lotSize, 0);
+        const curPremium = curPrems.reduce((sum, pr, i) => sum + (legs[i].action === 'BUY' ? -1 : 1) * pr * legs[i].qty * lotSize, 0);
+        const totalBrokerage = legs.length * 2 * brokerage;
+        const totalStt = legs.filter(l => l.action === 'SELL').reduce((sum, l) => sum + entryPrems[legs.indexOf(l)] * l.qty * lotSize * F.stt, 0)
+          + legs.filter(l => l.action === 'SELL').reduce((sum, l) => sum + curPrems[legs.indexOf(l)] * l.qty * lotSize * F.stt, 0);
+        const exchange = (Math.abs(entryPremium) + Math.abs(curPremium)) * F.exchange;
+        const sebi = (Math.abs(entryPremium) + Math.abs(curPremium)) * (F.sebiPerCrore / 1e7);
+        const stamp = legs.filter(l => l.action === 'BUY').reduce((sum, l) => sum + entryPrems[legs.indexOf(l)] * l.qty * lotSize * F.stampDuty, 0);
+        const gst = (totalBrokerage + exchange + sebi) * F.gst;
+        const totalSlippage = legs.reduce((sum, l) => sum + l.qty, 0) * slippage * lotSize * 2;
+        return totalBrokerage + totalStt + exchange + sebi + stamp + gst + totalSlippage;
+      }
+
+      function renderBacktestPayoffDaywise() {
+        if (!window.lastBacktestResults) { toast('Run a backtest first.'); return; }
+        const sel = $('#btPayoffStrategy');
+        const tradeSel = $('#btPayoffTrade');
+        const wrap = $('#btPayoffDaywise');
+        if (!sel || !wrap) return;
+        const params = window.lastBacktestResults.params || {};
+        const lotSize = params.lotSize || PayoffMath.getLotSize();
+        const brokerage = Number.isFinite(params.brokerage) ? params.brokerage : 20;
+        const slippage = Number.isFinite(params.slippage) ? params.slippage : 1;
+        const list = (window.lastBacktestResults.allTrades || []).filter((t) => t.strategy === sel.value);
+        const trade = list[Number(tradeSel && tradeSel.value) || 0];
+        if (!trade || !Array.isArray(trade.legs) || !trade.legs.length) { toast('No trade selected.'); return; }
+        const series = window.historicalCsv?.observations || [];
+        if (!series.length) { toast('Historical series not loaded — the day-wise replay needs it.'); return; }
+        const lastObs = series[series.length - 1].iso;
+        if (trade.exitDate > lastObs) { toast(`Trade exits ${trade.exitDate}, past the last observed close ${lastObs}. Pick an earlier trade.`); return; }
+        const expiryIso = BacktestCore.isoDay(trade.expiry) || trade.exitDate;
+        const entryObs = BacktestCore.spotOnOrBefore(series, trade.entryDate);
+        const fallbackIv = (entryObs && entryObs.hasIv && entryObs.iv > 0) ? entryObs.iv : 0.14;
+        // Weekdays from entry to exit (entry is often a Saturday — the first
+        // row is the next trading day, so day 1 shows the weekend move).
+        const days = [];
+        for (let ms = Date.parse(trade.entryDate); ms <= Date.parse(trade.exitDate); ms += 86400000) {
+          const iso = new Date(ms).toISOString().split('T')[0];
+          const wd = new Date(ms).getUTCDay();
+          if (wd > 0 && wd < 6) days.push(iso);
+        }
+        if (days.length < 2) { toast('This trade spans less than 2 trading days — no day-wise chart.'); return; }
+        const entryPrems = trade.legs.map(l => Number(l.entryPrem) || 0);
+        const exitPrems = trade.legs.map(l => Number(l.exitPrem) || 0);
+        const entryPremium = Number(trade.entryPremium) || 0;
+        const rows = [];
+        let peak = -Infinity, maxDD = 0, prevNet = null;
+        days.forEach((iso, i) => {
+          const obs = BacktestCore.spotAtDate(series, iso) || BacktestCore.spotOnOrBefore(series, iso);
+          if (!obs) return;
+          const spot = obs.spot;
+          const iv = (obs.hasIv && obs.iv > 0) ? obs.iv : fallbackIv;
+          // Last row = exit day: use the trade's recorded exit premiums so
+          // the final net equals the backtest's realized P&L exactly.
+          const isExit = (iso === trade.exitDate) || (i === days.length - 1);
+          const years = Math.max(0, (Date.parse(expiryIso) - Date.parse(iso)) / 86400000 / 365);
+          const curPrems = trade.legs.map((l, j) => isExit ? exitPrems[j]
+            : PayoffMath.optionModelPrice(l.type, spot, l.strike, years, iv, 0));
+          const curPremium = curPrems.reduce((sum, pr, j) => sum + (trade.legs[j].action === 'BUY' ? -1 : 1) * pr * trade.legs[j].qty * lotSize, 0);
+          const gross = entryPremium - curPremium;
+          const costs = btPayoffDaywiseCosts(trade.legs, entryPrems, curPrems, brokerage, slippage, lotSize);
+          const net = gross - costs;
+          const src = obs.iso === iso ? (obs.source === 'interpolated' ? 'Interp.' : 'Observed')
+            : (series[0].iso > iso ? 'Backfilled' : series[series.length - 1].iso < iso ? 'Carried' : 'Interp.');
+          peak = Math.max(peak, net);
+          maxDD = Math.max(maxDD, peak - net);
+          rows.push({ day: i + 1, iso, spot, iv, dailyNet: prevNet === null ? net : net - prevNet, cumNet: net, gross, costs, src, isExit });
+          prevNet = net;
+        });
+        if (rows.length < 2) { toast('Not enough historical days to replay this trade.'); return; }
+        btPayoffDaywiseRows = rows;
+        wrap.style.display = 'block';
+
+        const canvas = $('#btPayoffDaywiseChart');
+        if (btPayoffDaywiseChart) { btPayoffDaywiseChart.destroy(); btPayoffDaywiseChart = null; }
+        if (canvas && typeof Chart !== 'undefined') {
+          const labels = rows.map(r => r.iso.slice(5));
+          btPayoffDaywiseChart = new Chart(canvas, {
+            type: 'bar',
+            data: { labels, datasets: [
+              { label: 'NIFTY Spot', data: rows.map(r => r.spot), type: 'line', borderColor: '#475569', backgroundColor: '#475569', borderWidth: 1.5, fill: false, tension: 0.25, pointRadius: 0, yAxisID: 'ySpot', order: 0 },
+              { label: 'Daily Net P&L (₹)', data: rows.map(r => r.dailyNet), backgroundColor: rows.map(r => r.dailyNet >= 0 ? 'rgba(21, 130, 76, 0.7)' : 'rgba(207, 55, 70, 0.7)'), borderColor: rows.map(r => r.dailyNet >= 0 ? '#15824c' : '#cf3746'), borderWidth: 1, yAxisID: 'yCum', order: 2 },
+              { label: 'Cumulative Net P&L (₹)', data: rows.map(r => r.cumNet), type: 'line', borderColor: '#0f8271', backgroundColor: 'rgba(15, 130, 113, 0.08)', borderWidth: 2.5, fill: true, tension: 0.25, pointRadius: rows.length > 50 ? 0 : 3, yAxisID: 'yCum', order: 1 }
+            ]},
+            options: {
+              responsive: true, maintainAspectRatio: false,
+              interaction: { mode: 'index', intersect: false },
+              plugins: {
+                legend: { display: true, position: 'top', labels: { font: { size: 10 }, boxWidth: 10, usePointStyle: true } },
+                tooltip: { callbacks: { label: ctx => {
+                  if (ctx.dataset.yAxisID === 'ySpot') return ctx.dataset.label + ': ₹' + Number(ctx.parsed.y).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                  const val = Math.round(ctx.parsed.y);
+                  return ctx.dataset.label + ': ' + (val >= 0 ? '+₹' : '-₹') + Math.abs(val).toLocaleString('en-IN');
+                } } }
+              },
+              scales: {
+                x: { ticks: { font: { size: 10 }, maxTicksLimit: 15 }, grid: { display: false } },
+                yCum: { type: 'linear', position: 'left', title: { display: true, text: 'P&L (₹)', color: '#0f8271', font: { size: 11, weight: 'bold' } }, ticks: { font: { size: 10 }, callback: v => '₹' + Math.round(v).toLocaleString('en-IN') } },
+                ySpot: { type: 'linear', position: 'right', title: { display: true, text: 'NIFTY', color: '#475569', font: { size: 11, weight: 'bold' } }, ticks: { font: { size: 10 } }, grid: { drawOnChartArea: false } }
+              }
+            }
+          });
+        }
+
+        const body = $('#btPayoffDaywiseBody');
+        if (body) {
+          body.innerHTML = rows.map(r => `
+            <tr${r.isExit ? ' style="background:#e8f5f1;"' : ''}>
+              <td>${r.day}</td><td>${r.iso}</td>
+              <td class="num">${Number(r.spot).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              <td class="num">${(r.iv * 100).toFixed(1)}%</td>
+              <td class="num ${r.dailyNet >= 0 ? 'positive' : 'negative'}">${formatMoney(r.dailyNet)}</td>
+              <td class="num ${r.cumNet >= 0 ? 'positive' : 'negative'}" style="font-weight:700;">${formatMoney(r.cumNet)}</td>
+              <td>${r.src}${r.isExit ? ' · Exit' : ''}</td>
+            </tr>`).join('');
+        }
+        const finalNet = rows[rows.length - 1].cumNet;
+        const realized = Number(trade.pnl) || 0;
+        const diff = finalNet - realized;
+        const best = rows.reduce((m, r) => r.dailyNet > m.dailyNet ? r : m, rows[0]);
+        const worst = rows.reduce((m, r) => r.dailyNet < m.dailyNet ? r : m, rows[0]);
+        const nObs = rows.filter(r => r.src === 'Observed').length;
+        const st = $('#btPayoffDaywiseStats');
+        if (st) {
+          st.innerHTML = [
+            ['Strategy', trade.strategy],
+            ['Trade', `${trade.entryDate} → ${trade.exitDate} (${rows.length} trading days)`],
+            ['Final net P&L', formatMoney(finalNet)],
+            ['Backtest realized', formatMoney(realized) + (Math.abs(diff) < 1 ? ' ✓ matches' : ` (diff ${formatMoney(diff)})`)],
+            ['Peak', formatMoney(peak)],
+            ['Max drawdown', formatMoney(-maxDD)],
+            ['Best day', `${best.iso} ${formatMoney(best.dailyNet)}`],
+            ['Worst day', `${worst.iso} ${formatMoney(worst.dailyNet)}`],
+            ['Data', `${nObs} observed · ${rows.length - nObs} interpolated`]
+          ].map(kv => `<span><span class="muted">${kv[0]}:</span> <strong>${kv[1]}</strong></span>`).join('');
+        }
+      }
+
+      $('#btPayoffDaywiseBtn')?.addEventListener('click', renderBacktestPayoffDaywise);
+      $('#btPayoffDaywiseExport')?.addEventListener('click', () => {
+        if (!btPayoffDaywiseRows || !btPayoffDaywiseRows.length) { toast('Run the day-wise replay first.'); return; }
+        downloadCSV(['Day', 'Date', 'Spot', 'IV %', 'Day P&L', 'Cum P&L', 'Gross P&L', 'Costs', 'Data'],
+          btPayoffDaywiseRows.map(r => [r.day, r.iso, r.spot.toFixed(2), (r.iv * 100).toFixed(2), Math.round(r.dailyNet), Math.round(r.cumNet), Math.round(r.gross), Math.round(r.costs), r.src]),
+          'nifty-payoff-daywise');
+      });
 
 
       // Start async expiry processing
@@ -8525,12 +8739,12 @@ function finishBacktest() {
         const headers = [
           'Strategy', 'Entry Date', 'Exit Date', 'Expiry', 'Entry DTE', 'Exit DTE',
           'Spot Entry', 'Spot Exit', 'Net Credit', 'Entry Premium', 'Exit Premium',
-          'Gross P&L', 'Costs', 'Net P&L', 'Hold Days', 'MAE', 'MFE', 'Exit Reason'
+          'Gross P&L', 'Costs', 'Net P&L', 'Hold Days', 'MAE', 'MFE', 'Exit Reason', 'Legs'
         ];
         const rows = trades.map(t => [
           t.strategy, t.entryDate, t.exitDate, t.expiry, t.entryDte, t.exitDte,
           t.spotEntry, t.spotExit, t.credit, t.entryPremium, t.exitPremium,
-          t.grossPnl, t.costs, t.pnl, t.holdDays, t.mae, t.mfe, t.exitReason
+          t.grossPnl, t.costs, t.pnl, t.holdDays, t.mae, t.mfe, t.exitReason, t.legDetails || ''
         ]);
         downloadCSV(headers, rows, 'nifty-backtest-all-trades');
       }
@@ -9391,6 +9605,22 @@ function finishBacktest() {
         $('#btEntryDte').value = '45';
         $('#btExitDte').value = '0';
         toast('Running Backtest for 2025…');
+        runBacktest();
+      });
+
+      // One-click 2025–2026 backtest: full daily history + 45→0 DTE.
+      // The end date is the last observed close in the loaded CSV
+      // (27 Nov 2026 today), so the last priced expiry is 24 Nov 2026;
+      // 01-Dec-2026 stays blocked until its close is appended.
+      $('#btRun2526Btn').addEventListener('click', () => {
+        const lastObs = window.historicalCsv?.observations?.at(-1)?.iso || '2026-11-27';
+        $('#btPeriod').value = 'custom';
+        $('#btStartDate').value = '2025-01-01';
+        $('#btEndDate').value = lastObs;
+        $('#btSpeedMode').value = 'full';
+        $('#btEntryDte').value = '45';
+        $('#btExitDte').value = '0';
+        toast('Running Backtest for 2025–2026…');
         runBacktest();
       });
 
