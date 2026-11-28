@@ -7615,8 +7615,19 @@ function loadPaperTrades() {
         }
 
 function finishBacktest() {
+          // If the user asked for a pay-off past the last observed close, the
+          // out-of-range expiries were silently dropped by getBacktestExpiries
+          // — say so plainly instead of letting the totals look complete.
+          const pastDataNote = (() => {
+            const obs = window.historicalCsv?.observations;
+            const endReq = $('#btEndDate')?.value;
+            const lastObs = obs?.length ? obs.at(-1).iso : null;
+            return (lastObs && endReq && endReq > lastObs)
+              ? ` Note: pay-off ${endReq} is past the last observed close (${lastObs}); expiries after ${lastObs} were excluded.`
+              : '';
+          })();
           if (!allTrades.length) {
-            statusEl.textContent = `No trades with sufficient data. ${skippedForCoverage} candidate trades skipped.`;
+            statusEl.textContent = `No trades with sufficient data. ${skippedForCoverage} candidate trades skipped.${pastDataNote}`;
             progressWrap.style.display = 'none';
             if (playBtn) { playBtn.disabled = false; playBtn.textContent = '▶ Play'; }
             return;
@@ -7834,7 +7845,7 @@ function finishBacktest() {
         exportBtn.disabled = false;
         progressWrap.style.display = 'none';
         statusEl.textContent = realSeries.length
-          ? `CSV spot-based simulation: ${allTrades.length} modeled trades; ${skippedForCoverage} skipped for missing dated coverage or intraday data.`
+          ? `CSV spot-based simulation: ${allTrades.length} modeled trades; ${skippedForCoverage} skipped for missing dated coverage or intraday data.${pastDataNote}`
           : `Synthetic simulation: ${allTrades.length} modeled trades across ${expiries.length} dates. No observed spot data.`;
         statusEl.className = 'status-line';
 
@@ -8555,7 +8566,7 @@ function finishBacktest() {
         const expiryIV = isFinite(iv) && iv > 0 ? iv : 0.14;
         // Simulate entry premiums
         const entryPremiums = legs.map(leg => {
-          const iv = expiryIV + (Math.random() - 0.5) * 0.02;
+          const iv = expiryIV;
           return Math.round(calcPremium(spot, leg.strike, entryDte, iv, leg.type) * 20) / 20;
         });
 
@@ -8578,9 +8589,9 @@ function finishBacktest() {
           const sigma = Math.max(0.05, expiryIV) * Math.sqrt(T);
           spotAtExit = spot * Math.exp(-0.5 * sigma * sigma + sigma * __ninv(Math.random()));
         }
-        const exitIV = Math.max(0.08, expiryIV + (Math.random() - 0.5) * 0.04);
+        const exitIV = Math.max(0.08, expiryIV);
         const exitPremiums = legs.map((leg, i) => {
-          const iv = exitIV + (Math.random() - 0.5) * 0.02;
+          const iv = exitIV;
           // At expiry (exitDte <= 0) options settle to intrinsic; otherwise mark to market.
           const raw = exitDte <= 0
             ? settlePremium(spotAtExit, leg.strike, leg.type)
@@ -8623,8 +8634,10 @@ function finishBacktest() {
         }
         const exitPremium = finalExitPremium;
 
-        // P&L
-        const grossPnl = exitPremium - entryPremium;
+        // P&L = credit received at entry MINUS the cost of closing the
+        // position at exit. (The old formula had this backwards and reported
+        // the mirror image: losers showed as winners and vice versa.)
+        const grossPnl = entryPremium - exitPremium;
 
         // Costs
         const numOrders = legs.length * 2;
@@ -8635,7 +8648,7 @@ function finishBacktest() {
         const sebiCharges = (Math.abs(entryPremium) + Math.abs(exitPremium)) * (PayoffMath.FEES.sebiPerCrore / 1e7);
         const stampCharges = legs.filter(l => l.action === 'BUY').reduce((s, l, idx) => s + (entryPremiums[legs.indexOf(l)] * l.qty * lotSize * PayoffMath.FEES.stampDuty), 0);
         const gst = (totalBrokerage + exchangeCharges + sebiCharges) * PayoffMath.FEES.gst;
-        const totalSlippage = legs.length * slippage * lotSize * 2;
+        const totalSlippage = legs.reduce((s, l) => s + l.qty, 0) * slippage * lotSize * 2;
         const totalCosts = totalBrokerage + totalStt + exchangeCharges + sebiCharges + stampCharges + gst + totalSlippage;
 
         const netPnl = grossPnl - totalCosts;
@@ -8650,10 +8663,10 @@ function finishBacktest() {
             const dteLeft = Math.max(0.001, ((entryDte - t * (entryDte - exitDte)) / 365));
             return Math.round(calcPremium(snapSpot, leg.strike, dteLeft * 365, snapIV, leg.type) * 20) / 20;
           });
-          const snapPnl = snapPremiums.reduce((sum, p, i) => {
+          const snapPnl = entryPremium - snapPremiums.reduce((sum, p, i) => {
             const mult = legs[i].action === 'BUY' ? -1 : 1;
             return sum + mult * p * legs[i].qty * lotSize;
-          }, 0) - entryPremium;
+          }, 0);
           minPnl = Math.min(minPnl, snapPnl);
           maxPnl = Math.max(maxPnl, snapPnl);
         }
@@ -9226,6 +9239,10 @@ function finishBacktest() {
         if (tab) tab.setAttribute('aria-selected', 'true');
         if (paneEl) paneEl.removeAttribute('hidden');
       }
+      // runDayWiseInSim lives on window in another script block and calls
+      // this — without the bridge its "Run Day-by-Day" button throws
+      // "showSimPane is not defined".
+      window.showSimPane = showSimPane;
       document.querySelectorAll('.sim-tab').forEach(b => {
         b.addEventListener('click', () => {
           const pane = b.getAttribute('data-pane');
@@ -13960,6 +13977,11 @@ window.renderTradeLedger = function() {
       // pick — the market is closed, so spot/IV come from the Friday snapshot
       // below). Overwriting it to Friday priced every "45-DTE" trade at 46 DTE.
       setScenarioStatus(`Start ${selected}: spot & IV from the last observation on or before it (${observed.iso}).`);
+      // Keep the displayed start spot/IV honest: they are what the run will
+      // use, so refresh them now instead of only at Run time.
+      const btSpotEl = ui('btSpot'), btVolEl = ui('btVol');
+      if (btSpotEl) btSpotEl.value = Math.round(observed.spot * 10) / 10;
+      if (btVolEl && observed.hasIv && observed.iv > 0) btVolEl.value = (observed.iv * 100).toFixed(1);
     }
     populateScenarioExpiries();
   };
@@ -14049,7 +14071,17 @@ window.renderTradeLedger = function() {
 
   function anchorKey() {
     const on = ui('btAnchorStrikes') ? ui('btAnchorStrikes').checked : true;
-    return `${ui('scenarioStartDate')?.value || ''}|${scenarioBaseAnchor}|${on ? 'on' : 'off'}`;
+    // Include the effective anchor spot: the legs were stamped with whatever
+    // spot resolved when they were last anchored. If the CSV finished loading
+    // after that (stale btSpot fallback), the key changes and the next run
+    // re-anchors to the real series spot instead of keeping stale strikes.
+    // (Live proof: a Workbench 45-DTE run came out -64,741 instead of the
+    // verified -59,227 because its legs were anchored to the stale 22,915.4
+    // instead of the series entry spot 22,593.55.)
+    const obs = window.historicalCsv?.observations
+      ? BacktestCore.spotOnOrBefore(window.historicalCsv.observations, ui('scenarioStartDate')?.value) : null;
+    const anchorSpot = (obs && obs.spot) || Number(ui('btSpot')?.valueAsNumber) || '';
+    return `${ui('scenarioStartDate')?.value || ''}|${scenarioBaseAnchor}|${on ? 'on' : 'off'}|${anchorSpot}`;
   }
 
   window.onAnchorToggle = function() {
