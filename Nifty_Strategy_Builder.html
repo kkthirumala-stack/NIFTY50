@@ -6007,7 +6007,10 @@
       // that is exactly what this avoids), and a missing IV percentile
       // reads Unknown too.
       function marketSnapshot() {
-        if (!state.chain) return null;
+        // No usable chain rows (e.g. the simulated offline fallback, whose
+        // records.data is empty) means there is no market to judge against —
+        // the deploy signal stays "—" instead of guessing from empty data.
+        if (!state.chain?.records?.data?.length) return null;
         const skew = buildSkewData();
         return { vix: getLiveVix(), pcr: getPCR(), ivPct: skew ? Number(skew.ivPct) : NaN, regime: classifyRegime() };
       }
@@ -6698,6 +6701,10 @@
 
           renderAll();
           initSkewSurface();
+          // The list renders once at init (before the chain arrives) and
+          // renderAll() does not touch it — refresh it now that state.chain
+          // is set, or every deploy signal stays "Deploy: —".
+          renderStrategyList();
 
           setDataSourceState('connected');
         } catch (err) {
@@ -6713,6 +6720,7 @@
               updateMarketHeader();
               renderAll();
               initSkewSurface();
+              renderStrategyList();
               setDataSourceState('delayed');
             } catch (_) {
               statusEl.textContent = 'NSE unavailable: ' + (err && err.name === 'AbortError' ? 'request timed out after 10 s' : (err && err.message) || 'unknown error') + '. Start the local server (npm start) and press Refresh.';
@@ -6743,6 +6751,7 @@
               loadTemplate('Bull Call Spread');
             } else {
               renderAll();
+              renderStrategyList();
             }
           }
         } finally {
