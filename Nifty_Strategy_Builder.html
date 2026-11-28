@@ -430,6 +430,12 @@
     .strategy-list-row .sl-deploy.dep-no { color: #cf3746; }
     .strategy-list-row .sl-deploy.dep-unk { color: #8a6d00; }
     .strategy-list-row .sl-deploy.dep-none { color: var(--muted); font-weight: 400; }
+    .strategy-list-row .sl-dte45 { font-size: 9.5px; font-weight: 700; color: #15824c; margin-top: 2px; }
+    .strategy-list-row .sl-dte45.neg { color: #cf3746; }
+    .strategy-list-row .sl-adj { font-size: 9px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+    .bucket-note { font-size: 10px; color: var(--muted); line-height: 1.5; margin: 2px 0 6px; }
+    .bucket-adjust { font-size: 10px; line-height: 1.55; color: var(--text); background: var(--surface-muted); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; margin: 0 0 8px; }
+    .bucket-adjust summary { cursor: pointer; font-weight: 700; font-size: 10px; }
     .strategy-list-empty { padding: 14px 12px; font-size: 11.5px; color: var(--muted); text-align: center; }
     body.dark .strategy-list-row:hover { background: var(--panel-alt); }
 
@@ -1162,11 +1168,12 @@
           <label style="display:flex; align-items:center; gap:6px;">
             <span style="color:var(--muted);">Sort by:</span>
             <select id="stratSortBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+              <option value="deploy" selected>Trade Suggestion (Yes first)</option>
               <option value="name">Name (A-Z)</option>
               <option value="credit">Net Credit (High to Low)</option>
               <option value="maxProfit">Max Profit (High to Low)</option>
               <option value="maxLoss">Max Loss (Low to High)</option>
-              <option value="pop" selected>POP % (High to Low)</option>
+              <option value="pop">POP % (High to Low)</option>
               <option value="margin">Margin (Low to High)</option>
               <option value="roc">ROC % (High to Low)</option>
               <option value="legs">Legs Count (Few to Many)</option>
@@ -4364,6 +4371,102 @@
         profitTargetPct: null
       }
 ];
+
+      // ── 45-DTE ±1000pt bucket (added 28 Nov 2026) ──────────────────────────
+      // Separate bucket: 45-days-to-expiry income trades, EVERY leg within
+      // ±1000 points of the entry ATM. Validated with validate45-bucket.js on
+      // the same 92 weekly expiries as the 45-DTE report (2025-02-25 ..
+      // 2026-11-24). Only structures profitable AFTER full costs (brokerage +
+      // STT + exchange + SEBI + stamp + GST) are kept. Two candidates FAILED
+      // and are NOT in this bucket: Put Broken-Wing Butterfly (-Rs.63,690
+      // after tax, 21.7% win) and Centered Call Butterfly (-Rs.38,170 after
+      // tax, 29.3% win). Research base: tastytrade 45-DTE/16-delta framework
+      // (enter 45 DTE, 50% profit target, exit at 21 DTE, 2x-credit stop).
+      // dte45* figures are the 92-trade 45-DTE validation (dte45FullNet is
+      // after-tax, the number shown in the list). pop is the theoretical POP
+      // at live values (spot 25607, ATM IV 12.24%, 45 DTE).
+      const templates45 = [
+      {
+        name: "45-DTE Iron Condor ±500/±1000",
+        group: "45-DTE Range",
+        pop: 50.5,
+        risk: 'Defined',
+        note: "45-DTE income condor, all legs within ±1000 pts of ATM (shorts ±500, wings 500 wide). Enter 45 DTE, take profit at 50% of max profit, close or roll at 21 DTE. Verified on 92 weekly expiries: +₹1,71,210 after full costs, 57.6% win.",
+        adjustmentNote: "If a short strike's delta hits 25–30, roll the UNTESTED side in (buy back the far spread, re-sell it closer to spot) for a net credit. If spot crosses a short strike, roll the TESTED side out for a net credit only — never for a debit. At 21 DTE, close or roll regardless of P&L. Hard stop: close the whole trade if the loss reaches 2× the credit collected. Take profit at 50% of max profit.",
+        adjustShort: "Short delta 25–30 → roll untested side in for credit. Loss 2× credit or 21 DTE → close all.",
+        dte45Net: 186876, dte45FullNet: 171210, dte45Win: 57.6, dte45Trades: 92, dte45DD: 179448,
+        maxProfit: 16312, maxLoss: 16188, netCreditTarget: 16312,
+        legs: [
+          ["SELL","PE",-500,1],
+          ["BUY","PE",-1000,1],
+          ["SELL","CE",500,1],
+          ["BUY","CE",1000,1]
+        ]
+      },
+      {
+        name: "45-DTE Iron Butterfly ±1000",
+        group: "45-DTE Range",
+        pop: 45.1,
+        risk: 'Defined',
+        note: "45-DTE iron fly: sell the ATM straddle, buy ±1000 wings. Highest credit of the bucket (max profit ₹42,889) but gamma-heavy ATM shorts — take profit at 25% of max, not 50%. Verified on 92 weekly expiries: +₹1,59,274 after full costs, 52.2% win.",
+        adjustmentNote: "Take profit at 25% of max profit (not 50%) — the ATM shorts are gamma-heavy and an open profit can vanish in one session. If spot moves toward a wing, roll the whole fly to the new centre for a credit. Manage at 21 DTE. Hard stop: close if the loss reaches 2× the credit collected.",
+        adjustShort: "Take profit at 25% of max (not 50%). Roll the fly to the new centre if spot moves. Loss 2× credit → close.",
+        dte45Net: 182510, dte45FullNet: 159274, dte45Win: 52.2, dte45Trades: 92, dte45DD: 265576,
+        maxProfit: 42889, maxLoss: 22111, netCreditTarget: 42889,
+        legs: [
+          ["SELL","PE",0,1],
+          ["SELL","CE",0,1],
+          ["BUY","PE",-1000,1],
+          ["BUY","CE",1000,1]
+        ]
+      },
+      {
+        name: "45-DTE Short Strangle ±500",
+        group: "45-DTE Range",
+        pop: 62.8,
+        risk: 'Unlimited',
+        note: "45-DTE short strangle, shorts ±500 (no wings). The bucket's most profitable structure on 92 weekly expiries (+₹6,76,666 after full costs, 70.7% win) — and the riskiest: no cap, worst single trade −₹1,34,593, max drawdown ₹4,78,592. Only with a hard 2×-credit stop and 1–2% capital sizing.",
+        adjustmentNote: "The 2×-credit stop is everything: close the whole trade if the loss reaches 2× the credit collected (buy back at 3× credit). No wings means no cap — never let a tested side run. If a short strike is tested, roll it out-and-up/down for a net credit, or close. Take profit at 50% of max profit; close or roll at 21 DTE.",
+        adjustShort: "Hard 2×-credit stop — no wings, no cap. Tested side: roll out for a credit or close. Never let it run.",
+        dte45Net: 687466, dte45FullNet: 676666, dte45Win: 70.7, dte45Trades: 92, dte45DD: 478592,
+        maxProfit: 31315, maxLoss: 0, netCreditTarget: 31315,
+        legs: [
+          ["SELL","PE",-500,1],
+          ["SELL","CE",500,1]
+        ]
+      },
+      {
+        name: "45-DTE Jade Lizard",
+        group: "45-DTE Range",
+        pop: 54.5,
+        risk: 'Unlimited',
+        note: "45-DTE jade lizard: short OTM put + short call spread. Monetises NIFTY's rich put skew. Upside is risk-free ONLY when the credit covers the 500-pt call spread (₹32,500) — at live IV the credit is ₹20,916, so ~₹11,584 of upside risk remains; check at entry. Verified on 92 weekly expiries: +₹1,94,136 after full costs, 64.1% win.",
+        adjustmentNote: "Only the put side can hurt you: if NIFTY falls toward the short put, roll the put down-and-out for a credit, or close the put and keep the call spread. The call side has no upside risk only when the credit covers the 500-pt spread width — check at entry. Take profit at 50% of max profit; manage at 21 DTE.",
+        adjustShort: "Put side only can hurt: roll the short put down-and-out for a credit if tested. Check credit covers the spread.",
+        dte45Net: 207499, dte45FullNet: 194136, dte45Win: 64.1, dte45Trades: 92, dte45DD: 455639,
+        maxProfit: 20916, maxLoss: 0, netCreditTarget: 20916,
+        legs: [
+          ["SELL","PE",-500,1],
+          ["SELL","CE",500,1],
+          ["BUY","CE",1000,1]
+        ]
+      },
+      {
+        name: "45-DTE Put Ratio 1:2",
+        group: "45-DTE Range",
+        pop: 37.6,
+        risk: 'Unlimited',
+        note: "45-DTE put ratio: buy 1 ATM put, sell 2 puts 1000 pts lower. A DIRECTIONAL trade, not range income — it wants NIFTY to drift down to the short strike and hold. Only 32.6% win, but the wins are big (best +₹53,416); below the short strike the second short put is naked. Verified on 92 weekly expiries: +₹32,017 after full costs. Size on the naked leg.",
+        adjustmentNote: "If NIFTY rallies, close early — the long put decays and the shorts stay far OTM; do not wait for expiry. If NIFTY gaps down through the short strike, the naked leg has no cap: close at 2× credit and never add to it. This is a trending/breakout trade, not a set-and-forget income trade.",
+        adjustShort: "Directional: close early on a rally. Gap down through the short strike → close at 2× credit, never add.",
+        dte45Net: 43670, dte45FullNet: 32017, dte45Win: 32.6, dte45Trades: 92, dte45DD: 325767,
+        maxProfit: 52136, maxLoss: 0, netCreditTarget: null,
+        legs: [
+          ["BUY","PE",0,1],
+          ["SELL","PE",-1000,2]
+        ]
+      },
+      ];
       const number = (value) => {
         const n = Number(value);
         return Number.isFinite(n) ? n : 0;
@@ -4657,7 +4760,7 @@
       }
 
       function loadTemplate(name) {
-        const tpl = templates.find((t) => t.name === name);
+        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined);
         if (!tpl) return;
         const anchor = getStrategyAnchor();
         const strikes = getStrikes();
@@ -6134,12 +6237,20 @@
         return { cls: 'dep-no', text: 'Deploy: No — IV ' + ivTxt + ' too high', title: 'IV percentile ' + ivTxt + ' — premium is too rich for this structure.' };
       }
 
+      // Sort rank for the "Trade Suggestion" sort: Yes first, then Unknown,
+      // then No, then no-data. Used by the strategy list and the card grid.
+      function deploySortRank(t, mkt) {
+        const s = deploySignal(t, mkt);
+        return s.cls === 'dep-yes' ? 0 : s.cls === 'dep-unk' ? 1 : s.cls === 'dep-no' ? 2 : 3;
+      }
+
       function renderStrategyList() {
         const sortBy = $('#stratSortBy')?.value || 'pop';
         const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
-        let list = templates.filter((t) => templateMatchesDir(t, state.activeFilter) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
-        list.sort((a, b) => {
+        const mkt = marketSnapshot();
+        const sortFn = (a, b) => {
           switch (sortBy) {
+            case 'deploy': return (deploySortRank(a, mkt) - deploySortRank(b, mkt)) || ((b.rollingNet ?? b.dte45FullNet ?? 0) - (a.rollingNet ?? a.dte45FullNet ?? 0));
             case 'name': return a.name.localeCompare(b.name);
             case 'credit': return (b.netCreditTarget || 0) - (a.netCreditTarget || 0);
             case 'maxProfit': return (b.maxProfit || 0) - (a.maxProfit || 0);
@@ -6153,27 +6264,42 @@
             case 'winRate': return (btMetrics(b.name)?.winRate || 0) - (btMetrics(a.name)?.winRate || 0);
             default: return 0;
           }
-        });
+        };
+        let list = templates.filter((t) => templateMatchesDir(t, state.activeFilter) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
+        list.sort(sortFn);
+        // 45-DTE bucket: its own section at the top of the list, same sort.
+        // All five are non-directional, so the bucket shows under All /
+        // Non-Directional and hides under Bullish / Bearish filters.
+        const showBucket = state.activeFilter === 'All' || state.activeFilter === 'Non-Directional';
+        const bucket = showBucket ? templates45.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
+        bucket.sort(sortFn);
         $('#strategyListCount').textContent = list.length;
         const active = state.activeTemplateName || '';
         const esc = (s) => String(s).replace(/'/g, "\\'");
-        const mkt = marketSnapshot();
-        $('#strategyListItems').innerHTML = list.map((t) => {
+        const rowHtml = (t, isBucket) => {
           const sel = active === t.name ? 'selected' : '';
           const sig = deploySignal(t, mkt);
           const m = btMetrics(t.name);
           const poor = hasPoorBacktest(t);
           const pop = m ? `${m.winRate}% WR (POP ${t.pop || 0}%)` : (t.pop ? `${t.pop}% POP${t.pop >= 90 ? ' ⭐' : ''}` : '—');
           const warn = poor ? `<span style="color:#cf3746; font-weight:800;" title="High theoretical POP but poor historical performance">⚠</span>` : '';
+          const dte45 = (isBucket && t.dte45FullNet != null)
+            ? `<div class="sl-dte45${t.dte45FullNet < 0 ? ' neg' : ''}">45-DTE after-tax: ${t.dte45FullNet >= 0 ? '+' : ''}${formatMoney(t.dte45FullNet)} · ${t.dte45Win}% win · ${t.dte45Trades} trades</div>` : '';
+          const adj = (isBucket && t.adjustShort) ? `<div class="sl-adj">⚙ ${t.adjustShort}</div>` : '';
           return `<div class="strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0"
             onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${esc(t.name)}');}">
-            <div class="sl-name"><span class="sl-name-text">${t.name} ${warn}</span><div class="sl-deploy ${sig.cls}" title="${sig.title}">${sig.text}</div></div>
+            <div class="sl-name"><span class="sl-name-text">${t.name} ${warn}</span><div class="sl-deploy ${sig.cls}" title="${sig.title}">${sig.text}</div>${dte45}${adj}</div>
             <div class="sl-mini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div>
             <div class="sl-pop">${pop}</div>
           </div>`;
-        }).join('');
-        if (!list.length) $('#strategyListItems').innerHTML = '<div class="strategy-list-empty">No strategies match.</div>';
+        };
+        const bucketHtml = bucket.length ? `<div class="strat-group-head"><span>45-DTE Range · ±1000 pts</span><span class="strat-group-count">${bucket.length}</span></div>
+          <div class="bucket-note">45 days to expiry · all legs within ±1000 pts of ATM · verified on 92 weekly expiries (after-tax totals) · Take profit 50% of max · close/roll at 21 DTE · hard stop at 2× credit</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing 45-DTE trade</summary><div style="margin-top:4px;">Roll the untested side in when a short strike's delta hits 25–30 (buy back the far spread, re-sell closer) for a net credit. Roll a tested side out only for a net credit — never a debit. Convert a tested condor into an iron fly at the new centre. Close the winning side and keep the tested spread. Close the whole trade at 2× the credit collected, or inside 14 DTE. Never adjust just to avoid booking a loss.</div></details>
+          ${bucket.map((t) => rowHtml(t, true)).join('')}
+          <div class="strat-group-head"><span>All strategies</span><span class="strat-group-count">${list.length}</span></div>` : '';
+        $('#strategyListItems').innerHTML = bucketHtml + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
       }
 
       // Opstra-style mini payoff diagram for a template card, derived from
@@ -6256,8 +6382,10 @@
         if (nameFilter) filtered = filtered.filter((t) => t.name.toLowerCase().includes(nameFilter));
 
         // Sort
+        const mktGrid = marketSnapshot();
         filtered.sort((a, b) => {
           switch (sortBy) {
+            case 'deploy': return (deploySortRank(a, mktGrid) - deploySortRank(b, mktGrid)) || ((b.rollingNet ?? b.dte45FullNet ?? 0) - (a.rollingNet ?? a.dte45FullNet ?? 0));
             case 'name': return a.name.localeCompare(b.name);
             case 'credit': return (b.netCreditTarget || 0) - (a.netCreditTarget || 0);
             case 'maxProfit': return (b.maxProfit || 0) - (a.maxProfit || 0);
@@ -9869,7 +9997,7 @@ function finishBacktest() {
       // strategies (not just the original curated subset).
       function getExtraTemplateStrategies(existing) {
         const have = new Set((existing || []).map((s) => s.name));
-        return templates
+        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [])
           .filter((t) => Array.isArray(t.legs) && t.legs.length && !have.has(t.name))
           .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group }));
       }
