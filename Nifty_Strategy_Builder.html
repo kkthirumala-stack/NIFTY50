@@ -6294,6 +6294,7 @@
 
       // Market dashboard strip: mirrors the live values already shown elsewhere
       // (spot, VIX, PCR, IV percentile, Max Pain) and adds the ±1σ expected range.
+      let dashVixFetchStarted = false;
       function renderDashboardStrip() {
         // Compute every value from state (chain rows / spot / expiry) — the
         // same sources updateMarketHeader() uses — instead of scraping other
@@ -6312,6 +6313,15 @@
         set('dashAtmIv', atmIv > 0 ? atmIv.toFixed(1) + '%' : '--');
         const vix = Number(state.chain?.records?.indiaVIX?.lastPrice) || parseFloat(txt('liveVIX')) || 0;
         set('dashVix', vix > 0 ? vix.toFixed(2) : '--');
+        if (vix <= 0 && !dashVixFetchStarted) {
+          // India VIX is not in the NSE snapshot payload — fetch it once
+          // from the server's Yahoo quote proxy and fill the strip.
+          dashVixFetchStarted = true;
+          fetch('/api/quote?symbol=%5EINDIAVIX').then((r) => r.json()).then((d) => {
+            const v = Number(d && d.price);
+            if (v > 0) set('dashVix', v.toFixed(2));
+          }).catch(() => {});
+        }
         const totalCallOi = rows.reduce((s, r) => s + (r.callOi || 0), 0);
         const totalPutOi = rows.reduce((s, r) => s + (r.putOi || 0), 0);
         set('dashPcr', totalCallOi > 0 ? (totalPutOi / totalCallOi).toFixed(2) : '--');
