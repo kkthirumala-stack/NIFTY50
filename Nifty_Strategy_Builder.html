@@ -6548,7 +6548,15 @@
           dashVixFetchStarted = true;
           fetch('/api/quote?symbol=%5EINDIAVIX').then((r) => r.json()).then((d) => {
             const v = Number(d && d.price);
-            if (v > 0) { dashVixValue = v; set('dashVix', v.toFixed(2)); }
+            if (v > 0) {
+              dashVixValue = v; set('dashVix', v.toFixed(2));
+              // The VIX arrives AFTER the chain load, which already rendered
+              // the strategy list and the exec summary with getLiveVix() ===
+              // null ("Unknown — no live VIX" / "Unknown (--)"). Refresh both
+              // now that a real VIX exists, or they stay stale while the
+              // strip alone shows 16.55. Runs once (dashVixFetchStarted).
+              renderStrategyList(); updateExecSummary();
+            }
           }).catch(() => {});
         }
         const totalCallOi = rows.reduce((s, r) => s + (r.callOi || 0), 0);
