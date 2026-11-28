@@ -4532,6 +4532,23 @@
         renderAll();
       }
 
+      // Snap a target strike to the nearest strike in the loaded chain —
+      // but NEVER collapse an out-of-range wing onto the edge strike. The
+      // live chain only spans 20850–28250, so the Workbench's far CE wings
+      // (+2700 → 28300, +3300 → 28900) both snapped to the chain max 28250:
+      // the BUY and SELL then shared one strike, cancelled exactly, and the
+      // 45-DTE simulator lost ₹5,514 of real payoff (the 25300 long call's
+      // ITM value at expiry) — its total read -64,741 instead of the true
+      // -59,227. Out-of-range targets keep their exact 50-rounded strike;
+      // createLeg() already falls back to a Black-Scholes model price when
+      // no live quote exists for that strike.
+      function snapToChainStrike(target, strikes) {
+        if (!strikes || !strikes.length) return Math.round(target / 50) * 50;
+        const lo = Math.min(...strikes), hi = Math.max(...strikes);
+        if (target < lo || target > hi) return Math.round(target / 50) * 50;
+        return strikes.reduce((c, x) => Math.abs(x - target) < Math.abs(c - target) ? x : c, strikes[0]);
+      }
+
       function loadTemplate(name) {
         const tpl = templates.find((t) => t.name === name);
         if (!tpl) return;
@@ -4571,7 +4588,7 @@
             const offset = legData[2];
             const qty = legData[3];
             const target = maxPain + offset;
-            const strike = strikes.reduce((c, s) => Math.abs(s - target) < Math.abs(c - target) ? s : c, strikes[0]);
+            const strike = snapToChainStrike(target, strikes);
             return createLeg(action, type, strike, qty);
           });
           toast(`MAX PAIN Pin Strategy: Strangle around ${maxPain} (±200)`);
@@ -4640,7 +4657,7 @@
             const offset = legData[2];
             const qty = legData[3];
             const target = anchor + offset;
-            const strike = strikes.reduce((c, s) => Math.abs(s - target) < Math.abs(c - target) ? s : c, strikes[0]);
+            const strike = snapToChainStrike(target, strikes);
             return createLeg(action, type, strike, qty);
           });
           toast(`${name} loaded. Enter when VIX < 15.`);
@@ -4655,7 +4672,7 @@
             const offset = legData[2];
             const qty = legData[3];
             const target = anchor + offset;
-            const strike = strikes.reduce((c, s) => Math.abs(s - target) < Math.abs(c - target) ? s : c, strikes[0]);
+            const strike = snapToChainStrike(target, strikes);
             return createLeg(action, type, strike, qty);
           });
           // Store crown strategy state for adjustment tracking
@@ -4678,7 +4695,7 @@
             const offset = legData[2];
             const qty = legData[3];
             const target = anchor + offset;
-            const strike = strikes.reduce((c, s) => Math.abs(s - target) < Math.abs(c - target) ? s : c, strikes[0]);
+            const strike = snapToChainStrike(target, strikes);
             return createLeg(action, type, strike, qty);
           });
           // Store long range strategy state
@@ -4701,7 +4718,7 @@
             const offset = legData[2];
             const qty = legData[3];
             const target = anchor + offset;
-            const strike = strikes.reduce((c, s) => Math.abs(s - target) < Math.abs(c - target) ? s : c, strikes[0]);
+            const strike = snapToChainStrike(target, strikes);
             return createLeg(action, type, strike, qty);
           });
           // Store triple nested state for batch execution UI
@@ -4726,7 +4743,7 @@
             const qty = legData[3];
             const entryPrice = legData[4] || null;
             const target = anchor + offset;
-            const strike = strikes.reduce((c, s) => Math.abs(s - target) < Math.abs(c - target) ? s : c, strikes[0]);
+            const strike = snapToChainStrike(target, strikes);
             const leg = createLeg(action, type, strike, qty);
             if (entryPrice !== null) {
               leg.entryPrice = entryPrice;
@@ -4763,7 +4780,7 @@
             const offset = legData[2];
             const qty = legData[3];
             const target = anchor + offset;
-            const strike = strikes.reduce((c, s) => Math.abs(s - target) < Math.abs(c - target) ? s : c, strikes[0]);
+            const strike = snapToChainStrike(target, strikes);
             return createLeg(action, type, strike, qty);
           });
           toast('Asymmetric BWB loaded. Skip strike = zero risk one side.');
@@ -4798,7 +4815,7 @@
           const qty = legData[3];
           const entryPrice = legData[4] || null;
           const target = anchor + offset;
-          const strike = strikes.reduce((c, s) => Math.abs(s - target) < Math.abs(c - target) ? s : c, strikes[0]);
+          const strike = snapToChainStrike(target, strikes);
           const leg = createLeg(action, type, strike, qty);
           if (entryPrice !== null) {
             leg.entryPrice = entryPrice;
@@ -6947,7 +6964,7 @@
         const strikes = getStrikes();
         tpl.adjustmentLegs.forEach(([action, type, offset, qty]) => {
           const target = anchor + offset;
-          const strike = strikes.reduce((c, s) => Math.abs(s - target) < Math.abs(c - target) ? s : c, strikes[0]);
+          const strike = snapToChainStrike(target, strikes);
           state.legs.push(createLeg(action, type, strike, qty));
         });
         toast('Applied adjustment legs to current strategy.');
@@ -7131,7 +7148,7 @@ function loadPaperTrades() {
         // Load into state - convert offsets to absolute strikes
         state.legs = builderLegs.map((leg, i) => {
           const target = anchor + leg[2];
-          const strike = strikes.reduce((c, s) => Math.abs(s - target) < Math.abs(c - target) ? s : c, strikes[0]);
+          const strike = snapToChainStrike(target, strikes);
           return {
             action: leg[0],
             type: leg[1],
@@ -14544,11 +14561,34 @@ window.renderTradeLedger = function() {
       vol: (strategy.iv || 14.5) / 100,
       lotSize: strategy.lotSize || PayoffMath.getLotSize(),
       slippage: 0.5,
+      // Replay the real historical path when the dataset is loaded (same
+      // rule as the Back-Dated simulator); without a CSV this stays a GBM
+      // simulation, as before.
+      series: window.historicalCsv?.observations,
       quotes: window.historicalCsv?.optionQuotes,
       repriceEntry: true,
       sample: randGaussian
     };
     
+    // Date guard: refuse windows the dataset cannot support honestly.
+    // (The expiry here comes from the builder's expiry dropdown, which can
+    // point past the last observed close — a 2026-12-01 run used to price
+    // 30 Nov / 1 Dec on flat carried-forward marks.)
+    const obsGuard = window.historicalCsv?.observations;
+    if (obsGuard && obsGuard.length) {
+      const lastObsIso = obsGuard[obsGuard.length - 1].iso;
+      const entryObs = BacktestCore.spotOnOrBefore(obsGuard, startStr);
+      const entryAgeDays = entryObs ? (Date.parse(startStr) - Date.parse(entryObs.iso)) / 86400000 : Infinity;
+      let guardReason = null;
+      if (!entryObs || entryAgeDays > 4) guardReason = `No historical observation within 4 days of the start date ${startStr}. Pick an earlier expiry.`;
+      else if (endStr > lastObsIso) guardReason = `Expiry ${endStr} is past the last observed close ${lastObsIso}. Pick an earlier expiry.`;
+      if (guardReason) {
+        if (typeof toast === 'function') toast(guardReason);
+        else alert(guardReason);
+        return;
+      }
+    }
+
     try {
       const result = BacktestCore.scenario(config);
       const rows = result.rows || [];
