@@ -245,7 +245,9 @@ test('generateWeeklyExpiries returns every weekly Tuesday, including 1st-of-mont
   assert.ok(list.every((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 2), 'all Tuesdays');
   assert.ok(list.includes('2025-04-01'), 'Apr 1 2025 (Tuesday 1st) must not be skipped');
   assert.ok(list.includes('2025-07-01'), 'Jul 1 2025 (Tuesday 1st) must not be skipped');
-  assert.deepEqual(list, hist.expiries.filter((e) => e >= '2025-01-08'), 'matches the CSV weekly expiries');
+  // The CSV is a living file now (daily cron appends observed closes), so it may
+  // hold expiries past this function's end date — compare only inside the range.
+  assert.deepEqual(list, hist.expiries.filter((e) => e >= '2025-01-08' && e <= '2026-11-17'), 'matches the CSV weekly expiries');
   assert.deepEqual(generateWeeklyExpiries('2025-03-03', '2025-03-03'), []);
   assert.deepEqual(generateWeeklyExpiries('not-a-date', '2025-03-03'), []);
 });

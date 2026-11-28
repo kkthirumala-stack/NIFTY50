@@ -406,7 +406,11 @@
     .strategy-list-row:hover { background: var(--panel-alt); }
     .strategy-list-row:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
     .strategy-list-row.selected { background: var(--teal-soft); border-left-color: var(--teal); font-weight: 700; }
-    .strategy-list-row .sl-name { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+    .strategy-list-row .sl-name { white-space: normal; overflow-wrap: anywhere; min-width: 0; flex: 1; }
+    /* Mini payoff diagram at the right of each visible list row (the card grid
+       below is display:none, so diagrams must live here to be seen). */
+    .strategy-list-row .sl-mini { flex: 0 0 76px; margin-left: 8px; }
+    .strategy-list-row .sl-mini svg { display: block; width: 76px; height: 30px; }
     .payoff-empty { padding: 20px; color: var(--muted); background: var(--panel-alt); }
     /* The left rail is intentionally name-only; payoff detail belongs in the analysis panel. */
     .strategy-list-row .sl-pop { display: none; }
@@ -1173,7 +1177,7 @@
             <span style="color:var(--muted);">Name filter:</span>
             <input id="stratNameFilter" type="text" placeholder="Filter by strategy name..." style="padding:3px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:170px;">
           </label>
-          <span id="stratSortHint" style="color:var(--muted); margin-left:auto;">Click strategy card to load</span>
+          <span id="stratSortHint" style="color:var(--muted); margin-left:auto;">Click a strategy to load</span>
         </div>
         <div class="template-scroll">
           <div class="template-grid" id="templateGrid"></div>
@@ -5851,7 +5855,7 @@
           <div class="stat"><span class="k">PCR (OI)</span><span class="v">${pcr}</span></div>
           <div class="stat violet"><span class="k">ATM IV</span><span class="v">${atmIv}%</span></div>
           <div class="stat amber"><span class="k">Time to expiry (now)</span><span class="v">${dte}</span></div>
-          <div class="stat"><span class="k">Lot Size</span><span class="v">${$('#lotSize').value}</span></div>
+          <div class="stat"><span class="k">Lot Size</span><span class="v">${$('#lotSize').value || 65}</span></div>
         `;
       }
 
@@ -5958,6 +5962,7 @@
             onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${esc(t.name)}');}">
             <div class="sl-name">${t.name} ${warn}</div>
+            <div class="sl-mini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div>
             <div class="sl-pop">${pop}</div>
           </div>`;
         }).join('');
@@ -10141,12 +10146,16 @@ function finishBacktest() {
          const spot = getSpot() || 0;
          const maxPain = getMaxPain() || spot;
          const volState = vix > 25 ? 'Extreme' : vix > 18 ? 'High' : vix > 13 ? 'Moderate' : 'Low';
-         // Recommend strategy based on regime
-         let rec = 'Iron Condor', conf = 60, rationale = 'Neutral regime - balanced non-directional strategy.';
-         if (regime === 'CRASH' || regime === 'HIGH_VOL') { rec = 'Short Straddle / Strangle'; conf = 75; rationale = 'High volatility - premium selling benefits from IV crush.'; }
-         else if (regime === 'TRENDING_UP') { rec = 'Bull Call Spread'; conf = 70; rationale = 'Uptrend - directional bullish with defined risk.'; }
-         else if (regime === 'TRENDING_DOWN') { rec = 'Bear Put Spread'; conf = 70; rationale = 'Downtrend - directional bearish with defined risk.'; }
-         else if (regime === 'BREAKOUT') { rec = 'Long Straddle'; conf = 65; rationale = 'Breakout likely - long volatility captures large move.'; }
+         // Recommend strategy based on regime. Names must be real templates in the
+         // library (verified 96-week / 45-DTE backtests) — the old names (Iron
+         // Condor, Bull Call Spread, Bear Put Spread, Long Straddle) do not exist
+         // as templates. The library holds no directional template, so every
+         // trending/breakout regime points at the only verified trend winner.
+         let rec = 'Triple-Nested Iron Condor (12-Leg)', conf = 60, rationale = 'Neutral regime \u2014 defined-risk range structure, smallest max loss in the library.';
+         if (regime === 'CRASH' || regime === 'HIGH_VOL') { rec = 'NIFTY Weekly ATM Short Straddle 9:20'; conf = 75; rationale = 'High volatility \u2014 premium selling benefits from IV crush.'; }
+         else if (regime === 'TRENDING_UP') { rec = 'Optimized Symmetric 12-Leg (REVERSE - Ratio Wings 1:2)'; conf = 70; rationale = 'Uptrend \u2014 the only template that profited in the verified +12% rally window; breakout hedge, deploy only on a breakout.'; }
+         else if (regime === 'TRENDING_DOWN') { rec = 'Optimized Symmetric 12-Leg (REVERSE - Ratio Wings 1:2)'; conf = 70; rationale = 'Downtrend \u2014 long-gamma breakout hedge; the library holds no directional bearish template, and this is the only one that profited in a verified trending window.'; }
+         else if (regime === 'BREAKOUT') { rec = 'Optimized Symmetric 12-Leg (REVERSE - Ratio Wings 1:2)'; conf = 65; rationale = 'Breakout likely \u2014 long-gamma structure captures a large move either way.'; }
          // Alerts
          const alerts = [];
          if (vix > 25) alerts.push('High VIX');
@@ -10157,8 +10166,14 @@ function finishBacktest() {
          set('execRegime', regime);
          set('execVol', volState + ' (' + vix.toFixed(1) + ')');
          set('execStrategy', rec);
+         const execEl = document.getElementById('execStrategy');
+         if (execEl) { execEl.style.cursor = 'pointer'; execEl.title = 'Click to load this strategy'; execEl.onclick = () => loadTemplate(rec); }
          set('execConf', conf + '%');
-         set('execRange', Math.round(maxPain - 200) + ' - ' + Math.round(maxPain + 200));
+         // Same 1-sigma expected move as the dashboard strip (spot x ATM IV x sqrt(T)),
+         // so both panels always agree; maxPain +/- 200 was a different, arbitrary band.
+         const execYrs = timeToExpiryYears();
+         const execMove = (spot > 0 && execYrs > 0) ? spot * atmIvDecimal() * Math.sqrt(execYrs) : null;
+         set('execRange', execMove !== null ? format(Math.round(spot - execMove)) + ' \u2013 ' + format(Math.round(spot + execMove)) : '--');
          set('execAlerts', alerts.join(', '));
          const r = document.getElementById('execRationale');
          if (r) r.textContent = rationale;
