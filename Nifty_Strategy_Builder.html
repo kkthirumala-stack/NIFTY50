@@ -6317,7 +6317,6 @@
       }
 
       function renderAll() {
-        renderDashboardStrip();
         renderLegs();
         renderMetrics();
         drawCombinedChart($('#payoffChart'));
@@ -6331,6 +6330,10 @@
         updateOIAnalytics();
         renderAIBots();
         updateExportButtons();
+        // Refresh the dashboard strip LAST: it reads values (ATM IV, VIX, PCR,
+        // IV percentile) written by the renders above. Reading first left it
+        // showing '--' until some later re-render happened to run.
+        renderDashboardStrip();
       }
 
       function toggleSkeletons(visible) {
@@ -11620,6 +11623,7 @@ function finishBacktest() {
               if (vix?.price) $('#liveVIX').textContent = Number(vix.price).toFixed(2);
               $('#livePCR').textContent = 'N/A (no OI)';
               $('#liveMaxPain').textContent = 'N/A (no OI)';
+              renderDashboardStrip();
               
               // Poll for updates
               liveNseInterval = setInterval(async () => {
@@ -11632,6 +11636,7 @@ function finishBacktest() {
                     $('#liveVIX').textContent = Number(fresh['^INDIAVIX'].price).toFixed(2);
                   }
                   $('#liveNseStatus').textContent = `Updated: ${new Date().toLocaleTimeString()} | Spot: ${fresh['^NSEI']?.price} | VIX: ${fresh['^INDIAVIX']?.price}`;
+                  renderDashboardStrip();
                 }
               }, interval);
             } else {
@@ -11918,6 +11923,7 @@ function finishBacktest() {
         $('#livePCR').textContent = pcr.toFixed(2);
         $('#liveMaxPain').textContent = maxPainStrike.toLocaleString('en-IN');
         $('#liveLatency').textContent = `${latency}ms`;
+        renderDashboardStrip();
       }
 
       function disconnectLiveNSE() {
@@ -13099,6 +13105,7 @@ function finishBacktest() {
           const surfaceData = buildSurfaceData();
           if (surfaceData) renderSurfaceChart(surfaceData);
           updateFuturesData();
+          renderDashboardStrip();
         }, 500);
       };
 
