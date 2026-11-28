@@ -198,3 +198,40 @@ test('rollingTrades backtests any template over all weekly expiries', () => {
   assert.ok(Number.isFinite(result.totalNet) && Number.isFinite(result.maxDrawdown));
   assert.deepEqual(rollingTrades(hist, []), { trades: [], wins: 0, winRate: 0, totalNet: 0, avgNet: 0, best: 0, worst: 0, maxDrawdown: 0 });
 });
+
+test('scenario labels backfilled and carried-forward marks honestly', () => {
+  const fs = require('node:fs');
+  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
+  const legs = [{ action: 'SELL', type: 'CE', strike: 23600, qty: 1 }, { action: 'SELL', type: 'PE', strike: 23600, qty: 1 }];
+  // Start before the series: every mark is backfilled from the first observation.
+  const early = scenario({ legs, start: '2025-01-01', end: '2025-01-07', startSpot: 24000, vol: 0.15, lotSize: 65, slippage: 0.5, series: hist.observations });
+  assert.ok(early.rows.length > 0);
+  assert.ok(early.rows.every((row) => row.spotSource === 'backfilled'), `sources: ${[...new Set(early.rows.map((r) => r.spotSource))].join(',')}`);
+  // Start after the series: marks carry the last observation forward.
+  const late = scenario({ legs, start: '2026-12-01', end: '2026-12-08', startSpot: 25400, vol: 0.15, lotSize: 65, slippage: 0.5, series: hist.observations });
+  assert.ok(late.rows.length > 0);
+  assert.ok(late.rows.every((row) => row.spotSource === 'carried-forward'), `sources: ${[...new Set(late.rows.map((r) => r.spotSource))].join(',')}`);
+  // Inside the series, exact observation dates are labelled observed.
+  const mid = scenario({ legs, start: '2026-10-19', end: '2026-10-20', startSpot: 22665, vol: 0.135, lotSize: 65, slippage: 0.5, series: hist.observations });
+  assert.ok(mid.rows.every((row) => row.spotSource === 'observed'), `sources: ${[...new Set(mid.rows.map((r) => r.spotSource))].join(',')}`);
+});
+
+test('historicalTrades and rollingTrades agree to the rupee on identical legs', () => {
+  const fs = require('node:fs');
+  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
+  const cases = [
+    ['short_straddle', [['SELL', 'CE', 0, 1], ['SELL', 'PE', 0, 1]]],
+    ['bull_call_spread', [['BUY', 'CE', 0, 1], ['SELL', 'CE', 200, 1]]],
+    ['iron_condor', [['SELL', 'CE', 400, 1], ['BUY', 'CE', 800, 1], ['SELL', 'PE', -400, 1], ['BUY', 'PE', -800, 1]]],
+    ['short_put', [['SELL', 'PE', 0, 1]]]
+  ];
+  for (const [strategy, legs] of cases) {
+    const a = historicalTrades(hist, { strategy });
+    const b = rollingTrades(hist, legs);
+    assert.equal(a.length, b.trades.length, `${strategy} trade count`);
+    a.forEach((trade, i) => {
+      assert.ok(Math.abs(trade.netPnl - b.trades[i].netPnl) < 0.01, `${strategy} trade ${i}: ${trade.netPnl} vs ${b.trades[i].netPnl}`);
+    });
+    assert.ok(Math.abs(a.reduce((t, x) => t + x.netPnl, 0) - b.totalNet) < 0.01, `${strategy} total`);
+  }
+});

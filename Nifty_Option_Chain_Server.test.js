@@ -211,6 +211,20 @@ test('serves the backtest simulator route in separate window', async (t) => {
   assert.match(await response.text(), /OPTIONS SIMULATOR &amp; BACKTESTER/);
 });
 
+test('serves the daily historical CSV the back-dated simulator replays', async (t) => {
+  const port = await getAvailablePort();
+  const { child, baseUrl } = await startServer({ port });
+  t.after(() => child.kill());
+
+  const response = await fetch(`${baseUrl}/chain-data-daily.csv`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /text\/csv/);
+  const text = await response.text();
+  assert.match(text, /^date,expiry,spot,ce_iv,pe_iv,source/m);
+  assert.ok(text.includes('2025-01-08'), 'daily series starts 2025-01-08');
+  assert.ok(text.includes('2026-11-17'), 'daily series ends 2026-11-17');
+});
+
 test('serves only browser runtime assets and does not offer a URL proxy', async (t) => {
   const port = await getAvailablePort();
   const { child, baseUrl } = await startServer({ port });

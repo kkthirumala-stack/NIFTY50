@@ -6,6 +6,8 @@ const assert = require('node:assert/strict');
 const {
   normalCdf,
   optionModelPrice,
+  optionGreeks,
+  portfolioGreeks,
   payoffAt,
   computeBreakevens,
   estimatePop,
@@ -265,4 +267,31 @@ test('validateStrategy still flags a truly naked short straddle', () => {
   const result = validateStrategy(legs, 25600);
   assert.equal(result.valid, false);
   assert.ok(result.errors.some(e => e.includes('Naked Call')));
+});
+
+test('optionModelPrice matches Black-Scholes at a NIFTY ATM point (guards the old erf(x) drift)', () => {
+  // S=25600, K=25600, 7 DTE, IV 15%, r 6.5%: independent Python Black-Scholes
+  // gives CE 228.34 / PE 196.45. The pre-fix local helper priced CE at 257.
+  const ce = optionModelPrice('CE', 25600, 25600, 7 / 365, 0.15, 0.065);
+  const pe = optionModelPrice('PE', 25600, 25600, 7 / 365, 0.15, 0.065);
+  assert.ok(Math.abs(ce - 228.34) < 0.5, `ATM CE ${ce}`);
+  assert.ok(Math.abs(pe - 196.45) < 0.5, `ATM PE ${pe}`);
+  // Put-call parity: CE - PE = S - K * exp(-rT)
+  assert.ok(Math.abs((ce - pe) - (25600 - 25600 * Math.exp(-0.065 * 7 / 365))) < 0.01, 'parity');
+});
+
+test('optionGreeks theta is negative for long options (the Greeks tab used to overstate it)', () => {
+  // ATM 7-DTE, IV 15%: correct theta is about -17.5/day (CE) and -12.9/day (PE).
+  // The old inline Greeks-tab formula used N(d1) where the PDF belongs and the
+  // same formula for CE and PE, showing about -22.4 for the CE.
+  const ce = optionGreeks('CE', 25600, 25600, 7 / 365, 0.15, 0.065);
+  const pe = optionGreeks('PE', 25600, 25600, 7 / 365, 0.15, 0.065);
+  assert.ok(Math.abs(ce.theta - (-17.48)) < 0.5, `CE theta ${ce.theta}`);
+  assert.ok(Math.abs(pe.theta - (-12.93)) < 0.5, `PE theta ${pe.theta}`);
+  assert.ok(ce.delta > 0.5 && ce.delta < 0.55, `CE delta ${ce.delta}`);
+  assert.ok(pe.delta < -0.45 && pe.delta > -0.5, `PE delta ${pe.delta}`);
+  // A short call earns theta: portfolio theta must flip positive for the seller.
+  const shortCe = portfolioGreeks([{ action: 'SELL', type: 'CE', strike: 25600, qty: 1 }], 25600, 7 / 365, 0.15, 0.065, 65);
+  assert.ok(shortCe.theta > 0, `short CE theta ${shortCe.theta}`);
+  assert.ok(shortCe.delta < 0, `short CE delta ${shortCe.delta}`);
 });

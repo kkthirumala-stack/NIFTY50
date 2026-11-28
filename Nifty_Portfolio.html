@@ -298,8 +298,13 @@
         .filter((row) => row.expiryDate === state.expiry && Number.isFinite(Number(row.strikePrice)))
         .map((row) => Number(row.strikePrice)))).sort((a, b) => a - b);
       const quoteFor = (position) => {
+        // The loaded chain only covers the shared expiry. A leg imported with
+        // a different expiry has no live quote here; return null ('--') rather
+        // than valuing it at the wrong expiry's LTP.
+        const expiry = position.expiry || state.expiry;
+        if (expiry !== state.expiry) return null;
         const row = (state.chain?.records?.data || []).find((item) =>
-          item.expiryDate === state.expiry && Number(item.strikePrice) === Number(position.strike));
+          item.expiryDate === expiry && Number(item.strikePrice) === Number(position.strike));
         const value = Number(row?.[position.type]?.lastPrice);
         return Number.isFinite(value) && value > 0 ? value : null;
       };
@@ -320,6 +325,7 @@
       const newPosition = (side, type, strike, lots = 1, entryPrice = null) => ({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         side, type, strike: Number(strike), lots: Number(lots), entryPrice,
+        expiry: state.expiry || '',
         portfolio: state.activeTab || 'REAL'
       });
       const escapeHtml = (value) => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -333,19 +339,27 @@
         return (intrinsic - Number(position.entryPrice)) * direction * units(position);
       }
 
+      // Tab-scoped position list: the risk summary, payoff chart and scenario
+      // must reflect the active REAL/PAPER/CUSTOM tab, like the table does.
+      function visibleList() {
+        return visiblePositions().map(({ position }) => position);
+      }
+
       function portfolioPnlAt(expirySpot) {
-        if (!state.positions.length || state.positions.some((position) => !validEntry(position)) || !lotSize()) return null;
-        return state.positions.reduce((total, position) => total + legPnlAt(position, expirySpot), 0);
+        const list = visibleList();
+        if (!list.length || list.some((position) => !validEntry(position)) || !lotSize()) return null;
+        return list.reduce((total, position) => total + legPnlAt(position, expirySpot), 0);
       }
 
       function portfolioStats() {
-        if (!state.positions.length || state.positions.some((position) => !validEntry(position)) || !lotSize()) {
+        const list = visibleList();
+        if (!list.length || list.some((position) => !validEntry(position)) || !lotSize()) {
           return { maxProfit: null, maxLoss: null, breakevens: [] };
         }
-        const points = Array.from(new Set([0, ...state.positions.map((position) => Number(position.strike))]))
+        const points = Array.from(new Set([0, ...list.map((position) => Number(position.strike))]))
           .filter((value) => value >= 0).sort((a, b) => a - b);
         const outcomes = points.map((value) => ({ spot: value, pnl: portfolioPnlAt(value) }));
-        const callSlope = state.positions.reduce((total, position) => position.type === 'CE'
+        const callSlope = list.reduce((total, position) => position.type === 'CE'
           ? total + (position.side === 'BUY' ? 1 : -1) * units(position)
           : total, 0);
         let min = Math.min(...outcomes.map((item) => item.pnl));
@@ -426,12 +440,13 @@
       }
 
       function renderSummary() {
-        const premium = state.positions.length && state.positions.every(validEntry) && lotSize()
-          ? state.positions.reduce((total, position) => total
+        const list = visibleList();
+        const premium = list.length && list.every(validEntry) && lotSize()
+          ? list.reduce((total, position) => total
             + Number(position.entryPrice) * units(position) * (position.side === 'SELL' ? 1 : -1), 0)
           : null;
-        const livePnl = state.positions.length && state.positions.every((position) => quoteFor(position) !== null && validEntry(position)) && lotSize()
-          ? state.positions.reduce((total, position) => total
+        const livePnl = list.length && list.every((position) => quoteFor(position) !== null && validEntry(position)) && lotSize()
+          ? list.reduce((total, position) => total
             + (quoteFor(position) - Number(position.entryPrice)) * (position.side === 'BUY' ? 1 : -1) * units(position), 0)
           : null;
         const stats = portfolioStats();
@@ -446,7 +461,7 @@
           metric('Max expiry profit', maxProfit, 'positive'),
           metric('Max expiry loss', maxLoss, 'negative'),
           metric('Expiry breakeven(s)', breakevens),
-          metric('Open positions', String(state.positions.length))
+          metric('Open positions', String(visibleList().length))
         ].join('');
         $('#payoffExpiry').textContent = state.expiry || 'Shared expiry';
       }
@@ -520,7 +535,8 @@
           item.legs.forEach((leg) => {
             if (!['BUY', 'SELL'].includes(leg.action) || !['CE', 'PE'].includes(leg.type)) return;
             const position = newPosition(leg.action, leg.type, Number(leg.strike), Number(leg.qty || 1),
-              Number.isFinite(Number(leg.entryPrice)) ? Number(leg.entryPrice) : null);
+              Number(leg.entryPrice) > 0 ? Number(leg.entryPrice) : null);
+            if (typeof item.expiry === 'string' && item.expiry) position.expiry = item.expiry;
             position.portfolio = 'PAPER';
             position.origin = item.name || 'Strategy Builder';
             state.positions.push(position);
@@ -535,22 +551,26 @@
         const position = state.positions[index];
         if (!position) return;
         const ltp = quoteFor(position);
+        // No live price (NSE down, or the leg's expiry differs from the shared
+        // expiry): record no realized P&L instead of a fabricated ₹0.
         const realized = ltp !== null && validEntry(position) && lotSize()
           ? (ltp - Number(position.entryPrice)) * (position.side === 'BUY' ? 1 : -1) * units(position)
-          : 0;
+          : null;
         const today = new Date().toISOString().slice(0, 10);
         closedTrades.push({
           name: `${position.side} ${position.lots} ${position.type} ${position.strike}`,
           source: 'manual', portfolio: position.portfolio || 'REAL', status: 'closed',
-          startDate: '', expiry: state.expiry,
+          startDate: '', expiry: position.expiry || state.expiry,
           legs: `${position.side} ${position.lots} ${position.type} ${position.strike}`,
-          finalNetPnl: Math.round(realized * 100) / 100, maxDrawdown: null, bestDay: null, worstDay: null,
+          finalNetPnl: realized === null ? null : Math.round(realized * 100) / 100, maxDrawdown: null, bestDay: null, worstDay: null,
           exitDate: today, createdAt: new Date().toISOString()
         });
         if (!writeClosedTrades(closedTrades)) { closedTrades.pop(); return; }
         state.positions.splice(index, 1);
         renderAll();
-        toast(`Closed position \u2014 realized P&L ${realized >= 0 ? '+' : ''}\u20b9${Math.round(realized).toLocaleString('en-IN')}.`);
+        toast(realized === null
+          ? 'Closed position \u2014 live price unavailable, so no realized P&L was recorded.'
+          : `Closed position \u2014 realized P&L ${realized >= 0 ? '+' : ''}\u20b9${Math.round(realized).toLocaleString('en-IN')}.`);
       }
 
       function drawChart() {
@@ -565,7 +585,8 @@
         const width = rect.width;
         const height = rect.height;
         ctx.clearRect(0, 0, width, height);
-        if (!state.positions.length || state.positions.some((position) => !validEntry(position)) || !lotSize()) {
+        const chartList = visibleList();
+        if (!chartList.length || chartList.some((position) => !validEntry(position)) || !lotSize()) {
           ctx.fillStyle = '#8c98a9';
           ctx.font = '12px Segoe UI, sans-serif';
           ctx.textAlign = 'center';
@@ -573,7 +594,7 @@
           return;
         }
         const anchor = spot() || anchorStrike();
-        const allStrikes = state.positions.map((position) => Number(position.strike));
+        const allStrikes = chartList.map((position) => Number(position.strike));
         const minX = Math.max(0, Math.min(anchor - 1000, ...allStrikes) - 200);
         const maxX = Math.max(anchor + 1000, ...allStrikes) + 200;
         const points = Array.from({ length: 121 }, (_, index) => {
@@ -780,8 +801,9 @@
           savedAt: new Date().toISOString(),
           expiry: state.expiry,
           lotSize: lotSize() || 65,
-          positions: state.positions.map(({ id, side, type, strike, lots, entryPrice, portfolio }) => ({
+          positions: state.positions.map(({ id, side, type, strike, lots, entryPrice, portfolio, expiry }) => ({
             id, side, type, strike: Number(strike), lots: Number(lots), entryPrice: validEntry({ entryPrice }) ? Number(entryPrice) : null,
+            expiry: typeof expiry === 'string' ? expiry : '',
             portfolio: validTabs.includes(portfolio) ? portfolio : 'REAL'
           }))
         };
@@ -807,6 +829,7 @@
           .map((position) => {
             const restored = newPosition(position.side, position.type, Number(position.strike),
               Number(position.lots), position.entryPrice === null ? null : Number(position.entryPrice));
+            restored.expiry = typeof position.expiry === 'string' ? position.expiry : '';
             restored.portfolio = validTabs.includes(position.portfolio) ? position.portfolio : 'REAL';
             return restored;
           });

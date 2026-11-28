@@ -4310,6 +4310,10 @@
         el.hidden = false;
         setTimeout(() => { el.hidden = true; }, 3200);
       }
+      // Expose to the other script blocks (Day-by-Day engine checks
+      // `typeof toast === 'function'`); without this every simulator message
+      // fell back to a browser alert().
+      window.toast = toast;
 
       // NSE equity derivatives expire at 15:30 IST, which is 10:00 UTC. The expiry
       // instant is pinned to UTC so DTE is identical on any machine timezone.
@@ -5279,13 +5283,15 @@
           const mult = (leg.action === 'BUY' ? 1 : -1) * units(leg);
           const vol = Math.max(0.01, impliedVolatilityFor(leg, years));
           const rate = PayoffMath.CONFIG.RISK_FREE_RATE;
-          const sigmaTime = vol * Math.sqrt(years);
-          const d1 = (Math.log(spot / strike) + (rate + vol * vol / 2) * years) / sigmaTime;
-
-          const deltaOne = leg.type === 'CE' ? normalCdf(d1) : normalCdf(d1) - 1;
-          const gammaOne = Math.exp(-0.5 * d1 * d1) / (Math.sqrt(2 * Math.PI) * spot * vol * Math.sqrt(years));
-          const thetaOne = -(spot * normalCdf(d1) * vol / (2 * Math.sqrt(years)) + rate * strike * Math.exp(-rate * years) * normalCdf(d1 - sigmaTime)) / 365;
-          const vegaOne = spot * Math.sqrt(years) * Math.exp(-0.5 * d1 * d1) / Math.sqrt(2 * Math.PI) / 100;
+          // Use the shared Black-Scholes Greeks (payoff-math.js, unit-tested).
+          // The old inline theta used N(d1) where the PDF belongs and the same
+          // formula for CE and PE, overstating ATM theta by ~28% (CE -22.4 vs
+          // the correct -17.5 per day) and mis-signing the PE term.
+          const shared = PayoffMath.optionGreeks(leg.type, spot, strike, years, vol, rate);
+          const deltaOne = shared.delta;
+          const gammaOne = shared.gamma;
+          const thetaOne = shared.theta;
+          const vegaOne = shared.vega;
 
           const legDelta = deltaOne * mult;
           const legGamma = gammaOne * mult;
@@ -13494,7 +13500,10 @@ window.renderTradeLedger = function() {
   (async function loadDefaultHistoryData() {
     try {
       if (!window.historicalCsv) {
-        const resp = await fetch('chain-data.csv');
+        // Prefer the daily series (485 observations) so the Day-by-Day
+        // simulator replays real daily closes; fall back to the weekly file.
+        let resp = await fetch('chain-data-daily.csv');
+        if (!resp.ok) resp = await fetch('chain-data.csv');
         if (resp.ok) {
           const text = await resp.text();
           window.historicalCsv = BacktestCore.parseCsv(text);
@@ -13585,16 +13594,16 @@ window.renderTradeLedger = function() {
     if (isNaN(start.getTime()) || isNaN(end.getTime()) || start >= end) return out;
     const today = new Date();
     const hardEnd = end < today ? end : today;
-    let d = new Date(start.getFullYear(), start.getMonth(), 1);
+    let d = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
     while (d <= hardEnd) {
-      const dow = d.getDay();
+      const dow = d.getUTCDay();
       const target = d < new Date('2024-11-01') ? 4 : 2;
       let daysUntil = (target - dow + 7) % 7;
       if (daysUntil === 0) daysUntil = 7;
       const expiry = new Date(d);
-      expiry.setDate(expiry.getDate() + daysUntil);
+      expiry.setUTCDate(expiry.getUTCDate() + daysUntil);
       if (expiry >= start && expiry <= hardEnd) out.push(expiry.toISOString().slice(0, 10));
-      d.setMonth(d.getMonth() + 1);
+      d.setUTCMonth(d.getUTCMonth() + 1);
     }
     return out;
   }
@@ -13939,7 +13948,7 @@ window.renderTradeLedger = function() {
             <td class="num">₹${l.currentPrice.toFixed(2)}</td>
             <td class="num" style="color:${isProfit ? '#15824c' : '#cf3746'}; font-weight:700;">${(l.pnl >= 0 ? '+' : '')}₹${Math.round(l.pnl).toLocaleString('en-IN')}</td>
             <td class="num">${(l.delta >= 0 ? '+' : '')}${l.delta.toFixed(2)}</td>
-            <td class="num" style="color:#15824c;">+₹${Math.round(l.theta)}</td>
+            <td class="num" style="color:${l.theta >= 0 ? '#15824c' : '#cf3746'};">${l.theta >= 0 ? '+' : '-'}₹${Math.abs(Math.round(l.theta))}</td>
             <td style="text-align:center;">
               <button class="btn small ghost" type="button" onclick="opstraRollLeg(${i}, -50)" style="padding:1px 5px; font-size:10px;">-50</button>
               <button class="btn small ghost" type="button" onclick="opstraRollLeg(${i}, 50)" style="padding:1px 5px; font-size:10px;">+50</button>
@@ -14238,11 +14247,18 @@ window.renderTradeLedger = function() {
     if (!scenarioLegs.length) syncStrategyFromBuilder();
     // If still no legs, load a default Iron Fly strategy
     if (!scenarioLegs.length) {
+      // Default iron fly, centred on the scenario's start spot (the old
+      // hardcoded 22500-25500 legs were far OTM once NIFTY moved past 25,600).
+      const startObs = window.historicalCsv?.observations
+        ? BacktestCore.spotOnOrBefore(window.historicalCsv.observations, ui('scenarioStartDate').value) : null;
+      const defSpot = (startObs && startObs.spot)
+        || Number(ui('btSpot')?.valueAsNumber) || window.getBuilderScenario().spot || PayoffMath.CONFIG.FALLBACK_SPOT;
+      const atm = Math.round(defSpot / 50) * 50;
       scenarioLegs = [
-        {action: 'SELL', type: 'PE', strike: 23500, qty: 1, entryPrice: null},
-        {action: 'SELL', type: 'CE', strike: 24500, qty: 1, entryPrice: null},
-        {action: 'BUY', type: 'PE', strike: 22500, qty: 1, entryPrice: null},
-        {action: 'BUY', type: 'CE', strike: 25500, qty: 1, entryPrice: null}
+        {action: 'SELL', type: 'PE', strike: atm - 500, qty: 1, entryPrice: null},
+        {action: 'SELL', type: 'CE', strike: atm + 500, qty: 1, entryPrice: null},
+        {action: 'BUY', type: 'PE', strike: atm - 1500, qty: 1, entryPrice: null},
+        {action: 'BUY', type: 'CE', strike: atm + 1500, qty: 1, entryPrice: null}
       ];
     }
     let result;
@@ -14253,7 +14269,11 @@ window.renderTradeLedger = function() {
     const historyLabel = result.historicalMarks
       ? `${result.historicalMarks}/${totalMarks} option marks use imported historical closes; the remaining marks are modelled.`
       : 'Observed spot/IV history is used when available; option marks are modelled.';
-    setScenarioStatus(`${historyLabel} Includes entry brokerage and slippage; excludes taxes and settlement fees.`);
+    const lastRow = rows[rows.length - 1];
+    const earlyCloseNote = lastRow && lastRow.closedEarly
+      ? ` Closed early on ${lastRow.iso} \u2014 ${lastRow.closeReason === 'SL' ? 'Stop Loss' : 'Profit Target'} hit.`
+      : '';
+    setScenarioStatus(`${historyLabel} Includes entry brokerage and slippage; excludes taxes and settlement fees.${earlyCloseNote}`);
     currentSimulationRows = rows;
     opstraSimulationSteps = rows;
     renderInstitutionalOutputs(rows, rows.length, maxDrawdown);
@@ -14279,7 +14299,8 @@ window.renderTradeLedger = function() {
     const expectancy = Math.round((winDays / totalDays) * avgWin - (lossDays / totalDays) * avgLoss);
 
     const avgDailyNet = Math.round(finalNetPnl / totalDays);
-    const variance = netPnls.reduce((acc, v) => acc + Math.pow(v - avgDailyNet, 2), 0) / (totalDays - 1 || 1);
+    const meanDailyNet = finalNetPnl / totalDays;
+    const variance = netPnls.reduce((acc, v) => acc + Math.pow(v - meanDailyNet, 2), 0) / (totalDays - 1 || 1);
     const stdDaily = Math.sqrt(variance);
     const sharpe = stdDaily > 0 ? ((avgDailyNet / stdDaily) * Math.sqrt(252)).toFixed(2) : '0.00';
     const downsideVar = netPnls.filter(v => v < 0).reduce((acc, v) => acc + Math.pow(v, 2), 0) / (totalDays || 1);
@@ -14332,7 +14353,7 @@ window.renderTradeLedger = function() {
             <td class="num" style="color:${r.cumNetPnl >= 0 ? '#0f8271' : '#cf3746'}; font-weight:800;">${cumNetStr}</td>
             <td style="text-align:center; font-size:11px;">
               <span style="display:inline-block; padding:2px 8px; border-radius:10px; font-weight:700; background:${isWin ? '#e4f5ec' : '#fdeaec'}; color:${isWin ? '#15824c' : '#cf3746'};">
-                ${isWin ? '✅ Profit' : '❌ Loss'}
+                ${isWin ? '✅ Profit' : '❌ Loss'}${r.closedEarly ? (r.closeReason === 'SL' ? ' \u00b7 SL exit' : ' \u00b7 PT exit') : ''}
               </span>
             </td>
           </tr>`;
@@ -14456,12 +14477,14 @@ window.renderTradeLedger = function() {
       ensureExpiryOption(defaults.end);
       if (volEl) volEl.value = 13.5;
     } else if (preset === 'bullrun') {
-      if (sEl) sEl.value = '2023-11-01';
-      ensureExpiryOption('2024-01-15');
+      // Oct-Nov 2026 rally (+12%): inside the historical dataset.
+      if (sEl) sEl.value = '2026-10-16';
+      ensureExpiryOption('2026-11-17');
       if (volEl) volEl.value = 12.0;
     } else if (preset === 'election') {
-      if (sEl) sEl.value = '2024-05-20';
-      ensureExpiryOption('2024-06-10');
+      // Mar-Apr 2026 high-IV window (IV ~28%): inside the dataset.
+      if (sEl) sEl.value = '2026-03-31';
+      ensureExpiryOption('2026-04-07');
       if (volEl) volEl.value = 24.5;
     } else if (preset === 'ivcrush') {
       sEl.value = defaults.start;

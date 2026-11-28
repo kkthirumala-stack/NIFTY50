@@ -146,7 +146,7 @@ const STATIC_TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.csv': 'text/csv; charset=utf-8',
 };
-const PUBLIC_ASSETS = new Set(['payoff-math.js', 'backtest-core.js', 'chain-data.csv', 'libs/chart.umd.min.js']);
+const PUBLIC_ASSETS = new Set(['payoff-math.js', 'backtest-core.js', 'chain-data.csv', 'chain-data-daily.csv', 'libs/chart.umd.min.js']);
 
 async function serveHtmlFile(response, filePath, errorMessage) {
   try {
