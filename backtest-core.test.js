@@ -216,6 +216,78 @@ test('scenario labels backfilled and carried-forward marks honestly', () => {
   assert.ok(mid.rows.every((row) => row.spotSource === 'observed'), `sources: ${[...new Set(mid.rows.map((r) => r.spotSource))].join(',')}`);
 });
 
+const { reanchorLegs, generateWeeklyExpiries } = require('./backtest-core.js');
+
+test('reanchorLegs keeps each leg offset from the old anchor on the 50-pt grid', () => {
+  const workbench = [
+    { action: 'SELL', type: 'PE', strike: 25100, qty: 1, entryPrice: 16 },
+    { action: 'BUY', type: 'PE', strike: 24500, qty: 1, entryPrice: 1.95 },
+    { action: 'SELL', type: 'CE', strike: 26100, qty: 1, entryPrice: 25.7 },
+    { action: 'BUY', type: 'CE', strike: 26700, qty: 1, entryPrice: 4.8 }
+  ];
+  const moved = reanchorLegs(workbench, 25600, 23599.2);
+  // ATM of 23599.2 rounds to 23600; offsets -500/-1100/+500/+1100 preserved.
+  assert.deepEqual(moved.map((l) => l.strike), [23100, 22500, 24100, 24700]);
+  assert.ok(moved.every((l) => l.entryPrice === null), 'entry prices cleared for re-pricing');
+  assert.deepEqual(workbench.map((l) => l.strike), [25100, 24500, 26100, 26700], 'input legs not mutated');
+  assert.deepEqual(reanchorLegs(workbench, 25600, 25607.2).map((l) => l.strike), [25100, 24500, 26100, 26700], 'same-spot re-anchor is a no-op');
+});
+
+test('generateWeeklyExpiries returns every weekly Tuesday, including 1st-of-month expiries', () => {
+  const fs = require('node:fs');
+  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
+  const list = generateWeeklyExpiries('2025-01-08', '2026-11-17');
+  assert.ok(list.length > 90, `expected ~97 weekly expiries, got ${list.length}`);
+  assert.ok(list.every((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 2), 'all Tuesdays');
+  assert.ok(list.includes('2025-04-01'), 'Apr 1 2025 (Tuesday 1st) must not be skipped');
+  assert.ok(list.includes('2025-07-01'), 'Jul 1 2025 (Tuesday 1st) must not be skipped');
+  assert.deepEqual(list, hist.expiries.filter((e) => e >= '2025-01-08'), 'matches the CSV weekly expiries');
+  assert.deepEqual(generateWeeklyExpiries('2025-03-03', '2025-03-03'), []);
+  assert.deepEqual(generateWeeklyExpiries('not-a-date', '2025-03-03'), []);
+});
+
+test('re-anchored 2025 scenario prices the strategy at the past date ATM, not today strikes', () => {
+  const fs = require('node:fs');
+  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
+  const workbenchAbs = [
+    { action: 'SELL', type: 'PE', strike: 25100, qty: 1 }, { action: 'BUY', type: 'PE', strike: 24500, qty: 1 },
+    { action: 'SELL', type: 'CE', strike: 26100, qty: 1 }, { action: 'BUY', type: 'CE', strike: 26700, qty: 1 }
+  ];
+  const startObs = spotOnOrBefore(hist.observations, '2025-02-03');
+  const anchored = reanchorLegs(workbenchAbs, 25600, startObs.spot);
+  const base = { start: '2025-02-03', end: '2025-03-03', startSpot: startObs.spot, vol: 0.15, lotSize: 65, slippage: 0.5, series: hist.observations, repriceEntry: true };
+  const absRes = scenario({ ...base, legs: workbenchAbs });
+  const anchRes = scenario({ ...base, legs: anchored });
+  // Absolute strikes at a 23.6k spot: the short 25100 PE is deep ITM (~₹1,400).
+  assert.ok(absRes.rows[0].legsData[0].entryPrice > 1000, `absolute short PE entry ${absRes.rows[0].legsData[0].entryPrice}`);
+  // Re-anchored: the same leg sits 500 pts below the 23.6k ATM (~₹190).
+  assert.ok(anchRes.rows[0].legsData[0].entryPrice < 300, `anchored short PE entry ${anchRes.rows[0].legsData[0].entryPrice}`);
+  for (const res of [absRes, anchRes]) {
+    assert.ok(res.rows.length > 0);
+    assert.ok(res.rows.every((r) => Number.isFinite(r.cumNetPnl) && r.legsData.every((l) => Number.isFinite(l.currentPrice))));
+    assert.ok(Number.isFinite(res.rows.at(-1).cumNetPnl));
+  }
+  assert.notEqual(Math.round(absRes.rows.at(-1).cumNetPnl), Math.round(anchRes.rows.at(-1).cumNetPnl), 'anchoring changes the backtest');
+});
+
+test('scenario runs clean in 2025 and 2026 windows, including the year boundary', () => {
+  const fs = require('node:fs');
+  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
+  const legs = [{ action: 'SELL', type: 'CE', strike: 23600, qty: 1 }, { action: 'SELL', type: 'PE', strike: 23600, qty: 1 }];
+  const windows = [
+    ['2025-02-03', '2025-03-03'], ['2025-06-25', '2025-08-06'], ['2025-11-03', '2025-12-01'],
+    ['2026-01-05', '2026-02-02'], ['2026-03-31', '2026-04-07'], ['2026-10-16', '2026-11-17'],
+    ['2025-12-29', '2026-01-06']
+  ];
+  for (const [start, end] of windows) {
+    const res = scenario({ legs, start, end, startSpot: 25000, vol: 0.15, lotSize: 65, slippage: 0.5, series: hist.observations, repriceEntry: true });
+    assert.ok(res.rows.length >= 2, `${start} rows`);
+    assert.ok(res.rows.every((r) => r.spotSource === 'observed'), `${start} all observed`);
+    assert.ok(res.rows.every((r) => Number.isFinite(r.cumNetPnl) && Number.isFinite(r.spot)), `${start} finite`);
+    assert.ok(Number.isFinite(res.rows.at(-1).cumNetPnl), `${start} final finite`);
+  }
+});
+
 test('historicalTrades and rollingTrades agree to the rupee on identical legs', () => {
   const fs = require('node:fs');
   const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));

@@ -307,6 +307,10 @@
       align-items: start;
     }
 
+    /* Advanced tools wrapper: one collapsed line by default, spans the full width. */
+    #advancedTools { grid-column: 1 / -1; }
+    #advancedTools > summary { font-weight: 800; font-size: 13px; padding: 10px 12px; cursor: pointer; }
+
     /* Enhanced layouts (Opstra / Sensibull / OptionStrat style): Pro = 3-column workbench,
        Focus = payoff only, Dashboard = market snapshot + payoff first. Switched from the
        header Layout buttons; choice is saved in localStorage (niftyLayoutV1). */
@@ -1056,7 +1060,6 @@
       <div class="section-head">
         <h3>Quick Launch</h3>
         <div class="section-actions">
-          <button class="btn small ghost" id="featureExpandBtn" type="button">View All Features</button>
         </div>
       </div>
       <div class="feature-grid">
@@ -1108,6 +1111,12 @@
   </div>
   <div class="strategy-list-items" id="strategyListItems"></div>
 </div>
+        <div class="dir-filter-row" style="display:flex; gap:6px; flex-wrap:wrap; margin:12px 0 0;" role="group" aria-label="Filter strategies by direction">
+          <button class="dir-btn" type="button" data-dir="All" aria-pressed="true">All <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Bullish" aria-pressed="false">Bullish <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Bearish" aria-pressed="false">Bearish <span class="count"></span></button>
+          <button class="dir-btn" type="button" data-dir="Non-Directional" aria-pressed="false">Non-Directional <span class="count"></span></button>
+        </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:12px; align-items:center;">
           <label style="display:flex; align-items:center; gap:6px;">
             <span style="color:var(--muted);">Sort by:</span>
@@ -1439,7 +1448,7 @@
               <div style="display:flex; gap:8px; align-items:center;">
                 <button class="btn small primary" type="button" onclick="openOpstraInSeparateWindow()" title="Open simulator in a detached separate window" style="background:#0f8271; font-weight:700; color:#fff;">⧉ Separate Window</button>
                 <button class="btn small" type="button" onclick="syncStrategyFromBuilder()" title="Sync current legs from Strategy Builder">🔄 Sync Builder</button>
-                <button class="btn small ghost" type="button" onclick="document.getElementById('section-backtest').open = true; document.getElementById('section-backtest').scrollIntoView({behavior:'smooth'})" title="Jump to Historical Expiry Backtest Engine">📜 Expiry Engine</button>
+                <button class="btn small ghost" type="button" onclick="openAdvancedTools(); document.getElementById('section-backtest').open = true; document.getElementById('section-backtest').scrollIntoView({behavior:'smooth'})" title="Jump to Historical Expiry Backtest Engine">📜 Expiry Engine</button>
               </div>
             </div>
 
@@ -1547,6 +1556,11 @@
                       <input type="number" id="scenarioSlippage" min="0" step="0.1" style="padding:4px 6px; font-size:11px;" value="0.5">
                     </label>
                   </div>
+                  <label style="display:flex; align-items:center; gap:6px; margin:2px 0 8px; font-size:11.5px; font-weight:600; color:#1d2733;">
+                    <input type="checkbox" id="btAnchorStrikes" checked onchange="onAnchorToggle()">
+                    Anchor strikes to start-date spot
+                    <span style="font-weight:400; color:#6a7686;">keeps each leg's offset from the builder anchor; off = use the builder's strikes as-is</span>
+                  </label>
                   <div style="display:flex; gap:6px;">
                     <button class="btn primary" id="runDayWiseBtBtn" type="button" onclick="runDayWiseSimulation()" style="font-weight:700; flex:1; padding:5px 10px;">▶ Run Simulation</button>
                     <button class="btn" id="runDayWiseMcBtn" type="button" onclick="runDayWiseMonteCarlo(20)" title="Monte Carlo 20x Paths" style="padding:5px 10px;">🎲 MC 20x</button>
@@ -1652,8 +1666,13 @@
 
         </section>
 
+        <!-- Advanced tools: one collapsed section (Opstra-style progressive
+             disclosure). Every advanced section below keeps its own <details>
+             and works exactly as before once opened. -->
+      <details id="advancedTools" class="board" aria-label="Advanced tools">
+        <summary><span>Advanced tools</span> <span class="muted" style="font-weight:400;">— rules, paper trading, bots, backtester, analytics &amp; more</span></summary>
         <!-- Collapsible 1: Trading System Rules Validation -->
-        <details class="board extra" open aria-label="Trading rules evaluation">
+        <details class="board extra" aria-label="Trading rules evaluation">
           <summary><span>Trading System Rules Validation</span></summary>
           <div class="rule-grid">
             <label class="field tight">
@@ -1677,7 +1696,7 @@
         </details>
 
 <!-- Collapsible 2: Paper Trading Deck & Live Tracking -->
-        <details class="board extra" open id="paperTradeDeck" aria-label="Paper trading workbench">
+        <details class="board extra" id="paperTradeDeck" aria-label="Paper trading workbench">
           <summary><span> Paper Trade Deck & Live Tracker</span></summary>
           <div class="paper-controls">
             <button class="btn primary" id="startPaperBtn" type="button">Start Paper Trade</button>
@@ -1739,7 +1758,7 @@
         </details>
 
         <!-- Collapsible 3: Multi-Bot Strategy Command Center -->
-        <details class="board extra" open aria-label="Strategy automation rules">
+        <details class="board extra" aria-label="Strategy automation rules">
           <summary><span>Multi-Bot Strategy Command Center</span></summary>
           <div class="bot-grid" id="botGrid"></div>
         </details>
@@ -3444,6 +3463,7 @@
           <div id="permResult" style="margin-top:12px; padding:12px; background:var(--panel-alt); border:1px solid var(--border); border-radius:6px; font-size:12px; font-weight:700; display:none;"></div>
 
         </div>
+      </details>
       </details>
 
       </div>
@@ -7023,7 +7043,7 @@ function loadPaperTrades() {
         state.paperTrades.unshift(trade);
         savePaperTrades();
         const deck = $('#paperTradeDeck');
-        if (deck) deck.open = true;
+        if (deck) { openAdvancedTools(); deck.open = true; }
         renderPaperTrade();
         renderBots();
         toast('Paper trade started! Bots are now monitoring.');
@@ -7045,7 +7065,7 @@ function loadPaperTrades() {
         state.paperTrades.unshift(trade);
         savePaperTrades();
         const deck = $('#paperTradeDeck');
-        if (deck) deck.open = true;
+        if (deck) { openAdvancedTools(); deck.open = true; }
         renderPaperTrade();
         renderBots();
         toast('New paper trade created!');
@@ -7101,6 +7121,7 @@ function loadPaperTrades() {
       $('#bannerViewTradeBtn')?.addEventListener('click', () => {
         const deck = $('#paperTradeDeck');
         if (deck) {
+          openAdvancedTools();
           deck.open = true;
           deck.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
@@ -12249,9 +12270,18 @@ function finishBacktest() {
       setInterval(updateMarketStatus, 1000);
 
       // Tab switcher helper
+      // Open the Advanced tools wrapper (every entry point that reveals a
+      // section inside it calls this, so a closed wrapper never swallows it).
+      window.openAdvancedTools = function() {
+        const adv = document.getElementById('advancedTools');
+        if (adv) adv.open = true;
+      };
+
       window.switchTab = function(tabId) {
         const el = document.getElementById(tabId);
         if (!el) return;
+        const adv = document.getElementById('advancedTools');
+        if (adv && adv.contains(el)) adv.open = true;
         // Scroll to section
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         // If it's a tab-pane, activate the corresponding tab button
@@ -13488,6 +13518,7 @@ window.renderTradeLedger = function() {
         activeTemplateName: state.activeTemplateName || 'Custom strategy',
         legs: state.legs.map(({action, type, strike, qty, entryPrice}) => ({action, type, strike, qty, entryPrice})),
         spot: getSpot() || getAtm() || PayoffMath.CONFIG.FALLBACK_SPOT,
+        anchor: getStrategyAnchor(),
         lotSize: Number($('#lotSize').value)
       });
     })();
@@ -13577,6 +13608,9 @@ window.renderTradeLedger = function() {
   let opstraCurrentStepIndex = 0;
   let opstraSimulationSteps = [];
   let scenarioLegs = [];
+  let scenarioLegsBase = [];
+  let scenarioBaseAnchor = null;
+  let scenarioAnchorKey = '';
   const ui = (id) => document.getElementById(id);
   const setScenarioStatus = (message) => { ui('scenarioStatus').textContent = message; };
 
@@ -13588,24 +13622,11 @@ window.renderTradeLedger = function() {
   }
 
   // Generate ISO expiry dates (Tue post-Nov-2024, Thu before) between two dates, capped at today.
+  // Weekly cadence via BacktestCore.generateWeeklyExpiries: the old version
+  // stepped month-by-month and returned only ~1 expiry per month (11 for all
+  // of 2025), and skipped the expiry when the 1st of a month was the weekday.
   function generateIsoExpiries(startStr, endStr) {
-    const out = [];
-    const start = new Date(startStr), end = new Date(endStr);
-    if (isNaN(start.getTime()) || isNaN(end.getTime()) || start >= end) return out;
-    const today = new Date();
-    const hardEnd = end < today ? end : today;
-    let d = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
-    while (d <= hardEnd) {
-      const dow = d.getUTCDay();
-      const target = d < new Date('2024-11-01') ? 4 : 2;
-      let daysUntil = (target - dow + 7) % 7;
-      if (daysUntil === 0) daysUntil = 7;
-      const expiry = new Date(d);
-      expiry.setUTCDate(expiry.getUTCDate() + daysUntil);
-      if (expiry >= start && expiry <= hardEnd) out.push(expiry.toISOString().slice(0, 10));
-      d.setUTCMonth(d.getUTCMonth() + 1);
-    }
-    return out;
+    return BacktestCore.generateWeeklyExpiries(startStr, endStr);
   }
 
   // Fill the Expiry dropdown from historical CSV expiries (ISO), else generate them.
@@ -13717,12 +13738,48 @@ window.renderTradeLedger = function() {
     };
   }
 
+  // Re-anchor scenario strikes to the scenario start-date spot (Opstra-style
+  // back-dated trades enter at the past date's ATM, not today's). Each leg
+  // keeps its signed offset from the builder anchor it was created at; the
+  // toggle off restores the builder's strikes as-is. Entry prices are cleared
+  // so they are re-modelled at the start date.
+  function applyStrikeAnchoring() {
+    if (!scenarioLegsBase.length) return;
+    const on = ui('btAnchorStrikes') ? ui('btAnchorStrikes').checked : true;
+    if (!on || !scenarioBaseAnchor) { scenarioLegs = scenarioLegsBase.map((l) => ({ ...l })); return; }
+    const obs = window.historicalCsv?.observations
+      ? BacktestCore.spotOnOrBefore(window.historicalCsv.observations, ui('scenarioStartDate').value) : null;
+    const startSpot = (obs && obs.spot) || Number(ui('btSpot')?.valueAsNumber) || null;
+    if (!startSpot) { scenarioLegs = scenarioLegsBase.map((l) => ({ ...l })); return; }
+    scenarioLegs = BacktestCore.reanchorLegs(scenarioLegsBase, scenarioBaseAnchor, startSpot);
+  }
+
+  function anchorKey() {
+    const on = ui('btAnchorStrikes') ? ui('btAnchorStrikes').checked : true;
+    return `${ui('scenarioStartDate')?.value || ''}|${scenarioBaseAnchor}|${on ? 'on' : 'off'}`;
+  }
+
+  window.onAnchorToggle = function() {
+    scenarioAnchorKey = '';
+    applyStrikeAnchoring();
+    if (currentSimulationRows.length) runDayWiseSimulation();
+  };
+
+  // The historical CSV ends 2026-11-17, but defaultRange() is relative to
+  // today and drifts past it, so the default/Normal presets would otherwise
+  // run days on carried-forward marks. Clamp the end to the last CSV expiry
+  // when the dataset is loaded; untouched when it is not.
+  function clampEndToCsv(iso) {
+    const last = window.historicalCsv?.expiries?.at(-1);
+    return (last && iso > last) ? last : iso;
+  }
+
   function fillScenarioDates() {
     const dates = BacktestCore.defaultRange();
     if (!ui('scenarioStartDate').value) ui('scenarioStartDate').value = dates.start;
     populateScenarioExpiries();
     const eEl = ui('scenarioEndDate');
-    if (eEl && !eEl.value) ensureExpiryOption(dates.end);
+    if (eEl && !eEl.value) ensureExpiryOption(clampEndToCsv(dates.end));
   }
 
   window.openOpstraInSeparateWindow = function() {
@@ -13865,7 +13922,14 @@ window.renderTradeLedger = function() {
       return;
     }
     opstraPausePlay();
-    if (Array.isArray(rec.legs)) scenarioLegs = rec.legs.map(l => ({ ...l }));
+    if (Array.isArray(rec.legs)) {
+      // Replayed legs become the new base; their original anchor is unknown,
+      // so anchoring copies them as-is instead of re-basing stale builder legs.
+      scenarioLegs = rec.legs.map(l => ({ ...l }));
+      scenarioLegsBase = rec.legs.map(l => ({ ...l }));
+      scenarioBaseAnchor = null;
+      scenarioAnchorKey = anchorKey();
+    }
     opstraSimulationSteps = rec.rows;
     currentSimulationRows = rec.rows;
     opstraRenderStep(0);
@@ -14245,6 +14309,12 @@ window.renderTradeLedger = function() {
     opstraPausePlay();
     // Auto-sync legs from builder if none loaded
     if (!scenarioLegs.length) syncStrategyFromBuilder();
+    // Re-anchor strikes when the start date / anchor / toggle changed since the
+    // last run; otherwise keep the current legs so ±50 rolls survive re-runs.
+    if (scenarioLegsBase.length && anchorKey() !== scenarioAnchorKey) {
+      applyStrikeAnchoring();
+      scenarioAnchorKey = anchorKey();
+    }
     // If still no legs, load a default Iron Fly strategy
     if (!scenarioLegs.length) {
       // Default iron fly, centred on the scenario's start spot (the old
@@ -14441,13 +14511,17 @@ window.renderTradeLedger = function() {
 
   // ── Sync with Builder ──
   window.syncStrategyFromBuilder = function() {
-    const { activeTemplateName, legs, spot, lotSize } = window.getBuilderScenario();
+    const { activeTemplateName, legs, spot, lotSize, anchor } = window.getBuilderScenario();
+    scenarioLegsBase = legs.map((l) => ({ ...l }));
+    scenarioBaseAnchor = Number(anchor) || null;
     scenarioLegs = legs;
     ui('btActiveStrategyTitle').textContent = activeTemplateName;
     ui('btActiveStrategyBadge').textContent = `${legs.length} Legs`;
     ui('btSpot').value = spot;
     ui('btActiveStrategyDesc').textContent = `${lotSize} units per lot. Rolls reprice the scenario leg without changing the builder.`;
     fillScenarioDates();
+    applyStrikeAnchoring();
+    scenarioAnchorKey = anchorKey();
     if (!ui('viewBacktest').hidden) runDayWiseSimulation();
   };
 
@@ -14474,7 +14548,7 @@ window.renderTradeLedger = function() {
     const defaults = BacktestCore.defaultRange();
     if (preset === 'normal') {
       sEl.value = defaults.start;
-      ensureExpiryOption(defaults.end);
+      ensureExpiryOption(clampEndToCsv(defaults.end));
       if (volEl) volEl.value = 13.5;
     } else if (preset === 'bullrun') {
       // Oct-Nov 2026 rally (+12%): inside the historical dataset.
@@ -14488,7 +14562,7 @@ window.renderTradeLedger = function() {
       if (volEl) volEl.value = 24.5;
     } else if (preset === 'ivcrush') {
       sEl.value = defaults.start;
-      ensureExpiryOption(defaults.end);
+      ensureExpiryOption(clampEndToCsv(defaults.end));
       if (volEl) volEl.value = 11.5;
     }
     runDayWiseSimulation();

@@ -435,5 +435,43 @@
     return { trades, wins, winRate: trades.length ? wins/trades.length : 0, totalNet, avgNet: trades.length ? totalNet/trades.length : 0, best: trades.length ? Math.max(...trades.map(x=>x.netPnl)) : 0, worst: trades.length ? Math.min(...trades.map(x=>x.netPnl)) : 0, maxDrawdown };
   }
 
-  return { isoDay, historicalTrades, rollingTrades, parseCsv, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt };
+  /**
+   * Re-anchor option legs from one anchor strike to a new spot: each leg keeps
+   * its signed offset from `fromAnchor`, re-based on the 50-point strike grid
+   * around `toSpot`. Used by the Day-by-Day simulator so a template built at
+   * today's anchor is back-tested as it would have been entered on a past
+   * date (at that date's ATM), instead of keeping far-away absolute strikes.
+   * Entry prices are cleared so the caller re-prices them at the new date.
+   * Returns new leg objects; the input legs are not mutated.
+   */
+  function reanchorLegs(legs, fromAnchor, toSpot, step = 50) {
+    if (!Array.isArray(legs) || !Number.isFinite(fromAnchor) || !Number.isFinite(toSpot)) return (legs || []).map((l) => ({ ...l }));
+    const atm = Math.round(toSpot / step) * step;
+    return legs.map((l) => ({ ...l, strike: atm + (Number(l.strike) - fromAnchor), entryPrice: null }));
+  }
+
+  /**
+   * Weekly expiry dates between two ISO dates (Tue post-Nov-2024, Thu before),
+   * capped at today. The old page-side generator stepped month-by-month and
+   * returned only ~1 expiry per month (11 for all of 2025) and skipped the
+   * expiry when the 1st of a month fell on the expiry weekday.
+   */
+  function generateWeeklyExpiries(startStr, endStr) {
+    const out = [];
+    const start = new Date(`${isoDay(startStr)}T00:00:00Z`);
+    const end = new Date(`${isoDay(endStr)}T00:00:00Z`);
+    if (!isoDay(startStr) || !isoDay(endStr) || !(start < end)) return out;
+    const today = new Date();
+    const hardEnd = end < today ? end : today;
+    let d = new Date(start);
+    const target = d < new Date('2024-11-01T00:00:00Z') ? 4 : 2;
+    d.setUTCDate(d.getUTCDate() + ((target - d.getUTCDay() + 7) % 7));
+    while (d <= hardEnd) {
+      out.push(d.toISOString().slice(0, 10));
+      d.setUTCDate(d.getUTCDate() + 7);
+    }
+    return out;
+  }
+
+  return { isoDay, historicalTrades, rollingTrades, parseCsv, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt, reanchorLegs, generateWeeklyExpiries };
 });
