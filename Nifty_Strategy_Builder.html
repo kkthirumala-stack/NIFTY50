@@ -1555,7 +1555,7 @@
                 <!-- Back-Dated Trade Simulator (Opstra-style): replay any past date with real history -->
                 <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px; margin-bottom:10px;">
                   <div style="font-size:13px; font-weight:800; color:#1d2733;">Back-Dated Trade Simulator</div>
-                  <p style="margin:4px 0 0; font-size:11px; color:var(--muted);">Replay any past trade date with real historical NIFTY spot &amp; IV (daily data 8 Jan 2025 &ndash; 17 Nov 2026). Pick a start date and expiry, load a strategy, then Run &mdash; or step day by day / week by week through the actual market path. Entry prices are re-modelled at the start date's spot &amp; IV, so they differ from the builder's live prices. Leg prices are Black-Scholes model prices, not historical option closes.</p>
+                  <p style="margin:4px 0 0; font-size:11px; color:var(--muted);">Replay any past trade date using historical NIFTY weekly closes, with daily values interpolated between them (daily data 8 Jan 2025 &ndash; 27 Nov 2026). Pick a start date and expiry, load a strategy, then Run &mdash; or step day by day / week by week through the historical path. Entry prices are re-modelled at the start date's spot &amp; IV, so they differ from the builder's live prices. Leg prices are Black-Scholes model prices, not historical option closes.</p>
                 </div>
 
                 <!-- 3. Parameter Controls -->
@@ -1660,12 +1660,14 @@
                   <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;" id="btKpiCards"></div>
                 </div>
 
-                <!-- 3. Dual-Axis Net P&L Chart -->
-                <div id="btChartContainer" style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px; display:none;">
-                  <div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:4px;">Cumulative vs Daily Net P&amp;L (After Taxes &amp; Slippage)</div>
-                  <div style="position:relative; height:190px; width:100%;">
+                <!-- 3. Day-wise Payoff Graph -->
+                <div id="btChartContainer" style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
+                  <div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:4px;">Day-wise Payoff &mdash; Cumulative &amp; Daily P&amp;L vs NIFTY Spot</div>
+                  <div id="btChartPlaceholder" style="display:flex; align-items:center; justify-content:center; height:190px; color:var(--muted); font-size:12px; text-align:center; padding:0 12px;">Run a simulation above to see the day-wise payoff graph &mdash; cumulative P&amp;L, daily P&amp;L and NIFTY spot, day by day to expiry.</div>
+                  <div id="btChartCanvasWrap" style="position:relative; height:190px; width:100%; display:none;">
                     <canvas id="dayWiseBtChart" style="width:100%; height:190px;"></canvas>
                   </div>
+                  <div id="btChartCaption" style="display:none; margin-top:6px; font-size:10.5px; color:var(--muted);"></div>
                 </div>
 
                 <!-- 4. Trade Execution Log -->
@@ -1682,8 +1684,12 @@
                           <th>Date</th>
                           <th class="num">Spot (₹)</th>
                           <th class="num">Move</th>
+                          <th class="num">Portfolio Value</th>
+                          <th class="num">Daily Gross</th>
+                          <th class="num">Entry Costs</th>
                           <th class="num">Net Daily</th>
                           <th class="num">Net Cum.</th>
+                          <th style="text-align:center;">Data</th>
                           <th style="text-align:center;">Status</th>
                         </tr>
                       </thead>
@@ -1980,6 +1986,7 @@
                   <option value="45">45 DTE</option>
                 </select>
               </label>
+              <div style="flex:1 1 100%; font-size:10.5px; color:var(--muted);">Named strategies use their own entry&rarr;exit DTE (Workbench 45&rarr;5, Long Range 45&rarr;21, Triple-Nested 30&rarr;7, Monthly 30&rarr;0) &mdash; the DTE shown per strategy in the results. The Back-Dated Trade Simulator always runs the exact start&rarr;expiry you pick.</div>
               <label class="sim-field" style="flex:1 1 100px;">
                 <span class="sim-label">Brokerage ₹/order</span>
                 <input id="btBrokerage" type="number" min="0" max="100" step="1" value="20">
@@ -2303,7 +2310,7 @@
             <hr style="margin:16px 0; border-color:var(--border);">
             <h3>Backtest Methodology & Cost Model</h3>
             <ul style="font-size:11px; color:#4f5d6b; line-height:1.7; padding-left:18px;">
-              <li><strong>Data Source:</strong> Simulated from live NSE option chain snapshots (IV, Greeks, OI) + Black-Scholes pricing for historical reconstruction.</li>
+              <li><strong>Data Source:</strong> Historical NIFTY spot &amp; IV from the daily CSV (weekly closes, daily values interpolated between them) + Black-Scholes model prices for option marks. No live option closes are used for history.</li>
               <li><strong>Cost Model:</strong> Brokerage (₹20/order default), STT 0.15% on sell premium, Exchange 0.03503%, SEBI ₹10/cr, Stamp 0.003% buy-side, GST 18% on (brokerage+exchange), Slippage per unit.</li>
               <li><strong>Execution:</strong> Signal at bar close → fill at next bar open. No look-ahead bias. Expired legs settled at intrinsic value.</li>
               <li><strong>Capital:</strong> Margin-based for selling strategies (SPAN + Exposure + ELM), premium-based for buying.</li>
@@ -2312,6 +2319,7 @@
               <li><strong>Deflated Sharpe:</strong> Adjusts for multiple strategy variants tested (Bailey & López de Prado).</li>
             </ul>
             <h3>Validated Strategy Performance (Research Consensus)</h3>
+            <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Research-consensus figures from published studies — not backtests of this builder's data. See the strategy guide for sources and the verified 96-week / 45-DTE results.</div>
             <table class="payoff-table" style="margin-top:8px;">
               <thead>
                 <tr>
@@ -3050,6 +3058,7 @@
           </div>
 
           <h3>Strategy Comparison Matrix</h3>
+          <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Illustrative sample figures from an older snapshot (NIFTY ~24,500) — not live values. Use the template list's verified rolling P&amp;L and the live payoff panel for current numbers.</div>
           <div style="display:flex; gap:10px; margin-bottom:12px;">
             <button class="btn primary" id="genComparisonBtn" type="button">Generate Comparison</button>
             <button class="btn ghost" id="exportComparisonBtn" type="button" disabled>Export Matrix CSV</button>
@@ -3130,7 +3139,7 @@
           <div style="position:relative; height:400px; margin-top:12px; background:#fafafa; border:1px solid var(--border); border-radius:8px; display:flex; align-items:center; justify-content:center; font-family:monospace;">
             <canvas id="surfaceChart"></canvas>
             <div id="surfaceInfo" style="position:absolute; bottom:10px; left:10px; right:10px; background:rgba(255,255,255,0.95); padding:10px; border-radius:6px; font-size:10px; color:var(--muted); border:1px solid var(--border);">
-              <strong>Surface Stats:</strong> ATM IV: <span id="surfaceAtmIV">--</span> | Term Slope: <span id="surfaceTermSlope">--</span> | Skew Slope: <span id="surfaceSkewSlope">--</span>
+              <strong>Surface Stats:</strong> ATM IV: <span id="surfaceAtmIV">--</span> | Term Slope: <span id="surfaceTermSlope">--</span> | Skew Slope: <span id="surfaceSkewSlope">--</span><br><span>Single-expiry chain: the ATM column is live IV; other DTE rows are modelled from it — the term structure is not market-observed.</span>
             </div>
           </div>
           <div style="margin-top:16px;">
@@ -3351,7 +3360,7 @@
           <h3>Futures Buildup & OI</h3>
           <p class="muted" style="font-size:11px;">Futures open interest buildup indicates market sentiment. Long buildup = price + OI rising (bullish). Short buildup = price falling + OI rising (bearish). Long unwinding = price falling + OI falling.</p>
           <div class="rule-grid">
-            <label class="field tight"><span>Instrument</span><select id="futSymbol" style="min-width:160px;"><option value="NIFTY">NIFTY Futures</option><option value="BANKNIFTY">BANKNIFTY Futures</option><option value="FINNIFTY">FINNIFTY Futures</option></select></label>
+            <label class="field tight"><span>Instrument</span><select id="futSymbol" style="min-width:160px;"><option value="NIFTY">NIFTY Futures</option></select><!-- BANKNIFTY/FINNIFTY removed: the panel has no live chain for them, and the selector did nothing --></label>
           </div>
           <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-top:16px;">
             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px;">
@@ -3380,6 +3389,7 @@
             <button class="btn primary" id="heatmapRefreshBtn" type="button">Refresh Heatmap</button>
             <label class="field tight"><span>View</span><select id="heatmapView" style="min-width:140px;"><option value="change">Price Change %</option><option value="oi">OI Change %</option><option value="volume">Volume</option></select></label>
           </div>
+          <p class="muted" style="font-size:11px; margin:6px 0 0;">Demo data — sector moves and OI here are randomly generated placeholders, not live market data. No live sector feed is connected.</p>
           <div id="heatmapGrid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap:8px; background:#f5f7f9; border-radius:8px; padding:12px; max-height:400px; overflow-y:auto;">
             <!-- Heatmap tiles injected here -->
           </div>
@@ -4595,11 +4605,11 @@
           return;
         }
         if (tpl.vixRegime) {
-          const vix = Number(state.chain?.records?.indiaVIX?.lastPrice) || 15;
+          const vix = getLiveVix();
           let wingWidth = 300;
-          if (vix > 25) { toast('VIX > 25: No trade per risk rules.'); return; }
-          else if (vix > 18) wingWidth = 150; // Tight wings for high vol
-          else wingWidth = 300; // Wide wings for low vol
+          if (vix !== null && vix > 25) { toast('VIX > 25: No trade per risk rules.'); return; }
+          else if (vix !== null && vix > 18) wingWidth = 150; // Tight wings for high vol
+          else wingWidth = 300; // Wide wings for low vol (or VIX unknown)
           state.activeTemplateName = name;
           state.legs = [
             createLeg('SELL', 'CE', anchor + wingWidth/2, 1),
@@ -4607,7 +4617,7 @@
             createLeg('SELL', 'PE', anchor - wingWidth/2, 1),
             createLeg('BUY', 'PE', anchor - wingWidth/2 - wingWidth, 1)
           ];
-          toast(`VIX Regime IC: VIX ${vix.toFixed(1)} → ${wingWidth}pt wings`);
+          toast(`VIX Regime IC: VIX ${vix === null ? 'n/a' : vix.toFixed(1)} → ${wingWidth}pt wings`);
           renderAll();
           return;
         }
@@ -6412,6 +6422,20 @@
       // (spot, VIX, PCR, IV percentile, Max Pain) and adds the ±1σ expected range.
       let dashVixFetchStarted = false;
       let dashVixValue = 0;
+
+      // Real India VIX, fetched once for the dashboard strip (/api/quote
+      // ^INDIAVIX). The NSE snapshot payload has NO indiaVIX field, so every
+      // `state.chain... || 15` silently used a constant 15.0 — regime calls,
+      // the exec summary and the bots all ran on a fake VIX. Never do that
+      // again: this returns the live value, or null when it is unknown.
+      function getLiveVix() {
+        const fromChain = Number(state.chain?.records?.indiaVIX?.lastPrice);
+        if (Number.isFinite(fromChain) && fromChain > 0) return fromChain;
+        if (typeof dashVixValue === 'number' && dashVixValue > 0) return dashVixValue;
+        const liveTxt = parseFloat(document.getElementById('liveVIX')?.textContent || '');
+        if (Number.isFinite(liveTxt) && liveTxt > 0) return liveTxt;
+        return null;
+      }
       function renderDashboardStrip() {
         // Compute every value from state (chain rows / spot / expiry) — the
         // same sources updateMarketHeader() uses — instead of scraping other
@@ -9763,7 +9787,7 @@ function finishBacktest() {
         }
         
         const regime = classifyRegime();
-        const vix = Number(state.chain?.records?.indiaVIX?.lastPrice) || 15;
+        const vix = getLiveVix();
         const pcr = getPCR();
         const spot = getSpot();
         const maxPain = getMaxPain();
@@ -9794,6 +9818,9 @@ function finishBacktest() {
       }
 
       function generateBotSuggestion(botId, regime, vix, pcr, spot, maxPain, atm, strikes) {
+        // vix may be null (unknown) — never toFixed() it raw, and never let
+        // a null coerce to 0 in a threshold (that would fake "low VIX").
+        const vixTxt = (vix == null ? 'n/a' : vix.toFixed(1));
         const pos = state.legs;
         const hasPosition = pos.length > 0;
         
@@ -9803,7 +9830,7 @@ function finishBacktest() {
             const putOiStrike = getHighestPutOI()?.strike || atm - 300;
             const callOiStrike = getHighestCallOI()?.strike || atm + 300;
             return {
-              reason: `Ranging market (VIX ${vix.toFixed(1)}, PCR ${pcr.toFixed(2)}). Sell strangle at OI extremes.`,
+              reason: `Ranging market (VIX ${vixTxt}, PCR ${pcr.toFixed(2)}). Sell strangle at OI extremes.`,
               legs: [
                 { action: 'SELL', type: 'PE', strike: putOiStrike, qty: 1 },
                 { action: 'SELL', type: 'CE', strike: callOiStrike, qty: 1 }
@@ -9831,9 +9858,9 @@ function finishBacktest() {
             return null;
           
           case 'volCrush': // Vol Crush: Sell IV when VIX > 18
-            if (regime !== 'HIGH_VOL' && vix < 18) return null;
+            if (regime !== 'HIGH_VOL' && (vix === null || vix < 18)) return null;
             return {
-              reason: `High IV regime (VIX ${vix.toFixed(1)}). Iron Fly tight wings for vol crush.`,
+              reason: `High IV regime (VIX ${vixTxt}). Iron Fly tight wings for vol crush.`,
               legs: [
                 { action: 'SELL', type: 'CE', strike: atm, qty: 1 },
                 { action: 'SELL', type: 'PE', strike: atm, qty: 1 },
@@ -9852,9 +9879,10 @@ function finishBacktest() {
             };
           
           case 'crashHedge': // Crash Hedge: Put ratio backspread
-            if (vix < 15) return { reason: `VIX ${vix.toFixed(1)} too low for cheap puts. Wait for VIX < 15.`, legs: [] };
+            if (vix === null) return { reason: 'VIX unknown — cannot price cheap puts. Wait for live data.', legs: [] };
+            if (vix < 15) return { reason: `VIX ${vixTxt} too low for cheap puts. Wait for VIX < 15.`, legs: [] };
             return {
-              reason: `Tail hedge: Put Ratio Backspread (VIX ${vix.toFixed(1)}). Unlimited downside profit.`,
+              reason: `Tail hedge: Put Ratio Backspread (VIX ${vixTxt}). Unlimited downside profit.`,
               legs: [
                 { action: 'SELL', type: 'PE', strike: atm, qty: 1 },
                 { action: 'BUY', type: 'PE', strike: atm - 200, qty: 2 }
@@ -10136,15 +10164,15 @@ function finishBacktest() {
       // Classify Market Regime
       function classifyRegime() {
         if (!state.chain) return 'UNKNOWN';
-        const vix = Number(state.chain.records?.indiaVIX?.lastPrice) || 15;
+        const vix = getLiveVix();
         const pcr = getPCR();
         const spot = getSpot();
         const maxPain = getMaxPain();
         const distToMaxPain = maxPain ? Math.abs(spot - maxPain) : 999;
 
         let regime = 'RANGING';
-        if (vix > 25) regime = 'CRASH';
-        else if (vix > 18) regime = 'HIGH_VOL';
+        if (vix !== null && vix > 25) regime = 'CRASH';
+        else if (vix !== null && vix > 18) regime = 'HIGH_VOL';
         else if (pcr < 0.7) regime = 'TRENDING_DOWN';
         else if (pcr > 1.3) regime = 'TRENDING_UP';
         else if (distToMaxPain < 50 && timeToExpiryYears() * 365.25 <= 3) regime = 'RANGING'; // Max pain zone near expiry
@@ -10152,7 +10180,7 @@ function finishBacktest() {
         // Check for breakout: OI surge + volume spike
         const oiRows = getOiRows();
         const totalOiChange = oiRows.reduce((s, r) => s + Math.abs(r.callChg) + Math.abs(r.putChg), 0);
-        if (totalOiChange > 5000000 && vix > 15) regime = 'BREAKOUT';
+        if (totalOiChange > 5000000 && vix !== null && vix > 15) regime = 'BREAKOUT';
 
          return regime;
        }
@@ -10160,11 +10188,11 @@ function finishBacktest() {
        function updateExecSummary() {
          if (!state.chain) return;
          const regime = classifyRegime();
-         const vix = Number(state.chain.records?.indiaVIX?.lastPrice) || 15;
+         const vix = getLiveVix();
          const pcr = getPCR();
          const spot = getSpot() || 0;
          const maxPain = getMaxPain() || spot;
-         const volState = vix > 25 ? 'Extreme' : vix > 18 ? 'High' : vix > 13 ? 'Moderate' : 'Low';
+         const volState = vix === null ? 'Unknown' : vix > 25 ? 'Extreme' : vix > 18 ? 'High' : vix > 13 ? 'Moderate' : 'Low';
          // Recommend strategy based on regime. Names must be real templates in the
          // library (verified 96-week / 45-DTE backtests) — the old names (Iron
          // Condor, Bull Call Spread, Bear Put Spread, Long Straddle) do not exist
@@ -10183,7 +10211,7 @@ function finishBacktest() {
          if (!alerts.length) alerts.push('None');
          const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
          set('execRegime', regime);
-         set('execVol', volState + ' (' + vix.toFixed(1) + ')');
+         set('execVol', vix === null ? volState + ' (--)' : volState + ' (' + vix.toFixed(1) + ')');
          set('execStrategy', rec);
          const execEl = document.getElementById('execStrategy');
          if (execEl) { execEl.style.cursor = 'pointer'; execEl.title = 'Click to load this strategy'; execEl.onclick = () => loadTemplate(rec); }
@@ -10245,7 +10273,7 @@ function finishBacktest() {
         }
 
         const regime = classifyRegime();
-        const vix = Number(state.chain.records?.indiaVIX?.lastPrice) || 15;
+        const vix = getLiveVix();
         const pcr = getPCR();
         const maxPain = getMaxPain();
         const spot = getSpot();
@@ -10484,7 +10512,7 @@ function finishBacktest() {
         if (!state.chain || activeBots.length === 0) return null;
 
         const regime = classifyRegime();
-        const vix = Number(state.chain.records?.indiaVIX?.lastPrice) || 15;
+        const vix = getLiveVix();
         const pcr = getPCR();
         const spot = getSpot();
         const maxPain = getMaxPain();
@@ -10583,7 +10611,7 @@ function finishBacktest() {
       function runPaperAutoTrade() {
         if (!state.chain) { toast('Load option chain first.'); return; }
         const regime = classifyRegime();
-        const vix = Number(state.chain.records?.indiaVIX?.lastPrice) || 15;
+        const vix = getLiveVix();
         const pcr = getPCR();
         const spot = getSpot();
         const maxPain = getMaxPain();
@@ -10603,8 +10631,9 @@ function finishBacktest() {
             state.legs.push(createLeg(l.action, l.type, strike, l.qty));
           });
           botPerf[bot.id].applied++;
-          botPerf[bot.id].pnl += (Math.random() > 0.4 ? target : -sl); // simulated P&L
-          if (Math.random() > 0.4) botPerf[bot.id].wins++; else botPerf[bot.id].losses++;
+          // No P&L is booked here: the legs are now an open position in the
+          // builder and its P&L is tracked live from real chain prices. A
+          // coin flip used to book fake wins/losses into the tracker.
           executed++;
           logBotExec(bot.id, 'AUTO-TRADE', `${suggestion.legs.length} legs applied (SL:₹${sl}, Target:₹${target})`);
         });
@@ -10632,13 +10661,13 @@ function finishBacktest() {
       function updateOIAnalytics() {
         if (!state.chain) return;
         const regime = classifyRegime();
-        const vix = Number(state.chain.records?.indiaVIX?.lastPrice) || 15;
+        const vix = getLiveVix();
         const pcr = getPCR();
         const maxPain = getMaxPain();
         const spot = getSpot();
 
         $('#regimeSelect').value = regime;
-        $('#vixCurrent').value = vix.toFixed(2);
+        $('#vixCurrent').value = vix === null ? '--' : vix.toFixed(2);
         $('#pcrCurrent').value = pcr.toFixed(2);
         $('#maxPainCurrent').value = maxPain || '--';
         $('#maxPainDist').value = maxPain ? (spot - maxPain >= 0 ? '+' : '') + (spot - maxPain) : '--';
@@ -10936,31 +10965,82 @@ function finishBacktest() {
         $('#exportRegimeBtn').disabled = true;
 
         // Simulate regime detection over historical period
-        const regimes = ['RANGING', 'TRENDING_UP', 'TRENDING_DOWN', 'HIGH_VOL', 'CRASH', 'EVENT'];
-        const regimeData = {};
-        
-        // Generate mock historical regime occurrences
-        const totalPeriods = weeks;
-        let regimeIdx = 0;
-        for (let i = 0; i < totalPeriods; i++) {
-          const regime = regimes[regimeIdx % regimes.length];
-          regimeIdx += Math.floor(Math.random() * 3) + 1;
-          
-          if (regimeFilter !== 'ALL' && regime !== regimeFilter) continue;
-          
-          if (!regimeData[regime]) {
-            regimeData[regime] = { occurrences: 0, trades: [], totalPnl: 0, winRate: 0, maxDD: 0 };
-          }
-          
-          // Simulate trades for this regime
-          const numTrades = Math.floor(Math.random() * 3) + 1;
-          for (let t = 0; t < numTrades; t++) {
-            const pnl = (Math.random() - 0.4) * 50000; // Slight positive bias
-            regimeData[regime].trades.push(pnl);
-            regimeData[regime].totalPnl += pnl;
-          }
-          regimeData[regime].occurrences++;
+        // Real regime backtest: classify every historical week from the daily
+        // CSV (weekly spot return + IV level) and aggregate the REAL weekly
+        // trade P&Ls for the selected strategy (7-DTE, model prices, same
+        // engine as the verified rolling backtests). No random numbers
+        // anywhere in this function — the old version cycled regimes and
+        // invented P&L with Math.random() and a built-in positive bias.
+        const hist = window.historicalCsv;
+        if (!hist || !hist.observations?.length || !hist.expiries?.length) {
+          $('#regimeBacktestStatus').textContent = 'Load the historical CSV first (Day-by-Day Backtest → Load Daily CSV). The regime backtest runs on real history, not simulated data.';
+          $('#regimeBacktestStatus').className = 'status-line is-error';
+          $('#runRegimeBacktestBtn').disabled = false;
+          return;
         }
+        // Map the strategy filter to real template legs. Templates store legs
+        // as [action, type, offsetFromAtm, qty] — exactly what rollingTrades()
+        // expects (it re-anchors per week from the offset), so pass them as-is.
+        const findTemplate = (frag) => templates.find((t) => t.name && t.name.toLowerCase().includes(frag));
+        let strategySets = [];
+        if (strategyFilter === 'all') {
+          strategySets = templates.filter((t) => Array.isArray(t.legs) && t.legs.length)
+            .map((t) => ({ name: t.name, legs: t.legs }));
+        } else if (strategyFilter === 'ironcondor') {
+          strategySets = [{ name: 'Iron Condor (±400/±800)', legs: [['SELL', 'CE', 400, 1], ['SELL', 'PE', -400, 1], ['BUY', 'CE', 800, 1], ['BUY', 'PE', -800, 1]] }];
+        } else {
+          const frag = { triplenested: 'triple-nested', longrange: 'long range', optimizedsymmetric: 'workbench)', optimizedsymmetric_ratio: 'ratio variant)' }[strategyFilter];
+          const tpl = frag ? findTemplate(frag) : null;
+          if (tpl) strategySets = [{ name: tpl.name, legs: tpl.legs }];
+        }
+        if (!strategySets.length) {
+          $('#regimeBacktestStatus').textContent = 'No historical backtest exists for this strategy in the template library yet — pick All Strategies, Iron Condor, Triple-Nested, Long Range, or a Workbench variant.';
+          $('#regimeBacktestStatus').className = 'status-line is-error';
+          $('#runRegimeBacktestBtn').disabled = false;
+          return;
+        }
+        const regimeData = {};
+        const perRegimeTemplate = {};
+        // Last N weekly expiries (or all available if fewer).
+        const exps = hist.expiries.slice(-weeks);
+        const obsByIso = new Map(hist.observations.map((o) => [o.iso, o]));
+        const classifyWeek = (exp, prevExp) => {
+          const cur = obsByIso.get(exp), prev = prevExp ? obsByIso.get(prevExp) : null;
+          const ret = (cur && prev && prev.spot) ? (cur.spot - prev.spot) / prev.spot : 0;
+          const iv = (cur && cur.iv) || 0.15;
+          if (ret <= -0.05) return 'CRASH';
+          if (ret <= -0.02) return 'TRENDING_DOWN';
+          if (ret >= 0.02) return 'TRENDING_UP';
+          if (iv >= 0.20) return 'HIGH_VOL';
+          return 'RANGING';
+        };
+        const regimeByExpiry = {};
+        hist.expiries.forEach((exp, i) => { regimeByExpiry[exp] = classifyWeek(exp, hist.expiries[i - 1]); });
+        // Real weekly trades per strategy, aggregated by regime.
+        strategySets.forEach(({ name, legs }) => {
+          const res = BacktestCore.rollingTrades(hist, legs);
+          res.trades.forEach((tr) => {
+            if (!exps.includes(tr.expiry)) return;
+            const regime = regimeByExpiry[tr.expiry] || 'RANGING';
+            if (regimeFilter !== 'ALL' && regime !== regimeFilter) return;
+            if (!regimeData[regime]) regimeData[regime] = { occurrences: 0, trades: [], totalPnl: 0, winRate: 0, maxDD: 0 };
+            regimeData[regime].trades.push(tr.netPnl);
+            regimeData[regime].totalPnl += tr.netPnl;
+            perRegimeTemplate[regime] = perRegimeTemplate[regime] || {};
+            perRegimeTemplate[regime][name] = (perRegimeTemplate[regime][name] || 0) + tr.netPnl;
+          });
+        });
+        // Occurrences counts weeks in the regime, not trades.
+        exps.forEach((exp) => {
+          const regime = regimeByExpiry[exp] || 'RANGING';
+          if (regimeFilter !== 'ALL' && regime !== regimeFilter) return;
+          if (regimeData[regime]) regimeData[regime].occurrences++;
+        });
+        // Best strategy per regime = highest total P&L there.
+        const bestName = {};
+        Object.entries(perRegimeTemplate).forEach(([regime, totals]) => {
+          bestName[regime] = Object.entries(totals).sort((a, b) => b[1] - a[1])[0][0];
+        });
 
         // Calculate metrics per regime
         const results = [];
@@ -11000,7 +11080,7 @@ function finishBacktest() {
             maxDD: Math.round(maxDD),
             sharpe: sharpe.toFixed(2),
             calmar: calmar.toFixed(2),
-            bestStrategy: strategyFilter === 'all' ? 'Iron Condor' : strategyFilter
+            bestStrategy: bestName[regime] || strategyFilter
           });
         });
 
@@ -11023,7 +11103,9 @@ function finishBacktest() {
         $('#regimeBacktestTable').style.display = 'table';
         $('#exportRegimeBtn').disabled = false;
         $('#runRegimeBacktestBtn').disabled = false;
-        $('#regimeBacktestStatus').textContent = `Regime backtest complete: ${Object.keys(regimeData).length} regimes analyzed over ${weeks} weeks.`;
+        $('#regimeBacktestStatus').textContent = results.length
+          ? `Regime backtest complete: ${Object.keys(regimeData).length} regimes over ${exps.length} weeks of real history (7-DTE weekly trades, model prices). Regimes classified from weekly spot return + IV; EVENT cannot be detected from this data.`
+          : 'No trades in this selection — try All Regimes (EVENT cannot be detected from spot/IV history).';
         $('#regimeBacktestStatus').className = 'status-line';
         
         window.lastRegimeBacktest = results;
@@ -11685,6 +11767,24 @@ function finishBacktest() {
       let liveNseSocket = null;
       let liveNseInterval = null;
 
+      // Offline simulation for the Live Feed. simulateLiveNSE was called by
+      // connectLiveNSE but never defined, so "Simulation Mode (Offline)" threw
+      // a ReferenceError and left the Connect button disabled. This replays
+      // the last known spot with small labelled ticks — it is NOT live market
+      // data, and the status line says so on every tick.
+      function simulateLiveNSE(interval) {
+        let simSpot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
+        const tick = () => {
+          simSpot = Math.max(1, simSpot + (Math.random() - 0.5) * 10);
+          const el = document.getElementById('liveSpot');
+          if (el) el.textContent = simSpot.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+          const st = document.getElementById('liveNseStatus');
+          if (st) st.textContent = 'SIMULATED ticks (offline) — not live market data | Spot: ' + simSpot.toFixed(2);
+        };
+        tick();
+        liveNseInterval = setInterval(tick, interval);
+      }
+
       function connectLiveNSE() {
         const source = $('#liveNseSource').value;
         const interval = Number($('#liveNseInterval').value) * 1000;
@@ -12066,7 +12166,7 @@ function finishBacktest() {
 
       function updateLiveMetrics(data, latency) {
         const spot = data.records.underlyingValue || 24500;
-        const vix = data.records.indiaVIX?.lastPrice || 15;
+        const vix = data.records.indiaVIX?.lastPrice ?? getLiveVix();
         
         // Calculate PCR and Max Pain from chain
         let totalCallOI = 0, totalPutOI = 0;
@@ -12098,7 +12198,7 @@ function finishBacktest() {
         const pcr = totalCallOI > 0 ? totalPutOI / totalCallOI : 1;
 
         $('#liveSpot').textContent = Math.round(spot).toLocaleString('en-IN');
-        $('#liveVIX').textContent = vix.toFixed(2);
+        $('#liveVIX').textContent = vix === null ? '--' : vix.toFixed(2);
         $('#livePCR').textContent = pcr.toFixed(2);
         $('#liveMaxPain').textContent = maxPainStrike.toLocaleString('en-IN');
         $('#liveLatency').textContent = `${latency}ms`;
@@ -12568,7 +12668,7 @@ function finishBacktest() {
         recommended = methods[method] || 1;
         recommended = Math.max(1, Math.min(recommended, Math.floor(capital * leverageCap / 100000)));
 
-        const notional = recommended * 24000 * lotSize; // approx notional
+        const notional = recommended * (getSpot() || 24000) * lotSize; // live spot; 24000 only if no spot yet
 
         $('#resKelly').textContent = (fullKelly * 100).toFixed(1) + '%';
         $('#resFracKelly').textContent = (fracKelly * 100).toFixed(1) + '%';
@@ -12869,7 +12969,9 @@ function finishBacktest() {
 
         dtes.forEach(dte => {
           const t = dte / 365;
-          // Term structure: IV typically rises with DTE (contango) or falls (backwardation)
+          // Term structure is MODELLED, not observed: the live chain has a
+          // single expiry, so longer-DTE rows are filled with a sin() curve.
+          // The panel now says so; never read these cells as market IVs.
           const termAdj = Math.sin(dte / 90) * 0.02;
           strikes.forEach(offset => {
             const k = atmStrike + offset;
@@ -13217,6 +13319,8 @@ function finishBacktest() {
       function updateFuturesData() {
         if (!state.chain) return;
         const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
+        // ESTIMATED futures price (spot + 0.2% cost-of-carry assumption) — not
+        // a market quote. The panel labels it as such; never present it as live.
         const futPrice = spot * (1 + 0.002);
         // Derive OI from chain data (sum of CE + PE OI if available)
         let totalOi = 0;
@@ -13228,7 +13332,7 @@ function finishBacktest() {
           if (ceOi > 0) { totalOi += ceOi; oiCount++; }
           if (peOi > 0) { totalOi += peOi; oiCount++; }
         });
-        const oi = oiCount > 0 ? totalOi : 14500000;
+        const oi = oiCount > 0 ? totalOi : null; // no chain OI data: show '--', never a made-up number
         // OI change from chain (compare CE vs PE OI imbalance as proxy)
         const ceTotal = legacyRows.reduce((s, d) => s + Number(d.ce_oi || 0), 0);
         const peTotal = legacyRows.reduce((s, d) => s + Number(d.pe_oi || 0), 0);
@@ -13236,19 +13340,21 @@ function finishBacktest() {
         // Cost of carry proxy from futures-spot basis
         const coc = ((futPrice - spot) / spot * 100).toFixed(2);
 
-        $('#futPrice').textContent = futPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        $('#futOI').textContent = Math.round(oi / 100000).toLocaleString() + 'L';
+        $('#futPrice').textContent = futPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' (est.)';
+        $('#futOI').textContent = oi === null ? '--' : Math.round(oi / 100000).toLocaleString() + 'L';
         $('#futOIChange').textContent = oiChange + '%';
-        $('#futCoC').textContent = coc + '%';
+        $('#futCoC').textContent = coc + '% (assumed)';
 
         const signalEl = $('#futBuildupSignal');
         let signal = '', cls = 'muted';
-        const priceChange = (futPrice - spot) / spot * 100;
-        if (priceChange > 0.5 && Number(oiChange) > 1) { signal = 'LONG BUILDUP — Bullish'; cls = 'green'; }
-        else if (priceChange < -0.5 && Number(oiChange) > 1) { signal = 'SHORT BUILDUP — Bearish'; cls = 'red'; }
-        else if (priceChange < 0 && Number(oiChange) < -1) { signal = 'LONG UNWINDING — Weakness'; cls = 'amber'; }
-        else if (priceChange > 0 && Number(oiChange) < -1) { signal = 'SHORT COVERING — Relief'; cls = 'blue'; }
-        else { signal = 'NEUTRAL — No clear buildup'; cls = 'muted'; }
+        // The futures price is an estimate, so its "price change" is a fixed
+        // +0.2% and cannot drive a buildup signal. oiChange is the real
+        // CE-vs-PE open-interest imbalance from the live chain — base the
+        // signal on that alone and say so.
+        const oiImb = Number(oiChange);
+        if (oiImb > 1) { signal = 'CALL OI DOMINANT — more call open interest'; cls = 'green'; }
+        else if (oiImb < -1) { signal = 'PUT OI DOMINANT — more put open interest'; cls = 'amber'; }
+        else { signal = 'BALANCED OI — no clear lean'; cls = 'muted'; }
         signalEl.textContent = signal;
         signalEl.className = 'status-line ' + cls;
       }
@@ -13336,7 +13442,7 @@ window.runStrategyComparison = function() {
 window.runAIRecommendations = function() {
   if (!state.chain) { toast('Load option chain first.'); return; }
   const regime = classifyRegime();
-  const vix = Number(state.chain.records?.indiaVIX?.lastPrice) || 15;
+  const vix = getLiveVix();
   const pcr = getPCR();
   const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
   const maxPain = getMaxPain() || spot;
@@ -13373,7 +13479,7 @@ window.runAIRecommendations = function() {
   top3.forEach((s, i) => {
     html += '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:6px;">' +
       '<div style="font-weight:700;">' + (i+1) + '. ' + s.name + ' <span style="color:#0f8271;">(Score ' + s.score.toFixed(0) + ', POP ' + (s.pop||'--') + '%)</span></div>' +
-      '<div style="font-size:10.5px; color:var(--muted); margin-top:2px;">Suitable for ' + regime + ' regime at VIX ' + vix.toFixed(1) + '.</div>' +
+      '<div style="font-size:10.5px; color:var(--muted); margin-top:2px;">Suitable for ' + regime + ' regime at VIX ' + (vix === null ? 'n/a' : vix.toFixed(1)) + '.</div>' +
       '</div>';
   });
   if (unsuit.length) {
@@ -13849,8 +13955,11 @@ window.renderTradeLedger = function() {
         setScenarioStatus('Choose a start date within the loaded historical dataset.');
         return;
       }
-      if (observed.iso !== selected) sEl.value = observed.iso;
-      setScenarioStatus(`Start date aligned to the observed historical snapshot: ${observed.iso}.`);
+      // Do NOT overwrite the picked date with the Friday observation: the entry
+      // is priced at the picked date's time-to-expiry (45 days for a Saturday
+      // pick — the market is closed, so spot/IV come from the Friday snapshot
+      // below). Overwriting it to Friday priced every "45-DTE" trade at 46 DTE.
+      setScenarioStatus(`Start ${selected}: spot & IV from the last observation on or before it (${observed.iso}).`);
     }
     populateScenarioExpiries();
   };
@@ -13902,13 +14011,21 @@ window.renderTradeLedger = function() {
       }
     }
 
+    // The simulator panel's own Slippage field (#scenarioSlippage) is the one the
+    // user sees — read it first. #btSlippage lives in the Day-by-Day tab and
+    // used to shadow it, so the visible field did nothing and real slippage
+    // was double the displayed value.
+    const slipPanel = Number(ui('scenarioSlippage')?.value);
+    const slipTab = Number(ui('btSlippage')?.value);
+    const slippage = (Number.isFinite(slipPanel) && slipPanel >= 0) ? slipPanel
+      : (Number.isFinite(slipTab) && slipTab >= 0) ? slipTab : 1;
     return {
       legs: scenarioLegs, start: startStr, end: endStr,
       startSpot: spot, vol: vol,
        series: observations,
        quotes: window.historicalCsv?.optionQuotes,
       repriceEntry: true,
-      lotSize: window.getBuilderScenario().lotSize, slippage: Number(ui('btSlippage')?.valueAsNumber ?? ui('scenarioSlippage')?.valueAsNumber ?? 1), sample: randGaussian,
+      lotSize: window.getBuilderScenario().lotSize, slippage, sample: randGaussian,
       stopLossPct: Number(ui('btStopLossPct')?.valueAsNumber ?? 0),
       profitTargetPct: Number(ui('btProfitTargetPct')?.valueAsNumber ?? 0)
     };
@@ -13941,12 +14058,16 @@ window.renderTradeLedger = function() {
     if (currentSimulationRows.length) runDayWiseSimulation();
   };
 
-  // The historical CSV ends 2026-11-17, but defaultRange() is relative to
-  // today and drifts past it, so the default/Normal presets would otherwise
-  // run days on carried-forward marks. Clamp the end to the last CSV expiry
-  // when the dataset is loaded; untouched when it is not.
+  // The historical CSV's last observation is 2026-11-27, but defaultRange() is
+  // relative to today and drifts past it, so the default/Normal presets would
+  // otherwise run days on carried-forward marks. Clamp the end to the last
+  // expiry ON OR BEFORE the last observation — not the last expiry in the file
+  // (2026-12-01 has no closing row yet, so it must not be a default end).
+  // Untouched when no dataset is loaded.
   function clampEndToCsv(iso) {
-    const last = window.historicalCsv?.expiries?.at(-1);
+    const exps = window.historicalCsv?.expiries || [];
+    const lastObs = window.historicalCsv?.observations?.at(-1)?.iso;
+    const last = lastObs ? [...exps].reverse().find((e) => e <= lastObs) : exps.at(-1);
     return (last && iso > last) ? last : iso;
   }
 
@@ -13979,6 +14100,12 @@ window.renderTradeLedger = function() {
   window.runDayWiseMonteCarlo = function() {
     try { setScenarioStatus(BacktestCore.monteCarloSummary(scenarioConfig())); }
     catch (error) { setScenarioStatus(error.message); }
+    // Monte Carlo returns summary stats only, no day-wise rows, so the graph
+    // keeps showing the last day-wise run — say so in its caption.
+    const cap = document.getElementById('btChartCaption');
+    if (cap && cap.style.display !== 'none' && !cap.textContent.includes('Monte Carlo')) {
+      cap.textContent += ' Monte Carlo 20x ran on the same setup (summary only); the graph still shows the last day-wise run.';
+    }
   };
 
   function formatDateISO(d) {
@@ -14507,6 +14634,34 @@ window.renderTradeLedger = function() {
         {action: 'BUY', type: 'CE', strike: atm + 1500, qty: 1, entryPrice: null}
       ];
     }
+    // Date guard: refuse runs the dataset cannot support honestly. scenario()
+    // silently interpolates / backfills / carries forward, so without this the
+    // simulator would show fabricated P&L for trades outside the data (e.g.
+    // entries before 2025-01-08, or the 2026-12-01 expiry whose close is not
+    // in the file yet). The guard only applies when the dataset is loaded.
+    const obsGuard = window.historicalCsv?.observations;
+    if (obsGuard && obsGuard.length) {
+      const gStart = ui('scenarioStartDate').value;
+      const gEnd = ui('scenarioEndDate').value;
+      const firstObs = obsGuard[0].iso, lastObs = obsGuard[obsGuard.length - 1].iso;
+      const entryObs = BacktestCore.spotOnOrBefore(obsGuard, gStart);
+      const entryAgeDays = entryObs ? (Date.parse(gStart) - Date.parse(entryObs.iso)) / 86400000 : Infinity;
+      let guardReason = null;
+      if (!entryObs || entryAgeDays > 4) {
+        guardReason = `No historical observation within 4 days of the start date ${gStart} (earliest data ${firstObs}). Pick a later start date.`;
+      } else if (gEnd > lastObs) {
+        guardReason = `Expiry ${gEnd} is past the last observed close ${lastObs}. Pick an earlier expiry.`;
+      } else {
+        const missing = [];
+        for (let d = new Date(gStart + 'T12:00:00'); d <= new Date(gEnd + 'T12:00:00'); d.setDate(d.getDate() + 1)) {
+          if (d.getDay() === 0 || d.getDay() === 6) continue;
+          const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          if (!obsGuard.some((o) => o.iso === iso)) missing.push(iso);
+        }
+        if (missing.length) guardReason = `Historical data is missing for ${missing.length} trading day(s) in this window (${missing.slice(0, 5).join(', ')}${missing.length > 5 ? '…' : ''}). Pick a different window.`;
+      }
+      if (guardReason) { setScenarioStatus(guardReason); if (typeof toast === 'function') toast(guardReason); return; }
+    }
     let result;
     try { result = BacktestCore.scenario(scenarioConfig()); }
     catch (error) { clearDayWiseSimulation(); setScenarioStatus(error.message); return; }
@@ -14586,6 +14741,7 @@ window.renderTradeLedger = function() {
         const fricStr = r.dayFriction > 0 ? '-₹' + r.dayFriction.toLocaleString('en-IN') : '₹0';
         const netStr = (r.dailyNetPnl >= 0 ? '+₹' : '-₹') + Math.abs(r.dailyNetPnl).toLocaleString('en-IN');
         const cumNetStr = (r.cumNetPnl >= 0 ? '+₹' : '-₹') + Math.abs(r.cumNetPnl).toLocaleString('en-IN');
+        const srcLabel = { observed: 'Observed', interpolated: 'Interp.', 'carried-forward': 'Carried', backfilled: 'Backfilled', simulated: 'Simulated' }[r.spotSource] || r.spotSource || '--';
         return `
           <tr>
             <td style="font-weight:600;">${r.day}</td>
@@ -14597,6 +14753,7 @@ window.renderTradeLedger = function() {
             <td class="num" style="color:#a8690b;">${fricStr}</td>
             <td class="num" style="color:${isWin ? '#15824c' : '#cf3746'}; font-weight:700;">${netStr}</td>
             <td class="num" style="color:${r.cumNetPnl >= 0 ? '#0f8271' : '#cf3746'}; font-weight:800;">${cumNetStr}</td>
+            <td style="text-align:center; font-size:10px; color:#6a7686;" title="Data provenance for this day's spot & IV: Observed = real close, Interp. = interpolated between weekly closes, Carried/Backfilled = no row in the file">${srcLabel}</td>
             <td style="text-align:center; font-size:11px;">
               <span style="display:inline-block; padding:2px 8px; border-radius:10px; font-weight:700; background:${isWin ? '#e4f5ec' : '#fdeaec'}; color:${isWin ? '#15824c' : '#cf3746'};">
                 ${isWin ? '✅ Profit' : '❌ Loss'}${r.closedEarly ? (r.closeReason === 'SL' ? ' \u00b7 SL exit' : ' \u00b7 PT exit') : ''}
@@ -14607,9 +14764,16 @@ window.renderTradeLedger = function() {
     }
   }
 
+  // Day-wise payoff graph: cumulative P&L (line) + daily P&L (bars) on the
+  // left ₹ axis, NIFTY spot (line) on the right axis. Vertical markers flag
+  // the expiry date and any early SL/PT exit. Drawn by a tiny inline plugin
+  // (no annotation plugin loaded) so nothing new is added to the page.
   function renderInstitutionalChart(rows) {
     const chartBox = document.getElementById('btChartContainer');
     const canvas = document.getElementById('dayWiseBtChart');
+    const placeholder = document.getElementById('btChartPlaceholder');
+    const canvasWrap = document.getElementById('btChartCanvasWrap');
+    const caption = document.getElementById('btChartCaption');
     if (!chartBox || !canvas) return;
     chartBox.style.display = 'block';
 
@@ -14617,11 +14781,70 @@ window.renderTradeLedger = function() {
       dayWiseChartInstance.destroy();
       dayWiseChartInstance = null;
     }
-    if (typeof Chart === 'undefined') return;
+    // No data yet (or Chart.js unavailable): friendly placeholder, never a
+    // blank or broken chart. The table below still shows every day's P&L.
+    if (!rows || !rows.length) {
+      if (placeholder) { placeholder.style.display = 'flex'; placeholder.textContent = 'Run a simulation above to see the day-wise payoff graph \u2014 cumulative P&L, daily P&L and NIFTY spot, day by day to expiry.'; }
+      if (canvasWrap) canvasWrap.style.display = 'none';
+      if (caption) caption.style.display = 'none';
+      return;
+    }
+    if (typeof Chart === 'undefined') {
+      if (placeholder) { placeholder.style.display = 'flex'; placeholder.textContent = 'Chart library not available right now \u2014 the table below still shows every day\u2019s P&L.'; }
+      if (canvasWrap) canvasWrap.style.display = 'none';
+      if (caption) caption.style.display = 'none';
+      return;
+    }
+    if (placeholder) placeholder.style.display = 'none';
+    if (canvasWrap) canvasWrap.style.display = 'block';
 
     const labels = rows.map(r => r.iso.slice(5));
     const netDailyPnls = rows.map(r => r.dailyNetPnl);
     const netCumPnls = rows.map(r => r.cumNetPnl);
+    const spots = rows.map(r => r.spot);
+
+    // Event markers: expiry (if it falls inside the plotted days) and any
+    // early SL/PT exit (the last row). Same index = one combined label.
+    const expiryIso = (typeof ui === 'function' && ui('scenarioEndDate')) ? ui('scenarioEndDate').value : '';
+    const expiryIdx = expiryIso ? rows.findIndex(r => r.iso === expiryIso) : -1;
+    const lastRow = rows[rows.length - 1];
+    const earlyIdx = (lastRow && lastRow.closedEarly) ? rows.length - 1 : -1;
+    const marks = [];
+    if (expiryIdx >= 0 && expiryIdx !== earlyIdx) marks.push({ index: expiryIdx, label: 'Expiry ' + expiryIso.slice(5), color: '#a8690b' });
+    if (earlyIdx >= 0) {
+      const reason = lastRow.closeReason === 'SL' ? 'SL exit' : 'PT exit';
+      marks.push({ index: earlyIdx, label: earlyIdx === expiryIdx ? 'Expiry \u00b7 ' + reason : reason, color: '#cf3746' });
+    }
+    const simEventLines = {
+      id: 'simEventLines',
+      afterDraw(chart) {
+        const chartMarks = chart.options?.plugins?.simEventLines?.marks || [];
+        if (!chartMarks.length) return;
+        const xScale = chart.scales.x;
+        const area = chart.chartArea;
+        const ctx = chart.ctx;
+        ctx.save();
+        ctx.font = 'bold 10px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        chartMarks.forEach(m => {
+          const x = xScale.getPixelForValue(m.index);
+          if (x < area.left || x > area.right) return;
+          ctx.strokeStyle = m.color;
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.moveTo(x, area.top); ctx.lineTo(x, area.bottom); ctx.stroke();
+          ctx.setLineDash([]);
+          const w = ctx.measureText(m.label).width + 10;
+          const lx = Math.max(area.left + w / 2, Math.min(area.right - w / 2, x));
+          ctx.fillStyle = 'rgba(255,255,255,0.88)';
+          ctx.fillRect(lx - w / 2, area.top + 2, w, 15);
+          ctx.fillStyle = m.color;
+          ctx.fillText(m.label, lx, area.top + 10);
+        });
+        ctx.restore();
+      }
+    };
 
     dayWiseChartInstance = new Chart(canvas, {
       type: 'bar',
@@ -14629,16 +14852,29 @@ window.renderTradeLedger = function() {
         labels,
         datasets: [
           {
-            label: 'Daily Net P&L (₹)',
+            label: 'NIFTY Spot',
+            data: spots,
+            type: 'line',
+            borderColor: '#475569',
+            backgroundColor: '#475569',
+            borderWidth: 1.5,
+            fill: false,
+            tension: 0.25,
+            pointRadius: 0,
+            yAxisID: 'ySpot',
+            order: 0
+          },
+          {
+            label: 'Daily Net P&L (\u20b9)',
             data: netDailyPnls,
             backgroundColor: netDailyPnls.map(v => v >= 0 ? 'rgba(21, 130, 76, 0.7)' : 'rgba(207, 55, 70, 0.7)'),
             borderColor: netDailyPnls.map(v => v >= 0 ? '#15824c' : '#cf3746'),
             borderWidth: 1,
-            yAxisID: 'yDaily',
+            yAxisID: 'yCum',
             order: 2
           },
           {
-            label: 'Cumulative Net P&L (₹)',
+            label: 'Cumulative Net P&L (\u20b9)',
             data: netCumPnls,
             type: 'line',
             borderColor: '#0f8271',
@@ -14657,12 +14893,14 @@ window.renderTradeLedger = function() {
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { display: false },
+          simEventLines: { marks },
+          legend: { display: true, position: 'top', labels: { font: { size: 10 }, boxWidth: 10, usePointStyle: true } },
           tooltip: {
             callbacks: {
               label: ctx => {
+                if (ctx.dataset.yAxisID === 'ySpot') return ctx.dataset.label + ': \u20b9' + Number(ctx.parsed.y).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                 const val = Math.round(ctx.parsed.y);
-                return ctx.dataset.label + ': ' + (val >= 0 ? '+₹' : '-₹') + Math.abs(val).toLocaleString('en-IN');
+                return ctx.dataset.label + ': ' + (val >= 0 ? '+\u20b9' : '-\u20b9') + Math.abs(val).toLocaleString('en-IN');
               }
             }
           }
@@ -14671,18 +14909,28 @@ window.renderTradeLedger = function() {
           x: { ticks: { font: { size: 10 }, maxTicksLimit: 15 }, grid: { display: false } },
           yCum: {
             type: 'linear', position: 'left',
-            title: { display: true, text: 'Net Cumulative P&L (₹)', color: '#0f8271', font: { size: 11, weight: 'bold' } },
-            ticks: { font: { size: 10 }, callback: v => '₹' + Math.round(v).toLocaleString('en-IN') }
+            title: { display: true, text: 'P&L (\u20b9)', color: '#0f8271', font: { size: 11, weight: 'bold' } },
+            ticks: { font: { size: 10 }, callback: v => '\u20b9' + Math.round(v).toLocaleString('en-IN') }
           },
-          yDaily: {
+          ySpot: {
             type: 'linear', position: 'right',
-            title: { display: true, text: 'Daily Net P&L (₹)', color: '#6a7686', font: { size: 11 } },
-            ticks: { font: { size: 10 }, callback: v => '₹' + Math.round(v).toLocaleString('en-IN') },
+            title: { display: true, text: 'NIFTY Spot (\u20b9)', color: '#475569', font: { size: 11 } },
+            ticks: { font: { size: 10 }, callback: v => '\u20b9' + Math.round(v).toLocaleString('en-IN') },
             grid: { drawOnChartArea: false }
           }
         }
-      }
+      },
+      plugins: [simEventLines]
     });
+
+    // Honest one-line caption: what the graph is, and what it is not.
+    if (caption) {
+      let txt = 'Leg prices are Black-Scholes model prices, not historical option closes; daily spot & IV rows are partly interpolated between weekly closes.';
+      if (lastRow && lastRow.closedEarly) txt += ` Closed early on ${lastRow.iso} (${lastRow.closeReason === 'SL' ? 'stop loss' : 'profit target'}); expiry ${expiryIso || '\u2014'} was not reached.`;
+      else if (expiryIso) txt += ` Held to expiry ${expiryIso}.`;
+      caption.textContent = txt;
+      caption.style.display = 'block';
+    }
   }
 
   // ── Sync with Builder ──
@@ -14764,7 +15012,15 @@ window.renderTradeLedger = function() {
     if (dayWiseChartInstance) { dayWiseChartInstance.destroy(); dayWiseChartInstance = null; }
     currentSimulationRows = [];
     opstraSimulationSteps = [];
-    document.getElementById('btChartContainer').style.display = 'none';
+    // Back to the empty state: placeholder, not a hidden box or a dead canvas.
+    const chartBox = document.getElementById('btChartContainer');
+    const chartPh = document.getElementById('btChartPlaceholder');
+    const chartWrap = document.getElementById('btChartCanvasWrap');
+    const chartCap = document.getElementById('btChartCaption');
+    if (chartBox) chartBox.style.display = 'block';
+    if (chartPh) { chartPh.style.display = 'flex'; chartPh.textContent = 'Run a simulation above to see the day-wise payoff graph \u2014 cumulative P&L, daily P&L and NIFTY spot, day by day to expiry.'; }
+    if (chartWrap) chartWrap.style.display = 'none';
+    if (chartCap) chartCap.style.display = 'none';
     document.getElementById('btTableWrap').style.display = 'none';
     document.getElementById('btKpiStrip').style.display = 'none';
     ui('opstraLegsBody').replaceChildren();

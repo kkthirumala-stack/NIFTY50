@@ -226,7 +226,12 @@
       if (weekday > 0 && weekday < 6) dates.push(iso);
     }
     if (dates.length < 2 || dates.at(-1) !== end) throw new Error('Choose at least two weekdays and a weekday expiry date.');
-    const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(dates[0])) / DAY / 365, vol, rate, repriceEntry, quotes, dates[0], end);
+    // Entry is priced at the INTENDED entry date's time-to-expiry, not the first
+    // trading day's: a Saturday entry (45 days before a Tuesday expiry) is
+    // priced at 45/365 with Friday's spot/IV, not at 46/365. For a weekday
+    // start this is identical (dates[0] === start). The first mark is the
+    // next trading day, so day-0 shows the weekend move honestly.
+    const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(start)) / DAY / 365, vol, rate, repriceEntry, quotes, dates[0], end);
     const slipCost = (legList) => legList.reduce((n, leg) => n + slippage * lotSize * leg.qty, 0);
     // fullCosts: brokerage + STT + exchange + SEBI + stamp + GST via the shared FEES table, on entry AND on exit.
     const entryCost = fullCosts
