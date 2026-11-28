@@ -308,7 +308,13 @@
     }
 
     /* Advanced tools wrapper: one collapsed line by default, spans the full width. */
-    #advancedTools { grid-column: 1 / -1; }
+    /* Starts right of the sticky rail in the 3-column workbench: a full-width
+       section inside the same grid slides underneath the rail as the page
+       scrolls, hiding the beginnings of its headings. Focus/Dashboard hide
+       the rail and narrow screens stack to one column, so it spans full
+       width there instead. */
+    #advancedTools { grid-column: 2 / -1; }
+    body[data-layout="focus"] #advancedTools, body[data-layout="dashboard"] #advancedTools { grid-column: 1 / -1; }
     #advancedTools > summary { font-weight: 800; font-size: 13px; padding: 10px 12px; cursor: pointer; }
 
     /* Enhanced layouts (Opstra / Sensibull / OptionStrat style): Pro = 3-column workbench,
@@ -332,7 +338,10 @@
     .oi-bar.ce > div { background: var(--teal); }
     .oi-bar.pe > div { background: #6b4fbb; }
 
-    .rail { grid-column: 1; padding: 0; overflow: hidden; position: sticky; top: 12px; }
+    /* Flex column capped at the viewport height: the strategy list flexes to
+       whatever space is left, so the filter chips and Sort by row always stay
+       visible instead of falling below the fold. */
+    .rail { grid-column: 1; padding: 0; overflow: hidden; position: sticky; top: 12px; display: flex; flex-direction: column; max-height: calc(100vh - 24px); }
     section.board[aria-label="Positions"] { grid-column: 2; }
     .street { grid-column: 3; display: grid; gap: 12px; min-width: 0; }
     .risk-rail { position: static; height: auto; }
@@ -399,14 +408,16 @@
 
     /* Flat strategy name list (replaces category buckets) */
     .strategy-name-list { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); margin: 10px 12px 8px; overflow: hidden; }
-    .strategy-list-head { display: flex; align-items: center; gap: 6px; padding: 9px 12px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
-    .strategy-list-items { max-height: calc(100vh - 280px); min-height: 360px; overflow-y: auto; }
+    .strategy-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 12px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
+    .strategy-name-list { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    .strategy-list-items { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
     .strategy-list-row { display: flex; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; cursor: pointer; font-size: 12.5px; transition: background .1s, border-color .1s; }
     .strategy-list-row:last-child { border-bottom: none; }
     .strategy-list-row:hover { background: var(--panel-alt); }
     .strategy-list-row:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
     .strategy-list-row.selected { background: var(--teal-soft); border-left-color: var(--teal); font-weight: 700; }
     .strategy-list-row .sl-name { white-space: normal; overflow-wrap: anywhere; min-width: 0; flex: 1; }
+    .strategy-list-row .sl-name-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     /* Mini payoff diagram at the right of each visible list row (the card grid
        below is display:none, so diagrams must live here to be seen). */
     .strategy-list-row .sl-mini { flex: 0 0 76px; margin-left: 8px; }
@@ -891,6 +902,7 @@
     @media (max-width: 1080px) {
       .workspace { grid-template-columns: 1fr; }
       .rail, section.board[aria-label="Positions"], .street { grid-column: 1; position: static; }
+      #advancedTools { grid-column: 1 / -1; }
       .template-scroll { max-height: 300px; }
       .strat-group-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
       .direction-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -6075,7 +6087,7 @@
           return `<div class="strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0"
             onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${esc(t.name)}');}">
-            <div class="sl-name">${t.name} ${warn}<div class="sl-deploy ${sig.cls}" title="${sig.title}">${sig.text}</div></div>
+            <div class="sl-name"><span class="sl-name-text">${t.name} ${warn}</span><div class="sl-deploy ${sig.cls}" title="${sig.title}">${sig.text}</div></div>
             <div class="sl-mini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div>
             <div class="sl-pop">${pop}</div>
           </div>`;
