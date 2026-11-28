@@ -228,7 +228,7 @@ test('historicalTrades prices options with the shared Black-Scholes price, not t
   // After the fix these must match rollingTrades exactly (same legs, same price).
   const rollStraddle = rollingTrades(hist, [['SELL', 'CE', 0, 1], ['SELL', 'PE', 0, 1]]);
   const rollCondor = rollingTrades(hist, [['BUY', 'PE', -800, 1], ['SELL', 'PE', -400, 1], ['SELL', 'CE', 400, 1], ['BUY', 'CE', 800, 1]]);
-  assert.equal(straddle.length, 96);
+  assert.equal(straddle.length, 97);
   assert.ok(Math.abs(straddle.reduce((a, r) => a + r.netPnl, 0) - rollStraddle.totalNet) < 1);
   assert.ok(Math.abs(condor.reduce((a, r) => a + r.netPnl, 0) - rollCondor.totalNet) < 1);
   // The old buggy price overstated the straddle by ~12x; the corrected total is under 200k.
@@ -239,7 +239,7 @@ test('historicalTrades bull call spread can win (debit sign fixed)', () => {
   const fs = require('node:fs');
   const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
   const bull = historicalTrades(hist, { strategy: 'bull_call_spread' });
-  assert.equal(bull.length, 96);
+  assert.equal(bull.length, 97);
   assert.ok(bull.filter(r => r.netPnl > 0).length > 0, 'a debit spread must win on up weeks');
   assert.ok(bull.reduce((a, r) => a + r.netPnl, 0) > -200000, 'total must not be the old -1.1m artefact');
 });
@@ -249,8 +249,8 @@ test('rollingTrades backtests any template over all weekly expiries', () => {
   const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
   const workbench = [['SELL', 'PE', -500, 1], ['BUY', 'PE', -1100, 1], ['SELL', 'PE', -1500, 1], ['BUY', 'PE', -2200, 1], ['BUY', 'PE', -2700, 1], ['SELL', 'PE', -3300, 1], ['SELL', 'CE', 500, 1], ['BUY', 'CE', 1100, 1], ['SELL', 'CE', 1500, 1], ['BUY', 'CE', 2200, 1], ['BUY', 'CE', 2700, 1], ['SELL', 'CE', 3300, 1]];
   const result = rollingTrades(hist, workbench);
-  assert.equal(result.trades.length, 96);
-  assert.ok(result.wins > 0 && result.wins < 96);
+  assert.equal(result.trades.length, 97);
+  assert.ok(result.wins > 0 && result.wins < 97);
   assert.ok(Number.isFinite(result.totalNet) && Number.isFinite(result.maxDrawdown));
   assert.deepEqual(rollingTrades(hist, []), { trades: [], wins: 0, winRate: 0, totalNet: 0, avgNet: 0, best: 0, worst: 0, maxDrawdown: 0 });
 });
