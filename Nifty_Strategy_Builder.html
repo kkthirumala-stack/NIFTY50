@@ -620,8 +620,10 @@
     .analysis-card .ac-head { padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--panel-alt); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
     .analysis-card .metric { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 12px; border-right: 0; border-bottom: 1px solid #edf1f4; }
     .analysis-card .metric:last-child { border-bottom: 0; }
-    .analysis-card .metric .k { font-size: 10px; flex: 0 0 auto; }
-    .analysis-card .metric .v { font-size: 13px; margin-top: 0; text-align: right; }
+    .analysis-card .metric .k { font-size: 10px; flex: 1 1 auto; min-width: 0; white-space: normal; overflow: visible; }
+    .analysis-card .metric .v { font-size: 13px; margin-top: 0; text-align: right; flex: 0 0 auto; white-space: nowrap; overflow: visible; }
+    /* The recommended strategy name is long; let it wrap instead of ellipsizing. */
+    #execStrategy { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
     body.dark .analysis-card .metric { border-bottom-color: var(--border); }
     @container (max-width: 560px) { .payoff-layout { grid-template-columns: 1fr; } }
     /* Compact OI summary above the option chain (Sensibull-style OI analysis). */
@@ -4398,6 +4400,17 @@
       const { normalCdf, optionModelPrice, payoffAt: payoffOfLegs, computePayoffStats } = PayoffMath;
 
       // ATM implied vol (decimal) from the live chain; DEFAULT_IV only when no chain IV exists.
+      // ATM IV as displayed everywhere (CE IV at the ATM strike, PE fallback):
+      // the single source of truth for the 1-sigma expected move, so the
+      // dashboard strip, the analysis card and the exec summary can never
+      // disagree. (atmIvDecimal() below averages CE+PE and is NOT this number.)
+      function atmIvCeFirstPct() {
+        const rows = getOiRows();
+        const atm = getAtm();
+        const r = rows.find((x) => x.strike === atm);
+        if (r) { const v = r.callIv || r.putIv || 0; if (v > 0) return v; }
+        return PayoffMath.CONFIG.DEFAULT_IV * 100;
+      }
       function atmIvDecimal() {
         const rows = getOiRows().filter((r) => (r.callIv > 0 || r.putIv > 0));
         const spot = getSpot();
@@ -4943,7 +4956,7 @@
         const emEl = document.getElementById('mExpMove');
         if (emEl) {
           const spotNow = getSpot();
-          const ivDec = atmIvDecimal();
+          const ivDec = atmIvCeFirstPct() / 100;
           const yrsNow = Math.max(0.001, timeToExpiryYears());
           const expMove = (spotNow > 0 && ivDec > 0) ? spotNow * ivDec * Math.sqrt(yrsNow) : null;
           emEl.textContent = expMove !== null ? `±${formatMoney(expMove)}` : '--';
@@ -5180,7 +5193,7 @@
 
         // Breakevens
         const stats = getPayoffStats();
-        stats.breakevens.forEach((be) => {
+        stats.breakevens.forEach((be, bi) => {
           if (be < minX || be > maxX) return;
           const bx = x(be);
           ctx.strokeStyle = '#a8690b';
@@ -5192,7 +5205,10 @@
           ctx.beginPath(); ctx.arc(bx, zeroY, 4, 0, Math.PI * 2); ctx.fill();
           ctx.font = 'bold 9.5px "Segoe UI", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(`BE ${be}`, bx, zeroY - 8);
+          // Stagger the labels onto alternate rows so the two breakevens can
+          // never print on top of each other, and keep each label on-canvas.
+          const labelX = Math.max(42, Math.min(width - 42, bx));
+          ctx.fillText(`BE ${be}`, labelX, zeroY - 8 - (bi % 2) * 14);
         });
 
         // Spot Line
@@ -5214,7 +5230,10 @@
         ctx.fillStyle = '#55636f';
         ctx.font = '10px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
-        const step = Math.round((maxX - minX) / 8 / 50) * 50 || 100;
+        // Widen the tick step until labels have room (>=55px apart) at this
+        // canvas width; the old fixed ~8 ticks ran together on narrow boards.
+        let step = 50;
+        while (step * (plotW / (maxX - minX)) < 55 && step < 5000) step += 50;
         const firstStrike = Math.ceil(minX / step) * step;
         for (let s = firstStrike; s <= maxX; s += step) {
           const sx = x(s);
@@ -10172,7 +10191,7 @@ function finishBacktest() {
          // Same 1-sigma expected move as the dashboard strip (spot x ATM IV x sqrt(T)),
          // so both panels always agree; maxPain +/- 200 was a different, arbitrary band.
          const execYrs = timeToExpiryYears();
-         const execMove = (spot > 0 && execYrs > 0) ? spot * atmIvDecimal() * Math.sqrt(execYrs) : null;
+         const execMove = (spot > 0 && execYrs > 0) ? spot * (atmIvCeFirstPct() / 100) * Math.sqrt(execYrs) : null;
          set('execRange', execMove !== null ? format(Math.round(spot - execMove)) + ' \u2013 ' + format(Math.round(spot + execMove)) : '--');
          set('execAlerts', alerts.join(', '));
          const r = document.getElementById('execRationale');
