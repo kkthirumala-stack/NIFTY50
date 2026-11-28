@@ -4564,6 +4564,53 @@
         ]
       },
       ];
+      // Profit Breakout bucket (added 2026-11-28): the two @Profitbreakout
+      // structures that pass validation at 45 DTE on 92 weekly expiries
+      // after FULL costs (validate-profitbreakout.js). Legs are the MEDIAN
+      // 45-DTE delta-equivalent offsets — the channel defines strikes by
+      // delta, so at other IVs the true 0.20/0.10 strikes differ. Both were
+      // tested UNADJUSTED (hold to expiry); the channel's delta-triggered
+      // re-entries are NOT in these numbers. Excluded: Ratio Put side
+      // (−₹9,285 after full costs), Iron Condor 0.20Δ/±1000 (−₹4,05,801;
+      // the call wing sits INSIDE the call short), and any ±1000-capped
+      // 0.20 trade (capping collapses the hedge onto the short strike).
+      const templatesPB = [
+      {
+        name: "Profit Breakout 0.20 Sell + 2× 0.10 Hedge",
+        group: "Profit Breakout",
+        pop: 71.7,
+        risk: 'Defined',
+        note: "Profit Breakout monthly 0.20-delta sell + 2× 0.10-delta hedge, validated at 45 DTE on 92 weekly expiries: 78.3% win, +₹2,74,287 after full costs. Legs are the median 45-DTE delta-equivalent offsets — the true 0.20/0.10 strikes need ±1,550 on the call side, so this does NOT fit a ±1,000 envelope. Tested UNADJUSTED (hold to expiry); the channel's delta re-entries are not in these numbers. Defined risk: worst trade −₹25,444, max drawdown ₹1,01,808, max loss −₹30,434. Entry credit ₹2,066; payoff is uncapped beyond the hedges, so there is no true max profit.",
+        adjustmentNote: "Delta rules from the channel (NOT backtested — the validation holds to expiry): exit a short when its delta collapses to 0.08–0.15, re-enter at 0.20–0.30; book the long hedge when its combined delta reaches 0.80, re-enter at ~0.25 per lot. Close or roll at 21 DTE; inside 14 DTE, close rather than adjust; hard stop at 2× the credit collected.",
+        adjustShort: "Delta rules (not backtested): exit short at 0.08–0.15Δ, re-enter 0.20–0.30Δ; book hedge at combined Δ 0.80.",
+        dte45Net: 285705, dte45FullNet: 274287, dte45Win: 78.3, dte45Trades: 92, dte45DD: 101808, dte45Worst: -25444,
+        pt: 0,
+        maxProfit: 2066, maxLoss: 30434, netCreditTarget: 2066,
+        legs: [
+          ["SELL","CE",1100,1],
+          ["SELL","PE",-650,1],
+          ["BUY","CE",1550,2],
+          ["BUY","PE",-1100,2]
+        ]
+      },
+      {
+        name: "Profit Breakout Ratio Spread 1:2 — Call Side",
+        group: "Profit Breakout",
+        pop: 79.3,
+        risk: 'Defined',
+        note: "Profit Breakout New Ratio Spread 1:2, call side only (buy 0.50-delta, sell 2× 0.40-delta, hedge 0.10-delta), validated at 45 DTE on 92 weekly expiries: 83.7% win, +₹5,35,857 after full costs — the best win rate of any bucket entry. Legs are the median 45-DTE delta-equivalent offsets. Directional (bullish): the put side LOSES after full costs (−₹9,285) and is NOT in this bucket. The 83.7% is flattered by the 2025–26 rally window — expect less in a flat or falling market. Defined risk: worst trade −₹52,142, max drawdown ₹2,05,423, max loss −₹51,681.",
+        adjustmentNote: "Channel rules (NOT backtested — the validation holds to expiry): favourable — when the combined |delta| of the 2 shorts falls below 0.20, exit all and re-enter (buy 0.40, sell 2× 0.30, hedge 0.08), repeat. Against — when the combined short delta reaches 1.20, exit all and reverse direction at the original deltas. Hard stop at 2× the entry credit.",
+        adjustShort: "Short Δ 1.20 → exit all and reverse. Short |Δ| < 0.20 → re-enter at 0.40/0.30/0.08. Hard stop 2× credit.",
+        dte45Net: 555604, dte45FullNet: 535857, dte45Win: 83.7, dte45Trades: 92, dte45DD: 205423, dte45Worst: -52142,
+        pt: 0,
+        maxProfit: 26319, maxLoss: 51681, netCreditTarget: 10069,
+        legs: [
+          ["BUY","CE",200,1],
+          ["SELL","CE",500,2],
+          ["BUY","CE",1550,1]
+        ]
+      },
+      ];
       const number = (value) => {
         const n = Number(value);
         return Number.isFinite(n) ? n : 0;
@@ -4857,7 +4904,7 @@
       }
 
       function loadTemplate(name) {
-        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined);
+        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined);
         if (!tpl) return;
         const anchor = getStrategyAnchor();
         const strikes = getStrikes();
@@ -6384,6 +6431,12 @@
         // bucket (All / Non-Directional only, same sort).
         const bucket75 = showBucket ? templates75.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
         bucket75.sort(sortFn);
+        // Profit Breakout bucket: same section rules. Only 2 of 6 tested
+        // structures pass (0.20 hedge 78.3% / +₹2,74,287; Ratio Call 83.7%
+        // / +₹5,35,857 after full costs). Excluded: Ratio Put side, Iron
+        // Condor 0.20Δ/±1000, and any ±1000-capped 0.20 trade.
+        const bucketPB = showBucket ? templatesPB.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
+        bucketPB.sort(sortFn);
         $('#strategyListCount').textContent = list.length;
         const active = state.activeTemplateName || '';
         const esc = (s) => String(s).replace(/'/g, "\\'");
@@ -6418,8 +6471,18 @@
           <div class="bucket-note">Long-range structures from the two YouTube channels studied · 45 days to expiry · verified on 92 weekly expiries (after-tax totals) · only win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry credit (applies in the Back-Dated Simulator; Day-by-Day holds to exit DTE)</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Long Range trade</summary><div style="margin-top:4px;">PT 50% rows: exit when gross profit reaches 50% of the entry credit — that management is what the win rate was validated with. Held rows: hold to expiry, close or roll at 21 DTE. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected. The 1:4 Call Ratio Spread is unlimited risk with a −₹3,53,540 worst trade — it was tested WITHOUT the channel's weekly OTM-call hedge, so the hedged version will differ; never let a tested short call run unhedged.</div></details>
           ${bucket75.map((t) => rowHtml(t, true)).join('')}` : '';
-        const allHead = (bucket.length || bucket75.length) ? `<div class="strat-group-head"><span>All strategies</span><span class="strat-group-count">${list.length}</span></div>` : '';
-        $('#strategyListItems').innerHTML = bucketHtml + bucket75Html + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
+        // Profit Breakout bucket: @Profitbreakout delta structures, validated
+        // at 45 DTE on the same 92 expiries. Legs are median 45-DTE
+        // delta-equivalent offsets (the true 0.20/0.10 strikes need ±1,550
+        // on the call side — this bucket does NOT fit ±1,000). Tested
+        // UNADJUSTED, hold to expiry: the channel's delta-triggered
+        // re-entries are NOT in these numbers.
+        const bucketPBHtml = bucketPB.length ? `<div class="strat-group-head"><span>Profit Breakout · 45-DTE</span><span class="strat-group-count">${bucketPB.length}</span></div>
+          <div class="bucket-note">Delta-defined structures from @Profitbreakout · 45 days to expiry · verified on 92 weekly expiries (after-tax totals) · win rate ≥75% AND profitable after full costs · legs are median 45-DTE delta-equivalent offsets · validated hold-to-expiry, delta re-entries NOT tested</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Profit Breakout trade</summary><div style="margin-top:4px;">0.20 hedge: exit a short when its delta collapses to 0.08–0.15, re-enter at 0.20–0.30; book the long hedge when its combined delta reaches 0.80, re-enter at ~0.25 per lot. Ratio Call: combined short |delta| below 0.20 → exit all and re-enter (buy 0.40, sell 2× 0.30, hedge 0.08); combined short delta 1.20 → exit all and reverse direction. These adjustment rules were NOT backtested. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected; close or roll at 21 DTE, and inside 14 DTE close rather than adjust.</div></details>
+          ${bucketPB.map((t) => rowHtml(t, true)).join('')}` : '';
+        const allHead = (bucket.length || bucket75.length || bucketPB.length) ? `<div class="strat-group-head"><span>All strategies</span><span class="strat-group-count">${list.length}</span></div>` : '';
+        $('#strategyListItems').innerHTML = bucketHtml + bucket75Html + bucketPBHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
       }
 
       // Opstra-style mini payoff diagram for a template card, derived from
@@ -10117,7 +10180,7 @@ function finishBacktest() {
       // strategies (not just the original curated subset).
       function getExtraTemplateStrategies(existing) {
         const have = new Set((existing || []).map((s) => s.name));
-        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [])
+        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [])
           .filter((t) => Array.isArray(t.legs) && t.legs.length && !have.has(t.name))
           .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group }));
       }
