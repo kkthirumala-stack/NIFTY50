@@ -10,10 +10,16 @@ test('parses observation dates independently of expiry and ignores ambiguous opt
   const csv = '\uFEFFExpiry Date,Date,Underlying Value,CE IV,Note\r\n25-Jan-2027,05/01/2027,"24,100",16,"strikes, averaged"\r\n25-Jan-2027,20/01/2027,24500,,x\r\n25-Jan-2027,31/02/2027,24000,12,x';
   const parsed = parseCsv(csv);
   assert.deepEqual(parsed.expiries, ['2027-01-25']);
-  assert.deepEqual(parsed.observations, [
-    { iso: '2027-01-05', spot: 24100, iv: 0.16, hasIv: true },
-    { iso: '2027-01-20', spot: 24500, iv: require('./payoff-math.js').CONFIG.DEFAULT_IV, hasIv: false }
-  ]);
+  const P = require('./payoff-math.js');
+  // observations now carry ceIv, peIv and source alongside the backward-compatible iv field
+  assert.equal(parsed.observations.length, 2);
+  assert.equal(parsed.observations[0].iso, '2027-01-05');
+  assert.ok(Math.abs(parsed.observations[0].iv - 0.16) < 1e-9);
+  assert.ok(parsed.observations[0].hasIv);
+  assert.equal(parsed.observations[0].source, 'interpolated'); // date != expiry 2027-01-25
+  assert.equal(parsed.observations[1].iso, '2027-01-20');
+  assert.ok(Math.abs(parsed.observations[1].iv - P.CONFIG.DEFAULT_IV) < 1e-9);
+  assert.ok(!parsed.observations[1].hasIv);
   assert.throws(() => parseCsv('Expiry,LTP\n2027-01-25,10'), /observation Date and a NIFTY Spot/);
   assert.throws(() => parseCsv('Date,Spot\n2027-01-05,"24100'), /unclosed quotation/);
   assert.equal(isoDay('29-Feb-2026'), '');

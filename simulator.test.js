@@ -118,3 +118,39 @@ test('stress: extreme spot / IV / span never produce NaN or Infinity', () => {
     for (const row of r.rows) for (const k of ['spot', 'cumGrossPnl', 'cumNetPnl', 'netDelta', 'netGamma', 'netTheta', 'netVega', 'portVal']) assert.ok(Number.isFinite(row[k]), `${k} ${spot} ${vol}`);
   }
 });
+
+test('parseCsv: daily CSV with ce_iv/pe_iv/source columns parses skew and provenance correctly', () => {
+  const csv = `date,expiry,spot,ce_iv,pe_iv,source
+2026-01-06,2026-01-13,24000,13.50,14.10,observed
+2026-01-07,2026-01-13,24050,13.60,14.20,interpolated
+2026-01-13,2026-01-13,24100,13.70,14.30,observed`;
+  const r = B.parseCsv(csv);
+  assert.equal(r.observations.length, 3);
+  const o = r.observations[0];
+  // ceIv stored as decimal
+  assert.ok(Math.abs(o.ceIv - 0.135) < 1e-9, 'ceIv');
+  assert.ok(Math.abs(o.peIv - 0.141) < 1e-9, 'peIv');
+  // average iv
+  assert.ok(Math.abs(o.iv - (0.135 + 0.141) / 2) < 1e-9, 'mean iv');
+  assert.equal(o.source, 'observed');
+  assert.equal(r.observations[1].source, 'interpolated');
+});
+
+test('daily CSV backtest: 92 short weekly straddles on 2025-2026 data give realistic win rate and loss distribution', () => {
+  const fs = require('node:fs');
+  const csv = fs.readFileSync(require('node:path').join(__dirname, 'chain-data-daily.csv'), 'utf8');
+  const hist = B.parseCsv(csv);
+  assert.ok(hist.observations.length > 450, 'enough daily rows');
+
+  // Run 92 short weekly straddles using BacktestCore.historicalTrade (entry=each Tuesday, settle=next)
+  const results = B.historicalTrades(hist, { strategy: 'short_straddle', lotSize: 65, brokerage: 20, slippage: 0.5 });
+  const wins = results.filter(r => r.netPnl > 0).length;
+  const losses = results.filter(r => r.netPnl < 0).length;
+  assert.ok(wins + losses === results.length && results.length >= 80, `enough trades ${results.length}`);
+  const wr = wins / results.length;
+  assert.ok(wr > 0.45 && wr < 0.80, `win rate ${(wr * 100).toFixed(1)}% should be 45-80%`);
+  const worstLoss = Math.min(...results.map(r => r.netPnl));
+  assert.ok(worstLoss < -10000, `worst trade should exceed -₹10,000 (got ₹${worstLoss.toFixed(0)})`);
+  assert.ok(worstLoss > -200000, `worst trade shouldn't exceed -₹2L (got ₹${worstLoss.toFixed(0)})`);
+  console.log(`  ${results.length} trades | WR ${(wr*100).toFixed(1)}% | Total ₹${results.reduce((a,r)=>a+r.netPnl,0).toFixed(0)} | Worst ₹${worstLoss.toFixed(0)}`);
+});

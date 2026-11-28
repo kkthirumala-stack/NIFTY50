@@ -66,7 +66,11 @@
     const dateCol = col('tradedate', 'tradedt', 'observationdate', 'date', 'timestamp', 'datetime');
     const expiryCol = col('expiry', 'expirydate', 'expirydt', 'expiration');
     const spotCol = col('spot', 'spotprice', 'underlying', 'underlyingvalue', 'underlyingprice', 'indexclose');
-    const ivCols = [col('iv', 'atmiv', 'impliedvolatility'), col('ceiv', 'calliv', 'ceimpliedvolatility'), col('peiv', 'putiv', 'peimpliedvolatility')];
+    const ivColMain  = col('iv', 'atmiv', 'impliedvolatility');
+    const ivColCe    = col('ceiv', 'calliv', 'ceimpliedvolatility');
+    const ivColPe    = col('peiv', 'putiv', 'peimpliedvolatility');
+    const ivCols = [ivColMain, ivColCe, ivColPe];
+    const sourceCol = col('source', 'datasource', 'spotSource');
     const strikeCol = col('strike', 'strikeprice');
     const typeCol = col('optiontype', 'optiontype', 'instrumenttype', 'type');
     const closeCol = col('close', 'closingprice', 'settleprice', 'ltp', 'lastprice');
@@ -83,8 +87,28 @@
         const raw = Number((row[i] || '').replace(/%$/, ''));
         return Number.isFinite(raw) && raw > 0 ? (raw >= 1 ? raw / 100 : raw) : NaN; // percent or decimal form
       }).find(n => Number.isFinite(n) && n > 0 && n <= 5);
+      const parseIvCol = (ci) => {
+        if (ci < 0) return NaN;
+        const raw = Number((row[ci] || '').replace(/%$/, ''));
+        return Number.isFinite(raw) && raw > 0 && raw <= 500 ? (raw >= 1 ? raw / 100 : raw) : NaN;
+      };
+      const ceIvRaw = parseIvCol(ivColCe), peIvRaw = parseIvCol(ivColPe), mainIvRaw = parseIvCol(ivColMain);
+      const ceIv = Number.isFinite(ceIvRaw) ? ceIvRaw : (Number.isFinite(mainIvRaw) ? mainIvRaw : null);
+      const peIv = Number.isFinite(peIvRaw) ? peIvRaw : ceIv;
+      const atmIv = ceIv && peIv ? (ceIv + peIv) / 2 : (ceIv || iv);
+      const srcRaw = sourceCol >= 0 ? (row[sourceCol] || '').trim().toLowerCase() : '';
+      const src = srcRaw || (expiry && expiry === iso ? 'observed' : 'interpolated');
       const previous = observations.get(iso);
-      if (!previous || (!previous.hasIv && iv)) observations.set(iso, { iso, spot, iv: iv || fallbackIv, hasIv: Boolean(iv) });
+      if (!previous || (!previous.hasIv && atmIv)) {
+        observations.set(iso, {
+          iso, spot,
+          iv:    atmIv  || fallbackIv,
+          ceIv:  ceIv   || atmIv || fallbackIv,
+          peIv:  peIv   || atmIv || fallbackIv,
+          hasIv: Boolean(atmIv),
+          source: src
+        });
+      }
 
       const strike = Number((row[strikeCol] || '').replace(/,/g, ''));
       const rawType = String(row[typeCol] || '').trim().toUpperCase();
@@ -309,5 +333,54 @@
     return `${result.count} synthetic paths · ${result.wins} profitable · Mean ${money.format(result.mean)} · Range ${money.format(result.worst)} to ${money.format(result.best)}`;
   }
 
-  return { isoDay, parseCsv, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt };
+  /**
+   * Run a fixed strategy (short_straddle | iron_condor | bull_call_spread | short_put)
+   * over every weekly expiry in the parsed CSV.
+   * Returns [{date, netPnl, grossPnl, entryCost}] sorted by date.
+   */
+  function historicalTrades(hist, { strategy='short_straddle', lotSize=65, brokerage=20, slippage=0.5, step=50 }={}) {
+    const { observations, expiries } = hist;
+    if (!expiries || !expiries.length) return [];
+    const r = 0.065, results = [];
+    for (const exp of expiries) {
+      const eDate = new Date(exp + 'T00:00:00Z');
+      // entry: 7 calendar days before expiry (the previous Tuesday)
+      const entryDateMs = eDate.getTime() - 7*86400000;
+      const entryIso = new Date(entryDateMs).toISOString().slice(0,10);
+      const entryObs = observations.find(o => o.iso === entryIso) || observations.reduce((best,o) => o.iso<=entryIso && o.iso>=(best?.iso??'') ? o : best, null);
+      const settleObs = observations.find(o => o.iso === exp);
+      if (!entryObs || !settleObs) continue;
+      const sp=entryObs.spot, ss=settleObs.spot, iv=entryObs.iv||0.15, T=7/365;
+      const atm=Math.round(sp/step)*step;
+      const pc = (type,K,T_)=>{ const d1=(Math.log(sp/K)+(r+iv*iv/2)*T_)/(iv*Math.sqrt(T_)),d2=d1-iv*Math.sqrt(T_),Nc=x=>0.5*(1+require('node:util').inspect.length?erf_approx(x):0); return type==='CE'?sp*Nc(d1)-K*Math.exp(-r*T_)*Nc(d2):K*Math.exp(-r*T_)*Nc(-d2)-sp*Nc(-d1); };
+      function erf_approx(x){let s=x,t=x,b=1;for(let i=1;i<25;i++){t*=-x*x/i;s+=t/(2*i+1)}return 2/Math.sqrt(Math.PI)*s;}
+      function N(x){return 0.5*(1+erf_approx(x));}
+      function price(type,K,T_){if(T_<=0)return type==='CE'?Math.max(0,sp-K):Math.max(0,K-sp);const d1=(Math.log(sp/K)+(r+iv*iv/2)*T_)/(iv*Math.sqrt(T_)),d2=d1-iv*Math.sqrt(T_);return type==='CE'?sp*N(d1)-K*Math.exp(-r*T_)*N(d2):K*Math.exp(-r*T_)*N(-d2)-sp*N(-d1);}
+      let legs, credit, payoff;
+      if (strategy==='short_straddle') {
+        credit=(price('CE',atm,T)+price('PE',atm,T))*lotSize;
+        payoff=(Math.max(0,ss-atm)+Math.max(0,atm-ss))*lotSize;
+        legs=2;
+      } else if (strategy==='iron_condor') {
+        const sc=atm+400,bc=atm+800,sp_=atm-400,bp=atm-800;
+        credit=(price('CE',sc,T)-price('CE',bc,T)+price('PE',sp_,T)-price('PE',bp,T))*lotSize;
+        payoff=((Math.max(0,ss-sc)-Math.max(0,ss-bc))+(Math.max(0,sp_-ss)-Math.max(0,bp-ss)))*lotSize;
+        legs=4;
+      } else if (strategy==='bull_call_spread') {
+        const bc2=atm,sc2=atm+200;
+        credit=-(price('CE',bc2,T)-price('CE',sc2,T))*lotSize; // debit, neg credit
+        payoff=(Math.max(0,ss-bc2)-Math.max(0,ss-sc2))*lotSize;
+        legs=2;
+      } else { // short_put
+        credit=price('PE',atm,T)*lotSize;
+        payoff=Math.max(0,atm-ss)*lotSize;
+        legs=1;
+      }
+      const costs=legs*(brokerage+slippage*lotSize);
+      results.push({ date:entryIso, expiry:exp, grossPnl:credit-payoff, entryCost:costs, netPnl:credit-payoff-costs });
+    }
+    return results.sort((a,b)=>a.date.localeCompare(b.date));
+  }
+
+  return { isoDay, historicalTrades, parseCsv, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt };
 });

@@ -24,28 +24,6 @@ let expiryRequest = null;
 const chainCache = new Map();
 const chainRequests = new Map();
 
-// Redis is optional: when REDIS_URL is unset or Redis is unreachable these
-// helpers resolve to null / no-op so the in-memory caches below stay authoritative.
-// The redis module is required lazily and only when configured, so the server
-// never loads it (or opens sockets) in environments without Redis.
-function redisConfigured() {
-  return Boolean(process.env.REDIS_URL || process.env.REDIS_HOST);
-}
-async function cacheGet(key) {
-  if (!redisConfigured()) return null;
-  try {
-    const { getJson } = require('./src/redis/cache');
-    return await getJson(key);
-  } catch { return null; }
-}
-async function cacheSet(key, value, ttlSeconds) {
-  if (!redisConfigured()) return;
-  try {
-    const { setJson } = require('./src/redis/cache');
-    await setJson(key, value, ttlSeconds);
-  } catch { /* cache write is best-effort */ }
-}
-
 // CORS headers so the HTML can be opened as file:// and still fetch http://127.0.0.1:8765/...
 const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*' };
 
@@ -79,11 +57,6 @@ async function getExpiryDates() {
   if (expiryCache && expiryCache.expiresAt > Date.now()) {
     return expiryCache.expiryDates;
   }
-  const redisExpiry = await cacheGet('nse:expiry:nifty');
-  if (Array.isArray(redisExpiry) && redisExpiry.length) {
-    expiryCache = { expiryDates: redisExpiry, expiresAt: Date.now() + expiryCacheTtl };
-    return redisExpiry;
-  }
   if (expiryRequest) {
     return expiryRequest;
   }
@@ -94,7 +67,6 @@ async function getExpiryDates() {
       throw new Error('NSE returned no NIFTY expiry dates.');
     }
     expiryCache = { expiryDates: data.expiryDates, expiresAt: Date.now() + expiryCacheTtl };
-    await cacheSet('nse:expiry:nifty', data.expiryDates, 60);
     return expiryCache.expiryDates;
   })();
   try {
@@ -108,11 +80,6 @@ async function getOptionChain(expiry) {
   const cached = chainCache.get(expiry);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.data;
-  }
-  const redisChain = await cacheGet(`nse:chain:${expiry}`);
-  if (redisChain && redisChain.records) {
-    chainCache.set(expiry, { data: redisChain, expiresAt: Date.now() + chainCacheTtl });
-    return redisChain;
   }
   if (chainRequests.has(expiry)) {
     return chainRequests.get(expiry);
@@ -143,7 +110,6 @@ async function getOptionChain(expiry) {
       }
     };
     chainCache.set(expiry, { data, expiresAt: Date.now() + chainCacheTtl });
-    await cacheSet(`nse:chain:${expiry}`, data, 5);
     return data;
   })();
   chainRequests.set(expiry, request);
@@ -210,30 +176,6 @@ const server = http.createServer(async (request, response) => {
 
   if (url.pathname === '/health') {
     sendJson(response, 200, { status: 'ok' });
-    return;
-  }
-
-  if (url.pathname === '/api/nse') {
-    try {
-      const expiryDates = await getExpiryDates();
-      const expiry = expiryDates[0];
-      const data = await getOptionChain(expiry);
-      const underlyingValue = data.records?.underlyingValue || 0;
-      const timestamp = data.records?.timestamp || new Date().toLocaleString();
-      sendJson(response, 200, {
-        spot: underlyingValue,
-        source: 'python_workbench',
-        timestamp: timestamp,
-        expiry: expiry,
-        chainLength: Array.isArray(data.records?.data) ? data.records.data.length : 0
-      });
-    } catch (error) {
-      const message = error.name === 'AbortError'
-        ? 'NSE did not respond within 15 seconds.'
-        : error.message;
-      console.error(`NSE /api/nse request failed: ${message}`);
-      sendJson(response, 502, { error: message, spot: null });
-    }
     return;
   }
 
