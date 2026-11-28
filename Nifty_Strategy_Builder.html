@@ -3058,7 +3058,7 @@
           </div>
 
           <h3>Strategy Comparison Matrix</h3>
-          <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Illustrative sample figures from an older snapshot (NIFTY ~24,500) — not live values. Use the template list's verified rolling P&amp;L and the live payoff panel for current numbers.</div>
+          <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Live values — computed from the 17 templates at the current spot, IV and expiry (Net Credit, Max Profit/Loss, breakevens, POP and margin are the live payoff panel's own math; the last column is each template's verified rolling 96-week result).</div>
           <div style="display:flex; gap:10px; margin-bottom:12px;">
             <button class="btn primary" id="genComparisonBtn" type="button">Generate Comparison</button>
             <button class="btn ghost" id="exportComparisonBtn" type="button" disabled>Export Matrix CSV</button>
@@ -3076,7 +3076,7 @@
                 <th class="num">POP %</th>
                 <th class="num">Margin (₹L)</th>
                 <th class="num">Regime</th>
-                <th class="num">Research</th>
+                <th class="num">Rolling 96wk</th>
               </tr>
             </thead>
             <tbody id="comparisonMatrixBody"></tbody>
@@ -12460,39 +12460,75 @@ function finishBacktest() {
       }
 
       // Strategy Comparison Matrix
+      // Strategy Comparison Matrix — LIVE (wired 28 Nov 2026). Every row is
+      // computed from the template library itself at the current spot, IV and
+      // expiry: legs from the template's own offsets (NOT snapped to the
+      // chain — snapping collapsed the far wings, see snapToChainStrike),
+      // entry prices from the live quote or the Black-Scholes fallback,
+      // max profit/loss, breakevens and POP from PayoffMath.computePayoffStats,
+      // margin from PayoffMath.estimateMargin (total margin, in Rs L), and the
+      // last column is the verified rolling 96-week result stored on the
+      // template. Regime: REVERSE Ratio Wings is the only verified trend
+      // winner (TRENDING_UP); the rest are non-directional range structures.
       function generateComparisonMatrix() {
-        const strategies = [
-          { name: 'Iron Condor (30→10 DTE)', legs: 4, credit: 12000, maxProfit: 12000, maxLoss: 38000, beLow: 23800, beHigh: 25200, pop: 68, margin: 5.0, regime: 'RANGING', research: 'Standard' },
-          { name: 'Crown (i-Trade) 6-Step', legs: 6, credit: 18000, maxProfit: 25000, maxLoss: 15000, beLow: 23900, beHigh: 25100, pop: 85, margin: 3.2, regime: 'RANGING', research: 'Pillai 2026' },
-          { name: 'Long Range 10-Leg', legs: 10, credit: 45000, maxProfit: 65000, maxLoss: 25000, beLow: 22500, beHigh: 26500, pop: 78, margin: 8.5, regime: 'RANGING', research: 'Agarwal 2026' },
-          { name: 'Triple-Nested IC 12-Leg', legs: 12, credit: 38000, maxProfit: 52000, maxLoss: 22000, beLow: 23100, beHigh: 25900, pop: 82, margin: 6.8, regime: 'RANGING', research: 'sahilempire' },
-          { name: 'Optimized Symmetric 12-Leg', legs: 12, credit: 51000, maxProfit: 51000, maxLoss: 35000, beLow: 22800, beHigh: 26200, pop: 90, margin: 4.2, regime: 'RANGING', research: 'Workbench' },
-          { name: 'Optimized Symmetric Ratio', legs: 12, credit: 6200, maxProfit: 18000, maxLoss: 42000, beLow: 23200, beHigh: 25800, pop: 75, margin: 5.1, regime: 'RANGING', research: 'Ratio Variant' },
-          { name: 'Optimized Symmetric NSE Verified', legs: 12, credit: 3700, maxProfit: 15000, maxLoss: 38000, beLow: 23300, beHigh: 25700, pop: 72, margin: 4.8, regime: 'RANGING', research: 'NSE 29-Dec' },
-          { name: 'Monthly Put Write 0.94Δ', legs: 1, credit: 8000, maxProfit: 8000, maxLoss: 'Unlimited', beLow: 23000, beHigh: 'N/A', pop: 94, margin: 12.0, regime: 'TRENDING_UP', research: 'Kandel 2024' },
-          { name: 'PUT SELL OI Anchored', legs: 2, credit: 12000, maxProfit: 12000, maxLoss: 28000, beLow: 23800, beHigh: 25000, pop: 72, margin: 3.8, regime: 'RANGING', research: 'OI Anchor' },
-          { name: 'CALL SELL OI Anchored', legs: 2, credit: 11000, maxProfit: 11000, maxLoss: 26000, beLow: 23900, beHigh: 25100, pop: 70, margin: 3.6, regime: 'RANGING', research: 'OI Anchor' },
-          { name: 'Max Pain Pin', legs: 4, credit: 9500, maxProfit: 9500, maxLoss: 18000, beLow: 24100, beHigh: 24900, pop: 78, margin: 2.5, regime: 'RANGING', research: 'Max Pain' },
-          { name: 'PCR Contrarian', legs: 2, credit: 8000, maxProfit: 8000, maxLoss: 22000, beLow: 23800, beHigh: 25200, pop: 68, margin: 3.0, regime: 'HIGH_VOL', research: 'PCR Contrarian' },
-          { name: 'Gamma Scalping 0DTE', legs: 2, credit: 0, maxProfit: 25000, maxLoss: 15000, beLow: 24300, beHigh: 24700, pop: 55, margin: 2.8, regime: 'HIGH_VOL', research: 'Gamma Scalp' },
-          { name: 'Quant: Delta-Neutral Calendar', legs: 4, credit: 5000, maxProfit: 15000, maxLoss: 10000, beLow: 24000, beHigh: 25000, pop: 62, margin: 2.2, regime: 'RANGING', research: 'Quant Lab' },
-          { name: 'Quant: Straddle Strangle Swap', legs: 4, credit: 18000, maxProfit: 18000, maxLoss: 32000, beLow: 23600, beHigh: 25400, pop: 65, margin: 3.8, regime: 'HIGH_VOL', research: 'Quant Lab' },
-          { name: 'Quant: Iron Fly Dynamic Wings', legs: 4, credit: 7500, maxProfit: 12000, maxLoss: 13000, beLow: 24100, beHigh: 24900, pop: 78, margin: 1.9, regime: 'RANGING', research: 'Quant Lab' },
-          { name: 'Quant: VRP Harvest', legs: 2, credit: 22000, maxProfit: 22000, maxLoss: 55000, beLow: 23400, beHigh: 25600, pop: 68, margin: 5.5, regime: 'HIGH_VOL', research: 'Quant Lab' },
-        ];
+        const anchor = getStrategyAnchor();
+        const spot = getSpot();
+        if (!spot || spot <= 0) {
+          toast('Load the option chain first — the matrix needs a live spot.');
+          return;
+        }
+        const years = Math.max(0.001, timeToExpiryYears());
+        const vol = atmIvDecimal();
+        const lot = number($('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE;
+        const strategies = templates.map((t) => {
+          const legs = t.legs.map(([action, type, offset, qty]) => {
+            const leg = createLeg(action, type, anchor + offset, qty);
+            if (leg.entryPrice === null || !Number.isFinite(Number(leg.entryPrice))) {
+              const modelled = optionModelPrice(type, spot, leg.strike, years, vol);
+              leg.entryPrice = Number.isFinite(modelled) ? modelled : 0;
+            }
+            return leg;
+          });
+          const stats = computePayoffStats({
+            legs, lotSize: lot, spot, years, vol,
+            payoffFn: (s) => payoffOfLegs(legs, s, lot),
+          });
+          const margin = PayoffMath.estimateMargin(legs, spot, lot);
+          const credit = legs.reduce((sum, l) => sum + (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * (l.qty || 1) * lot, 0);
+          const bes = (stats.breakevens || []).filter(Number.isFinite);
+          const rolling = Number.isFinite(t.rollingNet) && Number.isFinite(t.rollingWin)
+            ? `${t.rollingNet >= 0 ? '+' : '−'}₹${Math.abs(t.rollingNet).toLocaleString('en-IN')} · ${t.rollingWin}% (96wk)`
+            : '—';
+          return {
+            name: t.name,
+            legs: t.legs.length,
+            credit,
+            maxProfit: stats.maxProfit,
+            maxLoss: stats.maxLoss,
+            beLow: bes.length ? bes[0] : 'N/A',
+            beHigh: bes.length > 1 ? bes[bes.length - 1] : 'N/A',
+            pop: stats.pop,
+            margin: Number.isFinite(margin?.totalMargin) ? margin.totalMargin / 100000 : null,
+            regime: /Ratio Wings 1:2/.test(t.name) ? 'TRENDING_UP' : 'RANGING',
+            research: rolling,
+            rollingNet: t.rollingNet,
+          };
+        });
+        strategies.sort((a, b) => (b.rollingNet || 0) - (a.rollingNet || 0));
 
+        const moneyOrUnlimited = (v) => (typeof v === 'number' ? formatMoney(v) : 'Unlimited');
         const tbody = $('#comparisonMatrixBody');
         tbody.innerHTML = strategies.map(s => `
           <tr>
             <td>${s.name}</td>
             <td class="num">${s.legs}</td>
             <td class="num">${formatMoney(s.credit)}</td>
-            <td class="num positive">${typeof s.maxProfit === 'number' ? formatMoney(s.maxProfit) : s.maxProfit}</td>
-            <td class="num negative">${typeof s.maxLoss === 'number' ? formatMoney(s.maxLoss) : s.maxLoss}</td>
-            <td class="num">${s.beLow.toLocaleString('en-IN')}</td>
+            <td class="num positive">${moneyOrUnlimited(s.maxProfit)}</td>
+            <td class="num negative">${moneyOrUnlimited(s.maxLoss)}</td>
+            <td class="num">${typeof s.beLow === 'number' ? s.beLow.toLocaleString('en-IN') : s.beLow}</td>
             <td class="num">${typeof s.beHigh === 'number' ? s.beHigh.toLocaleString('en-IN') : s.beHigh}</td>
-            <td class="num ${s.pop >= 75 ? 'positive' : s.pop < 60 ? 'negative' : ''}">${s.pop}%</td>
-            <td class="num">${s.margin}L</td>
+            <td class="num ${s.pop !== null && s.pop >= 75 ? 'positive' : s.pop !== null && s.pop < 60 ? 'negative' : ''}">${s.pop !== null ? s.pop.toFixed(1) + '%' : '--'}</td>
+            <td class="num">${s.margin !== null ? s.margin.toFixed(1) + 'L' : '--'}</td>
             <td><span class="bot-pill" style="background:${getRegimeColor(s.regime)}22; color:${getRegimeColor(s.regime)};">${s.regime}</span></td>
             <td>${s.research}</td>
           </tr>
@@ -12502,7 +12538,7 @@ function finishBacktest() {
         $('#exportComparisonBtn').disabled = false;
         $('#genComparisonBtn').disabled = false;
         window.lastComparisonMatrix = strategies;
-        toast(`Comparison matrix generated: ${strategies.length} strategies.`);
+        toast(`Comparison matrix generated: ${strategies.length} live templates at spot ${spot.toLocaleString('en-IN')}.`);
       }
 
       // Export CSV helper
