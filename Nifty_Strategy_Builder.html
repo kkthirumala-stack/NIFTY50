@@ -307,6 +307,27 @@
       align-items: start;
     }
 
+    /* Enhanced layouts (Opstra / Sensibull / OptionStrat style): Pro = 3-column workbench,
+       Focus = payoff only, Dashboard = market snapshot + payoff first. Switched from the
+       header Layout buttons; choice is saved in localStorage (niftyLayoutV1). */
+    .layout-btn { padding: 4px 10px; border-radius: 6px; border: 1px solid #ffffff42; background: #ffffff17; color: #fff; font-size: 11px; cursor: pointer; }
+    .layout-btn.active { background: #fff; color: #0f2a3d; font-weight: 800; }
+    body[data-layout="focus"] .workspace { grid-template-columns: 1fr; }
+    body[data-layout="focus"] .rail, body[data-layout="focus"] .street { display: none; }
+    body[data-layout="focus"] section.board[aria-label="Positions"] { grid-column: 1; }
+    body[data-layout="dashboard"] .workspace { grid-template-columns: minmax(520px, 1.1fr) minmax(420px, .9fr); }
+    body[data-layout="dashboard"] .rail { display: none; }
+    body[data-layout="dashboard"] section.board[aria-label="Positions"] { grid-column: 1; }
+    body[data-layout="dashboard"] .street { grid-column: 2; }
+    .dash-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+    .dash-strip .ds { text-align: center; }
+    .dash-strip .ds .k { font-size: 9px; color: var(--muted); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+    .dash-strip .ds .v { font-size: 15px; font-weight: 800; color: var(--text); }
+    .oi-bar { height: 3px; background: var(--border); border-radius: 2px; margin-top: 3px; overflow: hidden; }
+    .oi-bar > div { height: 100%; border-radius: 2px; }
+    .oi-bar.ce > div { background: var(--teal); }
+    .oi-bar.pe > div { background: #6b4fbb; }
+
     .rail { grid-column: 1; padding: 0; overflow: hidden; position: sticky; top: 12px; }
     section.board[aria-label="Positions"] { grid-column: 2; }
     .street { grid-column: 3; display: grid; gap: 12px; min-width: 0; }
@@ -906,6 +927,12 @@
       <span class="chip info" id="mktTimeChip" title="India Standard Time">⏱ --:--:--</span>
     </div>
     <div class="nav-actions">
+      <span style="display:inline-flex; gap:4px; align-items:center;" title="Layout: Pro (3-column workbench), Focus (payoff only), Dashboard (market snapshot first) — like Opstra / Sensibull / OptionStrat">
+        <span style="font-size:10px; color:#ffffffaa; font-weight:700;">Layout:</span>
+        <button class="layout-btn" type="button" data-layout="pro" onclick="setLayout('pro')">Pro</button>
+        <button class="layout-btn" type="button" data-layout="focus" onclick="setLayout('focus')">Focus</button>
+        <button class="layout-btn" type="button" data-layout="dashboard" onclick="setLayout('dashboard')">Dashboard</button>
+      </span>
       <button class="theme-toggle" id="themeToggle" type="button" title="Toggle dark mode">Theme</button>
       <button class="nav-btn" id="refreshBtn" type="button">Refresh NSE data</button>
       <button class="nav-btn solid" id="exportBtn" type="button">Export CSV</button>
@@ -913,6 +940,16 @@
   </header>
 
    <div class="shell">
+     <!-- Market dashboard strip (Sensibull / Opstra style): spot, IV, VIX, PCR, IV percentile, Max Pain, expected range at a glance -->
+     <div class="dash-strip" id="dashStrip" aria-label="Market dashboard">
+       <div class="ds"><div class="k">NIFTY Spot</div><div class="v" id="dashSpot">--</div></div>
+       <div class="ds"><div class="k">ATM IV</div><div class="v" id="dashAtmIv">--</div></div>
+       <div class="ds"><div class="k">India VIX</div><div class="v" id="dashVix">--</div></div>
+       <div class="ds"><div class="k">PCR (OI)</div><div class="v" id="dashPcr">--</div></div>
+       <div class="ds"><div class="k">IV Percentile</div><div class="v" id="dashIvPct">--</div></div>
+       <div class="ds"><div class="k">Max Pain</div><div class="v" id="dashMaxPain">--</div></div>
+       <div class="ds"><div class="k">Expected Range ±1σ</div><div class="v" id="dashRange">--</div></div>
+     </div>
      <!-- User Mode Selector (PRD Phase 2) -->
      <div style="display:flex; gap:6px; margin-bottom:8px; align-items:center;">
        <span style="font-size:11px; font-weight:700; color:var(--muted);">Mode:</span>
@@ -5156,11 +5193,14 @@
         const start = Math.max(0, atmIdx >= 0 ? atmIdx - 6 : 0);
         const visible = rows.slice(start, start + 13);
 
+        const maxOi = Math.max(1, ...visible.map((r) => Math.max(r.callOi || 0, r.putOi || 0)));
         body.innerHTML = visible.map((r) => {
           const isAtm = r.strike === atm;
+          const cePct = Math.round(((r.callOi || 0) / maxOi) * 100);
+          const pePct = Math.round(((r.putOi || 0) / maxOi) * 100);
           return `
             <tr class="${isAtm ? 'atm' : ''}">
-              <td class="num">${formatOi(r.callOi)}</td>
+              <td class="num">${formatOi(r.callOi)}<div class="oi-bar ce"><div style="width:${cePct}%"></div></div></td>
               <td class="num">${r.callIv > 0 ? r.callIv.toFixed(1) : '--'}</td>
               <td class="num font-bold">${format(r.callLtp)}</td>
               <td style="text-align:center;"><button class="btn-chain-buy" data-action="BUY" data-type="CE" data-strike="${r.strike}">B</button></td>
@@ -5172,7 +5212,7 @@
               <td style="text-align:center;"><button class="btn-chain-sell" data-action="SELL" data-type="PE" data-strike="${r.strike}">S</button></td>
               <td class="num font-bold">${format(r.putLtp)}</td>
               <td class="num">${r.putIv > 0 ? r.putIv.toFixed(1) : '--'}</td>
-              <td class="num">${formatOi(r.putOi)}</td>
+              <td class="num">${formatOi(r.putOi)}<div class="oi-bar pe"><div style="width:${pePct}%"></div></div></td>
             </tr>
           `;
         }).join('');
@@ -6205,7 +6245,41 @@
         renderAll();
       }
 
+      // Layout switcher (Opstra / Sensibull / OptionStrat style): Pro, Focus, Dashboard.
+      window.setLayout = function(name) {
+        const layout = ['pro', 'focus', 'dashboard'].includes(name) ? name : 'pro';
+        document.body.setAttribute('data-layout', layout);
+        try { localStorage.setItem('niftyLayoutV1', layout); } catch (e) { /* storage unavailable */ }
+        document.querySelectorAll('.layout-btn').forEach((b) => b.classList.toggle('active', b.dataset.layout === layout));
+      };
+      try { setLayout(localStorage.getItem('niftyLayoutV1') || 'pro'); } catch (e) { setLayout('pro'); }
+
+      // Market dashboard strip: mirrors the live values already shown elsewhere
+      // (spot, VIX, PCR, IV percentile, Max Pain) and adds the ±1σ expected range.
+      function renderDashboardStrip() {
+        const txt = (id) => { const el = document.getElementById(id); return el ? el.textContent.trim() : ''; };
+        const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        const spot = getSpot() || 0;
+        set('dashSpot', spot ? format(spot) : (txt('mktSpot') || '--'));
+        const atmIv = txt('surfaceAtmIV') || txt('skewAtmIv') || '--';
+        set('dashAtmIv', atmIv);
+        set('dashVix', txt('liveVIX') || txt('vixCurrent') || '--');
+        set('dashPcr', txt('livePCR') || txt('pcrCurrent') || '--');
+        set('dashIvPct', txt('skewIVPct') || '--');
+        const mp = getMaxPain();
+        set('dashMaxPain', mp ? format(mp) : (txt('liveMaxPain') || '--'));
+        const ivPct = parseFloat(atmIv);
+        const dte = timeToExpiryYears() * 365.25;
+        if (spot && Number.isFinite(ivPct) && ivPct > 0 && dte > 0) {
+          const move = spot * (ivPct / 100) * Math.sqrt(dte / 365);
+          set('dashRange', `${format(Math.round(spot - move))} – ${format(Math.round(spot + move))}`);
+        } else {
+          set('dashRange', '--');
+        }
+      }
+
       function renderAll() {
+        renderDashboardStrip();
         renderLegs();
         renderMetrics();
         drawCombinedChart($('#payoffChart'));
