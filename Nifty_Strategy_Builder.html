@@ -2171,7 +2171,38 @@
 
             <div id="btDeployReco" style="display:none; margin:14px 0 0; padding:10px 14px; border:1px solid var(--border); border-radius:8px; background:var(--panel-alt); font-size:12px; line-height:1.5;"></div>
 
-            <table class="payoff-table" id="btResultsTable" style="display:none; margin-top:16px;">
+            <div id="btResFilterBar" style="display:none; margin:16px 0 0; border:1px solid var(--border); border-radius:8px; background:var(--card);">
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:8px 14px; font-size:11px;">
+                <label style="display:flex; align-items:center; gap:6px;">
+                  <span style="color:var(--muted);">P&amp;L:</span>
+                  <select id="btResPnl" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                    <option value="all">All</option>
+                    <option value="win">Profitable only</option>
+                    <option value="lose">Losing only</option>
+                  </select>
+                </label>
+                <label style="display:flex; align-items:center; gap:6px;">
+                  <span style="color:var(--muted);">Min Win Rate %:</span>
+                  <input id="btResMinWr" type="number" min="0" max="100" step="1" placeholder="e.g. 65" style="width:64px; padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                </label>
+                <label style="display:flex; align-items:center; gap:6px;">
+                  <span style="color:var(--muted);">Min Score:</span>
+                  <input id="btResMinScore" type="number" min="0" max="100" step="1" placeholder="e.g. 40" style="width:64px; padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                </label>
+                <label style="display:flex; align-items:center; gap:6px;">
+                  <span style="color:var(--muted);">Min Calmar:</span>
+                  <input id="btResMinCalmar" type="number" min="0" step="0.5" placeholder="e.g. 2" style="width:64px; padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                </label>
+                <label style="display:flex; align-items:center; gap:6px;">
+                  <span style="color:var(--muted);">Name:</span>
+                  <input id="btResName" type="text" placeholder="Filter by name..." style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:170px;">
+                </label>
+                <span id="btResCount" style="color:var(--muted); margin-left:auto;"></span>
+                <button id="btResReset" class="btn small ghost" type="button" title="Clear all results-table filters">Reset</button>
+              </div>
+            </div>
+
+            <table class="payoff-table" id="btResultsTable" style="display:none; margin-top:8px;">
               <thead>
                 <tr>
                   <th>Strategy</th>
@@ -7926,10 +7957,34 @@ function finishBacktest() {
           const winFilter = $('#btWinFilter') ? $('#btWinFilter').value : 'all';
           if (winFilter === '100') sorted = sorted.filter(r => r.trades > 0 && Number(r.winRate) >= 100);
           
-          if (topN) sorted = sorted.slice(0, parseInt(topN));
-          
+          // Results-table filters (P&L / min win rate / min score / min
+          // Calmar / name). Applied before Top N so they search the whole
+          // year-filtered set; the POP list and equity curve below keep
+          // their own inputs and are NOT narrowed by these filters.
+          const resPnl = $('#btResPnl') ? $('#btResPnl').value : 'all';
+          const resMinWr = $('#btResMinWr') ? parseFloat($('#btResMinWr').value) : NaN;
+          const resMinScore = $('#btResMinScore') ? parseFloat($('#btResMinScore').value) : NaN;
+          const resMinCalmar = $('#btResMinCalmar') ? parseFloat($('#btResMinCalmar').value) : NaN;
+          const resNameQ = $('#btResName') ? $('#btResName').value.trim().toLowerCase() : '';
+          const resFiltered = sorted.filter((r) => {
+            if (resPnl === 'win' && !(Number(r.totalPnl) >= 0)) return false;
+            if (resPnl === 'lose' && !(Number(r.totalPnl) < 0)) return false;
+            if (Number.isFinite(resMinWr) && Number(r.winRate) < resMinWr) return false;
+            if (Number.isFinite(resMinScore) && Number(r.score || 0) < resMinScore) return false;
+            if (Number.isFinite(resMinCalmar)) {
+              const cal = (r.calmar !== undefined && r.calmar !== null && r.calmar !== 'N/A')
+                ? Number(r.calmar)
+                : (Number(r.maxDD) ? Number(r.totalPnl) / Math.abs(Number(r.maxDD)) : NaN);
+              if (!Number.isFinite(cal) || cal < resMinCalmar) return false;
+            }
+            if (resNameQ && !String(r.name).toLowerCase().includes(resNameQ)) return false;
+            return true;
+          });
+
+          const displayed = topN ? resFiltered.slice(0, parseInt(topN)) : resFiltered;
+
           // Render results with clickable strategy names
-          resultsBody.innerHTML = sorted.map((r, idx) => {
+          resultsBody.innerHTML = displayed.length ? displayed.map((r, idx) => {
             // Calculate additional metrics for the row
             const stratTrades = sourceTrades.filter(t => t.strategy === r.name);
             const returns = stratTrades.map(t => t.pnl);
@@ -7961,10 +8016,14 @@ function finishBacktest() {
               <td class="num">${r.costPct}%</td>
               <td class="num">${maxStreak}</td>
             </tr>`;
-          }).join('');
-          
-          // Render POP & Win Rate compact list (same sorted/filtered data)
-          renderPopWinList(sorted);
+          }).join('') : '<tr><td colspan="15" style="text-align:center; color:var(--muted); padding:14px;">No strategies match the current filters.</td></tr>';
+
+          const resCount = $('#btResCount');
+          if (resCount) resCount.textContent = 'Showing ' + displayed.length + ' of ' + sourceResults.length;
+
+          // Render POP & Win Rate compact list (same sorted data as before —
+          // NOT narrowed by the results-table filters above).
+          renderPopWinList(topN ? sorted.slice(0, parseInt(topN)) : sorted);
           
           // Update equity curve for top strategy
           if (sorted.length > 0) {
@@ -8041,6 +8100,25 @@ function finishBacktest() {
           window.__btSortBound = true;
         }
 
+        // Results-table filters (bound once; re-run the sort/filter render).
+        if (!window.__btResFilterBound) {
+          const rerenderRes = () => applySortAndFilter();
+          $('#btResPnl')?.addEventListener('change', rerenderRes);
+          $('#btResMinWr')?.addEventListener('input', rerenderRes);
+          $('#btResMinScore')?.addEventListener('input', rerenderRes);
+          $('#btResMinCalmar')?.addEventListener('input', rerenderRes);
+          $('#btResName')?.addEventListener('input', rerenderRes);
+          $('#btResReset')?.addEventListener('click', () => {
+            const p = $('#btResPnl'); if (p) p.value = 'all';
+            const w = $('#btResMinWr'); if (w) w.value = '';
+            const sc = $('#btResMinScore'); if (sc) sc.value = '';
+            const c = $('#btResMinCalmar'); if (c) c.value = '';
+            const n = $('#btResName'); if (n) n.value = '';
+            rerenderRes();
+          });
+          window.__btResFilterBound = true;
+        }
+
         // POP & Win Rate list filters (bound once; re-render from the last
         // backtest rows without needing a new run).
         if (!window.__btPopWinFilterBound) {
@@ -8076,6 +8154,8 @@ function finishBacktest() {
 
         // Show results
         resultsTable.style.display = 'table';
+        const resBar = $('#btResFilterBar');
+        if (resBar) resBar.style.display = 'block';
         chartBox.style.display = 'block';
         $('#btDrawdownBox').style.display = 'block';
         $('#btMonthlyBox').style.display = 'block';
