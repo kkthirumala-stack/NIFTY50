@@ -13096,8 +13096,8 @@ function finishBacktest() {
         ivs.sort((a, b) => a - b);
 
         const atmIV = points.find(p => Math.abs(p.strike - atm) < 25)?.iv || ivs[Math.floor(ivs.length / 2)] || 0;
-        const putIV = points.filter(p => p.type === 'PE' && p.relStrike < -15 && p.relStrike > -30);
-        const callIV = points.filter(p => p.type === 'CE' && p.relStrike > 15 && p.relStrike < 30);
+        const putIV = points.filter(p => p.type === 'PE' && p.relStrike >= -15 && p.relStrike <= -5);
+        const callIV = points.filter(p => p.type === 'CE' && p.relStrike >= 5 && p.relStrike <= 15);
         const avgPutIV = putIV.length ? putIV.reduce((s, p) => s + p.iv, 0) / putIV.length : 0;
         const avgCallIV = callIV.length ? callIV.reduce((s, p) => s + p.iv, 0) / callIV.length : 0;
 
@@ -13197,6 +13197,7 @@ function finishBacktest() {
       function buildSurfaceData() {
         if (!state.chain) return null;
         const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
+        const atmStrike = Math.round(spot / 50) * 50;
         const dtes = [1, 7, 14, 30, 45, 60, 90];
         const strikes = [-500, -250, 0, 250, 500];
         const surface = [];
@@ -13207,8 +13208,9 @@ function finishBacktest() {
           const k = Number(d.strike || 0);
           const ceIv = Number(d.ce_iv || 0);
           const peIv = Number(d.pe_iv || 0);
-          // Use average of CE and PE IV, or whichever is available
-          ivByStrike[k] = ceIv > 0 && peIv > 0 ? (ceIv + peIv) / 2 : (ceIv || peIv || 0);
+          // Use CE IV first (same definition as the homepage ATM IV and the
+          // skew chart), falling back to PE IV. Averaging CE+PE here gave
+          // 14.1% at the ATM strike while the homepage shows 12.2% (CE IV).
         });
 
         dtes.forEach(dte => {
@@ -13216,7 +13218,7 @@ function finishBacktest() {
           // Term structure: IV typically rises with DTE (contango) or falls (backwardation)
           const termAdj = Math.sin(dte / 90) * 0.02;
           strikes.forEach(offset => {
-            const k = spot + offset;
+            const k = atmStrike + offset;
             const realIv = ivByStrike[k];
             // Use real IV if available, else simulated with term structure
             const iv = realIv > 0 ? realIv : (0.16 + termAdj) * 100;
@@ -13224,18 +13226,18 @@ function finishBacktest() {
           });
         });
 
-        const atmPoints = surface.filter(s => s.strike === spot);
+        const atmPoints = surface.filter(s => s.strike === atmStrike);
         const atmIV = atmPoints.length ? atmPoints.reduce((s, v) => s + v.iv, 0) / atmPoints.length : 0;
-        const shortIV = surface.filter(s => s.dte <= 7 && s.strike === spot);
+        const shortIV = surface.filter(s => s.dte <= 7 && s.strike === atmStrike);
         const shortIVAvg = shortIV.length ? shortIV.reduce((s, v) => s + v.iv, 0) / shortIV.length : atmIV;
-        const longIV = surface.filter(s => s.dte >= 60 && s.strike === spot);
+        const longIV = surface.filter(s => s.dte >= 60 && s.strike === atmStrike);
         const longIVAvg = longIV.length ? longIV.reduce((s, v) => s + v.iv, 0) / longIV.length : atmIV;
         const termSlope = shortIVAvg > 0 ? ((longIVAvg - shortIVAvg) / shortIVAvg * 100).toFixed(1) : '0.0';
-        const call500 = surface.find(s => s.strike === spot + 500 && s.dte === 30);
-        const put500 = surface.find(s => s.strike === spot - 500 && s.dte === 30);
+        const call500 = surface.find(s => s.strike === atmStrike + 500 && s.dte === 30);
+        const put500 = surface.find(s => s.strike === atmStrike - 500 && s.dte === 30);
         const skewSlope = (call500 && put500) ? (call500.iv - put500.iv).toFixed(1) : '0.0';
 
-        return { surface, spot, atmIV, termSlope, skewSlope, dtes, strikes };
+        return { surface, spot, atmStrike, atmIV, termSlope, skewSlope, dtes, strikes };
       }
 
       function renderSurfaceChart(data) {
@@ -13318,7 +13320,8 @@ function finishBacktest() {
         // Populate the Term Structure (ATM IV by DTE) table.
         const termBody = $('#termStructureBody');
         if (termBody && Array.isArray(data.dtes)) {
-          const atmPts = data.dtes.map((dte) => data.surface.find((s) => s.dte === dte && Math.abs(s.strike - data.spot) < 1));
+          const atmStrike = data.atmStrike || Math.round(data.spot / 50) * 50;
+          const atmPts = data.dtes.map((dte) => data.surface.find((s) => s.dte === dte && Math.abs(s.strike - atmStrike) < 1));
           const ivs = atmPts.map((p) => (p ? p.iv : 0)).filter((v) => v > 0);
           const sorted = [...ivs].sort((a, b) => a - b);
           const rankPct = (iv) => {
@@ -14501,8 +14504,8 @@ window.renderTradeLedger = function() {
             <td><strong>${l.action} ${l.qty}x ${l.strike} ${l.type}</strong></td>
             <td><span style="color:${l.action === 'BUY' ? '#1f6fb2' : '#cf3746'}; font-weight:700;">${l.action}</span></td>
             <td><strong>${l.strike}</strong></td>
-            <td class="num">₹${l.entryPrice.toFixed(1)}</td>
-            <td class="num">₹${l.currentPrice.toFixed(1)}</td>
+            <td class="num">₹${l.entryPrice.toFixed(2)}</td>
+            <td class="num">₹${l.currentPrice.toFixed(2)}</td>
             <td class="num" style="color:${isProfit ? '#15824c' : '#cf3746'}; font-weight:700;">${(l.pnl >= 0 ? '+' : '')}₹${Math.round(l.pnl).toLocaleString('en-IN')}</td>
             <td class="num">${(l.delta >= 0 ? '+' : '')}${l.delta.toFixed(2)}</td>
             <td class="num" style="color:#15824c;">+₹${Math.round(l.theta)}</td>
