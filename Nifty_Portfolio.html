@@ -81,6 +81,11 @@
     .remove { min-height: 27px; width: 28px; padding: 0; color: var(--muted); }
     .empty { padding: 28px 12px; color: var(--muted); text-align: center; }
     .toolbar .danger { color: #ffb1b8; }
+    .portfolio-tabs { display: flex; gap: 6px; padding: 10px 12px 0; }
+    .portfolio-tabs .tab-btn { min-height: 30px; padding: 5px 14px; font-size: 12px; font-weight: 700; border-radius: 6px; }
+    .portfolio-tabs .tab-btn.active { background: #0f8271; border-color: #0f8271; color: #fff; }
+    .portfolio-summary-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); }
+    .close-pos { min-height: 27px; padding: 0 7px; color: #7dd3c8; font-size: 11px; font-weight: 700; }
     .summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px; }
     .metric { min-width: 0; padding: 10px; border: 1px solid #252d39; border-radius: 8px; background: #111720; }
     .metric-label { color: var(--muted); font-size: 9px; letter-spacing: .05em; text-transform: uppercase; }
@@ -159,6 +164,12 @@
             <h1>Portfolio positions</h1>
             <small id="positionCount">0 legs</small>
           </div>
+          <div class="portfolio-tabs" role="tablist" aria-label="Portfolio type">
+            <button type="button" class="tab-btn" data-tab="REAL" role="tab">Real</button>
+            <button type="button" class="tab-btn" data-tab="PAPER" role="tab">Paper</button>
+            <button type="button" class="tab-btn" data-tab="CUSTOM" role="tab">Custom</button>
+          </div>
+          <div class="portfolio-summary-strip" id="portfolioSummaryStrip" aria-label="Portfolio profit and loss summary"></div>
           <div class="toolbar">
             <label class="control" for="templateSelect"><span class="market-label">Add strategy</span>
               <select id="templateSelect">
@@ -186,6 +197,22 @@
                 <th>Side</th><th>Lots</th><th>Type</th><th class="num">Strike</th><th class="num">Entry price</th><th class="num">NSE LTP</th><th class="num">Live P&amp;L</th><th></th>
               </tr></thead>
               <tbody id="positionsBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" aria-label="Closed trades">
+          <div class="panel-heading"><h2>Closed Trades / Archive</h2><small id="closedCount">0 trades</small></div>
+          <div class="toolbar">
+            <span class="hint">Simulated and closed trades land here with realized P&amp;L.</span>
+            <button id="clearArchiveBtn" class="danger" type="button" style="margin-left:auto;">Clear archive</button>
+          </div>
+          <div class="scroll">
+            <table class="position-table">
+              <thead><tr>
+                <th>Date</th><th>Strategy</th><th>Start</th><th>Expiry</th><th class="num">Final P&amp;L</th><th class="num">Max DD</th><th>Source</th>
+              </tr></thead>
+              <tbody id="closedTradesBody"></tbody>
             </table>
           </div>
         </section>
@@ -235,7 +262,12 @@
       'use strict';
       const $ = (selector) => document.querySelector(selector);
       const storageKey = 'nifty-saved-portfolios-v1';
-      const state = { positions: [], chain: null, expiry: '', requestId: 0 };
+      const inboxKey = 'nifty-portfolio-inbox-v1';
+      const tradesKey = 'nifty-portfolio-trades-v1';
+      const tabKey = 'nifty-portfolio-tab-v1';
+      const validTabs = ['REAL', 'PAPER', 'CUSTOM'];
+      let closedTrades = [];
+      const state = { positions: [], chain: null, expiry: '', requestId: 0, activeTab: 'REAL' };
       const templates = {
         'long-call': [['BUY', 'CE', 0, 1]],
         'long-put': [['BUY', 'PE', 0, 1]],
@@ -287,8 +319,10 @@
       };
       const newPosition = (side, type, strike, lots = 1, entryPrice = null) => ({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        side, type, strike: Number(strike), lots: Number(lots), entryPrice
+        side, type, strike: Number(strike), lots: Number(lots), entryPrice,
+        portfolio: state.activeTab || 'REAL'
       });
+      const escapeHtml = (value) => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
       function legPnlAt(position, expirySpot) {
         if (!validEntry(position) || !lotSize()) return null;
@@ -345,14 +379,34 @@
         return `<div class="metric"><div class="metric-label">${label}</div><div class="metric-value ${tone}">${value}</div></div>`;
       }
 
+      function visiblePositions() {
+        return state.positions
+          .map((position, index) => ({ position, index }))
+          .filter(({ position }) => (position.portfolio || 'REAL') === state.activeTab);
+      }
+
+      function livePnlFor(list) {
+        if (!list.length || !lotSize()) return null;
+        let total = 0;
+        for (const position of list) {
+          const ltp = quoteFor(position);
+          if (ltp === null || !validEntry(position)) return null;
+          total += (ltp - Number(position.entryPrice)) * (position.side === 'BUY' ? 1 : -1) * units(position);
+        }
+        return total;
+      }
+
       function renderRows() {
         const body = $('#positionsBody');
-        $('#positionCount').textContent = `${state.positions.length} ${state.positions.length === 1 ? 'leg' : 'legs'}`;
-        if (!state.positions.length) {
-          body.innerHTML = '<tr><td class="empty" colspan="8">No positions yet. Add a call, put, or strategy template.</td></tr>';
+        const visible = visiblePositions();
+        $('#positionCount').textContent = `${visible.length} ${visible.length === 1 ? 'leg' : 'legs'} · ${state.activeTab}`;
+        if (!visible.length) {
+          body.innerHTML = state.positions.length
+            ? '<tr><td class="empty" colspan="8">No positions in this tab. Switch tabs or add a position here.</td></tr>'
+            : '<tr><td class="empty" colspan="8">No positions yet. Add a call, put, or strategy template.</td></tr>';
           return;
         }
-        body.innerHTML = state.positions.map((position, index) => {
+        body.innerHTML = visible.map(({ position, index }) => {
           const ltp = quoteFor(position);
           const livePnl = ltp !== null && validEntry(position) && lotSize()
             ? (ltp - Number(position.entryPrice)) * (position.side === 'BUY' ? 1 : -1) * units(position)
@@ -366,7 +420,7 @@
             <td><input class="entry" aria-label="Position ${index + 1} entry price" type="number" min="0" step="0.05" value="${validEntry(position) ? position.entryPrice : ''}" placeholder="0.00"></td>
             <td class="num ${ltp === null ? 'muted' : ''}">${ltp === null ? '--' : fmt(ltp)}</td>
             <td class="num ${tone}">${livePnl === null ? '--' : signed(livePnl)}</td>
-            <td><button class="remove" type="button" aria-label="Remove position ${index + 1}">×</button></td>
+            <td style="white-space:nowrap;"><button class="close-pos" type="button" aria-label="Close position ${index + 1}">Close</button> <button class="remove" type="button" aria-label="Remove position ${index + 1}">×</button></td>
           </tr>`;
         }).join('');
       }
@@ -395,6 +449,108 @@
           metric('Open positions', String(state.positions.length))
         ].join('');
         $('#payoffExpiry').textContent = state.expiry || 'Shared expiry';
+      }
+
+      function readClosedTrades() {
+        try {
+          const data = JSON.parse(localStorage.getItem(tradesKey) || '[]');
+          return Array.isArray(data) ? data : [];
+        } catch (error) {
+          console.error('Could not read closed trades:', error);
+          return [];
+        }
+      }
+
+      function writeClosedTrades(list) {
+        try {
+          localStorage.setItem(tradesKey, JSON.stringify(list));
+          return true;
+        } catch (error) {
+          console.error('Could not save closed trades:', error);
+          toast('Closed trade could not be saved in this browser.');
+          return false;
+        }
+      }
+
+      function renderSummaryStrip() {
+        const strip = $('#portfolioSummaryStrip');
+        if (!strip) return;
+        const open = visiblePositions();
+        const openPnl = livePnlFor(open);
+        const realized = closedTrades.reduce((total, trade) => total + (Number(trade.finalNetPnl) || 0), 0);
+        const total = openPnl === null ? null : openPnl + realized;
+        strip.innerHTML = [
+          metric('Open P&L (live)', openPnl === null ? '--' : signed(openPnl), openPnl === null ? '' : openPnl >= 0 ? 'positive' : 'negative'),
+          metric('Realized P&L', signed(realized), realized >= 0 ? 'positive' : 'negative'),
+          metric('Total P&L', total === null ? '--' : signed(total), total === null ? '' : total >= 0 ? 'positive' : 'negative'),
+          metric('Trades', `${open.length} open · ${closedTrades.length} closed`)
+        ].join('');
+      }
+
+      function renderClosedTrades() {
+        const body = $('#closedTradesBody');
+        if (!body) return;
+        $('#closedCount').textContent = `${closedTrades.length} ${closedTrades.length === 1 ? 'trade' : 'trades'}`;
+        if (!closedTrades.length) {
+          body.innerHTML = '<tr><td class="empty" colspan="7">No closed trades yet. Save a simulated result from the Strategy Builder, or close an open position.</td></tr>';
+          return;
+        }
+        body.innerHTML = closedTrades.map((trade) => {
+          const pnl = Number(trade.finalNetPnl);
+          const tone = !Number.isFinite(pnl) ? '' : pnl >= 0 ? 'positive' : 'negative';
+          return `<tr>
+            <td>${escapeHtml(String(trade.exitDate || trade.createdAt || '').slice(0, 10))}</td>
+            <td>${escapeHtml(trade.name || 'Custom legs')}</td>
+            <td>${escapeHtml(trade.startDate || '--')}</td>
+            <td>${escapeHtml(trade.expiry || '--')}</td>
+            <td class="num ${tone}">${Number.isFinite(pnl) ? signed(pnl) : '--'}</td>
+            <td class="num">${Number.isFinite(Number(trade.maxDrawdown)) ? fmt(Math.abs(Number(trade.maxDrawdown))) : '--'}</td>
+            <td>${escapeHtml(trade.source || '--')}</td>
+          </tr>`;
+        }).join('');
+      }
+
+      function importInbox() {
+        let inbox = [];
+        try { inbox = JSON.parse(localStorage.getItem(inboxKey) || '[]'); } catch (error) { return; }
+        if (!Array.isArray(inbox) || !inbox.length) return;
+        let added = 0;
+        inbox.forEach((item) => {
+          if (!item || !Array.isArray(item.legs)) return;
+          item.legs.forEach((leg) => {
+            if (!['BUY', 'SELL'].includes(leg.action) || !['CE', 'PE'].includes(leg.type)) return;
+            const position = newPosition(leg.action, leg.type, Number(leg.strike), Number(leg.qty || 1),
+              Number.isFinite(Number(leg.entryPrice)) ? Number(leg.entryPrice) : null);
+            position.portfolio = 'PAPER';
+            position.origin = item.name || 'Strategy Builder';
+            state.positions.push(position);
+            added += 1;
+          });
+        });
+        try { localStorage.removeItem(inboxKey); } catch (error) { /* inbox already consumed */ }
+        if (added) toast(`Imported ${added} leg${added === 1 ? '' : 's'} from Strategy Builder (Paper).`);
+      }
+
+      function closePosition(index) {
+        const position = state.positions[index];
+        if (!position) return;
+        const ltp = quoteFor(position);
+        const realized = ltp !== null && validEntry(position) && lotSize()
+          ? (ltp - Number(position.entryPrice)) * (position.side === 'BUY' ? 1 : -1) * units(position)
+          : 0;
+        const today = new Date().toISOString().slice(0, 10);
+        closedTrades.push({
+          name: `${position.side} ${position.lots} ${position.type} ${position.strike}`,
+          source: 'manual', portfolio: position.portfolio || 'REAL', status: 'closed',
+          startDate: '', expiry: state.expiry,
+          legs: `${position.side} ${position.lots} ${position.type} ${position.strike}`,
+          finalNetPnl: Math.round(realized * 100) / 100, maxDrawdown: null, bestDay: null, worstDay: null,
+          exitDate: today, createdAt: new Date().toISOString()
+        });
+        if (!writeClosedTrades(closedTrades)) { closedTrades.pop(); return; }
+        state.positions.splice(index, 1);
+        renderAll();
+        toast(`Closed position \u2014 realized P&L ${realized >= 0 ? '+' : ''}\u20b9${Math.round(realized).toLocaleString('en-IN')}.`);
       }
 
       function drawChart() {
@@ -467,6 +623,8 @@
       function renderAll() {
         renderRows();
         renderSummary();
+        renderSummaryStrip();
+        renderClosedTrades();
         drawChart();
       }
 
@@ -622,8 +780,9 @@
           savedAt: new Date().toISOString(),
           expiry: state.expiry,
           lotSize: lotSize() || 65,
-          positions: state.positions.map(({ id, side, type, strike, lots, entryPrice }) => ({
-            id, side, type, strike: Number(strike), lots: Number(lots), entryPrice: validEntry({ entryPrice }) ? Number(entryPrice) : null
+          positions: state.positions.map(({ id, side, type, strike, lots, entryPrice, portfolio }) => ({
+            id, side, type, strike: Number(strike), lots: Number(lots), entryPrice: validEntry({ entryPrice }) ? Number(entryPrice) : null,
+            portfolio: validTabs.includes(portfolio) ? portfolio : 'REAL'
           }))
         };
         const match = saved.findIndex((entry) => entry.name.toLowerCase() === name.toLowerCase());
@@ -645,8 +804,12 @@
           ['BUY', 'SELL'].includes(position.side) && ['CE', 'PE'].includes(position.type)
           && Number.isFinite(Number(position.strike)) && Number(position.strike) >= 0
           && Number.isInteger(Number(position.lots)) && Number(position.lots) > 0)
-          .map((position) => newPosition(position.side, position.type, Number(position.strike),
-            Number(position.lots), position.entryPrice === null ? null : Number(position.entryPrice)));
+          .map((position) => {
+            const restored = newPosition(position.side, position.type, Number(position.strike),
+              Number(position.lots), position.entryPrice === null ? null : Number(position.entryPrice));
+            restored.portfolio = validTabs.includes(position.portfolio) ? position.portfolio : 'REAL';
+            return restored;
+          });
         $('#lotSize').value = String(Number.isInteger(Number(item.lotSize)) && Number(item.lotSize) > 0 ? Number(item.lotSize) : 65);
         $('#portfolioName').value = item.name;
         const availableExpiries = Array.from($('#expirySelect').options).map((option) => option.value);
@@ -724,10 +887,20 @@
         renderAll();
       });
       $('#positionsBody').addEventListener('click', (event) => {
-        const button = event.target.closest('.remove');
-        const row = button?.closest('tr[data-index]');
+        const row = event.target.closest('tr[data-index]');
         if (!row) return;
-        state.positions.splice(Number(row.dataset.index), 1);
+        const index = Number(row.dataset.index);
+        if (event.target.closest('.close-pos')) { closePosition(index); return; }
+        const button = event.target.closest('.remove');
+        if (!button) return;
+        state.positions.splice(index, 1);
+        renderAll();
+      });
+      $('#clearArchiveBtn').addEventListener('click', () => {
+        if (!closedTrades.length) return;
+        if (!window.confirm('Clear the closed-trades archive from this browser?')) return;
+        closedTrades = [];
+        writeClosedTrades(closedTrades);
         renderAll();
       });
       $('#calculateScenarioBtn').addEventListener('click', () => {
@@ -752,6 +925,21 @@
         $('#portfolioName').value = $('#savedPortfolios').value;
       });
       window.addEventListener('resize', drawChart);
+      try {
+        const savedTab = localStorage.getItem(tabKey);
+        if (validTabs.includes(savedTab)) state.activeTab = savedTab;
+      } catch (error) { /* tab preference unavailable */ }
+      document.querySelectorAll('.portfolio-tabs .tab-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === state.activeTab);
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          try { localStorage.setItem(tabKey, state.activeTab); } catch (error) { /* tab preference unavailable */ }
+          document.querySelectorAll('.portfolio-tabs .tab-btn').forEach((other) => other.classList.toggle('active', other === btn));
+          renderAll();
+        });
+      });
+      importInbox();
+      closedTrades = readClosedTrades();
       renderSavedPortfolios();
       renderAll();
       refreshChain();

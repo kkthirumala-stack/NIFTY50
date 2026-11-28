@@ -1459,8 +1459,10 @@
                   <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
                     <button class="btn small ghost" type="button" onclick="opstraStepToStart()" title="Reset to Entry (Day 0)" style="padding:3px 7px;">⏮ Start</button>
                     <button class="btn small ghost" type="button" onclick="opstraStepTime(-1.0)" title="Step back 1 Day" style="padding:3px 7px;">◀◀ -1D</button>
+                    <button class="btn small ghost" type="button" onclick="opstraStepTime(-7)" title="Step back 7 Days" style="padding:3px 7px;">◀◀ -7D</button>
                     <button class="btn small primary" id="opstraPlayBtn" type="button" onclick="opstraTogglePlay()" style="min-width:65px; font-weight:700; padding:3px 9px;">▶ Play</button>
                     <button class="btn small ghost" type="button" onclick="opstraStepTime(1.0)" title="Step forward 1 Day" style="padding:3px 7px;">+1D ▶▶</button>
+                    <button class="btn small ghost" type="button" onclick="opstraStepTime(7)" title="Step forward 7 Days" style="padding:3px 7px;">+7D ▶▶</button>
                     <button class="btn small ghost" type="button" onclick="opstraStepToEnd()" title="Jump to Expiry (0 DTE)" style="padding:3px 7px;">⏭ Expiry</button>
 <select id="opstraPlaySpeed" style="padding:2px 5px; border-radius:4px; border:1px solid var(--border); font-size:11px; background:#fff;">
                       <option value="1">1x</option>
@@ -1503,6 +1505,12 @@
                   </div>
                 </div>
 
+                <!-- Back-Dated Trade Simulator (Opstra-style): replay any past date with real history -->
+                <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px; margin-bottom:10px;">
+                  <div style="font-size:13px; font-weight:800; color:#1d2733;">Back-Dated Trade Simulator</div>
+                  <p style="margin:4px 0 0; font-size:11px; color:var(--muted);">Replay any past trade date with real historical NIFTY spot &amp; IV (daily data 8 Jan 2025 &ndash; 17 Nov 2026). Pick a start date and expiry, load a strategy, then Run &mdash; or step day by day / week by week through the actual market path. Leg prices are Black-Scholes model prices, not historical option closes.</p>
+                </div>
+
                 <!-- 3. Parameter Controls -->
                 <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
                   <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:8px;">
@@ -1542,6 +1550,8 @@
                   <div style="display:flex; gap:6px;">
                     <button class="btn primary" id="runDayWiseBtBtn" type="button" onclick="runDayWiseSimulation()" style="font-weight:700; flex:1; padding:5px 10px;">▶ Run Simulation</button>
                     <button class="btn" id="runDayWiseMcBtn" type="button" onclick="runDayWiseMonteCarlo(20)" title="Monte Carlo 20x Paths" style="padding:5px 10px;">🎲 MC 20x</button>
+                    <button class="btn" id="saveTradeToPortfolioBtn" type="button" onclick="saveTradeToPortfolio()" title="Send the current legs to the Portfolio page as an open Paper trade" style="padding:5px 10px;">💼 Save open trade to Portfolio</button>
+                    <button class="btn" id="saveSimulationToPortfolioBtn" type="button" onclick="saveSimulationToPortfolio()" title="Save the finished simulation as a closed trade in the Portfolio archive" style="padding:5px 10px;">🏁 Save simulated result as closed trade</button>
                     <button class="btn ghost" type="button" onclick="clearDayWiseSimulation()" style="padding:5px 8px;">🗑</button>
                   </div>
                   <p id="scenarioStatus" role="status" style="margin:6px 0 0; color:var(--muted)">Synthetic scenario. Daily marks; no exchange holiday calendar or settlement fees.</p>
@@ -14491,6 +14501,81 @@ window.renderTradeLedger = function() {
     ui('opstraDteDisplay').textContent = '–';
     ui('opstraLivePnlBadge').textContent = '–';
     setScenarioStatus('Scenario cleared.');
+  };
+
+  function sayPortfolio(msg) {
+    if (typeof toast === 'function') toast(msg);
+    else alert(msg);
+  }
+
+  // Opstra-style Portfolio bridge: send the current Day-by-Day legs to the
+  // Portfolio page as an open Paper trade (via localStorage inbox).
+  window.saveTradeToPortfolio = function() {
+    try {
+      if (!scenarioLegs.length) syncStrategyFromBuilder();
+      if (!scenarioLegs.length) { sayPortfolio('Load a strategy first.'); return; }
+      const title = (document.getElementById('btActiveStrategyTitle') || {}).textContent;
+      const startDate = (document.getElementById('scenarioStartDate') || {}).value || new Date().toISOString().slice(0, 10);
+      const expiry = (document.getElementById('scenarioEndDate') || {}).value || '';
+      const firstRow = (currentSimulationRows && currentSimulationRows[0]) || null;
+      const legs = scenarioLegs.map((leg, i) => {
+        const simLeg = firstRow && Array.isArray(firstRow.legsData) ? firstRow.legsData[i] : null;
+        const entry = Number(leg.entryPrice);
+        const simEntry = simLeg ? Number(simLeg.entryPrice) : NaN;
+        return {
+          action: leg.action, type: leg.type, strike: Number(leg.strike), qty: Number(leg.qty || 1),
+          entryPrice: Number.isFinite(entry) ? entry : (Number.isFinite(simEntry) ? simEntry : 0)
+        };
+      });
+      const inbox = JSON.parse(localStorage.getItem('nifty-portfolio-inbox-v1') || '[]');
+      if (!Array.isArray(inbox)) throw new Error('portfolio inbox is not a list');
+      inbox.push({
+        name: (title && title.trim() && title.trim() !== 'No Strategy Loaded') ? title.trim() : 'Custom legs',
+        source: 'builder', portfolio: 'PAPER', status: 'open',
+        startDate, expiry, legs, createdAt: new Date().toISOString()
+      });
+      localStorage.setItem('nifty-portfolio-inbox-v1', JSON.stringify(inbox));
+      sayPortfolio('Saved to Portfolio (Paper) \u2014 open Nifty_Portfolio.html to see it.');
+    } catch (error) {
+      sayPortfolio('Could not save to Portfolio: ' + (error && error.message ? error.message : 'storage unavailable'));
+    }
+  };
+
+  // Save the finished Day-by-Day simulation as a closed trade in the Portfolio archive.
+  window.saveSimulationToPortfolio = function() {
+    try {
+      if (!currentSimulationRows || !currentSimulationRows.length) { sayPortfolio('Run a simulation first.'); return; }
+      const rows = currentSimulationRows;
+      let peak = -Infinity, maxDrawdown = 0, bestDay = -Infinity, worstDay = Infinity;
+      rows.forEach((row) => {
+        peak = Math.max(peak, row.cumNetPnl);
+        maxDrawdown = Math.max(maxDrawdown, peak - row.cumNetPnl);
+        bestDay = Math.max(bestDay, row.dailyNetPnl);
+        worstDay = Math.min(worstDay, row.dailyNetPnl);
+      });
+      const finalNetPnl = rows[rows.length - 1].cumNetPnl;
+      const title = (document.getElementById('btActiveStrategyTitle') || {}).textContent;
+      const startDate = (document.getElementById('scenarioStartDate') || {}).value || rows[0].iso || '';
+      const expiry = (document.getElementById('scenarioEndDate') || {}).value || rows[rows.length - 1].iso || '';
+      const legsSummary = scenarioLegs.map((leg) => `${leg.action} ${leg.qty || 1} ${leg.type} ${leg.strike}`).join(' \u00b7 ');
+      const trades = JSON.parse(localStorage.getItem('nifty-portfolio-trades-v1') || '[]');
+      if (!Array.isArray(trades)) throw new Error('closed-trades archive is not a list');
+      trades.push({
+        name: (title && title.trim() && title.trim() !== 'No Strategy Loaded') ? title.trim() : 'Custom legs',
+        source: 'simulator', portfolio: 'PAPER', status: 'closed',
+        startDate, expiry, legs: legsSummary,
+        finalNetPnl: Math.round(finalNetPnl * 100) / 100,
+        maxDrawdown: Math.round(maxDrawdown * 100) / 100,
+        bestDay: Math.round(bestDay * 100) / 100,
+        worstDay: Math.round(worstDay * 100) / 100,
+        exitDate: rows[rows.length - 1].iso || '',
+        createdAt: new Date().toISOString()
+      });
+      localStorage.setItem('nifty-portfolio-trades-v1', JSON.stringify(trades));
+      sayPortfolio(`Saved closed trade to Portfolio \u2014 final P&L ${finalNetPnl >= 0 ? '+' : ''}\u20b9${Math.round(finalNetPnl).toLocaleString('en-IN')}.`);
+    } catch (error) {
+      sayPortfolio('Could not save the simulated result: ' + (error && error.message ? error.message : 'storage unavailable'));
+    }
   };
 
   document.addEventListener('DOMContentLoaded', function() {
