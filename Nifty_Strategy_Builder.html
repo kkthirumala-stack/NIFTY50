@@ -5860,10 +5860,33 @@
       }
 
       // ── Flat strategy name list: click a name to load that strategy ──
+      // Shared direction-filter predicate (used by the strategy grid AND the
+      // sidebar list, so both always agree on what a filter shows).
+      const coreFeaturedNames = [
+        'Mega Range All-In-One 24-Leg (POP >95%)',
+        'Optimized Symmetric 12-Leg (Workbench)',
+        'ATM Iron Fly Wide Wings (300pt)',
+        'Deep ITM Long Call (Futures Sub)',
+        'Long ATM Butterfly 0DTE (Low Cap)'
+      ];
+      const isWideStrategy = (t) => t.name.includes('Ultra-Wide') || t.name.includes('Deca-Condor') || t.name.includes('Strangle') || t.name.includes('Super Strangle') || t.name.includes('Fortress') || t.name.includes('Shield') || t.name.includes('Range') || t.name.includes('Multi-Tier') || t.name.includes('Jade Lizard') || t.name.includes('Iron Condor') || t.name.includes(' IC ') || t.name.endsWith(' IC') || t.name.includes('Long Range') || t.name.includes('Optimized Symmetric');
+      function templateMatchesDir(t, filter) {
+        if (filter === 'All') return true;
+        if (filter === 'Core Featured') return coreFeaturedNames.includes(t.name);
+        if (filter === 'Reverse Strategies') return t.reverseStrategy === true;
+        if (filter === 'Other Strategies') return !coreFeaturedNames.includes(t.name) && !t.reverseStrategy;
+        if (filter === 'High-POP') return (t.legs && t.legs.length >= 6) && isWideStrategy(t) && (t.pop && t.pop >= 90);
+        if (filter === 'Multi-Leg') return (t.legs && t.legs.length >= 6);
+        if (filter === 'Fortress') return (t.legs && t.legs.length >= 10);
+        if (filter === 'Zero-Risk') return t.name.includes('Lizard') || t.name.includes('BWB') || t.name.includes('Broken Wing') || t.name.includes('Backspread');
+        if (filter === 'Ultra-Wide') return t.name.includes('Ultra-Wide') || t.name.includes('Deca-Condor') || t.name.includes('Strangle') || t.name.includes('Super Strangle') || t.name.includes('Fortress') || t.name.includes('Shield');
+        if (filter === 'Theta-Harvester') return t.name.includes('Theta') || t.name.includes('Harvester') || t.name.includes('Overnight') || t.name.includes('Fly');
+        return t.group === filter;
+      }
       function renderStrategyList() {
         const sortBy = $('#stratSortBy')?.value || 'pop';
         const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
-        let list = templates.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter));
+        let list = templates.filter((t) => templateMatchesDir(t, state.activeFilter) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
         list.sort((a, b) => {
           switch (sortBy) {
             case 'name': return a.name.localeCompare(b.name);
@@ -5904,29 +5927,8 @@
         const sortBy = $('#stratSortBy')?.value || 'pop';
         const filterBy = $('#stratFilterBy')?.value || 'all';
         
-        const coreFeaturedNames = [
-          'Mega Range All-In-One 24-Leg (POP >95%)',
-          'Optimized Symmetric 12-Leg (Workbench)',
-          'ATM Iron Fly Wide Wings (300pt)',
-          'Deep ITM Long Call (Futures Sub)',
-          'Long ATM Butterfly 0DTE (Low Cap)'
-        ];
-        
-        const isWideStrategy = (t) => t.name.includes('Ultra-Wide') || t.name.includes('Deca-Condor') || t.name.includes('Strangle') || t.name.includes('Super Strangle') || t.name.includes('Fortress') || t.name.includes('Shield') || t.name.includes('Range') || t.name.includes('Multi-Tier') || t.name.includes('Jade Lizard') || t.name.includes('Iron Condor') || t.name.includes(' IC ') || t.name.endsWith(' IC') || t.name.includes('Long Range') || t.name.includes('Optimized Symmetric');
 
-        let filtered = templates.filter((t) => {
-          if (filter === 'All') return true;
-          if (filter === 'Core Featured') return coreFeaturedNames.includes(t.name);
-          if (filter === 'Reverse Strategies') return t.reverseStrategy === true;
-          if (filter === 'Other Strategies') return !coreFeaturedNames.includes(t.name) && !t.reverseStrategy;
-          if (filter === 'High-POP') return (t.legs && t.legs.length >= 6) && isWideStrategy(t) && (t.pop && t.pop >= 90);
-          if (filter === 'Multi-Leg') return (t.legs && t.legs.length >= 6);
-          if (filter === 'Fortress') return (t.legs && t.legs.length >= 10);
-          if (filter === 'Zero-Risk') return t.name.includes('Lizard') || t.name.includes('BWB') || t.name.includes('Broken Wing') || t.name.includes('Backspread');
-          if (filter === 'Ultra-Wide') return t.name.includes('Ultra-Wide') || t.name.includes('Deca-Condor') || t.name.includes('Strangle') || t.name.includes('Super Strangle') || t.name.includes('Fortress') || t.name.includes('Shield');
-          if (filter === 'Theta-Harvester') return t.name.includes('Theta') || t.name.includes('Harvester') || t.name.includes('Overnight') || t.name.includes('Fly');
-          return t.group === filter;
-        });
+        let filtered = templates.filter((t) => templateMatchesDir(t, filter));
 
         // Additional filters
         if (filterBy === 'credit') filtered = filtered.filter(t => (t.netCreditTarget || 0) > 0);
