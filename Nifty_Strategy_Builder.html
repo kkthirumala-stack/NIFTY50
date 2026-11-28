@@ -13211,6 +13211,7 @@ function finishBacktest() {
           // Use CE IV first (same definition as the homepage ATM IV and the
           // skew chart), falling back to PE IV. Averaging CE+PE here gave
           // 14.1% at the ATM strike while the homepage shows 12.2% (CE IV).
+          ivByStrike[k] = ceIv || peIv || 0;
         });
 
         dtes.forEach(dte => {
@@ -13261,7 +13262,7 @@ function finishBacktest() {
         // Draw surface as heatmap grid
         data.dtes.forEach((dte, di) => {
           data.strikes.forEach((offset, si) => {
-            const pt = data.surface.find(s => s.dte === dte && s.strike === data.spot + offset);
+            const pt = data.surface.find(s => s.dte === dte && s.strike === (data.atmStrike || Math.round(data.spot / 50) * 50) + offset);
             if (!pt) return;
             const x = pad + (si / (data.strikes.length - 1)) * plotW;
             const y = pad + (di / (data.dtes.length - 1)) * plotH;
