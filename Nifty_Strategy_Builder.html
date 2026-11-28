@@ -6295,21 +6295,33 @@
       // Market dashboard strip: mirrors the live values already shown elsewhere
       // (spot, VIX, PCR, IV percentile, Max Pain) and adds the ±1σ expected range.
       function renderDashboardStrip() {
+        // Compute every value from state (chain rows / spot / expiry) — the
+        // same sources updateMarketHeader() uses — instead of scraping other
+        // panels' text. The old version read #surfaceAtmIV / #skewIVPct /
+        // #liveVIX / #livePCR, which are only written when the skew/surface
+        // charts render or a live feed connects, so the strip showed '--'
+        // on a fresh load even though the data was already here.
         const txt = (id) => { const el = document.getElementById(id); return el ? el.textContent.trim() : ''; };
         const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
         const spot = getSpot() || 0;
         set('dashSpot', spot ? format(spot) : (txt('mktSpot') || '--'));
-        const atmIv = txt('surfaceAtmIV') || txt('skewAtmIv') || '--';
-        set('dashAtmIv', atmIv);
-        set('dashVix', txt('liveVIX') || txt('vixCurrent') || '--');
-        set('dashPcr', txt('livePCR') || txt('pcrCurrent') || '--');
-        set('dashIvPct', txt('skewIVPct') || '--');
+        const rows = getOiRows();
+        const atm = getAtm();
+        const atmRow = rows.find((r) => r.strike === atm);
+        const atmIv = atmRow ? (atmRow.callIv || atmRow.putIv || 0) : 0;
+        set('dashAtmIv', atmIv > 0 ? atmIv.toFixed(1) + '%' : '--');
+        const vix = Number(state.chain?.records?.indiaVIX?.lastPrice) || parseFloat(txt('liveVIX')) || 0;
+        set('dashVix', vix > 0 ? vix.toFixed(2) : '--');
+        const totalCallOi = rows.reduce((s, r) => s + (r.callOi || 0), 0);
+        const totalPutOi = rows.reduce((s, r) => s + (r.putOi || 0), 0);
+        set('dashPcr', totalCallOi > 0 ? (totalPutOi / totalCallOi).toFixed(2) : '--');
+        const skew = buildSkewData();
+        set('dashIvPct', (skew && atmIv > 0 && skew.ivPct != null) ? String(skew.ivPct) + '%' : '--');
         const mp = getMaxPain();
         set('dashMaxPain', mp ? format(mp) : (txt('liveMaxPain') || '--'));
-        const ivPct = parseFloat(atmIv);
         const dte = timeToExpiryYears() * 365.25;
-        if (spot && Number.isFinite(ivPct) && ivPct > 0 && dte > 0) {
-          const move = spot * (ivPct / 100) * Math.sqrt(dte / 365);
+        if (spot && atmIv > 0 && dte > 0) {
+          const move = spot * (atmIv / 100) * Math.sqrt(dte / 365);
           set('dashRange', `${format(Math.round(spot - move))} – ${format(Math.round(spot + move))}`);
         } else {
           set('dashRange', '--');
@@ -6381,6 +6393,18 @@
         }
       }
 
+      // Delayed skew/surface/futures init once chain data is in state.
+      function initSkewSurface() {
+        setTimeout(() => {
+          const skewData = buildSkewData();
+          if (skewData) renderSkewChart(skewData);
+          const surfaceData = buildSurfaceData();
+          if (surfaceData) renderSurfaceChart(surfaceData);
+          updateFuturesData();
+          renderDashboardStrip();
+        }, 500);
+      }
+
       async function fetchChain() {
         const statusEl = $('#status');
         const refreshBtn = $('#refreshBtn');
@@ -6429,6 +6453,7 @@
           });
 
           renderAll();
+          initSkewSurface();
 
           setDataSourceState('connected');
         } catch (err) {
@@ -6443,6 +6468,7 @@
               populateExpiries(state.chain.records.expiryDates || []);
               updateMarketHeader();
               renderAll();
+              initSkewSurface();
               setDataSourceState('delayed');
             } catch (_) {
               statusEl.textContent = 'NSE unavailable: ' + (err && err.name === 'AbortError' ? 'request timed out after 10 s' : (err && err.message) || 'unknown error') + '. Start the local server (npm start) and press Refresh.';
@@ -13095,19 +13121,7 @@ function finishBacktest() {
         }).join('');
       });
 
-      // Init skews on chain load
-      const origFetchChain = window.fetchChain;
-      window.fetchChain = function() {
-        origFetchChain && origFetchChain();
-        setTimeout(() => {
-          const skewData = buildSkewData();
-          if (skewData) renderSkewChart(skewData);
-          const surfaceData = buildSurfaceData();
-          if (surfaceData) renderSurfaceChart(surfaceData);
-          updateFuturesData();
-          renderDashboardStrip();
-        }, 500);
-      };
+      // Skew/surface init on chain load now lives in fetchChain (initSkewSurface); the old window.fetchChain wrapper was dead — no call site ever used the window binding.
 
       // Expose functions referenced by inline HTML event handlers.
       // Inline handlers run in global scope, so IIFE-scoped functions must be
