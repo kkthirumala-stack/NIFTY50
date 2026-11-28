@@ -154,7 +154,7 @@
     const alpha = Math.max(0, Math.min(1, (tTarget - tPrev) / (tNext - tPrev)));
     const spot = prev.spot + (next.spot - prev.spot) * alpha;
     const iv = prev.iv + ((next.iv || prev.iv) - prev.iv) * alpha;
-    return { iso: target, spot: Math.round(spot * 100) / 100, iv: Math.round(iv * 10000) / 10000, hasIv: true };
+    return { iso: target, spot: Math.round(spot * 100) / 100, iv: Math.round(iv * 10000) / 10000, hasIv: true, source: 'interpolated' };
   }
 
   function historicalTrade(series, expiry, entryDte, exitDte) {
@@ -249,8 +249,13 @@
           spot = histObs.spot;
           if (histObs.hasIv && histObs.iv > 0) dayVol = histObs.iv;
           isHistorical = true;
-          // Be explicit: only exact dates in the series are observations; the rest are derived.
-          spotSource = series.some(o => o.iso === iso) ? 'observed'
+          // Be explicit about provenance. spotAtDate returns the stored
+          // observation on an exact match (its .source is 'observed' or
+          // 'interpolated' from the CSV, or absent for a directly supplied
+          // series, which counts as an observation) and a synthetic object
+          // tagged source:'interpolated' when it has to interpolate.
+          spotSource = histObs.iso === iso
+            ? (histObs.source === 'interpolated' ? 'interpolated' : 'observed')
             : series[0].iso > iso ? 'backfilled'
             : series[series.length - 1].iso < iso ? 'carried-forward' : 'interpolated';
         } else if (i) {

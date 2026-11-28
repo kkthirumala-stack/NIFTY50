@@ -211,9 +211,13 @@ test('scenario labels backfilled and carried-forward marks honestly', () => {
   const late = scenario({ legs, start: '2026-12-01', end: '2026-12-08', startSpot: 25400, vol: 0.15, lotSize: 65, slippage: 0.5, series: hist.observations });
   assert.ok(late.rows.length > 0);
   assert.ok(late.rows.every((row) => row.spotSource === 'carried-forward'), `sources: ${[...new Set(late.rows.map((r) => r.spotSource))].join(',')}`);
-  // Inside the series, exact observation dates are labelled observed.
+  // Inside the series, the label follows the CSV row's own source: 2026-10-19 is an
+  // interpolated daily row, 2026-10-20 (Tuesday close) is observed.
   const mid = scenario({ legs, start: '2026-10-19', end: '2026-10-20', startSpot: 22665, vol: 0.135, lotSize: 65, slippage: 0.5, series: hist.observations });
-  assert.ok(mid.rows.every((row) => row.spotSource === 'observed'), `sources: ${[...new Set(mid.rows.map((r) => r.spotSource))].join(',')}`);
+  assert.deepEqual(mid.rows.map((r) => r.spotSource), ['interpolated', 'observed'], `sources: ${[...new Set(mid.rows.map((r) => r.spotSource))].join(',')}`);
+  // Same check at the end of the file: 2026-11-16 interpolated, 2026-11-17 observed.
+  const tail = scenario({ legs, start: '2026-11-16', end: '2026-11-17', startSpot: 25400, vol: 0.15, lotSize: 65, slippage: 0.5, series: hist.observations });
+  assert.deepEqual(tail.rows.map((r) => r.spotSource), ['interpolated', 'observed']);
 });
 
 const { reanchorLegs, generateWeeklyExpiries } = require('./backtest-core.js');
@@ -282,7 +286,10 @@ test('scenario runs clean in 2025 and 2026 windows, including the year boundary'
   for (const [start, end] of windows) {
     const res = scenario({ legs, start, end, startSpot: 25000, vol: 0.15, lotSize: 65, slippage: 0.5, series: hist.observations, repriceEntry: true });
     assert.ok(res.rows.length >= 2, `${start} rows`);
-    assert.ok(res.rows.every((r) => r.spotSource === 'observed'), `${start} all observed`);
+    // Labels follow the CSV source column: observed only on weekly-close rows,
+    // interpolated on the daily rows between them. Never simulated/backfilled
+    // inside the series.
+    assert.ok(res.rows.every((r) => r.spotSource === 'observed' || r.spotSource === 'interpolated'), `${start} sources: ${[...new Set(res.rows.map((r) => r.spotSource))].join(',')}`);
     assert.ok(res.rows.every((r) => Number.isFinite(r.cumNetPnl) && Number.isFinite(r.spot)), `${start} finite`);
     assert.ok(Number.isFinite(res.rows.at(-1).cumNetPnl), `${start} final finite`);
   }

@@ -92,8 +92,8 @@
     .tcard .tname { font-size: 11px; font-weight: 700; color: var(--text); line-height: 1.3; overflow-wrap: anywhere; min-width: 0; }
     .tcard .tpop { font-size: 9.5px; font-weight: 800; color: var(--green); white-space: nowrap; }
     .tcard .tnote { font-size: 9px; color: var(--muted); line-height: 1.4; }
-    .tcard .tmini { height: 30px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-alt); position: relative; overflow: hidden; }
-    .tcard .tmini-fill { position: absolute; left: 0; top: 0; height: 100%; background: linear-gradient(90deg, var(--teal), var(--green)); border-radius: 6px; transition: width .3s ease; }
+    .tcard .tmini { height: 40px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-alt); position: relative; overflow: hidden; }
+    .tcard .tmini svg { display: block; width: 100%; height: 38px; }
 
     /* Revamp: Dark mode toggle */
     .theme-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid #ffffff42; border-radius: 7px; background: #ffffff17; color: #fff; font-size: 12px; cursor: pointer; margin-left: 8px; }
@@ -606,6 +606,24 @@
     .metric:last-child { border-right: 0; }
     .metric .k { display: block; font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; color: #6a7686; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .metric .v { display: block; margin-top: 3px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Opstra-style payoff layout: chart left, analysis card right. The card
+       reuses the metric-strip element IDs, so renderMetrics() keeps working. */
+    #viewPayoff { container-type: inline-size; }
+    .payoff-layout { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 12px; align-items: start; }
+    .payoff-main { min-width: 0; }
+    .analysis-card { border: 1px solid var(--border); border-radius: 10px; background: var(--panel); overflow: hidden; }
+    .analysis-card .ac-head { padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--panel-alt); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .analysis-card .metric { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 12px; border-right: 0; border-bottom: 1px solid #edf1f4; }
+    .analysis-card .metric:last-child { border-bottom: 0; }
+    .analysis-card .metric .k { font-size: 10px; flex: 0 0 auto; }
+    .analysis-card .metric .v { font-size: 13px; margin-top: 0; text-align: right; }
+    body.dark .analysis-card .metric { border-bottom-color: var(--border); }
+    @container (max-width: 560px) { .payoff-layout { grid-template-columns: 1fr; } }
+    /* Compact OI summary above the option chain (Sensibull-style OI analysis). */
+    .oi-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-alt); margin-bottom: 10px; }
+    .oi-summary .oi-sum .k { display: block; font-size: 9px; color: var(--muted); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+    .oi-summary .oi-sum .v { display: block; margin-top: 2px; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
 
     /* ===== Options Simulator style (backtest dashboard) ===== */
     .sim-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 2px 0 14px; }
@@ -1272,27 +1290,33 @@
               </div>
             </div>
 
-            <div id="payoffEmpty" class="payoff-empty">Choose a strategy or add a position to see its payoff.</div>
-            <div class="chart-box" id="payoffChartBox" hidden>
-              <canvas id="payoffChart" height="320"></canvas>
-            </div>
+            <div class="payoff-layout">
+              <div class="payoff-main">
+                <div id="payoffEmpty" class="payoff-empty">Choose a strategy or add a position to see its payoff.</div>
+                <div class="chart-box" id="payoffChartBox" hidden>
+                  <canvas id="payoffChart" height="320"></canvas>
+                </div>
 
-            <div class="chart-legend">
-              <span><span class="swatch" style="background:#0f8271"></span> Expiry Payoff</span>
-              <span><span class="swatch" style="background:#1f6fb2"></span> Target Date (Theoretical)</span>
-              <span><span class="swatch" style="background:#a8690b"></span> Breakeven</span>
-              <span><span class="swatch" style="background:rgba(207,55,70,0.55)"></span> Call OI</span>
-              <span><span class="swatch" style="background:rgba(21,130,76,0.55)"></span> Put OI</span>
-            </div>
+                <div class="chart-legend">
+                  <span><span class="swatch" style="background:#0f8271"></span> Expiry Payoff</span>
+                  <span><span class="swatch" style="background:#1f6fb2"></span> Target Date (Theoretical)</span>
+                  <span><span class="swatch" style="background:#a8690b"></span> Breakeven</span>
+                  <span><span class="swatch" style="background:rgba(207,55,70,0.55)"></span> Call OI</span>
+                  <span><span class="swatch" style="background:rgba(21,130,76,0.55)"></span> Put OI</span>
+                </div>
+              </div>
 
-            <div class="metric-strip" id="metricStrip">
-               <div class="metric"><span class="k">Max Profit</span><span class="v" id="mMaxProfit">--</span></div>
-               <div class="metric"><span class="k">Max Loss</span><span class="v" id="mMaxLoss">--</span></div>
-               <div class="metric"><span class="k">Risk : Reward</span><span class="v" id="mRiskReward">--</span></div>
-               <div class="metric"><span class="k">Breakeven(s)</span><span class="v" id="mBreakeven">--</span></div>
-               <div class="metric"><span class="k">Probability of Profit (POP)</span><span class="v" id="mPop">--</span></div>
-               <div class="metric"><span class="k">Net Premium</span><span class="v" id="mNetPremium">--</span></div>
-              <div class="metric"><span class="k">Margin Required</span><span class="v" id="mMargin">--</span></div>
+              <aside class="analysis-card" id="metricStrip" aria-label="Strategy analysis">
+                <div class="ac-head">Strategy Analysis</div>
+                <div class="metric"><span class="k">Max Profit</span><span class="v" id="mMaxProfit">--</span></div>
+                <div class="metric"><span class="k">Max Loss</span><span class="v" id="mMaxLoss">--</span></div>
+                <div class="metric"><span class="k">Risk : Reward</span><span class="v" id="mRiskReward">--</span></div>
+                <div class="metric"><span class="k">Breakeven(s)</span><span class="v" id="mBreakeven">--</span></div>
+                <div class="metric"><span class="k">Probability of Profit (POP)</span><span class="v" id="mPop">--</span></div>
+                <div class="metric"><span class="k">Net Premium</span><span class="v" id="mNetPremium">--</span></div>
+                <div class="metric"><span class="k">Margin Required</span><span class="v" id="mMargin">--</span></div>
+                <div class="metric"><span class="k">Expected Move (±1σ)</span><span class="v" id="mExpMove">--</span></div>
+              </aside>
             </div>
             <div class="skeleton skeleton-metric" id="sklMetrics"></div>
 
@@ -1323,6 +1347,14 @@
               <span class="muted" style="font-size:11.5px;">Click <strong>B</strong> or <strong>S</strong> to quickly add legs directly into your strategy.</span>
               <div class="market-spacer"></div>
               <button class="btn small" id="jumpAtmBtn" type="button">Jump to ATM</button>
+            </div>
+            <div class="oi-summary" id="oiSummary" aria-label="OI summary">
+              <div class="oi-sum"><span class="k">Max Pain</span><span class="v" id="oiSumMaxPain">--</span></div>
+              <div class="oi-sum"><span class="k">PCR (OI)</span><span class="v" id="oiSumPcr">--</span></div>
+              <div class="oi-sum"><span class="k">Total Call OI</span><span class="v" id="oiSumCallOi">--</span></div>
+              <div class="oi-sum"><span class="k">Total Put OI</span><span class="v" id="oiSumPutOi">--</span></div>
+              <div class="oi-sum"><span class="k">Highest Call OI</span><span class="v" id="oiSumHiCall">--</span></div>
+              <div class="oi-sum"><span class="k">Highest Put OI</span><span class="v" id="oiSumHiPut">--</span></div>
             </div>
             <div class="table-wrap">
               <table class="chain-table">
@@ -4902,6 +4934,16 @@
           $('#mNetPremium').textContent = '--';
           $('#mNetPremium').className = 'v';
         }
+
+        // Expected Move (±1σ) to expiry — same 1σ range the dashboard strip shows.
+        const emEl = document.getElementById('mExpMove');
+        if (emEl) {
+          const spotNow = getSpot();
+          const ivDec = atmIvDecimal();
+          const yrsNow = Math.max(0.001, timeToExpiryYears());
+          const expMove = (spotNow > 0 && ivDec > 0) ? spotNow * ivDec * Math.sqrt(yrsNow) : null;
+          emEl.textContent = expMove !== null ? `±${formatMoney(expMove)}` : '--';
+        }
       }
 
       function drawCombinedChart(canvas) {
@@ -5922,6 +5964,59 @@
         if (!list.length) $('#strategyListItems').innerHTML = '<div class="strategy-list-empty">No strategies match.</div>';
       }
 
+      // Opstra-style mini payoff diagram for a template card, derived from
+      // the template's own expiry payoff (same payoffAt math as the main
+      // chart). Template legs are anchor offsets; entries are model-priced
+      // at the anchor (or taken from the template when given), so the shape
+      // is comparable across templates. Cached per template+anchor+IV.
+      const miniPayoffCache = new Map();
+      function miniPayoffSvg(t) {
+        try {
+          const legs = Array.isArray(t.legs) ? t.legs : [];
+          if (!legs.length) return t.svg || '';
+          const anchor = getAtm() || getSpot() || 25600;
+          const iv = atmIvDecimal();
+          const yrs = Math.max(0.001, timeToExpiryYears());
+          const key = `${t.name}|${anchor}|${iv.toFixed(4)}|${yrs.toFixed(4)}`;
+          const cached = miniPayoffCache.get(key);
+          if (cached) return cached;
+          const lot = PayoffMath.CONFIG.LOT_SIZE;
+          const priced = legs.map((ld) => {
+            const strike = Math.round((anchor + Number(ld[2])) / 50) * 50;
+            const given = Number(ld[4]);
+            const entry = Number.isFinite(given) && given >= 0 ? given
+              : optionModelPrice(ld[1], anchor, strike, yrs, iv, PayoffMath.CONFIG.RISK_FREE_RATE);
+            return { action: ld[0], type: ld[1], strike, qty: Number(ld[3] || 1), entryPrice: entry === null ? 0 : entry };
+          });
+          const lo = Math.min(...priced.map((l) => l.strike)) - 1000;
+          const hi = Math.max(...priced.map((l) => l.strike)) + 1000;
+          const N = 24;
+          const vals = [];
+          let mn = Infinity, mx = -Infinity;
+          for (let i = 0; i <= N; i++) {
+            const v = payoffOfLegs(priced, lo + (hi - lo) * i / N, lot);
+            vals.push(v);
+            if (v < mn) mn = v;
+            if (v > mx) mx = v;
+          }
+          let out = t.svg || '';
+          if (Number.isFinite(mn) && Number.isFinite(mx) && mx > mn) {
+            const W = 100, H = 40, P = 3;
+            const X = (i) => (P + (W - 2 * P) * i / N).toFixed(1);
+            const Y = (v) => (P + (H - 2 * P) * (1 - (v - mn) / (mx - mn))).toFixed(1);
+            const midY = (mn < 0 && mx > 0) ? Y(0) : 20;
+            const pts = vals.map((v, i) => `${X(i)},${Y(v)}`).join(' ');
+            const color = mn < 0 && mx > 0 ? '#0f8271' : (mx <= 0 ? '#cf3746' : '#15824c');
+            out = `<svg viewBox="0 0 100 40" aria-hidden="true"><line x1="0" y1="${midY}" x2="100" y2="${midY}" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="${pts}" stroke="${color}" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+          }
+          if (miniPayoffCache.size > 64) miniPayoffCache.clear();
+          miniPayoffCache.set(key, out);
+          return out;
+        } catch (_) {
+          return t.svg || '';
+        }
+      }
+
       function renderStrategies() {
         const filter = state.activeFilter;
         const sortBy = $('#stratSortBy')?.value || 'pop';
@@ -5998,7 +6093,6 @@
         const otherList = filtered.filter((t) => !isBest(t));
 
         const cardHtml = (t) => {
-          const popPct = Math.min(100, Math.max(0, t.pop || 0));
           const m = btMetrics(t.name);
           const poor = hasPoorBacktest(t);
           const warnBadge = poor ? `<div style="background:#fee2e2;color:#991b1b;padding:4px 8px;border-radius:12px;font-size:9.5px;font-weight:800;margin:-4px -4px 4px;">🔴 High theoretical POP but poor historical performance</div>` : '';
@@ -6015,9 +6109,7 @@
             ${rollBadge}
             ${rollLine}
             <div class="tnote">${t.note}</div>
-            <div class="tmini">
-              <div class="tmini-fill" style="width:${popPct}%"></div>
-            </div>
+            <div class="tmini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div>
             <div style="font-size:9px; color:var(--muted); margin-top:6px; display:flex; gap:8px; flex-wrap:wrap;">
               ${t.netCreditTarget ? `<span>💰 ${formatMoney(t.netCreditTarget)}</span>` : ''}
               ${t.maxProfit ? `<span> ${formatMoney(t.maxProfit)}</span>` : ''}
@@ -10523,6 +10615,19 @@ function finishBacktest() {
         if (highestPut) $('#highestPutOIStrike').textContent = `${highestPut.strike} (${formatOi(highestPut.putOi)})`;
         if (highestCall) $('#highestCallOIStrike').textContent = `${highestCall.strike} (${formatOi(highestCall.callOi)})`;
         if (maxPain) $('#maxPainStrike').textContent = maxPain;
+
+        // Compact OI summary surfaced above the option chain — same values
+        // as the Advanced-tools OI section, one source of truth, no duplicate.
+        const oiRows = getOiRows();
+        const totCallOi = oiRows.reduce((s, r) => s + r.callOi, 0);
+        const totPutOi = oiRows.reduce((s, r) => s + r.putOi, 0);
+        const setOiSum = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        setOiSum('oiSumMaxPain', maxPain || '--');
+        setOiSum('oiSumPcr', pcr ? pcr.toFixed(2) : '--');
+        setOiSum('oiSumCallOi', formatOi(totCallOi));
+        setOiSum('oiSumPutOi', formatOi(totPutOi));
+        setOiSum('oiSumHiCall', highestCall ? `${highestCall.strike} (${formatOi(highestCall.callOi)})` : '--');
+        setOiSum('oiSumHiPut', highestPut ? `${highestPut.strike} (${formatOi(highestPut.putOi)})` : '--');
       }
 
       // ===================== END AI MULTI-BOT ENGINE =====================
