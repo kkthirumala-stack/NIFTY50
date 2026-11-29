@@ -4617,8 +4617,12 @@
       // keeper (38/46 = 82.6% win, +₹1,40,160 after full costs) and the two
       // PT50+21DTE passers (report-spec 78.3% / +₹2,00,232; defined 78.3% /
       // +₹1,89,836). The 21-DTE exit is wired per-template (exitDte field;
-      // loadTemplate sets #btExitDte and runBacktest honours strat.exitDte),
-      // so loading a row no longer silently runs hold-to-expiry numbers.
+      // runBacktest honours strat.exitDte per strategy — the global select
+      // is never changed on load, so a 21 never leaks into sibling rows;
+      // the keeper carries an explicit exitDte: 0 for the same reason).
+      // The first attempt DID change the global select on load, and the
+      // live check caught it: the keeper ran at 45→21 in the backtest
+      // instead of 45→0. Fixed the same evening (see loadTemplate).
       // The report-spec row without the put wing is UNLIMITED (worst trade
       // −₹1,60,814); its stats-window max loss (−₹16,26,535) is NOT a cap,
       // so maxLoss is 0 by the unlimited convention. PT50 = exit at 50% of
@@ -4638,7 +4642,7 @@
         adjustmentNote: "Tested management is the PT50 exit only: loading this sets the Back-Dated Simulator Profit Target to 50% — exit when gross profit reaches 50% of the entry premium. No stop-loss was tested. The −1500 put wing caps the downside at −₹61,649; if spot falls under the lower breakeven (25,048) the trade is at its max loss — close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.",
         adjustShort: "PT50 exit only (set on load). Put wing caps loss at −₹61,649. Bullish entries only — spot above 20-day SMA.",
         dte45Net: 168778, dte45FullNet: 140160, dte45Win: 82.6, dte45Trades: 46, dte45DD: 140120, dte45Worst: -67594,
-        pt: 50,
+        pt: 50, exitDte: 0,
         maxProfit: 45601, maxLoss: 61649, netCreditTarget: null,
         legs: [
           ["BUY","CE",-850,1],
@@ -4654,8 +4658,8 @@
         pop: 48.7,
         risk: 'Unlimited',
         note: "PR Sundar video Trade 2 redesigned at 45 DTE, report spec as written: synthetic long at −850, sell 2x CE +150, buy CE +1000 upside cap — NO put wing, so the downside is open through the naked short PE (unlimited risk; the −₹16,26,535 'max loss' in the stats window is not a cap). Bullish-only entries (entry spot above its 20-day SMA): 36/46 = 78.3% win, +₹2,00,232 after full costs, avg +₹4,353/trade, worst −₹61,245, max drawdown ₹1,78,036. Exit at 50% of entry premium or 21 DTE, whichever first. Entry debit ₹17,785; max profit ₹47,215; breakevens 25,024 / 26,476.",
-        adjustmentNote: "Tested management is PT50 or exit at 21 DTE, whichever first: loading this sets the Back-Dated Simulator Profit Target to 50% and the Day-by-Day Backtest Exit DTE to 21. In the Back-Dated Simulator the trade runs to the expiry you pick — take the 21-DTE exit yourself (PT50 still applies there). No stop-loss was tested. Unlimited downside: if spot falls hard the short PE loses without a cap — close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.",
-        adjustShort: "PT50 or exit 21 DTE (both set on load). Unlimited downside — no put wing.",
+        adjustmentNote: "Tested management is PT50 or exit at 21 DTE, whichever first: loading this sets the Back-Dated Simulator Profit Target to 50%; the Day-by-Day Backtest exits this row at 21 DTE (wired per-template, not via the global Exit DTE select). In the Back-Dated Simulator the trade runs to the expiry you pick — take the 21-DTE exit yourself (PT50 still applies there). No stop-loss was tested. Unlimited downside: if spot falls hard the short PE loses without a cap — close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.",
+        adjustShort: "PT50 set on load; exits 21 DTE in backtest. Unlimited downside — no put wing.",
         dte45Net: 220492, dte45FullNet: 200232, dte45Win: 78.3, dte45Trades: 46, dte45DD: 178036, dte45Worst: -61245,
         pt: 50, exitDte: 21,
         maxProfit: 47215, maxLoss: 0, netCreditTarget: null,
@@ -4672,8 +4676,8 @@
         pop: 47.3,
         risk: 'Defined',
         note: "PR Sundar video Trade 2 redesigned at 45 DTE with the put wing: synthetic long at −850, sell 2x CE +150, buy CE +1000 upside cap, PLUS buy PE −1500 put wing — the wing is my addition; without it the structure is unlimited. Bullish-only entries (entry spot above its 20-day SMA): 36/46 = 78.3% win, +₹1,89,836 after full costs, avg +₹4,127/trade, worst −₹61,378, max drawdown ₹1,77,692. Exit at 50% of entry premium or 21 DTE, whichever first. Defined risk: max loss −₹61,649. Entry debit ₹19,399; max profit ₹45,601; breakevens 25,048 / 26,452.",
-        adjustmentNote: "Tested management is PT50 or exit at 21 DTE, whichever first: loading this sets the Back-Dated Simulator Profit Target to 50% and the Day-by-Day Backtest Exit DTE to 21. In the Back-Dated Simulator the trade runs to the expiry you pick — take the 21-DTE exit yourself (PT50 still applies there). No stop-loss was tested. The −1500 put wing caps the downside at −₹61,649; if spot falls under the lower breakeven (25,048) the trade is at its max loss — close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.",
-        adjustShort: "PT50 or exit 21 DTE (both set on load). Put wing caps loss at −₹61,649.",
+        adjustmentNote: "Tested management is PT50 or exit at 21 DTE, whichever first: loading this sets the Back-Dated Simulator Profit Target to 50%; the Day-by-Day Backtest exits this row at 21 DTE (wired per-template, not via the global Exit DTE select). In the Back-Dated Simulator the trade runs to the expiry you pick — take the 21-DTE exit yourself (PT50 still applies there). No stop-loss was tested. The −1500 put wing caps the downside at −₹61,649; if spot falls under the lower breakeven (25,048) the trade is at its max loss — close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.",
+        adjustShort: "PT50 set on load; exits 21 DTE in backtest. Put wing caps loss at −₹61,649.",
         dte45Net: 211989, dte45FullNet: 189836, dte45Win: 78.3, dte45Trades: 46, dte45DD: 177692, dte45Worst: -61378,
         pt: 50, exitDte: 21,
         maxProfit: 45601, maxLoss: 61649, netCreditTarget: null,
@@ -5314,23 +5318,24 @@
 
         // Bucket templates' validated management applies on load: a
         // profit target goes to the Back-Dated Simulator (scenario()
-        // exits when gross profit reaches PT% of entry premium) and a
-        // per-template exit DTE goes to the Day-by-Day Backtest
-        // (#btExitDte; runBacktest also honours strat.exitDte). The
-        // Day-by-Day backtest does not use the simulator's PT, and the
-        // simulator always runs to the expiry picked, so a 21-DTE exit
-        // must be taken manually there. Reset Exit DTE to 0 (hold to
-        // expiry) for templates without a validated exit DTE, so a
-        // stale 21 never leaks into the next backtest.
+        // exits when gross profit reaches PT% of entry premium). A
+        // per-template exit DTE is NOT applied by changing the global
+        // #btExitDte select — that would leak into every other row in
+        // the next backtest run (a row without its own exitDte inherits
+        // the global value, as the live check caught: the keeper ran at
+        // 45→21). Instead runBacktest honours strat.exitDte per
+        // strategy, so each row exits at its own validated DTE, and the
+        // keeper carries an explicit exitDte: 0. The Day-by-Day
+        // backtest does not use the simulator's PT, and the simulator
+        // always runs to the expiry picked, so a 21-DTE exit must be
+        // taken manually there.
         if (tpl.pt != null) {
           const simPt = $('#scenarioProfitTargetPct');
           if (simPt) simPt.value = tpl.pt;
         }
-        const btExit = $('#btExitDte');
-        if (btExit) btExit.value = String(tpl.exitDte != null ? tpl.exitDte : 0);
-        if (tpl.pt > 0 && tpl.exitDte > 0) toast(`Profit Target ${tpl.pt}% set in the Back-Dated Simulator; Exit DTE ${tpl.exitDte} set in the Day-by-Day Backtest. The simulator still runs to the expiry you pick — take the ${tpl.exitDte}-DTE exit yourself there.`);
+        if (tpl.pt > 0 && tpl.exitDte > 0) toast(`Profit Target ${tpl.pt}% set in the Back-Dated Simulator; this row exits at ${tpl.exitDte} DTE in the Day-by-Day Backtest. The simulator still runs to the expiry you pick — take the ${tpl.exitDte}-DTE exit yourself there.`);
         else if (tpl.pt > 0) toast(`Profit Target ${tpl.pt}% set in the Back-Dated Simulator — the Day-by-Day backtest holds to exit DTE.`);
-        else if (tpl.exitDte > 0) toast(`Exit DTE ${tpl.exitDte} set in the Day-by-Day Backtest.`);
+        else if (tpl.exitDte > 0) toast(`This row exits at ${tpl.exitDte} DTE in the Day-by-Day Backtest.`);
 
         renderAll();
         // Notify user about Day-by-Day backtest availability
@@ -6524,8 +6529,10 @@
         bucketPB.sort(sortFn);
         // PR Sundar bucket: 3 keepers (Defined PT50 + two PT50+21DTE
         // rows, all bullish-only). The 21-DTE exit is wired
-        // per-template (exitDte field; loadTemplate sets #btExitDte
-        // and runBacktest honours strat.exitDte).
+        // per-template (exitDte field; runBacktest honours strat.exitDte
+        // — the global #btExitDte select is deliberately NOT changed on
+        // load, so a 21 never leaks into other rows; the keeper carries
+        // an explicit exitDte: 0).
         const bucketPR = showBucket ? templatesPR.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
         bucketPR.sort(sortFn);
         $('#strategyListCount').textContent = list.length;
@@ -6575,7 +6582,7 @@
         // PR Sundar bucket: video Trade 2 redesign, bullish-only entries.
         const bucketPRHtml = bucketPR.length ? `<div class="strat-group-head"><span>PR Sundar · 45-DTE</span><span class="strat-group-count">${bucketPR.length}</span></div>
           <div class="bucket-note">PR Sundar "Some OPTIONS Strategies" Trade 2, redesigned at 45 DTE · bullish-only entries (entry spot above its 20-day SMA) · 46 qualifying trades of 92 (4 skipped for &lt;20 observations, 42 non-bullish not entered) · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · two rows also exit at 21 DTE (set on load, wired per-template) · one row is unlimited risk (report spec, no put wing)</div>
-          <details class="bucket-adjust"><summary>⚙ Adjusting a losing PR Sundar trade</summary><div style="margin-top:4px;">PT50 rows: exit when gross profit reaches 50% of the entry premium. The two "Exit 21 DTE" rows also exit at 21 DTE — loading one sets the Day-by-Day Backtest Exit DTE to 21 and the simulator Profit Target to 50%; in the Back-Dated Simulator the trade runs to the expiry you pick, so take the 21-DTE exit yourself there. No stop-loss was tested on any row. The −1500 put wing caps the downside at −₹61,649 on the two winged rows; the report-spec row has NO put wing and its downside is unlimited — if spot falls under its lower breakeven (25,024) close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.</div></details>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing PR Sundar trade</summary><div style="margin-top:4px;">PT50 rows: exit when gross profit reaches 50% of the entry premium. The two "Exit 21 DTE" rows also exit at 21 DTE — loading one sets the simulator Profit Target to 50%, and the Day-by-Day Backtest exits that row at 21 DTE (wired per-template, so other rows keep their own exits — the global Exit DTE select is never changed on load); in the Back-Dated Simulator the trade runs to the expiry you pick, so take the 21-DTE exit yourself there. No stop-loss was tested on any row. The −1500 put wing caps the downside at −₹61,649 on the two winged rows; the report-spec row has NO put wing and its downside is unlimited — if spot falls under its lower breakeven (25,024) close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.</div></details>
           ${bucketPR.map((t) => rowHtml(t, true)).join('')}` : '';
         const allHead = (bucket.length || bucket75.length || bucketPB.length || bucketPR.length) ? `<div class="strat-group-head"><span>All strategies</span><span class="strat-group-count">${list.length}</span></div>` : '';
         $('#strategyListItems').innerHTML = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
