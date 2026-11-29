@@ -3741,6 +3741,12 @@
       const state = {
         chain: null,
         chainSource: '',
+        // Live chain payloads fetched on demand, one per expiry (a leg pinned
+        // to another expiry needs its own /api/option-chain call — see
+        // fetchChainForExpiry). In-flight fetches are deduped here so a
+        // render never fires the same request twice.
+        chainByExpiry: {},
+        chainFetchInFlight: {},
         termStructure: null,
         dataSourceState: 'loading',
         expiry: '',
@@ -4690,16 +4696,27 @@
 
       const getStrategyAnchor = () => getStrikes().includes(Number(state.strike)) ? Number(state.strike) : getAtm();
 
-      const chainRowFor = (strike) => (state.chain?.records?.data || []).find((item) =>
-        item.expiryDate === state.expiry && Number(item.strikePrice) === Number(strike)) || null;
+      // Live chain payload for an expiry: the main chain for the main expiry,
+      // the per-expiry cache otherwise (fetched on demand by fetchChainForExpiry
+      // — the server serves one expiry per /api/option-chain call, so a leg on
+      // another expiry needs its own fetch; without it the leg's LTP is only a
+      // Black-Scholes model, and the model can be far off — on 29 Nov 2026 the
+      // 08-Dec CE 26500 modelled at ~15.24 from the ATM IV while NSE's live
+      // LTP was 38.50).
+      const chainPayloadFor = (expiry) => (expiry || state.expiry) === state.expiry
+        ? state.chain
+        : (state.chainByExpiry[expiry]?.payload || null);
+
+      const chainRowFor = (strike, expiry) => (chainPayloadFor(expiry || state.expiry)?.records?.data || []).find((item) =>
+        item.expiryDate === (expiry || state.expiry) && Number(item.strikePrice) === Number(strike)) || null;
 
       const quoteFor = (leg) => {
-        const quote = chainRowFor(leg.strike)?.[leg.type];
+        const quote = chainRowFor(leg.strike, legExpiry(leg))?.[leg.type];
         const lastPrice = Number(quote?.lastPrice);
         return Number.isFinite(lastPrice) && lastPrice > 0 ? lastPrice : null;
       };
 
-      const optionQuoteFor = (leg) => chainRowFor(leg.strike)?.[leg.type] || null;
+      const optionQuoteFor = (leg) => chainRowFor(leg.strike, legExpiry(leg))?.[leg.type] || null;
 
       const hasEntryPrice = (leg) => leg.entryPrice !== null && leg.entryPrice !== undefined && Number.isFinite(Number(leg.entryPrice)) && Number(leg.entryPrice) >= 0;
 
@@ -4852,30 +4869,32 @@
         const strike = number(leg.strike);
         const years = timeToExpiryYearsFor(legExpiry(leg));
         if (!(spot > 0) || !(strike > 0) || !(years > 0)) return null;
-        const iv = legExpiry(leg) === state.expiry
-          ? impliedVolatilityFor(leg, years)
-          : legIvFor(leg, years);
+        // The leg's own published IV when its expiry's chain is loaded
+        // (impliedVolatilityFor falls back to the term-structure ATM IV).
+        const iv = impliedVolatilityFor(leg, years);
         return optionModelPrice(leg.type, spot, strike, years, iv);
       }
-      // LTP for a leg: the live quote when the leg sits on the main expiry,
-      // otherwise the modelled price. Returns { price, modeled }.
+      // LTP for a leg: the live quote for the leg's own expiry when its chain
+      // is loaded, otherwise the modelled price. Returns { price, modeled }.
       function ltpFor(leg) {
-        if (legExpiry(leg) === state.expiry) {
-          const q = quoteFor(leg);
-          if (q !== null) return { price: q, modeled: false };
-        }
+        const q = quoteFor(leg);
+        if (q !== null) return { price: q, modeled: false };
+        // No live quote for this leg's expiry yet — fetch that expiry's chain
+        // in the background (the LTP flips to the live price when it lands)
+        // and model meanwhile.
+        ensureLegChain(leg);
         const m = modeledLtpFor(leg);
         return m !== null ? { price: m, modeled: true } : { price: null, modeled: false };
       }
-      // (Re-)price a leg's entry for its own expiry: live quote on the main
-      // expiry, Black-Scholes otherwise. Returns the price or null.
+      // (Re-)price a leg's entry for its own expiry: the live quote for that
+      // expiry when its chain is cached, Black-Scholes otherwise (the chain
+      // loads in the background and the entry is re-priced to the live quote
+      // when it lands — see ensureLegChain). Returns the price or null.
       // Black-Scholes estimates are rounded to 2dp so the entry input never
       // shows a 15-decimal float (live quotes are already 2dp).
       function repriceLegForExpiry(leg) {
-        if (legExpiry(leg) === state.expiry) {
-          const q = quoteFor(leg);
-          if (q !== null) return q;
-        }
+        const q = quoteFor(leg);
+        if (q !== null) return q;
         const m = modeledLtpFor(leg);
         return m !== null ? Math.round(m * 100) / 100 : null;
       }
@@ -4908,10 +4927,15 @@
 
       function impliedVolatilityFor(leg, years) {
         if (years <= 0) return atmIvDecimal();
-        // The loaded chain only carries the main expiry's quotes, so a leg
-        // on another expiry has no published IV here — use its own expiry's
-        // term-structure ATM IV instead of the main expiry's row.
-        if (legExpiry(leg) !== state.expiry) return legIvFor(leg, years);
+        // A leg on another expiry has no published IV in the main chain — but
+        // its own expiry's chain (fetched on demand) carries its published IV.
+        // Use that when loaded; fall back to the term-structure ATM IV.
+        if (legExpiry(leg) !== state.expiry) {
+          const quote = optionQuoteFor(leg);
+          const published = Number(quote?.impliedVolatility);
+          if (Number.isFinite(published) && published > 0 && published <= 500) return published / 100;
+          return legIvFor(leg, years);
+        }
         const quote = optionQuoteFor(leg);
         const published = Number(quote?.impliedVolatility);
         if (Number.isFinite(published) && published > 0 && published <= 500) return published / 100;
@@ -4999,7 +5023,7 @@
 
       function createLeg(action = 'BUY', type = 'CE', strike = getStrategyAnchor(), qty = 1, expiry = null) {
         const leg = { action, type, strike: Number(strike), qty: Number(qty), entryPrice: null, entryPriceManual: false, entryPriceTyped: false, expiry: expiry || null };
-        const liveQuote = legExpiry(leg) === state.expiry ? quoteFor(leg) : null;
+        const liveQuote = quoteFor(leg);
         if (liveQuote !== null) {
           leg.entryPrice = liveQuote;
           leg.entryPriceManual = true; // Lock in the entry price at load time
@@ -5458,7 +5482,7 @@
               <td><select class="strike-select">${strikeOptions}</select></td>
               <td><select class="expiry-select" title="Expiry for this leg. 'Main' follows the strategy expiry above; picking another expiry makes this a calendar/diagonal leg. Changing it re-prices the leg (unless you typed the entry price by hand).">${expiryOptions}</select></td>
               <td class="num"><input class="entry-price-input" type="number" step="0.05" value="${leg.entryPrice ?? ''}" placeholder="0.00"></td>
-              <td class="num" ${ltpModeled ? 'title="Modelled price (Black-Scholes) — no live quote loads for this expiry"' : ''}>${ltp !== null ? (ltpModeled ? '~' : '') + format(ltp) : '--'}</td>
+              <td class="num" ${ltpModeled ? 'title="Modelled price (Black-Scholes) — the live quote for this expiry hasn\'t arrived yet"' : ''}>${ltp !== null ? (ltpModeled ? '~' : '') + format(ltp) : '--'}</td>
               <td class="num ${pnl === null ? '' : (pnl >= 0 ? 'positive' : 'negative')}">${pnl !== null ? formatMoney(pnl) : '--'}</td>
               <td class="num ${premium >= 0 ? 'positive' : 'negative'}">${formatMoney(premium)}</td>
               <td><button class="remove" type="button" title="Remove leg">×</button></td>
@@ -5525,10 +5549,10 @@
           const eff = effectiveExpiry();
           if (hasMixedExpiries()) {
             noteEl.hidden = false;
-            noteEl.textContent = `Mixed expiries — payoff shown at the latest leg expiry (${eff}). Legs expiring earlier settle at intrinsic value on that date; the blue theoretical curve marks each leg at its own remaining DTE. Live quotes load for the main expiry only — other legs are priced with Black-Scholes from the term-structure IV (marked ~ in the LTP column).`;
+            noteEl.textContent = `Mixed expiries — payoff shown at the latest leg expiry (${eff}). Legs expiring earlier settle at intrinsic value on that date; the blue theoretical curve marks each leg at its own remaining DTE. Live quotes load for each leg's own expiry (fetched from NSE on demand); a ~ in the LTP column means that expiry's quote hasn't arrived yet and the price is Black-Scholes meanwhile.`;
           } else if (state.legs.length && eff && state.expiry && eff !== state.expiry) {
             noteEl.hidden = false;
-            noteEl.textContent = `All legs use expiry ${eff} (not the main expiry ${state.expiry}). Live quotes load for the main expiry only — these legs are priced with Black-Scholes from the term-structure IV (marked ~ in the LTP column).`;
+            noteEl.textContent = `All legs use expiry ${eff} (not the main expiry ${state.expiry}). Live quotes load for that expiry too (fetched from NSE on demand); a ~ in the LTP column means the quote hasn't arrived yet and the price is Black-Scholes meanwhile.`;
           } else {
             noteEl.hidden = true;
             noteEl.textContent = '';
@@ -7326,7 +7350,7 @@
           // on another expiry is priced with Black-Scholes at its own DTE)
           state.legs.forEach((leg) => {
             if (!leg.entryPriceManual) {
-              const liveQuote = legExpiry(leg) === state.expiry ? quoteFor(leg) : null;
+              const liveQuote = quoteFor(leg);
               if (liveQuote !== null) {
                 leg.entryPrice = liveQuote;
               } else if (leg.entryPrice === null) {
@@ -7496,12 +7520,16 @@
         if (e.target.classList.contains('expiry-select')) {
           leg.expiry = e.target.value || null;
           // Changing a leg's expiry re-prices it for that expiry (live quote
-          // on the main expiry, Black-Scholes otherwise) — unless the entry
-          // price was typed by hand, in which case it is left alone.
+          // for that expiry once its chain loads, Black-Scholes meanwhile) —
+          // unless the entry price was typed by hand, in which case it is
+          // left alone.
           if (!leg.entryPriceTyped) {
             const p = repriceLegForExpiry(leg);
             if (p !== null) { leg.entryPrice = p; leg.entryPriceManual = true; }
           }
+          // Pull the live chain for the new expiry so the LTP stops being
+          // a model as soon as NSE's quote arrives.
+          ensureLegChain(leg);
         }
         if (e.target.classList.contains('entry-price-input')) {
           leg.entryPrice = e.target.value === '' ? null : Number(e.target.value);
@@ -7635,7 +7663,7 @@
         let updated = 0;
         state.legs.forEach((leg) => {
           if (!leg.entryPriceManual) {
-            const liveQuote = legExpiry(leg) === state.expiry ? quoteFor(leg) : null;
+            const liveQuote = quoteFor(leg);
             if (liveQuote !== null) {
               leg.entryPrice = liveQuote;
             } else {
@@ -7648,7 +7676,7 @@
           }
         });
         renderAll();
-        toast(`Re-estimated ${updated} entry price(s) using Black-Scholes (15% IV).`);
+        toast(`Re-estimated ${updated} entry price(s) using Black-Scholes; live quotes used where available.`);
       }
 
       $('#exportStrategyCsvBtn').addEventListener('click', exportStrategyCsv);
@@ -14162,6 +14190,60 @@ function finishBacktest() {
         try { return await termFetchPromise; }
         finally { termFetchPromise = null; }
       }
+      // Live chain for one expiry, on demand. The server's /api/option-chain
+      // serves a single expiry per call (the same endpoint fetchTermStructure
+      // already calls per expiry), so a leg pinned to another expiry needs its
+      // own fetch — otherwise its LTP is only a Black-Scholes model (the "~"
+      // in the LTP column), and the model can be far off: on 29 Nov 2026 the
+      // 08-Dec CE 26500 modelled at ~15.24 from the ATM IV while NSE's live
+      // LTP was 38.50. 5-minute client cache, in-flight requests deduped.
+      async function fetchChainForExpiry(expiry) {
+        if (!expiry) return null;
+        if (expiry === state.expiry) return state.chain;
+        const cached = state.chainByExpiry[expiry];
+        if (cached && Date.now() - cached.fetchedAt < TERM_CACHE_MS) return cached.payload;
+        if (state.chainFetchInFlight[expiry]) return state.chainFetchInFlight[expiry];
+        const p = (async () => {
+          try {
+            const apiBase = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 12000);
+            try {
+              const res = await fetch(`${apiBase}/api/option-chain?symbol=NIFTY&expiry=${encodeURIComponent(expiry)}`, { signal: controller.signal });
+              if (!res.ok) return null;
+              const payload = await res.json();
+              if (!payload?.records || !Array.isArray(payload.records.data) || !payload.records.data.length) return null;
+              state.chainByExpiry[expiry] = { payload, fetchedAt: Date.now() };
+              return payload;
+            } finally { clearTimeout(timer); }
+          } catch (_) { return null; }
+        })();
+        state.chainFetchInFlight[expiry] = p;
+        try { return await p; } finally { delete state.chainFetchInFlight[expiry]; }
+      }
+
+      // Fetch the live chain for a leg's expiry in the background, then
+      // re-render — and re-price entries that aren't hand-typed — when it
+      // lands. No-op for the main expiry and when a fresh chain is cached.
+      // On failure the modelled price stays and "~" stays honest.
+      function ensureLegChain(leg) {
+        const exp = legExpiry(leg);
+        if (!exp || exp === state.expiry) return;
+        const cached = state.chainByExpiry[exp];
+        if (cached && Date.now() - cached.fetchedAt < TERM_CACHE_MS) return;
+        if (state.chainFetchInFlight[exp]) return;
+        fetchChainForExpiry(exp).then((payload) => {
+          if (!payload) return;
+          state.legs.forEach((l) => {
+            if (legExpiry(l) === exp && !l.entryPriceTyped) {
+              const q = quoteFor(l);
+              if (q !== null) l.entryPrice = q;
+            }
+          });
+          renderAll();
+        });
+      }
+
       // ATM IV at a given DTE, linearly interpolated between the fetched
       // expiries (flat beyond the ends). Null when no term data is loaded.
       function termAtmIv(dte) {
