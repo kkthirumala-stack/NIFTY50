@@ -1579,7 +1579,7 @@
                 <!-- Back-Dated Trade Simulator (Opstra-style): replay any past date with real history -->
                 <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px; margin-bottom:10px;">
                   <div style="font-size:13px; font-weight:800; color:#1d2733;">Back-Dated Trade Simulator</div>
-                  <p style="margin:4px 0 0; font-size:11px; color:var(--muted);">Replay any past trade date using historical NIFTY weekly closes, with daily values interpolated between them (daily data 8 Jan 2025 &ndash; 27 Nov 2026). Pick a start date and expiry, load a strategy, then Run &mdash; or step day by day / week by week through the historical path. Entry prices are re-modelled at the start date's spot &amp; IV, so they differ from the builder's live prices. Leg prices are Black-Scholes model prices, not historical option closes.</p>
+                  <p style="margin:4px 0 0; font-size:11px; color:var(--muted);">Replay any past trade date using real NIFTY daily closes from NSE bhavcopies (daily data 1 Jan 2025 &ndash; 27 Nov 2026; a market holiday carries the previous trading day's close &mdash; never interpolated). Pick a start date and expiry, load a strategy, then Run &mdash; or step day by day / week by week through the historical path. Entry prices are re-modelled at the start date's spot &amp; IV, so they differ from the builder's live prices. Leg prices are Black-Scholes model prices, not historical option closes.</p>
                 </div>
 
                 <!-- 3. Parameter Controls -->
@@ -2425,7 +2425,7 @@
             <hr style="margin:16px 0; border-color:var(--border);">
             <h3>Backtest Methodology & Cost Model</h3>
             <ul style="font-size:11px; color:#4f5d6b; line-height:1.7; padding-left:18px;">
-              <li><strong>Data Source:</strong> Historical NIFTY spot &amp; IV from the daily CSV (weekly closes, daily values interpolated between them) + Black-Scholes model prices for option marks. No live option closes are used for history.</li>
+              <li><strong>Data Source:</strong> Historical NIFTY spot &amp; IV from the daily CSV (real daily closes from NSE bhavcopies; a market holiday carries the previous trading day's close &mdash; never interpolated) + Black-Scholes model prices for option marks. No live option closes are used for history.</li>
               <li><strong>Cost Model:</strong> Brokerage (₹20/order default), STT 0.15% on sell premium, Exchange 0.03503%, SEBI ₹10/cr, Stamp 0.003% buy-side, GST 18% on (brokerage+exchange), Slippage per unit.</li>
               <li><strong>Execution:</strong> Signal at bar close → fill at next bar open. No look-ahead bias. Expired legs settled at intrinsic value.</li>
               <li><strong>Capital:</strong> Margin-based for selling strategies (SPAN + Exposure + ELM), premium-based for buying.</li>
@@ -15975,7 +15975,7 @@ window.renderTradeLedger = function() {
             <td class="num" style="color:#a8690b;">${fricStr}</td>
             <td class="num" style="color:${isWin ? '#15824c' : '#cf3746'}; font-weight:700;">${netStr}</td>
             <td class="num" style="color:${r.cumNetPnl >= 0 ? '#0f8271' : '#cf3746'}; font-weight:800;">${cumNetStr}</td>
-            <td style="text-align:center; font-size:10px; color:#6a7686;" title="Data provenance — spot & IV: Observed = real close, Interp. = interpolated between weekly closes, Carried/Backfilled = no row in the file. Option marks: Real = real LTP from a chain snapshot, Model = Black-Scholes model price, Mixed = some legs real, some modelled">${srcLabel} · ${quoteLabel}</td>
+            <td style="text-align:center; font-size:10px; color:#6a7686;" title="Data provenance — spot & IV: Observed = real close, Interp. = interpolated between weekly closes (does not occur in the current data), Carried/Backfilled = no row in the file. Option marks: Real = real LTP from a chain snapshot, Model = Black-Scholes model price, Mixed = some legs real, some modelled">${srcLabel} · ${quoteLabel}</td>
             <td style="text-align:center; font-size:11px;">
               <span style="display:inline-block; padding:2px 8px; border-radius:10px; font-weight:700; background:${isWin ? '#e4f5ec' : '#fdeaec'}; color:${isWin ? '#15824c' : '#cf3746'};">
                 ${isWin ? '✅ Profit' : '❌ Loss'}${r.closedEarly ? (r.closeReason === 'SL' ? ' \u00b7 SL exit' : ' \u00b7 PT exit') : ''}
@@ -16147,7 +16147,7 @@ window.renderTradeLedger = function() {
 
     // Honest one-line caption: what the graph is, and what it is not.
     if (caption) {
-      let txt = 'Leg prices are Black-Scholes model prices, not historical option closes; daily spot & IV rows are partly interpolated between weekly closes.';
+      let txt = 'Leg prices are Black-Scholes model prices, not historical option closes; daily spot & IV rows are real NSE closes (holidays carry the previous trading day\'s close).';
       if (lastRow && lastRow.closedEarly) txt += ` Closed early on ${lastRow.iso} (${lastRow.closeReason === 'SL' ? 'stop loss' : 'profit target'}); expiry ${expiryIso || '\u2014'} was not reached.`;
       else if (expiryIso) txt += ` Held to expiry ${expiryIso}.`;
       caption.textContent = txt;
