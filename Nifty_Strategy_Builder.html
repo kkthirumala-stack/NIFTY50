@@ -9096,37 +9096,47 @@ function finishBacktest() {
         yearFilter.innerHTML = '<option value="all">All Years</option>' + 
           years.map(y => `<option value="${y}">${y}</option>`).join('');
 
-        // Generate Summary Cards
-        const totalTrades = allTrades.length;
-        const winningTrades = allTrades.filter(t => t.pnl > 0).length;
-        const losingTrades = allTrades.filter(t => t.pnl < 0).length;
-        const winRate = totalTrades > 0 ? (winningTrades / totalTrades * 100).toFixed(1) : 0;
-        const totalPnl = allTrades.reduce((s, t) => s + t.pnl, 0);
-        const avgPnl = totalTrades > 0 ? (totalPnl / totalTrades).toFixed(0) : 0;
-        const grossProfit = allTrades.filter(t => t.pnl > 0).reduce((s, t) => s + t.pnl, 0);
-        const grossLoss = Math.abs(allTrades.filter(t => t.pnl < 0).reduce((s, t) => s + t.pnl, 0));
-        const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : '∞';
-        const totalCosts = allTrades.reduce((s, t) => s + t.costs, 0);
-        const totalCredit = allTrades.reduce((s, t) => s + (t.credit || 0), 0);
-        const costPct = totalCredit > 0 ? ((totalCosts / totalCredit) * 100).toFixed(1) : 'N/A';
-        const avgHoldDays = totalTrades > 0 ? (allTrades.reduce((s, t) => s + t.holdDays, 0) / totalTrades).toFixed(1) : 0;
-        const bestTrade = allTrades.length > 0 ? Math.max(...allTrades.map(t => t.pnl)) : 0;
-        const worstTrade = allTrades.length > 0 ? Math.min(...allTrades.map(t => t.pnl)) : 0;
-        const avgMae = totalTrades > 0 ? (allTrades.reduce((s, t) => s + Math.abs(t.mae), 0) / totalTrades).toFixed(0) : 0;
-        const avgMfe = totalTrades > 0 ? (allTrades.reduce((s, t) => s + t.mfe, 0) / totalTrades).toFixed(0) : 0;
+        // Summary cards — computed from the CURRENTLY FILTERED trades, so
+        // the header numbers always match the table below. (Before this
+        // fix they were computed once from allTrades and never recomputed,
+        // so filtering to one strategy left the all-strategies totals in
+        // the header while the table below was filtered.)
+        function renderSummaryCards(trades) {
+          const totalTrades = trades.length;
+          const winningTrades = trades.filter(t => t.pnl > 0).length;
+          const losingTrades = trades.filter(t => t.pnl < 0).length;
+          const winRate = totalTrades > 0 ? (winningTrades / totalTrades * 100).toFixed(1) : 0;
+          const totalPnl = trades.reduce((s, t) => s + t.pnl, 0);
+          const avgPnl = totalTrades > 0 ? (totalPnl / totalTrades).toFixed(0) : 0;
+          const grossProfit = trades.filter(t => t.pnl > 0).reduce((s, t) => s + t.pnl, 0);
+          const grossLoss = Math.abs(trades.filter(t => t.pnl < 0).reduce((s, t) => s + t.pnl, 0));
+          const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : '∞';
+          const totalCosts = trades.reduce((s, t) => s + t.costs, 0);
+          const totalCredit = trades.reduce((s, t) => s + (t.credit || 0), 0);
+          const costPct = totalCredit > 0 ? ((totalCosts / totalCredit) * 100).toFixed(1) : 'N/A';
+          const avgHoldDays = totalTrades > 0 ? (trades.reduce((s, t) => s + t.holdDays, 0) / totalTrades).toFixed(1) : 0;
+          const bestTrade = trades.length > 0 ? Math.max(...trades.map(t => t.pnl)) : 0;
+          const worstTrade = trades.length > 0 ? Math.min(...trades.map(t => t.pnl)) : 0;
+          const avgMae = totalTrades > 0 ? (trades.reduce((s, t) => s + Math.abs(t.mae), 0) / totalTrades).toFixed(0) : 0;
+          const avgMfe = totalTrades > 0 ? (trades.reduce((s, t) => s + t.mfe, 0) / totalTrades).toFixed(0) : 0;
 
-        summaryCards.innerHTML = `
-          <div class="card" style="border-left:4px solid var(--ok);"><div style="font-size:20px; font-weight:700; color:var(--ok);">${formatMoney(totalPnl)}</div><div style="font-size:11px; color:var(--muted);">Total Net P&L</div></div>
-          <div class="card" style="border-left:4px solid ${winRate >= 50 ? 'var(--ok)' : 'var(--danger)'};"><div style="font-size:20px; font-weight:700;">${winRate}%</div><div style="font-size:11px; color:var(--muted);">Win Rate (${winningTrades}/${totalTrades})</div></div>
-          <div class="card" style="border-left:4px solid var(--accent);"><div style="font-size:20px; font-weight:700;">${profitFactor}</div><div style="font-size:11px; color:var(--muted);">Profit Factor</div></div>
-          <div class="card" style="border-left:4px solid var(--warn);"><div style="font-size:20px; font-weight:700;">${costPct}%</div><div style="font-size:11px; color:var(--muted);">Cost % of Credit</div></div>
-          <div class="card" style="border-left:4px solid var(--info);"><div style="font-size:20px; font-weight:700;">${avgHoldDays}d</div><div style="font-size:11px; color:var(--muted);">Avg Hold Days</div></div>
-          <div class="card" style="border-left:4px solid var(--danger);"><div style="font-size:20px; font-weight:700;">${formatMoney(worstTrade)}</div><div style="font-size:11px; color:var(--muted);">Worst Trade</div></div>
-          <div class="card" style="border-left:4px solid var(--ok);"><div style="font-size:20px; font-weight:700;">${formatMoney(bestTrade)}</div><div style="font-size:11px; color:var(--muted);">Best Trade</div></div>
-          <div class="card" style="border-left:4px solid var(--muted);"><div style="font-size:20px; font-weight:700;">₹${avgMae} / ₹${avgMfe}</div><div style="font-size:11px; color:var(--muted);">Avg MAE / MFE</div></div>
-        `;
+          summaryCards.innerHTML = `
+            <div class="card" style="border-left:4px solid var(--ok);"><div style="font-size:20px; font-weight:700; color:var(--ok);">${formatMoney(totalPnl)}</div><div style="font-size:11px; color:var(--muted);">Total Net P&L</div></div>
+            <div class="card" style="border-left:4px solid ${winRate >= 50 ? 'var(--ok)' : 'var(--danger)'};"><div style="font-size:20px; font-weight:700;">${winRate}%</div><div style="font-size:11px; color:var(--muted);">Win Rate (${winningTrades}/${totalTrades})</div></div>
+            <div class="card" style="border-left:4px solid var(--accent);"><div style="font-size:20px; font-weight:700;">${profitFactor}</div><div style="font-size:11px; color:var(--muted);">Profit Factor</div></div>
+            <div class="card" style="border-left:4px solid var(--warn);"><div style="font-size:20px; font-weight:700;">${costPct}%</div><div style="font-size:11px; color:var(--muted);">Cost % of Credit</div></div>
+            <div class="card" style="border-left:4px solid var(--info);"><div style="font-size:20px; font-weight:700;">${avgHoldDays}d</div><div style="font-size:11px; color:var(--muted);">Avg Hold Days</div></div>
+            <div class="card" style="border-left:4px solid var(--danger);"><div style="font-size:20px; font-weight:700;">${formatMoney(worstTrade)}</div><div style="font-size:11px; color:var(--muted);">Worst Trade</div></div>
+            <div class="card" style="border-left:4px solid var(--ok);"><div style="font-size:20px; font-weight:700;">${formatMoney(bestTrade)}</div><div style="font-size:11px; color:var(--muted);">Best Trade</div></div>
+            <div class="card" style="border-left:4px solid var(--muted);"><div style="font-size:20px; font-weight:700;">₹${avgMae} / ₹${avgMfe}</div><div style="font-size:11px; color:var(--muted);">Avg MAE / MFE</div></div>
+          `;
+        }
 
         // Filter function
+        // The list the exports download — kept in sync with the filters,
+        // so Export Detailed / All Trades / Monthly CSV export what the
+        // table shows, not the unfiltered run.
+        let currentFiltered = allTrades;
         function applyFilters() {
           const stratFilter = strategyFilter.value;
           const yearFilterVal = yearFilter.value;
@@ -9135,17 +9145,20 @@ function finishBacktest() {
           if (stratFilter !== 'all') filtered = filtered.filter(t => t.strategy === stratFilter);
           if (yearFilterVal !== 'all') filtered = filtered.filter(t => new Date(t.entryDate).getFullYear() == yearFilterVal);
           
+          currentFiltered = filtered;
+          renderSummaryCards(filtered);
           renderDetailedTable(filtered);
           renderMonthlyBreakdown(filtered);
           renderYearlyBreakdown(filtered);
         }
 
-        // Detail filters bound once to avoid accumulation across runs
-        if (!window.__btDetailBound) {
-          strategyFilter.addEventListener('change', applyFilters);
-          yearFilter.addEventListener('change', applyFilters);
-          window.__btDetailBound = true;
-        }
+        // Re-bind the filter handlers on every run (property assignment
+        // replaces the previous handler). The old code bound them once
+        // behind a window.__btDetailBound guard, so after a second
+        // backtest run the filters still closed over the FIRST run's
+        // trades and showed stale numbers.
+        strategyFilter.onchange = applyFilters;
+        yearFilter.onchange = applyFilters;
 
         // Render detailed trade table
         function renderDetailedTable(trades) {
@@ -9278,10 +9291,11 @@ function finishBacktest() {
         // Initial render
         applyFilters();
 
-        // Export functions
-        $('#exportDetailedBtn').onclick = () => exportDetailedCSV(allTrades);
-        $('#exportTradesBtn').onclick = () => exportAllTradesCSV(allTrades);
-        $('#exportMonthlyBtn').onclick = () => exportMonthlyCSV(allTrades);
+        // Export functions — export the currently filtered trades, so a
+        // filtered view exports what it shows.
+        $('#exportDetailedBtn').onclick = () => exportDetailedCSV(currentFiltered);
+        $('#exportTradesBtn').onclick = () => exportAllTradesCSV(currentFiltered);
+        $('#exportMonthlyBtn').onclick = () => exportMonthlyCSV(currentFiltered);
       }
 
       function exportDetailedCSV(trades) {
