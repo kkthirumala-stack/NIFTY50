@@ -4869,12 +4869,15 @@
       }
       // (Re-)price a leg's entry for its own expiry: live quote on the main
       // expiry, Black-Scholes otherwise. Returns the price or null.
+      // Black-Scholes estimates are rounded to 2dp so the entry input never
+      // shows a 15-decimal float (live quotes are already 2dp).
       function repriceLegForExpiry(leg) {
         if (legExpiry(leg) === state.expiry) {
           const q = quoteFor(leg);
           if (q !== null) return q;
         }
-        return modeledLtpFor(leg);
+        const m = modeledLtpFor(leg);
+        return m !== null ? Math.round(m * 100) / 100 : null;
       }
 
       // Pure payoff/pricing math lives in payoff-math.js (unit-tested in
@@ -5006,7 +5009,8 @@
           const spot = getSpot() || getAtm();
           const years = timeToExpiryYearsFor(legExpiry(leg));
           if (spot && years > 0) {
-            leg.entryPrice = optionModelPrice(type, spot, strike, years, legExpiry(leg) === state.expiry ? atmIvDecimal() : legIvFor(leg, years));
+            const est = optionModelPrice(type, spot, strike, years, legExpiry(leg) === state.expiry ? atmIvDecimal() : legIvFor(leg, years));
+            leg.entryPrice = est !== null ? Math.round(est * 100) / 100 : null;
             leg.entryPriceManual = true; // Lock in estimated price
           }
         }
@@ -5480,7 +5484,7 @@
           $('#mRiskReward').textContent = stats.maxProfit === Infinity ? '1 : ∞' : '--';
         }
 
-        $('#mBreakeven').textContent = stats.breakevens.length ? stats.breakevens.join(', ') : '--';
+        $('#mBreakeven').textContent = stats.breakevens.length ? stats.breakevens.map((b) => String(Math.round(b))).join(', ') : '--';
         $('#mPop').textContent = stats.pop !== null ? `${stats.pop.toFixed(1)}%` : '--';
 
         // Margin Required: for defined-risk structures, max loss already includes
@@ -7328,7 +7332,8 @@
                 const spot = getSpot() || getAtm();
                 const years = timeToExpiryYearsFor(legExpiry(leg));
                 if (spot && years > 0) {
-                  leg.entryPrice = optionModelPrice(leg.type, spot, number(leg.strike), years, legExpiry(leg) === state.expiry ? atmIvDecimal() : legIvFor(leg, years));
+                  const est = optionModelPrice(leg.type, spot, number(leg.strike), years, legExpiry(leg) === state.expiry ? atmIvDecimal() : legIvFor(leg, years));
+                  leg.entryPrice = est !== null ? Math.round(est * 100) / 100 : null;
                 }
               }
             }
@@ -7634,7 +7639,8 @@
             } else {
               // Per-leg expiry: price at the leg's own DTE / IV.
               const legYears = timeToExpiryYearsFor(legExpiry(leg));
-              leg.entryPrice = optionModelPrice(leg.type, spot, number(leg.strike), legYears, legExpiry(leg) === state.expiry ? atmIvDecimal() : legIvFor(leg, legYears));
+              const est = optionModelPrice(leg.type, spot, number(leg.strike), legYears, legExpiry(leg) === state.expiry ? atmIvDecimal() : legIvFor(leg, legYears));
+              leg.entryPrice = est !== null ? Math.round(est * 100) / 100 : null;
               updated++;
             }
           }
