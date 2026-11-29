@@ -2335,6 +2335,7 @@
                   <option value="all">All Years</option>
                 </select>
               </div>
+              <div style="font-size:11px; color:var(--muted); margin-bottom:12px;">Investment = estimated broker margin per trade (engine estimate: max loss + 3% exposure for defined-risk structures; SPAN-style 12% of notional + 3% exposure, less net credit, for naked / unlimited legs). It is an estimate, not your broker's exact figure — check the broker before deploying. The Avg Investment card averages the trades shown.</div>
 
               <!-- Detailed Trade Table -->
               <div style="max-height:500px; overflow:auto; border:1px solid var(--border); border-radius:8px;">
@@ -2351,6 +2352,7 @@
                       <th>Spot Exit</th>
                       <th>Spot Chg %</th>
                       <th class="num">Net Credit</th>
+                      <th class="num" title="Estimated broker margin for this trade (engine estimate: max loss + 3% exposure for defined-risk structures; SPAN-style 12% of notional + 3% exposure, less net credit, for naked/unlimited legs). Not the broker's exact figure.">Investment (est.)</th>
                       <th class="num">Entry Prem</th>
                       <th class="num">Exit Prem</th>
                       <th class="num">P&L</th>
@@ -9119,6 +9121,10 @@ function finishBacktest() {
           const worstTrade = trades.length > 0 ? Math.min(...trades.map(t => t.pnl)) : 0;
           const avgMae = totalTrades > 0 ? (trades.reduce((s, t) => s + Math.abs(t.mae), 0) / totalTrades).toFixed(0) : 0;
           const avgMfe = totalTrades > 0 ? (trades.reduce((s, t) => s + t.mfe, 0) / totalTrades).toFixed(0) : 0;
+          // Avg investment (estimated broker margin) — trades with an
+          // estimate only; null only when pricing failed.
+          const invTrades = trades.filter(t => t.investment != null && Number.isFinite(t.investment));
+          const avgInv = invTrades.length ? Math.round(invTrades.reduce((s, t) => s + t.investment, 0) / invTrades.length) : null;
 
           summaryCards.innerHTML = `
             <div class="card" style="border-left:4px solid var(--ok);"><div style="font-size:20px; font-weight:700; color:var(--ok);">${formatMoney(totalPnl)}</div><div style="font-size:11px; color:var(--muted);">Total Net P&L</div></div>
@@ -9129,6 +9135,7 @@ function finishBacktest() {
             <div class="card" style="border-left:4px solid var(--danger);"><div style="font-size:20px; font-weight:700;">${formatMoney(worstTrade)}</div><div style="font-size:11px; color:var(--muted);">Worst Trade</div></div>
             <div class="card" style="border-left:4px solid var(--ok);"><div style="font-size:20px; font-weight:700;">${formatMoney(bestTrade)}</div><div style="font-size:11px; color:var(--muted);">Best Trade</div></div>
             <div class="card" style="border-left:4px solid var(--muted);"><div style="font-size:20px; font-weight:700;">₹${avgMae} / ₹${avgMfe}</div><div style="font-size:11px; color:var(--muted);">Avg MAE / MFE</div></div>
+            <div class="card" style="border-left:4px solid var(--info);"><div style="font-size:20px; font-weight:700;">${avgInv != null ? formatMoney(avgInv) : '—'}</div><div style="font-size:11px; color:var(--muted);">Avg Investment / Trade (est. broker margin)</div></div>
           `;
         }
 
@@ -9174,6 +9181,7 @@ function finishBacktest() {
               <td class="num">${t.spotExit.toLocaleString('en-IN')}</td>
               <td class="num ${t.spotChgPct >= 0 ? 'positive' : 'negative'}">${t.spotChgPct}%</td>
               <td class="num">${formatMoney(t.credit)}</td>
+              <td class="num" title="${t.investment != null ? 'Estimated broker margin at entry' : 'Margin estimate unavailable'}">${t.investment != null ? formatMoney(t.investment) : '—'}</td>
               <td class="num">${formatMoney(t.entryPremium)}</td>
               <td class="num">${formatMoney(t.exitPremium)}</td>
               <td class="num ${t.grossPnl >= 0 ? 'positive' : 'negative'}">${formatMoney(t.grossPnl)}</td>
@@ -9301,13 +9309,13 @@ function finishBacktest() {
       function exportDetailedCSV(trades) {
         const headers = [
           'Trade#', 'Strategy', 'Entry Date', 'Exit Date', 'Expiry', 'DTE Entry→Exit',
-          'Spot Entry', 'Spot Exit', 'Spot Chg %', 'Net Credit', 'Entry Premium', 'Exit Premium',
+          'Spot Entry', 'Spot Exit', 'Spot Chg %', 'Net Credit', 'Investment', 'Entry Premium', 'Exit Premium',
           'Gross P&L', 'P&L %', 'Costs', 'Net P&L', 'Hold Days', 'MAE', 'MAE %', 'MFE', 'MFE %',
           'Exit Reason', 'Legs Detail'
         ];
         const rows = trades.map((t, idx) => [
           idx + 1, t.strategy, t.entryDate, t.exitDate, t.expiry, `${t.entryDte}→${t.exitDte}`,
-          t.spotEntry, t.spotExit, t.spotChgPct, t.credit, t.entryPremium, t.exitPremium,
+          t.spotEntry, t.spotExit, t.spotChgPct, t.credit, (t.investment != null ? t.investment : ''), t.entryPremium, t.exitPremium,
           t.grossPnl, t.pnlPct, t.costs, t.pnl, t.holdDays, t.mae, t.maePct, t.mfe, t.mfePct,
           t.exitReason, t.legDetails
         ]);
@@ -9317,12 +9325,12 @@ function finishBacktest() {
       function exportAllTradesCSV(trades) {
         const headers = [
           'Strategy', 'Entry Date', 'Exit Date', 'Expiry', 'Entry DTE', 'Exit DTE',
-          'Spot Entry', 'Spot Exit', 'Net Credit', 'Entry Premium', 'Exit Premium',
+          'Spot Entry', 'Spot Exit', 'Net Credit', 'Investment', 'Entry Premium', 'Exit Premium',
           'Gross P&L', 'Costs', 'Net P&L', 'Hold Days', 'MAE', 'MFE', 'Exit Reason', 'Legs'
         ];
         const rows = trades.map(t => [
           t.strategy, t.entryDate, t.exitDate, t.expiry, t.entryDte, t.exitDte,
-          t.spotEntry, t.spotExit, t.credit, t.entryPremium, t.exitPremium,
+          t.spotEntry, t.spotExit, t.credit, (t.investment != null ? t.investment : ''), t.entryPremium, t.exitPremium,
           t.grossPnl, t.costs, t.pnl, t.holdDays, t.mae, t.mfe, t.exitReason, t.legDetails || ''
         ]);
         downloadCSV(headers, rows, 'nifty-backtest-all-trades');
@@ -9567,6 +9575,19 @@ function finishBacktest() {
 
         const credit = (strat.type === 'sell' || strat.type === 'overnight' || strat.type === 'vrp' || strat.type === 'monthly' || strat.type === 'oi_put' || strat.type === 'oi_call' || strat.type === 'maxpain' || strat.type === 'pcr' || strat.type === 'vix' || strat.type === 'longrange' || strat.type === 'triplenested' || strat.type === 'optimizedsymmetric') ? Math.abs(entryPremium) : 0;
 
+        // Investment for this trade: the engine's estimated broker margin
+        // (PayoffMath.estimateMargin — SPAN + 3% exposure). Defined-risk
+        // structures: max loss at expiry + exposure. Naked / unlimited
+        // legs: SPAN-style heuristic (12% of notional) less net credit,
+        // plus exposure. It is an ESTIMATE, not the broker's exact figure —
+        // the report labels it as such. Null only if pricing failed.
+        let investment = null;
+        try {
+          const pricedLegs = legs.map((leg, i) => ({ action: leg.action, type: leg.type, strike: leg.strike, qty: leg.qty, entryPrice: entryPremiums[i] }));
+          const m = PayoffMath.estimateMargin(pricedLegs, spot, lotSize);
+          if (m && Number.isFinite(m.totalMargin) && m.totalMargin > 0) investment = Math.round(m.totalMargin);
+        } catch (e) { investment = null; }
+
         // Realized exit spot:
         //  - If a real historical spot is supplied (from the NIFTY chain series), use it.
         //  - Otherwise draw a lognormal terminal move scaled by IV and holding period
@@ -9699,6 +9720,7 @@ function finishBacktest() {
           grossPnl,
           costs: totalCosts,
           credit,
+          investment,
           entryDte: entryDte,
           exitDte: exitDte,
           holdDays,
