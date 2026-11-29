@@ -1,23 +1,5 @@
 
-  // Auto-load historical series if available from server
-  (async function loadDefaultHistoryData() {
-    try {
-      if (!window.historicalCsv) {
-        const resp = await fetch('chain-data.csv');
-        if (resp.ok) {
-          const text = await resp.text();
-          window.historicalCsv = BacktestCore.parseCsv(text);
-          console.log('✓ Historical spot/IV series auto-loaded:', window.historicalCsv.observations.length, 'observations');
-          const hStatus = document.getElementById('btHistoricalStatus');
-          if (hStatus) hStatus.textContent = `Historical dataset active: ${window.historicalCsv.observations.length} observations (${window.historicalCsv.observations[0].iso} to ${window.historicalCsv.observations.at(-1).iso})`;
-        }
-      }
-    } catch (e) {
-      console.log('Default historical CSV load skipped:', e.message);
-    }
-  })();
-
-  <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -28,6 +10,34 @@
   <script>if (typeof Chart === 'undefined') { document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"><\/script>'); }</script>
   <script src="payoff-math.js"></script>
   <script src="backtest-core.js"></script>
+  <script>
+  // Auto-load the real historical series before the first run.
+  // chain-data-daily.csv = real NSE daily closes, 1 Jan 2025 – 27 Nov 2026,
+  // no interpolation (rebuilt 28 Nov 2026 from bhavcopies).
+  // This loader used to sit ABOVE <!DOCTYPE html> as stray text, so the
+  // browser rendered it as visible code at the top of the page and it never
+  // ran — window.historicalCsv was never set, and every run fell back to a
+  // synthetic random walk. It now runs here as a real script, and the first
+  // simulation waits for it (see DOMContentLoaded below). If the CSV cannot
+  // be loaded, the page refuses to run rather than silently simulating.
+  window.historyLoadPromise = (async function loadDefaultHistoryData() {
+    try {
+      const resp = await fetch('chain-data-daily.csv');
+      if (!resp.ok) throw new Error('chain-data-daily.csv: HTTP ' + resp.status);
+      const text = await resp.text();
+      window.historicalCsv = BacktestCore.parseCsv(text);
+      const obs = window.historicalCsv.observations;
+      if (!obs || !obs.length) throw new Error('chain-data-daily.csv: no observations parsed');
+      window.historyLoadFailed = false;
+      window.historyStatusText = 'Historical replay — real NSE daily closes (' + obs[0].iso + ' to ' + obs[obs.length - 1].iso + ', ' + obs.length + ' observations). Option marks are Black-Scholes model prices from real spot/IV.';
+      console.log('✓ Historical spot/IV series loaded:', obs.length, 'observations');
+    } catch (e) {
+      window.historyLoadFailed = true;
+      window.historyStatusText = 'Historical data could not be loaded (' + e.message + ') — this page will not run a synthetic path. Check the connection and reload.';
+      console.log('Historical CSV load failed:', e.message);
+    }
+  })();
+  </script>
   <style>
     :root {
       --bg: #eef1f4;
@@ -100,7 +110,7 @@
           <div id="opstraLivePnlBadge" style="padding:3px 10px; border-radius:12px; font-weight:800; font-size:13px; background:#e6f4f1; color:#0f8271;">₹0.00</div>
         </div>
         <div style="font-size:11px; color:#6a7686;" id="btActiveStrategyDesc">
-          Daily synthetic scenario. Prices and Greeks are modeled, not historical trades.
+          Loading historical data…
         </div>
       </div>
 
@@ -191,7 +201,7 @@
               <tr>
                 <th>Leg Description</th>
                 <th class="num">Entry</th>
-                <th class="num">Simulated</th>
+                <th class="num">Current</th>
                 <th class="num">P&amp;L (₹)</th>
                 <th class="num">Δ</th>
                 <th style="text-align:center;">Roll</th>
@@ -666,8 +676,15 @@
     catch (error) { status(error.message); }
   };
 
-  function runDayWiseSimulation() {
+  async function runDayWiseSimulation() {
     opstraPausePlay();
+    // Never run a synthetic walk: wait for the historical CSV, and refuse
+    // to run if it could not be loaded.
+    if (window.historyLoadPromise) await window.historyLoadPromise;
+    if (window.historyLoadFailed || !window.historicalCsv?.observations?.length) {
+      status('Historical data could not be loaded — this page will not run a synthetic path. Check the connection and reload the page.');
+      return;
+    }
     // Auto-load default 12-Leg Workbench if no legs
     if (!state.legs.length) {
       state.autoOffsets = [['SELL','PE',-500],['SELL','CE',500],['BUY','PE',-1500],['BUY','CE',1500]];
@@ -772,10 +789,15 @@
       sEl.value = defaults.start; eEl.value = defaults.end;
       document.getElementById('btVol').value = 13.5;
     } else if (p === 'bullrun') {
-      sEl.value = '2023-11-01'; eEl.value = '2024-01-15';
+      // Low-IV window inside the historical series (was 2023-11-01 →
+      // 2024-01-15, before the series starts — every row backfilled flat).
+      sEl.value = '2025-06-25'; eEl.value = '2025-08-06';
       document.getElementById('btVol').value = 12.0;
     } else if (p === 'election') {
-      sEl.value = '2024-05-20'; eEl.value = '2024-06-10';
+      // High-IV window inside the historical series: the March 2026 IV
+      // spike (peak 33.8% on 2026-03-23). Was 2024-05-20 → 2024-06-10,
+      // before the series starts.
+      sEl.value = '2026-03-09'; eEl.value = '2026-03-30';
       document.getElementById('btVol').value = 24.5;
     } else if (p === 'ivcrush') {
       sEl.value = defaults.start; eEl.value = defaults.end;
@@ -814,7 +836,13 @@
     URL.revokeObjectURL(url);
   };
 
-  window.addEventListener('DOMContentLoaded', () => {
+  window.addEventListener('DOMContentLoaded', async () => {
+    // Wait for the historical CSV before the first run, so the first
+    // simulation replays real closes instead of racing the fetch and
+    // falling back to a synthetic walk.
+    if (window.historyLoadPromise) await window.historyLoadPromise;
+    const desc = document.getElementById('btActiveStrategyDesc');
+    if (desc && window.historyStatusText) desc.textContent = window.historyStatusText;
     syncWithParent();
   });
   </script>
