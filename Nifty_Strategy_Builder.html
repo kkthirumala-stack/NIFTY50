@@ -4690,6 +4690,47 @@
         ]
       },
       ];
+      // Smooth Profile bucket: 2 keepers from the 2026-11-28 smooth-profile
+      // round (analyze-smooth.js / validate-smooth.js, same 92 expiries,
+      // full costs). The inventory showed width alone does NOT raise profit
+      // (zone vs total correlation −0.44 — the widest structures lose
+      // money), so these two raise smoothness the other way: PT50
+      // management on the big-premium 1:4 ratio, and the ±750 mid-width
+      // strangle. Both carry an explicit exitDte: 0 (hold to expiry).
+      const templatesSM = [
+      {
+        name: "Smooth Profile 1:4 Call Ratio Spread (PT 50%)",
+        group: "Smooth Profile",
+        pop: 84.3,
+        risk: 'Unlimited',
+        note: "The Option School 1:4 Call Ratio Spread with PT50 management: buy 1 CE +300, sell 4x CE +800. The hold version is the Long Range bucket's top earner (89.1% win, +₹15,62,635) but with a ₹8,52,974 drawdown and a −₹3,53,540 worst trade. Exiting at 50% of the entry premium smooths it: 88/92 = 95.7% win — the highest win rate in the library — +₹11,44,682 after full costs, avg +₹12,442/trade, worst −₹1,38,709, max drawdown ₹3,43,905. Tested WITHOUT the channel's weekly OTM-call hedge. One-sided: no lower breakeven (below the long strike the trade keeps the ₹29,331 credit); the only breakeven is 26,717 on the upside, above which the loss is unlimited. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        adjustmentNote: "Tested management is the PT50 exit only: loading this sets the Back-Dated Simulator Profit Target to 50% — exit when gross profit reaches 50% of the entry premium. No stop-loss was tested. Unlimited upside risk: if spot runs above the 26,717 breakeven the four short calls lose without a cap — close it rather than adjust or roll; never let a tested short call run unhedged. The channel's weekly hedge was NOT tested here.",
+        adjustShort: "PT50 exit only (set on load). Unlimited upside — close above 26,717, never roll.",
+        dte45Net: 1181045, dte45FullNet: 1144682, dte45Win: 95.7, dte45Trades: 92, dte45DD: 343905, dte45Worst: -138709,
+        pt: 50, exitDte: 0,
+        maxProfit: 61831, maxLoss: 0, netCreditTarget: 29331,
+        legs: [
+          ["BUY","CE",300,1],
+          ["SELL","CE",800,4]
+        ]
+      },
+      {
+        name: "Smooth Profile Short Strangle ±750",
+        group: "Smooth Profile",
+        pop: 67.7,
+        risk: 'Unlimited',
+        note: "Mid-width short strangle: sell PE −750 and CE +750. The ±500 strangle earns more (+₹6,76,666) but only wins 70.7%; the ±1000 strangle wins 79.3% but earns less (+₹4,75,683). The ±750 sits between them and is the only strangle that clears the 75% gate while beating the wide one on total: 69/92 = 75.0% win — exactly on the gate, so treat it as borderline — +₹6,00,266 after full costs, avg +₹6,525/trade, worst −₹1,27,541, max drawdown ₹4,01,738. Profit zone 24,511–26,689, wider than the ±500 strangle's 1,964-pt zone. Entry credit ₹22,016; max profit ₹22,016. Hold to expiry, no profit target tested.",
+        adjustmentNote: "Tested management is hold to expiry — no profit target, no 21-DTE exit. PT50 and PT50+21DTE were both tested on the ±500 and ±1000 strangles and cut total profit by half or more, so they are not the management for this row. Unlimited risk both sides: close or roll at 21 DTE if a short strike is threatened; inside 14 DTE, close rather than adjust. Hard stop: close the whole trade if the loss reaches 2× the credit collected.",
+        adjustShort: "Hold to expiry (no PT tested). Borderline 75.0% — one more losing expiry drops it under the gate.",
+        dte45Net: 608008, dte45FullNet: 600266, dte45Win: 75.0, dte45Trades: 92, dte45DD: 401738, dte45Worst: -127541,
+        pt: 0, exitDte: 0,
+        maxProfit: 22016, maxLoss: 0, netCreditTarget: 22016,
+        legs: [
+          ["SELL","PE",-750,1],
+          ["SELL","CE",750,1]
+        ]
+      },
+      ];
       const number = (value) => {
         const n = Number(value);
         return Number.isFinite(n) ? n : 0;
@@ -4983,7 +5024,7 @@
       }
 
       function loadTemplate(name) {
-        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined);
+        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined);
         if (!tpl) return;
         const anchor = getStrategyAnchor();
         const strikes = getStrikes();
@@ -6535,6 +6576,14 @@
         // an explicit exitDte: 0).
         const bucketPR = showBucket ? templatesPR.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
         bucketPR.sort(sortFn);
+        // Smooth Profile bucket: 2 keepers from the smooth-profile round
+        // (28 Nov 2026). 1:4 Call Ratio + PT50: 95.7% win, +₹11,44,682,
+        // DD cut 60% vs the hold version. Short Strangle ±750: exactly
+        // 75.0% win (borderline), +₹6,00,266 — the mid-width sweet spot
+        // between the ±500 and ±1000 strangles. Both hold to expiry
+        // (explicit exitDte: 0); only the ratio row carries a PT.
+        const bucketSM = showBucket ? templatesSM.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
+        bucketSM.sort(sortFn);
         $('#strategyListCount').textContent = list.length;
         const active = state.activeTemplateName || '';
         const esc = (s) => String(s).replace(/'/g, "\\'");
@@ -6584,8 +6633,20 @@
           <div class="bucket-note">PR Sundar "Some OPTIONS Strategies" Trade 2, redesigned at 45 DTE · bullish-only entries (entry spot above its 20-day SMA) · 46 qualifying trades of 92 (4 skipped for &lt;20 observations, 42 non-bullish not entered) · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · two rows also exit at 21 DTE (set on load, wired per-template) · one row is unlimited risk (report spec, no put wing)</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing PR Sundar trade</summary><div style="margin-top:4px;">PT50 rows: exit when gross profit reaches 50% of the entry premium. The two "Exit 21 DTE" rows also exit at 21 DTE — loading one sets the simulator Profit Target to 50%, and the Day-by-Day Backtest exits that row at 21 DTE (wired per-template, so other rows keep their own exits — the global Exit DTE select is never changed on load); in the Back-Dated Simulator the trade runs to the expiry you pick, so take the 21-DTE exit yourself there. No stop-loss was tested on any row. The −1500 put wing caps the downside at −₹61,649 on the two winged rows; the report-spec row has NO put wing and its downside is unlimited — if spot falls under its lower breakeven (25,024) close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.</div></details>
           ${bucketPR.map((t) => rowHtml(t, true)).join('')}` : '';
-        const allHead = (bucket.length || bucket75.length || bucketPB.length || bucketPR.length) ? `<div class="strat-group-head"><span>All strategies</span><span class="strat-group-count">${list.length}</span></div>` : '';
-        $('#strategyListItems').innerHTML = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
+        // Smooth Profile bucket: smoother equity curves, not wider wings.
+        // Width alone does not raise profit (zone vs total correlation
+        // −0.44 across all 32 rows — the widest structures lose money),
+        // so these two earn their place by management and mid-width: the
+        // 1:4 ratio with a PT50 exit, and the ±750 strangle between the
+        // ±500 and ±1000. Rejected in the same round: 21-DTE exits on
+        // ratios and strangles (crush total), PT50 on the small-premium
+        // PB Ratio Call (−69%), and double-layering (exact sum of parts).
+        const bucketSMHtml = bucketSM.length ? `<div class="strat-group-head"><span>Smooth Profile · 45-DTE</span><span class="strat-group-count">${bucketSM.length}</span></div>
+          <div class="bucket-note">Smoother payoff and equity curves at 45 DTE · verified on 92 weekly expiries (after-tax totals) · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · the ±750 strangle clears the gate at exactly 75.0% — borderline</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Smooth Profile trade</summary><div style="margin-top:4px;">Ratio row: exit at PT50 (50% of the entry premium) — that management is what the 95.7% win rate was validated with. No stop-loss was tested; above the 26,717 breakeven close it rather than adjust or roll, and never let a short call run unhedged. Strangle row: hold to expiry as tested (PT50 and 21-DTE exits both cut its profit by half or more); close or roll at 21 DTE if a short strike is threatened, and inside 14 DTE close rather than adjust. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected.</div></details>
+          ${bucketSM.map((t) => rowHtml(t, true)).join('')}` : '';
+        const allHead = (bucket.length || bucket75.length || bucketPB.length || bucketPR.length || bucketSM.length) ? `<div class="strat-group-head"><span>All strategies</span><span class="strat-group-count">${list.length}</span></div>` : '';
+        $('#strategyListItems').innerHTML = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
       }
 
       // Opstra-style mini payoff diagram for a template card, derived from
@@ -10287,7 +10348,7 @@ function finishBacktest() {
       // strategies (not just the original curated subset).
       function getExtraTemplateStrategies(existing) {
         const have = new Set((existing || []).map((s) => s.name));
-        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [], typeof templatesPR !== 'undefined' ? templatesPR : [])
+        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [], typeof templatesPR !== 'undefined' ? templatesPR : [], typeof templatesSM !== 'undefined' ? templatesSM : [])
           .filter((t) => Array.isArray(t.legs) && t.legs.length && !have.has(t.name))
           .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, exitDte: t.exitDte }));
       }
