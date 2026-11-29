@@ -4389,48 +4389,14 @@
       // at live values (spot 25607, ATM IV 12.24%, 45 DTE).
       const templates45 = [
       {
-        name: "45-DTE Iron Condor ±500/±1000",
-        group: "45-DTE Range",
-        pop: 50.5,
-        risk: 'Defined',
-        note: "45-DTE income condor, all legs within ±1000 pts of ATM (shorts ±500, wings 500 wide). Enter 45 DTE, take profit at 50% of max profit, close or roll at 21 DTE. Verified on 92 weekly expiries: +₹1,71,210 after full costs, 57.6% win.",
-        adjustmentNote: "If a short strike's delta hits 25–30, roll the UNTESTED side in (buy back the far spread, re-sell it closer to spot) for a net credit. If spot crosses a short strike, roll the TESTED side out for a net credit only — never for a debit. At 21 DTE, close or roll regardless of P&L. Hard stop: close the whole trade if the loss reaches 2× the credit collected. Take profit at 50% of max profit.",
-        adjustShort: "Short delta 25–30 → roll untested side in for credit. Loss 2× credit or 21 DTE → close all.",
-        dte45Net: 186876, dte45FullNet: 171210, dte45Win: 57.6, dte45Trades: 92, dte45DD: 179448,
-        maxProfit: 16312, maxLoss: 16188, netCreditTarget: 16312,
-        legs: [
-          ["SELL","PE",-500,1],
-          ["BUY","PE",-1000,1],
-          ["SELL","CE",500,1],
-          ["BUY","CE",1000,1]
-        ]
-      },
-      {
-        name: "45-DTE Iron Butterfly ±1000",
-        group: "45-DTE Range",
-        pop: 45.1,
-        risk: 'Defined',
-        note: "45-DTE iron fly: sell the ATM straddle, buy ±1000 wings. Highest credit of the bucket (max profit ₹42,889) but gamma-heavy ATM shorts — take profit at 25% of max, not 50%. Verified on 92 weekly expiries: +₹1,59,274 after full costs, 52.2% win.",
-        adjustmentNote: "Take profit at 25% of max profit (not 50%) — the ATM shorts are gamma-heavy and an open profit can vanish in one session. If spot moves toward a wing, roll the whole fly to the new centre for a credit. Manage at 21 DTE. Hard stop: close if the loss reaches 2× the credit collected.",
-        adjustShort: "Take profit at 25% of max (not 50%). Roll the fly to the new centre if spot moves. Loss 2× credit → close.",
-        dte45Net: 182510, dte45FullNet: 159274, dte45Win: 52.2, dte45Trades: 92, dte45DD: 265576,
-        maxProfit: 42889, maxLoss: 22111, netCreditTarget: 42889,
-        legs: [
-          ["SELL","PE",0,1],
-          ["SELL","CE",0,1],
-          ["BUY","PE",-1000,1],
-          ["BUY","CE",1000,1]
-        ]
-      },
-      {
         name: "45-DTE Short Strangle ±500",
         group: "45-DTE Range",
         pop: 62.8,
         risk: 'Unlimited',
-        note: "45-DTE short strangle, shorts ±500 (no wings). The bucket's most profitable structure on 92 weekly expiries (+₹6,76,666 after full costs, 70.7% win) — and the riskiest: no cap, worst single trade −₹1,34,593, max drawdown ₹4,78,592. Only with a hard 2×-credit stop and 1–2% capital sizing.",
+        note: "45-DTE short strangle, shorts ±500 (no wings). Still the bucket's most profitable structure on 92 weekly expiries (+₹1,52,624 after full costs, 67.4% win on real NSE data) — and the riskiest: no cap, worst single trade −₹1,45,237, max drawdown ₹5,47,935. Only with a hard 2×-credit stop and 1–2% capital sizing. The Iron Condor, Iron Butterfly and Jade Lizard that were in this bucket on interpolated data all LOSE money on real data (−₹29,705 / −₹46,495 / −₹1,59,389) and were removed 2026-11-28.",
         adjustmentNote: "The 2×-credit stop is everything: close the whole trade if the loss reaches 2× the credit collected (buy back at 3× credit). No wings means no cap — never let a tested side run. If a short strike is tested, roll it out-and-up/down for a net credit, or close. Take profit at 50% of max profit; close or roll at 21 DTE.",
         adjustShort: "Hard 2×-credit stop — no wings, no cap. Tested side: roll out for a credit or close. Never let it run.",
-        dte45Net: 687466, dte45FullNet: 676666, dte45Win: 70.7, dte45Trades: 92, dte45DD: 478592,
+        dte45Net: 162643, dte45FullNet: 152624, dte45Win: 67.4, dte45Trades: 92, dte45DD: 547935, dte45Worst: -145237,
         maxProfit: 31315, maxLoss: 0, netCreditTarget: 31315,
         legs: [
           ["SELL","PE",-500,1],
@@ -4438,30 +4404,14 @@
         ]
       },
       {
-        name: "45-DTE Jade Lizard",
-        group: "45-DTE Range",
-        pop: 54.5,
-        risk: 'Unlimited',
-        note: "45-DTE jade lizard: short OTM put + short call spread. Monetises NIFTY's rich put skew. Upside is risk-free ONLY when the credit covers the 500-pt call spread (₹32,500) — at live IV the credit is ₹20,916, so ~₹11,584 of upside risk remains; check at entry. Verified on 92 weekly expiries: +₹1,94,136 after full costs, 64.1% win.",
-        adjustmentNote: "Only the put side can hurt you: if NIFTY falls toward the short put, roll the put down-and-out for a credit, or close the put and keep the call spread. The call side has no upside risk only when the credit covers the 500-pt spread width — check at entry. Take profit at 50% of max profit; manage at 21 DTE.",
-        adjustShort: "Put side only can hurt: roll the short put down-and-out for a credit if tested. Check credit covers the spread.",
-        dte45Net: 207499, dte45FullNet: 194136, dte45Win: 64.1, dte45Trades: 92, dte45DD: 455639,
-        maxProfit: 20916, maxLoss: 0, netCreditTarget: 20916,
-        legs: [
-          ["SELL","PE",-500,1],
-          ["SELL","CE",500,1],
-          ["BUY","CE",1000,1]
-        ]
-      },
-      {
         name: "45-DTE Put Ratio 1:2",
         group: "45-DTE Range",
         pop: 37.6,
         risk: 'Unlimited',
-        note: "45-DTE put ratio: buy 1 ATM put, sell 2 puts 1000 pts lower. A DIRECTIONAL trade, not range income — it wants NIFTY to drift down to the short strike and hold. Only 32.6% win, but the wins are big (best +₹53,416); below the short strike the second short put is naked. Verified on 92 weekly expiries: +₹32,017 after full costs. Size on the naked leg.",
+        note: "45-DTE put ratio: buy 1 ATM put, sell 2 puts 1000 pts lower. A DIRECTIONAL trade, not range income — it wants NIFTY to drift down to the short strike and hold. Only 33.7% win, but the wins are big (best +₹52,183); below the short strike the second short put is naked. Verified on 92 weekly expiries: +₹18,301 after full costs on real NSE data. Size on the naked leg.",
         adjustmentNote: "If NIFTY rallies, close early — the long put decays and the shorts stay far OTM; do not wait for expiry. If NIFTY gaps down through the short strike, the naked leg has no cap: close at 2× credit and never add to it. This is a trending/breakout trade, not a set-and-forget income trade.",
         adjustShort: "Directional: close early on a rally. Gap down through the short strike → close at 2× credit, never add.",
-        dte45Net: 43670, dte45FullNet: 32017, dte45Win: 32.6, dte45Trades: 92, dte45DD: 325767,
+        dte45Net: 29658, dte45FullNet: 18301, dte45Win: 33.7, dte45Trades: 92, dte45DD: 324463, dte45Worst: -86149,
         maxProfit: 52136, maxLoss: 0, netCreditTarget: null,
         legs: [
           ["BUY","PE",0,1],
@@ -4473,10 +4423,14 @@
       // two YouTube channels studied that day (The Option School + Equity
       // Income), re-validated on the user's own data at 45 DTE on the same
       // 92 weekly expiries as the 45-DTE bucket, after FULL costs. Gate:
-      // win rate >= 75% AND profitable after full costs — 5 of 11 tested
-      // pass. Two more hit the win rate but LOSE money and are deliberately
-      // NOT here: Equity Income Put Shield (75.0%, −₹50,843) and TOS Put
-      // Ratio Spread (76.1%, −₹75,952). `pt` is the validated profit
+      // win rate >= 75% AND profitable after full costs — 4 of 11 tested
+      // pass on real NSE data (re-validated 2026-11-28 after the CSV was
+      // rebuilt from bhavcopies; the Wide Strangle PT50 that passed on
+      // interpolated data is now a trap — 88.0% win but −₹56,243 — and
+      // was removed). Three more hit the win rate but LOSE money and are
+      // deliberately NOT here: Equity Income Put Shield (75.0%,
+      // −₹1,18,645), TOS Put Ratio Spread (77.2%, −₹3,64,235) and Wide
+      // Strangle ±1000 PT50 (88.0%, −₹56,243). `pt` is the validated profit
       // target (exit at 50% of entry credit); loadTemplate applies it to
       // the Back-Dated Simulator. The Day-by-Day backtest holds to exit
       // DTE and does not use it.
@@ -4486,10 +4440,10 @@
         group: "Long Range 75%+",
         pop: 84.3,
         risk: 'Unlimited',
-        note: "The Option School's 1:4 Call Ratio Spread (buy 1 CE +300, sell 4 CE +800), validated at 45 DTE on 92 weekly expiries: 89.1% win, +₹15,62,635 after full costs — the highest total in this bucket. Unlimited risk: worst single trade −₹3,53,540, max drawdown ₹8,52,974. Tested WITHOUT the channel's weekly OTM-call hedge (multi-expiry, not testable here) — the hedged version's numbers will differ.",
+        note: "The Option School's 1:4 Call Ratio Spread (buy 1 CE +300, sell 4 CE +800), validated at 45 DTE on 92 weekly expiries: 84.8% win, +₹9,63,327 after full costs on real NSE data — still the highest total in this bucket. Unlimited risk: worst single trade −₹3,74,253, max drawdown ₹8,97,534. Tested WITHOUT the channel's weekly OTM-call hedge (multi-expiry, not testable here) — the hedged version's numbers will differ.",
         adjustmentNote: "Unlimited upside risk past the short calls: if NIFTY rallies toward the +800 shorts, close the trade or buy the weekly OTM-call hedge the channel teaches — do not wait for expiry. The channel's hedge is multi-expiry and cannot be priced in this builder. Hard stop: close if the loss reaches 2× the credit collected.",
-        adjustShort: "⚠ Worst trade −₹3,53,540 · tested WITHOUT the weekly hedge — the hedged version will differ.",
-        dte45Net: 1583884, dte45FullNet: 1562635, dte45Win: 89.1, dte45Trades: 92, dte45DD: 852974, dte45Worst: -353540,
+        adjustShort: "⚠ Worst trade −₹3,74,253 · tested WITHOUT the weekly hedge — the hedged version will differ.",
+        dte45Net: 983802, dte45FullNet: 963327, dte45Win: 84.8, dte45Trades: 92, dte45DD: 897534, dte45Worst: -374253,
         pt: 0,
         maxProfit: 61831, maxLoss: 0, netCreditTarget: 29331,
         legs: [
@@ -4498,30 +4452,14 @@
         ]
       },
       {
-        name: "Long Range Wide Strangle ±1000 (PT 50%)",
-        group: "Long Range 75%+",
-        pop: 73.7,
-        risk: 'Unlimited',
-        note: "Wide short strangle, shorts ±1000, with a 50%-of-credit profit target. Validated at 45 DTE on 92 weekly expiries: 91.3% win — the highest win rate in this bucket — +₹3,26,334 after full costs. Unlimited risk: worst trade −₹1,11,259, max drawdown ₹2,16,128. The target is what lifts the win rate (held to expiry it is 79.3%).",
-        adjustmentNote: "Exit when gross profit reaches 50% of the entry credit — that is the validated management. Hard 2×-credit stop: close the whole trade if the loss reaches 2× the credit collected. No wings means no cap — never let a tested side run; roll a tested short out for a net credit, or close.",
-        adjustShort: "Take profit at 50% of credit. Hard 2×-credit stop — no wings, no cap.",
-        dte45Net: 340231, dte45FullNet: 326334, dte45Win: 91.3, dte45Trades: 92, dte45DD: 216128, dte45Worst: -111259,
-        pt: 50,
-        maxProfit: 15002, maxLoss: 0, netCreditTarget: 15002,
-        legs: [
-          ["SELL","PE",-1000,1],
-          ["SELL","CE",1000,1]
-        ]
-      },
-      {
         name: "Long Range Wide Strangle ±1000",
         group: "Long Range 75%+",
         pop: 73.7,
         risk: 'Unlimited',
-        note: "Wide short strangle, shorts ±1000, held to expiry. Validated at 45 DTE on 92 weekly expiries: 79.3% win, +₹4,75,683 after full costs — more total profit than the PT-50% version, at a lower win rate and a bigger drawdown (₹3,22,057). Unlimited risk: worst trade −₹1,18,193.",
+        note: "Wide short strangle, shorts ±1000, held to expiry. Validated at 45 DTE on 92 weekly expiries: 78.3% win, +₹1,52,798 after full costs on real NSE data. Unlimited risk: worst trade −₹1,27,284, max drawdown ₹3,76,585. The PT-50% version no longer passes the gate on real data (88.0% win but −₹56,243 after full costs) and is not in this bucket.",
         adjustmentNote: "Held to expiry — no profit target. Hard 2×-credit stop: close the whole trade if the loss reaches 2× the credit collected. No wings means no cap — never let a tested side run; roll a tested short out for a net credit, or close.",
         adjustShort: "Held to expiry — no profit target. Hard 2×-credit stop — no wings, no cap.",
-        dte45Net: 481270, dte45FullNet: 475683, dte45Win: 79.3, dte45Trades: 92, dte45DD: 322057, dte45Worst: -118193,
+        dte45Net: 158027, dte45FullNet: 152798, dte45Win: 78.3, dte45Trades: 92, dte45DD: 376585, dte45Worst: -127284,
         pt: 0,
         maxProfit: 15002, maxLoss: 0, netCreditTarget: 15002,
         legs: [
@@ -4534,10 +4472,10 @@
         group: "Long Range 75%+",
         pop: 69.7,
         risk: 'Defined',
-        note: "Wide iron condor, shorts ±1000 with ±1500 wings, with a 50%-of-credit profit target. Validated at 45 DTE on 92 weekly expiries: 87.0% win, +₹1,21,722 after full costs. The safest keeper in this bucket: worst trade −₹26,922, max drawdown ₹84,057, defined max loss −₹23,831. Small average profit (+₹1,323/trade) — it wins often and loses little. The target lifts the win rate from 77.2% held.",
+        note: "Wide iron condor, shorts ±1000 with ±1500 wings, with a 50%-of-credit profit target. Validated at 45 DTE on 92 weekly expiries: 87.0% win, +₹28,594 after full costs on real NSE data — barely profitable (+₹311/trade). The safest keeper in this bucket: worst trade −₹28,330, max drawdown ₹1,00,859, defined max loss −₹23,831. The target lifts the win rate from 77.2% held.",
         adjustmentNote: "Exit when gross profit reaches 50% of the entry credit — that is the validated management. Defined risk: max loss −₹23,831 per set. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
-        adjustShort: "Take profit at 50% of credit. Defined risk — max loss −₹23,831, worst trade −₹26,922.",
-        dte45Net: 146724, dte45FullNet: 121722, dte45Win: 87.0, dte45Trades: 92, dte45DD: 84057, dte45Worst: -26922,
+        adjustShort: "Take profit at 50% of credit. Defined risk — max loss −₹23,831, worst trade −₹28,330.",
+        dte45Net: 53056, dte45FullNet: 28594, dte45Win: 87.0, dte45Trades: 92, dte45DD: 100859, dte45Worst: -28330,
         pt: 50,
         maxProfit: 8669, maxLoss: 23831, netCreditTarget: 8669,
         legs: [
@@ -4552,10 +4490,10 @@
         group: "Long Range 75%+",
         pop: 69.7,
         risk: 'Defined',
-        note: "Wide iron condor, shorts ±1000 with ±1500 wings, held to expiry. Validated at 45 DTE on 92 weekly expiries: 77.2% win, +₹2,34,846 after full costs — more total profit than the PT-50% version. Defined risk: worst trade −₹27,306, max drawdown ₹1,43,154, max loss −₹23,831.",
+        note: "Wide iron condor, shorts ±1000 with ±1500 wings, held to expiry. Validated at 45 DTE on 92 weekly expiries: 77.2% win, +₹82,648 after full costs on real NSE data — more total profit than the PT-50% version. Defined risk: worst trade −₹29,253, max drawdown ₹1,79,532, max loss −₹23,831.",
         adjustmentNote: "Held to expiry — no profit target. Defined risk: max loss −₹23,831 per set. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
-        adjustShort: "Held to expiry. Defined risk — max loss −₹23,831, worst trade −₹27,306.",
-        dte45Net: 243154, dte45FullNet: 234846, dte45Win: 77.2, dte45Trades: 92, dte45DD: 143154, dte45Worst: -27306,
+        adjustShort: "Held to expiry. Defined risk — max loss −₹23,831, worst trade −₹29,253.",
+        dte45Net: 90577, dte45FullNet: 82648, dte45Win: 77.2, dte45Trades: 92, dte45DD: 179532, dte45Worst: -29253,
         pt: 0,
         maxProfit: 8669, maxLoss: 23831, netCreditTarget: 8669,
         legs: [
@@ -4573,26 +4511,30 @@
       // delta, so at other IVs the true 0.20/0.10 strikes differ. Both were
       // tested UNADJUSTED (hold to expiry); the channel's delta-triggered
       // re-entries are NOT in these numbers. Excluded: Ratio Put side
-      // (−₹9,285 after full costs), Iron Condor 0.20Δ/±1000 (−₹4,05,801;
-      // the call wing sits INSIDE the call short), and any ±1000-capped
-      // 0.20 trade (capping collapses the hedge onto the short strike).
+      // (−₹50,599 after full costs on real data), Iron Condor 0.20Δ/±1000
+      // (−₹4,65,450; the call wing sits INSIDE the call short), and any
+      // ±1000-capped 0.20 trade (capping collapses the hedge onto the
+      // short strike). Re-validated 2026-11-28 on real NSE data: the
+      // hedge IMPROVED (+₹4,67,387), the ratio call fell to +₹4,07,450,
+      // and the median offsets narrowed ~50–100 pts ([1050, −550, 1450,
+      // −950] / [200, 450, 1450]).
       const templatesPB = [
       {
         name: "Profit Breakout 0.20 Sell + 2× 0.10 Hedge",
         group: "Profit Breakout",
         pop: 71.7,
         risk: 'Defined',
-        note: "Profit Breakout monthly 0.20-delta sell + 2× 0.10-delta hedge, validated at 45 DTE on 92 weekly expiries: 78.3% win, +₹2,74,287 after full costs. Legs are the median 45-DTE delta-equivalent offsets — the true 0.20/0.10 strikes need ±1,550 on the call side, so this does NOT fit a ±1,000 envelope. Tested UNADJUSTED (hold to expiry); the channel's delta re-entries are not in these numbers. Defined risk: worst trade −₹25,444, max drawdown ₹1,01,808, max loss −₹30,434. Entry credit ₹2,066; payoff is uncapped beyond the hedges, so there is no true max profit.",
+        note: "Profit Breakout monthly 0.20-delta sell + 2× 0.10-delta hedge, validated at 45 DTE on 92 weekly expiries: 77.2% win, +₹4,67,387 after full costs on real NSE data. Legs are the median 45-DTE delta-equivalent offsets — the true 0.20/0.10 strikes need ±1,450 on the call side, so this does NOT fit a ±1,000 envelope. Tested UNADJUSTED (hold to expiry); the channel's delta re-entries are not in these numbers. Defined risk: worst trade −₹36,644, max drawdown ₹1,18,999, max loss −₹30,434. Entry credit ₹2,066; payoff is uncapped beyond the hedges, so there is no true max profit.",
         adjustmentNote: "Delta rules from the channel (NOT backtested — the validation holds to expiry): exit a short when its delta collapses to 0.08–0.15, re-enter at 0.20–0.30; book the long hedge when its combined delta reaches 0.80, re-enter at ~0.25 per lot. Close or roll at 21 DTE; inside 14 DTE, close rather than adjust; hard stop at 2× the credit collected.",
         adjustShort: "Delta rules (not backtested): exit short at 0.08–0.15Δ, re-enter 0.20–0.30Δ; book hedge at combined Δ 0.80.",
-        dte45Net: 285705, dte45FullNet: 274287, dte45Win: 78.3, dte45Trades: 92, dte45DD: 101808, dte45Worst: -25444,
+        dte45Net: 480209, dte45FullNet: 467387, dte45Win: 77.2, dte45Trades: 92, dte45DD: 118999, dte45Worst: -36644,
         pt: 0,
         maxProfit: 2066, maxLoss: 30434, netCreditTarget: 2066,
         legs: [
-          ["SELL","CE",1100,1],
-          ["SELL","PE",-650,1],
-          ["BUY","CE",1550,2],
-          ["BUY","PE",-1100,2]
+          ["SELL","CE",1050,1],
+          ["SELL","PE",-550,1],
+          ["BUY","CE",1450,2],
+          ["BUY","PE",-950,2]
         ]
       },
       {
@@ -4600,69 +4542,53 @@
         group: "Profit Breakout",
         pop: 79.3,
         risk: 'Defined',
-        note: "Profit Breakout New Ratio Spread 1:2, call side only (buy 0.50-delta, sell 2× 0.40-delta, hedge 0.10-delta), validated at 45 DTE on 92 weekly expiries: 83.7% win, +₹5,35,857 after full costs — the best win rate of any bucket entry. Legs are the median 45-DTE delta-equivalent offsets. Directional (bullish): the put side LOSES after full costs (−₹9,285) and is NOT in this bucket. The 83.7% is flattered by the 2025–26 rally window — expect less in a flat or falling market. Defined risk: worst trade −₹52,142, max drawdown ₹2,05,423, max loss −₹51,681.",
+        note: "Profit Breakout New Ratio Spread 1:2, call side only (buy 0.50-delta, sell 2× 0.40-delta, hedge 0.10-delta), validated at 45 DTE on 92 weekly expiries: 80.4% win, +₹4,07,450 after full costs on real NSE data. Legs are the median 45-DTE delta-equivalent offsets. Directional (bullish): the put side LOSES after full costs (−₹50,599) and is NOT in this bucket. The 80.4% is flattered by the 2025–26 rally window — expect less in a flat or falling market. Defined risk: worst trade −₹46,158, max drawdown ₹2,27,060, max loss −₹51,681.",
         adjustmentNote: "Channel rules (NOT backtested — the validation holds to expiry): favourable — when the combined |delta| of the 2 shorts falls below 0.20, exit all and re-enter (buy 0.40, sell 2× 0.30, hedge 0.08), repeat. Against — when the combined short delta reaches 1.20, exit all and reverse direction at the original deltas. Hard stop at 2× the entry credit.",
         adjustShort: "Short Δ 1.20 → exit all and reverse. Short |Δ| < 0.20 → re-enter at 0.40/0.30/0.08. Hard stop 2× credit.",
-        dte45Net: 555604, dte45FullNet: 535857, dte45Win: 83.7, dte45Trades: 92, dte45DD: 205423, dte45Worst: -52142,
+        dte45Net: 427231, dte45FullNet: 407450, dte45Win: 80.4, dte45Trades: 92, dte45DD: 227060, dte45Worst: -46158,
         pt: 0,
         maxProfit: 26319, maxLoss: 51681, netCreditTarget: 10069,
         legs: [
           ["BUY","CE",200,1],
-          ["SELL","CE",500,2],
-          ["BUY","CE",1550,1]
+          ["SELL","CE",450,2],
+          ["BUY","CE",1450,1]
         ]
       },
       ];
       // PR Sundar video Trade 2 redesign (2026-11-28, "Some OPTIONS Strategies").
-      // THREE of the 6 tested variants are built here (bullish-only entries,
-      // entry spot > 20-day SMA, 46 qualifying trades): the DEFINED PT50
-      // keeper (38/46 = 82.6% win, +₹1,40,160 after full costs) and the two
-      // PT50+21DTE passers (report-spec 78.3% / +₹2,00,232; defined 78.3% /
-      // +₹1,89,836). The 21-DTE exit is wired per-template (exitDte field;
+      // ONE of the 6 tested variants survives on real NSE data (bullish-only
+      // entries, entry spot > 20-day SMA, 45 qualifying trades): the
+      // report-spec PT50+21DTE row (34/45 = 75.6% win, +₹2,22,001 after
+      // full costs — and only just: one fewer win drops it under the gate).
+      // The two Defined rows that passed on interpolated data FAIL on real
+      // data and were removed 2026-11-28: Defined PT50 (73.3% / −₹1,03,560)
+      // and Defined PT50+21DTE (73.3% / +₹1,88,551, profitable but under
+      // the win bar). The 21-DTE exit is wired per-template (exitDte field;
       // runBacktest honours strat.exitDte per strategy — the global select
-      // is never changed on load, so a 21 never leaks into sibling rows;
-      // the keeper carries an explicit exitDte: 0 for the same reason).
+      // is never changed on load, so a 21 never leaks into sibling rows).
       // The first attempt DID change the global select on load, and the
       // live check caught it: the keeper ran at 45→21 in the backtest
       // instead of 45→0. Fixed the same evening (see loadTemplate).
       // The report-spec row without the put wing is UNLIMITED (worst trade
-      // −₹1,60,814); its stats-window max loss (−₹16,26,535) is NOT a cap,
-      // so maxLoss is 0 by the unlimited convention. PT50 = exit at 50% of
-      // |entry premium| in the Back-Dated Simulator (scenario convention),
-      // NOT 50% of max profit. Day-by-Day holds to exit DTE and does NOT
-      // use PT; the simulator runs to the expiry picked, so a 21-DTE exit
-      // must be taken manually there. The 46-trade sample is half the usual
-      // 92 — the bucket note states it. Entry is a DEBIT (₹19,399 / ₹17,785),
-      // so netCreditTarget is null (debit precedent, same as the null rows).
+      // −₹1,60,814 on the old data); its stats-window max loss
+      // (−₹16,26,535) is NOT a cap, so maxLoss is 0 by the unlimited
+      // convention. PT50 = exit at 50% of |entry premium| in the Back-Dated
+      // Simulator (scenario convention), NOT 50% of max profit. Day-by-Day
+      // holds to exit DTE and does NOT use PT; the simulator runs to the
+      // expiry picked, so a 21-DTE exit must be taken manually there. The
+      // 45-trade sample is half the usual 92 — the bucket note states it.
+      // Entry is a DEBIT (₹17,785), so netCreditTarget is null (debit
+      // precedent, same as the null rows).
       const templatesPR = [
-      {
-        name: "PR Sundar Trade 2 Redesign + Put Wing (PT 50%)",
-        group: "PR Sundar",
-        pop: 47.3,
-        risk: 'Defined',
-        note: "PR Sundar video Trade 2 (synthetic long + 2x short calls) redesigned at 45 DTE: synthetic long at −850, sell 2x CE +150, buy CE +1000 upside cap, PLUS buy PE −1500 put wing — the wing is my addition; without it the structure is unlimited and NOT in this bucket. Bullish-only entries (entry spot above its 20-day SMA — the video gives no entry trigger, this filter is the test's own rule): 38/46 = 82.6% win, +₹1,40,160 after full costs, avg +₹3,047/trade, worst −₹67,594, max drawdown ₹1,40,120. Theoretical POP is only 47.3% — the 82.6% is the realised win rate on bullish-only entries with PT50 management, not a POP. Defined risk: max loss −₹61,649. Entry debit ₹19,399; max profit ₹45,601; breakevens 25,048 / 26,452.",
-        adjustmentNote: "Tested management is the PT50 exit only: loading this sets the Back-Dated Simulator Profit Target to 50% — exit when gross profit reaches 50% of the entry premium. No stop-loss was tested. The −1500 put wing caps the downside at −₹61,649; if spot falls under the lower breakeven (25,048) the trade is at its max loss — close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.",
-        adjustShort: "PT50 exit only (set on load). Put wing caps loss at −₹61,649. Bullish entries only — spot above 20-day SMA.",
-        dte45Net: 168778, dte45FullNet: 140160, dte45Win: 82.6, dte45Trades: 46, dte45DD: 140120, dte45Worst: -67594,
-        pt: 50, exitDte: 0,
-        maxProfit: 45601, maxLoss: 61649, netCreditTarget: null,
-        legs: [
-          ["BUY","CE",-850,1],
-          ["SELL","PE",-850,1],
-          ["SELL","CE",150,2],
-          ["BUY","CE",1000,1],
-          ["BUY","PE",-1500,1]
-        ]
-      },
       {
         name: "PR Sundar Trade 2 Redesign (PT 50% + Exit 21 DTE)",
         group: "PR Sundar",
         pop: 48.7,
         risk: 'Unlimited',
-        note: "PR Sundar video Trade 2 redesigned at 45 DTE, report spec as written: synthetic long at −850, sell 2x CE +150, buy CE +1000 upside cap — NO put wing, so the downside is open through the naked short PE (unlimited risk; the −₹16,26,535 'max loss' in the stats window is not a cap). Bullish-only entries (entry spot above its 20-day SMA): 36/46 = 78.3% win, +₹2,00,232 after full costs, avg +₹4,353/trade, worst −₹61,245, max drawdown ₹1,78,036. Exit at 50% of entry premium or 21 DTE, whichever first. Entry debit ₹17,785; max profit ₹47,215; breakevens 25,024 / 26,476.",
+        note: "PR Sundar video Trade 2 redesigned at 45 DTE, report spec as written: synthetic long at −850, sell 2x CE +150, buy CE +1000 upside cap — NO put wing, so the downside is open through the naked short PE (unlimited risk; the −₹16,26,535 'max loss' in the stats window is not a cap). Bullish-only entries (entry spot above its 20-day SMA): 34/45 = 75.6% win, +₹2,22,001 after full costs on real NSE data, avg +₹4,933/trade, worst −₹69,190, max drawdown ₹1,39,701. Exit at 50% of entry premium or 21 DTE, whichever first. Entry debit ₹17,785; max profit ₹47,215; breakevens 25,024 / 26,476. Only just over the gate — one fewer win drops it under 75%.",
         adjustmentNote: "Tested management is PT50 or exit at 21 DTE, whichever first: loading this sets the Back-Dated Simulator Profit Target to 50%; the Day-by-Day Backtest exits this row at 21 DTE (wired per-template, not via the global Exit DTE select). In the Back-Dated Simulator the trade runs to the expiry you pick — take the 21-DTE exit yourself (PT50 still applies there). No stop-loss was tested. Unlimited downside: if spot falls hard the short PE loses without a cap — close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.",
         adjustShort: "PT50 set on load; exits 21 DTE in backtest. Unlimited downside — no put wing.",
-        dte45Net: 220492, dte45FullNet: 200232, dte45Win: 78.3, dte45Trades: 46, dte45DD: 178036, dte45Worst: -61245,
+        dte45Net: 240132, dte45FullNet: 222001, dte45Win: 75.6, dte45Trades: 45, dte45DD: 139701, dte45Worst: -69190,
         pt: 50, exitDte: 21,
         maxProfit: 47215, maxLoss: 0, netCreditTarget: null,
         legs: [
@@ -4672,43 +4598,31 @@
           ["BUY","CE",1000,1]
         ]
       },
-      {
-        name: "PR Sundar Trade 2 Redesign + Put Wing (PT 50% + Exit 21 DTE)",
-        group: "PR Sundar",
-        pop: 47.3,
-        risk: 'Defined',
-        note: "PR Sundar video Trade 2 redesigned at 45 DTE with the put wing: synthetic long at −850, sell 2x CE +150, buy CE +1000 upside cap, PLUS buy PE −1500 put wing — the wing is my addition; without it the structure is unlimited. Bullish-only entries (entry spot above its 20-day SMA): 36/46 = 78.3% win, +₹1,89,836 after full costs, avg +₹4,127/trade, worst −₹61,378, max drawdown ₹1,77,692. Exit at 50% of entry premium or 21 DTE, whichever first. Defined risk: max loss −₹61,649. Entry debit ₹19,399; max profit ₹45,601; breakevens 25,048 / 26,452.",
-        adjustmentNote: "Tested management is PT50 or exit at 21 DTE, whichever first: loading this sets the Back-Dated Simulator Profit Target to 50%; the Day-by-Day Backtest exits this row at 21 DTE (wired per-template, not via the global Exit DTE select). In the Back-Dated Simulator the trade runs to the expiry you pick — take the 21-DTE exit yourself (PT50 still applies there). No stop-loss was tested. The −1500 put wing caps the downside at −₹61,649; if spot falls under the lower breakeven (25,048) the trade is at its max loss — close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.",
-        adjustShort: "PT50 set on load; exits 21 DTE in backtest. Put wing caps loss at −₹61,649.",
-        dte45Net: 211989, dte45FullNet: 189836, dte45Win: 78.3, dte45Trades: 46, dte45DD: 177692, dte45Worst: -61378,
-        pt: 50, exitDte: 21,
-        maxProfit: 45601, maxLoss: 61649, netCreditTarget: null,
-        legs: [
-          ["BUY","CE",-850,1],
-          ["SELL","PE",-850,1],
-          ["SELL","CE",150,2],
-          ["BUY","CE",1000,1],
-          ["BUY","PE",-1500,1]
-        ]
-      },
       ];
       // Smooth Profile bucket: 2 keepers from the 2026-11-28 smooth-profile
       // round (analyze-smooth.js / validate-smooth.js, same 92 expiries,
-      // full costs). The inventory showed width alone does NOT raise profit
-      // (zone vs total correlation −0.44 — the widest structures lose
-      // money), so these two raise smoothness the other way: PT50
-      // management on the big-premium 1:4 ratio, and the ±750 mid-width
-      // strangle. Both carry an explicit exitDte: 0 (hold to expiry).
+      // full costs), re-validated on real NSE data the same evening. The
+      // inventory showed width alone does NOT raise profit (zone vs total
+      // correlation −0.44 — the widest structures lose money), so these
+      // two raise smoothness the other way: PT50 management on the
+      // big-premium 1:4 ratio, and a +1500 call wing capping its upside
+      // tail. The ±750 strangle that was the second keeper on interpolated
+      // data FAILS on real data (68.5% win) and was removed; S4 (ratio +
+      // wing, 82.6% / +₹8,21,854) took its place. On real data the PT50
+      // smoothing story is weaker: the two Nov 2026 expiries (−₹3,74,253
+      // and −₹3,52,362) dominate both rows, and the PT50 row's worst trade
+      // is unchanged from the hold version. Both carry an explicit
+      // exitDte: 0 (hold to expiry).
       const templatesSM = [
       {
         name: "Smooth Profile 1:4 Call Ratio Spread (PT 50%)",
         group: "Smooth Profile",
         pop: 84.3,
         risk: 'Unlimited',
-        note: "The Option School 1:4 Call Ratio Spread with PT50 management: buy 1 CE +300, sell 4x CE +800. The hold version is the Long Range bucket's top earner (89.1% win, +₹15,62,635) but with a ₹8,52,974 drawdown and a −₹3,53,540 worst trade. Exiting at 50% of the entry premium smooths it: 88/92 = 95.7% win — the highest win rate in the library — +₹11,44,682 after full costs, avg +₹12,442/trade, worst −₹1,38,709, max drawdown ₹3,43,905. Tested WITHOUT the channel's weekly OTM-call hedge. One-sided: no lower breakeven (below the long strike the trade keeps the ₹29,331 credit); the only breakeven is 26,717 on the upside, above which the loss is unlimited. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        note: "The Option School 1:4 Call Ratio Spread with PT50 management: buy 1 CE +300, sell 4x CE +800. The hold version is the Long Range bucket's top earner (84.8% win, +₹9,63,327 on real data) but with a ₹8,97,534 drawdown and a −₹3,74,253 worst trade. Exiting at 50% of the entry premium smooths it: 86/92 = 93.5% win, +₹2,36,244 after full costs, avg +₹2,568/trade, worst −₹3,74,253, max drawdown ₹7,26,616. The smoothing is weaker than the interpolated-data version claimed (95.7% / +₹11,44,682): the two Nov 2026 expiries (−₹3,74,253 and −₹3,52,362) hit this row too, and the worst trade is unchanged from the hold version. Tested WITHOUT the channel's weekly OTM-call hedge. One-sided: no lower breakeven (below the long strike the trade keeps the ₹29,331 credit); the only breakeven is 26,717 on the upside, above which the loss is unlimited. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
         adjustmentNote: "Tested management is the PT50 exit only: loading this sets the Back-Dated Simulator Profit Target to 50% — exit when gross profit reaches 50% of the entry premium. No stop-loss was tested. Unlimited upside risk: if spot runs above the 26,717 breakeven the four short calls lose without a cap — close it rather than adjust or roll; never let a tested short call run unhedged. The channel's weekly hedge was NOT tested here.",
         adjustShort: "PT50 exit only (set on load). Unlimited upside — close above 26,717, never roll.",
-        dte45Net: 1181045, dte45FullNet: 1144682, dte45Win: 95.7, dte45Trades: 92, dte45DD: 343905, dte45Worst: -138709,
+        dte45Net: 271642, dte45FullNet: 236244, dte45Win: 93.5, dte45Trades: 92, dte45DD: 726616, dte45Worst: -374253,
         pt: 50, exitDte: 0,
         maxProfit: 61831, maxLoss: 0, netCreditTarget: 29331,
         legs: [
@@ -4717,19 +4631,20 @@
         ]
       },
       {
-        name: "Smooth Profile Short Strangle ±750",
+        name: "Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)",
         group: "Smooth Profile",
-        pop: 67.7,
+        pop: 83.8,
         risk: 'Unlimited',
-        note: "Mid-width short strangle: sell PE −750 and CE +750. The ±500 strangle earns more (+₹6,76,666) but only wins 70.7%; the ±1000 strangle wins 79.3% but earns less (+₹4,75,683). The ±750 sits between them and is the only strangle that clears the 75% gate while beating the wide one on total: 69/92 = 75.0% win — exactly on the gate, so treat it as borderline — +₹6,00,266 after full costs, avg +₹6,525/trade, worst −₹1,27,541, max drawdown ₹4,01,738. Profit zone 24,511–26,689, wider than the ±500 strangle's 1,964-pt zone. Entry credit ₹22,016; max profit ₹22,016. Hold to expiry, no profit target tested.",
-        adjustmentNote: "Tested management is hold to expiry — no profit target, no 21-DTE exit. PT50 and PT50+21DTE were both tested on the ±500 and ±1000 strangles and cut total profit by half or more, so they are not the management for this row. Unlimited risk both sides: close or roll at 21 DTE if a short strike is threatened; inside 14 DTE, close rather than adjust. Hard stop: close the whole trade if the loss reaches 2× the credit collected.",
-        adjustShort: "Hold to expiry (no PT tested). Borderline 75.0% — one more losing expiry drops it under the gate.",
-        dte45Net: 608008, dte45FullNet: 600266, dte45Win: 75.0, dte45Trades: 92, dte45DD: 401738, dte45Worst: -127541,
+        note: "The 1:4 Call Ratio Spread with a BUY CE +1500 wing: buy 1 CE +300, sell 4x CE +800, buy 1 CE +1500. The wing caps the upside tail the plain ratio suffers — worst trade −₹2,80,922 vs −₹3,74,253 for the PT50 row — while keeping 76/92 = 82.6% win and +₹8,21,854 after full costs on real NSE data, the highest total in this bucket, avg +₹8,933/trade, max drawdown ₹6,94,798. Still Unlimited: one wing cannot cap four shorts. Entry credit ₹24,612; max profit ₹57,112; the only breakeven is 26,693 on the upside. Hold to expiry, no profit target tested.",
+        adjustmentNote: "Tested management is hold to expiry — no profit target, no 21-DTE exit. The wing softens the tail but does not cap it: above the 26,693 breakeven the four shorts still outrun the one wing — close it rather than adjust or roll, and never let a tested short call run unhedged. The channel's weekly hedge was NOT tested here.",
+        adjustShort: "Hold to expiry (no PT tested). Wing softens the tail — worst −₹2,80,922 vs −₹3,74,253 unwinged.",
+        dte45Net: 843810, dte45FullNet: 821854, dte45Win: 82.6, dte45Trades: 92, dte45DD: 694798, dte45Worst: -280922,
         pt: 0, exitDte: 0,
-        maxProfit: 22016, maxLoss: 0, netCreditTarget: 22016,
+        maxProfit: 57112, maxLoss: 0, netCreditTarget: 24612,
         legs: [
-          ["SELL","PE",-750,1],
-          ["SELL","CE",750,1]
+          ["BUY","CE",300,1],
+          ["SELL","CE",800,4],
+          ["BUY","CE",1500,1]
         ]
       },
       ];
@@ -6555,8 +6470,11 @@
         let list = templates.filter((t) => templateMatchesDir(t, state.activeFilter) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
         list.sort(sortFn);
         // 45-DTE bucket: its own section at the top of the list, same sort.
-        // All five are non-directional, so the bucket shows under All /
-        // Non-Directional and hides under Bullish / Bearish filters.
+        // Both survivors are non-directional, so the bucket shows under All /
+        // Non-Directional and hides under Bullish / Bearish filters. (Three
+        // rows were removed 2026-11-28 on real-data re-validation: the Iron
+        // Condor, Iron Butterfly and Jade Lizard all lose money on real
+        // NSE data.)
         const showBucket = state.activeFilter === 'All' || state.activeFilter === 'Non-Directional';
         const bucket = showBucket ? templates45.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
         bucket.sort(sortFn);
@@ -6565,25 +6483,26 @@
         const bucket75 = showBucket ? templates75.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
         bucket75.sort(sortFn);
         // Profit Breakout bucket: same section rules. Only 2 of 6 tested
-        // structures pass (0.20 hedge 78.3% / +₹2,74,287; Ratio Call 83.7%
-        // / +₹5,35,857 after full costs). Excluded: Ratio Put side, Iron
-        // Condor 0.20Δ/±1000, and any ±1000-capped 0.20 trade.
+        // structures pass (0.20 hedge 77.2% / +₹4,67,387; Ratio Call 80.4%
+        // / +₹4,07,450 after full costs on real NSE data). Excluded: Ratio
+        // Put side, Iron Condor 0.20Δ/±1000, and any ±1000-capped 0.20 trade.
         const bucketPB = showBucket ? templatesPB.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
         bucketPB.sort(sortFn);
-        // PR Sundar bucket: 3 keepers (Defined PT50 + two PT50+21DTE
-        // rows, all bullish-only). The 21-DTE exit is wired
+        // PR Sundar bucket: 1 keeper (the report-spec PT50+21DTE row,
+        // bullish-only, 34/45 = 75.6% win). The 21-DTE exit is wired
         // per-template (exitDte field; runBacktest honours strat.exitDte
         // — the global #btExitDte select is deliberately NOT changed on
-        // load, so a 21 never leaks into other rows; the keeper carries
-        // an explicit exitDte: 0).
+        // load, so a 21 never leaks into other rows).
         const bucketPR = showBucket ? templatesPR.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
         bucketPR.sort(sortFn);
         // Smooth Profile bucket: 2 keepers from the smooth-profile round
-        // (28 Nov 2026). 1:4 Call Ratio + PT50: 95.7% win, +₹11,44,682,
-        // DD cut 60% vs the hold version. Short Strangle ±750: exactly
-        // 75.0% win (borderline), +₹6,00,266 — the mid-width sweet spot
-        // between the ±500 and ±1000 strangles. Both hold to expiry
-        // (explicit exitDte: 0); only the ratio row carries a PT.
+        // (28 Nov 2026), re-validated on real NSE data the same evening.
+        // 1:4 Call Ratio + PT50: 93.5% win, +₹2,36,244 — the smoothing
+        // story is weaker than the interpolated-data version claimed
+        // (95.7% / +₹11,44,682): the two Nov 2026 expiries dominate.
+        // 1:4 Call Ratio + CE Wing (+1500): 82.6% win, +₹8,21,854, the
+        // bucket's top earner on real data. Both hold to expiry
+        // (explicit exitDte: 0); only the PT50 row carries a PT.
         const bucketSM = showBucket ? templatesSM.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
         bucketSM.sort(sortFn);
         $('#strategyListCount').textContent = list.length;
@@ -6613,16 +6532,17 @@
           ${bucket.map((t) => rowHtml(t, true)).join('')}` : '';
         // Long Range · 75%+ Win bucket: channel strategies (The Option School
         // + Equity Income) re-validated at 45 DTE on the same 92 expiries.
-        // Gate: win rate >= 75% AND profitable after full costs. Two more
+        // Gate: win rate >= 75% AND profitable after full costs. Three more
         // hit the win rate but lose money and are NOT here (Put Shield 75.0%,
-        // −₹50,843; TOS Put Ratio 76.1%, −₹75,952).
+        // −₹1,18,645; TOS Put Ratio 77.2%, −₹3,64,235; Wide Strangle ±1000
+        // PT50 88.0%, −₹56,243).
         const bucket75Html = bucket75.length ? `<div class="strat-group-head"><span>Long Range · 75%+ Win</span><span class="strat-group-count">${bucket75.length}</span></div>
           <div class="bucket-note">Long-range structures from the two YouTube channels studied · 45 days to expiry · verified on 92 weekly expiries (after-tax totals) · only win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry credit (applies in the Back-Dated Simulator; Day-by-Day holds to exit DTE)</div>
-          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Long Range trade</summary><div style="margin-top:4px;">PT 50% rows: exit when gross profit reaches 50% of the entry credit — that management is what the win rate was validated with. Held rows: hold to expiry, close or roll at 21 DTE. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected. The 1:4 Call Ratio Spread is unlimited risk with a −₹3,53,540 worst trade — it was tested WITHOUT the channel's weekly OTM-call hedge, so the hedged version will differ; never let a tested short call run unhedged.</div></details>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Long Range trade</summary><div style="margin-top:4px;">PT 50% rows: exit when gross profit reaches 50% of the entry credit — that management is what the win rate was validated with. Held rows: hold to expiry, close or roll at 21 DTE. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected. The 1:4 Call Ratio Spread is unlimited risk with a −₹3,74,253 worst trade — it was tested WITHOUT the channel's weekly OTM-call hedge, so the hedged version will differ; never let a tested short call run unhedged.</div></details>
           ${bucket75.map((t) => rowHtml(t, true)).join('')}` : '';
         // Profit Breakout bucket: @Profitbreakout delta structures, validated
         // at 45 DTE on the same 92 expiries. Legs are median 45-DTE
-        // delta-equivalent offsets (the true 0.20/0.10 strikes need ±1,550
+        // delta-equivalent offsets (the true 0.20/0.10 strikes need ±1,450
         // on the call side — this bucket does NOT fit ±1,000). Tested
         // UNADJUSTED, hold to expiry: the channel's delta-triggered
         // re-entries are NOT in these numbers.
@@ -6632,20 +6552,22 @@
           ${bucketPB.map((t) => rowHtml(t, true)).join('')}` : '';
         // PR Sundar bucket: video Trade 2 redesign, bullish-only entries.
         const bucketPRHtml = bucketPR.length ? `<div class="strat-group-head"><span>PR Sundar · 45-DTE</span><span class="strat-group-count">${bucketPR.length}</span></div>
-          <div class="bucket-note">PR Sundar "Some OPTIONS Strategies" Trade 2, redesigned at 45 DTE · bullish-only entries (entry spot above its 20-day SMA) · 46 qualifying trades of 92 (4 skipped for &lt;20 observations, 42 non-bullish not entered) · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · two rows also exit at 21 DTE (set on load, wired per-template) · one row is unlimited risk (report spec, no put wing)</div>
-          <details class="bucket-adjust"><summary>⚙ Adjusting a losing PR Sundar trade</summary><div style="margin-top:4px;">PT50 rows: exit when gross profit reaches 50% of the entry premium. The two "Exit 21 DTE" rows also exit at 21 DTE — loading one sets the simulator Profit Target to 50%, and the Day-by-Day Backtest exits that row at 21 DTE (wired per-template, so other rows keep their own exits — the global Exit DTE select is never changed on load); in the Back-Dated Simulator the trade runs to the expiry you pick, so take the 21-DTE exit yourself there. No stop-loss was tested on any row. The −1500 put wing caps the downside at −₹61,649 on the two winged rows; the report-spec row has NO put wing and its downside is unlimited — if spot falls under its lower breakeven (25,024) close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.</div></details>
+          <div class="bucket-note">PR Sundar "Some OPTIONS Strategies" Trade 2, redesigned at 45 DTE · bullish-only entries (entry spot above its 20-day SMA) · 45 qualifying trades of 92 (3 skipped for &lt;20 observations, 44 non-bullish not entered) · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · the row also exits at 21 DTE (set on load, wired per-template) · the row is unlimited risk (report spec, no put wing)</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing PR Sundar trade</summary><div style="margin-top:4px;">PT50 rows: exit when gross profit reaches 50% of the entry premium. The "Exit 21 DTE" row also exits at 21 DTE — loading it sets the simulator Profit Target to 50%, and the Day-by-Day Backtest exits that row at 21 DTE (wired per-template, so other rows keep their own exits — the global Exit DTE select is never changed on load); in the Back-Dated Simulator the trade runs to the expiry you pick, so take the 21-DTE exit yourself there. No stop-loss was tested on any row. The report-spec row has NO put wing and its downside is unlimited — if spot falls under its lower breakeven (25,024) close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.</div></details>
           ${bucketPR.map((t) => rowHtml(t, true)).join('')}` : '';
         // Smooth Profile bucket: smoother equity curves, not wider wings.
         // Width alone does not raise profit (zone vs total correlation
         // −0.44 across all 32 rows — the widest structures lose money),
-        // so these two earn their place by management and mid-width: the
-        // 1:4 ratio with a PT50 exit, and the ±750 strangle between the
-        // ±500 and ±1000. Rejected in the same round: 21-DTE exits on
-        // ratios and strangles (crush total), PT50 on the small-premium
-        // PB Ratio Call (−69%), and double-layering (exact sum of parts).
+        // so these two earn their place by management and a wing: the
+        // 1:4 ratio with a PT50 exit, and the 1:4 ratio with a +1500 call
+        // wing capping its upside tail. Rejected in the same round: 21-DTE
+        // exits on ratios and strangles (crush total), PT50 on the
+        // small-premium PB Ratio Call (−69%), and double-layering (exact
+        // sum of parts). The ±750 strangle passed on interpolated data
+        // (75.0%) but fails on real data (68.5%) and was removed.
         const bucketSMHtml = bucketSM.length ? `<div class="strat-group-head"><span>Smooth Profile · 45-DTE</span><span class="strat-group-count">${bucketSM.length}</span></div>
-          <div class="bucket-note">Smoother payoff and equity curves at 45 DTE · verified on 92 weekly expiries (after-tax totals) · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · the ±750 strangle clears the gate at exactly 75.0% — borderline</div>
-          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Smooth Profile trade</summary><div style="margin-top:4px;">Ratio row: exit at PT50 (50% of the entry premium) — that management is what the 95.7% win rate was validated with. No stop-loss was tested; above the 26,717 breakeven close it rather than adjust or roll, and never let a short call run unhedged. Strangle row: hold to expiry as tested (PT50 and 21-DTE exits both cut its profit by half or more); close or roll at 21 DTE if a short strike is threatened, and inside 14 DTE close rather than adjust. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected.</div></details>
+          <div class="bucket-note">Smoother payoff and equity curves at 45 DTE · verified on 92 weekly expiries (after-tax totals) · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · the wing row caps the ratio's upside tail — worst −₹2,80,922 vs −₹3,74,253 unwinged</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Smooth Profile trade</summary><div style="margin-top:4px;">PT50 row: exit at PT50 (50% of the entry premium) — that management is what the 93.5% win rate was validated with. No stop-loss was tested; above the 26,717 breakeven close it rather than adjust or roll, and never let a short call run unhedged. Wing row: hold to expiry as tested (no PT, no 21-DTE exit); the wing softens the tail but does not cap it — above the 26,693 breakeven close it rather than adjust or roll. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected.</div></details>
           ${bucketSM.map((t) => rowHtml(t, true)).join('')}` : '';
         const allHead = (bucket.length || bucket75.length || bucketPB.length || bucketPR.length || bucketSM.length) ? `<div class="strat-group-head"><span>All strategies</span><span class="strat-group-count">${list.length}</span></div>` : '';
         $('#strategyListItems').innerHTML = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
@@ -8976,7 +8898,7 @@ function finishBacktest() {
           const costs = btPayoffDaywiseCosts(trade.legs, entryPrems, curPrems, brokerage, slippage, lotSize);
           const net = gross - costs;
           const src = obs.iso === iso ? (obs.source === 'interpolated' ? 'Interp.' : 'Observed')
-            : (series[0].iso > iso ? 'Backfilled' : series[series.length - 1].iso < iso ? 'Carried' : 'Interp.');
+            : (series[0].iso > iso ? 'Backfilled' : 'Carried'); // holiday: previous trading day's close, never interpolated
           peak = Math.max(peak, net);
           maxDD = Math.max(maxDD, peak - net);
           rows.push({ day: i + 1, iso, spot, iv, dailyNet: prevNet === null ? net : net - prevNet, cumNet: net, gross, costs, src, isExit });
@@ -9035,6 +8957,8 @@ function finishBacktest() {
         const best = rows.reduce((m, r) => r.dailyNet > m.dailyNet ? r : m, rows[0]);
         const worst = rows.reduce((m, r) => r.dailyNet < m.dailyNet ? r : m, rows[0]);
         const nObs = rows.filter(r => r.src === 'Observed').length;
+        const nCarried = rows.filter(r => r.src === 'Carried').length;
+        const nInterp = rows.filter(r => r.src === 'Interp.').length;
         const st = $('#btPayoffDaywiseStats');
         if (st) {
           st.innerHTML = [
@@ -9046,7 +8970,7 @@ function finishBacktest() {
             ['Max drawdown', formatMoney(-maxDD)],
             ['Best day', `${best.iso} ${formatMoney(best.dailyNet)}`],
             ['Worst day', `${worst.iso} ${formatMoney(worst.dailyNet)}`],
-            ['Data', `${nObs} observed · ${rows.length - nObs} interpolated`]
+            ['Data', `${nObs} observed · ${nCarried} carried (holidays) · ${nInterp} interpolated`]
           ].map(kv => `<span><span class="muted">${kv[0]}:</span> <strong>${kv[1]}</strong></span>`).join('');
         }
       }

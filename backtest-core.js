@@ -145,16 +145,19 @@
     }
     const prev = series[low - 1];
     const next = series[low];
-    if (!prev) return next;
-    if (!next || prev.iso === target) return prev;
-    const tPrev = Date.parse(prev.iso);
-    const tNext = Date.parse(next.iso);
-    const tTarget = Date.parse(target);
-    if (tNext === tPrev) return prev;
-    const alpha = Math.max(0, Math.min(1, (tTarget - tPrev) / (tNext - tPrev)));
-    const spot = prev.spot + (next.spot - prev.spot) * alpha;
-    const iv = prev.iv + ((next.iv || prev.iv) - prev.iv) * alpha;
-    return { iso: target, spot: Math.round(spot * 100) / 100, iv: Math.round(iv * 10000) / 10000, hasIv: true, source: 'interpolated' };
+    // Exact match: the real observation for that date.
+    if (prev && prev.iso === target) return prev;
+    // Before the series: flat backfill from the first observation (labelled
+    // 'backfilled' by callers — a single real value, not a guess).
+    if (!prev) return next || null;
+    // After the series: flat carry-forward of the last observation.
+    if (!next) return prev;
+    // Inside the series with no observation for this date (a market holiday):
+    // NO interpolation. Return null so callers fall back to spotOnOrBefore —
+    // the previous trading day's close, labelled 'carried-forward'. A
+    // straight line between two closes invents a price path that never
+    // existed; a holiday's mark is the last real close.
+    return null;
   }
 
   function historicalTrade(series, expiry, entryDte, exitDte) {
@@ -286,14 +289,15 @@
           if (histObs.hasIv && histObs.iv > 0) dayVol = histObs.iv;
           isHistorical = true;
           // Be explicit about provenance. spotAtDate returns the stored
-          // observation on an exact match (its .source is 'observed' or
-          // 'interpolated' from the CSV, or absent for a directly supplied
-          // series, which counts as an observation) and a synthetic object
-          // tagged source:'interpolated' when it has to interpolate.
+          // observation on an exact match (its .source is 'observed' from
+          // the CSV, or absent for a directly supplied series, which counts
+          // as an observation). A date inside the series with no row is a
+          // market holiday: the mark carries the previous close forward
+          // ('carried-forward'), never a straight-line interpolation.
           spotSource = histObs.iso === iso
             ? (histObs.source === 'interpolated' ? 'interpolated' : 'observed')
             : series[0].iso > iso ? 'backfilled'
-            : series[series.length - 1].iso < iso ? 'carried-forward' : 'interpolated';
+            : series[series.length - 1].iso < iso ? 'carried-forward' : 'carried-forward';
         } else if (i) {
           const dt = (Date.parse(iso) - Date.parse(dates[i - 1])) / DAY / 365;
           spot *= Math.exp((drift - vol ** 2 / 2) * dt + vol * Math.sqrt(dt) * randSample());

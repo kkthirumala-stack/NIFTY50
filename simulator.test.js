@@ -68,10 +68,10 @@ test('Monte Carlo draws genuinely different paths, even when a historical series
   assert.ok(mc.best - mc.worst > 1000, `paths must differ (range ${mc.best - mc.worst})`);
 });
 
-test('interpolated / carried-forward marks are labelled, not passed off as observed history', () => {
+test('carried-forward marks are labelled, not passed off as observed history', () => {
   const series = [{ iso: '2026-03-03', spot: 24000, iv: 0.16, hasIv: true }, { iso: '2026-03-10', spot: 24100, iv: 0.16, hasIv: true }];
   const r = B.scenario(base({ legs: STRADDLE, series }));
-  assert.equal(r.rows[0].spotSource, 'observed'); assert.equal(r.rows[2].spotSource, 'interpolated'); assert.equal(r.rows.at(-1).spotSource, 'observed');
+  assert.equal(r.rows[0].spotSource, 'observed'); assert.equal(r.rows[2].spotSource, 'carried-forward'); assert.equal(r.rows.at(-1).spotSource, 'observed');
   const late = B.scenario(base({ legs: STRADDLE, series: [series[0]] }));
   assert.equal(late.rows.at(-1).spotSource, 'carried-forward');
 });
