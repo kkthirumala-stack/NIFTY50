@@ -4611,6 +4611,42 @@
         ]
       },
       ];
+      // PR Sundar video Trade 2 redesign (2026-11-28, "Some OPTIONS Strategies").
+      // Only ONE of the 6 tested variants is built here: the DEFINED PT50
+      // keeper (bullish-only entries, entry spot > 20-day SMA): 38/46 =
+      // 82.6% win, +₹1,40,160 after full costs on 46 qualifying trades.
+      // Two more variants PASS the gate but need a 21-DTE exit the builder
+      // cannot express per-template (report-spec PT50+21DTE 78.3% /
+      // +₹2,00,232; defined PT50+21DTE 78.3% / +₹1,89,836) — they are NOT
+      // built, because loading them would silently run hold-to-expiry PT50
+      // instead of their stated figures. The report-spec version without
+      // the put wing is UNLIMITED (worst trade −₹1,60,814) and is NOT here.
+      // PT50 = exit at 50% of |entry premium| in the Back-Dated Simulator
+      // (scenario convention), NOT 50% of max profit. Day-by-Day holds to
+      // exit DTE and does NOT use PT. The 46-trade sample is half the usual
+      // 92 — the bucket note states it. Entry is a DEBIT (₹19,399), so
+      // netCreditTarget is null (debit precedent, same as the null rows).
+      const templatesPR = [
+      {
+        name: "PR Sundar Trade 2 Redesign + Put Wing (PT 50%)",
+        group: "PR Sundar",
+        pop: 47.3,
+        risk: 'Defined',
+        note: "PR Sundar video Trade 2 (synthetic long + 2x short calls) redesigned at 45 DTE: synthetic long at −850, sell 2x CE +150, buy CE +1000 upside cap, PLUS buy PE −1500 put wing — the wing is my addition; without it the structure is unlimited and NOT in this bucket. Bullish-only entries (entry spot above its 20-day SMA — the video gives no entry trigger, this filter is the test's own rule): 38/46 = 82.6% win, +₹1,40,160 after full costs, avg +₹3,047/trade, worst −₹67,594, max drawdown ₹1,40,120. Theoretical POP is only 47.3% — the 82.6% is the realised win rate on bullish-only entries with PT50 management, not a POP. Defined risk: max loss −₹61,649. Entry debit ₹19,399; max profit ₹45,601; breakevens 25,048 / 26,452.",
+        adjustmentNote: "Tested management is the PT50 exit only: loading this sets the Back-Dated Simulator Profit Target to 50% — exit when gross profit reaches 50% of the entry premium. No stop-loss was tested. The −1500 put wing caps the downside at −₹61,649; if spot falls under the lower breakeven (25,048) the trade is at its max loss — close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.",
+        adjustShort: "PT50 exit only (set on load). Put wing caps loss at −₹61,649. Bullish entries only — spot above 20-day SMA.",
+        dte45Net: 168778, dte45FullNet: 140160, dte45Win: 82.6, dte45Trades: 46, dte45DD: 140120, dte45Worst: -67594,
+        pt: 50,
+        maxProfit: 45601, maxLoss: 61649, netCreditTarget: null,
+        legs: [
+          ["BUY","CE",-850,1],
+          ["SELL","PE",-850,1],
+          ["SELL","CE",150,2],
+          ["BUY","CE",1000,1],
+          ["BUY","PE",-1500,1]
+        ]
+      },
+      ];
       const number = (value) => {
         const n = Number(value);
         return Number.isFinite(n) ? n : 0;
@@ -4904,7 +4940,7 @@
       }
 
       function loadTemplate(name) {
-        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined);
+        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined);
         if (!tpl) return;
         const anchor = getStrategyAnchor();
         const strikes = getStrikes();
@@ -6437,6 +6473,11 @@
         // Condor 0.20Δ/±1000, and any ±1000-capped 0.20 trade.
         const bucketPB = showBucket ? templatesPB.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
         bucketPB.sort(sortFn);
+        // PR Sundar bucket: 1 keeper (Defined PT50, bullish-only). Two more
+        // variants pass the gate but need a 21-DTE exit the builder cannot
+        // express per-template, so they are deliberately NOT built here.
+        const bucketPR = showBucket ? templatesPR.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
+        bucketPR.sort(sortFn);
         $('#strategyListCount').textContent = list.length;
         const active = state.activeTemplateName || '';
         const esc = (s) => String(s).replace(/'/g, "\\'");
@@ -6481,8 +6522,13 @@
           <div class="bucket-note">Delta-defined structures from @Profitbreakout · 45 days to expiry · verified on 92 weekly expiries (after-tax totals) · win rate ≥75% AND profitable after full costs · legs are median 45-DTE delta-equivalent offsets · validated hold-to-expiry, delta re-entries NOT tested</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Profit Breakout trade</summary><div style="margin-top:4px;">0.20 hedge: exit a short when its delta collapses to 0.08–0.15, re-enter at 0.20–0.30; book the long hedge when its combined delta reaches 0.80, re-enter at ~0.25 per lot. Ratio Call: combined short |delta| below 0.20 → exit all and re-enter (buy 0.40, sell 2× 0.30, hedge 0.08); combined short delta 1.20 → exit all and reverse direction. These adjustment rules were NOT backtested. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected; close or roll at 21 DTE, and inside 14 DTE close rather than adjust.</div></details>
           ${bucketPB.map((t) => rowHtml(t, true)).join('')}` : '';
-        const allHead = (bucket.length || bucket75.length || bucketPB.length) ? `<div class="strat-group-head"><span>All strategies</span><span class="strat-group-count">${list.length}</span></div>` : '';
-        $('#strategyListItems').innerHTML = bucketHtml + bucket75Html + bucketPBHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
+        // PR Sundar bucket: video Trade 2 redesign, bullish-only entries.
+        const bucketPRHtml = bucketPR.length ? `<div class="strat-group-head"><span>PR Sundar · 45-DTE</span><span class="strat-group-count">${bucketPR.length}</span></div>
+          <div class="bucket-note">PR Sundar "Some OPTIONS Strategies" Trade 2, redesigned at 45 DTE · bullish-only entries (entry spot above its 20-day SMA) · 46 qualifying trades of 92 (4 skipped for &lt;20 observations, 42 non-bullish not entered) · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · defined risk only — the report-spec version without the put wing is unlimited and NOT here</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing PR Sundar trade</summary><div style="margin-top:4px;">Tested management is the PT50 exit only — loading a row sets the simulator Profit Target to 50%. No stop-loss was tested. The −1500 put wing caps the downside at −₹61,649; if spot falls under the lower breakeven (25,048) the trade is at its max loss — close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught. Two more variants passed the gate (78.3% each) but need a 21-DTE exit the builder cannot express per-template, so they are not built as rows.</div></details>
+          ${bucketPR.map((t) => rowHtml(t, true)).join('')}` : '';
+        const allHead = (bucket.length || bucket75.length || bucketPB.length || bucketPR.length) ? `<div class="strat-group-head"><span>All strategies</span><span class="strat-group-count">${list.length}</span></div>` : '';
+        $('#strategyListItems').innerHTML = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
       }
 
       // Opstra-style mini payoff diagram for a template card, derived from
@@ -10180,7 +10226,7 @@ function finishBacktest() {
       // strategies (not just the original curated subset).
       function getExtraTemplateStrategies(existing) {
         const have = new Set((existing || []).map((s) => s.name));
-        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [])
+        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [], typeof templatesPR !== 'undefined' ? templatesPR : [])
           .filter((t) => Array.isArray(t.legs) && t.legs.length && !have.has(t.name))
           .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group }));
       }
