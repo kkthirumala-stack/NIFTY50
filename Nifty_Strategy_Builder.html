@@ -1272,6 +1272,7 @@
                   <th>Qty (lots)</th>
                   <th>Type</th>
                   <th class="num">Strike</th>
+                  <th>Expiry</th>
                   <th class="num">Entry</th>
                   <th class="num">LTP</th>
                   <th class="num">P&L</th>
@@ -1334,6 +1335,7 @@
                   <span><span class="swatch" style="background:rgba(207,55,70,0.55)"></span> Call OI</span>
                   <span><span class="swatch" style="background:rgba(21,130,76,0.55)"></span> Put OI</span>
                 </div>
+                <div id="mixedExpiryNote" class="muted" style="font-size:11px; margin-top:6px;" hidden></div>
               </div>
 
               <aside class="analysis-card" id="metricStrip" aria-label="Strategy analysis">
@@ -3742,6 +3744,7 @@
         termStructure: null,
         dataSourceState: 'loading',
         expiry: '',
+        expiries: [],
         strike: null,
         legs: [],
         activeFilter: 'All',
@@ -4440,7 +4443,7 @@
         group: "Long Range 75%+",
         pop: 84.3,
         risk: 'Unlimited',
-        note: "The Option School's 1:4 Call Ratio Spread (buy 1 CE +300, sell 4 CE +800), validated at 45 DTE on 92 weekly expiries: 84.8% win, +₹9,63,327 after full costs on real NSE data — still the highest total in this bucket. Unlimited risk: worst single trade −₹3,74,253, max drawdown ₹8,97,534. Tested WITHOUT the channel's weekly OTM-call hedge (multi-expiry, not testable here) — the hedged version's numbers will differ.",
+        note: "The Option School's 1:4 Call Ratio Spread (buy 1 CE +300, sell 4 CE +800), validated at 45 DTE on 92 weekly expiries: 84.8% win, +₹9,63,327 after full costs on real NSE data — still the highest total in this bucket. Unlimited risk: worst single trade −₹3,74,253, max drawdown ₹8,97,534. Tested WITHOUT the channel's weekly OTM-call hedge (multi-expiry) — you can now add it by hand: add a BUY CE leg and pick the weekly expiry in its Expiry column. The hedged version's numbers will differ and are not validated here.",
         adjustmentNote: "Unlimited upside risk past the short calls: if NIFTY rallies toward the +800 shorts, close the trade or buy the weekly OTM-call hedge the channel teaches — do not wait for expiry. The channel's hedge is multi-expiry and cannot be priced in this builder. Hard stop: close if the loss reaches 2× the credit collected.",
         adjustShort: "⚠ Worst trade −₹3,74,253 · tested WITHOUT the weekly hedge — the hedged version will differ.",
         dte45Net: 983802, dte45FullNet: 963327, dte45Win: 84.8, dte45Trades: 92, dte45DD: 897534, dte45Worst: -374253,
@@ -4715,7 +4718,7 @@
 
       const unrealizedProfit = (leg) => {
         if (!hasEntryPrice(leg)) return null;
-        const currentLtp = quoteFor(leg);
+        const { price: currentLtp } = ltpFor(leg);
         if (currentLtp === null) return null;
         const diff = currentLtp - Number(leg.entryPrice);
         return (leg.action === 'BUY' ? diff : -diff) * units(leg);
@@ -4795,6 +4798,85 @@
         return days / 365.25;
       }
 
+      // Same as timeToExpiryYears, but for a given expiry string instead of
+      // the global one. Used for per-leg pricing (see legExpiry below).
+      function timeToExpiryYearsFor(expiryStr, targetDteOffset = 0) {
+        const expiry = safeExpiryDate(expiryStr);
+        if (!expiry) return Math.max(0, 7 - targetDteOffset) / 365.25;
+        const ms = expiry.getTime() - Date.now();
+        const days = Math.max(0, ms / (1000 * 60 * 60 * 24) - targetDteOffset);
+        return days / 365.25;
+      }
+
+      // ── Per-leg expiry ──────────────────────────────────────────────
+      // Each leg carries leg.expiry: null means "follow the strategy's main
+      // expiry" (state.expiry); any other value is an expiry string exactly
+      // as it appears in #expirySelect (e.g. "01-Dec-2026"). That is what
+      // lets one strategy mix expiries — a calendar or diagonal spread.
+      // Live quotes only ever load for the main expiry, so a leg on another
+      // expiry is priced with Black-Scholes from the term-structure ATM IV
+      // (or the main expiry's ATM IV when no term structure is live).
+      const legExpiry = (leg) => leg.expiry || state.expiry || '';
+      const expiryDte = (expiryStr) => {
+        const d = safeExpiryDate(expiryStr);
+        return d ? Math.max(0, (d.getTime() - Date.now()) / 86400000) : null;
+      };
+      // The latest expiry among the legs (the date the expiry-payoff curve
+      // is drawn at). Single-expiry strategies: identical to state.expiry.
+      function effectiveExpiry() {
+        let latest = state.expiry || '';
+        let latestMs = latest ? (safeExpiryDate(latest)?.getTime() || 0) : 0;
+        for (const leg of state.legs || []) {
+          const e = legExpiry(leg);
+          const ms = e ? (safeExpiryDate(e)?.getTime() || 0) : 0;
+          if (ms > latestMs) { latestMs = ms; latest = e; }
+        }
+        return latest;
+      }
+      function hasMixedExpiries() {
+        const set = new Set((state.legs || []).map((leg) => legExpiry(leg)).filter(Boolean));
+        return set.size > 1;
+      }
+      // ATM IV for a leg on its own expiry: the live term structure when
+      // available (termAtmIv returns IV in percent), else the main expiry's
+      // ATM IV. Returns a decimal.
+      function legIvFor(leg, years) {
+        const dte = Math.round(Math.max(0, years) * 365.25);
+        const term = typeof termAtmIv === 'function' ? termAtmIv(dte) : null;
+        if (Number.isFinite(term) && term > 0) return term / 100;
+        return atmIvDecimal();
+      }
+      // Black-Scholes price of a leg at the current spot, at its own expiry.
+      function modeledLtpFor(leg) {
+        const spot = getSpot();
+        const strike = number(leg.strike);
+        const years = timeToExpiryYearsFor(legExpiry(leg));
+        if (!(spot > 0) || !(strike > 0) || !(years > 0)) return null;
+        const iv = legExpiry(leg) === state.expiry
+          ? impliedVolatilityFor(leg, years)
+          : legIvFor(leg, years);
+        return optionModelPrice(leg.type, spot, strike, years, iv);
+      }
+      // LTP for a leg: the live quote when the leg sits on the main expiry,
+      // otherwise the modelled price. Returns { price, modeled }.
+      function ltpFor(leg) {
+        if (legExpiry(leg) === state.expiry) {
+          const q = quoteFor(leg);
+          if (q !== null) return { price: q, modeled: false };
+        }
+        const m = modeledLtpFor(leg);
+        return m !== null ? { price: m, modeled: true } : { price: null, modeled: false };
+      }
+      // (Re-)price a leg's entry for its own expiry: live quote on the main
+      // expiry, Black-Scholes otherwise. Returns the price or null.
+      function repriceLegForExpiry(leg) {
+        if (legExpiry(leg) === state.expiry) {
+          const q = quoteFor(leg);
+          if (q !== null) return q;
+        }
+        return modeledLtpFor(leg);
+      }
+
       // Pure payoff/pricing math lives in payoff-math.js (unit-tested in
       // payoff-math.test.js). It is exposed as globalThis.PayoffMath by that file,
       // which is loaded before this script.
@@ -4823,6 +4905,10 @@
 
       function impliedVolatilityFor(leg, years) {
         if (years <= 0) return atmIvDecimal();
+        // The loaded chain only carries the main expiry's quotes, so a leg
+        // on another expiry has no published IV here — use its own expiry's
+        // term-structure ATM IV instead of the main expiry's row.
+        if (legExpiry(leg) !== state.expiry) return legIvFor(leg, years);
         const quote = optionQuoteFor(leg);
         const published = Number(quote?.impliedVolatility);
         if (Number.isFinite(published) && published > 0 && published <= 500) return published / 100;
@@ -4846,8 +4932,16 @@
 
       function modeledPnlAt(spot, targetDteOffset = 0, ivShift = 0) {
         if (!state.legs.length || state.legs.some((leg) => !hasEntryPrice(leg))) return null;
-        const years = Math.max(0.0001, timeToExpiryYears(targetDteOffset));
+        // Evaluation date: today + targetDteOffset days (the Target DTE
+        // slider moves forward from today). Each leg is valued at ITS own
+        // remaining time to ITS expiry on that date; a leg that has already
+        // expired by then settles to intrinsic value (years = 0).
+        const targetMs = Date.now() + Number(targetDteOffset || 0) * 86400000;
         return state.legs.reduce((sum, leg) => {
+          const legExp = safeExpiryDate(legExpiry(leg));
+          const years = legExp
+            ? Math.max(0, (legExp.getTime() - targetMs) / 86400000 / 365.25)
+            : Math.max(0.0001, timeToExpiryYears(targetDteOffset));
           const baseIv = impliedVolatilityFor(leg, years);
           const adjustedIv = Math.max(0.01, baseIv + ivShift);
           const theoreticalPrice = optionModelPrice(leg.type, spot, number(leg.strike), years, adjustedIv);
@@ -4862,7 +4956,7 @@
           legs: state.legs,
           lotSize: number($('#lotSize').value),
           spot: getSpot(),
-          years: Math.max(0.001, timeToExpiryYears()),
+          years: Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry())),
           vol: atmIvDecimal(),
           payoffFn: payoffAt
         });
@@ -4871,6 +4965,7 @@
       function populateExpiries(expiries) {
         const el = $('#expirySelect');
         const prev = state.expiry;
+        state.expiries = Array.isArray(expiries) ? [...expiries] : [];
         el.innerHTML = expiries.map((d) => `<option value="${d}">${d}</option>`).join('');
         if (expiries.includes(prev)) {
           el.value = prev;
@@ -4899,26 +4994,27 @@
         state.strike = atm;
       }
 
-      function createLeg(action = 'BUY', type = 'CE', strike = getStrategyAnchor(), qty = 1) {
-        const leg = { action, type, strike: Number(strike), qty: Number(qty), entryPrice: null, entryPriceManual: false };
-        const liveQuote = quoteFor(leg);
+      function createLeg(action = 'BUY', type = 'CE', strike = getStrategyAnchor(), qty = 1, expiry = null) {
+        const leg = { action, type, strike: Number(strike), qty: Number(qty), entryPrice: null, entryPriceManual: false, entryPriceTyped: false, expiry: expiry || null };
+        const liveQuote = legExpiry(leg) === state.expiry ? quoteFor(leg) : null;
         if (liveQuote !== null) {
           leg.entryPrice = liveQuote;
           leg.entryPriceManual = true; // Lock in the entry price at load time
         } else {
           // Estimate entry price using Black-Scholes with the chain's ATM IV
+          // (for a leg on another expiry: that expiry's term-structure IV)
           const spot = getSpot() || getAtm();
-          const years = timeToExpiryYears();
+          const years = timeToExpiryYearsFor(legExpiry(leg));
           if (spot && years > 0) {
-            leg.entryPrice = optionModelPrice(type, spot, strike, years, atmIvDecimal());
+            leg.entryPrice = optionModelPrice(type, spot, strike, years, legExpiry(leg) === state.expiry ? atmIvDecimal() : legIvFor(leg, years));
             leg.entryPriceManual = true; // Lock in estimated price
           }
         }
         return leg;
       }
 
-      function addLeg(action = 'BUY', type = 'CE', strike = getStrategyAnchor(), qty = 1) {
-        state.legs.push(createLeg(action, type, strike, qty));
+      function addLeg(action = 'BUY', type = 'CE', strike = getStrategyAnchor(), qty = 1, expiry = null) {
+        state.legs.push(createLeg(action, type, strike, qty, expiry));
         clearSelectedStrategy();
         renderAll();
       }
@@ -5313,12 +5409,12 @@
         const body = $('#legsBody');
         $('#positionCount').textContent = `${state.legs.length} leg${state.legs.length === 1 ? '' : 's'}`;
         if (!state.legs.length) {
-          body.innerHTML = '<tr class="empty-row"><td colspan="9">No active positions. Choose a template on the left or add a position above.</td></tr>';
+          body.innerHTML = '<tr class="empty-row"><td colspan="10">No active positions. Choose a template on the left or add a position above.</td></tr>';
           return;
         }
         const strikes = getStrikes();
         body.innerHTML = state.legs.map((leg, idx) => {
-          const ltp = quoteFor(leg);
+          const { price: ltp, modeled: ltpModeled } = ltpFor(leg);
           const pnl = unrealizedProfit(leg);
           const premium = signedPremium(leg);
           // Keep exact-strike templates editable even when the strike sits
@@ -5327,6 +5423,19 @@
             ? [...strikes, leg.strike].sort((a, b) => a - b)
             : strikes;
           const strikeOptions = legStrikes.map((s) => `<option value="${s}" ${s === leg.strike ? 'selected' : ''}>${s}</option>`).join('');
+          // Per-leg expiry: "Main" follows the strategy expiry above; any
+          // other choice pins this leg to that expiry (calendar / diagonal).
+          // Keep a leg's pinned expiry listed even if the chain no longer
+          // offers it, so the selection is never silently lost.
+          const expiryList = [...(state.expiries || [])];
+          if (leg.expiry && !expiryList.includes(leg.expiry)) expiryList.push(leg.expiry);
+          const expiryLabel = (d) => {
+            const dte = expiryDte(d);
+            return dte === null ? d : `${d} · ${Math.round(dte)} DTE`;
+          };
+          const mainLabel = state.expiry ? `Main (${expiryLabel(state.expiry)})` : 'Main expiry';
+          const expiryOptions = `<option value="" ${!leg.expiry ? 'selected' : ''}>${mainLabel}</option>` +
+            expiryList.map((d) => `<option value="${d}" ${leg.expiry === d ? 'selected' : ''}>${expiryLabel(d)}</option>`).join('');
           return `
             <tr data-leg="${idx}">
               <td>
@@ -5343,8 +5452,9 @@
                 </select>
               </td>
               <td><select class="strike-select">${strikeOptions}</select></td>
+              <td><select class="expiry-select" title="Expiry for this leg. 'Main' follows the strategy expiry above; picking another expiry makes this a calendar/diagonal leg. Changing it re-prices the leg (unless you typed the entry price by hand).">${expiryOptions}</select></td>
               <td class="num"><input class="entry-price-input" type="number" step="0.05" value="${leg.entryPrice ?? ''}" placeholder="0.00"></td>
-              <td class="num">${ltp !== null ? format(ltp) : '--'}</td>
+              <td class="num" ${ltpModeled ? 'title="Modelled price (Black-Scholes) — no live quote loads for this expiry"' : ''}>${ltp !== null ? (ltpModeled ? '~' : '') + format(ltp) : '--'}</td>
               <td class="num ${pnl === null ? '' : (pnl >= 0 ? 'positive' : 'negative')}">${pnl !== null ? formatMoney(pnl) : '--'}</td>
               <td class="num ${premium >= 0 ? 'positive' : 'negative'}">${formatMoney(premium)}</td>
               <td><button class="remove" type="button" title="Remove leg">×</button></td>
@@ -5396,9 +5506,29 @@
         if (emEl) {
           const spotNow = getSpot();
           const ivDec = atmIvCeFirstPct() / 100;
-          const yrsNow = Math.max(0.001, timeToExpiryYears());
+          const yrsNow = Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry()));
           const expMove = (spotNow > 0 && ivDec > 0) ? spotNow * ivDec * Math.sqrt(yrsNow) : null;
           emEl.textContent = expMove !== null ? `±${formatMoney(expMove)}` : '--';
+        }
+
+        // Mixed-expiry note under the payoff chart: when legs sit on more
+        // than one expiry, say so plainly and state the convention — the
+        // expiry payoff is drawn at the latest leg expiry, legs that expired
+        // earlier settle at intrinsic value on that date, and the blue
+        // theoretical curve marks each leg at its own remaining DTE.
+        const noteEl = document.getElementById('mixedExpiryNote');
+        if (noteEl) {
+          const eff = effectiveExpiry();
+          if (hasMixedExpiries()) {
+            noteEl.hidden = false;
+            noteEl.textContent = `Mixed expiries — payoff shown at the latest leg expiry (${eff}). Legs expiring earlier settle at intrinsic value on that date; the blue theoretical curve marks each leg at its own remaining DTE. Live quotes load for the main expiry only — other legs are priced with Black-Scholes from the term-structure IV (marked ~ in the LTP column).`;
+          } else if (state.legs.length && eff && state.expiry && eff !== state.expiry) {
+            noteEl.hidden = false;
+            noteEl.textContent = `All legs use expiry ${eff} (not the main expiry ${state.expiry}). Live quotes load for the main expiry only — these legs are priced with Black-Scholes from the term-structure IV (marked ~ in the LTP column).`;
+          } else {
+            noteEl.hidden = true;
+            noteEl.textContent = '';
+          }
         }
       }
 
@@ -5791,12 +5921,14 @@
         }
         // Greeks depend on spot/strike/time/IV — not on entry price — so compute
         // from live chain spot when available, else fall back to ATM/spot default.
+        // Each leg uses ITS OWN expiry's remaining time (a calendar leg's
+        // theta/vega at the main expiry's DTE would be wrong).
         const spot = getSpot() || getAtm() || PayoffMath.CONFIG.FALLBACK_SPOT;
-        const years = Math.max(0.0001, timeToExpiryYears());
         let netDelta = 0, netGamma = 0, netTheta = 0, netVega = 0;
 
         const rows = state.legs.map((leg) => {
           const strike = number(leg.strike);
+          const years = Math.max(0.0001, timeToExpiryYearsFor(legExpiry(leg)));
           if (!(spot > 0) || !(strike > 0)) {
             return `
             <tr>
@@ -5981,9 +6113,10 @@
             desc: 'Monitors net strategy directional bias and recommends neutralizing trades.',
             insight: (() => {
               if (!currentLegs.length || !currentLegs.every(hasEntryPrice)) return 'Enter entry prices to monitor net delta exposure.';
-              const spot = getSpot(); const years = Math.max(0.0001, timeToExpiryYears());
+              const spot = getSpot();
               let netDelta = 0;
               currentLegs.forEach((leg) => {
+                const years = Math.max(0.0001, timeToExpiryYearsFor(legExpiry(leg)));
                 const vol = impliedVolatilityFor(leg, years); const strike = number(leg.strike);
                 if (!vol || !spot) return;
                 const sigmaTime = vol * Math.sqrt(years);
@@ -6004,9 +6137,10 @@
             desc: 'Calculates expected daily theta income accruing to your position.',
             insight: (() => {
               if (!currentLegs.length || !currentLegs.every(hasEntryPrice)) return 'Enter entry prices to calculate portfolio theta.';
-              const spot = getSpot(); const years = Math.max(0.0001, timeToExpiryYears());
+              const spot = getSpot();
               let netTheta = 0;
               currentLegs.forEach((leg) => {
+                const years = Math.max(0.0001, timeToExpiryYearsFor(legExpiry(leg)));
                 const vol = impliedVolatilityFor(leg, years); const strike = number(leg.strike);
                 if (!vol || !spot) return;
                 const sigmaTime = vol * Math.sqrt(years);
@@ -7182,18 +7316,19 @@
            updateExecSummary();
           updateMarketHeader();
 
-          // Refresh market quotes for existing legs
+          // Refresh market quotes for existing legs (per-leg expiry: a leg
+          // on another expiry is priced with Black-Scholes at its own DTE)
           state.legs.forEach((leg) => {
             if (!leg.entryPriceManual) {
-              const liveQuote = quoteFor(leg);
+              const liveQuote = legExpiry(leg) === state.expiry ? quoteFor(leg) : null;
               if (liveQuote !== null) {
                 leg.entryPrice = liveQuote;
               } else if (leg.entryPrice === null) {
                 // Estimate missing entry prices using Black-Scholes
                 const spot = getSpot() || getAtm();
-                const years = timeToExpiryYears();
+                const years = timeToExpiryYearsFor(legExpiry(leg));
                 if (spot && years > 0) {
-                  leg.entryPrice = optionModelPrice(leg.type, spot, number(leg.strike), years, atmIvDecimal());
+                  leg.entryPrice = optionModelPrice(leg.type, spot, number(leg.strike), years, legExpiry(leg) === state.expiry ? atmIvDecimal() : legIvFor(leg, years));
                 }
               }
             }
@@ -7345,15 +7480,26 @@
         if (e.target.classList.contains('qty-input')) leg.qty = Math.max(1, Math.floor(number(e.target.value)));
         if (e.target.classList.contains('type-select')) {
           leg.type = e.target.value;
-          if (!leg.entryPriceManual) leg.entryPrice = quoteFor(leg);
+          if (!leg.entryPriceManual) leg.entryPrice = repriceLegForExpiry(leg);
         }
         if (e.target.classList.contains('strike-select')) {
           leg.strike = Number(e.target.value);
-          if (!leg.entryPriceManual) leg.entryPrice = quoteFor(leg);
+          if (!leg.entryPriceManual) leg.entryPrice = repriceLegForExpiry(leg);
+        }
+        if (e.target.classList.contains('expiry-select')) {
+          leg.expiry = e.target.value || null;
+          // Changing a leg's expiry re-prices it for that expiry (live quote
+          // on the main expiry, Black-Scholes otherwise) — unless the entry
+          // price was typed by hand, in which case it is left alone.
+          if (!leg.entryPriceTyped) {
+            const p = repriceLegForExpiry(leg);
+            if (p !== null) { leg.entryPrice = p; leg.entryPriceManual = true; }
+          }
         }
         if (e.target.classList.contains('entry-price-input')) {
           leg.entryPrice = e.target.value === '' ? null : Number(e.target.value);
           leg.entryPriceManual = true;
+          leg.entryPriceTyped = true;
         }
 
         clearSelectedStrategy();
@@ -7442,6 +7588,7 @@
           timestamp: new Date().toISOString(),
           spot: getSpot(),
           atm: getStrategyAnchor(),
+          expiry: state.expiry || null,
           lotSize: Number($('#lotSize').value) || 75,
           legs: state.legs.map(leg => ({
             action: leg.action,
@@ -7449,6 +7596,7 @@
             strike: leg.strike,
             qty: leg.qty,
             entryPrice: leg.entryPrice,
+            expiry: leg.expiry || null,
             offsetFromATM: leg.strike - getStrategyAnchor()
           })),
           metadata: {
@@ -7480,11 +7628,13 @@
         let updated = 0;
         state.legs.forEach((leg) => {
           if (!leg.entryPriceManual) {
-            const liveQuote = quoteFor(leg);
+            const liveQuote = legExpiry(leg) === state.expiry ? quoteFor(leg) : null;
             if (liveQuote !== null) {
               leg.entryPrice = liveQuote;
             } else {
-              leg.entryPrice = optionModelPrice(leg.type, spot, number(leg.strike), years, atmIvDecimal());
+              // Per-leg expiry: price at the leg's own DTE / IV.
+              const legYears = timeToExpiryYearsFor(legExpiry(leg));
+              leg.entryPrice = optionModelPrice(leg.type, spot, number(leg.strike), legYears, legExpiry(leg) === state.expiry ? atmIvDecimal() : legIvFor(leg, legYears));
               updated++;
             }
           }
@@ -7517,7 +7667,10 @@
               const strike = Number(l.strike);
               const qty = Number(l.lots || l.qty || 1);
               const entryPrice = Number.isFinite(l.premium) ? l.premium : null;
-              return { action, type, strike, qty, entryPrice, entryPriceManual: !!entryPrice };
+              // Per-leg expiry (null = follow the main expiry). Old files
+              // have no expiry field and load as main-expiry legs.
+              const expiry = typeof l.expiry === 'string' && l.expiry ? l.expiry : null;
+              return { action, type, strike, qty, entryPrice, entryPriceManual: !!entryPrice, entryPriceTyped: Number.isFinite(l.premium), expiry };
             });
             // Set spot and DTE if provided
             if (data.underlierCurrentSpotValue) {
