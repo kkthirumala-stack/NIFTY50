@@ -29,22 +29,22 @@ function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot =
   let template = null;
 
   if (view === 'bullish') {
-    if (isHighIV) template = bullCallSpread(capitalPerLot, riskMult);
-    else if (isLowIV) template = bullPutSpread(capitalPerLot, riskMult);
-    else template = bullCallSpread(capitalPerLot, riskMult);
+    if (isHighIV) template = bullCallSpread(capitalPerLot, riskMult, spot);
+    else if (isLowIV) template = bullPutSpread(capitalPerLot, riskMult, spot);
+    else template = bullCallSpread(capitalPerLot, riskMult, spot);
   } else if (view === 'bearish') {
-    if (isHighIV) template = bearCallSpread(capitalPerLot, riskMult);
-    else if (isLowIV) template = bearPutSpread(capitalPerLot, riskMult);
-    else template = bearCallSpread(capitalPerLot, riskMult);
+    if (isHighIV) template = bearCallSpread(capitalPerLot, riskMult, spot);
+    else if (isLowIV) template = bearPutSpread(capitalPerLot, riskMult, spot);
+    else template = bearCallSpread(capitalPerLot, riskMult, spot);
   } else if (view === 'neutral') {
-    if (isHighIV) template = ironCondor(capitalPerLot, riskMult);
-    else template = ironButterfly(capitalPerLot, riskMult);
+    if (isHighIV) template = ironCondor(capitalPerLot, riskMult, spot);
+    else template = ironButterfly(capitalPerLot, riskMult, spot);
   } else if (view === 'volatile') {
-    if (isHighIV) template = calendarSpread(capitalPerLot, riskMult);
-    else template = longStraddle(capitalPerLot, riskMult);
+    if (isHighIV) template = calendarSpread(capitalPerLot, riskMult, spot);
+    else template = longStraddle(capitalPerLot, riskMult, spot);
   } else {
     // Default: neutral iron condor
-    template = ironCondor(capitalPerLot, riskMult);
+    template = ironCondor(capitalPerLot, riskMult, spot);
   }
 
   // Compute payoff stats from the template legs (using approximate entry prices)
@@ -83,125 +83,142 @@ function estimateExpectedReturn(stats, template, capitalPerLot, iv, dte, lotSize
   return Math.round(exp);
 }
 
+function roundStrike(value, grid = 50) {
+  const safeValue = Number.isFinite(value) ? value : 25000;
+  return Math.round(safeValue / grid) * grid;
+}
+
+function wingWidth(capPerLot, riskMult) {
+  return Math.max(50, roundStrike(Math.min(capPerLot * riskMult, 500) * 0.8));
+}
+
 // ── Strategy templates (all use per-lot pricing for modularity) ──
 
-function bullCallSpread(capPerLot, riskMult) {
-  const wingWidth = Math.min(capPerLot * riskMult, 500) * 0.8;
-  const entry = 100, exit = Math.max(10, wingWidth - entry);
+function bullCallSpread(capPerLot, riskMult, spot) {
+  const width = wingWidth(capPerLot, riskMult);
+  const entry = 100, exit = Math.max(10, width - entry);
+  const atm = roundStrike(spot);
   return {
     name: 'Bull Call Spread',
     explanation: `Debit spread — profit when spot rises modestly. Max risk = net debit × lots.`,
     maxLoss: entry,
     maxProfit: Math.max(0, exit - entry),
     legs: [
-      { action: 'BUY', type: 'CE', strike: 25000, qty: 1, entryPrice: entry },
-      { action: 'SELL', type: 'CE', strike: 25000 + wingWidth, qty: 1, entryPrice: Math.max(10, entry * 0.4) },
+      { action: 'BUY', type: 'CE', strike: atm, qty: 1, entryPrice: entry },
+      { action: 'SELL', type: 'CE', strike: atm + width, qty: 1, entryPrice: Math.max(10, entry * 0.4) },
     ],
   };
 }
 
-function bullPutSpread(capPerLot, riskMult) {
-  const wingWidth = Math.min(capPerLot * riskMult, 500) * 0.8;
-  const credit = Math.round(wingWidth * 0.25);
+function bullPutSpread(capPerLot, riskMult, spot) {
+  const width = wingWidth(capPerLot, riskMult);
+  const credit = Math.round(width * 0.25);
+  const atm = roundStrike(spot);
   return {
     name: 'Bull Put Spread',
     explanation: `Credit spread — collect premium, profit when spot stays above short put.`,
-    maxLoss: Math.max(0, wingWidth - credit),
+    maxLoss: Math.max(0, width - credit),
     maxProfit: credit,
     legs: [
-      { action: 'SELL', type: 'PE', strike: 25000, qty: 1, entryPrice: credit },
-      { action: 'BUY', type: 'PE', strike: 25000 - wingWidth, qty: 1, entryPrice: 10 },
+      { action: 'SELL', type: 'PE', strike: atm, qty: 1, entryPrice: credit },
+      { action: 'BUY', type: 'PE', strike: atm - width, qty: 1, entryPrice: 10 },
     ],
   };
 }
 
-function bearCallSpread(capPerLot, riskMult) {
-  const wingWidth = Math.min(capPerLot * riskMult, 500) * 0.8;
-  const credit = Math.round(wingWidth * 0.25);
+function bearCallSpread(capPerLot, riskMult, spot) {
+  const width = wingWidth(capPerLot, riskMult);
+  const credit = Math.round(width * 0.25);
+  const atm = roundStrike(spot);
   return {
     name: 'Bear Call Spread',
     explanation: `Credit spread — collect premium, profit when spot stays below short call.`,
-    maxLoss: Math.max(0, wingWidth - credit),
+    maxLoss: Math.max(0, width - credit),
     maxProfit: credit,
     legs: [
-      { action: 'SELL', type: 'CE', strike: 25000, qty: 1, entryPrice: credit },
-      { action: 'BUY', type: 'CE', strike: 25000 + wingWidth, qty: 1, entryPrice: 10 },
+      { action: 'SELL', type: 'CE', strike: atm, qty: 1, entryPrice: credit },
+      { action: 'BUY', type: 'CE', strike: atm + width, qty: 1, entryPrice: 10 },
     ],
   };
 }
 
-function bearPutSpread(capPerLot, riskMult) {
-  const wingWidth = Math.min(capPerLot * riskMult, 500) * 0.8;
-  const entry = 100, exit = Math.max(10, wingWidth - entry);
+function bearPutSpread(capPerLot, riskMult, spot) {
+  const width = wingWidth(capPerLot, riskMult);
+  const entry = 100, exit = Math.max(10, width - entry);
+  const atm = roundStrike(spot);
   return {
     name: 'Bear Put Spread',
     explanation: `Debit spread — profit when spot falls. Max risk = net debit.`,
     maxLoss: entry,
     maxProfit: Math.max(0, exit - entry),
     legs: [
-      { action: 'BUY', type: 'PE', strike: 25000, qty: 1, entryPrice: entry },
-      { action: 'SELL', type: 'PE', strike: 25000 - wingWidth, qty: 1, entryPrice: Math.max(10, entry * 0.4) },
+      { action: 'BUY', type: 'PE', strike: atm, qty: 1, entryPrice: entry },
+      { action: 'SELL', type: 'PE', strike: atm - width, qty: 1, entryPrice: Math.max(10, entry * 0.4) },
     ],
   };
 }
 
-function ironCondor(capPerLot, riskMult) {
-  const width = Math.min(capPerLot * riskMult, 500) * 0.6;
+function ironCondor(capPerLot, riskMult, spot) {
+  const width = Math.max(50, roundStrike(Math.min(capPerLot * riskMult, 500) * 0.6));
   const credit = 80;
+  const atm = roundStrike(spot);
   return {
     name: 'Iron Condor',
     explanation: `Defined-risk neutral strategy — short strangle + protective wings. Collect premium.`,
     maxLoss: Math.max(0, width - credit),
     maxProfit: credit,
     legs: [
-      { action: 'SELL', type: 'CE', strike: 25000 + width, qty: 1, entryPrice: 40 },
-      { action: 'BUY', type: 'CE', strike: 25000 + width * 2, qty: 1, entryPrice: 15 },
-      { action: 'SELL', type: 'PE', strike: 25000 - width, qty: 1, entryPrice: 40 },
-      { action: 'BUY', type: 'PE', strike: 25000 - width * 2, qty: 1, entryPrice: 15 },
+      { action: 'SELL', type: 'CE', strike: atm + width, qty: 1, entryPrice: 40 },
+      { action: 'BUY', type: 'CE', strike: atm + width * 2, qty: 1, entryPrice: 15 },
+      { action: 'SELL', type: 'PE', strike: atm - width, qty: 1, entryPrice: 40 },
+      { action: 'BUY', type: 'PE', strike: atm - width * 2, qty: 1, entryPrice: 15 },
     ],
   };
 }
 
-function ironButterfly(capPerLot, riskMult) {
-  const width = Math.min(capPerLot * riskMult, 500) * 0.6;
+function ironButterfly(capPerLot, riskMult, spot) {
+  const width = Math.max(50, roundStrike(Math.min(capPerLot * riskMult, 500) * 0.6));
   const credit = 150;
+  const atm = roundStrike(spot);
   return {
     name: 'Iron Butterfly',
     explanation: `Neutral, high-probability — sell ATM straddle, buy wings.`,
     maxLoss: Math.max(0, width - credit),
     maxProfit: credit,
     legs: [
-      { action: 'SELL', type: 'CE', strike: 25000, qty: 1, entryPrice: 80 },
-      { action: 'BUY', type: 'CE', strike: 25000 + width, qty: 1, entryPrice: 20 },
-      { action: 'SELL', type: 'PE', strike: 25000, qty: 1, entryPrice: 80 },
-      { action: 'BUY', type: 'PE', strike: 25000 - width, qty: 1, entryPrice: 20 },
+      { action: 'SELL', type: 'CE', strike: atm, qty: 1, entryPrice: 80 },
+      { action: 'BUY', type: 'CE', strike: atm + width, qty: 1, entryPrice: 20 },
+      { action: 'SELL', type: 'PE', strike: atm, qty: 1, entryPrice: 80 },
+      { action: 'BUY', type: 'PE', strike: atm - width, qty: 1, entryPrice: 20 },
     ],
   };
 }
 
-function longStraddle(capPerLot, riskMult) {
+function longStraddle(capPerLot, riskMult, spot) {
   const entry = Math.min(capPerLot * riskMult, 200);
+  const atm = roundStrike(spot);
   return {
     name: 'Long Straddle',
     explanation: `Buy ATM CE + PE — profit from large move either direction.`,
     maxLoss: entry * 2,
     maxProfit: null,
     legs: [
-      { action: 'BUY', type: 'CE', strike: 25000, qty: 1, entryPrice: entry },
-      { action: 'BUY', type: 'PE', strike: 25000, qty: 1, entryPrice: entry },
+      { action: 'BUY', type: 'CE', strike: atm, qty: 1, entryPrice: entry },
+      { action: 'BUY', type: 'PE', strike: atm, qty: 1, entryPrice: entry },
     ],
   };
 }
 
-function calendarSpread(capPerLot, riskMult) {
+function calendarSpread(capPerLot, riskMult, spot) {
+  const atm = roundStrike(spot);
   return {
     name: 'Calendar Spread',
     explanation: `Sell near-term ATM option, buy longer-dated ATM — profit from IV crush.`,
     maxLoss: 150,
     maxProfit: 200,
     legs: [
-      { action: 'SELL', type: 'CE', strike: 25000, qty: 1, entryPrice: 50 },
-      { action: 'BUY', type: 'CE', strike: 25000, qty: 1, entryPrice: 200, expiryOffset: 7 },
+      { action: 'SELL', type: 'CE', strike: atm, qty: 1, entryPrice: 50 },
+      { action: 'BUY', type: 'CE', strike: atm, qty: 1, entryPrice: 200, expiryOffset: 7 },
     ],
   };
 }
@@ -241,7 +258,7 @@ async function callOpenAI(apiKey, model, input) {
   const json = await resp.json();
   const content = json.choices?.[0]?.message?.content;
   if (!content) throw new Error('OpenAI empty response');
-  return { ...JSON.parse(content), mode: 'openai' };
+  return validateLlmRecommendation(JSON.parse(content), 'openai');
 }
 
 async function callOllama(url, model, input) {
@@ -263,7 +280,31 @@ async function callOllama(url, model, input) {
   const json = await resp.json();
   const content = json.message?.content;
   if (!content) throw new Error('Ollama empty response');
-  return { ...JSON.parse(content), mode: 'ollama' };
+  return validateLlmRecommendation(JSON.parse(content), 'ollama');
+}
+
+function validateLlmRecommendation(result, mode) {
+  if (!result || typeof result !== 'object') throw new Error('LLM returned an invalid response');
+  if (typeof result.strategy !== 'string' || !Array.isArray(result.legs) || result.legs.length === 0) {
+    throw new Error('LLM returned an incomplete strategy');
+  }
+  if (result.legs.length > 12) throw new Error('LLM returned too many legs');
+  for (const leg of result.legs) {
+    if (!leg || !['BUY', 'SELL'].includes(leg.action) ||
+        !['CE', 'PE'].includes(leg.type) ||
+        !Number.isFinite(leg.strike) || leg.strike <= 0 ||
+        !Number.isInteger(leg.qty) || leg.qty <= 0 ||
+        !Number.isFinite(leg.entryPrice) || leg.entryPrice < 0 ||
+        leg.strike % 50 !== 0) {
+      throw new Error('LLM returned an invalid strategy leg');
+    }
+  }
+  if (!Number.isFinite(result.maxRisk) || result.maxRisk < 0 ||
+      !Number.isFinite(result.expectedReturn) ||
+      !Number.isFinite(result.probability) || result.probability < 0 || result.probability > 100) {
+    throw new Error('LLM returned invalid risk metrics');
+  }
+  return { ...result, mode };
 }
 
 // ── Public API ──────────────────────────────────────────

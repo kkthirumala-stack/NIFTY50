@@ -14,7 +14,23 @@ const cron = require('node-cron');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
+
+function isFiniteNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function validatePositiveNumber(value, label, max = 1e9) {
+  if (!isFiniteNumber(value) || value <= 0 || value > max) {
+    throw new Error(`${label} must be between 0 and ${max}`);
+  }
+}
 
 /**
  * Cache-or-compute wrapper. `compute` returns a Promise of the result object.
@@ -158,8 +174,12 @@ app.post('/api/backtest/scenario', (req, res) => {
 app.post('/api/backtest/monte-carlo', (req, res) => {
   const { config, count } = req.body || {};
   if (typeof config !== 'object') return res.status(400).json({ error: 'config required' });
+  const requestedCount = count == null ? 20 : count;
+  if (!Number.isInteger(requestedCount) || requestedCount < 1 || requestedCount > 500) {
+    return res.status(400).json({ error: 'count must be an integer between 1 and 500' });
+  }
   try {
-    const result = backtest.runMonteCarlo(config, count || 20);
+    const result = backtest.runMonteCarlo(config, requestedCount);
     res.json(result);
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -210,6 +230,13 @@ app.get('/api/option-chain/spot', async (req, res) => {
 
 // ── Market data sync (manual trigger for NSE fetcher) ───
 app.post('/api/market/sync', async (req, res) => {
+  const requiredToken = process.env.MARKET_SYNC_TOKEN;
+  if (requiredToken) {
+    const authorization = req.get('authorization') || '';
+    if (authorization !== `Bearer ${requiredToken}`) {
+      return res.status(401).json({ ok: false, error: 'Unauthorized' });
+    }
+  }
   try {
     const { runFetcher } = require('../jobs/nse-fetcher.js');
     const result = await runFetcher();
@@ -224,18 +251,26 @@ app.post('/api/ai/recommend', async (req, res) => {
   try {
     const { recommend } = require('../services/ai.js');
     const input = req.body || {};
+    const view = input.view || 'neutral';
+    const capital = input.capital || 50000;
+    const risk = input.risk || 'medium';
+    const iv = input.iv || 14;
+    const spot = input.spot || 25000;
+    const lotSize = input.lotSize || 65;
+    const dte = input.dte || 7;
+    if (!['bullish', 'bearish', 'neutral', 'volatile'].includes(view)) {
+      return res.status(400).json({ error: 'view must be bullish, bearish, neutral, or volatile' });
+    }
+    if (!['low', 'medium', 'high'].includes(risk)) {
+      return res.status(400).json({ error: 'risk must be low, medium, or high' });
+    }
+    validatePositiveNumber(capital, 'capital', 1e9);
+    validatePositiveNumber(iv, 'iv', 300);
+    validatePositiveNumber(spot, 'spot', 1e7);
+    validatePositiveNumber(lotSize, 'lotSize', 10000);
+    validatePositiveNumber(dte, 'dte', 365);
     const result = await recommend({
-      view: input.view || 'neutral',
-      capital: input.capital || 50000,
-      risk: input.risk || 'medium',
-      iv: input.iv || 14,
-      spot: input.spot || 25000,
-      lotSize: input.lotSize || 65,
-      dte: input.dte || 7,
-    }, {
-      apiKey: input.apiKey,
-      ollamaUrl: input.ollamaUrl,
-      model: input.model,
+      view, capital, risk, iv, spot, lotSize, dte,
     });
     res.json(result);
   } catch (e) {
