@@ -89,7 +89,7 @@
       <span style="font-weight:800; font-size:14px; letter-spacing:0.3px;">OPTIONS SIMULATOR &amp; BACKTESTER</span>
     </div>
     <div style="display:flex; gap:8px;">
-      <button class="btn small" onclick="syncWithParent()" style="background:#ffffff; color:#0f8271; font-weight:700;">🔄 Sync from Builder</button>
+      <button class="btn small" onclick="syncWithParent(true)" style="background:#ffffff; color:#0f8271; font-weight:700;">🔄 Sync from Builder</button>
       <a class="btn small" href="Nifty_Strategy_Builder.html" style="color:#0f8271;">Builder</a>
     </div>
   </div>
@@ -139,7 +139,7 @@
           <div><span style="color:#6a7686;">DTE:</span> <span id="opstraDteDisplay" style="font-weight:700;">--</span></div>
           <div><span style="color:#6a7686;">Spot:</span> <span id="opstraSpotDisplay" style="font-weight:700;">₹24,000</span> <span id="opstraSpotMove">(0 pts)</span></div>
         </div>
-        <div style="font-size:11px; color:#6a7686; margin-top:6px;">Daily steps only — our history is end-of-day NSE closes (470 observed days, 0 interpolated). 1-min / 5-min / 15-min / 30-min replay needs intraday option chains, which are not freely available. Pick a pre-built strategy in the Builder (any of the 17 templates), then "Sync from Builder" to replay it here.</div>
+        <div style="font-size:11px; color:#6a7686; margin-top:6px;">Daily steps only — our history is end-of-day NSE closes (470 observed days, 0 interpolated). 1-min / 5-min / 15-min / 30-min replay needs intraday option chains, which are not freely available. Load any strategy in the Builder (any template, including bucket rows) — it is published automatically — then "Sync from Builder" to replay it here.</div>
       </div>
 
       <!-- Portfolio Greeks Bar -->
@@ -279,7 +279,12 @@
   let state = {
     activeTemplateName: 'Optimized Symmetric 12-Leg',
     legs: [],
-    spot: PayoffMath.CONFIG.FALLBACK_SPOT
+    spot: PayoffMath.CONFIG.FALLBACK_SPOT,
+    // A strategy synced from the Builder: its published legs + anchor.
+    // scenarioConfig() re-bases them to the replay start-date spot on
+    // every run, so the offsets survive a start-date change.
+    syncedLegs: null,
+    syncedAnchor: null
   };
 
   let currentSimulationRows = [];
@@ -337,35 +342,83 @@
     state.legs = state.autoOffsets.map(([action, type, off]) => ({ action, type, strike: atm + off, qty: 1, entryPrice: null }));
   }
 
-  function syncWithParent() {
+  // Load the Builder's current strategy (the Builder publishes it to
+  // localStorage on every template load / leg change) and replay it here.
+  // The key used to be written only when the separate window was opened
+  // from the Builder, so a simulator tab opened directly re-read the same
+  // stale key on every click — 7 clicks, no change, no message — and the
+  // button looked dead. Now a missing/empty publish is REPORTED and the
+  // current run is left alone; a good publish is confirmed by name.
+  // fromButton=true (the 🔄 button) vs false (page load): on load with
+  // nothing published, fall back to the default strategy so a fresh tab
+  // still shows a run.
+  async function syncWithParent(fromButton) {
+    let parsed = null;
     try {
       const cached = localStorage.getItem('opstra_standalone_state');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        state.activeTemplateName = parsed.activeTemplateName || 'Custom strategy';
-        state.legs = Array.isArray(parsed.legs) ? parsed.legs : [];
-        state.spot = parsed.spot || PayoffMath.CONFIG.FALLBACK_SPOT;
-        document.getElementById('btActiveStrategyTitle').textContent = state.activeTemplateName;
-        document.getElementById('btActiveStrategyBadge').textContent = state.legs.length + ' Legs';
-        document.getElementById('btSpot').value = state.spot;
-        if (parsed.startDate) document.getElementById('btStartDate').value = parsed.startDate;
-        if (parsed.endDate) document.getElementById('btEndDate').value = parsed.endDate;
-        if (parsed.iv) document.getElementById('btVol').value = parsed.iv;
-        if (Number.isInteger(parsed.lotSize) && parsed.lotSize > 0) document.getElementById('btLotSize').value = parsed.lotSize;
-        if (Number.isFinite(parsed.slippage)) document.getElementById('btSlippage').value = parsed.slippage;
-        runDayWiseSimulation();
-        return;
-      }
-    } catch (_) {}
-
-    // Fallback: Default 12-Leg Workbench if empty (strikes are ATM-relative and re-based on the start spot)
-    if (!state.legs.length) {
-      state.autoOffsets = [['SELL','PE',-500],['BUY','PE',-1100],['SELL','PE',-1500],['BUY','PE',-2200],['BUY','PE',-2700],['SELL','PE',-3300],
-                           ['SELL','CE',500],['BUY','CE',1100],['SELL','CE',1500],['BUY','CE',2200],['BUY','CE',2700],['SELL','CE',3300]];
-      rebaseAutoLegs(state.spot);
+      if (cached) parsed = JSON.parse(cached);
+    } catch (e) {
+      status('Could not read the Builder strategy from browser storage (' + e.message + '). Load a template in the Builder, then click 🔄 Sync from Builder again.');
+      return false;
     }
-    runDayWiseSimulation();
+    if (!parsed || !Array.isArray(parsed.legs) || !parsed.legs.length) {
+      if (fromButton) {
+        status('No strategy published from the Builder yet — load a template in the Builder first (any template, including bucket rows), then click 🔄 Sync from Builder again. The run below is unchanged.');
+        return false;
+      }
+      // First load with nothing published: default 12-Leg Workbench
+      // (strikes are ATM-relative and re-based on the start spot).
+      if (!state.legs.length) {
+        state.autoOffsets = [['SELL','PE',-500],['BUY','PE',-1100],['SELL','PE',-1500],['BUY','PE',-2200],['BUY','PE',-2700],['SELL','PE',-3300],
+                             ['SELL','CE',500],['BUY','CE',1100],['SELL','CE',1500],['BUY','CE',2200],['BUY','CE',2700],['SELL','CE',3300]];
+        state.syncedLegs = null; state.syncedAnchor = null;
+        rebaseAutoLegs(state.spot);
+      }
+      runDayWiseSimulation();
+      return true;
+    }
+    try {
+      state.activeTemplateName = parsed.activeTemplateName || 'Custom strategy';
+      // Keep the published legs + anchor: the replay re-bases the strikes
+      // to the simulation start-date spot on every run (see
+      // scenarioConfig), so a template built at today's ATM replays as
+      // entered at that date's ATM instead of keeping far-away strikes.
+      state.syncedLegs = parsed.legs.map((l) => ({ action: l.action, type: l.type, strike: Number(l.strike), qty: Number(l.qty) || 1, entryPrice: (l.entryPrice === null || l.entryPrice === undefined) ? null : Number(l.entryPrice) }));
+      state.syncedAnchor = Number.isFinite(Number(parsed.anchor)) ? Number(parsed.anchor) : null;
+      state.autoOffsets = null;
+      state.legs = state.syncedLegs.map((l) => ({ ...l }));
+      state.spot = parsed.spot || PayoffMath.CONFIG.FALLBACK_SPOT;
+      document.getElementById('btActiveStrategyTitle').textContent = state.activeTemplateName;
+      document.getElementById('btActiveStrategyBadge').textContent = state.legs.length + ' Legs';
+      document.getElementById('btSpot').value = state.spot;
+      if (parsed.startDate) document.getElementById('btStartDate').value = parsed.startDate;
+      if (parsed.endDate) document.getElementById('btEndDate').value = parsed.endDate;
+      if (parsed.iv) document.getElementById('btVol').value = parsed.iv;
+      if (Number.isInteger(parsed.lotSize) && parsed.lotSize > 0) document.getElementById('btLotSize').value = parsed.lotSize;
+      if (Number.isFinite(parsed.slippage)) document.getElementById('btSlippage').value = parsed.slippage;
+      const desc = document.getElementById('btActiveStrategyDesc');
+      if (desc) {
+        desc.textContent = 'Synced from the Builder' + (parsed.publishedAt ? ' · published ' + new Date(parsed.publishedAt).toLocaleTimeString() : '') + (parsed.expiry ? ' · Builder expiry ' + parsed.expiry : '') + '. Strikes re-base to the simulation start-date spot.';
+      }
+      await runDayWiseSimulation();
+      const runNote = document.getElementById('scenarioStatus') ? document.getElementById('scenarioStatus').textContent : '';
+      status('Synced "' + state.activeTemplateName + '" — ' + state.legs.length + ' legs from the Builder. ' + runNote);
+      return true;
+    } catch (e) {
+      status('Sync failed (' + e.message + '). The previous run is unchanged.');
+      return false;
+    }
   }
+
+  // If the Builder publishes a new strategy while this tab is open, say
+  // so — the user clicks Sync to load it (no auto re-run: it would
+  // discard the replay in progress).
+  window.addEventListener('storage', (e) => {
+    if (e.key !== 'opstra_standalone_state' || !e.newValue) return;
+    let name = 'a strategy';
+    try { const p = JSON.parse(e.newValue); if (p && p.activeTemplateName) name = '"' + p.activeTemplateName + '"'; } catch (_) {}
+    status('The Builder just published ' + name + ' — click 🔄 Sync from Builder to load it here.');
+  });
 
   window.opstraStepToStart = function() {
     opstraPausePlay();
@@ -641,6 +694,10 @@
 
   const ui = (id) => document.getElementById(id);
   const status = message => { ui('scenarioStatus').textContent = message; };
+  // The Record/Replay buttons call toast(), but it was never defined on
+  // this page, so they threw ReferenceError and did nothing. A toast here
+  // is the status line (there is no toast element on this page).
+  function toast(msg) { status(msg); }
   function scenarioConfig() {
     const defaults = BacktestCore.defaultRange();
     if (!ui('btStartDate').value) ui('btStartDate').value = defaults.start;
@@ -662,7 +719,15 @@
       }
     }
 
-    rebaseAutoLegs(spot);
+    // A strategy synced from the Builder re-bases its strikes to the
+    // replay start-date spot (its published anchor), so a template built
+    // at today's ATM replays as entered at that date's ATM. Auto-generated
+    // (default) strategies keep the offset path.
+    if (state.syncedLegs && state.syncedLegs.length && Number.isFinite(state.syncedAnchor)) {
+      state.legs = BacktestCore.reanchorLegs(state.syncedLegs, state.syncedAnchor, spot);
+    } else {
+      rebaseAutoLegs(spot);
+    }
     return {
       legs: state.legs, start: startStr, end: endStr,
       startSpot: spot, vol: vol,

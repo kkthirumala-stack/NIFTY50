@@ -7061,16 +7061,24 @@
       }
 
       function renderBots() {
-        const active = state.paperTrades.find((t) => t.status === 'open');
-        const stats = active ? getPayoffStatsForPositions(active.positions) : getPayoffStats();
+        // Same monitored trade as the banner and deck (not just the first
+        // open one), same figures as the banner and deck.
+        const active = monitoredPaperTrade();
+        const stats = active ? getPayoffStatsForPositions(active.positions, active.expiry) : getPayoffStats();
         const lotSize = number($('#lotSize').value);
 
-        // Live P&L and entry value
+        // Live P&L and entry value — paperTradeLiveFigures, priced at the
+        // trade's own expiry. (This used to re-price with quoteFor() at
+        // the builder's current main expiry: a third, independent P&L
+        // that could claim TARGET HIT while the deck showed ₹0.)
         let livePnl = 0;
         let entryValue = 0;
-        const currentLegs = active ? active.positions : state.legs;
-        if (currentLegs.length && currentLegs.every(hasEntryPrice)) {
-          currentLegs.forEach((p) => {
+        if (active) {
+          const figs = paperTradeLiveFigures(active);
+          livePnl = figs.pnl;
+          entryValue = figs.perLeg.reduce((s, pl) => s + pl.entryPrice * pl.qty * lotSize, 0);
+        } else if (state.legs.length && state.legs.every(hasEntryPrice)) {
+          state.legs.forEach((p) => {
             const ltp = quoteFor(p) ?? p.entryPrice;
             const diff = p.action === 'BUY' ? ltp - p.entryPrice : p.entryPrice - ltp;
             livePnl += diff * p.qty * lotSize;
@@ -7078,7 +7086,11 @@
           });
         }
 
-        const dte = Math.max(0, timeToExpiryYears() * 365.25);
+        // DTE of the monitored trade's own expiry (a 51-DTE trade must
+        // not warn "URGENT ROLL, 3 DTE" just because the main expiry is near).
+        const dte = active && active.expiry && expiryDte(active.expiry) !== null
+          ? Math.max(0, expiryDte(active.expiry))
+          : Math.max(0, timeToExpiryYears() * 365.25);
         const target50 = stats.maxProfit !== null && stats.maxProfit !== Infinity && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null;
         const stop100 = stats.maxLoss !== null && stats.maxLoss !== -Infinity && stats.maxLoss < 0 ? Math.abs(stats.maxLoss) : null;
         const profitPct = target50 ? Math.min(100, Math.max(0, (livePnl / target50) * 100)) : 0;
@@ -7218,6 +7230,26 @@
         if (adjBtn2) adjBtn2.onclick = () => $('#applyAdjustmentBtn')?.click();
       }
 
+      // The trade the Paper Trade Deck monitors: the one the user picked,
+      // else the first open trade. The banner, dashboard, deck list and
+      // bots all resolve the SAME trade through here — they used to pick
+      // independently (monitored vs first-open) and could show different
+      // trades.
+      function monitoredPaperTrade() {
+        return (state.activePaperTradeId && state.paperTrades.find((t) => t.id === state.activePaperTradeId && t.status === 'open'))
+          || state.paperTrades.find((t) => t.status === 'open');
+      }
+      // LTP for one leg of a saved paper trade: priced at the leg's own
+      // expiry, else the TRADE's expiry — never the builder's current
+      // main expiry (which resets to nearest on reload). The deck,
+      // banner, bots and close all go through here, so they price from
+      // one source of truth and can never disagree again.
+      function paperLtpFor(trade, p) {
+        const expiry = (typeof BacktestCore !== 'undefined' && BacktestCore.resolveTradeLegExpiry)
+          ? BacktestCore.resolveTradeLegExpiry(p.expiry, trade && trade.expiry, state.expiry)
+          : (p.expiry || (trade && trade.expiry) || state.expiry);
+        return ltpFor({ ...p, expiry });
+      }
       // Paper-trade figures for one saved trade, priced live from the chain
       // with the same modelled-price (~) convention as the Positions table.
       // P&L = entry net premium − current net premium (SELL legs contribute
@@ -7226,7 +7258,7 @@
         const lotSize = number($('#lotSize').value);
         let pnl = 0, entryNet = 0, currentNet = 0;
         const perLeg = (trade.positions || []).map((p) => {
-          const ltpRes = ltpFor(p);
+          const ltpRes = paperLtpFor(trade, p);
           const ltp = ltpRes.price !== null ? ltpRes.price : p.entryPrice;
           const diff = p.action === 'BUY' ? ltp - p.entryPrice : p.entryPrice - ltp;
           const legPnl = diff * p.qty * lotSize;
@@ -7275,10 +7307,9 @@
         }).join('');
       }
       function renderPaperTrade() {
-        // Monitored trade: the one the user picked in the saved-trades list,
-        // else the first open trade. (Bots/banner still use the first open.)
-        const active = (state.activePaperTradeId && state.paperTrades.find((t) => t.id === state.activePaperTradeId && t.status === 'open'))
-          || state.paperTrades.find((t) => t.status === 'open');
+        // The monitored trade (see monitoredPaperTrade): the banner,
+        // dashboard, deck list and bots all show THIS trade.
+        const active = monitoredPaperTrade();
         const startBtn = $('#startPaperBtn');
         const closeBtn = $('#closePaperBtn');
         const rollBtn = $('#rollPaperBtn');
@@ -7313,30 +7344,33 @@
           rollBtn.disabled = false;
           if (rollDownBtn) rollDownBtn.disabled = false;
 
-          let livePnl = 0;
-          let entryTotal = 0;
-          const legRows = active.positions.map((p) => {
+          // One pricing source for the banner, dashboard, deck and bots:
+          // paperTradeLiveFigures prices every leg at the trade's own
+          // expiry. (This used to re-price the legs inline with ltpFor,
+          // which reads the builder's current main expiry — the source of
+          // the ₹11,752 phantom profit. Never re-price here again.)
+          const figs = paperTradeLiveFigures(active);
+          const livePnl = figs.pnl;
+          // Gross entry value (unsigned leg costs, as before — NOT the
+          // signed net premium figs.entryNet).
+          const entryTotal = figs.perLeg.reduce((s, pl) => s + pl.entryPrice * pl.qty * lotSize, 0);
+          const legRows = figs.perLeg.map((pl) => {
             // Same live/modelled pricing as the Positions table: live quote
             // for the leg's own expiry, ~Black-Scholes while it loads.
-            const ltpRes = ltpFor(p);
-            const ltp = ltpRes.price !== null ? ltpRes.price : p.entryPrice;
-            const ltpTitle = ltpRes.modeled ? ' title="Modelled price (Black-Scholes) — the live quote for this expiry hasn\'t arrived yet"' : '';
-            const diff = p.action === 'BUY' ? ltp - p.entryPrice : p.entryPrice - ltp;
-            const legPnl = diff * p.qty * lotSize;
-            const legCost = p.entryPrice * p.qty * lotSize;
-            const retPct = legCost > 0 ? (legPnl / legCost) * 100 : 0;
-            livePnl += legPnl;
-            entryTotal += legCost;
+            const ltp = pl.ltp;
+            const ltpTitle = pl.modeled ? ' title="Modelled price (Black-Scholes) — the live quote for this expiry hasn\'t arrived yet"' : '';
+            const legCost = pl.entryPrice * pl.qty * lotSize;
+            const retPct = legCost > 0 ? (pl.legPnl / legCost) * 100 : 0;
 
             return `
               <tr>
-                <td><span class="badge ${p.action === 'BUY' ? 'blue' : 'amber'}">${p.action}</span></td>
-                <td><strong>${p.strike}</strong></td>
-                <td><span class="badge ${p.type === 'CE' ? 'teal' : 'rose'}">${p.type}</span></td>
-                <td>${p.qty}x</td>
-                <td class="num">₹${Number(p.entryPrice).toFixed(2)}</td>
-                <td class="num"${ltpTitle}>₹${ltp !== null ? (ltpRes.modeled ? '~' : '') + Number(ltp).toFixed(2) : '--'}</td>
-                <td class="num ${legPnl >= 0 ? 'positive' : 'negative'}"><strong>${formatMoney(legPnl)}</strong></td>
+                <td><span class="badge ${pl.action === 'BUY' ? 'blue' : 'amber'}">${pl.action}</span></td>
+                <td><strong>${pl.strike}</strong></td>
+                <td><span class="badge ${pl.type === 'CE' ? 'teal' : 'rose'}">${pl.type}</span></td>
+                <td>${pl.qty}x</td>
+                <td class="num">₹${Number(pl.entryPrice).toFixed(2)}</td>
+                <td class="num"${ltpTitle}>₹${ltp !== null ? (pl.modeled ? '~' : '') + Number(ltp).toFixed(2) : '--'}</td>
+                <td class="num ${pl.legPnl >= 0 ? 'positive' : 'negative'}"><strong>${formatMoney(pl.legPnl)}</strong></td>
                 <td class="num ${retPct >= 0 ? 'positive' : 'negative'}">${retPct >= 0 ? '+' : ''}${retPct.toFixed(1)}%</td>
               </tr>
             `;
@@ -7368,7 +7402,7 @@
               pnlEl.className = `pnl-badge ${livePnl >= 0 ? 'positive' : 'negative'}`;
             }
 
-            const stats = getPayoffStatsForPositions(active.positions);
+            const stats = getPayoffStatsForPositions(active.positions, active.expiry);
             const target50 = stats.maxProfit !== null && stats.maxProfit !== Infinity && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null;
             const stop100 = stats.maxLoss !== null && stats.maxLoss !== -Infinity && stats.maxLoss < 0 ? Math.abs(stats.maxLoss) : null;
             const tpl = templates.find((t) => t.name === active.name);
@@ -7394,7 +7428,7 @@
           // Populate Paper Dashboard
           if (dashboard) {
             dashboard.hidden = false;
-            const stats = getPayoffStatsForPositions(active.positions);
+            const stats = getPayoffStatsForPositions(active.positions, active.expiry);
             const target50 = stats.maxProfit !== null && stats.maxProfit !== Infinity && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null;
             const stop100 = stats.maxLoss !== null && stats.maxLoss !== -Infinity && stats.maxLoss < 0 ? Math.abs(stats.maxLoss) : null;
             const dte = tradeDte === null ? null : Math.max(0, Math.round(tradeDte));
@@ -7448,7 +7482,11 @@
       }
 
       // Helper for paper trade metrics (uses active trade positions)
-      function getPayoffStatsForPositions(positions) {
+      // `expiry` (optional): the expiry the POP is measured at. Paper
+      // trades pass their own expiry — the POP used to be measured at the
+      // builder's current main expiry, so after a reload a 51-DTE trade
+      // showed POP 99.9% (3 DTE). Live positions omit it (main expiry).
+      function getPayoffStatsForPositions(positions, expiry) {
         const legs = positions.map(p => ({ action: p.action, type: p.type, strike: Number(p.strike), qty: Number(p.qty), entryPrice: p.entryPrice }));
         const lotSize = number($('#lotSize').value);
         if (!legs.length || legs.some(l => l.entryPrice === null || l.entryPrice === undefined || !Number.isFinite(Number(l.entryPrice)) || Number(l.entryPrice) < 0)) {
@@ -7484,7 +7522,7 @@
         }
         let pop = null;
         const spot = getSpot();
-        const years = Math.max(0.001, timeToExpiryYears());
+        const years = Math.max(0.001, expiry ? timeToExpiryYearsFor(expiry) : timeToExpiryYears());
         const vol = atmIvDecimal();
         if (spot > 0 && breakevens.length > 0) {
           const stdDev = spot * vol * Math.sqrt(years);
@@ -8399,7 +8437,52 @@
         // IV percentile) written by the renders above. Reading first left it
         // showing '--' until some later re-render happened to run.
         renderDashboardStrip();
+        // Publish the current strategy for the standalone simulator (its
+        // "Sync from Builder" reads this key). Cheap no-op when unchanged.
+        publishBuilderStrategy();
       }
+
+      // Publish the builder's CURRENT legs for the standalone simulator
+      // (backtest_simulator.html reads this key on "Sync from Builder").
+      // The key used to be written only when the separate window was
+      // opened from the builder, so a simulator tab opened directly never
+      // saw a new template — Sync re-read the same stale key forever.
+      // Now every render publishes (template loads, leg edits, rolls),
+      // but the key is rewritten only when the strategy itself changed,
+      // so chain refreshes and spot ticks don't spam storage events.
+      // Empty legs never overwrite the last published strategy.
+      let __lastPublishedStrategyKey = '';
+      function publishBuilderStrategy(extra) {
+        try {
+          if (typeof localStorage === 'undefined') return false;
+          const legs = (state.legs || []).filter((l) => l && Number.isFinite(Number(l.strike)));
+          if (!legs.length) return true;
+          const anchor = (typeof getStrategyAnchor === 'function' ? getStrategyAnchor() : null)
+            || (typeof getSpot === 'function' ? getSpot() : null) || 0;
+          const key = JSON.stringify([state.activeTemplateName || '', state.expiry || '', anchor,
+            legs.map((l) => [l.action, l.type, Number(l.strike), Number(l.qty) || 1])]);
+          // The key is the strategy only (never the separate-window dates):
+          // a dated publish must survive the next render, so a plain
+          // renderAll publish never overwrites it while the strategy is
+          // unchanged. A dated publish always writes.
+          if (key === __lastPublishedStrategyKey && !extra) return true;
+          const payload = {
+            activeTemplateName: state.activeTemplateName || 'Custom strategy',
+            legs: legs.map((l) => ({ action: l.action, type: l.type, strike: Number(l.strike), qty: Number(l.qty) || 1, entryPrice: (l.entryPrice === null || l.entryPrice === undefined) ? null : Number(l.entryPrice) })),
+            anchor: Number(anchor) || null,
+            spot: (typeof getSpot === 'function' ? getSpot() : null) || null,
+            lotSize: Number(document.getElementById('lotSize')?.value) || 65,
+            expiry: state.expiry || null,
+            publishedAt: new Date().toISOString(),
+            ...(extra || {})
+          };
+          localStorage.setItem('opstra_standalone_state', JSON.stringify(payload));
+          __lastPublishedStrategyKey = key;
+          return true;
+        } catch (_) { return false; }
+      }
+      // The separate-window opener lives in a later script block.
+      window.publishBuilderStrategy = publishBuilderStrategy;
 
       function toggleSkeletons(visible) {
         const skeletonIds = ['sklSpot', 'sklAtm', 'sklPcr', 'sklIv', 'sklDte', 'sklLot', 'sklMetrics'];
@@ -9149,10 +9232,37 @@
       });
 
       // Paper Trading Controls
+      // Positions for a newly saved paper trade: a deep copy of the
+      // builder legs with the trade's expiry stamped onto any leg that
+      // follows the main expiry (null). Without the stamp, the legs
+      // re-price at the builder's CURRENT main expiry on every render —
+      // after a reload the main expiry resets to nearest, and on 5 Dec
+      // 2026 a 25-Jan-2027 condor was re-priced at the 08-Dec chain
+      // (3 DTE): net premium ₹117 instead of ₹11,869, a phantom P&L of
+      // ₹11,752 and a false "Target hit". Explicit per-leg expiries
+      // (calendars/diagonals) are left alone.
+      function paperPositionsForSave() {
+        return JSON.parse(JSON.stringify(state.legs)).map((l) => {
+          if (!l.expiry) l.expiry = state.expiry;
+          return l;
+        });
+      }
+      // Same stamp for trades saved before this fix (their legs carry no
+      // expiry). Runs on load; persists only when something was stamped.
+      function stampTradeExpiries() {
+        let changed = false;
+        (state.paperTrades || []).forEach((t) => {
+          (t.positions || []).forEach((p) => {
+            if (!p.expiry && t.expiry) { p.expiry = t.expiry; changed = true; }
+          });
+        });
+        return changed;
+      }
 function loadPaperTrades() {
         try {
           state.paperTrades = JSON.parse(localStorage.getItem(paperTradesCacheKey) || '[]');
         } catch (_) { state.paperTrades = []; }
+        if (stampTradeExpiries()) savePaperTrades();
       }
       function savePaperTrades() {
         try {
@@ -9298,7 +9408,7 @@ function loadPaperTrades() {
           entrySpot: getSpot(),
           targetDte: 5,
           status: 'open',
-          positions: JSON.parse(JSON.stringify(state.legs)),
+          positions: paperPositionsForSave(),
           events: [{ at: Date.now(), text: `Entered paper trade: ${state.activeTemplateName || 'Custom Strategy'}` }]
         };
         state.paperTrades.unshift(trade);
@@ -9324,7 +9434,7 @@ function loadPaperTrades() {
           entrySpot: getSpot(),
           targetDte: 5,
           status: 'open',
-          positions: JSON.parse(JSON.stringify(state.legs)),
+          positions: paperPositionsForSave(),
           events: [{ at: Date.now(), text: `Created new paper trade: ${state.activeTemplateName || 'Custom Strategy'}` }]
         };
         state.paperTrades.unshift(trade);
@@ -9406,7 +9516,7 @@ function loadPaperTrades() {
           entrySpot: getSpot(),
           targetDte: 5,
           status: 'open',
-          positions: JSON.parse(JSON.stringify(state.legs)),
+          positions: paperPositionsForSave(),
           events: [{ at: Date.now(), text: `Saved paper trade: ${state.activeTemplateName || 'Custom Strategy'} (hold to 5 DTE)` }]
         };
         state.paperTrades.unshift(trade);
@@ -9485,7 +9595,8 @@ function loadPaperTrades() {
       function savePaperStrategies(strategies) {
         try {
           localStorage.setItem(paperStrategyCacheKey, JSON.stringify(strategies));
-        } catch (_) {}
+          return true;
+        } catch (_) { return false; }
       }
       function refreshPaperStrategySelect() {
         const select = $('#savedPaperStrategiesSelect');
@@ -9496,9 +9607,13 @@ function loadPaperTrades() {
       }
       $('#savePaperStrategyBtn').addEventListener('click', () => {
         if (!state.legs.length) { toast('No strategy loaded.'); return; }
-        const name = prompt('Save strategy as:', state.activeTemplateName || 'Custom Paper Strategy');
-        if (!name) return;
+        // No native prompt(): a dismissed prompt used to abort the save
+        // silently with no feedback at all. Save directly under the
+        // template name (de-duplicated) and say so.
         const strategies = loadPaperStrategies();
+        const base = state.activeTemplateName || 'Custom Paper Strategy';
+        const name = (typeof BacktestCore !== 'undefined' && BacktestCore.nextUniqueName)
+          ? BacktestCore.nextUniqueName(strategies.map((s) => s.name), base) : base;
         strategies.unshift({
           name,
           expiry: state.expiry,
@@ -9506,8 +9621,10 @@ function loadPaperTrades() {
           savedAt: Date.now(),
           netCreditTarget: state.legs.find(l => l.type === 'PE' && l.action === 'SELL') ? 'Net Credit' : 'Net Debit'
         });
-        savePaperStrategies(strategies);
+        if (!savePaperStrategies(strategies)) { toast('Could not save — browser storage is unavailable.'); return; }
         refreshPaperStrategySelect();
+        const select = $('#savedPaperStrategiesSelect');
+        if (select) { select.style.display = 'inline-block'; select.value = '0'; }
         toast(`Saved "${name}" to paper trade library.`);
       });
       $('#loadPaperStrategyBtn').addEventListener('click', () => {
@@ -11866,7 +11983,15 @@ function finishBacktest() {
       const templateStrategyNames = templates
         .filter((t) => Array.isArray(t.legs) && t.legs.length && t.name)
         .map((t) => t.name);
-      const allStrategyNames = [...new Set([...curatedStrategyNames, ...templateStrategyNames])];
+      // Bucket rows too: the Day-by-Day engine already runs them (via
+      // getExtraTemplateStrategies, same source as the full-library run),
+      // but this selector only listed the 17 library templates, so a
+      // bucket row like the Wide Iron Condor could not be picked one at
+      // a time. (Day-by-Day bucket figures are NOT the validated figures
+      // — it runs bucket rows without their tested management — so the
+      // Guide's warning on that still applies.)
+      const extraStrategyNames = getExtraTemplateStrategies([]).map((s) => s.name);
+      const allStrategyNames = [...new Set([...curatedStrategyNames, ...templateStrategyNames, ...extraStrategyNames])];
 
       const customStrategySelect = $('#btCustomStrategy');
       const customStrategyLabel = $('#btCustomStrategyLabel');
@@ -17069,15 +17194,14 @@ window.renderTradeLedger = function() {
   }
 
   window.openOpstraInSeparateWindow = function() {
-    if (!scenarioLegs.length) syncStrategyFromBuilder();
     const config = scenarioConfig();
-    const payload = {
-      ...window.getBuilderScenario(), legs: config.legs, spot: config.startSpot,
-      startDate: config.start, endDate: config.end, iv: config.vol * 100, slippage: config.slippage
-    };
-    try {
-      localStorage.setItem('opstra_standalone_state', JSON.stringify(payload));
-    } catch {
+    // Publish the BUILDER's current legs (not the scenario panel's legs,
+    // which may hold an older sync or hand rolls) plus the panel's window
+    // settings, so the new tab opens on the strategy on screen.
+    const ok = (typeof window.publishBuilderStrategy === 'function')
+      ? window.publishBuilderStrategy({ startDate: config.start, endDate: config.end, iv: config.vol * 100, slippage: config.slippage })
+      : false;
+    if (!ok) {
       setScenarioStatus('Browser storage is unavailable, so the separate window can’t receive the current strategy.');
       return;
     }

@@ -299,7 +299,7 @@ test('scenario labels backfilled and carried-forward marks honestly', () => {
   assert.deepEqual(tail.rows.map((r) => r.spotSource), ['observed', 'observed']);
 });
 
-const { reanchorLegs, generateWeeklyExpiries } = require('./backtest-core.js');
+const { reanchorLegs, generateWeeklyExpiries, resolveTradeLegExpiry, nextUniqueName } = require('./backtest-core.js');
 
 test('reanchorLegs keeps each leg offset from the old anchor on the 50-pt grid', () => {
   const workbench = [
@@ -314,6 +314,44 @@ test('reanchorLegs keeps each leg offset from the old anchor on the 50-pt grid',
   assert.ok(moved.every((l) => l.entryPrice === null), 'entry prices cleared for re-pricing');
   assert.deepEqual(workbench.map((l) => l.strike), [25100, 24500, 26100, 26700], 'input legs not mutated');
   assert.deepEqual(reanchorLegs(workbench, 25600, 25607.2).map((l) => l.strike), [25100, 24500, 26100, 26700], 'same-spot re-anchor is a no-op');
+});
+
+// Fix round 5 Dec 2026: a saved paper trade's leg must be priced at the
+// trade's own expiry, never at the builder's current main expiry (which
+// resets to nearest on reload — a 25-Jan-2027 condor was re-priced at the
+// 08-Dec chain and showed a phantom ₹11,752 profit).
+test('resolveTradeLegExpiry prefers the leg, then the trade, then the main expiry', () => {
+  assert.equal(resolveTradeLegExpiry(null, '25-Jan-2027', '08-Dec-2026'), '25-Jan-2027', 'trade expiry beats main expiry');
+  assert.equal(resolveTradeLegExpiry('08-Dec-2026', '25-Jan-2027', '08-Dec-2026'), '08-Dec-2026', 'an explicit per-leg expiry (calendar) still wins');
+  assert.equal(resolveTradeLegExpiry(null, null, '08-Dec-2026'), '08-Dec-2026', 'no trade expiry falls back to main');
+  assert.equal(resolveTradeLegExpiry(null, null, null), '', 'nothing set resolves to empty');
+  assert.equal(resolveTradeLegExpiry(undefined, '25-Jan-2027', '08-Dec-2026'), '25-Jan-2027', 'undefined leg expiry is the same as null');
+});
+
+// Fix round 5 Dec 2026: Sync from Builder must carry the builder's current
+// legs re-based to the replay start-date spot (reanchorLegs), so the
+// Wide Iron Condor built at ATM 25,700 replays at the 1 Sep 2026 ATM
+// (24,055.80) with its ±1000/±1500 offsets intact, not as far-away strikes.
+test('sync payload re-anchors the condor offsets to the replay start spot', () => {
+  const condor = [
+    { action: 'SELL', type: 'PE', strike: 24700, qty: 1 },
+    { action: 'BUY', type: 'PE', strike: 24200, qty: 1 },
+    { action: 'SELL', type: 'CE', strike: 26700, qty: 1 },
+    { action: 'BUY', type: 'CE', strike: 27200, qty: 1 }
+  ];
+  const anchored = reanchorLegs(condor, 25700, 24055.80);
+  assert.deepEqual(anchored.map((l) => l.strike), [23050, 22550, 25050, 25550], 'offsets -1000/-1500/+1000/+1500 kept around the 24,050 ATM');
+  assert.ok(anchored.every((l) => l.entryPrice === null), 'entry prices cleared for re-pricing at the start date');
+});
+
+// Fix round 5 Dec 2026: Save Strategy no longer asks for a name with a
+// blocking prompt() (a dismissed prompt silently aborted the save); it
+// saves under the template name, de-duplicated here.
+test('nextUniqueName de-duplicates saved strategy names', () => {
+  assert.equal(nextUniqueName([], 'Long Range Wide Iron Condor ±1000/±1500'), 'Long Range Wide Iron Condor ±1000/±1500');
+  assert.equal(nextUniqueName(['Long Range Wide Iron Condor ±1000/±1500'], 'Long Range Wide Iron Condor ±1000/±1500'), 'Long Range Wide Iron Condor ±1000/±1500 (2)');
+  assert.equal(nextUniqueName(['X', 'X (2)'], 'X'), 'X (3)');
+  assert.equal(nextUniqueName(null, ''), 'Custom Paper Strategy');
 });
 
 test('generateWeeklyExpiries returns every weekly Tuesday, including 1st-of-month expiries', () => {

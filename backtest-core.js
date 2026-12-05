@@ -526,5 +526,36 @@
     return out;
   }
 
-  return { isoDay, historicalTrades, rollingTrades, parseCsv, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt, quotesFromSnapshots, reanchorLegs, generateWeeklyExpiries };
+  /**
+   * Which expiry a saved paper trade's leg is priced at: the leg's own
+   * expiry first, else the trade's expiry, else the builder's current
+   * (main) expiry. A saved leg has no expiry of its own (null = follow
+   * the main expiry when it was built), so without the trade's expiry the
+   * leg re-prices at whatever the main expiry happens to be when the page
+   * re-renders — after a reload the main expiry resets to nearest, and
+   * on 5 Dec 2026 a 25-Jan-2027 condor was re-priced at the 08-Dec chain
+   * (3 DTE): net premium ₹117 instead of ₹11,869, a phantom P&L of
+   * ₹11,752 and a false "Target hit". The trade's expiry must win.
+   */
+  function resolveTradeLegExpiry(legExpiry, tradeExpiry, mainExpiry) {
+    return legExpiry || tradeExpiry || mainExpiry || '';
+  }
+
+  /**
+   * First unused strategy name: `base`, then `base (2)`, `base (3)`, …
+   * Used by Save Strategy, which used to ask for a name with a blocking
+   * native prompt() — an automated or dismissed prompt silently aborted
+   * the save with no feedback. It now saves directly under the template
+   * name, de-duplicated here.
+   */
+  function nextUniqueName(existingNames, base) {
+    const have = new Set(existingNames || []);
+    const name = String(base || 'Custom Paper Strategy');
+    if (!have.has(name)) return name;
+    let n = 2;
+    while (have.has(`${name} (${n})`)) n++;
+    return `${name} (${n})`;
+  }
+
+  return { isoDay, historicalTrades, rollingTrades, parseCsv, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt, quotesFromSnapshots, reanchorLegs, generateWeeklyExpiries, resolveTradeLegExpiry, nextUniqueName };
 });
