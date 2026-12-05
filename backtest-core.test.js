@@ -228,7 +228,7 @@ test('historicalTrades prices options with the shared Black-Scholes price, not t
   // After the fix these must match rollingTrades exactly (same legs, same price).
   const rollStraddle = rollingTrades(hist, [['SELL', 'CE', 0, 1], ['SELL', 'PE', 0, 1]]);
   const rollCondor = rollingTrades(hist, [['BUY', 'PE', -800, 1], ['SELL', 'PE', -400, 1], ['SELL', 'CE', 400, 1], ['BUY', 'CE', 800, 1]]);
-  assert.equal(straddle.length, 92);
+  assert.equal(straddle.length, 93); // 45-DTE base grows as the CSV extends (was 92 through the 24-Nov-2026 expiry; the 1-Dec-2026 expiry has since settled)
   assert.ok(Math.abs(straddle.reduce((a, r) => a + r.netPnl, 0) - rollStraddle.totalNet) < 1);
   assert.ok(Math.abs(condor.reduce((a, r) => a + r.netPnl, 0) - rollCondor.totalNet) < 1);
   // The old buggy price overstated the straddle by ~12x; the corrected total is under 200k.
@@ -239,7 +239,7 @@ test('historicalTrades bull call spread can win (debit sign fixed)', () => {
   const fs = require('node:fs');
   const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
   const bull = historicalTrades(hist, { strategy: 'bull_call_spread' });
-  assert.equal(bull.length, 92);
+  assert.equal(bull.length, 93); // same 45-DTE base as above (was 92)
   assert.ok(bull.filter(r => r.netPnl > 0).length > 0, 'a debit spread must win on up weeks');
   assert.ok(bull.reduce((a, r) => a + r.netPnl, 0) > -200000, 'total must not be the old -1.1m artefact');
 });
@@ -249,8 +249,8 @@ test('rollingTrades backtests any template over all weekly expiries', () => {
   const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
   const workbench = [['SELL', 'PE', -500, 1], ['BUY', 'PE', -1100, 1], ['SELL', 'PE', -1500, 1], ['BUY', 'PE', -2200, 1], ['BUY', 'PE', -2700, 1], ['SELL', 'PE', -3300, 1], ['SELL', 'CE', 500, 1], ['BUY', 'CE', 1100, 1], ['SELL', 'CE', 1500, 1], ['BUY', 'CE', 2200, 1], ['BUY', 'CE', 2700, 1], ['SELL', 'CE', 3300, 1]];
   const result = rollingTrades(hist, workbench);
-  assert.equal(result.trades.length, 92);
-  assert.ok(result.wins > 0 && result.wins < 92);
+  assert.equal(result.trades.length, 93); // rolling base, same growth as above (was 92)
+  assert.ok(result.wins > 0 && result.wins < 93);
   assert.ok(Number.isFinite(result.totalNet) && Number.isFinite(result.maxDrawdown));
   assert.deepEqual(rollingTrades(hist, []), { trades: [], wins: 0, winRate: 0, totalNet: 0, avgNet: 0, best: 0, worst: 0, maxDrawdown: 0 });
 });
@@ -265,7 +265,12 @@ test('scenario labels backfilled and carried-forward marks honestly', () => {
   assert.ok(early.rows.length > 0);
   assert.ok(early.rows.every((row) => row.spotSource === 'backfilled'), `sources: ${[...new Set(early.rows.map((r) => r.spotSource))].join(',')}`);
   // Start after the series: marks carry the last observation forward.
-  const late = scenario({ legs, start: '2026-12-01', end: '2026-12-08', startSpot: 25400, vol: 0.15, lotSize: 65, slippage: 0.5, series: hist.observations });
+  // The window is derived from the CSV's last date (it used to be a
+  // hardcoded Dec 2026 window, which broke when the series grew past it).
+  const lastIso = hist.observations[hist.observations.length - 1].iso;
+  const lateStart = new Date(Date.parse(lastIso + 'T00:00:00Z') + 3 * 86400000).toISOString().slice(0, 10);
+  const lateEnd = new Date(Date.parse(lastIso + 'T00:00:00Z') + 7 * 86400000).toISOString().slice(0, 10);
+  const late = scenario({ legs, start: lateStart, end: lateEnd, startSpot: 25400, vol: 0.15, lotSize: 65, slippage: 0.5, series: hist.observations });
   assert.ok(late.rows.length > 0);
   assert.ok(late.rows.every((row) => row.spotSource === 'carried-forward'), `sources: ${[...new Set(late.rows.map((r) => r.spotSource))].join(',')}`);
   // Inside the series, the label follows the CSV row's own source. The CSV

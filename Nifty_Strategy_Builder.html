@@ -329,6 +329,17 @@
     body[data-layout="dashboard"] .rail { display: none; }
     body[data-layout="dashboard"] section.board[aria-label="Positions"] { grid-column: 1; }
     body[data-layout="dashboard"] .street { grid-column: 2; }
+    /* Single-column layout (default): Opstra-style top-to-bottom — preset
+       picker, then Positions, then the analysis board, then the tools. The
+       3-column Pro workbench stays one click away on the Layout buttons. */
+    body[data-layout="single"] .workspace { grid-template-columns: minmax(0, 1fr); }
+    body[data-layout="single"] .rail, body[data-layout="single"] section.board[aria-label="Positions"], body[data-layout="single"] .street { grid-column: 1; position: static; max-height: none; }
+    body[data-layout="single"] #advancedTools { grid-column: 1 / -1; }
+    body[data-layout="pro"] .workspace { grid-template-columns: 250px minmax(520px, 1.1fr) minmax(420px, .9fr); }
+    body[data-layout="pro"] .rail { grid-column: 1; position: sticky; top: 12px; max-height: calc(100vh - 24px); }
+    body[data-layout="pro"] section.board[aria-label="Positions"] { grid-column: 2; }
+    body[data-layout="pro"] .street { grid-column: 3; }
+    body[data-layout="pro"] #advancedTools { grid-column: 2 / -1; }
     .dash-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
     .dash-strip .ds { text-align: center; }
     .dash-strip .ds .k { font-size: 9px; color: var(--muted); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
@@ -344,6 +355,14 @@
     .rail { grid-column: 1; padding: 0; overflow: hidden; position: sticky; top: 12px; display: flex; flex-direction: column; max-height: calc(100vh - 24px); }
     section.board[aria-label="Positions"] { grid-column: 2; }
     .street { grid-column: 3; display: grid; gap: 12px; min-width: 0; }
+    /* Grid items default to min-width:auto, so a wide table or tab strip
+       could force its column wider than its fr track and push the street
+       panel (and its tab strip) past the viewport. Let panels shrink and
+       scroll internally instead. */
+    .workspace > * { min-width: 0; }
+    .workspace .street > .board,
+    .workspace .street .tabs,
+    .workspace .street .tab-pane { min-width: 0; max-width: 100%; }
     .risk-rail { position: static; height: auto; }
     .risk-panel { padding: 12px; display: grid; gap: 10px; }
     .risk-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
@@ -389,6 +408,7 @@
     }
     .dir-btn:hover { border-color: #9fb0c0; }
     .dir-btn[aria-pressed="true"] { color: #fff; border-color: transparent; }
+    .seg-btn[aria-pressed="true"] { background: var(--teal); color: #fff; border-color: transparent; }
     .dir-btn[data-dir="Bullish"][aria-pressed="true"] { background: var(--green); }
     .dir-btn[data-dir="Bearish"][aria-pressed="true"] { background: var(--red); }
     .dir-btn[data-dir="Non-Directional"][aria-pressed="true"] { background: #4a5563; }
@@ -546,17 +566,28 @@
 
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; }
-    .legs { min-width: 720px; table-layout: fixed; }
-    .legs th { font-size: 9px; }
-    .legs th:nth-child(1) { width: 11%; }
-    .legs th:nth-child(2) { width: 9%; }
-    .legs th:nth-child(3) { width: 8%; }
-    .legs th:nth-child(4) { width: 15%; }
-    .legs th:nth-child(5) { width: 11%; }
+    /* Positions table must fit its panel: the old 720px floor forced a
+       horizontal scroll that hid the EXPIRY column (and NET PREMIUM) at
+       common widths. EXPIRY gets the widest share so its date + DTE read
+       in the cell; ACTION sticks left if the table still scrolls. */
+    .legs { min-width: 0; table-layout: fixed; }
+    .legs th { font-size: 9px; padding: 8px 4px; }
+    .legs td { padding: 5px 4px; }
+    .legs th:nth-child(1) { width: 9%; }
+    .legs th:nth-child(2) { width: 7%; }
+    .legs th:nth-child(3) { width: 9%; }
+    .legs th:nth-child(4) { width: 11%; }
+    .legs th:nth-child(5) { width: 18%; }
     .legs th:nth-child(6) { width: 10%; }
-    .legs th:nth-child(7) { width: 12%; }
-    .legs th:nth-child(8) { width: 14%; }
-    .legs th:nth-child(9) { width: 6%; }
+    .legs th:nth-child(7) { width: 11%; }
+    .legs th:nth-child(8) { width: 12%; }
+    .legs th:nth-child(9) { width: 9%; }
+    .legs th:nth-child(10) { width: 4%; }
+    .legs th:first-child, .legs td:first-child { position: sticky; left: 0; z-index: 2; box-shadow: 1px 0 0 var(--border); }
+    .legs th:first-child { background: #f2f5f8; }
+    .legs td:first-child { background: var(--panel); }
+    .legs tr.tr-loss td:first-child { background: #fdf2f2; }
+    body.dark .legs tr.tr-loss td:first-child { background: var(--panel); }
     th {
       padding: 8px 8px;
       text-align: left;
@@ -580,6 +611,7 @@
       border-radius: 5px;
       background: #fff;
       font-size: 11.5px;
+      text-overflow: ellipsis;
     }
     .legs input:hover, .legs select:hover { border-color: #a9b8c6; }
     .legs .remove {
@@ -600,6 +632,8 @@
     .sell { color: var(--red); font-weight: 700; }
     .positive { color: var(--green); }
     .negative { color: var(--red); }
+    /* Losing trades / losing periods: red row tint (mark trades in loss red). */
+    tr.tr-loss td { background: rgba(239,68,68,0.07); }
     .muted { color: var(--muted); }
     .empty-row td { padding: 26px 12px; text-align: center; color: var(--muted); font-size: 12px; }
 
@@ -1070,6 +1104,11 @@
     <nav aria-label="Main navigation">
       <a href="Nifty_Strategy_Builder.html" aria-current="page">Strategy builder</a>
       <a href="Nifty_Portfolio.html">Portfolio</a>
+      <a href="#chain" onclick="event.preventDefault(); switchTab('viewChain');">Option Chain</a>
+      <a href="#skew" onclick="event.preventDefault(); switchTab('section-skew');">OI &amp; Skew</a>
+      <a href="#screener" onclick="event.preventDefault(); switchTab('section-screener');">Screener</a>
+      <a href="#backtest" onclick="event.preventDefault(); switchTab('viewBacktest');">Backtest</a>
+      <a href="#simulator" onclick="event.preventDefault(); switchTab('section-simulator');">Simulator</a>
     </nav>
     <div class="nav-spacer"></div>
     <div class="chip-row" id="marketStatusChips">
@@ -1080,11 +1119,13 @@
     <div class="nav-actions">
       <span style="display:inline-flex; gap:4px; align-items:center;" title="Layout: Pro (3-column workbench), Focus (payoff only), Dashboard (market snapshot first) — like Opstra / Sensibull / OptionStrat">
         <span style="font-size:10px; color:#ffffffaa; font-weight:700;">Layout:</span>
+        <button class="layout-btn" type="button" data-layout="single" onclick="setLayout('single')">Single</button>
         <button class="layout-btn" type="button" data-layout="pro" onclick="setLayout('pro')">Pro</button>
         <button class="layout-btn" type="button" data-layout="focus" onclick="setLayout('focus')">Focus</button>
         <button class="layout-btn" type="button" data-layout="dashboard" onclick="setLayout('dashboard')">Dashboard</button>
       </span>
       <button class="theme-toggle" id="themeToggle" type="button" title="Toggle dark mode">Theme</button>
+      <button class="nav-btn solid" id="createStrategyBtn" type="button" title="Start a fresh strategy — clears the current legs">＋ Create</button>
       <button class="nav-btn" id="refreshBtn" type="button">Refresh NSE data</button>
       <button class="nav-btn solid" id="exportBtn" type="button">Export CSV</button>
     </div>
@@ -1100,6 +1141,12 @@
        <div class="ds"><div class="k">IV Percentile</div><div class="v" id="dashIvPct">--</div></div>
        <div class="ds"><div class="k">Max Pain</div><div class="v" id="dashMaxPain">--</div></div>
        <div class="ds"><div class="k">Expected Range ±1σ</div><div class="v" id="dashRange">--</div></div>
+       <div class="ds"><div class="k">Spot Δ (prev close)</div><div class="v" id="dashSpotChg">--</div></div>
+       <div class="ds" title="No live futures feed on this free stack — the futures price input is manual, so no premium is shown"><div class="k">Futures Prem/Disc</div><div class="v" id="dashFut">—</div></div>
+       <div class="ds"><div class="k">Lot Size</div><div class="v" id="dashLot">--</div></div>
+       <div class="ds"><div class="k">DTE</div><div class="v" id="dashDte">--</div></div>
+       <div class="ds" title="Sets the payoff date for the before-expiry (theoretical) valuation — same as the what-if date under the payoff chart"><div class="k">Payoff Date</div><input type="date" id="dashPayoffDate" aria-label="Payoff date" style="border:1px solid var(--border); border-radius:4px; background:var(--card); padding:2px 4px; font-size:12px;"></div>
+       <span class="muted" style="font-size:10.5px; align-self:center;">BANKNIFTY / FINNIFTY: no feed — NIFTY only</span>
      </div>
      <!-- User Mode Selector (PRD Phase 2) -->
      <div style="display:flex; gap:6px; margin-bottom:8px; align-items:center;">
@@ -1155,6 +1202,7 @@
           <span>Segment</span>
           <select id="segmentSelect" aria-label="Segment">
             <option value="Options">Options</option>
+            <option value="Futures">Futures</option>
           </select>
         </label>
         <label class="field">
@@ -1210,37 +1258,29 @@
         </div>
       </div>
       <div class="feature-grid">
-        <a href="#payoff" class="feature-card primary" onclick="event.preventDefault(); switchTab('viewPayoff');" title="View strategy payoff graph and Greeks">
-          <span class="f-title">Payoff Chart</span>
-          <span class="f-sub">Risk-reward profile, Greeks, breakevens</span>
+        <a href="#algo" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-algo');" title="Trade finder algorithm">
+          <span class="f-title">Strategy Finder</span>
+          <span class="f-sub">Filter by view, risk bias, POP%</span>
         </a>
-        <a href="#backtest" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-backtest');" title="Backtest strategy performance">
-          <span class="f-title">Backtester</span>
-          <span class="f-sub">37+ strategies, walk-forward, drawdown</span>
+        <a href="#market" class="feature-card secondary" onclick="event.preventDefault(); switchTab('dashStrip');" title="Market overview — spot, VIX, PCR, IV percentile, Max Pain">
+          <span class="f-title">Market Overview</span>
+          <span class="f-sub">Spot, VIX, PCR, IV percentile, Max Pain</span>
         </a>
-        <a href="#paper" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('paperTradeDeck');" title="Paper trading deck">
-          <span class="f-title">Paper Trading</span>
-          <span class="f-sub">Save/load positions, track P&L live</span>
+        <a href="#oi" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('viewChain');" title="Open interest analysis — OI by strike, Max Pain, PCR">
+          <span class="f-title">Open Interest Analysis</span>
+          <span class="f-sub">OI by strike, buildup, Max Pain</span>
         </a>
         <a href="#skew" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-skew');" title="Volatility skew analysis">
-          <span class="f-title">Vol Skew</span>
+          <span class="f-title">Volatility Skew Analysis</span>
           <span class="f-sub">IV term structure, skew interpretation</span>
         </a>
-        <a href="#surface" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-surface');" title="Volatility surface 3D">
-          <span class="f-title">Vol Surface</span>
-          <span class="f-sub">Strike × DTE × IV heatmap</span>
-        </a>
-        <a href="#simulator" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('section-simulator');" title="Options simulator">
+        <a href="#simulator" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-simulator');" title="Options simulator">
           <span class="f-title">Simulator</span>
           <span class="f-sub">45-day trade replay, day-by-day P&L</span>
         </a>
-        <a href="#algo" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-algo');" title="Trade finder algorithm">
-          <span class="f-title">Trade Finder</span>
-          <span class="f-sub">Filter by view, risk bias, POP%</span>
-        </a>
-        <a href="#quant" class="feature-card secondary" onclick="event.preventDefault(); switchTab('section-quant');" title="Quant engine position sizing">
-          <span class="f-title">Quant Engine</span>
-          <span class="f-sub">Kelly, Vol targeting, Risk of Ruin</span>
+        <a href="#backtest" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('section-backtest');" title="Backtest strategy performance">
+          <span class="f-title">Backtester</span>
+          <span class="f-sub">37+ strategies, walk-forward, drawdown</span>
         </a>
       </div>
     </section>
@@ -1321,6 +1361,7 @@
               <button class="btn small ghost" id="importStrategyJsonBtn" type="button" title="Import WideRange JSON/TXT strategy file">📤 Load JSON</button>
               <button class="btn small ghost" id="reestimatePricesBtn" type="button" title="Re-estimate entry prices using Black-Scholes for missing strikes" disabled>🔄 Re-estimate</button>
               <button class="btn small" id="backtestStrategyBtn" type="button" style="background:#0f8271; color:#fff; font-weight:600;" title="Simulate day-by-day P&L for loaded strategy" onclick="openDayWiseBacktest()">📈 Backtest</button>
+              <button class="btn small" id="savePaperTradeBtn" type="button" style="background:#0f8271; color:#fff; font-weight:600;" title="Save the current trade as a paper trade — hold to 5 DTE, then close. Monitor it daily in the Paper Trade Deck.">💾 Save Paper Trade</button>
               <button class="btn small ghost" id="clearBtn" type="button">Clear all</button>
             </div>
           </div>
@@ -1344,10 +1385,11 @@
               </div>
             </div>
             <div class="field">
-              <span>Option type</span>
-              <div class="seg" role="radiogroup" aria-label="Option type">
+              <span>Type</span>
+              <div class="seg" role="radiogroup" aria-label="Leg type">
                 <label><input type="radio" name="legType" value="CE" checked>Call</label>
                 <label><input type="radio" name="legType" value="PE">Put</label>
+                <label><input type="radio" name="legType" value="FUT">Futures</label>
               </div>
             </div>
             <label class="field">
@@ -1390,9 +1432,11 @@
         <section class="board" aria-label="Strategy analysis">
           <nav class="tabs" role="tablist">
             <button class="tab" id="tabPayoff" role="tab" aria-selected="true" data-tab="payoff">Payoff Chart</button>
+            <button class="tab" id="tabFutures" role="tab" aria-selected="false" data-tab="futures">Futures Chart</button>
+            <button class="tab" id="tabGreeks" role="tab" aria-selected="false" data-tab="greeks">Greeks Exposure</button>
+            <button class="tab" id="tabPnl" role="tab" aria-selected="false" data-tab="pnl">P&amp;L</button>
             <button class="tab" id="tabChain" role="tab" aria-selected="false" data-tab="chain">Option Chain</button>
             <button class="tab" id="tabTable" role="tab" aria-selected="false" data-tab="table">Payoff Table</button>
-            <button class="tab" id="tabGreeks" role="tab" aria-selected="false" data-tab="greeks">Greeks Exposure</button>
             <button class="tab" id="tabBacktest" role="tab" aria-selected="false" data-tab="backtest">📈 Day-by-Day Backtest</button>
           </nav>
 
@@ -1446,6 +1490,7 @@
                 <div class="metric"><span class="k">Breakeven(s)</span><span class="v" id="mBreakeven">--</span></div>
                 <div class="metric"><span class="k">Probability of Profit (POP)</span><span class="v" id="mPop">--</span></div>
                 <div class="metric"><span class="k">Net Premium</span><span class="v" id="mNetPremium">--</span></div>
+                <div class="metric"><span class="k">Live P&amp;L (MTM)</span><span class="v" id="mLivePnl">--</span></div>
                 <div class="metric"><span class="k">Margin Required</span><span class="v" id="mMargin">--</span></div>
                 <div class="metric"><span class="k">Expected Move (±1σ)</span><span class="v" id="mExpMove">--</span></div>
               </aside>
@@ -1471,15 +1516,97 @@
                 <div class="v" id="scenarioResult">--</div>
               </div>
             </div>
+            <div class="whatif-row" style="display:flex; gap:18px; flex-wrap:wrap; align-items:flex-end; margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
+              <div style="flex:1; min-width:170px;">
+                <label style="display:flex; justify-content:space-between; font-size:11.5px;"><span>Spot <span class="muted">(%)</span></span><strong id="wiSpotVal">0%</strong></label>
+                <input id="wiSpot" type="range" min="-10" max="10" step="0.5" value="0" style="width:100%;" aria-label="Spot move percent">
+                <div class="muted" style="font-size:10.5px;" id="wiSpotHint">Spot at live price</div>
+              </div>
+              <div style="flex:1; min-width:170px;">
+                <label style="display:flex; justify-content:space-between; font-size:11.5px;"><span>IV <span class="muted">(%)</span></span><strong id="wiIvVal">0%</strong></label>
+                <input id="wiIv" type="range" min="-50" max="50" step="1" value="0" style="width:100%;" aria-label="Implied volatility move percent">
+                <div class="muted" style="font-size:10.5px;" id="wiIvHint">IV at live level</div>
+              </div>
+              <div style="flex:1; min-width:170px;">
+                <label style="display:flex; justify-content:space-between; font-size:11.5px;"><span>Next n Days</span><strong id="wiDaysVal">0d</strong></label>
+                <input id="wiDays" type="range" min="0" max="45" step="1" value="0" style="width:100%;" aria-label="Days forward for before-expiry valuation">
+                <div class="muted" style="font-size:10.5px;" id="wiDaysHint">Valued today</div>
+              </div>
+              <label class="field tight" style="min-width:150px;">
+                <span>Payoff date</span>
+                <input id="wiDate" type="date" aria-label="Payoff date for before-expiry valuation">
+              </label>
+              <button class="btn small ghost" id="wiReset" type="button" title="Clear all what-if inputs">Reset</button>
+            </div>
+            <div class="muted" style="font-size:11px; margin:0 0 8px;">What-if sliders move the scenario inputs above — the theoretical (dashed) curve, payoff table, POP and Greeks all update live. The expiry payoff (solid line) and breakevens do not move: they are fixed by the legs.</div>
+          </div>
+
+          <!-- Tab: Futures Chart -->
+          <div id="viewFutures" class="tab-pane" hidden>
+            <div style="display:flex; gap:14px; align-items:center; padding:10px 14px; flex-wrap:wrap;">
+              <label style="display:flex; align-items:center; gap:6px; font-size:12px;">Range
+                <select id="futRange" aria-label="History range" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                  <option value="90">3 months</option>
+                  <option value="180" selected>6 months</option>
+                  <option value="365">1 year</option>
+                  <option value="0">All history</option>
+                </select>
+              </label>
+              <label style="display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;"><input type="checkbox" id="futShowFan" checked> Projected fan (±1σ / ±2σ to expiry)</label>
+              <span class="muted" style="font-size:11px;">Daily closes from NSE bhavcopies (end-of-day). No intraday candles exist in our data — this is a closes line, not a candlestick chart.</span>
+            </div>
+            <div style="padding:0 14px 14px;"><canvas id="futuresChart" height="320" style="width:100%;"></canvas></div>
+            <div class="muted" style="font-size:11px; padding:0 14px 12px;" id="futuresChartNote"></div>
+          </div>
+
+          <!-- Tab: P&L -->
+          <div id="viewPnl" class="tab-pane" hidden>
+            <div class="table-wrap">
+              <table class="payoff-table">
+                <thead>
+                  <tr>
+                    <th>Position Leg</th>
+                    <th class="num">Entry</th>
+                    <th class="num">Current</th>
+                    <th class="num">Exit @ Expiry</th>
+                    <th class="num">P&amp;L Now</th>
+                    <th class="num">P&amp;L @ Expiry</th>
+                    <th class="num">Net Premium</th>
+                  </tr>
+                </thead>
+                <tbody id="pnlBody"></tbody>
+              </table>
+            </div>
+            <div class="muted" style="font-size:11px; padding:8px 14px;">Exit @ Expiry is the leg's intrinsic value at expiry if the spot stays where it is now (a future settles at the spot). P&amp;L @ Expiry is the payoff at expiry at the current spot — not a forecast.</div>
           </div>
 
           <!-- Tab 2: Option Chain View -->
           <div id="viewChain" class="tab-pane" hidden>
             <div class="chain-controls">
-              <span class="muted" style="font-size:11.5px;">Click <strong>B</strong> or <strong>S</strong> to quickly add legs directly into your strategy.</span>
+              <div style="display:flex; gap:4px;" role="group" aria-label="Chain mode">
+                <button type="button" class="btn small seg-btn" id="chainModeTrade" aria-pressed="true" title="Trade view: ITM Prob / IV / Greek / OI / LTP with Buy/Sell buttons">Trade</button>
+                <button type="button" class="btn small seg-btn" id="chainModeFull" aria-pressed="false" title="Full chain: OI Chng / OI / Volume / IV / LTP / Change with a totals row">Full chain</button>
+              </div>
+              <div style="display:flex; gap:4px;" role="group" aria-label="Strikes shown">
+                <button type="button" class="btn small seg-btn" id="chainScopeNear" aria-pressed="true">Near strikes</button>
+                <button type="button" class="btn small seg-btn" id="chainScopeAll" aria-pressed="false">All strikes</button>
+              </div>
+              <label style="display:flex; align-items:center; gap:4px; font-size:11.5px;">Greek
+                <select id="chainGreekSelect" aria-label="Greek column" style="padding:3px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                  <option value="delta" selected>Delta</option>
+                  <option value="theta">Theta</option>
+                  <option value="vega">Vega</option>
+                  <option value="gamma">Gamma</option>
+                  <option value="itm">ITM Prob</option>
+                </select>
+              </label>
+              <input id="chainSearchInput" type="text" placeholder="Search strike…" aria-label="Search strike" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); width:110px;">
+              <div id="chainExpiryChips" style="display:flex; gap:4px; flex-wrap:wrap;"></div>
               <div class="market-spacer"></div>
+              <button class="btn small" id="chainRefreshBtn" type="button" title="Re-fetch the live chain">↻ Refresh</button>
               <button class="btn small" id="jumpAtmBtn" type="button">Jump to ATM</button>
             </div>
+            <div class="muted" style="font-size:11px; margin:2px 0 8px;">Click <strong>B</strong> or <strong>S</strong> to add a leg. ITM Prob ≈ |Δ| (Black-Scholes). Full chain shows Chg OI / Volume / LTP change with a totals row. The chain refreshes on demand (5-min cache) — there is no live streaming on this free stack.</div>
             <div class="oi-summary" id="oiSummary" aria-label="OI summary">
               <div class="oi-sum"><span class="k">Max Pain</span><span class="v" id="oiSumMaxPain">--</span></div>
               <div class="oi-sum"><span class="k">PCR (OI)</span><span class="v" id="oiSumPcr">--</span></div>
@@ -1488,25 +1615,43 @@
               <div class="oi-sum"><span class="k">Highest Call OI</span><span class="v" id="oiSumHiCall">--</span></div>
               <div class="oi-sum"><span class="k">Highest Put OI</span><span class="v" id="oiSumHiPut">--</span></div>
             </div>
+            <div class="board" style="margin-bottom:10px; padding:10px 12px;" aria-label="OI chart">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <strong style="font-size:12px;">Open Interest by Strike</strong>
+                <span style="flex:1"></span>
+                <button class="seg-btn" type="button" data-oi-tab="oi" aria-pressed="true">OI</button>
+                <button class="seg-btn" type="button" data-oi-tab="buildup" aria-pressed="false">OI Buildup</button>
+                <button class="seg-btn" type="button" data-oi-tab="maxpain" aria-pressed="false">Max Pain</button>
+                <span class="muted" style="font-size:11px;">Daily data only — no intraday line</span>
+              </div>
+              <canvas id="oiChart" style="width:100%; height:220px; display:block; margin-top:8px;"></canvas>
+              <div class="muted" style="font-size:11px; margin-top:6px;">Call OI (teal) and Put OI (purple) by strike from the live chain. Dashed line = spot. Max Pain view draws the total pain curve; its minimum is the Max Pain strike.</div>
+            </div>
             <div class="table-wrap">
               <table class="chain-table">
-                <thead>
+                <thead id="chainHead">
                   <tr>
-                    <th colspan="5" style="text-align:center; background:#e8f1fa; color:#1f6fb2; border-right:1px solid var(--border);">CALLS</th>
+                    <th colspan="8" style="text-align:center; background:#e8f1fa; color:#1f6fb2; border-right:1px solid var(--border);">CALLS</th>
                     <th rowspan="2" class="num" style="text-align:center; background:#f7f9fb; width:90px;">STRIKE</th>
-                    <th colspan="5" style="text-align:center; background:#fdeaec; color:#cf3746; border-left:1px solid var(--border);">PUTS</th>
+                    <th colspan="8" style="text-align:center; background:#fdeaec; color:#cf3746; border-left:1px solid var(--border);">PUTS</th>
                   </tr>
                   <tr>
-                    <th class="num">OI</th>
+                    <th class="num">ITM Prob</th>
                     <th class="num">IV %</th>
+                    <th class="num">Δ</th>
+                    <th class="num">OI</th>
+                    <th class="num">Chg OI</th>
                     <th class="num">LTP</th>
                     <th style="text-align:center;">Buy</th>
                     <th style="text-align:center; border-right:1px solid var(--border);">Sell</th>
                     <th style="text-align:center; border-left:1px solid var(--border);">Buy</th>
                     <th style="text-align:center;">Sell</th>
                     <th class="num">LTP</th>
-                    <th class="num">IV %</th>
+                    <th class="num">Chg OI</th>
                     <th class="num">OI</th>
+                    <th class="num">Δ</th>
+                    <th class="num">IV %</th>
+                    <th class="num">ITM Prob</th>
                   </tr>
                 </thead>
                 <tbody id="chainBody">
@@ -1587,11 +1732,19 @@
                     <th class="num">Gamma (Γ)</th>
                     <th class="num">Theta (Θ / day)</th>
                     <th class="num">Vega (ν / 1% IV)</th>
-                    <th class="num">Implied Vol (IV)</th>
+                    <th class="num">Entry LTP</th>
+                    <th class="num">Open IV</th>
+                    <th class="num">Current IV</th>
+                    <th class="num">Current Price</th>
                   </tr>
                 </thead>
                 <tbody id="greeksBody"></tbody>
               </table>
+            </div>
+            <div style="padding:12px 14px;">
+              <div style="font-size:12px; font-weight:700; margin-bottom:4px;">Combined Greeks vs Spot</div>
+              <div class="muted" style="font-size:11px; margin-bottom:8px;">Net Delta, Theta and Vega as the underlying moves ±10% — each leg valued at its own expiry and IV (the what-if sliders apply). Gamma is in the table above.</div>
+              <canvas id="greeksChart" height="240" style="width:100%;"></canvas>
             </div>
           </div>
 
@@ -1900,6 +2053,7 @@
               <div class="stat red"><span class="k">Stop Loss (100%)</span><span class="v" id="ptStop">--</span></div>
               <div class="stat amber"><span class="k">DTE</span><span class="v" id="ptDte">--</span></div>
               <div class="stat violet"><span class="k">POP Remaining</span><span class="v" id="ptPop">--</span></div>
+              <div class="stat amber"><span class="k">Days to 5 DTE</span><span class="v" id="ptDaysTo5Dte">--</span></div>
             </div>
             <!-- Progress bar toward target -->
             <div style="padding:10px 14px; border-bottom:1px solid var(--border);">
@@ -1927,6 +2081,27 @@
                   </tr>
                 </thead>
                 <tbody id="paperLegsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Saved paper trades: every saved trade (open + closed) with entry date, days to the 5-DTE target, live/final P&L and entry-vs-current premium. A new save never overwrites an earlier one. -->
+          <div id="paperTradesListWrap" style="padding:12px 14px; border-top:1px solid var(--border);">
+            <div style="font-weight:800; font-size:12px; margin-bottom:8px;">Saved paper trades <span class="muted" style="font-weight:400;">— hold to 5 DTE, then close · monitor daily: each row re-prices live</span></div>
+            <div class="table-wrap">
+              <table class="legs">
+                <thead>
+                  <tr>
+                    <th>Trade</th>
+                    <th>Entry</th>
+                    <th>Expiry</th>
+                    <th>Status</th>
+                    <th class="num">Entry → Now</th>
+                    <th class="num">P&amp;L</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="paperTradesListBody"></tbody>
               </table>
             </div>
           </div>
@@ -2066,6 +2241,15 @@
                 <span class="sim-label">Profit Target %</span>
                 <input id="btProfitTargetPct" type="number" min="0" max="200" step="0.5" value="0">
               </label>
+              <label class="sim-field" style="flex:1 1 110px;" title="Not supported by the engine — the backtest holds every trade to the exit DTE and never trails a stop">
+                <span class="sim-label">Trailing SL % (n/a)</span>
+                <input type="number" value="0" disabled style="opacity:.5;">
+              </label>
+              <label class="sim-field" style="flex:1 1 110px;" title="Not supported by the engine — each expiry trades once, at the entry DTE">
+                <span class="sim-label">Re-entry (n/a)</span>
+                <input type="text" value="Off" disabled style="opacity:.5;">
+              </label>
+              <div class="muted" style="flex:1 1 100%; font-size:11px; line-height:1.5;">Stop-loss / profit-target are applied by the Simulator's scenario replay (its own fields take precedence; these Day-by-Day fields are the fallback) and shown as amounts on the Risk Dashboard. The Day-by-Day engine itself holds every trade to the exit DTE and never exits early on SL/PT. Trailing stops and re-entries are not supported by the engine.</div>
               <label class="sim-field" style="flex:2 1 260px;">
                 <span class="sim-label">Strategy Filter</span>
                 <select id="btStrategyFilter" style="width:100%;">
@@ -3372,6 +3556,35 @@
         </div>
       </details>
 
+      <!-- Collapsible 12: Strategy Screener -->
+      <details class="board extra" id="section-screener" aria-label="Strategy Screener">
+        <summary><span> Strategy Screener</span></summary>
+        <div class="doc-body" style="max-height:700px; overflow-y:auto;">
+          <h3>Screen the library by validated figures</h3>
+          <p class="muted" style="font-size:11px;">Library rows show rolling 97-week figures; validated bucket rows show 45-DTE after-tax figures (92 trades). Backtesting Period and Liquidity filters are not offered — our history starts Jan 2025 and we carry no per-strategy liquidity data. BACKTEST runs the Day-by-Day backtest for that strategy.</p>
+          <div class="oi-summary" id="ivScreenerRow" aria-label="IV screener">
+            <div class="oi-sum"><span class="k">Current IV (ATM)</span><span class="v" id="scrCurIv">--</span></div>
+            <div class="oi-sum"><span class="k">IV Rank (1y)</span><span class="v" id="scrIvr">--</span></div>
+            <div class="oi-sum"><span class="k">IV Percentile (1y)</span><span class="v" id="scrIvp">--</span></div>
+            <div class="oi-sum"><span class="k">HV 10D</span><span class="v" id="scrHv10">--</span></div>
+            <div class="oi-sum"><span class="k">HV 30D</span><span class="v" id="scrHv30">--</span></div>
+            <div class="oi-sum"><span class="k">PCR (OI)</span><span class="v" id="scrPcr">--</span></div>
+          </div>
+          <div class="rule-grid">
+            <label class="field tight"><span>Directional Bias</span><select id="scrBias"><option value="all">All</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="non-directional">Neutral</option></select></label>
+            <label class="field tight"><span>Risk Bias</span><select id="scrRisk"><option value="all">All</option><option value="Defined">Defined risk</option><option value="Unlimited">Unlimited risk</option></select></label>
+            <label class="field tight"><span>Source</span><select id="scrSource"><option value="all">All</option><option value="library">Library (17)</option><option value="bucket">Validated buckets</option></select></label>
+          </div>
+          <div style="overflow-x:auto; margin-top:12px;">
+            <table class="payoff-table">
+              <thead><tr><th>Strategy</th><th>Source</th><th class="num">Total P&amp;L</th><th class="num">Win %</th><th class="num">Trades</th><th class="num">Capital (est.)</th><th class="num">Avg P&amp;L</th><th class="num">Max DD</th><th></th></tr></thead>
+              <tbody id="screenerBody"></tbody>
+            </table>
+          </div>
+          <div class="muted" style="font-size:11px; margin-top:8px;" id="screenerNote">Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. IV Rank / IV Percentile / HV are computed from our daily closes + IVs (Jan 2025 – present).</div>
+        </div>
+      </details>
+
       <!-- Collapsible 12: Options Simulator -->
       <!-- Strategy Comparison Tool (PRD Phase 1) -->
       <details class="board extra" id="section-compare" aria-label="Strategy Comparison">
@@ -3738,6 +3951,8 @@
 
     <footer class="footnote">
       NIFTY Strategy Builder is an educational decision-support tool. It does not provide financial or investment advice and does not execute real-money brokerage orders. Market data sourced live from the local NSE India bridge.
+      <br>More tools: <a href="#paper" onclick="event.preventDefault(); switchTab('paperTradeDeck');">Paper Trading</a> · <a href="#surface" onclick="event.preventDefault(); switchTab('section-surface');">Volatility Surface</a> · <a href="#quant" onclick="event.preventDefault(); switchTab('section-quant');">Quant Engine</a> · <a href="#payoff" onclick="event.preventDefault(); switchTab('viewPayoff');">Payoff Chart</a>
+      <br>Free and open — built on real NSE end-of-day data (470 observed days, 0 interpolated). Source: github.com/kkthirumala-stack/NIFTY50 · Contact: kkthirumala@gmail.com
     </footer>
   </div>
 
@@ -3862,7 +4077,19 @@
         chartDrag: null,
         hoverSpot: null,
         activeTab: 'payoff',
-        paperTrades: []
+        paperTrades: [],
+        activePaperTradeId: null,
+        // What-if sliders (Spot % / IV % / Next n Days + payoff date).
+        whatIf: { spotPct: 0, ivPct: 0, days: 0 },
+        // Option-chain view prefs (Opstra-style chain panel): trade mode
+        // shows B/S buttons + ITM Prob/IV/Greek/OI/LTP; full mode shows the
+        // 13-column standalone chain (Chg OI / OI / Volume / IV / LTP /
+        // Change) with a totals row and no trade buttons.
+        chainMode: 'trade',
+        chainGreek: 'delta',
+        chainScope: 'near',
+        chainSearch: '',
+        oiChartTab: 'oi'
       };
 
       const templates = [
@@ -4515,6 +4742,7 @@
       {
         name: "45-DTE Put Ratio 1:2",
         group: "45-DTE Range",
+        view: 'bearish',
         pop: 37.6,
         risk: 'Unlimited',
         note: "45-DTE put ratio: buy 1 ATM put, sell 2 puts 1000 pts lower. A DIRECTIONAL trade, not range income — it wants NIFTY to drift down to the short strike and hold. Only 33.7% win, but the wins are big (best +₹52,183); below the short strike the second short put is naked. Verified on 92 weekly expiries: +₹18,301 after full costs on real NSE data. Size on the naked leg.",
@@ -4547,6 +4775,7 @@
       {
         name: "Long Range 1:4 Call Ratio Spread",
         group: "Long Range 75%+",
+        view: 'bullish',
         pop: 84.3,
         risk: 'Unlimited',
         note: "The Option School's 1:4 Call Ratio Spread (buy 1 CE +300, sell 4 CE +800), validated at 45 DTE on 92 weekly expiries: 84.8% win, +₹9,63,327 after full costs on real NSE data — still the highest total in this bucket. Unlimited risk: worst single trade −₹3,74,253, max drawdown ₹8,97,534. Tested WITHOUT the channel's weekly OTM-call hedge (multi-expiry) — you can now add it by hand: add a BUY CE leg and pick the weekly expiry in its Expiry column. The hedged version's numbers will differ and are not validated here.",
@@ -4692,6 +4921,7 @@
       {
         name: "PR Sundar Trade 2 Redesign (PT 50% + Exit 21 DTE)",
         group: "PR Sundar",
+        view: 'bullish',
         pop: 48.7,
         risk: 'Unlimited',
         note: "PR Sundar video Trade 2 redesigned at 45 DTE, report spec as written: synthetic long at −850, sell 2x CE +150, buy CE +1000 upside cap — NO put wing, so the downside is open through the naked short PE (unlimited risk; the −₹16,26,535 'max loss' in the stats window is not a cap). Bullish-only entries (entry spot above its 20-day SMA): 34/45 = 75.6% win, +₹2,22,001 after full costs on real NSE data, avg +₹4,933/trade, worst −₹69,190, max drawdown ₹1,39,701. Exit at 50% of entry premium or 21 DTE, whichever first. Entry debit ₹17,785; max profit ₹47,215; breakevens 25,024 / 26,476. Only just over the gate — one fewer win drops it under 75%.",
@@ -4726,6 +4956,7 @@
       {
         name: "Smooth Profile 1:4 Call Ratio Spread (PT 50%)",
         group: "Smooth Profile",
+        view: 'bullish',
         pop: 84.3,
         risk: 'Unlimited',
         note: "The Option School 1:4 Call Ratio Spread with PT50 management: buy 1 CE +300, sell 4x CE +800. The hold version is the Long Range bucket's top earner (84.8% win, +₹9,63,327 on real data) but with a ₹8,97,534 drawdown and a −₹3,74,253 worst trade. Exiting at 50% of the entry premium smooths it: 86/92 = 93.5% win, +₹2,36,244 after full costs, avg +₹2,568/trade, worst −₹3,74,253, max drawdown ₹7,26,616. The smoothing is weaker than the interpolated-data version claimed (95.7% / +₹11,44,682): the two Nov 2026 expiries (−₹3,74,253 and −₹3,52,362) hit this row too, and the worst trade is unchanged from the hold version. Tested WITHOUT the channel's weekly OTM-call hedge. One-sided: no lower breakeven (below the long strike the trade keeps the ₹29,331 credit); the only breakeven is 26,717 on the upside, above which the loss is unlimited. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
@@ -4742,6 +4973,7 @@
       {
         name: "Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)",
         group: "Smooth Profile",
+        view: 'bullish',
         pop: 83.8,
         risk: 'Unlimited',
         note: "The 1:4 Call Ratio Spread with a BUY CE +1500 wing: buy 1 CE +300, sell 4x CE +800, buy 1 CE +1500. The wing caps the upside tail the plain ratio suffers — worst trade −₹2,80,922 vs −₹3,74,253 for the PT50 row — while keeping 76/92 = 82.6% win and +₹8,21,854 after full costs on real NSE data, the highest total in this bucket, avg +₹8,933/trade, max drawdown ₹6,94,798. Still Unlimited: one wing cannot cap four shorts. Entry credit ₹24,612; max profit ₹57,112; the only breakeven is 26,693 on the upside. Hold to expiry, no profit target tested.",
@@ -4754,6 +4986,176 @@
           ["BUY","CE",300,1],
           ["SELL","CE",800,4],
           ["BUY","CE",1500,1]
+        ]
+      },
+      ];
+      // Adjusted Wide-Range bucket (added 2026-12-05): the 7 adjusted
+      // variants that PASS the gate at 45 DTE on 92 weekly expiries after
+      // FULL costs (verify-greeks-range.js / comparison JSON) — profitable
+      // AND a wider central profit zone (or more profit) than the original.
+      // All hold to expiry (explicit exitDte: 0, pt: 0); none is validated
+      // for a 5-DTE exit (the 45→5 cycle loses on every structure tested).
+      // NOT built: Ratio Wings-adj (+₹69,181 / 62.0%) — its legs are exactly
+      // the existing Workbench-REVERSE template; Range Shield-adj and
+      // Fortress-adj (near-misses, −₹17,550 / −₹27,166); Matrix-adj and
+      // Credit Adjusted-adj (lose); Widened Wings-adj and Calendar-adj
+      // (profitable but LESS than the originals, no wider zone — the
+      // originals stay untouched). dte45Net is the brokerage-only total
+      // (scripts/d45-brokerage-only-adj.js, same method, fullCosts: false);
+      // dte45FullNet is the after-tax total shown in the list.
+      const templatesADJ = [
+      {
+        name: "Optimized Symmetric 8-Leg (Workbench — Adjusted)",
+        group: "Adjusted Wide-Range",
+        pop: 60.8,
+        risk: 'Defined',
+        note: "Workbench rebuilt as a 2-condor stack: shorts ±700 / ±1500, wings ±1100 / ±2200. The naked ±3300 sells (pure tail risk) and the redundant ±2700 second hedges are dropped — 12 legs → 8 saves ~₹420/trade in costs. Validated at 45 DTE on 92 weekly expiries: +₹27,020 after full costs, 67.4% win (original loses −₹17,451). Central profit zone 1,850 pts (breakevens 24,659 / 26,541), entry credit ₹15,688, max loss ₹55,812, margin ~₹1,05,732.",
+        adjustmentNote: "Hold to expiry — no profit target tested. Defined risk: max loss ₹55,812 per set. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
+        adjustShort: "Hold to expiry. Defined risk — max loss ₹55,812 · 2-condor stack ±700/±1100 + ±1500/±2200.",
+        dte45Net: 43005, dte45FullNet: 27020, dte45Win: 67.4, dte45Trades: 92, dte45DD: 264447, dte45Worst: -62540,
+        pt: 0, exitDte: 0,
+        maxProfit: 15688, maxLoss: 55812, netCreditTarget: 15688,
+        legs: [
+          ["SELL","PE",-700,1],
+          ["BUY","PE",-1100,1],
+          ["SELL","PE",-1500,1],
+          ["BUY","PE",-2200,1],
+          ["SELL","CE",700,1],
+          ["BUY","CE",1100,1],
+          ["SELL","CE",1500,1],
+          ["BUY","CE",2200,1]
+        ]
+      },
+      {
+        name: "Mega Range All-In-One 20-Leg (Adjusted)",
+        group: "Adjusted Wide-Range",
+        pop: 68.7,
+        risk: 'Defined',
+        note: "Mega Range with the inner shorts moved out to ±600 (0.37 delta, wider zone) and the farthest ±3500/±4500 layer removed (near-zero premium, 4 legs of pure cost) — 24 legs → 20. Validated at 45 DTE on 92 weekly expiries: +₹2,49,971 after full costs, 69.6% win (original +₹2,31,580) — the highest total of the adjusted set. Central zone 2,200 pts (breakevens 24,490 / 26,710), entry credit ₹72,798, margin ~₹6,85,622. BIG capital and a brutal tail: worst trade −₹5,47,661, max drawdown ₹16,57,166, max loss ₹6,35,702. Size it accordingly.",
+        adjustmentNote: "Hold to expiry — no profit target tested. Defined risk but a very wide one: max loss ₹6,35,702 per set. This is a capital-heavy structure — deploy one set only until the drawdown profile is comfortable. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
+        adjustShort: "Hold to expiry. Defined risk — max loss ₹6,35,702 · capital-heavy, worst −₹5,47,661.",
+        dte45Net: 295210, dte45FullNet: 249971, dte45Win: 69.6, dte45Trades: 92, dte45DD: 1657166, dte45Worst: -547661,
+        pt: 0, exitDte: 0,
+        maxProfit: 72798, maxLoss: 635702, netCreditTarget: 72798,
+        legs: [
+          ["SELL","PE",-600,1],
+          ["BUY","PE",-1100,1],
+          ["SELL","PE",-800,2],
+          ["BUY","PE",-1600,2],
+          ["SELL","PE",-1200,2],
+          ["BUY","PE",-2200,2],
+          ["SELL","PE",-2000,4],
+          ["BUY","PE",-3200,4],
+          ["SELL","PE",-2800,2],
+          ["BUY","PE",-3800,2],
+          ["SELL","CE",600,1],
+          ["BUY","CE",1100,1],
+          ["SELL","CE",800,2],
+          ["BUY","CE",1600,2],
+          ["SELL","CE",1200,2],
+          ["BUY","CE",2200,2],
+          ["SELL","CE",2000,4],
+          ["BUY","CE",3200,4],
+          ["SELL","CE",2800,2],
+          ["BUY","CE",3800,2]
+        ]
+      },
+      {
+        name: "Weekend Rapid Theta Harvester 8-Leg (Adjusted)",
+        group: "Adjusted Wide-Range",
+        pop: 81.5,
+        risk: 'Defined',
+        note: "Harvester rebuilt as a credit stack: shorts ±1300 / ±1800, hedges ±1750 / ±2400. The expensive ATM ±50 buys and ±3000 tail buys are dropped, and a ±1750 hedge is ADDED on the ±1300 shorts (they were covered only by ±2400, 1,100 wide). Was net debit −₹26,585 with no central zone; now net credit with the widest central zone of the set, 2,900 pts. Validated at 45 DTE on 92 weekly expiries: +₹25,400 after full costs, 82.6% win (original −₹1,38,104). 45-DTE ONLY: the rolling backtest collapses to 16.3% win — do not run this weekly. Worst trade −₹2,08,026, max drawdown ₹6,11,229.",
+        adjustmentNote: "Hold to expiry at 45 DTE ONLY — the rolling test fails, so this is not a weekly structure. Defined risk: max loss ₹1,94,004 per set. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
+        adjustShort: "45-DTE ONLY — rolling collapses (16.3%). Defined risk — max loss ₹1,94,004 · widest zone 2,900.",
+        dte45Net: 43058, dte45FullNet: 25400, dte45Win: 82.6, dte45Trades: 92, dte45DD: 611229, dte45Worst: -208026,
+        pt: 0, exitDte: 0,
+        maxProfit: 20496, maxLoss: 194004, netCreditTarget: 20496,
+        legs: [
+          ["SELL","PE",-1300,2],
+          ["BUY","PE",-1750,2],
+          ["SELL","PE",-1800,4],
+          ["BUY","PE",-2400,4],
+          ["SELL","CE",1300,2],
+          ["BUY","CE",1750,2],
+          ["SELL","CE",1800,4],
+          ["BUY","CE",2400,4]
+        ]
+      },
+      {
+        name: "Triple-Nested Iron Condor (Adjusted, 4-Leg)",
+        group: "Adjusted Wide-Range",
+        pop: 55.3,
+        risk: 'Defined',
+        note: "The 12 legs of Triple-Nested net exactly to a 4-leg condor — the other 8 legs are pure brokerage/tax cost (~₹840/trade). Collapsed to the net condor and widened to ±450/±1350 for a wider zone (1,650 pts). Validated at 45 DTE on 92 weekly expiries: +₹58,251 after full costs, 59.8% win (original −₹65,658). Entry credit ₹25,133, max loss ₹33,367, margin ~₹83,287 — the cheapest defined-risk row in this bucket.",
+        adjustmentNote: "Hold to expiry — no profit target tested. Defined risk: max loss ₹33,367 per set. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
+        adjustShort: "Hold to expiry. Defined risk — max loss ₹33,367 · 12 legs collapsed to the net 4-leg condor.",
+        dte45Net: 72126, dte45FullNet: 58251, dte45Win: 59.8, dte45Trades: 92, dte45DD: 318680, dte45Worst: -45292,
+        pt: 0, exitDte: 0,
+        maxProfit: 25133, maxLoss: 33367, netCreditTarget: 25133,
+        legs: [
+          ["SELL","PE",-450,1],
+          ["BUY","PE",-1350,1],
+          ["SELL","CE",450,1],
+          ["BUY","CE",1350,1]
+        ]
+      },
+      {
+        name: "2.5-SD Deca-Condor (Adjusted, Wide Iron Condor)",
+        group: "Adjusted Wide-Range",
+        pop: 70.4,
+        risk: 'Defined',
+        note: "Deca-Condor was a net-debit long-vol structure (credit −₹39,028, theta −₹88/day, no central zone). Converted to a defined-risk credit iron condor: shorts ±1000 (0.25 delta) with 600-pt wings at ±1600. Validated at 45 DTE on 92 weekly expiries: +₹89,894 after full costs, 77.2% win, Sharpe 0.47 (original −₹2,77,578). Central zone 2,250 pts (breakevens 24,450 / 26,750), entry credit ₹9,729, max loss ₹29,271, margin ~₹79,191.",
+        adjustmentNote: "Hold to expiry — no profit target tested. Defined risk: max loss ₹29,271 per set. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
+        adjustShort: "Hold to expiry. Defined risk — max loss ₹29,271 · Sharpe 0.47, zone 2,250.",
+        dte45Net: 97636, dte45FullNet: 89894, dte45Win: 77.2, dte45Trades: 92, dte45DD: 200768, dte45Worst: -35439,
+        pt: 0, exitDte: 0,
+        maxProfit: 9729, maxLoss: 29271, netCreditTarget: 9729,
+        legs: [
+          ["SELL","PE",-1000,1],
+          ["BUY","PE",-1600,1],
+          ["SELL","CE",1000,1],
+          ["BUY","CE",1600,1]
+        ]
+      },
+      {
+        name: "Long Range 8-Leg (Adjusted, Credit Ladder)",
+        group: "Adjusted Wide-Range",
+        pop: 58.3,
+        risk: 'Defined',
+        note: "Long Range 10-Leg rebuilt as a credit ladder: shorts ±600 / ±1800, buys ±1200 / ±2400, both layers balanced 2×/2×. The ATM straddle buys (~₹56,700) are dropped. Was net debit −₹5,455 with no central zone and an unbounded tail (3× sells vs 2× buys outer); now defined-risk, net credit, central zone 1,750 pts. Validated at 45 DTE on 92 weekly expiries: +₹67,895 after full costs, 64.1% win (original +₹36,004). Rolling is strong too: 84.8% win, +₹1,44,487. Entry credit ₹38,091, max loss ₹1,17,909, margin ~₹1,67,829.",
+        adjustmentNote: "Hold to expiry — no profit target tested. Defined risk: max loss ₹1,17,909 per set. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
+        adjustShort: "Hold to expiry. Defined risk — max loss ₹1,17,909 · was net debit with an unbounded tail.",
+        dte45Net: 95307, dte45FullNet: 67895, dte45Win: 64.1, dte45Trades: 92, dte45DD: 606406, dte45Worst: -131500,
+        pt: 0, exitDte: 0,
+        maxProfit: 38091, maxLoss: 117909, netCreditTarget: 38091,
+        legs: [
+          ["SELL","PE",-600,2],
+          ["BUY","PE",-1200,2],
+          ["SELL","PE",-1800,2],
+          ["BUY","PE",-2400,2],
+          ["SELL","CE",600,2],
+          ["BUY","CE",1200,2],
+          ["SELL","CE",1800,2],
+          ["BUY","CE",2400,2]
+        ]
+      },
+      {
+        name: "NIFTY Short Straddle (Adjusted, + ±500 Strangle)",
+        group: "Adjusted Wide-Range",
+        pop: 60.5,
+        risk: 'Unlimited',
+        note: "ATM short straddle plus a ±500 short strangle stack: sell CE/PE at ATM and at ±500. The highest total of the adjusted set — validated at 45 DTE on 92 weekly expiries: +₹2,88,458 after full costs, 64.1% win (original straddle +₹1,35,834). Central zone 1,850 pts (breakevens 24,665 / 26,535), entry credit ₹89,056, margin ~₹1,60,544. But the stack DOUBLES the tail: worst trade −₹2,97,184, max drawdown ₹11,80,634, and the loss is UNLIMITED past the breakevens. Consider half size.",
+        adjustmentNote: "Hold to expiry — no profit target tested. UNLIMITED risk: no wings cap either side. Half size is the sensible default given the −₹2,97,184 worst trade. Hard stop: close the whole trade if the loss reaches 2× the credit collected; close or roll at 21 DTE.",
+        adjustShort: "⚠ Unlimited risk — tail doubled, worst −₹2,97,184. Consider half size.",
+        dte45Net: 316051, dte45FullNet: 288458, dte45Win: 64.1, dte45Trades: 92, dte45DD: 1180634, dte45Worst: -297184,
+        pt: 0, exitDte: 0,
+        maxProfit: 89056, maxLoss: 0, netCreditTarget: 89056,
+        legs: [
+          ["SELL","CE",0,1],
+          ["SELL","CE",500,1],
+          ["SELL","PE",0,1],
+          ["SELL","PE",-500,1]
         ]
       },
       ];
@@ -4811,12 +5213,15 @@
         item.expiryDate === (expiry || state.expiry) && Number(item.strikePrice) === Number(strike)) || null;
 
       const quoteFor = (leg) => {
+        // A future trades at the underlying (no live futures feed — the
+        // spot is used as the futures price and labelled as such).
+        if (leg.type === 'FUT') { const s = getSpot(); return s > 0 ? s : null; }
         const quote = chainRowFor(leg.strike, legExpiry(leg))?.[leg.type];
         const lastPrice = Number(quote?.lastPrice);
         return Number.isFinite(lastPrice) && lastPrice > 0 ? lastPrice : null;
       };
 
-      const optionQuoteFor = (leg) => chainRowFor(leg.strike, legExpiry(leg))?.[leg.type] || null;
+      const optionQuoteFor = (leg) => leg.type === 'FUT' ? null : (chainRowFor(leg.strike, legExpiry(leg))?.[leg.type] || null);
 
       const hasEntryPrice = (leg) => leg.entryPrice !== null && leg.entryPrice !== undefined && Number.isFinite(Number(leg.entryPrice)) && Number(leg.entryPrice) >= 0;
 
@@ -4852,8 +5257,35 @@
           callLtp: Number(row.CE?.lastPrice) || 0,
           putLtp: Number(row.PE?.lastPrice) || 0,
           callChg: Number(row.CE?.change) || 0,
-          putChg: Number(row.PE?.change) || 0
+          putChg: Number(row.PE?.change) || 0,
+          callChgOi: Number(row.CE?.changeinOpenInterest) || 0,
+          putChgOi: Number(row.PE?.changeinOpenInterest) || 0,
+          callVol: Number(row.CE?.totalTradedVolume) || 0,
+          putVol: Number(row.PE?.totalTradedVolume) || 0,
+          callBid: Number(row.CE?.buyPrice1) || 0,
+          callAsk: Number(row.CE?.sellPrice1) || 0,
+          putBid: Number(row.PE?.buyPrice1) || 0,
+          putAsk: Number(row.PE?.sellPrice1) || 0
         })).sort((a, b) => a.strike - b.strike);
+
+      // Per-strike Greeks from the live chain (BS delta/theta/vega/gamma at
+      // the row's own IV) + ITM probability ≈ |delta| (call ITM prob is
+      // N(d1); put ITM prob is 1 − N(d1) = |put delta|). Used by the chain
+      // panel's Greek columns and ITM Prob columns.
+      function chainRowGreeks(row) {
+        const spot = getSpot();
+        const years = Math.max(0.001, timeToExpiryYearsFor(state.expiry));
+        const out = { call: null, put: null };
+        if (!(spot > 0)) return out;
+        if (row.callIv > 0) out.call = PayoffMath.optionGreeks('CE', spot, row.strike, years, row.callIv / 100);
+        if (row.putIv > 0) out.put = PayoffMath.optionGreeks('PE', spot, row.strike, years, row.putIv / 100);
+        return out;
+      }
+      const greekValue = (g, key) => {
+        if (!g) return null;
+        if (key === 'itm') return Math.abs(g.delta) * 100;
+        return g[key];
+      };
 
       // Adapter for legacy OPSTRA-style analytics (skew/surface/futures/HMM) that
       // expect rows shaped { strike, ce_iv, pe_iv, ce_oi, pe_oi, ... }. Built from
@@ -4965,6 +5397,8 @@
       }
       // Black-Scholes price of a leg at the current spot, at its own expiry.
       function modeledLtpFor(leg) {
+        // A future is marked at the spot, whatever the date.
+        if (leg.type === 'FUT') { const s = getSpot(); return s > 0 ? s : null; }
         const spot = getSpot();
         const strike = number(leg.strike);
         const years = timeToExpiryYearsFor(legExpiry(leg));
@@ -4993,6 +5427,9 @@
       // Black-Scholes estimates are rounded to 2dp so the entry input never
       // shows a 15-decimal float (live quotes are already 2dp).
       function repriceLegForExpiry(leg) {
+        // A future's entry is a historical spot price — changing its expiry
+        // must not re-price it to today's spot (that would erase its P&L).
+        if (leg.type === 'FUT') return leg.entryPrice;
         const q = quoteFor(leg);
         if (q !== null) return q;
         const m = modeledLtpFor(leg);
@@ -5027,6 +5464,9 @@
 
       function impliedVolatilityFor(leg, years) {
         if (years <= 0) return atmIvDecimal();
+        // A future has no implied volatility (its price is the underlying);
+        // the ATM IV is returned only so callers get a finite decimal.
+        if (leg.type === 'FUT') return atmIvDecimal();
         // A leg on another expiry has no published IV in the main chain — but
         // its own expiry's chain (fetched on demand) carries its published IV.
         // Use that when loaded; fall back to the term-structure ATM IV.
@@ -5078,15 +5518,31 @@
         }, 0);
       }
 
-      function getPayoffStats() {
+      function getPayoffStats(overrides) {
+        const o = overrides || {};
         return computePayoffStats({
           legs: state.legs,
           lotSize: number($('#lotSize').value),
-          spot: getSpot(),
-          years: Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry())),
-          vol: atmIvDecimal(),
+          spot: o.spot || getSpot(),
+          years: o.years || Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry())),
+          vol: o.vol || atmIvDecimal(),
           payoffFn: payoffAt
         });
+      }
+
+      // What-if overrides (Spot % / IV % / Next n Days sliders + payoff
+      // date): null when the sliders are at zero, else { spot, ivShift
+      // (absolute IV decimal shift), days }. POP and Greeks read these;
+      // the expiry payoff and breakevens never move (fixed by the legs).
+      function whatIfOverrides() {
+        const w = state.whatIf;
+        if (!w || (w.spotPct === 0 && w.ivPct === 0 && w.days === 0)) return null;
+        const spot = getSpot();
+        return {
+          spot: w.spotPct !== 0 && spot > 0 ? spot * (1 + w.spotPct / 100) : spot,
+          ivShift: atmIvDecimal() * (w.ivPct / 100),
+          days: w.days
+        };
       }
 
       function populateExpiries(expiries) {
@@ -5122,7 +5578,7 @@
       }
 
       function createLeg(action = 'BUY', type = 'CE', strike = getStrategyAnchor(), qty = 1, expiry = null) {
-        const leg = { action, type, strike: Number(strike), qty: Number(qty), entryPrice: null, entryPriceManual: false, entryPriceTyped: false, expiry: expiry || null };
+        const leg = { action, type, strike: Number(strike), qty: Number(qty), entryPrice: null, entryPriceManual: false, entryPriceTyped: false, entryIv: null, expiry: expiry || null };
         const liveQuote = quoteFor(leg);
         if (liveQuote !== null) {
           leg.entryPrice = liveQuote;
@@ -5138,6 +5594,10 @@
             leg.entryPriceManual = true; // Lock in estimated price
           }
         }
+        // Open IV: the leg's implied vol at entry (published IV when its
+        // expiry's chain is loaded, else the BS solve / ATM IV). Futures
+        // have no IV. Older saved legs have no entryIv and show '--'.
+        leg.entryIv = type === 'FUT' ? null : impliedVolatilityFor(leg, timeToExpiryYearsFor(legExpiry(leg)));
         return leg;
       }
 
@@ -5165,7 +5625,7 @@
       }
 
       function loadTemplate(name) {
-        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined);
+        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined);
         if (!tpl) return;
         const anchor = getStrategyAnchor();
         const strikes = getStrikes();
@@ -5557,13 +6017,26 @@
           // offers it, so the selection is never silently lost.
           const expiryList = [...(state.expiries || [])];
           if (leg.expiry && !expiryList.includes(leg.expiry)) expiryList.push(leg.expiry);
+          // Compact expiry labels: the cell is narrow, so show a short date
+          // + DTE ("25-Jan-27 · 51d"); the full value stays in the tooltip
+          // and in the open dropdown, where it renders at full width.
+          const shortDate = (d) => {
+            const m = d.match(/^(\d{2})-([A-Za-z]{3})-(\d{4})$/);
+            return m ? `${m[1]}-${m[2]}-${m[3].slice(2)}` : d;
+          };
           const expiryLabel = (d) => {
+            const dte = expiryDte(d);
+            return dte === null ? shortDate(d) : `${shortDate(d)} · ${Math.round(dte)}d`;
+          };
+          const expiryFull = (d) => {
             const dte = expiryDte(d);
             return dte === null ? d : `${d} · ${Math.round(dte)} DTE`;
           };
           const mainLabel = state.expiry ? `Main (${expiryLabel(state.expiry)})` : 'Main expiry';
-          const expiryOptions = `<option value="" ${!leg.expiry ? 'selected' : ''}>${mainLabel}</option>` +
-            expiryList.map((d) => `<option value="${d}" ${leg.expiry === d ? 'selected' : ''}>${expiryLabel(d)}</option>`).join('');
+          const mainFull = state.expiry ? `Main (${expiryFull(state.expiry)})` : 'Main expiry';
+          const expiryOptions = `<option value="" title="${mainFull}" ${!leg.expiry ? 'selected' : ''}>${mainLabel}</option>` +
+            expiryList.map((d) => `<option value="${d}" title="${expiryFull(d)}" ${leg.expiry === d ? 'selected' : ''}>${expiryLabel(d)}</option>`).join('');
+          const selectedExpiryFull = leg.expiry ? expiryFull(leg.expiry) : mainFull;
           return `
             <tr data-leg="${idx}">
               <td>
@@ -5577,10 +6050,13 @@
                 <select class="type-select">
                   <option value="CE" ${leg.type === 'CE' ? 'selected' : ''}>Call (CE)</option>
                   <option value="PE" ${leg.type === 'PE' ? 'selected' : ''}>Put (PE)</option>
+                  <option value="FUT" ${leg.type === 'FUT' ? 'selected' : ''}>Futures (FUT)</option>
                 </select>
               </td>
-              <td><select class="strike-select">${strikeOptions}</select></td>
-              <td><select class="expiry-select" title="Expiry for this leg. 'Main' follows the strategy expiry above; picking another expiry makes this a calendar/diagonal leg. Changing it re-prices the leg (unless you typed the entry price by hand).">${expiryOptions}</select></td>
+              <td>${leg.type === 'FUT'
+                ? `<span title="Futures reference price (live spot at entry) — the payoff uses the live spot, not a strike">${format(leg.strike)} <span class="muted">ref</span></span>`
+                : `<select class="strike-select">${strikeOptions}</select>`}</td>
+              <td><select class="expiry-select" title="${selectedExpiryFull} — Expiry for this leg. 'Main' follows the strategy expiry above; picking another expiry makes this a calendar/diagonal leg. Changing it re-prices the leg (unless you typed the entry price by hand).">${expiryOptions}</select></td>
               <td class="num"><input class="entry-price-input" type="number" step="0.05" value="${leg.entryPrice ?? ''}" placeholder="0.00"></td>
               <td class="num" ${ltpModeled ? 'title="Modelled price (Black-Scholes) — the live quote for this expiry hasn\'t arrived yet"' : ''}>${ltp !== null ? (ltpModeled ? '~' : '') + format(ltp) : '--'}</td>
               <td class="num ${pnl === null ? '' : (pnl >= 0 ? 'positive' : 'negative')}">${pnl !== null ? formatMoney(pnl) : '--'}</td>
@@ -5592,7 +6068,15 @@
       }
 
       function renderMetrics() {
-        const stats = getPayoffStats();
+        // POP / breakevens read the what-if overrides when the sliders are
+        // off zero (a moved spot changes the profit probability); every
+        // other caller keeps the live values.
+        const wi = whatIfOverrides();
+        const stats = getPayoffStats(wi ? {
+          spot: wi.spot,
+          vol: Math.max(0.01, atmIvDecimal() + wi.ivShift),
+          years: Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry()) - wi.days / 365.25)
+        } : null);
         const premium = totalPremium();
 
         $('#mMaxProfit').textContent = stats.maxProfit === Infinity ? 'Unlimited' : (stats.maxProfit !== null ? formatMoney(stats.maxProfit) : '--');
@@ -5627,6 +6111,19 @@
         } else {
           $('#mNetPremium').textContent = '--';
           $('#mNetPremium').className = 'v';
+        }
+
+        // Live P&L (mark-to-market): sum of per-leg unrealized P&L at the
+        // live LTP (modelled ~ prices count too — the legs table marks them).
+        const livePnl = state.legs.reduce((sum, l) => {
+          const p = unrealizedProfit(l);
+          return p === null ? sum : sum + p;
+        }, 0);
+        const hasLive = state.legs.length > 0 && state.legs.some((l) => unrealizedProfit(l) !== null);
+        const liveEl = document.getElementById('mLivePnl');
+        if (liveEl) {
+          liveEl.textContent = hasLive ? (livePnl >= 0 ? `+${formatMoney(livePnl)}` : formatMoney(livePnl)) : '--';
+          liveEl.className = `v ${hasLive ? (livePnl >= 0 ? 'positive' : 'negative') : ''}`;
         }
 
         // Expected Move (±1σ) to expiry — same 1σ range the dashboard strip shows.
@@ -5812,6 +6309,29 @@
         ctx.stroke();
         ctx.setLineDash([]);
 
+        // Expected-move bands (±1σ / ±2σ around the spot, from the ATM IV
+        // and the effective expiry). Shaded behind the payoff curves so the
+        // profit zone can be read against the likely range at a glance.
+        const em = PayoffMath.expectedMove(center, atmIvDecimal(), Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry())));
+        if (em.move > 0) {
+          const band = (lo, hi, fill) => {
+            const bx0 = Math.max(pad.left, x(lo)), bx1 = Math.min(width - pad.right, x(hi));
+            if (bx1 <= bx0) return;
+            ctx.fillStyle = fill;
+            ctx.fillRect(bx0, pad.top, bx1 - bx0, plotH);
+          };
+          band(center - 2 * em.move, center + 2 * em.move, 'rgba(31, 111, 178, 0.05)');
+          band(center - em.move, center + em.move, 'rgba(31, 111, 178, 0.08)');
+          ctx.font = '9px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#7a8a99';
+          [[-2, '−2σ'], [-1, '−1σ'], [1, '+1σ'], [2, '+2σ']].forEach(([k, label]) => {
+            const s = center + k * em.move;
+            if (s < minX || s > maxX) return;
+            ctx.fillText(label, x(s), pad.top + 12);
+          });
+        }
+
         // Payoff fill & curve
         if (showPayoff && hasLegs && payoffPoints.length) {
           // Fill segments
@@ -5848,10 +6368,12 @@
           ctx.stroke();
         }
 
-        // Theoretical T+0 Curve
+        // Theoretical T+0 Curve (dashed — it is a model value at the
+        // scenario date, not the expiry payoff, which is the solid line).
         if (showTheoretical && hasLegs && theoreticalPoints.length) {
           ctx.strokeStyle = '#1f6fb2';
           ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
           ctx.beginPath();
           theoreticalPoints.forEach((p, i) => {
             const px = x(p.spot), py = yPnl(p.pnl);
@@ -5859,6 +6381,7 @@
             else ctx.lineTo(px, py);
           });
           ctx.stroke();
+          ctx.setLineDash([]);
         }
 
         // T+0 Risk Dome: Smoothed dome line (purple)
@@ -5925,6 +6448,27 @@
           ctx.fillText(`Spot: ${format(spot, 1)}`, sx, pad.top - 8);
         }
 
+        // Futures Price Line — from the user-supplied futures price input
+        // (there is no live futures feed on this free stack, so the input
+        // is manual). Drawn only when it differs from spot by > 0.5%, so
+        // it never hides behind the spot line; the label sits below the
+        // axis to avoid colliding with the spot label.
+        const futPrice = number($('#futuresPrice')?.value);
+        if (Number.isFinite(futPrice) && futPrice > 0 && spot > 0
+          && Math.abs(futPrice - spot) / spot > 0.005
+          && futPrice >= minX && futPrice <= maxX) {
+          const fx = x(futPrice);
+          ctx.strokeStyle = '#6b4fbb';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([2, 3]);
+          ctx.beginPath(); ctx.moveTo(fx, pad.top); ctx.lineTo(fx, pad.top + plotH); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#6b4fbb';
+          ctx.font = 'bold 9.5px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`FUT ${format(futPrice, 0)}`, Math.max(40, Math.min(width - 40, fx)), pad.top + plotH + 30);
+        }
+
         // X-Axis labels
         ctx.fillStyle = '#55636f';
         ctx.font = '10px "Segoe UI", sans-serif';
@@ -5977,29 +6521,101 @@
         }
       }
 
+      // Option chain panel — two modes. Trade (default): ITM Prob | IV |
+      // Greek | OI | Chg OI | LTP | B | S | STRIKE | B | S | LTP | Chg OI |
+      // OI | Greek | IV | ITM Prob, click B/S to add the leg. Full:
+      // the standalone-chain layout (OI Chng / OI / Volume / IV / LTP /
+      // Change both sides, ITM cells shaded, totals row, no trade
+      // buttons). NEAR shows 13 strikes around ATM; ALL shows every
+      // strike; a strike search filters by text. The Greek selector swaps
+      // the Greek columns (Delta/Theta/Vega/Gamma/ITM Prob).
       function renderOptionChain() {
         const body = $('#chainBody');
+        const head = $('#chainHead');
         const rows = getOiRows();
         const atm = getAtm();
+        const spot = getSpot();
+        renderChainExpiryChips();
         if (!rows.length) {
-          body.innerHTML = '<tr><td colspan="11" style="text-align:center; padding:20px;">No option chain records.</td></tr>';
+          body.innerHTML = '<tr><td colspan="17" style="text-align:center; padding:20px;">No option chain records.</td></tr>';
           return;
         }
-
-        // Window of 12 strikes around ATM
-        const atmIdx = rows.findIndex((r) => r.strike === atm);
-        const start = Math.max(0, atmIdx >= 0 ? atmIdx - 6 : 0);
-        const visible = rows.slice(start, start + 13);
-
+        const greekLabel = { delta: 'Δ', theta: 'Θ', vega: 'Vega', gamma: 'Γ', itm: 'ITM Prob' }[state.chainGreek] || 'Δ';
+        const greekFmt = (g) => {
+          const v = greekValue(g, state.chainGreek);
+          if (v === null || v === undefined || !Number.isFinite(v)) return '--';
+          if (state.chainGreek === 'itm') return v.toFixed(0) + '%';
+          return v.toFixed(2);
+        };
+        const q = (state.chainSearch || '').trim();
+        let visible = rows;
+        if (q) visible = rows.filter((r) => String(r.strike).includes(q));
+        else if (state.chainScope === 'near') {
+          const atmIdx = rows.findIndex((r) => r.strike === atm);
+          const start = Math.max(0, atmIdx >= 0 ? atmIdx - 6 : 0);
+          visible = rows.slice(start, start + 13);
+        }
         const maxOi = Math.max(1, ...visible.map((r) => Math.max(r.callOi || 0, r.putOi || 0)));
+        if (state.chainMode === 'full') {
+          head.innerHTML = `
+            <tr>
+              <th colspan="6" style="text-align:center; background:#e8f1fa; color:#1f6fb2; border-right:1px solid var(--border);">CALLS</th>
+              <th rowspan="2" class="num" style="text-align:center; background:#f7f9fb; width:90px;">STRIKE</th>
+              <th colspan="6" style="text-align:center; background:#fdeaec; color:#cf3746; border-left:1px solid var(--border);">PUTS</th>
+            </tr>
+            <tr>
+              <th class="num">OI Chng</th><th class="num">OI</th><th class="num">Volume</th><th class="num">IV %</th><th class="num">LTP</th><th class="num">Change</th>
+              <th class="num">Change</th><th class="num">LTP</th><th class="num">IV %</th><th class="num">Volume</th><th class="num">OI</th><th class="num">OI Chng</th>
+            </tr>`;
+          const tot = rows.reduce((a, r) => ({ cOi: a.cOi + r.callOi, pOi: a.pOi + r.putOi, cVol: a.cVol + r.callVol, pVol: a.pVol + r.putVol }), { cOi: 0, pOi: 0, cVol: 0, pVol: 0 });
+          body.innerHTML = visible.map((r) => {
+            const isAtm = r.strike === atm;
+            const itmC = spot > 0 && r.strike < spot, itmP = spot > 0 && r.strike > spot;
+            return `<tr class="${isAtm ? 'atm' : ''}">
+              <td class="num" style="${itmC ? 'background:#e6f4ea;' : ''}">${formatOi(r.callChgOi)}</td>
+              <td class="num" style="${itmC ? 'background:#e6f4ea;' : ''}">${formatOi(r.callOi)}</td>
+              <td class="num">${formatOi(r.callVol)}</td>
+              <td class="num">${r.callIv > 0 ? r.callIv.toFixed(1) : '--'}</td>
+              <td class="num font-bold">${format(r.callLtp)}</td>
+              <td class="num ${r.callChg >= 0 ? 'positive' : 'negative'}">${r.callChg ? format(r.callChg) : '--'}</td>
+              <td class="num" style="text-align:center; font-weight:700; background:${isAtm ? 'var(--teal-soft)' : '#f9fafb'};">${r.strike}${isAtm ? '<span class="badge-atm">ATM</span>' : ''}</td>
+              <td class="num ${r.putChg >= 0 ? 'positive' : 'negative'}">${r.putChg ? format(r.putChg) : '--'}</td>
+              <td class="num font-bold">${format(r.putLtp)}</td>
+              <td class="num">${r.putIv > 0 ? r.putIv.toFixed(1) : '--'}</td>
+              <td class="num">${formatOi(r.putVol)}</td>
+              <td class="num" style="${itmP ? 'background:#fdeaec;' : ''}">${formatOi(r.putOi)}</td>
+              <td class="num" style="${itmP ? 'background:#fdeaec;' : ''}">${formatOi(r.putChgOi)}</td>
+            </tr>`;
+          }).join('') + `<tr style="font-weight:700; background:#f7f9fb;">
+            <td class="num" colspan="2">Calls OI ${formatOi(tot.cOi)}</td><td class="num" colspan="2">Vol ${formatOi(tot.cVol)}</td><td colspan="3"></td>
+            <td class="num" colspan="2">Vol ${formatOi(tot.pVol)}</td><td class="num" colspan="2">Puts OI ${formatOi(tot.pOi)}</td><td></td><td></td>
+          </tr>`;
+          return;
+        }
+        head.innerHTML = `
+          <tr>
+            <th colspan="8" style="text-align:center; background:#e8f1fa; color:#1f6fb2; border-right:1px solid var(--border);">CALLS</th>
+            <th rowspan="2" class="num" style="text-align:center; background:#f7f9fb; width:90px;">STRIKE</th>
+            <th colspan="8" style="text-align:center; background:#fdeaec; color:#cf3746; border-left:1px solid var(--border);">PUTS</th>
+          </tr>
+          <tr>
+            <th class="num">ITM Prob</th><th class="num">IV %</th><th class="num">${greekLabel}</th><th class="num">OI</th><th class="num">Chg OI</th><th class="num">LTP</th><th style="text-align:center;">Buy</th><th style="text-align:center; border-right:1px solid var(--border);">Sell</th>
+            <th style="text-align:center; border-left:1px solid var(--border);">Buy</th><th style="text-align:center;">Sell</th><th class="num">LTP</th><th class="num">Chg OI</th><th class="num">OI</th><th class="num">${greekLabel}</th><th class="num">IV %</th><th class="num">ITM Prob</th>
+          </tr>`;
         body.innerHTML = visible.map((r) => {
           const isAtm = r.strike === atm;
           const cePct = Math.round(((r.callOi || 0) / maxOi) * 100);
           const pePct = Math.round(((r.putOi || 0) / maxOi) * 100);
+          const g = chainRowGreeks(r);
+          const itmC = g.call ? (Math.abs(g.call.delta) * 100).toFixed(0) + '%' : '--';
+          const itmP = g.put ? (Math.abs(g.put.delta) * 100).toFixed(0) + '%' : '--';
           return `
             <tr class="${isAtm ? 'atm' : ''}">
-              <td class="num">${formatOi(r.callOi)}<div class="oi-bar ce"><div style="width:${cePct}%"></div></div></td>
+              <td class="num">${itmC}</td>
               <td class="num">${r.callIv > 0 ? r.callIv.toFixed(1) : '--'}</td>
+              <td class="num">${greekFmt(g.call)}</td>
+              <td class="num">${formatOi(r.callOi)}<div class="oi-bar ce"><div style="width:${cePct}%"></div></div></td>
+              <td class="num">${formatOi(r.callChgOi)}</td>
               <td class="num font-bold">${format(r.callLtp)}</td>
               <td style="text-align:center;"><button class="btn-chain-buy" data-action="BUY" data-type="CE" data-strike="${r.strike}">B</button></td>
               <td style="text-align:center; border-right:1px solid var(--border);"><button class="btn-chain-sell" data-action="SELL" data-type="CE" data-strike="${r.strike}">S</button></td>
@@ -6009,11 +6625,24 @@
               <td style="text-align:center; border-left:1px solid var(--border);"><button class="btn-chain-buy" data-action="BUY" data-type="PE" data-strike="${r.strike}">B</button></td>
               <td style="text-align:center;"><button class="btn-chain-sell" data-action="SELL" data-type="PE" data-strike="${r.strike}">S</button></td>
               <td class="num font-bold">${format(r.putLtp)}</td>
-              <td class="num">${r.putIv > 0 ? r.putIv.toFixed(1) : '--'}</td>
+              <td class="num">${formatOi(r.putChgOi)}</td>
               <td class="num">${formatOi(r.putOi)}<div class="oi-bar pe"><div style="width:${pePct}%"></div></div></td>
+              <td class="num">${greekFmt(g.put)}</td>
+              <td class="num">${r.putIv > 0 ? r.putIv.toFixed(1) : '--'}</td>
+              <td class="num">${itmP}</td>
             </tr>
           `;
         }).join('');
+        drawOiChart();
+      }
+
+      // Expiry chips above the chain: the first 6 expiries; clicking one
+      // switches the strategy expiry (same path as the top expiry select).
+      function renderChainExpiryChips() {
+        const el = $('#chainExpiryChips');
+        if (!el) return;
+        const list = (state.expiries || []).slice(0, 6);
+        el.innerHTML = list.map((d) => `<button type="button" class="btn small seg-btn" data-expiry="${d}" aria-pressed="${d === state.expiry}" title="Show the chain for ${d}">${d}</button>`).join('');
       }
 
       function renderPayoffTable() {
@@ -6046,28 +6675,32 @@
       function renderGreeks() {
         const body = $('#greeksBody');
         if (!state.legs.length) {
-          body.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">Add strategy legs to calculate Greeks.</td></tr>';
+          body.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px;">Add strategy legs to calculate Greeks.</td></tr>';
+          drawGreeksChart($('#greeksChart'));
           return;
         }
         // Greeks depend on spot/strike/time/IV — not on entry price — so compute
         // from live chain spot when available, else fall back to ATM/spot default.
         // Each leg uses ITS OWN expiry's remaining time (a calendar leg's
-        // theta/vega at the main expiry's DTE would be wrong).
-        const spot = getSpot() || getAtm() || PayoffMath.CONFIG.FALLBACK_SPOT;
+        // theta/vega at the main expiry's DTE would be wrong). When the
+        // what-if sliders are off zero, Greeks are valued at the what-if
+        // spot / IV / date instead.
+        const wi = whatIfOverrides();
+        const spot = (wi && wi.spot) || getSpot() || getAtm() || PayoffMath.CONFIG.FALLBACK_SPOT;
         let netDelta = 0, netGamma = 0, netTheta = 0, netVega = 0;
 
         const rows = state.legs.map((leg) => {
           const strike = number(leg.strike);
-          const years = Math.max(0.0001, timeToExpiryYearsFor(legExpiry(leg)));
+          const years = Math.max(0.0001, timeToExpiryYearsFor(legExpiry(leg)) - (wi ? wi.days : 0) / 365.25);
           if (!(spot > 0) || !(strike > 0)) {
             return `
             <tr>
               <td><strong>${leg.action} ${leg.qty}x ${leg.strike} ${leg.type}</strong></td>
-              <td class="num" colspan="5" style="color:var(--amber)">Invalid strike/spot</td>
+              <td class="num" colspan="8" style="color:var(--amber)">Invalid strike/spot</td>
             </tr>`;
           }
           const mult = (leg.action === 'BUY' ? 1 : -1) * units(leg);
-          const vol = Math.max(0.01, impliedVolatilityFor(leg, years));
+          const vol = Math.max(0.01, impliedVolatilityFor(leg, years) + (wi ? wi.ivShift : 0));
           const rate = PayoffMath.CONFIG.RISK_FREE_RATE;
           // Use the shared Black-Scholes Greeks (payoff-math.js, unit-tested).
           // The old inline theta used N(d1) where the PDF belongs and the same
@@ -6089,6 +6722,7 @@
           netTheta += legTheta;
           netVega += legVega;
 
+          const { price: curPrice, modeled: curModeled } = ltpFor(leg);
           return `
             <tr>
               <td><strong>${leg.action} ${leg.qty}x ${leg.strike} ${leg.type}</strong></td>
@@ -6096,7 +6730,10 @@
               <td class="num">${legGamma.toFixed(4)}</td>
               <td class="num ${legTheta >= 0 ? 'positive' : 'negative'}">${formatMoney(legTheta)}</td>
               <td class="num">${formatMoney(legVega)}</td>
+              <td class="num">${hasEntryPrice(leg) ? format(Number(leg.entryPrice)) : '--'}</td>
+              <td class="num">${leg.entryIv ? (leg.entryIv * 100).toFixed(1) + '%' : '--'}</td>
               <td class="num">${(vol * 100).toFixed(1)}%</td>
+              <td class="num">${curPrice !== null ? (curModeled ? '~' : '') + format(curPrice) : '--'}</td>
             </tr>
           `;
         });
@@ -6109,10 +6746,256 @@
             <td class="num ${netTheta >= 0 ? 'positive' : 'negative'}">${formatMoney(netTheta)}</td>
             <td class="num">${formatMoney(netVega)}</td>
             <td class="num">--</td>
+            <td class="num">--</td>
+            <td class="num">--</td>
+            <td class="num">--</td>
           </tr>
         `);
 
         body.innerHTML = rows.join('');
+        drawGreeksChart($('#greeksChart'));
+      }
+
+      // Combined Greeks vs spot: net Delta / Theta / Vega as the underlying
+      // moves ±10% around the spot — each leg valued at its own expiry and
+      // IV (the what-if sliders apply). Three stacked panels, one y-scale
+      // each; gamma is in the table above.
+      function drawGreeksChart(canvas) {
+        if (!canvas || !state.legs.length) return;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width < 120) return;
+        const width = Math.max(1, rect.width);
+        const height = 240;
+        const scale = window.devicePixelRatio || 1;
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+        canvas.style.height = height + 'px';
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+        ctx.clearRect(0, 0, width, height);
+        const wi = whatIfOverrides();
+        const center = (wi && wi.spot) || getSpot() || getAtm();
+        if (!(center > 0)) return;
+        const lo = center * 0.9, hi = center * 1.1;
+        const greeksAt = (s) => {
+          let d = 0, t = 0, v = 0;
+          state.legs.forEach((leg) => {
+            const strike = number(leg.strike);
+            const years = Math.max(0.0001, timeToExpiryYearsFor(legExpiry(leg)) - (wi ? wi.days : 0) / 365.25);
+            if (!(strike > 0)) return;
+            const vol = Math.max(0.01, impliedVolatilityFor(leg, years) + (wi ? wi.ivShift : 0));
+            const g = PayoffMath.optionGreeks(leg.type, s, strike, years, vol);
+            const mult = (leg.action === 'BUY' ? 1 : -1) * units(leg);
+            d += g.delta * mult; t += g.theta * mult; v += g.vega * mult;
+          });
+          return { delta: d, theta: t, vega: v };
+        };
+        const pts = Array.from({ length: 61 }, (_, i) => {
+          const s = lo + (hi - lo) * i / 60;
+          return { spot: s, ...greeksAt(s) };
+        });
+        const pad = { top: 8, right: 76, bottom: 18, left: 8 };
+        const panelH = (height - pad.top - pad.bottom - 16) / 3;
+        const plotW = width - pad.left - pad.right;
+        const x = (s) => pad.left + (s - lo) / (hi - lo) * plotW;
+        const panels = [
+          { key: 'delta', label: 'Net Delta', color: '#0f8271', fmt: (v) => v.toFixed(0) },
+          { key: 'theta', label: 'Net Theta (₹/day)', color: '#cf3746', fmt: (v) => formatMoney(v) },
+          { key: 'vega', label: 'Net Vega (₹/1% IV)', color: '#1f6fb2', fmt: (v) => formatMoney(v) }
+        ];
+        panels.forEach((p, pi) => {
+          const top = pad.top + pi * (panelH + 8);
+          const vals = pts.map((pt) => pt[p.key]);
+          let mn = Math.min(0, ...vals), mx = Math.max(0, ...vals);
+          if (mn === mx) { mn -= 1; mx += 1; }
+          const padY = (mx - mn) * 0.1 || 1;
+          mn -= padY; mx += padY;
+          const y = (v) => top + (mx - v) / (mx - mn) * panelH;
+          const zy = y(0);
+          ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(pad.left, zy); ctx.lineTo(width - pad.right, zy); ctx.stroke();
+          ctx.strokeStyle = p.color; ctx.lineWidth = 2;
+          ctx.beginPath();
+          pts.forEach((pt, i) => { const px = x(pt.spot), py = y(pt[p.key]); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+          ctx.stroke();
+          ctx.strokeStyle = '#94a3b8'; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(x(center), top); ctx.lineTo(x(center), top + panelH); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#55636f'; ctx.font = '10px "Segoe UI", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(p.label, pad.left + 6, top + 12);
+          ctx.textAlign = 'left';
+          ctx.fillText(p.fmt(mx), width - pad.right + 6, top + 12);
+          ctx.fillText(p.fmt(mn), width - pad.right + 6, top + panelH);
+        });
+        ctx.fillStyle = '#55636f'; ctx.font = '10px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(String(Math.round(lo)), x(lo), height - 4);
+        ctx.fillText(String(Math.round(hi)), x(hi), height - 4);
+      }
+
+      // P&L tab: per-leg entry / current / exit prices with the payoff at
+      // expiry (at the current spot). Exit is intrinsic at expiry — a
+      // future settles at the spot.
+      function renderPnlTab() {
+        const body = $('#pnlBody');
+        if (!body) return;
+        if (!state.legs.length) {
+          body.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px;">Add strategy legs to see per-leg P&L.</td></tr>';
+          return;
+        }
+        const spot = getSpot() || getAtm();
+        const exitPriceAt = (leg, s) => leg.type === 'FUT' ? s
+          : leg.type === 'CE' ? Math.max(s - Number(leg.strike), 0)
+          : Math.max(Number(leg.strike) - s, 0);
+        let totNow = 0, totExp = 0, totPrem = 0, hasNow = false;
+        const rows = state.legs.map((leg) => {
+          const { price: cur, modeled: curMod } = ltpFor(leg);
+          const entry = hasEntryPrice(leg) ? Number(leg.entryPrice) : null;
+          const exit = spot > 0 ? exitPriceAt(leg, spot) : null;
+          const pnlNow = unrealizedProfit(leg);
+          const pnlExp = entry !== null && exit !== null
+            ? (leg.action === 'BUY' ? exit - entry : entry - exit) * units(leg) : null;
+          const prem = signedPremium(leg);
+          if (pnlNow !== null) { totNow += pnlNow; hasNow = true; }
+          if (pnlExp !== null) totExp += pnlExp;
+          totPrem += prem;
+          return `
+            <tr>
+              <td><strong>${leg.action} ${leg.qty}x ${leg.strike} ${leg.type}</strong></td>
+              <td class="num">${entry !== null ? format(entry) : '--'}</td>
+              <td class="num">${cur !== null ? (curMod ? '~' : '') + format(cur) : '--'}</td>
+              <td class="num">${exit !== null ? format(exit) : '--'}</td>
+              <td class="num ${pnlNow !== null ? (pnlNow >= 0 ? 'positive' : 'negative') : ''}">${pnlNow !== null ? formatMoney(pnlNow) : '--'}</td>
+              <td class="num ${pnlExp !== null ? (pnlExp >= 0 ? 'positive' : 'negative') : ''}">${pnlExp !== null ? formatMoney(pnlExp) : '--'}</td>
+              <td class="num ${prem >= 0 ? 'positive' : 'negative'}">${formatMoney(prem)}</td>
+            </tr>`;
+        });
+        rows.push(`
+          <tr style="background:#f2f5f8; font-weight:700; border-top:2px solid var(--border-strong);">
+            <td>TOTAL</td><td class="num">--</td><td class="num">--</td><td class="num">--</td>
+            <td class="num ${hasNow ? (totNow >= 0 ? 'positive' : 'negative') : ''}">${hasNow ? formatMoney(totNow) : '--'}</td>
+            <td class="num ${totExp >= 0 ? 'positive' : 'negative'}">${formatMoney(totExp)}</td>
+            <td class="num ${totPrem >= 0 ? 'positive' : 'negative'}">${formatMoney(totPrem)}</td>
+          </tr>`);
+        body.innerHTML = rows.join('');
+      }
+
+      // Futures Chart tab: NIFTY daily closes (real NSE bhavcopy closes
+      // from chain-data-daily.csv, already loaded as window.historicalCsv)
+      // with a projected ±1σ/±2σ fan to the effective expiry. Daily closes
+      // only — no intraday candles exist in our data, so this is a closes
+      // line, not a candlestick chart; the fan widens with sqrt(time).
+      function renderFuturesChart() {
+        const canvas = $('#futuresChart');
+        const note = $('#futuresChartNote');
+        if (!canvas || document.getElementById('viewFutures')?.hidden) return;
+        const obs = (window.historicalCsv?.observations || []).filter((o) => o && Number.isFinite(Number(o.spot)));
+        if (!obs.length) {
+          if (note) note.textContent = 'Daily history has not loaded yet (chain-data-daily.csv).';
+          return;
+        }
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width < 120) { requestAnimationFrame(renderFuturesChart); return; }
+        const rangeDays = Number($('#futRange')?.value || 180);
+        const rows = rangeDays > 0 ? obs.slice(-rangeDays) : obs;
+        const width = Math.max(1, rect.width);
+        const height = 320;
+        const scale = window.devicePixelRatio || 1;
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+        canvas.style.height = height + 'px';
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+        ctx.clearRect(0, 0, width, height);
+        const t0 = Date.parse(rows[0].iso + 'T00:00:00Z');
+        const tLast = Date.parse(rows[rows.length - 1].iso + 'T00:00:00Z');
+        const expDate = safeExpiryDate(effectiveExpiry());
+        const tExp = expDate ? expDate.getTime() : tLast + 45 * 86400000;
+        const lastSpot = Number(rows[rows.length - 1].spot);
+        const iv = atmIvDecimal();
+        const yearsToExp = Math.max(0.001, (tExp - tLast) / 86400000 / 365.25);
+        const sigma = lastSpot * iv * Math.sqrt(yearsToExp);
+        let mn = Math.min(...rows.map((r) => Number(r.spot))), mx = Math.max(...rows.map((r) => Number(r.spot)));
+        if ($('#futShowFan')?.checked) { mn = Math.min(mn, lastSpot - 2 * sigma); mx = Math.max(mx, lastSpot + 2 * sigma); }
+        const padY = (mx - mn) * 0.05 || 50;
+        mn -= padY; mx += padY;
+        const pad = { top: 24, right: 64, bottom: 30, left: 64 };
+        const plotW = width - pad.left - pad.right, plotH = height - pad.top - pad.bottom;
+        const x = (t) => pad.left + (t - t0) / Math.max(1, tExp - t0) * plotW;
+        const y = (v) => pad.top + (mx - v) / (mx - mn) * plotH;
+        // Fan (projected cone from the last close to expiry)
+        if ($('#futShowFan')?.checked && tExp > tLast) {
+          const fan = (k, fill) => {
+            ctx.fillStyle = fill;
+            ctx.beginPath();
+            ctx.moveTo(x(tLast), y(lastSpot));
+            for (let i = 0; i <= 10; i++) {
+              const f = i / 10, t = tLast + (tExp - tLast) * f;
+              ctx.lineTo(x(t), y(lastSpot + k * sigma * Math.sqrt(f)));
+            }
+            for (let i = 10; i >= 0; i--) {
+              const f = i / 10, t = tLast + (tExp - tLast) * f;
+              ctx.lineTo(x(t), y(lastSpot - k * sigma * Math.sqrt(f)));
+            }
+            ctx.closePath(); ctx.fill();
+          };
+          fan(2, 'rgba(31, 111, 178, 0.07)');
+          fan(1, 'rgba(31, 111, 178, 0.12)');
+          ctx.strokeStyle = '#1f6fb2'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1;
+          [1, 2].forEach((k) => {
+            ctx.beginPath();
+            for (let i = 0; i <= 10; i++) {
+              const f = i / 10, t = tLast + (tExp - tLast) * f;
+              const px = x(t), py = y(lastSpot + k * sigma * Math.sqrt(f));
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+            ctx.beginPath();
+            for (let i = 0; i <= 10; i++) {
+              const f = i / 10, t = tLast + (tExp - tLast) * f;
+              const px = x(t), py = y(lastSpot - k * sigma * Math.sqrt(f));
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+          });
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#1f6fb2'; ctx.font = '10px "Segoe UI", sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText(`+2σ ${format(Math.round(lastSpot + 2 * sigma))}`, x(tExp) + 4, y(lastSpot + 2 * sigma));
+          ctx.fillText(`−2σ ${format(Math.round(lastSpot - 2 * sigma))}`, x(tExp) + 4, y(lastSpot - 2 * sigma));
+        }
+        // History line (daily closes)
+        ctx.strokeStyle = '#0f8271'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        rows.forEach((r, i) => {
+          const px = x(Date.parse(r.iso + 'T00:00:00Z')), py = y(Number(r.spot));
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        // Last-close marker + expiry line
+        ctx.fillStyle = '#0f8271';
+        ctx.beginPath(); ctx.arc(x(tLast), y(lastSpot), 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.font = 'bold 10px "Segoe UI", sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText(format(lastSpot, 1), x(tLast) + 6, y(lastSpot) - 6);
+        if (tExp > tLast) {
+          ctx.strokeStyle = '#a8690b'; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(x(tExp), pad.top); ctx.lineTo(x(tExp), pad.top + plotH); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#a8690b'; ctx.textAlign = 'center';
+          ctx.fillText(`Expiry ${effectiveExpiry()}`, Math.max(60, Math.min(width - 60, x(tExp))), pad.top - 8);
+        }
+        // Axes
+        ctx.fillStyle = '#55636f'; ctx.font = '10px "Segoe UI", sans-serif';
+        ctx.textAlign = 'right';
+        for (let i = 0; i <= 4; i++) {
+          const v = mn + (mx - mn) * i / 4;
+          ctx.fillText(format(Math.round(v)), pad.left - 8, y(v) + 3);
+        }
+        ctx.textAlign = 'center';
+        ctx.fillText(rows[0].iso, x(t0), pad.top + plotH + 16);
+        ctx.fillText(rows[rows.length - 1].iso, x(tLast), pad.top + plotH + 16);
+        if (note) {
+          note.textContent = `${rows.length} daily closes (${rows[0].iso} → ${rows[rows.length - 1].iso}) · last close ${format(lastSpot, 2)} · fan to ${effectiveExpiry() || '—'} at ${(iv * 100).toFixed(1)}% IV (±1σ ${format(Math.round(sigma))} pts). Closes are end-of-day NSE bhavcopy values; no intraday candles exist in this data.`;
+        }
       }
 
       function renderRules() {
@@ -6324,8 +7207,67 @@
         if (adjBtn2) adjBtn2.onclick = () => $('#applyAdjustmentBtn')?.click();
       }
 
+      // Paper-trade figures for one saved trade, priced live from the chain
+      // with the same modelled-price (~) convention as the Positions table.
+      // P&L = entry net premium − current net premium (SELL legs contribute
+      // +price, BUY legs −price, so a short that decays shows a profit).
+      function paperTradeLiveFigures(trade) {
+        const lotSize = number($('#lotSize').value);
+        let pnl = 0, entryNet = 0, currentNet = 0;
+        const perLeg = (trade.positions || []).map((p) => {
+          const ltpRes = ltpFor(p);
+          const ltp = ltpRes.price !== null ? ltpRes.price : p.entryPrice;
+          const diff = p.action === 'BUY' ? ltp - p.entryPrice : p.entryPrice - ltp;
+          const legPnl = diff * p.qty * lotSize;
+          pnl += legPnl;
+          const sign = p.action === 'SELL' ? 1 : -1;
+          entryNet += sign * p.entryPrice * p.qty * lotSize;
+          currentNet += sign * ltp * p.qty * lotSize;
+          return { action: p.action, type: p.type, strike: p.strike, qty: p.qty, entryPrice: p.entryPrice, ltp, modeled: ltpRes.modeled, legPnl };
+        });
+        return { pnl, entryNet, currentNet, perLeg };
+      }
+      // Status of a saved paper trade against its 5-DTE target.
+      function paperTradeStatus(trade) {
+        if (trade.status === 'closed') return 'Closed';
+        const dte = expiryDte(trade.expiry);
+        if (dte === null) return 'Open';
+        const daysTo5 = Math.ceil(dte - (trade.targetDte ?? 5));
+        return daysTo5 > 0 ? `Open · ${daysTo5}d to 5 DTE` : 'Reached 5 DTE';
+      }
+      // Saved-trades list: every saved trade (open + closed), never
+      // overwritten by a new save. Open rows re-price live each render.
+      function renderPaperTradesList() {
+        const body = $('#paperTradesListBody');
+        if (!body) return;
+        const trades = state.paperTrades || [];
+        if (!trades.length) {
+          body.innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center; padding:14px;">No saved paper trades yet. Build a strategy and click Save Paper Trade.</td></tr>`;
+          return;
+        }
+        body.innerHTML = trades.map((t) => {
+          const isClosed = t.status === 'closed';
+          const figs = isClosed ? null : paperTradeLiveFigures(t);
+          const pnl = isClosed ? (t.closePnl ?? null) : figs.pnl;
+          const status = paperTradeStatus(t);
+          const entryLabel = t.entryDate ? `${t.entryDate}${t.entrySpot ? ' @ ' + format(t.entrySpot) : ''}` : '—';
+          const monitored = state.activePaperTradeId === t.id;
+          return `<tr data-trade="${t.id}">
+            <td><strong>${t.name}</strong>${monitored ? ' <span class="badge blue">MONITORING</span>' : ''}</td>
+            <td>${entryLabel}</td>
+            <td>${t.expiry || '—'}</td>
+            <td>${status}</td>
+            <td class="num">${figs ? `${formatMoney(figs.entryNet)} → ${formatMoney(figs.currentNet)}` : '—'}</td>
+            <td class="num ${pnl === null ? '' : (pnl >= 0 ? 'positive' : 'negative')}"><strong>${pnl === null ? '—' : formatMoney(pnl)}</strong></td>
+            <td style="white-space:nowrap;">${isClosed ? '' : `<button class="btn small ghost" data-pt-act="monitor" data-pt-id="${t.id}">Monitor</button> <button class="btn small ghost" data-pt-act="close" data-pt-id="${t.id}">Close</button> `}<button class="btn small ghost" data-pt-act="load" data-pt-id="${t.id}">Load</button> <button class="btn small ghost" data-pt-act="delete" data-pt-id="${t.id}">Delete</button></td>
+          </tr>`;
+        }).join('');
+      }
       function renderPaperTrade() {
-        const active = state.paperTrades.find((t) => t.status === 'open');
+        // Monitored trade: the one the user picked in the saved-trades list,
+        // else the first open trade. (Bots/banner still use the first open.)
+        const active = (state.activePaperTradeId && state.paperTrades.find((t) => t.id === state.activePaperTradeId && t.status === 'open'))
+          || state.paperTrades.find((t) => t.status === 'open');
         const startBtn = $('#startPaperBtn');
         const closeBtn = $('#closePaperBtn');
         const rollBtn = $('#rollPaperBtn');
@@ -6338,6 +7280,10 @@
         const legsBody = $('#paperLegsBody');
         const metricsEl = $('#paperTradeMetrics');
         const lotSize = number($('#lotSize').value);
+        // Save Paper Trade (Positions panel) is usable whenever the current
+        // legs are complete — it appends, never overwrites.
+        const savePaperBtn = $('#savePaperTradeBtn');
+        if (savePaperBtn) savePaperBtn.disabled = !state.legs.length || !state.legs.every(hasEntryPrice);
 
         if (!active) {
           startBtn.disabled = !state.legs.length || !state.legs.every(hasEntryPrice);
@@ -6359,7 +7305,11 @@
           let livePnl = 0;
           let entryTotal = 0;
           const legRows = active.positions.map((p) => {
-            const ltp = quoteFor(p) ?? p.entryPrice;
+            // Same live/modelled pricing as the Positions table: live quote
+            // for the leg's own expiry, ~Black-Scholes while it loads.
+            const ltpRes = ltpFor(p);
+            const ltp = ltpRes.price !== null ? ltpRes.price : p.entryPrice;
+            const ltpTitle = ltpRes.modeled ? ' title="Modelled price (Black-Scholes) — the live quote for this expiry hasn\'t arrived yet"' : '';
             const diff = p.action === 'BUY' ? ltp - p.entryPrice : p.entryPrice - ltp;
             const legPnl = diff * p.qty * lotSize;
             const legCost = p.entryPrice * p.qty * lotSize;
@@ -6374,14 +7324,22 @@
                 <td><span class="badge ${p.type === 'CE' ? 'teal' : 'rose'}">${p.type}</span></td>
                 <td>${p.qty}x</td>
                 <td class="num">₹${Number(p.entryPrice).toFixed(2)}</td>
-                <td class="num">₹${ltp !== null ? Number(ltp).toFixed(2) : '--'}</td>
+                <td class="num"${ltpTitle}>₹${ltp !== null ? (ltpRes.modeled ? '~' : '') + Number(ltp).toFixed(2) : '--'}</td>
                 <td class="num ${legPnl >= 0 ? 'positive' : 'negative'}"><strong>${formatMoney(legPnl)}</strong></td>
                 <td class="num ${retPct >= 0 ? 'positive' : 'negative'}">${retPct >= 0 ? '+' : ''}${retPct.toFixed(1)}%</td>
               </tr>
             `;
           }).join('');
 
-          statusEl.innerHTML = `Active Paper Trade: <strong>${active.name}</strong> · Live P&L: <strong class="${livePnl >= 0 ? 'positive' : 'negative'}">${formatMoney(livePnl)}</strong>`;
+          // Days left to the 5-DTE target, on THIS trade's expiry (not the
+          // builder's current main expiry, which may have changed since entry).
+          const tradeDte = expiryDte(active.expiry);
+          const daysTo5 = tradeDte === null ? null : Math.ceil(tradeDte - (active.targetDte ?? 5));
+          const targetNote = daysTo5 === null ? '' : (daysTo5 > 0
+            ? ` · Target: hold to 5 DTE — ${daysTo5} day${daysTo5 === 1 ? '' : 's'} left`
+            : ` · <strong>Reached 5 DTE — close the trade</strong>`);
+          const entryNote = active.entryDate ? ` · Entered ${active.entryDate}${active.entrySpot ? ' @ ' + format(active.entrySpot) : ''}` : '';
+          statusEl.innerHTML = `Active Paper Trade: <strong>${active.name}</strong> · Live P&L: <strong class="${livePnl >= 0 ? 'positive' : 'negative'}">${formatMoney(livePnl)}</strong>${entryNote}${targetNote}`;
           statusEl.className = 'paper-status';
 
           // Update global Live Paper Banner
@@ -6428,7 +7386,7 @@
             const stats = getPayoffStatsForPositions(active.positions);
             const target50 = stats.maxProfit !== null && stats.maxProfit !== Infinity && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null;
             const stop100 = stats.maxLoss !== null && stats.maxLoss !== -Infinity && stats.maxLoss < 0 ? Math.abs(stats.maxLoss) : null;
-            const dte = Math.max(0, Math.round(timeToExpiryYears() * 365.25));
+            const dte = tradeDte === null ? null : Math.max(0, Math.round(tradeDte));
             const progress = target50 ? Math.min(100, Math.max(0, (livePnl / target50) * 100)) : 0;
 
             const pnlEl = $('#ptLivePnl');
@@ -6443,7 +7401,9 @@
             const stopEl = $('#ptStop');
             if (stopEl) stopEl.textContent = stop100 !== null ? formatMoney(-stop100) : '--';
             const dteEl = $('#ptDte');
-            if (dteEl) dteEl.textContent = `${dte} Days`;
+            if (dteEl) dteEl.textContent = dte === null ? '--' : `${dte} Days`;
+            const days5El = $('#ptDaysTo5Dte');
+            if (days5El) days5El.textContent = daysTo5 === null ? '--' : (daysTo5 > 0 ? `${daysTo5} days` : 'Reached — close');
             const popEl = $('#ptPop');
             if (popEl) popEl.textContent = stats.pop !== null ? `${stats.pop.toFixed(1)}%` : '--';
 
@@ -6467,6 +7427,7 @@
           if (metricsEl) metricsEl.style.display = 'none';
         }
 
+        renderPaperTradesList();
         const allEvents = state.paperTrades.flatMap((t) => t.events || []);
         eventsEl.innerHTML = allEvents.map((e) => `
           <div class="paper-event">
@@ -6651,6 +7612,17 @@
         if (filter === 'Theta-Harvester') return t.name.includes('Theta') || t.name.includes('Harvester') || t.name.includes('Overnight') || t.name.includes('Fly');
         return t.group === filter;
       }
+      // Market view of a strategy (bullish / bearish / non-directional).
+      // All 17 library templates are non-directional by construction:
+      // their anchor net-delta bias |net/gross| is <= 0.16 at spot 25600,
+      // IV 12.24%, 45 DTE (verified in node against payoff-math.js).
+      // Directional rows are the validated bucket rows tagged
+      // view:'bullish'/'bearish' below: the 1:4 call-ratio family wants
+      // spot to rise toward its short strike (bullish), the PR row only
+      // enters bullish regimes, and the Put Ratio wants spot to fall
+      // toward its short strike (bearish).
+      function strategyView(t) { return t.view || 'non-directional'; }
+      function allBucketRows() { return [...templates45, ...templates75, ...templatesPB, ...templatesPR, ...templatesSM, ...templatesADJ]; }
       // ── Per-template deploy signal (live IV percentile / PCR / VIX) ──
       // Guide §7 open item: turn the market readings the builder already
       // computes into a one-line deploy verdict per template, shown under
@@ -6739,25 +7711,29 @@
         // rows were removed 2026-11-28 on real-data re-validation: the Iron
         // Condor, Iron Butterfly and Jade Lizard all lose money on real
         // NSE data.)
-        const showBucket = state.activeFilter === 'All' || state.activeFilter === 'Non-Directional';
-        const bucket = showBucket ? templates45.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
+        // Market view: a bucket row shows when its view matches the active
+        // filter (All shows everything). The 17 library templates are all
+        // non-directional (see strategyView), so Bullish/Bearish views show
+        // only the directional bucket rows tagged above.
+        const viewOk = (t) => state.activeFilter === 'All' || strategyView(t) === state.activeFilter.toLowerCase();
+        const bucket = templates45.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
         bucket.sort(sortFn);
-        // Long Range · 75%+ Win bucket: same section rules as the 45-DTE
-        // bucket (All / Non-Directional only, same sort).
-        const bucket75 = showBucket ? templates75.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
+        // Long Range · 75%+ Win bucket: same view rules as the 45-DTE
+        // bucket (view-filtered, same sort).
+        const bucket75 = templates75.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
         bucket75.sort(sortFn);
         // Profit Breakout bucket: same section rules. Only 2 of 6 tested
         // structures pass (0.20 hedge 77.2% / +₹4,67,387; Ratio Call 80.4%
         // / +₹4,07,450 after full costs on real NSE data). Excluded: Ratio
         // Put side, Iron Condor 0.20Δ/±1000, and any ±1000-capped 0.20 trade.
-        const bucketPB = showBucket ? templatesPB.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
+        const bucketPB = templatesPB.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
         bucketPB.sort(sortFn);
         // PR Sundar bucket: 1 keeper (the report-spec PT50+21DTE row,
         // bullish-only, 34/45 = 75.6% win). The 21-DTE exit is wired
         // per-template (exitDte field; runBacktest honours strat.exitDte
         // — the global #btExitDte select is deliberately NOT changed on
         // load, so a 21 never leaks into other rows).
-        const bucketPR = showBucket ? templatesPR.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
+        const bucketPR = templatesPR.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
         bucketPR.sort(sortFn);
         // Smooth Profile bucket: 2 keepers from the smooth-profile round
         // (28 Nov 2026), re-validated on real NSE data the same evening.
@@ -6767,8 +7743,15 @@
         // 1:4 Call Ratio + CE Wing (+1500): 82.6% win, +₹8,21,854, the
         // bucket's top earner on real data. Both hold to expiry
         // (explicit exitDte: 0); only the PT50 row carries a PT.
-        const bucketSM = showBucket ? templatesSM.filter((t) => !nameFilter || t.name.toLowerCase().includes(nameFilter)) : [];
+        const bucketSM = templatesSM.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
         bucketSM.sort(sortFn);
+        // Adjusted Wide-Range bucket: 7 adjusted variants that pass the
+        // gate at 45 DTE (profitable after full costs AND a wider central
+        // zone or more profit than the original), validated 2026-12-05 on
+        // the same 92 weekly expiries. All hold to expiry (no PT, no
+        // 21-DTE exit); none is validated for a 5-DTE exit.
+        const bucketADJ = templatesADJ.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
+        bucketADJ.sort(sortFn);
         $('#strategyListCount').textContent = list.length;
         const active = state.activeTemplateName || '';
         const esc = (s) => String(s).replace(/'/g, "\\'");
@@ -6833,8 +7816,17 @@
           <div class="bucket-note">Smoother payoff and equity curves at 45 DTE · verified on 92 weekly expiries (after-tax totals) · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · the wing row caps the ratio's upside tail — worst −₹2,80,922 vs −₹3,74,253 unwinged</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Smooth Profile trade</summary><div style="margin-top:4px;">PT50 row: exit at PT50 (50% of the entry premium) — that management is what the 93.5% win rate was validated with. No stop-loss was tested; above the 26,717 breakeven close it rather than adjust or roll, and never let a short call run unhedged. Wing row: hold to expiry as tested (no PT, no 21-DTE exit); the wing softens the tail but does not cap it — above the 26,693 breakeven close it rather than adjust or roll. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected.</div></details>
           ${bucketSM.map((t) => rowHtml(t, true)).join('')}` : '';
-        const allHead = (bucket.length || bucket75.length || bucketPB.length || bucketPR.length || bucketSM.length) ? `<div class="strat-group-head"><span>All strategies</span><span class="strat-group-count">${list.length}</span></div>` : '';
-        $('#strategyListItems').innerHTML = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
+        // Adjusted Wide-Range bucket: the 7 adjusted variants (see the
+        // templatesADJ comment). Gate: profitable after full costs AND a
+        // wider central zone or more profit than the original. The three
+        // profitable originals (Widened Wings, Calendar, Workbench-REVERSE)
+        // were left untouched — their adjustments made them worse.
+        const bucketADJHtml = bucketADJ.length ? `<div class="strat-group-head"><span>Adjusted Wide-Range · 45-DTE</span><span class="strat-group-count">${bucketADJ.length}</span></div>
+          <div class="bucket-note">Adjusted versions of the 17 library templates · 45 days to expiry · verified on 92 weekly expiries (after-tax totals) · profitable after full costs AND a wider central profit zone (or more profit) than the original · all hold to expiry, no PT / no 21-DTE exit · none validated for a 5-DTE exit</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Adjusted Wide-Range trade</summary><div style="margin-top:4px;">All rows hold to expiry as tested — no profit target, no 21-DTE exit. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; inside 14 DTE, close rather than adjust. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected. Harvester is 45-DTE ONLY (its rolling backtest collapses to 16.3% win) — never run it weekly. The Straddle row is unlimited risk with a doubled tail (worst −₹2,97,184) — half size is the sensible default. Mega Range is capital-heavy (margin ~₹6,85,622, worst −₹5,47,661) — one set only.</div></details>
+          ${bucketADJ.map((t) => rowHtml(t, true)).join('')}` : '';
+        const allHead = list.length ? `<div class="strat-group-head"><span>All strategies</span><span class="strat-group-count">${list.length}</span></div>` : '';
+        $('#strategyListItems').innerHTML = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketADJHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
       }
 
       // Opstra-style mini payoff diagram for a template card, derived from
@@ -6896,7 +7888,14 @@
         const filterBy = $('#stratFilterBy')?.value || 'all';
         
 
-        let filtered = templates.filter((t) => templateMatchesDir(t, filter));
+        // Market-view picker: the 17 library templates are all
+        // non-directional, so a Bullish/Bearish grid shows the directional
+        // validated bucket rows instead (the same rows the sidebar list shows).
+        const isDirectionalFilter = filter === 'Bullish' || filter === 'Bearish';
+        const gridSource = isDirectionalFilter
+          ? allBucketRows().filter((t) => strategyView(t) === filter.toLowerCase())
+          : templates;
+        let filtered = gridSource.filter((t) => isDirectionalFilter || templateMatchesDir(t, filter));
 
         // Additional filters
         if (filterBy === 'credit') filtered = filtered.filter(t => (t.netCreditTarget || 0) > 0);
@@ -6941,6 +7940,8 @@
           const dir = btn.dataset.dir;
           let cnt = 0;
           if (dir === 'All') cnt = templates.length;
+          else if (dir === 'Bullish') cnt = allBucketRows().filter((t) => strategyView(t) === 'bullish').length;
+          else if (dir === 'Bearish') cnt = allBucketRows().filter((t) => strategyView(t) === 'bearish').length;
           else if (dir === 'High-POP') cnt = templates.filter((t) => (t.legs && t.legs.length >= 6) && isWideStrategy(t) && (t.pop && t.pop >= 90)).length;
           else if (dir === 'Multi-Leg') cnt = templates.filter((t) => t.legs && t.legs.length >= 6).length;
           else if (dir === 'Fortress') cnt = templates.filter((t) => t.legs && t.legs.length >= 10).length;
@@ -7250,14 +8251,26 @@
         renderAll();
       }
 
-      // Layout switcher (Opstra / Sensibull / OptionStrat style): Pro, Focus, Dashboard.
+      // Layout switcher (Opstra / Sensibull / OptionStrat style): Single (default,
+      // top-to-bottom), Pro (3-column workbench), Focus, Dashboard.
       window.setLayout = function(name) {
-        const layout = ['pro', 'focus', 'dashboard'].includes(name) ? name : 'pro';
+        const layout = ['pro', 'focus', 'dashboard', 'single'].includes(name) ? name : 'single';
         document.body.setAttribute('data-layout', layout);
         try { localStorage.setItem('niftyLayoutV1', layout); } catch (e) { /* storage unavailable */ }
         document.querySelectorAll('.layout-btn').forEach((b) => b.classList.toggle('active', b.dataset.layout === layout));
       };
-      try { setLayout(localStorage.getItem('niftyLayoutV1') || 'pro'); } catch (e) { setLayout('pro'); }
+      try { setLayout(localStorage.getItem('niftyLayoutV1') || 'single'); } catch (e) { setLayout('single'); }
+
+      // Create: start a fresh strategy. Our own addition — Opstra has no
+      // Create button; creation there happens through the Builder itself.
+      // Clears the current legs and template, opens the payoff tab.
+      document.getElementById('createStrategyBtn')?.addEventListener('click', () => {
+        state.legs = [];
+        if (typeof clearSelectedStrategy === 'function') clearSelectedStrategy();
+        renderAll();
+        if (typeof window.switchTab === 'function') window.switchTab('viewPayoff');
+        toast('Fresh strategy — pick a template or add a position.');
+      });
 
       // Market dashboard strip: mirrors the live values already shown elsewhere
       // (spot, VIX, PCR, IV percentile, Max Pain) and adds the ±1σ expected range.
@@ -7329,6 +8342,20 @@
         } else {
           set('dashRange', '--');
         }
+        // Spot % change vs the previous daily close (real NSE closes from
+        // chain-data-daily.csv — the same series the backtests run on).
+        const histObs = window.historicalCsv?.observations || [];
+        if (histObs.length >= 2) {
+          const last = Number(histObs[histObs.length - 1].spot), prev = Number(histObs[histObs.length - 2].spot);
+          set('dashSpotChg', (last > 0 && prev > 0) ? `${last >= prev ? '+' : ''}${((last - prev) / prev * 100).toFixed(2)}%` : '--');
+        } else set('dashSpotChg', '--');
+        // Futures premium/discount: no live futures feed on the free stack,
+        // so this stays '—' rather than showing a premium off the manual
+        // futures-price input (its default is stale).
+        set('dashFut', '—');
+        set('dashLot', String(number($('#lotSize').value) || 65));
+        const dteNow = state.expiry ? Math.round(Math.max(0, timeToExpiryYears() * 365.25)) : null;
+        set('dashDte', dteNow !== null ? String(dteNow) + 'd' : '--');
       }
 
       function renderAll() {
@@ -7338,6 +8365,8 @@
         renderOptionChain();
         renderPayoffTable();
         renderGreeks();
+        renderPnlTab();
+        renderFuturesChart();
         renderRules();
         renderRiskPanel();
         renderBots();
@@ -7571,6 +8600,8 @@
           if (target === 'chain') renderOptionChain();
           if (target === 'table') renderPayoffTable();
           if (target === 'greeks') renderGreeks();
+          if (target === 'futures') renderFuturesChart();
+          if (target === 'pnl') renderPnlTab();
         });
       });
 
@@ -7611,7 +8642,14 @@
         if (e.target.classList.contains('qty-input')) leg.qty = Math.max(1, Math.floor(number(e.target.value)));
         if (e.target.classList.contains('type-select')) {
           leg.type = e.target.value;
-          if (!leg.entryPriceManual) leg.entryPrice = repriceLegForExpiry(leg);
+          if (leg.type === 'FUT') {
+            // Switching to a future re-strikes the leg: no strike, no
+            // premium — reference price and entry are the live spot.
+            const s = getSpot();
+            if (s > 0) { leg.strike = s; leg.entryPrice = Math.round(s * 100) / 100; }
+          } else if (!leg.entryPriceManual) {
+            leg.entryPrice = repriceLegForExpiry(leg);
+          }
         }
         if (e.target.classList.contains('strike-select')) {
           leg.strike = Number(e.target.value);
@@ -7655,9 +8693,32 @@
       $('#addPositionBtn').addEventListener('click', () => {
         const action = $('input[name="legSide"]:checked').value;
         const type = $('input[name="legType"]:checked').value;
-        const strike = Number($('#chainStrikeSelect').value);
         const qty = Math.max(1, Math.floor(number($('#lotQty').value)));
+        // A future has no strike: its reference price is the live spot
+        // (the futures price; no live futures feed — labelled as spot).
+        const strike = type === 'FUT' ? (getSpot() || getAtm()) : Number($('#chainStrikeSelect').value);
         addLeg(action, type, strike, qty);
+      });
+
+      // Futures segment: a future has no strike — the strike picker shows
+      // the live spot as the reference price and is disabled meanwhile.
+      $$('input[name="legType"]').forEach((r) => r.addEventListener('change', () => {
+        const chainEl = $('#chainStrikeSelect');
+        if ($('input[name="legType"]:checked')?.value === 'FUT') {
+          const s = getSpot();
+          chainEl.innerHTML = `<option value="${s}">${s} (spot ref)</option>`;
+          chainEl.disabled = true;
+        } else {
+          chainEl.disabled = false;
+          populateStrikes();
+        }
+      }));
+
+      // Top segment select drives the leg builder's type radio.
+      $('#segmentSelect').addEventListener('change', (e) => {
+        const fut = e.target.value === 'Futures';
+        const radio = document.querySelector(`input[name="legType"][value="${fut ? 'FUT' : 'CE'}"]`);
+        if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change')); }
       });
 
       $('#qtyMinus').addEventListener('click', () => {
@@ -7930,6 +8991,33 @@
         if (atmRow) atmRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
 
+      // Option-chain view controls (Trade / Full chain, Near / All,
+      // Greek selector, strike search, expiry chips, refresh).
+      const chainPressed = (trade, full, near, all) => {
+        $('#chainModeTrade').setAttribute('aria-pressed', String(trade));
+        $('#chainModeFull').setAttribute('aria-pressed', String(full));
+        $('#chainScopeNear').setAttribute('aria-pressed', String(near));
+        $('#chainScopeAll').setAttribute('aria-pressed', String(all));
+      };
+      $('#chainModeTrade').addEventListener('click', () => { state.chainMode = 'trade'; chainPressed(true, false, state.chainScope === 'near', state.chainScope === 'all'); renderOptionChain(); });
+      $('#chainModeFull').addEventListener('click', () => { state.chainMode = 'full'; chainPressed(false, true, state.chainScope === 'near', state.chainScope === 'all'); renderOptionChain(); });
+      $('#chainScopeNear').addEventListener('click', () => { state.chainScope = 'near'; chainPressed(state.chainMode === 'trade', state.chainMode === 'full', true, false); renderOptionChain(); });
+      $('#chainScopeAll').addEventListener('click', () => { state.chainScope = 'all'; chainPressed(state.chainMode === 'trade', state.chainMode === 'full', false, true); renderOptionChain(); });
+      $('#chainGreekSelect').addEventListener('change', (e) => { state.chainGreek = e.target.value; renderOptionChain(); });
+      $('#chainSearchInput').addEventListener('input', (e) => { state.chainSearch = e.target.value; renderOptionChain(); });
+      $('#chainExpiryChips').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-expiry]');
+        if (!btn) return;
+        const sel = $('#expirySelect');
+        sel.value = btn.dataset.expiry;
+        sel.dispatchEvent(new Event('change'));
+      });
+      $('#chainRefreshBtn').addEventListener('click', () => { fetchChain(); toast('Refreshing live chain…'); });
+
+      // Futures Chart tab controls (range + fan toggle).
+      $('#futRange').addEventListener('change', renderFuturesChart);
+      $('#futShowFan').addEventListener('change', renderFuturesChart);
+
       // Scenario Simulator
       $('#calcScenarioBtn').addEventListener('click', () => {
         const el = $('#scenarioResult');
@@ -7956,6 +9044,82 @@
           el.textContent = 'Could not simulate — check legs';
           el.className = 'v amber';
         }
+      });
+
+      // What-if sliders (Spot % / IV % / Next n Days) + payoff-date picker.
+      // Sliders and the manual scenario inputs are two views of the same
+      // state: moving a slider writes the scenario inputs (so the chart
+      // and payoff table follow), typing in an input moves the sliders.
+      // Every change redraws the chart, payoff table, POP and Greeks live.
+      const wiApply = () => {
+        drawCombinedChart($('#payoffChart'));
+        renderPayoffTable();
+        renderMetrics();
+        renderGreeks();
+      };
+      const wiSyncInputs = () => {
+        const w = state.whatIf;
+        const spot = getSpot();
+        const atmIvPct = atmIvDecimal() * 100;
+        if (w.spotPct !== 0 && spot > 0) $('#scenarioSpot').value = Math.round(spot * (1 + w.spotPct / 100));
+        else $('#scenarioSpot').value = '';
+        $('#scenarioIvShift').value = w.ivPct !== 0 ? (atmIvPct * w.ivPct / 100).toFixed(2) : 0;
+        $('#scenarioDte').value = w.days;
+        const set = (id, txt) => { const n = $(id); if (n) n.textContent = txt; };
+        set('#wiSpotVal', `${w.spotPct > 0 ? '+' : ''}${w.spotPct}%`);
+        set('#wiIvVal', `${w.ivPct > 0 ? '+' : ''}${w.ivPct}%`);
+        set('#wiDaysVal', `${w.days}d`);
+        set('#wiSpotHint', w.spotPct !== 0 && spot > 0 ? `Spot ${format(Math.round(spot * (1 + w.spotPct / 100)))} (live ${format(spot)})` : 'Spot at live price');
+        set('#wiIvHint', w.ivPct !== 0 ? `IV ${(atmIvPct * (1 + w.ivPct / 100)).toFixed(1)}% (live ${atmIvPct.toFixed(1)}%)` : 'IV at live level');
+        const d = new Date(Date.now() + w.days * 86400000);
+        set('#wiDaysHint', w.days !== 0 ? `Valued ${d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}` : 'Valued today');
+        const dp = $('#wiDate');
+        if (dp) dp.value = w.days !== 0 ? d.toISOString().slice(0, 10) : '';
+        const dp2 = $('#dashPayoffDate');
+        if (dp2) dp2.value = w.days !== 0 ? d.toISOString().slice(0, 10) : '';
+        const s = $('#wiSpot'); if (s) s.value = w.spotPct;
+        const iv = $('#wiIv'); if (iv) iv.value = w.ivPct;
+        const dy = $('#wiDays'); if (dy) dy.value = w.days;
+      };
+      const wiFromInputs = () => {
+        const spot = getSpot();
+        const spotVal = number($('#scenarioSpot').value);
+        state.whatIf.spotPct = spotVal && spot > 0 ? Math.round(((spotVal / spot) - 1) * 100 * 2) / 2 : 0;
+        const ivShiftPp = number($('#scenarioIvShift').value);
+        const atmIvPct = atmIvDecimal() * 100;
+        state.whatIf.ivPct = ivShiftPp && atmIvPct > 0 ? Math.round(ivShiftPp / atmIvPct * 100) : 0;
+        state.whatIf.days = Math.max(0, Math.min(45, Math.round(number($('#scenarioDte').value) || 0)));
+        wiSyncInputs();
+        wiApply();
+      };
+      $('#wiSpot').addEventListener('input', (e) => { state.whatIf.spotPct = number(e.target.value); wiSyncInputs(); wiApply(); });
+      $('#wiIv').addEventListener('input', (e) => { state.whatIf.ivPct = number(e.target.value); wiSyncInputs(); wiApply(); });
+      $('#wiDays').addEventListener('input', (e) => { state.whatIf.days = number(e.target.value); wiSyncInputs(); wiApply(); });
+      $('#wiDate').addEventListener('change', (e) => {
+        if (!e.target.value) { state.whatIf.days = 0; }
+        else {
+          const days = Math.round((new Date(e.target.value + 'T12:00:00').getTime() - Date.now()) / 86400000);
+          state.whatIf.days = Math.max(0, Math.min(45, days));
+        }
+        wiSyncInputs();
+        wiApply();
+      });
+      $('#dashPayoffDate').addEventListener('change', (e) => {
+        if (!e.target.value) { state.whatIf.days = 0; }
+        else {
+          const days = Math.round((new Date(e.target.value + 'T12:00:00').getTime() - Date.now()) / 86400000);
+          state.whatIf.days = Math.max(0, Math.min(45, days));
+        }
+        wiSyncInputs();
+        wiApply();
+      });
+      $('#wiReset').addEventListener('click', () => {
+        state.whatIf = { spotPct: 0, ivPct: 0, days: 0 };
+        wiSyncInputs();
+        wiApply();
+      });
+      ['#scenarioSpot', '#scenarioIvShift', '#scenarioDte'].forEach((sel) => {
+        $(sel).addEventListener('input', wiFromInputs);
       });
 
       // Rule Inputs
@@ -8109,17 +9273,21 @@ function loadPaperTrades() {
           id: 'trade-' + Date.now(),
           name: state.activeTemplateName || 'Custom Strategy',
           expiry: state.expiry,
+          entryDate: new Date().toISOString().slice(0, 10),
+          entrySpot: getSpot(),
+          targetDte: 5,
           status: 'open',
           positions: JSON.parse(JSON.stringify(state.legs)),
           events: [{ at: Date.now(), text: `Entered paper trade: ${state.activeTemplateName || 'Custom Strategy'}` }]
         };
         state.paperTrades.unshift(trade);
+        state.activePaperTradeId = trade.id;
         savePaperTrades();
         const deck = $('#paperTradeDeck');
         if (deck) { openAdvancedTools(); deck.open = true; }
         renderPaperTrade();
         renderBots();
-        toast('Paper trade started! Bots are now monitoring.');
+        toast('Paper trade started! Hold to 5 DTE, then close. Bots are now monitoring.');
       });
 
       $('#createPaperTradeBtn').addEventListener('click', () => {
@@ -8131,17 +9299,21 @@ function loadPaperTrades() {
           id: 'trade-' + Date.now(),
           name: state.activeTemplateName || 'Custom Strategy',
           expiry: state.expiry,
+          entryDate: new Date().toISOString().slice(0, 10),
+          entrySpot: getSpot(),
+          targetDte: 5,
           status: 'open',
           positions: JSON.parse(JSON.stringify(state.legs)),
           events: [{ at: Date.now(), text: `Created new paper trade: ${state.activeTemplateName || 'Custom Strategy'}` }]
         };
         state.paperTrades.unshift(trade);
+        state.activePaperTradeId = trade.id;
         savePaperTrades();
         const deck = $('#paperTradeDeck');
         if (deck) { openAdvancedTools(); deck.open = true; }
         renderPaperTrade();
         renderBots();
-        toast('New paper trade created!');
+        toast('New paper trade created! Hold to 5 DTE, then close.');
       });
 
       $('#loadSamplePaperTradeBtn').addEventListener('click', () => {
@@ -8156,10 +9328,13 @@ function loadPaperTrades() {
         }
       });
 
-      function closePaperTrade() {
-        const active = state.paperTrades.find((t) => t.status === 'open');
-        if (!active) return;
+      function closePaperTrade(id) {
+        const active = id ? state.paperTrades.find((t) => t.id === id) : state.paperTrades.find((t) => t.status === 'open');
+        if (!active || active.status !== 'open') return;
         active.status = 'closed';
+        active.closedAt = new Date().toISOString().slice(0, 10);
+        try { active.closePnl = paperTradeLiveFigures(active).pnl; } catch (_) { active.closePnl = null; }
+        if (state.activePaperTradeId === active.id) state.activePaperTradeId = null;
         active.events.unshift({ at: Date.now(), text: 'Closed paper trade.' });
         savePaperTrades();
         renderPaperTrade();
@@ -8167,6 +9342,61 @@ function loadPaperTrades() {
         toast('Paper trade closed.');
       }
       $('#closePaperBtn').addEventListener('click', closePaperTrade);
+
+      // Saved-trades list actions (event delegation — rows re-render).
+      $('#paperTradesListBody')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pt-act]');
+        if (!btn) return;
+        const id = btn.getAttribute('data-pt-id');
+        const act = btn.getAttribute('data-pt-act');
+        const trade = state.paperTrades.find((t) => t.id === id);
+        if (!trade) return;
+        if (act === 'monitor') {
+          state.activePaperTradeId = id;
+          renderPaperTrade();
+          toast(`Monitoring "${trade.name}" in the Paper Trade Deck.`);
+        } else if (act === 'load') {
+          state.legs = JSON.parse(JSON.stringify(trade.positions || []));
+          state.expiry = trade.expiry || state.expiry;
+          state.activeTemplateName = trade.name;
+          renderAll();
+          toast(`Loaded "${trade.name}" into the builder.`);
+        } else if (act === 'close') {
+          closePaperTrade(id);
+        } else if (act === 'delete') {
+          state.paperTrades = state.paperTrades.filter((t) => t.id !== id);
+          if (state.activePaperTradeId === id) state.activePaperTradeId = null;
+          savePaperTrades();
+          renderPaperTrade();
+          renderBots();
+          toast('Paper trade deleted.');
+        }
+      });
+
+      // Save Paper Trade (Positions panel): same as Start Paper Trade, but
+      // reachable from the trade itself. Appends — never overwrites.
+      $('#savePaperTradeBtn')?.addEventListener('click', () => {
+        if (!state.legs.length || !state.legs.every(hasEntryPrice)) { toast('Load a complete strategy with prices first.'); return; }
+        const trade = {
+          id: 'trade-' + Date.now(),
+          name: state.activeTemplateName || 'Custom Strategy',
+          expiry: state.expiry,
+          entryDate: new Date().toISOString().slice(0, 10),
+          entrySpot: getSpot(),
+          targetDte: 5,
+          status: 'open',
+          positions: JSON.parse(JSON.stringify(state.legs)),
+          events: [{ at: Date.now(), text: `Saved paper trade: ${state.activeTemplateName || 'Custom Strategy'} (hold to 5 DTE)` }]
+        };
+        state.paperTrades.unshift(trade);
+        state.activePaperTradeId = trade.id;
+        savePaperTrades();
+        const deck = $('#paperTradeDeck');
+        if (deck) { openAdvancedTools(); deck.open = true; deck.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        renderPaperTrade();
+        renderBots();
+        toast('Paper trade saved — hold to 5 DTE, then close. Monitor it daily in the Paper Trade Deck.');
+      });
 
       $('#rollPaperBtn').addEventListener('click', () => {
         const active = state.paperTrades.find((t) => t.status === 'open');
@@ -8695,7 +9925,7 @@ function finishBacktest() {
             returns.forEach(v => { if (v < 0) { streak++; maxStreak = Math.max(maxStreak, streak); } else { streak = 0; } });
             
             return `
-            <tr style="cursor:pointer;${isTop ? ' background:#e8f5f1;' : ''}" onclick="loadStrategyFromBacktest('${r.name.replace(/'/g, "\\'")}')">
+            <tr class="${r.totalPnl < 0 && !isTop ? 'tr-loss' : ''}" style="cursor:pointer;${isTop ? ' background:#e8f5f1;' : ''}" onclick="loadStrategyFromBacktest('${r.name.replace(/'/g, "\\'")}')">
               <td><strong style="color:var(--accent); text-decoration:underline;">${isTop ? '★ ' : ''}${r.name}</strong></td>
               <td class="num ${r.score >= 50 ? 'positive' : ''}" style="font-weight:700;">${(r.score || 0).toFixed(1)}</td>
               <td class="num">${r.dte}</td>
@@ -8775,7 +10005,7 @@ function finishBacktest() {
             const wrNum = Number(r.winRate) || 0;
             const signal = popWinSignal(popNum, wrNum);
             return `
-            <tr style="cursor:pointer;" onclick="loadStrategyFromBacktest('${r.name.replace(/'/g, "\\'")}')">
+            <tr class="${r.totalPnl < 0 ? 'tr-loss' : ''}" style="cursor:pointer;" onclick="loadStrategyFromBacktest('${r.name.replace(/'/g, "\\'")}')">
               <td><strong style="color:var(--accent); text-decoration:underline;">${idx + 1}. ${r.name}</strong></td>
               <td class="num">${popNum}%</td>
               <td class="num">${wrNum}%</td>
@@ -8838,7 +10068,7 @@ function finishBacktest() {
         // Render trade log (last 20)
         const recentTrades = allTrades.slice(-20).reverse();
         $('#btTradeLogBody').innerHTML = recentTrades.map(t => `
-          <tr>
+          <tr class="${t.pnl < 0 ? 'tr-loss' : ''}">
             <td>${new Date(t.expiry).toLocaleDateString()}</td>
             <td>${t.strategy}</td>
             <td>${t.expiry}</td>
@@ -9231,7 +10461,7 @@ function finishBacktest() {
         const body = $('#btPayoffDaywiseBody');
         if (body) {
           body.innerHTML = rows.map(r => `
-            <tr${r.isExit ? ' style="background:#e8f5f1;"' : ''}>
+            <tr${r.dailyNet < 0 && !r.isExit ? ' class="tr-loss"' : ''}${r.isExit ? ' style="background:#e8f5f1;"' : ''}>
               <td>${r.day}</td><td>${r.iso}</td>
               <td class="num">${Number(r.spot).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
               <td class="num">${(r.iv * 100).toFixed(1)}%</td>
@@ -9383,7 +10613,7 @@ function finishBacktest() {
         // Render detailed trade table
         function renderDetailedTable(trades) {
           detailedBody.innerHTML = trades.map((t, idx) => `
-            <tr style="${t.pnl >= 0 ? 'background:rgba(15,185,129,0.03)' : 'background:rgba(239,68,68,0.03)'}">
+            <tr style="${t.pnl >= 0 ? 'background:rgba(15,185,129,0.03)' : 'background:rgba(239,68,68,0.08)'}">
               <td class="num">${idx + 1}</td>
               <td><strong>${t.strategy}</strong></td>
               <td>${t.entryDate}</td>
@@ -9434,7 +10664,7 @@ function finishBacktest() {
             const wr = (wins / mTrades.length * 100).toFixed(1);
             
             return `
-              <tr>
+              <tr class="${total < 0 ? 'tr-loss' : ''}">
                 <td>${month}</td>
                 <td class="num">${mTrades.length}</td>
                 <td class="num positive">${wins}</td>
@@ -9492,7 +10722,7 @@ function finishBacktest() {
             const sharpe = stdR > 0 ? (meanR / stdR * Math.sqrt(52)).toFixed(2) : 'N/A';
 
             return `
-              <tr>
+              <tr class="${total < 0 ? 'tr-loss' : ''}">
                 <td>${year}</td>
                 <td class="num">${yTrades.length}</td>
                 <td class="num ${wr >= 50 ? 'positive' : 'negative'}">${wr}%</td>
@@ -10597,7 +11827,7 @@ function finishBacktest() {
       // strategies (not just the original curated subset).
       function getExtraTemplateStrategies(existing) {
         const have = new Set((existing || []).map((s) => s.name));
-        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [], typeof templatesPR !== 'undefined' ? templatesPR : [], typeof templatesSM !== 'undefined' ? templatesSM : [])
+        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [], typeof templatesPR !== 'undefined' ? templatesPR : [], typeof templatesSM !== 'undefined' ? templatesSM : [], typeof templatesADJ !== 'undefined' ? templatesADJ : [])
           .filter((t) => Array.isArray(t.legs) && t.legs.length && !have.has(t.name))
           .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, exitDte: t.exitDte }));
       }
@@ -11951,6 +13181,164 @@ function finishBacktest() {
         setOiSum('oiSumHiPut', highestPut ? `${highestPut.strike} (${formatOi(highestPut.putOi)})` : '--');
       }
 
+      // OI chart — Call vs Put OI by strike, OI buildup (Chg OI), or the
+      // Max Pain curve. Data is the live chain; EOD only, no intraday line.
+      function drawOiChart() {
+        const canvas = $('#oiChart');
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width < 120) return; // hidden tab — redrawn when shown
+        const height = 220;
+        const scale = window.devicePixelRatio || 1;
+        canvas.width = Math.round(rect.width * scale);
+        canvas.height = Math.round(height * scale);
+        canvas.style.height = height + 'px';
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+        ctx.clearRect(0, 0, rect.width, height);
+        const rows = getOiRows();
+        const spot = getSpot();
+        const mode = state.oiChartTab || 'oi';
+        if (!rows.length) {
+          ctx.fillStyle = '#888'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('Load the option chain to see OI by strike.', rect.width / 2, height / 2);
+          return;
+        }
+        const W = rect.width, H = height, padL = 46, padR = 10, padT = 12, padB = 22;
+        const plotW = W - padL - padR, plotH = H - padT - padB;
+        const n = rows.length;
+        const xAt = (i) => padL + (i + 0.5) * plotW / n;
+        const spotI = rows.reduce((best, r, i) => Math.abs(r.strike - spot) < Math.abs(rows[best].strike - spot) ? i : best, 0);
+        const drawSpotLine = () => {
+          ctx.strokeStyle = '#888'; ctx.setLineDash([4, 4]); ctx.beginPath();
+          ctx.moveTo(xAt(spotI), padT); ctx.lineTo(xAt(spotI), padT + plotH); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillStyle = '#888'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('Spot ' + Math.round(spot), xAt(spotI), padT + 10);
+        };
+        const labelEvery = Math.max(1, Math.ceil(n / 12));
+        const strikeLabels = () => {
+          ctx.fillStyle = '#888'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+          for (let i = 0; i < n; i += labelEvery) ctx.fillText(String(rows[i].strike), xAt(i), H - 6);
+        };
+        if (mode === 'maxpain') {
+          const pain = rows.map((r) => rows.reduce((s, o) => s + o.callOi * Math.max(r.strike - o.strike, 0) + o.putOi * Math.max(o.strike - r.strike, 0), 0));
+          const maxPainV = Math.max(...pain);
+          const minI = pain.indexOf(Math.min(...pain));
+          const yAt = (v) => padT + plotH - (maxPainV ? (v / maxPainV) * plotH : 0);
+          ctx.strokeStyle = '#1f6fb2'; ctx.lineWidth = 2; ctx.beginPath();
+          pain.forEach((v, i) => { const x = xAt(i), y = yAt(v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+          ctx.stroke(); ctx.lineWidth = 1;
+          ctx.fillStyle = '#1f6fb2'; ctx.beginPath(); ctx.arc(xAt(minI), yAt(pain[minI]), 4, 0, Math.PI * 2); ctx.fill();
+          ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText('Max Pain ' + rows[minI].strike, padL + 4, padT + 12);
+          drawSpotLine(); strikeLabels();
+          return;
+        }
+        const maxV = Math.max(1, ...rows.flatMap((r) => mode === 'buildup' ? [Math.abs(r.callChgOi || 0), Math.abs(r.putChgOi || 0)] : [r.callOi, r.putOi]));
+        const yAt = (v) => mode === 'buildup' ? padT + plotH / 2 - (v / maxV) * (plotH / 2) : padT + plotH - (v / maxV) * plotH;
+        if (mode === 'buildup') {
+          ctx.strokeStyle = '#bbb'; ctx.beginPath(); ctx.moveTo(padL, padT + plotH / 2); ctx.lineTo(W - padR, padT + plotH / 2); ctx.stroke();
+        }
+        const bw = Math.max(1, (plotW / n) * 0.36);
+        rows.forEach((r, i) => {
+          const x = xAt(i);
+          const drawBar = (v, dx, color) => {
+            ctx.fillStyle = color;
+            if (mode === 'buildup') {
+              const zero = padT + plotH / 2, y = yAt(v);
+              ctx.fillRect(x + dx - bw / 2, Math.min(zero, y), bw, Math.max(0, Math.abs(zero - y)));
+            } else {
+              const base = padT + plotH, y = yAt(v);
+              ctx.fillRect(x + dx - bw / 2, y, bw, Math.max(0, base - y));
+            }
+          };
+          drawBar(mode === 'buildup' ? (r.callChgOi || 0) : r.callOi, -bw / 2, '#0f766e');
+          drawBar(mode === 'buildup' ? (r.putChgOi || 0) : r.putOi, bw / 2, '#6b4fbb');
+        });
+        ctx.fillStyle = '#888'; ctx.font = '10px sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('Max ' + formatOi(maxV), 4, padT + 10);
+        ctx.fillStyle = '#0f766e'; ctx.fillText(mode === 'buildup' ? 'Call Chg OI' : 'Call OI', W - 170, padT + 10);
+        ctx.fillStyle = '#6b4fbb'; ctx.fillText(mode === 'buildup' ? 'Put Chg OI' : 'Put OI', W - 90, padT + 10);
+        drawSpotLine(); strikeLabels();
+      }
+
+      document.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-oi-tab]');
+        if (!btn) return;
+        state.oiChartTab = btn.dataset.oiTab;
+        document.querySelectorAll('[data-oi-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        drawOiChart();
+      });
+
+      // Strategy Screener — 17 library templates + 18 validated bucket rows,
+      // filtered by directional bias / risk bias / source. IV stats are
+      // computed from our daily closes + IVs (last 252 observations = 1y).
+      function ivScreenerStats() {
+        const obs = (window.historicalCsv && window.historicalCsv.observations) || [];
+        const ivs = obs.map((o) => o.iv).filter((v) => typeof v === 'number' && v > 0);
+        const closes = obs.map((o) => o.spot).filter((v) => typeof v === 'number' && v > 0);
+        const curIv = (typeof atmIvDecimal === 'function' ? atmIvDecimal() * 100 : null) || (ivs.length ? ivs[ivs.length - 1] * 100 : null);
+        const win = ivs.slice(-252);
+        const lo = win.length ? Math.min(...win) : 0, hi = win.length ? Math.max(...win) : 0;
+        const ivr = (curIv !== null && hi > lo) ? ((curIv - lo) / (hi - lo)) * 100 : null;
+        const ivp = (curIv !== null && win.length) ? (win.filter((v) => v * 100 < curIv).length / win.length) * 100 : null;
+        const hv = (n) => {
+          if (closes.length < n + 1) return null;
+          const rets = [];
+          for (let i = closes.length - n; i < closes.length; i++) rets.push(Math.log(closes[i] / closes[i - 1]));
+          const mean = rets.reduce((s, r) => s + r, 0) / rets.length;
+          const sd = Math.sqrt(rets.reduce((s, r) => s + (r - mean) * (r - mean), 0) / (rets.length - 1));
+          return sd * Math.sqrt(252) * 100;
+        };
+        return { curIv, ivr, ivp, hv10: hv(10), hv30: hv(30) };
+      }
+
+      function renderScreener() {
+        const body = $('#screenerBody');
+        if (!body) return;
+        const st = ivScreenerStats();
+        const set = (id, v, suffix) => { const el = document.getElementById(id); if (el) el.textContent = (v === null || v === undefined) ? '--' : v.toFixed(1) + (suffix || ''); };
+        set('scrCurIv', st.curIv, '%');
+        set('scrIvr', st.ivr);
+        set('scrIvp', st.ivp);
+        set('scrHv10', st.hv10, '%');
+        set('scrHv30', st.hv30, '%');
+        const pcrEl = document.getElementById('scrPcr');
+        if (pcrEl) { const p = getPCR(); pcrEl.textContent = p ? p.toFixed(2) : '--'; }
+        const bias = $('#scrBias')?.value || 'all';
+        const risk = $('#scrRisk')?.value || 'all';
+        const source = $('#scrSource')?.value || 'all';
+        const capital = (t) => t.margin ? '₹' + t.margin + 'L' : (t.maxLoss > 0 ? '₹' + (t.maxLoss / 100000).toFixed(2) + 'L' : '--');
+        const rows = [];
+        templates.forEach((t) => rows.push({ name: t.name, source: 'library', view: strategyView(t), risk: t.risk, pnl: t.rollingNet, win: t.rollingWin, trades: t.rollingTrades, avg: t.rollingTrades ? t.rollingNet / t.rollingTrades : 0, dd: t.rollingDD, capital: capital(t) }));
+        allBucketRows().forEach((r) => rows.push({ name: r.name, source: 'bucket', view: strategyView(r), risk: r.risk, pnl: r.dte45FullNet, win: r.dte45Win, trades: r.dte45Trades, avg: r.dte45Trades ? r.dte45FullNet / r.dte45Trades : 0, dd: r.dte45DD, capital: capital(r) }));
+        const filtered = rows.filter((r) => (bias === 'all' || r.view === bias) && (risk === 'all' || r.risk === risk) && (source === 'all' || r.source === source));
+        filtered.sort((a, b) => b.pnl - a.pnl);
+        const fmt = (v) => (v >= 0 ? '+' : '') + '₹' + Math.round(v).toLocaleString('en-IN');
+        body.innerHTML = filtered.map((r) => `
+          <tr>
+            <td>${r.name}</td>
+            <td>${r.source === 'library' ? 'Library' : 'Bucket'}</td>
+            <td class="num" style="color:${r.pnl >= 0 ? 'var(--green)' : 'var(--red)'}; font-weight:700;">${fmt(r.pnl)}</td>
+            <td class="num">${r.win.toFixed(1)}%</td>
+            <td class="num">${r.trades}</td>
+            <td class="num">${r.capital}</td>
+            <td class="num">${fmt(r.avg)}</td>
+            <td class="num">${r.dd ? '₹' + Math.round(r.dd).toLocaleString('en-IN') : '--'}</td>
+            <td><button class="btn small" type="button" data-scr-backtest="${r.name.replace(/"/g, '&quot;')}">BACKTEST</button></td>
+          </tr>`).join('') || '<tr><td colspan="9" style="text-align:center; padding:16px;">No strategies match the filters.</td></tr>';
+        const note = document.getElementById('screenerNote');
+        if (note) note.textContent = `Showing ${filtered.length} of ${rows.length} strategies. Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. IV Rank / IV Percentile / HV are computed from our daily closes + IVs (Jan 2025 – present).`;
+      }
+
+      document.getElementById('section-screener')?.addEventListener('toggle', (e) => { if (e.target.open) renderScreener(); });
+      ['scrBias', 'scrRisk', 'scrSource'].forEach((id) => document.getElementById(id)?.addEventListener('change', renderScreener));
+      document.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-scr-backtest]');
+        if (!btn) return;
+        if (typeof window.backtestStrategy === 'function') window.backtestStrategy(btn.dataset.scrBacktest);
+      });
+
       // ===================== END AI MULTI-BOT ENGINE =====================
 
       // ===================== ADVANCED ANALYTICS DASHBOARD FUNCTIONS =====================
@@ -12572,6 +13960,28 @@ function finishBacktest() {
         ctx.stroke();
         ctx.setLineDash([]);
 
+        // Expected-move bands (±1σ / ±2σ around the spot, from the ATM IV
+        // and the effective expiry) — same bands as the main payoff chart.
+        const em = PayoffMath.expectedMove(center, atmIvDecimal(), Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry())));
+        if (em.move > 0) {
+          const band = (lo, hi, fill) => {
+            const bx0 = Math.max(pad.left, x(lo)), bx1 = Math.min(width - pad.right, x(hi));
+            if (bx1 <= bx0) return;
+            ctx.fillStyle = fill;
+            ctx.fillRect(bx0, pad.top, bx1 - bx0, height - pad.top - pad.bottom);
+          };
+          band(center - 2 * em.move, center + 2 * em.move, 'rgba(31, 111, 178, 0.05)');
+          band(center - em.move, center + em.move, 'rgba(31, 111, 178, 0.08)');
+          ctx.font = '9px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#7a8a99';
+          [[-2, '−2σ'], [-1, '−1σ'], [1, '+1σ'], [2, '+2σ']].forEach(([k, label]) => {
+            const s = center + k * em.move;
+            if (s < minX || s > maxX) return;
+            ctx.fillText(label, x(s), pad.top + 12);
+          });
+        }
+
         // Payoff fill & curve
         if (showPayoff && hasLegs && payoffPoints.length) {
           for (let i = 1; i < payoffPoints.length; i++) {
@@ -12605,10 +14015,11 @@ function finishBacktest() {
           ctx.stroke();
         }
 
-        // Theoretical T+0
+        // Theoretical T+0 (dashed — a model value, not the expiry payoff)
         if (showTheoretical && hasLegs && theoreticalPoints.length) {
           ctx.strokeStyle = '#1f6fb2';
           ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
           ctx.beginPath();
           theoreticalPoints.forEach((p, i) => {
             const px = x(p.spot), py = yPnl(p.pnl);
@@ -12616,6 +14027,7 @@ function finishBacktest() {
             else ctx.lineTo(px, py);
           });
           ctx.stroke();
+          ctx.setLineDash([]);
         }
 
         // Risk Dome
@@ -12655,13 +14067,32 @@ function finishBacktest() {
         ctx.fillStyle = '#2563eb';
         ctx.fillText('SPOT', spotX, pad.top - 8);
 
+        // Futures Price Line — from the user-supplied futures price input
+        // (no live futures feed on this free stack). Drawn only when it
+        // differs from spot by > 0.5%; labelled in the legend, not on the
+        // canvas, so it never collides with the SPOT label.
+        let futDrawn = false;
+        const futPrice = number($('#futuresPrice')?.value);
+        if (Number.isFinite(futPrice) && futPrice > 0 && center > 0
+          && Math.abs(futPrice - center) / center > 0.005
+          && futPrice >= minX && futPrice <= maxX) {
+          const fx = x(futPrice);
+          ctx.strokeStyle = '#6b4fbb';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([2, 3]);
+          ctx.beginPath(); ctx.moveTo(fx, pad.top); ctx.lineTo(fx, height - pad.bottom); ctx.stroke();
+          ctx.setLineDash([]);
+          futDrawn = true;
+        }
+
         // Legend
         ctx.font = '10px "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
         let legendY = pad.top + 16;
         if (showPayoff) { ctx.fillStyle = '#0f8271'; ctx.fillRect(pad.left + 10, legendY, 20, 3); ctx.fillStyle = '#1d2733'; ctx.fillText('Expiry Payoff', pad.left + 35, legendY + 3); legendY += 18; }
         if (showTheoretical) { ctx.fillStyle = '#1f6fb2'; ctx.fillRect(pad.left + 10, legendY, 20, 3); ctx.fillStyle = '#1d2733'; ctx.fillText('Theoretical T+0', pad.left + 35, legendY + 3); legendY += 18; }
-        if (showRiskDome) { ctx.fillStyle = '#6b4fbb'; ctx.fillRect(pad.left + 10, legendY, 20, 3); ctx.fillStyle = '#1d2733'; ctx.fillText('T+0 Risk Dome (MA45×0.42)', pad.left + 35, legendY + 3); }
+        if (showRiskDome) { ctx.fillStyle = '#6b4fbb'; ctx.fillRect(pad.left + 10, legendY, 20, 3); ctx.fillStyle = '#1d2733'; ctx.fillText('T+0 Risk Dome (MA45×0.42)', pad.left + 35, legendY + 3); legendY += 18; }
+        if (futDrawn) { ctx.fillStyle = '#6b4fbb'; ctx.fillRect(pad.left + 10, legendY, 20, 3); ctx.fillStyle = '#1d2733'; ctx.fillText('Futures price', pad.left + 35, legendY + 3); legendY += 18; }
       }
 
       function drawGreeksSurface(ctx, width, height) {
@@ -16308,7 +17739,7 @@ window.renderTradeLedger = function() {
         const srcLabel = { observed: 'Observed', interpolated: 'Interp.', 'carried-forward': 'Carried', backfilled: 'Backfilled', simulated: 'Simulated' }[r.spotSource] || r.spotSource || '--';
         const quoteLabel = { real: 'Real', model: 'Model', mixed: 'Mixed' }[r.quoteSource] || 'Model';
         return `
-          <tr>
+          <tr${isWin ? '' : ' class="tr-loss"'}>
             <td style="font-weight:600;">${r.day}</td>
             <td>${r.date}</td>
             <td class="num">₹${r.spot.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
