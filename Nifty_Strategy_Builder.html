@@ -802,6 +802,15 @@
     .sim-metric.violet { border-left-color: var(--violet); }
     .sim-metric.amber { border-left-color: var(--amber); }
     .sim-metric.blue { border-left-color: var(--blue); }
+    /* Round 3: thin bars under the six headline counter values. Each bar
+       is a 0-100% fill on the scale named in its title attribute — the
+       number stays the authority, the bar is only a visual. */
+    .sim-bar { display:block; height:5px; background:#e5e7eb; border-radius:3px; margin-top:7px; overflow:hidden; }
+    .sim-bar-fill { display:block; height:100%; width:0; border-radius:3px; background:var(--teal); }
+    /* Round 3: mini bars inside table cells (POP & Win Rate list,
+       Research Consensus win rates). Same idea: visual only. */
+    .mini-bar { height:4px; background:#e5e7eb; border-radius:2px; margin-top:3px; overflow:hidden; }
+    .mini-bar-fill { display:block; height:100%; border-radius:2px; }
     .sim-adv-label { margin: 16px 0 2px; font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
 
     .chain-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--panel-alt); }
@@ -2068,6 +2077,12 @@
               </div>
               <div class="progress-wrap"><div class="progress-bar" id="ptProgressBar" style="width:0%"></div></div>
             </div>
+            <!-- Round 3: P&L history of the monitored trade — one recorded
+                 point per day the builder was opened (never interpolated). -->
+            <div id="paperHistWrap" style="padding:10px 14px; border-bottom:1px solid var(--border); display:none;">
+              <div style="font-weight:800; font-size:12px; margin-bottom:4px;">P&amp;L history — monitored trade <span class="muted" style="font-weight:400;">(one point per day the builder was opened)</span></div>
+              <canvas id="paperHistChart" height="180" style="width:100%;"></canvas>
+            </div>
           </div>
 
           <!-- Per-Leg Live Tracking Table -->
@@ -2109,6 +2124,11 @@
                 </thead>
                 <tbody id="paperTradesListBody"></tbody>
               </table>
+            </div>
+            <!-- Round 3: one bar per open trade at its live P&L. -->
+            <div id="paperPnlChartWrap" style="margin-top:12px; display:none;">
+              <div style="font-weight:800; font-size:12px; margin-bottom:4px;">Open trades — live P&amp;L</div>
+              <canvas id="paperPnlChart" height="180" style="width:100%;"></canvas>
             </div>
           </div>
 
@@ -2354,12 +2374,12 @@
             <div class="sim-pane" id="pane-results">
               <!-- Summary metric cards -->
               <div class="sim-metrics" id="btSummaryMetrics">
-                <div class="sim-metric"><span class="k">Total Trades</span><span class="v" id="simMetTrades">0</span><span class="sub">Simulated</span></div>
-                <div class="sim-metric green"><span class="k">Win Rate</span><span class="v" id="simMetWin">--</span><span class="sub">% of trades</span></div>
-                <div class="sim-metric"><span class="k">Total P&amp;L</span><span class="v" id="simMetPnl">₹0</span><span class="sub">all strategies</span></div>
-                <div class="sim-metric violet"><span class="k">Sharpe</span><span class="v" id="simMetSharpe">--</span><span class="sub">risk-adjusted</span></div>
-                <div class="sim-metric red"><span class="k">Max DD</span><span class="v" id="simMetDD">₹0</span><span class="sub">worst loss</span></div>
-                <div class="sim-metric amber"><span class="k">Profit Factor</span><span class="v" id="simMetPf">--</span><span class="sub">gross profit/loss</span></div>
+                <div class="sim-metric"><span class="k">Total Trades</span><span class="v" id="simMetTrades">0</span><span class="sub">Simulated</span><span class="sim-bar" title="Share of trades that won"><span class="sim-bar-fill" id="simBarTrades"></span></span></div>
+                <div class="sim-metric green"><span class="k">Win Rate</span><span class="v" id="simMetWin">--</span><span class="sub">% of trades</span><span class="sim-bar" title="Win rate, 0-100%"><span class="sim-bar-fill" id="simBarWin"></span></span></div>
+                <div class="sim-metric"><span class="k">Total P&amp;L</span><span class="v" id="simMetPnl">₹0</span><span class="sub">all strategies</span><span class="sim-bar" title="Gross profit as a share of gross profit + gross loss"><span class="sim-bar-fill" id="simBarPnl"></span></span></div>
+                <div class="sim-metric violet"><span class="k">Sharpe</span><span class="v" id="simMetSharpe">--</span><span class="sub">risk-adjusted</span><span class="sim-bar" title="Sharpe on a 0-2 scale"><span class="sim-bar-fill" id="simBarSharpe"></span></span></div>
+                <div class="sim-metric red"><span class="k">Max DD</span><span class="v" id="simMetDD">₹0</span><span class="sub">worst loss</span><span class="sim-bar" title="Drawdown as a share of gross profit + gross loss"><span class="sim-bar-fill" id="simBarDD"></span></span></div>
+                <div class="sim-metric amber"><span class="k">Profit Factor</span><span class="v" id="simMetPf">--</span><span class="sub">gross profit/loss</span><span class="sim-bar" title="Profit factor on a 0-2 scale"><span class="sim-bar-fill" id="simBarPf"></span></span></div>
               </div>
               <div id="btExitRulesBadge" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:10.5px; color:var(--muted); padding:2px 4px 8px; margin-top:-4px;"></div>
 
@@ -2542,6 +2562,18 @@
                 <canvas id="btWalkForwardChart" height="220"></canvas>
               </div>
             </div>
+            <!-- Round 3: bar charts for the same run — monthly net P&L bars
+                 plus per-strategy P&L and win-rate bars for the rows the
+                 results table is currently showing. -->
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-top:16px;">
+              <div id="btMonthlyBarBox" class="chart-box" style="display:none;">
+                <canvas id="btMonthlyBarChart" height="220"></canvas>
+              </div>
+              <div id="btStratBarBox" class="chart-box" style="display:none;">
+                <canvas id="btStratPnlChart" height="220"></canvas>
+                <canvas id="btStratWrChart" height="220" style="margin-top:12px;"></canvas>
+              </div>
+            </div>
             <!-- BACKTEST PAYOFF GRAPH (realized trade on payoff curve) -->
             <div id="btPayoffBox" style="margin-top:18px; padding-top:12px; border-top:1px dashed var(--border);">
               <h4 style="font-size:12px; margin:0 0 8px;">Backtest Payoff Graph</h4>
@@ -2666,6 +2698,8 @@
               <!-- Monthly Breakdown -->
               <div id="btMonthlyBreakdown" style="display:none; margin-top:24px;">
                 <h4 style="font-size:11px; color:var(--muted); margin:0 0 8px;">Monthly P&L Breakdown</h4>
+                <!-- Round 3: monthly bars for the same filtered list as the table below. -->
+                <canvas id="btDetailMonthlyChart" height="200" style="width:100%; margin-bottom:10px;"></canvas>
                 <div style="max-height:300px; overflow:auto; border:1px solid var(--border); border-radius:8px;">
                   <table class="payoff-table" id="btMonthlyTable" style="margin:0; font-size:10px;">
                     <thead style="position:sticky; top:0; background:var(--card); z-index:1;">
@@ -2691,6 +2725,8 @@
               <!-- Yearly Breakdown -->
               <div id="btYearlyBreakdown" style="display:none; margin-top:16px;">
                 <h4 style="font-size:11px; color:var(--muted); margin:0 0 8px;">Yearly P&L Breakdown</h4>
+                <!-- Round 3: yearly bars for the same filtered list as the table below. -->
+                <canvas id="btDetailYearlyChart" height="160" style="width:100%; margin-bottom:10px;"></canvas>
                 <div style="max-height:200px; overflow:auto; border:1px solid var(--border); border-radius:8px;">
                   <table class="payoff-table" id="btYearlyTable" style="margin:0; font-size:10px;">
                     <thead style="position:sticky; top:0; background:var(--card); z-index:1;">
@@ -2739,15 +2775,15 @@
                 </tr>
               </thead>
               <tbody>
-                <tr><td>Overnight Iron Fly (Bhat)</td><td class="num positive">~1.2*</td><td class="num">~65%</td><td class="num">2.5%</td><td>Strongest peer-reviewed edge</td></tr>
-                <tr><td>Conditional 1x2 Put Ratio (Vilkov)</td><td class="num positive">0.93</td><td class="num">~60%</td><td class="num">12.8%</td><td>Only 0DTE survivor</td></tr>
-                <tr><td>ATM Iron Fly 300pt Wings</td><td class="num positive">~0.6*</td><td class="num">~70%</td><td class="num">2.5%</td><td>3x cost-efficient vs Condor</td></tr>
-                <tr><td>Short Strangle ±300pt (gated)</td><td class="num positive">~0.4*</td><td class="num">~75%</td><td class="num">1.0%</td><td>Needs VRP gate</td></tr>
-                <tr><td>Short Strangle ±200pt (naked)</td><td class="num">-0.2</td><td class="num">~67%</td><td class="num">1.0%</td><td>Fat left tail kills it</td></tr>
-                <tr><td>Iron Condor (OTM)</td><td class="num negative">-0.2</td><td class="num">~17%</td><td class="num">7.7%</td><td>Cost-inefficient</td></tr>
-                <tr><td>Long Straddle/Strangle</td><td class="num negative">-1.5</td><td class="num">~30%</td><td class="num">N/A</td><td>Buyers lose systematically</td></tr>
+                <tr><td>Overnight Iron Fly (Bhat)</td><td class="num positive">~1.2*</td><td class="num">~65%<div class="mini-bar"><div class="mini-bar-fill" style="width:65%;background:#15824c"></div></div></td><td class="num">2.5%</td><td>Strongest peer-reviewed edge</td></tr>
+                <tr><td>Conditional 1x2 Put Ratio (Vilkov)</td><td class="num positive">0.93</td><td class="num">~60%<div class="mini-bar"><div class="mini-bar-fill" style="width:60%;background:#15824c"></div></div></td><td class="num">12.8%</td><td>Only 0DTE survivor</td></tr>
+                <tr><td>ATM Iron Fly 300pt Wings</td><td class="num positive">~0.6*</td><td class="num">~70%<div class="mini-bar"><div class="mini-bar-fill" style="width:70%;background:#15824c"></div></div></td><td class="num">2.5%</td><td>3x cost-efficient vs Condor</td></tr>
+                <tr><td>Short Strangle ±300pt (gated)</td><td class="num positive">~0.4*</td><td class="num">~75%<div class="mini-bar"><div class="mini-bar-fill" style="width:75%;background:#15824c"></div></div></td><td class="num">1.0%</td><td>Needs VRP gate</td></tr>
+                <tr><td>Short Strangle ±200pt (naked)</td><td class="num">-0.2</td><td class="num">~67%<div class="mini-bar"><div class="mini-bar-fill" style="width:67%;background:#15824c"></div></div></td><td class="num">1.0%</td><td>Fat left tail kills it</td></tr>
+                <tr><td>Iron Condor (OTM)</td><td class="num negative">-0.2</td><td class="num">~17%<div class="mini-bar"><div class="mini-bar-fill" style="width:17%;background:#cf3746"></div></div></td><td class="num">7.7%</td><td>Cost-inefficient</td></tr>
+                <tr><td>Long Straddle/Strangle</td><td class="num negative">-1.5</td><td class="num">~30%<div class="mini-bar"><div class="mini-bar-fill" style="width:30%;background:#cf3746"></div></div></td><td class="num">N/A</td><td>Buyers lose systematically</td></tr>
                 <tr><td>Calendar Spread</td><td class="num">N/A</td><td class="num">N/A</td><td class="num">N/A</td><td>Margin rule killed it (Feb 2025)</td></tr>
-                <tr><td>Broken Wing Butterfly</td><td class="num negative">-0.5*</td><td class="num">~85%</td><td class="num">22.0%</td><td>Worst cost/credit ratio</td></tr>
+                <tr><td>Broken Wing Butterfly</td><td class="num negative">-0.5*</td><td class="num">~85%<div class="mini-bar"><div class="mini-bar-fill" style="width:85%;background:#15824c"></div></div></td><td class="num">22.0%</td><td>Worst cost/credit ratio</td></tr>
               </tbody>
             </table>
             <p style="font-size:10px; color:var(--muted); margin-top:8px;">* = Estimated from research papers; actual backtest required for validation. All figures net of realistic Indian costs (2026 rules).</p>
@@ -7307,6 +7343,8 @@
       function renderPaperTradesList() {
         const body = $('#paperTradesListBody');
         if (!body) return;
+        // Round 3: open-trade P&L bars (hidden when there are no open trades).
+        drawPaperPnlBars();
         const trades = state.paperTrades || [];
         if (!trades.length) {
           body.innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center; padding:14px;">No saved paper trades yet. Build a strategy and click Save Paper Trade.</td></tr>`;
@@ -7375,6 +7413,8 @@
           // the ₹11,752 phantom profit. Never re-price here again.)
           const figs = paperTradeLiveFigures(active);
           const livePnl = figs.pnl;
+          // Round 3: record one P&L point per day for the history chart.
+          if (recordPaperPnlHistory(active, livePnl)) savePaperTrades();
           // Gross entry value (unsigned leg costs, as before — NOT the
           // signed net premium figs.entryNet).
           const entryTotal = figs.perLeg.reduce((s, pl) => s + pl.entryPrice * pl.qty * lotSize, 0);
@@ -7503,6 +7543,8 @@
             <span class="muted">${new Date(e.at).toLocaleTimeString()}</span> · ${e.text}
           </div>
         `).join('');
+        // Round 3: monitored trade's P&L history chart.
+        drawPaperHistChart();
       }
 
       // Helper for paper trade metrics (uses active trade positions)
@@ -8048,6 +8090,11 @@
           // Verified rolling backtest (97 weekly trades, Jan 2025-Nov 2026, chain-data-daily.csv, model prices)
           const rollBadge = t.badge ? `<div style="background:#0f8271;color:#fff;padding:4px 8px;border-radius:12px;font-size:9.5px;font-weight:800;margin:-4px -4px 4px;">⭐ ${t.badge}</div>` : '';
           const rollLine = (t.rollingNet != null) ? `<div style="font-size:9.5px; font-weight:700; color:${t.rollingNet >= 0 ? '#15824c' : '#cf3746'}; margin-top:2px;">Rolling 97wk: ${t.rollingNet >= 0 ? '+' : ''}${formatMoney(t.rollingNet)} · ${t.rollingWin}% win · DD ${formatMoney(t.rollingDD)}</div><div style="font-size:9px; color:var(--muted);">Risk: ${t.risk || '—'}${t.risk === 'Unlimited' ? ' ⚠' : ''}</div>` : '';
+          // Round 3: win-rate bar — rolling for library templates, 45-DTE
+          // for validated bucket rows (the two measures are labelled, so
+          // the bar can never be read as the other measure's win rate).
+          const cardWin = (t.rollingWin != null) ? { v: Number(t.rollingWin), m: 'rolling' } : (t.dte45Win != null ? { v: Number(t.dte45Win), m: '45-DTE' } : null);
+          const wrBar = cardWin ? `<div style="margin-top:4px;"><div style="display:flex; justify-content:space-between; font-size:9px; color:var(--muted);"><span>Win rate (${cardWin.m})</span><span style="font-weight:700; color:${cardWin.v >= 50 ? '#15824c' : '#cf3746'};">${cardWin.v}%</span></div><div style="height:5px; background:#e8ecf0; border-radius:3px; overflow:hidden;"><div style="height:100%; width:${Math.max(0, Math.min(100, cardWin.v))}%; background:${cardWin.v >= 50 ? '#15824c' : '#cf3746'};"></div></div></div>` : '';
           return `
           <div class="tcard ${state.activeTemplateName === t.name ? 'active' : ''}" data-name="${t.name}" role="button" tabindex="0" aria-label="Load strategy: ${t.name}" onclick="loadTemplate('${t.name.replace(/'/g, "\\'")}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${t.name.replace(/'/g, "\\'")}');}">
             <div class="thead">
@@ -8057,6 +8104,7 @@
             ${warnBadge}
             ${rollBadge}
             ${rollLine}
+            ${wrBar}
             <div class="tnote">${t.note}</div>
             <div class="tmini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div>
             <div style="font-size:9px; color:var(--muted); margin-top:6px; display:flex; gap:8px; flex-wrap:wrap;">
@@ -10136,6 +10184,11 @@ function finishBacktest() {
             const bestTrades = sourceTrades.filter(t => t.strategy === bestStrat.name).sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
             drawEquityCurve(bestTrades);
           }
+
+          // Round 3: per-strategy bars follow the same displayed rows as
+          // the table above (same filters / Top N), so they can never show
+          // a different set than the table.
+          drawStrategyBars(displayed);
         }
 
         // Signal buckets for the POP & Win Rate list (shared by the row
@@ -10184,8 +10237,8 @@ function finishBacktest() {
             return `
             <tr class="${r.totalPnl < 0 ? 'tr-loss' : ''}" style="cursor:pointer;" onclick="loadStrategyFromBacktest('${r.name.replace(/'/g, "\\'")}')">
               <td><strong style="color:var(--accent); text-decoration:underline;">${idx + 1}. ${r.name}</strong></td>
-              <td class="num">${popNum}%</td>
-              <td class="num">${wrNum}%</td>
+              <td class="num">${popNum}%<div class="mini-bar"><div class="mini-bar-fill" style="width:${Math.min(100, Math.max(0, popNum))}%;background:${popNum >= 80 ? '#15824c' : popNum >= 50 ? '#0f8271' : '#cf3746'}"></div></div></td>
+              <td class="num">${wrNum}%<div class="mini-bar"><div class="mini-bar-fill" style="width:${Math.min(100, Math.max(0, wrNum))}%;background:${wrNum >= 50 ? '#15824c' : '#cf3746'}"></div></div></td>
               <td class="num">${r.trades}</td>
               <td class="num ${r.totalPnl >= 0 ? 'positive' : 'negative'}">${formatMoney(r.totalPnl)}</td>
               <td class="num">${(r.score || 0).toFixed(1)}</td>
@@ -10264,6 +10317,9 @@ function finishBacktest() {
         chartBox.style.display = 'block';
         $('#btDrawdownBox').style.display = 'block';
         $('#btMonthlyBox').style.display = 'block';
+        // Round 3: bar-chart boxes.
+        $('#btMonthlyBarBox').style.display = 'block';
+        $('#btStratBarBox').style.display = 'block';
         tradeLog.style.display = 'block';
         exportBtn.disabled = false;
         progressWrap.style.display = 'none';
@@ -10278,6 +10334,7 @@ function finishBacktest() {
         // Draw additional charts
         drawDrawdownChart(bestTrades);
         drawMonthlyHeatmap(allTrades);
+        drawMonthlyPnlBars(allTrades);
         
         // Run walk-forward if not already done
         if (!window.lastWalkForwardResults) {
@@ -10777,6 +10834,13 @@ function finishBacktest() {
           renderDetailedTable(filtered);
           renderMonthlyBreakdown(filtered);
           renderYearlyBreakdown(filtered);
+          // Round 3: monthly/yearly bars from the SAME filtered list as the
+          // tables above — a filter change re-aggregates the bars, so the
+          // charts can never show unfiltered totals (the 28 Nov filter bug
+          // class: a filter that only re-renders the table leaves the
+          // summary lying).
+          drawVBarChart($('#btDetailMonthlyChart'), chartMonthlyPnl(filtered, 'entryDate').map((m) => ({ label: m.label, value: m.pnl })), { title: 'Monthly Net P&L — filtered run (₹)' });
+          drawVBarChart($('#btDetailYearlyChart'), chartYearlyPnl(filtered, 'entryDate').map((y) => ({ label: y.label, value: y.pnl })), { title: 'Yearly Net P&L — filtered run (₹)' });
         }
 
         // Re-bind the filter handlers on every run (property assignment
@@ -11663,6 +11727,343 @@ function finishBacktest() {
         ctx.fillText('Loss', width - 40, height - 12);
       }
 
+      // ── Bar-chart kit (round 3) ──────────────────────────────────────
+      // Plain 2D canvas, no chart library — same hand-drawn style as
+      // drawEquityCurve / drawMonthlyHeatmap. The aggregations are pure
+      // (no DOM) and unit-tested in builder-dom.test.js; the draw
+      // functions only render what the aggregations return, so a chart can
+      // never disagree with the table next to it.
+      const CHART_GREEN = '#15824c';
+      const CHART_RED = '#cf3746';
+      const CHART_TEAL = '#0f8271';
+      const CHART_MUTED = '#6a7686';
+      const CHART_GRID = '#e5e7eb';
+      const CHART_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+      // Aggregate trades by calendar month of the given date field.
+      // 'entryDate' matches the Detailed tables; 'expiry' matches the
+      // Day-by-Day heatmap. Returns sorted [{key:'2025-01', label:'Jan 25',
+      // pnl, trades, wins}]. Trades with an unparseable date are skipped.
+      function chartMonthlyPnl(trades, dateField) {
+        const map = {};
+        (trades || []).forEach((t) => {
+          const d = new Date(t[dateField]);
+          if (Number.isNaN(d.getTime())) return;
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          const m = map[key] || (map[key] = { key, label: `${CHART_MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`, pnl: 0, trades: 0, wins: 0 });
+          m.pnl += Number(t.pnl) || 0;
+          m.trades += 1;
+          if ((Number(t.pnl) || 0) > 0) m.wins += 1;
+        });
+        return Object.keys(map).sort().map((k) => map[k]);
+      }
+
+      // Same, by calendar year: [{key:'2025', label:'2025', pnl, trades, wins}].
+      function chartYearlyPnl(trades, dateField) {
+        const map = {};
+        (trades || []).forEach((t) => {
+          const d = new Date(t[dateField]);
+          if (Number.isNaN(d.getTime())) return;
+          const key = String(d.getFullYear());
+          const y = map[key] || (map[key] = { key, label: key, pnl: 0, trades: 0, wins: 0 });
+          y.pnl += Number(t.pnl) || 0;
+          y.trades += 1;
+          if ((Number(t.pnl) || 0) > 0) y.wins += 1;
+        });
+        return Object.keys(map).sort().map((k) => map[k]);
+      }
+
+      // Bar-chart scale for a set of values on a plot of `plotH` px: the
+      // value range always includes 0, and zeroY is the y (px from the plot
+      // top) where the zero line sits. Pure geometry — no DOM.
+      function chartBarZero(values, plotH) {
+        const nums = (values || []).map((v) => Number(v) || 0);
+        const max = Math.max(0, ...nums);
+        const min = Math.min(0, ...nums);
+        const span = (max - min) || 1;
+        return { max, min, span, zeroY: ((max - 0) / span) * plotH };
+      }
+
+      // Width fraction (0..1) of a horizontal bar for `value` against the
+      // largest absolute value in the set; 0 when the set is all zeros.
+      function chartHBarFrac(value, maxAbs) {
+        const m = Math.abs(Number(maxAbs) || 0);
+        if (m <= 0) return 0;
+        return Math.min(1, Math.abs(Number(value) || 0) / m);
+      }
+
+      // Cumulative running sum of a daily-P&L series (same length as input).
+      function chartCumSeries(values) {
+        const out = [];
+        let s = 0;
+        (values || []).forEach((v) => { s += Number(v) || 0; out.push(s); });
+        return out;
+      }
+
+      // Short ₹ label for bar annotations: ₹1.2L, ₹45k, -₹3.4k, ₹0.
+      function chartShortMoney(v) {
+        const n = Number(v) || 0;
+        const sign = n < 0 ? '-' : '';
+        const a = Math.abs(n);
+        if (a >= 1e5) return `${sign}₹${(a / 1e5).toFixed(1).replace(/\.0$/, '')}L`;
+        if (a >= 1e3) return `${sign}₹${(a / 1e3).toFixed(1).replace(/\.0$/, '')}k`;
+        return `${sign}₹${Math.round(a)}`;
+      }
+
+      // Shared canvas setup: sizes the canvas to its displayed width at the
+      // given height and returns {ctx, width, height}, or null when the
+      // canvas is hidden (display:none) or missing.
+      function chartCanvasSetup(canvas, height) {
+        if (!canvas || typeof canvas.getContext !== 'function') return null;
+        const rect = canvas.getBoundingClientRect();
+        const width = Math.max(1, rect.width || 0);
+        if (width <= 1) return null;
+        const scale = window.devicePixelRatio || 1;
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+        canvas.style.height = height + 'px';
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        return { ctx, width, height };
+      }
+
+      function chartEmpty(ctx, width, y, msg) {
+        ctx.fillStyle = CHART_MUTED;
+        ctx.font = '11px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(msg, width / 2, y);
+      }
+
+      // Vertical green/red bar chart. bars = [{label, value}]. The zero
+      // line always shows; profit bars rise green, loss bars fall red.
+      function drawVBarChart(canvas, bars, opts) {
+        const o = opts || {};
+        const height = o.height || 220;
+        const setup = chartCanvasSetup(canvas, height);
+        if (!setup) return;
+        const { ctx, width } = setup;
+        const title = o.title || '';
+        const list = bars || [];
+        const pad = { top: title ? 30 : 12, right: 12, bottom: 26, left: 56 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+        if (title) {
+          ctx.fillStyle = '#1d2733';
+          ctx.font = 'bold 11px "Segoe UI", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(title, pad.left, 16);
+        }
+        if (!list.length) { chartEmpty(ctx, width, pad.top + plotH / 2, o.empty || 'No data for this selection.'); return; }
+        const scale = chartBarZero(list.map((b) => b.value), plotH);
+        const yOf = (v) => pad.top + ((scale.max - v) / scale.span) * plotH;
+        // Gridlines with ₹ labels.
+        ctx.strokeStyle = CHART_GRID; ctx.lineWidth = 1;
+        ctx.fillStyle = CHART_MUTED; ctx.font = '9px "Segoe UI", sans-serif'; ctx.textAlign = 'right';
+        for (let i = 0; i <= 4; i++) {
+          const v = scale.max - (scale.span * i) / 4;
+          const py = yOf(v);
+          ctx.beginPath(); ctx.moveTo(pad.left, py); ctx.lineTo(width - pad.right, py); ctx.stroke();
+          ctx.fillText(chartShortMoney(v), pad.left - 6, py + 3);
+        }
+        // Zero line.
+        ctx.strokeStyle = '#94a3b8'; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(pad.left, yOf(0)); ctx.lineTo(width - pad.right, yOf(0)); ctx.stroke();
+        ctx.setLineDash([]);
+        // Bars.
+        const slotW = plotW / list.length;
+        const barW = Math.max(2, Math.min(30, slotW * 0.65));
+        const showValues = slotW >= 30;
+        ctx.font = '9px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+        list.forEach((b, i) => {
+          const v = Number(b.value) || 0;
+          const cx = pad.left + slotW * (i + 0.5);
+          const y0 = yOf(0);
+          const y1 = yOf(v);
+          ctx.fillStyle = v >= 0 ? CHART_GREEN : CHART_RED;
+          ctx.fillRect(cx - barW / 2, Math.min(y0, y1), barW, Math.max(1, Math.abs(y1 - y0)));
+          if (showValues && v !== 0) {
+            ctx.fillStyle = v >= 0 ? CHART_GREEN : CHART_RED;
+            ctx.fillText(chartShortMoney(v), cx, v >= 0 ? y1 - 3 : y1 + 11);
+          }
+        });
+        // X labels (every nth so they never collide).
+        const step = Math.max(1, Math.ceil(list.length / 10));
+        ctx.fillStyle = '#55636f'; ctx.font = '9px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+        list.forEach((b, i) => {
+          if (i % step !== 0) return;
+          ctx.fillText(String(b.label || ''), pad.left + slotW * (i + 0.5), pad.top + plotH + 14);
+        });
+      }
+
+      // Horizontal bars. bars = [{label, value}]. opts: {title, rowH,
+      // scaleMax (default: max |value|, or 100 when pct), marker (value
+      // for a dashed reference line, e.g. 50 for win rate), markerLabel,
+      // pct (values are 0..100 percentages — labels get '%'), empty}.
+      function drawHBarChart(canvas, bars, opts) {
+        const o = opts || {};
+        const list = bars || [];
+        const rowH = o.rowH || 22;
+        const height = (o.title ? 30 : 12) + Math.max(list.length, 1) * rowH + 12;
+        const setup = chartCanvasSetup(canvas, height);
+        if (!setup) return;
+        const { ctx, width } = setup;
+        const title = o.title || '';
+        const pad = { top: title ? 30 : 12, right: 56, bottom: 8, left: 176 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+        if (title) {
+          ctx.fillStyle = '#1d2733';
+          ctx.font = 'bold 11px "Segoe UI", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(title, pad.left, 16);
+        }
+        if (!list.length) { chartEmpty(ctx, width, pad.top + plotH / 2, o.empty || 'No data for this selection.'); return; }
+        const scaleMax = o.pct ? 100 : (o.scaleMax || Math.max(1, ...list.map((b) => Math.abs(Number(b.value) || 0))));
+        const valLabel = (v) => (o.pct ? `${(Number(v) || 0).toFixed(1)}%` : chartShortMoney(v));
+        const xOf = (v) => pad.left + (chartHBarFrac(v, scaleMax) * plotW);
+        // Marker line (e.g. the 50% win-rate line).
+        if (o.marker !== undefined && o.marker !== null) {
+          const mx = pad.left + (Math.min(1, Math.max(0, Number(o.marker) / scaleMax)) * plotW);
+          ctx.strokeStyle = '#94a3b8'; ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.moveTo(mx, pad.top - 4); ctx.lineTo(mx, pad.top + plotH); ctx.stroke();
+          ctx.setLineDash([]);
+          if (o.markerLabel) {
+            ctx.fillStyle = CHART_MUTED; ctx.font = '9px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText(o.markerLabel, mx, pad.top - 8);
+          }
+        }
+        ctx.font = '9px "Segoe UI", sans-serif';
+        list.forEach((b, i) => {
+          const v = Number(b.value) || 0;
+          const y = pad.top + i * rowH + 4;
+          const barH = Math.min(14, rowH - 8);
+          const label = String(b.label || '');
+          ctx.fillStyle = '#1d2733'; ctx.textAlign = 'right';
+          ctx.fillText(label.length > 30 ? label.slice(0, 28) + '…' : label, pad.left - 6, y + barH * 0.7);
+          ctx.fillStyle = (o.pct ? v >= 50 : v >= 0) ? CHART_GREEN : CHART_RED;
+          const bw = Math.max(v === 0 ? 0 : 2, xOf(v) - pad.left);
+          if (bw > 0) ctx.fillRect(pad.left, y, bw, barH);
+          ctx.fillStyle = (o.pct ? v >= 50 : v >= 0) ? CHART_GREEN : CHART_RED;
+          ctx.textAlign = 'left';
+          ctx.fillText(valLabel(v), pad.left + bw + 4, y + barH * 0.7);
+        });
+      }
+
+      // P&L history: daily bars (green/red) with the cumulative line over
+      // the same ₹ scale. points = [{date: 'YYYY-MM-DD', pnl}].
+      function drawPnlHistoryChart(canvas, points) {
+        const height = 180;
+        const setup = chartCanvasSetup(canvas, height);
+        if (!setup) return;
+        const { ctx, width } = setup;
+        const list = points || [];
+        const pad = { top: 30, right: 12, bottom: 26, left: 56 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+        ctx.fillStyle = '#1d2733'; ctx.font = 'bold 11px "Segoe UI", sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('P&L history — daily bars, cumulative line (₹)', pad.left, 16);
+        if (!list.length) { chartEmpty(ctx, width, pad.top + plotH / 2, 'No history yet — open the builder daily and each day\'s P&L is recorded.'); return; }
+        const daily = list.map((p) => Number(p.pnl) || 0);
+        const cum = chartCumSeries(daily);
+        const scale = chartBarZero([...daily, ...cum], plotH);
+        const yOf = (v) => pad.top + ((scale.max - v) / scale.span) * plotH;
+        ctx.strokeStyle = CHART_GRID; ctx.lineWidth = 1;
+        ctx.fillStyle = CHART_MUTED; ctx.font = '9px "Segoe UI", sans-serif'; ctx.textAlign = 'right';
+        for (let i = 0; i <= 4; i++) {
+          const v = scale.max - (scale.span * i) / 4;
+          const py = yOf(v);
+          ctx.beginPath(); ctx.moveTo(pad.left, py); ctx.lineTo(width - pad.right, py); ctx.stroke();
+          ctx.fillText(chartShortMoney(v), pad.left - 6, py + 3);
+        }
+        ctx.strokeStyle = '#94a3b8'; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(pad.left, yOf(0)); ctx.lineTo(width - pad.right, yOf(0)); ctx.stroke();
+        ctx.setLineDash([]);
+        const slotW = plotW / list.length;
+        const barW = Math.max(2, Math.min(26, slotW * 0.6));
+        list.forEach((p, i) => {
+          const v = daily[i];
+          const cx = pad.left + slotW * (i + 0.5);
+          ctx.fillStyle = v >= 0 ? CHART_GREEN : CHART_RED;
+          ctx.fillRect(cx - barW / 2, Math.min(yOf(0), yOf(v)), barW, Math.max(1, Math.abs(yOf(v) - yOf(0))));
+        });
+        ctx.strokeStyle = CHART_TEAL; ctx.lineWidth = 2;
+        ctx.beginPath();
+        cum.forEach((v, i) => {
+          const cx = pad.left + slotW * (i + 0.5);
+          if (i === 0) ctx.moveTo(cx, yOf(v)); else ctx.lineTo(cx, yOf(v));
+        });
+        ctx.stroke();
+        const step = Math.max(1, Math.ceil(list.length / 8));
+        ctx.fillStyle = '#55636f'; ctx.font = '9px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+        list.forEach((p, i) => {
+          if (i % step !== 0) return;
+          ctx.fillText(String(p.date || '').slice(5), pad.left + slotW * (i + 0.5), pad.top + plotH + 14);
+        });
+      }
+
+      // Day-by-Day: monthly net P&L bars for the full run (expiry months,
+      // the same grouping as the heatmap next to it).
+      function drawMonthlyPnlBars(trades) {
+        drawVBarChart($('#btMonthlyBarChart'), chartMonthlyPnl(trades || [], 'expiry').map((m) => ({ label: m.label, value: m.pnl })), { title: 'Monthly Net P&L (₹) — by expiry month' });
+      }
+
+      // Day-by-Day: per-strategy P&L + win-rate bars for the rows the
+      // results table is currently showing (same filters / Top N). Capped
+      // at 12 rows so the bars stay readable.
+      function drawStrategyBars(rows) {
+        const list = (rows || []).slice(0, 12);
+        drawHBarChart($('#btStratPnlChart'), list.map((r) => ({ label: r.name, value: Number(r.totalPnl) || 0 })), { title: `Total P&L by strategy${rows && rows.length > 12 ? ` — top ${list.length} of ${rows.length}` : ''}`, empty: 'No strategies match the current filters.' });
+        drawHBarChart($('#btStratWrChart'), list.map((r) => ({ label: r.name, value: Number(r.winRate) || 0 })), { title: 'Win rate by strategy', pct: true, marker: 50, markerLabel: '50%', empty: 'No strategies match the current filters.' });
+      }
+
+      // Paper Trade Deck: one horizontal bar per OPEN trade at its live P&L.
+      function drawPaperPnlBars() {
+        const wrap = $('#paperPnlChartWrap');
+        const canvas = $('#paperPnlChart');
+        if (!wrap || !canvas) return;
+        const open = (state.paperTrades || []).filter((t) => t.status !== 'closed');
+        if (!open.length) { wrap.style.display = 'none'; return; }
+        const bars = open.map((t) => {
+          let pnl = 0;
+          try { const figs = paperTradeLiveFigures(t); pnl = figs ? figs.pnl : 0; } catch (_) { pnl = 0; }
+          return { label: t.name, value: pnl };
+        });
+        wrap.style.display = 'block';
+        drawHBarChart(canvas, bars, { title: 'Open trades — live P&L (₹)' });
+      }
+
+      // Monitored trade: record one P&L point per calendar day the builder
+      // is opened (a same-day re-open updates today's point, never appends
+      // a duplicate). Returns true when the stored history changed.
+      function recordPaperPnlHistory(trade, pnl) {
+        if (!trade || !Number.isFinite(Number(pnl))) return false;
+        if (!Array.isArray(trade.pnlHistory)) trade.pnlHistory = [];
+        const today = new Date().toISOString().slice(0, 10);
+        const last = trade.pnlHistory[trade.pnlHistory.length - 1];
+        if (last && last.date === today) {
+          if (last.pnl === Number(pnl)) return false;
+          last.pnl = Number(pnl);
+          return true;
+        }
+        trade.pnlHistory.push({ date: today, pnl: Number(pnl) });
+        if (trade.pnlHistory.length > 90) trade.pnlHistory.splice(0, trade.pnlHistory.length - 90);
+        return true;
+      }
+
+      // Monitored trade: draw its recorded P&L history. Hidden when there
+      // is no monitored trade or no history yet.
+      function drawPaperHistChart() {
+        const wrap = $('#paperHistWrap');
+        const canvas = $('#paperHistChart');
+        if (!wrap || !canvas) return;
+        const active = monitoredPaperTrade();
+        const points = (active && Array.isArray(active.pnlHistory)) ? active.pnlHistory : [];
+        if (!active || !points.length) { wrap.style.display = 'none'; return; }
+        wrap.style.display = 'block';
+        drawPnlHistoryChart(canvas, points);
+      }
+
       function runWalkForwardAnalysis(allResults, allTrades, expiries, testStrategies, params) {
         // Split expiries into train (70%) and test (30%) windows, rolling monthly
         const windowSize = Math.max(12, Math.floor(expiries.length * 0.3)); // ~1 year test
@@ -11915,6 +12316,18 @@ function finishBacktest() {
           el.textContent = txt;
           el.style.color = colorCls || '';
         };
+        // Round 3: fill the thin bar under each headline card (0-100% on
+        // the scale named in the bar's title). Literal colours, not the
+        // chart-kit consts, so this stays self-contained.
+        const setBar = (id, pct, color) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.style.width = Math.min(100, Math.max(0, Number(pct) || 0)) + '%';
+          if (color) el.style.background = color;
+        };
+        const resetBars = () => {
+          ['simBarTrades', 'simBarWin', 'simBarPnl', 'simBarSharpe', 'simBarDD', 'simBarPf'].forEach((id) => setBar(id, 0));
+        };
         const n = trades.length;
         setCard('simMetTrades', String(n));
         if (!n) {
@@ -11923,6 +12336,7 @@ function finishBacktest() {
           setCard('simMetSharpe', '--');
           setCard('simMetDD', '₹0');
           setCard('simMetPf', '--');
+          resetBars();
           return;
         }
         const wins = trades.filter(t => t.pnl > 0).length;
@@ -11944,6 +12358,14 @@ function finishBacktest() {
         setCard('simMetSharpe', Number.isFinite(sharpe) ? sharpe.toFixed(2) : '--', sharpe > 0 ? 'var(--green)' : (sharpe < 0 ? 'var(--red)' : ''));
         setCard('simMetDD', formatMoney(maxDD), maxDD < 0 ? 'var(--red)' : '');
         setCard('simMetPf', pf === Infinity ? '∞' : pf.toFixed(2));
+        // Round 3: bars follow the same numbers as the cards above.
+        const grossFlow = grossProfit + grossLoss;
+        setBar('simBarTrades', winRate, '#15824c'); // win share of trades
+        setBar('simBarWin', winRate, winRate >= 50 ? '#15824c' : '#cf3746');
+        setBar('simBarPnl', grossFlow > 0 ? (grossProfit / grossFlow) * 100 : 0, totalPnl >= 0 ? '#15824c' : '#cf3746');
+        setBar('simBarSharpe', (Math.min(2, Math.max(0, sharpe)) / 2) * 100, sharpe >= 1 ? '#15824c' : (sharpe >= 0 ? '#0f8271' : '#cf3746'));
+        setBar('simBarDD', grossFlow > 0 ? (Math.abs(maxDD) / grossFlow) * 100 : 0, '#cf3746');
+        setBar('simBarPf', pf === Infinity ? 100 : (Math.min(2, Math.max(0, pf)) / 2) * 100, pf >= 1.5 ? '#15824c' : (pf >= 1 ? '#0f8271' : '#cf3746'));
       }
 
       // Info strip population (lot size always; spot/futures from live inputs when available)
@@ -13565,12 +13987,15 @@ function finishBacktest() {
         allBucketRows().forEach((r) => rows.push({ name: r.name, source: 'bucket', view: strategyView(r), risk: r.risk, pnl: r.dte45FullNet, win: r.dte45Win, trades: r.dte45Trades, avg: r.dte45Trades ? r.dte45FullNet / r.dte45Trades : 0, dd: r.dte45DD, capital: capital(r) }));
         const filtered = rows.filter((r) => (bias === 'all' || r.view === bias) && (risk === 'all' || r.risk === risk) && (source === 'all' || r.source === source));
         filtered.sort((a, b) => b.pnl - a.pnl);
+        // Round 3: per-row profit bars scale against the largest |P&L| in
+        // this filtered view, so the bars always match the rows shown.
+        const scrMaxAbsPnl = Math.max(1, ...filtered.map((r) => Math.abs(r.pnl || 0)));
         const fmt = (v) => (v >= 0 ? '+' : '') + '₹' + Math.round(v).toLocaleString('en-IN');
         body.innerHTML = filtered.map((r) => `
           <tr>
             <td>${r.name}</td>
             <td>${r.source === 'library' ? 'Library' : 'Bucket'}</td>
-            <td class="num" style="color:${r.pnl >= 0 ? 'var(--green)' : 'var(--red)'}; font-weight:700;">${fmt(r.pnl)}</td>
+            <td class="num" style="color:${r.pnl >= 0 ? 'var(--green)' : 'var(--red)'}; font-weight:700;">${fmt(r.pnl)}<div style="height:5px; background:#e8ecf0; border-radius:3px; margin-top:3px; overflow:hidden;" title="Total P&L vs the largest in this view"><div style="height:100%; width:${(chartHBarFrac(r.pnl, scrMaxAbsPnl) * 100).toFixed(1)}%; background:${r.pnl >= 0 ? '#15824c' : '#cf3746'};"></div></div></td>
             <td class="num">${r.win.toFixed(1)}%</td>
             <td class="num">${r.trades}</td>
             <td class="num">${r.capital}</td>

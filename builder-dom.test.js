@@ -217,7 +217,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -464,4 +464,178 @@ test('risk dashboard: capital at risk has no "+" sign and is labelled a live mar
   const m = html.match(/Capital at risk<\/div>\s*<div class="v"[^>]*>([^<]+)</);
   assert.ok(m, 'capital-at-risk value present: ' + html.slice(0, 500));
   assert.ok(!m[1].startsWith('+'), `capital at risk has no "+" sign, got ${JSON.stringify(m[1])}`);
+});
+
+// ---------------------------------------------------------------- Round 3: bar charts
+test('chart helpers: monthly/yearly aggregation, zero line, fractions, cumulative, short money', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const trades = [
+    { entryDate: '2025-01-07', pnl: 1000 },
+    { entryDate: '2025-01-15', pnl: -500 },
+    { entryDate: '2025-02-03', pnl: 2000 },
+    { entryDate: 'not-a-date', pnl: 999 },
+  ];
+  assert.equal(JSON.stringify(T.chartMonthlyPnl(trades, 'entryDate')), JSON.stringify([
+    { key: '2025-01', label: 'Jan 25', pnl: 500, trades: 2, wins: 1 },
+    { key: '2025-02', label: 'Feb 25', pnl: 2000, trades: 1, wins: 1 },
+  ]), 'monthly aggregates, bad date skipped');
+  assert.equal(JSON.stringify(T.chartYearlyPnl(trades, 'entryDate')), JSON.stringify([
+    { key: '2025', label: '2025', pnl: 2500, trades: 3, wins: 2 },
+  ]), 'yearly aggregates');
+  assert.equal(JSON.stringify(T.chartMonthlyPnl([], 'entryDate')), '[]', 'empty in, empty out');
+  const mixed = T.chartBarZero([100, -50, 25], 100);
+  assert.equal(mixed.max, 100); assert.equal(mixed.min, -50); assert.equal(mixed.span, 150);
+  assert.ok(Math.abs(mixed.zeroY - 200 / 3) < 1e-9, 'zero line sits 2/3 down a mixed range: ' + mixed.zeroY);
+  assert.equal(T.chartBarZero([10, 20], 100).zeroY, 100, 'all-positive: zero line at the bottom');
+  assert.equal(T.chartBarZero([-10, -30], 100).zeroY, 0, 'all-negative: zero line at the top');
+  assert.equal(T.chartHBarFrac(50, 100), 0.5);
+  assert.equal(T.chartHBarFrac(150, 100), 1, 'clamped at 1');
+  assert.equal(T.chartHBarFrac(10, 0), 0, 'all-zero set gives 0, never NaN');
+  assert.equal(T.chartHBarFrac(-40, 80), 0.5, 'fraction uses magnitude');
+  assert.equal(JSON.stringify(T.chartCumSeries([100, -30, 50])), '[100,70,120]');
+  assert.equal(T.chartShortMoney(123456), '₹1.2L');
+  assert.equal(T.chartShortMoney(100000), '₹1L');
+  assert.equal(T.chartShortMoney(45000), '₹45k');
+  assert.equal(T.chartShortMoney(-3400), '-₹3.4k');
+  assert.equal(T.chartShortMoney(999), '₹999');
+  assert.equal(T.chartShortMoney(0), '₹0');
+});
+
+test('chart draw functions run on the fake canvas and size it', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const doc = page.ctx.document;
+  T.drawVBarChart(doc.getElementById('btMonthlyBarChart'), [{ label: 'Jan 25', value: 5000 }, { label: 'Feb 25', value: -2000 }], { title: 't' });
+  assert.ok(doc.getElementById('btMonthlyBarChart').width > 0, 'monthly canvas sized');
+  T.drawHBarChart(doc.getElementById('btStratPnlChart'), [{ label: 'Condor', value: 87162 }, { label: 'Straddle', value: -12345 }], { title: 't' });
+  assert.ok(doc.getElementById('btStratPnlChart').width > 0, 'strategy P&L canvas sized');
+  T.drawHBarChart(doc.getElementById('btStratWrChart'), [{ label: 'Condor', value: 77.3 }], { title: 't', pct: true, marker: 50, markerLabel: '50%' });
+  assert.ok(doc.getElementById('btStratWrChart').width > 0, 'strategy win-rate canvas sized');
+  T.drawPnlHistoryChart(doc.getElementById('paperHistChart'), [{ date: '2026-12-04', pnl: -510 }, { date: '2026-12-05', pnl: 1424 }]);
+  assert.ok(doc.getElementById('paperHistChart').width > 0, 'history canvas sized');
+  // Wrappers with real-shaped inputs (no throw is the assertion).
+  T.drawMonthlyPnlBars([{ expiry: '2025-01-07', pnl: 1000 }, { expiry: '2025-02-04', pnl: -500 }]);
+  T.drawStrategyBars([{ name: 'Wide Iron Condor', totalPnl: 87162, winRate: 77.3 }, { name: 'Short Straddle', totalPnl: -12345, winRate: 45 }]);
+  T.drawStrategyBars([]);
+});
+
+test('screener: every row carries a profit bar scaled to this view', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.renderScreener();
+  const html = el(page, '#screenerBody').innerHTML;
+  assert.ok(html.length > 0, 'screener renders rows');
+  assert.ok(html.includes('height:5px'), 'profit bar track present: ' + html.slice(0, 400));
+  assert.ok(/width:\d+(\.\d+)?%/.test(html), 'profit bar fill has a width: ' + html.slice(0, 400));
+});
+
+test('template cards: win-rate bar present with the measure labelled', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const html = el(page, '#templateGrid').innerHTML;
+  assert.ok(html.includes('Win rate (rolling)'), 'rolling win-rate bar labelled: ' + html.slice(0, 300));
+  assert.ok(html.includes('height:5px'), 'win-rate bar track present');
+});
+
+test('headline counter cards: bars follow the same numbers as the cards', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const doc = page.ctx.document;
+  // 6 wins of +1000, 4 losses of -500: win 60%, gross 6000/2000, PF 3,
+  // max DD -2000 (peak 6000 -> trough 4000), Sharpe ~3.9 (clamped to 2).
+  const trades = [...Array(6)].map(() => ({ pnl: 1000 })).concat([...Array(4)].map(() => ({ pnl: -500 })));
+  T.renderSimMetrics(trades);
+  assert.equal(doc.getElementById('simMetWin').textContent, '60.0%');
+  assert.equal(doc.getElementById('simBarWin').style.width, '60%', 'win-rate bar 60%');
+  assert.equal(doc.getElementById('simBarTrades').style.width, '60%', 'trades bar = win share');
+  assert.equal(doc.getElementById('simBarPnl').style.width, '75%', 'P&L bar = gross profit share 6000/8000');
+  assert.equal(doc.getElementById('simBarDD').style.width, '25%', 'DD bar = 2000/8000');
+  assert.equal(doc.getElementById('simBarSharpe').style.width, '100%', 'Sharpe clamped to the 0-2 scale');
+  assert.equal(doc.getElementById('simBarPf').style.width, '100%', 'PF 3 clamped to the 0-2 scale');
+  T.renderSimMetrics([]);
+  assert.equal(doc.getElementById('simMetWin').textContent, '--');
+  for (const id of ['simBarTrades', 'simBarWin', 'simBarPnl', 'simBarSharpe', 'simBarDD', 'simBarPf']) {
+    assert.equal(doc.getElementById(id).style.width, '0%', id + ' resets on an empty run');
+  }
+});
+
+test('POP & Win Rate list: POP and win-rate bars in the row template', () => {
+  // renderPopWinList is nested inside finishBacktest, so it cannot be
+  // reached through window.__TEST__ — assert on its source instead. The
+  // list itself only renders after a real backtest run (live check).
+  const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const start = html.indexOf('function renderPopWinList');
+  const end = html.indexOf('function generateDetailedReport', start);
+  assert.ok(start > 0 && end > start, 'renderPopWinList found');
+  const fn = html.slice(start, end);
+  assert.ok(fn.includes('mini-bar'), 'mini-bar markup in the POP list rows');
+  assert.ok(fn.includes('Math.min(100, Math.max(0, popNum))'), 'POP bar width clamped 0-100');
+  assert.ok(fn.includes('Math.min(100, Math.max(0, wrNum))'), 'win-rate bar width clamped 0-100');
+  assert.ok(fn.includes('${popNum}%') && fn.includes('${wrNum}%'), 'numbers still printed above the bars');
+});
+
+test('Research Consensus table: win-rate bars on the 8 valued rows, none on N/A', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const start = html.indexOf('Validated Strategy Performance');
+  const end = html.indexOf('45 DTE LONG-RANGE STRATEGY RECOMMENDATION', start);
+  assert.ok(start > 0 && end > start, 'consensus section found');
+  const section = html.slice(start, end);
+  assert.equal((section.match(/class="mini-bar"/g) || []).length, 8, 'one win-rate bar per row with a value');
+  const calRow = section.slice(section.indexOf('Calendar Spread'), section.indexOf('</tr>', section.indexOf('Calendar Spread')));
+  assert.ok(!calRow.includes('mini-bar'), 'N/A row has no bar: ' + calRow);
+  assert.ok(section.includes('not backtests of this builder'), 'display-only disclaimer intact');
+  assert.ok(section.includes('width:65%') && section.includes('width:17%'), 'bar widths match the printed win rates');
+});
+
+test('paper trade P&L history: one point per day, same-day re-open updates in place', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const trade = seededCondorTrade();
+  assert.equal(T.recordPaperPnlHistory(trade, 0), true, 'first point recorded');
+  assert.equal(trade.pnlHistory.length, 1);
+  assert.equal(T.recordPaperPnlHistory(trade, 0), false, 'same value same day: no change');
+  assert.equal(T.recordPaperPnlHistory(trade, 250), true, 'changed value same day: update in place');
+  assert.equal(trade.pnlHistory.length, 1, 'no duplicate point for the same day');
+  assert.equal(trade.pnlHistory[0].pnl, 250);
+  assert.equal(T.recordPaperPnlHistory(trade, NaN), false, 'NaN ignored');
+  assert.equal(T.recordPaperPnlHistory(null, 100), false, 'no trade ignored');
+});
+
+test('paper trade history is recorded on load; deck bars and history chart show', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate(CONDOR);
+  await flush();
+  click(page, '#savePaperTradeBtn');
+  // RELOAD: fresh page context, same storage.
+  const page2 = makeContext(storage);
+  runBuilder(page2.ctx);
+  await flush();
+  const T2 = page2.ctx.__TEST__;
+  const trade = T2.state.paperTrades[0];
+  assert.ok(Array.isArray(trade.pnlHistory) && trade.pnlHistory.length === 1,
+    'one history point recorded on load: ' + JSON.stringify(trade.pnlHistory));
+  assert.equal(el(page2, '#paperHistWrap').style.display, 'block', 'history chart shows');
+  assert.equal(el(page2, '#paperPnlChartWrap').style.display, 'block', 'deck P&L bars show');
 });

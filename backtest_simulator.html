@@ -554,6 +554,14 @@
     if (!opstraSimulationSteps[idx]) return;
     const step = opstraSimulationSteps[idx];
 
+    // Round 3: the full-run note under the KPI strip must name the stepped
+    // day — it used to stay frozen at "Day 0" after stepping.
+    const dayNote = document.getElementById('btKpiDayNote');
+    if (dayNote && opstraSimulationSteps.length) {
+      const totalDays = opstraSimulationSteps.length;
+      dayNote.textContent = 'Full-run totals for the whole ' + totalDays + '-day window — the stepper above is at Day ' + idx + ' of ' + (totalDays - 1) + '; step through to follow the run day by day. The log below is the full run, not just Day ' + idx + '.';
+    }
+
     document.getElementById('opstraSimTime').textContent = step.date;
     document.getElementById('opstraDteDisplay').textContent = step.dte.toFixed(1) + ' Days';
     document.getElementById('opstraSpotDisplay').textContent = '₹' + step.spot.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -821,7 +829,7 @@
           <div style="font-size:9.5px; color:#6a7686; font-weight:700;">DAILY MARKS</div>
           <div style="font-size:13px; font-weight:800; color:#0f8271;">${rows.length} Days</div>
         </div>
-        <div style="grid-column:1 / -1; font-size:10.5px; color:#6a7686;">Full-run totals for the whole ${rows.length}-day window — the stepper above is at Day 0; step through to follow the run day by day. The log below is the full run, not just Day 0.</div>
+        <div id="btKpiDayNote" style="grid-column:1 / -1; font-size:10.5px; color:#6a7686;">Full-run totals for the whole ${rows.length}-day window — the stepper above is at Day 0; step through to follow the run day by day. The log below is the full run, not just Day 0.</div>
       `;
     }
 
