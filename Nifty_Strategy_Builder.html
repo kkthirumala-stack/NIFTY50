@@ -447,9 +447,67 @@
     .strategy-list-row .sl-deploy.dep-no { color: #cf3746; }
     .strategy-list-row .sl-deploy.dep-unk { color: #8a6d00; }
     .strategy-list-row .sl-deploy.dep-none { color: var(--muted); font-weight: 400; }
-    .strategy-list-row .sl-dte45 { font-size: 9.5px; font-weight: 700; color: #15824c; margin-top: 2px; }
-    .strategy-list-row .sl-dte45.neg { color: #cf3746; }
-    .strategy-list-row .sl-adj { font-size: 9px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+    /* ── Strategy cards (round 6): the visible list rows are cards, not
+       one-line rows. Hero P&L outranks the name; the four stats sit in a
+       row; the win-rate % sits just outside the bar's right end; the
+       short adjustment note is a footnote with a left border. In Pro the
+       rail is only 250px, so the stats/risk/note collapse away and the
+       row stays compact. */
+    .strategy-list-row { display: block; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px 12px; background: var(--panel); box-shadow: 0 1px 3px rgb(15 42 61 / .06); container-type: inline-size; }
+    .strategy-list-row:last-child { border-bottom: 1px solid var(--border); }
+    .strategy-list-row.selected { border-color: var(--teal); box-shadow: 0 0 0 2px #0f827122; }
+    .strategy-list-row .sl-card-top { display: flex; align-items: flex-start; gap: 10px; }
+    .strategy-list-row .sl-name-text { font-size: 15px; font-weight: 700; }
+    .strategy-list-row .sl-mini { flex: 0 0 auto; margin-left: 0; }
+    .strategy-list-row .sl-mini svg { display: block; width: 120px; height: 40px; }
+    .strategy-list-row .sl-card-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+    .strategy-list-row .sl-deploy { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1.5; margin-top: 0; }
+    .strategy-list-row .sl-deploy.dep-yes { color: #15824c; background: #dcf5e3; }
+    .strategy-list-row .sl-deploy.dep-no { color: #cf3746; background: #fde8e8; }
+    .strategy-list-row .sl-deploy.dep-unk { color: #8a6d00; background: #fdf3d0; }
+    .strategy-list-row .sl-deploy.dep-none { color: var(--muted); background: var(--surface-muted); }
+    .strategy-list-row .sl-view-tag { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1.5; background: var(--surface-muted); color: var(--muted); }
+    .strategy-list-row .sl-view-tag.view-bullish { color: #15824c; background: #dcf5e3; }
+    .strategy-list-row .sl-view-tag.view-bearish { color: #cf3746; background: #fde8e8; }
+    .strategy-list-row .sl-stats { display: flex; margin-top: 12px; }
+    .strategy-list-row .sl-stat { flex: 1 1 0; min-width: 0; text-align: center; padding: 0 6px; }
+    .strategy-list-row .sl-stat + .sl-stat { border-left: 1px solid var(--border); }
+    .strategy-list-row .sl-stat .v { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .strategy-list-row .sl-stat.hero .v { font-size: 20px; }
+    .strategy-list-row .sl-stat .v.pos { color: #15824c; }
+    .strategy-list-row .sl-stat .v.neg { color: #cf3746; }
+    .strategy-list-row .sl-stat .k { font-size: 10px; color: var(--muted); font-weight: 600; margin-top: 1px; }
+    .strategy-list-row .sl-wr { margin-top: 10px; }
+    .strategy-list-row .sl-wr-label { font-size: 9px; color: var(--muted); margin-bottom: 3px; }
+    .strategy-list-row .sl-wr-track { display: flex; align-items: center; gap: 6px; }
+    .strategy-list-row .sl-wr-pct { font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .strategy-list-row .sl-risk { margin-top: 8px; font-size: 10.5px; color: var(--muted); font-weight: 600; }
+    .strategy-list-row .sl-note { margin-top: 10px; padding: 7px 10px; font-size: 10.5px; line-height: 1.45; color: var(--text); background: var(--surface-muted); border-left: 3px solid var(--teal); border-radius: 0 6px 6px 0; }
+    /* Narrow cards (small grid columns, Pro rail): stats wrap 2×2 so the
+       hero P&L never overflows its cell. */
+    @container (max-width: 460px) {
+      .strategy-list-row .sl-stats { flex-wrap: wrap; row-gap: 8px; }
+      .strategy-list-row .sl-stat { flex: 1 1 40%; border-left: none; }
+      .strategy-list-row .sl-stat:nth-child(even) { border-left: 1px solid var(--border); }
+      .strategy-list-row .sl-stat.hero .v { font-size: 18px; }
+    }
+    /* Pro workbench: the rail is 250px, so cards collapse to compact rows. */
+    body[data-layout="pro"] .strategy-list-row { padding: 9px 12px; border: none; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; border-radius: 0; box-shadow: none; }
+    body[data-layout="pro"] .strategy-list-row:last-child { border-bottom: none; }
+    body[data-layout="pro"] .strategy-list-row.selected { border-left-color: var(--teal); }
+    body[data-layout="pro"] .strategy-list-row .sl-name-text { font-size: 12.5px; }
+    body[data-layout="pro"] .strategy-list-row .sl-mini svg { width: 76px; height: 30px; }
+    body[data-layout="pro"] .strategy-list-row .sl-stats,
+    body[data-layout="pro"] .strategy-list-row .sl-risk,
+    body[data-layout="pro"] .strategy-list-row .sl-note { display: none; }
+    /* Single-column card grid: 3 columns at ≥1500px, 2 below, 1 narrow. */
+    body[data-layout="single"] .strategy-list-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; overflow: visible; padding: 12px; }
+    @media (min-width: 1500px) { body[data-layout="single"] .strategy-list-items { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 760px) { body[data-layout="single"] .strategy-list-items { grid-template-columns: minmax(0, 1fr); } }
+    body[data-layout="single"] .strategy-list-items > .strat-group-head,
+    body[data-layout="single"] .strategy-list-items > .bucket-note,
+    body[data-layout="single"] .strategy-list-items > .bucket-adjust,
+    body[data-layout="single"] .strategy-list-items > .strategy-list-empty { grid-column: 1 / -1; }
     .bucket-note { font-size: 10px; color: var(--muted); line-height: 1.5; margin: 2px 0 6px; }
     .bucket-adjust { font-size: 10px; line-height: 1.55; color: var(--text); background: var(--surface-muted); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; margin: 0 0 8px; }
     .bucket-adjust summary { cursor: pointer; font-weight: 700; font-size: 10px; }
@@ -7912,6 +7970,11 @@
         // No usable chain rows (e.g. the simulated offline fallback, whose
         // records.data is empty) means there is no market to judge against —
         // the deploy signal stays "—" instead of guessing from empty data.
+        // ivPct is the CHAIN IV percentile: the share of today's chain
+        // strikes (within ±15% of ATM) whose IV sits below the ATM IV.
+        // It is NOT the ATM IV, NOT a time-series IV percentile and NOT
+        // IV Rank — the deploy pill labels it "IV Pct" and the tooltip
+        // states the definition and the deploy band.
         if (!state.chain?.records?.data?.length) return null;
         const skew = buildSkewData();
         return { vix: getLiveVix(), pcr: getPCR(), ivPct: skew ? Number(skew.ivPct) : NaN, regime: classifyRegime() };
@@ -7933,14 +7996,17 @@
           return { cls: 'dep-no', text: 'Deploy: No — flat market', title: 'Long-gamma breakout hedge: it bleeds theta in a flat market — wait for a trend or breakout.' };
         }
         if (!Number.isFinite(mkt.ivPct)) return { cls: 'dep-unk', text: 'Deploy: Unknown — no live IV data', title: 'IV percentile is unavailable from the current chain.' };
+        // The pill number is the chain IV percentile (see marketSnapshot):
+        // the share of today's chain strikes pricing below ATM IV.
+        const ivDef = `IV percentile (chain) ${ivTxt} — ${ivTxt} of today's chain strikes price below ATM IV. `;
         if (t.risk === 'Defined') {
           const pcrNote = (mkt.pcr >= 0.8 && mkt.pcr <= 1.2) ? '' : ' · PCR ' + pcrTxt;
           const pcrWarn = (mkt.pcr >= 0.8 && mkt.pcr <= 1.2) ? '' : ' PCR ' + pcrTxt + ' is outside the ideal 0.8-1.2 PCR band; watch for a directional move.';
-          if (mkt.ivPct < 30) return { cls: 'dep-yes', text: 'Deploy: Yes — IV ' + ivTxt + pcrNote, title: 'IV percentile ' + ivTxt + ' — premium is cheap for a defined-risk range structure.' + pcrWarn };
-          return { cls: 'dep-no', text: 'Deploy: No — IV ' + ivTxt + ' too high', title: 'IV percentile ' + ivTxt + ' — premium is too rich to sell into a range structure.' };
+          if (mkt.ivPct < 30) return { cls: 'dep-yes', text: 'Deploy: Yes • IV Pct ' + ivTxt + pcrNote, title: ivDef + 'Deploy band for defined-risk range structures: IV percentile < 30 — premium is cheap.' + pcrWarn };
+          return { cls: 'dep-no', text: 'Deploy: No • IV Pct ' + ivTxt + ' too high', title: ivDef + 'Deploy band for defined-risk range structures: IV percentile < 30 — premium is too rich to sell into a range structure.' };
         }
-        if (mkt.ivPct < 50) return { cls: 'dep-yes', text: 'Deploy: Yes — IV ' + ivTxt, title: 'IV percentile ' + ivTxt + ' — inside the deploy band for this structure.' };
-        return { cls: 'dep-no', text: 'Deploy: No — IV ' + ivTxt + ' too high', title: 'IV percentile ' + ivTxt + ' — premium is too rich for this structure.' };
+        if (mkt.ivPct < 50) return { cls: 'dep-yes', text: 'Deploy: Yes • IV Pct ' + ivTxt, title: ivDef + 'Deploy band for this structure: IV percentile < 50.' };
+        return { cls: 'dep-no', text: 'Deploy: No • IV Pct ' + ivTxt + ' too high', title: ivDef + 'Deploy band for this structure: IV percentile < 50 — premium is too rich.' };
       }
 
       // Sort rank for the "Trade Suggestion" sort: Yes first, then Unknown,
@@ -8030,22 +8096,47 @@
           const poor = hasPoorBacktest(t);
           const pop = m ? `${m.winRate}% WR (POP ${t.pop || 0}%)` : (t.pop ? `${t.pop}% POP${t.pop >= 90 ? ' ⭐' : ''}` : '—');
           const warn = poor ? `<span style="color:#cf3746; font-weight:800;" title="High theoretical POP but poor historical performance">⚠</span>` : '';
-          const dte45 = (isBucket && t.dte45FullNet != null)
-            ? `<div class="sl-dte45${t.dte45FullNet < 0 ? ' neg' : ''}">45-DTE after-tax: ${t.dte45FullNet >= 0 ? '+' : ''}${formatMoney(t.dte45FullNet)} · ${Number(t.dte45Win).toFixed(1)}% win · ${t.dte45Trades} trades${t.dte45Worst != null ? ` · worst ${formatMoney(t.dte45Worst)}` : ''}</div>` : '';
-          const adj = (isBucket && t.adjustShort) ? `<div class="sl-adj">⚙ ${t.adjustShort}</div>` : '';
-          // Win-rate bar on the visible row (this used to live only on the
-          // template cards, which rendered into a hidden container, so no
-          // bar was ever seen). Rolling for library rows, 45-DTE for
-          // validated bucket rows — the measure is labelled on the bar.
+          // Hero stats: bucket rows show the validated 45-DTE after-tax
+          // figures, library rows their stored rolling figures. The P&L
+          // label names the measure, and the win-rate bar below names its
+          // measure too — no figure is ever restated under the other
+          // measure. Worst loss exists only on bucket rows; library rows
+          // show three cells rather than an invented fourth.
+          const pnl = isBucket ? t.dte45FullNet : t.rollingNet;
+          const win = isBucket ? t.dte45Win : t.rollingWin;
+          const trades = isBucket ? t.dte45Trades : t.rollingTrades;
+          const worst = isBucket ? t.dte45Worst : null;
+          const pnlCell = (pnl != null) ? `<div class="sl-stat hero"><div class="v ${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${formatMoney(pnl)}</div><div class="k">${isBucket ? 'After-tax P&L' : 'Rolling P&L'}</div></div>` : '';
+          const winCell = (win != null) ? `<div class="sl-stat"><div class="v">${Number(win).toFixed(1)}%</div><div class="k">Win Rate</div></div>` : '';
+          const tradeCell = (trades != null) ? `<div class="sl-stat"><div class="v">${trades}</div><div class="k">Trades</div></div>` : '';
+          const worstCell = (worst != null) ? `<div class="sl-stat"><div class="v neg">${formatMoney(worst)}</div><div class="k">Worst Loss</div></div>` : '';
+          const stats = (pnlCell || winCell) ? `<div class="sl-stats">${pnlCell}${winCell}${tradeCell}${worstCell}</div>` : '';
+          // Win-rate bar on the visible row. Rolling for library rows,
+          // 45-DTE for validated bucket rows — the measure is labelled on
+          // the bar, and the % sits just outside the bar's right end so a
+          // short fill never cramps it.
           const cardWin = isBucket
             ? (t.dte45Win != null ? { v: Number(t.dte45Win), m: '45-DTE' } : null)
             : (t.rollingWin != null ? { v: Number(t.rollingWin), m: 'rolling' } : null);
-          const wrBar = cardWin ? `<div style="margin-top:4px;"><div style="display:flex; justify-content:space-between; font-size:9px; color:var(--muted);"><span>Win rate (${cardWin.m})</span><span style="font-weight:700; color:${cardWin.v >= 50 ? '#15824c' : '#cf3746'};">${cardWin.v}%</span></div><div style="height:5px; background:#e8ecf0; border-radius:3px; overflow:hidden;"><div style="height:100%; width:${Math.max(0, Math.min(100, cardWin.v))}%; background:${cardWin.v >= 50 ? '#15824c' : '#cf3746'};"></div></div></div>` : '';
+          const wrBar = cardWin ? `<div class="sl-wr"><div class="sl-wr-label">Win rate (${cardWin.m})</div><div class="sl-wr-track"><div style="flex:1; height:5px; background:#e8ecf0; border-radius:3px; overflow:hidden;"><div style="height:100%; width:${Math.max(0, Math.min(100, cardWin.v))}%; background:${cardWin.v >= 50 ? '#15824c' : '#cf3746'};"></div></div><span class="sl-wr-pct" style="color:${cardWin.v >= 50 ? '#15824c' : '#cf3746'};">${cardWin.v}%</span></div></div>` : '';
+          // Risk line: estimated margin + validated max drawdown. Either
+          // part is omitted when it cannot be computed — never invented.
+          const risk = cardRiskLine(t, isBucket);
+          // Note strip: the row's short adjustment note, in full, as a
+          // footnote. Only bucket rows carry one; library rows have no
+          // short note, so they show no strip.
+          const note = t.adjustShort ? `<div class="sl-note" style="border-left-color:${cardWin && cardWin.v < 50 ? '#cf3746' : '#15824c'};">* ${t.adjustShort}</div>` : '';
+          // Direction/regime tag from the same view the screener filters on.
+          const view = strategyView(t);
+          const viewLabel = view === 'bullish' ? 'Bullish' : view === 'bearish' ? 'Bearish' : 'Non-directional';
+          const viewTag = `<span class="sl-view-tag view-${view}" title="Directional bias: ${viewLabel}">● ${viewLabel}</span>`;
           return `<div class="strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0"
             onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${esc(t.name)}');}">
-            <div class="sl-name"><span class="sl-name-text">${t.name} ${warn}</span><div class="sl-deploy ${sig.cls}" title="${sig.title}">${sig.text}</div>${dte45}${adj}${wrBar}</div>
-            <div class="sl-mini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div>
+            <div class="sl-card-top"><div class="sl-name"><span class="sl-name-text">${t.name} ${warn}</span></div>
+            <div class="sl-mini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div></div>
+            <div class="sl-card-pills"><div class="sl-deploy ${sig.cls}" title="${sig.title}">${sig.text}</div>${viewTag}</div>
+            ${stats}${wrBar}${risk}${note}
             <div class="sl-pop">${pop}</div>
           </div>`;
         };
@@ -8110,6 +8201,20 @@
       // chart). Template legs are anchor offsets; entries are model-priced
       // at the anchor (or taken from the template when given), so the shape
       // is comparable across templates. Cached per template+anchor+IV.
+      // Template legs priced at the anchor with model prices (no chain
+      // fetch, so it is cheap enough to run for every card on every
+      // render). Shared by the payoff sparkline and the card risk line.
+      function pricedTemplateLegs(t, anchor, iv, yrs) {
+        const legs = Array.isArray(t.legs) ? t.legs : [];
+        if (!legs.length) return null;
+        return legs.map((ld) => {
+          const strike = Math.round((anchor + Number(ld[2])) / 50) * 50;
+          const given = Number(ld[4]);
+          const entry = Number.isFinite(given) && given >= 0 ? given
+            : optionModelPrice(ld[1], anchor, strike, yrs, iv, PayoffMath.CONFIG.RISK_FREE_RATE);
+          return { action: ld[0], type: ld[1], strike, qty: Number(ld[3] || 1), entryPrice: entry === null ? 0 : entry };
+        });
+      }
       const miniPayoffCache = new Map();
       function miniPayoffSvg(t) {
         try {
@@ -8122,13 +8227,8 @@
           const cached = miniPayoffCache.get(key);
           if (cached) return cached;
           const lot = PayoffMath.CONFIG.LOT_SIZE;
-          const priced = legs.map((ld) => {
-            const strike = Math.round((anchor + Number(ld[2])) / 50) * 50;
-            const given = Number(ld[4]);
-            const entry = Number.isFinite(given) && given >= 0 ? given
-              : optionModelPrice(ld[1], anchor, strike, yrs, iv, PayoffMath.CONFIG.RISK_FREE_RATE);
-            return { action: ld[0], type: ld[1], strike, qty: Number(ld[3] || 1), entryPrice: entry === null ? 0 : entry };
-          });
+          const priced = pricedTemplateLegs(t, anchor, iv, yrs);
+          if (!priced) return t.svg || '';
           const lo = Math.min(...priced.map((l) => l.strike)) - 1000;
           const hi = Math.max(...priced.map((l) => l.strike)) + 1000;
           const N = 24;
@@ -8142,13 +8242,43 @@
           }
           let out = t.svg || '';
           if (Number.isFinite(mn) && Number.isFinite(mx) && mx > mn) {
-            const W = 100, H = 40, P = 3;
-            const X = (i) => (P + (W - 2 * P) * i / N).toFixed(1);
-            const Y = (v) => (P + (H - 2 * P) * (1 - (v - mn) / (mx - mn))).toFixed(1);
+            const W = 120, H = 40, P = 3;
+            const X = (i) => P + (W - 2 * P) * i / N;
+            const Y = (v) => P + (H - 2 * P) * (1 - (v - mn) / (mx - mn));
             const midY = (mn < 0 && mx > 0) ? Y(0) : 20;
-            const pts = vals.map((v, i) => `${X(i)},${Y(v)}`).join(' ');
-            const color = mn < 0 && mx > 0 ? '#0f8271' : (mx <= 0 ? '#cf3746' : '#15824c');
-            out = `<svg viewBox="0 0 100 40" aria-hidden="true"><line x1="0" y1="${midY}" x2="100" y2="${midY}" stroke="#dbe2e8" stroke-dasharray="2 2"/><polyline points="${pts}" stroke="${color}" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+            // Split the curve into green (profit) / red (loss) runs at the
+            // zero crossings, so the colour always means the payoff sign —
+            // a single teal line hid whether the tails lose money.
+            const runs = [];
+            const crossings = [];
+            let run = { neg: vals[0] < 0, pts: [[X(0), Y(vals[0])]] };
+            for (let i = 1; i <= N; i++) {
+              const v0 = vals[i - 1], v1 = vals[i];
+              if ((v0 < 0) !== (v1 < 0)) {
+                const f = v0 === v1 ? 0 : v0 / (v0 - v1);
+                const cx = X(i - 1) + f * (X(i) - X(i - 1));
+                crossings.push(cx);
+                run.pts.push([cx, midY]);
+                runs.push(run);
+                run = { neg: v1 < 0, pts: [[cx, midY]] };
+              }
+              run.pts.push([X(i), Y(v1)]);
+            }
+            runs.push(run);
+            const lines = runs.filter((r) => r.pts.length > 1).map((r) =>
+              `<polyline points="${r.pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')}" stroke="${r.neg ? '#cf3746' : '#15824c'}" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+            // Breakeven ticks on the zero line.
+            const ticks = (mn < 0 && mx > 0) ? crossings.map((cx) => `<line x1="${cx.toFixed(1)}" y1="${(midY - 3).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(midY + 3).toFixed(1)}" stroke="#33404d" stroke-width="1.5"/>`).join('') : '';
+            // Spot marker: a dot on the curve at the anchor plus a tick at
+            // the bottom edge, so the reader sees where spot sits on the
+            // payoff (inside the profit zone or outside it).
+            const fi = Math.max(0, Math.min(N, (anchor - lo) / (hi - lo) * N));
+            const i0 = Math.min(N - 1, Math.floor(fi));
+            const vA = vals[i0] + (vals[i0 + 1] - vals[i0]) * (fi - i0);
+            const ax = P + (W - 2 * P) * (anchor - lo) / (hi - lo);
+            const spotDot = `<circle cx="${ax.toFixed(1)}" cy="${Y(vA).toFixed(1)}" r="2.5" fill="#0f2a3d" stroke="#fff" stroke-width="1"><title>Spot ${anchor.toLocaleString('en-IN')}</title></circle><line x1="${ax.toFixed(1)}" y1="${(H - 1).toFixed(1)}" x2="${ax.toFixed(1)}" y2="${(H - 5).toFixed(1)}" stroke="#0f2a3d" stroke-width="1.5"/>`;
+            const zero = (mn < 0 && mx > 0) ? `<line x1="0" y1="${midY.toFixed(1)}" x2="120" y2="${midY.toFixed(1)}" stroke="#dbe2e8" stroke-dasharray="2 2"/>` : '';
+            out = `<svg viewBox="0 0 120 40" aria-hidden="true">${zero}${lines}${ticks}${spotDot}</svg>`;
           }
           if (miniPayoffCache.size > 64) miniPayoffCache.clear();
           miniPayoffCache.set(key, out);
@@ -8156,6 +8286,40 @@
         } catch (_) {
           return t.svg || '';
         }
+      }
+
+      // Card risk line: estimated broker margin + validated max drawdown.
+      // Margin is PayoffMath.estimateMargin (SPAN + 3% exposure) on the
+      // same model-priced legs as the sparkline — labelled "~" and "est."
+      // in the title, never a stored max loss passed off as margin.
+      // Drawdown is the stored validated figure (dte45DD on bucket rows,
+      // rollingDD on library rows). Either part is omitted when it cannot
+      // be computed; the line is empty when neither can.
+      const cardMarginCache = new Map();
+      function cardRiskLine(t, isBucket) {
+        try {
+          const dd = isBucket ? t.dte45DD : t.rollingDD;
+          const ddTxt = (dd != null && Number.isFinite(Number(dd))) ? `Max DD ${formatMoney(dd)}` : '';
+          let marginTxt = '';
+          const anchor = getAtm() || getSpot() || 25600;
+          const spot = getSpot() || anchor;
+          const iv = atmIvDecimal();
+          const yrs = Math.max(0.001, timeToExpiryYears());
+          const lot = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
+          const key = `${t.name}|${anchor}|${iv.toFixed(4)}|${yrs.toFixed(4)}|${lot}`;
+          let margin = cardMarginCache.get(key);
+          if (margin === undefined) {
+            const priced = pricedTemplateLegs(t, anchor, iv, yrs);
+            margin = (priced && priced.length && typeof PayoffMath.estimateMargin === 'function')
+              ? PayoffMath.estimateMargin(priced, spot, lot).totalMargin : null;
+            if (cardMarginCache.size > 64) cardMarginCache.clear();
+            cardMarginCache.set(key, margin);
+          }
+          if (margin != null && Number.isFinite(Number(margin))) marginTxt = `Margin ~${formatMoney(margin)}`;
+          if (!marginTxt && !ddTxt) return '';
+          const parts = [marginTxt, ddTxt].filter(Boolean).join(' · ');
+          return `<div class="sl-risk" title="Margin is the engine's estimated broker margin (SPAN + 3% exposure) at the current spot; max drawdown is the validated backtest figure.">${parts}</div>`;
+        } catch (_) { return ''; }
       }
 
       function renderStrategies() {

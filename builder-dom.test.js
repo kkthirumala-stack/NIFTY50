@@ -577,6 +577,60 @@ test('template rows: win-rate bar present with the measure labelled; hidden grid
   assert.equal(el(page, '#templateGrid'), undefined, 'the hidden template grid is gone');
 });
 
+test('strategy cards: hero P&L, stats, view tag, risk line, note strip, 120x40 sparkline', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const html = el(page, '#strategyListItems').innerHTML;
+  // Hero P&L: largest stat, color-signed, measure named on the label.
+  assert.ok(html.includes('sl-stat hero'), 'hero P&L cell present');
+  assert.ok(html.includes('After-tax P&L'), 'bucket P&L labelled after-tax');
+  assert.ok(html.includes('Rolling P&L'), 'library P&L labelled rolling');
+  assert.ok(html.includes('+₹9,63,327'), '1:4 hero P&L exact: ' + html.slice(0, 500));
+  assert.ok(html.includes('Worst Loss'), 'worst-loss stat present on bucket rows');
+  // Direction/regime tag from the screener's view.
+  assert.ok(html.includes('sl-view-tag'), 'view tag present');
+  assert.ok(html.includes('Non-directional'), 'non-directional tag present');
+  assert.ok(html.includes('Bullish'), 'bullish tag present');
+  assert.ok(html.includes('Bearish'), 'bearish tag present');
+  // Risk line: estimated margin + validated max drawdown, never invented.
+  assert.ok(html.includes('Margin ~'), 'margin in risk line');
+  assert.ok(html.includes('Max DD'), 'max drawdown in risk line');
+  // Note strip: the full short note as a footnote.
+  assert.ok(html.includes('sl-note'), 'note strip present');
+  assert.ok(html.includes('Hard 2×-credit stop'), 'strangle note in full');
+  // Sparkline: 120x40 with a spot marker; win-rate % just outside the bar.
+  assert.ok(html.includes('viewBox="0 0 120 40"'), 'sparkline is 120x40');
+  assert.ok(html.includes('<circle'), 'spot marker dot present');
+  const pctIdx = html.indexOf('sl-wr-pct');
+  assert.ok(pctIdx > 0 && html.indexOf('height:5px') < pctIdx, '% follows the bar track');
+});
+
+test('deploy pill labels the chain IV percentile; sparkline segments by payoff sign; card grid', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const start = html.indexOf('function deploySignal');
+  const end = html.indexOf('function deploySortRank', start);
+  assert.ok(start > 0 && end > start, 'deploySignal found');
+  const fn = html.slice(start, end);
+  assert.ok(fn.includes('IV Pct'), 'pill labels the number as IV Pct, not bare IV');
+  assert.ok(fn.includes("of today's chain strikes price below ATM IV"), 'tooltip states the chain-percentile definition');
+  assert.ok(fn.includes('Deploy band for'), 'tooltip states the deploy band');
+  assert.ok(!fn.includes("'Deploy: Yes — IV '"), 'old bare-IV pill text gone');
+  const svgStart = html.indexOf('function miniPayoffSvg');
+  const svgEnd = html.indexOf('function cardRiskLine', svgStart);
+  assert.ok(svgStart > 0 && svgEnd > svgStart, 'miniPayoffSvg found');
+  const svgFn = html.slice(svgStart, svgEnd);
+  assert.ok(svgFn.includes('viewBox="0 0 120 40"'), 'sparkline viewBox is 120x40');
+  assert.ok(svgFn.includes('stroke-width="2"'), '2px stroke');
+  assert.ok(svgFn.includes('crossings'), 'breakeven crossings computed');
+  assert.ok(svgFn.includes('<circle'), 'spot marker dot');
+  assert.ok(svgFn.includes("neg ? '#cf3746' : '#15824c'"), 'segments colored by payoff sign');
+  assert.ok(html.includes('grid-template-columns: repeat(3, minmax(0, 1fr))'), '3 columns at >=1500px');
+  assert.ok(html.includes('grid-template-columns: repeat(2, minmax(0, 1fr))'), '2 columns below');
+  assert.ok(html.includes('grid-column: 1 / -1'), 'group heads span the grid');
+});
+
 test('headline counter cards: bars follow the same numbers as the cards', async () => {
   const storage = new Map();
   const page = makeContext(storage);
