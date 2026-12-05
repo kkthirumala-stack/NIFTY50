@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -717,6 +717,85 @@ test('round 7.1: metric sorts render one flat ranked list across all setups', as
   el(page, '#stratSortBy').value = 'rowPnl';
   T.renderStrategies();
   assert.ok(html().includes('strategy-list-row selected'), 'selected ring survives flat render');
+});
+
+test('round 7.2: Filter select narrows the visible list and composes with name filter and metric sort', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const html = () => el(page, '#strategyListItems').innerHTML;
+  const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
+  const setFilter = (v) => { el(page, '#stratFilterBy').value = v; T.renderStrategies(); };
+  const byName = new Map([...T.templates, ...T.allBucketRows()].map((t) => [t.name, t]));
+  const everyPasses = (names, opt) => names.every((n) => T.matchesFilterBy(byName.get(n), opt));
+  // Default: all 35 rows, counter unfiltered.
+  assert.equal(rowNames().length, 35, 'default filter shows all 35');
+  assert.equal(el(page, '#templateCount').textContent, '35 setups', 'default counter');
+  // Multi-Leg (6+ legs): a strict subset; 2-leg rows are gone and
+  // every visible row passes the shared predicate.
+  setFilter('multileg');
+  let names = rowNames();
+  assert.equal(names.length, 20, 'multileg shows 20 rows');
+  assert.ok(!names.includes('45-DTE Short Strangle ±500'), '2-leg strangle hidden by multileg');
+  assert.ok(!names.includes('Long Range 1:4 Call Ratio Spread'), '2-leg 1:4 hidden by multileg');
+  assert.ok(names.includes('Multi-Tier Fortress 12-Leg (POP >92%)'), '12-leg fortress shown by multileg');
+  assert.ok(everyPasses(names, 'multileg'), 'every visible row passes the multileg predicate');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 20 of 35 setups', 'counter counts the filtered list');
+  // Credit vs debit split on netCreditTarget.
+  setFilter('credit');
+  names = rowNames();
+  assert.equal(names.length, 25, 'credit shows 25 rows');
+  assert.ok(names.includes('45-DTE Short Strangle ±500'), 'credit strangle shown');
+  assert.ok(!names.includes('45-DTE Put Ratio 1:2'), 'Put Ratio (null credit target) hidden by credit');
+  assert.ok(everyPasses(names, 'credit'), 'every visible row passes the credit predicate');
+  setFilter('debit');
+  names = rowNames();
+  assert.equal(names.length, 10, 'debit shows 10 rows');
+  assert.ok(names.includes('45-DTE Put Ratio 1:2'), 'Put Ratio shown by debit');
+  assert.ok(!names.includes('45-DTE Short Strangle ±500'), 'credit strangle hidden by debit');
+  // Margin-based options use the row's displayed estimated margin:
+  // Mega Range (~₹8.3L) is above the 5L line, the 1:4 (~₹2.5L) below it.
+  setFilter('lowmargin');
+  names = rowNames();
+  assert.equal(names.length, 31, 'lowmargin shows 31 rows');
+  assert.ok(!names.includes('Mega Range All-In-One 24-Leg (POP >95%)'), 'Mega Range hidden by lowmargin');
+  assert.ok(names.includes('Long Range 1:4 Call Ratio Spread'), '1:4 shown by lowmargin');
+  assert.ok(everyPasses(names, 'lowmargin'), 'every visible row passes the lowmargin predicate');
+  setFilter('highroc');
+  names = rowNames();
+  assert.equal(names.length, 24, 'highroc shows 24 rows');
+  assert.ok(names.includes('Long Range 1:4 Call Ratio Spread'), '1:4 ROC ~382% shown by highroc');
+  assert.ok(everyPasses(names, 'highroc'), 'every visible row passes the highroc predicate');
+  // Zero-match option renders gracefully: the empty state, not a crash.
+  setFilter('zerorisk');
+  assert.equal(rowNames().length, 0, 'zerorisk matches no current row (its named structures were removed)');
+  assert.ok(html().includes('No strategies match'), 'empty state shown for zero matches');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 0 of 35 setups', 'counter counts zero');
+  // Composes with the name filter: the intersection, not a replacement.
+  setFilter('multileg');
+  T.state.stratNameFilter = 'condor';
+  T.renderStrategies();
+  names = rowNames();
+  assert.ok(names.length > 0 && names.length < 20, 'name filter narrows the multileg list: ' + names.length);
+  assert.ok(names.every((n) => n.toLowerCase().includes('condor')), 'every row matches the name filter');
+  assert.ok(everyPasses(names, 'multileg'), 'every row still passes the Filter select');
+  assert.ok(/^Showing \d+ of 35 setups$/.test(el(page, '#templateCount').textContent), 'counter counts the composed filter');
+  T.state.stratNameFilter = '';
+  // Composes with the flat ranked list: no group headings, still ranked.
+  el(page, '#stratSortBy').value = 'rowPnl';
+  T.renderStrategies();
+  assert.ok(!html().includes('45-DTE Range · ±1000 pts'), 'no group headings under a metric sort + filter');
+  names = rowNames();
+  assert.ok(everyPasses(names, 'multileg'), 'flat list still respects the Filter select');
+  const pnls = names.map((n) => T.rowPnl(byName.get(n)) ?? -Infinity);
+  assert.ok(pnls.every((p, i) => i === 0 || pnls[i - 1] >= p), 'flat filtered list stays in P&L order');
+  // Back to all: the full 35 return.
+  el(page, '#stratSortBy').value = 'deploy';
+  setFilter('all');
+  assert.equal(rowNames().length, 35, 'all restores the full list');
+  assert.equal(el(page, '#templateCount').textContent, '35 setups', 'counter restored');
 });
 
 test('round 7 helpers: boldNotePrefix, rowRiskTag, deploySignal split', async () => {

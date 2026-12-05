@@ -8098,9 +8098,45 @@
         } catch (_) { return ''; }
       }
 
+      // The "Filter:" select's predicate (round 7.2), shared by the
+      // sidebar list and the grid computation so both always agree on
+      // what a filter shows. 'all' (the default) passes everything.
+      // The leg / name / POP / credit predicates are the original grid
+      // ones, verbatim. Two options had no stored field to test — no
+      // template carries margin or roc — so they use the row's own
+      // displayed numbers instead: lowmargin tests the estimated
+      // broker margin the risk line shows (< ₹5L, per the label);
+      // highroc tests ROC = row P&L ÷ estimated margin (> 10%). A row
+      // whose margin cannot be computed matches neither. The margin
+      // follows the selected expiry, like the risk line itself, so
+      // these two options move with it. Returns true for unknown
+      // values — a bad option must never hide the whole list.
+      function matchesFilterBy(t, filterBy) {
+        switch (filterBy) {
+          case 'credit': return (t.netCreditTarget || 0) > 0;
+          case 'debit': return (t.netCreditTarget || 0) <= 0;
+          case 'highpop': return (t.legs || []).length >= 6 && isWideStrategy(t) && (t.pop || 0) >= 90;
+          case 'medpop': return (t.pop || 0) >= 60 && (t.pop || 0) < 80;
+          case 'lowmargin': { const m = cardMarginValue(t); return m != null && m < 500000; }
+          case 'highroc': { const m = cardMarginValue(t); const p = rowPnl(t); return m != null && m > 0 && p != null && (p / m * 100) > 10; }
+          case 'multileg': return (t.legs || []).length >= 6;
+          case 'fortress': return (t.legs || []).length >= 10;
+          case 'zerorisk': return t.name.includes('Lizard') || t.name.includes('BWB') || t.name.includes('Broken Wing') || t.name.includes('Backspread');
+          case 'ultrawide': return t.name.includes('Ultra-Wide') || t.name.includes('Deca-Condor') || t.name.includes('Strangle') || t.name.includes('Super Strangle') || t.name.includes('Fortress') || t.name.includes('Shield');
+          case 'theta': return t.name.includes('Theta') || t.name.includes('Harvester') || t.name.includes('Overnight') || t.name.includes('Fly');
+          case 'research': return !!(t.research || (t.note || '').includes('2024') || (t.note || '').includes('2025') || (t.note || '').includes('2026'));
+          case 'all':
+          default: return true;
+        }
+      }
+
       function renderStrategyList() {
         const sortBy = $('#stratSortBy')?.value || 'pop';
         const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
+        // Round 7.2: the "Filter:" select narrows the rows actually
+        // displayed, in both layouts. It composes with the direction
+        // buttons and the name filter — all three narrow together.
+        const filterBy = $('#stratFilterBy')?.value || 'all';
         const mkt = marketSnapshot();
         const sortFn = (a, b) => {
           switch (sortBy) {
@@ -8126,7 +8162,7 @@
             default: return 0;
           }
         };
-        let list = templates.filter((t) => templateMatchesDir(t, state.activeFilter) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
+        let list = templates.filter((t) => templateMatchesDir(t, state.activeFilter) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy));
         list.sort(sortFn);
         // 45-DTE bucket: its own section at the top of the list, same sort.
         // Both survivors are non-directional, so the bucket shows under All /
@@ -8139,24 +8175,24 @@
         // non-directional (see strategyView), so Bullish/Bearish views show
         // only the directional bucket rows tagged above.
         const viewOk = (t) => state.activeFilter === 'All' || strategyView(t) === state.activeFilter.toLowerCase();
-        const bucket = templates45.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
+        const bucket = templates45.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy));
         bucket.sort(sortFn);
         // Long Range · 75%+ Win bucket: same view rules as the 45-DTE
         // bucket (view-filtered, same sort).
-        const bucket75 = templates75.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
+        const bucket75 = templates75.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy));
         bucket75.sort(sortFn);
         // Profit Breakout bucket: same section rules. Only 2 of 6 tested
         // structures pass (0.20 hedge 77.2% / +₹4,67,387; Ratio Call 80.4%
         // / +₹4,07,450 after full costs on real NSE data). Excluded: Ratio
         // Put side, Iron Condor 0.20Δ/±1000, and any ±1000-capped 0.20 trade.
-        const bucketPB = templatesPB.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
+        const bucketPB = templatesPB.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy));
         bucketPB.sort(sortFn);
         // PR Sundar bucket: 1 keeper (the report-spec PT50+21DTE row,
         // bullish-only, 34/45 = 75.6% win). The 21-DTE exit is wired
         // per-template (exitDte field; runBacktest honours strat.exitDte
         // — the global #btExitDte select is deliberately NOT changed on
         // load, so a 21 never leaks into other rows).
-        const bucketPR = templatesPR.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
+        const bucketPR = templatesPR.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy));
         bucketPR.sort(sortFn);
         // Smooth Profile bucket: 2 keepers from the smooth-profile round
         // (28 Nov 2026), re-validated on real NSE data the same evening.
@@ -8166,14 +8202,14 @@
         // 1:4 Call Ratio + CE Wing (+1500): 82.6% win, +₹8,21,854, the
         // bucket's top earner on real data. Both hold to expiry
         // (explicit exitDte: 0); only the PT50 row carries a PT.
-        const bucketSM = templatesSM.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
+        const bucketSM = templatesSM.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy));
         bucketSM.sort(sortFn);
         // Adjusted Wide-Range bucket: 7 adjusted variants that pass the
         // gate at 45 DTE (profitable after full costs AND a wider central
         // zone or more profit than the original), validated 2026-12-05 on
         // the same 92 weekly expiries. All hold to expiry (no PT, no
         // 21-DTE exit); none is validated for a 5-DTE exit.
-        const bucketADJ = templatesADJ.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
+        const bucketADJ = templatesADJ.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy));
         bucketADJ.sort(sortFn);
         // Heading counter (round 7): counts the rows actually displayed,
         // across all groups — not the filter's input size. Unfiltered the
@@ -8444,11 +8480,14 @@
       // rollingDD on library rows). Either part is omitted when it cannot
       // be computed; the line is empty when neither can.
       const cardMarginCache = new Map();
-      function cardRiskLine(t, isBucket) {
+      // The row's estimated broker margin (round 7.2): the same
+      // estimateMargin computation the risk line shows, cached per
+      // template + market snapshot so the Filter select's margin-based
+      // options (lowmargin, highroc) test the number the row displays.
+      // Returns the margin in rupees, or null when it cannot be
+      // computed — never invented.
+      function cardMarginValue(t) {
         try {
-          const dd = isBucket ? t.dte45DD : t.rollingDD;
-          const ddTxt = (dd != null && Number.isFinite(Number(dd))) ? `Max DD ${formatMoney(dd)}` : '';
-          let marginTxt = '';
           const anchor = getAtm() || getSpot() || 25600;
           const spot = getSpot() || anchor;
           const iv = atmIvDecimal();
@@ -8463,7 +8502,16 @@
             if (cardMarginCache.size > 64) cardMarginCache.clear();
             cardMarginCache.set(key, margin);
           }
-          if (margin != null && Number.isFinite(Number(margin))) marginTxt = `Margin ~${formatMoney(margin)}`;
+          return (margin != null && Number.isFinite(Number(margin))) ? Number(margin) : null;
+        } catch (_) { return null; }
+      }
+      function cardRiskLine(t, isBucket) {
+        try {
+          const dd = isBucket ? t.dte45DD : t.rollingDD;
+          const ddTxt = (dd != null && Number.isFinite(Number(dd))) ? `Max DD ${formatMoney(dd)}` : '';
+          let marginTxt = '';
+          const margin = cardMarginValue(t);
+          if (margin != null) marginTxt = `Margin ~${formatMoney(margin)}`;
           if (!marginTxt && !ddTxt) return '';
           const parts = [marginTxt, ddTxt].filter(Boolean).join(' · ');
           return `<div class="sl-risk" title="Margin is the engine's estimated broker margin (SPAN + 3% exposure) at the current spot; max drawdown is the validated backtest figure.">${parts}</div>`;
@@ -8485,19 +8533,13 @@
           : templates;
         let filtered = gridSource.filter((t) => isDirectionalFilter || templateMatchesDir(t, filter));
 
-        // Additional filters
-        if (filterBy === 'credit') filtered = filtered.filter(t => (t.netCreditTarget || 0) > 0);
-        else if (filterBy === 'debit') filtered = filtered.filter(t => (t.netCreditTarget || 0) <= 0);
-        else if (filterBy === 'highpop') filtered = filtered.filter(t => (t.legs || []).length >= 6 && isWideStrategy(t) && (t.pop || 0) >= 90);
-        else if (filterBy === 'medpop') filtered = filtered.filter(t => (t.pop || 0) >= 60 && (t.pop || 0) < 80);
-        else if (filterBy === 'lowmargin') filtered = filtered.filter(t => (t.margin || 0) < 5);
-        else if (filterBy === 'highroc') filtered = filtered.filter(t => (t.roc || 0) > 10);
-        else if (filterBy === 'multileg') filtered = filtered.filter(t => (t.legs || []).length >= 6);
-        else if (filterBy === 'fortress') filtered = filtered.filter(t => (t.legs || []).length >= 10);
-        else if (filterBy === 'zerorisk') filtered = filtered.filter(t => t.name.includes('Lizard') || t.name.includes('BWB') || t.name.includes('Broken Wing') || t.name.includes('Backspread'));
-        else if (filterBy === 'ultrawide') filtered = filtered.filter(t => t.name.includes('Ultra-Wide') || t.name.includes('Deca-Condor') || t.name.includes('Strangle') || t.name.includes('Super Strangle') || t.name.includes('Fortress') || t.name.includes('Shield'));
-        else if (filterBy === 'theta') filtered = filtered.filter(t => t.name.includes('Theta') || t.name.includes('Harvester') || t.name.includes('Overnight') || t.name.includes('Fly'));
-        else if (filterBy === 'research') filtered = filtered.filter(t => t.research || t.note?.includes('2024') || t.note?.includes('2025') || t.note?.includes('2026'));
+        // Additional filters — one shared predicate with the sidebar
+        // list (round 7.2), so the select and the list always agree.
+        // (This `filtered` array itself is still not rendered — the
+        // grid it fed is gone — but the select now drives the list
+        // through renderStrategyList below, which applies the same
+        // predicate to the rows it actually displays.)
+        filtered = filtered.filter((t) => matchesFilterBy(t, filterBy));
 
         // Name filter (one tree — narrow the whole list by strategy name)
         const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
