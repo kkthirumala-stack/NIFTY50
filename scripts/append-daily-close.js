@@ -2,9 +2,12 @@
 /**
  * append-daily-close.js — append ONE true observed daily close to chain-data-daily.csv.
  *
- * Purpose: chain-data-daily.csv is 388 interpolated / 98 observed rows and stops at
- * 2026-11-17. From now on this script appends each new trading day's REAL close
- * (source=observed) so the file stops going stale and the observed share grows.
+ * Purpose: chain-data-daily.csv holds real NSE closes only (4,047 rows,
+ * 2025-01-01 to 2026-12-04; 4,045 observed + 1 carried — the 4-Dec row's
+ * IVs were carried from 3 Dec because the chain timed out). This script
+ * appends each new trading day's REAL close (source=observed, or
+ * source=carried when the spot is real but the IVs had to fall back to the
+ * previous observed row) so the file never goes stale.
  * Day-by-day backtests then replay real closes instead of smoothed values.
  *
  * Sources (in order):
@@ -260,6 +263,11 @@ async function main() {
 
   const expiry = nextTuesdayOnOrAfter(effectiveDate);
   let ceIv = snap.ceIv, peIv = snap.peIv;
+  // The spot is real, but when the IVs fall back to the previous observed
+  // row the row is labelled 'carried', not 'observed' — the 4-Dec-2026 row
+  // was written as observed with carried IVs before this distinction
+  // existed, and the audit caught it.
+  let ivCarried = false;
   if (ceIv == null || peIv == null) {
     if (!lastObserved) {
       log('ERROR', 'no ATM IVs from the chain and no previous observed row to fall back to — nothing appended.');
@@ -267,10 +275,11 @@ async function main() {
     }
     ceIv = Number(lastObserved.ceIv);
     peIv = Number(lastObserved.peIv);
+    ivCarried = true;
     log('WARN', `IV fallback: using previous observed row (${lastObserved.date}) IVs CE ${ceIv} / PE ${peIv} — source was ${snap.source}.`);
   }
   const spotOut = String(Number(Number(snap.spot).toFixed(2)));
-  const row = `${effectiveDate},${expiry},${spotOut},${ceIv},${peIv},observed`;
+  const row = `${effectiveDate},${expiry},${spotOut},${ceIv},${peIv},${ivCarried ? 'carried' : 'observed'}`;
 
   if (DRY_RUN) {
     log('DRY-RUN', `would append: ${row}`);
