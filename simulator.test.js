@@ -136,13 +136,13 @@ test('parseCsv: daily CSV with ce_iv/pe_iv/source columns parses skew and proven
   assert.equal(r.observations[1].source, 'interpolated');
 });
 
-test('daily CSV backtest: 92 short weekly straddles on 2025-2026 data give realistic win rate and loss distribution', () => {
+test('daily CSV backtest: short weekly straddles on 2025-2026 data give realistic win rate and loss distribution', () => {
   const fs = require('node:fs');
   const csv = fs.readFileSync(require('node:path').join(__dirname, 'chain-data-daily.csv'), 'utf8');
   const hist = B.parseCsv(csv);
   assert.ok(hist.observations.length > 450, 'enough daily rows');
 
-  // Run 92 short weekly straddles using BacktestCore.historicalTrade (entry=each Tuesday, settle=next)
+  // Run short weekly straddles using BacktestCore.historicalTrade (entry=each Tuesday, settle=next)
   const results = B.historicalTrades(hist, { strategy: 'short_straddle', lotSize: 65, brokerage: 20, slippage: 0.5 });
   const wins = results.filter(r => r.netPnl > 0).length;
   const losses = results.filter(r => r.netPnl < 0).length;

@@ -6,6 +6,20 @@ const { defaultRange, isoDay, parseCsv, historicalTrade, historicalTrades, rolli
 
 const within = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
 
+// How many weekly expiries in the loaded CSV can actually be traded: an
+// expiry counts when the CSV has a settlement observation on the expiry
+// date and an entry observation on or before entry day (7 days earlier).
+// The base grows as the CSV extends (92 through the 24-Nov-2026 expiry,
+// 93 once the 1-Dec-2026 expiry settled), so tests must derive it from
+// the data instead of hard-coding a count that breaks on the next commit.
+function tradeableExpiryCount(hist) {
+  const { observations, expiries } = hist;
+  return expiries.filter(exp => {
+    const entryIso = new Date(new Date(exp + 'T00:00:00Z').getTime() - 7 * 86400000).toISOString().slice(0, 10);
+    return observations.some(o => o.iso === exp) && observations.some(o => o.iso <= entryIso);
+  }).length;
+}
+
 test('parses observation dates independently of expiry and ignores ambiguous option LTP', () => {
   const csv = '\uFEFFExpiry Date,Date,Underlying Value,CE IV,Note\r\n25-Jan-2027,05/01/2027,"24,100",16,"strikes, averaged"\r\n25-Jan-2027,20/01/2027,24500,,x\r\n25-Jan-2027,31/02/2027,24000,12,x';
   const parsed = parseCsv(csv);
@@ -228,7 +242,7 @@ test('historicalTrades prices options with the shared Black-Scholes price, not t
   // After the fix these must match rollingTrades exactly (same legs, same price).
   const rollStraddle = rollingTrades(hist, [['SELL', 'CE', 0, 1], ['SELL', 'PE', 0, 1]]);
   const rollCondor = rollingTrades(hist, [['BUY', 'PE', -800, 1], ['SELL', 'PE', -400, 1], ['SELL', 'CE', 400, 1], ['BUY', 'CE', 800, 1]]);
-  assert.equal(straddle.length, 93); // 45-DTE base grows as the CSV extends (was 92 through the 24-Nov-2026 expiry; the 1-Dec-2026 expiry has since settled)
+  assert.equal(straddle.length, tradeableExpiryCount(hist)); // weekly base, derived from the CSV (grows as it extends)
   assert.ok(Math.abs(straddle.reduce((a, r) => a + r.netPnl, 0) - rollStraddle.totalNet) < 1);
   assert.ok(Math.abs(condor.reduce((a, r) => a + r.netPnl, 0) - rollCondor.totalNet) < 1);
   // The old buggy price overstated the straddle by ~12x; the corrected total is under 200k.
@@ -239,7 +253,7 @@ test('historicalTrades bull call spread can win (debit sign fixed)', () => {
   const fs = require('node:fs');
   const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
   const bull = historicalTrades(hist, { strategy: 'bull_call_spread' });
-  assert.equal(bull.length, 93); // same 45-DTE base as above (was 92)
+  assert.equal(bull.length, tradeableExpiryCount(hist)); // same weekly base as above
   assert.ok(bull.filter(r => r.netPnl > 0).length > 0, 'a debit spread must win on up weeks');
   assert.ok(bull.reduce((a, r) => a + r.netPnl, 0) > -200000, 'total must not be the old -1.1m artefact');
 });
@@ -249,8 +263,9 @@ test('rollingTrades backtests any template over all weekly expiries', () => {
   const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
   const workbench = [['SELL', 'PE', -500, 1], ['BUY', 'PE', -1100, 1], ['SELL', 'PE', -1500, 1], ['BUY', 'PE', -2200, 1], ['BUY', 'PE', -2700, 1], ['SELL', 'PE', -3300, 1], ['SELL', 'CE', 500, 1], ['BUY', 'CE', 1100, 1], ['SELL', 'CE', 1500, 1], ['BUY', 'CE', 2200, 1], ['BUY', 'CE', 2700, 1], ['SELL', 'CE', 3300, 1]];
   const result = rollingTrades(hist, workbench);
-  assert.equal(result.trades.length, 93); // rolling base, same growth as above (was 92)
-  assert.ok(result.wins > 0 && result.wins < 93);
+  const expectedTrades = tradeableExpiryCount(hist);
+  assert.equal(result.trades.length, expectedTrades); // rolling base, same growth as above
+  assert.ok(result.wins > 0 && result.wins < expectedTrades);
   assert.ok(Number.isFinite(result.totalNet) && Number.isFinite(result.maxDrawdown));
   assert.deepEqual(rollingTrades(hist, []), { trades: [], wins: 0, winRate: 0, totalNet: 0, avgNet: 0, best: 0, worst: 0, maxDrawdown: 0 });
 });

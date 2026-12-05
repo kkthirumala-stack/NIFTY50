@@ -569,20 +569,26 @@
     /* Positions table must fit its panel: the old 720px floor forced a
        horizontal scroll that hid the EXPIRY column (and NET PREMIUM) at
        common widths. EXPIRY gets the widest share so its date + DTE read
-       in the cell; ACTION sticks left if the table still scrolls. */
+       in the cell; ACTION sticks left if the table still scrolls.
+       Readability at 1920px: the Pro panel is only ~750px, so 10 columns
+       get ~50–145px each. Short labels (B/S, CE/PE/FUT, plain expiry
+       dates) plus tight padding are what make them fit — the old long
+       texts ('Call (CE)', 'Main (08-Dec-26 · 3d)') truncated to 'C…' /
+       'Main (08-Dec-…' and 'Qty (lots)' spilled into the next header.
+       Headers clip with an ellipsis instead of overlapping. */
     .legs { min-width: 0; table-layout: fixed; }
-    .legs th { font-size: 9px; padding: 8px 4px; }
-    .legs td { padding: 5px 4px; }
-    .legs th:nth-child(1) { width: 9%; }
+    .legs th { font-size: 9px; padding: 8px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .legs td { padding: 5px 2px; overflow: hidden; }
+    .legs th:nth-child(1) { width: 7%; }
     .legs th:nth-child(2) { width: 7%; }
-    .legs th:nth-child(3) { width: 9%; }
+    .legs th:nth-child(3) { width: 7%; }
     .legs th:nth-child(4) { width: 11%; }
-    .legs th:nth-child(5) { width: 18%; }
-    .legs th:nth-child(6) { width: 10%; }
+    .legs th:nth-child(5) { width: 20%; }
+    .legs th:nth-child(6) { width: 9%; }
     .legs th:nth-child(7) { width: 11%; }
     .legs th:nth-child(8) { width: 12%; }
-    .legs th:nth-child(9) { width: 9%; }
-    .legs th:nth-child(10) { width: 4%; }
+    .legs th:nth-child(9) { width: 11%; }
+    .legs th:nth-child(10) { width: 5%; }
     .legs th:first-child, .legs td:first-child { position: sticky; left: 0; z-index: 2; box-shadow: 1px 0 0 var(--border); }
     .legs th:first-child { background: #f2f5f8; }
     .legs td:first-child { background: var(--panel); }
@@ -606,11 +612,11 @@
       width: 100%;
       min-width: 0;
       min-height: 28px;
-      padding: 0 5px;
+      padding: 0 2px;
       border: 1px solid var(--border);
       border-radius: 5px;
       background: #fff;
-      font-size: 11.5px;
+      font-size: 11px;
       text-overflow: ellipsis;
     }
     .legs input:hover, .legs select:hover { border-color: #a9b8c6; }
@@ -1135,10 +1141,10 @@
      <!-- Market dashboard strip (Sensibull / Opstra style): spot, IV, VIX, PCR, IV percentile, Max Pain, expected range at a glance -->
      <div class="dash-strip" id="dashStrip" aria-label="Market dashboard">
        <div class="ds"><div class="k">NIFTY Spot</div><div class="v" id="dashSpot">--</div></div>
-       <div class="ds"><div class="k">ATM IV</div><div class="v" id="dashAtmIv">--</div></div>
+       <div class="ds" title="CE IV at the ATM strike (PE fallback) — the single source for the expected move. The screener's Current IV is the CE+PE average instead, so the two can differ by a point or so."><div class="k">ATM IV</div><div class="v" id="dashAtmIv">--</div></div>
        <div class="ds"><div class="k">India VIX</div><div class="v" id="dashVix">--</div></div>
        <div class="ds"><div class="k">PCR (OI)</div><div class="v" id="dashPcr">--</div></div>
-       <div class="ds"><div class="k">IV Percentile</div><div class="v" id="dashIvPct">--</div></div>
+       <div class="ds" title="ATM IV's percentile across TODAY's chain strikes (what share of strikes have a lower IV) — not a 1-year history. The screener's IV Percentile (1y) is the time-series one, so the two disagree by design."><div class="k">IV Percentile (chain)</div><div class="v" id="dashIvPct">--</div></div>
        <div class="ds"><div class="k">Max Pain</div><div class="v" id="dashMaxPain">--</div></div>
        <div class="ds"><div class="k">Expected Range ±1σ</div><div class="v" id="dashRange">--</div></div>
        <div class="ds"><div class="k">Spot Δ (prev close)</div><div class="v" id="dashSpotChg">--</div></div>
@@ -1411,14 +1417,14 @@
               <thead>
                 <tr>
                   <th>Action</th>
-                  <th>Qty (lots)</th>
+                  <th>Qty</th>
                   <th>Type</th>
                   <th class="num">Strike</th>
                   <th>Expiry</th>
                   <th class="num">Entry</th>
                   <th class="num">LTP</th>
                   <th class="num">P&L</th>
-                  <th class="num">Net premium</th>
+                  <th class="num">Net prem</th>
                   <th></th>
                 </tr>
               </thead>
@@ -1484,8 +1490,8 @@
 
               <aside class="analysis-card" id="metricStrip" aria-label="Strategy analysis">
                 <div class="ac-head">Strategy Analysis</div>
-                <div class="metric"><span class="k">Max Profit</span><span class="v" id="mMaxProfit">--</span></div>
-                <div class="metric"><span class="k">Max Loss</span><span class="v" id="mMaxLoss">--</span></div>
+                <div class="metric" title="Live snapshot at the selected expiry (today's spot / IV) — not the template card's validated 45-DTE figure. Near expiry the payoff is nearly intrinsic, so the numbers look very different from the 45-DTE backtest."><span class="k">Max Profit</span><span class="v" id="mMaxProfit">--</span></div>
+                <div class="metric" title="Live snapshot at the selected expiry (today's spot / IV) — not the template card's validated 45-DTE figure. Near expiry the payoff is nearly intrinsic, so the numbers look very different from the 45-DTE backtest."><span class="k">Max Loss</span><span class="v" id="mMaxLoss">--</span></div>
                 <div class="metric"><span class="k">Risk : Reward</span><span class="v" id="mRiskReward">--</span></div>
                 <div class="metric"><span class="k">Breakeven(s)</span><span class="v" id="mBreakeven">--</span></div>
                 <div class="metric"><span class="k">Probability of Profit (POP)</span><span class="v" id="mPop">--</span></div>
@@ -3500,7 +3506,7 @@
             <canvas id="skewChart"></canvas>
             <div id="skewChartOverlay" style="position:absolute; top:10px; left:10px; right:10px; bottom:10px; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between;">
               <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted);"><span>OTM Puts (−)</span><span>ATM</span><span>OTM Calls (+)</span></div>
-              <div style="font-size:11px; font-weight:700; color:var(--accent); text-align:right;">Skew: <span id="skewValue">--</span> | IV Percentile: <span id="skewIVPct">--</span></div>
+              <div style="font-size:11px; font-weight:700; color:var(--accent); text-align:right;">Skew: <span id="skewValue">--</span> | IV Pctl (chain): <span id="skewIVPct">--</span></div>
             </div>
           </div>
           <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-top:16px;">
@@ -3563,7 +3569,7 @@
           <h3>Screen the library by validated figures</h3>
           <p class="muted" style="font-size:11px;">Library rows show rolling 97-week figures; validated bucket rows show 45-DTE after-tax figures (92 trades). Backtesting Period and Liquidity filters are not offered — our history starts Jan 2025 and we carry no per-strategy liquidity data. BACKTEST runs the Day-by-Day backtest for that strategy.</p>
           <div class="oi-summary" id="ivScreenerRow" aria-label="IV screener">
-            <div class="oi-sum"><span class="k">Current IV (ATM)</span><span class="v" id="scrCurIv">--</span></div>
+            <div class="oi-sum" title="CE+PE average ATM IV from the live chain — the same average the 1y history uses for IV Rank / IV Percentile. The dashboard's ATM IV is the CE-first IV instead, so the two can differ by a point or so."><span class="k">Current IV (ATM avg)</span><span class="v" id="scrCurIv">--</span></div>
             <div class="oi-sum"><span class="k">IV Rank (1y)</span><span class="v" id="scrIvr">--</span></div>
             <div class="oi-sum"><span class="k">IV Percentile (1y)</span><span class="v" id="scrIvp">--</span></div>
             <div class="oi-sum"><span class="k">HV 10D</span><span class="v" id="scrHv10">--</span></div>
@@ -3581,8 +3587,10 @@
               <tbody id="screenerBody"></tbody>
             </table>
           </div>
-          <div class="muted" style="font-size:11px; margin-top:8px;" id="screenerNote">Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. IV Rank / IV Percentile / HV are computed from our daily closes + IVs (Jan 2025 – present).</div>
         </div>
+        <!-- Footer note sits OUTSIDE the 700px scroll area above, so it is
+             always fully visible instead of cut off below the fold. -->
+        <div class="muted" style="font-size:11px; padding:8px 14px 16px;" id="screenerNote">Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. IV Rank / IV Percentile / HV are computed from our daily closes + IVs (Jan 2025 – present).</div>
       </details>
 
       <!-- Collapsible 12: Options Simulator -->
@@ -6032,7 +6040,10 @@
             const dte = expiryDte(d);
             return dte === null ? d : `${d} · ${Math.round(dte)} DTE`;
           };
-          const mainLabel = state.expiry ? `Main (${expiryLabel(state.expiry)})` : 'Main expiry';
+          // Main shows as a plain date label ("08-Dec-26 · 3d") — the
+          // 'Main (...)' wrapper made the cell truncate to 'Main (08-Dec-…'.
+          // The full 'Main (08-Dec-2026 · 3 DTE)' stays in the tooltip.
+          const mainLabel = state.expiry ? expiryLabel(state.expiry) : 'Main expiry';
           const mainFull = state.expiry ? `Main (${expiryFull(state.expiry)})` : 'Main expiry';
           const expiryOptions = `<option value="" title="${mainFull}" ${!leg.expiry ? 'selected' : ''}>${mainLabel}</option>` +
             expiryList.map((d) => `<option value="${d}" title="${expiryFull(d)}" ${leg.expiry === d ? 'selected' : ''}>${expiryLabel(d)}</option>`).join('');
@@ -6040,17 +6051,17 @@
           return `
             <tr data-leg="${idx}">
               <td>
-                <select class="action-select ${leg.action === 'BUY' ? 'buy' : 'sell'}">
-                  <option value="BUY" ${leg.action === 'BUY' ? 'selected' : ''}>BUY</option>
-                  <option value="SELL" ${leg.action === 'SELL' ? 'selected' : ''}>SELL</option>
+                <select class="action-select ${leg.action === 'BUY' ? 'buy' : 'sell'}" title="${leg.action} — click to change side">
+                  <option value="BUY" ${leg.action === 'BUY' ? 'selected' : ''}>B</option>
+                  <option value="SELL" ${leg.action === 'SELL' ? 'selected' : ''}>S</option>
                 </select>
               </td>
               <td><input class="qty-input" type="number" min="1" step="1" value="${leg.qty}"></td>
               <td>
-                <select class="type-select">
-                  <option value="CE" ${leg.type === 'CE' ? 'selected' : ''}>Call (CE)</option>
-                  <option value="PE" ${leg.type === 'PE' ? 'selected' : ''}>Put (PE)</option>
-                  <option value="FUT" ${leg.type === 'FUT' ? 'selected' : ''}>Futures (FUT)</option>
+                <select class="type-select" title="${leg.type === 'CE' ? 'Call (CE)' : leg.type === 'PE' ? 'Put (PE)' : 'Futures (FUT)'} — click to change type">
+                  <option value="CE" ${leg.type === 'CE' ? 'selected' : ''}>CE</option>
+                  <option value="PE" ${leg.type === 'PE' ? 'selected' : ''}>PE</option>
+                  <option value="FUT" ${leg.type === 'FUT' ? 'selected' : ''}>FUT</option>
                 </select>
               </td>
               <td>${leg.type === 'FUT'
@@ -8259,7 +8270,17 @@
         try { localStorage.setItem('niftyLayoutV1', layout); } catch (e) { /* storage unavailable */ }
         document.querySelectorAll('.layout-btn').forEach((b) => b.classList.toggle('active', b.dataset.layout === layout));
       };
-      try { setLayout(localStorage.getItem('niftyLayoutV1') || 'single'); } catch (e) { setLayout('single'); }
+      // One-time migration (build 2324aff): single-column became the default,
+      // but browsers that saved 'pro' under niftyLayoutV1 never saw it.
+      // Reset once to 'single'; a later manual switch to Pro still sticks,
+      // because the migration flag stays set and only the layout is saved.
+      try {
+        if (!localStorage.getItem('niftyLayoutV2migrated')) {
+          localStorage.setItem('niftyLayoutV1', 'single');
+          localStorage.setItem('niftyLayoutV2migrated', '1');
+        }
+        setLayout(localStorage.getItem('niftyLayoutV1') || 'single');
+      } catch (e) { setLayout('single'); }
 
       // Create: start a fresh strategy. Our own addition — Opstra has no
       // Create button; creation there happens through the Builder itself.
@@ -13277,11 +13298,17 @@ function finishBacktest() {
         const obs = (window.historicalCsv && window.historicalCsv.observations) || [];
         const ivs = obs.map((o) => o.iv).filter((v) => typeof v === 'number' && v > 0);
         const closes = obs.map((o) => o.spot).filter((v) => typeof v === 'number' && v > 0);
-        const curIv = (typeof atmIvDecimal === 'function' ? atmIvDecimal() * 100 : null) || (ivs.length ? ivs[ivs.length - 1] * 100 : null);
+        // Current IV as a DECIMAL (atmIvDecimal averages CE+PE at the ATM
+        // strike; the daily-history ivs are decimals too). The old code
+        // compared the percent-form current IV against decimal window
+        // bounds and produced ranks in the thousands (IV Rank 4683.2) —
+        // a rank is 0–100 by definition, so it is clamped as well.
+        const curIvDec = (typeof atmIvDecimal === 'function' ? atmIvDecimal() : null) || (ivs.length ? ivs[ivs.length - 1] : null);
+        const curIv = curIvDec !== null ? curIvDec * 100 : null;
         const win = ivs.slice(-252);
         const lo = win.length ? Math.min(...win) : 0, hi = win.length ? Math.max(...win) : 0;
-        const ivr = (curIv !== null && hi > lo) ? ((curIv - lo) / (hi - lo)) * 100 : null;
-        const ivp = (curIv !== null && win.length) ? (win.filter((v) => v * 100 < curIv).length / win.length) * 100 : null;
+        const ivr = (curIvDec !== null && hi > lo) ? Math.max(0, Math.min(100, ((curIvDec - lo) / (hi - lo)) * 100)) : null;
+        const ivp = (curIvDec !== null && win.length) ? (win.filter((v) => v < curIvDec).length / win.length) * 100 : null;
         const hv = (n) => {
           if (closes.length < n + 1) return null;
           const rets = [];
@@ -13308,7 +13335,11 @@ function finishBacktest() {
         const bias = $('#scrBias')?.value || 'all';
         const risk = $('#scrRisk')?.value || 'all';
         const source = $('#scrSource')?.value || 'all';
-        const capital = (t) => t.margin ? '₹' + t.margin + 'L' : (t.maxLoss > 0 ? '₹' + (t.maxLoss / 100000).toFixed(2) + 'L' : '--');
+        // Capital in lakhs: margin and max loss are both raw rupees, so divide
+        // by 1,00,000 before the 'L'. (The margin branch used to append 'L'
+        // to the raw figure, so the 12-Leg Matrix read '₹672001L' instead
+        // of '₹6.72L'.)
+        const capital = (t) => t.margin ? '₹' + (t.margin / 100000).toFixed(2) + 'L' : (t.maxLoss > 0 ? '₹' + (t.maxLoss / 100000).toFixed(2) + 'L' : '--');
         const rows = [];
         templates.forEach((t) => rows.push({ name: t.name, source: 'library', view: strategyView(t), risk: t.risk, pnl: t.rollingNet, win: t.rollingWin, trades: t.rollingTrades, avg: t.rollingTrades ? t.rollingNet / t.rollingTrades : 0, dd: t.rollingDD, capital: capital(t) }));
         allBucketRows().forEach((r) => rows.push({ name: r.name, source: 'bucket', view: strategyView(r), risk: r.risk, pnl: r.dte45FullNet, win: r.dte45Win, trades: r.dte45Trades, avg: r.dte45Trades ? r.dte45FullNet / r.dte45Trades : 0, dd: r.dte45DD, capital: capital(r) }));
@@ -13328,7 +13359,7 @@ function finishBacktest() {
             <td><button class="btn small" type="button" data-scr-backtest="${r.name.replace(/"/g, '&quot;')}">BACKTEST</button></td>
           </tr>`).join('') || '<tr><td colspan="9" style="text-align:center; padding:16px;">No strategies match the filters.</td></tr>';
         const note = document.getElementById('screenerNote');
-        if (note) note.textContent = `Showing ${filtered.length} of ${rows.length} strategies. Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. IV Rank / IV Percentile / HV are computed from our daily closes + IVs (Jan 2025 – present).`;
+        if (note) note.textContent = `Showing ${filtered.length} of ${rows.length} strategies. Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. IV Rank / IV Percentile / HV are computed from our daily closes + IVs (Jan 2025 – present). Current IV is the live chain's CE+PE-average ATM IV; the dashboard's ATM IV is the CE-first IV and its percentile is across today's chain strikes, not 1y history.`;
       }
 
       document.getElementById('section-screener')?.addEventListener('toggle', (e) => { if (e.target.open) renderScreener(); });
