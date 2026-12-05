@@ -512,6 +512,11 @@
     .strategy-list-row .sl-risk-tag { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .04em; line-height: 1.5; }
     .strategy-list-row .sl-risk-tag.risk-defined { color: #15824c; background: #dcf5e3; }
     .strategy-list-row .sl-risk-tag.risk-tail { color: #cf3746; background: #fde8e8; }
+    /* Round 9: template badge chip (t.badge — 'Most Profitable', 'Best
+       Overall', 'Lowest Max Loss', 'Best in Trend'). The badge data
+       moved to Long Range in round 8 but nothing rendered it, so the
+       move was invisible — the chip renders it in the pills cluster. */
+    .strategy-list-row .sl-badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .04em; line-height: 1.5; color: #8a6100; background: #fdf0c8; }
     .strategy-list-row .sl-ratio { font-size: 11px; font-weight: 800; margin-left: 4px; }
     .strategy-list-row .sl-ratio.ratio-good { color: #15824c; }
     .strategy-list-row .sl-ratio.ratio-bad { color: #cf3746; }
@@ -1463,6 +1468,7 @@
           <button class="strat-pill" type="button" data-pill="pb" aria-pressed="false">Profit Breakout</button>
           <button class="strat-pill" type="button" data-pill="pr" aria-pressed="false">PR Sundar</button>
           <button class="strat-pill" type="button" data-pill="smooth" aria-pressed="false">Smooth</button>
+          <button class="strat-pill" type="button" data-pill="managed" aria-pressed="false">Managed 1:4</button>
           <button class="strat-pill" type="button" data-pill="adjusted" aria-pressed="false">Adjusted</button>
           <button class="strat-pill" type="button" data-pill="library" aria-pressed="false">Library</button>
           <button class="strat-pill deployable" type="button" data-pill="deployable" aria-pressed="false" title="Only rows whose Deploy signal is Yes">Deployable Only</button>
@@ -5197,6 +5203,71 @@
         ]
       },
       ];
+      // Managed 1:4 bucket (added 2026-12-05, round 9): the library 1:4
+      // Call Ratio Spread (BUY 1 CE +300 / SELL 4x CE +800) with a hard
+      // 3x loss-only stop, validated at 45 DTE on the same 92 weekly
+      // expiries after FULL costs (scripts/test-14-adjustments.js,
+      // phase 3 D1/D4). The stop is the ONLY management that survived the
+      // test-14 round: it closes ALL legs when the live gross MTM loss
+      // reaches 3x the FIXED initial credit (loss-only — NO spot>=
+      // breakeven leg; the spot leg cost ~₹6L at every threshold in the
+      // sweep). D1: +₹13,84,585 / 77.2% (71/92), worst −₹1,28,983, DD
+      // ₹5,07,319, 20 stop exits / 72 held to expiry. D4 adds the
+      // defensive put spread (conditionalLegs, armed in the Back-Dated
+      // Simulator only): +₹13,25,889 / 66.3% (61/92), worst −₹1,12,917,
+      // DD ₹4,78,298, 21 stops / 71 held, spread fired on 56 trades.
+      // The put spread made BOTH the total and the win rate WORSE than
+      // the stop alone — it only trimmed the worst trade and the
+      // drawdown. D4's 66.3% is BELOW the 75% bar: it is built with
+      // eyes open, shown honestly, never relabelled.
+      // pop 84.3 is the BASE structure's theoretical POP (same as the
+      // Smooth S5 row — same legs, same entry conditions): the stop is
+      // path-dependent and does not change the expiry payoff's
+      // breakevens, so the theoretical POP is unchanged.
+      // dte45Net is the brokerage-only total (scripts/round9-brokerage-only.js,
+      // scenario fullCosts:false — entry costs only, no exit charge, the
+      // same convention as every other bucket row); dte45FullNet is the
+      // after-tax total shown in the list.
+      const templatesMG = [
+      {
+        name: "Managed 1:4 Call Ratio Spread (3× Stop)",
+        group: "Managed 1:4",
+        view: 'bullish',
+        pop: 84.3,
+        risk: 'Unlimited',
+        note: "The 1:4 Call Ratio Spread with a hard 3× loss-only stop: buy 1 CE +300, sell 4x CE +800, and close ALL legs when the live gross loss reaches 3× the FIXED initial credit (the trade's own entry credit, fixed at entry — no spot>=breakeven leg; the spot leg cost ~₹6L at every threshold in the sweep). Validated at 45 DTE on 92 weekly expiries after full costs: +₹13,84,585, 71/92 = 77.2% win, avg +₹15,050/trade, best +₹1,19,466, worst −₹1,28,983, max drawdown ₹5,07,319 — vs the hold version's +₹9,63,327 / 84.8% / worst −₹3,74,253. The stop's edge is concentrated in two Nov-2026 disaster expiries (17 Nov −₹3,74,253 → −₹93,786; 24 Nov −₹3,52,362 → −₹50,777, together +₹5,82,052 of the +₹4,21,258 gain over holding); 13 of its 20 stops were whipsaws — the trade was stopped at a loss and would have done better held. Disaster insurance, not a generally winning rule. PATH-DEPENDENT: the stop is tested on daily closes only — an overnight gap past the level can lose more than 3× credit before the close, and the structure's expiry payoff is still uncapped above the breakeven (TAIL RISK). Day-by-Day runs this row hold-to-expiry (no daily marks there — see the adjustment note); the faithful surfaces are these stored figures and the Back-Dated Simulator, where the stop is set on load. NOT tested on this row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. One-sided: no lower breakeven (below the long strike the trade keeps the credit); the only breakeven is 26,717 on the upside. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        adjustmentNote: "Tested management is the 3× FIXED-credit stop only: loading this sets the Back-Dated Simulator Stop Loss to 300% — close ALL legs when the live gross loss reaches 3× the entry credit. Loss-only: there is NO spot>=breakeven leg, so a rally through the breakeven does NOT exit the trade by itself — the stop fires only on the loss. Path-dependent: tested on daily closes, so an overnight gap past the level can lose more than 3× credit, and the expiry payoff is still uncapped (TAIL RISK) — close it rather than adjust or roll above the breakeven, and never let a tested short call run unhedged. Day-by-Day holds this row to exit DTE (its engine has no daily marks, so a daily MTM stop cannot be evaluated there — a terminal-only check would fire on ~6/92 trades instead of the 20 the stop actually exits); the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. NOT tested: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop.",
+        adjustShort: "3× stop set on load (loss-only, no spot leg). Edge is 2 Nov-2026 disasters; 13/20 stops were whipsaws. Day-by-Day holds to expiry.",
+        dte45Net: 1405775, dte45FullNet: 1384585, dte45Win: 77.2, dte45Trades: 92, dte45DD: 507319, dte45Worst: -128983,
+        pt: 0, exitDte: 0, stopLossPct: 300,
+        maxProfit: 61831, maxLoss: 0, netCreditTarget: 29331,
+        legs: [
+          ["BUY","CE",300,1],
+          ["SELL","CE",800,4]
+        ]
+      },
+      {
+        name: "Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)",
+        group: "Managed 1:4",
+        view: 'bullish',
+        pop: 84.3,
+        risk: 'Unlimited',
+        note: "The 1:4 Call Ratio Spread with the 3× loss-only stop PLUS a defensive put spread: buy 1 CE +300, sell 4x CE +800; close ALL legs when the live gross loss reaches 3× the FIXED initial credit (loss-only, no spot leg); and once per trade, when K1 < spot < K2 (K1 = long-call strike, K2 = short-call strike) and DTE > 7, add SELL 2x PE at K1 + BUY 2x PE at K1−500. Validated at 45 DTE on 92 weekly expiries after full costs: +₹13,25,889, 61/92 = 66.3% win, avg +₹14,412/trade, best +₹1,43,334, worst −₹1,12,917, max drawdown ₹4,78,298 — 21 stop exits / 71 held, put spread fired on 56 trades. 66.3% is BELOW the 75% bar — built with eyes open and shown as it is. The put spread made BOTH the total and the win rate worse than the stop alone (+₹13,84,585 / 77.2%); it only trimmed the worst trade (−₹1,12,917 vs −₹1,28,983) and the drawdown (₹4,78,298 vs ₹5,07,319). Same stop caveats as the D1 row: the edge is concentrated in the two Nov-2026 disaster expiries, 13 of 20 stops were whipsaws, the stop is path-dependent (daily closes only — a gap can lose more than 3× credit), and the expiry payoff is still uncapped above the breakeven (TAIL RISK). Day-by-Day runs this row hold-to-expiry with no stop and no put spread; the faithful surfaces are these stored figures and the Back-Dated Simulator, where the stop and the put-spread rule are armed on load. NOT tested on this row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. One-sided: no lower breakeven; the only breakeven is 26,717 on the upside. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        adjustmentNote: "Tested management is the 3× FIXED-credit stop PLUS the conditional put spread: loading this sets the Back-Dated Simulator Stop Loss to 300% (close ALL when the live gross loss reaches 3× the entry credit, loss-only, no spot leg) and arms the put-spread rule — once, when the long-call strike < spot < the short-call strike and DTE > 7, the simulator adds SELL 2x PE at the long-call strike + BUY 2x PE 500 pts below. The stop threshold stays fixed on the ORIGINAL entry premium even after the spread is added. Path-dependent: tested on daily closes, so an overnight gap past the level can lose more than 3× credit, and the expiry payoff is still uncapped (TAIL RISK) — close it rather than adjust or roll above the breakeven, and never let a tested short call run unhedged. Day-by-Day holds this row to exit DTE with no stop and no put spread (its engine has no daily marks and cannot add legs mid-trade); the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. 66.3% win is below the 75% bar. NOT tested: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop.",
+        adjustShort: "3× stop set on load + put spread armed (SELL 2x PE K1 / BUY 2x PE K1−500 when K1 < spot < K2, DTE > 7). 66.3% — below the 75% bar.",
+        dte45Net: 1359519, dte45FullNet: 1325889, dte45Win: 66.3, dte45Trades: 92, dte45DD: 478298, dte45Worst: -112917,
+        pt: 0, exitDte: 0, stopLossPct: 300,
+        conditionalLegs: [{ once: true,
+          when: { type: 'spotBetween', low: 'K1', high: 'K2', minDte: 7 },
+          legs: [ { action: 'SELL', type: 'PE', strike: 'K1', qty: 2 },
+                  { action: 'BUY', type: 'PE', strike: 'K1-500', qty: 2 } ] }],
+        maxProfit: 61831, maxLoss: 0, netCreditTarget: 29331,
+        legs: [
+          ["BUY","CE",300,1],
+          ["SELL","CE",800,4]
+        ]
+      },
+      ];
       // Adjusted Wide-Range bucket (added 2026-12-05): the 7 adjusted
       // variants that PASS the gate at 45 DTE on 92 weekly expiries after
       // FULL costs (verify-greeks-range.js / comparison JSON) — profitable
@@ -5871,7 +5942,7 @@
       }
 
       function loadTemplate(name) {
-        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined);
+        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesMG !== 'undefined' ? templatesMG.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined);
         if (!tpl) return;
         const anchor = getStrategyAnchor();
         const strikes = getStrikes();
@@ -5886,6 +5957,12 @@
           if (!highestPut) { toast('No Put OI data available.'); return; }
           state.activeTemplateName = name;
           state.legs = [createLeg('SELL', 'PE', highestPut.strike, 1)];
+          // OI-anchored load is still a template load: reset the stop
+          // and clear any armed conditional legs (round 9 — same rule
+          // as the main path below, which these branches skip).
+          const simSlPut = $('#scenarioStopLossPct');
+          if (simSlPut) simSlPut.value = 0;
+          state.activeConditionalLegs = null;
           toast(`PUT SELL OI Anchored: Sold ${highestPut.strike} PE (Put OI: ${formatOi(highestPut.putOi)})`);
           renderAll();
           return;
@@ -5895,6 +5972,9 @@
           if (!highestCall) { toast('No Call OI data available.'); return; }
           state.activeTemplateName = name;
           state.legs = [createLeg('SELL', 'CE', highestCall.strike, 1)];
+          const simSlCall = $('#scenarioStopLossPct');
+          if (simSlCall) simSlCall.value = 0;
+          state.activeConditionalLegs = null;
           toast(`CALL SELL OI Anchored: Sold ${highestCall.strike} CE (Call OI: ${formatOi(highestCall.callOi)})`);
           renderAll();
           return;
@@ -6221,9 +6301,19 @@
           const simPt = $('#scenarioProfitTargetPct');
           if (simPt) simPt.value = tpl.pt;
         }
+        // Round 9 (Managed 1:4): the stop is wired the same way as the
+        // PT — set on EVERY load, so a hold row (stopLossPct undefined)
+        // resets the simulator Stop Loss to 0 and nothing leaks into the
+        // next row. The conditional-legs spec is stashed on state for
+        // scenarioConfig(); a template without conditionalLegs clears it.
+        const simSl = $('#scenarioStopLossPct');
+        if (simSl) simSl.value = tpl.stopLossPct ?? 0;
+        state.activeConditionalLegs = tpl.conditionalLegs || null;
         if (tpl.pt > 0 && tpl.exitDte > 0) toast(`Profit Target ${tpl.pt}% set in the Back-Dated Simulator; this row exits at ${tpl.exitDte} DTE in the Day-by-Day Backtest. The simulator still runs to the expiry you pick — take the ${tpl.exitDte}-DTE exit yourself there.`);
         else if (tpl.pt > 0) toast(`Profit Target ${tpl.pt}% set in the Back-Dated Simulator — the Day-by-Day backtest holds to exit DTE.`);
         else if (tpl.exitDte > 0) toast(`This row exits at ${tpl.exitDte} DTE in the Day-by-Day Backtest.`);
+        if (tpl.stopLossPct > 0 && tpl.conditionalLegs) toast(`3× stop set in the Back-Dated Simulator (close all at 3× the entry credit) and the conditional put spread is armed there — the Day-by-Day backtest holds to exit DTE with no stop and no put spread.`);
+        else if (tpl.stopLossPct > 0) toast(`3× stop set in the Back-Dated Simulator (close all at 3× the entry credit) — the Day-by-Day backtest holds to exit DTE.`);
 
         // Tracking follows selection: monitor the saved trade for this
         // template + expiry, if one is open (see monitorMatchingSavedTrade).
@@ -6237,6 +6327,12 @@
 
       function clearSelectedStrategy() {
         state.activeTemplateName = null;
+        // Round 9: a hand-edited position is no longer the tested
+        // structure — clear any armed conditional legs with the
+        // selection. Every leg-mutation path (add / remove / edit /
+        // fresh strategy) funnels through here, so one clear covers
+        // them all; template loads set the stash themselves.
+        state.activeConditionalLegs = null;
         const banner = $('#adjustmentBanner');
         if (banner) banner.style.display = 'none';
         $$('.tcard').forEach((c) => c.classList.remove('active'));
@@ -7981,7 +8077,7 @@
       // enters bullish regimes, and the Put Ratio wants spot to fall
       // toward its short strike (bearish).
       function strategyView(t) { return t.view || 'non-directional'; }
-      function allBucketRows() { return [...templates45, ...templates75, ...templatesPB, ...templatesPR, ...templatesSM, ...templatesADJ]; }
+      function allBucketRows() { return [...templates45, ...templates75, ...templatesPB, ...templatesPR, ...templatesSM, ...templatesMG, ...templatesADJ]; }
       // ── Per-template deploy signal (live IV percentile / PCR / VIX) ──
       // Guide §7 open item: turn the market readings the builder already
       // computes into a one-line deploy verdict per template, shown under
@@ -8071,7 +8167,7 @@
         if (!note) return '';
         const m = note.match(/^([A-Z][^:—\n]{1,40}):\s/);
         if (m) return '<strong>' + m[1] + ':</strong> ' + note.slice(m[0].length);
-        const phrases = ['Hard 2×-credit stop', 'Hold to expiry', 'Held to expiry', 'Take profit at 50% of credit', 'PT50 set on load', 'PT50 exit only (set on load)', 'Short Δ 1.20 → exit all and reverse', '45-DTE ONLY'];
+        const phrases = ['Hard 2×-credit stop', 'Hold to expiry', 'Held to expiry', 'Take profit at 50% of credit', 'PT50 set on load', 'PT50 exit only (set on load)', '3× stop set on load', 'Short Δ 1.20 → exit all and reverse', '45-DTE ONLY'];
         for (const p of phrases) {
           if (note.startsWith(p)) return '<strong>' + p + '</strong>' + note.slice(p.length);
         }
@@ -8173,7 +8269,7 @@
         // select and the name filter. A group pill passes only its own
         // group ('45dte' → templates45, 'longrange' → templates75, 'pb'
         // → templatesPB, 'pr' → templatesPR, 'smooth' → templatesSM,
-        // 'adjusted' → templatesADJ, 'library' → templates); 'deployable'
+        // 'managed' → templatesMG, 'adjusted' → templatesADJ, 'library' → templates); 'deployable'
         // passes only rows whose Deploy pill is Yes — the same
         // deploySignal(t, mkt) the row renders, so the pill can never
         // disagree with the row's green Deploy badge.
@@ -8246,6 +8342,13 @@
         // (explicit exitDte: 0); only the PT50 row carries a PT.
         const bucketSM = templatesSM.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('smooth') && pillDeployOk(t));
         bucketSM.sort(sortFn);
+        // Managed 1:4 bucket (round 9): the 1:4 ratio with a hard 3x
+        // loss-only stop, and the same stop plus a defensive put spread.
+        // D1: 77.2% / +₹13,84,585; D4: 66.3% / +₹13,25,889 — below the
+        // 75% bar, built with eyes open. Both load the stop into the
+        // Back-Dated Simulator; Day-by-Day holds them to exit DTE.
+        const bucketMG = templatesMG.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('managed') && pillDeployOk(t));
+        bucketMG.sort(sortFn);
         // Adjusted Wide-Range bucket: 7 adjusted variants that pass the
         // gate at 45 DTE (profitable after full costs AND a wider central
         // zone or more profit than the original), validated 2026-12-05 on
@@ -8255,9 +8358,9 @@
         bucketADJ.sort(sortFn);
         // Heading counter (round 7): counts the rows actually displayed,
         // across all groups — not the filter's input size. Unfiltered the
-        // list shows 17 library rows + 18 bucket rows = 35; a filter or
+        // list shows 17 library rows + 20 bucket rows = 37; a filter or
         // name search narrows it and the heading says so.
-        const totalShown = bucket.length + bucket75.length + bucketPB.length + bucketPR.length + bucketSM.length + bucketADJ.length + list.length;
+        const totalShown = bucket.length + bucket75.length + bucketPB.length + bucketPR.length + bucketSM.length + bucketMG.length + bucketADJ.length + list.length;
         const totalAll = allBucketRows().length + templates.length;
         $('#templateCount').textContent = (totalShown === totalAll) ? `${totalAll} setups` : `Showing ${totalShown} of ${totalAll} setups`;
         $('#strategyListCount').textContent = String(totalShown);
@@ -8314,12 +8417,17 @@
           // It lives in the pills cluster, so it stays visible in Pro.
           const riskTag = rowRiskTag(t);
           const riskTagHtml = riskTag ? `<span class="sl-risk-tag ${riskTag === 'DEFINED RISK' ? 'risk-defined' : 'risk-tail'}" title="${riskTag === 'DEFINED RISK' ? 'Both tails are capped: the payoff is flat beyond the outermost strikes.' : 'At least one tail is uncapped: the payoff keeps falling as spot moves further out.'}">${riskTag}</span>` : '';
+          // Template badge chip (round 9): t.badge is a rolling-measure
+          // badge from the 100-week validation ('Most Profitable' sits
+          // on Long Range, the top 100-trade total). Rendered only when
+          // the template carries one — four library rows do.
+          const badgeHtml = t.badge ? `<span class="sl-badge" title="Rolling backtest badge (100-week figures)">${t.badge}</span>` : '';
           return `<div class="strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0"
             onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${esc(t.name)}');}">
             <div class="sl-card-top"><div class="sl-name"><span class="sl-name-text">${t.name} ${warn}</span></div>
             <div class="sl-mini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div></div>
-            <div class="sl-card-pills"><div class="sl-deploy ${sig.cls}">${sig.deployText}</div><span class="sl-iv" title="${sig.ivTitle}">${sig.ivText}</span>${viewTag}${riskTagHtml}</div>
+            <div class="sl-card-pills"><div class="sl-deploy ${sig.cls}">${sig.deployText}</div><span class="sl-iv" title="${sig.ivTitle}">${sig.ivText}</span>${viewTag}${riskTagHtml}${badgeHtml}</div>
             ${stats}${wrBar}${risk}${note}
             <div class="sl-pop">${pop}</div>
           </div>`;
@@ -8367,6 +8475,15 @@
           <div class="bucket-note">Smoother payoff and equity curves at 45 DTE · verified on 92 weekly expiries (after-tax totals) · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · the wing row caps the ratio's upside tail — worst −₹2,80,922 vs −₹3,74,253 unwinged</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Smooth Profile trade</summary><div style="margin-top:4px;">PT50 row: exit at PT50 (50% of the entry premium) — that management is what the 93.5% win rate was validated with. No stop-loss was tested; above the 26,717 breakeven close it rather than adjust or roll, and never let a short call run unhedged. Wing row: hold to expiry as tested (no PT, no 21-DTE exit); the wing softens the tail but does not cap it — above the 26,693 breakeven close it rather than adjust or roll. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected.</div></details>
           ${bucketSM.map((t) => rowHtml(t, true)).join('')}` : '';
+        // Managed 1:4 bucket: the 1:4 ratio with a hard 3x loss-only
+        // stop (D1) and the same stop plus a defensive put spread (D4).
+        // The stop's edge is the two Nov-2026 disaster expiries and
+        // 13 of its 20 stops were whipsaws; D4's 66.3% is below the 75%
+        // bar and is shown as it is. Both rows are Unlimited (TAIL RISK).
+        const bucketMGHtml = bucketMG.length ? `<div class="strat-group-head"><span>Managed 1:4 · 45-DTE</span><span class="strat-group-count">${bucketMG.length}</span></div>
+          <div class="bucket-note">1:4 Call Ratio Spread with a hard 3× loss-only stop (close all at 3× the FIXED entry credit) · verified on 92 weekly expiries (after-tax totals) · the stop is set in the Back-Dated Simulator on load; Day-by-Day holds to exit DTE · D4 adds a conditional put spread (SELL 2x PE at the long-call strike / BUY 2x PE 500 pts below, when long-call strike &lt; spot &lt; short-call strike and DTE &gt; 7), armed in the simulator only · D4's 66.3% win is below the 75% bar</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Managed 1:4 trade</summary><div style="margin-top:4px;">The tested management IS the stop: close ALL legs when the live gross loss reaches 3× the entry credit (loss-only — no spot&gt;=breakeven leg, so a rally through the breakeven does not exit the trade by itself). Path-dependent: tested on daily closes, so an overnight gap past the level can lose more than 3× credit, and the expiry payoff is still uncapped above the 26,717 breakeven — close it rather than adjust or roll, and never let a tested short call run unhedged. The stop's edge is concentrated in two Nov-2026 disaster expiries (17 Nov −₹3,74,253 → −₹93,786; 24 Nov −₹3,52,362 → −₹50,777) and 13 of its 20 stops were whipsaws — disaster insurance, not a generally winning rule. D4's put spread fires once when the long-call strike &lt; spot &lt; the short-call strike and DTE &gt; 7; it made the total and the win rate worse than the stop alone and only trimmed the worst trade and the drawdown. Day-by-Day runs both rows hold-to-expiry with no stop and no put spread (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator are the faithful surfaces. NOT tested on either row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. Hard stop everywhere: the 3× stop is the stop; never widen it mid-trade.</div></details>
+          ${bucketMG.map((t) => rowHtml(t, true)).join('')}` : '';
         // Adjusted Wide-Range bucket: the 7 adjusted variants (see the
         // templatesADJ comment). Gate: profitable after full costs AND a
         // wider central zone or more profit than the original. The three
@@ -8399,7 +8516,7 @@
           const flat = [
             ...bucket.map((t) => [t, true]), ...bucket75.map((t) => [t, true]),
             ...bucketPB.map((t) => [t, true]), ...bucketPR.map((t) => [t, true]),
-            ...bucketSM.map((t) => [t, true]), ...bucketADJ.map((t) => [t, true]),
+            ...bucketSM.map((t) => [t, true]), ...bucketMG.map((t) => [t, true]), ...bucketADJ.map((t) => [t, true]),
             ...list.map((t) => [t, false]),
           ];
           flat.sort((a, b) => sortFn(a[0], b[0]));
@@ -8410,7 +8527,7 @@
             ? `<div class="strat-group-head"><span>${flatLabel}</span><span class="strat-group-count">${flat.length}</span></div>${flat.map(([t, isBucket]) => rowHtml(t, isBucket)).join('')}`
             : '<div class="strategy-list-empty">No strategies match.</div>';
         } else {
-          bodyHtml = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketADJHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
+          bodyHtml = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketMGHtml + bucketADJHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
         }
         const listEl = $('#strategyListItems');
         const prevScroll = listEl ? listEl.scrollTop : 0;
@@ -10061,7 +10178,7 @@
       $('#loadSamplePaperTradeBtn').addEventListener('click', () => {
         const sampleName = 'Long Range Wide Iron Condor ±1000/±1500';
         // loadTemplate searches every template array (templates,
-        // templates45, templates75, PB/PR/SM/ADJ) — the condor lives in
+        // templates45, templates75, PB/PR/SM/MG/ADJ) — the condor lives in
         // templates75, so a plain templates.find() misses it. Toast only
         // what actually loaded: activeTemplateName is set by loadTemplate
         // on success and left alone on failure.
@@ -13035,9 +13152,17 @@ function finishBacktest() {
       // strategies (not just the original curated subset).
       function getExtraTemplateStrategies(existing) {
         const have = new Set((existing || []).map((s) => s.name));
-        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [], typeof templatesPR !== 'undefined' ? templatesPR : [], typeof templatesSM !== 'undefined' ? templatesSM : [], typeof templatesADJ !== 'undefined' ? templatesADJ : [])
+        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [], typeof templatesPR !== 'undefined' ? templatesPR : [], typeof templatesSM !== 'undefined' ? templatesSM : [], typeof templatesMG !== 'undefined' ? templatesMG : [], typeof templatesADJ !== 'undefined' ? templatesADJ : [])
           .filter((t) => Array.isArray(t.legs) && t.legs.length && !have.has(t.name))
-          .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, exitDte: t.exitDte }));
+          // stopLossPct / conditionalLegs are carried so a caller can see
+          // the row's tested management — but runBacktest does NOT use
+          // them: simulateStrategy prices only entry and exit (a single
+          // jump) and has no daily marks, so a daily MTM stop cannot be
+          // evaluated there, and it cannot add legs mid-trade. Day-by-Day
+          // therefore runs managed rows unmanaged (same documented
+          // limitation as PT50 rows); the stop and the conditional legs
+          // live in the Back-Dated Simulator via scenarioConfig().
+          .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, exitDte: t.exitDte, stopLossPct: t.stopLossPct, conditionalLegs: t.conditionalLegs }));
       }
 
       // Curated single-strategy picks (always testable), plus every template strategy
@@ -18274,6 +18399,12 @@ window.renderTradeLedger = function() {
       repriceEntry: true,
       lotSize: window.getBuilderScenario().lotSize, slippage, sample: randGaussian,
       stopLossPct, profitTargetPct,
+      // Round 9: conditional legs armed by a template load (D4's
+      // defensive put spread). Only present when a template armed them
+      // — a hand-edited position clears the stash (see
+      // clearSelectedStrategy), so the simulator never runs a stale
+      // rule against different legs.
+      conditionalLegs: state.activeConditionalLegs || undefined,
       // Full costs: entry AND exit now charge brokerage + STT + exchange +
       // SEBI + stamp + GST via the shared FEES table (BacktestCore.scenario
       // fullCosts), not just brokerage + slippage. Day-wise P&L is lower by
@@ -18986,7 +19117,17 @@ window.renderTradeLedger = function() {
     const earlyCloseNote = lastRow && lastRow.closedEarly
       ? ` Closed early on ${lastRow.iso} \u2014 ${lastRow.closeReason === 'SL' ? 'Stop Loss' : 'Profit Target'} hit.`
       : '';
-    setScenarioStatus(`${historyLabel}${toleratedHolidays.length ? ` ${toleratedHolidays.length} weekday(s) with no observed close (${toleratedHolidays.slice(0, 5).join(', ')}) — NSE holidays, skipped by the engine.` : ''} Costs include brokerage, slippage, STT, exchange, SEBI, stamp duty and GST (entry and exit).${earlyCloseNote}`);
+    // Round 9: say when a conditional rule is armed for the run (D4's
+    // defensive put spread), and on which day it fired — the trigger
+    // day's row carries the conditionalFired marker, and added legs
+    // join from the day AFTER the trigger.
+    const firedRow = rows.find((r) => r.conditionalFired?.length);
+    const armedRuleNote = config.conditionalLegs?.length
+      ? (firedRow
+        ? ` Conditional put spread armed (SELL 2x PE at the long-call strike / BUY 2x PE 500 pts below, when long-call strike < spot < short-call strike and DTE > 7) — fired on ${firedRow.iso}.`
+        : ` Conditional put spread armed (SELL 2x PE at the long-call strike / BUY 2x PE 500 pts below, when long-call strike < spot < short-call strike and DTE > 7) — not triggered in this run.`)
+      : '';
+    setScenarioStatus(`${historyLabel}${toleratedHolidays.length ? ` ${toleratedHolidays.length} weekday(s) with no observed close (${toleratedHolidays.slice(0, 5).join(', ')}) — NSE holidays, skipped by the engine.` : ''} Costs include brokerage, slippage, STT, exchange, SEBI, stamp duty and GST (entry and exit).${earlyCloseNote}${armedRuleNote}`);
     currentSimulationRows = rows;
     opstraSimulationSteps = rows;
     renderInstitutionalOutputs(rows, rows.length, maxDrawdown);

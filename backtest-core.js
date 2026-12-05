@@ -238,7 +238,7 @@
     return math.optionModelPrice(type, spot, strike, years, vol, rate);
   };
 
-  function scenario({ legs, start, end, startSpot, vol, lotSize, slippage, brokerage = 20, rate = math.CONFIG.RISK_FREE_RATE, drift = 0, sample, series, quotes, repriceEntry = false, stopLossPct = 0, profitTargetPct = 0, fullCosts = false }) {
+  function scenario({ legs, start, end, startSpot, vol, lotSize, slippage, brokerage = 20, rate = math.CONFIG.RISK_FREE_RATE, drift = 0, sample, series, quotes, repriceEntry = false, stopLossPct = 0, profitTargetPct = 0, fullCosts = false, conditionalLegs = null }) {
     // Work exclusively with ISO dates after accepting the supported input formats.
     // Comparing the original strings makes DD/MM/YYYY inputs compare incorrectly.
     start = isoDay(start);
@@ -280,12 +280,56 @@
     const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(start)) / DAY / 365, vol, rate, repriceEntry, quotes, dates[0], end);
     const slipCost = (legList) => legList.reduce((n, leg) => n + slippage * lotSize * leg.qty, 0);
     // fullCosts: brokerage + STT + exchange + SEBI + stamp + GST via the shared FEES table, on entry AND on exit.
-    const entryCost = fullCosts
-      ? math.computeStrategyCosts(terms, lotSize, terms.map(t => t.entryPrice), { brokerage }).totals.total + slipCost(terms)
-      : terms.reduce((n, leg) => n + brokerage + slippage * lotSize * leg.qty, 0);
+    const costToOpen = (legList) => fullCosts
+      ? math.computeStrategyCosts(legList, lotSize, legList.map(t => t.entryPrice), { brokerage }).totals.total + slipCost(legList)
+      : legList.reduce((n, leg) => n + brokerage + slippage * lotSize * leg.qty, 0);
+    let entryCost = costToOpen(terms);
     const premiumRef = Math.abs(terms.reduce((sum, leg) => sum + leg.entryPrice * leg.qty * lotSize * (leg.action === 'BUY' ? 1 : -1), 0));
     const stopThreshold = premiumRef * (Number(stopLossPct) || 0) / 100;
     const profitThreshold = premiumRef * (Number(profitTargetPct) || 0) / 100;
+    // conditionalLegs: legs added mid-trade when a spot condition fires
+    // (round 9: the defensive put spread of the 1:4 managed variants).
+    // K1/K2 are the strikes of the first BUY CE / first SELL CE in the
+    // initial terms — the same anchors the test-14 harness used. Strike
+    // refs resolve as 'K1', 'K1-500', 'K2' (any K1/K2 +/- offset) or a
+    // plain number = absolute strike. The stop/profit thresholds above
+    // stay FIXED on the original premiumRef — they are computed once from
+    // the initial terms and never recomputed after legs are added (the
+    // harness found dynamic credit costs ₹1.57L on the same rule set).
+    // A malformed spec throws here, at setup, rather than being ignored.
+    const k1Leg = terms.find(l => l.action === 'BUY' && l.type === 'CE');
+    const k2Leg = terms.find(l => l.action === 'SELL' && l.type === 'CE');
+    const resolveStrikeRef = (ref) => {
+      if (typeof ref === 'number' && Number.isFinite(ref) && ref > 0) return ref;
+      if (typeof ref === 'string') {
+        const m = /^K([12])([+-]\d+(?:\.\d+)?)?$/.exec(ref.trim());
+        if (m) {
+          const base = m[1] === '1' ? (k1Leg && k1Leg.strike) : (k2Leg && k2Leg.strike);
+          if (!Number.isFinite(base)) throw new Error(`conditionalLegs strike ref '${ref}' needs a ${m[1] === '1' ? 'BUY' : 'SELL'} CE leg in the initial terms.`);
+          return base + (m[2] ? Number(m[2]) : 0);
+        }
+        const num = Number(ref);
+        if (Number.isFinite(num) && num > 0) return num;
+      }
+      throw new Error(`conditionalLegs: unresolvable strike ref ${JSON.stringify(ref)} — use 'K1', 'K2', 'K1-500' or a plain strike number.`);
+    };
+    const conditionalSpecs = (conditionalLegs || []).map((spec, si) => {
+      if (!spec || typeof spec !== 'object') throw new Error(`conditionalLegs[${si}] must be an object.`);
+      const when = spec.when || {};
+      if (when.type !== 'spotBetween') throw new Error(`conditionalLegs[${si}]: unknown when.type ${JSON.stringify(when.type)} — only 'spotBetween' is supported.`);
+      const low = resolveStrikeRef(when.low);
+      const high = resolveStrikeRef(when.high);
+      const minDte = when.minDte == null ? 0 : Number(when.minDte);
+      if (!Number.isFinite(minDte) || minDte < 0) throw new Error(`conditionalLegs[${si}]: minDte must be a nonnegative number.`);
+      if (!Array.isArray(spec.legs) || !spec.legs.length) throw new Error(`conditionalLegs[${si}] needs a non-empty legs array.`);
+      const specLegs = spec.legs.map((leg, li) => {
+        if (!leg || !['BUY', 'SELL'].includes(leg.action) || !['CE', 'PE'].includes(leg.type)) throw new Error(`conditionalLegs[${si}].legs[${li}]: every leg needs a valid side (BUY/SELL) and option type (CE/PE).`);
+        const qty = Number(leg.qty);
+        if (!Number.isInteger(qty) || qty <= 0) throw new Error(`conditionalLegs[${si}].legs[${li}]: qty must be a positive whole number.`);
+        return { action: leg.action, type: leg.type, strike: resolveStrikeRef(leg.strike), qty };
+      });
+      return { once: spec.once !== false, minDte, low, high, legs: specLegs, fired: false };
+    });
     let spot = startSpot, prevSpot = startSpot, prevNet = 0, prevGross = 0, peak = 0, maxDrawdown = 0;
     const rows = [];
     for (let i = 0; i < dates.length; i++) {
@@ -369,6 +413,32 @@
         row.closeDay = i;
         rows.push(row);
         break;
+      }
+      // Conditional legs: evaluated AFTER the SL/PT close check for the
+      // day (hard stop first, then leg addition — the harness order),
+      // from day 1 onward (i > 0, the SL/PT convention). On firing, each
+      // added leg is entered at THAT day's mark (quote if one exists for
+      // that iso/expiry/type/strike, else the same BS model price the row
+      // uses), its entry cost is charged immediately, and it joins the
+      // open legs from the NEXT day onward — its P&L on the trigger day
+      // itself is zero (entered at that day's close), so the trigger
+      // day's row is already fixed above and is not recomputed. Added
+      // legs then participate in every later day's legsData, gross/net
+      // P&L and exit costs, and are marked addedOn in the returned terms.
+      if (i > 0 && conditionalSpecs.length) {
+        for (const spec of conditionalSpecs) {
+          if (spec.once && spec.fired) continue;
+          if (!(spot > spec.low && spot < spec.high && dte > spec.minDte)) continue;
+          const added = spec.legs.map((leg) => {
+            const quote = optionQuoteAt(quotes, iso, end, leg.type, leg.strike);
+            const mark = quote ?? price(leg.type, spot, leg.strike, years, dayVol, rate);
+            return { ...leg, entryPrice: mark, entryPriceSource: quote != null ? 'historical' : 'model', addedOn: iso };
+          });
+          entryCost += costToOpen(added);
+          terms.push(...added);
+          spec.fired = true;
+          row.conditionalFired = (row.conditionalFired || []).concat([{ iso, legs: added.map(l => ({ action: l.action, type: l.type, strike: l.strike, qty: l.qty, entryPrice: l.entryPrice })) }]);
+        }
       }
       rows.push(row);
       prevNet = cumNetPnl;
