@@ -137,7 +137,7 @@
         <div style="display:flex; justify-content:space-between; align-items:center; background:#f7f9fb; padding:8px 12px; border-radius:4px; font-size:11.5px; font-weight:600;">
           <div><span style="color:#6a7686;">Sim Time:</span> <span id="opstraSimTime" style="font-weight:700;">Day 0</span></div>
           <div><span style="color:#6a7686;">DTE:</span> <span id="opstraDteDisplay" style="font-weight:700;">--</span></div>
-          <div><span style="color:#6a7686;">Spot:</span> <span id="opstraSpotDisplay" style="font-weight:700;">₹24,000</span> <span id="opstraSpotMove">(0 pts)</span></div>
+          <div><span style="color:#6a7686;">Spot:</span> <span id="opstraSpotDisplay" style="font-weight:700;">--</span> <span id="opstraSpotMove">(0 pts)</span></div>
         </div>
         <div style="font-size:11px; color:#6a7686; margin-top:6px;">Daily steps only — our history is end-of-day NSE closes (470 observed days, 0 interpolated). 1-min / 5-min / 15-min / 30-min replay needs intraday option chains, which are not freely available. Load any strategy in the Builder (any template, including bucket rows) — it is published automatically — then "Sync from Builder" to replay it here.</div>
       </div>
@@ -342,6 +342,19 @@
     state.legs = state.autoOffsets.map(([action, type, off]) => ({ action, type, strike: atm + off, qty: 1, entryPrice: null }));
   }
 
+  // How old a Builder publish is, for the stale-key trap: a key published
+  // days ago (e.g. by an earlier session in a shared profile) looks
+  // identical to a fresh one until you notice the name is wrong. Warn
+  // when it is older than 6 hours; younger publishes get no note.
+  function publishAgeNote(publishedAt) {
+    if (!publishedAt) return '';
+    const ms = Date.now() - new Date(publishedAt).getTime();
+    if (!Number.isFinite(ms) || ms < 0 || ms < 6 * 3600 * 1000) return '';
+    const hours = Math.round(ms / 3600000);
+    const when = hours < 48 ? hours + 'h ago' : Math.round(hours / 24) + 'd ago';
+    return ' Published ' + when + ' — may be stale; load a template in the Builder and Sync to refresh.';
+  }
+
   // Load the Builder's current strategy (the Builder publishes it to
   // localStorage on every template load / leg change) and replay it here.
   // The key used to be written only when the separate window was opened
@@ -378,12 +391,22 @@
       return true;
     }
     try {
-      state.activeTemplateName = parsed.activeTemplateName || 'Custom strategy';
+      const newName = parsed.activeTemplateName || 'Custom strategy';
+      const newLegs = parsed.legs.map((l) => ({ action: l.action, type: l.type, strike: Number(l.strike), qty: Number(l.qty) || 1, entryPrice: (l.entryPrice === null || l.entryPrice === undefined) ? null : Number(l.entryPrice) }));
+      // Is the Builder's publish the strategy already on screen? Without
+      // this check a Sync click re-ran the same run and set the identical
+      // status text, so it looked like the button did nothing at all.
+      const legSig = (legs) => (legs || []).map((l) => [l.action, l.type, Number(l.strike), Number(l.qty) || 1].join(':')).join('|');
+      const alreadyShowing = state.activeTemplateName === newName
+        && Array.isArray(state.syncedLegs) && legSig(state.syncedLegs) === legSig(newLegs);
+      const ageNote = publishAgeNote(parsed.publishedAt);
+      const publishedLabel = parsed.publishedAt ? 'published ' + new Date(parsed.publishedAt).toLocaleTimeString() : 'published at an unknown time';
+      state.activeTemplateName = newName;
       // Keep the published legs + anchor: the replay re-bases the strikes
       // to the simulation start-date spot on every run (see
       // scenarioConfig), so a template built at today's ATM replays as
       // entered at that date's ATM instead of keeping far-away strikes.
-      state.syncedLegs = parsed.legs.map((l) => ({ action: l.action, type: l.type, strike: Number(l.strike), qty: Number(l.qty) || 1, entryPrice: (l.entryPrice === null || l.entryPrice === undefined) ? null : Number(l.entryPrice) }));
+      state.syncedLegs = newLegs;
       state.syncedAnchor = Number.isFinite(Number(parsed.anchor)) ? Number(parsed.anchor) : null;
       state.autoOffsets = null;
       state.legs = state.syncedLegs.map((l) => ({ ...l }));
@@ -402,7 +425,9 @@
       }
       await runDayWiseSimulation();
       const runNote = document.getElementById('scenarioStatus') ? document.getElementById('scenarioStatus').textContent : '';
-      status('Synced "' + state.activeTemplateName + '" — ' + state.legs.length + ' legs from the Builder. ' + runNote);
+      status((alreadyShowing
+        ? 'Already showing "' + state.activeTemplateName + '" — the Builder has not published a different strategy since ' + publishedLabel + '. Re-ran the same run; load a different template in the Builder, then Sync again to change it.'
+        : 'Synced "' + state.activeTemplateName + '" — ' + state.legs.length + ' legs from the Builder.') + ageNote + ' ' + runNote);
       return true;
     } catch (e) {
       status('Sync failed (' + e.message + '). The previous run is unchanged.');
@@ -781,7 +806,7 @@
       const winRate = ((wins / rows.length) * 100).toFixed(1);
       kpiGrid.innerHTML = `
         <div style="background:#f7f9fb; border:1px solid var(--border); border-radius:4px; padding:6px; text-align:center;">
-          <div style="font-size:9.5px; color:#6a7686; font-weight:700;">NET AFTER ALL COSTS</div>
+          <div style="font-size:9.5px; color:#6a7686; font-weight:700;">NET AFTER ALL COSTS · FULL RUN</div>
           <div style="font-size:13px; font-weight:800; color:${finalNet >= 0 ? '#15824c' : '#cf3746'};">${(finalNet >= 0 ? '+₹' : '-₹')}${Math.abs(Math.round(finalNet)).toLocaleString('en-IN')}</div>
         </div>
         <div style="background:#f7f9fb; border:1px solid var(--border); border-radius:4px; padding:6px; text-align:center;">
@@ -796,6 +821,7 @@
           <div style="font-size:9.5px; color:#6a7686; font-weight:700;">DAILY MARKS</div>
           <div style="font-size:13px; font-weight:800; color:#0f8271;">${rows.length} Days</div>
         </div>
+        <div style="grid-column:1 / -1; font-size:10.5px; color:#6a7686;">Full-run totals for the whole ${rows.length}-day window — the stepper above is at Day 0; step through to follow the run day by day. The log below is the full run, not just Day 0.</div>
       `;
     }
 

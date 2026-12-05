@@ -1,0 +1,467 @@
+// Round-trip regression tests for the builder's inline script, executed in a
+// vm context with a fake DOM + localStorage + a stubbed NSE chain fetch.
+//
+// These test the code paths a browser check exercises but node --test never
+// could: the paper-trade save -> reload round trip, and the standalone
+// simulator sync publish (opstra_standalone_state).
+//
+// Run: node --test builder-dom.test.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const P = require('./payoff-math.js');
+const B = require('./backtest-core.js');
+
+// ---------------------------------------------------------------- fake chain
+const SPOT = 25698.9;
+const MAIN_EXPIRY = '08-Dec-2026';
+function fakeChain() {
+  const data = [];
+  for (let k = 24000; k <= 27500; k += 50) {
+    const ce = P.optionModelPrice('CE', SPOT, k, 3 / 365, 0.15, 0.065);
+    const pe = P.optionModelPrice('PE', SPOT, k, 3 / 365, 0.15, 0.065);
+    const r2 = (v) => Math.round(v * 100) / 100;
+    data.push({
+      expiryDate: MAIN_EXPIRY, strikePrice: k,
+      CE: { lastPrice: r2(ce), impliedVolatility: 15, openInterest: 1000, changeinOpenInterest: 0, totalTradedVolume: 100, change: 0, buyPrice1: 0, sellPrice1: 0 },
+      PE: { lastPrice: r2(pe), impliedVolatility: 15, openInterest: 1000, changeinOpenInterest: 0, totalTradedVolume: 100, change: 0, buyPrice1: 0, sellPrice1: 0 },
+    });
+  }
+  return {
+    records: {
+      underlyingValue: SPOT,
+      timestamp: '04-Dec-2026 15:40:14',
+      expiryDates: [MAIN_EXPIRY, '25-Jan-2027'],
+      data,
+    },
+  };
+}
+
+// ---------------------------------------------------------------- fake DOM
+function makeElement(tag, cache) {
+  const listeners = {};
+  const style = { setProperty() {}, removeProperty() {} };
+  const el = {
+    tagName: String(tag || 'div').toUpperCase(),
+    children: [],
+    style,
+    dataset: {},
+    classList: { add() {}, remove() {}, toggle() { return false; }, contains() { return false; } },
+    value: '',
+    textContent: '',
+    innerHTML: '',
+    hidden: false,
+    disabled: false,
+    checked: false,
+    open: false,
+    selectedIndex: 0,
+    files: [],
+    options: [],
+    _listeners: listeners,
+    addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+    removeEventListener() {},
+    appendChild(c) { this.children.push(c); return c; },
+    append(c) { this.children.push(c); return c; },
+    remove() {},
+    insertBefore(c) { this.children.push(c); return c; },
+    replaceChild(n) { return n; },
+    click() { (listeners.click || []).forEach((f) => f.call(this, { target: this, preventDefault() {} })); },
+    focus() {}, blur() {}, scrollIntoView() {},
+    setAttribute() {}, getAttribute() { return null; }, removeAttribute() {}, hasAttribute() { return false; },
+    querySelector(sel) { return cache(sel); },
+    querySelectorAll() { return []; },
+    getElementsByClassName() { return []; },
+    getElementsByTagName() { return []; },
+    closest() { return null; },
+    matches() { return false; },
+    contains() { return false; },
+    getBoundingClientRect() { return { top: 0, left: 0, width: 100, height: 100, right: 100, bottom: 100 }; },
+    getContext() {
+      return new Proxy({}, { get: (t, p) => (p === 'canvas' ? el : (() => ({}))) });
+    },
+    add(opt) { this.options.push(opt); },
+    removeOption() {},
+  };
+  return el;
+}
+
+function makeStorage(map) {
+  return {
+    getItem(k) { return map.has(k) ? map.get(k) : null; },
+    setItem(k, v) { map.set(k, String(v)); },
+    removeItem(k) { map.delete(k); },
+    clear() { map.clear(); },
+    get length() { return map.size; },
+    key(i) { return [...map.keys()][i] || null; },
+  };
+}
+
+// Build one fresh page context sharing the given storage Map (a reload
+// reuses the same Map; a fresh profile uses a new Map).
+function makeContext(storageMap) {
+  const elements = new Map();
+  const byId = (id) => {
+    if (!elements.has(id)) {
+      const el = makeElement('div', query);
+      if (id === 'lotSize') el.value = '65';
+      elements.set(id, el);
+    }
+    return elements.get(id);
+  };
+  const query = (sel) => {
+    if (typeof sel === 'string' && sel.startsWith('#')) return byId(sel.slice(1));
+    if (typeof sel === 'string' && !elements.has(sel)) elements.set(sel, makeElement('div', query));
+    return elements.get(sel) || makeElement('div', query);
+  };
+  const documentStub = {
+    getElementById: (id) => byId(id),
+    querySelector: query,
+    querySelectorAll: () => [],
+    getElementsByClassName: () => [],
+    getElementsByTagName: () => [],
+    createElement: (tag) => makeElement(tag, query),
+    createElementNS: (ns, tag) => makeElement(tag, query),
+    createTextNode: (t) => ({ textContent: t }),
+    addEventListener() {},
+    removeEventListener() {},
+    hidden: false,
+    title: '',
+    readyState: 'complete',
+    cookie: '',
+    body: null,
+    head: null,
+    documentElement: null,
+  };
+  documentStub.body = makeElement('body', query);
+  documentStub.head = makeElement('head', query);
+  documentStub.documentElement = makeElement('html', query);
+
+  const ctx = {
+    console,
+    Math,
+    JSON,
+    Date,
+    Promise,
+    setImmediate,
+    clearImmediate,
+    // setTimeout/setInterval are stubbed to no-ops: the page's 60s refresh
+    // timer and toast timers must not keep the test process alive, and the
+    // fetch abort timer must never fire (the stubbed fetch resolves fast).
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    setInterval: () => 0,
+    clearInterval: () => {},
+    AbortController,
+    URL,
+    Blob,
+    performance,
+    structuredClone,
+    queueMicrotask,
+    atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    alert: () => {},
+    confirm: () => true,
+    prompt: () => null,
+    navigator: { userAgent: 'node-test', onLine: true, language: 'en-US' },
+    screen: { width: 1920, height: 1080 },
+    innerWidth: 1920,
+    innerHeight: 1000,
+    devicePixelRatio: 1,
+    history: { pushState() {}, replaceState() {}, back() {} },
+    matchMedia: () => ({ matches: false, media: '', addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }),
+    IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
+    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    MutationObserver: class { observe() {} unobserve() {} disconnect() {} },
+    getComputedStyle: () => new Proxy({}, { get: () => '' }),
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: () => {},
+    Chart: class { constructor() {} destroy() {} update() {} },
+    Option: class { constructor(text, value) { this.text = text; this.value = value; } },
+    FileReader: class { readAsText() {} },
+    PayoffMath: P,
+    BacktestCore: B,
+    localStorage: makeStorage(storageMap),
+    sessionStorage: makeStorage(new Map()),
+    location: {
+      protocol: 'https:', host: 'nifty-strategy-builder.onrender.com',
+      hostname: 'nifty-strategy-builder.onrender.com',
+      href: 'https://nifty-strategy-builder.onrender.com/',
+      origin: 'https://nifty-strategy-builder.onrender.com',
+      pathname: '/', search: '', hash: '',
+    },
+    document: documentStub,
+    fetch: async (url) => {
+      if (String(url).includes('/api/option-chain')) {
+        return { ok: true, status: 200, json: async () => fakeChain() };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  return { ctx, elements };
+}
+
+// Extract the builder's main inline script (the big IIFE) and expose its
+// internals for testing via window.__TEST__ (injected inside the IIFE, so
+// it can capture the lexical locals). The shipped file is untouched.
+function builderSource() {
+  const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const marker = '<script src="backtest-core.js"></script>';
+  const start = html.indexOf('<script>', html.indexOf(marker));
+  const end = html.indexOf('</script>', start);
+  assert.ok(start > 0 && end > start, 'main script block not found');
+  let src = html.slice(start + '<script>'.length, end);
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates };\n';
+  const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
+  assert.ok(replaced !== src, 'IIFE close not found for hook injection');
+  return replaced;
+}
+
+let cachedSource = null;
+function runBuilder(ctx) {
+  if (!cachedSource) cachedSource = builderSource();
+  vm.runInContext(cachedSource, ctx, { filename: 'Nifty_Strategy_Builder.html' });
+}
+
+const flush = async (n = 8) => {
+  for (let i = 0; i < n; i++) {
+    await Promise.resolve();
+    await new Promise((r) => setImmediate(r));
+  }
+};
+
+function el(ctxObj, sel) {
+  return ctxObj.elements.get(sel.startsWith('#') ? sel.slice(1) : sel);
+}
+function click(ctxObj, sel) {
+  const element = el(ctxObj, sel);
+  assert.ok(element, `element ${sel} exists`);
+  const handlers = element._listeners.click || [];
+  assert.ok(handlers.length > 0, `click handler wired on ${sel}`);
+  handlers.forEach((f) => f.call(element, { target: element, preventDefault() {} }));
+}
+
+const STALE_RATIO_PUBLISH = {
+  activeTemplateName: 'Long Range 1:4 Call Ratio Spread',
+  legs: [
+    { action: 'BUY', type: 'CE', strike: 21100, qty: 1, entryPrice: null },
+    { action: 'SELL', type: 'CE', strike: 21600, qty: 4, entryPrice: null },
+  ],
+  anchor: 23203.2, spot: 23203.2, lotSize: 65, expiry: '18-Feb-2025',
+  publishedAt: '2026-12-01T00:00:00.000Z', startDate: '2025-01-19', endDate: '2025-02-18', iv: 13.9,
+};
+
+const CONDOR = 'Long Range Wide Iron Condor ±1000/±1500';
+
+// A condor paper trade exactly as saved in the 10:29 cloud check: loaded at
+// the nearest expiry (08-Dec-2026, 3 DTE) because no expiry was selected
+// first; legs stamped with the trade's expiry at save time.
+function seededCondorTrade() {
+  return {
+    id: 'trade-1764928191000',
+    name: CONDOR,
+    expiry: MAIN_EXPIRY,
+    entryDate: '2026-12-05',
+    entrySpot: SPOT,
+    targetDte: 5,
+    status: 'open',
+    positions: [
+      { action: 'SELL', type: 'PE', strike: 24700, qty: 1, entryPrice: 145.8, expiry: MAIN_EXPIRY },
+      { action: 'BUY', type: 'PE', strike: 24200, qty: 1, entryPrice: 84, expiry: MAIN_EXPIRY },
+      { action: 'SELL', type: 'CE', strike: 26700, qty: 1, entryPrice: 251.85, expiry: MAIN_EXPIRY },
+      { action: 'BUY', type: 'CE', strike: 27200, qty: 1, entryPrice: 131.05, expiry: MAIN_EXPIRY },
+    ],
+    events: [{ at: 1764928191000, text: 'Saved paper trade: ' + CONDOR + ' (hold to 5 DTE)' }],
+  };
+}
+
+test('paper trade save -> reload round-trip: the trade survives and the deck renders it', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  assert.ok(T.getSpot() > 0, 'chain landed, spot live');
+
+  T.loadTemplate(CONDOR);
+  await flush();
+  assert.equal(T.state.activeTemplateName, CONDOR);
+  assert.equal(T.state.legs.length, 4, 'condor loads 4 legs');
+  assert.ok(T.state.legs.every((l) => Number.isFinite(Number(l.entryPrice)) && Number(l.entryPrice) >= 0),
+    'legs priced: ' + JSON.stringify(T.state.legs));
+
+  click(page, '#savePaperTradeBtn');
+  const saved = JSON.parse(storage.get('nifty-paper-trades-v1'));
+  assert.equal(saved.length, 1, 'one trade persisted');
+  assert.equal(saved[0].name, CONDOR);
+  assert.equal(saved[0].expiry, MAIN_EXPIRY);
+
+  // RELOAD: fresh page context, same storage.
+  const page2 = makeContext(storage);
+  runBuilder(page2.ctx);
+  await flush();
+  const T2 = page2.ctx.__TEST__;
+  assert.equal(T2.state.paperTrades.length, 1, 'trade survives reload');
+  assert.equal(T2.state.paperTrades[0].id, saved[0].id);
+  assert.equal(T2.state.paperTrades[0].status, 'open');
+  const listHtml = el(page2, '#paperTradesListBody').innerHTML;
+  assert.ok(listHtml.includes('Wide Iron Condor'), 'deck list shows the trade: ' + listHtml.slice(0, 200));
+  const statusText = el(page2, '#paperStatus').textContent;
+  assert.ok(!statusText.includes('No active paper trade'), 'deck has an active trade: ' + statusText);
+  // The key itself must still hold the trade after the reload render.
+  assert.equal(JSON.parse(storage.get('nifty-paper-trades-v1')).length, 1, 'key not wiped by reload');
+});
+
+test('sync publishes the CURRENT builder legs, never a stale key', async () => {
+  const storage = new Map();
+  storage.set('opstra_standalone_state', JSON.stringify(STALE_RATIO_PUBLISH));
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  assert.ok(T.getSpot() > 0, 'chain landed');
+
+  T.loadTemplate(CONDOR);
+  await flush();
+  let pub = JSON.parse(storage.get('opstra_standalone_state'));
+  assert.equal(pub.activeTemplateName, CONDOR, 'publish follows the condor load');
+  assert.equal(pub.legs.length, 4, 'publish carries the 4 condor legs');
+  assert.deepEqual(pub.legs.map((l) => [l.action, l.type, l.strike]), [
+    ['SELL', 'PE', 24700], ['BUY', 'PE', 24200], ['SELL', 'CE', 26700], ['BUY', 'CE', 27200],
+  ]);
+
+  // A second template load re-publishes again (no stale retention): load
+  // the ratio spread itself — the key must now carry CURRENT legs and no
+  // stale 2025 dates, not the old dated publish.
+  T.loadTemplate('Long Range 1:4 Call Ratio Spread');
+  await flush();
+  pub = JSON.parse(storage.get('opstra_standalone_state'));
+  assert.equal(pub.activeTemplateName, 'Long Range 1:4 Call Ratio Spread', 'publish follows the second load');
+  assert.equal(pub.legs.length, 2, 'publish carries the 2 ratio legs');
+  assert.equal(pub.startDate, undefined, 'plain publish carries no stale start date');
+});
+
+test('reload with a saved trade: renderAll completes (deck, dashboard strip and publish all run)', async () => {
+  const storage = new Map();
+  storage.set('nifty-paper-trades-v1', JSON.stringify([seededCondorTrade()]));
+  storage.set('opstra_standalone_state', JSON.stringify(STALE_RATIO_PUBLISH));
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  assert.equal(T.state.paperTrades.length, 1, 'saved trade loaded');
+  assert.equal(T.state.chainSource, 'nse', 'chain loaded (not failed/simulated)');
+
+  // renderAll must not have died mid-way: the deck list renders the trade,
+  // and the sync publish is overwritten with the CURRENT builder legs.
+  const listHtml = el(page, '#paperTradesListBody').innerHTML;
+  assert.ok(listHtml.includes('Wide Iron Condor'), 'deck list renders the saved trade');
+  const statusText = el(page, '#paperStatus').textContent;
+  assert.ok(!statusText.includes('No active paper trade'), 'deck has an active trade: ' + statusText);
+  // P&L is priced at the trade's own expiry (08-Dec = main here), never NaN.
+  const figs = T.paperTradeLiveFigures(T.state.paperTrades[0]);
+  assert.ok(Number.isFinite(figs.pnl), 'P&L is finite: ' + figs.pnl);
+});
+
+test('dashboard strip tiles populate from the chain (not "--") once renderAll completes', async () => {
+  // (c) 5 Dec 2026: every tile stayed "--" because renderBots threw and
+  // renderAll died before renderDashboardStrip. VIX is excluded: the harness
+  // stubs the Yahoo proxy as 404, so no VIX can land here (in the browser it
+  // fills from /api/quote). FUTURES is excluded by design ("—", no live feed).
+  // dashRange is excluded: it is time-dependent (3 DTE at write time).
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  assert.ok(T.getSpot() > 0, 'chain landed');
+  for (const id of ['dashSpot', 'dashAtmIv', 'dashPcr', 'dashMaxPain', 'dashLot', 'dashDte']) {
+    const txt = el(page, '#' + id).textContent;
+    assert.ok(txt && txt !== '--', `${id} populated, got ${JSON.stringify(txt)}`);
+  }
+  assert.equal(el(page, '#dashSpot').textContent, '25,698.90');
+  assert.equal(el(page, '#dashAtmIv').textContent, '15.0%');
+  assert.equal(el(page, '#dashPcr').textContent, '1.00');
+});
+
+test('margin shows the engine estimate for an unbounded structure (not "--")', async () => {
+  // (d) 5 Dec 2026: Margin was "--" for every loaded strategy because
+  // renderMetrics only used |maxLoss|, which is null when unbounded.
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate('Long Range 1:4 Call Ratio Spread');
+  await flush();
+  const margin = el(page, '#mMargin').textContent;
+  assert.ok(/^₹[\d,]+$/.test(margin), `margin is a rupee figure, got ${JSON.stringify(margin)}`);
+  assert.equal(el(page, '#mMaxLoss').textContent, 'Unlimited');
+});
+
+test('bots render and Run All Bots completes on a cached snapshot (no VIX)', async () => {
+  // (h) 5 Dec 2026: the Command Center was blank and the OI/PCR/Max Pain
+  // panels stayed "Loading..." (renderBots threw), and Run All Bots died on
+  // vix.toFixed(2) because getLiveVix() is null on a cached snapshot.
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  assert.ok(T.getSpot() > 0, 'chain landed');
+  assert.ok(el(page, '#botGrid').innerHTML.length > 0, 'command center renders bot cards');
+  assert.ok(el(page, '#putOIAnalysis').innerHTML.length > 0, 'put OI analysis written');
+  assert.ok(el(page, '#pcrAnalysis').innerHTML.length > 0, 'PCR analysis written');
+
+  click(page, '#runAIBotsBtn');
+  assert.equal(el(page, '#pcrSignal').textContent, 'NEUTRAL');
+  assert.equal(el(page, '#vixCurrent').value, '--');
+  assert.ok(el(page, '#botStatus').textContent.startsWith('✅ Analysis complete. Regime:'), 'run reports completion: ' + el(page, '#botStatus').textContent);
+  assert.ok(el(page, '#aiBotGrid').innerHTML.length > 0, 'AI bot grid renders');
+});
+
+test('what-if Reset clears the stale Estimated Outcome', async () => {
+  // (g) 5 Dec 2026: Reset restored the sliders but left "-₹52,730 @ Spot
+  // 26,341" displayed, because only Simulate P&L writes #scenarioResult.
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.state.whatIf = { spotPct: 2.5, ivPct: 5, days: 3 };
+  // NB: getElementById, not el() — the page never touches #scenarioResult
+  // except in the Simulate P&L handler, so el()'s map has no entry for it.
+  const resultEl = page.ctx.document.getElementById('scenarioResult');
+  resultEl.textContent = 'STALE -₹52,730 @ Spot 26,341';
+  click(page, '#wiReset');
+  assert.equal(resultEl.textContent, '--');
+  // Field-by-field: deepStrictEqual rejects cross-realm objects (the reset
+  // handler builds a fresh whatIf inside the vm context).
+  assert.equal(T.state.whatIf.spotPct, 0);
+  assert.equal(T.state.whatIf.ivPct, 0);
+  assert.equal(T.state.whatIf.days, 0);
+});
+
+test('risk dashboard: capital at risk has no "+" sign and is labelled a live mark', async () => {
+  // (i) 5 Dec 2026: Capital at risk showed "+1,17,621", and the Net P&L
+  // drifted a few rupees at Day 0 with no explanation (it is a live model
+  // mark of the builder legs, not the stepper's Day-0 P&L).
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate('Long Range 1:4 Call Ratio Spread');
+  await flush();
+  const html = el(page, '#riskPanel').innerHTML;
+  assert.ok(html.includes('Live model mark'), 'panel labels the live mark: ' + html.slice(0, 300));
+  const m = html.match(/Capital at risk<\/div>\s*<div class="v"[^>]*>([^<]+)</);
+  assert.ok(m, 'capital-at-risk value present: ' + html.slice(0, 500));
+  assert.ok(!m[1].startsWith('+'), `capital at risk has no "+" sign, got ${JSON.stringify(m[1])}`);
+});

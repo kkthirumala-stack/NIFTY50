@@ -1813,7 +1813,7 @@
                   <div style="display:flex; justify-content:space-between; align-items:center; background:#f7f9fb; padding:6px 10px; border-radius:4px; font-size:11px; color:#1d2733; font-weight:600;">
                     <div><span style="color:#6a7686;">Time:</span> <span id="opstraSimTime" style="font-weight:700;">Day 0</span></div>
                     <div><span style="color:#6a7686;">DTE:</span> <span id="opstraDteDisplay" style="font-weight:700;">--</span></div>
-                    <div><span style="color:#6a7686;">Spot:</span> <span id="opstraSpotDisplay" style="font-weight:700;">₹24,000</span> <span id="opstraSpotMove" style="font-size:10.5px;">(0 pts)</span></div>
+                    <div><span style="color:#6a7686;">Spot:</span> <span id="opstraSpotDisplay" style="font-weight:700;">--</span> <span id="opstraSpotMove" style="font-size:10.5px;">(0 pts)</span></div>
                   </div>
                 </div>
 
@@ -2206,7 +2206,7 @@
               <div class="cell"><span class="k">Spot Price</span><span class="v" id="simSpot">--</span></div>
               <div class="cell"><span class="k">Futures Price</span><span class="v" id="simFutures">--</span></div>
               <div class="cell"><span class="k">Lot Size</span><span class="v" id="simLotSize">65</span></div>
-              <div class="cell"><span class="k">ATM IV</span><span class="v" id="simIv">--</span></div>
+              <div class="cell"><span class="k">ATM IV (CE)</span><span class="v" id="simIv">--</span></div>
               <div class="cell action"><button class="sim-btn outline" id="simViewIvBtn" type="button">📈 View IV Chart</button></div>
             </div>
 
@@ -2338,6 +2338,7 @@
               </label>
               <button class="btn primary" id="btImportHistoricalBtn" type="button" style="flex:0 0 auto; margin-left:8px;">Import Historical</button>
               <button class="btn primary" id="runDayWiseInSim" type="button" style="flex:0 0 auto; margin-left:8px;" onclick="runDayWiseInSim()">Run Day-by-Day</button>
+              <div id="dayWiseDataHint" class="muted" style="flex:1 1 100%; font-size:11px;">Historical data runs to the last observed close — a run anchored to a later expiry cannot start; pick an earlier expiry.</div>
               <span id="btHistoricalStatus" role="status" style="font-size:11px; color:var(--muted); margin-left:auto;">Modelled marks. Import Date, Spot and IV for observed underlyings; add Expiry, Strike, Option Type and Close for exact historical option prices.</span>
               <button class="btn" id="btClearHistoricalBtn" type="button" hidden>Remove data</button>
             </div>
@@ -4040,6 +4041,9 @@
         const slAmt = grossPremium * slPct / 100;
         const ptAmt = grossPremium * ptPct / 100;
         const fmt = (n) => (n >= 0 ? '+' : '') + Math.round(n).toLocaleString('en-IN');
+        // Capital at risk is a magnitude, not a P&L — it never takes a '+'.
+        // (5 Dec 2026: the panel showed "+1,17,621" for capital at risk.)
+        const fmtMag = (n) => Math.round(n).toLocaleString('en-IN');
         const color = pnl >= 0 ? '#15824c' : '#cf3746';
         panel.innerHTML = `
           <div class="risk-panel-head">
@@ -4049,7 +4053,8 @@
             <div class="k">Net P&L</div>
             <div class="v" style="color:${color}">${fmt(pnl)}</div>
             <div class="k" style="margin-top:8px;">Capital at risk</div>
-            <div class="v" style="color:var(--muted)">${fmt(grossPremium)}</div>
+            <div class="v" style="color:var(--muted)">${fmtMag(grossPremium)}</div>
+            <div style="font-size:10px; color:var(--muted); margin-top:6px;">Live model mark of the current builder legs at today's spot/IV — not the simulator's Day-0 P&L (see the stepper). It re-marks as time decays, so a few rupees of drift between refreshes is the live mark moving, not a trade.</div>
           </div>
           <div class="risk-rows">
             <div class="risk-row"><span class="k">Delta</span><span class="v">${netDelta.toFixed(2)}</span></div>
@@ -6089,11 +6094,14 @@
           years: Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry()) - wi.days / 365.25)
         } : null);
         const premium = totalPremium();
+        // Whether every leg has a usable entry price: only then is a null
+        // maxLoss "unbounded" (rather than "incomplete legs").
+        const legsComplete = state.legs.length > 0 && state.legs.every(hasEntryPrice);
 
         $('#mMaxProfit').textContent = stats.maxProfit === Infinity ? 'Unlimited' : (stats.maxProfit !== null ? formatMoney(stats.maxProfit) : '--');
         $('#mMaxProfit').className = `v ${stats.maxProfit > 0 ? 'positive' : ''}`;
 
-        $('#mMaxLoss').textContent = stats.maxLoss === -Infinity ? 'Unlimited' : (stats.maxLoss !== null ? formatMoney(stats.maxLoss) : '--');
+        $('#mMaxLoss').textContent = stats.maxLoss === -Infinity ? 'Unlimited' : (stats.maxLoss !== null ? formatMoney(stats.maxLoss) : (legsComplete ? 'Unlimited' : '--'));
         $('#mMaxLoss').className = `v ${stats.maxLoss < 0 ? 'negative' : ''}`;
 
         if (stats.maxProfit !== null && stats.maxLoss !== null && stats.maxProfit > 0 && stats.maxLoss < 0) {
@@ -6108,10 +6116,16 @@
 
         // Margin Required: for defined-risk structures, max loss already includes
         // the lot-size multiplier (payoffAt multiplies by lotSize), so it is itself
-        // the capital at risk. Do NOT multiply by lot size again.
+        // the capital at risk. Do NOT multiply by lot size again. For UNBOUNDED
+        // structures maxLoss is null — the margin is then the engine's SPAN-style
+        // estimateMargin (the same figure the Detailed report's Investment column
+        // uses), not '--'. (5 Dec 2026: every loaded strategy showed Margin '--'
+        // because the null branch had no fallback.)
         const marginEst = (stats.maxLoss !== null && Number.isFinite(stats.maxLoss))
           ? Math.abs(stats.maxLoss)
-          : null;
+          : (legsComplete && window.PayoffMath && typeof window.PayoffMath.estimateMargin === 'function'
+            ? window.PayoffMath.estimateMargin(state.legs, getSpot(), number($('#lotSize').value)).totalMargin
+            : null);
         $('#mMargin').textContent = marginEst !== null ? formatMoney(marginEst) : '--';
         $('#mMargin').className = 'v';
 
@@ -7067,6 +7081,16 @@
         const stats = active ? getPayoffStatsForPositions(active.positions, active.expiry) : getPayoffStats();
         const lotSize = number($('#lotSize').value);
 
+        // The legs the Delta/Theta bots below monitor: the monitored paper
+        // trade's positions when one is active, else the builder's current
+        // legs. (Regression 5 Dec 2026: the cee49be renderBots rewrite
+        // dropped this line while the two bot IIFEs below still read
+        // currentLegs, so renderBots threw ReferenceError on every call
+        // and renderAll died before renderPaperTrade, renderDashboardStrip
+        // and publishBuilderStrategy — the deck looked empty after reload,
+        // the tiles stayed '--', and the sync key went stale.)
+        const currentLegs = active ? active.positions : state.legs;
+
         // Live P&L and entry value — paperTradeLiveFigures, priced at the
         // trade's own expiry. (This used to re-price with quoteFor() at
         // the builder's current main expiry: a third, independent P&L
@@ -7585,7 +7609,7 @@
           <div class="stat teal"><span class="k">${simulated ? 'Model spot' : 'NIFTY Spot'}</span><span class="v">${format(spot, 2)}</span></div>
           <div class="stat"><span class="k">ATM Strike</span><span class="v">${atm}</span></div>
           <div class="stat"><span class="k">PCR (OI)</span><span class="v">${pcr}</span></div>
-          <div class="stat violet"><span class="k">ATM IV</span><span class="v">${atmIv}%</span></div>
+          <div class="stat violet"><span class="k">ATM IV (CE)</span><span class="v">${atmIv}%</span></div>
           <div class="stat amber"><span class="k">Time to expiry (now)</span><span class="v">${dte}</span></div>
           <div class="stat"><span class="k">Lot Size</span><span class="v">${$('#lotSize').value || 65}</span></div>
         `;
@@ -8418,28 +8442,38 @@
       }
 
       function renderAll() {
-        renderLegs();
-        renderMetrics();
-        drawCombinedChart($('#payoffChart'));
-        renderOptionChain();
-        renderPayoffTable();
-        renderGreeks();
-        renderPnlTab();
-        renderFuturesChart();
-        renderRules();
-        renderRiskPanel();
-        renderBots();
-        renderPaperTrade();
-        updateOIAnalytics();
-        renderAIBots();
-        updateExportButtons();
-        // Refresh the dashboard strip LAST: it reads values (ATM IV, VIX, PCR,
-        // IV percentile) written by the renders above. Reading first left it
-        // showing '--' until some later re-render happened to run.
-        renderDashboardStrip();
-        // Publish the current strategy for the standalone simulator (its
-        // "Sync from Builder" reads this key). Cheap no-op when unchanged.
-        publishBuilderStrategy();
+        // A single failing panel must never again take down the deck, the
+        // dashboard strip and the simulator publish (5 Dec 2026: a
+        // ReferenceError in renderBots aborted every renderAll before
+        // renderPaperTrade / renderDashboardStrip / publishBuilderStrategy
+        // ran). The strip + publish run in `finally`, so they happen even
+        // when a panel render throws; the throw still propagates, so the
+        // failure stays visible in the console.
+        try {
+          renderLegs();
+          renderMetrics();
+          drawCombinedChart($('#payoffChart'));
+          renderOptionChain();
+          renderPayoffTable();
+          renderGreeks();
+          renderPnlTab();
+          renderFuturesChart();
+          renderRules();
+          renderRiskPanel();
+          try { renderBots(); } catch (e) { console.warn('renderBots failed:', e); }
+          renderPaperTrade();
+          updateOIAnalytics();
+          renderAIBots();
+          updateExportButtons();
+        } finally {
+          // Refresh the dashboard strip LAST: it reads values (ATM IV, VIX, PCR,
+          // IV percentile) written by the renders above. Reading first left it
+          // showing '--' until some later re-render happened to run.
+          try { renderDashboardStrip(); } catch (e) { console.warn('renderDashboardStrip failed:', e); }
+          // Publish the current strategy for the standalone simulator (its
+          // "Sync from Builder" reads this key). Cheap no-op when unchanged.
+          publishBuilderStrategy();
+        }
       }
 
       // Publish the builder's CURRENT legs for the standalone simulator
@@ -9174,7 +9208,7 @@
         set('#wiIvVal', `${w.ivPct > 0 ? '+' : ''}${w.ivPct}%`);
         set('#wiDaysVal', `${w.days}d`);
         set('#wiSpotHint', w.spotPct !== 0 && spot > 0 ? `Spot ${format(Math.round(spot * (1 + w.spotPct / 100)))} (live ${format(spot)})` : 'Spot at live price');
-        set('#wiIvHint', w.ivPct !== 0 ? `IV ${(atmIvPct * (1 + w.ivPct / 100)).toFixed(1)}% (live ${atmIvPct.toFixed(1)}%)` : 'IV at live level');
+        set('#wiIvHint', w.ivPct !== 0 ? `IV ${(atmIvPct * (1 + w.ivPct / 100)).toFixed(1)}% (live ${atmIvPct.toFixed(1)}% CE+PE avg)` : 'IV at live level (CE+PE avg)');
         const d = new Date(Date.now() + w.days * 86400000);
         set('#wiDaysHint', w.days !== 0 ? `Valued ${d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}` : 'Valued today');
         const dp = $('#wiDate');
@@ -9221,6 +9255,11 @@
         state.whatIf = { spotPct: 0, ivPct: 0, days: 0 };
         wiSyncInputs();
         wiApply();
+        // The "Estimated Outcome" is written only by Simulate P&L, not by
+        // wiApply — without this the pre-reset outcome stays on screen
+        // (5 Dec 2026: "-₹52,730 @ Spot 26,341" survived a reset).
+        const sr = $('#scenarioResult');
+        if (sr) sr.textContent = '--';
       });
       ['#scenarioSpot', '#scenarioIvShift', '#scenarioDte'].forEach((sel) => {
         $(sel).addEventListener('input', wiFromInputs);
@@ -11273,9 +11312,12 @@ function finishBacktest() {
         if (strat.type === 'maxpain') exitReason = 'Max Pain Pin Exit';
         if (strat.type === 'pcr') exitReason = 'PCR Contrarian Exit';
         if (strat.type === 'vix') exitReason = 'VIX Regime IC Exit';
-        if (strat.type === 'longrange') exitReason = 'Long Range 45→21 DTE Exit';
-        if (strat.type === 'triplenested') exitReason = 'Triple-Nested IC 30→7 DTE Exit';
-        if (strat.type === 'optimizedsymmetric') exitReason = 'Optimized Symmetric 45→5 DTE Exit';
+        // The label must name the exit this trade actually ran (the entryDte /
+        // exitDte parameters), not a hardcoded cycle: the Long Range 1:4 row
+        // runs 45→0 (hold to expiry), so the old "45→21" label was stale.
+        if (strat.type === 'longrange') exitReason = exitDte > 0 ? `Long Range ${entryDte}→${exitDte} DTE Exit` : `Long Range ${entryDte}→0 DTE (hold to expiry)`;
+        if (strat.type === 'triplenested') exitReason = exitDte > 0 ? `Triple-Nested IC ${entryDte}→${exitDte} DTE Exit` : `Triple-Nested IC ${entryDte}→0 DTE (hold to expiry)`;
+        if (strat.type === 'optimizedsymmetric') exitReason = exitDte > 0 ? `Optimized Symmetric ${entryDte}→${exitDte} DTE Exit` : `Optimized Symmetric ${entryDte}→0 DTE (hold to expiry)`;
 
         const legDetails = legs.map((leg, i) => 
           `${leg.action} ${leg.type} ${leg.strike} x${leg.qty} @₹${entryPremiums[i]}→₹${finalExitPremiums[i]}`
@@ -11855,7 +11897,11 @@ function finishBacktest() {
       document.querySelectorAll('.sim-tab').forEach(b => {
         b.addEventListener('click', () => {
           const pane = b.getAttribute('data-pane');
-          if (pane === 'pane-daywise') { openDayWiseBacktest(); return; }
+          // Every tab selects itself and shows its pane — including Day-by-Day.
+          // (5 Dec 2026: the Day-by-Day tab short-circuited to
+          // openDayWiseBacktest() and returned without showSimPane, so it never
+          // became selected and no content changed. The pane itself already
+          // carries the "Open Day-by-Day Backtest" button for the dedicated tab.)
           showSimPane(pane);
         });
       });
@@ -11911,6 +11957,16 @@ function finishBacktest() {
             document.getElementById('simFutures').textContent = futVal.toLocaleString('en-IN', { maximumFractionDigits: 2 });
             document.getElementById('simSpot').textContent = (futVal / 1.002).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
           }
+        }
+        // ATM IV (CE-first, same source as the snapshot strip) — this cell was
+        // never written by any code and stayed '--' (5 Dec 2026).
+        const simIvEl = document.getElementById('simIv');
+        if (simIvEl) {
+          const oiRows = getOiRows();
+          const atmStrike = getAtm();
+          const atmRow = oiRows.find((r) => r.strike === atmStrike);
+          const atmIv = atmRow ? (atmRow.callIv || atmRow.putIv || 0) : 0;
+          simIvEl.textContent = atmIv > 0 ? atmIv.toFixed(1) + '%' : '--';
         }
         const ts = document.getElementById('simTimestamp');
         const s = $('#btStartDate'), e = $('#btEndDate');
@@ -12548,6 +12604,7 @@ function finishBacktest() {
             };
           
           case 'vixMeanRev': // VIX Mean Reversion
+            if (vix === null) return { reason: 'VIX unavailable — cannot judge an IV spike. Wait for the live VIX.', legs: [] };
             if (vix < 22) return { reason: `VIX ${vix.toFixed(1)} < 22, not elevated enough. Wait for IV spike.`, legs: [] };
             return {
               reason: `IV spike (VIX ${vix.toFixed(1)}). Sell ATM straddle for vol crush, buy wings.`,
@@ -12775,7 +12832,7 @@ function finishBacktest() {
           
           case 'regimeBot': // Regime Classifier
             const activeBots = aiBots.filter(b => b.regime.includes(regime) || b.regime.includes('ALL')).map(b => b.name).join(', ');
-            return { reason: `Regime: ${regime} (VIX ${vix.toFixed(1)}, PCR ${pcr.toFixed(2)}). Active bots: ${activeBots}.`, legs: [] };
+            return { reason: `Regime: ${regime} (VIX ${vix === null ? 'n/a' : vix.toFixed(1)}, PCR ${pcr.toFixed(2)}). Active bots: ${activeBots}.`, legs: [] };
           
           default:
             return null;
@@ -12915,7 +12972,12 @@ function finishBacktest() {
 
         // Update UI
         $('#regimeSelect').value = regime;
-        $('#vixCurrent').value = vix.toFixed(2);
+        // VIX is null on a cached snapshot when the Yahoo proxy has not
+        // answered yet (the NSE payload carries no India VIX) — vix.toFixed
+        // threw here and killed the whole run: the OI/PCR/Max Pain panels
+        // stayed "Loading..." and the consensus stayed at 0 signals.
+        // (5 Dec 2026, live demo.) Show '--' and analyse on PCR/OI instead.
+        $('#vixCurrent').value = vix === null ? '--' : vix.toFixed(2);
         $('#pcrCurrent').value = pcr.toFixed(2);
         $('#maxPainCurrent').value = maxPain || '--';
         $('#maxPainDist').value = maxPain ? (distToMaxPain >= 0 ? '+' : '') + distToMaxPain : '--';
@@ -13030,7 +13092,10 @@ function finishBacktest() {
           </tr>
         `).join('');
 
-        statusEl.textContent = `✅ Analysis complete. Regime: ${regime} | VIX: ${vix.toFixed(1)} | PCR: ${pcr.toFixed(2)} | Max Pain: ${maxPain || 'N/A'} | ${aiBots.filter(b => b.active).length}/${aiBots.length} bots active`;
+        // VIX is null on a cached snapshot (no India VIX in the NSE payload,
+        // Yahoo proxy not yet answered) — the unguarded toFixed threw here and
+        // the click died after the analysis was done (5 Dec 2026).
+        statusEl.textContent = `✅ Analysis complete. Regime: ${regime} | VIX: ${vix === null ? 'N/A' : vix.toFixed(1)} | PCR: ${pcr.toFixed(2)} | Max Pain: ${maxPain || 'N/A'} | ${aiBots.filter(b => b.active).length}/${aiBots.length} bots active`;
         statusEl.className = 'status-line';
 
         $('#autoTradeBtn').disabled = false;
@@ -13056,6 +13121,12 @@ function finishBacktest() {
         $('#applyConsensusBtn')?.addEventListener('click', () => {
           applyConsensusToBuilder();
         });
+        // Refresh the performance + consensus displays on every run: the
+        // button is bound to this function, and nothing else calls them.
+        // (5 Dec 2026: TOTAL BOT SIGNALS stayed 0 forever because the only
+        // caller was a dead window.runAIBots wrapper — see below.)
+        updateBotPerfDisplay();
+        updateConsensusDisplay();
       }
 
       // ===================== MULTI-BOT PERFORMANCE & CONSENSUS SYSTEM =====================
@@ -13281,13 +13352,11 @@ function finishBacktest() {
         }
       }
 
-      // Run all bots + update consensus + performance display
-      const origRunAIBots = window.runAIBots;
-      window.runAIBots = function() {
-        origRunAIBots && origRunAIBots();
-        updateBotPerfDisplay();
-        updateConsensusDisplay();
-      };
+      // (5 Dec 2026: a window.runAIBots wrapper used to live here, but its
+      // "original" was undefined — the IIFE's runAIBots was never exposed on
+      // window — and nothing ever called window.runAIBots. The performance
+      // and consensus displays are now refreshed at the end of runAIBots
+      // itself, which is what the button is bound to.)
 
       // ===================== END MULTI-BOT PERFORMANCE & CONSENSUS =====================
 
@@ -13325,6 +13394,32 @@ function finishBacktest() {
         setOiSum('oiSumPutOi', formatOi(totPutOi));
         setOiSum('oiSumHiCall', highestCall ? `${highestCall.strike} (${formatOi(highestCall.callOi)})` : '--');
         setOiSum('oiSumHiPut', highestPut ? `${highestPut.strike} (${formatOi(highestPut.putOi)})` : '--');
+
+        // The OI/PCR/Max Pain analysis paragraphs ("Loading..." in the HTML)
+        // are written here too, so they populate on every render — they used
+        // to be written only by Run All Bots, which died on a null VIX before
+        // reaching them. (runAIBots writes the same text and additionally
+        // wires the action buttons.) (5 Dec 2026.)
+        const distToMaxPain = maxPain ? spot - maxPain : 0;
+        if (highestPut) {
+          const putOiChg = highestPut.putChg >= 0 ? '+' : '';
+          $('#putOIAnalysis').innerHTML = `Strongest support. ${putOiChg}${formatOi(highestPut.putChg)} OI change today. ${highestPut.putChg > 0 ? '🟢 Fresh put writing (bullish)' : '🔴 Put unwinding (bearish)'}. PCR ${pcr > 1.2 ? '>1.2 (bullish)' : pcr < 0.8 ? '<0.8 (bearish)' : 'neutral'}.`;
+        }
+        if (highestCall) {
+          const callOiChg = highestCall.callChg >= 0 ? '+' : '';
+          $('#callOIAnalysis').innerHTML = `Strongest resistance. ${callOiChg}${formatOi(highestCall.callChg)} OI change today. ${highestCall.callChg > 0 ? '🟢 Fresh call writing (bearish)' : '🔴 Call unwinding (bullish)'}. PCR ${pcr > 1.2 ? '>1.2 (bullish)' : pcr < 0.8 ? '<0.8 (bearish)' : 'neutral'}.`;
+        }
+        if (maxPain) {
+          $('#maxPainAnalysis').innerHTML = `Magnet level for expiry. Distance: ${distToMaxPain >= 0 ? '+' : ''}${distToMaxPain} pts. ${Math.abs(distToMaxPain) < 100 ? '🟢 Within pin range (65% probability)' : '🟡 Outside pin range'}.<br>Best trade: ${Math.abs(distToMaxPain) < 200 ? 'Iron Fly at Max Pain' : 'Strangle around Max Pain'}.`;
+        }
+        let pcrSignal = 'NEUTRAL', pcrDesc = '';
+        if (pcr > 1.3) { pcrSignal = 'SELL CALL SPREAD'; pcrDesc = 'Extreme put writing (PCR >1.3) = overconfidence. Sell bear call spread.'; }
+        else if (pcr < 0.7) { pcrSignal = 'SELL PUT SPREAD'; pcrDesc = 'Extreme call writing (PCR <0.7) = overconfidence. Sell bull put spread.'; }
+        else if (pcr > 1.1) { pcrSignal = 'MILDLY BULLISH'; pcrDesc = 'Put heavy, support likely holds. Sell put credit spreads.'; }
+        else if (pcr < 0.9) { pcrSignal = 'MILDLY BEARISH'; pcrDesc = 'Call heavy, resistance likely holds. Sell call credit spreads.'; }
+        else { pcrSignal = 'NEUTRAL'; pcrDesc = 'Balanced. Iron condor or jade lizard preferred.'; }
+        $('#pcrSignal').textContent = pcrSignal;
+        $('#pcrAnalysis').innerHTML = pcrDesc + ` Current PCR: ${pcr.toFixed(2)}. Trend: ${pcr > 1 ? 'Rising (bullish)' : pcr < 1 ? 'Falling (bearish)' : 'Flat'}.`;
       }
 
       // OI chart — Call vs Put OI by strike, OI buildup (Chg OI), or the
@@ -16847,6 +16942,8 @@ window.renderTradeLedger = function() {
           console.log('✓ Historical spot/IV series auto-loaded:', window.historicalCsv.observations.length, 'observations');
           const hStatus = document.getElementById('btHistoricalStatus');
           if (hStatus) hStatus.textContent = `Observed spot/IV dataset active: ${window.historicalCsv.observations.length} observations (${window.historicalCsv.observations[0].iso} to ${window.historicalCsv.observations.at(-1).iso}). Option marks are modelled unless a chain snapshot covers that date (or option-close columns are imported).`;
+          const dh = document.getElementById('dayWiseDataHint');
+          if (dh) dh.textContent = `Historical data through ${window.historicalCsv.observations.at(-1).iso} — a run anchored to a later expiry cannot start; pick an earlier expiry.`;
           // Anchor the default scenario to the most recent complete 30-day
           // historical window rather than to the computer's current date.
           if (!ui('scenarioStartDate').value) {
@@ -17644,7 +17741,7 @@ window.renderTradeLedger = function() {
       const entryObs = BacktestCore.spotOnOrBefore(obsGuard, startStr);
       const entryAgeDays = entryObs ? (Date.parse(startStr) - Date.parse(entryObs.iso)) / 86400000 : Infinity;
       let guardReason = null;
-      if (!entryObs || entryAgeDays > 4) guardReason = `No historical observation within 4 days of the start date ${startStr}. Pick an earlier expiry.`;
+      if (!entryObs || entryAgeDays > 4) guardReason = `No historical observation within 4 days of the start date ${startStr}. The dataset ends ${lastObsIso} — pick an earlier expiry (the run needs a start on or before ${lastObsIso}).`;
       else if (endStr > lastObsIso) guardReason = `Expiry ${endStr} is past the last observed close ${lastObsIso}. Pick an earlier expiry.`;
       if (guardReason) {
         if (typeof toast === 'function') toast(guardReason);
@@ -17781,6 +17878,7 @@ window.renderTradeLedger = function() {
     // entries before 2025-01-08, or the 2026-12-01 expiry whose close is not
     // in the file yet). The guard only applies when the dataset is loaded.
     const obsGuard = window.historicalCsv?.observations;
+    let toleratedHolidays = [];
     if (obsGuard && obsGuard.length) {
       const gStart = ui('scenarioStartDate').value;
       const gEnd = ui('scenarioEndDate').value;
@@ -17799,7 +17897,20 @@ window.renderTradeLedger = function() {
           const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
           if (!obsGuard.some((o) => o.iso === iso)) missing.push(iso);
         }
-        if (missing.length) guardReason = `Historical data is missing for ${missing.length} trading day(s) in this window (${missing.slice(0, 5).join(', ')}${missing.length > 5 ? '…' : ''}). Pick a different window.`;
+        // Isolated missing weekdays are NSE holidays, not missing data: 10 Nov
+        // and 24 Nov 2026 are both holidays in the rebuild log, and the engine
+        // steps observation-to-observation (a holiday is shaped like a weekend).
+        // Only a run of 3+ consecutive missing weekdays is a data hole that
+        // would mis-price theta — that still blocks the run.
+        let longestRun = 0, runLen = 0, prevT = null;
+        missing.forEach((iso) => {
+          const t = Date.parse(iso + 'T12:00:00');
+          runLen = (prevT !== null && t - prevT <= 3 * 86400000) ? runLen + 1 : 1;
+          longestRun = Math.max(longestRun, runLen);
+          prevT = t;
+        });
+        if (longestRun >= 3) guardReason = `Historical data is missing for ${missing.length} weekday(s) in this window (${missing.slice(0, 5).join(', ')}${missing.length > 5 ? '…' : ''}), including ${longestRun} in a row — a data hole, not a holiday. Pick a different window.`;
+        else if (missing.length) toleratedHolidays = missing;
       }
       if (guardReason) { setScenarioStatus(guardReason); if (typeof toast === 'function') toast(guardReason); return; }
     }
@@ -17824,7 +17935,7 @@ window.renderTradeLedger = function() {
     const earlyCloseNote = lastRow && lastRow.closedEarly
       ? ` Closed early on ${lastRow.iso} \u2014 ${lastRow.closeReason === 'SL' ? 'Stop Loss' : 'Profit Target'} hit.`
       : '';
-    setScenarioStatus(`${historyLabel} Costs include brokerage, slippage, STT, exchange, SEBI, stamp duty and GST (entry and exit).${earlyCloseNote}`);
+    setScenarioStatus(`${historyLabel}${toleratedHolidays.length ? ` ${toleratedHolidays.length} weekday(s) with no observed close (${toleratedHolidays.slice(0, 5).join(', ')}) — NSE holidays, skipped by the engine.` : ''} Costs include brokerage, slippage, STT, exchange, SEBI, stamp duty and GST (entry and exit).${earlyCloseNote}`);
     currentSimulationRows = rows;
     opstraSimulationSteps = rows;
     renderInstitutionalOutputs(rows, rows.length, maxDrawdown);
