@@ -22,7 +22,11 @@ function fakeChain() {
   for (let k = 24000; k <= 27500; k += 50) {
     const ce = P.optionModelPrice('CE', SPOT, k, 3 / 365, 0.15, 0.065);
     const pe = P.optionModelPrice('PE', SPOT, k, 3 / 365, 0.15, 0.065);
-    const r2 = (v) => Math.round(v * 100) / 100;
+    // NSE's minimum tick is ₹0.05: a traded strike never prints 0.00.
+    // (Rounding a far wing's ₹0.00004 model price to 0.00 made the
+    // builder treat it as no-quote → modelled, which blocked history
+    // recording for the condor. Real NSE prints ₹0.05.)
+    const r2 = (v) => Math.max(0.05, Math.round(v * 100) / 100);
     data.push({
       expiryDate: MAIN_EXPIRY, strikePrice: k,
       CE: { lastPrice: r2(ce), impliedVolatility: 15, openInterest: 1000, changeinOpenInterest: 0, totalTradedVolume: 100, change: 0, buyPrice1: 0, sellPrice1: 0 },
@@ -217,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStatsForPositions, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -539,14 +543,16 @@ test('screener: every row carries a profit bar scaled to this view', async () =>
   assert.ok(/width:\d+(\.\d+)?%/.test(html), 'profit bar fill has a width: ' + html.slice(0, 400));
 });
 
-test('template cards: win-rate bar present with the measure labelled', async () => {
+test('template rows: win-rate bar present with the measure labelled; hidden grid gone', async () => {
   const storage = new Map();
   const page = makeContext(storage);
   runBuilder(page.ctx);
   await flush();
-  const html = el(page, '#templateGrid').innerHTML;
-  assert.ok(html.includes('Win rate (rolling)'), 'rolling win-rate bar labelled: ' + html.slice(0, 300));
+  const html = el(page, '#strategyListItems').innerHTML;
+  assert.ok(html.includes('Win rate (rolling)'), 'rolling win-rate bar labelled on library rows: ' + html.slice(0, 300));
+  assert.ok(html.includes('Win rate (45-DTE)'), '45-DTE win-rate bar labelled on bucket rows');
   assert.ok(html.includes('height:5px'), 'win-rate bar track present');
+  assert.equal(el(page, '#templateGrid'), undefined, 'the hidden template grid is gone');
 });
 
 test('headline counter cards: bars follow the same numbers as the cards', async () => {
@@ -638,4 +644,198 @@ test('paper trade history is recorded on load; deck bars and history chart show'
     'one history point recorded on load: ' + JSON.stringify(trade.pnlHistory));
   assert.equal(el(page2, '#paperHistWrap').style.display, 'block', 'history chart shows');
   assert.equal(el(page2, '#paperPnlChartWrap').style.display, 'block', 'deck P&L bars show');
+});
+
+// ── Round 4 regression tests ──
+
+test('B1: POP is not inverted for a one-breakeven peak-then-fall payoff (1:4 ratio)', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  // A net-credit 1:4: profitable below the long strike, one breakeven
+  // above it, payoff falling to the right (rightSlope −195). The old
+  // second isBullish clause read max/last payoff > 0 as bullish and
+  // returned ~0% POP; the true POP is ~99.7% at 3 DTE.
+  const positions = [
+    { action: 'BUY', type: 'CE', strike: 26000, qty: 1, entryPrice: 10 },
+    { action: 'SELL', type: 'CE', strike: 26500, qty: 4, entryPrice: 10 },
+  ];
+  const stats = T.getPayoffStatsForPositions(positions, '08-Dec-2026');
+  assert.equal(stats.breakevens.length, 1, 'one breakeven: ' + JSON.stringify(stats.breakevens));
+  assert.ok(stats.pop > 90, 'POP is the high true value, not the inverted ~0%: ' + stats.pop);
+});
+
+test('B2: POP uses the trade-DTE term IV, not the selected main expiry IV', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate('Long Range 1:4 Call Ratio Spread');
+  await flush();
+  const legs = T.state.legs;
+  // Steep term structure: 25% IV at 51 DTE vs 15% at 3 DTE.
+  T.state.termStructure = { points: [{ dte: 3, iv: 15 }, { dte: 51, iv: 25 }] };
+  const popJanSteep = T.getPayoffStatsForPositions(legs, '25-Jan-2027').pop;
+  const popDecSteep = T.getPayoffStatsForPositions(legs, '08-Dec-2026').pop;
+  T.state.termStructure = null;
+  const popJanFlat = T.getPayoffStatsForPositions(legs, '25-Jan-2027').pop;
+  const popDecFlat = T.getPayoffStatsForPositions(legs, '08-Dec-2026').pop;
+  assert.ok(popJanSteep < popJanFlat - 1, `steeper term IV at the trade DTE lowers the Jan POP: ${popJanSteep} vs ${popJanFlat}`);
+  assert.ok(Math.abs(popDecSteep - popDecFlat) < 0.5, `Dec POP unchanged: ${popDecSteep} vs ${popDecFlat}`);
+});
+
+test('bots: first Run All Bots click counts signals; second click does not accumulate', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const total = () => Object.values(T.botPerf).reduce((s, p) => s + p.signals, 0);
+  T.runAIBots();
+  assert.equal(total(), 5, '5 signals after the first click');
+  assert.equal(String(el(page, '#perfTotalSignals').textContent), '5', 'TOTAL BOT SIGNALS shows 5 after the first click');
+  T.runAIBots();
+  assert.equal(total(), 5, 'still 5 after the second click — no accumulation');
+  assert.equal(String(el(page, '#perfTotalSignals').textContent), '5', 'display still 5 after the second click');
+});
+
+test('B15: nextTradeId is unique across rapid saves', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const ids = Array.from({ length: 100 }, () => T.nextTradeId());
+  assert.equal(new Set(ids).size, 100, '100 ids, no duplicates');
+  assert.ok(ids.every((id) => /^trade-\d+-\d+-[a-z0-9]+$/.test(id)), 'id shape: ' + ids[0]);
+});
+
+test('B17: a leg with no price at all is flagged missing and the trade aggregates are null', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  // Past expiry: no chain, and no model price (years <= 0) — the leg
+  // has no price at all, so nothing may be substituted for it.
+  const trade = {
+    id: 'trade-past', name: 'Past Expiry Trade', expiry: '01-Dec-2025',
+    entryDate: '2025-11-01', entrySpot: 25000, targetDte: 5, status: 'open',
+    positions: [{ action: 'SELL', type: 'CE', strike: 25500, qty: 1, entryPrice: 100, expiry: '01-Dec-2025' }],
+  };
+  const figs = T.paperTradeLiveFigures(trade);
+  assert.equal(figs.missing, true, 'leg with no price is flagged missing');
+  assert.equal(figs.pnl, null, 'P&L is null, not a substituted ₹0');
+  assert.equal(figs.currentNet, null, 'current net is null');
+  assert.equal(figs.perLeg[0].ltp, null, 'leg LTP is null');
+  assert.equal(figs.perLeg[0].legPnl, null, 'leg P&L is null');
+});
+
+test('B18: flat-zero history axis has a sensible span; sub-rupee negatives read ₹0', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  assert.equal(T.chartBarZero([0, 0, 0], 100).span, 100, 'all-zero series gets a ₹100 span');
+  assert.equal(T.chartBarZero([10, 20], 100).zeroY, 100, 'small all-positive series keeps its zero line at the bottom');
+  assert.equal(T.chartShortMoney(-0.25), '₹0', 'sub-rupee negative renders as ₹0');
+  assert.equal(T.chartShortMoney(-0.4), '₹0');
+  assert.equal(T.chartShortMoney(0), '₹0');
+  assert.equal(T.chartShortMoney(-150), '-₹150', 'real negatives keep their sign');
+});
+
+test('M3: simulateStrategy prices at r=6.5% like the validation harness, not r=0', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const spot = 25600, atm = 25600, iv = 0.1224;
+  const strikes = [];
+  for (let o = -60; o <= 60; o++) strikes.push(atm + o * 50);
+  const strat = { name: 'Long Range 1:4 Call Ratio Spread', legs: [['BUY', 'CE', 300, 1], ['SELL', 'CE', 800, 4]], type: 'sell' };
+  const trades = T.simulateStrategy(strat, '2026-01-05', spot, atm, strikes, 45, 0, 20, 1, 65, iv, null);
+  // Expected entry credit at r=6.5% (PayoffMath), premiums rounded to 5p like the engine.
+  const r5 = (v) => Math.round(v * 20) / 20;
+  const pBuy = r5(P.optionModelPrice('CE', spot, 25900, 45 / 365, iv, 0.065));
+  const pSell = r5(P.optionModelPrice('CE', spot, 26400, 45 / 365, iv, 0.065));
+  const expected = -pBuy * 65 + 4 * pSell * 65;
+  assert.ok(Math.abs(trades[0].entryPremium - expected) < 1, `entry credit ${trades[0].entryPremium} matches r=6.5% ${expected}`);
+  // The old r=0 engine understated it by ~₹9,846 (audit: ₹29,717 vs ₹39,563).
+  const pBuy0 = r5(P.optionModelPrice('CE', spot, 25900, 45 / 365, iv, 0));
+  const pSell0 = r5(P.optionModelPrice('CE', spot, 26400, 45 / 365, iv, 0));
+  const r0 = -pBuy0 * 65 + 4 * pSell0 * 65;
+  assert.ok(Math.abs(trades[0].entryPremium - r0) > 5000, `entry credit ${trades[0].entryPremium} is not the r=0 value ${r0}`);
+});
+
+test('M5: oi_put/oi_call/maxpain strikes are deterministic across runs', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const atm = 25600;
+  const strikes = [];
+  for (let o = -60; o <= 60; o++) strikes.push(atm + o * 50);
+  const run = (type) => T.simulateStrategy({ name: type, legs: [['SELL', 'PE', -100, 1]], type }, '2026-01-05', 25600, atm, strikes, 45, 0, 20, 1, 65, 0.1224, null)[0].legs
+    // Only the strike placement is deterministic: exitPrem rides the
+    // synthetic terminal move, so compare placement fields, not the
+    // whole leg object.
+    .map((l) => [l.action, l.type, l.strike, l.qty, l.offset]);
+  const a = run('oi_put'), b = run('oi_put');
+  assert.deepEqual(a, b, 'same oi_put strike on repeat runs');
+  assert.equal(a[0][2], atm - 300, 'oi_put sits 300 below ATM');
+  assert.equal(run('oi_call')[0][2], atm + 300, 'oi_call sits 300 above ATM');
+  assert.equal(run('maxpain')[0][2], atm - 100, 'maxpain uses the ATM anchor + offset');
+});
+
+test('B10/B14: close stores entry/close nets; close P&L is null while any leg is modelled', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  // Live-priced trade: the seeded condor at the main expiry.
+  T.state.paperTrades = [seededCondorTrade()];
+  T.closePaperTrade('trade-1764928191000');
+  const closed = T.state.paperTrades[0];
+  assert.equal(closed.status, 'closed');
+  assert.ok(Number.isFinite(closed.closePnl), 'close P&L stored when all legs live: ' + closed.closePnl);
+  assert.ok(Number.isFinite(closed.entryNet) && Number.isFinite(closed.closeNet), 'entry/close nets stored');
+  // Modelled trade: the same legs at the Jan expiry (no strike data in the fake chain).
+  const modeled = seededCondorTrade();
+  modeled.id = 'trade-modelled';
+  modeled.expiry = '25-Jan-2027';
+  modeled.positions = modeled.positions.map((p) => ({ ...p, expiry: '25-Jan-2027' }));
+  modeled.status = 'open';
+  delete modeled.closedAt; delete modeled.closePnl; delete modeled.entryNet; delete modeled.closeNet;
+  T.state.paperTrades = [modeled];
+  T.closePaperTrade('trade-modelled');
+  assert.equal(T.state.paperTrades[0].closePnl, null, 'close P&L stays null while legs are modelled');
+});
+
+test('B16: import skips empty arrays and invalid trades; never wipes the deck silently', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.state.paperTrades = [seededCondorTrade()];
+  const legsBefore = T.state.legs.length;
+  T.importFromJSON({ paperTrades: [] });
+  assert.equal(T.state.paperTrades.length, 1, 'empty import leaves the deck untouched');
+  T.importFromJSON({ paperTrades: [{ id: 'bad', name: 'Bad' }] });
+  assert.equal(T.state.paperTrades.length, 1, 'invalid trade rejected whole');
+  T.importFromJSON({ legs: [{ action: 'BUY', type: 'CE', strike: -5 }] });
+  assert.equal(T.state.legs.length, legsBefore, 'invalid legs skipped');
+  // Valid import replaces after confirm (the test harness confirms).
+  const good = seededCondorTrade();
+  good.id = 'trade-imported';
+  T.importFromJSON({ paperTrades: [good] });
+  assert.equal(T.state.paperTrades.length, 1, 'valid import replaces');
+  assert.equal(T.state.paperTrades[0].id, 'trade-imported');
 });

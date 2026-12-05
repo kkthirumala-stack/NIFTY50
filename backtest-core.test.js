@@ -7,16 +7,19 @@ const { defaultRange, isoDay, parseCsv, historicalTrade, historicalTrades, rolli
 const within = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
 
 // How many weekly expiries in the loaded CSV can actually be traded: an
-// expiry counts when the CSV has a settlement observation on the expiry
-// date and an entry observation on or before entry day (7 days earlier).
-// The base grows as the CSV extends (92 through the 24-Nov-2026 expiry,
-// 93 once the 1-Dec-2026 expiry settled), so tests must derive it from
-// the data instead of hard-coding a count that breaks on the next commit.
+// expiry counts when a settlement observation exists on or before the
+// expiry date (up to 4 days back — a holiday expiry settles at the
+// previous close, NSE's rule) and an entry observation exists on or
+// before entry day (7 days earlier, also up to 4 days back). The base
+// grows as the CSV extends (92 through the 24-Nov-2026 expiry, 93 once
+// the 1-Dec-2026 expiry settled, plus the holiday expiries the old
+// exact-match rule skipped), so tests must derive it from the data
+// instead of hard-coding a count that breaks on the next commit.
 function tradeableExpiryCount(hist) {
   const { observations, expiries } = hist;
   return expiries.filter(exp => {
     const entryIso = new Date(new Date(exp + 'T00:00:00Z').getTime() - 7 * 86400000).toISOString().slice(0, 10);
-    return observations.some(o => o.iso === exp) && observations.some(o => o.iso <= entryIso);
+    return Boolean(spotOnOrBefore(observations, exp, 4)) && Boolean(spotOnOrBefore(observations, entryIso, 4));
   }).length;
 }
 
@@ -433,4 +436,68 @@ test('historicalTrades and rollingTrades agree to the rupee on identical legs', 
     });
     assert.ok(Math.abs(a.reduce((t, x) => t + x.netPnl, 0) - b.totalNet) < 0.01, `${strategy} total`);
   }
+});
+
+// ── Round 4 regression tests ──
+
+test('M2: a holiday expiry settles at the previous close instead of being skipped', () => {
+  // No observation on the expiry day itself (Friday 2027-01-15 is a
+  // holiday); the previous close (Thu 2027-01-14) is the settlement.
+  const series = parseCsv('Date,Spot\n2027-01-11,24500\n2027-01-12,24600\n2027-01-13,24700\n2027-01-14,24800').observations;
+  const trade = historicalTrade(series, '2027-01-15', 4, 0);
+  assert.ok(trade, 'holiday expiry still trades');
+  assert.equal(trade.exit.iso, '2027-01-14', 'exit settles at the previous close');
+  assert.equal(trade.exit.spot, 24800);
+  assert.equal(trade.entry.iso, '2027-01-11');
+  // And the trade-count functions include the holiday expiry too.
+  const hist = parseCsv([
+    'Expiry Date,Date,Underlying Value,CE IV',
+    '15-Jan-2027,04/01/2027,"24,000",12',
+    '15-Jan-2027,05/01/2027,"24,100",12',
+    '15-Jan-2027,06/01/2027,"24,200",12',
+    '15-Jan-2027,07/01/2027,"24,300",12',
+    '15-Jan-2027,08/01/2027,"24,400",12',
+    '15-Jan-2027,11/01/2027,"24,500",12',
+    '15-Jan-2027,12/01/2027,"24,600",12',
+    '15-Jan-2027,13/01/2027,"24,700",12',
+    '15-Jan-2027,14/01/2027,"24,800",12',
+  ].join('\n'));
+  assert.deepEqual(hist.expiries, ['2027-01-15']);
+  const trades = historicalTrades(hist, { strategy: 'short_straddle' });
+  assert.equal(trades.length, 1, 'holiday expiry is included, not skipped');
+  assert.equal(trades[0].expiry, '2027-01-15');
+  const rolled = rollingTrades(hist, [['SELL', 'CE', 0, 1], ['SELL', 'PE', 0, 1]]);
+  assert.equal(rolled.trades.length, 1, 'rollingTrades includes it too');
+});
+
+test('M6: quotesFromSnapshots skips a stale 0 LTP where the leg has intrinsic value', () => {
+  const snap = {
+    date: '2026-12-04', expiry: '2026-12-08', spot: 25699,
+    strikes: [
+      { strike: 22050, ceLtp: 0, peLtp: 5 },       // deep-ITM CE: 0 is stale, skipped; OTM PE 5 kept
+      { strike: 26000, ceLtp: 0, peLtp: 0 },       // OTM CE 0 kept (worthless); ITM PE (₹301 intrinsic) 0 is stale, skipped
+      { strike: 25000, ceLtp: 123.45, peLtp: 0 },  // ITM CE nonzero kept; OTM PE 0 kept (worthless)
+      { strike: 24000, ceLtp: 5, peLtp: 0 },       // ITM CE 5 kept; OTM PE 0 kept (worthless)
+    ],
+  };
+  const q = quotesFromSnapshots(snap);
+  assert.equal(q['2026-12-04|2026-12-08|CE|22050'], undefined, 'stale 0 on an ITM call is not stored');
+  assert.equal(q['2026-12-04|2026-12-08|PE|22050'], 5);
+  assert.equal(q['2026-12-04|2026-12-08|CE|26000'], 0, '0 kept for a worthless call');
+  assert.equal(q['2026-12-04|2026-12-08|PE|26000'], undefined, 'stale 0 on an ITM put is not stored');
+  assert.equal(q['2026-12-04|2026-12-08|CE|25000'], 123.45);
+  assert.equal(q['2026-12-04|2026-12-08|PE|25000'], 0);
+  assert.equal(q['2026-12-04|2026-12-08|CE|24000'], 5);
+  assert.equal(q['2026-12-04|2026-12-08|PE|24000'], 0);
+});
+
+test('L1: a CSV row labelled carried flows to scenario spotSource carried', () => {
+  const hist = parseCsv([
+    'Date,Spot,Source',
+    '2027-01-04,24000,observed',
+    '2027-01-05,24100,carried',
+  ].join('\n'));
+  assert.equal(hist.observations[1].source, 'carried');
+  const res = scenario({ legs: config.legs, start: '2027-01-04', end: '2027-01-05', startSpot: 24000, vol: 0.15, lotSize: 65, slippage: 0, series: hist.observations });
+  assert.deepEqual(res.rows.map((r) => r.spotSource), ['observed', 'carried']);
 });

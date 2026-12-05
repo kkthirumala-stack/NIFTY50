@@ -164,7 +164,11 @@
     const date = isoDay(expiry);
     if (!date || exitDte >= entryDte) return null;
     const entry = spotOnOrBefore(series, shiftDay(date, -entryDte));
-    const exit = spotOnOrBefore(series, shiftDay(date, -exitDte), exitDte === 0 ? 0 : 4);
+    // A holiday expiry settles at the previous close (NSE's rule), so the
+    // exit lookup always allows up to 4 days back. The old
+    // `exitDte === 0 ? 0 : 4` demanded an exact observation on the expiry
+    // day itself and skipped the 6 holiday expiries (86 vs 92 trades).
+    const exit = spotOnOrBefore(series, shiftDay(date, -exitDte), 4);
     return entry && exit && entry.iso < exit.iso ? { entry, exit } : null;
   }
 
@@ -199,8 +203,16 @@
         // 0 quote (0 itself is a legitimate LTP for a worthless option).
         const toLtp = (v) => (v === null || v === undefined || v === '') ? null : Number(v);
         const ce = toLtp(row.ceLtp), pe = toLtp(row.peLtp);
-        if (Number.isFinite(ce) && ce >= 0) quotes[`${snap.date}|${snap.expiry}|CE|${strike}`] = ce;
-        if (Number.isFinite(pe) && pe >= 0) quotes[`${snap.date}|${snap.expiry}|PE|${strike}`] = pe;
+        // A 0 LTP on a leg that has intrinsic value is a stale quote (the
+        // snapshot captured that strike before it traded) — never store it
+        // as a real mark; the simulator then falls back to the model price.
+        // (4 Dec 2026: 25 CE + 25 PE stored as 0, incl. deep-ITM CE 22050.)
+        // A 0 on a worthless (zero-intrinsic) leg is a legitimate LTP.
+        const spot = Number(snap.spot);
+        const ceIntrinsic = Number.isFinite(spot) && spot > 0 ? Math.max(0, spot - strike) : 0;
+        const peIntrinsic = Number.isFinite(spot) && spot > 0 ? Math.max(0, strike - spot) : 0;
+        if (Number.isFinite(ce) && ce >= 0 && !(ce === 0 && ceIntrinsic > 0)) quotes[`${snap.date}|${snap.expiry}|CE|${strike}`] = ce;
+        if (Number.isFinite(pe) && pe >= 0 && !(pe === 0 && peIntrinsic > 0)) quotes[`${snap.date}|${snap.expiry}|PE|${strike}`] = pe;
       }
     }
     return quotes;
@@ -290,12 +302,14 @@
           isHistorical = true;
           // Be explicit about provenance. spotAtDate returns the stored
           // observation on an exact match (its .source is 'observed' from
-          // the CSV, or absent for a directly supplied series, which counts
-          // as an observation). A date inside the series with no row is a
-          // market holiday: the mark carries the previous close forward
-          // ('carried-forward'), never a straight-line interpolation.
+          // the CSV, 'carried' when the row's IVs were carried from the
+          // previous close (e.g. 4 Dec 2026), or absent for a directly
+          // supplied series, which counts as an observation). A date
+          // inside the series with no row is a market holiday: the mark
+          // carries the previous close forward ('carried-forward'), never
+          // a straight-line interpolation.
           spotSource = histObs.iso === iso
-            ? (histObs.source === 'interpolated' ? 'interpolated' : 'observed')
+            ? (histObs.source === 'interpolated' ? 'interpolated' : histObs.source === 'carried' ? 'carried' : 'observed')
             : series[0].iso > iso ? 'backfilled'
             : series[series.length - 1].iso < iso ? 'carried-forward' : 'carried-forward';
         } else if (i) {
@@ -400,8 +414,13 @@
       // entry: 7 calendar days before expiry (the previous Tuesday)
       const entryDateMs = eDate.getTime() - 7*86400000;
       const entryIso = new Date(entryDateMs).toISOString().slice(0,10);
-      const entryObs = observations.find(o => o.iso === entryIso) || observations.reduce((best,o) => o.iso<=entryIso && o.iso>=(best?.iso??'') ? o : best, null);
-      const settleObs = observations.find(o => o.iso === exp);
+      // Entry: latest observation on/before the entry date, at most 4 days
+      // back (the old unbounded reduce could fall back weeks). Settlement:
+      // a holiday expiry settles at the previous close (NSE's rule), so the
+      // settle lookup also allows up to 4 days back instead of demanding an
+      // exact observation on the expiry day.
+      const entryObs = spotOnOrBefore(observations, entryIso, 4);
+      const settleObs = spotOnOrBefore(observations, exp, 4);
       if (!entryObs || !settleObs) continue;
       const sp=entryObs.spot, ss=settleObs.spot, iv=entryObs.iv||0.15, T=7/365;
       const atm=Math.round(sp/step)*step;
@@ -458,8 +477,12 @@
     for (const exp of expiries) {
       const eDate = new Date(exp + 'T00:00:00Z');
       const entryIso = new Date(eDate.getTime() - 7*86400000).toISOString().slice(0,10);
-      const entryObs = observations.find(o => o.iso === entryIso) || observations.reduce((best,o) => o.iso<=entryIso && o.iso>=(best?.iso??'') ? o : best, null);
-      const settleObs = observations.find(o => o.iso === exp);
+      // Entry and settlement: same 4-day bound as historicalTrades — the
+      // old unbounded entry reduce could fall back weeks, and the exact
+      // settle match skipped the 6 holiday expiries (NSE settles those at
+      // the previous close).
+      const entryObs = spotOnOrBefore(observations, entryIso, 4);
+      const settleObs = spotOnOrBefore(observations, exp, 4);
       if (!entryObs || !settleObs) continue;
       const sp=entryObs.spot, ss=settleObs.spot, iv=entryObs.iv||0.15, T=7/365;
       const atm=Math.round(sp/step)*step;

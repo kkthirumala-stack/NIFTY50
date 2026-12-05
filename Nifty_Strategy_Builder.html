@@ -307,12 +307,9 @@
       align-items: start;
     }
 
-    /* Advanced tools wrapper: one collapsed line by default, spans the full width. */
-    /* Starts right of the sticky rail in the 3-column workbench: a full-width
-       section inside the same grid slides underneath the rail as the page
-       scrolls, hiding the beginnings of its headings. Focus/Dashboard hide
-       the rail and narrow screens stack to one column, so it spans full
-       width there instead. */
+    /* Advanced tools wrapper: one collapsed line by default, spans the full width.
+       It starts in grid column 2, right of the rail — it never slides
+       underneath the rail (the old comment claiming that was wrong). */
     #advancedTools { grid-column: 2 / -1; }
     body[data-layout="focus"] #advancedTools, body[data-layout="dashboard"] #advancedTools { grid-column: 1 / -1; }
     #advancedTools > summary { font-weight: 800; font-size: 13px; padding: 10px 12px; cursor: pointer; }
@@ -458,9 +455,6 @@
     .bucket-adjust summary { cursor: pointer; font-weight: 700; font-size: 10px; }
     .strategy-list-empty { padding: 14px 12px; font-size: 11.5px; color: var(--muted); text-align: center; }
     body.dark .strategy-list-row:hover { background: var(--panel-alt); }
-
-    .template-scroll { display: none; }
-    .template-grid { display: block; }
     .strat-group-head { display: flex; align-items: center; gap: 8px; margin: 12px 0 7px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--text); }
     .strat-group-head:first-child { margin-top: 2px; }
     .strat-group-head::after { content: ''; flex: 1; height: 1px; background: var(--border); }
@@ -576,19 +570,42 @@
        texts ('Call (CE)', 'Main (08-Dec-26 · 3d)') truncated to 'C…' /
        'Main (08-Dec-…' and 'Qty (lots)' spilled into the next header.
        Headers clip with an ellipsis instead of overlapping. */
+    /* The Positions table's 10 column widths (below) used to apply to
+       EVERY .legs table, including the Paper Trade Deck's 8-column tables
+       — the deck's action buttons were squeezed to "L…". The widths are
+       now scoped to the Positions panel; the deck tables get their own
+       widths (actions column min 210px so Monitor/Load/Close/Delete fit). */
     .legs { min-width: 0; table-layout: fixed; }
     .legs th { font-size: 9px; padding: 8px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .legs td { padding: 5px 2px; overflow: hidden; }
-    .legs th:nth-child(1) { width: 7%; }
-    .legs th:nth-child(2) { width: 7%; }
-    .legs th:nth-child(3) { width: 7%; }
-    .legs th:nth-child(4) { width: 11%; }
-    .legs th:nth-child(5) { width: 20%; }
-    .legs th:nth-child(6) { width: 9%; }
-    .legs th:nth-child(7) { width: 11%; }
-    .legs th:nth-child(8) { width: 12%; }
-    .legs th:nth-child(9) { width: 11%; }
-    .legs th:nth-child(10) { width: 5%; }
+    #positionsPanel .legs th:nth-child(1) { width: 7%; }
+    #positionsPanel .legs th:nth-child(2) { width: 7%; }
+    #positionsPanel .legs th:nth-child(3) { width: 7%; }
+    #positionsPanel .legs th:nth-child(4) { width: 11%; }
+    #positionsPanel .legs th:nth-child(5) { width: 20%; }
+    #positionsPanel .legs th:nth-child(6) { width: 9%; }
+    #positionsPanel .legs th:nth-child(7) { width: 11%; }
+    #positionsPanel .legs th:nth-child(8) { width: 12%; }
+    #positionsPanel .legs th:nth-child(9) { width: 11%; }
+    #positionsPanel .legs th:nth-child(10) { width: 5%; }
+    /* Paper Trade Deck — per-leg table (8 columns). */
+    #paperLegsWrap .legs th:nth-child(1) { width: 10%; }
+    #paperLegsWrap .legs th:nth-child(2) { width: 14%; }
+    #paperLegsWrap .legs th:nth-child(3) { width: 9%; }
+    #paperLegsWrap .legs th:nth-child(4) { width: 8%; }
+    #paperLegsWrap .legs th:nth-child(5) { width: 14%; }
+    #paperLegsWrap .legs th:nth-child(6) { width: 14%; }
+    #paperLegsWrap .legs th:nth-child(7) { width: 16%; }
+    #paperLegsWrap .legs th:nth-child(8) { width: 15%; }
+    /* Paper Trade Deck — saved-trades table (8 columns incl. POP). */
+    #paperTradesListWrap .legs th:nth-child(1) { width: 22%; }
+    #paperTradesListWrap .legs th:nth-child(2) { width: 13%; }
+    #paperTradesListWrap .legs th:nth-child(3) { width: 10%; }
+    #paperTradesListWrap .legs th:nth-child(4) { width: 12%; }
+    #paperTradesListWrap .legs th:nth-child(5) { width: 13%; }
+    #paperTradesListWrap .legs th:nth-child(6) { width: 9%; }
+    #paperTradesListWrap .legs th:nth-child(7) { width: 7%; }
+    #paperTradesListWrap .legs th:nth-child(8) { min-width: 210px; }
     .legs th:first-child, .legs td:first-child { position: sticky; left: 0; z-index: 2; box-shadow: 1px 0 0 var(--border); }
     .legs th:first-child { background: #f2f5f8; }
     .legs td:first-child { background: var(--panel); }
@@ -814,7 +831,14 @@
     .sim-adv-label { margin: 16px 0 2px; font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
 
     .chain-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--panel-alt); }
-    .chain-table { min-width: 760px; }
+    /* The chain tab lives inside the street column's board, two levels
+       deep, so it cannot span the full workspace width with CSS alone —
+       the table keeps a horizontal scroll in narrow Pro columns instead.
+       The floor is lowered (760 → 620px) and Pro cells are compacted so
+       the scroll is small at desktop widths; below 1080px the layout
+       collapses to one column and the table has the full width. */
+    .chain-table { min-width: 620px; }
+    body[data-layout="pro"] .chain-table th, body[data-layout="pro"] .chain-table td { padding: 4px 5px; font-size: 10.5px; }
     .chain-table th, .chain-table td { font-size: 11px; padding: 6px 7px; }
     .chain-table tr.atm td { background: #f3faf8; font-weight: 700; }
     .chain-table tr:hover td { background: #f7fafc; }
@@ -992,6 +1016,10 @@
     .sim-tab { font-size: 10px; padding: 6px 2px; }
   }
 
+  /* Sticky header (min-height 60px) clips the top of anchored sections
+     when jumping to them — leave room above every scroll target. */
+  .dash-strip, .board, details[id], section[id] { scroll-margin-top: 72px; }
+
   /* Original market-terminal styling: denser market context, calmer surfaces,
      and a header that reflows before controls become cramped. */
   .topnav {
@@ -1063,11 +1091,21 @@
   }
   @media (max-width: 1080px) {
     .workspace,
-    body[data-layout="dashboard"] .workspace { grid-template-columns: minmax(0, 1fr); }
+    body[data-layout="dashboard"] .workspace,
+    body[data-layout="pro"] .workspace { grid-template-columns: minmax(0, 1fr); }
     .workspace > * { width: 100%; min-width: 0; }
     .workspace .street > .board,
     .workspace .street .tabs,
     .workspace .street .tab-pane { min-width: 0; max-width: 100%; }
+    /* Pro is a 3-column workbench (250px rail + 520px + 420px minimums =
+       a 1214px floor) — without these overrides it never collapses below
+       1080px and the page overflows at 1024px. The pro rules above have
+       higher specificity than the plain .workspace/.rail selectors, so
+       they must be repeated here, not just inherited. */
+    body[data-layout="pro"] .rail,
+    body[data-layout="pro"] section.board[aria-label="Positions"],
+    body[data-layout="pro"] .street { grid-column: 1; position: static; max-height: none; }
+    body[data-layout="pro"] #advancedTools { grid-column: 1 / -1; }
   }
   @media (max-width: 720px) {
     .topnav { align-items: center; gap: 8px; padding: 9px 12px; }
@@ -1359,9 +1397,6 @@
             <input id="stratNameFilter" type="text" placeholder="Filter by strategy name..." style="padding:3px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:170px;">
           </label>
           <span id="stratSortHint" style="color:var(--muted); margin-left:auto;">Click a strategy to load</span>
-        </div>
-        <div class="template-scroll">
-          <div class="template-grid" id="templateGrid"></div>
         </div>
       </aside>
 
@@ -2063,7 +2098,7 @@
           <div id="paperDashboard" hidden>
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; padding:12px 14px; border-bottom:1px solid var(--border); background:var(--panel-alt);">
               <div class="stat teal"><span class="k">Live P&L</span><span class="v" id="ptLivePnl">--</span></div>
-              <div class="stat"><span class="k">Entry Value</span><span class="v" id="ptEntryValue">--</span></div>
+              <div class="stat"><span class="k">Entry Value (gross)</span><span class="v" id="ptEntryValue">--</span></div>
               <div class="stat green"><span class="k">Target (50%)</span><span class="v" id="ptTarget">--</span></div>
               <div class="stat red"><span class="k">Stop Loss (100%)</span><span class="v" id="ptStop">--</span></div>
               <div class="stat amber"><span class="k">DTE</span><span class="v" id="ptDte">--</span></div>
@@ -2119,6 +2154,7 @@
                     <th>Status</th>
                     <th class="num">Entry → Now</th>
                     <th class="num">P&amp;L</th>
+                    <th class="num" title="Probability of profit at the trade's own expiry (same fixed stats as the banner)">POP</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -5673,6 +5709,20 @@
         return strikes.reduce((c, x) => Math.abs(x - target) < Math.abs(c - target) ? x : c, strikes[0]);
       }
 
+      // Monitoring follows template selection: an open saved trade with
+      // the same name + expiry becomes the monitored trade (banner,
+      // dashboard, deck and bots all show it). No match → leave the
+      // current monitored trade alone. Only the standard loading path
+      // below calls it: the special-anchor branches build legs from live
+      // anchors (max pain, OI, PCR), not the template's stored legs.
+      function monitorMatchingSavedTrade(name) {
+        const match = (state.paperTrades || []).find((t) => t.status === 'open' && t.name === name && t.expiry === state.expiry);
+        if (match && state.activePaperTradeId !== match.id) {
+          state.activePaperTradeId = match.id;
+          savePaperTrades();
+        }
+      }
+
       function loadTemplate(name) {
         const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined);
         if (!tpl) return;
@@ -6028,6 +6078,9 @@
         else if (tpl.pt > 0) toast(`Profit Target ${tpl.pt}% set in the Back-Dated Simulator — the Day-by-Day backtest holds to exit DTE.`);
         else if (tpl.exitDte > 0) toast(`This row exits at ${tpl.exitDte} DTE in the Day-by-Day Backtest.`);
 
+        // Tracking follows selection: monitor the saved trade for this
+        // template + expiry, if one is open (see monitorMatchingSavedTrade).
+        monitorMatchingSavedTrade(name);
         renderAll();
         // Notify user about Day-by-Day backtest availability
         if (typeof showBacktestPromptBanner === 'function') {
@@ -7314,21 +7367,28 @@
       // with the same modelled-price (~) convention as the Positions table.
       // P&L = entry net premium − current net premium (SELL legs contribute
       // +price, BUY legs −price, so a short that decays shows a profit).
+      // A leg with no price at all (no live quote AND no model — e.g. an
+      // expiry with no chain and no spot/IV to model from) is flagged
+      // `missing`: its P&L is null, and the trade aggregates are null too,
+      // so every surface shows '--' instead of silently substituting the
+      // entry price (which made P&L read ₹0 for a leg that never priced).
       function paperTradeLiveFigures(trade) {
         const lotSize = number($('#lotSize').value);
-        let pnl = 0, entryNet = 0, currentNet = 0;
+        let pnl = 0, entryNet = 0, currentNet = 0, missing = false;
         const perLeg = (trade.positions || []).map((p) => {
           const ltpRes = paperLtpFor(trade, p);
-          const ltp = ltpRes.price !== null ? ltpRes.price : p.entryPrice;
-          const diff = p.action === 'BUY' ? ltp - p.entryPrice : p.entryPrice - ltp;
-          const legPnl = diff * p.qty * lotSize;
-          pnl += legPnl;
+          const ltp = ltpRes.price;
+          const legMissing = ltp === null || ltp === undefined;
+          if (legMissing) missing = true;
+          const diff = legMissing ? null : (p.action === 'BUY' ? ltp - p.entryPrice : p.entryPrice - ltp);
+          const legPnl = legMissing ? null : diff * p.qty * lotSize;
+          if (!legMissing) pnl += legPnl;
           const sign = p.action === 'SELL' ? 1 : -1;
           entryNet += sign * p.entryPrice * p.qty * lotSize;
-          currentNet += sign * ltp * p.qty * lotSize;
-          return { action: p.action, type: p.type, strike: p.strike, qty: p.qty, entryPrice: p.entryPrice, ltp, modeled: ltpRes.modeled, legPnl };
+          if (!legMissing) currentNet += sign * ltp * p.qty * lotSize;
+          return { action: p.action, type: p.type, strike: p.strike, qty: p.qty, entryPrice: p.entryPrice, ltp, modeled: ltpRes.modeled, missing: legMissing, legPnl };
         });
-        return { pnl, entryNet, currentNet, perLeg };
+        return { pnl: missing ? null : pnl, entryNet, currentNet: missing ? null : currentNet, perLeg, missing };
       }
       // Status of a saved paper trade against its 5-DTE target.
       function paperTradeStatus(trade) {
@@ -7340,6 +7400,9 @@
       }
       // Saved-trades list: every saved trade (open + closed), never
       // overwritten by a new save. Open rows re-price live each render.
+      // Closed rows the user expanded to see their legs (in-memory only;
+      // the expansion is a view choice, not trade data).
+      const __expandedClosedTrades = new Set();
       function renderPaperTradesList() {
         const body = $('#paperTradesListBody');
         if (!body) return;
@@ -7347,9 +7410,10 @@
         drawPaperPnlBars();
         const trades = state.paperTrades || [];
         if (!trades.length) {
-          body.innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center; padding:14px;">No saved paper trades yet. Build a strategy and click Save Paper Trade.</td></tr>`;
+          body.innerHTML = `<tr><td colspan="8" class="muted" style="text-align:center; padding:14px;">No saved paper trades yet. Build a strategy and click Save Paper Trade.</td></tr>`;
           return;
         }
+        let historyChanged = false;
         body.innerHTML = trades.map((t) => {
           const isClosed = t.status === 'closed';
           const figs = isClosed ? null : paperTradeLiveFigures(t);
@@ -7357,16 +7421,32 @@
           const status = paperTradeStatus(t);
           const entryLabel = t.entryDate ? `${t.entryDate}${t.entrySpot ? ' @ ' + format(t.entrySpot) : ''}` : '—';
           const monitored = state.activePaperTradeId === t.id;
-          return `<tr data-trade="${t.id}">
-            <td><strong>${t.name}</strong>${monitored ? ' <span class="badge blue">MONITORING</span>' : ''}</td>
+          // POP at the trade's own expiry (the same fixed stats as the
+          // banner) — one cell per open trade; closed trades show '—'.
+          const pop = isClosed ? null : getPayoffStatsForPositions(t.positions, t.expiry).pop;
+          // Record one history point per day for EVERY open trade (not
+          // just the monitored one) — but never from a modelled mark: a
+          // modelled P&L is a Black-Scholes estimate, not a recorded day.
+          if (figs && !figs.missing && !figs.perLeg.some((pl) => pl.modeled)) {
+            if (recordPaperPnlHistory(t, figs.pnl)) historyChanged = true;
+          }
+          const modeledTag = t.modeledEntry ? ' <span class="muted" title="Entry prices were Black-Scholes estimates when saved — the live quotes had not arrived yet">(modelled entry)</span>' : '';
+          const row = `<tr data-trade="${t.id}">
+            <td><strong>${t.name}</strong>${monitored ? ' <span class="badge blue">MONITORING</span>' : ''}${modeledTag}</td>
             <td>${entryLabel}</td>
             <td>${t.expiry || '—'}</td>
             <td>${status}</td>
-            <td class="num">${figs ? `${formatMoney(figs.entryNet)} → ${formatMoney(figs.currentNet)}` : '—'}</td>
+            <td class="num">${figs ? `${formatMoney(figs.entryNet)} → ${figs.currentNet === null ? '—' : formatMoney(figs.currentNet)}` : '—'}</td>
             <td class="num ${pnl === null ? '' : (pnl >= 0 ? 'positive' : 'negative')}"><strong>${pnl === null ? '—' : formatMoney(pnl)}</strong></td>
-            <td style="white-space:nowrap;">${isClosed ? '' : `<button class="btn small ghost" data-pt-act="monitor" data-pt-id="${t.id}">Monitor</button> <button class="btn small ghost" data-pt-act="close" data-pt-id="${t.id}">Close</button> `}<button class="btn small ghost" data-pt-act="load" data-pt-id="${t.id}">Load</button> <button class="btn small ghost" data-pt-act="delete" data-pt-id="${t.id}">Delete</button></td>
+            <td class="num">${pop === null || pop === undefined ? '—' : pop.toFixed(1) + '%'}</td>
+            <td style="white-space:nowrap;">${isClosed ? `<button class="btn small ghost" data-pt-act="legs" data-pt-id="${t.id}">${__expandedClosedTrades.has(t.id) ? 'Hide legs' : 'Legs'}</button> ` : `<button class="btn small ghost" data-pt-act="monitor" data-pt-id="${t.id}">Monitor</button> <button class="btn small ghost" data-pt-act="close" data-pt-id="${t.id}">Close</button> `}<button class="btn small ghost" data-pt-act="load" data-pt-id="${t.id}">Load</button> <button class="btn small ghost" data-pt-act="delete" data-pt-id="${t.id}">Delete</button></td>
           </tr>`;
+          if (!isClosed || !__expandedClosedTrades.has(t.id)) return row;
+          const legRows = (t.positions || []).map((p) => `<tr><td>${p.action}</td><td>${p.strike}</td><td>${p.type}</td><td>${p.qty}x</td><td class="num">₹${Number(p.entryPrice).toFixed(2)}</td></tr>`).join('');
+          const nets = (t.entryNet != null && t.closeNet != null) ? `Entry net ${formatMoney(t.entryNet)} → close net ${formatMoney(t.closeNet)} · ` : '';
+          return row + `<tr><td colspan="8" style="background:var(--panel-alt); font-size:11px; padding:8px 12px;"><strong>Closed legs</strong> — ${nets}close P&L ${t.closePnl === null || t.closePnl === undefined ? '—' : formatMoney(t.closePnl)}<table class="legs" style="margin-top:6px;"><thead><tr><th>Action</th><th>Strike</th><th>Type</th><th>Qty</th><th class="num">Entry ₹</th></tr></thead><tbody>${legRows}</tbody></table></td></tr>`;
         }).join('');
+        if (historyChanged) savePaperTrades();
       }
       function renderPaperTrade() {
         // The monitored trade (see monitoredPaperTrade): the banner,
@@ -7413,18 +7493,29 @@
           // the ₹11,752 phantom profit. Never re-price here again.)
           const figs = paperTradeLiveFigures(active);
           const livePnl = figs.pnl;
-          // Round 3: record one P&L point per day for the history chart.
-          if (recordPaperPnlHistory(active, livePnl)) savePaperTrades();
+          // While any leg is still modelled (its expiry's chain has not
+          // loaded yet) the P&L is a Black-Scholes estimate, not a live
+          // mark: show '—' everywhere and skip the target/stop check, so
+          // the banner can never flash a phantom profit or a false
+          // "Target hit" on first load. (The same guard covers a leg with
+          // no price at all: figs.pnl is null then.) History recording for
+          // every open trade now lives in renderPaperTradesList, below.
+          const anyModeled = figs.perLeg.some((pl) => pl.modeled);
+          const pnlUnknown = livePnl === null || anyModeled;
           // Gross entry value (unsigned leg costs, as before — NOT the
           // signed net premium figs.entryNet).
           const entryTotal = figs.perLeg.reduce((s, pl) => s + pl.entryPrice * pl.qty * lotSize, 0);
+          // Mini P&L bars under the deck leg rows, scaled to the largest
+          // |leg P&L| in this trade (same mini-bar pattern as round 3).
+          const maxLegPnl = Math.max(0, ...figs.perLeg.map((pl) => Math.abs(pl.legPnl || 0)));
           const legRows = figs.perLeg.map((pl) => {
             // Same live/modelled pricing as the Positions table: live quote
             // for the leg's own expiry, ~Black-Scholes while it loads.
             const ltp = pl.ltp;
             const ltpTitle = pl.modeled ? ' title="Modelled price (Black-Scholes) — the live quote for this expiry hasn\'t arrived yet"' : '';
             const legCost = pl.entryPrice * pl.qty * lotSize;
-            const retPct = legCost > 0 ? (pl.legPnl / legCost) * 100 : 0;
+            const retPct = (pl.legPnl === null || legCost <= 0) ? null : (pl.legPnl / legCost) * 100;
+            const legBar = (pl.legPnl === null || maxLegPnl <= 0) ? '' : `<div class="mini-bar"><div class="mini-bar-fill" style="width:${Math.round((Math.abs(pl.legPnl) / maxLegPnl) * 100)}%; background:${pl.legPnl >= 0 ? '#15824c' : '#cf3746'};"></div></div>`;
 
             return `
               <tr>
@@ -7434,8 +7525,8 @@
                 <td>${pl.qty}x</td>
                 <td class="num">₹${Number(pl.entryPrice).toFixed(2)}</td>
                 <td class="num"${ltpTitle}>₹${ltp !== null ? (pl.modeled ? '~' : '') + Number(ltp).toFixed(2) : '--'}</td>
-                <td class="num ${pl.legPnl >= 0 ? 'positive' : 'negative'}"><strong>${formatMoney(pl.legPnl)}</strong></td>
-                <td class="num ${retPct >= 0 ? 'positive' : 'negative'}">${retPct >= 0 ? '+' : ''}${retPct.toFixed(1)}%</td>
+                <td class="num ${pl.legPnl === null ? '' : (pl.legPnl >= 0 ? 'positive' : 'negative')}"><strong>${pl.legPnl === null ? '—' : formatMoney(pl.legPnl)}</strong>${legBar}</td>
+                <td class="num ${retPct === null ? '' : (retPct >= 0 ? 'positive' : 'negative')}">${retPct === null ? '—' : `${retPct >= 0 ? '+' : ''}${retPct.toFixed(1)}%`}</td>
               </tr>
             `;
           }).join('');
@@ -7448,7 +7539,7 @@
             ? ` · Target: hold to 5 DTE — ${daysTo5} day${daysTo5 === 1 ? '' : 's'} left`
             : ` · <strong>Reached 5 DTE — close the trade</strong>`);
           const entryNote = active.entryDate ? ` · Entered ${active.entryDate}${active.entrySpot ? ' @ ' + format(active.entrySpot) : ''}` : '';
-          statusEl.innerHTML = `Active Paper Trade: <strong>${active.name}</strong> · Live P&L: <strong class="${livePnl >= 0 ? 'positive' : 'negative'}">${formatMoney(livePnl)}</strong>${entryNote}${targetNote}`;
+          statusEl.innerHTML = `Active Paper Trade: <strong>${active.name}</strong> · Live P&L: <strong class="${pnlUnknown ? '' : (livePnl >= 0 ? 'positive' : 'negative')}">${pnlUnknown ? '— loading live quotes…' : formatMoney(livePnl)}</strong>${entryNote}${targetNote}`;
           statusEl.className = 'paper-status';
 
           // Update global Live Paper Banner
@@ -7462,8 +7553,8 @@
 
             if (nameEl) nameEl.textContent = active.name;
             if (pnlEl) {
-              pnlEl.textContent = `${livePnl >= 0 ? '+' : ''}${formatMoney(livePnl)}`;
-              pnlEl.className = `pnl-badge ${livePnl >= 0 ? 'positive' : 'negative'}`;
+              pnlEl.textContent = pnlUnknown ? '—' : `${livePnl >= 0 ? '+' : ''}${formatMoney(livePnl)}`;
+              pnlEl.className = `pnl-badge ${pnlUnknown ? '' : (livePnl >= 0 ? 'positive' : 'negative')}`;
             }
 
             const stats = getPayoffStatsForPositions(active.positions, active.expiry);
@@ -7472,7 +7563,9 @@
             const tpl = templates.find((t) => t.name === active.name);
 
             if (hintEl) {
-              if (target50 !== null && livePnl >= target50) {
+              if (pnlUnknown) {
+                hintEl.textContent = 'Loading live quotes…';
+              } else if (target50 !== null && livePnl >= target50) {
                 hintEl.textContent = `🎉 Target hit! P&L ${formatMoney(livePnl)} ≥ ${formatMoney(target50)}`;
               } else if (stop100 !== null && livePnl <= -stop100) {
                 hintEl.textContent = `⛔ Stop loss breach! Loss ${formatMoney(livePnl)}`;
@@ -7482,7 +7575,7 @@
             }
 
             if (bookBtn) {
-              bookBtn.style.display = (target50 !== null && livePnl >= target50) ? 'inline-block' : 'none';
+              bookBtn.style.display = (!pnlUnknown && target50 !== null && livePnl >= target50) ? 'inline-block' : 'none';
             }
             if (adjBtn) {
               adjBtn.style.display = (tpl?.adjustmentLegs) ? 'inline-block' : 'none';
@@ -7496,15 +7589,20 @@
             const target50 = stats.maxProfit !== null && stats.maxProfit !== Infinity && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null;
             const stop100 = stats.maxLoss !== null && stats.maxLoss !== -Infinity && stats.maxLoss < 0 ? Math.abs(stats.maxLoss) : null;
             const dte = tradeDte === null ? null : Math.max(0, Math.round(tradeDte));
-            const progress = target50 ? Math.min(100, Math.max(0, (livePnl / target50) * 100)) : 0;
+            const progress = (pnlUnknown || !target50) ? 0 : Math.min(100, Math.max(0, (livePnl / target50) * 100));
 
             const pnlEl = $('#ptLivePnl');
             if (pnlEl) {
-              pnlEl.textContent = `${livePnl >= 0 ? '+' : ''}${formatMoney(livePnl)}`;
-              pnlEl.className = `v ${livePnl >= 0 ? 'positive' : 'negative'}`;
+              pnlEl.textContent = pnlUnknown ? '—' : `${livePnl >= 0 ? '+' : ''}${formatMoney(livePnl)}`;
+              pnlEl.className = `v ${pnlUnknown ? '' : (livePnl >= 0 ? 'positive' : 'negative')}`;
             }
             const entryEl = $('#ptEntryValue');
-            if (entryEl) entryEl.textContent = formatMoney(entryTotal);
+            if (entryEl) {
+              entryEl.textContent = formatMoney(entryTotal);
+              // Gross leg premiums (unsigned) — the signed net premium is
+              // the trade's actual credit/debit; the label says so now.
+              entryEl.title = `Gross leg premiums (unsigned). Signed net premium: ${formatMoney(figs.entryNet)}.`;
+            }
             const targetEl = $('#ptTarget');
             if (targetEl) targetEl.textContent = target50 !== null ? formatMoney(target50) : '--';
             const stopEl = $('#ptStop');
@@ -7589,12 +7687,24 @@
         let pop = null;
         const spot = getSpot();
         const years = Math.max(0.001, expiry ? timeToExpiryYearsFor(expiry) : timeToExpiryYears());
-        const vol = atmIvDecimal();
+        // POP IV at the TRADE's own DTE (term structure), not the selected
+        // main expiry's ATM IV: a 51-DTE trade measured at 3 DTE read
+        // 65.5% instead of 61.0%. Falls back to the main-expiry ATM IV
+        // when the term structure has too few points (same pattern as
+        // legIvFor). Live positions omit `expiry` and keep the main IV.
+        const dteForIv = expiry ? expiryDte(expiry) : null;
+        const termIv = dteForIv !== null ? termAtmIv(dteForIv) : null;
+        const vol = (termIv !== null && Number.isFinite(termIv) && termIv > 0) ? termIv / 100 : atmIvDecimal();
         if (spot > 0 && breakevens.length > 0) {
           const stdDev = spot * vol * Math.sqrt(years);
           if (breakevens.length === 1) {
             const be = breakevens[0];
-            const isBullish = rightSlope > 0 || (max > 0 && values[values.length - 1].pnl > 0);
+            // Bullish iff the payoff rises to the right (rightSlope > 0).
+            // The old second clause (max > 0 && last pnl > 0) also fired
+            // for peak-then-fall payoffs like the 1:4 ratio (rightSlope
+            // −195, max/last payoff +₹79,745) and inverted the POP: the
+            // banner showed 19% for a trade whose true POP is 81%.
+            const isBullish = rightSlope > 0;
             const z = (be - spot) / stdDev;
             pop = isBullish ? (1 - normalCdf(z)) * 100 : normalCdf(z) * 100;
           } else if (breakevens.length >= 2) {
@@ -7880,10 +7990,18 @@
           const dte45 = (isBucket && t.dte45FullNet != null)
             ? `<div class="sl-dte45${t.dte45FullNet < 0 ? ' neg' : ''}">45-DTE after-tax: ${t.dte45FullNet >= 0 ? '+' : ''}${formatMoney(t.dte45FullNet)} · ${Number(t.dte45Win).toFixed(1)}% win · ${t.dte45Trades} trades${t.dte45Worst != null ? ` · worst ${formatMoney(t.dte45Worst)}` : ''}</div>` : '';
           const adj = (isBucket && t.adjustShort) ? `<div class="sl-adj">⚙ ${t.adjustShort}</div>` : '';
+          // Win-rate bar on the visible row (this used to live only on the
+          // template cards, which rendered into a hidden container, so no
+          // bar was ever seen). Rolling for library rows, 45-DTE for
+          // validated bucket rows — the measure is labelled on the bar.
+          const cardWin = isBucket
+            ? (t.dte45Win != null ? { v: Number(t.dte45Win), m: '45-DTE' } : null)
+            : (t.rollingWin != null ? { v: Number(t.rollingWin), m: 'rolling' } : null);
+          const wrBar = cardWin ? `<div style="margin-top:4px;"><div style="display:flex; justify-content:space-between; font-size:9px; color:var(--muted);"><span>Win rate (${cardWin.m})</span><span style="font-weight:700; color:${cardWin.v >= 50 ? '#15824c' : '#cf3746'};">${cardWin.v}%</span></div><div style="height:5px; background:#e8ecf0; border-radius:3px; overflow:hidden;"><div style="height:100%; width:${Math.max(0, Math.min(100, cardWin.v))}%; background:${cardWin.v >= 50 ? '#15824c' : '#cf3746'};"></div></div></div>` : '';
           return `<div class="strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0"
             onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${esc(t.name)}');}">
-            <div class="sl-name"><span class="sl-name-text">${t.name} ${warn}</span><div class="sl-deploy ${sig.cls}" title="${sig.title}">${sig.text}</div>${dte45}${adj}</div>
+            <div class="sl-name"><span class="sl-name-text">${t.name} ${warn}</span><div class="sl-deploy ${sig.cls}" title="${sig.title}">${sig.text}</div>${dte45}${adj}${wrBar}</div>
             <div class="sl-mini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div>
             <div class="sl-pop">${pop}</div>
           </div>`;
@@ -8073,67 +8191,13 @@
           btn.setAttribute('aria-pressed', dir === filter ? 'true' : 'false');
         });
 
-        // Partition into Best vs Other. On top of the strict qualifiers, always
-        // surface a top-scored tier (min 5, ~15% of results, capped at 12) so the
-        // Best group stays meaningful under every filter. Best is ranked by score.
-        const scoredAll = filtered.map((t) => ({ t, sc: strategyScore(t) }));
-        const topN = Math.min(12, Math.max(5, Math.ceil(filtered.length * 0.15)));
-        const topSet = new Set([...scoredAll].sort((a, b) => b.sc - a.sc).slice(0, topN).map((x) => x.t.name));
-        const isBest = (t) => isBestStrategy(t) || topSet.has(t.name);
-        const bestList = filtered.filter(isBest).sort((a, b) => strategyScore(b) - strategyScore(a));
-        const otherList = filtered.filter((t) => !isBest(t));
-
-        const cardHtml = (t) => {
-          const m = btMetrics(t.name);
-          const poor = hasPoorBacktest(t);
-          const warnBadge = poor ? `<div style="background:#fee2e2;color:#991b1b;padding:4px 8px;border-radius:12px;font-size:9.5px;font-weight:800;margin:-4px -4px 4px;">🔴 High theoretical POP but poor historical performance</div>` : '';
-          // Verified rolling backtest (97 weekly trades, Jan 2025-Nov 2026, chain-data-daily.csv, model prices)
-          const rollBadge = t.badge ? `<div style="background:#0f8271;color:#fff;padding:4px 8px;border-radius:12px;font-size:9.5px;font-weight:800;margin:-4px -4px 4px;">⭐ ${t.badge}</div>` : '';
-          const rollLine = (t.rollingNet != null) ? `<div style="font-size:9.5px; font-weight:700; color:${t.rollingNet >= 0 ? '#15824c' : '#cf3746'}; margin-top:2px;">Rolling 97wk: ${t.rollingNet >= 0 ? '+' : ''}${formatMoney(t.rollingNet)} · ${t.rollingWin}% win · DD ${formatMoney(t.rollingDD)}</div><div style="font-size:9px; color:var(--muted);">Risk: ${t.risk || '—'}${t.risk === 'Unlimited' ? ' ⚠' : ''}</div>` : '';
-          // Round 3: win-rate bar — rolling for library templates, 45-DTE
-          // for validated bucket rows (the two measures are labelled, so
-          // the bar can never be read as the other measure's win rate).
-          const cardWin = (t.rollingWin != null) ? { v: Number(t.rollingWin), m: 'rolling' } : (t.dte45Win != null ? { v: Number(t.dte45Win), m: '45-DTE' } : null);
-          const wrBar = cardWin ? `<div style="margin-top:4px;"><div style="display:flex; justify-content:space-between; font-size:9px; color:var(--muted);"><span>Win rate (${cardWin.m})</span><span style="font-weight:700; color:${cardWin.v >= 50 ? '#15824c' : '#cf3746'};">${cardWin.v}%</span></div><div style="height:5px; background:#e8ecf0; border-radius:3px; overflow:hidden;"><div style="height:100%; width:${Math.max(0, Math.min(100, cardWin.v))}%; background:${cardWin.v >= 50 ? '#15824c' : '#cf3746'};"></div></div></div>` : '';
-          return `
-          <div class="tcard ${state.activeTemplateName === t.name ? 'active' : ''}" data-name="${t.name}" role="button" tabindex="0" aria-label="Load strategy: ${t.name}" onclick="loadTemplate('${t.name.replace(/'/g, "\\'")}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${t.name.replace(/'/g, "\\'")}');}">
-            <div class="thead">
-              <div class="tname">${t.name}</div>
-              ${t.pop ? `<span class="tpop">${t.pop}% POP${t.pop>=90?' ⭐':''}</span>` : ''}
-            </div>
-            ${warnBadge}
-            ${rollBadge}
-            ${rollLine}
-            ${wrBar}
-            <div class="tnote">${t.note}</div>
-            <div class="tmini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div>
-            <div style="font-size:9px; color:var(--muted); margin-top:6px; display:flex; gap:8px; flex-wrap:wrap;">
-              ${t.netCreditTarget ? `<span>💰 ${formatMoney(t.netCreditTarget)}</span>` : ''}
-              ${t.maxProfit ? `<span> ${formatMoney(t.maxProfit)}</span>` : ''}
-              ${t.maxLoss ? `<span>🛡 ${formatMoney(t.maxLoss)}</span>` : ''}
-              ${t.margin ? `<span>💼 ${t.margin}L</span>` : ''}
-              ${t.legs ? `<span>🔗 ${t.legs.length} legs</span>` : ''}
-              ${t.isHighPop ? `<span style="color:#6b4fbb; font-weight:700;">⭐ High-POP</span>` : ''}
-              ${m ? `<span style="color:#15824c; font-weight:700;">WR ${m.winRate}%</span>` : ''}
-              ${m ? `<span style="color:#0f8271; font-weight:700;">PF ${m.profitFactor === '∞' ? '∞' : Number(m.profitFactor).toFixed(2)}</span>` : ''}
-              ${m ? `<span style="color:#cf3746; font-weight:700;">DD ${formatMoney(m.maxDD)}</span>` : ''}
-              ${m && m.score != null ? `<span style="color:#6b4fbb; font-weight:700;">Score ${m.score.toFixed(1)}</span>` : ''}
-            </div>
-            <div style="margin-top:8px;">
-              <button type="button" class="btn small ghost" style="font-size:10px; padding:2px 8px;" onclick="event.stopPropagation(); backtestStrategy('${t.name.replace(/'/g, "\\'")}')" title="Load this strategy into the backtest panel and run it">🧪 Backtest</button>
-            </div>
-          </div>`;
-        };
-
-        let gridHtml = '';
-        gridHtml += `<div style="background:var(--teal-soft); border:1px solid var(--teal); border-radius:8px; padding:8px 10px; margin-bottom:8px; font-size:10.5px; line-height:1.5;"><strong>⭐ Verified pick (97-week rolling backtest, Jan 2025–Nov 2026):</strong> Best Overall — <strong>Optimized Symmetric 12-Leg (Workbench)</strong> (+₹28,279, 74.2% win, smallest drawdown ₹64,540, defined risk). Most Profitable — <strong>Mega Range 24-Leg</strong> (+₹2,48,184, 74.2% win, but max loss ₹7,34,389). Best in a rally — <strong>REVERSE Ratio Wings 1:2</strong> (only winner in the +12% Oct–Nov 2026 trend, +₹81,711).</div>`;
-        gridHtml += `<div class="strat-group-head"><span>Best Strategies</span><span class="strat-group-count">${bestList.length}</span><span class="strat-group-note">ranked by rolling backtest, defined risk &amp; POP</span></div>`;
-        gridHtml += `<div class="strat-group-grid" data-group="best">${bestList.map(cardHtml).join('')}</div>`;
-        if (!bestList.length) gridHtml += `<div class="strat-empty">No strategies meet the Best bar for this filter.</div>`;
-        gridHtml += `<div class="strat-group-head"><span>Other Strategies</span><span class="strat-group-count">${otherList.length}</span></div>`;
-        gridHtml += `<div class="strat-group-grid" data-group="other">${otherList.map(cardHtml).join('')}</div>`;
-        if (!otherList.length) gridHtml += `<div class="strat-empty">No other strategies for this filter.</div>`;
-        $('#templateGrid').innerHTML = gridHtml;
+        // The Best/Other card grid used to be rendered here into
+        // #templateGrid — but that container sat inside .template-scroll
+        // (display:none, never toggled), so the cards — and their
+        // win-rate bars — were invisible, and the grid's "Verified pick"
+        // banner still quoted stale interpolated-data figures. The grid
+        // is gone; the visible strategy list below carries the win-rate
+        // bar on every row (rowHtml).
         renderStrategyList();
       }
 
@@ -8490,29 +8554,33 @@
       }
 
       function renderAll() {
+        // One guarded panel render: a throw is logged, never propagated.
+        function guardedRender(fn, name) {
+          try { fn(); } catch (e) { console.warn(name + ' failed:', e); }
+        }
         // A single failing panel must never again take down the deck, the
         // dashboard strip and the simulator publish (5 Dec 2026: a
         // ReferenceError in renderBots aborted every renderAll before
         // renderPaperTrade / renderDashboardStrip / publishBuilderStrategy
-        // ran). The strip + publish run in `finally`, so they happen even
-        // when a panel render throws; the throw still propagates, so the
-        // failure stays visible in the console.
+        // ran). EACH panel render is guarded on its own, so a throw in
+        // one panel leaves the other thirteen standing; the failure stays
+        // visible in the console via console.warn.
         try {
-          renderLegs();
-          renderMetrics();
-          drawCombinedChart($('#payoffChart'));
-          renderOptionChain();
-          renderPayoffTable();
-          renderGreeks();
-          renderPnlTab();
-          renderFuturesChart();
-          renderRules();
-          renderRiskPanel();
-          try { renderBots(); } catch (e) { console.warn('renderBots failed:', e); }
-          renderPaperTrade();
-          updateOIAnalytics();
-          renderAIBots();
-          updateExportButtons();
+          guardedRender(renderLegs, 'renderLegs');
+          guardedRender(renderMetrics, 'renderMetrics');
+          guardedRender(() => drawCombinedChart($('#payoffChart')), 'drawCombinedChart');
+          guardedRender(renderOptionChain, 'renderOptionChain');
+          guardedRender(renderPayoffTable, 'renderPayoffTable');
+          guardedRender(renderGreeks, 'renderGreeks');
+          guardedRender(renderPnlTab, 'renderPnlTab');
+          guardedRender(renderFuturesChart, 'renderFuturesChart');
+          guardedRender(renderRules, 'renderRules');
+          guardedRender(renderRiskPanel, 'renderRiskPanel');
+          guardedRender(renderBots, 'renderBots');
+          guardedRender(renderPaperTrade, 'renderPaperTrade');
+          guardedRender(updateOIAnalytics, 'updateOIAnalytics');
+          guardedRender(renderAIBots, 'renderAIBots');
+          guardedRender(updateExportButtons, 'updateExportButtons');
         } finally {
           // Refresh the dashboard strip LAST: it reads values (ATM IV, VIX, PCR,
           // IV percentile) written by the renders above. Reading first left it
@@ -8806,15 +8874,6 @@
       $('#stratNameFilter')?.addEventListener('input', (e) => {
         state.stratNameFilter = e.target.value;
         renderStrategies();
-      });
-
-      // Template Selection
-      $('#templateGrid').addEventListener('click', (e) => {
-        const card = e.target.closest('.tcard');
-        if (!card) return;
-        const name = card.dataset.name;
-        loadTemplate(name);
-        $$('.tcard').forEach((c) => c.classList.toggle('active', c === card));
       });
 
       // Leg Table Inputs
@@ -9345,16 +9404,54 @@
         });
         return changed;
       }
-function loadPaperTrades() {
+      // Which trade the banner/dashboard/deck/bots monitor — persisted
+      // alongside the trades so a reload keeps monitoring the same trade
+      // instead of falling back to the first open one.
+      const activePaperTradeKey = 'nifty-active-paper-trade-v1';
+      function loadPaperTrades() {
+        const raw = localStorage.getItem(paperTradesCacheKey);
         try {
-          state.paperTrades = JSON.parse(localStorage.getItem(paperTradesCacheKey) || '[]');
-        } catch (_) { state.paperTrades = []; }
+          state.paperTrades = JSON.parse(raw || '[]');
+        } catch (_) {
+          // Corrupt stored JSON used to silently wipe the whole deck.
+          // Keep the raw value under a .corrupt key for recovery and say
+          // so, instead of losing every trade without a word.
+          try { localStorage.setItem(paperTradesCacheKey + '.corrupt', raw || ''); } catch (_) {}
+          state.paperTrades = [];
+          toast('Saved paper trades could not be read (corrupt data) — the raw value was kept as a backup and the deck starts empty.');
+        }
+        // Restore the monitored trade, but only if it still exists.
+        const savedActive = localStorage.getItem(activePaperTradeKey);
+        state.activePaperTradeId = (savedActive && state.paperTrades.some((t) => t.id === savedActive)) ? savedActive : (state.activePaperTradeId || null);
         if (stampTradeExpiries()) savePaperTrades();
       }
+      // Returns true when the trades (and the monitored-trade id) were
+      // stored; false when storage failed. Callers that toast success
+      // must check this instead of assuming the save worked.
       function savePaperTrades() {
         try {
           localStorage.setItem(paperTradesCacheKey, JSON.stringify(state.paperTrades));
-        } catch (_) {}
+          if (state.activePaperTradeId) localStorage.setItem(activePaperTradeKey, state.activePaperTradeId);
+          else localStorage.removeItem(activePaperTradeKey);
+          return true;
+        } catch (_) { return false; }
+      }
+
+      // Unique trade ids: bare Date.now() collides when two saves land in
+      // the same millisecond (and two tabs can share a millisecond too).
+      // A per-page counter + random suffix makes a collision impossible in
+      // practice; the id is only ever used as a lookup key.
+      let __tradeIdSeq = 0;
+      function nextTradeId() {
+        return 'trade-' + Date.now() + '-' + (__tradeIdSeq++) + '-' + Math.random().toString(36).slice(2, 6);
+      }
+
+      // Legs whose entry price is a Black-Scholes estimate rather than a
+      // live quote (their expiry's chain has not loaded yet). Futures are
+      // priced at the spot, not modelled, and a hand-typed entry is the
+      // user's own price — neither counts.
+      function modeledEntryLegs() {
+        return (state.legs || []).filter((l) => l.type !== 'FUT' && !l.entryPriceTyped && ltpFor(l).modeled);
       }
 
       // Load strategy from backtest results into builder
@@ -9487,25 +9584,29 @@ function loadPaperTrades() {
           toast('Load a complete strategy with prices first.');
           return;
         }
+        const modeledLegs = modeledEntryLegs();
         const trade = {
-          id: 'trade-' + Date.now(),
+          id: nextTradeId(),
           name: state.activeTemplateName || 'Custom Strategy',
           expiry: state.expiry,
-          entryDate: new Date().toISOString().slice(0, 10),
+          entryDate: localIsoDate(),
           entrySpot: getSpot(),
           targetDte: 5,
           status: 'open',
+          // A modelled entry is flagged on the trade (the deck shows it)
+          // so the P&L baseline is never mistaken for live quotes.
+          modeledEntry: modeledLegs.length > 0,
           positions: paperPositionsForSave(),
           events: [{ at: Date.now(), text: `Entered paper trade: ${state.activeTemplateName || 'Custom Strategy'}` }]
         };
         state.paperTrades.unshift(trade);
         state.activePaperTradeId = trade.id;
-        savePaperTrades();
+        if (!savePaperTrades()) { toast('Could not save the paper trade — browser storage is unavailable.'); return; }
         const deck = $('#paperTradeDeck');
         if (deck) { openAdvancedTools(); deck.open = true; }
         renderPaperTrade();
         renderBots();
-        toast('Paper trade started! Hold to 5 DTE, then close. Bots are now monitoring.');
+        toast('Paper trade started! Hold to 5 DTE, then close. Bots are now monitoring.' + (modeledLegs.length ? ` Note: ${modeledLegs.length} leg(s) were saved at modelled (~) entry prices — the live quotes had not arrived yet.` : ''));
       });
 
       $('#createPaperTradeBtn').addEventListener('click', () => {
@@ -9513,14 +9614,16 @@ function loadPaperTrades() {
           toast('Load a complete strategy with prices first.');
           return;
         }
+        const modeledLegs = modeledEntryLegs();
         const trade = {
-          id: 'trade-' + Date.now(),
+          id: nextTradeId(),
           name: state.activeTemplateName || 'Custom Strategy',
           expiry: state.expiry,
-          entryDate: new Date().toISOString().slice(0, 10),
+          entryDate: localIsoDate(),
           entrySpot: getSpot(),
           targetDte: 5,
           status: 'open',
+          modeledEntry: modeledLegs.length > 0,
           positions: paperPositionsForSave(),
           events: [{ at: Date.now(), text: `Created new paper trade: ${state.activeTemplateName || 'Custom Strategy'}` }]
         };
@@ -9531,7 +9634,7 @@ function loadPaperTrades() {
         if (deck) { openAdvancedTools(); deck.open = true; }
         renderPaperTrade();
         renderBots();
-        toast('New paper trade created! Hold to 5 DTE, then close.');
+        toast('New paper trade created! Hold to 5 DTE, then close.' + (modeledLegs.length ? ` Note: ${modeledLegs.length} leg(s) were saved at modelled (~) entry prices — the live quotes had not arrived yet.` : ''));
       });
 
       $('#loadSamplePaperTradeBtn').addEventListener('click', () => {
@@ -9550,8 +9653,19 @@ function loadPaperTrades() {
         const active = id ? state.paperTrades.find((t) => t.id === id) : state.paperTrades.find((t) => t.status === 'open');
         if (!active || active.status !== 'open') return;
         active.status = 'closed';
-        active.closedAt = new Date().toISOString().slice(0, 10);
-        try { active.closePnl = paperTradeLiveFigures(active).pnl; } catch (_) { active.closePnl = null; }
+        active.closedAt = localIsoDate();
+        // Close P&L is only final when every leg is live-priced: a
+        // modelled mark would freeze an estimate as the trade's result,
+        // and a leg with no price at all has no close P&L. The entry and
+        // close nets are stored too, so a closed row can show its legs
+        // and its entry → close nets without re-pricing.
+        try {
+          const figs = paperTradeLiveFigures(active);
+          const anyModeled = figs.perLeg.some((pl) => pl.modeled);
+          active.closePnl = (figs.missing || anyModeled) ? null : figs.pnl;
+          active.entryNet = figs.entryNet;
+          active.closeNet = figs.currentNet;
+        } catch (_) { active.closePnl = null; }
         if (state.activePaperTradeId === active.id) state.activePaperTradeId = null;
         active.events.unshift({ at: Date.now(), text: 'Closed paper trade.' });
         savePaperTrades();
@@ -9571,12 +9685,20 @@ function loadPaperTrades() {
         if (!trade) return;
         if (act === 'monitor') {
           state.activePaperTradeId = id;
+          savePaperTrades();
           renderPaperTrade();
           toast(`Monitoring "${trade.name}" in the Paper Trade Deck.`);
+        } else if (act === 'legs') {
+          if (__expandedClosedTrades.has(id)) __expandedClosedTrades.delete(id);
+          else __expandedClosedTrades.add(id);
+          renderPaperTradesList();
         } else if (act === 'load') {
           state.legs = JSON.parse(JSON.stringify(trade.positions || []));
           state.expiry = trade.expiry || state.expiry;
           state.activeTemplateName = trade.name;
+          // Tracking follows the loaded trade: monitor it from now on.
+          state.activePaperTradeId = id;
+          savePaperTrades();
           renderAll();
           toast(`Loaded "${trade.name}" into the builder.`);
         } else if (act === 'close') {
@@ -9595,25 +9717,27 @@ function loadPaperTrades() {
       // reachable from the trade itself. Appends — never overwrites.
       $('#savePaperTradeBtn')?.addEventListener('click', () => {
         if (!state.legs.length || !state.legs.every(hasEntryPrice)) { toast('Load a complete strategy with prices first.'); return; }
+        const modeledLegs = modeledEntryLegs();
         const trade = {
-          id: 'trade-' + Date.now(),
+          id: nextTradeId(),
           name: state.activeTemplateName || 'Custom Strategy',
           expiry: state.expiry,
-          entryDate: new Date().toISOString().slice(0, 10),
+          entryDate: localIsoDate(),
           entrySpot: getSpot(),
           targetDte: 5,
           status: 'open',
+          modeledEntry: modeledLegs.length > 0,
           positions: paperPositionsForSave(),
           events: [{ at: Date.now(), text: `Saved paper trade: ${state.activeTemplateName || 'Custom Strategy'} (hold to 5 DTE)` }]
         };
         state.paperTrades.unshift(trade);
         state.activePaperTradeId = trade.id;
-        savePaperTrades();
+        if (!savePaperTrades()) { toast('Could not save the paper trade — browser storage is unavailable.'); return; }
         const deck = $('#paperTradeDeck');
         if (deck) { openAdvancedTools(); deck.open = true; deck.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
         renderPaperTrade();
         renderBots();
-        toast('Paper trade saved — hold to 5 DTE, then close. Monitor it daily in the Paper Trade Deck.');
+        toast('Paper trade saved — hold to 5 DTE, then close. Monitor it daily in the Paper Trade Deck.' + (modeledLegs.length ? ` Note: ${modeledLegs.length} leg(s) were saved at modelled (~) entry prices — the live quotes had not arrived yet.` : ''));
       });
 
       $('#rollPaperBtn').addEventListener('click', () => {
@@ -9931,6 +10055,7 @@ function loadPaperTrades() {
               // Entry at (expiry - entryDte), exit at (expiry - exitDte); both known by expiry.
               let entrySpot = spot;
               let exitSpotOverride = null;
+              let exitIvUse = null;
               let ivUse = Number($('#btFallbackIv').value) / 100;
               if (realSeries.length) {
                 const observed = BacktestCore.historicalTrade(realSeries, expiry, stratEntryDte, stratExitDte);
@@ -9938,11 +10063,14 @@ function loadPaperTrades() {
                 entrySpot = observed.entry.spot;
                 ivUse = observed.entry.hasIv ? observed.entry.iv : ivUse;
                 exitSpotOverride = observed.exit.spot;
+                // Exit is marked at the exit day's observed IV (M4), not
+                // the entry day's.
+                exitIvUse = observed.exit.hasIv ? observed.exit.iv : null;
               }
               const atmUse = Math.round(entrySpot / 50) * 50;
               const strikesUse = [];
               for (let o = -60; o <= 60; o++) strikesUse.push(atmUse + o * 50);
-              const trades = simulateStrategy(strat, expiry, entrySpot, atmUse, strikesUse, stratEntryDte, stratExitDte, brokerage, slippage, lotSize, ivUse, exitSpotOverride);
+              const trades = simulateStrategy(strat, expiry, entrySpot, atmUse, strikesUse, stratEntryDte, stratExitDte, brokerage, slippage, lotSize, ivUse, exitSpotOverride, exitIvUse);
               trades.forEach(t => { t.strategy = strat.name; t.expiry = expiry; allTrades.push(t); });
             });
 
@@ -10765,15 +10893,22 @@ function finishBacktest() {
         $('#exportTradesBtn').disabled = false;
         $('#exportMonthlyBtn').disabled = false;
 
-        // Populate strategy filter
+        // Populate strategy filter — preserving the previous selection
+        // across rebuilds (same pattern as populateYearFilter): without
+        // this, a second backtest run reset the filter to "all" even
+        // though the strategy still exists in the new run.
+        const prevStrat = strategyFilter.value;
         const uniqueStrategies = [...new Set(allTrades.map(t => t.strategy))];
-        strategyFilter.innerHTML = '<option value="all">All Strategies</option>' + 
+        strategyFilter.innerHTML = '<option value="all">All Strategies</option>' +
           uniqueStrategies.map(s => `<option value="${s}">${s}</option>`).join('');
+        if (prevStrat && [...strategyFilter.options].some((o) => o.value === prevStrat)) strategyFilter.value = prevStrat;
 
-        // Populate year filter
+        // Populate year filter (same preservation as populateYearFilter).
+        const prevYear = yearFilter.value;
         const years = [...new Set(allTrades.map(t => new Date(t.entryDate).getFullYear()))].sort((a,b) => b-a);
-        yearFilter.innerHTML = '<option value="all">All Years</option>' + 
+        yearFilter.innerHTML = '<option value="all">All Years</option>' +
           years.map(y => `<option value="${y}">${y}</option>`).join('');
+        if (prevYear && [...yearFilter.options].some((o) => o.value === prevYear)) yearFilter.value = prevYear;
 
         // Summary cards — computed from the CURRENTLY FILTERED trades, so
         // the header numbers always match the table below. (Before this
@@ -10841,6 +10976,11 @@ function finishBacktest() {
           // summary lying).
           drawVBarChart($('#btDetailMonthlyChart'), chartMonthlyPnl(filtered, 'entryDate').map((m) => ({ label: m.label, value: m.pnl })), { title: 'Monthly Net P&L — filtered run (₹)' });
           drawVBarChart($('#btDetailYearlyChart'), chartYearlyPnl(filtered, 'entryDate').map((y) => ({ label: y.label, value: y.pnl })), { title: 'Yearly Net P&L — filtered run (₹)' });
+          // Blur both selects: a focused select jumps to its first option
+          // on Home-key scroll, which fired a change event and silently
+          // reverted the filter to "all".
+          strategyFilter.blur();
+          yearFilter.blur();
         }
 
         // Re-bind the filter handlers on every run (property assignment
@@ -11175,7 +11315,7 @@ function finishBacktest() {
       }
 
 
-      function simulateStrategy(strat, expiry, spot, atm, strikes, entryDte, exitDte, brokerage, slippage, lotSize, iv, exitSpotOverride) {
+      function simulateStrategy(strat, expiry, spot, atm, strikes, entryDte, exitDte, brokerage, slippage, lotSize, iv, exitSpotOverride, exitIv) {
         const trades = [];
         const entryDate = new Date(expiry);
         entryDate.setDate(entryDate.getDate() - entryDte);
@@ -11184,23 +11324,29 @@ function finishBacktest() {
         const holdDays = Math.max(1, entryDte - exitDte);
 
         // Build legs with strikes relative to ATM
+        // Fixed offsets, not random: the same strategy + expiry must price
+        // identically on every run (the old Math.random() strikes made
+        // Day-by-Day totals unreproducible).
         const legs = strat.legs.map(([action, type, offset, qty]) => {
           let targetStrike = atm + offset;
           if (strat.type === 'oi_put') {
-            targetStrike = atm - 200 - Math.floor(Math.random() * 200);
+            targetStrike = atm - 300;
           } else if (strat.type === 'oi_call') {
-            targetStrike = atm + 200 + Math.floor(Math.random() * 200);
+            targetStrike = atm + 300;
           } else if (strat.type === 'maxpain') {
-            const maxPain = atm + (Math.random() - 0.5) * 200;
+            const maxPain = atm;
             targetStrike = maxPain + offset;
           }
           const strike = strikes.reduce((c, s) => Math.abs(s - targetStrike) < Math.abs(c - targetStrike) ? s : c, strikes[0]);
           return { action, type, strike, qty, offset };
         });
 
-        // Proper Black-Scholes (European, r=0) — industry-standard pricing. Uses a real
-        // standard-normal CDF and expires to intrinsic as T -> 0. Replaces the earlier
-        // ad-hoc moneyness approximation which mispriced wings and skewed P&L.
+        // Black-Scholes (European, r=6.5%) via PayoffMath.optionModelPrice
+        // — the SAME rate the validation harness prices with. The old
+        // local copy priced at r=0 and understated entry credits (the 1:4
+        // Call Ratio read ₹29,717/trade instead of ₹39,563, −₹9,846),
+        // so Day-by-Day totals ran on a different rate than the validated
+        // figures. __ncdf below is still used for the entry deltas.
         const __ncdf = (x) => {
           // Standard normal CDF via Abramowitz-Stegun (accurate to ~1e-7)
           const t2 = 1 / (1 + 0.2316419 * Math.abs(x));
@@ -11227,13 +11373,8 @@ function finishBacktest() {
           const intrinsic = type === 'CE' ? Math.max(0, spotPrice - strike) : Math.max(0, strike - spotPrice);
           if (T <= 0 || !isFinite(iv) || iv <= 0) return Math.max(0, intrinsic);
           const sigma = Math.max(0.01, iv);
-          const sqrtT = Math.sqrt(T);
-          const d1 = (Math.log(spotPrice / strike) + 0.5 * sigma * sigma * T) / (sigma * sqrtT);
-          const d2 = d1 - sigma * sqrtT;
-          const price = type === 'CE'
-            ? spotPrice * __ncdf(d1) - strike * __ncdf(d2)
-            : strike * __ncdf(-d2) - spotPrice * __ncdf(-d1);
-          return Math.max(intrinsic, price, 0.05);
+          const price = PayoffMath.optionModelPrice(type, spotPrice, strike, T, sigma);
+          return Math.max(intrinsic, Number.isFinite(price) ? price : 0, 0.05);
         }
         function calcPremium(spotPrice, strike, dte, iv, type) {
           // Mark-to-market pricing: floor tiny DTE (e.g. 0-DTE intraday) to a fraction of a day.
@@ -11284,7 +11425,12 @@ function finishBacktest() {
           const sigma = Math.max(0.05, expiryIV) * Math.sqrt(T);
           spotAtExit = spot * Math.exp(-0.5 * sigma * sigma + sigma * __ninv(Math.random()));
         }
-        const exitIV = Math.max(0.08, expiryIV);
+        // Exit is marked at the EXIT day's observed ATM IV, not the entry
+        // day's — IV moves between entry and exit, and marking at the
+        // entry IV mis-stated the exit by ₹5,200–₹8,500/trade. Falls back
+        // to the entry IV when no exit IV was passed (e.g. the parameter
+        // sweep, which has no observed exit row).
+        const exitIV = Math.max(0.08, (isFinite(exitIv) && exitIv > 0 ? exitIv : expiryIV));
         const exitPremiums = legs.map((leg, i) => {
           const iv = exitIV;
           // At expiry (exitDte <= 0) options settle to intrinsic; otherwise mark to market.
@@ -11780,7 +11926,12 @@ function finishBacktest() {
         const nums = (values || []).map((v) => Number(v) || 0);
         const max = Math.max(0, ...nums);
         const min = Math.min(0, ...nums);
-        const span = (max - min) || 1;
+        // Floor the span only for an all-zero series (max === min === 0):
+        // a flat ₹0 history would otherwise draw ₹0 / −₹0 / −₹1 ticks
+        // from a span of 1. Small nonzero series keep their own span so
+        // the zero line stays at the bottom/top for all-positive/negative
+        // sets (the H/V bar charts draw bars from that line).
+        const span = (max === 0 && min === 0) ? 100 : ((max - min) || 1);
         return { max, min, span, zeroY: ((max - 0) / span) * plotH };
       }
 
@@ -11803,6 +11954,8 @@ function finishBacktest() {
       // Short ₹ label for bar annotations: ₹1.2L, ₹45k, -₹3.4k, ₹0.
       function chartShortMoney(v) {
         const n = Number(v) || 0;
+        // A sub-rupee magnitude rounds to zero — show ₹0, never "−₹0".
+        if (Math.abs(n) < 0.5) return '₹0';
         const sign = n < 0 ? '-' : '';
         const a = Math.abs(n);
         if (a >= 1e5) return `${sign}₹${(a / 1e5).toFixed(1).replace(/\.0$/, '')}L`;
@@ -12024,13 +12177,23 @@ function finishBacktest() {
         if (!wrap || !canvas) return;
         const open = (state.paperTrades || []).filter((t) => t.status !== 'closed');
         if (!open.length) { wrap.style.display = 'none'; return; }
+        // A trade with no price at all (pnl null) has no bar — it appears
+        // once a quote arrives, instead of drawing a false ₹0 bar.
         const bars = open.map((t) => {
-          let pnl = 0;
-          try { const figs = paperTradeLiveFigures(t); pnl = figs ? figs.pnl : 0; } catch (_) { pnl = 0; }
+          let pnl = null;
+          try { const figs = paperTradeLiveFigures(t); pnl = figs ? figs.pnl : null; } catch (_) { pnl = null; }
           return { label: t.name, value: pnl };
-        });
+        }).filter((b) => b.value !== null && b.value !== undefined);
+        if (!bars.length) { wrap.style.display = 'none'; return; }
         wrap.style.display = 'block';
         drawHBarChart(canvas, bars, { title: 'Open trades — live P&L (₹)' });
+      }
+
+      // Local calendar date (YYYY-MM-DD). toISOString() is UTC, so an
+      // 11pm EST save used to be stamped tomorrow's date.
+      function localIsoDate(d) {
+        const x = d || new Date();
+        return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
       }
 
       // Monitored trade: record one P&L point per calendar day the builder
@@ -12039,7 +12202,7 @@ function finishBacktest() {
       function recordPaperPnlHistory(trade, pnl) {
         if (!trade || !Number.isFinite(Number(pnl))) return false;
         if (!Array.isArray(trade.pnlHistory)) trade.pnlHistory = [];
-        const today = new Date().toISOString().slice(0, 10);
+        const today = localIsoDate();
         const last = trade.pnlHistory[trade.pnlHistory.length - 1];
         if (last && last.date === today) {
           if (last.pnl === Number(pnl)) return false;
@@ -12597,6 +12760,7 @@ function finishBacktest() {
                 const chainData = simulateChainForExpiry(expiry);
                 let entrySpot = chainData.spot;
                 let exitSpotOverride = null;
+                let exitIvUse = null;
                 let ivUse = Number($('#btFallbackIv').value) / 100;
                 if (sweepRealSeries.length) {
                   const observed = BacktestCore.historicalTrade(sweepRealSeries, expiry, stratEntryDte, stratExitDte);
@@ -12604,11 +12768,12 @@ function finishBacktest() {
                   entrySpot = observed.entry.spot;
                   ivUse = observed.entry.hasIv ? observed.entry.iv : ivUse;
                   exitSpotOverride = observed.exit.spot;
+                  exitIvUse = observed.exit.hasIv ? observed.exit.iv : null;
                 }
                 const atm = Math.round(entrySpot / 50) * 50;
                 const strikes = [];
                 for (let o = -60; o <= 60; o++) strikes.push(atm + o * 50);
-                const trades = simulateStrategy(strat, expiry, entrySpot, atm, strikes, stratEntryDte, stratExitDte, brokerage, slippage, lotSize, ivUse, exitSpotOverride);
+                const trades = simulateStrategy(strat, expiry, entrySpot, atm, strikes, stratEntryDte, stratExitDte, brokerage, slippage, lotSize, ivUse, exitSpotOverride, exitIvUse);
                 totalTrades += trades.length;
                 totalPnl += trades.reduce((s, t) => s + t.pnl, 0);
                 wins += trades.filter(t => t.pnl > 0).length;
@@ -13547,8 +13712,12 @@ function finishBacktest() {
         // button is bound to this function, and nothing else calls them.
         // (5 Dec 2026: TOTAL BOT SIGNALS stayed 0 forever because the only
         // caller was a dead window.runAIBots wrapper — see below.)
-        updateBotPerfDisplay();
+        // Consensus FIRST, then the perf display: computeConsensus is what
+        // counts this run's signals, so the perf display must read them
+        // after it runs — the old order left TOTAL BOT SIGNALS at 0 after
+        // the first click (and accumulating on every later click).
         updateConsensusDisplay();
+        updateBotPerfDisplay();
       }
 
       // ===================== MULTI-BOT PERFORMANCE & CONSENSUS SYSTEM =====================
@@ -13637,6 +13806,13 @@ function finishBacktest() {
       function computeConsensus() {
         const activeBots = aiBots.filter(b => b.active);
         if (!state.chain || activeBots.length === 0) return null;
+
+        // Per-run signal counts reset here, not accumulated: the old code
+        // incremented on every run, so TOTAL BOT SIGNALS both lagged one
+        // run behind (the perf display ran before computeConsensus) and
+        // grew by 5 on every click. Applied/wins/losses/pnl are lifetime
+        // and are preserved.
+        aiBots.forEach((b) => { if (botPerf[b.id]) botPerf[b.id].signals = 0; });
 
         const regime = classifyRegime();
         const vix = getLiveVix();
@@ -15746,24 +15922,55 @@ function finishBacktest() {
         reader.readAsText(file);
       }
 
+      // A leg is valid for import when it has a side, an option/future
+      // type and a positive strike; anything else is skipped, never
+      // loaded (a bad row used to break the legs table on render).
+      function isImportableLeg(leg) {
+        return leg && ['BUY', 'SELL'].includes(leg.action) && ['CE', 'PE', 'FUT'].includes(leg.type)
+          && Number.isFinite(Number(leg.strike)) && Number(leg.strike) > 0;
+      }
       function importFromJSON(data) {
         if (data.legs) {
-          // Preserve entry prices from JSON by marking them as manual
-          state.legs = data.legs.map(leg => ({
-            ...leg,
-            entryPrice: leg.entryPrice ?? leg.premium ?? null,
-            entryPriceManual: (leg.entryPrice !== undefined && leg.entryPrice !== null) || (leg.premium !== undefined && leg.premium !== null)
-          }));
-          renderAll();
+          const legs = (Array.isArray(data.legs) ? data.legs : []).filter(isImportableLeg);
+          if (!legs.length) { toast('Import skipped: no valid legs in the file.'); }
+          else {
+            // Preserve entry prices from JSON by marking them as manual
+            state.legs = legs.map(leg => ({
+              ...leg,
+              entryPrice: leg.entryPrice ?? leg.premium ?? null,
+              entryPriceManual: (leg.entryPrice !== undefined && leg.entryPrice !== null) || (leg.premium !== undefined && leg.premium !== null)
+            }));
+            renderAll();
+          }
         }
         if (data.calendarEvents) {
           localStorage.setItem('nifty-calendar-events', JSON.stringify(data.calendarEvents));
           loadCalendarEvents();
         }
         if (data.paperTrades) {
-          state.paperTrades = data.paperTrades;
-          localStorage.setItem('nifty-paper-trades-v1', JSON.stringify(data.paperTrades));
-          loadPaperTrades();
+          // Replacing the whole deck is destructive: confirm first, skip
+          // an empty array (it used to wipe every saved trade), and
+          // validate the shape — a trade needs an id, a name and a legs
+          // array, and every leg must be importable. All-or-nothing: a
+          // file with any invalid trade is rejected whole.
+          if (!Array.isArray(data.paperTrades)) { toast('Import skipped: paperTrades is not a list.'); }
+          else if (!data.paperTrades.length) { toast('Import skipped: the file has no paper trades — the saved deck is untouched.'); }
+          else {
+            const valid = data.paperTrades.filter((t) => t && typeof t.id === 'string' && typeof t.name === 'string' && Array.isArray(t.positions) && t.positions.every(isImportableLeg));
+            if (!valid.length) { toast('Import skipped: no valid paper trades in the file.'); }
+            else if (valid.length < data.paperTrades.length) { toast(`Import skipped: ${data.paperTrades.length - valid.length} trade(s) failed validation — fix the file and re-import.`); }
+            else if (confirm(`Replace the ${state.paperTrades.length} saved paper trade(s) with the ${valid.length} trade(s) from this file?`)) {
+              state.paperTrades = valid;
+              state.activePaperTradeId = null;
+              localStorage.setItem(paperTradesCacheKey, JSON.stringify(state.paperTrades));
+              localStorage.removeItem(activePaperTradeKey);
+              loadPaperTrades();
+              renderPaperTrade();
+              toast(`Imported ${valid.length} paper trade(s).`);
+            } else {
+              toast('Import cancelled — the saved deck is untouched.');
+            }
+          }
         }
       }
 
@@ -18427,7 +18634,7 @@ window.renderTradeLedger = function() {
         const fricStr = r.dayFriction > 0 ? '-₹' + r.dayFriction.toLocaleString('en-IN') : '₹0';
         const netStr = (r.dailyNetPnl >= 0 ? '+₹' : '-₹') + Math.abs(r.dailyNetPnl).toLocaleString('en-IN');
         const cumNetStr = (r.cumNetPnl >= 0 ? '+₹' : '-₹') + Math.abs(r.cumNetPnl).toLocaleString('en-IN');
-        const srcLabel = { observed: 'Observed', interpolated: 'Interp.', 'carried-forward': 'Carried', backfilled: 'Backfilled', simulated: 'Simulated' }[r.spotSource] || r.spotSource || '--';
+        const srcLabel = { observed: 'Observed', interpolated: 'Interp.', carried: 'Carried', 'carried-forward': 'Carried', backfilled: 'Backfilled', simulated: 'Simulated' }[r.spotSource] || r.spotSource || '--';
         const quoteLabel = { real: 'Real', model: 'Model', mixed: 'Mixed' }[r.quoteSource] || 'Model';
         return `
           <tr${isWin ? '' : ' class="tr-loss"'}>
@@ -18440,7 +18647,7 @@ window.renderTradeLedger = function() {
             <td class="num" style="color:#a8690b;">${fricStr}</td>
             <td class="num" style="color:${isWin ? '#15824c' : '#cf3746'}; font-weight:700;">${netStr}</td>
             <td class="num" style="color:${r.cumNetPnl >= 0 ? '#0f8271' : '#cf3746'}; font-weight:800;">${cumNetStr}</td>
-            <td style="text-align:center; font-size:10px; color:#6a7686;" title="Data provenance — spot & IV: Observed = real close, Interp. = interpolated between weekly closes (does not occur in the current data), Carried/Backfilled = no row in the file. Option marks: Real = real LTP from a chain snapshot, Model = Black-Scholes model price, Mixed = some legs real, some modelled">${srcLabel} · ${quoteLabel}</td>
+            <td style="text-align:center; font-size:10px; color:#6a7686;" title="Data provenance — spot & IV: Observed = real close, Interp. = interpolated between weekly closes (does not occur in the current data), Carried = this row's IVs were carried from the previous observed day, Carried-forward/Backfilled = no row in the file. Option marks: Real = real LTP from a chain snapshot, Model = Black-Scholes model price, Mixed = some legs real, some modelled">${srcLabel} · ${quoteLabel}</td>
             <td style="text-align:center; font-size:11px;">
               <span style="display:inline-block; padding:2px 8px; border-radius:10px; font-weight:700; background:${isWin ? '#e4f5ec' : '#fdeaec'}; color:${isWin ? '#15824c' : '#cf3746'};">
                 ${isWin ? '✅ Profit' : '❌ Loss'}${r.closedEarly ? (r.closeReason === 'SL' ? ' \u00b7 SL exit' : ' \u00b7 PT exit') : ''}

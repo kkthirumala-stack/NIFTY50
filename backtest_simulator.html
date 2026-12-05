@@ -795,8 +795,8 @@
     catch (error) { clearDayWiseSimulation(); status(error.message); return; }
     {
       const src = {}; result.rows.forEach(r => { src[r.spotSource] = (src[r.spotSource] || 0) + 1; });
-      const note = src.interpolated || src['carried-forward'] || src.backfilled
-        ? ` Path: ${src.observed || 0} observed, ${src.interpolated || 0} interpolated, ${(src['carried-forward'] || 0) + (src.backfilled || 0)} carried (data has no daily closes for those days).`
+      const note = src.interpolated || src.carried || src['carried-forward'] || src.backfilled
+        ? ` Path: ${src.observed || 0} observed, ${src.interpolated || 0} interpolated, ${(src.carried || 0) + (src['carried-forward'] || 0) + (src.backfilled || 0)} carried (carried = IVs carried from the previous observed day, or no daily close for those days).`
         : (src.simulated ? ' Path: synthetic random walk.' : ' Path: observed history.');
       status('Net P&L includes brokerage, slippage, STT, exchange, SEBI, stamp duty and GST on entry and exit.' + note);
     }
