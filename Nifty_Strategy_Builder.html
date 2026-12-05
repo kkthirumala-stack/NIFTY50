@@ -332,8 +332,23 @@
     body[data-layout="single"] .workspace { grid-template-columns: minmax(0, 1fr); }
     body[data-layout="single"] .rail, body[data-layout="single"] section.board[aria-label="Positions"], body[data-layout="single"] .street { grid-column: 1; position: static; max-height: none; }
     body[data-layout="single"] #advancedTools { grid-column: 1 / -1; }
+    /* Single-column layout (default): the direction buttons + Sort/Filter/
+       Name row sit below the 35-card grid in DOM order, so they are only
+       reachable after scrolling past every card. Reorder them above the
+       list with flex order only — DOM order and the Pro rail (controls
+       pinned at the rail bottom) are unchanged. */
+    body[data-layout="single"] .dir-filter-row { order: 1; }
+    body[data-layout="single"] .rail-controls { order: 2; }
+    /* Round 8 (group F): the quick-filter pills sit between the controls
+       and the list; the list moves to order 4. The pills row is sticky
+       (see .strat-pill-row) so it stays visible while the list scrolls —
+       the rail's overflow:hidden would pin it in place, so single-column
+       makes the rail's overflow visible. */
+    body[data-layout="single"] .strat-pill-row { order: 3; }
+    body[data-layout="single"] .strategy-name-list { order: 4; }
+    body[data-layout="single"] .rail { overflow: visible; }
     body[data-layout="pro"] .workspace { grid-template-columns: 250px minmax(520px, 1.1fr) minmax(420px, .9fr); }
-    body[data-layout="pro"] .rail { grid-column: 1; position: sticky; top: 12px; max-height: calc(100vh - 24px); }
+    body[data-layout="pro"] .rail { grid-column: 1; position: sticky; top: 72px; max-height: calc(100vh - 84px); }
     body[data-layout="pro"] section.board[aria-label="Positions"] { grid-column: 2; }
     body[data-layout="pro"] .street { grid-column: 3; }
     body[data-layout="pro"] #advancedTools { grid-column: 2 / -1; }
@@ -348,8 +363,10 @@
 
     /* Flex column capped at the viewport height: the strategy list flexes to
        whatever space is left, so the filter chips and Sort by row always stay
-       visible instead of falling below the fold. */
-    .rail { grid-column: 1; padding: 0; overflow: hidden; position: sticky; top: 12px; display: flex; flex-direction: column; max-height: calc(100vh - 24px); }
+       visible instead of falling below the fold. Sticky top is 72px so the
+       rail clears the sticky topnav (min-height 60px, taller when wrapped)
+       — the same 72px already used as scroll-margin-top. */
+    .rail { grid-column: 1; padding: 0; overflow: hidden; position: sticky; top: 72px; display: flex; flex-direction: column; max-height: calc(100vh - 84px); }
     section.board[aria-label="Positions"] { grid-column: 2; }
     .street { grid-column: 3; display: grid; gap: 12px; min-width: 0; }
     /* Grid items default to min-width:auto, so a wide table or tab strip
@@ -422,6 +439,21 @@
     .dir-btn[data-dir="Other Strategies"][aria-pressed="true"] { background: var(--amber); }
     .dir-btn[data-dir="All"][aria-pressed="true"] { background: var(--teal); }
     .dir-btn .count { font-size: 10px; font-weight: 700; opacity: .75; }
+
+    /* Round 8 (group F): quick-filter pills — one more filter axis above
+       the list, sitting with the Sort/Filter/Name controls. In Pro the
+       row sits under the rail head, above the internally-scrolling list,
+       so it stays visible without sticking. In single-column the card
+       grid scrolls with the page, so the row is sticky below the topnav
+       (top 72px — the same offset as the rail's sticky top and the
+       scroll-margin-top convention; the header is 60px min-height) with
+       an opaque background so cards never show through it. */
+    .strat-pill-row { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 4px; }
+    .strat-pill { padding: 4px 11px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--panel); color: var(--muted); font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .strat-pill:hover { border-color: #9fb0c0; color: var(--text); }
+    .strat-pill.active { background: var(--teal); border-color: transparent; color: #fff; }
+    .strat-pill.deployable.active { background: #15824c; border-color: transparent; }
+    body[data-layout="single"] .strat-pill-row { position: sticky; top: 72px; z-index: 5; background: var(--panel); box-shadow: 0 1px 0 var(--border); }
 
     /* Flat strategy name list (replaces category buckets) */
     .strategy-name-list { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); margin: 10px 12px 8px; overflow: hidden; }
@@ -499,7 +531,7 @@
     .strategy-list-row .sl-note { margin-top: 10px; padding: 7px 10px; font-size: 10.5px; line-height: 1.45; color: var(--text); background: var(--surface-muted); border-left: 3px solid var(--teal); border-radius: 0 6px 6px 0; }
     /* Narrow cards (small grid columns, Pro rail): stats wrap 2×2 so the
        hero P&L never overflows its cell. */
-    @container (max-width: 460px) {
+    @container (max-width: 520px) {
       .strategy-list-row .sl-stats { flex-wrap: wrap; row-gap: 8px; }
       .strategy-list-row .sl-stat { flex: 1 1 40%; border-left: none; }
       .strategy-list-row .sl-stat:nth-child(even) { border-left: 1px solid var(--border); }
@@ -1168,7 +1200,7 @@
     }
     .dash-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
-  @media (max-width: 1080px) {
+  @media (max-width: 1250px) {
     .workspace,
     body[data-layout="dashboard"] .workspace,
     body[data-layout="pro"] .workspace { grid-template-columns: minmax(0, 1fr); }
@@ -1177,10 +1209,11 @@
     .workspace .street .tabs,
     .workspace .street .tab-pane { min-width: 0; max-width: 100%; }
     /* Pro is a 3-column workbench (250px rail + 520px + 420px minimums =
-       a 1214px floor) — without these overrides it never collapses below
-       1080px and the page overflows at 1024px. The pro rules above have
-       higher specificity than the plain .workspace/.rail selectors, so
-       they must be repeated here, not just inherited. */
+       a 1214px floor, ~1250px with the shell padding) — without these
+       overrides it never collapses below 1250px and the page overflows
+       at 1081–1249px. The pro rules above have higher specificity than
+       the plain .workspace/.rail selectors, so they must be repeated
+       here, not just inherited. */
     body[data-layout="pro"] .rail,
     body[data-layout="pro"] section.board[aria-label="Positions"],
     body[data-layout="pro"] .street { grid-column: 1; position: static; max-height: none; }
@@ -1423,6 +1456,17 @@
           <h2>Strategies</h2>
           <span class="muted" id="templateCount"></span>
         </div>
+        <div class="strat-pill-row" id="stratPillRow" role="group" aria-label="Quick filter strategies by group">
+          <button class="strat-pill active" type="button" data-pill="all" aria-pressed="true">All</button>
+          <button class="strat-pill" type="button" data-pill="45dte" aria-pressed="false">45-DTE Range</button>
+          <button class="strat-pill" type="button" data-pill="longrange" aria-pressed="false">Long Range</button>
+          <button class="strat-pill" type="button" data-pill="pb" aria-pressed="false">Profit Breakout</button>
+          <button class="strat-pill" type="button" data-pill="pr" aria-pressed="false">PR Sundar</button>
+          <button class="strat-pill" type="button" data-pill="smooth" aria-pressed="false">Smooth</button>
+          <button class="strat-pill" type="button" data-pill="adjusted" aria-pressed="false">Adjusted</button>
+          <button class="strat-pill" type="button" data-pill="library" aria-pressed="false">Library</button>
+          <button class="strat-pill deployable" type="button" data-pill="deployable" aria-pressed="false" title="Only rows whose Deploy signal is Yes">Deployable Only</button>
+        </div>
 <div class="strategy-name-list" role="listbox" aria-label="Select a strategy">
   <div class="strategy-list-head">
     <span id="strategyListCount"></span> strategies
@@ -1436,7 +1480,7 @@
           <button class="dir-btn" type="button" data-dir="Bearish" aria-pressed="false">Bearish <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Non-Directional" aria-pressed="false">Non-Directional <span class="count"></span></button>
         </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:12px; align-items:center;">
+        <div class="rail-controls" style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:12px; align-items:center;">
           <label style="display:flex; align-items:center; gap:6px;">
             <span style="color:var(--muted);">Sort by:</span>
             <select id="stratSortBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
@@ -2881,7 +2925,7 @@
               <li><strong>Deflated Sharpe:</strong> Adjusts for multiple strategy variants tested (Bailey & López de Prado).</li>
             </ul>
             <h3>Validated Strategy Performance (Research Consensus)</h3>
-            <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Research-consensus figures from published studies — not backtests of this builder's data. See the strategy guide for sources and the verified 97-week / 45-DTE results.</div>
+            <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Research-consensus figures from published studies — not backtests of this builder's data. See the strategy guide for sources and the verified 100-week / 45-DTE results.</div>
             <table class="payoff-table" style="margin-top:8px;">
               <thead>
                 <tr>
@@ -3620,7 +3664,7 @@
           </div>
 
           <h3>Strategy Comparison Matrix</h3>
-          <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Live values — computed from the 17 templates at the current spot, IV and expiry (Net Credit, Max Profit/Loss, breakevens, POP and margin are the live payoff panel's own math; the last column is each template's verified rolling 97-week result).</div>
+          <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Live values — computed from the 17 templates at the current spot, IV and expiry (Net Credit, Max Profit/Loss, breakevens, POP and margin are the live payoff panel's own math; the last column is each template's verified rolling 100-week result).</div>
           <div style="display:flex; gap:10px; margin-bottom:12px;">
             <button class="btn primary" id="genComparisonBtn" type="button">Generate Comparison</button>
             <button class="btn ghost" id="exportComparisonBtn" type="button" disabled>Export Matrix CSV</button>
@@ -3638,7 +3682,7 @@
                 <th class="num">POP %</th>
                 <th class="num">Margin (₹L)</th>
                 <th class="num">Regime</th>
-                <th class="num">Rolling 97wk</th>
+                <th class="num">Rolling 100wk</th>
               </tr>
             </thead>
             <tbody id="comparisonMatrixBody"></tbody>
@@ -3722,7 +3766,7 @@
         <summary><span> Strategy Screener</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Screen the library by validated figures</h3>
-          <p class="muted" style="font-size:11px;">Library rows show rolling 97-week figures; validated bucket rows show 45-DTE after-tax figures (92 trades). Backtesting Period and Liquidity filters are not offered — our history starts Jan 2025 and we carry no per-strategy liquidity data. BACKTEST runs the Day-by-Day backtest for that strategy.</p>
+          <p class="muted" style="font-size:11px;">Library rows show rolling 100-week figures; validated bucket rows show 45-DTE after-tax figures (92 trades). Backtesting Period and Liquidity filters are not offered — our history starts Jan 2025 and we carry no per-strategy liquidity data. BACKTEST runs the Day-by-Day backtest for that strategy.</p>
           <div class="oi-summary" id="ivScreenerRow" aria-label="IV screener">
             <div class="oi-sum" title="CE+PE average ATM IV from the live chain — the same average the 1y history uses for IV Rank / IV Percentile. The dashboard's ATM IV is the CE-first IV instead, so the two can differ by a point or so."><span class="k">Current IV (ATM avg)</span><span class="v" id="scrCurIv">--</span></div>
             <div class="oi-sum"><span class="k">IV Rank (1y)</span><span class="v" id="scrIvr">--</span></div>
@@ -4144,14 +4188,6 @@
       const $ = (selector) => document.querySelector(selector);
       const $$ = (selector) => document.querySelectorAll(selector);
 
-      // Format a Date as DD MMM YYYY HH:mm:ss IST (UTC+5:30)
-      function formatISTDateTime(d = new Date()) {
-        const local = new Date(d.getTime() + 5 * 60 * 60 * 1000 + 30 * 60 * 1000);
-        const pad = (n) => String(n).padStart(2, '0');
-        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        return `${pad(local.getDate())} ${months[local.getMonth()]} ${local.getFullYear()} ${pad(local.getHours())}:${pad(local.getMinutes())}:${pad(local.getSeconds())} IST`;
-      }
-
       const chainCacheKey = 'nifty-option-chain-cache-v1';
       const paperTradesCacheKey = 'nifty-paper-trades-v1';
 
@@ -4237,6 +4273,11 @@
         legs: [],
         activeFilter: 'All',
         stratNameFilter: '',
+        // Round 8 (group F): quick-filter pill — 'all' | a group key
+        // ('45dte' | 'longrange' | 'pb' | 'pr' | 'smooth' | 'adjusted' |
+        // 'library') | 'deployable'. Lives in state so it survives
+        // re-renders, like stratNameFilter.
+        stratPillFilter: 'all',
         refreshTimer: null,
         activeTemplateName: null,
         chartPanOffset: 0,
@@ -4264,10 +4305,10 @@
         name: "Optimized Symmetric 12-Leg (Workbench)",
         group: "Non-Directional",
         pop: 95.9,
-        rollingNet: 28279,
-        rollingWin: 74.2,
-        rollingDD: 64540,
-        rollingTrades: 97,
+        rollingNet: 6989,
+        rollingWin: 75,
+        rollingDD: 70229,
+        rollingTrades: 100,
         risk: 'Defined',
         badge: 'Best Overall',
         isHighPop: true,
@@ -4297,10 +4338,10 @@
         name: "Monthly 5000pt Range Shield 16-Leg (Center-Profit, POP >83%)",
         group: "Non-Directional",
         pop: 83.6,
-        rollingNet: -32359,
-        rollingWin: 25.8,
-        rollingDD: 74640,
-        rollingTrades: 97,
+        rollingNet: -69343,
+        rollingWin: 23,
+        rollingDD: 92345,
+        rollingTrades: 100,
         risk: 'Defined',
         isHighPop: true,
         note: "16-leg monthly perimeter that now earns at the money. Original ±800 / ±1200 / ±2000 / ±2600 / ±3200 ladder plus a centre short ATM straddle hedged by ±600 wings. The centre is the max-profit zone (≈₹13.7k per set), so a flat/range-bound expiry pays instead of losing the old ATM debit. Defined risk with breakevens near ±1,080 and the outer profitable band at ±1,320 to ±2,140.",
@@ -4333,12 +4374,11 @@
         name: "Mega Range All-In-One 24-Leg (POP >95%)",
         group: "Non-Directional",
         pop: 95.8,
-        rollingNet: 248184,
-        rollingWin: 74.2,
-        rollingDD: 101149,
-        rollingTrades: 97,
+        rollingNet: 150604,
+        rollingWin: 79,
+        rollingDD: 169016,
+        rollingTrades: 100,
         risk: 'Defined',
-        badge: 'Most Profitable',
         isHighPop: true,
         note: "Combines all 6 high-POP wide strategies into one mega-wide perimeter. ±400 to ±4200 strikes both sides. Inner credit layers + mid protection + outer catastrophe wings. Defined risk both wings via balanced long/short leg counts (12 SELL + 12 BUY).",
         adjustmentNote: "💡 <strong>Mega Range Protocol:</strong> Deploy at 45 DTE. Execute Batch A (12 SELL income) first to collect credit. Then Batch B (12 BUY protection) using collected premium. Breakeven corridor: ~8,400 points (3.4σ). Target 45-55% net credit. Adjust: roll tested income layers further OTM when spot approaches short strike.",
@@ -4380,10 +4420,10 @@
         name: "Multi-Tier Fortress 12-Leg (POP >92%)",
         group: "Non-Directional",
         pop: 92.2,
-        rollingNet: 15374,
-        rollingWin: 48.5,
-        rollingDD: 169926,
-        rollingTrades: 97,
+        rollingNet: 86805,
+        rollingWin: 51,
+        rollingDD: 163168,
+        rollingTrades: 100,
         risk: 'Defined',
         isHighPop: true,
         note: "12-leg multi-tier symmetric fortress. 8 BUY perimeter shields + 4 SELL ratio income layers (±750 / ±1800). 4,100 pt breakeven corridor (2.1σ).",
@@ -4412,10 +4452,10 @@
         name: "12-Leg Matrix (Inline Editable Entry Prices)",
         group: "Non-Directional",
         pop: 91.8,
-        rollingNet: -66780,
-        rollingWin: 51.5,
-        rollingDD: 131243,
-        rollingTrades: 97,
+        rollingNet: 40260,
+        rollingWin: 54,
+        rollingDD: 126238,
+        rollingTrades: 100,
         risk: 'Defined',
         isHighPop: true,
         note: "User-provided NSE prices (Spot ~25,100). 12-leg symmetric ±50/±550/±750/±1350/±1750/±2350. Batch A: 8 BUY hedges, Batch B: 4 SELL income (2×/6× ratio). All entry prices editable inline. Matches exact tier names and order from workbench.",
@@ -4451,10 +4491,10 @@
         name: "Weekend Rapid Theta Harvester 10-Leg (POP >91%)",
         group: "Non-Directional",
         pop: 91.2,
-        rollingNet: -92730,
-        rollingWin: 47.4,
-        rollingDD: 259864,
-        rollingTrades: 97,
+        rollingNet: 7648,
+        rollingWin: 49,
+        rollingDD: 205286,
+        rollingTrades: 100,
         risk: 'Defined',
         isHighPop: true,
         note: "10-leg weekend decay harvester. Thursday entry to capture 3-day holiday/weekend theta decay outside 1.8 SD (±1300 / ±1800) with capped disaster wings.",
@@ -4481,10 +4521,10 @@
         name: "Triple-Nested Iron Condor (12-Leg)",
         group: "Non-Directional",
         pop: 91,
-        rollingNet: 14561,
-        rollingWin: 63.9,
-        rollingDD: 95462,
-        rollingTrades: 97,
+        rollingNet: -44200,
+        rollingWin: 64,
+        rollingDD: 101133,
+        rollingTrades: 100,
         risk: 'Defined',
         badge: 'Lowest Max Loss',
         isHighPop: true,
@@ -4515,10 +4555,10 @@
         name: "2.5-SD Deca-Condor 10-Leg (POP >90%)",
         group: "Non-Directional",
         pop: 90.4,
-        rollingNet: -141531,
-        rollingWin: 45.4,
-        rollingDD: 298987,
-        rollingTrades: 97,
+        rollingNet: -46187,
+        rollingWin: 47,
+        rollingDD: 213352,
+        rollingTrades: 100,
         risk: 'Defined',
         isHighPop: true,
         note: "10-leg double-decker condor. Short credit layers outside 2.5 SD (±1600 & ±2000) with layered disaster wings. 90.3% empirical POP.",
@@ -4545,10 +4585,10 @@
         name: "Optimized Symmetric 12-Leg (Ratio Variant)",
         group: "Non-Directional",
         pop: 84.4,
-        rollingNet: -66780,
-        rollingWin: 51.5,
-        rollingDD: 131243,
-        rollingTrades: 97,
+        rollingNet: 40260,
+        rollingWin: 54,
+        rollingDD: 126238,
+        rollingTrades: 100,
         risk: 'Defined',
         isHighPop: true,
         note: "External 12-leg matrix · 8 BUY hedges (Batch A) + 4 SELL income layers (Batch B) with 2×/6× ratio on income legs. 44 DTE, 81% skew warp.",
@@ -4581,10 +4621,10 @@
         name: "12-Leg Matrix: Original 29-Dec-2026 (+₹51k Credit)",
         group: "Non-Directional",
         pop: 84.4,
-        rollingNet: -64980,
-        rollingWin: 51.5,
-        rollingDD: 132230,
-        rollingTrades: 97,
+        rollingNet: 39245,
+        rollingWin: 55,
+        rollingDD: 127266,
+        rollingTrades: 100,
         risk: 'Defined',
         maxProfit: 109525,
         maxLoss: -59475,
@@ -4625,11 +4665,12 @@
         name: "Long Range (10-Leg Profit Utilization)",
         group: "Non-Directional",
         pop: 78.3,
-        rollingNet: 103278,
-        rollingWin: 52.6,
-        rollingDD: 102374,
-        rollingTrades: 97,
+        rollingNet: 163165,
+        rollingWin: 55,
+        rollingDD: 99348,
+        rollingTrades: 100,
         risk: 'Unlimited',
+        badge: 'Most Profitable',
         isHighPop: true,
         note: "10-leg ladder: ATM Straddle + 2x inner shorts + 1x intermediate buys + 3x outer ratio + 2x financed tail hedges. 45 DTE optimal.",
         adjustmentNote: "💡 <strong>Long Range Execution:</strong> Phase 1: Buy L5/L6 (wings), then L1/L2 (ATM), then sell L3/L4/L7/L8. Phase 2: Day 20-25 (50% theta decay), buy L9/L10 with paper profits. Target: 50-60% of entry credit. Stop: Day 21 before expiry. Fully defined risk ladder.",
@@ -4654,10 +4695,10 @@
         name: "Optimized Symmetric 12-Leg (Ratio Variant - Credit Adjusted)",
         group: "Non-Directional",
         pop: 75.7,
-        rollingNet: -70172,
-        rollingWin: 48.5,
-        rollingDD: 120903,
-        rollingTrades: 97,
+        rollingNet: 21776,
+        rollingWin: 51,
+        rollingDD: 116480,
+        rollingTrades: 100,
         risk: 'Defined',
         isHighPop: true,
         note: "Credit-adjusted variant: Inner longs shifted ±100, 4-lot wings shifted ±100 → converts debit to +₹10k credit. Peak ±550/±1350 shorts intact.",
@@ -4702,10 +4743,10 @@
         name: "Optimized Symmetric 12-Leg (REVERSE - Ratio Wings 1:2)",
         group: "Non-Directional",
         pop: 35,
-        rollingNet: -126262,
-        rollingWin: 46.4,
-        rollingDD: 191557,
-        rollingTrades: 97,
+        rollingNet: -210605,
+        rollingWin: 43,
+        rollingDD: 235450,
+        rollingTrades: 100,
         risk: 'Defined',
         badge: 'Best in Trend',
         isHighPop: false,
@@ -4739,10 +4780,10 @@
         name: "Optimized Symmetric 12-Leg (Workbench - REVERSE)",
         group: "Non-Directional",
         pop: 30,
-        rollingNet: 31049,
-        rollingWin: 49.5,
-        rollingDD: 100635,
-        rollingTrades: 97,
+        rollingNet: -76565,
+        rollingWin: 49,
+        rollingDD: 132338,
+        rollingTrades: 100,
         risk: 'Unlimited',
         isHighPop: false,
         note: "REVERSE: Long volatility / debit structure. 8 SELL hedges + 4 BUY income. Profits from large moves (>±1350). Debit paid = max loss. 45 DTE optimal.",
@@ -4774,10 +4815,10 @@
         name: "Optimized Symmetric 12-Leg (REVERSE - Widened Wings ±1500/±2000)",
         group: "Non-Directional",
         pop: 30,
-        rollingNet: 173664,
-        rollingWin: 52.6,
-        rollingDD: 122996,
-        rollingTrades: 97,
+        rollingNet: 43092,
+        rollingWin: 51,
+        rollingDD: 148690,
+        rollingTrades: 100,
         risk: 'Unlimited',
         isHighPop: false,
         note: "REVERSE with widened wings · Same 8 SELL hedges, BUY wings at ±1500/±2000. Lower debit, wider profit zone, higher breakevens.",
@@ -4810,10 +4851,10 @@
         name: "Optimized Symmetric 12-Leg (REVERSE - Calendar Overlay)",
         group: "Non-Directional",
         pop: 30,
-        rollingNet: 125603,
-        rollingWin: 49.5,
-        rollingDD: 230289,
-        rollingTrades: 97,
+        rollingNet: -89605,
+        rollingWin: 48,
+        rollingDD: 252121,
+        rollingTrades: 100,
         risk: 'Unlimited',
         isHighPop: false,
         note: "REVERSE + Calendar: Sell near-term ATM (7 DTE) to fund far-term wings (45 DTE). Theta positive overlay on long vol structure.",
@@ -4850,10 +4891,10 @@
         name: "NIFTY Weekly ATM Short Straddle 9:20",
         group: "Short Straddles",
         pop: 50,
-        rollingNet: 94554,
-        rollingWin: 51.5,
-        rollingDD: 129654,
-        rollingTrades: 97,
+        rollingNet: -13041,
+        rollingWin: 48,
+        rollingDD: 136439,
+        rollingTrades: 100,
         risk: 'Unlimited',
         isHighPop: false,
         note: "Weekly ATM Short Straddle — entry 09:20, exit 15:15. Sell 1 Lot ATM CE + ATM PE. 25% leg stop loss with SL-to-cost. VIX filter 12-20 for entry. Undefined risk defined by per-leg SL. Best benchmark for validating builder, risk controls, P&L and backtest engine.",
@@ -5093,7 +5134,7 @@
         risk: 'Unlimited',
         note: "PR Sundar video Trade 2 redesigned at 45 DTE, report spec as written: synthetic long at −850, sell 2x CE +150, buy CE +1000 upside cap — NO put wing, so the downside is open through the naked short PE (unlimited risk; the −₹16,26,535 'max loss' in the stats window is not a cap). Bullish-only entries (entry spot above its 20-day SMA): 34/45 = 75.6% win, +₹2,22,001 after full costs on real NSE data, avg +₹4,933/trade, worst −₹69,190, max drawdown ₹1,39,701. Exit at 50% of entry premium or 21 DTE, whichever first. Entry debit ₹17,785; max profit ₹47,215; breakevens 25,024 / 26,476. Only just over the gate — one fewer win drops it under 75%.",
         adjustmentNote: "Tested management is PT50 or exit at 21 DTE, whichever first: loading this sets the Back-Dated Simulator Profit Target to 50%; the Day-by-Day Backtest exits this row at 21 DTE (wired per-template, not via the global Exit DTE select). In the Back-Dated Simulator the trade runs to the expiry you pick — take the 21-DTE exit yourself (PT50 still applies there). No stop-loss was tested. Unlimited downside: if spot falls hard the short PE loses without a cap — close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.",
-        adjustShort: "PT50 set on load; exits 21 DTE in backtest. Unlimited downside — no put wing.",
+        adjustShort: "Bullish-only, 45 trades. PT50 set on load; exits 21 DTE in backtest. Unlimited downside — no put wing.",
         dte45Net: 240132, dte45FullNet: 222001, dte45Win: 75.6, dte45Trades: 45, dte45DD: 139701, dte45Worst: -69190,
         pt: 50, exitDte: 21,
         maxProfit: 47215, maxLoss: 0, netCreditTarget: null,
@@ -7817,12 +7858,25 @@
           const stdDev = spot * vol * Math.sqrt(years);
           if (breakevens.length === 1) {
             const be = breakevens[0];
-            // Bullish iff the payoff rises to the right (rightSlope > 0).
-            // The old second clause (max > 0 && last pnl > 0) also fired
-            // for peak-then-fall payoffs like the 1:4 ratio (rightSlope
-            // −195, max/last payoff +₹79,745) and inverted the POP: the
-            // banner showed 19% for a trade whose true POP is 81%.
-            const isBullish = rightSlope > 0;
+            // Bullish iff the payoff is profitable to the right of the
+            // breakeven. With a non-zero right slope that is the slope
+            // sign — but rightSlope sums CE legs only, so for structures
+            // with no net CE slope (bull call spread, short put, bull put
+            // spread: rightSlope exactly 0) the slope test always took
+            // the "profitable to the left" branch and showed the
+            // COMPLEMENT of the true POP (round 8: bull call 58.5% vs
+            // true 41.5%, short put 37.8% vs 62.2%, bull put 43.8% vs
+            // 56.2%). With one breakeven the payoff sign is constant on
+            // each side of it, so probe the payoff level one stdDev
+            // right of the breakeven — the same probe estimatePop uses
+            // for the right tail. The old second clause (max > 0 &&
+            // last pnl > 0) also fired for peak-then-fall payoffs like
+            // the 1:4 ratio (rightSlope −195, max/last payoff +₹79,745)
+            // and inverted the POP: the banner showed 19% for a trade
+            // whose true POP is 81%.
+            const isBullish = Math.abs(rightSlope) > 1e-8
+              ? rightSlope > 0
+              : payoffAtPaper(be + Math.max(1, stdDev), legs, lotSize) > 0;
             const z = (be - spot) / stdDev;
             pop = isBullish ? (1 - normalCdf(z)) * 100 : normalCdf(z) * 100;
           } else if (breakevens.length >= 2) {
@@ -7851,13 +7905,6 @@
         }, 0);
       }
 
-      function signedPremiumForPaper(leg) {
-        if (leg.entryPrice === null || leg.entryPrice === undefined || !Number.isFinite(Number(leg.entryPrice)) || Number(leg.entryPrice) < 0) return 0;
-        const price = Number(leg.entryPrice);
-        const units = Number(leg.qty) * number($('#lotSize').value);
-        return (leg.action === 'BUY' ? -1 : 1) * price * units;
-      }
-
       function updateMarketHeader() {
         const spot = getSpot();
         const spotChip = $('#mktSpot');
@@ -7883,37 +7930,6 @@
           <div class="stat amber"><span class="k">Time to expiry (now)</span><span class="v">${dte}</span></div>
           <div class="stat"><span class="k">Lot Size</span><span class="v">${$('#lotSize').value || 65}</span></div>
         `;
-      }
-
-      // ── Strategy ranking: split into "Best" vs "Other" using ALL criteria ──
-      const RESEARCH_RE = /(20\d{2}|research|Bhat|Vilkov|Agarwal|Pillai|ORATS|DTR|iPresage|sahilempire)/i;
-      function strategySignals(t) {
-        const ml = Number(t.maxLoss);
-        const definedRisk = Number.isFinite(ml) && ml !== 0;          // bounded loss
-        const highPop = Number(t.pop) >= 90;                          // >= 90% POP
-        const positiveEcon = Number(t.netCreditTarget) > 0 || Number(t.maxProfit) > 0;
-        const researchBacked = !!t.research || RESEARCH_RE.test(t.note || '');
-        return { definedRisk, highPop, positiveEcon, researchBacked };
-      }
-      function strategyScore(t) {
-        const s = strategySignals(t);
-        const ml = Math.abs(Number(t.maxLoss) || 0);
-        const rr = ml > 0 ? Math.min(5, Math.abs(Number(t.maxProfit) || 0) / ml) : 0;
-        let score = (s.definedRisk ? 100 : 0) + (s.highPop ? 100 : 0) + (s.positiveEcon ? 100 : 0) + (s.researchBacked ? 100 : 0)
-          + (Number(t.pop) || 0) + (Number(t.netCreditTarget) || 0) / 1000 + rr * 10;
-        // Realized performance dominates when available — overrides pure theoretical POP ranking
-        const m = btMetrics(t.name);
-        if (m) {
-          score += (Number(m.score) || 0) * 2;
-          if (m.totalPnl < 0) score -= 200;
-          if (hasPoorBacktest(t)) score -= 300;
-        }
-        return score;
-      }
-      function isBestStrategy(t) {
-        const s = strategySignals(t);
-        const n = (s.definedRisk ? 1 : 0) + (s.highPop ? 1 : 0) + (s.positiveEcon ? 1 : 0) + (s.researchBacked ? 1 : 0);
-        return n >= 3;
       }
 
       // ── Realized backtest metrics lookup ──
@@ -8130,6 +8146,20 @@
         }
       }
 
+      // Round 8 (group F): quick-filter pills — set the pill filter and
+      // re-render. The pill state lives in state.stratPillFilter so it
+      // survives re-renders; the active pill is marked here (active class
+      // + aria-pressed), mirroring the direction buttons' wiring below.
+      function setStratPill(pill) {
+        state.stratPillFilter = pill;
+        $$('.strat-pill').forEach((b) => {
+          const on = b.dataset.pill === pill;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        renderStrategies();
+      }
+
       function renderStrategyList() {
         const sortBy = $('#stratSortBy')?.value || 'pop';
         const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
@@ -8138,6 +8168,18 @@
         // buttons and the name filter — all three narrow together.
         const filterBy = $('#stratFilterBy')?.value || 'all';
         const mkt = marketSnapshot();
+        // Round 8 (group F): quick-filter pills — one more axis on the
+        // same arrays, composing with the direction buttons, the Filter
+        // select and the name filter. A group pill passes only its own
+        // group ('45dte' → templates45, 'longrange' → templates75, 'pb'
+        // → templatesPB, 'pr' → templatesPR, 'smooth' → templatesSM,
+        // 'adjusted' → templatesADJ, 'library' → templates); 'deployable'
+        // passes only rows whose Deploy pill is Yes — the same
+        // deploySignal(t, mkt) the row renders, so the pill can never
+        // disagree with the row's green Deploy badge.
+        const pill = state.stratPillFilter || 'all';
+        const pillGroupOk = (group) => pill === 'all' || pill === 'deployable' || pill === group;
+        const pillDeployOk = (t) => pill !== 'deployable' || deploySignal(t, mkt).cls === 'dep-yes';
         const sortFn = (a, b) => {
           switch (sortBy) {
             case 'deploy': return (deploySortRank(a, mkt) - deploySortRank(b, mkt)) || ((b.rollingNet ?? b.dte45FullNet ?? 0) - (a.rollingNet ?? a.dte45FullNet ?? 0));
@@ -8162,7 +8204,7 @@
             default: return 0;
           }
         };
-        let list = templates.filter((t) => templateMatchesDir(t, state.activeFilter) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy));
+        let list = templates.filter((t) => templateMatchesDir(t, state.activeFilter) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('library') && pillDeployOk(t));
         list.sort(sortFn);
         // 45-DTE bucket: its own section at the top of the list, same sort.
         // Both survivors are non-directional, so the bucket shows under All /
@@ -8175,24 +8217,24 @@
         // non-directional (see strategyView), so Bullish/Bearish views show
         // only the directional bucket rows tagged above.
         const viewOk = (t) => state.activeFilter === 'All' || strategyView(t) === state.activeFilter.toLowerCase();
-        const bucket = templates45.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy));
+        const bucket = templates45.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('45dte') && pillDeployOk(t));
         bucket.sort(sortFn);
         // Long Range · 75%+ Win bucket: same view rules as the 45-DTE
         // bucket (view-filtered, same sort).
-        const bucket75 = templates75.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy));
+        const bucket75 = templates75.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('longrange') && pillDeployOk(t));
         bucket75.sort(sortFn);
         // Profit Breakout bucket: same section rules. Only 2 of 6 tested
         // structures pass (0.20 hedge 77.2% / +₹4,67,387; Ratio Call 80.4%
         // / +₹4,07,450 after full costs on real NSE data). Excluded: Ratio
         // Put side, Iron Condor 0.20Δ/±1000, and any ±1000-capped 0.20 trade.
-        const bucketPB = templatesPB.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy));
+        const bucketPB = templatesPB.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('pb') && pillDeployOk(t));
         bucketPB.sort(sortFn);
         // PR Sundar bucket: 1 keeper (the report-spec PT50+21DTE row,
         // bullish-only, 34/45 = 75.6% win). The 21-DTE exit is wired
         // per-template (exitDte field; runBacktest honours strat.exitDte
         // — the global #btExitDte select is deliberately NOT changed on
         // load, so a 21 never leaks into other rows).
-        const bucketPR = templatesPR.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy));
+        const bucketPR = templatesPR.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('pr') && pillDeployOk(t));
         bucketPR.sort(sortFn);
         // Smooth Profile bucket: 2 keepers from the smooth-profile round
         // (28 Nov 2026), re-validated on real NSE data the same evening.
@@ -8202,14 +8244,14 @@
         // 1:4 Call Ratio + CE Wing (+1500): 82.6% win, +₹8,21,854, the
         // bucket's top earner on real data. Both hold to expiry
         // (explicit exitDte: 0); only the PT50 row carries a PT.
-        const bucketSM = templatesSM.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy));
+        const bucketSM = templatesSM.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('smooth') && pillDeployOk(t));
         bucketSM.sort(sortFn);
         // Adjusted Wide-Range bucket: 7 adjusted variants that pass the
         // gate at 45 DTE (profitable after full costs AND a wider central
         // zone or more profit than the original), validated 2026-12-05 on
         // the same 92 weekly expiries. All hold to expiry (no PT, no
         // 21-DTE exit); none is validated for a 5-DTE exit.
-        const bucketADJ = templatesADJ.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy));
+        const bucketADJ = templatesADJ.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('adjusted') && pillDeployOk(t));
         bucketADJ.sort(sortFn);
         // Heading counter (round 7): counts the rows actually displayed,
         // across all groups — not the filter's input size. Unfiltered the
@@ -8226,7 +8268,7 @@
           const sig = deploySignal(t, mkt);
           const m = btMetrics(t.name);
           const poor = hasPoorBacktest(t);
-          const pop = m ? `${m.winRate}% WR (POP ${t.pop || 0}%)` : (t.pop ? `${t.pop}% POP${t.pop >= 90 ? ' ⭐' : ''}` : '—');
+          const pop = m ? `${m.winRate}% WR (Day-by-Day) (POP (28 Nov) ${t.pop || 0}%)` : (t.pop ? `${t.pop}% POP (28 Nov)${t.pop >= 90 ? ' ⭐' : ''}` : '—');
           const warn = poor ? `<span style="color:#cf3746; font-weight:800;" title="High theoretical POP but poor historical performance">⚠</span>` : '';
           // Hero stats: bucket rows show the validated 45-DTE after-tax
           // figures, library rows their stored rolling figures. The P&L
@@ -8524,49 +8566,12 @@
         const filterBy = $('#stratFilterBy')?.value || 'all';
         
 
-        // Market-view picker: the 17 library templates are all
-        // non-directional, so a Bullish/Bearish grid shows the directional
-        // validated bucket rows instead (the same rows the sidebar list shows).
-        const isDirectionalFilter = filter === 'Bullish' || filter === 'Bearish';
-        const gridSource = isDirectionalFilter
-          ? allBucketRows().filter((t) => strategyView(t) === filter.toLowerCase())
-          : templates;
-        let filtered = gridSource.filter((t) => isDirectionalFilter || templateMatchesDir(t, filter));
-
-        // Additional filters — one shared predicate with the sidebar
-        // list (round 7.2), so the select and the list always agree.
-        // (This `filtered` array itself is still not rendered — the
-        // grid it fed is gone — but the select now drives the list
-        // through renderStrategyList below, which applies the same
-        // predicate to the rows it actually displays.)
-        filtered = filtered.filter((t) => matchesFilterBy(t, filterBy));
-
-        // Name filter (one tree — narrow the whole list by strategy name)
-        const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
-        if (nameFilter) filtered = filtered.filter((t) => t.name.toLowerCase().includes(nameFilter));
-
-        // Sort
-        const mktGrid = marketSnapshot();
-        filtered.sort((a, b) => {
-          switch (sortBy) {
-            case 'deploy': return (deploySortRank(a, mktGrid) - deploySortRank(b, mktGrid)) || ((b.rollingNet ?? b.dte45FullNet ?? 0) - (a.rollingNet ?? a.dte45FullNet ?? 0));
-            case 'rowPnl': return (rowPnl(b) ?? -Infinity) - (rowPnl(a) ?? -Infinity);
-            case 'rowWin': return (rowWin(b) ?? -Infinity) - (rowWin(a) ?? -Infinity);
-            case 'rowWorst': return (rowWorst(b) ?? -Infinity) - (rowWorst(a) ?? -Infinity);
-            case 'name': return a.name.localeCompare(b.name);
-            case 'credit': return (b.netCreditTarget || 0) - (a.netCreditTarget || 0);
-            case 'maxProfit': return (b.maxProfit || 0) - (a.maxProfit || 0);
-            case 'maxLoss': return (a.maxLoss || 0) - (b.maxLoss || 0);
-            case 'pop': return (b.pop || 0) - (a.pop || 0);
-            case 'margin': return (a.margin || 0) - (b.margin || 0);
-            case 'roc': return (b.roc || 0) - (a.roc || 0);
-            case 'rollingNet': return (b.rollingNet || 0) - (a.rollingNet || 0);
-            case 'legs': return (a.legs?.length || 0) - (b.legs?.length || 0);
-            default: return 0;
-          }
-        });
-
-        $('#templateCount').textContent = `${filtered.length} setups`;
+        // (Round 8: the `filtered` list that used to be built, filtered
+        // and sorted here is gone — the grid it fed is gone, its
+        // #templateCount write was immediately overwritten by
+        // renderStrategyList below, and the select now drives the list
+        // through renderStrategyList, which applies the same predicates
+        // to the rows it actually displays.)
 
         // Update counts on filter buttons
         $$('.dir-btn').forEach((btn) => {
@@ -9178,6 +9183,10 @@
               renderStrategyList();
               setDataSourceState('delayed');
             } catch (_) {
+              // The cached chain itself is corrupt (unparseable JSON), so
+              // there is nothing to fall back to — say so plainly instead
+              // of silently dropping to simulated/stale data.
+              toast('Saved option-chain cache is corrupt — using simulated data. Clear the cache and press Refresh to re-fetch from NSE.');
               statusEl.textContent = 'NSE unavailable: ' + (err && err.name === 'AbortError' ? 'request timed out after 10 s' : (err && err.message) || 'unknown error') + '. Start the local server (npm start) and press Refresh.';
               statusEl.className = 'status-line is-error';
               setDataSourceState('failed');
@@ -9272,6 +9281,12 @@
           $$('.dir-btn').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
           renderStrategies();
         });
+      });
+
+      // Quick-filter pills (round 8, group F): same pattern as the
+      // direction buttons above — a tap sets the pill state and re-renders.
+      $$('.strat-pill').forEach((btn) => {
+        btn.addEventListener('click', () => setStratPill(btn.dataset.pill));
       });
 
       // Strategy Sort/Filter Controls
@@ -10035,7 +10050,7 @@
         };
         state.paperTrades.unshift(trade);
         state.activePaperTradeId = trade.id;
-        savePaperTrades();
+        if (!savePaperTrades()) { toast('Could not save the paper trade — browser storage is unavailable.'); return; }
         const deck = $('#paperTradeDeck');
         if (deck) { openAdvancedTools(); deck.open = true; }
         renderPaperTrade();
@@ -10044,14 +10059,19 @@
       });
 
       $('#loadSamplePaperTradeBtn').addEventListener('click', () => {
-        const sampleName = 'Iron Condor Wide';
-        const tpl = templates.find((t) => t.name === sampleName);
-        if (tpl) {
-          loadTemplate(tpl.name);
+        const sampleName = 'Long Range Wide Iron Condor ±1000/±1500';
+        // loadTemplate searches every template array (templates,
+        // templates45, templates75, PB/PR/SM/ADJ) — the condor lives in
+        // templates75, so a plain templates.find() misses it. Toast only
+        // what actually loaded: activeTemplateName is set by loadTemplate
+        // on success and left alone on failure.
+        loadTemplate(sampleName);
+        if (state.activeTemplateName === sampleName) {
           toast(`Loaded sample strategy: ${sampleName}`);
-        } else {
-          loadTemplate('Bull Call Spread');
-          toast('Loaded sample strategy: Bull Call Spread');
+        } else if (getStrikes().length) {
+          // loadTemplate already toasts when the chain is missing, so
+          // only speak up when the chain is fine and the name is bad.
+          toast('Sample strategy is not available.');
         }
       });
 
@@ -11712,15 +11732,6 @@ function finishBacktest() {
         return { spot, atm, strikes, expiry };
       }
 
-      // Normalize an expiry label like "24-Mar-2026", "2025-03-24", "24/03/2025" → "2025-03-24"
-      function normalizeExpiryKey(expiry) {
-        if (!expiry) return '';
-        const d = new Date(expiry);
-        if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
-        return String(expiry).trim();
-      }
-
-
       function simulateStrategy(strat, expiry, spot, atm, strikes, entryDte, exitDte, brokerage, slippage, lotSize, iv, exitSpotOverride, exitIv) {
         const trades = [];
         const entryDate = new Date(expiry);
@@ -12338,7 +12349,19 @@ function finishBacktest() {
         // the zero line stays at the bottom/top for all-positive/negative
         // sets (the H/V bar charts draw bars from that line).
         const span = (max === 0 && min === 0) ? 100 : ((max - min) || 1);
-        return { max, min, span, zeroY: ((max - 0) / span) * plotH };
+        return { max, min, span, zeroY: ((max - 0) / span) * plotH, allZero: max === 0 && min === 0 };
+      }
+
+      // The 5 axis tick values for a chartBarZero scale. An all-zero
+      // series reads ₹0 on every tick — the old span-100 floor drew
+      // ₹0 / −₹25 / −₹50 / −₹75 / −₹100, a scale that implies losses
+      // a flat ₹0 history never had. The span floor itself is kept
+      // (geometry unchanged); only the tick labels go flat.
+      function chartAxisTicks(scale) {
+        if (scale && scale.allZero) return [0, 0, 0, 0, 0];
+        const ticks = [];
+        for (let i = 0; i <= 4; i++) ticks.push(scale.max - (scale.span * i) / 4);
+        return ticks;
       }
 
       // Width fraction (0..1) of a horizontal bar for `value` against the
@@ -12420,7 +12443,7 @@ function finishBacktest() {
         ctx.strokeStyle = CHART_GRID; ctx.lineWidth = 1;
         ctx.fillStyle = CHART_MUTED; ctx.font = '9px "Segoe UI", sans-serif'; ctx.textAlign = 'right';
         for (let i = 0; i <= 4; i++) {
-          const v = scale.max - (scale.span * i) / 4;
+          const v = chartAxisTicks(scale)[i];
           const py = yOf(v);
           ctx.beginPath(); ctx.moveTo(pad.left, py); ctx.lineTo(width - pad.right, py); ctx.stroke();
           ctx.fillText(chartShortMoney(v), pad.left - 6, py + 3);
@@ -12530,7 +12553,7 @@ function finishBacktest() {
         ctx.strokeStyle = CHART_GRID; ctx.lineWidth = 1;
         ctx.fillStyle = CHART_MUTED; ctx.font = '9px "Segoe UI", sans-serif'; ctx.textAlign = 'right';
         for (let i = 0; i <= 4; i++) {
-          const v = scale.max - (scale.span * i) / 4;
+          const v = chartAxisTicks(scale)[i];
           const py = yOf(v);
           ctx.beginPath(); ctx.moveTo(pad.left, py); ctx.lineTo(width - pad.right, py); ctx.stroke();
           ctx.fillText(chartShortMoney(v), pad.left - 6, py + 3);
@@ -13878,7 +13901,7 @@ function finishBacktest() {
          const maxPain = getMaxPain() || spot;
          const volState = vix === null ? 'Unknown' : vix > 25 ? 'Extreme' : vix > 18 ? 'High' : vix > 13 ? 'Moderate' : 'Low';
          // Recommend strategy based on regime. Names must be real templates in the
-         // library (verified 97-week / 45-DTE backtests) — the old names (Iron
+         // library (verified 100-week / 45-DTE backtests) — the old names (Iron
          // Condor, Bull Call Spread, Bear Put Spread, Long Straddle) do not exist
          // as templates. The library holds no directional template, so every
          // trending/breakout regime points at the only verified trend winner.
@@ -15047,10 +15070,28 @@ function finishBacktest() {
           { date: '2026-01-15', type: 'EXPIRY', impact: 'LOW', notes: 'Weekly Expiry' },
           { date: '2026-01-22', type: 'FOMC', impact: 'HIGH', notes: 'FOMC Meeting' },
         ];
-        
+
+        // Custom events saved via "Add to Calendar" live in localStorage —
+        // merge them in alongside the built-in ones, or a saved event
+        // never shows up. A corrupt stored value must not break the
+        // whole calendar panel: fall back to the built-in list.
+        let customEvents = [];
+        try {
+          customEvents = JSON.parse(localStorage.getItem('nifty-calendar-events') || '[]');
+          if (!Array.isArray(customEvents)) customEvents = [];
+        } catch (_) {
+          customEvents = [];
+          toast('Saved calendar events could not be read — showing built-in events only.');
+        }
+        const allEvents = events.concat(
+          customEvents
+            .filter((e) => e && e.date && e.notes)
+            .map((e) => ({ type: 'CUSTOM', impact: 'LOW', ...e }))
+        );
+
         const container = $('#calendarEvents');
         const today = new Date();
-        container.innerHTML = events.map(e => {
+        container.innerHTML = allEvents.map(e => {
           const eventDate = new Date(e.date);
           const daysUntil = Math.ceil((eventDate - today) / (1000 * 60 * 60 * 24));
           const isPast = daysUntil < 0;
@@ -15079,7 +15120,14 @@ function finishBacktest() {
         if (!date || !notes) return toast('Please fill date and notes.');
         
         const event = { date, type, impact, notes, custom: true };
-        const events = JSON.parse(localStorage.getItem('nifty-calendar-events') || '[]');
+        let events = [];
+        try {
+          events = JSON.parse(localStorage.getItem('nifty-calendar-events') || '[]');
+          if (!Array.isArray(events)) events = [];
+        } catch (_) {
+          events = [];
+          toast('Saved calendar events could not be read — starting a fresh list.');
+        }
         events.push(event);
         localStorage.setItem('nifty-calendar-events', JSON.stringify(events));
         
@@ -16119,46 +16167,6 @@ function finishBacktest() {
         $('#liveMaxPain').textContent = '—';
       }
 
-      function updateLiveMetrics(data, latency) {
-        const spot = data.records.underlyingValue || 24500;
-        const vix = data.records.indiaVIX?.lastPrice ?? getLiveVix();
-        
-        // Calculate PCR and Max Pain from chain
-        let totalCallOI = 0, totalPutOI = 0;
-        let maxPainStrike = 0, minPain = Infinity;
-        
-        if (data.records.data) {
-          data.records.data.forEach(r => {
-            totalCallOI += r.CE?.openInterest || 0;
-            totalPutOI += r.PE?.openInterest || 0;
-          });
-          
-          // Max Pain calculation
-          const strikes = data.records.data.map(r => r.strikePrice).filter(s => s > 0);
-          strikes.forEach(strike => {
-            let pain = 0;
-            data.records.data.forEach(r => {
-              const callOI = r.CE?.openInterest || 0;
-              const putOI = r.PE?.openInterest || 0;
-              if (r.strikePrice > strike) pain += callOI * (r.strikePrice - strike);
-              if (r.strikePrice < strike) pain += putOI * (strike - r.strikePrice);
-            });
-            if (pain < minPain) {
-              minPain = pain;
-              maxPainStrike = strike;
-            }
-          });
-        }
-        
-        const pcr = totalCallOI > 0 ? totalPutOI / totalCallOI : 1;
-
-        $('#liveSpot').textContent = Math.round(spot).toLocaleString('en-IN');
-        $('#liveVIX').textContent = vix === null ? '--' : vix.toFixed(2);
-        $('#livePCR').textContent = pcr.toFixed(2);
-        $('#liveMaxPain').textContent = maxPainStrike.toLocaleString('en-IN');
-        $('#liveLatency').textContent = `${latency}ms`;
-        renderDashboardStrip();
-      }
 
       function disconnectLiveNSE() {
         if (liveNseInterval) clearInterval(liveNseInterval);
@@ -16419,7 +16427,7 @@ function finishBacktest() {
       // entry prices from the live quote or the Black-Scholes fallback,
       // max profit/loss, breakevens and POP from PayoffMath.computePayoffStats,
       // margin from PayoffMath.estimateMargin (total margin, in Rs L), and the
-      // last column is the verified rolling 97-week result stored on the
+      // last column is the verified rolling 100-week result stored on the
       // template. Regime: REVERSE Ratio Wings is the only verified trend
       // winner (TRENDING_UP); the rest are non-directional range structures.
       function generateComparisonMatrix() {
@@ -16449,7 +16457,7 @@ function finishBacktest() {
           const credit = legs.reduce((sum, l) => sum + (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * (l.qty || 1) * lot, 0);
           const bes = (stats.breakevens || []).filter(Number.isFinite);
           const rolling = Number.isFinite(t.rollingNet) && Number.isFinite(t.rollingWin)
-            ? `${t.rollingNet >= 0 ? '+' : '−'}₹${Math.abs(t.rollingNet).toLocaleString('en-IN')} · ${t.rollingWin}% (97wk)`
+            ? `${t.rollingNet >= 0 ? '+' : '−'}₹${Math.abs(t.rollingNet).toLocaleString('en-IN')} · ${t.rollingWin}% (100wk)`
             : '—';
           return {
             name: t.name,
@@ -16634,16 +16642,6 @@ function finishBacktest() {
          HMM Regime, Risk of Ruin, Expectancy, Permutation Test
          (Adapted from Optopsy, Bhav, cMind open-source research)
          ═══          ═══════════════════════════════════════════════════════════════ */
-
-      // ── Black-Scholes price helper (wrapper around PayoffMath) ──
-      function bsPrice(S, K, T, r, sigma, type) {
-        if (!PayoffMath || !PayoffMath.optionModelPrice) return 0;
-        try {
-          return PayoffMath.optionModelPrice(type, S, K, T, sigma) || 0;
-        } catch (e) {
-          return 0;
-        }
-      }
 
       // ── Position Sizing ──
       function calcPositionSize() {
@@ -18099,6 +18097,13 @@ window.renderTradeLedger = function() {
     var uiLot = document.getElementById('lotSize');
     if (lotEl && uiLot && uiLot.value) lotEl.value = uiLot.value;
   }
+
+  // initBtDates has no other caller: run it here, right after its
+  // definition. It cannot be called from the main IIFE's INITIALIZE
+  // block — that runs in the earlier script block, before this one
+  // assigns the window binding. Guarded so a missing element inside
+  // it can never break page load.
+  try { if (typeof window.initBtDates === 'function') window.initBtDates(); } catch (_) {}
   </script>
 
 

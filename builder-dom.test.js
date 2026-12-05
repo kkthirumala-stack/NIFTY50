@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -1216,4 +1216,763 @@ test('deck actions column: 250px floor + compact buttons + scrollable wrap (no "
     'deck wrap scrolls instead of clipping');
   assert.ok(html.includes('#paperTradesListWrap .btn.small { padding: 0 7px; font-size: 10.5px; }'),
     'deck action buttons are compact');
+});
+
+// ── Round 8 merged from /tmp/r8-tests/figures.test.js ──
+// Round 8, group A — library rolling figures (100-trade corrected re-run).
+//
+// Paste these tests into builder-dom.test.js after the last test. They reuse
+// that file's helpers (makeContext, runBuilder, flush, el) and the
+// window.__TEST__ hook — no new requires or helpers are needed.
+//
+// What they pin: the 17 library rows' rolling figures now come from the
+// corrected 100-trade re-run (validate-rolling-realdata-results.json:
+// B.rollingTrades on the real NSE CSV, holiday expiries settled at the
+// previous close, not skipped), replacing the superseded 97-trade
+// interpolated-era figures — and the PR Sundar strip states its
+// bullish-only 45-trade subset.
+
+test('round 8 figures: all 17 library rows carry the corrected 100-trade rolling figures', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  assert.equal(T.templates.length, 17, 'library still has 17 rows');
+  const byName = new Map(T.templates.map((t) => [t.name, t]));
+  // [rollingNet, rollingWin, rollingDD] per row, from
+  // validate-rolling-realdata-results.json (100 trades each).
+  const expected = {
+    'Long Range (10-Leg Profit Utilization)': [163165, 55, 99348],
+    'Mega Range All-In-One 24-Leg (POP >95%)': [150604, 79, 169016],
+    'Multi-Tier Fortress 12-Leg (POP >92%)': [86805, 51, 163168],
+    'Optimized Symmetric 12-Leg (REVERSE - Widened Wings ±1500/±2000)': [43092, 51, 148690],
+    '12-Leg Matrix (Inline Editable Entry Prices)': [40260, 54, 126238],
+    'Optimized Symmetric 12-Leg (Ratio Variant)': [40260, 54, 126238],
+    '12-Leg Matrix: Original 29-Dec-2026 (+₹51k Credit)': [39245, 55, 127266],
+    'Optimized Symmetric 12-Leg (Ratio Variant - Credit Adjusted)': [21776, 51, 116480],
+    'Weekend Rapid Theta Harvester 10-Leg (POP >91%)': [7648, 49, 205286],
+    'Optimized Symmetric 12-Leg (Workbench)': [6989, 75, 70229],
+    'NIFTY Weekly ATM Short Straddle 9:20': [-13041, 48, 136439],
+    'Triple-Nested Iron Condor (12-Leg)': [-44200, 64, 101133],
+    '2.5-SD Deca-Condor 10-Leg (POP >90%)': [-46187, 47, 213352],
+    'Monthly 5000pt Range Shield 16-Leg (Center-Profit, POP >83%)': [-69343, 23, 92345],
+    'Optimized Symmetric 12-Leg (Workbench - REVERSE)': [-76565, 49, 132338],
+    'Optimized Symmetric 12-Leg (REVERSE - Calendar Overlay)': [-89605, 48, 252121],
+    'Optimized Symmetric 12-Leg (REVERSE - Ratio Wings 1:2)': [-210605, 43, 235450],
+  };
+  assert.equal(Object.keys(expected).length, 17, 'expected table covers all 17 rows');
+  for (const [name, [net, win, dd]] of Object.entries(expected)) {
+    const t = byName.get(name);
+    assert.ok(t, 'library row present: ' + name);
+    assert.equal(t.rollingTrades, 100, name + ': rollingTrades is 100, not 97');
+    assert.equal(t.rollingNet, net, name + ': rollingNet');
+    assert.equal(t.rollingWin, win, name + ': rollingWin');
+    assert.equal(t.rollingDD, dd, name + ': rollingDD');
+  }
+  const profitable = T.templates.filter((t) => t.rollingNet > 0).length;
+  assert.equal(profitable, 10, 'exactly 10/17 library rows profitable on the 100-trade roll');
+});
+
+test('round 8 figures: landmarks and the three sign flips', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const byName = new Map(page.ctx.__TEST__.templates.map((t) => [t.name, t]));
+  const mega = byName.get('Mega Range All-In-One 24-Leg (POP >95%)');
+  assert.equal(mega.rollingNet, 150604, 'Mega Range rollingNet');
+  assert.equal(mega.rollingWin, 79, 'Mega Range rollingWin');
+  const wb = byName.get('Optimized Symmetric 12-Leg (Workbench)');
+  assert.equal(wb.rollingNet, 6989, 'Workbench rollingNet');
+  assert.equal(wb.rollingWin, 75, 'Workbench rollingWin');
+  // These three were shown positive on the superseded 97-trade cards.
+  for (const name of [
+    'Triple-Nested Iron Condor (12-Leg)',
+    'Optimized Symmetric 12-Leg (Workbench - REVERSE)',
+    'Optimized Symmetric 12-Leg (REVERSE - Calendar Overlay)',
+  ]) {
+    assert.ok(byName.get(name).rollingNet < 0, name + ' now reads negative');
+  }
+});
+
+test('round 8 figures: PR Sundar strip states the bullish-only 45-trade subset', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const pr = T.allBucketRows().find((t) => t.name === 'PR Sundar Trade 2 Redesign (PT 50% + Exit 21 DTE)');
+  assert.ok(pr, 'PR Sundar row present in the bucket rows');
+  assert.ok(pr.adjustShort.includes('Bullish-only, 45 trades'), 'strip states the bullish-only 45-trade subset: ' + pr.adjustShort);
+  // The strip the user reads renders from adjustShort — check it in the list HTML too.
+  const html = el(page, '#strategyListItems').innerHTML;
+  assert.ok(html.includes('Bullish-only, 45 trades'), 'PR strip rendered in the strategy list');
+  // The strip edit must not have touched the row's figures.
+  assert.equal(pr.dte45FullNet, 222001, 'PR 45-DTE after-tax net unchanged');
+  assert.equal(pr.dte45Win, 75.6, 'PR 45-DTE win rate unchanged');
+  assert.equal(pr.dte45Trades, 45, 'PR 45-DTE trade count unchanged');
+});
+
+// ── Round 8 merged from /tmp/r8-tests/pop.test.js ──
+// ── Round 8 group B: POP inversion for flat-slope one-breakeven structures ──
+// PASTE into builder-dom.test.js (after the Round 4 B1 test). Relies on that
+// file's existing helpers (makeContext, runBuilder, flush) and P (payoff-math).
+// Do NOT run standalone: it is a fragment, not a complete test file.
+//
+// Root cause: getPayoffStatsForPositions() read isBullish from the CE-only
+// rightSlope; bull call spread / short put / bull put spread have rightSlope
+// exactly 0, so the deck always took the "profitable to the left" branch and
+// showed the COMPLEMENT of the true POP (spot 25600, IV 12.24%, 45 DTE:
+// bull call 58.5% vs true 41.5%, short put 37.8% vs 62.2%, bull put 43.8%
+// vs 56.2%). The fix probes the payoff level one stdDev right of the
+// breakeven when |rightSlope| <= 1e-8 (the same probe estimatePop uses for
+// the right tail); the slope branch is untouched.
+
+// Years to an expiry string, replicating timeToExpiryYearsFor():
+// safeExpiryDate pins the expiry at 10:00 UTC, years = days / 365.25.
+function yearsToExpiry(expiryStr) {
+  const months = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+  const m = String(expiryStr).match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/);
+  const pinned = Date.UTC(Number(m[3]), months[m[2].toLowerCase()], Number(m[1]), 10, 0, 0);
+  return Math.max(0, (pinned - Date.now()) / 86400000) / 365.25;
+}
+
+// Analysis-panel POP for the same legs at the same spot/IV/DTE the deck used.
+function analysisPop(T, legs, expiry) {
+  return P.computePayoffStats({
+    legs, lotSize: 65, spot: T.getSpot(),
+    years: yearsToExpiry(expiry), vol: T.expiryAtmIvDecimal(expiry),
+  }).pop;
+}
+
+// Model (Black-Scholes, r = 6.5%) entry prices at the test spot/IV/DTE.
+function modelLegs(T, expiry, defs) {
+  const spot = T.getSpot();
+  const vol = T.expiryAtmIvDecimal(expiry);
+  const years = yearsToExpiry(expiry);
+  return defs.map(([action, type, strike, qty]) => ({
+    action, type, strike, qty,
+    entryPrice: P.optionModelPrice(type, spot, strike, years, vol, 0.065),
+  }));
+}
+
+test('R8-B: deck POP equals analysis POP for flat-slope one-breakeven structures', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const expiry = '08-Dec-2026';
+  // All three have rightSlope exactly 0 (CE legs net out / no CE legs), so
+  // the old slope test always took the "profitable to the left" branch and
+  // showed the complement of the true POP.
+  const cases = [
+    ['bull call spread', [['BUY', 'CE', 25700, 1], ['SELL', 'CE', 26200, 1]]],
+    ['short put', [['SELL', 'PE', 25700, 1]]],
+    ['bull put spread', [['SELL', 'PE', 25700, 1], ['BUY', 'PE', 25200, 1]]],
+  ];
+  for (const [name, defs] of cases) {
+    const legs = modelLegs(T, expiry, defs);
+    const stats = T.getPayoffStatsForPositions(legs, expiry);
+    assert.equal(stats.breakevens.length, 1, `${name}: one breakeven: ${JSON.stringify(stats.breakevens)}`);
+    const expected = analysisPop(T, legs, expiry);
+    assert.ok(Math.abs(stats.pop - expected) < 0.1, `${name}: deck POP ${stats.pop} == analysis POP ${expected}`);
+  }
+  // The flat-slope structures that were already right stay right: the bear
+  // call spread and the long put are profitable to the LEFT of their
+  // breakeven, so the old branch happened to agree — the probe must agree
+  // with it too, not flip them.
+  const alreadyRight = [
+    ['bear call spread', [['SELL', 'CE', 25700, 1], ['BUY', 'CE', 26200, 1]]],
+    ['long put', [['BUY', 'PE', 25700, 1]]],
+  ];
+  for (const [name, defs] of alreadyRight) {
+    const legs = modelLegs(T, expiry, defs);
+    const stats = T.getPayoffStatsForPositions(legs, expiry);
+    assert.equal(stats.breakevens.length, 1, `${name}: one breakeven: ${JSON.stringify(stats.breakevens)}`);
+    const expected = analysisPop(T, legs, expiry);
+    assert.ok(Math.abs(stats.pop - expected) < 0.1, `${name}: deck POP ${stats.pop} == analysis POP ${expected}`);
+  }
+});
+
+test('R8-B: 1:4 call ratio POP unchanged (slope branch untouched)', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  // Same synthetic net-credit legs as B1: one breakeven, rightSlope −195,
+  // peak-then-fall payoff. The fix only changes the |rightSlope| <= 1e-8
+  // branch, so this must read exactly as before.
+  const positions = [
+    { action: 'BUY', type: 'CE', strike: 26000, qty: 1, entryPrice: 10 },
+    { action: 'SELL', type: 'CE', strike: 26500, qty: 4, entryPrice: 10 },
+  ];
+  const stats = T.getPayoffStatsForPositions(positions, '08-Dec-2026');
+  assert.equal(stats.breakevens.length, 1, 'one breakeven: ' + JSON.stringify(stats.breakevens));
+  assert.ok(stats.pop > 90, 'POP is the high true value, not the inverted ~0%: ' + stats.pop);
+  const expected = analysisPop(T, positions, '08-Dec-2026');
+  assert.ok(Math.abs(stats.pop - expected) < 0.1, `1:4: deck POP ${stats.pop} == analysis POP ${expected}`);
+});
+
+// ── Round 8 merged from /tmp/r8-tests/paper.test.js ──
+// Round 8, group C — CALENDAR + PAPER TRADE regression tests.
+//
+// PASTE INTO builder-dom.test.js (append at the end). Uses only the
+// harness already in that file — makeContext, runBuilder, flush, el,
+// click, CONDOR — and the existing __TEST__ hook. NO new __TEST__ hook
+// is needed: loadCalendarEvents() runs at init, addCustomEvent() is
+// reached through the #addCustomEventBtn click, and toast() writes to
+// the #toast element's textContent, which the tests read directly.
+//
+// Covers:
+//   1. stored custom calendar events render alongside the built-ins
+//   2. corrupt stored calendar JSON neither throws nor wipes built-ins
+//      (both at init and through Add to Calendar, which recovers)
+//   3. Create Paper Trade toasts the storage-failure message when the
+//      save fails instead of claiming success
+//   4. Load Sample Trade loads a real template and names it in the toast
+
+test('calendar: a stored custom event renders alongside the built-in events', async () => {
+  const storage = new Map();
+  storage.set('nifty-calendar-events', JSON.stringify([
+    { date: '2026-12-20', type: 'EARNINGS', impact: 'HIGH', notes: 'My custom earnings note', custom: true },
+  ]));
+  const page = makeContext(storage);
+  runBuilder(page.ctx); // init calls loadCalendarEvents()
+  await flush();
+  const html = el(page, '#calendarEvents').innerHTML;
+  assert.ok(html.includes('My custom earnings note'), 'custom event rendered: ' + html.slice(0, 300));
+  assert.ok(html.includes('2026-12-20'), 'custom date rendered');
+  assert.ok(html.includes('RBI Monetary Policy Meeting'), 'built-in events kept');
+});
+
+test('calendar: corrupt stored events do not throw and built-ins still render', async () => {
+  const storage = new Map();
+  storage.set('nifty-calendar-events', '{not json');
+  const page = makeContext(storage);
+  assert.doesNotThrow(() => runBuilder(page.ctx), 'init survives corrupt calendar JSON');
+  await flush();
+  const html = el(page, '#calendarEvents').innerHTML;
+  assert.ok(html.includes('RBI Monetary Policy Meeting'), 'built-ins still render: ' + html.slice(0, 200));
+});
+
+test('calendar: Add to Calendar recovers from corrupt stored events and saves the new one', async () => {
+  const storage = new Map();
+  storage.set('nifty-calendar-events', '{not json');
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  // The custom-event inputs are never queried during init, so the
+  // harness's el() map has no entry for them yet — create them through
+  // the document stub (same byId cache the builder uses).
+  const field = (id) => page.ctx.document.getElementById(id);
+  field('customEventDate').value = '2026-12-20';
+  field('customEventType').value = 'EARNINGS';
+  field('customEventImpact').value = 'HIGH';
+  field('customEventNotes').value = 'Recovered event note';
+  click(page, '#addCustomEventBtn');
+  const saved = JSON.parse(storage.get('nifty-calendar-events'));
+  assert.equal(saved.length, 1, 'fresh list holds the new event, corrupt value discarded');
+  assert.equal(saved[0].notes, 'Recovered event note');
+  const html = el(page, '#calendarEvents').innerHTML;
+  assert.ok(html.includes('Recovered event note'), 'new event renders after add');
+  assert.ok(el(page, '#toast').textContent.includes('Custom event added'), 'success toast: ' + el(page, '#toast').textContent);
+});
+
+test('paper trade: Create toasts the storage-failure message when the save fails', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  assert.ok(T.getSpot() > 0, 'chain landed');
+  T.loadTemplate(CONDOR);
+  await flush();
+  assert.equal(T.state.legs.length, 4, 'condor loaded with priced legs');
+
+  // Storage fails from here on: every setItem throws, so
+  // savePaperTrades() returns false.
+  page.ctx.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+  click(page, '#createPaperTradeBtn');
+  const toastText = el(page, '#toast').textContent;
+  assert.ok(toastText.includes('Could not save the paper trade'), 'failure toast: ' + toastText);
+  assert.ok(!toastText.includes('New paper trade created'), 'no success claim on failure: ' + toastText);
+});
+
+test('paper trade: Load Sample Trade loads a real template and names it in the toast', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  assert.ok(T.getSpot() > 0, 'chain landed');
+  click(page, '#loadSamplePaperTradeBtn');
+  assert.equal(T.state.activeTemplateName, CONDOR, 'sample is the real condor template');
+  assert.equal(T.state.legs.length, 4, 'condor loads 4 legs');
+  assert.ok(T.state.legs.every((l) => Number.isFinite(Number(l.entryPrice)) && Number(l.entryPrice) >= 0),
+    'sample legs priced: ' + JSON.stringify(T.state.legs));
+  const toastText = el(page, '#toast').textContent;
+  assert.ok(toastText.includes('Long Range Wide Iron Condor ±1000/±1500'),
+    'toast names the real template: ' + toastText);
+});
+
+// ── Round 8 merged from /tmp/r8-tests/misc.test.js ──
+// Round 8, group E — MISC LOGIC + DEAD CODE tests.
+//
+// Paste these tests into builder-dom.test.js (they reuse its helpers:
+// makeContext, runBuilder, flush, el, test, assert, fs, path, vm, CONDOR).
+//
+// REQUIRED __TEST__ HOOK CHANGE (builder-dom.test.js, builderSource hook):
+//   add `chartAxisTicks` right after `chartBarZero` in the window.__TEST__
+//   object literal. No other new hook is needed: initBtDates is a window
+//   property (reached via runBtDatesScript below), btMetrics is populated
+//   by writing window.strategyBacktests, and the toast is read off #toast.
+
+const RATIO_14 = 'Long Range 1:4 Call Ratio Spread';
+
+// initBtDates lives in a separate <script> block AFTER the main IIFE
+// script, so runBuilder() alone never executes it — run that block too.
+// (Its history-loader IIFE no-ops in the harness: the stubbed fetch
+// returns ok:false for the CSV URLs, and everything is try/catch-guarded.)
+function runBtDatesScript(ctx) {
+  const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const anchor = html.indexOf('window.initBtDates = function');
+  const start = html.lastIndexOf('<script>', anchor);
+  const end = html.indexOf('</script>', anchor);
+  assert.ok(start > 0 && end > start, 'initBtDates script block not found');
+  vm.runInContext(html.slice(start + '<script>'.length, end), ctx, { filename: 'Nifty_Strategy_Builder.html (bt-dates)' });
+}
+
+// Fire the stored 'change' listeners on a stub element (the harness has
+// no dispatchEvent; listeners are kept in el._listeners).
+function fireChange(page, sel) {
+  const element = el(page, sel);
+  assert.ok(element, `element ${sel} exists`);
+  (element._listeners.change || []).forEach((f) => f.call(element, { target: element }));
+}
+
+test('R8-E1: initBtDates sets date defaults and syncs preset <-> dates', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  runBtDatesScript(page.ctx);
+  await flush();
+
+  assert.equal(typeof page.ctx.initBtDates, 'function', 'initBtDates is defined on window');
+  const fmt = (d) => d.toISOString().slice(0, 10);
+  const today = new Date();
+  const oneYearAgo = new Date(today);
+  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+  assert.equal(el(page, '#btStartDate').value, fmt(oneYearAgo), 'From defaults to 1 year ago');
+  assert.equal(el(page, '#btEndDate').value, fmt(today), 'To defaults to today');
+
+  // Preset change -> dates move (2y).
+  el(page, '#btPeriod').value = '2y';
+  fireChange(page, '#btPeriod');
+  const twoYearsAgo = new Date(today);
+  twoYearsAgo.setFullYear(twoYearsAgo.getFullYear() - 2);
+  assert.equal(el(page, '#btStartDate').value, fmt(twoYearsAgo), 'preset 2y sets From to 2 years ago');
+  assert.equal(el(page, '#btEndDate').value, fmt(today), 'preset 2y sets To to today');
+
+  // Date change -> preset becomes custom.
+  el(page, '#btStartDate').value = '2025-01-15';
+  fireChange(page, '#btStartDate');
+  assert.equal(el(page, '#btPeriod').value, 'custom', 'editing From flips the preset to custom');
+
+  // Re-running initBtDates must not double-bind the listeners.
+  page.ctx.initBtDates();
+  assert.equal((el(page, '#btPeriod')._listeners.change || []).length, 1, 'preset change bound once');
+  assert.equal((el(page, '#btStartDate')._listeners.change || []).length, 1, 'date change bound once');
+});
+
+test('R8-E2/E3: row line labels the Day-by-Day win rate and dates the frozen POP', async () => {
+  // Fresh load: no Day-by-Day metrics yet — only the stored POP, dated.
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  let html = el(page, '#strategyListItems').innerHTML;
+  assert.ok(html.includes('POP (28 Nov)'), 'stored POP is labelled with its 28 Nov snapshot date: ' + html.slice(0, 300));
+  assert.ok(!html.includes('WR (Day-by-Day)'), 'no Day-by-Day win rate before any backtest run');
+  assert.ok(html.includes('Win rate (45-DTE)'), 'bar label unchanged');
+
+  // After a Day-by-Day run populates btMetrics (here seeded the way
+  // runBacktest does, via window.strategyBacktests), the same line
+  // shows the second win rate — now labelled with its measure.
+  page.ctx.strategyBacktests = { [RATIO_14]: { winRate: 79.5, score: 40, totalPnl: 474909, profitFactor: 2 } };
+  T.renderStrategyList();
+  html = el(page, '#strategyListItems').innerHTML;
+  assert.ok(html.includes('79.5% WR (Day-by-Day)'), 'Day-by-Day win rate is labelled as such: ' + html.slice(0, 500));
+  assert.ok(html.includes('POP (28 Nov)'), 'POP keeps its 28 Nov date next to the Day-by-Day rate');
+  assert.ok(html.includes('Win rate (45-DTE)'), 'bar label still 45-DTE, not Day-by-Day');
+});
+
+test('R8-E4: all-zero P&L history scale labels are all ₹0', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+
+  // The ₹100 span floor is kept (existing B18 behaviour)...
+  const zero = T.chartBarZero([0, 0, 0], 100);
+  assert.equal(zero.span, 100, 'all-zero series keeps its ₹100 span floor');
+  assert.equal(zero.allZero, true, 'all-zero series is flagged');
+  // ...but the axis ticks for it are flat ₹0, not ₹0 / −₹25 / −₹50...
+  // (JSON compare: deepStrictEqual rejects cross-realm arrays from the vm.)
+  const ticks = T.chartAxisTicks(zero);
+  assert.equal(JSON.stringify(ticks), '[0,0,0,0,0]', 'all-zero ticks are all 0');
+  assert.ok(ticks.every((v) => T.chartShortMoney(v) === '₹0'), 'every all-zero tick label reads ₹0');
+
+  // Non-zero series are untouched.
+  const mixed = T.chartBarZero([100, -50, 25], 100);
+  assert.equal(mixed.allZero, false, 'mixed series is not flagged all-zero');
+  assert.equal(JSON.stringify(T.chartAxisTicks(mixed)), '[100,62.5,25,-12.5,-50]', 'mixed ticks span max..min in 4 steps');
+  assert.equal(T.chartBarZero([10, 20], 100).zeroY, 100, 'small all-positive series keeps its zero line at the bottom');
+});
+
+test('R8-E5: corrupt cached chain JSON surfaces a toast', async () => {
+  const storage = new Map();
+  storage.set('nifty-option-chain-cache-v1', '{not-json');
+  const page = makeContext(storage);
+  // Only the chain fetch fails; every other URL behaves like the
+  // harness stub (ok:false), so no unrelated init fetch can throw.
+  page.ctx.fetch = async (url) => {
+    if (String(url).includes('/api/option-chain')) throw new Error('NSE down');
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  runBuilder(page.ctx);
+  await flush();
+  const toastEl = el(page, '#toast');
+  assert.ok(toastEl, 'toast element exists');
+  assert.ok(String(toastEl.textContent || '').toLowerCase().includes('corrupt'),
+    'toast names the corrupt cache: ' + toastEl.textContent);
+  assert.equal(toastEl.hidden, false, 'toast is shown, not hidden');
+});
+
+test('R8-97wk: no stale 97-week rolling label remains; headers read 100', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(!/97wk/.test(html), 'no 97wk label remains');
+  assert.ok(!/97-week/.test(html), 'no 97-week label remains');
+  assert.ok(!/97 week/.test(html), 'no "97 week" label remains');
+  assert.ok(html.includes('Rolling 100wk'), 'table header reads Rolling 100wk');
+  assert.ok(html.includes('rolling 100-week figures'), 'footnote reads rolling 100-week');
+  assert.ok(html.includes('(100wk)'), 'detailed-report suffix reads (100wk)');
+  assert.ok(html.includes('verified 100-week / 45-DTE results'), 'research-consensus note reads 100-week');
+});
+
+// ── Round 8 merged from /tmp/r8-tests/pills.test.js ──
+// Round 8 (group F) — sticky quick-filter pills. Ready-to-paste test blocks
+// for builder-dom.test.js: paste after the round 7.2 test. They reuse that
+// file's harness (makeContext, runBuilder, flush, el) and its window.__TEST__
+// hook (state getter, renderStrategies, renderStrategyList, deploySignal,
+// templates, allBucketRows, rowPnl) — no new hook is needed, because the
+// pill is driven through the already-exposed state.stratPillFilter, the
+// same way the round 7.2 tests drive the name filter through
+// state.stratNameFilter. (A click-level test would need setStratPill added
+// to the __TEST__ hook list in builderSource(); the active-state wiring is
+// covered here by source assertions instead.)
+//
+// Run: node --test builder-dom.test.js
+
+test('round 8 (group F): group pills narrow the list to that group; All restores 35', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const html = () => el(page, '#strategyListItems').innerHTML;
+  const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
+  const setPill = (v) => { T.state.stratPillFilter = v; T.renderStrategies(); };
+  const libNames = new Set(T.templates.map((t) => t.name));
+  const cases = [
+    ['45dte', 2, ['45-DTE Short Strangle ±500', '45-DTE Put Ratio 1:2']],
+    ['longrange', 4, ['Long Range 1:4 Call Ratio Spread', 'Long Range Wide Strangle ±1000', 'Long Range Wide Iron Condor ±1000/±1500 (PT 50%)', 'Long Range Wide Iron Condor ±1000/±1500']],
+    ['pb', 2, ['Profit Breakout 0.20 Sell + 2× 0.10 Hedge', 'Profit Breakout Ratio Spread 1:2 — Call Side']],
+    ['pr', 1, ['PR Sundar Trade 2 Redesign (PT 50% + Exit 21 DTE)']],
+    ['smooth', 2, ['Smooth Profile 1:4 Call Ratio Spread (PT 50%)', 'Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)']],
+    ['adjusted', 7, ['Optimized Symmetric 8-Leg (Workbench — Adjusted)', 'Mega Range All-In-One 20-Leg (Adjusted)', 'Weekend Rapid Theta Harvester 8-Leg (Adjusted)', 'Triple-Nested Iron Condor (Adjusted, 4-Leg)', '2.5-SD Deca-Condor (Adjusted, Wide Iron Condor)', 'Long Range 8-Leg (Adjusted, Credit Ladder)', 'NIFTY Short Straddle (Adjusted, + ±500 Strangle)']],
+  ];
+  for (const [pill, count, names] of cases) {
+    setPill(pill);
+    assert.deepEqual([...rowNames()].sort(), [...names].sort(), `${pill} shows exactly its group rows`);
+    assert.equal(el(page, '#templateCount').textContent, `Showing ${count} of 35 setups`, `${pill} counter`);
+    assert.equal(el(page, '#strategyListCount').textContent, String(count), `${pill} list count`);
+  }
+  // Library: 17 rows, every one a templates entry, no bucket row.
+  setPill('library');
+  assert.equal(rowNames().length, 17, 'library shows 17 rows');
+  assert.ok(rowNames().every((n) => libNames.has(n)), 'every library row is a library template');
+  assert.ok(!rowNames().includes('Long Range 1:4 Call Ratio Spread'), 'no bucket row under the library pill');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 17 of 35 setups', 'library counter');
+  // Group headings follow the pill: only the Long Range heading survives
+  // its own pill, and the pill state survives a second re-render.
+  setPill('longrange');
+  assert.ok(html().includes('Long Range · 75%+ Win'), 'Long Range heading present under its pill');
+  assert.ok(!html().includes('45-DTE Range · ±1000 pts'), '45-DTE heading gone under the Long Range pill');
+  T.renderStrategies();
+  assert.equal(rowNames().length, 4, 'pill filter survives a second re-render');
+  // All restores everything.
+  setPill('all');
+  assert.equal(rowNames().length, 35, 'all restores the full list');
+  assert.equal(el(page, '#templateCount').textContent, '35 setups', 'counter restored');
+  assert.equal(el(page, '#strategyListCount').textContent, '35', 'list count restored');
+});
+
+test('round 8 (group F): Deployable Only shows only Deploy: Yes rows', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const html = () => el(page, '#strategyListItems').innerHTML;
+  const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
+  const depYes = (h) => (h.match(/sl-deploy dep-yes/g) || []).length;
+  // The harness chain is flat (uniform 15% IV, PCR 1.00, no live VIX):
+  // ivPct is 0, so every non-gated row is Deploy: Yes. Only three rows
+  // are not: the two Short Straddles (gated on VIX 12–20, no live VIX →
+  // Unknown) and the Ratio Wings 1:2 (gated on a moving regime, the
+  // harness regime is RANGING → No). So 35 − 3 = 32 deployable rows.
+  assert.equal(depYes(html()), 32, 'unfiltered list has 32 Deploy: Yes rows');
+  T.state.stratPillFilter = 'deployable';
+  T.renderStrategies();
+  assert.equal(rowNames().length, 32, 'deployable shows 32 rows');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 32 of 35 setups', 'deployable counter');
+  assert.equal(depYes(html()), 32, 'every visible row is Deploy: Yes');
+  assert.ok(!/sl-deploy dep-(no|unk|none)/.test(html()), 'no Deploy: No / Unknown / — row survives the pill');
+  assert.ok(rowNames().includes('Long Range 1:4 Call Ratio Spread'), '1:4 is deployable');
+  assert.ok(!rowNames().includes('NIFTY Weekly ATM Short Straddle 9:20'), 'weekly straddle hidden (no live VIX)');
+  assert.ok(!rowNames().includes('NIFTY Short Straddle (Adjusted, + ±500 Strangle)'), 'adjusted straddle hidden (no live VIX)');
+  assert.ok(!rowNames().includes('Optimized Symmetric 12-Leg (REVERSE - Ratio Wings 1:2)'), 'ratio wings hidden (flat regime)');
+  // The pill reuses the row's own Deploy signal: every visible row's
+  // deploySignal agrees with its green badge.
+  const byName = new Map([...T.templates, ...T.allBucketRows()].map((t) => [t.name, t]));
+  assert.ok(rowNames().every((n) => T.deploySignal(byName.get(n), { vix: null, pcr: 1, ivPct: 0, regime: 'RANGING' }).cls === 'dep-yes'),
+    'every visible row is dep-yes under the same signal the pill tests');
+  // Back to all: the full 35 return.
+  T.state.stratPillFilter = 'all';
+  T.renderStrategies();
+  assert.equal(rowNames().length, 35, 'all restores the full list after deployable');
+});
+
+test('round 8 (group F): pills compose with the name filter and with a metric sort', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const html = () => el(page, '#strategyListItems').innerHTML;
+  const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
+  const byName = new Map([...T.templates, ...T.allBucketRows()].map((t) => [t.name, t]));
+  // Pill + name filter: the intersection, not a replacement.
+  T.state.stratPillFilter = 'longrange';
+  T.state.stratNameFilter = 'condor';
+  T.renderStrategies();
+  assert.deepEqual([...rowNames()].sort(), ['Long Range Wide Iron Condor ±1000/±1500', 'Long Range Wide Iron Condor ±1000/±1500 (PT 50%)'].sort(),
+    'longrange + condor is the two condors');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 2 of 35 setups', 'composed counter');
+  T.state.stratPillFilter = 'library';
+  T.state.stratNameFilter = 'straddle';
+  T.renderStrategies();
+  assert.deepEqual(rowNames(), ['NIFTY Weekly ATM Short Straddle 9:20'], 'library + straddle is only the library straddle (the adjusted one is a bucket row)');
+  // Pill + Filter select: the intersection again. The 45-DTE group is a
+  // strangle (net credit 31315) and a Put Ratio (null credit target, so
+  // it reads as debit) — debit keeps only the Put Ratio.
+  T.state.stratPillFilter = '45dte';
+  T.state.stratNameFilter = '';
+  el(page, '#stratFilterBy').value = 'debit';
+  T.renderStrategies();
+  assert.deepEqual(rowNames(), ['45-DTE Put Ratio 1:2'], '45dte + debit is only the Put Ratio');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 1 of 35 setups', 'composed counter');
+  el(page, '#stratFilterBy').value = 'all';
+  // Pill + metric sort: the flat ranked list respects the pill — no group
+  // headings, still ranked by the metric.
+  el(page, '#stratSortBy').value = 'rowPnl';
+  T.state.stratPillFilter = 'longrange';
+  T.renderStrategies();
+  assert.ok(!html().includes('Long Range · 75%+ Win'), 'no group headings under a metric sort + pill');
+  assert.ok(html().includes('Ranked by P&L (High to Low)'), 'flat ranked label present');
+  const names = rowNames();
+  assert.equal(names.length, 4, 'flat list shows the 4 Long Range rows');
+  assert.equal(names[0], 'Long Range 1:4 Call Ratio Spread', 'rowPnl: 1:4 first overall in the pill');
+  const pnls = names.map((n) => T.rowPnl(byName.get(n)) ?? -Infinity);
+  assert.ok(pnls.every((p, i) => i === 0 || pnls[i - 1] >= p), 'flat pill list stays in P&L order');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 4 of 35 setups', 'counter counts the flat pill list');
+  // Deployable + metric sort: flat, ranked, all Deploy: Yes.
+  T.state.stratPillFilter = 'deployable';
+  T.renderStrategies();
+  assert.equal(rowNames().length, 32, 'deployable flat list has 32 rows');
+  assert.ok(!/sl-deploy dep-(no|unk|none)/.test(html()), 'flat deployable list has no non-Yes row');
+  assert.ok(!html().includes('45-DTE Range · ±1000 pts'), 'no group headings under deployable + metric sort');
+  // Reset: grouped layout, full 35.
+  el(page, '#stratSortBy').value = 'deploy';
+  T.state.stratPillFilter = 'all';
+  T.renderStrategies();
+  assert.equal(rowNames().length, 35, 'reset restores the full list');
+  assert.ok(html().includes('45-DTE Range · ±1000 pts'), 'grouped layout restored');
+  assert.ok(html().includes('All strategies'), 'library group heading present');
+});
+
+test('round 8 (group F): pill row markup, sticky rule and active-state wiring (source)', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  // All nine pills present, in order, with the group keys the predicate
+  // tests — plus the Deployable Only pill.
+  for (const key of ['all', '45dte', 'longrange', 'pb', 'pr', 'smooth', 'adjusted', 'library', 'deployable']) {
+    assert.ok(html.includes(`data-pill="${key}"`), `pill data-pill="${key}" present`);
+  }
+  assert.ok(html.includes('id="stratPillRow"'), 'pills row has an id');
+  assert.ok(html.includes('>Deployable Only<'), 'Deployable Only label present');
+  assert.ok(html.includes('class="strat-pill active"') && html.includes('data-pill="all" aria-pressed="true"'), 'All starts active');
+  // Sticky below the topnav: top 72px, the file's rail/scroll-margin
+  // convention (header is 60px min-height). Opaque background + z-index
+  // so cards never show through the stuck row.
+  assert.ok(html.includes('body[data-layout="single"] .strat-pill-row { position: sticky; top: 72px; z-index: 5; background: var(--panel);'),
+    'single-column sticky rule at top 72px with opaque background');
+  // Single-column order: controls above the pills, pills above the list.
+  assert.ok(html.includes('body[data-layout="single"] .strat-pill-row { order: 3; }'), 'pills order 3 in single-column');
+  assert.ok(html.includes('body[data-layout="single"] .strategy-name-list { order: 4; }'), 'list moves to order 4 in single-column');
+  // Sticky needs a non-scroll-container rail: the base rail rule is
+  // overflow:hidden, so single-column makes it visible.
+  assert.ok(html.includes('body[data-layout="single"] .rail { overflow: visible; }'), 'single-column rail overflow visible for sticky');
+  // Active-state wiring: setStratPill sets the state, marks the active
+  // pill (class + aria-pressed) and re-renders, mirroring the dir-btns.
+  const fnStart = html.indexOf('function setStratPill');
+  assert.ok(fnStart > 0, 'setStratPill defined');
+  const fn = html.slice(fnStart, html.indexOf('function renderStrategyList', fnStart));
+  assert.ok(fn.includes('state.stratPillFilter = pill'), 'setStratPill sets the state');
+  assert.ok(fn.includes("classList.toggle('active', on)"), 'setStratPill toggles the active class');
+  assert.ok(fn.includes("setAttribute('aria-pressed'"), 'setStratPill updates aria-pressed');
+  assert.ok(fn.includes('renderStrategies()'), 'setStratPill re-renders');
+  // The predicate: group keys on the right arrays, deployable reusing the
+  // row's own deploySignal — no new deploy computation.
+  assert.ok(html.includes("pillGroupOk('library')") && html.includes("pillGroupOk('45dte')") && html.includes("pillGroupOk('longrange')")
+    && html.includes("pillGroupOk('pb')") && html.includes("pillGroupOk('pr')") && html.includes("pillGroupOk('smooth')") && html.includes("pillGroupOk('adjusted')"),
+    'every array carries its pill group gate');
+  assert.ok(html.includes("deploySignal(t, mkt).cls === 'dep-yes'"), 'deployable reuses deploySignal');
+  // No existing control was removed or duplicated by the pills row.
+  assert.equal((html.match(/id="stratSortBy"/g) || []).length, 1, 'one Sort select');
+  assert.equal((html.match(/id="stratFilterBy"/g) || []).length, 1, 'one Filter select');
+  assert.equal((html.match(/id="stratNameFilter"/g) || []).length, 1, 'one name filter');
+  assert.ok(html.includes('class="dir-btn"'), 'direction buttons intact');
+  assert.equal((html.match(/id="stratPillRow"/g) || []).length, 1, 'one pills row');
+});
+
+// ── Round 8 merged from /tmp/r8-tests/layout.test.js ──
+// Round 8, group D — LAYOUT regression tests.
+//
+// Ready to paste into builder-dom.test.js (same style: read the builder
+// HTML as text and assert the exact stylesheet/DOM strings — jsdom has no
+// real layout engine, so computed `order` / media-query behaviour is
+// asserted from the rules themselves). If merged there, drop the
+// require() lines below — builder-dom.test.js already declares
+// test/assert/fs/path — and keep the test() blocks as-is.
+// Standalone run from the repo root also works: node --test layout.test.js
+
+const BUILDER_HTML = [
+  path.join(__dirname, 'Nifty_Strategy_Builder.html'),
+  '/home/hatch/workspace/nifty-fix/repo/NIFTY50-main/Nifty_Strategy_Builder.html',
+].find((p) => fs.existsSync(p));
+const html = () => fs.readFileSync(BUILDER_HTML, 'utf8');
+
+test('round 8 layout: single-column controls sit ABOVE the 35-card list (flex order only)', () => {
+  const src = html();
+  // DOM order is unchanged — rail-head, list, direction buttons, controls
+  // row — so the Pro rail (controls pinned at the rail bottom) is untouched.
+  const head = src.indexOf('<div class="rail-head">');
+  const list = src.indexOf('<div class="strategy-name-list"');
+  const dir = src.indexOf('<div class="dir-filter-row"');
+  const controls = src.indexOf('<div class="rail-controls"');
+  assert.ok(head > -1 && list > -1 && dir > -1 && controls > -1, 'all four rail children present');
+  assert.ok(head < list && list < dir && dir < controls,
+    'DOM order unchanged: rail-head, list, dir-filter-row, controls row');
+  // In single-column layout only, flex order lifts the controls above the
+  // list (rail-head keeps the default order 0, so it stays first).
+  assert.ok(src.includes('body[data-layout="single"] .dir-filter-row { order: 1; }'),
+    'direction buttons order 1 in single-column');
+  assert.ok(src.includes('body[data-layout="single"] .rail-controls { order: 2; }'),
+    'Sort/Filter/Name row order 2 in single-column');
+  assert.ok(src.includes('body[data-layout="single"] .strategy-name-list { order: 4; }'),
+    'strategy list order 4 in single-column (pills take 3)');
+  assert.ok(!src.includes('body[data-layout="single"] .rail-head { order:'),
+    'rail-head needs no order override — default 0 keeps it first');
+  // No order overrides leak into Pro: its rail keeps DOM order.
+  assert.ok(!src.includes('body[data-layout="pro"] .dir-filter-row { order:'),
+    'no order override in Pro (controls stay pinned at the rail bottom)');
+  assert.ok(!src.includes('body[data-layout="pro"] .rail-controls { order:'),
+    'no order override in Pro (controls stay pinned at the rail bottom)');
+  assert.ok(!src.includes('body[data-layout="pro"] .strategy-name-list { order:'),
+    'no order override in Pro');
+});
+
+test('round 8 layout: Pro collapses at 1250px, not 1080px (grid floor ~1214px + shell padding)', () => {
+  const src = html();
+  assert.ok(src.includes('@media (max-width: 1250px) {'),
+    'Pro collapse breakpoint is 1250px');
+  assert.ok(src.includes('@media (max-width: 1250px) {\n    .workspace,\n    body[data-layout="dashboard"] .workspace,\n    body[data-layout="pro"] .workspace { grid-template-columns: minmax(0, 1fr); }'),
+    '1250px block collapses the Pro workspace to one column');
+  assert.ok(src.includes('body[data-layout="pro"] .rail,\n    body[data-layout="pro"] section.board[aria-label="Positions"],\n    body[data-layout="pro"] .street { grid-column: 1; position: static; max-height: none; }'),
+    '1250px block un-sticks the Pro rail/positions/street');
+  // The old 1080px Pro-collapse block is gone — 1081–1249px no longer overflows.
+  assert.ok(!src.includes('@media (max-width: 1080px) {\n    .workspace,\n    body[data-layout="dashboard"] .workspace,'),
+    'no Pro collapse left at 1080px');
+  // The two unrelated generic 1080px blocks were NOT touched.
+  assert.ok(src.includes('@media (max-width: 1080px) {\n      .feature-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }'),
+    'generic 1080px feature-grid block untouched');
+  assert.ok(src.includes('@media (max-width: 1080px) {\n      .workspace { grid-template-columns: 1fr; }'),
+    'generic 1080px workspace block untouched');
+  // 1024px still collapses (1024 < 1250) and 1920px Pro is untouched:
+  // the 3-column Pro grid rule itself is unchanged.
+  assert.ok(src.includes('body[data-layout="pro"] .workspace { grid-template-columns: 250px minmax(520px, 1.1fr) minmax(420px, .9fr); }'),
+    'Pro 3-column grid unchanged for wide viewports');
+});
+
+test('round 8 layout: Pro sticky rail clears the sticky topnav (top 72px, not 12px)', () => {
+  const src = html();
+  assert.ok(src.includes('body[data-layout="pro"] .rail { grid-column: 1; position: sticky; top: 72px; max-height: calc(100vh - 84px); }'),
+    'Pro rail sticky top is 72px');
+  assert.ok(src.includes('.rail { grid-column: 1; padding: 0; overflow: hidden; position: sticky; top: 72px; display: flex; flex-direction: column; max-height: calc(100vh - 84px); }'),
+    'base rail sticky top is 72px (both places the top was set)');
+  assert.ok(!src.includes('position: sticky; top: 12px'),
+    'no sticky rail top of 12px remains anywhere');
+  // 72px matches the scroll-margin-top already used for anchored sections,
+  // and the max-height keeps the same 12px bottom clearance (72 + 12 = 84).
+  assert.ok(src.includes('.dash-strip, .board, details[id], section[id] { scroll-margin-top: 72px; }'),
+    '72px matches the existing scroll-margin-top convention');
+  // The topnav itself is unchanged.
+  assert.ok(src.includes('.topnav {\n    position: sticky;\n    top: 0;\n    z-index: 40;'),
+    'topnav sticky top 0 / z-index 40 untouched');
+});
+
+test('round 8 layout: card stats wrap 2x2 at 520px card width, not 460px', () => {
+  const src = html();
+  assert.ok(src.includes('@container (max-width: 520px) {'),
+    'stats-wrap container query fires at 520px card width');
+  assert.ok(!src.includes('@container (max-width: 460px)'),
+    'no 460px stats-wrap breakpoint remains');
+  // The wrap rule itself is unchanged apart from the breakpoint.
+  assert.ok(src.includes('.strategy-list-row .sl-stats { flex-wrap: wrap; row-gap: 8px; }'),
+    'stats wrap rule unchanged');
+  assert.ok(src.includes('.strategy-list-row .sl-stat { flex: 1 1 40%; border-left: none; }'),
+    '2x2 stat cells unchanged');
+  assert.ok(src.includes('.strategy-list-row .sl-stat.hero .v { font-size: 18px; }'),
+    'wrapped hero size unchanged');
+});
+
+test('round 8 figures: "Most Profitable" badge follows the 100-trade top total (Long Range, not Mega Range)', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const byName = new Map(T.templates.map((t) => [t.name, t]));
+  // Long Range tops the 100-trade roll (+₹1,63,165) ahead of Mega Range (+₹1,50,604).
+  const top = [...T.templates].sort((a, b) => b.rollingNet - a.rollingNet)[0];
+  assert.equal(top.name, 'Long Range (10-Leg Profit Utilization)', 'top total is Long Range');
+  assert.equal(byName.get('Long Range (10-Leg Profit Utilization)').badge, 'Most Profitable', 'badge sits on Long Range');
+  assert.equal(byName.get('Mega Range All-In-One 24-Leg (POP >95%)').badge, undefined, 'Mega Range no longer carries it');
+  assert.equal(byName.get('Optimized Symmetric 12-Leg (Workbench)').badge, 'Best Overall', 'Workbench keeps Best Overall (75%, smallest winner DD)');
 });
