@@ -670,27 +670,53 @@ test('round 7: split deploy pill + IV chip, risk tags, ratio, bold note prefixes
   assert.ok(n > 0 && n < 35, 'filtered count is a strict subset: ' + filteredCount);
 });
 
-test('round 7: sort by row P&L / win rate / worst loss uses the row figures', async () => {
+test('round 7.1: metric sorts render one flat ranked list across all setups', async () => {
   const storage = new Map();
   const page = makeContext(storage);
   runBuilder(page.ctx);
   await flush();
   const T = page.ctx.__TEST__;
-  const pos = (name) => el(page, '#strategyListItems').innerHTML.indexOf(name);
-  // P&L high→low: in the 45-DTE Range group the strangle (+₹1,52,624)
-  // sorts above the Put Ratio (+₹18,301).
+  const html = () => el(page, '#strategyListItems').innerHTML;
+  const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
+  // P&L high→low: one flat list, no bucket group headings, and the
+  // global best is first overall — the 1:4 (+₹9,63,327), not the
+  // 45-DTE strangle that led its group under per-group sorting.
   el(page, '#stratSortBy').value = 'rowPnl';
   T.renderStrategies();
-  assert.ok(pos('45-DTE Short Strangle') < pos('45-DTE Put Ratio'), 'rowPnl: strangle above put ratio');
-  // Worst loss, lowest loss first: Put Ratio (−₹86,149) above the
-  // strangle (−₹1,45,237).
-  el(page, '#stratSortBy').value = 'rowWorst';
-  T.renderStrategies();
-  assert.ok(pos('45-DTE Put Ratio') < pos('45-DTE Short Strangle'), 'rowWorst: put ratio above strangle');
-  // Win rate high→low: strangle 67.4% above put ratio 33.7%.
+  assert.ok(!html().includes('45-DTE Range · ±1000 pts'), 'no bucket group headings under a metric sort');
+  assert.ok(!html().includes('Long Range · 75%+ Win'), 'no Long Range heading under a metric sort');
+  assert.equal(rowNames()[0], 'Long Range 1:4 Call Ratio Spread', 'rowPnl: 1:4 first overall');
+  assert.equal(rowNames().length, 35, 'flat list still shows all 35 rows');
+  assert.equal(el(page, '#templateCount').textContent, '35 setups', 'counter counts the flat list');
+  // Win rate high→low: the 93.5% Smooth Profile PT50 row first overall.
   el(page, '#stratSortBy').value = 'rowWin';
   T.renderStrategies();
-  assert.ok(pos('45-DTE Short Strangle') < pos('45-DTE Put Ratio'), 'rowWin: strangle above put ratio');
+  assert.equal(rowNames()[0], 'Smooth Profile 1:4 Call Ratio Spread (PT 50%)', 'rowWin: 93.5% PT50 row first overall');
+  // Worst loss, lowest loss first: the WI Condor PT50 (−₹28,330) first;
+  // library rows have no worst figure, so they sort after all buckets.
+  el(page, '#stratSortBy').value = 'rowWorst';
+  T.renderStrategies();
+  assert.equal(rowNames()[0], 'Long Range Wide Iron Condor ±1000/±1500 (PT 50%)', 'rowWorst: smallest worst loss first');
+  assert.ok(html().lastIndexOf('After-tax P&L') < html().indexOf('Rolling P&L'), 'library rows (no worst) sort after all bucket rows');
+  // Filters still apply identically: a name filter narrows the flat list.
+  T.state.stratNameFilter = 'condor';
+  T.renderStrategies();
+  const names = rowNames();
+  assert.ok(names.length > 0 && names.length < 35, 'name filter narrows the flat list: ' + names.length);
+  assert.ok(names.every((n) => n.toLowerCase().includes('condor')), 'every flat row matches the name filter');
+  assert.ok(/^Showing \d+ of 35 setups$/.test(el(page, '#templateCount').textContent), 'counter counts the filtered flat list');
+  T.state.stratNameFilter = '';
+  // Other sorts keep the grouped layout exactly as before.
+  el(page, '#stratSortBy').value = 'deploy';
+  T.renderStrategies();
+  assert.ok(html().includes('45-DTE Range · ±1000 pts'), 'grouped layout restored under Trade Suggestion sort');
+  assert.ok(html().includes('All strategies'), 'library group heading present');
+  // The selected ring survives the flat render and sort changes.
+  T.loadTemplate('Long Range 1:4 Call Ratio Spread');
+  await flush();
+  el(page, '#stratSortBy').value = 'rowPnl';
+  T.renderStrategies();
+  assert.ok(html().includes('strategy-list-row selected'), 'selected ring survives flat render');
 });
 
 test('round 7 helpers: boldNotePrefix, rowRiskTag, deploySignal split', async () => {

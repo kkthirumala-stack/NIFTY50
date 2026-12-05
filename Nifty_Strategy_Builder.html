@@ -8305,10 +8305,39 @@
         // must not jump the sidebar to the top or collapse an open
         // adjustment note. Details are keyed by their summary text,
         // which is unique per group.
+        // Round 7.1: the three metric sorts (P&L, Win Rate, Worst Loss)
+        // rank ACROSS all setups, so they render one flat ranked list —
+        // no bucket group headings. Per-group sorting kept the groups in
+        // fixed order, so the top row overall was never the global best
+        // (P&L sort still led with the 45-DTE strangle instead of the
+        // 1:4). All other sorts keep the grouped layout exactly as
+        // before. The flat list is the union of the same filtered
+        // arrays the grouped layout uses, so the direction + name
+        // filters apply identically, the counter above already counts
+        // it, and the selected ring comes from the same rowHtml.
+        const isMetricSort = sortBy === 'rowPnl' || sortBy === 'rowWin' || sortBy === 'rowWorst';
+        let bodyHtml;
+        if (isMetricSort) {
+          const flat = [
+            ...bucket.map((t) => [t, true]), ...bucket75.map((t) => [t, true]),
+            ...bucketPB.map((t) => [t, true]), ...bucketPR.map((t) => [t, true]),
+            ...bucketSM.map((t) => [t, true]), ...bucketADJ.map((t) => [t, true]),
+            ...list.map((t) => [t, false]),
+          ];
+          flat.sort((a, b) => sortFn(a[0], b[0]));
+          const flatLabel = sortBy === 'rowPnl' ? 'Ranked by P&L (High to Low)'
+            : sortBy === 'rowWin' ? 'Ranked by Win Rate (High to Low)'
+            : 'Ranked by Worst Loss (Lowest Loss First)';
+          bodyHtml = flat.length
+            ? `<div class="strat-group-head"><span>${flatLabel}</span><span class="strat-group-count">${flat.length}</span></div>${flat.map(([t, isBucket]) => rowHtml(t, isBucket)).join('')}`
+            : '<div class="strategy-list-empty">No strategies match.</div>';
+        } else {
+          bodyHtml = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketADJHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
+        }
         const listEl = $('#strategyListItems');
         const prevScroll = listEl ? listEl.scrollTop : 0;
         const openKeys = listEl ? new Set([...listEl.querySelectorAll('details.bucket-adjust')].filter((d) => d.open).map((d) => (d.querySelector('summary')?.textContent || ''))) : new Set();
-        listEl.innerHTML = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketADJHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
+        listEl.innerHTML = bodyHtml;
         if (listEl) {
           listEl.scrollTop = prevScroll;
           [...listEl.querySelectorAll('details.bucket-adjust')].forEach((d) => { if (openKeys.has(d.querySelector('summary')?.textContent || '')) d.open = true; });
