@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -629,6 +629,110 @@ test('deploy pill labels the chain IV percentile; sparkline segments by payoff s
   assert.ok(html.includes('grid-template-columns: repeat(3, minmax(0, 1fr))'), '3 columns at >=1500px');
   assert.ok(html.includes('grid-template-columns: repeat(2, minmax(0, 1fr))'), '2 columns below');
   assert.ok(html.includes('grid-column: 1 / -1'), 'group heads span the grid');
+});
+
+test('round 7: split deploy pill + IV chip, risk tags, ratio, bold note prefixes, showing counter', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const html = el(page, '#strategyListItems').innerHTML;
+  // 2. Split pill: the status pill carries only the verdict; the IV
+  // number lives in a separate neutral chip with the definition tooltip.
+  assert.ok(/class="sl-deploy[^"]*">Deploy: (Yes|No)/.test(html), 'deploy pill is the verdict only');
+  assert.ok(!/class="sl-deploy[^"]*">[^<]*IV Pct/.test(html), 'deploy pill no longer carries the IV number');
+  assert.ok(/class="sl-iv"[^>]*>IV Pct \d+%/.test(html), 'neutral IV chip present');
+  assert.ok(html.includes('Deploy band for'), 'IV chip tooltip states the deploy band');
+  // 3. Risk tags from the payoff at both extremes.
+  assert.ok(html.includes('sl-risk-tag'), 'risk tag present');
+  assert.ok(html.includes('DEFINED RISK'), 'defined-risk tag present');
+  assert.ok(html.includes('TAIL RISK'), 'tail-risk tag present');
+  // 4. Reward-to-worst-loss ratio beside Worst Loss (row's own figures).
+  assert.ok(html.includes('sl-ratio'), 'ratio tag present');
+  assert.ok(html.includes('2.57x'), '1:4 ratio 2.57x');
+  assert.ok(html.includes('0.21x'), 'Put Ratio ratio 0.21x');
+  // 8. Bold rule prefixes in the note strips; warning notes untouched.
+  assert.ok(html.includes('<strong>Hard 2×-credit stop</strong>'), 'hard-stop prefix bolded');
+  assert.ok(html.includes('<strong>Directional:</strong>'), 'colon prefix bolded');
+  assert.ok(html.includes('⚠ Worst trade'), 'warning note left unbolded');
+  // 7. Counter counts the rows actually displayed: 17 library + 18 bucket.
+  assert.equal(el(page, '#templateCount').textContent, '35 setups', 'unfiltered count is 35 setups');
+  assert.equal(el(page, '#strategyListCount').textContent, '35', 'list count is 35');
+  const rows = (html.match(/class="strategy-list-row/g) || []).length;
+  assert.equal(rows, 35, '35 rows rendered');
+  // Filtering narrows the counter.
+  const T = page.ctx.__TEST__;
+  T.state.stratNameFilter = 'ratio';
+  T.renderStrategies();
+  const filteredCount = el(page, '#templateCount').textContent;
+  assert.ok(/^Showing \d+ of 35 setups$/.test(filteredCount), 'filtered counter format: ' + filteredCount);
+  const n = Number(filteredCount.match(/\d+/)[0]);
+  assert.ok(n > 0 && n < 35, 'filtered count is a strict subset: ' + filteredCount);
+});
+
+test('round 7: sort by row P&L / win rate / worst loss uses the row figures', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const pos = (name) => el(page, '#strategyListItems').innerHTML.indexOf(name);
+  // P&L high→low: in the 45-DTE Range group the strangle (+₹1,52,624)
+  // sorts above the Put Ratio (+₹18,301).
+  el(page, '#stratSortBy').value = 'rowPnl';
+  T.renderStrategies();
+  assert.ok(pos('45-DTE Short Strangle') < pos('45-DTE Put Ratio'), 'rowPnl: strangle above put ratio');
+  // Worst loss, lowest loss first: Put Ratio (−₹86,149) above the
+  // strangle (−₹1,45,237).
+  el(page, '#stratSortBy').value = 'rowWorst';
+  T.renderStrategies();
+  assert.ok(pos('45-DTE Put Ratio') < pos('45-DTE Short Strangle'), 'rowWorst: put ratio above strangle');
+  // Win rate high→low: strangle 67.4% above put ratio 33.7%.
+  el(page, '#stratSortBy').value = 'rowWin';
+  T.renderStrategies();
+  assert.ok(pos('45-DTE Short Strangle') < pos('45-DTE Put Ratio'), 'rowWin: strangle above put ratio');
+});
+
+test('round 7 helpers: boldNotePrefix, rowRiskTag, deploySignal split', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  assert.equal(T.boldNotePrefix('Directional: close early.'), '<strong>Directional:</strong> close early.');
+  assert.equal(T.boldNotePrefix('Hard 2×-credit stop — no wings.'), '<strong>Hard 2×-credit stop</strong> — no wings.');
+  assert.equal(T.boldNotePrefix('Held to expiry. Defined risk.'), '<strong>Held to expiry</strong>. Defined risk.');
+  assert.equal(T.boldNotePrefix('⚠ Worst trade −₹3,74,253 · test.'), '⚠ Worst trade −₹3,74,253 · test.');
+  assert.equal(T.boldNotePrefix(''), '');
+  // Boundedness from the payoff at both extremes — the Put Ratio's
+  // finite maxLoss (spot-0 value) must NOT make it defined-risk.
+  assert.equal(T.rowRiskTag({ legs: [['SELL', 'PE', -1000, 1], ['BUY', 'PE', -1500, 1], ['SELL', 'CE', 1000, 1], ['BUY', 'CE', 1500, 1]] }), 'DEFINED RISK');
+  assert.equal(T.rowRiskTag({ legs: [['BUY', 'CE', 300, 1], ['SELL', 'CE', 800, 4]] }), 'TAIL RISK');
+  assert.equal(T.rowRiskTag({ legs: [['BUY', 'PE', 0, 1], ['SELL', 'PE', -1000, 2]] }), 'TAIL RISK');
+  assert.equal(T.rowRiskTag({ legs: [['SELL', 'PE', -500, 1], ['SELL', 'CE', 500, 1]] }), 'TAIL RISK');
+  assert.equal(T.rowRiskTag({ legs: [] }), '');
+  assert.equal(T.rowRiskTag({}), '');
+  // Deploy signal split: verdict in deployText, IV in ivText, the
+  // definition + band in ivTitle.
+  const sig = T.deploySignal(T.templates[0], { vix: 15, pcr: 0.9, ivPct: 13, regime: 'FLAT' });
+  assert.equal(sig.deployText, 'Deploy: Yes');
+  assert.equal(sig.ivText, 'IV Pct 13%');
+  assert.ok(sig.ivTitle.includes("of today's chain strikes price below ATM IV"), 'IV chip tooltip states the definition');
+  assert.ok(sig.ivTitle.includes('Deploy band for'), 'IV chip tooltip states the deploy band');
+  assert.ok(!sig.deployText.includes('IV Pct'), 'verdict carries no IV number');
+});
+
+test('round 7: loaded template gets the selected ring, surviving re-render', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate('Long Range 1:4 Call Ratio Spread');
+  await flush();
+  assert.ok(el(page, '#strategyListItems').innerHTML.includes('strategy-list-row selected'), 'loaded row carries the selected class');
+  T.renderStrategies();
+  assert.ok(el(page, '#strategyListItems').innerHTML.includes('strategy-list-row selected'), 'selected ring survives re-render');
 });
 
 test('headline counter cards: bars follow the same numbers as the cards', async () => {

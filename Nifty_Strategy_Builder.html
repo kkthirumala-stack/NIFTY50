@@ -428,7 +428,7 @@
     .strategy-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 12px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
     .strategy-name-list { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
     .strategy-list-items { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-    .strategy-list-row { display: flex; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; cursor: pointer; font-size: 12.5px; transition: background .1s, border-color .1s; }
+    .strategy-list-row { display: flex; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; cursor: pointer; font-size: 12.5px; transition: background .1s, border-color .1s, box-shadow .15s; }
     .strategy-list-row:last-child { border-bottom: none; }
     .strategy-list-row:hover { background: var(--panel-alt); }
     .strategy-list-row:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
@@ -453,9 +453,13 @@
        short adjustment note is a footnote with a left border. In Pro the
        rail is only 250px, so the stats/risk/note collapse away and the
        row stays compact. */
-    .strategy-list-row { display: block; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px 12px; background: var(--panel); box-shadow: 0 1px 3px rgb(15 42 61 / .06); container-type: inline-size; }
+    .strategy-list-row { display: block; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px 12px; background: var(--panel); box-shadow: 0 1px 3px rgb(15 42 61 / .06); container-type: inline-size; font-variant-numeric: tabular-nums; }
     .strategy-list-row:last-child { border-bottom: 1px solid var(--border); }
     .strategy-list-row.selected { border-color: var(--teal); box-shadow: 0 0 0 2px #0f827122; }
+    /* Round 7: hover elevation on card rows (the selected ring above is
+       driven by state.activeTemplateName, so it survives re-render; in
+       Pro the compact row keeps its border-left ring). */
+    body[data-layout="single"] .strategy-list-row:hover { border-color: var(--teal); box-shadow: 0 4px 14px rgb(15 42 61 / .12); }
     .strategy-list-row .sl-card-top { display: flex; align-items: flex-start; gap: 10px; }
     .strategy-list-row .sl-name-text { font-size: 15px; font-weight: 700; }
     .strategy-list-row .sl-mini { flex: 0 0 auto; margin-left: 0; }
@@ -469,6 +473,16 @@
     .strategy-list-row .sl-view-tag { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1.5; background: var(--surface-muted); color: var(--muted); }
     .strategy-list-row .sl-view-tag.view-bullish { color: #15824c; background: #dcf5e3; }
     .strategy-list-row .sl-view-tag.view-bearish { color: #cf3746; background: #fde8e8; }
+    /* Round 7: neutral IV chip (split from the Deploy pill — a market
+       condition, not a deployment verdict), defined/tail-risk tag, and
+       reward-to-worst-loss ratio beside Worst Loss. */
+    .strategy-list-row .sl-iv { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1.5; background: var(--surface-muted); color: var(--muted); }
+    .strategy-list-row .sl-risk-tag { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .04em; line-height: 1.5; }
+    .strategy-list-row .sl-risk-tag.risk-defined { color: #15824c; background: #dcf5e3; }
+    .strategy-list-row .sl-risk-tag.risk-tail { color: #cf3746; background: #fde8e8; }
+    .strategy-list-row .sl-ratio { font-size: 11px; font-weight: 800; margin-left: 4px; }
+    .strategy-list-row .sl-ratio.ratio-good { color: #15824c; }
+    .strategy-list-row .sl-ratio.ratio-bad { color: #cf3746; }
     .strategy-list-row .sl-stats { display: flex; margin-top: 12px; }
     .strategy-list-row .sl-stat { flex: 1 1 0; min-width: 0; text-align: center; padding: 0 6px; }
     .strategy-list-row .sl-stat + .sl-stat { border-left: 1px solid var(--border); }
@@ -1427,6 +1441,9 @@
             <span style="color:var(--muted);">Sort by:</span>
             <select id="stratSortBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
               <option value="deploy" selected>Trade Suggestion (Yes first)</option>
+              <option value="rowPnl">P&amp;L (High to Low)</option>
+              <option value="rowWin">Win Rate (High to Low)</option>
+              <option value="rowWorst">Worst Loss (Lowest Loss First)</option>
               <option value="name">Name (A-Z)</option>
               <option value="credit">Net Credit (High to Low)</option>
               <option value="maxProfit">Max Profit (High to Low)</option>
@@ -7979,34 +7996,40 @@
         const skew = buildSkewData();
         return { vix: getLiveVix(), pcr: getPCR(), ivPct: skew ? Number(skew.ivPct) : NaN, regime: classifyRegime() };
       }
+      // The row renders deployText in the status pill and ivText in a
+      // separate neutral chip (round 7): the pill is the deployment gate,
+      // the chip is a market condition — the two must not share one
+      // green badge. ivTitle (definition + deploy band) is the chip's
+      // tooltip. text/title keep the old combined wording for
+      // compatibility; deploySortRank uses cls only.
       function deploySignal(t, mkt) {
-        if (!mkt) return { cls: 'dep-none', text: 'Deploy: —', title: 'Load the option chain first.' };
+        if (!mkt) return { cls: 'dep-none', text: 'Deploy: —', title: 'Load the option chain first.', deployText: 'Deploy: —', ivText: 'IV Pct —', ivTitle: 'Load the option chain first.' };
         const name = t.name || '';
         const pcrTxt = Number.isFinite(mkt.pcr) ? mkt.pcr.toFixed(2) : '—';
         const ivTxt = Number.isFinite(mkt.ivPct) ? Math.round(mkt.ivPct) + '%' : '—';
+        const ivDef = `IV percentile (chain) ${ivTxt} — ${ivTxt} of today's chain strikes price below ATM IV. `;
         if (/Short Straddle/.test(name)) {
-          if (mkt.vix === null) return { cls: 'dep-unk', text: 'Deploy: Unknown — no live VIX', title: 'The short straddle is gated on India VIX (12–20) and no live VIX is available right now.' };
-          if (mkt.vix >= 12 && mkt.vix <= 20) return { cls: 'dep-yes', text: 'Deploy: Yes — VIX ' + mkt.vix.toFixed(1) + ' in 12–20', title: 'India VIX is inside the 12–20 band for short-straddle selling.' };
-          return { cls: 'dep-no', text: 'Deploy: No — VIX ' + mkt.vix.toFixed(1) + ' outside 12–20', title: 'India VIX is outside the 12–20 band for short-straddle selling.' };
+          if (mkt.vix === null) return { cls: 'dep-unk', text: 'Deploy: Unknown — no live VIX', title: 'The short straddle is gated on India VIX (12–20) and no live VIX is available right now.', deployText: 'Deploy: Unknown — no live VIX', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for the short straddle: India VIX 12–20 — no live VIX is available right now.' };
+          if (mkt.vix >= 12 && mkt.vix <= 20) return { cls: 'dep-yes', text: 'Deploy: Yes — VIX ' + mkt.vix.toFixed(1) + ' in 12–20', title: 'India VIX is inside the 12–20 band for short-straddle selling.', deployText: 'Deploy: Yes — VIX ' + mkt.vix.toFixed(1) + ' in 12–20', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for the short straddle: India VIX 12–20.' };
+          return { cls: 'dep-no', text: 'Deploy: No — VIX ' + mkt.vix.toFixed(1) + ' outside 12–20', title: 'India VIX is outside the 12–20 band for short-straddle selling.', deployText: 'Deploy: No — VIX ' + mkt.vix.toFixed(1) + ' outside 12–20', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for the short straddle: India VIX 12–20.' };
         }
         if (/Ratio Wings 1:2/.test(name)) {
           const r = mkt.regime;
           if (r === 'TRENDING_UP' || r === 'TRENDING_DOWN' || r === 'BREAKOUT' || r === 'CRASH' || r === 'HIGH_VOL')
-            return { cls: 'dep-yes', text: 'Deploy: Yes — ' + r.toLowerCase() + ' regime', title: 'Long-gamma breakout hedge: deploy only when the market is moving, not flat.' };
-          return { cls: 'dep-no', text: 'Deploy: No — flat market', title: 'Long-gamma breakout hedge: it bleeds theta in a flat market — wait for a trend or breakout.' };
+            return { cls: 'dep-yes', text: 'Deploy: Yes — ' + r.toLowerCase() + ' regime', title: 'Long-gamma breakout hedge: deploy only when the market is moving, not flat.', deployText: 'Deploy: Yes — ' + r.toLowerCase() + ' regime', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for this structure: a trending, breakout or high-volatility regime.' };
+          return { cls: 'dep-no', text: 'Deploy: No — flat market', title: 'Long-gamma breakout hedge: it bleeds theta in a flat market — wait for a trend or breakout.', deployText: 'Deploy: No — flat market', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for this structure: a trending, breakout or high-volatility regime.' };
         }
-        if (!Number.isFinite(mkt.ivPct)) return { cls: 'dep-unk', text: 'Deploy: Unknown — no live IV data', title: 'IV percentile is unavailable from the current chain.' };
+        if (!Number.isFinite(mkt.ivPct)) return { cls: 'dep-unk', text: 'Deploy: Unknown — no live IV data', title: 'IV percentile is unavailable from the current chain.', deployText: 'Deploy: Unknown — no live IV data', ivText: 'IV Pct —', ivTitle: 'IV percentile is unavailable from the current chain.' };
         // The pill number is the chain IV percentile (see marketSnapshot):
         // the share of today's chain strikes pricing below ATM IV.
-        const ivDef = `IV percentile (chain) ${ivTxt} — ${ivTxt} of today's chain strikes price below ATM IV. `;
         if (t.risk === 'Defined') {
           const pcrNote = (mkt.pcr >= 0.8 && mkt.pcr <= 1.2) ? '' : ' · PCR ' + pcrTxt;
           const pcrWarn = (mkt.pcr >= 0.8 && mkt.pcr <= 1.2) ? '' : ' PCR ' + pcrTxt + ' is outside the ideal 0.8-1.2 PCR band; watch for a directional move.';
-          if (mkt.ivPct < 30) return { cls: 'dep-yes', text: 'Deploy: Yes • IV Pct ' + ivTxt + pcrNote, title: ivDef + 'Deploy band for defined-risk range structures: IV percentile < 30 — premium is cheap.' + pcrWarn };
-          return { cls: 'dep-no', text: 'Deploy: No • IV Pct ' + ivTxt + ' too high', title: ivDef + 'Deploy band for defined-risk range structures: IV percentile < 30 — premium is too rich to sell into a range structure.' };
+          if (mkt.ivPct < 30) return { cls: 'dep-yes', text: 'Deploy: Yes • IV Pct ' + ivTxt + pcrNote, title: ivDef + 'Deploy band for defined-risk range structures: IV percentile < 30 — premium is cheap.' + pcrWarn, deployText: 'Deploy: Yes' + pcrNote, ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for defined-risk range structures: IV percentile < 30 — premium is cheap.' + pcrWarn };
+          return { cls: 'dep-no', text: 'Deploy: No • IV Pct ' + ivTxt + ' too high', title: ivDef + 'Deploy band for defined-risk range structures: IV percentile < 30 — premium is too rich to sell into a range structure.', deployText: 'Deploy: No', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for defined-risk range structures: IV percentile < 30 — premium is too rich to sell into a range structure.' };
         }
-        if (mkt.ivPct < 50) return { cls: 'dep-yes', text: 'Deploy: Yes • IV Pct ' + ivTxt, title: ivDef + 'Deploy band for this structure: IV percentile < 50.' };
-        return { cls: 'dep-no', text: 'Deploy: No • IV Pct ' + ivTxt + ' too high', title: ivDef + 'Deploy band for this structure: IV percentile < 50 — premium is too rich.' };
+        if (mkt.ivPct < 50) return { cls: 'dep-yes', text: 'Deploy: Yes • IV Pct ' + ivTxt, title: ivDef + 'Deploy band for this structure: IV percentile < 50.', deployText: 'Deploy: Yes', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for this structure: IV percentile < 50.' };
+        return { cls: 'dep-no', text: 'Deploy: No • IV Pct ' + ivTxt + ' too high', title: ivDef + 'Deploy band for this structure: IV percentile < 50 — premium is too rich.', deployText: 'Deploy: No', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for this structure: IV percentile < 50 — premium is too rich.' };
       }
 
       // Sort rank for the "Trade Suggestion" sort: Yes first, then Unknown,
@@ -8016,6 +8039,65 @@
         return s.cls === 'dep-yes' ? 0 : s.cls === 'dep-unk' ? 1 : s.cls === 'dep-no' ? 2 : 3;
       }
 
+      // A row's own validated figures (round 7 sort + ratio): bucket rows
+      // show 45-DTE after-tax, library rows their rolling figures — never
+      // the other measure. Worst loss exists only on bucket rows.
+      function rowPnl(t) { return t.dte45FullNet ?? t.rollingNet; }
+      function rowWin(t) { return t.dte45Win ?? t.rollingWin; }
+      function rowWorst(t) { return (t.dte45Worst != null ? Number(t.dte45Worst) : null); }
+
+      // Bold the leading rule prefix of a note strip (round 7): "Prefix:
+      // rest" shapes (Directional:, Delta rules (not backtested):) and a
+      // short list of leading rule phrases verified in the data. Anything
+      // else (e.g. the ⚠ warning notes) is left untouched — the note text
+      // itself is never changed, only wrapped in <strong>.
+      function boldNotePrefix(note) {
+        if (!note) return '';
+        const m = note.match(/^([A-Z][^:—\n]{1,40}):\s/);
+        if (m) return '<strong>' + m[1] + ':</strong> ' + note.slice(m[0].length);
+        const phrases = ['Hard 2×-credit stop', 'Hold to expiry', 'Held to expiry', 'Take profit at 50% of credit', 'PT50 set on load', 'PT50 exit only (set on load)', 'Short Δ 1.20 → exit all and reverse', '45-DTE ONLY'];
+        for (const p of phrases) {
+          if (note.startsWith(p)) return '<strong>' + p + '</strong>' + note.slice(p.length);
+        }
+        return note;
+      }
+
+      // DEFINED RISK vs TAIL RISK for a row (round 7). Determined from the
+      // payoff itself at BOTH extremes — never from computePayoffStats
+      // maxLoss alone, which only checks the right slope: a downside-naked
+      // structure (e.g. Put Ratio 1:2) returns a finite maxLoss (the
+      // spot-0 value) and would be mislabelled DEFINED RISK. The model-
+      // priced payoff is compared at the outermost strike vs further out
+      // (spot 0 downside, anchor + 20000 upside): a bounded tail is flat
+      // there, an uncapped tail keeps falling. EPS ₹1 is far above float
+      // noise and far below one lot's slope over these distances. Returns
+      // '' when boundedness cannot be computed — the tag is omitted, never
+      // invented. Verified in node for Wide Iron Condor (defined), 1:4
+      // Call Ratio, Put Ratio 1:2 and Short Strangle ±500 (all tail), PB
+      // Hedge (defined) and S4 (tail — the wing softens but does not cap).
+      function rowRiskTag(t) {
+        try {
+          const legs = Array.isArray(t.legs) ? t.legs : [];
+          if (!legs.length) return '';
+          const anchor = getAtm() || getSpot() || 25600;
+          const iv = atmIvDecimal();
+          const yrs = Math.max(0.001, timeToExpiryYears());
+          const lot = PayoffMath.CONFIG.LOT_SIZE;
+          const priced = pricedTemplateLegs(t, anchor, iv, yrs);
+          if (!priced || !priced.length) return '';
+          const strikes = priced.map((l) => l.strike);
+          const lo = Math.min(...strikes), hi = Math.max(...strikes);
+          const pLo = payoffOfLegs(priced, lo, lot);
+          const pDown = payoffOfLegs(priced, 0, lot);
+          const pHi = payoffOfLegs(priced, hi, lot);
+          const pUp = payoffOfLegs(priced, anchor + 20000, lot);
+          if (![pLo, pDown, pHi, pUp].every(Number.isFinite)) return '';
+          const EPS = 1;
+          if (pDown < pLo - EPS || pUp < pHi - EPS) return 'TAIL RISK';
+          return 'DEFINED RISK';
+        } catch (_) { return ''; }
+      }
+
       function renderStrategyList() {
         const sortBy = $('#stratSortBy')?.value || 'pop';
         const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
@@ -8023,6 +8105,13 @@
         const sortFn = (a, b) => {
           switch (sortBy) {
             case 'deploy': return (deploySortRank(a, mkt) - deploySortRank(b, mkt)) || ((b.rollingNet ?? b.dte45FullNet ?? 0) - (a.rollingNet ?? a.dte45FullNet ?? 0));
+            // Round 7: sort by the row's own validated figures — bucket
+            // rows 45-DTE after-tax, library rows rolling. Worst loss
+            // sorts least-loss first (largest value first); rows with no
+            // worst figure (library rows) sort last.
+            case 'rowPnl': return (rowPnl(b) ?? -Infinity) - (rowPnl(a) ?? -Infinity);
+            case 'rowWin': return (rowWin(b) ?? -Infinity) - (rowWin(a) ?? -Infinity);
+            case 'rowWorst': return (rowWorst(b) ?? -Infinity) - (rowWorst(a) ?? -Infinity);
             case 'name': return a.name.localeCompare(b.name);
             case 'credit': return (b.netCreditTarget || 0) - (a.netCreditTarget || 0);
             case 'maxProfit': return (b.maxProfit || 0) - (a.maxProfit || 0);
@@ -8086,7 +8175,14 @@
         // 21-DTE exit); none is validated for a 5-DTE exit.
         const bucketADJ = templatesADJ.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)));
         bucketADJ.sort(sortFn);
-        $('#strategyListCount').textContent = list.length;
+        // Heading counter (round 7): counts the rows actually displayed,
+        // across all groups — not the filter's input size. Unfiltered the
+        // list shows 17 library rows + 18 bucket rows = 35; a filter or
+        // name search narrows it and the heading says so.
+        const totalShown = bucket.length + bucket75.length + bucketPB.length + bucketPR.length + bucketSM.length + bucketADJ.length + list.length;
+        const totalAll = allBucketRows().length + templates.length;
+        $('#templateCount').textContent = (totalShown === totalAll) ? `${totalAll} setups` : `Showing ${totalShown} of ${totalAll} setups`;
+        $('#strategyListCount').textContent = String(totalShown);
         const active = state.activeTemplateName || '';
         const esc = (s) => String(s).replace(/'/g, "\\'");
         const rowHtml = (t, isBucket) => {
@@ -8109,7 +8205,12 @@
           const pnlCell = (pnl != null) ? `<div class="sl-stat hero"><div class="v ${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${formatMoney(pnl)}</div><div class="k">${isBucket ? 'After-tax P&L' : 'Rolling P&L'}</div></div>` : '';
           const winCell = (win != null) ? `<div class="sl-stat"><div class="v">${Number(win).toFixed(1)}%</div><div class="k">Win Rate</div></div>` : '';
           const tradeCell = (trades != null) ? `<div class="sl-stat"><div class="v">${trades}</div><div class="k">Trades</div></div>` : '';
-          const worstCell = (worst != null) ? `<div class="sl-stat"><div class="v neg">${formatMoney(worst)}</div><div class="k">Worst Loss</div></div>` : '';
+          // Reward-to-worst-loss ratio (round 7): P&L ÷ |worst loss| on
+          // the row's own figures. Only for profitable rows with a real
+          // worst loss — never for a losing row, and library rows have no
+          // rolling worst figure so they get no ratio.
+          const ratio = (pnl != null && pnl > 0 && worst != null && worst < 0) ? (pnl / Math.abs(worst)) : null;
+          const worstCell = (worst != null) ? `<div class="sl-stat"><div class="v neg">${formatMoney(worst)}${ratio != null ? ` <span class="sl-ratio ${ratio >= 1 ? 'ratio-good' : 'ratio-bad'}" title="Reward-to-worst-loss: ${isBucket ? 'after-tax P&L' : 'rolling P&L'} ÷ worst loss — above 1.0x the total profit exceeds the worst single trade.">${ratio.toFixed(2)}x</span>` : ''}</div><div class="k">Worst Loss</div></div>` : '';
           const stats = (pnlCell || winCell) ? `<div class="sl-stats">${pnlCell}${winCell}${tradeCell}${worstCell}</div>` : '';
           // Win-rate bar on the visible row. Rolling for library rows,
           // 45-DTE for validated bucket rows — the measure is labelled on
@@ -8125,17 +8226,22 @@
           // Note strip: the row's short adjustment note, in full, as a
           // footnote. Only bucket rows carry one; library rows have no
           // short note, so they show no strip.
-          const note = t.adjustShort ? `<div class="sl-note" style="border-left-color:${cardWin && cardWin.v < 50 ? '#cf3746' : '#15824c'};">* ${t.adjustShort}</div>` : '';
+          const note = t.adjustShort ? `<div class="sl-note" style="border-left-color:${cardWin && cardWin.v < 50 ? '#cf3746' : '#15824c'};">* ${boldNotePrefix(t.adjustShort)}</div>` : '';
           // Direction/regime tag from the same view the screener filters on.
           const view = strategyView(t);
           const viewLabel = view === 'bullish' ? 'Bullish' : view === 'bearish' ? 'Bearish' : 'Non-directional';
           const viewTag = `<span class="sl-view-tag view-${view}" title="Directional bias: ${viewLabel}">● ${viewLabel}</span>`;
+          // Defined-risk vs tail-risk tag (round 7): from the payoff at
+          // both extremes, never from maxLoss alone (see rowRiskTag).
+          // It lives in the pills cluster, so it stays visible in Pro.
+          const riskTag = rowRiskTag(t);
+          const riskTagHtml = riskTag ? `<span class="sl-risk-tag ${riskTag === 'DEFINED RISK' ? 'risk-defined' : 'risk-tail'}" title="${riskTag === 'DEFINED RISK' ? 'Both tails are capped: the payoff is flat beyond the outermost strikes.' : 'At least one tail is uncapped: the payoff keeps falling as spot moves further out.'}">${riskTag}</span>` : '';
           return `<div class="strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0"
             onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${esc(t.name)}');}">
             <div class="sl-card-top"><div class="sl-name"><span class="sl-name-text">${t.name} ${warn}</span></div>
             <div class="sl-mini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div></div>
-            <div class="sl-card-pills"><div class="sl-deploy ${sig.cls}" title="${sig.title}">${sig.text}</div>${viewTag}</div>
+            <div class="sl-card-pills"><div class="sl-deploy ${sig.cls}">${sig.deployText}</div><span class="sl-iv" title="${sig.ivTitle}">${sig.ivText}</span>${viewTag}${riskTagHtml}</div>
             ${stats}${wrBar}${risk}${note}
             <div class="sl-pop">${pop}</div>
           </div>`;
@@ -8193,7 +8299,20 @@
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Adjusted Wide-Range trade</summary><div style="margin-top:4px;">All rows hold to expiry as tested — no profit target, no 21-DTE exit. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; inside 14 DTE, close rather than adjust. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected. Harvester is 45-DTE ONLY (its rolling backtest collapses to 16.3% win) — never run it weekly. The Straddle row is unlimited risk with a doubled tail (worst −₹2,97,184) — half size is the sensible default. Mega Range is capital-heavy (margin ~₹6,85,622, worst −₹5,47,661) — one set only.</div></details>
           ${bucketADJ.map((t) => rowHtml(t, true)).join('')}` : '';
         const allHead = list.length ? `<div class="strat-group-head"><span>All strategies</span><span class="strat-group-count">${list.length}</span></div>` : '';
-        $('#strategyListItems').innerHTML = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketADJHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
+        // Preserve the list's scroll position and open bucket-adjust
+        // details across re-renders: renderAll now refreshes the list
+        // (so the selected ring follows template loads), and a leg edit
+        // must not jump the sidebar to the top or collapse an open
+        // adjustment note. Details are keyed by their summary text,
+        // which is unique per group.
+        const listEl = $('#strategyListItems');
+        const prevScroll = listEl ? listEl.scrollTop : 0;
+        const openKeys = listEl ? new Set([...listEl.querySelectorAll('details.bucket-adjust')].filter((d) => d.open).map((d) => (d.querySelector('summary')?.textContent || ''))) : new Set();
+        listEl.innerHTML = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketADJHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
+        if (listEl) {
+          listEl.scrollTop = prevScroll;
+          [...listEl.querySelectorAll('details.bucket-adjust')].forEach((d) => { if (openKeys.has(d.querySelector('summary')?.textContent || '')) d.open = true; });
+        }
       }
 
       // Opstra-style mini payoff diagram for a template card, derived from
@@ -8360,6 +8479,9 @@
         filtered.sort((a, b) => {
           switch (sortBy) {
             case 'deploy': return (deploySortRank(a, mktGrid) - deploySortRank(b, mktGrid)) || ((b.rollingNet ?? b.dte45FullNet ?? 0) - (a.rollingNet ?? a.dte45FullNet ?? 0));
+            case 'rowPnl': return (rowPnl(b) ?? -Infinity) - (rowPnl(a) ?? -Infinity);
+            case 'rowWin': return (rowWin(b) ?? -Infinity) - (rowWin(a) ?? -Infinity);
+            case 'rowWorst': return (rowWorst(b) ?? -Infinity) - (rowWorst(a) ?? -Infinity);
             case 'name': return a.name.localeCompare(b.name);
             case 'credit': return (b.netCreditTarget || 0) - (a.netCreditTarget || 0);
             case 'maxProfit': return (b.maxProfit || 0) - (a.maxProfit || 0);
@@ -8774,6 +8896,12 @@
         // visible in the console via console.warn.
         try {
           guardedRender(renderLegs, 'renderLegs');
+          // Round 7: the strategy list is state-derived (the selected ring
+          // follows state.activeTemplateName), so it refreshes with every
+          // renderAll — a template load shows its ring immediately and a
+          // Create (clear) drops it. renderStrategyList preserves the
+          // sidebar scroll and open adjustment notes across the rebuild.
+          guardedRender(renderStrategies, 'renderStrategies');
           guardedRender(renderMetrics, 'renderMetrics');
           guardedRender(() => drawCombinedChart($('#payoffChart')), 'drawCombinedChart');
           guardedRender(renderOptionChain, 'renderOptionChain');
