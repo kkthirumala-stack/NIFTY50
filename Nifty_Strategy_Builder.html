@@ -597,15 +597,22 @@
     #paperLegsWrap .legs th:nth-child(6) { width: 14%; }
     #paperLegsWrap .legs th:nth-child(7) { width: 16%; }
     #paperLegsWrap .legs th:nth-child(8) { width: 15%; }
-    /* Paper Trade Deck — saved-trades table (8 columns incl. POP). */
-    #paperTradesListWrap .legs th:nth-child(1) { width: 22%; }
-    #paperTradesListWrap .legs th:nth-child(2) { width: 13%; }
-    #paperTradesListWrap .legs th:nth-child(3) { width: 10%; }
-    #paperTradesListWrap .legs th:nth-child(4) { width: 12%; }
-    #paperTradesListWrap .legs th:nth-child(5) { width: 13%; }
-    #paperTradesListWrap .legs th:nth-child(6) { width: 9%; }
-    #paperTradesListWrap .legs th:nth-child(7) { width: 7%; }
-    #paperTradesListWrap .legs th:nth-child(8) { min-width: 210px; }
+    /* Paper Trade Deck — saved-trades table (8 columns incl. POP).
+       The actions column holds four buttons (Monitor/Close/Load/
+       Delete ≈ 235px at the default button size): it gets a 250px
+       floor and compact buttons, and the wrap scrolls horizontally
+       instead of clipping — the old 210px floor clipped "Delete" to
+       "Delet" at 1097px and at 1920px (5 Dec 2026 live check). */
+    #paperTradesListWrap { overflow-x: auto; }
+    #paperTradesListWrap .btn.small { padding: 0 7px; font-size: 10.5px; }
+    #paperTradesListWrap .legs th:nth-child(1) { width: 21%; }
+    #paperTradesListWrap .legs th:nth-child(2) { width: 12%; }
+    #paperTradesListWrap .legs th:nth-child(3) { width: 9%; }
+    #paperTradesListWrap .legs th:nth-child(4) { width: 11%; }
+    #paperTradesListWrap .legs th:nth-child(5) { width: 12%; }
+    #paperTradesListWrap .legs th:nth-child(6) { width: 8%; }
+    #paperTradesListWrap .legs th:nth-child(7) { width: 6%; }
+    #paperTradesListWrap .legs th:nth-child(8) { min-width: 250px; }
     .legs th:first-child, .legs td:first-child { position: sticky; left: 0; z-index: 2; box-shadow: 1px 0 0 var(--border); }
     .legs th:first-child { background: #f2f5f8; }
     .legs td:first-child { background: var(--panel); }
@@ -5538,13 +5545,37 @@
         if (r) { const v = r.callIv || r.putIv || 0; if (v > 0) return v; }
         return PayoffMath.CONFIG.DEFAULT_IV * 100;
       }
-      function atmIvDecimal() {
-        const rows = getOiRows().filter((r) => (r.callIv > 0 || r.putIv > 0));
+      // ATM IV (CE+PE average at the ATM strike) for one chain payload —
+      // the same convention as atmIvDecimal(), but for a named expiry
+      // instead of the selected main expiry. Decimal, or null when the
+      // payload has no usable IV rows.
+      function chainAtmIvDecimal(payload, expiry) {
+        const rows = (payload?.records?.data || [])
+          .filter((row) => row.expiryDate === expiry && (Number(row.CE?.impliedVolatility) > 0 || Number(row.PE?.impliedVolatility) > 0))
+          .map((row) => ({
+            strike: Number(row.strikePrice),
+            callIv: Number(row.CE?.impliedVolatility) || 0,
+            putIv: Number(row.PE?.impliedVolatility) || 0,
+          }));
         const spot = getSpot();
-        if (!rows.length || !(spot > 0)) return PayoffMath.CONFIG.DEFAULT_IV;
+        if (!rows.length || !(spot > 0)) return null;
         const r = rows.reduce((best, x) => Math.abs(x.strike - spot) < Math.abs(best.strike - spot) ? x : best);
         const ivs = [r.callIv, r.putIv].filter((v) => v > 0 && v <= 500);
-        return ivs.length ? (ivs.reduce((a, b) => a + b, 0) / ivs.length) / 100 : PayoffMath.CONFIG.DEFAULT_IV;
+        return ivs.length ? (ivs.reduce((a, b) => a + b, 0) / ivs.length) / 100 : null;
+      }
+
+      // ATM IV for a named expiry from that expiry's own loaded chain
+      // (the main chain when it is the selected expiry, else the
+      // per-expiry chain fetched on demand for the trade's legs). Null
+      // until that chain loads — callers must show '--', never
+      // substitute another expiry's IV.
+      function expiryAtmIvDecimal(expiry) {
+        if (!expiry) return null;
+        return chainAtmIvDecimal(chainPayloadFor(expiry), expiry);
+      }
+
+      function atmIvDecimal() {
+        return chainAtmIvDecimal(state.chain, state.expiry) ?? PayoffMath.CONFIG.DEFAULT_IV;
       }
 
       function impliedVolatilityFor(leg, years) {
@@ -7671,7 +7702,7 @@
             const prev = values[index - 1];
             if ((point.pnl > 0 && prev.pnl < 0) || (point.pnl < 0 && prev.pnl > 0)) {
               const cross = prev.spot - prev.pnl * (point.spot - prev.spot) / (point.pnl - prev.pnl);
-              breakevens.push(Math.round(cross));
+              breakevens.push(cross);
             }
           }
         });
@@ -7681,21 +7712,33 @@
           else min = -Infinity;
           if (last.pnl !== 0) {
             const cross = last.spot - last.pnl / rightSlope;
-            if (cross > last.spot) breakevens.push(Math.round(cross));
+            if (cross > last.spot) breakevens.push(cross);
           }
         }
         let pop = null;
         const spot = getSpot();
         const years = Math.max(0.001, expiry ? timeToExpiryYearsFor(expiry) : timeToExpiryYears());
-        // POP IV at the TRADE's own DTE (term structure), not the selected
-        // main expiry's ATM IV: a 51-DTE trade measured at 3 DTE read
-        // 65.5% instead of 61.0%. Falls back to the main-expiry ATM IV
-        // when the term structure has too few points (same pattern as
-        // legIvFor). Live positions omit `expiry` and keep the main IV.
-        const dteForIv = expiry ? expiryDte(expiry) : null;
-        const termIv = dteForIv !== null ? termAtmIv(dteForIv) : null;
-        const vol = (termIv !== null && Number.isFinite(termIv) && termIv > 0) ? termIv / 100 : atmIvDecimal();
-        if (spot > 0 && breakevens.length > 0) {
+        // POP IV comes from the TRADE's own expiry chain (CE+PE-average
+        // ATM IV — the same convention as the analysis panel's
+        // atmIvDecimal), so the banner/deck POP equals the analysis POP
+        // for the same legs at the same spot, and never moves when the
+        // builder's selected expiry changes. (Round 4 used the
+        // term-structure CE IV with an atmIvDecimal() fallback: the
+        // CE-vs-average gap read 58.7% vs the analysis 61.1% on the
+        // condor, and before the term structure loaded the fallback
+        // read the SELECTED expiry's IV — 65.6% on a reload with
+        // 08-Dec selected — then flipped back when the term data
+        // landed. Verified in node: 14.4% avg → 60.7%, 15.1% CE →
+        // 58.5%, ~13% Dec → ~65.6%.) No chain for the trade's expiry
+        // yet → no honest IV → pop stays null ('--'); the banner is
+        // hidden while any leg is modelled, and the deck shows '--'
+        // until the chain arrives. Never substitute another expiry's
+        // IV. Live positions omit `expiry` and keep the main IV.
+        // Breakevens are kept unrounded (like PayoffMath's
+        // computeBreakevens) so the POP matches the analysis value to
+        // the tenth; display sites round them.
+        const vol = expiry ? expiryAtmIvDecimal(expiry) : atmIvDecimal();
+        if (spot > 0 && vol !== null && vol > 0 && breakevens.length > 0) {
           const stdDev = spot * vol * Math.sqrt(years);
           if (breakevens.length === 1) {
             const be = breakevens[0];
@@ -13701,7 +13744,15 @@ function finishBacktest() {
           toast('Bot signals exported.');
         };
         $('#resetBotPerfBtn')?.addEventListener('click', () => {
-          botPerf = {};
+          // botPerf is a const: reset it in place, never reassign —
+          // `botPerf = {}` threw "Assignment to constant variable"
+          // and the button did nothing (5 Dec 2026, Guide §27). The
+          // execution log is cleared with it, so the display has no
+          // stale rows.
+          aiBots.forEach((b) => { botPerf[b.id] = { signals: 0, applied: 0, wins: 0, losses: 0, pnl: 0, lastSignal: null }; });
+          botExecLog.length = 0;
+          const logEl = $('#botExecLog');
+          if (logEl) logEl.textContent = '';
           updateBotPerfDisplay();
           toast('Bot performance reset.');
         });
@@ -13776,7 +13827,7 @@ function finishBacktest() {
         if (botPerf[botId]) {
           botPerf[botId] = { signals: 0, applied: 0, wins: 0, losses: 0, pnl: 0, lastSignal: null };
           updateBotPerfDisplay();
-          toast(`Reset ${botPerf[botId] ? '' : ''}perf for ${botId}`);
+          toast(`Reset perf for ${botId}`);
         }
       };
 

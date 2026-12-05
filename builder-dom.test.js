@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStatsForPositions, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -262,6 +262,28 @@ const STALE_RATIO_PUBLISH = {
 };
 
 const CONDOR = 'Long Range Wide Iron Condor ±1000/±1500';
+
+// A chain payload for the 25-Jan-2027 expiry at a chosen ATM IV
+// (CE+PE). Only strike/IV/expiry are read by the POP code, so the LTPs
+// here are placeholders — never used as prices.
+function janChain(iv) {
+  const data = [];
+  for (let k = 24000; k <= 27500; k += 50) {
+    data.push({
+      expiryDate: '25-Jan-2027', strikePrice: k,
+      CE: { lastPrice: 10, impliedVolatility: iv, openInterest: 1000, changeinOpenInterest: 0, totalTradedVolume: 100, change: 0, buyPrice1: 0, sellPrice1: 0 },
+      PE: { lastPrice: 10, impliedVolatility: iv, openInterest: 1000, changeinOpenInterest: 0, totalTradedVolume: 100, change: 0, buyPrice1: 0, sellPrice1: 0 },
+    });
+  }
+  return {
+    records: {
+      underlyingValue: SPOT,
+      timestamp: '04-Dec-2026 15:40:14',
+      expiryDates: ['08-Dec-2026', '25-Jan-2027'],
+      data,
+    },
+  };
+}
 
 // A condor paper trade exactly as saved in the 10:29 cloud check: loaded at
 // the nearest expiry (08-Dec-2026, 3 DTE) because no expiry was selected
@@ -667,7 +689,7 @@ test('B1: POP is not inverted for a one-breakeven peak-then-fall payoff (1:4 rat
   assert.ok(stats.pop > 90, 'POP is the high true value, not the inverted ~0%: ' + stats.pop);
 });
 
-test('B2: POP uses the trade-DTE term IV, not the selected main expiry IV', async () => {
+test('B2: POP uses the trade expiry\'s own chain ATM IV — never the selected expiry or the term CE IV', async () => {
   const storage = new Map();
   const page = makeContext(storage);
   runBuilder(page.ctx);
@@ -676,15 +698,32 @@ test('B2: POP uses the trade-DTE term IV, not the selected main expiry IV', asyn
   T.loadTemplate('Long Range 1:4 Call Ratio Spread');
   await flush();
   const legs = T.state.legs;
-  // Steep term structure: 25% IV at 51 DTE vs 15% at 3 DTE.
-  T.state.termStructure = { points: [{ dte: 3, iv: 15 }, { dte: 51, iv: 25 }] };
-  const popJanSteep = T.getPayoffStatsForPositions(legs, '25-Jan-2027').pop;
+  // Jan chain at 25% IV, main (Dec) chain at 15%: the Jan trade's POP
+  // must read the Jan IV. A steep term structure (35% at 51 DTE) must
+  // NOT leak into it — the old term-IV rule read 58.7% where the
+  // analysis (CE+PE avg) read 61.1%.
+  T.state.chainByExpiry['25-Jan-2027'] = { payload: janChain(25), fetchedAt: Date.now() };
+  T.state.termStructure = { points: [{ dte: 3, iv: 15 }, { dte: 51, iv: 35 }] };
+  const popJan25 = T.getPayoffStatsForPositions(legs, '25-Jan-2027').pop;
+  T.state.chainByExpiry['25-Jan-2027'] = { payload: janChain(15), fetchedAt: Date.now() };
+  const popJan15 = T.getPayoffStatsForPositions(legs, '25-Jan-2027').pop;
+  assert.ok(popJan25 < popJan15 - 1, `Jan POP follows the Jan chain IV: 25% → ${popJan25}, 15% → ${popJan15}`);
+  // The Dec POP reads the main Dec chain and is immune to the term IV.
   const popDecSteep = T.getPayoffStatsForPositions(legs, '08-Dec-2026').pop;
   T.state.termStructure = null;
-  const popJanFlat = T.getPayoffStatsForPositions(legs, '25-Jan-2027').pop;
   const popDecFlat = T.getPayoffStatsForPositions(legs, '08-Dec-2026').pop;
-  assert.ok(popJanSteep < popJanFlat - 1, `steeper term IV at the trade DTE lowers the Jan POP: ${popJanSteep} vs ${popJanFlat}`);
-  assert.ok(Math.abs(popDecSteep - popDecFlat) < 0.5, `Dec POP unchanged: ${popDecSteep} vs ${popDecFlat}`);
+  assert.ok(Math.abs(popDecSteep - popDecFlat) < 0.01, `Dec POP unchanged by term IV: ${popDecSteep} vs ${popDecFlat}`);
+  // Reload with 08-Dec selected and a 5% main chain: the Jan POP must
+  // not move (the old atmIvDecimal() fallback read the selected
+  // expiry's IV — 65.6% — until the term data landed).
+  T.state.chain = janChain(5);
+  T.state.termStructure = { points: [{ dte: 3, iv: 5 }, { dte: 51, iv: 5 }] };
+  const popJanAfter = T.getPayoffStatsForPositions(legs, '25-Jan-2027').pop;
+  assert.ok(Math.abs(popJanAfter - popJan15) < 0.01, `Jan POP immune to selected expiry + term IV: ${popJanAfter} vs ${popJan15}`);
+  // No chain for the trade expiry at all → no POP ('--'), never
+  // another expiry's IV.
+  delete T.state.chainByExpiry['25-Jan-2027'];
+  assert.equal(T.getPayoffStatsForPositions(legs, '25-Jan-2027').pop, null, 'no trade chain → no POP');
 });
 
 test('bots: first Run All Bots click counts signals; second click does not accumulate', async () => {
@@ -838,4 +877,80 @@ test('B16: import skips empty arrays and invalid trades; never wipes the deck si
   T.importFromJSON({ paperTrades: [good] });
   assert.equal(T.state.paperTrades.length, 1, 'valid import replaces');
   assert.equal(T.state.paperTrades[0].id, 'trade-imported');
+});
+
+// ── Round 5 regression tests ──
+
+test('POP agreement: banner/deck POP equals the analysis POP for the same legs, spot and expiry', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  // Condor legs at the Jan expiry, Jan chain as the main chain: the
+  // analysis panel and the banner then share every input (legs, spot,
+  // years, IV) and must agree to the tenth. Live check 15:28: analysis
+  // 61.1% vs banner 58.7% / 65.6% for the same trade.
+  const condor = [
+    { action: 'SELL', type: 'PE', strike: 24700, qty: 1, entryPrice: 145.8, expiry: '25-Jan-2027' },
+    { action: 'BUY', type: 'PE', strike: 24200, qty: 1, entryPrice: 84, expiry: '25-Jan-2027' },
+    { action: 'SELL', type: 'CE', strike: 26700, qty: 1, entryPrice: 251.85, expiry: '25-Jan-2027' },
+    { action: 'BUY', type: 'CE', strike: 27200, qty: 1, entryPrice: 131.05, expiry: '25-Jan-2027' },
+  ];
+  T.state.legs = condor.map((p) => ({ ...p }));
+  T.state.expiry = '25-Jan-2027';
+  T.state.chain = janChain(15);
+  const analysisCondor = T.getPayoffStats();
+  const bannerCondor = T.getPayoffStatsForPositions(condor, '25-Jan-2027');
+  assert.ok(Math.abs(analysisCondor.pop - bannerCondor.pop) < 0.05,
+    `condor: analysis ${analysisCondor.pop} vs banner ${bannerCondor.pop}`);
+  // Same for the 1:4 ratio (one breakeven, peak-then-fall payoff).
+  const ratio = [
+    { action: 'BUY', type: 'CE', strike: 26000, qty: 1, entryPrice: 541.35, expiry: '25-Jan-2027' },
+    { action: 'SELL', type: 'CE', strike: 26500, qty: 4, entryPrice: 317.05, expiry: '25-Jan-2027' },
+  ];
+  T.state.legs = ratio.map((p) => ({ ...p }));
+  const analysisRatio = T.getPayoffStats();
+  const bannerRatio = T.getPayoffStatsForPositions(ratio, '25-Jan-2027');
+  assert.ok(Math.abs(analysisRatio.pop - bannerRatio.pop) < 0.05,
+    `ratio: analysis ${analysisRatio.pop} vs banner ${bannerRatio.pop}`);
+  // Reload with 08-Dec selected: the main chain is now the Dec chain,
+  // the trade chain is still Jan — the banner POP must not move.
+  T.state.expiry = '08-Dec-2026';
+  T.state.chain = fakeChain();
+  T.state.chainByExpiry['25-Jan-2027'] = { payload: janChain(15), fetchedAt: Date.now() };
+  const bannerAfterReload = T.getPayoffStatsForPositions(condor, '25-Jan-2027');
+  assert.ok(Math.abs(bannerAfterReload.pop - bannerCondor.pop) < 0.01,
+    `banner POP unchanged after reload with 08-Dec selected: ${bannerAfterReload.pop} vs ${bannerCondor.pop}`);
+});
+
+test('Reset Bot Performance zeroes the counters without throwing', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const totalSignals = () => Object.values(T.botPerf).reduce((s, p) => s + p.signals, 0);
+  T.runAIBots();
+  assert.equal(totalSignals(), 5, '5 signals before reset');
+  assert.equal(String(el(page, '#perfTotalSignals').textContent), '5');
+  // Was `botPerf = {}` on a const: threw "Assignment to constant
+  // variable" and the button did nothing (Guide §27).
+  click(page, '#resetBotPerfBtn');
+  assert.equal(totalSignals(), 0, 'all signal counters zero after reset');
+  assert.equal(String(el(page, '#perfTotalSignals').textContent), '0', 'TOTAL BOT SIGNALS shows 0 after reset');
+  assert.equal(el(page, '#botExecLog').textContent, '', 'execution log cleared');
+  // Reset is repeatable and the bots still work afterwards.
+  T.runAIBots();
+  assert.equal(totalSignals(), 5, 'bots work after reset');
+});
+
+test('deck actions column: 250px floor + compact buttons + scrollable wrap (no "Delet" clip)', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(html.includes('#paperTradesListWrap .legs th:nth-child(8) { min-width: 250px; }'),
+    'actions column floor is 250px — the four buttons need ~235px, the old 210px clipped Delete to "Delet"');
+  assert.ok(html.includes('#paperTradesListWrap { overflow-x: auto; }'),
+    'deck wrap scrolls instead of clipping');
+  assert.ok(html.includes('#paperTradesListWrap .btn.small { padding: 0 7px; font-size: 10.5px; }'),
+    'deck action buttons are compact');
 });
