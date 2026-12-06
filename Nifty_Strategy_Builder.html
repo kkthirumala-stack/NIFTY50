@@ -213,6 +213,23 @@
     .field.grow { flex: 1 1 200px; }
     .field.tight select, .field.tight input { min-width: 108px; }
     .market-spacer { flex: 1 1 auto; }
+    @media (max-width: 900px) {
+      .market-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; align-items: end; }
+      .market-row .field { min-width: 0; }
+      .market-row .field.grow { grid-column: 1 / -1; }
+      .market-row .field select, .market-row .field input {
+        width: 100%;
+        min-width: 0;
+        min-height: 44px;
+        font-size: 13px;
+      }
+      .market-spacer { display: none; }
+    }
+    @media (max-width: 560px) {
+      .market-row { grid-template-columns: 1fr; }
+      .market-row .field.grow { grid-column: auto; }
+      .market-row .field select, .market-row .field input { min-height: 46px; }
+    }
 
     .stat-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .stat {
@@ -1361,6 +1378,7 @@
       <button class="nav-btn solid" id="createStrategyBtn" type="button" title="Start a fresh strategy — clears the current legs">＋ Create</button>
       <button class="nav-btn" id="refreshBtn" type="button">Refresh NSE data</button>
       <button class="nav-btn solid" id="exportBtn" type="button">Export CSV</button>
+      <button class="nav-btn solid" id="freeSuggestionsBtn" type="button">Free Suggestions</button>
     </div>
   </header>
 
@@ -1419,11 +1437,17 @@
                <div class="v" style="font-size:11px; font-weight:800;" id="execAlerts">--</div>
              </div>
            </div>
-           <div id="execRationale" style="margin-top:8px; font-size:11px; color:var(--muted);"></div>
-         </div>
-       </details>
-     </section>
-     <section class="board market-bar" aria-label="Market and expiry settings">
+            <div id="execRationale" style="margin-top:8px; font-size:11px; color:var(--muted);"></div>
+          </div>
+        </details>
+      </section>
+      <!-- Free rule-based AI suggestions (no API key required) -->
+      <div class="board free-suggest" id="freeSuggestPanel" style="display:none; margin-bottom:12px; border:1px solid var(--border); border-radius:10px; padding:12px; background:var(--panel);">
+        <h3 style="margin:0 0 8px;font-size:14px;">Free AI Suggestions</h3>
+        <p class="muted" style="margin:0 0 8px;font-size:11px;">Rule-based recommendations generated locally (no API key). Parameters are read from the current market data.</p>
+        <div id="freeSuggestList" style="font-size:12px;"></div>
+      </div>
+      <section class="board market-bar" aria-label="Market and expiry settings">
       <div class="market-row">
         <label class="field grow">
           <span>Select Index / Stock</span>
@@ -1451,7 +1475,7 @@
           <input id="lotSize" type="number" min="1" step="1" value="65" inputmode="numeric" aria-label="Lot size in units">
         </label>
       </div>
-      <div class="stat-row" id="statRow" aria-label="Market snapshot">
+      <div class="stat-row" id="statRow" aria-label="Market snapshot" style="display:none;" hidden>
           <span class="skeleton skeleton-chip" id="sklSpot"></span>
           <span class="skeleton skeleton-chip" id="sklAtm"></span>
           <span class="skeleton skeleton-chip" id="sklPcr"></span>
@@ -1524,7 +1548,9 @@
           <h2>Strategies</h2>
           <span class="muted" id="templateCount"></span>
         </div>
-        <div class="strat-pill-row" id="stratPillRow" role="group" aria-label="Quick filter strategies by group">
+        <details id="filterSetsDetails" style="border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-bottom:12px;">
+          <summary style="padding:8px 12px; font-weight:700; font-size:12px; color:var(--text); list-style:none; cursor:pointer;">Filter Sets <span style="float:right; font-weight:400;">▼</span></summary>
+          <div class="strat-pill-row" id="stratPillRow" role="group" aria-label="Quick filter strategies by group" style="padding:8px 12px 4px; display:flex; gap:8px; flex-wrap:wrap;">
           <button class="strat-pill active" type="button" data-pill="all" aria-pressed="true">All</button>
           <button class="strat-pill" type="button" data-pill="45dte" aria-pressed="false">45-DTE Range</button>
           <button class="strat-pill" type="button" data-pill="longrange" aria-pressed="false">Long Range</button>
@@ -1536,7 +1562,8 @@
           <button class="strat-pill" type="button" data-pill="adjusted" aria-pressed="false">Adjusted</button>
           <button class="strat-pill" type="button" data-pill="library" aria-pressed="false">Library</button>
           <button class="strat-pill deployable" type="button" data-pill="deployable" aria-pressed="false" title="Only rows whose Deploy signal is Yes">Deployable Only</button>
-        </div>
+          </div>
+        </details>
 <div class="strategy-name-list" role="listbox" aria-label="Select a strategy">
   <div class="strategy-list-head">
     <span id="strategyListCount"></span> strategies
@@ -17155,6 +17182,57 @@ function finishBacktest() {
         toast('Opened: ' + tabId);
       };
 
+      /* ═══════════════════════════════════════════════════════════════════
+         FREE AI SUGGESTIONS — rule-based recommendations (no API key)
+         ═══════════════════════════════════════════════════════════════════ */
+      window.showFreeSuggestions = async function() {
+        const panel = document.getElementById('freeSuggestPanel');
+        const list = document.getElementById('freeSuggestList');
+        if (!panel || !list) return;
+        const visible = panel.style.display !== 'none';
+        panel.style.display = visible ? 'none' : 'block';
+        if (visible) return;
+        list.innerHTML = '<p>Loading suggestions…</p>';
+        try {
+          const spotEl = document.getElementById('dashSpot') || document.getElementById('mktSpot');
+          const spot = parseFloat((spotEl && spotEl.textContent) || window.mktSpot || 24000) || 24000;
+          const dte = window.dashDte || 7;
+          const capPerLot = window.capPerLot || 50000;
+          const riskMult = window.riskMult || 1.5;
+          const resp = await fetch('/api/free-recommendation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ dte, capPerLot, riskMult, spot })
+          });
+          const rec = await resp.json();
+          if (rec.error) { list.innerHTML = '<p style="color:#e74c3c;">Error: ' + rec.error + '</p>'; return; }
+          const strategyName = rec.name || rec.strategy || 'N/A';
+          const explanation = rec.explanation || '';
+          const maxLoss = rec.maxLoss || 'N/A';
+          const maxProfit = rec.maxProfit === null ? 'Unlimited' : (rec.maxProfit || 'N/A');
+          const legs = rec.legs || [];
+          let html = '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px;">';
+          html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">STRATEGY</div><div class="v" style="font-size:13px; font-weight:800;">' + strategyName + '</div></div>';
+          html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">MAX LOSS</div><div class="v" style="font-size:13px; font-weight:800;">' + (maxLoss === null ? 'Unlimited' : '₹' + maxLoss) + '</div></div>';
+          html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">MAX PROFIT</div><div class="v" style="font-size:13px; font-weight:800;">' + (maxProfit === 'Unlimited' ? maxProfit : '₹' + maxProfit) + '</div></div>';
+          html += '</div>';
+          if (explanation) html += '<p style="margin:8px 0; font-size:11px; color:var(--muted);">' + explanation + '</p>';
+          if (legs.length) {
+            html += '<div style="margin-top:8px; font-size:11px;"><div style="font-weight:700; margin-bottom:4px;">Legs:</div><ul style="margin:0; padding-left:16px;">';
+            for (const leg of legs) {
+              const act = leg.action || leg.type || '';
+              const type = leg.type || leg.action || '';
+              const strike = leg.strike || '--';
+              const qty = leg.qty || 1;
+              html += '<li>' + act + ' ' + type + ' ' + strike + ' x' + qty + '</li>';
+            }
+            html += '</ul></div>';
+          }
+          list.innerHTML = html;
+        } catch (err) {
+          list.innerHTML = '<p style="color:#e74c3c;">Network error: ' + err.message + '</p>';
+        }
+      };
       // Hash routing on load
       (function initHashRouting() {
         const hash = window.location.hash.replace('#', '');

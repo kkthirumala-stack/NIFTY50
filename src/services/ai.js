@@ -18,59 +18,218 @@ const pricing = require('./pricing');
 
 /**
  * Score each candidate strategy for the given market view.
- * Returns the best-matching strategy template.
+ * Returns the best-matching strategy template with full payoff stats.
  */
 function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot = 25000, lotSize = 65, dte = 7 }) {
   const isHighIV = iv >= 18;
   const isLowIV = iv <= 12;
   const riskMult = risk === 'high' ? 1.4 : risk === 'low' ? 0.7 : 1.0;
-  const capitalPerLot = capital / lotSize;
+  const capitalPerLot = Math.max(1, capital / lotSize);
+  const years = dte / 365;
 
-  let template = null;
+  // Regime detection from IV and VIX proxies
+  const ivRank = (iv - 10) / 30; // 0..1 roughly; normalize
+  const highIV = ivRank > 0.5;
+  const lowIV = ivRank < -0.5;
 
-  if (view === 'bullish') {
-    if (isHighIV) template = bullCallSpread(capitalPerLot, riskMult, spot);
-    else if (isLowIV) template = bullPutSpread(capitalPerLot, riskMult, spot);
-    else template = bullCallSpread(capitalPerLot, riskMult, spot);
-  } else if (view === 'bearish') {
-    if (isHighIV) template = bearCallSpread(capitalPerLot, riskMult, spot);
-    else if (isLowIV) template = bearPutSpread(capitalPerLot, riskMult, spot);
-    else template = bearCallSpread(capitalPerLot, riskMult, spot);
-  } else if (view === 'neutral') {
-    if (isHighIV) template = ironCondor(capitalPerLot, riskMult, spot);
-    else template = ironButterfly(capitalPerLot, riskMult, spot);
-  } else if (view === 'volatile') {
-    if (isHighIV) template = calendarSpread(capitalPerLot, riskMult, spot);
-    else template = longStraddle(capitalPerLot, riskMult, spot);
-  } else {
-    // Default: neutral iron condor
-    template = ironCondor(capitalPerLot, riskMult, spot);
+  let best = null;
+  let bestScore = -1;
+
+  // Score helper: combines regime fit, IV fit, and payoff efficiency
+  function scoreStrategy(t, viewMatch, isHighIV, isLowIV, iv) {
+    let score = 50;
+    // Base score from template's own score if any
+    if (t.score != null && Number.isFinite(t.score)) score = t.score;
+
+    // Regime fit bonus
+    if (viewMatch === 'bullish' && (t.name.includes('bull') || t.name.includes('call'))) score += 10;
+    if (viewMatch === 'bearish' && (t.name.includes('bear') || t.name.includes('put'))) score += 10;
+    if (viewMatch === 'neutral' && (t.name.includes('iron') || t.name.includes('butterfly') || t.name.includes('condor'))) score += 10;
+    if (viewMatch === 'volatile' && (t.name.includes('straddle') || t.name.includes('strangle') || t.name.includes('calendar'))) score += 10;
+
+    // IV fit
+    if (isHighIV && (t.name.includes('short') || t.name.includes('sell') || t.name.includes('iron') || t.name.includes('calendar'))) score += 8;
+    if (isLowIV && (t.name.includes('long') || t.name.includes('buy') || t.name.includes('straddle') || t.name.includes('strangle'))) score += 8;
+
+    // Penalty for undefined-risk in high-risk mode
+    if (risk === 'low' && t.name.includes('straddle') && !t.name.includes('calendar')) score -= 10;
+
+    return Math.min(99, Math.max(1, score));
   }
 
-  // Compute payoff stats from the template legs (using approximate entry prices)
-  const years = dte / 365;
+  // ----- Score every candidate strategy -----
+  const candidates = [];
+
+  // === BULLISH ===
+  if (view === 'bullish' || view === 'neutral') {
+    // Bull Call Spread (debit) — modest rise
+    let t = bullCallSpread(capitalPerLot, riskMult, spot);
+    t.score = scoreStrategy(t, 'bullish', isHighIV, isLowIV, iv);
+    t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+    candidates.push(t);
+
+    // Bull Put Spread (credit) — collect, stay above short put
+    t = bullPutSpread(capitalPerLot, riskMult, spot);
+    t.score = scoreStrategy(t, 'bullish', isHighIV, isLowIV, iv);
+    t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+    candidates.push(t);
+
+    // Long Straddle — if very high IV, bet on move; otherwise avoid
+    if (isHighIV) {
+      t = longStraddle(capitalPerLot, riskMult, spot);
+      t.score = scoreStrategy(t, 'volatile', isHighIV, isLowIV, iv);
+      t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+      candidates.push(t);
+    }
+
+    // Calendar Spread — profit from IV crush, neutral
+    if (!isLowIV) {
+      t = calendarSpread(capitalPerLot, riskMult, spot);
+      t.score = scoreStrategy(t, 'neutral', isHighIV, isLowIV, iv);
+      t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+      candidates.push(t);
+    }
+  }
+
+  // === BEARISH ===
+  if (view === 'bearish' || view === 'neutral') {
+    // Bear Call Spread (credit) — stay below short call
+    let t = bearCallSpread(capitalPerLot, riskMult, spot);
+    t.score = scoreStrategy(t, 'bearish', isHighIV, isLowIV, iv);
+    t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+    candidates.push(t);
+
+    // Bear Put Spread (debit) — profit from decline
+    t = bearPutSpread(capitalPerLot, riskMult, spot);
+    t.score = scoreStrategy(t, 'bearish', isHighIV, isLowIV, iv);
+    t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+    candidates.push(t);
+
+    // Long Strangle (winged) — if high IV, bet on large move
+    if (isHighIV) {
+      t = longStrangle(capitalPerLot, riskMult, spot);
+      t.score = scoreStrategy(t, 'volatile', isHighIV, isLowIV, iv);
+      t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+      candidates.push(t);
+    }
+
+    // Short Strangle — if low IV, collect premium; defined risk via wings later
+    if (isLowIV) {
+      t = shortStrangleWings(capitalPerLot, riskMult, spot);
+      t.score = scoreStrategy(t, 'neutral', isHighIV, isLowIV, iv);
+      t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+      candidates.push(t);
+    }
+  }
+
+  // === NEUTRAL / RANGE-BOUND ===
+  if (view === 'neutral' || view === 'range' || view === 'volatile') {
+    // Iron Condor — defined risk, collect premium; best in low/normal IV, wide wings in high IV
+    let t = ironCondor(capitalPerLot, riskMult, spot);
+    t.score = scoreStrategy(t, 'neutral', isHighIV, isLowIV, iv);
+    t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+    candidates.push(t);
+
+    // Iron Butterfly — narrower, higher probability, lower profit
+    t = ironButterfly(capitalPerLot, riskMult, spot);
+    t.score = scoreStrategy(t, 'neutral', isHighIV, isLowIV, iv);
+    t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+    candidates.push(t);
+
+    // Short Strangle with wings (safer than naked)
+    if (isLowIV) {
+      t = shortStrangleWings(capitalPerLot, riskMult, spot);
+      t.score = scoreStrategy(t, 'neutral', isHighIV, isLowIV, iv);
+      t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+      candidates.push(t);
+    }
+
+    // Long Strangle — pure directional bet; high IV = expensive, low IV = cheap
+    if (isHighIV) {
+      t = longStrangle(capitalPerLot, riskMult, spot);
+      t.score = scoreStrategy(t, 'volatile', isHighIV, isLowIV, iv);
+      t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+      candidates.push(t);
+    } else if (isLowIV) {
+      t = longStrangle(capitalPerLot, riskMult, spot);
+      t.score = scoreStrategy(t, 'entry-value', isHighIV, isLowIV, iv);
+      t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+      candidates.push(t);
+    }
+  }
+
+  // === TRENDING / DIRECTIONAL ===
+  if (view === 'trending-up') {
+    // Ratio Call Spread — win more on strong rise; undefined risk on infinite rise
+    t = ratioCallSpread(capitalPerLot, riskMult, spot);
+    t.score = scoreStrategy(t, 'trending-up', isHighIV, isLowIV, iv);
+    t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+    candidates.push(t);
+
+    // Bull Call Ratio Backspread — unlimited upside, limited downside
+    t = bullCallRatioBackspread(capitalPerLot, riskMult, spot);
+    t.score = scoreStrategy(t, 'trending-up', isHighIV, isLowIV, iv);
+    t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+    candidates.push(t);
+  }
+
+  if (view === 'trending-down') {
+    // Ratio Put Spread
+    t = ratioPutSpread(capitalPerLot, riskMult, spot);
+    t.score = scoreStrategy(t, 'trending-down', isHighIV, isLowIV, iv);
+    t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+    candidates.push(t);
+
+    // Bear Put Ratio Backspread
+    t = bearPutRatioBackspread(capitalPerLot, riskMult, spot);
+    t.score = scoreStrategy(t, 'trending-down', isHighIV, isLowIV, iv);
+    t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+    candidates.push(t);
+  }
+
+  // Pick the highest-scoring, valid candidate
+  for (const c of candidates) {
+    if (c.score > bestScore && c.score > 0) {
+      bestScore = c.score;
+      best = c;
+    }
+  }
+
+  // Fallback: neutral iron condor if nothing scored
+  if (!best) {
+    best = ironCondor(capitalPerLot, riskMult, spot);
+    best.score = 50;
+    best.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+    best.mode = 'free-rule-based';
+  }
+
+  // Compute full payoff stats from template legs
   const stats = pricing.computePayoffStats({
-    legs: template.legs,
+    legs: best.legs,
     spot,
     years,
     vol: iv / 100,
     lotSize,
   });
 
-  const costInfo = pricing.computeStrategyCosts(template.legs, lotSize, template.legs.map((l) => l.entryPrice));
+  const costInfo = pricing.computeStrategyCosts(best.legs, lotSize, best.legs.map((l) => l.entryPrice));
 
   return {
-    strategy: template.name,
+    strategy: best.name,
     probability: stats.pop != null ? Math.round(stats.pop) : null,
-    maxRisk: stats.maxLoss != null ? Math.abs(stats.maxLoss) : template.maxLoss,
-    maxProfit: stats.maxProfit != null ? stats.maxProfit : template.maxProfit,
+    maxRisk: stats.maxLoss != null ? Math.abs(stats.maxLoss) : best.maxLoss,
+    maxProfit: stats.maxProfit != null ? stats.maxProfit : best.maxProfit,
     breakevens: stats.breakevens,
-    expectedReturn: estimateExpectedReturn(stats, template, capitalPerLot, iv, dte, lotSize),
+    expectedReturn: estimateExpectedReturn(stats, best, capitalPerLot, iv, dte, lotSize),
     totalCosts: costInfo.totals.total,
-    legs: template.legs,
-    explanation: template.explanation,
-    ivLevel: iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal',
+    legs: best.legs,
+    explanation: best.explanation,
+    ivLevel: best.ivLevel,
     mode: 'free-rule-based',
+    marketView: view,
+    capital,
+    risk,
+    dte,
   };
 }
 
@@ -219,6 +378,103 @@ function calendarSpread(capPerLot, riskMult, spot) {
     legs: [
       { action: 'SELL', type: 'CE', strike: atm, qty: 1, entryPrice: 50 },
       { action: 'BUY', type: 'CE', strike: atm, qty: 1, entryPrice: 200, expiryOffset: 7 },
+    ],
+  };
+}
+
+function longStrangle(capPerLot, riskMult, spot) {
+  const width = wingWidth(capPerLot, riskMult);
+  const entry = Math.min(capPerLot * riskMult * 0.3, 120);
+  const atm = roundStrike(spot);
+  return {
+    name: 'Long Strangle',
+    explanation: `Buy OTM CE + PE — cheaper than a straddle, profit from a large move either direction.`,
+    maxLoss: entry * 2,
+    maxProfit: null,
+    legs: [
+      { action: 'BUY', type: 'CE', strike: atm + width, qty: 1, entryPrice: entry },
+      { action: 'BUY', type: 'PE', strike: atm - width, qty: 1, entryPrice: entry },
+    ],
+  };
+}
+
+function shortStrangleWings(capPerLot, riskMult, spot) {
+  const width = Math.max(50, roundStrike(Math.min(capPerLot * riskMult, 500) * 0.6));
+  const wing = width * 2;
+  const credit = Math.round(width * 0.35);
+  const atm = roundStrike(spot);
+  return {
+    name: 'Short Strangle (Winged)',
+    explanation: `Sell OTM CE + PE, buy further OTM wings — defined-risk neutral premium collection.`,
+    maxLoss: Math.max(0, wing - credit),
+    maxProfit: credit,
+    legs: [
+      { action: 'SELL', type: 'CE', strike: atm + width, qty: 1, entryPrice: Math.round(credit * 0.5) },
+      { action: 'BUY', type: 'CE', strike: atm + wing, qty: 1, entryPrice: 15 },
+      { action: 'SELL', type: 'PE', strike: atm - width, qty: 1, entryPrice: Math.round(credit * 0.5) },
+      { action: 'BUY', type: 'PE', strike: atm - wing, qty: 1, entryPrice: 15 },
+    ],
+  };
+}
+
+function ratioCallSpread(capPerLot, riskMult, spot) {
+  const width = wingWidth(capPerLot, riskMult);
+  const netCredit = 30;
+  const atm = roundStrike(spot);
+  return {
+    name: 'Ratio Call Spread (1x2)',
+    explanation: `Buy 1 ATM call, sell 2 OTM calls — collect credit; unlimited risk if spot rallies past the short strikes.`,
+    maxLoss: null,
+    maxProfit: width - netCredit,
+    legs: [
+      { action: 'BUY', type: 'CE', strike: atm, qty: 1, entryPrice: 100 },
+      { action: 'SELL', type: 'CE', strike: atm + width, qty: 2, entryPrice: 65 },
+    ],
+  };
+}
+
+function bullCallRatioBackspread(capPerLot, riskMult, spot) {
+  const width = wingWidth(capPerLot, riskMult);
+  const atm = roundStrike(spot);
+  return {
+    name: 'Bull Call Ratio Backspread',
+    explanation: `Sell 1 ATM call, buy 2 OTM calls — unlimited upside, limited downside; best in a strong uptrend.`,
+    maxLoss: width,
+    maxProfit: null,
+    legs: [
+      { action: 'SELL', type: 'CE', strike: atm, qty: 1, entryPrice: 100 },
+      { action: 'BUY', type: 'CE', strike: atm + width, qty: 2, entryPrice: 60 },
+    ],
+  };
+}
+
+function ratioPutSpread(capPerLot, riskMult, spot) {
+  const width = wingWidth(capPerLot, riskMult);
+  const netCredit = 30;
+  const atm = roundStrike(spot);
+  return {
+    name: 'Ratio Put Spread (1x2)',
+    explanation: `Buy 1 ATM put, sell 2 OTM puts — collect credit; unlimited risk if spot falls past the short strikes.`,
+    maxLoss: null,
+    maxProfit: width - netCredit,
+    legs: [
+      { action: 'BUY', type: 'PE', strike: atm, qty: 1, entryPrice: 100 },
+      { action: 'SELL', type: 'PE', strike: atm - width, qty: 2, entryPrice: 65 },
+    ],
+  };
+}
+
+function bearPutRatioBackspread(capPerLot, riskMult, spot) {
+  const width = wingWidth(capPerLot, riskMult);
+  const atm = roundStrike(spot);
+  return {
+    name: 'Bear Put Ratio Backspread',
+    explanation: `Sell 1 ATM put, buy 2 OTM puts — unlimited downside, limited upside loss; best in a strong downtrend.`,
+    maxLoss: width,
+    maxProfit: null,
+    legs: [
+      { action: 'SELL', type: 'PE', strike: atm, qty: 1, entryPrice: 100 },
+      { action: 'BUY', type: 'PE', strike: atm - width, qty: 2, entryPrice: 60 },
     ],
   };
 }

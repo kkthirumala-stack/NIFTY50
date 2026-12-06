@@ -5,6 +5,8 @@ const http = require('node:http');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 const { reviewAppLayout } = require('./src/services/gemini-page-review');
+const pricing = require('./src/services/pricing');
+const { freeRecommend } = require('./src/services/ai.js');
 
 const HOST = process.env.HOST || '127.0.0.1';
 const DEFAULT_PORT = 8765;
@@ -192,6 +194,21 @@ function sendJson(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
+function readJsonBody(request) {
+  return new Promise((resolve, reject) => {
+    if (request.headers['content-type'] && request.headers['content-type'].includes('application/json')) {
+      let data = '';
+      request.on('data', chunk => { data += chunk; });
+      request.on('end', () => {
+        try { resolve(JSON.parse(data)); }
+        catch (e) { reject(new Error('Invalid JSON body')); }
+      });
+    } else {
+      reject(new Error('Missing Content-Type: application/json'));
+    }
+  });
+}
+
 function isLoopbackHost(host) {
   return ['127.0.0.1', 'localhost', '::1'].includes(host.toLowerCase());
 }
@@ -299,6 +316,19 @@ const server = http.createServer(async (request, response) => {
       return;
     }
     await handleGeminiLayoutReview(request, response);
+    return;
+  }
+  if (url.pathname === '/api/free-recommendation') {
+    try {
+      const body = await readJsonBody(request);
+      const { dte, capPerLot, riskMult, spot } = body || {};
+      const rec = dte && capPerLot && riskMult && spot
+        ? freeRecommend(dte, capPerLot, riskMult, spot)
+        : { error: 'Missing parameters: dte, capPerLot, riskMult, spot' };
+      sendJson(response, 200, rec);
+    } catch (error) {
+      sendJson(response, 500, { error: error.message });
+    }
     return;
   }
   if (request.method !== 'GET') {
