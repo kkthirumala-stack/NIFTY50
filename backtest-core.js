@@ -218,7 +218,11 @@
     return quotes;
   }
 
-  function resolveTerms(legs, startSpot, years, vol, rate, repriceEntry = false, quotes, entryIso, expiry) {
+  // splitVols (round 10): when given as { ce, pe }, CE legs price at the
+  // CE IV and PE legs at the PE IV instead of every leg at the single vol
+  // (the ATM mean IV). That is the check-boost-concentration Path C
+  // pricing; without it, pricing is the single-vol (mean-IV) price.
+  function resolveTerms(legs, startSpot, years, vol, rate, repriceEntry = false, quotes, entryIso, expiry, splitVols = null) {
     return legs.map(leg => {
       const { action, type } = leg;
       const strike = Number(leg.strike), qty = Number(leg.qty);
@@ -229,7 +233,8 @@
       const premium = Number(leg.entryPrice);
       const observed = !repriceEntry && leg.entryPrice != null && leg.entryPrice !== '' && Number.isFinite(premium) && premium >= 0;
       const quote = repriceEntry ? optionQuoteAt(quotes, entryIso, expiry, type, strike) : null;
-      return { action, type, strike, qty, entryPrice: quote ?? (observed ? premium : price(type, startSpot, strike, years, vol, rate)), entryPriceSource: quote != null ? 'historical' : 'model' };
+      const legVol = splitVols ? (type === 'CE' ? splitVols.ce : splitVols.pe) : vol;
+      return { action, type, strike, qty, entryPrice: quote ?? (observed ? premium : price(type, startSpot, strike, years, legVol, rate)), entryPriceSource: quote != null ? 'historical' : 'model' };
     });
   }
 
@@ -238,7 +243,7 @@
     return math.optionModelPrice(type, spot, strike, years, vol, rate);
   };
 
-  function scenario({ legs, start, end, startSpot, vol, lotSize, slippage, brokerage = 20, rate = math.CONFIG.RISK_FREE_RATE, drift = 0, sample, series, quotes, repriceEntry = false, stopLossPct = 0, profitTargetPct = 0, fullCosts = false, conditionalLegs = null }) {
+  function scenario({ legs, start, end, startSpot, vol, lotSize, slippage, brokerage = 20, rate = math.CONFIG.RISK_FREE_RATE, drift = 0, sample, series, quotes, repriceEntry = false, stopLossPct = 0, profitTargetPct = 0, fullCosts = false, conditionalLegs = null, splitIv = false }) {
     // Work exclusively with ISO dates after accepting the supported input formats.
     // Comparing the original strings makes DD/MM/YYYY inputs compare incorrectly.
     start = isoDay(start);
@@ -248,8 +253,9 @@
     if (days > 366) throw new Error('Choose a scenario of no more than 366 calendar days.');
 
     // If historical series is provided, automatically pull startSpot and vol from series on start date
+    let entryObs = null;
     if (series && Array.isArray(series) && series.length) {
-      const entryObs = spotOnOrBefore(series, start);
+      entryObs = spotOnOrBefore(series, start);
       if (entryObs) {
         startSpot = entryObs.spot;
         if (entryObs.hasIv && entryObs.iv > 0) vol = entryObs.iv;
@@ -277,7 +283,13 @@
     // priced at 45/365 with Friday's spot/IV, not at 46/365. For a weekday
     // start this is identical (dates[0] === start). The first mark is the
     // next trading day, so day-0 shows the weekend move honestly.
-    const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(start)) / DAY / 365, vol, rate, repriceEntry, quotes, dates[0], end);
+    // splitIv (round 10): with a series, entry CE legs price at the entry
+    // observation's CE IV and PE legs at its PE IV; without a series there
+    // are no per-side IVs, so splitVols stays null and entry pricing falls
+    // back to the single vol (the mean-IV price).
+    const splitVols = splitIv && entryObs && Number.isFinite(entryObs.ceIv) && Number.isFinite(entryObs.peIv)
+      ? { ce: entryObs.ceIv, pe: entryObs.peIv } : null;
+    const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(start)) / DAY / 365, vol, rate, repriceEntry, quotes, dates[0], end, splitVols);
     const slipCost = (legList) => legList.reduce((n, leg) => n + slippage * lotSize * leg.qty, 0);
     // fullCosts: brokerage + STT + exchange + SEBI + stamp + GST via the shared FEES table, on entry AND on exit.
     const costToOpen = (legList) => fullCosts
@@ -288,61 +300,146 @@
     const stopThreshold = premiumRef * (Number(stopLossPct) || 0) / 100;
     const profitThreshold = premiumRef * (Number(profitTargetPct) || 0) / 100;
     // conditionalLegs: legs added mid-trade when a spot condition fires
-    // (round 9: the defensive put spread of the 1:4 managed variants).
+    // (round 9: the defensive put spread of the 1:4 managed variants;
+    // round 10: the Canvas keepers LDA / Boost).
     // K1/K2 are the strikes of the first BUY CE / first SELL CE in the
     // initial terms — the same anchors the test-14 harness used. Strike
-    // refs resolve as 'K1', 'K1-500', 'K2' (any K1/K2 +/- offset) or a
-    // plain number = absolute strike. The stop/profit thresholds above
-    // stay FIXED on the original premiumRef — they are computed once from
-    // the initial terms and never recomputed after legs are added (the
-    // harness found dynamic credit costs ₹1.57L on the same rule set).
+    // refs resolve as 'K1', 'K1-500', 'K2' (any K1/K2 +/- offset), a plain
+    // number = absolute strike, or an EM-relative ref — 'K1-0.5EM',
+    // 'spot-1.0EM', 'spot-1.5EM' (any K1/K2/spot +/- <coef>EM). Static refs
+    // resolve once at setup; EM refs resolve at the trigger day from that
+    // day's spot, IV and DTE, snapped to the 50-pt grid (nearStrike, the
+    // harness's rounding), with EM = spot x IV x sqrt(DTE/365) — the
+    // Canvas calculate_expected_move. Under splitIv the EM IV is the
+    // day's CE IV (check-boost-concentration Path C); otherwise it is the
+    // day's ATM (mean) IV. EM refs cannot be used for a when bound (the
+    // bound is a fixed strike) — that throws at setup.
+    // when.type is 'spotBetween' (low < spot < high, strict, bounds are
+    // static refs) or 'spotBelow' (spot < ref, strict, ref is a static
+    // ref); both take minDte (strict dte > minDte). A spec may also carry
+    // minIvr (strict IVR > minIvr, the IB min-max IV Rank over the
+    // trailing 252 trading days, expanding from the start of the series
+    // passed in — the harness recipe, test-canvas-agent.js:188-194).
+    // STAGE (shared per trade — the Canvas else-if ordering): stage
+    // starts at 0; specs are evaluated in array order each day, and ANY
+    // spec firing sets stage = 1. A spec whose when declares stageLt /
+    // stageEq only fires while the shared stage satisfies it — so an LDA
+    // spec (stageLt: 1) listed before a Boost spec (stageEq: 0) makes the
+    // two mutually exclusive per trade, exactly as in the Canvas (LDB
+    // first, LDA second, Boost third, each returning on fire). A spec
+    // with no stage condition is gated only by its own once/fired, not by
+    // the stage. Stage does NOT impose one-adjustment-per-day on
+    // unguarded specs — the keepers each carry a single spec, so that
+    // distinction is untestable here.
+    // The stop/profit thresholds above stay FIXED on the original
+    // premiumRef — they are computed once from the initial terms and
+    // never recomputed after legs are added (the harness found dynamic
+    // credit costs ₹1.57L on the same rule set).
     // A malformed spec throws here, at setup, rather than being ignored.
+    const nearStrike = (x) => Math.round(x / 50) * 50;
     const k1Leg = terms.find(l => l.action === 'BUY' && l.type === 'CE');
     const k2Leg = terms.find(l => l.action === 'SELL' && l.type === 'CE');
-    const resolveStrikeRef = (ref) => {
-      if (typeof ref === 'number' && Number.isFinite(ref) && ref > 0) return ref;
+    const k1Strike = k1Leg && k1Leg.strike;
+    const k2Strike = k2Leg && k2Leg.strike;
+    const parseStrikeRef = (ref) => {
+      if (typeof ref === 'number' && Number.isFinite(ref) && ref > 0) return { kind: 'static', value: ref };
       if (typeof ref === 'string') {
-        const m = /^K([12])([+-]\d+(?:\.\d+)?)?$/.exec(ref.trim());
+        const s = ref.trim();
+        const em = /^(K[12]|spot)([+-])(\d+(?:\.\d+)?)EM$/.exec(s);
+        if (em) return { kind: 'em', base: em[1], sign: em[2] === '-' ? -1 : 1, coef: Number(em[3]) };
+        const m = /^K([12])([+-]\d+(?:\.\d+)?)?$/.exec(s);
         if (m) {
-          const base = m[1] === '1' ? (k1Leg && k1Leg.strike) : (k2Leg && k2Leg.strike);
+          const base = m[1] === '1' ? k1Strike : k2Strike;
           if (!Number.isFinite(base)) throw new Error(`conditionalLegs strike ref '${ref}' needs a ${m[1] === '1' ? 'BUY' : 'SELL'} CE leg in the initial terms.`);
-          return base + (m[2] ? Number(m[2]) : 0);
+          return { kind: 'static', value: base + (m[2] ? Number(m[2]) : 0) };
         }
-        const num = Number(ref);
-        if (Number.isFinite(num) && num > 0) return num;
+        const num = Number(s);
+        if (Number.isFinite(num) && num > 0) return { kind: 'static', value: num };
       }
-      throw new Error(`conditionalLegs: unresolvable strike ref ${JSON.stringify(ref)} — use 'K1', 'K2', 'K1-500' or a plain strike number.`);
+      throw new Error(`conditionalLegs: unresolvable strike ref ${JSON.stringify(ref)} — use 'K1', 'K2', 'K1-500', 'K1-0.5EM', 'spot-1.0EM' or a plain strike number.`);
     };
+    const resolveStrikeRef = (ref) => {
+      const parsed = parseStrikeRef(ref);
+      if (parsed.kind !== 'static') throw new Error(`conditionalLegs: strike ref ${JSON.stringify(ref)} is EM-relative and can only resolve at the trigger day — it cannot be used for a when bound.`);
+      return parsed.value;
+    };
+    const resolveEmRef = (parsed, spot, em) => {
+      const base = parsed.base === 'spot' ? spot : parsed.base === 'K1' ? k1Strike : k2Strike;
+      if (!Number.isFinite(base)) throw new Error(`conditionalLegs: EM strike ref '${parsed.base}' needs a ${parsed.base === 'K1' ? 'BUY' : 'SELL'} CE leg in the initial terms.`);
+      return nearStrike(base + parsed.sign * parsed.coef * em);
+    };
+    // IVR per observation (harness test-canvas-agent.js:188-194): min-max
+    // ((cur-low)/(high-low) x 100) over the trailing 252 trading days,
+    // expanding from the start of the series passed in; 50.0 when the
+    // window is flat. IVs carry forward from the last valid observation
+    // (the harness ivSeries); every observation in the current CSV
+    // carries an IV, so no carry-forward fires today. scenarioConfig
+    // passes the FULL observation list, so the window is the same
+    // 252-day window the harness uses. A shorter series passed in
+    // shrinks the window the same expanding way — scenario() has no
+    // other history to draw on.
+    const needsIvr = (conditionalLegs || []).some((spec) => spec && typeof spec === 'object' && spec.minIvr != null);
+    let ivrByIso = null;
+    if (needsIvr) {
+      if (!series || !Array.isArray(series) || !series.length) throw new Error('conditionalLegs with minIvr needs a historical series — IVR cannot be computed without IV history.');
+      ivrByIso = new Map();
+      const ivSeries = [];
+      let lastIv = null;
+      for (const o of series) {
+        if (o && o.hasIv && Number.isFinite(o.iv) && o.iv > 0) lastIv = o.iv;
+        ivSeries.push(lastIv);
+      }
+      for (let i = 0; i < series.length; i++) {
+        const wlo = Math.max(0, i - 251);
+        const win = ivSeries.slice(wlo, i + 1).filter((v) => v != null);
+        if (!win.length) { ivrByIso.set(series[i].iso, null); continue; }
+        const loIv = Math.min(...win), hiIv = Math.max(...win), cur = ivSeries[i];
+        ivrByIso.set(series[i].iso, hiIv > loIv ? (cur - loIv) / (hiIv - loIv) * 100 : 50.0);
+      }
+    }
     const conditionalSpecs = (conditionalLegs || []).map((spec, si) => {
       if (!spec || typeof spec !== 'object') throw new Error(`conditionalLegs[${si}] must be an object.`);
       const when = spec.when || {};
-      if (when.type !== 'spotBetween') throw new Error(`conditionalLegs[${si}]: unknown when.type ${JSON.stringify(when.type)} — only 'spotBetween' is supported.`);
-      const low = resolveStrikeRef(when.low);
-      const high = resolveStrikeRef(when.high);
+      if (when.type !== 'spotBetween' && when.type !== 'spotBelow') throw new Error(`conditionalLegs[${si}]: unknown when.type ${JSON.stringify(when.type)} — only 'spotBetween' and 'spotBelow' are supported.`);
+      const low = when.type === 'spotBetween' ? resolveStrikeRef(when.low) : null;
+      const high = when.type === 'spotBetween' ? resolveStrikeRef(when.high) : null;
+      const ref = when.type === 'spotBelow' ? resolveStrikeRef(when.ref) : null;
       const minDte = when.minDte == null ? 0 : Number(when.minDte);
       if (!Number.isFinite(minDte) || minDte < 0) throw new Error(`conditionalLegs[${si}]: minDte must be a nonnegative number.`);
+      const stageLt = when.stageLt == null ? null : Number(when.stageLt);
+      const stageEq = when.stageEq == null ? null : Number(when.stageEq);
+      if ((stageLt != null && !Number.isFinite(stageLt)) || (stageEq != null && !Number.isFinite(stageEq))) throw new Error(`conditionalLegs[${si}]: stageLt/stageEq must be numbers.`);
+      const minIvr = spec.minIvr == null ? null : Number(spec.minIvr);
+      if (minIvr != null && !Number.isFinite(minIvr)) throw new Error(`conditionalLegs[${si}]: minIvr must be a number.`);
       if (!Array.isArray(spec.legs) || !spec.legs.length) throw new Error(`conditionalLegs[${si}] needs a non-empty legs array.`);
       const specLegs = spec.legs.map((leg, li) => {
         if (!leg || !['BUY', 'SELL'].includes(leg.action) || !['CE', 'PE'].includes(leg.type)) throw new Error(`conditionalLegs[${si}].legs[${li}]: every leg needs a valid side (BUY/SELL) and option type (CE/PE).`);
         const qty = Number(leg.qty);
         if (!Number.isInteger(qty) || qty <= 0) throw new Error(`conditionalLegs[${si}].legs[${li}]: qty must be a positive whole number.`);
-        return { action: leg.action, type: leg.type, strike: resolveStrikeRef(leg.strike), qty };
+        return { action: leg.action, type: leg.type, strikeRef: parseStrikeRef(leg.strike), qty };
       });
-      return { once: spec.once !== false, minDte, low, high, legs: specLegs, fired: false };
+      return { once: spec.once !== false, type: when.type, minDte, low, high, ref, stageLt, stageEq, minIvr, legs: specLegs, fired: false };
     });
+    let stage = 0; // shared adjustment stage for this trade (see comment above)
     let spot = startSpot, prevSpot = startSpot, prevNet = 0, prevGross = 0, peak = 0, maxDrawdown = 0;
     const rows = [];
     for (let i = 0; i < dates.length; i++) {
       const iso = dates[i];
-      let dayVol = vol;
+      let dayVol = vol, dayCeIv = vol, dayPeIv = vol;
+      let dayObs = null;
       let isHistorical = false;
       let spotSource = 'simulated';
       const randSample = typeof sample === 'function' ? sample : () => 0;
       if (series && Array.isArray(series) && series.length) {
         const histObs = spotAtDate(series, iso) || spotOnOrBefore(series, iso);
         if (histObs) {
+          dayObs = histObs;
           spot = histObs.spot;
           if (histObs.hasIv && histObs.iv > 0) dayVol = histObs.iv;
+          if (splitIv) {
+            if (Number.isFinite(histObs.ceIv)) dayCeIv = histObs.ceIv;
+            if (Number.isFinite(histObs.peIv)) dayPeIv = histObs.peIv;
+          }
           isHistorical = true;
           // Be explicit about provenance. spotAtDate returns the stored
           // observation on an exact match (its .source is 'observed' from
@@ -368,8 +465,11 @@
       const years = dte / 365;
       const legsData = terms.map(leg => {
         const quote = optionQuoteAt(quotes, iso, end, leg.type, leg.strike);
-        const currentPrice = quote ?? price(leg.type, spot, leg.strike, years, dayVol, rate);
-        const g = math.optionGreeks(leg.type, spot, leg.strike, years, dayVol, rate);
+        // splitIv: CE legs mark at the day's CE IV, PE legs at the day's
+        // PE IV; otherwise every leg marks at the ATM (mean) IV.
+        const legVol = splitIv ? (leg.type === 'CE' ? dayCeIv : dayPeIv) : dayVol;
+        const currentPrice = quote ?? price(leg.type, spot, leg.strike, years, legVol, rate);
+        const g = math.optionGreeks(leg.type, spot, leg.strike, years, legVol, rate);
         const sign = leg.action === 'BUY' ? 1 : -1;
         const units = sign * leg.qty * lotSize;
         return { ...leg, currentPrice, priceSource: quote != null ? 'historical' : 'model', pnl: (currentPrice - leg.entryPrice) * units,
@@ -405,8 +505,8 @@
       peak = Math.max(peak, cumNetPnl);
       maxDrawdown = Math.max(maxDrawdown, peak - cumNetPnl);
       let closeReason = null;
-      if (i > 0 && stopThreshold > 0 && cumGrossPnl <= -stopThreshold) closeReason = 'SL';
-      else if (i > 0 && profitThreshold > 0 && cumGrossPnl >= profitThreshold) closeReason = 'PT';
+      if (stopThreshold > 0 && cumGrossPnl <= -stopThreshold) closeReason = 'SL';
+      else if (profitThreshold > 0 && cumGrossPnl >= profitThreshold) closeReason = 'PT';
       if (closeReason) {
         row.closedEarly = true;
         row.closeReason = closeReason;
@@ -416,27 +516,49 @@
       }
       // Conditional legs: evaluated AFTER the SL/PT close check for the
       // day (hard stop first, then leg addition — the harness order),
-      // from day 1 onward (i > 0, the SL/PT convention). On firing, each
-      // added leg is entered at THAT day's mark (quote if one exists for
-      // that iso/expiry/type/strike, else the same BS model price the row
-      // uses), its entry cost is charged immediately, and it joins the
-      // open legs from the NEXT day onward — its P&L on the trigger day
-      // itself is zero (entered at that day's close), so the trigger
-      // day's row is already fixed above and is not recomputed. Added
-      // legs then participate in every later day's legsData, gross/net
-      // P&L and exit costs, and are marked addedOn in the returned terms.
-      if (i > 0 && conditionalSpecs.length) {
+      // from the FIRST observation day (i = 0, the Monday convention).
+      // dates[0] is the first WEEKDAY on/after start, so when start is
+      // a Saturday (every 45-DTE entry here) dates[0] is the Monday
+      // after entry: entry is priced at Friday's close, and Monday is
+      // the first live mark — a real trading day whose spot, IV and
+      // cumGrossPnl are already in the row above. Skipping it (the old
+      // i > 0 convention) made the first evaluation the Tuesday and
+      // diverged from the Canvas harness, whose firstEvalIdx is the
+      // first weekday strictly after the entry date. Stops, profit
+      // targets and conditional legs therefore all evaluate from i = 0.
+      // On firing, each added leg is entered at THAT day's mark (quote if
+      // one exists for that iso/expiry/type/strike, else the same BS model
+      // price the row uses, at the leg's own side IV under splitIv), its
+      // entry cost is charged immediately, and it joins the open legs
+      // from the NEXT day onward — its P&L on the trigger day itself is
+      // zero (entered at that day's close), so the trigger day's row is
+      // already fixed above and is not recomputed. Added legs then
+      // participate in every later day's legsData, gross/net P&L and exit
+      // costs, and are marked addedOn in the returned terms. Firing sets
+      // the shared stage to 1 (see the stage comment at the spec setup).
+      if (conditionalSpecs.length) {
         for (const spec of conditionalSpecs) {
           if (spec.once && spec.fired) continue;
-          if (!(spot > spec.low && spot < spec.high && dte > spec.minDte)) continue;
+          if (spec.stageLt != null && !(stage < spec.stageLt)) continue;
+          if (spec.stageEq != null && !(stage === spec.stageEq)) continue;
+          const inRange = spec.type === 'spotBelow' ? spot < spec.ref : (spot > spec.low && spot < spec.high);
+          if (!(inRange && dte > spec.minDte)) continue;
+          if (spec.minIvr != null) {
+            const ivr = dayObs ? ivrByIso.get(dayObs.iso) : null;
+            if (!(ivr != null && ivr > spec.minIvr)) continue;
+          }
+          const em = spot * (splitIv ? dayCeIv : dayVol) * Math.sqrt(Math.max(dte, 1) / 365);
           const added = spec.legs.map((leg) => {
-            const quote = optionQuoteAt(quotes, iso, end, leg.type, leg.strike);
-            const mark = quote ?? price(leg.type, spot, leg.strike, years, dayVol, rate);
-            return { ...leg, entryPrice: mark, entryPriceSource: quote != null ? 'historical' : 'model', addedOn: iso };
+            const strike = leg.strikeRef.kind === 'static' ? leg.strikeRef.value : resolveEmRef(leg.strikeRef, spot, em);
+            const quote = optionQuoteAt(quotes, iso, end, leg.type, strike);
+            const markVol = splitIv ? (leg.type === 'CE' ? dayCeIv : dayPeIv) : dayVol;
+            const mark = quote ?? price(leg.type, spot, strike, years, markVol, rate);
+            return { action: leg.action, type: leg.type, strike, qty: leg.qty, entryPrice: mark, entryPriceSource: quote != null ? 'historical' : 'model', addedOn: iso };
           });
           entryCost += costToOpen(added);
           terms.push(...added);
           spec.fired = true;
+          stage = 1;
           row.conditionalFired = (row.conditionalFired || []).concat([{ iso, legs: added.map(l => ({ action: l.action, type: l.type, strike: l.strike, qty: l.qty, entryPrice: l.entryPrice })) }]);
         }
       }
