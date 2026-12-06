@@ -410,13 +410,13 @@ const server = http.createServer(async (request, response) => {
     return;
   }
 
-  if (url.pathname === '/' || url.pathname === '/Nifty_Strategy_Builder.html') {
-    await serveHtmlFile(response, APP_PATH, 'Could not load Nifty_Strategy_Builder.html.', request);
+  if (url.pathname === '/' || url.pathname === '/Nifty_Strategy_Builder_V2.html' || url.pathname === '/v2') {
+    await serveHtmlFile(response, APP_V2_PATH, 'Could not load Nifty_Strategy_Builder_V2.html.', request);
     return;
   }
 
-  if (url.pathname === '/v2' || url.pathname === '/Nifty_Strategy_Builder_V2.html') {
-    await serveHtmlFile(response, APP_V2_PATH, 'Could not load Nifty_Strategy_Builder_V2.html.', request);
+  if (url.pathname === '/classic' || url.pathname === '/Nifty_Strategy_Builder.html') {
+    await serveHtmlFile(response, APP_PATH, 'Could not load Nifty_Strategy_Builder.html.', request);
     return;
   }
 
