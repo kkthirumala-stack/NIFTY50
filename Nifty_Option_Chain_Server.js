@@ -321,9 +321,10 @@ const server = http.createServer(async (request, response) => {
   if (url.pathname === '/api/free-recommendation') {
     try {
       const body = await readJsonBody(request);
-      const { dte, capPerLot, riskMult, spot } = body || {};
+      const { dte, capPerLot, riskMult, spot, view } = body || {};
+      const risk = riskMult === 1.4 ? 'high' : riskMult === 0.7 ? 'low' : 'medium';
       const rec = dte && capPerLot && riskMult && spot
-        ? freeRecommend(dte, capPerLot, riskMult, spot)
+        ? freeRecommend({ view: view || 'neutral', capital: capPerLot, risk, spot, dte })
         : { error: 'Missing parameters: dte, capPerLot, riskMult, spot' };
       sendJson(response, 200, rec);
     } catch (error) {

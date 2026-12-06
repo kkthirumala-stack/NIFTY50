@@ -1445,6 +1445,17 @@
       <div class="board free-suggest" id="freeSuggestPanel" style="display:none; margin-bottom:12px; border:1px solid var(--border); border-radius:10px; padding:12px; background:var(--panel);">
         <h3 style="margin:0 0 8px;font-size:14px;">Free AI Suggestions</h3>
         <p class="muted" style="margin:0 0 8px;font-size:11px;">Rule-based recommendations generated locally (no API key). Parameters are read from the current market data.</p>
+        <div style="margin-bottom:8px;">
+          <label class="field grow" style="font-size:11px;color:var(--muted);">
+            Market view:
+            <select id="freeSuggestView" style="border:1px solid var(--border); border-radius:4px; background:var(--card); padding:2px 4px; font-size:12px;">
+              <option value="neutral" selected>Neutral</option>
+              <option value="bullish">Bullish</option>
+              <option value="bearish">Bearish</option>
+              <option value="volatile">Volatile</option>
+            </select>
+          </label>
+        </div>
         <div id="freeSuggestList" style="font-size:12px;"></div>
       </div>
       <section class="board market-bar" aria-label="Market and expiry settings">
@@ -10794,6 +10805,9 @@
       // Topnav Actions
       $('#refreshBtn').addEventListener('click', fetchChain);
       $('#exportBtn').addEventListener('click', exportCsv);
+      $('#freeSuggestionsBtn').addEventListener('click', () => window.showFreeSuggestions());
+      const freeViewSelect = document.getElementById('freeSuggestView');
+      if (freeViewSelect) freeViewSelect.addEventListener('change', () => window.showFreeSuggestions());
       window.addEventListener('resize', () => drawCombinedChart($('#payoffChart')));
 
       // Backtesting Engine
@@ -17199,32 +17213,37 @@ function finishBacktest() {
           const dte = window.dashDte || 7;
           const capPerLot = window.capPerLot || 50000;
           const riskMult = window.riskMult || 1.5;
+          const viewEl = document.getElementById('freeSuggestView');
+          const view = viewEl ? viewEl.value : 'neutral';
           const resp = await fetch('/api/free-recommendation', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ dte, capPerLot, riskMult, spot })
+            body: JSON.stringify({ dte, capPerLot, riskMult, spot, view })
           });
           const rec = await resp.json();
           if (rec.error) { list.innerHTML = '<p style="color:#e74c3c;">Error: ' + rec.error + '</p>'; return; }
-          const strategyName = rec.name || rec.strategy || 'N/A';
+          const strategyName = rec.strategy || rec.name || 'N/A';
           const explanation = rec.explanation || '';
-          const maxLoss = rec.maxLoss || 'N/A';
-          const maxProfit = rec.maxProfit === null ? 'Unlimited' : (rec.maxProfit || 'N/A');
+          const maxRisk = rec.maxRisk != null ? rec.maxRisk : (rec.maxLoss != null ? rec.maxLoss : null);
+          const maxProfit = rec.maxProfit;
+          const prob = rec.probability;
+          const ev = rec.expectedReturn;
+          const bes = rec.breakevens || [];
           const legs = rec.legs || [];
-          let html = '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px;">';
+          const fmt = (v) => v == null ? 'N/A' : (v === Infinity || v === null ? 'Unlimited' : '₹' + Number(v).toLocaleString('en-IN'));
+          let html = '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px;">';
           html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">STRATEGY</div><div class="v" style="font-size:13px; font-weight:800;">' + strategyName + '</div></div>';
-          html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">MAX LOSS</div><div class="v" style="font-size:13px; font-weight:800;">' + (maxLoss === null ? 'Unlimited' : '₹' + maxLoss) + '</div></div>';
-          html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">MAX PROFIT</div><div class="v" style="font-size:13px; font-weight:800;">' + (maxProfit === 'Unlimited' ? maxProfit : '₹' + maxProfit) + '</div></div>';
+          html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">MAX RISK</div><div class="v" style="font-size:13px; font-weight:800;">' + fmt(maxRisk) + '</div></div>';
+          html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div <div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">MAX PROFIT</div><div class="v" style="font-size:13px; font-weight:800;">' + fmt(maxProfit) + '</div></div>';
+          if (prob != null) html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">PROBABILITY</div><div class="v" style="font-size:13px; font-weight:800;">' + prob + '%</div></div>';
+          if (ev != null) html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">EXPECTED RETURN</div><div class="v" style="font-size:13px; font-weight:800; color:' + (ev >= 0 ? '#16a34a' : '#dc2626') + ';">' + fmt(ev) + '</div></div>';
           html += '</div>';
           if (explanation) html += '<p style="margin:8px 0; font-size:11px; color:var(--muted);">' + explanation + '</p>';
+          if (bes.length) html += '<p style="margin:4px 0; font-size:11px;"><b>Breakevens:</b> ' + bes.join(' / ') + '</p>';
           if (legs.length) {
             html += '<div style="margin-top:8px; font-size:11px;"><div style="font-weight:700; margin-bottom:4px;">Legs:</div><ul style="margin:0; padding-left:16px;">';
             for (const leg of legs) {
-              const act = leg.action || leg.type || '';
-              const type = leg.type || leg.action || '';
-              const strike = leg.strike || '--';
-              const qty = leg.qty || 1;
-              html += '<li>' + act + ' ' + type + ' ' + strike + ' x' + qty + '</li>';
+              html += '<li>' + (leg.action || '') + ' ' + (leg.type || '') + ' ' + (leg.strike || '--') + ' ×' + (leg.qty || 1) + ' @ ₹' + (leg.entryPrice != null ? leg.entryPrice : '?') + '</li>';
             }
             html += '</ul></div>';
           }
