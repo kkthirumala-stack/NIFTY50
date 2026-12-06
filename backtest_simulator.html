@@ -10,10 +10,11 @@
   <script>if (typeof Chart === 'undefined') { document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"><\/script>'); }</script>
   <script src="payoff-math.js"></script>
   <script src="backtest-core.js"></script>
+  <script src="historical-data.js"></script>
   <script>
   // Auto-load the real historical series before the first run.
-  // chain-data-daily.csv = real NSE daily closes, 1 Jan 2025 – 27 Nov 2026,
-  // no interpolation (rebuilt 28 Nov 2026 from bhavcopies).
+  // chain-data-daily.csv supplies observed NIFTY spot/IV; the compressed
+  // history asset adds traded option closes from NSE F&O bhavcopies.
   // This loader used to sit ABOVE <!DOCTYPE html> as stray text, so the
   // browser rendered it as visible code at the top of the page and it never
   // ran — window.historicalCsv was never set, and every run fell back to a
@@ -29,7 +30,14 @@
       const obs = window.historicalCsv.observations;
       if (!obs || !obs.length) throw new Error('chain-data-daily.csv: no observations parsed');
       window.historyLoadFailed = false;
-      window.historyStatusText = 'Historical replay — real NSE daily closes (' + obs[0].iso + ' to ' + obs[obs.length - 1].iso + ', ' + obs.length + ' observations). Option marks are Black-Scholes model prices from real spot/IV.';
+      let optionStatus = 'NSE option history unavailable; unmatched option marks use model prices.';
+      try {
+        const optionHistory = await window.loadNiftyOptionHistory();
+        optionStatus = optionHistory.quotes.toLocaleString() + ' actual NSE option closes loaded (' + optionHistory.firstDate + ' to ' + optionHistory.lastDate + ').';
+      } catch (error) {
+        optionStatus = 'NSE option history unavailable (' + error.message + '); unmatched option marks use model prices.';
+      }
+      window.historyStatusText = 'Historical replay — real NSE daily closes (' + obs[0].iso + ' to ' + obs[obs.length - 1].iso + ', ' + obs.length + ' observations). ' + optionStatus;
       console.log('✓ Historical spot/IV series loaded:', obs.length, 'observations');
     } catch (e) {
       window.historyLoadFailed = true;
@@ -163,24 +171,30 @@
 
       <!-- Simulation Parameter Controls -->
       <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:12px 14px;">
+        <div style="font-size:11px; color:#6a7686; margin-bottom:8px;">Uses the selected strategy and loaded historical data. Leave dates empty to use the default backtest range.</div>
         <div class="scenario-fields">
-          <label class="field tight">
-            <span>Regime</span>
-            <select id="btRegimePreset" onchange="applyMarketRegimePreset(this.value)">
-              <option value="custom" selected>Custom</option>
-              <option value="normal">Normal (VIX 13.5)</option>
-              <option value="bullrun">Low IV (12%)</option>
-              <option value="election">High IV (24.5%)</option>
-              <option value="ivcrush">Lower IV (11.5%)</option>
-            </select>
-          </label>
-          <label class="field tight"><span>Start Date</span><input type="date" id="btStartDate"></label>
-          <label class="field tight"><span>Expiry Date</span><input type="date" id="btEndDate"></label>
-          <label class="field tight"><span>Start Spot (₹)</span><input type="number" id="btSpot" value="24000" step="50"></label>
-          <label class="field tight"><span>IV %</span><input type="number" id="btVol" value="14.5" step="0.5"></label>
-          <label class="field tight"><span>Slippage (pts)</span><input type="number" id="btSlippage" value="0.5" min="0" step="0.1"></label>
-          <label class="field tight"><span>Units per lot</span><input type="number" id="btLotSize" value="65" min="1" step="1"></label>
+          <label class="field tight"><span>Start Date (optional)</span><input type="date" id="btStartDate"></label>
+          <label class="field tight"><span>Expiry Date (optional)</span><input type="date" id="btEndDate"></label>
         </div>
+        <details style="margin-bottom:10px;">
+          <summary style="cursor:pointer; font-size:11px; font-weight:700;">Advanced settings</summary>
+          <div class="scenario-fields" style="margin-top:10px;">
+            <label class="field tight">
+              <span>Market Regime</span>
+              <select id="btRegimePreset" onchange="applyMarketRegimePreset(this.value)">
+                <option value="custom" selected>Custom</option>
+                <option value="normal">Normal (VIX 13.5)</option>
+                <option value="bullrun">Low IV (12%)</option>
+                <option value="election">High IV (24.5%)</option>
+                <option value="ivcrush">Lower IV (11.5%)</option>
+              </select>
+            </label>
+            <label class="field tight"><span>Start Spot (₹)</span><input type="number" id="btSpot" value="24000" step="50"></label>
+            <label class="field tight"><span>IV %</span><input type="number" id="btVol" value="14.5" step="0.5"></label>
+            <label class="field tight"><span>Slippage (pts)</span><input type="number" id="btSlippage" value="0.5" min="0" step="0.1"></label>
+            <label class="field tight"><span>Units per lot</span><input type="number" id="btLotSize" value="65" min="1" step="1"></label>
+          </div>
+        </details>
         <div style="display:flex; gap:8px;">
           <button class="btn primary" id="runDayWiseBtBtn" type="button" onclick="runDayWiseSimulation()" style="flex:1; font-weight:700;">▶ Run Full Simulation</button>
           <button class="btn" id="runDayWiseMcBtn" type="button" onclick="runDayWiseMonteCarlo(20)">🎲 MC 20x</button>
@@ -666,6 +680,7 @@
       legs: state.legs, start: startStr, end: endStr,
       startSpot: spot, vol: vol,
       series: observations,
+      quotes: window.historicalCsv?.optionQuotes,
       repriceEntry: true,
       lotSize: ui('btLotSize').valueAsNumber, slippage: ui('btSlippage').valueAsNumber, sample: randGaussian, fullCosts: true
     };
@@ -696,10 +711,11 @@
     catch (error) { clearDayWiseSimulation(); status(error.message); return; }
     {
       const src = {}; result.rows.forEach(r => { src[r.spotSource] = (src[r.spotSource] || 0) + 1; });
+      const optionMarks = result.rows.reduce((total, row) => total + row.legsData.length, 0);
       const note = src.interpolated || src['carried-forward'] || src.backfilled
         ? ` Path: ${src.observed || 0} observed, ${src.interpolated || 0} interpolated, ${(src['carried-forward'] || 0) + (src.backfilled || 0)} carried (data has no daily closes for those days).`
         : (src.simulated ? ' Path: synthetic random walk.' : ' Path: observed history.');
-      status('Net P&L includes brokerage, slippage, STT, exchange, SEBI, stamp duty and GST on entry and exit.' + note);
+      status(`${result.historicalMarks}/${optionMarks} option marks use actual NSE closes; unmatched marks use model prices. Net P&L includes brokerage, slippage, STT, exchange, SEBI, stamp duty and GST on entry and exit.${note}`);
     }
     const { rows, maxDrawdown } = result;
     currentSimulationRows = rows;

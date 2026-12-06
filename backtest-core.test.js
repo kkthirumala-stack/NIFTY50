@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { defaultRange, isoDay, parseCsv, historicalTrade, historicalTrades, rollingTrades, spotOnOrBefore, scenario, monteCarlo, quotesFromSnapshots } = require('./backtest-core.js');
+const { defaultRange, isoDay, parseCsv, mergeHistoricalData, historicalTrade, historicalTrades, rollingTrades, spotOnOrBefore, scenario, monteCarlo, quotesFromSnapshots } = require('./backtest-core.js');
 
 const within = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
 
@@ -33,6 +33,17 @@ test('imports option-close quotes when a historical CSV identifies date, expiry,
   ].join('\n'));
   assert.equal(parsed.optionQuotes['2027-01-08|2027-01-11|CE|100'], 7.25);
   assert.equal(parsed.optionQuotes['2027-01-08|2027-01-11|PE|120'], 5);
+});
+
+test('merges contract closes without replacing observed spot or IV data', () => {
+  const spot = parseCsv('Date,Spot,IV\n2027-01-05,100,18');
+  const options = parseCsv('Date,Expiry,Spot,Strike,Option Type,Close,Source\n2027-01-05,2027-01-12,100,100,PE,8,observed');
+  const merged = mergeHistoricalData(spot, options);
+  assert.equal(merged.observations.length, 1);
+  assert.equal(merged.observations[0].spot, 100);
+  assert.equal(merged.observations[0].iv, 0.18);
+  assert.equal(merged.optionQuotes['2027-01-05|2027-01-12|PE|100'], 8);
+  assert.deepEqual(merged.expiries, ['2027-01-12']);
 });
 
 test('historical lookups reject future, stale, same-snapshot, and missing expiry data', () => {
@@ -164,6 +175,59 @@ test('scenario uses exact historical option closes when supplied and labels thei
   within(expiry.cumNetPnl, 25);
 });
 
+test('weekend entry uses the previous observed close for historical option entry quotes', () => {
+  const series = [
+    { iso: '2027-01-08', spot: 110, iv: 0.2, hasIv: true },
+    { iso: '2027-01-11', spot: 112, iv: 0.2, hasIv: true },
+    { iso: '2027-01-12', spot: 115, iv: 0.2, hasIv: true }
+  ];
+  const quotes = { '2027-01-08|2027-01-12|CE|100': 12.5 };
+  const result = scenario({
+    ...config,
+    legs: [{ action: 'BUY', type: 'CE', strike: 100, qty: 1 }],
+    start: '2027-01-09',
+    end: '2027-01-12',
+    series,
+    quotes,
+    repriceEntry: true
+  });
+  assert.equal(result.terms[0].entryPrice, 12.5);
+  assert.equal(result.terms[0].entryPriceSource, 'historical');
+});
+
+test('weekend-entry exit rules are checked on the first observed daily mark', () => {
+  const series = [
+    { iso: '2027-01-08', spot: 110, iv: 0.2, hasIv: true },
+    { iso: '2027-01-11', spot: 80, iv: 0.2, hasIv: true },
+    { iso: '2027-01-12', spot: 85, iv: 0.2, hasIv: true }
+  ];
+  const weekendConfig = {
+    ...config,
+    legs: [{ action: 'BUY', type: 'CE', strike: 100, qty: 1 }],
+    start: '2027-01-09',
+    end: '2027-01-12',
+    series,
+    repriceEntry: true
+  };
+  const quotes = {
+    '2027-01-08|2027-01-12|CE|100': 12.5,
+    '2027-01-11|2027-01-12|CE|100': 0
+  };
+  const stopped = scenario({ ...weekendConfig, quotes, stopLossPct: 50 });
+  assert.equal(stopped.rows.length, 1);
+  assert.equal(stopped.rows[0].iso, '2027-01-11');
+  assert.equal(stopped.rows[0].closeReason, 'SL');
+
+  const targeted = scenario({
+    ...weekendConfig,
+    quotes: { ...quotes, '2027-01-11|2027-01-12|CE|100': 30 },
+    profitTargetPct: 50
+  });
+  assert.equal(targeted.rows.length, 1);
+  assert.equal(targeted.rows[0].iso, '2027-01-11');
+  assert.equal(targeted.rows[0].closeReason, 'PT');
+});
+
 test('quotesFromSnapshots builds the optionQuoteAt key map from chain snapshots', () => {
   const snap = {
     date: '2026-11-27', expiry: '2026-12-01',
@@ -253,6 +317,23 @@ test('rollingTrades backtests any template over all weekly expiries', () => {
   assert.ok(result.wins > 0 && result.wins < 92);
   assert.ok(Number.isFinite(result.totalNet) && Number.isFinite(result.maxDrawdown));
   assert.deepEqual(rollingTrades(hist, []), { trades: [], wins: 0, winRate: 0, totalNet: 0, avgNet: 0, best: 0, worst: 0, maxDrawdown: 0 });
+});
+
+test('weekly expiry backtests use matched historical option closes before model pricing', () => {
+  const hist = parseCsv([
+    'Date,Expiry,Spot,IV,Strike,Option Type,Close',
+    '2027-01-05,2027-01-12,100,18,100,PE,8',
+    '2027-01-12,2027-01-12,100,18,100,PE,0'
+  ].join('\n'));
+  const singleStrategy = historicalTrades(hist, { strategy: 'short_put', lotSize: 65, slippage: 0 });
+  assert.equal(singleStrategy.length, 1);
+  assert.equal(singleStrategy[0].quoteSource, 'real');
+  within(singleStrategy[0].grossPnl, 520);
+
+  const rolling = rollingTrades(hist, [['SELL', 'PE', 0, 1]], { lotSize: 65, slippage: 0 });
+  assert.equal(rolling.trades.length, 1);
+  assert.equal(rolling.trades[0].quoteSource, 'real');
+  within(rolling.trades[0].grossPnl, 520);
 });
 
 test('scenario labels backfilled and carried-forward marks honestly', () => {

@@ -8,42 +8,47 @@
   <title>NIFTY Portfolio Workbench</title>
   <style>
     :root {
-      color-scheme: dark;
-      --bg: #0e1117;
-      --panel: #151a23;
-      --raised: #1b222e;
-      --border: #2b3442;
-      --text: #e8edf5;
-      --muted: #8c98a9;
-      --blue: #638cff;
-      --green: #39c98a;
-      --red: #ff6b76;
-      --amber: #f4c46a;
+      color-scheme: light;
+      --bg: #eef1f4;
+      --panel: #ffffff;
+      --raised: #f7f9fb;
+      --border: #dbe2e8;
+      --text: #1d2733;
+      --muted: #6a7686;
+      --blue: #0f8271;
+      --green: #15824c;
+      --red: #cf3746;
+      --amber: #a8690b;
+      --orange: #e88700;
+      --purple: #7651a8;
     }
     * { box-sizing: border-box; }
     body { margin: 0; min-width: 320px; background: var(--bg); color: var(--text); font: 14px/1.45 Inter, "Segoe UI", Arial, sans-serif; }
     button, select, input { font: inherit; }
     button, select, input { color: var(--text); background: var(--raised); border: 1px solid var(--border); border-radius: 7px; }
     button { min-height: 34px; padding: 0 11px; cursor: pointer; }
-    button:hover { border-color: #53647b; background: #222b38; }
+    button:hover { border-color: #a9b8c6; background: #edf2f6; }
     button:disabled { cursor: not-allowed; opacity: .55; }
     button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
     input, select { min-height: 34px; padding: 0 9px; }
     a { color: inherit; }
     .app { max-width: 1600px; margin: 0 auto; padding: 18px 22px 30px; }
     .topbar, .brand, .top-actions, .nav, .market-summary, .panel-heading, .toolbar, .controls, .portfolio-actions { display: flex; align-items: center; }
-    .topbar { justify-content: space-between; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+    .topbar { justify-content: space-between; gap: 16px; margin: -18px -22px 14px; padding: 10px 22px; min-height: 58px; flex-wrap: wrap; background: var(--blue); color: #fff; }
     .brand { gap: 10px; }
-    .brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: #b6c7ff; background: #1e2d4b; font-weight: 800; }
+    .brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: #fff; background: #ffffff26; font-weight: 800; }
     .brand-title { font-size: 15px; font-weight: 750; }
     .brand-caption, .muted, .market-label, .hint, .footnote { color: var(--muted); }
-    .brand-caption { font-size: 11px; }
+    .brand-caption { color: #c9e6e1; font-size: 11px; }
     .nav { gap: 6px; }
-    .nav a { padding: 8px 11px; border-radius: 7px; color: var(--muted); text-decoration: none; }
-    .nav a[aria-current="page"] { color: #c6d3ff; background: #1e2d4b; }
+    .nav a { padding: 8px 11px; border-radius: 7px; color: #d7efeb; text-decoration: none; }
+    .nav a:hover { background: #ffffff1f; color: #fff; }
+    .nav a[aria-current="page"] { color: #fff; background: #ffffff29; }
     .top-actions { gap: 7px; flex-wrap: wrap; }
-    .primary { color: white; border-color: var(--blue); background: #456fe0; font-weight: 700; }
-    .primary:hover { background: #547ef0; }
+    .top-actions button { color: #fff; border-color: #ffffff42; background: #ffffff17; }
+    .top-actions button:hover { border-color: #ffffff75; background: #ffffff2b; }
+    .primary { color: white; border-color: var(--blue); background: var(--blue); font-weight: 700; }
+    .primary:hover { background: #0b6b5d; }
     .panel { min-width: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); overflow: hidden; }
     .market-panel { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 13px 15px; }
     .control { display: grid; gap: 5px; }
@@ -65,8 +70,8 @@
     .toolbar .hint { margin-left: auto; font-size: 10px; }
     .scroll { overflow-x: auto; padding: 0 8px 8px; }
     table { width: 100%; min-width: 730px; border-collapse: collapse; }
-    th { padding: 9px 7px; color: var(--muted); background: #121720; font-size: 9px; text-align: left; text-transform: uppercase; letter-spacing: .06em; }
-    td { padding: 6px 5px; border-top: 1px solid #252d39; vertical-align: middle; }
+    th { padding: 9px 7px; color: var(--muted); background: var(--raised); font-size: 9px; text-align: left; text-transform: uppercase; letter-spacing: .06em; }
+    td { padding: 6px 5px; border-top: 1px solid var(--border); vertical-align: middle; }
     td input, td select { width: 100%; min-width: 62px; min-height: 30px; padding: 0 5px; font-size: 11px; }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
     .position-table { table-layout: fixed; }
@@ -80,14 +85,17 @@
     .position-table th:nth-child(8) { width: 5%; }
     .remove { min-height: 27px; width: 28px; padding: 0; color: var(--muted); }
     .empty { padding: 28px 12px; color: var(--muted); text-align: center; }
-    .toolbar .danger { color: #ffb1b8; }
+    .toolbar .danger { color: var(--red); }
     .portfolio-tabs { display: flex; gap: 6px; padding: 10px 12px 0; }
-    .portfolio-tabs .tab-btn { min-height: 30px; padding: 5px 14px; font-size: 12px; font-weight: 700; border-radius: 6px; }
-    .portfolio-tabs .tab-btn.active { background: #0f8271; border-color: #0f8271; color: #fff; }
+    .portfolio-tabs .tab-btn { min-height: 34px; padding: 5px 14px; color: var(--muted); background: var(--panel); font-size: 12px; font-weight: 700; border-radius: 6px; }
+    .portfolio-tabs .tab-btn.active { color: #fff; }
+    .portfolio-tabs [data-tab="REAL"].active { background: var(--orange); border-color: var(--orange); }
+    .portfolio-tabs [data-tab="PAPER"].active { background: var(--red); border-color: var(--red); }
+    .portfolio-tabs [data-tab="CUSTOM"].active { background: var(--purple); border-color: var(--purple); }
     .portfolio-summary-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); }
-    .close-pos { min-height: 27px; padding: 0 7px; color: #7dd3c8; font-size: 11px; font-weight: 700; }
+    .close-pos { min-height: 27px; padding: 0 7px; color: var(--blue); font-size: 11px; font-weight: 700; }
     .summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px; }
-    .metric { min-width: 0; padding: 10px; border: 1px solid #252d39; border-radius: 8px; background: #111720; }
+    .metric { min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--raised); }
     .metric-label { color: var(--muted); font-size: 9px; letter-spacing: .05em; text-transform: uppercase; }
     .metric-value { margin-top: 4px; font-size: 14px; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
     .positive { color: var(--green); }
@@ -105,12 +113,17 @@
     .portfolio-actions { gap: 7px; flex-wrap: wrap; padding: 0 12px 12px; }
     .portfolio-actions select, .portfolio-actions input { min-width: 0; flex: 1 1 140px; }
     .saved-status { min-height: 15px; padding: 0 12px 10px; font-size: 10px; color: var(--muted); }
+    .portfolio-empty { padding: 28px 16px 32px; text-align: center; }
+    .portfolio-empty h2 { margin: 0; font-size: 20px; font-weight: 700; }
+    .portfolio-empty p { margin: 20px 0 14px; color: var(--muted); }
+    .portfolio-empty .primary { display: inline-flex; min-height: 40px; align-items: center; padding: 0 20px; border-radius: 4px; color: #fff; text-decoration: none; }
     .footnote { margin: 12px 2px 0; font-size: 10px; }
-    .toast { position: fixed; right: 18px; bottom: 18px; z-index: 4; max-width: min(420px, calc(100vw - 36px)); padding: 11px 14px; border: 1px solid var(--border); border-radius: 8px; background: #202a38; box-shadow: 0 10px 30px #0006; }
+    .toast { position: fixed; right: 18px; bottom: 18px; z-index: 4; max-width: min(420px, calc(100vw - 36px)); padding: 11px 14px; border: 1px solid var(--border); border-radius: 8px; background: #ffffff; color: var(--text); box-shadow: 0 10px 30px #0002; }
     .toast[hidden] { display: none; }
     @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } .right { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
     @media (max-width: 650px) {
       .app { padding: 12px 10px 22px; }
+      .topbar { margin: -12px -10px 14px; padding: 10px; }
       .topbar { align-items: flex-start; }
       .market-summary { order: 4; flex-basis: 100%; justify-content: space-between; margin-left: 0; }
       .market-panel .control { flex: 1 1 130px; }
@@ -165,9 +178,9 @@
             <small id="positionCount">0 legs</small>
           </div>
           <div class="portfolio-tabs" role="tablist" aria-label="Portfolio type">
-            <button type="button" class="tab-btn" data-tab="REAL" role="tab">Real</button>
-            <button type="button" class="tab-btn" data-tab="PAPER" role="tab">Paper</button>
-            <button type="button" class="tab-btn" data-tab="CUSTOM" role="tab">Custom</button>
+            <button type="button" class="tab-btn" data-tab="REAL" role="tab">Real Portfolio</button>
+            <button type="button" class="tab-btn" data-tab="PAPER" role="tab">Paper Portfolio</button>
+            <button type="button" class="tab-btn" data-tab="CUSTOM" role="tab">Custom Portfolio</button>
           </div>
           <div class="portfolio-summary-strip" id="portfolioSummaryStrip" aria-label="Portfolio profit and loss summary"></div>
           <div class="toolbar">
@@ -191,7 +204,12 @@
             <button id="clearBtn" class="danger" type="button">Clear all</button>
             <span class="hint">Each row is one option leg. All legs use the shared expiry.</span>
           </div>
-          <div class="scroll">
+          <div class="portfolio-empty" id="portfolioEmpty" role="status" hidden>
+            <h2 id="portfolioEmptyTitle">No open positions</h2>
+            <p>Add a strategy above, or start with the Strategy Builder.</p>
+            <a class="primary" href="Nifty_Strategy_Builder.html">Strategy Builder</a>
+          </div>
+          <div class="scroll" id="positionsScroll">
             <table class="position-table">
               <thead><tr>
                 <th>Side</th><th>Lots</th><th>Type</th><th class="num">Strike</th><th class="num">Entry price</th><th class="num">NSE LTP</th><th class="num">Live P&amp;L</th><th></th>
@@ -217,7 +235,10 @@
           </div>
         </section>
 
-        <section class="panel" aria-label="Combined expiry payoff">
+      </div>
+
+      <aside class="right">
+        <section class="panel" id="payoffPanel" aria-label="Combined expiry payoff">
           <div class="panel-heading"><h2>Combined expiry payoff</h2><small id="payoffExpiry">Shared expiry</small></div>
           <div class="chart-wrap"><canvas id="payoffChart" aria-label="Combined portfolio profit or loss at expiry against NIFTY level"></canvas></div>
           <div class="scenario">
@@ -229,10 +250,8 @@
             </div>
           </div>
         </section>
-      </div>
 
-      <aside class="right">
-        <section class="panel" aria-label="Portfolio risk summary">
+        <section class="panel" id="riskPanel" aria-label="Portfolio risk summary">
           <div class="panel-heading"><h2>Portfolio risk summary</h2><small>Expiry intrinsic value</small></div>
           <div class="summary-grid" id="summaryMetrics"></div>
           <p class="footnote" style="padding:0 12px 12px;margin:0">Calculated from entered premiums and the selected lot size. Unlimited tail risk is shown explicitly. Fees, slippage, early exercise, and margin are excluded.</p>
@@ -415,11 +434,15 @@
         const visible = visiblePositions();
         $('#positionCount').textContent = `${visible.length} ${visible.length === 1 ? 'leg' : 'legs'} · ${state.activeTab}`;
         if (!visible.length) {
-          body.innerHTML = state.positions.length
-            ? '<tr><td class="empty" colspan="8">No positions in this tab. Switch tabs or add a position here.</td></tr>'
-            : '<tr><td class="empty" colspan="8">No positions yet. Add a call, put, or strategy template.</td></tr>';
+          body.innerHTML = '';
+          const portfolioName = state.activeTab.toLowerCase();
+          $('#portfolioEmptyTitle').textContent = `You have no trades in your ${portfolioName} portfolio`;
+          $('#portfolioEmpty').hidden = false;
+          $('#positionsScroll').hidden = true;
           return;
         }
+        $('#portfolioEmpty').hidden = true;
+        $('#positionsScroll').hidden = false;
         body.innerHTML = visible.map(({ position, index }) => {
           const ltp = quoteFor(position);
           const livePnl = ltp !== null && validEntry(position) && lotSize()
@@ -590,7 +613,7 @@
           ctx.fillStyle = '#8c98a9';
           ctx.font = '12px Segoe UI, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('Add positions and enter premium values to plot expiry payoff', width / 2, height / 2);
+          ctx.fillText('Add priced positions to plot expiry payoff', width / 2, height / 2);
           return;
         }
         const anchor = spot() || anchorStrike();
@@ -642,6 +665,9 @@
       }
 
       function renderAll() {
+        const hasPositions = visibleList().length > 0;
+        $('#payoffPanel').hidden = !hasPositions;
+        $('#riskPanel').hidden = !hasPositions;
         renderRows();
         renderSummary();
         renderSummaryStrip();

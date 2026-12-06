@@ -124,6 +124,20 @@
     return result;
   }
 
+  function mergeHistoricalData(primary, additional) {
+    if (!primary || !additional) return primary || additional;
+    const observations = new Map();
+    for (const observation of [...(additional.observations || []), ...(primary.observations || [])]) {
+      const previous = observations.get(observation.iso);
+      if (!previous || (observation.hasIv && !previous.hasIv)) observations.set(observation.iso, observation);
+    }
+    return {
+      observations: [...observations.values()].sort((a, b) => a.iso.localeCompare(b.iso)),
+      expiries: [...new Set([...(primary.expiries || []), ...(additional.expiries || [])])].sort(),
+      optionQuotes: { ...(additional.optionQuotes || {}), ...(primary.optionQuotes || {}) }
+    };
+  }
+
   function spotOnOrBefore(series, target, maxAgeDays = 4) {
     let low = 0, high = series.length;
     while (low < high) {
@@ -236,8 +250,9 @@
     if (days > 366) throw new Error('Choose a scenario of no more than 366 calendar days.');
 
     // If historical series is provided, automatically pull startSpot and vol from series on start date
+    let entryObs = null;
     if (series && Array.isArray(series) && series.length) {
-      const entryObs = spotOnOrBefore(series, start);
+      entryObs = spotOnOrBefore(series, start);
       if (entryObs) {
         startSpot = entryObs.spot;
         if (entryObs.hasIv && entryObs.iv > 0) vol = entryObs.iv;
@@ -265,7 +280,8 @@
     // priced at 45/365 with Friday's spot/IV, not at 46/365. For a weekday
     // start this is identical (dates[0] === start). The first mark is the
     // next trading day, so day-0 shows the weekend move honestly.
-    const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(start)) / DAY / 365, vol, rate, repriceEntry, quotes, dates[0], end);
+    const entryIso = entryObs ? entryObs.iso : dates[0];
+    const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(start)) / DAY / 365, vol, rate, repriceEntry, quotes, entryIso, end);
     const slipCost = (legList) => legList.reduce((n, leg) => n + slippage * lotSize * leg.qty, 0);
     // fullCosts: brokerage + STT + exchange + SEBI + stamp + GST via the shared FEES table, on entry AND on exit.
     const entryCost = fullCosts
@@ -347,8 +363,8 @@
       peak = Math.max(peak, cumNetPnl);
       maxDrawdown = Math.max(maxDrawdown, peak - cumNetPnl);
       let closeReason = null;
-      if (i > 0 && stopThreshold > 0 && cumGrossPnl <= -stopThreshold) closeReason = 'SL';
-      else if (i > 0 && profitThreshold > 0 && cumGrossPnl >= profitThreshold) closeReason = 'PT';
+      if (stopThreshold > 0 && cumGrossPnl <= -stopThreshold) closeReason = 'SL';
+      else if (profitThreshold > 0 && cumGrossPnl >= profitThreshold) closeReason = 'PT';
       if (closeReason) {
         row.closedEarly = true;
         row.closeReason = closeReason;
@@ -389,7 +405,8 @@
   /**
    * Run a fixed strategy (short_straddle | iron_condor | bull_call_spread | short_put)
    * over every weekly expiry in the parsed CSV.
-   * Returns [{date, netPnl, grossPnl, entryCost}] sorted by date.
+   * Returns [{date, netPnl, grossPnl, entryCost, quoteSource}] sorted by date.
+   * Matching observed entry closes are used; missing contracts are model-priced.
    */
   function historicalTrades(hist, { strategy='short_straddle', lotSize=65, brokerage=20, slippage=0.5, step=50 }={}) {
     const { observations, expiries } = hist;
@@ -410,7 +427,15 @@
       // 0.5*(1+erf(x)) instead of 0.5*(1+erf(x/sqrt(2))), which overstated
       // ATM 7-DTE option prices by ~40% (e.g. CE 257 vs the correct 183)
       // and inflated every historicalTrades total by the same factor.
-      const priceAt = (type, K) => price(type, sp, K, T, iv, r);
+      let historicalEntryQuotes = 0;
+      const priceAt = (type, K) => {
+        const quote = optionQuoteAt(hist.optionQuotes, entryObs.iso, exp, type, K);
+        if (quote !== null) {
+          historicalEntryQuotes += 1;
+          return quote;
+        }
+        return price(type, sp, K, T, iv, r);
+      };
       let legs, credit, payoff;
       if (strategy==='short_straddle') {
         credit=(priceAt('CE',atm)+priceAt('PE',atm))*lotSize;
@@ -437,7 +462,10 @@
       // so net = payoff + credit. Using credit - payoff for a debit spread
       // made it lose on every trade (0/96 wins) regardless of the market.
       const grossPnl = strategy==='bull_call_spread' ? payoff + credit : credit - payoff;
-      results.push({ date:entryIso, expiry:exp, grossPnl, entryCost:costs, netPnl:grossPnl-costs });
+      results.push({
+        date:entryObs.iso, expiry:exp, grossPnl, entryCost:costs, netPnl:grossPnl-costs,
+        quoteSource: historicalEntryQuotes === 0 ? 'model' : historicalEntryQuotes === legs ? 'real' : 'mixed'
+      });
     }
     return results.sort((a,b)=>a.date.localeCompare(b.date));
   }
@@ -448,8 +476,8 @@
    * legs: [[action, type, offsetFromAtm, qty], ...] (offsets in points).
    * Returns per-trade {date, expiry, grossPnl, entryCost, netPnl} plus
    * summary {trades, wins, winRate, totalNet, avgNet, best, worst, maxDrawdown}.
-   * Entry prices are Black-Scholes model prices at entry IV; settlement is
-   * intrinsic value at expiry spot. Same cost model as historicalTrades.
+   * Entry prices use matching observed closes when available, otherwise
+   * Black-Scholes at entry IV; settlement is intrinsic at expiry spot.
    */
   function rollingTrades(hist, templateLegs, { lotSize=65, brokerage=20, slippage=0.5, step=50 }={}) {
     const { observations, expiries } = hist;
@@ -468,8 +496,11 @@
         return { action, type, strike: atm + Number(off||0), qty: Number(qty)||1 };
       });
       let credit = 0, payoff = 0;
+      let historicalEntryQuotes = 0;
       legs.forEach(l => {
-        const entry = price(l.type, sp, l.strike, T, iv, r);
+        const quote = optionQuoteAt(hist.optionQuotes, entryObs.iso, exp, l.type, l.strike);
+        const entry = quote === null ? price(l.type, sp, l.strike, T, iv, r) : quote;
+        if (quote !== null) historicalEntryQuotes += 1;
         const settle = l.type==='CE' ? Math.max(0, ss - l.strike) : Math.max(0, l.strike - ss);
         credit += (l.action==='SELL' ? entry : -entry) * l.qty * lotSize;
         payoff += (l.action==='SELL' ? -settle : settle) * l.qty * lotSize;
@@ -478,7 +509,10 @@
       // net settlement value received. Net = credit + payoff for all.
       const grossPnl = credit + payoff;
       const costs = legs.length * (brokerage + slippage * lotSize);
-      trades.push({ date:entryIso, expiry:exp, grossPnl, entryCost:costs, netPnl:grossPnl-costs });
+      trades.push({
+        date:entryObs.iso, expiry:exp, grossPnl, entryCost:costs, netPnl:grossPnl-costs,
+        quoteSource: historicalEntryQuotes === 0 ? 'model' : historicalEntryQuotes === legs.length ? 'real' : 'mixed'
+      });
     }
     trades.sort((a,b)=>a.date.localeCompare(b.date));
     const totalNet = trades.reduce((a,x)=>a+x.netPnl,0);
@@ -526,5 +560,5 @@
     return out;
   }
 
-  return { isoDay, historicalTrades, rollingTrades, parseCsv, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt, quotesFromSnapshots, reanchorLegs, generateWeeklyExpiries };
+  return { isoDay, historicalTrades, rollingTrades, parseCsv, mergeHistoricalData, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt, quotesFromSnapshots, reanchorLegs, generateWeeklyExpiries };
 });

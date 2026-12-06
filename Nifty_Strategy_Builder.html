@@ -1110,7 +1110,7 @@
      </div>
 <!-- Executive Summary Dashboard (PRD) -->
       <section class="board exec-hero" aria-label="Executive Summary Dashboard" style="margin-bottom:12px; border:1px solid var(--border-strong); box-shadow:0 8px 24px #0f827122; background:linear-gradient(135deg,#eef8f6 0%,#ffffff 100%);">
-        <details class="board extra" open style="background:transparent; border:none; box-shadow:none;">
+        <details class="board extra" style="background:transparent; border:none; box-shadow:none;">
           <summary><span> Executive Summary Dashboard</span></summary>
           <div class="doc-body" style="padding:16px;">
             <div id="execSummaryGrid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px;">
@@ -1203,12 +1203,12 @@
     </div>
 
     <!-- Feature Quick-Launch Grid -->
-    <section class="board" aria-label="Quick launch features">
-      <div class="section-head">
+    <details class="board quick-launch" aria-label="Quick launch features">
+      <summary class="section-head">
         <h3>Quick Launch</h3>
         <div class="section-actions">
         </div>
-      </div>
+      </summary>
       <div class="feature-grid">
         <a href="#payoff" class="feature-card primary" onclick="event.preventDefault(); switchTab('viewPayoff');" title="View strategy payoff graph and Greeks">
           <span class="f-title">Payoff Chart</span>
@@ -1232,7 +1232,7 @@
         </a>
         <a href="#simulator" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('section-simulator');" title="Options simulator">
           <span class="f-title">Simulator</span>
-          <span class="f-sub">45-day trade replay, day-by-day P&L</span>
+          <span class="f-sub">Historical entry, expiry, and daily P&amp;L replay</span>
         </a>
         <a href="#algo" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-algo');" title="Trade finder algorithm">
           <span class="f-title">Trade Finder</span>
@@ -1243,7 +1243,7 @@
           <span class="f-sub">Kelly, Vol targeting, Risk of Ruin</span>
         </a>
       </div>
-    </section>
+    </details>
 
     <div class="workspace">
       <aside class="board rail" aria-label="Strategy templates">
@@ -1688,16 +1688,6 @@
                 <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
                   <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:8px;">
                     <label class="field tight">
-                      <span>Regime</span>
-                      <select id="btRegimePreset" onchange="applyMarketRegimePreset(this.value)" style="padding:4px 6px; font-size:11px;">
-                        <option value="custom" selected>Custom</option>
-                        <option value="normal">Normal (13.5 IV)</option>
-                        <option value="bullrun">Low IV (12%)</option>
-                        <option value="election">High IV (24.5%)</option>
-                        <option value="ivcrush">Lower IV (11.5%)</option>
-                      </select>
-                    </label>
-                    <label class="field tight">
                       <span>Start Date</span>
                       <input type="date" id="scenarioStartDate" onchange="onScenarioStartDateChange()" style="padding:4px 6px; font-size:11px;">
                     </label>
@@ -1707,40 +1697,57 @@
                         <option value="">Select Expiry...</option>
                       </select>
                     </label>
-                    <label class="field tight">
-                      <span>Start Spot (₹)</span>
-                      <input type="number" id="btSpot" step="50" style="padding:4px 6px; font-size:11px;" value="24000">
-                    </label>
-                    <label class="field tight">
-                      <span>IV %</span>
-                      <input type="number" id="btVol" step="0.5" style="padding:4px 6px; font-size:11px;" value="14.5">
-                    </label>
-                    <label class="field tight">
-                      <span>Slippage (pts)</span>
-                      <input type="number" id="scenarioSlippage" min="0" step="0.1" style="padding:4px 6px; font-size:11px;" value="0.5">
-                    </label>
-                    <label class="field tight">
-                      <span>Stop Loss %</span>
-                      <input type="number" id="scenarioStopLossPct" min="0" max="100" step="0.5" style="padding:4px 6px; font-size:11px;" value="0" title="0 = off. Exits early when the gross loss reaches this % of the entry premium.">
-                    </label>
-                    <label class="field tight">
-                      <span>Profit Target %</span>
-                      <input type="number" id="scenarioProfitTargetPct" min="0" max="200" step="0.5" style="padding:4px 6px; font-size:11px;" value="0" title="0 = off. Exits early when the gross profit reaches this % of the entry premium.">
-                    </label>
                   </div>
-                  <label style="display:flex; align-items:center; gap:6px; margin:2px 0 8px; font-size:11.5px; font-weight:600; color:#1d2733;">
-                    <input type="checkbox" id="btAnchorStrikes" checked onchange="onAnchorToggle()">
-                    Anchor strikes to start-date spot
-                    <span style="font-weight:400; color:#6a7686;">keeps each leg's offset from the builder anchor; off = use the builder's strikes as-is</span>
-                  </label>
+                  <details style="margin-bottom:8px;">
+                    <summary style="cursor:pointer; font-size:11px; font-weight:700;">Advanced settings</summary>
+                    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin:10px 0 8px;">
+                      <label class="field tight">
+                        <span>Market Regime</span>
+                        <select id="btRegimePreset" onchange="applyMarketRegimePreset(this.value)" style="padding:4px 6px; font-size:11px;">
+                          <option value="custom" selected>Custom</option>
+                          <option value="normal">Normal (13.5 IV)</option>
+                          <option value="bullrun">Low IV (12%)</option>
+                          <option value="election">High IV (24.5%)</option>
+                          <option value="ivcrush">Lower IV (11.5%)</option>
+                        </select>
+                      </label>
+                      <label class="field tight">
+                        <span>Start Spot (₹)</span>
+                        <input type="number" id="btSpot" step="50" style="padding:4px 6px; font-size:11px;" value="24000">
+                      </label>
+                      <label class="field tight">
+                        <span>IV %</span>
+                        <input type="number" id="btVol" step="0.5" style="padding:4px 6px; font-size:11px;" value="14.5">
+                      </label>
+                      <label class="field tight">
+                        <span>Slippage (pts)</span>
+                        <input type="number" id="scenarioSlippage" min="0" step="0.1" style="padding:4px 6px; font-size:11px;" value="0.5">
+                      </label>
+                      <label class="field tight">
+                        <span>Stop Loss %</span>
+                        <input type="number" id="scenarioStopLossPct" min="0" max="100" step="0.5" style="padding:4px 6px; font-size:11px;" value="0" title="0 = off. Exits early when the gross loss reaches this % of the entry premium.">
+                      </label>
+                      <label class="field tight">
+                        <span>Profit Target %</span>
+                        <input type="number" id="scenarioProfitTargetPct" min="0" max="200" step="0.5" style="padding:4px 6px; font-size:11px;" value="0" title="0 = off. Exits early when the gross profit reaches this % of the entry premium.">
+                      </label>
+                    </div>
+                    <label style="display:flex; align-items:center; gap:6px; margin:2px 0 8px; font-size:11.5px; font-weight:600; color:#1d2733;">
+                      <input type="checkbox" id="btAnchorStrikes" checked onchange="onAnchorToggle()">
+                      Anchor strikes to start-date spot
+                      <span style="font-weight:400; color:#6a7686;">keeps each leg's offset from the builder anchor; off = use the builder's strikes as-is</span>
+                    </label>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+                      <button class="btn" id="runDayWiseMcBtn" type="button" onclick="runDayWiseMonteCarlo(20)" title="Monte Carlo 20x Paths" style="padding:5px 10px;">🎲 MC 20x</button>
+                      <button class="btn" id="saveTradeToPortfolioBtn" type="button" onclick="saveTradeToPortfolio()" title="Send the current legs to the Portfolio page as an open Paper trade" style="padding:5px 10px;">💼 Save open trade to Portfolio</button>
+                      <button class="btn" id="saveSimulationToPortfolioBtn" type="button" onclick="saveSimulationToPortfolio()" title="Save the finished simulation as a closed trade in the Portfolio archive" style="padding:5px 10px;">🏁 Save simulated result as closed trade</button>
+                    </div>
+                  </details>
                   <div style="display:flex; gap:6px;">
                     <button class="btn primary" id="runDayWiseBtBtn" type="button" onclick="runDayWiseSimulation()" style="font-weight:700; flex:1; padding:5px 10px;">▶ Run Simulation</button>
-                    <button class="btn" id="runDayWiseMcBtn" type="button" onclick="runDayWiseMonteCarlo(20)" title="Monte Carlo 20x Paths" style="padding:5px 10px;">🎲 MC 20x</button>
-                    <button class="btn" id="saveTradeToPortfolioBtn" type="button" onclick="saveTradeToPortfolio()" title="Send the current legs to the Portfolio page as an open Paper trade" style="padding:5px 10px;">💼 Save open trade to Portfolio</button>
-                    <button class="btn" id="saveSimulationToPortfolioBtn" type="button" onclick="saveSimulationToPortfolio()" title="Save the finished simulation as a closed trade in the Portfolio archive" style="padding:5px 10px;">🏁 Save simulated result as closed trade</button>
                     <button class="btn ghost" type="button" onclick="clearDayWiseSimulation()" style="padding:5px 8px;">🗑</button>
                   </div>
-                  <p id="scenarioStatus" role="status" style="margin:6px 0 0; color:var(--muted)">Synthetic scenario. Daily marks; no exchange holiday calendar. Costs include brokerage, slippage, STT, exchange, SEBI, stamp duty and GST.</p>
+                  <p id="scenarioStatus" role="status" style="margin:6px 0 0; color:var(--muted)">Choose a start date and expiry, then run. Historical spot/IV and matching option closes are used when available; unmatched marks are model-priced. Costs include brokerage, slippage, STT, exchange, SEBI, stamp duty and GST.</p>
                 </div>
 
                 <!-- 4. Position Legs Valuation & Adjustments Table -->
@@ -2174,7 +2181,7 @@
 
               <div style="display:flex; gap:8px; flex-wrap:wrap; margin:4px 0 10px;">
                 <button class="btn accent" id="btRun2025Btn" type="button">▶ Backtest 2025</button>
-                <button class="btn accent" id="btRun2526Btn" type="button">▶ Backtest 2025–2026</button>
+                <button class="btn accent" id="btRun2526Btn" type="button">▶ Backtest Full History</button>
                 <button class="btn" id="runWalkForwardBtn" type="button">Walk-Forward Analysis</button>
                 <button class="btn" id="runParameterSweepBtn" type="button">Parameter Sweep</button>
                 <button class="btn accent" id="optimizeLowProfitBtn" type="button">Optimize Low Profit Strategies</button>
@@ -3504,39 +3511,46 @@
       </details>
 
       <details class="board extra" id="section-simulator" aria-label="Options Simulator">
-        <summary><span> Options Simulator (45-Day Trade)</span></summary>
+        <summary><span> Historical Options Simulator</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
-          <h3>45-Day Strategy Simulation</h3>
-          <p class="muted" style="font-size:11px;">Day-by-day replay now runs in the unified Day-by-Day Backtest engine. Select an expiry and run the simulation there for consistent pricing, Greeks, and P&amp;L.</p>
+          <h3>Replay a strategy on historical NIFTY data</h3>
+          <p class="muted" style="font-size:11px;">Select an entry date, expiry, and strategy. Spot and IV come from the historical daily series; matching NSE option closes are used when available, with model prices clearly identified for missing contracts. EOD data only; no intraday fills.</p>
           <div style="padding:18px; text-align:center; background:var(--panel); border:1px solid var(--border); border-radius:8px;">
-            <button class="btn primary" type="button" onclick="openDayWiseBacktest()" style="font-weight:700; padding:8px 16px;">Open Day-by-Day Backtest</button>
+            <button class="btn primary" type="button" onclick="openDayWiseBacktest()" style="font-weight:700; padding:8px 16px;">Open Interactive Day-by-Day Simulator</button>
           </div>
 
-          <!-- Backdated Payoff Simulator -->
+          <!-- Historical strategy replay -->
           <div style="margin-top:20px; padding-top:14px; border-top:1px dashed var(--border);">
-            <h4 style="margin:0 0 6px; font-size:13px;">Backdated Payoff Simulator</h4>
-            <p class="muted" style="font-size:11px; margin:0 0 10px;">Pick a past date to reconstruct that day's chain (Black-Scholes with a deterministic seed), load any strategy, and see the payoff graph plus a simulated P&amp;L path to expiry.</p>
+            <h4 style="margin:0 0 6px; font-size:13px;">Backdated historical replay</h4>
+            <p class="muted" style="font-size:11px; margin:0 0 10px;">Use observed daily spot/IV and exact historical NSE option closes where available. Missing contract prices are modelled; results are EOD estimates, not intraday fills.</p>
             <div class="rule-grid">
               <label class="field tight"><span>Entry Date</span><input type="date" id="bdDate"></label>
-              <label class="field tight"><span>Spot on Date</span><input type="number" id="bdSpot" min="1000" step="50" placeholder="auto (seeded)"></label>
-              <label class="field tight"><span>IV %</span><input type="number" id="bdIv" min="1" max="200" step="0.5" value="15"></label>
-              <label class="field tight"><span>DTE</span><input type="number" id="bdDte" min="1" max="120" step="1" value="30"></label>
+              <label class="field tight"><span>Expiry</span><select id="bdExpiry"></select></label>
               <label class="field tight"><span>Strategy</span><select id="bdStrategy" style="min-width:220px;"></select></label>
-              <label class="field tight"><span>Seed</span><input type="number" id="bdSeed" step="1" placeholder="auto from date"></label>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0;">
-              <button class="btn primary" id="bdRunBtn" type="button">Simulate Backdated Payoff</button>
+              <button class="btn primary" id="bdRunBtn" type="button">Simulate Historical Trade</button>
             </div>
+            <details style="margin-bottom:8px;">
+              <summary style="cursor:pointer; font-size:11px; font-weight:700;">Optional exit rules</summary>
+              <div class="rule-grid" style="margin-top:8px;">
+                <label class="field tight"><span>Profit target % (strategy default)</span><input type="number" id="bdProfitTarget" min="0" max="300" step="5" value="0"></label>
+                <label class="field tight"><span>Stop loss % (0 = off)</span><input type="number" id="bdStopLoss" min="0" max="300" step="5" value="0"></label>
+              </div>
+              <p class="muted" style="font-size:10px; margin:6px 0 0;">A strategy's validated PT is prefilled; edit it to override or set 0 to turn it off. Triggers use gross P&amp;L as a percentage of absolute net entry premium and are checked on each historical daily mark. Stop loss is off unless you set one.</p>
+            </details>
+            <p id="bdStatus" role="status" aria-live="polite" style="font-size:11px; color:var(--muted); margin:6px 0;"></p>
             <div id="bdMeta" style="font-size:11px; color:var(--muted); margin-bottom:8px;">--</div>
             <div style="position:relative; height:300px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
               <canvas id="bdPayoffChart"></canvas>
             </div>
             <div style="display:flex; gap:12px; flex-wrap:wrap; font-size:10px; color:var(--muted); margin:6px 0 12px;">
-              <span>Solid = Expiry P&amp;L</span><span>Dashed = T+0 mark-to-market</span><span>&#9679; breakeven</span><span>| spot</span>
+              <span>Solid = Expiry payoff</span><span>Dashed = model T+0 value</span><span>&#9679; breakeven</span><span>| entry spot</span>
             </div>
             <div style="position:relative; height:220px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
               <canvas id="bdEquityChart"></canvas>
             </div>
+            <div style="font-size:10px; color:var(--muted); margin-top:5px;">Observed historical P&amp;L replay (net of estimated costs); this is not a forecast. The payoff chart shows expiry payoff before fees and does not apply exit rules.</div>
             <div id="bdStats" style="display:flex; gap:14px; flex-wrap:wrap; font-size:11px; margin-top:8px;">--</div>
           </div>
         </div>
@@ -3743,6 +3757,7 @@
 
   <script src="payoff-math.js"></script>
   <script src="backtest-core.js"></script>
+  <script src="historical-data.js"></script>
   <script>
     (() => {
       'use strict';
@@ -8289,7 +8304,8 @@ function loadPaperTrades() {
 
       // Backtesting Engine
       let expiryRunId = 0;
-      function runBacktest() {
+      async function runBacktest() {
+        if (window.historyLoadPromise) await window.historyLoadPromise;
         const runId = ++expiryRunId;
         const period = $('#btPeriod').value;
         const uiEntryDte = Number($('#btEntryDte').value);
@@ -8476,6 +8492,7 @@ function loadPaperTrades() {
               // Entry at (expiry - entryDte), exit at (expiry - exitDte); both known by expiry.
               let entrySpot = spot;
               let exitSpotOverride = null;
+              let entryIso = null, exitIso = null;
               let ivUse = Number($('#btFallbackIv').value) / 100;
               if (realSeries.length) {
                 const observed = BacktestCore.historicalTrade(realSeries, expiry, stratEntryDte, stratExitDte);
@@ -8483,11 +8500,16 @@ function loadPaperTrades() {
                 entrySpot = observed.entry.spot;
                 ivUse = observed.entry.hasIv ? observed.entry.iv : ivUse;
                 exitSpotOverride = observed.exit.spot;
+                entryIso = observed.entry.iso;
+                exitIso = observed.exit.iso;
               }
               const atmUse = Math.round(entrySpot / 50) * 50;
               const strikesUse = [];
               for (let o = -60; o <= 60; o++) strikesUse.push(atmUse + o * 50);
-              const trades = simulateStrategy(strat, expiry, entrySpot, atmUse, strikesUse, stratEntryDte, stratExitDte, brokerage, slippage, lotSize, ivUse, exitSpotOverride);
+              const trades = simulateStrategy(strat, expiry, entrySpot, atmUse, strikesUse, stratEntryDte, stratExitDte, brokerage, slippage, lotSize, ivUse, exitSpotOverride, {
+                quotes: window.historicalCsv?.optionQuotes,
+                entryIso, exitIso
+              });
               trades.forEach(t => { t.strategy = strat.name; t.expiry = expiry; allTrades.push(t); });
             });
 
@@ -8860,8 +8882,11 @@ function finishBacktest() {
         tradeLog.style.display = 'block';
         exportBtn.disabled = false;
         progressWrap.style.display = 'none';
+        const actualOptionTrades = allTrades.filter(t => t.quoteSource === 'real').length;
+        const mixedOptionTrades = allTrades.filter(t => t.quoteSource === 'mixed').length;
+        const modeledOptionTrades = allTrades.filter(t => t.quoteSource === 'model').length;
         statusEl.textContent = realSeries.length
-          ? `CSV spot-based simulation: ${allTrades.length} modeled trades; ${skippedForCoverage} skipped for missing dated coverage or intraday data.${pastDataNote}`
+          ? `Historical spot backtest: ${allTrades.length} trades; option closes real ${actualOptionTrades}, mixed ${mixedOptionTrades}, modeled ${modeledOptionTrades}; ${skippedForCoverage} skipped for missing dated coverage or intraday data.${pastDataNote}`
           : `Synthetic simulation: ${allTrades.length} modeled trades across ${expiries.length} dates. No observed spot data.`;
         statusEl.className = 'status-line';
 
@@ -9704,12 +9729,15 @@ function finishBacktest() {
       }
 
 
-      function simulateStrategy(strat, expiry, spot, atm, strikes, entryDte, exitDte, brokerage, slippage, lotSize, iv, exitSpotOverride) {
+      function simulateStrategy(strat, expiry, spot, atm, strikes, entryDte, exitDte, brokerage, slippage, lotSize, iv, exitSpotOverride, history = {}) {
         const trades = [];
         const entryDate = new Date(expiry);
         entryDate.setDate(entryDate.getDate() - entryDte);
         const exitDate = new Date(expiry);
         exitDate.setDate(exitDate.getDate() - exitDte);
+        const expiryIso = BacktestCore.isoDay(expiry);
+        const entryIso = history.entryIso || BacktestCore.isoDay(entryDate.toISOString().slice(0, 10));
+        const exitIso = history.exitIso || BacktestCore.isoDay(exitDate.toISOString().slice(0, 10));
         const holdDays = Math.max(1, entryDte - exitDte);
 
         // Build legs with strikes relative to ATM
@@ -9776,9 +9804,14 @@ function finishBacktest() {
         // Use real historical IV when a chain snapshot is available; else synthetic fallback.
         const expiryIV = isFinite(iv) && iv > 0 ? iv : 0.14;
         // Simulate entry premiums
+        let historicalEntryQuotes = 0, historicalExitQuotes = 0;
         const entryPremiums = legs.map(leg => {
-          const iv = expiryIV;
-          return Math.round(calcPremium(spot, leg.strike, entryDte, iv, leg.type) * 20) / 20;
+          const quote = BacktestCore.optionQuoteAt(history.quotes, entryIso, expiryIso, leg.type, leg.strike);
+          if (quote !== null) {
+            historicalEntryQuotes += 1;
+            return quote;
+          }
+          return Math.round(calcPremium(spot, leg.strike, entryDte, expiryIV, leg.type) * 20) / 20;
         });
 
         const entryPremium = entryPremiums.reduce((sum, p, i) => {
@@ -9815,11 +9848,17 @@ function finishBacktest() {
         }
         const exitIV = Math.max(0.08, expiryIV);
         const exitPremiums = legs.map((leg, i) => {
-          const iv = exitIV;
+          const quote = exitDte > 0
+            ? BacktestCore.optionQuoteAt(history.quotes, exitIso, expiryIso, leg.type, leg.strike)
+            : null;
+          if (quote !== null) {
+            historicalExitQuotes += 1;
+            return quote;
+          }
           // At expiry (exitDte <= 0) options settle to intrinsic; otherwise mark to market.
           const raw = exitDte <= 0
             ? settlePremium(spotAtExit, leg.strike, leg.type)
-            : calcPremium(spotAtExit, leg.strike, exitDte, iv, leg.type);
+            : calcPremium(spotAtExit, leg.strike, exitDte, exitIV, leg.type);
           return Math.round(raw * 20) / 20;
         });
 
@@ -9876,6 +9915,10 @@ function finishBacktest() {
         const totalCosts = totalBrokerage + totalStt + exchangeCharges + sebiCharges + stampCharges + gst + totalSlippage;
 
         const netPnl = grossPnl - totalCosts;
+        const usedOptionQuotes = historicalEntryQuotes + historicalExitQuotes;
+        const expectedOptionQuotes = legs.length * (exitDte > 0 ? 2 : 1);
+        const quoteSource = usedOptionQuotes === 0 ? 'model'
+          : usedOptionQuotes === expectedOptionQuotes ? 'real' : 'mixed';
 
         // Simulate intraday path for MAE/MFE
         let minPnl = 0, maxPnl = 0;
@@ -9925,8 +9968,8 @@ function finishBacktest() {
         trades.push({
           expiry,
           expirySpot: spot,
-          entryDate: entryDate.toISOString().split('T')[0],
-          exitDate: exitDate.toISOString().split('T')[0],
+          entryDate: entryIso,
+          exitDate: exitIso,
           entryPremium,
           exitPremium,
           pnl: netPnl,
@@ -9942,6 +9985,9 @@ function finishBacktest() {
           spotChgPct: ((spotAtExit - spot) / spot * 100).toFixed(2),
           entryPremiums,
           exitPremiums: finalExitPremiums,
+          quoteSource,
+          historicalEntryQuotes,
+          historicalExitQuotes,
           legs: legs.map((leg, i) => ({
             action: leg.action,
             type: leg.type,
@@ -10422,19 +10468,17 @@ function finishBacktest() {
         runBacktest();
       });
 
-      // One-click 2025–2026 backtest: full daily history + 45→0 DTE.
-      // The end date is the last observed close in the loaded CSV
-      // (27 Nov 2026 today), so the last priced expiry is 24 Nov 2026;
-      // 01-Dec-2026 stays blocked until its close is appended.
+      // One-click full-history backtest: observed daily data + 45→0 DTE.
       $('#btRun2526Btn').addEventListener('click', () => {
+        const firstObs = window.historicalCsv?.observations?.[0]?.iso || '2024-01-01';
         const lastObs = window.historicalCsv?.observations?.at(-1)?.iso || '2026-11-27';
         $('#btPeriod').value = 'custom';
-        $('#btStartDate').value = '2025-01-01';
+        $('#btStartDate').value = firstObs;
         $('#btEndDate').value = lastObs;
         $('#btSpeedMode').value = 'full';
         $('#btEntryDte').value = '45';
         $('#btExitDte').value = '0';
-        toast('Running Backtest for 2025–2026…');
+        toast(`Running full-history backtest from ${firstObs} to ${lastObs}…`);
         runBacktest();
       });
 
@@ -10449,13 +10493,15 @@ function finishBacktest() {
         try {
           if (file.size > 10 * 1024 * 1024) throw new Error('Choose a CSV under 10 MB.');
           const parsed = BacktestCore.parseCsv(await file.text());
-          window.historicalCsv = parsed;
+          window.historicalCsv = BacktestCore.mergeHistoricalData(parsed, {
+            observations: [], expiries: [], optionQuotes: window.historicalCsv?.optionQuotes || {}
+          });
           const start = parsed.observations[0].iso;
           const end = parsed.observations.at(-1).iso;
           $('#btStartDate').value = start;
           $('#btEndDate').value = end;
           $('#btPeriod').value = 'custom';
-          const quoteCount = Object.keys(parsed.optionQuotes || {}).length;
+          const quoteCount = Object.keys(window.historicalCsv.optionQuotes || {}).length;
           historyStatus.textContent = `${parsed.observations.length} observed dates (${start} to ${end}). ${quoteCount ? `${quoteCount} historical option closes available.` : 'Option marks will be modelled; import Expiry, Strike, Option Type and Close for exact closes.'}`;
           clearHistoryBtn.hidden = false;
           runBacktest();
@@ -10652,6 +10698,7 @@ function finishBacktest() {
         toast('Walk-forward analysis complete. See chart below.');
       });
       $('#runParameterSweepBtn').addEventListener('click', async () => {
+        if (window.historyLoadPromise) await window.historyLoadPromise;
         toast('Parameter Sweep: Running comprehensive optimization for filtered strategies...');
         const filter = $('#btStrategyFilter').value;
         const period = $('#btPeriod').value;
@@ -10743,6 +10790,7 @@ function finishBacktest() {
                 const chainData = simulateChainForExpiry(expiry);
                 let entrySpot = chainData.spot;
                 let exitSpotOverride = null;
+                let entryIso = null, exitIso = null;
                 let ivUse = Number($('#btFallbackIv').value) / 100;
                 if (sweepRealSeries.length) {
                   const observed = BacktestCore.historicalTrade(sweepRealSeries, expiry, stratEntryDte, stratExitDte);
@@ -10750,11 +10798,15 @@ function finishBacktest() {
                   entrySpot = observed.entry.spot;
                   ivUse = observed.entry.hasIv ? observed.entry.iv : ivUse;
                   exitSpotOverride = observed.exit.spot;
+                  entryIso = observed.entry.iso;
+                  exitIso = observed.exit.iso;
                 }
                 const atm = Math.round(entrySpot / 50) * 50;
                 const strikes = [];
                 for (let o = -60; o <= 60; o++) strikes.push(atm + o * 50);
-                const trades = simulateStrategy(strat, expiry, entrySpot, atm, strikes, stratEntryDte, stratExitDte, brokerage, slippage, lotSize, ivUse, exitSpotOverride);
+                const trades = simulateStrategy(strat, expiry, entrySpot, atm, strikes, stratEntryDte, stratExitDte, brokerage, slippage, lotSize, ivUse, exitSpotOverride, {
+                  quotes: window.historicalCsv?.optionQuotes, entryIso, exitIso
+                });
                 totalTrades += trades.length;
                 totalPnl += trades.reduce((s, t) => s + t.pnl, 0);
                 wins += trades.filter(t => t.pnl > 0).length;
@@ -12212,6 +12264,7 @@ function finishBacktest() {
 
       // 52-Week Regime Backtest
       async function runRegimeBacktest() {
+        if (window.historyLoadPromise) await window.historyLoadPromise;
         const weeks = Number($('#regimeBacktestWeeks').value);
         const regimeFilter = $('#regimeBacktestFilter').value;
         const strategyFilter = $('#regimeBacktestStrategy').value;
@@ -12224,9 +12277,8 @@ function finishBacktest() {
 
         // Simulate regime detection over historical period
         // Real regime backtest: classify every historical week from the daily
-        // CSV (weekly spot return + IV level) and aggregate the REAL weekly
-        // trade P&Ls for the selected strategy (7-DTE, model prices, same
-        // engine as the verified rolling backtests). No random numbers
+        // CSV (weekly spot return + IV level) and aggregate weekly trade P&Ls
+        // using matched option closes where available. No random numbers
         // anywhere in this function — the old version cycled regimes and
         // invented P&L with Math.random() and a built-in positive bias.
         const hist = window.historicalCsv;
@@ -12259,6 +12311,7 @@ function finishBacktest() {
         }
         const regimeData = {};
         const perRegimeTemplate = {};
+        const optionQuoteCounts = { real: 0, mixed: 0, model: 0 };
         // Last N weekly expiries (or all available if fewer).
         const exps = hist.expiries.slice(-weeks);
         const obsByIso = new Map(hist.observations.map((o) => [o.iso, o]));
@@ -12281,6 +12334,7 @@ function finishBacktest() {
             if (!exps.includes(tr.expiry)) return;
             const regime = regimeByExpiry[tr.expiry] || 'RANGING';
             if (regimeFilter !== 'ALL' && regime !== regimeFilter) return;
+            optionQuoteCounts[tr.quoteSource || 'model'] += 1;
             if (!regimeData[regime]) regimeData[regime] = { occurrences: 0, trades: [], totalPnl: 0, winRate: 0, maxDD: 0 };
             regimeData[regime].trades.push(tr.netPnl);
             regimeData[regime].totalPnl += tr.netPnl;
@@ -12362,7 +12416,7 @@ function finishBacktest() {
         $('#exportRegimeBtn').disabled = false;
         $('#runRegimeBacktestBtn').disabled = false;
         $('#regimeBacktestStatus').textContent = results.length
-          ? `Regime backtest complete: ${Object.keys(regimeData).length} regimes over ${exps.length} weeks of real history (7-DTE weekly trades, model prices). Regimes classified from weekly spot return + IV; EVENT cannot be detected from this data.`
+          ? `Regime backtest complete: ${Object.keys(regimeData).length} regimes over ${exps.length} weeks of real history (7-DTE). Option closes real ${optionQuoteCounts.real}, mixed ${optionQuoteCounts.mixed}, modeled ${optionQuoteCounts.model}. Regimes classified from weekly spot return + IV; EVENT cannot be detected from this data.`
           : 'No trades in this selection — try All Regimes (EVENT cannot be detected from spot/IV history).';
         $('#regimeBacktestStatus').className = 'status-line';
         
@@ -14532,44 +14586,97 @@ function finishBacktest() {
         }).catch(() => {});
       });
 
-      // ── Backdated Payoff Simulator ──
-      // Reconstructs a past date's chain via Black-Scholes (deterministic seed),
-      // then draws the expiry / T+0 payoff curves plus a simulated MTM path.
+      // ── Backdated historical replay ──
+      // Replays observed daily spot/IV and matching option closes; unquoted
+      // contracts are model-priced and reported as incomplete market coverage.
       (function initBackdatedSimulator() {
         const dateEl = $('#bdDate');
+        const expiryEl = $('#bdExpiry');
         const runBtn = $('#bdRunBtn');
-        if (!dateEl || !runBtn) return;
-
-        const d0 = new Date();
-        d0.setDate(d0.getDate() - 45);
-        dateEl.value = d0.toISOString().slice(0, 10);
-
+        const statusEl = $('#bdStatus');
+        if (!dateEl || !expiryEl || !runBtn) return;
         const stratEl = $('#bdStrategy');
+        const targetEl = $('#bdProfitTarget');
+        const strategyList = templates.concat(
+          typeof templates45 !== 'undefined' ? templates45 : [],
+          typeof templates75 !== 'undefined' ? templates75 : [],
+          typeof templatesPB !== 'undefined' ? templatesPB : [],
+          typeof templatesPR !== 'undefined' ? templatesPR : [],
+          typeof templatesSM !== 'undefined' ? templatesSM : []
+        );
+        const seenStrategies = new Set();
+        const simulatorTemplates = strategyList.filter((template) => {
+          if (!Array.isArray(template.legs) || !template.legs.length || seenStrategies.has(template.name)) return false;
+          seenStrategies.add(template.name);
+          return true;
+        });
         if (stratEl) {
-          stratEl.innerHTML = templates
-            .filter((t) => Array.isArray(t.legs) && t.legs.length)
+          stratEl.innerHTML = simulatorTemplates
             .map((t) => `<option value="${t.name}">${t.name}</option>`)
             .join('');
         }
+        function applyStrategyTarget() {
+          if (!stratEl) return;
+          const template = simulatorTemplates.find((item) => item.name === stratEl.value);
+          if (targetEl) targetEl.value = template && template.pt != null ? String(template.pt) : '0';
+        }
+        if (stratEl) stratEl.addEventListener('change', applyStrategyTarget);
 
-        const hashSeed = (str) => {
-          let h = 2166136261 >>> 0;
-          for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-          return h >>> 0;
-        };
-        const mulberry32 = (a) => () => {
-          a |= 0; a = (a + 0x6D2B79F5) | 0;
-          let t = Math.imul(a ^ (a >>> 15), 1 | a);
-          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-        const gauss = (rnd) => {
-          let u = 0, v = 0;
-          while (!u) u = rnd();
-          while (!v) v = rnd();
-          return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
-        };
         const round50 = (x) => Math.max(50, Math.round(x / 50) * 50);
+        const setStatus = (message) => { if (statusEl) statusEl.textContent = message; };
+        const historical = () => window.historicalCsv;
+
+        function populateExpiries(selectedExpiry) {
+          const history = historical();
+          const series = history && history.observations || [];
+          const lastDate = series.length ? series[series.length - 1].iso : '';
+          const expiries = (history && history.expiries || []).filter((iso) =>
+            iso > dateEl.value && iso <= lastDate &&
+            series.some((observation) => observation.iso === iso) &&
+            ![0, 6].includes(new Date(iso + 'T00:00:00Z').getUTCDay())
+          );
+          expiryEl.innerHTML = '<option value="">Choose expiry</option>' +
+            expiries.map((iso) => `<option value="${iso}">${iso}</option>`).join('');
+          if (selectedExpiry && expiries.includes(selectedExpiry)) expiryEl.value = selectedExpiry;
+          else if (expiries.length) expiryEl.value = expiries[0];
+        }
+
+        async function initialize() {
+          try {
+            if (window.historyLoadPromise) await window.historyLoadPromise;
+            const history = historical();
+            const series = history && history.observations || [];
+            if (!series.length || !history.expiries || !history.expiries.length) {
+              throw new Error('Historical spot/IV and expiry data could not be loaded. Reload the page and check the data source.');
+            }
+            const firstDate = series[0].iso;
+            const lastDate = series[series.length - 1].iso;
+            dateEl.min = firstDate;
+            dateEl.max = lastDate;
+            const validExpiries = history.expiries.filter((iso) =>
+              iso <= lastDate && series.some((observation) => observation.iso === iso) &&
+              ![0, 6].includes(new Date(iso + 'T00:00:00Z').getUTCDay())
+            );
+            const defaultExpiry = validExpiries[validExpiries.length - 1];
+            if (!defaultExpiry) throw new Error('No expiry dates with observed settlement spots are available.');
+            const targetStart = Date.parse(defaultExpiry + 'T00:00:00Z') - 30 * 86400000;
+            const defaultEntry = series.find((observation) =>
+              Date.parse(observation.iso + 'T00:00:00Z') >= targetStart &&
+              observation.iso < defaultExpiry
+            ) || series.find((observation) => observation.iso < defaultExpiry);
+            if (!defaultEntry) throw new Error('No historical entry date is available before the latest expiry.');
+            dateEl.value = defaultEntry.iso;
+            populateExpiries(defaultExpiry);
+            setStatus(`Historical data loaded: ${firstDate} to ${lastDate}. Option prices use exact NSE closes when available; other marks are model-priced.`);
+          } catch (error) {
+            setStatus(error.message);
+          }
+        }
+
+        dateEl.addEventListener('change', () => {
+          populateExpiries();
+          setStatus(expiryEl.value ? 'Choose a strategy and simulate the historical trade.' : 'No observed expiry with settlement data is available after this entry date.');
+        });
 
         function drawSeries(canvas, xVals, series, opts) {
           if (!canvas) return;
@@ -14614,95 +14721,115 @@ function finishBacktest() {
           });
         }
 
-        function run() {
-          const dateStr = dateEl.value || new Date().toISOString().slice(0, 10);
-          const dte = Math.max(1, Number($('#bdDte').value) || 30);
-          const iv = Math.max(1, Number($('#bdIv').value) || 15) / 100;
-          const lot = Math.max(1, Number($('#lotSize') && $('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE);
-          const seedInput = $('#bdSeed') ? $('#bdSeed').value : '';
-          const seed = seedInput ? Number(seedInput) : hashSeed(dateStr + '|' + (stratEl ? stratEl.value : ''));
-          const spotInput = Number($('#bdSpot').value);
-          const spot = spotInput > 0 ? spotInput : 22000 + (hashSeed(dateStr) % 6000);
-          const atm = round50(spot);
-          const years = dte / 365.25;
-          const tpl = templates.find((t) => t.name === (stratEl ? stratEl.value : '')) || templates[0];
+        async function run() {
+          runBtn.disabled = true;
+          setStatus('Loading historical data and replaying the selected trade…');
+          try {
+            if (window.historyLoadPromise) await window.historyLoadPromise;
+            const history = historical();
+            const series = history && history.observations || [];
+            if (!series.length) throw new Error('Historical spot/IV data is unavailable. This simulator will not substitute a synthetic path.');
+            const start = dateEl.value;
+            const end = expiryEl.value;
+            if (!start || !end || !stratEl || !stratEl.value) throw new Error('Choose an entry date, expiry, and strategy.');
+            const entryObs = BacktestCore.spotOnOrBefore(series, start, 4);
+            if (!entryObs) throw new Error('No observed NIFTY close is available within four days before this entry date.');
+            if (!series.some((observation) => observation.iso === end)) throw new Error('Expiry settlement requires an exact observed NIFTY close on the selected expiry.');
+            if (end <= start) throw new Error('Choose an expiry after the entry date.');
+            const tpl = simulatorTemplates.find((template) => template.name === stratEl.value);
+            if (!tpl || !Array.isArray(tpl.legs) || !tpl.legs.length) throw new Error('The selected strategy has no option legs.');
+            const lot = Number($('#lotSize') && $('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE;
+            if (!Number.isInteger(lot) || lot < 1) throw new Error('Lot size must be a positive whole number.');
+            const profitTargetPct = Number($('#bdProfitTarget').valueAsNumber);
+            const stopLossPct = Number($('#bdStopLoss').valueAsNumber);
+            if (![profitTargetPct, stopLossPct].every((value) => Number.isFinite(value) && value >= 0 && value <= 300)) {
+              throw new Error('Exit-rule percentages must be between 0 and 300.');
+            }
+            const iv = entryObs.hasIv && entryObs.iv > 0 ? entryObs.iv : PayoffMath.CONFIG.DEFAULT_IV;
+            const spot = entryObs.spot;
+            const atm = round50(spot);
+            const dte = (Date.parse(end + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / 86400000;
+            const inputLegs = tpl.legs.map((leg) => ({
+              action: leg[0], type: leg[1], strike: round50(atm + Number(leg[2])),
+              qty: Number(leg[3]) || 1
+            }));
+            const result = BacktestCore.scenario({
+              legs: inputLegs, start, end, startSpot: spot, vol: iv, lotSize: lot,
+              slippage: 0.5, series, quotes: history.optionQuotes, repriceEntry: true, fullCosts: true,
+              stopLossPct, profitTargetPct
+            });
+            const legs = result.terms;
+            const years = dte / 365;
+            const span = Math.max(800, spot * 0.16);
+            const xs = [], expiry = [], t0 = [];
+            for (let i = 0; i <= 120; i++) {
+              const s = (spot - span) + (i / 120) * (span * 2);
+              xs.push(s);
+              expiry.push(legs.reduce((sum, leg) => {
+                const intrinsic = leg.type === 'CE' ? Math.max(0, s - leg.strike) : Math.max(0, leg.strike - s);
+                const diff = leg.action === 'BUY' ? intrinsic - leg.entryPrice : leg.entryPrice - intrinsic;
+                return sum + diff * leg.qty * lot;
+              }, 0));
+              t0.push(legs.reduce((sum, leg) => {
+                const value = optionModelPrice(leg.type, s, leg.strike, years, iv);
+                if (value == null) return sum;
+                const diff = leg.action === 'BUY' ? value - leg.entryPrice : leg.entryPrice - value;
+                return sum + diff * leg.qty * lot;
+              }, 0));
+            }
+            const stats = computePayoffStats({ legs, lotSize: lot, spot, years, vol: iv });
+            const breakevens = stats.breakevens || [];
+            drawSeries($('#bdPayoffChart'), xs, [
+              { color: '#0f8271', data: expiry, width: 2.4 },
+              { color: '#1f6fb2', data: t0, width: 1.6, dash: [5, 4] }
+            ], { zero: true, markers: [{ type: 'spot', x: spot, color: '#ef4444' }].concat(breakevens.map((value) => ({ type: 'be', x: value }))) });
 
-          const legs = (tpl.legs || []).map((l) => {
-            const action = l[0], type = l[1], off = Number(l[2]), qty = Number(l[3]) || 1;
-            const strike = round50(atm + off);
-            const entry = optionModelPrice(type, spot, strike, years, iv);
-            return { action, type, strike, qty, entryPrice: entry == null ? 0 : entry };
-          });
-          if (!legs.length) { toast('Selected strategy has no legs.'); return; }
+            const rows = result.rows;
+            const days = rows.map((row) => row.day);
+            const pnl = rows.map((row) => row.cumNetPnl);
+            drawSeries($('#bdEquityChart'), days, [{ color: '#7c3aed', data: pnl, width: 2 }], { zero: true });
 
-          const span = Math.max(800, spot * 0.16);
-          const xs = [], expiry = [], t0 = [];
-          for (let i = 0; i <= 120; i++) {
-            const s = (spot - span) + (i / 120) * (span * 2);
-            xs.push(s);
-            expiry.push(legs.reduce((sum, l) => {
-              const intrinsic = l.type === 'CE' ? Math.max(0, s - l.strike) : Math.max(0, l.strike - s);
-              const diff = l.action === 'BUY' ? intrinsic - l.entryPrice : l.entryPrice - intrinsic;
-              return sum + diff * l.qty * lot;
-            }, 0));
-            t0.push(legs.reduce((sum, l) => {
-              const val = optionModelPrice(l.type, s, l.strike, years, iv);
-              if (val == null) return sum;
-              const diff = l.action === 'BUY' ? val - l.entryPrice : l.entryPrice - val;
-              return sum + diff * l.qty * lot;
-            }, 0));
-          }
-          const stats = computePayoffStats({ legs, lotSize: lot, spot, years, vol: iv });
-          const bes = stats.breakevens || [];
-
-          drawSeries($('#bdPayoffChart'), xs, [
-            { color: '#0f8271', data: expiry, width: 2.4 },
-            { color: '#1f6fb2', data: t0, width: 1.6, dash: [5, 4] }
-          ], { zero: true, markers: [{ type: 'spot', x: spot, color: '#ef4444' }].concat(bes.map((b) => ({ type: 'be', x: b }))) });
-
-          const rnd = mulberry32(seed >>> 0);
-          const dt = 1 / 365.25;
-          let sWalk = spot;
-          const path = [spot];
-          for (let i = 1; i <= dte; i++) {
-            sWalk = sWalk * Math.exp(-0.5 * iv * iv * dt + iv * Math.sqrt(dt) * gauss(rnd));
-            path.push(sWalk);
-          }
-          const days = path.map((_, i) => i);
-          const eq = path.map((sp, i) => {
-            const rem = Math.max(1 / 365.25, (dte - i) / 365.25);
-            return legs.reduce((sum, l) => {
-              const val = optionModelPrice(l.type, sp, l.strike, rem, iv);
-              if (val == null) return sum;
-              const diff = l.action === 'BUY' ? val - l.entryPrice : l.entryPrice - val;
-              return sum + diff * l.qty * lot;
-            }, 0);
-          });
-          drawSeries($('#bdEquityChart'), days, [{ color: '#7c3aed', data: eq, width: 2 }], { zero: true });
-
-          const netPremium = legs.reduce((sum, l) => sum + (l.action === 'SELL' ? 1 : -1) * l.entryPrice * l.qty * lot, 0);
-          const exp = new Date(dateStr); exp.setDate(exp.getDate() + dte);
-          const finalPnl = eq[eq.length - 1];
-          const minEq = Math.min.apply(null, eq), maxEq = Math.max.apply(null, eq);
-          const meta = $('#bdMeta');
-          if (meta) meta.innerHTML = `<strong>${tpl.name}</strong> · Entry ${dateStr} · Expiry ${exp.toISOString().slice(0, 10)} · Spot ${Math.round(spot).toLocaleString('en-IN')} · ATM ${atm} · IV ${(iv * 100).toFixed(1)}% · DTE ${dte} · Lot ${lot}`;
-          const st = $('#bdStats');
-          if (st) {
-            st.innerHTML = [
-              ['Net Premium', formatMoney(netPremium)],
-              ['Max Profit', stats.maxProfit === null || stats.maxProfit === undefined ? '--' : formatMoney(stats.maxProfit)],
-              ['Max Loss', stats.maxLoss === null || stats.maxLoss === undefined ? '--' : formatMoney(stats.maxLoss)],
-              ['Breakeven', bes.length ? bes.map((b) => b.toFixed(1)).join(', ') : '--'],
-              ['POP', stats.pop !== null && stats.pop !== undefined ? stats.pop.toFixed(1) + '%' : '--'],
-              ['Path Final P&L', formatMoney(finalPnl)],
-              ['Path Min', formatMoney(minEq)],
-              ['Path Max', formatMoney(maxEq)]
-            ].map((kv) => `<span><span class="muted">${kv[0]}:</span> <strong>${kv[1]}</strong></span>`).join('');
+            const netPremium = legs.reduce((sum, leg) => sum + (leg.action === 'SELL' ? 1 : -1) * leg.entryPrice * leg.qty * lot, 0);
+            const finalPnl = pnl[pnl.length - 1];
+            const minPnl = Math.min.apply(null, pnl), maxPnl = Math.max.apply(null, pnl);
+            const actualEntryQuotes = legs.filter((leg) => leg.entryPriceSource === 'historical').length;
+            const totalMarks = rows.reduce((total, row) => total + row.legsData.length, 0);
+            const exitRow = rows[rows.length - 1];
+            const exitLabel = exitRow.closeReason === 'SL' ? 'Stop loss' : exitRow.closeReason === 'PT' ? 'Profit target' : 'Expiry';
+            const meta = $('#bdMeta');
+            if (meta) meta.textContent = `${tpl.name} · Entry ${start} (close ${entryObs.iso}) · Expiry ${end} · Exit ${exitRow.iso} (${exitLabel}) · Spot ${Math.round(spot).toLocaleString('en-IN')} · ATM ${atm} · IV ${(iv * 100).toFixed(1)}%${entryObs.hasIv ? ' observed' : ' default'} · ${dte} calendar days · Lot ${lot}`;
+            const statsEl = $('#bdStats');
+            if (statsEl) {
+              statsEl.innerHTML = [
+                ['Net premium', formatMoney(netPremium)],
+                ['Max profit', stats.maxProfit == null ? '--' : formatMoney(stats.maxProfit)],
+                ['Max loss', stats.maxLoss == null ? '--' : formatMoney(stats.maxLoss)],
+                ['Breakeven', breakevens.length ? breakevens.map((value) => value.toFixed(1)).join(', ') : '--'],
+                ['Entry NSE closes', `${actualEntryQuotes}/${legs.length} legs`],
+                ['Historical option marks', `${result.historicalMarks}/${totalMarks}`],
+                ['Net P&L at exit', formatMoney(finalPnl)],
+                ['Replay drawdown', formatMoney(result.maxDrawdown)],
+                ['Replay range', `${formatMoney(minPnl)} to ${formatMoney(maxPnl)}`]
+              ].map((item) => `<span><span class="muted">${item[0]}:</span> <strong>${item[1]}</strong></span>`).join('');
+            }
+            setStatus(`${rows.filter((row) => row.spotSource === 'observed').length}/${rows.length} daily spot marks observed. Exit: ${exitLabel}. Actual NSE closes are used only for exact date, expiry, strike, and option-type matches; all other option marks are model-priced.`);
+          } catch (error) {
+            const meta = $('#bdMeta'), statsEl = $('#bdStats');
+            if (meta) meta.textContent = '--';
+            if (statsEl) statsEl.textContent = '--';
+            ['bdPayoffChart', 'bdEquityChart'].forEach((id) => {
+              const canvas = $('#' + id);
+              if (canvas) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+            });
+            setStatus(error.message);
+          } finally {
+            runBtn.disabled = false;
           }
         }
 
         runBtn.addEventListener('click', run);
-        setTimeout(run, 500);
+        applyStrategyTarget();
+        window.addEventListener('load', initialize, { once: true });
       })();
 
       // ── Options Algorithm / Trade Finder ──
@@ -14936,15 +15063,15 @@ window.setUserMode = function(mode) {
     const b = document.getElementById('mode' + m.charAt(0).toUpperCase() + m.slice(1));
     if (b) b.style.fontWeight = (m === mode) ? '800' : '400';
   });
-  // Show/hide advanced sections
-  const advSections = ['section-simulator','section-algo','section-skew'];
+  // Keep the basic simulator available in every mode; hide optional analysis in beginner mode.
+  const advSections = ['section-algo','section-skew'];
   advSections.forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.style.display = (mode === 'advanced') ? '' : (mode === 'intermediate' ? '' : 'none');
+    if (el) el.style.display = (mode === 'beginner') ? 'none' : '';
   });
 };
 (function initUserMode() {
-  let m = 'intermediate';
+  let m = 'beginner';
   try { m = localStorage.getItem('niftyUserMode') || m; } catch(_) {}
   setUserMode(m);
 })();
@@ -15120,7 +15247,8 @@ window.renderScorecard = function() {
     '</div></div>';
 };
 
-window.runWalkForward = function() {
+window.runWalkForward = async function() {
+  if (window.historyLoadPromise) await window.historyLoadPromise;
   if (!window.historicalCsv || !window.historicalCsv.observations || !window.historicalCsv.observations.length) {
     toast('Load historical CSV first.'); return;
   }
@@ -15140,13 +15268,17 @@ window.runWalkForward = function() {
     const atm = Math.round(spot / 50) * 50;
     const lgs = legs.map(l => ({...l, strike: l.type==='CE' ? atm+500 : atm-500, entryPrice: null}));
     try {
-      const res = BacktestCore.scenario({legs:lgs, start:sub[0].iso, end:sub[sub.length-1].iso, startSpot:spot, vol:sub[0].iv||0.16, lotSize:PayoffMath.getLotSize(), slippage:0.5, series:sub, repriceEntry:true, sample:()=>0.5});
+      const res = BacktestCore.scenario({legs:lgs, start:sub[0].iso, end:sub[sub.length-1].iso, startSpot:spot, vol:sub[0].iv||0.16, lotSize:PayoffMath.getLotSize(), slippage:0.5, series:sub, quotes:window.historicalCsv?.optionQuotes, repriceEntry:true, sample:()=>0.5});
       const last = res.rows[res.rows.length-1];
-      return { n: res.rows.length, finalPnl: last.cumNetPnl, maxDD: res.maxDrawdown };
+      return {
+        n: res.rows.length, finalPnl: last.cumNetPnl, maxDD: res.maxDrawdown,
+        historicalMarks: res.historicalMarks,
+        totalMarks: res.rows.reduce((total, row) => total + row.legsData.length, 0)
+      };
     } catch(e) { return { error: e.message }; }
   };
   const trR = runSplit(tr), vaR = runSplit(va), ooR = runSplit(oo);
-  const fmt = (r) => r ? (r.error ? 'Error: ' + r.error : 'Days: ' + r.n + ' | Final P&L: ' + (r.finalPnl>=0?'+':'') + Math.round(r.finalPnl).toLocaleString() + ' | MaxDD: ' + Math.round(r.maxDD).toLocaleString()) : 'N/A';
+  const fmt = (r) => r ? (r.error ? 'Error: ' + r.error : 'Days: ' + r.n + ' | Final P&L: ' + (r.finalPnl>=0?'+':'') + Math.round(r.finalPnl).toLocaleString() + ' | MaxDD: ' + Math.round(r.maxDD).toLocaleString() + ' | Actual option closes: ' + r.historicalMarks + '/' + r.totalMarks) : 'N/A';
   const el = document.getElementById('wfResult');
   if (el) el.innerHTML = '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:4px;"><strong>Train:</strong> ' + fmt(trR) + '</div>' +
     '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:4px;"><strong>Validate:</strong> ' + fmt(vaR) + '</div>' +
@@ -15247,30 +15379,39 @@ window.renderTradeLedger = function() {
   /* ── Dates ─────────────────────────────────────────── */
   
   // Auto-load historical series if available from server
-  (async function loadDefaultHistoryData() {
+  window.historyLoadPromise = (async function loadDefaultHistoryData() {
     try {
       if (!window.historicalCsv) {
-        // Prefer the daily series (485 observations) so the Day-by-Day
-        // simulator replays real daily closes; fall back to the weekly file.
+        // Prefer the daily spot/IV series so the Day-by-Day simulator replays
+        // real closes; fall back to the weekly file.
         let resp = await fetch('chain-data-daily.csv');
         if (!resp.ok) resp = await fetch('chain-data.csv');
         if (resp.ok) {
           const text = await resp.text();
           window.historicalCsv = BacktestCore.parseCsv(text);
           console.log('✓ Historical spot/IV series auto-loaded:', window.historicalCsv.observations.length, 'observations');
-          const hStatus = document.getElementById('btHistoricalStatus');
-          if (hStatus) hStatus.textContent = `Observed spot/IV dataset active: ${window.historicalCsv.observations.length} observations (${window.historicalCsv.observations[0].iso} to ${window.historicalCsv.observations.at(-1).iso}). Option marks are modelled unless a chain snapshot covers that date (or option-close columns are imported).`;
-          // Anchor the default scenario to the most recent complete 30-day
-          // historical window rather than to the computer's current date.
-          if (!ui('scenarioStartDate').value) {
-            const last = window.historicalCsv.observations.at(-1).iso;
-            const target = Date.parse(`${last}T00:00:00Z`) - 30 * 86400000;
-            const anchor = window.historicalCsv.observations.filter(o => Date.parse(`${o.iso}T00:00:00Z`) <= target).at(-1);
-            ui('scenarioStartDate').value = (anchor || window.historicalCsv.observations[0]).iso;
-          }
-          // Populate after the start date is set so every expiry is valid for it.
-          populateScenarioExpiries();
         }
+      }
+      let optionHistoryLabel = 'Option history is unavailable; unmatched option marks use model prices.';
+      try {
+        const optionHistory = await window.loadNiftyOptionHistory();
+        optionHistoryLabel = `NSE actual contract closes loaded: ${optionHistory.quotes.toLocaleString()} quotes, ${optionHistory.firstDate} to ${optionHistory.lastDate}.`;
+      } catch (error) {
+        optionHistoryLabel = `NSE option history unavailable (${error.message}); unmatched option marks use model prices.`;
+      }
+      const hStatus = document.getElementById('btHistoricalStatus');
+      if (hStatus && window.historicalCsv?.observations?.length) {
+        hStatus.textContent = `Observed spot/IV dataset active: ${window.historicalCsv.observations.length} observations (${window.historicalCsv.observations[0].iso} to ${window.historicalCsv.observations.at(-1).iso}). ${optionHistoryLabel}`;
+      }
+      if (window.historicalCsv?.observations?.length) {
+        if (!ui('scenarioStartDate').value) {
+          const observations = window.historicalCsv.observations;
+          const last = observations.at(-1).iso;
+          const target = Date.parse(`${last}T00:00:00Z`) - 30 * 86400000;
+          const anchor = observations.filter(o => Date.parse(`${o.iso}T00:00:00Z`) <= target).at(-1);
+          ui('scenarioStartDate').value = (anchor || observations[0]).iso;
+        }
+        populateScenarioExpiries();
       }
     } catch (e) {
       console.log('Default historical CSV load skipped:', e.message);
@@ -16001,6 +16142,7 @@ window.renderTradeLedger = function() {
   // ── Complete Day-by-Day Institutional Simulation Runner ──
   
   window.runDayWiseInSim = async function() {
+    if (window.historyLoadPromise) await window.historyLoadPromise;
     const expirySelect = document.getElementById('expirySelect');
     if (!expirySelect || !expirySelect.value) {
       if (typeof toast === 'function') toast('Please select an expiry first.');
@@ -16164,6 +16306,7 @@ window.renderTradeLedger = function() {
   };
 
   window.runDayWiseSimulation = async function() {
+    if (window.historyLoadPromise) await window.historyLoadPromise;
     opstraPausePlay();
     // Auto-sync legs from builder if none loaded
     if (!scenarioLegs.length) syncStrategyFromBuilder();

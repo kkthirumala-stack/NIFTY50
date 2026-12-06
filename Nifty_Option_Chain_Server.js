@@ -147,7 +147,7 @@ const STATIC_TYPES = {
   '.csv': 'text/csv; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
 };
-const PUBLIC_ASSETS = new Set(['payoff-math.js', 'backtest-core.js', 'chain-data.csv', 'chain-data-daily.csv', 'libs/chart.umd.min.js']);
+const PUBLIC_ASSETS = new Set(['payoff-math.js', 'backtest-core.js', 'historical-data.js', 'chain-data.csv', 'chain-data-daily.csv', 'libs/chart.umd.min.js']);
 
 async function serveHtmlFile(response, filePath, errorMessage) {
   try {
@@ -167,10 +167,12 @@ async function serveHtmlFile(response, filePath, errorMessage) {
 async function serveStaticFile(response, filePath) {
   try {
     const body = await readFile(filePath);
+    const isGzipCsv = filePath.endsWith('.csv.gz');
     response.writeHead(200, {
       ...CORS_HEADERS,
       'Cache-Control': 'no-store',
-      'Content-Type': STATIC_TYPES[path.extname(filePath)] || 'application/octet-stream'
+      'Content-Type': isGzipCsv ? STATIC_TYPES['.csv'] : STATIC_TYPES[path.extname(filePath)] || 'application/octet-stream',
+      ...(isGzipCsv ? { 'Content-Encoding': 'gzip' } : {})
     });
     response.end(body);
   } catch {
@@ -270,6 +272,11 @@ const server = http.createServer(async (request, response) => {
   const snapMatch = /^\/snapshots\/(\d{4}-\d{2}-\d{2}\.json|index\.json)$/.exec(url.pathname);
   if (snapMatch) {
     await serveStaticFile(response, path.join(__dirname, 'snapshots', snapMatch[1]));
+    return;
+  }
+
+  if (url.pathname === '/history/nifty-option-history.csv.gz' || url.pathname === '/history/nifty-option-history.json') {
+    await serveStaticFile(response, path.join(__dirname, 'history', path.basename(url.pathname)));
     return;
   }
 

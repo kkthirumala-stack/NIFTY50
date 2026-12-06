@@ -225,12 +225,28 @@ test('serves the daily historical CSV the back-dated simulator replays', async (
   assert.ok(text.includes('2026-11-17'), 'daily series ends 2026-11-17');
 });
 
+test('serves the compressed NSE option history with browser-decompressed CSV headers', async (t) => {
+  const port = await getAvailablePort();
+  const { child, baseUrl } = await startServer({ port });
+  t.after(() => child.kill());
+
+  const response = await fetch(`${baseUrl}/history/nifty-option-history.csv.gz`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /text\/csv/);
+  assert.equal(response.headers.get('content-encoding'), 'gzip');
+  assert.match(await response.text(), /^date,expiry,spot,iv,ce_iv,pe_iv,strike,option_type,close,volume,source/m);
+
+  const metadata = await fetch(`${baseUrl}/history/nifty-option-history.json`);
+  assert.equal(metadata.status, 200);
+  assert.match(metadata.headers.get('content-type'), /application\/json/);
+});
+
 test('serves only browser runtime assets and does not offer a URL proxy', async (t) => {
   const port = await getAvailablePort();
   const { child, baseUrl } = await startServer({ port });
   t.after(() => child.kill());
 
-  for (const asset of ['payoff-math.js', 'backtest-core.js']) {
+  for (const asset of ['payoff-math.js', 'backtest-core.js', 'historical-data.js']) {
     const response = await fetch(`${baseUrl}/${asset}`);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), /text\/javascript/);
