@@ -26,6 +26,7 @@ function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot =
   const riskMult = risk === 'high' ? 1.4 : risk === 'low' ? 0.7 : 1.0;
   const capitalPerLot = Math.max(1, capital / lotSize);
   const years = dte / 365;
+  const vol = iv / 100;
 
   // Regime detection from IV and VIX proxies
   const ivRank = (iv - 10) / 30; // 0..1 roughly; normalize
@@ -54,6 +55,12 @@ function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot =
     // Penalty for undefined-risk in high-risk mode
     if (risk === 'low' && t.name.includes('straddle') && !t.name.includes('calendar')) score -= 10;
 
+    // Penalty for undefined-risk templates (naked sell): prefer defined-risk engines
+    try {
+      const vs = pricing.validateStrategy(t.legs);
+      if (!vs.valid) score -= 45;
+    } catch (e) { /* ignore validate errors during scoring */ }
+
     return Math.min(99, Math.max(1, score));
   }
 
@@ -63,20 +70,20 @@ function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot =
   // === BULLISH ===
   if (view === 'bullish' || view === 'neutral') {
     // Bull Call Spread (debit) — modest rise
-    let t = bullCallSpread(capitalPerLot, riskMult, spot);
+    let t = bullCallSpread(capitalPerLot, riskMult, spot, years, vol);
     t.score = scoreStrategy(t, 'bullish', isHighIV, isLowIV, iv);
     t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
     candidates.push(t);
 
     // Bull Put Spread (credit) — collect, stay above short put
-    t = bullPutSpread(capitalPerLot, riskMult, spot);
+    t = bullPutSpread(capitalPerLot, riskMult, spot, years, vol);
     t.score = scoreStrategy(t, 'bullish', isHighIV, isLowIV, iv);
     t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
     candidates.push(t);
 
     // Long Straddle — if very high IV, bet on move; otherwise avoid
     if (isHighIV) {
-      t = longStraddle(capitalPerLot, riskMult, spot);
+      t = longStraddle(capitalPerLot, riskMult, spot, years, vol);
       t.score = scoreStrategy(t, 'volatile', isHighIV, isLowIV, iv);
       t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
       candidates.push(t);
@@ -84,7 +91,7 @@ function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot =
 
     // Calendar Spread — profit from IV crush, neutral
     if (!isLowIV) {
-      t = calendarSpread(capitalPerLot, riskMult, spot);
+      t = calendarSpread(capitalPerLot, riskMult, spot, years, vol);
       t.score = scoreStrategy(t, 'neutral', isHighIV, isLowIV, iv);
       t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
       candidates.push(t);
@@ -94,20 +101,20 @@ function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot =
   // === BEARISH ===
   if (view === 'bearish' || view === 'neutral') {
     // Bear Call Spread (credit) — stay below short call
-    let t = bearCallSpread(capitalPerLot, riskMult, spot);
+    let t = bearCallSpread(capitalPerLot, riskMult, spot, years, vol);
     t.score = scoreStrategy(t, 'bearish', isHighIV, isLowIV, iv);
     t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
     candidates.push(t);
 
     // Bear Put Spread (debit) — profit from decline
-    t = bearPutSpread(capitalPerLot, riskMult, spot);
+    t = bearPutSpread(capitalPerLot, riskMult, spot, years, vol);
     t.score = scoreStrategy(t, 'bearish', isHighIV, isLowIV, iv);
     t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
     candidates.push(t);
 
     // Long Strangle (winged) — if high IV, bet on large move
     if (isHighIV) {
-      t = longStrangle(capitalPerLot, riskMult, spot);
+      t = longStrangle(capitalPerLot, riskMult, spot, years, vol);
       t.score = scoreStrategy(t, 'volatile', isHighIV, isLowIV, iv);
       t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
       candidates.push(t);
@@ -115,7 +122,7 @@ function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot =
 
     // Short Strangle — if low IV, collect premium; defined risk via wings later
     if (isLowIV) {
-      t = shortStrangleWings(capitalPerLot, riskMult, spot);
+      t = shortStrangleWings(capitalPerLot, riskMult, spot, years, vol);
       t.score = scoreStrategy(t, 'neutral', isHighIV, isLowIV, iv);
       t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
       candidates.push(t);
@@ -125,20 +132,20 @@ function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot =
   // === NEUTRAL / RANGE-BOUND ===
   if (view === 'neutral' || view === 'range' || view === 'volatile') {
     // Iron Condor — defined risk, collect premium; best in low/normal IV, wide wings in high IV
-    let t = ironCondor(capitalPerLot, riskMult, spot);
+    let t = ironCondor(capitalPerLot, riskMult, spot, years, vol);
     t.score = scoreStrategy(t, 'neutral', isHighIV, isLowIV, iv);
     t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
     candidates.push(t);
 
     // Iron Butterfly — narrower, higher probability, lower profit
-    t = ironButterfly(capitalPerLot, riskMult, spot);
+    t = ironButterfly(capitalPerLot, riskMult, spot, years, vol);
     t.score = scoreStrategy(t, 'neutral', isHighIV, isLowIV, iv);
     t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
     candidates.push(t);
 
     // Short Strangle with wings (safer than naked)
     if (isLowIV) {
-      t = shortStrangleWings(capitalPerLot, riskMult, spot);
+      t = shortStrangleWings(capitalPerLot, riskMult, spot, years, vol);
       t.score = scoreStrategy(t, 'neutral', isHighIV, isLowIV, iv);
       t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
       candidates.push(t);
@@ -146,12 +153,12 @@ function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot =
 
     // Long Strangle — pure directional bet; high IV = expensive, low IV = cheap
     if (isHighIV) {
-      t = longStrangle(capitalPerLot, riskMult, spot);
+      t = longStrangle(capitalPerLot, riskMult, spot, years, vol);
       t.score = scoreStrategy(t, 'volatile', isHighIV, isLowIV, iv);
       t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
       candidates.push(t);
     } else if (isLowIV) {
-      t = longStrangle(capitalPerLot, riskMult, spot);
+      t = longStrangle(capitalPerLot, riskMult, spot, years, vol);
       t.score = scoreStrategy(t, 'entry-value', isHighIV, isLowIV, iv);
       t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
       candidates.push(t);
@@ -161,13 +168,13 @@ function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot =
   // === TRENDING / DIRECTIONAL ===
   if (view === 'trending-up') {
     // Ratio Call Spread — win more on strong rise; undefined risk on infinite rise
-    t = ratioCallSpread(capitalPerLot, riskMult, spot);
+    let t = ratioCallSpread(capitalPerLot, riskMult, spot, years, vol);
     t.score = scoreStrategy(t, 'trending-up', isHighIV, isLowIV, iv);
     t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
     candidates.push(t);
 
     // Bull Call Ratio Backspread — unlimited upside, limited downside
-    t = bullCallRatioBackspread(capitalPerLot, riskMult, spot);
+    t = bullCallRatioBackspread(capitalPerLot, riskMult, spot, years, vol);
     t.score = scoreStrategy(t, 'trending-up', isHighIV, isLowIV, iv);
     t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
     candidates.push(t);
@@ -175,13 +182,13 @@ function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot =
 
   if (view === 'trending-down') {
     // Ratio Put Spread
-    t = ratioPutSpread(capitalPerLot, riskMult, spot);
+    let t = ratioPutSpread(capitalPerLot, riskMult, spot, years, vol);
     t.score = scoreStrategy(t, 'trending-down', isHighIV, isLowIV, iv);
     t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
     candidates.push(t);
 
     // Bear Put Ratio Backspread
-    t = bearPutRatioBackspread(capitalPerLot, riskMult, spot);
+    t = bearPutRatioBackspread(capitalPerLot, riskMult, spot, years, vol);
     t.score = scoreStrategy(t, 'trending-down', isHighIV, isLowIV, iv);
     t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
     candidates.push(t);
@@ -197,7 +204,7 @@ function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot =
 
   // Fallback: neutral iron condor if nothing scored
   if (!best) {
-    best = ironCondor(capitalPerLot, riskMult, spot);
+    best = ironCondor(capitalPerLot, riskMult, spot, years, vol);
     best.score = 50;
     best.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
     best.mode = 'free-rule-based';
@@ -251,110 +258,131 @@ function wingWidth(capPerLot, riskMult) {
   return Math.max(50, roundStrike(Math.min(capPerLot * riskMult, 500) * 0.8));
 }
 
+// Realistic per-leg entry price via Black-Scholes, with a safe fallback so the
+// engine degrades gracefully if BS cannot price a leg.
+function bsPrice(type, spot, strike, dteYears, vol, fallback) {
+  const p = pricing.optionModelPrice(type, spot, strike, dteYears, vol);
+  return Number.isFinite(p) && p > 0 ? Math.max(1, p) : fallback;
+}
+
 // ── Strategy templates (all use per-lot pricing for modularity) ──
 
-function bullCallSpread(capPerLot, riskMult, spot) {
+function bullCallSpread(capPerLot, riskMult, spot, years, vol) {
   const width = wingWidth(capPerLot, riskMult);
-  const entry = 100, exit = Math.max(10, width - entry);
   const atm = roundStrike(spot);
+  const longPrice = bsPrice('CE', spot, atm, years, vol, 100);
+  const shortPrice = bsPrice('CE', spot, atm + width, years, vol, Math.max(10, longPrice * 0.4));
   return {
     name: 'Bull Call Spread',
     explanation: `Debit spread — profit when spot rises modestly. Max risk = net debit × lots.`,
-    maxLoss: entry,
-    maxProfit: Math.max(0, exit - entry),
+    maxLoss: Math.max(1, longPrice - shortPrice),
+    maxProfit: Math.max(0, width - (longPrice - shortPrice)),
     legs: [
-      { action: 'BUY', type: 'CE', strike: atm, qty: 1, entryPrice: entry },
-      { action: 'SELL', type: 'CE', strike: atm + width, qty: 1, entryPrice: Math.max(10, entry * 0.4) },
+      { action: 'BUY', type: 'CE', strike: atm, qty: 1, entryPrice: longPrice },
+      { action: 'SELL', type: 'CE', strike: atm + width, qty: 1, entryPrice: shortPrice },
     ],
   };
 }
 
-function bullPutSpread(capPerLot, riskMult, spot) {
+function bullPutSpread(capPerLot, riskMult, spot, years, vol) {
   const width = wingWidth(capPerLot, riskMult);
-  const credit = Math.round(width * 0.25);
   const atm = roundStrike(spot);
+  const shortPrice = bsPrice('PE', spot, atm, years, vol, Math.round(width * 0.25));
+  const longPrice = bsPrice('PE', spot, atm - width, years, vol, 10);
+  const netCredit = shortPrice - longPrice;
   return {
     name: 'Bull Put Spread',
     explanation: `Credit spread — collect premium, profit when spot stays above short put.`,
-    maxLoss: Math.max(0, width - credit),
-    maxProfit: credit,
+    maxLoss: Math.max(0, width - netCredit),
+    maxProfit: Math.max(1, netCredit),
     legs: [
-      { action: 'SELL', type: 'PE', strike: atm, qty: 1, entryPrice: credit },
-      { action: 'BUY', type: 'PE', strike: atm - width, qty: 1, entryPrice: 10 },
+      { action: 'SELL', type: 'PE', strike: atm, qty: 1, entryPrice: shortPrice },
+      { action: 'BUY', type: 'PE', strike: atm - width, qty: 1, entryPrice: longPrice },
     ],
   };
 }
 
-function bearCallSpread(capPerLot, riskMult, spot) {
+function bearCallSpread(capPerLot, riskMult, spot, years, vol) {
   const width = wingWidth(capPerLot, riskMult);
-  const credit = Math.round(width * 0.25);
   const atm = roundStrike(spot);
+  const shortPrice = bsPrice('CE', spot, atm, years, vol, Math.round(width * 0.25));
+  const longPrice = bsPrice('CE', spot, atm + width, years, vol, 10);
+  const netCredit = shortPrice - longPrice;
   return {
     name: 'Bear Call Spread',
     explanation: `Credit spread — collect premium, profit when spot stays below short call.`,
-    maxLoss: Math.max(0, width - credit),
-    maxProfit: credit,
+    maxLoss: Math.max(0, width - netCredit),
+    maxProfit: Math.max(1, netCredit),
     legs: [
-      { action: 'SELL', type: 'CE', strike: atm, qty: 1, entryPrice: credit },
-      { action: 'BUY', type: 'CE', strike: atm + width, qty: 1, entryPrice: 10 },
+      { action: 'SELL', type: 'CE', strike: atm, qty: 1, entryPrice: shortPrice },
+      { action: 'BUY', type: 'CE', strike: atm + width, qty: 1, entryPrice: longPrice },
     ],
   };
 }
 
-function bearPutSpread(capPerLot, riskMult, spot) {
+function bearPutSpread(capPerLot, riskMult, spot, years, vol) {
   const width = wingWidth(capPerLot, riskMult);
-  const entry = 100, exit = Math.max(10, width - entry);
   const atm = roundStrike(spot);
+  const longPrice = bsPrice('PE', spot, atm, years, vol, 100);
+  const shortPrice = bsPrice('PE', spot, atm - width, years, vol, Math.max(10, longPrice * 0.4));
   return {
     name: 'Bear Put Spread',
     explanation: `Debit spread — profit when spot falls. Max risk = net debit.`,
-    maxLoss: entry,
-    maxProfit: Math.max(0, exit - entry),
+    maxLoss: Math.max(1, longPrice - shortPrice),
+    maxProfit: Math.max(0, width - (longPrice - shortPrice)),
     legs: [
-      { action: 'BUY', type: 'PE', strike: atm, qty: 1, entryPrice: entry },
-      { action: 'SELL', type: 'PE', strike: atm - width, qty: 1, entryPrice: Math.max(10, entry * 0.4) },
+      { action: 'BUY', type: 'PE', strike: atm, qty: 1, entryPrice: longPrice },
+      { action: 'SELL', type: 'PE', strike: atm - width, qty: 1, entryPrice: shortPrice },
     ],
   };
 }
 
-function ironCondor(capPerLot, riskMult, spot) {
+function ironCondor(capPerLot, riskMult, spot, years, vol) {
   const width = Math.max(50, roundStrike(Math.min(capPerLot * riskMult, 500) * 0.6));
-  const credit = 80;
   const atm = roundStrike(spot);
+  const shortCe = bsPrice('CE', spot, atm + width, years, vol, 40);
+  const longCe = bsPrice('CE', spot, atm + width * 2, years, vol, 15);
+  const shortPe = bsPrice('PE', spot, atm - width, years, vol, 40);
+  const longPe = bsPrice('PE', spot, atm - width * 2, years, vol, 15);
+  const credit = shortCe + shortPe - longCe - longPe;
   return {
     name: 'Iron Condor',
     explanation: `Defined-risk neutral strategy — short strangle + protective wings. Collect premium.`,
     maxLoss: Math.max(0, width - credit),
-    maxProfit: credit,
+    maxProfit: Math.max(1, credit),
     legs: [
-      { action: 'SELL', type: 'CE', strike: atm + width, qty: 1, entryPrice: 40 },
-      { action: 'BUY', type: 'CE', strike: atm + width * 2, qty: 1, entryPrice: 15 },
-      { action: 'SELL', type: 'PE', strike: atm - width, qty: 1, entryPrice: 40 },
-      { action: 'BUY', type: 'PE', strike: atm - width * 2, qty: 1, entryPrice: 15 },
+      { action: 'SELL', type: 'CE', strike: atm + width, qty: 1, entryPrice: shortCe },
+      { action: 'BUY', type: 'CE', strike: atm + width * 2, qty: 1, entryPrice: longCe },
+      { action: 'SELL', type: 'PE', strike: atm - width, qty: 1, entryPrice: shortPe },
+      { action: 'BUY', type: 'PE', strike: atm - width * 2, qty: 1, entryPrice: longPe },
     ],
   };
 }
 
-function ironButterfly(capPerLot, riskMult, spot) {
+function ironButterfly(capPerLot, riskMult, spot, years, vol) {
   const width = Math.max(50, roundStrike(Math.min(capPerLot * riskMult, 500) * 0.6));
-  const credit = 150;
   const atm = roundStrike(spot);
+  const shortCe = bsPrice('CE', spot, atm, years, vol, 80);
+  const longCe = bsPrice('CE', spot, atm + width, years, vol, 20);
+  const shortPe = bsPrice('PE', spot, atm, years, vol, 80);
+  const longPe = bsPrice('PE', spot, atm - width, years, vol, 20);
+  const credit = shortCe + shortPe - longCe - longPe;
   return {
     name: 'Iron Butterfly',
     explanation: `Neutral, high-probability — sell ATM straddle, buy wings.`,
     maxLoss: Math.max(0, width - credit),
-    maxProfit: credit,
+    maxProfit: Math.max(1, credit),
     legs: [
-      { action: 'SELL', type: 'CE', strike: atm, qty: 1, entryPrice: 80 },
-      { action: 'BUY', type: 'CE', strike: atm + width, qty: 1, entryPrice: 20 },
-      { action: 'SELL', type: 'PE', strike: atm, qty: 1, entryPrice: 80 },
-      { action: 'BUY', type: 'PE', strike: atm - width, qty: 1, entryPrice: 20 },
+      { action: 'SELL', type: 'CE', strike: atm, qty: 1, entryPrice: shortCe },
+      { action: 'BUY', type: 'CE', strike: atm + width, qty: 1, entryPrice: longCe },
+      { action: 'SELL', type: 'PE', strike: atm, qty: 1, entryPrice: shortPe },
+      { action: 'BUY', type: 'PE', strike: atm - width, qty: 1, entryPrice: longPe },
     ],
   };
 }
 
-function longStraddle(capPerLot, riskMult, spot) {
-  const entry = Math.min(capPerLot * riskMult, 200);
+function longStraddle(capPerLot, riskMult, spot, years, vol) {
+  const entry = bsPrice('CE', spot, roundStrike(spot), years, vol, Math.min(capPerLot * riskMult, 200));
   const atm = roundStrike(spot);
   return {
     name: 'Long Straddle',
@@ -368,23 +396,25 @@ function longStraddle(capPerLot, riskMult, spot) {
   };
 }
 
-function calendarSpread(capPerLot, riskMult, spot) {
+function calendarSpread(capPerLot, riskMult, spot, years, vol) {
   const atm = roundStrike(spot);
+  const nearPrice = bsPrice('CE', spot, atm, years, vol, 50);
+  const farPrice = bsPrice('CE', spot, atm, Math.max(0.02, years + 7 / 365), vol, 200);
   return {
     name: 'Calendar Spread',
     explanation: `Sell near-term ATM option, buy longer-dated ATM — profit from IV crush.`,
-    maxLoss: 150,
-    maxProfit: 200,
+    maxLoss: Math.max(1, farPrice - nearPrice),
+    maxProfit: Math.max(1, nearPrice),
     legs: [
-      { action: 'SELL', type: 'CE', strike: atm, qty: 1, entryPrice: 50 },
-      { action: 'BUY', type: 'CE', strike: atm, qty: 1, entryPrice: 200, expiryOffset: 7 },
+      { action: 'SELL', type: 'CE', strike: atm, qty: 1, entryPrice: nearPrice },
+      { action: 'BUY', type: 'CE', strike: atm, qty: 1, entryPrice: farPrice, expiryOffset: 7 },
     ],
   };
 }
 
-function longStrangle(capPerLot, riskMult, spot) {
+function longStrangle(capPerLot, riskMult, spot, years, vol) {
   const width = wingWidth(capPerLot, riskMult);
-  const entry = Math.min(capPerLot * riskMult * 0.3, 120);
+  const entry = bsPrice('CE', spot, roundStrike(spot) + width, years, vol, Math.min(capPerLot * riskMult * 0.3, 120));
   const atm = roundStrike(spot);
   return {
     name: 'Long Strangle',
@@ -398,85 +428,101 @@ function longStrangle(capPerLot, riskMult, spot) {
   };
 }
 
-function shortStrangleWings(capPerLot, riskMult, spot) {
+function shortStrangleWings(capPerLot, riskMult, spot, years, vol) {
   const width = Math.max(50, roundStrike(Math.min(capPerLot * riskMult, 500) * 0.6));
   const wing = width * 2;
-  const credit = Math.round(width * 0.35);
   const atm = roundStrike(spot);
+  const shortCe = bsPrice('CE', spot, atm + width, years, vol, 30);
+  const longCe = bsPrice('CE', spot, atm + wing, years, vol, 15);
+  const shortPe = bsPrice('PE', spot, atm - width, years, vol, 30);
+  const longPe = bsPrice('PE', spot, atm - wing, years, vol, 15);
+  const credit = shortCe + shortPe - longCe - longPe;
   return {
     name: 'Short Strangle (Winged)',
     explanation: `Sell OTM CE + PE, buy further OTM wings — defined-risk neutral premium collection.`,
     maxLoss: Math.max(0, wing - credit),
-    maxProfit: credit,
+    maxProfit: Math.max(1, credit),
     legs: [
-      { action: 'SELL', type: 'CE', strike: atm + width, qty: 1, entryPrice: Math.round(credit * 0.5) },
-      { action: 'BUY', type: 'CE', strike: atm + wing, qty: 1, entryPrice: 15 },
-      { action: 'SELL', type: 'PE', strike: atm - width, qty: 1, entryPrice: Math.round(credit * 0.5) },
-      { action: 'BUY', type: 'PE', strike: atm - wing, qty: 1, entryPrice: 15 },
+      { action: 'SELL', type: 'CE', strike: atm + width, qty: 1, entryPrice: shortCe },
+      { action: 'BUY', type: 'CE', strike: atm + wing, qty: 1, entryPrice: longCe },
+      { action: 'SELL', type: 'PE', strike: atm - width, qty: 1, entryPrice: shortPe },
+      { action: 'BUY', type: 'PE', strike: atm - wing, qty: 1, entryPrice: longPe },
     ],
   };
 }
 
-function ratioCallSpread(capPerLot, riskMult, spot) {
+function ratioCallSpread(capPerLot, riskMult, spot, years, vol) {
   const width = wingWidth(capPerLot, riskMult);
-  const netCredit = 30;
   const atm = roundStrike(spot);
+  const longPrice = bsPrice('CE', spot, atm, years, vol, 100);
+  const shortPrice = bsPrice('CE', spot, atm + width, years, vol, Math.max(10, longPrice * 0.65));
   return {
     name: 'Ratio Call Spread (1x2)',
     explanation: `Buy 1 ATM call, sell 2 OTM calls — collect credit; unlimited risk if spot rallies past the short strikes.`,
     maxLoss: null,
-    maxProfit: width - netCredit,
+    maxProfit: width - netCredit(longPrice, shortPrice),
     legs: [
-      { action: 'BUY', type: 'CE', strike: atm, qty: 1, entryPrice: 100 },
-      { action: 'SELL', type: 'CE', strike: atm + width, qty: 2, entryPrice: 65 },
+      { action: 'BUY', type: 'CE', strike: atm, qty: 1, entryPrice: longPrice },
+      { action: 'SELL', type: 'CE', strike: atm + width, qty: 2, entryPrice: shortPrice },
     ],
   };
 }
 
-function bullCallRatioBackspread(capPerLot, riskMult, spot) {
+function bullCallRatioBackspread(capPerLot, riskMult, spot, years, vol) {
   const width = wingWidth(capPerLot, riskMult);
   const atm = roundStrike(spot);
+  const shortPrice = bsPrice('CE', spot, atm, years, vol, 100);
+  const longPrice = bsPrice('CE', spot, atm + width, years, vol, 60);
+  const netCredit = shortPrice - longPrice * 2;
   return {
     name: 'Bull Call Ratio Backspread',
     explanation: `Sell 1 ATM call, buy 2 OTM calls — unlimited upside, limited downside; best in a strong uptrend.`,
-    maxLoss: width,
+    maxLoss: Math.max(0, width + netCredit),
     maxProfit: null,
     legs: [
-      { action: 'SELL', type: 'CE', strike: atm, qty: 1, entryPrice: 100 },
-      { action: 'BUY', type: 'CE', strike: atm + width, qty: 2, entryPrice: 60 },
+      { action: 'SELL', type: 'CE', strike: atm, qty: 1, entryPrice: shortPrice },
+      { action: 'BUY', type: 'CE', strike: atm + width, qty: 2, entryPrice: longPrice },
     ],
   };
 }
 
-function ratioPutSpread(capPerLot, riskMult, spot) {
+function ratioPutSpread(capPerLot, riskMult, spot, years, vol) {
   const width = wingWidth(capPerLot, riskMult);
-  const netCredit = 30;
   const atm = roundStrike(spot);
+  const longPrice = bsPrice('PE', spot, atm, years, vol, 100);
+  const shortPrice = bsPrice('PE', spot, atm - width, years, vol, Math.max(10, longPrice * 0.65));
   return {
     name: 'Ratio Put Spread (1x2)',
     explanation: `Buy 1 ATM put, sell 2 OTM puts — collect credit; unlimited risk if spot falls past the short strikes.`,
     maxLoss: null,
-    maxProfit: width - netCredit,
+    maxProfit: width - netCredit(longPrice, shortPrice),
     legs: [
-      { action: 'BUY', type: 'PE', strike: atm, qty: 1, entryPrice: 100 },
-      { action: 'SELL', type: 'PE', strike: atm - width, qty: 2, entryPrice: 65 },
+      { action: 'BUY', type: 'PE', strike: atm, qty: 1, entryPrice: longPrice },
+      { action: 'SELL', type: 'PE', strike: atm - width, qty: 2, entryPrice: shortPrice },
     ],
   };
 }
 
-function bearPutRatioBackspread(capPerLot, riskMult, spot) {
+function bearPutRatioBackspread(capPerLot, riskMult, spot, years, vol) {
   const width = wingWidth(capPerLot, riskMult);
   const atm = roundStrike(spot);
+  const shortPrice = bsPrice('PE', spot, atm, years, vol, 100);
+  const longPrice = bsPrice('PE', spot, atm - width, years, vol, 60);
+  const netCredit = shortPrice - longPrice * 2;
   return {
     name: 'Bear Put Ratio Backspread',
     explanation: `Sell 1 ATM put, buy 2 OTM puts — unlimited downside, limited upside loss; best in a strong downtrend.`,
-    maxLoss: width,
+    maxLoss: Math.max(0, width + netCredit),
     maxProfit: null,
     legs: [
-      { action: 'SELL', type: 'PE', strike: atm, qty: 1, entryPrice: 100 },
-      { action: 'BUY', type: 'PE', strike: atm - width, qty: 2, entryPrice: 60 },
+      { action: 'SELL', type: 'PE', strike: atm, qty: 1, entryPrice: shortPrice },
+      { action: 'BUY', type: 'PE', strike: atm - width, qty: 2, entryPrice: longPrice },
     ],
   };
+}
+
+function netCredit(longPrice, shortPrice) {
+  return Math.max(1, shortPrice - longPrice);
 }
 
 // ── Optional LLM hook ───────────────────────────────────
