@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NIFTY Strategy Builder — Terminal V2</title>
+  <script src="./libs/chart.umd.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js';document.head.appendChild(s);"></script>
+  <script src="payoff-math.js"></script>
+  <script src="backtest-core.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1017;
+      --panel: #121923;
+      --panel-alt: #161f2c;
+      --border: #232f42;
+      --text: #e6edf6;
+      --muted: #8b98ab;
+      --accent: #3b82f6;
+      --accent-dark: #2563eb;
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.14);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+    }
+    body.light {
+      color-scheme: light;
+      --bg: #eef2f6;
+      --panel: #ffffff;
+      --panel-alt: #f8fafc;
+      --border: #d8e0ea;
+      --text: #1e293b;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .hidden { display: none !important; }
+    .positive { color: var(--green); }
+    .negative { color: var(--red); }
+
+    /* Sticky Top Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 0 20px;
+      height: 54px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .brand-dot { width: 10px; height: 10px; border-radius: 3px; background: var(--accent); }
+    .nav-tabs { display: flex; gap: 4px; height: 100%; }
+    .nav-tab {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      padding: 0 14px;
+      height: 100%;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: color .15s, border-color .15s;
+    }
+    .nav-tab:hover { color: var(--text); }
+    .nav-tab.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+    .spacer { flex: 1; }
+    .ticker-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .theme-btn {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    /* Main Container */
+    .container { max-width: 1440px; margin: 0 auto; padding: 14px 20px; }
+
+    /* Bucket Filter Bar */
+    .filter-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* Compact Strategy Strip */
+    .strategy-strip {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 14px;
+    }
+    .strategy-chip {
+      min-width: 210px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color .15s;
+    }
+    .strategy-chip:hover, .strategy-chip.active { border-color: var(--accent); }
+    .chip-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .chip-name { font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .badge.defined { background: var(--green-soft); color: var(--green); }
+    .badge.tail { background: var(--amber-soft); color: var(--amber); }
+
+    /* 2-Column Active Workbench */
+    .workbench-grid { display: grid; grid-template-columns: 1.05fr 1.25fr; gap: 14px; align-items: start; }
+    @media (max-width: 1024px) { .workbench-grid { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Positions Table */
+    table.legs-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    table.legs-table th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 6px; border-bottom: 1px solid var(--border); }
+    table.legs-table td { padding: 6px 6px; border-bottom: 1px solid var(--border); }
+    .side-btn {
+      border: none;
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-weight: 700;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .side-btn.buy { background: var(--green-soft); color: var(--green); }
+    .side-btn.sell { background: var(--red-soft); color: var(--red); }
+    .cell-input {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 5px;
+      padding: 3px 6px;
+      width: 72px;
+      font-size: 12px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      font-size: 13px;
+    }
+    .btn-primary:hover { background: var(--accent-dark); }
+
+    /* KPI Grid */
+    .kpi-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    @media (max-width: 720px) { .kpi-grid-4 { grid-template-columns: repeat(2, 1fr); } }
+    .kpi-box { background: var(--panel-alt); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+    .kpi-box small { color: var(--muted); font-size: 11px; display: block; }
+    .kpi-box strong { font-size: 14px; }
+
+    /* Sliders */
+    .slider-row { display: grid; grid-template-columns: 95px 1fr 65px; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .slider-row input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+    @media print { .panel, .strategy-chip { break-inside: avoid; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-dot"></span>NIFTY Strategy Builder</div>
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="builder" role="tab">Strategy Builder</button>
+      <button class="nav-tab" data-tab="portfolio" role="tab">Paper Portfolio</button>
+      <button class="nav-tab" data-tab="backtest" role="tab">Backtest</button>
+      <button class="nav-tab" data-tab="tester" role="tab">Option Tester</button>
+    </nav>
+    <div class="spacer"></div>
+    <div class="ticker-pill">
+      <span>NIFTY <strong id="topSpot">25,698.90</strong> <span class="positive">(+0.20%)</span></span>
+      <span>| Lot: <strong>65</strong> |</span>
+      <span>IV: <strong id="topIV">13.0%</strong></span>
+    </div>
+    <button class="theme-btn" id="themeToggle">☀ / ☾</button>
+    <a href="/" class="theme-btn" style="text-decoration:none;">Classic UI</a>
+  </header>
+
+  <main class="container">
+    <!-- VIEW 1: STRATEGY BUILDER -->
+    <section id="view-builder" class="tab-view">
+      <div class="filter-bar" id="bucketTabs">
+        <button class="pill active" data-bucket="ALL">All</button>
+        <button class="pill" data-bucket="BULLISH">Bullish</button>
+        <button class="pill" data-bucket="BEARISH">Bearish</button>
+        <button class="pill" data-bucket="NEUTRAL">Non-Directional</button>
+        <button class="pill" data-bucket="VOLATILITY">Ratio &amp; Vol</button>
+      </div>
+
+      <div class="strategy-strip" id="strategyStrip"></div>
+
+      <div class="workbench-grid">
+        <div>
+          <div class="panel">
+            <div class="panel-title">
+              <span>Positions — <span id="activeStratName">Iron Condor</span></span>
+              <button class="pill" id="addLegBtn">+ Add Leg</button>
+            </div>
+            <table class="legs-table">
+              <thead>
+                <tr><th>Side</th><th>Strike</th><th>Type</th><th>Qty</th><th>Price</th><th></th></tr>
+              </thead>
+              <tbody id="legsBody"></tbody>
+            </table>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title"><span>What-If Simulator</span></div>
+            <div class="slider-row">
+              <span>Spot Shift</span>
+              <input type="range" id="simSpotSlider" min="-10" max="10" step="0.5" value="0">
+              <strong id="simSpotVal">0%</strong>
+            </div>
+            <div class="slider-row">
+              <span>IV Shift</span>
+              <input type="range" id="simIvSlider" min="-5" max="15" step="0.5" value="0">
+              <strong id="simIvVal">0%</strong>
+            </div>
+            <div class="slider-row">
+              <span>Days Passed</span>
+              <input type="range" id="simDaysSlider" min="0" max="7" step="1" value="0">
+              <strong id="simDaysVal">0d</strong>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel">
+            <div class="panel-title"><span>Strategy Analysis &amp; Net Greeks</span></div>
+            <div class="kpi-grid-4" style="margin-bottom:10px;">
+              <div class="kpi-box"><small>Max Profit</small><strong id="kpiMaxProfit" class="positive">₹0</strong></div>
+              <div class="kpi-box"><small>Max Loss</small><strong id="kpiMaxLoss" class="negative">₹0</strong></div>
+              <div class="kpi-box"><small>Net Delta (Δ)</small><strong id="kpiDelta">0.00</strong></div>
+              <div class="kpi-box"><small>Net Theta (Θ)</small><strong id="kpiTheta">₹0/d</strong></div>
+            </div>
+            <button class="btn-primary" id="savePaperBtn">Save to Paper Trade</button>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title"><span>Payoff Chart (Expiry vs T+0)</span></div>
+            <div style="height:280px;"><canvas id="payoffCanvas"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: PAPER PORTFOLIO -->
+    <section id="view-portfolio" class="tab-view hidden">
+      <div class="kpi-grid-4" style="margin-bottom:14px;">
+        <div class="panel"><small>Open Trades</small><h3 id="pfOpenCount">0</h3></div>
+        <div class="panel"><small>Unrealized MTM</small><h3 id="pfUnrealized" class="positive">+₹0</h3></div>
+        <div class="panel"><small>Realized P&amp;L</small><h3 id="pfRealized" class="positive">+₹0</h3></div>
+        <div class="panel"><small>Lot Size</small><h3>65</h3></div>
+      </div>
+      <div id="paperTradesList"></div>
+    </section>
+
+    <!-- VIEW 3: BACKTEST -->
+    <section id="view-backtest" class="tab-view hidden">
+      <div class="panel">
+        <div class="panel-title"><span>Backtest Runner</span></div>
+        <p style="color:var(--muted);margin-bottom:10px;">Run full-cost historical backtests or open the dedicated simulator.</p>
+        <a href="/backtest" class="btn-primary" style="display:inline-block;width:auto;text-decoration:none;">Open Full Backtest Simulator →</a>
+      </div>
+    </section>
+
+    <!-- VIEW 4: OPTION TESTER -->
+    <section id="view-tester" class="tab-view hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Historical Replay Scrubber</span>
+          <div>
+            <button class="pill" onclick="stepReplay(1)">+15m</button>
+            <button class="pill" onclick="stepReplay(4)">+1h</button>
+            <button class="pill" onclick="resetReplay()">↺ Reset</button>
+          </div>
+        </div>
+        <p style="margin-bottom:10px;">Sim Spot: <strong id="replaySpot">25,698.90</strong> | Sim IV: <strong id="replayIV">13.0%</strong> | <span id="replayStepLabel">Step 0</span></p>
+        <table class="legs-table">
+          <thead><tr><th>Side</th><th>Strike</th><th>Type</th><th>Qty</th><th>Entry</th><th>Sim LTP</th></tr></thead>
+          <tbody id="replayBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SPOT = 25700;
+    const LOT = 65;
+    const CATALOG = [
+      { id: 'iron-condor', name: 'Iron Condor', bucket: 'NEUTRAL', risk: 'defined', svg: 'M2,15 L7,15 L11,5 L21,5 L25,15 L30,15',
+        legs: [{ side: 'BUY', strike: SPOT - 800, type: 'PE', qty: 1, price: 12 }, { side: 'SELL', strike: SPOT - 400, type: 'PE', qty: 1, price: 36 }, { side: 'SELL', strike: SPOT + 400, type: 'CE', qty: 1, price: 34 }, { side: 'BUY', strike: SPOT + 800, type: 'CE', qty: 1, price: 10 }] },
+      { id: 'short-strangle', name: 'Short Strangle', bucket: 'NEUTRAL', risk: 'tail', svg: 'M2,17 L9,5 L23,5 L30,17',
+        legs: [{ side: 'SELL', strike: SPOT + 500, type: 'CE', qty: 1, price: 24 }, { side: 'SELL', strike: SPOT - 500, type: 'PE', qty: 1, price: 22 }] },
+      { id: 'bull-call-spread', name: 'Bull Call Spread', bucket: 'BULLISH', risk: 'defined', svg: 'M2,16 L11,16 L21,4 L30,4',
+        legs: [{ side: 'BUY', strike: SPOT, type: 'CE', qty: 1, price: 145 }, { side: 'SELL', strike: SPOT + 300, type: 'CE', qty: 1, price: 52 }] },
+      { id: 'bear-put-spread', name: 'Bear Put Spread', bucket: 'BEARISH', risk: 'defined', svg: 'M2,4 L11,4 L21,16 L30,16',
+        legs: [{ side: 'BUY', strike: SPOT, type: 'PE', qty: 1, price: 140 }, { side: 'SELL', strike: SPOT - 300, type: 'PE', qty: 1, price: 48 }] },
+      { id: 'call-ratio', name: '1:4 Call Ratio', bucket: 'VOLATILITY', risk: 'tail', svg: 'M2,14 L12,14 L20,4 L25,14 L30,19',
+        legs: [{ side: 'BUY', strike: SPOT + 300, type: 'CE', qty: 1, price: 45 }, { side: 'SELL', strike: SPOT + 800, type: 'CE', qty: 4, price: 4 }] }
+    ];
+
+    let activeStrat = CATALOG[0];
+    let activeLegs = JSON.parse(JSON.stringify(activeStrat.legs));
+    let chart = null;
+    let replayStep = 0;
+
+    document.getElementById('themeToggle').addEventListener('click', () => document.body.classList.toggle('light'));
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
+        document.getElementById('view-' + btn.dataset.tab).classList.remove('hidden');
+        if (btn.dataset.tab === 'portfolio') renderPortfolio();
+        if (btn.dataset.tab === 'tester') renderReplay();
+      });
+    });
+
+    function renderStrip(bucket = 'ALL') {
+      const strip = document.getElementById('strategyStrip');
+      const items = bucket === 'ALL' ? CATALOG : CATALOG.filter(s => s.bucket === bucket);
+      strip.innerHTML = items.map(s => `
+        <div class="strategy-chip ${s.id === activeStrat.id ? 'active' : ''}" onclick="selectStrat('${s.id}')">
+          <div class="chip-top">
+            <span class="chip-name">${s.name}</span>
+            <span class="badge ${s.risk}">${s.risk === 'defined' ? 'Defined' : 'Tail'}</span>
+          </div>
+          <svg width="64" height="20" viewBox="0 0 32 20"><path d="${s.svg}" fill="none" stroke="${s.risk === 'defined' ? '#22c55e' : '#f59e0b'}" stroke-width="2"/></svg>
+        </div>
+      `).join('');
+    }
+
+    window.selectStrat = (id) => {
+      activeStrat = CATALOG.find(s => s.id === id) || CATALOG[0];
+      activeLegs = JSON.parse(JSON.stringify(activeStrat.legs));
+      document.getElementById('activeStratName').textContent = activeStrat.name;
+      renderStrip(document.querySelector('#bucketTabs .pill.active').dataset.bucket);
+      renderLegs();
+      updateAnalytics();
+    };
+
+    document.querySelectorAll('#bucketTabs .pill').forEach(p => {
+      p.addEventListener('click', () => {
+        document.querySelectorAll('#bucketTabs .pill').forEach(x => x.classList.remove('active'));
+        p.classList.add('active');
+        renderStrip(p.dataset.bucket);
+      });
+    });
+
+    function renderLegs() {
+      document.getElementById('legsBody').innerHTML = activeLegs.map((l, i) => `
+        <tr>
+          <td><button class="side-btn ${l.side === 'BUY' ? 'buy' : 'sell'}" onclick="toggleSide(${i})">${l.side}</button></td>
+          <td><input class="cell-input" type="number" step="50" value="${l.strike}" onchange="updateLeg(${i},'strike',+this.value)"></td>
+          <td><select class="cell-input" onchange="updateLeg(${i},'type',this.value)"><option ${l.type==='CE'?'selected':''}>CE</option><option ${l.type==='PE'?'selected':''}>PE</option></select></td>
+          <td><input class="cell-input" type="number" min="1" value="${l.qty}" onchange="updateLeg(${i},'qty',+this.value)"></td>
+          <td>₹${l.price}</td>
+          <td><button class="pill" onclick="removeLeg(${i})">✕</button></td>
+        </tr>
+      `).join('');
+    }
+
+    window.toggleSide = (i) => { activeLegs[i].side = activeLegs[i].side === 'BUY' ? 'SELL' : 'BUY'; renderLegs(); updateAnalytics(); };
+    window.updateLeg = (i, k, v) => { activeLegs[i][k] = v; updateAnalytics(); };
+    window.removeLeg = (i) => { activeLegs.splice(i, 1); renderLegs(); updateAnalytics(); };
+    document.getElementById('addLegBtn').addEventListener('click', () => { activeLegs.push({ side: 'BUY', strike: SPOT, type: 'CE', qty: 1, price: 145 }); renderLegs(); updateAnalytics(); });
+
+    function updateAnalytics() {
+      const spotShift = +document.getElementById('simSpotSlider').value;
+      const ivShift = +document.getElementById('simIvSlider').value;
+      const days = +document.getElementById('simDaysSlider').value;
+      document.getElementById('simSpotVal').textContent = spotShift + '%';
+      document.getElementById('simIvVal').textContent = ivShift + '%';
+      document.getElementById('simDaysVal').textContent = days + 'd';
+
+      const xs = [], ys = [];
+      let minP = Infinity, maxP = -Infinity;
+      for (let sp = SPOT - 1200; sp <= SPOT + 1200; sp += 100) {
+        xs.push(sp);
+        let pnl = 0;
+        for (const l of activeLegs) {
+          const intrinsic = l.type === 'CE' ? Math.max(0, sp - l.strike) : Math.max(0, l.strike - sp);
+          const sign = l.side === 'BUY' ? 1 : -1;
+          pnl += sign * (intrinsic - l.price) * l.qty * LOT;
+        }
+        ys.push(Math.round(pnl));
+        if (pnl < minP) minP = pnl;
+        if (pnl > maxP) maxP = pnl;
+      }
+
+      document.getElementById('kpiMaxProfit').textContent = '₹' + Math.round(maxP).toLocaleString('en-IN');
+      document.getElementById('kpiMaxLoss').textContent = '₹' + Math.round(minP).toLocaleString('en-IN');
+
+      if (typeof Chart !== 'undefined') {
+        const ctx = document.getElementById('payoffCanvas').getContext('2d');
+        if (chart) chart.destroy();
+        chart = new Chart(ctx, {
+          type: 'line',
+          data: { labels: xs, datasets: [{ label: 'Expiry P&L', data: ys, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.12)', fill: true, tension: 0.1 }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+      }
+    }
+
+    ['simSpotSlider', 'simIvSlider', 'simDaysSlider'].forEach(id => document.getElementById(id).addEventListener('input', updateAnalytics));
+
+    document.getElementById('savePaperBtn').addEventListener('click', () => {
+      const trades = JSON.parse(localStorage.getItem('nifty_paper_trades_v2') || '[]');
+      trades.unshift({ name: activeStrat.name, date: new Date().toLocaleString(), spot: SPOT, status: 'OPEN', legs: activeLegs });
+      localStorage.setItem('nifty_paper_trades_v2', JSON.stringify(trades));
+      alert('Saved to Paper Portfolio!');
+    });
+
+    function renderPortfolio() {
+      const trades = JSON.parse(localStorage.getItem('nifty_paper_trades_v2') || '[]');
+      document.getElementById('pfOpenCount').textContent = trades.filter(t => t.status === 'OPEN').length;
+      document.getElementById('paperTradesList').innerHTML = trades.length ? trades.map(t => `
+        <div class="panel"><strong>${t.name}</strong> <span class="badge defined">${t.status}</span><div style="color:var(--muted);font-size:12px;">${t.date} | Spot: ${t.spot} | Legs: ${t.legs.length}</div></div>
+      `).join('') : '<div class="panel">No saved paper trades yet.</div>';
+    }
+
+    window.stepReplay = (n) => { replayStep += n; renderReplay(); };
+    window.resetReplay = () => { replayStep = 0; renderReplay(); };
+    function renderReplay() {
+      const simSpot = Math.round(SPOT + Math.sin(replayStep * 0.3) * 150);
+      document.getElementById('replaySpot').textContent = simSpot.toLocaleString('en-IN');
+      document.getElementById('replayStepLabel').textContent = `Step ${replayStep}`;
+      document.getElementById('replayBody').innerHTML = activeLegs.map(l => `<tr><td>${l.side}</td><td>${l.strike}</td><td>${l.type}</td><td>${l.qty}</td><td>₹${l.price}</td><td>₹${l.price}</td></tr>`).join('');
+    }
+
+    renderStrip();
+    renderLegs();
+    updateAnalytics();
+  </script>
+</body>
+</html>

@@ -19,6 +19,7 @@ const resolvePort = (value) => {
 };
 const PORT = resolvePort(process.env.PORT);
 const APP_PATH = path.join(__dirname, 'Nifty_Strategy_Builder.html');
+const APP_V2_PATH = path.join(__dirname, 'Nifty_Strategy_Builder_V2.html');
 const PORTFOLIO_PATH = path.join(__dirname, 'Nifty_Portfolio.html');
 const SIMULATOR_PATH = path.join(__dirname, 'backtest_simulator.html');
 const GEMINI_REVIEW_PATH = path.join(__dirname, 'gemini-layout-review.html');
@@ -411,6 +412,11 @@ const server = http.createServer(async (request, response) => {
 
   if (url.pathname === '/' || url.pathname === '/Nifty_Strategy_Builder.html') {
     await serveHtmlFile(response, APP_PATH, 'Could not load Nifty_Strategy_Builder.html.', request);
+    return;
+  }
+
+  if (url.pathname === '/v2' || url.pathname === '/Nifty_Strategy_Builder_V2.html') {
+    await serveHtmlFile(response, APP_V2_PATH, 'Could not load Nifty_Strategy_Builder_V2.html.', request);
     return;
   }
 
