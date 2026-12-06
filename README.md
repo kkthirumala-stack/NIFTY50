@@ -14,7 +14,7 @@ Open <http://127.0.0.1:8765/portfolio> for the portfolio workbench. It combines 
 
 Open <http://127.0.0.1:8765/gemini-review> for a one-click layout review. On Windows, run `.\scripts\set-gemini-api-key.ps1` in PowerShell once and enter your key at the secure prompt. The script saves it as a Windows user environment variable; restart the terminal and local server afterward. The app captures fixed-size screenshots of the Strategy Builder, Portfolio, and Options Simulator in memory and sends them to Google Gemini only after you click **Capture and review**. The local server sends the key to Google as the Gemini request credential; the browser never receives it, and screenshots are not saved locally. This feature is restricted to localhost and is disabled in production/Render. The environment variable is readable by other processes running as your Windows user, so do not configure it on a shared account. Google's API quotas or billing may apply.
 
-Create a Gemini API key in <https://aistudio.google.com/apikey>. If Playwright Chromium is not installed, run `npm run install:pw` in the project folder. The review uses Google's Gemini Interactions API and the `gemini-4-hydrogen` model. Google processes the screenshots and prompt under its API terms.
+Create a Gemini API key in <https://aistudio.google.com/apikey>. If Playwright Chromium is not installed, run `npm run install:pw` in the project folder. The review uses Google's Gemini Interactions API, tries `gemini-3.8-flash` first, and falls back once to `gemini-3.6-flash` if the first model is overloaded or times out. Google processes the screenshots and prompt under its API terms.
 
 ## Quick start
 
