@@ -8,6 +8,30 @@
   <title>NIFTY Strategy Builder</title>
   <style>
     :root {
+      color-scheme: dark;
+      --bg: #0a0e14;
+      --panel: #121821;
+      --panel-alt: #161d28;
+      --border: #232e3f;
+      --border-strong: #33455e;
+      --text: #e6edf6;
+      --muted: #8794a7;
+      --teal: #3b82f6;
+      --teal-dark: #2563eb;
+      --teal-soft: #16263f;
+      --green: #22c55e;
+      --green-soft: #0f2a1c;
+      --red: #ef4444;
+      --red-soft: #2a1214;
+      --amber: #f59e0b;
+      --amber-soft: #2a1f08;
+      --violet: #a78bfa;
+      --violet-soft: #1e1a33;
+      --blue: #60a5fa;
+      --blue-soft: #12233f;
+    }
+    /* Light mode (opt-in via Theme toggle) */
+    body.light {
       color-scheme: light;
       --bg: #eef1f4;
       --panel: #ffffff;
@@ -16,9 +40,9 @@
       --border-strong: #c3ccd6;
       --text: #1d2733;
       --muted: #6a7686;
-      --teal: #0f8271;
-      --teal-dark: #0b6b5d;
-      --teal-soft: #e6f4f1;
+      --teal: #2563eb;
+      --teal-dark: #1d4ed8;
+      --teal-soft: #e6eeff;
       --green: #15824c;
       --green-soft: #e4f5ec;
       --red: #cf3746;
@@ -30,21 +54,25 @@
       --blue: #1f6fb2;
       --blue-soft: #e8f1fa;
     }
-    /* Revamp: Dark mode support */
+    /* Legacy alias so older body.dark rules keep working */
     body.dark {
-      --bg: #0e141b;
-      --panel: #161d26;
-      --panel-alt: #1c242f;
-      --border: #2d3743;
-      --border-strong: #4a5568;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --teal-soft: #14483d;
-      --green-soft: #164533;
-      --red-soft: #4c1d22;
-      --violet-soft: #3b2a5c;
-      --blue-soft: #1e3a5f;
-      --amber-soft: #452a06;
+      --bg: #0a0e14;
+      --panel: #121821;
+      --panel-alt: #161d28;
+      --border: #232e3f;
+      --border-strong: #33455e;
+      --text: #e6edf6;
+      --muted: #8794a7;
+      --teal: #3b82f6;
+      --teal-dark: #2563eb;
+      --teal-soft: #16263f;
+      --green: #22c55e;
+      --green-soft: #0f2a1c;
+      --red: #ef4444;
+      --red-soft: #2a1214;
+      --amber-soft: #2a1f08;
+      --violet-soft: #1e1a33;
+      --blue-soft: #12233f;
     }
     body.dark .tcard { background: #1c242f; border-color: #2d3743; }
     body.dark .tcard:hover { border-color: var(--teal); box-shadow: 0 0 0 2px #0f827122; }
@@ -96,9 +124,9 @@
     .tcard .tmini svg { display: block; width: 100%; height: 38px; }
 
     /* Revamp: Dark mode toggle */
-    .theme-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid #ffffff42; border-radius: 7px; background: #ffffff17; color: #fff; font-size: 12px; cursor: pointer; margin-left: 8px; }
-    .theme-toggle:hover { background: #ffffff2b; }
-    body.dark .theme-toggle { border-color: #4a5568; background: #1c242f; color: #e2e8f0; }
+    .theme-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--panel-alt); color: var(--text); font-size: 12px; cursor: pointer; }
+    .theme-toggle:hover { background: #1e283a; }
+    body.light .theme-toggle { border-color: #4a5568; background: #f7f9fb; color: #1d2733; }
 
     /* Revamp: Responsive improvements */
     @media (max-width: 1080px) {
@@ -125,12 +153,12 @@
     .topnav {
       display: flex;
       align-items: center;
-      gap: 22px;
+      gap: 14px;
       padding: 0 20px;
       height: 56px;
-      background: var(--teal);
-      color: #eaf6f4;
-      box-shadow: 0 1px 0 #00000014;
+      background: linear-gradient(180deg, var(--panel) 0%, #0f141c 100%);
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
     }
     .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .brand-mark {
@@ -138,48 +166,71 @@
       place-items: center;
       width: 30px; height: 30px;
       border-radius: 8px;
-      background: #ffffff26;
+      background: var(--panel-alt);
       font-weight: 800;
       font-size: 14px;
-      color: #fff;
+      color: var(--teal);
+      border: 1px solid var(--border-strong);
     }
     .brand-text { display: grid; line-height: 1.15; }
-    .brand-name { font-size: 15px; font-weight: 700; color: #fff; letter-spacing: .2px; }
-    .brand-sub { font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: #bfe3de; }
-    .topnav nav { display: flex; gap: 4px; }
+    .brand-name { font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: .2px; }
+    .brand-sub { font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+    .topnav nav { display: flex; gap: 0; }
     .topnav nav a {
       display: inline-flex;
       align-items: center;
       gap: 7px;
       padding: 8px 12px;
       border-radius: 7px;
-      color: #d7efeb;
+      color: var(--text);
       text-decoration: none;
       font-size: 12px;
       font-weight: 600;
       letter-spacing: .04em;
       text-transform: uppercase;
+      border: 1px solid transparent;
     }
-    .topnav nav a:hover { background: #ffffff1f; color: #fff; }
-    .topnav nav a[aria-current="page"] { background: #ffffff29; color: #fff; }
+    .topnav nav a:hover { background: var(--panel-alt); color: var(--teal); }
+    .topnav nav a[aria-current="page"] { background: var(--teal-soft); color: var(--text); border-color: var(--teal); box-shadow: inset 0 -2px var(--teal); }
     .topnav .nav-spacer { flex: 1; }
-    .nav-actions { display: flex; gap: 8px; }
+    .nav-actions { display: flex; gap: 8px; align-items: center; }
+    .nav-actions > span[title] { gap: 6px; }
     .nav-btn {
       display: inline-flex;
       align-items: center;
       gap: 7px;
       min-height: 32px;
       padding: 0 13px;
-      border: 1px solid #ffffff42;
+      border: 1px solid var(--border-strong);
       border-radius: 7px;
-      background: #ffffff17;
-      color: #fff;
+      background: var(--panel-alt);
+      color: var(--text);
       font-size: 12px;
       font-weight: 600;
     }
-    .nav-btn:hover { background: #ffffff2b; }
-    .nav-btn.solid { background: #fff; color: var(--teal-dark); border-color: #fff; }
-    .nav-btn.solid:hover { background: #eef9f7; }
+    .nav-btn:hover { background: #1e283a; color: var(--teal); }
+    .nav-btn.solid { background: var(--teal); color: #fff; border-color: var(--teal); }
+    .nav-btn.solid:hover { background: var(--teal-dark); color: #fff; }
+    .spot-pill {
+      display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px;
+      border-radius: 20px; border: 1px solid var(--border-strong); background: var(--panel-alt);
+      font-size: 11px; font-weight: 700; color: var(--text);
+    }
+    .spot-pill .k { color: var(--muted); letter-spacing: .05em; }
+    .spot-pill #navChg { color: var(--green); }
+    .spot-pill #navChg.neg { color: var(--red); }
+    .avatar {
+      display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+      background: var(--panel-alt); border: 1px solid var(--border-strong); color: var(--text);
+      font-size: 12px; font-weight: 700;
+    }
+    .icon-btn {
+      display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px;
+      background: var(--panel-alt); border: 1px solid var(--border-strong); color: var(--text);
+      font-size: 15px; cursor: pointer;
+    }
+    .icon-btn:hover, .avatar:hover { border-color: var(--teal); color: var(--teal); }
+    .nav-actions > span[title] > span[style*="color"] { color: var(--muted) !important; }
 
     .shell { max-width: 1680px; margin: 0 auto; padding: 14px 18px 34px; }
 
@@ -334,8 +385,8 @@
     /* Enhanced layouts (Opstra / Sensibull / OptionStrat style): Pro = 3-column workbench,
        Focus = payoff only, Dashboard = market snapshot + payoff first. Switched from the
        header Layout buttons; choice is saved in localStorage (niftyLayoutV1). */
-    .layout-btn { padding: 4px 10px; border-radius: 6px; border: 1px solid #ffffff42; background: #ffffff17; color: #fff; font-size: 11px; cursor: pointer; }
-    .layout-btn.active { background: #fff; color: #0f2a3d; font-weight: 800; }
+    .layout-btn { padding: 4px 10px; border-radius: 6px; border: 1px solid #fff4; background: var(--panel-alt); color: var(--text); font-size: 11px; cursor: pointer; }
+    .layout-btn.active { background: var(--teal); color: #fff; font-weight: 800; }
     body[data-layout="focus"] .workspace { grid-template-columns: 1fr; }
     body[data-layout="focus"] .rail, body[data-layout="focus"] .street { display: none; }
     body[data-layout="focus"] section.board[aria-label="Positions"] { grid-column: 1; }
@@ -1374,6 +1425,9 @@
       <span class="chip info" id="mktTimeChip" title="India Standard Time">⏱ --:--:--</span>
     </div>
     <div class="nav-actions">
+      <div class="spot-pill"><span class="k">NIFTY</span> <span id="navSpot">--</span> <span id="navChg">--</span></div>
+      <div class="avatar">AK</div>
+      <button class="icon-btn" title="Settings">⚙</button>
       <span style="display:inline-flex; gap:4px; align-items:center;" title="Layout: Pro (3-column workbench), Focus (payoff only), Dashboard (market snapshot first) — like Opstra / Sensibull / OptionStrat">
         <span style="font-size:10px; color:#ffffffaa; font-weight:700;">Layout:</span>
         <button class="layout-btn" type="button" data-layout="single" onclick="setLayout('single')">Single</button>
@@ -17153,17 +17207,23 @@ function finishBacktest() {
          UI REVAMP — Theme toggle, market status chips, quick-launch tab switcher
          ═══════════════════════════════════════════════════════════════════ */
 
-      // Theme toggle
+      // Theme toggle (dark is default via :root + body.dark; .light is opt-in)
       (function initTheme() {
         const toggle = $('#themeToggle');
         const saved = localStorage.getItem('nifty-theme');
-        if (saved === 'dark') document.body.classList.add('dark');
+        if (saved === 'light') {
+          document.body.classList.add('light');
+        } else {
+          document.body.classList.add('dark');
+        }
         toggle?.addEventListener('click', () => {
-          const isDark = document.body.classList.toggle('dark');
-          localStorage.setItem('nifty-theme', isDark ? 'dark' : 'light');
-          toggle.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+          const toLight = document.body.classList.contains('dark');
+          document.body.classList.toggle('dark', !toLight);
+          document.body.classList.toggle('light', toLight);
+          localStorage.setItem('nifty-theme', toLight ? 'light' : 'dark');
+          toggle.title = toLight ? 'Switch to dark mode' : 'Switch to light mode';
         });
-        toggle.title = document.body.classList.contains('dark') ? 'Switch to light mode' : 'Switch to dark mode';
+        toggle.title = document.body.classList.contains('light') ? 'Switch to dark mode' : 'Switch to light mode';
       })();
 
       // Market status chip updater
