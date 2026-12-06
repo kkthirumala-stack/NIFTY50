@@ -2286,6 +2286,7 @@ test('round 10 (canvas keepers): A1/A9/A11 rows carry the validated Monday figur
   assert.equal(a11.dte45Net, nets.A11split_brokerageOnly, 'A11 brokerage-only total (split IV)');
   assert.ok(a11.note.includes('CONCENTRATED'), 'A11 row states the CONCENTRATED verdict');
   assert.ok(a11.note.includes('−₹1,79,798'), 'A11 row states the Mar–Apr 2026 failure mode');
+  assert.ok(a11.adjustShort.includes('−₹1,79,798'), 'A11 visible strip states the Mar–Apr 2026 failure mode');
   assert.ok(a11.note.includes('+₹11,03,788'), 'A11 row states the mean-IV cross-check');
   assert.equal(JSON.stringify(a11.conditionalLegs), JSON.stringify(CV_BOOST_SPEC), 'A11 arms the Boost spec verbatim');
   // Rendered: A1's worst cell is labelled Smallest Win, never Worst Loss.
