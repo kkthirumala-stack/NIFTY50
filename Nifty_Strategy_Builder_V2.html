@@ -218,7 +218,12 @@
             </table>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px;color:var(--muted);">
               <span id="netCreditLabel">Net Premium: ₹0</span>
+              <span id="estCostsLabel">Est. Charges: ₹0</span>
               <span id="dteLabel">DTE: 7d</span>
+            </div>
+            <div id="riskWarningBanner" class="hidden" style="margin-top:8px;padding:7px 10px;border-radius:7px;background:var(--amber-soft);color:var(--amber);font-size:11.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <span id="riskWarningText"></span>
+              <button class="pill" id="addHedgeBtn" style="color:var(--text);border-color:var(--amber);">+ Add OTM Hedge</button>
             </div>
           </div>
 
@@ -429,6 +434,16 @@
       return legs.map(l => ({ ...l, price: getQuote(l.type, l.strike) }));
     }
 
+    function toMathLegs(legs) {
+      return legs.map(l => ({
+        action: l.side,
+        strike: Number(l.strike),
+        type: l.type,
+        qty: Number(l.qty) || 1,
+        entryPrice: Number(l.price) || 0
+      }));
+    }
+
     let CATALOG = buildCatalog();
     let activeStrat = CATALOG[0];
     let activeLegs = priceLegs(activeStrat.legs);
@@ -568,27 +583,41 @@
       const simSpot = SPOT * (1 + spotShift / 100);
       const simIV = Math.max(0.05, BASE_IV + ivShift / 100);
       const remYears = Math.max(0.01, BASE_DTE - days) / 365;
+      const mathLegs = toMathLegs(activeLegs);
 
-      const stats = PayoffMath.computePayoffStats({ legs: activeLegs, lotSize: LOT, spot: simSpot, years: remYears, vol: simIV });
-      const greeks = PayoffMath.portfolioGreeks(activeLegs, simSpot, remYears, simIV, undefined, LOT);
-      const margin = PayoffMath.estimateMargin(activeLegs, simSpot, LOT);
+      const stats = PayoffMath.computePayoffStats({ legs: mathLegs, lotSize: LOT, spot: simSpot, years: remYears, vol: simIV });
+      const greeks = PayoffMath.portfolioGreeks(mathLegs, simSpot, remYears, simIV, undefined, LOT);
+      const marginObj = PayoffMath.estimateMargin(mathLegs, simSpot, LOT);
+      const costsObj = PayoffMath.computeStrategyCosts(mathLegs, LOT);
+      const validation = PayoffMath.validateStrategy(mathLegs, simSpot, LOT);
 
-      document.getElementById('kpiMaxProfit').textContent = stats.maxProfit === Infinity ? 'Unlimited' : '₹' + Math.round(stats.maxProfit).toLocaleString('en-IN');
-      document.getElementById('kpiMaxLoss').textContent = stats.maxLoss === -Infinity ? 'Unlimited' : '₹' + Math.round(stats.maxLoss).toLocaleString('en-IN');
-      document.getElementById('kpiPop').textContent = (stats.pop || 0).toFixed(1) + '%';
-      document.getElementById('kpiMargin').textContent = '₹' + Math.round(margin).toLocaleString('en-IN');
-      document.getElementById('kpiBreakevens').textContent = 'BE: ' + (stats.breakevens.length ? stats.breakevens.map(b => Math.round(b)).join(', ') : '—');
+      const totalCharges = costsObj?.totals?.total || 0;
+      document.getElementById('estCostsLabel').textContent = 'Est. Charges: ₹' + Math.round(totalCharges).toLocaleString('en-IN');
 
-      document.getElementById('kpiDelta').textContent = greeks.delta.toFixed(2);
-      document.getElementById('kpiTheta').textContent = '₹' + Math.round(greeks.thetaPerDay).toLocaleString('en-IN') + '/d';
-      document.getElementById('kpiVega').textContent = '₹' + Math.round(greeks.vega1pct).toLocaleString('en-IN');
-      document.getElementById('kpiGamma').textContent = greeks.gamma.toFixed(4);
+      const warnBanner = document.getElementById('riskWarningBanner');
+      if (validation && validation.warnings && validation.warnings.length) {
+        document.getElementById('riskWarningText').textContent = '⚠ ' + validation.warnings[0];
+        warnBanner.classList.remove('hidden');
+      } else {
+        warnBanner.classList.add('hidden');
+      }
+
+      document.getElementById('kpiMaxProfit').textContent = stats.maxProfit === null ? 'Unlimited' : '₹' + Math.round(stats.maxProfit).toLocaleString('en-IN');
+      document.getElementById('kpiMaxLoss').textContent = stats.maxLoss === null ? 'Unlimited' : '₹' + Math.round(stats.maxLoss).toLocaleString('en-IN');
+      document.getElementById('kpiPop').textContent = (stats.pop != null ? stats.pop.toFixed(1) : '0.0') + '%';
+      document.getElementById('kpiMargin').textContent = '₹' + Math.round(marginObj?.totalMargin || 0).toLocaleString('en-IN');
+      document.getElementById('kpiBreakevens').textContent = 'BE: ' + (stats.breakevens && stats.breakevens.length ? stats.breakevens.map(b => Math.round(b).toLocaleString('en-IN')).join(', ') : '—');
+
+      document.getElementById('kpiDelta').textContent = (greeks.delta || 0).toFixed(2);
+      document.getElementById('kpiTheta').textContent = '₹' + Math.round(greeks.theta || 0).toLocaleString('en-IN') + '/d';
+      document.getElementById('kpiVega').textContent = '₹' + Math.round(greeks.vega || 0).toLocaleString('en-IN');
+      document.getElementById('kpiGamma').textContent = (greeks.gamma || 0).toFixed(4);
 
       const atm = getAtm();
       const xs = [], expiryYs = [], t0Ys = [], pnlRows = [];
       for (let sp = atm - 1200; sp <= atm + 1200; sp += 100) {
         xs.push(sp);
-        const expPnl = Math.round(PayoffMath.payoffAt(activeLegs, sp, LOT));
+        const expPnl = Math.round(PayoffMath.payoffAt(mathLegs, sp, LOT));
         expiryYs.push(expPnl);
         let t0 = 0;
         for (const l of activeLegs) {
@@ -605,7 +634,7 @@
       document.getElementById('greeksTableBody').innerHTML = activeLegs.map(l => {
         const g = PayoffMath.optionGreeks(l.type, simSpot, l.strike, remYears, simIV);
         const sign = (l.side === 'BUY' ? 1 : -1) * l.qty * LOT;
-        return `<tr><td>${l.side} ${l.strike} ${l.type}</td><td>${(g.delta * sign / LOT).toFixed(2)}</td><td>₹${Math.round(g.thetaPerDay * sign)}</td><td>₹${Math.round(g.vega1pct * sign)}</td><td>${(g.gamma * sign / LOT).toFixed(4)}</td></tr>`;
+        return `<tr><td>${l.side} ${l.strike} ${l.type}</td><td>${(g.delta * sign / LOT).toFixed(2)}</td><td>₹${Math.round(g.theta * sign)}</td><td>₹${Math.round(g.vega * sign)}</td><td>${(g.gamma * sign / LOT).toFixed(4)}</td></tr>`;
       }).join('');
 
       if (typeof Chart !== 'undefined') {
@@ -647,6 +676,23 @@
       document.getElementById('chainTableBody').innerHTML = rows.join('');
     }
 
+    document.getElementById('addHedgeBtn').addEventListener('click', () => {
+      const ceNet = activeLegs.filter(l => l.type === 'CE').reduce((s, l) => s + (l.side === 'BUY' ? l.qty : -l.qty), 0);
+      const peNet = activeLegs.filter(l => l.type === 'PE').reduce((s, l) => s + (l.side === 'BUY' ? l.qty : -l.qty), 0);
+      if (ceNet < 0) {
+        const maxCe = Math.max(...activeLegs.filter(l => l.type === 'CE').map(l => l.strike));
+        const hedgeStrike = maxCe + 300;
+        activeLegs.push({ side: 'BUY', strike: hedgeStrike, type: 'CE', qty: Math.abs(ceNet), price: getQuote('CE', hedgeStrike) });
+      }
+      if (peNet < 0) {
+        const minPe = Math.min(...activeLegs.filter(l => l.type === 'PE').map(l => l.strike));
+        const hedgeStrike = minPe - 300;
+        activeLegs.push({ side: 'BUY', strike: hedgeStrike, type: 'PE', qty: Math.abs(peNet), price: getQuote('PE', hedgeStrike) });
+      }
+      renderLegs();
+      updateAnalytics();
+    });
+
     ['simSpotSlider', 'simIvSlider', 'simDaysSlider'].forEach(id => document.getElementById(id).addEventListener('input', updateAnalytics));
     document.getElementById('resetSimBtn').addEventListener('click', () => {
       document.getElementById('simSpotSlider').value = 0;
@@ -673,7 +719,7 @@
           pnl += (l.side === 'BUY' ? 1 : -1) * (cur - l.price) * l.qty * LOT;
         });
         pnl = Math.round(pnl);
-        if (isOpen) { openCount++; unrealized += pnl; margin += Math.round(PayoffMath.estimateMargin(t.legs, SPOT, LOT)); }
+        if (isOpen) { openCount++; unrealized += pnl; margin += Math.round(PayoffMath.estimateMargin(toMathLegs(t.legs), SPOT, LOT).totalMargin || 0); }
         else { realized += (t.closedPnL ?? pnl); }
         return `<div class="panel">
           <div class="panel-title"><span>${t.name}</span><span class="badge ${isOpen?'defined':'tail'}">${t.status}</span></div>
@@ -714,11 +760,12 @@
       const tgtPct = (+document.getElementById('btTarget').value || 50) / 100;
       let cum = 0, wins = 0, gw = 0, gl = 0, peak = 0, maxDD = 0;
       const curve = [0], labels = ['Start'];
+      const mathLegs = toMathLegs(activeLegs);
       for (let i = 1; i <= weeks; i++) {
         const move = (Math.random() - 0.48) * 500;
         const exitSpot = SPOT + move;
-        let pnl = Math.round(PayoffMath.payoffAt(activeLegs, exitSpot, LOT));
-        const margin = Math.max(50000, PayoffMath.estimateMargin(activeLegs, SPOT, LOT));
+        let pnl = Math.round(PayoffMath.payoffAt(mathLegs, exitSpot, LOT));
+        const margin = Math.max(50000, PayoffMath.estimateMargin(mathLegs, SPOT, LOT).totalMargin || 0);
         pnl = Math.max(-margin * slPct * 0.25, Math.min(margin * tgtPct * 0.15, pnl));
         cum += pnl;
         if (pnl > 0) { wins++; gw += pnl; } else { gl += Math.abs(pnl); }
