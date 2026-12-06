@@ -10,6 +10,12 @@ A browser-based NIFTY options strategy builder with payoff analysis and an NSE o
 
 Open <http://127.0.0.1:8765/portfolio> for the portfolio workbench. It combines editable NIFTY option legs, calculates combined expiry risk and scenarios, and saves named portfolios in the current browser. Saved portfolios are local to that browser and are not uploaded or synchronized.
 
+## Gemini layout review
+
+Open <http://127.0.0.1:8765/gemini-review> for a one-click layout review. On Windows, run `.\scripts\set-gemini-api-key.ps1` in PowerShell once and enter your key at the secure prompt. The script saves it as a Windows user environment variable; restart the terminal and local server afterward. The app captures fixed-size screenshots of the Strategy Builder, Portfolio, and Options Simulator in memory and sends them to Google Gemini only after you click **Capture and review**. The local server sends the key to Google as the Gemini request credential; the browser never receives it, and screenshots are not saved locally. This feature is restricted to localhost and is disabled in production/Render. The environment variable is readable by other processes running as your Windows user, so do not configure it on a shared account. Google's API quotas or billing may apply.
+
+Create a Gemini API key in <https://aistudio.google.com/apikey>. If Playwright Chromium is not installed, run `npm run install:pw` in the project folder. The review uses Google's Gemini Interactions API and the `gemini-4-hydrogen` model. Google processes the screenshots and prompt under its API terms.
+
 ## Quick start
 
 - **Option simulator:** Choose Beginner mode in the builder to keep optional analysis out of the way. Open Historical Options Simulator, select an entry date, expiry, and strategy, then run. It uses observed daily spot/IV and exact NSE option closes when available; unmatched marks are model-priced and reported. Validated strategy profit targets are prefilled and can be overridden; optional stop loss is off unless set. Rules are checked on every observed daily mark, with gross P&L thresholds based on absolute net entry premium. The replay is EOD history, not intraday execution or a forecast.

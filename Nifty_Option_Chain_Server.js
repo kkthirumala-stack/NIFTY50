@@ -4,6 +4,7 @@
 const http = require('node:http');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
+const { reviewAppLayout } = require('./src/services/gemini-page-review');
 
 const HOST = process.env.HOST || '127.0.0.1';
 const DEFAULT_PORT = 8765;
@@ -15,6 +16,7 @@ const PORT = resolvePort(process.env.PORT);
 const APP_PATH = path.join(__dirname, 'Nifty_Strategy_Builder.html');
 const PORTFOLIO_PATH = path.join(__dirname, 'Nifty_Portfolio.html');
 const SIMULATOR_PATH = path.join(__dirname, 'backtest_simulator.html');
+const GEMINI_REVIEW_PATH = path.join(__dirname, 'gemini-layout-review.html');
 const NSE_BASE = 'https://www.nseindia.in';
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36';
 const expiryCacheTtl = 60_000;
@@ -23,6 +25,7 @@ let expiryCache = null;
 let expiryRequest = null;
 const chainCache = new Map();
 const chainRequests = new Map();
+let geminiReviewInProgress = false;
 
 // CORS headers so the HTML can be opened as file:// and still fetch http://127.0.0.1:8765/...
 const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*' };
@@ -189,9 +192,115 @@ function sendJson(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
+function isLoopbackHost(host) {
+  return ['127.0.0.1', 'localhost', '::1'].includes(host.toLowerCase());
+}
+
+function isLoopbackAddress(address) {
+  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
+}
+
+function getGeminiReviewAvailability(request) {
+  if (process.env.NODE_ENV === 'production' || !isLoopbackHost(HOST) || !isLoopbackAddress(request.socket.remoteAddress)) {
+    return {
+      enabled: false,
+      message: 'Automatic Gemini review is available only from a local development server.'
+    };
+  }
+  if (!process.env.GEMINI_API_KEY || !process.env.GEMINI_API_KEY.trim()) {
+    return {
+      enabled: false,
+      message: 'Set GEMINI_API_KEY once with scripts/set-gemini-api-key.ps1, then restart the terminal and local server.'
+    };
+  }
+  return { enabled: true, message: 'Ready. Screenshots are captured only after you click the review button.' };
+}
+
+function isSameOriginLocalRequest(request) {
+  const origin = request.headers.origin;
+  const host = request.headers.host;
+  if (!origin || !host) return false;
+  try {
+    const parsedOrigin = new URL(origin);
+    const originHost = parsedOrigin.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    return parsedOrigin.protocol === 'http:' &&
+      isLoopbackHost(originHost) &&
+      parsedOrigin.host.toLowerCase() === host.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+async function handleGeminiLayoutReview(request, response) {
+  const availability = getGeminiReviewAvailability(request);
+  if (!availability.enabled) {
+    request.resume();
+    sendJson(response, 503, { error: availability.message });
+    return;
+  }
+  if (!isSameOriginLocalRequest(request)) {
+    request.resume();
+    sendJson(response, 403, { error: 'The review request must come from this local app.' });
+    return;
+  }
+  if (request.headers['transfer-encoding'] || Number(request.headers['content-length'] || 0) > 0) {
+    request.resume();
+    sendJson(response, 400, { error: 'The review request must not include a body.' });
+    return;
+  }
+  if (geminiReviewInProgress) {
+    sendJson(response, 409, { error: 'A Gemini layout review is already running. Wait for it to finish.' });
+    return;
+  }
+
+  geminiReviewInProgress = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 120_000);
+  response.on('close', () => {
+    if (!response.writableEnded) controller.abort();
+  });
+  try {
+    const { chromium } = require('playwright');
+    const address = server.address();
+    if (!address || typeof address !== 'object') {
+      throw new Error('The local app server is not ready to capture screenshots.');
+    }
+    const reviewHost = HOST.toLowerCase() === '::1' ? '[::1]' : HOST;
+    const review = await reviewAppLayout({
+      apiKey: process.env.GEMINI_API_KEY.trim(),
+      baseUrl: `http://${reviewHost}:${address.port}`,
+      browserType: chromium,
+      signal: controller.signal
+    });
+    if (!response.writableEnded) sendJson(response, 200, { review });
+  } catch (error) {
+    const message = error && error.name === 'AbortError'
+      ? 'The Gemini layout review timed out or was cancelled. Try again.'
+      : error && error.message
+        ? error.message
+        : 'The Gemini layout review could not be completed.';
+    console.error(`Gemini local layout review failed: ${message}`);
+    const userMessage = /Executable doesn't exist|browserType\.launch|Playwright Chromium is unavailable|Cannot find module 'playwright'/i.test(message)
+      ? 'Playwright Chromium is unavailable. Run npm run install:pw and try again.'
+      : message;
+    if (!response.writableEnded) sendJson(response, 502, { error: userMessage });
+  } finally {
+    clearTimeout(timeout);
+    geminiReviewInProgress = false;
+  }
+}
+
 const server = http.createServer(async (request, response) => {
   console.log(`Request: ${request.method} ${request.url}`);
   const url = new URL(request.url, `http://${HOST}:${PORT}`);
+  if (url.pathname === '/api/gemini/layout-review') {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Only POST requests are supported for Gemini layout review.' });
+      return;
+    }
+    await handleGeminiLayoutReview(request, response);
+    return;
+  }
   if (request.method !== 'GET') {
     sendJson(response, 405, { error: 'Only GET requests are supported.' });
     return;
@@ -199,6 +308,11 @@ const server = http.createServer(async (request, response) => {
 
   if (url.pathname === '/health') {
     sendJson(response, 200, { status: 'ok' });
+    return;
+  }
+
+  if (url.pathname === '/api/gemini/review-status') {
+    sendJson(response, 200, getGeminiReviewAvailability(request));
     return;
   }
 
@@ -262,6 +376,11 @@ const server = http.createServer(async (request, response) => {
 
   if (url.pathname === '/backtest' || url.pathname === '/simulator' || url.pathname === '/backtest_simulator.html') {
     await serveHtmlFile(response, SIMULATOR_PATH, 'Could not load backtest_simulator.html.');
+    return;
+  }
+
+  if (url.pathname === '/gemini-review' || url.pathname === '/gemini-layout-review.html') {
+    await serveHtmlFile(response, GEMINI_REVIEW_PATH, 'Could not load Gemini layout review page.');
     return;
   }
 

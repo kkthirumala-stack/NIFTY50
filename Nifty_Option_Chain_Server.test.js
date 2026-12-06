@@ -17,14 +17,14 @@ async function getAvailablePort() {
   return port;
 }
 
-async function startServer({ preload = '', port }) {
+async function startServer({ preload = '', port, env = {} }) {
   const nodeArgs = [];
   if (preload) {
     nodeArgs.push('--import', `data:text/javascript,${encodeURIComponent(preload)}`);
   }
   nodeArgs.push(path.join(__dirname, 'Nifty_Option_Chain_Server.js'));
   const child = spawn(process.execPath, nodeArgs, {
-    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
+    env: { ...process.env, ...env, HOST: '127.0.0.1', PORT: String(port) },
     stdio: ['ignore', 'ignore', 'pipe']
   });
   let stderr = '';
@@ -211,6 +211,78 @@ test('serves the backtest simulator route in separate window', async (t) => {
   assert.match(await response.text(), /OPTIONS SIMULATOR &amp; BACKTESTER/);
 });
 
+test('serves the automatic Gemini layout review page', async (t) => {
+  const port = await getAvailablePort();
+  const { child, baseUrl } = await startServer({ port });
+  t.after(() => child.kill());
+
+  const page = await fetch(`${baseUrl}/gemini-review`);
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('content-type'), /text\/html/);
+  const html = await page.text();
+  assert.match(html, /Get layout feedback from Gemini/);
+  assert.match(html, /Capture and review/);
+  assert.match(html, /set-gemini-api-key\.ps1/);
+  assert.doesNotMatch(html, /type="password"|type="file"/);
+
+  const helper = await fetch(`${baseUrl}/gemini-layout-review.js`);
+  assert.equal(helper.status, 404);
+});
+
+test('keeps automatic Gemini review disabled until a local API key is configured', async (t) => {
+  const port = await getAvailablePort();
+  const { child, baseUrl } = await startServer({
+    port,
+    env: { GEMINI_API_KEY: '', NODE_ENV: 'development' }
+  });
+  t.after(() => child.kill());
+
+  const status = await fetch(`${baseUrl}/api/gemini/review-status`);
+  assert.equal(status.status, 200);
+  const statusPayload = await status.json();
+  assert.equal(statusPayload.enabled, false);
+  assert.match(statusPayload.message, /set-gemini-api-key\.ps1/);
+
+  const review = await fetch(`${baseUrl}/api/gemini/layout-review`, { method: 'POST' });
+  assert.equal(review.status, 503);
+  assert.match((await review.json()).error, /Set GEMINI_API_KEY/);
+});
+
+test('keeps automatic Gemini review disabled in production even when configured', async (t) => {
+  const port = await getAvailablePort();
+  const { child, baseUrl } = await startServer({
+    port,
+    env: { GEMINI_API_KEY: 'test-key', NODE_ENV: 'production' }
+  });
+  t.after(() => child.kill());
+
+  const status = await fetch(`${baseUrl}/api/gemini/review-status`);
+  assert.equal((await status.json()).enabled, false);
+
+  const review = await fetch(`${baseUrl}/api/gemini/layout-review`, {
+    method: 'POST',
+    headers: { Origin: baseUrl }
+  });
+  assert.equal(review.status, 503);
+  assert.match((await review.json()).error, /only from a local development server/);
+});
+
+test('rejects cross-origin requests for automatic Gemini review', async (t) => {
+  const port = await getAvailablePort();
+  const { child, baseUrl } = await startServer({
+    port,
+    env: { GEMINI_API_KEY: 'test-key', NODE_ENV: 'development' }
+  });
+  t.after(() => child.kill());
+
+  const review = await fetch(`${baseUrl}/api/gemini/layout-review`, {
+    method: 'POST',
+    headers: { Origin: 'https://example.com' }
+  });
+  assert.equal(review.status, 403);
+  assert.match((await review.json()).error, /must come from this local app/);
+});
+
 test('serves the daily historical CSV the back-dated simulator replays', async (t) => {
   const port = await getAvailablePort();
   const { child, baseUrl } = await startServer({ port });
@@ -251,7 +323,7 @@ test('serves only browser runtime assets and does not offer a URL proxy', async 
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), /text\/javascript/);
   }
-  for (const route of ['/api/proxy', '/package.json', '/Nifty_Option_Chain_Server.js', '/user_12leg_strategy.json']) {
+  for (const route of ['/api/proxy', '/package.json', '/Nifty_Option_Chain_Server.js', '/gemini-layout-review.js', '/user_12leg_strategy.json']) {
     assert.equal((await fetch(baseUrl + route)).status, 404);
   }
 });
