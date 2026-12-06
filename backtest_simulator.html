@@ -135,21 +135,27 @@
 
       <!-- Time-Step Stepper Bar (Opstra Standard) -->
       <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:12px 14px;">
-        <div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:8px;">â±ï¸ Opstra Time-Step Controls</div>
+        <div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:8px;">⏱️ Opstra Time-Step Controls</div>
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-          <button class="btn small ghost" type="button" onclick="opstraStepToStart()">â® Start</button>
+          <!-- Navigation -->
+          <button class="btn small ghost" type="button" onclick="opstraStepToStart()">⏮ Start</button>
           <button class="btn small ghost" type="button" onclick="opstraStepTime(-1.0)">◀◀ -1D</button>
+          <button class="btn small ghost" type="button" onclick="opstraStepToEnd()">⏭ Expiry</button>
+          <span style="width:1px;background:var(--border);margin:0 8px;align-self:stretch;display:block;"></span>
+          <!-- Playback -->
           <button class="btn small primary" id="opstraPlayBtn" type="button" onclick="opstraTogglePlay()" style="min-width:70px; font-weight:700;">▶ Play</button>
           <button class="btn small ghost" type="button" onclick="opstraStepTime(1.0)">+1D ▶▶</button>
-          <button class="btn small ghost" type="button" onclick="opstraStepToEnd()">â­ Expiry</button>
+          <span style="width:1px;background:var(--border);margin:0 8px;align-self:stretch;display:block;"></span>
+          <!-- Speed -->
           <select id="opstraPlaySpeed" style="padding:3px 6px; border-radius:4px; border:1px solid var(--border); font-size:11px;">
             <option value="1">1x Speed</option>
             <option value="2">2x Speed</option>
             <option value="5">5x Speed</option>
           </select>
-          <span style="margin-left:6px; color:#6a7686; font-weight:700;">Record:</span>
-          <button class="btn small" id="opstraRecordBtn" type="button" onclick="opstraRecordSimulation()" title="Save this simulation to replay later" style="padding:2px 6px; font-size:10.5px;">âº</button>
-          <button class="btn small" id="opstraReplayBtn" type="button" onclick="opstraReplaySimulation()" title="Load and replay the saved simulation" style="padding:2px 6px; font-size:10.5px;">âµ</button>
+          <span style="width:1px;background:var(--border);margin:0 8px;align-self:stretch;display:block;"></span>
+          <!-- Record -->
+          <button class="btn small" id="opstraRecordBtn" type="button" onclick="opstraRecordSimulation()" title="Save this simulation to replay later" style="padding:2px 6px; font-size:10.5px;">⏺</button>
+          <button class="btn small" id="opstraReplayBtn" type="button" onclick="opstraReplaySimulation()" title="Load and replay the saved simulation" style="padding:2px 6px; font-size:10.5px;">⏵</button>
           <button class="btn small ghost" type="button" onclick="opstraClearRecording()" title="Delete saved recording" style="padding:2px 6px; font-size:10.5px;">🗑</button>
           <span id="opstraRecordingStatus" style="margin-left:auto; color:#0f8271; font-weight:600;"></span>
         </div>
@@ -225,7 +231,7 @@
           <table class="payoff-table" style="width:100%; margin:0;">
             <thead style="position:sticky; top:0; background:#f7f9fb; z-index:2;">
               <tr>
-                <th>Leg Description</th>
+                <th style="position:sticky; left:0; background:#ffffff; z-index:3;">Leg Description</th>
                 <th class="num">Entry</th>
                 <th class="num">Current</th>
                 <th class="num">P&amp;L (₹)</th>
@@ -477,7 +483,7 @@
     if (!opstraSimulationSteps.length) return;
     if (opstraCurrentStepIndex === opstraSimulationSteps.length - 1) opstraRenderStep(0);
     const btn = document.getElementById('opstraPlayBtn');
-    if (btn) { btn.textContent = 'â¸ Pause'; btn.classList.remove('primary'); }
+    if (btn) { btn.textContent = '⏸ Pause'; btn.classList.remove('primary'); }
     const speed = parseInt(document.getElementById('opstraPlaySpeed')?.value) || 1;
     const intervalMs = Math.max(150, Math.round(600 / speed));
     opstraPlayInterval = setInterval(() => {
@@ -580,7 +586,7 @@
     if (legBody && step.legsData) {
       legBody.innerHTML = step.legsData.map((l, i) => `
         <tr>
-          <td><strong>${l.action} ${l.qty}x ${l.strike} ${l.type}</strong></td>
+          <td style="position:sticky; left:0; background:#ffffff; z-index:2;"><strong>${l.action} ${l.qty}x ${l.strike} ${l.type}</strong></td>
           <td class="num">₹${l.entryPrice.toFixed(1)}</td>
           <td class="num">₹${l.currentPrice.toFixed(1)}</td>
           <td class="num" style="color:${l.pnl >= 0 ? '#15824c' : '#cf3746'}; font-weight:700;">${(l.pnl >= 0 ? '+' : '')}₹${Math.round(l.pnl).toLocaleString('en-IN')}</td>
@@ -844,7 +850,7 @@
           <td class="num" style="color:${r.dayChg >= 0 ? '#15824c' : '#cf3746'}; font-weight:600;">${(r.dayChg >= 0 ? '+' : '')}${r.dayChg.toFixed(2)}</td>
           <td class="num" style="color:${r.dailyNetPnl >= 0 ? '#15824c' : '#cf3746'}; font-weight:700;">${(r.dailyNetPnl >= 0 ? '+' : '')}₹${r.dailyNetPnl.toLocaleString('en-IN')}</td>
           <td class="num" style="color:${r.cumNetPnl >= 0 ? '#0f8271' : '#cf3746'}; font-weight:800;">${(r.cumNetPnl >= 0 ? '+' : '')}₹${r.cumNetPnl.toLocaleString('en-IN')}</td>
-          <td style="text-align:center;">${r.dailyNetPnl >= 0 ? '✅' : 'âŒ'}</td>
+          <td style="text-align:center;">${r.dailyNetPnl >= 0 ? '✅' : '❌'}</td>
         </tr>
       `).join('');
     }

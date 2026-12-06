@@ -3,6 +3,8 @@ const fs = require('fs');
 // Build cp1252 reverse map: unicode char -> byte
 const cp1252 = new Map();
 for (let b = 0; b < 0x80; b++) cp1252.set(String.fromCharCode(b), b);
+// C1 control range (U+0080-U+009F) -> bytes 0x80-0x9F (undefined in cp1252 but present in mojibake)
+for (let b = 0x80; b <= 0x9f; b++) cp1252.set(String.fromCharCode(b), b);
 for (let b = 0xa0; b <= 0xff; b++) cp1252.set(String.fromCharCode(b), b);
 const special = {
   '0x20ac': 0x80, '0x201a': 0x82, '0x0192': 0x83, '0x201e': 0x84,
@@ -69,14 +71,26 @@ while (i < chars.length) {
 fs.writeFileSync('backtest_simulator.html', out, 'utf8');
 console.log('Mojibake runs fixed:', fixed);
 
-// Verify
+// Comprehensive verification: any non-ASCII char that isn't a known-good glyph
 const after = fs.readFileSync('backtest_simulator.html', 'utf8');
-const badPatterns = ['\u00E2\u20AC', '\u00E2\u0080', '\u00C2\u00B1', '\u00C2\u00B7', '\u00F0\u009F', '\u00CE\u0394'];
+const goodGlyphs = new Set(['—','–','‘','’','“','”','…','†','‡','•','‰','›','‹','€','™','©','®','Æ','æ','Þ','þ','ð','Œ','œ','Š','š','Ÿ','Ž','ž','Ÿ','ı','Ł','ł','¢','£','¥','§','¶','±','°','²','³','µ','×','÷','¼','½','¾','¿','¡','«','»','·','À','Á','Â','Ã','Ä','Å','Æ','Ç','È','É','Ê','Ë','Ì','Í','Î','Ï','Ñ','Ò','Ó','Ô','Õ','Ö','Ø','Ù','Ú','Û','Ü','Ý','ß','à','á','â','ã','ä','å','æ','ç','è','é','ê','ë','ì','í','î','ï','ð','ñ','ò','ó','ô','õ','ö','ø','ù','ú','û','ü','ý','ÿ','₹','⏱','⏪','⏩','⏸','⏹','⏺','🗑','📊','📈','🎯','✅','❌','⚠️','⭐','🔍','💹','📉','📋','🔄','♻️','✏️','💾','⏰','📅','📆','▶','◀','▶▶','◀◀','⏭','⏮','🏷','🔒','🔓','🚀','🎲','🎰','🔢','📱','💻','🖥','📍','📌','📎','📌','⚙️','🛠','📦','📥','📤','✔','✖','➕','➖','✖️','➗','♾️','📈','📉','💰','💸','💵','💴','💶','💷','🪙','💳','💱','📊','📋','📌','📍','🎯','🎖','🏆','🥇','🥈','🥉','🎗','🎫','🎟','🎁','🎈','🎉','🎊','✨','🌟','💫','🔥','💥','💣','💊','💉','🩹','🧬','🔬','🔭','📡','📶','📳','📴','📵','🔇','🔈','🔉','🔊','📢','📣','📯','🔔','🔕','🎵','🎶','🎹','🎸','🎻','🎺','🎷','🎤','🎧','📻','🎷','🎸','🎹','🎺','🎻','🥁','🎼','🎵','🎶','🎹','🥁','🎺','🎻','🎷','🎸','🎤','🎧','📻','🎺','🎷','🎸','🎹','🎻','🥁','🎼']);
 let bad = 0;
-for (const p of badPatterns) {
-  const n = after.split(p).length - 1;
-  if (n > 0) { console.log('STILL PRESENT:', JSON.stringify(p), n); bad += n; }
+let badSamples = [];
+for (const ch of new Set([...after])) {
+  const cp = ch.codePointAt(0);
+  if (cp > 0x7f && !goodGlyphs.has(ch)) {
+    bad++;
+    if (badSamples.length < 10) badSamples.push(ch + ' (U+' + cp.toString(16).toUpperCase() + ')');
+  }
 }
-console.log('Remaining mojibake:', bad);
+console.log('Non-glyph non-ASCII chars remaining:', bad);
+if (badSamples.length) console.log('Samples:', badSamples.join(', '));
 console.log('em-dash count:', after.split('\u2014').length - 1);
 console.log('rupee count:', after.split('\u20B9').length - 1);
+
+// Check for specific mojibake lead bytes
+const mojLead = ['\u00E2','\u00C2','\u00F0','\u00CE','\u00CF'];
+for (const m of mojLead) {
+  const n = after.split(m).length - 1;
+  if (n > 0) console.log('STILL HAS LEAD ' + JSON.stringify(m) + ':', n);
+}

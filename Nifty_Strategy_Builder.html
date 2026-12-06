@@ -1503,6 +1503,10 @@
         </div>
       <div id="status" class="status-line" role="status" aria-live="polite">Loading NSE option chain…</div>
       <span id="dataSourceStatus" class="status-badge" title="Data source health">Connecting…</span>
+      <div id="nseFailureBanner" role="alert" style="display:none; background:#cf3746; color:#ffffff; padding:10px 14px; border-radius:8px; margin:10px 0; font-size:13px; font-weight:700; box-shadow:0 2px 10px rgba(207,55,70,.35); display:none; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span>⚠ NSE connection failed — prices are simulated and may be stale.</span>
+        <button type="button" onclick="document.getElementById('refreshBtn').click();" style="background:#ffffff; color:#cf3746; border:0; border-radius:6px; padding:5px 12px; font-size:12px; font-weight:800; cursor:pointer;">Retry now</button>
+      </div>
       <div id="inlineDisclaimer" style="font-size:10.5px; color:var(--muted); margin-top:8px; line-height:1.5;">
         <strong>Disclaimer:</strong> NIFTY Strategy Builder is an educational decision-support tool. It does not provide financial or investment advice and does not execute real-money brokerage orders. Market data sourced live from the local NSE India bridge. Options trading involves substantial risk; past performance does not guarantee future results. <a href="https://www.rbi.org.in" target="_blank" rel="noopener" style="color:var(--teal);">Full disclaimer</a>.
       </div>
@@ -1566,7 +1570,7 @@
           <h2>Strategies</h2>
           <span class="muted" id="templateCount"></span>
         </div>
-        <details id="filterSetsDetails" style="border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-bottom:12px;">
+        <details id="filterSetsDetails" style="border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-bottom:18px;">
           <summary style="padding:8px 12px; font-weight:700; font-size:12px; color:var(--text); list-style:none; cursor:pointer;">Filter Sets <span style="float:right; font-weight:400;">▼</span></summary>
           <div class="strat-pill-row" id="stratPillRow" role="group" aria-label="Quick filter strategies by group" style="padding:8px 12px 4px; display:flex; gap:8px; flex-wrap:wrap;">
           <button class="strat-pill active" type="button" data-pill="all" aria-pressed="true">All</button>
@@ -9582,6 +9586,7 @@
         const statusEl = $('#status');
         const badge = $('#dataSourceStatus');
         const marketChip = $('#mktStatusChip');
+        const banner = $('#nseFailureBanner');
         switch (s) {
           case 'loading':
             if (statusEl) statusEl.textContent = 'Loading NSE option chain…';
@@ -9589,18 +9594,21 @@
             if (badge) badge.innerHTML = '<span class="dot"></span>Refreshing';
             if (marketChip) marketChip.className = 'chip offline';
             if (marketChip) marketChip.innerHTML = 'Loading';
+            if (banner) banner.style.display = 'none';
             break;
           case 'connected':
             if (badge) badge.className = 'status-badge connected';
             if (badge) badge.innerHTML = '<span class="dot"></span>Connected';
             if (statusEl) statusEl.textContent = `NSE snapshot · Exchange timestamp: ${state.chain?.records?.timestamp || 'unavailable'}`;
             if (marketChip) { marketChip.className = 'chip info'; marketChip.textContent = 'NSE Snapshot'; }
+            if (banner) banner.style.display = 'none';
             break;
           case 'delayed':
             if (statusEl) statusEl.textContent = `Showing last available NSE snapshot · Exchange timestamp: ${state.chain?.records?.timestamp || 'unavailable'}`;
             if (badge) badge.className = 'status-badge delayed';
             if (badge) badge.innerHTML = '<span class="dot"></span>Delayed (Cache)';
             if (marketChip) { marketChip.className = 'chip offline'; marketChip.textContent = 'Cached Snapshot'; }
+            if (banner) banner.style.display = 'none';
             break;
           case 'failed':
             if (statusEl) statusEl.textContent = 'NSE connection failed.';
@@ -9608,6 +9616,7 @@
             if (badge) badge.className = 'status-badge failed';
             if (badge) badge.innerHTML = '<span class="dot"></span>Failed';
             if (marketChip) { marketChip.className = 'chip offline'; marketChip.textContent = 'NSE Unavailable'; }
+            if (banner) banner.style.display = 'flex';
             break;
         }
       }
