@@ -4,6 +4,9 @@
 const http = require('node:http');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
+const { promisify } = require('node:util');
+const { gzip } = require('node:zlib');
+const gzipAsync = promisify(gzip);
 const { reviewAppLayout } = require('./src/services/gemini-page-review');
 const pricing = require('./src/services/pricing');
 const { freeRecommend } = require('./src/services/ai.js');
@@ -154,32 +157,43 @@ const STATIC_TYPES = {
 };
 const PUBLIC_ASSETS = new Set(['payoff-math.js', 'backtest-core.js', 'historical-data.js', 'chain-data.csv', 'chain-data-daily.csv', 'libs/chart.umd.min.js']);
 
-async function serveHtmlFile(response, filePath, errorMessage) {
+function acceptsGzip(request) {
+  const encoding = request?.headers?.['accept-encoding'];
+  return typeof encoding === 'string' && encoding.includes('gzip');
+}
+
+async function serveHtmlFile(response, filePath, errorMessage, request) {
   try {
     const html = await readFile(filePath);
+    const useGzip = acceptsGzip(request) && html.length > 1024;
+    const payload = useGzip ? await gzipAsync(html) : html;
     response.writeHead(200, {
       ...CORS_HEADERS,
       'Cache-Control': 'no-store',
-      'Content-Type': 'text/html; charset=utf-8'
+      'Content-Type': 'text/html; charset=utf-8',
+      ...(useGzip ? { 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding' } : {})
     });
-    response.end(html);
+    response.end(payload);
   } catch (error) {
     console.error(`${errorMessage}: ${error.message}`);
     sendJson(response, 500, { error: errorMessage });
   }
 }
 
-async function serveStaticFile(response, filePath) {
+async function serveStaticFile(response, filePath, request) {
   try {
     const body = await readFile(filePath);
     const isGzipCsv = filePath.endsWith('.csv.gz');
+    const useGzip = !isGzipCsv && acceptsGzip(request) && body.length > 1024;
+    const payload = useGzip ? await gzipAsync(body) : body;
     response.writeHead(200, {
       ...CORS_HEADERS,
       'Cache-Control': 'no-store',
       'Content-Type': isGzipCsv ? STATIC_TYPES['.csv'] : STATIC_TYPES[path.extname(filePath)] || 'application/octet-stream',
-      ...(isGzipCsv ? { 'Content-Encoding': 'gzip' } : {})
+      ...(isGzipCsv || useGzip ? { 'Content-Encoding': 'gzip' } : {}),
+      ...(useGzip ? { 'Vary': 'Accept-Encoding' } : {})
     });
-    response.end(body);
+    response.end(payload);
   } catch {
     sendJson(response, 404, { error: 'Not found.' });
   }
@@ -396,22 +410,22 @@ const server = http.createServer(async (request, response) => {
   }
 
   if (url.pathname === '/' || url.pathname === '/Nifty_Strategy_Builder.html') {
-    await serveHtmlFile(response, APP_PATH, 'Could not load Nifty_Strategy_Builder.html.');
+    await serveHtmlFile(response, APP_PATH, 'Could not load Nifty_Strategy_Builder.html.', request);
     return;
   }
 
   if (url.pathname === '/portfolio' || url.pathname === '/Nifty_Portfolio.html') {
-    await serveHtmlFile(response, PORTFOLIO_PATH, 'Could not load Nifty_Portfolio.html.');
+    await serveHtmlFile(response, PORTFOLIO_PATH, 'Could not load Nifty_Portfolio.html.', request);
     return;
   }
 
   if (url.pathname === '/backtest' || url.pathname === '/simulator' || url.pathname === '/backtest_simulator.html') {
-    await serveHtmlFile(response, SIMULATOR_PATH, 'Could not load backtest_simulator.html.');
+    await serveHtmlFile(response, SIMULATOR_PATH, 'Could not load backtest_simulator.html.', request);
     return;
   }
 
   if (url.pathname === '/gemini-review' || url.pathname === '/gemini-layout-review.html') {
-    await serveHtmlFile(response, GEMINI_REVIEW_PATH, 'Could not load Gemini layout review page.');
+    await serveHtmlFile(response, GEMINI_REVIEW_PATH, 'Could not load Gemini layout review page.', request);
     return;
   }
 
