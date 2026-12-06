@@ -2,7 +2,7 @@
 
 (function attachGeminiLayoutReview(root) {
   const API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
-  const MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash'];
+  const MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
   const DEFAULT_REQUEST_TIMEOUT_MS = 45_000;
   const PAGE_LABELS = ['Strategy Builder', 'Portfolio', 'Options Simulator'];
   const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
