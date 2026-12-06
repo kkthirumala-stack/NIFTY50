@@ -9,10 +9,12 @@
 //   Rs 20/leg + slippage 0.5 pt x lot 65 x qty per leg (the ORIGINAL harness
 //   charged slippage per leg ignoring qty — that error is NOT repeated here).
 // Safe window: expiries 2025-02-25 .. 2026-11-24 (92 trades). The 2026-12-01
-// expiry is EXCLUDED (no 1-Dec close yet; its exit would be priced at the
-// flat 27-Nov close). The 2026-11-24 expiry exits at the interpolated 24-Nov
-// spot (midpoint of the 23- and 25-Nov closes) because 24 Nov was a market
-// holiday — disclosed in the report, not hidden.
+// expiry is EXCLUDED by design (the window is frozen at the 92-trade
+// baseline the buckets were published on; the 1-Dec close has settled
+// since, but adding it would move every figure). The 2026-11-24 expiry
+// settles at the 23-Nov close (the previous trading day — 24 Nov was a
+// market holiday, and NSE settles a holiday expiry at the previous close,
+// labelled carried, not interpolated).
 // Usage: node validate45-v2.js [csvPath]   (default: chain-data-daily.csv)
 const fs = require('fs');
 const path = require('path');

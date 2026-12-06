@@ -97,6 +97,9 @@
   // theta is per-year; vega/rho are per 1.0 (100%) vol/rate change.
   function optionGreeks(type, spot, strike, years, vol, rate = CONFIG.RISK_FREE_RATE) {
     const g = { delta: 0, gamma: 0, theta: 0, vega: 0, rho: 0 };
+    // A future's delta is 1 by construction (gains ₹1 per ₹1 rise in the
+    // underlying) and it has no gamma/theta/vega — time and vol do not apply.
+    if (type === 'FUT') { g.delta = 1; return g; }
     if (years <= 0 || !Number.isFinite(spot) || !Number.isFinite(strike)
       || spot <= 0 || strike <= 0 || !Number.isFinite(vol) || vol <= 0) return g;
     const sigmaTime = vol * Math.sqrt(years);
@@ -143,6 +146,8 @@
   // when no vol in [volMin, volMax] reproduces `target`, or when inputs are invalid.
   function impliedVolatility(type, spot, strike, years, target, rate = CONFIG.RISK_FREE_RATE,
     volMin = 1e-4, volMax = 5, tol = 1e-6, maxIter = 100) {
+    // A future has no implied volatility (its price is the underlying).
+    if (type === 'FUT') return null;
     if (!Number.isFinite(target) || target < 0 || years <= 0) return null;
     if (!Number.isFinite(spot) || !Number.isFinite(strike) || spot <= 0 || strike <= 0) return null;
     const intrinsic = type === 'CE' ? Math.max(spot - strike * Math.exp(-rate * years), 0)
@@ -167,6 +172,9 @@
   // and null when the inputs cannot produce a finite price. `rate` defaults
   // to 0.065 (6.5%) but is configurable; `vol === 0` prices deterministically.
   function optionModelPrice(type, spot, strike, years, vol, rate = CONFIG.RISK_FREE_RATE) {
+    // A future trades at the underlying (cost of carry ignored — the
+    // builder has no live futures feed; the UI labels it as the spot).
+    if (type === 'FUT') return Number.isFinite(spot) && spot > 0 ? spot : null;
     if (years <= 0) {
       if (!Number.isFinite(spot) || !Number.isFinite(strike)) return null;
       return type === 'CE' ? Math.max(spot - strike, 0) : Math.max(strike - spot, 0);
@@ -200,6 +208,12 @@
         || !Number.isFinite(entry)) return sum;
       const qty = Number(leg.qty);
       if (!Number.isFinite(qty) || qty === 0) return sum;
+      // Futures settle at the underlying: P/L is (spot − entry) long,
+      // (entry − spot) short. No strike is needed for a future leg.
+      if (leg.type === 'FUT') {
+        const diff = leg.action === 'BUY' ? spot - entry : entry - spot;
+        return sum + diff * qty * lotSize;
+      }
       const strike = Number(leg.strike);
       if (!Number.isFinite(strike)) return sum;
       const intrinsic = leg.type === 'CE' ? Math.max(spot - strike, 0) : Math.max(strike - spot, 0);
@@ -208,13 +222,16 @@
     }, 0);
   }
 
-  // Slope of the payoff for spot above the highest strike (calls only).
+  // Slope of the payoff for spot above the highest strike (calls and
+  // futures — a future's payoff is linear in spot everywhere, so it
+  // contributes its signed qty to the right-hand slope just like a call).
   // Unpriced legs are excluded, matching payoffAt's treatment of those legs.
   function rightSlopeOf(legs, lotSize) {
     return legs.reduce((slope, leg) => {
       const entry = Number(leg.entryPrice);
       if (leg.entryPrice === null || leg.entryPrice === undefined
-        || !Number.isFinite(entry) || entry < 0 || leg.type !== 'CE') return slope;
+        || !Number.isFinite(entry) || entry < 0) return slope;
+      if (leg.type !== 'CE' && leg.type !== 'FUT') return slope;
       return slope + (leg.action === 'BUY' ? 1 : -1) * Number(leg.qty) * lotSize;
     }, 0);
   }
@@ -430,13 +447,16 @@
     const lots = Number(lotSize) || CONFIG.LOT_SIZE;
     const s = Number(spot) || CONFIG.FALLBACK_SPOT;
 
-    // Separate sells and buys
-    const sells = legs.filter(l => l.action === 'SELL');
-    const buys = legs.filter(l => l.action === 'BUY');
+    // Separate sells and buys (options only — a future's entry price is
+    // not a premium, so futures never enter the credit math below).
+    const optLegs = legs.filter(l => l.type !== 'FUT');
+    const futLegs = legs.filter(l => l.type === 'FUT');
+    const sells = optLegs.filter(l => l.action === 'SELL');
+    const buys = optLegs.filter(l => l.action === 'BUY');
 
-    // Net premium per lot
+    // Net premium per lot (options only)
     let netCreditPerLot = 0;
-    legs.forEach(l => {
+    optLegs.forEach(l => {
       const premium = Number(l.entryPrice || 0) * Number(l.qty || 1);
       if (l.action === 'SELL') netCreditPerLot += premium;
       else netCreditPerLot -= premium;
@@ -466,6 +486,14 @@
     } else {
       // Long-only: premium paid is the max loss
       margin = Math.abs(netCreditPerLot) * lots;
+    }
+
+    // Futures legs: SPAN-style margin ~12% of notional per lot, on top of
+    // any options margin (a future's risk is linear and uncapped, and its
+    // entry price is not a premium, so the branches above cannot price it).
+    if (futLegs.length) {
+      const futNotional = futLegs.reduce((sum, l) => sum + Math.abs(Number(l.qty || 1)) * s * lots, 0);
+      margin += futNotional * 0.12;
     }
 
     // Add exposure margin (typically 3-5% for index options)

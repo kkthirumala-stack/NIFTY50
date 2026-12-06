@@ -2,9 +2,26 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { defaultRange, isoDay, parseCsv, mergeHistoricalData, historicalTrade, historicalTrades, rollingTrades, spotOnOrBefore, scenario, monteCarlo, quotesFromSnapshots } = require('./backtest-core.js');
+const { defaultRange, isoDay, parseCsv, mergeHistoricalData, historicalTrade, historicalTrades, rollingTrades, spotOnOrBefore, scenario, monteCarlo, quotesFromSnapshots, price } = require('./backtest-core.js');
 
 const within = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
+
+// How many weekly expiries in the loaded CSV can actually be traded: an
+// expiry counts when a settlement observation exists on or before the
+// expiry date (up to 4 days back — a holiday expiry settles at the
+// previous close, NSE's rule) and an entry observation exists on or
+// before entry day (7 days earlier, also up to 4 days back). The base
+// grows as the CSV extends (92 through the 24-Nov-2026 expiry, 93 once
+// the 1-Dec-2026 expiry settled, plus the holiday expiries the old
+// exact-match rule skipped), so tests must derive it from the data
+// instead of hard-coding a count that breaks on the next commit.
+function tradeableExpiryCount(hist) {
+  const { observations, expiries } = hist;
+  return expiries.filter(exp => {
+    const entryIso = new Date(new Date(exp + 'T00:00:00Z').getTime() - 7 * 86400000).toISOString().slice(0, 10);
+    return Boolean(spotOnOrBefore(observations, exp, 4)) && Boolean(spotOnOrBefore(observations, entryIso, 4));
+  }).length;
+}
 
 test('parses observation dates independently of expiry and ignores ambiguous option LTP', () => {
   const csv = '\uFEFFExpiry Date,Date,Underlying Value,CE IV,Note\r\n25-Jan-2027,05/01/2027,"24,100",16,"strikes, averaged"\r\n25-Jan-2027,20/01/2027,24500,,x\r\n25-Jan-2027,31/02/2027,24000,12,x';
@@ -292,7 +309,7 @@ test('historicalTrades prices options with the shared Black-Scholes price, not t
   // After the fix these must match rollingTrades exactly (same legs, same price).
   const rollStraddle = rollingTrades(hist, [['SELL', 'CE', 0, 1], ['SELL', 'PE', 0, 1]]);
   const rollCondor = rollingTrades(hist, [['BUY', 'PE', -800, 1], ['SELL', 'PE', -400, 1], ['SELL', 'CE', 400, 1], ['BUY', 'CE', 800, 1]]);
-  assert.equal(straddle.length, 92);
+  assert.equal(straddle.length, tradeableExpiryCount(hist)); // weekly base, derived from the CSV (grows as it extends)
   assert.ok(Math.abs(straddle.reduce((a, r) => a + r.netPnl, 0) - rollStraddle.totalNet) < 1);
   assert.ok(Math.abs(condor.reduce((a, r) => a + r.netPnl, 0) - rollCondor.totalNet) < 1);
   // The old buggy price overstated the straddle by ~12x; the corrected total is under 200k.
@@ -303,7 +320,7 @@ test('historicalTrades bull call spread can win (debit sign fixed)', () => {
   const fs = require('node:fs');
   const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
   const bull = historicalTrades(hist, { strategy: 'bull_call_spread' });
-  assert.equal(bull.length, 92);
+  assert.equal(bull.length, tradeableExpiryCount(hist)); // same weekly base as above
   assert.ok(bull.filter(r => r.netPnl > 0).length > 0, 'a debit spread must win on up weeks');
   assert.ok(bull.reduce((a, r) => a + r.netPnl, 0) > -200000, 'total must not be the old -1.1m artefact');
 });
@@ -313,8 +330,9 @@ test('rollingTrades backtests any template over all weekly expiries', () => {
   const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
   const workbench = [['SELL', 'PE', -500, 1], ['BUY', 'PE', -1100, 1], ['SELL', 'PE', -1500, 1], ['BUY', 'PE', -2200, 1], ['BUY', 'PE', -2700, 1], ['SELL', 'PE', -3300, 1], ['SELL', 'CE', 500, 1], ['BUY', 'CE', 1100, 1], ['SELL', 'CE', 1500, 1], ['BUY', 'CE', 2200, 1], ['BUY', 'CE', 2700, 1], ['SELL', 'CE', 3300, 1]];
   const result = rollingTrades(hist, workbench);
-  assert.equal(result.trades.length, 92);
-  assert.ok(result.wins > 0 && result.wins < 92);
+  const expectedTrades = tradeableExpiryCount(hist);
+  assert.equal(result.trades.length, expectedTrades); // rolling base, same growth as above
+  assert.ok(result.wins > 0 && result.wins < expectedTrades);
   assert.ok(Number.isFinite(result.totalNet) && Number.isFinite(result.maxDrawdown));
   assert.deepEqual(rollingTrades(hist, []), { trades: [], wins: 0, winRate: 0, totalNet: 0, avgNet: 0, best: 0, worst: 0, maxDrawdown: 0 });
 });
@@ -346,7 +364,12 @@ test('scenario labels backfilled and carried-forward marks honestly', () => {
   assert.ok(early.rows.length > 0);
   assert.ok(early.rows.every((row) => row.spotSource === 'backfilled'), `sources: ${[...new Set(early.rows.map((r) => r.spotSource))].join(',')}`);
   // Start after the series: marks carry the last observation forward.
-  const late = scenario({ legs, start: '2026-12-01', end: '2026-12-08', startSpot: 25400, vol: 0.15, lotSize: 65, slippage: 0.5, series: hist.observations });
+  // The window is derived from the CSV's last date (it used to be a
+  // hardcoded Dec 2026 window, which broke when the series grew past it).
+  const lastIso = hist.observations[hist.observations.length - 1].iso;
+  const lateStart = new Date(Date.parse(lastIso + 'T00:00:00Z') + 3 * 86400000).toISOString().slice(0, 10);
+  const lateEnd = new Date(Date.parse(lastIso + 'T00:00:00Z') + 7 * 86400000).toISOString().slice(0, 10);
+  const late = scenario({ legs, start: lateStart, end: lateEnd, startSpot: 25400, vol: 0.15, lotSize: 65, slippage: 0.5, series: hist.observations });
   assert.ok(late.rows.length > 0);
   assert.ok(late.rows.every((row) => row.spotSource === 'carried-forward'), `sources: ${[...new Set(late.rows.map((r) => r.spotSource))].join(',')}`);
   // Inside the series, the label follows the CSV row's own source. The CSV
@@ -360,7 +383,7 @@ test('scenario labels backfilled and carried-forward marks honestly', () => {
   assert.deepEqual(tail.rows.map((r) => r.spotSource), ['observed', 'observed']);
 });
 
-const { reanchorLegs, generateWeeklyExpiries } = require('./backtest-core.js');
+const { reanchorLegs, generateWeeklyExpiries, resolveTradeLegExpiry, nextUniqueName } = require('./backtest-core.js');
 
 test('reanchorLegs keeps each leg offset from the old anchor on the 50-pt grid', () => {
   const workbench = [
@@ -375,6 +398,44 @@ test('reanchorLegs keeps each leg offset from the old anchor on the 50-pt grid',
   assert.ok(moved.every((l) => l.entryPrice === null), 'entry prices cleared for re-pricing');
   assert.deepEqual(workbench.map((l) => l.strike), [25100, 24500, 26100, 26700], 'input legs not mutated');
   assert.deepEqual(reanchorLegs(workbench, 25600, 25607.2).map((l) => l.strike), [25100, 24500, 26100, 26700], 'same-spot re-anchor is a no-op');
+});
+
+// Fix round 5 Dec 2026: a saved paper trade's leg must be priced at the
+// trade's own expiry, never at the builder's current main expiry (which
+// resets to nearest on reload — a 25-Jan-2027 condor was re-priced at the
+// 08-Dec chain and showed a phantom ₹11,752 profit).
+test('resolveTradeLegExpiry prefers the leg, then the trade, then the main expiry', () => {
+  assert.equal(resolveTradeLegExpiry(null, '25-Jan-2027', '08-Dec-2026'), '25-Jan-2027', 'trade expiry beats main expiry');
+  assert.equal(resolveTradeLegExpiry('08-Dec-2026', '25-Jan-2027', '08-Dec-2026'), '08-Dec-2026', 'an explicit per-leg expiry (calendar) still wins');
+  assert.equal(resolveTradeLegExpiry(null, null, '08-Dec-2026'), '08-Dec-2026', 'no trade expiry falls back to main');
+  assert.equal(resolveTradeLegExpiry(null, null, null), '', 'nothing set resolves to empty');
+  assert.equal(resolveTradeLegExpiry(undefined, '25-Jan-2027', '08-Dec-2026'), '25-Jan-2027', 'undefined leg expiry is the same as null');
+});
+
+// Fix round 5 Dec 2026: Sync from Builder must carry the builder's current
+// legs re-based to the replay start-date spot (reanchorLegs), so the
+// Wide Iron Condor built at ATM 25,700 replays at the 1 Sep 2026 ATM
+// (24,055.80) with its ±1000/±1500 offsets intact, not as far-away strikes.
+test('sync payload re-anchors the condor offsets to the replay start spot', () => {
+  const condor = [
+    { action: 'SELL', type: 'PE', strike: 24700, qty: 1 },
+    { action: 'BUY', type: 'PE', strike: 24200, qty: 1 },
+    { action: 'SELL', type: 'CE', strike: 26700, qty: 1 },
+    { action: 'BUY', type: 'CE', strike: 27200, qty: 1 }
+  ];
+  const anchored = reanchorLegs(condor, 25700, 24055.80);
+  assert.deepEqual(anchored.map((l) => l.strike), [23050, 22550, 25050, 25550], 'offsets -1000/-1500/+1000/+1500 kept around the 24,050 ATM');
+  assert.ok(anchored.every((l) => l.entryPrice === null), 'entry prices cleared for re-pricing at the start date');
+});
+
+// Fix round 5 Dec 2026: Save Strategy no longer asks for a name with a
+// blocking prompt() (a dismissed prompt silently aborted the save); it
+// saves under the template name, de-duplicated here.
+test('nextUniqueName de-duplicates saved strategy names', () => {
+  assert.equal(nextUniqueName([], 'Long Range Wide Iron Condor ±1000/±1500'), 'Long Range Wide Iron Condor ±1000/±1500');
+  assert.equal(nextUniqueName(['Long Range Wide Iron Condor ±1000/±1500'], 'Long Range Wide Iron Condor ±1000/±1500'), 'Long Range Wide Iron Condor ±1000/±1500 (2)');
+  assert.equal(nextUniqueName(['X', 'X (2)'], 'X'), 'X (3)');
+  assert.equal(nextUniqueName(null, ''), 'Custom Paper Strategy');
 });
 
 test('generateWeeklyExpiries returns every weekly Tuesday, including 1st-of-month expiries', () => {
@@ -456,4 +517,354 @@ test('historicalTrades and rollingTrades agree to the rupee on identical legs', 
     });
     assert.ok(Math.abs(a.reduce((t, x) => t + x.netPnl, 0) - b.totalNet) < 0.01, `${strategy} total`);
   }
+});
+
+// ── Round 4 regression tests ──
+
+test('M2: a holiday expiry settles at the previous close instead of being skipped', () => {
+  // No observation on the expiry day itself (Friday 2027-01-15 is a
+  // holiday); the previous close (Thu 2027-01-14) is the settlement.
+  const series = parseCsv('Date,Spot\n2027-01-11,24500\n2027-01-12,24600\n2027-01-13,24700\n2027-01-14,24800').observations;
+  const trade = historicalTrade(series, '2027-01-15', 4, 0);
+  assert.ok(trade, 'holiday expiry still trades');
+  assert.equal(trade.exit.iso, '2027-01-14', 'exit settles at the previous close');
+  assert.equal(trade.exit.spot, 24800);
+  assert.equal(trade.entry.iso, '2027-01-11');
+  // And the trade-count functions include the holiday expiry too.
+  const hist = parseCsv([
+    'Expiry Date,Date,Underlying Value,CE IV',
+    '15-Jan-2027,04/01/2027,"24,000",12',
+    '15-Jan-2027,05/01/2027,"24,100",12',
+    '15-Jan-2027,06/01/2027,"24,200",12',
+    '15-Jan-2027,07/01/2027,"24,300",12',
+    '15-Jan-2027,08/01/2027,"24,400",12',
+    '15-Jan-2027,11/01/2027,"24,500",12',
+    '15-Jan-2027,12/01/2027,"24,600",12',
+    '15-Jan-2027,13/01/2027,"24,700",12',
+    '15-Jan-2027,14/01/2027,"24,800",12',
+  ].join('\n'));
+  assert.deepEqual(hist.expiries, ['2027-01-15']);
+  const trades = historicalTrades(hist, { strategy: 'short_straddle' });
+  assert.equal(trades.length, 1, 'holiday expiry is included, not skipped');
+  assert.equal(trades[0].expiry, '2027-01-15');
+  const rolled = rollingTrades(hist, [['SELL', 'CE', 0, 1], ['SELL', 'PE', 0, 1]]);
+  assert.equal(rolled.trades.length, 1, 'rollingTrades includes it too');
+});
+
+test('M6: quotesFromSnapshots skips a stale 0 LTP where the leg has intrinsic value', () => {
+  const snap = {
+    date: '2026-12-04', expiry: '2026-12-08', spot: 25699,
+    strikes: [
+      { strike: 22050, ceLtp: 0, peLtp: 5 },       // deep-ITM CE: 0 is stale, skipped; OTM PE 5 kept
+      { strike: 26000, ceLtp: 0, peLtp: 0 },       // OTM CE 0 kept (worthless); ITM PE (₹301 intrinsic) 0 is stale, skipped
+      { strike: 25000, ceLtp: 123.45, peLtp: 0 },  // ITM CE nonzero kept; OTM PE 0 kept (worthless)
+      { strike: 24000, ceLtp: 5, peLtp: 0 },       // ITM CE 5 kept; OTM PE 0 kept (worthless)
+    ],
+  };
+  const q = quotesFromSnapshots(snap);
+  assert.equal(q['2026-12-04|2026-12-08|CE|22050'], undefined, 'stale 0 on an ITM call is not stored');
+  assert.equal(q['2026-12-04|2026-12-08|PE|22050'], 5);
+  assert.equal(q['2026-12-04|2026-12-08|CE|26000'], 0, '0 kept for a worthless call');
+  assert.equal(q['2026-12-04|2026-12-08|PE|26000'], undefined, 'stale 0 on an ITM put is not stored');
+  assert.equal(q['2026-12-04|2026-12-08|CE|25000'], 123.45);
+  assert.equal(q['2026-12-04|2026-12-08|PE|25000'], 0);
+  assert.equal(q['2026-12-04|2026-12-08|CE|24000'], 5);
+  assert.equal(q['2026-12-04|2026-12-08|PE|24000'], 0);
+});
+
+test('L1: a CSV row labelled carried flows to scenario spotSource carried', () => {
+  const hist = parseCsv([
+    'Date,Spot,Source',
+    '2027-01-04,24000,observed',
+    '2027-01-05,24100,carried',
+  ].join('\n'));
+  assert.equal(hist.observations[1].source, 'carried');
+  const res = scenario({ legs: config.legs, start: '2027-01-04', end: '2027-01-05', startSpot: 24000, vol: 0.15, lotSize: 65, slippage: 0, series: hist.observations });
+  assert.deepEqual(res.rows.map((r) => r.spotSource), ['observed', 'carried']);
+});
+
+// ── Round 9 regression tests: stopLossPct 300 + conditionalLegs (D1/D4) ──
+
+// With a series, scenario() reprices the entry at the model price (entry
+// CE 100 ≈ ₹10.09, PE 120 ≈ ₹9.89 at spot 110, 5 DTE, IV 20%), so
+// premiumRef is |2*10.09 - 9.89| * 65 ≈ ₹668.51: the 3x stop is ₹2,005.53
+// and the 1.5x stop is ₹1,002.76. The spot path is chosen so the gross
+// P&L straddles them on different days: spot 102 (2 DTE) -> −₹1,563.4
+// (past 1.5x, short of 3x); spot 95 (1 DTE) -> −₹2,292.1 (past 3x).
+test('stopLossPct 300 fires at exactly 3x fixed initial credit, not at 1.5x', () => {
+  const spots = { '2027-01-08': 110, '2027-01-11': 102, '2027-01-12': 95, '2027-01-13': 95 };
+  const series = Object.entries(spots).map(([iso, spot]) => ({ iso, spot, iv: 0.2, hasIv: true }));
+  const base = { ...config, end: '2027-01-13', series };
+  // The threshold the stops are measured against, from the repriced entry.
+  const plain = scenario({ ...base, stopLossPct: 0 });
+  const premiumRef = Math.abs(plain.rows[0].legsData.reduce((s, l) => s + l.entryPrice * l.qty * 65 * (l.action === 'BUY' ? 1 : -1), 0));
+  assert.ok(premiumRef > 600 && premiumRef < 700, `premiumRef ${premiumRef}`);
+  assert.ok(plain.rows[1].cumGrossPnl <= -1.5 * premiumRef, 'day 1 gross is past 1.5x');
+  assert.ok(plain.rows[1].cumGrossPnl > -3 * premiumRef, 'day 1 gross is short of 3x');
+  assert.ok(plain.rows[2].cumGrossPnl <= -3 * premiumRef, 'day 2 gross is past 3x');
+  // 1.5x stop fires on the first dip (day 1).
+  const sl150 = scenario({ ...base, stopLossPct: 150 });
+  assert.equal(sl150.rows.length, 2, '1.5x stop closes on day 1');
+  assert.equal(sl150.rows.at(-1).iso, '2027-01-11');
+  assert.equal(sl150.rows.at(-1).closeReason, 'SL');
+  // 3x stop does NOT fire on that dip; it fires the next day.
+  const sl300 = scenario({ ...base, stopLossPct: 300 });
+  assert.equal(sl300.rows.length, 3, '3x stop survives day 1 and closes on day 2');
+  assert.equal(sl300.rows.at(-1).iso, '2027-01-12');
+  assert.equal(sl300.rows.at(-1).closeReason, 'SL');
+  // No stop: runs to expiry.
+  assert.equal(plain.rows.length, 4);
+  assert.equal(plain.rows.at(-1).closeReason, undefined);
+});
+
+// scenario() has no spot leg: a rally past the upper breakeven must NOT
+// close the trade. Upper breakeven here: 2*(S-100)*65 = 325 -> S = 102.5,
+// so spot 140 is far past it — and the trade still runs to expiry.
+test('the stop has no spot leg: a rally past the breakeven runs to expiry', () => {
+  const series = [
+    { iso: '2027-01-08', spot: 110, iv: 0.2, hasIv: true },
+    { iso: '2027-01-11', spot: 140, iv: 0.2, hasIv: true }
+  ];
+  const result = scenario({ ...config, stopLossPct: 300, series });
+  assert.equal(result.rows.length, 2, 'no early close on a rally');
+  assert.equal(result.rows.at(-1).closedEarly, undefined);
+  assert.ok(result.rows.at(-1).cumNetPnl > 0, 'the rally is a winning trade');
+});
+
+// Round-9 1:4 shape at NIFTY scale: BUY 1 CE 24100 / SELL 4 CE 24600.
+// The defensive put spread fires when 24100 < spot < 24600 and DTE > 7.
+const ratio14Legs = [
+  { action: 'BUY', type: 'CE', strike: 24100, qty: 1 },
+  { action: 'SELL', type: 'CE', strike: 24600, qty: 4 }
+];
+const putSpreadSpec = [{
+  once: true,
+  when: { type: 'spotBetween', low: 'K1', high: 'K2', minDte: 7 },
+  legs: [
+    { action: 'SELL', type: 'PE', strike: 'K1', qty: 2 },
+    { action: 'BUY', type: 'PE', strike: 'K1-500', qty: 2 }
+  ]
+}];
+const ratio14Series = (spots) => Object.entries(spots).map(([iso, spot]) => ({ iso, spot, iv: 0.15, hasIv: true }));
+const ratio14Base = (series) => ({
+  legs: ratio14Legs, start: '2027-01-08', end: '2027-01-22',
+  startSpot: 24350, vol: 0.15, lotSize: 65, slippage: 0, series
+});
+
+test('conditional legs appear only after the trigger day, at that day\'s mark', () => {
+  // Spot 24400 on 2027-01-11 (DTE 11 > 7) is strictly between K1 24100
+  // and K2 24600, so the spread fires that day; spot then stays flat.
+  const spots = {
+    '2027-01-08': 24000, '2027-01-11': 24400, '2027-01-12': 24400, '2027-01-13': 24400,
+    '2027-01-14': 24400, '2027-01-15': 24400, '2027-01-18': 24400, '2027-01-19': 24400,
+    '2027-01-20': 24400, '2027-01-21': 24400, '2027-01-22': 24400
+  };
+  const result = scenario({ ...ratio14Base(ratio14Series(spots)), conditionalLegs: putSpreadSpec });
+  assert.equal(result.rows[0].legsData.length, 2, 'entry day: initial legs only');
+  assert.equal(result.rows[0].conditionalFired, undefined);
+  assert.equal(result.rows[1].legsData.length, 2, 'trigger day: added legs join from the NEXT day, not this one');
+  assert.equal(result.rows[1].conditionalFired.length, 1, 'the trigger day is marked');
+  assert.equal(result.rows[1].conditionalFired[0].iso, '2027-01-11');
+  assert.equal(result.rows[2].legsData.length, 4, 'day after trigger: 2 added legs present');
+  assert.ok(result.rows.slice(2).every((r) => r.legsData.length === 4), 'added legs stay open to expiry');
+  assert.equal(result.terms.length, 4);
+  const added = result.terms.filter((l) => l.addedOn);
+  assert.equal(added.length, 2);
+  assert.ok(added.every((l) => l.addedOn === '2027-01-11'));
+  assert.deepEqual(added.map((l) => [l.action, l.type, l.strike, l.qty]), [['SELL', 'PE', 24100, 2], ['BUY', 'PE', 23600, 2]]);
+  // Entry price equals the trigger day's mark (BS model price at that
+  // day's spot/IV/DTE — no quotes supplied here).
+  within(added[0].entryPrice, price('PE', 24400, 24100, 11 / 365, 0.15, 0.065));
+  within(added[1].entryPrice, price('PE', 24400, 23600, 11 / 365, 0.15, 0.065));
+  // Trigger-day P&L is zero for the added legs: the trigger day's gross
+  // is identical with and without the spec.
+  const plain = scenario(ratio14Base(ratio14Series(spots)));
+  within(result.rows[1].cumGrossPnl, plain.rows[1].cumGrossPnl);
+  // Never before: no firing when spot stays below K1 the whole trade.
+  const lowSpots = {};
+  for (const d of Object.keys(spots)) lowSpots[d] = d === '2027-01-08' ? 24000 : 24000;
+  const low = scenario({ ...ratio14Base(ratio14Series(lowSpots)), conditionalLegs: putSpreadSpec });
+  assert.equal(low.terms.length, 2, 'spot below K1 never fires the spread');
+  assert.ok(low.rows.every((r) => r.conditionalFired === undefined));
+  // Never late: entering the band only at DTE <= 7 does not fire either.
+  const lateSpots = { ...spots };
+  for (const d of ['2027-01-11', '2027-01-12', '2027-01-13', '2027-01-14']) lateSpots[d] = 24000;
+  const late = scenario({ ...ratio14Base(ratio14Series(lateSpots)), conditionalLegs: putSpreadSpec });
+  assert.equal(late.terms.length, 2, 'DTE 7 on 2027-01-15 is not > 7, so no firing');
+});
+
+// The stop threshold stays FIXED on the original premiumRef after legs
+// are added: the spread fires on 2027-01-11, then spot rallies and gross
+// falls to -₹1,00,658 on 2027-01-14 — past the fixed 3x initial-credit
+// threshold (-₹66,816) but NOT past a recomputed 3x threshold that
+// includes the spread's credit (-₹1,01,927). A dynamic threshold would
+// have let the trade run on; the fixed one stops it on 2027-01-14.
+test('the stop threshold does not move after conditional legs are added', () => {
+  const spots = {
+    '2027-01-08': 24350, '2027-01-11': 24400, '2027-01-12': 24800, '2027-01-13': 25100,
+    '2027-01-14': 25400, '2027-01-15': 25700, '2027-01-18': 26000, '2027-01-19': 26200,
+    '2027-01-20': 26400, '2027-01-21': 26600, '2027-01-22': 26800
+  };
+  const series = ratio14Series(spots);
+  const initial = scenario(ratio14Base(series));
+  const netCredit0 = initial.terms.reduce((n, l) => n + (l.action === 'SELL' ? 1 : -1) * l.entryPrice * l.qty * 65, 0);
+  const result = scenario({ ...ratio14Base(series), conditionalLegs: putSpreadSpec, stopLossPct: 300 });
+  const spreadCredit = result.terms.filter((l) => l.addedOn)
+    .reduce((n, l) => n + (l.action === 'SELL' ? 1 : -1) * l.entryPrice * l.qty * 65, 0);
+  assert.ok(spreadCredit > 0, 'the added put spread is a credit spread');
+  assert.equal(result.rows.length, 5, 'stops on 2027-01-14, not later');
+  assert.equal(result.rows.at(-1).iso, '2027-01-14');
+  assert.equal(result.rows.at(-1).closeReason, 'SL');
+  const gross = result.rows.at(-1).cumGrossPnl;
+  assert.ok(gross <= -3 * netCredit0, `gross ${gross} breached the fixed 3x threshold ${-3 * netCredit0}`);
+  assert.ok(gross > -3 * (netCredit0 + spreadCredit), `gross ${gross} did NOT breach the dynamic 3x threshold ${-3 * (netCredit0 + spreadCredit)}`);
+  // And the day before, the fixed threshold had not been breached yet.
+  assert.ok(result.rows[3].cumGrossPnl > -3 * netCredit0, 'no stop on 2027-01-13');
+});
+
+test('conditionalLegs validates its spec instead of silently ignoring it', () => {
+  const base = ratio14Base(ratio14Series({ '2027-01-08': 24350, '2027-01-11': 24400, '2027-01-22': 24400 }));
+  assert.throws(() => scenario({ ...base, conditionalLegs: [{ once: true, when: { type: 'spotAbove', low: 'K1', high: 'K2' }, legs: putSpreadSpec[0].legs }] }), /unknown when\.type/);
+  assert.throws(() => scenario({ ...base, conditionalLegs: [{ once: true, when: { type: 'spotBetween', low: 'K3', high: 'K2' }, legs: putSpreadSpec[0].legs }] }), /unresolvable strike ref/);
+  assert.throws(() => scenario({ ...base, conditionalLegs: [{ once: true, when: { type: 'spotBetween', low: 'K1', high: 'K2' }, legs: [{ action: 'SELL', type: 'PE', strike: 'K1', qty: 0 }] }] }), /qty must be a positive whole number/);
+  assert.throws(() => scenario({ ...base, conditionalLegs: [{ once: true, when: { type: 'spotBetween', low: 'K1', high: 'K2' }, legs: [{ action: 'SELL', type: 'PE', strike: 'K1', qty: 1.5 }] }] }), /qty must be a positive whole number/);
+  assert.throws(() => scenario({ ...base, conditionalLegs: [{ once: true, when: { type: 'spotBetween', low: 'K1', high: 'K2' }, legs: [] }] }), /non-empty legs array/);
+  // A K2 ref with no SELL CE leg in the initial terms is unresolvable.
+  assert.throws(() => scenario({ ...base, legs: [{ action: 'BUY', type: 'CE', strike: 24100, qty: 1 }], conditionalLegs: putSpreadSpec }), /needs a SELL CE leg/);
+});
+
+test('D1 and D4 totals from the real CSV match the Monday re-derivation', () => {
+  const fs = require('node:fs');
+  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
+  const obs = hist.observations;
+  const DAY = 86400000;
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const expiries = [...hist.expiries].sort().filter((e) => e >= '2025-02-25' && e <= '2026-11-24');
+  assert.equal(expiries.length, 92);
+  // Round 10 (Monday convention): stops and conditional legs evaluate from
+  // the first observation day (i=0). Keep the validated baselines inline so
+  // this test does not depend on local scratch-harness output files.
+  const run = (expiry, extra) => {
+    const entry = iso(new Date(Date.parse(expiry + 'T12:00:00') - 45 * DAY));
+    const entryObs = spotOnOrBefore(obs, entry);
+    const legs = reanchorLegs(
+      [{ action: 'BUY', type: 'CE', strike: 25900, qty: 1 }, { action: 'SELL', type: 'CE', strike: 26400, qty: 4 }],
+      25600, entryObs.spot);
+    return scenario({
+      legs, start: entry, end: expiry, startSpot: entryObs.spot, vol: entryObs.iv,
+      lotSize: 65, slippage: 0.5, brokerage: 20, series: obs, repriceEntry: true, fullCosts: true, ...extra
+    });
+  };
+  const statsOf = (nets) => {
+    const total = nets.reduce((a, b) => a + b, 0);
+    let cum = 0, peak = 0, dd = 0;
+    for (const n of nets) { cum += n; peak = Math.max(peak, cum); dd = Math.max(dd, peak - cum); }
+    return { total: Math.round(total), wins: nets.filter((n) => n > 0).length, worst: Math.round(Math.min(...nets)), dd: Math.round(dd) };
+  };
+  // D1: scenario({ stopLossPct: 300 }) vs the scan-derived nets (the
+  // harness's own cross-check) and the Monday stats. The scan starts
+  // at i=0 — the Monday stop can fire on the first observation day.
+  const d1Scan = [], d1Engine = [];
+  for (const expiry of expiries) {
+    const r = run(expiry, {});
+    const netCredit = r.terms.reduce((n, l) => n + (l.action === 'SELL' ? 1 : -1) * l.entryPrice * l.qty * 65, 0);
+    let scanned = null;
+    for (let i = 0; i < r.rows.length; i++) {
+      if (r.rows[i].cumGrossPnl <= -3 * netCredit) { scanned = r.rows[i].cumNetPnl; break; }
+    }
+    d1Scan.push(scanned == null ? r.rows.at(-1).cumNetPnl : scanned);
+    d1Engine.push(run(expiry, { stopLossPct: 300 }).rows.at(-1).cumNetPnl);
+  }
+  assert.ok(Math.max(...d1Engine.map((n, i) => Math.abs(n - d1Scan[i]))) <= 1, 'D1 per-trade nets match the scan to the rupee');
+  assert.deepEqual(statsOf(d1Engine), { total: 1383739, wins: 70, worst: -128983, dd: 482986 }, 'D1 Monday stats');
+  // D4: scenario({ stopLossPct: 300, conditionalLegs }) versus the
+  // independently validated Monday aggregate.
+  const d4Engine = [];
+  let fired = 0;
+  for (const expiry of expiries) {
+    const r = run(expiry, { stopLossPct: 300, conditionalLegs: putSpreadSpec });
+    d4Engine.push(r.rows.at(-1).cumNetPnl);
+    if (r.terms.some((l) => l.addedOn)) fired++;
+  }
+  assert.deepEqual(statsOf(d4Engine), { total: 1336953, wins: 61, worst: -112917, dd: 461775 }, 'D4 Monday stats');
+  assert.equal(fired, 54, 'put spread fired on 54 trades');
+});
+
+// Round 10 (Monday convention): A9 (LDA) and A11 (Boost, mean + split
+// IV) re-derived totals, and the Boost/LDA triggers under the new
+// convention — including trades that fire on the Monday itself (the
+// first observation day), which the old i>0 scan never saw. Expected
+// aggregates are inline so the suite is independent of scratch reports.
+test('Monday convention: A9 LDA and A11 Boost totals + Monday trigger days', () => {
+  const fs = require('node:fs');
+  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
+  const obs = hist.observations;
+  const DAY = 86400000;
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const expiries = [...hist.expiries].sort().filter((e) => e >= '2025-02-25' && e <= '2026-11-24');
+  assert.equal(expiries.length, 92);
+  const LDA_SPEC = [{ once: true,
+    when: { type: 'spotBetween', low: 'K1', high: 'K2', minDte: 7, stageLt: 1 },
+    legs: [{ action: 'SELL', type: 'PE', strike: 'K1', qty: 2 }, { action: 'BUY', type: 'PE', strike: 'K1-0.5EM', qty: 2 }] }];
+  const BOOST_SPEC = [{ once: true, minIvr: 45,
+    when: { type: 'spotBelow', ref: 'K1', minDte: 20, stageEq: 0 },
+    legs: [{ action: 'SELL', type: 'PE', strike: 'spot-1.0EM', qty: 2 }, { action: 'BUY', type: 'PE', strike: 'spot-1.5EM', qty: 2 }] }];
+  const run = (expiry, extra) => {
+    const entry = iso(new Date(Date.parse(expiry + 'T12:00:00') - 45 * DAY));
+    const entryObs = spotOnOrBefore(obs, entry);
+    const legs = reanchorLegs(
+      [{ action: 'BUY', type: 'CE', strike: 25900, qty: 1 }, { action: 'SELL', type: 'CE', strike: 26400, qty: 4 }],
+      25600, entryObs.spot);
+    return scenario({
+      legs, start: entry, end: expiry, startSpot: entryObs.spot, vol: entryObs.iv,
+      lotSize: 65, slippage: 0.5, brokerage: 20, series: obs, repriceEntry: true, fullCosts: true, ...extra
+    });
+  };
+  const finalNet = (r) => r.rows[r.rows.length - 1].cumNetPnl;
+  const firedOn = (r) => {
+    const out = [];
+    for (const row of r.rows) if (row.conditionalFired) for (const f of row.conditionalFired) out.push(f.iso);
+    return out;
+  };
+  // Engine-native stats (sum of unrounded nets, then round) and the
+  // harness convention (round each trade first). The two differ by a
+  // few rupees at most; the row figures use the harness convention.
+  const statsOf = (nets) => {
+    const total = nets.reduce((a, b) => a + b, 0);
+    let cum = 0, peak = 0, dd = 0;
+    for (const n of nets) { cum += n; peak = Math.max(peak, cum); dd = Math.max(dd, peak - cum); }
+    return { total: Math.round(total), wins: nets.filter((n) => n > 0).length, worst: Math.round(Math.min(...nets)), dd: Math.round(dd) };
+  };
+  const statsRounded = (nets) => statsOf(nets.map((n) => Math.round(n)));
+
+  // A9: LDA fired 61, total +₹9,92,646 / 65 wins / worst −₹3,56,201.
+  const a9Runs = expiries.map((e) => run(e, { conditionalLegs: LDA_SPEC }));
+  const a9Nets = a9Runs.map(finalNet);
+  const a9Fired = a9Runs.filter((r) => r.terms.some((l) => l.addedOn)).length;
+  assert.equal(a9Fired, 61, 'LDA fired on 61 trades');
+  assert.deepEqual(statsRounded(a9Nets), { total: 992646, wins: 65, worst: -356201, dd: 870305 }, 'A9 Monday stats (harness convention — the row figures)');
+  // Monday LDA: expiry 2025-05-06 fires on 2025-03-24, the Monday
+  // itself (entry Saturday 2025-03-22, first observation Monday).
+  assert.deepEqual(firedOn(a9Runs[expiries.indexOf('2025-05-06')]), ['2025-03-24'], 'LDA fires on the Monday for expiry 2025-05-06');
+  assert.deepEqual(firedOn(a9Runs[expiries.indexOf('2026-07-07')]), ['2026-05-25'], 'LDA fires on the Monday for expiry 2026-07-07');
+
+  // A11 mean IV: total +₹11,03,788 / 77 wins / Boost fired 36.
+  const a11mRuns = expiries.map((e) => run(e, { conditionalLegs: BOOST_SPEC }));
+  const a11mNets = a11mRuns.map(finalNet);
+  const a11mFired = a11mRuns.filter((r) => r.terms.some((l) => l.addedOn)).length;
+  assert.equal(a11mFired, 36, 'Boost (mean IV) fired on 36 trades');
+  assert.deepEqual(statsRounded(a11mNets), { total: 1103788, wins: 77, worst: -374253, dd: 897533 }, 'A11 mean-IV Monday stats (harness convention — the cross-check figures)');
+  // A11 split IV (governing): total +₹11,56,289 / 75 wins / fired 36.
+  const a11sRuns = expiries.map((e) => run(e, { conditionalLegs: BOOST_SPEC, splitIv: true }));
+  const a11sNets = a11sRuns.map(finalNet);
+  const a11sFired = a11sRuns.filter((r) => r.terms.some((l) => l.addedOn)).length;
+  assert.equal(a11sFired, 36, 'Boost (split IV) fired on 36 trades');
+  assert.deepEqual(statsRounded(a11sNets), { total: 1156289, wins: 75, worst: -369410, dd: 878366 }, 'A11 split-IV Monday stats (harness convention — the governing row figures)');
+  // Monday Boost: expiry 2025-03-11 fires on 2025-01-27, the Monday
+  // itself; the top incremental trade 2026-05-05 fires 2026-03-23.
+  assert.deepEqual(firedOn(a11sRuns[expiries.indexOf('2025-03-11')]), ['2025-01-27'], 'Boost fires on the Monday for expiry 2025-03-11');
+  assert.deepEqual(firedOn(a11sRuns[expiries.indexOf('2026-05-05')]), ['2026-03-23'], 'Boost fires on the Monday for expiry 2026-05-05');
+  // Boost delta vs the split-IV hold is +₹1,03,865 (governing).
+  const holdSplit = expiries.map((e) => finalNet(run(e, { splitIv: true })));
+  assert.equal(Math.round(a11sNets.reduce((a, b) => a + b, 0)) - Math.round(holdSplit.reduce((a, b) => a + b, 0)), 103865, 'Boost delta vs hold-split is +₹1,03,865');
 });

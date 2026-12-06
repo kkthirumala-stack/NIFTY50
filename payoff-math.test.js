@@ -12,6 +12,8 @@ const {
   computeBreakevens,
   estimatePop,
   computePayoffStats,
+  estimateMargin,
+  impliedVolatility,
   validateStrategy
 } = require('./payoff-math.js');
 
@@ -294,4 +296,53 @@ test('optionGreeks theta is negative for long options (the Greeks tab used to ov
   const shortCe = portfolioGreeks([{ action: 'SELL', type: 'CE', strike: 25600, qty: 1 }], 25600, 7 / 365, 0.15, 0.065, 65);
   assert.ok(shortCe.theta > 0, `short CE theta ${shortCe.theta}`);
   assert.ok(shortCe.delta < 0, `short CE delta ${shortCe.delta}`);
+});
+
+test('Futures legs price at the underlying, delta 1, no IV (Opstra leg builder)', () => {
+  assert.equal(optionModelPrice('FUT', 25600, 25600, 45 / 365, 0.12), 25600);
+  assert.equal(optionModelPrice('FUT', 26000, 25600, 0, 0.12), 26000);
+  assert.equal(optionModelPrice('FUT', -5, 25600, 45 / 365, 0.12), null);
+  const g = optionGreeks('FUT', 25600, 25600, 45 / 365, 0.12);
+  assert.equal(g.delta, 1);
+  assert.equal(g.gamma, 0);
+  assert.equal(g.theta, 0);
+  assert.equal(g.vega, 0);
+  assert.equal(impliedVolatility('FUT', 25600, 25600, 45 / 365, 25600), null);
+  const pg = portfolioGreeks([{ action: 'BUY', type: 'FUT', strike: 25600, qty: 1 }], 25600, 45 / 365, 0.12, 0.065, 65);
+  assert.equal(pg.delta, 65);
+  assert.equal(pg.gamma, 0);
+});
+
+test('Futures payoff is linear in spot and caps correctly when hedged', () => {
+  const fut = { action: 'BUY', type: 'FUT', strike: 25600, entryPrice: 25600, qty: 1 };
+  assert.equal(payoffAt([fut], 26000, 65), 26000);
+  assert.equal(payoffAt([{ ...fut, action: 'SELL' }], 26000, 65), -26000);
+  assert.equal(payoffAt([fut], 25600, 65), 0);
+  // Future + short call: future gains 26,000, short call keeps its ₹100 premium at spot 26000.
+  const mixed = [fut, { action: 'SELL', type: 'CE', strike: 26000, entryPrice: 100, qty: 1 }];
+  assert.equal(payoffAt(mixed, 26000, 65), 32500);
+  // Long future alone: unbounded upside, max loss is the full notional at spot 0.
+  const st = computePayoffStats({ legs: [fut], lotSize: 65, spot: 25600, years: 45 / 365, vol: 0.12 });
+  assert.equal(st.maxProfit, null);
+  assert.equal(st.maxLoss, -1664000);
+  assert.deepEqual(st.breakevens, [25600]);
+  // Hedged with a long ATM put (entry 200): worst case is the put premium.
+  const hedged = [fut, { action: 'BUY', type: 'PE', strike: 25600, entryPrice: 200, qty: 1 }];
+  const st2 = computePayoffStats({ legs: hedged, lotSize: 65, spot: 25600, years: 45 / 365, vol: 0.12 });
+  assert.equal(st2.maxLoss, -13000);
+  assert.equal(st2.maxProfit, null);
+  assert.deepEqual(st2.breakevens, [25800]);
+});
+
+test('Futures margin is 12% of notional, entry price is not a premium', () => {
+  const fut = { action: 'BUY', type: 'FUT', strike: 25600, entryPrice: 25600, qty: 1 };
+  const m = estimateMargin([fut], 25600, 65);
+  assert.equal(m.spnMargin, 199680);
+  assert.equal(m.exposureMargin, 49920);
+  assert.equal(m.totalMargin, 249600);
+  assert.equal(m.netCreditPerLot, 0);
+  // Future + naked short call: option SPAN (199,680 − 6,500) + future SPAN (199,680).
+  const mixed = [fut, { action: 'SELL', type: 'CE', strike: 26000, entryPrice: 100, qty: 1 }];
+  const m2 = estimateMargin(mixed, 25600, 65);
+  assert.equal(m2.totalMargin, 442780);
 });
