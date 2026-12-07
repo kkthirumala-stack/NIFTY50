@@ -932,117 +932,235 @@
       document.getElementById('simDaysSlider').value = 0;
       updateAnalytics();
     });
+    // ── Inline Paper Trade Store (uses window.PayoffMath, no ES modules) ──
+    const STORAGE_KEY = 'nifty_strategy_paper_trades_v1';
 
+    function getSavedPaperTrades() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) { return []; }
+    }
+
+    function saveToPaperTrade({ strategyName, legs, spotPrice, expiryDate, dte, lotSize = 65, estMargin = 0 }) {
+      if (!legs || legs.length === 0) return null;
+      const storeLegs = legs.map((l, i) => ({
+        action: l.side === 'BUY' ? 'BUY' : 'SELL',
+        strike: Number(l.strike),
+        type: l.type,
+        qty: Number(l.qty),
+        premium: Number(l.price)
+      }));
+      const { totals } = PayoffMath.computeStrategyCosts(storeLegs, lotSize || 65);
+      const newTrade = {
+        id: `PT-${Date.now()}`,
+        strategyName: strategyName || 'Custom NIFTY Strategy',
+        status: 'OPEN',
+        createdAt: new Date().toISOString(),
+        closedAt: null,
+        entrySpot: Number(spotPrice),
+        exitSpot: null,
+        expiryDate,
+        initialDTE: Number(dte),
+        lotSize: Number(lotSize),
+        marginBlocked: Number(estMargin),
+        entryCharges: totals.total,
+        exitCharges: 0,
+        realizedPnL: 0,
+        legs: legs.map((l) => ({
+          side: l.side, strike: Number(l.strike), type: l.type,
+          qty: Number(l.qty), entryPrice: Number(l.price),
+          iv: Number(l.iv || 13.0), exitPrice: null
+        }))
+      };
+      const existing = getSavedPaperTrades();
+      const updated = [newTrade, ...existing];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      return newTrade;
+    }
+
+    function evaluatePaperTradeMTM({ trade, currentSpot, currentDTE, livePricesMap = {}, riskFreeRate = 0.07 }) {
+      if (trade.status === 'CLOSED') {
+        return {
+          grossPnL: trade.realizedPnL + trade.entryCharges + trade.exitCharges,
+          netPnL: trade.realizedPnL,
+          roiPct: trade.marginBlocked > 0
+            ? Number(((trade.realizedPnL / trade.marginBlocked) * 100).toFixed(2))
+            : 0,
+          legDetails: trade.legs
+        };
+      }
+      const T = Math.max(0, currentDTE) / 365;
+      let grossMTM = 0;
+      const legDetails = trade.legs.map((leg) => {
+        const key = `${leg.strike}_${leg.type}`;
+        const currentLTP = livePricesMap[key] !== undefined
+          ? Number(livePricesMap[key])
+          : PayoffMath.optionModelPrice(leg.type, currentSpot, leg.strike, T, leg.iv / 100, 0.07).toFixed(2);
+        const sideSign = leg.side === 'BUY' ? 1 : -1;
+        const legGrossPnL = (Number(currentLTP) - leg.entryPrice) * sideSign * leg.qty * trade.lotSize;
+        grossMTM += legGrossPnL;
+        return {
+          ...leg,
+          currentLTP: Number(currentLTP),
+          unrealizedPnL: Math.round(legGrossPnL)
+        };
+      });
+      const simulatedExitLegs = legDetails.map((l) => ({
+        action: l.side === 'BUY' ? 'SELL' : 'BUY',
+        qty: l.qty,
+        premium: l.currentLTP
+      }));
+      const { totals: estTotals } = PayoffMath.computeStrategyCosts(simulatedExitLegs, trade.lotSize);
+      const netMTM = Math.round(grossMTM - trade.entryCharges - estTotals.total);
+      const roiPct = trade.marginBlocked > 0
+        ? Number(((netMTM / trade.marginBlocked) * 100).toFixed(2))
+        : 0;
+      return {
+        grossPnL: Math.round(grossMTM),
+        netPnL: netMTM,
+        estTotalCharges: trade.entryCharges + estTotals.total,
+        roiPct,
+        legDetails
+      };
+    }
+
+    function closePaperTrade({ tradeId, currentSpot, currentDTE, livePricesMap = {} }) {
+      const trades = getSavedPaperTrades();
+      const idx = trades.findIndex((t) => t.id === tradeId);
+      if (idx === -1 || trades[idx].status === 'CLOSED') return trades;
+      const trade = trades[idx];
+      const evaluation = evaluatePaperTradeMTM({ trade, currentSpot, currentDTE, livePricesMap });
+      const closedLegs = evaluation.legDetails.map((l) => ({ ...l, exitPrice: l.currentLTP }));
+      const exitOrderLegs = closedLegs.map((l) => ({
+        action: l.side === 'BUY' ? 'SELL' : 'BUY',
+        qty: l.qty,
+        premium: l.exitPrice
+      }));
+      const exitCharges = PayoffMath.computeStrategyCosts(exitOrderLegs, trade.lotSize).totals.total;
+      trades[idx] = {
+        ...trade,
+        status: 'CLOSED',
+        closedAt: new Date().toISOString(),
+        exitSpot: Number(currentSpot),
+        exitCharges,
+        realizedPnL: Math.round(evaluation.grossPnL - trade.entryCharges - exitCharges),
+        legs: closedLegs
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(trades));
+      return trades;
+    }
+
+    function deletePaperTrade(tradeId) {
+      const filtered = getSavedPaperTrades().filter((t) => t.id !== tradeId);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
+      return filtered;
+    }
+    // ── End Paper Trade Store ──
     document.getElementById('savePaperBtn').addEventListener('click', () => {
-      const trades = JSON.parse(localStorage.getItem('nifty_paper_trades_v2') || '[]');
-      trades.unshift({ name: activeStrat.name, date: new Date().toLocaleString(), spot: SPOT, status: 'OPEN', legs: JSON.parse(JSON.stringify(activeLegs)) });
-      localStorage.setItem('nifty_paper_trades_v2', JSON.stringify(trades));
-      alert('Saved to Paper Portfolio!');
+      const trade = saveToPaperTrade({
+        strategyName: activeStrat.name,
+        legs: activeLegs,
+        spotPrice: SPOT,
+        expiryDate: document.getElementById('expirySelect').value || '—',
+        dte: BASE_DTE,
+        lotSize: getLotSize(),
+        estMargin: PayoffMath.estimateMargin(toMathLegs(activeLegs), SPOT, getLotSize()).totalMargin || 0
+      });
+      if (trade) {
+        alert(`Saved "${trade.strategyName}" to Paper Trades`);
+        renderPortfolio();
+      } else {
+        alert('No legs to save.');
+      }
     });
 
     function renderPortfolio() {
-      const LOT = getLotSize();
-      const trades = JSON.parse(localStorage.getItem('nifty_paper_trades_v2') || '[]');
-      let margin = 0, unrealized = 0, realized = 0, openCount = 0;
-      const html = trades.length ? trades.map((t, idx) => {
+      const trades = getSavedPaperTrades();
+      if (!trades.length) {
+        document.getElementById('paperTradesList').innerHTML = '<div class="panel">No saved paper trades yet. Click "Save to Paper Trade" in Strategy Builder.</div>';
+        renderPortfolioCharts();
+        document.getElementById('pfMargin').textContent = '₹0';
+        document.getElementById('pfUnrealized').textContent = '+₹0';
+        document.getElementById('pfRealized').textContent = '+₹0';
+        document.getElementById('pfOpenCount').textContent = '0';
+        return;
+      }
+      let totalMargin = 0, totalUnrealized = 0, totalRealized = 0, openCount = 0;
+      const html = trades.map((t, idx) => {
+        const eval_ = evaluatePaperTradeMTM({ trade: t, currentSpot: SPOT, currentDTE: BASE_DTE });
         const isOpen = t.status === 'OPEN';
-        let pnl = 0;
-        t.legs.forEach(l => {
-          const cur = getQuote(l.type, l.strike);
-          pnl += (l.side === 'BUY' ? 1 : -1) * (cur - l.price) * l.qty * LOT;
-        });
-        pnl = Math.round(pnl);
-        const marginObj = PayoffMath.estimateMargin(toMathLegs(t.legs), SPOT, LOT);
-        const costsObj = PayoffMath.computeStrategyCosts(toMathLegs(t.legs), LOT);
-        const validation = PayoffMath.validateStrategy(toMathLegs(t.legs), SPOT, LOT);
-        const maxProfit = validation && validation.maxProfit !== undefined ? (validation.maxProfit === null ? 'Unlimited' : '₹' + Math.round(validation.maxProfit).toLocaleString('en-IN')) : '—';
-        const maxLoss = validation && validation.maxLoss !== undefined ? (validation.maxLoss === null ? 'Unlimited' : '₹' + Math.round(validation.maxLoss).toLocaleString('en-IN')) : '—';
-        const breakevens = validation && validation.breakevens && validation.breakevens.length ? validation.breakevens.map(b => Math.round(b).toLocaleString('en-IN')).join(', ') : '—';
-        const netCredit = t.legs.reduce((acc, l) => acc + (l.side === 'SELL' ? 1 : -1) * l.price * l.qty * LOT, 0);
-
-        // Compute payoff chart points
-        const atm = getAtm();
-        const xs = [], expiryYs = [], t0Ys = [];
-        for (let sp = atm - 800; sp <= atm + 800; sp += 50) {
-          xs.push(sp);
-          const expPnl = Math.round(PayoffMath.payoffAt(toMathLegs(t.legs), sp, LOT));
-          expiryYs.push(expPnl);
-          let t0 = 0;
-          for (const l of t.legs) {
-            const sign = l.side === 'BUY' ? 1 : -1;
-            const theo = PayoffMath.optionModelPrice(l.type, sp, l.strike, 0, BASE_IV);
-            t0 += sign * (theo - l.price) * l.qty * LOT;
-          }
-          t0Ys.push(Math.round(t0));
-        }
-
-        // Payoff canvas placeholder
-        const canvasId = `payoff-${idx}`;
-        const chartContent = `<canvas id="${canvasId}" style="height:120px;"></canvas>`;
-
+        if (isOpen) { openCount++; totalMargin += t.marginBlocked || 0; totalUnrealized += eval_.netPnL; }
+        else { totalRealized += t.realizedPnL || 0; }
+        const legRows = eval_.legDetails.map((l) => `<tr><td>${l.side}</td><td>${l.strike}</td><td>${l.type}</td><td>${l.qty}</td><td>₹${l.entryPrice.toFixed(2)}</td><td class="${l.currentLTP>=l.entryPrice?'positive':'negative'}">₹${l.currentLTP.toFixed(2)}</td><td class="${l.unrealizedPnL>=0?'positive':'negative'}">${l.unrealizedPnL>=0?'+':'-'}₹${Math.abs(l.unrealizedPnL).toLocaleString('en-IN')}</td></tr>`).join('');
+        const mtmCls = eval_.netPnL >= 0 ? 'positive' : 'negative';
+        const mtmSign = eval_.netPnL >= 0 ? '+' : '-';
         return `<div class="panel">
-          <div class="panel-title"><span>${t.name}</span><span class="badge ${isOpen?'defined':'tail'}">${t.status}</span></div>
-          <div style="color:var(--muted);font-size:12px;margin-bottom:6px;">Entry Date: ${t.date} | Entry Spot: ${t.spot} | Legs: ${t.legs.length} | Net Credit: ${netCredit >= 0 ? '₹' + Math.round(netCredit).toLocaleString('en-IN') : '₹' + Math.round(-netCredit).toLocaleString('en-IN')}</div>
+          <div class="panel-title"><span>${t.strategyName}</span><span class="badge ${isOpen?'defined':'tail'}">${isOpen ? 'OPEN' : 'CLOSED'}</span></div>
+          <div style="color:var(--muted);font-size:12px;margin-bottom:6px;">
+            ${t.createdAt ? new Date(t.createdAt).toLocaleString() : t.date} | Entry Spot: ${t.entrySpot} | Legs: ${t.legs.length} | Lot: ${t.lotSize} | DTE: ${t.initialDTE}d | Entry Charges: ₹${Math.round(t.entryCharges || 0)}
+          </div>
           <div class="kpi-grid-4" style="margin-bottom:8px;">
-            <div class="kpi-box"><small>Net Credit</small><strong>${netCredit >= 0 ? '+₹' : '-₹'}${Math.round(Math.abs(netCredit)).toLocaleString('en-IN')}</strong></div>
-            <div class="kpi-box"><small>Max Profit</small><strong>${maxProfit}</strong></div>
-            <div class="kpi-box"><small>Max Loss</small><strong>${maxLoss}</strong></div>
-            <div class="kpi-box"><small>Breakevens</strong><strong>${breakevens}</strong></div>
+            <div class="kpi-box"><small>Capital Deployed</small><strong>₹${Math.round(t.marginBlocked||0).toLocaleString('en-IN')}</strong></div>
+            <div class="kpi-box"><small>Entry Charges</small><strong>₹${Math.round(t.entryCharges||0).toLocaleString('en-IN')}</strong></div>
+            <div class="kpi-box"><small>Exit Charges</small><strong>₹${Math.round(t.exitCharges||0).toLocaleString('en-IN')}</strong></div>
+            <div class="kpi-box"><small>ROI</small><strong>${eval_.roiPct.toFixed(2)}%</strong></div>
           </div>
           <div class="panel">
-            <div class="panel-title"><span>Legs</span></div>
-            <table class="legs-table"><thead><tr><th>Side</th><th>Strike</th><th>Type</th><th>Qty</th><th>Entry</th><th>LTP</th></tr></thead><tbody>${t.legs.map((l, li) => `<tr><td>${l.side}</td><td>${l.strike}</td><td>${l.type}</td><td>${l.qty}</td><td>₹${l.price.toFixed(2)}</td><td>₹${getQuote(l.type, l.strike).toFixed(2)}</td></tr>`).join('')}</tbody></table>
+            <div class="panel-title"><span>Legs — Entry vs Current LTP</span></div>
+            <table class="legs-table"><thead><tr><th>Side</th><th>Strike</th><th>Type</th><th>Qty</th><th>Entry</th><th>LTP</th><th>Unrealized</th></tr></thead><tbody>${legRows}</tbody></table>
           </div>
-          <div>${chartContent}</div>
+          <div id="payoff-${idx}" style="height:110px;width:100%;"></div>
           <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;">
-            <strong class="${pnl>=0?'positive':'negative'}">${pnl>=0?'+₹':'₹'}${Math.abs(pnl).toLocaleString('en-IN')}</strong>
+            <strong class="${mtmCls}">${mtmSign}₹${Math.abs(eval_.netPnL).toLocaleString('en-IN')} MTM</strong>
             <div style="display:flex;gap:6px;">
-              ${isOpen ? `<button class="pill active" onclick="closeTrade(${idx},${pnl})">Close</button>` : `<button class="pill" onclick="inspectTrade(${idx})">Re-Inspect</button>`}
+              <button class="pill" onclick="inspectTrade(${idx})">${isOpen ? 'Load into Builder' : 'Re-Inspect'}</button>
+              ${isOpen ? `<button class="pill active" onclick="closeTrade(${idx})">Square Off</button>` : ''}
               ${!isOpen ? `<button class="pill" onclick="deleteTrade(${idx})">Delete</button>` : ''}
             </div>
           </div>
         </div>`;
-      }).join('') : '<div class="panel">No saved paper trades yet. Click "Save to Paper Trade" in Strategy Builder.</div>';
+      }).join('');
       document.getElementById('paperTradesList').innerHTML = html;
       renderPortfolioCharts();
-      document.getElementById('pfMargin').textContent = '₹' + margin.toLocaleString('en-IN');
-      document.getElementById('pfUnrealized').textContent = (unrealized >= 0 ? '+₹' : '-₹') + Math.abs(unrealized).toLocaleString('en-IN');
-      document.getElementById('pfRealized').textContent = (realized >= 0 ? '+₹' : '-₹') + Math.abs(realized).toLocaleString('en-IN');
+      document.getElementById('pfMargin').textContent = '₹' + Math.round(totalMargin).toLocaleString('en-IN');
+      document.getElementById('pfUnrealized').textContent = (totalUnrealized >= 0 ? '+₹' : '-₹') + Math.abs(Math.round(totalUnrealized)).toLocaleString('en-IN');
+      document.getElementById('pfRealized').textContent = (totalRealized >= 0 ? '+₹' : '-₹') + Math.abs(Math.round(totalRealized)).toLocaleString('en-IN');
       document.getElementById('pfOpenCount').textContent = openCount;
     }
 
     window.inspectTrade = (idx) => {
-      const trades = JSON.parse(localStorage.getItem('nifty_paper_trades_v2') || '[]');
+      const trades = getSavedPaperTrades();
       activeLegs = JSON.parse(JSON.stringify(trades[idx].legs));
       document.querySelector('.nav-tab[data-tab="builder"]').click();
       renderLegs();
       updateAnalytics();
     };
-    window.closeTrade = (idx, pnl) => {
-      const trades = JSON.parse(localStorage.getItem('nifty_paper_trades_v2') || '[]');
-      trades[idx].status = 'CLOSED';
-      trades[idx].closedPnL = pnl;
-      localStorage.setItem('nifty_paper_trades_v2', JSON.stringify(trades));
+    window.closeTrade = (idx) => {
+      const trades = getSavedPaperTrades();
+      const trade = trades[idx];
+      const updated = closePaperTrade({ tradeId: trade.id, currentSpot: SPOT, currentDTE: BASE_DTE });
+      alert(`Squared off. Realized P&L: ₹${updated[idx].realizedPnL.toLocaleString('en-IN')} (net of entry + exit charges)`);
       renderPortfolio();
     };
-
     window.deleteTrade = (idx) => {
-      const trades = JSON.parse(localStorage.getItem('nifty_paper_trades_v2') || '[]');
-      trades.splice(idx, 1);
-      localStorage.setItem('nifty_paper_trades_v2', JSON.stringify(trades));
+      const trades = getSavedPaperTrades();
+      const trade = trades[idx];
+      deletePaperTrade(trade.id);
+      alert(`Deleted "${trade.strategyName}"`);
       renderPortfolio();
     };
 
     // Render payoff charts for all portfolio trades after DOM update
     function renderPortfolioCharts() {
       if (typeof Chart === 'undefined') return;
-      const trades = JSON.parse(localStorage.getItem('nifty_paper_trades_v2') || '[]');
+      const trades = getSavedPaperTrades();
       trades.forEach((t, idx) => {
         const canvasId = `payoff-${idx}`;
         const canvas = document.getElementById(canvasId);
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
-        const LOT = getLotSize();
+        const LOT = t.lotSize || 65;
         const atm = getAtm();
         const xs = [], expiryYs = [], t0Ys = [];
         for (let sp = atm - 800; sp <= atm + 800; sp += 50) {
@@ -1053,7 +1171,7 @@
           for (const l of t.legs) {
             const sign = l.side === 'BUY' ? 1 : -1;
             const theo = PayoffMath.optionModelPrice(l.type, sp, l.strike, 0, BASE_IV);
-            t0 += sign * (theo - l.price) * l.qty * LOT;
+            t0 += sign * (theo - l.entryPrice) * l.qty * LOT;
           }
           t0Ys.push(Math.round(t0));
         }
@@ -1069,12 +1187,7 @@
         canvas.chartInstance = new Chart(ctx, {
           type: 'line',
           data: { labels: xs, datasets },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: { y: { position: 'left' } }
-          }
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { position: 'left' } } }
         });
       });
     }
