@@ -1071,9 +1071,10 @@
     document.getElementById('optimizeBtn').addEventListener('click', () => findBestStrategies());
     document.getElementById('viewSelect').addEventListener('change', () => findBestStrategies());
     document.getElementById('riskSelect').addEventListener('change', () => findBestStrategies());
-    ['spotInput', 'vixInput', 'dteInput', 'lotSizeInput'].forEach(id => {
-      document.getElementById(id).addEventListener('change', () => findBestStrategies());
-    });
+['spotInput', 'vixInput', 'dteInput', 'lotSizeInput'].forEach(id => {
+const el = document.getElementById(id);
+if (el) el.addEventListener('change', () => findBestStrategies());
+});
 
     function renderLegs() {
       const LOT = getLotSize();
@@ -1184,8 +1185,8 @@
         return `<tr><td>${l.side} ${l.strike} ${l.type}</td><td>${(g.delta * sign / LOT).toFixed(2)}</td><td>₹${Math.round(g.theta * sign)}</td><td>₹${Math.round(g.vega * sign)}</td><td>${(g.gamma * sign / LOT).toFixed(4)}</td></tr>`;
       }).join('');
 
-      if (typeof Chart !== 'undefined') {
-        const numLabelsPlugin = {
+if (typeof Chart !== 'undefined') {
+const numLabelsPlugin = {
           id: 'numLabels',
           beforeDraw: (chart) => {
             if (!document.getElementById('showNums').checked) return;
@@ -1402,32 +1403,43 @@ function spotLinePlugin(spotValue) {
   return {
     id: 'spotLine',
     afterDatasetsDraw(chart) {
-      if (!Number.isFinite(spotValue)) return;
-      const { ctx, chartArea } = chart;
-      const xScale = chart.scales.x;
-      if (!xScale || !chartArea) return;
-      const labels = chart.data.labels || [];
-      let idx = 0, best = Infinity;
-      labels.forEach((v, i) => {
-        const d = Math.abs(Number(v) - spotValue);
-        if (d < best) { best = d; idx = i; }
-      });
-      const px = xScale.getPixelForIndex(idx);
-      if (px === undefined || px === null || isNaN(px)) return;
-      ctx.save();
-      ctx.beginPath();
-      ctx.setLineDash([4, 3]);
-      ctx.moveTo(px, chartArea.top);
-      ctx.lineTo(px, chartArea.bottom);
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = '#f59e0b';
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.font = '10px "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#f59e0b';
-      ctx.fillText('Spot ' + spotValue, px, chartArea.top - 6);
-      ctx.restore();
+      try {
+        if (!Number.isFinite(spotValue)) return;
+        const { ctx, chartArea } = chart;
+        if (!chartArea) return;
+        const labels = chart.data.labels || [];
+        if (!labels.length) return;
+        let idx = -1, best = Infinity;
+        labels.forEach((v, i) => {
+          const d = Math.abs(Number(v) - spotValue);
+          if (d < best) { best = d; idx = i; }
+        });
+        if (idx < 0) return;
+        const meta = chart.getDatasetMeta(0);
+        const el = meta && meta.data && meta.data[idx];
+        let px = el ? el.x : NaN;
+        if (!Number.isFinite(px)) {
+          const n = labels.length;
+          const frac = n > 1 ? idx / (n - 1) : 0.5;
+          px = chartArea.left + (chartArea.right - chartArea.left) * frac;
+        }
+        if (!Number.isFinite(px)) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([4, 3]);
+        ctx.moveTo(px, chartArea.top);
+        ctx.lineTo(px, chartArea.bottom);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#f59e0b';
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = '10px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillText('Spot ' + spotValue, px, chartArea.top - 6);
+      } catch (e) {
+        // never break the payoff chart
+      }
     }
   };
 }
