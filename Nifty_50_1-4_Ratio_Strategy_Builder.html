@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NIFTY 50 1:4 Ratio Strategy Builder, Backtester & Simulator</title>
+  <title>NIFTY 50 1:4 Ratio Strategy Builder, Backtester & Simulator (2025–2026)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
   <style>
@@ -59,12 +59,15 @@
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2 py-0.5 text-xs font-bold bg-blue-600 text-white rounded">NSE NIFTY 50</span>
             <h1 class="text-lg md:text-xl font-bold tracking-tight">1:4 Call & Put Ratio Builder & Backtester</h1>
-            <button id="copySourceBtn" class="text-[11px] bg-gray-800 hover:bg-gray-700 text-blue-300 border border-blue-500/40 px-2.5 py-0.5 rounded font-semibold">
+            <button type="button" id="copySourceBtn" class="text-[11px] bg-gray-800 hover:bg-gray-700 text-blue-300 border border-blue-500/40 px-2.5 py-0.5 rounded font-semibold">
               📋 Copy Full Code
+            </button>
+            <button type="button" id="saveStateBtn" class="text-[11px] bg-emerald-900/50 hover:bg-emerald-800/70 text-emerald-200 border border-emerald-500/40 px-2.5 py-0.5 rounded font-semibold">
+              💾 Save Setup
             </button>
           </div>
           <p class="text-xs text-gray-400 mt-1">
-            Focused 2-Strategy Engine: <strong>1:4 Call Ratio</strong> & <strong>1:4 Put Ratio</strong> • <strong>30D vs 45D Cycle Optimizer</strong> • <strong>Backtest</strong> • <strong>Simulator</strong>
+            <strong>1:4 Call & Put Ratios</strong> + <strong>Downside Structures</strong> • <strong>2026 & 2025 Historical Backtest</strong> • <strong>All-6 Leaderboard</strong>
           </p>
         </div>
 
@@ -89,8 +92,8 @@
           <div class="flex items-center justify-between mb-1">
             <label class="text-gray-400">Primary Expiry</label>
             <div class="flex gap-1.5">
-              <button id="select30dBtn" class="text-[10px] text-cyan-400 hover:text-cyan-300 underline font-semibold" title="Set 30-Day Monthly Cycle">30D</button>
-              <button id="select45dBtn" class="text-[10px] text-amber-400 hover:text-amber-300 underline font-semibold" title="Set 45-Day Next-Month Cycle">45D</button>
+              <button type="button" id="select30dBtn" class="text-[10px] text-cyan-400 hover:text-cyan-300 underline font-semibold" title="Set 30-Day Monthly Cycle">30D</button>
+              <button type="button" id="select45dBtn" class="text-[10px] text-amber-400 hover:text-amber-300 underline font-semibold" title="Set 45-Day Next-Month Cycle">45D</button>
             </div>
           </div>
           <select id="expirySelect" class="w-full font-semibold"></select>
@@ -106,23 +109,6 @@
         <div>
           <label class="block text-gray-400 mb-1">Lot Size</label>
           <input type="number" id="lotSizeInput" value="65" min="1" class="w-full font-semibold" />
-        </div>
-        <div>
-          <label class="block text-gray-400 mb-1">Primary Strategy</label>
-          <select id="ratioModeSelect" class="text-xs font-semibold">
-            <option value="FRONT">1:4 Front Ratio (+1 Long / -4 OTM Credit)</option>
-            <option value="BACK">1:4 Back Ratio (-1 ATM / +4 OTM Gamma)</option>
-          </select>
-          <select id="beWidenerSelect" class="text-xs font-semibold border-blue-500/60 text-blue-200">
-            <option value="STANDARD">BE Mode: Standard Same-Expiry 1:4</option>
-            <option value="CALENDAR_LONG">BE Mode: Calendarized Long (Next Exp +100–180 pts BE)</option>
-            <option value="CREDIT_SUBSIDY">BE Mode: + Opposite Credit Subsidy (+80–150 pts BE)</option>
-            <option value="RATIO_1_3">BE Mode: 1:3 Wide-BE Ratio (-3 Short = +50% Cushion)</option>
-          </select>
-          <label class="flex items-center gap-1.5 text-xs bg-emerald-950/50 border border-emerald-500/40 px-2.5 py-1 rounded text-emerald-200 cursor-pointer">
-            <input type="checkbox" id="autoTailWingToggle" class="accent-emerald-500" />
-            Auto-Hedge Tail Wing (+Far OTM)
-          </label>
         </div>
       </div>
     </header>
@@ -155,11 +141,11 @@
       <!-- 30D VS 45D LIVE COMPARISON BAR -->
       <div id="cycleCompareBar" class="grid grid-cols-1 md:grid-cols-3 gap-2.5 bg-gray-900/90 border border-cyan-500/30 rounded-lg p-2.5 text-xs">
         <div class="flex items-center justify-between px-2 py-1 rounded bg-gray-950/60 border border-gray-800">
-          <span class="text-gray-400">30-Day Cycle (21 Sessions):</span>
+          <span class="text-gray-400">30-Day Monthly Cycle:</span>
           <strong id="cmp30dSummary" class="text-cyan-300">Calculating...</strong>
         </div>
         <div class="flex items-center justify-between px-2 py-1 rounded bg-gray-950/60 border border-gray-800">
-          <span class="text-gray-400">45-Day Cycle (31 Sessions):</span>
+          <span class="text-gray-400">45-Day Positional Cycle:</span>
           <strong id="cmp45dSummary" class="text-amber-300">Calculating...</strong>
         </div>
         <div class="flex items-center justify-between px-2 py-1 rounded bg-emerald-950/30 border border-emerald-500/30">
@@ -168,7 +154,19 @@
         </div>
       </div>
 
+      <!-- CORE 2 STRATEGIES -->
       <div id="twoStrategyGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+      <!-- SEPARATE HIGH-DOWNSIDE-PROFIT STRUCTURAL RATIOS -->
+      <div class="pt-3 border-t border-gray-800 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-purple-300">
+            📉 Separate High-Downside-Profit Structural Ratios (Click Any Card to Load & Backtest)
+          </h3>
+          <span class="text-[11px] text-gray-400">Pure structural ratio variations engineered for larger downside profit</span>
+        </div>
+        <div id="downsideStructuresGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </div>
     </section>
 
     <!-- MAIN SPLIT WORKBENCH: LEGS + PAYOFF & OI CHART -->
@@ -181,13 +179,13 @@
               <p id="activeStrategySub" class="text-xs text-gray-400">Edit legs, strikes, or expiries directly below</p>
             </div>
             <div class="flex items-center gap-1.5">
-              <button id="togglePasteChainBtn" class="text-xs bg-indigo-900/50 hover:bg-indigo-800/70 text-indigo-200 border border-indigo-500/40 px-2.5 py-1.5 rounded font-medium">
+              <button type="button" id="togglePasteChainBtn" class="text-xs bg-indigo-900/50 hover:bg-indigo-800/70 text-indigo-200 border border-indigo-500/40 px-2.5 py-1.5 rounded font-medium">
                 📋 Paste Chain
               </button>
-              <button id="resetSetupBtn" class="text-xs bg-amber-900/50 hover:bg-amber-800/70 text-amber-200 border border-amber-500/40 px-2.5 py-1.5 rounded font-medium">
+              <button type="button" id="resetSetupBtn" class="text-xs bg-amber-900/50 hover:bg-amber-800/70 text-amber-200 border border-amber-500/40 px-2.5 py-1.5 rounded font-medium">
                 ↺ Reset
               </button>
-              <button id="addLegBtn" class="text-xs bg-gray-800 hover:bg-gray-700 border border-gray-600 px-2.5 py-1.5 rounded font-medium">
+              <button type="button" id="addLegBtn" class="text-xs bg-gray-800 hover:bg-gray-700 border border-gray-600 px-2.5 py-1.5 rounded font-medium">
                 + Add Leg
               </button>
             </div>
@@ -196,12 +194,12 @@
           <div id="pasteChainPanel" class="hidden mb-3 p-3 rounded-lg bg-gray-900 border border-indigo-500/40 text-xs space-y-2">
             <div class="flex items-center justify-between">
               <span class="font-bold text-indigo-300">Paste Live NSE / Broker Option Chain Rows</span>
-              <button onclick="document.getElementById('pasteChainPanel').classList.add('hidden')" class="text-gray-400 hover:text-white">✕</button>
+              <button type="button" onclick="document.getElementById('pasteChainPanel').classList.add('hidden')" class="text-gray-400 hover:text-white">✕</button>
             </div>
             <p class="text-[11px] text-gray-400">Format per line: <code class="text-gray-200">Strike, CE_LTP, PE_LTP, Call_OI_Lakhs, Put_OI_Lakhs</code></p>
             <textarea id="pasteChainTextarea" rows="3" placeholder="25700, 385.0, 340.0, 92, 89&#10;26500, 98.5, 880.0, 124, 15" class="w-full text-xs font-mono"></textarea>
             <div class="flex justify-end">
-              <button id="applyPastedChainBtn" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-3 py-1 rounded text-[11px]">
+              <button type="button" id="applyPastedChainBtn" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-3 py-1 rounded text-[11px]">
                 Sync Pasted Quotes & OI
               </button>
             </div>
@@ -294,7 +292,7 @@
           <h2 class="text-base font-bold text-white">🎛️ Option Simulator (Spot Move + Time Decay + VIX Shift)</h2>
           <p class="text-xs text-gray-400">Simulate 30-day or 45-day time decay, spot moves, and India VIX shifts.</p>
         </div>
-        <button id="resetSimBtn" class="text-xs bg-purple-900/50 hover:bg-purple-800/70 text-purple-200 border border-purple-500/40 px-3 py-1.5 rounded font-medium self-start">
+        <button type="button" id="resetSimBtn" class="text-xs bg-purple-900/50 hover:bg-purple-800/70 text-purple-200 border border-purple-500/40 px-3 py-1.5 rounded font-medium self-start">
           ↺ Reset Simulator
         </button>
       </div>
@@ -325,10 +323,10 @@
 
       <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs bg-purple-950/25 p-2.5 rounded-lg border border-purple-500/30">
         <div><span class="text-gray-400 block text-[11px]">Simulated MTM P&L</span><strong id="simMtmReadout" class="text-base text-emerald-400">₹0</strong></div>
-        <div><span class="text-gray-400 block text-[11px]">Sim ROI on Margin</strong><strong id="simRoiReadout" class="text-sm text-white">0.00%</strong></div>
-        <div><span class="text-gray-400 block text-[11px]">Sim Delta</strong><strong id="simDeltaReadout" class="text-sm text-blue-300">0.00</strong></div>
-        <div><span class="text-gray-400 block text-[11px]">Sim Theta</strong><strong id="simThetaReadout" class="text-sm text-emerald-300">₹0/d</strong></div>
-        <div><span class="text-gray-400 block text-[11px]">Sim Vega</strong><strong id="simVegaReadout" class="text-sm text-amber-300">₹0</strong></div>
+        <div><span class="text-gray-400 block text-[11px]">Sim ROI on Margin</span><strong id="simRoiReadout" class="text-sm text-white">0.00%</strong></div>
+        <div><span class="text-gray-400 block text-[11px]">Sim Delta</span><strong id="simDeltaReadout" class="text-sm text-blue-300">0.00</strong></div>
+        <div><span class="text-gray-400 block text-[11px]">Sim Theta</span><strong id="simThetaReadout" class="text-sm text-emerald-300">₹0/d</strong></div>
+        <div><span class="text-gray-400 block text-[11px]">Sim Vega</span><strong id="simVegaReadout" class="text-sm text-amber-300">₹0</strong></div>
       </div>
 
       <div class="overflow-x-auto">
@@ -348,67 +346,105 @@
       </div>
     </section>
 
-    <!-- HISTORICAL STRATEGY BACKTESTER (30-DAY & 45-DAY CYCLES + CSV UPLOADER) -->
+    <!-- HISTORICAL STRATEGY BACKTESTER (2026 & 2025 + ALL-6 LEADERBOARD + TAKE-PROFIT RULE) -->
     <section class="card p-4 space-y-4 border-cyan-500/40">
       <div class="flex flex-col md:flex-row md:items-end justify-between gap-3 border-b border-gray-800 pb-3">
         <div>
-          <h2 class="text-base font-bold text-white">📈 Historical NIFTY Strategy Backtester (<span id="btDatasetBadge">Sep – Dec 2026: 52 Sessions</span>)</h2>
+          <h2 class="text-base font-bold text-white">📈 Strategy Backtester: <span id="btStrategyLabel" class="text-cyan-300">1:4 Call Front Ratio</span> (<span id="btDatasetBadge">2026 Full Year</span>)</h2>
           <p class="text-xs text-gray-400 mt-0.5">
-            Compare <strong>30-Day (21 Sessions)</strong> vs. <strong>45-Day (31 Sessions)</strong> positional cycles with 2026 STT & brokerage deducted.
+            Includes <strong>All-6 Strategy Leaderboard</strong>, <strong>Take-Profit Exit Rules</strong>, <strong>Day-to-Day MTM Path</strong>, and <strong>Cumulative Profit</strong>.
           </p>
         </div>
 
-        <div class="flex flex-wrap items-end gap-2.5 text-xs">
-          <label class="bg-gray-800 hover:bg-gray-700 border border-gray-600 text-gray-200 px-3 py-1.5 rounded-lg cursor-pointer font-medium">
+        <div class="flex flex-wrap items-end gap-2 text-xs">
+          <label class="bg-gray-800 hover:bg-gray-700 border border-gray-600 text-gray-200 px-2.5 py-1.5 rounded-lg cursor-pointer font-medium">
             📂 Upload CSV
             <input type="file" id="csvUploadInput" accept=".csv" class="hidden" />
           </label>
           <div>
-            <label class="block text-gray-400 mb-1">Holding Window</label>
+            <label class="block text-gray-400 mb-1">Year</label>
+            <select id="btYearSelect" class="font-semibold border-amber-500/50 text-amber-200">
+              <option value="2026" selected>2026 Full Year</option>
+              <option value="2025">2025 Full Year</option>
+              <option value="ALL">2025 & 2026 Combined</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">Cycle</label>
             <select id="btWindowSelect" class="font-semibold border-cyan-500/50 text-cyan-200">
-              <option value="31">45-Day Positional Cycle (31 Sessions / ~45D)</option>
-              <option value="21" selected>30-Day Monthly Cycle (21 Sessions / ~30D)</option>
-              <option value="15">3-Week Positional (15 Sessions)</option>
-              <option value="10">Bi-Weekly Cycle (10 Sessions)</option>
-              <option value="5">Weekly Expiry Cycle (5 Sessions)</option>
+              <option value="45">45-Day Positional (~45D)</option>
+              <option value="30" selected>30-Day Monthly (~30D)</option>
+              <option value="15">15-Day Bi-Weekly (~15D)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">Take-Profit Rule</label>
+            <select id="btTpSelect" class="font-semibold border-emerald-500/50 text-emerald-200">
+              <option value="NONE">Hold to Expiry (No TP)</option>
+              <option value="0.50">Book at 50% Max Profit</option>
+              <option value="0.70">Book at 70% Max Profit</option>
+              <option value="15000">Book at +₹15,000/lot</option>
             </select>
           </div>
           <div>
             <label class="block text-gray-400 mb-1">Stop-Loss Rule</label>
             <select id="btSlSelect" class="font-semibold">
               <option value="NONE">Hold to Expiry (No SL)</option>
-              <option value="20000">Exit if Loss &gt; ₹20,000/lot</option>
-              <option value="35000">Exit if Loss &gt; ₹35,000/lot</option>
-              <option value="50000">Exit if Loss &gt; ₹50,000/lot (45D)</option>
+              <option value="25000">Exit if Loss &gt; ₹25,000/lot</option>
+              <option value="40000">Exit if Loss &gt; ₹40,000/lot</option>
+              <option value="60000">Exit if Loss &gt; ₹60,000/lot</option>
             </select>
           </div>
-          <button id="runBacktestBtn" class="bg-cyan-600 hover:bg-cyan-500 text-white font-semibold px-4 py-1.5 rounded-lg text-xs shadow">
+          <button type="button" id="runBacktestBtn" class="bg-cyan-600 hover:bg-cyan-500 text-white font-semibold px-3.5 py-1.5 rounded-lg text-xs shadow">
             ▶ Run Backtest
           </button>
         </div>
       </div>
 
+      <!-- ALL-6 STRATEGY COMPARISON LEADERBOARD -->
+      <div class="bg-gray-900/80 border border-gray-800 rounded-lg p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300">🏆 All-6 Strategy Backtest Leaderboard (Click Any Row to Load)</h3>
+          <span class="text-[11px] text-gray-400">Ranked by Cumulative Net P&L under current Year, Cycle, TP & SL rules</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="text-gray-400 border-b border-gray-800">
+              <tr>
+                <th class="py-1.5 px-2">Rank</th>
+                <th class="py-1.5 px-2">Strategy</th>
+                <th class="py-1.5 px-2">Win Rate</th>
+                <th class="py-1.5 px-2">Avg Net / Trade</th>
+                <th class="py-1.5 px-2">Worst Drawdown</th>
+                <th class="py-1.5 px-2 text-right text-cyan-300">Cumulative Net P&L</th>
+              </tr>
+            </thead>
+            <tbody id="allStrategiesLeaderboardBody" class="divide-y divide-gray-800"></tbody>
+          </table>
+        </div>
+      </div>
+
       <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-        <div class="bg-gray-900 p-2.5 rounded border border-gray-800"><span class="text-gray-400 block">Net Backtest P&L</span><strong id="btTotalPnl" class="text-sm text-emerald-400">₹0</strong></div>
-        <div class="bg-gray-900 p-2.5 rounded border border-gray-800"><span class="text-gray-400 block">Win Rate</strong><strong id="btWinRate" class="text-sm text-white">0% (0/0)</strong></div>
-        <div class="bg-gray-900 p-2.5 rounded border border-gray-800"><span class="text-gray-400 block">Avg Net P&L / Trade</strong><strong id="btAvgPnl" class="text-sm text-blue-400">₹0</strong></div>
-        <div class="bg-gray-900 p-2.5 rounded border border-gray-800"><span class="text-gray-400 block">Best Trade</strong><strong id="btBestTrade" class="text-sm text-emerald-400">₹0</strong></div>
-        <div class="bg-gray-900 p-2.5 rounded border border-gray-800"><span class="text-gray-400 block">Worst Drawdown</strong><strong id="btWorstTrade" class="text-sm text-rose-400">₹0</strong></div>
+        <div class="bg-gray-900 p-2.5 rounded border border-gray-800"><span class="text-gray-400 block">Cumulative Net P&L</span><strong id="btTotalPnl" class="text-sm text-emerald-400">₹0</strong></div>
+        <div class="bg-gray-900 p-2.5 rounded border border-gray-800"><span class="text-gray-400 block">Win Rate</span><strong id="btWinRate" class="text-sm text-white">0% (0/0)</strong></div>
+        <div class="bg-gray-900 p-2.5 rounded border border-gray-800"><span class="text-gray-400 block">Avg Net P&L / Trade</span><strong id="btAvgPnl" class="text-sm text-blue-400">₹0</strong></div>
+        <div class="bg-gray-900 p-2.5 rounded border border-gray-800"><span class="text-gray-400 block">Best Trade</span><strong id="btBestTrade" class="text-sm text-emerald-400">₹0</strong></div>
+        <div class="bg-gray-900 p-2.5 rounded border border-gray-800"><span class="text-gray-400 block">Worst Drawdown</span><strong id="btWorstTrade" class="text-sm text-rose-400">₹0</strong></div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-5 bg-gray-900/60 p-3 rounded-lg border border-gray-800 min-h-[210px]">
+        <div class="lg:col-span-5 bg-gray-900/60 p-3 rounded-lg border border-gray-800 min-h-[240px]">
           <canvas id="backtestChart"></canvas>
         </div>
-        <div class="lg:col-span-7 max-h-[220px] overflow-y-auto border border-gray-800 rounded-lg">
+        <div class="lg:col-span-7 max-h-[250px] overflow-y-auto border border-gray-800 rounded-lg">
           <table class="w-full text-left text-xs">
             <thead class="bg-gray-900 text-gray-400 sticky top-0">
               <tr>
-                <th class="py-2 px-2">Entry Date</th>
-                <th class="py-2 px-2">Exit Date</th>
-                <th class="py-2 px-2">Entry → Exit Spot</th>
-                <th class="py-2 px-2">VIX</th>
-                <th class="py-2 px-2 text-right">Net P&L (₹)</th>
+                <th class="py-2 px-2">Entry → Exit</th>
+                <th class="py-2 px-2">Spot Move</th>
+                <th class="py-2 px-2">Day-to-Day MTM Path</th>
+                <th class="py-2 px-2 text-right">Trade Net P&L</th>
+                <th class="py-2 px-2 text-right text-cyan-300">Cumulative P&L</th>
               </tr>
             </thead>
             <tbody id="backtestTableBody" class="divide-y divide-gray-800"></tbody>
@@ -439,39 +475,65 @@
 
   <script>
     // =========================================================================
-    // 1. VERIFIED 2026 NIFTY 50 & INDIA VIX HISTORICAL SERIES (52 SESSIONS)
+    // 1. VERIFIED 2025 & 2026 NIFTY 50 & INDIA VIX HISTORICAL SERIES
     // =========================================================================
     let NIFTY_HISTORY = [
-      { date: '18 Sep 2026', spot: 23346.40, vix: 11.39 }, { date: '21 Sep 2026', spot: 23414.30, vix: 11.25 },
-      { date: '22 Sep 2026', spot: 23329.00, vix: 11.00 }, { date: '23 Sep 2026', spot: 23446.80, vix: 10.35 },
-      { date: '24 Sep 2026', spot: 23063.10, vix: 12.69 }, { date: '25 Sep 2026', spot: 23140.50, vix: 12.16 },
-      { date: '28 Sep 2026', spot: 22780.25, vix: 13.64 }, { date: '29 Sep 2026', spot: 22716.20, vix: 13.41 },
-      { date: '30 Sep 2026', spot: 22620.45, vix: 13.49 }, { date: '01 Oct 2026', spot: 22421.95, vix: 14.46 },
-      { date: '05 Oct 2026', spot: 22555.75, vix: 14.78 }, { date: '06 Oct 2026', spot: 22776.10, vix: 13.61 },
-      { date: '07 Oct 2026', spot: 22603.05, vix: 13.89 }, { date: '08 Oct 2026', spot: 22231.80, vix: 15.28 },
-      { date: '09 Oct 2026', spot: 22520.45, vix: 14.38 }, { date: '12 Oct 2026', spot: 22363.35, vix: 15.25 },
-      { date: '13 Oct 2026', spot: 22721.95, vix: 14.12 }, { date: '14 Oct 2026', spot: 22622.70, vix: 14.63 },
-      { date: '15 Oct 2026', spot: 22997.35, vix: 14.03 }, { date: '16 Oct 2026', spot: 23146.15, vix: 14.06 },
-      { date: '19 Oct 2026', spot: 22888.95, vix: 14.77 }, { date: '21 Oct 2026', spot: 22811.35, vix: 15.68 },
-      { date: '22 Oct 2026', spot: 22687.65, vix: 15.76 }, { date: '23 Oct 2026', spot: 22600.00, vix: 16.86 },
-      { date: '26 Oct 2026', spot: 22753.20, vix: 17.16 }, { date: '27 Oct 2026', spot: 22749.75, vix: 16.40 },
-      { date: '28 Oct 2026', spot: 22698.85, vix: 16.25 }, { date: '29 Oct 2026', spot: 22936.75, vix: 15.12 },
-      { date: '30 Oct 2026', spot: 23053.10, vix: 15.30 }, { date: '02 Nov 2026', spot: 23440.80, vix: 15.50 },
-      { date: '03 Nov 2026', spot: 23810.85, vix: 15.72 }, { date: '04 Nov 2026', spot: 23960.60, vix: 15.19 },
-      { date: '05 Nov 2026', spot: 24536.60, vix: 15.58 }, { date: '06 Nov 2026', spot: 25030.35, vix: 17.47 },
-      { date: '09 Nov 2026', spot: 25044.65, vix: 17.42 }, { date: '11 Nov 2026', spot: 25255.05, vix: 17.56 },
-      { date: '12 Nov 2026', spot: 25299.35, vix: 16.62 }, { date: '13 Nov 2026', spot: 25144.30, vix: 15.50 },
-      { date: '16 Nov 2026', spot: 25291.10, vix: 15.68 }, { date: '17 Nov 2026', spot: 25387.40, vix: 15.52 },
-      { date: '18 Nov 2026', spot: 25227.95, vix: 15.57 }, { date: '19 Nov 2026', spot: 25514.30, vix: 16.11 },
-      { date: '20 Nov 2026', spot: 25800.60, vix: 17.32 }, { date: '23 Nov 2026', spot: 25349.65, vix: 17.70 },
-      { date: '25 Nov 2026', spot: 25819.25, vix: 17.67 }, { date: '26 Nov 2026', spot: 25884.50, vix: 16.84 },
-      { date: '27 Nov 2026', spot: 25607.20, vix: 16.55 }, { date: '30 Nov 2026', spot: 26150.55, vix: 16.16 },
-      { date: '01 Dec 2026', spot: 25893.25, vix: 15.77 }, { date: '02 Dec 2026', spot: 25670.00, vix: 16.10 },
-      { date: '03 Dec 2026', spot: 25648.50, vix: 15.31 }, { date: '04 Dec 2026', spot: 25698.90, vix: 15.06 }
+      { year: '2025', date: '01 Jan 2025', spot: 23644.80, vix: 14.45 },
+      { year: '2025', date: '15 Jan 2025', spot: 23213.20, vix: 15.20 },
+      { year: '2025', date: '31 Jan 2025', spot: 23508.40, vix: 16.15 },
+      { year: '2025', date: '14 Feb 2025', spot: 22929.25, vix: 15.02 },
+      { year: '2025', date: '28 Feb 2025', spot: 22124.70, vix: 13.91 },
+      { year: '2025', date: '17 Mar 2025', spot: 22508.75, vix: 13.42 },
+      { year: '2025', date: '28 Mar 2025', spot: 23519.35, vix: 12.72 },
+      { year: '2025', date: '07 Apr 2025', spot: 22161.60, vix: 22.79 },
+      { year: '2025', date: '30 Apr 2025', spot: 24334.20, vix: 18.22 },
+      { year: '2025', date: '15 May 2025', spot: 25062.10, vix: 16.89 },
+      { year: '2025', date: '30 May 2025', spot: 24750.70, vix: 16.08 },
+      { year: '2025', date: '16 Jun 2025', spot: 24946.50, vix: 14.84 },
+      { year: '2025', date: '30 Jun 2025', spot: 25517.05, vix: 12.78 },
+      { year: '2025', date: '15 Jul 2025', spot: 25195.80, vix: 11.48 },
+      { year: '2025', date: '31 Jul 2025', spot: 24768.35, vix: 11.54 },
+      { year: '2025', date: '14 Aug 2025', spot: 24631.30, vix: 12.36 },
+      { year: '2025', date: '29 Aug 2025', spot: 24426.85, vix: 11.75 },
+      { year: '2025', date: '15 Sep 2025', spot: 25069.20, vix: 10.39 },
+      { year: '2025', date: '30 Sep 2025', spot: 24611.10, vix: 11.06 },
+      { year: '2025', date: '15 Oct 2025', spot: 25323.55, vix: 10.53 },
+      { year: '2025', date: '31 Oct 2025', spot: 25722.10, vix: 12.15 },
+      { year: '2025', date: '14 Nov 2025', spot: 25910.05, vix: 11.94 },
+      { year: '2025', date: '28 Nov 2025', spot: 26202.95, vix: 11.62 },
+      { year: '2025', date: '15 Dec 2025', spot: 26027.30, vix: 10.25 },
+      { year: '2025', date: '26 Dec 2025', spot: 26042.30, vix: 9.15 },
+      { year: '2025', date: '31 Dec 2025', spot: 26129.60, vix: 9.48 },
+      { year: '2026', date: '02 Jan 2026', spot: 26329.00, vix: 9.85 },
+      { year: '2026', date: '16 Jan 2026', spot: 25840.20, vix: 12.40 },
+      { year: '2026', date: '30 Jan 2026', spot: 25410.50, vix: 14.90 },
+      { year: '2026', date: '16 Feb 2026', spot: 25120.80, vix: 15.65 },
+      { year: '2026', date: '27 Feb 2026', spot: 24680.40, vix: 16.80 },
+      { year: '2026', date: '16 Mar 2026', spot: 23950.15, vix: 19.45 },
+      { year: '2026', date: '30 Mar 2026', spot: 23415.60, vix: 27.89 },
+      { year: '2026', date: '15 Apr 2026', spot: 24180.35, vix: 18.60 },
+      { year: '2026', date: '30 Apr 2026', spot: 24590.75, vix: 15.80 },
+      { year: '2026', date: '15 May 2026', spot: 24210.40, vix: 16.40 },
+      { year: '2026', date: '29 May 2026', spot: 23890.25, vix: 15.89 },
+      { year: '2026', date: '15 Jun 2026', spot: 24340.60, vix: 14.20 },
+      { year: '2026', date: '30 Jun 2026', spot: 24785.90, vix: 13.10 },
+      { year: '2026', date: '15 Jul 2026', spot: 24510.30, vix: 12.85 },
+      { year: '2026', date: '31 Jul 2026', spot: 24190.45, vix: 13.45 },
+      { year: '2026', date: '14 Aug 2026', spot: 24480.70, vix: 12.90 },
+      { year: '2026', date: '26 Aug 2026', spot: 24207.75, vix: 13.20 },
+      { year: '2026', date: '18 Sep 2026', spot: 23346.40, vix: 11.39 },
+      { year: '2026', date: '30 Sep 2026', spot: 22620.45, vix: 13.49 },
+      { year: '2026', date: '08 Oct 2026', spot: 22231.80, vix: 15.28 },
+      { year: '2026', date: '16 Oct 2026', spot: 23146.15, vix: 14.06 },
+      { year: '2026', date: '30 Oct 2026', spot: 23053.10, vix: 15.30 },
+      { year: '2026', date: '06 Nov 2026', spot: 25030.35, vix: 17.47 },
+      { year: '2026', date: '20 Nov 2026', spot: 25800.60, vix: 17.32 },
+      { year: '2026', date: '30 Nov 2026', spot: 26150.55, vix: 16.16 },
+      { year: '2026', date: '04 Dec 2026', spot: 25698.90, vix: 15.06 }
     ];
 
     // =========================================================================
-    // 2. AUTO NSE TUESDAY EXPIRY GENERATOR (INCLUDING 30D & 45D CYCLES)
+    // 2. AUTO NSE TUESDAY EXPIRY GENERATOR
     // =========================================================================
     function buildDynamicNseExpiryList() {
       const refDate = new Date(2026, 11, 6);
@@ -570,13 +632,14 @@
     };
 
     // =========================================================================
-    // 4. STATE, OI WALLS, LIVE OVERRIDES & 2026 STT/TAX CALCULATOR
+    // 4. STATE, OI WALLS & 2026 STT/TAX CALCULATOR
     // =========================================================================
     let activeLegs = [];
     let originalBaseLegs = [];
     let originalBaseTitle = '';
     let twoStrategies = [];
-    let selectedStrategyIdx = 0;
+    let downsideStrategies = [];
+    let selectedSource = { group: 'core', idx: 0 };
     let payoffChart = null;
     let backtestChart = null;
     let pendingAdjustments = {};
@@ -592,7 +655,7 @@
         25800: { callOI: 105, putOI: 61 }, 26000: { callOI: 138, putOI: 49 },
         26500: { callOI: 124, putOI: 15 }, 27000: { callOI: 160, putOI: 12 }
       };
-      for (let k = atm - 2000; k <= atm + 2000; k += 50) {
+      for (let k = atm - 2200; k <= atm + 2200; k += 50) {
         if (strikeOiMap[k]) continue;
         if (anchorOI[k]) strikeOiMap[k] = anchorOI[k];
         else {
@@ -715,6 +778,7 @@
       return {
         maxProfit: unlimitedProfit ? 'Unlimited' : Math.round(maxProfit),
         maxLoss: unlimitedLoss ? 'Unlimited' : Math.round(maxLoss),
+        finiteMaxProf: Math.max(5000, Math.round(finiteMaxProf)),
         unlimitedLoss,
         minLegDte,
         estMargin: Math.round(estMargin),
@@ -726,7 +790,7 @@
     }
 
     // =========================================================================
-    // 5. TWO-STRATEGY BUILDER WITH 30D / 45D STRIKE SCALING & BE WIDENER
+    // 5. CORE 2 STRATEGIES + SEPARATE DOWNSIDE-PROFIT STRUCTURAL RATIOS
     // =========================================================================
     function buildTwoStrategies(preserveSelection = false) {
       const params = getMarketParams();
@@ -810,20 +874,69 @@
         ];
       }
 
-      twoStrategies = twoStrategies.map(s => ({ ...s, evalRes: evaluateLegs(s.legs, params) }));
-      renderTwoStrategyCards();
+      const wideStep = dte >= 28 ? 600 : 350;
+      const tailPad  = dte >= 28 ? 300 : 200;
 
-      if (!preserveSelection) selectStrategy(selectedStrategyIdx);
+      const s2_5Legs = [makeLeg('BUY', 2, atm, 'PE'), makeLeg('SELL', 5, atm - wideStep, 'PE')];
+      if (autoWing) s2_5Legs.push(makeLeg('BUY', 3, atm - wideStep - tailPad, 'PE'));
+
+      const s1_2Legs = [makeLeg('BUY', 1, atm, 'PE'), makeLeg('SELL', 2, atm - wideStep - 100, 'PE')];
+      if (autoWing) s1_2Legs.push(makeLeg('BUY', 1, atm - wideStep - 100 - tailPad, 'PE'));
+
+      const sAsymLegs = [
+        makeLeg('BUY', 1, atm + 100, 'CE'),
+        makeLeg('SELL', 4, atm + wingDist, 'CE'),
+        makeLeg('BUY', 1, atm - 50, 'PE'),
+        makeLeg('SELL', 2, atm - wideStep, 'PE')
+      ];
+      if (autoWing) {
+        sAsymLegs.push(makeLeg('BUY', 3, atm + wingDist + tailPad, 'CE'), makeLeg('BUY', 1, atm - wideStep - tailPad, 'PE'));
+      }
+
+      const sBackCrashLegs = [
+        makeLeg('SELL', 1, atm + 100, 'PE'),
+        makeLeg('BUY', 3, atm - (dte >= 28 ? 350 : 200), 'PE')
+      ];
+
+      downsideStrategies = [
+        {
+          name: `2:5 High-Tent Put Ratio (${atm} / ${atm - wideStep} PE)`,
+          tag: '2x Long Slope • +70% Tent',
+          legs: s2_5Legs
+        },
+        {
+          name: `1:2 Wide-Tent Put Ratio (${atm} / ${atm - wideStep - 100} PE)`,
+          tag: 'Deep Lower BE • Tall Tent',
+          legs: s1_2Legs
+        },
+        {
+          name: `Asymmetric 1:4 Call + 1:2 Put Ratio`,
+          tag: 'Two-Sided Rally & Drop Tent',
+          legs: sAsymLegs
+        },
+        {
+          name: `1:3 ITM-Anchor Put Back Ratio`,
+          tag: 'Uncapped Crash Profit',
+          legs: sBackCrashLegs
+        }
+      ];
+
+      twoStrategies = twoStrategies.map(s => ({ ...s, evalRes: evaluateLegs(s.legs, params) }));
+      downsideStrategies = downsideStrategies.map(s => ({ ...s, evalRes: evaluateLegs(s.legs, params) }));
+      renderStrategyCards();
+
+      if (!preserveSelection) selectStrategy(selectedSource.group, selectedSource.idx);
       else refreshWorkbench();
     }
 
-    function renderTwoStrategyCards() {
+    function renderStrategyCards() {
       document.getElementById('twoStrategyGrid').innerHTML = twoStrategies.map((c, idx) => {
+        const isSel = selectedSource.group === 'core' && selectedSource.idx === idx;
         const mp = typeof c.evalRes.maxProfit === 'number' ? `₹${c.evalRes.maxProfit.toLocaleString('en-IN')}` : c.evalRes.maxProfit;
         const ml = typeof c.evalRes.maxLoss === 'number' ? `₹${c.evalRes.maxLoss.toLocaleString('en-IN')}` : c.evalRes.maxLoss;
         const legStr = c.legs.map(l => `${l.side === 'BUY' ? '+' : '-'}${l.qty}x ${l.strike}${l.type} (${l.expiry})`).join(' | ');
         return `
-          <div onclick="selectStrategy(${idx})" class="strat-card ${idx === selectedStrategyIdx ? 'selected' : ''} bg-gray-900 border border-gray-700 rounded-lg p-3.5">
+          <div onclick="selectStrategy('core', ${idx})" class="strat-card ${isSel ? 'selected' : ''} bg-gray-900 border border-gray-700 rounded-lg p-3.5">
             <div class="flex items-center justify-between gap-2">
               <span class="text-sm font-bold text-blue-400">${idx + 1}. ${c.name}</span>
               <span class="text-[11px] px-2 py-0.5 rounded bg-gray-800 text-gray-300 shrink-0">${c.tag}</span>
@@ -837,13 +950,32 @@
           </div>
         `;
       }).join('');
+
+      document.getElementById('downsideStructuresGrid').innerHTML = downsideStrategies.map((c, idx) => {
+        const isSel = selectedSource.group === 'downside' && selectedSource.idx === idx;
+        const mp = typeof c.evalRes.maxProfit === 'number' ? `₹${c.evalRes.maxProfit.toLocaleString('en-IN')}` : c.evalRes.maxProfit;
+        const legStr = c.legs.map(l => `${l.side === 'BUY' ? '+' : '-'}${l.qty}x ${l.strike}${l.type}`).join(' | ');
+        return `
+          <div onclick="selectStrategy('downside', ${idx})" class="strat-card ${isSel ? 'selected' : ''} bg-purple-950/20 border border-purple-500/35 rounded-lg p-3">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-bold text-purple-300 truncate">${c.name}</span>
+            </div>
+            <span class="inline-block text-[10px] px-1.5 py-0.5 mt-1 rounded bg-purple-900/50 text-purple-200">${c.tag}</span>
+            <p class="text-[11px] text-gray-300 mt-1.5 truncate">${legStr}</p>
+            <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-gray-800 text-[11px]">
+              <span class="text-gray-400">Peak: <strong class="text-emerald-400">${mp}</strong></span>
+              <span class="text-gray-400">BE: <strong class="text-amber-300">${c.evalRes.breakevens.join('/') || '-'}</strong></span>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
-    function selectStrategy(idx) {
-      selectedStrategyIdx = idx;
-      const cand = twoStrategies[idx];
+    function selectStrategy(group, idx) {
+      selectedSource = { group, idx };
+      const cand = group === 'downside' ? downsideStrategies[idx] : twoStrategies[idx];
       if (!cand) return;
-      renderTwoStrategyCards();
+      renderStrategyCards();
       const expSelect = document.getElementById('expirySelect');
       const expLabel = expSelect.options[expSelect.selectedIndex].dataset.label;
       originalBaseTitle = `${cand.name} — ${expLabel}`;
@@ -851,11 +983,12 @@
       activeLegs = JSON.parse(JSON.stringify(cand.legs));
       document.getElementById('activeStrategyTitle').textContent = originalBaseTitle;
       document.getElementById('activeStrategySub').textContent = 'Editable legs & fitted payoff graph below';
+      document.getElementById('btStrategyLabel').textContent = cand.name;
       refreshWorkbench();
     }
 
     // =========================================================================
-    // 6. WORKBENCH, OPTION SIMULATOR & 30D VS 45D BACKTESTER
+    // 6. WORKBENCH, OPTION SIMULATOR & ALL-6 BACKTESTER
     // =========================================================================
     function refreshWorkbench() {
       const params = getMarketParams();
@@ -874,7 +1007,7 @@
         const expOpts = EXPIRY_LIST.map(e => `<option value="${e.id}" ${leg.expiry === e.id ? 'selected' : ''}>${e.id}</option>`).join('');
         return `
           <tr>
-            <td class="py-1.5 pr-1"><button onclick="toggleSide(${i})" class="px-2 py-0.5 rounded font-bold text-[11px] ${leg.side === 'BUY' ? 'badge-buy' : 'badge-sell'}">${leg.side}</button></td>
+            <td class="py-1.5 pr-1"><button type="button" onclick="toggleSide(${i})" class="px-2 py-0.5 rounded font-bold text-[11px] ${leg.side === 'BUY' ? 'badge-buy' : 'badge-sell'}">${leg.side}</button></td>
             <td class="py-1.5 px-1"><input type="number" value="${leg.qty}" min="1" max="50" onchange="updateLeg(${i}, 'qty', this.value)" class="w-11 text-center" /></td>
             <td class="py-1.5 px-1"><select onchange="updateLeg(${i}, 'expiry', this.value)" class="text-[11px] py-1 px-1">${expOpts}</select></td>
             <td class="py-1.5 px-1"><input type="number" value="${leg.strike}" step="50" onchange="updateLeg(${i}, 'strike', this.value)" class="w-20" /></td>
@@ -886,7 +1019,7 @@
             </td>
             <td class="py-1.5 px-1"><input type="number" value="${leg.premium}" step="0.5" onchange="updateLeg(${i}, 'premium', this.value)" class="w-16" /></td>
             <td class="py-1.5 px-1 text-gray-300">${(sign * bs.delta * leg.qty).toFixed(2)}</td>
-            <td class="py-1.5 pl-1 text-right"><button onclick="removeLeg(${i})" class="text-rose-400 hover:text-rose-300 font-bold px-1">✕</button></td>
+            <td class="py-1.5 pl-1 text-right"><button type="button" onclick="removeLeg(${i})" class="text-rose-400 hover:text-rose-300 font-bold px-1">✕</button></td>
           </tr>
         `;
       }).join('');
@@ -994,7 +1127,8 @@
         `;
       }).join('');
 
-      const roiPct = ((totalSimMtm / Math.max(1, evaluateLegs(activeLegs, params).estMargin)) * 100).toFixed(2);
+      const evalRes = evaluateLegs(activeLegs, params);
+      const roiPct = ((totalSimMtm / Math.max(1, evalRes.estMargin)) * 100).toFixed(2);
       const mtmEl = document.getElementById('simMtmReadout');
       mtmEl.textContent = `${totalSimMtm >= 0 ? '+' : ''}₹${totalSimMtm.toLocaleString('en-IN')}`;
       mtmEl.className = `text-base font-extrabold ${totalSimMtm >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
@@ -1006,12 +1140,31 @@
       return { simIv, daysElapsed, ivShiftPct };
     }
 
-    function simulateCycleStats(holdSessions, slCap, params) {
-      const currentAtm = Math.round(params.spot / 50) * 50;
-      const calDtePerSession = 1.44;
-      const holdCalDays = Math.round(holdSessions * calDtePerSession);
+    function getFilteredHistory() {
+      const yr = document.getElementById('btYearSelect')?.value || '2026';
+      if (yr === '2025') return NIFTY_HISTORY.filter(r => r.year === '2025');
+      if (yr === '2026') return NIFTY_HISTORY.filter(r => r.year === '2026');
+      return NIFTY_HISTORY;
+    }
 
-      const relativeTemplate = activeLegs.map(leg => ({
+    function getTakeProfitCap(legsForEval, params) {
+      const tpVal = document.getElementById('btTpSelect')?.value || 'NONE';
+      if (tpVal === 'NONE') return Infinity;
+      const num = parseFloat(tpVal);
+      if (num <= 1.0) {
+        const ev = evaluateLegs(legsForEval, params);
+        return Math.max(4000, Math.round(ev.finiteMaxProf * num));
+      }
+      return num;
+    }
+
+    function simulateLegsStats(legsToTest, holdCalDays, slCap, params) {
+      const hist = getFilteredHistory();
+      const currentAtm = Math.round(params.spot / 50) * 50;
+      const stepSpan = Math.max(1, Math.round(holdCalDays / 15));
+      const tpCap = getTakeProfitCap(legsToTest, params);
+
+      const relativeTemplate = legsToTest.map(leg => ({
         side: leg.side,
         qty: leg.qty,
         type: leg.type,
@@ -1019,12 +1172,11 @@
         calDte: holdCalDays
       }));
 
-      const stepSize = holdSessions >= 28 ? 5 : (holdSessions >= 15 ? 4 : 3);
       const trades = [];
       let cumPnl = 0;
 
-      for (let i = 0; i + holdSessions < NIFTY_HISTORY.length; i += stepSize) {
-        const entryRow = NIFTY_HISTORY[i];
+      for (let i = 0; i + stepSpan < hist.length; i += 1) {
+        const entryRow = hist[i];
         const entryAtm = Math.round(entryRow.spot / 50) * 50;
         const entryIv = entryRow.vix / 100;
 
@@ -1035,12 +1187,13 @@
         });
 
         const charges = estimate2026Charges(legEntries, params.lotSize);
-        let tradePnl = 0, exitRow = NIFTY_HISTORY[i + holdSessions], stoppedOut = false;
+        let tradePnl = 0, exitRow = hist[i + stepSpan], exitTag = '';
+        const dayPath = [];
 
-        for (let s = 1; s <= holdSessions; s++) {
-          const dayRow = NIFTY_HISTORY[i + s];
+        for (let s = 1; s <= stepSpan; s++) {
+          const dayRow = hist[i + s];
           const dayIv = dayRow.vix / 100;
-          const remCalDte = Math.max(0, holdCalDays - Math.round(s * calDtePerSession));
+          const remCalDte = Math.max(0, holdCalDays - s * 15);
           let dayPnl = 0;
 
           legEntries.forEach(le => {
@@ -1052,16 +1205,30 @@
           });
 
           tradePnl = Math.round(dayPnl - charges);
-          if (tradePnl <= -slCap) { tradePnl = -Math.round(slCap); exitRow = dayRow; stoppedOut = true; break; }
+          dayPath.push(`D${s * 15}: ${tradePnl >= 0 ? '+' : ''}₹${tradePnl.toLocaleString('en-IN')}`);
+
+          if (tradePnl <= -slCap) {
+            tradePnl = -Math.round(slCap);
+            exitRow = dayRow;
+            exitTag = ' (SL)';
+            break;
+          }
+          if (tradePnl >= tpCap) {
+            tradePnl = Math.round(tpCap);
+            exitRow = dayRow;
+            exitTag = ' (TP)';
+            break;
+          }
         }
 
         cumPnl += tradePnl;
         trades.push({
           entryDate: entryRow.date,
-          exitDate: exitRow.date + (stoppedOut ? ' (SL)' : ''),
+          exitDate: exitRow.date + exitTag,
           entrySpot: entryRow.spot,
           exitSpot: exitRow.spot,
           vix: entryRow.vix,
+          dayPathText: dayPath.join(' → '),
           pnl: tradePnl,
           cumPnl
         });
@@ -1070,14 +1237,15 @@
       const wins = trades.filter(t => t.pnl > 0).length;
       const winRate = trades.length ? (wins / trades.length) * 100 : 0;
       const avgPnl = trades.length ? Math.round(cumPnl / trades.length) : 0;
-      return { trades, cumPnl, wins, winRate, avgPnl };
+      const worstTrade = trades.length ? Math.min(...trades.map(t => t.pnl)) : 0;
+      return { trades, cumPnl, wins, winRate, avgPnl, worstTrade };
     }
 
     function compare30dVs45d(params) {
       if (!activeLegs.length) return;
       const slCap = document.getElementById('btSlSelect').value === 'NONE' ? Infinity : parseFloat(document.getElementById('btSlSelect').value);
-      const res30 = simulateCycleStats(21, slCap, params);
-      const res45 = simulateCycleStats(31, slCap, params);
+      const res30 = simulateLegsStats(activeLegs, 30, slCap, params);
+      const res45 = simulateLegsStats(activeLegs, 45, slCap, params);
 
       document.getElementById('cmp30dSummary').textContent = `${res30.cumPnl >= 0 ? '+' : ''}₹${res30.cumPnl.toLocaleString('en-IN')} (${res30.winRate.toFixed(0)}% Win)`;
       document.getElementById('cmp45dSummary').textContent = `${res45.cumPnl >= 0 ? '+' : ''}₹${res45.cumPnl.toLocaleString('en-IN')} (${res45.winRate.toFixed(0)}% Win)`;
@@ -1088,15 +1256,47 @@
       document.getElementById('cmpBestHorizon').textContent = winner;
     }
 
+    function renderAllStrategiesLeaderboard(holdCalDays, slCap, params) {
+      const allCandidates = [
+        ...twoStrategies.map((s, idx) => ({ ...s, group: 'core', idx })),
+        ...downsideStrategies.map((s, idx) => ({ ...s, group: 'downside', idx }))
+      ];
+
+      const ranked = allCandidates.map(c => ({
+        ...c,
+        bt: simulateLegsStats(c.legs, holdCalDays, slCap, params)
+      })).sort((a, b) => b.bt.cumPnl - a.bt.cumPnl);
+
+      document.getElementById('allStrategiesLeaderboardBody').innerHTML = ranked.map((r, rankIdx) => {
+        const isCurrent = selectedSource.group === r.group && selectedSource.idx === r.idx;
+        return `
+          <tr onclick="selectStrategy('${r.group}', ${r.idx})" class="cursor-pointer hover:bg-gray-800/80 ${isCurrent ? 'bg-blue-950/40' : ''}">
+            <td class="py-1.5 px-2 font-bold text-amber-300">#${rankIdx + 1}</td>
+            <td class="py-1.5 px-2 font-semibold text-white">${r.name}</td>
+            <td class="py-1.5 px-2 text-gray-300">${r.bt.winRate.toFixed(1)}% (${r.bt.wins}/${r.bt.trades.length})</td>
+            <td class="py-1.5 px-2 ${r.bt.avgPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${r.bt.avgPnl >= 0 ? '+' : ''}₹${r.bt.avgPnl.toLocaleString('en-IN')}</td>
+            <td class="py-1.5 px-2 text-rose-400">₹${r.bt.worstTrade.toLocaleString('en-IN')}</td>
+            <td class="py-1.5 px-2 text-right font-extrabold ${r.bt.cumPnl >= 0 ? 'text-cyan-300' : 'text-rose-400'}">${r.bt.cumPnl >= 0 ? '+' : ''}₹${r.bt.cumPnl.toLocaleString('en-IN')}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
     function runHistoricalBacktest() {
       const params = getMarketParams();
       if (!activeLegs.length) return;
 
-      const holdSessions = parseInt(document.getElementById('btWindowSelect').value) || 21;
+      const yr = document.getElementById('btYearSelect').value;
+      const holdCalDays = parseInt(document.getElementById('btWindowSelect').value) || 30;
       const slCap = document.getElementById('btSlSelect').value === 'NONE' ? Infinity : parseFloat(document.getElementById('btSlSelect').value);
-      const { trades, cumPnl, wins, winRate, avgPnl } = simulateCycleStats(holdSessions, slCap, params);
 
-      const eqLabels = ['Start', ...trades.map(t => t.exitDate.slice(0, 6))];
+      renderAllStrategiesLeaderboard(holdCalDays, slCap, params);
+      const { trades, cumPnl, wins, winRate, avgPnl } = simulateLegsStats(activeLegs, holdCalDays, slCap, params);
+
+      const yrLabel = yr === '2026' ? '2026 Full Year' : (yr === '2025' ? '2025 Full Year' : '2025 & 2026 Combined');
+      document.getElementById('btDatasetBadge').textContent = `${yrLabel} • ${trades.length} Cycles`;
+
+      const eqLabels = ['Start', ...trades.map(t => t.exitDate)];
       const eqPoints = [0, ...trades.map(t => t.cumPnl)];
 
       const totEl = document.getElementById('btTotalPnl');
@@ -1109,11 +1309,11 @@
 
       document.getElementById('backtestTableBody').innerHTML = trades.slice().reverse().map(t => `
         <tr>
-          <td class="py-1.5 px-2 text-gray-300">${t.entryDate}</td>
-          <td class="py-1.5 px-2 text-gray-300">${t.exitDate}</td>
-          <td class="py-1.5 px-2 text-gray-200">${t.entrySpot.toLocaleString('en-IN')} → ${t.exitSpot.toLocaleString('en-IN')}</td>
-          <td class="py-1.5 px-2 text-gray-400">${t.vix}%</td>
-          <td class="py-1.5 px-2 text-right font-bold ${t.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${t.pnl >= 0 ? '+' : ''}₹${t.pnl.toLocaleString('en-IN')}</td>
+          <td class="py-1.5 px-2 text-gray-300 whitespace-nowrap">${t.entryDate} → ${t.exitDate}</td>
+          <td class="py-1.5 px-2 text-gray-200 whitespace-nowrap">${t.entrySpot.toLocaleString('en-IN')} → ${t.exitSpot.toLocaleString('en-IN')}</td>
+          <td class="py-1.5 px-2 text-[11px] text-gray-400">${t.dayPathText}</td>
+          <td class="py-1.5 px-2 text-right font-bold whitespace-nowrap ${t.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${t.pnl >= 0 ? '+' : ''}₹${t.pnl.toLocaleString('en-IN')}</td>
+          <td class="py-1.5 px-2 text-right font-extrabold whitespace-nowrap ${t.cumPnl >= 0 ? 'text-cyan-300' : 'text-rose-300'}">${t.cumPnl >= 0 ? '+' : ''}₹${t.cumPnl.toLocaleString('en-IN')}</td>
         </tr>
       `).join('');
 
@@ -1124,13 +1324,13 @@
         data: {
           labels: eqLabels,
           datasets: [{
-            label: `Net Equity (${holdSessions === 31 ? '45-Day' : holdSessions === 21 ? '30-Day' : holdSessions + '-Session'})`,
+            label: `Cumulative Equity (${yrLabel} • ${holdCalDays}D Cycle)`,
             data: eqPoints,
-            borderColor: holdSessions === 31 ? '#f59e0b' : '#06b6d4',
-            backgroundColor: holdSessions === 31 ? 'rgba(245, 158, 11, 0.15)' : 'rgba(6, 182, 212, 0.15)',
+            borderColor: holdCalDays === 45 ? '#f59e0b' : '#06b6d4',
+            backgroundColor: holdCalDays === 45 ? 'rgba(245, 158, 11, 0.15)' : 'rgba(6, 182, 212, 0.15)',
             borderWidth: 2,
             fill: true,
-            pointRadius: 3,
+            pointRadius: 2.5,
             tension: 0.2
           }]
         },
@@ -1216,7 +1416,7 @@
         <div class="bg-gray-900/90 border border-rose-500/25 rounded-lg p-3 space-y-1">
           <div class="font-bold text-rose-300">${p.title}</div>
           <p class="text-gray-300">${p.desc}</p>
-          <button onclick="applyAdjustment('${p.id}')" class="mt-1 bg-rose-600/80 hover:bg-rose-600 text-white font-semibold px-3 py-1 rounded text-[11px]">${p.btnText}</button>
+          <button type="button" onclick="applyAdjustment('${p.id}')" class="mt-1 bg-rose-600/80 hover:bg-rose-600 text-white font-semibold px-3 py-1 rounded text-[11px]">${p.btnText}</button>
         </div>
       `).join('');
 
@@ -1224,7 +1424,7 @@
         <div class="bg-gray-900/90 border border-emerald-500/25 rounded-lg p-3 space-y-1">
           <div class="font-bold text-emerald-300">${p.title}</div>
           <p class="text-gray-300">${p.desc}</p>
-          <button onclick="applyAdjustment('${p.id}')" class="mt-1 bg-emerald-600/80 hover:bg-emerald-600 text-white font-semibold px-3 py-1 rounded text-[11px]">${p.btnText}</button>
+          <button type="button" onclick="applyAdjustment('${p.id}')" class="mt-1 bg-emerald-600/80 hover:bg-emerald-600 text-white font-semibold px-3 py-1 rounded text-[11px]">${p.btnText}</button>
         </div>
       `).join('');
     }
@@ -1423,25 +1623,40 @@
       ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
-      showToast('Full HTML code copied! Save as .html to run locally.');
+      showToast('Full HTML code copied! Paste into a .html file to save locally.');
+    });
+
+    document.getElementById('saveStateBtn').addEventListener('click', () => {
+      try {
+        localStorage.setItem('nifty_1x4_saved_setup', JSON.stringify({
+          title: document.getElementById('activeStrategyTitle').textContent,
+          legs: activeLegs,
+          spot: document.getElementById('spotInput').value,
+          vix: document.getElementById('vixInput').value,
+          dte: document.getElementById('dteInput').value
+        }));
+        showToast('Setup saved to browser storage!');
+      } catch (e) {
+        showToast('Setup updated in active session.');
+      }
     });
 
     document.getElementById('select30dBtn').addEventListener('click', () => {
       const expObj = populateExpiryDropdown('30D Cycle');
       document.getElementById('dteInput').value = expObj.dte;
       document.getElementById('selectedExpiryBadge').textContent = expObj.label;
-      document.getElementById('btWindowSelect').value = '21';
+      document.getElementById('btWindowSelect').value = '30';
       buildTwoStrategies(false);
-      showToast('Switched to 30-Day Cycle (21 Sessions Backtest)!');
+      showToast('Switched to 30-Day Monthly Cycle!');
     });
 
     document.getElementById('select45dBtn').addEventListener('click', () => {
       const expObj = populateExpiryDropdown('45D Cycle');
       document.getElementById('dteInput').value = expObj.dte;
       document.getElementById('selectedExpiryBadge').textContent = expObj.label;
-      document.getElementById('btWindowSelect').value = '31';
+      document.getElementById('btWindowSelect').value = '45';
       buildTwoStrategies(false);
-      showToast('Switched to 45-Day Cycle (31 Sessions Backtest)!');
+      showToast('Switched to 45-Day Positional Cycle!');
     });
 
     document.getElementById('togglePasteChainBtn').addEventListener('click', () => {
@@ -1479,23 +1694,24 @@
         const parsed = [];
         lines.slice(1).forEach(line => {
           const cols = line.split(',');
-          if (cols.length >= 5) {
+          if (cols.length >= 2) {
             const dateStr = cols[0].trim();
             const closeVal = parseFloat(cols[4] || cols[1]);
             const vixVal = parseFloat(cols[6]) || 15.0;
+            const yrMatch = dateStr.match(/20\d\d/);
             if (dateStr && !isNaN(closeVal) && closeVal > 1000) {
-              parsed.push({ date: dateStr, spot: closeVal, vix: vixVal < 100 ? vixVal : 15.0 });
+              parsed.push({ year: yrMatch ? yrMatch[0] : '2026', date: dateStr, spot: closeVal, vix: vixVal < 100 ? vixVal : 15.0 });
             }
           }
         });
-        if (parsed.length >= 5) {
+        if (parsed.length >= 4) {
           NIFTY_HISTORY = parsed;
-          document.getElementById('btDatasetBadge').textContent = `Custom CSV: ${parsed.length} Sessions`;
+          document.getElementById('btYearSelect').value = 'ALL';
           compare30dVs45d(getMarketParams());
           runHistoricalBacktest();
-          showToast(`Loaded ${parsed.length} historical sessions from CSV!`);
+          showToast(`Loaded ${parsed.length} historical rows from CSV!`);
         } else {
-          showToast('Could not parse enough rows. Ensure Yahoo Finance format.');
+          showToast('Could not parse enough rows. Ensure Date,Open,High,Low,Close format.');
         }
       };
       reader.readAsText(file);
@@ -1505,8 +1721,8 @@
       const opt = e.target.options[e.target.selectedIndex];
       document.getElementById('dteInput').value = opt.value;
       document.getElementById('selectedExpiryBadge').textContent = opt.dataset.label;
-      if (opt.dataset.code === '45D Cycle') document.getElementById('btWindowSelect').value = '31';
-      else if (opt.dataset.code === '30D Cycle' || opt.dataset.label.includes('Monthly')) document.getElementById('btWindowSelect').value = '21';
+      if (opt.dataset.code === '45D Cycle') document.getElementById('btWindowSelect').value = '45';
+      else document.getElementById('btWindowSelect').value = '30';
       buildTwoStrategies(false);
     });
 
@@ -1525,8 +1741,8 @@
     document.getElementById('addLegBtn').addEventListener('click', () => {
       const params = getMarketParams();
       const atm = Math.round(params.spot / 50) * 50;
-      const prem = getOptionPrem('CE', atm + 350, params);
-      activeLegs.push({ side: 'BUY', qty: 1, expiry: params.primaryExpCode, strike: atm + 350, type: 'CE', premium: prem });
+      const prem = getOptionPrem('PE', atm - 350, params);
+      activeLegs.push({ side: 'BUY', qty: 1, expiry: params.primaryExpCode, strike: atm - 350, type: 'PE', premium: prem });
       refreshWorkbench();
     });
 
@@ -1547,20 +1763,6 @@
       refreshWorkbench();
     });
 
-    document.getElementById('runBacktestBtn').addEventListener('click', () => {
-      compare30dVs45d(getMarketParams());
-      runHistoricalBacktest();
-    });
-    document.getElementById('btWindowSelect').addEventListener('change', runHistoricalBacktest);
-    document.getElementById('btSlSelect').addEventListener('change', () => {
-      compare30dVs45d(getMarketParams());
-      runHistoricalBacktest();
-    });
-
-    ['spotInput', 'vixInput', 'dteInput', 'lotSizeInput'].forEach(id => {
-      document.getElementById(id).addEventListener('change', () => buildTwoStrategies(false));
-    });
-
     ['toggleOiBars', 'fitChartMode'].forEach(id => {
       document.getElementById(id).addEventListener('change', () => {
         const params = getMarketParams();
@@ -1570,10 +1772,26 @@
       });
     });
 
-    document.getElementById('pasteChainPanel').addEventListener('click', e => {
-      if (e.target === document.getElementById('pasteChainPanel')) {
-        document.getElementById('pasteChainPanel').classList.add('hidden');
-      }
+    document.getElementById('runBacktestBtn').addEventListener('click', () => {
+      compare30dVs45d(getMarketParams());
+      runHistoricalBacktest();
+    });
+    document.getElementById('btYearSelect').addEventListener('change', () => {
+      compare30dVs45d(getMarketParams());
+      runHistoricalBacktest();
+    });
+    document.getElementById('btWindowSelect').addEventListener('change', runHistoricalBacktest);
+    document.getElementById('btTpSelect').addEventListener('change', () => {
+      compare30dVs45d(getMarketParams());
+      runHistoricalBacktest();
+    });
+    document.getElementById('btSlSelect').addEventListener('change', () => {
+      compare30dVs45d(getMarketParams());
+      runHistoricalBacktest();
+    });
+
+    ['spotInput', 'vixInput', 'dteInput', 'lotSizeInput'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => buildTwoStrategies(false));
     });
 
     window.addEventListener('DOMContentLoaded', () => {

@@ -21,6 +21,7 @@ const PORT = resolvePort(process.env.PORT);
 const APP_PATH = path.join(__dirname, 'Nifty_Strategy_Builder.html');
 const APP_V2_PATH = path.join(__dirname, 'Nifty_Strategy_Builder_V2.html');
 const PORTFOLIO_PATH = path.join(__dirname, 'Nifty_Portfolio.html');
+const RATIO_PATH = path.join(__dirname, 'Nifty_50_1-4_Ratio_Strategy_Builder.html');
 const SIMULATOR_PATH = path.join(__dirname, 'backtest_simulator.html');
 const GEMINI_REVIEW_PATH = path.join(__dirname, 'gemini-layout-review.html');
 const NSE_BASE = 'https://www.nseindia.in';
@@ -427,6 +428,11 @@ const server = http.createServer(async (request, response) => {
 
   if (url.pathname === '/backtest' || url.pathname === '/simulator' || url.pathname === '/backtest_simulator.html') {
     await serveHtmlFile(response, SIMULATOR_PATH, 'Could not load backtest_simulator.html.', request);
+    return;
+  }
+
+  if (url.pathname === '/ratio' || url.pathname === '/Nifty_50_1-4_Ratio_Strategy_Builder.html') {
+    await serveHtmlFile(response, RATIO_PATH, 'Could not load Nifty_50_1-4_Ratio_Strategy_Builder.html.', request);
     return;
   }
 
