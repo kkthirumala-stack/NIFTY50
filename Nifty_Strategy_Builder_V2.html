@@ -1230,7 +1230,7 @@
         chart = new Chart(ctx, {
           type: 'line',
           data: { labels: xs, datasets },
-          plugins: [numLabelsPlugin],
+          plugins: [numLabelsPlugin, spotLinePlugin(SPOT)],
           options: {
             responsive: true,
             maintainAspectRatio: false,
@@ -1339,13 +1339,13 @@
         else { totalRealized += t.realizedPnL || 0; }
         const legRows = eval_.legDetails.map((l) => `
           <tr><td>${l.side}</td><td>${l.strike}</td><td>${l.type}</td><td>${l.qty}</td><td>₹${l.entryPrice.toFixed(2)}</td><td class="${l.currentLTP>=l.entryPrice?'positive':'negative'}">₹${l.currentLTP.toFixed(2)}</td><td class="${l.unrealizedPnL>=0?'positive':'negative'}">${l.unrealizedPnL>=0?'+':'-'}₹${Math.abs(l.unrealizedPnL).toLocaleString('en-IN')}</td></tr>`).join('');
-        const mtmCls = eval_.netPnL >= 0 ? 'positive' : 'negative';
-        const mtmSign = eval_.netPnL >= 0 ? '+' : '-';
-        return `<div class="panel">
-          <div class="panel-title"><span>${t.strategyName}</span><span class="badge ${isOpen?'defined':'tail'}">${isOpen ? 'OPEN' : 'CLOSED'}</span></div>
-          <div style="color:var(--muted);font-size:12px;margin-bottom:6px;">
-            ${t.createdAt ? new Date(t.createdAt).toLocaleString() : t.date} | Entry Spot: ${t.entrySpot} | Legs: ${t.legs.length} | Lot: ${t.lotSize} | DTE: ${t.initialDTE}d | Entry Charges: ₹${Math.round(t.entryCharges || 0)}
-          </div>
+            const mtmCls = eval_.netPnL >= 0 ? 'positive' : 'negative';
+            const mtmSign = eval_.netPnL >= 0 ? '+' : '-';
+            return `<div class="panel">
+            <div class="panel-title"><span>${t.strategyName}</span><span class="badge ${isOpen?'defined':'tail'}">${isOpen ? 'OPEN' : 'CLOSED'}</span></div>
+            <div style="color:var(--muted);font-size:12px;margin-bottom:6px;">
+            ${t.createdAt ? new Date(t.createdAt).toLocaleString() : t.date} | Entry Spot: ${t.entrySpot} | Expiry: ${t.expiryDate || '—'} | Legs: ${t.legs.length} | Lot: ${t.lotSize} | DTE: ${t.initialDTE}d | Entry Charges: ₹${Math.round(t.entryCharges || 0)}
+            </div>
           <div class="kpi-grid-4" style="margin-bottom:8px;">
             <div class="kpi-box"><small>Capital Deployed</small><strong>₹${Math.round(t.marginBlocked||0).toLocaleString('en-IN')}</strong></div>
             <div class="kpi-box"><small>Entry Charges</small><strong>₹${Math.round(t.entryCharges||0).toLocaleString('en-IN')}</strong></div>
@@ -1395,10 +1395,44 @@
       deletePaperTrade(trade.id);
       alert(`Deleted "${trade.strategyName}"`);
       renderPortfolio();
-    };
+};
 
-    // Render payoff charts for all portfolio trades after DOM update
-    function renderPortfolioCharts() {
+// Render payoff charts for all portfolio trades after DOM update
+function spotLinePlugin(spotValue) {
+  return {
+    id: 'spotLine',
+    afterDatasetsDraw(chart) {
+      if (!Number.isFinite(spotValue)) return;
+      const { ctx, chartArea } = chart;
+      const xScale = chart.scales.x;
+      if (!xScale || !chartArea) return;
+      const labels = chart.data.labels || [];
+      let idx = 0, best = Infinity;
+      labels.forEach((v, i) => {
+        const d = Math.abs(Number(v) - spotValue);
+        if (d < best) { best = d; idx = i; }
+      });
+      const px = xScale.getPixelForIndex(idx);
+      if (px === undefined || px === null || isNaN(px)) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.setLineDash([4, 3]);
+      ctx.moveTo(px, chartArea.top);
+      ctx.lineTo(px, chartArea.bottom);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#f59e0b';
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = '10px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillText('Spot ' + spotValue, px, chartArea.top - 6);
+      ctx.restore();
+    }
+  };
+}
+
+function renderPortfolioCharts() {
       if (typeof Chart === 'undefined') return;
       const trades = getSavedPaperTrades();
       trades.forEach((t, idx) => {
@@ -1430,11 +1464,12 @@
         }
         if (datasets.length === 0) return;
         if (canvas.chartInstance) canvas.chartInstance.destroy();
-        canvas.chartInstance = new Chart(ctx, {
-          type: 'line',
-          data: { labels: xs, datasets },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { position: 'left' } } }
-        });
+canvas.chartInstance = new Chart(ctx, {
+  type: 'line',
+  data: { labels: xs, datasets },
+  plugins: [spotLinePlugin(SPOT)],
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { position: 'left' } } }
+});
       });
     }
 
