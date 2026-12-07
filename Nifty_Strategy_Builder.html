@@ -1821,6 +1821,9 @@
                 <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
                   <input type="checkbox" id="showPutOi" checked> Put OI
                 </label>
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                  <input type="checkbox" id="fitBreakevens" checked> Fit Breakevens
+                </label>
               </div>
               <div style="display:flex; gap:8px;">
                 <button class="btn small" id="fitChartBtn" type="button" title="Reset zoom and center at ATM">Reset Zoom</button>
@@ -6911,7 +6914,25 @@
         }
 
         const strikes = state.legs.map((l) => number(l.strike)).filter((s) => s > 0);
-        const range = Math.max(center * 0.06, ...strikes.map((s) => Math.abs(s - center) * 1.3), 800);
+        let range = Math.max(center * 0.06, ...strikes.map((s) => Math.abs(s - center) * 1.3), 800);
+        // Expand the x-range so breakeven points stay visible inside the plot.
+        if ($('#fitBreakevens').checked && typeof payoffAt === 'function') {
+          const bes = [];
+          let prev = null;
+          for (let s = Math.max(0, center - 4000); s <= center + 4000; s += 25) {
+            const v = payoffAt(s);
+            if (v == null) continue;
+            if (prev !== null && v !== 0 && prev.v !== 0 && ((v > 0) !== (prev.v > 0))) {
+              const frac = prev.v / (prev.v - v);
+              bes.push(prev.s + frac * (s - prev.s));
+            }
+            prev = { s, v };
+          }
+          if (bes.length) {
+            const beRange = Math.max(...bes.map((b) => Math.abs(b - center)));
+            range = Math.max(range, beRange + 150);
+          }
+        }
         const spanX = range * 2;
         const baseMinX = center - range;
         const minX = Math.max(0, baseMinX + state.chartPanOffset);
@@ -8042,7 +8063,7 @@
             <td class="num">${figs ? `${formatMoney(figs.entryNet)} → ${figs.currentNet === null ? '—' : formatMoney(figs.currentNet)}` : '—'}</td>
             <td class="num ${pnl === null ? '' : (pnl >= 0 ? 'positive' : 'negative')}"><strong>${pnl === null ? '—' : formatMoney(pnl)}</strong></td>
             <td class="num">${pop === null || pop === undefined ? '—' : pop.toFixed(1) + '%'}</td>
-            <td style="white-space:nowrap;">${isClosed ? `<button class="btn small ghost" data-pt-act="legs" data-pt-id="${t.id}">${__expandedClosedTrades.has(t.id) ? 'Hide legs' : 'Legs'}</button> ` : `<button class="btn small ghost" data-pt-act="monitor" data-pt-id="${t.id}">Monitor</button> <button class="btn small ghost" data-pt-act="close" data-pt-id="${t.id}">Close</button> `}<button class="btn small ghost" data-pt-act="load" data-pt-id="${t.id}">Load</button> <button class="btn small ghost" data-pt-act="delete" data-pt-id="${t.id}">Delete</button></td>
+            <td style="white-space:nowrap;">${isClosed ? `<button class="btn small ghost" data-pt-act="legs" data-pt-id="${t.id}">${__expandedClosedTrades.has(t.id) ? 'Hide legs' : 'Legs'}</button> ` : `<button class="btn small ghost" data-pt-act="monitor" data-pt-id="${t.id}">Monitor</button> <button class="btn small ghost" data-pt-act="close" data-pt-id="${t.id}">Close</button> <button class="btn small ghost" data-pt-act="editexpiry" data-pt-id="${t.id}">Edit Expiry</button> `}<button class="btn small ghost" data-pt-act="load" data-pt-id="${t.id}">Load</button> <button class="btn small ghost" data-pt-act="delete" data-pt-id="${t.id}">Delete</button></td>
           </tr>`;
           if (!isClosed || !__expandedClosedTrades.has(t.id)) return row;
           const legRows = (t.positions || []).map((p) => `<tr><td>${p.action}</td><td>${p.strike}</td><td>${p.type}</td><td>${p.qty}x</td><td class="num">₹${Number(p.entryPrice).toFixed(2)}</td></tr>`).join('');
@@ -10185,7 +10206,7 @@
       $('#lotSize').addEventListener('change', renderAll);
 
       // Chart Layer Toggles
-      ['#showPayoff', '#showTheoreticalPnl', '#showCallOi', '#showPutOi'].forEach((sel) => {
+      ['#showPayoff', '#showTheoreticalPnl', '#showCallOi', '#showPutOi', '#fitBreakevens'].forEach((sel) => {
         $(sel).addEventListener('change', () => drawCombinedChart($('#payoffChart')));
       });
 
@@ -10727,6 +10748,19 @@
           toast(`Loaded "${trade.name}" into the builder.`);
         } else if (act === 'close') {
           closePaperTrade(id);
+        } else if (act === 'editexpiry') {
+          const fresh = prompt(`Change expiry for "${trade.name}" (DD-MMM-YYYY):`, trade.expiry || '');
+          if (!fresh) return;
+          const parsed = safeExpiryDate(fresh);
+          if (!parsed) {
+            toast('Invalid expiry date. Use DD-MMM-YYYY (e.g. 25 Dec 2025).');
+            return;
+          }
+          trade.expiry = formatExpiryDate(parsed);
+          savePaperTrades();
+          renderPaperTradesList();
+          renderPaperTrade();
+          toast(`Expiry updated to ${trade.expiry}.`);
         } else if (act === 'delete') {
           state.paperTrades = state.paperTrades.filter((t) => t.id !== id);
           if (state.activePaperTradeId === id) state.activePaperTradeId = null;
