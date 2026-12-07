@@ -708,12 +708,21 @@
       return trades;
     }
 
-    function deletePaperTrade(tradeId) {
-      const filtered = getSavedPaperTrades().filter((t) => t.id !== tradeId);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
-      return filtered;
-    }
-    // ── End Paper Trade Store ──
+function deletePaperTrade(tradeId) {
+const filtered = getSavedPaperTrades().filter((t) => t.id !== tradeId);
+localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
+return filtered;
+}
+
+function updatePaperTradeExpiry(tradeId, newExpiry) {
+const trades = getSavedPaperTrades();
+const idx = trades.findIndex((t) => t.id === tradeId);
+if (idx === -1) return null;
+trades[idx].expiryDate = newExpiry || trades[idx].expiryDate;
+localStorage.setItem(STORAGE_KEY, JSON.stringify(trades));
+return trades;
+}
+// ── End Paper Trade Store ──
 
     function toMathLegs(legs) {
       return legs.map(l => ({
@@ -1155,8 +1164,12 @@ if (el) el.addEventListener('change', () => findBestStrategies());
       document.getElementById('kpiGamma').textContent = (greeks.gamma || 0).toFixed(4);
 
       const atm = getAtm();
+      const beMin = stats.breakevens && stats.breakevens.length ? Math.min(...stats.breakevens) : null;
+      const beMax = stats.breakevens && stats.breakevens.length ? Math.max(...stats.breakevens) : null;
+      const xsRangeMin = beMin !== null ? Math.min(atm - 1200, beMin - 200) : atm - 1200;
+      const xsRangeMax = beMax !== null ? Math.max(atm + 1200, beMax + 200) : atm + 1200;
       const xs = [], expiryYs = [], t0Ys = [], domeYs = [], ceOi = [], peOi = [], pnlRows = [];
-      for (let sp = atm - 1200; sp <= atm + 1200; sp += 50) {
+      for (let sp = xsRangeMin; sp <= xsRangeMax; sp += 50) {
         xs.push(sp);
         const expPnl = Math.round(PayoffMath.payoffAt(mathLegs, sp, LOT));
         expiryYs.push(expPnl);
@@ -1362,8 +1375,9 @@ const numLabelsPlugin = {
             <strong class="${mtmCls}">${mtmSign}₹${Math.abs(eval_.netPnL).toLocaleString('en-IN')} MTM</strong>
             <div style="display:flex;gap:6px;">
               <button class="pill" onclick="inspectTrade(${idx})">${isOpen ? 'Load into Builder' : 'Re-Inspect'}</button>
-              ${isOpen ? `<button class="pill active" onclick="closeTrade(${idx})">Square Off</button>` : ''}
-              ${!isOpen ? `<button class="pill" onclick="deleteTrade(${idx})">Delete</button>` : ''}
+${isOpen ? `<button class="pill active" onclick="closeTrade(${idx})">Square Off</button>` : ''}
+${!isOpen ? `<button class="pill" onclick="deleteTrade(${idx})">Delete</button>` : ''}
+${isOpen ? `<button class="pill" onclick="editTradeExpiry(${idx})">Edit Expiry</button>` : ''}
             </div>
           </div>
         </div>`;
@@ -1390,12 +1404,25 @@ const numLabelsPlugin = {
       alert(`Squared off. Realized P&L: ₹${updated[idx].realizedPnL.toLocaleString('en-IN')} (net of entry + exit charges)`);
       renderPortfolio();
     };
-    window.deleteTrade = (idx) => {
-      const trades = getSavedPaperTrades();
-      const trade = trades[idx];
-      deletePaperTrade(trade.id);
-      alert(`Deleted "${trade.strategyName}"`);
-      renderPortfolio();
+window.deleteTrade = (idx) => {
+const trades = getSavedPaperTrades();
+const trade = trades[idx];
+deletePaperTrade(trade.id);
+alert(`Deleted "${trade.strategyName}"`);
+renderPortfolio();
+};
+window.editTradeExpiry = (idx) => {
+const trades = getSavedPaperTrades();
+const trade = trades[idx];
+const newExpiry = prompt('Enter new expiry date (DD MMM YYYY):', trade.expiryDate || '');
+if (!newExpiry) return;
+const updated = updatePaperTradeExpiry(trade.id, newExpiry.trim());
+if (updated) {
+alert(`Expiry updated to ${newExpiry}`);
+renderPortfolio();
+} else {
+alert('Failed to update expiry');
+}
 };
 
 // Render payoff charts for all portfolio trades after DOM update
@@ -1454,8 +1481,13 @@ function renderPortfolioCharts() {
         const ctx = canvas.getContext('2d');
         const LOT = t.lotSize || 65;
         const atm = getAtm();
+        const tStats = PayoffMath.computePayoffStats({ legs: toMathLegs(t.legs), lotSize: LOT, spot: SPOT, years: remYears });
+        const tBE = tStats.breakevens && tStats.breakevens.length ? Math.min(...tStats.breakevens) : null;
+        const tBEX = tStats.breakevens && tStats.breakevens.length ? Math.max(...tStats.breakevens) : null;
+        const txMin = tBE !== null ? Math.min(atm - 800, tBE - 200) : atm - 800;
+        const txMax = tBEX !== null ? Math.max(atm + 800, tBEX + 200) : atm + 800;
         const xs = [], expiryYs = [], t0Ys = [];
-        for (let sp = atm - 800; sp <= atm + 800; sp += 50) {
+        for (let sp = txMin; sp <= txMax; sp += 50) {
           xs.push(sp);
           const expPnl = Math.round(PayoffMath.payoffAt(toMathLegs(t.legs), sp, LOT));
           expiryYs.push(expPnl);
