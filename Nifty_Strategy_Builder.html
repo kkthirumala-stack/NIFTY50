@@ -9550,9 +9550,10 @@
         const mp = getMaxPain();
         set('dashMaxPain', mp ? format(mp) : (txt('liveMaxPain') || '--'));
         const dte = timeToExpiryYears() * 365.25;
-        if (spot && atmIv > 0 && dte > 0) {
-          const move = spot * (atmIv / 100) * Math.sqrt(dte / 365);
-          set('dashRange', `${format(Math.round(spot - move))} – ${format(Math.round(spot + move))}`);
+        const cleanSpot = Number(String(spot).replace(/,/g, ""));
+        if (Number.isFinite(cleanSpot) && Number.isFinite(atmIv) && atmIv > 0 && Number.isFinite(dte) && dte > 0) {
+          const move = cleanSpot * (atmIv / 100) * Math.sqrt(dte / 365);
+          set('dashRange', `${format(Math.round(cleanSpot - move))} – ${format(Math.round(cleanSpot + move))}`);
         } else {
           set('dashRange', '--');
         }

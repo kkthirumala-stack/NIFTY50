@@ -1122,11 +1122,19 @@ if (el) el.addEventListener('change', () => findBestStrategies());
       document.getElementById('simIvVal').textContent = ivShift + '%';
       document.getElementById('simDaysVal').textContent = days + 'd';
 
-      const simSpot = SPOT * (1 + spotShift / 100);
-      const simIV = Math.max(0.05, BASE_IV + ivShift / 100);
-      const remYears = Math.max(0.01, BASE_DTE - days) / 365;
+      // Robust ±1σ range: sanitize inputs and bail to "N/A" if any is missing.
+      const cleanNum = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
+      const simSpot = cleanNum(SPOT) !== null ? cleanNum(SPOT) * (1 + spotShift / 100) : NaN;
+      const baseIv = cleanNum(BASE_IV);
+      const simIV = baseIv !== null ? Math.max(0.05, baseIv + ivShift / 100) : NaN;
+      const baseDte = cleanNum(BASE_DTE);
+      const remYears = baseDte !== null ? Math.max(0.01, baseDte - days) / 365 : NaN;
       const em = PayoffMath.expectedMove(simSpot, simIV, remYears);
-      document.getElementById('msRange').textContent = `${Math.round(em.lower1sd).toLocaleString('en-IN')} – ${Math.round(em.upper1sd).toLocaleString('en-IN')}`;
+      const lower = Number.isFinite(em && em.lower) ? Math.round(em.lower) : null;
+      const upper = Number.isFinite(em && em.upper) ? Math.round(em.upper) : null;
+      document.getElementById('msRange').textContent = (lower !== null && upper !== null)
+        ? `${lower.toLocaleString('en-IN')} – ${upper.toLocaleString('en-IN')}`
+        : 'N/A';
 
       if (!activeLegs.length) {
         ['kpiMaxProfit', 'kpiMaxLoss', 'kpiMargin'].forEach(id => document.getElementById(id).textContent = '₹0');
