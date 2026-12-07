@@ -48,8 +48,8 @@
 
     .topbar {
       position: sticky; top: 0; z-index: 50;
-      display: flex; align-items: center; gap: 12px;
-      padding: 0 18px; height: 54px;
+      display: flex; align-items: center; gap: 10px;
+      padding: 0 16px; height: 54px;
       background: var(--panel); border-bottom: 1px solid var(--border);
       overflow-x: auto;
     }
@@ -58,7 +58,7 @@
     .nav-tabs { display: flex; gap: 2px; height: 100%; }
     .nav-tab {
       background: none; border: none; border-bottom: 2px solid transparent;
-      color: var(--muted); padding: 0 12px; height: 100%; cursor: pointer;
+      color: var(--muted); padding: 0 11px; height: 100%; cursor: pointer;
       font-size: 13px; font-weight: 500; white-space: nowrap; transition: color .15s, border-color .15s;
     }
     .nav-tab:hover { color: var(--text); }
@@ -79,12 +79,21 @@
       color: var(--text); padding: 5px 10px; border-radius: 8px;
       cursor: pointer; font-size: 12px; white-space: nowrap;
     }
+    .theme-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 
     .container { max-width: 1480px; margin: 0 auto; padding: 12px 18px; }
+    .market-strip {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 7px 14px; margin-bottom: 10px; font-size: 12px;
+    }
+    .market-strip .ms-item { display: flex; align-items: center; gap: 5px; color: var(--muted); }
+    .market-strip .ms-item strong { color: var(--text); }
+
     .filter-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
     .pill {
       background: var(--panel); border: 1px solid var(--border);
-      color: var(--muted); padding: 5px 12px; border-radius: 999px;
+      color: var(--muted); padding: 5px 11px; border-radius: 999px;
       cursor: pointer; font-size: 12px; font-weight: 500;
     }
     .pill:hover { color: var(--text); border-color: var(--accent); }
@@ -126,7 +135,7 @@
     .side-btn.sell { background: var(--red-soft); color: var(--red); }
     .cell-input {
       background: var(--panel-alt); border: 1px solid var(--border); color: var(--text);
-      border-radius: 5px; padding: 3px 6px; width: 68px; font-size: 12px;
+      border-radius: 5px; padding: 3px 6px; width: 66px; font-size: 12px;
     }
     .btn-primary {
       background: var(--accent); color: #fff; border: none; border-radius: 8px;
@@ -140,17 +149,20 @@
     .kpi-box small { color: var(--muted); font-size: 10.5px; display: block; }
     .kpi-box strong { font-size: 13.5px; }
 
-    .sub-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 10px; padding-bottom: 6px; }
+    .sub-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 8px; padding-bottom: 6px; flex-wrap: wrap; align-items: center; }
     .sub-tab {
       background: none; border: none; color: var(--muted); padding: 4px 10px;
       cursor: pointer; font-size: 12px; font-weight: 600; border-radius: 6px;
     }
     .sub-tab.active { background: var(--panel-alt); color: var(--accent); }
 
+    .chart-toggles { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; font-size: 11.5px; color: var(--muted); }
+    .chart-toggles label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+
     .slider-row { display: grid; grid-template-columns: 95px 1fr 75px; align-items: center; gap: 10px; margin-bottom: 8px; }
     .slider-row input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
 
-    .chain-scroll { max-height: 320px; overflow-y: auto; }
+    .chain-scroll { max-height: 330px; overflow-y: auto; }
     .atm-row { background: rgba(59, 130, 246, 0.12); font-weight: 700; }
     .mini-bs { border: none; border-radius: 4px; padding: 2px 6px; font-size: 10.5px; font-weight: 700; cursor: pointer; margin: 0 1px; }
     .mini-bs.b { background: var(--green-soft); color: var(--green); }
@@ -173,17 +185,49 @@
     <div class="spacer"></div>
     <div class="ticker-pill">
       <span>NIFTY <strong id="topSpot">25,700.00</strong></span>
-      <span>| Lot: <strong>65</strong> |</span>
-      <span>IV: <strong id="topIV">13.0%</strong></span>
+      <span>| IV: <strong id="topIV">13.0%</strong></span>
       <span id="feedBadge" class="badge defined">Model</span>
     </div>
     <select id="expirySelect" class="ctrl-select" title="Expiry"></select>
     <button class="theme-btn" id="refreshNseBtn">↻ Live NSE</button>
+    <button class="theme-btn primary" id="freeSuggestBtn">✨ Free AI Suggest</button>
     <button class="theme-btn" id="themeToggle">☀ / ☾</button>
     <a href="/classic" class="theme-btn" style="text-decoration:none;">Classic UI</a>
   </header>
 
   <main class="container">
+    <!-- FREE AI SUGGESTIONS DRAWER -->
+    <div id="freeSuggestPanel" class="panel hidden" style="border-color:var(--accent);">
+      <div class="panel-title">
+        <span>✨ Free AI Strategy Suggestion</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <select id="aiViewSelect" class="ctrl-select">
+            <option value="neutral">Neutral</option>
+            <option value="bullish">Bullish</option>
+            <option value="bearish">Bearish</option>
+            <option value="volatile">Volatile</option>
+          </select>
+          <button class="pill active" id="runAiSuggestBtn">Get Recommendation</button>
+          <button class="pill" onclick="document.getElementById('freeSuggestPanel').classList.add('hidden')">✕</button>
+        </div>
+      </div>
+      <div id="freeSuggestBody" style="font-size:12.5px;color:var(--muted);">Select a market view and click "Get Recommendation".</div>
+    </div>
+
+    <!-- MARKET DASHBOARD STRIP -->
+    <div class="market-strip">
+      <div class="ms-item">Lot Size: <input id="lotSizeInput" class="cell-input" type="number" min="1" step="1" value="65" style="width:54px;"></div>
+      <div class="ms-item">DTE: <strong id="msDte">7d</strong></div>
+      <div class="ms-item">Payoff Date: <input id="payoffDateInput" class="ctrl-input" type="date"></div>
+      <div class="ms-item">±1σ Range: <strong id="msRange">—</strong></div>
+      <div class="ms-item">Max Pain: <strong id="msMaxPain">25,700</strong></div>
+      <div class="ms-item">PCR (OI): <strong id="msPcr">—</strong></div>
+      <div class="spacer"></div>
+      <button class="pill" id="exportCsvBtn">⬇ Export CSV</button>
+      <button class="pill" id="exportJsonBtn">⬇ Export JSON</button>
+      <label class="pill" style="cursor:pointer;">📤 Load JSON<input type="file" id="importJsonInput" accept=".json,.txt" style="display:none;"></label>
+    </div>
+
     <!-- VIEW 1: STRATEGY BUILDER -->
     <section id="view-builder" class="tab-view">
       <div class="filter-bar" id="bucketTabs">
@@ -204,8 +248,9 @@
           <div class="panel">
             <div class="panel-title">
               <span>Positions — <span id="activeStratName">Wide Iron Condor</span></span>
-              <div style="display:flex;gap:5px;">
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
                 <button class="pill" id="addLegBtn">+ Add Leg</button>
+                <button class="pill" id="reestimateBtn">🔄 Re-estimate</button>
                 <button class="pill" id="reverseAllBtn">⇄ Reverse</button>
                 <button class="pill" id="clearLegsBtn">Clear</button>
               </div>
@@ -244,7 +289,7 @@
             </div>
             <div class="slider-row">
               <span>Days Passed</span>
-              <input type="range" id="simDaysSlider" min="0" max="7" step="1" value="0">
+              <input type="range" id="simDaysSlider" min="0" max="30" step="1" value="0">
               <strong id="simDaysVal">0d</strong>
             </div>
           </div>
@@ -275,15 +320,24 @@
               <button class="sub-tab" data-pane="pane-pnl">P&amp;L Table</button>
               <button class="sub-tab" data-pane="pane-greeks">Greeks</button>
               <button class="sub-tab" data-pane="pane-chain">Option Chain</button>
+              <div class="spacer"></div>
+              <button class="pill" id="resetZoomBtn" style="padding:2px 8px;font-size:11px;">Reset Zoom</button>
             </div>
 
             <div id="pane-payoff" class="right-pane">
+              <div class="chart-toggles">
+                <label><input type="checkbox" id="showExpiry" checked> Expiry Payoff</label>
+                <label><input type="checkbox" id="showT0" checked> Target / T+0 P&amp;L</label>
+                <label><input type="checkbox" id="showRiskDome" checked> T+0 Risk Dome</label>
+                <label><input type="checkbox" id="showCallOi" checked> Call OI</label>
+                <label><input type="checkbox" id="showPutOi" checked> Put OI</label>
+              </div>
               <div style="height:290px;"><canvas id="payoffCanvas"></canvas></div>
             </div>
 
             <div id="pane-pnl" class="right-pane hidden chain-scroll">
               <table class="legs-table">
-                <thead><tr><th>Spot</th><th>Target P&amp;L</th><th>Expiry P&amp;L</th></tr></thead>
+                <thead><tr><th>Spot</th><th>Target P&amp;L</th><th>Expiry P&amp;L</th><th>ROM %</th></tr></thead>
                 <tbody id="pnlTableBody"></tbody>
               </table>
             </div>
@@ -295,11 +349,17 @@
               </table>
             </div>
 
-            <div id="pane-chain" class="right-pane hidden chain-scroll">
-              <table class="legs-table">
-                <thead><tr><th>CE OI</th><th>CE IV</th><th>CE LTP</th><th>Trade CE</th><th>Strike</th><th>Trade PE</th><th>PE LTP</th><th>PE IV</th><th>PE OI</th></tr></thead>
-                <tbody id="chainTableBody"></tbody>
-              </table>
+            <div id="pane-chain" class="right-pane hidden">
+              <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+                <input id="chainSearchInput" class="ctrl-input" type="search" placeholder="Filter strike (e.g. 25700)..." style="width:180px;">
+                <button class="pill" id="jumpAtmBtn">Jump to ATM</button>
+              </div>
+              <div class="chain-scroll" id="chainScrollBox">
+                <table class="legs-table">
+                  <thead><tr><th>CE OI</th><th>CE IV</th><th>CE LTP</th><th>Trade CE</th><th>Strike</th><th>Trade PE</th><th>PE LTP</th><th>PE IV</th><th>PE OI</th></tr></thead>
+                  <tbody id="chainTableBody"></tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
@@ -372,10 +432,34 @@
 
   <script>
     let SPOT = 25700;
-    const LOT = 65;
     let BASE_IV = 0.13;
     let BASE_DTE = 7;
     let liveChainMap = new Map();
+
+    function getLotSize() {
+      return Math.max(1, Number(document.getElementById('lotSizeInput')?.value) || 65);
+    }
+
+    function generateSimulatedExpiries(count = 6) {
+      const out = [];
+      const d = new Date();
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      while (out.length < count) {
+        if (d.getDay() === 2) {
+          out.push(`${String(d.getDate()).padStart(2,'0')}-${months[d.getMonth()]}-${d.getFullYear()}`);
+        }
+        d.setDate(d.getDate() + 1);
+      }
+      return out;
+    }
+
+    function calcDteFromExpiry(expStr) {
+      if (!expStr) return 7;
+      const parsed = new Date(expStr);
+      if (isNaN(parsed)) return 7;
+      const diff = Math.ceil((parsed - new Date()) / 86400000);
+      return Math.max(1, diff);
+    }
 
     const SVG = {
       bull: 'M2,16 L11,16 L21,4 L30,4',
@@ -452,6 +536,20 @@
     let replayStep = 0;
     let replayTimer = null;
 
+    function populateExpiries(expiries) {
+      const sel = document.getElementById('expirySelect');
+      const list = expiries && expiries.length ? expiries.slice(0, 8) : generateSimulatedExpiries(6);
+      const prev = sel.value;
+      sel.innerHTML = list.map(e => `<option value="${e}">${e}</option>`).join('');
+      if (prev && list.includes(prev)) sel.value = prev;
+      BASE_DTE = calcDteFromExpiry(sel.value);
+      document.getElementById('msDte').textContent = BASE_DTE + 'd';
+      document.getElementById('dteLabel').textContent = 'DTE: ' + BASE_DTE + 'd';
+      const pDate = new Date();
+      pDate.setDate(pDate.getDate() + Number(document.getElementById('simDaysSlider').value || 0));
+      document.getElementById('payoffDateInput').value = pDate.toISOString().slice(0, 10);
+    }
+
     async function loadLiveNse(expiry = '') {
       const badge = document.getElementById('feedBadge');
       badge.textContent = 'Syncing...';
@@ -463,21 +561,22 @@
           SPOT = Number(data.records.underlyingValue);
           document.getElementById('topSpot').textContent = SPOT.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
-        const expiries = data?.records?.expiryDates || [];
-        const sel = document.getElementById('expirySelect');
-        if (expiries.length && !sel.options.length) {
-          sel.innerHTML = expiries.slice(0, 8).map(e => `<option value="${e}">${e}</option>`).join('');
-        }
+        populateExpiries(data?.records?.expiryDates);
         liveChainMap.clear();
+        let totalCeOi = 0, totalPeOi = 0;
         for (const r of (data?.records?.data || [])) {
           liveChainMap.set(r.strikePrice, r);
+          totalCeOi += r.CE?.openInterest || 0;
+          totalPeOi += r.PE?.openInterest || 0;
         }
+        if (totalCeOi > 0) document.getElementById('msPcr').textContent = (totalPeOi / totalCeOi).toFixed(2);
         badge.textContent = 'Live NSE';
         badge.className = 'badge defined';
         CATALOG = buildCatalog();
         selectStrat(activeStrat.id);
         renderChain();
       } catch {
+        populateExpiries(null);
         badge.textContent = 'Model';
         badge.className = 'badge tail';
         renderChain();
@@ -485,8 +584,71 @@
     }
 
     document.getElementById('refreshNseBtn').addEventListener('click', () => loadLiveNse(document.getElementById('expirySelect').value));
-    document.getElementById('expirySelect').addEventListener('change', (e) => loadLiveNse(e.target.value));
+    document.getElementById('expirySelect').addEventListener('change', (e) => {
+      BASE_DTE = calcDteFromExpiry(e.target.value);
+      document.getElementById('msDte').textContent = BASE_DTE + 'd';
+      document.getElementById('dteLabel').textContent = 'DTE: ' + BASE_DTE + 'd';
+      loadLiveNse(e.target.value);
+    });
+    document.getElementById('lotSizeInput').addEventListener('input', () => { renderLegs(); updateAnalytics(); });
+    document.getElementById('payoffDateInput').addEventListener('change', (e) => {
+      const target = new Date(e.target.value);
+      if (!isNaN(target)) {
+        const diff = Math.max(0, Math.min(30, Math.round((target - new Date()) / 86400000)));
+        document.getElementById('simDaysSlider').value = diff;
+        updateAnalytics();
+      }
+    });
     document.getElementById('themeToggle').addEventListener('click', () => document.body.classList.toggle('light'));
+
+    document.getElementById('freeSuggestBtn').addEventListener('click', () => document.getElementById('freeSuggestPanel').classList.toggle('hidden'));
+    document.getElementById('runAiSuggestBtn').addEventListener('click', async () => {
+      const bodyEl = document.getElementById('freeSuggestBody');
+      bodyEl.textContent = 'Analyzing market view...';
+      try {
+        const res = await fetch('/api/free-recommendation', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dte: BASE_DTE, capPerLot: 150000, riskMult: 1.0, spot: SPOT, view: document.getElementById('aiViewSelect').value })
+        });
+        const rec = await res.json();
+        if (rec.error) throw new Error(rec.error);
+        window._lastAiLegs = (rec.legs || []).map(l => ({ side: l.action || l.side, strike: l.strike, type: l.type, qty: l.qty || 1, price: l.entryPrice || getQuote(l.type, l.strike) }));
+        bodyEl.innerHTML = `<strong>${rec.strategy || rec.name}</strong> — POP: <strong>${rec.pop || '—'}%</strong> | Max Risk: <strong>${rec.maxRisk ?? '—'}</strong> | ${rec.rationale || ''} <button class="pill active" style="margin-left:8px;" onclick="if(window._lastAiLegs?.length){activeLegs=window._lastAiLegs;renderLegs();updateAnalytics();}">Load into Builder</button>`;
+      } catch (err) {
+        bodyEl.textContent = 'Could not fetch recommendation: ' + err.message;
+      }
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const rows = ['Action,Qty,Type,Strike,EntryPrice', ...activeLegs.map(l => `${l.side},${l.qty},${l.type},${l.strike},${l.price}`)];
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
+      a.download = 'nifty-strategy.csv';
+      a.click();
+    });
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const payload = { template: activeStrat.name, spot: SPOT, expiry: document.getElementById('expirySelect').value, lotSize: getLotSize(), legs: toMathLegs(activeLegs) };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+      a.download = 'nifty-strategy.json';
+      a.click();
+    });
+    document.getElementById('importJsonInput').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          const legs = Array.isArray(data) ? data : (data.legs || []);
+          activeLegs = legs.map(l => ({ side: l.action || l.side || 'BUY', strike: Number(l.strike), type: l.type || 'CE', qty: Number(l.qty || l.lots || 1), price: Number(l.entryPrice || l.premium || l.price || getQuote(l.type || 'CE', Number(l.strike))) }));
+          renderLegs();
+          updateAnalytics();
+        } catch { alert('Invalid JSON file.'); }
+      };
+      r.readAsText(f);
+    });
 
     document.querySelectorAll('.nav-tab').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -542,6 +704,7 @@
     document.getElementById('stratSearch').addEventListener('input', renderStrip);
 
     function renderLegs() {
+      const LOT = getLotSize();
       document.getElementById('legsBody').innerHTML = activeLegs.map((l, i) => `
         <tr>
           <td><button class="side-btn ${l.side === 'BUY' ? 'buy' : 'sell'}" onclick="toggleSide(${i})">${l.side}</button></td>
@@ -563,10 +726,12 @@
     window.removeLeg = (i) => { activeLegs.splice(i, 1); renderLegs(); updateAnalytics(); };
     window.addChainLeg = (side, strike, type) => { activeLegs.push({ side, strike, type, qty: 1, price: getQuote(type, strike) }); renderLegs(); updateAnalytics(); };
     document.getElementById('addLegBtn').addEventListener('click', () => window.addChainLeg('BUY', getAtm(), 'CE'));
+    document.getElementById('reestimateBtn').addEventListener('click', () => { activeLegs = priceLegs(activeLegs); renderLegs(); updateAnalytics(); });
     document.getElementById('reverseAllBtn').addEventListener('click', () => { activeLegs.forEach(l => l.side = l.side === 'BUY' ? 'SELL' : 'BUY'); renderLegs(); updateAnalytics(); });
     document.getElementById('clearLegsBtn').addEventListener('click', () => { activeLegs = []; renderLegs(); updateAnalytics(); });
 
     function updateAnalytics() {
+      const LOT = getLotSize();
       const spotShift = +document.getElementById('simSpotSlider').value;
       const ivShift = +document.getElementById('simIvSlider').value;
       const days = +document.getElementById('simDaysSlider').value;
@@ -574,25 +739,26 @@
       document.getElementById('simIvVal').textContent = ivShift + '%';
       document.getElementById('simDaysVal').textContent = days + 'd';
 
+      const simSpot = SPOT * (1 + spotShift / 100);
+      const simIV = Math.max(0.05, BASE_IV + ivShift / 100);
+      const remYears = Math.max(0.01, BASE_DTE - days) / 365;
+      const em = PayoffMath.expectedMove(simSpot, simIV, remYears);
+      document.getElementById('msRange').textContent = `${Math.round(em.lower1sd).toLocaleString('en-IN')} – ${Math.round(em.upper1sd).toLocaleString('en-IN')}`;
+
       if (!activeLegs.length) {
         ['kpiMaxProfit', 'kpiMaxLoss', 'kpiMargin'].forEach(id => document.getElementById(id).textContent = '₹0');
         document.getElementById('kpiPop').textContent = '0%';
         return;
       }
 
-      const simSpot = SPOT * (1 + spotShift / 100);
-      const simIV = Math.max(0.05, BASE_IV + ivShift / 100);
-      const remYears = Math.max(0.01, BASE_DTE - days) / 365;
       const mathLegs = toMathLegs(activeLegs);
-
       const stats = PayoffMath.computePayoffStats({ legs: mathLegs, lotSize: LOT, spot: simSpot, years: remYears, vol: simIV });
       const greeks = PayoffMath.portfolioGreeks(mathLegs, simSpot, remYears, simIV, undefined, LOT);
       const marginObj = PayoffMath.estimateMargin(mathLegs, simSpot, LOT);
       const costsObj = PayoffMath.computeStrategyCosts(mathLegs, LOT);
       const validation = PayoffMath.validateStrategy(mathLegs, simSpot, LOT);
 
-      const totalCharges = costsObj?.totals?.total || 0;
-      document.getElementById('estCostsLabel').textContent = 'Est. Charges: ₹' + Math.round(totalCharges).toLocaleString('en-IN');
+      document.getElementById('estCostsLabel').textContent = 'Est. Charges: ₹' + Math.round(costsObj?.totals?.total || 0).toLocaleString('en-IN');
 
       const warnBanner = document.getElementById('riskWarningBanner');
       if (validation && validation.warnings && validation.warnings.length) {
@@ -602,10 +768,11 @@
         warnBanner.classList.add('hidden');
       }
 
+      const totalMargin = marginObj?.totalMargin || 1;
       document.getElementById('kpiMaxProfit').textContent = stats.maxProfit === null ? 'Unlimited' : '₹' + Math.round(stats.maxProfit).toLocaleString('en-IN');
       document.getElementById('kpiMaxLoss').textContent = stats.maxLoss === null ? 'Unlimited' : '₹' + Math.round(stats.maxLoss).toLocaleString('en-IN');
       document.getElementById('kpiPop').textContent = (stats.pop != null ? stats.pop.toFixed(1) : '0.0') + '%';
-      document.getElementById('kpiMargin').textContent = '₹' + Math.round(marginObj?.totalMargin || 0).toLocaleString('en-IN');
+      document.getElementById('kpiMargin').textContent = '₹' + Math.round(totalMargin).toLocaleString('en-IN');
       document.getElementById('kpiBreakevens').textContent = 'BE: ' + (stats.breakevens && stats.breakevens.length ? stats.breakevens.map(b => Math.round(b).toLocaleString('en-IN')).join(', ') : '—');
 
       document.getElementById('kpiDelta').textContent = (greeks.delta || 0).toFixed(2);
@@ -614,8 +781,8 @@
       document.getElementById('kpiGamma').textContent = (greeks.gamma || 0).toFixed(4);
 
       const atm = getAtm();
-      const xs = [], expiryYs = [], t0Ys = [], pnlRows = [];
-      for (let sp = atm - 1200; sp <= atm + 1200; sp += 100) {
+      const xs = [], expiryYs = [], t0Ys = [], domeYs = [], ceOi = [], peOi = [], pnlRows = [];
+      for (let sp = atm - 1200; sp <= atm + 1200; sp += 50) {
         xs.push(sp);
         const expPnl = Math.round(PayoffMath.payoffAt(mathLegs, sp, LOT));
         expiryYs.push(expPnl);
@@ -627,7 +794,14 @@
         }
         const t0Round = Math.round(t0);
         t0Ys.push(t0Round);
-        pnlRows.push(`<tr><td>${sp}</td><td class="${t0Round>=0?'positive':'negative'}">₹${t0Round.toLocaleString('en-IN')}</td><td class="${expPnl>=0?'positive':'negative'}">₹${expPnl.toLocaleString('en-IN')}</td></tr>`);
+        domeYs.push(Math.round(t0Round * 0.42));
+        const chainRow = liveChainMap.get(sp);
+        ceOi.push(chainRow?.CE?.openInterest || 0);
+        peOi.push(chainRow?.PE?.openInterest || 0);
+        if (sp % 100 === 0) {
+          const rom = ((expPnl / totalMargin) * 100).toFixed(1);
+          pnlRows.push(`<tr><td>${sp}</td><td class="${t0Round>=0?'positive':'negative'}">₹${t0Round.toLocaleString('en-IN')}</td><td class="${expPnl>=0?'positive':'negative'}">₹${expPnl.toLocaleString('en-IN')}</td><td>${rom}%</td></tr>`);
+        }
       }
       document.getElementById('pnlTableBody').innerHTML = pnlRows.join('');
 
@@ -638,26 +812,45 @@
       }).join('');
 
       if (typeof Chart !== 'undefined') {
+        const datasets = [];
+        if (document.getElementById('showExpiry').checked) {
+          datasets.push({ label: 'Expiry P&L', data: expiryYs, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.12)', fill: true, tension: 0.1, yAxisID: 'y', pointRadius: 0 });
+        }
+        if (document.getElementById('showT0').checked) {
+          datasets.push({ label: 'Target / T+0', data: t0Ys, borderColor: '#3b82f6', borderDash: [5, 4], fill: false, tension: 0.25, yAxisID: 'y', pointRadius: 0 });
+        }
+        if (document.getElementById('showRiskDome').checked) {
+          datasets.push({ label: 'T+0 Risk Dome', data: domeYs, borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.08)', fill: true, tension: 0.35, yAxisID: 'y', pointRadius: 0 });
+        }
+        if (document.getElementById('showCallOi').checked && ceOi.some(v => v > 0)) {
+          datasets.push({ type: 'bar', label: 'Call OI', data: ceOi, backgroundColor: 'rgba(239,68,68,0.28)', yAxisID: 'yOi' });
+        }
+        if (document.getElementById('showPutOi').checked && peOi.some(v => v > 0)) {
+          datasets.push({ type: 'bar', label: 'Put OI', data: peOi, backgroundColor: 'rgba(34,197,94,0.28)', yAxisID: 'yOi' });
+        }
         const ctx = document.getElementById('payoffCanvas').getContext('2d');
         if (chart) chart.destroy();
         chart = new Chart(ctx, {
           type: 'line',
-          data: {
-            labels: xs,
-            datasets: [
-              { label: 'Expiry P&L', data: expiryYs, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.12)', fill: true, tension: 0.1 },
-              { label: 'Target / T+0', data: t0Ys, borderColor: '#3b82f6', borderDash: [5, 4], fill: false, tension: 0.25 }
-            ]
-          },
-          options: { responsive: true, maintainAspectRatio: false }
+          data: { labels: xs, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { position: 'left' },
+              yOi: { position: 'right', display: ceOi.some(v => v > 0) || peOi.some(v => v > 0), grid: { drawOnChartArea: false } }
+            }
+          }
         });
       }
     }
 
     function renderChain() {
       const atm = getAtm();
+      const q = document.getElementById('chainSearchInput').value.trim();
       const rows = [];
-      for (let st = atm - 600; st <= atm + 600; st += 50) {
+      for (let st = atm - 700; st <= atm + 700; st += 50) {
+        if (q && !String(st).includes(q)) continue;
         const live = liveChainMap.get(st);
         const ceLtp = live?.CE?.lastPrice > 0 ? live.CE.lastPrice : getQuote('CE', st);
         const peLtp = live?.PE?.lastPrice > 0 ? live.PE.lastPrice : getQuote('PE', st);
@@ -665,7 +858,7 @@
         const peIv = live?.PE?.impliedVolatility ? live.PE.impliedVolatility.toFixed(1) : (BASE_IV * 100).toFixed(1);
         const ceOi = live?.CE?.openInterest ? (live.CE.openInterest / 1000).toFixed(0) + 'k' : '—';
         const peOi = live?.PE?.openInterest ? (live.PE.openInterest / 1000).toFixed(0) + 'k' : '—';
-        rows.push(`<tr class="${st === atm ? 'atm-row' : ''}">
+        rows.push(`<tr class="${st === atm ? 'atm-row' : ''}" id="chain-st-${st}">
           <td>${ceOi}</td><td>${ceIv}%</td><td>₹${ceLtp.toFixed(1)}</td>
           <td><button class="mini-bs b" onclick="addChainLeg('BUY',${st},'CE')">B</button><button class="mini-bs s" onclick="addChainLeg('SELL',${st},'CE')">S</button></td>
           <td><strong>${st}</strong></td>
@@ -675,6 +868,14 @@
       }
       document.getElementById('chainTableBody').innerHTML = rows.join('');
     }
+
+    document.getElementById('chainSearchInput').addEventListener('input', renderChain);
+    document.getElementById('jumpAtmBtn').addEventListener('click', () => {
+      document.getElementById('chain-st-' + getAtm())?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    ['showExpiry', 'showT0', 'showRiskDome', 'showCallOi', 'showPutOi'].forEach(id => document.getElementById(id).addEventListener('change', updateAnalytics));
+    document.getElementById('resetZoomBtn').addEventListener('click', updateAnalytics);
 
     document.getElementById('addHedgeBtn').addEventListener('click', () => {
       const ceNet = activeLegs.filter(l => l.type === 'CE').reduce((s, l) => s + (l.side === 'BUY' ? l.qty : -l.qty), 0);
@@ -709,6 +910,7 @@
     });
 
     function renderPortfolio() {
+      const LOT = getLotSize();
       const trades = JSON.parse(localStorage.getItem('nifty_paper_trades_v2') || '[]');
       let margin = 0, unrealized = 0, realized = 0, openCount = 0;
       document.getElementById('paperTradesList').innerHTML = trades.length ? trades.map((t, idx) => {
@@ -755,6 +957,7 @@
     };
 
     document.getElementById('runBacktestBtn').addEventListener('click', () => {
+      const LOT = getLotSize();
       const weeks = Math.max(4, +document.getElementById('btWeeks').value || 24);
       const slPct = (+document.getElementById('btSL').value || 50) / 100;
       const tgtPct = (+document.getElementById('btTarget').value || 50) / 100;
@@ -797,6 +1000,7 @@
     });
 
     function renderReplay() {
+      const LOT = getLotSize();
       const simSpot = Math.round((SPOT + Math.sin(replayStep * 0.35) * 180) * 100) / 100;
       const simIV = Math.max(0.08, BASE_IV + Math.cos(replayStep * 0.25) * 0.015);
       const remDte = Math.max(0.05, BASE_DTE - replayStep / 25);
@@ -815,6 +1019,7 @@
       totEl.className = total >= 0 ? 'positive' : 'negative';
     }
 
+    populateExpiries(null);
     renderStrip();
     renderLegs();
     updateAnalytics();
