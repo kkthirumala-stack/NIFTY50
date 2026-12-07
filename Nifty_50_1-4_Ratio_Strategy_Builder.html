@@ -1556,7 +1556,13 @@
         putOiData.push(oiEntry.putOI);
       }
 
-      const peakProfit = Math.max(...expiryData, 8000);
+      // Y-axis range must fit ALL payoff curves (expiry + T+0), not just expiry,
+      // otherwise deep T+0 losses get clipped off the bottom of the chart.
+      const expiryMax = Math.max(...expiryData);
+      const expiryMin = Math.min(...expiryData);
+      const t0Max = Math.max(...tZeroData);
+      const t0Min = Math.min(...tZeroData);
+      const peakProfit = Math.max(expiryMax, t0Max, Math.abs(expiryMin), Math.abs(t0Min), 8000);
       const yMinSuggested = fitProfitZone ? -Math.max(18000, Math.round(peakProfit * 1.15)) : undefined;
       const yMaxSuggested = fitProfitZone ? Math.round(peakProfit * 1.15) : undefined;
 
