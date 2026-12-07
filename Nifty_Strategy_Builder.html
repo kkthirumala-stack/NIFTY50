@@ -76,8 +76,8 @@
     }
     body.dark .tcard { background: #1c242f; border-color: #2d3743; }
     body.dark .tcard:hover { border-color: var(--teal); box-shadow: 0 0 0 2px #3b82f622; }
-    body.dark .exec-hero { background: linear-gradient(135deg, #10231e 0%, #161d26 100%); box-shadow: 0 8px 24px #00000055; }
-    body.dark .exec-hero details { background: transparent; border: none; box-shadow: none; }
+    body.dark .board.exec-hero { background: linear-gradient(135deg, #10231e 0%, #161d26 100%); box-shadow: 0 8px 24px #00000055; }
+    body.dark .board.exec-hero details { background: transparent; border: none; box-shadow: none; }
     body.dark .board { background: var(--panel); border-color: var(--border); }
     body.dark .paper-event, body.dark .bot-card, body.dark .stat { background: var(--panel-alt); border-color: var(--border); }
     body.dark .tab-pane { background: var(--panel); }
@@ -239,6 +239,11 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       box-shadow: 0 1px 2px #0d1b2a0a;
+    }
+
+    .exec-hero {
+      background: linear-gradient(135deg, #eef8f6 0%, #ffffff 100%);
+      box-shadow: 0 8px 24px #3b82f622;
     }
 
     .market-bar { padding: 12px 14px 10px; margin-bottom: 12px; }
@@ -1476,7 +1481,7 @@
        <button class="btn small" id="modeAdvanced" type="button" onclick="setUserMode('advanced')">Advanced</button>
      </div>
 <!-- Executive Summary Dashboard (PRD) -->
-      <section class="board exec-hero" aria-label="Executive Summary Dashboard" style="margin-bottom:12px; border:1px solid var(--border-strong); box-shadow:0 8px 24px #3b82f622; background:linear-gradient(135deg,#eef8f6 0%,#ffffff 100%);">
+      <section class="board exec-hero" aria-label="Executive Summary Dashboard" style="margin-bottom:12px; border:1px solid var(--border-strong);">
         <details class="board extra" style="background:transparent; border:none; box-shadow:none;">
           <summary><span> Executive Summary Dashboard</span></summary>
           <div class="doc-body" style="padding:16px;">
@@ -12882,7 +12887,7 @@ function finishBacktest() {
           const y = 38 + rowIdx * cellH;
           
           // Strategy name
-          ctx.fillStyle = '#1d2733';
+          ctx.fillStyle = '#e8eef7';
           ctx.font = 'bold 9px "Segoe UI", sans-serif';
           ctx.textAlign = 'right';
           ctx.fillText(strat.length > 18 ? strat.substring(0, 16) + '..' : strat, 95, y + cellH * 0.65);
@@ -12898,14 +12903,14 @@ function finishBacktest() {
             } else if (pnl < 0) {
               ctx.fillStyle = `rgba(239, 68, 68, ${0.2 + intensity * 0.6})`;
             } else {
-              ctx.fillStyle = '#f0f0f0';
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
             }
             
             ctx.fillRect(x, y + 2, cellW - 1, cellH - 4);
             
             // P&L text
             if (pnl !== 0) {
-              ctx.fillStyle = Math.abs(pnl) / maxAbs > 0.5 ? '#fff' : '#1d2733';
+              ctx.fillStyle = Math.abs(pnl) / maxAbs > 0.5 ? '#fff' : '#e8eef7';
               ctx.font = '8px "Segoe UI", sans-serif';
               ctx.textAlign = 'center';
               ctx.fillText(formatMoney(pnl).replace('₹', ''), x + cellW / 2, y + cellH * 0.65);
@@ -16055,10 +16060,10 @@ function finishBacktest() {
         ctx.font = '10px "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
         let legendY = pad.top + 16;
-        if (showPayoff) { ctx.fillStyle = '#3b82f6'; ctx.fillRect(pad.left + 10, legendY, 20, 3); ctx.fillStyle = '#1d2733'; ctx.fillText('Expiry Payoff', pad.left + 35, legendY + 3); legendY += 18; }
-        if (showTheoretical) { ctx.fillStyle = '#1f6fb2'; ctx.fillRect(pad.left + 10, legendY, 20, 3); ctx.fillStyle = '#1d2733'; ctx.fillText('Theoretical T+0', pad.left + 35, legendY + 3); legendY += 18; }
-        if (showRiskDome) { ctx.fillStyle = '#6b4fbb'; ctx.fillRect(pad.left + 10, legendY, 20, 3); ctx.fillStyle = '#1d2733'; ctx.fillText('T+0 Risk Dome (MA45×0.42)', pad.left + 35, legendY + 3); legendY += 18; }
-        if (futDrawn) { ctx.fillStyle = '#6b4fbb'; ctx.fillRect(pad.left + 10, legendY, 20, 3); ctx.fillStyle = '#1d2733'; ctx.fillText('Futures price', pad.left + 35, legendY + 3); legendY += 18; }
+        if (showPayoff) { ctx.fillStyle = '#3b82f6'; ctx.fillRect(pad.left + 10, legendY, 20, 3); ctx.fillStyle = '#e8eef7'; ctx.fillText('Expiry Payoff', pad.left + 35, legendY + 3); legendY += 18; }
+        if (showTheoretical) { ctx.fillStyle = '#1f6fb2'; ctx.fillRect(pad.left + 10, legendY, 20, 3); ctx.fillStyle = '#e8eef7'; ctx.fillText('Theoretical T+0', pad.left + 35, legendY + 3); legendY += 18; }
+        if (showRiskDome) { ctx.fillStyle = '#6b4fbb'; ctx.fillRect(pad.left + 10, legendY, 20, 3); ctx.fillStyle = '#e8eef7'; ctx.fillText('T+0 Risk Dome (MA45×0.42)', pad.left + 35, legendY + 3); legendY += 18; }
+        if (futDrawn) { ctx.fillStyle = '#6b4fbb'; ctx.fillRect(pad.left + 10, legendY, 20, 3); ctx.fillStyle = '#e8eef7'; ctx.fillText('Futures price', pad.left + 35, legendY + 3); legendY += 18; }
       }
 
       function drawGreeksSurface(ctx, width, height) {
