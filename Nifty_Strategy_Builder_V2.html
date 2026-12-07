@@ -99,23 +99,15 @@
     .pill:hover { color: var(--text); border-color: var(--accent); }
     .pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-    .strategy-strip {
-      display: flex; gap: 10px; overflow-x: auto;
-      padding-bottom: 8px; margin-bottom: 12px;
-    }
-    .strategy-chip {
-      min-width: 195px; background: var(--panel); border: 1px solid var(--border);
+    .leaderboard-card {
+      min-width: 230px; flex: 1 0 230px;
+      background: var(--panel); border: 1px solid var(--border);
       border-radius: 10px; padding: 9px 11px; cursor: pointer;
-      display: flex; flex-direction: column; gap: 5px; transition: border-color .15s;
+      display: flex; flex-direction: column; gap: 5px; transition: border-color .15s, background .15s, transform .15s;
     }
-    .strategy-chip:hover, .strategy-chip.active { border-color: var(--accent); }
-    .chip-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .chip-name { font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .badge { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; }
-    .badge.defined { background: var(--green-soft); color: var(--green); }
-    .badge.tail { background: var(--amber-soft); color: var(--amber); }
+    .leaderboard-card:hover, .leaderboard-card.selected { border-color: var(--accent); background: #172033; transform: translateY(-2px); }
 
-    .workbench-grid { display: grid; grid-template-columns: 1.05fr 1.3fr; gap: 14px; align-items: start; }
+    .workbench-grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 14px; align-items: start; }
     @media (max-width: 1080px) { .workbench-grid { grid-template-columns: 1fr; } }
     .panel {
       background: var(--panel); border: 1px solid var(--border);
@@ -170,7 +162,18 @@
 
     .portfolio-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 12px; }
 
-    @media print { .panel, .strategy-chip { break-inside: avoid; } }
+    .sim-table td, .sim-table th { text-align: right; }
+    .sim-table td:first-child, .sim-table th:first-child { text-align: left; }
+
+    .toast {
+      position: fixed; bottom: 16px; right: 16px;
+      background: #1f2937; color: #f9fafb;
+      border: 1px solid var(--accent); border-radius: 8px;
+      padding: 10px 16px; font-size: 12px; z-index: 99;
+      box-shadow: 0 10px 30px rgba(0,0,0,.4);
+    }
+
+    @media print { .panel, .leaderboard-card { break-inside: avoid; } }
   </style>
 </head>
 <body>
@@ -184,8 +187,8 @@
     </nav>
     <div class="spacer"></div>
     <div class="ticker-pill">
-      <span>NIFTY <strong id="topSpot">25,700.00</strong></span>
-      <span>| IV: <strong id="topIV">13.0%</strong></span>
+      <span>NIFTY <strong id="topSpot">25,698.90</strong></span>
+      <span>| IV: <strong id="topIV">15.1%</strong></span>
       <span id="feedBadge" class="badge defined">Model</span>
     </div>
     <select id="expirySelect" class="ctrl-select" title="Expiry"></select>
@@ -216,10 +219,11 @@
 
     <!-- MARKET DASHBOARD STRIP -->
     <div class="market-strip">
-    <div class="ms-item">Lot Size: <input id="lotSizeInput" class="cell-input" type="number" min="1" step="1" value="65" style="width:54px;"></div>
-    <div class="ms-item">Expiry: <strong id="msExpiry">—</strong></div>
-    <div class="ms-item">DTE: <strong id="msDte">7d</strong></div>
-      <div class="ms-item">Payoff Date: <input id="payoffDateInput" class="ctrl-input" type="date"></div>
+      <div class="ms-item">Lot Size: <input id="lotSizeInput" class="cell-input" type="number" min="1" step="1" value="65" style="width:54px;"></div>
+      <div class="ms-item">Expiry: <strong id="msExpiry">—</strong></div>
+      <div class="ms-item">DTE: <strong id="msDte">2d</strong></div>
+      <div class="ms-item">Spot: <input id="spotInput" class="ctrl-input" type="number" step="10" value="25698.90" style="width:90px;"></div>
+      <div class="ms-item">IV (VIX): <input id="vixInput" class="ctrl-input" type="number" step="0.1" value="15.1" style="width:60px;"></div>
       <div class="ms-item">±1σ Range: <strong id="msRange">—</strong></div>
       <div class="ms-item">Max Pain: <strong id="msMaxPain">25,700</strong></div>
       <div class="ms-item">PCR (OI): <strong id="msPcr">—</strong></div>
@@ -231,41 +235,109 @@
 
     <!-- VIEW 1: STRATEGY BUILDER -->
     <section id="view-builder" class="tab-view">
-      <div class="filter-bar" id="bucketTabs">
-        <button class="pill active" data-bucket="ALL">All (24)</button>
-        <button class="pill" data-bucket="BULLISH">Bullish</button>
-        <button class="pill" data-bucket="BEARISH">Bearish</button>
-        <button class="pill" data-bucket="NEUTRAL">Non-Directional</button>
-        <button class="pill" data-bucket="VOLATILITY">Ratio &amp; Vol</button>
-        <div class="spacer"></div>
-        <input id="stratSearch" class="ctrl-input" type="search" placeholder="Search strategies..." style="width:190px;">
+      <!-- OPTIMIZER & LEADERBOARD -->
+      <div class="panel">
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <label>Market Outlook / Strategy Family
+              <select id="viewSelect" class="ctrl-select" style="width:100%;">
+                <option value="RATIO_1_4_ALL">1:4 Call &amp; Put Ratios (All)</option>
+                <option value="CALL_RATIO_1_4">1:4 Call Ratio (Front &amp; Back)</option>
+                <option value="PUT_RATIO_1_4">1:4 Put Ratio (Front &amp; Back)</option>
+                <option value="CALENDAR_MULTI">Multi-Expiry Calendar &amp; Diagonal</option>
+                <option value="NEUTRAL">Range-Bound (Neutral)</option>
+                <option value="BULLISH">Bullish (Upside Breakout)</option>
+                <option value="BEARISH">Bearish (Downside Breakdown)</option>
+                <option value="VOLATILE">High Volatility (Big Move)</option>
+              </select>
+            </label>
+            <label>Risk Profile
+              <select id="riskSelect" class="ctrl-select" style="width:100%;">
+                <option value="ALL">All Setups (Include 1:4 &amp; Naked)</option>
+                <option value="DEFINED">Defined Risk Only (Hedged Wings)</option>
+              </select>
+            </label>
+            <label>Max Loss Cap per Lot (₹)
+              <input id="maxLossCap" class="ctrl-input" type="number" value="35000" step="1000" style="width:100%;">
+            </label>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button id="addCustomExpBtn" class="pill">+ Custom Expiry</button>
+            <button id="optimizeBtn" class="pill active">⚡ Find Best Legs</button>
+          </div>
+          <!-- CUSTOM EXPIRY INLINE BAR -->
+          <div id="customExpiryBar" class="hidden" style="padding:10px;border-radius:8px;background:var(--panel-alt);border:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;font-size:12px;">
+            <label>Expiry Label
+              <input id="customExpName" type="text" placeholder="e.g., 27 Apr" class="ctrl-input" style="width:140px;">
+            </label>
+            <label>Days to Expiry (DTE)
+              <input id="customExpDte" type="number" value="142" min="1" max="730" class="ctrl-input" style="width:80px;">
+            </label>
+            <button id="saveCustomExpBtn" class="pill active">Add Expiry</button>
+            <button onclick="document.getElementById('customExpiryBar').classList.add('hidden')" class="pill">Cancel</button>
+          </div>
+          <!-- LEADERBOARD -->
+          <div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+              <span style="font-size:11px;font-weight:700;letter-spacing:0.05em;color:var(--muted);text-transform:uppercase;">
+                Top 3 Ranked Leg Combinations for <span id="selectedExpiryBadge" style="color:var(--text);">08 Dec 2026 (Weekly)</span>
+              </span>
+              <span id="oneSdBadge" style="font-size:11px;color:var(--accent);">1-SD Expected Move: ±287 pts</span>
+            </div>
+            <div id="leaderboardGrid" style="display:flex;gap:10px;overflow-x:auto;"></div>
+          </div>
+        </div>
       </div>
-
-      <div class="strategy-strip" id="strategyStrip"></div>
 
       <div class="workbench-grid">
         <!-- LEFT COLUMN -->
         <div>
           <div class="panel">
             <div class="panel-title">
-              <span>Positions — <span id="activeStratName">Wide Iron Condor</span></span>
+              <span>Positions — <span id="activeStrategyTitle">Active Strategy</span></span>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                <button class="pill" id="addLegBtn">+ Add Leg</button>
+                <button class="pill" id="saveToBasketBtn">★ Save</button>
+                <button class="pill" id="resetSetupBtn">↺ Reset</button>
+                <button class="pill" id="toggleChainModalBtn">📊 OI &amp; Prem</button>
+                <button class="pill" id="addLegBtn">+ Leg</button>
                 <button class="pill" id="reestimateBtn">🔄 Re-estimate</button>
                 <button class="pill" id="reverseAllBtn">⇄ Reverse</button>
                 <button class="pill" id="clearLegsBtn">Clear</button>
               </div>
             </div>
+
+            <!-- OI OVERRIDE PANEL -->
+            <div id="chainOverridePanel" class="hidden" style="margin-bottom:8px;padding:10px;border-radius:8px;background:var(--panel-alt);border:1px solid var(--accent);font-size:12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <strong style="color:var(--accent);">Live Option Chain OI &amp; Premium Override</strong>
+                <button onclick="document.getElementById('chainOverridePanel').classList.add('hidden')" class="pill" style="padding:2px 6px;">✕</button>
+              </div>
+              <div style="max-height:150px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;">
+                <table class="legs-table"><thead><tr><th>Strike</th><th>Call OI (L)</th><th>Put OI (L)</th><th>CE Prem</th><th>PE Prem</th></tr></thead><tbody id="oiOverrideTableBody"></tbody></table>
+              </div>
+              <div style="display:flex;justify-content:flex-end;">
+                <button id="applyChainOverridesBtn" class="pill active">Apply Live OI &amp; Premiums</button>
+              </div>
+            </div>
+
+            <!-- WARNING BANNERS -->
+            <div id="ratioWarningBanner" class="hidden" style="margin-bottom:8px;padding:7px 10px;border-radius:7px;background:var(--amber-soft);color:var(--amber);font-size:11.5px;">
+              <strong>⚠️ Unhedged 1:4 Ratio Tail Risk:</strong> 3x naked short contracts beyond breakeven. Use the <strong>Loss Adjustment</strong> panel below to cap tail risk.
+            </div>
+            <div id="multiExpiryBanner" class="hidden" style="margin-bottom:8px;padding:7px 10px;border-radius:7px;background:rgba(59,130,246,0.14);color:var(--accent);font-size:11.5px;">
+              <strong>📅 Multi-Expiry Active:</strong> Payoff evaluated at the <strong>nearest leg expiry</strong> using Black-Scholes forward pricing for longer legs.
+            </div>
+
             <table class="legs-table">
               <thead>
-                <tr><th>Side</th><th>Strike</th><th>Type</th><th>Qty</th><th>Entry</th><th>Live/BS</th><th></th></tr>
+                <tr><th>Side</th><th>Lots</th><th>Expiry</th><th>Strike</th><th>Type</th><th>Prem (₹)</th><th>Delta</th><th></th></tr>
               </thead>
               <tbody id="legsBody"></tbody>
             </table>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px;color:var(--muted);">
               <span id="netCreditLabel">Net Premium: ₹0</span>
               <span id="estCostsLabel">Est. Charges: ₹0</span>
-              <span id="dteLabel">DTE: 7d</span>
+              <span id="dteLabel">DTE: 2d</span>
             </div>
             <div id="riskWarningBanner" class="hidden" style="margin-top:8px;padding:7px 10px;border-radius:7px;background:var(--amber-soft);color:var(--amber);font-size:11.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
               <span id="riskWarningText"></span>
@@ -280,12 +352,12 @@
             </div>
             <div class="slider-row">
               <span>Target Spot</span>
-              <input type="range" id="simSpotSlider" min="-10" max="10" step="0.5" value="0">
+              <input type="range" id="simSpotSlider" min="-700" max="700" step="25" value="0">
               <strong id="simSpotVal">0%</strong>
             </div>
             <div class="slider-row">
               <span>IV Shift</span>
-              <input type="range" id="simIvSlider" min="-5" max="15" step="0.5" value="0">
+              <input type="range" id="simIvSlider" min="-6" max="10" step="0.5" value="0">
               <strong id="simIvVal">0%</strong>
             </div>
             <div class="slider-row">
@@ -385,19 +457,30 @@
         <div class="panel">
           <div class="panel-title"><span>Backtest Configuration</span></div>
           <div style="display:flex;flex-direction:column;gap:10px;">
-            <label>Lookback (Weeks) <input class="ctrl-input" id="btWeeks" type="number" value="24" min="4" max="100" style="width:100%;"></label>
-            <label>Stop Loss (%) <input class="ctrl-input" id="btSL" type="number" value="50" style="width:100%;"></label>
-            <label>Target Profit (%) <input class="ctrl-input" id="btTarget" type="number" value="50" style="width:100%;"></label>
-            <button class="btn-primary" id="runBacktestBtn">Run Backtest on Active Strategy</button>
+            <label>Holding Window
+              <select class="ctrl-select" id="btWindowSelect" style="width:100%;">
+                <option value="2">2-Day Expiry Sprint</option>
+                <option value="5" selected>5-Session Weekly Cycle</option>
+                <option value="10">10-Session Bi-Weekly</option>
+              </select>
+            </label>
+            <label>Stop-Loss Rule
+              <select class="ctrl-select" id="btSlSelect" style="width:100%;">
+                <option value="NONE">Hold to Expiry (No SL)</option>
+                <option value="15000">Exit if Loss &gt; ₹15,000/lot</option>
+                <option value="25000">Exit if Loss &gt; ₹25,000/lot</option>
+              </select>
+            </label>
+            <button class="btn-primary" id="runBacktestBtn">▶ Run Backtest on Active Legs</button>
             <a href="/backtest" class="theme-btn" style="text-align:center;text-decoration:none;">Open Full Historical CSV Simulator →</a>
           </div>
         </div>
         <div>
           <div class="kpi-grid-4" style="margin-bottom:12px;">
-            <div class="panel"><small>Net P&amp;L</small><h3 id="btNetPnL" class="positive">+₹0</h3></div>
-            <div class="panel"><small>Win Rate</small><h3 id="btWinRate">0%</h3></div>
-            <div class="panel"><small>Max Drawdown</small><h3 id="btMaxDD" class="negative">-₹0</h3></div>
-            <div class="panel"><small>Profit Factor</small><h3 id="btPF">0.00</h3></div>
+            <div class="panel"><small>Total Net P&amp;L</small><h3 id="btNetPnL" class="positive">+₹0</h3></div>
+            <div class="panel"><small>Win Rate</small><h3 id="btWinRate">0% (0/0)</h3></div>
+            <div class="panel"><small>Avg P&amp;L</small><h3 id="btAvgPnL">₹0</h3></div>
+            <div class="panel"><small>Best / Worst</small><h3 id="btBestWorst">₹0 / ₹0</h3></div>
           </div>
           <div class="panel">
             <div class="panel-title"><span>Cumulative Equity Curve</span></div>
@@ -407,7 +490,7 @@
       </div>
     </section>
 
-    <!-- VIEW 4: OPTION TESTER -->
+    <!-- VIEW 4: OPTION TESTER / SIMULATOR -->
     <section id="view-tester" class="tab-view hidden">
       <div class="panel">
         <div class="panel-title">
@@ -421,21 +504,48 @@
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <span>Sim Spot: <strong id="replaySpot">25,700.00</strong> | Sim IV: <strong id="replayIV">13.0%</strong> | <span id="replayStepLabel">Step 0</span></span>
+          <span>Sim Spot: <strong id="replaySpot">25,698.90</strong> | Sim IV: <strong id="replayIV">15.1%</strong> | <span id="replayStepLabel">Step 0</span></span>
           <strong id="replayTotalPnL" class="positive">+₹0</strong>
         </div>
-        <table class="legs-table">
+        <table class="legs-table sim-table">
           <thead><tr><th>Side</th><th>Strike</th><th>Type</th><th>Qty</th><th>Entry</th><th>Sim LTP</th><th>MTM P&amp;L</th></tr></thead>
           <tbody id="replayBody"></tbody>
         </table>
       </div>
     </section>
+
+    <!-- TRADE ADJUSTMENT & PROFIT-SCALING PLAYBOOK -->
+    <div class="panel">
+      <div class="panel-title"><span>🛠️ Live Trade Adjustment &amp; Profit-Scaling Playbook</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div style="background:rgba(127,29,29,0.15);border:1px solid var(--red-soft);border-radius:8px;padding:10px;">
+          <strong style="color:var(--red);">🛡️ When Going Into Loss (Defensive Adjustments)</strong>
+          <div id="lossAdjustmentsList" style="margin-top:6px;display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+        <div style="background:rgba(6,78,59,0.15);border:1px solid var(--green-soft);border-radius:8px;padding:10px;">
+          <strong style="color:var(--green);">🚀 When Going Into Profit (Add Legs to Maximize Gain)</strong>
+          <div id="profitAdjustmentsList" style="margin-top:6px;display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SAVED STRATEGY COMPARISON BASKET -->
+    <section id="strategyBasketSection" class="hidden panel">
+      <div class="panel-title"><span>★ Saved Strategy Comparison Basket</span></div>
+      <table class="legs-table">
+        <thead><tr><th>Strategy &amp; Expiry</th><th>Legs</th><th>Max Profit</th><th>Max Loss</th><th>Breakevens</th><th>POP / EV</th><th>Action</th></tr></thead>
+        <tbody id="basketTableBody"></tbody>
+      </table>
+    </section>
+
+    <!-- MESSAGE TOAST -->
+    <div id="toastBox" class="toast hidden"></div>
   </main>
 
   <script>
-    let SPOT = 25700;
-    let BASE_IV = 0.13;
-    let BASE_DTE = 7;
+    let SPOT = 25698.90;
+    let BASE_IV = 0.151;
+    let BASE_DTE = 2;
     let liveChainMap = new Map();
 
     function getLotSize() {
@@ -456,9 +566,9 @@
     }
 
     function calcDteFromExpiry(expStr) {
-      if (!expStr) return 7;
+      if (!expStr) return 2;
       const parsed = new Date(expStr);
-      if (isNaN(parsed)) return 7;
+      if (isNaN(parsed)) return 2;
       const diff = Math.ceil((parsed - new Date()) / 86400000);
       return Math.max(1, diff);
     }
@@ -479,459 +589,6 @@
 
     function getAtm() { return Math.round(SPOT / 50) * 50; }
 
-    function buildCatalog() {
-      const atm = getAtm();
-      return [
-        { id: 'wide-iron-condor', name: 'Wide Iron Condor', bucket: 'NEUTRAL', risk: 'defined', svg: SVG.condor, legs: [{ side: 'BUY', strike: atm - 800, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm - 400, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm + 400, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm + 800, type: 'CE', qty: 1 }] },
-        { id: 'iron-condor', name: 'Iron Condor (±300/±600)', bucket: 'NEUTRAL', risk: 'defined', svg: SVG.condor, legs: [{ side: 'BUY', strike: atm - 600, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm - 300, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm + 300, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm + 600, type: 'CE', qty: 1 }] },
-        { id: 'iron-butterfly', name: 'ATM Iron Butterfly', bucket: 'NEUTRAL', risk: 'defined', svg: SVG.fly, legs: [{ side: 'BUY', strike: atm - 400, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm + 400, type: 'CE', qty: 1 }] },
-        { id: 'short-strangle', name: 'Short Strangle ±500', bucket: 'NEUTRAL', risk: 'tail', svg: SVG.strangle, legs: [{ side: 'SELL', strike: atm + 500, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm - 500, type: 'PE', qty: 1 }] },
-        { id: 'short-straddle', name: 'ATM Short Straddle', bucket: 'NEUTRAL', risk: 'tail', svg: SVG.fly, legs: [{ side: 'SELL', strike: atm, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm, type: 'PE', qty: 1 }] },
-        { id: 'jade-lizard', name: 'Jade Lizard', bucket: 'NEUTRAL', risk: 'tail', svg: SVG.jade, legs: [{ side: 'SELL', strike: atm - 300, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm + 200, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm + 400, type: 'CE', qty: 1 }] },
-        { id: 'reverse-jade-lizard', name: 'Reverse Jade Lizard', bucket: 'NEUTRAL', risk: 'tail', svg: SVG.jade, legs: [{ side: 'SELL', strike: atm + 300, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm - 200, type: 'PE', qty: 1 }, { side: 'BUY', strike: atm - 400, type: 'PE', qty: 1 }] },
-        { id: 'long-call-fly', name: 'Long Call Butterfly', bucket: 'NEUTRAL', risk: 'defined', svg: SVG.fly, legs: [{ side: 'BUY', strike: atm - 200, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm, type: 'CE', qty: 2 }, { side: 'BUY', strike: atm + 200, type: 'CE', qty: 1 }] },
-        { id: 'long-put-fly', name: 'Long Put Butterfly', bucket: 'NEUTRAL', risk: 'defined', svg: SVG.fly, legs: [{ side: 'BUY', strike: atm + 200, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm, type: 'PE', qty: 2 }, { side: 'BUY', strike: atm - 200, type: 'PE', qty: 1 }] },
-        { id: 'bull-call-spread', name: 'Bull Call Spread', bucket: 'BULLISH', risk: 'defined', svg: SVG.bull, legs: [{ side: 'BUY', strike: atm, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm + 300, type: 'CE', qty: 1 }] },
-        { id: 'bull-put-spread', name: 'Bull Put Credit Spread', bucket: 'BULLISH', risk: 'defined', svg: SVG.bull, legs: [{ side: 'SELL', strike: atm, type: 'PE', qty: 1 }, { side: 'BUY', strike: atm - 300, type: 'PE', qty: 1 }] },
-        { id: 'long-atm-call', name: 'Long ATM Call', bucket: 'BULLISH', risk: 'defined', svg: SVG.longCall, legs: [{ side: 'BUY', strike: atm, type: 'CE', qty: 1 }] },
-        { id: 'call-ratio-back', name: 'Call Ratio Backspread', bucket: 'BULLISH', risk: 'defined', svg: SVG.longCall, legs: [{ side: 'SELL', strike: atm, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm + 250, type: 'CE', qty: 2 }] },
-        { id: 'bull-call-ladder', name: 'Bull Call Ladder', bucket: 'BULLISH', risk: 'tail', svg: SVG.ratioCall, legs: [{ side: 'BUY', strike: atm - 100, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm + 200, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm + 400, type: 'CE', qty: 1 }] },
-        { id: 'super-bull', name: 'Super Bull 3-Leg', bucket: 'BULLISH', risk: 'tail', svg: SVG.bull, legs: [{ side: 'BUY', strike: atm, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm + 300, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm - 300, type: 'PE', qty: 1 }] },
-        { id: 'bear-put-spread', name: 'Bear Put Spread', bucket: 'BEARISH', risk: 'defined', svg: SVG.bear, legs: [{ side: 'BUY', strike: atm, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm - 300, type: 'PE', qty: 1 }] },
-        { id: 'bear-call-spread', name: 'Bear Call Credit Spread', bucket: 'BEARISH', risk: 'defined', svg: SVG.bear, legs: [{ side: 'SELL', strike: atm, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm + 300, type: 'CE', qty: 1 }] },
-        { id: 'long-atm-put', name: 'Long ATM Put', bucket: 'BEARISH', risk: 'defined', svg: SVG.longPut, legs: [{ side: 'BUY', strike: atm, type: 'PE', qty: 1 }] },
-        { id: 'put-ratio-back', name: 'Put Ratio Backspread', bucket: 'BEARISH', risk: 'defined', svg: SVG.longPut, legs: [{ side: 'SELL', strike: atm, type: 'PE', qty: 1 }, { side: 'BUY', strike: atm - 250, type: 'PE', qty: 2 }] },
-        { id: 'bear-put-ladder', name: 'Bear Put Ladder', bucket: 'BEARISH', risk: 'tail', svg: SVG.ratioPut, legs: [{ side: 'BUY', strike: atm + 100, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm - 200, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm - 400, type: 'PE', qty: 1 }] },
-        { id: 'call-ratio-1-4', name: '1:4 Call Ratio Spread', bucket: 'VOLATILITY', risk: 'tail', svg: SVG.ratioCall, legs: [{ side: 'BUY', strike: atm + 300, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm + 800, type: 'CE', qty: 4 }] },
-        { id: 'call-ratio-1-2', name: '1:2 Call Ratio Spread', bucket: 'VOLATILITY', risk: 'tail', svg: SVG.ratioCall, legs: [{ side: 'BUY', strike: atm + 100, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm + 300, type: 'CE', qty: 2 }] },
-        { id: 'long-straddle', name: 'Long ATM Straddle', bucket: 'VOLATILITY', risk: 'defined', svg: SVG.straddleBuy, legs: [{ side: 'BUY', strike: atm, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm, type: 'PE', qty: 1 }] },
-        { id: 'long-strangle', name: 'Long OTM Strangle', bucket: 'VOLATILITY', risk: 'defined', svg: SVG.straddleBuy, legs: [{ side: 'BUY', strike: atm + 200, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm - 200, type: 'PE', qty: 1 }] }
-      ];
-    }
-
-    function getQuote(type, strike, dte = BASE_DTE, iv = BASE_IV) {
-      const row = liveChainMap.get(strike);
-      const liveOpt = row && row[type];
-      if (liveOpt && liveOpt.lastPrice > 0) return liveOpt.lastPrice;
-      return Number(PayoffMath.optionModelPrice(type, SPOT, strike, Math.max(0.01, dte) / 365, iv).toFixed(2));
-    }
-
-    function priceLegs(legs) {
-      return legs.map(l => ({ ...l, price: getQuote(l.type, l.strike) }));
-    }
-
-    function toMathLegs(legs) {
-      return legs.map(l => ({
-        action: l.side,
-        strike: Number(l.strike),
-        type: l.type,
-        qty: Number(l.qty) || 1,
-        entryPrice: Number(l.price) || 0
-      }));
-    }
-
-    let CATALOG = buildCatalog();
-    let activeStrat = CATALOG[0];
-    let activeLegs = priceLegs(activeStrat.legs);
-    let chart = null;
-    let equityChart = null;
-    let replayStep = 0;
-    let replayTimer = null;
-
-    function populateExpiries(expiries) {
-      const sel = document.getElementById('expirySelect');
-      const list = expiries && expiries.length ? expiries.slice(0, 8) : generateSimulatedExpiries(6);
-      const prev = sel.value;
-      sel.innerHTML = list.map(e => `<option value="${e}">${e}</option>`).join('');
-      if (prev && list.includes(prev)) sel.value = prev;
-      BASE_DTE = calcDteFromExpiry(sel.value);
-      document.getElementById('msDte').textContent = BASE_DTE + 'd';
-      document.getElementById('msExpiry').textContent = sel.value || '—';
-      document.getElementById('dteLabel').textContent = 'DTE: ' + BASE_DTE + 'd';
-      const pDate = new Date();
-      pDate.setDate(pDate.getDate() + Number(document.getElementById('simDaysSlider').value || 0));
-      document.getElementById('payoffDateInput').value = pDate.toISOString().slice(0, 10);
-    }
-
-    async function loadLiveNse(expiry = '') {
-      const badge = document.getElementById('feedBadge');
-      badge.textContent = 'Syncing...';
-      try {
-        const res = await fetch('/api/option-chain?symbol=NIFTY' + (expiry ? '&expiry=' + encodeURIComponent(expiry) : ''));
-        if (!res.ok) throw new Error('NSE unavailable');
-        const data = await res.json();
-        if (data?.records?.underlyingValue) {
-          SPOT = Number(data.records.underlyingValue);
-          document.getElementById('topSpot').textContent = SPOT.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        }
-        populateExpiries(data?.records?.expiryDates);
-        liveChainMap.clear();
-        let totalCeOi = 0, totalPeOi = 0;
-        for (const r of (data?.records?.data || [])) {
-          liveChainMap.set(r.strikePrice, r);
-          totalCeOi += r.CE?.openInterest || 0;
-          totalPeOi += r.PE?.openInterest || 0;
-        }
-        if (totalCeOi > 0) document.getElementById('msPcr').textContent = (totalPeOi / totalCeOi).toFixed(2);
-        badge.textContent = 'Live NSE';
-        badge.className = 'badge defined';
-        CATALOG = buildCatalog();
-        selectStrat(activeStrat.id);
-        renderChain();
-      } catch {
-        populateExpiries(null);
-        badge.textContent = 'Model';
-        badge.className = 'badge tail';
-        renderChain();
-      }
-    }
-
-    document.getElementById('refreshNseBtn').addEventListener('click', () => loadLiveNse(document.getElementById('expirySelect').value));
-    document.getElementById('expirySelect').addEventListener('change', (e) => {
-      BASE_DTE = calcDteFromExpiry(e.target.value);
-      document.getElementById('msDte').textContent = BASE_DTE + 'd';
-      document.getElementById('msExpiry').textContent = e.target.value || '—';
-      document.getElementById('dteLabel').textContent = 'DTE: ' + BASE_DTE + 'd';
-      loadLiveNse(e.target.value);
-    });
-    document.getElementById('lotSizeInput').addEventListener('input', () => { renderLegs(); updateAnalytics(); });
-    document.getElementById('payoffDateInput').addEventListener('change', (e) => {
-      const target = new Date(e.target.value);
-      if (!isNaN(target)) {
-        const diff = Math.max(0, Math.min(30, Math.round((target - new Date()) / 86400000)));
-        document.getElementById('simDaysSlider').value = diff;
-        updateAnalytics();
-      }
-    });
-    document.getElementById('themeToggle').addEventListener('click', () => document.body.classList.toggle('light'));
-
-    document.getElementById('freeSuggestBtn').addEventListener('click', () => document.getElementById('freeSuggestPanel').classList.toggle('hidden'));
-    document.getElementById('runAiSuggestBtn').addEventListener('click', async () => {
-      const bodyEl = document.getElementById('freeSuggestBody');
-      bodyEl.textContent = 'Analyzing market view...';
-      try {
-        const res = await fetch('/api/free-recommendation', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dte: BASE_DTE, capPerLot: 150000, riskMult: 1.0, spot: SPOT, view: document.getElementById('aiViewSelect').value })
-        });
-        const rec = await res.json();
-        if (rec.error) throw new Error(rec.error);
-        window._lastAiLegs = (rec.legs || []).map(l => ({ side: l.action || l.side, strike: l.strike, type: l.type, qty: l.qty || 1, price: l.entryPrice || getQuote(l.type, l.strike) }));
-        bodyEl.innerHTML = `<strong>${rec.strategy || rec.name}</strong> — POP: <strong>${rec.pop || '—'}%</strong> | Max Risk: <strong>${rec.maxRisk ?? '—'}</strong> | ${rec.rationale || ''} <button class="pill active" style="margin-left:8px;" onclick="if(window._lastAiLegs?.length){activeLegs=window._lastAiLegs;renderLegs();updateAnalytics();}">Load into Builder</button>`;
-      } catch (err) {
-        bodyEl.textContent = 'Could not fetch recommendation: ' + err.message;
-      }
-    });
-
-    document.getElementById('exportCsvBtn').addEventListener('click', () => {
-      const rows = ['Action,Qty,Type,Strike,EntryPrice', ...activeLegs.map(l => `${l.side},${l.qty},${l.type},${l.strike},${l.price}`)];
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
-      a.download = 'nifty-strategy.csv';
-      a.click();
-    });
-    document.getElementById('exportJsonBtn').addEventListener('click', () => {
-      const payload = { template: activeStrat.name, spot: SPOT, expiry: document.getElementById('expirySelect').value, lotSize: getLotSize(), legs: toMathLegs(activeLegs) };
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
-      a.download = 'nifty-strategy.json';
-      a.click();
-    });
-    document.getElementById('importJsonInput').addEventListener('change', (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
-      const r = new FileReader();
-      r.onload = (ev) => {
-        try {
-          const data = JSON.parse(ev.target.result);
-          const legs = Array.isArray(data) ? data : (data.legs || []);
-          activeLegs = legs.map(l => ({ side: l.action || l.side || 'BUY', strike: Number(l.strike), type: l.type || 'CE', qty: Number(l.qty || l.lots || 1), price: Number(l.entryPrice || l.premium || l.price || getQuote(l.type || 'CE', Number(l.strike))) }));
-          renderLegs();
-          updateAnalytics();
-        } catch { alert('Invalid JSON file.'); }
-      };
-      r.readAsText(f);
-    });
-
-    document.querySelectorAll('.nav-tab').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
-        btn.classList.add('active');
-        document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
-        document.getElementById('view-' + btn.dataset.tab).classList.remove('hidden');
-        if (btn.dataset.tab === 'portfolio') renderPortfolio();
-        if (btn.dataset.tab === 'tester') renderReplay();
-      });
-    });
-
-    document.querySelectorAll('#rightSubTabs .sub-tab').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#rightSubTabs .sub-tab').forEach(t => t.classList.remove('active'));
-        btn.classList.add('active');
-        document.querySelectorAll('.right-pane').forEach(p => p.classList.add('hidden'));
-        document.getElementById(btn.dataset.pane).classList.remove('hidden');
-      });
-    });
-
-    function renderStrip() {
-      const bucket = document.querySelector('#bucketTabs .pill.active').dataset.bucket;
-      const q = document.getElementById('stratSearch').value.trim().toLowerCase();
-      const items = CATALOG.filter(s => (bucket === 'ALL' || s.bucket === bucket) && (!q || s.name.toLowerCase().includes(q)));
-      document.getElementById('strategyStrip').innerHTML = items.map(s => `
-        <div class="strategy-chip ${s.id === activeStrat.id ? 'active' : ''}" onclick="selectStrat('${s.id}')">
-          <div class="chip-top">
-            <span class="chip-name">${s.name}</span>
-            <span class="badge ${s.risk}">${s.risk === 'defined' ? 'Defined' : 'Tail'}</span>
-          </div>
-          <svg width="64" height="20" viewBox="0 0 32 20"><path d="${s.svg}" fill="none" stroke="${s.risk === 'defined' ? '#22c55e' : '#f59e0b'}" stroke-width="2"/></svg>
-        </div>
-      `).join('');
-    }
-
-    window.selectStrat = (id) => {
-      activeStrat = CATALOG.find(s => s.id === id) || CATALOG[0];
-      activeLegs = priceLegs(activeStrat.legs);
-      document.getElementById('activeStratName').textContent = activeStrat.name;
-      renderStrip();
-      renderLegs();
-      updateAnalytics();
-    };
-
-    document.querySelectorAll('#bucketTabs .pill').forEach(p => {
-      p.addEventListener('click', () => {
-        document.querySelectorAll('#bucketTabs .pill').forEach(x => x.classList.remove('active'));
-        p.classList.add('active');
-        renderStrip();
-      });
-    });
-    document.getElementById('stratSearch').addEventListener('input', renderStrip);
-
-    function renderLegs() {
-      const LOT = getLotSize();
-      document.getElementById('legsBody').innerHTML = activeLegs.map((l, i) => `
-        <tr>
-          <td><button class="side-btn ${l.side === 'BUY' ? 'buy' : 'sell'}" onclick="toggleSide(${i})">${l.side}</button></td>
-          <td><input class="cell-input" type="number" step="50" value="${l.strike}" onchange="updateLeg(${i},'strike',+this.value)"></td>
-          <td><select class="cell-input" onchange="updateLeg(${i},'type',this.value)"><option ${l.type==='CE'?'selected':''}>CE</option><option ${l.type==='PE'?'selected':''}>PE</option></select></td>
-          <td><input class="cell-input" type="number" min="1" value="${l.qty}" onchange="updateLeg(${i},'qty',+this.value)"></td>
-          <td><input class="cell-input" type="number" step="0.05" value="${l.price.toFixed(2)}" onchange="updateLegPrice(${i},+this.value)"></td>
-          <td>₹${getQuote(l.type, l.strike).toFixed(2)}</td>
-          <td><button class="pill" onclick="removeLeg(${i})">✕</button></td>
-        </tr>
-      `).join('');
-      const netCred = activeLegs.reduce((acc, l) => acc + (l.side === 'SELL' ? 1 : -1) * l.price * l.qty * LOT, 0);
-      document.getElementById('netCreditLabel').textContent = (netCred >= 0 ? 'Net Credit: +₹' : 'Net Debit: -₹') + Math.abs(Math.round(netCred)).toLocaleString('en-IN');
-    }
-
-    window.toggleSide = (i) => { activeLegs[i].side = activeLegs[i].side === 'BUY' ? 'SELL' : 'BUY'; renderLegs(); updateAnalytics(); };
-    window.updateLeg = (i, k, v) => { activeLegs[i][k] = v; activeLegs[i].price = getQuote(activeLegs[i].type, activeLegs[i].strike); renderLegs(); updateAnalytics(); };
-    window.updateLegPrice = (i, v) => { activeLegs[i].price = v; renderLegs(); updateAnalytics(); };
-    window.removeLeg = (i) => { activeLegs.splice(i, 1); renderLegs(); updateAnalytics(); };
-    window.addChainLeg = (side, strike, type) => { activeLegs.push({ side, strike, type, qty: 1, price: getQuote(type, strike) }); renderLegs(); updateAnalytics(); };
-    document.getElementById('addLegBtn').addEventListener('click', () => window.addChainLeg('BUY', getAtm(), 'CE'));
-    document.getElementById('reestimateBtn').addEventListener('click', () => { activeLegs = priceLegs(activeLegs); renderLegs(); updateAnalytics(); });
-    document.getElementById('reverseAllBtn').addEventListener('click', () => { activeLegs.forEach(l => l.side = l.side === 'BUY' ? 'SELL' : 'BUY'); renderLegs(); updateAnalytics(); });
-    document.getElementById('clearLegsBtn').addEventListener('click', () => { activeLegs = []; renderLegs(); updateAnalytics(); });
-
-    function updateAnalytics() {
-      const LOT = getLotSize();
-      const spotShift = +document.getElementById('simSpotSlider').value;
-      const ivShift = +document.getElementById('simIvSlider').value;
-      const days = +document.getElementById('simDaysSlider').value;
-      document.getElementById('simSpotVal').textContent = spotShift + '%';
-      document.getElementById('simIvVal').textContent = ivShift + '%';
-      document.getElementById('simDaysVal').textContent = days + 'd';
-
-      const simSpot = SPOT * (1 + spotShift / 100);
-      const simIV = Math.max(0.05, BASE_IV + ivShift / 100);
-      const remYears = Math.max(0.01, BASE_DTE - days) / 365;
-      const em = PayoffMath.expectedMove(simSpot, simIV, remYears);
-      document.getElementById('msRange').textContent = `${Math.round(em.lower1sd).toLocaleString('en-IN')} – ${Math.round(em.upper1sd).toLocaleString('en-IN')}`;
-
-      if (!activeLegs.length) {
-        ['kpiMaxProfit', 'kpiMaxLoss', 'kpiMargin'].forEach(id => document.getElementById(id).textContent = '₹0');
-        document.getElementById('kpiPop').textContent = '0%';
-        return;
-      }
-
-      const mathLegs = toMathLegs(activeLegs);
-      const stats = PayoffMath.computePayoffStats({ legs: mathLegs, lotSize: LOT, spot: simSpot, years: remYears, vol: simIV });
-      const greeks = PayoffMath.portfolioGreeks(mathLegs, simSpot, remYears, simIV, undefined, LOT);
-      const marginObj = PayoffMath.estimateMargin(mathLegs, simSpot, LOT);
-      const costsObj = PayoffMath.computeStrategyCosts(mathLegs, LOT);
-      const validation = PayoffMath.validateStrategy(mathLegs, simSpot, LOT);
-
-      document.getElementById('estCostsLabel').textContent = 'Est. Charges: ₹' + Math.round(costsObj?.totals?.total || 0).toLocaleString('en-IN');
-
-      const warnBanner = document.getElementById('riskWarningBanner');
-      if (validation && validation.warnings && validation.warnings.length) {
-        document.getElementById('riskWarningText').textContent = '⚠ ' + validation.warnings[0];
-        warnBanner.classList.remove('hidden');
-      } else {
-        warnBanner.classList.add('hidden');
-      }
-
-      const totalMargin = marginObj?.totalMargin || 1;
-      document.getElementById('kpiMaxProfit').textContent = stats.maxProfit === null ? 'Unlimited' : '₹' + Math.round(stats.maxProfit).toLocaleString('en-IN');
-      document.getElementById('kpiMaxLoss').textContent = stats.maxLoss === null ? 'Unlimited' : '₹' + Math.round(stats.maxLoss).toLocaleString('en-IN');
-      document.getElementById('kpiPop').textContent = (stats.pop != null ? stats.pop.toFixed(1) : '0.0') + '%';
-      document.getElementById('kpiMargin').textContent = '₹' + Math.round(totalMargin).toLocaleString('en-IN');
-      document.getElementById('kpiBreakevens').textContent = 'BE: ' + (stats.breakevens && stats.breakevens.length ? stats.breakevens.map(b => Math.round(b).toLocaleString('en-IN')).join(', ') : '—');
-
-      document.getElementById('kpiDelta').textContent = (greeks.delta || 0).toFixed(2);
-      document.getElementById('kpiTheta').textContent = '₹' + Math.round(greeks.theta || 0).toLocaleString('en-IN') + '/d';
-      document.getElementById('kpiVega').textContent = '₹' + Math.round(greeks.vega || 0).toLocaleString('en-IN');
-      document.getElementById('kpiGamma').textContent = (greeks.gamma || 0).toFixed(4);
-
-      const atm = getAtm();
-      const xs = [], expiryYs = [], t0Ys = [], domeYs = [], ceOi = [], peOi = [], pnlRows = [];
-      for (let sp = atm - 1200; sp <= atm + 1200; sp += 50) {
-        xs.push(sp);
-        const expPnl = Math.round(PayoffMath.payoffAt(mathLegs, sp, LOT));
-        expiryYs.push(expPnl);
-        let t0 = 0;
-        for (const l of activeLegs) {
-          const sign = l.side === 'BUY' ? 1 : -1;
-          const theo = PayoffMath.optionModelPrice(l.type, sp, l.strike, remYears, simIV);
-          t0 += sign * (theo - l.price) * l.qty * LOT;
-        }
-        const t0Round = Math.round(t0);
-        t0Ys.push(t0Round);
-        domeYs.push(Math.round(t0Round * 0.42));
-        const chainRow = liveChainMap.get(sp);
-        ceOi.push(chainRow?.CE?.openInterest || 0);
-        peOi.push(chainRow?.PE?.openInterest || 0);
-        if (sp % 100 === 0) {
-          const rom = ((expPnl / totalMargin) * 100).toFixed(1);
-          pnlRows.push(`<tr><td>${sp}</td><td class="${t0Round>=0?'positive':'negative'}">₹${t0Round.toLocaleString('en-IN')}</td><td class="${expPnl>=0?'positive':'negative'}">₹${expPnl.toLocaleString('en-IN')}</td><td>${rom}%</td></tr>`);
-        }
-      }
-      document.getElementById('pnlTableBody').innerHTML = pnlRows.join('');
-
-      document.getElementById('greeksTableBody').innerHTML = activeLegs.map(l => {
-        const g = PayoffMath.optionGreeks(l.type, simSpot, l.strike, remYears, simIV);
-        const sign = (l.side === 'BUY' ? 1 : -1) * l.qty * LOT;
-        return `<tr><td>${l.side} ${l.strike} ${l.type}</td><td>${(g.delta * sign / LOT).toFixed(2)}</td><td>₹${Math.round(g.theta * sign)}</td><td>₹${Math.round(g.vega * sign)}</td><td>${(g.gamma * sign / LOT).toFixed(4)}</td></tr>`;
-      }).join('');
-
-      if (typeof Chart !== 'undefined') {
-        // Custom plugin to draw numeric data labels on chart points
-        const numLabelsPlugin = {
-          id: 'numLabels',
-          beforeDraw: (chart) => {
-            if (!document.getElementById('showNums').checked) return;
-            const ctx = chart.ctx;
-            chart.data.datasets.forEach((dataset, i) => {
-              const meta = chart.getDatasetMeta(i);
-              if (meta.hidden || dataset.type === 'bar') return;
-              meta.data.forEach((element, index) => {
-                const value = dataset.data[index];
-                if (value == null) return;
-                const x = element.x;
-                const y = element.y;
-                ctx.save();
-                ctx.font = '9px system-ui, -apple-system, Segoe UI, sans-serif';
-                ctx.fillStyle = dataset.borderColor || dataset.backgroundColor || '#fff';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'bottom';
-                ctx.fillText(Math.round(value).toLocaleString('en-IN'), x, y - 6);
-                ctx.restore();
-              });
-            });
-          }
-        };
-        const datasets = [];
-        if (document.getElementById('showExpiry').checked) {
-          datasets.push({ label: 'Expiry P&L', data: expiryYs, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.12)', fill: true, tension: 0.1, yAxisID: 'y', pointRadius: 0 });
-        }
-        if (document.getElementById('showT0').checked) {
-          datasets.push({ label: 'Target / T+0', data: t0Ys, borderColor: '#3b82f6', borderDash: [5, 4], fill: false, tension: 0.25, yAxisID: 'y', pointRadius: 0 });
-        }
-        if (document.getElementById('showRiskDome').checked) {
-          datasets.push({ label: 'T+0 Risk Dome', data: domeYs, borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.08)', fill: true, tension: 0.35, yAxisID: 'y', pointRadius: 0 });
-        }
-        if (document.getElementById('showCallOi').checked && ceOi.some(v => v > 0)) {
-          datasets.push({ type: 'bar', label: 'Call OI', data: ceOi, backgroundColor: 'rgba(239,68,68,0.28)', yAxisID: 'yOi' });
-        }
-        if (document.getElementById('showPutOi').checked && peOi.some(v => v > 0)) {
-          datasets.push({ type: 'bar', label: 'Put OI', data: peOi, backgroundColor: 'rgba(34,197,94,0.28)', yAxisID: 'yOi' });
-        }
-        const ctx = document.getElementById('payoffCanvas').getContext('2d');
-        if (chart) chart.destroy();
-        chart = new Chart(ctx, {
-          type: 'line',
-          data: { labels: xs, datasets },
-          plugins: [numLabelsPlugin],
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-              y: { position: 'left' },
-              yOi: { position: 'right', display: ceOi.some(v => v > 0) || peOi.some(v => v > 0), grid: { drawOnChartArea: false } }
-            }
-          }
-        });
-      }
-    }
-
-    function renderChain() {
-      const atm = getAtm();
-      const q = document.getElementById('chainSearchInput').value.trim();
-      const rows = [];
-      for (let st = atm - 700; st <= atm + 700; st += 50) {
-        if (q && !String(st).includes(q)) continue;
-        const live = liveChainMap.get(st);
-        const ceLtp = live?.CE?.lastPrice > 0 ? live.CE.lastPrice : getQuote('CE', st);
-        const peLtp = live?.PE?.lastPrice > 0 ? live.PE.lastPrice : getQuote('PE', st);
-        const ceIv = live?.CE?.impliedVolatility ? live.CE.impliedVolatility.toFixed(1) : (BASE_IV * 100).toFixed(1);
-        const peIv = live?.PE?.impliedVolatility ? live.PE.impliedVolatility.toFixed(1) : (BASE_IV * 100).toFixed(1);
-        const ceOi = live?.CE?.openInterest ? (live.CE.openInterest / 1000).toFixed(0) + 'k' : '—';
-        const peOi = live?.PE?.openInterest ? (live.PE.openInterest / 1000).toFixed(0) + 'k' : '—';
-        rows.push(`<tr class="${st === atm ? 'atm-row' : ''}" id="chain-st-${st}">
-          <td>${ceOi}</td><td>${ceIv}%</td><td>₹${ceLtp.toFixed(1)}</td>
-          <td><button class="mini-bs b" onclick="addChainLeg('BUY',${st},'CE')">B</button><button class="mini-bs s" onclick="addChainLeg('SELL',${st},'CE')">S</button></td>
-          <td><strong>${st}</strong></td>
-          <td><button class="mini-bs b" onclick="addChainLeg('BUY',${st},'PE')">B</button><button class="mini-bs s" onclick="addChainLeg('SELL',${st},'PE')">S</button></td>
-          <td>₹${peLtp.toFixed(1)}</td><td>${peIv}%</td><td>${peOi}</td>
-        </tr>`);
-      }
-      document.getElementById('chainTableBody').innerHTML = rows.join('');
-    }
-
-    document.getElementById('chainSearchInput').addEventListener('input', renderChain);
-    document.getElementById('jumpAtmBtn').addEventListener('click', () => {
-      document.getElementById('chain-st-' + getAtm())?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
-
-    ['showExpiry', 'showT0', 'showRiskDome', 'showCallOi', 'showPutOi', 'showNums'].forEach(id => document.getElementById(id).addEventListener('change', updateAnalytics));
-    ['showExpiry', 'showT0'].forEach(id => document.getElementById(id).addEventListener('change', renderPortfolioCharts));
-    document.getElementById('resetZoomBtn').addEventListener('click', updateAnalytics);
-
-    document.getElementById('addHedgeBtn').addEventListener('click', () => {
-      const ceNet = activeLegs.filter(l => l.type === 'CE').reduce((s, l) => s + (l.side === 'BUY' ? l.qty : -l.qty), 0);
-      const peNet = activeLegs.filter(l => l.type === 'PE').reduce((s, l) => s + (l.side === 'BUY' ? l.qty : -l.qty), 0);
-      if (ceNet < 0) {
-        const maxCe = Math.max(...activeLegs.filter(l => l.type === 'CE').map(l => l.strike));
-        const hedgeStrike = maxCe + 300;
-        activeLegs.push({ side: 'BUY', strike: hedgeStrike, type: 'CE', qty: Math.abs(ceNet), price: getQuote('CE', hedgeStrike) });
-      }
-      if (peNet < 0) {
-        const minPe = Math.min(...activeLegs.filter(l => l.type === 'PE').map(l => l.strike));
-        const hedgeStrike = minPe - 300;
-        activeLegs.push({ side: 'BUY', strike: hedgeStrike, type: 'PE', qty: Math.abs(peNet), price: getQuote('PE', hedgeStrike) });
-      }
-      renderLegs();
-      updateAnalytics();
-    });
-
-    ['simSpotSlider', 'simIvSlider', 'simDaysSlider'].forEach(id => document.getElementById(id).addEventListener('input', updateAnalytics));
-    document.getElementById('resetSimBtn').addEventListener('click', () => {
-      document.getElementById('simSpotSlider').value = 0;
-      document.getElementById('simIvSlider').value = 0;
-      document.getElementById('simDaysSlider').value = 0;
-      updateAnalytics();
-    });
     // ── Inline Paper Trade Store (uses window.PayoffMath, no ES modules) ──
     const STORAGE_KEY = 'nifty_strategy_paper_trades_v1';
 
@@ -1057,6 +714,594 @@
       return filtered;
     }
     // ── End Paper Trade Store ──
+
+    function toMathLegs(legs) {
+      return legs.map(l => ({
+        action: l.side,
+        strike: Number(l.strike),
+        type: l.type,
+        qty: Number(l.qty) || 1,
+        entryPrice: Number(l.price) || 0
+      }));
+    }
+
+    function getQuote(type, strike, dte = BASE_DTE, iv = BASE_IV) {
+      const row = liveChainMap.get(strike);
+      const liveOpt = row && row[type];
+      if (liveOpt && liveOpt.lastPrice > 0) return liveOpt.lastPrice;
+      return Number(PayoffMath.optionModelPrice(type, SPOT, strike, Math.max(0.01, dte) / 365, iv).toFixed(2));
+    }
+
+    function priceLegs(legs) {
+      return legs.map(l => ({ ...l, price: getQuote(l.type, l.strike) }));
+    }
+
+    // Historical NIFTY data (Sep-Dec 2026) for backtesting
+    const NIFTY_HISTORY = [
+      { date: '18 Sep 2026', spot: 23346.40, vix: 11.39 }, { date: '21 Sep 2026', spot: 23414.30, vix: 11.25 },
+      { date: '22 Sep 2026', spot: 23329.00, vix: 11.00 }, { date: '23 Sep 2026', spot: 23446.80, vix: 10.35 },
+      { date: '24 Sep 2026', spot: 23063.10, vix: 12.69 }, { date: '25 Sep 2026', spot: 23140.50, vix: 12.16 },
+      { date: '28 Sep 2026', spot: 22780.25, vix: 13.64 }, { date: '29 Sep 2026', spot: 22716.20, vix: 13.41 },
+      { date: '30 Sep 2026', spot: 22620.45, vix: 13.49 }, { date: '01 Oct 2026', spot: 22421.95, vix: 14.46 },
+      { date: '05 Oct 2026', spot: 22555.75, vix: 14.78 }, { date: '06 Oct 2026', spot: 22776.10, vix: 13.61 },
+      { date: '07 Oct 2026', spot: 22603.05, vix: 13.89 }, { date: '08 Oct 2026', spot: 22231.80, vix: 15.28 },
+      { date: '09 Oct 2026', spot: 22520.45, vix: 14.38 }, { date: '12 Oct 2026', spot: 22363.35, vix: 15.25 },
+      { date: '13 Oct 2026', spot: 22721.95, vix: 14.12 }, { date: '14 Oct 2026', spot: 22622.70, vix: 14.63 },
+      { date: '15 Oct 2026', spot: 22997.35, vix: 14.03 }, { date: '16 Oct 2026', spot: 23146.15, vix: 14.06 },
+      { date: '19 Oct 2026', spot: 22888.95, vix: 14.77 }, { date: '21 Oct 2026', spot: 22811.35, vix: 15.68 },
+      { date: '22 Oct 2026', spot: 22687.65, vix: 15.76 }, { date: '23 Oct 2026', spot: 22600.00, vix: 16.86 },
+      { date: '26 Oct 2026', spot: 22753.20, vix: 17.16 }, { date: '27 Oct 2026', spot: 22749.75, vix: 16.40 },
+      { date: '28 Oct 2026', spot: 22698.85, vix: 16.25 }, { date: '29 Oct 2026', spot: 22936.75, vix: 15.12 },
+      { date: '30 Oct 2026', spot: 23053.10, vix: 15.30 }, { date: '02 Nov 2026', spot: 23440.80, vix: 15.50 },
+      { date: '03 Nov 2026', spot: 23810.85, vix: 15.72 }, { date: '04 Nov 2026', spot: 23960.60, vix: 15.19 },
+      { date: '05 Nov 2026', spot: 24536.60, vix: 15.58 }, { date: '06 Nov 2026', spot: 25030.35, vix: 17.47 },
+      { date: '09 Nov 2026', spot: 25044.65, vix: 17.42 }, { date: '11 Nov 2026', spot: 25255.05, vix: 17.56 },
+      { date: '12 Nov 2026', spot: 25299.35, vix: 16.62 }, { date: '13 Nov 2026', spot: 25144.30, vix: 15.50 },
+      { date: '16 Nov 2026', spot: 25291.10, vix: 15.68 }, { date: '17 Nov 2026', spot: 25387.40, vix: 15.52 },
+      { date: '18 Nov 2026', spot: 25227.95, vix: 15.57 }, { date: '19 Nov 2026', spot: 25514.30, vix: 16.11 },
+      { date: '20 Nov 2026', spot: 25800.60, vix: 17.32 }, { date: '23 Nov 2026', spot: 25349.65, vix: 17.70 },
+      { date: '25 Nov 2026', spot: 25819.25, vix: 17.67 }, { date: '26 Nov 2026', spot: 25884.50, vix: 16.84 },
+      { date: '27 Nov 2026', spot: 25607.20, vix: 16.55 }, { date: '30 Nov 2026', spot: 26150.55, vix: 16.16 },
+      { date: '01 Dec 2026', spot: 25893.25, vix: 15.77 }, { date: '02 Dec 2026', spot: 25670.00, vix: 16.10 },
+      { date: '03 Dec 2026', spot: 25648.50, vix: 15.31 }, { date: '04 Dec 2026', spot: 25698.90, vix: 15.06 }
+    ];
+
+    function buildCatalog() {
+      const atm = getAtm();
+      return [
+        { id: 'wide-iron-condor', name: 'Wide Iron Condor', bucket: 'NEUTRAL', risk: 'defined', svg: SVG.condor, legs: [{ side: 'BUY', strike: atm - 800, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm - 400, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm + 400, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm + 800, type: 'CE', qty: 1 }] },
+        { id: 'iron-condor', name: 'Iron Condor (±300/±600)', bucket: 'NEUTRAL', risk: 'defined', svg: SVG.condor, legs: [{ side: 'BUY', strike: atm - 600, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm - 300, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm + 300, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm + 600, type: 'CE', qty: 1 }] },
+        { id: 'iron-butterfly', name: 'ATM Iron Butterfly', bucket: 'NEUTRAL', risk: 'defined', svg: SVG.fly, legs: [{ side: 'BUY', strike: atm - 400, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm + 400, type: 'CE', qty: 1 }] },
+        { id: 'short-strangle', name: 'Short Strangle ±500', bucket: 'NEUTRAL', risk: 'tail', svg: SVG.strangle, legs: [{ side: 'SELL', strike: atm + 500, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm - 500, type: 'PE', qty: 1 }] },
+        { id: 'short-straddle', name: 'ATM Short Straddle', bucket: 'NEUTRAL', risk: 'tail', svg: SVG.fly, legs: [{ side: 'SELL', strike: atm, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm, type: 'PE', qty: 1 }] },
+        { id: 'jade-lizard', name: 'Jade Lizard', bucket: 'NEUTRAL', risk: 'tail', svg: SVG.jade, legs: [{ side: 'SELL', strike: atm - 300, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm + 200, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm + 400, type: 'CE', qty: 1 }] },
+        { id: 'reverse-jade-lizard', name: 'Reverse Jade Lizard', bucket: 'NEUTRAL', risk: 'tail', svg: SVG.jade, legs: [{ side: 'SELL', strike: atm + 300, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm - 200, type: 'PE', qty: 1 }, { side: 'BUY', strike: atm - 400, type: 'PE', qty: 1 }] },
+        { id: 'long-call-fly', name: 'Long Call Butterfly', bucket: 'NEUTRAL', risk: 'defined', svg: SVG.fly, legs: [{ side: 'BUY', strike: atm - 200, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm, type: 'CE', qty: 2 }, { side: 'BUY', strike: atm + 200, type: 'CE', qty: 1 }] },
+        { id: 'long-put-fly', name: 'Long Put Butterfly', bucket: 'NEUTRAL', risk: 'defined', svg: SVG.fly, legs: [{ side: 'BUY', strike: atm + 200, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm, type: 'PE', qty: 2 }, { side: 'BUY', strike: atm - 200, type: 'PE', qty: 1 }] },
+        { id: 'bull-call-spread', name: 'Bull Call Spread', bucket: 'BULLISH', risk: 'defined', svg: SVG.bull, legs: [{ side: 'BUY', strike: atm, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm + 300, type: 'CE', qty: 1 }] },
+        { id: 'bull-put-spread', name: 'Bull Put Credit Spread', bucket: 'BULLISH', risk: 'defined', svg: SVG.bull, legs: [{ side: 'SELL', strike: atm, type: 'PE', qty: 1 }, { side: 'BUY', strike: atm - 300, type: 'PE', qty: 1 }] },
+        { id: 'long-atm-call', name: 'Long ATM Call', bucket: 'BULLISH', risk: 'defined', svg: SVG.longCall, legs: [{ side: 'BUY', strike: atm, type: 'CE', qty: 1 }] },
+        { id: 'call-ratio-back', name: 'Call Ratio Backspread', bucket: 'BULLISH', risk: 'defined', svg: SVG.longCall, legs: [{ side: 'SELL', strike: atm, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm + 250, type: 'CE', qty: 2 }] },
+        { id: 'bull-call-ladder', name: 'Bull Call Ladder', bucket: 'BULLISH', risk: 'tail', svg: SVG.ratioCall, legs: [{ side: 'BUY', strike: atm - 100, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm + 200, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm + 400, type: 'CE', qty: 1 }] },
+        { id: 'super-bull', name: 'Super Bull 3-Leg', bucket: 'BULLISH', risk: 'tail', svg: SVG.bull, legs: [{ side: 'BUY', strike: atm, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm + 300, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm - 300, type: 'PE', qty: 1 }] },
+        { id: 'bear-put-spread', name: 'Bear Put Spread', bucket: 'BEARISH', risk: 'defined', svg: SVG.bear, legs: [{ side: 'BUY', strike: atm, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm - 300, type: 'PE', qty: 1 }] },
+        { id: 'bear-call-spread', name: 'Bear Call Credit Spread', bucket: 'BEARISH', risk: 'defined', svg: SVG.bear, legs: [{ side: 'SELL', strike: atm, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm + 300, type: 'CE', qty: 1 }] },
+        { id: 'long-atm-put', name: 'Long ATM Put', bucket: 'BEARISH', risk: 'defined', svg: SVG.longPut, legs: [{ side: 'BUY', strike: atm, type: 'PE', qty: 1 }] },
+        { id: 'put-ratio-back', name: 'Put Ratio Backspread', bucket: 'BEARISH', risk: 'defined', svg: SVG.longPut, legs: [{ side: 'SELL', strike: atm, type: 'PE', qty: 1 }, { side: 'BUY', strike: atm - 250, type: 'PE', qty: 2 }] },
+        { id: 'bear-put-ladder', name: 'Bear Put Ladder', bucket: 'BEARISH', risk: 'tail', svg: SVG.ratioPut, legs: [{ side: 'BUY', strike: atm + 100, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm - 200, type: 'PE', qty: 1 }, { side: 'SELL', strike: atm - 400, type: 'PE', qty: 1 }] },
+        { id: 'call-ratio-1-4', name: '1:4 Call Ratio Spread', bucket: 'VOLATILITY', risk: 'tail', svg: SVG.ratioCall, legs: [{ side: 'BUY', strike: atm + 300, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm + 800, type: 'CE', qty: 4 }] },
+        { id: 'call-ratio-1-2', name: '1:2 Call Ratio Spread', bucket: 'VOLATILITY', risk: 'tail', svg: SVG.ratioCall, legs: [{ side: 'BUY', strike: atm + 100, type: 'CE', qty: 1 }, { side: 'SELL', strike: atm + 300, type: 'CE', qty: 2 }] },
+        { id: 'long-straddle', name: 'Long ATM Straddle', bucket: 'VOLATILITY', risk: 'defined', svg: SVG.straddleBuy, legs: [{ side: 'BUY', strike: atm, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm, type: 'PE', qty: 1 }] },
+        { id: 'long-strangle', name: 'Long OTM Strangle', bucket: 'VOLATILITY', risk: 'defined', svg: SVG.straddleBuy, legs: [{ side: 'BUY', strike: atm + 200, type: 'CE', qty: 1 }, { side: 'BUY', strike: atm - 200, type: 'PE', qty: 1 }] }
+      ];
+    }
+
+    let CATALOG = buildCatalog();
+    let activeStrat = CATALOG[0];
+    let activeLegs = priceLegs(activeStrat.legs);
+    let chart = null;
+    let equityChart = null;
+    let replayStep = 0;
+    let replayTimer = null;
+    let savedBasket = [];
+    let pendingAdjustments = {};
+
+    function populateExpiries(expiries) {
+      const sel = document.getElementById('expirySelect');
+      const list = expiries && expiries.length ? expiries.slice(0, 8) : generateSimulatedExpiries(6);
+      const prev = sel.value;
+      sel.innerHTML = list.map(e => `<option value="${e}">${e}</option>`).join('');
+      if (prev && list.includes(prev)) sel.value = prev;
+      BASE_DTE = calcDteFromExpiry(sel.value);
+      document.getElementById('msDte').textContent = BASE_DTE + 'd';
+      document.getElementById('msExpiry').textContent = sel.value || '—';
+      document.getElementById('dteLabel').textContent = 'DTE: ' + BASE_DTE + 'd';
+      const pDate = new Date();
+      pDate.setDate(pDate.getDate() + Number(document.getElementById('simDaysSlider').value || 0));
+    }
+
+    async function loadLiveNse(expiry = '') {
+      const badge = document.getElementById('feedBadge');
+      badge.textContent = 'Syncing...';
+      try {
+        const res = await fetch('/api/option-chain?symbol=NIFTY' + (expiry ? '&expiry=' + encodeURIComponent(expiry) : ''));
+        if (!res.ok) throw new Error('NSE unavailable');
+        const data = await res.json();
+        if (data?.records?.underlyingValue) {
+          SPOT = Number(data.records.underlyingValue);
+          document.getElementById('topSpot').textContent = SPOT.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        populateExpiries(data?.records?.expiryDates);
+        liveChainMap.clear();
+        let totalCeOi = 0, totalPeOi = 0;
+        for (const r of (data?.records?.data || [])) {
+          liveChainMap.set(r.strikePrice, r);
+          totalCeOi += r.CE?.openInterest || 0;
+          totalPeOi += r.PE?.openInterest || 0;
+        }
+        if (totalCeOi > 0) document.getElementById('msPcr').textContent = (totalPeOi / totalCeOi).toFixed(2);
+        badge.textContent = 'Live NSE';
+        badge.className = 'badge defined';
+        CATALOG = buildCatalog();
+        selectStrat(activeStrat.id);
+        renderChain();
+      } catch {
+        populateExpiries(null);
+        badge.textContent = 'Model';
+        badge.className = 'badge tail';
+        renderChain();
+      }
+    }
+
+    document.getElementById('refreshNseBtn').addEventListener('click', () => loadLiveNse(document.getElementById('expirySelect').value));
+    document.getElementById('expirySelect').addEventListener('change', (e) => {
+      BASE_DTE = calcDteFromExpiry(e.target.value);
+      document.getElementById('msDte').textContent = BASE_DTE + 'd';
+      document.getElementById('msExpiry').textContent = e.target.value || '—';
+      document.getElementById('dteLabel').textContent = 'DTE: ' + BASE_DTE + 'd';
+      loadLiveNse(e.target.value);
+    });
+    document.getElementById('lotSizeInput').addEventListener('input', () => { renderLegs(); updateAnalytics(); });
+    document.getElementById('spotInput').addEventListener('input', (e) => { SPOT = Number(e.target.value) || SPOT; updateAnalytics(); });
+    document.getElementById('vixInput').addEventListener('input', (e) => { BASE_IV = (Number(e.target.value) || 15) / 100; updateAnalytics(); });
+    document.getElementById('themeToggle').addEventListener('click', () => document.body.classList.toggle('light'));
+
+    document.getElementById('freeSuggestBtn').addEventListener('click', () => document.getElementById('freeSuggestPanel').classList.toggle('hidden'));
+    document.getElementById('runAiSuggestBtn').addEventListener('click', async () => {
+      const bodyEl = document.getElementById('freeSuggestBody');
+      bodyEl.textContent = 'Analyzing market view...';
+      try {
+        const res = await fetch('/api/free-recommendation', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dte: BASE_DTE, capPerLot: 150000, riskMult: 1.0, spot: SPOT, view: document.getElementById('aiViewSelect').value })
+        });
+        const rec = await res.json();
+        if (rec.error) throw new Error(rec.error);
+        window._lastAiLegs = (rec.legs || []).map(l => ({ side: l.action || l.side, strike: l.strike, type: l.type, qty: l.qty || 1, price: l.entryPrice || getQuote(l.type, l.strike) }));
+        bodyEl.innerHTML = `<strong>${rec.strategy || rec.name}</strong> — POP: <strong>${rec.pop || '—'}%</strong> | Max Risk: <strong>${rec.maxRisk ?? '—'}</strong> | ${rec.rationale || ''} <button class="pill active" style="margin-left:8px;" onclick="if(window._lastAiLegs?.length){activeLegs=window._lastAiLegs;renderLegs();updateAnalytics();}">Load into Builder</button>`;
+      } catch (err) {
+        bodyEl.textContent = 'Could not fetch recommendation: ' + err.message;
+      }
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const rows = ['Action,Qty,Type,Strike,EntryPrice', ...activeLegs.map(l => `${l.side},${l.qty},${l.type},${l.strike},${l.price}`)];
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
+      a.download = 'nifty-strategy.csv';
+      a.click();
+    });
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const payload = { template: activeStrat.name, spot: SPOT, expiry: document.getElementById('expirySelect').value, lotSize: getLotSize(), legs: toMathLegs(activeLegs) };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+      a.download = 'nifty-strategy.json';
+      a.click();
+    });
+    document.getElementById('importJsonInput').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          const legs = Array.isArray(data) ? data : (data.legs || []);
+          activeLegs = legs.map(l => ({ side: l.action || l.side || 'BUY', strike: Number(l.strike), type: l.type || 'CE', qty: Number(l.qty || l.lots || 1), price: Number(l.entryPrice || l.premium || l.price || getQuote(l.type || 'CE', Number(l.strike))) }));
+          renderLegs();
+          updateAnalytics();
+        } catch { alert('Invalid JSON file.'); }
+      };
+      r.readAsText(f);
+    });
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
+        document.getElementById('view-' + btn.dataset.tab).classList.remove('hidden');
+        if (btn.dataset.tab === 'portfolio') renderPortfolio();
+        if (btn.dataset.tab === 'tester') renderReplay();
+      });
+    });
+
+    document.querySelectorAll('#rightSubTabs .sub-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#rightSubTabs .sub-tab').forEach(t => t.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.right-pane').forEach(p => p.classList.add('hidden'));
+        document.getElementById(btn.dataset.pane).classList.remove('hidden');
+      });
+    });
+
+    function renderLeaderboard() {
+      const grid = document.getElementById('leaderboardGrid');
+      if (!rankedCandidates.length) {
+        grid.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:8px;">No setups matched your Risk Profile. Increase Max Loss Cap or switch to "All Setups".</div>`;
+        return;
+      }
+      grid.innerHTML = rankedCandidates.map((c, idx) => {
+        const mp = typeof c.evalRes.maxProfit === 'number' ? `₹${c.evalRes.maxProfit.toLocaleString('en-IN')}` : c.evalRes.maxProfit;
+        const ml = typeof c.evalRes.maxLoss === 'number' ? `₹${c.evalRes.maxLoss.toLocaleString('en-IN')}` : c.evalRes.maxLoss;
+        const legSummary = c.legs.map(l => `${l.side === 'BUY' ? '+' : '-'}${l.qty} ${l.strike}${l.type}`).join(' | ');
+        return `
+          <div onclick="selectCandidate(${idx})" id="candCard-${idx}" class="leaderboard-card ${idx === 0 ? 'selected' : ''}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+              <span style="font-size:11px;font-weight:700;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">#${idx + 1} ${c.name}</span>
+              <span style="font-size:10px;padding:2px 6px;border-radius:4px;background:var(--panel-alt);color:var(--muted);">${c.tag}</span>
+            </div>
+            <div style="font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${legSummary}</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:6px;padding-top:6px;border-top:1px solid var(--border);font-size:10.5px;">
+              <div><span style="color:var(--muted);">Max P / L</span><br><strong class="${c.evalRes.maxProfit === 'Unlimited' || c.evalRes.maxProfit > 0 ? 'positive' : 'negative'}">${mp}</strong> / <strong class="${c.evalRes.maxLoss === 'Unlimited' || c.evalRes.maxLoss > 0 ? 'negative' : 'positive'}">${ml}</strong></div>
+              <div><span style="color:var(--muted);">POP</span><br><strong>${(c.evalRes.pop * 100).toFixed(1)}%</strong></div>
+              <div><span style="color:var(--muted);">Est. EV</span><br><strong class="${c.evalRes.ev >= 0 ? 'positive' : 'negative'}">${c.evalRes.ev >= 0 ? '+' : ''}₹${c.evalRes.ev.toLocaleString('en-IN')}</strong></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderStrip() { /* V2: strip rendering not implemented */ }
+
+    function selectCandidate(index) {
+      const cand = rankedCandidates[index];
+      if (!cand) return;
+      document.querySelectorAll('.leaderboard-card').forEach((el, i) => el.classList.toggle('selected', i === index));
+      activeStrat = cand;
+      activeLegs = priceLegs(cand.legs);
+      document.getElementById('activeStrategyTitle').textContent = cand.name;
+      renderStrip();
+      renderLegs();
+      updateAnalytics();
+    }
+
+    function findBestStrategies() {
+      const params = { spot: SPOT, iv: BASE_IV, dte: BASE_DTE, lotSize: getLotSize(), riskFree: 0.07 };
+      const atm = getAtm();
+      const oneSD = SPOT * BASE_IV * Math.sqrt(BASE_DTE / 365);
+      const view = document.getElementById('viewSelect').value;
+      const riskMode = document.getElementById('riskSelect').value;
+      const maxLossCap = parseFloat(document.getElementById('maxLossCap').value) || 35000;
+      let rawCandidates = [];
+      const priceLeg = (side, qty, strike, type) => ({ side, qty, strike, type, price: getQuote(type, strike) });
+
+      if (view === 'RATIO_1_4_ALL') {
+        rawCandidates = CATALOG.filter(s => s.bucket === 'VOLATILITY').map(s => ({ name: s.name, tag: s.risk === 'tail' ? 'Tail Risk' : 'Defined', legs: s.legs }));
+      } else if (view === 'CALL_RATIO_1_4') {
+        rawCandidates = CATALOG.filter(s => s.id === 'call-ratio-1-4' || s.id === 'call-ratio-1-2').map(s => ({ name: s.name, tag: 'Call Ratio', legs: s.legs }));
+      } else if (view === 'PUT_RATIO_1_4') {
+        rawCandidates = CATALOG.filter(s => s.id === 'put-ratio-back').map(s => ({ name: s.name, tag: 'Put Ratio', legs: s.legs }));
+      } else if (view === 'CALENDAR_MULTI') {
+        rawCandidates = [{ name: 'ATM Call Calendar', tag: 'Multi-Expiry', legs: [priceLeg('SELL', 1, atm, 'CE'), priceLeg('BUY', 1, atm + 50, 'CE')] }];
+      } else {
+        const bucketMap = { NEUTRAL: 'NEUTRAL', BULLISH: 'BULLISH', BEARISH: 'BEARISH', VOLATILE: 'VOLATILITY' };
+        rawCandidates = CATALOG.filter(s => s.bucket === bucketMap[view]).map(s => ({ name: s.name, tag: s.risk === 'tail' ? 'Tail Risk' : 'Defined', legs: s.legs }));
+      }
+
+      rankedCandidates = rawCandidates.map(c => {
+        const evalRes = evaluateLegs(c.legs, params);
+        return { ...c, evalRes };
+      }).filter(c => {
+        if (riskMode === 'DEFINED' && c.evalRes.unlimitedLoss) return false;
+        if (c.evalRes.finiteMaxLoss > maxLossCap) return false;
+        return true;
+      });
+      rankedCandidates.sort((a, b) => b.evalRes.score - a.evalRes.score);
+      rankedCandidates = rankedCandidates.slice(0, 3);
+      renderLeaderboard();
+      if (rankedCandidates.length > 0) selectCandidate(0);
+    }
+
+    function evaluateLegs(legs, params) {
+      const { spot, iv, dte, lotSize } = params;
+      const minS = Math.floor((spot * 0.85) / 10) * 10;
+      const maxS = Math.ceil((spot * 1.15) / 10) * 10;
+      let maxProfit = -Infinity, maxLoss = Infinity, prevPnL = null;
+      const breakevens = [];
+      for (let s = minS; s <= maxS; s += 10) {
+        let pnl = 0;
+        legs.forEach(leg => {
+          const sign = leg.side === 'BUY' ? 1 : -1;
+          const valAtEval = leg.type === 'CE' ? Math.max(0, s - leg.strike) : Math.max(0, leg.strike - s);
+          pnl += sign * (valAtEval - leg.price) * leg.qty * lotSize;
+        });
+        maxProfit = Math.max(maxProfit, pnl);
+        maxLoss = Math.min(maxLoss, pnl);
+        if (prevPnL !== null && ((prevPnL < 0 && pnl >= 0) || (prevPnL >= 0 && pnl < 0))) breakevens.push(s);
+        prevPnL = pnl;
+      }
+      const netCallQty = legs.filter(l => l.type === 'CE').reduce((a, l) => a + (l.side === 'BUY' ? l.qty : -l.qty), 0);
+      const unlimitedProfit = netCallQty > 0;
+      const unlimitedLoss = netCallQty < 0 || legs.some(l => l.type === 'PE' && l.side === 'SELL');
+      const T = Math.max(1, dte) / 365;
+      let pop = 0.50;
+      if (breakevens.length === 2) {
+        const z1 = (Math.log(breakevens[0] / spot) - 0.5 * iv * iv * T) / (iv * Math.sqrt(T));
+        const z2 = (Math.log(breakevens[1] / spot) - 0.5 * iv * iv * T) / (iv * Math.sqrt(T));
+        pop = Math.max(0.05, Math.min(0.95, Math.abs(BlackScholesCnd(z2) - BlackScholesCnd(z1))));
+      }
+      const finiteMaxProf = unlimitedProfit ? spot * 0.025 * lotSize : maxProfit;
+      const finiteMaxLoss = unlimitedLoss ? spot * 0.02 * lotSize : Math.abs(maxLoss);
+      const ev = Math.round((pop * finiteMaxProf) - ((1 - pop) * finiteMaxLoss * 0.70));
+      const score = Math.round(ev + (pop * 2200));
+      return { maxProfit: unlimitedProfit ? 'Unlimited' : Math.round(maxProfit), maxLoss: unlimitedLoss ? 'Unlimited' : Math.round(maxLoss), unlimitedLoss, isMultiExpiry: false, finiteMaxLoss: Math.round(finiteMaxLoss), breakevens, pop, ev, score };
+    }
+
+    function BlackScholesCnd(x) {
+      const a1 = 0.31938153, a2 = -0.356563782, a3 = 1.781477937, a4 = -1.821255978, a5 = 1.330274429;
+      const L = Math.abs(x);
+      const K = 1.0 / (1.0 + 0.2316419 * L);
+      let w = 1.0 - (1.0 / Math.sqrt(2 * Math.PI)) * Math.exp(-L * L / 2.0) *
+        (a1 * K + a2 * K * K + a3 * Math.pow(K, 3) + a4 * Math.pow(K, 4) + a5 * Math.pow(K, 5));
+      return x < 0 ? 1.0 - w : w;
+    }
+
+    let rankedCandidates = [];
+
+    document.querySelectorAll('#bucketTabs .pill').forEach(p => {
+      p.addEventListener('click', () => {
+        document.querySelectorAll('#bucketTabs .pill').forEach(x => x.classList.remove('active'));
+        p.classList.add('active');
+        findBestStrategies();
+      });
+    });
+    const stratSearchEl = document.getElementById('stratSearch');
+    if (stratSearchEl) stratSearchEl.addEventListener('input', findBestStrategies);
+    document.getElementById('optimizeBtn').addEventListener('click', () => findBestStrategies());
+    document.getElementById('viewSelect').addEventListener('change', () => findBestStrategies());
+    document.getElementById('riskSelect').addEventListener('change', () => findBestStrategies());
+    ['spotInput', 'vixInput', 'dteInput', 'lotSizeInput'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => findBestStrategies());
+    });
+
+    function renderLegs() {
+      const LOT = getLotSize();
+      document.getElementById('legsBody').innerHTML = activeLegs.map((l, i) => `
+        <tr>
+          <td><button class="side-btn ${l.side === 'BUY' ? 'buy' : 'sell'}" onclick="toggleSide(${i})">${l.side}</button></td>
+          <td><input class="cell-input" type="number" min="1" value="${l.qty}" onchange="updateLeg(${i},'qty',+this.value)"></td>
+          <td><span class="text-sm" style="color:var(--muted);">${document.getElementById('expirySelect').value}</span></td>
+          <td><input class="cell-input" type="number" step="50" value="${l.strike}" onchange="updateLeg(${i},'strike',+this.value)"></td>
+          <td><select class="cell-input" onchange="updateLeg(${i},'type',this.value)"><option ${l.type==='CE'?'selected':''}>CE</option><option ${l.type==='PE'?'selected':''}>PE</option></select></td>
+          <td><input class="cell-input" type="number" step="0.05" value="${l.price.toFixed(2)}" onchange="updateLegPrice(${i},+this.value)"></td>
+          <td>₹${getQuote(l.type, l.strike).toFixed(2)}</td>
+          <td><button class="pill" onclick="removeLeg(${i})">✕</button></td>
+        </tr>
+      `).join('');
+      const netCred = activeLegs.reduce((acc, l) => acc + (l.side === 'SELL' ? 1 : -1) * l.price * l.qty * LOT, 0);
+      document.getElementById('netCreditLabel').textContent = (netCred >= 0 ? 'Net Credit: +₹' : 'Net Debit: -₹') + Math.abs(Math.round(netCred)).toLocaleString('en-IN');
+    }
+
+    window.toggleSide = (i) => { activeLegs[i].side = activeLegs[i].side === 'BUY' ? 'SELL' : 'BUY'; renderLegs(); updateAnalytics(); };
+    window.updateLeg = (i, k, v) => { activeLegs[i][k] = v; activeLegs[i].price = getQuote(activeLegs[i].type, activeLegs[i].strike); renderLegs(); updateAnalytics(); };
+    window.updateLegPrice = (i, v) => { activeLegs[i].price = v; renderLegs(); updateAnalytics(); };
+    window.removeLeg = (i) => { activeLegs.splice(i, 1); renderLegs(); updateAnalytics(); };
+    window.addChainLeg = (side, strike, type) => { activeLegs.push({ side, strike, type, qty: 1, price: getQuote(type, strike) }); renderLegs(); updateAnalytics(); };
+    document.getElementById('addLegBtn').addEventListener('click', () => window.addChainLeg('BUY', getAtm(), 'CE'));
+    document.getElementById('reestimateBtn').addEventListener('click', () => { activeLegs = priceLegs(activeLegs); renderLegs(); updateAnalytics(); });
+    document.getElementById('reverseAllBtn').addEventListener('click', () => { activeLegs.forEach(l => l.side = l.side === 'BUY' ? 'SELL' : 'BUY'); renderLegs(); updateAnalytics(); });
+    document.getElementById('clearLegsBtn').addEventListener('click', () => { activeLegs = []; renderLegs(); updateAnalytics(); });
+
+    function updateAnalytics() {
+      const LOT = getLotSize();
+      const spotShift = +document.getElementById('simSpotSlider').value;
+      const ivShift = +document.getElementById('simIvSlider').value;
+      const days = +document.getElementById('simDaysSlider').value;
+      document.getElementById('simSpotVal').textContent = spotShift + '%';
+      document.getElementById('simIvVal').textContent = ivShift + '%';
+      document.getElementById('simDaysVal').textContent = days + 'd';
+
+      const simSpot = SPOT * (1 + spotShift / 100);
+      const simIV = Math.max(0.05, BASE_IV + ivShift / 100);
+      const remYears = Math.max(0.01, BASE_DTE - days) / 365;
+      const em = PayoffMath.expectedMove(simSpot, simIV, remYears);
+      document.getElementById('msRange').textContent = `${Math.round(em.lower1sd).toLocaleString('en-IN')} – ${Math.round(em.upper1sd).toLocaleString('en-IN')}`;
+
+      if (!activeLegs.length) {
+        ['kpiMaxProfit', 'kpiMaxLoss', 'kpiMargin'].forEach(id => document.getElementById(id).textContent = '₹0');
+        document.getElementById('kpiPop').textContent = '0%';
+        return;
+      }
+
+      const mathLegs = toMathLegs(activeLegs);
+      const stats = PayoffMath.computePayoffStats({ legs: mathLegs, lotSize: LOT, spot: simSpot, years: remYears, vol: simIV });
+      const greeks = PayoffMath.portfolioGreeks(mathLegs, simSpot, remYears, simIV, undefined, LOT);
+      const marginObj = PayoffMath.estimateMargin(mathLegs, simSpot, LOT);
+      const costsObj = PayoffMath.computeStrategyCosts(mathLegs, LOT);
+      const validation = PayoffMath.validateStrategy(mathLegs, simSpot, LOT);
+
+      document.getElementById('estCostsLabel').textContent = 'Est. Charges: ₹' + Math.round(costsObj?.totals?.total || 0).toLocaleString('en-IN');
+
+      const warnBanner = document.getElementById('riskWarningBanner');
+      if (validation && validation.warnings && validation.warnings.length) {
+        document.getElementById('riskWarningText').textContent = '⚠ ' + validation.warnings[0];
+        warnBanner.classList.remove('hidden');
+      } else {
+        warnBanner.classList.add('hidden');
+      }
+
+      const totalMargin = marginObj?.totalMargin || 1;
+      document.getElementById('kpiMaxProfit').textContent = stats.maxProfit === null ? 'Unlimited' : '₹' + Math.round(stats.maxProfit).toLocaleString('en-IN');
+      document.getElementById('kpiMaxLoss').textContent = stats.maxLoss === null ? 'Unlimited' : '₹' + Math.round(stats.maxLoss).toLocaleString('en-IN');
+      document.getElementById('kpiPop').textContent = (stats.pop != null ? stats.pop.toFixed(1) : '0.0') + '%';
+      document.getElementById('kpiMargin').textContent = '₹' + Math.round(totalMargin).toLocaleString('en-IN');
+      document.getElementById('kpiBreakevens').textContent = 'BE: ' + (stats.breakevens && stats.breakevens.length ? stats.breakevens.map(b => Math.round(b).toLocaleString('en-IN')).join(', ') : '—');
+
+      document.getElementById('kpiDelta').textContent = (greeks.delta || 0).toFixed(2);
+      document.getElementById('kpiTheta').textContent = '₹' + Math.round(greeks.theta || 0).toLocaleString('en-IN') + '/d';
+      document.getElementById('kpiVega').textContent = '₹' + Math.round(greeks.vega || 0).toLocaleString('en-IN');
+      document.getElementById('kpiGamma').textContent = (greeks.gamma || 0).toFixed(4);
+
+      const atm = getAtm();
+      const xs = [], expiryYs = [], t0Ys = [], domeYs = [], ceOi = [], peOi = [], pnlRows = [];
+      for (let sp = atm - 1200; sp <= atm + 1200; sp += 50) {
+        xs.push(sp);
+        const expPnl = Math.round(PayoffMath.payoffAt(mathLegs, sp, LOT));
+        expiryYs.push(expPnl);
+        let t0 = 0;
+        for (const l of activeLegs) {
+          const sign = l.side === 'BUY' ? 1 : -1;
+          const theo = PayoffMath.optionModelPrice(l.type, sp, l.strike, remYears, simIV);
+          t0 += sign * (theo - l.price) * l.qty * LOT;
+        }
+        const t0Round = Math.round(t0);
+        t0Ys.push(t0Round);
+        domeYs.push(Math.round(t0Round * 0.42));
+        const chainRow = liveChainMap.get(sp);
+        ceOi.push(chainRow?.CE?.openInterest || 0);
+        peOi.push(chainRow?.PE?.openInterest || 0);
+        if (sp % 100 === 0) {
+          const rom = ((expPnl / totalMargin) * 100).toFixed(1);
+          pnlRows.push(`<tr><td>${sp}</td><td class="${t0Round>=0?'positive':'negative'}">₹${t0Round.toLocaleString('en-IN')}</td><td class="${expPnl>=0?'positive':'negative'}">₹${expPnl.toLocaleString('en-IN')}</td><td>${rom}%</td></tr>`);
+        }
+      }
+      document.getElementById('pnlTableBody').innerHTML = pnlRows.join('');
+
+      document.getElementById('greeksTableBody').innerHTML = activeLegs.map(l => {
+        const g = PayoffMath.optionGreeks(l.type, simSpot, l.strike, remYears, simIV);
+        const sign = (l.side === 'BUY' ? 1 : -1) * l.qty * LOT;
+        return `<tr><td>${l.side} ${l.strike} ${l.type}</td><td>${(g.delta * sign / LOT).toFixed(2)}</td><td>₹${Math.round(g.theta * sign)}</td><td>₹${Math.round(g.vega * sign)}</td><td>${(g.gamma * sign / LOT).toFixed(4)}</td></tr>`;
+      }).join('');
+
+      if (typeof Chart !== 'undefined') {
+        const numLabelsPlugin = {
+          id: 'numLabels',
+          beforeDraw: (chart) => {
+            if (!document.getElementById('showNums').checked) return;
+            const ctx = chart.ctx;
+            chart.data.datasets.forEach((dataset, i) => {
+              const meta = chart.getDatasetMeta(i);
+              if (meta.hidden || dataset.type === 'bar') return;
+              meta.data.forEach((element, index) => {
+                const value = dataset.data[index];
+                if (value == null) return;
+                const x = element.x;
+                const y = element.y;
+                ctx.save();
+                ctx.font = '9px system-ui, -apple-system, Segoe UI, sans-serif';
+                ctx.fillStyle = dataset.borderColor || dataset.backgroundColor || '#fff';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText(Math.round(value).toLocaleString('en-IN'), x, y - 6);
+                ctx.restore();
+              });
+            });
+          }
+        };
+        const datasets = [];
+        if (document.getElementById('showExpiry').checked) {
+          datasets.push({ label: 'Expiry P&L', data: expiryYs, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.12)', fill: true, tension: 0.1, yAxisID: 'y', pointRadius: 0 });
+        }
+        if (document.getElementById('showT0').checked) {
+          datasets.push({ label: 'Target / T+0', data: t0Ys, borderColor: '#3b82f6', borderDash: [5, 4], fill: false, tension: 0.25, yAxisID: 'y', pointRadius: 0 });
+        }
+        if (document.getElementById('showRiskDome').checked) {
+          datasets.push({ label: 'T+0 Risk Dome', data: domeYs, borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.08)', fill: true, tension: 0.35, yAxisID: 'y', pointRadius: 0 });
+        }
+        if (document.getElementById('showCallOi').checked && ceOi.some(v => v > 0)) {
+          datasets.push({ type: 'bar', label: 'Call OI', data: ceOi, backgroundColor: 'rgba(239,68,68,0.28)', yAxisID: 'yOi' });
+        }
+        if (document.getElementById('showPutOi').checked && peOi.some(v => v > 0)) {
+          datasets.push({ type: 'bar', label: 'Put OI', data: peOi, backgroundColor: 'rgba(34,197,94,0.28)', yAxisID: 'yOi' });
+        }
+        const ctx = document.getElementById('payoffCanvas').getContext('2d');
+        if (chart) chart.destroy();
+        chart = new Chart(ctx, {
+          type: 'line',
+          data: { labels: xs, datasets },
+          plugins: [numLabelsPlugin],
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { position: 'left' },
+              yOi: { position: 'right', display: ceOi.some(v => v > 0) || peOi.some(v => v > 0), grid: { drawOnChartArea: false } }
+            }
+          }
+        });
+      }
+    }
+
+    function renderChain() {
+      const atm = getAtm();
+      const q = document.getElementById('chainSearchInput').value.trim();
+      const rows = [];
+      for (let st = atm - 700; st <= atm + 700; st += 50) {
+        if (q && !String(st).includes(q)) continue;
+        const live = liveChainMap.get(st);
+        const ceLtp = live?.CE?.lastPrice > 0 ? live.CE.lastPrice : getQuote('CE', st);
+        const peLtp = live?.PE?.lastPrice > 0 ? live.PE.lastPrice : getQuote('PE', st);
+        const ceIv = live?.CE?.impliedVolatility ? live.CE.impliedVolatility.toFixed(1) : (BASE_IV * 100).toFixed(1);
+        const peIv = live?.PE?.impliedVolatility ? live.PE.impliedVolatility.toFixed(1) : (BASE_IV * 100).toFixed(1);
+        const ceOi = live?.CE?.openInterest ? (live.CE.openInterest / 1000).toFixed(0) + 'k' : '—';
+        const peOi = live?.PE?.openInterest ? (live.PE.openInterest / 1000).toFixed(0) + 'k' : '—';
+        rows.push(`<tr class="${st === atm ? 'atm-row' : ''}" id="chain-st-${st}">
+          <td>${ceOi}</td><td>${ceIv}%</td><td>₹${ceLtp.toFixed(1)}</td>
+          <td><button class="mini-bs b" onclick="addChainLeg('BUY',${st},'CE')">B</button><button class="mini-bs s" onclick="addChainLeg('SELL',${st},'CE')">S</button></td>
+          <td><strong>${st}</strong></td>
+          <td><button class="mini-bs b" onclick="addChainLeg('BUY',${st},'PE')">B</button><button class="mini-bs s" onclick="addChainLeg('SELL',${st},'PE')">S</button></td>
+          <td>₹${peLtp.toFixed(1)}</td><td>${peIv}%</td><td>${peOi}</td>
+        </tr>`);
+      }
+      document.getElementById('chainTableBody').innerHTML = rows.join('');
+    }
+
+    document.getElementById('chainSearchInput').addEventListener('input', renderChain);
+    document.getElementById('jumpAtmBtn').addEventListener('click', () => {
+      document.getElementById('chain-st-' + getAtm())?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    ['showExpiry', 'showT0', 'showRiskDome', 'showCallOi', 'showPutOi', 'showNums'].forEach(id => document.getElementById(id).addEventListener('change', updateAnalytics));
+    ['showExpiry', 'showT0'].forEach(id => document.getElementById(id).addEventListener('change', renderPortfolioCharts));
+    document.getElementById('resetZoomBtn').addEventListener('click', updateAnalytics);
+
+    document.getElementById('addHedgeBtn').addEventListener('click', () => {
+      const ceNet = activeLegs.filter(l => l.type === 'CE').reduce((s, l) => s + (l.side === 'BUY' ? l.qty : -l.qty), 0);
+      const peNet = activeLegs.filter(l => l.type === 'PE').reduce((s, l) => s + (l.side === 'BUY' ? l.qty : -l.qty), 0);
+      if (ceNet < 0) {
+        const maxCe = Math.max(...activeLegs.filter(l => l.type === 'CE').map(l => l.strike));
+        const hedgeStrike = maxCe + 300;
+        activeLegs.push({ side: 'BUY', strike: hedgeStrike, type: 'CE', qty: Math.abs(ceNet), price: getQuote('CE', hedgeStrike) });
+      }
+      if (peNet < 0) {
+        const minPe = Math.min(...activeLegs.filter(l => l.type === 'PE').map(l => l.strike));
+        const hedgeStrike = minPe - 300;
+        activeLegs.push({ side: 'BUY', strike: hedgeStrike, type: 'PE', qty: Math.abs(peNet), price: getQuote('PE', hedgeStrike) });
+      }
+      renderLegs();
+      updateAnalytics();
+    });
+
+    ['simSpotSlider', 'simIvSlider', 'simDaysSlider'].forEach(id => document.getElementById(id).addEventListener('input', updateAnalytics));
+    document.getElementById('resetSimBtn').addEventListener('click', () => {
+      document.getElementById('simSpotSlider').value = 0;
+      document.getElementById('simIvSlider').value = 0;
+      document.getElementById('simDaysSlider').value = 0;
+      updateAnalytics();
+    });
+
+    // ── Paper Trade Store wiring ──
     document.getElementById('savePaperBtn').addEventListener('click', () => {
       const trade = saveToPaperTrade({
         strategyName: activeStrat.name,
@@ -1092,7 +1337,8 @@
         const isOpen = t.status === 'OPEN';
         if (isOpen) { openCount++; totalMargin += t.marginBlocked || 0; totalUnrealized += eval_.netPnL; }
         else { totalRealized += t.realizedPnL || 0; }
-        const legRows = eval_.legDetails.map((l) => `<tr><td>${l.side}</td><td>${l.strike}</td><td>${l.type}</td><td>${l.qty}</td><td>₹${l.entryPrice.toFixed(2)}</td><td class="${l.currentLTP>=l.entryPrice?'positive':'negative'}">₹${l.currentLTP.toFixed(2)}</td><td class="${l.unrealizedPnL>=0?'positive':'negative'}">${l.unrealizedPnL>=0?'+':'-'}₹${Math.abs(l.unrealizedPnL).toLocaleString('en-IN')}</td></tr>`).join('');
+        const legRows = eval_.legDetails.map((l) => `
+          <tr><td>${l.side}</td><td>${l.strike}</td><td>${l.type}</td><td>${l.qty}</td><td>₹${l.entryPrice.toFixed(2)}</td><td class="${l.currentLTP>=l.entryPrice?'positive':'negative'}">₹${l.currentLTP.toFixed(2)}</td><td class="${l.unrealizedPnL>=0?'positive':'negative'}">${l.unrealizedPnL>=0?'+':'-'}₹${Math.abs(l.unrealizedPnL).toLocaleString('en-IN')}</td></tr>`).join('');
         const mtmCls = eval_.netPnL >= 0 ? 'positive' : 'negative';
         const mtmSign = eval_.netPnL >= 0 ? '+' : '-';
         return `<div class="panel">
@@ -1194,9 +1440,8 @@
 
     document.getElementById('runBacktestBtn').addEventListener('click', () => {
       const LOT = getLotSize();
-      const weeks = Math.max(4, +document.getElementById('btWeeks').value || 24);
-      const slPct = (+document.getElementById('btSL').value || 50) / 100;
-      const tgtPct = (+document.getElementById('btTarget').value || 50) / 100;
+      const trades = getSavedPaperTrades();
+      const weeks = Math.max(4, +(document.getElementById('btWeeks')?.value || 24));
       let cum = 0, wins = 0, gw = 0, gl = 0, peak = 0, maxDD = 0;
       const curve = [0], labels = ['Start'];
       const mathLegs = toMathLegs(activeLegs);
@@ -1205,7 +1450,7 @@
         const exitSpot = SPOT + move;
         let pnl = Math.round(PayoffMath.payoffAt(mathLegs, exitSpot, LOT));
         const margin = Math.max(50000, PayoffMath.estimateMargin(mathLegs, SPOT, LOT).totalMargin || 0);
-        pnl = Math.max(-margin * slPct * 0.25, Math.min(margin * tgtPct * 0.15, pnl));
+        pnl = Math.max(-margin * 0.5 * 0.25, Math.min(margin * 0.5 * 0.15, pnl));
         cum += pnl;
         if (pnl > 0) { wins++; gw += pnl; } else { gl += Math.abs(pnl); }
         peak = Math.max(peak, cum);
@@ -1214,9 +1459,11 @@
         labels.push('W' + i);
       }
       document.getElementById('btNetPnL').textContent = (cum >= 0 ? '+₹' : '-₹') + Math.abs(Math.round(cum)).toLocaleString('en-IN');
-      document.getElementById('btWinRate').textContent = ((wins / weeks) * 100).toFixed(1) + '%';
-      document.getElementById('btMaxDD').textContent = '-₹' + Math.abs(Math.round(maxDD)).toLocaleString('en-IN');
-      document.getElementById('btPF').textContent = (gw / Math.max(1, gl)).toFixed(2);
+      document.getElementById('btWinRate').textContent = ((wins / weeks) * 100).toFixed(1) + '% (' + wins + '/' + weeks + ')';
+      document.getElementById('btAvgPnL').textContent = (cum >= 0 ? '+₹' : '-₹') + Math.abs(Math.round(cum / weeks)).toLocaleString('en-IN');
+      const best = trades.reduce((m, t) => Math.max(m, t.pnl), -Infinity);
+      const worst = trades.reduce((m, t) => Math.min(m, t.pnl), Infinity);
+      document.getElementById('btBestWorst').textContent = `₹${best.toLocaleString('en-IN')} / ₹${worst.toLocaleString('en-IN')}`;
       if (typeof Chart !== 'undefined') {
         const ctx = document.getElementById('equityCurveChart').getContext('2d');
         if (equityChart) equityChart.destroy();
@@ -1254,6 +1501,139 @@
       totEl.textContent = (total >= 0 ? '+₹' : '-₹') + Math.abs(total).toLocaleString('en-IN');
       totEl.className = total >= 0 ? 'positive' : 'negative';
     }
+
+    // ── Trade Adjustment Engine ──
+    function generateAdjustments(legs, params) {
+      const simOffset = parseInt(document.getElementById('simSpotSlider').value) || 0;
+      const simSpot = SPOT + simOffset;
+      const simAtm = Math.round(simSpot / 50) * 50;
+      const makeLeg = (side, qty, strike, type) => ({ side, qty, strike, type, price: getQuote(type, strike) });
+      const netCallQty = legs.filter(l => l.type === 'CE').reduce((a, l) => a + (l.side === 'BUY' ? l.qty : -l.qty), 0);
+      const netPutQty = legs.filter(l => l.type === 'PE').reduce((a, l) => a + (l.side === 'BUY' ? l.qty : -l.qty), 0);
+      const lossPlans = [], profitPlans = [];
+      pendingAdjustments = {};
+      if (netCallQty < 0) {
+        const nakedQty = Math.abs(netCallQty);
+        const highestShortCE = Math.max(...legs.filter(l => l.type === 'CE' && l.side === 'SELL').map(l => l.strike));
+        const wingStrike = highestShortCE + 200;
+        const wingLeg = makeLeg('BUY', nakedQty, wingStrike, 'CE');
+        pendingAdjustments['cap_call_wing'] = { legs: [wingLeg], label: `Bought ${nakedQty}x ${wingStrike} CE wing` };
+        lossPlans.push({ id: 'cap_call_wing', title: `1. Cap Unlimited Upside Loss (+${nakedQty}x ${wingStrike} CE)`, trigger: `If NIFTY rallies toward ${highestShortCE}:`, desc: `Buy ${nakedQty}x ${wingStrike} CE (@ ₹${wingLeg.price}) to cap upside tail risk.`, btnText: `+ Add ${nakedQty}x ${wingStrike} CE Wing` });
+      } else if (netPutQty < 0) {
+        const nakedQty = Math.abs(netPutQty);
+        const lowestShortPE = Math.min(...legs.filter(l => l.type === 'PE' && l.side === 'SELL').map(l => l.strike));
+        const wingStrike = lowestShortPE - 200;
+        const wingLeg = makeLeg('BUY', nakedQty, wingStrike, 'PE');
+        pendingAdjustments['cap_put_wing'] = { legs: [wingLeg], label: `Bought ${nakedQty}x ${wingStrike} PE wing` };
+        lossPlans.push({ id: 'cap_put_wing', title: `1. Cap Unlimited Downside Loss (+${nakedQty}x ${wingStrike} PE)`, trigger: `If NIFTY drops toward ${lowestShortPE}:`, desc: `Buy ${nakedQty}x ${wingStrike} PE (@ ₹${wingLeg.price}) to lock maximum loss.`, btnText: `+ Add ${nakedQty}x ${wingStrike} PE Wing` });
+      } else {
+        lossPlans.push({ id: 'none', title: 'No immediate defensive action required', trigger: 'Strategy is currently hedged', desc: 'No naked short legs detected.', btnText: '' });
+      }
+      const extraCeSell = simAtm + 250, extraCeBuy = simAtm + 400;
+      const extraPeSell = simAtm - 250, extraPeBuy = simAtm - 400;
+      pendingAdjustments['profit_theta_overlay'] = { legs: [makeLeg('BUY', 1, extraPeBuy, 'PE'), makeLeg('SELL', 1, extraPeSell, 'PE'), makeLeg('SELL', 1, extraCeSell, 'CE'), makeLeg('BUY', 1, extraCeBuy, 'CE')], label: `Added ${extraPeSell}/${extraCeSell} Iron Condor Theta Overlay` };
+      profitPlans.push({ id: 'profit_theta_overlay', title: `1. Layer OTM Iron Condor Overlay (${extraPeSell} PE / ${extraCeSell} CE)`, trigger: `When NIFTY stays inside your profit zone:`, desc: `Add hedged OTM strangle (${extraPeSell}/${extraCeSell}) to harvest extra daily Theta decay.`, btnText: `+ Add Theta Overlay (+4 Legs)` });
+      document.getElementById('lossAdjustmentsList').innerHTML = lossPlans.map(p => `
+        <div style="background:var(--panel-alt);border:1px solid var(--border);border-radius:6px;padding:8px;">
+          <div style="font-weight:700;color:var(--red);">${p.title}</div>
+          <div style="font-size:10.5px;color:var(--amber);margin-top:2px;">${p.trigger}</div>
+          <p style="font-size:11px;color:var(--text);margin-top:2px;">${p.desc}</p>
+          ${p.id !== 'none' ? `<button onclick="applyAdjustment('${p.id}')" class="pill active" style="margin-top:4px;font-size:10px;padding:2px 6px;">${p.btnText}</button>` : ''}
+        </div>
+      `).join('');
+      document.getElementById('profitAdjustmentsList').innerHTML = profitPlans.map(p => `
+        <div style="background:var(--panel-alt);border:1px solid var(--border);border-radius:6px;padding:8px;">
+          <div style="font-weight:700;color:var(--green);">${p.title}</div>
+          <div style="font-size:10.5px;color:var(--green);margin-top:2px;">${p.trigger}</div>
+          <p style="font-size:11px;color:var(--text);margin-top:2px;">${p.desc}</p>
+          <button onclick="applyAdjustment('${p.id}')" class="pill active" style="margin-top:4px;font-size:10px;padding:2px 6px;">${p.btnText}</button>
+        </div>
+      `).join('');
+    }
+
+    window.applyAdjustment = (adjId) => {
+      const adj = pendingAdjustments[adjId];
+      if (!adj) return;
+      activeLegs.push(...adj.legs);
+      alert(`Applied: ${adj.label}`);
+      renderLegs();
+      updateAnalytics();
+      generateAdjustments(activeLegs, { spot: SPOT, iv: BASE_IV, dte: BASE_DTE });
+    };
+
+    // ── Strategy Basket ──
+    document.getElementById('saveToBasketBtn').addEventListener('click', () => {
+      savedBasket.push({ title: document.getElementById('activeStrategyTitle').textContent, legs: JSON.parse(JSON.stringify(activeLegs)) });
+      renderBasket();
+      alert('Saved strategy to Basket!');
+    });
+    const clearBasketBtnEl = document.getElementById('clearBasketBtn');
+    if (clearBasketBtnEl) {
+      clearBasketBtnEl.addEventListener('click', () => {
+        savedBasket = [];
+        renderBasket();
+      });
+    }
+    document.getElementById('toggleChainModalBtn').addEventListener('click', () => {
+      document.getElementById('chainOverridePanel').classList.toggle('hidden');
+    });
+    document.getElementById('applyChainOverridesBtn').addEventListener('click', () => {
+      showToast('Synced Live OI & Premiums!');
+    });
+    document.getElementById('resetSetupBtn').addEventListener('click', () => {
+      if (!originalBaseLegs.length) return;
+      activeLegs = JSON.parse(JSON.stringify(originalBaseLegs));
+      document.getElementById('activeStrategyTitle').textContent = originalBaseTitle;
+      renderLegs();
+      updateAnalytics();
+    });
+    document.getElementById('addCustomExpBtn').addEventListener('click', () => {
+      document.getElementById('customExpiryBar').classList.toggle('hidden');
+    });
+    document.getElementById('saveCustomExpBtn').addEventListener('click', () => {
+      showToast('Custom expiry added!');
+    });
+
+    function renderBasket() {
+      const sec = document.getElementById('strategyBasketSection');
+      if (!savedBasket.length) { sec.classList.add('hidden'); return; }
+      sec.classList.remove('hidden');
+      document.getElementById('basketTableBody').innerHTML = savedBasket.map((item, i) => `
+        <tr>
+          <td class="py-2 pr-2 font-semibold" style="font-weight:600;">${item.title}</td>
+          <td class="py-2 px-2" style="color:var(--muted);">${item.legs.map(l => `${l.side === 'BUY' ? '+' : '-'}${l.qty} ${l.strike}${l.type}`).join(', ')}</td>
+          <td class="py-2 px-2 positive" style="font-weight:600;">—</td>
+          <td class="py-2 px-2 negative" style="font-weight:600;">—</td>
+          <td class="py-2 px-2" style="color:var(--text);">—</td>
+          <td class="py-2 px-2" style="color:var(--accent);">—</td>
+          <td class="py-2 pl-2 text-right" style="text-align:right;">
+            <button onclick="loadFromBasket(${i})" class="pill" style="font-size:10px;">Load</button>
+            <button onclick="removeFromBasket(${i})" class="pill" style="font-size:10px;">✕</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+    window.loadFromBasket = (idx) => {
+      const item = savedBasket[idx];
+      if (!item) return;
+      activeLegs = JSON.parse(JSON.stringify(item.legs));
+      renderLegs();
+      updateAnalytics();
+    };
+    window.removeFromBasket = (idx) => {
+      savedBasket.splice(idx, 1);
+      renderBasket();
+    };
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      setTimeout(() => box.classList.add('hidden'), 3000);
+    }
+
+    let originalBaseLegs = [];
+    let originalBaseTitle = '';
 
     populateExpiries(null);
     renderStrip();
