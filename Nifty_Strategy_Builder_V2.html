@@ -216,8 +216,9 @@
 
     <!-- MARKET DASHBOARD STRIP -->
     <div class="market-strip">
-      <div class="ms-item">Lot Size: <input id="lotSizeInput" class="cell-input" type="number" min="1" step="1" value="65" style="width:54px;"></div>
-      <div class="ms-item">DTE: <strong id="msDte">7d</strong></div>
+    <div class="ms-item">Lot Size: <input id="lotSizeInput" class="cell-input" type="number" min="1" step="1" value="65" style="width:54px;"></div>
+    <div class="ms-item">Expiry: <strong id="msExpiry">—</strong></div>
+    <div class="ms-item">DTE: <strong id="msDte">7d</strong></div>
       <div class="ms-item">Payoff Date: <input id="payoffDateInput" class="ctrl-input" type="date"></div>
       <div class="ms-item">±1σ Range: <strong id="msRange">—</strong></div>
       <div class="ms-item">Max Pain: <strong id="msMaxPain">25,700</strong></div>
@@ -331,6 +332,7 @@
                 <label><input type="checkbox" id="showRiskDome" checked> T+0 Risk Dome</label>
                 <label><input type="checkbox" id="showCallOi" checked> Call OI</label>
                 <label><input type="checkbox" id="showPutOi" checked> Put OI</label>
+                <label><input type="checkbox" id="showNums"> Show Numbers</label>
               </div>
               <div style="height:290px;"><canvas id="payoffCanvas"></canvas></div>
             </div>
@@ -544,6 +546,7 @@
       if (prev && list.includes(prev)) sel.value = prev;
       BASE_DTE = calcDteFromExpiry(sel.value);
       document.getElementById('msDte').textContent = BASE_DTE + 'd';
+      document.getElementById('msExpiry').textContent = sel.value || '—';
       document.getElementById('dteLabel').textContent = 'DTE: ' + BASE_DTE + 'd';
       const pDate = new Date();
       pDate.setDate(pDate.getDate() + Number(document.getElementById('simDaysSlider').value || 0));
@@ -587,6 +590,7 @@
     document.getElementById('expirySelect').addEventListener('change', (e) => {
       BASE_DTE = calcDteFromExpiry(e.target.value);
       document.getElementById('msDte').textContent = BASE_DTE + 'd';
+      document.getElementById('msExpiry').textContent = e.target.value || '—';
       document.getElementById('dteLabel').textContent = 'DTE: ' + BASE_DTE + 'd';
       loadLiveNse(e.target.value);
     });
@@ -812,6 +816,31 @@
       }).join('');
 
       if (typeof Chart !== 'undefined') {
+        // Custom plugin to draw numeric data labels on chart points
+        const numLabelsPlugin = {
+          id: 'numLabels',
+          beforeDraw: (chart) => {
+            if (!document.getElementById('showNums').checked) return;
+            const ctx = chart.ctx;
+            chart.data.datasets.forEach((dataset, i) => {
+              const meta = chart.getDatasetMeta(i);
+              if (meta.hidden || dataset.type === 'bar') return;
+              meta.data.forEach((element, index) => {
+                const value = dataset.data[index];
+                if (value == null) return;
+                const x = element.x;
+                const y = element.y;
+                ctx.save();
+                ctx.font = '9px system-ui, -apple-system, Segoe UI, sans-serif';
+                ctx.fillStyle = dataset.borderColor || dataset.backgroundColor || '#fff';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText(Math.round(value).toLocaleString('en-IN'), x, y - 6);
+                ctx.restore();
+              });
+            });
+          }
+        };
         const datasets = [];
         if (document.getElementById('showExpiry').checked) {
           datasets.push({ label: 'Expiry P&L', data: expiryYs, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.12)', fill: true, tension: 0.1, yAxisID: 'y', pointRadius: 0 });
@@ -833,6 +862,7 @@
         chart = new Chart(ctx, {
           type: 'line',
           data: { labels: xs, datasets },
+          plugins: [numLabelsPlugin],
           options: {
             responsive: true,
             maintainAspectRatio: false,
@@ -874,7 +904,8 @@
       document.getElementById('chain-st-' + getAtm())?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
 
-    ['showExpiry', 'showT0', 'showRiskDome', 'showCallOi', 'showPutOi'].forEach(id => document.getElementById(id).addEventListener('change', updateAnalytics));
+    ['showExpiry', 'showT0', 'showRiskDome', 'showCallOi', 'showPutOi', 'showNums'].forEach(id => document.getElementById(id).addEventListener('change', updateAnalytics));
+    ['showExpiry', 'showT0'].forEach(id => document.getElementById(id).addEventListener('change', renderPortfolioCharts));
     document.getElementById('resetZoomBtn').addEventListener('click', updateAnalytics);
 
     document.getElementById('addHedgeBtn').addEventListener('click', () => {
@@ -913,7 +944,7 @@
       const LOT = getLotSize();
       const trades = JSON.parse(localStorage.getItem('nifty_paper_trades_v2') || '[]');
       let margin = 0, unrealized = 0, realized = 0, openCount = 0;
-      document.getElementById('paperTradesList').innerHTML = trades.length ? trades.map((t, idx) => {
+      const html = trades.length ? trades.map((t, idx) => {
         const isOpen = t.status === 'OPEN';
         let pnl = 0;
         t.legs.forEach(l => {
@@ -921,20 +952,59 @@
           pnl += (l.side === 'BUY' ? 1 : -1) * (cur - l.price) * l.qty * LOT;
         });
         pnl = Math.round(pnl);
-        if (isOpen) { openCount++; unrealized += pnl; margin += Math.round(PayoffMath.estimateMargin(toMathLegs(t.legs), SPOT, LOT).totalMargin || 0); }
-        else { realized += (t.closedPnL ?? pnl); }
+        const marginObj = PayoffMath.estimateMargin(toMathLegs(t.legs), SPOT, LOT);
+        const costsObj = PayoffMath.computeStrategyCosts(toMathLegs(t.legs), LOT);
+        const validation = PayoffMath.validateStrategy(toMathLegs(t.legs), SPOT, LOT);
+        const maxProfit = validation && validation.maxProfit !== undefined ? (validation.maxProfit === null ? 'Unlimited' : '₹' + Math.round(validation.maxProfit).toLocaleString('en-IN')) : '—';
+        const maxLoss = validation && validation.maxLoss !== undefined ? (validation.maxLoss === null ? 'Unlimited' : '₹' + Math.round(validation.maxLoss).toLocaleString('en-IN')) : '—';
+        const breakevens = validation && validation.breakevens && validation.breakevens.length ? validation.breakevens.map(b => Math.round(b).toLocaleString('en-IN')).join(', ') : '—';
+        const netCredit = t.legs.reduce((acc, l) => acc + (l.side === 'SELL' ? 1 : -1) * l.price * l.qty * LOT, 0);
+
+        // Compute payoff chart points
+        const atm = getAtm();
+        const xs = [], expiryYs = [], t0Ys = [];
+        for (let sp = atm - 800; sp <= atm + 800; sp += 50) {
+          xs.push(sp);
+          const expPnl = Math.round(PayoffMath.payoffAt(toMathLegs(t.legs), sp, LOT));
+          expiryYs.push(expPnl);
+          let t0 = 0;
+          for (const l of t.legs) {
+            const sign = l.side === 'BUY' ? 1 : -1;
+            const theo = PayoffMath.optionModelPrice(l.type, sp, l.strike, 0, BASE_IV);
+            t0 += sign * (theo - l.price) * l.qty * LOT;
+          }
+          t0Ys.push(Math.round(t0));
+        }
+
+        // Payoff canvas placeholder
+        const canvasId = `payoff-${idx}`;
+        const chartContent = `<canvas id="${canvasId}" style="height:120px;"></canvas>`;
+
         return `<div class="panel">
           <div class="panel-title"><span>${t.name}</span><span class="badge ${isOpen?'defined':'tail'}">${t.status}</span></div>
-          <div style="color:var(--muted);font-size:12px;margin-bottom:8px;">${t.date} | Entry Spot: ${t.spot} | Legs: ${t.legs.length}</div>
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong class="${pnl>=0?'positive':'negative'}">${pnl>=0?'+':''}₹${pnl.toLocaleString('en-IN')}</strong>
+          <div style="color:var(--muted);font-size:12px;margin-bottom:6px;">Entry Date: ${t.date} | Entry Spot: ${t.spot} | Legs: ${t.legs.length} | Net Credit: ${netCredit >= 0 ? '₹' + Math.round(netCredit).toLocaleString('en-IN') : '₹' + Math.round(-netCredit).toLocaleString('en-IN')}</div>
+          <div class="kpi-grid-4" style="margin-bottom:8px;">
+            <div class="kpi-box"><small>Net Credit</small><strong>${netCredit >= 0 ? '+₹' : '-₹'}${Math.round(Math.abs(netCredit)).toLocaleString('en-IN')}</strong></div>
+            <div class="kpi-box"><small>Max Profit</small><strong>${maxProfit}</strong></div>
+            <div class="kpi-box"><small>Max Loss</small><strong>${maxLoss}</strong></div>
+            <div class="kpi-box"><small>Breakevens</strong><strong>${breakevens}</strong></div>
+          </div>
+          <div class="panel">
+            <div class="panel-title"><span>Legs</span></div>
+            <table class="legs-table"><thead><tr><th>Side</th><th>Strike</th><th>Type</th><th>Qty</th><th>Entry</th><th>LTP</th></tr></thead><tbody>${t.legs.map((l, li) => `<tr><td>${l.side}</td><td>${l.strike}</td><td>${l.type}</td><td>${l.qty}</td><td>₹${l.price.toFixed(2)}</td><td>₹${getQuote(l.type, l.strike).toFixed(2)}</td></tr>`).join('')}</tbody></table>
+          </div>
+          <div>${chartContent}</div>
+          <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;">
+            <strong class="${pnl>=0?'positive':'negative'}">${pnl>=0?'+₹':'₹'}${Math.abs(pnl).toLocaleString('en-IN')}</strong>
             <div style="display:flex;gap:6px;">
-              <button class="pill" onclick="inspectTrade(${idx})">Inspect</button>
-              ${isOpen ? `<button class="pill active" onclick="closeTrade(${idx},${pnl})">Close</button>` : ''}
+              ${isOpen ? `<button class="pill active" onclick="closeTrade(${idx},${pnl})">Close</button>` : `<button class="pill" onclick="inspectTrade(${idx})">Re-Inspect</button>`}
+              ${!isOpen ? `<button class="pill" onclick="deleteTrade(${idx})">Delete</button>` : ''}
             </div>
           </div>
         </div>`;
       }).join('') : '<div class="panel">No saved paper trades yet. Click "Save to Paper Trade" in Strategy Builder.</div>';
+      document.getElementById('paperTradesList').innerHTML = html;
+      renderPortfolioCharts();
       document.getElementById('pfMargin').textContent = '₹' + margin.toLocaleString('en-IN');
       document.getElementById('pfUnrealized').textContent = (unrealized >= 0 ? '+₹' : '-₹') + Math.abs(unrealized).toLocaleString('en-IN');
       document.getElementById('pfRealized').textContent = (realized >= 0 ? '+₹' : '-₹') + Math.abs(realized).toLocaleString('en-IN');
@@ -955,6 +1025,59 @@
       localStorage.setItem('nifty_paper_trades_v2', JSON.stringify(trades));
       renderPortfolio();
     };
+
+    window.deleteTrade = (idx) => {
+      const trades = JSON.parse(localStorage.getItem('nifty_paper_trades_v2') || '[]');
+      trades.splice(idx, 1);
+      localStorage.setItem('nifty_paper_trades_v2', JSON.stringify(trades));
+      renderPortfolio();
+    };
+
+    // Render payoff charts for all portfolio trades after DOM update
+    function renderPortfolioCharts() {
+      if (typeof Chart === 'undefined') return;
+      const trades = JSON.parse(localStorage.getItem('nifty_paper_trades_v2') || '[]');
+      trades.forEach((t, idx) => {
+        const canvasId = `payoff-${idx}`;
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const LOT = getLotSize();
+        const atm = getAtm();
+        const xs = [], expiryYs = [], t0Ys = [];
+        for (let sp = atm - 800; sp <= atm + 800; sp += 50) {
+          xs.push(sp);
+          const expPnl = Math.round(PayoffMath.payoffAt(toMathLegs(t.legs), sp, LOT));
+          expiryYs.push(expPnl);
+          let t0 = 0;
+          for (const l of t.legs) {
+            const sign = l.side === 'BUY' ? 1 : -1;
+            const theo = PayoffMath.optionModelPrice(l.type, sp, l.strike, 0, BASE_IV);
+            t0 += sign * (theo - l.price) * l.qty * LOT;
+          }
+          t0Ys.push(Math.round(t0));
+        }
+        const datasets = [];
+        if (document.getElementById('showExpiry').checked) {
+          datasets.push({ label: 'Expiry P&L', data: expiryYs, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.12)', fill: true, tension: 0.1, yAxisID: 'y', pointRadius: 0 });
+        }
+        if (document.getElementById('showT0').checked) {
+          datasets.push({ label: 'Target / T+0', data: t0Ys, borderColor: '#3b82f6', borderDash: [5, 4], fill: false, tension: 0.25, yAxisID: 'y', pointRadius: 0 });
+        }
+        if (datasets.length === 0) return;
+        if (canvas.chartInstance) canvas.chartInstance.destroy();
+        canvas.chartInstance = new Chart(ctx, {
+          type: 'line',
+          data: { labels: xs, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { position: 'left' } }
+          }
+        });
+      });
+    }
 
     document.getElementById('runBacktestBtn').addEventListener('click', () => {
       const LOT = getLotSize();
