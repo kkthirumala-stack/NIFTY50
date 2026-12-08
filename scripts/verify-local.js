@@ -22,58 +22,61 @@ async function main() {
     try {
       const res = await fetch(`${baseUrl}/health`);
       if (res.ok) { ready = true; break; }
-    } catch (_) {}
+    } catch (_) { }
     await new Promise(r => setTimeout(r, 100));
   }
 
   if (!ready) {
     serverProcess.kill();
+    process.exitCode = 1;
     throw new Error(`Server failed to start on ${baseUrl}: ${serverStderr}`);
   }
 
   console.log(`Server started on ${baseUrl}`);
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 
-  const pagesToCheck = [
-    { url: `${baseUrl}/`, label: 'V2 (/)' },
-    { url: `${baseUrl}/classic`, label: 'Classic (/classic)' },
-    { url: `${baseUrl}/ratio`, label: 'Ratio (/ratio)' },
-    { url: `${baseUrl}/portfolio`, label: 'Portfolio (/portfolio)' },
-    { url: `${baseUrl}/backtest`, label: 'Backtest (/backtest)' },
-  ];
+  // Always tear down the browser and the spawned server, whatever happens —
+  // a timeout or throw must not leak a node.exe holding port 8789.
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 
-  let totalErrors = 0;
+    const pagesToCheck = [
+      { url: `${baseUrl}/`, label: 'V2 (/)' },
+      { url: `${baseUrl}/classic`, label: 'Classic (/classic)' },
+      { url: `${baseUrl}/ratio`, label: 'Ratio (/ratio)' },
+      { url: `${baseUrl}/portfolio`, label: 'Portfolio (/portfolio)' },
+      { url: `${baseUrl}/backtest`, label: 'Backtest (/backtest)' },
+    ];
 
-  for (const { url, label } of pagesToCheck) {
-    const errors = [];
-    page.on('pageerror', e => errors.push('pageerror: ' + e.message));
-    page.on('console', msg => {
-      if (msg.type() === 'error') errors.push('console: ' + msg.text());
-    });
+    let totalErrors = 0;
 
-    console.log(`Checking ${label}...`);
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForTimeout(2000);
+    for (const { url, label } of pagesToCheck) {
+      const errors = [];
+      page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+      page.on('console', msg => {
+        if (msg.type() === 'error') errors.push('console: ' + msg.text());
+      });
 
-    const title = await page.title();
-    console.log(`  ✓ Title: "${title}"`);
-    console.log(`  ✓ JS Errors: ${errors.length}`);
-    if (errors.length) {
-      console.log('    Errors:', errors);
-      totalErrors += errors.length;
+      console.log(`Checking ${label}...`);
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await page.waitForTimeout(2000);
+
+      const title = await page.title();
+      console.log(`  ✓ Title: "${title}"`);
+      console.log(`  ✓ JS Errors: ${errors.length}`);
+      if (errors.length) {
+        console.log('    Errors:', errors);
+        totalErrors += errors.length;
+      }
     }
-  }
 
-  await browser.close();
-  serverProcess.kill();
-
-  console.log('\n=== LOCAL VERIFICATION SUMMARY ===');
-  console.log(`Total JS Errors across pages: ${totalErrors}`);
-  if (totalErrors > 0) {
-    process.exit(1);
-  } else {
-    console.log('ALL LOCAL PAGES PASSED VERIFICATION WITH ZERO JS ERRORS!');
+    console.log('\n=== LOCAL VERIFICATION SUMMARY ===');
+    console.log(`Total JS Errors across pages: ${totalErrors}`);
+    if (totalErrors > 0) process.exitCode = 1;
+    else console.log('ALL LOCAL PAGES PASSED VERIFICATION WITH ZERO JS ERRORS!');
+  } finally {
+    await browser.close();
+    serverProcess.kill();
   }
 }
 
