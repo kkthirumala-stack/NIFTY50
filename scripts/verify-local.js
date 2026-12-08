@@ -1,11 +1,25 @@
 'use strict';
 
 const { spawn } = require('node:child_process');
+const net = require('node:net');
+const { once } = require('node:events');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
+// Pick a free ephemeral port the same way Nifty_Option_Chain_Server.test.js
+// does, so the script never collides with anything already listening.
+async function getAvailablePort() {
+  const listener = net.createServer();
+  listener.listen(0, '127.0.0.1');
+  await once(listener, 'listening');
+  const { port } = listener.address();
+  listener.close();
+  await once(listener, 'close');
+  return port;
+}
+
 async function main() {
-  const port = 8789;
+  const port = await getAvailablePort();
   const serverProcess = spawn(process.execPath, [path.join(__dirname, '..', 'Nifty_Option_Chain_Server.js')], {
     env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
     stdio: ['ignore', 'ignore', 'pipe']
@@ -19,6 +33,7 @@ async function main() {
   // Wait for server to become ready
   let ready = false;
   for (let i = 0; i < 50; i++) {
+    if (serverProcess.exitCode !== null || serverProcess.signalCode !== null) break;
     try {
       const res = await fetch(`${baseUrl}/health`);
       if (res.ok) { ready = true; break; }
@@ -36,7 +51,7 @@ async function main() {
   const browser = await chromium.launch();
 
   // Always tear down the browser and the spawned server, whatever happens —
-  // a timeout or throw must not leak a node.exe holding port 8789.
+  // a timeout or throw must not leak a node.exe holding the port.
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 
