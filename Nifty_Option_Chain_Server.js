@@ -35,7 +35,11 @@ const chainRequests = new Map();
 let geminiReviewInProgress = false;
 
 // CORS headers so the HTML can be opened as file:// and still fetch http://127.0.0.1:8765/...
-const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*' };
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+};
 
 async function fetchNseJson(url) {
   const controller = new AbortController();
@@ -210,15 +214,27 @@ function sendJson(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
+const MAX_PAYLOAD_BYTES = 1024 * 1024; // 1 MB limit
+
 function readJsonBody(request) {
   return new Promise((resolve, reject) => {
     if (request.headers['content-type'] && request.headers['content-type'].includes('application/json')) {
       let data = '';
-      request.on('data', chunk => { data += chunk; });
+      let bytes = 0;
+      request.on('data', chunk => {
+        bytes += chunk.length;
+        if (bytes > MAX_PAYLOAD_BYTES) {
+          request.destroy();
+          reject(new Error('Payload too large: request body exceeds 1 MB'));
+          return;
+        }
+        data += chunk;
+      });
       request.on('end', () => {
         try { resolve(JSON.parse(data)); }
         catch (e) { reject(new Error('Invalid JSON body')); }
       });
+      request.on('error', (err) => reject(err));
     } else {
       reject(new Error('Missing Content-Type: application/json'));
     }
@@ -326,6 +342,13 @@ async function handleGeminiLayoutReview(request, response) {
 const server = http.createServer(async (request, response) => {
   console.log(`Request: ${request.method} ${request.url}`);
   const url = new URL(request.url, `http://${HOST}:${PORT}`);
+
+  if (request.method === 'OPTIONS') {
+    response.writeHead(204, CORS_HEADERS);
+    response.end();
+    return;
+  }
+
   if (url.pathname === '/api/gemini/layout-review') {
     if (request.method !== 'POST') {
       sendJson(response, 405, { error: 'Only POST requests are supported for Gemini layout review.' });
@@ -348,13 +371,159 @@ const server = http.createServer(async (request, response) => {
     }
     return;
   }
+  if (url.pathname === '/api/greeks') {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Only POST requests are supported.' });
+      return;
+    }
+    try {
+      const body = await readJsonBody(request);
+      const { type, spot, strike, years, vol, rate } = body || {};
+      if (typeof type !== 'string' || typeof spot !== 'number' || typeof strike !== 'number' || typeof years !== 'number') {
+        sendJson(response, 400, { error: 'Missing/invalid fields: type, spot, strike, years' });
+        return;
+      }
+      const g = pricing.optionGreeks(type, spot, strike, years, vol, rate);
+      sendJson(response, 200, { delta: g.delta, gamma: g.gamma, theta: g.theta, vega: g.vega, rho: g.rho });
+    } catch (error) {
+      sendJson(response, 500, { error: error.message });
+    }
+    return;
+  }
+  if (url.pathname === '/api/portfolio-greeks') {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Only POST requests are supported.' });
+      return;
+    }
+    try {
+      const body = await readJsonBody(request);
+      const { legs, spot, years, vol, rate, lotSize } = body || {};
+      if (!Array.isArray(legs) || typeof spot !== 'number' || typeof years !== 'number') {
+        sendJson(response, 400, { error: 'Missing/invalid fields: legs, spot, years' });
+        return;
+      }
+      const g = pricing.portfolioGreeks(legs, spot, years, vol, rate, lotSize);
+      sendJson(response, 200, { delta: g.delta, gamma: g.gamma, theta: g.theta, vega: g.vega, rho: g.rho });
+    } catch (error) {
+      sendJson(response, 500, { error: error.message });
+    }
+    return;
+  }
+  if (url.pathname === '/api/payoff-stats') {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Only POST requests are supported.' });
+      return;
+    }
+    try {
+      const body = await readJsonBody(request);
+      const { legs, lotSize, spot, years, vol } = body || {};
+      if (!Array.isArray(legs) || typeof spot !== 'number' || typeof years !== 'number') {
+        sendJson(response, 400, { error: 'Missing/invalid fields: legs, spot, years' });
+        return;
+      }
+      const stats = pricing.computePayoffStats({ legs, lotSize, spot, years, vol });
+      sendJson(response, 200, {
+        maxProfit: stats.maxProfit, maxLoss: stats.maxLoss,
+        breakevens: stats.breakevens, pop: stats.pop, slope: stats.slope
+      });
+    } catch (error) {
+      sendJson(response, 500, { error: error.message });
+    }
+    return;
+  }
+  if (url.pathname === '/api/pop') {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Only POST requests are supported.' });
+      return;
+    }
+    try {
+      const body = await readJsonBody(request);
+      const { breakevens, spot, years, vol, legs, lotSize, profitInside } = body || {};
+      if (!Array.isArray(breakevens) || typeof spot !== 'number' || typeof years !== 'number' || typeof vol !== 'number') {
+        sendJson(response, 400, { error: 'Missing/invalid fields: breakevens, spot, years, vol' });
+        return;
+      }
+      const payoffFn = Array.isArray(legs) && legs.length > 0
+        ? (s) => pricing.payoffAt(legs, s, lotSize || 65)
+        : (s) => {
+            if (!breakevens.length) return 0;
+            const minBe = Math.min(...breakevens);
+            const maxBe = Math.max(...breakevens);
+            const inside = (s >= minBe && s <= maxBe);
+            const winInside = profitInside !== false;
+            return (inside === winInside) ? 1 : -1;
+          };
+      const pop = pricing.estimatePop(breakevens, spot, years, vol, payoffFn);
+      sendJson(response, 200, { pop });
+    } catch (error) {
+      sendJson(response, 500, { error: error.message });
+    }
+    return;
+  }
+  if (url.pathname === '/api/expected-move') {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Only POST requests are supported.' });
+      return;
+    }
+    try {
+      const body = await readJsonBody(request);
+      const { spot, vol, years } = body || {};
+      if (typeof spot !== 'number' || typeof vol !== 'number' || typeof years !== 'number') {
+        sendJson(response, 400, { error: 'Missing/invalid fields: spot, vol, years' });
+        return;
+      }
+      const m = pricing.expectedMove(spot, vol, years);
+      sendJson(response, 200, { move: m.move, upper: m.upper, lower: m.lower, pct: m.pct });
+    } catch (error) {
+      sendJson(response, 500, { error: error.message });
+    }
+    return;
+  }
+  if (url.pathname === '/api/probability-of-touch') {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Only POST requests are supported.' });
+      return;
+    }
+    try {
+      const body = await readJsonBody(request);
+      const { spot, strike, years, vol, rate } = body || {};
+      if (typeof spot !== 'number' || typeof strike !== 'number' || typeof years !== 'number' || typeof vol !== 'number') {
+        sendJson(response, 400, { error: 'Missing/invalid fields: spot, strike, years, vol' });
+        return;
+      }
+      const p = pricing.probabilityOfTouch(spot, strike, years, vol, rate);
+      sendJson(response, 200, { touchProb: p });
+    } catch (error) {
+      sendJson(response, 500, { error: error.message });
+    }
+    return;
+  }
+  if (url.pathname === '/api/strategy/validate') {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Only POST requests are supported.' });
+      return;
+    }
+    try {
+      const body = await readJsonBody(request);
+      const { legs, spot, lotSize } = body || {};
+      if (!Array.isArray(legs) || typeof spot !== 'number') {
+        sendJson(response, 400, { error: 'Missing/invalid fields: legs, spot' });
+        return;
+      }
+      const resVal = pricing.validateStrategy(legs, spot, lotSize);
+      sendJson(response, 200, resVal);
+    } catch (error) {
+      sendJson(response, 500, { error: error.message });
+    }
+    return;
+  }
   if (request.method !== 'GET') {
     sendJson(response, 405, { error: 'Only GET requests are supported.' });
     return;
   }
 
-  if (url.pathname === '/health') {
-    sendJson(response, 200, { status: 'ok' });
+  if (url.pathname === '/health' || url.pathname === '/api/health') {
+    sendJson(response, 200, { status: 'ok', ok: true });
     return;
   }
 

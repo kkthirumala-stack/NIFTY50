@@ -651,9 +651,13 @@
       let grossMTM = 0;
       const legDetails = trade.legs.map((leg) => {
         const key = `${leg.strike}_${leg.type}`;
-        const currentLTP = livePricesMap[key] !== undefined
-          ? Number(livePricesMap[key])
-          : PayoffMath.optionModelPrice(leg.type, currentSpot, leg.strike, T, leg.iv / 100, 0.07).toFixed(2);
+        let currentLTP;
+        if (livePricesMap[key] !== undefined) {
+          currentLTP = Number(livePricesMap[key]);
+        } else {
+          const modelP = PayoffMath.optionModelPrice(leg.type, currentSpot, leg.strike, T, leg.iv / 100, 0.07);
+          currentLTP = modelP != null ? Number(modelP.toFixed(2)) : Math.max(0, leg.type === 'CE' ? currentSpot - leg.strike : leg.strike - currentSpot);
+        }
         const sideSign = leg.side === 'BUY' ? 1 : -1;
         const legGrossPnL = (Number(currentLTP) - leg.entryPrice) * sideSign * leg.qty * trade.lotSize;
         grossMTM += legGrossPnL;
@@ -738,7 +742,8 @@ return trades;
       const row = liveChainMap.get(strike);
       const liveOpt = row && row[type];
       if (liveOpt && liveOpt.lastPrice > 0) return liveOpt.lastPrice;
-      return Number(PayoffMath.optionModelPrice(type, SPOT, strike, Math.max(0.01, dte) / 365, iv).toFixed(2));
+      const modelP = PayoffMath.optionModelPrice(type, SPOT, strike, Math.max(0.01, dte) / 365, iv);
+      return modelP != null ? Number(modelP.toFixed(2)) : Math.max(0, type === 'CE' ? SPOT - strike : strike - SPOT);
     }
 
     function priceLegs(legs) {
@@ -1503,7 +1508,9 @@ function renderPortfolioCharts() {
           for (const l of t.legs) {
             const sign = l.side === 'BUY' ? 1 : -1;
             const theo = PayoffMath.optionModelPrice(l.type, sp, l.strike, 0, BASE_IV);
-            t0 += sign * (theo - l.entryPrice) * l.qty * LOT;
+            const theoPrice = theo != null ? theo : Math.max(0, l.type === 'CE' ? sp - l.strike : l.strike - sp);
+            const ep = Number(l.entryPrice != null ? l.entryPrice : l.price) || 0;
+            t0 += sign * (theoPrice - ep) * l.qty * LOT;
           }
           t0Ys.push(Math.round(t0));
         }
@@ -1579,7 +1586,8 @@ canvas.chartInstance = new Chart(ctx, {
       document.getElementById('replayStepLabel').textContent = `Step ${replayStep} (${(replayStep / 25).toFixed(2)}d elapsed)`;
       let total = 0;
       document.getElementById('replayBody').innerHTML = activeLegs.map(l => {
-        const ltp = Number(PayoffMath.optionModelPrice(l.type, simSpot, l.strike, remDte / 365, simIV).toFixed(2));
+        const modelP = PayoffMath.optionModelPrice(l.type, simSpot, l.strike, remDte / 365, simIV);
+        const ltp = modelP != null ? Number(modelP.toFixed(2)) : Math.max(0, l.type === 'CE' ? simSpot - l.strike : l.strike - simSpot);
         const pnl = Math.round((l.side === 'BUY' ? 1 : -1) * (ltp - l.price) * l.qty * LOT);
         total += pnl;
         return `<tr><td>${l.side}</td><td>${l.strike}</td><td>${l.type}</td><td>${l.qty}</td><td>₹${l.price.toFixed(2)}</td><td>₹${ltp.toFixed(2)}</td><td class="${pnl>=0?'positive':'negative'}">${pnl>=0?'+':''}₹${pnl.toLocaleString('en-IN')}</td></tr>`;

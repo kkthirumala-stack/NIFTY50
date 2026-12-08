@@ -82,7 +82,7 @@ app.post('/api/portfolio-greeks', (req, res) => {
   if (!Array.isArray(legs) || typeof spot !== 'number' || typeof years !== 'number') {
     return res.status(400).json({ error: 'Missing/invalid fields: legs, spot, years' });
   }
-  const key = `greeksp:greeksp:${JSON.stringify({ legs, spot, years, vol, rate, lotSize })}`;
+  const key = `greeksp:${JSON.stringify({ legs, spot, years, vol, rate, lotSize })}`;
   const compute = async () => {
     const g = pricing.portfolioGreeks(legs, spot, years, vol, rate, lotSize);
     return { delta: g.delta, gamma: g.gamma, theta: g.theta, vega: g.vega, rho: g.rho };
@@ -108,13 +108,23 @@ app.post('/api/payoff-stats', (req, res) => {
 });
 
 app.post('/api/pop', (req, res) => {
-  const { breakevens, spot, years, vol } = req.body || {};
-  if (typeof spot !== 'number' || typeof years !== 'number' || typeof vol !== 'number') {
-    return res.status(400).json({ error: 'Missing/invalid fields: spot, years, vol' });
+  const { breakevens, spot, years, vol, legs, lotSize, profitInside } = req.body || {};
+  if (!Array.isArray(breakevens) || typeof spot !== 'number' || typeof years !== 'number' || typeof vol !== 'number') {
+    return res.status(400).json({ error: 'Missing/invalid fields: breakevens, spot, years, vol' });
   }
-  const key = `pop:${JSON.stringify({ breakevens, spot, years, vol })}`;
+  const key = `pop:${JSON.stringify({ breakevens, spot, years, vol, legs, lotSize, profitInside })}`;
   const compute = async () => {
-    const pop = pricing.estimatePop(breakevens, spot, years, vol);
+    const payoffFn = Array.isArray(legs) && legs.length > 0
+      ? (s) => pricing.payoffAt(legs, s, lotSize || 65)
+      : (s) => {
+          if (!breakevens.length) return 0;
+          const minBe = Math.min(...breakevens);
+          const maxBe = Math.max(...breakevens);
+          const inside = (s >= minBe && s <= maxBe);
+          const winInside = profitInside !== false;
+          return (inside === winInside) ? 1 : -1;
+        };
+    const pop = pricing.estimatePop(breakevens, spot, years, vol, payoffFn);
     return { pop };
   };
   return cachedJson(key, cache.GREEKS_TTL_SECONDS, compute, res);

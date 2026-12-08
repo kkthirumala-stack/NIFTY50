@@ -327,3 +327,60 @@ test('serves only browser runtime assets and does not offer a URL proxy', async 
     assert.equal((await fetch(baseUrl + route)).status, 404);
   }
 });
+
+test('serves analytical endpoints and handles OPTIONS preflight', async (t) => {
+  const port = await getAvailablePort();
+  const { child, baseUrl } = await startServer({ port });
+  t.after(() => child.kill());
+
+  // Test OPTIONS preflight
+  const optRes = await fetch(`${baseUrl}/api/greeks`, { method: 'OPTIONS' });
+  assert.equal(optRes.status, 204);
+  assert.equal(optRes.headers.get('access-control-allow-origin'), '*');
+
+  // Test /api/greeks
+  const greeksRes = await fetch(`${baseUrl}/api/greeks`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'CE', spot: 24000, strike: 24000, years: 0.1, vol: 0.15 })
+  });
+  assert.equal(greeksRes.status, 200);
+  const greeks = await greeksRes.json();
+  assert.ok(greeks.delta > 0.4 && greeks.delta < 0.6);
+
+  // Test /api/expected-move
+  const emRes = await fetch(`${baseUrl}/api/expected-move`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ spot: 24000, vol: 0.15, years: 30 / 365 })
+  });
+  assert.equal(emRes.status, 200);
+  const em = await emRes.json();
+  assert.ok(em.move > 0);
+
+  // Test /api/pop
+  const popRes = await fetch(`${baseUrl}/api/pop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ breakevens: [23500, 24500], spot: 24000, years: 30 / 365, vol: 0.15, profitInside: true })
+  });
+  assert.equal(popRes.status, 200);
+  const popData = await popRes.json();
+  assert.ok(popData.pop > 10 && popData.pop < 99);
+});
+
+test('rejects payload exceeding MAX_PAYLOAD_BYTES in readJsonBody', async (t) => {
+  const port = await getAvailablePort();
+  const { child, baseUrl } = await startServer({ port });
+  t.after(() => child.kill());
+
+  const oversized = 'x'.repeat(1024 * 1024 + 50);
+  const res = await fetch(`${baseUrl}/api/greeks`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ large: oversized })
+  }).catch((err) => ({ error: err.message }));
+
+  // Request should fail or return 500 error because socket was destroyed or error caught
+  assert.ok(res.error || res.status === 500);
+});
