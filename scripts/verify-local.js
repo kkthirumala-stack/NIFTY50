@@ -18,6 +18,8 @@ async function getAvailablePort() {
   return port;
 }
 
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
 async function main() {
   const port = await getAvailablePort();
   const serverProcess = spawn(process.execPath, [path.join(__dirname, '..', 'Nifty_Option_Chain_Server.js')], {
@@ -38,7 +40,7 @@ async function main() {
       const res = await fetch(`${baseUrl}/health`);
       if (res.ok) { ready = true; break; }
     } catch (_) { }
-    await new Promise(r => setTimeout(r, 100));
+    await sleep(100);
   }
 
   if (!ready) {
@@ -52,6 +54,7 @@ async function main() {
 
   // Always tear down the browser and the spawned server, whatever happens —
   // a timeout or throw must not leak a node.exe holding the port.
+  const results = [];
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 
@@ -63,34 +66,59 @@ async function main() {
       { url: `${baseUrl}/backtest`, label: 'Backtest (/backtest)' },
     ];
 
-    let totalErrors = 0;
-
     for (const { url, label } of pagesToCheck) {
+      // Collect JS errors for THIS page only. A single page-level listener
+      // registered once and never removed would accumulate across pages and
+      // double-count later failures; scoping it per page keeps counts exact.
       const errors = [];
-      page.on('pageerror', e => errors.push('pageerror: ' + e.message));
-      page.on('console', msg => {
-        if (msg.type() === 'error') errors.push('console: ' + msg.text());
-      });
+      const onPageError = (e) => errors.push('pageerror: ' + e.message);
+      const onConsole = (msg) => { if (msg.type() === 'error') errors.push('console: ' + msg.text()); };
+      const onPageErrorBound = page.on.bind(page);
+      onPageErrorBound('pageerror', onPageError);
+      page.on('console', onConsole);
 
+      const started = Date.now();
       console.log(`Checking ${label}...`);
-      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
-      await page.waitForTimeout(2000);
-
-      const title = await page.title();
-      console.log(`  ✓ Title: "${title}"`);
-      console.log(`  ✓ JS Errors: ${errors.length}`);
-      if (errors.length) {
-        console.log('    Errors:', errors);
-        totalErrors += errors.length;
+      let failed = false;
+      try {
+        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await page.waitForTimeout(2000);
+      } catch (err) {
+        failed = true;
+        errors.push(`navigation: ${err.message.split('\n')[0]}`);
+      } finally {
+        // Remove this page's listeners so the next page starts clean.
+        page.off('pageerror', onPageError);
+        page.off('console', onConsole);
       }
+
+      const elapsed = ((Date.now() - started) / 1000).toFixed(1);
+      let title = '';
+      try { title = await page.title(); } catch (_) { /* page may be dead after a failed goto */ }
+
+      console.log(`  ${failed ? '✗' : '✓'} Title: "${title}"`);
+      console.log(`  ${failed ? '✗' : '✓'} JS Errors: ${errors.length} (${elapsed}s)`);
+      if (errors.length) {
+        for (const e of errors.slice(0, 10)) console.log(`    ${e}`);
+        if (errors.length > 10) console.log(`    …and ${errors.length - 10} more`);
+      }
+      results.push({ label, errors, failed, elapsed });
     }
 
     console.log('\n=== LOCAL VERIFICATION SUMMARY ===');
-    console.log(`Total JS Errors across pages: ${totalErrors}`);
-    if (totalErrors > 0) process.exitCode = 1;
-    else console.log('ALL LOCAL PAGES PASSED VERIFICATION WITH ZERO JS ERRORS!');
+    for (const r of results) {
+      console.log(`  ${r.failed || r.errors.length ? '✗' : '✓'} ${r.label} — ${r.errors.length} JS error(s), ${r.elapsed}s`);
+    }
+    const totalErrors = results.reduce((n, r) => n + r.errors.length, 0);
+    const failedPages = results.filter(r => r.failed).length;
+    console.log(`Pages: ${results.length} | Failed loads: ${failedPages} | Total JS Errors: ${totalErrors}`);
+    if (totalErrors > 0 || failedPages > 0) {
+      process.exitCode = 1;
+    } else {
+      console.log('ALL LOCAL PAGES PASSED VERIFICATION WITH ZERO JS ERRORS!');
+    }
   } finally {
-    await browser.close();
+    await browser.close().catch(() => { });
     serverProcess.kill();
   }
 }
