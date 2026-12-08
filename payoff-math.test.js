@@ -14,7 +14,8 @@ const {
   computePayoffStats,
   estimateMargin,
   impliedVolatility,
-  validateStrategy
+  validateStrategy,
+  getOneSigmaRange
 } = require('./payoff-math.js');
 
 const LOT = 75;
@@ -345,4 +346,40 @@ test('Futures margin is 12% of notional, entry price is not a premium', () => {
   const mixed = [fut, { action: 'SELL', type: 'CE', strike: 26000, entryPrice: 100, qty: 1 }];
   const m2 = estimateMargin(mixed, 25600, 65);
   assert.equal(m2.totalMargin, 442780);
+});
+
+test('getOneSigmaRange computes ±1σ from spot, IV percent, and DTE', () => {
+  const r = getOneSigmaRange(25000, 15.0, 45);
+  assert.ok(Number.isFinite(r.sigma) && r.sigma > 0);
+  assert.equal(r.lower, 25000 - r.sigma);
+  assert.equal(r.upper, 25000 + r.sigma);
+});
+
+test('getOneSigmaRange accepts IV as decimal (0.15) same as percent (15)', () => {
+  const a = getOneSigmaRange(25000, 15.0, 45);
+  const b = getOneSigmaRange(25000, 0.15, 45);
+  assert.equal(a.sigma, b.sigma);
+  assert.equal(a.lower, b.lower);
+  assert.equal(a.upper, b.upper);
+});
+
+test('getOneSigmaRange handles comma-formatted spot string', () => {
+  const a = getOneSigmaRange(24850.40, 15.1, 30);
+  const b = getOneSigmaRange('24,850.40', 15.1, 30);
+  assert.equal(a.sigma, b.sigma);
+  assert.equal(a.lower, b.lower);
+  assert.equal(a.upper, b.upper);
+});
+
+test('getOneSigmaRange returns null for missing or non-finite inputs', () => {
+  assert.equal(getOneSigmaRange(undefined, 15.0, 45), null);
+  assert.equal(getOneSigmaRange(25000, undefined, 45), null);
+  assert.equal(getOneSigmaRange(25000, 15.0, undefined), null);
+  assert.equal(getOneSigmaRange(NaN, 15.0, 45), null);
+  assert.equal(getOneSigmaRange(25000, NaN, 45), null);
+  assert.equal(getOneSigmaRange(25000, 15.0, NaN), null);
+  assert.equal(getOneSigmaRange(0, 15.0, 45), null);      // spot must be > 0
+  assert.equal(getOneSigmaRange(25000, 0, 45), null);     // IV must be > 0
+  assert.equal(getOneSigmaRange(25000, 15.0, 0), null);   // DTE must be > 0
+  assert.equal(getOneSigmaRange(-100, 15.0, 45), null);    // spot must be > 0
 });

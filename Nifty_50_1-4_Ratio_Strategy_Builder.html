@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="./libs/chart.umd.min.js"></script>
   <script>if (typeof Chart === 'undefined') { document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"><\/script>'); }</script>
+  <script src="./payoff-math.js"></script>
   <style>
     body {
       background-color: #0b0f19;
@@ -820,7 +821,8 @@
 
       const { spot, iv, dte, primaryExpCode } = params;
       const atm = Math.round(spot / 50) * 50;
-      const oneSD = spot * iv * Math.sqrt(dte / 365);
+      const range = PayoffMath.getOneSigmaRange(spot, iv, dte);
+      const oneSD = range ? range.sigma : 0;
       document.getElementById('oneSdBadge').textContent = `1-SD Expected Move (${dte}D): ±${Math.round(oneSD)} pts`;
 
       const mode = document.getElementById('ratioModeSelect').value;

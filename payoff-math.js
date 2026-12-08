@@ -356,6 +356,22 @@
     };
   }
 
+  // Robust one-sigma expected move range: spot * IV * sqrt(DTE/365), in points.
+  // Accepts IV as a percentage (e.g. 15.1) or a decimal (e.g. 0.151), and spot as
+  // a raw number or a comma-formatted string (e.g. "24,850.40"). Returns null when
+  // any input is missing or non-finite, so callers never render "NaN – NaN".
+  function getOneSigmaRange(spot, iv, dte) {
+    const S = Number(String(spot).replace(/,/g, ''));
+    const IV = Number(iv);
+    const DTE = Number(dte);
+    if (![S, IV, DTE].every(Number.isFinite) || S <= 0 || IV <= 0 || DTE <= 0) {
+      return null;
+    }
+    const vol = IV > 1 ? IV / 100 : IV;
+    const sigma = S * vol * Math.sqrt(DTE / 365);
+    return { lower: S - sigma, upper: S + sigma, sigma };
+  }
+
   // Probability of touch (not just profit): chance spot breaches a strike before expiry.
   // Approximation: 2 * (1 - N(d)) where d = |ln(spot/strike)| / (vol * sqrt(T)) for OTM strikes.
   // For ITM strikes, uses the complementary formulation.
@@ -623,6 +639,7 @@
     estimatePop,
     computePayoffStats,
     expectedMove,
+    getOneSigmaRange,
     probabilityOfTouch,
     computeStrategyCosts,
     estimateMargin,

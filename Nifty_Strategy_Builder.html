@@ -6367,7 +6367,8 @@
           const spot = getSpot() || getAtm();
           const dte = Math.round(expiryDte(state.expiry));
           if (!spot || !Number.isFinite(dte) || dte <= 0) { toast('No usable spot or expiry for the Canvas entry.'); return; }
-          const em = spot * atmIvDecimal() * Math.sqrt(Math.max(dte, 1) / 365);
+          const sigmaRange = PayoffMath.getOneSigmaRange(spot, atmIvDecimal() * 100, dte);
+          const em = sigmaRange ? sigmaRange.sigma : 0;
           const isBull = reg.regime === 'BULL';
           const longStrike = snapToChainStrike(isBull ? spot + 0.25 * em : spot - 0.25 * em, strikes);
           const shortStrike = snapToChainStrike(isBull ? spot + 0.85 * em : spot - 0.85 * em, strikes);
@@ -7050,7 +7051,8 @@
         // Expected-move bands (±1σ / ±2σ around the spot, from the ATM IV
         // and the effective expiry). Shaded behind the payoff curves so the
         // profit zone can be read against the likely range at a glance.
-        const em = PayoffMath.expectedMove(center, atmIvDecimal(), Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry())));
+        const sigmaRange = PayoffMath.getOneSigmaRange(center, atmIvDecimal() * 100, Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry())) * 365);
+        const em = sigmaRange ? { move: sigmaRange.sigma } : { move: 0 };
         if (em.move > 0) {
           const band = (lo, hi, fill) => {
             const bx0 = Math.max(pad.left, x(lo)), bx1 = Math.min(width - pad.right, x(hi));
@@ -9552,8 +9554,8 @@
         const dte = timeToExpiryYears() * 365.25;
         const cleanSpot = Number(String(spot).replace(/,/g, ""));
         if (Number.isFinite(cleanSpot) && Number.isFinite(atmIv) && atmIv > 0 && Number.isFinite(dte) && dte > 0) {
-          const move = cleanSpot * (atmIv / 100) * Math.sqrt(dte / 365);
-          set('dashRange', `${format(Math.round(cleanSpot - move))} – ${format(Math.round(cleanSpot + move))}`);
+          const range = PayoffMath.getOneSigmaRange(cleanSpot, atmIv, dte);
+          set('dashRange', range ? `${format(Math.round(range.lower))} – ${format(Math.round(range.upper))}` : '--');
         } else {
           set('dashRange', '--');
         }
@@ -15968,7 +15970,8 @@ function finishBacktest() {
 
         // Expected-move bands (±1σ / ±2σ around the spot, from the ATM IV
         // and the effective expiry) — same bands as the main payoff chart.
-        const em = PayoffMath.expectedMove(center, atmIvDecimal(), Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry())));
+        const sigmaRange = PayoffMath.getOneSigmaRange(center, atmIvDecimal() * 100, Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry())) * 365);
+        const em = sigmaRange ? { move: sigmaRange.sigma } : { move: 0 };
         if (em.move > 0) {
           const band = (lo, hi, fill) => {
             const bx0 = Math.max(pad.left, x(lo)), bx1 = Math.min(width - pad.right, x(hi));
