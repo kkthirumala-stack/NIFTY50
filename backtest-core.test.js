@@ -776,7 +776,9 @@ test('D1 and D4 totals from the real CSV match the Monday re-derivation', () => 
     d1Engine.push(run(expiry, { stopLossPct: 300 }).rows.at(-1).cumNetPnl);
   }
   assert.ok(Math.max(...d1Engine.map((n, i) => Math.abs(n - d1Scan[i]))) <= 1, 'D1 per-trade nets match the scan to the rupee');
-  assert.deepEqual(statsOf(d1Engine), { total: 1383739, wins: 70, worst: -128983, dd: 482986 }, 'D1 Monday stats');
+  // Golden totals reflect date-era STT (0.10% options to Mar-2026, 0.15% from Apr-2026)
+  // and the IPFT-inclusive exchange rate (0.03553%); wins/fired counts are unchanged.
+  assert.deepEqual(statsOf(d1Engine), { total: 1385765, wins: 70, worst: -128877, dd: 482611 }, 'D1 Monday stats');
   // D4: scenario({ stopLossPct: 300, conditionalLegs }) versus the
   // independently validated Monday aggregate.
   const d4Engine = [];
@@ -786,7 +788,7 @@ test('D1 and D4 totals from the real CSV match the Monday re-derivation', () => 
     d4Engine.push(r.rows.at(-1).cumNetPnl);
     if (r.terms.some((l) => l.addedOn)) fired++;
   }
-  assert.deepEqual(statsOf(d4Engine), { total: 1336953, wins: 61, worst: -112917, dd: 461775 }, 'D4 Monday stats');
+  assert.deepEqual(statsOf(d4Engine), { total: 1340010, wins: 61, worst: -112834, dd: 461233 }, 'D4 Monday stats');
   assert.equal(fired, 54, 'put spread fired on 54 trades');
 });
 
@@ -837,34 +839,34 @@ test('Monday convention: A9 LDA and A11 Boost totals + Monday trigger days', () 
   };
   const statsRounded = (nets) => statsOf(nets.map((n) => Math.round(n)));
 
-  // A9: LDA fired 61, total +₹9,92,646 / 65 wins / worst −₹3,56,201.
+  // A9: LDA fired 61, total +₹9,95,757 / 65 wins / worst −₹3,56,206.
   const a9Runs = expiries.map((e) => run(e, { conditionalLegs: LDA_SPEC }));
   const a9Nets = a9Runs.map(finalNet);
   const a9Fired = a9Runs.filter((r) => r.terms.some((l) => l.addedOn)).length;
   assert.equal(a9Fired, 61, 'LDA fired on 61 trades');
-  assert.deepEqual(statsRounded(a9Nets), { total: 992646, wins: 65, worst: -356201, dd: 870305 }, 'A9 Monday stats (harness convention — the row figures)');
+  assert.deepEqual(statsRounded(a9Nets), { total: 995757, wins: 65, worst: -356206, dd: 870327 }, 'A9 Monday stats (harness convention — the row figures)');
   // Monday LDA: expiry 2025-05-06 fires on 2025-03-24, the Monday
   // itself (entry Saturday 2025-03-22, first observation Monday).
   assert.deepEqual(firedOn(a9Runs[expiries.indexOf('2025-05-06')]), ['2025-03-24'], 'LDA fires on the Monday for expiry 2025-05-06');
   assert.deepEqual(firedOn(a9Runs[expiries.indexOf('2026-07-07')]), ['2026-05-25'], 'LDA fires on the Monday for expiry 2026-07-07');
 
-  // A11 mean IV: total +₹11,03,788 / 77 wins / Boost fired 36.
+  // A11 mean IV: total +₹11,06,070 / 77 wins / Boost fired 36.
   const a11mRuns = expiries.map((e) => run(e, { conditionalLegs: BOOST_SPEC }));
   const a11mNets = a11mRuns.map(finalNet);
   const a11mFired = a11mRuns.filter((r) => r.terms.some((l) => l.addedOn)).length;
   assert.equal(a11mFired, 36, 'Boost (mean IV) fired on 36 trades');
-  assert.deepEqual(statsRounded(a11mNets), { total: 1103788, wins: 77, worst: -374253, dd: 897533 }, 'A11 mean-IV Monday stats (harness convention — the cross-check figures)');
-  // A11 split IV (governing): total +₹11,56,289 / 75 wins / fired 36.
+  assert.deepEqual(statsRounded(a11mNets), { total: 1106070, wins: 77, worst: -374258, dd: 897546 }, 'A11 mean-IV Monday stats (harness convention — the cross-check figures)');
+  // A11 split IV (governing): total +₹11,58,564 / 75 wins / fired 36.
   const a11sRuns = expiries.map((e) => run(e, { conditionalLegs: BOOST_SPEC, splitIv: true }));
   const a11sNets = a11sRuns.map(finalNet);
   const a11sFired = a11sRuns.filter((r) => r.terms.some((l) => l.addedOn)).length;
   assert.equal(a11sFired, 36, 'Boost (split IV) fired on 36 trades');
-  assert.deepEqual(statsRounded(a11sNets), { total: 1156289, wins: 75, worst: -369410, dd: 878366 }, 'A11 split-IV Monday stats (harness convention — the governing row figures)');
+  assert.deepEqual(statsRounded(a11sNets), { total: 1158564, wins: 75, worst: -369415, dd: 878379 }, 'A11 split-IV Monday stats (harness convention — the governing row figures)');
   // Monday Boost: expiry 2025-03-11 fires on 2025-01-27, the Monday
   // itself; the top incremental trade 2026-05-05 fires 2026-03-23.
   assert.deepEqual(firedOn(a11sRuns[expiries.indexOf('2025-03-11')]), ['2025-01-27'], 'Boost fires on the Monday for expiry 2025-03-11');
   assert.deepEqual(firedOn(a11sRuns[expiries.indexOf('2026-05-05')]), ['2026-03-23'], 'Boost fires on the Monday for expiry 2026-05-05');
-  // Boost delta vs the split-IV hold is +₹1,03,865 (governing).
+  // Boost delta vs the split-IV hold is +₹1,04,107 (governing).
   const holdSplit = expiries.map((e) => finalNet(run(e, { splitIv: true })));
-  assert.equal(Math.round(a11sNets.reduce((a, b) => a + b, 0)) - Math.round(holdSplit.reduce((a, b) => a + b, 0)), 103865, 'Boost delta vs hold-split is +₹1,03,865');
+  assert.equal(Math.round(a11sNets.reduce((a, b) => a + b, 0)) - Math.round(holdSplit.reduce((a, b) => a + b, 0)), 104107, 'Boost delta vs hold-split is +₹1,04,107');
 });

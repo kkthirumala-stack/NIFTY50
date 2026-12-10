@@ -16,7 +16,10 @@ const {
   impliedVolatility,
   validateStrategy,
   getOneSigmaRange,
-  expectedMove
+  expectedMove,
+  computeStrategyCosts,
+  sttRatesForDate,
+  lotSizeForExpiryDate
 } = require('./payoff-math.js');
 
 const LOT = 75;
@@ -435,4 +438,44 @@ test('payoff functions tolerate null legs entries without throwing', () => {
   // Long call: profit is unlimited (clamped to null), loss is finite.
   assert.equal(stats.maxProfit, null);
   assert.ok(Number.isFinite(stats.maxLoss));
+});
+
+test('sttRatesForDate returns the correct era rates (NSE FATAX/63809, FATAX/73524)', () => {
+  assert.deepEqual(sttRatesForDate('2024-09-30'), { optionsSell: 0.000625, futuresSell: 0.000125, optionsExercise: 0.00125 });
+  assert.deepEqual(sttRatesForDate('2024-10-01'), { optionsSell: 0.0010, futuresSell: 0.0002, optionsExercise: 0.00125 });
+  assert.deepEqual(sttRatesForDate('2025-12-31'), { optionsSell: 0.0010, futuresSell: 0.0002, optionsExercise: 0.00125 });
+  assert.deepEqual(sttRatesForDate('2026-04-01'), { optionsSell: 0.0015, futuresSell: 0.0005, optionsExercise: 0.0015 });
+  assert.deepEqual(sttRatesForDate(new Date(2025, 5, 1)), { optionsSell: 0.0010, futuresSell: 0.0002, optionsExercise: 0.00125 });
+  // Missing/unparseable date falls back to the current era.
+  assert.deepEqual(sttRatesForDate(undefined), { optionsSell: 0.0015, futuresSell: 0.0005, optionsExercise: 0.0015 });
+  assert.deepEqual(sttRatesForDate('not-a-date'), { optionsSell: 0.0015, futuresSell: 0.0005, optionsExercise: 0.0015 });
+});
+
+test('computeStrategyCosts applies date-era STT and the futures rate by leg type', () => {
+  const sellOpt = [{ action: 'SELL', type: 'CE', strike: 24000, qty: 1, entryPrice: 100 }];
+  // Contract value 100 * 1 * 65 = 6500. 2025 era STT 0.10% -> 6.5; current era 0.15% -> 9.75.
+  assert.equal(computeStrategyCosts(sellOpt, 65, [100], { asOf: '2025-06-02' }).legCosts[0].stt, 6.5);
+  assert.equal(computeStrategyCosts(sellOpt, 65, [100], { asOf: '2026-04-01' }).legCosts[0].stt, 9.75);
+  assert.equal(computeStrategyCosts(sellOpt, 65, [100]).legCosts[0].stt, 9.75);
+  // Futures sell STT is on traded value at the futures rate, not the options rate.
+  const sellFut = [{ action: 'SELL', type: 'FUT', strike: 24000, qty: 1, entryPrice: 24000 }];
+  assert.equal(computeStrategyCosts(sellFut, 65, [24000], { asOf: '2025-06-02' }).legCosts[0].stt, 24000 * 65 * 0.0002);
+  assert.equal(computeStrategyCosts(sellFut, 65, [24000], { asOf: '2026-04-01' }).legCosts[0].stt, 24000 * 65 * 0.0005);
+  // Buys never pay STT in this engine.
+  const buyOpt = [{ action: 'BUY', type: 'CE', strike: 24000, qty: 1, entryPrice: 100 }];
+  assert.equal(computeStrategyCosts(buyOpt, 65, [100], { asOf: '2025-06-02' }).legCosts[0].stt, 0);
+});
+
+test('lotSizeForExpiryDate reflects the Oct-2025 NSE lot revision (75 -> 65)', () => {
+  assert.equal(lotSizeForExpiryDate('2025-12-30'), 75);
+  assert.equal(lotSizeForExpiryDate('2025-01-07'), 75);
+  assert.equal(lotSizeForExpiryDate('2026-01-06'), 65);
+  assert.equal(lotSizeForExpiryDate('30-Dec-2025'), 75);
+  assert.equal(lotSizeForExpiryDate('06-Jan-2026'), 65);
+  assert.equal(lotSizeForExpiryDate(new Date(2025, 11, 30)), 75);
+  // Custom lots (e.g. BANKNIFTY 30, or a user override) are never rewritten.
+  assert.equal(lotSizeForExpiryDate('2025-06-01', 30), 30);
+  assert.equal(lotSizeForExpiryDate('2025-06-01', 25), 25);
+  // Unparseable expiry keeps the current lot.
+  assert.equal(lotSizeForExpiryDate('not-a-date'), 65);
 });

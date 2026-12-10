@@ -79,9 +79,9 @@ test('carried-forward marks are labelled, not passed off as observed history', (
 test('full cost mode charges exit-side costs and statutory fees, reconciled to the cost engine', () => {
   const r = B.scenario(base({ legs: IC, drift: 0.16 ** 2 / 2, brokerage: 20, slippage: 0.5, fullCosts: true }));
   const mid = r.rows[2];                       // still 2 days to expiry: a real closing trade
-  const entry = P.computeStrategyCosts(r.terms, L, r.terms.map(t => t.entryPrice)).totals.total + 4 * 0.5 * L;
+  const entry = P.computeStrategyCosts(r.terms, L, r.terms.map(t => t.entryPrice), { asOf: r.rows[0].iso }).totals.total + 4 * 0.5 * L;
   const closeLegs = r.terms.map(t => ({ ...t, action: t.action === 'BUY' ? 'SELL' : 'BUY' }));
-  const exit = P.computeStrategyCosts(closeLegs, L, mid.legsData.map(l => l.currentPrice)).totals.total + 4 * 0.5 * L;
+  const exit = P.computeStrategyCosts(closeLegs, L, mid.legsData.map(l => l.currentPrice), { asOf: mid.iso }).totals.total + 4 * 0.5 * L;
   assert.ok(Math.abs(r.entryCost - entry) < 1e-6, 'entry cost incl. statutory');
   assert.ok(Math.abs(mid.exitCost - exit) < 1e-6, 'exit cost');
   assert.ok(Math.abs(mid.cumNetPnl - (mid.cumGrossPnl - entry - exit)) < 1e-6);

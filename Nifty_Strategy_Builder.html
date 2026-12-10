@@ -10974,7 +10974,7 @@
         const playBtn = $('#simPlayBtn');
         if (playBtn) { playBtn.disabled = true; playBtn.textContent = '⏸ Running…'; }
 
-        // Simulated historical expiries (weekly Thursdays pre-Nov 2024, Tuesdays post)
+        // Simulated historical expiries (weekly Thursdays pre-Sep 2025, Tuesdays from Sep-2025)
         const allExpiries = getBacktestExpiries();
         if (!allExpiries.length) {
           statusEl.textContent = 'No eligible expiry dates in this window. Change the dates or import a CSV with expiry dates and spot coverage.';
@@ -11145,7 +11145,7 @@
               const atmUse = Math.round(entrySpot / 50) * 50;
               const strikesUse = [];
               for (let o = -60; o <= 60; o++) strikesUse.push(atmUse + o * 50);
-              const trades = simulateStrategy(strat, expiry, entrySpot, atmUse, strikesUse, stratEntryDte, stratExitDte, brokerage, slippage, lotSize, ivUse, exitSpotOverride, {
+              const trades = simulateStrategy(strat, expiry, entrySpot, atmUse, strikesUse, stratEntryDte, stratExitDte, brokerage, slippage, PayoffMath.lotSizeForExpiryDate(expiry, lotSize), ivUse, exitSpotOverride, {
                 quotes: window.historicalCsv?.optionQuotes,
                 entryIso, exitIso
               }, exitIvUse);
@@ -11795,13 +11795,15 @@ function finishBacktest() {
       // STT on SELL legs at entry + current premiums, exchange + SEBI on
       // |entry| + |current| premium, stamp on BUY legs at entry, GST, and
       // slippage on entry + exit.
-      function btPayoffDaywiseCosts(legs, entryPrems, curPrems, brokerage, slippage, lotSize) {
+      function btPayoffDaywiseCosts(legs, entryPrems, curPrems, brokerage, slippage, lotSize, entryDate = null, exitDate = null) {
         const F = PayoffMath.FEES;
+        const __sttEntryRate = PayoffMath.sttRatesForDate(entryDate).optionsSell;
+        const __sttExitRate = PayoffMath.sttRatesForDate(exitDate).optionsSell;
         const entryPremium = entryPrems.reduce((sum, pr, i) => sum + (legs[i].action === 'BUY' ? -1 : 1) * pr * legs[i].qty * lotSize, 0);
         const curPremium = curPrems.reduce((sum, pr, i) => sum + (legs[i].action === 'BUY' ? -1 : 1) * pr * legs[i].qty * lotSize, 0);
         const totalBrokerage = legs.length * 2 * brokerage;
-        const totalStt = legs.filter(l => l.action === 'SELL').reduce((sum, l) => sum + entryPrems[legs.indexOf(l)] * l.qty * lotSize * F.stt, 0)
-          + legs.filter(l => l.action === 'SELL').reduce((sum, l) => sum + curPrems[legs.indexOf(l)] * l.qty * lotSize * F.stt, 0);
+        const totalStt = legs.filter(l => l.action === 'SELL').reduce((sum, l) => sum + entryPrems[legs.indexOf(l)] * l.qty * lotSize * __sttEntryRate, 0)
+          + legs.filter(l => l.action === 'SELL').reduce((sum, l) => sum + curPrems[legs.indexOf(l)] * l.qty * lotSize * __sttExitRate, 0);
         const exchange = (Math.abs(entryPremium) + Math.abs(curPremium)) * F.exchange;
         const sebi = (Math.abs(entryPremium) + Math.abs(curPremium)) * (F.sebiPerCrore / 1e7);
         const stamp = legs.filter(l => l.action === 'BUY').reduce((sum, l) => sum + entryPrems[legs.indexOf(l)] * l.qty * lotSize * F.stampDuty, 0);
@@ -11817,7 +11819,7 @@ function finishBacktest() {
         const wrap = $('#btPayoffDaywise');
         if (!sel || !wrap) return;
         const params = window.lastBacktestResults.params || {};
-        const lotSize = params.lotSize || PayoffMath.getLotSize();
+        const lotSize = PayoffMath.lotSizeForExpiryDate(trade.expiry, params.lotSize || PayoffMath.getLotSize());
         const brokerage = Number.isFinite(params.brokerage) ? params.brokerage : 20;
         const slippage = Number.isFinite(params.slippage) ? params.slippage : 1;
         const list = (window.lastBacktestResults.allTrades || []).filter((t) => t.strategy === sel.value);
@@ -11857,7 +11859,7 @@ function finishBacktest() {
             : PayoffMath.optionModelPrice(l.type, spot, l.strike, years, iv, 0));
           const curPremium = curPrems.reduce((sum, pr, j) => sum + (trade.legs[j].action === 'BUY' ? -1 : 1) * pr * trade.legs[j].qty * lotSize, 0);
           const gross = entryPremium - curPremium;
-          const costs = btPayoffDaywiseCosts(trade.legs, entryPrems, curPrems, brokerage, slippage, lotSize);
+          const costs = btPayoffDaywiseCosts(trade.legs, entryPrems, curPrems, brokerage, slippage, lotSize, trade.entryDate, iso);
           const net = gross - costs;
           const src = obs.iso === iso ? (obs.source === 'interpolated' ? 'Interp.' : 'Observed')
             : (series[0].iso > iso ? 'Backfilled' : 'Carried'); // holiday: previous trading day's close, never interpolated
@@ -12287,9 +12289,9 @@ function finishBacktest() {
         let d = new Date(now.getFullYear() - years, now.getMonth(), 1);
 
         while (d < now) {
-          // Thursday expiries pre-Nov 2024, Tuesday post
+          // Thursday expiries pre-Sep 2025, Tuesday from Sep-2025 (NSE expiry-day revision, FAOP/68589)
           const dayOfWeek = d.getDay(); // 0=Sun, 2=Tue, 4=Thu
-          const targetDay = d < new Date('2024-11-01') ? 4 : 2;
+          const targetDay = d < new Date('2025-09-01') ? 4 : 2;
           let daysUntil = (targetDay - dayOfWeek + 7) % 7;
           if (daysUntil === 0) daysUntil = 7;
           const expiry = new Date(d);
@@ -12313,7 +12315,7 @@ function finishBacktest() {
         let d = new Date(start.getFullYear(), start.getMonth(), 1);
         while (d <= hardEnd) {
           const dayOfWeek = d.getDay();
-          const targetDay = d < new Date('2024-11-01') ? 4 : 2; // Thu pre-Nov-2024, Tue after
+          const targetDay = d < new Date('2025-09-01') ? 4 : 2; // Thu pre-Sep-2025, Tue after (NSE FAOP/68589)
           let daysUntil = (targetDay - dayOfWeek + 7) % 7;
           if (daysUntil === 0) daysUntil = 7;
           const expiry = new Date(d);
@@ -12350,7 +12352,7 @@ function finishBacktest() {
       }
 
       function generateSimulatedExpiries() {
-        // Generate future weekly expiries (Tuesdays post-Nov 2024)
+        // Generate future weekly expiries (Tuesdays)
         const expiries = [];
         const now = new Date();
         let d = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -12578,8 +12580,10 @@ function finishBacktest() {
         // Costs
         const numOrders = legs.length * 2;
         const totalBrokerage = numOrders * brokerage;
-        const totalStt = legs.filter(l => l.action === 'SELL').reduce((s, l, idx) => s + (entryPremiums[legs.indexOf(l)] * l.qty * lotSize * PayoffMath.FEES.stt), 0) +
-                         legs.filter(l => l.action === 'SELL').reduce((s, l, idx) => s + (exitPremiums[legs.indexOf(l)] * l.qty * lotSize * PayoffMath.FEES.stt), 0);
+        const __sttEntryRate = PayoffMath.sttRatesForDate(entryIso).optionsSell;
+        const __sttExitRate = PayoffMath.sttRatesForDate(exitIso).optionsSell;
+        const totalStt = legs.filter(l => l.action === 'SELL').reduce((s, l, idx) => s + (entryPremiums[legs.indexOf(l)] * l.qty * lotSize * __sttEntryRate), 0) +
+                         legs.filter(l => l.action === 'SELL').reduce((s, l, idx) => s + (exitPremiums[legs.indexOf(l)] * l.qty * lotSize * __sttExitRate), 0);
         const exchangeCharges = (Math.abs(entryPremium) + Math.abs(exitPremium)) * PayoffMath.FEES.exchange;
         const sebiCharges = (Math.abs(entryPremium) + Math.abs(exitPremium)) * (PayoffMath.FEES.sebiPerCrore / 1e7);
         const stampCharges = legs.filter(l => l.action === 'BUY').reduce((s, l, idx) => s + (entryPremiums[legs.indexOf(l)] * l.qty * lotSize * PayoffMath.FEES.stampDuty), 0);
@@ -13899,7 +13903,7 @@ function finishBacktest() {
                 const atm = Math.round(entrySpot / 50) * 50;
                 const strikes = [];
                 for (let o = -60; o <= 60; o++) strikes.push(atm + o * 50);
-                const trades = simulateStrategy(strat, expiry, entrySpot, atm, strikes, stratEntryDte, stratExitDte, brokerage, slippage, lotSize, ivUse, exitSpotOverride, {
+                const trades = simulateStrategy(strat, expiry, entrySpot, atm, strikes, stratEntryDte, stratExitDte, brokerage, slippage, PayoffMath.lotSizeForExpiryDate(expiry, lotSize), ivUse, exitSpotOverride, {
                   quotes: window.historicalCsv?.optionQuotes, entryIso, exitIso
                 }, exitIvUse);
                 totalTrades += trades.length;

@@ -27,8 +27,8 @@
   // Indian F&O options charges. Verify against the current NSE / SEBI / Finance Act schedule.
   const FEES = {
     brokeragePerOrder: 20,   // INR per executed order (broker specific)
-    stt: 0.0015,             // on premium, SELL side only (rate effective Apr-2026 per Budget 2026; verify)
-    exchange: 0.0003503,     // NSE transaction charge on premium turnover
+    stt: 0.0015,             // options SELL side, current era from Apr-2026 (see sttRatesForDate for history)
+    exchange: 0.0003553,     // NSE transaction charge + IPFT on premium turnover (0.03553% total in both charge eras)
     sebiPerCrore: 10,        // INR per crore of premium turnover
     stampDuty: 0.00003,      // on premium, BUY side only
     gst: 0.18                // on brokerage + exchange + SEBI
@@ -43,6 +43,46 @@
       }
     } catch (e) { /* non-browser */ }
     return CONFIG.LOT_SIZE;
+  }
+
+  // Parse a Date / ISO date / 'DD-Mon-YYYY' into 'YYYY-MM-DD' ('' when unparseable).
+  function parseDateToIso(value) {
+    if (value instanceof Date) {
+      if (!Number.isFinite(value.getTime())) return '';
+      const y = value.getFullYear(), m = String(value.getMonth() + 1).padStart(2, '0'), d = String(value.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    const text = String(value ?? '').trim();
+    const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
+    if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+    const local = /^(\d{1,2})[-/]([A-Za-z]{3})[-/](\d{4})$/.exec(text);
+    if (local) {
+      const months = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
+      const mm = months[local[2].toLowerCase()];
+      if (mm) return `${local[3]}-${mm}-${local[1].padStart(2, '0')}`;
+    }
+    return '';
+  }
+
+  // STT rates by trade-date era (fractions). Sources: NSE/FATAX/63809 (Oct-2024),
+  // NSE/FATAX/73524 Finance Act 2026 (Apr-2026). Unparseable/missing date -> current era.
+  function sttRatesForDate(asOf) {
+    const iso = parseDateToIso(asOf);
+    if (iso && iso < '2024-10-01') return { optionsSell: 0.000625, futuresSell: 0.000125, optionsExercise: 0.00125 };
+    if (iso && iso < '2026-04-01') return { optionsSell: 0.0010, futuresSell: 0.0002, optionsExercise: 0.00125 };
+    return { optionsSell: 0.0015, futuresSell: 0.0005, optionsExercise: 0.0015 };
+  }
+
+  // NIFTY market lot by contract expiry (NSE/FAOP/70616, Oct-2025): contracts expiring
+  // up to 30-Dec-2025 kept the old lot of 75; expiries from 06-Jan-2026 use 65.
+  // Only the current default (65) is adjusted; any custom lot (e.g. BANKNIFTY 30) is respected.
+  function lotSizeForExpiryDate(expiry, currentLotSize = CONFIG.LOT_SIZE) {
+    const current = Number(currentLotSize);
+    if (!Number.isFinite(current) || current <= 0) return CONFIG.LOT_SIZE;
+    if (current !== 65) return current;
+    const iso = parseDateToIso(expiry);
+    if (!iso) return current;
+    return iso <= '2025-12-30' ? 75 : 65;
   }
 
   // Abramowitz & Stegun 7.1.26 rational approximation of erf.
@@ -404,12 +444,14 @@
     return Math.min(99.9, Math.max(0.1, touchProb));
   }
 
-  // Indian options cost model (2026): brokerage ₹20/order, STT 0.15% (sell side premium),
-  // exchange 0.03503%, SEBI ₹10/cr, stamp 0.003% (buy side premium), GST 18% on brokerage+exchange+SEBI.
+  // Indian options cost model: brokerage ₹20/order, STT sell-side by trade-date era
+  // (options 0.0625% pre-Oct-2024, 0.10% to Mar-2026, 0.15% from Apr-2026; futures lower — see sttRatesForDate),
+  // exchange 0.03553% incl. IPFT, SEBI ₹10/cr, stamp 0.003% (buy side premium), GST 18% on brokerage+exchange+SEBI.
+  // Pass options.asOf (trade date) for historical backtests; omit for current rates.
   // Returns per-leg and total costs for both entry and exit.
   function computeStrategyCosts(legs, lotSize = CONFIG.LOT_SIZE, premiums = null, options = {}) {
     const BROKERAGE_PER_ORDER = Number.isFinite(options.brokerage) ? options.brokerage : FEES.brokeragePerOrder;
-    const STT_RATE = FEES.stt;
+    const STT_RATES = sttRatesForDate(options.asOf);
     const EXCHANGE_RATE = FEES.exchange;
     const SEBI_PER_CR = FEES.sebiPerCrore;
     const STAMP_RATE = FEES.stampDuty;
@@ -425,8 +467,9 @@
       // Brokerage: ₹20 per order (per leg per side)
       const brokerage = BROKERAGE_PER_ORDER;
 
-      // STT: 0.15% of premium, sell side only
-      const stt = isBuy ? 0 : contractValue * STT_RATE;
+      // STT: sell side only; options on premium, futures on traded value (leg.entryPrice)
+      const sttRate = leg.type === 'FUT' ? STT_RATES.futuresSell : STT_RATES.optionsSell;
+      const stt = isBuy ? 0 : contractValue * sttRate;
 
       // Exchange: 0.03503% of contract value
       const exchange = contractValue * EXCHANGE_RATE;
@@ -661,6 +704,8 @@
     getOneSigmaRange,
     probabilityOfTouch,
     computeStrategyCosts,
+    sttRatesForDate,
+    lotSizeForExpiryDate,
     estimateMargin,
     validateStrategy
   };

@@ -307,8 +307,8 @@
     const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(start)) / DAY / 365, vol, rate, repriceEntry, quotes, entryIso, end, splitVols);
     const slipCost = (legList) => legList.reduce((n, leg) => n + slippage * lotSize * leg.qty, 0);
     // fullCosts: brokerage + STT + exchange + SEBI + stamp + GST via the shared FEES table, on entry AND on exit.
-    const costToOpen = (legList) => fullCosts
-      ? math.computeStrategyCosts(legList, lotSize, legList.map(t => t.entryPrice), { brokerage }).totals.total + slipCost(legList)
+    const costToOpen = (legList, asOf = entryIso) => fullCosts
+      ? math.computeStrategyCosts(legList, lotSize, legList.map(t => t.entryPrice), { brokerage, asOf }).totals.total + slipCost(legList)
       : legList.reduce((n, leg) => n + brokerage + slippage * lotSize * leg.qty, 0);
     let entryCost = costToOpen(terms);
     const premiumRef = Math.abs(terms.reduce((sum, leg) => sum + leg.entryPrice * leg.qty * lotSize * (leg.action === 'BUY' ? 1 : -1), 0));
@@ -496,7 +496,7 @@
       if (fullCosts) {
         const closing = legsData.filter(l => !(dte === 0 && l.currentPrice === 0))
           .map(l => ({ action: l.action === 'BUY' ? 'SELL' : 'BUY', type: l.type, strike: l.strike, qty: l.qty, entryPrice: l.currentPrice }));
-        exitCost = closing.length ? math.computeStrategyCosts(closing, lotSize, closing.map(l => l.entryPrice), { brokerage }).totals.total + slipCost(closing) : 0;
+        exitCost = closing.length ? math.computeStrategyCosts(closing, lotSize, closing.map(l => l.entryPrice), { brokerage, asOf: iso }).totals.total + slipCost(closing) : 0;
       }
       const cumNetPnl = cumGrossPnl - entryCost - exitCost;
       // Quote provenance for this day's option marks: 'real' when every leg
@@ -570,7 +570,7 @@
             const mark = quote ?? price(leg.type, spot, strike, years, markVol, rate);
             return { action: leg.action, type: leg.type, strike, qty: leg.qty, entryPrice: mark, entryPriceSource: quote != null ? 'historical' : 'model', addedOn: iso };
           });
-          entryCost += costToOpen(added);
+          entryCost += costToOpen(added, iso);
           terms.push(...added);
           spec.fired = true;
           stage = 1;
