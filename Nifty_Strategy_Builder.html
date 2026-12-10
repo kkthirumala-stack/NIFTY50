@@ -1829,6 +1829,7 @@
                 <button class="btn small" id="fitChartBtn" type="button" title="Reset zoom and center at ATM">Reset Zoom</button>
               </div>
             </div>
+            <div id="oiDataHint" hidden style="padding:4px 14px; font-size:11px; color:#b45309;">Call/Put OI bars need live chain data — load/refresh the option chain first.</div>
 
             <div class="payoff-layout">
               <div class="payoff-main">
@@ -6949,6 +6950,12 @@
         const rows = allOi.filter((r) => r.strike >= minX && r.strike <= maxX);
         const maxOi = Math.max(1, ...rows.flatMap((r) => [showCallOi ? r.callOi : 0, showPutOi ? r.putOi : 0]));
 
+        const oiHint = $('#oiDataHint');
+        if (oiHint) {
+          const anyOi = rows.some((r) => (showCallOi && r.callOi > 0) || (showPutOi && r.putOi > 0));
+          oiHint.hidden = !((showCallOi || showPutOi) && !anyOi);
+        }
+
         const hasLegs = state.legs.length > 0 && state.legs.every(hasEntryPrice);
 
         const payoffPoints = (showPayoff && hasLegs)
@@ -10209,7 +10216,7 @@
       $('#lotSize').addEventListener('change', renderAll);
 
       // Chart Layer Toggles
-      ['#showPayoff', '#showTheoreticalPnl', '#showCallOi', '#showPutOi', '#fitBreakevens'].forEach((sel) => {
+      ['#showPayoff', '#showTheoreticalPnl', '#showRiskDome', '#showCallOi', '#showPutOi', '#fitBreakevens'].forEach((sel) => {
         $(sel).addEventListener('change', () => drawCombinedChart($('#payoffChart')));
       });
 
