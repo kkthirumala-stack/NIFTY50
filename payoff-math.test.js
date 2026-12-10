@@ -15,7 +15,8 @@ const {
   estimateMargin,
   impliedVolatility,
   validateStrategy,
-  getOneSigmaRange
+  getOneSigmaRange,
+  expectedMove
 } = require('./payoff-math.js');
 
 const LOT = 75;
@@ -382,4 +383,56 @@ test('getOneSigmaRange returns null for missing or non-finite inputs', () => {
   assert.equal(getOneSigmaRange(25000, 0, 45), null);     // IV must be > 0
   assert.equal(getOneSigmaRange(25000, 15.0, 0), null);   // DTE must be > 0
   assert.equal(getOneSigmaRange(-100, 15.0, 45), null);    // spot must be > 0
+});
+
+test('expectedMove returns a finite range for valid inputs (percent, decimal, comma string)', () => {
+  const a = expectedMove(24000, 0.15, 0.08);
+  assert.ok(Number.isFinite(a.move) && a.move > 0);
+  assert.equal(a.upper, 24000 + a.move);
+  assert.equal(a.lower, 24000 - a.move);
+  assert.equal(expectedMove(24000, 15, 0.08).move, a.move);
+  assert.equal(expectedMove('24,000', 0.15, 0.08).move, a.move);
+});
+
+test('expectedMove returns null uniformly for invalid inputs', () => {
+  assert.equal(expectedMove('abc', 0.15, 0.08), null);
+  assert.equal(expectedMove(NaN, 0.15, 0.08), null);
+  assert.equal(expectedMove(0, 0.15, 0.08), null);
+  assert.equal(expectedMove(24000, -1, 0.08), null);
+  assert.equal(expectedMove(24000, 0, 0.08), null);
+  assert.equal(expectedMove(24000, 0.15, 0), null);
+  assert.equal(expectedMove(24000, 0.15, Infinity), null);
+  assert.equal(expectedMove(undefined, 0.15, 0.08), null);
+});
+
+test('computePayoffStats defaults lotSize instead of silently returning zero payoff', () => {
+  const legs = [{ action: 'BUY', type: 'CE', strike: 24000, qty: 1, entryPrice: 300 }];
+  const withDefault = computePayoffStats({ legs, spot: 24000, years: 0.02, vol: 0.15 });
+  const explicit = computePayoffStats({ legs, lotSize: 65, spot: 24000, years: 0.02, vol: 0.15 });
+  assert.equal(withDefault.maxProfit, explicit.maxProfit);
+  assert.deepEqual(withDefault.breakevens, explicit.breakevens);
+  assert.notEqual(withDefault.maxProfit, 0);
+});
+
+test('computePayoffStats always returns slope (null when unavailable or qty missing)', () => {
+  const unpriced = computePayoffStats({ legs: [{ action: 'BUY', type: 'CE', strike: 24000, qty: 1 }], lotSize: 65, spot: 24000, years: 0.02, vol: 0.15 });
+  assert.equal(unpriced.slope, null);
+  const noQty = computePayoffStats({ legs: [{ action: 'BUY', type: 'CE', strike: 24000, entryPrice: 100 }], lotSize: 65, spot: 24000, years: 0.02, vol: 0.15 });
+  assert.equal(noQty.slope, 0);
+});
+
+test('optionGreeks returns zero Greeks for non-finite rate or years', () => {
+  const zero = { delta: 0, gamma: 0, theta: 0, vega: 0, rho: 0 };
+  assert.deepEqual(optionGreeks('CE', 24000, 24000, 0.1, 0.15, NaN), zero);
+  assert.deepEqual(optionGreeks('CE', 24000, 24000, Infinity, 0.15, 0.065), zero);
+  assert.deepEqual(optionGreeks('PE', 24000, 24000, 0.1, 0.15, 2), zero);
+});
+
+test('payoff functions tolerate null legs entries without throwing', () => {
+  assert.equal(payoffAt([null], 24000, 65), 0);
+  assert.equal(payoffAt(null, 24000, 65), 0);
+  const stats = computePayoffStats({ legs: [null, { action: 'BUY', type: 'CE', strike: 24000, qty: 1, entryPrice: 100 }], lotSize: 65, spot: 24000, years: 0.02, vol: 0.15 });
+  // Long call: profit is unlimited (clamped to null), loss is finite.
+  assert.equal(stats.maxProfit, null);
+  assert.ok(Number.isFinite(stats.maxLoss));
 });

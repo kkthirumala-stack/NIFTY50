@@ -100,7 +100,8 @@
     // A future's delta is 1 by construction (gains ₹1 per ₹1 rise in the
     // underlying) and it has no gamma/theta/vega — time and vol do not apply.
     if (type === 'FUT') { g.delta = 1; return g; }
-    if (years <= 0 || !Number.isFinite(spot) || !Number.isFinite(strike)
+    if (years <= 0 || !Number.isFinite(years) || !Number.isFinite(rate) || rate < -1 || rate > 1
+      || !Number.isFinite(spot) || !Number.isFinite(strike)
       || spot <= 0 || strike <= 0 || !Number.isFinite(vol) || vol <= 0) return g;
     const sigmaTime = vol * Math.sqrt(years);
     const d1 = (Math.log(spot / strike) + (rate + vol * vol / 2) * years) / sigmaTime;
@@ -129,6 +130,7 @@
     const agg = { delta: 0, gamma: 0, theta: 0, vega: 0, rho: 0 };
     if (!Array.isArray(legs) || !legs.length) return agg;
     legs.forEach((leg) => {
+      if (!leg || typeof leg !== 'object') return;
       const qty = Number(leg.qty) * Number(lotSize || 1);
       if (!Number.isFinite(qty) || qty === 0) return;
       const g = optionGreeks(leg.type, spot, Number(leg.strike), years, vol, rate);
@@ -201,8 +203,9 @@
   // Expiry P/L of a leg list at a given spot. Legs with no usable entry
   // price contribute nothing, matching the UI behaviour.
   function payoffAt(legs, spot, lotSize) {
-    if (!Number.isFinite(spot) || !Number.isFinite(lotSize)) return 0;
+    if (!Array.isArray(legs) || !Number.isFinite(spot) || !Number.isFinite(lotSize)) return 0;
     return legs.reduce((sum, leg) => {
+      if (!leg || typeof leg !== 'object') return sum;
       const entry = Number(leg.entryPrice);
       if (leg.entryPrice === null || leg.entryPrice === undefined
         || !Number.isFinite(entry)) return sum;
@@ -228,11 +231,14 @@
   // Unpriced legs are excluded, matching payoffAt's treatment of those legs.
   function rightSlopeOf(legs, lotSize) {
     return legs.reduce((slope, leg) => {
+      if (!leg || typeof leg !== 'object') return slope;
       const entry = Number(leg.entryPrice);
       if (leg.entryPrice === null || leg.entryPrice === undefined
         || !Number.isFinite(entry) || entry < 0) return slope;
       if (leg.type !== 'CE' && leg.type !== 'FUT') return slope;
-      return slope + (leg.action === 'BUY' ? 1 : -1) * Number(leg.qty) * lotSize;
+      const qty = Number(leg.qty);
+      if (!Number.isFinite(qty)) return slope;
+      return slope + (leg.action === 'BUY' ? 1 : -1) * qty * lotSize;
     }, 0);
   }
 
@@ -290,18 +296,19 @@
   // leg has an entry price; otherwise samples the payoff at every strike,
   // interpolates breakevens, handles the infinite right tail, and estimates
   // POP from a normal (zero-drift) distribution around the spot.
-  function computePayoffStats({ legs, lotSize, spot, years, vol = CONFIG.DEFAULT_IV, rate = CONFIG.RISK_FREE_RATE, payoffFn }) {
-    const payoff = payoffFn || ((s) => payoffAt(legs, s, lotSize));
-    const hasPrice = legs.some((leg) => {
+  function computePayoffStats({ legs, lotSize = CONFIG.LOT_SIZE, spot, years, vol = CONFIG.DEFAULT_IV, rate = CONFIG.RISK_FREE_RATE, payoffFn }) {
+    const safeLegs = Array.isArray(legs) ? legs.filter((leg) => leg && typeof leg === 'object') : [];
+    const payoff = payoffFn || ((s) => payoffAt(safeLegs, s, lotSize));
+    const hasPrice = safeLegs.some((leg) => {
       const entry = Number(leg.entryPrice);
       return leg.entryPrice !== null && leg.entryPrice !== undefined
         && Number.isFinite(entry) && entry >= 0;
     });
-    if (!legs.length || !hasPrice) {
-      return { maxProfit: null, maxLoss: null, breakevens: [], pop: null };
+    if (!safeLegs.length || !hasPrice) {
+      return { maxProfit: null, maxLoss: null, breakevens: [], pop: null, slope: null };
     }
 
-    const pricedLegs = legs.filter((leg) => {
+    const pricedLegs = safeLegs.filter((leg) => {
       const entry = Number(leg.entryPrice);
       return leg.entryPrice !== null && leg.entryPrice !== undefined
         && Number.isFinite(entry) && entry >= 0;
@@ -337,17 +344,29 @@
       maxLoss,
       breakevens: Array.from(new Set(breakevens)).sort((a, b) => a - b),
       pop,
-      slope
+      slope: Number.isFinite(slope) ? slope : null
     };
   }
 
   // Expected move (1 SD) for NIFTY: spot * vol * sqrt(T), in points.
   // Also returns the upper/lower strike levels for the expected move range.
+  // Robust: strips commas from spot string, accepts vol as % or decimal, returns null on invalid input.
   function expectedMove(spot, vol, years) {
+    // Coerce spot from string with commas (e.g., "24,000" -> 24000)
+    if (typeof spot === 'string') {
+      const cleaned = Number(spot.replace(/,/g, ''));
+      if (!Number.isFinite(cleaned)) return null;
+      spot = cleaned;
+    }
+    vol = Number(vol);
+    years = Number(years);
+    // Accept vol as percentage (e.g., 15) or decimal (e.g., 0.15)
+    if (vol > 1) vol = vol / 100;
     if (!Number.isFinite(spot) || !Number.isFinite(vol) || !Number.isFinite(years) || spot <= 0 || vol <= 0 || years <= 0) {
-      return { move: 0, upper: spot, lower: spot };
+      return null;
     }
     const move = spot * vol * Math.sqrt(Math.max(0.001, years));
+    if (!Number.isFinite(move)) return null;
     return {
       move,
       upper: spot + move,

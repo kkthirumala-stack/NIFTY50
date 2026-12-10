@@ -44,7 +44,14 @@ async function cachedJson(key, ttlSec, compute, res) {
   } catch {
     // fall through to compute
   }
-  const value = await compute();
+  let value;
+  try {
+    value = await compute();
+  } catch (err) {
+    const status = Number.isInteger(err.statusCode) && err.statusCode >= 400 && err.statusCode < 600
+      ? err.statusCode : 500;
+    return res.status(status).json({ error: err.message || 'Internal error' });
+  }
   try { await cacheSet(key, value, ttlSec); } catch { /* cache write failure is non-fatal */ }
   return res.json({ ...value, cached: false });
 }
@@ -139,6 +146,11 @@ app.post('/api/expected-move', (req, res) => {
   const key = `expectedmove:${spot}:${vol}:${years}`;
   const compute = async () => {
     const m = pricing.expectedMove(spot, vol, years);
+    if (!m) {
+      const err = new Error('Invalid inputs: spot, vol, years');
+      err.statusCode = 400;
+      throw err;
+    }
     return { move: m.move, upper: m.upper, lower: m.lower, pct: m.pct };
   };
   return cachedJson(key, cache.GREEKS_TTL_SECONDS, compute, res);

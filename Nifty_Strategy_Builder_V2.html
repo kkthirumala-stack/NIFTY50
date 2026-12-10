@@ -857,7 +857,14 @@ return trades;
         badge.textContent = 'Live NSE';
         badge.className = 'badge defined';
         CATALOG = buildCatalog();
-        selectStrat(activeStrat.id);
+        // Re-resolve the active strategy in the rebuilt catalog and reprice
+        // its legs at live quotes (the pre-rewrite window.selectStrat did this;
+        // it was removed but its call site here was left behind).
+        activeStrat = CATALOG.find(s => s.id === activeStrat.id) || CATALOG[0];
+        activeLegs = priceLegs(activeStrat.legs);
+        document.getElementById('activeStrategyTitle').textContent = activeStrat.name;
+        renderLegs();
+        updateAnalytics();
         renderChain();
       } catch {
         populateExpiries(null);

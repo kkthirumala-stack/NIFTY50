@@ -358,6 +358,14 @@ test('serves analytical endpoints and handles OPTIONS preflight', async (t) => {
   const em = await emRes.json();
   assert.ok(em.move > 0);
 
+  // Invalid numeric inputs (spot <= 0) must be 400, not a 200 zero-move
+  const emBadRes = await fetch(`${baseUrl}/api/expected-move`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ spot: -1, vol: 0.15, years: 30 / 365 })
+  });
+  assert.equal(emBadRes.status, 400);
+
   // Test /api/pop
   const popRes = await fetch(`${baseUrl}/api/pop`, {
     method: 'POST',

@@ -473,6 +473,10 @@ const server = http.createServer(async (request, response) => {
         return;
       }
       const m = pricing.expectedMove(spot, vol, years);
+      if (!m) {
+        sendJson(response, 400, { error: 'Invalid inputs: spot, vol, years' });
+        return;
+      }
       sendJson(response, 200, { move: m.move, upper: m.upper, lower: m.lower, pct: m.pct });
     } catch (error) {
       sendJson(response, 500, { error: error.message });
