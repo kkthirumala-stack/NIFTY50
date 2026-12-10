@@ -109,14 +109,18 @@ async function getOptionChain(expiry) {
     if (!records || !Array.isArray(records.data) || !records.data.length) {
       throw new Error(`NSE returned no option rows for ${expiry}.`);
     }
+    const spot = Number(records.underlyingValue);
+    if (!Number.isFinite(spot) || spot <= 0) {
+      throw new Error(`NSE returned no valid NIFTY spot for ${expiry}.`);
+    }
 
     const rows = records.data.map((row) => ({
       ...row,
-      expiryDate: row.expiryDates || expiry
+      expiryDate: row?.expiryDate || row?.expiryDates || expiry
     }));
     const data = {
       records: {
-        underlyingValue: Number(records.underlyingValue),
+        underlyingValue: spot,
         timestamp: records.timestamp || '',
         expiryDates: await getExpiryDates(),
         selectedExpiry: expiry,

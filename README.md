@@ -5,7 +5,7 @@ A browser-based NIFTY options strategy builder with payoff analysis and an NSE o
 ## Run locally
 
 1. Install Node.js 20 or newer.
-2. Run `Run_Nifty_Strategy_Builder.bat`, or run `npm start` in this folder.
+2. Run `npm ci` and then `npm start` in this folder. Chart.js is vendored under `libs/` and served same-origin by the web server.
 3. Open <http://127.0.0.1:8765/>.
 
 Open <http://127.0.0.1:8765/portfolio> for the portfolio workbench. It combines editable NIFTY option legs, calculates combined expiry risk and scenarios, and saves named portfolios in the current browser. Saved portfolios are local to that browser and are not uploaded or synchronized.
@@ -27,7 +27,7 @@ Create a Gemini API key in <https://aistudio.google.com/apikey>. If Playwright C
 - **Daily simulator:** Open Day-by-Day Backtest from the builder after loading a strategy, or visit <http://127.0.0.1:8765/backtest>. It replays observed daily spot/IV and uses matching NSE option closes; unmatched marks are model-priced. The historical builder replay requires data to load and does not invent a spot path. Monte Carlo paths are always synthetic. The end date is a weekday expiry, options settle to intrinsic, and full trading costs are included. Weekends are skipped; exchange holidays without an observed row carry the prior close.
 - **Expiry backtest:** The app loads observed NIFTY spot/IV history and, when available, actual NSE option contract closes. Historical entry/mark prices use a quote only when date, expiry, strike, and CE/PE all match; unavailable contracts are model-priced and reported as model/mixed coverage. Expiry settlement uses the observed index close and intrinsic value. To import a local CSV, include `Date` and `Spot`, plus optional `Expiry`, `IV`, `Strike`, `Option Type`, and `Close` columns.
 - **Coverage:** Historical backtests use daily EOD data only; intraday execution is not represented. Expiry settlement requires an exact expiry-day spot observation. Some entry-date lookups may use a prior close within four calendar days. Option closes are actual NSE bhavcopy values only for matching contracts; missing quotes are model-priced and identified in the result status. Imported data stays in browser memory until the page closes or it is removed.
-- **NSE option history:** Run `npm run history:options -- 2024-01-01` to retrieve NSE F&O bhavcopies through today and build `history/nifty-option-history.csv.gz` plus its metadata. The importer is resumable; use `npm run history:options -- 2024-01-01 2026-12-04 --retry-missing` to retry dates previously unavailable from the archive. It includes NIFTY CE/PE contracts with positive traded volume, and retains official daily closes, expiry, strike, spot, and volume. These are EOD observations, not intraday quotes or guaranteed executable fills. A missing contract/date is never fabricated; the backtest reports model prices where an exact observed close is unavailable. Regenerate the asset before deployment to refresh its end date.
+- **NSE option history:** Run `npm run history:options -- 2024-01-01` to retrieve NIFTY CE/PE bhavcopies through today and build `history/nifty-option-history.csv.gz` plus its metadata. The importer is resumable; use `npm run history:options -- 2024-01-01 2026-12-04 --retry-missing` to retry dates previously unavailable from the archive. It includes NIFTY CE/PE contracts with positive traded volume, and retains official daily closes, expiry, strike, spot, and volume. These are EOD observations, not intraday quotes or guaranteed executable fills. A missing contract/date is never fabricated; the backtest reports model prices where an exact observed close is unavailable. Regenerate the asset before deployment to refresh its end date.
 
 ## Free deployment from GitHub
 
@@ -42,4 +42,8 @@ Render's free service may sleep when idle, so the first visit or NSE refresh can
 
 ## Verification
 
-Run `npm test` to verify the option-chain bridge and public routes, payoff calculations, historical data handling, and simulation accounting. The same suite runs in GitHub Actions.
+Run `npm test` for HTTP routes, option-chain error handling, payoff calculations, historical data handling, simulation accounting, and page-load checks (Playwright). Run `npm run test:local` to verify every served page loads with zero JS errors against a locally spawned server. The test suite runs in GitHub Actions. These checks do not establish historical execution or future profitability.
+
+## Optional Gemini analysis
+
+The public web service does not enable Gemini features by default; the layout review above is localhost-only and disabled in production. Configure a fresh `GEMINI_API_KEY` in the service environment only (never in Git) if you intend to send screenshots to Google and have permission to spend the provider quota. Set provider-side quotas appropriate for a public endpoint.

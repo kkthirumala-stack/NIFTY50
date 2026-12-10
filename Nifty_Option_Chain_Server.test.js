@@ -24,7 +24,10 @@ async function startServer({ preload = '', port, env = {} }) {
   }
   nodeArgs.push(path.join(__dirname, 'Nifty_Option_Chain_Server.js'));
   const child = spawn(process.execPath, nodeArgs, {
-    env: { ...process.env, ...env, HOST: '127.0.0.1', PORT: String(port) },
+    env: {
+      ...process.env, HOST: '127.0.0.1', PORT: String(port), REDIS_URL: '', REDIS_HOST: '',
+      GEMINI_ANALYSIS_ENABLED: 'false', GEMINI_API_KEY: '', GEMINI_MODEL: '', ...env
+    },
     stdio: ['ignore', 'ignore', 'pipe']
   });
   let stderr = '';
@@ -318,7 +321,7 @@ test('serves only browser runtime assets and does not offer a URL proxy', async 
   const { child, baseUrl } = await startServer({ port });
   t.after(() => child.kill());
 
-  for (const asset of ['payoff-math.js', 'backtest-core.js', 'historical-data.js']) {
+  for (const asset of ['payoff-math.js', 'backtest-core.js', 'historical-data.js', 'libs/chart.umd.min.js']) {
     const response = await fetch(`${baseUrl}/${asset}`);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), /text\/javascript/);
