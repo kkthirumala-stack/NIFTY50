@@ -47,25 +47,32 @@
   </script>
   <style>
     :root {
-      --bg: #eef1f4;
-      --panel: #ffffff;
-      --border: #dbe2e8;
-      --text: #1d2733;
-      --muted: #55647a;
+      /* Dark theme unified with the V2 builder / Portfolio pages. */
+      --bg: #0b1017;
+      --panel: #121923;
+      --panel-alt: #161f2c;
+      --border: #232f42;
+      --text: #e6edf6;
+      --muted: #8b98ab;
       --teal: #3b82f6;
+      --accent: #3b82f6;
+      --accent-dark: #2563eb;
       --green: #22c55e;
       --red: #ef4444;
       --blue: #1f6fb2;
+      --green-soft: rgba(34, 197, 94, 0.14);
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --amber-soft: rgba(245, 158, 11, 0.14);
     }
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; padding: 0; background: var(--bg); color: var(--text); font: 12.5px/1.45 "Segoe UI", Roboto, Inter, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
     button, select, input { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
     button { cursor: pointer; }
-    .btn { display: inline-flex; align-items: center; justify-content: center; padding: 5px 12px; border-radius: 4px; border: 1px solid var(--border); background: #ffffff; font-weight: 600; font-size: 11.5px; transition: background .15s, border-color .15s; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; padding: 5px 12px; border-radius: 4px; border: 1px solid var(--border); background: var(--panel-alt); font-weight: 600; font-size: 11.5px; transition: background .15s, border-color .15s; }
     .btn:hover { background:var(--panel-alt); border-color: #c3ccd6; }
     .btn.primary { background: var(--teal); color: #ffffff; border-color: var(--teal); }
-    .btn.primary:hover { background: #0b6b5d; }
+    .btn.primary:hover { background: var(--accent-dark); }
     .btn.ghost { background: transparent; border-color: transparent; }
     .btn.ghost:hover { background:var(--panel-alt); }
     .btn.small { padding: 3px 8px; font-size: 11px; }
@@ -130,13 +137,10 @@
         </div>
       </div>
 
-      <!-- Playback Controls header -->
-      <div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:6px 10px; font-size:11.5px; font-weight:600; color:var(--muted); margin-bottom:10px;">Playback Controls</div>
-
       <!-- Time-Step Stepper Bar (Opstra Standard) -->
-      <div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:12px 14px;">
-        <div style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:8px;">⏱️ Opstra Time-Step Controls</div>
-        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+      <div style="background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px 14px;">
+        <div style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:8px;">⏱️ Playback Controls — Opstra Time-Step</div>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px; background:var(--panel-alt); border:1px solid var(--border); border-radius:8px; padding:8px 10px;">
           <!-- Navigation -->
           <button class="btn small ghost" type="button" onclick="opstraStepToStart()">⏮ Start</button>
           <button class="btn small ghost" type="button" onclick="opstraStepTime(-1.0)">◀◀ -1D</button>
@@ -159,7 +163,7 @@
           <button class="btn small ghost" type="button" onclick="opstraClearRecording()" title="Delete saved recording" style="padding:2px 6px; font-size:10.5px;">🗑</button>
           <span id="opstraRecordingStatus" style="margin-left:auto; color:#3b82f6; font-weight:600;"></span>
         </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; background:var(--panel-alt); padding:8px 12px; border-radius:4px; font-size:11.5px; font-weight:600;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border); padding:8px 12px 0; font-size:11.5px; font-weight:600;">
           <div><span style="color:var(--muted);">Sim Time:</span> <span id="opstraSimTime" style="font-weight:700;">Day 0</span></div>
           <div><span style="color:var(--muted);">DTE:</span> <span id="opstraDteDisplay" style="font-weight:700;">--</span></div>
           <div><span style="color:var(--muted);">Spot:</span> <span id="opstraSpotDisplay" style="font-weight:700;">--</span> <span id="opstraSpotMove">(0 pts)</span></div>
@@ -587,9 +591,9 @@
       legBody.innerHTML = step.legsData.map((l, i) => `
         <tr>
           <td style="position:sticky; left:0; background:var(--panel); z-index:2;"><strong>${l.action} ${l.qty}x ${l.strike} ${l.type}</strong></td>
-          <td class="num">₹${l.entryPrice.toFixed(1)}</td>
-          <td class="num">₹${l.currentPrice.toFixed(1)}</td>
-          <td class="num" style="color:${l.pnl >= 0 ? '#22c55e' : '#ef4444'}; font-weight:700;">${(l.pnl >= 0 ? '+' : '')}₹${Math.round(l.pnl).toLocaleString('en-IN')}</td>
+          <td class="num">₹${l.entryPrice.toFixed(2)}</td>
+          <td class="num">₹${l.currentPrice.toFixed(2)}</td>
+          <td class="num" style="color:${l.pnl >= 0 ? '#22c55e' : '#ef4444'}; font-weight:700;">${(l.pnl >= 0 ? '+' : '')}₹${l.pnl.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           <td class="num">${(l.delta >= 0 ? '+' : '')}${l.delta.toFixed(2)}</td>
           <td style="text-align:center;">
             <button class="btn small ghost" type="button" onclick="opstraRollLeg(${i}, -50)" style="padding:1px 4px; font-size:10px;">-50</button>
@@ -670,7 +674,7 @@
     function yOf(p) { return padT + (1.0 - (p - minP) / pRange) * plotH; }
 
     // Zero Line
-    ctx.strokeStyle = '#c3ccd6';
+    ctx.strokeStyle = '#3d4c63';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(padL, yOf(0));
@@ -715,7 +719,7 @@
     }
 
     // Y Axis
-    ctx.fillStyle = '#55647a';
+    ctx.fillStyle = '#8b98ab';
     ctx.font = '10px sans-serif';
     ctx.textAlign = 'right';
     [minP, 0, maxP].forEach(p => {
@@ -848,8 +852,8 @@
           <td>${r.date}</td>
           <td class="num">₹${r.spot.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           <td class="num" style="color:${r.dayChg >= 0 ? '#22c55e' : '#ef4444'}; font-weight:600;">${(r.dayChg >= 0 ? '+' : '')}${r.dayChg.toFixed(2)}</td>
-          <td class="num" style="color:${r.dailyNetPnl >= 0 ? '#22c55e' : '#ef4444'}; font-weight:700;">${(r.dailyNetPnl >= 0 ? '+' : '')}₹${r.dailyNetPnl.toLocaleString('en-IN')}</td>
-          <td class="num" style="color:${r.cumNetPnl >= 0 ? '#3b82f6' : '#ef4444'}; font-weight:800;">${(r.cumNetPnl >= 0 ? '+' : '')}₹${r.cumNetPnl.toLocaleString('en-IN')}</td>
+          <td class="num" style="color:${r.dailyNetPnl >= 0 ? '#22c55e' : '#ef4444'}; font-weight:700;">${(r.dailyNetPnl >= 0 ? '+' : '')}₹${r.dailyNetPnl.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="num" style="color:${r.cumNetPnl >= 0 ? '#3b82f6' : '#ef4444'}; font-weight:800;">${(r.cumNetPnl >= 0 ? '+' : '')}₹${r.cumNetPnl.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           <td style="text-align:center; background:${r.dailyNetPnl >= 0 ? 'rgba(34, 197, 94, 0.04)' : 'rgba(239, 68, 68, 0.04)'}; border-radius:4px;">${r.dailyNetPnl >= 0 ? '✅' : '❌'}</td>
         </tr>
       `).join('');
@@ -859,6 +863,8 @@
     const chartBox = document.getElementById('btChartContainer');
     const canvas = document.getElementById('dayWiseBtChart');
     if (chartBox && canvas && typeof Chart !== 'undefined') {
+      Chart.defaults.color = '#8b98ab';
+      Chart.defaults.borderColor = 'rgba(139, 152, 171, 0.25)';
       chartBox.style.display = 'block';
       switchSimChartTab('cum');
       if (dayWiseChartInstance) { dayWiseChartInstance.destroy(); dayWiseChartInstance = null; }
