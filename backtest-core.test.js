@@ -438,17 +438,23 @@ test('nextUniqueName de-duplicates saved strategy names', () => {
   assert.equal(nextUniqueName(null, ''), 'Custom Paper Strategy');
 });
 
-test('generateWeeklyExpiries returns every weekly Tuesday, including 1st-of-month expiries', () => {
+test('generateWeeklyExpiries returns Thursdays before Sep-2025 and Tuesdays after (NSE FAOP/68589)', () => {
   const fs = require('node:fs');
   const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
   const list = generateWeeklyExpiries('2025-01-08', '2026-11-17');
   assert.ok(list.length > 90, `expected ~97 weekly expiries, got ${list.length}`);
-  assert.ok(list.every((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 2), 'all Tuesdays');
-  assert.ok(list.includes('2025-04-01'), 'Apr 1 2025 (Tuesday 1st) must not be skipped');
-  assert.ok(list.includes('2025-07-01'), 'Jul 1 2025 (Tuesday 1st) must not be skipped');
-  // The CSV is a living file now (daily cron appends observed closes), so it may
-  // hold expiries past this function's end date — compare only inside the range.
-  assert.deepEqual(list, hist.expiries.filter((e) => e >= '2025-01-08' && e <= '2026-11-17'), 'matches the CSV weekly expiries');
+  assert.ok(list.filter((d) => d < '2025-09-01').every((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 4), 'Thursdays before Sep-2025');
+  assert.ok(list.filter((d) => d >= '2025-09-01').every((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 2), 'Tuesdays from Sep-2025');
+  assert.ok(list.includes('2025-04-03'), 'Apr 3 2025 (Thursday) must be present');
+  assert.ok(list.includes('2025-07-03'), 'Jul 3 2025 (Thursday) must be present');
+  assert.ok(list.includes('2025-09-02'), 'Sep 2 2025 (first Tuesday-era expiry) must be present');
+  // The CSV labels every 2025 expiry as a Tuesday (collector-normalized), so
+  // full-range equality no longer holds; compare only the Tuesday-era slice.
+  // The CSV is a living file (daily cron appends), so compare inside the range.
+  assert.deepEqual(
+    list.filter((e) => e >= '2025-09-01'),
+    hist.expiries.filter((e) => e >= '2025-09-01' && e <= '2026-11-17'),
+    'Tuesday-era expiries match the CSV weekly expiries');
   assert.deepEqual(generateWeeklyExpiries('2025-03-03', '2025-03-03'), []);
   assert.deepEqual(generateWeeklyExpiries('not-a-date', '2025-03-03'), []);
 });

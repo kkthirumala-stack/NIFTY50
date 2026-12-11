@@ -39,7 +39,7 @@
       --border: #dbe2e8;
       --border-strong: #c3ccd6;
       --text: #1d2733;
-      --muted: #6a7686;
+      --muted: #55647a;
       --teal: #2563eb;
       --teal-dark: #1d4ed8;
       --teal-soft: #e6eeff;
@@ -3914,9 +3914,9 @@
           <h3>Volatility Skew Across Strikes</h3>
           <p class="muted" style="font-size:11px;">IV skew shows how implied volatility varies across strike prices. Negative skew = puts more expensive than calls (fear premium). Positive skew = calls more expensive (greed premium).</p>
           <div class="rule-grid">
-            <label class="field tight"><span>Underlying</span><select id="skewSymbol" style="min-width:160px;"><option value="NIFTY">NIFTY</option><option value="BANKNIFTY">BANKNIFTY</option><option value="FINNIFTY">FINNIFTY</option></select></label>
-            <label class="field tight"><span>Expiry</span><select id="skewExpiry" style="min-width:160px;"><option value="weekly">Weekly (Current)</option><option value="next_weekly">Weekly (Next)</option><option value="monthly">Monthly</option></select></label>
-            <label class="field tight"><span>Skew Metric</span><select id="skewMetric" style="min-width:160px;"><option value="iv">Implied Volatility %</option><option value="rr25">25-Delta Risk Reversal</option><option value="bf25">25-Delta Butterfly</option></select></label>
+            <label class="field tight"><span>Underlying</span><select id="skewSymbol" disabled title="Skew is computed from the loaded NIFTY chain (current expiry)" style="min-width:160px;"><option value="NIFTY">NIFTY</option><option value="BANKNIFTY">BANKNIFTY</option><option value="FINNIFTY">FINNIFTY</option></select></label>
+            <label class="field tight"><span>Expiry</span><select id="skewExpiry" disabled title="Skew is computed from the loaded NIFTY chain (current expiry)" style="min-width:160px;"><option value="weekly">Weekly (Current)</option><option value="next_weekly">Weekly (Next)</option><option value="monthly">Monthly</option></select></label>
+            <label class="field tight"><span>Skew Metric</span><select id="skewMetric" disabled title="Skew is computed from the loaded NIFTY chain (current expiry)" style="min-width:160px;"><option value="iv">Implied Volatility %</option><option value="rr25">25-Delta Risk Reversal</option><option value="bf25">25-Delta Butterfly</option></select></label>
           </div>
           <div style="position:relative; height:320px; margin-top:12px; background:#fafafa; border:1px solid var(--border); border-radius:8px; display:flex; align-items:center; justify-content:center; font-family:monospace;">
             <canvas id="skewChart"></canvas>
@@ -6908,7 +6908,7 @@
 
         const center = getSpot() || getAtm();
         if (!center) {
-          ctx.fillStyle = '#6a7686';
+          ctx.fillStyle = '#55647a';
           ctx.font = '13px "Segoe UI", sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('Loading market option chain data…', width / 2, height / 2);
@@ -7015,7 +7015,7 @@
 
           // Left Y Axis (P&L)
           const val = maxY - (maxY - minY) * i / 4;
-          ctx.fillStyle = '#6a7686';
+          ctx.fillStyle = '#55647a';
           ctx.textAlign = 'right';
           ctx.fillText(formatMoney(val), pad.left - 8, py);
 
@@ -11791,25 +11791,20 @@ function finishBacktest() {
       let btPayoffDaywiseChart = null;
       let btPayoffDaywiseRows = null;
 
-      // Engine cost formula (same as simulateStrategy): brokerage per order,
-      // STT on SELL legs at entry + current premiums, exchange + SEBI on
-      // |entry| + |current| premium, stamp on BUY legs at entry, GST, and
-      // slippage on entry + exit.
-      function btPayoffDaywiseCosts(legs, entryPrems, curPrems, brokerage, slippage, lotSize, entryDate = null, exitDate = null) {
-        const F = PayoffMath.FEES;
-        const __sttEntryRate = PayoffMath.sttRatesForDate(entryDate).optionsSell;
-        const __sttExitRate = PayoffMath.sttRatesForDate(exitDate).optionsSell;
-        const entryPremium = entryPrems.reduce((sum, pr, i) => sum + (legs[i].action === 'BUY' ? -1 : 1) * pr * legs[i].qty * lotSize, 0);
-        const curPremium = curPrems.reduce((sum, pr, i) => sum + (legs[i].action === 'BUY' ? -1 : 1) * pr * legs[i].qty * lotSize, 0);
-        const totalBrokerage = legs.length * 2 * brokerage;
-        const totalStt = legs.filter(l => l.action === 'SELL').reduce((sum, l) => sum + entryPrems[legs.indexOf(l)] * l.qty * lotSize * __sttEntryRate, 0)
-          + legs.filter(l => l.action === 'SELL').reduce((sum, l) => sum + curPrems[legs.indexOf(l)] * l.qty * lotSize * __sttExitRate, 0);
-        const exchange = (Math.abs(entryPremium) + Math.abs(curPremium)) * F.exchange;
-        const sebi = (Math.abs(entryPremium) + Math.abs(curPremium)) * (F.sebiPerCrore / 1e7);
-        const stamp = legs.filter(l => l.action === 'BUY').reduce((sum, l) => sum + entryPrems[legs.indexOf(l)] * l.qty * lotSize * F.stampDuty, 0);
-        const gst = (totalBrokerage + exchange + sebi) * F.gst;
-        const totalSlippage = legs.reduce((sum, l) => sum + l.qty, 0) * slippage * lotSize * 2;
-        return totalBrokerage + totalStt + exchange + sebi + stamp + gst + totalSlippage;
+      // Engine cost formula (same as simulateStrategy): the shared cost engine
+      // on entry legs plus flipped closing legs at current premiums, so STT
+      // follows the closing side, exchange/SEBI charge per-leg turnover, and
+      // stamp applies on buys (entry buys + buy-to-close). Slippage per qty
+      // per side traded. Worthless legs on an expiry-settlement exit day need
+      // no closing order and are skipped, matching the engine exactly.
+      function btPayoffDaywiseCosts(legs, entryPrems, curPrems, brokerage, slippage, lotSize, entryDate = null, exitDate = null, skipWorthlessClosing = false) {
+        const entryLegsC = legs.map((l, i) => ({ action: l.action, type: l.type, strike: l.strike, qty: l.qty, entryPrice: entryPrems[i] }));
+        const closingLegsC = legs.map((l, i) => ({ action: l.action === 'BUY' ? 'SELL' : 'BUY', type: l.type, strike: l.strike, qty: l.qty, entryPrice: curPrems[i] }))
+          .filter((l) => !(skipWorthlessClosing && l.entryPrice === 0));
+        const slipFor = (list) => list.reduce((sum, l) => sum + l.qty, 0) * slippage * lotSize;
+        return PayoffMath.computeStrategyCosts(entryLegsC, lotSize, entryPrems, { brokerage, asOf: entryDate }).totals.total
+          + PayoffMath.computeStrategyCosts(closingLegsC, lotSize, closingLegsC.map(l => l.entryPrice), { brokerage, asOf: exitDate }).totals.total
+          + slipFor(entryLegsC) + slipFor(closingLegsC);
       }
 
       function renderBacktestPayoffDaywise() {
@@ -11859,7 +11854,7 @@ function finishBacktest() {
             : PayoffMath.optionModelPrice(l.type, spot, l.strike, years, iv, 0));
           const curPremium = curPrems.reduce((sum, pr, j) => sum + (trade.legs[j].action === 'BUY' ? -1 : 1) * pr * trade.legs[j].qty * lotSize, 0);
           const gross = entryPremium - curPremium;
-          const costs = btPayoffDaywiseCosts(trade.legs, entryPrems, curPrems, brokerage, slippage, lotSize, trade.entryDate, iso);
+          const costs = btPayoffDaywiseCosts(trade.legs, entryPrems, curPrems, brokerage, slippage, lotSize, trade.entryDate, iso, isExit && Number(trade.exitDte) === 0);
           const net = gross - costs;
           const src = obs.iso === iso ? (obs.source === 'interpolated' ? 'Interp.' : 'Observed')
             : (series[0].iso > iso ? 'Backfilled' : 'Carried'); // holiday: previous trading day's close, never interpolated
@@ -12577,19 +12572,18 @@ function finishBacktest() {
         // the mirror image: losers showed as winners and vice versa.)
         const grossPnl = entryPremium - exitPremium;
 
-        // Costs
-        const numOrders = legs.length * 2;
-        const totalBrokerage = numOrders * brokerage;
-        const __sttEntryRate = PayoffMath.sttRatesForDate(entryIso).optionsSell;
-        const __sttExitRate = PayoffMath.sttRatesForDate(exitIso).optionsSell;
-        const totalStt = legs.filter(l => l.action === 'SELL').reduce((s, l, idx) => s + (entryPremiums[legs.indexOf(l)] * l.qty * lotSize * __sttEntryRate), 0) +
-                         legs.filter(l => l.action === 'SELL').reduce((s, l, idx) => s + (exitPremiums[legs.indexOf(l)] * l.qty * lotSize * __sttExitRate), 0);
-        const exchangeCharges = (Math.abs(entryPremium) + Math.abs(exitPremium)) * PayoffMath.FEES.exchange;
-        const sebiCharges = (Math.abs(entryPremium) + Math.abs(exitPremium)) * (PayoffMath.FEES.sebiPerCrore / 1e7);
-        const stampCharges = legs.filter(l => l.action === 'BUY').reduce((s, l, idx) => s + (entryPremiums[legs.indexOf(l)] * l.qty * lotSize * PayoffMath.FEES.stampDuty), 0);
-        const gst = (totalBrokerage + exchangeCharges + sebiCharges) * PayoffMath.FEES.gst;
-        const totalSlippage = legs.reduce((s, l) => s + l.qty, 0) * slippage * lotSize * 2;
-        const totalCosts = totalBrokerage + totalStt + exchangeCharges + sebiCharges + stampCharges + gst + totalSlippage;
+        // Costs via the shared engine: per-leg turnover with STT on the correct
+        // sides (entry legs as traded; flipped closing legs at exit premiums).
+        // Worthless legs at expiry settlement need no closing order and are
+        // skipped, exactly as in simulateStrategy, so the final daywise row
+        // reconciles to the engine net.
+        const __entryLegsC = legs.map((l, i) => ({ action: l.action, type: l.type, strike: l.strike, qty: l.qty, entryPrice: entryPremiums[i] }));
+        const __closingLegsC = legs.map((l, i) => ({ action: l.action === 'BUY' ? 'SELL' : 'BUY', type: l.type, strike: l.strike, qty: l.qty, entryPrice: exitPremiums[i] }))
+          .filter((l) => !(exitDte === 0 && l.entryPrice === 0));
+        const __slipFor = (list) => list.reduce((s, l) => s + l.qty, 0) * slippage * lotSize;
+        const totalCosts = PayoffMath.computeStrategyCosts(__entryLegsC, lotSize, entryPremiums, { brokerage, asOf: entryIso }).totals.total
+          + (__closingLegsC.length ? PayoffMath.computeStrategyCosts(__closingLegsC, lotSize, __closingLegsC.map(l => l.entryPrice), { brokerage, asOf: exitIso }).totals.total : 0)
+          + __slipFor(__entryLegsC) + __slipFor(__closingLegsC);
 
         const netPnl = grossPnl - totalCosts;
         const usedOptionQuotes = historicalEntryQuotes + historicalExitQuotes;
@@ -12728,7 +12722,7 @@ function finishBacktest() {
           ctx.moveTo(pad.left, py);
           ctx.lineTo(width - pad.right, py);
           ctx.stroke();
-          ctx.fillStyle = '#6a7686';
+          ctx.fillStyle = '#55647a';
           ctx.font = '9px "Segoe UI", sans-serif';
           ctx.textAlign = 'right';
           ctx.fillText(formatMoney(maxEq - (range * i / 4)), pad.left - 8, py + 3);
@@ -12817,7 +12811,7 @@ function finishBacktest() {
           ctx.moveTo(pad.left, py);
           ctx.lineTo(width - pad.right, py);
           ctx.stroke();
-          ctx.fillStyle = '#6a7686';
+          ctx.fillStyle = '#55647a';
           ctx.font = '9px "Segoe UI", sans-serif';
           ctx.textAlign = 'right';
           ctx.fillText(formatMoney(maxDD - (range * i / 4)), pad.left - 8, py + 3);
@@ -12916,7 +12910,7 @@ function finishBacktest() {
         });
 
         // Draw header
-        ctx.fillStyle = '#6a7686';
+        ctx.fillStyle = '#55647a';
         ctx.font = 'bold 10px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('Monthly P&L Heatmap (₹)', width / 2, 14);
@@ -12988,7 +12982,7 @@ function finishBacktest() {
       const CHART_GREEN = '#22c55e';
       const CHART_RED = '#ef4444';
       const CHART_TEAL = '#3b82f6';
-      const CHART_MUTED = '#6a7686';
+      const CHART_MUTED = '#55647a';
       const CHART_GRID = '#e5e7eb';
       const CHART_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -15393,7 +15387,7 @@ function finishBacktest() {
           ctx.moveTo(pad.left, py);
           ctx.lineTo(width - pad.right, py);
           ctx.stroke();
-          ctx.fillStyle = '#6a7686';
+          ctx.fillStyle = '#55647a';
           ctx.font = '9px "Segoe UI", sans-serif';
           ctx.textAlign = 'right';
           ctx.fillText((maxY - (maxY - minY) * i / 4).toFixed(2), pad.left - 8, py + 3);
@@ -15503,7 +15497,7 @@ function finishBacktest() {
         });
 
         // Labels
-        ctx.fillStyle = '#6a7686';
+        ctx.fillStyle = '#55647a';
         ctx.font = '8px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         expiries.forEach((dte, i) => {
@@ -15760,7 +15754,7 @@ function finishBacktest() {
           'CRASH': '#6b4fbb',
           'EVENT': '#22c55e'
         };
-        return colors[regime] || '#6a7686';
+        return colors[regime] || '#55647a';
       }
 
       // Calendar Events
@@ -15891,7 +15885,7 @@ function finishBacktest() {
 
         const center = getSpot() || getAtm();
         if (!center) {
-          ctx.fillStyle = '#6a7686';
+          ctx.fillStyle = '#55647a';
           ctx.font = '13px "Segoe UI", sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('No market data loaded', width / 2, height / 2);
@@ -15962,7 +15956,7 @@ function finishBacktest() {
           ctx.moveTo(pad.left, py);
           ctx.lineTo(width - pad.right, py);
           ctx.stroke();
-          ctx.fillStyle = '#6a7686';
+          ctx.fillStyle = '#55647a';
           ctx.font = '10px "Segoe UI", sans-serif';
           ctx.textAlign = 'right';
           ctx.fillText(formatMoney(maxY - (maxY - minY) * i / 5), pad.left - 8, py + 3);
@@ -16186,7 +16180,7 @@ function finishBacktest() {
           ctx.stroke();
         });
 
-        ctx.fillStyle = '#6a7686';
+        ctx.fillStyle = '#55647a';
         ctx.font = '8px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         expiries.forEach((dte, i) => {
@@ -16197,7 +16191,7 @@ function finishBacktest() {
 
       function drawPnLDistribution(ctx, width, height) {
         if (!window.lastMonteCarlo) {
-          ctx.fillStyle = '#6a7686';
+          ctx.fillStyle = '#55647a';
           ctx.font = '13px "Segoe UI", sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('Run Monte Carlo simulation to see P&L distribution', width / 2, height / 2);
@@ -16401,20 +16395,22 @@ function finishBacktest() {
           let simulatedSpot = spot;
           const dt = days / 252;
           
-          // Simple GBM with vol model
-          let vol = 0.15;
+          // GBM with vol model (base vol from the loaded chain's ATM IV when
+          // available, else 15%) and Gaussian shocks via the inverse-normal CDF.
+          const baseVol = (typeof atmIvDecimal === 'function' && atmIvDecimal()) || 0.15;
+          let vol = baseVol;
           if (volModel === 'mean_revert') {
-            vol = 0.15 + (Math.random() - 0.5) * 0.05;
+            vol = Math.max(0.05, baseVol + (Math.random() - 0.5) * 0.05);
           } else if (volModel === 'garch') {
             // Simplified GARCH
-            vol = 0.15 + Math.random() * 0.05;
+            vol = baseVol + Math.random() * 0.05;
           } else if (volModel === 'regime') {
             const regimes = [0.12, 0.18, 0.25, 0.35];
-            vol = regimes[Math.floor(Math.random() * regimes.length)];
+            vol = regimes[Math.floor(Math.random() * regimes.length)] * (baseVol / 0.15);
           }
-          
+
           const drift = -0.5 * vol * vol * dt;
-          const shock = vol * Math.sqrt(dt) * (Math.random() * 2 - 1);
+          const shock = vol * Math.sqrt(dt) * PayoffMath.normalInv(Math.min(0.999999, Math.max(1e-6, Math.random())));
           simulatedSpot *= Math.exp(drift + shock);
           
           // Calculate P&L at simulated spot
@@ -16528,6 +16524,11 @@ function finishBacktest() {
         }
       }
       
+      // Per-broker panel Connect buttons (previously unwired — only the
+      // generic Connect Live Feed dispatch above reached these functions).
+      [['zerodhaConnectBtn', connectZerodha], ['angeloneConnectBtn', connectAngelOne], ['truedataConnectBtn', connectTrueData], ['dhanConnectBtn', connectDhan], ['customWsConnectBtn', connectCustomWS]]
+        .forEach(([id, fn]) => document.getElementById(id)?.addEventListener('click', () => fn()));
+
       function connectPythonWorkbench(interval) {
         $('#liveConnStatus').textContent = 'Connecting...';
         $('#liveNseStatus').textContent = 'Fetching from Python Workbench (port 8765)...';
@@ -17701,7 +17702,7 @@ function finishBacktest() {
         });
 
         // Labels
-        ctx.fillStyle = '#6a7686'; ctx.font = '10px system-ui'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#55647a'; ctx.font = '10px system-ui'; ctx.textAlign = 'center';
         ctx.fillText(data.spot.toLocaleString(), w / 2, h - pad + 20);
         ctx.fillText('Strike', w / 2, h - 5);
         ctx.textAlign = 'left'; ctx.fillText('IV %', pad - 25, pad - 5);
@@ -17945,7 +17946,7 @@ function finishBacktest() {
         });
 
         // Labels
-        ctx.fillStyle = '#6a7686'; ctx.font = '10px system-ui';
+        ctx.fillStyle = '#55647a'; ctx.font = '10px system-ui';
         ctx.textAlign = 'center';
         data.strikes.forEach((offset, si) => {
           const x = pad + (si / (data.strikes.length - 1)) * plotW;
@@ -18372,7 +18373,7 @@ function finishBacktest() {
         grid.innerHTML = sectors.map(s => {
           const change = (Math.random() * 8 - 4).toFixed(2);
           const color = change > 1 ? '#e3f7ec' : change < -1 ? '#fdedec' : '#ffffff';
-          const txtColor = change > 1 ? '#22c55e' : change < -1 ? '#ef4444' : '#6a7686';
+          const txtColor = change > 1 ? '#22c55e' : change < -1 ? '#ef4444' : '#55647a';
           return `<div style="background:${color}; border:1px solid var(--border); border-radius:6px; padding:10px; font-size:11px;">
             <div style="font-weight:700; color:var(--fg);">${s}</div>
             <div style="color:${txtColor}; font-weight:700;">${change}%</div>
@@ -19622,7 +19623,7 @@ window.renderTradeLedger = function() {
     }
 
     // Y Axis Labels
-    ctx.fillStyle = '#6a7686';
+    ctx.fillStyle = '#55647a';
     ctx.font = '10px sans-serif';
     ctx.textAlign = 'right';
     [minP, 0, maxP].forEach(p => {

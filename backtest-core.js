@@ -115,7 +115,12 @@
       const type = rawType === 'CE' || rawType === 'CALL' ? 'CE' : rawType === 'PE' || rawType === 'PUT' ? 'PE' : '';
       const close = Number((row[closeCol] || '').replace(/,/g, ''));
       if (expiry && type && Number.isFinite(strike) && strike > 0 && Number.isFinite(close) && close >= 0) {
-        optionQuotes[`${iso}|${expiry}|${type}|${strike}`] = close;
+        // A stale 0 close on an in-the-money leg is missing data, not a real
+        // free option: never let it overwrite/be stored as an observed quote.
+        const intrinsic = type === 'CE' ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
+        if (!(close === 0 && intrinsic > 0)) {
+          optionQuotes[`${iso}|${expiry}|${type}|${strike}`] = close;
+        }
       }
     }
     if (!observations.size) throw new Error('No valid dated NIFTY spot observations were found. Check the CSV dates and prices.');
@@ -131,10 +136,15 @@
       const previous = observations.get(observation.iso);
       if (!previous || (observation.hasIv && !previous.hasIv)) observations.set(observation.iso, observation);
     }
+    const optionQuotes = { ...(additional.optionQuotes || {}) };
+    // Primary source wins, except a stale 0 never overwrites a positive quote.
+    for (const [key, value] of Object.entries(primary.optionQuotes || {})) {
+      if (!(key in optionQuotes) || value > 0) optionQuotes[key] = value;
+    }
     return {
       observations: [...observations.values()].sort((a, b) => a.iso.localeCompare(b.iso)),
       expiries: [...new Set([...(primary.expiries || []), ...(additional.expiries || [])])].sort(),
-      optionQuotes: { ...(additional.optionQuotes || {}), ...(primary.optionQuotes || {}) }
+      optionQuotes
     };
   }
 
@@ -588,7 +598,17 @@
 
   function monteCarlo(config, count = 20) {
     if (!Number.isInteger(count) || count < 1) throw new Error('Monte Carlo path count must be a positive whole number.');
-    const gaussian = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+    // Seeded PRNG (mulberry32) by default so runs are reproducible; a custom
+    // config.sample still wins (tests inject deterministic samplers).
+    let seedState = (Number.isFinite(config.seed) ? Math.floor(config.seed) : 123456789) >>> 0;
+    const rng = () => {
+      seedState = (seedState + 0x6D2B79F5) >>> 0;
+      let t = seedState;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const gaussian = () => { let u = 0, v = 0; while (!u) u = rng(); while (!v) v = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
     // A loaded historical series would pin every path to the same observed prices, so strip it here.
     const cfg = { ...config, series: undefined, quotes: undefined, sample: typeof config.sample === 'function' ? config.sample : gaussian };
     const results = Array.from({ length: count }, () => scenario(cfg).rows.at(-1).cumNetPnl);
@@ -646,27 +666,42 @@
         }
         return price(type, sp, K, T, iv, r);
       };
-      let legs, credit, payoff;
+      const effLotSize = math.lotSizeForExpiryDate(exp, lotSize);
+      let legsDef, credit, payoff;
       if (strategy==='short_straddle') {
-        credit=(priceAt('CE',atm)+priceAt('PE',atm))*lotSize;
-        payoff=(Math.max(0,ss-atm)+Math.max(0,atm-ss))*lotSize;
-        legs=2;
+        const ceP = priceAt('CE',atm), peP = priceAt('PE',atm);
+        credit=(ceP+peP)*effLotSize;
+        payoff=(Math.max(0,ss-atm)+Math.max(0,atm-ss))*effLotSize;
+        legsDef=[{action:'SELL',type:'CE',strike:atm,qty:1,entryPrice:ceP},{action:'SELL',type:'PE',strike:atm,qty:1,entryPrice:peP}];
       } else if (strategy==='iron_condor') {
         const sc=atm+400,bc=atm+800,sp_=atm-400,bp=atm-800;
-        credit=(priceAt('CE',sc)-priceAt('CE',bc)+priceAt('PE',sp_)-priceAt('PE',bp))*lotSize;
-        payoff=((Math.max(0,ss-sc)-Math.max(0,ss-bc))+(Math.max(0,sp_-ss)-Math.max(0,bp-ss)))*lotSize;
-        legs=4;
+        const scP = priceAt('CE',sc), bcP = priceAt('CE',bc), spP = priceAt('PE',sp_), bpP = priceAt('PE',bp);
+        credit=(scP-bcP+spP-bpP)*effLotSize;
+        payoff=((Math.max(0,ss-sc)-Math.max(0,ss-bc))+(Math.max(0,sp_-ss)-Math.max(0,bp-ss)))*effLotSize;
+        legsDef=[{action:'SELL',type:'CE',strike:sc,qty:1,entryPrice:scP},{action:'BUY',type:'CE',strike:bc,qty:1,entryPrice:bcP},{action:'SELL',type:'PE',strike:sp_,qty:1,entryPrice:spP},{action:'BUY',type:'PE',strike:bp,qty:1,entryPrice:bpP}];
       } else if (strategy==='bull_call_spread') {
         const bc2=atm,sc2=atm+200;
-        credit=-(priceAt('CE',bc2)-priceAt('CE',sc2))*lotSize; // debit, neg credit
-        payoff=(Math.max(0,ss-bc2)-Math.max(0,ss-sc2))*lotSize;
-        legs=2;
+        const bcP = priceAt('CE',bc2), scP = priceAt('CE',sc2);
+        credit=-(bcP-scP)*effLotSize; // debit, neg credit
+        payoff=(Math.max(0,ss-bc2)-Math.max(0,ss-sc2))*effLotSize;
+        legsDef=[{action:'BUY',type:'CE',strike:bc2,qty:1,entryPrice:bcP},{action:'SELL',type:'CE',strike:sc2,qty:1,entryPrice:scP}];
       } else { // short_put
-        credit=priceAt('PE',atm)*lotSize;
-        payoff=Math.max(0,atm-ss)*lotSize;
-        legs=1;
+        const peP = priceAt('PE',atm);
+        credit=peP*effLotSize;
+        payoff=Math.max(0,atm-ss)*effLotSize;
+        legsDef=[{action:'SELL',type:'PE',strike:atm,qty:1,entryPrice:peP}];
       }
-      const costs=legs*(brokerage+slippage*lotSize);
+      const legs = legsDef.length;
+      // Full statutory costs via the shared engine: entry legs as traded, plus
+      // flipped closing legs at settlement premiums (worthless expiry legs
+      // need no closing order). Slippage is per qty per side actually traded.
+      const settleOf = (l) => l.type==='CE' ? Math.max(0, ss - l.strike) : Math.max(0, l.strike - ss);
+      const closingLegs = legsDef.filter(l => settleOf(l) > 0)
+        .map(l => ({ action: l.action==='BUY' ? 'SELL' : 'BUY', type: l.type, strike: l.strike, qty: l.qty, entryPrice: settleOf(l) }));
+      const slipFor = (list) => list.reduce((n, l) => n + l.qty, 0) * slippage * effLotSize;
+      const costs = math.computeStrategyCosts(legsDef, effLotSize, legsDef.map(l => l.entryPrice), { brokerage, asOf: entryObs.iso }).totals.total
+        + (closingLegs.length ? math.computeStrategyCosts(closingLegs, effLotSize, closingLegs.map(l => l.entryPrice), { brokerage, asOf: settleObs.iso }).totals.total : 0)
+        + slipFor(legsDef) + slipFor(closingLegs);
       // Short (credit) strategies: net = credit - payoff. Long (debit)
       // strategies such as bull_call_spread: credit is a negative debit,
       // so net = payoff + credit. Using credit - payoff for a debit spread
@@ -704,6 +739,7 @@
       const settleObs = spotOnOrBefore(observations, exp, 4);
       if (!entryObs || !settleObs) continue;
       const sp=entryObs.spot, ss=settleObs.spot, iv=entryObs.iv||0.15, T=7/365;
+      const effLotSize = math.lotSizeForExpiryDate(exp, lotSize);
       const atm=Math.round(sp/step)*step;
       const legs = templateLegs.map(l => {
         const [action, type, off, qty] = l;
@@ -711,18 +747,26 @@
       });
       let credit = 0, payoff = 0;
       let historicalEntryQuotes = 0;
+      const entryPremiums = [], settlePremiums = [];
       legs.forEach(l => {
         const quote = optionQuoteAt(hist.optionQuotes, entryObs.iso, exp, l.type, l.strike);
         const entry = quote === null ? price(l.type, sp, l.strike, T, iv, r) : quote;
         if (quote !== null) historicalEntryQuotes += 1;
         const settle = l.type==='CE' ? Math.max(0, ss - l.strike) : Math.max(0, l.strike - ss);
-        credit += (l.action==='SELL' ? entry : -entry) * l.qty * lotSize;
-        payoff += (l.action==='SELL' ? -settle : settle) * l.qty * lotSize;
+        entryPremiums.push(entry);
+        settlePremiums.push(settle);
+        credit += (l.action==='SELL' ? entry : -entry) * l.qty * effLotSize;
+        payoff += (l.action==='SELL' ? -settle : settle) * l.qty * effLotSize;
       });
       // credit is net premium received (negative = debit paid); payoff is
       // net settlement value received. Net = credit + payoff for all.
       const grossPnl = credit + payoff;
-      const costs = legs.length * (brokerage + slippage * lotSize);
+      const closingLegs = legs.map((l, i) => ({ action: l.action==='BUY' ? 'SELL' : 'BUY', type: l.type, strike: l.strike, qty: l.qty, entryPrice: settlePremiums[i] }))
+        .filter(l => l.entryPrice > 0);
+      const slipFor = (list) => list.reduce((n, l) => n + l.qty, 0) * slippage * effLotSize;
+      const costs = math.computeStrategyCosts(legs, effLotSize, entryPremiums, { brokerage, asOf: entryObs.iso }).totals.total
+        + (closingLegs.length ? math.computeStrategyCosts(closingLegs, effLotSize, closingLegs.map(l => l.entryPrice), { brokerage, asOf: settleObs.iso }).totals.total : 0)
+        + slipFor(legs) + slipFor(closingLegs);
       trades.push({
         date:entryObs.iso, expiry:exp, grossPnl, entryCost:costs, netPnl:grossPnl-costs,
         quoteSource: historicalEntryQuotes === 0 ? 'model' : historicalEntryQuotes === legs.length ? 'real' : 'mixed'
@@ -752,10 +796,12 @@
   }
 
   /**
-   * Weekly expiry dates between two ISO dates (Tue post-Nov-2024, Thu before),
-   * capped at today. The old page-side generator stepped month-by-month and
-   * returned only ~1 expiry per month (11 for all of 2025) and skipped the
-   * expiry when the 1st of a month fell on the expiry weekday.
+   * Weekly expiry dates between two ISO dates (Thu before Sep-2025, Tue from
+   * Sep-2025 per NSE/FAOP/68589), capped at today. The weekday regime is
+   * evaluated per candidate day, so ranges spanning the Sep-2025 switch get
+   * Thursdays before it and Tuesdays after. The old page-side generator
+   * stepped month-by-month and returned only ~1 expiry per month (11 for
+   * all of 2025) and skipped the expiry when the 1st fell on the weekday.
    */
   function generateWeeklyExpiries(startStr, endStr) {
     const out = [];
@@ -764,12 +810,10 @@
     if (!isoDay(startStr) || !isoDay(endStr) || !(start < end)) return out;
     const today = new Date();
     const hardEnd = end < today ? end : today;
-    let d = new Date(start);
-    const target = d < new Date('2024-11-01T00:00:00Z') ? 4 : 2;
-    d.setUTCDate(d.getUTCDate() + ((target - d.getUTCDay() + 7) % 7));
-    while (d <= hardEnd) {
-      out.push(d.toISOString().slice(0, 10));
-      d.setUTCDate(d.getUTCDate() + 7);
+    const switchDate = new Date('2025-09-01T00:00:00Z');
+    for (let d = new Date(start); d <= hardEnd; d.setUTCDate(d.getUTCDate() + 1)) {
+      const target = d < switchDate ? 4 : 2; // Thu pre-Sep-2025, Tue after
+      if (d.getUTCDay() === target) out.push(d.toISOString().slice(0, 10));
     }
     return out;
   }

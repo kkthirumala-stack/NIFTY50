@@ -5,7 +5,7 @@ const http = require('node:http');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 const { promisify } = require('node:util');
-const { gzip } = require('node:zlib');
+const { gzip, gzipSync } = require('node:zlib');
 const gzipAsync = promisify(gzip);
 const { reviewAppLayout } = require('./src/services/gemini-page-review');
 const pricing = require('./src/services/pricing');
@@ -14,8 +14,8 @@ const { freeRecommend } = require('./src/services/ai.js');
 const HOST = process.env.HOST || '127.0.0.1';
 const DEFAULT_PORT = 8765;
 const resolvePort = (value) => {
-  const parsed = Number.parseInt(value, 10);
-  return Number.isInteger(parsed) && parsed >= 0 ? parsed : DEFAULT_PORT;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 65535 ? parsed : DEFAULT_PORT;
 };
 const PORT = resolvePort(process.env.PORT);
 const APP_PATH = path.join(__dirname, 'Nifty_Strategy_Builder.html');
@@ -32,28 +32,82 @@ let expiryCache = null;
 let expiryRequest = null;
 const chainCache = new Map();
 const chainRequests = new Map();
+const chainFailures = new Map();
 let geminiReviewInProgress = false;
 
-// CORS headers so the HTML can be opened as file:// and still fetch http://127.0.0.1:8765/...
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization'
-};
+// CORS: same-origin and loopback/file origins are allowed (the pages are
+// served by this server; file:// pages fetch the local bridge). Cross-origin
+// browser reads from other sites get no ACAO header and are blocked by the
+// browser; non-browser clients (no Origin) are unaffected.
+function corsHeadersFor(request) {
+  const headers = {
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    Vary: 'Origin'
+  };
+  const origin = request?.headers?.origin;
+  if (!origin) {
+    headers['Access-Control-Allow-Origin'] = '*';
+    return headers;
+  }
+  let allowed = origin === 'null';
+  if (!allowed) {
+    try {
+      const parsed = new URL(origin);
+      allowed = isLoopbackHost(parsed.hostname)
+        || parsed.origin === `http://${HOST}:${PORT}`
+        || parsed.origin === 'https://nifty-strategy-builder.onrender.com';
+    } catch { allowed = false; }
+  }
+  if (allowed) headers['Access-Control-Allow-Origin'] = origin;
+  return headers;
+}
 
-async function fetchNseJson(url) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15_000);
+// Per-IP sliding-window rate limiter (single-instance in-memory by design).
+const RATE_WINDOW_MS = 60_000;
+const rateBuckets = new Map();
+function rateLimited(request, limit) {
+  const key = request.socket?.remoteAddress || 'unknown';
+  const now = Date.now();
+  const hits = (rateBuckets.get(key) || []).filter(t => now - t < RATE_WINDOW_MS);
+  if (hits.length >= limit) {
+    rateBuckets.set(key, hits);
+    return true;
+  }
+  hits.push(now);
+  rateBuckets.set(key, hits);
+  if (rateBuckets.size > 1000) {
+    for (const [k, v] of rateBuckets) {
+      if (!v.length || now - v[v.length - 1] >= RATE_WINDOW_MS) rateBuckets.delete(k);
+    }
+  }
+  return false;
+}
+
+const MAX_LEGS = 24;
+
+let nseCookie = '';
+
+function captureNseCookies(response) {
   try {
-    const response = await fetch(url, {
-      headers: {
-        Accept: 'application/json',
-        Referer: `${NSE_BASE}/option-chain`,
-        'User-Agent': USER_AGENT
-      },
-      signal: controller.signal,
-      cache: 'no-store'
-    });
+    const raw = typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : [];
+    const pairs = raw.map(c => c.split(';')[0].trim()).filter(Boolean);
+    if (pairs.length) nseCookie = pairs.join('; ');
+  } catch { /* cookie capture is best-effort */ }
+}
+
+async function fetchNseJsonOnce(url, timeoutMs) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const headers = {
+      Accept: 'application/json',
+      Referer: `${NSE_BASE}/option-chain`,
+      'User-Agent': USER_AGENT
+    };
+    if (nseCookie) headers.Cookie = nseCookie;
+    const response = await fetch(url, { headers, signal: controller.signal, cache: 'no-store' });
+    captureNseCookies(response);
     if (!response.ok) {
       throw new Error(`NSE returned HTTP ${response.status}.`);
     }
@@ -64,6 +118,23 @@ async function fetchNseJson(url) {
     }
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+async function primeNseSession() {
+  try {
+    await fetchNseJsonOnce(`${NSE_BASE}/option-chain`, 8_000);
+  } catch { /* best-effort session priming */ }
+}
+
+async function fetchNseJson(url) {
+  try {
+    return await fetchNseJsonOnce(url, 15_000);
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    // One primed retry: NSE commonly 403s until a session cookie exists.
+    await primeNseSession();
+    return fetchNseJsonOnce(url, 15_000);
   }
 }
 
@@ -94,6 +165,10 @@ async function getOptionChain(expiry) {
   const cached = chainCache.get(expiry);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.data;
+  }
+  const failedAt = chainFailures.get(expiry);
+  if (failedAt && Date.now() - failedAt < 10_000) {
+    throw new Error('NSE temporarily unavailable (recent failure); retry shortly.');
   }
   if (chainRequests.has(expiry)) {
     return chainRequests.get(expiry);
@@ -128,11 +203,15 @@ async function getOptionChain(expiry) {
       }
     };
     chainCache.set(expiry, { data, expiresAt: Date.now() + chainCacheTtl });
+    chainFailures.delete(expiry);
     return data;
   })();
   chainRequests.set(expiry, request);
   try {
     return await request;
+  } catch (error) {
+    chainFailures.set(expiry, Date.now());
+    throw error;
   } finally {
     if (chainRequests.get(expiry) === request) {
       chainRequests.delete(expiry);
@@ -178,7 +257,7 @@ async function serveHtmlFile(response, filePath, errorMessage, request) {
     const useGzip = acceptsGzip(request) && html.length > 1024;
     const payload = useGzip ? await gzipAsync(html) : html;
     response.writeHead(200, {
-      ...CORS_HEADERS,
+      ...corsHeadersFor(request),
       'Cache-Control': 'no-store',
       'Content-Type': 'text/html; charset=utf-8',
       ...(useGzip ? { 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding' } : {})
@@ -186,7 +265,7 @@ async function serveHtmlFile(response, filePath, errorMessage, request) {
     response.end(payload);
   } catch (error) {
     console.error(`${errorMessage}: ${error.message}`);
-    sendJson(response, 500, { error: errorMessage });
+    sendJson(response, 500, { error: errorMessage }, request);
   }
 }
 
@@ -197,7 +276,7 @@ async function serveStaticFile(response, filePath, request) {
     const useGzip = !isGzipCsv && acceptsGzip(request) && body.length > 1024;
     const payload = useGzip ? await gzipAsync(body) : body;
     response.writeHead(200, {
-      ...CORS_HEADERS,
+      ...corsHeadersFor(request),
       'Cache-Control': 'no-store',
       'Content-Type': isGzipCsv ? STATIC_TYPES['.csv'] : STATIC_TYPES[path.extname(filePath)] || 'application/octet-stream',
       ...(isGzipCsv || useGzip ? { 'Content-Encoding': 'gzip' } : {}),
@@ -209,13 +288,34 @@ async function serveStaticFile(response, filePath, request) {
   }
 }
 
-function sendJson(response, status, data) {
-  response.writeHead(status, {
-    ...CORS_HEADERS,
+function sendJson(response, status, data, request) {
+  const body = JSON.stringify(data);
+  const useGzip = request && acceptsGzip(request) && Buffer.byteLength(body) > 1024;
+  let payload = body;
+  const headers = {
+    ...corsHeadersFor(request),
     'Cache-Control': 'no-store',
     'Content-Type': 'application/json; charset=utf-8'
-  });
-  response.end(JSON.stringify(data));
+  };
+  if (useGzip) {
+    try {
+      payload = gzipSync(body);
+      headers['Content-Encoding'] = 'gzip';
+      headers.Vary = 'Accept-Encoding';
+    } catch { payload = body; }
+  }
+  response.writeHead(status, headers);
+  response.end(payload);
+}
+
+// 4xx errors from request parsing keep their crafted message; unexpected
+// failures return a generic 500 (details logged server-side only).
+function sendServerError(response, error, request) {
+  if (Number.isInteger(error?.statusCode) && error.statusCode >= 400 && error.statusCode < 500) {
+    return sendJson(response, error.statusCode, { error: error.message }, request);
+  }
+  console.error(`Request failed: ${error?.message || error}`);
+  return sendJson(response, 500, { error: 'Internal server error.' }, request);
 }
 
 const MAX_PAYLOAD_BYTES = 1024 * 1024; // 1 MB limit
@@ -229,14 +329,16 @@ function readJsonBody(request) {
         bytes += chunk.length;
         if (bytes > MAX_PAYLOAD_BYTES) {
           request.destroy();
-          reject(new Error('Payload too large: request body exceeds 1 MB'));
+          const err = new Error('Payload too large: request body exceeds 1 MB');
+          err.statusCode = 413;
+          reject(err);
           return;
         }
         data += chunk;
       });
       request.on('end', () => {
         try { resolve(JSON.parse(data)); }
-        catch (e) { reject(new Error('Invalid JSON body')); }
+        catch (e) { e.statusCode = 400; reject(e); }
       });
       request.on('error', (err) => reject(err));
     } else {
@@ -343,19 +445,27 @@ async function handleGeminiLayoutReview(request, response) {
   }
 }
 
-const server = http.createServer(async (request, response) => {
+async function handleRequest(request, response) {
+  const replyJson = (status, data) => sendJson(response, status, data, request);
   console.log(`Request: ${request.method} ${request.url}`);
   const url = new URL(request.url, `http://${HOST}:${PORT}`);
 
+  const rateLimit = url.pathname === '/api/quote' ? 60
+    : url.pathname === '/api/free-recommendation' ? 30 : 600;
+  if (rateLimited(request, rateLimit)) {
+    replyJson(429, { error: 'Too many requests. Please retry shortly.' });
+    return;
+  }
+
   if (request.method === 'OPTIONS') {
-    response.writeHead(204, CORS_HEADERS);
+    response.writeHead(204, corsHeadersFor(request));
     response.end();
     return;
   }
 
   if (url.pathname === '/api/gemini/layout-review') {
     if (request.method !== 'POST') {
-      sendJson(response, 405, { error: 'Only POST requests are supported for Gemini layout review.' });
+      replyJson(405, { error: 'Only POST requests are supported for Gemini layout review.' });
       return;
     }
     await handleGeminiLayoutReview(request, response);
@@ -369,82 +479,88 @@ const server = http.createServer(async (request, response) => {
       const rec = dte && capPerLot && riskMult && spot
         ? freeRecommend({ view: view || 'neutral', capital: capPerLot, risk, spot, dte })
         : { error: 'Missing parameters: dte, capPerLot, riskMult, spot' };
-      sendJson(response, 200, rec);
+      replyJson(200, rec);
     } catch (error) {
-      sendJson(response, 500, { error: error.message });
+      sendServerError(response, error, request);
     }
     return;
   }
   if (url.pathname === '/api/greeks') {
     if (request.method !== 'POST') {
-      sendJson(response, 405, { error: 'Only POST requests are supported.' });
+      replyJson(405, { error: 'Only POST requests are supported.' });
       return;
     }
     try {
       const body = await readJsonBody(request);
       const { type, spot, strike, years, vol, rate } = body || {};
       if (typeof type !== 'string' || typeof spot !== 'number' || typeof strike !== 'number' || typeof years !== 'number') {
-        sendJson(response, 400, { error: 'Missing/invalid fields: type, spot, strike, years' });
+        replyJson(400, { error: 'Missing/invalid fields: type, spot, strike, years' });
         return;
       }
       const g = pricing.optionGreeks(type, spot, strike, years, vol, rate);
-      sendJson(response, 200, { delta: g.delta, gamma: g.gamma, theta: g.theta, vega: g.vega, rho: g.rho });
+      replyJson(200, { delta: g.delta, gamma: g.gamma, theta: g.theta, vega: g.vega, rho: g.rho });
     } catch (error) {
-      sendJson(response, 500, { error: error.message });
+      sendServerError(response, error, request);
     }
     return;
   }
   if (url.pathname === '/api/portfolio-greeks') {
     if (request.method !== 'POST') {
-      sendJson(response, 405, { error: 'Only POST requests are supported.' });
+      replyJson(405, { error: 'Only POST requests are supported.' });
       return;
     }
     try {
       const body = await readJsonBody(request);
       const { legs, spot, years, vol, rate, lotSize } = body || {};
       if (!Array.isArray(legs) || typeof spot !== 'number' || typeof years !== 'number') {
-        sendJson(response, 400, { error: 'Missing/invalid fields: legs, spot, years' });
+        replyJson(400, { error: 'Missing/invalid fields: legs, spot, years' });
         return;
       }
+      if (legs.length > MAX_LEGS) { replyJson(400, { error: 'Too many legs (max 24).' }); return; }
       const g = pricing.portfolioGreeks(legs, spot, years, vol, rate, lotSize);
-      sendJson(response, 200, { delta: g.delta, gamma: g.gamma, theta: g.theta, vega: g.vega, rho: g.rho });
+      replyJson(200, { delta: g.delta, gamma: g.gamma, theta: g.theta, vega: g.vega, rho: g.rho });
     } catch (error) {
-      sendJson(response, 500, { error: error.message });
+      sendServerError(response, error, request);
     }
     return;
   }
   if (url.pathname === '/api/payoff-stats') {
     if (request.method !== 'POST') {
-      sendJson(response, 405, { error: 'Only POST requests are supported.' });
+      replyJson(405, { error: 'Only POST requests are supported.' });
       return;
     }
     try {
       const body = await readJsonBody(request);
       const { legs, lotSize, spot, years, vol } = body || {};
       if (!Array.isArray(legs) || typeof spot !== 'number' || typeof years !== 'number') {
-        sendJson(response, 400, { error: 'Missing/invalid fields: legs, spot, years' });
+        replyJson(400, { error: 'Missing/invalid fields: legs, spot, years' });
         return;
       }
+      if (legs.length > MAX_LEGS) { replyJson(400, { error: 'Too many legs (max 24).' }); return; }
       const stats = pricing.computePayoffStats({ legs, lotSize, spot, years, vol });
-      sendJson(response, 200, {
+      replyJson(200, {
         maxProfit: stats.maxProfit, maxLoss: stats.maxLoss,
         breakevens: stats.breakevens, pop: stats.pop, slope: stats.slope
       });
     } catch (error) {
-      sendJson(response, 500, { error: error.message });
+      sendServerError(response, error, request);
     }
     return;
   }
   if (url.pathname === '/api/pop') {
     if (request.method !== 'POST') {
-      sendJson(response, 405, { error: 'Only POST requests are supported.' });
+      replyJson(405, { error: 'Only POST requests are supported.' });
       return;
     }
     try {
       const body = await readJsonBody(request);
       const { breakevens, spot, years, vol, legs, lotSize, profitInside } = body || {};
       if (!Array.isArray(breakevens) || typeof spot !== 'number' || typeof years !== 'number' || typeof vol !== 'number') {
-        sendJson(response, 400, { error: 'Missing/invalid fields: breakevens, spot, years, vol' });
+        replyJson(400, { error: 'Missing/invalid fields: breakevens, spot, years, vol' });
+        return;
+      }
+      if (breakevens.length > 8 || (Array.isArray(legs) && legs.length > MAX_LEGS)) {
+        replyJson(400, { error: 'Too many legs/breakevens (max 24 legs, 8 breakevens).' });
         return;
       }
       const payoffFn = Array.isArray(legs) && legs.length > 0
@@ -458,85 +574,86 @@ const server = http.createServer(async (request, response) => {
             return (inside === winInside) ? 1 : -1;
           };
       const pop = pricing.estimatePop(breakevens, spot, years, vol, payoffFn);
-      sendJson(response, 200, { pop });
+      replyJson(200, { pop });
     } catch (error) {
-      sendJson(response, 500, { error: error.message });
+      sendServerError(response, error, request);
     }
     return;
   }
   if (url.pathname === '/api/expected-move') {
     if (request.method !== 'POST') {
-      sendJson(response, 405, { error: 'Only POST requests are supported.' });
+      replyJson(405, { error: 'Only POST requests are supported.' });
       return;
     }
     try {
       const body = await readJsonBody(request);
       const { spot, vol, years } = body || {};
       if (typeof spot !== 'number' || typeof vol !== 'number' || typeof years !== 'number') {
-        sendJson(response, 400, { error: 'Missing/invalid fields: spot, vol, years' });
+        replyJson(400, { error: 'Missing/invalid fields: spot, vol, years' });
         return;
       }
       const m = pricing.expectedMove(spot, vol, years);
       if (!m) {
-        sendJson(response, 400, { error: 'Invalid inputs: spot, vol, years' });
+        replyJson(400, { error: 'Invalid inputs: spot, vol, years' });
         return;
       }
-      sendJson(response, 200, { move: m.move, upper: m.upper, lower: m.lower, pct: m.pct });
+      replyJson(200, { move: m.move, upper: m.upper, lower: m.lower, pct: m.pct });
     } catch (error) {
-      sendJson(response, 500, { error: error.message });
+      sendServerError(response, error, request);
     }
     return;
   }
   if (url.pathname === '/api/probability-of-touch') {
     if (request.method !== 'POST') {
-      sendJson(response, 405, { error: 'Only POST requests are supported.' });
+      replyJson(405, { error: 'Only POST requests are supported.' });
       return;
     }
     try {
       const body = await readJsonBody(request);
       const { spot, strike, years, vol, rate } = body || {};
       if (typeof spot !== 'number' || typeof strike !== 'number' || typeof years !== 'number' || typeof vol !== 'number') {
-        sendJson(response, 400, { error: 'Missing/invalid fields: spot, strike, years, vol' });
+        replyJson(400, { error: 'Missing/invalid fields: spot, strike, years, vol' });
         return;
       }
       const p = pricing.probabilityOfTouch(spot, strike, years, vol, rate);
-      sendJson(response, 200, { touchProb: p });
+      replyJson(200, { touchProb: p });
     } catch (error) {
-      sendJson(response, 500, { error: error.message });
+      sendServerError(response, error, request);
     }
     return;
   }
   if (url.pathname === '/api/strategy/validate') {
     if (request.method !== 'POST') {
-      sendJson(response, 405, { error: 'Only POST requests are supported.' });
+      replyJson(405, { error: 'Only POST requests are supported.' });
       return;
     }
     try {
       const body = await readJsonBody(request);
       const { legs, spot, lotSize } = body || {};
       if (!Array.isArray(legs) || typeof spot !== 'number') {
-        sendJson(response, 400, { error: 'Missing/invalid fields: legs, spot' });
+        replyJson(400, { error: 'Missing/invalid fields: legs, spot' });
         return;
       }
+      if (legs.length > MAX_LEGS) { replyJson(400, { error: 'Too many legs (max 24).' }); return; }
       const resVal = pricing.validateStrategy(legs, spot, lotSize);
-      sendJson(response, 200, resVal);
+      replyJson(200, resVal);
     } catch (error) {
-      sendJson(response, 500, { error: error.message });
+      sendServerError(response, error, request);
     }
     return;
   }
   if (request.method !== 'GET') {
-    sendJson(response, 405, { error: 'Only GET requests are supported.' });
+    replyJson(405, { error: 'Only GET requests are supported.' });
     return;
   }
 
   if (url.pathname === '/health' || url.pathname === '/api/health') {
-    sendJson(response, 200, { status: 'ok', ok: true });
+    replyJson(200, { status: 'ok', ok: true });
     return;
   }
 
   if (url.pathname === '/api/gemini/review-status') {
-    sendJson(response, 200, getGeminiReviewAvailability(request));
+    replyJson(200, getGeminiReviewAvailability(request));
     return;
   }
 
@@ -544,28 +661,28 @@ const server = http.createServer(async (request, response) => {
     try {
       const expiryDates = await getExpiryDates();
       const data = await getOptionChain(expiryDates[0]);
-      sendJson(response, 200, { spot: data.records.underlyingValue, source: 'NSE', timestamp: data.records.timestamp || '' });
+      replyJson(200, { spot: data.records.underlyingValue, source: 'NSE', timestamp: data.records.timestamp || '' });
     } catch (error) {
-      sendJson(response, 502, { error: error.message });
+      replyJson(502, { error: error.message });
     }
     return;
   }
 
   if (url.pathname === '/api/quote') {
     const symbol = url.searchParams.get('symbol');
-    if (!symbol) { sendJson(response, 400, { error: 'symbol is required.' }); return; }
+    if (!symbol) { replyJson(400, { error: 'symbol is required.' }); return; }
     try {
       const quote = await fetchYahooQuote(symbol);
-      sendJson(response, 200, quote);
+      replyJson(200, quote);
     } catch (error) {
-      sendJson(response, 502, { error: error.message });
+      replyJson(502, { error: error.message });
     }
     return;
   }
 
   if (url.pathname === '/api/option-chain') {
     if (url.searchParams.get('symbol') !== 'NIFTY') {
-      sendJson(response, 400, { error: 'Only the NIFTY option chain is supported.' });
+      replyJson(400, { error: 'Only the NIFTY option chain is supported.' });
       return;
     }
     try {
@@ -573,17 +690,17 @@ const server = http.createServer(async (request, response) => {
       const requestedExpiry = url.searchParams.get('expiry');
       const expiry = requestedExpiry || expiryDates[0];
       if (!expiryDates.includes(expiry)) {
-        sendJson(response, 400, { error: 'The selected expiry is not in the current NSE contract list. Refresh and try again.' });
+        replyJson(400, { error: 'The selected expiry is not in the current NSE contract list. Refresh and try again.' });
         return;
       }
       const data = await getOptionChain(expiry);
-      sendJson(response, 200, data);
+      replyJson(200, data);
     } catch (error) {
       const message = error.name === 'AbortError'
         ? 'NSE did not respond within 15 seconds.'
         : error.message;
       console.error(`NSE option-chain request failed: ${message}`);
-      sendJson(response, 502, { error: message });
+      replyJson(502, { error: message });
     }
     return;
   }
@@ -639,7 +756,18 @@ const server = http.createServer(async (request, response) => {
     return;
   }
 
-  sendJson(response, 404, { error: 'Not found.' });
+  replyJson(404, { error: 'Not found.' });
+}
+
+const server = http.createServer((request, response) => {
+  handleRequest(request, response).catch((error) => {
+    console.error(`Unhandled request error: ${error?.message || error}`);
+    if (!response.headersSent) {
+      sendJson(response, 500, { error: 'Internal server error.' }, request);
+    } else {
+      response.destroy();
+    }
+  });
 });
 
 server.listen(PORT, HOST, () => {
@@ -653,3 +781,18 @@ server.on('error', (error) => {
   console.error(`Could not start the local NSE data bridge: ${error.message}`);
   process.exit(1);
 });
+
+let shuttingDown = false;
+function gracefulShutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal} received, closing server...`);
+  const force = setTimeout(() => {
+    server.closeAllConnections?.();
+    process.exit(0);
+  }, 5000);
+  force.unref?.();
+  server.close(() => process.exit(0));
+}
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));

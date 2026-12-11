@@ -352,6 +352,19 @@ test('Futures margin is 12% of notional, entry price is not a premium', () => {
   assert.equal(m2.totalMargin, 442780);
 });
 
+test('margin scales with net short quantity and long-only books pay no exposure margin', () => {
+  const short = (qty) => [{ action: 'SELL', type: 'CE', strike: 26000, entryPrice: 100, qty }];
+  const m1 = estimateMargin(short(1), 25600, 65);
+  const m2 = estimateMargin(short(2), 25600, 65);
+  // SPAN term doubles with qty 2 (credit also doubles): margin2 = 2×(atm×lot×12%) − 2×credit.
+  assert.equal(m1.spnMargin, 199680 - 6500);
+  assert.equal(m2.spnMargin, 2 * (199680 - 6500));
+  // Long-only: premium is the max loss; no exposure margin on top.
+  const longOnly = estimateMargin([{ action: 'BUY', type: 'CE', strike: 25600, entryPrice: 200, qty: 1 }], 25600, 65);
+  assert.equal(longOnly.exposureMargin, 0);
+  assert.equal(longOnly.totalMargin, 200 * 65);
+});
+
 test('getOneSigmaRange computes ±1σ from spot, IV percent, and DTE', () => {
   const r = getOneSigmaRange(25000, 15.0, 45);
   assert.ok(Number.isFinite(r.sigma) && r.sigma > 0);

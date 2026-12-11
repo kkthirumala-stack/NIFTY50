@@ -27,10 +27,15 @@ let cookies = '';
 
 async function initSession() {
   try {
-    const resp = await fetch('https://www.nseindia.com/option-chain', { headers: NSE_HEADERS });
-    const setCookie = resp.headers.get('set-cookie');
+    const resp = await fetch('https://www.nseindia.com/option-chain', { headers: NSE_HEADERS, timeout: 10000 });
+    // node-fetch v2: headers.get('set-cookie') returns a joined string (calling
+    // .map on it throws); .raw()['set-cookie'] is the array form.
+    const rawCookies = typeof resp.headers.raw === 'function'
+      ? resp.headers.raw()['set-cookie']
+      : (typeof resp.headers.getSetCookie === 'function' ? resp.headers.getSetCookie() : null);
+    const setCookie = rawCookies || resp.headers.get('set-cookie');
     if (setCookie) {
-      cookies = setCookie.map(c => c.split(';')[0]).join('; ');
+      cookies = (Array.isArray(setCookie) ? setCookie : [setCookie]).map(c => c.split(';')[0]).join('; ');
       console.log('NSE session initialized');
     }
   } catch (e) {

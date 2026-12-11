@@ -37,6 +37,8 @@ function validatePositiveNumber(value, label, max = 1e9) {
  * If Redis is configured and a cache hit exists, returns { ...value, cached: true }.
  * Otherwise computes, stores to Redis, returns { ...value, cached: false }.
  */
+const inflight = new Map();
+
 async function cachedJson(key, ttlSec, compute, res) {
   try {
     const hit = await cacheGet(key);
@@ -44,17 +46,36 @@ async function cachedJson(key, ttlSec, compute, res) {
   } catch {
     // fall through to compute
   }
+  if (inflight.has(key)) {
+    try {
+      const value = await inflight.get(key);
+      return res.json({ ...value, cached: true });
+    } catch (err) {
+      const status = Number.isInteger(err.statusCode) && err.statusCode >= 400 && err.statusCode < 600
+        ? err.statusCode : 500;
+      return res.status(status).json({ error: err.message || 'Internal error' });
+    }
+  }
+  const pending = (async () => {
+    const value = await compute();
+    try { await cacheSet(key, value, ttlSec); } catch { /* cache write failure is non-fatal */ }
+    return value;
+  })();
+  inflight.set(key, pending);
   let value;
   try {
-    value = await compute();
+    value = await pending;
   } catch (err) {
     const status = Number.isInteger(err.statusCode) && err.statusCode >= 400 && err.statusCode < 600
       ? err.statusCode : 500;
     return res.status(status).json({ error: err.message || 'Internal error' });
+  } finally {
+    inflight.delete(key);
   }
-  try { await cacheSet(key, value, ttlSec); } catch { /* cache write failure is non-fatal */ }
   return res.json({ ...value, cached: false });
 }
+
+const MAX_LEGS_GW = 24;
 
 async function cacheGet(key) {
   try { return cache.getJson(key); } catch { return null; }
@@ -89,6 +110,7 @@ app.post('/api/portfolio-greeks', (req, res) => {
   if (!Array.isArray(legs) || typeof spot !== 'number' || typeof years !== 'number') {
     return res.status(400).json({ error: 'Missing/invalid fields: legs, spot, years' });
   }
+  if (legs.length > MAX_LEGS_GW) return res.status(400).json({ error: 'Too many legs (max 24)' });
   const key = `greeksp:${JSON.stringify({ legs, spot, years, vol, rate, lotSize })}`;
   const compute = async () => {
     const g = pricing.portfolioGreeks(legs, spot, years, vol, rate, lotSize);
@@ -103,6 +125,7 @@ app.post('/api/payoff-stats', (req, res) => {
   if (!Array.isArray(legs) || typeof spot !== 'number' || typeof years !== 'number') {
     return res.status(400).json({ error: 'Missing/invalid fields: legs, spot, years' });
   }
+  if (legs.length > MAX_LEGS_GW) return res.status(400).json({ error: 'Too many legs (max 24)' });
   const key = `payoff:${JSON.stringify({ legs, lotSize, spot, years, vol })}`;
   const compute = async () => {
     const stats = pricing.computePayoffStats({ legs, lotSize, spot, years, vol });
@@ -176,6 +199,7 @@ app.post('/api/strategy/validate', (req, res) => {
   if (!Array.isArray(legs) || typeof spot !== 'number') {
     return res.status(400).json({ error: 'Missing/invalid fields: legs, spot' });
   }
+  if (legs.length > MAX_LEGS_GW) return res.status(400).json({ error: 'Too many legs (max 24)' });
   const key = `validate:${JSON.stringify({ legs, spot, lotSize })}`;
   const compute = async () => pricing.validateStrategy(legs, spot, lotSize);
   return cachedJson(key, cache.GREEKS_TTL_SECONDS, compute, res);
@@ -197,8 +221,8 @@ app.post('/api/backtest/monte-carlo', (req, res) => {
   const { config, count } = req.body || {};
   if (typeof config !== 'object') return res.status(400).json({ error: 'config required' });
   const requestedCount = count == null ? 20 : count;
-  if (!Number.isInteger(requestedCount) || requestedCount < 1 || requestedCount > 500) {
-    return res.status(400).json({ error: 'count must be an integer between 1 and 500' });
+  if (!Number.isInteger(requestedCount) || requestedCount < 1 || requestedCount > 200) {
+    return res.status(400).json({ error: 'count must be an integer between 1 and 200' });
   }
   try {
     const result = backtest.runMonteCarlo(config, requestedCount);
@@ -301,8 +325,9 @@ app.post('/api/ai/recommend', async (req, res) => {
   }
 });
 
-// ── Static serve for index.html if gateway is root server ──
-app.use(express.static(path.join(process.cwd())));
+// NOTE: no static file serving here. The gateway is API-only; pages and
+// assets are served by Nifty_Option_Chain_Server.js with an allowlist.
+// (Previously this served the whole repo root, exposing source and config.)
 
 const PORT = process.env.PORT || 3000;
 

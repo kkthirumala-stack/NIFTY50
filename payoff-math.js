@@ -543,12 +543,15 @@
     // For naked short straddle/strangle: SPAN ≈ (spot × lotSize × 15%) − credit
     // For spreads: margin ≈ max loss per leg set × lots
     let margin = 0;
+    const sellQty = sells.reduce((n, l) => n + Math.abs(Number(l.qty || 1)), 0);
+    const netShortQty = (type) => optLegs.filter(l => l.type === type)
+      .reduce((n, l) => n + (l.action === 'SELL' ? 1 : -1) * Math.abs(Number(l.qty || 1)), 0);
 
     if (sells.length > 0 && buys.length === 0) {
       // Naked selling: worst case = (strike − 0) × lots for puts, or unlimited for calls
       // Use conservative: ATM strike × lotSize × 12% (typical SPAN for NIFTY naked)
       const atm = Math.round(s / CONFIG.STRIKE_STEP) * CONFIG.STRIKE_STEP;
-      const nakedMargin = atm * lots * 0.12; // 12% of notional
+      const nakedMargin = atm * lots * Math.max(1, sellQty) * 0.12; // 12% of notional per net short lot
       margin = Math.max(0, nakedMargin - netCreditPerLot * lots);
     } else if (sells.length > 0 && buys.length > 0) {
       // Defined risk: compute max loss from payoff
@@ -557,9 +560,10 @@
       if (st && Number.isFinite(st.maxLoss)) {
         margin = Math.max(0, -st.maxLoss);            // already in INR incl. qty and lot size
       } else {
-        // Loss is unbounded (e.g. unhedged short call leg): fall back to the naked-sell heuristic
+        // Loss is unbounded (e.g. unhedged short call leg): scale the naked heuristic by net short tail qty
         const atm = Math.round(s / CONFIG.STRIKE_STEP) * CONFIG.STRIKE_STEP;
-        margin = Math.max(0, atm * lots * 0.12 - netCreditPerLot * lots);
+        const tailQty = Math.max(0, netShortQty('CE')) + Math.max(0, netShortQty('PE'));
+        margin = Math.max(0, atm * lots * Math.max(1, tailQty) * 0.12 - netCreditPerLot * lots);
       }
     } else {
       // Long-only: premium paid is the max loss
@@ -574,8 +578,12 @@
       margin += futNotional * 0.12;
     }
 
-    // Add exposure margin (typically 3-5% for index options)
-    const exposureMargin = s * lots * 0.03;
+    // Exposure margin (typically 3-5% for index options): only on short/futures
+    // exposure, scaled by lots at risk; long-only books need none beyond premium.
+    const futQty = futLegs.reduce((n, l) => n + Math.abs(Number(l.qty || 1)), 0);
+    const netShortTotal = Math.max(0, netShortQty('CE')) + Math.max(0, netShortQty('PE'));
+    const exposureUnits = Math.max(netShortTotal, futQty);
+    const exposureMargin = exposureUnits > 0 ? s * lots * 0.03 * exposureUnits : 0;
     return {
       spnMargin: Math.round(margin),
       exposureMargin: Math.round(exposureMargin),

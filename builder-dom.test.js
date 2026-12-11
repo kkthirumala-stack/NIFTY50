@@ -761,9 +761,9 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   // Mega Range (~₹8.3L) is above the 5L line, the 1:4 (~₹2.5L) below it.
   setFilter('lowmargin');
   names = rowNames();
-  assert.equal(names.length, 35, 'lowmargin shows 35 rows (33 pre-round-10 + A9/A11, ~₹2.2L estimated margin each)');
+  assert.equal(names.length, 21, 'lowmargin shows 21 rows (margin now scales with net short qty + exposure; 14 rows moved above the 5L line)');
   assert.ok(!names.includes('Mega Range All-In-One 24-Leg (POP >95%)'), 'Mega Range hidden by lowmargin');
-  assert.ok(names.includes('Long Range 1:4 Call Ratio Spread'), '1:4 shown by lowmargin');
+  assert.ok(!names.includes('Long Range 1:4 Call Ratio Spread'), '1:4 hidden by lowmargin (net-short tail margin now exceeds 5L)');
   assert.ok(everyPasses(names, 'lowmargin'), 'every visible row passes the lowmargin predicate');
   setFilter('highroc');
   names = rowNames();
