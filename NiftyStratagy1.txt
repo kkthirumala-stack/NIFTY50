@@ -1,0 +1,1911 @@
+
+NIFTY Strategy Builder & Best-Leg Optimizer
+
+# NIFTY Strategy Builder, Backtester & Option Simulator
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NIFTY Strategy Builder, Backtester & Option Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+  <style>
+    :root {
+      --bg-app: #0b0f19;
+      --bg-card: #111827;
+      --border: #374151;
+    }
+    body {
+      background-color: var(--bg-app);
+      color: #f3f4f6;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+    }
+    .badge-buy {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    .badge-sell {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+    .leaderboard-card {
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .leaderboard-card:hover, .leaderboard-card.selected {
+      border-color: #3b82f6;
+      background-color: #172033;
+      transform: translateY(-2px);
+    }
+    input, select {
+      background-color: #1f2937;
+      border: 1px solid #374151;
+      color: #f9fafb;
+      border-radius: 0.375rem;
+      padding: 0.35rem 0.55rem;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #3b82f6;
+    }
+  </style>
+</head>
+<body class="min-h-screen p-3 md:p-5">
+  <div class="max-w-7xl mx-auto space-y-4">
+
+    <!-- HEADER & LIVE NIFTY SPOT + MULTI-EXPIRY SELECTOR -->
+    <header class="card p-4 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 text-xs font-bold bg-blue-600 text-white rounded">NSE NIFTY 50</span>
+            <h1 class="text-lg md:text-xl font-bold tracking-tight">Strategy Builder, Backtester & Option Simulator</h1>
+            <button id="copySourceBtn" class="text-[11px] bg-gray-800 hover:bg-gray-700 text-blue-300 border border-blue-500/40 px-2.5 py-0.5 rounded font-semibold transition">
+              📋 Copy Full Code
+            </button>
+          </div>
+          <p class="text-xs text-gray-400 mt-1">
+            <strong>1:4 Call/Put Ratios</strong> • <strong>Multi-Expiry</strong> • <strong>OI Payoff Overlay</strong> • <strong>Historical Backtest</strong> • <strong>Option Simulator</strong>
+          </p>
+        </div>
+
+        <!-- PROMINENT NIFTY SPOT BADGE -->
+        <div class="bg-gray-900 border border-emerald-500/40 rounded-lg px-3.5 py-2 flex items-center gap-3 shrink-0">
+          <div>
+            <span class="text-[10px] uppercase tracking-wider text-gray-400 block">NIFTY 50 Spot</span>
+            <span id="headerSpotDisplay" class="text-lg font-extrabold text-emerald-400">25,698.90</span>
+          </div>
+          <div class="text-right">
+            <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold block">+50.40 (+0.20%)</span>
+            <span class="text-[10px] text-gray-400 block mt-0.5">Max Pain: 25,700 | PCR: 0.90</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- MARKET & MULTI-EXPIRY INPUTS -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+        <div>
+          <label class="block text-gray-400 mb-1">Spot Price (₹)</label>
+          <input type="number" id="spotInput" value="25698.90" step="10" class="w-full font-semibold" />
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Primary Expiry</label>
+          <select id="expirySelect" class="w-full font-semibold"></select>
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Days Left (DTE)</label>
+          <input type="number" id="dteInput" value="2" min="1" max="730" class="w-full font-semibold" />
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">India VIX (%)</label>
+          <input type="number" id="vixInput" value="15.06" step="0.1" class="w-full font-semibold" />
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Lot Size</label>
+          <input type="number" id="lotSizeInput" value="65" min="1" class="w-full font-semibold" />
+        </div>
+      </div>
+    </header>
+
+    <!-- OPTIMIZER & TOP 3 LEADERBOARD -->
+    <section class="card p-4">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Market Outlook / Strategy Family</label>
+            <select id="viewSelect" class="w-full text-sm">
+              <option value="RATIO_1_4_ALL">1:4 Call & Put Ratios (All 1x4 Setups)</option>
+              <option value="CALL_RATIO_1_4">1:4 Call Ratio (1x4 Front & Back)</option>
+              <option value="PUT_RATIO_1_4">1:4 Put Ratio (1x4 Front & Back)</option>
+              <option value="CALENDAR_MULTI">Multi-Expiry Calendar & Diagonal Spreads</option>
+              <option value="NEUTRAL">Range-Bound (Neutral / Sideways)</option>
+              <option value="BULLISH">Bullish (Upside Breakout)</option>
+              <option value="BEARISH">Bearish (Downside Breakdown)</option>
+              <option value="VOLATILE">High Volatility (Big Move Either Way)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Risk Profile</label>
+            <select id="riskSelect" class="w-full text-sm">
+              <option value="ALL">All Setups (Include 1:4 Ratios & Naked)</option>
+              <option value="DEFINED">Defined Risk Only (Hedged Wings)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Max Loss Cap per Lot (₹)</label>
+            <input type="number" id="maxLossCap" value="35000" step="1000" class="w-full text-sm" />
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="addCustomExpBtn" class="bg-gray-800 hover:bg-gray-700 border border-gray-600 text-gray-200 font-medium px-3 py-2 rounded-lg text-xs">
+            + Custom Expiry
+          </button>
+          <button id="optimizeBtn" class="bg-blue-600 hover:bg-blue-500 text-white font-semibold px-4 py-2 rounded-lg text-sm shadow">
+            ⚡ Find Best Legs
+          </button>
+        </div>
+      </div>
+
+      <!-- CUSTOM EXPIRY INLINE BAR -->
+      <div id="customExpiryBar" class="hidden mt-3 p-3 rounded-lg bg-gray-900 border border-blue-500/40 flex flex-wrap items-end gap-3 text-xs">
+        <div>
+          <label class="block text-gray-400 mb-1">Expiry Label (e.g., 27 Apr)</label>
+          <input type="text" id="customExpName" placeholder="e.g., 27 Apr" class="w-36" />
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Days to Expiry (DTE)</label>
+          <input type="number" id="customExpDte" value="142" min="1" max="730" class="w-24" />
+        </div>
+        <button id="saveCustomExpBtn" class="bg-blue-600 hover:bg-blue-500 text-white font-semibold px-3 py-1.5 rounded">Add Expiry</button>
+        <button onclick="document.getElementById('customExpiryBar').classList.add('hidden')" class="text-gray-400 hover:text-white px-2 py-1.5">Cancel</button>
+      </div>
+
+      <div class="mt-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-gray-400">
+            Top 3 Ranked Leg Combinations for <span id="selectedExpiryBadge" class="text-white">08 Dec 2026 (Weekly)</span>
+          </h2>
+          <span id="oneSdBadge" class="text-xs text-blue-400 font-medium">1-SD Expected Move: ±286 pts</span>
+        </div>
+        <div id="leaderboardGrid" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- MAIN SPLIT WORKBENCH: LEGS TABLE + PAYOFF & OI CHART -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+      <!-- LEFT: EDITABLE LEGS & KPI SUMMARY -->
+      <section class="card p-4 lg:col-span-6 flex flex-col justify-between space-y-3">
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 id="activeStrategyTitle" class="font-bold text-base text-white">Active Strategy</h3>
+              <p id="activeStrategySub" class="text-xs text-gray-400">Click any ranked setup above or edit legs below</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="saveToBasketBtn" class="text-xs bg-emerald-900/50 hover:bg-emerald-800/70 text-emerald-200 border border-emerald-500/40 px-2 py-1.5 rounded font-medium">
+                ★ Save
+              </button>
+              <button id="resetSetupBtn" class="text-xs bg-amber-900/50 hover:bg-amber-800/70 text-amber-200 border border-amber-500/40 px-2 py-1.5 rounded font-medium">
+                ↺ Reset
+              </button>
+              <button id="toggleChainModalBtn" class="text-xs bg-indigo-900/50 hover:bg-indigo-800/70 text-indigo-200 border border-indigo-500/40 px-2 py-1.5 rounded font-medium">
+                📊 OI & Prem
+              </button>
+              <button id="addLegBtn" class="text-xs bg-gray-800 hover:bg-gray-700 border border-gray-600 px-2 py-1.5 rounded font-medium">
+                + Leg
+              </button>
+            </div>
+          </div>
+
+          <!-- COLLAPSIBLE LIVE OPTION CHAIN OI & PREMIUM OVERRIDE PANEL -->
+          <div id="chainOverridePanel" class="hidden mb-3 p-3 rounded-lg bg-gray-900 border border-indigo-500/40 text-xs space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-indigo-300">Live Option Chain OI & Premium Override</span>
+              <button onclick="document.getElementById('chainOverridePanel').classList.add('hidden')" class="text-gray-400 hover:text-white">✕</button>
+            </div>
+            <div class="max-h-36 overflow-y-auto border border-gray-800 rounded">
+              <table class="w-full text-left text-[11px]">
+                <thead class="bg-gray-800 text-gray-300 sticky top-0">
+                  <tr>
+                    <th class="py-1 px-2">Strike</th>
+                    <th class="py-1 px-2 text-rose-400">Call OI (L)</th>
+                    <th class="py-1 px-2 text-emerald-400">Put OI (L)</th>
+                    <th class="py-1 px-2">CE Prem</th>
+                    <th class="py-1 px-2">PE Prem</th>
+                  </tr>
+                </thead>
+                <tbody id="oiOverrideTableBody" class="divide-y divide-gray-800"></tbody>
+              </table>
+            </div>
+            <div class="flex justify-end">
+              <button id="applyChainOverridesBtn" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-3 py-1 rounded text-[11px]">
+                Apply Live OI & Premiums
+              </button>
+            </div>
+          </div>
+
+          <!-- WARNINGS -->
+          <div id="ratioWarningBanner" class="hidden mb-2 p-2 rounded-lg bg-amber-950/60 border border-amber-500/50 text-amber-200 text-xs">
+            <strong>⚠️ Unhedged 1:4 Ratio Tail Risk:</strong> 3x naked short contracts beyond breakeven. Use the <strong>Loss Adjustment</strong> panel below to cap tail risk.
+          </div>
+          <div id="multiExpiryBanner" class="hidden mb-2 p-2 rounded-lg bg-blue-950/60 border border-blue-500/50 text-blue-200 text-xs">
+            <strong>📅 Multi-Expiry Active:</strong> Payoff evaluated at the <strong>nearest leg expiry</strong> using Black-Scholes forward pricing for longer legs.
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="text-gray-400 border-b border-gray-700">
+                <tr>
+                  <th class="py-1.5 pr-1">Side</th>
+                  <th class="py-1.5 px-1">Lots</th>
+                  <th class="py-1.5 px-1">Expiry</th>
+                  <th class="py-1.5 px-1">Strike</th>
+                  <th class="py-1.5 px-1">Type</th>
+                  <th class="py-1.5 px-1">Prem (₹)</th>
+                  <th class="py-1.5 px-1">Delta</th>
+                  <th class="py-1.5 pl-1 text-right">Del</th>
+                </tr>
+              </thead>
+              <tbody id="legsTableBody" class="divide-y divide-gray-800"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- KPI BAR -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-gray-800 text-xs">
+          <div class="bg-gray-900 p-2 rounded border border-gray-800">
+            <span class="text-gray-400 block text-[11px]">Max Profit</span>
+            <strong id="kpiMaxProfit" class="text-sm text-emerald-400">₹0</strong>
+          </div>
+          <div class="bg-gray-900 p-2 rounded border border-gray-800">
+            <span class="text-gray-400 block text-[11px]">Max Loss</span>
+            <strong id="kpiMaxLoss" class="text-sm text-rose-400">₹0</strong>
+          </div>
+          <div class="bg-gray-900 p-2 rounded border border-gray-800">
+            <span class="text-gray-400 block text-[11px]">Breakeven(s)</span>
+            <strong id="kpiBreakevens" class="text-sm text-gray-100">-</strong>
+          </div>
+          <div class="bg-gray-900 p-2 rounded border border-gray-800">
+            <span class="text-gray-400 block text-[11px]">Est. POP / EV</span>
+            <strong id="kpiPopEv" class="text-sm text-blue-400">-</strong>
+          </div>
+        </div>
+
+        <!-- GREEKS & MARGIN STRIP -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs bg-gray-900/70 p-2 rounded border border-gray-800">
+          <div><span class="text-gray-400">Delta:</span> <strong id="greekDelta" class="text-white">0.00</strong></div>
+          <div><span class="text-gray-400">Theta:</span> <strong id="greekTheta" class="text-emerald-400">₹0/d</strong></div>
+          <div><span class="text-gray-400">Vega:</span> <strong id="greekVega" class="text-white">₹0</strong></div>
+          <div><span class="text-gray-400">Prem:</span> <strong id="netPremDisplay" class="text-white">₹0</strong></div>
+          <div><span class="text-gray-400">Margin:</span> <strong id="estMarginDisplay" class="text-amber-300">₹0</strong></div>
+        </div>
+      </section>
+
+      <!-- RIGHT: INTERACTIVE PAYOFF + CALL/PUT OI + SPOT + SIMULATED CURVE -->
+      <section class="card p-4 lg:col-span-6 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div>
+            <h3 id="chartTitleHeading" class="font-bold text-sm">Payoff Curve + Call/Put OI Walls + Spot Price</h3>
+            <p class="text-[11px] text-gray-400">
+              <span class="text-rose-400 font-semibold">Red Bars = Call OI</span> •
+              <span class="text-emerald-400 font-semibold">Green Bars = Put OI</span> •
+              <span class="text-amber-400 font-semibold">Yellow = Spot</span> •
+              <span class="text-purple-400 font-semibold">Purple = Sim Day</span>
+            </p>
+          </div>
+          <label class="flex items-center gap-1.5 text-xs text-gray-300 cursor-pointer">
+            <input type="checkbox" id="toggleOiBars" checked class="accent-blue-500" />
+            Show OI Bars
+          </label>
+        </div>
+        <div class="relative flex-1 min-h-[320px]">
+          <canvas id="payoffChart"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <!-- INTERACTIVE MULTI-VARIABLE OPTION SIMULATOR (SPOT + TIME DECAY + IV) -->
+    <section class="card p-4 space-y-3 border-purple-500/40">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-gray-800 pb-2.5">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            🎛️ Interactive Option Simulator (Spot Move + Time Decay + IV Shift)
+          </h2>
+          <p class="text-xs text-gray-400">
+            Simulate forward in time toward expiry, shift India VIX, and move NIFTY Spot to inspect live option prices, Greeks, and simulated MTM P&L.
+          </p>
+        </div>
+        <button id="resetSimBtn" class="text-xs bg-purple-900/50 hover:bg-purple-800/70 text-purple-200 border border-purple-500/40 px-3 py-1.5 rounded font-medium self-start">
+          ↺ Reset Simulator to T+0
+        </button>
+      </div>
+
+      <!-- 3 SIMULATOR SLIDERS -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-gray-900/80 p-3 rounded-lg border border-gray-800 text-xs">
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-gray-400">1. Simulated Spot Move:</span>
+            <strong id="simSpotReadout" class="text-blue-400">25,699 (0 pts)</strong>
+          </div>
+          <input type="range" id="simMoveSlider" min="-700" max="700" step="25" value="0" class="w-full accent-blue-500" />
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-gray-400">2. Days Elapsed (Time Decay):</span>
+            <strong id="simDaysReadout" class="text-purple-400">Day 0 (2 DTE left)</strong>
+          </div>
+          <input type="range" id="simDaysSlider" min="0" max="2" step="1" value="0" class="w-full accent-purple-500" />
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-gray-400">3. India VIX / IV Shift:</span>
+            <strong id="simIvReadout" class="text-amber-400">15.06% (0.0%)</strong>
+          </div>
+          <input type="range" id="simIvSlider" min="-6" max="10" step="0.5" value="0" class="w-full accent-amber-500" />
+        </div>
+      </div>
+
+      <!-- SIMULATED LIVE OUTPUT STRIP & LEG-BY-LEG SIMULATOR TABLE -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs bg-purple-950/25 p-2.5 rounded-lg border border-purple-500/30">
+        <div>
+          <span class="text-gray-400 block text-[11px]">Simulated MTM P&L</span>
+          <strong id="simMtmReadout" class="text-base text-emerald-400">₹0</strong>
+        </div>
+        <div>
+          <span class="text-gray-400 block text-[11px]">Sim ROI on Margin</span>
+          <strong id="simRoiReadout" class="text-sm text-white">0.00%</strong>
+        </div>
+        <div>
+          <span class="text-gray-400 block text-[11px]">Sim Net Delta</span>
+          <strong id="simDeltaReadout" class="text-sm text-blue-300">0.00</strong>
+        </div>
+        <div>
+          <span class="text-gray-400 block text-[11px]">Sim Net Theta</span>
+          <strong id="simThetaReadout" class="text-sm text-emerald-300">₹0/d</strong>
+        </div>
+        <div>
+          <span class="text-gray-400 block text-[11px]">Sim Net Vega</span>
+          <strong id="simVegaReadout" class="text-sm text-amber-300">₹0</strong>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="text-gray-400 border-b border-gray-800">
+            <tr>
+              <th class="py-1.5 pr-2">Leg</th>
+              <th class="py-1.5 px-2">Entry Prem</th>
+              <th class="py-1.5 px-2 text-purple-300">Simulated Prem</th>
+              <th class="py-1.5 px-2">Sim Delta</th>
+              <th class="py-1.5 px-2">Sim Theta/d</th>
+              <th class="py-1.5 pl-2 text-right">Leg Sim P&L</th>
+            </tr>
+          </thead>
+          <tbody id="simLegsTableBody" class="divide-y divide-gray-800"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- HISTORICAL STRATEGY BACKTESTER (RECENT NIFTY SESSIONS & REGIMES) -->
+    <section class="card p-4 space-y-4 border-cyan-500/40">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-3 border-b border-gray-800 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            📈 Historical NIFTY Strategy Backtester (Sep – Dec 2026 Market Data)
+          </h2>
+          <p class="text-xs text-gray-400 mt-0.5">
+            Tests your active leg structure (relative to ATM) across historical NIFTY 50 & India VIX rolling expiry windows from September to December 2026.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-end gap-2.5 text-xs">
+          <div>
+            <label class="block text-gray-400 mb-1">Holding Window</label>
+            <select id="btWindowSelect" class="font-semibold">
+              <option value="2">2-Day Expiry Sprint (Tue Expiry)</option>
+              <option value="5" selected>5-Session Weekly Cycle</option>
+              <option value="10">10-Session Bi-Weekly Cycle</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">Stop-Loss Rule</label>
+            <select id="btSlSelect" class="font-semibold">
+              <option value="NONE">Hold to Expiry (No SL)</option>
+              <option value="15000">Exit if Loss &gt; ₹15,000/lot</option>
+              <option value="25000">Exit if Loss &gt; ₹25,000/lot</option>
+            </select>
+          </div>
+          <button id="runBacktestBtn" class="bg-cyan-600 hover:bg-cyan-500 text-white font-semibold px-4 py-1.5 rounded-lg text-xs shadow">
+            ▶ Run Backtest on Active Legs
+          </button>
+        </div>
+      </div>
+
+      <!-- BACKTEST SUMMARY METRICS -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+        <div class="bg-gray-900 p-2.5 rounded border border-gray-800">
+          <span class="text-gray-400 block">Total Net P&L</span>
+          <strong id="btTotalPnl" class="text-sm text-emerald-400">₹0</strong>
+        </div>
+        <div class="bg-gray-900 p-2.5 rounded border border-gray-800">
+          <span class="text-gray-400 block">Win Rate (Trades)</span>
+          <strong id="btWinRate" class="text-sm text-white">0% (0/0)</strong>
+        </div>
+        <div class="bg-gray-900 p-2.5 rounded border border-gray-800">
+          <span class="text-gray-400 block">Avg Profit / Trade</span>
+          <strong id="btAvgPnl" class="text-sm text-blue-400">₹0</strong>
+        </div>
+        <div class="bg-gray-900 p-2.5 rounded border border-gray-800">
+          <span class="text-gray-400 block">Best Trade</span>
+          <strong id="btBestTrade" class="text-sm text-emerald-400">₹0</strong>
+        </div>
+        <div class="bg-gray-900 p-2.5 rounded border border-gray-800">
+          <span class="text-gray-400 block">Worst Drawdown</span>
+          <strong id="btWorstTrade" class="text-sm text-rose-400">₹0</strong>
+        </div>
+      </div>
+
+      <!-- EQUITY CURVE + TRADE LOG -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-5 bg-gray-900/60 p-3 rounded-lg border border-gray-800 min-h-[210px]">
+          <canvas id="backtestChart"></canvas>
+        </div>
+        <div class="lg:col-span-7 max-h-[220px] overflow-y-auto border border-gray-800 rounded-lg">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-gray-900 text-gray-400 sticky top-0">
+              <tr>
+                <th class="py-2 px-2">Entry Date</th>
+                <th class="py-2 px-2">Exit Date</th>
+                <th class="py-2 px-2">Entry → Exit Spot</th>
+                <th class="py-2 px-2">VIX</th>
+                <th class="py-2 px-2 text-right">Trade P&L (₹)</th>
+              </tr>
+            </thead>
+            <tbody id="backtestTableBody" class="divide-y divide-gray-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SAVED STRATEGY COMPARISON BASKET -->
+    <section id="strategyBasketSection" class="hidden card p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-white">★ Saved Strategy Comparison Basket</h2>
+          <p class="text-xs text-gray-400">Compare shortlisted setups side-by-side or click "Load" to restore into the workbench.</p>
+        </div>
+        <button id="clearBasketBtn" class="text-xs text-rose-400 hover:text-rose-300 font-medium">Clear Basket</button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="text-gray-400 border-b border-gray-800">
+            <tr>
+              <th class="py-2 pr-2">Strategy & Expiry</th>
+              <th class="py-2 px-2">Legs</th>
+              <th class="py-2 px-2">Max Profit</th>
+              <th class="py-2 px-2">Max Loss</th>
+              <th class="py-2 px-2">Breakevens</th>
+              <th class="py-2 px-2">POP / EV</th>
+              <th class="py-2 pl-2 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="basketTableBody" class="divide-y divide-gray-800"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TRADE ADJUSTMENT & PROFIT SCALING ENGINE -->
+    <section class="card p-4 space-y-3">
+      <div class="border-b border-gray-800 pb-2.5">
+        <h2 class="text-base font-bold text-white flex items-center gap-2">
+          🛠️ Live Trade Adjustment & Profit-Scaling Playbook
+        </h2>
+        <p class="text-xs text-gray-400 mt-0.5">
+          Uses your current <strong>Simulated Spot</strong> above to generate <strong>1-Click Defensive Adjustments</strong> (when going into loss) or <strong>Profit-Booster Legs</strong> (when moving into profit).
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-rose-950/20 border border-rose-500/30 rounded-lg p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-rose-400">🛡️ When Going Into Loss (Defensive Adjustments)</h3>
+            <span class="text-[11px] text-rose-300/80">Cap Tail Risk & Widen Breakeven</span>
+          </div>
+          <div id="lossAdjustmentsList" class="space-y-2 text-xs"></div>
+        </div>
+
+        <div class="bg-emerald-950/20 border border-emerald-500/30 rounded-lg p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400">🚀 When Going Into Profit (Add Legs to Maximize Gain)</h3>
+            <span class="text-[11px] text-emerald-300/80">Lock Gains & Harvest Extra Theta</span>
+          </div>
+          <div id="profitAdjustmentsList" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MESSAGE BOX -->
+    <div id="toastBox" class="hidden fixed bottom-4 right-4 bg-gray-800 border border-blue-500 text-white px-4 py-2.5 rounded-lg shadow-lg text-xs z-50"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. HISTORICAL NIFTY 50 & INDIA VIX DATA (SEP – DEC 2026) FOR BACKTESTING
+    // =========================================================================
+    const NIFTY_HISTORY = [
+      { date: '18 Sep 2026', spot: 23346.40, vix: 11.39 },
+      { date: '21 Sep 2026', spot: 23414.30, vix: 11.25 },
+      { date: '22 Sep 2026', spot: 23329.00, vix: 11.00 },
+      { date: '23 Sep 2026', spot: 23446.80, vix: 10.35 },
+      { date: '24 Sep 2026', spot: 23063.10, vix: 12.69 },
+      { date: '25 Sep 2026', spot: 23140.50, vix: 12.16 },
+      { date: '28 Sep 2026', spot: 22780.25, vix: 13.64 },
+      { date: '29 Sep 2026', spot: 22716.20, vix: 13.41 },
+      { date: '30 Sep 2026', spot: 22620.45, vix: 13.49 },
+      { date: '01 Oct 2026', spot: 22421.95, vix: 14.46 },
+      { date: '05 Oct 2026', spot: 22555.75, vix: 14.78 },
+      { date: '06 Oct 2026', spot: 22776.10, vix: 13.61 },
+      { date: '07 Oct 2026', spot: 22603.05, vix: 13.89 },
+      { date: '08 Oct 2026', spot: 22231.80, vix: 15.28 },
+      { date: '09 Oct 2026', spot: 22520.45, vix: 14.38 },
+      { date: '12 Oct 2026', spot: 22363.35, vix: 15.25 },
+      { date: '13 Oct 2026', spot: 22721.95, vix: 14.12 },
+      { date: '14 Oct 2026', spot: 22622.70, vix: 14.63 },
+      { date: '15 Oct 2026', spot: 22997.35, vix: 14.03 },
+      { date: '16 Oct 2026', spot: 23146.15, vix: 14.06 },
+      { date: '19 Oct 2026', spot: 22888.95, vix: 14.77 },
+      { date: '21 Oct 2026', spot: 22811.35, vix: 15.68 },
+      { date: '22 Oct 2026', spot: 22687.65, vix: 15.76 },
+      { date: '23 Oct 2026', spot: 22600.00, vix: 16.86 },
+      { date: '26 Oct 2026', spot: 22753.20, vix: 17.16 },
+      { date: '27 Oct 2026', spot: 22749.75, vix: 16.40 },
+      { date: '28 Oct 2026', spot: 22698.85, vix: 16.25 },
+      { date: '29 Oct 2026', spot: 22936.75, vix: 15.12 },
+      { date: '30 Oct 2026', spot: 23053.10, vix: 15.30 },
+      { date: '02 Nov 2026', spot: 23440.80, vix: 15.50 },
+      { date: '03 Nov 2026', spot: 23810.85, vix: 15.72 },
+      { date: '04 Nov 2026', spot: 23960.60, vix: 15.19 },
+      { date: '05 Nov 2026', spot: 24536.60, vix: 15.58 },
+      { date: '06 Nov 2026', spot: 25030.35, vix: 17.47 },
+      { date: '09 Nov 2026', spot: 25044.65, vix: 17.42 },
+      { date: '11 Nov 2026', spot: 25255.05, vix: 17.56 },
+      { date: '12 Nov 2026', spot: 25299.35, vix: 16.62 },
+      { date: '13 Nov 2026', spot: 25144.30, vix: 15.50 },
+      { date: '16 Nov 2026', spot: 25291.10, vix: 15.68 },
+      { date: '17 Nov 2026', spot: 25387.40, vix: 15.52 },
+      { date: '18 Nov 2026', spot: 25227.95, vix: 15.57 },
+      { date: '19 Nov 2026', spot: 25514.30, vix: 16.11 },
+      { date: '20 Nov 2026', spot: 25800.60, vix: 17.32 },
+      { date: '23 Nov 2026', spot: 25349.65, vix: 17.70 },
+      { date: '25 Nov 2026', spot: 25819.25, vix: 17.67 },
+      { date: '26 Nov 2026', spot: 25884.50, vix: 16.84 },
+      { date: '27 Nov 2026', spot: 25607.20, vix: 16.55 },
+      { date: '30 Nov 2026', spot: 26150.55, vix: 16.16 },
+      { date: '01 Dec 2026', spot: 25893.25, vix: 15.77 },
+      { date: '02 Dec 2026', spot: 25670.00, vix: 16.10 },
+      { date: '03 Dec 2026', spot: 25648.50, vix: 15.31 },
+      { date: '04 Dec 2026', spot: 25698.90, vix: 15.06 }
+    ];
+
+    // =========================================================================
+    // 2. MULTI-EXPIRY SCHEDULE
+    // =========================================================================
+    let EXPIRY_LIST = [
+      { id: '08 Dec', label: '08 Dec 2026 (Weekly)', group: 'December 2026 Expiries', dte: 2 },
+      { id: '15 Dec', label: '15 Dec 2026 (Weekly)', group: 'December 2026 Expiries', dte: 9 },
+      { id: '22 Dec', label: '22 Dec 2026 (Weekly)', group: 'December 2026 Expiries', dte: 16 },
+      { id: '29 Dec', label: '29 Dec 2026 (Monthly)', group: 'December 2026 Expiries', dte: 23 },
+      { id: '05 Jan', label: '05 Jan 2027 (Weekly)', group: 'January 2027 Expiries', dte: 30 },
+      { id: '12 Jan', label: '12 Jan 2027 (Weekly)', group: 'January 2027 Expiries', dte: 37 },
+      { id: '19 Jan', label: '19 Jan 2027 (Weekly)', group: 'January 2027 Expiries', dte: 44 },
+      { id: '25 Jan', label: '25 Jan 2027 (Mon Monthly*)', group: 'January 2027 Expiries', dte: 50 },
+      { id: '23 Feb', label: '23 Feb 2027 (Monthly)', group: '2027 Monthly & Quarterly', dte: 79 },
+      { id: '30 Mar', label: '30 Mar 2027 (Quarterly)', group: '2027 Monthly & Quarterly', dte: 114 },
+      { id: '29 Jun', label: '29 Jun 2027 (Quarterly)', group: '2027 Monthly & Quarterly', dte: 205 },
+      { id: '28 Sep', label: '28 Sep 2027 (Quarterly)', group: '2027 Monthly & Quarterly', dte: 296 },
+      { id: '28 Dec', label: '28 Dec 2027 (Far Year-End)', group: '2027 Monthly & Quarterly', dte: 387 }
+    ];
+
+    function populatePrimaryExpiryDropdown(selectIdToKeep = null) {
+      const sel = document.getElementById('expirySelect');
+      const currentVal = selectIdToKeep || (sel.options[sel.selectedIndex]?.dataset?.code) || '08 Dec';
+      const groups = {};
+      EXPIRY_LIST.forEach(item => {
+        if (!groups[item.group]) groups[item.group] = [];
+        groups[item.group].push(item);
+      });
+      sel.innerHTML = Object.keys(groups).map(g => {
+        const opts = groups[g].map(e =>
+          `<option value="${e.dte}" data-code="${e.id}" data-label="${e.label}" ${e.id === currentVal ? 'selected' : ''}>${e.label}</option>`
+        ).join('');
+        return `<optgroup label="${g}">${opts}</optgroup>`;
+      }).join('');
+    }
+
+    function getExpiryDte(expId, fallbackDte) {
+      const found = EXPIRY_LIST.find(e => e.id === expId);
+      return found ? found.dte : fallbackDte;
+    }
+
+    function getNextExpiryObj(currentExpId) {
+      const idx = EXPIRY_LIST.findIndex(e => e.id === currentExpId);
+      return (idx >= 0 && idx + 1 < EXPIRY_LIST.length) ? EXPIRY_LIST[idx + 1] : EXPIRY_LIST[1];
+    }
+
+    // =========================================================================
+    // 3. BLACK-SCHOLES PRICING & GREEKS ENGINE
+    // =========================================================================
+    const BlackScholes = {
+      cnd(x) {
+        const a1 = 0.31938153, a2 = -0.356563782, a3 = 1.781477937;
+        const a4 = -1.821255978, a5 = 1.330274429;
+        const L = Math.abs(x);
+        const K = 1.0 / (1.0 + 0.2316419 * L);
+        let w = 1.0 - (1.0 / Math.sqrt(2 * Math.PI)) * Math.exp(-L * L / 2.0) *
+          (a1 * K + a2 * K * K + a3 * Math.pow(K, 3) + a4 * Math.pow(K, 4) + a5 * Math.pow(K, 5));
+        return x < 0 ? 1.0 - w : w;
+      },
+      pdf(x) {
+        return (1.0 / Math.sqrt(2 * Math.PI)) * Math.exp(-0.5 * x * x);
+      },
+      calc(type, S, K, T, r, v) {
+        T = Math.max(T, 0.0005);
+        v = Math.max(v, 0.01);
+        const sqrtT = Math.sqrt(T);
+        const d1 = (Math.log(S / K) + (r + 0.5 * v * v) * T) / (v * sqrtT);
+        const d2 = d1 - v * sqrtT;
+
+        let price = 0, delta = 0, theta = 0;
+        if (type === 'CE') {
+          price = S * this.cnd(d1) - K * Math.exp(-r * T) * this.cnd(d2);
+          delta = this.cnd(d1);
+          theta = (-S * this.pdf(d1) * v / (2 * sqrtT) - r * K * Math.exp(-r * T) * this.cnd(d2)) / 365;
+        } else {
+          price = K * Math.exp(-r * T) * this.cnd(-d2) - S * this.cnd(-d1);
+          delta = this.cnd(d1) - 1;
+          theta = (-S * this.pdf(d1) * v / (2 * sqrtT) + r * K * Math.exp(-r * T) * this.cnd(-d2)) / 365;
+        }
+        const vega = (S * sqrtT * this.pdf(d1)) / 100;
+        return {
+          price: Math.max(0.5, Math.round(price * 20) / 20),
+          delta,
+          theta,
+          vega
+        };
+      }
+    };
+
+    // =========================================================================
+    // 4. APPLICATION STATE & STRIKE-WISE OI DATA
+    // =========================================================================
+    let activeLegs = [];
+    let originalBaseLegs = [];
+    let originalBaseTitle = '';
+    let rankedCandidates = [];
+    let savedBasket = [];
+    let payoffChart = null;
+    let backtestChart = null;
+    let pendingAdjustments = {};
+    let strikeChainMap = {};
+
+    function initStrikeChainMap(params) {
+      const { spot, iv, dte, riskFree } = params;
+      const atm = Math.round(spot / 50) * 50;
+      const T = dte / 365;
+
+      const anchorOI = {
+        25000: { callOI: 18, putOI: 121 }, 25200: { callOI: 22, putOI: 74 },
+        25400: { callOI: 35, putOI: 82 },  25500: { callOI: 48, putOI: 98 },
+        25600: { callOI: 64, putOI: 84 },  25700: { callOI: 92, putOI: 89 },
+        25750: { callOI: 86, putOI: 54 },  25800: { callOI: 105, putOI: 61 },
+        25900: { callOI: 112, putOI: 42 }, 26000: { callOI: 138, putOI: 49 },
+        26200: { callOI: 95, putOI: 19 },  26500: { callOI: 124, putOI: 15 },
+        27000: { callOI: 160, putOI: 12 }
+      };
+
+      for (let k = atm - 1000; k <= atm + 1000; k += 50) {
+        const ce = BlackScholes.calc('CE', spot, k, T, riskFree, iv).price;
+        const pe = BlackScholes.calc('PE', spot, k, T, riskFree, iv).price;
+        if (anchorOI[k]) {
+          strikeChainMap[k] = { callOI: anchorOI[k].callOI, putOI: anchorOI[k].putOI, cePrem: ce, pePrem: pe };
+        } else {
+          const dist = k - spot;
+          const callBase = dist >= -100 ? Math.max(12, Math.round(75 * Math.exp(-Math.pow((dist - 250) / 550, 2)))) : 14;
+          const putBase  = dist <= 100  ? Math.max(12, Math.round(72 * Math.exp(-Math.pow((dist + 250) / 550, 2)))) : 14;
+          strikeChainMap[k] = {
+            callOI: strikeChainMap[k]?.callOI ?? callBase,
+            putOI: strikeChainMap[k]?.putOI ?? putBase,
+            cePrem: ce,
+            pePrem: pe
+          };
+        }
+      }
+    }
+
+    function getOptionPrem(type, strike, params, customDte = null) {
+      const useDte = customDte !== null ? customDte : params.dte;
+      if (useDte === params.dte && strikeChainMap[strike]) {
+        return type === 'CE' ? strikeChainMap[strike].cePrem : strikeChainMap[strike].pePrem;
+      }
+      return BlackScholes.calc(type, params.spot, strike, useDte / 365, params.riskFree, params.iv).price;
+    }
+
+    function getMarketParams() {
+      const spot = parseFloat(document.getElementById('spotInput').value) || 25698.90;
+      const expSelect = document.getElementById('expirySelect');
+      const primaryExpCode = expSelect.options[expSelect.selectedIndex]?.dataset?.code || '08 Dec';
+      document.getElementById('headerSpotDisplay').textContent = spot.toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+      return {
+        spot,
+        primaryExpCode,
+        iv: (parseFloat(document.getElementById('vixInput').value) || 15.06) / 100,
+        dte: Math.max(1, parseInt(document.getElementById('dteInput').value) || 2),
+        lotSize: Math.max(1, parseInt(document.getElementById('lotSizeInput').value) || 65),
+        riskFree: 0.07
+      };
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      setTimeout(() => box.classList.add('hidden'), 3000);
+    }
+
+    // =========================================================================
+    // 5. MULTI-EXPIRY PAYOFF, BREAKEVEN & POP ANALYZER
+    // =========================================================================
+    function calcLegPayoffAtNearestExpiry(leg, spotAtEval, minLegDte, params) {
+      const legDte = getExpiryDte(leg.expiry, params.dte);
+      const remDte = Math.max(0, legDte - minLegDte);
+      if (remDte === 0) {
+        return leg.type === 'CE' ? Math.max(0, spotAtEval - leg.strike) : Math.max(0, leg.strike - spotAtEval);
+      }
+      return BlackScholes.calc(leg.type, spotAtEval, leg.strike, remDte / 365, params.riskFree, params.iv).price;
+    }
+
+    function evaluateLegs(legs, params) {
+      const { spot, iv, dte, lotSize } = params;
+      const legDtes = legs.map(l => getExpiryDte(l.expiry, dte));
+      const minLegDte = legDtes.length ? Math.min(...legDtes) : dte;
+      const maxLegDte = legDtes.length ? Math.max(...legDtes) : dte;
+      const isMultiExpiry = maxLegDte > minLegDte;
+
+      const T = Math.max(1, minLegDte) / 365;
+      const minS = Math.floor((spot * 0.85) / 10) * 10;
+      const maxS = Math.ceil((spot * 1.15) / 10) * 10;
+
+      let maxProfit = -Infinity;
+      let maxLoss = Infinity;
+      const breakevens = [];
+      let prevPnL = null;
+
+      for (let s = minS; s <= maxS; s += 10) {
+        let pnl = 0;
+        legs.forEach(leg => {
+          const sign = leg.side === 'BUY' ? 1 : -1;
+          const valAtEval = calcLegPayoffAtNearestExpiry(leg, s, minLegDte, params);
+          pnl += sign * (valAtEval - leg.premium) * leg.qty * lotSize;
+        });
+        maxProfit = Math.max(maxProfit, pnl);
+        maxLoss = Math.min(maxLoss, pnl);
+        if (prevPnL !== null && ((prevPnL < 0 && pnl >= 0) || (prevPnL >= 0 && pnl < 0))) {
+          breakevens.push(s);
+        }
+        prevPnL = pnl;
+      }
+
+      const netCallQty = legs.filter(l => l.type === 'CE').reduce((a, l) => a + (l.side === 'BUY' ? l.qty : -l.qty), 0);
+      const netPutQty  = legs.filter(l => l.type === 'PE').reduce((a, l) => a + (l.side === 'BUY' ? l.qty : -l.qty), 0);
+
+      const unlimitedProfit = netCallQty > 0;
+      const unlimitedLoss   = netCallQty < 0 || netPutQty < 0;
+
+      let pop = 0.50;
+      if (breakevens.length === 2) {
+        const z1 = (Math.log(breakevens[0] / spot) - 0.5 * iv * iv * T) / (iv * Math.sqrt(T));
+        const z2 = (Math.log(breakevens[1] / spot) - 0.5 * iv * iv * T) / (iv * Math.sqrt(T));
+        const midS = (breakevens[0] + breakevens[1]) / 2;
+        let midPnL = 0;
+        legs.forEach(l => {
+          const sign = l.side === 'BUY' ? 1 : -1;
+          const val = calcLegPayoffAtNearestExpiry(l, midS, minLegDte, params);
+          midPnL += sign * (val - l.premium) * l.qty * lotSize;
+        });
+        const insideProb = Math.max(0.05, Math.min(0.95, BlackScholes.cnd(z2) - BlackScholes.cnd(z1)));
+        pop = midPnL >= 0 ? insideProb : (1 - insideProb);
+      } else if (breakevens.length === 1) {
+        const z = (Math.log(breakevens[0] / spot) - 0.5 * iv * iv * T) / (iv * Math.sqrt(T));
+        let pnlAbove = 0;
+        legs.forEach(l => {
+          const sign = l.side === 'BUY' ? 1 : -1;
+          const val = calcLegPayoffAtNearestExpiry(l, breakevens[0] + 100, minLegDte, params);
+          pnlAbove += sign * (val - l.premium) * l.qty * lotSize;
+        });
+        pop = pnlAbove > 0 ? (1 - BlackScholes.cnd(z)) : BlackScholes.cnd(z);
+      }
+
+      const finiteMaxProf = unlimitedProfit ? spot * 0.025 * lotSize : maxProfit;
+      const finiteMaxLoss = unlimitedLoss ? spot * 0.02 * lotSize : Math.abs(maxLoss);
+
+      const totalShortLots = legs.filter(l => l.side === 'SELL').reduce((a, l) => a + l.qty, 0);
+      const estMargin = totalShortLots > 0
+        ? Math.max(finiteMaxLoss + 18000, totalShortLots * 62000)
+        : Math.max(5000, Math.round(finiteMaxLoss));
+
+      const ev = Math.round((pop * finiteMaxProf) - ((1 - pop) * finiteMaxLoss * 0.70));
+      const rr = finiteMaxProf / Math.max(1, finiteMaxLoss);
+      const score = Math.round(ev + (rr * 1100) + (pop * 2200));
+
+      return {
+        maxProfit: unlimitedProfit ? 'Unlimited' : Math.round(maxProfit),
+        maxLoss: unlimitedLoss ? 'Unlimited' : Math.round(maxLoss),
+        unlimitedLoss,
+        isMultiExpiry,
+        minLegDte,
+        estMargin: Math.round(estMargin),
+        finiteMaxLoss: Math.round(finiteMaxLoss),
+        breakevens,
+        pop,
+        ev,
+        score
+      };
+    }
+
+    // =========================================================================
+    // 6. BEST-LEG CANDIDATE GENERATOR (1:4 RATIOS + MULTI-EXPIRY CALENDARS)
+    // =========================================================================
+    function build1to4CallCandidates(atm, priceLeg) {
+      const list = [];
+      [
+        { buyOff: 0, sellOff: 250, label: 'ATM +250w' },
+        { buyOff: 50, sellOff: 300, label: '+50 / +300w' },
+        { buyOff: 100, sellOff: 350, label: '+100 / +350w' }
+      ].forEach(cfg => {
+        list.push({
+          name: `1:4 Call Front Ratio (${cfg.label})`,
+          tag: '1x4 Credit / Decay',
+          legs: [priceLeg('BUY', 1, atm + cfg.buyOff, 'CE'), priceLeg('SELL', 4, atm + cfg.sellOff, 'CE')]
+        });
+      });
+      [
+        { sellOff: 0, buyOff: 200, label: 'ATM / +200w' },
+        { sellOff: 50, buyOff: 250, label: '+50 / +250w' }
+      ].forEach(cfg => {
+        list.push({
+          name: `1:4 Call Back Ratio (${cfg.label})`,
+          tag: '1x4 Upside Gamma',
+          legs: [priceLeg('SELL', 1, atm + cfg.sellOff, 'CE'), priceLeg('BUY', 4, atm + cfg.buyOff, 'CE')]
+        });
+      });
+      return list;
+    }
+
+    function build1to4PutCandidates(atm, priceLeg) {
+      const list = [];
+      [
+        { buyOff: 0, sellOff: 250, label: 'ATM -250w' },
+        { buyOff: 50, sellOff: 300, label: '-50 / -300w' },
+        { buyOff: 100, sellOff: 350, label: '-100 / -350w' }
+      ].forEach(cfg => {
+        list.push({
+          name: `1:4 Put Front Ratio (${cfg.label})`,
+          tag: '1x4 Credit / Decay',
+          legs: [priceLeg('BUY', 1, atm - cfg.buyOff, 'PE'), priceLeg('SELL', 4, atm - cfg.sellOff, 'PE')]
+        });
+      });
+      [
+        { sellOff: 0, buyOff: 200, label: 'ATM / -200w' },
+        { sellOff: 50, buyOff: 250, label: '-50 / -250w' }
+      ].forEach(cfg => {
+        list.push({
+          name: `1:4 Put Back Ratio (${cfg.label})`,
+          tag: '1x4 Crash Gamma',
+          legs: [priceLeg('SELL', 1, atm - cfg.sellOff, 'PE'), priceLeg('BUY', 4, atm - cfg.buyOff, 'PE')]
+        });
+      });
+      return list;
+    }
+
+    function buildMultiExpiryCandidates(atm, params) {
+      const nearExp = params.primaryExpCode;
+      const farExp = getNextExpiryObj(nearExp).id;
+      const legWithExp = (side, qty, strike, type, expCode) => ({
+        side, qty, strike, type, expiry: expCode,
+        premium: getOptionPrem(type, strike, params, getExpiryDte(expCode, params.dte))
+      });
+
+      return [
+        {
+          name: `ATM Call Calendar (${nearExp} / ${farExp})`,
+          tag: 'Multi-Expiry Theta',
+          legs: [legWithExp('SELL', 1, atm, 'CE', nearExp), legWithExp('BUY', 1, atm, 'CE', farExp)]
+        },
+        {
+          name: `Double Diagonal (${nearExp} / ${farExp})`,
+          tag: 'Multi-Expiry Range',
+          legs: [
+            legWithExp('SELL', 1, atm - 150, 'PE', nearExp),
+            legWithExp('SELL', 1, atm + 150, 'CE', nearExp),
+            legWithExp('BUY', 1, atm - 250, 'PE', farExp),
+            legWithExp('BUY', 1, atm + 250, 'CE', farExp)
+          ]
+        },
+        {
+          name: `Bullish Call Diagonal (${nearExp} / ${farExp})`,
+          tag: 'Multi-Expiry Upside',
+          legs: [legWithExp('BUY', 1, atm, 'CE', farExp), legWithExp('SELL', 1, atm + 200, 'CE', nearExp)]
+        }
+      ];
+    }
+
+    function findBestStrategies(preserveCurrent = false) {
+      const params = getMarketParams();
+      if (!preserveCurrent) initStrikeChainMap(params);
+
+      const { spot, iv, dte, primaryExpCode } = params;
+      const view = document.getElementById('viewSelect').value;
+      const riskMode = document.getElementById('riskSelect').value;
+      const maxLossCap = parseFloat(document.getElementById('maxLossCap').value) || 35000;
+
+      const atm = Math.round(spot / 50) * 50;
+      const oneSD = spot * iv * Math.sqrt(dte / 365);
+      document.getElementById('oneSdBadge').textContent = `1-SD Expected Move: ±${Math.round(oneSD)} pts`;
+
+      const priceLeg = (side, qty, strike, type) => ({
+        side, qty, strike, type, expiry: primaryExpCode, premium: getOptionPrem(type, strike, params)
+      });
+
+      let rawCandidates = [];
+      if (view === 'RATIO_1_4_ALL') {
+        rawCandidates = [...build1to4CallCandidates(atm, priceLeg), ...build1to4PutCandidates(atm, priceLeg)];
+      } else if (view === 'CALL_RATIO_1_4') {
+        rawCandidates = build1to4CallCandidates(atm, priceLeg);
+      } else if (view === 'PUT_RATIO_1_4') {
+        rawCandidates = build1to4PutCandidates(atm, priceLeg);
+      } else if (view === 'CALENDAR_MULTI') {
+        rawCandidates = buildMultiExpiryCandidates(atm, params);
+      } else if (view === 'NEUTRAL') {
+        [0.6, 0.85, 1.1].forEach(sdMult => {
+          const dist = Math.max(150, Math.round((oneSD * sdMult) / 50) * 50);
+          [150, 250].forEach(wing => {
+            rawCandidates.push({
+              name: `Iron Condor (${sdMult}σ | ${wing}w)`,
+              tag: 'High POP Range',
+              legs: [
+                priceLeg('BUY', 1, atm - dist - wing, 'PE'),
+                priceLeg('SELL', 1, atm - dist, 'PE'),
+                priceLeg('SELL', 1, atm + dist, 'CE'),
+                priceLeg('BUY', 1, atm + dist + wing, 'CE')
+              ]
+            });
+          });
+        });
+        if (riskMode === 'ALL') {
+          rawCandidates.push(...build1to4CallCandidates(atm, priceLeg).slice(0, 2));
+          rawCandidates.push(...build1to4PutCandidates(atm, priceLeg).slice(0, 2));
+        }
+      } else if (view === 'BULLISH') {
+        [150, 250, 350].forEach(w => {
+          rawCandidates.push({
+            name: `Bull Call Debit Spread (${w}w)`,
+            tag: 'Defined Upside',
+            legs: [priceLeg('BUY', 1, atm, 'CE'), priceLeg('SELL', 1, atm + w, 'CE')]
+          });
+          rawCandidates.push({
+            name: `Bull Put Credit Spread (${w}w)`,
+            tag: 'High POP Support',
+            legs: [priceLeg('SELL', 1, atm, 'PE'), priceLeg('BUY', 1, atm - w, 'PE')]
+          });
+        });
+        if (riskMode === 'ALL') rawCandidates.push(...build1to4CallCandidates(atm, priceLeg));
+      } else if (view === 'BEARISH') {
+        [150, 250, 350].forEach(w => {
+          rawCandidates.push({
+            name: `Bear Put Debit Spread (${w}w)`,
+            tag: 'Defined Downside',
+            legs: [priceLeg('BUY', 1, atm, 'PE'), priceLeg('SELL', 1, atm - w, 'PE')]
+          });
+          rawCandidates.push({
+            name: `Bear Call Credit Spread (${w}w)`,
+            tag: 'High POP Resistance',
+            legs: [priceLeg('SELL', 1, atm, 'CE'), priceLeg('BUY', 1, atm + w, 'CE')]
+          });
+        });
+        if (riskMode === 'ALL') rawCandidates.push(...build1to4PutCandidates(atm, priceLeg));
+      } else if (view === 'VOLATILE') {
+        [100, 200].forEach(dist => {
+          rawCandidates.push({
+            name: `Long Strangle (±${dist})`,
+            tag: 'Breakout / IV Spike',
+            legs: [priceLeg('BUY', 1, atm - dist, 'PE'), priceLeg('BUY', 1, atm + dist, 'CE')]
+          });
+        });
+        rawCandidates.push({
+          name: `1:4 Call Back Ratio (ATM / +200w)`,
+          tag: '1x4 Upside Gamma',
+          legs: [priceLeg('SELL', 1, atm, 'CE'), priceLeg('BUY', 4, atm + 200, 'CE')]
+        });
+      }
+
+      const scored = rawCandidates.map(c => ({ ...c, evalRes: evaluateLegs(c.legs, params) }))
+        .filter(c => !(riskMode === 'DEFINED' && c.evalRes.unlimitedLoss) && c.evalRes.finiteMaxLoss <= maxLossCap);
+
+      scored.sort((a, b) => b.evalRes.score - a.evalRes.score);
+      rankedCandidates = scored.slice(0, 3);
+
+      renderLeaderboard();
+      renderOiOverrideTable(params);
+
+      if (!preserveCurrent) {
+        if (rankedCandidates.length > 0) selectCandidate(0);
+        else showToast('No setups matched your Risk Profile or Max Loss Cap.');
+      } else {
+        refreshWorkbench();
+      }
+    }
+
+    // =========================================================================
+    // 7. INTERACTIVE OPTION SIMULATOR (SPOT + TIME DECAY + IV SHIFT)
+    // =========================================================================
+    function updateOptionSimulator(params) {
+      const { spot, iv, dte, lotSize, riskFree } = params;
+      const legDtes = activeLegs.map(l => getExpiryDte(l.expiry, dte));
+      const minLegDte = legDtes.length ? Math.min(...legDtes) : dte;
+
+      const daysSlider = document.getElementById('simDaysSlider');
+      daysSlider.max = minLegDte;
+      if (parseInt(daysSlider.value) > minLegDte) daysSlider.value = minLegDte;
+
+      const simOffset = parseInt(document.getElementById('simMoveSlider').value) || 0;
+      const daysElapsed = parseInt(daysSlider.value) || 0;
+      const ivShiftPct = parseFloat(document.getElementById('simIvSlider').value) || 0;
+
+      const simSpot = spot + simOffset;
+      const simIv = Math.max(0.03, iv + ivShiftPct / 100);
+      const remNearDte = Math.max(0, minLegDte - daysElapsed);
+
+      document.getElementById('simSpotReadout').textContent =
+        `${simSpot.toLocaleString('en-IN')} (${simOffset >= 0 ? '+' : ''}${simOffset} pts)`;
+      document.getElementById('simDaysReadout').textContent =
+        `Day +${daysElapsed} (${remNearDte} DTE left)`;
+      document.getElementById('simIvReadout').textContent =
+        `${(simIv * 100).toFixed(2)}% (${ivShiftPct >= 0 ? '+' : ''}${ivShiftPct.toFixed(1)}%)`;
+
+      let totalSimMtm = 0, simDelta = 0, simTheta = 0, simVega = 0;
+
+      const rowsHtml = activeLegs.map(leg => {
+        const sign = leg.side === 'BUY' ? 1 : -1;
+        const legOrigDte = getExpiryDte(leg.expiry, dte);
+        const legRemDte = Math.max(0, legOrigDte - daysElapsed);
+
+        let simPrem = 0, d = 0, th = 0, vg = 0;
+        if (legRemDte === 0) {
+          simPrem = leg.type === 'CE' ? Math.max(0, simSpot - leg.strike) : Math.max(0, leg.strike - simSpot);
+          d = leg.type === 'CE' ? (simSpot > leg.strike ? 1 : 0) : (simSpot < leg.strike ? -1 : 0);
+        } else {
+          const bs = BlackScholes.calc(leg.type, simSpot, leg.strike, legRemDte / 365, riskFree, simIv);
+          simPrem = bs.price;
+          d = bs.delta;
+          th = bs.theta;
+          vg = bs.vega;
+        }
+
+        const legPnl = Math.round(sign * (simPrem - leg.premium) * leg.qty * lotSize);
+        totalSimMtm += legPnl;
+        simDelta += sign * d * leg.qty;
+        simTheta += sign * th * leg.qty * lotSize;
+        simVega  += sign * vg * leg.qty * lotSize;
+
+        return `
+          <tr>
+            <td class="py-1.5 pr-2 font-medium">
+              <span class="${leg.side === 'BUY' ? 'text-emerald-400' : 'text-rose-400'} font-bold">${leg.side}</span>
+              ${leg.qty}x ${leg.strike} ${leg.type} <span class="text-gray-500">(${leg.expiry})</span>
+            </td>
+            <td class="py-1.5 px-2 text-gray-300">₹${leg.premium.toFixed(2)}</td>
+            <td class="py-1.5 px-2 text-purple-300 font-semibold">₹${simPrem.toFixed(2)}</td>
+            <td class="py-1.5 px-2 text-gray-300">${(sign * d * leg.qty).toFixed(2)}</td>
+            <td class="py-1.5 px-2 text-gray-300">₹${Math.round(sign * th * leg.qty * lotSize)}</td>
+            <td class="py-1.5 pl-2 text-right font-bold ${legPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
+              ${legPnl >= 0 ? '+' : ''}₹${legPnl.toLocaleString('en-IN')}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('simLegsTableBody').innerHTML = rowsHtml;
+
+      const evalRes = evaluateLegs(activeLegs, params);
+      const roiPct = ((totalSimMtm / Math.max(1, evalRes.estMargin)) * 100).toFixed(2);
+
+      const mtmEl = document.getElementById('simMtmReadout');
+      mtmEl.textContent = `${totalSimMtm >= 0 ? '+' : ''}₹${totalSimMtm.toLocaleString('en-IN')}`;
+      mtmEl.className = `text-base font-extrabold ${totalSimMtm >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      const roiEl = document.getElementById('simRoiReadout');
+      roiEl.textContent = `${totalSimMtm >= 0 ? '+' : ''}${roiPct}%`;
+      roiEl.className = `text-sm font-bold ${totalSimMtm >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      document.getElementById('simDeltaReadout').textContent = simDelta.toFixed(2);
+      document.getElementById('simThetaReadout').textContent = `${simTheta >= 0 ? '+' : ''}₹${Math.round(simTheta).toLocaleString('en-IN')}/d`;
+      document.getElementById('simVegaReadout').textContent = `₹${Math.round(simVega).toLocaleString('en-IN')}`;
+
+      return { simSpot, remNearDte, simIv, daysElapsed, ivShiftPct };
+    }
+
+    // =========================================================================
+    // 8. HISTORICAL STRATEGY BACKTESTER (ROLLING WINDOWS ON SEP–DEC 2026 DATA)
+    // =========================================================================
+    function runHistoricalBacktest() {
+      const params = getMarketParams();
+      if (!activeLegs.length) return;
+
+      const holdDays = parseInt(document.getElementById('btWindowSelect').value) || 5;
+      const slCap = document.getElementById('btSlSelect').value === 'NONE'
+        ? Infinity
+        : parseFloat(document.getElementById('btSlSelect').value);
+
+      const currentAtm = Math.round(params.spot / 50) * 50;
+      const relativeTemplate = activeLegs.map(leg => ({
+        side: leg.side,
+        qty: leg.qty,
+        type: leg.type,
+        strikeOffset: leg.strike - currentAtm,
+        dte: Math.max(holdDays, getExpiryDte(leg.expiry, params.dte))
+      }));
+
+      const trades = [];
+      let cumPnl = 0;
+      const eqLabels = ['Start'];
+      const eqPoints = [0];
+
+      for (let i = 0; i + holdDays < NIFTY_HISTORY.length; i += Math.max(2, Math.floor(holdDays / 2))) {
+        const entryRow = NIFTY_HISTORY[i];
+        const entryAtm = Math.round(entryRow.spot / 50) * 50;
+        const entryIv = entryRow.vix / 100;
+
+        const legEntries = relativeTemplate.map(tpl => {
+          const strike = entryAtm + tpl.strikeOffset;
+          const entryPrem = BlackScholes.calc(tpl.type, entryRow.spot, strike, tpl.dte / 365, params.riskFree, entryIv).price;
+          return { ...tpl, strike, entryPrem };
+        });
+
+        let tradePnl = 0;
+        let exitRow = NIFTY_HISTORY[i + holdDays];
+        let stoppedOut = false;
+
+        for (let d = 1; d <= holdDays; d++) {
+          const dayRow = NIFTY_HISTORY[i + d];
+          const dayIv = dayRow.vix / 100;
+          let dayPnl = 0;
+
+          legEntries.forEach(le => {
+            const sign = le.side === 'BUY' ? 1 : -1;
+            const remDte = Math.max(0, le.dte - d);
+            const curPrice = remDte === 0
+              ? (le.type === 'CE' ? Math.max(0, dayRow.spot - le.strike) : Math.max(0, le.strike - dayRow.spot))
+              : BlackScholes.calc(le.type, dayRow.spot, le.strike, remDte / 365, params.riskFree, dayIv).price;
+            dayPnl += sign * (curPrice - le.entryPrem) * le.qty * params.lotSize;
+          });
+
+          tradePnl = Math.round(dayPnl);
+          if (tradePnl <= -slCap) {
+            tradePnl = -Math.round(slCap);
+            exitRow = dayRow;
+            stoppedOut = true;
+            break;
+          }
+        }
+
+        cumPnl += tradePnl;
+        eqLabels.push(exitRow.date.slice(0, 6));
+        eqPoints.push(cumPnl);
+        trades.push({
+          entryDate: entryRow.date,
+          exitDate: exitRow.date + (stoppedOut ? ' (SL)' : ''),
+          entrySpot: entryRow.spot,
+          exitSpot: exitRow.spot,
+          vix: entryRow.vix,
+          pnl: tradePnl
+        });
+      }
+
+      const wins = trades.filter(t => t.pnl > 0).length;
+      const winRate = trades.length ? ((wins / trades.length) * 100).toFixed(1) : '0.0';
+      const avgPnl = trades.length ? Math.round(cumPnl / trades.length) : 0;
+      const bestTrade = trades.length ? Math.max(...trades.map(t => t.pnl)) : 0;
+      const worstTrade = trades.length ? Math.min(...trades.map(t => t.pnl)) : 0;
+
+      const totEl = document.getElementById('btTotalPnl');
+      totEl.textContent = `${cumPnl >= 0 ? '+' : ''}₹${cumPnl.toLocaleString('en-IN')}`;
+      totEl.className = `text-sm font-bold ${cumPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      document.getElementById('btWinRate').textContent = `${winRate}% (${wins}/${trades.length})`;
+      document.getElementById('btAvgPnl').textContent = `${avgPnl >= 0 ? '+' : ''}₹${avgPnl.toLocaleString('en-IN')}`;
+      document.getElementById('btBestTrade').textContent = `+₹${bestTrade.toLocaleString('en-IN')}`;
+      document.getElementById('btWorstTrade').textContent = `₹${worstTrade.toLocaleString('en-IN')}`;
+
+      document.getElementById('backtestTableBody').innerHTML = trades.slice().reverse().map(t => `
+        <tr>
+          <td class="py-1.5 px-2 text-gray-300">${t.entryDate}</td>
+          <td class="py-1.5 px-2 text-gray-300">${t.exitDate}</td>
+          <td class="py-1.5 px-2 text-gray-200">${t.entrySpot.toLocaleString('en-IN')} → ${t.exitSpot.toLocaleString('en-IN')}</td>
+          <td class="py-1.5 px-2 text-gray-400">${t.vix}%</td>
+          <td class="py-1.5 px-2 text-right font-bold ${t.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
+            ${t.pnl >= 0 ? '+' : ''}₹${t.pnl.toLocaleString('en-IN')}
+          </td>
+        </tr>
+      `).join('');
+
+      const btCtx = document.getElementById('backtestChart').getContext('2d');
+      if (backtestChart) backtestChart.destroy();
+      backtestChart = new Chart(btCtx, {
+        type: 'line',
+        data: {
+          labels: eqLabels,
+          datasets: [{
+            label: 'Cumulative Backtest Equity (₹)',
+            data: eqPoints,
+            borderColor: '#06b6d4',
+            backgroundColor: 'rgba(6, 182, 212, 0.15)',
+            borderWidth: 2,
+            fill: true,
+            pointRadius: 2,
+            tension: 0.2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#d1d5db', font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { color: '#9ca3af', maxTicksLimit: 8 }, grid: { color: 'rgba(75,85,99,0.2)' } },
+            y: {
+              ticks: { color: '#9ca3af', callback: v => '₹' + v.toLocaleString('en-IN') },
+              grid: { color: 'rgba(75,85,99,0.2)' }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 9. TRADE ADJUSTMENT & PROFIT-SCALING ENGINE
+    // =========================================================================
+    function generateAdjustments(legs, params) {
+      const { spot, iv, dte, riskFree, primaryExpCode } = params;
+      const simOffset = parseInt(document.getElementById('simMoveSlider').value) || 0;
+      const simSpot = spot + simOffset;
+      const simAtm = Math.round(simSpot / 50) * 50;
+      const nextExpObj = getNextExpiryObj(primaryExpCode);
+
+      const makeLeg = (side, qty, strike, type, expCode = primaryExpCode) => {
+        const useT = getExpiryDte(expCode, dte) / 365;
+        const res = BlackScholes.calc(type, simSpot, strike, useT, riskFree, iv);
+        return { side, qty, strike, type, expiry: expCode, premium: res.price };
+      };
+
+      const netCallQty = legs.filter(l => l.type === 'CE').reduce((a, l) => a + (l.side === 'BUY' ? l.qty : -l.qty), 0);
+      const netPutQty  = legs.filter(l => l.type === 'PE').reduce((a, l) => a + (l.side === 'BUY' ? l.qty : -l.qty), 0);
+
+      const lossPlans = [];
+      const profitPlans = [];
+      pendingAdjustments = {};
+
+      if (netCallQty < 0) {
+        const nakedQty = Math.abs(netCallQty);
+        const highestShortCE = Math.max(...legs.filter(l => l.type === 'CE' && l.side === 'SELL').map(l => l.strike));
+        const wingStrike = highestShortCE + 200;
+        const wingLeg = makeLeg('BUY', nakedQty, wingStrike, 'CE');
+
+        pendingAdjustments['cap_call_wing'] = { legs: [wingLeg], label: `Bought ${nakedQty}x ${wingStrike} CE wing` };
+        lossPlans.push({
+          id: 'cap_call_wing',
+          title: `1. Cap Unlimited Upside Loss (+${nakedQty}x ${wingStrike} CE)`,
+          trigger: `If NIFTY rallies toward ${highestShortCE}:`,
+          desc: `Buy ${nakedQty}x ${wingStrike} CE (@ ₹${wingLeg.premium}) to cap upside tail risk.`,
+          btnText: `+ Add ${nakedQty}x ${wingStrike} CE Wing`
+        });
+
+        const nextExpHedge = makeLeg('BUY', 2, highestShortCE + 100, 'CE', nextExpObj.id);
+        pendingAdjustments['next_exp_call_hedge'] = { legs: [nextExpHedge], label: `Added 2x ${highestShortCE + 100} CE (${nextExpObj.id})` };
+        lossPlans.push({
+          id: 'next_exp_call_hedge',
+          title: `2. Next-Expiry Diagonal Hedge (+2x ${highestShortCE + 100} CE [${nextExpObj.id}])`,
+          trigger: `If NIFTY tests ${highestShortCE} near expiry:`,
+          desc: `Buy 2x ${highestShortCE + 100} CE in ${nextExpObj.id} (@ ₹${nextExpHedge.premium}) to absorb gamma spike.`,
+          btnText: `+ Add ${nextExpObj.id} CE Hedge`
+        });
+      } else if (netPutQty < 0) {
+        const nakedQty = Math.abs(netPutQty);
+        const lowestShortPE = Math.min(...legs.filter(l => l.type === 'PE' && l.side === 'SELL').map(l => l.strike));
+        const wingStrike = lowestShortPE - 200;
+        const wingLeg = makeLeg('BUY', nakedQty, wingStrike, 'PE');
+
+        pendingAdjustments['cap_put_wing'] = { legs: [wingLeg], label: `Bought ${nakedQty}x ${wingStrike} PE wing` };
+        lossPlans.push({
+          id: 'cap_put_wing',
+          title: `1. Cap Unlimited Downside Loss (+${nakedQty}x ${wingStrike} PE)`,
+          trigger: `If NIFTY drops toward ${lowestShortPE}:`,
+          desc: `Buy ${nakedQty}x ${wingStrike} PE (@ ₹${wingLeg.premium}) to lock maximum loss.`,
+          btnText: `+ Add ${nakedQty}x ${wingStrike} PE Wing`
+        });
+
+        const nextExpHedge = makeLeg('BUY', 2, lowestShortPE - 100, 'PE', nextExpObj.id);
+        pendingAdjustments['next_exp_put_hedge'] = { legs: [nextExpHedge], label: `Added 2x ${lowestShortPE - 100} PE (${nextExpObj.id})` };
+        lossPlans.push({
+          id: 'next_exp_put_hedge',
+          title: `2. Next-Expiry Diagonal Hedge (+2x ${lowestShortPE - 100} PE [${nextExpObj.id}])`,
+          trigger: `If NIFTY tests ${lowestShortPE} near expiry:`,
+          desc: `Buy 2x ${lowestShortPE - 100} PE in ${nextExpObj.id} (@ ₹${nextExpHedge.premium}) to cushion downside gamma.`,
+          btnText: `+ Add ${nextExpObj.id} PE Hedge`
+        });
+      } else {
+        const oppType = legs[0]?.type === 'CE' ? 'PE' : 'CE';
+        const sellK = oppType === 'PE' ? simAtm - 150 : simAtm + 150;
+        const buyK  = oppType === 'PE' ? simAtm - 300 : simAtm + 300;
+        pendingAdjustments['iron_fly_convert'] = {
+          legs: [makeLeg('SELL', 1, sellK, oppType), makeLeg('BUY', 1, buyK, oppType)],
+          label: `Added ${sellK}/${buyK} ${oppType} credit spread`
+        };
+        lossPlans.push({
+          id: 'iron_fly_convert',
+          title: `1. Convert to Iron Condor / Fly (+1x ${sellK}/${buyK} ${oppType})`,
+          trigger: `If NIFTY stalls against your spread:`,
+          desc: `Collect opposite-side credit (${sellK}/${buyK} ${oppType}) to reduce net debit loss.`,
+          btnText: `+ Add Opposite Credit Spread`
+        });
+      }
+
+      const extraCeSell = simAtm + 250, extraCeBuy = simAtm + 400;
+      const extraPeSell = simAtm - 250, extraPeBuy = simAtm - 400;
+      pendingAdjustments['profit_theta_overlay'] = {
+        legs: [
+          makeLeg('BUY', 1, extraPeBuy, 'PE'), makeLeg('SELL', 1, extraPeSell, 'PE'),
+          makeLeg('SELL', 1, extraCeSell, 'CE'), makeLeg('BUY', 1, extraCeBuy, 'CE')
+        ],
+        label: `Added ${extraPeSell}/${extraCeSell} Iron Condor Theta Overlay`
+      };
+      profitPlans.push({
+        id: 'profit_theta_overlay',
+        title: `1. Layer OTM Iron Condor Overlay (${extraPeSell} PE / ${extraCeSell} CE)`,
+        trigger: `When NIFTY stays inside your profit zone:`,
+        desc: `Add hedged OTM strangle (${extraPeSell}/${extraCeSell}) to harvest extra daily Theta decay.`,
+        btnText: `+ Add Theta Overlay (+4 Legs)`
+      });
+
+      const lockType = netCallQty < 0 ? 'CE' : 'PE';
+      const lockStrike = lockType === 'CE' ? simAtm + 100 : simAtm - 100;
+      const lockLeg = makeLeg('BUY', 1, lockStrike, lockType);
+      pendingAdjustments['lock_floor_profit'] = { legs: [lockLeg], label: `Bought 1x ${lockStrike} ${lockType} profit-lock leg` };
+      profitPlans.push({
+        id: 'lock_floor_profit',
+        title: `2. Lock Risk-Free Profit Floor (+1x ${lockStrike} ${lockType})`,
+        trigger: `After 50%+ of max profit is achieved:`,
+        desc: `Buy 1x ${lockStrike} ${lockType} (@ ₹${lockLeg.premium}) using unrealized profits to lock a guaranteed floor.`,
+        btnText: `+ Buy Profit-Lock Leg`
+      });
+
+      document.getElementById('lossAdjustmentsList').innerHTML = lossPlans.map(p => `
+        <div class="bg-gray-900/90 border border-rose-500/25 rounded-lg p-3 space-y-1">
+          <div class="font-bold text-rose-300">${p.title}</div>
+          <div class="text-[11px] text-amber-300/90 font-medium">${p.trigger}</div>
+          <p class="text-gray-300">${p.desc}</p>
+          <button onclick="applyAdjustment('${p.id}')" class="mt-1 bg-rose-600/80 hover:bg-rose-600 text-white font-semibold px-3 py-1 rounded text-[11px]">
+            ${p.btnText}
+          </button>
+        </div>
+      `).join('');
+
+      document.getElementById('profitAdjustmentsList').innerHTML = profitPlans.map(p => `
+        <div class="bg-gray-900/90 border border-emerald-500/25 rounded-lg p-3 space-y-1">
+          <div class="font-bold text-emerald-300">${p.title}</div>
+          <div class="text-[11px] text-emerald-200/80 font-medium">${p.trigger}</div>
+          <p class="text-gray-300">${p.desc}</p>
+          <button onclick="applyAdjustment('${p.id}')" class="mt-1 bg-emerald-600/80 hover:bg-emerald-600 text-white font-semibold px-3 py-1 rounded text-[11px]">
+            ${p.btnText}
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function applyAdjustment(adjId) {
+      const adj = pendingAdjustments[adjId];
+      if (!adj) return;
+      activeLegs.push(...adj.legs);
+      document.getElementById('activeStrategySub').textContent = `Adjusted: ${adj.label} • Click "↺ Reset" to revert`;
+      showToast(`Applied: ${adj.label}`);
+      refreshWorkbench();
+    }
+
+    // =========================================================================
+    // 10. WORKBENCH, BASKET, OI TABLE & PAYOFF CHART RENDERERS
+    // =========================================================================
+    function renderLeaderboard() {
+      const grid = document.getElementById('leaderboardGrid');
+      if (!rankedCandidates.length) {
+        grid.innerHTML = `<div class="col-span-3 text-xs text-gray-400 p-3 bg-gray-900 rounded">Switch Risk Profile to "All Setups" or increase Max Loss Cap to view setups.</div>`;
+        return;
+      }
+      grid.innerHTML = rankedCandidates.map((c, idx) => {
+        const mp = typeof c.evalRes.maxProfit === 'number' ? `₹${c.evalRes.maxProfit.toLocaleString('en-IN')}` : c.evalRes.maxProfit;
+        const ml = typeof c.evalRes.maxLoss === 'number' ? `₹${c.evalRes.maxLoss.toLocaleString('en-IN')}` : c.evalRes.maxLoss;
+        const legSummary = c.legs.map(l => `${l.side === 'BUY' ? '+' : '-'}${l.qty} ${l.strike}${l.type} (${l.expiry})`).join(' | ');
+        return `
+          <div onclick="selectCandidate(${idx})" id="candCard-${idx}" class="leaderboard-card bg-gray-900 border border-gray-700 rounded-lg p-3">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-bold text-blue-400 truncate">#${idx + 1} ${c.name}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded bg-gray-800 text-gray-300 shrink-0">${c.tag}</span>
+            </div>
+            <p class="text-[11px] text-gray-400 mt-1 truncate">${legSummary}</p>
+            <div class="grid grid-cols-3 gap-1 mt-2 pt-2 border-t border-gray-800 text-[11px]">
+              <div><span class="text-gray-500 block">Max P / L</span><strong class="text-emerald-400">${mp}</strong> / <strong class="text-rose-400">${ml}</strong></div>
+              <div><span class="text-gray-500 block">POP</span><strong class="text-white">${(c.evalRes.pop * 100).toFixed(1)}%</strong></div>
+              <div><span class="text-gray-500 block">Est. EV</span><strong class="text-blue-400">${c.evalRes.ev >= 0 ? '+' : ''}₹${c.evalRes.ev.toLocaleString('en-IN')}</strong></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectCandidate(index) {
+      const cand = rankedCandidates[index];
+      if (!cand) return;
+      document.querySelectorAll('.leaderboard-card').forEach((el, i) => el.classList.toggle('selected', i === index));
+      const expSelect = document.getElementById('expirySelect');
+      const expLabel = expSelect.options[expSelect.selectedIndex].dataset.label;
+      originalBaseTitle = `${cand.name} — ${expLabel}`;
+      originalBaseLegs = JSON.parse(JSON.stringify(cand.legs));
+      activeLegs = JSON.parse(JSON.stringify(cand.legs));
+      document.getElementById('activeStrategyTitle').textContent = originalBaseTitle;
+      document.getElementById('activeStrategySub').textContent = `Ranked #${index + 1} setup • Editable below`;
+      refreshWorkbench();
+    }
+
+    function refreshWorkbench() {
+      const params = getMarketParams();
+      const tbody = document.getElementById('legsTableBody');
+      let netDelta = 0, netTheta = 0, netVega = 0, netPrem = 0;
+
+      tbody.innerHTML = activeLegs.map((leg, i) => {
+        const legDte = getExpiryDte(leg.expiry, params.dte);
+        const bs = BlackScholes.calc(leg.type, params.spot, leg.strike, legDte / 365, params.riskFree, params.iv);
+        const sign = leg.side === 'BUY' ? 1 : -1;
+        netDelta += sign * bs.delta * leg.qty;
+        netTheta += sign * bs.theta * leg.qty * params.lotSize;
+        netVega  += sign * bs.vega * leg.qty * params.lotSize;
+        netPrem  += -sign * leg.premium * leg.qty * params.lotSize;
+
+        const expOpts = EXPIRY_LIST.map(e => `<option value="${e.id}" ${leg.expiry === e.id ? 'selected' : ''}>${e.id}</option>`).join('');
+        return `
+          <tr>
+            <td class="py-1.5 pr-1">
+              <button onclick="toggleSide(${i})" class="px-2 py-0.5 rounded font-bold text-[11px] ${leg.side === 'BUY' ? 'badge-buy' : 'badge-sell'}">${leg.side}</button>
+            </td>
+            <td class="py-1.5 px-1"><input type="number" value="${leg.qty}" min="1" max="50" onchange="updateLeg(${i}, 'qty', this.value)" class="w-11 text-center" /></td>
+            <td class="py-1.5 px-1"><select onchange="updateLeg(${i}, 'expiry', this.value)" class="text-[11px] py-1 px-1">${expOpts}</select></td>
+            <td class="py-1.5 px-1"><input type="number" value="${leg.strike}" step="50" onchange="updateLeg(${i}, 'strike', this.value)" class="w-20" /></td>
+            <td class="py-1.5 px-1">
+              <select onchange="updateLeg(${i}, 'type', this.value)">
+                <option value="CE" ${leg.type === 'CE' ? 'selected' : ''}>CE</option>
+                <option value="PE" ${leg.type === 'PE' ? 'selected' : ''}>PE</option>
+              </select>
+            </td>
+            <td class="py-1.5 px-1"><input type="number" value="${leg.premium}" step="0.5" onchange="updateLeg(${i}, 'premium', this.value)" class="w-16" /></td>
+            <td class="py-1.5 px-1 text-gray-300">${(sign * bs.delta * leg.qty).toFixed(2)}</td>
+            <td class="py-1.5 pl-1 text-right"><button onclick="removeLeg(${i})" class="text-rose-400 hover:text-rose-300 font-bold px-1">✕</button></td>
+          </tr>
+        `;
+      }).join('');
+
+      const res = evaluateLegs(activeLegs, params);
+      document.getElementById('ratioWarningBanner').classList.toggle('hidden', !res.unlimitedLoss);
+      document.getElementById('multiExpiryBanner').classList.toggle('hidden', !res.isMultiExpiry);
+
+      document.getElementById('kpiMaxProfit').textContent = typeof res.maxProfit === 'number' ? `₹${res.maxProfit.toLocaleString('en-IN')}` : res.maxProfit;
+      document.getElementById('kpiMaxLoss').textContent = typeof res.maxLoss === 'number' ? `₹${res.maxLoss.toLocaleString('en-IN')}` : res.maxLoss;
+      document.getElementById('kpiBreakevens').textContent = res.breakevens.length ? res.breakevens.join(' / ') : 'None';
+      document.getElementById('kpiPopEv').textContent = `${(res.pop * 100).toFixed(1)}% | ${res.ev >= 0 ? '+' : ''}₹${res.ev.toLocaleString('en-IN')}`;
+
+      document.getElementById('greekDelta').textContent = netDelta.toFixed(2);
+      const thetaEl = document.getElementById('greekTheta');
+      thetaEl.textContent = `${netTheta >= 0 ? '+' : ''}₹${Math.round(netTheta).toLocaleString('en-IN')}/d`;
+      thetaEl.className = netTheta >= 0 ? 'text-emerald-400' : 'text-rose-400';
+      document.getElementById('greekVega').textContent = `₹${Math.round(netVega).toLocaleString('en-IN')}`;
+      document.getElementById('netPremDisplay').textContent = `${netPrem >= 0 ? 'Credit +' : 'Debit '}₹${Math.abs(Math.round(netPrem)).toLocaleString('en-IN')}`;
+      document.getElementById('estMarginDisplay').textContent = `~₹${res.estMargin.toLocaleString('en-IN')}`;
+
+      const simState = updateOptionSimulator(params);
+      generateAdjustments(activeLegs, params);
+      renderPayoffChart(params, res.minLegDte, simState);
+      runHistoricalBacktest();
+    }
+
+    function toggleSide(idx) {
+      activeLegs[idx].side = activeLegs[idx].side === 'BUY' ? 'SELL' : 'BUY';
+      refreshWorkbench();
+    }
+
+    function updateLeg(idx, field, val) {
+      const params = getMarketParams();
+      if (field === 'qty') activeLegs[idx].qty = Math.max(1, parseInt(val) || 1);
+      if (field === 'expiry') {
+        activeLegs[idx].expiry = val;
+        activeLegs[idx].premium = getOptionPrem(activeLegs[idx].type, activeLegs[idx].strike, params, getExpiryDte(val, params.dte));
+      }
+      if (field === 'strike') {
+        activeLegs[idx].strike = parseFloat(val) || activeLegs[idx].strike;
+        activeLegs[idx].premium = getOptionPrem(activeLegs[idx].type, activeLegs[idx].strike, params, getExpiryDte(activeLegs[idx].expiry, params.dte));
+      }
+      if (field === 'type') {
+        activeLegs[idx].type = val;
+        activeLegs[idx].premium = getOptionPrem(val, activeLegs[idx].strike, params, getExpiryDte(activeLegs[idx].expiry, params.dte));
+      }
+      if (field === 'premium') activeLegs[idx].premium = Math.max(0.05, parseFloat(val) || 0.05);
+      refreshWorkbench();
+    }
+
+    function removeLeg(idx) {
+      if (activeLegs.length <= 1) { showToast('At least 1 leg is required.'); return; }
+      activeLegs.splice(idx, 1);
+      refreshWorkbench();
+    }
+
+    function renderOiOverrideTable(params) {
+      const atm = Math.round(params.spot / 50) * 50;
+      const strikes = [];
+      for (let k = atm - 550; k <= atm + 550; k += 50) strikes.push(k);
+      document.getElementById('oiOverrideTableBody').innerHTML = strikes.map(k => {
+        const row = strikeChainMap[k] || { callOI: 30, putOI: 30, cePrem: 50, pePrem: 50 };
+        return `
+          <tr class="${k === atm ? 'bg-blue-950/40 font-semibold' : ''}">
+            <td class="py-1 px-2">${k}</td>
+            <td class="py-1 px-2"><input type="number" data-k="${k}" data-f="callOI" value="${row.callOI}" class="w-16 py-0.5 px-1 text-[11px]" /></td>
+            <td class="py-1 px-2"><input type="number" data-k="${k}" data-f="putOI" value="${row.putOI}" class="w-16 py-0.5 px-1 text-[11px]" /></td>
+            <td class="py-1 px-2"><input type="number" data-k="${k}" data-f="cePrem" value="${row.cePrem}" step="0.5" class="w-16 py-0.5 px-1 text-[11px]" /></td>
+            <td class="py-1 px-2"><input type="number" data-k="${k}" data-f="pePrem" value="${row.pePrem}" step="0.5" class="w-16 py-0.5 px-1 text-[11px]" /></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderSavedBasket() {
+      const sec = document.getElementById('strategyBasketSection');
+      if (!savedBasket.length) { sec.classList.add('hidden'); return; }
+      sec.classList.remove('hidden');
+      document.getElementById('basketTableBody').innerHTML = savedBasket.map((item, i) => {
+        const mp = typeof item.evalRes.maxProfit === 'number' ? `₹${item.evalRes.maxProfit.toLocaleString('en-IN')}` : item.evalRes.maxProfit;
+        const ml = typeof item.evalRes.maxLoss === 'number' ? `₹${item.evalRes.maxLoss.toLocaleString('en-IN')}` : item.evalRes.maxLoss;
+        const legsStr = item.legs.map(l => `${l.side === 'BUY' ? '+' : '-'}${l.qty} ${l.strike}${l.type} (${l.expiry})`).join(', ');
+        return `
+          <tr>
+            <td class="py-2 pr-2 font-semibold text-white">${item.title}</td>
+            <td class="py-2 px-2 text-gray-300">${legsStr}</td>
+            <td class="py-2 px-2 text-emerald-400 font-semibold">${mp}</td>
+            <td class="py-2 px-2 text-rose-400 font-semibold">${ml}</td>
+            <td class="py-2 px-2 text-gray-200">${item.evalRes.breakevens.join(' / ') || 'None'}</td>
+            <td class="py-2 px-2 text-blue-400">${(item.evalRes.pop * 100).toFixed(1)}% / ₹${item.evalRes.ev.toLocaleString('en-IN')}</td>
+            <td class="py-2 pl-2 text-right space-x-2">
+              <button onclick="loadFromBasket(${i})" class="text-blue-400 hover:underline font-semibold">Load</button>
+              <button onclick="removeFromBasket(${i})" class="text-rose-400">✕</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function loadFromBasket(idx) {
+      const item = savedBasket[idx];
+      if (!item) return;
+      activeLegs = JSON.parse(JSON.stringify(item.legs));
+      document.getElementById('activeStrategyTitle').textContent = item.title;
+      refreshWorkbench();
+    }
+
+    function removeFromBasket(idx) {
+      savedBasket.splice(idx, 1);
+      renderSavedBasket();
+    }
+
+    // =========================================================================
+    // 11. DUAL-AXIS PAYOFF + OI BARS + SPOT LINE + SIMULATED CURVE CHART
+    // =========================================================================
+    const spotLinePlugin = {
+      id: 'spotLinePlugin',
+      afterDatasetsDraw(chart) {
+        const { ctx, chartArea: { top, bottom }, scales: { x } } = chart;
+        const spot = chart.options.plugins.spotLinePlugin?.spotValue;
+        if (!spot || !chart.data.labels.length) return;
+        const labels = chart.data.labels;
+        const minLabel = labels[0], maxLabel = labels[labels.length - 1];
+        if (spot < minLabel || spot > maxLabel) return;
+
+        const ratio = (spot - minLabel) / (maxLabel - minLabel);
+        const xLeft = x.getPixelForValue(0), xRight = x.getPixelForValue(labels.length - 1);
+        const xPos = xLeft + ratio * (xRight - xLeft);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#fbbf24';
+        ctx.moveTo(xPos, top);
+        ctx.lineTo(xPos, bottom);
+        ctx.stroke();
+
+        const tagText = `SPOT: ${spot.toLocaleString('en-IN')}`;
+        ctx.font = 'bold 11px sans-serif';
+        const textW = ctx.measureText(tagText).width + 10;
+        const pillX = Math.min(Math.max(xPos - textW / 2, xLeft), xRight - textW);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(pillX, top + 4, textW, 18);
+        ctx.fillStyle = '#0b0f19';
+        ctx.fillText(tagText, pillX + 5, top + 16);
+        ctx.restore();
+      }
+    };
+
+    function renderPayoffChart(params, minLegDte = params.dte, simState = null) {
+      const { spot, iv, dte, lotSize, riskFree } = params;
+      const showOi = document.getElementById('toggleOiBars').checked;
+      const range = Math.max(700, Math.round(spot * 0.032));
+      const startS = Math.round((spot - range) / 50) * 50;
+      const endS   = Math.round((spot + range) / 50) * 50;
+
+      const labels = [], expiryData = [], tZeroData = [], simCurveData = [], callOiData = [], putOiData = [];
+      const hasSimShift = simState && (simState.daysElapsed > 0 || simState.ivShiftPct !== 0);
+
+      for (let s = startS; s <= endS; s += 50) {
+        labels.push(s);
+        let expPnl = 0, t0Pnl = 0, simPnl = 0;
+
+        activeLegs.forEach(leg => {
+          const sign = leg.side === 'BUY' ? 1 : -1;
+          const valAtNearestExp = calcLegPayoffAtNearestExpiry(leg, s, minLegDte, params);
+          expPnl += sign * (valAtNearestExp - leg.premium) * leg.qty * lotSize;
+
+          const legDte = getExpiryDte(leg.expiry, dte);
+          const curTheo = BlackScholes.calc(leg.type, s, leg.strike, legDte / 365, riskFree, iv).price;
+          t0Pnl += sign * (curTheo - leg.premium) * leg.qty * lotSize;
+
+          if (hasSimShift) {
+            const remDte = Math.max(0, legDte - simState.daysElapsed);
+            const simVal = remDte === 0
+              ? (leg.type === 'CE' ? Math.max(0, s - leg.strike) : Math.max(0, leg.strike - s))
+              : BlackScholes.calc(leg.type, s, leg.strike, remDte / 365, riskFree, simState.simIv).price;
+            simPnl += sign * (simVal - leg.premium) * leg.qty * lotSize;
+          }
+        });
+
+        expiryData.push(Math.round(expPnl));
+        tZeroData.push(Math.round(t0Pnl));
+        if (hasSimShift) simCurveData.push(Math.round(simPnl));
+
+        const oiEntry = strikeChainMap[s] || { callOI: 20, putOI: 20 };
+        callOiData.push(oiEntry.callOI);
+        putOiData.push(oiEntry.putOI);
+      }
+
+      const datasets = [
+        {
+          type: 'line', label: 'Expiry Payoff (₹)', data: expiryData,
+          borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.12)',
+          borderWidth: 2.5, fill: true, pointRadius: 0, tension: 0.1, yAxisID: 'y', order: 1
+        },
+        {
+          type: 'line', label: 'T+0 Payoff (₹)', data: tZeroData,
+          borderColor: '#3b82f6', borderWidth: 2, borderDash: [5, 5],
+          fill: false, pointRadius: 0, tension: 0.2, yAxisID: 'y', order: 2
+        }
+      ];
+
+      if (hasSimShift) {
+        datasets.push({
+          type: 'line', label: `Sim Day +${simState.daysElapsed} Payoff (₹)`, data: simCurveData,
+          borderColor: '#a855f7', borderWidth: 2, borderDash: [2, 2],
+          fill: false, pointRadius: 0, tension: 0.2, yAxisID: 'y', order: 2
+        });
+      }
+
+      if (showOi) {
+        datasets.push(
+          {
+            type: 'bar', label: 'Call OI (Lakhs)', data: callOiData,
+            backgroundColor: 'rgba(244, 63, 94, 0.35)', borderColor: 'rgba(244, 63, 94, 0.7)',
+            borderWidth: 1, yAxisID: 'yOI', barPercentage: 0.75, categoryPercentage: 0.8, order: 3
+          },
+          {
+            type: 'bar', label: 'Put OI (Lakhs)', data: putOiData,
+            backgroundColor: 'rgba(16, 185, 129, 0.35)', borderColor: 'rgba(16, 185, 129, 0.7)',
+            borderWidth: 1, yAxisID: 'yOI', barPercentage: 0.75, categoryPercentage: 0.8, order: 4
+          }
+        );
+      }
+
+      const ctx = document.getElementById('payoffChart').getContext('2d');
+      if (payoffChart) payoffChart.destroy();
+
+      payoffChart = new Chart(ctx, {
+        data: { labels, datasets },
+        plugins: [spotLinePlugin],
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            spotLinePlugin: { spotValue: spot },
+            legend: { labels: { color: '#d1d5db', font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: ctx => ctx.dataset.yAxisID === 'yOI'
+                  ? `${ctx.dataset.label}: ${ctx.parsed.y} Lakhs`
+                  : `${ctx.dataset.label}: ₹${ctx.parsed.y.toLocaleString('en-IN')}`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { color: 'rgba(75, 85, 99, 0.25)' }, ticks: { color: '#9ca3af', maxTicksLimit: 12 } },
+            y: {
+              position: 'left', grid: { color: 'rgba(75, 85, 99, 0.25)' },
+              ticks: { color: '#9ca3af', callback: v => '₹' + v.toLocaleString('en-IN') }
+            },
+            yOI: {
+              display: showOi, position: 'right', beginAtZero: true, suggestedMax: 180,
+              grid: { drawOnChartArea: false }, ticks: { color: '#9ca3af', callback: v => v + 'L' }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 12. EVENT LISTENERS
+    // =========================================================================
+    document.getElementById('copySourceBtn').addEventListener('click', () => {
+      const fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const ta = document.createElement('textarea');
+      ta.value = fullHtml;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Full HTML code copied! Paste into a .html file and open in any browser.');
+    });
+
+    document.getElementById('expirySelect').addEventListener('change', e => {
+      const opt = e.target.options[e.target.selectedIndex];
+      document.getElementById('dteInput').value = opt.value;
+      document.getElementById('selectedExpiryBadge').textContent = opt.dataset.label;
+      findBestStrategies(false);
+    });
+
+    document.getElementById('addCustomExpBtn').addEventListener('click', () => {
+      document.getElementById('customExpiryBar').classList.toggle('hidden');
+    });
+
+    document.getElementById('saveCustomExpBtn').addEventListener('click', () => {
+      const rawName = document.getElementById('customExpName').value.trim();
+      const dteVal = Math.max(1, parseInt(document.getElementById('customExpDte').value) || 30);
+      if (!rawName) { showToast('Enter a valid expiry label.'); return; }
+      EXPIRY_LIST.push({ id: rawName, label: `${rawName} (Custom - ${dteVal}d)`, group: 'Custom Expiries', dte: dteVal });
+      populatePrimaryExpiryDropdown(rawName);
+      document.getElementById('dteInput').value = dteVal;
+      document.getElementById('selectedExpiryBadge').textContent = `${rawName} (Custom - ${dteVal}d)`;
+      document.getElementById('customExpiryBar').classList.add('hidden');
+      findBestStrategies(false);
+    });
+
+    document.getElementById('resetSetupBtn').addEventListener('click', () => {
+      if (!originalBaseLegs.length) return;
+      activeLegs = JSON.parse(JSON.stringify(originalBaseLegs));
+      document.getElementById('activeStrategyTitle').textContent = originalBaseTitle;
+      document.getElementById('activeStrategySub').textContent = 'Reset to original ranked setup';
+      refreshWorkbench();
+    });
+
+    document.getElementById('saveToBasketBtn').addEventListener('click', () => {
+      const params = getMarketParams();
+      savedBasket.push({
+        title: document.getElementById('activeStrategyTitle').textContent,
+        legs: JSON.parse(JSON.stringify(activeLegs)),
+        evalRes: evaluateLegs(activeLegs, params)
+      });
+      renderSavedBasket();
+      showToast('Saved strategy to Basket!');
+    });
+
+    document.getElementById('clearBasketBtn').addEventListener('click', () => {
+      savedBasket = [];
+      renderSavedBasket();
+    });
+
+    document.getElementById('toggleChainModalBtn').addEventListener('click', () => {
+      document.getElementById('chainOverridePanel').classList.toggle('hidden');
+    });
+
+    document.getElementById('applyChainOverridesBtn').addEventListener('click', () => {
+      const params = getMarketParams();
+      document.querySelectorAll('#oiOverrideTableBody input').forEach(inp => {
+        const k = parseInt(inp.dataset.k), f = inp.dataset.f, val = parseFloat(inp.value);
+        if (strikeChainMap[k] && !isNaN(val)) strikeChainMap[k][f] = val;
+      });
+      activeLegs.forEach(leg => {
+        if (leg.expiry === params.primaryExpCode && strikeChainMap[leg.strike]) {
+          leg.premium = leg.type === 'CE' ? strikeChainMap[leg.strike].cePrem : strikeChainMap[leg.strike].pePrem;
+        }
+      });
+      findBestStrategies(true);
+      showToast('Synced Live OI & Premiums!');
+    });
+
+    document.getElementById('addLegBtn').addEventListener('click', () => {
+      const params = getMarketParams();
+      const atm = Math.round(params.spot / 50) * 50;
+      const nextExp = getNextExpiryObj(params.primaryExpCode);
+      activeLegs.push({
+        side: 'BUY', qty: 1, expiry: nextExp.id, strike: atm + 100, type: 'CE',
+        premium: getOptionPrem('CE', atm + 100, params, nextExp.dte)
+      });
+      refreshWorkbench();
+    });
+
+    ['simMoveSlider', 'simDaysSlider', 'simIvSlider'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        const params = getMarketParams();
+        const res = evaluateLegs(activeLegs, params);
+        const simState = updateOptionSimulator(params);
+        generateAdjustments(activeLegs, params);
+        renderPayoffChart(params, res.minLegDte, simState);
+      });
+    });
+
+    document.getElementById('resetSimBtn').addEventListener('click', () => {
+      document.getElementById('simMoveSlider').value = 0;
+      document.getElementById('simDaysSlider').value = 0;
+      document.getElementById('simIvSlider').value = 0;
+      refreshWorkbench();
+    });
+
+    document.getElementById('toggleOiBars').addEventListener('change', () => {
+      const params = getMarketParams();
+      const res = evaluateLegs(activeLegs, params);
+      const simState = updateOptionSimulator(params);
+      renderPayoffChart(params, res.minLegDte, simState);
+    });
+
+    document.getElementById('runBacktestBtn').addEventListener('click', runHistoricalBacktest);
+    document.getElementById('btWindowSelect').addEventListener('change', runHistoricalBacktest);
+    document.getElementById('btSlSelect').addEventListener('change', runHistoricalBacktest);
+
+    document.getElementById('optimizeBtn').addEventListener('click', () => findBestStrategies(false));
+    document.getElementById('viewSelect').addEventListener('change', () => findBestStrategies(false));
+    document.getElementById('riskSelect').addEventListener('change', () => findBestStrategies(false));
+    ['spotInput', 'vixInput', 'dteInput', 'lotSizeInput'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => findBestStrategies(false));
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      populatePrimaryExpiryDropdown('08 Dec');
+      findBestStrategies(false);
+    });
+  </script>
+</body>
+</html>
+
+
