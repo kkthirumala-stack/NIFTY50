@@ -29,8 +29,10 @@
     brokeragePerOrder: 20,   // INR per executed order (broker specific)
     stt: 0.0015,             // options SELL side, current era from Apr-2026 (see sttRatesForDate for history)
     exchange: 0.0003553,     // NSE transaction charge + IPFT on premium turnover (0.03553% total in both charge eras)
+    exchangeFutures: 0.0000183, // NSE futures transaction charge + IPFT (0.00183% of traded value)
     sebiPerCrore: 10,        // INR per crore of premium turnover
-    stampDuty: 0.00003,      // on premium, BUY side only
+    stampDuty: 0.00003,      // options on premium, BUY side only
+    stampFutures: 0.00002,   // futures on traded value, BUY side only
     gst: 0.18                // on brokerage + exchange + SEBI
   };
   // Lot size from the UI input when running in a browser, else CONFIG.
@@ -471,14 +473,15 @@
       const sttRate = leg.type === 'FUT' ? STT_RATES.futuresSell : STT_RATES.optionsSell;
       const stt = isBuy ? 0 : contractValue * sttRate;
 
-      // Exchange: 0.03503% of contract value
-      const exchange = contractValue * EXCHANGE_RATE;
+      // Exchange: options 0.03553% of premium turnover incl. IPFT; futures
+      // 0.00183% of traded value (same contractValue base, much lower rate).
+      const exchange = contractValue * (leg.type === 'FUT' ? FEES.exchangeFutures : EXCHANGE_RATE);
 
       // SEBI: ₹10 per crore
       const sebi = (contractValue / 10000000) * SEBI_PER_CR;
 
-      // Stamp duty: 0.003% of premium, buy side only
-      const stamp = isBuy ? contractValue * STAMP_RATE : 0;
+      // Stamp duty: buy side only — options 0.003% of premium, futures 0.002% of value
+      const stamp = isBuy ? contractValue * (leg.type === 'FUT' ? FEES.stampFutures : STAMP_RATE) : 0;
 
       // GST: 18% on (brokerage + exchange + SEBI)
       const gst = (brokerage + exchange + sebi) * GST_RATE;

@@ -110,7 +110,7 @@ test('Phase 7: IV solver round-trips across the stress grid', () => {
 });
 
 test('Phase 8: cost engine - every rate comes from FEES and totals reconcile with a hand calculation', () => {
-  assert.deepEqual(Object.keys(P.FEES).sort(), ['brokeragePerOrder', 'exchange', 'gst', 'sebiPerCrore', 'stampDuty', 'stt']);
+  assert.deepEqual(Object.keys(P.FEES).sort(), ['brokeragePerOrder', 'exchange', 'exchangeFutures', 'gst', 'sebiPerCrore', 'stampDuty', 'stampFutures', 'stt']);
   // 1 lot SELL CE @ 100 (units 65) and 1 lot BUY PE @ 50
   const legs = [leg('SELL', 'CE', 24000, 100), leg('BUY', 'PE', 24000, 50)];
   const { legCosts, totals } = P.computeStrategyCosts(legs, L);
@@ -120,4 +120,9 @@ test('Phase 8: cost engine - every rate comes from FEES and totals reconcile wit
   assert.ok(Math.abs(legCosts[1].total - exp(buyTv, true)) < 1e-9);
   assert.ok(Math.abs(totals.total - (exp(sellTv, false) + exp(buyTv, true))) < 1e-9);
   assert.equal(legCosts[1].stt, 0, 'no STT on buys'); assert.equal(legCosts[0].stamp, 0, 'no stamp duty on sells');
+  // Futures legs use the futures exchange/stamp rates on traded value, not options premium rates.
+  const fut = P.computeStrategyCosts([leg('SELL', 'FUT', 24000, 24000)], L);
+  const futTv = 24000 * L;
+  assert.ok(Math.abs(fut.legCosts[0].exchange - futTv * F.exchangeFutures) < 1e-9, 'futures exchange at futures rate');
+  assert.ok(Math.abs(fut.legCosts[0].stt - futTv * P.sttRatesForDate().futuresSell) < 1e-9, 'futures STT at futures sell rate');
 });

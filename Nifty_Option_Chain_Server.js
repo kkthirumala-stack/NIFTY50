@@ -342,7 +342,9 @@ function readJsonBody(request) {
       });
       request.on('error', (err) => reject(err));
     } else {
-      reject(new Error('Missing Content-Type: application/json'));
+      const err = new Error('Missing Content-Type: application/json');
+      err.statusCode = 400;
+      reject(err);
     }
   });
 }

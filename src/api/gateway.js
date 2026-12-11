@@ -142,6 +142,9 @@ app.post('/api/pop', (req, res) => {
   if (!Array.isArray(breakevens) || typeof spot !== 'number' || typeof years !== 'number' || typeof vol !== 'number') {
     return res.status(400).json({ error: 'Missing/invalid fields: breakevens, spot, years, vol' });
   }
+  if (breakevens.length > 8 || (Array.isArray(legs) && legs.length > MAX_LEGS_GW)) {
+    return res.status(400).json({ error: 'Too many legs/breakevens (max 24 legs, 8 breakevens)' });
+  }
   const key = `pop:${JSON.stringify({ breakevens, spot, years, vol, legs, lotSize, profitInside })}`;
   const compute = async () => {
     const payoffFn = Array.isArray(legs) && legs.length > 0
@@ -277,11 +280,9 @@ app.get('/api/option-chain/spot', async (req, res) => {
 // ── Market data sync (manual trigger for NSE fetcher) ───
 app.post('/api/market/sync', async (req, res) => {
   const requiredToken = process.env.MARKET_SYNC_TOKEN;
-  if (requiredToken) {
-    const authorization = req.get('authorization') || '';
-    if (authorization !== `Bearer ${requiredToken}`) {
-      return res.status(401).json({ ok: false, error: 'Unauthorized' });
-    }
+  const authorization = req.get('authorization') || '';
+  if (!requiredToken || authorization !== `Bearer ${requiredToken}`) {
+    return res.status(401).json({ ok: false, error: 'Unauthorized' });
   }
   try {
     const { runFetcher } = require('../jobs/nse-fetcher.js');

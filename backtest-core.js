@@ -77,6 +77,7 @@
     if (dateCol < 0 || spotCol < 0) throw new Error('CSV requires an observation Date and a NIFTY Spot column. Expiry and IV are optional.');
 
     const observations = new Map(), expiries = new Set(), optionQuotes = {};
+    const atmDistByIso = new Map();
     for (const row of records) {
       const iso = isoDay(row[dateCol]);
       const spot = Number((row[spotCol] || '').replace(/,/g, ''));
@@ -99,7 +100,14 @@
       const srcRaw = sourceCol >= 0 ? (row[sourceCol] || '').trim().toLowerCase() : '';
       const src = srcRaw || (expiry && expiry === iso ? 'observed' : 'interpolated');
       const previous = observations.get(iso);
-      if (!previous || (!previous.hasIv && atmIv)) {
+      // IV provenance: for multi-strike chain CSVs the first row of a date is
+      // usually a far strike whose IV carries skew. Keep replacing the day's
+      // observation while rows get closer to ATM (and always upgrade a
+      // no-IV observation when an IV-bearing row appears).
+      const rowStrike = strikeCol >= 0 ? Number((row[strikeCol] || '').replace(/,/g, '')) : NaN;
+      const atmDist = Number.isFinite(rowStrike) ? Math.abs(rowStrike - spot) : 0;
+      if (!previous || (!previous.hasIv && atmIv) || (atmIv && atmDist < (atmDistByIso.get(iso) ?? Infinity))) {
+        atmDistByIso.set(iso, atmDist);
         observations.set(iso, {
           iso, spot,
           iv:    atmIv  || fallbackIv,
@@ -171,9 +179,10 @@
     const next = series[low];
     // Exact match: the real observation for that date.
     if (prev && prev.iso === target) return prev;
-    // Before the series: flat backfill from the first observation (labelled
-    // 'backfilled' by callers — a single real value, not a guess).
-    if (!prev) return next || null;
+    // Before the series: NO observation exists yet. Returning the first
+    // (future) observation would leak future prices into earlier dates, so
+    // callers fall back to simulated marks from their own startSpot.
+    if (!prev) return null;
     // After the series: flat carry-forward of the last observation.
     if (!next) return prev;
     // Inside the series with no observation for this date (a market holiday):
@@ -508,7 +517,7 @@
           .map(l => ({ action: l.action === 'BUY' ? 'SELL' : 'BUY', type: l.type, strike: l.strike, qty: l.qty, entryPrice: l.currentPrice }));
         exitCost = closing.length ? math.computeStrategyCosts(closing, lotSize, closing.map(l => l.entryPrice), { brokerage, asOf: iso }).totals.total + slipCost(closing) : 0;
       }
-      const cumNetPnl = cumGrossPnl - entryCost - exitCost;
+      let cumNetPnl = cumGrossPnl - entryCost - exitCost;
       // Quote provenance for this day's option marks: 'real' when every leg
       // priced off a captured chain snapshot (or an imported option-close
       // column), 'model' when every leg is a Black-Scholes price, 'mixed'
@@ -556,12 +565,14 @@
       // price the row uses, at the leg's own side IV under splitIv), its
       // entry cost is charged immediately, and it joins the open legs
       // from the NEXT day onward — its P&L on the trigger day itself is
-      // zero (entered at that day's close), so the trigger day's row is
-      // already fixed above and is not recomputed. Added legs then
+      // zero (entered at that day's close). The trigger day's net P&L is
+      // then recomputed below so the friction lands on the trigger day,
+      // not retroactively on the next day's dailyNetPnl. Added legs then
       // participate in every later day's legsData, gross/net P&L and exit
       // costs, and are marked addedOn in the returned terms. Firing sets
       // the shared stage to 1 (see the stage comment at the spec setup).
       if (conditionalSpecs.length) {
+        const entryCostBefore = entryCost;
         for (const spec of conditionalSpecs) {
           if (spec.once && spec.fired) continue;
           if (spec.stageLt != null && !(stage < spec.stageLt)) continue;
@@ -585,6 +596,14 @@
           spec.fired = true;
           stage = 1;
           row.conditionalFired = (row.conditionalFired || []).concat([{ iso, legs: added.map(l => ({ action: l.action, type: l.type, strike: l.strike, qty: l.qty, entryPrice: l.entryPrice })) }]);
+        }
+        if (entryCost !== entryCostBefore) {
+          cumNetPnl = cumGrossPnl - entryCost - exitCost;
+          row.cumNetPnl = cumNetPnl;
+          row.dailyNetPnl = cumNetPnl - prevNet;
+          row.dayFriction = (row.dayFriction || 0) + (entryCost - entryCostBefore);
+          peak = Math.max(peak, cumNetPnl);
+          maxDrawdown = Math.max(maxDrawdown, peak - cumNetPnl);
         }
       }
       rows.push(row);
@@ -650,7 +669,7 @@
       const entryObs = spotOnOrBefore(observations, entryIso, 4);
       const settleObs = spotOnOrBefore(observations, exp, 4);
       if (!entryObs || !settleObs) continue;
-      const sp=entryObs.spot, ss=settleObs.spot, iv=entryObs.iv||0.15, T=7/365;
+      const sp=entryObs.spot, ss=settleObs.spot, iv=entryObs.iv||0.15, T=Math.max(1,(Date.parse(isoDay(exp))-Date.parse(entryObs.iso))/DAY)/365;
       const atm=Math.round(sp/step)*step;
       // Use the shared Black-Scholes price (math.optionModelPrice via the
       // outer price() helper). The old local price() used N(x) =
@@ -738,7 +757,7 @@
       const entryObs = spotOnOrBefore(observations, entryIso, 4);
       const settleObs = spotOnOrBefore(observations, exp, 4);
       if (!entryObs || !settleObs) continue;
-      const sp=entryObs.spot, ss=settleObs.spot, iv=entryObs.iv||0.15, T=7/365;
+      const sp=entryObs.spot, ss=settleObs.spot, iv=entryObs.iv||0.15, T=Math.max(1,(Date.parse(isoDay(exp))-Date.parse(entryObs.iso))/DAY)/365;
       const effLotSize = math.lotSizeForExpiryDate(exp, lotSize);
       const atm=Math.round(sp/step)*step;
       const legs = templateLegs.map(l => {

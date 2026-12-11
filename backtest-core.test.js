@@ -358,11 +358,13 @@ test('scenario labels backfilled and carried-forward marks honestly', () => {
   const fs = require('node:fs');
   const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'));
   const legs = [{ action: 'SELL', type: 'CE', strike: 23600, qty: 1 }, { action: 'SELL', type: 'PE', strike: 23600, qty: 1 }];
-  // Start before the series: every mark is backfilled from the first observation.
+  // Start before the series: no future observation may leak backwards, so
+  // marks are simulated from startSpot until the series begins.
   // (Series starts 2025-01-01 now, so the window must start in Dec 2024.)
   const early = scenario({ legs, start: '2024-12-23', end: '2024-12-31', startSpot: 24000, vol: 0.15, lotSize: 65, slippage: 0.5, series: hist.observations });
   assert.ok(early.rows.length > 0);
-  assert.ok(early.rows.every((row) => row.spotSource === 'backfilled'), `sources: ${[...new Set(early.rows.map((r) => r.spotSource))].join(',')}`);
+  assert.ok(early.rows.every((row) => row.spotSource === 'simulated'), `sources: ${[...new Set(early.rows.map((r) => r.spotSource))].join(',')}`);
+  assert.equal(early.rows[0].spot, 24000, 'pre-series marks start from startSpot, not the first future observation');
   // Start after the series: marks carry the last observation forward.
   // The window is derived from the CSV's last date (it used to be a
   // hardcoded Dec 2026 window, which broke when the series grew past it).
@@ -457,6 +459,18 @@ test('generateWeeklyExpiries returns Thursdays before Sep-2025 and Tuesdays afte
     'Tuesday-era expiries match the CSV weekly expiries');
   assert.deepEqual(generateWeeklyExpiries('2025-03-03', '2025-03-03'), []);
   assert.deepEqual(generateWeeklyExpiries('not-a-date', '2025-03-03'), []);
+});
+
+test('parseCsv keeps the ATM row IV when a far-strike row comes first', () => {
+  const csv = [
+    'Date,Spot,Expiry,Strike,Option Type,IV,Close',
+    '2025-01-02,24000,2025-01-07,18000,CE,45,5',
+    '2025-01-02,24000,2025-01-07,24000,CE,15,120',
+    '2025-01-02,24000,2025-01-07,26000,CE,18,40'
+  ].join('\n');
+  const hist = parseCsv(csv);
+  assert.equal(hist.observations.length, 1);
+  assert.equal(hist.observations[0].iv, 0.15, 'ATM strike IV wins over the earlier far-strike 45% row');
 });
 
 test('re-anchored 2025 scenario prices the strategy at the past date ATM, not today strikes', () => {

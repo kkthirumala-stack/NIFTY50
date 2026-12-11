@@ -474,6 +474,10 @@ test('computeStrategyCosts applies date-era STT and the futures rate by leg type
   const sellFut = [{ action: 'SELL', type: 'FUT', strike: 24000, qty: 1, entryPrice: 24000 }];
   assert.equal(computeStrategyCosts(sellFut, 65, [24000], { asOf: '2025-06-02' }).legCosts[0].stt, 24000 * 65 * 0.0002);
   assert.equal(computeStrategyCosts(sellFut, 65, [24000], { asOf: '2026-04-01' }).legCosts[0].stt, 24000 * 65 * 0.0005);
+  // Futures exchange/stamp use futures rates on traded value, not options premium rates.
+  assert.equal(computeStrategyCosts(sellFut, 65, [24000], { asOf: '2025-06-02' }).legCosts[0].exchange, 24000 * 65 * 0.0000183);
+  const buyFut = [{ action: 'BUY', type: 'FUT', strike: 24000, qty: 1, entryPrice: 24000 }];
+  assert.equal(computeStrategyCosts(buyFut, 65, [24000]).legCosts[0].stamp, 24000 * 65 * 0.00002);
   // Buys never pay STT in this engine.
   const buyOpt = [{ action: 'BUY', type: 'CE', strike: 24000, qty: 1, entryPrice: 100 }];
   assert.equal(computeStrategyCosts(buyOpt, 65, [100], { asOf: '2025-06-02' }).legCosts[0].stt, 0);
