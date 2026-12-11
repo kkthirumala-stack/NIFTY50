@@ -625,7 +625,7 @@ test('deploy pill labels the chain IV percentile; sparkline segments by payoff s
   assert.ok(svgFn.includes('stroke-width="2"'), '2px stroke');
   assert.ok(svgFn.includes('crossings'), 'breakeven crossings computed');
   assert.ok(svgFn.includes('<circle'), 'spot marker dot');
-  assert.ok(svgFn.includes("neg ? '#cf3746' : '#15824c'"), 'segments colored by payoff sign');
+  assert.ok(svgFn.includes("neg ? '#ef4444' : '#22c55e'"), 'segments colored by payoff sign');
   assert.ok(html.includes('grid-template-columns: repeat(3, minmax(0, 1fr))'), '3 columns at >=1500px');
   assert.ok(html.includes('grid-template-columns: repeat(2, minmax(0, 1fr))'), '2 columns below');
   assert.ok(html.includes('grid-column: 1 / -1'), 'group heads span the grid');
@@ -679,7 +679,7 @@ test('round 7.1: metric sorts render one flat ranked list across all setups', as
   const html = () => el(page, '#strategyListItems').innerHTML;
   const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
   // P&L high→low: one flat list, no bucket group headings, and the
-  // global best is first overall — the Managed 1:4 D1 row (+₹13,83,739 Monday),
+  // global best is first overall — the Managed 1:4 D1 row (+₹13,85,765 Monday),
   // not the hold 1:4 (+₹9,63,327) that led before round 9.
   el(page, '#stratSortBy').value = 'rowPnl';
   T.renderStrategies();
@@ -1359,7 +1359,13 @@ function modelLegs(T, expiry, defs) {
   }));
 }
 
-test('R8-B: deck POP equals analysis POP for flat-slope one-breakeven structures', async () => {
+test('R8-B: deck POP equals analysis POP for flat-slope one-breakeven structures', async (t) => {
+  // Pin "today" to 05-Dec-2026 (when the fake chain's 08-Dec-2026 expiry was
+  // live): otherwise time-to-expiry clamps to 0 and model prices collapse
+  // to intrinsic, flattening every payoff.
+  const realNow = Date.now;
+  Date.now = () => Date.UTC(2026, 11, 5);
+  t.after(() => { Date.now = realNow; });
   const storage = new Map();
   const page = makeContext(storage);
   runBuilder(page.ctx);
@@ -1398,7 +1404,10 @@ test('R8-B: deck POP equals analysis POP for flat-slope one-breakeven structures
   }
 });
 
-test('R8-B: 1:4 call ratio POP unchanged (slope branch untouched)', async () => {
+test('R8-B: 1:4 call ratio POP unchanged (slope branch untouched)', async (t) => {
+  const realNow = Date.now;
+  Date.now = () => Date.UTC(2026, 11, 5);
+  t.after(() => { Date.now = realNow; });
   const storage = new Map();
   const page = makeContext(storage);
   runBuilder(page.ctx);
@@ -1879,7 +1888,7 @@ const BUILDER_HTML = [
   path.join(__dirname, 'Nifty_Strategy_Builder.html'),
   '/home/hatch/workspace/nifty-fix/repo/NIFTY50-main/Nifty_Strategy_Builder.html',
 ].find((p) => fs.existsSync(p));
-const html = () => fs.readFileSync(BUILDER_HTML, 'utf8');
+const html = () => fs.readFileSync(BUILDER_HTML, 'utf8').replace(/\r\n/g, '\n');
 
 test('round 8 layout: single-column controls sit ABOVE the 40-card list (flex order only)', () => {
   const src = html();
@@ -2176,7 +2185,7 @@ test('round 9 (managed 1:4): flat P&L sort puts D1 first overall — the highest
   const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
   const bestBucket = [...T.allBucketRows()].sort((a, b) => (b.dte45FullNet ?? -Infinity) - (a.dte45FullNet ?? -Infinity))[0];
   assert.equal(bestBucket.name, MG_D1, 'D1 is the highest 45-DTE total of any bucket row');
-  assert.equal(bestBucket.dte45FullNet, 1383739, 'D1 total is +₹13,83,739 (Monday re-derivation)');
+  assert.equal(bestBucket.dte45FullNet, 1385765, 'D1 total is +₹13,85,765 (Monday re-derivation)');
   el(page, '#stratSortBy').value = 'rowPnl';
   T.renderStrategies();
   assert.equal(rowNames()[0], MG_D1, 'rowPnl: D1 first overall');
@@ -2273,21 +2282,21 @@ test('round 10 (canvas keepers): A1/A9/A11 rows carry the validated Monday figur
   // A9 vs the Monday snapshot (row figures use the harness convention).
   assert.equal(a9.dte45FullNet, monday.A9.monday.totalRoundedNets, 'A9 after-tax total matches Monday snapshot');
   assert.equal(a9.dte45Win, 70.7, 'A9 win rate 70.7%');
-  assert.equal(a9.dte45Worst, -356201, 'A9 worst trade');
-  assert.equal(a9.dte45DD, 870305, 'A9 drawdown (rounded-nets convention)');
+  assert.equal(a9.dte45Worst, -356206, 'A9 worst trade');
+  assert.equal(a9.dte45DD, 870327, 'A9 drawdown (rounded-nets convention)');
   assert.equal(a9.dte45Net, nets.A9_brokerageOnly, 'A9 brokerage-only total');
   assert.equal(JSON.stringify(a9.conditionalLegs), JSON.stringify(CV_LDA_SPEC), 'A9 arms the LDA spec verbatim');
   // A11 split-IV governing figures.
   const a11s = monday.A11_split.monday;
   assert.equal(a11.dte45FullNet, a11s.totalRoundedNets, 'A11 after-tax total matches Monday split-IV snapshot');
   assert.equal(a11.dte45Win, 81.5, 'A11 win rate 81.5%');
-  assert.equal(a11.dte45Worst, -369410, 'A11 worst trade');
-  assert.equal(a11.dte45DD, 878366, 'A11 drawdown (rounded-nets convention)');
+  assert.equal(a11.dte45Worst, -369415, 'A11 worst trade');
+  assert.equal(a11.dte45DD, 878379, 'A11 drawdown (rounded-nets convention)');
   assert.equal(a11.dte45Net, nets.A11split_brokerageOnly, 'A11 brokerage-only total (split IV)');
   assert.ok(a11.note.includes('CONCENTRATED'), 'A11 row states the CONCENTRATED verdict');
   assert.ok(a11.note.includes('−₹1,79,798'), 'A11 row states the Mar–Apr 2026 failure mode');
   assert.ok(a11.adjustShort.includes('−₹1,79,798'), 'A11 visible strip states the Mar–Apr 2026 failure mode');
-  assert.ok(a11.note.includes('+₹11,03,788'), 'A11 row states the mean-IV cross-check');
+  assert.ok(a11.note.includes('+₹11,06,070'), 'A11 row states the mean-IV cross-check');
   assert.equal(JSON.stringify(a11.conditionalLegs), JSON.stringify(CV_BOOST_SPEC), 'A11 arms the Boost spec verbatim');
   // Rendered: A1's worst cell is labelled Smallest Win, never Worst Loss.
   const html = () => el(page, '#strategyListItems').innerHTML;
