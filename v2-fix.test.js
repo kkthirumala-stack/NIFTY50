@@ -10,7 +10,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 const PM = require('./payoff-math.js');
 
-const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder_V2.html'), 'utf8');
+// V2_HTML override lets a new regression test be run against the previous
+// round's page to prove it fails there before the fix (fix6).
+const html = fs.readFileSync(process.env.V2_HTML || path.join(__dirname, 'Nifty_Strategy_Builder_V2.html'), 'utf8');
 const start = html.indexOf('// v2-fix-helpers:start');
 const end = html.indexOf('// v2-fix-helpers:end');
 assert.ok(start > 0 && end > start, 'helpers block present');
@@ -396,4 +398,79 @@ test('fix5: off-chain edit shows ~ mark and 2dp premium; live/manual unmarked', 
   assert.match(html, /window\.updateLegPrice = \(i, v\) => \{ const p = parsePremiumInput\(v\); if \(p === null\) \{ renderLegs\(\); return; \}/);
   assert.match(html, /\.prem-cell \{ display: flex;/);
   assert.match(html, /\.model-mark \{[^}]*flex: 0 0 9px;/);
+});
+
+test('fix6: strike edit to stale payload LTP renders ~ mark (DOM flow)', () => {
+  // Live evidence (twice, fresh profile): spot 25,921.80, expiry
+  // 15-Dec-2026, displayed chain 25200-26600 (ATM +/-700). Editing a PE
+  // leg to 27000 showed premium 1051.50 with NO "~". The NSE payload is
+  // wider than the displayed chain: a same-expiry 27000PE row exists, but
+  // its lastPrice 1051.50 is BELOW the no-arbitrage lower bound
+  // (27000*e^(-r*3/365) - 25921.80 ~= 1063.78) — a stale last trade, not
+  // a current live quote (the BS model price is ~1063.95, never 1051.50).
+  // Provenance must say stale (~) while keeping the quoted value.
+  const slice = (from, to) => {
+    const a = html.indexOf(from), b = html.indexOf(to, a);
+    assert.ok(a > 0 && b > a, `slice ${from} .. ${to}`);
+    return html.slice(a, b);
+  };
+  const helpers = html.slice(start, end);
+  const quotePath = slice('function selectedExpiryValue()', '// v2-fix-helpers:start');
+  const legsPath = slice('function renderLegs()', 'window.removeLeg');
+  const els = {
+    expirySelect: { value: '15-Dec-2026' },
+    legsBody: { innerHTML: '' },
+    netCreditLabel: { textContent: '' },
+  };
+  const dom = {
+    PayoffMath: PM, console,
+    document: { getElementById: (id) => els[id] || { value: '', innerHTML: '', textContent: '' } },
+  };
+  dom.window = dom;
+  vm.createContext(dom);
+  vm.runInContext(`
+    let SPOT = 25921.8, BASE_DTE = 3, BASE_IV = 0.151;
+    let marketSource = 'live', modelOnlyExpiry = false;
+    let liveChainExpiry = '15-Dec-2026';
+    let liveChainMap = new Map([
+      [25600, { expiryDate: '15-Dec-2026', strikePrice: 25600, PE: { lastPrice: 32.00 } }],
+      // Same-expiry row beyond the displayed chain, stale LTP:
+      [27000, { expiryDate: '15-Dec-2026', strikePrice: 27000, PE: { lastPrice: 1051.50 } }],
+    ]);
+    let activeLegs = [{ side: 'BUY', strike: 25600, type: 'PE', qty: 1, price: 32.00, priceSource: 'live' }];
+    const getLotSize = () => 65;
+    const updateAnalytics = () => {};
+    const syncMarketUI = () => {};
+    const repriceRankedCandidates = () => {};
+    const renderChain = () => {};
+    const renderBasket = () => {};
+  ` + helpers + quotePath + legsPath + `
+    globalThis.__flow = {
+      render: () => renderLegs(),
+      editStrike: (v) => window.updateLeg(0, 'strike', v),
+      refreshTick: () => { activeLegs = priceLegs(activeLegs); renderLegs(); },
+      leg: () => ({ ...activeLegs[0] }),
+    };`, dom);
+  const F = dom.__flow;
+  const cell = () => els.legsBody.innerHTML;
+
+  F.render();
+  assert.doesNotMatch(cell(), /model-mark/, 'on-chain live leg unmarked');
+  assert.match(cell(), /value="32\.00"/);
+
+  F.editStrike(27000); // the exact UI handler: onchange updateLeg(i,'strike',+value)
+  assert.equal(F.leg().price, 1051.50, 'quoted value kept');
+  assert.match(cell(), /value="1051\.50"/, '2dp value shown');
+  assert.match(cell(), /<span class="model-mark"[^>]*>~<\/span>/,
+    'stale off-display-chain LTP must carry the ~ mark');
+  assert.notEqual(F.leg().priceSource, 'live', 'provenance is not live');
+
+  F.refreshTick(); // live-refresh repricing must not drop the mark
+  assert.match(cell(), /model-mark/, 'mark persists after refresh tick');
+  assert.match(cell(), /value="1051\.50"/);
+
+  F.editStrike(25600); // back on-chain: genuine live quote, mark gone
+  assert.equal(F.leg().priceSource, 'live');
+  assert.doesNotMatch(cell(), /model-mark/, 'mark gone back on-chain');
+  assert.match(cell(), /value="32\.00"/);
 });

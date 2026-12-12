@@ -753,7 +753,15 @@ return trades;
       // selected expiry's chain): fall through to model (~) pricing.
       const liveOpt = (row && row.expiryDate === selectedExpiryValue()) ? row[type] : null;
       if (decideQuoteSource({ modelOnly: modelOnlyExpiry, marketSource, chainExpiry: liveChainExpiry, selectedExpiry: selectedExpiryValue(), livePrice: liveOpt?.lastPrice }) === 'live') {
-        return { price: Number(liveOpt.lastPrice), source: 'live' };
+        const livePrice = Number(liveOpt.lastPrice);
+        // Payload strikes extend beyond the displayed chain; a lastPrice
+        // violating no-arbitrage vs current spot is a stale trade, not a
+        // live quote (27000PE 1051.50 vs floor ~1063.78): keep the value,
+        // mark it stale (~) everywhere provenance renders.
+        if (isStaleQuotePrice(type, SPOT, strikeNum, dte, livePrice, PayoffMath.CONFIG.RISK_FREE_RATE)) {
+          return { price: livePrice, source: 'stale' };
+        }
+        return { price: livePrice, source: 'live' };
       }
       // Off-chain / no quote / wrong-expiry chain / custom expiry: model (~).
       const modelP = PayoffMath.optionModelPrice(type, SPOT, strikeNum, Math.max(0.01, dte) / 365, iv); // r = payoff-math CONFIG 6.5%
@@ -831,6 +839,22 @@ return trades;
       const live = !modelOnly && marketSource === 'live' && !!chainExpiry
         && chainExpiry === selectedExpiry && Number(livePrice) > 0;
       return live ? 'live' : 'model';
+    }
+    // The NSE payload lists strikes far beyond the displayed chain
+    // (ATM +/-700), and an illiquid strike's lastPrice can be an old
+    // trade: 27000PE printed 1051.50 while spot 25,921.80 at 3 DTE puts
+    // the no-arbitrage floor at ~1063.78 (BS model ~1063.95). A lastPrice
+    // outside the no-arbitrage bounds for the CURRENT spot cannot be a
+    // current quote — it is stale, so it keeps its value but renders
+    // "~" (stale), never as verified live. Tolerance: 2 ticks.
+    function isStaleQuotePrice(type, spot, strike, dte, price, rate = 0.065) {
+      const s = Number(spot), k = Number(strike), p = Number(price);
+      if (!(s > 0) || !(k > 0) || !Number.isFinite(p)) return false;
+      const years = Math.max(0, Number(dte) || 0) / 365;
+      const discK = k * Math.exp(-rate * years);
+      const lower = type === 'CE' ? Math.max(s - discK, 0) : Math.max(discK - s, 0);
+      const upper = type === 'CE' ? s : discK;
+      return p < lower - 0.1 || p > upper + 0.1;
     }
     // Black-Scholes reprice of every leg (type first; r = payoff-math
     // CONFIG 6.5%). Used on entering custom-expiry model-only mode so POP

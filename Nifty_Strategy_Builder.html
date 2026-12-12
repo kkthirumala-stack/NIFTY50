@@ -6077,7 +6077,23 @@
         if (leg.type === 'FUT') { const s = getSpot(); return s > 0 ? s : null; }
         const quote = chainRowFor(leg.strike, legExpiry(leg))?.[leg.type];
         const lastPrice = Number(quote?.lastPrice);
-        return Number.isFinite(lastPrice) && lastPrice > 0 ? lastPrice : null;
+        if (!Number.isFinite(lastPrice) || lastPrice <= 0) return null;
+        // The payload lists strikes far beyond the displayed chain, and
+        // an illiquid strike's lastPrice can be an old trade (27000PE
+        // printed 1051.50 vs a ~1063.78 no-arbitrage floor at spot
+        // 25,921.80 / 3 DTE). A lastPrice outside the no-arbitrage
+        // bounds for the current spot is stale, not a live quote:
+        // reject it so callers fall back to the modelled (~) price.
+        const spot = getSpot();
+        const strike = Number(leg.strike);
+        if (spot > 0 && strike > 0) {
+          const years = Math.max(0, timeToExpiryYearsFor(legExpiry(leg)) || 0);
+          const discK = strike * Math.exp(-PayoffMath.CONFIG.RISK_FREE_RATE * years);
+          const lower = leg.type === 'CE' ? Math.max(spot - discK, 0) : Math.max(discK - spot, 0);
+          const upper = leg.type === 'CE' ? spot : discK;
+          if (lastPrice < lower - 0.1 || lastPrice > upper + 0.1) return null;
+        }
+        return lastPrice;
       };
 
       const optionQuoteFor = (leg) => leg.type === 'FUT' ? null : (chainRowFor(leg.strike, legExpiry(leg))?.[leg.type] || null);

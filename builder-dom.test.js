@@ -2845,3 +2845,22 @@ test('fix4: wide Pro rail sticks flush; collapsed Pro keeps Single pill contract
     'classic entry price value raw 2dp');
   assert.ok(!/value="\$\{format\(leg\.entryPrice/.test(src), 'no formatted entry price in input');
 });
+
+test('fix6: classic quoteFor rejects stale payload LTP (no-arbitrage guard)', () => {
+  // Same defect as V2: payload strikes extend beyond the displayed
+  // chain and an illiquid strike's lastPrice can be an old trade
+  // (27000PE 1051.50 vs ~1063.78 floor at spot 25,921.80 / 3 DTE).
+  // quoteFor must reject it so ltpFor/entry repricing fall back to the
+  // modelled (~) price instead of presenting the stale print as live.
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const q = src.slice(src.indexOf('const quoteFor = (leg) => {'), src.indexOf('const optionQuoteFor'));
+  assert.ok(q.length > 0, 'quoteFor found');
+  assert.match(q, /discK = strike \* Math\.exp\(-PayoffMath\.CONFIG\.RISK_FREE_RATE \* years\)/);
+  assert.match(q, /if \(lastPrice < lower - 0\.1 \|\| lastPrice > upper \+ 0\.1\) return null;/);
+  // Bound math sanity (the live scenario): floor above the stale print,
+  // genuine on-chain quote inside bounds.
+  const discK = 27000 * Math.exp(-0.065 * 3 / 365);
+  assert.ok(1051.50 < discK - 25921.8 - 0.1, '27000PE print below floor = stale');
+  assert.ok(32.00 > Math.max(25600 * Math.exp(-0.065 * 3 / 365) - 25921.8, 0),
+    '25600PE live quote inside bounds');
+});
