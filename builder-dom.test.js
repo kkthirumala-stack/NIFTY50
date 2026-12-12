@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, syncTopnavHeight };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -2667,4 +2667,103 @@ test('fix1 defects 3/6/7/8/9/10: source guards for sticky, themes, focus, POP, s
   await flush();
   assert.equal(page.ctx.__TEST__.format(-0.0001), '0.00', 'far-OTM -0.00 renders 0.00');
   assert.equal(page.ctx.__TEST__.format(-1.5), '-1.50', 'real negatives keep sign');
+});
+
+// ── Polish round 12 Dec (classic builder): a–g ──
+
+test('polish (a): historical replay dropdown lists all 40 cards incl. Canvas A1', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const html = el(page, '#bdStrategy').innerHTML;
+  const options = [...html.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)];
+  assert.equal(options.length, 40, 'replay dropdown has 40 options, got ' + options.length);
+  const a1 = options.find((o) => o[1] === 'Canvas A1: Regime-Gated EM 1:4 Ratio');
+  assert.ok(a1, 'Canvas A1 present in replay dropdown');
+  assert.ok(a1[2].includes('entry-day regime gate'), 'A1 option labels the gate: ' + a1[2]);
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(src.includes('computeCanvasRegime(start)'), 'replay judges regime on the entry date');
+  assert.ok(src.includes('A1 took no entry that day'), 'NO_TRADE/RANGE replay refuses honestly');
+});
+
+test('polish (d): paper banner name follows loaded card, back to Custom after edit', async () => {
+  const storage = new Map();
+  const custom = { ...seededCondorTrade(), id: 'trade-custom-1', name: 'Custom Strategy' };
+  storage.set('nifty-paper-trades-v1', JSON.stringify([custom]));
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  // Load a card while a Custom paper trade is monitored: banner must
+  // name the loaded card, not stay on CUSTOM STRATEGY.
+  T.loadTemplate(CONDOR);
+  await flush();
+  assert.equal(el(page, '#bannerTradeName').textContent, CONDOR, 'banner follows loaded card');
+  assert.equal(el(page, '#livePaperBanner').hidden, false, 'banner visible with open trade');
+  // Manual leg edit path (clearSelectedStrategy is the funnel for
+  // add/remove/edit) returns the banner to Custom.
+  T.clearSelectedStrategy();
+  T.renderAll();
+  await flush();
+  assert.equal(el(page, '#bannerTradeName').textContent, 'Custom Strategy', 'banner back to Custom after edit');
+  // Early-return load branch (Long Range exact-strikes/longRange path
+  // family) also updates via renderAll.
+  T.loadTemplate('Long Range (10-Leg Profit Utilization)');
+  await flush();
+  assert.equal(el(page, '#bannerTradeName').textContent, 'Long Range (10-Leg Profit Utilization)', 'banner follows second load');
+});
+
+test('polish (b/c/e): alias vars re-resolve per theme; sticky flush; beginner hides paper', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  // (b) aliases redefined on body so --card resolves per theme.
+  assert.ok(/body\.light, body\.dark \{\s*--card: var\(--panel\);/.test(src), 'alias vars redefined on body');
+  assert.ok(src.includes('input:not([type="checkbox"])'), 'all text-like inputs theme-paired');
+  assert.ok(src.includes('color-scheme: inherit;'), 'date inputs follow theme colour scheme');
+  // (c) sticky offset measured from the live header, flush (no gap sliver).
+  assert.ok(src.includes('top: var(--topnav-h, 72px);'), 'pill row flush under measured header');
+  assert.ok(src.includes("setProperty('--topnav-h'"), 'header height measured into --topnav-h');
+  assert.ok(src.includes('new ResizeObserver(syncTopnavHeight)'), 'header resize re-measures');
+  // (e) beginner hides banner + save-paper; deck stays intermediate tier.
+  assert.ok(src.includes('body[data-mode="beginner"] #livePaperBanner,'), 'beginner hides paper banner');
+  assert.ok(src.includes('body[data-mode="beginner"] #savePaperTradeBtn'), 'beginner hides Save Paper Trade');
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  page.ctx.setUserMode('beginner');
+  assert.equal(page.ctx.document.body.getAttribute('data-mode'), 'beginner');
+  page.ctx.setUserMode('intermediate');
+  assert.equal(page.ctx.document.body.getAttribute('data-mode'), 'intermediate', 'switching back restores (CSS-only hide)');
+});
+
+test('polish (f): futures price is spot-derived estimate; backtest universe aligned', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(!src.includes('value="24150"'), 'stale 24150 futures default gone');
+  assert.ok(src.includes('Futures Price (est.)'), 'backtester futures cell labelled est.');
+  assert.ok(src.includes('Universe: 41 rows = 39 of the 40 cards'), 'universe arithmetic disclosed');
+  assert.ok(!src.includes("'Long Range (10-Leg)'") && !src.includes('"Long Range (10-Leg)"'), 'Long Range alias renamed to card name');
+  assert.ok(!src.includes("'Mega Range All-In-One 24-Leg'"), 'Mega alias renamed to card name');
+  assert.equal((src.match(/backtest-only variant — not a card/g) || []).length, 8, 'both variants labelled in all copies');
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.updateSimInfoStrip();
+  const futTxt = el(page, '#simFutures').textContent;
+  const expected = (SPOT * 1.002).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ' (est.)';
+  assert.equal(futTxt, expected, 'sim futures = spot +0.2% est. from same spot source');
+  assert.ok(!futTxt.includes('24,150'), 'not the stale constant');
+  // 39 card rows with fixed legs via getExtra (A1 excluded by design).
+  assert.equal(T.getExtraTemplateStrategies([]).length, 39, 'extra strategies = 39 fixed-leg cards');
+});
+
+test('polish (g): skew ATM IV uses dashboard CE-first source', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const skew = T.buildSkewData();
+  assert.ok(skew, 'skew data built from fake chain');
+  assert.equal(skew.atmIV, T.atmIvCeFirstPct(), 'skew ATM IV == dashboard CE-first ATM IV');
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(src.includes('ATM IV (CE)</div>'), 'skew ATM IV labelled CE');
 });

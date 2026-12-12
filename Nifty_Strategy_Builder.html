@@ -1541,6 +1541,57 @@
        white rectangles before data/render. */
     .chart-placeholder { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; color: var(--muted); font-size: 12px; pointer-events: none; }
     #skewChart { width: 100%; height: 100%; }
+
+    /* ── Polish round (12 Dec, classic builder) ── */
+    /* (b) Alias vars (--card etc.) are defined on :root, where var(--panel)
+       resolves against the DARK root values and then inherits RESOLVED —
+       body.light redefining --panel never re-resolved --card, so every
+       background:var(--card) input (Payoff Date, Sort/Filter/Name) stayed
+       near-black in light theme. Redefine the aliases on body itself so
+       they resolve against the active theme's values. */
+    body.light, body.dark {
+      --card: var(--panel);
+      --surface-muted: var(--panel-alt);
+      --fg: var(--text);
+      --accent: var(--teal);
+      --info: var(--blue);
+    }
+    /* Theme-pair every text-like control in both themes (inline
+       background:var(--card) styles now resolve per-theme via the alias
+       fix above; this covers controls with no inline colours). */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+    select, textarea {
+      background-color: var(--panel-alt);
+      color: var(--text);
+      border-color: var(--border-strong);
+      color-scheme: inherit;
+    }
+    input::placeholder, textarea::placeholder { color: var(--muted); }
+    /* (e) Beginner hides paper surfaces (banner incl. Open Paper Deck,
+       and the Positions Save Paper Trade button) — the deck itself is
+       intermediate-tier inside #advancedTools. CSS-only, so switching
+       back restores the banner exactly as renderPaperTrade left it. */
+    body[data-mode="beginner"] #livePaperBanner,
+    body[data-mode="beginner"] #savePaperTradeBtn { display: none !important; }
+    /* (c) Sticky pill row sits FLUSH under the real header: --topnav-h is
+       measured from the live .topnav (syncTopnavHeight) because the
+       header wraps to 2-3 rows depending on width/layout, so any fixed
+       offset (72/116/168px) either leaves a gap sliver where card
+       KPI/badge labels show clipped, or slides the row under the header.
+       Fallback 72px = 60px min-height header + 12px, pre-JS only. In Pro
+       >1270px the pill row is static inside the sticky rail (internal
+       scroll), so top only bites in Single / collapsed-Pro. */
+    body[data-layout="single"] .strat-pill-row,
+    body[data-layout="pro"] .strat-pill-row { top: var(--topnav-h, 72px); }
+    @media (min-width: 1271px) {
+      body[data-layout="pro"] .rail {
+        top: calc(var(--topnav-h, 72px) + 12px);
+        max-height: calc(100vh - var(--topnav-h, 72px) - 24px);
+      }
+    }
+    .dash-strip, .board, details[id], section[id] {
+      scroll-margin-top: calc(var(--topnav-h, 72px) + 12px);
+    }
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>
@@ -2733,7 +2784,7 @@
             <div class="sim-info">
               <div class="cell brand"><span class="k">Index</span><span class="v">NIFTY</span></div>
               <div class="cell"><span class="k">Spot Price</span><span class="v" id="simSpot">--</span></div>
-              <div class="cell"><span class="k">Futures Price</span><span class="v" id="simFutures">--</span></div>
+              <div class="cell" title="No live futures feed: spot +0.2% cost-of-carry estimate (same as the Futures dashboard), unless a manual futures price is typed in Quant Engine"><span class="k">Futures Price (est.)</span><span class="v" id="simFutures">--</span></div>
               <div class="cell"><span class="k">Lot Size</span><span class="v" id="simLotSize">65</span></div>
               <div class="cell"><span class="k">ATM IV (CE)</span><span class="v" id="simIv">--</span></div>
               <div class="cell action"><button class="sim-btn outline" id="simViewIvBtn" type="button">📈 View IV Chart</button></div>
@@ -2742,7 +2793,7 @@
             <!-- Methodology note: transparency about how the backtest is priced -->
             <div id="btMethodNote" style="display:flex; gap:8px; align-items:flex-start; font-size:10px; line-height:1.5; color:var(--muted); background:var(--panel-alt); border:1px solid var(--border); border-left:3px solid var(--teal); border-radius:6px; padding:7px 10px; margin-bottom:12px;">
               <span style="flex:0 0 auto;">ℹ️</span>
-              <span><strong style="color:var(--text);">Methodology:</strong> Option prices and costs are modeled, not executed fills. Without a CSV, spots and dates are simulated. With a CSV, only trades with dated entry and exit spot coverage are included; missing IV uses the fallback. This mode cannot verify intraday trades or stops. <strong style="color:var(--text);">Management is not applied in this engine</strong> — managed variants (D1/D4 3× stop, A9/A11 conditional legs, S5 PT50, PR PT50+21-DTE) run their legs unmanaged here, so their rows can match the plain 1:4; the stored card figures (45-DTE after-tax) govern.</span>
+              <span><strong style="color:var(--text);">Methodology:</strong> Option prices and costs are modeled, not executed fills. Without a CSV, spots and dates are simulated. With a CSV, only trades with dated entry and exit spot coverage are included; missing IV uses the fallback. This mode cannot verify intraday trades or stops. <strong style="color:var(--text);">Management is not applied in this engine</strong> — managed variants (D1/D4 3× stop, A9/A11 conditional legs, S5 PT50, PR PT50+21-DTE) run their legs unmanaged here, so their rows can match the plain 1:4; the stored card figures (45-DTE after-tax) govern. Universe: 41 rows = 39 of the 40 cards (Canvas A1 has no fixed legs and is excluded here; replay it in the Historical Simulator) + 2 backtest-only 10-leg variants, labelled as such.</span>
             </div>
 
             <!-- Timeline playback bar -->
@@ -4117,7 +4168,7 @@
               <div class="v" style="font-size:16px; font-weight:700;" id="skewPutIV">--</div>
             </div>
             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px;">
-              <div class="k" style="font-size:10px; color:var(--muted);">ATM IV</div>
+              <div class="k" style="font-size:10px; color:var(--muted);" title="CE IV at the ATM strike (PE fallback) — the same source as the dashboard ATM IV">ATM IV (CE)</div>
               <div class="v" style="font-size:16px; font-weight:700;" id="skewAtmIV">--</div>
             </div>
             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px;">
@@ -4457,7 +4508,7 @@
           <p class="muted" style="font-size:11px;">Pick ATM strike from futures price instead of spot index — removes spot/future basis bias. Front-month future auto-rolled per day.</p>
           <div class="rule-grid">
             <label class="field tight"><span>ATM Reference</span><select id="atmRef" style="min-width:180px;"><option value="spot">Spot Index</option><option value="futures">Futures Price (auto-roll)</option></select></label>
-            <label class="field tight"><span>Futures Price ₹</span><input type="number" id="futuresPrice" value="24150" step="50" style="min-width:140px;"></label>
+            <label class="field tight"><span>Futures Price ₹ (manual, optional)</span><input type="number" id="futuresPrice" value="" placeholder="auto: spot +0.2% est." title="No live futures feed — leave blank to use the spot +0.2% cost-of-carry estimate, or type a futures price to override" step="50" style="min-width:140px;"></label>
             <label class="field tight"><span>ATM Step ₹</span><input type="number" id="atmStep" value="50" step="1" style="min-width:110px;" title="NIFTY=50, BANKNIFTY=100"/></label>
           </div>
           <button class="btn primary" id="calcATMBtn" type="button" style="margin-top:12px;">Calculate ATM Strike</button>
@@ -8270,6 +8321,8 @@
           statusEl.textContent = 'No active paper trade. Build or select a strategy and click Start Paper Trade.';
           statusEl.className = 'paper-status';
           if (banner) banner.hidden = true;
+          const __bn = $('#bannerTradeName');
+          if (__bn) __bn.textContent = state.activeTemplateName || 'Custom Strategy';
           if (dashboard) dashboard.hidden = true;
           if (legsWrap) legsWrap.hidden = true;
           if (metricsEl) metricsEl.style.display = 'none';
@@ -8344,7 +8397,19 @@
             const bookBtn = $('#bannerBookProfitBtn');
             const adjBtn = $('#bannerApplyAdjBtn');
 
-            if (nameEl) nameEl.textContent = active.name;
+            // Banner name follows the LOADED strategy (every load path
+            // sets state.activeTemplateName then renderAll -> here; every
+            // manual leg edit funnels through clearSelectedStrategy,
+            // which nulls it). It used to show the monitored trade's
+            // saved name, so loading a card left "CUSTOM STRATEGY" up.
+            if (nameEl) {
+              nameEl.textContent = state.activeTemplateName || 'Custom Strategy';
+              // P&L beside the name is the MONITORED trade's — if that is a
+              // different trade than the loaded card, say so on hover
+              // rather than silently attributing its P&L to the card.
+              nameEl.title = active.name !== nameEl.textContent
+                ? `P&L shown is for the monitored paper trade "${active.name}"` : '';
+            }
             if (pnlEl) {
               pnlEl.textContent = pnlUnknown ? '—' : `${livePnl >= 0 ? '+' : ''}${formatMoney(livePnl)}`;
               pnlEl.className = `pnl-badge ${pnlUnknown ? '' : (livePnl >= 0 ? 'positive' : 'negative')}`;
@@ -9613,11 +9678,30 @@
 
       // Layout switcher (Opstra / Sensibull / OptionStrat style): Single (default,
       // top-to-bottom), Pro (3-column workbench), Focus, Dashboard.
+      // (c) Measure the real sticky header height into --topnav-h so the
+      // sticky pill row / Pro rail / scroll margins track it at every
+      // width (the header wraps taller as nav-actions/chips drop rows).
+      function syncTopnavHeight() {
+        const nav = document.querySelector('.topnav');
+        if (!nav || !nav.getBoundingClientRect) return;
+        const h = Math.round(nav.getBoundingClientRect().height);
+        if (h > 0 && document.documentElement && document.documentElement.style) {
+          document.documentElement.style.setProperty('--topnav-h', h + 'px');
+        }
+      }
+      window.syncTopnavHeight = syncTopnavHeight;
+      syncTopnavHeight();
+      window.addEventListener('resize', syncTopnavHeight);
+      if (typeof ResizeObserver !== 'undefined') {
+        const __topnavEl = document.querySelector('.topnav');
+        if (__topnavEl) new ResizeObserver(syncTopnavHeight).observe(__topnavEl);
+      }
       window.setLayout = function(name) {
         const layout = ['pro', 'focus', 'dashboard', 'single'].includes(name) ? name : 'single';
         document.body.setAttribute('data-layout', layout);
         try { localStorage.setItem('niftyLayoutV1', layout); } catch (e) { /* storage unavailable */ }
         document.querySelectorAll('.layout-btn').forEach((b) => b.classList.toggle('active', b.dataset.layout === layout));
+        syncTopnavHeight();
       };
       // One-time migration (build 2324aff): single-column became the default,
       // but browsers that saved 'pro' under niftyLayoutV1 never saw it.
@@ -10676,12 +10760,12 @@
       // Load strategy from backtest results into builder
       window.loadStrategyFromBacktest = function(strategyName) {
         const testStrategies = [
-{ name: 'Long Range (10-Leg)', legs: [['BUY','CE',0,1],['BUY','PE',0,1],['SELL','CE',600,2],['SELL','PE',-600,2],['BUY','CE',1200,1],['BUY','PE',-1200,1],['SELL','CE',1800,3],['SELL','PE',-1800,3],['BUY','CE',2400,2],['BUY','PE',-2400,2        ]], type: 'longrange' },
+{ name: 'Long Range (10-Leg Profit Utilization)', legs: [['BUY','CE',0,1],['BUY','PE',0,1],['SELL','CE',600,2],['SELL','PE',-600,2],['BUY','CE',1200,1],['BUY','PE',-1200,1],['SELL','CE',1800,3],['SELL','PE',-1800,3],['BUY','CE',2400,2],['BUY','PE',-2400,2        ]], type: 'longrange' },
 { name: 'Triple-Nested Iron Condor (12-Leg)', legs: [['BUY','PE',-1200,1],['BUY','PE',-900,1],['BUY','PE',-600,1],['BUY','CE',600,1],['BUY','CE',900,1],['BUY','CE',1200,1],['SELL','PE',-900,1],['SELL','PE',-600,1],['SELL','PE',-300,1],['SELL','CE',300,1],['SELL','CE',600,1],['SELL','CE',900,1]], type: 'triplenested' },
 { name: 'Optimized Symmetric 12-Leg (Workbench)', legs: [['SELL','PE',-500,1],['BUY','PE',-1100,1],['SELL','PE',-1500,1],['BUY','PE',-2200,1],['BUY','PE',-2700,1],['SELL','PE',-3300,1],['SELL','CE',500,1],['BUY','CE',1100,1],['SELL','CE',1500,1],['BUY','CE',2200,1],['BUY','CE',2700,1],['SELL','CE',3300,1        ]], type: 'optimizedsymmetric' },
-{ name: 'Monthly 5000pt Range Shield 10-Leg', legs: [['SELL','PE',-800,2],['BUY','PE',-1200,2],['SELL','PE',-2000,6],['BUY','PE',-2600,4],['BUY','PE',-3200,1],['SELL','CE',800,2],['BUY','CE',1200,2],['SELL','CE',2000,6],['BUY','CE',2600,4],['BUY','CE',3200,1        ]], type: 'sell' },
-{ name: 'Multi-Tier Fortress 10-Leg', legs: [['SELL','PE',-750,2],['BUY','PE',-1050,2],['SELL','PE',-1800,6],['BUY','PE',-2400,4],['BUY','PE',-3000,1],['SELL','CE',750,2],['BUY','CE',1050,2],['SELL','CE',1800,6],['BUY','CE',2400,4],['BUY','CE',3000,1        ]], type: 'sell' },
-{ name: 'Mega Range All-In-One 24-Leg', legs: [['SELL','PE',-400,1],['BUY','PE',-1100,1],['SELL','PE',-800,2],['BUY','PE',-1600,2],['SELL','PE',-1200,2],['BUY','PE',-2200,2],['SELL','PE',-2000,4],['BUY','PE',-3200,4],['SELL','PE',-2800,2],['BUY','PE',-3800,2],['SELL','PE',-3500,1],['BUY','PE',-4500,1],['SELL','CE',400,1],['BUY','CE',1100,1],['SELL','CE',800,2],['BUY','CE',1600,2],['SELL','CE',1200,2],['BUY','CE',2200,2],['SELL','CE',2000,4],['BUY','CE',3200,4],['SELL','CE',2800,2],['BUY','CE',3800,2],['SELL','CE',3500,1],['BUY','CE',4500,1        ]], type: 'sell' }
+{ name: 'Monthly 5000pt Range Shield 10-Leg (backtest-only variant — not a card)', legs: [['SELL','PE',-800,2],['BUY','PE',-1200,2],['SELL','PE',-2000,6],['BUY','PE',-2600,4],['BUY','PE',-3200,1],['SELL','CE',800,2],['BUY','CE',1200,2],['SELL','CE',2000,6],['BUY','CE',2600,4],['BUY','CE',3200,1        ]], type: 'sell' },
+{ name: 'Multi-Tier Fortress 10-Leg (backtest-only variant — not a card)', legs: [['SELL','PE',-750,2],['BUY','PE',-1050,2],['SELL','PE',-1800,6],['BUY','PE',-2400,4],['BUY','PE',-3000,1],['SELL','CE',750,2],['BUY','CE',1050,2],['SELL','CE',1800,6],['BUY','CE',2400,4],['BUY','CE',3000,1        ]], type: 'sell' },
+{ name: 'Mega Range All-In-One 24-Leg (POP >95%)', legs: [['SELL','PE',-400,1],['BUY','PE',-1100,1],['SELL','PE',-800,2],['BUY','PE',-1600,2],['SELL','PE',-1200,2],['BUY','PE',-2200,2],['SELL','PE',-2000,4],['BUY','PE',-3200,4],['SELL','PE',-2800,2],['BUY','PE',-3800,2],['SELL','PE',-3500,1],['BUY','PE',-4500,1],['SELL','CE',400,1],['BUY','CE',1100,1],['SELL','CE',800,2],['BUY','CE',1600,2],['SELL','CE',1200,2],['BUY','CE',2200,2],['SELL','CE',2000,4],['BUY','CE',3200,4],['SELL','CE',2800,2],['BUY','CE',3800,2],['SELL','CE',3500,1],['BUY','CE',4500,1        ]], type: 'sell' }
 ];
         getExtraTemplateStrategies(testStrategies).forEach((s) => testStrategies.push(s));
 
@@ -11177,12 +11261,12 @@
         }
 
         const testStrategies = [
-{ name: 'Long Range (10-Leg)', legs: [['BUY','CE',0,1],['BUY','PE',0,1],['SELL','CE',600,2],['SELL','PE',-600,2],['BUY','CE',1200,1],['BUY','PE',-1200,1],['SELL','CE',1800,3],['SELL','PE',-1800,3],['BUY','CE',2400,2],['BUY','PE',-2400,2        ]], type: 'longrange' },
+{ name: 'Long Range (10-Leg Profit Utilization)', legs: [['BUY','CE',0,1],['BUY','PE',0,1],['SELL','CE',600,2],['SELL','PE',-600,2],['BUY','CE',1200,1],['BUY','PE',-1200,1],['SELL','CE',1800,3],['SELL','PE',-1800,3],['BUY','CE',2400,2],['BUY','PE',-2400,2        ]], type: 'longrange' },
 { name: 'Triple-Nested Iron Condor (12-Leg)', legs: [['BUY','PE',-1200,1],['BUY','PE',-900,1],['BUY','PE',-600,1],['BUY','CE',600,1],['BUY','CE',900,1],['BUY','CE',1200,1],['SELL','PE',-900,1],['SELL','PE',-600,1],['SELL','PE',-300,1],['SELL','CE',300,1],['SELL','CE',600,1],['SELL','CE',900,1]], type: 'triplenested' },
 { name: 'Optimized Symmetric 12-Leg (Workbench)', legs: [['SELL','PE',-500,1],['BUY','PE',-1100,1],['SELL','PE',-1500,1],['BUY','PE',-2200,1],['BUY','PE',-2700,1],['SELL','PE',-3300,1],['SELL','CE',500,1],['BUY','CE',1100,1],['SELL','CE',1500,1],['BUY','CE',2200,1],['BUY','CE',2700,1],['SELL','CE',3300,1        ]], type: 'optimizedsymmetric' },
-{ name: 'Monthly 5000pt Range Shield 10-Leg', legs: [['SELL','PE',-800,2],['BUY','PE',-1200,2],['SELL','PE',-2000,6],['BUY','PE',-2600,4],['BUY','PE',-3200,1],['SELL','CE',800,2],['BUY','CE',1200,2],['SELL','CE',2000,6],['BUY','CE',2600,4],['BUY','CE',3200,1        ]], type: 'sell' },
-{ name: 'Multi-Tier Fortress 10-Leg', legs: [['SELL','PE',-750,2],['BUY','PE',-1050,2],['SELL','PE',-1800,6],['BUY','PE',-2400,4],['BUY','PE',-3000,1],['SELL','CE',750,2],['BUY','CE',1050,2],['SELL','CE',1800,6],['BUY','CE',2400,4],['BUY','CE',3000,1        ]], type: 'sell' },
-{ name: 'Mega Range All-In-One 24-Leg', legs: [['SELL','PE',-400,1],['BUY','PE',-1100,1],['SELL','PE',-800,2],['BUY','PE',-1600,2],['SELL','PE',-1200,2],['BUY','PE',-2200,2],['SELL','PE',-2000,4],['BUY','PE',-3200,4],['SELL','PE',-2800,2],['BUY','PE',-3800,2],['SELL','PE',-3500,1],['BUY','PE',-4500,1],['SELL','CE',400,1],['BUY','CE',1100,1],['SELL','CE',800,2],['BUY','CE',1600,2],['SELL','CE',1200,2],['BUY','CE',2200,2],['SELL','CE',2000,4],['BUY','CE',3200,4],['SELL','CE',2800,2],['BUY','CE',3800,2],['SELL','CE',3500,1],['BUY','CE',4500,1        ]], type: 'sell' }
+{ name: 'Monthly 5000pt Range Shield 10-Leg (backtest-only variant — not a card)', legs: [['SELL','PE',-800,2],['BUY','PE',-1200,2],['SELL','PE',-2000,6],['BUY','PE',-2600,4],['BUY','PE',-3200,1],['SELL','CE',800,2],['BUY','CE',1200,2],['SELL','CE',2000,6],['BUY','CE',2600,4],['BUY','CE',3200,1        ]], type: 'sell' },
+{ name: 'Multi-Tier Fortress 10-Leg (backtest-only variant — not a card)', legs: [['SELL','PE',-750,2],['BUY','PE',-1050,2],['SELL','PE',-1800,6],['BUY','PE',-2400,4],['BUY','PE',-3000,1],['SELL','CE',750,2],['BUY','CE',1050,2],['SELL','CE',1800,6],['BUY','CE',2400,4],['BUY','CE',3000,1        ]], type: 'sell' },
+{ name: 'Mega Range All-In-One 24-Leg (POP >95%)', legs: [['SELL','PE',-400,1],['BUY','PE',-1100,1],['SELL','PE',-800,2],['BUY','PE',-1600,2],['SELL','PE',-1200,2],['BUY','PE',-2200,2],['SELL','PE',-2000,4],['BUY','PE',-3200,4],['SELL','PE',-2800,2],['BUY','PE',-3800,2],['SELL','PE',-3500,1],['BUY','PE',-4500,1],['SELL','CE',400,1],['BUY','CE',1100,1],['SELL','CE',800,2],['BUY','CE',1600,2],['SELL','CE',1200,2],['BUY','CE',2200,2],['SELL','CE',2000,4],['BUY','CE',3200,4],['SELL','CE',2800,2],['BUY','CE',3800,2],['SELL','CE',3500,1],['BUY','CE',4500,1        ]], type: 'sell' }
 ];
         getExtraTemplateStrategies(testStrategies).forEach((s) => testStrategies.push(s));
 
@@ -11198,7 +11282,7 @@
           filteredStrategies = testStrategies.filter(s => lowProfitNames.includes(s.name));
         } else if (filter === 'highpop') {
           const highPopNames = [
-    "Long Range (10-Leg)",
+    "Long Range (10-Leg Profit Utilization)",
     "Triple-Nested Iron Condor (12-Leg)",
 ];
           filteredStrategies = testStrategies.filter(s => highPopNames.includes(s.name));
@@ -13800,11 +13884,20 @@ function finishBacktest() {
       function updateSimInfoStrip() {
         const lot = $('#btLotSize');
         if (lot && document.getElementById('simLotSize')) document.getElementById('simLotSize').textContent = lot.value || '65';
+        // Futures: manual input only if the user typed one; otherwise the
+        // spot +0.2% estimate from the SAME spot source as the cell below
+        // (the old hardcoded 24150 default read as a live futures price).
         const fut = $('#futuresPrice');
-        if (fut && fut.value && document.getElementById('simFutures')) {
-          const futVal = Number(fut.value);
-          if (futVal > 0) {
-            document.getElementById('simFutures').textContent = futVal.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+        const futEl = document.getElementById('simFutures');
+        if (futEl) {
+          const manualFut = fut ? Number(fut.value) : 0;
+          const spotForFut = getSpot();
+          if (manualFut > 0) {
+            futEl.textContent = manualFut.toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ' (manual)';
+          } else if (spotForFut > 0) {
+            futEl.textContent = (spotForFut * 1.002).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ' (est.)';
+          } else {
+            futEl.textContent = '--';
           }
         }
         // Spot comes from the chain (same source as the header), never
@@ -13901,12 +13994,12 @@ function finishBacktest() {
       // Curated single-strategy picks (always testable), plus every template strategy
       // so "one strategy at a time" backtesting can target ALL strategies.
       const curatedStrategyNames = [
-    "Long Range (10-Leg)",
+    "Long Range (10-Leg Profit Utilization)",
     "Triple-Nested Iron Condor (12-Leg)",
     "Optimized Symmetric 12-Leg (Workbench)",
-    "Monthly 5000pt Range Shield 10-Leg",
-    "Multi-Tier Fortress 10-Leg",
-    "Mega Range All-In-One 24-Leg",
+    "Monthly 5000pt Range Shield 10-Leg (backtest-only variant — not a card)",
+    "Multi-Tier Fortress 10-Leg (backtest-only variant — not a card)",
+    "Mega Range All-In-One 24-Leg (POP >95%)",
 ];
       const templateStrategyNames = templates
         .filter((t) => Array.isArray(t.legs) && t.legs.length && t.name)
@@ -13966,12 +14059,12 @@ function finishBacktest() {
         const expiries = getBacktestExpiries();
         
         const testStrategies = [
-{ name: 'Long Range (10-Leg)', legs: [['BUY','CE',0,1],['BUY','PE',0,1],['SELL','CE',600,2],['SELL','PE',-600,2],['BUY','CE',1200,1],['BUY','PE',-1200,1],['SELL','CE',1800,3],['SELL','PE',-1800,3],['BUY','CE',2400,2],['BUY','PE',-2400,2        ]], type: 'longrange' },
+{ name: 'Long Range (10-Leg Profit Utilization)', legs: [['BUY','CE',0,1],['BUY','PE',0,1],['SELL','CE',600,2],['SELL','PE',-600,2],['BUY','CE',1200,1],['BUY','PE',-1200,1],['SELL','CE',1800,3],['SELL','PE',-1800,3],['BUY','CE',2400,2],['BUY','PE',-2400,2        ]], type: 'longrange' },
 { name: 'Triple-Nested Iron Condor (12-Leg)', legs: [['BUY','PE',-1200,1],['BUY','PE',-900,1],['BUY','PE',-600,1],['BUY','CE',600,1],['BUY','CE',900,1],['BUY','CE',1200,1],['SELL','PE',-900,1],['SELL','PE',-600,1],['SELL','PE',-300,1],['SELL','CE',300,1],['SELL','CE',600,1],['SELL','CE',900,1]], type: 'triplenested' },
 { name: 'Optimized Symmetric 12-Leg (Workbench)', legs: [['SELL','PE',-500,1],['BUY','PE',-1100,1],['SELL','PE',-1500,1],['BUY','PE',-2200,1],['BUY','PE',-2700,1],['SELL','PE',-3300,1],['SELL','CE',500,1],['BUY','CE',1100,1],['SELL','CE',1500,1],['BUY','CE',2200,1],['BUY','CE',2700,1],['SELL','CE',3300,1        ]], type: 'optimizedsymmetric' },
-{ name: 'Monthly 5000pt Range Shield 10-Leg', legs: [['SELL','PE',-800,2],['BUY','PE',-1200,2],['SELL','PE',-2000,6],['BUY','PE',-2600,4],['BUY','PE',-3200,1],['SELL','CE',800,2],['BUY','CE',1200,2],['SELL','CE',2000,6],['BUY','CE',2600,4],['BUY','CE',3200,1        ]], type: 'sell' },
-{ name: 'Multi-Tier Fortress 10-Leg', legs: [['SELL','PE',-750,2],['BUY','PE',-1050,2],['SELL','PE',-1800,6],['BUY','PE',-2400,4],['BUY','PE',-3000,1],['SELL','CE',750,2],['BUY','CE',1050,2],['SELL','CE',1800,6],['BUY','CE',2400,4],['BUY','CE',3000,1        ]], type: 'sell' },
-{ name: 'Mega Range All-In-One 24-Leg', legs: [['SELL','PE',-400,1],['BUY','PE',-1100,1],['SELL','PE',-800,2],['BUY','PE',-1600,2],['SELL','PE',-1200,2],['BUY','PE',-2200,2],['SELL','PE',-2000,4],['BUY','PE',-3200,4],['SELL','PE',-2800,2],['BUY','PE',-3800,2],['SELL','PE',-3500,1],['BUY','PE',-4500,1],['SELL','CE',400,1],['BUY','CE',1100,1],['SELL','CE',800,2],['BUY','CE',1600,2],['SELL','CE',1200,2],['BUY','CE',2200,2],['SELL','CE',2000,4],['BUY','CE',3200,4],['SELL','CE',2800,2],['BUY','CE',3800,2],['SELL','CE',3500,1],['BUY','CE',4500,1        ]], type: 'sell' }
+{ name: 'Monthly 5000pt Range Shield 10-Leg (backtest-only variant — not a card)', legs: [['SELL','PE',-800,2],['BUY','PE',-1200,2],['SELL','PE',-2000,6],['BUY','PE',-2600,4],['BUY','PE',-3200,1],['SELL','CE',800,2],['BUY','CE',1200,2],['SELL','CE',2000,6],['BUY','CE',2600,4],['BUY','CE',3200,1        ]], type: 'sell' },
+{ name: 'Multi-Tier Fortress 10-Leg (backtest-only variant — not a card)', legs: [['SELL','PE',-750,2],['BUY','PE',-1050,2],['SELL','PE',-1800,6],['BUY','PE',-2400,4],['BUY','PE',-3000,1],['SELL','CE',750,2],['BUY','CE',1050,2],['SELL','CE',1800,6],['BUY','CE',2400,4],['BUY','CE',3000,1        ]], type: 'sell' },
+{ name: 'Mega Range All-In-One 24-Leg (POP >95%)', legs: [['SELL','PE',-400,1],['BUY','PE',-1100,1],['SELL','PE',-800,2],['BUY','PE',-1600,2],['SELL','PE',-1200,2],['BUY','PE',-2200,2],['SELL','PE',-2000,4],['BUY','PE',-3200,4],['SELL','PE',-2800,2],['BUY','PE',-3800,2],['SELL','PE',-3500,1],['BUY','PE',-4500,1],['SELL','CE',400,1],['BUY','CE',1100,1],['SELL','CE',800,2],['BUY','CE',1600,2],['SELL','CE',1200,2],['BUY','CE',2200,2],['SELL','CE',2000,4],['BUY','CE',3200,4],['SELL','CE',2800,2],['BUY','CE',3800,2],['SELL','CE',3500,1],['BUY','CE',4500,1        ]], type: 'sell' }
 ];
         getExtraTemplateStrategies(testStrategies).forEach((s) => testStrategies.push(s));
 
@@ -13984,7 +14077,7 @@ function finishBacktest() {
           filteredStrategies = testStrategies.filter(s => lowProfitNames.includes(s.name));
         } else if (filter === 'highpop') {
           const highPopNames = [
-    "Long Range (10-Leg)",
+    "Long Range (10-Leg Profit Utilization)",
     "Triple-Nested Iron Condor (12-Leg)",
 ];
           filteredStrategies = testStrategies.filter(s => highPopNames.includes(s.name));
@@ -14129,7 +14222,7 @@ function finishBacktest() {
         }, 3000);
       });
       $('#loadLongRangeBtn').addEventListener('click', () => {
-        const stratName = 'Long Range (10-Leg)';
+        const stratName = 'Long Range (10-Leg Profit Utilization)';
         if (typeof loadTemplate === 'function') loadTemplate(stratName);
         toast('Long Range 10-Leg loaded into Strategy Builder!');
         document.getElementById('positionsPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -17635,8 +17728,9 @@ function finishBacktest() {
       // ── Futures-Basis ATM ──
       $('#calcATMBtn')?.addEventListener('click', () => {
         const ref = $('#atmRef').value;
-        const futPrice = Number($('#futuresPrice').value) || PayoffMath.CONFIG.FALLBACK_SPOT;
-        const spot = state.spot || PayoffMath.CONFIG.FALLBACK_SPOT;
+        const spot = getSpot() || state.spot || PayoffMath.CONFIG.FALLBACK_SPOT;
+        // Blank manual input = spot +0.2% estimate, never a stale constant.
+        const futPrice = Number($('#futuresPrice').value) || spot * 1.002;
         const step = Number($('#atmStep').value) || PayoffMath.CONFIG.STRIKE_STEP;
         const base = ref === 'futures' ? futPrice : spot;
         const atm = Math.round(base / step) * step;
@@ -17801,7 +17895,14 @@ function finishBacktest() {
                    insufficient: true };
         }
         const atmPoint = points.reduce((best, p) => Math.abs(p.strike - atm) < Math.abs(best.strike - atm) ? p : best, points[0]);
-        const atmIV = atmPoint.iv;
+        // ATM IV from the SAME source as the dashboard strip (CE IV at the
+        // ATM strike, PE fallback — atmIvCeFirstPct). The skew points read
+        // PE IV at/below ATM, so atmPoint.iv was the PE IV and disagreed
+        // with the dashboard (12.3% vs 13.1% live). Fall back to the point
+        // only when the chain has no ATM IV at all.
+        const atmRow = getOiRows().find((r) => r.strike === atm);
+        const ceFirstIv = atmRow ? (atmRow.callIv || atmRow.putIv || 0) : 0;
+        const atmIV = ceFirstIv > 0 ? ceFirstIv : atmPoint.iv;
         // Put/call IV at the ±2SD strikes the labels claim, using the
         // selected expiry's tenor. Nearest quoted point within 0.75 SD;
         // otherwise the wing is unquoted and skew is not reported.
@@ -18246,13 +18347,17 @@ function finishBacktest() {
         );
         const seenStrategies = new Set();
         const simulatorTemplates = strategyList.filter((template) => {
-          if (!Array.isArray(template.legs) || !template.legs.length || seenStrategies.has(template.name)) return false;
+          // Canvas A1 carries legs: [] (its EM legs are computed from the
+          // entry day) — include it anyway; run() builds the entry-day
+          // legs and applies the regime + credit gates for that date.
+          if (seenStrategies.has(template.name)) return false;
+          if (!template.canvasRegime && (!Array.isArray(template.legs) || !template.legs.length)) return false;
           seenStrategies.add(template.name);
           return true;
         });
         if (stratEl) {
           stratEl.innerHTML = simulatorTemplates
-            .map((t) => `<option value="${t.name}">${t.name}</option>`)
+            .map((t) => `<option value="${t.name}">${t.name}${t.canvasRegime ? ' (entry-day regime gate applies)' : ''}</option>`)
             .join('');
         }
         function applyStrategyTarget() {
@@ -18378,7 +18483,7 @@ function finishBacktest() {
             if (!series.some((observation) => observation.iso === end)) throw new Error('Expiry settlement requires an exact observed NIFTY close on the selected expiry.');
             if (end <= start) throw new Error('Choose an expiry after the entry date.');
             const tpl = simulatorTemplates.find((template) => template.name === stratEl.value);
-            if (!tpl || !Array.isArray(tpl.legs) || !tpl.legs.length) throw new Error('The selected strategy has no option legs.');
+            if (!tpl || (!tpl.canvasRegime && (!Array.isArray(tpl.legs) || !tpl.legs.length))) throw new Error('The selected strategy has no option legs.');
             const lot = Number($('#lotSize') && $('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE;
             if (!Number.isInteger(lot) || lot < 1) throw new Error('Lot size must be a positive whole number.');
             const profitTargetPct = Number($('#bdProfitTarget').valueAsNumber);
@@ -18390,10 +18495,40 @@ function finishBacktest() {
             const spot = entryObs.spot;
             const atm = round50(spot);
             const dte = (Date.parse(end + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / 86400000;
-            const inputLegs = tpl.legs.map((leg) => ({
-              action: leg[0], type: leg[1], strike: round50(atm + Number(leg[2])),
-              qty: Number(leg[3]) || 1
-            }));
+            let inputLegs;
+            if (tpl.canvasRegime) {
+              // A1 replay: same construction as the load path, but for the
+              // ENTRY date — regime from the daily history on/before it,
+              // EM from entry spot/IV/DTE, credit gate at BS r=6.5%.
+              // NO_TRADE/RANGE on the entry day = no validated trade that
+              // day (retry days are manual): say so, never invent legs.
+              const reg = computeCanvasRegime(start);
+              if (!reg) throw new Error('Canvas A1 needs the daily history to judge the entry-day regime — it is not loaded.');
+              if (reg.regime === 'NO_TRADE' || reg.regime === 'RANGE') {
+                throw new Error(`Canvas regime ${reg.regime} on ${start} (IV Rank ${reg.ivr.toFixed(1)}%) — A1 took no entry that day. Pick a BULL/BEAR entry date (retries 2-6 days later are part of the validated record).`);
+              }
+              const em = spot * iv * Math.sqrt(Math.max(dte, 1) / 365);
+              const isBull = reg.regime === 'BULL';
+              const type = isBull ? 'CE' : 'PE';
+              const longStrike = round50(isBull ? spot + 0.25 * em : spot - 0.25 * em);
+              const shortStrike = round50(isBull ? spot + 0.85 * em : spot - 0.85 * em);
+              const width = Math.abs(shortStrike - longStrike);
+              const longPx = optionModelPrice(type, spot, longStrike, Math.max(dte, 1) / 365, iv);
+              const shortPx = optionModelPrice(type, spot, shortStrike, Math.max(dte, 1) / 365, iv);
+              const creditPts = (Number.isFinite(longPx) && Number.isFinite(shortPx)) ? 4 * shortPx - longPx : NaN;
+              if (!(width > 0) || !(creditPts >= 0.10 * width)) {
+                throw new Error(`Canvas ${reg.regime} on ${start}: credit gate failed — net credit ${Number.isFinite(creditPts) ? creditPts.toFixed(1) : 'n/a'} pts < 10% of the ${width}-pt width. No validated entry that day.`);
+              }
+              inputLegs = [
+                { action: 'BUY', type, strike: longStrike, qty: 1 },
+                { action: 'SELL', type, strike: shortStrike, qty: 4 },
+              ];
+            } else {
+              inputLegs = tpl.legs.map((leg) => ({
+                action: leg[0], type: leg[1], strike: round50(atm + Number(leg[2])),
+                qty: Number(leg[3]) || 1
+              }));
+            }
             const result = BacktestCore.scenario({
               legs: inputLegs, start, end, startSpot: spot, vol: iv, lotSize: lot,
               slippage: 0.5, series, quotes: history.optionQuotes, repriceEntry: true, fullCosts: true,

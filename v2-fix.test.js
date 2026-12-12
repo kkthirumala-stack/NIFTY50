@@ -19,7 +19,8 @@ vm.createContext(ctx);
 vm.runInContext(html.slice(start, end) + `
 ;globalThis.__h = { clampDaysPassed, priceMark, anyModelPrice, formatRupee,
   formatPopPercent, nakedTailInfo, evaluateLegsCore, displayMargin,
-  suggestionMatchesView };`, ctx);
+  suggestionMatchesView, formatPrice, markedPrice, decideQuoteSource,
+  modelPriceLegs, downgradeLiveToStale };`, ctx);
 const H = ctx.__h;
 
 const SPOT = 25698.9, IV = 0.151, DTE = 10, LOT = 65, ATM = 25700;
@@ -95,13 +96,14 @@ test('14: model prices marked ~, provenance never dropped', () => {
   assert.equal(H.priceMark('live'), '');
   assert.equal(H.priceMark('manual'), '');
   assert.equal(H.anyModelPrice(condor), true);
-  // Chain, OI panel, legs table and playbook all render through priceMark.
-  assert.match(html, /priceMark\(ceQ\.source\)/);
-  assert.match(html, /priceMark\(peQ\.source\)/);
+  // Chain, OI panel, legs table and playbook all render through
+  // markedPrice/priceMark (provenance + 2dp in one place).
+  assert.match(html, /markedPrice\(ceQ\.price, ceQ\.source\)/);
+  assert.match(html, /markedPrice\(peQ\.price, peQ\.source\)/);
   assert.match(html, /oiOverrideTableBody/);
   assert.match(html, /priceMark\(l\.priceSource\)/);
-  assert.match(html, /priceMark\(wingLeg\.priceSource\)/);
-  assert.match(html, /priceMark\(l\.currentSource\)/);
+  assert.match(html, /markedPrice\(wingLeg\.price, wingLeg\.priceSource\)/);
+  assert.match(html, /markedPrice\(l\.currentLTP, l\.currentSource\)/);
   // No provenance-dropping bare-price helper remains.
   assert.doesNotMatch(html, /function getQuote\(/);
 });
@@ -133,7 +135,7 @@ test('15: ranked-card POP/max P&L agree with analysis for identical legs', () =>
     assert.equal(card.maxLoss, analysis.maxLoss === null ? 'Unlimited' : Math.round(analysis.maxLoss));
   }
   // Loading a card uses the exact ranked legs, not a reprice.
-  assert.match(html, /activeLegs = cand\.legs\.map\(l => \(\{ \.\.\.l \}\)\)/);
+  assert.match(html, /activeLegs = repriceIfModelOnly\(cand\.legs\.map\(l => \(\{ \.\.\.l \}\)\)\);/);
 });
 
 test('16: suggest numbers formatted; suggestion must match selected view', () => {
@@ -184,4 +186,100 @@ test('17: legend, DTE label, light-theme card, condor margin > max loss', () => 
   assert.equal(
     H.displayMargin(strangle, SPOT, LOT, PM).total,
     PM.estimateMargin(strangle, SPOT, LOT).totalMargin);
+});
+
+test('h(i): chain LTP marked ~ whenever model-derived; live only for selected expiry', () => {
+  const base = { modelOnly: false, marketSource: 'live', chainExpiry: '16-Dec-2026', selectedExpiry: '16-Dec-2026', livePrice: 602.5 };
+  assert.equal(H.decideQuoteSource(base), 'live');
+  // Model IV row with no live quote, off-chain strike, wrong-expiry chain,
+  // stale/manual/default source and custom-expiry mode are ALL model (~).
+  assert.equal(H.decideQuoteSource({ ...base, livePrice: 0 }), 'model');
+  assert.equal(H.decideQuoteSource({ ...base, livePrice: undefined }), 'model');
+  assert.equal(H.decideQuoteSource({ ...base, selectedExpiry: '27-Apr' }), 'model');
+  assert.equal(H.decideQuoteSource({ ...base, chainExpiry: '' }), 'model');
+  assert.equal(H.decideQuoteSource({ ...base, marketSource: 'stale' }), 'model');
+  assert.equal(H.decideQuoteSource({ ...base, marketSource: 'manual' }), 'model');
+  assert.equal(H.decideQuoteSource({ ...base, modelOnly: true }), 'model');
+  assert.equal(H.markedPrice(602.5, 'model'), '~₹602.50');
+  assert.equal(H.markedPrice(602.5, 'live'), '₹602.50');
+  assert.equal(H.markedPrice(1051.5, 'stale'), '~₹1051.50');
+  assert.equal(H.markedPrice(1051.5, undefined), '~₹1051.50'); // unknown fails safe
+  // Chain IV/OI gated on the chain belonging to the selected expiry, with
+  // an explicit provenance note; getQuoteInfo routes through the guard.
+  assert.match(html, /decideQuoteSource\(\{ modelOnly: modelOnlyExpiry, marketSource, chainExpiry: liveChainExpiry, selectedExpiry: selectedExpiryValue\(\), livePrice: liveOpt\?\.lastPrice \}\)/);
+  assert.match(html, /const chainLive = isLiveChainCurrent\(\);/);
+  assert.match(html, /id="chainProvenanceNote"/);
+  assert.match(html, /no live quote for that strike/);
+});
+
+test('h(ii): custom expiry reprices everything at model; exit restores live path', () => {
+  // Stale live-expiry premiums must not survive into model-only mode.
+  const stale = condor.map(l => ({ ...l, price: 999.99, priceSource: 'live' }));
+  const repriced = H.modelPriceLegs(stale, SPOT, 142, IV, PM);
+  for (const l of repriced) {
+    assert.equal(l.priceSource, 'model');
+    assert.equal(l.price, Number(PM.optionModelPrice(l.type, SPOT, l.strike, 142 / 365, IV).toFixed(2)));
+    assert.equal(H.priceMark(l.priceSource), '~');
+  }
+  assert.equal(H.anyModelPrice(repriced), true);
+  // POP computes on the repriced premiums (same path as analysis), and
+  // differs from POP on the stale premiums it replaced.
+  const card = H.evaluateLegsCore(repriced, { spot: SPOT, iv: IV, dte: 142, lotSize: LOT }, PM);
+  const analysis = PM.computePayoffStats({ legs: mathLegs(repriced), lotSize: LOT, spot: SPOT, years: 142 / 365, vol: IV });
+  assert.ok(Math.abs(card.pop * 100 - analysis.pop) < 1e-9);
+  const staleCard = H.evaluateLegsCore(stale, { spot: SPOT, iv: IV, dte: 142, lotSize: LOT }, PM);
+  assert.notEqual(card.pop, staleCard.pop);
+  // Wiring: entering reprices legs + ranked cards + chain + basket and
+  // regenerates playbook/POP via updateAnalytics; live load is blocked in
+  // model-only mode; selecting a listed expiry exits and refetches live.
+  assert.match(html, /function enterModelOnlyExpiry\(dte\) \{[\s\S]*?modelOnlyExpiry = true;[\s\S]*?activeLegs = modelPriceLegs\(activeLegs, SPOT, BASE_DTE, BASE_IV, PayoffMath\);[\s\S]*?repriceRankedCandidates\(\);[\s\S]*?renderLegs\(\); updateAnalytics\(\); renderChain\(\); renderBasket\(\);/);
+  assert.match(html, /opt\.dataset\.custom = '1';/);
+  assert.match(html, /if \(opt && opt\.dataset\.custom\) \{ enterModelOnlyExpiry/);
+  assert.match(html, /modelOnlyExpiry = false;[\s\S]*?activeLegs = priceLegs\(activeLegs\);[\s\S]*?loadLiveNse\(e\.target\.value\);/);
+  assert.match(html, /if \(modelOnlyExpiry\) \{ showToast\('Custom expiry is model/);
+  assert.match(html, /liveChainExpiry = expiry \|\| selectedExpiryValue\(\);/);
+  assert.match(html, /Custom expiry — Black-Scholes model \(~\) prices\/IV only/);
+  assert.match(html, /badge\.textContent = 'Custom expiry — model only'/);
+  // Custom options survive a live-expiry reload (exit/re-enter via select).
+  assert.match(html, /customOpts\.forEach\(o => sel\.appendChild\(o\)\)/);
+});
+
+test('h(iii): off-chain / imported / restored legs never present model as live', () => {
+  // 27000PE with no chain quote is model-priced and marked.
+  const offChain = H.modelPriceLegs([{ side: 'BUY', strike: 27000, type: 'PE', qty: 1, price: 1051.5, priceSource: 'live' }], SPOT, DTE, IV, PM);
+  assert.equal(offChain[0].priceSource, 'model');
+  assert.match(H.markedPrice(offChain[0].price, offChain[0].priceSource), /^~₹\d+\.\d{2}$/);
+  // Failed reload downgrades live provenance to stale (~), keeps manual/model.
+  const down = H.downgradeLiveToStale([
+    { priceSource: 'live' }, { priceSource: 'manual' }, { priceSource: 'model' },
+  ]);
+  assert.deepEqual(down.map(l => l.priceSource), ['stale', 'manual', 'model']);
+  assert.equal(H.priceMark('stale'), '~');
+  // Every path that brings legs in from elsewhere reprices in model-only
+  // mode: ranked card, basket, paper inspect, reset, import, AI suggestion.
+  const guards = html.match(/repriceIfModelOnly\(/g) || [];
+  assert.ok(guards.length >= 8, `repriceIfModelOnly used ${guards.length}x`);
+  // Imported 'live' is an unverified snapshot -> manual; unknown paper
+  // provenance fails safe to model, never manual/live.
+  assert.match(html, /priceSource: \(l\.priceSource && l\.priceSource !== 'live'\) \? l\.priceSource : 'manual'/);
+  assert.match(html, /priceSource: l\.priceSource \|\| 'model'/);
+  assert.doesNotMatch(html, /priceSource: l\.priceSource \|\| 'manual'/);
+});
+
+test('i: per-unit prices render at 2dp everywhere (chain was 1dp)', () => {
+  assert.equal(H.formatPrice(2.5), '2.50');
+  assert.equal(H.formatPrice(2.55), '2.55');
+  assert.equal(H.formatPrice(602.5), '602.50');
+  assert.equal(H.formatPrice(null), '—');
+  assert.equal(H.markedPrice(2.5, 'model'), '~₹2.50');
+  // No 1dp price rendering remains; remaining toFixed(1) are %/OI only.
+  assert.doesNotMatch(html, /Ltp\.toFixed\(1\)/);
+  assert.doesNotMatch(html, /price\.toFixed\(1\)/);
+  assert.doesNotMatch(html, /₹\$\{[^}]*toFixed\(1\)/);
+  // Legs input, rule panel, playbook, paper and chain share markedPrice/2dp.
+  assert.match(html, /value="\$\{formatPrice\(l\.price\)\}"/);
+  assert.match(html, /@ \$\{markedPrice\(l\.price, l\.priceSource\)\}/);
+  assert.match(html, /markedPrice\(l\.entryPrice, l\.priceSource\)/);
+  const marked = html.match(/markedPrice\(/g) || [];
+  assert.ok(marked.length >= 10, `markedPrice used ${marked.length}x`);
 });
