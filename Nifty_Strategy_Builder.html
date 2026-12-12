@@ -1741,6 +1741,51 @@
       body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(380px, 1fr) minmax(420px, 1.1fr); }
       .workspace .strategy-list-items { grid-template-columns: minmax(0, 1fr); }
     }
+
+    /* ── Layout3: sticky graph visibility at short viewports ──
+       The right column (.street) is sticky + internally scrolling, but
+       the graph itself scrolled away inside it (513px viewport: only
+       analysis/what-if remained stuck). The graph block now sticks to
+       the top of that scrollport; analysis/scenario/what-if scroll in
+       the strip below it. Chart shrinks at short heights so the whole
+       graph fits: 52 (tab bar) + ~290 graph < 513. */
+    /* Sticky element is the whole payoff-layout (its parent #viewPayoff
+       is tall, so it has travel room; .payoff-main alone would have
+       none — its parent is exactly its own height). Analysis card
+       rides with the graph; scenario/what-if scroll in the strip
+       below. Stack breakpoint lowered so ~1027px (right col ~520px)
+       stays side-by-side and the stuck block fits the scrollport. */
+    #viewPayoff .payoff-layout {
+      position: sticky; top: 0; z-index: 6;
+      background: var(--panel); padding: 6px 8px 2px;
+      box-shadow: 0 6px 12px rgb(15 42 61 / .10);
+    }
+    @container (max-width: 430px) { .payoff-layout { grid-template-columns: 1fr; } }
+    /* Stacked/focus: street is not a scrollport, graph sticks under
+       the sticky main-tab bar instead of at the scrollport top. */
+    @media (max-width: 900px) { #viewPayoff .payoff-layout { top: 52px; } }
+    body[data-layout="focus"] #viewPayoff .payoff-layout { top: 52px; }
+    @media (max-height: 640px) {
+      #payoffChart { height: 230px; }
+      #viewPayoff .chart-box { padding-top: 4px; }
+      #viewPayoff .chart-legend { padding-bottom: 4px; }
+    }
+    /* Positions TYPE/EXPIRY readable at ~1027px without h-scroll:
+       drop the 600px table floor, give TYPE/EXPIRY the width, expiry
+       labels abbreviated in JS (15Dec26·3d). */
+    #positionsPanel .legs { min-width: 0; }
+    #positionsPanel .legs th:nth-child(1) { width: 7%; }
+    #positionsPanel .legs th:nth-child(2) { width: 6%; }
+    #positionsPanel .legs th:nth-child(3) { width: 12%; }
+    #positionsPanel .legs th:nth-child(4) { width: 12%; }
+    #positionsPanel .legs th:nth-child(5) { width: 18%; }
+    #positionsPanel .legs th:nth-child(6) { width: 11%; }
+    #positionsPanel .legs th:nth-child(7) { width: 8%; }
+    #positionsPanel .legs th:nth-child(8) { width: 10%; }
+    #positionsPanel .legs th:nth-child(9) { width: 11%; }
+    #positionsPanel .legs th:nth-child(10) { width: 5%; }
+    #positionsPanel .legs .type-select { text-overflow: clip; font-weight: 700; }
+    #positionsPanel .legs .expiry-select { text-overflow: clip; font-size: 10.5px; letter-spacing: -.2px; }
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>
@@ -7560,11 +7605,11 @@
           // and in the open dropdown, where it renders at full width.
           const shortDate = (d) => {
             const m = d.match(/^(\d{2})-([A-Za-z]{3})-(\d{4})$/);
-            return m ? `${m[1]}-${m[2]}-${m[3].slice(2)}` : d;
+            return m ? `${m[1]}${m[2]}${m[3].slice(2)}` : d;
           };
           const expiryLabel = (d) => {
             const dte = expiryDte(d);
-            return dte === null ? shortDate(d) : `${shortDate(d)} · ${Math.round(dte)}d`;
+            return dte === null ? shortDate(d) : `${shortDate(d)}·${Math.round(dte)}d`;
           };
           const expiryFull = (d) => {
             const dte = expiryDte(d);

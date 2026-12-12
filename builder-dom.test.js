@@ -3158,7 +3158,7 @@ test('layout2 a/d: cards in Trade, tabs replace content, scroll top', () => {
 test('layout2 b/c: sticky graph contract + table/dashboard responsive', () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
   assert.ok(/\.workspace \.street \{\s*position: sticky; top: 52px; align-self: start;\s*height: fit-content; max-height: calc\(100vh - 60px\);/.test(src), 'classic street sticky contract');
-  assert.ok(src.includes('#positionsPanel .legs { min-width: 600px; }'), 'positions table scrolls in-column');
+  assert.ok(src.includes('#positionsPanel .legs { min-width: 600px; }'), 'layout2 table floor (superseded layout3)');
   assert.ok(src.includes('#positionsPanel .table-wrap { overflow-x: auto; max-width: 100%; }'), 'table wrap contained');
   assert.ok(src.includes('minmax(min(320px, 100%), 1fr)'), 'dashboard grid responsive floor');
   assert.ok(src.includes('#btDashboard canvas { max-width: 100%;'), 'dashboard canvases contained');
@@ -3173,4 +3173,26 @@ test('layout2 a/e/f: free suggestions reveal + rate-limit; legs restore', () => 
   assert.ok(src.includes('freeSuggestInFlight'), 'in-flight guard, no endpoint hammering');
   assert.ok(src.includes("localStorage.getItem('opstra_standalone_state')"), 'legs restored on load');
   assert.ok(src.includes("entryPriceSource: (l.entryPrice === null"), 'restored provenance not upgraded to live');
+});
+
+test('layout3: graph sticks in scrollport, TYPE/EXPIRY fit, V2 header offset', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  // Graph block sticks at top of right-column scrollport (parent tall)
+  assert.ok(/#viewPayoff \.payoff-layout \{\s*position: sticky; top: 0; z-index: 6;/.test(src), 'payoff-layout sticky in street scrollport');
+  assert.ok(src.includes('@container (max-width: 430px) { .payoff-layout { grid-template-columns: 1fr; } }'), 'side-by-side at ~1027 right column');
+  assert.ok(/@media \(max-height: 640px\) \{\s*#payoffChart \{ height: 230px; \}/.test(src), 'chart shrinks at 513px viewport');
+  assert.ok(src.includes('@media (max-width: 900px) { #viewPayoff .payoff-layout { top: 52px; } }'), 'stacked graph under tab bar');
+  // TYPE/EXPIRY: no 600px floor, widened columns, abbreviated expiry
+  const l3 = src.slice(src.indexOf('Layout3: sticky graph'));
+  assert.ok(l3.includes('#positionsPanel .legs { min-width: 0; }'), 'no table floor forcing h-scroll');
+  assert.ok(l3.includes('#positionsPanel .legs th:nth-child(3) { width: 12%; }'), 'TYPE widened');
+  assert.ok(l3.includes('#positionsPanel .legs th:nth-child(5) { width: 18%; }'), 'EXPIRY widened');
+  assert.ok(src.includes('`${m[1]}${m[2]}${m[3].slice(2)}`'), 'expiry abbreviated 15Dec26');
+  assert.ok(src.includes('`${shortDate(d)}·${Math.round(dte)}d`'), 'expiry label compact');
+  const v2 = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder_V2.html'), 'utf8');
+  assert.ok(v2.includes('.workbench-right { top: 62px; max-height: calc(100vh - 70px); }'), 'V2 column below 54px sticky header');
+  assert.ok(v2.includes('.topbar { flex-wrap: nowrap; overflow-x: auto;'), 'V2 header one row at <=1080');
+  assert.ok(v2.includes('class="panel payoff-panel"'), 'V2 payoff panel marked');
+  assert.ok(/\.workbench-right \.payoff-panel \{ order: -1; position: sticky; top: 0;/.test(v2), 'V2 graph first + sticky in column');
+  assert.ok(v2.includes('#pane-payoff .chart-box { height: 220px !important; }'), 'V2 chart shrinks short viewport');
 });

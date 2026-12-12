@@ -372,6 +372,25 @@
     }
 
     @media print { .panel, .leaderboard-card { break-inside: avoid; } }
+
+    /* Layout3: sticky header is 54px; right column sticks below it
+       (was top:8px, chart clipped under header when stacked ~1027px).
+       Topbar stays one row (scrolls sideways) so 54px always holds.
+       Payoff panel sticks inside the column scrollport. */
+    .workbench-right { top: 62px; max-height: calc(100vh - 70px); }
+    /* Graph panel first in the column (KPI panel below it): as the
+       second panel it could never stick fully into a 513px viewport
+       (62 header + ~190 KPI + ~376 panel > 513). */
+    .workbench-right { display: flex; flex-direction: column; }
+    .workbench-right .payoff-panel { order: -1; position: sticky; top: 0; z-index: 6; flex: 0 0 auto; box-shadow: 0 6px 12px rgb(0 0 0 / .18); }
+    @media (max-width: 1080px) {
+      .topbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+      .topbar > * { flex: 0 0 auto; }
+      .workbench-right { top: 62px; max-height: calc(100vh - 70px); }
+    }
+    @media (max-height: 640px) {
+      #pane-payoff .chart-box { height: 220px !important; }
+    }
   </style>
 </head>
 <body>
@@ -589,7 +608,7 @@
             <button class="btn-primary" id="savePaperBtn">Save to Paper Trade</button>
           </div>
 
-          <div class="panel">
+          <div class="panel payoff-panel">
             <div class="sub-tabs" id="rightSubTabs">
         <button class="sub-tab active" data-pane="pane-payoff" role="tab" aria-selected="true">Payoff Graph</button>
         <button class="sub-tab" data-pane="pane-pnl" role="tab" aria-selected="false">P&amp;L Table</button>
