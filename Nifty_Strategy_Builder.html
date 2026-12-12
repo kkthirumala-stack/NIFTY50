@@ -1938,6 +1938,54 @@
     /* Visible analysis error boundary + tenor warning (never blank). */
     .analysis-alert { margin: 8px 0; padding: 9px 12px; border: 1px solid #e0b25a; border-radius: 8px; background: #fdf3e0; color: #7a4a05; font-size: 12.5px; line-height: 1.45; }
     .analysis-alert[hidden] { display: none !important; }
+
+    /* ── Adjust5: narrow-viewport overlay fix (live ~715px) ──
+       The <=1100px layout4 contract makes .street sticky (row 1/span 4,
+       z-index 20, 48vh, internal scroll) so the graph stays visible at
+       1027px — but at ~715px that sticky street (and the sticky pill
+       row / payoff-main / tab bar) paints OVER the positions and the
+       strategy card list scrolling beneath it, obscuring card titles
+       and swallowing clicks. At <=800px nothing sticks or overlays:
+       plain single-column stack in reading order — positions, payoff
+       graph, analysis (inside .street, below the graph), strategy
+       cards, risk — each in normal flow, full width, cards one per
+       row and fully clickable. 801-1100px keeps the layout4 sticky
+       graph (verified at 1027px); >1100px two-column unchanged. */
+    @media (max-width: 800px) {
+      .main-tabs { position: static; flex-wrap: wrap; overflow-x: visible; }
+      .topnav { flex-wrap: wrap; }
+      body:not([data-layout="focus"]) .workspace,
+      body[data-layout="focus"] .workspace {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+      }
+      body:not([data-layout="focus"]) #positionsPanel { grid-column: 1; grid-row: 1; }
+      body:not([data-layout="focus"]) .workspace .street,
+      body[data-layout="focus"] .workspace .street {
+        grid-column: 1; grid-row: 2; position: static; top: auto;
+        z-index: auto; height: auto; max-height: none;
+        overflow: visible; box-shadow: none;
+      }
+      body:not([data-layout="focus"]) .workspace .rail {
+        grid-column: 1; grid-row: 3; position: static; top: auto;
+        height: auto; max-height: none; overflow: visible;
+      }
+      body:not([data-layout="focus"]) .risk-rail { grid-column: 1; grid-row: 4; position: static; }
+      /* Graph + pills in normal flow: no sticky layer over the cards. */
+      #viewPayoff .payoff-layout, #viewPayoff .payoff-main {
+        position: static; top: auto; z-index: auto; box-shadow: none;
+      }
+      body[data-layout] .workspace .strat-pill-row {
+        position: static; top: auto; z-index: auto; box-shadow: none;
+      }
+      /* Cards: one per row, whole card clickable, titles never covered. */
+      .workspace .strategy-list-items { grid-template-columns: minmax(0, 1fr); }
+      .workspace .strategy-list-row { position: relative; z-index: auto; pointer-events: auto; }
+      .strategy-name-list, .strategy-list-items { overflow: visible; max-height: none; }
+      /* Positions table scrolls inside its panel, never over neighbours. */
+      #positionsPanel .table-wrap { overflow-x: auto; max-width: 100%; }
+      .embed-wrap { height: calc(100vh - 160px); min-height: 480px; }
+    }
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>

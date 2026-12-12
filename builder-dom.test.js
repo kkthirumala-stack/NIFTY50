@@ -4129,3 +4129,34 @@ test('adjust4: tab bar wraps, duplicate nav gone, cards wrap, pills opaque', () 
   // Stored validated figures untouched.
   assert.ok(src.includes('maxLoss: 23831'), 'stored figure unchanged');
 });
+
+test('adjust5: <=800px static single-column stack, no overlay; 1027/1920 contracts intact', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const start = src.indexOf('Adjust5: narrow-viewport overlay fix');
+  assert.ok(start > 0, 'adjust5 block present');
+  // Cascade: adjust5 must come after the layout4 sticky-street and
+  // adjust4 sticky-offset rules it overrides at narrow widths.
+  assert.ok(start > src.indexOf('Layout4: narrow stack'), 'after layout4 sticky street');
+  assert.ok(start > src.indexOf('Adjust4: blank analysis'), 'after adjust4');
+  const css = src.slice(start, src.indexOf('</style>', start));
+  assert.match(css, /@media \(max-width: 800px\)/, '715px inside breakpoint');
+  // Stack order: positions 1, graph/analysis street 2, cards rail 3, risk 4.
+  assert.match(css, /#positionsPanel \{ grid-column: 1; grid-row: 1; \}/, 'positions first');
+  assert.match(css, /\.workspace \.street,[\s\S]*?grid-column: 1; grid-row: 2; position: static;/, 'graph+analysis second, static');
+  assert.match(css, /\.workspace \.rail \{\s*grid-column: 1; grid-row: 3; position: static;/, 'cards third, static');
+  assert.match(css, /\.risk-rail \{ grid-column: 1; grid-row: 4; position: static; \}/, 'risk fourth');
+  assert.match(css, /grid-template-columns: minmax\(0, 1fr\);/, 'single column');
+  // No overlay positioning at narrow width.
+  assert.ok(!/position:\s*(sticky|absolute|fixed)/.test(css), 'no sticky/absolute/fixed in adjust5 block');
+  assert.match(css, /\.main-tabs \{ position: static; flex-wrap: wrap;/, 'tab bar wraps, not sticky overlay');
+  assert.match(css, /#viewPayoff \.payoff-layout, #viewPayoff \.payoff-main \{\s*position: static;/, 'graph not sticky');
+  assert.match(css, /body\[data-layout\] \.workspace \.strat-pill-row \{\s*position: static;/, 'pills not sticky over cards');
+  assert.match(css, /\.workspace \.strategy-list-items \{ grid-template-columns: minmax\(0, 1fr\); \}/, 'cards one per row');
+  assert.match(css, /\.strategy-list-row \{ position: relative; z-index: auto; pointer-events: auto; \}/, 'cards clickable');
+  // 1027px contract preserved: layout4 sticky street still in force 801-1100.
+  assert.match(src, /@media \(max-width: 1100px\) \{[\s\S]*?\.workspace \.street \{\s*grid-column: 1; grid-row: 1 \/ span 4; position: sticky;/, '1027 sticky graph intact');
+  // 1920px contract preserved: two-column positions-left/payoff-right.
+  assert.match(src, /body:not\(\[data-layout="focus"\]\) \.workspace \{ grid-template-columns: minmax\(460px, 5fr\) minmax\(520px, 7fr\);/, '1920 two-column intact');
+  // Stored validated figures untouched.
+  assert.ok(src.includes('maxLoss: 23831'), 'stored figure unchanged');
+});
