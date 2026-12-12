@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; } };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -3354,4 +3354,82 @@ test('layout7: backtest info never claims Loaded before simulator sync; header d
   T.renderRollComparator();
   const rollHead = el(page, '#rollBody').innerHTML.match(/<thead>.*?<\/thead>/)[0];
   assert.ok(rollHead.indexOf('>Action<') < rollHead.indexOf('>Expiry<') && rollHead.indexOf('>Expiry<') < rollHead.indexOf('Exec net'), 'roll Expiry after Action, before Exec net');
+});
+
+// ── Layout8: optimizer expiry + strategy selectors, max/min profit ──
+test('layout8: optimizer panel has strategy + expiry selectors; expiry options carry DTE', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate(CONDOR);
+  await flush();
+  T.renderOptimizerControls();
+  const strat = el(page, '#optStrategySelect').innerHTML;
+  assert.match(strat, /value="__current">Current legs/, 'current-legs option present');
+  assert.equal((strat.match(/<option value="[^"]/g) || []).length, 41, 'current + 40 setups');
+  assert.match(strat, /45-DTE after-tax/, 'measure-labelled options');
+  const exp = el(page, '#optExpirySelect').innerHTML;
+  assert.match(exp, /08-Dec-2026 \(\d+ DTE\)/, 'live expiry with DTE');
+  assert.match(exp, /25-Jan-2027 \(\d+ DTE\)/, 'second live expiry with DTE');
+  assert.match(el(page, '#optExpirySource').textContent, /live chain payload/);
+  assert.match(el(page, '#optSummaryLine').textContent, /Strategy: Long Range Wide Iron Condor ±1000\/±1500 · Expiry: 08-Dec-2026 \(\d+ DTE\) · Spot:/);
+  assert.match(el(page, '#optSummaryLine').textContent, /validated figures are 45-DTE and do not apply at \d+ DTE/, 'tenor honesty when expiry is not ~45 DTE');
+  // Computed fallback when no live expiries.
+  T.state.expiries = [];
+  T.renderOptimizerControls();
+  assert.match(el(page, '#optExpirySource').textContent, /Computed Tuesday expiries — not from the live chain/);
+  assert.match(el(page, '#optExpirySelect').innerHTML, /\(\d+ DTE\)/);
+});
+
+test('layout8: chosen expiry re-prices candidates at that expiry (~model, no stale live); max/min columns + best star', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate(CONDOR);
+  await flush();
+  // Choose the far expiry: fake chain has no rows for it, so pricing
+  // must be ~model — never the main expiry's live prices.
+  el(page, '#optExpirySelect').value = '25-Jan-2027';
+  T.setOptExpiry('25-Jan-2027');
+  T.runStrikeOptimizer();
+  const html = el(page, '#optBody').innerHTML;
+  assert.match(html, /25-Jan-2027 \(\d+ DTE\)<\/td>/, 'candidate rows at chosen expiry');
+  assert.match(html, /~model \(\d+\)/, 'model provenance at unloaded expiry');
+  assert.doesNotMatch(html, />live \(\d+\)</, 'no stale live pricing from main expiry');
+  assert.match(html, /<th class="num">Max Profit<\/th>/);
+  assert.match(html, /<th class="num">Max Loss \(Min Profit\)<\/th>/);
+  assert.match(html, /★ 1/, 'best candidate starred');
+  assert.match(html, /Load legs/, 'per-row load button');
+  assert.match(html, /matches card strikes:/, 'card match named at ~45 DTE');
+  assert.match(el(page, '#optSummaryLine').textContent, /Expiry: 25-Jan-2027 \(\d+ DTE\)/);
+  assert.match(el(page, '#optSummaryLine').textContent, /Pricing: best candidate ~model/);
+  // Calendar spacing preserved by the day-shift.
+  const shifted = T.shiftedLegsForOptimizer([
+    { action: 'SELL', type: 'CE', strike: 26000, qty: 1, expiry: null },
+    { action: 'BUY', type: 'CE', strike: 26000, qty: 1, expiry: '25-Jan-2027' },
+  ], '25-Jan-2027');
+  assert.equal(shifted[0].expiry, '25-Jan-2027');
+  assert.notEqual(shifted[1].expiry, '25-Jan-2027', 'far leg shifted by same delta');
+  // Loading a candidate applies the chosen expiry as custom legs.
+  T.loadOptimizerCandidate(0);
+  assert.ok(T.state.legs.every((l) => l.expiry === '25-Jan-2027'), 'loaded legs carry chosen expiry');
+  assert.equal(T.state.activeTemplateName, null, 'custom legs, no management armed');
+});
+
+test('layout8: optimizer strategy selector loads via card path; unlimited max loss never a window number', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  assert.equal(T.loadStrategyFromSelector('Long Range 1:4 Call Ratio Spread'), true);
+  await flush();
+  T.renderOptimizerControls();
+  assert.equal(el(page, '#optStrategySelect').value, 'Long Range 1:4 Call Ratio Spread');
+  T.runStrikeOptimizer();
+  const html = el(page, '#optBody').innerHTML;
+  assert.match(html, /Max Loss \(Min Profit\)/);
+  assert.match(html, />Unlimited</, 'unlimited tail shown as Unlimited');
+  assert.match(html, /TAIL RISK \(unlimited\)/);
 });

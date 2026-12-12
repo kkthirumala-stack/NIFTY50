@@ -2402,6 +2402,17 @@
             <details id="strikeOptimizerPanel" style="margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
               <summary style="cursor:pointer; font-weight:700; font-size:13px;">Strike Optimizer — search strike shifts for the loaded structure (~model scores, not backtested) <span id="optExpirySummary" style="color:var(--teal);"></span></summary>
               <div id="optExpiryLine" style="font-size:12px; font-weight:700; margin:8px 0 2px;">Expiry: load a strategy to see its expiry date.</div>
+              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
+                <label class="field tight"><span>Strategy</span>
+                  <span style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <input type="search" id="optStrategySearch" placeholder="Search 40 setups…" aria-label="Search optimizer strategies" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:140px;">
+                    <select id="optStrategySelect" aria-label="Optimizer strategy" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card); max-width:min(520px,100%);"></select>
+                  </span></label>
+                <label class="field tight"><span>Expiry date</span>
+                  <select id="optExpirySelect" aria-label="Optimizer expiry date" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);"></select></label>
+                <span id="optExpirySource" class="muted" style="font-size:11px;"></span>
+              </div>
+              <div id="optSummaryLine" style="font-size:12px; margin:4px 0;">Select a strategy and expiry date, then run the optimizer to find optimized legs with max profit / max loss (min profit).</div>
               <div class="muted" style="font-size:11px; margin:8px 0;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. Leg sides/types/quantities/expiries are preserved; only strikes move. Candidates that collapse or invert strike order (wings inside shorts) are rejected; defined-risk structures stay defined.</div>
               <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
                 <label class="field tight"><span>Rank by</span>
@@ -7063,6 +7074,7 @@
           el.value = state.expiry;
         }
         populateStrikes();
+        if (typeof renderOptimizerControls === 'function') { try { renderOptimizerControls(); } catch (_) {} }
       }
 
       function populateStrikes() {
@@ -8625,6 +8637,83 @@
         return null;
       }
 
+      // ── Optimizer strategy + expiry selectors (layout8) ─────────────
+      // Expiry choice is optimizer-local: it does NOT change the builder's
+      // main expiry. Candidate legs are day-shifted from the main expiry
+      // to the chosen expiry (calendar spacing preserved), then priced
+      // from that expiry's own chain when loaded (fetched on demand) or
+      // ~model otherwise — never with another expiry's live prices.
+      let __optExpiry = '';
+      let __optRunExpiry = '';
+      const fmtExpiryStr = (d) => `${String(d.getUTCDate()).padStart(2, '0')}-${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]}-${d.getUTCFullYear()}`;
+      function computedTuesdayExpiries() {
+        const out = [];
+        const now = new Date();
+        let d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 10));
+        while (out.length < 12) {
+          d = new Date(d.getTime() + 86400000);
+          if (d.getUTCDay() === 2) out.push(fmtExpiryStr(d));
+        }
+        return out;
+      }
+      function optimizerExpiryOptions() {
+        const live = (state.expiries || []).filter((e) => safeExpiryDate(e) && expiryDte(e) !== null);
+        if (live.length) return { list: live, computed: false };
+        return { list: computedTuesdayExpiries(), computed: true };
+      }
+      function optChosenExpiry() {
+        const sel = document.getElementById('optExpirySelect');
+        const v = (sel && sel.value) || __optExpiry || state.expiry || optimizerExpiryOptions().list[0] || '';
+        return v;
+      }
+      function shiftedLegsForOptimizer(legs, chosen) {
+        const base = safeExpiryDate(state.expiry);
+        const target = safeExpiryDate(chosen);
+        if (!base || !target) return (legs || []).map((l) => ({ ...l }));
+        const deltaMs = target.getTime() - base.getTime();
+        return (legs || []).map((l) => {
+          const own = safeExpiryDate(legExpiry(l));
+          return { ...l, expiry: own ? fmtExpiryStr(new Date(own.getTime() + deltaMs)) : chosen };
+        });
+      }
+      function optimizerSummaryText(pricing) {
+        const chosen = optChosenExpiry();
+        const d = chosen ? expiryDte(chosen) : null;
+        const spot = getSpot();
+        const name = state.activeTemplateName || (state.legs.length ? 'custom legs' : 'no strategy loaded');
+        const tenor = (d !== null && Math.abs(Math.round(d) - 45) > 7)
+          ? ` Card validated figures are 45-DTE and do not apply at ${Math.round(d)} DTE.` : '';
+        return `Strategy: ${name} · Expiry: ${chosen || '—'}${d === null ? '' : ` (${Math.round(d)} DTE)`} · Spot: ${spot > 0 ? format(spot, 0) : '--'} · Pricing: ${pricing || 'run optimizer to price candidates (live chain for the chosen expiry where loaded, ~model otherwise)'}.${tenor}`;
+      }
+      function renderOptimizerControls() {
+        const stratSel = document.getElementById('optStrategySelect');
+        const searchEl = document.getElementById('optStrategySearch');
+        if (stratSel) {
+          const prev = stratSel.value;
+          const q = searchEl ? searchEl.value : '';
+          stratSel.innerHTML = '<option value="__current">Current legs (Trade tab)</option>' + strategyOptionsHtml(q);
+          stratSel.value = state.activeTemplateName || (prev && prev !== '__current' ? prev : '__current');
+          if (!stratSel.value) stratSel.value = '__current';
+        }
+        const expSel = document.getElementById('optExpirySelect');
+        if (expSel) {
+          const { list, computed } = optimizerExpiryOptions();
+          const keep = __optExpiry && list.includes(__optExpiry) ? __optExpiry
+            : (state.expiry && list.includes(state.expiry) ? state.expiry : list[0] || '');
+          __optExpiry = keep;
+          expSel.innerHTML = list.map((e) => {
+            const d = expiryDte(e);
+            return `<option value="${escOptRoll(e)}">${escOptRoll(e)}${d === null ? '' : ` (${Math.round(d)} DTE)`}</option>`;
+          }).join('');
+          expSel.value = keep;
+          const src = document.getElementById('optExpirySource');
+          if (src) src.textContent = computed
+            ? 'Computed Tuesday expiries — not from the live chain; pricing will be ~model.'
+            : 'Expiries from the live chain payload.';
+        }
+        const sum = document.getElementById('optSummaryLine');
+        if (sum && !__optResults.length) sum.textContent = optimizerSummaryText();
+      }
       function runStrikeOptimizer() {
         const body = $('#optBody');
         if (!body) return;
@@ -8641,10 +8730,16 @@
           beSigma: numInputOr('#optWBe', 1)
         };
         const lot = number($('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE;
-        const vol = atmIvDecimal();
-        const yearsList = state.legs.map((l) => timeToExpiryYearsFor(legExpiry(l)));
+        const chosenExpiry = optChosenExpiry();
+        const baseLegs = shiftedLegsForOptimizer(state.legs, chosenExpiry);
+        const yearsList = baseLegs.map((l) => timeToExpiryYearsFor(legExpiry(l)));
+        const chainVol = expiryAtmIvDecimal(chosenExpiry);
+        const vol = chainVol ?? legIvFor({ expiry: chosenExpiry }, Math.max(...yearsList, 0)) ?? atmIvDecimal();
+        const volTxt = chainVol !== null && chainVol !== undefined
+          ? `ATM IV ${(vol * 100).toFixed(1)}% (chosen-expiry chain)`
+          : `ATM IV ~${(vol * 100).toFixed(1)}% (term/model — chosen-expiry chain not loaded)`;
         const sigma = expectedMoveSigma(spot, Math.max(...yearsList, 0));
-        const gen = PayoffMath.optimizerCandidates(state.legs, { range });
+        const gen = PayoffMath.optimizerCandidates(baseLegs, { range });
         const priceFor = cachedPriceFor();
         let unpriced = 0;
         const evaluated = [];
@@ -8665,15 +8760,21 @@
         shown.forEach((s) => { s.cardMatch = validatedCardMatch(s.legs); });
         __optResults = shown;
         __optSignature = legsSignature(state.legs);
+        __optRunExpiry = chosenExpiry;
+        const chosenDte = expiryDte(chosenExpiry);
+        const atValidatedTenor = chosenDte !== null && Math.abs(Math.round(chosenDte) - 45) <= 7;
         const critLabel = { balanced: 'balanced weighted score (0–100, min–max normalised: POP / reward-risk / credit / safety / BE σ)', pop: '~model POP', rewardRisk: 'reward / max loss', credit: 'net credit', maxLoss: 'smallest max loss', margin: 'lowest margin (est.)', beSigma: 'breakeven distance (σ)' }[criterion] || criterion;
         const rows = shown.map((s, i) => {
           const flags = [
             s.isOriginal ? '<strong>current strikes</strong>' : '',
             (s.upsideUnlimited || s.downsideUnlimited) ? '<strong style="color:var(--amber)">TAIL RISK (unlimited)</strong>' : 'defined risk',
-            s.cardMatch ? `matches card strikes: ${escOptRoll(s.cardMatch)}` : ''
+            s.cardMatch ? (atValidatedTenor
+              ? `matches card strikes: ${escOptRoll(s.cardMatch)}`
+              : `matches card strikes: ${escOptRoll(s.cardMatch)} — its validated 45-DTE figures do not apply at ${Math.round(chosenDte)} DTE`) : ''
           ].filter(Boolean).join(' · ');
-          return `<tr${s.isOriginal ? ' style="background:rgba(59,130,246,0.10);"' : ''}>`
-            + `<td>${s.rank === null ? '—' : s.rank}</td>`
+          const best = s.rank === 1;
+          return `<tr${best ? ' style="background:rgba(22,163,74,0.14); font-weight:600;"' : (s.isOriginal ? ' style="background:rgba(59,130,246,0.10);"' : '')}>`
+            + `<td>${s.rank === null ? '—' : (best ? '★ ' : '') + s.rank}</td>`
             + `<td>${legsTxt(s.legs)}<br><span class="muted" style="font-size:10.5px;">${escOptRoll(s.label)} · ${flags}</span></td>`
             + `<td class="num">${escOptRoll(expirySummaryText(s.legs))}</td>`
             + `<td class="num">${s.pop === null ? '--' : s.pop.toFixed(1) + '%'}</td>`
@@ -8684,18 +8785,21 @@
             + `<td class="num">${s.breakevens.length ? s.breakevens.map((be) => format(be, 0)).join(' / ') : '--'}${s.beSigma !== null ? `<br><span class="muted">${s.beSigma.toFixed(2)}σ nearest</span>` : ''}</td>`
             + `<td class="num">${formatMoney(s.margin)} est.</td>`
             + `<td class="num">${pricingTxt(s.liveCount, s.modeledCount)}</td>`
-            + `<td><button class="btn small" type="button" data-opt-load="${i}">Load strikes</button></td></tr>`;
+            + `<td><button class="btn small" type="button" data-opt-load="${i}">Load legs</button></td></tr>`;
         }).join('');
+        const bestCand = shown.find((x) => x.rank === 1) || shown[0];
+        const sumEl = document.getElementById('optSummaryLine');
+        if (sumEl) sumEl.textContent = optimizerSummaryText(bestCand ? `best candidate ${pricingTxt(bestCand.liveCount, bestCand.modeledCount)} (per-row Pricing column)` : '');
         body.innerHTML = `<div id="optStatus" class="muted" style="font-size:11px; margin-bottom:6px;"></div>`
-          + `<div style="margin-bottom:6px;">Searched <strong>${gen.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(gen.grid)}); ${gen.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} for expiry <strong>${escOptRoll(expirySummaryText(state.legs))}</strong> at spot ${format(spot, 0)}, ATM IV (CE+PE avg, pricing vol) ${(vol * 100).toFixed(1)}%, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}.</div>`
-          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th>#</th><th>Strikes</th><th class="num">Expiry</th><th class="num">POP ~model</th><th class="num">Net credit</th><th class="num">Max profit</th><th class="num">Max loss</th><th class="num">Reward/risk</th><th class="num">Breakeven(s)</th><th class="num">Margin</th><th class="num">Pricing</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+          + `<div style="margin-bottom:6px;">Strategy <strong>${escOptRoll(state.activeTemplateName || 'custom legs')}</strong> · for expiry <strong>${escOptRoll(expirySummaryText(baseLegs))}</strong> · spot ${format(spot, 0)}. Searched <strong>${gen.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(gen.grid)}); ${gen.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} (★ = best by that criterion), ${escOptRoll(volTxt)}, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}. Max Profit / Max Loss (Min Profit) are expiry payoff extremes; Unlimited is never a window number.</div>`
+          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th>#</th><th>Strikes</th><th class="num">Expiry</th><th class="num">POP ~model</th><th class="num">Net credit</th><th class="num">Max Profit</th><th class="num">Max Loss (Min Profit)</th><th class="num">Reward/risk</th><th class="num">Breakeven(s)</th><th class="num">Margin</th><th class="num">Pricing</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
           + `<div class="muted" style="font-size:11px; margin-top:6px;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. POP is a lognormal ~model estimate, not a validated win rate. Loading strikes re-quotes entry prices live where available (~model otherwise) and loads as custom legs — no card management (PT/stop/conditional legs) is armed.</div>`;
       }
       function renderOptimizerStale() {
         const status = $('#optStatus');
         if (!status || !__optResults.length) return;
-        status.textContent = legsSignature(state.legs) === __optSignature
-          ? '' : 'Legs changed since this optimizer run — results below are for the previous structure. Re-run for the current legs.';
+        status.textContent = (legsSignature(state.legs) === __optSignature && optChosenExpiry() === __optRunExpiry)
+          ? '' : 'Legs/expiry changed since this optimizer run — results below are for the previous structure/expiry. Re-run for the current legs and expiry.';
       }
       function loadOptimizerCandidate(idx) {
         const cand = __optResults[idx];
@@ -8707,11 +8811,41 @@
         clearSelectedStrategy();
         renderAll();
         if (typeof window.setMainTab === 'function') window.setMainTab('trade');
-        toast(`Optimizer strikes loaded as custom legs${cand.cardMatch ? ` — these are the exact strikes of "${cand.cardMatch}" (its validated figures apply to these strikes; management not armed)` : ''}${modeled ? `; ${modeled} leg(s) at ~model entry prices` : '; entry prices live-quoted'}.`);
+        const loadDte = expiryDte(__optRunExpiry || optChosenExpiry());
+        const tenorNote = (loadDte !== null && Math.abs(Math.round(loadDte) - 45) > 7)
+          ? `; expiry ${__optRunExpiry} (${Math.round(loadDte)} DTE) — card validated 45-DTE figures do not apply at this expiry` : `; expiry ${expirySummaryText(state.legs)}`;
+        toast(`Optimizer legs loaded as custom legs${cand.cardMatch ? ` — strikes match "${cand.cardMatch}" (management not armed)` : ''}${tenorNote}${modeled ? `; ${modeled} leg(s) at ~model entry prices` : '; entry prices live-quoted for the chosen expiry'}.`);
       }
       $('#optRunBtn')?.addEventListener('click', () => { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } });
       ['#optCriterion', '#optRange', '#optWPpop', '#optWReward', '#optWCredit', '#optWSafety', '#optWBe'].forEach((sel) => {
         $(sel)?.addEventListener('change', () => { if (__optResults.length) { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } } });
+      });
+      $('#optStrategySearch')?.addEventListener('input', () => { try { renderOptimizerControls(); } catch (e) { console.warn('renderOptimizerControls failed:', e); } });
+      $('#optStrategySelect')?.addEventListener('change', (e) => {
+        try {
+          const v = e.target.value;
+          if (v && v !== '__current') loadStrategyFromSelector(v);
+          renderOptimizerControls();
+          renderOptimizerStale();
+        } catch (err) { console.warn('optimizer strategy select failed:', err); }
+      });
+      $('#optExpirySelect')?.addEventListener('change', (e) => {
+        try {
+          __optExpiry = e.target.value;
+          renderOptimizerControls();
+          renderOptimizerStale();
+          // Fetch that expiry's own chain; until it lands pricing is
+          // ~model (never another expiry's live prices). Re-run on land
+          // so live quotes replace the model marks.
+          if (__optExpiry && __optExpiry !== state.expiry && typeof fetchChainForExpiry === 'function') {
+            fetchChainForExpiry(__optExpiry).then((payload) => {
+              if (payload && __optResults.length && optChosenExpiry() === __optExpiry) {
+                try { runStrikeOptimizer(); } catch (err) { console.warn('runStrikeOptimizer failed:', err); }
+              }
+            });
+          }
+          if (__optResults.length) runStrikeOptimizer();
+        } catch (err) { console.warn('optimizer expiry select failed:', err); }
       });
       $('#optBody')?.addEventListener('click', (e) => {
         const btn = e.target.closest ? e.target.closest('[data-opt-load]') : null;
@@ -9011,6 +9145,7 @@
         if (optSum) optSum.textContent = state.legs.length ? `· Expiry ${expirySummaryText(state.legs)}` : '';
         const rollSum = document.getElementById('rollExpirySummary');
         if (rollSum) rollSum.textContent = state.legs.length ? `· Expiry ${expirySummaryText(state.legs)}` : '';
+        if (typeof renderOptimizerControls === 'function') { try { renderOptimizerControls(); } catch (_) {} }
       }
       window.renderStrategySelectors = renderStrategySelectors;
       buildStrategySelectors();
