@@ -1607,6 +1607,56 @@
     .dash-strip, .board, details[id], section[id] {
       scroll-margin-top: 12px;
     }
+    /* Fix4 (12 Dec, live Pro check at 1920px): in wide Pro the pill row
+       wrapped ~4 rows in the 250px rail and page scroll sent it
+       off-screen ("Long Range" clipped at the top edge) — the rail
+       itself was not sticking. Two causes: html,body height:100%
+       constrains the sticky containing box (same root cause as the
+       header), and the pill row's own sticky is trapped inside the
+       rail's overflow:hidden scroll box, so it cannot rescue a rail
+       that fails to stick. Contract: body height is auto (min-height
+       only); wide Pro (>=1271px) rail sticks flush top:0 for the full
+       viewport height with head + pills flex:none (never compressed
+       or clipped) and only the strategy list scrolling internally;
+       pills wrap compactly in the narrow column. Collapsed Pro
+       (<=1270px, incl. 1024px) keeps the Single contract: rail
+       static/visible, pill row sticky flush top:0 opaque. */
+    html, body { height: auto; min-height: 100%; }
+    @media (min-width: 1271px) {
+      body[data-layout="pro"] .workspace { align-items: start; }
+      body[data-layout="pro"] .rail {
+        position: sticky;
+        top: 0;
+        align-self: start;
+        height: 100vh;
+        max-height: 100vh;
+        overflow: hidden;
+      }
+      body[data-layout="pro"] .rail-head,
+      body[data-layout="pro"] .strat-pill-row { flex: 0 0 auto; }
+      body[data-layout="pro"] .strat-pill-row {
+        position: sticky;
+        top: 0;
+        flex-wrap: wrap;
+        gap: 5px;
+        padding: 8px 10px;
+      }
+      body[data-layout="pro"] .strat-pill { flex: 0 1 auto; padding: 3px 8px; }
+      body[data-layout="pro"] .strategy-name-list { flex: 1 1 auto; min-height: 0; }
+    }
+    @media (max-width: 1270px) {
+      body[data-layout="pro"] .rail {
+        position: static;
+        height: auto;
+        max-height: none;
+        overflow: visible;
+      }
+      body[data-layout="pro"] .strat-pill-row {
+        position: sticky;
+        top: 0;
+        flex-wrap: wrap;
+      }
+    }
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>

@@ -2814,3 +2814,31 @@ test('final defects: sticky top:0, futures on panel load, replay consistency', a
   assert.equal(meta.dataset.strategy, undefined, 'stale replay tag removed');
   assert.ok(status.textContent.includes('Replay results cleared'), 'clear note shown: ' + status.textContent);
 });
+
+test('fix4: wide Pro rail sticks flush; collapsed Pro keeps Single pill contract', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  // Root cause: html,body height:100% constrained the sticky box.
+  assert.ok(src.lastIndexOf('html, body { height: auto; min-height: 100%; }')
+    > src.indexOf('html, body { height: 100%; }'), 'final height:auto overrides height:100%');
+  // Wide Pro (>=1271px, incl. 1920): rail sticky flush top:0, full
+  // viewport height, head+pills flex:none (no compression/clipping),
+  // only the strategy list scrolls internally.
+  assert.ok(/@media \(min-width: 1271px\) \{[\s\S]*?body\[data-layout="pro"\] \.rail \{\s*position: sticky;\s*top: 0;\s*align-self: start;\s*height: 100vh;\s*max-height: 100vh;\s*overflow: hidden;/.test(src),
+    'wide Pro rail sticky top:0 100vh');
+  assert.ok(/body\[data-layout="pro"\] \.rail-head,\s*body\[data-layout="pro"\] \.strat-pill-row \{ flex: 0 0 auto; \}/.test(src),
+    'Pro head+pills never compress');
+  assert.ok(/@media \(min-width: 1271px\) \{[\s\S]*?body\[data-layout="pro"\] \.strat-pill-row \{\s*position: sticky;\s*top: 0;\s*flex-wrap: wrap;/.test(src),
+    'wide Pro pills sticky top:0, compact wrap in narrow column');
+  assert.ok(/body\[data-layout="pro"\] \.strategy-name-list \{ flex: 1 1 auto; min-height: 0; \}/.test(src),
+    'Pro list is the internal scroller');
+  // Collapsed Pro (<=1270px, incl. 1024): Single contract — rail
+  // static/visible, pill row sticky flush top:0.
+  assert.ok(/@media \(max-width: 1270px\) \{\s*body\[data-layout="pro"\] \.rail \{\s*position: static;\s*height: auto;\s*max-height: none;\s*overflow: visible;/.test(src),
+    'collapsed Pro rail static');
+  assert.ok(/@media \(max-width: 1270px\) \{[\s\S]*?body\[data-layout="pro"\] \.strat-pill-row \{\s*position: sticky;\s*top: 0;\s*flex-wrap: wrap;/.test(src),
+    'collapsed Pro pills sticky top:0 (Single contract)');
+  // Classic entry-price input already raw (no grouping commas >=1000).
+  assert.ok(src.includes('class="entry-price-input" type="number" step="0.05" value="${leg.entryPrice ?? \'\'}"'),
+    'classic entry price input raw numeric');
+  assert.ok(!/value="\$\{format\(leg\.entryPrice/.test(src), 'no formatted entry price in input');
+});

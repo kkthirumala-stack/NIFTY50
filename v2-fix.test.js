@@ -20,7 +20,7 @@ vm.runInContext(html.slice(start, end) + `
 ;globalThis.__h = { clampDaysPassed, priceMark, anyModelPrice, formatRupee,
   formatPopPercent, nakedTailInfo, evaluateLegsCore, displayMargin,
   suggestionMatchesView, formatPrice, markedPrice, decideQuoteSource,
-  modelPriceLegs, downgradeLiveToStale, indexLiveChainRows, playbookPriceNote };`, ctx);
+  modelPriceLegs, downgradeLiveToStale, indexLiveChainRows, playbookPriceNote, inputPriceValue };`, ctx);
 const H = ctx.__h;
 
 const SPOT = 25698.9, IV = 0.151, DTE = 10, LOT = 65, ATM = 25700;
@@ -279,7 +279,7 @@ test('i: per-unit prices render at 2dp everywhere (chain was 1dp)', () => {
   assert.doesNotMatch(html, /price\.toFixed\(1\)/);
   assert.doesNotMatch(html, /₹\$\{[^}]*toFixed\(1\)/);
   // Legs input, rule panel, playbook, paper and chain share markedPrice/2dp.
-  assert.match(html, /value="\$\{formatPrice\(l\.price\)\}"/);
+  assert.match(html, /value="\$\{inputPriceValue\(l\.price\)\}"/);
   assert.match(html, /@ \$\{markedPrice\(l\.price, l\.priceSource\)\}/);
   assert.match(html, /markedPrice\(l\.entryPrice, l\.priceSource\)/);
   const marked = html.match(/markedPrice\(/g) || [];
@@ -323,4 +323,29 @@ test('final defects: off-chain strike edit model-marked; playbook wording condit
     '(model prices marked ~)');
   assert.match(html, /id="playbookPriceNote"/);
   assert.match(html, /playbookNote\.textContent = playbookPriceNote\(/);
+});
+
+test('fix4: >=1000 model premium renders in number input; playbook 2dp first render', () => {
+  // Display text keeps grouping + provenance mark...
+  assert.equal(H.markedPrice(1051.5, 'model'), '~₹1,051.50');
+  // ...but the number-input value is raw and parseable (a comma value
+  // is rejected by type=number and the cell renders blank).
+  assert.equal(H.inputPriceValue(1051.5), '1051.50');
+  assert.equal(Number(H.inputPriceValue(1051.5)), 1051.5);
+  assert.ok(!H.inputPriceValue(1051.5).includes(','), 'no grouping comma in input value');
+  assert.equal(H.inputPriceValue(20.3), '20.30');
+  assert.equal(H.inputPriceValue(null), '');
+  assert.equal(H.inputPriceValue('x'), '');
+  // Wiring: leg premium input + CSV export use the raw helper; no
+  // formatted price is written into any number input.
+  assert.match(html, /type="number" step="0\.05" value="\$\{inputPriceValue\(l\.price\)\}"/);
+  assert.match(html, /\$\{inputPriceValue\(l\.price\)\},\$\{l\.priceSource/);
+  assert.doesNotMatch(html, /value="\$\{formatPrice\(/);
+  assert.doesNotMatch(html, /value="\$\{markedPrice\(/);
+  // Playbook prices are 2dp from the first render (pre-sync included):
+  // wing + overlay descriptions go through markedPrice, never raw price.
+  assert.equal(H.markedPrice(20.3, 'model'), '~₹20.30');
+  assert.match(html, /desc: `Buy \$\{nakedQty\}x \$\{wingStrike\} CE \(@ \$\{markedPrice\(wingLeg\.price, wingLeg\.priceSource\)\}\)/);
+  assert.match(html, /overlayLegs\.map\(l => `\$\{l\.side\} \$\{l\.strike\}\$\{l\.type\} @ \$\{markedPrice\(l\.price, l\.priceSource\)\}`\)/);
+  assert.doesNotMatch(html, /₹\$\{[^}]*\.price\}/);
 });
