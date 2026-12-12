@@ -1674,6 +1674,12 @@
     .main-panel { display: grid; gap: 12px; align-items: start; }
     .main-panel > * { min-width: 0; max-width: 100%; }
     .main-panel .tab-pane[hidden] { display: block !important; }
+    /* Ratio/Ladder specialist tabs: same-origin embed, explicit height
+       contract (never content-derived, so no stretch/blank feedback). */
+    .embed-wrap { position: relative; height: calc(100vh - 210px); min-height: 640px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #fff; }
+    .embed-frame { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+    .embed-status { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; text-align: center; padding: 20px; background: var(--panel); color: var(--muted); font-size: 13px; }
+    .embed-status[hidden] { display: none !important; }
     #advancedTools.relocated-empty { display: none !important; }
     /* Trade two-column grid (all legacy layout values; focus = graph only) */
     body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(460px, 5fr) minmax(520px, 7fr); align-items: start; }
@@ -2092,6 +2098,8 @@
       <button class="main-tab" type="button" role="tab" id="mainTab-dashboard" data-main-tab="dashboard" aria-selected="false" aria-controls="mainPanel-dashboard" tabindex="-1">Dashboard</button>
       <button class="main-tab" type="button" role="tab" id="mainTab-scenario" data-main-tab="scenario" aria-selected="false" aria-controls="mainPanel-scenario" tabindex="-1">Scenario &amp; Risk</button>
       <button class="main-tab" type="button" role="tab" id="mainTab-optimizer" data-main-tab="optimizer" aria-selected="false" aria-controls="mainPanel-optimizer" tabindex="-1">Optimizer &amp; Roll</button>
+      <button class="main-tab" type="button" role="tab" id="mainTab-ratio" data-main-tab="ratio" aria-selected="false" aria-controls="mainPanel-ratio" tabindex="-1">Ratio</button>
+      <button class="main-tab" type="button" role="tab" id="mainTab-ladder" data-main-tab="ladder" aria-selected="false" aria-controls="mainPanel-ladder" tabindex="-1">Ladder</button>
       <button class="main-tab" type="button" role="tab" id="mainTab-analytics" data-main-tab="analytics" aria-selected="false" aria-controls="mainPanel-analytics" tabindex="-1">Analytics</button>
       <button class="main-tab" type="button" role="tab" id="mainTab-paper" data-main-tab="paper" aria-selected="false" aria-controls="mainPanel-paper" tabindex="-1">Paper Trade</button>
       <button class="main-tab" type="button" role="tab" id="mainTab-more" data-main-tab="more" aria-selected="false" aria-controls="mainPanel-more" tabindex="-1">More Tools</button>
@@ -5037,15 +5045,45 @@
     <div class="main-panel" id="mainPanel-dashboard" role="tabpanel" aria-labelledby="mainTab-dashboard" hidden></div>
     <div class="main-panel" id="mainPanel-scenario" role="tabpanel" aria-labelledby="mainTab-scenario" hidden></div>
     <div class="main-panel" id="mainPanel-optimizer" role="tabpanel" aria-labelledby="mainTab-optimizer" hidden></div>
+    <div class="main-panel" id="mainPanel-ratio" role="tabpanel" aria-labelledby="mainTab-ratio" hidden>
+      <section class="board" aria-label="1:4 Ratio Strategy Builder" style="padding:14px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+          <h2 style="margin:0; font-size:16px;">1:4 Ratio Strategy Builder</h2>
+          <span class="muted" style="font-size:11.5px;">Specialist 1:4 ratio editor, embedded in this page — same tool, same light theme.</span>
+          <span style="flex:1"></span>
+          <button class="btn" type="button" data-embed-reload="ratio">Reload</button>
+          <a class="btn" href="/ratio" target="_blank" rel="noopener">Open direct</a>
+        </div>
+        <div class="embed-wrap">
+          <iframe class="embed-frame" id="embedFrame-ratio" title="1:4 Ratio Strategy Builder" data-src="/ratio" loading="lazy"></iframe>
+          <div class="embed-status" id="embedStatus-ratio" role="status">Loading 1:4 Ratio Strategy Builder…</div>
+        </div>
+      </section>
+    </div>
+    <div class="main-panel" id="mainPanel-ladder" role="tabpanel" aria-labelledby="mainTab-ladder" hidden>
+      <section class="board" aria-label="Ladder Simulator" style="padding:14px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+          <h2 style="margin:0; font-size:16px;">Ladder Simulator</h2>
+          <span class="muted" style="font-size:11.5px;">Specialist ladder editor, embedded in this page — same tool, same light theme.</span>
+          <span style="flex:1"></span>
+          <button class="btn" type="button" data-embed-reload="ladder">Reload</button>
+          <a class="btn" href="/ladder" target="_blank" rel="noopener">Open direct</a>
+        </div>
+        <div class="embed-wrap">
+          <iframe class="embed-frame" id="embedFrame-ladder" title="Ladder Simulator" data-src="/ladder" loading="lazy"></iframe>
+          <div class="embed-status" id="embedStatus-ladder" role="status">Loading Ladder Simulator…</div>
+        </div>
+      </section>
+    </div>
     <div class="main-panel" id="mainPanel-analytics" role="tabpanel" aria-labelledby="mainTab-analytics" hidden></div>
     <div class="main-panel" id="mainPanel-paper" role="tabpanel" aria-labelledby="mainTab-paper" hidden></div>
     <div class="main-panel" id="mainPanel-more" role="tabpanel" aria-labelledby="mainTab-more" hidden>
       <section class="board" aria-label="Specialist pages" style="padding:14px; margin-bottom:12px;">
-        <h2 style="margin:0 0 6px; font-size:15px;">Specialist pages (separate, optional)</h2>
-        <p class="muted" style="font-size:11.5px; margin:0 0 8px;">Everything else is on this one page. These two specialist tools stay separate because their dedicated editors are not duplicated here:</p>
+        <h2 style="margin:0 0 6px; font-size:15px;">Specialist tools — now tabs on this page</h2>
+        <p class="muted" style="font-size:11.5px; margin:0 0 8px;">The 1:4 Ratio builder and Ladder Simulator live in their own tabs above; no separate page needed.</p>
         <p style="margin:0; display:flex; gap:14px; flex-wrap:wrap;">
-          <a href="/ratio">1:4 Ratio Strategy Builder</a>
-          <a href="/ladder">Ladder Simulator</a>
+          <a href="#ratio" onclick="event.preventDefault(); setMainTab('ratio', { hash: true });">Open Ratio tab</a>
+          <a href="#ladder" onclick="event.preventDefault(); setMainTab('ladder', { hash: true });">Open Ladder tab</a>
         </p>
       </section>
     </div>
@@ -5094,7 +5132,7 @@
       ['details[aria-label="Trading system reference"]', 'more'],
       ['#section-scorecards', 'more'], ['#section-stratjson', 'more']
     ];
-    var TABS = ['trade', 'chain', 'portfolio', 'backtest', 'dashboard', 'scenario', 'optimizer', 'analytics', 'paper', 'more'];
+    var TABS = ['trade', 'chain', 'portfolio', 'backtest', 'dashboard', 'scenario', 'optimizer', 'ratio', 'ladder', 'analytics', 'paper', 'more'];
     function panel(tab) { return document.getElementById('mainPanel-' + tab); }
     MAP.forEach(function (pair) {
       var el = document.querySelector(pair[0]);
@@ -5117,13 +5155,57 @@
       if (host) return host.id.replace('mainPanel-', '');
       return 'trade';
     };
-    var HASH_TABS = { trade: 'trade', builder: 'trade', chain: 'chain', 'option-chain': 'chain', portfolio: 'portfolio', backtest: 'backtest', dashboard: 'dashboard', scenario: 'scenario', optimizer: 'optimizer', analytics: 'analytics', paper: 'paper', more: 'more' };
+    var HASH_TABS = { trade: 'trade', builder: 'trade', chain: 'chain', 'option-chain': 'chain', portfolio: 'portfolio', backtest: 'backtest', dashboard: 'dashboard', scenario: 'scenario', optimizer: 'optimizer', ratio: 'ratio', ladder: 'ladder', analytics: 'analytics', paper: 'paper', more: 'more' };
     function tabFromHash() {
       var h = String(window.location.hash || '').replace(/^#/, '').toLowerCase();
       return HASH_TABS[h] || null;
     }
+    // Ratio/Ladder embeds: lazy-load on first open (builder stays fast,
+    // hidden iframe never sizes at zero), stay mounted afterwards so
+    // edits survive tab switches. Failure is never a silent blank:
+    // loading note, then a message + direct link if it does not load.
+    window.loadEmbedTab = function (tab, force) {
+      var frame = document.getElementById('embedFrame-' + tab);
+      var status = document.getElementById('embedStatus-' + tab);
+      if (!frame) return;
+      if (frame.dataset.loaded === '1' && !force) return;
+      var src = frame.getAttribute('data-src');
+      frame.dataset.started = '1';
+      delete frame.dataset.loaded;
+      if (status) {
+        status.hidden = false;
+        status.textContent = 'Loading ' + (tab === 'ratio' ? '1:4 Ratio Strategy Builder' : 'Ladder Simulator') + '\u2026';
+      }
+      frame.onload = function () {
+        if (frame.dataset.started !== '1') return;
+        frame.dataset.loaded = '1';
+        if (status) status.hidden = true;
+      };
+      frame.onerror = function () { embedFailed(tab); };
+      frame.src = src + (force ? (src.indexOf('?') < 0 ? '?' : '&') + 'r=' + Date.now() : '');
+      clearTimeout(frame._embedTimer);
+      frame._embedTimer = setTimeout(function () {
+        if (frame.dataset.loaded !== '1') embedFailed(tab);
+      }, 15000);
+    };
+    function embedFailed(tab) {
+      var frame = document.getElementById('embedFrame-' + tab);
+      var status = document.getElementById('embedStatus-' + tab);
+      if (!status) return;
+      var src = frame ? frame.getAttribute('data-src') : '/' + tab;
+      status.hidden = false;
+      status.innerHTML = 'This tool did not load inside the page. ' +
+        '<a href="' + src + '" target="_blank" rel="noopener">Open it directly</a> ' +
+        'or use Reload above.';
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('[data-embed-reload]'), function (btn) {
+      btn.addEventListener('click', function () {
+        window.loadEmbedTab(btn.getAttribute('data-embed-reload'), true);
+      });
+    });
     window.setMainTab = function (tab, opts) {
       if (TABS.indexOf(tab) < 0) tab = 'trade';
+      if (tab === 'ratio' || tab === 'ladder') window.loadEmbedTab(tab);
       if (tab === 'chain') { var vc = document.getElementById('viewChain'); if (vc) vc.removeAttribute('hidden'); }
       if (tab === 'portfolio') {
         // Initial-hash activation runs before the Portfolio script defines

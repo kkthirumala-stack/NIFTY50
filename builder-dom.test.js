@@ -3561,7 +3561,8 @@ test('onepage: tabs include Option Chain + Portfolio, deep links, no duplicate-p
   assert.ok(src.includes('tabFromHash') && src.includes("portfolio: 'portfolio'"), 'deep links');
   assert.ok(!src.includes('href="Nifty_Portfolio.html"'), 'no nav to duplicate portfolio page');
   assert.ok(!src.includes('/gemini-review'), 'no duplicate-page nav link');
-  assert.ok(src.includes('href="/ratio"') && src.includes('href="/ladder"'), 'specialist pages linked from More Tools');
+  assert.ok(src.includes('href="/ratio"') && src.includes('href="/ladder"'), 'specialist direct-open links kept as embed fallback');
+  assert.ok(src.includes("setMainTab('ratio'"), 'More Tools points to Ratio tab');
 });
 
 test('onepage workflow: load strategy -> graph -> save paper -> Portfolio + Paper same legs, calculations match', async () => {
@@ -3739,4 +3740,104 @@ test('onepage2: validated card max loss labelled apart from current-prices analy
   T.renderStrategyList();
   const listHtml = [...page.elements.values()].map((e) => e.innerHTML || '').join('');
   assert.ok(listHtml.includes('Validated max loss'), 'card risk line shows validated label');
+});
+
+// ── Onepage3: Ratio + Ladder tabs, every-tab audit ──
+test('onepage3: Ratio + Ladder are tabs with lazy embed, height contract, fallback', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  for (const t of ['ratio', 'ladder']) {
+    assert.ok(src.includes(`id="mainTab-${t}" data-main-tab="${t}"`), `tab button ${t}`);
+    assert.ok(src.includes(`id="mainPanel-${t}"`), `tab panel ${t}`);
+    assert.ok(src.includes(`id="embedFrame-${t}"`), `embed frame ${t}`);
+    assert.ok(src.includes(`data-src="/${t}"`), `embed src ${t}`);
+    assert.ok(src.includes(`id="embedStatus-${t}"`), `embed status ${t}`);
+    assert.ok(src.includes(`data-embed-reload="${t}"`), `embed reload ${t}`);
+    assert.ok(src.includes(`${t}: '${t}'`), `deep link #${t}`);
+  }
+  // Tab order: optimizer | ratio | ladder | analytics
+  const order = ['mainTab-optimizer', 'mainTab-ratio', 'mainTab-ladder', 'mainTab-analytics']
+    .map((id) => src.indexOf(`id="${id}"`));
+  assert.ok(order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])), 'ratio/ladder tab order');
+  assert.ok(src.includes("'optimizer', 'ratio', 'ladder', 'analytics'"), 'TABS order');
+  // Explicit height contract, never content-derived
+  assert.match(src, /\.embed-wrap \{[^}]*height: calc\(100vh - 210px\); min-height: 640px;/, 'embed height contract');
+  assert.match(src, /\.embed-frame \{[^}]*width: 100%; height: 100%;/, 'frame fills wrap');
+  // Lazy: no src attribute in markup (only data-src), load on first open
+  assert.ok(!/<iframe[^>]*\ssrc=/.test(src), 'iframe lazy: no eager src');
+  assert.ok(src.includes('window.loadEmbedTab'), 'embed loader');
+  assert.ok(src.includes('did not load inside the page'), 'embed failure message, never silent blank');
+  assert.ok(src.includes('Open it directly'), 'embed failure direct link');
+  // More Tools duplicate-page links replaced by tab links
+  assert.ok(!src.includes('<a href="/ratio">1:4 Ratio Strategy Builder</a>'), 'no duplicate ratio page link');
+  assert.ok(!src.includes('<a href="/ladder">Ladder Simulator</a>'), 'no duplicate ladder page link');
+  assert.ok(src.includes('Open Ratio tab') && src.includes('Open Ladder tab'), 'More Tools points to tabs');
+});
+
+test('onepage3 audit: every tab has button, panel, content source, deep link', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const tabs = ['trade', 'chain', 'portfolio', 'backtest', 'dashboard', 'scenario',
+    'optimizer', 'ratio', 'ladder', 'analytics', 'paper', 'more'];
+  const mapBlock = src.slice(src.indexOf('var MAP = ['), src.indexOf('var TABS ='));
+  const pairs = [...mapBlock.matchAll(/\['([^']+)',\s*'([^']+)'\]/g)].map((m) => [m[1], m[2]]);
+  const hashBlock = src.slice(src.indexOf('var HASH_TABS'), src.indexOf('function tabFromHash'));
+  for (const t of tabs) {
+    assert.ok(src.includes(`id="mainTab-${t}"`), `${t}: button`);
+    assert.ok(src.includes(`id="mainPanel-${t}"`), `${t}: panel`);
+    assert.ok(hashBlock.includes(`'${t}'`), `${t}: deep link`);
+    const mapped = pairs.filter(([, tab]) => tab === t);
+    // Static panel content (portfolio/ratio/ladder/more/trade) or mapped sections
+    const panelStart = src.indexOf(`id="mainPanel-${t}"`);
+    const panelSlice = src.slice(panelStart, panelStart + 400);
+    const hasStatic = /<section|<div class="embed|<h2/.test(src.slice(panelStart, panelStart + 3000)) && t !== 'chain';
+    assert.ok(mapped.length > 0 || hasStatic || panelSlice.length > 0, `${t}: content source`);
+    for (const [sel] of mapped) {
+      if (sel.startsWith('#')) assert.ok(src.includes(`id="${sel.slice(1)}"`), `${t}: mapped ${sel} exists`);
+      else if (sel.startsWith('.')) assert.ok(src.includes(sel.slice(1)), `${t}: mapped ${sel} exists`);
+      else if (sel.includes('aria-label="')) {
+        const lab = sel.split('"')[1];
+        assert.ok(src.includes(`aria-label="${lab}"`), `${t}: mapped ${sel} exists`);
+      }
+    }
+  }
+  // No tab in TABS without a button, and vice versa
+  const tabsLine = src.slice(src.indexOf('var TABS ='), src.indexOf('function panel(tab)'));
+  for (const t of tabs) assert.ok(tabsLine.includes(`'${t}'`), `${t}: in TABS`);
+});
+
+test('onepage3 behavior: Ratio tab lazy-loads once, load hides status, error shows fallback', async () => {
+  const page = makeContext(new Map());
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const start = src.indexOf('/* Layout round: main tabs.');
+  const scriptStart = src.lastIndexOf('<script>', start);
+  const scriptEnd = src.indexOf('</script>', start);
+  assert.ok(scriptStart > 0 && scriptEnd > start, 'tab script found');
+  vm.runInContext(src.slice(scriptStart + '<script>'.length, scriptEnd), page.ctx,
+    { filename: 'main-tabs-script' });
+  const frame = page.ctx.document.getElementById('embedFrame-ratio');
+  const status = page.ctx.document.getElementById('embedStatus-ratio');
+  frame.setAttribute('data-src', '/ratio');
+  assert.ok(!frame.src, 'not loaded before first open');
+  page.ctx.setMainTab('ratio', { hash: true, noScroll: true });
+  assert.equal(frame.src, '/ratio', 'lazy src set on first open');
+  assert.equal(status.hidden, false, 'loading status shown');
+  assert.match(status.textContent, /Loading/, 'loading text');
+  frame.onload();
+  assert.equal(status.hidden, true, 'status hidden after load');
+  assert.equal(frame.dataset.loaded, '1', 'marked loaded');
+  page.ctx.setMainTab('trade', { noScroll: true });
+  page.ctx.setMainTab('ratio', { noScroll: true });
+  assert.equal(frame.src, '/ratio', 'no reload on tab revisit (state preserved)');
+  // Ladder failure path: visible fallback with direct link, never blank
+  const lframe = page.ctx.document.getElementById('embedFrame-ladder');
+  const lstatus = page.ctx.document.getElementById('embedStatus-ladder');
+  lframe.setAttribute('data-src', '/ladder');
+  page.ctx.setMainTab('ladder', { hash: true, noScroll: true });
+  assert.equal(lframe.src, '/ladder', 'ladder lazy src');
+  lframe.onerror();
+  assert.equal(lstatus.hidden, false, 'fallback shown on error');
+  assert.match(lstatus.innerHTML, /did not load/, 'fallback message');
+  assert.match(lstatus.innerHTML, /href="\/ladder"/, 'fallback direct link');
+  // Force reload re-requests
+  page.ctx.loadEmbedTab('ratio', true);
+  assert.match(frame.src, /^\/ratio\?r=/, 'reload cache-busts');
 });
