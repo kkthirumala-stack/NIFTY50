@@ -3433,3 +3433,40 @@ test('layout8: optimizer strategy selector loads via card path; unlimited max lo
   assert.match(html, />Unlimited</, 'unlimited tail shown as Unlimited');
   assert.match(html, /TAIL RISK \(unlimited\)/);
 });
+
+test('layout9: light classic default resets saved dark once; AK avatar gone; compact cards + analysis bottom CSS', async () => {
+  const storage = new Map([['nifty-theme', 'dark']]);
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  assert.equal(storage.get('nifty-theme'), 'light', 'old dark default reset to light');
+  assert.equal(storage.get('nifty-theme-light-default'), '1');
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.match(src, /<body class="light">/);
+  assert.doesNotMatch(src, /<div class="avatar">AK<\/div>/, 'dead AK avatar removed');
+  assert.match(src, /\.workspace \.strategy-list-items \{ gap: 8px; padding: 8px; \}/, 'compact cards');
+  assert.match(src, /#viewPayoff \.payoff-layout \{ grid-template-columns: minmax\(0, 1fr\);/, 'analysis below graph, full width');
+  assert.match(src, /\.analysis-card \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(150px, 1fr\)\); \}/);
+  assert.match(src, /<option value="1000">±1000 pts<\/option>/);
+  assert.match(src, /<option value="1500">±1500 pts<\/option>/);
+  // Expiry selector options carry DTE, values unchanged.
+  const expiryHtml = el(page, '#expirySelect').innerHTML;
+  assert.match(expiryHtml, /value="08-Dec-2026">08-Dec-2026 \(\d+ DTE\)</);
+});
+
+test('layout9: optimizer run shows credit verdict column + summary heuristic label', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  assert.equal(T.loadStrategyFromSelector('Long Range Wide Iron Condor ±1000/±1500'), true);
+  await flush();
+  el(page, '#optRange').value = '1000';
+  T.runStrikeOptimizer();
+  const html = el(page, '#optBody').innerHTML;
+  assert.match(html, /Credit verdict/, 'verdict column header');
+  assert.match(html, />Good<|>Fair<|>Poor</, 'verdict grade per candidate');
+  assert.match(html, /net credit verdict: <strong>(Good|Fair|Poor)<\/strong>/, 'best verdict in summary');
+  assert.match(html, /heuristic, model-based, not validated/);
+  assert.match(html, /per-strike-group ±1000 in 100-pt steps|shift-all ±1000/, '±1000 range applied');
+});

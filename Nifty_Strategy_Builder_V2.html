@@ -195,6 +195,9 @@
     }
     body.light {
       color-scheme: light;
+      --green: #15803d;
+      --red: #dc2626;
+      --amber: #b45309;
       --bg: #eef2f6;
       --panel: #ffffff;
       --panel-alt: #f8fafc;
@@ -419,7 +422,7 @@
     }
   </style>
 </head>
-<body>
+<body class="light">
   <header class="topbar">
     <div class="brand"><span class="brand-dot"></span>NIFTY Strategy Builder</div>
     <nav class="nav-tabs" role="tablist">
@@ -432,11 +435,11 @@
       <span>| Model IV: <strong id="topIV">—</strong></span>
       <span id="feedBadge" class="badge tail">Default — not live</span>
     </div>
+    <a href="/classic" class="theme-btn primary" style="text-decoration:none;">Classic UI</a>
     <select id="expirySelect" class="ctrl-select" title="Expiry"></select>
     <button class="theme-btn" id="refreshNseBtn">↻ Live NSE</button>
-    <button class="theme-btn primary" id="freeSuggestBtn">Rule-Based Suggest</button>
-    <button class="theme-btn" id="themeToggle">☀ / ☾</button>
-    <a href="/classic" class="theme-btn" style="text-decoration:none;">Classic UI</a>
+    <button class="theme-btn" id="freeSuggestBtn">Rule-Based Suggest</button>
+    <button class="theme-btn" id="themeToggle" title="Toggle dark mode (light is the default)">☀ / ☾</button>
     <a href="/backtest" class="theme-btn" style="text-decoration:none;">📈 Backtest Simulator</a>
   </header>
 
@@ -1442,7 +1445,17 @@ return trades;
     document.getElementById('lotSizeInput').addEventListener('input', () => { renderLegs(); updateAnalytics(); repriceRankedCandidates(); renderBasket(); });
     document.getElementById('spotInput').addEventListener('input', (e) => { SPOT = Number(e.target.value) || SPOT; marketSource = 'manual'; markPcrMaxPainStale(); syncMarketUI(true); updateAnalytics(); renderChain(); repriceRankedCandidates(); renderBasket(); });
     document.getElementById('vixInput').addEventListener('input', (e) => { BASE_IV = (Number(e.target.value) || 15) / 100; marketSource = 'manual'; markPcrMaxPainStale(); syncMarketUI(true); updateAnalytics(); renderChain(); repriceRankedCandidates(); renderBasket(); });
-    document.getElementById('themeToggle').addEventListener('click', () => document.body.classList.toggle('light'));
+    // Classic light default (user feedback 12-Dec: no black theme);
+    // one-time reset of the old dark default, then toggle persists.
+    if (!localStorage.getItem('nifty-theme-light-default')) {
+      localStorage.setItem('nifty-theme', 'light');
+      localStorage.setItem('nifty-theme-light-default', '1');
+    }
+    document.body.classList.toggle('light', localStorage.getItem('nifty-theme') !== 'dark');
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const light = document.body.classList.toggle('light');
+      localStorage.setItem('nifty-theme', light ? 'light' : 'dark');
+    });
 
     document.getElementById('freeSuggestBtn').addEventListener('click', () => document.getElementById('freeSuggestPanel').classList.toggle('hidden'));
     document.getElementById('runAiSuggestBtn').addEventListener('click', async () => {

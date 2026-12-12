@@ -55,11 +55,11 @@
       --teal: #2563eb;
       --teal-dark: #1d4ed8;
       --teal-soft: #e6eeff;
-      --green: #22c55e;
+      --green: #15803d;
       --green-soft: #e4f5ec;
-      --red: #ef4444;
+      --red: #dc2626;
       --red-soft: #fdeaec;
-      --amber: #f59e0b;
+      --amber: #b45309;
       --amber-soft: #fdf3e0;
       --violet: #6b4fbb;
       --violet-soft: #efeafa;
@@ -1864,6 +1864,26 @@
     }
     .analysis-card .metric .k { overflow-wrap: break-word; }
     .analysis-card .metric .v { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  
+    /* ── Layout9 (user feedback 12-Dec): compact strategy cards;
+       Strategy Analysis BELOW the payoff graph, full width (was a
+       240px card right of the chart). Graph sticks; analysis scrolls
+       under it. Light classic theme is the default (initTheme). */
+    .workspace .strategy-list-items { gap: 8px; padding: 8px; }
+    .strategy-list-row { padding: 9px 11px 8px; border-radius: 10px; }
+    .strategy-list-row .sl-name-text { font-size: 13px; line-height: 1.3; }
+    .strategy-list-row .sl-stats { margin-top: 7px; }
+    .strategy-list-row .sl-stat .v { font-size: 14px; }
+    .strategy-list-row .sl-stat.hero .v { font-size: 15px; }
+    .strategy-list-row .sl-risk { margin-top: 5px; font-size: 10px; }
+    .strategy-list-row .sl-note { margin-top: 6px; padding: 5px 8px; font-size: 10px; line-height: 1.35; }
+    #viewPayoff .payoff-layout { grid-template-columns: minmax(0, 1fr); position: static; box-shadow: none; padding: 0; }
+    #viewPayoff .payoff-main { position: sticky; top: 0; z-index: 6; background: var(--panel); padding: 6px 8px 2px; box-shadow: 0 6px 12px rgb(15 42 61 / .10); }
+    @media (max-width: 900px) { #viewPayoff .payoff-main { top: 52px; } }
+    body[data-layout="focus"] #viewPayoff .payoff-main { top: 52px; }
+    .analysis-card { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+    .analysis-card .ac-head { grid-column: 1 / -1; padding: 7px 12px; }
+    .analysis-card .metric { padding: 6px 12px; border-right: 1px solid var(--border); }
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>
@@ -1880,7 +1900,7 @@
     });
   </script>
 </head>
-<body>
+<body class="light">
   <header class="topnav">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">N</div>
@@ -1907,7 +1927,6 @@
     </div>
     <div class="nav-actions">
       <div class="spot-pill"><span class="k">NIFTY</span> <span id="navSpot">--</span> <span id="navChg">--</span></div>
-      <div class="avatar">AK</div>
       <button class="theme-toggle" id="themeToggle" type="button" title="Toggle dark mode">Theme</button>
       <button class="nav-btn solid" id="createStrategyBtn" type="button" title="Start a fresh strategy — clears the current legs">＋ Create</button>
       <button class="nav-btn" id="refreshBtn" type="button">Refresh NSE data</button>
@@ -2429,6 +2448,8 @@
                   <select id="optRange" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
                     <option value="250">±250 pts</option>
                     <option value="500" selected>±500 pts</option>
+                    <option value="1000">±1000 pts</option>
+                    <option value="1500">±1500 pts</option>
                   </select></label>
                 <span class="muted" style="font-size:11px;">Balanced weights:</span>
                 <label class="field tight"><span>POP</span><input id="optWPpop" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
@@ -2438,7 +2459,7 @@
                 <label class="field tight"><span>BE σ</span><input id="optWBe" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
                 <button class="btn primary" id="optRunBtn" type="button">Run optimizer</button>
               </div>
-              <div id="optBody" style="font-size:12px;">Load a strategy, then run the optimizer. Grid: ≤3 distinct strike groups shift independently (±range, 50-pt steps, max 9,261 sets); larger structures use shift-all (100-pt steps) × widen/narrow (50-pt steps, max 231 sets).</div>
+              <div id="optBody" style="font-size:12px;">Load a strategy, then run the optimizer. Grid: ≤3 distinct strike groups shift independently (±range; step scales 50/100/150 pts at ±500/±1000/±1500 so sets stay ≤9,261); larger structures use shift-all (100-pt steps) × widen/narrow (50-pt steps).</div>
             </details>
 
             <details id="rollComparatorPanel" style="margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
@@ -7066,7 +7087,7 @@
         const el = $('#expirySelect');
         const prev = state.expiry;
         state.expiries = Array.isArray(expiries) ? [...expiries] : [];
-        el.innerHTML = expiries.map((d) => `<option value="${d}">${d}</option>`).join('');
+        el.innerHTML = expiries.map((d) => { const dd = expiryDte(d); return `<option value="${d}">${d}${dd === null || dd === undefined || !Number.isFinite(dd) ? '' : ` (${Math.round(dd)} DTE)`}</option>`; }).join('');
         if (expiries.includes(prev)) {
           el.value = prev;
         } else {
@@ -8779,6 +8800,7 @@
             + `<td class="num">${escOptRoll(expirySummaryText(s.legs))}</td>`
             + `<td class="num">${s.pop === null ? '--' : s.pop.toFixed(1) + '%'}</td>`
             + `<td class="num">${signedMoney(s.netPremium)}</td>`
+            + (() => { const v = PayoffMath.creditVerdict(s, { lotSize: lot, sigma }); const col = v.grade === 'Good' ? 'var(--green)' : v.grade === 'Fair' ? 'var(--amber)' : 'var(--red)'; return `<td title="${escOptRoll(v.reason)} — heuristic, model-based, not validated"><strong style="color:${col}">${v.grade}</strong><br><span class="muted" style="font-size:10px;">${escOptRoll(v.reason)}</span></td>`; })()
             + `<td class="num">${maxTxt(s.maxProfit)}</td>`
             + `<td class="num">${maxTxt(s.maxLoss)}</td>`
             + `<td class="num">${s.rewardRisk === null ? '--' : s.rewardRisk.toFixed(2) + 'x'}</td>`
@@ -8788,11 +8810,12 @@
             + `<td><button class="btn small" type="button" data-opt-load="${i}">Load legs</button></td></tr>`;
         }).join('');
         const bestCand = shown.find((x) => x.rank === 1) || shown[0];
+        const bestVerdict = bestCand ? PayoffMath.creditVerdict(bestCand, { lotSize: lot, sigma }) : null;
         const sumEl = document.getElementById('optSummaryLine');
         if (sumEl) sumEl.textContent = optimizerSummaryText(bestCand ? `best candidate ${pricingTxt(bestCand.liveCount, bestCand.modeledCount)} (per-row Pricing column)` : '');
         body.innerHTML = `<div id="optStatus" class="muted" style="font-size:11px; margin-bottom:6px;"></div>`
-          + `<div style="margin-bottom:6px;">Strategy <strong>${escOptRoll(state.activeTemplateName || 'custom legs')}</strong> · for expiry <strong>${escOptRoll(expirySummaryText(baseLegs))}</strong> · spot ${format(spot, 0)}. Searched <strong>${gen.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(gen.grid)}); ${gen.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} (★ = best by that criterion), ${escOptRoll(volTxt)}, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}. Max Profit / Max Loss (Min Profit) are expiry payoff extremes; Unlimited is never a window number.</div>`
-          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th>#</th><th>Strikes</th><th class="num">Expiry</th><th class="num">POP ~model</th><th class="num">Net credit</th><th class="num">Max Profit</th><th class="num">Max Loss (Min Profit)</th><th class="num">Reward/risk</th><th class="num">Breakeven(s)</th><th class="num">Margin</th><th class="num">Pricing</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+          + `<div style="margin-bottom:6px;">Strategy <strong>${escOptRoll(state.activeTemplateName || 'custom legs')}</strong> · for expiry <strong>${escOptRoll(expirySummaryText(baseLegs))}</strong> · spot ${format(spot, 0)}. Searched <strong>${gen.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(gen.grid)}); ${gen.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} (★ = best by that criterion)${bestVerdict ? `; ★ net credit verdict: <strong>${bestVerdict.grade}</strong> (${escOptRoll(bestVerdict.reason)}) — heuristic, model-based, not validated` : ''}, ${escOptRoll(volTxt)}, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}. Max Profit / Max Loss (Min Profit) are expiry payoff extremes; Unlimited is never a window number.</div>`
+          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th>#</th><th>Strikes</th><th class="num">Expiry</th><th class="num">POP ~model</th><th class="num">Net credit</th><th title="Heuristic grade of the credit vs risk (credit/max-loss, credit vs 1σ expected move, POP, breakeven σ) — model-based, not validated">Credit verdict</th><th class="num">Max Profit</th><th class="num">Max Loss (Min Profit)</th><th class="num">Reward/risk</th><th class="num">Breakeven(s)</th><th class="num">Margin</th><th class="num">Pricing</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
           + `<div class="muted" style="font-size:11px; margin-top:6px;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. POP is a lognormal ~model estimate, not a validated win rate. Loading strikes re-quotes entry prices live where available (~model otherwise) and loads as custom legs — no card management (PT/stop/conditional legs) is armed.</div>`;
       }
       function renderOptimizerStale() {
@@ -19203,15 +19226,19 @@ function finishBacktest() {
          UI REVAMP — Theme toggle, market status chips, quick-launch tab switcher
          ═══════════════════════════════════════════════════════════════════ */
 
-      // Theme toggle (dark is default via :root + body.dark; .light is opt-in)
+      // Theme: classic LIGHT is the default everywhere (user feedback
+      // 12-Dec: no black theme). One-time reset clears a dark choice
+      // saved under the old dark default; after that the toggle choice
+      // persists. Never auto-dark from the OS.
       (function initTheme() {
         const toggle = $('#themeToggle');
-        const saved = localStorage.getItem('nifty-theme');
-        if (saved === 'light') {
-          document.body.classList.add('light');
-        } else {
-          document.body.classList.add('dark');
+        if (!localStorage.getItem('nifty-theme-light-default')) {
+          localStorage.setItem('nifty-theme', 'light');
+          localStorage.setItem('nifty-theme-light-default', '1');
         }
+        const saved = localStorage.getItem('nifty-theme');
+        document.body.classList.toggle('light', saved !== 'dark');
+        document.body.classList.toggle('dark', saved === 'dark');
         toggle?.addEventListener('click', () => {
           const toLight = document.body.classList.contains('dark');
           document.body.classList.toggle('dark', !toLight);

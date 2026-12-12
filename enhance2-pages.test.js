@@ -132,3 +132,27 @@ test('enhance3: classic EM one path (expectedMoveSigma) in source', () => {
   assert.match(s, /sizing\.capitalForOneSet/);
   assert.match(s, /Capital needed for 1 set/);
 });
+
+test('layout9: light classic theme on every page; Classic link prominent', () => {
+  const v2 = read('Nifty_Strategy_Builder_V2.html');
+  assert.match(v2, /<body class="light">/, 'V2 defaults light');
+  assert.match(v2, /nifty-theme-light-default/, 'V2 one-time dark reset');
+  assert.ok(v2.indexOf('href="/classic"') < v2.indexOf('id="refreshNseBtn"'), 'Classic UI first in V2 header');
+  assert.match(v2, /href="\/classic" class="theme-btn primary"/);
+  const pf = read('Nifty_Portfolio.html');
+  assert.match(pf, /color-scheme: light;/);
+  assert.match(pf, /--bg: #eef2f6;/);
+  assert.match(pf, /--panel-alt: #f8fafc;/, 'previously undefined var defined');
+  assert.match(pf, /--amber-soft: #fdf3e0;/);
+  assert.doesNotMatch(pf, /--bg: #0a0e14/);
+  assert.ok(pf.indexOf('href="/classic"') < pf.indexOf('href="/"'), 'Classic first in portfolio nav');
+  const ratio = read('Nifty_50_1-4_Ratio_Strategy_Builder.html');
+  assert.match(ratio, /body \{ background-color: #eef2f6; color: #1e293b; \}/);
+  assert.match(ratio, /\[class\*="bg-gray-9"\]/, 'dark utility overrides present');
+  assert.match(ratio, /href="\/classic"/);
+  const ladder = read('Nifty_Ladder_Simulator.html');
+  assert.match(ladder, /--bg: #f8fafc;/, 'ladder already light');
+  assert.match(ladder, /href="\/classic"/);
+  const classic = read('Nifty_Strategy_Builder.html');
+  assert.match(classic, /<body class="light">/);
+});

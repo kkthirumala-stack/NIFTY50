@@ -967,7 +967,7 @@
   // shift) is always present and flagged isOriginal.
   function optimizerCandidates(legs, options) {
     const opts = options || {};
-    const range = Math.min(1000, Math.max(50, Math.round((Number(opts.range) || 500) / 50) * 50));
+    const range = Math.min(1500, Math.max(50, Math.round((Number(opts.range) || 500) / 50) * 50));
     const maxCandidates = Math.max(1, Math.floor(Number(opts.maxCandidates) || 10000));
     const src = (Array.isArray(legs) ? legs : []).filter((l) => l && l.type);
     if (!src.length) return { candidates: [], grid: 'none', considered: 0, rejected: 0 };
@@ -1012,9 +1012,12 @@
     };
     let grid;
     if (groups.length <= 3) {
-      grid = `per-strike-group ±${range} in 50-pt steps (${groups.length} group${groups.length === 1 ? '' : 's'})`;
+      // Step scales with range so the grid stays <=21 values/axis
+      // (<=9,261 sets for 3 groups) even at ±1500.
+      const step = range > 1000 ? 150 : range > 500 ? 100 : 50;
+      grid = `per-strike-group ±${range} in ${step}-pt steps (${groups.length} group${groups.length === 1 ? '' : 's'})`;
       const shifts = [];
-      for (let s = -range; s <= range; s += 50) shifts.push(s);
+      for (let s = -range; s <= range; s += step) shifts.push(s);
       const walk = (gi, chosen) => {
         if (gi === groups.length) {
           accept((leg) => chosen[groupOf.get(leg.type + '|' + Number(leg.strike))],
@@ -1034,6 +1037,56 @@
       }
     }
     return { candidates, grid, considered, rejected };
+  }
+
+
+  // Net-credit verdict heuristic (model-based, NOT validated): grades a
+  // candidate's credit against its risk. Inputs are evaluateCandidate
+  // fields; sigma = 1-sigma expected move in points. Returns
+  // { grade: 'Good'|'Fair'|'Poor', reason } with the numbers behind it.
+  function creditVerdict(cand, ctx) {
+    const c = cand || {};
+    const lotSize = Number(ctx && ctx.lotSize) || CONFIG.LOT_SIZE;
+    const sigma = Number(ctx && ctx.sigma) > 0 ? Number(ctx.sigma) : null;
+    const credit = Number(c.netPremium);
+    if (!Number.isFinite(credit)) return { grade: 'Poor', reason: 'no priced net premium' };
+    const creditPts = credit / lotSize;
+    const maxLoss = (c.maxLoss === null || c.maxLoss === undefined) ? null : Number(c.maxLoss);
+    const maxProfit = (c.maxProfit === null || c.maxProfit === undefined) ? null : Number(c.maxProfit);
+    const pop = Number.isFinite(Number(c.pop)) ? Number(c.pop) : null;
+    const beSigma = Number.isFinite(Number(c.beSigma)) ? Number(c.beSigma) : null;
+    let score = 0;
+    const bits = [];
+    if (credit > 0) {
+      bits.push('credit ' + creditPts.toFixed(0) + ' pts');
+      if (maxLoss !== null && maxLoss < 0) {
+        const r = credit / Math.abs(maxLoss);
+        bits.push('credit/max-loss ' + r.toFixed(2));
+        score += r >= 0.33 ? 2 : r >= 0.2 ? 1 : r < 0.1 ? -1 : 0;
+      } else {
+        bits.push('unlimited max loss (tail risk)');
+        score -= 1;
+      }
+      if (sigma) {
+        const rs = creditPts / sigma;
+        bits.push('credit ' + rs.toFixed(2) + 'x 1σ move (' + Math.round(sigma) + ' pts)');
+        score += rs >= 0.25 ? 1 : rs < 0.08 ? -1 : 0;
+      }
+    } else {
+      bits.push('net debit ' + Math.abs(creditPts).toFixed(0) + ' pts (no credit to grade)');
+      if (maxProfit !== null && maxLoss !== null && maxLoss < 0) {
+        const rr = maxProfit / Math.abs(maxLoss);
+        bits.push('max-profit/max-loss ' + rr.toFixed(2));
+        score += rr >= 2 ? 1 : rr < 0.5 ? -1 : 0;
+      } else if (maxProfit === null) {
+        bits.push('unlimited max profit');
+        score += 1;
+      }
+    }
+    if (pop !== null) { bits.push('POP ~' + pop.toFixed(0) + '%'); score += pop >= 75 ? 1 : pop < 60 ? -1 : 0; }
+    if (beSigma !== null) { bits.push('nearest BE ' + beSigma.toFixed(2) + 'σ'); score += beSigma >= 1 ? 1 : beSigma < 0.5 ? -1 : 0; }
+    const grade = score >= 3 ? 'Good' : score >= 1 ? 'Fair' : 'Poor';
+    return { grade, reason: bits.join(' · ') };
   }
 
   // Score one priced candidate. priceFor(leg) -> { price, modeled } | null
@@ -1535,6 +1588,7 @@
     simulatePaths,
     tailRisk,
     optimizerCandidates,
+    creditVerdict,
     evaluateCandidate,
     rankCandidates,
     buildRollCandidates,

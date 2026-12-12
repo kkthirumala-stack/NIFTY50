@@ -739,3 +739,50 @@ test('enhance4 roll evaluation: banked + standalone = combined, costs separate',
   assert.ok(best.combinedMaxLoss !== null);
   assert.equal(PM.evaluateRollCandidate(rolls[1], { ...ctx, priceFor: () => null }), null);
 });
+
+test('layout9 optimizer: ±1000/±1500 ranges scale step, grid bounded', () => {
+  const ratio = [
+    { action: 'BUY', type: 'CE', strike: 25900, qty: 1 },
+    { action: 'SELL', type: 'CE', strike: 26400, qty: 4 }
+  ];
+  const g1000 = PM.optimizerCandidates(ratio, { range: 1000 });
+  assert.match(g1000.grid, /per-strike-group ±1000 in 100-pt steps/);
+  assert.equal(g1000.considered, 441); // 21 x 21, same bound as ±500/50
+  assert.ok(g1000.candidates.some((c) => c.legs[1].strike === 26400 + 1000), 'reaches +1000 shift');
+  const g1500 = PM.optimizerCandidates(ratio, { range: 1500 });
+  assert.match(g1500.grid, /per-strike-group ±1500 in 150-pt steps/);
+  assert.equal(g1500.considered, 441);
+  assert.ok(g1500.candidates.some((c) => c.legs[0].strike === 25900 - 1500), 'reaches -1500 shift');
+  assert.ok(g1500.candidates.every((c) => c.legs[0].strike < c.legs[1].strike), 'order preserved');
+  const condor = [
+    { action: 'SELL', type: 'PE', strike: 24700, qty: 1 },
+    { action: 'BUY', type: 'PE', strike: 24200, qty: 1 },
+    { action: 'SELL', type: 'CE', strike: 26700, qty: 1 },
+    { action: 'BUY', type: 'CE', strike: 27200, qty: 1 }
+  ];
+  const g3 = PM.optimizerCandidates(condor, { range: 1500 });
+  assert.ok(g3.candidates.length > 0 && g3.candidates.every((c) => PM.tailRisk(c.legs).defined));
+});
+
+test('layout9 creditVerdict: Good/Fair/Poor with reasons, debit + tail handled', () => {
+  const good = PM.creditVerdict(
+    { netPremium: 200 * 65, maxLoss: -400 * 65, maxProfit: 200 * 65, pop: 82, beSigma: 1.2 },
+    { lotSize: 65, sigma: 700 });
+  assert.equal(good.grade, 'Good');
+  assert.match(good.reason, /credit 200 pts/);
+  assert.match(good.reason, /credit\/max-loss 0\.50/);
+  const poor = PM.creditVerdict(
+    { netPremium: 20 * 65, maxLoss: -900 * 65, maxProfit: 20 * 65, pop: 55, beSigma: 0.3 },
+    { lotSize: 65, sigma: 700 });
+  assert.equal(poor.grade, 'Poor');
+  const tail = PM.creditVerdict(
+    { netPremium: 150 * 65, maxLoss: null, maxProfit: 150 * 65, pop: 85, beSigma: 1.1 },
+    { lotSize: 65, sigma: 700 });
+  assert.match(tail.reason, /unlimited max loss/);
+  assert.notEqual(tail.grade, 'Good', 'unlimited tail cannot grade Good on credit alone');
+  const debit = PM.creditVerdict(
+    { netPremium: -100 * 65, maxLoss: -100 * 65, maxProfit: 400 * 65, pop: 40, beSigma: 0.8 },
+    { lotSize: 65, sigma: 700 });
+  assert.match(debit.reason, /net debit 100 pts/);
+  assert.equal(PM.creditVerdict({}, {}).grade, 'Poor');
+});
