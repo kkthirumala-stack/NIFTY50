@@ -20,7 +20,8 @@ vm.runInContext(html.slice(start, end) + `
 ;globalThis.__h = { clampDaysPassed, priceMark, anyModelPrice, formatRupee,
   formatPopPercent, nakedTailInfo, evaluateLegsCore, displayMargin,
   suggestionMatchesView, formatPrice, markedPrice, decideQuoteSource,
-  modelPriceLegs, downgradeLiveToStale, indexLiveChainRows, playbookPriceNote, inputPriceValue };`, ctx);
+  modelPriceLegs, downgradeLiveToStale, indexLiveChainRows, playbookPriceNote, inputPriceValue,
+  parsePremiumInput, legPremiumCellHtml };`, ctx);
 const H = ctx.__h;
 
 const SPOT = 25698.9, IV = 0.151, DTE = 10, LOT = 65, ATM = 25700;
@@ -279,7 +280,7 @@ test('i: per-unit prices render at 2dp everywhere (chain was 1dp)', () => {
   assert.doesNotMatch(html, /price\.toFixed\(1\)/);
   assert.doesNotMatch(html, /₹\$\{[^}]*toFixed\(1\)/);
   // Legs input, rule panel, playbook, paper and chain share markedPrice/2dp.
-  assert.match(html, /value="\$\{inputPriceValue\(l\.price\)\}"/);
+  assert.match(html, /legPremiumCellHtml\(l, i\)/); // premium input via cell helper (fix5)
   assert.match(html, /@ \$\{markedPrice\(l\.price, l\.priceSource\)\}/);
   assert.match(html, /markedPrice\(l\.entryPrice, l\.priceSource\)/);
   const marked = html.match(/markedPrice\(/g) || [];
@@ -325,7 +326,7 @@ test('final defects: off-chain strike edit model-marked; playbook wording condit
   assert.match(html, /playbookNote\.textContent = playbookPriceNote\(/);
 });
 
-test('fix4: >=1000 model premium renders in number input; playbook 2dp first render', () => {
+test('fix4: >=1000 model premium renders in premium input; playbook 2dp first render', () => {
   // Display text keeps grouping + provenance mark...
   assert.equal(H.markedPrice(1051.5, 'model'), '~₹1,051.50');
   // ...but the number-input value is raw and parseable (a comma value
@@ -338,7 +339,7 @@ test('fix4: >=1000 model premium renders in number input; playbook 2dp first ren
   assert.equal(H.inputPriceValue('x'), '');
   // Wiring: leg premium input + CSV export use the raw helper; no
   // formatted price is written into any number input.
-  assert.match(html, /type="number" step="0\.05" value="\$\{inputPriceValue\(l\.price\)\}"/);
+  assert.match(html, /legPremiumCellHtml\(l, i\)/);
   assert.match(html, /\$\{inputPriceValue\(l\.price\)\},\$\{l\.priceSource/);
   assert.doesNotMatch(html, /value="\$\{formatPrice\(/);
   assert.doesNotMatch(html, /value="\$\{markedPrice\(/);
@@ -348,4 +349,51 @@ test('fix4: >=1000 model premium renders in number input; playbook 2dp first ren
   assert.match(html, /desc: `Buy \$\{nakedQty\}x \$\{wingStrike\} CE \(@ \$\{markedPrice\(wingLeg\.price, wingLeg\.priceSource\)\}\)/);
   assert.match(html, /overlayLegs\.map\(l => `\$\{l\.side\} \$\{l\.strike\}\$\{l\.type\} @ \$\{markedPrice\(l\.price, l\.priceSource\)\}`\)/);
   assert.doesNotMatch(html, /₹\$\{[^}]*\.price\}/);
+});
+
+test('fix5: off-chain edit shows ~ mark and 2dp premium; live/manual unmarked', () => {
+  // Strike edit off-chain (27000PE): getQuoteInfo decides model, the
+  // premium cell must render the "~" mark beside a 2dp text input —
+  // live defect was "1051.5" with no mark (type=number drops the
+  // trailing zero; inline mark could clip beside a wide input).
+  const offChain = H.legPremiumCellHtml(
+    { side: 'BUY', strike: 27000, type: 'PE', qty: 1, price: 1051.5, priceSource: 'model' }, 0);
+  assert.match(offChain, /class="prem-cell"/, 'flex premium cell');
+  assert.match(offChain, /<span class="model-mark" title="Model\/stale price — not a live quote">~<\/span>/,
+    'model mark present after off-chain edit');
+  assert.match(offChain, /type="text" inputmode="decimal"/, 'text input preserves 2dp');
+  assert.match(offChain, /value="1051\.50"/, '2dp display value, no grouping comma');
+  assert.doesNotMatch(offChain, /1,051/, 'no grouped value in input');
+  assert.match(offChain, /onchange="updateLegPrice\(0,this\.value\)"/);
+  // Stale/intrinsic/unknown also marked; back on-chain live (or typed
+  // manual) the mark disappears.
+  for (const src of ['stale', 'intrinsic', undefined]) {
+    assert.match(H.legPremiumCellHtml({ price: 20.3, priceSource: src }, 1),
+      /model-mark/, `${src} marked`);
+    assert.match(H.legPremiumCellHtml({ price: 20.3, priceSource: src }, 1),
+      /value="20\.30"/, `${src} 2dp`);
+  }
+  for (const src of ['live', 'manual']) {
+    const cell = H.legPremiumCellHtml({ price: 1051.5, priceSource: src }, 2);
+    assert.doesNotMatch(cell, /model-mark/, `${src} unmarked`);
+    assert.match(cell, /value="1051\.50"/, `${src} still 2dp`);
+  }
+  // Commit validation: plain non-negative decimal only.
+  assert.equal(H.parsePremiumInput('1051.50'), 1051.5);
+  assert.equal(H.parsePremiumInput('1051.5'), 1051.5);
+  assert.equal(H.parsePremiumInput(' 20.30 '), 20.3);
+  assert.equal(H.parsePremiumInput('0'), 0);
+  assert.equal(H.parsePremiumInput('1,051.50'), null, 'grouping comma rejected');
+  assert.equal(H.parsePremiumInput(''), null);
+  assert.equal(H.parsePremiumInput('-5'), null);
+  assert.equal(H.parsePremiumInput('1e3'), null);
+  assert.equal(H.parsePremiumInput('abc'), null);
+  assert.equal(H.parsePremiumInput('10.505'), null, 'sub-paise rejected');
+  // Wiring: strike/type edits reprice + update provenance, renderLegs
+  // uses the cell helper, invalid premium commit reverts (no manual).
+  assert.match(html, /activeLegs\[i\]\.price = q\.price; activeLegs\[i\]\.priceSource = q\.source;/);
+  assert.match(html, /<td>\$\{legPremiumCellHtml\(l, i\)\}<\/td>/);
+  assert.match(html, /window\.updateLegPrice = \(i, v\) => \{ const p = parsePremiumInput\(v\); if \(p === null\) \{ renderLegs\(\); return; \}/);
+  assert.match(html, /\.prem-cell \{ display: flex;/);
+  assert.match(html, /\.model-mark \{[^}]*flex: 0 0 9px;/);
 });

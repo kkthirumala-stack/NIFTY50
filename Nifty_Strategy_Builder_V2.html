@@ -140,7 +140,12 @@
       background: var(--panel-alt); border: 1px solid var(--border); color: var(--text);
       border-radius: 5px; padding: 3px 6px; width: 66px; font-size: 12px;
     }
-    .model-mark { display: inline-block; min-width: 9px; font-weight: 800; color: var(--amber, #f59e0b); }
+    /* Premium cell: flex so the "~" mark can never wrap/clip away when
+       the premium is wide (>=1000) — it sits inline before a fixed-width
+       number input in an auto-layout table otherwise. */
+    .prem-cell { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
+    .model-mark { display: inline-block; flex: 0 0 9px; min-width: 9px; font-weight: 800; color: var(--amber, #f59e0b); }
+    .prem-input { flex: 1 1 auto; min-width: 0; width: 72px; }
     .playbook-grid > div { min-width: 0; }
     .playbook-grid p { overflow-wrap: anywhere; }
     .btn-primary {
@@ -790,12 +795,33 @@ return trades;
         : Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
     function markedPrice(price, source) { return priceMark(source) + '₹' + formatPrice(price); }
-    // Raw numeric string for <input type="number"> values and CSV cells:
-    // grouping commas ("1,051.50") are rejected by number inputs (the
-    // cell renders blank) and split CSV columns. Display formatting
+    // Raw numeric string for premium-input values and CSV cells: grouping
+    // commas ("1,051.50") split CSV columns (and were rejected by the old
+    // type="number" input, rendering blank). Display formatting
     // (formatPrice/markedPrice) is for text cells only.
     function inputPriceValue(v) {
       return (v == null || !Number.isFinite(Number(v))) ? '' : Number(v).toFixed(2);
+    }
+    // Premium inputs are type="text" (inputmode=decimal): type="number"
+    // drops the trailing zero, showing "1051.5" for a 2dp premium.
+    // Commit-time validation: plain non-negative decimal only — no
+    // grouping commas, no exponent, no sign. Invalid -> null (revert).
+    function parsePremiumInput(v) {
+      const s = String(v == null ? '' : v).trim();
+      if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+      const n = Number(s);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    }
+    // Leg premium cell: "~" mark (model/stale/intrinsic/unknown) in a
+    // flex row so it always renders beside the input, including after a
+    // strike edit moves the leg off-chain; live/manual show no mark.
+    // Value is raw 2dp ("1051.50"), never grouped.
+    function legPremiumCellHtml(leg, i) {
+      const mark = priceMark(leg && leg.priceSource)
+        ? '<span class="model-mark" title="Model/stale price — not a live quote">~</span>' : '';
+      return '<span class="prem-cell">' + mark
+        + '<input class="cell-input prem-input" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" value="'
+        + inputPriceValue(leg && leg.price) + '" onchange="updateLegPrice(' + i + ',this.value)"></span>';
     }
     // A quote is live ONLY if a live chain for the SELECTED expiry supplied
     // a positive LTP and we are not in custom-expiry model-only mode.
@@ -1333,7 +1359,7 @@ if (el) el.addEventListener('change', () => findBestStrategies());
           <td><span class="text-sm" style="color:var(--muted);">${document.getElementById('expirySelect').value}</span></td>
           <td><input class="cell-input" type="number" step="50" value="${l.strike}" onchange="updateLeg(${i},'strike',+this.value)"></td>
           <td><select class="cell-input" onchange="updateLeg(${i},'type',this.value)"><option ${l.type==='CE'?'selected':''}>CE</option><option ${l.type==='PE'?'selected':''}>PE</option></select></td>
-          <td>${priceMark(l.priceSource) ? '<span class="model-mark" title="Model/stale price — not a live quote">~</span>' : ''}<input class="cell-input" type="number" step="0.05" value="${inputPriceValue(l.price)}" onchange="updateLegPrice(${i},+this.value)"></td>
+          <td>${legPremiumCellHtml(l, i)}</td>
           <td>${((l.side === 'BUY' ? 1 : -1) * PayoffMath.optionGreeks(l.type, SPOT, l.strike, Math.max(1, BASE_DTE) / 365, BASE_IV).delta).toFixed(2)}</td>
           <td><button class="pill" onclick="removeLeg(${i})">✕</button></td>
         </tr>
@@ -1344,7 +1370,7 @@ if (el) el.addEventListener('change', () => findBestStrategies());
 
     window.toggleSide = (i) => { activeLegs[i].side = activeLegs[i].side === 'BUY' ? 'SELL' : 'BUY'; renderLegs(); updateAnalytics(); };
     window.updateLeg = (i, k, v) => { activeLegs[i][k] = (k === 'strike' || k === 'qty') ? Number(v) : v; if (k !== 'qty') { const q = getQuoteInfo(activeLegs[i].type, activeLegs[i].strike); activeLegs[i].price = q.price; activeLegs[i].priceSource = q.source; } renderLegs(); updateAnalytics(); };
-    window.updateLegPrice = (i, v) => { activeLegs[i].price = v; activeLegs[i].priceSource = 'manual'; renderLegs(); updateAnalytics(); };
+    window.updateLegPrice = (i, v) => { const p = parsePremiumInput(v); if (p === null) { renderLegs(); return; } activeLegs[i].price = p; activeLegs[i].priceSource = 'manual'; renderLegs(); updateAnalytics(); };
     window.removeLeg = (i) => { activeLegs.splice(i, 1); renderLegs(); updateAnalytics(); };
     window.addChainLeg = (side, strike, type) => { const q = getQuoteInfo(type, strike); activeLegs.push({ side, strike, type, qty: 1, price: q.price, priceSource: q.source }); renderLegs(); updateAnalytics(); };
     document.getElementById('addLegBtn').addEventListener('click', () => window.addChainLeg('BUY', getAtm(), 'CE'));

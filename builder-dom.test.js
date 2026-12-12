@@ -2837,8 +2837,11 @@ test('fix4: wide Pro rail sticks flush; collapsed Pro keeps Single pill contract
     'collapsed Pro rail static');
   assert.ok(/@media \(max-width: 1270px\) \{[\s\S]*?body\[data-layout="pro"\] \.strat-pill-row \{\s*position: sticky;\s*top: 0;\s*flex-wrap: wrap;/.test(src),
     'collapsed Pro pills sticky top:0 (Single contract)');
-  // Classic entry-price input already raw (no grouping commas >=1000).
-  assert.ok(src.includes('class="entry-price-input" type="number" step="0.05" value="${leg.entryPrice ?? \'\'}"'),
-    'classic entry price input raw numeric');
+  // Classic entry-price input raw 2dp (no grouping commas >=1000);
+  // type="text" so the trailing zero survives ("1051.50", not "1051.5").
+  assert.ok(src.includes('class="entry-price-input" type="text" inputmode="decimal"'),
+    'classic entry price input text/decimal');
+  assert.ok(src.includes('Number(leg.entryPrice).toFixed(2)'),
+    'classic entry price value raw 2dp');
   assert.ok(!/value="\$\{format\(leg\.entryPrice/.test(src), 'no formatted entry price in input');
 });

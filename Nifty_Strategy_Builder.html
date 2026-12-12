@@ -7087,7 +7087,7 @@
                 ? `<span title="Futures reference price (live spot at entry) — the payoff uses the live spot, not a strike">${format(leg.strike)} <span class="muted">ref</span></span>`
                 : `<select class="strike-select">${strikeOptions}</select>`}</td>
               <td><select class="expiry-select" title="${selectedExpiryFull} — Expiry for this leg. 'Main' follows the strategy expiry above; picking another expiry makes this a calendar/diagonal leg. Changing it re-prices the leg (unless you typed the entry price by hand).">${expiryOptions}</select></td>
-              <td class="num"><input class="entry-price-input" type="number" step="0.05" value="${leg.entryPrice ?? ''}" placeholder="0.00"></td>
+              <td class="num"><input class="entry-price-input" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" value="${leg.entryPrice != null && Number.isFinite(Number(leg.entryPrice)) ? Number(leg.entryPrice).toFixed(2) : ''}" placeholder="0.00"></td>
               <td class="num" ${ltpModeled ? 'title="Modelled price (Black-Scholes) — the live quote for this expiry hasn\'t arrived yet"' : ''}>${ltp !== null ? (ltpModeled ? '~' : '') + format(ltp) : '--'}</td>
               <td class="num ${pnl === null ? '' : (pnl >= 0 ? 'positive' : 'negative')}">${pnl !== null ? formatMoney(pnl) : '--'}</td>
               <td class="num ${premium >= 0 ? 'positive' : 'negative'}">${formatMoney(premium)}</td>
@@ -10293,9 +10293,18 @@
           ensureLegChain(leg);
         }
         if (e.target.classList.contains('entry-price-input')) {
-          leg.entryPrice = e.target.value === '' ? null : Number(e.target.value);
-          leg.entryPriceManual = true;
-          leg.entryPriceTyped = true;
+          // type="text" so 2dp survives ("1051.50", not "1051.5");
+          // validate on commit: plain non-negative decimal, else revert.
+          const raw = String(e.target.value).trim();
+          if (raw === '') {
+            leg.entryPrice = null;
+            leg.entryPriceManual = true;
+            leg.entryPriceTyped = true;
+          } else if (/^\d+(\.\d{1,2})?$/.test(raw)) {
+            leg.entryPrice = Number(raw);
+            leg.entryPriceManual = true;
+            leg.entryPriceTyped = true;
+          }
         }
 
         clearSelectedStrategy();
