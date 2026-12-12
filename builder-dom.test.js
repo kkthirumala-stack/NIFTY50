@@ -618,7 +618,7 @@ test('deploy pill labels the chain IV percentile; sparkline segments by payoff s
   assert.ok(start > 0 && end > start, 'deploySignal found');
   const fn = html.slice(start, end);
   assert.ok(fn.includes('IV Pct'), 'pill labels the number as IV Pct, not bare IV');
-  assert.ok(fn.includes("of today's chain strikes price below ATM IV"), 'tooltip states the chain-percentile definition');
+  assert.ok(fn.includes("of the loaded chain's strikes price below ATM IV"), 'tooltip states the chain-percentile definition');
   assert.ok(fn.includes('Deploy band for'), 'tooltip states the deploy band');
   assert.ok(!fn.includes("'Deploy: Yes — IV '"), 'old bare-IV pill text gone');
   const svgStart = html.indexOf('function miniPayoffSvg');
@@ -832,7 +832,7 @@ test('round 7 helpers: boldNotePrefix, rowRiskTag, deploySignal split', async ()
   const sig = T.deploySignal(T.templates[0], { vix: 15, pcr: 0.9, ivPct: 13, regime: 'FLAT' });
   assert.equal(sig.deployText, 'Deploy: Yes');
   assert.equal(sig.ivText, 'IV Pct 13%');
-  assert.ok(sig.ivTitle.includes("of today's chain strikes price below ATM IV"), 'IV chip tooltip states the definition');
+  assert.ok(sig.ivTitle.includes("of the loaded chain's strikes price below ATM IV"), 'IV chip tooltip states the definition');
   assert.ok(sig.ivTitle.includes('Deploy band for'), 'IV chip tooltip states the deploy band');
   assert.ok(!sig.deployText.includes('IV Pct'), 'verdict carries no IV number');
 });

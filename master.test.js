@@ -103,3 +103,41 @@ test('master pages: dashboard, crosshair helper, dead items removed, disclosures
   assert.match(read('Nifty_Portfolio.html'), /Aggregate risk \(all books\)/);
   assert.match(read('Nifty_Strategy_Builder_V2.html'), /nifty-v2-basket-v1/);
 });
+
+test('master2 dashboard: DD-Mon-YYYY run expiry normalises to ISO (heatmap year, not day)', () => {
+  const B = require('./backtest-core.js');
+  // Run trades carry formatExpiryDate() strings; dashboardRunRows must
+  // isoDay() them before dashboardAggregate buckets by ISO prefix.
+  const raw = [
+    { strategy: 'Long Range 1:4 Call Ratio Spread', group: 'Long Range 75%+', expiry: '06-Jan-2026', pnl: 100 },
+    { strategy: 'Long Range 1:4 Call Ratio Spread', group: 'Long Range 75%+', expiry: '03-Feb-2026', pnl: -40 },
+    { strategy: 'Other', group: 'Non-Directional', expiry: '05-Jan-2027', pnl: 10 }
+  ];
+  const rows = raw.map((t) => ({ ...t, expiry: B.isoDay(t.expiry) }));
+  const agg = P.dashboardAggregate(rows, { group: 'Long Range 75%+' });
+  assert.equal(agg.trades, 2, 'group slicer matches run rows under stored group key');
+  assert.equal(agg.totalPnl, 60);
+  assert.deepEqual(Object.keys(agg.heatmap), ['2026'], 'heatmap rows are years, never day numbers 01-31');
+  assert.equal(agg.heatmap['2026'][1], 100);
+  assert.equal(agg.heatmap['2026'][2], -40);
+  assert.deepEqual(agg.byMonth.map((o) => o.key), ['2026-01', '2026-02']);
+  const classic = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.match(classic, /BacktestCore\.isoDay\(v\)/, 'dashboardRunRows normalises dates via isoDay');
+  assert.match(classic, /dashboardGroupByName/, 'one group derivation for stored + run rows');
+  assert.match(classic, /groupByName\[t\.strategy\] \|\| t\.group/, 'run group falls back to stored key');
+  assert.match(classic, /Run Expiry Simulation to populate/, 'stored-mode instructive empty state');
+  assert.doesNotMatch(classic, /Needs per-trade run data/);
+});
+
+test('master2 classic defects: state-aware live, one toggle set, calendar past split', () => {
+  const classic = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.match(classic, /function chainIsLive\(\)/);
+  assert.match(classic, /PAPER TRADE \(last close\)/);
+  assert.match(classic, /P&L \(MTM, last close\)/);
+  assert.doesNotMatch(classic, /Spot at live price|IV at live level|today's chain/);
+  assert.match(classic, /hideToggles: true/, 'payoff helper toggles hidden — checkboxes are the one set');
+  assert.match(classic, /modeledPnlAt\(x, number\(\$\('#scenarioDte'\)\.value\)/, 'pin/readout uses tooltip scenario inputs');
+  assert.match(classic, /refreshTable\(\)/, 'open data table refreshes on redraw/toggle');
+  assert.match(classic, /Past events/, 'past calendar events split out of Upcoming');
+  assert.match(classic, /labelStep/, 'histogram/bar x-labels thinned');
+});

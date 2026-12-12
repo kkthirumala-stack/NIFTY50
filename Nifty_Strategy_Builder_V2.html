@@ -921,8 +921,27 @@ return trades;
     function selectedExpiryValue() { return document.getElementById('expirySelect')?.value || ''; }
     // Live chain is only "live" for the expiry it was loaded for, and never
     // in custom-expiry model-only mode (the map then holds another expiry).
-    function isLiveChainCurrent() {
+    // Fresh = exchange timestamp within payoff-math's live window (same
+    // helper the badge uses): a Friday chain loaded on Saturday is the
+    // last close, never "live", however it was fetched.
+    function isChainStale() {
+      return marketSource === 'live' && typeof chainTimestamp !== 'undefined'
+        && PayoffMath.chainAgeLabel(chainTimestamp).stale;
+    }
+    function isChainForSelectedExpiry() {
       return decideQuoteSource({ modelOnly: modelOnlyExpiry, marketSource, chainExpiry: liveChainExpiry, selectedExpiry: selectedExpiryValue(), livePrice: 1 }) === 'live';
+    }
+    function isLiveChainCurrent() { return isChainForSelectedExpiry() && !isChainStale(); }
+    // Active-leg basket persistence: every user mutation of the legs (or
+    // expiry) is saved so a reload restores the structure, not defaults.
+    const ACTIVE_LEGS_KEY = 'nifty-v2-active-legs-v1';
+    function persistActiveLegs() {
+      try {
+        localStorage.setItem(ACTIVE_LEGS_KEY, serializeActiveLegs(activeLegs, {
+          expiry: selectedExpiryValue(), dte: BASE_DTE, custom: modelOnlyExpiry,
+          title: document.getElementById('activeStrategyTitle')?.textContent || '',
+        }));
+      } catch (e) {}
     }
     function getQuoteInfo(type, strike, dte = BASE_DTE, iv = BASE_IV) {
       const strikeNum = Number(strike);
@@ -937,7 +956,9 @@ return trades;
         // violating no-arbitrage vs current spot is a stale trade, not a
         // live quote (27000PE 1051.50 vs floor ~1063.78): keep the value,
         // mark it stale (~) everywhere provenance renders.
-        if (isStaleQuotePrice(type, SPOT, strikeNum, dte, livePrice, PayoffMath.CONFIG.RISK_FREE_RATE)) {
+        // Last-close chain (market closed / delayed): keep the quoted
+        // value, provenance stale (~) — never unmarked live.
+        if (isChainStale() || isStaleQuotePrice(type, SPOT, strikeNum, dte, livePrice, PayoffMath.CONFIG.RISK_FREE_RATE)) {
           return { price: livePrice, source: 'stale' };
         }
         return { price: livePrice, source: 'live' };
@@ -963,6 +984,7 @@ return trades;
       // playbook, chain, leaderboard, basket and POP all read model (~)
       // premiums — never the previous expiry's live LTPs.
       activeLegs = modelPriceLegs(activeLegs, SPOT, BASE_DTE, BASE_IV, PayoffMath);
+      persistActiveLegs(); // expiry mutation
       repriceRankedCandidates();
       renderLegs(); updateAnalytics(); renderChain(); renderBasket();
     }
@@ -1154,12 +1176,66 @@ return trades;
       }
       return map;
     }
-    // Playbook header wording follows actual price provenance.
-    function playbookPriceNote({ modelOnly, liveChain, anyModel }) {
+    // Playbook header wording follows actual price provenance AND chain
+    // freshness: "live" only for a fresh chain in market hours; a stale
+    // (last-close) chain is labelled as such, never live.
+    function playbookPriceNote({ modelOnly, liveChain, lastClose, anyModel }) {
       if (modelOnly) return '(custom expiry — model prices marked ~)';
       if (liveChain && !anyModel) return '(live chain prices)';
       if (liveChain && anyModel) return '(live where quoted; model prices marked ~)';
+      if (lastClose && !anyModel) return '(last close chain prices — not live)';
+      if (lastClose) return '(last close where quoted; model/stale prices marked ~)';
       return '(model prices marked ~)';
+    }
+    function chainTooltip(chainTimestamp, stale) {
+      return stale
+        ? 'Last close chain ' + (chainTimestamp || 'unknown') + ' — market closed / not live'
+        : 'Live chain ' + (chainTimestamp || '');
+    }
+    // Serialize the active-leg basket for localStorage. Provenance is
+    // stored as-is; restore re-derives it (below), so a stored 'live'
+    // can never come back as live.
+    function serializeActiveLegs(legs, meta) {
+      const m = meta || {};
+      return JSON.stringify({
+        v: 1, expiry: String(m.expiry || ''), dte: Number(m.dte) || 0,
+        custom: !!m.custom, title: String(m.title || ''),
+        legs: (legs || []).map(l => ({
+          side: l.side, strike: Number(l.strike), type: l.type,
+          qty: Number(l.qty) || 1, price: Number(l.price) || 0,
+          priceSource: l.priceSource || 'model',
+        })),
+      });
+    }
+    // Defensive restore: anything malformed -> null (caller uses the
+    // default first-run legs). Restored prices are NEVER live: a stored
+    // live quote downgrades to stale (~) until the chain re-quotes it;
+    // a hand-typed manual price stays manual; model/intrinsic/stale
+    // keep their ~; unknown provenance fails safe to model (~).
+    function restoreActiveLegs(raw) {
+      let data;
+      try { data = JSON.parse(raw); } catch (e) { return null; }
+      if (!data || typeof data !== 'object' || !Array.isArray(data.legs) || data.legs.length > 50) return null;
+      const legs = [];
+      for (const l of data.legs) {
+        if (!l || (l.side !== 'BUY' && l.side !== 'SELL') || (l.type !== 'CE' && l.type !== 'PE')) return null;
+        const strike = Number(l.strike), qty = Number(l.qty), price = Number(l.price);
+        if (!(strike > 0) || !Number.isFinite(strike)) return null;
+        if (!Number.isInteger(qty) || qty < 1 || qty > 1000) return null;
+        if (!(price >= 0) || !Number.isFinite(price)) return null;
+        const src = l.priceSource === 'manual' ? 'manual'
+          : l.priceSource === 'live' ? 'stale'
+          : ['model', 'intrinsic', 'stale'].includes(l.priceSource) ? l.priceSource : 'model';
+        legs.push({ side: l.side, strike, type: l.type, qty, price, priceSource: src });
+      }
+      const dte = Number(data.dte);
+      return {
+        legs,
+        expiry: typeof data.expiry === 'string' ? data.expiry.slice(0, 40) : '',
+        dte: Number.isFinite(dte) && dte >= 1 && dte <= 365 ? Math.round(dte) : 0,
+        custom: !!data.custom,
+        title: typeof data.title === 'string' ? data.title.slice(0, 120) : '',
+      };
     }
     // v2-fix-helpers:end
 
@@ -1196,7 +1272,11 @@ return trades;
 
     let CATALOG = buildCatalog();
     let activeStrat = CATALOG[0];
-    let activeLegs = priceLegs(activeStrat.legs);
+    const restoredActive = (() => {
+      try { return restoreActiveLegs(localStorage.getItem(ACTIVE_LEGS_KEY)); } catch (e) { return null; }
+    })();
+    // Restored basket wins over defaults; no saved/bad data = first run.
+    let activeLegs = restoredActive ? restoredActive.legs : priceLegs(activeStrat.legs);
     let chart = null;
     let portfolioCharts = [];
     let savedBasket = (() => { try { const v = JSON.parse(localStorage.getItem('nifty-v2-basket-v1') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } })();
@@ -1243,7 +1323,7 @@ return trades;
           totalCeOi += r.CE?.openInterest || 0;
           totalPeOi += r.PE?.openInterest || 0;
         }
-        if (totalCeOi > 0) { const el = document.getElementById('msPcr'); el.textContent = (totalPeOi / totalCeOi).toFixed(2); el.title = 'Live chain ' + chainTimestamp; }
+        if (totalCeOi > 0) { const el = document.getElementById('msPcr'); el.textContent = (totalPeOi / totalCeOi).toFixed(2); el.title = chainTooltip(chainTimestamp, PayoffMath.chainAgeLabel(chainTimestamp).stale); }
         // Max Pain from live OI: strike minimising total option payout.
         let bestK = null, bestPain = Infinity;
         for (const r of chainRows) {
@@ -1254,7 +1334,7 @@ return trades;
           }
           if (pain < bestPain) { bestPain = pain; bestK = r.strikePrice; }
         }
-        { const el = document.getElementById('msMaxPain'); el.textContent = bestK ? bestK.toLocaleString('en-IN') : '—'; el.title = 'Live chain ' + chainTimestamp; }
+        { const el = document.getElementById('msMaxPain'); el.textContent = bestK ? bestK.toLocaleString('en-IN') : '—'; el.title = chainTooltip(chainTimestamp, PayoffMath.chainAgeLabel(chainTimestamp).stale); }
         marketSource = 'live';
         liveChainExpiry = payloadExpiry; // chain provenance: payload's selected expiry only
         syncMarketUI();
@@ -1298,6 +1378,7 @@ return trades;
       BASE_DTE = calcDteFromExpiry(e.target.value);
       syncMarketUI();
       activeLegs = priceLegs(activeLegs);
+      persistActiveLegs(); // expiry mutation
       repriceRankedCandidates();
       renderLegs(); updateAnalytics(); renderChain(); renderBasket();
       loadLiveNse(e.target.value);
@@ -1355,7 +1436,7 @@ return trades;
         const stats = PayoffMath.computePayoffStats({ legs: toMathLegs(legs), lotSize: getLotSize(), spot: SPOT, years: BASE_DTE / 365, vol: BASE_IV });
         const legText = legs.map(l => `${l.side} ${l.qty}x ${l.strike}${l.type} @ ${markedPrice(l.price, l.priceSource)}`).join(' | ');
         const aggMark = anyModelPrice(legs) ? '~' : '';
-        bodyEl.innerHTML = `<strong>${name}</strong> (${view} view) — POP (model): <strong>${formatPopPercent(stats.pop)}</strong> | Max Risk: <strong>${stats.maxLoss === null ? 'Unlimited' : aggMark + formatRupee(Math.abs(stats.maxLoss))}</strong> | Max Profit: <strong>${stats.maxProfit === null ? 'Unlimited' : aggMark + formatRupee(stats.maxProfit)}</strong><br><span>${legText}</span>${note ? '<br><span>' + note + '</span>' : ''} <button class="pill active" style="margin-left:8px;" onclick="if(window._lastAiLegs?.length){activeLegs=repriceIfModelOnly(window._lastAiLegs);document.getElementById('activeStrategyTitle').textContent=window._lastAiName||'Suggestion';renderLegs();updateAnalytics();}">Load into Builder</button>`;
+        bodyEl.innerHTML = `<strong>${name}</strong> (${view} view) — POP (model): <strong>${formatPopPercent(stats.pop)}</strong> | Max Risk: <strong>${stats.maxLoss === null ? 'Unlimited' : aggMark + formatRupee(Math.abs(stats.maxLoss))}</strong> | Max Profit: <strong>${stats.maxProfit === null ? 'Unlimited' : aggMark + formatRupee(stats.maxProfit)}</strong><br><span>${legText}</span>${note ? '<br><span>' + note + '</span>' : ''} <button class="pill active" style="margin-left:8px;" onclick="if(window._lastAiLegs?.length){activeLegs=repriceIfModelOnly(window._lastAiLegs);document.getElementById('activeStrategyTitle').textContent=window._lastAiName||'Suggestion';persistActiveLegs();renderLegs();updateAnalytics();}">Load into Builder</button>`;
       } catch (err) {
         bodyEl.textContent = 'Could not fetch recommendation: ' + err.message;
       }
@@ -1394,6 +1475,7 @@ return trades;
             return { side: l.action || l.side || 'BUY', strike, type, qty: Number(l.qty || l.lots || 1), price: q.price, priceSource: q.source };
           });
           activeLegs = repriceIfModelOnly(activeLegs);
+          persistActiveLegs();
           renderLegs();
           updateAnalytics();
         } catch { alert('Invalid JSON file.'); }
@@ -1468,6 +1550,7 @@ return trades;
       originalBaseLegs = JSON.parse(JSON.stringify(activeLegs));
       originalBaseTitle = cand.name;
       document.getElementById('activeStrategyTitle').textContent = cand.name;
+      persistActiveLegs();
       renderLegs();
       updateAnalytics();
     }
@@ -1569,15 +1652,15 @@ if (el) el.addEventListener('change', () => findBestStrategies());
       document.getElementById('netCreditLabel').textContent = (anyModelPrice(activeLegs) ? '~' : '') + (netCred >= 0 ? 'Net Credit: +₹' : 'Net Debit: -₹') + Math.abs(Math.round(netCred)).toLocaleString('en-IN');
     }
 
-    window.toggleSide = (i) => { activeLegs[i].side = activeLegs[i].side === 'BUY' ? 'SELL' : 'BUY'; renderLegs(); updateAnalytics(); };
-    window.updateLeg = (i, k, v) => { activeLegs[i][k] = (k === 'strike' || k === 'qty') ? Number(v) : v; if (k !== 'qty') { const q = getQuoteInfo(activeLegs[i].type, activeLegs[i].strike); activeLegs[i].price = q.price; activeLegs[i].priceSource = q.source; } renderLegs(); updateAnalytics(); };
-    window.updateLegPrice = (i, v) => { const p = parsePremiumInput(v); if (p === null) { renderLegs(); return; } activeLegs[i].price = p; activeLegs[i].priceSource = 'manual'; renderLegs(); updateAnalytics(); };
-    window.removeLeg = (i) => { activeLegs.splice(i, 1); renderLegs(); updateAnalytics(); };
-    window.addChainLeg = (side, strike, type) => { const q = getQuoteInfo(type, strike); activeLegs.push({ side, strike, type, qty: 1, price: q.price, priceSource: q.source }); renderLegs(); updateAnalytics(); };
+    window.toggleSide = (i) => { if (!activeLegs[i]) return; activeLegs[i].side = activeLegs[i].side === 'BUY' ? 'SELL' : 'BUY'; persistActiveLegs(); renderLegs(); updateAnalytics(); };
+    window.updateLeg = (i, k, v) => { if (!activeLegs[i]) return; if ((k === 'strike' || k === 'qty') && !(Number(v) > 0)) { renderLegs(); return; } activeLegs[i][k] = (k === 'strike' || k === 'qty') ? Number(v) : v; if (k !== 'qty') { const q = getQuoteInfo(activeLegs[i].type, activeLegs[i].strike); activeLegs[i].price = q.price; activeLegs[i].priceSource = q.source; } persistActiveLegs(); renderLegs(); updateAnalytics(); };
+    window.updateLegPrice = (i, v) => { const p = parsePremiumInput(v); if (p === null) { renderLegs(); return; } activeLegs[i].price = p; activeLegs[i].priceSource = 'manual'; persistActiveLegs(); renderLegs(); updateAnalytics(); };
+    window.removeLeg = (i) => { activeLegs.splice(i, 1); persistActiveLegs(); renderLegs(); updateAnalytics(); };
+    window.addChainLeg = (side, strike, type) => { const q = getQuoteInfo(type, strike); activeLegs.push({ side, strike, type, qty: 1, price: q.price, priceSource: q.source }); persistActiveLegs(); renderLegs(); updateAnalytics(); };
     document.getElementById('addLegBtn').addEventListener('click', () => window.addChainLeg('BUY', getAtm(), 'CE'));
-    document.getElementById('reestimateBtn').addEventListener('click', () => { activeLegs = priceLegs(activeLegs); renderLegs(); updateAnalytics(); });
-    document.getElementById('reverseAllBtn').addEventListener('click', () => { activeLegs.forEach(l => l.side = l.side === 'BUY' ? 'SELL' : 'BUY'); renderLegs(); updateAnalytics(); });
-    document.getElementById('clearLegsBtn').addEventListener('click', () => { activeLegs = []; renderLegs(); updateAnalytics(); });
+    document.getElementById('reestimateBtn').addEventListener('click', () => { activeLegs = priceLegs(activeLegs); persistActiveLegs(); renderLegs(); updateAnalytics(); });
+    document.getElementById('reverseAllBtn').addEventListener('click', () => { activeLegs.forEach(l => l.side = l.side === 'BUY' ? 'SELL' : 'BUY'); persistActiveLegs(); renderLegs(); updateAnalytics(); });
+    document.getElementById('clearLegsBtn').addEventListener('click', () => { activeLegs = []; persistActiveLegs(); renderLegs(); updateAnalytics(); });
 
     function updateAnalytics() {
       const LOT = getLotSize();
@@ -1665,7 +1748,7 @@ if (el) el.addEventListener('change', () => findBestStrategies());
         }
         const t0Round = Math.round(t0);
         t0Ys.push(t0Round);
-        const chainRow = isLiveChainCurrent() ? liveChainMap.get(sp) : null; // no wrong-expiry OI in model-only mode
+        const chainRow = isChainForSelectedExpiry() ? liveChainMap.get(sp) : null; // no wrong-expiry OI in model-only mode
         ceOi.push(chainRow?.CE?.openInterest || 0);
         peOi.push(chainRow?.PE?.openInterest || 0);
         if (sp % 100 === 0) {
@@ -1772,19 +1855,22 @@ const numLabelsPlugin = {
     function renderChain() {
       const atm = getAtm();
       const q = document.getElementById('chainSearchInput').value.trim();
-      const chainLive = isLiveChainCurrent();
+      const chainLive = isChainForSelectedExpiry();
+      const chainStale = chainLive && isChainStale();
       const note = document.getElementById('chainProvenanceNote');
       if (note) note.textContent = modelOnlyExpiry
         ? 'Custom expiry — Black-Scholes model (~) prices/IV only; no live chain or OI exists for this expiry.'
-        : chainLive
-          ? 'Live NSE LTP/OI for the selected expiry; ~ = model price/IV where the chain has no live quote for that strike.'
-          : 'No live chain for the selected expiry — every LTP/IV below is a Black-Scholes model (~) value.';
+        : chainStale
+          ? 'Last close chain for the selected expiry — market closed / not live; LTPs are last-close values marked ~, OI/IV as of the close.'
+          : chainLive
+            ? 'Live NSE LTP/OI for the selected expiry; ~ = model price/IV where the chain has no live quote for that strike.'
+            : 'No live chain for the selected expiry — every LTP/IV below is a Black-Scholes model (~) value.';
       const oiTitle = document.getElementById('oiPanelTitle');
       if (oiTitle) oiTitle.textContent = modelOnlyExpiry
         ? 'Option Chain Premiums — custom expiry, model (~) only, no live OI'
         : 'Option Chain OI & Premiums (live when loaded; ~ = model)';
       const applyBtn = document.getElementById('applyChainOverridesBtn');
-      if (applyBtn) applyBtn.textContent = modelOnlyExpiry ? 'Apply Model (~) Premiums' : 'Apply Live OI & Premiums';
+      if (applyBtn) applyBtn.textContent = modelOnlyExpiry ? 'Apply Model (~) Premiums' : chainStale ? 'Apply Last-Close OI & Premiums' : 'Apply Live OI & Premiums';
       const rows = [];
       for (let st = atm - 700; st <= atm + 700; st += 50) {
         if (q && !String(st).includes(q)) continue;
@@ -1845,6 +1931,7 @@ const numLabelsPlugin = {
         const q = getQuoteInfo('PE', hedgeStrike);
         activeLegs.push({ side: 'BUY', strike: hedgeStrike, type: 'PE', qty: Math.abs(peNet), price: q.price, priceSource: q.source });
       }
+      persistActiveLegs();
       renderLegs();
       updateAnalytics();
     });
@@ -1941,6 +2028,7 @@ ${isOpen ? `<button class="pill" onclick="editTradeExpiry(${idx})">Edit Expiry</
       const trades = getSavedPaperTrades();
       activeLegs = repriceIfModelOnly(trades[idx].legs.map(l => ({ side: l.side, strike: Number(l.strike), type: l.type, qty: Number(l.qty) || 1, price: Number(l.entryPrice != null ? l.entryPrice : l.price) || 0, priceSource: l.priceSource || 'model' })));
       document.querySelector('.nav-tab[data-tab="builder"]').click();
+      persistActiveLegs();
       renderLegs();
       updateAnalytics();
     };
@@ -2105,6 +2193,7 @@ canvas.chartInstance = new Chart(ctx, {
       if (playbookNote) playbookNote.textContent = playbookPriceNote({
         modelOnly: modelOnlyExpiry,
         liveChain: isLiveChainCurrent(),
+        lastClose: isChainForSelectedExpiry() && isChainStale(),
         anyModel: anyModelPrice(playbookLegs),
       });
       document.getElementById('lossAdjustmentsList').innerHTML = lossPlans.map(p => `
@@ -2129,6 +2218,7 @@ canvas.chartInstance = new Chart(ctx, {
       const adj = pendingAdjustments[adjId];
       if (!adj) return;
       activeLegs.push(...adj.legs);
+      persistActiveLegs();
       alert(`Applied: ${adj.label}`);
       renderLegs();
       updateAnalytics();
@@ -2153,16 +2243,19 @@ canvas.chartInstance = new Chart(ctx, {
     });
     document.getElementById('applyChainOverridesBtn').addEventListener('click', () => {
       activeLegs = priceLegs(activeLegs);
+      persistActiveLegs();
       repriceRankedCandidates();
       renderLegs(); updateAnalytics(); renderChain(); renderBasket();
       showToast(modelOnlyExpiry ? 'Custom expiry — legs repriced at Black-Scholes model (~) prices.'
         : isLiveChainCurrent() ? 'Repriced legs from live chain (model ~ where no quote).'
+        : isChainForSelectedExpiry() ? 'Last close chain — legs repriced at last-close (~) / model (~) prices, not live.'
         : 'No live chain for the selected expiry — legs repriced at model (~) prices.');
     });
     document.getElementById('resetSetupBtn').addEventListener('click', () => {
       if (!originalBaseLegs.length) return;
       activeLegs = repriceIfModelOnly(JSON.parse(JSON.stringify(originalBaseLegs)));
       document.getElementById('activeStrategyTitle').textContent = originalBaseTitle;
+      persistActiveLegs();
       renderLegs();
       updateAnalytics();
     });
@@ -2214,6 +2307,8 @@ canvas.chartInstance = new Chart(ctx, {
       const item = savedBasket[idx];
       if (!item) return;
       activeLegs = repriceIfModelOnly(JSON.parse(JSON.stringify(item.legs)));
+      document.getElementById('activeStrategyTitle').textContent = item.title || 'Basket strategy';
+      persistActiveLegs();
       renderLegs();
       updateAnalytics();
     };
@@ -2248,13 +2343,35 @@ canvas.chartInstance = new Chart(ctx, {
     let originalBaseTitle = '';
 
     originalBaseLegs = JSON.parse(JSON.stringify(activeLegs));
-    originalBaseTitle = activeStrat.name;
+    originalBaseTitle = (restoredActive && restoredActive.title) || activeStrat.name;
+    if (restoredActive && restoredActive.title) {
+      document.getElementById('activeStrategyTitle').textContent = restoredActive.title;
+    }
     populateExpiries(null);
+    if (restoredActive && restoredActive.expiry) {
+      const sel = document.getElementById('expirySelect');
+      if (restoredActive.custom) {
+        const opt = document.createElement('option');
+        opt.value = restoredActive.expiry;
+        opt.dataset.custom = '1';
+        opt.dataset.dte = String(restoredActive.dte || BASE_DTE);
+        opt.textContent = restoredActive.expiry + ' (custom, ' + (restoredActive.dte || BASE_DTE) + 'd)';
+        sel.appendChild(opt);
+        sel.value = restoredActive.expiry;
+        modelOnlyExpiry = true;
+        BASE_DTE = restoredActive.dte || BASE_DTE;
+      } else if ([...sel.options].some(o => o.value === restoredActive.expiry)) {
+        sel.value = restoredActive.expiry;
+        BASE_DTE = calcDteFromExpiry(restoredActive.expiry);
+      }
+    }
     syncMarketUI();
     renderLegs();
     updateAnalytics();
     renderChain();
-    loadLiveNse();
+    // Re-quote the restored expiry: restored prices stay ~ (stale/model)
+    // until this chain load replaces them with verified quotes.
+    if (!modelOnlyExpiry) loadLiveNse(restoredActive && !restoredActive.custom ? restoredActive.expiry : '');
   </script>
 </body>
 </html>

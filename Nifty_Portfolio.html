@@ -534,6 +534,20 @@
         return PayoffMath.isStaleQuote(position.type, spot(), Number(position.strike), years, value);
       };
       const chainMark = () => (state.chainStale || (window.PayoffMath && PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale)) ? '~' : '';
+      // "Live" only while NSE is open (Mon-Fri 09:15-15:30 IST) AND the chain
+      // is fresh; otherwise the figure is a last-close mark, labelled so.
+      const marketOpenIST = () => {
+        try {
+          const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+          const get = (t) => parts.find((p) => p.type === t)?.value;
+          if (['Sat', 'Sun'].includes(get('weekday'))) return false;
+          const mins = Number(get('hour')) * 60 + Number(get('minute'));
+          return mins >= 9 * 60 + 15 && mins <= 15 * 60 + 30;
+        } catch (e) { return false; }
+      };
+      const openPnlLive = () => marketOpenIST() && !state.chainStale
+        && Boolean(state.chain) && !(window.PayoffMath && PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale);
+      const openPnlLabel = () => openPnlLive() ? 'Open P&L (live)' : 'Open P&L (last close)';
       const validEntry = (position) => Number.isFinite(Number(position.entryPrice))
         && position.entryPrice !== null && Number(position.entryPrice) >= 0;
       const units = (position) => Number(position.lots) * (lotSize() || 0);
@@ -662,7 +676,7 @@
             <td><input class="lots" aria-label="Position ${index + 1} lots" type="number" min="1" step="1" value="${position.lots}"></td>
             <td><select class="type" aria-label="Position ${index + 1} option type"><option ${position.type === 'CE' ? 'selected' : ''}>CE</option><option ${position.type === 'PE' ? 'selected' : ''}>PE</option></select></td>
             <td><input class="strike" aria-label="Position ${index + 1} strike" type="number" min="0" step="50" value="${position.strike}"></td>
-            <td><input class="entry" aria-label="Position ${index + 1} entry price" type="number" min="0" step="0.05" value="${validEntry(position) ? position.entryPrice : ''}" placeholder="0.00"></td>
+            <td>${position.entrySource === 'model' ? '<span class="model-mark" title="~model entry price (Black-Scholes) — edit to your fill">~</span>' : ''}<input class="entry" aria-label="Position ${index + 1} entry price" title="${position.entrySource === 'model' ? '~model entry price (Black-Scholes) — edit to your fill' : 'Entry price'}" type="number" min="0" step="0.05" value="${validEntry(position) ? position.entryPrice : ''}" placeholder="0.00"></td>
             <td class="num ${ltp === null ? 'muted' : ''}" ${quoteStale(position) ? 'title="Stale last trade — outside no-arbitrage bounds; not used as live"' : ''}>${ltp === null ? (quoteStale(position) ? '~stale' : '--') : chainMark() + fmt(ltp)}${position.entrySource === 'model' ? ' <span title="Entry premium was modelled (~)">~entry</span>' : ''}</td>
             <td class="num ${tone}">${livePnl === null ? '--' : chainMark() + signed(livePnl)}</td>
             <td style="white-space:nowrap;"><button class="close-pos" type="button" aria-label="Close position ${index + 1}">Close</button> <button class="remove" type="button" aria-label="Remove position ${index + 1}">×</button></td>
@@ -688,7 +702,7 @@
             : stats.maxLoss >= 0 ? 'None' : fmt(Math.abs(stats.maxLoss));
         $('#summaryMetrics').innerHTML = [
           metric('Net credit / (debit)', premium === null ? '--' : signed(premium), premium === null ? '' : premium >= 0 ? 'positive' : 'negative'),
-          metric(state.chainStale ? 'Open P&L at last chain (~stale)' : 'Open P&L at NSE LTP', livePnl === null ? '--' : chainMark() + signed(livePnl), livePnl === null ? '' : livePnl >= 0 ? 'positive' : 'negative'),
+          metric(openPnlLive() ? 'Open P&L at NSE LTP (live)' : 'Open P&L at last close', livePnl === null ? '--' : chainMark() + signed(livePnl), livePnl === null ? '' : livePnl >= 0 ? 'positive' : 'negative'),
           metric('Max expiry profit', maxProfit, 'positive'),
           metric('Max expiry loss', maxLoss, 'negative'),
           metric('Expiry breakeven(s)', breakevens),
@@ -737,7 +751,7 @@
         const unpriced = tabClosed.length - pricedClosed.length;
         const total = openPnl === null ? null : openPnl + realized;
         strip.innerHTML = [
-          metric('Open P&L (live)', openPnl === null ? '--' : signed(openPnl), openPnl === null ? '' : openPnl >= 0 ? 'positive' : 'negative'),
+          metric(openPnlLabel(), openPnl === null ? '--' : (openPnlLive() ? '' : '~') + signed(openPnl), openPnl === null ? '' : openPnl >= 0 ? 'positive' : 'negative'),
           metric('Realized P&L', signed(realized) + (unpriced ? ` (${unpriced} unpriced excl.)` : ''), realized >= 0 ? 'positive' : 'negative'),
           metric('Total P&L', total === null ? '-- (open unpriced)' : signed(total) + (unpriced ? ` (${unpriced} unpriced excl.)` : ''), total === null ? '' : total >= 0 ? 'positive' : 'negative'),
           metric('Trades', `${open.length} open · ${tabClosed.length} closed · ${state.activeTab}`)
@@ -992,6 +1006,24 @@
         renderAll();
       }
 
+      // ~model entry price for template legs (Black-Scholes at chain spot,
+      // leg/ATM chain IV when available else 13% default, shared expiry;
+      // no chain: anchor spot + 30d). Marked ~ via entrySource, editable.
+      function modelEntryPrice(type, strike) {
+        const s = spot() || anchorStrike();
+        const rows = (state.chain?.records?.data || []).filter((r) => r.expiryDate === state.expiry);
+        const rowIv = Number(rows.find((r) => Number(r.strikePrice) === Number(strike))?.[type]?.impliedVolatility);
+        let iv = rowIv > 0 ? rowIv / 100 : null;
+        if (!iv && rows.length) {
+          const atm = rows.reduce((b, r) => Math.abs(r.strikePrice - s) < Math.abs(b.strikePrice - s) ? r : b);
+          const ivs = [Number(atm.CE?.impliedVolatility), Number(atm.PE?.impliedVolatility)].filter((v) => v > 0);
+          if (ivs.length) iv = ivs.reduce((a, b) => a + b, 0) / ivs.length / 100;
+        }
+        const years = state.expiry ? Math.max(0.001, (new Date(state.expiry) - Date.now()) / (365 * 86400000) || 30 / 365) : 30 / 365;
+        const price = window.PayoffMath ? PayoffMath.optionModelPrice(type, s, Number(strike), years, iv || 0.13) : null;
+        return Number.isFinite(price) ? Math.max(0.05, Math.round(price * 100) / 100) : 0.05;
+      }
+
       function addTemplate() {
         const key = $('#templateSelect').value;
         if (!key || !templates[key]) {
@@ -1005,11 +1037,13 @@
           const strike = available.length
             ? available.reduce((best, value) => Math.abs(value - target) < Math.abs(best - target) ? value : best)
             : target;
-          state.positions.push(newPosition(side, type, strike, qty));
+          const position = newPosition(side, type, strike, qty, modelEntryPrice(type, strike));
+          position.entrySource = 'model';
+          state.positions.push(position);
         });
         $('#templateSelect').value = '';
         renderAll();
-        toast('Strategy legs added to the portfolio.');
+        toast('Strategy legs added with ~model entry prices — edit them to your fills.');
       }
 
       function exportCsv() {
@@ -1180,6 +1214,30 @@
         }
         renderAll();
       });
+      $('#positionsBody').addEventListener('input', (event) => {
+        const row = event.target.closest('tr[data-index]');
+        if (!row) return;
+        const position = state.positions[Number(row.dataset.index)];
+        if (!position) return;
+        if (event.target.classList.contains('entry')) {
+          const value = event.target.value === '' ? null : Number(event.target.value);
+          position.entryPrice = value !== null && Number.isFinite(value) && value >= 0 ? value : null;
+          position.entrySource = 'manual';
+          row.querySelector('.model-mark')?.remove();
+        } else if (event.target.classList.contains('strike')) {
+          position.strike = Math.max(0, Number(event.target.value) || 0);
+        } else if (event.target.classList.contains('lots')) {
+          const value = Number(event.target.value);
+          if (Number.isInteger(value) && value >= 1) position.lots = value;
+        } else return;
+        // Aggregate max P/L + summary recompute live, without re-rendering
+        // the row being typed in (that would drop focus until blur).
+        persistWorking();
+        renderSummary();
+        renderSummaryStrip();
+        drawChart();
+        renderAggregateRisk();
+      });
       $('#positionsBody').addEventListener('change', (event) => {
         const row = event.target.closest('tr[data-index]');
         if (!row) return;
@@ -1204,6 +1262,7 @@
             toast('Entry price must be zero or greater.');
             position.entryPrice = null;
           } else position.entryPrice = value;
+          position.entrySource = 'manual';
         }
         renderAll();
       });

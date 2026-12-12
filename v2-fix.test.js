@@ -23,7 +23,7 @@ vm.runInContext(html.slice(start, end) + `
   formatPopPercent, nakedTailInfo, evaluateLegsCore, displayMargin,
   suggestionMatchesView, formatPrice, markedPrice, decideQuoteSource,
   modelPriceLegs, downgradeLiveToStale, indexLiveChainRows, playbookPriceNote, inputPriceValue,
-  parsePremiumInput, legPremiumCellHtml };`, ctx);
+  parsePremiumInput, legPremiumCellHtml, serializeActiveLegs, restoreActiveLegs, chainTooltip };`, ctx);
 const H = ctx.__h;
 
 const SPOT = 25698.9, IV = 0.151, DTE = 10, LOT = 65, ATM = 25700;
@@ -210,7 +210,7 @@ test('h(i): chain LTP marked ~ whenever model-derived; live only for selected ex
   // Chain IV/OI gated on the chain belonging to the selected expiry, with
   // an explicit provenance note; getQuoteInfo routes through the guard.
   assert.match(html, /decideQuoteSource\(\{ modelOnly: modelOnlyExpiry, marketSource, chainExpiry: liveChainExpiry, selectedExpiry: selectedExpiryValue\(\), livePrice: liveOpt\?\.lastPrice \}\)/);
-  assert.match(html, /const chainLive = isLiveChainCurrent\(\);/);
+  assert.match(html, /const chainLive = isChainForSelectedExpiry\(\);/); // chain present (OI shown); freshness gates live wording separately
   assert.match(html, /id="chainProvenanceNote"/);
   assert.match(html, /no live quote for that strike/);
 });
@@ -473,4 +473,68 @@ test('fix6: strike edit to stale payload LTP renders ~ mark (DOM flow)', () => {
   assert.equal(F.leg().priceSource, 'live');
   assert.doesNotMatch(cell(), /model-mark/, 'mark gone back on-chain');
   assert.match(cell(), /value="32\.00"/);
+});
+
+
+test('FAIL2: active-leg basket persists across reload; restored prices never live', () => {
+  // 5th leg added to the 4-leg default condor, mixed provenance.
+  const legs = [...condor, { side: 'BUY', strike: ATM, type: 'CE', qty: 2, price: 210.5, priceSource: 'live' }];
+  legs[0] = { ...legs[0], price: 12.25, priceSource: 'manual' };
+  const raw = H.serializeActiveLegs(legs, { expiry: '16-Dec-2026', dte: 4, custom: false, title: 'Wide Iron Condor' });
+  const back = H.restoreActiveLegs(raw);
+  assert.equal(back.legs.length, 5, '5th leg survives reload');
+  assert.deepEqual(JSON.parse(JSON.stringify(back.legs.map(l => [l.side, l.strike, l.type, l.qty]))),
+    legs.map(l => [l.side, l.strike, l.type, l.qty]), 'structure round-trips');
+  assert.equal(back.expiry, '16-Dec-2026');
+  assert.equal(back.title, 'Wide Iron Condor');
+  // Provenance re-derived: stored live -> stale (~), manual stays manual,
+  // model stays model (~); nothing restored reads as live.
+  assert.equal(back.legs[4].priceSource, 'stale');
+  assert.equal(back.legs[4].price, 210.5, 'value kept, mark added');
+  assert.equal(H.priceMark(back.legs[4].priceSource), '~');
+  assert.equal(back.legs[0].priceSource, 'manual');
+  assert.equal(back.legs[1].priceSource, 'model');
+  assert.ok(back.legs.every(l => l.priceSource !== 'live'), 'no restored leg is live');
+  // Cleared basket is a valid saved state, not defaults.
+  assert.equal(H.restoreActiveLegs(H.serializeActiveLegs([], {})).legs.length, 0);
+  // Bad data -> null -> caller falls back to default first-run legs.
+  for (const bad of [null, '', 'not json', '{}', '{"legs":"x"}',
+    '{"legs":[{"side":"HOLD","strike":1,"type":"CE","qty":1,"price":1}]}',
+    '{"legs":[{"side":"BUY","strike":-5,"type":"CE","qty":1,"price":1}]}',
+    '{"legs":[{"side":"BUY","strike":25700,"type":"XX","qty":1,"price":1}]}',
+    '{"legs":[{"side":"BUY","strike":25700,"type":"CE","qty":0,"price":1}]}',
+    '{"legs":[{"side":"BUY","strike":25700,"type":"CE","qty":1,"price":"abc"}]}']) {
+    assert.equal(H.restoreActiveLegs(bad), null, 'bad data rejected: ' + bad);
+  }
+  // Unknown provenance fails safe to model (~).
+  const unk = H.restoreActiveLegs('{"legs":[{"side":"BUY","strike":25700,"type":"CE","qty":1,"price":10,"priceSource":"???"}]}');
+  assert.equal(unk.legs[0].priceSource, 'model');
+  // Wiring: restore on load, persist on every mutation path.
+  assert.match(html, /restoreActiveLegs\(localStorage\.getItem\(ACTIVE_LEGS_KEY\)\)/);
+  assert.match(html, /let activeLegs = restoredActive \? restoredActive\.legs : priceLegs\(activeStrat\.legs\)/);
+  for (const fn of ['toggleSide', 'updateLeg', 'updateLegPrice', 'removeLeg', 'addChainLeg']) {
+    assert.match(html, new RegExp('window\\.' + fn + ' = [^\\n]*persistActiveLegs\\(\\)'), fn + ' persists');
+  }
+  assert.ok((html.match(/persistActiveLegs\(\)/g) || []).length >= 18, 'all mutation paths persist');
+  assert.match(html, /loadLiveNse\(restoredActive && !restoredActive\.custom \? restoredActive\.expiry : ''\)/,
+    'restored expiry re-quoted on load');
+});
+
+test('DEFECTS: live wording only for a fresh chain; last-close variants otherwise', () => {
+  assert.equal(H.playbookPriceNote({ modelOnly: false, liveChain: false, lastClose: true, anyModel: false }),
+    '(last close chain prices — not live)');
+  assert.equal(H.playbookPriceNote({ modelOnly: false, liveChain: false, lastClose: true, anyModel: true }),
+    '(last close where quoted; model/stale prices marked ~)');
+  assert.equal(H.chainTooltip('12-Dec-2026 15:30:00', true),
+    'Last close chain 12-Dec-2026 15:30:00 — market closed / not live');
+  assert.equal(H.chainTooltip('15-Dec-2026 10:00:00', false), 'Live chain 15-Dec-2026 10:00:00');
+  // Freshness gate reuses payoff-math chainAgeLabel (badge helper).
+  assert.match(html, /function isChainStale\(\) \{[^}]*PayoffMath\.chainAgeLabel\(chainTimestamp\)\.stale/);
+  assert.match(html, /function isLiveChainCurrent\(\) \{ return isChainForSelectedExpiry\(\) && !isChainStale\(\); \}/);
+  assert.match(html, /lastClose: isChainForSelectedExpiry\(\) && isChainStale\(\)/);
+  assert.doesNotMatch(html, /el\.title = 'Live chain '/, 'no unconditional live tooltip');
+  assert.equal((html.match(/chainTooltip\(chainTimestamp, PayoffMath\.chainAgeLabel\(chainTimestamp\)\.stale\)/g) || []).length, 2,
+    'PCR + MaxPain tooltips state-aware');
+  // Stale chain quotes keep value, provenance stale (~), never live.
+  assert.match(html, /if \(isChainStale\(\) \|\| isStaleQuotePrice\(/);
 });

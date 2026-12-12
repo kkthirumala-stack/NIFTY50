@@ -1845,7 +1845,7 @@
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
         <span style="display:inline-flex; align-items:center; gap:6px; font-weight:800; font-size:11px; letter-spacing:.06em; text-transform:uppercase;">
           <span style="width:8px; height:8px; border-radius:50%; background:var(--green); display:inline-block; animation:pulse-dot 1.5s infinite;"></span>
-          LIVE PAPER TRADE: <span id="bannerTradeName" style="color:var(--text);">--</span>
+          <span id="bannerLiveWord">PAPER TRADE (last close)</span>: <span id="bannerTradeName" style="color:var(--text);">--</span>
         </span>
         <span class="pnl-badge positive" id="bannerLivePnl">+₹0</span>
         <span class="muted" id="bannerBotHint" style="font-size:11.5px;">All bots monitoring trade.</span>
@@ -2117,7 +2117,7 @@
                 <div class="metric"><span class="k">Breakeven(s)</span><span class="v" id="mBreakeven">--</span></div>
                 <div class="metric"><span class="k">Probability of Profit (POP)</span><span class="v" id="mPop">--</span></div>
                 <div class="metric"><span class="k">Net Premium</span><span class="v" id="mNetPremium">--</span></div>
-                <div class="metric"><span class="k">Live P&amp;L (MTM)</span><span class="v" id="mLivePnl">--</span></div>
+                <div class="metric"><span class="k">P&amp;L (MTM, last close)</span><span class="v" id="mLivePnl">--</span></div>
                 <div class="metric" title="Heuristic estimate: SPAN-style max loss + 3% exposure on the gross short side. Not broker SPAN."><span class="k">Margin Required (est.)</span><span class="v" id="mMargin">--</span></div>
                 <div class="metric"><span class="k">Expected Move (±1σ)</span><span class="v" id="mExpMove">--</span></div>
               </aside>
@@ -2147,12 +2147,12 @@
               <div style="flex:1; min-width:170px;">
                 <label style="display:flex; justify-content:space-between; font-size:11.5px;"><span>Spot <span class="muted">(%)</span></span><strong id="wiSpotVal">0%</strong></label>
                 <input id="wiSpot" type="range" min="-10" max="10" step="0.5" value="0" style="width:100%;" aria-label="Spot move percent">
-                <div class="muted" style="font-size:10.5px;" id="wiSpotHint">Spot at live price</div>
+                <div class="muted" style="font-size:10.5px;" id="wiSpotHint">Spot at last-close price</div>
               </div>
               <div style="flex:1; min-width:170px;">
                 <label style="display:flex; justify-content:space-between; font-size:11.5px;"><span>IV <span class="muted">(%)</span></span><strong id="wiIvVal">0%</strong></label>
                 <input id="wiIv" type="range" min="-50" max="50" step="1" value="0" style="width:100%;" aria-label="Implied volatility move percent">
-                <div class="muted" style="font-size:10.5px;" id="wiIvHint">IV at live level</div>
+                <div class="muted" style="font-size:10.5px;" id="wiIvHint">IV at last-close level</div>
               </div>
               <div style="flex:1; min-width:170px;">
                 <label style="display:flex; justify-content:space-between; font-size:11.5px;"><span>Next n Days</span><strong id="wiDaysVal">0d</strong></label>
@@ -3288,6 +3288,7 @@
                 <label class="field tight"><span>From (expiry)</span><input type="date" id="dashFrom"></label>
                 <label class="field tight"><span>To (expiry)</span><input type="date" id="dashTo"></label>
                 <button class="btn small" id="dashRefreshBtn" type="button">Refresh dashboard</button>
+                <button class="btn small" id="dashRunSimBtn" type="button" hidden>▶ Run Expiry Simulation to populate</button>
                 <button class="btn small" id="dashCsvTradesBtn" type="button">Power BI pack: trades CSV</button>
                 <button class="btn small" id="dashCsvSummaryBtn" type="button">Power BI pack: strategy summary CSV</button>
               </div>
@@ -4772,19 +4773,29 @@
       return s.map(function (x) { return { label: x.label, color: x.color, valueAt: x.valueAt,
         points: x.points, visible: visible[x.label] !== false && x.visible !== false }; });
     }
+    var tableSig = null;
+    function refreshTable() {
+      if (tableBox.hidden) return;
+      var sig = seriesList().filter(function (x) { return x.visible; }).map(function (x) { return x.label; }).join('|')
+        + '#' + (opts.tableSignature ? opts.tableSignature() : '');
+      if (sig === tableSig) return;
+      tableSig = sig; tableBox.innerHTML = buildTable();
+    }
     function buildToggles() {
       controls.innerHTML = '';
-      seriesList().forEach(function (s) {
+      // hideToggles: caller already has the one series-toggle set (payoff
+      // checkboxes) — do not duplicate it here.
+      (opts.hideToggles ? [] : seriesList()).forEach(function (s) {
         var lab = document.createElement('label');
         lab.style.cssText = 'display:inline-flex;gap:4px;align-items:center;cursor:pointer;';
         var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = s.visible;
-        cb.addEventListener('change', function () { visible[s.label] = cb.checked; if (opts.onToggle) opts.onToggle(s.label, cb.checked); });
+        cb.addEventListener('change', function () { visible[s.label] = cb.checked; if (opts.onToggle) opts.onToggle(s.label, cb.checked); refreshTable(); });
         lab.appendChild(cb); lab.appendChild(document.createTextNode(s.label)); controls.appendChild(lab);
       });
       var tb = document.createElement('button'); tb.type = 'button'; tb.textContent = 'Data table';
       tb.addEventListener('click', function () {
         tableBox.hidden = !tableBox.hidden;
-        if (!tableBox.hidden) tableBox.innerHTML = buildTable();
+        if (!tableBox.hidden) { tableSig = null; refreshTable(); }
       });
       controls.appendChild(tb);
       var pb = document.createElement('button'); pb.type = 'button'; pb.textContent = 'PNG';
@@ -4820,8 +4831,9 @@
       if (x === null) { readout.textContent = pinned !== null
         ? 'Pinned at ' + Math.round(pinned).toLocaleString('en-IN') + ' — hover to compare, click again to move pin'
         : 'Hover / touch the chart for spot + P&L · click to pin a marker'; return; }
+      x = Math.round(x); // same rounded spot the chart tooltip/pin use — one value path
       var vals = window.PayoffMath ? PayoffMath.crosshairData(seriesList(), x, pinned) : [];
-      readout.innerHTML = '<strong>' + (opts.xLabel || 'Spot') + ' ' + Math.round(x).toLocaleString('en-IN') + '</strong> · ' +
+      readout.innerHTML = '<strong>' + (opts.xLabel || 'Spot') + ' ' + x.toLocaleString('en-IN') + '</strong> · ' +
         vals.filter(function (v) { return v.visible; }).map(function (v) {
           return v.label + ' ' + fmtRs(v.y) + (v.delta !== null ? ' (Δ vs pin ' + fmtRs(v.delta) + ')' : '');
         }).join(' · ') + (pinned !== null ? ' · pin ' + Math.round(pinned).toLocaleString('en-IN') : '');
@@ -4834,12 +4846,12 @@
     canvas.addEventListener('pointerup', function (e) {
       if (downX !== null && Math.abs(e.clientX - downX) < 5) {
         var x = xAt(e.clientX);
-        if (x !== null) { pinned = (pinned !== null && Math.abs(pinned - x) < 1) ? null : x; show(x); if (opts.onPin) opts.onPin(pinned); }
+        if (x !== null) { x = Math.round(x); pinned = (pinned !== null && Math.abs(pinned - x) < 1) ? null : x; show(x); if (opts.onPin) opts.onPin(pinned); }
       }
       downX = null;
     });
     buildToggles();
-    return { refresh: buildToggles, getPinned: function () { return pinned; }, readout: readout };
+    return { refresh: buildToggles, refreshTable: refreshTable, getPinned: function () { return pinned; }, readout: readout };
   };
   /* Dashboard painters: bars / line with hover value readout (title + div). */
   function prep(canvas, h) {
@@ -4857,15 +4869,16 @@
       if (!items || !items.length) { ctx.fillText(opts.empty || 'No data in scope.', 4, 32); canvas._masterBars = []; return; }
       var vals = items.map(function (i) { return Number(i.value) || 0; });
       var lo = Math.min(0, Math.min.apply(null, vals)), hi = Math.max(0, Math.max.apply(null, vals));
-      var top = 20, bot = p.h - 28, plotH = bot - top, span = (hi - lo) || 1;
+      var top = 20, bot = p.h - 46, plotH = bot - top, span = (hi - lo) || 1;
+      var labelStep = Math.max(1, Math.ceil(items.length / Math.max(1, Math.floor((p.w - 16) / 52))));
       var y0 = top + (hi / span) * plotH, bw = Math.max(2, (p.w - 16) / items.length - 3);
       canvas._masterBars = items.map(function (it, i) {
         var x = 8 + i * ((p.w - 16) / items.length), v = Number(it.value) || 0;
         var y = top + ((hi - v) / span) * plotH;
         ctx.fillStyle = v >= 0 ? '#16a34a' : '#dc2626';
         ctx.fillRect(x, Math.min(y, y0), bw, Math.max(1, Math.abs(y0 - y)));
-        ctx.fillStyle = '#64748b'; ctx.save(); ctx.translate(x + bw / 2, bot + 4); ctx.rotate(-0.5);
-        ctx.textAlign = 'right'; ctx.fillText(String(it.label).slice(0, 22), 0, 8); ctx.restore();
+        if (i % labelStep === 0) { ctx.fillStyle = '#64748b'; ctx.save(); ctx.translate(x + bw / 2, bot + 4); ctx.rotate(-0.9);
+        ctx.textAlign = 'right'; ctx.fillText(String(it.label).slice(0, 18), 0, 8); ctx.restore(); }
         return { x: x, w: bw, label: it.label, value: v, extra: it.extra || '' };
       });
       ctx.strokeStyle = '#94a3b8'; ctx.beginPath(); ctx.moveTo(4, y0); ctx.lineTo(p.w - 4, y0); ctx.stroke();
@@ -5043,6 +5056,13 @@
         chainSearch: '',
         oiChartTab: 'oi'
       };
+      // State-aware "live": only a connected chain whose timestamp is fresh
+      // (PayoffMath.chainAgeLabel — same-day, <=20 min) may be called live;
+      // everything else is last close / cached, never live.
+      function chainIsLive() {
+        return state.dataSourceState === 'connected'
+          && !PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale;
+      }
 
       const templates = [
 {
@@ -7456,7 +7476,7 @@
         if (liveEl) {
           const mtmModel = state.legs.some((l) => ltpFor(l).modeled);
           const mtmLabel = liveEl.closest('.metric')?.querySelector('.k');
-          if (mtmLabel) mtmLabel.textContent = mtmModel ? 'MTM P&L (~model legs)' : 'Live P&L (MTM)';
+          if (mtmLabel) mtmLabel.textContent = mtmModel ? 'MTM P&L (~model legs)' : (chainIsLive() ? 'Live P&L (MTM)' : 'P&L (MTM, last close)');
           liveEl.textContent = hasLive ? (mtmModel ? '~' : '') + (livePnl >= 0 ? `+${formatMoney(livePnl)}` : formatMoney(livePnl)) : '--';
           liveEl.className = `v ${hasLive ? (livePnl >= 0 ? 'positive' : 'negative') : ''}`;
         }
@@ -7883,6 +7903,9 @@
             ctx.fillText(`Target: ${formatMoney(hTheo)}`, tx + 8, ty + 46);
           }
         }
+        // Keep an open crosshair data table in sync with legs/toggles
+        // (signature-guarded, so hover redraws don't rebuild it).
+        if (window.__payoffCrosshair) window.__payoffCrosshair.refreshTable();
       }
 
       // Option chain panel — two modes. Trade (default): ITM Prob | IV |
@@ -9257,12 +9280,14 @@
             ? ` · Target: hold to 5 DTE — ${daysTo5} day${daysTo5 === 1 ? '' : 's'} left`
             : ` · <strong>Reached 5 DTE — close the trade</strong>`);
           const entryNote = active.entryDate ? ` · Entered ${active.entryDate}${active.entrySpot ? ' @ ' + format(active.entrySpot) : ''}` : '';
-          statusEl.innerHTML = `Active Paper Trade: <strong>${active.name}</strong> · Live P&L: <strong class="${pnlUnknown ? '' : (livePnl >= 0 ? 'positive' : 'negative')}">${pnlUnknown ? '— loading live quotes…' : formatMoney(livePnl)}</strong>${entryNote}${targetNote}`;
+          statusEl.innerHTML = `Active Paper Trade: <strong>${active.name}</strong> · ${chainIsLive() ? 'Live' : 'Last-close'} P&L: <strong class="${pnlUnknown ? '' : (livePnl >= 0 ? 'positive' : 'negative')}">${pnlUnknown ? '— loading quotes…' : formatMoney(livePnl)}</strong>${entryNote}${targetNote}`;
           statusEl.className = 'paper-status';
 
           // Update global Live Paper Banner
           if (banner) {
             banner.hidden = false;
+            const bwEl = $('#bannerLiveWord');
+            if (bwEl) bwEl.textContent = chainIsLive() ? 'LIVE PAPER TRADE' : 'PAPER TRADE (last close)';
             const nameEl = $('#bannerTradeName');
             const pnlEl = $('#bannerLivePnl');
             const hintEl = $('#bannerBotHint');
@@ -9528,7 +9553,7 @@
         // No usable chain rows (e.g. the simulated offline fallback, whose
         // records.data is empty) means there is no market to judge against —
         // the deploy signal stays "—" instead of guessing from empty data.
-        // ivPct is the CHAIN IV percentile: the share of today's chain
+        // ivPct is the CHAIN IV percentile: the share of loaded chain
         // strikes (within ±15% of ATM) whose IV sits below the ATM IV.
         // It is NOT the ATM IV, NOT a time-series IV percentile and NOT
         // IV Rank — the deploy pill labels it "IV Pct" and the tooltip
@@ -9625,7 +9650,7 @@
         const name = t.name || '';
         const pcrTxt = Number.isFinite(mkt.pcr) ? mkt.pcr.toFixed(2) : '—';
         const ivTxt = Number.isFinite(mkt.ivPct) ? Math.round(mkt.ivPct) + '%' : '—';
-        const ivDef = `IV percentile (chain) ${ivTxt} — ${ivTxt} of today's chain strikes price below ATM IV. `;
+        const ivDef = `IV percentile (chain) ${ivTxt} — ${ivTxt} of the loaded chain's strikes price below ATM IV. `;
         // Canvas Keepers (round 10): the regime decides the deploy
         // verdict — Yes on BULL/BEAR, No on NO_TRADE/RANGE, Unknown
         // when the daily history is not loaded. The pill title names
@@ -9651,7 +9676,7 @@
         }
         if (!Number.isFinite(mkt.ivPct)) return { cls: 'dep-unk', text: 'Deploy: Unknown — no live IV data', title: 'IV percentile is unavailable from the current chain.', deployText: 'Deploy: Unknown — no live IV data', ivText: 'IV Pct —', ivTitle: 'IV percentile is unavailable from the current chain.' };
         // The pill number is the chain IV percentile (see marketSnapshot):
-        // the share of today's chain strikes pricing below ATM IV.
+        // the share of loaded chain strikes pricing below ATM IV.
         if (t.risk === 'Defined') {
           const pcrNote = (mkt.pcr >= 0.8 && mkt.pcr <= 1.2) ? '' : ' · PCR ' + pcrTxt;
           const pcrWarn = (mkt.pcr >= 0.8 && mkt.pcr <= 1.2) ? '' : ' PCR ' + pcrTxt + ' is outside the ideal 0.8-1.2 PCR band; watch for a directional move.';
@@ -11431,12 +11456,13 @@
       // the series toggles; helper toggles sync them.
       if (window.attachCrosshair) {
         const toggleMap = { 'Expiry payoff': '#showPayoff', 'Today / target ~model': '#showTheoreticalPnl' };
-        attachCrosshair(canvas, {
-          xLabel: 'Spot', xStep: 50, pngName: 'nifty-payoff',
+        window.__payoffCrosshair = attachCrosshair(canvas, {
+          xLabel: 'Spot', xStep: 50, pngName: 'nifty-payoff', hideToggles: true,
+          tableSignature: () => JSON.stringify(state.legs) + '|' + ($('#scenarioDte')?.value || '') + '|' + ($('#scenarioIvShift')?.value || ''),
           getPlot: () => state.chartPlot ? { left: state.chartPlot.left, width: state.chartPlot.width, minX: state.chartPlot.minX, maxX: state.chartPlot.maxX } : null,
           series: () => [
             { label: 'Expiry payoff', color: '#3b82f6', valueAt: (x) => state.legs.length ? payoffAt(x) : null, visible: $('#showPayoff')?.checked !== false },
-            { label: 'Today / target ~model', color: '#1f6fb2', valueAt: (x) => state.legs.length ? modeledPnlAt(x, 0, 0) : null, visible: $('#showTheoreticalPnl')?.checked !== false }
+            { label: 'Today / target ~model', color: '#1f6fb2', valueAt: (x) => state.legs.length ? modeledPnlAt(x, number($('#scenarioDte').value), number($('#scenarioIvShift').value) / 100) : null, visible: $('#showTheoreticalPnl')?.checked !== false }
           ],
           onToggle: (label, on) => { const sel = toggleMap[label]; if (sel && $(sel)) { $(sel).checked = on; drawCombinedChart(canvas); } },
           onHover: (x) => { state.hoverSpot = Math.round(x); drawCombinedChart(canvas); },
@@ -11560,8 +11586,9 @@
         set('#wiSpotVal', `${w.spotPct > 0 ? '+' : ''}${w.spotPct}%`);
         set('#wiIvVal', `${w.ivPct > 0 ? '+' : ''}${w.ivPct}%`);
         set('#wiDaysVal', `${w.days}d`);
-        set('#wiSpotHint', w.spotPct !== 0 && spot > 0 ? `Spot ${format(Math.round(spot * (1 + w.spotPct / 100)))} (live ${format(spot)})` : 'Spot at live price');
-        set('#wiIvHint', w.ivPct !== 0 ? `IV ${(atmIvPct * (1 + w.ivPct / 100)).toFixed(1)}% (live ${atmIvPct.toFixed(1)}% CE+PE avg)` : 'IV at live level (CE+PE avg)');
+        const liveW = chainIsLive() ? 'live' : 'last close';
+        set('#wiSpotHint', w.spotPct !== 0 && spot > 0 ? `Spot ${format(Math.round(spot * (1 + w.spotPct / 100)))} (${liveW} ${format(spot)})` : `Spot at ${liveW} price`);
+        set('#wiIvHint', w.ivPct !== 0 ? `IV ${(atmIvPct * (1 + w.ivPct / 100)).toFixed(1)}% (${liveW} ${atmIvPct.toFixed(1)}% CE+PE avg)` : `IV at ${liveW} level (CE+PE avg)`);
         const d = new Date(Date.now() + w.days * 86400000);
         set('#wiDaysHint', w.days !== 0 ? `Valued ${d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}` : 'Valued today');
         const dp = $('#wiDate');
@@ -12369,7 +12396,7 @@
                 quotes: window.historicalCsv?.optionQuotes,
                 entryIso, exitIso
               }, exitIvUse);
-              trades.forEach(t => { t.strategy = strat.name; t.expiry = expiry; allTrades.push(t); });
+              trades.forEach(t => { t.strategy = strat.name; t.group = strat.group; t.expiry = expiry; allTrades.push(t); });
             });
 
             completed++;
@@ -16547,7 +16574,7 @@ function finishBacktest() {
             <td><button class="btn small" type="button" data-scr-backtest="${r.name.replace(/"/g, '&quot;')}">BACKTEST</button></td>
           </tr>`).join('') || '<tr><td colspan="9" style="text-align:center; padding:16px;">No strategies match the filters.</td></tr>';
         const note = document.getElementById('screenerNote');
-        if (note) note.textContent = `Showing ${filtered.length} of ${rows.length} strategies. Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. IV Rank / IV Percentile / HV are computed from our daily closes + IVs (Jan 2025 – present). Current IV is the chain CE+PE-average ATM IV when a chain is loaded (default 15% otherwise — not live); the dashboard's ATM IV is the CE-first IV and its percentile is across today's chain strikes, not 1y history.`;
+        if (note) note.textContent = `Showing ${filtered.length} of ${rows.length} strategies. Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. IV Rank / IV Percentile / HV are computed from our daily closes + IVs (Jan 2025 – present). Current IV is the chain CE+PE-average ATM IV when a chain is loaded (default 15% otherwise — not live); the dashboard's ATM IV is the CE-first IV and its percentile is across the loaded chain's strikes, not 1y history.`;
       }
 
       document.getElementById('section-screener')?.addEventListener('toggle', (e) => { if (e.target.open) renderScreener(); });
@@ -17015,10 +17042,14 @@ function finishBacktest() {
         );
 
         const container = $('#calendarEvents');
-        const today = new Date();
-        container.innerHTML = allEvents.slice().sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999'))).map(e => { if (!e.date) return `<div style="padding:8px; border-bottom:1px solid var(--border);"><div style="font-size:10px; color:var(--muted);">${e.type}: ${e.notes}</div></div>`;
-          const eventDate = new Date(e.date);
-          const daysUntil = Math.ceil((eventDate - today) / (1000 * 60 * 60 * 24));
+        const nowD = new Date();
+        const todayIso = nowD.getFullYear() + '-' + String(nowD.getMonth() + 1).padStart(2, '0') + '-' + String(nowD.getDate()).padStart(2, '0');
+        const sortedEv = allEvents.slice().sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999')));
+        // Past events (incl. past custom events) never sit under Upcoming.
+        const upcomingEv = sortedEv.filter((e) => !e.date || e.date >= todayIso);
+        const pastEv = sortedEv.filter((e) => e.date && e.date < todayIso).reverse();
+        const renderEv = (e) => { if (!e.date) return `<div style="padding:8px; border-bottom:1px solid var(--border); white-space:normal; overflow-wrap:anywhere;"><div style="font-size:10px; color:var(--muted); white-space:normal; overflow-wrap:anywhere;">${e.type}: ${e.notes}</div></div>`;
+          const daysUntil = Math.round((Date.parse(e.date) - Date.parse(todayIso)) / 86400000);
           const isPast = daysUntil < 0;
           const impactColor = e.impact === 'HIGH' ? 'var(--red)' : e.impact === 'MEDIUM' ? 'var(--amber)' : 'var(--green)';
           return `
@@ -17027,13 +17058,16 @@ function finishBacktest() {
                 <span style="font-weight:600;">${e.date}</span>
                 <span style="color:${impactColor}; font-size:10px; font-weight:700;">${e.impact}</span>
               </div>
-              <div style="font-size:10px; color:var(--muted);">${e.type}: ${e.notes}</div>
+              <div style="font-size:10px; color:var(--muted); white-space:normal; overflow-wrap:anywhere;">${e.type}: ${e.notes}</div>
               <div style="font-size:10px; margin-top:2px; ${daysUntil >= 0 && daysUntil <= 7 ? 'color:var(--red);font-weight:600;' : 'color:var(--muted);'}">
                 ${isPast ? '✅ Past' : daysUntil === 0 ? '🔴 TODAY' : `${daysUntil} days`}
               </div>
             </div>
           `;
-        }).join('');
+        };
+        container.innerHTML = (upcomingEv.length ? upcomingEv.map(renderEv).join('')
+            : '<div class="muted" style="padding:8px;">No upcoming events.</div>')
+          + (pastEv.length ? '<h4 style="margin:12px 0 4px;">Past events</h4>' + pastEv.map(renderEv).join('') : '');
       }
 
       function addCustomEvent() {
@@ -19750,11 +19784,26 @@ function finishBacktest() {
         }));
         return rows;
       }
+      // One group derivation for stored AND run rows: the stored rows'
+      // group (t.group || bucket label) keyed by strategy name. Run trades
+      // carry no group, so without this the slicer (built from stored
+      // groups, e.g. 'Long Range 75%+') matched 0 run trades.
+      function dashboardGroupByName() {
+        const map = {};
+        dashboardStoredRows('stored45').forEach((r) => { if (!(r.strategy in map)) map[r.strategy] = r.group; });
+        return map;
+      }
       function dashboardRunRows() {
         const trades = window.lastBacktestResults?.allTrades || [];
-        return trades.map((t) => ({ strategy: t.strategy || '', group: t.group || 'Backtest run',
-          expiry: String(t.expiry || '').slice(0, 10), entry: String(t.entryDate || '').slice(0, 10),
-          exit: String(t.exitDate || '').slice(0, 10), pnl: Number(t.pnl), costs: t.costs ?? '',
+        const groupByName = dashboardGroupByName();
+        // Run expiries are 'DD-Mon-YYYY' (formatExpiryDate); the aggregator
+        // buckets by ISO prefix, so un-normalised dates put the DAY in the
+        // heatmap's year row. Normalise every date to ISO here.
+        const iso = (v) => BacktestCore.isoDay(v) || String(v || '').slice(0, 10);
+        return trades.map((t) => ({ strategy: t.strategy || '',
+          group: groupByName[t.strategy] || t.group || 'Backtest run',
+          expiry: iso(t.expiry), entry: iso(t.entryDate),
+          exit: iso(t.exitDate), pnl: Number(t.pnl), costs: t.costs ?? '',
           measure: 'backtest run (this session, current engine convention)',
           provenance: t.quoteSource ? 'quoteSource=' + t.quoteSource : 'real run result' }))
           .filter((r) => Number.isFinite(r.pnl));
@@ -19766,9 +19815,13 @@ function finishBacktest() {
           : measure === 'storedRolling' ? 'rolling (stored validated)' : '45-DTE after-tax (stored validated)';
         const groupSel = $('#dashGroup');
         const stored = dashboardStoredRows(measure === 'run' ? 'stored45' : measure);
-        const groups = [...new Set(stored.map((r) => r.group))].sort();
-        if (groupSel && groupSel.options.length <= 1) {
-          groups.forEach((g) => groupSel.appendChild(new Option(g, g)));
+        const groups = [...new Set([...stored.map((r) => r.group),
+          ...dashboardRunRows().map((r) => r.group)])].sort();
+        if (groupSel) {
+          const cur = groupSel.value || 'all';
+          groupSel.innerHTML = '<option value="all">All groups</option>'
+            + groups.map((g) => '<option value="' + g.replace(/"/g, '&quot;') + '">' + g + '</option>').join('');
+          groupSel.value = groups.includes(cur) ? cur : 'all';
         }
         const group = groupSel ? groupSel.value : 'all';
         const from = $('#dashFrom')?.value || '', to = $('#dashTo')?.value || '';
@@ -19783,14 +19836,19 @@ function finishBacktest() {
             .sort((a, b) => b.winRate - a.winRate)
             .map((r) => ({ label: r.strategy, value: r.winRate * 1000, extra: 'win ' + r.winRate.toFixed(1) + '% (' + measureLabel + ')' })),
             { title: 'Win-rate bars (value shown ×1000; hover for %)', measure: measureLabel });
+          const emptyMsg = 'Run Expiry Simulation to populate — stored rows have no per-trade series.';
           ['dashByMonth', 'dashByYear', 'dashHistogram'].forEach((id) =>
-            MasterCharts.bars($('#' + id), [], { title: id.replace('dash', ''), measure: measureLabel, empty: 'Needs per-trade run data — see scope note.' }));
+            MasterCharts.bars($('#' + id), [], { title: id.replace('dash', ''), measure: measureLabel, empty: emptyMsg }));
           ['dashEquity', 'dashDrawdown'].forEach((id) =>
-            MasterCharts.line($('#' + id), [], { title: id.replace('dash', ''), measure: measureLabel, empty: 'Needs per-trade run data — see scope note.' }));
-          const heat = $('#dashHeatmap'); if (heat) heat.innerHTML = '<span class="muted">Needs per-trade run data.</span>';
+            MasterCharts.line($('#' + id), [], { title: id.replace('dash', ''), measure: measureLabel, empty: emptyMsg }));
+          const heat = $('#dashHeatmap'); if (heat) heat.innerHTML = '<span class="muted">' + emptyMsg + '</span>';
+          const simBtn = $('#dashRunSimBtn');
+          if (simBtn) { simBtn.hidden = false; simBtn.style.outline = '2px solid var(--amber, #d97706)';
+            simBtn.textContent = dashboardRunRows().length ? 'Switch to Backtest run measure' : '▶ Run Expiry Simulation to populate'; }
           const ht = $('#dashHeatTitle'); if (ht) ht.textContent = 'Month × year P&L heatmap — ' + measureLabel;
           return;
         }
+        const simBtn2 = $('#dashRunSimBtn'); if (simBtn2) simBtn2.hidden = true;
         const rows = dashboardRunRows();
         const agg = PayoffMath.dashboardAggregate(rows, { group, from, to });
         if (scopeEl) scopeEl.textContent = rows.length
@@ -19830,6 +19888,14 @@ function finishBacktest() {
       ['dashMeasure', 'dashGroup', 'dashFrom', 'dashTo'].forEach((id) =>
         document.getElementById(id)?.addEventListener('change', renderBacktestDashboard));
       document.getElementById('dashRefreshBtn')?.addEventListener('click', renderBacktestDashboard);
+      document.getElementById('dashRunSimBtn')?.addEventListener('click', () => {
+        if (dashboardRunRows().length) { const m = $('#dashMeasure'); if (m) m.value = 'run'; renderBacktestDashboard(); return; }
+        const rb = document.getElementById('runBacktestBtn');
+        if (rb) { rb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          rb.style.outline = '3px solid var(--amber, #d97706)';
+          setTimeout(() => { rb.style.outline = ''; }, 4000); }
+        toast('Set backtest parameters, then Run Expiry Simulation — the dashboard time charts populate from that run.');
+      });
       document.getElementById('dashCsvTradesBtn')?.addEventListener('click', () => {
         const rows = dashboardRunRows();
         if (!rows.length) { toast('Run a backtest first — the trades pack is one row per real run trade.'); return; }
