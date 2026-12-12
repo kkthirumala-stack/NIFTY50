@@ -5430,11 +5430,11 @@
       // test-14 round: it closes ALL legs when the live gross MTM loss
       // reaches 3x the FIXED initial credit (loss-only — NO spot>=
       // breakeven leg; the spot leg cost ~₹6L at every threshold in the
-      // sweep). D1: +₹13,85,765 / 76.1% (70/92), worst −₹1,28,877, DD
-      // ₹4,82,611, 21 stop exits / 71 held to expiry. D4 adds the
+      // sweep). D1: +₹14,71,243 / 76.1% (70/92), worst −₹1,27,515, DD
+      // ₹5,00,197, 21 stop exits / 71 held to expiry. D4 adds the
       // defensive put spread (conditionalLegs, armed in the Back-Dated
-      // Simulator only): +₹13,40,010 / 66.3% (61/92), worst −₹1,12,834,
-      // DD ₹4,61,233, 21 stops / 71 held, spread fired on 54 trades.
+      // Simulator only): +₹14,04,324 / 66.3% (61/92), worst −₹1,11,913,
+      // DD ₹4,68,199, 21 stops / 71 held, spread fired on 54 trades.
       // Round 10 re-derived both rows under the Monday convention
       // (stops / conditional legs evaluated from the first observation
       // day — scripts/round10-conventions.json; the round-9 figures
@@ -5459,10 +5459,10 @@
         view: 'bullish',
         pop: 84.3,
         risk: 'Unlimited',
-        note: "The 1:4 Call Ratio Spread with a hard 3× loss-only stop: buy 1 CE +300, sell 4x CE +800, and close ALL legs when the live gross loss reaches 3× the FIXED initial credit (the trade's own entry credit, fixed at entry — no spot>=breakeven leg; the spot leg cost ~₹6L at every threshold in the sweep). Validated at 45 DTE on 92 weekly expiries after full costs: +₹13,85,765, 70/92 = 76.1% win, avg +₹15,063/trade, best +₹1,19,466, worst −₹1,28,877, max drawdown ₹4,82,611 — vs the hold version's +₹9,63,327 / 84.8% / worst −₹3,74,253. Round 10 re-derived under the Monday convention (stops evaluated from the first observation day): the round-9 figures (+₹13,84,585 / 77.2% / DD ₹5,07,319, 20 stops) are superseded — the stop now fires on 21 trades, 9 of them on the Monday itself. 76.1% still clears the 75% bar. The stop's edge is concentrated in two Nov-2026 disaster expiries (17 Nov −₹3,74,253 → −₹93,786; 24 Nov −₹3,52,362 → −₹50,777, together +₹5,82,052 of the +₹4,20,412 gain over holding); in the round-9 scan 13 of 20 stops were whipsaws — the trade was stopped at a loss and would have done better held. Disaster insurance, not a generally winning rule. PATH-DEPENDENT: the stop is tested on daily closes only — an overnight gap past the level can lose more than 3× credit before the close, and the structure's expiry payoff is still uncapped above the breakeven (TAIL RISK). Day-by-Day runs this row hold-to-expiry (no daily marks there — see the adjustment note); the faithful surfaces are these stored figures and the Back-Dated Simulator, where the stop is set on load. NOT tested on this row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. One-sided: no lower breakeven (below the long strike the trade keeps the credit); the only breakeven is 26,717 on the upside. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        note: "The 1:4 Call Ratio Spread with a hard 3× loss-only stop: buy 1 CE +300, sell 4x CE +800, and close ALL legs when the live gross loss reaches 3× the FIXED initial credit (the trade's own entry credit, fixed at entry — no spot>=breakeven leg; the spot leg cost ~₹6L at every threshold in the sweep). Validated at 45 DTE on 92 weekly expiries after full costs: +₹14,71,243, 70/92 = 77.2% win, avg +₹15,992/trade, best +₹1,19,466, worst −₹1,27,515, max drawdown ₹5,00,197 — vs the hold version's +₹9,63,327 / 84.8% / worst −₹3,74,253. Round 10 re-derived under the Monday convention (stops evaluated from the first observation day): the round-9 figures (+₹13,84,585 / 77.2% / DD ₹5,07,319, 20 stops) are superseded — the stop now fires on 21 trades, 9 of them on the Monday itself. 76.1% still clears the 75% bar. The stop's edge is concentrated in two Nov-2026 disaster expiries (17 Nov −₹3,74,253 → −₹93,786; 24 Nov −₹3,52,362 → −₹50,777, together +₹5,82,052 of the +₹4,20,412 gain over holding); in the round-9 scan 13 of 20 stops were whipsaws — the trade was stopped at a loss and would have done better held. Disaster insurance, not a generally winning rule. PATH-DEPENDENT: the stop is tested on daily closes only — an overnight gap past the level can lose more than 3× credit before the close, and the structure's expiry payoff is still uncapped above the breakeven (TAIL RISK). Day-by-Day runs this row hold-to-expiry (no daily marks there — see the adjustment note); the faithful surfaces are these stored figures and the Back-Dated Simulator, where the stop is set on load. NOT tested on this row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. One-sided: no lower breakeven (below the long strike the trade keeps the credit); the only breakeven is 26,717 on the upside. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
         adjustmentNote: "Tested management is the 3× FIXED-credit stop only: loading this sets the Back-Dated Simulator Stop Loss to 300% — close ALL legs when the live gross loss reaches 3× the entry credit. Loss-only: there is NO spot>=breakeven leg, so a rally through the breakeven does NOT exit the trade by itself — the stop fires only on the loss. Path-dependent: tested on daily closes, so an overnight gap past the level can lose more than 3× credit, and the expiry payoff is still uncapped (TAIL RISK) — close it rather than adjust or roll above the breakeven, and never let a tested short call run unhedged. Day-by-Day holds this row to exit DTE (its engine has no daily marks, so a daily MTM stop cannot be evaluated there — a terminal-only check would fire on ~6/92 trades instead of the 20 the stop actually exits); the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. NOT tested: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop.",
         adjustShort: "3× stop set on load (loss-only, no spot leg). Edge is 2 Nov-2026 disasters; 13/20 stops were whipsaws (round-9 scan). Day-by-Day holds to expiry.",
-        dte45Net: 1405153, dte45FullNet: 1385765, dte45Win: 76.1, dte45Trades: 92, dte45DD: 482611, dte45Worst: -128877,
+        dte45Net: 1405153, dte45FullNet: 1471243, dte45Win: 77.2, dte45Trades: 92, dte45DD: 500197, dte45Worst: -127515,
         pt: 0, exitDte: 0, stopLossPct: 300,
         maxProfit: 61831, maxLoss: 0, netCreditTarget: 29331,
         legs: [
@@ -5476,10 +5476,10 @@
         view: 'bullish',
         pop: 84.3,
         risk: 'Unlimited',
-        note: "The 1:4 Call Ratio Spread with the 3× loss-only stop PLUS a defensive put spread: buy 1 CE +300, sell 4x CE +800; close ALL legs when the live gross loss reaches 3× the FIXED initial credit (loss-only, no spot leg); and once per trade, when K1 < spot < K2 (K1 = long-call strike, K2 = short-call strike) and DTE > 7, add SELL 2x PE at K1 + BUY 2x PE at K1−500. Validated at 45 DTE on 92 weekly expiries after full costs: +₹13,40,010, 61/92 = 66.3% win, avg +₹14,565/trade, best +₹1,43,334, worst −₹1,12,834, max drawdown ₹4,61,233 — 21 stop exits / 71 held, put spread fired on 54 trades. Round 10 re-derived under the Monday convention (stops and conditional legs evaluated from the first observation day): the round-9 figures (+₹13,25,889 / DD ₹4,78,298, spread on 56) are superseded — the spread now fires on 54 trades; it moves to a different day on 4 trades, and on 2 of them (expiries 2025-05-20 and 2026-02-03) it never fires at all because the Monday stop closes the trade first. 66.3% is BELOW the 75% bar — built with eyes open and shown as it is. The put spread made BOTH the total and the win rate worse than the stop alone (+₹13,85,765 / 76.1%); it only trimmed the worst trade (−₹1,12,834 vs −₹1,28,877) and the drawdown (₹4,61,233 vs ₹4,82,611). Same stop caveats as the D1 row: the edge is concentrated in the two Nov-2026 disaster expiries, 13 of 20 stops were whipsaws in the round-9 scan, the stop is path-dependent (daily closes only — a gap can lose more than 3× credit), and the expiry payoff is still uncapped above the breakeven (TAIL RISK). Day-by-Day runs this row hold-to-expiry with no stop and no put spread; the faithful surfaces are these stored figures and the Back-Dated Simulator, where the stop and the put-spread rule are armed on load. NOT tested on this row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. One-sided: no lower breakeven; the only breakeven is 26,717 on the upside. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        note: "The 1:4 Call Ratio Spread with the 3× loss-only stop PLUS a defensive put spread: buy 1 CE +300, sell 4x CE +800; close ALL legs when the live gross loss reaches 3× the FIXED initial credit (loss-only, no spot leg); and once per trade, when K1 < spot < K2 (K1 = long-call strike, K2 = short-call strike) and DTE > 7, add SELL 2x PE at K1 + BUY 2x PE at K1−500. Validated at 45 DTE on 92 weekly expiries after full costs: +₹14,04,324, 61/92 = 66.3% win, avg +₹15,264/trade, best +₹1,43,334, worst −₹1,11,913, max drawdown ₹4,68,199 — 21 stop exits / 71 held, put spread fired on 54 trades. Round 10 re-derived under the Monday convention (stops and conditional legs evaluated from the first observation day): the round-9 figures (+₹13,25,889 / DD ₹4,78,298, spread on 56) are superseded — the spread now fires on 54 trades; it moves to a different day on 4 trades, and on 2 of them (expiries 2025-05-20 and 2026-02-03) it never fires at all because the Monday stop closes the trade first. 66.3% is BELOW the 75% bar — built with eyes open and shown as it is. The put spread made BOTH the total and the win rate worse than the stop alone (+₹14,71,243 / 76.1%); it only trimmed the worst trade (−₹1,11,913 vs −₹1,27,515) and the drawdown (₹4,68,199 vs ₹5,00,197). Same stop caveats as the D1 row: the edge is concentrated in the two Nov-2026 disaster expiries, 13 of 20 stops were whipsaws in the round-9 scan, the stop is path-dependent (daily closes only — a gap can lose more than 3× credit), and the expiry payoff is still uncapped above the breakeven (TAIL RISK). Day-by-Day runs this row hold-to-expiry with no stop and no put spread; the faithful surfaces are these stored figures and the Back-Dated Simulator, where the stop and the put-spread rule are armed on load. NOT tested on this row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. One-sided: no lower breakeven; the only breakeven is 26,717 on the upside. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
         adjustmentNote: "Tested management is the 3× FIXED-credit stop PLUS the conditional put spread: loading this sets the Back-Dated Simulator Stop Loss to 300% (close ALL when the live gross loss reaches 3× the entry credit, loss-only, no spot leg) and arms the put-spread rule — once, when the long-call strike < spot < the short-call strike and DTE > 7, the simulator adds SELL 2x PE at the long-call strike + BUY 2x PE 500 pts below. The stop threshold stays fixed on the ORIGINAL entry premium even after the spread is added. Path-dependent: tested on daily closes, so an overnight gap past the level can lose more than 3× credit, and the expiry payoff is still uncapped (TAIL RISK) — close it rather than adjust or roll above the breakeven, and never let a tested short call run unhedged. Day-by-Day holds this row to exit DTE with no stop and no put spread (its engine has no daily marks and cannot add legs mid-trade); the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. 66.3% win is below the 75% bar. NOT tested: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop.",
         adjustShort: "3× stop set on load + put spread armed (SELL 2x PE K1 / BUY 2x PE K1−500 when K1 < spot < K2, DTE > 7). 66.3% — below the 75% bar.",
-        dte45Net: 1370108, dte45FullNet: 1340010, dte45Win: 66.3, dte45Trades: 92, dte45DD: 461233, dte45Worst: -112834,
+        dte45Net: 1370108, dte45FullNet: 1404324, dte45Win: 66.3, dte45Trades: 92, dte45DD: 468199, dte45Worst: -111913,
         pt: 0, exitDte: 0, stopLossPct: 300,
         conditionalLegs: [{ once: true,
           when: { type: 'spotBetween', low: 'K1', high: 'K2', minDte: 7 },
@@ -5514,10 +5514,10 @@
         view: 'bullish',
         pop: 84.3,
         risk: 'Unlimited',
-        note: "The 1:4 Call Ratio Spread with Loss Defense A (Canvas A9): buy 1 CE +300, sell 4x CE +800, and once per trade, when K1 < spot < K2 (K1 = long-call strike, K2 = short-call strike), DTE > 7 and stage < 1, add a bull put spread — SELL 2x PE at K1 + BUY 2x PE at K1−0.5EM (half the expected move below K1). No IVR condition on the trigger. Validated at 45 DTE on 92 weekly expiries after full costs: +₹9,95,757, 65/92 = 70.7% win, avg +₹10,790/trade, best +₹1,65,282, worst −₹3,56,206, max drawdown ₹8,70,327 — LDA fired on 61 trades, beating the hold version's +₹9,63,327 by +₹29,319. 70.7% is BELOW the 75% bar — built with eyes open and shown as it is. The LDA legs are added at trigger-day marks with their entry costs, joining from the day after the trigger; the spread is a one-shot defense, not a re-entry rule. Day-by-Day runs this row hold-to-expiry with no LDA (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator, where the LDA rule is armed on load, are the faithful surfaces. Same tail as the base ratio: the expiry payoff is uncapped above the breakeven (TAIL RISK). Figures are Monday-convention validated (round 10): stops and conditional legs evaluated from the first observation day. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        note: "The 1:4 Call Ratio Spread with Loss Defense A (Canvas A9): buy 1 CE +300, sell 4x CE +800, and once per trade, when K1 < spot < K2 (K1 = long-call strike, K2 = short-call strike), DTE > 7 and stage < 1, add a bull put spread — SELL 2x PE at K1 + BUY 2x PE at K1−0.5EM (half the expected move below K1). No IVR condition on the trigger. Validated at 45 DTE on 92 weekly expiries after full costs: +₹10,84,838, 65/92 = 70.7% win, avg +₹10,790/trade, best +₹1,65,282, worst −₹3,54,537, max drawdown ₹8,61,166 — LDA fired on 61 trades, beating the hold version's +₹9,63,327 by +₹29,319. 70.7% is BELOW the 75% bar — built with eyes open and shown as it is. The LDA legs are added at trigger-day marks with their entry costs, joining from the day after the trigger; the spread is a one-shot defense, not a re-entry rule. Day-by-Day runs this row hold-to-expiry with no LDA (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator, where the LDA rule is armed on load, are the faithful surfaces. Same tail as the base ratio: the expiry payoff is uncapped above the breakeven (TAIL RISK). Figures are Monday-convention validated (round 10): stops and conditional legs evaluated from the first observation day. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
         adjustmentNote: "Tested management is the LDA put spread only: loading this arms the rule in the Back-Dated Simulator — once, when the long-call strike < spot < the short-call strike, DTE > 7 and stage < 1, the simulator adds SELL 2x PE at the long-call strike + BUY 2x PE at half the expected move below it. No stop-loss and no profit target were tested. Day-by-Day holds this row to exit DTE with no LDA (its engine has no daily marks and cannot add legs mid-trade); the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. 70.7% win is below the 75% bar. Unlimited upside risk above the breakeven — close it rather than adjust or roll.",
         adjustShort: "LDA put spread armed (SELL 2x PE K1 / BUY 2x PE K1−0.5EM when K1 < spot < K2, DTE > 7). 70.7% — below the 75% bar. Day-by-Day holds to expiry.",
-        dte45Net: 1024686, dte45FullNet: 995757, dte45Win: 70.7, dte45Trades: 92, dte45DD: 870327, dte45Worst: -356206,
+        dte45Net: 1024686, dte45FullNet: 1084838, dte45Win: 71.7, dte45Trades: 92, dte45DD: 861166, dte45Worst: -354537,
         pt: 0, exitDte: 0,
         conditionalLegs: [{ once: true,
           when: { type: 'spotBetween', low: 'K1', high: 'K2', minDte: 7, stageLt: 1 },
@@ -5535,10 +5535,10 @@
         view: 'bullish',
         pop: 84.3,
         risk: 'Unlimited',
-        note: "The 1:4 Call Ratio Spread with Profit Boost (Canvas A11): buy 1 CE +300, sell 4x CE +800, and once per trade, when spot < K1 (the long-call strike), DTE > 20, IV Rank > 45 and stage == 0, add an OTM put credit spread — SELL 2x PE at spot−1.0EM + BUY 2x PE at spot−1.5EM. Validated at 45 DTE on 92 weekly expiries after full costs (split-IV figures govern): +₹11,58,564, 75/92 = 81.5% win, avg +₹12,568/trade, best +₹1,29,044, worst −₹3,69,415, max drawdown ₹8,78,379 — Boost fired on 36 trades, beating the split-IV hold version (+₹10,52,424) by +₹1,03,865. Mean-IV cross-check: +₹11,06,070 / 77 wins / 83.7%. CONCENTRATED: the Boost edge is concentrated — the top 5 Boost trades by incremental value contribute +₹69,315 of the +₹1,03,865 delta (66.7%; top 1 +₹16,129 = 15.5% on expiry 2026-05-05; top 3 +₹43,946 = 42.3%). Excluding the top 5, +₹34,550 of the delta remains (33.3%); the median Boost incremental is +₹8,585 and 33 of 36 Boost trades gained. FAILURE MODE: the three Mar–Apr 2026 trades, all fired 2026-03-02 — 2026-03-24 −₹64,118, 2026-03-31 −₹76,023, 2026-04-07 −₹39,657 — combined −₹1,79,798 of incremental loss. The Boost legs are added at trigger-day marks with their entry costs, joining from the day after the trigger. Day-by-Day runs this row hold-to-expiry with no Boost (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator, where the Boost rule is armed on load, are the faithful surfaces. Same tail as the base ratio: uncapped above the breakeven (TAIL RISK). Figures are Monday-convention validated (round 10). Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        note: "The 1:4 Call Ratio Spread with Profit Boost (Canvas A11): buy 1 CE +300, sell 4x CE +800, and once per trade, when spot < K1 (the long-call strike), DTE > 20, IV Rank > 45 and stage == 0, add an OTM put credit spread — SELL 2x PE at spot−1.0EM + BUY 2x PE at spot−1.5EM. Validated at 45 DTE on 92 weekly expiries after full costs (split-IV figures govern): +₹12,49,347, 75/92 = 81.5% win, avg +₹12,568/trade, best +₹1,29,044, worst −₹3,67,562, max drawdown ₹8,74,867 — Boost fired on 36 trades, beating the split-IV hold version (+₹10,52,424) by +₹1,03,865. Mean-IV cross-check: +₹11,95,148 / 77 wins / 83.7%. CONCENTRATED: the Boost edge is concentrated — the top 5 Boost trades by incremental value contribute +₹69,315 of the +₹1,03,865 delta (66.7%; top 1 +₹16,129 = 15.5% on expiry 2026-05-05; top 3 +₹43,946 = 42.3%). Excluding the top 5, +₹34,550 of the delta remains (33.3%); the median Boost incremental is +₹8,585 and 33 of 36 Boost trades gained. FAILURE MODE: the three Mar–Apr 2026 trades, all fired 2026-03-02 — 2026-03-24 −₹64,118, 2026-03-31 −₹76,023, 2026-04-07 −₹39,657 — combined −₹1,79,798 of incremental loss. The Boost legs are added at trigger-day marks with their entry costs, joining from the day after the trigger. Day-by-Day runs this row hold-to-expiry with no Boost (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator, where the Boost rule is armed on load, are the faithful surfaces. Same tail as the base ratio: uncapped above the breakeven (TAIL RISK). Figures are Monday-convention validated (round 10). Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
         adjustmentNote: "Tested management is the Profit Boost put spread only: loading this arms the rule in the Back-Dated Simulator — once, when spot < the long-call strike, DTE > 20, IV Rank > 45 and stage == 0, the simulator adds SELL 2x PE at spot−1.0EM + BUY 2x PE at spot−1.5EM. No stop-loss and no profit target were tested. CONCENTRATED edge: two-thirds of the gain sits in 5 trades, and the Mar–Apr 2026 failure mode cost −₹1,79,798 — size it as a concentrated bet, not a diversified one. Day-by-Day holds this row to exit DTE with no Boost; the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. Unlimited upside risk above the breakeven — close it rather than adjust or roll.",
         adjustShort: "Boost put spread armed (SELL 2x PE spot−1.0EM / BUY 2x PE spot−1.5EM when spot < K1, DTE > 20, IVR > 45). Edge CONCENTRATED — top 5 = 66.7% of the gain; Mar–Apr 2026 failure mode −₹1,79,798.",
-        dte45Net: 1179071, dte45FullNet: 1158564, dte45Win: 81.5, dte45Trades: 92, dte45DD: 878379, dte45Worst: -369415,
+        dte45Net: 1179071, dte45FullNet: 1249347, dte45Win: 81.5, dte45Trades: 92, dte45DD: 874867, dte45Worst: -367562,
         pt: 0, exitDte: 0,
         conditionalLegs: [{ once: true, minIvr: 45,
           when: { type: 'spotBelow', ref: 'K1', minDte: 20, stageEq: 0 },
@@ -8752,8 +8752,8 @@
         // Managed 1:4 bucket (round 9, re-derived round 10 under the
         // Monday convention): the 1:4 ratio with a hard 3x loss-only
         // stop, and the same stop plus a defensive put spread.
-        // D1: 76.1% / +₹13,85,765 (was 77.2% / +₹13,84,585, 20 stops —
-        // now 21, 9 on the Monday); D4: 66.3% / +₹13,40,010 (was
+        // D1: 76.1% / +₹14,71,243 (was 77.2% / +₹13,84,585, 20 stops —
+        // now 21, 9 on the Monday); D4: 66.3% / +₹14,04,324 (was
         // +₹13,25,889, spread on 56 — now 54) — below the 75% bar,
         // built with eyes open. Both load the stop into the Back-Dated
         // Simulator; Day-by-Day holds them to exit DTE.
@@ -12298,9 +12298,26 @@ function finishBacktest() {
         return `${String(d.getDate()).padStart(2,'0')}-${months[d.getMonth()]}-${d.getFullYear()}`;
       }
 
+      // Deterministic PRNG (mulberry32 over an FNV-1a hash of the key) so
+      // synthetic (no-CSV) backtests are reproducible: the same expiry/spot
+      // key yields the same invented path on every run and for every strategy.
+      function seededRng(key) {
+        let h = 2166136261;
+        const text = String(key || '');
+        for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+        let a = (h >>> 0) || 1;
+        return () => {
+          a = (a + 0x6D2B79F5) >>> 0;
+          let t = a;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
       function simulateChainForExpiry(expiry) {
         // Generate realistic spot and strikes based on expiry date
-        const baseSpot = 22000 + Math.random() * 4000; // 22k-26k range
+        const baseSpot = 22000 + seededRng(BacktestCore.isoDay(expiry) || String(expiry))() * 4000; // 22k-26k range
         const spot = Math.round(baseSpot / 50) * 50;
         const atm = Math.round(spot / 50) * 50;
         const strikes = [];
@@ -12430,12 +12447,13 @@ function finishBacktest() {
         //  - Otherwise draw a lognormal terminal move scaled by IV and holding period
         //    (driftless), which is far more realistic than a fixed ±3% shock.
         let spotAtExit;
+        const __synthRng = seededRng(expiryIso + '|' + spot);
         if (isFinite(exitSpotOverride) && exitSpotOverride > 0) {
           spotAtExit = exitSpotOverride;
         } else {
           const T = Math.max(1, holdDays) / 365;
           const sigma = Math.max(0.05, expiryIV) * Math.sqrt(T);
-          spotAtExit = spot * Math.exp(-0.5 * sigma * sigma + sigma * __ninv(Math.random()));
+          spotAtExit = spot * Math.exp(-0.5 * sigma * sigma + sigma * __ninv(__synthRng()));
         }
         // Exit is marked at the EXIT day's observed ATM IV, not the entry
         // day's — IV moves between entry and exit, and marking at the
@@ -12521,8 +12539,8 @@ function finishBacktest() {
         let minPnl = 0, maxPnl = 0;
         for (let snap = 1; snap <= 5; snap++) {
           const t = snap / 6;
-          const snapSpot = spot + (spotAtExit - spot) * t + (Math.random() - 0.5) * spot * 0.015;
-          const snapIV = expiryIV * (1 - t * 0.3) + Math.random() * 0.02;
+          const snapSpot = spot + (spotAtExit - spot) * t + (__synthRng() - 0.5) * spot * 0.015;
+          const snapIV = expiryIV * (1 - t * 0.3) + __synthRng() * 0.02;
           const snapPremiums = legs.map((leg, i) => {
             const dteLeft = Math.max(0.001, ((entryDte - t * (entryDte - exitDte)) / 365));
             return Math.round(calcPremium(snapSpot, leg.strike, dteLeft * 365, snapIV, leg.type) * 20) / 20;

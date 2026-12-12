@@ -311,11 +311,13 @@
       if (weekday > 0 && weekday < 6) dates.push(iso);
     }
     if (dates.length < 2 || dates.at(-1) !== end) throw new Error('Choose at least two weekdays and a weekday expiry date.');
-    // Entry is priced at the INTENDED entry date's time-to-expiry, not the first
-    // trading day's: a Saturday entry (45 days before a Tuesday expiry) is
-    // priced at 45/365 with Friday's spot/IV, not at 46/365. For a weekday
-    // start this is identical (dates[0] === start). The first mark is the
-    // next trading day, so day-0 shows the weekend move honestly.
+    // Entry is priced at the ACTUAL pricing observation's time-to-expiry
+    // (entryIso: Friday's close for a Saturday start, i.e. 46/365 for a
+    // Tuesday expiry 45 days after the intended Saturday entry). This matches
+    // historicalTrades/rollingTrades, which price at entryObs tenor — one
+    // trade must not carry two different entry premiums in two engines.
+    // Day-0 (next trading day) then honestly shows the weekend move plus
+    // decay from the priced tenor to the first mark's tenor.
     const entryIso = entryObs ? entryObs.iso : dates[0];
     // splitIv (round 10): with a series, entry CE legs price at the entry
     // observation's CE IV and PE legs at its PE IV; without a series there
@@ -323,7 +325,7 @@
     // back to the single vol (the mean-IV price).
     const splitVols = splitIv && entryObs && Number.isFinite(entryObs.ceIv) && Number.isFinite(entryObs.peIv)
       ? { ce: entryObs.ceIv, pe: entryObs.peIv } : null;
-    const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(start)) / DAY / 365, vol, rate, repriceEntry, quotes, entryIso, end, splitVols);
+    const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(entryIso)) / DAY / 365, vol, rate, repriceEntry, quotes, entryIso, end, splitVols);
     const slipCost = (legList) => legList.reduce((n, leg) => n + slippage * lotSize * leg.qty, 0);
     // fullCosts: brokerage + STT + exchange + SEBI + stamp + GST via the shared FEES table, on entry AND on exit.
     const costToOpen = (legList, asOf = entryIso) => fullCosts
