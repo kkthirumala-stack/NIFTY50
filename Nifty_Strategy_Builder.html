@@ -2181,6 +2181,63 @@
               </div>
               <div id="srBody" style="font-size:12px;">Load a strategy with entry prices to see the scenario matrix.</div>
             </details>
+            <!-- Strike Optimizer + Roll Comparator (enhance4): model
+                 estimates at current spot/IV (live chain where available,
+                 ~model otherwise) — never backtest results. Validated
+                 card figures apply to a card's exact strikes only. -->
+            <details id="strikeOptimizerPanel" style="margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
+              <summary style="cursor:pointer; font-weight:700; font-size:13px;">Strike Optimizer — search strike shifts for the loaded structure (~model scores, not backtested)</summary>
+              <div class="muted" style="font-size:11px; margin:8px 0;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. Leg sides/types/quantities/expiries are preserved; only strikes move. Candidates that collapse or invert strike order (wings inside shorts) are rejected; defined-risk structures stay defined.</div>
+              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
+                <label class="field tight"><span>Rank by</span>
+                  <select id="optCriterion" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                    <option value="balanced" selected>Balanced (weighted)</option>
+                    <option value="pop">POP (~model)</option>
+                    <option value="rewardRisk">Reward / max loss</option>
+                    <option value="credit">Net credit</option>
+                    <option value="maxLoss">Smallest max loss</option>
+                    <option value="margin">Lowest margin (est.)</option>
+                    <option value="beSigma">Breakeven distance (σ)</option>
+                  </select></label>
+                <label class="field tight"><span>Search range</span>
+                  <select id="optRange" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                    <option value="250">±250 pts</option>
+                    <option value="500" selected>±500 pts</option>
+                  </select></label>
+                <span class="muted" style="font-size:11px;">Balanced weights:</span>
+                <label class="field tight"><span>POP</span><input id="optWPpop" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
+                <label class="field tight"><span>Reward/risk</span><input id="optWReward" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
+                <label class="field tight"><span>Credit</span><input id="optWCredit" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
+                <label class="field tight"><span>Safety</span><input id="optWSafety" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
+                <label class="field tight"><span>BE σ</span><input id="optWBe" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
+                <button class="btn primary" id="optRunBtn" type="button">Run optimizer</button>
+              </div>
+              <div id="optBody" style="font-size:12px;">Load a strategy, then run the optimizer. Grid: ≤3 distinct strike groups shift independently (±range, 50-pt steps, max 9,261 sets); larger structures use shift-all (100-pt steps) × widen/narrow (50-pt steps, max 231 sets).</div>
+            </details>
+
+            <details id="rollComparatorPanel" style="margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
+              <summary style="cursor:pointer; font-weight:700; font-size:13px;">Roll / Adjustment Comparator — hold vs close vs roll vs hedge (~model where marked)</summary>
+              <div class="muted" style="font-size:11px; margin:8px 0;">Each row is priced at the live chain where available, ~model otherwise (Black-Scholes, r 6.5%). Max profit/loss are combined: banked realized P&amp;L (incl. any already-banked paper roll P&amp;L) plus the resulting position — a roll cannot hide a locked loss. Est. costs (brokerage/STT/exchange/GST approx.) are shown separately and are not netted into the execution credit/debit. The ★ row is best only by the criterion you pick — compare the trade-offs; there is no single recommended action. Adding the D4-style put spread now is not the validated D4 rule (D4 adds it only when K1 &lt; spot &lt; K2 and DTE &gt; 7).</div>
+              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
+                <label class="field tight"><span>Position</span>
+                  <select id="rollSource" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                    <option value="builder" selected>Current builder legs</option>
+                    <option value="paper">Monitored paper trade</option>
+                  </select></label>
+                <label class="field tight"><span>Highlight best by</span>
+                  <select id="rollCriterion" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                    <option value="maxLoss" selected>Smallest combined max loss</option>
+                    <option value="execNet">Most execution credit</option>
+                    <option value="pop">POP (~model)</option>
+                    <option value="margin">Lowest margin (est.)</option>
+                    <option value="theta">Highest theta (₹/day)</option>
+                    <option value="delta">Delta closest to 0</option>
+                  </select></label>
+                <label class="field tight"><span>Custom shift (pts)</span><input id="rollCustomShift" type="number" step="50" value="0" style="width:80px;"></label>
+                <label class="field tight"><span>Wing width (pts)</span><input id="rollWingWidth" type="number" min="50" step="50" value="500" style="width:80px;"></label>
+              </div>
+              <div id="rollBody" style="font-size:12px;">Load a strategy (or save/monitor a paper trade) to compare hold / close / roll / hedge actions.</div>
+            </details>
           </div>
 
           <!-- Tab: Futures Chart -->
@@ -7949,6 +8006,280 @@
         body.innerHTML = matrix + expected + liquidity + sizingHtml;
       }
 
+      // ── Strike Optimizer + Roll Comparator (enhance4) ─────────────────
+      // Pure generation/scoring lives in payoff-math.js (unit-tested).
+      // Pricing here is the live chain quote where available, else the
+      // Black-Scholes ~model mark (ltpFor) — provenance is shown per row.
+      // Scores are model estimates at current IV, NOT backtest results;
+      // validated card figures apply to a card's exact strikes only and
+      // are never relabelled onto altered strikes. Loading a candidate
+      // clears the template selection (custom legs, no management armed)
+      // even when its strikes match a card — the match is stated, the
+      // card's management is not silently inherited.
+      let __optResults = [];
+      let __optSignature = '';
+      let __rollResults = [];
+      let __rollSourceUsed = 'builder';
+      let __rollPaperId = null;
+      const escOptRoll = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      const numInputOr = (sel, def) => {
+        const el = $(sel);
+        const v = el && el.value !== '' && el.value !== null && el.value !== undefined ? Number(el.value) : NaN;
+        return Number.isFinite(v) ? v : def;
+      };
+      const legsSignature = (legs) => (legs || []).map((l) => [l.action, l.type, l.strike, l.qty, legExpiry(l)].join('|')).join(';');
+      // Cached ltpFor: the optimizer prices thousands of candidates over a
+      // small strike set — one chain lookup / model mark per strike.
+      function cachedPriceFor() {
+        const cache = new Map();
+        return (leg) => {
+          const key = [legExpiry(leg), leg.type, leg.strike].join('|');
+          if (!cache.has(key)) cache.set(key, ltpFor(leg));
+          return cache.get(key);
+        };
+      }
+      const pricingTxt = (live, modeled) => modeled === 0 ? `live (${live})`
+        : live === 0 ? `~model (${modeled})` : `live ${live} · ~model ${modeled}`;
+      const maxTxt = (v) => v === null || v === undefined ? 'Unlimited' : formatMoney(v);
+      const signedMoney = (v) => v === null || v === undefined || !Number.isFinite(v) ? '--'
+        : (v >= 0 ? '+' : '') + formatMoney(v);
+      const legsTxt = (legs) => legs.map((l) => `${l.action} ${l.qty}x ${format(l.strike, 0)} ${l.type}`).join(' · ');
+      // Name of a validated card whose exact strikes (anchor + stored
+      // offsets, same action/type/qty multiset) the candidate equals.
+      function validatedCardMatch(candLegs) {
+        const anchor = getStrategyAnchor();
+        if (!(anchor > 0)) return null;
+        const key = (list) => list.map((x) => x.join('|')).sort().join(';');
+        const candKey = key(candLegs.map((l) => [l.action, l.type, Number(l.strike), Number(l.qty) || 1]));
+        for (const tpl of [...templates, ...allBucketRows()]) {
+          if (!Array.isArray(tpl.legs) || !tpl.legs.length || tpl.legs.length !== candLegs.length) continue;
+          if (!tpl.legs.every((d) => Array.isArray(d) && Number.isFinite(Number(d[2])))) continue;
+          const tplKey = key(tpl.legs.map((d) => [d[0], d[1], anchor + Number(d[2]), Number(d[3]) || 1]));
+          if (tplKey === candKey) return tpl.name;
+        }
+        return null;
+      }
+
+      function runStrikeOptimizer() {
+        const body = $('#optBody');
+        if (!body) return;
+        const spot = getSpot();
+        if (!state.legs.length || !(spot > 0)) {
+          body.innerHTML = 'Load a strategy (with a live spot) first, then run the optimizer.';
+          return;
+        }
+        const range = numInputOr('#optRange', 500);
+        const criterion = $('#optCriterion')?.value || 'balanced';
+        const weights = {
+          pop: numInputOr('#optWPpop', 1), rewardRisk: numInputOr('#optWReward', 1),
+          credit: numInputOr('#optWCredit', 1), safety: numInputOr('#optWSafety', 1),
+          beSigma: numInputOr('#optWBe', 1)
+        };
+        const lot = number($('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE;
+        const vol = atmIvDecimal();
+        const yearsList = state.legs.map((l) => timeToExpiryYearsFor(legExpiry(l)));
+        const sigma = expectedMoveSigma(spot, Math.max(...yearsList, 0));
+        const gen = PayoffMath.optimizerCandidates(state.legs, { range });
+        const priceFor = cachedPriceFor();
+        let unpriced = 0;
+        const evaluated = [];
+        gen.candidates.forEach((cand) => {
+          const ev = PayoffMath.evaluateCandidate(cand.legs, { spot, lotSize: lot, vol, yearsList, sigma, priceFor });
+          if (!ev) { unpriced++; return; }
+          ev.label = cand.label;
+          ev.isOriginal = cand.isOriginal;
+          evaluated.push(ev);
+        });
+        const ranked = PayoffMath.rankCandidates(evaluated, criterion, weights);
+        const shown = ranked.slice(0, 10).map((r, i) => ({ ...r.candidate, rank: i + 1, score: r.score }));
+        const original = evaluated.find((e) => e.isOriginal);
+        if (original && !shown.some((s) => s.isOriginal)) {
+          const r = ranked.find((x) => x.candidate === original);
+          shown.push({ ...original, rank: null, score: r ? r.score : null });
+        }
+        shown.forEach((s) => { s.cardMatch = validatedCardMatch(s.legs); });
+        __optResults = shown;
+        __optSignature = legsSignature(state.legs);
+        const critLabel = { balanced: 'balanced weighted score (0–100, min–max normalised: POP / reward-risk / credit / safety / BE σ)', pop: '~model POP', rewardRisk: 'reward / max loss', credit: 'net credit', maxLoss: 'smallest max loss', margin: 'lowest margin (est.)', beSigma: 'breakeven distance (σ)' }[criterion] || criterion;
+        const rows = shown.map((s, i) => {
+          const flags = [
+            s.isOriginal ? '<strong>current strikes</strong>' : '',
+            (s.upsideUnlimited || s.downsideUnlimited) ? '<strong style="color:var(--amber)">TAIL RISK (unlimited)</strong>' : 'defined risk',
+            s.cardMatch ? `matches card strikes: ${escOptRoll(s.cardMatch)}` : ''
+          ].filter(Boolean).join(' · ');
+          return `<tr${s.isOriginal ? ' style="background:rgba(59,130,246,0.10);"' : ''}>`
+            + `<td>${s.rank === null ? '—' : s.rank}</td>`
+            + `<td>${legsTxt(s.legs)}<br><span class="muted" style="font-size:10.5px;">${escOptRoll(s.label)} · ${flags}</span></td>`
+            + `<td class="num">${s.pop === null ? '--' : s.pop.toFixed(1) + '%'}</td>`
+            + `<td class="num">${signedMoney(s.netPremium)}</td>`
+            + `<td class="num">${maxTxt(s.maxProfit)}</td>`
+            + `<td class="num">${maxTxt(s.maxLoss)}</td>`
+            + `<td class="num">${s.rewardRisk === null ? '--' : s.rewardRisk.toFixed(2) + 'x'}</td>`
+            + `<td class="num">${s.breakevens.length ? s.breakevens.map((be) => format(be, 0)).join(' / ') : '--'}${s.beSigma !== null ? `<br><span class="muted">${s.beSigma.toFixed(2)}σ nearest</span>` : ''}</td>`
+            + `<td class="num">${formatMoney(s.margin)} est.</td>`
+            + `<td class="num">${pricingTxt(s.liveCount, s.modeledCount)}</td>`
+            + `<td><button class="btn small" type="button" data-opt-load="${i}">Load strikes</button></td></tr>`;
+        }).join('');
+        body.innerHTML = `<div id="optStatus" class="muted" style="font-size:11px; margin-bottom:6px;"></div>`
+          + `<div style="margin-bottom:6px;">Searched <strong>${gen.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(gen.grid)}); ${gen.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} at spot ${format(spot, 0)}, ATM IV (CE+PE avg, pricing vol) ${(vol * 100).toFixed(1)}%, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}.</div>`
+          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th>#</th><th>Strikes</th><th class="num">POP ~model</th><th class="num">Net credit</th><th class="num">Max profit</th><th class="num">Max loss</th><th class="num">Reward/risk</th><th class="num">Breakeven(s)</th><th class="num">Margin</th><th class="num">Pricing</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+          + `<div class="muted" style="font-size:11px; margin-top:6px;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. POP is a lognormal ~model estimate, not a validated win rate. Loading strikes re-quotes entry prices live where available (~model otherwise) and loads as custom legs — no card management (PT/stop/conditional legs) is armed.</div>`;
+      }
+      function renderOptimizerStale() {
+        const status = $('#optStatus');
+        if (!status || !__optResults.length) return;
+        status.textContent = legsSignature(state.legs) === __optSignature
+          ? '' : 'Legs changed since this optimizer run — results below are for the previous structure. Re-run for the current legs.';
+      }
+      function loadOptimizerCandidate(idx) {
+        const cand = __optResults[idx];
+        if (!cand) return;
+        state.legs = cand.legs.map((l) => l.type === 'FUT'
+          ? { ...l, entryPriceManual: true, entryPriceTyped: false, entryIv: null }
+          : createLeg(l.action, l.type, l.strike, l.qty, l.expiry || null));
+        const modeled = state.legs.filter((l) => l.type !== 'FUT' && quoteFor(l) === null).length;
+        clearSelectedStrategy();
+        renderAll();
+        toast(`Optimizer strikes loaded as custom legs${cand.cardMatch ? ` — these are the exact strikes of "${cand.cardMatch}" (its validated figures apply to these strikes; management not armed)` : ''}${modeled ? `; ${modeled} leg(s) at ~model entry prices` : '; entry prices live-quoted'}.`);
+      }
+      $('#optRunBtn')?.addEventListener('click', () => { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } });
+      ['#optCriterion', '#optRange', '#optWPpop', '#optWReward', '#optWCredit', '#optWSafety', '#optWBe'].forEach((sel) => {
+        $(sel)?.addEventListener('change', () => { if (__optResults.length) { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } } });
+      });
+      $('#optBody')?.addEventListener('click', (e) => {
+        const btn = e.target.closest ? e.target.closest('[data-opt-load]') : null;
+        if (btn) loadOptimizerCandidate(Number(btn.getAttribute('data-opt-load')));
+      });
+
+      function renderRollComparator() {
+        const body = $('#rollBody');
+        if (!body) return;
+        const spot = getSpot();
+        const source = $('#rollSource')?.value === 'paper' ? 'paper' : 'builder';
+        const trade = source === 'paper' ? monitoredPaperTrade() : null;
+        const legs = source === 'paper'
+          ? (trade ? (trade.positions || []).map((p) => ({ ...p, expiry: p.expiry || trade.expiry || null })) : [])
+          : state.legs;
+        __rollSourceUsed = source;
+        __rollPaperId = trade ? trade.id : null;
+        if (!legs.length || !(spot > 0) || legs.some((l) => !hasEntryPrice(l))) {
+          __rollResults = [];
+          body.innerHTML = source === 'paper'
+            ? 'No monitored open paper trade with priced legs — save/monitor one in the Paper Trade Deck, or switch Position to Current builder legs.'
+            : 'Load a strategy with entry prices (and a live spot) to compare hold / close / roll / hedge actions.';
+          return;
+        }
+        const currentExpiry = source === 'paper' ? (trade.expiry || effectiveExpiry()) : effectiveExpiry();
+        const curMs = safeExpiryDate(currentExpiry)?.getTime() || 0;
+        const nextExpiry = (state.expiries || [])
+          .filter((e) => (safeExpiryDate(e)?.getTime() || 0) > curMs)
+          .sort((a, b) => safeExpiryDate(a) - safeExpiryDate(b))[0] || null;
+        const daysAdded = nextExpiry && curMs
+          ? Math.round((safeExpiryDate(nextExpiry).getTime() - curMs) / 86400000) : 0;
+        const descriptors = PayoffMath.buildRollCandidates(legs, {
+          nextExpiry, currentExpiry, daysAdded,
+          customShift: numInputOr('#rollCustomShift', 0),
+          wingWidth: numInputOr('#rollWingWidth', 500),
+          atm: getAtm()
+        });
+        const lot = number($('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE;
+        const priceFor = cachedPriceFor();
+        const evaluated = descriptors.map((d) => PayoffMath.evaluateRollCandidate(d, {
+          spot, lotSize: lot, vol: atmIvDecimal(), priceFor,
+          yearsFor: (leg) => timeToExpiryYearsFor(legExpiry(leg)),
+          priorBanked: source === 'paper' ? (Number(trade.realizedRollPnl) || 0) : 0
+        })).filter(Boolean);
+        __rollResults = evaluated;
+        const criterion = $('#rollCriterion')?.value || 'maxLoss';
+        const best = PayoffMath.bestRollCandidate(evaluated, criterion);
+        const critLabel = { maxLoss: 'smallest combined max loss', execNet: 'most execution credit', pop: '~model POP', margin: 'lowest margin (est.)', theta: 'highest theta', delta: 'delta closest to 0' }[criterion] || criterion;
+        const rows = evaluated.map((r, i) => {
+          const isBest = best && r === best;
+          const flags = [
+            isBest ? `★ best by ${escOptRoll(critLabel)}` : '',
+            (r.upsideUnlimited || r.downsideUnlimited) ? '<strong style="color:var(--amber)">TAIL RISK</strong>' : (r.resultLegs.length ? 'defined risk' : 'flat')
+          ].filter(Boolean).join(' · ');
+          const btnLabel = r.kind === 'hold' ? 'Load' : r.kind === 'close' ? 'Close' : 'Apply';
+          return `<tr${isBest ? ' style="background:rgba(34,197,94,0.14);"' : ''}>`
+            + `<td><strong>${escOptRoll(r.label)}</strong><br><span class="muted" style="font-size:10.5px;">${flags}</span></td>`
+            + `<td class="num">${r.kind === 'hold' ? '—' : signedMoney(r.execNet) + (r.execNet >= 0 ? ' credit' : ' debit')}</td>`
+            + `<td class="num">${r.estCosts ? formatMoney(r.estCosts) + ' est.' : '—'}</td>`
+            + `<td class="num">${r.bankedRealized ? signedMoney(r.bankedRealized) : '—'}</td>`
+            + `<td class="num">${maxTxt(r.combinedMaxProfit)}</td>`
+            + `<td class="num">${maxTxt(r.combinedMaxLoss)}</td>`
+            + `<td class="num">${r.breakevens.length ? r.breakevens.map((be) => format(be, 0)).join(' / ') : '--'}</td>`
+            + `<td class="num">${r.pop === null ? '--' : r.pop.toFixed(1) + '%'}</td>`
+            + `<td class="num">${formatMoney(r.margin)} est.</td>`
+            + `<td class="num">${r.delta.toFixed(0)}</td>`
+            + `<td class="num">${signedMoney(r.theta)}</td>`
+            + `<td class="num">${r.daysAdded ? '+' + r.daysAdded + 'd' : '—'}</td>`
+            + `<td class="num">${r.kind === 'hold' ? '—' : pricingTxt(r.liveCount, r.modeledCount)}</td>`
+            + `<td><button class="btn small" type="button" data-roll-apply="${i}">${btnLabel}</button></td></tr>`;
+        }).join('');
+        body.innerHTML = `<div style="margin-bottom:6px;">${source === 'paper' ? `Monitored paper trade <strong>${escOptRoll(trade.name)}</strong> (${escOptRoll(trade.expiry || '')}${Number(trade.realizedRollPnl) ? `, already banked ${signedMoney(Number(trade.realizedRollPnl))}` : ''})` : `Current builder legs (${escOptRoll(currentExpiry || '')})`} at spot ${format(spot, 0)}${nextExpiry ? `; next expiry ${escOptRoll(nextExpiry)} (+${daysAdded}d)` : '; no later expiry in the chain list — roll-out rows unavailable'}.</div>`
+          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th>Action</th><th class="num">Exec net</th><th class="num">Est. costs</th><th class="num">Banked P&amp;L</th><th class="num">Max profit (combined)</th><th class="num">Max loss (combined)</th><th class="num">Breakeven(s)</th><th class="num">POP ~model</th><th class="num">Margin</th><th class="num">Δ ₹/pt</th><th class="num">Θ ₹/day</th><th class="num">Days added</th><th class="num">Pricing</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+          + `<div class="muted" style="font-size:11px; margin-top:6px;">Combined max profit/loss = banked realized P&amp;L + resulting position at held/new entry prices. Exec net is gross; est. costs are separate. ~model prices are Black-Scholes estimates (r 6.5%), not fills. Applying a row ${source === 'paper' ? 'updates the paper trade (banking realized P&amp;L) and loads the resulting legs' : 'loads the resulting legs'} as custom legs — no card management is armed.</div>`;
+      }
+      function applyRollCandidate(idx) {
+        const r = __rollResults[idx];
+        if (!r) return;
+        const modeledNote = r.modeledCount ? ` (${r.modeledCount} price(s) ~model)` : '';
+        if (__rollSourceUsed === 'paper') {
+          const trade = (state.paperTrades || []).find((t) => t.id === __rollPaperId && t.status === 'open');
+          if (!trade) { toast('Monitored paper trade no longer open — comparator refreshed.'); renderRollComparator(); return; }
+          if (r.kind === 'close') {
+            closePaperTrade(trade.id);
+            state.legs = [];
+            clearSelectedStrategy();
+            renderAll();
+            toast(`Paper trade closed via comparator${modeledNote}.`);
+            return;
+          }
+          if (r.kind !== 'hold') {
+            // Same accounting as rollPaperTrade: bank the closed legs'
+            // realized P&L into realizedRollPnl, reopen at execution
+            // prices, flag modelled entries, log the event.
+            trade.positions = r.resultLegs.map((l) => ({
+              action: l.action, type: l.type, strike: l.strike, qty: l.qty,
+              entryPrice: l.entryPrice, entryPriceManual: true,
+              expiry: l.expiry || r.expiry || trade.expiry || null
+            }));
+            if (r.expiry) trade.expiry = r.expiry;
+            trade.realizedRollPnl = Math.round(r.bankedTotal * 100) / 100;
+            if (r.modeledCount) trade.modeledEntry = true;
+            trade.events = trade.events || [];
+            trade.events.unshift({ at: Date.now(), text: `Comparator: ${r.label}; exec ${signedMoney(r.execNet)}${modeledNote}; banked ${formatMoney(r.bankedRealized)}.` });
+            savePaperTrades();
+          }
+          state.legs = (trade.positions || []).map((p) => ({ ...p, entryPriceTyped: false, entryIv: null }));
+          if (trade.expiry) state.expiry = trade.expiry;
+          clearSelectedStrategy();
+          renderAll();
+          toast(r.kind === 'hold' ? `Loaded "${trade.name}" legs into the builder.` : `Applied to paper trade: ${r.label}; banked ${formatMoney(r.bankedRealized)}${modeledNote}. Resulting legs loaded.`);
+          return;
+        }
+        if (r.kind === 'close') {
+          state.legs = [];
+          clearSelectedStrategy();
+          renderAll();
+          toast(`Position closed in builder — banked ${formatMoney(r.bankedRealized)} vs entry${modeledNote}. (Builder only; no order placed.)`);
+          return;
+        }
+        if (r.kind === 'hold') { toast('Holding — legs unchanged.'); return; }
+        state.legs = r.resultLegs.map((l) => ({ ...l, entryPriceManual: true, entryPriceTyped: false, entryIv: null }));
+        if (r.expiry) state.expiry = r.expiry;
+        clearSelectedStrategy();
+        renderAll();
+        toast(`Applied: ${r.label}; exec ${signedMoney(r.execNet)}, banked ${formatMoney(r.bankedRealized)}${modeledNote}. Loaded as custom legs.`);
+      }
+      ['#rollSource', '#rollCriterion', '#rollCustomShift', '#rollWingWidth'].forEach((sel) => {
+        $(sel)?.addEventListener('change', () => { try { renderRollComparator(); } catch (e) { console.warn('renderRollComparator failed:', e); } });
+      });
+      $('#rollBody')?.addEventListener('click', (e) => {
+        const btn = e.target.closest ? e.target.closest('[data-roll-apply]') : null;
+        if (btn) applyRollCandidate(Number(btn.getAttribute('data-roll-apply')));
+      });
+
       function renderGreeks() {
         const body = $('#greeksBody');
         if (!state.legs.length) {
@@ -10147,6 +10478,8 @@
           guardedRender(renderOptionChain, 'renderOptionChain');
           guardedRender(renderPayoffTable, 'renderPayoffTable');
           guardedRender(renderScenarioRisk, 'renderScenarioRisk');
+          guardedRender(renderRollComparator, 'renderRollComparator');
+          guardedRender(renderOptimizerStale, 'renderOptimizerStale');
           guardedRender(renderGreeks, 'renderGreeks');
           guardedRender(renderPnlTab, 'renderPnlTab');
           guardedRender(renderFuturesChart, 'renderFuturesChart');

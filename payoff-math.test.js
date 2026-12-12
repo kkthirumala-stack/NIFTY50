@@ -607,3 +607,135 @@ test('enhance2 E3/R-14: simulatePaths marks at horizon, deterministic rng, touch
   assert.ok(sim7.results[0] < payoffAt(CONDOR, 25600, 65));
   assert.equal(PM.simulatePaths({ legs: [], spot: 1, lotSize: 65, baseVol: 0.15, days: 7, sims: 5 }), null);
 });
+
+test('enhance4 optimizer: per-group grid, guardrails reject collapsed/inverted, original kept', () => {
+  const ratio = [
+    { action: 'BUY', type: 'CE', strike: 25900, qty: 1 },
+    { action: 'SELL', type: 'CE', strike: 26400, qty: 4 }
+  ];
+  const gen = PM.optimizerCandidates(ratio, { range: 500 });
+  assert.equal(gen.considered, 441); // 21 x 21 shifts
+  assert.ok(gen.rejected > 0, 'collapsed/inverted sets rejected');
+  assert.ok(gen.candidates.every((c) => c.legs[0].strike < c.legs[1].strike),
+    'long strike always below short strike');
+  assert.ok(gen.candidates.some((c) => c.isOriginal), 'current strikes always in the set');
+  assert.match(gen.grid, /per-strike-group ±500 in 50-pt steps \(2 groups\)/);
+  // Credit spread: wing must stay outside the short on every candidate.
+  const spread = [
+    { action: 'SELL', type: 'CE', strike: 26000, qty: 1 },
+    { action: 'BUY', type: 'CE', strike: 26500, qty: 1 }
+  ];
+  const gen2 = PM.optimizerCandidates(spread, { range: 500 });
+  assert.ok(gen2.candidates.every((c) => c.legs[1].strike > c.legs[0].strike));
+  assert.ok(gen2.candidates.every((c) => PM.tailRisk(c.legs).defined),
+    'defined-risk original stays defined');
+  // >3 groups: structured shift x widen grid, capped at 231.
+  const condor = [
+    { action: 'SELL', type: 'PE', strike: 24700, qty: 1 },
+    { action: 'BUY', type: 'PE', strike: 24200, qty: 1 },
+    { action: 'SELL', type: 'CE', strike: 26700, qty: 1 },
+    { action: 'BUY', type: 'CE', strike: 27200, qty: 1 }
+  ];
+  const gen3 = PM.optimizerCandidates(condor, { range: 500 });
+  assert.equal(gen3.considered, 231);
+  assert.match(gen3.grid, /shift-all/);
+  assert.ok(gen3.candidates.every((c) => PM.tailRisk(c.legs).defined));
+  assert.ok(gen3.candidates.some((c) => c.isOriginal));
+  assert.deepEqual(PM.optimizerCandidates([], {}).candidates, []);
+});
+
+test('enhance4 optimizer scoring: metrics, tail flag, ranking, unpriced null', () => {
+  const priceFor = (l) => ({ price: PM.optionModelPrice(l.type, 25600, l.strike, 45 / 365, 0.13), modeled: true });
+  const ctx = { spot: 25600, lotSize: 65, vol: 0.13, yearsList: 45 / 365, priceFor };
+  const ratio = [
+    { action: 'BUY', type: 'CE', strike: 25900, qty: 1 },
+    { action: 'SELL', type: 'CE', strike: 26400, qty: 4 }
+  ];
+  const ev = PM.evaluateCandidate(ratio, ctx);
+  assert.equal(ev.upsideUnlimited, true);
+  assert.equal(ev.downsideUnlimited, false);
+  assert.equal(ev.maxLoss, null, 'unlimited max loss is null, never a window number');
+  assert.equal(ev.rewardRisk, null);
+  assert.ok(ev.pop > 50 && ev.pop < 100);
+  assert.ok(ev.netPremium > 0, 'ratio is a credit at these strikes/IV');
+  assert.ok(ev.margin > 0 && ev.beSigma > 0 && ev.modeledCount === 2 && ev.liveCount === 0);
+  assert.equal(PM.evaluateCandidate(ratio, { ...ctx, priceFor: () => null }), null,
+    'unpriced leg -> whole candidate null, never zero');
+  const gen = PM.optimizerCandidates(ratio, { range: 250 });
+  const scored = gen.candidates.map((c) => PM.evaluateCandidate(c.legs, ctx)).filter(Boolean);
+  const byPop = PM.rankCandidates(scored, 'pop');
+  assert.ok(byPop.every((r, i) => i === 0 || byPop[i - 1].score >= r.score), 'POP rank descending');
+  const balanced = PM.rankCandidates(scored, 'balanced', { pop: 1, rewardRisk: 1, credit: 1, safety: 1, beSigma: 1 });
+  assert.ok(balanced[0].score >= 0 && balanced[0].score <= 100);
+  assert.ok(balanced.every((r, i) => i === 0 || balanced[i - 1].score >= r.score));
+  // Unlimited max loss sorts last on the safety criterion.
+  const condorEv = PM.evaluateCandidate([
+    { action: 'SELL', type: 'PE', strike: 24700, qty: 1 },
+    { action: 'BUY', type: 'PE', strike: 24200, qty: 1 },
+    { action: 'SELL', type: 'CE', strike: 26700, qty: 1 },
+    { action: 'BUY', type: 'CE', strike: 27200, qty: 1 }
+  ], ctx);
+  assert.ok(condorEv.maxLoss < 0 && condorEv.rewardRisk > 0);
+  assert.equal(PM.rankCandidates([ev, condorEv], 'maxLoss')[0].candidate, condorEv);
+});
+
+test('enhance4 roll candidates: full action set, wing qty, D4-style convert anchor', () => {
+  const ratio = [
+    { action: 'BUY', type: 'CE', strike: 25900, qty: 1, entryPrice: 300 },
+    { action: 'SELL', type: 'CE', strike: 26400, qty: 4, entryPrice: 120 }
+  ];
+  const rolls = PM.buildRollCandidates(ratio, {
+    nextExpiry: '25-Jan-2027', currentExpiry: '08-Dec-2026', daysAdded: 48,
+    customShift: 300, wingWidth: 500, atm: 25600
+  });
+  const ids = rolls.map((r) => r.id);
+  for (const id of ['hold', 'close', 'roll-out', 'roll--200', 'roll--100', 'roll-100', 'roll-200',
+    'roll-300', 'roll-out--200', 'roll-out-200', 'add-wing', 'convert-put-spread']) {
+    assert.ok(ids.includes(id), 'missing candidate ' + id);
+  }
+  const wing = rolls.find((r) => r.id === 'add-wing');
+  assert.deepEqual(wing.openLegs.map((l) => [l.action, l.type, l.strike, l.qty]),
+    [['BUY', 'CE', 26900, 3]], 'wing buys back the net-short 3 lots, 500 beyond the short');
+  const convert = rolls.find((r) => r.id === 'convert-put-spread');
+  assert.deepEqual(convert.openLegs.map((l) => [l.action, l.type, l.strike, l.qty]),
+    [['SELL', 'PE', 25900, 2], ['BUY', 'PE', 25400, 2]], 'D4-style: SELL 2 PE at K1, BUY 2 PE K1-500');
+  const out = rolls.find((r) => r.id === 'roll-out');
+  assert.equal(out.daysAdded, 48);
+  assert.ok(out.resultLegs.every((l) => l.expiry === '25-Jan-2027'));
+  assert.deepEqual(PM.buildRollCandidates([], {}), []);
+  // No next expiry -> no roll-out rows.
+  assert.ok(!PM.buildRollCandidates(ratio, {}).some((r) => r.id.startsWith('roll-out')));
+});
+
+test('enhance4 roll evaluation: banked + standalone = combined, costs separate', () => {
+  const priceFor = (l) => ({ price: PM.optionModelPrice(l.type, 25600, l.strike, 45 / 365, 0.13), modeled: true });
+  const ratio = [
+    { action: 'BUY', type: 'CE', strike: 25900, qty: 1, entryPrice: 300 },
+    { action: 'SELL', type: 'CE', strike: 26400, qty: 4, entryPrice: 120 }
+  ];
+  const rolls = PM.buildRollCandidates(ratio, { nextExpiry: '25-Jan-2027', currentExpiry: '08-Dec-2026', daysAdded: 48, atm: 25600 });
+  const ctx = { spot: 25600, lotSize: 65, vol: 0.13, priceFor, yearsFor: () => 45 / 365, priorBanked: 1000 };
+  const ev = Object.fromEntries(rolls.map((d) => [d.id, PM.evaluateRollCandidate(d, ctx)]));
+  assert.equal(ev.hold.execNet, 0);
+  assert.equal(ev.hold.bankedRealized, 0);
+  assert.equal(ev.hold.estCosts, 0);
+  assert.equal(ev.hold.combinedMaxLoss, null, 'ratio tail stays unlimited on hold');
+  // Close: combined result is exactly prior banked + locked P&L.
+  assert.ok(Math.abs(ev.close.combinedMaxProfit - (1000 + ev.close.bankedRealized)) < 1e-6);
+  assert.equal(ev.close.combinedMaxProfit, ev.close.combinedMaxLoss);
+  assert.equal(ev.close.margin, 0);
+  assert.ok(ev.close.estCosts > 0, 'execution costs estimated, shown separately');
+  // Roll: combined = banked total + standalone, locked loss not hidden.
+  const r = ev['roll-100'];
+  assert.ok(Math.abs(r.bankedTotal - (1000 + r.bankedRealized)) < 1e-6);
+  if (r.maxProfit !== null) assert.ok(Math.abs(r.combinedMaxProfit - (r.bankedTotal + r.maxProfit)) < 1e-6);
+  assert.ok(r.resultLegs.every((l) => Number.isFinite(l.entryPrice)), 'reopened legs carry exec entry prices');
+  // Add-wing caps the tail: finite combined max loss.
+  assert.ok(ev['add-wing'].combinedMaxLoss !== null && ev['add-wing'].combinedMaxLoss < 0);
+  assert.equal(ev['add-wing'].upsideUnlimited, false);
+  assert.equal(ev['add-wing'].bankedRealized, 0, 'adding a wing banks nothing');
+  // Best-by-max-loss never picks an unlimited row over a finite one.
+  const best = PM.bestRollCandidate(Object.values(ev), 'maxLoss');
+  assert.ok(best.combinedMaxLoss !== null);
+  assert.equal(PM.evaluateRollCandidate(rolls[1], { ...ctx, priceFor: () => null }), null);
+});

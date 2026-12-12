@@ -918,6 +918,433 @@
     };
   }
 
+  // ── Strike optimizer + roll comparator helpers (enhance4, 12 Dec 2026) ──
+  // Pure candidate generation / scoring / roll construction. Every number
+  // these produce is a MODEL estimate at the caller's current spot/IV (or a
+  // live-chain price the caller supplies via priceFor) — never a backtest
+  // result. The UI labels them as such; validated card figures apply only
+  // to a card's exact strikes and are never carried onto altered strikes.
+
+  const cloneLeg = (leg, patch) => ({
+    action: leg.action, type: leg.type, strike: Number(leg.strike),
+    qty: Number(leg.qty) || 1, expiry: leg.expiry || null,
+    ...(leg.entryPrice !== undefined ? { entryPrice: leg.entryPrice } : {}),
+    ...(patch || {})
+  });
+
+  // Tail shape from net quantities at the extremes (same netting rule as
+  // validateStrategy): upside is unlimited when the net CE/FUT position
+  // above the highest strike is short; downside is "unlimited" (naked-put
+  // convention — loss grows to strike×qty as spot → 0) when the net PE/FUT
+  // position below the lowest strike is short. A long FUT is uncapped
+  // downside, a short FUT uncapped upside.
+  function tailRisk(legs) {
+    const net = (type) => (Array.isArray(legs) ? legs : [])
+      .filter((l) => l && l.type === type)
+      .reduce((n, l) => n + (l.action === 'BUY' ? 1 : -1) * Math.abs(Number(l.qty) || 1), 0);
+    const fut = net('FUT');
+    return {
+      upsideUnlimited: net('CE') + fut < 0,
+      downsideUnlimited: net('PE') - fut < 0,
+      get defined() { return !this.upsideUnlimited && !this.downsideUnlimited; }
+    };
+  }
+
+  // Candidate strike sets for the optimizer. Leg sides/types/qty/expiries
+  // are preserved; only strikes move. Grid (stated in the UI, capped):
+  //   - <= 3 distinct (type, strike) groups: each group shifted
+  //     independently over ±range in 50-pt steps (legs sharing a strike
+  //     move together) — at most 21^3 = 9,261 sets at ±500.
+  //   - > 3 groups: structured parameters — shift-all over ±range in
+  //     100-pt steps × widen/narrow (CE +w, PE −w) over ±range in 50-pt
+  //     steps — at most 11 × 21 = 231 sets at ±500.
+  // FUT legs never move (their "strike" is the spot reference).
+  // Guardrails: a candidate is rejected when it collapses or inverts the
+  // strike ordering within a type (wings must stay outside shorts — the
+  // ordering of distinct strikes is preserved strictly), when any strike
+  // leaves the positive 50-pt grid, or when a defined-risk original would
+  // become undefined. Duplicates are removed; the original (all-zero
+  // shift) is always present and flagged isOriginal.
+  function optimizerCandidates(legs, options) {
+    const opts = options || {};
+    const range = Math.min(1000, Math.max(50, Math.round((Number(opts.range) || 500) / 50) * 50));
+    const maxCandidates = Math.max(1, Math.floor(Number(opts.maxCandidates) || 10000));
+    const src = (Array.isArray(legs) ? legs : []).filter((l) => l && l.type);
+    if (!src.length) return { candidates: [], grid: 'none', considered: 0, rejected: 0 };
+    const optLegs = src.filter((l) => l.type !== 'FUT');
+    const groups = [];
+    const groupOf = new Map();
+    optLegs.forEach((leg) => {
+      const key = leg.type + '|' + Number(leg.strike);
+      if (!groupOf.has(key)) { groupOf.set(key, groups.length); groups.push({ type: leg.type, strike: Number(leg.strike) }); }
+    });
+    const originalTail = tailRisk(src);
+    const seen = new Set();
+    const candidates = [];
+    let considered = 0, rejected = 0;
+    const accept = (shiftForLeg, label) => {
+      considered++;
+      if (candidates.length >= maxCandidates) { rejected++; return; }
+      const candLegs = src.map((leg) => leg.type === 'FUT'
+        ? cloneLeg(leg)
+        : cloneLeg(leg, { strike: Number(leg.strike) + shiftForLeg(leg), entryPrice: undefined }));
+      candLegs.forEach((l) => { if (l.entryPrice === undefined) delete l.entryPrice; });
+      // Positive 50-pt grid.
+      if (candLegs.some((l) => l.type !== 'FUT' && (!(l.strike > 0) || l.strike % 50 !== 0))) { rejected++; return; }
+      // Strict strike-order preservation within each type.
+      for (const type of ['CE', 'PE']) {
+        const orig = [...new Set(optLegs.filter((l) => l.type === type).map((l) => Number(l.strike)))].sort((a, b) => a - b);
+        const mapped = orig.map((k) => {
+          const leg = optLegs.find((l) => l.type === type && Number(l.strike) === k);
+          return k + shiftForLeg(leg);
+        });
+        for (let i = 1; i < mapped.length; i++) {
+          if (!(mapped[i] > mapped[i - 1])) { rejected++; return; }
+        }
+      }
+      // Defined-risk originals stay defined.
+      if (originalTail.defined && !tailRisk(candLegs).defined) { rejected++; return; }
+      const key = candLegs.map((l) => l.action + l.type + l.strike + 'x' + l.qty).join(',');
+      if (seen.has(key)) { rejected++; return; }
+      seen.add(key);
+      const isOriginal = candLegs.every((l, i) => l.type === 'FUT' || l.strike === Number(src[i].strike));
+      candidates.push({ legs: candLegs, label, isOriginal });
+    };
+    let grid;
+    if (groups.length <= 3) {
+      grid = `per-strike-group ±${range} in 50-pt steps (${groups.length} group${groups.length === 1 ? '' : 's'})`;
+      const shifts = [];
+      for (let s = -range; s <= range; s += 50) shifts.push(s);
+      const walk = (gi, chosen) => {
+        if (gi === groups.length) {
+          accept((leg) => chosen[groupOf.get(leg.type + '|' + Number(leg.strike))],
+            chosen.map((s, i) => `${groups[i].type} ${groups[i].strike}${s ? (s > 0 ? '+' : '') + s : ''}`).join(' · '));
+          return;
+        }
+        shifts.forEach((s) => { chosen[gi] = s; walk(gi + 1, chosen); });
+      };
+      walk(0, []);
+    } else {
+      grid = `shift-all ±${range} in 100-pt steps × widen/narrow ±${range} in 50-pt steps (CE +w / PE −w)`;
+      for (let shift = -range; shift <= range; shift += 100) {
+        for (let w = -range; w <= range; w += 50) {
+          accept((leg) => shift + (leg.type === 'CE' ? w : -w),
+            `shift ${shift > 0 ? '+' : ''}${shift} · widen ${w > 0 ? '+' : ''}${w}`);
+        }
+      }
+    }
+    return { candidates, grid, considered, rejected };
+  }
+
+  // Score one priced candidate. priceFor(leg) -> { price, modeled } | null
+  // (live chain quote, or the caller's ~model mark). Any unpriced leg makes
+  // the whole candidate null — never silently zero. yearsList[i] is leg i's
+  // years to its own expiry (scalar applies to all); POP/breakeven-σ use
+  // the longest leg horizon, matching the builder's effective-expiry stats.
+  // sigma (1σ move in points) may be supplied by the caller (the builder's
+  // expectedMoveSigma path); otherwise spot×vol×√years.
+  function evaluateCandidate(legs, ctx) {
+    const c = ctx || {};
+    const spot = Number(c.spot), lotSize = Number(c.lotSize) || CONFIG.LOT_SIZE;
+    const vol = Number(c.vol) > 0 ? Number(c.vol) : CONFIG.DEFAULT_IV;
+    if (!Array.isArray(legs) || !legs.length || !(spot > 0) || typeof c.priceFor !== 'function') return null;
+    const yearsList = legs.map((leg, i) => {
+      const y = Array.isArray(c.yearsList) ? Number(c.yearsList[i]) : Number(c.yearsList);
+      return Number.isFinite(y) ? Math.max(0, y) : 0;
+    });
+    const years = Math.max(...yearsList, 0);
+    let modeledCount = 0, liveCount = 0;
+    const priced = [];
+    for (const leg of legs) {
+      const q = c.priceFor(leg);
+      if (!q || !Number.isFinite(Number(q.price)) || Number(q.price) < 0) return null;
+      if (q.modeled) modeledCount++; else liveCount++;
+      priced.push(cloneLeg(leg, { entryPrice: Math.round(Number(q.price) * 100) / 100 }));
+    }
+    const stats = computePayoffStats({ legs: priced, lotSize, spot, years: Math.max(0.001, years), vol });
+    const netPremium = netPremiumAt(priced, priced.map((l) => l.entryPrice), lotSize);
+    const margin = estimateMargin(priced, spot, lotSize).totalMargin;
+    const sigma = Number(c.sigma) > 0 ? Number(c.sigma) : spot * vol * Math.sqrt(Math.max(0.001, years));
+    const beSigma = (stats.breakevens.length && sigma > 0)
+      ? Math.min(...stats.breakevens.map((be) => Math.abs(be - spot) / sigma)) : null;
+    let delta = 0, theta = 0;
+    priced.forEach((leg, i) => {
+      const g = optionGreeks(leg.type, spot, leg.strike, Math.max(0.0001, yearsList[i]), vol);
+      const mult = (leg.action === 'BUY' ? 1 : -1) * leg.qty * lotSize;
+      delta += g.delta * mult;
+      theta += g.theta * mult;
+    });
+    const tail = tailRisk(priced);
+    return {
+      legs: priced,
+      netPremium,
+      maxProfit: stats.maxProfit,
+      maxLoss: stats.maxLoss,
+      breakevens: stats.breakevens,
+      pop: stats.pop,
+      margin,
+      rewardRisk: (stats.maxProfit !== null && stats.maxLoss !== null && stats.maxLoss < 0)
+        ? stats.maxProfit / Math.abs(stats.maxLoss) : null,
+      beSigma,
+      delta, theta,
+      upsideUnlimited: tail.upsideUnlimited,
+      downsideUnlimited: tail.downsideUnlimited,
+      modeledCount, liveCount
+    };
+  }
+
+  // Rank evaluated candidates by a transparent criterion. Single-metric
+  // criteria sort by that metric (unbounded/null always last); 'balanced'
+  // is a weighted average of min–max-normalised components (POP,
+  // reward/risk, net credit, safety = −maxLoss, breakeven σ) scaled to
+  // 0–100, with caller weights (default 1 each). Returns a NEW array of
+  // { candidate, score } in rank order; inputs are not mutated.
+  function rankCandidates(candidates, criterion, weights) {
+    const list = (Array.isArray(candidates) ? candidates : []).filter(Boolean);
+    const w = weights || {};
+    const weight = (k) => Math.max(0, Number(w[k]) || 0);
+    const metric = {
+      pop: (x) => x.pop,
+      rewardRisk: (x) => x.rewardRisk,
+      credit: (x) => x.netPremium,
+      beSigma: (x) => x.beSigma,
+      margin: (x) => (x.margin === null || x.margin === undefined ? null : -x.margin),
+      maxLoss: (x) => x.maxLoss
+    };
+    if (criterion !== 'balanced' && metric[criterion]) {
+      const f = metric[criterion];
+      return list.map((candidate) => ({ candidate, score: f(candidate) }))
+        .sort((a, b) => {
+          const av = a.score, bv = b.score;
+          if (av === null || av === undefined || !Number.isFinite(av)) return 1;
+          if (bv === null || bv === undefined || !Number.isFinite(bv)) return -1;
+          return bv - av;
+        });
+    }
+    const components = [
+      ['pop', (x) => x.pop],
+      ['rewardRisk', (x) => x.rewardRisk],
+      ['credit', (x) => x.netPremium],
+      ['safety', (x) => x.maxLoss],
+      ['beSigma', (x) => x.beSigma]
+    ];
+    const ranges = components.map(([k, f]) => {
+      const vals = list.map(f).filter((v) => v !== null && v !== undefined && Number.isFinite(v));
+      return { k, f, lo: vals.length ? Math.min(...vals) : 0, hi: vals.length ? Math.max(...vals) : 0 };
+    });
+    const totalWeight = ranges.reduce((n, r) => n + weight(r.k), 0) || 1;
+    return list.map((candidate) => {
+      let score = 0;
+      ranges.forEach(({ k, f, lo, hi }) => {
+        const v = f(candidate);
+        const norm = (v === null || v === undefined || !Number.isFinite(v)) ? 0
+          : (hi === lo ? 0.5 : (v - lo) / (hi - lo));
+        score += weight(k) * norm;
+      });
+      return { candidate, score: score / totalWeight * 100 };
+    }).sort((a, b) => b.score - a.score);
+  }
+
+  // Roll / adjustment candidate set for a current position. Descriptors:
+  // { id, label, kind, closeLegs, openLegs, resultLegs, daysAdded, expiry }
+  // closeLegs are closed at current prices (banking realized P&L),
+  // openLegs are newly opened, resultLegs is the resulting position
+  // (held legs keep their entryPrice; opened legs get priced by the
+  // evaluator). Options: nextExpiry, currentExpiry, daysAdded (for the
+  // roll-out), shifts (default ±100/±200), customShift, wingWidth
+  // (default 500), atm (for the convert spread anchor fallback).
+  // The convert candidate is D4-STYLE (SELL 2× PE at the long-call strike
+  // K1 / BUY 2× PE at K1−500, added immediately) — D4 itself adds it only
+  // conditionally (K1 < spot < K2, DTE > 7); adding it now is NOT the
+  // validated D4 rule and the UI says so.
+  function buildRollCandidates(legs, options) {
+    const opts = options || {};
+    const src = (Array.isArray(legs) ? legs : []).filter((l) => l && l.type);
+    if (!src.length) return [];
+    const shifts = (Array.isArray(opts.shifts) && opts.shifts.length ? opts.shifts : [-200, -100, 100, 200])
+      .map(Number).filter((s) => Number.isFinite(s) && s !== 0);
+    const custom = Number(opts.customShift);
+    if (Number.isFinite(custom) && custom !== 0 && !shifts.includes(custom)) shifts.push(custom);
+    shifts.sort((a, b) => a - b);
+    const wingWidth = Math.max(50, Math.round((Number(opts.wingWidth) || 500) / 50) * 50);
+    const nextExpiry = opts.nextExpiry || null;
+    const daysAdded = Number.isFinite(Number(opts.daysAdded)) ? Math.round(Number(opts.daysAdded)) : 0;
+    const shifted = (delta, expiry) => src.map((leg) => leg.type === 'FUT'
+      ? cloneLeg(leg, expiry ? { expiry } : {})
+      : cloneLeg(leg, { strike: Number(leg.strike) + delta, ...(expiry ? { expiry } : {}) }));
+    const stripEntry = (list) => list.map((l) => { const c = cloneLeg(l); delete c.entryPrice; return c; });
+    const out = [];
+    out.push({ id: 'hold', label: 'Hold (no change)', kind: 'hold', closeLegs: [], openLegs: [], resultLegs: src.map((l) => cloneLeg(l)), daysAdded: 0, expiry: opts.currentExpiry || null });
+    out.push({ id: 'close', label: 'Close now (all legs)', kind: 'close', closeLegs: src.map((l) => cloneLeg(l)), openLegs: [], resultLegs: [], daysAdded: 0, expiry: null });
+    if (nextExpiry) {
+      const rolled = stripEntry(shifted(0, nextExpiry));
+      out.push({ id: 'roll-out', label: `Roll out to ${nextExpiry} (same strikes)`, kind: 'roll', closeLegs: src.map((l) => cloneLeg(l)), openLegs: rolled, resultLegs: rolled, daysAdded, expiry: nextExpiry });
+    }
+    shifts.forEach((s) => {
+      const moved = stripEntry(shifted(s, null));
+      out.push({ id: 'roll-' + s, label: `Roll ${s > 0 ? 'up +' : 'down '}${s} (same expiry)`, kind: 'roll', closeLegs: src.map((l) => cloneLeg(l)), openLegs: moved, resultLegs: moved, daysAdded: 0, expiry: opts.currentExpiry || null });
+    });
+    if (nextExpiry) {
+      shifts.forEach((s) => {
+        const moved = stripEntry(shifted(s, nextExpiry));
+        out.push({ id: 'roll-out-' + s, label: `Roll out + ${s > 0 ? 'up +' : 'down '}${s} (${nextExpiry})`, kind: 'roll', closeLegs: src.map((l) => cloneLeg(l)), openLegs: moved, resultLegs: moved, daysAdded, expiry: nextExpiry });
+      });
+    }
+    // Add wing/hedge: buy back the net-short quantity on each side,
+    // wingWidth beyond the extreme short strike.
+    const netShort = (type) => Math.max(0, src.filter((l) => l.type === type)
+      .reduce((n, l) => n + (l.action === 'SELL' ? 1 : -1) * Math.abs(Number(l.qty) || 1), 0));
+    const wings = [];
+    if (netShort('CE') > 0) {
+      const k = Math.max(...src.filter((l) => l.type === 'CE' && l.action === 'SELL').map((l) => Number(l.strike)));
+      wings.push({ action: 'BUY', type: 'CE', strike: k + wingWidth, qty: netShort('CE'), expiry: opts.currentExpiry || null });
+    }
+    if (netShort('PE') > 0) {
+      const k = Math.min(...src.filter((l) => l.type === 'PE' && l.action === 'SELL').map((l) => Number(l.strike)));
+      wings.push({ action: 'BUY', type: 'PE', strike: k - wingWidth, qty: netShort('PE'), expiry: opts.currentExpiry || null });
+    }
+    if (wings.length && wings.every((w) => w.strike > 0)) {
+      out.push({
+        id: 'add-wing', label: `Add wing/hedge (${wings.map((w) => `BUY ${w.qty}x ${w.strike} ${w.type}`).join(' + ')})`,
+        kind: 'add', closeLegs: [], openLegs: wings,
+        resultLegs: [...src.map((l) => cloneLeg(l)), ...wings],
+        daysAdded: 0, expiry: opts.currentExpiry || null
+      });
+    }
+    // Convert: D4-style defensive put spread, added immediately.
+    const longCe = src.filter((l) => l.type === 'CE' && l.action === 'BUY').map((l) => Number(l.strike));
+    const k1 = longCe.length ? Math.min(...longCe) : (Number(opts.atm) > 0 ? Math.round(Number(opts.atm) / 50) * 50 : null);
+    if (k1 && k1 - 500 > 0) {
+      const spread = [
+        { action: 'SELL', type: 'PE', strike: k1, qty: 2, expiry: opts.currentExpiry || null },
+        { action: 'BUY', type: 'PE', strike: k1 - 500, qty: 2, expiry: opts.currentExpiry || null }
+      ];
+      out.push({
+        id: 'convert-put-spread', label: `Convert: add D4-style put spread now (SELL 2x ${k1} PE / BUY 2x ${k1 - 500} PE)`,
+        kind: 'add', closeLegs: [], openLegs: spread,
+        resultLegs: [...src.map((l) => cloneLeg(l)), ...spread],
+        daysAdded: 0, expiry: opts.currentExpiry || null
+      });
+    }
+    return out;
+  }
+
+  // Price one roll descriptor. priceFor(leg) -> { price, modeled } | null
+  // for BOTH closing (current mark of the held leg) and opening legs.
+  // execNet is gross cash to execute (credit positive): closing a BUY leg
+  // sells it (+price), closing a SELL leg buys it back (−price), opening
+  // legs pay/receive their premium. estCosts is the computeStrategyCosts
+  // estimate for the execution trades, shown separately — never netted
+  // silently. bankedRealized is the P&L locked by closing legs vs their
+  // entry prices. Resulting-position max profit/loss are reported both
+  // standalone (result legs at held/new entry prices) and combined
+  // (priorBanked + bankedRealized + standalone), so a roll cannot hide a
+  // locked loss behind a fresh-looking payoff. Any unpriced execution leg
+  // makes the candidate null.
+  function evaluateRollCandidate(descriptor, ctx) {
+    const c = ctx || {};
+    const spot = Number(c.spot), lotSize = Number(c.lotSize) || CONFIG.LOT_SIZE;
+    const vol = Number(c.vol) > 0 ? Number(c.vol) : CONFIG.DEFAULT_IV;
+    if (!descriptor || !(spot > 0) || typeof c.priceFor !== 'function') return null;
+    const yearsFor = (leg) => {
+      const y = typeof c.yearsFor === 'function' ? Number(c.yearsFor(leg)) : Number(c.yearsList);
+      return Number.isFinite(y) ? Math.max(0, y) : 0;
+    };
+    let modeledCount = 0, liveCount = 0, execNet = 0, bankedRealized = 0;
+    const execTrades = [];
+    const price = (leg) => {
+      const q = c.priceFor(leg);
+      if (!q || !Number.isFinite(Number(q.price)) || Number(q.price) < 0) return null;
+      if (q.modeled) modeledCount++; else liveCount++;
+      return Math.round(Number(q.price) * 100) / 100;
+    };
+    for (const leg of descriptor.closeLegs || []) {
+      const px = price(leg);
+      if (px === null) return null;
+      const qty = Math.abs(Number(leg.qty) || 1);
+      execNet += (leg.action === 'BUY' ? 1 : -1) * px * qty * lotSize;
+      const entry = Number(leg.entryPrice);
+      if (Number.isFinite(entry)) {
+        bankedRealized += (leg.action === 'BUY' ? px - entry : entry - px) * qty * lotSize;
+      }
+      execTrades.push({ action: leg.action === 'BUY' ? 'SELL' : 'BUY', type: leg.type, strike: leg.strike, qty, entryPrice: px });
+    }
+    const openPriced = [];
+    for (const leg of descriptor.openLegs || []) {
+      const px = price(leg);
+      if (px === null) return null;
+      const qty = Math.abs(Number(leg.qty) || 1);
+      execNet += (leg.action === 'SELL' ? 1 : -1) * px * qty * lotSize;
+      openPriced.push(cloneLeg(leg, { entryPrice: px }));
+      execTrades.push({ action: leg.action, type: leg.type, strike: leg.strike, qty, entryPrice: px });
+    }
+    // Result legs: held legs keep entry, opened legs take their exec price
+    // (matched in order — openLegs are the tail of resultLegs for adds and
+    // the whole of it for rolls).
+    const resultLegs = (descriptor.resultLegs || []).map((leg) => cloneLeg(leg));
+    if (openPriced.length) {
+      const tail = resultLegs.slice(resultLegs.length - openPriced.length);
+      tail.forEach((leg, i) => { leg.entryPrice = openPriced[i].entryPrice; });
+    }
+    const priorBanked = Number(c.priorBanked) || 0;
+    const bankedTotal = priorBanked + bankedRealized;
+    let stats = { maxProfit: null, maxLoss: null, breakevens: [], pop: null };
+    let margin = 0, delta = 0, theta = 0;
+    if (resultLegs.length) {
+      const years = Math.max(...resultLegs.map(yearsFor), 0);
+      stats = computePayoffStats({ legs: resultLegs, lotSize, spot, years: Math.max(0.001, years), vol });
+      margin = estimateMargin(resultLegs, spot, lotSize).totalMargin;
+      resultLegs.forEach((leg) => {
+        const g = optionGreeks(leg.type, spot, leg.strike, Math.max(0.0001, yearsFor(leg)), vol);
+        const mult = (leg.action === 'BUY' ? 1 : -1) * (Number(leg.qty) || 1) * lotSize;
+        delta += g.delta * mult;
+        theta += g.theta * mult;
+      });
+    } else {
+      // Closed flat: the result is exactly the banked P&L.
+      stats = { maxProfit: 0, maxLoss: 0, breakevens: [], pop: null };
+    }
+    const estCosts = execTrades.length
+      ? computeStrategyCosts(execTrades, lotSize).totals.total : 0;
+    const tail = tailRisk(resultLegs);
+    return {
+      id: descriptor.id, label: descriptor.label, kind: descriptor.kind,
+      expiry: descriptor.expiry || null, daysAdded: descriptor.daysAdded || 0,
+      execNet, estCosts, bankedRealized, bankedTotal,
+      resultLegs,
+      maxProfit: stats.maxProfit, maxLoss: stats.maxLoss,
+      combinedMaxProfit: stats.maxProfit === null ? null : bankedTotal + stats.maxProfit,
+      combinedMaxLoss: stats.maxLoss === null ? null : bankedTotal + stats.maxLoss,
+      breakevens: stats.breakevens, pop: stats.pop,
+      margin, delta, theta,
+      upsideUnlimited: tail.upsideUnlimited, downsideUnlimited: tail.downsideUnlimited,
+      modeledCount, liveCount
+    };
+  }
+
+  // Best roll candidate by a user-chosen criterion (highlight only — the
+  // comparator shows trade-offs, never a single "recommended" answer).
+  // Returns the winning candidate object or null.
+  function bestRollCandidate(candidates, criterion) {
+    const list = (Array.isArray(candidates) ? candidates : []).filter(Boolean);
+    if (!list.length) return null;
+    const f = {
+      execNet: (x) => x.execNet,
+      maxLoss: (x) => x.combinedMaxLoss,
+      pop: (x) => x.pop,
+      margin: (x) => -x.margin,
+      theta: (x) => x.theta,
+      delta: (x) => -Math.abs(x.delta)
+    }[criterion] || ((x) => x.combinedMaxLoss);
+    let best = null, bestVal = null;
+    list.forEach((x) => {
+      const v = f(x);
+      if (v === null || v === undefined || !Number.isFinite(v)) return;
+      if (bestVal === null || v > bestVal) { best = x; bestVal = v; }
+    });
+    return best;
+  }
+
   return {
     CONFIG,
     FEES,
@@ -946,6 +1373,13 @@
     realizedMoveStats,
     historicalVol,
     positionSizing,
-    simulatePaths
+    simulatePaths,
+    tailRisk,
+    optimizerCandidates,
+    evaluateCandidate,
+    rankCandidates,
+    buildRollCandidates,
+    evaluateRollCandidate,
+    bestRollCandidate
   };
 });

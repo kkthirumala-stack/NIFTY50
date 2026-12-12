@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -3021,4 +3021,83 @@ test('enhance2 R-14/E3: Monte Carlo horizon marks, P50/touch, clamped inputs', a
   const probSum = mc.distribution.reduce((a, d) => a + d.prob, 0);
   assert.ok(Math.abs(probSum - 1) < 1e-9, 'distribution includes the max result');
   assert.ok(mc.touch.probPtPct >= 0 && mc.touch.probPtPct <= 100);
+});
+
+test('enhance4 strike optimizer: grid, labelling, card match, load as custom', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate(CONDOR);
+  await flush();
+  T.runStrikeOptimizer();
+  const html = el(page, '#optBody').innerHTML;
+  assert.match(html, /Optimizer scores are model estimates at current IV, not backtest results\. Validated figures on cards apply to the card's exact strikes only\./);
+  assert.match(html, /shift-all/, '4-group condor uses the structured grid');
+  assert.match(html, /231/, '231 structured sets considered');
+  assert.match(html, /current strikes/, 'original strikes shown for comparison');
+  assert.match(html, /POP ~model/);
+  assert.match(html, /defined risk/);
+  assert.doesNotMatch(html, /TAIL RISK/, 'condor candidates stay defined');
+  // Loading a candidate clears the template selection (custom legs).
+  T.loadOptimizerCandidate(0);
+  await flush();
+  assert.equal(T.state.legs.length, 4);
+  assert.equal(T.state.activeTemplateName, null, 'optimizer load is custom — no card management inherited');
+  assert.ok(T.state.legs.every((l) => Number.isFinite(Number(l.entryPrice))), 'entry prices re-quoted');
+  // Ratio: per-group grid, tail flagged, exact card strikes named.
+  T.loadTemplate('Long Range 1:4 Call Ratio Spread');
+  await flush();
+  T.runStrikeOptimizer();
+  const html2 = el(page, '#optBody').innerHTML;
+  assert.match(html2, /per-strike-group/);
+  assert.match(html2, /TAIL RISK \(unlimited\)/);
+  assert.match(html2, /matches card strikes:/, 'candidate equal to a card is named as such');
+});
+
+test('enhance4 roll comparator: builder rows, apply roll, paper banked accounting', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate('Long Range 1:4 Call Ratio Spread');
+  await flush();
+  T.renderRollComparator();
+  const html = el(page, '#rollBody').innerHTML;
+  assert.match(html, /Hold \(no change\)/);
+  assert.match(html, /Close now \(all legs\)/);
+  assert.match(html, /Roll out to 25-Jan-2027 \(same strikes\)/, 'next expiry from the chain list');
+  assert.match(html, /Roll up \+200/);
+  assert.match(html, /Add wing\/hedge/);
+  assert.match(html, /Convert: add D4-style put spread now/);
+  assert.match(html, /★ best by smallest combined max loss/);
+  assert.match(html, /Est\. costs/);
+  assert.doesNotMatch(html, /recommended/i, 'no single recommended black box');
+  const before = T.state.legs.map((l) => l.strike);
+  // Apply "Roll up +100" (find its index from the rendered order:
+  // hold, close, roll-out, -200, -100, +100, ...).
+  T.applyRollCandidate(5);
+  await flush();
+  assert.deepEqual(T.state.legs.map((l) => l.strike), before.map((k) => k + 100));
+  assert.equal(T.state.activeTemplateName, null, 'rolled legs are custom');
+  // Paper source: applying a roll banks realized P&L into the trade.
+  T.loadTemplate(CONDOR);
+  await flush();
+  click(page, '#savePaperTradeBtn');
+  await flush();
+  const trade = T.monitoredPaperTrade();
+  assert.ok(trade, 'paper trade saved and monitored');
+  el(page, '#rollSource').value = 'paper';
+  T.renderRollComparator();
+  const paperHtml = el(page, '#rollBody').innerHTML;
+  assert.match(paperHtml, /Monitored paper trade/);
+  const strikesBefore = trade.positions.map((p) => p.strike);
+  T.applyRollCandidate(5); // roll up +100
+  await flush();
+  assert.deepEqual(trade.positions.map((p) => p.strike), strikesBefore.map((k) => k + 100));
+  assert.ok(Number.isFinite(Number(trade.realizedRollPnl)), 'realized roll P&L banked on the trade');
+  assert.match(trade.events[0].text, /Comparator: Roll up \+100/);
+  const persisted = JSON.parse(storage.get('nifty-paper-trades-v1'));
+  assert.equal(persisted[0].realizedRollPnl, trade.realizedRollPnl, 'banked P&L persisted');
 });
