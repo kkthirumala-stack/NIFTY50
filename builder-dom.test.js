@@ -3672,3 +3672,71 @@ test('onepage audit: every static control is wired, labelled-dead, or removed', 
   assert.ok(!markup.includes('<option value="BANKNIFTY">BANKNIFTY</option>\n                </select>\n              </label>\n              <label class="sim-field"'),
     'dead BANKNIFTY sim option removed');
 });
+
+
+test('onepage2: initial #portfolio hash renders Portfolio without a click', async () => {
+  const storage = new Map();
+  storage.set('nifty-portfolio-working-v1', JSON.stringify([
+    { id: 'w1', side: 'SELL', type: 'CE', strike: 26000, lots: 1, entryPrice: 100, expiry: MAIN_EXPIRY, portfolio: 'PAPER', origin: 'Hash book' },
+  ]));
+  const page = makeContext(storage);
+  // Simulate direct /classic#portfolio: tab script set body attr + hash
+  // before the main script defined renderOnePagePortfolio.
+  page.ctx.document.body.setAttribute('data-main-tab', 'portfolio');
+  page.ctx.location.hash = '#portfolio';
+  runBuilder(page.ctx);
+  await flush();
+  const sum = el(page, '#pfSummary').innerHTML;
+  assert.ok(sum.includes('Open strategies'), 'portfolio summary rendered on initial hash: ' + sum);
+  assert.ok(!sum.includes('Loading portfolio'), 'not stuck on Loading');
+  assert.ok(el(page, '#pfOpenBody').innerHTML.includes('Hash book'), 'portfolio rows rendered');
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(src.includes('pfTries'), 'setMainTab retries until portfolio renderer exists');
+});
+
+test('onepage2: main expiry change re-prices auto entries, keeps hand-typed labelled', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate(CONDOR);
+  await flush();
+  const before = T.state.legs.map((l) => l.entryPrice);
+  assert.ok(before.every((v) => v > 0), 'entries priced at load');
+  // Hand-type one entry; it must survive the expiry change, labelled manual.
+  T.state.legs[0].entryPrice = 999.99;
+  T.state.legs[0].entryPriceTyped = true;
+  const sel = el(page, '#expirySelect');
+  sel.value = '25-Jan-2027';
+  (sel._listeners.change || []).forEach((f) => f({ target: sel }));
+  await flush();
+  assert.equal(T.state.expiry, '25-Jan-2027');
+  assert.equal(T.state.legs[0].entryPrice, 999.99, 'hand-typed entry kept');
+  assert.equal(T.state.legs[0].entryPriceSource, 'manual', 'hand-typed labelled manual');
+  for (let i = 1; i < 4; i++) {
+    assert.notEqual(T.state.legs[i].entryPrice, before[i], `leg ${i} re-priced at new expiry`);
+    assert.equal(T.state.legs[i].entryPriceSource, 'model', `leg ${i} ~model until new chain loads`);
+  }
+  const stats = T.getPayoffStats();
+  assert.ok(stats.maxProfit > 1000, 'max profit sane at new expiry, got ' + stats.maxProfit);
+});
+
+test('onepage2: validated card max loss labelled apart from current-prices analysis; banner saved name', async () => {
+  const storage = new Map();
+  storage.set('nifty-paper-trades-v1', JSON.stringify([seededCondorTrade()]));
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  // No card loaded: banner names the monitored trade's saved strategy.
+  T.renderAll();
+  await flush();
+  assert.equal(el(page, '#bannerTradeName').textContent, CONDOR, 'banner uses saved strategy name');
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(src.includes('Max Loss (current legs/prices)'), 'analysis max loss labelled current');
+  assert.ok(src.includes('Validated max loss'), 'card max loss labelled validated');
+  assert.ok(src.includes('maxLoss: 23831'), 'stored validated figure unchanged');
+  T.renderStrategyList();
+  const listHtml = [...page.elements.values()].map((e) => e.innerHTML || '').join('');
+  assert.ok(listHtml.includes('Validated max loss'), 'card risk line shows validated label');
+});

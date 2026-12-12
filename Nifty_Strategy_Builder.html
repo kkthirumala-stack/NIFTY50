@@ -2349,8 +2349,8 @@
 
               <aside class="analysis-card" id="metricStrip" aria-label="Strategy analysis">
                 <div class="ac-head">Strategy Analysis</div>
-                <div class="metric" title="Live snapshot at the selected expiry (today's spot / IV) — not the template card's validated 45-DTE figure. Near expiry the payoff is nearly intrinsic, so the numbers look very different from the 45-DTE backtest."><span class="k">Max Profit</span><span class="v" id="mMaxProfit">--</span></div>
-                <div class="metric" title="Live snapshot at the selected expiry (today's spot / IV) — not the template card's validated 45-DTE figure. Near expiry the payoff is nearly intrinsic, so the numbers look very different from the 45-DTE backtest."><span class="k">Max Loss</span><span class="v" id="mMaxLoss">--</span></div>
+                <div class="metric" title="Live snapshot at the selected expiry (today's spot / IV) — not the template card's validated 45-DTE figure. Near expiry the payoff is nearly intrinsic, so the numbers look very different from the 45-DTE backtest."><span class="k">Max Profit (current legs/prices)</span><span class="v" id="mMaxProfit">--</span></div>
+                <div class="metric" title="Live snapshot at the selected expiry (today's spot / IV) — not the template card's validated 45-DTE figure. Near expiry the payoff is nearly intrinsic, so the numbers look very different from the 45-DTE backtest."><span class="k">Max Loss (current legs/prices)</span><span class="v" id="mMaxLoss">--</span></div>
                 <div class="metric"><span class="k">Risk : Reward</span><span class="v" id="mRiskReward">--</span></div>
                 <div class="metric"><span class="k">Breakeven(s)</span><span class="v" id="mBreakeven">--</span></div>
                 <div class="metric"><span class="k">Probability of Profit (POP)</span><span class="v" id="mPop">--</span></div>
@@ -5125,8 +5125,16 @@
     window.setMainTab = function (tab, opts) {
       if (TABS.indexOf(tab) < 0) tab = 'trade';
       if (tab === 'chain') { var vc = document.getElementById('viewChain'); if (vc) vc.removeAttribute('hidden'); }
-      if (tab === 'portfolio' && typeof window.renderOnePagePortfolio === 'function') {
-        setTimeout(function () { try { window.renderOnePagePortfolio(); } catch (e) {} }, 0);
+      if (tab === 'portfolio') {
+        // Initial-hash activation runs before the Portfolio script defines
+        // renderOnePagePortfolio — retry until it exists (bounded), so a
+        // direct /classic#portfolio load renders like a tab click does.
+        var pfTries = 0;
+        (function pfRender() {
+          if (typeof window.renderOnePagePortfolio === 'function') {
+            try { window.renderOnePagePortfolio(); } catch (e) {}
+          } else if (++pfTries < 50) setTimeout(pfRender, 100);
+        })();
       }
       if (opts && opts.hash) {
         try { history.replaceState(null, '', '#' + tab); } catch (e) { window.location.hash = tab; }
@@ -9392,8 +9400,8 @@
             ['Open strategies', String(groups.length)],
             ['Open legs', String(positions.length)],
             ['Net premium', agg.netPremium === null ? '--' : formatMoney(agg.netPremium)],
-            ['Max profit', fmtExt(agg.maxProfit)],
-            ['Max loss', fmtExt(agg.maxLoss)],
+            ['Max profit (current legs/prices)', fmtExt(agg.maxProfit)],
+            ['Max loss (current legs/prices)', fmtExt(agg.maxLoss)],
             ['Expiry P&L @ spot', agg.pnlAtSpot === null ? '--' : formatMoney(agg.pnlAtSpot)],
             ['Closed trades', String(closed.length)],
             ['Realized (closed)', formatMoney(closed.reduce((t, x) => t + (Number.isFinite(Number(x.finalNetPnl)) && x.finalNetPnl !== null ? Number(x.finalNetPnl) : 0), 0))]
@@ -9453,6 +9461,13 @@
         return { positions, groups, agg, closed };
       }
       window.renderOnePagePortfolio = renderOnePagePortfolio;
+      // Deep link / reload at #portfolio: this definition lands after the
+      // initial tab activation, so render now if Portfolio is the active
+      // tab (same load a click triggers — never stuck on "Loading…").
+      if (document.body.getAttribute('data-main-tab') === 'portfolio'
+        || String(window.location.hash || '').toLowerCase() === '#portfolio') {
+        try { renderOnePagePortfolio(); } catch (_) {}
+      }
       function addLegsToPortfolio(legs, name, expiry) {
         if (!legs || !legs.length) return false;
         const positions = pfPositions();
@@ -10313,7 +10328,10 @@
             // which nulls it). It used to show the monitored trade's
             // saved name, so loading a card left "CUSTOM STRATEGY" up.
             if (nameEl) {
-              nameEl.textContent = state.activeTemplateName || 'Custom Strategy';
+              // Loaded card wins while one is loaded; otherwise the banner
+              // names the monitored paper trade's SAVED strategy — never a
+              // bare "Custom Strategy" while its P&L is a named trade's.
+              nameEl.textContent = state.activeTemplateName || active.name || 'Custom Strategy';
               // P&L beside the name is the MONITORED trade's — if that is a
               // different trade than the loaded card, say so on hover
               // rather than silently attributing its P&L to the card.
@@ -11264,11 +11282,18 @@
         try {
           const dd = isBucket ? t.dte45DD : t.rollingDD;
           const ddTxt = (dd != null && Number.isFinite(Number(dd))) ? `<span>Max DD (${isBucket ? '45-DTE' : 'rolling'}) ${formatMoney(dd)}</span>` : '';
+          // Card max loss = defined loss at the VALIDATED entry credit
+          // (45-DTE bucket / stored library figure), NOT the live Analysis
+          // max loss at current legs/prices — label it so the two never
+          // read as the same quantity (e.g. condor ₹23,831 validated vs
+          // ₹21,707 at today's credit). Stored figure unchanged.
+          const vmlTxt = (t.maxLoss != null && Number(t.maxLoss) > 0)
+            ? `<span title="Defined max loss at the validated entry credit (${isBucket ? '45-DTE backtest' : 'stored library figure'}). Strategy Analysis / Portfolio max loss uses current legs and prices, so it will differ.">Validated max loss −${formatMoney(Number(t.maxLoss))} (${isBucket ? '45-DTE entry' : 'stored'})</span>` : '';
           let marginTxt = '';
           const margin = cardMarginValue(t);
           if (margin != null) marginTxt = `<span>Margin ~${formatMoney(margin)} (est.)</span>`;
-          if (!marginTxt && !ddTxt) return '';
-          const parts = [marginTxt, ddTxt].filter(Boolean).join('');
+          if (!marginTxt && !ddTxt && !vmlTxt) return '';
+          const parts = [vmlTxt, marginTxt, ddTxt].filter(Boolean).join('');
           return `<div class="sl-risk" title="Margin is the engine's estimated broker margin (SPAN + 3% exposure) at the current spot; max drawdown is the validated backtest figure.">${parts}</div>`;
         } catch (_) { return ''; }
       }
@@ -11921,10 +11946,12 @@
           // Refresh market quotes for existing legs (per-leg expiry: a leg
           // on another expiry is priced with Black-Scholes at its own DTE)
           state.legs.forEach((leg) => {
-            if (!leg.entryPriceManual) {
+            if (!leg.entryPriceManual && !leg.entryPriceTyped) {
               const liveQuote = quoteFor(leg);
               if (liveQuote !== null) {
                 leg.entryPrice = liveQuote;
+                leg.entryPriceSource = 'live';
+                leg.entryPriceManual = true; // lock at the live quote
               } else if (leg.entryPrice === null) {
                 // Estimate missing entry prices using Black-Scholes
                 const spot = getSpot() || getAtm();
@@ -12398,9 +12425,38 @@
 
       // Expiry & Strike Dropdown Changes
       $('#expirySelect').addEventListener('change', (e) => {
+        const oldExpiry = state.expiry;
         state.expiry = e.target.value;
+        // Legs following the main expiry move to the new expiry: auto-priced
+        // entries MUST re-price there (live quote for that expiry when its
+        // chain is cached, ~model meanwhile, live when fetchChain lands) —
+        // keeping old-expiry entries under new-expiry labels silently
+        // fabricated max profit/loss. Hand-typed entries are kept and
+        // labelled manual; explicit per-leg expiries (calendars) don't move.
+        let repriced = 0, keptTyped = 0;
+        state.legs.forEach((leg) => {
+          if (leg.expiry || leg.type === 'FUT') return;
+          if (leg.entryPriceTyped) { keptTyped++; leg.entryPriceSource = 'manual'; return; }
+          const q = quoteFor(leg);
+          const price = repriceLegForExpiry(leg);
+          if (price !== null) {
+            leg.entryPrice = price;
+            leg.entryPriceSource = q !== null
+              ? ((state.dataSourceState === 'connected' && !PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale) ? 'live' : 'cached')
+              : 'model';
+            // ~model entries stay unlocked so fetchChain replaces them with
+            // the new expiry's live quote when it lands (then locks there).
+            leg.entryPriceManual = q !== null;
+            leg.entryIv = impliedVolatilityFor(leg, timeToExpiryYearsFor(legExpiry(leg)));
+            repriced++;
+          }
+        });
         populateStrikes();
         fetchChain();
+        renderAll();
+        if (repriced || keptTyped) {
+          toast(`Expiry ${oldExpiry || '—'} → ${state.expiry}: ${repriced} entr${repriced === 1 ? 'y' : 'ies'} re-priced at the new expiry (~ = model until its chain loads)${keptTyped ? `; ${keptTyped} hand-typed entr${keptTyped === 1 ? 'y' : 'ies'} kept (manual)` : ''}.`);
+        }
       });
 
       $('#strikeSelect').addEventListener('change', (e) => {
