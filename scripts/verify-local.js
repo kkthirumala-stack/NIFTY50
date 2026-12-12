@@ -64,6 +64,7 @@ async function main() {
       { url: `${baseUrl}/ratio`, label: 'Ratio (/ratio)' },
       { url: `${baseUrl}/portfolio`, label: 'Portfolio (/portfolio)' },
       { url: `${baseUrl}/backtest`, label: 'Backtest (/backtest)' },
+      { url: `${baseUrl}/ladder`, label: 'Ladder (/ladder)' },
     ];
 
     for (const { url, label } of pagesToCheck) {

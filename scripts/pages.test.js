@@ -59,7 +59,8 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         { url: `${baseUrl}/classic`, label: 'V1 (/classic)', sigmaId: 'dashRange' },
         { url: `${baseUrl}/ratio`, label: 'Ratio (/ratio)', sigmaId: 'oneSdBadge' },
         { url: `${baseUrl}/portfolio`, label: 'Portfolio (/portfolio)', sigmaId: null },
-        { url: `${baseUrl}/backtest`, label: 'Backtest (/backtest)', sigmaId: null }
+        { url: `${baseUrl}/backtest`, label: 'Backtest (/backtest)', sigmaId: null },
+        { url: `${baseUrl}/ladder`, label: 'Ladder (/ladder)', sigmaId: null }
       ];
 
       for (const { url, label, sigmaId } of pagesToCheck) {

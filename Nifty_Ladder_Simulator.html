@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NIFTY 3-Leg Step-Down Ladder Payoff & Greeks Simulator</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --emerald: #059669;
+      --emerald-bg: #ecfdf5;
+      --blue: #2563eb;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --purple: #7c3aed;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      padding: 16px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .header p {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--emerald-bg);
+      color: var(--emerald);
+      border: 1px solid #a7f3d0;
+    }
+
+    .badge.warn {
+      background: var(--amber-bg);
+      color: var(--amber);
+      border-color: #fde68a;
+    }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 940px) {
+      .grid-main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .control-val {
+      color: var(--blue);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+
+    .leg-config-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .leg-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--bg);
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .leg-row-title {
+      grid-column: 1 / -1;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .input-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .input-box label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .input-box select,
+    .input-box input {
+      width: 100%;
+      padding: 7px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-main);
+      background: var(--surface);
+    }
+
+    .input-box select:focus,
+    .input-box input:focus {
+      outline: 2px solid var(--blue);
+      border-color: transparent;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      font-size: 1.08rem;
+      font-weight: 700;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .greeks-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    @media (max-width: 600px) {
+      .greeks-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .greek-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .greek-name {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .greek-val {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--purple);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pos { color: var(--emerald); }
+    .neg { color: var(--red); }
+
+    /* Tabs */
+    .tabs-bar {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .tab-btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab-btn:hover {
+      background: #e2e8f0;
+      color: var(--text-main);
+    }
+
+    .tab-btn.active {
+      background: var(--blue);
+      color: #ffffff;
+      border-color: var(--blue);
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    .chart-wrapper {
+      position: relative;
+      width: 100%;
+      height: 360px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      justify-content: center;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .line-swatch {
+      width: 20px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    .line-dashed {
+      border-top: 2px dashed #94a3b8;
+      background: transparent;
+      height: 0;
+    }
+
+    .payoff-scroll {
+      max-height: 380px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .legs-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .legs-table th, .legs-table td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .legs-table th {
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      background: var(--bg);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    .row-highlight {
+      background-color: #eff6ff !important;
+      font-weight: 700;
+    }
+
+    .tag-buy {
+      background: #dbeafe;
+      color: #1d4ed8;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
+
+    .tag-sell {
+      background: #fee2e2;
+      color: #b91c1c;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
+
+    .btn-reset {
+      padding: 9px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-reset:hover {
+      background: #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>NIFTY 3-Leg Gradual Step-Down Ladder &amp; Greeks Simulator</h1>
+        <p>Baseline (+1x 26200 CE @ ₹369.05, -4x 26700 CE @ ₹185.00) + Custom 3-Leg Smoothing Ladder | Lot Size: 65</p>
+      </div>
+      <div id="zeroLossBadge" class="badge">Zero-Loss Threshold Met</div>
+    </div>
+
+    <div class="grid-main">
+      <!-- Controls Panel -->
+      <div class="card">
+        <div class="card-title">Market &amp; Time Controls</div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <span>Target Spot Price</span>
+            <span class="control-val" id="spotVal">25,922</span>
+          </div>
+          <input type="range" id="spotSlider" min="25200" max="27800" step="10" value="25922">
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <span>Days to Expiry (DTE)</span>
+            <span class="control-val" id="dteVal">31 Days</span>
+          </div>
+          <input type="range" id="dteSlider" min="0" max="31" step="1" value="31">
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <span>Implied Volatility (IV)</span>
+            <span class="control-val" id="ivVal">13.0%</span>
+          </div>
+          <input type="range" id="ivSlider" min="6" max="30" step="0.5" value="13.0">
+        </div>
+
+        <div class="card-title" style="margin-top: 2px;">Interactive Smoothing Strikes &amp; LTPs</div>
+        <div class="leg-config-grid">
+          <!-- Leg 1 -->
+          <div class="leg-row">
+            <div class="leg-row-title">Leg 1: Early Peak Flattener (+1 Lot)</div>
+            <div class="input-box">
+              <label for="s1">Strike (CE)</label>
+              <select id="s1">
+                <option value="26400">26400 CE</option>
+                <option value="26500" selected>26500 CE</option>
+                <option value="26600">26600 CE</option>
+              </select>
+            </div>
+            <div class="input-box">
+              <label for="p1">Entry LTP (₹)</label>
+              <input type="number" id="p1" value="245" step="1" min="0">
+            </div>
+          </div>
+
+          <!-- Leg 2 -->
+          <div class="leg-row">
+            <div class="leg-row-title">Leg 2: Upper Slope Cushion (+1 Lot)</div>
+            <div class="input-box">
+              <label for="s2">Strike (CE)</label>
+              <select id="s2">
+                <option value="26800">26800 CE</option>
+                <option value="26900" selected>26900 CE</option>
+                <option value="27000">27000 CE</option>
+              </select>
+            </div>
+            <div class="input-box">
+              <label for="p2">Entry LTP (₹)</label>
+              <input type="number" id="p2" value="135" step="1" min="0">
+            </div>
+          </div>
+
+          <!-- Leg 3 -->
+          <div class="leg-row">
+            <div class="leg-row-title">Leg 3: Final Tail Cap (+1 Lot)</div>
+            <div class="input-box">
+              <label for="s3">Strike (CE)</label>
+              <select id="s3">
+                <option value="27000">27000 CE</option>
+                <option value="27100" selected>27100 CE</option>
+                <option value="27200">27200 CE</option>
+                <option value="27300">27300 CE</option>
+              </select>
+            </div>
+            <div class="input-box">
+              <label for="p3">Entry LTP (₹)</label>
+              <input type="number" id="p3" value="90" step="1" min="0">
+            </div>
+          </div>
+        </div>
+
+        <div style="font-size: 0.8rem; color: var(--text-muted); background: var(--bg); padding: 10px; border-radius: 8px; border: 1px solid var(--border);">
+          <strong>Added Debit:</strong> <span id="debitSummary">470.0 pts (₹30,550)</span><br>
+          <strong>Dynamic No-Loss Buffer:</strong> <span id="bufferSummary">470.95 pts (₹30,612)</span>
+        </div>
+
+        <button class="btn-reset" id="resetBtn">Reset Defaults</button>
+      </div>
+
+      <!-- Chart, Table & Metrics Panel -->
+      <div class="card">
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">Ladder Expiry P&amp;L</div>
+            <div class="stat-value" id="statExpiryPnl">₹0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Ladder T+N P&amp;L</div>
+            <div class="stat-value" id="statTheoPnl">₹0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Max Profit (26,700)</div>
+            <div class="stat-value pos" id="statMaxProfit">₹0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Capped Tail (&ge;Cap)</div>
+            <div class="stat-value" id="statCapUpside">₹0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Unsmoothed 1x4 P&amp;L</div>
+            <div class="stat-value" id="statBasePnl">₹0</div>
+          </div>
+        </div>
+
+        <!-- Live Portfolio Greeks Readout -->
+        <div class="greeks-bar">
+          <div class="greek-item">
+            <span class="greek-name">Net Delta (Lots Eq.)</span>
+            <span class="greek-val" id="greekDelta">0.00</span>
+          </div>
+          <div class="greek-item">
+            <span class="greek-name">Daily Theta (₹/day)</span>
+            <span class="greek-val" id="greekTheta">₹0</span>
+          </div>
+          <div class="greek-item">
+            <span class="greek-name">Vega (₹ per +1% IV)</span>
+            <span class="greek-val" id="greekVega">₹0</span>
+          </div>
+          <div class="greek-item">
+            <span class="greek-name">Gamma (Δ per 100pt)</span>
+            <span class="greek-val" id="greekGamma">0.00</span>
+          </div>
+        </div>
+
+        <!-- View Switcher Tabs -->
+        <div class="tabs-bar">
+          <button class="tab-btn active" id="tabChartBtn" data-tab="chartPanel">Payoff Chart</button>
+          <button class="tab-btn" id="tabTableBtn" data-tab="tablePanel">Payoff Table (100-Pt Intervals)</button>
+        </div>
+
+        <!-- Tab 1: Payoff Chart -->
+        <div class="tab-panel active" id="chartPanel">
+          <div class="chart-wrapper">
+            <canvas id="payoffCanvas"></canvas>
+          </div>
+
+          <div class="legend">
+            <div class="legend-item">
+              <span class="line-swatch" style="background: #059669;"></span>
+              <span>3-Leg Step-Down Ladder (Expiry)</span>
+            </div>
+            <div class="legend-item">
+              <span class="line-swatch" style="background: #2563eb;"></span>
+              <span>3-Leg Ladder (Theoretical T+N)</span>
+            </div>
+            <div class="legend-item">
+              <span class="line-swatch line-dashed"></span>
+              <span>Original 1x4 Call Ratio (Expiry)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: 100-Point Interval Payoff & Greeks Table -->
+        <div class="tab-panel" id="tablePanel">
+          <div class="payoff-scroll">
+            <table class="legs-table">
+              <thead>
+                <tr>
+                  <th>NIFTY Spot</th>
+                  <th>Ladder Expiry P&amp;L</th>
+                  <th>Ladder T+N P&amp;L</th>
+                  <th>1x4 Unsmoothed</th>
+                  <th>Improvement</th>
+                  <th>Net Delta</th>
+                  <th>Daily Theta</th>
+                </tr>
+              </thead>
+              <tbody id="intervalTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Position Breakdown Table -->
+    <div class="card">
+      <div class="card-title">Complete 5-Leg Smoothed Strategy &amp; Individual Leg Greeks</div>
+      <div style="overflow-x: auto;">
+        <table class="legs-table">
+          <thead>
+            <tr>
+              <th>Role</th>
+              <th>Action</th>
+              <th>Lots (Qty)</th>
+              <th>Strike</th>
+              <th>Entry LTP</th>
+              <th>Net Cashflow</th>
+              <th>Pos. Delta</th>
+              <th>Pos. Theta/Day</th>
+            </tr>
+          </thead>
+          <tbody id="legsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LOT_SIZE = 65;
+    const RISK_FREE_RATE = 0.07;
+
+    function normCDF(x) {
+      const sign = x < 0 ? -1 : 1;
+      const absX = Math.abs(x) / Math.sqrt(2.0);
+      const t = 1.0 / (1.0 + 0.3275911 * absX);
+      const a1 = 0.254829592, a2 = -0.284496736, a3 = 1.421413741;
+      const a4 = -1.453152027, a5 = 1.061405429;
+      const erf = 1.0 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-absX * absX);
+      return 0.5 * (1.0 + sign * erf);
+    }
+
+    function normPDF(x) {
+      return Math.exp(-0.5 * x * x) / Math.sqrt(2.0 * Math.PI);
+    }
+
+    function bsCallMetrics(spot, strike, dte, iv) {
+      if (dte <= 0.001) {
+        const inMoney = spot > strike;
+        return {
+          price: Math.max(0, spot - strike),
+          delta: inMoney ? 1.0 : 0.0,
+          gamma: 0.0,
+          theta: 0.0,
+          vega: 0.0
+        };
+      }
+      const t = dte / 365.0;
+      const sqrtT = Math.sqrt(t);
+      const d1 = (Math.log(spot / strike) + (RISK_FREE_RATE + 0.5 * iv * iv) * t) / (iv * sqrtT);
+      const d2 = d1 - iv * sqrtT;
+      const nd1 = normCDF(d1);
+      const nd2 = normCDF(d2);
+      const pdfD1 = normPDF(d1);
+      const discount = Math.exp(-RISK_FREE_RATE * t);
+
+      const price = spot * nd1 - strike * discount * nd2;
+      const delta = nd1;
+      const gamma = pdfD1 / (spot * iv * sqrtT);
+      const annualTheta = -(spot * pdfD1 * iv) / (2.0 * sqrtT) - RISK_FREE_RATE * strike * discount * nd2;
+      const dailyTheta = annualTheta / 365.0;
+      const vegaPerPct = (spot * pdfD1 * sqrtT) / 100.0;
+
+      return { price, delta, gamma, theta: dailyTheta, vega: vegaPerPct };
+    }
+
+    function formatINR(val) {
+      const sign = val > 0 ? "+" : (val < 0 ? "-" : "");
+      return sign + "₹" + Math.abs(Math.round(val)).toLocaleString("en-IN");
+    }
+
+    function getInputs() {
+      return {
+        spot: parseFloat(document.getElementById("spotSlider").value),
+        dte: parseFloat(document.getElementById("dteSlider").value),
+        iv: parseFloat(document.getElementById("ivSlider").value) / 100.0,
+        s1: parseFloat(document.getElementById("s1").value),
+        p1: Math.max(0, parseFloat(document.getElementById("p1").value) || 0),
+        s2: parseFloat(document.getElementById("s2").value),
+        p2: Math.max(0, parseFloat(document.getElementById("p2").value) || 0),
+        s3: parseFloat(document.getElementById("s3").value),
+        p3: Math.max(0, parseFloat(document.getElementById("p3").value) || 0)
+      };
+    }
+
+    function getLegs(inp) {
+      return [
+        { role: "Baseline Long", dir: 1, lots: 1, strike: 26200, price: 369.05 },
+        { role: "Smoothing Leg 1", dir: 1, lots: 1, strike: inp.s1, price: inp.p1 },
+        { role: "Baseline Short", dir: -1, lots: 4, strike: 26700, price: 185.00 },
+        { role: "Smoothing Leg 2", dir: 1, lots: 1, strike: inp.s2, price: inp.p2 },
+        { role: "Smoothing Cap", dir: 1, lots: 1, strike: inp.s3, price: inp.p3 }
+      ];
+    }
+
+    function calcBaselineExpiry(spot) {
+      const leg1 = 1 * LOT_SIZE * (Math.max(0, spot - 26200) - 369.05);
+      const leg2 = -4 * LOT_SIZE * (Math.max(0, spot - 26700) - 185.00);
+      return leg1 + leg2;
+    }
+
+    function calcLadderExpiry(spot, legs) {
+      return legs.reduce((acc, leg) => {
+        return acc + leg.dir * leg.lots * LOT_SIZE * (Math.max(0, spot - leg.strike) - leg.price);
+      }, 0);
+    }
+
+    function calcPortfolioSnapshot(spot, dte, iv, legs) {
+      let theoPnl = 0;
+      let deltaLots = 0;
+      let thetaINR = 0;
+      let vegaINR = 0;
+      let gamma100 = 0;
+
+      legs.forEach(leg => {
+        const m = bsCallMetrics(spot, leg.strike, dte, iv);
+        theoPnl += leg.dir * leg.lots * LOT_SIZE * (m.price - leg.price);
+        deltaLots += leg.dir * leg.lots * m.delta;
+        thetaINR += leg.dir * leg.lots * LOT_SIZE * m.theta;
+        vegaINR += leg.dir * leg.lots * LOT_SIZE * m.vega;
+        gamma100 += leg.dir * leg.lots * m.gamma * 100;
+      });
+
+      return { theoPnl, deltaLots, thetaINR, vegaINR, gamma100 };
+    }
+
+    function setStatColor(el, val) {
+      el.textContent = formatINR(val);
+      el.classList.remove("pos", "neg");
+      if (val > 0) el.classList.add("pos");
+      else if (val < 0) el.classList.add("neg");
+    }
+
+    function updateUI() {
+      const inp = getInputs();
+      const legs = getLegs(inp);
+
+      document.getElementById("spotVal").textContent = inp.spot.toLocaleString("en-IN");
+      document.getElementById("dteVal").textContent = inp.dte + (inp.dte === 1 ? " Day" : " Days");
+      document.getElementById("ivVal").textContent = (inp.iv * 100).toFixed(1) + "%";
+
+      // Dynamic No-Loss Buffer calculation
+      const highestStrike = Math.max(26700, inp.s1, inp.s2, inp.s3);
+      const intrinsicAboveCap = legs.reduce((acc, leg) => {
+        return acc + leg.dir * leg.lots * LOT_SIZE * Math.max(0, (highestStrike + 500) - leg.strike);
+      }, 0);
+      const baselineCredit = 24111.75;
+      const totalBufferINR = baselineCredit + intrinsicAboveCap;
+      const totalBufferPts = totalBufferINR / LOT_SIZE;
+
+      const addedPts = inp.p1 + inp.p2 + inp.p3;
+      const addedDebit = addedPts * LOT_SIZE;
+
+      document.getElementById("debitSummary").textContent =
+        `${addedPts.toFixed(1)} pts (₹${Math.round(addedDebit).toLocaleString("en-IN")})`;
+      document.getElementById("bufferSummary").textContent =
+        `${totalBufferPts.toFixed(2)} pts (₹${Math.round(totalBufferINR).toLocaleString("en-IN")})`;
+
+      const badge = document.getElementById("zeroLossBadge");
+      if (addedDebit <= totalBufferINR) {
+        badge.textContent = `Zero-Loss Threshold Met (< ${totalBufferPts.toFixed(1)} pts)`;
+        badge.classList.remove("warn");
+      } else {
+        badge.textContent = `Above Zero-Loss Threshold (> ${totalBufferPts.toFixed(1)} pts)`;
+        badge.classList.add("warn");
+      }
+
+      const expPnl = calcLadderExpiry(inp.spot, legs);
+      const snap = calcPortfolioSnapshot(inp.spot, inp.dte, inp.iv, legs);
+      const maxProfit = calcLadderExpiry(26700, legs);
+      const capUpside = calcLadderExpiry(highestStrike + 300, legs);
+      const basePnl = calcBaselineExpiry(inp.spot);
+
+      setStatColor(document.getElementById("statExpiryPnl"), expPnl);
+      setStatColor(document.getElementById("statTheoPnl"), snap.theoPnl);
+      setStatColor(document.getElementById("statMaxProfit"), maxProfit);
+      setStatColor(document.getElementById("statCapUpside"), capUpside);
+      setStatColor(document.getElementById("statBasePnl"), basePnl);
+
+      document.getElementById("greekDelta").textContent =
+        `${snap.deltaLots >= 0 ? '+' : ''}${snap.deltaLots.toFixed(2)} lots`;
+      document.getElementById("greekTheta").textContent = formatINR(snap.thetaINR);
+      document.getElementById("greekVega").textContent = formatINR(snap.vegaINR);
+      document.getElementById("greekGamma").textContent =
+        `${snap.gamma100 >= 0 ? '+' : ''}${snap.gamma100.toFixed(2)} lots`;
+
+      // Populate 5-Leg Table
+      const tbody = document.getElementById("legsTableBody");
+      tbody.innerHTML = "";
+      legs.forEach(leg => {
+        const cashflow = -leg.dir * leg.lots * LOT_SIZE * leg.price;
+        const m = bsCallMetrics(inp.spot, leg.strike, inp.dte, inp.iv);
+        const posDeltaLots = leg.dir * leg.lots * m.delta;
+        const posThetaINR = leg.dir * leg.lots * LOT_SIZE * m.theta;
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${leg.role}</strong></td>
+          <td><span class="${leg.dir === 1 ? 'tag-buy' : 'tag-sell'}">${leg.dir === 1 ? 'BUY' : 'SELL'}</span></td>
+          <td>${leg.lots} (${leg.lots * LOT_SIZE})</td>
+          <td><strong>${leg.strike} CE</strong></td>
+          <td>₹${leg.price.toFixed(2)}</td>
+          <td class="${cashflow >= 0 ? 'pos' : 'neg'}"><strong>${formatINR(cashflow)}</strong></td>
+          <td>${posDeltaLots >= 0 ? '+' : ''}${posDeltaLots.toFixed(2)} lots</td>
+          <td class="${posThetaINR >= 0 ? 'pos' : 'neg'}">${formatINR(posThetaINR)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Populate 100-Point Interval Payoff Table
+      const intervalBody = document.getElementById("intervalTableBody");
+      intervalBody.innerHTML = "";
+      const closestGridSpot = Math.round(inp.spot / 100) * 100;
+
+      for (let s = 25200; s <= 27800; s += 100) {
+        const rowExp = calcLadderExpiry(s, legs);
+        const rowBase = calcBaselineExpiry(s);
+        const rowSnap = calcPortfolioSnapshot(s, inp.dte, inp.iv, legs);
+        const diff = rowExp - rowBase;
+
+        const tr = document.createElement("tr");
+        if (s === closestGridSpot) tr.classList.add("row-highlight");
+
+        tr.innerHTML = `
+          <td><strong>${s.toLocaleString("en-IN")}</strong>${s === closestGridSpot ? " ◀" : ""}</td>
+          <td class="${rowExp >= 0 ? 'pos' : 'neg'}"><strong>${formatINR(rowExp)}</strong></td>
+          <td class="${rowSnap.theoPnl >= 0 ? 'pos' : 'neg'}">${formatINR(rowSnap.theoPnl)}</td>
+          <td class="${rowBase >= 0 ? 'pos' : 'neg'}">${formatINR(rowBase)}</td>
+          <td class="${diff >= 0 ? 'pos' : 'neg'}">${formatINR(diff)}</td>
+          <td>${rowSnap.deltaLots >= 0 ? '+' : ''}${rowSnap.deltaLots.toFixed(2)}</td>
+          <td class="${rowSnap.thetaINR >= 0 ? 'pos' : 'neg'}">${formatINR(rowSnap.thetaINR)}</td>
+        `;
+        intervalBody.appendChild(tr);
+      }
+
+      if (document.getElementById("chartPanel").classList.contains("active")) {
+        drawChart(inp, legs);
+      }
+    }
+
+    function drawChart(inp, legs) {
+      const canvas = document.getElementById("payoffCanvas");
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      const width = rect.width;
+      const height = rect.height;
+      const pad = { top: 24, right: 24, bottom: 36, left: 68 };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+
+      const minSpot = 25200;
+      const maxSpot = 27800;
+      const step = 20;
+
+      const points = [];
+      let minY = -40000;
+      let maxY = 65000;
+
+      for (let s = minSpot; s <= maxSpot; s += step) {
+        const base = calcBaselineExpiry(s);
+        const ladExp = calcLadderExpiry(s, legs);
+        const ladTheo = calcPortfolioSnapshot(s, inp.dte, inp.iv, legs).theoPnl;
+        points.push({ s, base, ladExp, ladTheo });
+        minY = Math.min(minY, ladExp, ladTheo, Math.max(base, -80000));
+        maxY = Math.max(maxY, ladExp, ladTheo, base);
+      }
+
+      minY = Math.floor(minY / 10000) * 10000 - 5000;
+      maxY = Math.ceil(maxY / 10000) * 10000 + 5000;
+
+      const toX = s => pad.left + ((s - minSpot) / (maxSpot - minSpot)) * plotW;
+      const toY = val => pad.top + ((maxY - val) / (maxY - minY)) * plotH;
+
+      ctx.clearRect(0, 0, width, height);
+
+      // Profit Shading under Ladder Expiry Curve
+      const zeroY = toY(0);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(toX(points[0].s), zeroY);
+      points.forEach(p => ctx.lineTo(toX(p.s), toY(p.ladExp)));
+      ctx.lineTo(toX(points[points.length - 1].s), zeroY);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(5, 150, 105, 0.10)";
+      ctx.fill();
+      ctx.restore();
+
+      // Horizontal Grid & Y Labels
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#64748b";
+      ctx.font = "11px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+
+      const ySteps = 5;
+      for (let i = 0; i <= ySteps; i++) {
+        const val = minY + (i / ySteps) * (maxY - minY);
+        const y = toY(val);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(width - pad.right, y);
+        ctx.stroke();
+        ctx.fillText("₹" + Math.round(val / 1000) + "k", pad.left - 8, y);
+      }
+
+      // Zero Breakeven Line
+      if (zeroY >= pad.top && zeroY <= height - pad.bottom) {
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, zeroY);
+        ctx.lineTo(width - pad.right, zeroY);
+        ctx.stroke();
+      }
+
+      // X-Axis Strike Labels
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let s = 25400; s <= 27600; s += 400) {
+        const x = toX(s);
+        ctx.beginPath();
+        ctx.moveTo(x, pad.top);
+        ctx.lineTo(x, height - pad.bottom);
+        ctx.strokeStyle = "#f1f5f9";
+        ctx.stroke();
+        ctx.fillStyle = "#64748b";
+        ctx.fillText(s.toLocaleString("en-IN"), x, height - pad.bottom + 8);
+      }
+
+      // 1. Baseline 1x4 Dashed Line
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      points.forEach((p, idx) => {
+        const clamped = Math.max(minY, p.base);
+        if (idx === 0) ctx.moveTo(toX(p.s), toY(clamped));
+        else ctx.lineTo(toX(p.s), toY(clamped));
+      });
+      ctx.stroke();
+      ctx.restore();
+
+      // 2. Ladder Theoretical T+N Curve (Blue)
+      ctx.strokeStyle = "#2563eb";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      points.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(toX(p.s), toY(p.ladTheo));
+        else ctx.lineTo(toX(p.s), toY(p.ladTheo));
+      });
+      ctx.stroke();
+
+      // 3. Ladder Expiry Payoff Curve (Emerald)
+      ctx.strokeStyle = "#059669";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      points.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(toX(p.s), toY(p.ladExp));
+        else ctx.lineTo(toX(p.s), toY(p.ladExp));
+      });
+      ctx.stroke();
+
+      // Current Target Spot Marker Line
+      const spotX = toX(inp.spot);
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(spotX, pad.top);
+      ctx.lineTo(spotX, height - pad.bottom);
+      ctx.stroke();
+      ctx.restore();
+
+      // Spot Pill Label
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(spotX - 38, pad.top - 18, 76, 16);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Spot: " + inp.spot, spotX, pad.top - 10);
+    }
+
+    // Tab Switching
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        const panel = document.getElementById(btn.dataset.tab);
+        panel.classList.add("active");
+        if (btn.dataset.tab === "chartPanel") {
+          const inp = getInputs();
+          drawChart(inp, getLegs(inp));
+        }
+      });
+    });
+
+    // Event Listeners
+    ["spotSlider", "dteSlider", "ivSlider", "s1", "p1", "s2", "p2", "s3", "p3"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updateUI);
+      document.getElementById(id).addEventListener("change", updateUI);
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      document.getElementById("spotSlider").value = 25922;
+      document.getElementById("dteSlider").value = 31;
+      document.getElementById("ivSlider").value = 13.0;
+      document.getElementById("s1").value = "26500";
+      document.getElementById("p1").value = 245;
+      document.getElementById("s2").value = "26900";
+      document.getElementById("p2").value = 135;
+      document.getElementById("s3").value = "27100";
+      document.getElementById("p3").value = 90;
+      updateUI();
+    });
+
+    window.addEventListener("resize", updateUI);
+    window.addEventListener("load", updateUI);
+  </script>
+</body>
+</html>

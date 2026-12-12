@@ -24,6 +24,7 @@ const PORTFOLIO_PATH = path.join(__dirname, 'Nifty_Portfolio.html');
 const RATIO_PATH = path.join(__dirname, 'Nifty_50_1-4_Ratio_Strategy_Builder.html');
 const SIMULATOR_PATH = path.join(__dirname, 'backtest_simulator.html');
 const GEMINI_REVIEW_PATH = path.join(__dirname, 'gemini-layout-review.html');
+const LADDER_PATH = path.join(__dirname, 'Nifty_Ladder_Simulator.html');
 const NSE_BASE = 'https://www.nseindia.in';
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36';
 const expiryCacheTtl = 60_000;
@@ -734,6 +735,11 @@ async function handleRequest(request, response) {
 
   if (url.pathname === '/gemini-review' || url.pathname === '/gemini-layout-review.html') {
     await serveHtmlFile(response, GEMINI_REVIEW_PATH, 'Could not load Gemini layout review page.', request);
+    return;
+  }
+
+  if (url.pathname === '/ladder' || url.pathname === '/Nifty_Ladder_Simulator.html') {
+    await serveHtmlFile(response, LADDER_PATH, 'Could not load Nifty_Ladder_Simulator.html.', request);
     return;
   }
 
