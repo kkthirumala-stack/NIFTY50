@@ -1657,6 +1657,61 @@
         flex-wrap: wrap;
       }
     }
+
+    /* ── Layout round: positions left / payoff right + main tabs ──
+       Trade tab is a two-column workbench at every width that fits:
+       LEFT = positions, strategy list, risk; RIGHT = payoff graph,
+       sticky so it stays visible while legs are edited on the left.
+       All other sections live in their own main tab (relocated at
+       init, ids/handlers preserved). Header still scrolls away;
+       strategy pills keep the sticky top:0 opaque contract. */
+    .main-tabs { position: sticky; top: 0; z-index: 35; display: flex; gap: 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; margin: 0 0 10px; padding: 6px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 6px 14px rgb(15 42 61 / .10); }
+    .main-tab { flex: 0 0 auto; padding: 8px 14px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .main-tab:hover { color: var(--text); background: var(--panel-alt); }
+    .main-tab[aria-selected="true"] { background: var(--teal); color: #fff; }
+    .main-tab:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+    .main-panel[hidden] { display: none !important; }
+    .main-panel { display: grid; gap: 12px; align-items: start; }
+    .main-panel > * { min-width: 0; max-width: 100%; }
+    .main-panel .tab-pane[hidden] { display: block !important; }
+    #advancedTools.relocated-empty { display: none !important; }
+    /* Trade two-column grid (all legacy layout values; focus = graph only) */
+    body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(460px, 5fr) minmax(520px, 7fr); align-items: start; }
+    body:not([data-layout="focus"]) #positionsPanel { grid-column: 1; grid-row: 1; }
+    body:not([data-layout="focus"]) .workspace .rail { grid-column: 1; grid-row: 2; position: static; height: auto; max-height: none; overflow: visible; }
+    body:not([data-layout="focus"]) .risk-rail { grid-column: 1; grid-row: 3; }
+    body:not([data-layout="focus"]) .workspace .street { grid-column: 2; grid-row: 1 / span 3; position: sticky; top: 52px; align-self: start; max-height: calc(100vh - 52px); overflow-y: auto; overflow-x: hidden; }
+    body[data-layout="focus"] .workspace { grid-template-columns: minmax(0, 1fr); }
+    body[data-layout="focus"] .workspace .street { grid-column: 1; position: static; max-height: none; overflow: visible; }
+    /* Strategy cards read as a 2-col grid in the left column (was Single-only) */
+    .workspace .strategy-list-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; overflow: visible; padding: 12px; }
+    .workspace .strategy-list-items > .strat-group-head,
+    .workspace .strategy-list-items > .bucket-note,
+    .workspace .strategy-list-items > .bucket-adjust,
+    .workspace .strategy-list-items > .strategy-list-empty { grid-column: 1 / -1; }
+    body[data-layout="pro"] .strategy-list-row .sl-stats { display: grid; }
+    body[data-layout="pro"] .strategy-list-row .sl-risk,
+    body[data-layout="pro"] .strategy-list-row .sl-note { display: block; }
+    /* Inner analysis tab bar is replaced by the main tabs */
+    .street .tabs { display: none; }
+    /* Beginner: Trade only (paper/advanced surfaces already tier-hidden) */
+    body[data-mode="beginner"] .main-tab:not([data-main-tab="trade"]) { display: none; }
+    @media (max-width: 1270px) {
+      body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(420px, 1fr) minmax(460px, 1.15fr); }
+    }
+    @media (max-width: 1024px) {
+      body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(400px, 1fr) minmax(440px, 1.1fr); }
+      .main-tab { padding: 7px 10px; font-size: 12px; }
+    }
+    /* Stack: positions, then payoff graph, then strategies, then risk */
+    @media (max-width: 900px) {
+      body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(0, 1fr); }
+      body:not([data-layout="focus"]) #positionsPanel { grid-column: 1; grid-row: 1; }
+      body:not([data-layout="focus"]) .workspace .street { grid-column: 1; grid-row: 2; position: static; max-height: none; overflow: visible; }
+      body:not([data-layout="focus"]) .workspace .rail { grid-column: 1; grid-row: 3; }
+      body:not([data-layout="focus"]) .risk-rail { grid-column: 1; grid-row: 4; }
+      .workspace .strategy-list-items { grid-template-columns: minmax(0, 1fr); }
+    }
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>
@@ -1701,13 +1756,6 @@
     <div class="nav-actions">
       <div class="spot-pill"><span class="k">NIFTY</span> <span id="navSpot">--</span> <span id="navChg">--</span></div>
       <div class="avatar">AK</div>
-      <span style="display:inline-flex; gap:4px; align-items:center;" title="Layout: Pro (3-column workbench), Focus (payoff only), Dashboard (market snapshot first) — like Opstra / Sensibull / OptionStrat">
-        <span style="font-size:10px; color:#ffffffaa; font-weight:700;">Layout:</span>
-        <button class="layout-btn" type="button" data-layout="single" onclick="setLayout('single')">Single</button>
-        <button class="layout-btn" type="button" data-layout="pro" onclick="setLayout('pro')">Pro</button>
-        <button class="layout-btn" type="button" data-layout="focus" onclick="setLayout('focus')">Focus</button>
-        <button class="layout-btn" type="button" data-layout="dashboard" onclick="setLayout('dashboard')">Dashboard</button>
-      </span>
       <button class="theme-toggle" id="themeToggle" type="button" title="Toggle dark mode">Theme</button>
       <button class="nav-btn solid" id="createStrategyBtn" type="button" title="Start a fresh strategy — clears the current legs">＋ Create</button>
       <button class="nav-btn" id="refreshBtn" type="button">Refresh NSE data</button>
@@ -1858,6 +1906,20 @@
     </div>
 
     <!-- Feature Quick-Launch Grid -->
+
+    <!-- Main tabs (layout round): Trade = positions left / payoff right;
+         everything else lives in its own tab. Panels below the workspace
+         receive the existing sections at init (ids/handlers preserved). -->
+    <nav class="main-tabs" role="tablist" aria-label="Main sections" id="mainTabs">
+      <button class="main-tab" type="button" role="tab" id="mainTab-trade" data-main-tab="trade" aria-selected="true" aria-controls="mainPanel-trade">Trade</button>
+      <button class="main-tab" type="button" role="tab" id="mainTab-backtest" data-main-tab="backtest" aria-selected="false" aria-controls="mainPanel-backtest" tabindex="-1">Backtest</button>
+      <button class="main-tab" type="button" role="tab" id="mainTab-dashboard" data-main-tab="dashboard" aria-selected="false" aria-controls="mainPanel-dashboard" tabindex="-1">Dashboard</button>
+      <button class="main-tab" type="button" role="tab" id="mainTab-scenario" data-main-tab="scenario" aria-selected="false" aria-controls="mainPanel-scenario" tabindex="-1">Scenario &amp; Risk</button>
+      <button class="main-tab" type="button" role="tab" id="mainTab-optimizer" data-main-tab="optimizer" aria-selected="false" aria-controls="mainPanel-optimizer" tabindex="-1">Optimizer &amp; Roll</button>
+      <button class="main-tab" type="button" role="tab" id="mainTab-analytics" data-main-tab="analytics" aria-selected="false" aria-controls="mainPanel-analytics" tabindex="-1">Analytics</button>
+      <button class="main-tab" type="button" role="tab" id="mainTab-paper" data-main-tab="paper" aria-selected="false" aria-controls="mainPanel-paper" tabindex="-1">Paper Trade</button>
+      <button class="main-tab" type="button" role="tab" id="mainTab-more" data-main-tab="more" aria-selected="false" aria-controls="mainPanel-more" tabindex="-1">More Tools</button>
+    </nav>
     <details class="board quick-launch" aria-label="Quick launch features">
       <summary class="section-head">
         <h3>Quick Launch</h3>
@@ -1892,7 +1954,7 @@
       </div>
     </details>
 
-    <div class="workspace">
+    <div class="workspace" id="mainPanel-trade" role="tabpanel" aria-labelledby="mainTab-trade">
       <aside class="board rail" aria-label="Strategy templates">
         <div class="rail-head">
           <h2>Strategies</h2>
@@ -4732,6 +4794,14 @@
       </div>
     </div>
 
+
+    <div class="main-panel" id="mainPanel-backtest" role="tabpanel" aria-labelledby="mainTab-backtest" hidden></div>
+    <div class="main-panel" id="mainPanel-dashboard" role="tabpanel" aria-labelledby="mainTab-dashboard" hidden></div>
+    <div class="main-panel" id="mainPanel-scenario" role="tabpanel" aria-labelledby="mainTab-scenario" hidden></div>
+    <div class="main-panel" id="mainPanel-optimizer" role="tabpanel" aria-labelledby="mainTab-optimizer" hidden></div>
+    <div class="main-panel" id="mainPanel-analytics" role="tabpanel" aria-labelledby="mainTab-analytics" hidden></div>
+    <div class="main-panel" id="mainPanel-paper" role="tabpanel" aria-labelledby="mainTab-paper" hidden></div>
+    <div class="main-panel" id="mainPanel-more" role="tabpanel" aria-labelledby="mainTab-more" hidden></div>
     <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 
     <footer class="footnote">
@@ -4741,6 +4811,103 @@
     </footer>
   </div>
 
+
+  <script>
+  /* Layout round: main tabs. Existing sections are relocated into tab
+     panels (node moves preserve ids, handlers and state); Trade keeps
+     the workspace: positions left, payoff graph right (sticky). */
+  (function () {
+    'use strict';
+    var MAP = [
+      // [selector, tab] — every panel lands in exactly one tab
+      ['#viewBacktest', 'backtest'], ['#section-backtest', 'backtest'],
+      ['#section-simulator', 'backtest'], ['#section-btviz', 'backtest'],
+      ['#section-walkfwd', 'backtest'],
+      ['.exec-hero', 'dashboard'], ['#btDashboard', 'dashboard'],
+      ['.quick-launch', 'dashboard'],
+      ['#scenarioRiskPanel', 'scenario'], ['#section-stress', 'scenario'],
+      ['#section-risk', 'scenario'], ['#section-margin', 'scenario'],
+      ['#section-quant', 'scenario'],
+      ['#strikeOptimizerPanel', 'optimizer'], ['#rollComparatorPanel', 'optimizer'],
+      ['#section-compare', 'optimizer'], ['#section-algo', 'optimizer'],
+      ['#section-ai-rec', 'optimizer'], ['#freeSuggestPanel', 'optimizer'],
+      ['#viewChain', 'analytics'], ['#viewGreeks', 'analytics'],
+      ['#viewFutures', 'analytics'], ['#viewPnl', 'analytics'],
+      ['#viewTable', 'analytics'],
+      ['details[aria-label="AI multi-bot engine"]', 'analytics'],
+      ['details[aria-label="Advanced analytics dashboard"]', 'analytics'],
+      ['details[aria-label="Chart enhancements"]', 'analytics'],
+      ['details[aria-label="NSE live data and export"]', 'analytics'],
+      ['#section-skew', 'analytics'], ['#section-surface', 'analytics'],
+      ['#section-screener', 'analytics'], ['#section-futures', 'analytics'],
+      ['#paperTradeDeck', 'paper'], ['#section-paper', 'paper'],
+      ['#section-ledger', 'paper'],
+      ['details[aria-label="Strategy automation rules"]', 'paper'],
+      ['details[aria-label="Trading rules evaluation"]', 'more'],
+      ['details[aria-label="Trading system reference"]', 'more'],
+      ['#section-scorecards', 'more'], ['#section-stratjson', 'more']
+    ];
+    var TABS = ['trade', 'backtest', 'dashboard', 'scenario', 'optimizer', 'analytics', 'paper', 'more'];
+    function panel(tab) { return document.getElementById('mainPanel-' + tab); }
+    MAP.forEach(function (pair) {
+      var el = document.querySelector(pair[0]);
+      var host = panel(pair[1]);
+      if (el && host && el.parentNode !== host) host.appendChild(el);
+    });
+    // Anything left inside Advanced tools (group heads) goes to More Tools,
+    // then the empty wrapper hides. Nothing is dropped.
+    var adv = document.getElementById('advancedTools');
+    if (adv) {
+      var more = panel('more');
+      Array.prototype.slice.call(adv.querySelectorAll(':scope > details, :scope > .adv-group-head')).forEach(function (el) {
+        if (more) more.appendChild(el);
+      });
+      adv.classList.add('relocated-empty');
+    }
+    window.mainTabForElement = function (el) {
+      if (!el || !el.closest) return 'trade';
+      var host = el.closest('.main-panel');
+      if (host) return host.id.replace('mainPanel-', '');
+      return 'trade';
+    };
+    window.setMainTab = function (tab, opts) {
+      if (TABS.indexOf(tab) < 0) tab = 'trade';
+      document.body.setAttribute('data-main-tab', tab);
+      TABS.forEach(function (t) {
+        var btn = document.getElementById('mainTab-' + t);
+        var pnl = panel(t);
+        if (btn) { btn.setAttribute('aria-selected', t === tab ? 'true' : 'false'); btn.tabIndex = t === tab ? 0 : -1; }
+        if (pnl) pnl.hidden = t !== tab;
+      });
+      try { localStorage.setItem('niftyMainTabV1', tab); } catch (e) { /* storage unavailable */ }
+      // Charts sized while hidden need a resize pass when shown again.
+      if (!opts || !opts.noResize) {
+        setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, 30);
+      }
+    };
+    var bar = document.getElementById('mainTabs');
+    if (bar) {
+      bar.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-main-tab]') : null;
+        if (btn) window.setMainTab(btn.getAttribute('data-main-tab'));
+      });
+      bar.addEventListener('keydown', function (e) {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
+        var btns = Array.prototype.slice.call(bar.querySelectorAll('.main-tab'));
+        var i = btns.indexOf(document.activeElement);
+        if (i < 0) return;
+        e.preventDefault();
+        var next = e.key === 'Home' ? 0 : e.key === 'End' ? btns.length - 1
+          : (i + (e.key === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length;
+        btns[next].focus();
+        window.setMainTab(btns[next].getAttribute('data-main-tab'));
+      });
+    }
+    var saved = 'trade';
+    try { saved = localStorage.getItem('niftyMainTabV1') || 'trade'; } catch (e) { /* storage unavailable */ }
+    window.setMainTab(saved, { noResize: true });
+  })();
+  </script>
   <script src="payoff-math.js"></script>
 <script>
 /* Master round shared UI: attachCrosshair + dashboard chart painters.
@@ -8384,6 +8551,7 @@
         const modeled = state.legs.filter((l) => l.type !== 'FUT' && quoteFor(l) === null).length;
         clearSelectedStrategy();
         renderAll();
+        if (typeof window.setMainTab === 'function') window.setMainTab('trade');
         toast(`Optimizer strikes loaded as custom legs${cand.cardMatch ? ` — these are the exact strikes of "${cand.cardMatch}" (its validated figures apply to these strikes; management not armed)` : ''}${modeled ? `; ${modeled} leg(s) at ~model entry prices` : '; entry prices live-quoted'}.`);
       }
       $('#optRunBtn')?.addEventListener('click', () => { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } });
@@ -8514,6 +8682,7 @@
         if (r.expiry) state.expiry = r.expiry;
         clearSelectedStrategy();
         renderAll();
+        if (typeof window.setMainTab === 'function') window.setMainTab('trade');
         toast(`Applied: ${r.label}; exec ${signedMoney(r.execNet)}, banked ${formatMoney(r.bankedRealized)}${modeledNote}. Loaded as custom legs.`);
       }
       ['#rollSource', '#rollCriterion', '#rollCustomShift', '#rollWingWidth'].forEach((sel) => {
@@ -18596,6 +18765,10 @@ function finishBacktest() {
       window.switchTab = function(tabId) {
         const el = document.getElementById(tabId);
         if (!el) return;
+        // Layout round: reveal the main tab that owns this section first.
+        if (typeof window.setMainTab === 'function' && typeof window.mainTabForElement === 'function') {
+          window.setMainTab(window.mainTabForElement(el));
+        }
         // Explicit navigation wins over the mode filter: jumping to an
         // advanced/intermediate section raises the mode to reveal it
         // instead of scrolling to a display:none element.

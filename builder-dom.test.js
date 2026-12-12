@@ -3102,3 +3102,37 @@ test('enhance4 roll comparator: builder rows, apply roll, paper banked accountin
   const persisted = JSON.parse(storage.get('nifty-paper-trades-v1'));
   assert.equal(persisted[0].realizedRollPnl, trade.realizedRollPnl, 'banked P&L persisted');
 });
+
+// ── Layout round: positions left / payoff right + main tabs ──
+test('layout: main tabs exist, every panel mapped to exactly one tab', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  for (const t of ['trade', 'backtest', 'dashboard', 'scenario', 'optimizer', 'analytics', 'paper', 'more']) {
+    assert.ok(src.includes(`id="mainTab-${t}"`), `tab button ${t}`);
+    assert.ok(src.includes(`id="mainPanel-${t}"`), `tab panel ${t}`);
+  }
+  assert.ok(src.includes('id="mainPanel-trade" role="tabpanel"'), 'workspace is the Trade panel');
+  const mapBlock = src.slice(src.indexOf('var MAP = ['), src.indexOf('var TABS ='));
+  for (const sel of ['#viewBacktest', '#section-backtest', '#section-simulator', '#btDashboard',
+    '#scenarioRiskPanel', '#strikeOptimizerPanel', '#rollComparatorPanel', '#viewChain',
+    '#viewGreeks', '#section-skew', '#paperTradeDeck', '#section-paper']) {
+    assert.equal(mapBlock.split(`'${sel}'`).length - 1, 1, `${sel} mapped exactly once`);
+  }
+  assert.ok(src.includes("localStorage.setItem('niftyMainTabV1', tab)"), 'tab persists');
+  assert.ok(src.includes("e.key !== 'ArrowRight'"), 'keyboard tab navigation');
+  assert.ok(src.includes('window.setMainTab(window.mainTabForElement(el))'), 'switchTab reveals owning main tab');
+});
+
+test('layout: Trade is positions-left / payoff-right sticky, stacks narrow', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(src.includes('body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(460px, 5fr) minmax(520px, 7fr);'), 'two-column trade grid');
+  assert.ok(src.includes('body:not([data-layout="focus"]) #positionsPanel { grid-column: 1; grid-row: 1; }'), 'positions left');
+  assert.ok(/\.workspace \.street \{ grid-column: 2; grid-row: 1 \/ span 3; position: sticky;/.test(src), 'payoff right + sticky');
+  assert.ok(src.includes('@media (max-width: 900px)'), 'stack breakpoint');
+  assert.ok(/max-width: 900px[\s\S]*?\.workspace \.street \{ grid-column: 1; grid-row: 2; position: static;/.test(src), 'graph below positions when stacked');
+  // Sticky pill contract preserved
+  assert.ok(/body\[data-layout="single"\] \.strat-pill-row,\s*body\[data-layout="pro"\] \.strat-pill-row \{\s*position: sticky;\s*top: 0;/.test(src), 'pill row sticky top:0 preserved');
+  const v2 = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder_V2.html'), 'utf8');
+  assert.ok(v2.includes('class="workbench-right"'), 'V2 right column marked');
+  assert.ok(/\.workbench-right \{ position: sticky;/.test(v2), 'V2 payoff column sticky');
+  assert.ok(v2.includes('.workbench-grid { display: grid; grid-template-columns: 1fr 1.4fr;'), 'V2 positions left / payoff right grid kept');
+});
