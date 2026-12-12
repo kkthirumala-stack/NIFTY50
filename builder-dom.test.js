@@ -4039,3 +4039,93 @@ test('adjust3: expiry pin keeps validated identity; strike change downgrades wit
   assert.ok(!/VALIDATED management \(hold to expiry\): Validated management/.test(html), 'no duplicated validated copy');
   assert.match(html, /VALIDATED management \(hold to expiry\):<\/strong> Hold to expiry is the tested plan/);
 });
+
+// ── Adjust4: blank analysis/graph/advisor on user's tab ──
+// Root cause: switchTab() (duplicate top-nav/feature-card/footer links)
+// hid EVERY .tab-pane incl. #viewPayoff; setMainTab('trade') never
+// unhid it, so graph+analysis+advisor (all inside viewPayoff) rendered
+// as a large empty grey street column. A11 itself renders fine.
+test('adjust4: A11 at short DTE renders analysis, graph box, advisor + tenor warning', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate(CV_A11);
+  await flush();
+  T.renderAll();
+  assert.equal(T.state.activeTemplateName, CV_A11, 'A11 loaded');
+  assert.equal(T.state.legs.length, 2, 'A11 base legs (Boost conditional, not loaded)');
+  const adj = el(page, '#adjBody').innerHTML;
+  assert.match(adj, /CALL: (HOLD|ADJUST|TAKE PROFIT|STOP LOSS|EXIT)/, 'advisor call renders at short DTE');
+  assert.match(adj, /A11 validated: \+₹11,56,289/, 'validated A11 line renders');
+  assert.match(adj, /Validated at ~45 DTE/, 'advisor tenor note visible');
+  const tenor = el(page, '#tenorWarning');
+  assert.equal(tenor.hidden, false, 'tenor warning banner shown');
+  assert.match(tenor.textContent, /Tenor warning: Canvas A11/, 'banner names template');
+  assert.match(tenor.textContent, /do not apply at this tenor/, 'banner states figures do not apply');
+  assert.notEqual(el(page, '#mMaxProfit').textContent, '--', 'analysis max profit rendered');
+  assert.notEqual(el(page, '#mMaxProfit').textContent, '', 'analysis not blank');
+  assert.equal(el(page, '#payoffChartBox').hidden, false, 'payoff graph box shown with legs');
+  assert.equal(el(page, '#analysisError').hidden, true, 'no error banner on clean render');
+});
+
+test('adjust4: setMainTab(trade) restores viewPayoff hidden by switchTab path', async () => {
+  const page = makeContext(new Map());
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const start = src.indexOf('/* Layout round: main tabs.');
+  const scriptStart = src.lastIndexOf('<script>', start);
+  const scriptEnd = src.indexOf('</script>', start);
+  vm.runInContext(src.slice(scriptStart + '<script>'.length, scriptEnd), page.ctx,
+    { filename: 'main-tabs-script' });
+  const vp = page.ctx.document.getElementById('viewPayoff');
+  vp.hidden = true; // state switchTab('viewBacktest') left behind
+  page.ctx.setMainTab('backtest', { noScroll: true });
+  assert.equal(vp.hidden, true, 'still hidden off-trade (panel hidden anyway)');
+  page.ctx.setMainTab('trade', { noScroll: true });
+  assert.equal(vp.hidden, false, 'trade activation unhides payoff/analysis/advisor pane');
+});
+
+test('adjust4: error boundary shows visible fallback + retry, never silent blank', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate(CV_A11);
+  await flush();
+  const mp = el(page, '#mMaxProfit');
+  Object.defineProperty(mp, 'textContent', {
+    configurable: true,
+    get() { return '--'; },
+    set() { throw new Error('forced render failure'); },
+  });
+  T.renderAll();
+  const err = el(page, '#analysisError');
+  assert.equal(err.hidden, false, 'error banner visible on analysis failure');
+  assert.match(err.innerHTML, /Strategy Analysis could not render/, 'explicit message');
+  assert.match(err.innerHTML, /analysisRetryBtn/, 'retry button offered');
+  assert.match(err.innerHTML, /legs are unchanged/, 'state reassurance');
+  delete mp.textContent;
+  T.renderAll();
+  assert.equal(el(page, '#analysisError').hidden, true, 'banner clears after successful retry render');
+});
+
+test('adjust4: tab bar wraps, duplicate nav gone, cards wrap, pills opaque', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  // Pane can never be hidden again by any path.
+  assert.ok(src.includes('#viewPayoff[hidden] { display: block !important; }'), 'payoff pane un-hideable');
+  assert.ok(src.includes("if (p.id !== 'viewPayoff') p.setAttribute('hidden', '')"), 'switchTab excludes viewPayoff');
+  assert.ok(src.includes("p.hidden = p.id === 'viewPayoff' ? false : !isTarget"), 'inner tab handler excludes viewPayoff');
+  // Duplicate top nav removed (main tabs are the navigation).
+  assert.ok(!src.includes('<nav aria-label="Main navigation">'), 'duplicate top nav removed');
+  assert.ok(!src.includes("switchTab('section-skew')\">OI &amp; Skew</a>"), 'duplicate skew nav link gone');
+  // All 12 tabs reachable: bar wraps instead of overflowing.
+  assert.match(src, /\.main-tabs \{ flex-wrap: wrap; overflow-x: visible; \}/, 'tab bar wraps, no hidden overflow');
+  // Cards: no name clamp, single column until wide viewport.
+  assert.match(src, /\.sl-name-text \{ display: block; -webkit-line-clamp: unset;/, 'card name wraps, not clamped');
+  assert.ok(src.includes('@media (min-width: 1101px) and (max-width: 1499px)'), 'cards single-column in narrow left column');
+  // Sticky pills opaque + offset below wrapped tab bar.
+  assert.match(src, /\.workspace \.strat-pill-row \{ background: var\(--panel\); z-index: 30;/, 'pills opaque');
+  assert.match(src, /body\[data-layout="single"\] \.strat-pill-row,\s*body\[data-layout="pro"\] \.strat-pill-row \{ top: 108px; \}/, 'pills clear wrapped tab bar');
+  // Stored validated figures untouched.
+  assert.ok(src.includes('maxLoss: 23831'), 'stored figure unchanged');
+});

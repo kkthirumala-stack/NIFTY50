@@ -1894,6 +1894,50 @@
     .analysis-card { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
     .analysis-card .ac-head { grid-column: 1 / -1; padding: 7px 12px; }
     .analysis-card .metric { padding: 6px 12px; border-right: 1px solid var(--border); }
+
+    /* ── Adjust4: blank analysis/graph/advisor on user's tab ──
+       Root cause: switchTab() (duplicate top-nav / feature-card /
+       footer links) hid EVERY .tab-pane incl. #viewPayoff, and
+       setMainTab('trade') never unhid it — the street column rendered
+       as a large empty grey box (graph, analysis, advisor all inside
+       viewPayoff). Fixes: switchTab/inner-tab handlers never hide
+       viewPayoff, setMainTab('trade') restores it, and this CSS
+       contract makes the payoff pane un-hideable (trade panel itself
+       hides on other tabs). */
+    #viewPayoff[hidden] { display: block !important; }
+    /* Tab bar fits: wrap to two rows instead of horizontal overflow
+       cutting Paper Trade / hiding More Tools off-screen. */
+    .main-tabs { flex-wrap: wrap; overflow-x: visible; }
+    .main-tab { padding: 7px 11px; font-size: 12.5px; }
+    /* Wrapped tab bar is ~2 rows: sticky offsets clear it. */
+    body:not([data-layout="focus"]) .workspace .street { top: 108px; max-height: calc(100vh - 116px); }
+    @media (max-width: 1100px) {
+      body:not([data-layout="focus"]) .workspace .street { top: 108px; }
+      #viewPayoff .payoff-main { top: 0; }
+    }
+    @media (max-width: 900px) { #viewPayoff .payoff-main { top: 108px; } }
+    body[data-layout="focus"] #viewPayoff .payoff-main { top: 108px; }
+    /* Sticky filter pills: opaque, below the wrapped tab bar, never
+       painting over cards scrolling beneath them. Pro-wide rail keeps
+       its internal top:0 contract (pills are flex:none there). */
+    .workspace .strat-pill-row { background: var(--panel); z-index: 30; box-shadow: 0 6px 10px rgb(15 42 61 / .12); }
+    body[data-layout="single"] .strat-pill-row,
+    body[data-layout="pro"] .strat-pill-row { top: 108px; }
+    @media (min-width: 1271px) {
+      body[data-layout="pro"] .strat-pill-row { top: 0; }
+    }
+    /* Card text wraps instead of truncating in the narrow left column:
+       no 2-line clamp on names, notes/risk wrap anywhere, and cards go
+       single-column until the viewport is wide enough for two. */
+    .strategy-list-row .sl-name-text { display: block; -webkit-line-clamp: unset; overflow: visible; overflow-wrap: anywhere; }
+    .strategy-list-row .sl-risk, .strategy-list-row .sl-note,
+    .strategy-list-row .sl-deploy { overflow-wrap: anywhere; }
+    @media (min-width: 1101px) and (max-width: 1499px) {
+      .workspace .strategy-list-items { grid-template-columns: minmax(0, 1fr); }
+    }
+    /* Visible analysis error boundary + tenor warning (never blank). */
+    .analysis-alert { margin: 8px 0; padding: 9px 12px; border: 1px solid #e0b25a; border-radius: 8px; background: #fdf3e0; color: #7a4a05; font-size: 12.5px; line-height: 1.45; }
+    .analysis-alert[hidden] { display: none !important; }
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>
@@ -1919,15 +1963,8 @@
         <span class="brand-sub">Options payoff workbench</span>
       </div>
     </div>
-    <nav aria-label="Main navigation">
-      <a href="#trade" aria-current="page" onclick="event.preventDefault(); setMainTab('trade');">Strategy Builder</a>
-      <a href="#chain" onclick="event.preventDefault(); setMainTab('chain');">Option Chain</a>
-      <a href="#portfolio" onclick="event.preventDefault(); setMainTab('portfolio');">Portfolio</a>
-      <a href="#skew" onclick="event.preventDefault(); switchTab('section-skew');">OI &amp; Skew</a>
-      <a href="#screener" onclick="event.preventDefault(); switchTab('section-screener');">Screener</a>
-      <a href="#backtest" onclick="event.preventDefault(); switchTab('viewBacktest');">Backtest</a>
-      <a href="#simulator" onclick="event.preventDefault(); switchTab('section-simulator');">Simulator</a>
-    </nav>
+    <!-- Duplicate top nav removed (adjust4): the 12 main tabs below are
+         the navigation; these switchTab links also hid #viewPayoff. -->
     <div class="nav-spacer"></div>
     <div class="chip-row" id="marketStatusChips">
       <span class="chip info" title="NSE Market" style="display:none;">📊 NIFTY <span id="mktSpot">--</span></span>
@@ -2337,6 +2374,8 @@
             </div>
             <div id="oiDataHint" hidden style="padding:4px 14px; font-size:11px; color:#b45309;">Call/Put OI bars need live chain data — load/refresh the option chain first.</div>
 
+            <div id="analysisError" class="analysis-alert" role="alert" hidden></div>
+            <div id="tenorWarning" class="analysis-alert" role="alert" hidden></div>
             <div class="payoff-layout">
               <div class="payoff-main">
                 <div id="payoffEmpty" class="payoff-empty">Choose a strategy or add a position to see its payoff.</div>
@@ -5229,6 +5268,7 @@
       if (TABS.indexOf(tab) < 0) tab = 'trade';
       if (tab === 'ratio' || tab === 'ladder') window.loadEmbedTab(tab);
       if (tab === 'chain') { var vc = document.getElementById('viewChain'); if (vc) vc.removeAttribute('hidden'); }
+      if (tab === 'trade') { var vp = document.getElementById('viewPayoff'); if (vp) { vp.hidden = false; vp.removeAttribute('hidden'); } }
       if (tab === 'portfolio') {
         // Initial-hash activation runs before the Portfolio script defines
         // renderOnePagePortfolio — retry until it exists (bounded), so a
@@ -8078,6 +8118,25 @@
             noteEl.textContent = '';
           }
         }
+        // Tenor warning (adjust4): a ~45-DTE validated template loaded at
+        // e.g. 2 DTE must say so prominently above the graph — card
+        // figures and the adjustment plan do not apply at this tenor.
+        const tenorEl = document.getElementById('tenorWarning');
+        if (tenorEl) {
+          const tplName = state.activeTemplateName;
+          const dteNow = expiryDte(effectiveExpiry());
+          const validated45 = tplName && adjValidatedFor(tplName)
+            && /45-DTE|45 DTE/.test((adjValidatedFor(tplName) || {}).figures || '');
+          if (validated45 && dteNow !== null && dteNow !== undefined && (dteNow < 38 || dteNow > 52)) {
+            tenorEl.hidden = false;
+            tenorEl.textContent = '⚠ Tenor warning: ' + tplName + ' was validated at ~45 DTE, but the current expiry '
+              + effectiveExpiry() + ' is ' + Math.round(dteNow) + ' DTE. Card figures, entry credit and the adjustment plan '
+              + 'do not apply at this tenor — select a ~45-DTE expiry for the validated trade.';
+          } else {
+            tenorEl.hidden = true;
+            tenorEl.textContent = '';
+          }
+        }
       }
 
 // ── Adjustment Advisor (adjust1) ──────────────────────────────
@@ -8229,7 +8288,7 @@
           + `<div style="margin:4px 0;">${adjEsc(a.reason)}</div>`
           + `<div class="muted" style="margin:4px 0;">MTM ${mtm === null ? '--' : (mtmModel ? '~' : '') + formatMoney(mtm)} (${pct(a.mtmPctMaxProfit)} of max profit · ${pct(a.mtmPctMaxLoss)} of max loss${a.mtmPctCredit !== null ? ' · ' + pct(a.mtmPctCredit) + ' of credit' : ''}) · breakeven(s) ${a.stats && a.stats.breakevens.length ? a.stats.breakevens.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : '--'}${a.beDistances.length ? ' (' + a.beDistances.map((d) => (d.pts >= 0 ? '+' : '') + Math.round(d.pts).toLocaleString('en-IN') + ' pts' + (d.sigma !== null ? ' / ' + d.sigma.toFixed(2) + 'σ' : '')).join(' · ') + ')' : ''}</div>`
           + deployHtml
-          + (a.validated ? `<div style="margin:4px 0;"><strong>${adjEsc(a.validated.label)}:</strong> ${adjEsc(a.validated.figures)}${a.dte !== null && a.dte !== undefined && (a.dte < 38 || a.dte > 52) ? ' <span class="muted">Validated at ~45 DTE — current expiry is ' + Math.round(a.dte) + ' DTE, so entry credit/plan levels differ; select a ~45-DTE expiry for the validated trade.</span>' : ''}</div>` : '')
+          + (a.validated ? `<div style="margin:4px 0;"><strong>${adjEsc(a.validated.label)}:</strong> ${adjEsc(a.validated.figures)}${a.dte !== null && a.dte !== undefined && (a.dte < 38 || a.dte > 52) ? ' <strong style="color:var(--amber);">⚠ Validated at ~45 DTE — current expiry is ' + Math.round(a.dte) + ' DTE, so entry credit/plan levels differ; select a ~45-DTE expiry for the validated trade.</strong>' : ''}</div>` : '')
           + `<div class="muted" style="margin:4px 0;">${a.heuristic ? 'Heuristic — not backtested. ' : ''}Triggers marked [heuristic] are rules of thumb, not validated management; [VALIDATED] triggers are the tested rule for this card.</div>`
           + ((a.nearestSpot || a.nearestMoney) ? `<div class="muted" style="margin:4px 0;">Nearest spot trigger ranked by σ distance; nearest ₹ trigger by ₹ distance${a.nearestSpot ? ' — spot: ' + adjEsc(a.nearestSpot.label) + (a.nearestSpot.sigmaDist !== null && a.nearestSpot.sigmaDist !== undefined ? ' (' + Math.abs(a.nearestSpot.sigmaDist).toFixed(2) + 'σ away)' : '') : ''}${a.nearestMoney ? ' · ₹: ' + adjEsc(a.nearestMoney.label) + ' (' + formatMoney(Math.abs(a.nearestMoney.distance)) + ' away)' : ''}.</div>` : '')
           + (trigHtml ? `<ul style="margin:4px 0 4px 18px; padding:0;">${trigHtml}</ul>` : '')
@@ -12076,8 +12135,16 @@
 
       function renderAll() {
         // One guarded panel render: a throw is logged, never propagated.
+        // Adjust4: analysis/graph/advisor failures are ALSO visible —
+        // a console.warn left the user's right column silently blank.
+        const analysisFailures = [];
         function guardedRender(fn, name) {
-          try { fn(); } catch (e) { console.warn(name + ' failed:', e); }
+          try { fn(); } catch (e) {
+            console.warn(name + ' failed:', e);
+            if (name === 'renderMetrics' || name === 'renderAdjustmentAdvisor' || name === 'drawCombinedChart') {
+              analysisFailures.push(name);
+            }
+          }
         }
         // A single failing panel must never again take down the deck, the
         // dashboard strip and the simulator publish (5 Dec 2026: a
@@ -12114,6 +12181,21 @@
           guardedRender(renderAIBots, 'renderAIBots');
           guardedRender(updateExportButtons, 'updateExportButtons');
           guardedRender(updateSimInfoStrip, 'updateSimInfoStrip');
+          // Error boundary banner: explicit message + retry, never blank.
+          const errEl = document.getElementById('analysisError');
+          if (errEl) {
+            if (analysisFailures.length) {
+              errEl.hidden = false;
+              errEl.innerHTML = 'Strategy Analysis could not render (' + analysisFailures.join(', ')
+                + '). Your legs are unchanged. '
+                + '<button class="btn small" type="button" id="analysisRetryBtn">Retry</button>';
+              const rb = document.getElementById('analysisRetryBtn');
+              if (rb) rb.addEventListener('click', () => renderAll());
+            } else {
+              errEl.hidden = true;
+              errEl.innerHTML = '';
+            }
+          }
         } finally {
           // Refresh the dashboard strip LAST: it reads values (ATM IV, VIX, PCR,
           // IV percentile) written by the renders above. Reading first left it
@@ -12437,7 +12519,9 @@
           $$('.tab').forEach((t) => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
           $$('.tab-pane').forEach((p) => {
             const isTarget = p.id === `view${target.charAt(0).toUpperCase() + target.slice(1)}`;
-            p.hidden = !isTarget;
+            // viewPayoff is the Trade tab's analysis/graph/advisor host:
+            // never hide it (relocated panes are forced visible by CSS).
+            p.hidden = p.id === 'viewPayoff' ? false : !isTarget;
           });
           if (target === 'payoff') drawCombinedChart($('#payoffChart'));
           if (target === 'chain') renderOptionChain();
@@ -20110,7 +20194,7 @@ function finishBacktest() {
             tabBtn.classList.add('active');
             tabBtn.setAttribute('aria-selected', 'true');
           }
-          document.querySelectorAll('.tab-pane').forEach(p => p.setAttribute('hidden', ''));
+          document.querySelectorAll('.tab-pane').forEach(p => { if (p.id !== 'viewPayoff') p.setAttribute('hidden', ''); });
           el.removeAttribute('hidden');
         }
         // If it's a collapsible details section, open it
