@@ -412,7 +412,7 @@
     .layout-btn { padding: 4px 10px; border-radius: 6px; border: 1px solid #fff4; background: var(--panel-alt); color: var(--text); font-size: 11px; cursor: pointer; }
     .layout-btn.active { background: var(--teal); color: #fff; font-weight: 800; }
     body[data-layout="focus"] .workspace { grid-template-columns: 1fr; }
-    body[data-layout="focus"] .rail, body[data-layout="focus"] .street { display: none; }
+    body[data-layout="focus"] .rail { display: none; }
     body[data-layout="focus"] section.board[aria-label="Positions"] { grid-column: 1; }
     body[data-layout="dashboard"] .workspace { grid-template-columns: minmax(520px, 1.1fr) minmax(420px, .9fr); }
     body[data-layout="dashboard"] .rail { display: none; }
@@ -1463,6 +1463,84 @@
     .strategy-list-row .sl-name-paren { color: var(--muted); font-weight: 600; }
     .strategy-list-head .sl-iv-head { margin-left: auto; text-transform: none; letter-spacing: normal; }
     .board input, .board select, .board textarea { max-width: 100%; }
+
+    /* ── Fix round (12 Dec live defects) ── */
+    /* Modes are real: Beginner = strategies + positions + payoff (+ paper
+       save in Positions); Intermediate adds simulator/replay/backtest/paper
+       deck (data-tier="intermediate" sections + Backtest tab); Advanced =
+       everything. setUserMode() sets body[data-mode]; tiers are tagged on
+       the advanced-tools sections in markup. */
+    body[data-mode="beginner"] #advancedTools,
+    body[data-mode="beginner"] .exec-hero,
+    body[data-mode="beginner"] .quick-launch,
+    body[data-mode="beginner"] .risk-rail,
+    body[data-mode="beginner"] #backtestStrategyBtn { display: none !important; }
+    body[data-mode="beginner"] .tab:not(#tabPayoff),
+    body[data-mode="beginner"] #viewFutures, body[data-mode="beginner"] #viewGreeks,
+    body[data-mode="beginner"] #viewPnl, body[data-mode="beginner"] #viewChain,
+    body[data-mode="beginner"] #viewTable, body[data-mode="beginner"] #viewBacktest { display: none !important; }
+    body[data-mode="intermediate"] [data-tier="advanced"],
+    body[data-mode="intermediate"] #tabFutures, body[data-mode="intermediate"] #tabGreeks,
+    body[data-mode="intermediate"] #tabPnl, body[data-mode="intermediate"] #tabChain { display: none !important; }
+    /* Focus = payoff only: show the street (payoff chart lives there),
+       hide rail/positions/tools. The old rule hid .street itself. */
+    body[data-layout="focus"] .rail, body[data-layout="focus"] section.board[aria-label="Positions"],
+    body[data-layout="focus"] #advancedTools, body[data-layout="focus"] .risk-rail { display: none !important; }
+    body[data-layout="focus"] .street { display: grid; grid-column: 1; }
+    /* Payoff tab bar wraps instead of clipping behind an inner scrollbar. */
+    .tabs { flex-wrap: wrap; overflow-x: visible; }
+    .tab { white-space: nowrap; }
+    /* Sticky filter pills: fully opaque in both themes, above cards,
+       below the topnav (z 40), with a shadow so the stuck row reads as a
+       bar and never lets card titles/KPIs show through. */
+    body[data-layout="single"] .strat-pill-row, body[data-layout="pro"] .strat-pill-row {
+      background: var(--panel); opacity: 1; z-index: 30;
+      box-shadow: 0 6px 14px rgb(15 42 61 / .14), 0 1px 0 var(--border);
+      padding-bottom: 8px; border-bottom: 1px solid var(--border);
+    }
+    @media (max-width: 1270px) {
+      body[data-layout="single"] .strat-pill-row, body[data-layout="pro"] .strat-pill-row { position: sticky; top: 116px; }
+    }
+    @media (max-width: 1024px) {
+      body[data-layout="single"] .strat-pill-row, body[data-layout="pro"] .strat-pill-row { top: 168px; }
+    }
+    /* Table headers follow the theme (were hardcoded near-white, which
+       read white-on-white against dark-theme text and clipped QTY). */
+    th { background: var(--panel-alt); color: var(--muted); }
+    .legs th:first-child { background: var(--panel-alt); }
+    .legs td:first-child { background: var(--panel); }
+    #positionsPanel .legs th:nth-child(1) { width: 9%; }
+    #positionsPanel .legs th:nth-child(2) { width: 8%; }
+    #positionsPanel .legs th:nth-child(4) { width: 12%; }
+    #positionsPanel .legs th:nth-child(5) { width: 17%; }
+    .legs th { padding: 8px 5px; }
+    /* Saved paper trades: actions never clip off-right — the table keeps
+       a floor width and the wrap scrolls. */
+    #paperTradesListWrap .table-wrap { overflow-x: auto; }
+    #paperTradesListWrap .legs { min-width: 880px; }
+    #paperTradesListWrap .legs td:last-child { white-space: nowrap; }
+    /* Live paper banner: readable pair in both themes (name was
+       var(--text) — near-white — on the pale-green banner in dark mode). */
+    .live-paper-banner { background: var(--green-soft); border-color: var(--green); color: var(--text); }
+    #bannerTradeName { color: var(--text); font-weight: 800; }
+    /* Light theme: brand subtitle + payoff-date input follow the theme. */
+    body.light .brand-sub { color: var(--muted); }
+    body.light .topnav nav a[aria-current="page"] { background: var(--teal-soft); box-shadow: inset 0 -2px var(--teal); }
+    #dashPayoffDate { color: var(--text); color-scheme: inherit; }
+    .start-here { flex: 1 1 320px; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+    /* Backtester metric cards: label/value/sub are blocks (inline spans
+       overlapped, e.g. PROFIT FACTOR over its value). */
+    .sim-metric .k, .sim-metric .v, .sim-metric .sub { display: block; }
+    .sim-metric .v { white-space: nowrap; }
+    /* Backtest results: numbers never wrap mid-sign; strategy header and
+       cells share left alignment. */
+    #btResultsTable td.num, #btResultsTable th.num, #btPopWinTable td.num { white-space: nowrap; }
+    #btResultsTable th:first-child, #btResultsTable td:first-child { text-align: left; min-width: 220px; }
+    #btResultsTable { min-width: 1180px; }
+    /* Chart placeholders (skew / historical replay) instead of blank
+       white rectangles before data/render. */
+    .chart-placeholder { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; color: var(--muted); font-size: 12px; pointer-events: none; }
+    #skewChart { width: 100%; height: 100%; }
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>
@@ -1542,11 +1620,11 @@
      </div>
      <!-- User Mode Selector (PRD Phase 2) -->
      <div style="display:flex; gap:6px; margin-bottom:8px; align-items:center; flex-wrap:wrap;">
-       <span style="font-size:11px; color:var(--muted);"><strong>Start here:</strong> 1 Pick expiry (~45 DTE for bucket rows) → 2 Load a strategy → 3 Check payoff &amp; risk → 4 Backtest / Save paper trade</span>
+       <span class="start-here" style="font-size:11px; color:var(--muted);"><strong>Start here:</strong> 1 Pick expiry (~45 DTE for bucket rows) → 2 Load a strategy → 3 Check payoff &amp; risk → 4 Backtest / Save paper trade</span>
        <span style="font-size:11px; font-weight:700; color:var(--muted); margin-left:auto;">Mode:</span>
-       <button class="btn small" id="modeBeginner" type="button" onclick="setUserMode('beginner')">Beginner</button>
-       <button class="btn small" id="modeIntermediate" type="button" onclick="setUserMode('intermediate')">Intermediate</button>
-       <button class="btn small" id="modeAdvanced" type="button" onclick="setUserMode('advanced')">Advanced</button>
+       <button class="btn small" id="modeBeginner" type="button" aria-pressed="false" onclick="setUserMode('beginner')">Beginner</button>
+       <button class="btn small" id="modeIntermediate" type="button" aria-pressed="false" onclick="setUserMode('intermediate')">Intermediate</button>
+       <button class="btn small" id="modeAdvanced" type="button" aria-pressed="false" onclick="setUserMode('advanced')">Advanced</button>
      </div>
 <!-- Executive Summary Dashboard (PRD) -->
       <section class="board exec-hero" aria-label="Executive Summary Dashboard" style="margin-bottom:12px; border:1px solid var(--border-strong);">
@@ -2446,8 +2524,8 @@
       <details id="advancedTools" class="board" aria-label="Advanced tools">
         <summary><span>Advanced tools</span> <span class="muted" style="font-weight:400;">— rules, paper trading, bots, backtester, analytics &amp; more</span></summary>
         <!-- Collapsible 1: Trading System Rules Validation -->
-        <div class="adv-group-head">Trade &amp; Paper</div>
-        <details class="board extra" aria-label="Trading rules evaluation">
+        <div class="adv-group-head" data-tier="intermediate">Trade &amp; Paper</div>
+        <details class="board extra" aria-label="Trading rules evaluation" data-tier="advanced">
           <summary><span>Trading System Rules Validation</span></summary>
           <div class="rule-grid">
             <label class="field tight">
@@ -2471,7 +2549,7 @@
         </details>
 
 <!-- Collapsible 2: Paper Trading Deck & Live Tracking -->
-        <details class="board extra" id="paperTradeDeck" aria-label="Paper trading workbench">
+        <details class="board extra" id="paperTradeDeck" aria-label="Paper trading workbench" data-tier="intermediate">
           <summary><span> Paper Trade Deck & Live Tracker</span></summary>
           <div class="paper-controls">
             <button class="btn primary" id="startPaperBtn" type="button">Start Paper Trade</button>
@@ -2567,13 +2645,13 @@
         </details>
 
         <!-- Collapsible 3: Multi-Bot Strategy Command Center -->
-        <details class="board extra" aria-label="Strategy automation rules">
+        <details class="board extra" aria-label="Strategy automation rules" data-tier="advanced">
           <summary><span>Multi-Bot Strategy Command Center</span></summary>
           <div class="bot-grid" id="botGrid"></div>
         </details>
 
         <!-- Collapsible 4: Option Trading System Guide -->
-        <details class="board extra" aria-label="Trading system reference">
+        <details class="board extra" aria-label="Trading system reference" data-tier="advanced">
           <summary><span>Option Trading System & Education Guide</span></summary>
           <div class="doc-body">
             <h3>Core System & Recommended Setup</h3>
@@ -2602,8 +2680,8 @@
         </details>
 
         <!-- Collapsible 5: Strategy Backtesting Framework -->
-        <div class="adv-group-head">Backtest &amp; Validate</div>
-        <details class="board extra" id="section-backtest" aria-label="Strategy backtesting">
+        <div class="adv-group-head" data-tier="intermediate">Backtest &amp; Validate</div>
+        <details class="board extra" id="section-backtest" aria-label="Strategy backtesting" data-tier="intermediate">
           <summary><span>Strategy Backtester & Validation Engine</span></summary>
           <div class="doc-body">
 
@@ -2664,7 +2742,7 @@
             <!-- Methodology note: transparency about how the backtest is priced -->
             <div id="btMethodNote" style="display:flex; gap:8px; align-items:flex-start; font-size:10px; line-height:1.5; color:var(--muted); background:var(--panel-alt); border:1px solid var(--border); border-left:3px solid var(--teal); border-radius:6px; padding:7px 10px; margin-bottom:12px;">
               <span style="flex:0 0 auto;">ℹ️</span>
-              <span><strong style="color:var(--text);">Methodology:</strong> Option prices and costs are modeled, not executed fills. Without a CSV, spots and dates are simulated. With a CSV, only trades with dated entry and exit spot coverage are included; missing IV uses the fallback. This mode cannot verify intraday trades or stops.</span>
+              <span><strong style="color:var(--text);">Methodology:</strong> Option prices and costs are modeled, not executed fills. Without a CSV, spots and dates are simulated. With a CSV, only trades with dated entry and exit spot coverage are included; missing IV uses the fallback. This mode cannot verify intraday trades or stops. <strong style="color:var(--text);">Management is not applied in this engine</strong> — managed variants (D1/D4 3× stop, A9/A11 conditional legs, S5 PT50, PR PT50+21-DTE) run their legs unmanaged here, so their rows can match the plain 1:4; the stored card figures (45-DTE after-tax) govern.</span>
             </div>
 
             <!-- Timeline playback bar -->
@@ -2907,8 +2985,8 @@
                     <tr>
                       <th>#</th>
                       <th>Strategy</th>
-                      <th class="num">POP %</th>
-                      <th class="num">Win Rate %</th>
+                      <th class="num" title="Stored theoretical probability of profit for the row (not this run)">POP % (theoretical)</th>
+                      <th class="num">Win Rate % (this run)</th>
                       <th class="num">Trades</th>
                       <th class="num">P&amp;L</th>
                       <th class="num">Score</th>
@@ -3293,7 +3371,53 @@
         </details>
 
         <!-- Collapsible 6: AI Multi-Bot Engine & OI/PCR/Max Pain Analytics -->
-        <details class="board extra" aria-label="AI multi-bot engine">
+      <details class="board extra" id="section-simulator" aria-label="Options Simulator" data-tier="intermediate">
+        <summary><span> Historical Options Simulator</span></summary>
+        <div class="doc-body" style="max-height:700px; overflow-y:auto;">
+          <h3>Replay a strategy on historical NIFTY data</h3>
+          <p class="muted" style="font-size:11px;">Select an entry date, expiry, and strategy. Spot and IV come from the historical daily series; matching NSE option closes are used when available, with model prices clearly identified for missing contracts. EOD data only; no intraday fills.</p>
+          <div style="padding:18px; text-align:center; background:var(--panel); border:1px solid var(--border); border-radius:8px;">
+            <button class="btn primary" type="button" onclick="openDayWiseBacktest()" style="font-weight:700; padding:8px 16px;">Open Day-by-Day Backtest</button>
+          </div>
+
+          <!-- Historical strategy replay -->
+          <div style="margin-top:20px; padding-top:14px; border-top:1px dashed var(--border);">
+            <h4 style="margin:0 0 6px; font-size:13px;">Backdated historical replay</h4>
+            <p class="muted" style="font-size:11px; margin:0 0 10px;">Use observed daily spot/IV and exact historical NSE option closes where available. Missing contract prices are modelled; results are EOD estimates, not intraday fills.</p>
+            <div class="rule-grid">
+              <label class="field tight"><span>Entry Date</span><input type="date" id="bdDate"></label>
+              <label class="field tight"><span>Expiry</span><select id="bdExpiry"></select></label>
+              <label class="field tight"><span>Strategy</span><select id="bdStrategy" style="min-width:220px;"></select></label>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0;">
+              <button class="btn primary" id="bdRunBtn" type="button">Replay Historical Trade</button>
+            </div>
+            <details style="margin-bottom:8px;">
+              <summary style="cursor:pointer; font-size:11px; font-weight:700;">Optional exit rules</summary>
+              <div class="rule-grid" style="margin-top:8px;">
+                <label class="field tight"><span>Profit target % (strategy default)</span><input type="number" id="bdProfitTarget" min="0" max="300" step="5" value="0"></label>
+                <label class="field tight"><span>Stop loss % (0 = off)</span><input type="number" id="bdStopLoss" min="0" max="300" step="5" value="0"></label>
+              </div>
+              <p class="muted" style="font-size:10px; margin:6px 0 0;">A strategy's validated PT is prefilled; edit it to override or set 0 to turn it off. Triggers use gross P&amp;L as a percentage of absolute net entry premium and are checked on each historical daily mark. A validated stop (D1/D4: 300%) is prefilled the same way when the strategy carries one; otherwise stop loss is off unless you set one.</p>
+            </details>
+            <p id="bdStatus" role="status" aria-live="polite" style="font-size:11px; color:var(--muted); margin:6px 0;"></p>
+            <div id="bdMeta" style="font-size:11px; color:var(--muted); margin-bottom:8px;">--</div>
+            <div style="position:relative; height:300px; background:var(--panel-alt); border:1px solid var(--border); border-radius:8px;">
+              <canvas id="bdPayoffChart"></canvas><div class="chart-placeholder" id="bdPayoffPlaceholder">Pick an entry date, expiry and strategy, then Replay Historical Trade — the expiry payoff draws here.</div>
+            </div>
+            <div style="display:flex; gap:12px; flex-wrap:wrap; font-size:10px; color:var(--muted); margin:6px 0 12px;">
+              <span>Solid = Expiry payoff</span><span>Dashed = model T+0 value</span><span>&#9679; breakeven</span><span>| entry spot</span>
+            </div>
+            <div style="position:relative; height:220px; background:var(--panel-alt); border:1px solid var(--border); border-radius:8px;">
+              <canvas id="bdEquityChart"></canvas><div class="chart-placeholder" id="bdEquityPlaceholder">The day-by-day historical P&amp;L path draws here after a replay.</div>
+            </div>
+            <div style="font-size:10px; color:var(--muted); margin-top:5px;">Observed historical P&amp;L replay (net of estimated costs); this is not a forecast. The payoff chart shows expiry payoff before fees and does not apply exit rules.</div>
+            <div id="bdStats" style="display:flex; gap:14px; flex-wrap:wrap; font-size:11px; margin-top:8px;">--</div>
+          </div>
+        </div>
+      </details>
+
+        <details class="board extra" aria-label="AI multi-bot engine" data-tier="advanced">
           <summary><span>AI Multi-Bot Engine & OI/PCR/Max Pain Live Analytics</span></summary>
           <div class="doc-body" style="max-height:600px; overflow-y:auto;">
             <h3>AI Multi-Bot Architecture (22 Engines)</h3>
@@ -3577,7 +3701,7 @@
         </details>
       
       <!-- Collapsible 7: Advanced Analytics Dashboard -->
-      <details class="board extra" aria-label="Advanced analytics dashboard">
+      <details class="board extra" aria-label="Advanced analytics dashboard" data-tier="advanced">
         <summary><span>📊 Advanced Analytics Dashboard</span></summary>
         <div class="doc-body" style="max-height:600px; overflow-y:auto;">
 
@@ -3736,7 +3860,7 @@
       </details>
 
       <!-- Collapsible 8: Chart Enhancements -->
-      <details class="board extra" aria-label="Chart enhancements">
+      <details class="board extra" aria-label="Chart enhancements" data-tier="advanced">
         <summary><span> Chart Enhancements — Dual Tabs & Hover HUD</span></summary>
         <div class="doc-body" style="max-height:600px; overflow-y:auto;">
 
@@ -3797,7 +3921,7 @@
       </details>
 
       <!-- Collapsible 9: NSE Live Data & Batch Export -->
-      <details class="board extra" aria-label="NSE live data and export">
+      <details class="board extra" aria-label="NSE live data and export" data-tier="advanced">
         <summary><span>🔴 NSE Live Data & Batch Export</span></summary>
         <div class="doc-body" style="max-height:600px; overflow-y:auto;">
 
@@ -3969,8 +4093,8 @@
       </details>
 
       <!-- Collapsible 10: Volatility Skew Analysis -->
-        <div class="adv-group-head">Market &amp; OI</div>
-      <details class="board extra" id="section-skew" aria-label="Volatility Skew Analysis">
+        <div class="adv-group-head" data-tier="advanced">Market &amp; OI</div>
+      <details class="board extra" id="section-skew" aria-label="Volatility Skew Analysis" data-tier="advanced">
         <summary><span> Volatility Skew Analysis</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Volatility Skew Across Strikes</h3>
@@ -3980,8 +4104,8 @@
             <label class="field tight"><span>Expiry</span><select id="skewExpiry" disabled title="Skew is computed from the loaded NIFTY chain (current expiry)" style="min-width:160px;"><option value="weekly">Weekly (Current)</option><option value="next_weekly">Weekly (Next)</option><option value="monthly">Monthly</option></select></label>
             <label class="field tight"><span>Skew Metric</span><select id="skewMetric" disabled title="Skew is computed from the loaded NIFTY chain (current expiry)" style="min-width:160px;"><option value="iv">Implied Volatility %</option><option value="rr25">25-Delta Risk Reversal</option><option value="bf25">25-Delta Butterfly</option></select></label>
           </div>
-          <div style="position:relative; height:320px; margin-top:12px; background:#fafafa; border:1px solid var(--border); border-radius:8px; display:flex; align-items:center; justify-content:center; font-family:monospace;">
-            <canvas id="skewChart"></canvas>
+          <div style="position:relative; height:320px; margin-top:12px; background:var(--panel-alt); border:1px solid var(--border); border-radius:8px; display:flex; align-items:center; justify-content:center; font-family:monospace;">
+            <canvas id="skewChart"></canvas><div class="chart-placeholder" id="skewPlaceholder">Load the option chain, then Refresh Skew Analysis — the IV-by-strike curve draws here.</div>
             <div id="skewChartOverlay" style="position:absolute; top:10px; left:10px; right:10px; bottom:10px; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between;">
               <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted);"><span>OTM Puts (−)</span><span>ATM</span><span>OTM Calls (+)</span></div>
               <div style="font-size:11px; font-weight:700; color:var(--accent); text-align:right;">Skew: <span id="skewValue">--</span> | IV Pctl (chain): <span id="skewIVPct">--</span></div>
@@ -4012,7 +4136,7 @@
       </details>
 
       <!-- Collapsible 11: Volatility Surface 3D -->
-      <details class="board extra" id="section-surface" aria-label="Volatility Surface">
+      <details class="board extra" id="section-surface" aria-label="Volatility Surface" data-tier="advanced">
         <summary><span>🏔️ Volatility Surface (3D)</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>IV Surface: Strike × DTE × Implied Volatility</h3>
@@ -4041,7 +4165,7 @@
       </details>
 
       <!-- Collapsible 12: Strategy Screener -->
-      <details class="board extra" id="section-screener" aria-label="Strategy Screener">
+      <details class="board extra" id="section-screener" aria-label="Strategy Screener" data-tier="advanced">
         <summary><span> Strategy Screener</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Screen the library by validated figures</h3>
@@ -4073,7 +4197,7 @@
 
       <!-- Collapsible 12: Options Simulator -->
       <!-- Strategy Comparison Tool (PRD Phase 1) -->
-      <details class="board extra" id="section-compare" aria-label="Strategy Comparison">
+      <details class="board extra" id="section-compare" aria-label="Strategy Comparison" data-tier="advanced">
         <summary><span> Strategy Comparison Tool</span></summary>
         <div class="doc-body" style="padding:12px;">
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
@@ -4087,7 +4211,7 @@
       </details>
 
       <!-- AI Strategy Recommendations (PRD Phase 1) -->
-      <details class="board extra" id="section-ai-rec" aria-label="AI Strategy Recommendations">
+      <details class="board extra" id="section-ai-rec" aria-label="AI Strategy Recommendations" data-tier="advanced">
         <summary><span> AI Strategy Recommendations</span></summary>
         <div class="doc-body" style="padding:12px;">
           <button class="btn primary" type="button" onclick="runAIRecommendations()">Analyze Market & Recommend</button>
@@ -4096,7 +4220,7 @@
       </details>
 
       <!-- Backtest Visualization (PRD Phase 2) -->
-      <details class="board extra" id="section-btviz" aria-label="Backtest Visualization">
+      <details class="board extra" id="section-btviz" aria-label="Backtest Visualization" data-tier="intermediate">
         <summary><span> Backtest Visualization</span></summary>
         <div class="doc-body" style="padding:12px;">
           <button class="btn primary" type="button" onclick="renderBacktestViz()">Render Charts</button>
@@ -4115,7 +4239,7 @@
       </details>
 
       <!-- Stress Testing Engine (PRD Phase 3) -->
-      <details class="board extra" id="section-stress" aria-label="Stress Testing">
+      <details class="board extra" id="section-stress" aria-label="Stress Testing" data-tier="advanced">
         <summary><span> Stress Testing Engine</span></summary>
         <div class="doc-body" style="padding:12px;">
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
@@ -4130,8 +4254,8 @@
       </details>
 
       <!-- Advanced Risk Analytics (PRD Phase 3) -->
-        <div class="adv-group-head">Risk &amp; Quant</div>
-      <details class="board extra" id="section-risk" aria-label="Advanced Risk Analytics">
+        <div class="adv-group-head" data-tier="advanced">Risk &amp; Quant</div>
+      <details class="board extra" id="section-risk" aria-label="Advanced Risk Analytics" data-tier="advanced">
         <summary><span> Advanced Risk Analytics</span></summary>
         <div class="doc-body" style="padding:12px;">
           <button class="btn primary" type="button" onclick="runRiskAnalytics()">Compute Risk Metrics</button>
@@ -4140,7 +4264,7 @@
       </details>
 
       <!-- Enhanced Paper Trading Dashboard (PRD Phase 3) -->
-      <details class="board extra" id="section-paper" aria-label="Paper Trading Dashboard">
+      <details class="board extra" id="section-paper" aria-label="Paper Trading Dashboard" data-tier="intermediate">
         <summary><span> Enhanced Paper Trading Dashboard</span></summary>
         <div class="doc-body" style="padding:12px;">
           <button class="btn primary" type="button" onclick="renderPaperDashboard()">Refresh</button>
@@ -4149,7 +4273,7 @@
       </details>
 
       <!-- Strategy Scorecards (PRD Req 2) -->
-      <details class="board extra" id="section-scorecards" aria-label="Strategy Scorecards">
+      <details class="board extra" id="section-scorecards" aria-label="Strategy Scorecards" data-tier="advanced">
         <summary><span> Strategy Scorecards</span></summary>
         <div class="doc-body" style="padding:12px;">
           <select id="scorecardStrat" style="min-width:240px;"></select>
@@ -4159,7 +4283,7 @@
       </details>
 
       <!-- Walk-Forward Validation (TIP Phase 4) -->
-      <details class="board extra" id="section-walkfwd" aria-label="Walk-Forward Validation">
+      <details class="board extra" id="section-walkfwd" aria-label="Walk-Forward Validation" data-tier="advanced">
         <summary><span> Walk-Forward Validation</span></summary>
         <div class="doc-body" style="padding:12px;">
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
@@ -4173,7 +4297,7 @@
       </details>
 
       <!-- Margin Engine (TIP Module 8) -->
-      <details class="board extra" id="section-margin" aria-label="Margin Engine">
+      <details class="board extra" id="section-margin" aria-label="Margin Engine" data-tier="advanced">
         <summary><span> Margin Engine</span></summary>
         <div class="doc-body" style="padding:12px;">
           <button class="btn primary" type="button" onclick="runMarginEngine()">Compute Margin</button>
@@ -4182,7 +4306,7 @@
       </details>
 
       <!-- Strategy JSON (TIP Module 3) -->
-      <details class="board extra" id="section-stratjson" aria-label="Strategy JSON">
+      <details class="board extra" id="section-stratjson" aria-label="Strategy JSON" data-tier="advanced">
         <summary><span> Strategy JSON (Export/Import)</span></summary>
         <div class="doc-body" style="padding:12px;">
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
@@ -4195,7 +4319,7 @@
       </details>
 
       <!-- Trade Ledger (TIP Review: immutable records) -->
-      <details class="board extra" id="section-ledger" aria-label="Trade Ledger">
+      <details class="board extra" id="section-ledger" aria-label="Trade Ledger" data-tier="advanced">
         <summary><span> Trade Ledger</span></summary>
         <div class="doc-body" style="padding:12px;">
           <button class="btn primary" type="button" onclick="renderTradeLedger()">Refresh</button>
@@ -4203,54 +4327,8 @@
         </div>
       </details>
 
-      <details class="board extra" id="section-simulator" aria-label="Options Simulator">
-        <summary><span> Historical Options Simulator</span></summary>
-        <div class="doc-body" style="max-height:700px; overflow-y:auto;">
-          <h3>Replay a strategy on historical NIFTY data</h3>
-          <p class="muted" style="font-size:11px;">Select an entry date, expiry, and strategy. Spot and IV come from the historical daily series; matching NSE option closes are used when available, with model prices clearly identified for missing contracts. EOD data only; no intraday fills.</p>
-          <div style="padding:18px; text-align:center; background:var(--panel); border:1px solid var(--border); border-radius:8px;">
-            <button class="btn primary" type="button" onclick="openDayWiseBacktest()" style="font-weight:700; padding:8px 16px;">Open Day-by-Day Backtest</button>
-          </div>
-
-          <!-- Historical strategy replay -->
-          <div style="margin-top:20px; padding-top:14px; border-top:1px dashed var(--border);">
-            <h4 style="margin:0 0 6px; font-size:13px;">Backdated historical replay</h4>
-            <p class="muted" style="font-size:11px; margin:0 0 10px;">Use observed daily spot/IV and exact historical NSE option closes where available. Missing contract prices are modelled; results are EOD estimates, not intraday fills.</p>
-            <div class="rule-grid">
-              <label class="field tight"><span>Entry Date</span><input type="date" id="bdDate"></label>
-              <label class="field tight"><span>Expiry</span><select id="bdExpiry"></select></label>
-              <label class="field tight"><span>Strategy</span><select id="bdStrategy" style="min-width:220px;"></select></label>
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0;">
-              <button class="btn primary" id="bdRunBtn" type="button">Replay Historical Trade</button>
-            </div>
-            <details style="margin-bottom:8px;">
-              <summary style="cursor:pointer; font-size:11px; font-weight:700;">Optional exit rules</summary>
-              <div class="rule-grid" style="margin-top:8px;">
-                <label class="field tight"><span>Profit target % (strategy default)</span><input type="number" id="bdProfitTarget" min="0" max="300" step="5" value="0"></label>
-                <label class="field tight"><span>Stop loss % (0 = off)</span><input type="number" id="bdStopLoss" min="0" max="300" step="5" value="0"></label>
-              </div>
-              <p class="muted" style="font-size:10px; margin:6px 0 0;">A strategy's validated PT is prefilled; edit it to override or set 0 to turn it off. Triggers use gross P&amp;L as a percentage of absolute net entry premium and are checked on each historical daily mark. Stop loss is off unless you set one.</p>
-            </details>
-            <p id="bdStatus" role="status" aria-live="polite" style="font-size:11px; color:var(--muted); margin:6px 0;"></p>
-            <div id="bdMeta" style="font-size:11px; color:var(--muted); margin-bottom:8px;">--</div>
-            <div style="position:relative; height:300px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
-              <canvas id="bdPayoffChart"></canvas>
-            </div>
-            <div style="display:flex; gap:12px; flex-wrap:wrap; font-size:10px; color:var(--muted); margin:6px 0 12px;">
-              <span>Solid = Expiry payoff</span><span>Dashed = model T+0 value</span><span>&#9679; breakeven</span><span>| entry spot</span>
-            </div>
-            <div style="position:relative; height:220px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
-              <canvas id="bdEquityChart"></canvas>
-            </div>
-            <div style="font-size:10px; color:var(--muted); margin-top:5px;">Observed historical P&amp;L replay (net of estimated costs); this is not a forecast. The payoff chart shows expiry payoff before fees and does not apply exit rules.</div>
-            <div id="bdStats" style="display:flex; gap:14px; flex-wrap:wrap; font-size:11px; margin-top:8px;">--</div>
-          </div>
-        </div>
-      </details>
-
       <!-- Collapsible 13: Options Algorithm / Trade Finder -->
-      <details class="board extra" id="section-algo" aria-label="Options Algorithm Trade Finder">
+      <details class="board extra" id="section-algo" aria-label="Options Algorithm Trade Finder" data-tier="advanced">
         <summary><span> Options Algorithm / Trade Finder</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Strategy Opportunity Finder</h3>
@@ -4280,7 +4358,7 @@
       </details>
 
       <!-- Collapsible 14: Futures Dashboard & Sectoral Heatmap -->
-      <details class="board extra" id="section-futures" aria-label="Futures Dashboard Heatmap">
+      <details class="board extra" id="section-futures" aria-label="Futures Dashboard Heatmap" data-tier="advanced">
         <summary><span>📊 Futures Dashboard & Heatmap</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Futures Buildup & OI</h3>
@@ -4324,7 +4402,7 @@
       </details>
 
       <!-- Collapsible 15: Quant Engine - Position Sizing, Regime, Risk -->
-      <details class="board extra" id="section-quant" aria-label="Quant Engine Position Sizing Risk">
+      <details class="board extra" id="section-quant" aria-label="Quant Engine Position Sizing Risk" data-tier="advanced">
         <summary><span>🧮 Quant Engine: Sizing & Regime</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Advanced Position Sizing (Kelly, Vol Targeting, Risk Per Trade)</h3>
@@ -5817,7 +5895,8 @@
       };
 
       const format = (value, digits = 2) => Number.isFinite(value)
-        ? value.toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+        ? (Object.is(value, -0) || Math.abs(value) < 0.5 * 10 ** -digits ? 0 : value)
+            .toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits })
         : '--';
 
       const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -6330,6 +6409,17 @@
         if (simPt) simPt.value = tpl.pt ?? 0;
         const simSl = $('#scenarioStopLossPct');
         if (simSl) simSl.value = tpl.stopLossPct ?? 0;
+        // The Historical Options Simulator replay panel has its OWN exit
+        // fields (#bdProfitTarget / #bdStopLoss) — writing only the
+        // Day-by-Day scenario fields left that panel at 0/0 after loading
+        // D1/D4 (live defect 12 Dec). Write both panels, and point the
+        // replay strategy select at the loaded row when it is listed.
+        const bdPt = $('#bdProfitTarget');
+        if (bdPt) bdPt.value = tpl.pt ?? 0;
+        const bdSl = $('#bdStopLoss');
+        if (bdSl) bdSl.value = tpl.stopLossPct ?? 0;
+        const bdSel = $('#bdStrategy');
+        if (bdSel && tpl.name && [...(bdSel.options || [])].some((o) => o.value === tpl.name)) bdSel.value = tpl.name;
         window.activeConditionalLegs = tpl.conditionalLegs || null;
         if (typeof window.updateScenarioCaption === 'function') window.updateScenarioCaption();
       }
@@ -6774,12 +6864,23 @@
         if (typeof window.updateScenarioCaption === 'function') window.updateScenarioCaption();
         const banner = $('#adjustmentBanner');
         if (banner) banner.style.display = 'none';
+        // A hand-edited position is no longer the loaded template: the
+        // "Strategy X loaded" prompt and any batch-execution state must
+        // not keep claiming the old row (e.g. "24-Leg loaded").
+        const prompt = $('#backtestPromptBanner');
+        if (prompt) prompt.style.display = 'none';
+        state.tripleNestedState = null;
+        state.optimizedSymmetricState = null;
         $$('.tcard').forEach((c) => c.classList.remove('active'));
       }
 
       function renderLegs() {
         const body = $('#legsBody');
         $('#positionCount').textContent = `${state.legs.length} leg${state.legs.length === 1 ? '' : 's'}`;
+        const titleEl = $('#positionTitle');
+        if (titleEl) titleEl.textContent = state.activeTemplateName
+          ? `Positions — ${state.activeTemplateName}`
+          : (state.legs.length ? 'Positions — Custom (edited)' : 'Positions');
         if (!state.legs.length) {
           body.innerHTML = '<tr class="empty-row"><td colspan="10">No active positions. Choose a template on the left or add a position above.</td></tr>';
           return;
@@ -8441,6 +8542,33 @@
       // enters bullish regimes, and the Put Ratio wants spot to fall
       // toward its short strike (bearish).
       function strategyView(t) { return t.view || 'non-directional'; }
+      // Search aliases: rows are known by their validation codes (D1, D4,
+      // S4, S5…) which do not appear in the display names. The name filter
+      // matches the name/group as a substring, or an alias exactly (so
+      // "a1" finds Canvas A1, not A11).
+      const STRATEGY_ALIASES = {
+        'Managed 1:4 Call Ratio Spread (3× Stop)': ['d1'],
+        'Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)': ['d4'],
+        'Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)': ['s4'],
+        'Smooth Profile 1:4 Call Ratio Spread (PT 50%)': ['s5'],
+        'Canvas A1: Regime-Gated EM 1:4 Ratio': ['a1'],
+        'Canvas A9: 1:4 + Loss Defense A (LDA)': ['a9', 'lda'],
+        'Canvas A11: 1:4 + Profit Boost (split-IV)': ['a11', 'boost'],
+        'Profit Breakout 0.20 Sell + 2× 0.10 Hedge': ['pb', 'pb hedge'],
+        'Profit Breakout Ratio Spread 1:2 — Call Side': ['pb', 'pb ratio'],
+        'PR Sundar Trade 2 Redesign (PT 50% + Exit 21 DTE)': ['pr', 'pr sundar'],
+        'Long Range 1:4 Call Ratio Spread': ['1:4', 'ratio'],
+      };
+      function strategyNameMatches(t, query) {
+        if (!query) return true;
+        const q = String(query).trim().toLowerCase();
+        if (!q) return true;
+        if ((STRATEGY_ALIASES[t.name] || []).includes(q)) return true;
+        // A known code matches only its row(s): "a1" must not substring-
+        // match Canvas A11's name.
+        if (Object.values(STRATEGY_ALIASES).some((a) => a.includes(q))) return false;
+        return t.name.toLowerCase().includes(q) || String(t.group || '').toLowerCase().includes(q);
+      }
       function allBucketRows() { return [...templates45, ...templates75, ...templatesPB, ...templatesPR, ...templatesSM, ...templatesMG, ...templatesCV, ...templatesADJ]; }
       // ── Per-template deploy signal (live IV percentile / PCR / VIX) ──
       // Guide §7 open item: turn the market readings the builder already
@@ -8700,9 +8828,18 @@
       // survives re-renders; the active pill is marked here (active class
       // + aria-pressed), mirroring the direction buttons' wiring below.
       function setStratPill(pill) {
-        state.stratPillFilter = pill;
+        // Deployable Only is an independent toggle that COMPOSES with the
+        // group pill (as the help text says) — clicking a group pill no
+        // longer clears it, and vice versa.
+        if (pill === 'deployable') {
+          state.stratDeployableOnly = !state.stratDeployableOnly;
+        } else {
+          state.stratPillFilter = pill;
+        }
         $$('.strat-pill').forEach((b) => {
-          const on = b.dataset.pill === pill;
+          const on = b.dataset.pill === 'deployable'
+            ? !!state.stratDeployableOnly || state.stratPillFilter === 'deployable'
+            : b.dataset.pill === state.stratPillFilter;
           b.classList.toggle('active', on);
           b.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
@@ -8732,7 +8869,7 @@
         // disagree with the row's green Deploy badge.
         const pill = state.stratPillFilter || 'all';
         const pillGroupOk = (group) => pill === 'all' || pill === 'deployable' || pill === group;
-        const pillDeployOk = (t) => pill !== 'deployable' || deploySignal(t, mkt).cls === 'dep-yes';
+        const pillDeployOk = (t) => !(pill === 'deployable' || state.stratDeployableOnly) || deploySignal(t, mkt).cls === 'dep-yes';
         const sortFn = (a, b) => {
           switch (sortBy) {
             case 'deploy': return (deploySortRank(a, mkt) - deploySortRank(b, mkt)) || ((b.rollingNet ?? b.dte45FullNet ?? 0) - (a.rollingNet ?? a.dte45FullNet ?? 0));
@@ -8757,7 +8894,8 @@
             default: return 0;
           }
         };
-        let list = templates.filter((t) => templateMatchesDir(t, state.activeFilter) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('library') && pillDeployOk(t));
+        const viewOk = (t) => state.activeFilter === 'All' || strategyView(t) === state.activeFilter.toLowerCase();
+        let list = templates.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('library') && pillDeployOk(t));
         list.sort(sortFn);
         // 45-DTE bucket: its own section at the top of the list, same sort.
         // Both survivors are non-directional, so the bucket shows under All /
@@ -8769,25 +8907,24 @@
         // filter (All shows everything). The 17 library templates are all
         // non-directional (see strategyView), so Bullish/Bearish views show
         // only the directional bucket rows tagged above.
-        const viewOk = (t) => state.activeFilter === 'All' || strategyView(t) === state.activeFilter.toLowerCase();
-        const bucket = templates45.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('45dte') && pillDeployOk(t));
+        const bucket = templates45.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('45dte') && pillDeployOk(t));
         bucket.sort(sortFn);
         // Long Range · 75%+ Win bucket: same view rules as the 45-DTE
         // bucket (view-filtered, same sort).
-        const bucket75 = templates75.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('longrange') && pillDeployOk(t));
+        const bucket75 = templates75.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('longrange') && pillDeployOk(t));
         bucket75.sort(sortFn);
         // Profit Breakout bucket: same section rules. Only 2 of 6 tested
         // structures pass (0.20 hedge 77.2% / +₹4,67,387; Ratio Call 80.4%
         // / +₹4,07,450 after full costs on real NSE data). Excluded: Ratio
         // Put side, Iron Condor 0.20Δ/±1000, and any ±1000-capped 0.20 trade.
-        const bucketPB = templatesPB.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('pb') && pillDeployOk(t));
+        const bucketPB = templatesPB.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('pb') && pillDeployOk(t));
         bucketPB.sort(sortFn);
         // PR Sundar bucket: 1 keeper (the report-spec PT50+21DTE row,
         // bullish-only, 34/45 = 75.6% win). The 21-DTE exit is wired
         // per-template (exitDte field; runBacktest honours strat.exitDte
         // — the global #btExitDte select is deliberately NOT changed on
         // load, so a 21 never leaks into other rows).
-        const bucketPR = templatesPR.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('pr') && pillDeployOk(t));
+        const bucketPR = templatesPR.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('pr') && pillDeployOk(t));
         bucketPR.sort(sortFn);
         // Smooth Profile bucket: 2 keepers from the smooth-profile round
         // (28 Nov 2026), re-validated on real NSE data the same evening.
@@ -8799,7 +8936,7 @@
         // win, +₹8,21,854, the bucket's top earner on real data. Both
         // hold to expiry (explicit exitDte: 0); only the PT50 row
         // carries a PT.
-        const bucketSM = templatesSM.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('smooth') && pillDeployOk(t));
+        const bucketSM = templatesSM.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('smooth') && pillDeployOk(t));
         bucketSM.sort(sortFn);
         // Managed 1:4 bucket (round 9, re-derived round 10 under the
         // Monday convention): the 1:4 ratio with a hard 3x loss-only
@@ -8809,21 +8946,21 @@
         // +₹13,25,889, spread on 56 — now 54) — below the 75% bar,
         // built with eyes open. Both load the stop into the Back-Dated
         // Simulator; Day-by-Day holds them to exit DTE.
-        const bucketMG = templatesMG.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('managed') && pillDeployOk(t));
+        const bucketMG = templatesMG.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('managed') && pillDeployOk(t));
         bucketMG.sort(sortFn);
         // Canvas Keepers bucket (round 10): A1 (regime-gated EM 1:4,
         // 28 trades), A9 (1:4 + LDA) and A11 (1:4 + Profit Boost).
         // Same view rules as the other buckets. A1 carries no view tag
         // (its direction is the day's regime) so it shows under All
         // and Non-Directional; A9/A11 are bullish like the base ratio.
-        const bucketCV = templatesCV.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('canvas') && pillDeployOk(t));
+        const bucketCV = templatesCV.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('canvas') && pillDeployOk(t));
         bucketCV.sort(sortFn);
         // Adjusted Wide-Range bucket: 7 adjusted variants that pass the
         // gate at 45 DTE (profitable after full costs AND a wider central
         // zone or more profit than the original), validated 2026-12-05 on
         // the same 92 weekly expiries. All hold to expiry (no PT, no
         // 21-DTE exit); none is validated for a 5-DTE exit.
-        const bucketADJ = templatesADJ.filter((t) => viewOk(t) && (!nameFilter || t.name.toLowerCase().includes(nameFilter)) && matchesFilterBy(t, filterBy) && pillGroupOk('adjusted') && pillDeployOk(t));
+        const bucketADJ = templatesADJ.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('adjusted') && pillDeployOk(t));
         bucketADJ.sort(sortFn);
         // Heading counter (round 7): counts the rows actually displayed,
         // across all groups — not the filter's input size. Unfiltered the
@@ -9010,7 +9147,8 @@
             ? `<div class="strat-group-head"><span>${flatLabel}</span><span class="strat-group-count">${flat.length}</span></div>${flat.map(([t, isBucket]) => rowHtml(t, isBucket)).join('')}`
             : '<div class="strategy-list-empty">No strategies match.</div>';
         } else {
-          bodyHtml = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketMGHtml + bucketCVHtml + bucketADJHtml + allHead + (list.length ? list.map((t) => rowHtml(t, false)).join('') : '<div class="strategy-list-empty">No strategies match.</div>');
+          bodyHtml = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketMGHtml + bucketCVHtml + bucketADJHtml + allHead + list.map((t) => rowHtml(t, false)).join('')
+            + (totalShown === 0 ? '<div class="strategy-list-empty">No strategies match.</div>' : '');
         }
         const listEl = $('#strategyListItems');
         const prevScroll = listEl ? listEl.scrollTop : 0;
@@ -9160,6 +9298,37 @@
         } catch (_) { return ''; }
       }
 
+      // Direction counts cover the actual filtered universe — all 40
+      // setups (library + buckets) after the group pill, Deployable
+      // toggle, Filter select and name filter — so Bullish + Bearish +
+      // Non-Directional always sums to All. (The old counts mixed
+      // universes: All = 17 library only, Bullish/Bearish = buckets
+      // only, Non-Directional = a group-name match.)
+      function computeDirectionCounts() {
+        const pill = state.stratPillFilter || 'all';
+        const filterBy = $('#stratFilterBy')?.value || 'all';
+        const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
+        const mkt = marketSnapshot();
+        const groupedRows = [
+          ...templates.map((t) => [t, 'library']),
+          ...templates45.map((t) => [t, '45dte']), ...templates75.map((t) => [t, 'longrange']),
+          ...templatesPB.map((t) => [t, 'pb']), ...templatesPR.map((t) => [t, 'pr']),
+          ...templatesSM.map((t) => [t, 'smooth']), ...templatesMG.map((t) => [t, 'managed']),
+          ...templatesCV.map((t) => [t, 'canvas']), ...templatesADJ.map((t) => [t, 'adjusted']),
+        ];
+        const universe = groupedRows
+          .filter(([t, g]) => (pill === 'all' || pill === 'deployable' || pill === g)
+            && (!(pill === 'deployable' || state.stratDeployableOnly) || deploySignal(t, mkt).cls === 'dep-yes')
+            && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy))
+          .map(([t]) => t);
+        return {
+          'All': universe.length,
+          'Bullish': universe.filter((t) => strategyView(t) === 'bullish').length,
+          'Bearish': universe.filter((t) => strategyView(t) === 'bearish').length,
+          'Non-Directional': universe.filter((t) => strategyView(t) === 'non-directional').length,
+        };
+      }
+
       function renderStrategies() {
         const filter = state.activeFilter;
         const sortBy = $('#stratSortBy')?.value || 'pop';
@@ -9173,26 +9342,12 @@
         // through renderStrategyList, which applies the same predicates
         // to the rows it actually displays.)
 
-        // Update counts on filter buttons
+        // Update counts on filter buttons (see computeDirectionCounts).
+        const dirCounts = computeDirectionCounts();
         $$('.dir-btn').forEach((btn) => {
           const dir = btn.dataset.dir;
-          let cnt = 0;
-          if (dir === 'All') cnt = templates.length;
-          else if (dir === 'Bullish') cnt = allBucketRows().filter((t) => strategyView(t) === 'bullish').length;
-          else if (dir === 'Bearish') cnt = allBucketRows().filter((t) => strategyView(t) === 'bearish').length;
-          else if (dir === 'High-POP') cnt = templates.filter((t) => (t.legs && t.legs.length >= 6) && isWideStrategy(t) && (t.pop && t.pop >= 90)).length;
-          else if (dir === 'Multi-Leg') cnt = templates.filter((t) => t.legs && t.legs.length >= 6).length;
-          else if (dir === 'Fortress') cnt = templates.filter((t) => t.legs && t.legs.length >= 10).length;
-          else if (dir === 'Zero-Risk') cnt = templates.filter((t) => t.name.includes('Lizard') || t.name.includes('BWB') || t.name.includes('Broken Wing') || t.name.includes('Backspread')).length;
-          else if (dir === 'Ultra-Wide') cnt = templates.filter((t) => t.name.includes('Ultra-Wide') || t.name.includes('Deca-Condor') || t.name.includes('Strangle') || t.name.includes('Super Strangle') || t.name.includes('Fortress') || t.name.includes('Shield')).length;
-          else if (dir === 'Theta-Harvester') cnt = templates.filter((t) => t.name.includes('Theta') || t.name.includes('Harvester') || t.name.includes('Overnight') || t.name.includes('Fly')).length;
-          else if (dir === 'Winning Multi-Leg') cnt = templates.filter((t) => (t.legs && t.legs.length >= 6) && (t.pop || 0) >= 75).length;
-          else if (dir === 'Core Featured') cnt = coreFeaturedNames.filter(n => templates.some(t => t.name === n)).length;
-          else if (dir === 'Reverse Strategies') cnt = templates.filter((t) => t.reverseStrategy === true).length;
-          else if (dir === 'Other Strategies') cnt = templates.filter((t) => !coreFeaturedNames.includes(t.name) && !t.reverseStrategy).length;
-          else cnt = templates.filter((t) => t.group === dir).length;
           const countSpan = btn.querySelector('.count');
-          if (countSpan) countSpan.textContent = `(${cnt})`;
+          if (countSpan) countSpan.textContent = `(${dirCounts[dir] ?? 0})`;
           btn.setAttribute('aria-pressed', dir === filter ? 'true' : 'false');
         });
 
@@ -9517,6 +9672,10 @@
         const spot = getSpot() || 0;
         set('dashSpot', spot ? format(spot) : (txt('mktSpot') || '--'));
         set('navSpot', spot ? format(spot) : '--');
+        // One spot source: the backtester info strip reads the same chain
+        // spot as the header (it used to derive spot from a stale manual
+        // futures input / 1.002 and disagreed by ~1,800 pts).
+        set('simSpot', spot ? format(spot) : '--');
         const rows = getOiRows();
         const atm = getAtm();
         const atmRow = rows.find((r) => r.strike === atm);
@@ -11240,7 +11399,7 @@ function finishBacktest() {
               dte: stratDTEMap[strat.name] || `${uiEntryDte}→${uiExitDte}`,
               trades: stratTrades.length,
               winRate: ((wins / stratTrades.length) * 100).toFixed(1),
-              pop: strat.pop || ((wins / stratTrades.length) * 100).toFixed(1),
+              pop: strat.pop ?? templatePopFor(strat.name),
               totalPnl,
               avgPnl,
               maxDD,
@@ -11302,7 +11461,7 @@ function finishBacktest() {
             case 'winRate': sorted.sort((a, b) => Number(b.winRate) - Number(a.winRate)); break;
             case 'avgPnl': sorted.sort((a, b) => b.avgPnl - a.avgPnl); break;
             case 'sharpe': sorted.sort((a, b) => Number(b.sharpe) - Number(a.sharpe)); break;
-            case 'pop': sorted.sort((a, b) => Number(b.pop) - Number(a.pop)); break;
+            case 'pop': sorted.sort((a, b) => (b.pop == null ? -Infinity : Number(b.pop)) - (a.pop == null ? -Infinity : Number(a.pop))); break;
             case 'profitFactor': sorted.sort((a, b) => {
               const pfA = a.profitFactor === '∞' ? 999 : Number(a.profitFactor);
               const pfB = b.profitFactor === '∞' ? 999 : Number(b.profitFactor);
@@ -11429,7 +11588,7 @@ function finishBacktest() {
           const minWr = $('#btPopMinWr') ? parseFloat($('#btPopMinWr').value) : NaN;
           const nameQ = $('#btPopName') ? $('#btPopName').value.trim().toLowerCase() : '';
           const rows = renderPopWinList.lastRows.filter((r) => {
-            const popNum = Number(r.pop) || 0;
+            const popNum = r.pop == null ? NaN : Number(r.pop);
             const wrNum = Number(r.winRate) || 0;
             if (sigVal !== 'all' && popWinSignal(popNum, wrNum) !== sigVal) return false;
             if (pnlVal === 'win' && !(Number(r.totalPnl) >= 0)) return false;
@@ -11437,7 +11596,7 @@ function finishBacktest() {
             if (Number.isFinite(minWr) && wrNum < minWr) return false;
             if (nameQ && !String(r.name).toLowerCase().includes(nameQ)) return false;
             return true;
-          }).sort((a, b) => Number(b.pop || 0) - Number(a.pop || 0));
+          }).sort((a, b) => (b.pop == null ? -Infinity : Number(b.pop)) - (a.pop == null ? -Infinity : Number(a.pop)));
           const countEl = $('#btPopCount');
           if (countEl) countEl.textContent = 'Showing ' + rows.length + ' of ' + renderPopWinList.lastRows.length;
           if (!rows.length) {
@@ -11445,13 +11604,13 @@ function finishBacktest() {
             return;
           }
           listBody.innerHTML = rows.map((r, idx) => {
-            const popNum = Number(r.pop) || 0;
+            const popNum = r.pop == null ? NaN : Number(r.pop);
             const wrNum = Number(r.winRate) || 0;
-            const signal = popWinSignal(popNum, wrNum);
+            const signal = Number.isFinite(popNum) ? popWinSignal(popNum, wrNum) : 'No stored POP';
             return `
             <tr class="${r.totalPnl < 0 ? 'tr-loss' : ''}" style="cursor:pointer;" onclick="loadStrategyFromBacktest('${r.name.replace(/'/g, "\\'")}')">
               <td><strong style="color:var(--accent); text-decoration:underline;">${idx + 1}. ${r.name}</strong></td>
-              <td class="num">${popNum}%<div class="mini-bar"><div class="mini-bar-fill" style="width:${Math.min(100, Math.max(0, popNum))}%;background:${popNum >= 80 ? '#22c55e' : popNum >= 50 ? '#3b82f6' : '#ef4444'}"></div></div></td>
+              <td class="num">${Number.isFinite(popNum) ? popNum + '%<div class="mini-bar"><div class="mini-bar-fill" style="width:' + Math.min(100, Math.max(0, popNum)) + '%;background:' + (popNum >= 80 ? '#22c55e' : popNum >= 50 ? '#3b82f6' : '#ef4444') + '"></div></div>' : '—'}</td>
               <td class="num">${wrNum}%<div class="mini-bar"><div class="mini-bar-fill" style="width:${Math.min(100, Math.max(0, wrNum))}%;background:${wrNum >= 50 ? '#22c55e' : '#ef4444'}"></div></div></td>
               <td class="num">${r.trades}</td>
               <td class="num ${r.totalPnl >= 0 ? 'positive' : 'negative'}">${formatMoney(r.totalPnl)}</td>
@@ -11632,7 +11791,7 @@ function finishBacktest() {
             dte: `${st[0].entryDte}\u2192${st[0].exitDte}`,
             trades: st.length,
             winRate: ((wins / st.length) * 100).toFixed(1),
-            pop: ((wins / st.length) * 100).toFixed(1),
+            pop: strat.pop ?? templatePopFor(strat.name),
             totalPnl, avgPnl, maxDD, sharpe, profitFactor,
             costPct: totCredit > 0 ? ((st.reduce((s, t) => s + t.costs, 0) / totCredit) * 100).toFixed(1) : 'N/A',
             sortino: sortinoVal, calmar: calmarVal, score: rawScore * confidence, payoffRatio
@@ -13646,8 +13805,14 @@ function finishBacktest() {
           const futVal = Number(fut.value);
           if (futVal > 0) {
             document.getElementById('simFutures').textContent = futVal.toLocaleString('en-IN', { maximumFractionDigits: 2 });
-            document.getElementById('simSpot').textContent = (futVal / 1.002).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
           }
+        }
+        // Spot comes from the chain (same source as the header), never
+        // back-derived from the manual futures input.
+        const liveSpot = getSpot();
+        if (document.getElementById('simSpot')) {
+          document.getElementById('simSpot').textContent = liveSpot > 0
+            ? liveSpot.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '--';
         }
         // ATM IV (CE-first, same source as the snapshot strip) — this cell was
         // never written by any code and stayed '--' (5 Dec 2026).
@@ -13710,6 +13875,14 @@ function finishBacktest() {
       // Every builder template is testable: the curated backtest definitions are
       // merged with any template not already covered, so the selector lists ALL
       // strategies (not just the original curated subset).
+      // Stored theoretical POP by row name (for backtest result rows whose
+      // strategy definition carries no pop). Null when unknown — the POP
+      // column then shows '—', never a copy of the win rate.
+      function templatePopFor(name) {
+        const all = templates.concat(allBucketRows());
+        const t = all.find((x) => x.name === name);
+        return t && Number.isFinite(Number(t.pop)) ? Number(t.pop) : null;
+      }
       function getExtraTemplateStrategies(existing) {
         const have = new Set((existing || []).map((s) => s.name));
         return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [], typeof templatesPR !== 'undefined' ? templatesPR : [], typeof templatesSM !== 'undefined' ? templatesSM : [], typeof templatesMG !== 'undefined' ? templatesMG : [], typeof templatesCV !== 'undefined' ? templatesCV : [], typeof templatesADJ !== 'undefined' ? templatesADJ : [])
@@ -13722,7 +13895,7 @@ function finishBacktest() {
           // therefore runs managed rows unmanaged (same documented
           // limitation as PT50 rows); the stop and the conditional legs
           // live in the Back-Dated Simulator via scenarioConfig().
-          .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, exitDte: t.exitDte, stopLossPct: t.stopLossPct, conditionalLegs: t.conditionalLegs }));
+          .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, pop: t.pop, exitDte: t.exitDte, stopLossPct: t.stopLossPct, conditionalLegs: t.conditionalLegs }));
       }
 
       // Curated single-strategy picks (always testable), plus every template strategy
@@ -17279,6 +17452,15 @@ function finishBacktest() {
       window.switchTab = function(tabId) {
         const el = document.getElementById(tabId);
         if (!el) return;
+        // Explicit navigation wins over the mode filter: jumping to an
+        // advanced/intermediate section raises the mode to reveal it
+        // instead of scrolling to a display:none element.
+        const tier = el.dataset && el.dataset.tier;
+        const curMode = document.body.getAttribute('data-mode') || 'beginner';
+        if (tier === 'advanced' && curMode !== 'advanced') setUserMode('advanced');
+        else if (tier === 'intermediate' && curMode === 'beginner') setUserMode('intermediate');
+        else if (['viewChain', 'viewGreeks', 'viewFutures', 'viewPnl'].includes(tabId) && curMode !== 'advanced') setUserMode('advanced');
+        else if (tabId === 'viewBacktest' && curMode === 'beginner') setUserMode('intermediate');
         const adv = document.getElementById('advancedTools');
         if (adv && adv.contains(el)) adv.open = true;
         // Scroll to section
@@ -17592,41 +17774,78 @@ function finishBacktest() {
       // ── Volatility Skew Analysis ──
       function buildSkewData() {
         if (!state.chain) return null;
-        const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
+        const spot = getSpot();
+        if (!(spot > 0)) return null;
         const atm = Math.round(spot / 50) * 50;
         const points = [];
         const ivs = [];
-
+        // OTM side only: puts below ATM read PE IV, calls above read CE IV.
+        // (Reading CE IV everywhere priced the put wing off deep-ITM call
+        // IVs — stale/garbage prints like 52.8%.) IVs outside 3–60% are
+        // illiquid far-strike prints, not a smile: excluded, not averaged.
         getLegacyChainRows().forEach(d => {
           const k = Number(d.strike || 0);
-          if (k < atm * 0.85 || k > atm * 1.15) return;
-          let iv = Number(d.ce_iv || d.pe_iv || 0);
-          if (iv <= 0) return;
+          if (k < atm * 0.90 || k > atm * 1.10) return;
+          const iv = Number(k <= atm ? d.pe_iv : d.ce_iv) || 0;
+          if (!(iv >= 3 && iv <= 60)) return;
           const relStrike = ((k - spot) / spot) * 100;
           points.push({ strike: k, iv: iv, relStrike: relStrike, type: k <= atm ? 'PE' : 'CE' });
           ivs.push(iv);
         });
-
         points.sort((a, b) => a.strike - b.strike);
         ivs.sort((a, b) => a - b);
-
-        const atmIV = points.find(p => Math.abs(p.strike - atm) < 25)?.iv || ivs[Math.floor(ivs.length / 2)] || 0;
-        const putIV = points.filter(p => p.type === 'PE' && p.relStrike >= -15 && p.relStrike <= -5);
-        const callIV = points.filter(p => p.type === 'CE' && p.relStrike >= 5 && p.relStrike <= 15);
-        const avgPutIV = putIV.length ? putIV.reduce((s, p) => s + p.iv, 0) / putIV.length : 0;
-        const avgCallIV = callIV.length ? callIV.reduce((s, p) => s + p.iv, 0) / callIV.length : 0;
-
+        if (points.length < 9) {
+          const med = ivs.length ? ivs[Math.floor(ivs.length / 2)] : 0;
+          return { points, atm, spot, atmIV: med, avgPutIV: null, avgCallIV: null, skew: null,
+                   ivPct: ivs.length ? ((ivs.filter(v => v < med).length / ivs.length) * 100).toFixed(0) : 0,
+                   insufficient: true };
+        }
+        const atmPoint = points.reduce((best, p) => Math.abs(p.strike - atm) < Math.abs(best.strike - atm) ? p : best, points[0]);
+        const atmIV = atmPoint.iv;
+        // Put/call IV at the ±2SD strikes the labels claim, using the
+        // selected expiry's tenor. Nearest quoted point within 0.75 SD;
+        // otherwise the wing is unquoted and skew is not reported.
+        const yrs = Math.max(1 / 365, timeToExpiryYears());
+        const sd = spot * (atmIV / 100) * Math.sqrt(yrs);
+        const wingIv = (target, type) => {
+          const cands = points.filter(p => p.type === type);
+          if (!cands.length || !(sd > 0)) return null;
+          const near = cands.reduce((best, p) => Math.abs(p.strike - target) < Math.abs(best.strike - target) ? p : best, cands[0]);
+          return Math.abs(near.strike - target) <= Math.max(150, 0.75 * sd) ? near.iv : null;
+        };
+        const avgPutIV = wingIv(atm - 2 * sd, 'PE');
+        const avgCallIV = wingIv(atm + 2 * sd, 'CE');
         const ivPct = ivs.length ? ((ivs.filter(v => v < atmIV).length / ivs.length) * 100).toFixed(0) : 0;
-        const skew = atmIV > 0 ? ((avgCallIV - avgPutIV) / atmIV * 100).toFixed(1) : 0;
-
-        return { points, atm, atmIV, avgPutIV, avgCallIV, skew, ivPct, spot };
+        const skew = (avgPutIV != null && avgCallIV != null && atmIV > 0)
+          ? Number(((avgCallIV - avgPutIV) / atmIV * 100).toFixed(1)) : null;
+        return { points, atm, atmIV, avgPutIV, avgCallIV, skew, ivPct, spot,
+                 insufficient: skew === null };
       }
 
       function renderSkewChart(data) {
         const canvas = $('#skewChart');
         if (!canvas) return;
+        const placeholder = $('#skewPlaceholder');
+        if (!data || data.insufficient || !data.points || data.points.length < 9) {
+          if (placeholder) {
+            placeholder.style.display = '';
+            placeholder.textContent = 'Insufficient quoted IVs on both wings for a reliable skew — load/refresh the option chain (near expiry, liquid strikes) and try again.';
+          }
+          $('#skewValue').textContent = '—';
+          $('#skewPutIV').textContent = data && data.avgPutIV != null ? data.avgPutIV.toFixed(1) + '%' : '—';
+          $('#skewCallIV').textContent = data && data.avgCallIV != null ? data.avgCallIV.toFixed(1) + '%' : '—';
+          $('#skewAtmIV').textContent = data && data.atmIV ? data.atmIV.toFixed(1) + '%' : '—';
+          $('#skewDirection').textContent = 'Insufficient data';
+          $('#skewInterpretation').textContent = 'Skew is not reported when a ±2SD wing has no plausible quoted IV — an implausible number is worse than none.';
+          return;
+        }
+        if (placeholder) placeholder.style.display = 'none';
         const ctx = canvas.getContext('2d');
-        const rect = canvas.parentElement.getBoundingClientRect();
+        const rect0 = canvas.parentElement.getBoundingClientRect();
+        // Rendered while the section is closed the rect is 0×0 and the
+        // canvas collapsed to a blank rectangle; fall back to a sane
+        // size — the toggle listener redraws at real size on open.
+        const rect = { width: rect0.width > 50 ? rect0.width : 720, height: rect0.height > 50 ? rect0.height : 320 };
         canvas.width = rect.width * 2;
         canvas.height = rect.height * 2;
         ctx.scale(2, 2);
@@ -17683,9 +17902,9 @@ function finishBacktest() {
         // DOM updates
         $('#skewValue').textContent = data.skew + '%';
         $('#skewIVPct').textContent = data.ivPct + '%';
-        $('#skewPutIV').textContent = data.avgPutIV.toFixed(1) + '%';
+        $('#skewPutIV').textContent = data.avgPutIV != null ? data.avgPutIV.toFixed(1) + '%' : '—';
         $('#skewAtmIV').textContent = data.atmIV.toFixed(1) + '%';
-        $('#skewCallIV').textContent = data.avgCallIV.toFixed(1) + '%';
+        $('#skewCallIV').textContent = data.avgCallIV != null ? data.avgCallIV.toFixed(1) + '%' : '—';
 
         let dir = 'Neutral', cls = 'muted';
         if (data.skew > 2) { dir = 'Call Skew (Greed)'; cls = 'green'; }
@@ -17706,6 +17925,9 @@ function finishBacktest() {
       $('#refreshSkewBtn')?.addEventListener('click', () => {
         const data = buildSkewData();
         if (data) renderSkewChart(data); else toast('Load option chain first.');
+      });
+      $('#section-skew')?.addEventListener('toggle', (e) => {
+        if (e.target.open) { const data = buildSkewData(); if (data) renderSkewChart(data); }
       });
 
       // ── Live volatility term structure ──
@@ -18011,12 +18233,16 @@ function finishBacktest() {
         if (!dateEl || !expiryEl || !runBtn) return;
         const stratEl = $('#bdStrategy');
         const targetEl = $('#bdProfitTarget');
+        const stopEl = $('#bdStopLoss');
         const strategyList = templates.concat(
           typeof templates45 !== 'undefined' ? templates45 : [],
           typeof templates75 !== 'undefined' ? templates75 : [],
           typeof templatesPB !== 'undefined' ? templatesPB : [],
           typeof templatesPR !== 'undefined' ? templatesPR : [],
-          typeof templatesSM !== 'undefined' ? templatesSM : []
+          typeof templatesSM !== 'undefined' ? templatesSM : [],
+          typeof templatesMG !== 'undefined' ? templatesMG : [],
+          typeof templatesCV !== 'undefined' ? templatesCV : [],
+          typeof templatesADJ !== 'undefined' ? templatesADJ : []
         );
         const seenStrategies = new Set();
         const simulatorTemplates = strategyList.filter((template) => {
@@ -18033,6 +18259,7 @@ function finishBacktest() {
           if (!stratEl) return;
           const template = simulatorTemplates.find((item) => item.name === stratEl.value);
           if (targetEl) targetEl.value = template && template.pt != null ? String(template.pt) : '0';
+          if (stopEl) stopEl.value = template && template.stopLossPct != null ? String(template.stopLossPct) : '0';
         }
         if (stratEl) stratEl.addEventListener('change', applyStrategyTarget);
 
@@ -18202,6 +18429,7 @@ function finishBacktest() {
             const days = rows.map((row) => row.day);
             const pnl = rows.map((row) => row.cumNetPnl);
             drawSeries($('#bdEquityChart'), days, [{ color: '#7c3aed', data: pnl, width: 2 }], { zero: true });
+            ['bdPayoffPlaceholder', 'bdEquityPlaceholder'].forEach((id) => { const ph = $('#' + id); if (ph) ph.style.display = 'none'; });
 
             const netPremium = legs.reduce((sum, leg) => sum + (leg.action === 'SELL' ? 1 : -1) * leg.entryPrice * leg.qty * lot, 0);
             const finalPnl = pnl[pnl.length - 1];
@@ -18235,6 +18463,7 @@ function finishBacktest() {
               const canvas = $('#' + id);
               if (canvas) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
             });
+            ['bdPayoffPlaceholder', 'bdEquityPlaceholder'].forEach((id) => { const ph = $('#' + id); if (ph) ph.style.display = ''; });
             setStatus(error.message);
           } finally {
             runBtn.disabled = false;
@@ -18471,18 +18700,25 @@ window.runAIRecommendations = function() {
 };
 
 window.setUserMode = function(mode) {
-  try { localStorage.setItem('niftyUserMode', mode); } catch(_) {}
-  document.body.setAttribute('data-mode', mode);
-  ['beginner','intermediate','advanced'].forEach(m => {
-    const b = document.getElementById('mode' + m.charAt(0).toUpperCase() + m.slice(1));
-    if (b) b.style.fontWeight = (m === mode) ? '800' : '400';
+  const m = ['beginner', 'intermediate', 'advanced'].includes(mode) ? mode : 'beginner';
+  try { localStorage.setItem('niftyUserMode', m); } catch(_) {}
+  document.body.setAttribute('data-mode', m);
+  ['beginner','intermediate','advanced'].forEach(x => {
+    const b = document.getElementById('mode' + x.charAt(0).toUpperCase() + x.slice(1));
+    if (b) { b.style.fontWeight = (x === m) ? '800' : '400'; b.setAttribute('aria-pressed', x === m ? 'true' : 'false'); }
   });
-  // Keep the basic simulator available in every mode; hide optional analysis in beginner mode.
-  const advSections = ['section-algo','section-skew'];
-  advSections.forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.style.display = (mode === 'beginner') ? 'none' : '';
-  });
+  // Section visibility is CSS-driven off body[data-mode] + data-tier tags
+  // (Beginner: strategies/positions/payoff; Intermediate: + simulator,
+  // replay, backtest, paper deck; Advanced: everything). If the active
+  // payoff-board tab is hidden by the new mode, fall back to Payoff so
+  // the board never shows a blank pane.
+  const hiddenTabs = m === 'beginner' ? ['futures', 'greeks', 'pnl', 'chain', 'table', 'backtest']
+    : m === 'intermediate' ? ['futures', 'greeks', 'pnl', 'chain'] : [];
+  const activeTab = document.querySelector('.tab[aria-selected="true"]');
+  if (activeTab && hiddenTabs.includes(activeTab.dataset.tab)) {
+    document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', t.dataset.tab === 'payoff' ? 'true' : 'false'));
+    document.querySelectorAll('.tab-pane').forEach((pane) => { pane.hidden = pane.id !== 'viewPayoff'; });
+  }
 };
 (function initUserMode() {
   let m = 'beginner';
@@ -18587,12 +18823,15 @@ window.runRiskAnalytics = function() {
   const rr = avgLoss > 0 ? (avgWin / avgLoss).toFixed(2) : '∞';
   const ev = (winRate * avgWin - (1-winRate) * avgLoss).toFixed(0);
   const kelly = avgLoss > 0 ? ((winRate * avgWin - (1-winRate) * avgLoss) / avgWin * 100).toFixed(1) : '0';
-  const capital = Math.abs(Math.min(0, ...trades.map(t => t.pnl))) || 1;
-  const capEff = (totalPnl / capital * 100).toFixed(1);
+  const worstTrade = Math.min(0, ...trades.map(t => t.pnl));
+  // Denominator is the worst single trade, NOT capital employed — label
+  // it as such and refuse the ratio when there is no losing trade (the
+  // old code divided by 1 and printed e.g. -7449.2% as "efficiency").
+  const capEff = worstTrade < 0 ? (totalPnl / Math.abs(worstTrade) * 100).toFixed(1) : null;
   const riskScore = Math.min(100, Math.max(0, 50 + (winRate - 0.5)*100 - (avgLoss/avgWin)*20)).toFixed(0);
   const cards = [
     { label: 'Risk/Reward', val: rr },
-    { label: 'Capital Efficiency', val: capEff + '%' },
+    { label: 'P&L / Worst Trade', val: capEff === null ? 'n/a (no losing trade)' : capEff + '%' },
     { label: 'Expected Value (EV)', val: '₹' + Number(ev).toLocaleString() },
     { label: 'Kelly Fraction', val: kelly + '%' },
     { label: 'Overall Risk Score', val: riskScore + '/100' },
@@ -18717,13 +18956,15 @@ window.runMarginEngine = function() {
     return { strategy: t.strategy, span: Math.round(span), exposure: Math.round(exposure), total: Math.round(span+exposure) };
   });
   const totalMargin = totalSpan + totalExposure;
-  const capEff = totalMargin > 0 ? (trades.reduce((s,t)=>s+t.pnl,0) / totalMargin * 100).toFixed(2) : '0';
+  const capEffRaw = totalMargin > 0 ? trades.reduce((s,t)=>s+t.pnl,0) / totalMargin * 100 : null;
+  const capEff = (capEffRaw === null || !Number.isFinite(capEffRaw) || Math.abs(capEffRaw) > 1000)
+    ? 'n/a' : capEffRaw.toFixed(2) + '%';
   const el = document.getElementById('marginResult');
   if (el) el.innerHTML = '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; margin-bottom:8px;">' +
     '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">SPAN Margin</div><div style="font-size:13px; font-weight:800;">₹' + Math.round(totalSpan).toLocaleString() + '</div></div>' +
     '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">Exposure Margin</div><div style="font-size:13px; font-weight:800;">₹' + Math.round(totalExposure).toLocaleString() + '</div></div>' +
     '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">Peak Margin</div><div style="font-size:13px; font-weight:800;">₹' + Math.round(peakMargin).toLocaleString() + '</div></div>' +
-    '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">Capital Efficiency</div><div style="font-size:13px; font-weight:800;">' + capEff + '%</div></div>' +
+    '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">P&L / Est. Margin (all trades summed)</div><div style="font-size:13px; font-weight:800;">' + capEff + '</div></div>' +
     '</div>' +
     '<div style="font-size:10px; color:var(--muted);">Margin estimates are indicative (SPAN approximated). Actual NSE margin may differ.</div>';
 };

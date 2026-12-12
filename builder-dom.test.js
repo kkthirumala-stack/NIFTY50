@@ -73,7 +73,7 @@ function makeElement(tag, cache) {
     replaceChild(n) { return n; },
     click() { (listeners.click || []).forEach((f) => f.call(this, { target: this, preventDefault() {} })); },
     focus() {}, blur() {}, scrollIntoView() {},
-    setAttribute() {}, getAttribute() { return null; }, removeAttribute() {}, hasAttribute() { return false; },
+    _attrs: {}, setAttribute(k, v) { this._attrs[k] = String(v); }, getAttribute(k) { return k in this._attrs ? this._attrs[k] : null; }, removeAttribute(k) { delete this._attrs[k]; }, hasAttribute(k) { return k in this._attrs; },
     querySelector(sel) { return cache(sel); },
     querySelectorAll() { return []; },
     getElementsByClassName() { return []; },
@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -886,7 +886,8 @@ test('POP & Win Rate list: POP and win-rate bars in the row template', () => {
   assert.ok(fn.includes('mini-bar'), 'mini-bar markup in the POP list rows');
   assert.ok(fn.includes('Math.min(100, Math.max(0, popNum))'), 'POP bar width clamped 0-100');
   assert.ok(fn.includes('Math.min(100, Math.max(0, wrNum))'), 'win-rate bar width clamped 0-100');
-  assert.ok(fn.includes('${popNum}%') && fn.includes('${wrNum}%'), 'numbers still printed above the bars');
+  assert.ok(fn.includes("popNum + '%") && fn.includes('${wrNum}%'), 'numbers still printed above the bars');
+  assert.ok(fn.includes('No stored POP'), 'missing POP is labelled, never copied from win rate');
 });
 
 test('Research Consensus table: win-rate bars on the 8 valued rows, none on N/A', () => {
@@ -2540,4 +2541,130 @@ test('enhance: V2 terminal honesty (defaults labelled, model ~, r=6.5%, no risk 
   assert.ok(!v2.includes('08 Dec 2026 (Weekly)'), 'stale ranked-combinations date gone');
   assert.ok(!v2.includes('NIFTY_HISTORY'), 'dead hardcoded history removed');
   assert.ok(v2.includes('SPOT + spotShift'), 'what-if slider is points, not percent');
+});
+
+// ── Fix round 12 Dec: live-verified defects ──
+
+test('fix1 defect 1: D1 load sets stop in BOTH simulator panels; plain row resets', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const doc = page.ctx.document;
+  T.loadTemplate('Managed 1:4 Call Ratio Spread (3× Stop)');
+  await flush();
+  assert.equal(Number(doc.getElementById('scenarioStopLossPct').value), 300, 'Day-by-Day stop 300');
+  assert.equal(Number(doc.getElementById('bdStopLoss').value), 300, 'Historical replay stop 300');
+  assert.equal(Number(doc.getElementById('bdProfitTarget').value), 0, 'Historical replay PT 0 for D1');
+  T.loadTemplate('Smooth Profile 1:4 Call Ratio Spread (PT 50%)');
+  await flush();
+  assert.equal(Number(doc.getElementById('bdProfitTarget').value), 50, 'S5 PT 50 in Historical panel');
+  assert.equal(Number(doc.getElementById('bdStopLoss').value), 0, 'S5 stop reset in Historical panel');
+  T.loadTemplate('Long Range 1:4 Call Ratio Spread');
+  await flush();
+  assert.equal(Number(doc.getElementById('scenarioStopLossPct').value), 0, 'plain row resets Day-by-Day stop');
+  assert.equal(Number(doc.getElementById('bdStopLoss').value), 0, 'plain row resets Historical stop');
+  assert.equal(Number(doc.getElementById('bdProfitTarget').value), 0, 'plain row resets Historical PT');
+});
+
+test('fix1 defect 2: modes persist, validate, and tier sections in markup/CSS', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  assert.equal(page.ctx.document.body.getAttribute('data-mode'), 'beginner', 'default Beginner');
+  page.ctx.setUserMode('advanced');
+  assert.equal(page.ctx.document.body.getAttribute('data-mode'), 'advanced');
+  assert.equal(storage.get('niftyUserMode'), 'advanced', 'mode persisted');
+  page.ctx.setUserMode('bogus');
+  assert.equal(page.ctx.document.body.getAttribute('data-mode'), 'beginner', 'invalid mode falls back');
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(src.includes('body[data-mode="beginner"] #advancedTools'), 'beginner hides advanced tools');
+  assert.ok(src.includes('body[data-mode="intermediate"] [data-tier="advanced"]'), 'intermediate hides advanced tier');
+  for (const id of ['section-backtest', 'section-simulator', 'paperTradeDeck']) {
+    const m = src.match(new RegExp('id="' + id + '"[^>]*data-tier="(\\w+)"'));
+    assert.ok(m && m[1] === 'intermediate', id + ' is intermediate tier');
+  }
+  for (const id of ['section-skew', 'section-risk']) {
+    const m = src.match(new RegExp('id="' + id + '"[^>]*data-tier="(\\w+)"'));
+    assert.ok(m && m[1] === 'advanced', id + ' is advanced tier');
+  }
+  // No section unreachable in Advanced: every tiered section is
+  // intermediate or advanced, and Advanced hides neither.
+  const tiers = [...src.matchAll(/data-tier="(\w+)"/g)].map((m) => m[1]);
+  assert.ok(tiers.length >= 27 && tiers.every((t) => t === 'intermediate' || t === 'advanced'), 'all sections tiered');
+  assert.ok(!src.includes('body[data-mode="advanced"] [data-tier'), 'advanced hides no tier');
+});
+
+test('fix1 defects 4+5: direction counts sum to the universe; aliases find coded rows', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const html = () => el(page, '#strategyListItems').innerHTML;
+  const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
+  const counts = T.computeDirectionCounts();
+  assert.equal(counts.All, 40, 'All counts all 40 setups');
+  assert.equal(counts.Bullish + counts.Bearish + counts['Non-Directional'], 40, 'direction counts sum to All');
+  assert.ok(counts.Bullish > 0 && counts.Bearish >= 1, 'both directions populated');
+  // Bullish view: rows show, no stray empty message.
+  T.state.activeFilter = 'Bullish';
+  T.renderStrategies();
+  assert.equal(rowNames().length, counts.Bullish, 'bullish rows match the count');
+  assert.ok(!html().includes('No strategies match.'), 'no stray empty message under Bullish');
+  T.state.activeFilter = 'All';
+  // Group pill + Deployable toggle compose (neither clears the other).
+  T.setStratPill('managed');
+  T.setStratPill('deployable');
+  assert.equal(T.state.stratPillFilter, 'managed', 'deployable toggle keeps group pill');
+  assert.equal(T.state.stratDeployableOnly, true);
+  assert.equal(rowNames().length, 2, 'managed + deployable shows both D1/D4');
+  T.setStratPill('longrange');
+  assert.equal(T.state.stratDeployableOnly, true, 'group pill keeps deployable toggle');
+  T.setStratPill('deployable');
+  T.setStratPill('all');
+  assert.equal(rowNames().length, 40, 'reset restores 40');
+  // Aliases.
+  for (const [q, name] of [['d1', 'Managed 1:4 Call Ratio Spread (3× Stop)'],
+    ['d4', 'Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)'],
+    ['s4', 'Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)'],
+    ['s5', 'Smooth Profile 1:4 Call Ratio Spread (PT 50%)'],
+    ['a1', 'Canvas A1: Regime-Gated EM 1:4 Ratio']]) {
+    T.state.stratNameFilter = q;
+    T.renderStrategies();
+    assert.deepEqual(rowNames(), [name], `name filter "${q}" finds exactly its row`);
+  }
+  T.state.stratNameFilter = '';
+  T.renderStrategies();
+});
+
+test('fix1 defects 3/6/7/8/9/10: source guards for sticky, themes, focus, POP, skew, -0.00', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  // Sticky pill: opaque + offset clears wrapped header at 1024.
+  assert.ok(src.includes('@media (max-width: 1024px)') && src.includes('.strat-pill-row { top: 168px; }'), 'pill offset at 1024');
+  assert.ok(src.includes('z-index: 30'), 'pill above cards, below topnav');
+  // Focus shows payoff (street), hides positions.
+  assert.ok(src.includes('body[data-layout="focus"] .street { display: grid;'), 'focus shows payoff street');
+  assert.ok(!src.includes('body[data-layout="focus"] .rail, body[data-layout="focus"] .street { display: none; }'), 'old focus rule gone');
+  // Theme pairs.
+  assert.ok(src.includes('th { background: var(--panel-alt); color: var(--muted); }'), 'th follows theme');
+  assert.ok(src.includes('.live-paper-banner { background: var(--green-soft);'), 'banner follows theme');
+  assert.ok(src.includes('body.light .brand-sub { color: var(--muted); }'), 'light brand subtitle readable');
+  assert.ok(src.includes('#paperTradesListWrap .legs { min-width: 880px; }'), 'paper actions cannot clip');
+  // Backtester honesty.
+  assert.ok(src.includes('Management is not applied in this engine'), 'management disclosure on panel');
+  assert.ok(!src.includes('pop: strat.pop || ((wins'), 'POP never falls back to win rate (run)');
+  assert.ok(!src.includes('pop: ((wins / st.length) * 100).toFixed(1)'), 'POP never falls back to win rate (aggregate)');
+  assert.ok(src.includes("set('simSpot', spot ? format(spot) : '--')"), 'sim spot from chain spot');
+  assert.ok(!src.includes('futVal / 1.002'), 'spot not back-derived from futures');
+  // Skew guards + placeholders.
+  assert.ok(src.includes('Insufficient quoted IVs on both wings'), 'skew insufficient-data message');
+  assert.ok(src.includes('id="skewPlaceholder"') && src.includes('id="bdPayoffPlaceholder"'), 'chart placeholders present');
+  assert.ok(src.includes("label: 'P&L / Worst Trade'"), 'capital efficiency relabelled honestly');
+  // -0.00 formatting through the real formatter.
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  assert.equal(page.ctx.__TEST__.format(-0.0001), '0.00', 'far-OTM -0.00 renders 0.00');
+  assert.equal(page.ctx.__TEST__.format(-1.5), '-1.50', 'real negatives keep sign');
 });
