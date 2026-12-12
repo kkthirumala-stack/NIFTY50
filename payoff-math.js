@@ -27,10 +27,12 @@
   // Indian F&O options charges. Verify against the current NSE / SEBI / Finance Act schedule.
   const FEES = {
     brokeragePerOrder: 20,   // INR per executed order (broker specific)
-    stt: 0.0015,             // on premium, SELL side only (rate effective Apr-2026 per Budget 2026; verify)
-    exchange: 0.0003503,     // NSE transaction charge on premium turnover
+    stt: 0.0015,             // options SELL side, current era from Apr-2026 (see sttRatesForDate for history)
+    exchange: 0.0003553,     // NSE transaction charge + IPFT on premium turnover (0.03553% total in both charge eras)
+    exchangeFutures: 0.0000183, // NSE futures transaction charge + IPFT (0.00183% of traded value)
     sebiPerCrore: 10,        // INR per crore of premium turnover
-    stampDuty: 0.00003,      // on premium, BUY side only
+    stampDuty: 0.00003,      // options on premium, BUY side only
+    stampFutures: 0.00002,   // futures on traded value, BUY side only
     gst: 0.18                // on brokerage + exchange + SEBI
   };
   // Lot size from the UI input when running in a browser, else CONFIG.
@@ -45,6 +47,46 @@
     return CONFIG.LOT_SIZE;
   }
 
+  // Parse a Date / ISO date / 'DD-Mon-YYYY' into 'YYYY-MM-DD' ('' when unparseable).
+  function parseDateToIso(value) {
+    if (value instanceof Date) {
+      if (!Number.isFinite(value.getTime())) return '';
+      const y = value.getFullYear(), m = String(value.getMonth() + 1).padStart(2, '0'), d = String(value.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    const text = String(value ?? '').trim();
+    const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
+    if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+    const local = /^(\d{1,2})[-/]([A-Za-z]{3})[-/](\d{4})$/.exec(text);
+    if (local) {
+      const months = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
+      const mm = months[local[2].toLowerCase()];
+      if (mm) return `${local[3]}-${mm}-${local[1].padStart(2, '0')}`;
+    }
+    return '';
+  }
+
+  // STT rates by trade-date era (fractions). Sources: NSE/FATAX/63809 (Oct-2024),
+  // NSE/FATAX/73524 Finance Act 2026 (Apr-2026). Unparseable/missing date -> current era.
+  function sttRatesForDate(asOf) {
+    const iso = parseDateToIso(asOf);
+    if (iso && iso < '2024-10-01') return { optionsSell: 0.000625, futuresSell: 0.000125, optionsExercise: 0.00125 };
+    if (iso && iso < '2026-04-01') return { optionsSell: 0.0010, futuresSell: 0.0002, optionsExercise: 0.00125 };
+    return { optionsSell: 0.0015, futuresSell: 0.0005, optionsExercise: 0.0015 };
+  }
+
+  // NIFTY market lot by contract expiry (NSE/FAOP/70616, Oct-2025): contracts expiring
+  // up to 30-Dec-2025 kept the old lot of 75; expiries from 06-Jan-2026 use 65.
+  // Only the current default (65) is adjusted; any custom lot (e.g. BANKNIFTY 30) is respected.
+  function lotSizeForExpiryDate(expiry, currentLotSize = CONFIG.LOT_SIZE) {
+    const current = Number(currentLotSize);
+    if (!Number.isFinite(current) || current <= 0) return CONFIG.LOT_SIZE;
+    if (current !== 65) return current;
+    const iso = parseDateToIso(expiry);
+    if (!iso) return current;
+    return iso <= '2025-12-30' ? 75 : 65;
+  }
+
   // Abramowitz & Stegun 7.1.26 rational approximation of erf.
   function normalCdf(val) {
     const sign = val < 0 ? -1 : 1;
@@ -55,8 +97,7 @@
   }
 
   // Inverse standard normal CDF (probit) via Acklam's rational approximation.
-  // Accurate to ~1e-9 relative error. Exported for probit callers; the
-  // builder's Monte Carlo path uses its own copy.
+  // Accurate to ~1e-9 relative error; used by the IV solver and POP tails.
   function normalInv(p) {
     if (!Number.isFinite(p) || p <= 0 || p >= 1) return NaN;
     const a = [
@@ -101,7 +142,8 @@
     // A future's delta is 1 by construction (gains ₹1 per ₹1 rise in the
     // underlying) and it has no gamma/theta/vega — time and vol do not apply.
     if (type === 'FUT') { g.delta = 1; return g; }
-    if (years <= 0 || !Number.isFinite(spot) || !Number.isFinite(strike)
+    if (years <= 0 || !Number.isFinite(years) || !Number.isFinite(rate) || rate < -1 || rate > 1
+      || !Number.isFinite(spot) || !Number.isFinite(strike)
       || spot <= 0 || strike <= 0 || !Number.isFinite(vol) || vol <= 0) return g;
     const sigmaTime = vol * Math.sqrt(years);
     const d1 = (Math.log(spot / strike) + (rate + vol * vol / 2) * years) / sigmaTime;
@@ -130,6 +172,7 @@
     const agg = { delta: 0, gamma: 0, theta: 0, vega: 0, rho: 0 };
     if (!Array.isArray(legs) || !legs.length) return agg;
     legs.forEach((leg) => {
+      if (!leg || typeof leg !== 'object') return;
       const qty = Number(leg.qty) * Number(lotSize || 1);
       if (!Number.isFinite(qty) || qty === 0) return;
       const g = optionGreeks(leg.type, spot, Number(leg.strike), years, vol, rate);
@@ -202,8 +245,9 @@
   // Expiry P/L of a leg list at a given spot. Legs with no usable entry
   // price contribute nothing, matching the UI behaviour.
   function payoffAt(legs, spot, lotSize) {
-    if (!Number.isFinite(spot) || !Number.isFinite(lotSize)) return 0;
+    if (!Array.isArray(legs) || !Number.isFinite(spot) || !Number.isFinite(lotSize)) return 0;
     return legs.reduce((sum, leg) => {
+      if (!leg || typeof leg !== 'object') return sum;
       const entry = Number(leg.entryPrice);
       if (leg.entryPrice === null || leg.entryPrice === undefined
         || !Number.isFinite(entry)) return sum;
@@ -229,11 +273,14 @@
   // Unpriced legs are excluded, matching payoffAt's treatment of those legs.
   function rightSlopeOf(legs, lotSize) {
     return legs.reduce((slope, leg) => {
+      if (!leg || typeof leg !== 'object') return slope;
       const entry = Number(leg.entryPrice);
       if (leg.entryPrice === null || leg.entryPrice === undefined
         || !Number.isFinite(entry) || entry < 0) return slope;
       if (leg.type !== 'CE' && leg.type !== 'FUT') return slope;
-      return slope + (leg.action === 'BUY' ? 1 : -1) * Number(leg.qty) * lotSize;
+      const qty = Number(leg.qty);
+      if (!Number.isFinite(qty)) return slope;
+      return slope + (leg.action === 'BUY' ? 1 : -1) * qty * lotSize;
     }, 0);
   }
 
@@ -291,18 +338,19 @@
   // leg has an entry price; otherwise samples the payoff at every strike,
   // interpolates breakevens, handles the infinite right tail, and estimates
   // POP from a normal (zero-drift) distribution around the spot.
-  function computePayoffStats({ legs, lotSize, spot, years, vol = CONFIG.DEFAULT_IV, rate = CONFIG.RISK_FREE_RATE, payoffFn }) {
-    const payoff = payoffFn || ((s) => payoffAt(legs, s, lotSize));
-    const hasPrice = legs.some((leg) => {
+  function computePayoffStats({ legs, lotSize = CONFIG.LOT_SIZE, spot, years, vol = CONFIG.DEFAULT_IV, rate = CONFIG.RISK_FREE_RATE, payoffFn }) {
+    const safeLegs = Array.isArray(legs) ? legs.filter((leg) => leg && typeof leg === 'object') : [];
+    const payoff = payoffFn || ((s) => payoffAt(safeLegs, s, lotSize));
+    const hasPrice = safeLegs.some((leg) => {
       const entry = Number(leg.entryPrice);
       return leg.entryPrice !== null && leg.entryPrice !== undefined
         && Number.isFinite(entry) && entry >= 0;
     });
-    if (!legs.length || !hasPrice) {
-      return { maxProfit: null, maxLoss: null, breakevens: [], pop: null };
+    if (!safeLegs.length || !hasPrice) {
+      return { maxProfit: null, maxLoss: null, breakevens: [], pop: null, slope: null };
     }
 
-    const pricedLegs = legs.filter((leg) => {
+    const pricedLegs = safeLegs.filter((leg) => {
       const entry = Number(leg.entryPrice);
       return leg.entryPrice !== null && leg.entryPrice !== undefined
         && Number.isFinite(entry) && entry >= 0;
@@ -338,23 +386,51 @@
       maxLoss,
       breakevens: Array.from(new Set(breakevens)).sort((a, b) => a - b),
       pop,
-      slope
+      slope: Number.isFinite(slope) ? slope : null
     };
   }
 
   // Expected move (1 SD) for NIFTY: spot * vol * sqrt(T), in points.
   // Also returns the upper/lower strike levels for the expected move range.
+  // Robust: strips commas from spot string, accepts vol as % or decimal, returns null on invalid input.
   function expectedMove(spot, vol, years) {
+    // Coerce spot from string with commas (e.g., "24,000" -> 24000)
+    if (typeof spot === 'string') {
+      const cleaned = Number(spot.replace(/,/g, ''));
+      if (!Number.isFinite(cleaned)) return null;
+      spot = cleaned;
+    }
+    vol = Number(vol);
+    years = Number(years);
+    // Accept vol as percentage (e.g., 15) or decimal (e.g., 0.15)
+    if (vol > 1) vol = vol / 100;
     if (!Number.isFinite(spot) || !Number.isFinite(vol) || !Number.isFinite(years) || spot <= 0 || vol <= 0 || years <= 0) {
-      return { move: 0, upper: spot, lower: spot };
+      return null;
     }
     const move = spot * vol * Math.sqrt(Math.max(0.001, years));
+    if (!Number.isFinite(move)) return null;
     return {
       move,
       upper: spot + move,
       lower: spot - move,
       pct: (move / spot) * 100
     };
+  }
+
+  // Robust one-sigma expected move range: spot * IV * sqrt(DTE/365), in points.
+  // Accepts IV as a percentage (e.g. 15.1) or a decimal (e.g. 0.151), and spot as
+  // a raw number or a comma-formatted string (e.g. "24,850.40"). Returns null when
+  // any input is missing or non-finite, so callers never render "NaN – NaN".
+  function getOneSigmaRange(spot, iv, dte) {
+    const S = Number(String(spot).replace(/,/g, ''));
+    const IV = Number(iv);
+    const DTE = Number(dte);
+    if (![S, IV, DTE].every(Number.isFinite) || S <= 0 || IV <= 0 || DTE <= 0) {
+      return null;
+    }
+    const vol = IV > 1 ? IV / 100 : IV;
+    const sigma = S * vol * Math.sqrt(DTE / 365);
+    return { lower: S - sigma, upper: S + sigma, sigma };
   }
 
   // Probability of touch (not just profit): chance spot breaches a strike before expiry.
@@ -370,12 +446,14 @@
     return Math.min(99.9, Math.max(0.1, touchProb));
   }
 
-  // Indian options cost model (2026): brokerage ₹20/order, STT 0.15% (sell side premium),
-  // exchange 0.03503%, SEBI ₹10/cr, stamp 0.003% (buy side premium), GST 18% on brokerage+exchange+SEBI.
+  // Indian options cost model: brokerage ₹20/order, STT sell-side by trade-date era
+  // (options 0.0625% pre-Oct-2024, 0.10% to Mar-2026, 0.15% from Apr-2026; futures lower — see sttRatesForDate),
+  // exchange 0.03553% incl. IPFT, SEBI ₹10/cr, stamp 0.003% (buy side premium), GST 18% on brokerage+exchange+SEBI.
+  // Pass options.asOf (trade date) for historical backtests; omit for current rates.
   // Returns per-leg and total costs for both entry and exit.
   function computeStrategyCosts(legs, lotSize = CONFIG.LOT_SIZE, premiums = null, options = {}) {
     const BROKERAGE_PER_ORDER = Number.isFinite(options.brokerage) ? options.brokerage : FEES.brokeragePerOrder;
-    const STT_RATE = FEES.stt;
+    const STT_RATES = sttRatesForDate(options.asOf);
     const EXCHANGE_RATE = FEES.exchange;
     const SEBI_PER_CR = FEES.sebiPerCrore;
     const STAMP_RATE = FEES.stampDuty;
@@ -391,17 +469,19 @@
       // Brokerage: ₹20 per order (per leg per side)
       const brokerage = BROKERAGE_PER_ORDER;
 
-      // STT: 0.15% of premium, sell side only
-      const stt = isBuy ? 0 : contractValue * STT_RATE;
+      // STT: sell side only; options on premium, futures on traded value (leg.entryPrice)
+      const sttRate = leg.type === 'FUT' ? STT_RATES.futuresSell : STT_RATES.optionsSell;
+      const stt = isBuy ? 0 : contractValue * sttRate;
 
-      // Exchange: 0.03503% of contract value
-      const exchange = contractValue * EXCHANGE_RATE;
+      // Exchange: options 0.03553% of premium turnover incl. IPFT; futures
+      // 0.00183% of traded value (same contractValue base, much lower rate).
+      const exchange = contractValue * (leg.type === 'FUT' ? FEES.exchangeFutures : EXCHANGE_RATE);
 
       // SEBI: ₹10 per crore
       const sebi = (contractValue / 10000000) * SEBI_PER_CR;
 
-      // Stamp duty: 0.003% of premium, buy side only
-      const stamp = isBuy ? contractValue * STAMP_RATE : 0;
+      // Stamp duty: buy side only — options 0.003% of premium, futures 0.002% of value
+      const stamp = isBuy ? contractValue * (leg.type === 'FUT' ? FEES.stampFutures : STAMP_RATE) : 0;
 
       // GST: 18% on (brokerage + exchange + SEBI)
       const gst = (brokerage + exchange + sebi) * GST_RATE;
@@ -466,12 +546,15 @@
     // For naked short straddle/strangle: SPAN ≈ (spot × lotSize × 15%) − credit
     // For spreads: margin ≈ max loss per leg set × lots
     let margin = 0;
+    const sellQty = sells.reduce((n, l) => n + Math.abs(Number(l.qty || 1)), 0);
+    const netShortQty = (type) => optLegs.filter(l => l.type === type)
+      .reduce((n, l) => n + (l.action === 'SELL' ? 1 : -1) * Math.abs(Number(l.qty || 1)), 0);
 
     if (sells.length > 0 && buys.length === 0) {
       // Naked selling: worst case = (strike − 0) × lots for puts, or unlimited for calls
       // Use conservative: ATM strike × lotSize × 12% (typical SPAN for NIFTY naked)
       const atm = Math.round(s / CONFIG.STRIKE_STEP) * CONFIG.STRIKE_STEP;
-      const nakedMargin = atm * lots * 0.12; // 12% of notional
+      const nakedMargin = atm * lots * Math.max(1, sellQty) * 0.12; // 12% of notional per net short lot
       margin = Math.max(0, nakedMargin - netCreditPerLot * lots);
     } else if (sells.length > 0 && buys.length > 0) {
       // Defined risk: compute max loss from payoff
@@ -480,9 +563,10 @@
       if (st && Number.isFinite(st.maxLoss)) {
         margin = Math.max(0, -st.maxLoss);            // already in INR incl. qty and lot size
       } else {
-        // Loss is unbounded (e.g. unhedged short call leg): fall back to the naked-sell heuristic
+        // Loss is unbounded (e.g. unhedged short call leg): scale the naked heuristic by net short tail qty
         const atm = Math.round(s / CONFIG.STRIKE_STEP) * CONFIG.STRIKE_STEP;
-        margin = Math.max(0, atm * lots * 0.12 - netCreditPerLot * lots);
+        const tailQty = Math.max(0, netShortQty('CE')) + Math.max(0, netShortQty('PE'));
+        margin = Math.max(0, atm * lots * Math.max(1, tailQty) * 0.12 - netCreditPerLot * lots);
       }
     } else {
       // Long-only: premium paid is the max loss
@@ -497,8 +581,12 @@
       margin += futNotional * 0.12;
     }
 
-    // Add exposure margin (typically 3-5% for index options)
-    const exposureMargin = s * lots * 0.03;
+    // Exposure margin (typically 3-5% for index options): only on short/futures
+    // exposure, scaled by lots at risk; long-only books need none beyond premium.
+    const futQty = futLegs.reduce((n, l) => n + Math.abs(Number(l.qty || 1)), 0);
+    const netShortTotal = Math.max(0, netShortQty('CE')) + Math.max(0, netShortQty('PE'));
+    const exposureUnits = Math.max(netShortTotal, futQty);
+    const exposureMargin = exposureUnits > 0 ? s * lots * 0.03 * exposureUnits : 0;
     return {
       spnMargin: Math.round(margin),
       exposureMargin: Math.round(exposureMargin),
@@ -624,8 +712,11 @@
     estimatePop,
     computePayoffStats,
     expectedMove,
+    getOneSigmaRange,
     probabilityOfTouch,
     computeStrategyCosts,
+    sttRatesForDate,
+    lotSizeForExpiryDate,
     estimateMargin,
     validateStrategy
   };
