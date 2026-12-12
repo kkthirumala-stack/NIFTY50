@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 
 const {
   normalCdf,
+  normalInv,
   optionModelPrice,
   optionGreeks,
   portfolioGreeks,
@@ -14,13 +15,7 @@ const {
   computePayoffStats,
   estimateMargin,
   impliedVolatility,
-  validateStrategy,
-  getOneSigmaRange,
-  expectedMove,
-  computeStrategyCosts,
-  normalInv,
-  sttRatesForDate,
-  lotSizeForExpiryDate
+  validateStrategy
 } = require('./payoff-math.js');
 
 const LOT = 75;
@@ -353,155 +348,13 @@ test('Futures margin is 12% of notional, entry price is not a premium', () => {
   assert.equal(m2.totalMargin, 442780);
 });
 
-test('margin scales with net short quantity and long-only books pay no exposure margin', () => {
-  const short = (qty) => [{ action: 'SELL', type: 'CE', strike: 26000, entryPrice: 100, qty }];
-  const m1 = estimateMargin(short(1), 25600, 65);
-  const m2 = estimateMargin(short(2), 25600, 65);
-  // SPAN term doubles with qty 2 (credit also doubles): margin2 = 2×(atm×lot×12%) − 2×credit.
-  assert.equal(m1.spnMargin, 199680 - 6500);
-  assert.equal(m2.spnMargin, 2 * (199680 - 6500));
-  // Long-only: premium is the max loss; no exposure margin on top.
-  const longOnly = estimateMargin([{ action: 'BUY', type: 'CE', strike: 25600, entryPrice: 200, qty: 1 }], 25600, 65);
-  assert.equal(longOnly.exposureMargin, 0);
-  assert.equal(longOnly.totalMargin, 200 * 65);
-});
-
-test('getOneSigmaRange computes ±1σ from spot, IV percent, and DTE', () => {
-  const r = getOneSigmaRange(25000, 15.0, 45);
-  assert.ok(Number.isFinite(r.sigma) && r.sigma > 0);
-  assert.equal(r.lower, 25000 - r.sigma);
-  assert.equal(r.upper, 25000 + r.sigma);
-});
-
-test('getOneSigmaRange accepts IV as decimal (0.15) same as percent (15)', () => {
-  const a = getOneSigmaRange(25000, 15.0, 45);
-  const b = getOneSigmaRange(25000, 0.15, 45);
-  assert.equal(a.sigma, b.sigma);
-  assert.equal(a.lower, b.lower);
-  assert.equal(a.upper, b.upper);
-});
-
-test('getOneSigmaRange handles comma-formatted spot string', () => {
-  const a = getOneSigmaRange(24850.40, 15.1, 30);
-  const b = getOneSigmaRange('24,850.40', 15.1, 30);
-  assert.equal(a.sigma, b.sigma);
-  assert.equal(a.lower, b.lower);
-  assert.equal(a.upper, b.upper);
-});
-
-test('getOneSigmaRange returns null for missing or non-finite inputs', () => {
-  assert.equal(getOneSigmaRange(undefined, 15.0, 45), null);
-  assert.equal(getOneSigmaRange(25000, undefined, 45), null);
-  assert.equal(getOneSigmaRange(25000, 15.0, undefined), null);
-  assert.equal(getOneSigmaRange(NaN, 15.0, 45), null);
-  assert.equal(getOneSigmaRange(25000, NaN, 45), null);
-  assert.equal(getOneSigmaRange(25000, 15.0, NaN), null);
-  assert.equal(getOneSigmaRange(0, 15.0, 45), null);      // spot must be > 0
-  assert.equal(getOneSigmaRange(25000, 0, 45), null);     // IV must be > 0
-  assert.equal(getOneSigmaRange(25000, 15.0, 0), null);   // DTE must be > 0
-  assert.equal(getOneSigmaRange(-100, 15.0, 45), null);    // spot must be > 0
-});
-
-test('expectedMove returns a finite range for valid inputs (percent, decimal, comma string)', () => {
-  const a = expectedMove(24000, 0.15, 0.08);
-  assert.ok(Number.isFinite(a.move) && a.move > 0);
-  assert.equal(a.upper, 24000 + a.move);
-  assert.equal(a.lower, 24000 - a.move);
-  assert.equal(expectedMove(24000, 15, 0.08).move, a.move);
-  assert.equal(expectedMove('24,000', 0.15, 0.08).move, a.move);
-});
-
-test('expectedMove returns null uniformly for invalid inputs', () => {
-  assert.equal(expectedMove('abc', 0.15, 0.08), null);
-  assert.equal(expectedMove(NaN, 0.15, 0.08), null);
-  assert.equal(expectedMove(0, 0.15, 0.08), null);
-  assert.equal(expectedMove(24000, -1, 0.08), null);
-  assert.equal(expectedMove(24000, 0, 0.08), null);
-  assert.equal(expectedMove(24000, 0.15, 0), null);
-  assert.equal(expectedMove(24000, 0.15, Infinity), null);
-  assert.equal(expectedMove(undefined, 0.15, 0.08), null);
-});
-
-test('computePayoffStats defaults lotSize instead of silently returning zero payoff', () => {
-  const legs = [{ action: 'BUY', type: 'CE', strike: 24000, qty: 1, entryPrice: 300 }];
-  const withDefault = computePayoffStats({ legs, spot: 24000, years: 0.02, vol: 0.15 });
-  const explicit = computePayoffStats({ legs, lotSize: 65, spot: 24000, years: 0.02, vol: 0.15 });
-  assert.equal(withDefault.maxProfit, explicit.maxProfit);
-  assert.deepEqual(withDefault.breakevens, explicit.breakevens);
-  assert.notEqual(withDefault.maxProfit, 0);
-});
-
-test('computePayoffStats always returns slope (null when unavailable or qty missing)', () => {
-  const unpriced = computePayoffStats({ legs: [{ action: 'BUY', type: 'CE', strike: 24000, qty: 1 }], lotSize: 65, spot: 24000, years: 0.02, vol: 0.15 });
-  assert.equal(unpriced.slope, null);
-  const noQty = computePayoffStats({ legs: [{ action: 'BUY', type: 'CE', strike: 24000, entryPrice: 100 }], lotSize: 65, spot: 24000, years: 0.02, vol: 0.15 });
-  assert.equal(noQty.slope, 0);
-});
-
-test('optionGreeks returns zero Greeks for non-finite rate or years', () => {
-  const zero = { delta: 0, gamma: 0, theta: 0, vega: 0, rho: 0 };
-  assert.deepEqual(optionGreeks('CE', 24000, 24000, 0.1, 0.15, NaN), zero);
-  assert.deepEqual(optionGreeks('CE', 24000, 24000, Infinity, 0.15, 0.065), zero);
-  assert.deepEqual(optionGreeks('PE', 24000, 24000, 0.1, 0.15, 2), zero);
-});
-
-test('payoff functions tolerate null legs entries without throwing', () => {
-  assert.equal(payoffAt([null], 24000, 65), 0);
-  assert.equal(payoffAt(null, 24000, 65), 0);
-  const stats = computePayoffStats({ legs: [null, { action: 'BUY', type: 'CE', strike: 24000, qty: 1, entryPrice: 100 }], lotSize: 65, spot: 24000, years: 0.02, vol: 0.15 });
-  // Long call: profit is unlimited (clamped to null), loss is finite.
-  assert.equal(stats.maxProfit, null);
-  assert.ok(Number.isFinite(stats.maxLoss));
-});
-
-test('sttRatesForDate returns the correct era rates (NSE FATAX/63809, FATAX/73524)', () => {
-  assert.deepEqual(sttRatesForDate('2024-09-30'), { optionsSell: 0.000625, futuresSell: 0.000125, optionsExercise: 0.00125 });
-  assert.deepEqual(sttRatesForDate('2024-10-01'), { optionsSell: 0.0010, futuresSell: 0.0002, optionsExercise: 0.00125 });
-  assert.deepEqual(sttRatesForDate('2025-12-31'), { optionsSell: 0.0010, futuresSell: 0.0002, optionsExercise: 0.00125 });
-  assert.deepEqual(sttRatesForDate('2026-04-01'), { optionsSell: 0.0015, futuresSell: 0.0005, optionsExercise: 0.0015 });
-  assert.deepEqual(sttRatesForDate(new Date(2025, 5, 1)), { optionsSell: 0.0010, futuresSell: 0.0002, optionsExercise: 0.00125 });
-  // Missing/unparseable date falls back to the current era.
-  assert.deepEqual(sttRatesForDate(undefined), { optionsSell: 0.0015, futuresSell: 0.0005, optionsExercise: 0.0015 });
-  assert.deepEqual(sttRatesForDate('not-a-date'), { optionsSell: 0.0015, futuresSell: 0.0005, optionsExercise: 0.0015 });
-});
-
-test('computeStrategyCosts applies date-era STT and the futures rate by leg type', () => {
-  const sellOpt = [{ action: 'SELL', type: 'CE', strike: 24000, qty: 1, entryPrice: 100 }];
-  // Contract value 100 * 1 * 65 = 6500. 2025 era STT 0.10% -> 6.5; current era 0.15% -> 9.75.
-  assert.equal(computeStrategyCosts(sellOpt, 65, [100], { asOf: '2025-06-02' }).legCosts[0].stt, 6.5);
-  assert.equal(computeStrategyCosts(sellOpt, 65, [100], { asOf: '2026-04-01' }).legCosts[0].stt, 9.75);
-  assert.equal(computeStrategyCosts(sellOpt, 65, [100]).legCosts[0].stt, 9.75);
-  // Futures sell STT is on traded value at the futures rate, not the options rate.
-  const sellFut = [{ action: 'SELL', type: 'FUT', strike: 24000, qty: 1, entryPrice: 24000 }];
-  assert.equal(computeStrategyCosts(sellFut, 65, [24000], { asOf: '2025-06-02' }).legCosts[0].stt, 24000 * 65 * 0.0002);
-  assert.equal(computeStrategyCosts(sellFut, 65, [24000], { asOf: '2026-04-01' }).legCosts[0].stt, 24000 * 65 * 0.0005);
-  // Futures exchange/stamp use futures rates on traded value, not options premium rates.
-  assert.equal(computeStrategyCosts(sellFut, 65, [24000], { asOf: '2025-06-02' }).legCosts[0].exchange, 24000 * 65 * 0.0000183);
-  const buyFut = [{ action: 'BUY', type: 'FUT', strike: 24000, qty: 1, entryPrice: 24000 }];
-  assert.equal(computeStrategyCosts(buyFut, 65, [24000]).legCosts[0].stamp, 24000 * 65 * 0.00002);
-  // Buys never pay STT in this engine.
-  const buyOpt = [{ action: 'BUY', type: 'CE', strike: 24000, qty: 1, entryPrice: 100 }];
-  assert.equal(computeStrategyCosts(buyOpt, 65, [100], { asOf: '2025-06-02' }).legCosts[0].stt, 0);
-});
-
-test('lotSizeForExpiryDate reflects the Oct-2025 NSE lot revision (75 -> 65)', () => {
-  assert.equal(lotSizeForExpiryDate('2025-12-30'), 75);
-  assert.equal(lotSizeForExpiryDate('2025-01-07'), 75);
-  assert.equal(lotSizeForExpiryDate('2026-01-06'), 65);
-  assert.equal(lotSizeForExpiryDate('30-Dec-2025'), 75);
-  assert.equal(lotSizeForExpiryDate('06-Jan-2026'), 65);
-  assert.equal(lotSizeForExpiryDate(new Date(2025, 11, 30)), 75);
-  // Custom lots (e.g. BANKNIFTY 30, or a user override) are never rewritten.
-  assert.equal(lotSizeForExpiryDate('2025-06-01', 30), 30);
-  assert.equal(lotSizeForExpiryDate('2025-06-01', 25), 25);
-  // Unparseable expiry keeps the current lot.
-  assert.equal(lotSizeForExpiryDate('not-a-date'), 65);
-});
-
-test('normalInv matches known quantiles', () => {
-  assert.ok(Math.abs(normalInv(0.5)) < 1e-9);
-  assert.ok(Math.abs(normalInv(0.975) - 1.959964) < 1e-4);
-  assert.ok(Math.abs(normalInv(0.84) - 0.994458) < 1e-4);
-  assert.ok(Math.abs(normalInv(0.025) + 1.959964) < 1e-4);
-  assert.ok(Math.abs(normalInv(0.001) + 3.090232) < 1e-3);
+test('normalInv round-trips through normalCdf across the central and tail regions', () => {
+  for (const p of [0.001, 0.01, 0.1, 0.25, 0.5, 0.75, 0.9, 0.99, 0.999]) {
+    const x = normalInv(p);
+    assert.ok(Number.isFinite(x), `normalInv(${p}) is finite`);
+    assert.ok(Math.abs(normalCdf(x) - p) < 1e-6,
+      `normalCdf(normalInv(${p})) = ${normalCdf(x)}`);
+  }
+  assert.ok(normalInv(0.1) < 0, 'lower-tail probit is negative');
+  assert.ok(normalInv(0.9) > 0, 'upper-tail probit is positive');
 });

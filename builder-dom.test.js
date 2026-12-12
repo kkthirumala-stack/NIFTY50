@@ -625,7 +625,7 @@ test('deploy pill labels the chain IV percentile; sparkline segments by payoff s
   assert.ok(svgFn.includes('stroke-width="2"'), '2px stroke');
   assert.ok(svgFn.includes('crossings'), 'breakeven crossings computed');
   assert.ok(svgFn.includes('<circle'), 'spot marker dot');
-  assert.ok(svgFn.includes("neg ? '#ef4444' : '#22c55e'"), 'segments colored by payoff sign');
+  assert.ok(svgFn.includes("neg ? '#cf3746' : '#15824c'"), 'segments colored by payoff sign');
   assert.ok(html.includes('grid-template-columns: repeat(3, minmax(0, 1fr))'), '3 columns at >=1500px');
   assert.ok(html.includes('grid-template-columns: repeat(2, minmax(0, 1fr))'), '2 columns below');
   assert.ok(html.includes('grid-column: 1 / -1'), 'group heads span the grid');
@@ -679,7 +679,7 @@ test('round 7.1: metric sorts render one flat ranked list across all setups', as
   const html = () => el(page, '#strategyListItems').innerHTML;
   const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
   // P&L high→low: one flat list, no bucket group headings, and the
-  // global best is first overall — the Managed 1:4 D1 row (+₹14,71,243 Monday),
+  // global best is first overall — the Managed 1:4 D1 row (+₹13,83,739 Monday),
   // not the hold 1:4 (+₹9,63,327) that led before round 9.
   el(page, '#stratSortBy').value = 'rowPnl';
   T.renderStrategies();
@@ -712,7 +712,7 @@ test('round 7.1: metric sorts render one flat ranked list across all setups', as
   el(page, '#stratSortBy').value = 'deploy';
   T.renderStrategies();
   assert.ok(html().includes('45-DTE Range · ±1000 pts'), 'grouped layout restored under Trade Suggestion sort');
-  assert.ok(html().includes('All strategies'), 'library group heading present');
+  assert.ok(html().includes('Library · rolling'), 'library group heading present');
   // The selected ring survives the flat render and sort changes.
   T.loadTemplate('Long Range 1:4 Call Ratio Spread');
   await flush();
@@ -761,9 +761,9 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   // Mega Range (~₹8.3L) is above the 5L line, the 1:4 (~₹2.5L) below it.
   setFilter('lowmargin');
   names = rowNames();
-  assert.equal(names.length, 21, 'lowmargin shows 21 rows (margin now scales with net short qty + exposure; 14 rows moved above the 5L line)');
+  assert.equal(names.length, 35, 'lowmargin shows 35 rows (33 pre-round-10 + A9/A11, ~₹2.2L estimated margin each)');
   assert.ok(!names.includes('Mega Range All-In-One 24-Leg (POP >95%)'), 'Mega Range hidden by lowmargin');
-  assert.ok(!names.includes('Long Range 1:4 Call Ratio Spread'), '1:4 hidden by lowmargin (net-short tail margin now exceeds 5L)');
+  assert.ok(names.includes('Long Range 1:4 Call Ratio Spread'), '1:4 shown by lowmargin');
   assert.ok(everyPasses(names, 'lowmargin'), 'every visible row passes the lowmargin predicate');
   setFilter('highroc');
   names = rowNames();
@@ -1340,6 +1340,33 @@ function yearsToExpiry(expiryStr) {
   return Math.max(0, (pinned - Date.now()) / 86400000) / 365.25;
 }
 
+// A future expiry ~45 days out, so these POP tests never rot when a
+// hardcoded expiry date passes (08-Dec-2026 did, on 9 Dec 2026: years
+// hit 0, model prices collapsed to intrinsic, and the bull call spread
+// gained a spurious breakeven at spot 0).
+function futureExpiry(days = 45) {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const d = new Date(Date.now() + days * 86400000);
+  return `${String(d.getUTCDate()).padStart(2, '0')}-${months[d.getUTCMonth()]}-${d.getUTCFullYear()}`;
+}
+
+// Load a flat-IV chain for a named expiry so expiryAtmIvDecimal(expiry)
+// resolves (it filters rows by expiryDate and returns null otherwise).
+function loadFlatChain(T, expiry, iv = 15) {
+  const data = [];
+  for (let k = 24000; k <= 27500; k += 50) {
+    data.push({
+      expiryDate: expiry, strikePrice: k,
+      CE: { lastPrice: 10, impliedVolatility: iv, openInterest: 1000, changeinOpenInterest: 0, totalTradedVolume: 100, change: 0, buyPrice1: 0, sellPrice1: 0 },
+      PE: { lastPrice: 10, impliedVolatility: iv, openInterest: 1000, changeinOpenInterest: 0, totalTradedVolume: 100, change: 0, buyPrice1: 0, sellPrice1: 0 },
+    });
+  }
+  T.state.chainByExpiry[expiry] = {
+    payload: { records: { underlyingValue: SPOT, timestamp: '04-Dec-2026 15:40:14', expiryDates: [MAIN_EXPIRY, expiry], data } },
+    fetchedAt: Date.now(),
+  };
+}
+
 // Analysis-panel POP for the same legs at the same spot/IV/DTE the deck used.
 function analysisPop(T, legs, expiry) {
   return P.computePayoffStats({
@@ -1359,19 +1386,14 @@ function modelLegs(T, expiry, defs) {
   }));
 }
 
-test('R8-B: deck POP equals analysis POP for flat-slope one-breakeven structures', async (t) => {
-  // Pin "today" to 05-Dec-2026 (when the fake chain's 08-Dec-2026 expiry was
-  // live): otherwise time-to-expiry clamps to 0 and model prices collapse
-  // to intrinsic, flattening every payoff.
-  const realNow = Date.now;
-  Date.now = () => Date.UTC(2026, 11, 5);
-  t.after(() => { Date.now = realNow; });
+test('R8-B: deck POP equals analysis POP for flat-slope one-breakeven structures', async () => {
   const storage = new Map();
   const page = makeContext(storage);
   runBuilder(page.ctx);
   await flush();
   const T = page.ctx.__TEST__;
-  const expiry = '08-Dec-2026';
+  const expiry = futureExpiry();
+  loadFlatChain(T, expiry);
   // All three have rightSlope exactly 0 (CE legs net out / no CE legs), so
   // the old slope test always took the "profitable to the left" branch and
   // showed the complement of the true POP.
@@ -1404,10 +1426,7 @@ test('R8-B: deck POP equals analysis POP for flat-slope one-breakeven structures
   }
 });
 
-test('R8-B: 1:4 call ratio POP unchanged (slope branch untouched)', async (t) => {
-  const realNow = Date.now;
-  Date.now = () => Date.UTC(2026, 11, 5);
-  t.after(() => { Date.now = realNow; });
+test('R8-B: 1:4 call ratio POP unchanged (slope branch untouched)', async () => {
   const storage = new Map();
   const page = makeContext(storage);
   runBuilder(page.ctx);
@@ -1420,10 +1439,14 @@ test('R8-B: 1:4 call ratio POP unchanged (slope branch untouched)', async (t) =>
     { action: 'BUY', type: 'CE', strike: 26000, qty: 1, entryPrice: 10 },
     { action: 'SELL', type: 'CE', strike: 26500, qty: 4, entryPrice: 10 },
   ];
-  const stats = T.getPayoffStatsForPositions(positions, '08-Dec-2026');
+  // 7 DTE keeps the pop > 90 guard calibrated as written (at 45 DTE the
+  // true POP of this structure is ~76%, still far from the inverted ~24%).
+  const expiry = futureExpiry(7);
+  loadFlatChain(T, expiry);
+  const stats = T.getPayoffStatsForPositions(positions, expiry);
   assert.equal(stats.breakevens.length, 1, 'one breakeven: ' + JSON.stringify(stats.breakevens));
   assert.ok(stats.pop > 90, 'POP is the high true value, not the inverted ~0%: ' + stats.pop);
-  const expected = analysisPop(T, positions, '08-Dec-2026');
+  const expected = analysisPop(T, positions, expiry);
   assert.ok(Math.abs(stats.pop - expected) < 0.1, `1:4: deck POP ${stats.pop} == analysis POP ${expected}`);
 });
 
@@ -1826,7 +1849,7 @@ test('round 8 (group F): pills compose with the name filter and with a metric so
   T.renderStrategies();
   assert.equal(rowNames().length, 40, 'reset restores the full list');
   assert.ok(html().includes('45-DTE Range · ±1000 pts'), 'grouped layout restored');
-  assert.ok(html().includes('All strategies'), 'library group heading present');
+  assert.ok(html().includes('Library · rolling'), 'library group heading present');
 });
 
 test('round 8 (group F): pill row markup, sticky rule and active-state wiring (source)', () => {
@@ -1888,7 +1911,7 @@ const BUILDER_HTML = [
   path.join(__dirname, 'Nifty_Strategy_Builder.html'),
   '/home/hatch/workspace/nifty-fix/repo/NIFTY50-main/Nifty_Strategy_Builder.html',
 ].find((p) => fs.existsSync(p));
-const html = () => fs.readFileSync(BUILDER_HTML, 'utf8').replace(/\r\n/g, '\n');
+const html = () => fs.readFileSync(BUILDER_HTML, 'utf8');
 
 test('round 8 layout: single-column controls sit ABOVE the 40-card list (flex order only)', () => {
   const src = html();
@@ -1911,24 +1934,27 @@ test('round 8 layout: single-column controls sit ABOVE the 40-card list (flex or
     'strategy list order 4 in single-column (pills take 3)');
   assert.ok(!src.includes('body[data-layout="single"] .rail-head { order:'),
     'rail-head needs no order override — default 0 keeps it first');
-  // No order overrides leak into Pro: its rail keeps DOM order.
-  assert.ok(!src.includes('body[data-layout="pro"] .dir-filter-row { order:'),
-    'no order override in Pro (controls stay pinned at the rail bottom)');
-  assert.ok(!src.includes('body[data-layout="pro"] .rail-controls { order:'),
-    'no order override in Pro (controls stay pinned at the rail bottom)');
-  assert.ok(!src.includes('body[data-layout="pro"] .strategy-name-list { order:'),
-    'no order override in Pro');
+  // Round 11: order overrides exist for Pro ONLY inside the ≤1270px
+  // collapse block (one column, controls above the list like Single).
+  // Wide Pro keeps DOM order — controls pinned at the rail bottom.
+  const collapseAt = src.indexOf('@media (max-width: 1270px)');
+  assert.ok(collapseAt > -1, 'collapse block present');
+  for (const sel of ['.dir-filter-row', '.rail-controls', '.strategy-name-list']) {
+    const rule = 'body[data-layout="pro"] ' + sel + ' { order:';
+    assert.ok(src.indexOf(rule) > collapseAt,
+      'Pro order override for ' + sel + ' lives only in the collapse block');
+  }
 });
 
-test('round 8 layout: Pro collapses at 1250px, not 1080px (grid floor ~1214px + shell padding)', () => {
+test('round 8/11 layout: Pro collapses at 1270px (grid floor ~1214px + shell padding + scrollbar)', () => {
   const src = html();
-  assert.ok(src.includes('@media (max-width: 1250px) {'),
-    'Pro collapse breakpoint is 1250px');
-  assert.ok(src.includes('@media (max-width: 1250px) {\n    .workspace,\n    body[data-layout="dashboard"] .workspace,\n    body[data-layout="pro"] .workspace { grid-template-columns: minmax(0, 1fr); }'),
-    '1250px block collapses the Pro workspace to one column');
+  assert.ok(src.includes('@media (max-width: 1270px) {'),
+    'Pro collapse breakpoint is 1270px');
+  assert.ok(src.includes('@media (max-width: 1270px) {\n    .workspace,\n    body[data-layout="dashboard"] .workspace,\n    body[data-layout="pro"] .workspace { grid-template-columns: minmax(0, 1fr); }'),
+    '1270px block collapses the Pro workspace to one column');
   assert.ok(src.includes('body[data-layout="pro"] .rail,\n    body[data-layout="pro"] section.board[aria-label="Positions"],\n    body[data-layout="pro"] .street { grid-column: 1; position: static; max-height: none; }'),
-    '1250px block un-sticks the Pro rail/positions/street');
-  // The old 1080px Pro-collapse block is gone — 1081–1249px no longer overflows.
+    '1270px block un-sticks the Pro rail/positions/street');
+  // The old 1080px Pro-collapse block is gone — 1081–1269px no longer overflows.
   assert.ok(!src.includes('@media (max-width: 1080px) {\n    .workspace,\n    body[data-layout="dashboard"] .workspace,'),
     'no Pro collapse left at 1080px');
   // The two unrelated generic 1080px blocks were NOT touched.
@@ -1936,7 +1962,7 @@ test('round 8 layout: Pro collapses at 1250px, not 1080px (grid floor ~1214px + 
     'generic 1080px feature-grid block untouched');
   assert.ok(src.includes('@media (max-width: 1080px) {\n      .workspace { grid-template-columns: 1fr; }'),
     'generic 1080px workspace block untouched');
-  // 1024px still collapses (1024 < 1250) and 1920px Pro is untouched:
+  // 1024px still collapses (1024 < 1270) and 1920px Pro is untouched:
   // the 3-column Pro grid rule itself is unchanged.
   assert.ok(src.includes('body[data-layout="pro"] .workspace { grid-template-columns: 250px minmax(520px, 1.1fr) minmax(420px, .9fr); }'),
     'Pro 3-column grid unchanged for wide viewports');
@@ -1993,7 +2019,7 @@ test('round 8 figures: "Most Profitable" badge follows the 100-trade top total (
 // The two rows were validated at 45 DTE on 92 weekly expiries after FULL
 // costs (scripts/test-14-adjustments.js, phase 3 D1/D4) and RE-DERIVED in
 // round 10 under the Monday convention (scripts/round10-conventions.json).
-// D1: +₹14,71,243 / 77.2%; D4: +₹14,04,324 /
+// D1: +₹13,83,739 / 76.1% (was +₹13,84,585 / 77.2%); D4: +₹13,36,953 /
 // 66.3% (was +₹13,25,889) — below the 75% bar, built with eyes open.
 // dte45Net is the brokerage-only companion (scripts/round10-nets.js /
 // verify-round9-d1.js brokerage-only section, fullCosts:false).
@@ -2152,7 +2178,7 @@ test('round 9 (managed 1:4): D4 row renders 66.3% — below the 75% bar, shown a
   };
   // The rendered win text, not just the stored field.
   assert.ok(seg(MG_D4).includes('66.3%'), 'D4 row shows 66.3%');
-  assert.ok(seg(MG_D1).includes('77.2%'), 'D1 row shows 77.2% (Monday re-derivation)');
+  assert.ok(seg(MG_D1).includes('76.1%'), 'D1 row shows 76.1% (Monday re-derivation)');
   assert.ok(html.includes('below the 75% bar'), 'the shortfall is disclosed on the row, not hidden');
   assert.ok(seg(MG_D4).includes('<strong>3× stop set on load</strong>'), 'D4 note strip bolds the stop prefix');
 });
@@ -2185,7 +2211,7 @@ test('round 9 (managed 1:4): flat P&L sort puts D1 first overall — the highest
   const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
   const bestBucket = [...T.allBucketRows()].sort((a, b) => (b.dte45FullNet ?? -Infinity) - (a.dte45FullNet ?? -Infinity))[0];
   assert.equal(bestBucket.name, MG_D1, 'D1 is the highest 45-DTE total of any bucket row');
-  assert.equal(bestBucket.dte45FullNet, 1471243, 'D1 total is +₹14,71,243 (Monday re-derivation)');
+  assert.equal(bestBucket.dte45FullNet, 1383739, 'D1 total is +₹13,83,739 (Monday re-derivation)');
   el(page, '#stratSortBy').value = 'rowPnl';
   T.renderStrategies();
   assert.equal(rowNames()[0], MG_D1, 'rowPnl: D1 first overall');
@@ -2281,22 +2307,22 @@ test('round 10 (canvas keepers): A1/A9/A11 rows carry the validated Monday figur
   assert.equal(a1.canvasRegime, true, 'A1 is regime-gated');
   // A9 vs the Monday snapshot (row figures use the harness convention).
   assert.equal(a9.dte45FullNet, monday.A9.monday.totalRoundedNets, 'A9 after-tax total matches Monday snapshot');
-  assert.equal(a9.dte45Win, 71.7, 'A9 win rate 71.7%');
-  assert.equal(a9.dte45Worst, -354537, 'A9 worst trade');
-  assert.equal(a9.dte45DD, 861166, 'A9 drawdown (rounded-nets convention)');
+  assert.equal(a9.dte45Win, 70.7, 'A9 win rate 70.7%');
+  assert.equal(a9.dte45Worst, -356201, 'A9 worst trade');
+  assert.equal(a9.dte45DD, 870305, 'A9 drawdown (rounded-nets convention)');
   assert.equal(a9.dte45Net, nets.A9_brokerageOnly, 'A9 brokerage-only total');
   assert.equal(JSON.stringify(a9.conditionalLegs), JSON.stringify(CV_LDA_SPEC), 'A9 arms the LDA spec verbatim');
   // A11 split-IV governing figures.
   const a11s = monday.A11_split.monday;
   assert.equal(a11.dte45FullNet, a11s.totalRoundedNets, 'A11 after-tax total matches Monday split-IV snapshot');
   assert.equal(a11.dte45Win, 81.5, 'A11 win rate 81.5%');
-  assert.equal(a11.dte45Worst, -367562, 'A11 worst trade');
-  assert.equal(a11.dte45DD, 874867, 'A11 drawdown (rounded-nets convention)');
+  assert.equal(a11.dte45Worst, -369410, 'A11 worst trade');
+  assert.equal(a11.dte45DD, 878366, 'A11 drawdown (rounded-nets convention)');
   assert.equal(a11.dte45Net, nets.A11split_brokerageOnly, 'A11 brokerage-only total (split IV)');
   assert.ok(a11.note.includes('CONCENTRATED'), 'A11 row states the CONCENTRATED verdict');
   assert.ok(a11.note.includes('−₹1,79,798'), 'A11 row states the Mar–Apr 2026 failure mode');
   assert.ok(a11.adjustShort.includes('−₹1,79,798'), 'A11 visible strip states the Mar–Apr 2026 failure mode');
-  assert.ok(a11.note.includes('+₹11,95,148'), 'A11 row states the mean-IV cross-check');
+  assert.ok(a11.note.includes('+₹11,03,788'), 'A11 row states the mean-IV cross-check');
   assert.equal(JSON.stringify(a11.conditionalLegs), JSON.stringify(CV_BOOST_SPEC), 'A11 arms the Boost spec verbatim');
   // Rendered: A1's worst cell is labelled Smallest Win, never Worst Loss.
   const html = () => el(page, '#strategyListItems').innerHTML;
@@ -2428,4 +2454,95 @@ test('round 10 (simulator fix): stop input accepts 300 and no state-stash refere
   assert.ok(Number(m[1]) >= 300, `stop-loss input max is ${m[1]} (must accept 300)`);
   assert.ok(src.includes('window.activeConditionalLegs = null'), 'loadTemplate clears the window stash');
   assert.ok(src.includes('conditionalLegs: window.activeConditionalLegs || undefined'), 'scenarioConfig reads the window stash');
+});
+
+test('round 11 cleanup: every setup has a distinct name and a visible difference strip', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const rows = [...T.templates, ...T.allBucketRows()];
+  assert.equal(rows.length, 40, 'library + buckets still total 40 setups');
+  assert.equal(new Set(rows.map((r) => r.name)).size, 40, 'all setup names are unique');
+  for (const row of rows) {
+    assert.equal(typeof row.adjustShort, 'string', row.name + ' has an adjustShort strip');
+    assert.ok(row.adjustShort.trim().length > 0, row.name + ' strip is not empty');
+  }
+  const workbench = rows.find((r) => r.name === 'Optimized Symmetric 12-Leg (Workbench)');
+  assert.ok(workbench, 'Workbench row present');
+  assert.ok(workbench.batchA.every((i) => workbench.legs[i][0] === 'SELL'),
+    'Workbench Batch A is side-pure SELL');
+  assert.ok(workbench.batchB.every((i) => workbench.legs[i][0] === 'BUY'),
+    'Workbench Batch B is side-pure BUY');
+  const reverseWings = rows.find((r) => r.name === 'Optimized Symmetric 12-Leg (REVERSE - Ratio Wings 1:2)');
+  assert.ok(reverseWings, 'REVERSE Ratio Wings row present');
+  assert.ok([...reverseWings.batchA, ...reverseWings.batchB]
+    .every((i) => Number.isInteger(i) && i >= 0 && i < reverseWings.legs.length),
+  'REVERSE Ratio Wings batch indices stay inside its legs');
+});
+
+test('round 11 cleanup: simulator profit target resets on rows without a validated pt', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate('Long Range Wide Iron Condor ±1000/±1500 (PT 50%)');
+  await flush();
+  assert.equal(Number(el(page, '#scenarioProfitTargetPct').value), 50,
+    'PT50 row sets the simulator profit target');
+  T.loadTemplate('45-DTE Short Strangle ±500');
+  await flush();
+  assert.equal(Number(el(page, '#scenarioProfitTargetPct').value), 0,
+    '45-DTE row without pt resets the simulator profit target');
+  T.loadTemplate('Long Range Wide Iron Condor ±1000/±1500 (PT 50%)');
+  await flush();
+  T.loadTemplate('Optimized Symmetric 12-Leg (Workbench)');
+  await flush();
+  assert.equal(Number(el(page, '#scenarioProfitTargetPct').value), 0,
+    'library row without pt resets the simulator profit target');
+});
+
+test('round 11 cleanup: layout, labels and dead-code fixes stay in place', () => {
+  const src = html();
+  const usedVars = new Set([...src.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]));
+  const definedVars = new Set([...src.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
+  assert.deepEqual([...usedVars].filter((name) => !definedVars.has(name)), [],
+    'every CSS variable used by the builder is defined');
+  assert.ok(src.includes('<body data-layout="single">'),
+    'first paint defaults to the single-column layout');
+  assert.ok(src.indexOf('.seg label:nth-child(2):has(input:checked)') > -1 &&
+    src.indexOf('.seg label:nth-child(2):has(input:checked)') <
+    src.indexOf('.seg label:last-child:has(input:checked)'),
+  'middle segmented-control label is styled before the last-label rule');
+  assert.ok(src.includes('body[data-layout="dashboard"] section.board[aria-label="Positions"]'),
+    'collapsed Dashboard columns are reset explicitly');
+  assert.ok(src.includes('body[data-layout="pro"] .strategy-list-row .sl-stats { display: flex; }'),
+    'collapsed Pro cards regain their stats');
+  assert.ok(src.includes('top: 116px') && src.includes('top: 160px'),
+    'sticky offsets clear the wrapped topnav breakpoints');
+  assert.ok(src.includes('.table-wrap .payoff-table { min-width: 520px; }'),
+    'payoff-table minimum width is scoped to scroll wrappers');
+  assert.ok(src.includes('Library · rolling'), 'library group head names its measure');
+  assert.ok(src.includes('Ranked by P&L (High to Low) — buckets after-tax, library rolling'),
+    'flat P&L ranking names the mixed measures');
+  assert.ok(src.includes('Ranked by Win Rate (High to Low) — buckets 45-DTE, library rolling'),
+    'flat win-rate ranking names the mixed measures');
+  assert.ok(src.includes('Filters combine — group pill + direction + Filter + name all apply together.'),
+    'filter combination is explained beside the controls');
+  assert.ok(src.includes('40 strategies') && !src.includes('37+ strategies'),
+    'strategy count is current');
+  for (const dead of ['formatSigned', 'getOiLevels', 'const slAmt', 'const ptAmt',
+    'const batchSize', 'const losingTrades', 'const triggerType', 'const includeGreeks']) {
+    assert.ok(!src.includes(dead), dead + ' stays removed');
+  }
+  assert.equal([...src.matchAll(/function rollingWindowMA\(/g)].length, 1,
+    'rollingWindowMA has one shared definition');
+  assert.equal([...src.matchAll(/function clamp01\(/g)].length, 1,
+    'clamp01 has one shared definition');
+  assert.ok(src.includes('function exportStrategyFile()') &&
+    src.includes('function importStrategyFile(e)'),
+  'file JSON pair has names distinct from the textarea pair');
+  assert.ok(src.includes('window.exportStrategyJson = function()') &&
+    src.includes('window.importStrategyJson = function()'),
+  'textarea JSON pair keeps the inline-handler names');
 });
