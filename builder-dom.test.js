@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -3840,4 +3840,76 @@ test('onepage3 behavior: Ratio tab lazy-loads once, load hides status, error sho
   // Force reload re-requests
   page.ctx.loadEmbedTab('ratio', true);
   assert.match(frame.src, /^\/ratio\?r=/, 'reload cache-busts');
+});
+
+
+// ── Onepage4: blank-chart defects (Analytics history, OI first open,
+//    empty More Tools headings) + tab-activation redraw ──
+test('onepage4: Analytics history chart draws despite pane [hidden] attr; no-data messages', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const canvas = el(page, '#futuresChart');
+  const note = el(page, '#futuresChartNote');
+  let draws = 0;
+  canvas.getBoundingClientRect = () => ({ top: 0, left: 0, width: 800, height: 320, right: 800, bottom: 320 });
+  canvas.getContext = () => new Proxy({}, { get: (t, k) => (k === 'canvas' ? canvas : () => { draws++; return {}; }) });
+  // The live defect: pane keeps [hidden] inside Analytics (CSS forces it
+  // visible) and the old gate on that attribute blanked the chart forever.
+  page.ctx.document.getElementById('viewFutures').hidden = true;
+  page.ctx.historicalCsv = { observations: Array.from({ length: 200 }, (_, i) => ({
+    iso: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10),
+    spot: 25000 + i * 5, iv: 0.13,
+  })) };
+  el(page, '#futRange').value = '180';
+  el(page, '#futShowFan').checked = true;
+  T.renderFuturesChart();
+  assert.equal(canvas.width, 800, 'history canvas sized to panel width');
+  assert.ok(draws > 20, 'history line/fan/axes drawn, calls=' + draws);
+  assert.match(note.textContent, /180 daily closes/, 'note names closes drawn');
+  // Range change redraws (was also blank before).
+  el(page, '#futRange').value = '90';
+  T.renderFuturesChart();
+  assert.match(note.textContent, /90 daily closes/, 'range change redraws');
+  // No data: explicit message, never blank grey.
+  page.ctx.historicalCsv = null;
+  T.renderFuturesChart();
+  assert.match(note.textContent, /Daily history unavailable/, 'no-data note explicit');
+  assert.equal(canvas.width, 800, 'no-data message drawn on sized canvas');
+});
+
+test('onepage4: OI chart draws on first chain open via redrawTabCharts; full mode too', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  assert.ok(T.getSpot() > 0, 'chain landed');
+  const canvas = el(page, '#oiChart');
+  let draws = 0;
+  canvas.getBoundingClientRect = () => ({ top: 0, left: 0, width: 900, height: 220, right: 900, bottom: 220 });
+  canvas.getContext = () => new Proxy({}, { get: (t, k) => (k === 'canvas' ? canvas : () => { draws++; return {}; }) });
+  canvas.width = 0;
+  page.ctx.redrawTabCharts('chain');
+  assert.equal(canvas.width, 900, 'OI canvas sized on first chain activation');
+  assert.ok(draws > 20, 'OI bars drawn, calls=' + draws);
+  // Analytics activation redraws futures + greeks without throwing.
+  page.ctx.redrawTabCharts('analytics');
+  page.ctx.redrawTabCharts('paper');
+  page.ctx.redrawTabCharts('dashboard');
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(src.includes("window.redrawTabCharts(tab)"), 'setMainTab redraws on activation');
+  assert.ok(!src.includes("document.getElementById('viewFutures')?.hidden) return"),
+    'futures no longer gated on pane [hidden] attribute');
+  assert.ok(src.includes('full mode must not skip the OI graph'), 'full chain mode draws OI');
+});
+
+test('onepage4: More Tools has no empty category headings', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(!src.includes("querySelectorAll(':scope > details, :scope > .adv-group-head')"),
+    'group heads no longer relocated into More Tools');
+  assert.ok(src.includes("querySelectorAll(':scope > .adv-group-head')"), 'orphan heads removed');
+  assert.ok(src.includes("querySelectorAll(':scope > details')"), 'leftover tool sections still relocated');
+  // Stored validated figures untouched by this round.
+  assert.ok(src.includes('maxLoss: 23831'), 'stored figure unchanged');
 });

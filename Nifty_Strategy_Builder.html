@@ -5144,7 +5144,13 @@
     var adv = document.getElementById('advancedTools');
     if (adv) {
       var more = panel('more');
-      Array.prototype.slice.call(adv.querySelectorAll(':scope > details, :scope > .adv-group-head')).forEach(function (el) {
+      // Group heads labelled Advanced-tools groups whose sections were
+      // dispersed to their own tabs — relocating the heads left empty
+      // category headings in More Tools with no tool cards under them.
+      Array.prototype.slice.call(adv.querySelectorAll(':scope > .adv-group-head')).forEach(function (el) {
+        el.remove();
+      });
+      Array.prototype.slice.call(adv.querySelectorAll(':scope > details')).forEach(function (el) {
         if (more) more.appendChild(el);
       });
       adv.classList.add('relocated-empty');
@@ -5230,9 +5236,16 @@
       });
       try { localStorage.setItem('niftyMainTabV1', tab); } catch (e) { /* storage unavailable */ }
       if (!opts || !opts.noScroll) { try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); } }
-      // Charts sized while hidden need a resize pass when shown again.
+      // Charts sized while hidden need a resize pass when shown again,
+      // and canvas charts that returned early at zero width while their
+      // panel was hidden must redraw now that the panel is visible
+      // (OI/futures/greeks/paper/dashboard — a resize event alone only
+      // redrew the payoff chart, leaving the rest blank on first open).
       if (!opts || !opts.noResize) {
-        setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, 30);
+        setTimeout(function () {
+          try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+          try { if (typeof window.redrawTabCharts === 'function') window.redrawTabCharts(tab); } catch (e) {}
+        }, 30);
       }
     };
     var bar = document.getElementById('mainTabs');
@@ -8463,6 +8476,7 @@
         syncChainExpirySelect();
         if (!rows.length) {
           body.innerHTML = '<tr><td colspan="17" style="text-align:center; padding:20px;">No option chain records.</td></tr>';
+          drawOiChart(); // explicit "load the chain" message, never blank
           return;
         }
         const greekLabel = { delta: 'Δ', theta: 'Θ', vega: 'Vega', gamma: 'Γ', itm: 'ITM Prob' }[state.chainGreek] || 'Δ';
@@ -8515,6 +8529,7 @@
             <td class="num" colspan="2">Calls OI ${formatOi(tot.cOi)}</td><td class="num" colspan="2">Vol ${formatOi(tot.cVol)}</td><td colspan="3"></td>
             <td class="num" colspan="2">Vol ${formatOi(tot.pVol)}</td><td class="num" colspan="2">Puts OI ${formatOi(tot.pOi)}</td><td></td><td></td>
           </tr>`;
+          drawOiChart(); // full mode must not skip the OI graph
           return;
         }
         head.innerHTML = `
@@ -9724,9 +9739,16 @@
       // each; gamma is in the table above.
       function drawGreeksChart(canvas) {
         if (!canvas || !state.legs.length) return;
+        const hostPanel = canvas.closest ? canvas.closest('.main-panel') : null;
+        if (hostPanel && hostPanel.hidden) return; // redrawn on tab activation
         const rect = canvas.getBoundingClientRect();
-        if (rect.width < 120) return;
-        const width = Math.max(1, rect.width);
+        if (rect.width < 120) {
+          if ((canvas._greeksRetries = (canvas._greeksRetries || 0) + 1) <= 30) {
+            requestAnimationFrame(() => drawGreeksChart(canvas)); return;
+          }
+        } else canvas._greeksRetries = 0;
+        const width = rect.width >= 120 ? rect.width
+          : Math.max(320, canvas.parentElement?.clientWidth || 0, 720);
         const height = 240;
         const scale = window.devicePixelRatio || 1;
         canvas.width = Math.round(width * scale);
@@ -9850,17 +9872,45 @@
       function renderFuturesChart() {
         const canvas = $('#futuresChart');
         const note = $('#futuresChartNote');
-        if (!canvas || document.getElementById('viewFutures')?.hidden) return;
+        if (!canvas) return;
+        // NOTE: #viewFutures keeps its [hidden] attribute inside the
+        // Analytics main panel — CSS forces .main-panel .tab-pane[hidden]
+        // visible, so the pane IS shown while the attribute says hidden.
+        // Gating on the attribute blanked this chart permanently (range
+        // changes included). Gate on the main panel instead: while
+        // Analytics is not the active tab, redrawTabCharts('analytics')
+        // re-runs this on activation.
+        const hostPanel = canvas.closest ? canvas.closest('.main-panel') : null;
+        if (hostPanel && hostPanel.hidden) return;
         const obs = (window.historicalCsv?.observations || []).filter((o) => o && Number.isFinite(Number(o.spot)));
+        const rect = canvas.getBoundingClientRect();
         if (!obs.length) {
-          if (note) note.textContent = 'Daily history has not loaded yet (chain-data-daily.csv).';
+          // Never blank grey: explicit message in the note AND on canvas.
+          if (note) note.textContent = 'Daily history unavailable — chain-data-daily.csv has not loaded (check connection, then re-open Analytics or change the range).';
+          if (rect.width >= 120) {
+            const scale0 = window.devicePixelRatio || 1;
+            canvas.width = Math.round(rect.width * scale0);
+            canvas.height = Math.round(320 * scale0);
+            canvas.style.height = '320px';
+            const ctx0 = canvas.getContext('2d');
+            ctx0.scale(scale0, scale0);
+            ctx0.clearRect(0, 0, rect.width, 320);
+            ctx0.fillStyle = '#55636f'; ctx0.font = '12px "Segoe UI", sans-serif'; ctx0.textAlign = 'center';
+            ctx0.fillText('Daily history unavailable — chain-data-daily.csv has not loaded.', rect.width / 2, 160);
+          }
           return;
         }
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width < 120) { requestAnimationFrame(renderFuturesChart); return; }
+        if (rect.width < 120) {
+          // Panel visible but layout not settled: bounded retry, then
+          // draw at a fallback width — never retry forever, never blank.
+          if ((canvas._futRetries = (canvas._futRetries || 0) + 1) <= 30) {
+            requestAnimationFrame(renderFuturesChart); return;
+          }
+        } else canvas._futRetries = 0;
         const rangeDays = Number($('#futRange')?.value || 180);
         const rows = rangeDays > 0 ? obs.slice(-rangeDays) : obs;
-        const width = Math.max(1, rect.width);
+        const width = rect.width >= 120 ? rect.width
+          : Math.max(320, canvas.parentElement?.clientWidth || 0, 720);
         const height = 320;
         const scale = window.devicePixelRatio || 1;
         canvas.width = Math.round(width * scale);
@@ -11869,6 +11919,25 @@
           publishBuilderStrategy();
         }
       }
+
+      // Redraw charts that were sized/drawn while their main panel was
+      // hidden (zero width). Called by setMainTab on every activation;
+      // each painter is guarded so one failure cannot blank the tab.
+      window.redrawTabCharts = function (tab) {
+        const safe = (fn, name) => { try { fn(); } catch (e) { console.warn(name + ' failed:', e); } };
+        if (tab === 'trade') safe(() => drawCombinedChart($('#payoffChart')), 'redraw payoff');
+        else if (tab === 'chain') safe(renderOptionChain, 'redraw chain+OI');
+        else if (tab === 'analytics') {
+          safe(renderFuturesChart, 'redraw futures history');
+          safe(renderGreeks, 'redraw greeks');
+          safe(renderPnlTab, 'redraw pnl');
+          safe(renderPayoffTable, 'redraw payoff table');
+        } else if (tab === 'paper') {
+          safe(drawPaperPnlBars, 'redraw paper pnl');
+          safe(drawPaperHistChart, 'redraw paper history');
+        } else if (tab === 'dashboard') safe(renderBacktestDashboard, 'redraw dashboard');
+        else if (tab === 'portfolio') safe(renderOnePagePortfolio, 'redraw portfolio');
+      };
 
       // Publish the builder's CURRENT legs for the standalone simulator
       // (backtest_simulator.html reads this key on "Sync from Builder").
@@ -17588,25 +17657,36 @@ function finishBacktest() {
       function drawOiChart() {
         const canvas = $('#oiChart');
         if (!canvas) return;
+        const hostPanel = canvas.closest ? canvas.closest('.main-panel') : null;
+        if (hostPanel && hostPanel.hidden) return; // redrawn on tab activation
         const rect = canvas.getBoundingClientRect();
-        if (rect.width < 120) return; // hidden tab — redrawn when shown
+        if (rect.width < 120) {
+          // First-open layout not settled: bounded retry, then fallback
+          // width. (Was: silent return assuming a redraw when shown —
+          // nothing redrew it, so OI stayed blank until a toggle.)
+          if ((canvas._oiRetries = (canvas._oiRetries || 0) + 1) <= 30) {
+            requestAnimationFrame(drawOiChart); return;
+          }
+        } else canvas._oiRetries = 0;
+        const drawWidth = rect.width >= 120 ? rect.width
+          : Math.max(320, canvas.parentElement?.clientWidth || 0, 720);
         const height = 220;
         const scale = window.devicePixelRatio || 1;
-        canvas.width = Math.round(rect.width * scale);
+        canvas.width = Math.round(drawWidth * scale);
         canvas.height = Math.round(height * scale);
         canvas.style.height = height + 'px';
         const ctx = canvas.getContext('2d');
         ctx.scale(scale, scale);
-        ctx.clearRect(0, 0, rect.width, height);
+        ctx.clearRect(0, 0, drawWidth, height);
         const rows = getOiRows();
         const spot = getSpot();
         const mode = state.oiChartTab || 'oi';
         if (!rows.length) {
           ctx.fillStyle = '#888'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText('Load the option chain to see OI by strike.', rect.width / 2, height / 2);
+          ctx.fillText('Load the option chain to see OI by strike.', drawWidth / 2, height / 2);
           return;
         }
-        const W = rect.width, H = height, padL = 46, padR = 10, padT = 12, padB = 22;
+        const W = drawWidth, H = height, padL = 46, padR = 10, padT = 12, padB = 22;
         const plotW = W - padL - padR, plotH = H - padT - padB;
         const n = rows.length;
         const xAt = (i) => padL + (i + 0.5) * plotW / n;
@@ -21634,6 +21714,13 @@ window.renderTradeLedger = function() {
         }
         populateScenarioExpiries();
       }
+      // Daily history arriving after first paint must repaint charts that
+      // drew (or messaged) without it — e.g. Analytics history chart.
+      try {
+        if (typeof window.redrawTabCharts === 'function') {
+          window.redrawTabCharts(document.body.getAttribute('data-main-tab') || 'trade');
+        }
+      } catch (e) { /* redraw is best-effort; tab activation also redraws */ }
     } catch (e) {
       console.log('Default historical CSV load skipped:', e.message);
     }
