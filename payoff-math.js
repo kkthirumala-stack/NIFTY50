@@ -1040,6 +1040,266 @@
   }
 
 
+  // ── Adjustment Advisor (adjust1) ──────────────────────────────────
+  // Pure classification + trigger math for "what do I do with this
+  // position now, based on profit/loss?" Validated management (D1/D4
+  // 3x stop, PT50 rows, PR 21-DTE exit, A1/A9/A11 conditional rules)
+  // is passed in by the caller via ctx.validated and labelled
+  // VALIDATED; every other rule here is a heuristic and labelled
+  // "Heuristic — not backtested". Never present heuristic as validated.
+  function classifyStructure(legs) {
+    const ls = (Array.isArray(legs) ? legs : []).filter((l) => l && (l.type === 'CE' || l.type === 'PE' || l.type === 'FUT'));
+    if (!ls.length) return 'other';
+    const expiries = new Set(ls.map((l) => l.expiry).filter(Boolean));
+    if (expiries.size > 1) return 'calendar';
+    if (ls.some((l) => l.type === 'FUT')) return 'directional';
+    const q = (type, action) => ls.filter((l) => l.type === type && l.action === action)
+      .reduce((t, l) => t + (Number(l.qty) || 0), 0);
+    const ceB = q('CE', 'BUY'), ceS = q('CE', 'SELL'), peB = q('PE', 'BUY'), peS = q('PE', 'SELL');
+    const strikes = (type, action) => ls.filter((l) => l.type === type && l.action === action).map((l) => Number(l.strike));
+    // Ratio: one side only, unequal long/short quantities.
+    if ((ceB && ceS && !peB && !peS && ceB !== ceS) || (peB && peS && !ceB && !ceS && peB !== peS)) return 'ratio';
+    // Butterfly: 1-2-1 on one side, or iron butterfly (short CE = short PE strike, wings both sides).
+    const fly = (b, s) => b === 2 && s === 2;
+    if ((fly(ceB, ceS) && !peB && !peS) || (fly(peB, peS) && !ceB && !ceS)) return 'butterfly';
+    if (ceS && peS && ceB && peB) {
+      const sCe = Math.min(...strikes('CE', 'SELL')), sPe = Math.max(...strikes('PE', 'SELL'));
+      if (sCe === sPe) return 'butterfly';
+      return 'condor';
+    }
+    if (ceS && peS && !ceB && !peB) {
+      const sCe = Math.min(...strikes('CE', 'SELL')), sPe = Math.max(...strikes('PE', 'SELL'));
+      return sCe === sPe ? 'straddle' : 'strangle';
+    }
+    if (ceB && peB && !ceS && !peS) {
+      const bCe = Math.min(...strikes('CE', 'BUY')), bPe = Math.max(...strikes('PE', 'BUY'));
+      return bCe === bPe ? 'straddle' : 'strangle';
+    }
+    // Vertical: one side, equal long/short qty, different strikes.
+    if (((ceB && ceS && ceB === ceS && !peB && !peS) || (peB && peS && peB === peS && !ceB && !ceS))) return 'vertical';
+    if (ls.length === 1) return 'directional';
+    // Multi-leg defined structures with shorts+longs on both sides were
+    // caught as condor; remaining one-sided unequal mixes are ratios,
+    // long-only mixes directional.
+    if ((ceS || peS) && (ceB || peB)) return 'ratio';
+    return 'directional';
+  }
+
+  const snap50 = (x) => Math.round(x / 50) * 50;
+
+  // ctx: { legs, lotSize, spot, mtm (null = unknown/fresh), dte, sigma
+  // (1σ pts), ivPct, ivRank, delta, theta, templateName,
+  // validated: { ptPct, stopMultiple, exitDte, label, figures } | null,
+  // thresholds: { ptPct, stopMultiple } user overrides,
+  // priceFor(leg) -> {price, modeled} | null, nextExpiry }
+  function adjustmentAdvice(ctx) {
+    const c = ctx || {};
+    const legs = (Array.isArray(c.legs) ? c.legs : []).filter((l) => l && Number(l.strike) > 0 || (l && l.type === 'FUT'));
+    const lot = Number(c.lotSize) || CONFIG.LOT_SIZE;
+    const spot = Number(c.spot) > 0 ? Number(c.spot) : null;
+    const family = classifyStructure(legs);
+    const priced = legs.length > 0 && legs.every((l) => l.entryPrice !== null && l.entryPrice !== undefined && Number.isFinite(Number(l.entryPrice)));
+    if (!legs.length || !priced) {
+      return { family, call: 'HOLD', reason: legs.length ? 'Entry prices missing on some legs — advisor needs priced legs.' : 'Load a strategy to see its adjustment plan.',
+        triggers: [], nearest: null, suggested: null, validated: null, heuristic: true, stats: null };
+    }
+    const years = Math.max(0.001, (Number.isFinite(Number(c.dte)) && c.dte !== null && c.dte !== undefined ? Math.max(0, Number(c.dte)) : 30) / 365.25);
+    const stats = computePayoffStats({ legs, lotSize: lot, spot: spot || legs[0].strike, years, vol: Number(c.ivPct) > 0 ? Number(c.ivPct) / 100 : CONFIG.DEFAULT_IV });
+    const netPremium = netPremiumAt(legs, legs.map((l) => Number(l.entryPrice)), lot);
+    const credit = netPremium > 0 ? netPremium : 0;
+    const debit = netPremium < 0 ? -netPremium : 0;
+    const mtm = Number.isFinite(Number(c.mtm)) && c.mtm !== null && c.mtm !== undefined ? Number(c.mtm) : null;
+    const sigma = Number(c.sigma) > 0 ? Number(c.sigma) : (spot ? spot * (Number(c.ivPct) > 0 ? Number(c.ivPct) / 100 : CONFIG.DEFAULT_IV) * Math.sqrt(years) : null);
+    const v = c.validated || null;
+    const th = c.thresholds || {};
+    const userPt = Number(th.ptPct) > 0 ? Number(th.ptPct) : null;
+    const userStop = Number(th.stopMultiple) > 0 ? Number(th.stopMultiple) : null;
+
+    // Profit target ₹. Validated PT50 = % of entry premium (the tested
+    // definition). Heuristic credit PT = % of finite max profit (else
+    // % of credit); debit PT = % of debit.
+    const ptPct = userPt || (v && v.ptPct) || 50;
+    const ptValidated = !userPt && !!(v && v.ptPct) && netPremium !== 0;
+    let ptAmt = null, ptBasis = '';
+    if (ptValidated) { ptAmt = Math.abs(netPremium) * ptPct / 100; ptBasis = ptPct + '% of entry premium'; }
+    else if (credit > 0) {
+      const base = Number.isFinite(stats.maxProfit) && stats.maxProfit > 0 ? stats.maxProfit : credit;
+      ptAmt = base * (userPt || 50) / 100; ptBasis = (userPt || 50) + '% of ' + (base === credit ? 'credit' : 'max profit');
+    } else if (debit > 0) { ptAmt = debit * (userPt || 75) / 100; ptBasis = (userPt || 75) + '% of debit'; }
+
+    // Stop ₹ (loss amount, positive). Validated stop = multiple of
+    // fixed entry credit (D1/D4 3×). Heuristic credit stop 2× credit;
+    // debit stop 50% of debit. Capped at defined max loss.
+    const stopMult = userStop || (v && v.stopMultiple) || 2;
+    const stopValidated = !userStop && !!(v && v.stopMultiple) && credit > 0; // tested stop is a multiple of entry CREDIT; a debit-priced load is not that trade
+    let stopAmt = credit > 0 ? stopMult * credit : (debit > 0 ? 0.5 * debit : null);
+    let stopBasis = credit > 0 ? stopMult + '× credit' : '50% of debit';
+    if (stopAmt !== null && Number.isFinite(stats.maxLoss) && stats.maxLoss < 0 && stopAmt > Math.abs(stats.maxLoss)) {
+      stopAmt = Math.abs(stats.maxLoss); stopBasis += ', capped at defined max loss';
+    }
+
+    const bes = stats.breakevens || [];
+    const shortCe = legs.filter((l) => l.type === 'CE' && l.action === 'SELL').map((l) => Number(l.strike));
+    const shortPe = legs.filter((l) => l.type === 'PE' && l.action === 'SELL').map((l) => Number(l.strike));
+    const testedCe = spot && shortCe.length ? Math.min(...shortCe) : null;
+    const testedPe = spot && shortPe.length ? Math.max(...shortPe) : null;
+    const unlimitedUp = stats.maxLoss === -Infinity && (stats.slope === null || stats.slope < 0 || shortCe.length);
+    const triggers = [];
+    if (ptAmt !== null) triggers.push({ kind: 'take-profit', label: 'Take profit at +' + Math.round(ptAmt).toLocaleString('en-IN') + ' (' + ptBasis + ')',
+      level: ptAmt, distance: mtm === null ? null : ptAmt - mtm, validated: ptValidated });
+    if (stopAmt !== null) triggers.push({ kind: 'stop-loss', label: 'Hard stop at −' + Math.round(stopAmt).toLocaleString('en-IN') + ' (' + stopBasis + ')',
+      level: -stopAmt, distance: mtm === null ? null : mtm + stopAmt, validated: stopValidated });
+    if (v && v.exitDte) triggers.push({ kind: 'exit-dte', label: 'Exit at ' + v.exitDte + ' DTE (validated)', level: v.exitDte,
+      distance: Number(c.dte) > 0 ? Number(c.dte) - v.exitDte : null, validated: true });
+    bes.forEach((be) => {
+      if (!spot) return;
+      triggers.push({ kind: 'adjust-spot', label: (spot < be ? 'Adjust/close if spot crosses up through breakeven ' : 'Adjust/close if spot crosses down through breakeven ') + Math.round(be).toLocaleString('en-IN'),
+        level: be, distance: Math.abs(be - spot), sigmaDist: sigma ? Math.abs(be - spot) / sigma : null, validated: false });
+    });
+    if (testedCe && spot && spot < testedCe) triggers.push({ kind: 'adjust-spot', label: 'Call side tested at short strike ' + testedCe.toLocaleString('en-IN') + ' — roll untested put side / add wing',
+      level: testedCe, distance: testedCe - spot, sigmaDist: sigma ? (testedCe - spot) / sigma : null, validated: false });
+    if (testedPe && spot && spot > testedPe) triggers.push({ kind: 'adjust-spot', label: 'Put side tested at short strike ' + testedPe.toLocaleString('en-IN') + ' — roll untested call side / add wing',
+      level: testedPe, distance: spot - testedPe, sigmaDist: sigma ? (spot - testedPe) / sigma : null, validated: false });
+
+    // Nearest trigger by normalized distance (₹ triggers vs plan size,
+    // spot triggers vs 1σ).
+    let nearest = null;
+    triggers.forEach((t) => {
+      if (t.distance === null || t.distance === undefined) return;
+      const norm = t.kind === 'adjust-spot' ? (t.sigmaDist !== null && t.sigmaDist !== undefined ? t.sigmaDist : t.distance / 500)
+        : t.kind === 'exit-dte' ? t.distance / 45
+        : Math.abs(t.distance) / Math.max(1, Math.max(ptAmt || 0, stopAmt || 0));
+      if (!nearest || norm < nearest._norm) nearest = Object.assign({}, t, { _norm: norm });
+    });
+    if (nearest) delete nearest._norm;
+
+    // ── Suggested adjustment legs by family/situation ──
+    const excess = (type) => {
+      const s = legs.filter((l) => l.type === type && l.action === 'SELL').reduce((t, l) => t + Number(l.qty || 0), 0);
+      const b = legs.filter((l) => l.type === type && l.action === 'BUY').reduce((t, l) => t + Number(l.qty || 0), 0);
+      return { s, b, net: s - b };
+    };
+    let suggested = null;
+    const upTested = spot && ((testedCe && spot >= testedCe - 0.25 * (sigma || 400)) || bes.some((be) => spot >= be - 0.25 * (sigma || 400) && be > (testedPe || 0)));
+    const dnTested = spot && ((testedPe && spot <= testedPe + 0.25 * (sigma || 400)) || bes.some((be) => spot <= be + 0.25 * (sigma || 400) && be < (testedCe || Infinity)));
+    if (family === 'ratio') {
+      const ce = excess('CE'), pe = excess('PE');
+      if (ce.net > 0) {
+        const be = bes.filter((x) => spot && x > spot).sort((a, b) => a - b)[0];
+        const k = Math.max(snap50(be || 0), (testedCe || snap50(spot || 0)) + 500);
+        suggested = { mode: 'add', description: 'Cap the call tail: BUY ' + ce.net + '× CE ' + k.toLocaleString('en-IN') + ' (excess shorts) — converts ratio to defined risk above ' + k.toLocaleString('en-IN') + '.',
+          legs: [{ action: 'BUY', type: 'CE', strike: k, qty: ce.net }] };
+      } else if (pe.net > 0) {
+        const be = bes.filter((x) => spot && x < spot).sort((a, b) => b - a)[0];
+        const k = Math.min(snap50(be || Infinity), (testedPe || snap50(spot || 0)) - 500);
+        suggested = { mode: 'add', description: 'Cap the put tail: BUY ' + pe.net + '× PE ' + k.toLocaleString('en-IN') + ' (excess shorts) — converts ratio to defined risk below ' + k.toLocaleString('en-IN') + '.',
+          legs: [{ action: 'BUY', type: 'PE', strike: k, qty: pe.net }] };
+      }
+    } else if (family === 'strangle' || family === 'straddle') {
+      const ce = excess('CE'), pe = excess('PE');
+      const add = [];
+      if (ce.net > 0 && testedCe) add.push({ action: 'BUY', type: 'CE', strike: testedCe + 500, qty: ce.net });
+      if (pe.net > 0 && testedPe) add.push({ action: 'BUY', type: 'PE', strike: testedPe - 500, qty: pe.net });
+      if (add.length) suggested = { mode: 'add', description: 'Add hedge wings 500 pts beyond the shorts — converts naked ' + family + ' to defined-risk condor/fly. Alternative: roll the tested short out for a net credit.', legs: add };
+      else if (ce.b || pe.b) suggested = { mode: 'add', description: 'Long ' + family + ': sell a wing against the tested side to cut theta, or close at PT/stop.', legs: [] };
+    } else if (family === 'condor' || family === 'butterfly') {
+      if (upTested && testedPe && spot) {
+        const ns = snap50(spot - 0.5 * (sigma || 800));
+        const wingPe = legs.filter((l) => l.type === 'PE' && l.action === 'BUY').map((l) => Number(l.strike));
+        const width = Math.max(250, wingPe.length && testedPe ? testedPe - Math.min(...wingPe) : 500);
+        suggested = { mode: 'roll-untested-pe', description: 'Call side tested: roll untested put side up — close short PE ' + testedPe.toLocaleString('en-IN') + ', SELL PE ' + ns.toLocaleString('en-IN') + ' + BUY PE ' + (ns - width).toLocaleString('en-IN') + ' for a net credit; re-centres the profit zone.',
+          legs: [{ action: 'SELL', type: 'PE', strike: ns, qty: excess('PE').s || 1 }, { action: 'BUY', type: 'PE', strike: ns - width, qty: excess('PE').s || 1 }] };
+      } else if (dnTested && testedCe && spot) {
+        const ns = snap50(spot + 0.5 * (sigma || 800));
+        const wingCe = legs.filter((l) => l.type === 'CE' && l.action === 'BUY').map((l) => Number(l.strike));
+        const width = Math.max(250, wingCe.length && testedCe ? Math.max(...wingCe) - testedCe : 500);
+        suggested = { mode: 'roll-untested-ce', description: 'Put side tested: roll untested call side down — close short CE ' + testedCe.toLocaleString('en-IN') + ', SELL CE ' + ns.toLocaleString('en-IN') + ' + BUY CE ' + (ns + width).toLocaleString('en-IN') + ' for a net credit; re-centres the profit zone.',
+          legs: [{ action: 'SELL', type: 'CE', strike: ns, qty: excess('CE').s || 1 }, { action: 'BUY', type: 'CE', strike: ns + width, qty: excess('CE').s || 1 }] };
+      } else {
+        suggested = { mode: 'add', description: 'No side tested yet. If spot reaches a short strike, roll the untested side toward spot for a net credit; inside 7 DTE close or roll out to the next expiry instead of adjusting.', legs: [] };
+      }
+    } else if (family === 'calendar') {
+      suggested = { mode: 'add', description: 'Calendar/diagonal: adjust on front-leg expiry or IV crush — close the near leg and roll it out (sell same strike, next expiry) only for a net credit; exit if spot leaves the tent (±1σ) or IV rank collapses.',
+        legs: c.nextExpiry ? [{ action: 'SELL', type: legs[0].type === 'PE' ? 'PE' : 'CE', strike: snap50(spot || legs[0].strike), qty: 1, expiry: c.nextExpiry }] : [] };
+    } else if (family === 'vertical') {
+      const type = legs[0].type;
+      const k = type === 'CE' ? snap50((spot || 0) + 500) : snap50((spot || 0) - 500);
+      suggested = { mode: 'add', description: 'Vertical tested: roll the whole spread out to the next expiry for a net credit, or close at stop — do not add legs that invert the spread. Optional hedge: BUY ' + type + ' ' + k.toLocaleString('en-IN') + '.',
+        legs: [{ action: 'BUY', type, strike: k, qty: 1 }] };
+    } else if (family === 'directional') {
+      const longCe = legs.some((l) => l.type === 'CE' && l.action === 'BUY');
+      suggested = { mode: 'add', description: longCe ? 'Protect the long call: BUY PE below spot, or sell a CE above to convert to a vertical and cut theta.'
+        : 'Protect the position: buy the opposite wing (PE under a long/future, CE over a short) or convert to a defined-risk vertical.',
+        legs: spot ? [{ action: 'BUY', type: longCe ? 'PE' : 'CE', strike: snap50(spot + (longCe ? -500 : 500)), qty: 1 }] : [] };
+    }
+    // Price suggested legs + resulting expiry max profit/loss.
+    if (suggested && suggested.legs.length && typeof c.priceFor === 'function') {
+      let cost = 0, modeled = false, ok = true;
+      const pricedNew = suggested.legs.map((l) => {
+        const q = c.priceFor(l);
+        if (!q || !Number.isFinite(Number(q.price))) { ok = false; return Object.assign({}, l, { entryPrice: null }); }
+        if (q.modeled) modeled = true;
+        cost += (l.action === 'BUY' ? -1 : 1) * Number(q.price) * Number(l.qty || 1) * lot;
+        return Object.assign({}, l, { entryPrice: Math.round(Number(q.price) * 100) / 100, modeled: !!q.modeled });
+      });
+      suggested.legs = pricedNew;
+      suggested.estNet = ok ? cost : null; // +credit / −debit to add now
+      suggested.modeled = modeled;
+      if (ok) {
+        let combined = legs.concat(pricedNew);
+        if (suggested.mode === 'roll-untested-pe') combined = legs.filter((l) => l.type !== 'PE').concat(pricedNew);
+        if (suggested.mode === 'roll-untested-ce') combined = legs.filter((l) => l.type !== 'CE').concat(pricedNew);
+        const rs = computePayoffStats({ legs: combined, lotSize: lot, spot: spot || legs[0].strike, years, vol: Number(c.ivPct) > 0 ? Number(c.ivPct) / 100 : CONFIG.DEFAULT_IV });
+        suggested.resultMaxProfit = rs.maxProfit;
+        suggested.resultMaxLoss = rs.maxLoss;
+        suggested.combinedLegs = combined;
+      }
+    }
+
+    // ── The call ──
+    let call = 'HOLD', reason = 'Inside the plan: no trigger hit. Nearest trigger below.';
+    const dte = Number.isFinite(Number(c.dte)) && c.dte !== null && c.dte !== undefined ? Math.max(0, Number(c.dte)) : null;
+    if (mtm !== null && ptAmt !== null && mtm >= ptAmt) {
+      call = 'TAKE PROFIT';
+      reason = 'MTM +' + Math.round(mtm).toLocaleString('en-IN') + ' reached the ' + ptBasis + ' target (+' + Math.round(ptAmt).toLocaleString('en-IN') + '). Book it — remaining premium is not worth the gamma/tail risk.';
+    } else if (mtm !== null && stopAmt !== null && mtm <= -stopAmt) {
+      call = 'STOP LOSS';
+      reason = 'MTM −' + Math.round(Math.abs(mtm)).toLocaleString('en-IN') + ' hit the ' + stopBasis + ' stop (−' + Math.round(stopAmt).toLocaleString('en-IN') + '). Close ALL legs; do not average or roll a stopped trade.';
+    } else if (v && v.exitDte && dte !== null && dte <= v.exitDte) {
+      call = 'EXIT';
+      reason = dte + ' DTE ≤ validated ' + v.exitDte + '-DTE exit. Close the trade (tested management), whatever the MTM.';
+    } else if (spot && bes.length && stats.maxLoss === -Infinity
+      && ((unlimitedUp && spot >= Math.max(...bes)) || (!unlimitedUp && spot <= Math.min(...bes)))) {
+      call = 'ADJUST';
+      reason = 'Spot is beyond the breakeven on the UNLIMITED tail side. Hedge now (suggested legs) or close — never let an uncapped short run.';
+    } else if ((upTested || dnTested) && (mtm === null || mtm < 0)) {
+      call = 'ADJUST';
+      reason = (upTested ? 'Call' : 'Put') + ' side is being tested (spot near short strike/breakeven) with MTM ' + (mtm === null ? 'unknown' : '−' + Math.round(Math.abs(mtm)).toLocaleString('en-IN')) + '. ' + (suggested ? suggested.description : 'Roll the untested side or add a hedge wing.');
+    } else if (dte !== null && dte <= 7 && credit > 0 && family !== 'calendar') {
+      call = 'ADJUST';
+      reason = dte + ' DTE: short gamma is now the dominant risk. Close, or roll out to the next expiry for a net credit — do not hold naked/defined credit into expiry week for the last premium.';
+    } else if (family === 'calendar' && dte !== null && dte <= 7) {
+      call = 'ADJUST';
+      reason = dte + ' DTE on the near leg: close/roll the front leg now; the calendar edge decays into pin risk inside a week.';
+    } else if (mtm !== null && mtm > 0 && ptAmt && mtm >= 0.75 * ptAmt) {
+      call = 'HOLD';
+      reason = 'MTM is ' + Math.round(mtm / ptAmt * 100) + '% of the profit target — hold, but tighten: book early if spot turns toward a short strike.';
+    }
+    const pctOf = (base) => (mtm !== null && base) ? mtm / Math.abs(base) * 100 : null;
+    return {
+      family, call, reason, triggers, nearest, suggested,
+      validated: v ? { label: v.label || 'Validated management', figures: v.figures || '', ptValidated, stopValidated } : null,
+      heuristic: !(ptValidated || stopValidated || (v && v.exitDte)),
+      plan: { ptAmt, ptBasis, ptValidated, stopAmt, stopBasis, stopValidated, credit, debit, netPremium },
+      stats: { maxProfit: stats.maxProfit, maxLoss: stats.maxLoss, breakevens: bes, pop: stats.pop },
+      mtm, mtmPctMaxProfit: pctOf(stats.maxProfit === Infinity ? null : stats.maxProfit),
+      mtmPctMaxLoss: pctOf(stats.maxLoss === -Infinity ? null : stats.maxLoss),
+      mtmPctCredit: credit > 0 ? pctOf(credit) : null,
+      spot, sigma, dte,
+      beDistances: spot ? bes.map((be) => ({ be, pts: be - spot, sigma: sigma ? (be - spot) / sigma : null })) : []
+    };
+  }
+
   // Net-credit verdict heuristic (model-based, NOT validated): grades a
   // candidate's credit against its risk. Inputs are evaluateCandidate
   // fields; sigma = 1-sigma expected move in points. Returns
@@ -1589,6 +1849,8 @@
     tailRisk,
     optimizerCandidates,
     creditVerdict,
+    classifyStructure,
+    adjustmentAdvice,
     evaluateCandidate,
     rankCandidates,
     buildRollCandidates,

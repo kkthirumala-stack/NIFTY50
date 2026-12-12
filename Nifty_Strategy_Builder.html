@@ -2368,6 +2368,22 @@
                 <div class="metric"><span class="k">Expected Move (±1σ)</span><span class="v" id="mExpMove">--</span></div>
               </aside>
             </div>
+            <!-- Adjustment Advisor (adjust1): profit/loss-based adjustment
+                 calls for every strategy. Validated management (D1/D4 3x
+                 stop, PT50 rows, PR 21-DTE, A1/A9/A11) is labelled
+                 VALIDATED with figures; all other rules are heuristic,
+                 not backtested. Suggested-leg prices: live chain where
+                 available, ~model otherwise. -->
+            <section id="adjustmentAdvisorPanel" aria-label="Adjustment advisor" style="margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
+              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; justify-content:space-between;">
+                <strong style="font-size:13px;">Adjustment Advisor — adjust / hold / exit based on profit &amp; loss</strong>
+                <span style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+                  <label class="field tight"><span>Profit target % (blank = plan)</span><input id="adjPtPct" type="number" min="5" max="300" step="5" placeholder="plan" style="width:80px;"></label>
+                  <label class="field tight"><span>Stop × credit (blank = plan)</span><input id="adjStopMult" type="number" min="0.5" max="10" step="0.5" placeholder="plan" style="width:80px;"></label>
+                </span>
+              </div>
+              <div id="adjBody" style="font-size:12px; margin-top:8px;">Load a strategy to see its adjustment plan.</div>
+            </section>
             <div class="skeleton skeleton-metric" id="sklMetrics"></div>
 
             <div class="scenario-row">
@@ -8059,6 +8075,156 @@
         }
       }
 
+// ── Adjustment Advisor (adjust1) ──────────────────────────────
+      // Profit/loss-based adjustment calls for every strategy + custom
+      // legs. Validated management comes from the loaded template's own
+      // pt / stopLossPct / exitDte / conditionalLegs fields (the tested
+      // rules) and is labelled VALIDATED with its stored figures; every
+      // other rule is PayoffMath heuristic, labelled not backtested.
+      const ADJ_VALIDATED_FIGURES = [
+        [/Managed 1:4.*3× Stop \+ Put Spread/, 'D4 validated: +₹13,36,953 · 66.3% win (45-DTE after-tax, 92 trades) — 3× stop + conditional put spread'],
+        [/Managed 1:4.*3× Stop/, 'D1 validated: +₹13,83,739 · 76.1% win (45-DTE after-tax, 92 trades) — 3× loss-only stop'],
+        [/Canvas A9/, 'A9 validated: +₹9,92,646 · 70.7% win (45-DTE after-tax, 92 trades) — LDA put spread, no stop/PT tested'],
+        [/Canvas A11/, 'A11 validated: +₹11,56,289 · 81.5% win (45-DTE after-tax split-IV, 92 trades) — Profit Boost, edge concentrated, no stop/PT tested'],
+        [/Canvas A1/, 'A1 validated: +₹6,32,605 · 100% win (28 trades only) — regime-gated entry, hold to expiry, no adjustment tested'],
+        [/Smooth Profile 1:4.*PT 50%/, 'S5 validated: +₹2,48,466 · 93.5% win (45-DTE after-tax, 92 trades) — PT50 exit only, no stop tested'],
+        [/Wide Iron Condor.*PT 50%/, 'Validated: +₹28,594 · 87.0% win (45-DTE after-tax, 92 trades) — PT50 exit'],
+        [/PR Sundar/, 'Validated: +₹2,22,001 · 75.6% win (45 bullish trades) — PT50 + 21-DTE exit, no stop tested']
+      ];
+      function adjTemplateByName(name) {
+        if (!name) return null;
+        const pools = [templates, templates45, templates75, templatesPB, templatesPR, templatesSM, templatesMG, templatesCV, templatesADJ];
+        for (const pool of pools) { const t = (pool || []).find((x) => x.name === name); if (t) return t; }
+        return null;
+      }
+      function adjValidatedFor(name) {
+        const tpl = adjTemplateByName(name);
+        if (!tpl) return null;
+        const fig = ADJ_VALIDATED_FIGURES.find(([re]) => re.test(name || ''));
+        const hasRule = (tpl.pt > 0) || (tpl.stopLossPct >= 300) || (tpl.exitDte > 0) || !!tpl.conditionalLegs || !!fig;
+        if (!hasRule) return null;
+        return {
+          ptPct: tpl.pt > 0 ? tpl.pt : null,
+          stopMultiple: tpl.stopLossPct >= 300 ? tpl.stopLossPct / 100 : null,
+          exitDte: tpl.exitDte > 0 ? tpl.exitDte : null,
+          label: 'VALIDATED management' + (tpl.conditionalLegs ? ' (conditional legs armed in simulator)' : ''),
+          figures: fig ? fig[1] : 'Tested management on this card — stored card figures govern (45-DTE after-tax unless stated).'
+        };
+      }
+      function adjEsc(v) { return String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+      function adjAdviceFor(legs, name, mtm, expiryStr) {
+        const lot = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
+        const spot = getSpot() || getAtm() || 0;
+        const exp = expiryStr || effectiveExpiry();
+        const dte = expiryDte(exp);
+        const years = Math.max(0.001, timeToExpiryYearsFor(exp));
+        const sigma = expectedMoveSigma(spot, years);
+        const greeks = spot > 0 ? PayoffMath.portfolioGreeks(legs, spot, years, atmIvDecimal(), PayoffMath.CONFIG.RISK_FREE_RATE, lot) : null;
+        const nextExpiry = (state.expiries || []).find((e) => e !== exp && (expiryDte(e) || 0) > (dte || 0)) || null;
+        const advice = PayoffMath.adjustmentAdvice({
+          legs, lotSize: lot, spot, mtm, dte, sigma,
+          ivPct: atmIvCeFirstPct(), delta: greeks ? greeks.delta : null, theta: greeks ? greeks.theta : null,
+          templateName: name, validated: adjValidatedFor(name),
+          thresholds: {
+            ptPct: Number(document.getElementById('adjPtPct')?.value) || null,
+            stopMultiple: Number(document.getElementById('adjStopMult')?.value) || null
+          },
+          nextExpiry,
+          priceFor: (l) => {
+            const probe = { action: l.action, type: l.type, strike: l.strike, qty: l.qty, expiry: l.expiry || exp };
+            const q = quoteFor(probe);
+            if (q !== null) return { price: q, modeled: false };
+            const m = modeledLtpFor(probe);
+            return m !== null ? { price: m, modeled: true } : null;
+          }
+        });
+        advice._greeks = greeks;
+        advice._ivPct = atmIvCeFirstPct();
+        return advice;
+      }
+      let __adjLastAdvice = null;
+      function renderAdjustmentAdvisor() {
+        const body = document.getElementById('adjBody');
+        if (!body) return;
+        if (!state.legs.length) {
+          body.innerHTML = 'Load a strategy (or add custom legs) to see its adjustment plan — profit target, hard stop, spot triggers and suggested adjustment legs.';
+          __adjLastAdvice = null;
+          return;
+        }
+        const mtmVals = state.legs.map((l) => unrealizedProfit(l));
+        const mtm = mtmVals.some((v) => v !== null) ? mtmVals.reduce((t, v) => t + (v || 0), 0) : null;
+        const mtmModel = state.legs.some((l) => ltpFor(l).modeled);
+        const a = adjAdviceFor(state.legs, state.activeTemplateName, mtm, effectiveExpiry());
+        __adjLastAdvice = a;
+        const callColor = { 'HOLD': 'var(--teal)', 'TAKE PROFIT': 'var(--green)', 'STOP LOSS': 'var(--red)', 'ADJUST': 'var(--amber)', 'EXIT': 'var(--amber)' }[a.call] || 'var(--text)';
+        const fmtExt = (v) => v === null || v === undefined ? '--' : (v === Infinity || v === -Infinity ? 'Unlimited' : formatMoney(v));
+        const pct = (v) => v === null || v === undefined || !Number.isFinite(v) ? '--' : v.toFixed(0) + '%';
+        const fresh = mtm === null || Math.abs(mtm) < 1;
+        let deployHtml = '';
+        if (fresh && a.stats) {
+          const verdict = PayoffMath.creditVerdict(
+            { netPremium: a.plan.netPremium, maxProfit: a.stats.maxProfit === Infinity ? null : a.stats.maxProfit,
+              maxLoss: a.stats.maxLoss === -Infinity ? null : a.stats.maxLoss, pop: a.stats.pop,
+              beSigma: a.beDistances.length ? Math.min(...a.beDistances.map((d) => Math.abs(d.sigma ?? 99))) : null },
+            { lotSize: number($('#lotSize')?.value) || 65, sigma: a.sigma });
+          deployHtml = `<div style="margin:6px 0;"><strong>Deploy check (before entry):</strong> net ${a.plan.credit > 0 ? 'credit ' + formatMoney(a.plan.credit) : 'debit ' + formatMoney(a.plan.debit)} · credit verdict <strong>${adjEsc(verdict.grade)}</strong> <span class="muted">(${adjEsc(verdict.reason)} — heuristic, model-based, not validated)</span>. Plan before deploying: take profit ${a.plan.ptAmt ? '+' + formatMoney(a.plan.ptAmt) : '--'}, hard stop ${a.plan.stopAmt ? '−' + formatMoney(a.plan.stopAmt) : '--'}.</div>`;
+        }
+        const trigHtml = a.triggers.map((t) => {
+          const dist = t.distance === null || t.distance === undefined ? ''
+            : t.kind === 'adjust-spot' ? ` <span class="muted">(${Math.round(Math.abs(t.distance)).toLocaleString('en-IN')} pts away${t.sigmaDist !== null && t.sigmaDist !== undefined ? ', ' + Math.abs(t.sigmaDist).toFixed(2) + 'σ' : ''})</span>`
+            : t.kind === 'exit-dte' ? ` <span class="muted">(${Math.round(t.distance)} days away)</span>`
+            : ` <span class="muted">(${formatMoney(Math.abs(t.distance))} away)</span>`;
+          const isNear = a.nearest && a.nearest.label === t.label;
+          return `<li${isNear ? ' style="font-weight:700;"' : ''}>${adjEsc(t.label)}${dist} <span class="muted">[${t.validated ? 'VALIDATED' : 'heuristic'}]</span>${isNear ? ' ← nearest' : ''}</li>`;
+        }).join('');
+        let suggHtml = '';
+        if (a.suggested) {
+          const s = a.suggested;
+          suggHtml = `<div style="margin:6px 0;"><strong>Suggested adjustment:</strong> ${adjEsc(s.description)}`;
+          if (s.legs && s.legs.length) {
+            suggHtml += '<br>' + s.legs.map((l) => `${l.action} ${l.qty}× ${l.type} ${Number(l.strike).toLocaleString('en-IN')}${l.expiry ? ' ' + adjEsc(l.expiry) : ''} @ ${l.entryPrice === null || l.entryPrice === undefined ? '--' : (l.modeled ? '~' : '') + Number(l.entryPrice).toFixed(2)}`).join(' · ');
+            if (s.estNet !== null && s.estNet !== undefined) suggHtml += `<br>Est. ${s.estNet >= 0 ? 'credit' : 'cost'} to adjust now: <strong>${s.modeled ? '~' : ''}${formatMoney(Math.abs(s.estNet))}</strong>${s.modeled ? ' (~model prices)' : ''} · resulting max profit <strong>${fmtExt(s.resultMaxProfit)}</strong> / max loss <strong>${fmtExt(s.resultMaxLoss)}</strong> (expiry, current legs + adjustment).`;
+            suggHtml += ` <button class="btn small" type="button" id="adjLoadBtn">Load adjustment legs (preview)</button>`;
+          }
+          suggHtml += '</div>';
+        }
+        body.innerHTML =
+          `<div style="display:flex; gap:14px; flex-wrap:wrap; align-items:baseline;">`
+          + `<span style="font-size:16px; font-weight:800; color:${callColor};">CALL: ${adjEsc(a.call)}</span>`
+          + `<span class="muted">${adjEsc(state.activeTemplateName || 'Custom legs')} · ${adjEsc(a.family)} · spot ${a.spot ? Math.round(a.spot).toLocaleString('en-IN') : '--'} · ${a.dte !== null && a.dte !== undefined ? Math.round(a.dte) + ' DTE' : '-- DTE'} · ATM IV ${a._ivPct ? a._ivPct.toFixed(1) + '%' : '--'}${a._greeks ? ' · Δ ' + a._greeks.delta.toFixed(0) + ' · θ/day ' + formatMoney(a._greeks.theta) : ''}</span></div>`
+          + `<div style="margin:4px 0;">${adjEsc(a.reason)}</div>`
+          + `<div class="muted" style="margin:4px 0;">MTM ${mtm === null ? '--' : (mtmModel ? '~' : '') + formatMoney(mtm)} (${pct(a.mtmPctMaxProfit)} of max profit · ${pct(a.mtmPctMaxLoss)} of max loss${a.mtmPctCredit !== null ? ' · ' + pct(a.mtmPctCredit) + ' of credit' : ''}) · breakeven(s) ${a.stats && a.stats.breakevens.length ? a.stats.breakevens.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : '--'}${a.beDistances.length ? ' (' + a.beDistances.map((d) => (d.pts >= 0 ? '+' : '') + Math.round(d.pts).toLocaleString('en-IN') + ' pts' + (d.sigma !== null ? ' / ' + d.sigma.toFixed(2) + 'σ' : '')).join(' · ') + ')' : ''}</div>`
+          + deployHtml
+          + (a.validated ? `<div style="margin:4px 0;"><strong>${adjEsc(a.validated.label)}:</strong> ${adjEsc(a.validated.figures)}${a.dte !== null && a.dte !== undefined && (a.dte < 38 || a.dte > 52) ? ' <span class="muted">Validated at ~45 DTE — current expiry is ' + Math.round(a.dte) + ' DTE, so entry credit/plan levels differ; select a ~45-DTE expiry for the validated trade.</span>' : ''}</div>` : '')
+          + `<div class="muted" style="margin:4px 0;">${a.heuristic ? 'Heuristic — not backtested. ' : ''}Triggers marked [heuristic] are rules of thumb, not validated management; [VALIDATED] triggers are the tested rule for this card.</div>`
+          + (trigHtml ? `<ul style="margin:4px 0 4px 18px; padding:0;">${trigHtml}</ul>` : '')
+          + suggHtml;
+        const btn = document.getElementById('adjLoadBtn');
+        if (btn) btn.addEventListener('click', applyAdjustmentPreview);
+      }
+      function applyAdjustmentPreview() {
+        const a = __adjLastAdvice;
+        if (!a || !a.suggested || !a.suggested.combinedLegs) { toast('No priced adjustment legs to load.'); return; }
+        const ok = typeof confirm === 'function'
+          ? confirm('Replace current legs with the adjusted set?\n\n' + a.suggested.description + '\n\nCurrent legs are replaced (entry prices of existing legs are kept; new legs enter at current live/~model prices).')
+          : true;
+        if (!ok) return;
+        state.legs = a.suggested.combinedLegs.map((l) => ({
+          action: l.action, type: l.type, strike: Number(l.strike), qty: Number(l.qty || 1),
+          entryPrice: l.entryPrice === null || l.entryPrice === undefined ? null : Number(l.entryPrice),
+          entryPriceManual: true, entryPriceTyped: false,
+          entryPriceSource: l.entryPriceSource || (l.modeled ? 'model' : null),
+          entryIv: l.entryIv ?? null, expiry: l.expiry || null
+        }));
+        clearSelectedStrategy();
+        toast('Adjustment legs loaded — review strikes/prices before deploying. Heuristic, not backtested.');
+        renderAll();
+      }
+      ['adjPtPct', 'adjStopMult'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', () => { try { renderAdjustmentAdvisor(); } catch (_) {} });
+      });
+      window.renderAdjustmentAdvisor = renderAdjustmentAdvisor;
+
       function drawCombinedChart(canvas) {
         if (!canvas) return;
         const hasPositions = state.legs.length > 0;
@@ -9509,7 +9675,10 @@
           body.innerHTML = groups.length ? groups.map((g, gi) => {
             const st = pfStats(g.positions);
             const detail = g.positions.map((x) => `${x.entrySource === 'model' || x.entrySource === 'cached' ? '~' : ''}${x.side} ${x.lots || 1}× ${x.type} ${x.strike} @ ${x.entryPrice == null ? '--' : Number(x.entryPrice).toFixed(2)}`).join('<br>');
-            return `<tr><td><strong>${pfEsc(g.name)}</strong><br><span class="muted">${pfEsc(g.book)}</span></td><td>${pfEsc(g.expiry || '--')}</td><td class="num">${g.positions.length}</td><td>${detail}</td>`
+            const pfMtm = (() => { let t = 0, any = false; for (const x of g.positions) { const row = (state.chain?.records?.data || []).find((r) => r.expiryDate === (x.expiry || state.expiry) && Number(r.strikePrice) === Number(x.strike)); const ltp = Number(row?.[x.type]?.lastPrice); if (Number.isFinite(ltp) && ltp > 0 && x.entryPrice != null) { t += (ltp - Number(x.entryPrice)) * (x.side === 'BUY' ? 1 : -1) * Number(x.lots || 1) * (number($('#lotSize')?.value) || 65); any = true; } } return any ? t : null; })();
+            const pfAdv = st.priced ? adjAdviceFor(st.legs, g.name, pfMtm, g.expiry || state.expiry) : null;
+            const pfAdvLine = pfAdv ? `<br><span style="font-size:10.5px;"><strong>Advisor: ${pfEsc(pfAdv.call)}</strong> <span class="muted">(${pfEsc(pfAdv.family)}${pfAdv.heuristic ? ', heuristic — not backtested' : ', validated plan'}) · PT ${pfAdv.plan.ptAmt ? '+' + formatMoney(pfAdv.plan.ptAmt) : '--'} · Stop ${pfAdv.plan.stopAmt ? '−' + formatMoney(pfAdv.plan.stopAmt) : '--'}${pfAdv.nearest ? ' · nearest: ' + pfEsc(pfAdv.nearest.label) : ''}</span></span>` : '';
+            return `<tr><td><strong>${pfEsc(g.name)}</strong><br><span class="muted">${pfEsc(g.book)}</span>${pfAdvLine}</td><td>${pfEsc(g.expiry || '--')}</td><td class="num">${g.positions.length}</td><td>${detail}</td>`
               + `<td class="num">${st.netPremium === null ? '--' : formatMoney(st.netPremium)}</td><td class="num positive">${fmtExt(st.maxProfit)}</td><td class="num negative">${fmtExt(st.maxLoss)}</td>`
               + `<td class="num ${(st.pnlAtSpot || 0) >= 0 ? 'positive' : 'negative'}">${st.pnlAtSpot === null ? '--' : formatMoney(st.pnlAtSpot)}</td>`
               + `<td style="white-space:nowrap;"><button class="btn small" type="button" data-pf-close="${gi}">Close</button> <button class="btn small" type="button" data-pf-remove="${gi}">Remove</button></td></tr>`;
@@ -11891,6 +12060,7 @@
           // sidebar scroll and open adjustment notes across the rebuild.
           guardedRender(renderStrategies, 'renderStrategies');
           guardedRender(renderMetrics, 'renderMetrics');
+          guardedRender(renderAdjustmentAdvisor, 'renderAdjustmentAdvisor');
           guardedRender(() => drawCombinedChart($('#payoffChart')), 'drawCombinedChart');
           guardedRender(renderOptionChain, 'renderOptionChain');
           guardedRender(renderPayoffTable, 'renderPayoffTable');

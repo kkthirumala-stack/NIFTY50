@@ -786,3 +786,102 @@ test('layout9 creditVerdict: Good/Fair/Poor with reasons, debit + tail handled',
   assert.match(debit.reason, /net debit 100 pts/);
   assert.equal(PM.creditVerdict({}, {}).grade, 'Poor');
 });
+
+test('adjust1: classifyStructure covers every family', () => {
+  const L = (action, type, strike, qty = 1, expiry) => ({ action, type, strike, qty, entryPrice: 100, expiry });
+  assert.equal(PM.classifyStructure([L('BUY','CE',26200), L('SELL','CE',26700,4)]), 'ratio');
+  assert.equal(PM.classifyStructure([L('SELL','PE',24900), L('BUY','PE',24400), L('SELL','CE',26900), L('BUY','CE',27400)]), 'condor');
+  assert.equal(PM.classifyStructure([L('SELL','CE',27000), L('SELL','PE',25000)]), 'strangle');
+  assert.equal(PM.classifyStructure([L('SELL','CE',26000), L('SELL','PE',26000)]), 'straddle');
+  assert.equal(PM.classifyStructure([L('BUY','CE',25500), L('SELL','CE',26000,2), L('BUY','CE',26500)]), 'butterfly');
+  assert.equal(PM.classifyStructure([L('SELL','CE',26000,1,'15-Dec-2026'), L('BUY','CE',26000,1,'25-Jan-2027')]), 'calendar');
+  assert.equal(PM.classifyStructure([L('SELL','PE',25000), L('BUY','PE',24500)]), 'vertical');
+  assert.equal(PM.classifyStructure([L('BUY','CE',26000)]), 'directional');
+  assert.equal(PM.classifyStructure([]), 'other');
+});
+
+test('adjust1: condor PT/stop trigger math + TAKE PROFIT / ADJUST calls, heuristic labelled', () => {
+  const condor = [
+    { action:'SELL', type:'PE', strike:24900, qty:1, entryPrice:131 },
+    { action:'BUY', type:'PE', strike:24400, qty:1, entryPrice:75 },
+    { action:'SELL', type:'CE', strike:26900, qty:1, entryPrice:217 },
+    { action:'BUY', type:'CE', strike:27400, qty:1, entryPrice:108 }];
+  const credit = (131 - 75 + 217 - 108) * 65; // 10725
+  const hold = PM.adjustmentAdvice({ legs: condor, lotSize: 65, spot: 25922, mtm: 1000, dte: 43, sigma: 1100, ivPct: 13 });
+  assert.equal(hold.family, 'condor');
+  assert.equal(hold.call, 'HOLD');
+  assert.equal(hold.plan.credit, credit);
+  assert.equal(hold.plan.ptAmt, credit / 2, 'heuristic PT = 50% of max profit (= credit here)');
+  assert.equal(hold.plan.stopAmt, Math.min(2 * credit, Math.abs(hold.stats.maxLoss)), 'heuristic stop 2x credit capped at max loss');
+  assert.equal(hold.heuristic, true);
+  assert.ok(hold.triggers.every((t) => t.validated === false), 'no validated label without validated rule');
+  assert.ok(hold.nearest, 'nearest trigger present');
+  const tp = PM.adjustmentAdvice({ legs: condor, lotSize: 65, spot: 25922, mtm: credit / 2, dte: 43, sigma: 1100 });
+  assert.equal(tp.call, 'TAKE PROFIT');
+  const tested = PM.adjustmentAdvice({ legs: condor, lotSize: 65, spot: 26850, mtm: -3000, dte: 30, sigma: 900,
+    priceFor: () => ({ price: 60, modeled: true }) });
+  assert.equal(tested.call, 'ADJUST');
+  assert.equal(tested.suggested.mode, 'roll-untested-pe');
+  assert.equal(tested.suggested.legs[0].type, 'PE');
+  assert.ok(tested.suggested.legs[0].strike > 24900, 'untested put side rolled up toward spot');
+  assert.equal(tested.suggested.legs[0].strike - tested.suggested.legs[1].strike, 500, 'original wing width preserved');
+  assert.ok(Number.isFinite(tested.suggested.resultMaxLoss), 'resulting max loss computed');
+  assert.equal(tested.suggested.modeled, true, '~model pricing flagged');
+});
+
+test('adjust1: validated D1 3x stop + PT50 labelled VALIDATED, heuristic stop never 3x', () => {
+  const ratio = [
+    { action:'BUY', type:'CE', strike:26200, qty:1, entryPrice:300 },
+    { action:'SELL', type:'CE', strike:26700, qty:4, entryPrice:180 }];
+  const credit = (4 * 180 - 300) * 65;
+  const d1 = PM.adjustmentAdvice({ legs: ratio, lotSize: 65, spot: 25922, mtm: -3 * credit, dte: 40, sigma: 1000,
+    validated: { stopMultiple: 3, label: 'D1', figures: '+₹13,83,739 · 76.1%' },
+    priceFor: () => ({ price: 40, modeled: true }) });
+  assert.equal(d1.family, 'ratio');
+  assert.equal(d1.call, 'STOP LOSS');
+  assert.equal(d1.plan.stopAmt, 3 * credit);
+  assert.equal(d1.plan.stopValidated, true);
+  assert.equal(d1.heuristic, false);
+  assert.equal(d1.suggested.legs[0].qty, 3, 'hedge wing covers excess shorts');
+  assert.ok(Number.isFinite(d1.suggested.resultMaxLoss), 'tail capped after hedge');
+  const plain = PM.adjustmentAdvice({ legs: ratio, lotSize: 65, spot: 25922, mtm: 0, dte: 40, sigma: 1000 });
+  assert.equal(plain.plan.stopAmt, 2 * credit, 'unvalidated ratio stop defaults 2x, never the validated 3x');
+  assert.equal(plain.plan.stopValidated, false);
+  const pt50 = PM.adjustmentAdvice({ legs: ratio, lotSize: 65, spot: 25922, mtm: credit / 2, dte: 40, sigma: 1000,
+    validated: { ptPct: 50, label: 'S5 PT50', figures: '+₹2,48,466 · 93.5%' } });
+  assert.equal(pt50.call, 'TAKE PROFIT');
+  assert.equal(pt50.plan.ptAmt, credit / 2, 'validated PT50 = 50% of entry premium');
+  assert.equal(pt50.plan.ptValidated, true);
+  const userOverride = PM.adjustmentAdvice({ legs: ratio, lotSize: 65, spot: 25922, mtm: 0, dte: 40, sigma: 1000,
+    validated: { stopMultiple: 3 }, thresholds: { stopMultiple: 1.5 } });
+  assert.equal(userOverride.plan.stopAmt, 1.5 * credit);
+  assert.equal(userOverride.plan.stopValidated, false, 'user override is not the validated rule');
+});
+
+test('adjust1: debit, strangle wings, calendar, PR exit-DTE, unpriced legs', () => {
+  const debitVert = [
+    { action:'BUY', type:'CE', strike:26000, qty:1, entryPrice:200 },
+    { action:'SELL', type:'CE', strike:26500, qty:1, entryPrice:80 }];
+  const dv = PM.adjustmentAdvice({ legs: debitVert, lotSize: 65, spot: 25922, mtm: -0.5 * 120 * 65, dte: 30, sigma: 900 });
+  assert.equal(dv.family, 'vertical');
+  assert.equal(dv.plan.debit, 120 * 65);
+  assert.equal(dv.call, 'STOP LOSS', 'debit stop at 50% of debit');
+  const strangle = [
+    { action:'SELL', type:'CE', strike:27000, qty:1, entryPrice:90 },
+    { action:'SELL', type:'PE', strike:25000, qty:1, entryPrice:95 }];
+  const sg = PM.adjustmentAdvice({ legs: strangle, lotSize: 65, spot: 25922, mtm: 0, dte: 40, sigma: 1000,
+    priceFor: () => ({ price: 30, modeled: false }) });
+  assert.equal(sg.suggested.legs.length, 2, 'both wings suggested');
+  assert.ok(Number.isFinite(sg.suggested.resultMaxLoss), 'naked strangle becomes defined');
+  const cal = PM.adjustmentAdvice({ legs: [
+    { action:'SELL', type:'CE', strike:26000, qty:1, entryPrice:120, expiry:'15-Dec-2026' },
+    { action:'BUY', type:'CE', strike:26000, qty:1, entryPrice:220, expiry:'25-Jan-2027' }],
+    lotSize: 65, spot: 25922, mtm: -500, dte: 5, sigma: 400, nextExpiry: '25-Jan-2027' });
+  assert.equal(cal.family, 'calendar');
+  assert.equal(cal.call, 'ADJUST', 'near-leg expiry week adjusts');
+  const pr = PM.adjustmentAdvice({ legs: debitVert, lotSize: 65, spot: 25922, mtm: 100, dte: 21, sigma: 900,
+    validated: { ptPct: 50, exitDte: 21, label: 'PR', figures: '+₹2,22,001 · 75.6%' } });
+  assert.equal(pr.call, 'EXIT', 'validated 21-DTE exit fires');
+  const unpriced = PM.adjustmentAdvice({ legs: [{ action:'BUY', type:'CE', strike:26000, qty:1, entryPrice:null }], lotSize: 65, spot: 25922 });
+  assert.match(unpriced.reason, /Entry prices missing/, 'never silent blank');
+});

@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -3912,4 +3912,47 @@ test('onepage4: More Tools has no empty category headings', () => {
   assert.ok(src.includes("querySelectorAll(':scope > details')"), 'leftover tool sections still relocated');
   // Stored validated figures untouched by this round.
   assert.ok(src.includes('maxLoss: 23831'), 'stored figure unchanged');
+});
+
+test('adjust1: Adjustment Advisor panel + validated labels + portfolio status line', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  assert.ok(T.getSpot() > 0, 'chain landed');
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(src.includes('id="adjustmentAdvisorPanel"'), 'panel in Strategy Builder tab');
+  assert.ok(src.includes('Heuristic — not backtested'), 'heuristic honesty label present');
+  assert.ok(src.includes('maxLoss: 23831'), 'stored figure unchanged');
+  // Plain condor: heuristic plan, deploy check, triggers with nearest.
+  T.loadTemplate('Long Range Wide Iron Condor ±1000/±1500');
+  await flush();
+  T.renderAdjustmentAdvisor();
+  let html = el(page, '#adjBody').innerHTML;
+  assert.match(html, /CALL: (HOLD|ADJUST|TAKE PROFIT|STOP LOSS)/, 'clear call shown');
+  assert.match(html, /condor/, 'family classified');
+  assert.match(html, /Take profit at/, 'PT trigger level shown');
+  assert.match(html, /Hard stop at/, 'stop trigger level shown');
+  assert.match(html, /nearest/, 'nearest trigger marked');
+  assert.match(html, /\[heuristic\]/, 'unvalidated triggers labelled heuristic');
+  // D1: validated 3x stop with figures.
+  const v = T.adjValidatedFor('Managed 1:4 Call Ratio Spread (3× Stop)');
+  assert.equal(v.stopMultiple, 3);
+  assert.match(v.figures, /13,83,739/);
+  assert.equal(T.adjValidatedFor('Long Range Wide Iron Condor ±1000/±1500'), null, 'hold condor has no validated management');
+  T.loadTemplate('Managed 1:4 Call Ratio Spread (3× Stop)');
+  await flush();
+  T.renderAdjustmentAdvisor();
+  html = el(page, '#adjBody').innerHTML;
+  assert.match(html, /VALIDATED/, 'validated label on D1');
+  assert.match(html, /76\.1%/, 'validated figures shown');
+  assert.match(html, /Validated at ~45 DTE/, 'tenor honesty: fake chain expiry is not 45 DTE, debit-priced load is not the validated credit trade');
+  assert.match(html, /Hard stop at −[\d,]+ \(50% of debit\)/, 'stop falls back to heuristic debit basis, not labelled validated 3x');
+  // Portfolio compact advisor line per position.
+  T.addLegsToPortfolio(T.state.legs, T.state.activeTemplateName, T.state.expiry);
+  T.renderOnePagePortfolio();
+  const pfHtml = el(page, '#pfOpenBody').innerHTML;
+  assert.match(pfHtml, /Advisor: (HOLD|ADJUST|TAKE PROFIT|STOP LOSS|EXIT)/, 'portfolio advisor status line');
+  assert.match(pfHtml, /PT \+₹/, 'portfolio PT level');
+  assert.match(pfHtml, /Stop −₹/, 'portfolio stop level');
 });
