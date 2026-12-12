@@ -3941,7 +3941,7 @@ test('adjust1: Adjustment Advisor panel + validated labels + portfolio status li
   assert.match(v.figures, /13,83,739/);
   const holdV = T.adjValidatedFor('Long Range Wide Iron Condor ±1000/±1500');
   assert.equal(holdV.hold, true, 'hold condor validated management = hold to expiry');
-  assert.match(holdV.figures, /Validated management: hold to expiry \(\+₹82,648 · 77\.2% win, 45-DTE after-tax, 92 trades\); PT\/stop below are heuristic alternatives, not the validated plan\./);
+  assert.match(holdV.figures, /Hold to expiry is the tested plan \(\+₹82,648 · 77\.2% win, 45-DTE after-tax, 92 trades\); PT\/stop below are heuristic alternatives, not the validated plan\./);
   T.loadTemplate('Managed 1:4 Call Ratio Spread (3× Stop)');
   await flush();
   T.renderAdjustmentAdvisor();
@@ -3968,7 +3968,7 @@ test('adjust2: advisor leg-expiry DTE + mismatch note, nearest kinds, POP matche
   await flush();
   T.renderAdjustmentAdvisor();
   let html = el(page, '#adjBody').innerHTML;
-  assert.match(html, /Validated management: hold to expiry/, 'hold-validated stated explicitly');
+  assert.match(html, /Hold to expiry is the tested plan/, 'hold-validated stated explicitly');
   assert.match(html, /PT\/stop below are heuristic alternatives, not the validated plan/);
   assert.match(html, /nearest spot trigger/, 'spot nearest marked');
   assert.match(html, /nearest ₹ trigger/, 'money nearest marked');
@@ -3991,4 +3991,51 @@ test('adjust2: advisor leg-expiry DTE + mismatch note, nearest kinds, POP matche
       'mismatch note with leg vs selector expiry');
     assert.ok(html.includes('expiry ' + legExp), 'header DTE/expiry from legs, not selector');
   }
+});
+
+test('adjust3: expiry pin keeps validated identity; strike change downgrades with reason; no copy dup', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const D1 = 'Managed 1:4 Call Ratio Spread (3× Stop)';
+  T.loadTemplate(D1);
+  await flush();
+  assert.equal(T.state.activeTemplateName, D1, 'D1 loaded');
+  const fireLeg = (cls, value) => {
+    const target = { value, classList: { contains: (c) => c === cls },
+      closest: () => ({ dataset: { leg: '0' } }) };
+    (el(page, '#legsBody')._listeners.change || []).forEach((f) => f({ target }));
+  };
+  // Pin every leg explicitly to the main expiry (non-structural).
+  const exp = T.state.expiry;
+  T.state.legs.forEach((l, i) => {
+    const target = { value: exp, classList: { contains: (c) => c === 'expiry-select' },
+      closest: () => ({ dataset: { leg: String(i) } }) };
+    (el(page, '#legsBody')._listeners.change || []).forEach((f) => f({ target }));
+  });
+  await flush();
+  assert.equal(T.state.activeTemplateName, D1, 'expiry pinning keeps template identity');
+  T.renderAdjustmentAdvisor();
+  let html = el(page, '#adjBody').innerHTML;
+  assert.ok(html.includes(D1), 'advisor still names D1, not Custom legs');
+  assert.match(html, /D1 validated: \+₹13,83,739/, 'validated D1 line survives pinning');
+  assert.match(html, /3×|3x/, 'validated 3x stop, not heuristic 2x');
+  assert.ok(!/Custom legs — legs changed/.test(html), 'no downgrade note after pinning');
+  // Structural edit: change a strike -> downgrade WITH reason.
+  fireLeg('strike-select', String(T.state.legs[0].strike + 500));
+  await flush();
+  assert.equal(T.state.activeTemplateName, null, 'strike change downgrades to custom');
+  T.renderAdjustmentAdvisor();
+  html = el(page, '#adjBody').innerHTML;
+  assert.ok(html.includes('legs changed from ' + D1 + ' — validated plan no longer applies'),
+    'downgrade reason stated');
+  assert.ok(!/D1 validated/.test(html), 'validated line gone after structural edit');
+  // Copy dedupe on hold-validated card.
+  T.loadTemplate('Long Range Wide Iron Condor ±1000/±1500');
+  await flush();
+  T.renderAdjustmentAdvisor();
+  html = el(page, '#adjBody').innerHTML;
+  assert.ok(!/VALIDATED management \(hold to expiry\): Validated management/.test(html), 'no duplicated validated copy');
+  assert.match(html, /VALIDATED management \(hold to expiry\):<\/strong> Hold to expiry is the tested plan/);
 });

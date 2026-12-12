@@ -7861,6 +7861,11 @@
       }
 
       function clearSelectedStrategy() {
+        // adjust3: remember WHY identity was lost so the advisor can say
+        // "legs changed from <template> — validated plan no longer applies"
+        // instead of silently flipping to heuristic Custom legs.
+        if (state.activeTemplateName) state.templateDowngradeNote =
+          'legs changed from ' + state.activeTemplateName + ' — validated plan no longer applies';
         state.activeTemplateName = null;
         // Round 9: a hand-edited position is no longer the tested
         // structure — clear any armed conditional legs with the
@@ -8108,8 +8113,8 @@
           // as the validated plan.
           const signed = (n) => (n >= 0 ? '+' : '−') + formatMoney(Math.abs(n));
           let figures;
-          if (Number.isFinite(tpl.dte45FullNet)) figures = 'Validated management: hold to expiry (' + signed(tpl.dte45FullNet) + ' · ' + tpl.dte45Win + '% win, 45-DTE after-tax, ' + (tpl.dte45Trades || 92) + ' trades); PT/stop below are heuristic alternatives, not the validated plan.';
-          else if (Number.isFinite(tpl.rollingNet)) figures = 'Validated management: hold to expiry (' + signed(tpl.rollingNet) + ' · ' + tpl.rollingWin + '% win, rolling weekly, ' + (tpl.rollingTrades || 100) + ' trades); PT/stop below are heuristic alternatives, not the validated plan.';
+          if (Number.isFinite(tpl.dte45FullNet)) figures = 'Hold to expiry is the tested plan (' + signed(tpl.dte45FullNet) + ' · ' + tpl.dte45Win + '% win, 45-DTE after-tax, ' + (tpl.dte45Trades || 92) + ' trades); PT/stop below are heuristic alternatives, not the validated plan.';
+          else if (Number.isFinite(tpl.rollingNet)) figures = 'Hold to expiry is the tested plan (' + signed(tpl.rollingNet) + ' · ' + tpl.rollingWin + '% win, rolling weekly, ' + (tpl.rollingTrades || 100) + ' trades); PT/stop below are heuristic alternatives, not the validated plan.';
           else figures = 'No validated management on this card — hold to expiry is the untested default; PT/stop below are heuristic alternatives, not a validated plan.';
           return { ptPct: null, stopMultiple: null, exitDte: null, hold: true, label: 'VALIDATED management (hold to expiry)', figures };
         }
@@ -8178,6 +8183,7 @@
         const mtmVals = state.legs.map((l) => unrealizedProfit(l));
         const mtm = mtmVals.some((v) => v !== null) ? mtmVals.reduce((t, v) => t + (v || 0), 0) : null;
         const mtmModel = state.legs.some((l) => ltpFor(l).modeled);
+        if (state.activeTemplateName) state.templateDowngradeNote = null;
         const a = adjAdviceFor(state.legs, state.activeTemplateName, mtm, effectiveExpiry());
         __adjLastAdvice = a;
         const callColor = { 'HOLD': 'var(--teal)', 'TAKE PROFIT': 'var(--green)', 'STOP LOSS': 'var(--red)', 'ADJUST': 'var(--amber)', 'EXIT': 'var(--amber)' }[a.call] || 'var(--text)';
@@ -8218,6 +8224,7 @@
           `<div style="display:flex; gap:14px; flex-wrap:wrap; align-items:baseline;">`
           + `<span style="font-size:16px; font-weight:800; color:${callColor};">CALL: ${adjEsc(a.call)}</span>`
           + `<span class="muted">${adjEsc(state.activeTemplateName || 'Custom legs')} · ${adjEsc(a.family)} · spot ${a.spot ? Math.round(a.spot).toLocaleString('en-IN') : '--'} · expiry ${adjEsc(a._legExpiry || '--')} (${a.dte !== null && a.dte !== undefined ? Math.round(a.dte) + ' DTE' : '-- DTE'}) · ATM IV ${a._ivPct ? a._ivPct.toFixed(1) + '%' : '--'}${a._greeks ? ' · Δ ' + a._greeks.delta.toFixed(0) + ' · θ/day ' + formatMoney(a._greeks.theta) : ''}</span></div>`
+          + (!state.activeTemplateName && state.templateDowngradeNote ? `<div style="margin:4px 0; color:var(--amber);">Custom legs — ${adjEsc(state.templateDowngradeNote)}; triggers below are heuristic.</div>` : '')
           + (a._expiryMismatch ? `<div style="margin:4px 0; color:var(--amber);">Legs at ${adjEsc(a._legExpiry)}; selector ${adjEsc(a._selectorExpiry)} — reload strategy to re-price at the selector expiry. Advisor DTE/MTM use the leg expiry.</div>` : '')
           + `<div style="margin:4px 0;">${adjEsc(a.reason)}</div>`
           + `<div class="muted" style="margin:4px 0;">MTM ${mtm === null ? '--' : (mtmModel ? '~' : '') + formatMoney(mtm)} (${pct(a.mtmPctMaxProfit)} of max profit · ${pct(a.mtmPctMaxLoss)} of max loss${a.mtmPctCredit !== null ? ' · ' + pct(a.mtmPctCredit) + ' of credit' : ''}) · breakeven(s) ${a.stats && a.stats.breakevens.length ? a.stats.breakevens.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : '--'}${a.beDistances.length ? ' (' + a.beDistances.map((d) => (d.pts >= 0 ? '+' : '') + Math.round(d.pts).toLocaleString('en-IN') + ' pts' + (d.sigma !== null ? ' / ' + d.sigma.toFixed(2) + 'σ' : '')).join(' · ') + ')' : ''}</div>`
@@ -12471,9 +12478,14 @@
         const leg = state.legs[Number(row.dataset.leg)];
         if (!leg) return;
 
-        if (e.target.classList.contains('action-select')) leg.action = e.target.value;
-        if (e.target.classList.contains('qty-input')) leg.qty = Math.max(1, Math.floor(number(e.target.value)));
+        // adjust3: only STRUCTURAL edits (side/qty/type/strike) downgrade
+        // a loaded template to custom. Pinning a leg expiry or typing an
+        // entry price keeps template identity + validated management.
+        let structuralEdit = false;
+        if (e.target.classList.contains('action-select')) { structuralEdit = leg.action !== e.target.value; leg.action = e.target.value; }
+        if (e.target.classList.contains('qty-input')) { const q = Math.max(1, Math.floor(number(e.target.value))); structuralEdit = leg.qty !== q; leg.qty = q; }
         if (e.target.classList.contains('type-select')) {
+          structuralEdit = leg.type !== e.target.value;
           leg.type = e.target.value;
           if (leg.type === 'FUT') {
             // Switching to a future re-strikes the leg: no strike, no
@@ -12485,6 +12497,7 @@
           }
         }
         if (e.target.classList.contains('strike-select')) {
+          structuralEdit = leg.strike !== Number(e.target.value);
           leg.strike = Number(e.target.value);
           if (!leg.entryPriceManual) leg.entryPrice = repriceLegForExpiry(leg);
         }
@@ -12517,7 +12530,7 @@
           }
         }
 
-        clearSelectedStrategy();
+        if (structuralEdit) clearSelectedStrategy();
         renderAll();
       });
 
