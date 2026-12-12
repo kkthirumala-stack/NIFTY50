@@ -4330,7 +4330,7 @@
           <div id="hmmResult" style="margin-top:12px; padding:12px; background:var(--panel-alt); border:1px solid var(--border); border-radius:6px; font-size:12px; font-weight:700; display:none;"></div>
 
           <h4 style="font-size:12px; margin-top:24px;">Risk of Ruin & Expectancy</h3>
-          <p class="muted" style="font-size:11px;">Monte Carlo block-bootstrap risk of ruin and expectancy (avg winner / avg loser ratio) from Optopsy &amp; Bhav research.</p>
+          <p class="muted" style="font-size:11px;">Monte Carlo simulation (i.i.d. wins/losses with ±20% payoff jitter — not a block bootstrap of observed trades) and expectancy (avg winner / avg loser ratio).</p>
           <div class="rule-grid">
             <label class="field tight"><span>Starting Capital ₹</span><input type="number" id="rorCapital" value="500000" step="10000" style="min-width:140px;"></label>
             <label class="field tight"><span>Trades (N)</span><input type="number" id="rorTrades" value="100" step="10" min="10" max="1000" style="min-width:120px;"></label>
@@ -4362,13 +4362,13 @@
             </div>
           </div>
 
-          <h4 style="font-size:12px; margin-top:24px;">Permutation Test (Statistical Significance)</h3>
-          <p class="muted" style="font-size:11px;">Shuffle trade outcomes 10,000× to test if backtest P&L is statistically significant or just luck (FDR-corrected).</p>
+          <h4 style="font-size:12px; margin-top:24px;">Simulated Outcomes Check (assumed win rate)</h3>
+          <p class="muted" style="font-size:11px;">Generates 100 simulated trades from the assumed win rate / avg win / avg loss above and compares their totals with Observed P&L. This is not a permutation test of real trades and carries no significance/FDR claim.</p>
           <div class="rule-grid">
             <label class="field tight"><span>Permutations</span><input type="number" id="permCount" value="10000" step="1000" min="1000" max="50000" style="min-width:140px;"></label>
             <label class="field tight"><span>Observed P&L ₹</span><input type="number" id="permObs" value="50000" step="1000" style="min-width:140px;"></label>
           </div>
-          <button class="btn primary" id="calcPermBtn" type="button" style="margin-top:12px;">Run Permutation Test</button>
+          <button class="btn primary" id="calcPermBtn" type="button" style="margin-top:12px;">Run Simulated Outcomes Check</button>
           <div id="permResult" style="margin-top:12px; padding:12px; background:var(--panel-alt); border:1px solid var(--border); border-radius:6px; font-size:12px; font-weight:700; display:none;"></div>
 
         </div>
@@ -4393,23 +4393,6 @@
   <script>
     (() => {
       'use strict';
-      // Math.erf polyfill for older JS environments (Node < 17, some browsers)
-      if (typeof Math.erf !== 'function') {
-        Math.erf = function(x) {
-          // Abramowitz and Stegun approximation (max error ~1.5e-7)
-          const sign = x >= 0 ? 1 : -1;
-          x = Math.abs(x);
-          const a1 = 0.254829592;
-          const a2 = -0.284496736;
-          const a3 = 1.421413741;
-          const a4 = -1.453152027;
-          const a5 = 1.061405429;
-          const p = 0.3275911;
-          const t = 1 / (1 + p * x);
-          const y = 1 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-x * x);
-          return sign * y;
-        };
-      }
       const $ = (selector) => document.querySelector(selector);
       const $$ = (selector) => document.querySelectorAll(selector);
 
@@ -4428,6 +4411,7 @@
         const pm = window.PayoffMath;
         let netDelta = 0, netGamma = 0, netTheta = 0, netVega = 0;
         let grossPremium = 0;
+        const pricedLegs = [];
         let pnl = 0;
         if (pm && legs.length) {
           const r = pm.CONFIG.RISK_FREE_RATE;
@@ -4447,14 +4431,28 @@
             netVega += g.vega * mult;
             const price = pm.optionModelPrice(type, spot, strike, yrs, iv, r);
             const entry = Number(leg.entryPrice || price);
+            pricedLegs.push({ action, type, strike, qty, entryPrice: entry });
             grossPremium += entry * qty * lotSize;
             pnl += (price - entry) * mult;
           }
         }
         const slPct = Number(window.ui ? window.ui('btStopLossPct')?.valueAsNumber ?? 0 : 0);
         const ptPct = Number(window.ui ? window.ui('btProfitTargetPct')?.valueAsNumber ?? 0 : 0);
-        const slAmt = grossPremium * slPct / 100;
-        const ptAmt = grossPremium * ptPct / 100;
+        // Capital at risk = shared margin estimate (SPAN-style for shorts,
+        // net premium for longs) — NOT gross unsigned premium, which
+        // understated a naked straddle ~9x and overstated debit spreads.
+        // SL/PT ₹ amounts use the same |net premium| base as the simulator's
+        // stop/profit thresholds (BacktestCore.scenario premiumRef).
+        const netPremiumAbs = Math.abs(pricedLegs.reduce((s, l) => s + (l.action === 'BUY' ? 1 : -1) * l.entryPrice * l.qty * lotSize, 0));
+        let capitalAtRisk = grossPremium;
+        if (pm && pricedLegs.length) {
+          try {
+            const est = pm.estimateMargin(pricedLegs, spot, lotSize);
+            if (est && Number.isFinite(est.totalMargin)) capitalAtRisk = est.totalMargin;
+          } catch (_) { /* fall back to gross premium */ }
+        }
+        const slAmt = netPremiumAbs * slPct / 100;
+        const ptAmt = netPremiumAbs * ptPct / 100;
         const fmt = (n) => (n >= 0 ? '+' : '') + Math.round(n).toLocaleString('en-IN');
         // Capital at risk is a magnitude, not a P&L — it never takes a '+'.
         // (5 Dec 2026: the panel showed "+1,17,621" for capital at risk.)
@@ -4468,7 +4466,7 @@
             <div class="k">Net P&L</div>
             <div class="v" style="color:${color}">${fmt(pnl)}</div>
             <div class="k" style="margin-top:8px;">Capital at risk</div>
-            <div class="v" style="color:var(--muted)">${fmtMag(grossPremium)}</div>
+            <div class="v" style="color:var(--muted)">${fmtMag(capitalAtRisk)}</div>
             <div style="font-size:10px; color:var(--muted); margin-top:6px;">Live model mark of the current builder legs at today's spot/IV — not the simulator's Day-0 P&L (see the stepper). It re-marks as time decays, so a few rupees of drift between refreshes is the live mark moving, not a trade.</div>
           </div>
           <div class="risk-rows">
@@ -4477,7 +4475,7 @@
             <div class="risk-row"><span class="k">Theta / day</span><span class="v">${netTheta >= 0 ? '+' : ''}${netTheta.toFixed(0)}</span></div>
             <div class="risk-row"><span class="k">Vega / 1%</span><span class="v">${netVega >= 0 ? '+' : ''}${netVega.toFixed(0)}</span></div>
             <div class="risk-row"><span class="k">Lots</span><span class="v">${lots}</span></div>
-            <div class="risk-row"><span class="k">SL / PT</span><span class="v">${slPct ? 'SL '+slPct+'%' : '–'} ${ptPct ? 'PT '+ptPct+'%' : '–'}</span></div>
+            <div class="risk-row"><span class="k">SL / PT</span><span class="v">${slPct ? `SL ${slPct}% (₹${fmtMag(slAmt)})` : '–'} ${ptPct ? `PT ${ptPct}% (₹${fmtMag(ptAmt)})` : '–'}</span></div>
           </div>
         `;
       }
@@ -7925,10 +7923,7 @@
                 const years = Math.max(0.0001, timeToExpiryYearsFor(legExpiry(leg)));
                 const vol = impliedVolatilityFor(leg, years); const strike = number(leg.strike);
                 if (!vol || !spot) return;
-                const sigmaTime = vol * Math.sqrt(years);
-                const d1 = (Math.log(spot / strike) + (PayoffMath.CONFIG.RISK_FREE_RATE + vol * vol / 2) * years) / sigmaTime;
-                const phi = Math.exp(-0.5 * d1 * d1) / Math.sqrt(2 * Math.PI);
-                const theta = -(spot * phi * vol / (2 * Math.sqrt(years))) / 365;
+                const theta = PayoffMath.optionGreeks(leg.type, spot, strike, years, vol).theta;
                 netTheta += theta * (leg.action === 'BUY' ? 1 : -1) * units(leg);
               });
               const sign = netTheta >= 0 ? '+' : '';
@@ -8305,17 +8300,6 @@
         return { maxProfit: stats ? stats.maxProfit : null, maxLoss: stats ? stats.maxLoss : null, breakevens: (stats && stats.breakevens) || [], pop };
       }
 
-      function payoffAtPaper(spot, legs, lotSize) {
-        return legs.reduce((sum, leg) => {
-          const entry = Number(leg.entryPrice);
-          if (leg.entryPrice === null || leg.entryPrice === undefined || !Number.isFinite(entry) || entry < 0) return sum;
-          const strike = Number(leg.strike);
-          const qty = Number(leg.qty) * lotSize;
-          const intrinsic = leg.type === 'CE' ? Math.max(spot - strike, 0) : Math.max(strike - spot, 0);
-          const diff = leg.action === 'BUY' ? intrinsic - entry : entry - intrinsic;
-          return sum + diff * qty;
-        }, 0);
-      }
 
       function updateMarketHeader() {
         const spot = getSpot();
@@ -9561,16 +9545,29 @@
       // Now every render publishes (template loads, leg edits, rolls),
       // but the key is rewritten only when the strategy itself changed,
       // so chain refreshes and spot ticks don't spam storage events.
-      // Empty legs never overwrite the last published strategy.
+      // Empty legs never overwrite the last published strategy — except a
+      // clear AFTER a publish in this session, which publishes a tombstone
+      // so the simulator stops resurrecting the cleared strategy.
       let __lastPublishedStrategyKey = '';
       function publishBuilderStrategy(extra) {
         try {
           if (typeof localStorage === 'undefined') return false;
           const legs = (state.legs || []).filter((l) => l && Number.isFinite(Number(l.strike)));
-          if (!legs.length) return true;
+          const lotSizeVal = Number(document.getElementById('lotSize')?.value) || 65;
+          if (!legs.length) {
+            if (__lastPublishedStrategyKey) {
+              localStorage.setItem('opstra_standalone_state', JSON.stringify({
+                activeTemplateName: '', legs: [], anchor: null, spot: null,
+                lotSize: lotSizeVal, expiry: state.expiry || null,
+                publishedAt: new Date().toISOString()
+              }));
+              __lastPublishedStrategyKey = '';
+            }
+            return true;
+          }
           const anchor = (typeof getStrategyAnchor === 'function' ? getStrategyAnchor() : null)
             || (typeof getSpot === 'function' ? getSpot() : null) || 0;
-          const key = JSON.stringify([state.activeTemplateName || '', state.expiry || '', anchor,
+          const key = JSON.stringify([state.activeTemplateName || '', state.expiry || '', anchor, lotSizeVal,
             legs.map((l) => [l.action, l.type, Number(l.strike), Number(l.qty) || 1])]);
           // The key is the strategy only (never the separate-window dates):
           // a dated publish must survive the next render, so a plain
@@ -11711,9 +11708,10 @@ function finishBacktest() {
       // historical series, day by day, with the trade's own recorded entry
       // premiums and the backtest engine's cost formula — so the final day
       // matches the backtest's realized P&L. Daily marks are Black-Scholes
-      // (rate 0, identical to the engine — verified in node) at each day's
-      // historical spot & ATM IV. The TRUE expiry sets time-to-expiry, so
-      // trades exited early (e.g. Workbench 45→5 DTE) are priced correctly.
+      // at the shared-engine rate (6.5%, identical to simulateStrategy
+      // pricing) at each day's historical spot & ATM IV. The TRUE expiry sets
+      // time-to-expiry, so trades exited early (e.g. Workbench 45→5 DTE) are
+      // priced correctly.
       let btPayoffDaywiseChart = null;
       let btPayoffDaywiseRows = null;
 
@@ -11777,7 +11775,7 @@ function finishBacktest() {
           const isExit = (iso === trade.exitDate) || (i === days.length - 1);
           const years = Math.max(0, (Date.parse(expiryIso) - Date.parse(iso)) / 86400000 / 365);
           const curPrems = trade.legs.map((l, j) => isExit ? exitPrems[j]
-            : PayoffMath.optionModelPrice(l.type, spot, l.strike, years, iv, 0));
+            : PayoffMath.optionModelPrice(l.type, spot, l.strike, years, iv));
           const curPremium = curPrems.reduce((sum, pr, j) => sum + (trade.legs[j].action === 'BUY' ? -1 : 1) * pr * trade.legs[j].qty * lotSize, 0);
           const gross = entryPremium - curPremium;
           const costs = btPayoffDaywiseCosts(trade.legs, entryPrems, curPrems, brokerage, slippage, lotSize, trade.entryDate, iso, isExit && Number(trade.exitDte) === 0);
@@ -12370,28 +12368,8 @@ function finishBacktest() {
         // local copy priced at r=0 and understated entry credits (the 1:4
         // Call Ratio read ₹29,717/trade instead of ₹39,563, −₹9,846),
         // so Day-by-Day totals ran on a different rate than the validated
-        // figures. __ncdf below is still used for the entry deltas.
-        const __ncdf = (x) => {
-          // Standard normal CDF via Abramowitz-Stegun (accurate to ~1e-7)
-          const t2 = 1 / (1 + 0.2316419 * Math.abs(x));
-          const d = 0.3989423 * Math.exp(-x * x / 2);
-          const p = d * t2 * (0.3193815 + t2 * (-0.3565638 + t2 * (1.781478 + t2 * (-1.821256 + t2 * 1.330274))));
-          return x > 0 ? 1 - p : p;
-        };
-        const __ninv = (u) => {
-          // Inverse standard normal (Acklam) for realistic terminal returns
-          u = Math.min(1 - 1e-9, Math.max(1e-9, u));
-          const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
-          const b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01];
-          const c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
-          const d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
-          const pl = 0.02425, ph = 1 - pl;
-          let q, r;
-          if (u < pl) { q = Math.sqrt(-2 * Math.log(u)); return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
-          if (u > ph) { q = Math.sqrt(-2 * Math.log(1-u)); return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
-          q = u - 0.5; r = q * q;
-          return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
-        };
+        // figures. Entry deltas and the inverse-normal draw use the shared
+        // PayoffMath Greeks/inverse-CDF (no local clones).
         function bsPremium(spotPrice, strike, dteDays, iv, type) {
           const T = Math.max(0, dteDays) / 365;
           const intrinsic = type === 'CE' ? Math.max(0, spotPrice - strike) : Math.max(0, strike - spotPrice);
@@ -12453,7 +12431,7 @@ function finishBacktest() {
         } else {
           const T = Math.max(1, holdDays) / 365;
           const sigma = Math.max(0.05, expiryIV) * Math.sqrt(T);
-          spotAtExit = spot * Math.exp(-0.5 * sigma * sigma + sigma * __ninv(__synthRng()));
+          spotAtExit = spot * Math.exp(-0.5 * sigma * sigma + sigma * PayoffMath.normalInv(__synthRng()));
         }
         // Exit is marked at the EXIT day's observed ATM IV, not the entry
         // day's — IV moves between entry and exit, and marking at the
@@ -12577,10 +12555,7 @@ function finishBacktest() {
         const entryDeltas = legs.map((leg, i) => {
           const tau = Math.max(0.001, entryDte / 365);
           const iv = Math.max(0.01, expiryIV);
-          const sqrtTau = Math.sqrt(tau);
-          const d1 = Math.log(spot / leg.strike) / (iv * sqrtTau) + 0.5 * iv * sqrtTau;
-          const nd1 = __ncdf(d1);
-          return leg.type === 'CE' ? nd1 : nd1 - 1;
+          return PayoffMath.optionGreeks(leg.type, spot, leg.strike, tau, iv).delta;
         });
 
         trades.push({
@@ -17552,7 +17527,7 @@ function finishBacktest() {
         const pValue = exceedCount / perms;
         const significant = pValue < 0.05;
         $('#permResult').style.display = 'block';
-        $('#permResult').innerHTML = `P-value: ${pValue.toFixed(4)} | ${significant ? 'STATISTICALLY SIGNIFICANT (p < 0.05)' : 'NOT SIGNIFICANT (p ≥ 0.05) — could be luck'}`;
+        $('#permResult').innerHTML = `Simulated exceedance: ${pValue.toFixed(4)} | ${significant ? 'Simulated totals are typically at/above Observed under the assumed inputs above' : 'Simulated totals rarely reach Observed under the assumed inputs above'} (simulation only — not a statistical significance test)`;
         $('#permResult').className = significant ? 'status-line positive' : 'status-line negative';
       });
 

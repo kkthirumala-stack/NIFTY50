@@ -377,12 +377,22 @@
       const cached = localStorage.getItem('opstra_standalone_state');
       if (cached) parsed = JSON.parse(cached);
     } catch (e) {
-      status('Could not read the Builder strategy from browser storage (' + e.message + '). Load a template in the Builder, then click 🔄 Sync from Builder again.');
+      // Quarantine the corrupt payload so the Builder's next publish (or the
+      // default fallback) can proceed instead of failing every Sync forever.
+      try {
+        const raw = localStorage.getItem('opstra_standalone_state');
+        if (raw) localStorage.setItem('opstra_standalone_state.corrupt', raw);
+        localStorage.removeItem('opstra_standalone_state');
+      } catch (_) { /* storage unavailable */ }
+      status('The Builder sync payload in browser storage was corrupt and has been quarantined. Load a template in the Builder (it republishes on change), then click 🔄 Sync from Builder again.');
       return false;
     }
     if (!parsed || !Array.isArray(parsed.legs) || !parsed.legs.length) {
       if (fromButton) {
-        status('No strategy published from the Builder yet — load a template in the Builder first (any template, including bucket rows), then click 🔄 Sync from Builder again. The run below is unchanged.');
+        const cleared = parsed && Array.isArray(parsed.legs) && parsed.legs.length === 0 && parsed.publishedAt;
+        status(cleared
+          ? 'The Builder cleared its strategy (empty legs published). Load a template in the Builder first, then click 🔄 Sync from Builder again. The run below is unchanged.'
+          : 'No strategy published from the Builder yet — load a template in the Builder first (any template, including bucket rows), then click 🔄 Sync from Builder again. The run below is unchanged.');
         return false;
       }
       // First load with nothing published: default 12-Leg Workbench
@@ -399,6 +409,11 @@
     try {
       const newName = parsed.activeTemplateName || 'Custom strategy';
       const newLegs = parsed.legs.map((l) => ({ action: l.action, type: l.type, strike: Number(l.strike), qty: Number(l.qty) || 1, entryPrice: (l.entryPrice === null || l.entryPrice === undefined) ? null : Number(l.entryPrice) }));
+      const badLeg = newLegs.find((l) => !Number.isFinite(l.strike) || !['BUY', 'SELL'].includes(l.action) || !['CE', 'PE', 'FUT'].includes(l.type));
+      if (badLeg) {
+        status('Sync failed — the Builder payload has an invalid leg (action/type/strike). Load a template in the Builder again, then Sync. The previous run is unchanged.');
+        return false;
+      }
       // Is the Builder's publish the strategy already on screen? Without
       // this check a Sync click re-ran the same run and set the identical
       // status text, so it looked like the button did nothing at all.
@@ -416,12 +431,16 @@
       state.syncedAnchor = Number.isFinite(Number(parsed.anchor)) ? Number(parsed.anchor) : null;
       state.autoOffsets = null;
       state.legs = state.syncedLegs.map((l) => ({ ...l }));
-      state.spot = parsed.spot || PayoffMath.CONFIG.FALLBACK_SPOT;
+      state.spot = (Number.isFinite(Number(parsed.spot)) && Number(parsed.spot) > 0) ? Number(parsed.spot) : state.spot;
       document.getElementById('btActiveStrategyTitle').textContent = state.activeTemplateName;
       document.getElementById('btActiveStrategyBadge').textContent = state.legs.length + ' Legs';
       document.getElementById('btSpot').value = state.spot;
       if (parsed.startDate) document.getElementById('btStartDate').value = parsed.startDate;
       if (parsed.endDate) document.getElementById('btEndDate').value = parsed.endDate;
+      else if (parsed.expiry) {
+        const expiryIso = BacktestCore.isoDay(parsed.expiry);
+        if (expiryIso) document.getElementById('btEndDate').value = expiryIso;
+      }
       if (parsed.iv) document.getElementById('btVol').value = parsed.iv;
       if (Number.isInteger(parsed.lotSize) && parsed.lotSize > 0) document.getElementById('btLotSize').value = parsed.lotSize;
       if (Number.isFinite(parsed.slippage)) document.getElementById('btSlippage').value = parsed.slippage;

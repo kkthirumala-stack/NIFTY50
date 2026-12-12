@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { parseBhavcopy } = require('./rebuild-option-history.js');
+const { parseBhavcopy, lastCompletedIstWeekday } = require('./rebuild-option-history.js');
 
 const header = 'TradDt,BizDt,Sgmt,Src,FinInstrmTp,FinInstrmId,ISIN,TckrSymb,SctySrs,XpryDt,FininstrmActlXpryDt,StrkPric,OptnTp,FinInstrmNm,OpnPric,HghPric,LwPric,ClsPric,LastPric,PrvsClsgPric,UndrlygPric,SttlmPric,OpnIntrst,ChngInOpnIntrst,TtlTradgVol';
 
@@ -18,6 +18,16 @@ test('extracts traded NIFTY option closes and underlying spot from NSE UDiFF row
   assert.deepEqual(parseBhavcopy(Buffer.from(csv), '2024-01-02'), {
     date: '2024-01-02',
     spot: 21650.5,
-    quotes: [{ expiry: '2024-01-25', strike: 21500, type: 'CE', close: 105.25, volume: 25 }]
+    quotes: [{ expiry: '2024-01-25', strike: 21500, type: 'CE', close: 105.25, volume: 25 }],
+    iv: { ce: null, pe: null, avg: null }
   });
+});
+
+test('lastCompletedIstWeekday excludes today before 18:00 IST and weekends', () => {
+  // 2026-12-11 is a Friday. 10:00 UTC = 15:30 IST (before publication) -> Thursday 10 Dec.
+  assert.equal(lastCompletedIstWeekday(new Date('2026-12-11T10:00:00Z')), '2026-12-10');
+  // 13:00 UTC = 18:30 IST (after publication) -> today.
+  assert.equal(lastCompletedIstWeekday(new Date('2026-12-11T13:00:00Z')), '2026-12-11');
+  // Saturday 2026-12-12 13:00Z (18:30 IST) -> Friday 11 Dec.
+  assert.equal(lastCompletedIstWeekday(new Date('2026-12-12T13:00:00Z')), '2026-12-11');
 });

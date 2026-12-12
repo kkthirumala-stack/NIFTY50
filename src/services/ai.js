@@ -536,15 +536,32 @@ async function llmRecommend(input, opts) {
     return callOpenAI(apiKey, model, input);
   }
   if (ollamaUrl) {
-    return callOllama(ollamaUrl, opts.ollamaModel || 'llama3', input);
+    const base = validOllamaBase(ollamaUrl);
+    if (!base) {
+      console.warn('Ignoring invalid OLLAMA_URL (must be http(s) without userinfo); falling back to free engine');
+      return null;
+    }
+    return callOllama(base, opts.ollamaModel || 'llama3', input);
   }
   return null; // no LLM configured → fall back to free engine
+}
+
+function validOllamaBase(url) {
+  try {
+    const parsed = new URL(url);
+    if (!['http:', 'https:'].includes(parsed.protocol)) return null;
+    if (parsed.username || parsed.password) return null;
+    return `${parsed.origin}${parsed.pathname.replace(/\/$/, '')}`;
+  } catch {
+    return null;
+  }
 }
 
 async function callOpenAI(apiKey, model, input) {
   const fetch = require('node-fetch');
   const resp = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
+    timeout: 10000,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model,
@@ -567,6 +584,7 @@ async function callOllama(url, model, input) {
   const fetch = require('node-fetch');
   const resp = await fetch(`${url}/api/chat`, {
     method: 'POST',
+    timeout: 10000,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model,
@@ -606,7 +624,19 @@ function validateLlmRecommendation(result, mode) {
       !Number.isFinite(result.probability) || result.probability < 0 || result.probability > 100) {
     throw new Error('LLM returned invalid risk metrics');
   }
-  return { ...result, mode };
+  // Whitelist fields and cap free-text length — never pass through arbitrary
+  // extra keys or unbounded strings from the model.
+  return {
+    strategy: result.strategy.slice(0, 200),
+    probability: result.probability,
+    maxRisk: result.maxRisk,
+    expectedReturn: result.expectedReturn,
+    legs: result.legs.map((leg) => ({
+      action: leg.action, type: leg.type, strike: leg.strike, qty: leg.qty, entryPrice: leg.entryPrice
+    })),
+    explanation: typeof result.explanation === 'string' ? result.explanation.slice(0, 1000) : '',
+    mode
+  };
 }
 
 // ── Public API ──────────────────────────────────────────

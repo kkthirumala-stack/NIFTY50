@@ -13,7 +13,21 @@ const OUTPUT_DIR = path.join(ROOT, 'history');
 const OUTPUT_PATH = path.join(OUTPUT_DIR, 'nifty-option-history.csv.gz');
 const META_PATH = path.join(OUTPUT_DIR, 'nifty-option-history.json');
 const FROM = process.argv[2] || '2024-01-01';
-const TO = process.argv[3] || new Date().toISOString().slice(0, 10);
+// Default end = last COMPLETED IST trading day. Bhavcopy for a session is
+// published in the evening IST; sampling "today" before publication 404s and
+// the date was then persisted as permanently 'unavailable' (skipped forever
+// without --retry-missing) — losing a real trading day.
+function lastCompletedIstWeekday(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
+  }).formatToParts(now);
+  const get = (t) => parts.find(p => p.type === t)?.value;
+  const date = new Date(`${get('year')}-${get('month')}-${get('day')}T00:00:00Z`);
+  if (Number(get('hour')) < 18) date.setUTCDate(date.getUTCDate() - 1);
+  while (date.getUTCDay() === 0 || date.getUTCDay() === 6) date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+const TO = process.argv[3] || lastCompletedIstWeekday();
 const RETRY_MISSING = process.argv.includes('--retry-missing');
 const DELAY_MS = 150;
 const BATCH_SIZE = 3;
@@ -92,6 +106,50 @@ function parseCsvLine(line) {
   return fields;
 }
 
+const BS_RATE = 0.065;
+function normCdf(x) {
+  const ax = Math.abs(x);
+  const t = 1 / (1 + 0.2316419 * ax);
+  const d = 0.3989423 * Math.exp(-ax * ax / 2);
+  const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return x >= 0 ? 1 - p : p;
+}
+function bsPrice(spot, strike, T, sigma, isCall) {
+  if (T <= 0) return isCall ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
+  const d1 = (Math.log(spot / strike) + (BS_RATE + 0.5 * sigma * sigma) * T) / (sigma * Math.sqrt(T));
+  const d2 = d1 - sigma * Math.sqrt(T);
+  const disc = strike * Math.exp(-BS_RATE * T);
+  return isCall ? spot * normCdf(d1) - disc * normCdf(d2) : disc * normCdf(-d2) - spot * normCdf(-d1);
+}
+function ivFromPrice(spot, strike, T, price, isCall) {
+  if (!Number.isFinite(price) || price <= 0.05 || T <= 0) return null;
+  const intrinsic = isCall ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
+  if (price < intrinsic) return null;
+  let lo = 0.001, hi = 2.0;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (bsPrice(spot, strike, T, mid, isCall) < price) lo = mid; else hi = mid;
+  }
+  const iv = (lo + hi) / 2;
+  return (iv > 0.02 && iv < 1.0) ? iv : null;
+}
+// ATM IV (decimal) for the nearest expiry on/after the trade date, inverted
+// from that expiry's ATM CE/PE closes — same convention as
+// scripts/rebuild-daily-history.js. Returns { ce, pe, avg } decimals or nulls.
+function atmIvForDay(spot, date, quotes) {
+  const expiries = [...new Set(quotes.map(q => q.expiry))].filter(e => e >= date).sort();
+  if (!expiries.length) return { ce: null, pe: null, avg: null };
+  const expiry = expiries[0];
+  const atm = Math.round(spot / 50) * 50;
+  const T = Math.max(0, (Date.parse(`${expiry}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86400000) / 365;
+  const ceQ = quotes.find(q => q.expiry === expiry && q.strike === atm && q.type === 'CE');
+  const peQ = quotes.find(q => q.expiry === expiry && q.strike === atm && q.type === 'PE');
+  const ce = ceQ ? ivFromPrice(spot, atm, T, ceQ.close, true) : null;
+  const pe = peQ ? ivFromPrice(spot, atm, T, peQ.close, false) : null;
+  const parts = [ce, pe].filter(v => v !== null);
+  return { ce, pe, avg: parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null };
+}
+
 function parseBhavcopy(buffer, date) {
   const lines = buffer.toString('utf8').split(/\r?\n/).filter(Boolean);
   if (lines.length < 2) throw new Error(`NSE bhavcopy for ${date} is empty.`);
@@ -108,13 +166,14 @@ function parseBhavcopy(buffer, date) {
     throw new Error(`Unsupported NSE bhavcopy columns for ${date}.`);
   }
 
-  let spot = null;
-  const quotes = [];
+  // Spot from VALIDATED rows only (mode of underlying values): a synthetic
+  // first row must not poison the whole day. Quotes deduped by contract
+  // (last wins, matching the consumer map) and expired contracts dropped.
+  const byContract = new Map();
+  const underlyingValues = [];
   for (let i = 1; i < lines.length; i += 1) {
     const row = parseCsvLine(lines[i]);
     if ((row[symbolCol] || '').trim() !== 'NIFTY') continue;
-    const underlying = Number(row[spotCol]);
-    if (spot === null && Number.isFinite(underlying) && underlying > 0) spot = underlying;
 
     const type = (row[typeCol] || '').trim();
     const expiry = (row[expiryCol] || '').trim();
@@ -124,14 +183,21 @@ function parseBhavcopy(buffer, date) {
     const strike = Number(row[strikeCol]);
     const close = Number(row[closeCol]);
     const volume = Number(row[volumeCol]);
-    if (!['CE', 'PE'].includes(type) || !validIso(expiry) || !rawStrike || !rawClose || !rawVolume ||
+    if (!['CE', 'PE'].includes(type) || !validIso(expiry) || expiry < date || !rawStrike || !rawClose || !rawVolume ||
       !Number.isFinite(strike) || strike <= 0 ||
       !Number.isFinite(close) || close < 0 ||
       !Number.isFinite(volume) || volume <= 0) continue;
-    quotes.push({ expiry, strike, type, close, volume });
+    const underlying = Number(row[spotCol]);
+    if (Number.isFinite(underlying) && underlying > 0) underlyingValues.push(underlying);
+    byContract.set(`${expiry}|${strike}|${type}`, { expiry, strike, type, close, volume });
   }
-  if (!Number.isFinite(spot) || spot <= 0) throw new Error(`No NIFTY underlying close in NSE bhavcopy for ${date}.`);
-  return { date, spot, quotes };
+  if (!underlyingValues.length) throw new Error(`No NIFTY underlying close in NSE bhavcopy for ${date}.`);
+  const counts = new Map();
+  for (const v of underlyingValues) counts.set(v, (counts.get(v) || 0) + 1);
+  let spot = underlyingValues[0], bestCount = 0;
+  for (const [v, c] of counts) if (c > bestCount) { bestCount = c; spot = v; }
+  const quotes = [...byContract.values()];
+  return { date, spot, quotes, iv: atmIvForDay(spot, date, quotes) };
 }
 
 function atomicWrite(filePath, data) {
@@ -166,8 +232,10 @@ async function main() {
   let state = { dates: {} };
   if (fs.existsSync(STATE_PATH)) state = JSON.parse(fs.readFileSync(STATE_PATH, 'utf8'));
   state.dates = state.dates || {};
+  const completedTo = lastCompletedIstWeekday();
   const dates = weekdays(FROM, TO);
   let fetched = 0, unavailable = 0, failed = 0;
+  const failedDates = [];
   console.log(`NSE NIFTY options: ${FROM}..${TO} (${dates.length} weekdays). Resuming staged dates.`);
 
   for (let index = 0; index < dates.length; index += BATCH_SIZE) {
@@ -186,7 +254,9 @@ async function main() {
       try {
         const result = await fetchDay(date);
         if (!result) {
-          state.dates[date] = 'unavailable';
+          // Never persist 'unavailable' for a date whose bhavcopy may not be
+          // published yet — it would be skipped forever without --retry-missing.
+          if (date < completedTo) state.dates[date] = 'unavailable';
           unavailable += 1;
         } else {
           atomicWrite(stagedPath, zlib.gzipSync(Buffer.from(JSON.stringify(result))));
@@ -195,6 +265,7 @@ async function main() {
         }
       } catch (error) {
         failed += 1;
+        failedDates.push(date);
         console.error(`[${index + offset + 1}/${dates.length}] ${date}: ${error.message}`);
       }
     }));
@@ -212,17 +283,37 @@ async function main() {
   for (const date of dates) {
     const stagedPath = path.join(STAGING_DIR, `${date}.json.gz`);
     if (!fs.existsSync(stagedPath)) continue;
-    const day = JSON.parse(zlib.gunzipSync(fs.readFileSync(stagedPath)).toString('utf8'));
-    if (day.date !== date || !Number.isFinite(day.spot) || !Array.isArray(day.quotes)) {
-      throw new Error(`Invalid staged NSE data for ${date}.`);
+    let day;
+    try {
+      day = JSON.parse(zlib.gunzipSync(fs.readFileSync(stagedPath)).toString('utf8'));
+      if (day.date !== date || !Number.isFinite(day.spot) || !Array.isArray(day.quotes)) {
+        throw new Error('staged schema mismatch');
+      }
+    } catch (error) {
+      // Quarantine the corrupt stage and clear its resume state so the next
+      // run refetches this date instead of crashing forever.
+      const corruptPath = `${stagedPath}.corrupt-${Date.now()}`;
+      try { fs.renameSync(stagedPath, corruptPath); } catch { /* best effort */ }
+      delete state.dates[date];
+      atomicWrite(STATE_PATH, JSON.stringify(state));
+      throw new Error(`Corrupt staged NSE data for ${date} (${error.message}) quarantined to ${path.basename(corruptPath)}; rerun to refetch.`);
     }
     observedDates.push(date);
+    const ivPct = (v) => (v === null || v === undefined || !Number.isFinite(v) ? '' : (v * 100).toFixed(2));
+    const ivAvg = day.iv ? ivPct(day.iv.avg) : '';
+    const ivCe = day.iv ? ivPct(day.iv.ce) : '';
+    const ivPe = day.iv ? ivPct(day.iv.pe) : '';
     const quotes = day.quotes.slice().sort((a, b) => a.expiry.localeCompare(b.expiry) || a.strike - b.strike || a.type.localeCompare(b.type));
     for (const quote of quotes) {
-      output.push(`${date},${quote.expiry},${day.spot},,,,${quote.strike},${quote.type},${quote.close},${quote.volume},observed`);
+      output.push(`${date},${quote.expiry},${day.spot},${ivAvg},${ivCe},${ivPe},${quote.strike},${quote.type},${quote.close},${quote.volume},observed`);
       quoteCount += 1;
     }
-    if (!quotes.length) output.push([date, '', day.spot, '', '', '', '', '', '', '', 'observed'].join(','));
+    if (!quotes.length) output.push([date, '', day.spot, ivAvg, ivCe, ivPe, '', '', '', '', 'observed'].join(','));
+  }
+  // Publish ONLY when every requested date succeeded: previously a partial
+  // dataset was written (metadata claiming the full range) before the throw.
+  if (failed) {
+    throw new Error(`${failed} archive dates failed (${failedDates.join(', ')}); fix the listed errors and rerun to complete the dataset. Nothing was published.`);
   }
   const csv = Buffer.from(`${output.join('\n')}\n`);
   atomicWrite(OUTPUT_PATH, zlib.gzipSync(csv, { level: 9 }));
@@ -235,12 +326,12 @@ async function main() {
     lastObservedDate: observedDates.at(-1) || null,
     observedDates: observedDates.length,
     unavailableDates: dates.filter(date => state.dates[date] === 'unavailable'),
+    failedDates,
     optionQuotes: quoteCount,
     generatedAt: new Date().toISOString()
   };
   atomicWrite(META_PATH, `${JSON.stringify(metadata, null, 2)}\n`);
   console.log(`WROTE ${OUTPUT_PATH} (${(fs.statSync(OUTPUT_PATH).size / 1024 / 1024).toFixed(2)} MiB gzip, ${quoteCount} traded closes, ${observedDates.length} observed dates).`);
-  if (failed) throw new Error(`${failed} archive dates failed; fix the listed errors and rerun to complete the dataset.`);
 }
 
 if (require.main === module) {
@@ -250,4 +341,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { parseBhavcopy, parseCsvLine, weekdays };
+module.exports = { parseBhavcopy, parseCsvLine, weekdays, lastCompletedIstWeekday };

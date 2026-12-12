@@ -158,7 +158,14 @@
     const requestTimeoutMs = Number.isFinite(settings.requestTimeoutMs)
       ? settings.requestTimeoutMs
       : DEFAULT_REQUEST_TIMEOUT_MS;
+    // Retryable statuses fall through to the next model: 404 (model
+    // unavailable/retired), 429 (rate limited), 503 (overloaded). A total
+    // deadline bounds the whole fallback chain.
+    const RETRYABLE_STATUSES = new Set([404, 429, 503]);
+    const totalDeadlineMs = Number.isFinite(settings.totalDeadlineMs) ? settings.totalDeadlineMs : 180000;
+    const startedAt = Date.now();
     for (let modelIndex = 0; modelIndex < MODELS.length; modelIndex += 1) {
+      if (Date.now() - startedAt > totalDeadlineMs) break;
       const requestSignal = createRequestSignal(settings.signal, requestTimeoutMs);
       try {
         let response;
@@ -187,11 +194,17 @@
           if (shouldRetryTimedOutRequest(error, settings.signal, requestSignal, modelIndex, requestTimeoutMs)) {
             continue;
           }
-          if (response.status === 503 && modelIndex < MODELS.length - 1) continue;
+          if (RETRYABLE_STATUSES.has(response.status) && modelIndex < MODELS.length - 1) {
+            await new Promise(resolve => setTimeout(resolve, 1000 * (modelIndex + 1)));
+            continue;
+          }
           throw new Error(`Gemini returned an unreadable response (HTTP ${response.status}).`);
         }
         if (!response.ok) {
-          if (response.status === 503 && modelIndex < MODELS.length - 1) continue;
+          if (RETRYABLE_STATUSES.has(response.status) && modelIndex < MODELS.length - 1) {
+            await new Promise(resolve => setTimeout(resolve, 1000 * (modelIndex + 1)));
+            continue;
+          }
           const providerMessage = payload && payload.error && payload.error.message;
           throw new Error(providerMessage
             ? `Gemini request failed (HTTP ${response.status}): ${providerMessage}`

@@ -18,6 +18,7 @@ const {
   getOneSigmaRange,
   expectedMove,
   computeStrategyCosts,
+  normalInv,
   sttRatesForDate,
   lotSizeForExpiryDate
 } = require('./payoff-math.js');
@@ -495,4 +496,12 @@ test('lotSizeForExpiryDate reflects the Oct-2025 NSE lot revision (75 -> 65)', (
   assert.equal(lotSizeForExpiryDate('2025-06-01', 25), 25);
   // Unparseable expiry keeps the current lot.
   assert.equal(lotSizeForExpiryDate('not-a-date'), 65);
+});
+
+test('normalInv matches known quantiles', () => {
+  assert.ok(Math.abs(normalInv(0.5)) < 1e-9);
+  assert.ok(Math.abs(normalInv(0.975) - 1.959964) < 1e-4);
+  assert.ok(Math.abs(normalInv(0.84) - 0.994458) < 1e-4);
+  assert.ok(Math.abs(normalInv(0.025) + 1.959964) < 1e-4);
+  assert.ok(Math.abs(normalInv(0.001) + 3.090232) < 1e-3);
 });

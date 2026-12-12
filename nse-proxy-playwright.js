@@ -12,10 +12,25 @@ let browser = null;
 let page = null;
 let nseCookies = '';
 
-// Initialize Playwright browser
+// Initialize Playwright browser (memoized: concurrent requests share one
+// in-flight init; any failure closes + nulls refs so the next call retries
+// instead of wedging on a half-initialized browser forever).
+let browserInitPromise = null;
 async function initBrowser() {
   if (browser) return;
-  
+  if (browserInitPromise) return browserInitPromise;
+  browserInitPromise = doInitBrowser()
+    .catch(async (error) => {
+      try { if (browser) await browser.close(); } catch { /* best effort */ }
+      browser = null;
+      page = null;
+      throw error;
+    })
+    .finally(() => { browserInitPromise = null; });
+  return browserInitPromise;
+}
+
+async function doInitBrowser() {
   browser = await chromium.launch({
     headless: true,
     args: [
@@ -32,6 +47,8 @@ async function initBrowser() {
     ]
   });
   
+  browser.on('disconnected', () => { browser = null; page = null; });
+
   const context = await browser.newContext({
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
     viewport: { width: 1920, height: 1080 },
@@ -91,7 +108,7 @@ async function initNseSession() {
     
     const cookies = await page.context().cookies('https://www.nseindia.com');
     nseCookies = cookies.map(c => `${c.name}=${c.value}`).join('; ');
-    console.log('NSE session initialized, cookies:', nseCookies.substring(0, 100) + '...');
+    console.log('NSE session initialized, cookies:', cookies.length + ' present');
     
     // Verify we can fetch API
     const testResponse = await page.evaluate(async () => {
@@ -116,7 +133,7 @@ async function initNseSession() {
     try {
       const cookies = await page.context().cookies();
       nseCookies = cookies.map(c => `${c.name}=${c.value}`).join('; ');
-      console.log('Got cookies:', nseCookies.substring(0, 100) + '...');
+      console.log('Got cookies:', cookies.length + ' present');
     } catch (e2) {
       console.error('Alternative also failed:', e2.message);
     }
@@ -128,7 +145,7 @@ async function initNseSession() {
 async function fetchOptionChain(symbol = 'NIFTY', expiry = '') {
   if (!page) await initBrowser();
   
-  const url = `https://www.nseindia.com/api/option-chain-indices?symbol=${symbol}${expiry ? `&expiryDate=${encodeURIComponent(expiry)}` : ''}`;
+  const url = `https://www.nseindia.com/api/option-chain-indices?symbol=${encodeURIComponent(symbol)}${expiry ? `&expiryDate=${encodeURIComponent(expiry)}` : ''}`;
   
   // Try using page.evaluate first (browser context)
   try {
@@ -183,7 +200,7 @@ async function fetchOptionChain(symbol = 'NIFTY', expiry = '') {
 async function fetchQuotes(symbol = 'NIFTY') {
   if (!page) await initBrowser();
   
-  const url = `https://www.nseindia.com/api/quote-equity?symbol=${symbol}&section=trade_info`;
+  const url = `https://www.nseindia.com/api/quote-equity?symbol=${encodeURIComponent(symbol)}&section=trade_info`;
   
   try {
     const data = await page.evaluate(async (url) => {
@@ -280,12 +297,22 @@ app.get('/health', (req, res) => res.json({
   nseSession: !!nseCookies 
 }));
 
-// Graceful shutdown
-process.on('SIGINT', async () => {
-  console.log('Shutting down...');
-  if (browser) await browser.close();
+// Graceful shutdown (SIGINT + SIGTERM; browser close is time-bounded so a
+// hung Chromium cannot block container/systemd stops forever).
+async function shutdown(signal) {
+  console.log(`${signal} received, shutting down...`);
+  try {
+    if (browser) {
+      await Promise.race([
+        browser.close(),
+        new Promise(resolve => setTimeout(resolve, 5000))
+      ]);
+    }
+  } catch { /* best effort */ }
   process.exit(0);
-});
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
 
 // Start server
 app.listen(PORT, async () => {
