@@ -885,3 +885,31 @@ test('adjust1: debit, strangle wings, calendar, PR exit-DTE, unpriced legs', () 
   const unpriced = PM.adjustmentAdvice({ legs: [{ action:'BUY', type:'CE', strike:26000, qty:1, entryPrice:null }], lotSize: 65, spot: 25922 });
   assert.match(unpriced.reason, /Entry prices missing/, 'never silent blank');
 });
+
+test('adjust2: nearest spot (sigma) vs nearest money, 0.11sigma BE is nearest risk; POP override; hold validated', () => {
+  // D1-like ratio: downside BE ~144 pts below spot at sigma ~1300 (0.11σ),
+  // take-profit ₹ distance small vs huge stop — old normalized ranking
+  // marked take-profit nearest; spot trigger must surface.
+  const ratio = [
+    { action:'BUY', type:'CE', strike:26200, qty:1, entryPrice:300 },
+    { action:'SELL', type:'CE', strike:26700, qty:4, entryPrice:180 }];
+  const credit = (4 * 180 - 300) * 65;
+  // spot just above a breakeven: construct via condor BE near spot instead
+  const condor = [
+    { action:'SELL', type:'PE', strike:25900, qty:1, entryPrice:200 },
+    { action:'BUY', type:'PE', strike:25400, qty:1, entryPrice:80 },
+    { action:'SELL', type:'CE', strike:26900, qty:1, entryPrice:100 },
+    { action:'BUY', type:'CE', strike:27400, qty:1, entryPrice:40 }];
+  const a = PM.adjustmentAdvice({ legs: condor, lotSize: 65, spot: 25860, mtm: 0, dte: 43, sigma: 1300, ivPct: 13,
+    validated: { hold: true, label: 'VALIDATED management (hold to expiry)', figures: 'Validated management: hold to expiry (+₹82,648 · 77.2% win, 45-DTE after-tax, 92 trades); PT/stop below are heuristic alternatives, not the validated plan.' },
+    pop: 63.4 });
+  assert.ok(a.nearestSpot, 'nearest spot trigger present');
+  assert.ok(Math.abs(a.nearestSpot.sigmaDist) < 0.5, 'BE within 0.5σ: ' + a.nearestSpot.sigmaDist);
+  assert.equal(a.nearest.label, a.nearestSpot.label, 'nearest = nearest spot risk, not take-profit');
+  assert.ok(a.nearestMoney && (a.nearestMoney.kind === 'take-profit' || a.nearestMoney.kind === 'stop-loss'), 'nearest ₹ trigger separate');
+  assert.equal(a.stats.pop, 63.4, 'POP override = analysis POP, one computation path');
+  assert.equal(a.validated.hold, true);
+  assert.match(a.validated.figures, /hold to expiry \(\+₹82,648 · 77\.2% win, 45-DTE after-tax, 92 trades\); PT\/stop below are heuristic/);
+  assert.equal(a.heuristic, true, 'PT/stop remain heuristic under hold-validated');
+  assert.ok(a.triggers.every((x) => x.validated === false), 'no trigger labelled validated under hold');
+});

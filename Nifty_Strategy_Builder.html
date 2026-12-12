@@ -8102,7 +8102,17 @@
         if (!tpl) return null;
         const fig = ADJ_VALIDATED_FIGURES.find(([re]) => re.test(name || ''));
         const hasRule = (tpl.pt > 0) || (tpl.stopLossPct >= 300) || (tpl.exitDte > 0) || !!tpl.conditionalLegs || !!fig;
-        if (!hasRule) return null;
+        if (!hasRule) {
+          // Validated management is HOLD TO EXPIRY (no PT/stop/exit tested):
+          // say so explicitly so the heuristic PT/stop below is never read
+          // as the validated plan.
+          const signed = (n) => (n >= 0 ? '+' : '−') + formatMoney(Math.abs(n));
+          let figures;
+          if (Number.isFinite(tpl.dte45FullNet)) figures = 'Validated management: hold to expiry (' + signed(tpl.dte45FullNet) + ' · ' + tpl.dte45Win + '% win, 45-DTE after-tax, ' + (tpl.dte45Trades || 92) + ' trades); PT/stop below are heuristic alternatives, not the validated plan.';
+          else if (Number.isFinite(tpl.rollingNet)) figures = 'Validated management: hold to expiry (' + signed(tpl.rollingNet) + ' · ' + tpl.rollingWin + '% win, rolling weekly, ' + (tpl.rollingTrades || 100) + ' trades); PT/stop below are heuristic alternatives, not the validated plan.';
+          else figures = 'No validated management on this card — hold to expiry is the untested default; PT/stop below are heuristic alternatives, not a validated plan.';
+          return { ptPct: null, stopMultiple: null, exitDte: null, hold: true, label: 'VALIDATED management (hold to expiry)', figures };
+        }
         return {
           ptPct: tpl.pt > 0 ? tpl.pt : null,
           stopMultiple: tpl.stopLossPct >= 300 ? tpl.stopLossPct / 100 : null,
@@ -8115,7 +8125,15 @@
       function adjAdviceFor(legs, name, mtm, expiryStr) {
         const lot = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
         const spot = getSpot() || getAtm() || 0;
-        const exp = expiryStr || effectiveExpiry();
+        // DTE/expiry derive from the LEGS (explicit per-leg expiry wins over
+        // the selector): during an expiry change the selector moves first
+        // and legs re-price after — advisor must not mix selector DTE with
+        // old-expiry legs/MTM.
+        const explicitExpiries = legs.map((l) => l.expiry).filter(Boolean);
+        const legExp = explicitExpiries.length
+          ? explicitExpiries.slice().sort((x, y) => (safeExpiryDate(x)?.getTime() || 0) - (safeExpiryDate(y)?.getTime() || 0)).pop()
+          : null;
+        const exp = legExp || expiryStr || effectiveExpiry();
         const dte = expiryDte(exp);
         const years = Math.max(0.001, timeToExpiryYearsFor(exp));
         const sigma = expectedMoveSigma(spot, years);
@@ -8125,6 +8143,9 @@
           legs, lotSize: lot, spot, mtm, dte, sigma,
           ivPct: atmIvCeFirstPct(), delta: greeks ? greeks.delta : null, theta: greeks ? greeks.theta : null,
           templateName: name, validated: adjValidatedFor(name),
+          // Same POP as Strategy Analysis (renderMetrics path incl. what-if)
+          // for the current Trade legs; portfolio legs keep advisor POP.
+          pop: legs === state.legs ? (() => { const wi = whatIfOverrides(); return getPayoffStats(wi ? { spot: wi.spot, vol: Math.max(0.01, atmIvDecimal() + wi.ivShift), years: Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry()) - wi.days / 365.25) } : null).pop; })() : null,
           thresholds: {
             ptPct: Number(document.getElementById('adjPtPct')?.value) || null,
             stopMultiple: Number(document.getElementById('adjStopMult')?.value) || null
@@ -8138,6 +8159,9 @@
             return m !== null ? { price: m, modeled: true } : null;
           }
         });
+        advice._legExpiry = exp;
+        advice._selectorExpiry = state.expiry || null;
+        advice._expiryMismatch = legs === state.legs && !!legExp && !!state.expiry && legExp !== state.expiry;
         advice._greeks = greeks;
         advice._ivPct = atmIvCeFirstPct();
         return advice;
@@ -8167,15 +8191,17 @@
               maxLoss: a.stats.maxLoss === -Infinity ? null : a.stats.maxLoss, pop: a.stats.pop,
               beSigma: a.beDistances.length ? Math.min(...a.beDistances.map((d) => Math.abs(d.sigma ?? 99))) : null },
             { lotSize: number($('#lotSize')?.value) || 65, sigma: a.sigma });
-          deployHtml = `<div style="margin:6px 0;"><strong>Deploy check (before entry):</strong> net ${a.plan.credit > 0 ? 'credit ' + formatMoney(a.plan.credit) : 'debit ' + formatMoney(a.plan.debit)} · credit verdict <strong>${adjEsc(verdict.grade)}</strong> <span class="muted">(${adjEsc(verdict.reason)} — heuristic, model-based, not validated)</span>. Plan before deploying: take profit ${a.plan.ptAmt ? '+' + formatMoney(a.plan.ptAmt) : '--'}, hard stop ${a.plan.stopAmt ? '−' + formatMoney(a.plan.stopAmt) : '--'}.</div>`;
+          deployHtml = `<div style="margin:6px 0;"><strong>Deploy check (before entry):</strong> net ${a.plan.credit > 0 ? 'credit ' + formatMoney(a.plan.credit) : 'debit ' + formatMoney(a.plan.debit)} · POP ${a.stats.pop !== null && a.stats.pop !== undefined ? a.stats.pop.toFixed(1) + '%' : '--'} (same as Strategy Analysis) · credit verdict <strong>${adjEsc(verdict.grade)}</strong> <span class="muted">(${adjEsc(verdict.reason)} — heuristic, model-based, not validated)</span>. Plan before deploying: take profit ${a.plan.ptAmt ? '+' + formatMoney(a.plan.ptAmt) : '--'}, hard stop ${a.plan.stopAmt ? '−' + formatMoney(a.plan.stopAmt) : '--'}.</div>`;
         }
         const trigHtml = a.triggers.map((t) => {
           const dist = t.distance === null || t.distance === undefined ? ''
             : t.kind === 'adjust-spot' ? ` <span class="muted">(${Math.round(Math.abs(t.distance)).toLocaleString('en-IN')} pts away${t.sigmaDist !== null && t.sigmaDist !== undefined ? ', ' + Math.abs(t.sigmaDist).toFixed(2) + 'σ' : ''})</span>`
             : t.kind === 'exit-dte' ? ` <span class="muted">(${Math.round(t.distance)} days away)</span>`
             : ` <span class="muted">(${formatMoney(Math.abs(t.distance))} away)</span>`;
-          const isNear = a.nearest && a.nearest.label === t.label;
-          return `<li${isNear ? ' style="font-weight:700;"' : ''}>${adjEsc(t.label)}${dist} <span class="muted">[${t.validated ? 'VALIDATED' : 'heuristic'}]</span>${isNear ? ' ← nearest' : ''}</li>`;
+          const isNearSpot = a.nearestSpot && a.nearestSpot.label === t.label;
+          const isNearMoney = a.nearestMoney && a.nearestMoney.label === t.label;
+          const mark = isNearSpot ? ' ← nearest spot trigger' : (isNearMoney ? ' ← nearest ₹ trigger' : '');
+          return `<li${mark ? ' style="font-weight:700;"' : ''}>${adjEsc(t.label)}${dist} <span class="muted">[${t.validated ? 'VALIDATED' : 'heuristic'}]</span>${mark}</li>`;
         }).join('');
         let suggHtml = '';
         if (a.suggested) {
@@ -8191,12 +8217,14 @@
         body.innerHTML =
           `<div style="display:flex; gap:14px; flex-wrap:wrap; align-items:baseline;">`
           + `<span style="font-size:16px; font-weight:800; color:${callColor};">CALL: ${adjEsc(a.call)}</span>`
-          + `<span class="muted">${adjEsc(state.activeTemplateName || 'Custom legs')} · ${adjEsc(a.family)} · spot ${a.spot ? Math.round(a.spot).toLocaleString('en-IN') : '--'} · ${a.dte !== null && a.dte !== undefined ? Math.round(a.dte) + ' DTE' : '-- DTE'} · ATM IV ${a._ivPct ? a._ivPct.toFixed(1) + '%' : '--'}${a._greeks ? ' · Δ ' + a._greeks.delta.toFixed(0) + ' · θ/day ' + formatMoney(a._greeks.theta) : ''}</span></div>`
+          + `<span class="muted">${adjEsc(state.activeTemplateName || 'Custom legs')} · ${adjEsc(a.family)} · spot ${a.spot ? Math.round(a.spot).toLocaleString('en-IN') : '--'} · expiry ${adjEsc(a._legExpiry || '--')} (${a.dte !== null && a.dte !== undefined ? Math.round(a.dte) + ' DTE' : '-- DTE'}) · ATM IV ${a._ivPct ? a._ivPct.toFixed(1) + '%' : '--'}${a._greeks ? ' · Δ ' + a._greeks.delta.toFixed(0) + ' · θ/day ' + formatMoney(a._greeks.theta) : ''}</span></div>`
+          + (a._expiryMismatch ? `<div style="margin:4px 0; color:var(--amber);">Legs at ${adjEsc(a._legExpiry)}; selector ${adjEsc(a._selectorExpiry)} — reload strategy to re-price at the selector expiry. Advisor DTE/MTM use the leg expiry.</div>` : '')
           + `<div style="margin:4px 0;">${adjEsc(a.reason)}</div>`
           + `<div class="muted" style="margin:4px 0;">MTM ${mtm === null ? '--' : (mtmModel ? '~' : '') + formatMoney(mtm)} (${pct(a.mtmPctMaxProfit)} of max profit · ${pct(a.mtmPctMaxLoss)} of max loss${a.mtmPctCredit !== null ? ' · ' + pct(a.mtmPctCredit) + ' of credit' : ''}) · breakeven(s) ${a.stats && a.stats.breakevens.length ? a.stats.breakevens.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : '--'}${a.beDistances.length ? ' (' + a.beDistances.map((d) => (d.pts >= 0 ? '+' : '') + Math.round(d.pts).toLocaleString('en-IN') + ' pts' + (d.sigma !== null ? ' / ' + d.sigma.toFixed(2) + 'σ' : '')).join(' · ') + ')' : ''}</div>`
           + deployHtml
           + (a.validated ? `<div style="margin:4px 0;"><strong>${adjEsc(a.validated.label)}:</strong> ${adjEsc(a.validated.figures)}${a.dte !== null && a.dte !== undefined && (a.dte < 38 || a.dte > 52) ? ' <span class="muted">Validated at ~45 DTE — current expiry is ' + Math.round(a.dte) + ' DTE, so entry credit/plan levels differ; select a ~45-DTE expiry for the validated trade.</span>' : ''}</div>` : '')
           + `<div class="muted" style="margin:4px 0;">${a.heuristic ? 'Heuristic — not backtested. ' : ''}Triggers marked [heuristic] are rules of thumb, not validated management; [VALIDATED] triggers are the tested rule for this card.</div>`
+          + ((a.nearestSpot || a.nearestMoney) ? `<div class="muted" style="margin:4px 0;">Nearest spot trigger ranked by σ distance; nearest ₹ trigger by ₹ distance${a.nearestSpot ? ' — spot: ' + adjEsc(a.nearestSpot.label) + (a.nearestSpot.sigmaDist !== null && a.nearestSpot.sigmaDist !== undefined ? ' (' + Math.abs(a.nearestSpot.sigmaDist).toFixed(2) + 'σ away)' : '') : ''}${a.nearestMoney ? ' · ₹: ' + adjEsc(a.nearestMoney.label) + ' (' + formatMoney(Math.abs(a.nearestMoney.distance)) + ' away)' : ''}.</div>` : '')
           + (trigHtml ? `<ul style="margin:4px 0 4px 18px; padding:0;">${trigHtml}</ul>` : '')
           + suggHtml;
         const btn = document.getElementById('adjLoadBtn');

@@ -3939,7 +3939,9 @@ test('adjust1: Adjustment Advisor panel + validated labels + portfolio status li
   const v = T.adjValidatedFor('Managed 1:4 Call Ratio Spread (3× Stop)');
   assert.equal(v.stopMultiple, 3);
   assert.match(v.figures, /13,83,739/);
-  assert.equal(T.adjValidatedFor('Long Range Wide Iron Condor ±1000/±1500'), null, 'hold condor has no validated management');
+  const holdV = T.adjValidatedFor('Long Range Wide Iron Condor ±1000/±1500');
+  assert.equal(holdV.hold, true, 'hold condor validated management = hold to expiry');
+  assert.match(holdV.figures, /Validated management: hold to expiry \(\+₹82,648 · 77\.2% win, 45-DTE after-tax, 92 trades\); PT\/stop below are heuristic alternatives, not the validated plan\./);
   T.loadTemplate('Managed 1:4 Call Ratio Spread (3× Stop)');
   await flush();
   T.renderAdjustmentAdvisor();
@@ -3955,4 +3957,38 @@ test('adjust1: Adjustment Advisor panel + validated labels + portfolio status li
   assert.match(pfHtml, /Advisor: (HOLD|ADJUST|TAKE PROFIT|STOP LOSS|EXIT)/, 'portfolio advisor status line');
   assert.match(pfHtml, /PT \+₹/, 'portfolio PT level');
   assert.match(pfHtml, /Stop −₹/, 'portfolio stop level');
+});
+
+test('adjust2: advisor leg-expiry DTE + mismatch note, nearest kinds, POP matches analysis, hold label', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate('Long Range Wide Iron Condor ±1000/±1500');
+  await flush();
+  T.renderAdjustmentAdvisor();
+  let html = el(page, '#adjBody').innerHTML;
+  assert.match(html, /Validated management: hold to expiry/, 'hold-validated stated explicitly');
+  assert.match(html, /PT\/stop below are heuristic alternatives, not the validated plan/);
+  assert.match(html, /nearest spot trigger/, 'spot nearest marked');
+  assert.match(html, /nearest ₹ trigger/, 'money nearest marked');
+  assert.match(html, /Nearest spot trigger ranked by σ distance; nearest ₹ trigger by ₹ distance/);
+  // POP in deploy check equals analysis POP (one computation path)
+  const analysisPop = T.getPayoffStats().pop;
+  if (analysisPop !== null && /Deploy check/.test(html)) {
+    assert.ok(html.includes('POP ' + analysisPop.toFixed(1) + '% (same as Strategy Analysis)'),
+      'advisor POP = analysis POP ' + analysisPop.toFixed(1));
+  }
+  // Legs pinned to an old expiry while selector differs: advisor uses leg expiry + note.
+  const legExp = T.state.legs[0].expiry || T.state.expiry;
+  T.state.legs.forEach((l) => { l.expiry = legExp; });
+  const other = (T.state.expiries || []).find((e) => e !== legExp);
+  if (other) {
+    T.state.expiry = other;
+    T.renderAdjustmentAdvisor();
+    html = el(page, '#adjBody').innerHTML;
+    assert.ok(html.includes('Legs at ' + legExp + '; selector ' + other + ' — reload strategy to re-price'),
+      'mismatch note with leg vs selector expiry');
+    assert.ok(html.includes('expiry ' + legExp), 'header DTE/expiry from legs, not selector');
+  }
 });

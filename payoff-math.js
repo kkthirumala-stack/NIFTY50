@@ -1101,10 +1101,13 @@
     const priced = legs.length > 0 && legs.every((l) => l.entryPrice !== null && l.entryPrice !== undefined && Number.isFinite(Number(l.entryPrice)));
     if (!legs.length || !priced) {
       return { family, call: 'HOLD', reason: legs.length ? 'Entry prices missing on some legs — advisor needs priced legs.' : 'Load a strategy to see its adjustment plan.',
-        triggers: [], nearest: null, suggested: null, validated: null, heuristic: true, stats: null };
+        triggers: [], nearest: null, nearestSpot: null, nearestMoney: null, suggested: null, validated: null, heuristic: true, stats: null };
     }
     const years = Math.max(0.001, (Number.isFinite(Number(c.dte)) && c.dte !== null && c.dte !== undefined ? Math.max(0, Number(c.dte)) : 30) / 365.25);
     const stats = computePayoffStats({ legs, lotSize: lot, spot: spot || legs[0].strike, years, vol: Number(c.ivPct) > 0 ? Number(c.ivPct) / 100 : CONFIG.DEFAULT_IV });
+    // One POP computation path: caller may pass the Strategy Analysis POP
+    // (same legs/spot/years/IV) so advisor and analysis never disagree.
+    if (Number.isFinite(Number(c.pop)) && c.pop !== null && c.pop !== undefined) stats.pop = Number(c.pop);
     const netPremium = netPremiumAt(legs, legs.map((l) => Number(l.entryPrice)), lot);
     const credit = netPremium > 0 ? netPremium : 0;
     const debit = netPremium < 0 ? -netPremium : 0;
@@ -1161,17 +1164,17 @@
     if (testedPe && spot && spot > testedPe) triggers.push({ kind: 'adjust-spot', label: 'Put side tested at short strike ' + testedPe.toLocaleString('en-IN') + ' — roll untested call side / add wing',
       level: testedPe, distance: spot - testedPe, sigmaDist: sigma ? (spot - testedPe) / sigma : null, validated: false });
 
-    // Nearest trigger by normalized distance (₹ triggers vs plan size,
-    // spot triggers vs 1σ).
-    let nearest = null;
-    triggers.forEach((t) => {
-      if (t.distance === null || t.distance === undefined) return;
-      const norm = t.kind === 'adjust-spot' ? (t.sigmaDist !== null && t.sigmaDist !== undefined ? t.sigmaDist : t.distance / 500)
-        : t.kind === 'exit-dte' ? t.distance / 45
-        : Math.abs(t.distance) / Math.max(1, Math.max(ptAmt || 0, stopAmt || 0));
-      if (!nearest || norm < nearest._norm) nearest = Object.assign({}, t, { _norm: norm });
-    });
-    if (nearest) delete nearest._norm;
+    // Nearest trigger OF EACH KIND — spot triggers ranked by σ distance,
+    // ₹ triggers by ₹ distance. A single normalized ranking buried a
+    // breakeven 0.11σ away under a take-profit whose ₹ distance was small
+    // only relative to a much larger stop. `nearest` (compat) is the spot
+    // trigger when it is within 0.5σ (nearest RISK), else nearest ₹.
+    const bySigma = (t) => (t.sigmaDist !== null && t.sigmaDist !== undefined ? Math.abs(t.sigmaDist) : Math.abs(t.distance) / 500);
+    const nearestSpot = triggers.filter((t) => t.kind === 'adjust-spot' && t.distance !== null && t.distance !== undefined)
+      .sort((x, y) => bySigma(x) - bySigma(y))[0] || null;
+    const nearestMoney = triggers.filter((t) => (t.kind === 'take-profit' || t.kind === 'stop-loss') && t.distance !== null && t.distance !== undefined)
+      .sort((x, y) => Math.abs(x.distance) - Math.abs(y.distance))[0] || null;
+    const nearest = (nearestSpot && bySigma(nearestSpot) <= 0.5) ? nearestSpot : (nearestMoney || nearestSpot);
 
     // ── Suggested adjustment legs by family/situation ──
     const excess = (type) => {
@@ -1287,8 +1290,8 @@
     }
     const pctOf = (base) => (mtm !== null && base) ? mtm / Math.abs(base) * 100 : null;
     return {
-      family, call, reason, triggers, nearest, suggested,
-      validated: v ? { label: v.label || 'Validated management', figures: v.figures || '', ptValidated, stopValidated } : null,
+      family, call, reason, triggers, nearest, nearestSpot, nearestMoney, suggested,
+      validated: v ? { label: v.label || 'Validated management', figures: v.figures || '', ptValidated, stopValidated, hold: !!v.hold } : null,
       heuristic: !(ptValidated || stopValidated || (v && v.exitDte)),
       plan: { ptAmt, ptBasis, ptValidated, stopAmt, stopBasis, stopValidated, credit, debit, netPremium },
       stats: { maxProfit: stats.maxProfit, maxLoss: stats.maxLoss, breakevens: bes, pop: stats.pop },
