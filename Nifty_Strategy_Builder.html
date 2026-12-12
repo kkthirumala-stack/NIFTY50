@@ -8675,6 +8675,7 @@
           return `<tr${s.isOriginal ? ' style="background:rgba(59,130,246,0.10);"' : ''}>`
             + `<td>${s.rank === null ? '—' : s.rank}</td>`
             + `<td>${legsTxt(s.legs)}<br><span class="muted" style="font-size:10.5px;">${escOptRoll(s.label)} · ${flags}</span></td>`
+            + `<td class="num">${escOptRoll(expirySummaryText(s.legs))}</td>`
             + `<td class="num">${s.pop === null ? '--' : s.pop.toFixed(1) + '%'}</td>`
             + `<td class="num">${signedMoney(s.netPremium)}</td>`
             + `<td class="num">${maxTxt(s.maxProfit)}</td>`
@@ -8683,12 +8684,11 @@
             + `<td class="num">${s.breakevens.length ? s.breakevens.map((be) => format(be, 0)).join(' / ') : '--'}${s.beSigma !== null ? `<br><span class="muted">${s.beSigma.toFixed(2)}σ nearest</span>` : ''}</td>`
             + `<td class="num">${formatMoney(s.margin)} est.</td>`
             + `<td class="num">${pricingTxt(s.liveCount, s.modeledCount)}</td>`
-            + `<td class="num">${escOptRoll(expirySummaryText(s.legs))}</td>`
             + `<td><button class="btn small" type="button" data-opt-load="${i}">Load strikes</button></td></tr>`;
         }).join('');
         body.innerHTML = `<div id="optStatus" class="muted" style="font-size:11px; margin-bottom:6px;"></div>`
           + `<div style="margin-bottom:6px;">Searched <strong>${gen.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(gen.grid)}); ${gen.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} for expiry <strong>${escOptRoll(expirySummaryText(state.legs))}</strong> at spot ${format(spot, 0)}, ATM IV (CE+PE avg, pricing vol) ${(vol * 100).toFixed(1)}%, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}.</div>`
-          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th>#</th><th>Strikes</th><th class="num">POP ~model</th><th class="num">Net credit</th><th class="num">Max profit</th><th class="num">Max loss</th><th class="num">Reward/risk</th><th class="num">Breakeven(s)</th><th class="num">Margin</th><th class="num">Pricing</th><th class="num">Expiry</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th>#</th><th>Strikes</th><th class="num">Expiry</th><th class="num">POP ~model</th><th class="num">Net credit</th><th class="num">Max profit</th><th class="num">Max loss</th><th class="num">Reward/risk</th><th class="num">Breakeven(s)</th><th class="num">Margin</th><th class="num">Pricing</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
           + `<div class="muted" style="font-size:11px; margin-top:6px;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. POP is a lognormal ~model estimate, not a validated win rate. Loading strikes re-quotes entry prices live where available (~model otherwise) and loads as custom legs — no card management (PT/stop/conditional legs) is armed.</div>`;
       }
       function renderOptimizerStale() {
@@ -8769,6 +8769,7 @@
           const btnLabel = r.kind === 'hold' ? 'Load' : r.kind === 'close' ? 'Close' : 'Apply';
           return `<tr${isBest ? ' style="background:rgba(34,197,94,0.14);"' : ''}>`
             + `<td><strong>${escOptRoll(r.label)}</strong><br><span class="muted" style="font-size:10.5px;">${flags}</span></td>`
+            + `<td class="num">${r.kind === 'close' ? '— (flat)' : escOptRoll(expirySummaryText(r.resultLegs.length ? r.resultLegs : legs))}</td>`
             + `<td class="num">${r.kind === 'hold' ? '—' : signedMoney(r.execNet) + (r.execNet >= 0 ? ' credit' : ' debit')}</td>`
             + `<td class="num">${r.estCosts ? formatMoney(r.estCosts) + ' est.' : '—'}</td>`
             + `<td class="num">${r.bankedRealized ? signedMoney(r.bankedRealized) : '—'}</td>`
@@ -8781,11 +8782,10 @@
             + `<td class="num">${signedMoney(r.theta)}</td>`
             + `<td class="num">${r.daysAdded ? '+' + r.daysAdded + 'd' : '—'}</td>`
             + `<td class="num">${r.kind === 'hold' ? '—' : pricingTxt(r.liveCount, r.modeledCount)}</td>`
-            + `<td class="num">${r.kind === 'close' ? '— (flat)' : escOptRoll(expirySummaryText(r.resultLegs.length ? r.resultLegs : legs))}</td>`
             + `<td><button class="btn small" type="button" data-roll-apply="${i}">${btnLabel}</button></td></tr>`;
         }).join('');
         body.innerHTML = `<div style="margin-bottom:6px;">Chain: ${PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label} · ${source === 'paper' ? `Monitored paper trade <strong>${escOptRoll(trade.name)}</strong> (${escOptRoll(trade.expiry || '')}${Number(trade.realizedRollPnl) ? `, already banked ${signedMoney(Number(trade.realizedRollPnl))}` : ''})` : `Current builder legs (${escOptRoll(currentExpiry || '')})`} at spot ${format(spot, 0)}${nextExpiry ? `; next expiry ${escOptRoll(nextExpiry)} (+${daysAdded}d)` : '; no later expiry in the chain list — roll-out rows unavailable'}.</div>`
-          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th>Action</th><th class="num">Exec net</th><th class="num">Est. costs</th><th class="num">Banked P&amp;L</th><th class="num">Max profit (combined)</th><th class="num">Max loss (combined)</th><th class="num">Breakeven(s)</th><th class="num">POP ~model</th><th class="num">Margin</th><th class="num">Δ ₹/pt</th><th class="num">Θ ₹/day</th><th class="num">Days added</th><th class="num">Pricing</th><th class="num">Expiry</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th>Action</th><th class="num">Expiry</th><th class="num">Exec net</th><th class="num">Est. costs</th><th class="num">Banked P&amp;L</th><th class="num">Max profit (combined)</th><th class="num">Max loss (combined)</th><th class="num">Breakeven(s)</th><th class="num">POP ~model</th><th class="num">Margin</th><th class="num">Δ ₹/pt</th><th class="num">Θ ₹/day</th><th class="num">Days added</th><th class="num">Pricing</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
           + `<div class="muted" style="font-size:11px; margin-top:6px;">Combined max profit/loss = banked realized P&amp;L + resulting position at held/new entry prices. Exec net is gross; est. costs are separate. ~model prices are Black-Scholes estimates (r 6.5%), not fills. Applying a row ${source === 'paper' ? 'updates the paper trade (banking realized P&amp;L) and loads the resulting legs' : 'loads the resulting legs'} as custom legs — no card management is armed.</div>`;
       }
       function applyRollCandidate(idx) {
@@ -8924,7 +8924,22 @@
         toast(`Using current Trade legs (${state.activeTemplateName || 'custom'}, ${state.legs.length} legs, expiry ${expirySummaryText(state.legs)}).`);
         return true;
       }
-      function loadedStrategyInfoText() {
+      function loadedStrategyInfoText(tab) {
+        // Layout7: the Backtest line and the simulator header must agree.
+        // Builder legs alone are NOT loaded into Backtest until Load /
+        // Use current Trade legs syncs them (scenarioLegs) — never claim
+        // "Loaded:" while the panel header says "No Strategy Loaded".
+        if (tab === 'backtest' && typeof window.getBacktestLoadedState === 'function') {
+          const bt = window.getBacktestLoadedState();
+          if (!bt || !bt.legCount) {
+            return state.legs.length
+              ? `Not loaded into Backtest yet — Trade has ${state.activeTemplateName || 'custom legs'} · ${state.legs.length} legs · Expiry ${expirySummaryText(state.legs)}. Click Load or “Use current Trade legs”.`
+              : 'No strategy loaded — select a setup above and click Load, or click “Use current Trade legs”.';
+          }
+          const btExp = (bt.expiries || []).map((e) => { const d = expiryDte(e); return `${e}${d === null ? '' : ` (${Math.round(d)} DTE)`}`; }).join(' + ');
+          const btTpl = allSetups().find((t) => t.name === bt.title);
+          return `Loaded: ${bt.title} · ${bt.legCount} legs${btExp ? ' · Expiry ' + btExp : ''}${btTpl ? ' · ' + templateFigureLabel(btTpl) : ''}`;
+        }
         if (!state.legs.length) return 'No strategy loaded — select a setup above and click Load, or click “Use current Trade legs”.';
         const exp = `Expiry ${expirySummaryText(state.legs)}`;
         if (state.activeTemplateName) {
@@ -8975,8 +8990,8 @@
         renderStrategySelectors();
       }
       function renderStrategySelectors() {
-        const info = loadedStrategyInfoText();
         __stratSelBars.forEach(({ tab, selectEl, infoEl }) => {
+          const info = loadedStrategyInfoText(tab);
           const sel = selectEl || document.getElementById('stratSelSelect-' + tab);
           const inf = infoEl || document.getElementById('stratSelInfo-' + tab);
           if (inf) inf.textContent = info;
@@ -8997,6 +9012,7 @@
         const rollSum = document.getElementById('rollExpirySummary');
         if (rollSum) rollSum.textContent = state.legs.length ? `· Expiry ${expirySummaryText(state.legs)}` : '';
       }
+      window.renderStrategySelectors = renderStrategySelectors;
       buildStrategySelectors();
 
       function renderGreeks() {
@@ -22245,6 +22261,17 @@ window.renderTradeLedger = function() {
     }
   }
 
+  // Layout7: single source for "is anything loaded into Backtest" —
+  // the selector info line reads this so it cannot claim Loaded while
+  // this header says No Strategy Loaded / 0 Legs.
+  window.getBacktestLoadedState = function() {
+    return {
+      legCount: scenarioLegs.length,
+      title: (ui('btActiveStrategyTitle') || {}).textContent || 'No Strategy Loaded',
+      expiries: [...new Set(scenarioLegs.map((l) => l.expiry).filter(Boolean))]
+    };
+  };
+
   // ── Sync with Builder ──
   window.syncStrategyFromBuilder = function() {
     const { activeTemplateName, legs, spot, lotSize, anchor } = window.getBuilderScenario();
@@ -22255,7 +22282,9 @@ window.renderTradeLedger = function() {
     ui('btActiveStrategyBadge').textContent = `${legs.length} Legs`;
     ui('btSpot').value = spot;
     const _exps = [...new Set(legs.map((l) => l.expiry).filter(Boolean))];
-    ui('btActiveStrategyDesc').textContent = `${lotSize} units per lot${_exps.length ? ' · Expiry ' + _exps.join(' + ') : ''}. Rolls reprice the scenario leg without changing the builder.`;
+    const _expTxt = _exps.map((e) => { const d = Date.parse(e); return Number.isFinite(d) ? `${e} (${Math.max(0, Math.round((d - Date.now()) / 86400000))} DTE)` : e; }).join(' + ');
+    ui('btActiveStrategyDesc').textContent = `${lotSize} units per lot${_exps.length ? ' · Expiry ' + _expTxt : ''}. Rolls reprice the scenario leg without changing the builder.`;
+    if (typeof window.renderStrategySelectors === 'function') { try { window.renderStrategySelectors(); } catch (_) {} }
     fillScenarioDates();
     applyStrikeAnchoring();
     scenarioAnchorKey = anchorKey();

@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -3281,7 +3281,7 @@ test('layout6: loading from selector = card load path; info + expiry shown; refu
   assert.equal(el(page, '#btActiveStrategyTitle').textContent, CONDOR, 'stepper header synced');
   assert.ok(syncCalls >= 1, 'simulator sync called after selector load');
   const src6 = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
-  assert.match(src6, /units per lot\$\{_exps\.length \? ' · Expiry ' \+ _exps\.join\(' \+ '\)/, 'stepper desc shows expiry in shipped sync');
+  assert.match(src6, /units per lot\$\{_exps\.length \? ' · Expiry ' \+ _expTxt/, 'stepper desc shows expiry + DTE in shipped sync (layout7)');
   const info = el(page, '#stratSelInfo-backtest').textContent;
   assert.match(info, /Loaded: Long Range Wide Iron Condor/);
   assert.match(info, /Expiry 08-Dec-2026 \(\d+ DTE\)/);
@@ -3318,4 +3318,40 @@ test('layout6: optimizer + roll show expiry date and DTE (header, summary, rows)
     { action: 'BUY', type: 'CE', strike: 26000, qty: 1, expiry: '25-Jan-2027' },
   ]);
   assert.match(mixed, /08-Dec-2026 \(\d+ DTE\) ×1 leg \+ 25-Jan-2027 \(\d+ DTE\) ×1 leg \(calendar/);
+});
+
+
+// ── Layout7: loaded-state consistency + expiry column position ──
+test('layout7: backtest info never claims Loaded before simulator sync; header desc has DTE; Expiry column early', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate(CONDOR);
+  await flush();
+  // Simulator not synced yet (header still No Strategy Loaded / 0 Legs):
+  page.ctx.getBacktestLoadedState = () => ({ legCount: 0, title: 'No Strategy Loaded', expiries: [] });
+  T.renderStrategySelectors();
+  const before = el(page, '#stratSelInfo-backtest').textContent;
+  assert.doesNotMatch(before, /^Loaded:/, 'no fake Loaded claim before sync');
+  assert.match(before, /Not loaded into Backtest yet/);
+  assert.match(before, /Expiry 08-Dec-2026 \(\d+ DTE\)/);
+  // After sync both surfaces agree.
+  page.ctx.getBacktestLoadedState = () => ({ legCount: 4, title: CONDOR, expiries: ['08-Dec-2026'] });
+  T.renderStrategySelectors();
+  const after = el(page, '#stratSelInfo-backtest').textContent;
+  assert.match(after, /^Loaded: Long Range Wide Iron Condor/);
+  assert.match(after, /4 legs · Expiry 08-Dec-2026 \(\d+ DTE\)/);
+  // Other tabs still derive from builder legs.
+  assert.match(T.loadedStrategyInfoText('dashboard'), /^Loaded:/);
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.match(src, /window\.getBacktestLoadedState = function/, 'simulator exposes loaded state');
+  assert.ok(src.includes('const _expTxt = _exps.map') && src.includes('} DTE)` : e;'), 'header desc adds (N DTE)');
+  // Expiry column immediately after Strikes (optimizer) / Action (roll).
+  T.runStrikeOptimizer();
+  const optHead = el(page, '#optBody').innerHTML.match(/<thead>.*?<\/thead>/)[0];
+  assert.ok(optHead.indexOf('>Strikes<') < optHead.indexOf('>Expiry<') && optHead.indexOf('>Expiry<') < optHead.indexOf('POP'), 'optimizer Expiry after Strikes, before POP');
+  T.renderRollComparator();
+  const rollHead = el(page, '#rollBody').innerHTML.match(/<thead>.*?<\/thead>/)[0];
+  assert.ok(rollHead.indexOf('>Action<') < rollHead.indexOf('>Expiry<') && rollHead.indexOf('>Expiry<') < rollHead.indexOf('Exec net'), 'roll Expiry after Action, before Exec net');
 });
