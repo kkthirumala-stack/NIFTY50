@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, syncTopnavHeight };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, clearStaleReplayResults };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -2640,9 +2640,11 @@ test('fix1 defects 4+5: direction counts sum to the universe; aliases find coded
 
 test('fix1 defects 3/6/7/8/9/10: source guards for sticky, themes, focus, POP, skew, -0.00', async () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
-  // Sticky pill: opaque + offset clears wrapped header at 1024.
-  assert.ok(src.includes('@media (max-width: 1024px)') && src.includes('.strat-pill-row { top: 168px; }'), 'pill offset at 1024');
-  assert.ok(src.includes('z-index: 30'), 'pill above cards, below topnav');
+  // Sticky pill: header scrolls away; final override sticks pills flush
+  // at top:0 (earlier 168px offset is superseded later in the sheet).
+  assert.ok(src.lastIndexOf('top: 0;') > src.lastIndexOf('.strat-pill-row { top: 168px; }'), 'final top:0 overrides 1024 offset');
+  assert.ok(src.includes('.topnav { position: static; top: auto; }'), 'header explicitly non-sticky');
+  assert.ok(src.includes('z-index: 30'), 'pill above cards');
   // Focus shows payoff (street), hides positions.
   assert.ok(src.includes('body[data-layout="focus"] .street { display: grid;'), 'focus shows payoff street');
   assert.ok(!src.includes('body[data-layout="focus"] .rail, body[data-layout="focus"] .street { display: none; }'), 'old focus rule gone');
@@ -2719,10 +2721,12 @@ test('polish (b/c/e): alias vars re-resolve per theme; sticky flush; beginner hi
   assert.ok(/body\.light, body\.dark \{\s*--card: var\(--panel\);/.test(src), 'alias vars redefined on body');
   assert.ok(src.includes('input:not([type="checkbox"])'), 'all text-like inputs theme-paired');
   assert.ok(src.includes('color-scheme: inherit;'), 'date inputs follow theme colour scheme');
-  // (c) sticky offset measured from the live header, flush (no gap sliver).
-  assert.ok(src.includes('top: var(--topnav-h, 72px);'), 'pill row flush under measured header');
-  assert.ok(src.includes("setProperty('--topnav-h'"), 'header height measured into --topnav-h');
-  assert.ok(src.includes('new ResizeObserver(syncTopnavHeight)'), 'header resize re-measures');
+  // (c) final defect round supersedes measured-header offset: header
+  // scrolls away, pills stick flush at top:0 with opaque full width.
+  assert.ok(!src.includes('--topnav-h'), 'measured header offset removed');
+  assert.ok(!src.includes('syncTopnavHeight'), 'header-height sync removed');
+  assert.ok(/body\[data-layout="single"\] \.strat-pill-row,\s*body\[data-layout="pro"\] \.strat-pill-row \{\s*position: sticky;\s*top: 0;/.test(src), 'pill row sticky top:0 Single/Pro');
+  assert.ok(src.includes('width: 100%;') && src.includes('background: var(--panel);'), 'pill row opaque full width');
   // (e) beginner hides banner + save-paper; deck stays intermediate tier.
   assert.ok(src.includes('body[data-mode="beginner"] #livePaperBanner,'), 'beginner hides paper banner');
   assert.ok(src.includes('body[data-mode="beginner"] #savePaperTradeBtn'), 'beginner hides Save Paper Trade');
@@ -2766,4 +2770,47 @@ test('polish (g): skew ATM IV uses dashboard CE-first source', async () => {
   assert.equal(skew.atmIV, T.atmIvCeFirstPct(), 'skew ATM IV == dashboard CE-first ATM IV');
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
   assert.ok(src.includes('ATM IV (CE)</div>'), 'skew ATM IV labelled CE');
+});
+
+
+test('final defects: sticky top:0, futures on panel load, replay consistency', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  // Wide Pro rail also flush; Dashboard/Focus hide rail (no pill row).
+  assert.ok(/@media \(min-width: 1271px\) \{\s*body\[data-layout="pro"\] \.rail \{\s*top: 0;\s*max-height: 100vh;/.test(src), 'wide Pro rail top:0');
+  assert.ok(src.includes('body[data-layout="dashboard"] .rail { display: none; }'), 'dashboard hides rail/pills');
+  assert.ok(src.includes('body[data-layout="focus"] .rail'), 'focus hides rail/pills');
+  // Futures strip refresh paths: render/chain arrival, tab switch, panel toggle.
+  assert.ok(src.includes("guardedRender(updateSimInfoStrip, 'updateSimInfoStrip')"), 'render refreshes futures strip');
+  assert.ok(src.includes("if (tabId === 'section-backtest' || tabId === 'viewBacktest') updateSimInfoStrip();"), 'backtest tab populates futures');
+  assert.ok(src.includes("document.getElementById('section-backtest')?.addEventListener('toggle'"), 'backtest panel open populates futures');
+  // Replay init preserves loaded row; run tags results with strategy.
+  assert.ok(src.includes('const wantedStrategy = stratEl.value || state.activeTemplateName'), 'replay init preserves loaded strategy');
+  assert.ok(src.includes('meta.dataset.strategy = tpl.name'), 'replay results tagged with strategy');
+
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  // No manual updateSimInfoStrip() call: panel data populated by load/render.
+  const expectedFut = (SPOT * 1.002).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ' (est.)';
+  assert.equal(el(page, '#simFutures').textContent, expectedFut, 'futures populated before simulation runs');
+  assert.notEqual(el(page, '#simSpot').textContent, '--', 'spot populated before simulation runs');
+
+  const a1 = 'Canvas A1: Regime-Gated EM 1:4 Ratio';
+  const meta = el(page, '#bdMeta');
+  const stats = page.ctx.document.getElementById('bdStats');
+  const status = page.ctx.document.getElementById('bdStatus');
+  meta.dataset.strategy = a1;
+  meta.textContent = a1 + ' · Entry 2026-01-01';
+  stats.textContent = 'A1 results';
+  assert.equal(T.clearStaleReplayResults(a1), false, 'same-strategy results kept');
+  assert.equal(meta.textContent.includes(a1), true, 'A1 meta kept for A1');
+  // Loading a different card clears A1 replay output instead of leaving
+  // it under a reset/different dropdown.
+  T.loadTemplate(CONDOR);
+  await flush();
+  assert.equal(meta.textContent, '--', 'stale A1 meta cleared on card load');
+  assert.equal(stats.textContent, '--', 'stale A1 stats cleared on card load');
+  assert.equal(meta.dataset.strategy, undefined, 'stale replay tag removed');
+  assert.ok(status.textContent.includes('Replay results cleared'), 'clear note shown: ' + status.textContent);
 });

@@ -1573,24 +1573,39 @@
        back restores the banner exactly as renderPaperTrade left it. */
     body[data-mode="beginner"] #livePaperBanner,
     body[data-mode="beginner"] #savePaperTradeBtn { display: none !important; }
-    /* (c) Sticky pill row sits FLUSH under the real header: --topnav-h is
-       measured from the live .topnav (syncTopnavHeight) because the
-       header wraps to 2-3 rows depending on width/layout, so any fixed
-       offset (72/116/168px) either leaves a gap sliver where card
-       KPI/badge labels show clipped, or slides the row under the header.
-       Fallback 72px = 60px min-height header + 12px, pre-JS only. In Pro
-       >1270px the pill row is static inside the sticky rail (internal
-       scroll), so top only bites in Single / collapsed-Pro. */
+    /* Final defect round: the header is NOT a fixed/sticky bar in the
+       live page (html,body height:100% also constrained its sticky box),
+       so measuring its height and offsetting the pills by that amount
+       left them floating ~140px down the viewport with card titles and
+       KPI labels clipped in the transparent gap. Make the contract
+       explicit instead: header scrolls away; the pill row sticks flush
+       at top:0 with an opaque full-width background. This final block
+       intentionally overrides every earlier 72/116/160/168px offset at
+       1024px and 1920px, in Single and collapsed Pro, both themes
+       (--panel is opaque in light and dark). Wide Pro keeps the pills
+       inside its sticky rail; Dashboard/Focus hide the rail entirely. */
+    .topnav { position: static; top: auto; }
     body[data-layout="single"] .strat-pill-row,
-    body[data-layout="pro"] .strat-pill-row { top: var(--topnav-h, 72px); }
+    body[data-layout="pro"] .strat-pill-row {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      width: 100%;
+      margin: 0;
+      padding: 10px 12px 8px;
+      background: var(--panel);
+      opacity: 1;
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 6px 14px rgb(15 42 61 / .14), 0 1px 0 var(--border);
+    }
     @media (min-width: 1271px) {
       body[data-layout="pro"] .rail {
-        top: calc(var(--topnav-h, 72px) + 12px);
-        max-height: calc(100vh - var(--topnav-h, 72px) - 24px);
+        top: 0;
+        max-height: 100vh;
       }
     }
     .dash-strip, .board, details[id], section[id] {
-      scroll-margin-top: calc(var(--topnav-h, 72px) + 12px);
+      scroll-margin-top: 12px;
     }
   </style>
   <script src="./libs/chart.umd.min.js"></script>
@@ -6455,6 +6470,31 @@
       // the inputs to 0 — nothing leaks from the previous row. The
       // library profitTargetPct is deliberately NOT wired in: whether
       // it means the same as the bucket pt is a user decision.
+      // Replay results belong to the strategy named in #bdMeta's dataset.
+      // Loading/selecting a different row must never leave the previous
+      // row's charts/stats under a reset dropdown (live defect: dropdown
+      // back to Short Strangle while Canvas A1 results remained).
+      function clearStaleReplayResults(nextName) {
+        const meta = $('#bdMeta');
+        const shown = meta && meta.dataset ? meta.dataset.strategy : '';
+        if (!shown || shown === nextName) return false;
+        if (meta) { meta.textContent = '--'; delete meta.dataset.strategy; }
+        const statsEl = $('#bdStats');
+        if (statsEl) statsEl.textContent = '--';
+        ['bdPayoffChart', 'bdEquityChart'].forEach((id) => {
+          const canvas = $('#' + id);
+          const ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+          if (ctx && ctx.clearRect) ctx.clearRect(0, 0, canvas.width || 0, canvas.height || 0);
+        });
+        ['bdPayoffPlaceholder', 'bdEquityPlaceholder'].forEach((id) => {
+          const ph = $('#' + id); if (ph) ph.style.display = '';
+        });
+        const statusEl = $('#bdStatus');
+        if (statusEl) statusEl.textContent = `Replay results cleared — ${nextName} loaded; run Replay Historical Trade for this strategy.`;
+        return true;
+      }
+      window.clearStaleReplayResults = clearStaleReplayResults;
+
       function applySimulatorManagement(tpl) {
         const simPt = $('#scenarioProfitTargetPct');
         if (simPt) simPt.value = tpl.pt ?? 0;
@@ -6471,6 +6511,7 @@
         if (bdSl) bdSl.value = tpl.stopLossPct ?? 0;
         const bdSel = $('#bdStrategy');
         if (bdSel && tpl.name && [...(bdSel.options || [])].some((o) => o.value === tpl.name)) bdSel.value = tpl.name;
+        clearStaleReplayResults(tpl.name);
         window.activeConditionalLegs = tpl.conditionalLegs || null;
         if (typeof window.updateScenarioCaption === 'function') window.updateScenarioCaption();
       }
@@ -9678,30 +9719,13 @@
 
       // Layout switcher (Opstra / Sensibull / OptionStrat style): Single (default,
       // top-to-bottom), Pro (3-column workbench), Focus, Dashboard.
-      // (c) Measure the real sticky header height into --topnav-h so the
-      // sticky pill row / Pro rail / scroll margins track it at every
-      // width (the header wraps taller as nav-actions/chips drop rows).
-      function syncTopnavHeight() {
-        const nav = document.querySelector('.topnav');
-        if (!nav || !nav.getBoundingClientRect) return;
-        const h = Math.round(nav.getBoundingClientRect().height);
-        if (h > 0 && document.documentElement && document.documentElement.style) {
-          document.documentElement.style.setProperty('--topnav-h', h + 'px');
-        }
-      }
-      window.syncTopnavHeight = syncTopnavHeight;
-      syncTopnavHeight();
-      window.addEventListener('resize', syncTopnavHeight);
-      if (typeof ResizeObserver !== 'undefined') {
-        const __topnavEl = document.querySelector('.topnav');
-        if (__topnavEl) new ResizeObserver(syncTopnavHeight).observe(__topnavEl);
-      }
+      // The header scrolls away and sticky strategy pills use top:0
+      // (see final CSS block); no measured header offset is needed.
       window.setLayout = function(name) {
         const layout = ['pro', 'focus', 'dashboard', 'single'].includes(name) ? name : 'single';
         document.body.setAttribute('data-layout', layout);
         try { localStorage.setItem('niftyLayoutV1', layout); } catch (e) { /* storage unavailable */ }
         document.querySelectorAll('.layout-btn').forEach((b) => b.classList.toggle('active', b.dataset.layout === layout));
-        syncTopnavHeight();
       };
       // One-time migration (build 2324aff): single-column became the default,
       // but browsers that saved 'pro' under niftyLayoutV1 never saw it.
@@ -9856,6 +9880,7 @@
           guardedRender(updateOIAnalytics, 'updateOIAnalytics');
           guardedRender(renderAIBots, 'renderAIBots');
           guardedRender(updateExportButtons, 'updateExportButtons');
+          guardedRender(updateSimInfoStrip, 'updateSimInfoStrip');
         } finally {
           // Refresh the dashboard strip LAST: it reads values (ATM IV, VIX, PCR,
           // IV percentile) written by the renders above. Reading first left it
@@ -13962,6 +13987,12 @@ function finishBacktest() {
 
       // Keep lot-size info in sync
       document.getElementById('btLotSize')?.addEventListener('input', updateSimInfoStrip);
+      window.updateSimInfoStrip = updateSimInfoStrip;
+      // Populate Spot/Futures/IV when the backtester panel is opened,
+      // not only after a simulation runs.
+      document.getElementById('section-backtest')?.addEventListener('toggle', (event) => {
+        if (event.target.open) updateSimInfoStrip();
+      });
       updateSimInfoStrip();
 
       // ── Individual Strategy Selector ──
@@ -17576,6 +17607,7 @@ function finishBacktest() {
         }
         // If it's a collapsible details section, open it
         if (el.tagName === 'DETAILS') el.open = true;
+        if (tabId === 'section-backtest' || tabId === 'viewBacktest') updateSimInfoStrip();
         toast('Opened: ' + tabId);
       };
 
@@ -18356,9 +18388,17 @@ function finishBacktest() {
           return true;
         });
         if (stratEl) {
+          // Preserve a card loaded before this init ran (or an existing
+          // selection); rebuilding options otherwise resets the select
+          // to the first row while prior replay results remain on screen.
+          const wantedStrategy = stratEl.value || state.activeTemplateName || '';
           stratEl.innerHTML = simulatorTemplates
             .map((t) => `<option value="${t.name}">${t.name}${t.canvasRegime ? ' (entry-day regime gate applies)' : ''}</option>`)
             .join('');
+          if (wantedStrategy && simulatorTemplates.some((t) => t.name === wantedStrategy)) {
+            stratEl.value = wantedStrategy;
+          }
+          clearStaleReplayResults(stratEl.value);
         }
         function applyStrategyTarget() {
           if (!stratEl) return;
@@ -18366,7 +18406,7 @@ function finishBacktest() {
           if (targetEl) targetEl.value = template && template.pt != null ? String(template.pt) : '0';
           if (stopEl) stopEl.value = template && template.stopLossPct != null ? String(template.stopLossPct) : '0';
         }
-        if (stratEl) stratEl.addEventListener('change', applyStrategyTarget);
+        if (stratEl) stratEl.addEventListener('change', () => { applyStrategyTarget(); clearStaleReplayResults(stratEl.value); });
 
         const round50 = (x) => Math.max(50, Math.round(x / 50) * 50);
         const setStatus = (message) => { if (statusEl) statusEl.textContent = message; };
@@ -18574,7 +18614,7 @@ function finishBacktest() {
             const exitRow = rows[rows.length - 1];
             const exitLabel = exitRow.closeReason === 'SL' ? 'Stop loss' : exitRow.closeReason === 'PT' ? 'Profit target' : 'Expiry';
             const meta = $('#bdMeta');
-            if (meta) meta.textContent = `${tpl.name} · Entry ${start} (close ${entryObs.iso}) · Expiry ${end} · Exit ${exitRow.iso} (${exitLabel}) · Spot ${Math.round(spot).toLocaleString('en-IN')} · ATM ${atm} · IV ${(iv * 100).toFixed(1)}%${entryObs.hasIv ? ' observed' : ' default'} · ${dte} calendar days · Lot ${lot}`;
+            if (meta) { meta.dataset.strategy = tpl.name; meta.textContent = `${tpl.name} · Entry ${start} (close ${entryObs.iso}) · Expiry ${end} · Exit ${exitRow.iso} (${exitLabel}) · Spot ${Math.round(spot).toLocaleString('en-IN')} · ATM ${atm} · IV ${(iv * 100).toFixed(1)}%${entryObs.hasIv ? ' observed' : ' default'} · ${dte} calendar days · Lot ${lot}`; }
             const statsEl = $('#bdStats');
             if (statsEl) {
               statsEl.innerHTML = [
@@ -18592,7 +18632,7 @@ function finishBacktest() {
             setStatus(`${rows.filter((row) => row.spotSource === 'observed').length}/${rows.length} daily spot marks observed. Exit: ${exitLabel}. Actual NSE closes are used only for exact date, expiry, strike, and option-type matches; all other option marks are model-priced.`);
           } catch (error) {
             const meta = $('#bdMeta'), statsEl = $('#bdStats');
-            if (meta) meta.textContent = '--';
+            if (meta) { meta.textContent = '--'; delete meta.dataset.strategy; }
             if (statsEl) statsEl.textContent = '--';
             ['bdPayoffChart', 'bdEquityChart'].forEach((id) => {
               const canvas = $('#' + id);

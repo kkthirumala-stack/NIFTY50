@@ -140,6 +140,9 @@
       background: var(--panel-alt); border: 1px solid var(--border); color: var(--text);
       border-radius: 5px; padding: 3px 6px; width: 66px; font-size: 12px;
     }
+    .model-mark { display: inline-block; min-width: 9px; font-weight: 800; color: var(--amber, #f59e0b); }
+    .playbook-grid > div { min-width: 0; }
+    .playbook-grid p { overflow-wrap: anywhere; }
     .btn-primary {
       background: var(--accent); color: #fff; border: none; border-radius: 8px;
       padding: 8px 14px; font-weight: 600; cursor: pointer; font-size: 13px;
@@ -456,7 +459,7 @@
       </div>
     <!-- TRADE ADJUSTMENT & PROFIT-SCALING PLAYBOOK (builder view only) -->
     <div class="panel">
-      <div class="panel-title"><span>🛠️ Trade Adjustment &amp; Profit-Scaling Playbook (model prices marked ~)</span></div>
+      <div class="panel-title"><span>🛠️ Trade Adjustment &amp; Profit-Scaling Playbook <span id="playbookPriceNote">(prices marked ~ when modelled)</span></span></div>
       <div class="playbook-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
         <div style="background:rgba(127,29,29,0.15);border:1px solid var(--red-soft);border-radius:8px;padding:10px;">
           <strong style="color:var(--red);">🛡️ When Going Into Loss (Defensive Adjustments)</strong>
@@ -738,15 +741,19 @@ return trades;
       return decideQuoteSource({ modelOnly: modelOnlyExpiry, marketSource, chainExpiry: liveChainExpiry, selectedExpiry: selectedExpiryValue(), livePrice: 1 }) === 'live';
     }
     function getQuoteInfo(type, strike, dte = BASE_DTE, iv = BASE_IV) {
-      const row = liveChainMap.get(strike);
-      const liveOpt = row && row[type];
+      const strikeNum = Number(strike);
+      const row = liveChainMap.get(strikeNum);
+      // A row for another expiry is not a live quote for this leg, even
+      // if its strike exists in the payload (e.g. 27000PE beyond the
+      // selected expiry's chain): fall through to model (~) pricing.
+      const liveOpt = (row && row.expiryDate === selectedExpiryValue()) ? row[type] : null;
       if (decideQuoteSource({ modelOnly: modelOnlyExpiry, marketSource, chainExpiry: liveChainExpiry, selectedExpiry: selectedExpiryValue(), livePrice: liveOpt?.lastPrice }) === 'live') {
         return { price: Number(liveOpt.lastPrice), source: 'live' };
       }
       // Off-chain / no quote / wrong-expiry chain / custom expiry: model (~).
-      const modelP = PayoffMath.optionModelPrice(type, SPOT, strike, Math.max(0.01, dte) / 365, iv); // r = payoff-math CONFIG 6.5%
+      const modelP = PayoffMath.optionModelPrice(type, SPOT, strikeNum, Math.max(0.01, dte) / 365, iv); // r = payoff-math CONFIG 6.5%
       if (modelP != null) return { price: Number(modelP.toFixed(2)), source: 'model' };
-      return { price: Math.max(0, type === 'CE' ? SPOT - strike : strike - SPOT), source: 'intrinsic' };
+      return { price: Math.max(0, type === 'CE' ? SPOT - strikeNum : strikeNum - SPOT), source: 'intrinsic' };
     }
     function priceLegs(legs) {
       return legs.map(l => { const q = getQuoteInfo(l.type, l.strike); return { ...l, price: q.price, priceSource: q.source }; });
@@ -779,7 +786,8 @@ return trades;
     function anyModelPrice(legs) { return (legs || []).some(l => priceMark(l.priceSource) === '~'); }
     // Per-unit prices (premiums/LTP) always render at 2dp with provenance.
     function formatPrice(v) {
-      return (v == null || !Number.isFinite(Number(v))) ? '—' : Number(v).toFixed(2);
+      return (v == null || !Number.isFinite(Number(v))) ? '—'
+        : Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
     function markedPrice(price, source) { return priceMark(source) + '₹' + formatPrice(price); }
     // A quote is live ONLY if a live chain for the SELECTED expiry supplied
@@ -900,6 +908,26 @@ return trades;
       }
       return true;
     }
+    // Index ONLY rows belonging to the chain's selected expiry, keyed by
+    // numeric strike. Rows for other expiries (which may extend to
+    // strikes the selected chain does not list) must never supply a
+    // "live" quote for a leg on the selected expiry.
+    function indexLiveChainRows(rows, selectedExpiry) {
+      const map = new Map();
+      for (const row of (rows || [])) {
+        const strike = Number(row && row.strikePrice);
+        if (!selectedExpiry || !row || row.expiryDate !== selectedExpiry || !Number.isFinite(strike)) continue;
+        map.set(strike, row);
+      }
+      return map;
+    }
+    // Playbook header wording follows actual price provenance.
+    function playbookPriceNote({ modelOnly, liveChain, anyModel }) {
+      if (modelOnly) return '(custom expiry — model prices marked ~)';
+      if (liveChain && !anyModel) return '(live chain prices)';
+      if (liveChain && anyModel) return '(live where quoted; model prices marked ~)';
+      return '(model prices marked ~)';
+    }
     // v2-fix-helpers:end
 
 
@@ -967,19 +995,26 @@ return trades;
         if (!data?.records?.underlyingValue || !(data.records.data || []).length) throw new Error('Empty NSE chain');
         SPOT = Number(data.records.underlyingValue);
         populateExpiries(data?.records?.expiryDates);
-        liveChainMap.clear();
+        const payloadExpiry = data.records.selectedExpiry || expiry || selectedExpiryValue();
+        const expirySel = document.getElementById('expirySelect');
+        if (payloadExpiry && [...expirySel.options].some(o => o.value === payloadExpiry)) {
+          expirySel.value = payloadExpiry;
+          BASE_DTE = calcDteFromExpiry(payloadExpiry);
+        }
+        liveChainMap = indexLiveChainRows(data?.records?.data || [], payloadExpiry);
+        if (!liveChainMap.size) throw new Error('No live chain rows for selected expiry');
+        const chainRows = [...liveChainMap.values()];
         let totalCeOi = 0, totalPeOi = 0;
-        for (const r of (data?.records?.data || [])) {
-          liveChainMap.set(r.strikePrice, r);
+        for (const r of chainRows) {
           totalCeOi += r.CE?.openInterest || 0;
           totalPeOi += r.PE?.openInterest || 0;
         }
         if (totalCeOi > 0) document.getElementById('msPcr').textContent = (totalPeOi / totalCeOi).toFixed(2);
         // Max Pain from live OI: strike minimising total option payout.
         let bestK = null, bestPain = Infinity;
-        for (const r of (data.records.data || [])) {
+        for (const r of chainRows) {
           let pain = 0;
-          for (const q of (data.records.data || [])) {
+          for (const q of chainRows) {
             pain += (q.CE?.openInterest || 0) * Math.max(0, r.strikePrice - q.strikePrice)
                   + (q.PE?.openInterest || 0) * Math.max(0, q.strikePrice - r.strikePrice);
           }
@@ -987,7 +1022,7 @@ return trades;
         }
         document.getElementById('msMaxPain').textContent = bestK ? bestK.toLocaleString('en-IN') : '—';
         marketSource = 'live';
-        liveChainExpiry = expiry || selectedExpiryValue(); // chain provenance: this expiry only
+        liveChainExpiry = payloadExpiry; // chain provenance: payload's selected expiry only
         syncMarketUI();
         CATALOG = buildCatalog();
         activeStrat = CATALOG.find(s => s.id === activeStrat.id) || CATALOG[0];
@@ -1291,7 +1326,7 @@ if (el) el.addEventListener('change', () => findBestStrategies());
           <td><span class="text-sm" style="color:var(--muted);">${document.getElementById('expirySelect').value}</span></td>
           <td><input class="cell-input" type="number" step="50" value="${l.strike}" onchange="updateLeg(${i},'strike',+this.value)"></td>
           <td><select class="cell-input" onchange="updateLeg(${i},'type',this.value)"><option ${l.type==='CE'?'selected':''}>CE</option><option ${l.type==='PE'?'selected':''}>PE</option></select></td>
-          <td>${priceMark(l.priceSource) ? '<span title="Model/stale price — not a live quote">~</span>' : ''}<input class="cell-input" type="number" step="0.05" value="${formatPrice(l.price)}" onchange="updateLegPrice(${i},+this.value)"></td>
+          <td>${priceMark(l.priceSource) ? '<span class="model-mark" title="Model/stale price — not a live quote">~</span>' : ''}<input class="cell-input" type="number" step="0.05" value="${formatPrice(l.price)}" onchange="updateLegPrice(${i},+this.value)"></td>
           <td>${((l.side === 'BUY' ? 1 : -1) * PayoffMath.optionGreeks(l.type, SPOT, l.strike, Math.max(1, BASE_DTE) / 365, BASE_IV).delta).toFixed(2)}</td>
           <td><button class="pill" onclick="removeLeg(${i})">✕</button></td>
         </tr>
@@ -1301,7 +1336,7 @@ if (el) el.addEventListener('change', () => findBestStrategies());
     }
 
     window.toggleSide = (i) => { activeLegs[i].side = activeLegs[i].side === 'BUY' ? 'SELL' : 'BUY'; renderLegs(); updateAnalytics(); };
-    window.updateLeg = (i, k, v) => { activeLegs[i][k] = v; if (k !== 'qty') { const q = getQuoteInfo(activeLegs[i].type, activeLegs[i].strike); activeLegs[i].price = q.price; activeLegs[i].priceSource = q.source; } renderLegs(); updateAnalytics(); };
+    window.updateLeg = (i, k, v) => { activeLegs[i][k] = (k === 'strike' || k === 'qty') ? Number(v) : v; if (k !== 'qty') { const q = getQuoteInfo(activeLegs[i].type, activeLegs[i].strike); activeLegs[i].price = q.price; activeLegs[i].priceSource = q.source; } renderLegs(); updateAnalytics(); };
     window.updateLegPrice = (i, v) => { activeLegs[i].price = v; activeLegs[i].priceSource = 'manual'; renderLegs(); updateAnalytics(); };
     window.removeLeg = (i) => { activeLegs.splice(i, 1); renderLegs(); updateAnalytics(); };
     window.addChainLeg = (side, strike, type) => { const q = getQuoteInfo(type, strike); activeLegs.push({ side, strike, type, qty: 1, price: q.price, priceSource: q.source }); renderLegs(); updateAnalytics(); };
@@ -1831,6 +1866,13 @@ canvas.chartInstance = new Chart(ctx, {
       pendingAdjustments['profit_theta_overlay'] = { legs: overlayLegs, label: `Added ${extraPeSell}/${extraCeSell} Iron Condor Theta Overlay` };
       const overlayPrices = overlayLegs.map(l => `${l.side} ${l.strike}${l.type} @ ${markedPrice(l.price, l.priceSource)}`).join(' | ');
       profitPlans.push({ id: 'profit_theta_overlay', title: `1. Layer OTM Iron Condor Overlay (${extraPeSell} PE / ${extraCeSell} CE)`, trigger: `When NIFTY stays inside your profit zone:`, desc: `Add hedged OTM strangle (${extraPeSell}/${extraCeSell}) to harvest extra daily Theta decay. Legs: ${overlayPrices}.`, btnText: `+ Add Theta Overlay (+4 Legs)` });
+      const playbookLegs = Object.values(pendingAdjustments).flatMap(adj => adj.legs || []);
+      const playbookNote = document.getElementById('playbookPriceNote');
+      if (playbookNote) playbookNote.textContent = playbookPriceNote({
+        modelOnly: modelOnlyExpiry,
+        liveChain: isLiveChainCurrent(),
+        anyModel: anyModelPrice(playbookLegs),
+      });
       document.getElementById('lossAdjustmentsList').innerHTML = lossPlans.map(p => `
         <div style="background:var(--panel-alt);border:1px solid var(--border);border-radius:6px;padding:8px;">
           <div style="font-weight:700;color:var(--red);">${p.title}</div>

@@ -20,7 +20,7 @@ vm.runInContext(html.slice(start, end) + `
 ;globalThis.__h = { clampDaysPassed, priceMark, anyModelPrice, formatRupee,
   formatPopPercent, nakedTailInfo, evaluateLegsCore, displayMargin,
   suggestionMatchesView, formatPrice, markedPrice, decideQuoteSource,
-  modelPriceLegs, downgradeLiveToStale };`, ctx);
+  modelPriceLegs, downgradeLiveToStale, indexLiveChainRows, playbookPriceNote };`, ctx);
 const H = ctx.__h;
 
 const SPOT = 25698.9, IV = 0.151, DTE = 10, LOT = 65, ATM = 25700;
@@ -202,8 +202,8 @@ test('h(i): chain LTP marked ~ whenever model-derived; live only for selected ex
   assert.equal(H.decideQuoteSource({ ...base, modelOnly: true }), 'model');
   assert.equal(H.markedPrice(602.5, 'model'), '~₹602.50');
   assert.equal(H.markedPrice(602.5, 'live'), '₹602.50');
-  assert.equal(H.markedPrice(1051.5, 'stale'), '~₹1051.50');
-  assert.equal(H.markedPrice(1051.5, undefined), '~₹1051.50'); // unknown fails safe
+  assert.equal(H.markedPrice(1051.5, 'stale'), '~₹1,051.50');
+  assert.equal(H.markedPrice(1051.5, undefined), '~₹1,051.50'); // unknown fails safe
   // Chain IV/OI gated on the chain belonging to the selected expiry, with
   // an explicit provenance note; getQuoteInfo routes through the guard.
   assert.match(html, /decideQuoteSource\(\{ modelOnly: modelOnlyExpiry, marketSource, chainExpiry: liveChainExpiry, selectedExpiry: selectedExpiryValue\(\), livePrice: liveOpt\?\.lastPrice \}\)/);
@@ -237,7 +237,7 @@ test('h(ii): custom expiry reprices everything at model; exit restores live path
   assert.match(html, /if \(opt && opt\.dataset\.custom\) \{ enterModelOnlyExpiry/);
   assert.match(html, /modelOnlyExpiry = false;[\s\S]*?activeLegs = priceLegs\(activeLegs\);[\s\S]*?loadLiveNse\(e\.target\.value\);/);
   assert.match(html, /if \(modelOnlyExpiry\) \{ showToast\('Custom expiry is model/);
-  assert.match(html, /liveChainExpiry = expiry \|\| selectedExpiryValue\(\);/);
+  assert.match(html, /liveChainExpiry = payloadExpiry;/);
   assert.match(html, /Custom expiry — Black-Scholes model \(~\) prices\/IV only/);
   assert.match(html, /badge\.textContent = 'Custom expiry — model only'/);
   // Custom options survive a live-expiry reload (exit/re-enter via select).
@@ -248,7 +248,7 @@ test('h(iii): off-chain / imported / restored legs never present model as live',
   // 27000PE with no chain quote is model-priced and marked.
   const offChain = H.modelPriceLegs([{ side: 'BUY', strike: 27000, type: 'PE', qty: 1, price: 1051.5, priceSource: 'live' }], SPOT, DTE, IV, PM);
   assert.equal(offChain[0].priceSource, 'model');
-  assert.match(H.markedPrice(offChain[0].price, offChain[0].priceSource), /^~₹\d+\.\d{2}$/);
+  assert.match(H.markedPrice(offChain[0].price, offChain[0].priceSource), /^~₹[\d,]+\.\d{2}$/);
   // Failed reload downgrades live provenance to stale (~), keeps manual/model.
   const down = H.downgradeLiveToStale([
     { priceSource: 'live' }, { priceSource: 'manual' }, { priceSource: 'model' },
@@ -270,6 +270,8 @@ test('i: per-unit prices render at 2dp everywhere (chain was 1dp)', () => {
   assert.equal(H.formatPrice(2.5), '2.50');
   assert.equal(H.formatPrice(2.55), '2.55');
   assert.equal(H.formatPrice(602.5), '602.50');
+  assert.equal(H.formatPrice(1051.5), '1,051.50');
+  assert.equal(H.markedPrice(507, 'model'), '~₹507.00');
   assert.equal(H.formatPrice(null), '—');
   assert.equal(H.markedPrice(2.5, 'model'), '~₹2.50');
   // No 1dp price rendering remains; remaining toFixed(1) are %/OI only.
@@ -282,4 +284,43 @@ test('i: per-unit prices render at 2dp everywhere (chain was 1dp)', () => {
   assert.match(html, /markedPrice\(l\.entryPrice, l\.priceSource\)/);
   const marked = html.match(/markedPrice\(/g) || [];
   assert.ok(marked.length >= 10, `markedPrice used ${marked.length}x`);
+});
+
+
+test('final defects: off-chain strike edit model-marked; playbook wording conditional', () => {
+  const selected = '16-Dec-2026';
+  const rows = [
+    { expiryDate: selected, strikePrice: 26600, PE: { lastPrice: 900.25 } },
+    // 27000 exists only on another expiry: not a live quote for selected.
+    { expiryDate: '23-Dec-2026', strikePrice: 27000, PE: { lastPrice: 1051.5 } },
+    { expiryDate: selected, strikePrice: '25900', PE: { lastPrice: 120.5 } },
+  ];
+  const map = H.indexLiveChainRows(rows, selected);
+  assert.equal(map.get(26600).PE.lastPrice, 900.25, 'selected-expiry quote indexed');
+  assert.equal(map.get(25900).PE.lastPrice, 120.5, 'numeric strike key');
+  assert.equal(map.has(27000), false, 'other-expiry 27000PE excluded from live map');
+  assert.equal(H.decideQuoteSource({
+    modelOnly: false, marketSource: 'live', chainExpiry: selected,
+    selectedExpiry: selected, livePrice: map.get(27000)?.PE?.lastPrice,
+  }), 'model', 'off-chain 27000PE decides model');
+  assert.equal(H.markedPrice(1051.5, 'model'), '~₹1,051.50', 'off-chain premium marked at 2dp');
+  // Wiring: payload expiry governs, row expiry rechecked at quote time,
+  // strike edits normalize + reprice, mark is a visible element.
+  assert.match(html, /liveChainMap = indexLiveChainRows\(data\?\.records\?\.data \|\| \[\], payloadExpiry\)/);
+  assert.match(html, /row\.expiryDate === selectedExpiryValue\(\)/);
+  assert.match(html, /activeLegs\[i\]\[k\] = \(k === 'strike' \|\| k === 'qty'\) \? Number\(v\) : v/);
+  assert.match(html, /class="model-mark" title="Model\/stale price/);
+  assert.match(html, /\.playbook-grid > div \{ min-width: 0; \}/);
+  assert.match(html, /\.playbook-grid p \{ overflow-wrap: anywhere; \}/);
+  // Header wording follows provenance, including live expiry.
+  assert.equal(H.playbookPriceNote({ modelOnly: true, liveChain: false, anyModel: true }),
+    '(custom expiry — model prices marked ~)');
+  assert.equal(H.playbookPriceNote({ modelOnly: false, liveChain: true, anyModel: false }),
+    '(live chain prices)');
+  assert.equal(H.playbookPriceNote({ modelOnly: false, liveChain: true, anyModel: true }),
+    '(live where quoted; model prices marked ~)');
+  assert.equal(H.playbookPriceNote({ modelOnly: false, liveChain: false, anyModel: true }),
+    '(model prices marked ~)');
+  assert.match(html, /id="playbookPriceNote"/);
+  assert.match(html, /playbookNote\.textContent = playbookPriceNote\(/);
 });
