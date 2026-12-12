@@ -416,7 +416,7 @@
         <h1>NIFTY 3-Leg Gradual Step-Down Ladder &amp; Greeks Simulator</h1>
         <p>Baseline (+1x 26200 CE @ ₹369.05, -4x 26700 CE @ ₹185.00) + Custom 3-Leg Smoothing Ladder | Lot Size: 65</p>
       </div>
-      <div id="zeroLossBadge" class="badge">Zero-Loss Threshold Met</div>
+      <div id="zeroLossBadge" class="badge warn">Checking both tails…</div>
     </div>
 
     <div class="grid-main">
@@ -505,7 +505,9 @@
 
         <div style="font-size: 0.8rem; color: var(--text-muted); background: var(--bg); padding: 10px; border-radius: 8px; border: 1px solid var(--border);">
           <strong>Added Debit:</strong> <span id="debitSummary">470.0 pts (₹30,550)</span><br>
-          <strong>Dynamic No-Loss Buffer:</strong> <span id="bufferSummary">470.95 pts (₹30,612)</span>
+          <strong>Tail-Cap Buffer (upside only):</strong> <span id="bufferSummary">470.95 pts (₹30,612)</span><br>
+          <strong>Downside Floor (expiry, spot below all strikes):</strong> <span id="floorSummary">—</span><br>
+          <span>Badge tests BOTH tails: zero-loss only if the downside floor and the capped tail are both ≥ ₹0. Entry LTPs are undated defaults — edit them to your fills.</span>
         </div>
 
         <button class="btn-reset" id="resetBtn">Reset Defaults</button>
@@ -631,7 +633,7 @@
 
   <script>
     const LOT_SIZE = 65;
-    const RISK_FREE_RATE = 0.07;
+    const RISK_FREE_RATE = 0.065; // 6.5% — same as payoff-math CONFIG.RISK_FREE_RATE (was 7%)
 
     function normCDF(x) {
       const sign = x < 0 ? -1 : 1;
@@ -769,12 +771,21 @@
       document.getElementById("bufferSummary").textContent =
         `${totalBufferPts.toFixed(2)} pts (₹${Math.round(totalBufferINR).toLocaleString("en-IN")})`;
 
+      // Zero-loss must hold on BOTH tails. The old badge tested only the
+      // upside tail-cap buffer and read "Zero-Loss" at defaults while the
+      // downside floor lost ₹6,438 (Phase A R-6). Floor = expiry P&L with
+      // spot below every strike; tail = expiry P&L above the cap strike
+      // (net lots are 0 there, so it is flat).
+      const downsideFloor = calcLadderExpiry(0, legs);
+      const tailPnl = calcLadderExpiry(highestStrike + 1000, legs);
+      document.getElementById("floorSummary").textContent =
+        `${formatINR(downsideFloor)} (capped tail ${formatINR(tailPnl)})`;
       const badge = document.getElementById("zeroLossBadge");
-      if (addedDebit <= totalBufferINR) {
-        badge.textContent = `Zero-Loss Threshold Met (< ${totalBufferPts.toFixed(1)} pts)`;
+      if (downsideFloor >= 0 && tailPnl >= 0) {
+        badge.textContent = `Zero-Loss Both Tails (floor ${formatINR(downsideFloor)} · tail ${formatINR(tailPnl)})`;
         badge.classList.remove("warn");
       } else {
-        badge.textContent = `Above Zero-Loss Threshold (> ${totalBufferPts.toFixed(1)} pts)`;
+        badge.textContent = `Not Zero-Loss — downside floor ${formatINR(downsideFloor)} · capped tail ${formatINR(tailPnl)}`;
         badge.classList.add("warn");
       }
 

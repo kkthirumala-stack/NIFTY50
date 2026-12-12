@@ -248,7 +248,7 @@
             <strong id="kpiBreakevens" class="text-sm text-amber-300">-</strong>
           </div>
           <div class="bg-gray-900 p-2 rounded border border-gray-800">
-            <span class="text-gray-400 block text-[11px]">POP / Net EV</span>
+            <span class="text-gray-400 block text-[11px]">POP / Net EV (model est.)</span>
             <strong id="kpiPopEv" class="text-sm text-blue-400">-</strong>
           </div>
         </div>
@@ -259,20 +259,20 @@
           <div><span class="text-gray-400">Vega:</span> <strong id="greekVega" class="text-white">₹0</strong></div>
           <div><span class="text-gray-400">Prem:</span> <strong id="netPremDisplay" class="text-white">₹0</strong></div>
           <div><span class="text-gray-400">2026 Tax:</span> <strong id="estChargesDisplay" class="text-rose-300">₹0</strong></div>
-          <div><span class="text-gray-400">Margin:</span> <strong id="estMarginDisplay" class="text-amber-300">₹0</strong></div>
+          <div><span class="text-gray-400">Margin (model est.):</span> <strong id="estMarginDisplay" class="text-amber-300">₹0</strong></div>
         </div>
       </section>
 
       <section class="card p-4 lg:col-span-6 flex flex-col">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div>
-            <h3 class="font-bold text-sm">Payoff Curve + Breakeven Markers + Call/Put OI</h3>
+            <h3 class="font-bold text-sm">Payoff Curve + Breakeven Markers + Illustrative OI (model)</h3>
             <p class="text-[11px] text-gray-400">
               <span class="text-amber-400 font-semibold">Yellow = Spot</span> •
               <span class="text-cyan-400 font-semibold">Cyan = Breakeven(s)</span> •
               <span class="text-rose-400 font-semibold">Red = Call OI</span> •
               <span class="text-emerald-400 font-semibold">Green = Put OI</span> •
-              <span class="text-gray-500">OI bars are illustrative until you paste a real chain</span>
+              <span class="text-amber-400 font-semibold">OI bars are a Gaussian model illustration — NOT market OI</span>
             </p>
           </div>
           <div class="flex items-center gap-3 text-xs text-gray-300">
@@ -281,8 +281,8 @@
               Fit Profit Zone
             </label>
             <label class="flex items-center gap-1 cursor-pointer">
-              <input type="checkbox" id="toggleOiBars" checked class="accent-blue-500" />
-              Show OI
+              <input type="checkbox" id="toggleOiBars" class="accent-blue-500" />
+              Show illustrative OI (model, not market data)
             </label>
           </div>
         </div>
@@ -357,12 +357,15 @@
     <section class="card p-4 space-y-4 border-cyan-500/40">
       <div class="flex flex-col md:flex-row md:items-end justify-between gap-3 border-b border-gray-800 pb-3">
         <div>
-          <h2 class="text-base font-bold text-white">📈 Strategy Backtester: <span id="btStrategyLabel" class="text-cyan-300">1:4 Call Front Ratio</span> (<span id="btDatasetBadge">2026 Full Year</span>)</h2>
+          <h2 class="text-base font-bold text-white">📈 Strategy Backtester: <span id="btStrategyLabel" class="text-cyan-300">1:4 Call Front Ratio</span> (<span id="btDatasetBadge">2026 sample (to 04 Dec)</span>)</h2>
           <p class="text-xs text-gray-400 mt-0.5">
             Includes <strong>All-6 Strategy Leaderboard</strong>, <strong>Take-Profit Exit Rules</strong>, <strong>Sampled MTM Path</strong>, and <strong>Cumulative Profit</strong>.
           </p>
           <p class="text-[11px] text-amber-400/90 mt-1">
             Model-priced backtest: Black–Scholes marks on sampled closes (~26/year), overlapping cycles summed into cumulative P&amp;L — indicative only, not traded fills.
+          </p>
+          <p class="text-[11px] text-rose-300 mt-1">
+            ⚠ Data honesty (12 Dec 2026 audit): the spot/VIX series behind this backtest is a <strong>hardcoded sample, not verified history</strong> — 16 of its 52 spots disagree with observed NSE closes. This page's default structure (BUY CE ATM+100 / SELL 4× CE ATM+~0.85σ) is <strong>not</strong> the validated 1:4 (BUY CE +300 / SELL 4× CE +800), which returned <strong>+₹9,63,327 at 84.8% win (45-DTE after-tax, 92 trades)</strong> on real NSE data. Figures here are <strong>not comparable</strong> to that validated result.
           </p>
         </div>
 
@@ -374,8 +377,8 @@
           <div>
             <label class="block text-gray-400 mb-1">Year</label>
             <select id="btYearSelect" class="font-semibold border-amber-500/50 text-amber-200">
-              <option value="2026" selected>2026 Full Year</option>
-              <option value="2025">2025 Full Year</option>
+              <option value="2026" selected>2026 sample (to 04 Dec)</option>
+              <option value="2025">2025 sample</option>
               <option value="ALL">2025 & 2026 Combined</option>
             </select>
           </div>
@@ -425,7 +428,7 @@
                 <th class="py-1.5 px-2">Strategy</th>
                 <th class="py-1.5 px-2">Win Rate</th>
                 <th class="py-1.5 px-2">Avg Net / Trade</th>
-                <th class="py-1.5 px-2">Worst Drawdown</th>
+                <th class="py-1.5 px-2">Worst Trade</th>
                 <th class="py-1.5 px-2 text-right text-cyan-300">Cumulative Net P&L</th>
               </tr>
             </thead>
@@ -439,7 +442,7 @@
         <div class="bg-gray-900 p-2.5 rounded border border-gray-800"><span class="text-gray-400 block">Win Rate</span><strong id="btWinRate" class="text-sm text-white">0% (0/0)</strong></div>
         <div class="bg-gray-900 p-2.5 rounded border border-gray-800"><span class="text-gray-400 block">Avg Net P&L / Trade</span><strong id="btAvgPnl" class="text-sm text-blue-400">₹0</strong></div>
         <div class="bg-gray-900 p-2.5 rounded border border-gray-800"><span class="text-gray-400 block">Best Trade</span><strong id="btBestTrade" class="text-sm text-emerald-400">₹0</strong></div>
-        <div class="bg-gray-900 p-2.5 rounded border border-gray-800"><span class="text-gray-400 block">Worst Drawdown</span><strong id="btWorstTrade" class="text-sm text-rose-400">₹0</strong></div>
+        <div class="bg-gray-900 p-2.5 rounded border border-gray-800"><span class="text-gray-400 block">Worst Trade</span><strong id="btWorstTrade" class="text-sm text-rose-400">₹0</strong></div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -485,7 +488,12 @@
 
   <script>
     // =========================================================================
-    // 1. VERIFIED 2025 & 2026 NIFTY 50 & INDIA VIX HISTORICAL SERIES
+    // 1. HARDCODED SAMPLE SERIES (2025 & 2026) — NOT verified market data.
+// Phase A audit (12 Dec 2026) checked all 52 spots against the observed
+// NSE closes in chain-data-daily.csv: 16 of 52 disagree by >1 pt (worst
+// 30 Mar 2026: 23,415.60 here vs 22,331.40 observed). The VIX column is
+// unverifiable from our data. Every backtest/leaderboard figure on this
+// page derives from this sample series — treat them as illustrative.
     // =========================================================================
     let NIFTY_HISTORY = [
       { year: '2025', date: '01 Jan 2025', spot: 23644.80, vix: 14.45 },
@@ -697,7 +705,7 @@
         iv: (parseFloat(document.getElementById('vixInput').value) || 15.06) / 100,
         dte: Math.max(1, parseInt(document.getElementById('dteInput').value) || 30),
         lotSize: Math.max(1, parseInt(document.getElementById('lotSizeInput').value) || 65),
-        riskFree: 0.07
+        riskFree: 0.065 // 6.5% — same as payoff-math CONFIG.RISK_FREE_RATE (was 7%)
       };
     }
 
@@ -977,7 +985,7 @@
             <div class="grid grid-cols-3 gap-2 mt-2.5 pt-2 border-t border-gray-800 text-xs">
               <div><span class="text-gray-500 block text-[11px]">Breakeven(s)</span><strong class="text-amber-300">${c.evalRes.breakevens.join(' / ') || 'None'}</strong></div>
               <div><span class="text-gray-500 block text-[11px]">Max P / L</span><strong class="text-emerald-400">${mp}</strong> / <strong class="text-rose-400">${ml}</strong></div>
-              <div><span class="text-gray-500 block text-[11px]">POP / Net EV</span><strong class="text-white">${(c.evalRes.pop * 100).toFixed(1)}%</strong> | <strong class="text-blue-400">₹${c.evalRes.ev.toLocaleString('en-IN')}</strong></div>
+              <div><span class="text-gray-500 block text-[11px]">POP / Net EV (model est.)</span><strong class="text-white">${(c.evalRes.pop * 100).toFixed(1)}%</strong> | <strong class="text-blue-400">₹${c.evalRes.ev.toLocaleString('en-IN')}</strong></div>
             </div>
           </div>
         `;
@@ -1325,7 +1333,7 @@
       renderAllStrategiesLeaderboard(holdCalDays, slCap, params);
       const { trades, cumPnl, wins, winRate, avgPnl } = simulateLegsStats(activeLegs, holdCalDays, slCap, params);
 
-      const yrLabel = yr === '2026' ? '2026 Full Year' : (yr === '2025' ? '2025 Full Year' : '2025 & 2026 Combined');
+      const yrLabel = yr === '2026' ? '2026 sample (to 04 Dec)' : (yr === '2025' ? '2025 sample' : '2025 & 2026 sample combined');
       document.getElementById('btDatasetBadge').textContent = `${yrLabel} • ${trades.length} Cycles`;
 
       const eqLabels = ['Start', ...trades.map(t => t.exitDate)];
@@ -1609,8 +1617,8 @@
 
       if (showOi) {
         datasets.push(
-          { type: 'bar', label: 'Call OI (Lakhs)', data: callOiData, backgroundColor: 'rgba(244, 63, 94, 0.32)', borderColor: 'rgba(244, 63, 94, 0.65)', borderWidth: 1, yAxisID: 'yOI', barPercentage: 0.7, categoryPercentage: 0.8, order: 3 },
-          { type: 'bar', label: 'Put OI (Lakhs)', data: putOiData, backgroundColor: 'rgba(16, 185, 129, 0.32)', borderColor: 'rgba(16, 185, 129, 0.65)', borderWidth: 1, yAxisID: 'yOI', barPercentage: 0.7, categoryPercentage: 0.8, order: 4 }
+          { type: 'bar', label: 'Illustrative Call OI — model, not market data (Lakhs)', data: callOiData, backgroundColor: 'rgba(244, 63, 94, 0.32)', borderColor: 'rgba(244, 63, 94, 0.65)', borderWidth: 1, yAxisID: 'yOI', barPercentage: 0.7, categoryPercentage: 0.8, order: 3 },
+          { type: 'bar', label: 'Illustrative Put OI — model, not market data (Lakhs)', data: putOiData, backgroundColor: 'rgba(16, 185, 129, 0.32)', borderColor: 'rgba(16, 185, 129, 0.65)', borderWidth: 1, yAxisID: 'yOI', barPercentage: 0.7, categoryPercentage: 0.8, order: 4 }
         );
       }
 

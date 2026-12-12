@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, clearStaleReplayResults };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -768,13 +768,13 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   // Mega Range (~₹8.3L) is above the 5L line, the 1:4 (~₹2.5L) below it.
   setFilter('lowmargin');
   names = rowNames();
-  assert.equal(names.length, 21, 'lowmargin shows 21 rows (margin now scales with net short qty + exposure; 14 rows moved above the 5L line)');
+  assert.equal(names.length, 17, 'lowmargin shows 17 rows (enhance2 R-13: exposure now on gross short side, condors included; 4 more rows moved above the 5L line)');
   assert.ok(!names.includes('Mega Range All-In-One 24-Leg (POP >95%)'), 'Mega Range hidden by lowmargin');
   assert.ok(!names.includes('Long Range 1:4 Call Ratio Spread'), '1:4 hidden by lowmargin (net-short tail margin now exceeds 5L)');
   assert.ok(everyPasses(names, 'lowmargin'), 'every visible row passes the lowmargin predicate');
   setFilter('highroc');
   names = rowNames();
-  assert.equal(names.length, 28, 'highroc shows 28 rows (26 pre-round-10 + A9/A11, both >10% ROC)');
+  assert.equal(names.length, 23, 'highroc shows 23 rows (enhance2 R-13: gross-short exposure raises the margin denominator, 5 rows drop under 10% ROC)');
   assert.ok(names.includes('Long Range 1:4 Call Ratio Spread'), '1:4 ROC ~382% shown by highroc');
   assert.ok(everyPasses(names, 'highroc'), 'every visible row passes the highroc predicate');
   // Zero-match option renders gracefully: the empty state, not a crash.
@@ -2863,4 +2863,141 @@ test('fix6: classic quoteFor rejects stale payload LTP (no-arbitrage guard)', ()
   assert.ok(1051.50 < discK - 25921.8 - 0.1, '27000PE print below floor = stale');
   assert.ok(32.00 > Math.max(25600 * Math.exp(-0.065 * 3 / 365) - 25921.8, 0),
     '25600PE live quote inside bounds');
+});
+
+// ── enhance2 (12 Dec 2026): Phase A S1 fixes + Scenario & Risk + MC ──────
+
+test('enhance2 R-8: JSON import preserves entryPrice, FUT type and template name', async () => {
+  const page = makeContext(new Map());
+  page.ctx.FileReader = class {
+    readAsText(file) { this.onload({ target: { result: file.content } }); }
+  };
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const payload = {
+    template: 'My Exported Strategy',
+    legs: [
+      { action: 'BUY', type: 'CE', strike: 25900, qty: 1, entryPrice: 321.5, expiry: null },
+      { action: 'SELL', type: 'CE', strike: 26400, qty: 4, entryPrice: 98.25, expiry: null },
+      { action: 'BUY', type: 'FUT', strike: 25698.9, qty: 1, entryPrice: 25698.9, expiry: null },
+      { action: 'HOLD', type: 'CE', strike: 26000, qty: 1, entryPrice: 10 },
+      { action: 'SELL', type: 'PE', strike: 'junk', qty: 1, premium: 50 }
+    ]
+  };
+  T.importStrategyFile({ target: { files: [{ content: JSON.stringify(payload) }], value: 'x' } });
+  assert.equal(T.state.legs.length, 3, 'invalid legs skipped');
+  assert.equal(T.state.legs[0].entryPrice, 321.5, 'entryPrice survives round-trip');
+  assert.equal(T.state.legs[1].entryPrice, 98.25);
+  assert.equal(T.state.legs[1].qty, 4);
+  assert.equal(T.state.legs[2].type, 'FUT', 'FUT not imported as PE');
+  assert.equal(T.state.activeTemplateName, 'My Exported Strategy');
+  // WideRange premium format still works.
+  T.importStrategyFile({ target: { files: [{ content: JSON.stringify({ legs: [{ action: 'SELL', type: 'Put', strike: 25000, lots: 2, premium: 77 }] }) }], value: 'x' } });
+  assert.equal(T.state.legs[0].entryPrice, 77);
+  assert.equal(T.state.legs[0].qty, 2);
+  assert.equal(T.state.legs[0].type, 'PE');
+});
+
+test('enhance2 R-9: CSV import accepts builder schema, batch sections and quoted cells', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.importFromCSV('Action,Type,Strike,Qty,Entry Price,LTP\nBUY,CE,25900,1,321.50,330\nSELL,CE,26400,4,98.25,90\n');
+  assert.equal(T.state.legs.length, 2);
+  assert.equal(T.state.legs[0].qty, 1);
+  assert.equal(T.state.legs[1].qty, 4, 'qty set (not lots)');
+  assert.equal(T.state.legs[0].entryPrice, 321.5);
+  // Batch export shape: sections before the leg header, quoted name with comma.
+  T.importFromCSV('# Strategies\nName,Group,Legs,Type,Note\n"Ratio, Wide",Long,2,Standard,"note, with comma"\n\n# Current Position\nAction,Type,Strike,Lots,Entry Price\nSELL,PE,25100,1,88.10\nBUY,PE,24600,1,25.00\n');
+  assert.equal(T.state.legs.length, 2);
+  assert.equal(T.state.legs[0].type, 'PE');
+  assert.equal(T.state.legs[0].entryPrice, 88.1);
+  // Legacy Entry header.
+  T.importFromCSV('Action,Qty,Type,Strike,Entry\nBUY,1,CE,25900,300\n');
+  assert.equal(T.state.legs[0].entryPrice, 300);
+});
+
+test('enhance2 R-10: paper Close button closes monitored trade; Roll reprices and banks P&L', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const mkTrade = (id) => ({
+    id, name: 'Test ' + id, expiry: '08-Dec-2026', entryDate: '2026-12-04', entrySpot: 25698.9,
+    targetDte: 5, status: 'open', modeledEntry: false,
+    positions: [
+      { action: 'SELL', type: 'CE', strike: 26100, qty: 1, entryPrice: 100, expiry: '08-Dec-2026' },
+      { action: 'BUY', type: 'CE', strike: 26600, qty: 1, entryPrice: 30, expiry: '08-Dec-2026' }
+    ],
+    events: []
+  });
+  T.state.paperTrades = [mkTrade('a'), mkTrade('b')];
+  T.state.activePaperTradeId = 'b';
+  // Roll the monitored trade (b), not the first open (a).
+  T.rollPaperTrade(50);
+  const b = T.state.paperTrades.find((t) => t.id === 'b');
+  const a = T.state.paperTrades.find((t) => t.id === 'a');
+  assert.equal(a.positions[0].strike, 26100, 'unmonitored trade untouched');
+  assert.equal(b.positions[0].strike, 26150);
+  assert.notEqual(b.positions[0].entryPrice, 100, 'entry repriced at new strike, not kept stale');
+  assert.ok(Number.isFinite(b.realizedRollPnl), 'roll P&L banked');
+  const figs = T.paperTradeLiveFigures(b);
+  assert.ok(Math.abs(figs.pnl - (figs.openPnl + figs.realizedRollPnl)) < 0.01, 'total includes banked roll P&L');
+  // Deck Close button (click event must not be treated as an id).
+  click(page, '#closePaperBtn');
+  assert.equal(b.status, 'closed', 'monitored trade closed by button');
+  assert.equal(a.status, 'open');
+});
+
+test('enhance2 E1/E2/E4/E5: Scenario & Risk panel renders matrix, moves, liquidity, sizing', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate('Long Range Wide Iron Condor ±1000/±1500');
+  await flush();
+  el(page, '#srCapital').value = '1000000';
+  el(page, '#srRiskPct').value = '2';
+  el(page, '#srDdPct').value = '10';
+  T.renderScenarioRisk();
+  const html = el(page, '#srBody').innerHTML;
+  assert.match(html, /Stress matrix/);
+  assert.match(html, /Expiry \(exact\)/);
+  assert.match(html, /~model/);
+  assert.match(html, /Expected move vs realized/);
+  assert.match(html, /ATM straddle/);
+  assert.match(html, /Liquidity \(live chain payload\)/);
+  assert.match(html, /not in feed/, 'fake chain has zero bid/ask -> not in feed, never invented');
+  assert.match(html, /Position sizing/);
+  assert.match(html, /binding cap/);
+  // Margin display includes exposure now (condor > max loss).
+  const margin = el(page, '#mMargin').textContent;
+  assert.match(margin, /^₹[\d,]+$/);
+});
+
+test('enhance2 R-14/E3: Monte Carlo horizon marks, P50/touch, clamped inputs', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate('Long Range Wide Iron Condor ±1000/±1500');
+  await flush();
+  const setVal = (id, v) => { page.ctx.document.getElementById(id).value = v; };
+  setVal('mcSimulations', '500');
+  setVal('mcDays', '7');
+  setVal('mcVolModel', 'constant');
+  T.runMonteCarlo();
+  const html = el(page, '#mcStats').innerHTML;
+  assert.match(html, /P50/);
+  assert.match(html, /touch breakeven/);
+  assert.match(html, /touch short strike/);
+  assert.match(html, /~Model assumptions/);
+  assert.doesNotMatch(html, /VaR 95%/);
+  const mc = page.ctx.lastMonteCarlo;
+  assert.ok(mc && mc.distribution.length === 50);
+  const probSum = mc.distribution.reduce((a, d) => a + d.prob, 0);
+  assert.ok(Math.abs(probSum - 1) < 1e-9, 'distribution includes the max result');
+  assert.ok(mc.touch.probPtPct >= 0 && mc.touch.probPtPct <= 100);
 });

@@ -505,3 +505,96 @@ test('normalInv matches known quantiles', () => {
   assert.ok(Math.abs(normalInv(0.025) + 1.959964) < 1e-4);
   assert.ok(Math.abs(normalInv(0.001) + 3.090232) < 1e-3);
 });
+
+// ── enhance2 (12 Dec 2026): margin exposure + scenario/risk helpers ──────
+const PM = require('./payoff-math.js');
+const CONDOR = [
+  { action: 'SELL', type: 'CE', strike: 26100, entryPrice: 100, qty: 1 },
+  { action: 'BUY', type: 'CE', strike: 26600, entryPrice: 30, qty: 1 },
+  { action: 'SELL', type: 'PE', strike: 25100, entryPrice: 100, qty: 1 },
+  { action: 'BUY', type: 'PE', strike: 24600, entryPrice: 30, qty: 1 }
+];
+
+test('enhance2 R-13: condor margin = max loss + exposure (not bare max loss)', () => {
+  const m = estimateMargin(CONDOR, 25600, 65);
+  assert.equal(m.spnMargin, 23400); // (500 wing − 140 credit) × 65
+  assert.equal(m.exposureMargin, 49920); // 3% × 25600 × 65 × 1 gross short unit
+  assert.equal(m.totalMargin, 23400 + 49920);
+  // Ratio book: exposure on gross short CE (4), not net (3).
+  const ratio = [
+    { action: 'BUY', type: 'CE', strike: 25900, entryPrice: 300, qty: 1 },
+    { action: 'SELL', type: 'CE', strike: 26400, entryPrice: 100, qty: 4 }
+  ];
+  assert.equal(estimateMargin(ratio, 25600, 65).exposureMargin, 49920 * 4);
+});
+
+test('enhance2 E1: modelPnlAt expiry column is exact, pre-expiry carries time value', () => {
+  assert.equal(PM.modelPnlAt(CONDOR, 25600, 65, 0.15, 0), payoffAt(CONDOR, 25600, 65));
+  // Short condor at centre 45 DTE: model mark is below expiry profit (shorts still have time value).
+  const pre = PM.modelPnlAt(CONDOR, 25600, 65, 0.15, 45 / 365.25);
+  assert.ok(pre < payoffAt(CONDOR, 25600, 65), `pre-expiry ${pre} < expiry ${payoffAt(CONDOR, 25600, 65)}`);
+  assert.equal(PM.modelPnlAt([{ action: 'BUY', type: 'CE', strike: 25600, entryPrice: null, qty: 1 }], 25600, 65, 0.15, 0.1), null);
+});
+
+test('enhance2 E4: netPremiumAt mid/worst and missing-price null', () => {
+  assert.equal(PM.netPremiumAt(CONDOR, [100, 30, 100, 30], 65), 140 * 65);
+  assert.equal(PM.netPremiumAt(CONDOR, [95, 32, 95, 32], 65), (95 - 32 + 95 - 32) * 65);
+  assert.equal(PM.netPremiumAt(CONDOR, [100, null, 100, 30], 65), null);
+});
+
+test('enhance2 E2: realizedMoveStats on observed-style series, no interpolation across gaps', () => {
+  const series = [];
+  for (let d = 0; d <= 90; d += 1) {
+    series.push({ iso: new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10), spot: 25000 * Math.pow(1.001, d) });
+  }
+  const r = PM.realizedMoveStats(series, 45, 5);
+  assert.ok(r.count > 40);
+  assert.ok(Math.abs(r.medianAbsPct - (Math.pow(1.001, 45) - 1) * 100) < 0.2);
+  assert.equal(r.shareWithinBandPct, 100);
+  assert.ok(r.histogram.reduce((a, b) => a + b.count, 0) === r.count);
+  assert.equal(PM.realizedMoveStats([], 45), null);
+});
+
+test('enhance2 E2: historicalVol recovers a known daily sigma', () => {
+  // Alternating ±1% log returns -> daily sigma ~1% -> annual ~15.9%.
+  const spots = [25000];
+  for (let i = 1; i <= 60; i++) spots.push(spots[i - 1] * Math.exp(i % 2 ? 0.01 : -0.01));
+  const hv = PM.historicalVol(spots, 45);
+  assert.ok(Math.abs(hv - 0.01 * Math.sqrt(252)) < 0.01, `hv ${hv}`);
+  assert.equal(PM.historicalVol([1, 2, 3], 45), null);
+});
+
+test('enhance2 E5: positionSizing caps, unbounded max loss is n/a not a number', () => {
+  const s = PM.positionSizing({ capital: 1000000, marginPerSet: 73320, maxLossPerSet: 23400, drawdownPerSet: 100859, riskPct: 2, ddPct: 10 });
+  assert.equal(s.byMargin, 13);
+  assert.equal(s.byMaxLoss, 0); // 2% of 10L = 20k < 23.4k max loss
+  assert.equal(s.byDrawdown, 0);
+  const s2 = PM.positionSizing({ capital: 1000000, marginPerSet: 73320, maxLossPerSet: null, drawdownPerSet: null, riskPct: 2, ddPct: 10 });
+  assert.equal(s2.byMaxLoss, null);
+  assert.equal(s2.byDrawdown, null);
+  assert.equal(PM.positionSizing({ capital: 0 }), null);
+});
+
+test('enhance2 E3/R-14: simulatePaths marks at horizon, deterministic rng, touch stats', () => {
+  // rng = 0.5 -> z = 0 every step; spot drifts at r only.
+  const sim = PM.simulatePaths({
+    legs: CONDOR, spot: 25600, lotSize: 65, baseVol: 0.15, days: 45, sims: 20,
+    yearsToExpiry: 45 / 365.25, ptTarget: 4550, stopTarget: -27300,
+    breakevens: [24960, 26240], shortStrikes: [26100, 25100],
+    volModel: 'constant', rng: () => 0.5
+  });
+  assert.equal(sim.results.length, 20);
+  assert.ok(sim.results.every((r) => Math.abs(r - sim.results[0]) < 1e-6));
+  // At expiry (45d horizon = expiry) the mark is intrinsic: spot drifted up ~0.8%.
+  const expirySpot = 25600 * Math.exp((0.065 - 0.5 * 0.0225) * 45 / 365.25);
+  assert.ok(Math.abs(sim.results[0] - payoffAt(CONDOR, expirySpot, 65)) < 1);
+  assert.equal(sim.probTouchShortPct, 0);
+  assert.ok(sim.probPtPct === 0 || sim.probPtPct === 100);
+  // 7-day horizon on the same trade must NOT equal expiry intrinsic.
+  const sim7 = PM.simulatePaths({
+    legs: CONDOR, spot: 25600, lotSize: 65, baseVol: 0.15, days: 7, sims: 5,
+    yearsToExpiry: 45 / 365.25, volModel: 'constant', rng: () => 0.5
+  });
+  assert.ok(sim7.results[0] < payoffAt(CONDOR, 25600, 65));
+  assert.equal(PM.simulatePaths({ legs: [], spot: 1, lotSize: 65, baseVol: 0.15, days: 7, sims: 5 }), null);
+});

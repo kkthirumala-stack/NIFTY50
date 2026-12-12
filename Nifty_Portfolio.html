@@ -527,15 +527,23 @@
       function renderSummaryStrip() {
         const strip = $('#portfolioSummaryStrip');
         if (!strip) return;
-        const open = visiblePositions();
+        // visibleList(), not visiblePositions(): the latter returns
+        // {position,index} wrappers, which livePnlFor read as positions
+        // with no strike — Open/Total P&L were always "--" (Phase A R-11).
+        const open = visibleList();
         const openPnl = livePnlFor(open);
-        const realized = closedTrades.reduce((total, trade) => total + (Number(trade.finalNetPnl) || 0), 0);
+        // Realized is tab-scoped like the open side; trades closed without
+        // a live price (finalNetPnl null) are excluded and counted, not ₹0.
+        const tabClosed = closedTrades.filter((trade) => (trade.portfolio || 'REAL') === state.activeTab);
+        const pricedClosed = tabClosed.filter((trade) => trade.finalNetPnl != null && Number.isFinite(Number(trade.finalNetPnl)));
+        const realized = pricedClosed.reduce((total, trade) => total + Number(trade.finalNetPnl), 0);
+        const unpriced = tabClosed.length - pricedClosed.length;
         const total = openPnl === null ? null : openPnl + realized;
         strip.innerHTML = [
           metric('Open P&L (live)', openPnl === null ? '--' : signed(openPnl), openPnl === null ? '' : openPnl >= 0 ? 'positive' : 'negative'),
-          metric('Realized P&L', signed(realized), realized >= 0 ? 'positive' : 'negative'),
+          metric('Realized P&L', signed(realized) + (unpriced ? ` (${unpriced} unpriced excl.)` : ''), realized >= 0 ? 'positive' : 'negative'),
           metric('Total P&L', total === null ? '--' : signed(total), total === null ? '' : total >= 0 ? 'positive' : 'negative'),
-          metric('Trades', `${open.length} open · ${closedTrades.length} closed`)
+          metric('Trades', `${open.length} open · ${tabClosed.length} closed · ${state.activeTab}`)
         ].join('');
       }
 
@@ -765,24 +773,27 @@
       }
 
       function exportCsv() {
-        if (!state.positions.length) {
-          toast('Add at least one position before exporting.');
+        // Tab-scoped like the table (was: all three tabs, every row stamped
+        // with the shared expiry instead of the position's own — R-12).
+        const scoped = visibleList();
+        if (!scoped.length) {
+          toast(`Add at least one position in the ${state.activeTab} portfolio before exporting.`);
           return;
         }
-        const header = ['Underlying', 'Expiry', 'Side', 'Lots', 'Option Type', 'Strike', 'Entry Price', 'NSE LTP', 'Live P&L'];
-        const rows = state.positions.map((position) => {
+        const header = ['Portfolio', 'Underlying', 'Expiry', 'Side', 'Lots', 'Option Type', 'Strike', 'Entry Price', 'NSE LTP', 'Live P&L'];
+        const rows = scoped.map((position) => {
           const ltp = quoteFor(position);
           const pnl = ltp !== null && validEntry(position) && lotSize()
             ? (ltp - Number(position.entryPrice)) * (position.side === 'BUY' ? 1 : -1) * units(position)
             : '';
-          return ['NIFTY', state.expiry, position.side, position.lots, position.type, position.strike,
+          return [position.portfolio || 'REAL', 'NIFTY', position.expiry || state.expiry, position.side, position.lots, position.type, position.strike,
             validEntry(position) ? Number(position.entryPrice).toFixed(2) : '', ltp ?? '', pnl === '' ? '' : pnl.toFixed(2)];
         });
         const csv = [header, ...rows].map((row) => row.map((cell) =>
           `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\r\n');
         const link = document.createElement('a');
         link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-        link.download = `nifty-portfolio-${state.expiry || 'manual'}.csv`;
+        link.download = `nifty-portfolio-${state.activeTab.toLowerCase()}-${state.expiry || 'manual'}.csv`;
         document.body.append(link);
         link.click();
         link.remove();
@@ -904,9 +915,13 @@
       $('#addPutBtn').addEventListener('click', () => addOne('BUY', 'PE'));
       $('#addTemplateBtn').addEventListener('click', addTemplate);
       $('#clearBtn').addEventListener('click', () => {
-        if (!state.positions.length) return;
-        if (!window.confirm('Remove every position from the current portfolio?')) return;
-        state.positions = [];
+        // Tab-scoped: the confirm said "current portfolio" but the old code
+        // wiped all three tabs (Phase A R-12).
+        const scoped = visiblePositions();
+        if (!scoped.length) return;
+        if (!window.confirm(`Remove every position from the ${state.activeTab} portfolio? Other tabs are untouched.`)) return;
+        const drop = new Set(scoped.map(({ index }) => index));
+        state.positions = state.positions.filter((_, index) => !drop.has(index));
         renderAll();
       });
       $('#refreshBtn').addEventListener('click', refreshChain);

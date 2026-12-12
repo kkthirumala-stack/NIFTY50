@@ -2118,7 +2118,7 @@
                 <div class="metric"><span class="k">Probability of Profit (POP)</span><span class="v" id="mPop">--</span></div>
                 <div class="metric"><span class="k">Net Premium</span><span class="v" id="mNetPremium">--</span></div>
                 <div class="metric"><span class="k">Live P&amp;L (MTM)</span><span class="v" id="mLivePnl">--</span></div>
-                <div class="metric"><span class="k">Margin Required</span><span class="v" id="mMargin">--</span></div>
+                <div class="metric" title="Heuristic estimate: SPAN-style max loss + 3% exposure on the gross short side. Not broker SPAN."><span class="k">Margin Required (est.)</span><span class="v" id="mMargin">--</span></div>
                 <div class="metric"><span class="k">Expected Move (±1σ)</span><span class="v" id="mExpMove">--</span></div>
               </aside>
             </div>
@@ -2166,6 +2166,21 @@
               <button class="btn small ghost" id="wiReset" type="button" title="Clear all what-if inputs">Reset</button>
             </div>
             <div class="muted" style="font-size:11px; margin:0 0 8px;">What-if sliders move the scenario inputs above — the theoretical (dashed) curve, payoff table, POP and Greeks all update live. The expiry payoff (solid line) and breakevens do not move: they are fixed by the legs.</div>
+
+            <!-- Scenario & Risk (enhance2): stress matrix, expected vs
+                 realized move, liquidity, position sizing. Pre-expiry
+                 cells are Black-Scholes model marks (~model, r = 6.5%);
+                 the expiry column is exact intrinsic. -->
+            <details id="scenarioRiskPanel" style="margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
+              <summary style="cursor:pointer; font-weight:700; font-size:13px;">Scenario &amp; Risk — stress matrix · expected vs realized move · liquidity · sizing</summary>
+              <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end; margin:10px 0;">
+                <label class="field tight"><span>Capital (₹)</span><input id="srCapital" type="number" min="0" step="10000" value="1000000" style="width:130px;"></label>
+                <label class="field tight"><span>Max-loss risk % of capital</span><input id="srRiskPct" type="number" min="0" step="0.5" value="2" style="width:90px;"></label>
+                <label class="field tight"><span>Drawdown budget % of capital</span><input id="srDdPct" type="number" min="0" step="1" value="10" style="width:90px;"></label>
+                <span class="muted" style="font-size:11px;">Sizing uses est. margin (not broker SPAN), defined max loss, and the loaded template's validated drawdown where stored.</span>
+              </div>
+              <div id="srBody" style="font-size:12px;">Load a strategy with entry prices to see the scenario matrix.</div>
+            </details>
           </div>
 
           <!-- Tab: Futures Chart -->
@@ -4022,9 +4037,10 @@
           <h3>Monte Carlo P&L Distribution</h3>
           <div class="rule-grid" style="margin-bottom:16px;">
             <label class="field tight"><span>Simulations</span><input type="number" id="mcSimulations" value="5000" step="1000" min="500" max="50000" style="width:120px;"></label>
-            <label class="field tight"><span>Days to Simulate</span><input type="number" id="mcDays" value="7" step="1" min="1" max="30" style="width:120px;"></label>
-            <label class="field tight"><span>Volatility Model</span><select id="mcVolModel" style="min-width:180px;"><option value="constant">Constant IV</option><option value="mean_revert">Mean Reverting</option><option value="garch">GARCH(1,1)</option><option value="regime">Regime-Switching</option></select></label>
+            <label class="field tight"><span>Days to Simulate (horizon)</span><input type="number" id="mcDays" value="45" step="1" min="1" max="90" style="width:120px;"></label>
+            <label class="field tight"><span>Volatility Model</span><select id="mcVolModel" style="min-width:180px;"><option value="constant">Constant IV</option><option value="vol_jitter">Vol jitter (single draw ±2.5 pts)</option><option value="vol_up">Vol up-draw (single draw +0–5 pts)</option><option value="vol_regime">Vol regime draw (single draw)</option></select></label>
           </div>
+          <p class="muted" style="font-size:11px; margin:0 0 10px;">~Model: daily GBM paths at drift r = 6.5%, position Black-Scholes-marked at the horizon (time value included — not expiry intrinsic unless the horizon reaches expiry). Vol scenarios are one vol draw per path, held flat — not GARCH/mean-reversion path models. P50/touch probabilities are within the simulated horizon; set Days ≥ DTE for full trade life.</p>
           <div style="display:flex; gap:10px; margin-bottom:16px;">
             <button class="btn primary" id="runMonteCarloBtn" type="button">Run Monte Carlo</button>
             <button class="btn ghost" id="exportMCBtn" type="button" disabled>Export Distribution CSV</button>
@@ -7144,18 +7160,15 @@
         $('#mBreakeven').textContent = stats.breakevens.length ? stats.breakevens.map((b) => String(Math.round(b))).join(', ') : '--';
         $('#mPop').textContent = stats.pop !== null ? `${stats.pop.toFixed(1)}%` : '--';
 
-        // Margin Required: for defined-risk structures, max loss already includes
-        // the lot-size multiplier (payoffAt multiplies by lotSize), so it is itself
-        // the capital at risk. Do NOT multiply by lot size again. For UNBOUNDED
-        // structures maxLoss is null — the margin is then the engine's SPAN-style
-        // estimateMargin (the same figure the Detailed report's Investment column
-        // uses), not '--'. (5 Dec 2026: every loaded strategy showed Margin '--'
-        // because the null branch had no fallback.)
-        const marginEst = (stats.maxLoss !== null && Number.isFinite(stats.maxLoss))
-          ? Math.abs(stats.maxLoss)
-          : (legsComplete && window.PayoffMath && typeof window.PayoffMath.estimateMargin === 'function'
-            ? window.PayoffMath.estimateMargin(state.legs, getSpot(), number($('#lotSize').value)).totalMargin
-            : null);
+        // Margin Required (est.): PayoffMath.estimateMargin total — SPAN
+        // (max loss for defined risk) + 3% exposure on the gross short
+        // side. Defined-risk rows used to show bare |maxLoss| with no
+        // exposure component (Phase A R-13); estimateMargin now charges
+        // exposure for condors too, so one figure serves both branches.
+        // It is a heuristic estimate, not broker SPAN.
+        const marginEst = (legsComplete && window.PayoffMath && typeof window.PayoffMath.estimateMargin === 'function' && getSpot() > 0)
+          ? window.PayoffMath.estimateMargin(state.legs, getSpot(), number($('#lotSize').value)).totalMargin
+          : (stats.maxLoss !== null && Number.isFinite(stats.maxLoss) ? Math.abs(stats.maxLoss) : null);
         $('#mMargin').textContent = marginEst !== null ? formatMoney(marginEst) : '--';
         $('#mMargin').className = 'v';
 
@@ -7738,6 +7751,176 @@
           `);
         }
         body.innerHTML = rows.join('');
+      }
+
+
+      // ── Scenario & Risk panel (enhance2, Phase B E1/E2/E4/E5) ─────────
+      // One engine, four views. Pre-expiry P/L is a Black-Scholes mark at
+      // the current ATM IV (r = 6.5%) and is labelled ~model; the expiry
+      // column is exact intrinsic. Liquidity fields come only from the
+      // NSE chain payload (buyPrice1/sellPrice1/totalTradedVolume/
+      // openInterest) — absent or zero reads "not in feed", never invented.
+      function renderScenarioRisk() {
+        const body = $('#srBody');
+        if (!body) return;
+        const spot = getSpot();
+        const lot = number($('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE;
+        if (!state.legs.length || state.legs.some((l) => !hasEntryPrice(l)) || !(spot > 0)) {
+          body.innerHTML = 'Load a strategy with entry prices (and a live spot) to see the scenario matrix.';
+          return;
+        }
+        const vol = atmIvDecimal();
+        const legYears = state.legs.map((l) => timeToExpiryYearsFor(legExpiry(l)));
+        const mainYears = Math.max(...legYears, 0);
+        const dte = Math.round(mainYears * 365.25);
+        const stats = getPayoffStats();
+        const credit = totalPremium();
+        // PT/stop breach levels: PT50 = 50% of entry credit (the validated
+        // management convention); stop = −3× credit (D1 convention). Debit
+        // structures: PT = 50% of finite max profit, no credit stop.
+        const ptLevel = (credit !== null && credit > 0) ? credit * 0.5
+          : (stats.maxProfit !== null && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null);
+        const stopLevel = (credit !== null && credit > 0) ? -3 * credit : null;
+
+        // E1 — spot × date stress matrix.
+        const cols = [{ label: 'Today ~model', fwd: 0 }];
+        if (dte > 7) cols.push({ label: '+7d ~model', fwd: 7 });
+        if (dte > 14) cols.push({ label: '+14d ~model', fwd: 14 });
+        if (dte > 21) cols.push({ label: '21-DTE ~model', fwd: dte - 21 });
+        cols.push({ label: 'Expiry (exact)', fwd: null });
+        const pctRows = [-10, -7.5, -5, -2.5, 0, 2.5, 5, 7.5, 10];
+        const cell = (pnl) => {
+          if (pnl === null) return '<td class="num">--</td>';
+          let bg = '';
+          let title = '';
+          if (ptLevel !== null && pnl >= ptLevel) { bg = 'background:rgba(34,197,94,0.22);'; title = ' title="At/above PT50 level"'; }
+          else if (stopLevel !== null && pnl <= stopLevel) { bg = 'background:rgba(239,68,68,0.25);'; title = ' title="At/below −3× credit stop level"'; }
+          return `<td class="num ${pnl >= 0 ? 'positive' : 'negative'}" style="${bg}"${title}>${formatMoney(pnl)}</td>`;
+        };
+        const matrixRows = pctRows.map((pct) => {
+          const s = spot * (1 + pct / 100);
+          const cells = cols.map((c) => {
+            const years = c.fwd === null
+              ? legYears.map(() => 0)
+              : legYears.map((y) => Math.max(0, y - c.fwd / 365.25));
+            return cell(PayoffMath.modelPnlAt(state.legs, s, lot, vol, years));
+          }).join('');
+          return `<tr><td><strong>${pct > 0 ? '+' : ''}${pct}%</strong> (${format(s, 0)})</td>${cells}</tr>`;
+        }).join('');
+        const matrix = `<h4 style="margin:8px 0 4px;">Stress matrix — P/L ₹ by spot × date <span class="muted">(pre-expiry ~model at ATM IV ${(vol * 100).toFixed(1)}%, r 6.5%; expiry exact${hasMixedExpiries() ? '; mixed expiries settle each leg at its own expiry in the last column' : ''})</span></h4>`
+          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th>Spot move</th>${cols.map((c) => `<th class="num">${c.label}</th>`).join('')}</tr></thead><tbody>${matrixRows}</tbody></table></div>`
+          + `<div class="muted" style="font-size:11px;">Green cells reach the PT50 level${ptLevel !== null ? ` (${formatMoney(ptLevel)})` : ''}; red cells breach the −3× credit stop${stopLevel !== null ? ` (${formatMoney(stopLevel)})` : ' (n/a — debit structure)'}.</div>`;
+
+        // E2 — expected move vs realized 45-day moves + IV vs HV.
+        const atm = getAtm();
+        const straddleLegs = [
+          { action: 'BUY', type: 'CE', strike: atm, qty: 1, expiry: state.expiry },
+          { action: 'BUY', type: 'PE', strike: atm, qty: 1, expiry: state.expiry }
+        ];
+        const straddleQuotes = straddleLegs.map((l) => quoteFor(l));
+        const straddleLive = straddleQuotes.every((q) => q !== null);
+        const straddle = straddleLive
+          ? straddleQuotes[0] + straddleQuotes[1]
+          : (optionModelPrice('CE', spot, atm, mainYears, vol) || 0) + (optionModelPrice('PE', spot, atm, mainYears, vol) || 0);
+        const sigma = spot * vol * Math.sqrt(Math.max(mainYears, 0.0001));
+        const beTxt = (stats.breakevens || []).filter(Number.isFinite).map((be) =>
+          `${format(be, 0)} (${((be - spot) / sigma >= 0 ? '+' : '')}${((be - spot) / sigma).toFixed(2)}σ, ${((be / spot - 1) * 100 >= 0 ? '+' : '')}${((be / spot - 1) * 100).toFixed(1)}%)`).join(' · ') || '--';
+        const obs = (window.historicalCsv && Array.isArray(window.historicalCsv.observations))
+          ? window.historicalCsv.observations : [];
+        const impliedPct = straddle / spot * 100;
+        const realized = obs.length ? PayoffMath.realizedMoveStats(obs, 45, impliedPct) : null;
+        const hv20 = obs.length ? PayoffMath.historicalVol(obs, 20) : null;
+        const hv45 = obs.length ? PayoffMath.historicalVol(obs, 45) : null;
+        const histTxt = realized
+          ? realized.histogram.map((b) => `${b.lo}–${b.hi}%:${'█'.repeat(Math.min(24, Math.round(b.count / Math.max(1, realized.count) * 48)))} ${b.count}`).join('<br>')
+          : '';
+        const expected = `<h4 style="margin:12px 0 4px;">Expected move vs realized</h4>`
+          + `<div>Live chain: ATM straddle ${straddleLive ? '' : '~model '}${format(straddle, 1)} pts = ±${impliedPct.toFixed(2)}% implied move to ${state.expiry || 'expiry'} (${dte} DTE). 1σ band ±${format(sigma, 0)} pts (${format(spot - sigma, 0)}–${format(spot + sigma, 0)}) at ATM IV ${(vol * 100).toFixed(1)}%. Breakeven(s): ${beTxt}.</div>`
+          + (realized
+            ? `<div style="margin-top:4px;">Historical (observed daily closes, ${obs.length} obs to ${obs[obs.length - 1].iso}; overlapping 45-calendar-day windows, n=${realized.count}): |move| median ${realized.medianAbsPct.toFixed(2)}%, mean ${realized.meanAbsPct.toFixed(2)}%, p90 ${realized.p90AbsPct.toFixed(2)}%, max ${realized.maxAbsPct.toFixed(2)}%. ${realized.shareWithinBandPct !== null ? `${realized.shareWithinBandPct.toFixed(1)}% of past 45-day moves stayed inside today's straddle-implied ±${impliedPct.toFixed(2)}%.` : ''}</div>`
+              + `<div class="muted" style="font-family:monospace; font-size:11px; margin-top:4px;">|45-day move| histogram<br>${histTxt}</div>`
+            : '<div class="muted" style="margin-top:4px;">Historical realized moves unavailable — daily history (chain-data-daily.csv) not loaded yet.</div>')
+          + `<div style="margin-top:4px;">IV vs HV: ATM IV ${(vol * 100).toFixed(1)}% (live chain)${hv20 !== null ? ` · HV20 ${(hv20 * 100).toFixed(1)}%` : ''}${hv45 !== null ? ` · HV45 ${(hv45 * 100).toFixed(1)}%` : ''} <span class="muted">(HV = realised close-to-close vol from observed closes)</span></div>`;
+
+        // E4 — liquidity from the chain payload only.
+        const liqRows = state.legs.map((leg) => {
+          if (leg.type === 'FUT') return `<tr><td>${leg.action} FUT</td><td class="num" colspan="6">not in feed (no futures quote)</td></tr>`;
+          const q = optionQuoteFor(leg) || {};
+          const bid = Number(q.buyPrice1), ask = Number(q.sellPrice1);
+          const volm = Number(q.totalTradedVolume), oi = Number(q.openInterest);
+          const ltp = quoteFor(leg);
+          const hasBook = bid > 0 && ask > 0 && ask >= bid;
+          const mid = hasBook ? (bid + ask) / 2 : null;
+          const spreadPct = hasBook && mid > 0 ? (ask - bid) / mid * 100 : null;
+          const nf = '<span class="muted">not in feed</span>';
+          return `<tr><td>${leg.action} ${leg.qty}x ${leg.strike} ${leg.type}</td>`
+            + `<td class="num">${ltp === null ? nf : format(ltp)}</td>`
+            + `<td class="num">${bid > 0 ? format(bid) : nf}</td>`
+            + `<td class="num">${ask > 0 ? format(ask) : nf}</td>`
+            + `<td class="num">${spreadPct === null ? nf : spreadPct.toFixed(1) + '%'}</td>`
+            + `<td class="num">${volm > 0 ? volm.toLocaleString('en-IN') : nf}</td>`
+            + `<td class="num">${oi > 0 ? oi.toLocaleString('en-IN') : nf}</td></tr>`;
+        }).join('');
+        const ltpPrices = state.legs.map((l) => (l.type === 'FUT' ? spot : quoteFor(l)));
+        const midPrices = state.legs.map((l) => {
+          if (l.type === 'FUT') return spot;
+          const q = optionQuoteFor(l) || {};
+          const bid = Number(q.buyPrice1), ask = Number(q.sellPrice1);
+          return bid > 0 && ask > 0 && ask >= bid ? (bid + ask) / 2 : null;
+        });
+        const worstPrices = state.legs.map((l) => {
+          if (l.type === 'FUT') return spot;
+          const q = optionQuoteFor(l) || {};
+          const px = l.action === 'SELL' ? Number(q.buyPrice1) : Number(q.sellPrice1);
+          return px > 0 ? px : null;
+        });
+        const netAt = (prices) => prices.some((x) => x === null) ? null : PayoffMath.netPremiumAt(state.legs, prices, lot);
+        const netLtp = netAt(ltpPrices), netMid = netAt(midPrices), netWorst = netAt(worstPrices);
+        const netTxt = (v) => v === null ? '-- (incomplete feed)' : `${v >= 0 ? '+' : ''}${formatMoney(v)} ${v >= 0 ? 'credit' : 'debit'}`;
+        const liquidity = `<h4 style="margin:12px 0 4px;">Liquidity (live chain payload)</h4>`
+          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th>Leg</th><th class="num">LTP</th><th class="num">Bid</th><th class="num">Ask</th><th class="num">Spread % mid</th><th class="num">Volume</th><th class="num">OI</th></tr></thead><tbody>${liqRows}</tbody></table></div>`
+          + `<div>Net premium at LTP: <strong>${netTxt(netLtp)}</strong> · at mid: <strong>${netTxt(netMid)}</strong> · crossing the spread (sell bid / buy ask): <strong>${netTxt(netWorst)}</strong>${netMid !== null && netWorst !== null ? ` — spread cost vs mid ${formatMoney(netMid - netWorst)}` : ''}.</div>`
+          + (() => {
+              // Stretch: OI walls / max pain from the same payload —
+              // positioning context only, weak signal at 45 DTE.
+              const rows = getOiRows().filter((r) => r.callOi > 0 || r.putOi > 0);
+              if (!rows.length) return '<div class="muted">OI walls / max pain: not in feed.</div>';
+              const ceWall = rows.reduce((a, b) => b.callOi > a.callOi ? b : a);
+              const peWall = rows.reduce((a, b) => b.putOi > a.putOi ? b : a);
+              const mp = typeof getMaxPain === 'function' ? getMaxPain() : null;
+              return `<div class="muted" style="font-size:11px;">OI positioning (live chain, context only — weak at 45 DTE, not a forecast): largest CE OI ${format(ceWall.strike, 0)} (${formatOi(ceWall.callOi)}), largest PE OI ${format(peWall.strike, 0)} (${formatOi(peWall.putOi)})${mp ? `, max pain ${format(mp, 0)}` : ''}.</div>`;
+            })();
+
+        // E5 — position sizing.
+        const capital = Number($('#srCapital')?.value);
+        const riskPct = Number($('#srRiskPct')?.value);
+        const ddPct = Number($('#srDdPct')?.value);
+        const marginPerSet = PayoffMath.estimateMargin(state.legs, spot, lot).totalMargin;
+        const maxLossPerSet = (stats.maxLoss !== null && Number.isFinite(stats.maxLoss)) ? Math.abs(stats.maxLoss) : null;
+        const tpl = [...templates, ...allBucketRows()].find((t) => t.name === state.activeTemplateName);
+        const ddPerSet = tpl ? (Number(tpl.dte45DD) || Number(tpl.rollingDD) || null) : null;
+        const ddMeasure = tpl && Number(tpl.dte45DD) ? '45-DTE' : 'rolling';
+        const sizing = PayoffMath.positionSizing({
+          capital, marginPerSet, maxLossPerSet, drawdownPerSet: ddPerSet, riskPct, ddPct
+        });
+        const lotsTxt = (n) => n === null || n === undefined ? 'n/a' : `${n} set${n === 1 ? '' : 's'}`;
+        let sizingHtml = `<h4 style="margin:12px 0 4px;">Position sizing <span class="muted">(est. margin — heuristic, not broker SPAN)</span></h4>`;
+        if (!sizing) {
+          sizingHtml += '<div class="muted">Enter a capital amount to size the position.</div>';
+        } else {
+          const binding = [sizing.byMargin, sizing.byMaxLoss, sizing.byDrawdown]
+            .filter((n) => n !== null && n !== undefined);
+          const bindingLots = binding.length ? Math.min(...binding) : null;
+          sizingHtml += `<div>Per set: est. margin ${formatMoney(marginPerSet)} · max loss ${maxLossPerSet === null ? 'Unlimited' : formatMoney(maxLossPerSet)} · validated max drawdown ${ddPerSet ? `${formatMoney(ddPerSet)} (${ddMeasure})` : 'n/a (custom legs / not stored)'}.</div>`
+            + `<div style="margin-top:4px;">Lots by est. margin: <strong>${lotsTxt(sizing.byMargin)}</strong> · by max-loss ≤ ${riskPct}% of capital: <strong>${lotsTxt(sizing.byMaxLoss)}</strong> · by drawdown ≤ ${ddPct}% of capital: <strong>${lotsTxt(sizing.byDrawdown)}</strong>${bindingLots !== null ? ` · <strong>binding cap: ${bindingLots} set${bindingLots === 1 ? '' : 's'}</strong>` : ''}.</div>`;
+          if (bindingLots !== null && bindingLots > 0) {
+            const rows = [1, bindingLots].filter((v, i, a) => a.indexOf(v) === i).map((n) =>
+              `<tr><td>${n} set${n === 1 ? '' : 's'}</td><td class="num">${formatMoney(marginPerSet * n)}</td><td class="num">${maxLossPerSet === null ? 'Unlimited' : formatMoney(maxLossPerSet * n)}</td><td class="num">${ddPerSet ? formatMoney(ddPerSet * n) : 'n/a'}</td></tr>`).join('');
+            sizingHtml += `<div class="table-wrap"><table class="payoff-table"><thead><tr><th>Size</th><th class="num">Est. margin</th><th class="num">Max loss</th><th class="num">Validated DD</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+          }
+        }
+
+        body.innerHTML = matrix + expected + liquidity + sizingHtml;
       }
 
       function renderGreeks() {
@@ -8339,7 +8522,11 @@
           if (!legMissing) currentNet += sign * ltp * p.qty * lotSize;
           return { action: p.action, type: p.type, strike: p.strike, qty: p.qty, entryPrice: p.entryPrice, ltp, modeled: ltpRes.modeled, missing: legMissing, legPnl };
         });
-        return { pnl: missing ? null : pnl, entryNet, currentNet: missing ? null : currentNet, perLeg, missing };
+        // Banked roll P&L is part of the trade's result: after a roll the
+        // open legs re-enter at current prices, so without this the closed
+        // legs' P&L would vanish from every total.
+        const realizedRoll = Number(trade.realizedRollPnl) || 0;
+        return { pnl: missing ? null : pnl + realizedRoll, openPnl: missing ? null : pnl, realizedRollPnl: realizedRoll, entryNet, currentNet: missing ? null : currentNet, perLeg, missing };
       }
       // Status of a saved paper trade against its 5-DTE target.
       function paperTradeStatus(trade) {
@@ -9936,6 +10123,7 @@
           guardedRender(() => drawCombinedChart($('#payoffChart')), 'drawCombinedChart');
           guardedRender(renderOptionChain, 'renderOptionChain');
           guardedRender(renderPayoffTable, 'renderPayoffTable');
+          guardedRender(renderScenarioRisk, 'renderScenarioRisk');
           guardedRender(renderGreeks, 'renderGreeks');
           guardedRender(renderPnlTab, 'renderPnlTab');
           guardedRender(renderFuturesChart, 'renderFuturesChart');
@@ -10198,23 +10386,32 @@
         }
       }
 
+      // Quote a CSV cell when it contains a comma/quote/newline (strategy
+      // names and notes do — unquoted they shifted every later column).
+      const csvCell = (v) => {
+        const t = String(v ?? '');
+        return /[",\n]/.test(t) ? '"' + t.replaceAll('"', '""') + '"' : t;
+      };
+
       function exportCsv() {
         if (!state.legs.length) {
           toast('No position legs to export.');
           return;
         }
-        const headers = ['Action', 'Qty', 'Type', 'Strike', 'Entry', 'LTP', 'PnL', 'NetPremium'];
+        // One CSV schema everywhere (Action,Type,Strike,Qty,Entry Price,…)
+        // so every export re-imports through importFromCSV (Phase A R-9).
+        const headers = ['Action', 'Type', 'Strike', 'Qty', 'Entry Price', 'LTP', 'PnL', 'NetPremium'];
         const rows = state.legs.map((l) => [
           l.action,
-          l.qty,
           l.type,
           l.strike,
+          l.qty,
           l.entryPrice ?? '',
           quoteFor(l) ?? '',
           unrealizedProfit(l) ?? '',
           signedPremium(l)
         ]);
-        const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+        const csv = [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
@@ -10412,7 +10609,7 @@
             premium.toFixed(2)
           ];
         });
-        const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+        const csv = [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
@@ -10446,8 +10643,9 @@
           metadata: {
             totalLegs: state.legs.length,
             buyLegs: state.legs.filter(l => l.action === 'BUY').length,
-            sellLegs: state.legs.filter(l => l.action === 'SELL').length,
-            netDelta: state.legs.reduce((sum, l) => sum + (l.action === 'BUY' ? 1 : -1) * l.qty * (l.type === 'CE' ? 1 : -1) * 0.5, 0) // Approximate
+            sellLegs: state.legs.filter(l => l.action === 'SELL').length
+            // No netDelta: the old qty*0.5 figure was fiction labelled as a
+            // Greek (Phase A S3). Real Greeks live in the Greeks tab.
           }
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -10488,6 +10686,9 @@
         toast(`Re-estimated ${updated} entry price(s) using Black-Scholes; live quotes used where available.`);
       }
 
+      ['#srCapital', '#srRiskPct', '#srDdPct'].forEach((sel) => {
+        $(sel)?.addEventListener('input', () => { try { renderScenarioRisk(); } catch (e) { console.warn('renderScenarioRisk failed:', e); } });
+      });
       $('#exportStrategyCsvBtn').addEventListener('click', exportStrategyCsv);
       $('#exportStrategyJsonBtn').addEventListener('click', exportStrategyFile);
       $('#importStrategyJsonBtn').addEventListener('click', () => $('#importStrategyJson').click());
@@ -10506,17 +10707,38 @@
               return;
             }
             // Support WideRange format: legs array with action, lots, strike, type, premium, tier, batch
-            state.legs = data.legs.map((l) => {
-              const action = l.action === 'BUY' || l.action === 1 ? 'BUY' : 'SELL';
-              const type = (l.type === 'CE' || l.type === 'Call' || l.type === 'call') ? 'CE' : 'PE';
+            // AND this builder's own export (entryPrice, qty, template):
+            // the importer used to read only `premium`, so re-importing the
+            // builder's own JSON lost every entry price (Phase A R-8).
+            // Invalid legs are skipped and counted, never loaded as junk
+            // (NaN strike / fractional qty / FUT-as-PE all loaded before).
+            const imported = [];
+            let skipped = 0;
+            for (const l of data.legs) {
+              if (!l || typeof l !== 'object') { skipped++; continue; }
+              const action = (l.action === 'BUY' || l.action === 1) ? 'BUY'
+                : (l.action === 'SELL' || l.action === -1) ? 'SELL' : null;
+              const type = (l.type === 'CE' || l.type === 'Call' || l.type === 'call') ? 'CE'
+                : (l.type === 'PE' || l.type === 'Put' || l.type === 'put') ? 'PE'
+                : (l.type === 'FUT' || l.type === 'Future') ? 'FUT' : null;
               const strike = Number(l.strike);
-              const qty = Number(l.lots || l.qty || 1);
-              const entryPrice = Number.isFinite(l.premium) ? l.premium : null;
+              const qty = Number(l.qty ?? l.lots ?? 1);
+              const rawEntry = l.entryPrice ?? l.premium ?? null;
+              const entryPrice = rawEntry === null ? null : Number(rawEntry);
+              if (!action || !type || !Number.isFinite(strike) || strike <= 0
+                || !Number.isInteger(qty) || qty < 1
+                || (entryPrice !== null && (!Number.isFinite(entryPrice) || entryPrice < 0))) { skipped++; continue; }
               // Per-leg expiry (null = follow the main expiry). Old files
               // have no expiry field and load as main-expiry legs.
               const expiry = typeof l.expiry === 'string' && l.expiry ? l.expiry : null;
-              return { action, type, strike, qty, entryPrice, entryPriceManual: !!entryPrice, entryPriceTyped: Number.isFinite(l.premium), expiry };
-            });
+              imported.push({ action, type, strike, qty, entryPrice, entryPriceManual: entryPrice !== null, entryPriceTyped: entryPrice !== null, expiry });
+            }
+            if (!imported.length) {
+              toast('Import skipped: no valid legs in the file — current legs untouched.');
+              return;
+            }
+            state.legs = imported;
+            if (skipped) toast(`Imported ${imported.length} leg(s); skipped ${skipped} invalid leg(s).`);
             // Set spot and DTE if provided
             if (data.underlierCurrentSpotValue) {
               // We can't directly set spot but can use it for reference
@@ -10525,7 +10747,7 @@
             if (data.daysToMaturityCalculated) {
               state.dteRef = data.daysToMaturityCalculated;
             }
-            state.activeTemplateName = data.strategyAssetClass || data.name || 'Imported WideRange';
+            state.activeTemplateName = data.template || data.strategyAssetClass || data.name || 'Imported WideRange';
             populateStrikes();
             renderAll();
             toast(`Loaded ${state.legs.length}-leg strategy: ${state.activeTemplateName}`);
@@ -11058,7 +11280,12 @@
       });
 
       function closePaperTrade(id) {
-        const active = id ? state.paperTrades.find((t) => t.id === id) : state.paperTrades.find((t) => t.status === 'open');
+        // No id (the deck Close button) closes the MONITORED trade. The
+        // button used to pass its MouseEvent as `id`, matched nothing and
+        // silently did nothing (Phase A R-10).
+        const active = (typeof id === 'string' && id)
+          ? state.paperTrades.find((t) => t.id === id)
+          : monitoredPaperTrade();
         if (!active || active.status !== 'open') return;
         active.status = 'closed';
         active.closedAt = localIsoDate();
@@ -11081,7 +11308,7 @@
         renderBots();
         toast('Paper trade closed.');
       }
-      $('#closePaperBtn').addEventListener('click', closePaperTrade);
+      $('#closePaperBtn').addEventListener('click', () => closePaperTrade());
 
       // Saved-trades list actions (event delegation — rows re-render).
       $('#paperTradesListBody')?.addEventListener('click', (e) => {
@@ -11161,27 +11388,47 @@
         toast('Paper trade saved — hold to 5 DTE, then close. Monitor it daily in the Paper Trade Deck.' + (modeledLegs.length ? ` Note: ${modeledLegs.length} leg(s) were saved at modelled (~) entry prices — the live quotes had not arrived yet.` : ''));
       });
 
-      $('#rollPaperBtn').addEventListener('click', () => {
-        const active = state.paperTrades.find((t) => t.status === 'open');
+      // Roll = close each option leg at its current price (live LTP, else
+      // modelled ~) and reopen ±50 pts away at that strike's current
+      // price. The old roll shifted strikes and kept entry prices, so
+      // P&L changed for free (Phase A R-10). Monitored trade only; FUT
+      // legs are not shifted (their "strike" is the spot reference); if
+      // any leg cannot be priced the roll aborts unchanged.
+      function rollPaperTrade(delta) {
+        const active = monitoredPaperTrade();
         if (!active) return;
-        active.positions.forEach((p) => { p.strike += 50; });
-        active.events.unshift({ at: Date.now(), text: 'Rolled position strikes +50 pts.' });
+        const lotSize = number($('#lotSize').value);
+        const plan = [];
+        let realized = 0, anyModeled = false;
+        for (const p of active.positions || []) {
+          if (p.type === 'FUT') { plan.push(null); continue; }
+          const closeRes = paperLtpFor(active, p);
+          const reopened = { ...p, strike: Number(p.strike) + delta };
+          const openRes = paperLtpFor(active, reopened);
+          if (closeRes.price === null || openRes.price === null) {
+            toast('Roll aborted: a leg has no live or modelled price — trade unchanged.');
+            return;
+          }
+          if (closeRes.modeled || openRes.modeled) anyModeled = true;
+          realized += (p.action === 'BUY' ? closeRes.price - p.entryPrice : p.entryPrice - closeRes.price) * p.qty * lotSize;
+          plan.push({ strike: reopened.strike, entryPrice: Math.round(openRes.price * 100) / 100 });
+        }
+        (active.positions || []).forEach((p, i) => {
+          if (!plan[i]) return;
+          p.strike = plan[i].strike;
+          p.entryPrice = plan[i].entryPrice;
+          p.entryPriceManual = true;
+        });
+        active.realizedRollPnl = Math.round(((Number(active.realizedRollPnl) || 0) + realized) * 100) / 100;
+        if (anyModeled) active.modeledEntry = true;
+        active.events.unshift({ at: Date.now(), text: `Rolled strikes ${delta > 0 ? '+' : '−'}50 pts: closed and reopened at current prices${anyModeled ? ' (modelled ~)' : ''}; banked ${formatMoney(realized)}.` });
         savePaperTrades();
         renderPaperTrade();
         renderBots();
-        toast('Position rolled +50 points.');
-      });
-
-      $('#rollPaperDownBtn')?.addEventListener('click', () => {
-        const active = state.paperTrades.find((t) => t.status === 'open');
-        if (!active) return;
-        active.positions.forEach((p) => { p.strike -= 50; });
-        active.events.unshift({ at: Date.now(), text: 'Rolled position strikes −50 pts.' });
-        savePaperTrades();
-        renderPaperTrade();
-        renderBots();
-        toast('Position rolled −50 points.');
-      });
+        toast(`Rolled ${delta > 0 ? '+' : '−'}50 pts — banked ${formatMoney(realized)}${anyModeled ? ' (modelled prices ~)' : ''}.`);
+      }
+      $('#rollPaperBtn').addEventListener('click', () => rollPaperTrade(50));
+      $('#rollPaperDownBtn')?.addEventListener('click', () => rollPaperTrade(-50));
 
       // Global Live Paper Banner button events
       $('#bannerViewTradeBtn')?.addEventListener('click', () => {
@@ -16705,11 +16952,20 @@ function finishBacktest() {
         }
       }
 
-      // Monte Carlo
+      // Monte Carlo — path simulation (enhance2 rewrite, Phase A R-14 + E3).
+      // The old engine valued EXPIRY intrinsic at any horizon (a 7-day run
+      // on a 45-DTE trade had no time value), drifted without r, and
+      // labelled single vol draws "GARCH / Mean Reverting / Regime".
+      // Now: daily GBM paths (drift r = 6.5%), Black-Scholes mark at every
+      // step via PayoffMath.simulatePaths, honest vol-scenario labels,
+      // validated/clamped inputs, and P50 + probability-of-touch within
+      // the horizon. All figures ~model.
       function runMonteCarlo() {
-        const sims = Number($('#mcSimulations').value);
-        const days = Number($('#mcDays').value);
+        const sims = Math.min(20000, Math.max(500, Math.floor(Number($('#mcSimulations').value) || 5000)));
+        const days = Math.min(90, Math.max(1, Math.floor(Number($('#mcDays').value) || 45)));
         const volModel = $('#mcVolModel').value;
+        $('#mcSimulations').value = sims;
+        $('#mcDays').value = days;
 
         $('#runMonteCarloBtn').disabled = true;
         $('#runMonteCarloBtn').textContent = 'Running...';
@@ -16717,87 +16973,88 @@ function finishBacktest() {
         $('#mcStats').style.display = 'none';
         $('#exportMCBtn').disabled = true;
 
-        // Quick simulation
-        const spot = getSpot() || 24500;
+        const spot = getSpot();
         const hasLegs = state.legs.length > 0 && state.legs.every(hasEntryPrice);
-        
-        if (!hasLegs) {
-          toast('Add legs with entry prices first.');
+        if (!hasLegs || !(spot > 0)) {
+          toast('Add legs with entry prices (and a live spot) first.');
           $('#runMonteCarloBtn').disabled = false;
           $('#runMonteCarloBtn').textContent = 'Run Monte Carlo';
           return;
         }
 
-        // Generate distribution
+        const lot = number($('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE;
+        const stats = getPayoffStats();
+        const credit = totalPremium();
+        const ptTarget = (credit !== null && credit > 0) ? credit * 0.5
+          : (stats.maxProfit !== null && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null);
+        const stopTarget = (credit !== null && credit > 0) ? -3 * credit : null;
+        const sim = PayoffMath.simulatePaths({
+          legs: state.legs,
+          spot,
+          lotSize: lot,
+          baseVol: atmIvDecimal(),
+          days,
+          sims,
+          yearsToExpiry: state.legs.map((l) => timeToExpiryYearsFor(legExpiry(l))),
+          ptTarget,
+          stopTarget,
+          breakevens: (stats.breakevens || []).filter(Number.isFinite),
+          shortStrikes: state.legs.filter((l) => l.action === 'SELL' && l.type !== 'FUT').map((l) => Number(l.strike)),
+          volModel
+        });
+        if (!sim) {
+          toast('Monte Carlo could not run — check legs, spot and IV.');
+          $('#runMonteCarloBtn').disabled = false;
+          $('#runMonteCarloBtn').textContent = 'Run Monte Carlo';
+          return;
+        }
+        const results = sim.results;
+
+        // Bin results (last bin inclusive of the max — it used to drop it).
         const distribution = [];
         const bins = 50;
-        const results = [];
-        
-        for (let i = 0; i < sims; i++) {
-          let simulatedSpot = spot;
-          const dt = days / 252;
-          
-          // GBM with vol model (base vol from the loaded chain's ATM IV when
-          // available, else 15%) and Gaussian shocks via the inverse-normal CDF.
-          const baseVol = (typeof atmIvDecimal === 'function' && atmIvDecimal()) || 0.15;
-          let vol = baseVol;
-          if (volModel === 'mean_revert') {
-            vol = Math.max(0.05, baseVol + (Math.random() - 0.5) * 0.05);
-          } else if (volModel === 'garch') {
-            // Simplified GARCH
-            vol = baseVol + Math.random() * 0.05;
-          } else if (volModel === 'regime') {
-            const regimes = [0.12, 0.18, 0.25, 0.35];
-            vol = regimes[Math.floor(Math.random() * regimes.length)] * (baseVol / 0.15);
-          }
-
-          const drift = -0.5 * vol * vol * dt;
-          const shock = vol * Math.sqrt(dt) * PayoffMath.normalInv(Math.min(0.999999, Math.max(1e-6, Math.random())));
-          simulatedSpot *= Math.exp(drift + shock);
-          
-          // Calculate P&L at simulated spot
-          const pnl = payoffAt(simulatedSpot);
-          results.push(pnl);
+        let minPnl = Infinity, maxPnl = -Infinity;
+        for (const r of results) { if (r < minPnl) minPnl = r; if (r > maxPnl) maxPnl = r; }
+        const binSize = (maxPnl - minPnl) / bins || 1;
+        const counts = new Array(bins).fill(0);
+        for (const r of results) {
+          const idx = Math.min(bins - 1, Math.max(0, Math.floor((r - minPnl) / binSize)));
+          counts[idx]++;
         }
-
-        // Bin results
-        const minPnl = Math.min(...results);
-        const maxPnl = Math.max(...results);
-        const binSize = (maxPnl - minPnl) / bins;
-        
         for (let i = 0; i < bins; i++) {
-          const binMin = minPnl + i * binSize;
-          const binMax = minPnl + (i + 1) * binSize;
-          const count = results.filter(r => r >= binMin && r < binMax).length;
-          distribution.push({
-            pnl: (binMin + binMax) / 2,
-            prob: count / sims
-          });
+          distribution.push({ pnl: minPnl + (i + 0.5) * binSize, prob: counts[i] / sims });
         }
 
-        window.lastMonteCarlo = { distribution, params: { sims, days, volModel } };
+        window.lastMonteCarlo = { distribution, params: { sims, days, volModel }, touch: {
+          probPtPct: sim.probPtPct, medianDaysToPt: sim.medianDaysToPt,
+          probStopPct: sim.probStopPct, probTouchBreakevenPct: sim.probTouchBreakevenPct,
+          probTouchShortPct: sim.probTouchShortPct
+        } };
 
-        // Stats
-        const mean = results.reduce((s, r) => s + r, 0) / results.length;
+        const mean = results.reduce((a, r) => a + r, 0) / results.length;
         const sorted = [...results].sort((a, b) => a - b);
         const median = sorted[Math.floor(sims / 2)];
-        const var95 = sorted[Math.floor(sims * 0.05)];
-        const var99 = sorted[Math.floor(sims * 0.01)];
-        const maxLoss = sorted[0];
-        const maxGain = sorted[sims - 1];
-        const probProfit = results.filter(r => r > 0).length / sims * 100;
+        const p5 = sorted[Math.floor(sims * 0.05)];
+        const p1 = sorted[Math.floor(sims * 0.01)];
+        const probProfit = results.filter((r) => r > 0).length / sims * 100;
+        const pctTxt = (v) => v === null || v === undefined ? '--' : v.toFixed(1) + '%';
 
         $('#mcStats').innerHTML = `
           <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:12px;">
-            <div class="stat"><div class="k">Mean P&L</div><div class="v ${mean >= 0 ? 'positive' : 'negative'}">${formatMoney(Math.round(mean))}</div></div>
-            <div class="stat"><div class="k">Median P&L</div><div class="v ${median >= 0 ? 'positive' : 'negative'}">${formatMoney(Math.round(median))}</div></div>
-            <div class="stat"><div class="k">VaR 95%</div><div class="v negative">${formatMoney(Math.round(var95))}</div></div>
-            <div class="stat"><div class="k">VaR 99%</div><div class="v negative">${formatMoney(Math.round(var99))}</div></div>
-            <div class="stat"><div class="k">Max Loss</div><div class="v negative">${formatMoney(Math.round(maxLoss))}</div></div>
-            <div class="stat"><div class="k">Max Gain</div><div class="v positive">${formatMoney(Math.round(maxGain))}</div></div>
-            <div class="stat"><div class="k">Prob Profit</div><div class="v ${probProfit >= 50 ? 'positive' : 'negative'}">${probProfit.toFixed(1)}%</div></div>
+            <div class="stat"><div class="k">Mean P&L ~model (${days}d)</div><div class="v ${mean >= 0 ? 'positive' : 'negative'}">${formatMoney(Math.round(mean))}</div></div>
+            <div class="stat"><div class="k">Median P&L ~model</div><div class="v ${median >= 0 ? 'positive' : 'negative'}">${formatMoney(Math.round(median))}</div></div>
+            <div class="stat"><div class="k">5th pct P&L</div><div class="v negative">${formatMoney(Math.round(p5))}</div></div>
+            <div class="stat"><div class="k">1st pct P&L</div><div class="v negative">${formatMoney(Math.round(p1))}</div></div>
+            <div class="stat"><div class="k">Worst sim</div><div class="v negative">${formatMoney(Math.round(sorted[0]))}</div></div>
+            <div class="stat"><div class="k">Best sim</div><div class="v positive">${formatMoney(Math.round(sorted[sims - 1]))}</div></div>
+            <div class="stat"><div class="k">Prob Profit at horizon</div><div class="v ${probProfit >= 50 ? 'positive' : 'negative'}">${probProfit.toFixed(1)}%</div></div>
             <div class="stat"><div class="k">Simulations</div><div class="v">${sims.toLocaleString()}</div></div>
+            <div class="stat"><div class="k">P50 — prob. reach PT50${ptTarget !== null ? ` (${formatMoney(ptTarget)})` : ''} in ${days}d</div><div class="v">${pctTxt(sim.probPtPct)}${sim.medianDaysToPt !== null ? ` · median ${sim.medianDaysToPt}d` : ''}</div></div>
+            <div class="stat"><div class="k">Prob. breach −3× credit stop in ${days}d</div><div class="v">${pctTxt(sim.probStopPct)}</div></div>
+            <div class="stat"><div class="k">Prob. touch breakeven in ${days}d</div><div class="v">${pctTxt(sim.probTouchBreakevenPct)}</div></div>
+            <div class="stat"><div class="k">Prob. touch short strike in ${days}d</div><div class="v">${pctTxt(sim.probTouchShortPct)}</div></div>
           </div>
+          <div class="muted" style="font-size:11px; margin-top:8px;">~Model assumptions: lognormal GBM, drift r = 6.5%, ATM IV ${(atmIvDecimal() * 100).toFixed(1)}%${volModel === 'constant' ? ' held flat' : ' with one vol-scenario draw per path, held flat'}, daily steps, Black-Scholes marks, no costs/slippage. Touch = spot crosses the level on a daily step (intraday touches are missed).</div>
         `;
 
         $('#mcChartBox').style.display = 'block';
@@ -16805,9 +17062,9 @@ function finishBacktest() {
         $('#exportMCBtn').disabled = false;
         $('#runMonteCarloBtn').disabled = false;
         $('#runMonteCarloBtn').textContent = 'Run Monte Carlo';
-        
+
         drawEnhancedChart();
-        toast(`Monte Carlo complete: ${sims} simulations, ${days} days, ${volModel} model.`);
+        toast(`Monte Carlo complete: ${sims} simulations, ${days} days, ${volModel} vol scenario (~model).`);
       }
 
       // Live NSE Feed
@@ -17280,7 +17537,7 @@ function finishBacktest() {
 
         // Current legs
         const legHeaders = ['Action', 'Type', 'Strike', 'Lots', 'Entry Price'];
-        const legRows = state.legs.map(l => [l.action, l.type, l.strike, l.lots, l.entryPrice || '']);
+        const legRows = state.legs.map(l => [l.action, l.type, l.strike, l.qty, l.entryPrice ?? '']);
         sections.push({ name: 'Current Position', headers: legHeaders, rows: legRows });
 
         // Backtest results
@@ -17315,8 +17572,8 @@ function finishBacktest() {
         let csv = '';
         sections.forEach(sec => {
           csv += `# ${sec.name}\n`;
-          csv += sec.headers.join(',') + '\n';
-          sec.rows.forEach(row => csv += row.join(',') + '\n');
+          csv += sec.headers.map(csvCell).join(',') + '\n';
+          sec.rows.forEach(row => csv += row.map(csvCell).join(',') + '\n');
           csv += '\n';
         });
 
@@ -17444,27 +17701,68 @@ function finishBacktest() {
         }
       }
 
-      function importFromCSV(content) {
-        // Basic CSV import for legs
-        const lines = content.trim().split('\n');
-        const headers = lines[0].split(',').map(h => h.trim());
-        
-        if (headers.includes('Action') && headers.includes('Strike')) {
-          const legs = lines.slice(1).map(line => {
-            const vals = line.split(',').map(v => v.trim());
-            return {
-              action: vals[headers.indexOf('Action')],
-              type: vals[headers.indexOf('Type')],
-              strike: Number(vals[headers.indexOf('Strike')]),
-              lots: Number(vals[headers.indexOf('Lots')] || 1),
-              entryPrice: vals[headers.indexOf('Entry Price')] ? Number(vals[headers.indexOf('Entry Price')]) : null,
-              entryPriceManual: vals[headers.indexOf('Entry Price')] ? true : false
-            };
-          }).filter(l => l.strike > 0);
-          
-          state.legs = legs;
-          renderAll();
+      // Minimal quoted-CSV row parser (handles "" escapes and commas
+      // inside quotes — the batch export's names/notes need it).
+      function parseCsvRow(line) {
+        const cells = [];
+        let cur = '', inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (inQuotes) {
+            if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+            else if (ch === '"') inQuotes = false;
+            else cur += ch;
+          } else if (ch === '"') inQuotes = true;
+          else if (ch === ',') { cells.push(cur); cur = ''; }
+          else cur += ch;
         }
+        cells.push(cur);
+        return cells.map((c) => c.trim());
+      }
+
+      function importFromCSV(content) {
+        // Accepts every CSV this builder writes: the leg exports
+        // (Action,Type,Strike,Qty,Entry Price,…) and the batch export
+        // (sectioned with "# Current Position"). Header aliases Qty/Lots
+        // and Entry Price/Entry both work; legs carry `qty` (the old
+        // importer set `lots`, leaving qty undefined downstream — R-9).
+        const lines = String(content || '').split(/\r?\n/);
+        let headerIdx = -1, headers = null;
+        for (let i = 0; i < lines.length; i++) {
+          if (!lines[i].trim() || lines[i].trim().startsWith('#')) continue;
+          const cells = parseCsvRow(lines[i]);
+          if (cells.includes('Action') && cells.includes('Strike')) { headerIdx = i; headers = cells; break; }
+        }
+        if (headerIdx < 0) { toast('CSV import skipped: no Action/Strike leg header found.'); return; }
+        const col = (...names) => {
+          for (const n of names) { const i = headers.indexOf(n); if (i >= 0) return i; }
+          return -1;
+        };
+        const cAction = col('Action'), cType = col('Type'), cStrike = col('Strike');
+        const cQty = col('Qty', 'Lots'), cEntry = col('Entry Price', 'Entry');
+        const legs = [];
+        for (let i = headerIdx + 1; i < lines.length; i++) {
+          const line = lines[i];
+          if (!line.trim() || line.trim().startsWith('#')) break;
+          const vals = parseCsvRow(line);
+          const entryRaw = cEntry >= 0 ? vals[cEntry] : '';
+          const leg = {
+            action: vals[cAction],
+            type: cType >= 0 ? vals[cType] : '',
+            strike: Number(vals[cStrike]),
+            qty: cQty >= 0 && vals[cQty] !== '' ? Number(vals[cQty]) : 1,
+            entryPrice: entryRaw !== '' && entryRaw !== undefined ? Number(entryRaw) : null,
+            entryPriceManual: entryRaw !== '' && entryRaw !== undefined,
+            entryPriceTyped: entryRaw !== '' && entryRaw !== undefined,
+            expiry: null
+          };
+          if (isImportableLeg(leg) && Number.isInteger(leg.qty) && leg.qty >= 1
+            && (leg.entryPrice === null || (Number.isFinite(leg.entryPrice) && leg.entryPrice >= 0))) legs.push(leg);
+        }
+        if (!legs.length) { toast('CSV import skipped: no valid legs — current legs untouched.'); return; }
+        state.legs = legs;
+        renderAll();
+        toast(`Imported ${legs.length} leg(s) from CSV.`);
       }
 
       // Strategy Comparison Matrix

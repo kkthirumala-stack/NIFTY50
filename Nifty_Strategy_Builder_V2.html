@@ -924,17 +924,14 @@ return trades;
     // margin equalled max loss). Guarded on exposureMargin so a fixed
     // payoff-math is never double-counted.
     function displayMargin(mathLegs, spot, lotSize, PM) {
+      // payoff-math estimateMargin now charges exposure on the gross short
+      // side (Phase A R-13 fix, 12 Dec 2026), so the old V2 guard that added
+      // exposure when estimateMargin returned 0 for condors is removed —
+      // keeping it would double-count. addedExposure stays in the shape.
       const m = PM.estimateMargin(mathLegs, spot, lotSize) || {};
       const span = Number(m.spnMargin) || 0;
-      let exposure = Number(m.exposureMargin) || 0;
-      let addedExposure = 0;
-      if (exposure === 0) {
-        const shortQty = (type) => mathLegs.filter(l => l.type === type && l.action === 'SELL')
-          .reduce((a, l) => a + Math.abs(Number(l.qty) || 1), 0);
-        const units = Math.max(shortQty('CE'), shortQty('PE'));
-        if (units > 0) { addedExposure = Math.round(spot * lotSize * 0.03 * units); exposure = addedExposure; }
-      }
-      return { total: Math.round(span + exposure), span: Math.round(span), exposure: Math.round(exposure), addedExposure };
+      const exposure = Number(m.exposureMargin) || 0;
+      return { total: Math.round(span + exposure), span: Math.round(span), exposure: Math.round(exposure), addedExposure: 0 };
     }
     // Does a suggestion actually match the selected view? Name first, then
     // net delta per lot as a structural fallback.

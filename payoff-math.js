@@ -583,9 +583,15 @@
 
     // Exposure margin (typically 3-5% for index options): only on short/futures
     // exposure, scaled by lots at risk; long-only books need none beyond premium.
+    // Units are the GROSS short quantity on the heavier side, not the net:
+    // netting made an iron condor's exposure 0 (short CE 1 + long CE 1 net to
+    // zero) so its margin read as bare max loss with no exposure component
+    // (Phase A R-13, 12 Dec 2026). Brokers charge exposure on the short side
+    // of a spread; the long wing caps SPAN, it does not erase exposure.
     const futQty = futLegs.reduce((n, l) => n + Math.abs(Number(l.qty || 1)), 0);
-    const netShortTotal = Math.max(0, netShortQty('CE')) + Math.max(0, netShortQty('PE'));
-    const exposureUnits = Math.max(netShortTotal, futQty);
+    const grossShortQty = (type) => sells.filter(l => l.type === type)
+      .reduce((n, l) => n + Math.abs(Number(l.qty || 1)), 0);
+    const exposureUnits = Math.max(grossShortQty('CE'), grossShortQty('PE'), futQty);
     const exposureMargin = exposureUnits > 0 ? s * lots * 0.03 * exposureUnits : 0;
     return {
       spnMargin: Math.round(margin),
@@ -696,6 +702,209 @@
     };
   }
 
+
+  // ── Scenario / risk helpers (enhance2, 12 Dec 2026) ─────────────────────
+  // Pure math behind the classic builder's Scenario & Risk panel and the
+  // Monte Carlo rewrite. Everything here is a MODEL estimate (Black-Scholes,
+  // r = CONFIG.RISK_FREE_RATE) except payoffAt at years<=0, which is exact
+  // expiry intrinsic. Callers label pre-expiry cells "~model".
+
+  // P/L of a leg list marked at `spot` with `yearsList[i]` years left on leg i
+  // (a scalar applies to every leg). Legs without a usable entry price make
+  // the whole mark null — never silently zero.
+  function modelPnlAt(legs, spot, lotSize, vol, yearsList) {
+    if (!Array.isArray(legs) || !legs.length) return null;
+    if (!Number.isFinite(spot) || spot <= 0 || !Number.isFinite(lotSize) || lotSize <= 0) return null;
+    let total = 0;
+    for (let i = 0; i < legs.length; i++) {
+      const leg = legs[i];
+      const entry = Number(leg && leg.entryPrice);
+      if (!leg || leg.entryPrice === null || leg.entryPrice === undefined || !Number.isFinite(entry)) return null;
+      const qty = Number(leg.qty);
+      if (!Number.isFinite(qty) || qty === 0) return null;
+      const years = Array.isArray(yearsList) ? Number(yearsList[i]) : Number(yearsList);
+      if (!Number.isFinite(years)) return null;
+      const mark = leg.type === 'FUT' ? spot
+        : optionModelPrice(leg.type, spot, Number(leg.strike), Math.max(0, years), vol);
+      if (mark === null || !Number.isFinite(mark)) return null;
+      total += (leg.action === 'BUY' ? mark - entry : entry - mark) * qty * lotSize;
+    }
+    return total;
+  }
+
+  // Net premium (credit positive) of a leg list at caller-supplied prices
+  // (mid / LTP / bid-ask-worst). Any missing price -> null.
+  function netPremiumAt(legs, prices, lotSize) {
+    if (!Array.isArray(legs) || !Array.isArray(prices) || legs.length !== prices.length) return null;
+    if (!Number.isFinite(lotSize) || lotSize <= 0) return null;
+    let total = 0;
+    for (let i = 0; i < legs.length; i++) {
+      const price = prices[i] === null || prices[i] === undefined ? NaN : Number(prices[i]);
+      const qty = Number(legs[i] && legs[i].qty);
+      if (!Number.isFinite(price) || price < 0 || !Number.isFinite(qty) || qty === 0) return null;
+      total += (legs[i].action === 'SELL' ? 1 : -1) * price * qty * lotSize;
+    }
+    return total;
+  }
+
+  // Distribution of ACTUAL absolute moves over ~horizonDays calendar days in
+  // an observed daily-close series [{iso, spot}] (no interpolation: each start
+  // pairs with the first observation on/after start+horizon, and pairs whose
+  // actual span exceeds horizon+10 days — a data gap — are dropped).
+  // bandPct (optional): share of moves that stayed within ±bandPct.
+  function realizedMoveStats(series, horizonDays, bandPct) {
+    const rows = (Array.isArray(series) ? series : [])
+      .filter((o) => o && o.iso && Number.isFinite(Number(o.spot)) && Number(o.spot) > 0)
+      .map((o) => ({ t: Date.parse(o.iso + 'T00:00:00Z'), spot: Number(o.spot) }))
+      .filter((o) => Number.isFinite(o.t))
+      .sort((a, b) => a.t - b.t);
+    const horizon = Number(horizonDays);
+    if (rows.length < 2 || !Number.isFinite(horizon) || horizon <= 0) return null;
+    const moves = [];
+    let j = 0;
+    for (let i = 0; i < rows.length; i++) {
+      if (j < i + 1) j = i + 1;
+      while (j < rows.length && (rows[j].t - rows[i].t) / 86400000 < horizon) j++;
+      if (j >= rows.length) break;
+      const span = (rows[j].t - rows[i].t) / 86400000;
+      if (span > horizon + 10) continue;
+      moves.push(Math.abs(rows[j].spot / rows[i].spot - 1) * 100);
+    }
+    if (!moves.length) return null;
+    const sorted = [...moves].sort((a, b) => a - b);
+    const pct = (q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+    const band = Number(bandPct);
+    return {
+      count: moves.length,
+      meanAbsPct: moves.reduce((a, b) => a + b, 0) / moves.length,
+      medianAbsPct: pct(0.5),
+      p90AbsPct: pct(0.9),
+      maxAbsPct: sorted[sorted.length - 1],
+      shareWithinBandPct: Number.isFinite(band) && band > 0
+        ? moves.filter((m) => m <= band).length / moves.length * 100 : null,
+      // 2%-wide buckets of |move| for a text histogram.
+      histogram: (() => {
+        const buckets = [];
+        for (let lo = 0; lo < Math.max(2, Math.ceil(sorted[sorted.length - 1] / 2) * 2); lo += 2) {
+          buckets.push({ lo, hi: lo + 2, count: moves.filter((m) => m >= lo && m < lo + 2).length });
+        }
+        return buckets;
+      })()
+    };
+  }
+
+  // Annualised historical (realised) vol from the last `window` close-to-close
+  // log returns of a spot series (numbers or {spot} rows). Null if too short.
+  function historicalVol(series, window) {
+    const spots = (Array.isArray(series) ? series : [])
+      .map((o) => Number(o && typeof o === 'object' ? o.spot : o))
+      .filter((v) => Number.isFinite(v) && v > 0);
+    const w = Math.floor(Number(window));
+    if (!Number.isFinite(w) || w < 5 || spots.length < w + 1) return null;
+    const tail = spots.slice(-(w + 1));
+    const rets = [];
+    for (let i = 1; i < tail.length; i++) rets.push(Math.log(tail[i] / tail[i - 1]));
+    const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
+    const variance = rets.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (rets.length - 1);
+    return Math.sqrt(variance * 252);
+  }
+
+  // Lots affordable under three separate caps. Denominators that are missing,
+  // zero or unbounded (maxLossPerSet null) yield null for that cap — never a
+  // fabricated lot count. All inputs are per-set (one template unit) rupees.
+  function positionSizing({ capital, marginPerSet, maxLossPerSet, drawdownPerSet, riskPct, ddPct } = {}) {
+    const cap = Number(capital);
+    if (!Number.isFinite(cap) || cap <= 0) return null;
+    const lotsBy = (perSet, budget) => {
+      const d = Number(perSet);
+      return Number.isFinite(d) && d > 0 && Number.isFinite(budget) && budget > 0
+        ? Math.floor(budget / d) : null;
+    };
+    const risk = Number(riskPct);
+    const dd = Number(ddPct);
+    return {
+      byMargin: lotsBy(marginPerSet, cap),
+      byMaxLoss: lotsBy(maxLossPerSet, Number.isFinite(risk) && risk > 0 ? cap * risk / 100 : NaN),
+      byDrawdown: lotsBy(drawdownPerSet, Number.isFinite(dd) && dd > 0 ? cap * dd / 100 : NaN)
+    };
+  }
+
+  // Path Monte Carlo with daily steps. Spot follows GBM at drift r (6.5%);
+  // each path draws ONE vol from the chosen scenario (labelled honestly in
+  // the UI — these are vol scenarios, not GARCH/mean-reversion path models)
+  // and the position is Black-Scholes-marked at that vol on every step, so
+  // the horizon P/L carries time value (the old engine valued expiry
+  // intrinsic at any horizon). Touch/P50 statistics are "within the
+  // simulated horizon". rng is injectable for tests.
+  function simulatePaths({ legs, spot, lotSize, baseVol, days, sims, yearsToExpiry,
+    ptTarget, stopTarget, breakevens, shortStrikes, volModel, rng } = {}) {
+    const rand = typeof rng === 'function' ? rng : Math.random;
+    const nSims = Math.floor(Number(sims));
+    const nDays = Math.floor(Number(days));
+    if (!Array.isArray(legs) || !legs.length || !(spot > 0) || !(lotSize > 0)
+      || !(baseVol > 0) || !Number.isFinite(nSims) || nSims < 1
+      || !Number.isFinite(nDays) || nDays < 1) return null;
+    const years0 = legs.map((leg, i) => {
+      const y = Array.isArray(yearsToExpiry) ? Number(yearsToExpiry[i]) : Number(yearsToExpiry);
+      return Number.isFinite(y) ? Math.max(0, y) : 0;
+    });
+    const pt = Number(ptTarget);
+    const stop = Number(stopTarget);
+    const bes = (Array.isArray(breakevens) ? breakevens : []).filter(Number.isFinite);
+    const shorts = (Array.isArray(shortStrikes) ? shortStrikes : []).filter(Number.isFinite);
+    const volForPath = () => {
+      if (volModel === 'vol_jitter') return Math.max(0.03, baseVol + (rand() - 0.5) * 0.05);
+      if (volModel === 'vol_up') return baseVol + rand() * 0.05;
+      if (volModel === 'vol_regime') {
+        const regimes = [0.12, 0.18, 0.25, 0.35];
+        return regimes[Math.floor(rand() * regimes.length)] * (baseVol / 0.15);
+      }
+      return baseVol;
+    };
+    const results = [];
+    let ptHits = 0, stopHits = 0, beTouches = 0, shortTouches = 0;
+    const ptDays = [];
+    const dt = 1 / 365.25;
+    for (let s = 0; s < nSims; s++) {
+      const vol = volForPath();
+      let px = spot;
+      let ptDay = null, stopHit = false, beTouch = false, shortTouch = false;
+      let pnl = modelPnlAt(legs, px, lotSize, vol, years0);
+      if (pnl === null) return null;
+      for (let d = 1; d <= nDays; d++) {
+        const z = normalInv(Math.min(0.999999, Math.max(1e-6, rand())));
+        px *= Math.exp((CONFIG.RISK_FREE_RATE - 0.5 * vol * vol) * dt + vol * Math.sqrt(dt) * z);
+        if (!beTouch && bes.length) {
+          beTouch = bes.some((be) => (spot <= be && px >= be) || (spot >= be && px <= be));
+        }
+        if (!shortTouch && shorts.length) {
+          shortTouch = shorts.some((k) => (spot <= k && px >= k) || (spot >= k && px <= k));
+        }
+        const yearsLeft = years0.map((y) => Math.max(0, y - d * dt));
+        pnl = modelPnlAt(legs, px, lotSize, vol, yearsLeft);
+        if (pnl === null) return null;
+        if (ptDay === null && Number.isFinite(pt) && pt > 0 && pnl >= pt) ptDay = d;
+        if (!stopHit && Number.isFinite(stop) && stop < 0 && pnl <= stop) stopHit = true;
+      }
+      results.push(pnl);
+      if (ptDay !== null) { ptHits++; ptDays.push(ptDay); }
+      if (stopHit) stopHits++;
+      if (beTouch) beTouches++;
+      if (shortTouch) shortTouches++;
+    }
+    ptDays.sort((a, b) => a - b);
+    return {
+      results,
+      sims: nSims,
+      days: nDays,
+      probPtPct: Number.isFinite(pt) && pt > 0 ? ptHits / nSims * 100 : null,
+      medianDaysToPt: ptDays.length ? ptDays[Math.floor(ptDays.length / 2)] : null,
+      probStopPct: Number.isFinite(stop) && stop < 0 ? stopHits / nSims * 100 : null,
+      probTouchBreakevenPct: bes.length ? beTouches / nSims * 100 : null,
+      probTouchShortPct: shorts.length ? shortTouches / nSims * 100 : null
+    };
+  }
+
   return {
     CONFIG,
     FEES,
@@ -718,6 +927,12 @@
     sttRatesForDate,
     lotSizeForExpiryDate,
     estimateMargin,
-    validateStrategy
+    validateStrategy,
+    modelPnlAt,
+    netPremiumAt,
+    realizedMoveStats,
+    historicalVol,
+    positionSizing,
+    simulatePaths
   };
 });
