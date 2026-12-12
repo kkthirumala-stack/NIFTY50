@@ -395,7 +395,7 @@
           <div class="scroll" id="positionsScroll">
             <table class="position-table">
               <thead><tr>
-                <th>Side</th><th>Lots</th><th>Type</th><th class="num">Strike</th><th class="num">Entry price</th><th class="num">NSE LTP</th><th class="num">Live P&amp;L</th><th></th>
+                <th>Side</th><th>Lots</th><th>Type</th><th class="num">Strike</th><th class="num">Entry price</th><th class="num">NSE LTP</th><th class="num" id="legPnlHeader">P&amp;L (last close)</th><th></th>
               </tr></thead>
               <tbody id="positionsBody"></tbody>
             </table>
@@ -735,6 +735,7 @@
       function renderSummaryStrip() {
         const strip = $('#portfolioSummaryStrip');
         if (!strip) return;
+        const legHdr = $('#legPnlHeader'); if (legHdr) legHdr.textContent = openPnlLive() ? 'Live P&L' : 'P&L (last close)';
         // visibleList(), not visiblePositions(): the latter returns
         // {position,index} wrappers, which livePnlFor read as positions
         // with no strike — Open/Total P&L were always "--" (Phase A R-11).
@@ -1054,7 +1055,7 @@
           toast(`Add at least one position in the ${state.activeTab} portfolio before exporting.`);
           return;
         }
-        const header = ['Portfolio', 'Underlying', 'Expiry', 'Side', 'Lots', 'Option Type', 'Strike', 'Entry Price', 'NSE LTP', 'Live P&L', 'EntrySource', 'LtpSource', 'ChainTimestamp', 'ChainProvenance'];
+        const header = ['Portfolio', 'Underlying', 'Expiry', 'Side', 'Lots', 'Option Type', 'Strike', 'Entry Price', 'NSE LTP', openPnlLive() ? 'Live P&L' : 'P&L (last close)', 'EntrySource', 'LtpSource', 'ChainTimestamp', 'ChainProvenance'];
         const rows = scoped.map((position) => {
           const ltp = quoteFor(position);
           const pnl = ltp !== null && validEntry(position) && lotSize()
