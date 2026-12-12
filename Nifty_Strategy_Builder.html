@@ -1914,14 +1914,13 @@
       </div>
     </div>
     <nav aria-label="Main navigation">
-      <a href="Nifty_Strategy_Builder.html" aria-current="page">Strategy builder</a>
-      <a href="Nifty_Portfolio.html">Portfolio</a>
-      <a href="#chain" onclick="event.preventDefault(); switchTab('viewChain');">Option Chain</a>
+      <a href="#trade" aria-current="page" onclick="event.preventDefault(); setMainTab('trade');">Strategy Builder</a>
+      <a href="#chain" onclick="event.preventDefault(); setMainTab('chain');">Option Chain</a>
+      <a href="#portfolio" onclick="event.preventDefault(); setMainTab('portfolio');">Portfolio</a>
       <a href="#skew" onclick="event.preventDefault(); switchTab('section-skew');">OI &amp; Skew</a>
       <a href="#screener" onclick="event.preventDefault(); switchTab('section-screener');">Screener</a>
       <a href="#backtest" onclick="event.preventDefault(); switchTab('viewBacktest');">Backtest</a>
       <a href="#simulator" onclick="event.preventDefault(); switchTab('section-simulator');">Simulator</a>
-      <a href="/gemini-review">Gemini review</a>
     </nav>
     <div class="nav-spacer"></div>
     <div class="chip-row" id="marketStatusChips">
@@ -2020,7 +2019,7 @@
       <div class="market-row">
         <label class="field grow">
           <span>Select Index / Stock</span>
-          <select id="indexSelect" aria-label="Index or stock">
+          <select id="indexSelect" aria-label="Index or stock" disabled title="NIFTY only — no BANKNIFTY/FINNIFTY feed on this stack">
             <option value="NIFTY">NIFTY 50</option>
           </select>
         </label>
@@ -2086,7 +2085,9 @@
          everything else lives in its own tab. Panels below the workspace
          receive the existing sections at init (ids/handlers preserved). -->
     <nav class="main-tabs" role="tablist" aria-label="Main sections" id="mainTabs">
-      <button class="main-tab" type="button" role="tab" id="mainTab-trade" data-main-tab="trade" aria-selected="true" aria-controls="mainPanel-trade">Trade</button>
+      <button class="main-tab" type="button" role="tab" id="mainTab-trade" data-main-tab="trade" aria-selected="true" aria-controls="mainPanel-trade">Strategy Builder</button>
+      <button class="main-tab" type="button" role="tab" id="mainTab-chain" data-main-tab="chain" aria-selected="false" aria-controls="mainPanel-chain" tabindex="-1">Option Chain</button>
+      <button class="main-tab" type="button" role="tab" id="mainTab-portfolio" data-main-tab="portfolio" aria-selected="false" aria-controls="mainPanel-portfolio" tabindex="-1">Portfolio</button>
       <button class="main-tab" type="button" role="tab" id="mainTab-backtest" data-main-tab="backtest" aria-selected="false" aria-controls="mainPanel-backtest" tabindex="-1">Backtest</button>
       <button class="main-tab" type="button" role="tab" id="mainTab-dashboard" data-main-tab="dashboard" aria-selected="false" aria-controls="mainPanel-dashboard" tabindex="-1">Dashboard</button>
       <button class="main-tab" type="button" role="tab" id="mainTab-scenario" data-main-tab="scenario" aria-selected="false" aria-controls="mainPanel-scenario" tabindex="-1">Scenario &amp; Risk</button>
@@ -2551,6 +2552,9 @@
                 </select>
               </label>
               <input id="chainSearchInput" type="text" placeholder="Search strike…" aria-label="Search strike" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); width:110px;">
+              <label style="display:flex; align-items:center; gap:4px; font-size:11.5px;">Expiry
+                <select id="chainExpirySelect" aria-label="Option chain expiry" style="padding:3px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);"></select>
+              </label>
               <div id="chainExpiryChips" style="display:flex; gap:4px; flex-wrap:wrap;"></div>
               <div class="market-spacer"></div>
               <button class="btn small" id="chainRefreshBtn" type="button" title="Re-fetch the live chain">↻ Refresh</button>
@@ -2845,7 +2849,7 @@
                     </label>
                     <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
                       <button class="btn" id="runDayWiseMcBtn" type="button" onclick="runDayWiseMonteCarlo(20)" title="Monte Carlo 20x Paths" style="padding:5px 10px;">🎲 MC 20x</button>
-                      <button class="btn" id="saveTradeToPortfolioBtn" type="button" onclick="saveTradeToPortfolio()" title="Send the current legs to the Portfolio page as an open Paper trade" style="padding:5px 10px;">💼 Save open trade to Portfolio</button>
+                      <button class="btn" id="saveTradeToPortfolioBtn" type="button" onclick="saveTradeToPortfolio()" title="Send the current legs to the Portfolio tab as an open Paper trade" style="padding:5px 10px;">💼 Save open trade to Portfolio</button>
                       <button class="btn" id="saveSimulationToPortfolioBtn" type="button" onclick="saveSimulationToPortfolio()" title="Save the finished simulation as a closed trade in the Portfolio archive" style="padding:5px 10px;">🏁 Save simulated result as closed trade</button>
                     </div>
                   </details>
@@ -3138,9 +3142,8 @@
             <div class="sim-controls">
               <label class="sim-field" style="flex:1 1 150px;">
                 <span class="sim-label">Index / Stock</span>
-                <select id="simUnderlying">
+                <select id="simUnderlying" disabled title="NIFTY only — no BANKNIFTY history in our data">
                   <option value="NIFTY" selected>NIFTY</option>
-                  <option value="BANKNIFTY">BANKNIFTY</option>
                 </select>
               </label>
               <label class="sim-field" style="flex:1 1 150px;">
@@ -3601,6 +3604,25 @@
                 <div style="margin:10px 0 0;"><button class="btn ghost" id="btPayoffDaywiseExport" type="button">Export Day-wise CSV</button></div>
               </div>
             </div>
+            <div id="btStrategyPnlBox" style="margin-top:18px; padding-top:12px; border-top:1px dashed var(--border);">
+              <h4 style="font-size:12px; margin:0 0 8px;">Monthly &amp; Day-by-Day Profit — by Strategy</h4>
+              <p class="muted" style="font-size:11px; margin:0 0 8px;">Pick a strategy from the last backtest run. Monthly profit (by entry month) and day-by-day profit (by exit date) below must each sum to the strategy total — the check line proves it. For one trade's daily marks, use “Show Day-wise P&amp;L” above.</p>
+              <div class="rule-grid">
+                <label class="field tight"><span>Strategy</span><select id="btStrategyPnlSelect" style="min-width:280px;"><option value="">Run a backtest first</option></select></label>
+              </div>
+              <div id="btStrategyPnlCheck" style="font-size:11.5px; margin:8px 0;">No backtest run yet this session.</div>
+              <canvas id="btStrategyMonthlyChart" height="200" style="width:100%; margin-bottom:10px;"></canvas>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px;">
+                <div><h5 style="margin:0 0 6px; font-size:11px; color:var(--muted);">MONTHLY PROFIT</h5>
+                  <div style="max-height:300px; overflow:auto; border:1px solid var(--border); border-radius:8px;"><table class="payoff-table" style="margin:0; font-size:10px;">
+                    <thead><tr><th>Month</th><th class="num">Trades</th><th class="num">Wins</th><th class="num">Profit</th><th class="num">Cumulative</th></tr></thead>
+                    <tbody id="btStrategyMonthlyBody"><tr><td colspan="5">—</td></tr></tbody></table></div></div>
+                <div><h5 style="margin:0 0 6px; font-size:11px; color:var(--muted);">DAY-BY-DAY PROFIT (EXIT DATE)</h5>
+                  <div style="max-height:300px; overflow:auto; border:1px solid var(--border); border-radius:8px;"><table class="payoff-table" style="margin:0; font-size:10px;">
+                    <thead><tr><th>Date</th><th class="num">Trades</th><th class="num">Day profit</th><th class="num">Cumulative</th></tr></thead>
+                    <tbody id="btStrategyDailyBody"><tr><td colspan="4">—</td></tr></tbody></table></div></div>
+              </div>
+            </div>
           </div>
 
           <div class="sim-pane" id="pane-trades">
@@ -3992,25 +4014,25 @@
                 <strong> Entry Filters (ALL must pass):</strong>
               </div>
               <label class="field tight">
-                <input type="checkbox" id="fltVix" checked> VIX 13-22 (no trade >25)
+                <input type="checkbox" id="fltVix" checked disabled title="Reference rule — shown for guidance, not a live filter"> VIX 13-22 (no trade >25)
               </label>
               <label class="field tight">
-                <input type="checkbox" id="fltPcr" checked> PCR 0.8-1.2 (contrarian extremes)
+                <input type="checkbox" id="fltPcr" checked disabled title="Reference rule — shown for guidance, not a live filter"> PCR 0.8-1.2 (contrarian extremes)
               </label>
               <label class="field tight">
-                <input type="checkbox" id="fltOi" checked> OI buildup at strike (not unwinding)
+                <input type="checkbox" id="fltOi" checked disabled title="Reference rule — shown for guidance, not a live filter"> OI buildup at strike (not unwinding)
               </label>
               <label class="field tight">
-                <input type="checkbox" id="fltTime" checked> Not in dead zone (11AM-1:30PM)
+                <input type="checkbox" id="fltTime" checked disabled title="Reference rule — shown for guidance, not a live filter"> Not in dead zone (11AM-1:30PM)
               </label>
               <label class="field tight">
-                <input type="checkbox" id="fltEvent" checked> No major event in 48h (RBI/Budget/FOMC)
+                <input type="checkbox" id="fltEvent" checked disabled title="Reference rule — shown for guidance, not a live filter"> No major event in 48h (RBI/Budget/FOMC)
               </label>
               <label class="field tight">
-                <input type="checkbox" id="fltIvRank" checked> IV Rank >30% for selling, <30% for buying
+                <input type="checkbox" id="fltIvRank" checked disabled title="Reference rule — shown for guidance, not a live filter"> IV Rank >30% for selling, <30% for buying
               </label>
               <label class="field tight">
-                <input type="checkbox" id="fltMargin" checked> Position ≤10% capital / leg ≤2% risk
+                <input type="checkbox" id="fltMargin" checked disabled title="Reference rule — shown for guidance, not a live filter"> Position ≤10% capital / leg ≤2% risk
               </label>
               <div style="grid-column:1/-1;">
                 <strong> Exit Rules (Hard Stops):</strong>
@@ -4022,31 +4044,31 @@
                 <input type="checkbox" id="fltExit1x" checked> Stop loss: 1× credit received (hard)
               </label>
               <label class="field tight">
-                <input type="checkbox" id="fltExitDte" checked> Force close: 3 DTE (gamma risk)
+                <input type="checkbox" id="fltExitDte" checked disabled title="Reference rule — shown for guidance, not a live filter"> Force close: 3 DTE (gamma risk)
               </label>
               <label class="field tight">
-                <input type="checkbox" id="fltExitEod" checked> Never carry naked shorts through expiry
+                <input type="checkbox" id="fltExitEod" checked disabled title="Reference rule — shown for guidance, not a live filter"> Never carry naked shorts through expiry
               </label>
               <label class="field tight">
-                <input type="checkbox" id="fltAdjOnce" checked> Max 1 adjustment per trade (then stop)
+                <input type="checkbox" id="fltAdjOnce" checked disabled title="Reference rule — shown for guidance, not a live filter"> Max 1 adjustment per trade (then stop)
               </label>
               <div style="grid-column:1/-1;">
                 <strong>🔄 Adjustment Rules (When Tested):</strong>
               </div>
               <label class="field tight">
-                <input type="checkbox" id="fltAdjRoll" checked> Roll tested side further OTM (same expiry)
+                <input type="checkbox" id="fltAdjRoll" checked disabled title="Reference rule — shown for guidance, not a live filter"> Roll tested side further OTM (same expiry)
               </label>
               <label class="field tight">
-                <input type="checkbox" id="fltAdjRollOut" checked> Roll out in time (next expiry) for credit
+                <input type="checkbox" id="fltAdjRollOut" checked disabled title="Reference rule — shown for guidance, not a live filter"> Roll out in time (next expiry) for credit
               </label>
               <label class="field tight">
-                <input type="checkbox" id="fltAdjConvert" checked> Convert to Iron Condor/Fly if untested side profitable
+                <input type="checkbox" id="fltAdjConvert" checked disabled title="Reference rule — shown for guidance, not a live filter"> Convert to Iron Condor/Fly if untested side profitable
               </label>
               <label class="field tight">
-                <input type="checkbox" id="fltAdjStop" checked> If roll cost >50% original credit → CLOSE
+                <input type="checkbox" id="fltAdjStop" checked disabled title="Reference rule — shown for guidance, not a live filter"> If roll cost >50% original credit → CLOSE
               </label>
               <label class="field tight">
-                <input type="checkbox" id="fltAdjTrend" checked> NO rolls in strong trend (respect stop)
+                <input type="checkbox" id="fltAdjTrend" checked disabled title="Reference rule — shown for guidance, not a live filter"> NO rolls in strong trend (respect stop)
               </label>
             </div>
 
@@ -4612,7 +4634,7 @@
           <h3>IV Surface: Strike × DTE × Implied Volatility</h3>
           <p class="muted" style="font-size:11px;">The volatility surface shows IV across different strikes and expiries. Term structure = IV curve over time (horizontal axis). Skew = IV curve across strikes at fixed DTE.</p>
           <div class="rule-grid">
-            <label class="field tight"><span>Underlying</span><select id="surfaceSymbol" style="min-width:160px;"><option value="NIFTY">NIFTY</option><option value="BANKNIFTY">BANKNIFTY</option></select></label>
+            <label class="field tight"><span>Underlying</span><select id="surfaceSymbol" disabled title="Surface is computed from the loaded NIFTY chain" style="min-width:160px;"><option value="NIFTY">NIFTY</option></select></label>
             <label class="field tight"><span>View Mode</span><select id="surfaceMode" style="min-width:160px;"><option value="surface">3D Surface</option><option value="term">Term Structure Only</option><option value="skew">Skew Only</option></select></label>
           </div>
           <div style="position:relative; height:400px; margin-top:12px; background:#fafafa; border:1px solid var(--border); border-radius:8px; display:flex; align-items:center; justify-content:center; font-family:monospace;">
@@ -4834,7 +4856,7 @@
           <h3>Futures Buildup & OI</h3>
           <p class="muted" style="font-size:11px;">Futures open interest buildup indicates market sentiment. Long buildup = price + OI rising (bullish). Short buildup = price falling + OI rising (bearish). Long unwinding = price falling + OI falling.</p>
           <div class="rule-grid">
-            <label class="field tight"><span>Instrument</span><select id="futSymbol" style="min-width:160px;"><option value="NIFTY">NIFTY Futures</option></select><!-- BANKNIFTY/FINNIFTY removed: the panel has no live chain for them, and the selector did nothing --></label>
+            <label class="field tight"><span>Instrument</span><select id="futSymbol" disabled title="NIFTY futures only — no other feed" style="min-width:160px;"><option value="NIFTY">NIFTY Futures</option></select><!-- BANKNIFTY/FINNIFTY removed: the panel has no live chain for them, and the selector did nothing --></label>
           </div>
           <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-top:16px;">
             <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px;">
@@ -4984,13 +5006,49 @@
     </div>
 
 
+    <div class="main-panel" id="mainPanel-chain" role="tabpanel" aria-labelledby="mainTab-chain" hidden></div>
+    <div class="main-panel" id="mainPanel-portfolio" role="tabpanel" aria-labelledby="mainTab-portfolio" hidden>
+      <section class="board" aria-label="Portfolio" style="padding:14px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <h2 style="margin:0; font-size:16px;">Portfolio</h2>
+          <span class="muted" style="font-size:11.5px;">Saved &amp; paper positions on this page — same browser storage as the old Portfolio page (working / inbox / closed trades).</span>
+          <span style="flex:1"></span>
+          <button class="btn primary" id="pfAddCurrentBtn" type="button">Add current Strategy Builder legs</button>
+          <button class="btn" id="pfRefreshBtn" type="button">Refresh</button>
+        </div>
+        <div id="pfSummary" style="display:flex; gap:14px; flex-wrap:wrap; font-size:12px; margin:10px 0;">Loading portfolio…</div>
+        <div style="position:relative; height:320px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
+          <canvas id="pfPayoffChart" style="width:100%; height:320px; display:block;"></canvas>
+        </div>
+        <div class="muted" style="font-size:11px; margin:6px 0;">Aggregate expiry payoff of open portfolio legs. ~ = modelled/cached entry price, not a live quote. Max profit/loss use the same payoff math as Strategy Analysis — for one strategy they must match.</div>
+        <h3 style="font-size:13px; margin:14px 0 6px;">Open strategies</h3>
+        <div class="table-wrap"><table class="payoff-table" style="font-size:11px;">
+          <thead><tr><th>Strategy</th><th>Expiry</th><th class="num">Legs</th><th>Leg detail</th><th class="num">Net premium</th><th class="num">Max profit</th><th class="num">Max loss</th><th class="num">Expiry P&amp;L @ spot</th><th>Actions</th></tr></thead>
+          <tbody id="pfOpenBody"><tr><td colspan="9">No open portfolio strategies yet — load a strategy and click “Add current Strategy Builder legs”, or Save Paper Trade.</td></tr></tbody>
+        </table></div>
+        <h3 style="font-size:13px; margin:14px 0 6px;">Closed trades</h3>
+        <div class="table-wrap"><table class="payoff-table" style="font-size:11px;">
+          <thead><tr><th>Exit</th><th>Strategy</th><th>Expiry</th><th class="num">Final P&amp;L</th><th>Source</th></tr></thead>
+          <tbody id="pfClosedBody"><tr><td colspan="5">No closed trades yet.</td></tr></tbody>
+        </table></div>
+      </section>
+    </div>
     <div class="main-panel" id="mainPanel-backtest" role="tabpanel" aria-labelledby="mainTab-backtest" hidden></div>
     <div class="main-panel" id="mainPanel-dashboard" role="tabpanel" aria-labelledby="mainTab-dashboard" hidden></div>
     <div class="main-panel" id="mainPanel-scenario" role="tabpanel" aria-labelledby="mainTab-scenario" hidden></div>
     <div class="main-panel" id="mainPanel-optimizer" role="tabpanel" aria-labelledby="mainTab-optimizer" hidden></div>
     <div class="main-panel" id="mainPanel-analytics" role="tabpanel" aria-labelledby="mainTab-analytics" hidden></div>
     <div class="main-panel" id="mainPanel-paper" role="tabpanel" aria-labelledby="mainTab-paper" hidden></div>
-    <div class="main-panel" id="mainPanel-more" role="tabpanel" aria-labelledby="mainTab-more" hidden></div>
+    <div class="main-panel" id="mainPanel-more" role="tabpanel" aria-labelledby="mainTab-more" hidden>
+      <section class="board" aria-label="Specialist pages" style="padding:14px; margin-bottom:12px;">
+        <h2 style="margin:0 0 6px; font-size:15px;">Specialist pages (separate, optional)</h2>
+        <p class="muted" style="font-size:11.5px; margin:0 0 8px;">Everything else is on this one page. These two specialist tools stay separate because their dedicated editors are not duplicated here:</p>
+        <p style="margin:0; display:flex; gap:14px; flex-wrap:wrap;">
+          <a href="/ratio">1:4 Ratio Strategy Builder</a>
+          <a href="/ladder">Ladder Simulator</a>
+        </p>
+      </section>
+    </div>
     <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 
     <footer class="footnote">
@@ -5020,7 +5078,7 @@
       ['#strikeOptimizerPanel', 'optimizer'], ['#rollComparatorPanel', 'optimizer'],
       ['#section-compare', 'optimizer'], ['#section-algo', 'optimizer'],
       ['#section-ai-rec', 'optimizer'], ['#freeSuggestPanel', 'optimizer'],
-      ['#viewChain', 'analytics'], ['#viewGreeks', 'analytics'],
+      ['#viewChain', 'chain'], ['#viewGreeks', 'analytics'],
       ['#viewFutures', 'analytics'], ['#viewPnl', 'analytics'],
       ['#viewTable', 'analytics'],
       ['details[aria-label="AI multi-bot engine"]', 'analytics'],
@@ -5036,7 +5094,7 @@
       ['details[aria-label="Trading system reference"]', 'more'],
       ['#section-scorecards', 'more'], ['#section-stratjson', 'more']
     ];
-    var TABS = ['trade', 'backtest', 'dashboard', 'scenario', 'optimizer', 'analytics', 'paper', 'more'];
+    var TABS = ['trade', 'chain', 'portfolio', 'backtest', 'dashboard', 'scenario', 'optimizer', 'analytics', 'paper', 'more'];
     function panel(tab) { return document.getElementById('mainPanel-' + tab); }
     MAP.forEach(function (pair) {
       var el = document.querySelector(pair[0]);
@@ -5059,8 +5117,20 @@
       if (host) return host.id.replace('mainPanel-', '');
       return 'trade';
     };
+    var HASH_TABS = { trade: 'trade', builder: 'trade', chain: 'chain', 'option-chain': 'chain', portfolio: 'portfolio', backtest: 'backtest', dashboard: 'dashboard', scenario: 'scenario', optimizer: 'optimizer', analytics: 'analytics', paper: 'paper', more: 'more' };
+    function tabFromHash() {
+      var h = String(window.location.hash || '').replace(/^#/, '').toLowerCase();
+      return HASH_TABS[h] || null;
+    }
     window.setMainTab = function (tab, opts) {
       if (TABS.indexOf(tab) < 0) tab = 'trade';
+      if (tab === 'chain') { var vc = document.getElementById('viewChain'); if (vc) vc.removeAttribute('hidden'); }
+      if (tab === 'portfolio' && typeof window.renderOnePagePortfolio === 'function') {
+        setTimeout(function () { try { window.renderOnePagePortfolio(); } catch (e) {} }, 0);
+      }
+      if (opts && opts.hash) {
+        try { history.replaceState(null, '', '#' + tab); } catch (e) { window.location.hash = tab; }
+      }
       document.body.setAttribute('data-main-tab', tab);
       TABS.forEach(function (t) {
         var btn = document.getElementById('mainTab-' + t);
@@ -5079,7 +5149,7 @@
     if (bar) {
       bar.addEventListener('click', function (e) {
         var btn = e.target.closest ? e.target.closest('[data-main-tab]') : null;
-        if (btn) window.setMainTab(btn.getAttribute('data-main-tab'));
+        if (btn) window.setMainTab(btn.getAttribute('data-main-tab'), { hash: true });
       });
       bar.addEventListener('keydown', function (e) {
         if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
@@ -5090,12 +5160,17 @@
         var next = e.key === 'Home' ? 0 : e.key === 'End' ? btns.length - 1
           : (i + (e.key === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length;
         btns[next].focus();
-        window.setMainTab(btns[next].getAttribute('data-main-tab'));
+        window.setMainTab(btns[next].getAttribute('data-main-tab'), { hash: true });
       });
     }
     var saved = 'trade';
     try { saved = localStorage.getItem('niftyMainTabV1') || 'trade'; } catch (e) { /* storage unavailable */ }
-    window.setMainTab(saved, { noResize: true, noScroll: true });
+    // Deep link (#portfolio, #chain, ...) wins over the remembered tab.
+    window.setMainTab(tabFromHash() || saved, { noResize: true, noScroll: true });
+    window.addEventListener('hashchange', function () {
+      var t = tabFromHash();
+      if (t) window.setMainTab(t);
+    });
   })();
   </script>
   <script src="payoff-math.js"></script>
@@ -8295,6 +8370,7 @@
         const atm = getAtm();
         const spot = getSpot();
         renderChainExpiryChips();
+        syncChainExpirySelect();
         if (!rows.length) {
           body.innerHTML = '<tr><td colspan="17" style="text-align:center; padding:20px;">No option chain records.</td></tr>';
           return;
@@ -9190,6 +9266,276 @@
       }
       window.renderStrategySelectors = renderStrategySelectors;
       buildStrategySelectors();
+
+
+      /* ── One-page Portfolio tab ─────────────────────────────────────
+         Same browser storage as the old Portfolio page, so nothing
+         saved is lost: working positions (nifty-portfolio-working-v1),
+         builder inbox (nifty-portfolio-inbox-v1, consumed here) and
+         closed trades (nifty-portfolio-trades-v1). Aggregate payoff
+         uses PayoffMath — the same math as Strategy Analysis, so a
+         single strategy's max profit/loss must match both places. */
+      const PF_WORKING = 'nifty-portfolio-working-v1';
+      const PF_INBOX = 'nifty-portfolio-inbox-v1';
+      const PF_CLOSED = 'nifty-portfolio-trades-v1';
+      const pfEsc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      function pfRead(key) {
+        try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; }
+        catch (_) { return []; }
+      }
+      function pfWrite(key, list) {
+        try { localStorage.setItem(key, JSON.stringify(list)); return true; } catch (_) { return false; }
+      }
+      function pfPositions() {
+        // Consume the builder inbox exactly like the old page did.
+        const inbox = pfRead(PF_INBOX);
+        let positions = pfRead(PF_WORKING).filter((x) => x && ['BUY', 'SELL'].includes(x.side) && ['CE', 'PE'].includes(x.type) && Number(x.strike) > 0);
+        if (inbox.length) {
+          inbox.forEach((item) => {
+            if (!item || !Array.isArray(item.legs)) return;
+            item.legs.forEach((leg) => {
+              if (!['BUY', 'SELL'].includes(leg.action) || !['CE', 'PE'].includes(leg.type)) return;
+              positions.push({
+                id: 'pf-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+                side: leg.action, type: leg.type, strike: Number(leg.strike), lots: Number(leg.qty || 1),
+                entryPrice: Number(leg.entryPrice) > 0 ? Number(leg.entryPrice) : null,
+                expiry: item.expiry || '', portfolio: item.portfolio || 'PAPER',
+                origin: item.name || 'Strategy Builder',
+                entrySource: leg.entryPriceSource || (item.modeledEntry ? 'model' : '')
+              });
+            });
+          });
+          try { localStorage.removeItem(PF_INBOX); } catch (_) {}
+          pfWrite(PF_WORKING, positions);
+        }
+        return positions;
+      }
+      function pfLegs(positions) {
+        return positions.map((x) => ({ action: x.side, type: x.type, strike: Number(x.strike), qty: Number(x.lots || 1), entryPrice: x.entryPrice == null ? null : Number(x.entryPrice) }));
+      }
+      function pfStats(positions) {
+        const legs = pfLegs(positions);
+        const lot = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
+        const spot = getSpot() || getAtm() || PayoffMath.CONFIG.FALLBACK_SPOT;
+        const priced = legs.length && legs.every((l) => Number.isFinite(l.entryPrice));
+        if (!priced) return { legs, lot, spot, priced: false, maxProfit: null, maxLoss: null, netPremium: null, pnlAtSpot: null };
+        const stats = computePayoffStats({ legs, lotSize: lot, spot, years: 30 / 365, vol: atmIvDecimal() });
+        return {
+          legs, lot, spot, priced: true,
+          maxProfit: stats.maxProfit, maxLoss: stats.maxLoss,
+          netPremium: legs.reduce((t, l) => t + l.entryPrice * l.qty * lot * (l.action === 'SELL' ? 1 : -1), 0),
+          pnlAtSpot: payoffOfLegs(legs, spot, lot)
+        };
+      }
+      function pfGroups(positions) {
+        const map = new Map();
+        positions.forEach((x) => {
+          const key = (x.origin || 'Custom legs') + '|' + (x.expiry || '') + '|' + (x.portfolio || 'PAPER');
+          if (!map.has(key)) map.set(key, { name: x.origin || 'Custom legs', expiry: x.expiry || '', book: x.portfolio || 'PAPER', positions: [] });
+          map.get(key).positions.push(x);
+        });
+        return [...map.values()];
+      }
+      function pfDrawChart(positions) {
+        const canvas = $('#pfPayoffChart');
+        if (!canvas || !canvas.getContext) return;
+        const rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { width: 0, height: 0 };
+        const w = Math.max(320, Math.round(rect.width) || canvas.clientWidth || 800);
+        const h = 320;
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.clearRect(0, 0, w, h);
+        const st = pfStats(positions);
+        ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+        if (!st.priced) {
+          ctx.fillStyle = '#64748b';
+          ctx.fillText(positions.length ? 'Entry prices missing on some legs — aggregate payoff cannot be drawn yet.' : 'No open portfolio legs yet — add the current Strategy Builder legs to see the aggregate payoff.', w / 2, h / 2);
+          return;
+        }
+        const strikes = st.legs.map((l) => l.strike);
+        const lo = Math.min(st.spot - 1500, ...strikes) - 200;
+        const hi = Math.max(st.spot + 1500, ...strikes) + 200;
+        const pts = [];
+        for (let i = 0; i <= 160; i++) { const x = lo + (hi - lo) * i / 160; pts.push([x, payoffOfLegs(st.legs, x, st.lot)]); }
+        let minY = Math.min(0, ...pts.map((q) => q[1])), maxY = Math.max(0, ...pts.map((q) => q[1]));
+        if (minY === maxY) { minY -= 1; maxY += 1; }
+        const padL = 70, padR = 16, padT = 16, padB = 30;
+        const px = (x) => padL + (x - lo) / (hi - lo) * (w - padL - padR);
+        const py = (y) => padT + (maxY - y) / (maxY - minY) * (h - padT - padB);
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(padL, py(0)); ctx.lineTo(w - padR, py(0)); ctx.stroke();
+        ctx.setLineDash([4, 3]); ctx.strokeStyle = '#f59e0b';
+        ctx.beginPath(); ctx.moveTo(px(st.spot), padT); ctx.lineTo(px(st.spot), h - padB); ctx.stroke(); ctx.setLineDash([]);
+        ctx.lineWidth = 2.4;
+        for (let i = 1; i < pts.length; i++) {
+          ctx.strokeStyle = (pts[i - 1][1] + pts[i][1]) >= 0 ? '#15803d' : '#b91c1c';
+          ctx.beginPath(); ctx.moveTo(px(pts[i - 1][0]), py(pts[i - 1][1])); ctx.lineTo(px(pts[i][0]), py(pts[i][1])); ctx.stroke();
+        }
+        ctx.fillStyle = '#64748b'; ctx.textAlign = 'left';
+        ctx.fillText(formatMoney(maxY), 4, padT + 8);
+        ctx.fillText(formatMoney(minY), 4, h - padB);
+        ctx.fillText(String(Math.round(lo)), padL, h - 8);
+        ctx.textAlign = 'right';
+        ctx.fillText(String(Math.round(hi)), w - padR, h - 8);
+        ctx.fillText('spot ' + Math.round(st.spot).toLocaleString('en-IN'), Math.min(w - padR, px(st.spot) + 44), padT + 8);
+      }
+      function renderOnePagePortfolio() {
+        const positions = pfPositions();
+        const closed = pfRead(PF_CLOSED);
+        const groups = pfGroups(positions);
+        const agg = pfStats(positions);
+        const fmtExt = (v) => v === null || v === undefined ? '--' : (v === Infinity || v === -Infinity ? 'Unlimited' : formatMoney(v));
+        const sumEl = $('#pfSummary');
+        if (sumEl) {
+          sumEl.innerHTML = [
+            ['Open strategies', String(groups.length)],
+            ['Open legs', String(positions.length)],
+            ['Net premium', agg.netPremium === null ? '--' : formatMoney(agg.netPremium)],
+            ['Max profit', fmtExt(agg.maxProfit)],
+            ['Max loss', fmtExt(agg.maxLoss)],
+            ['Expiry P&L @ spot', agg.pnlAtSpot === null ? '--' : formatMoney(agg.pnlAtSpot)],
+            ['Closed trades', String(closed.length)],
+            ['Realized (closed)', formatMoney(closed.reduce((t, x) => t + (Number.isFinite(Number(x.finalNetPnl)) && x.finalNetPnl !== null ? Number(x.finalNetPnl) : 0), 0))]
+          ].map((kv) => `<span><span class="muted">${kv[0]}:</span> <strong>${kv[1]}</strong></span>`).join('');
+        }
+        const body = $('#pfOpenBody');
+        if (body) {
+          body.innerHTML = groups.length ? groups.map((g, gi) => {
+            const st = pfStats(g.positions);
+            const detail = g.positions.map((x) => `${x.entrySource === 'model' || x.entrySource === 'cached' ? '~' : ''}${x.side} ${x.lots || 1}× ${x.type} ${x.strike} @ ${x.entryPrice == null ? '--' : Number(x.entryPrice).toFixed(2)}`).join('<br>');
+            return `<tr><td><strong>${pfEsc(g.name)}</strong><br><span class="muted">${pfEsc(g.book)}</span></td><td>${pfEsc(g.expiry || '--')}</td><td class="num">${g.positions.length}</td><td>${detail}</td>`
+              + `<td class="num">${st.netPremium === null ? '--' : formatMoney(st.netPremium)}</td><td class="num positive">${fmtExt(st.maxProfit)}</td><td class="num negative">${fmtExt(st.maxLoss)}</td>`
+              + `<td class="num ${(st.pnlAtSpot || 0) >= 0 ? 'positive' : 'negative'}">${st.pnlAtSpot === null ? '--' : formatMoney(st.pnlAtSpot)}</td>`
+              + `<td style="white-space:nowrap;"><button class="btn small" type="button" data-pf-close="${gi}">Close</button> <button class="btn small" type="button" data-pf-remove="${gi}">Remove</button></td></tr>`;
+          }).join('') : '<tr><td colspan="9">No open portfolio strategies yet — load a strategy and click “Add current Strategy Builder legs”, or Save Paper Trade.</td></tr>';
+          body.querySelectorAll('[data-pf-remove]').forEach((btn) => btn.addEventListener('click', () => {
+            const g = groups[Number(btn.getAttribute('data-pf-remove'))];
+            if (!g) return;
+            const drop = new Set(g.positions);
+            pfWrite(PF_WORKING, pfPositions().filter((x) => !drop.has(x) && !g.positions.some((y) => y.id && y.id === x.id)));
+            renderOnePagePortfolio();
+            toast('Removed from Portfolio: ' + g.name);
+          }));
+          body.querySelectorAll('[data-pf-close]').forEach((btn) => btn.addEventListener('click', () => {
+            const g = groups[Number(btn.getAttribute('data-pf-close'))];
+            if (!g) return;
+            // Close at current chain LTP per leg; any unpriced leg =>
+            // realized P&L recorded as unknown (null), never fabricated.
+            const lot = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
+            let realized = 0, priced = true;
+            for (const x of g.positions) {
+              const row = (state.chain?.records?.data || []).find((r) => r.expiryDate === (x.expiry || state.expiry) && Number(r.strikePrice) === Number(x.strike));
+              const ltp = Number(row?.[x.type]?.lastPrice);
+              if (!Number.isFinite(ltp) || ltp <= 0 || x.entryPrice == null) { priced = false; break; }
+              realized += (ltp - Number(x.entryPrice)) * (x.side === 'BUY' ? 1 : -1) * Number(x.lots || 1) * lot;
+            }
+            const closedList = pfRead(PF_CLOSED);
+            closedList.push({
+              name: g.name, source: 'portfolio-tab', portfolio: g.book, status: 'closed',
+              startDate: '', expiry: g.expiry,
+              legs: g.positions.map((x) => `${x.side} ${x.lots || 1} ${x.type} ${x.strike}`).join(' · '),
+              finalNetPnl: priced ? Math.round(realized * 100) / 100 : null,
+              exitDate: new Date().toISOString().slice(0, 10), createdAt: new Date().toISOString()
+            });
+            if (!pfWrite(PF_CLOSED, closedList)) { toast('Could not save the closed trade — browser storage unavailable.'); return; }
+            pfWrite(PF_WORKING, pfPositions().filter((x) => !g.positions.some((y) => y.id && y.id === x.id)));
+            renderOnePagePortfolio();
+            toast(priced ? `Closed ${g.name} — realized ${formatMoney(realized)} at current LTP.` : `Closed ${g.name} — a leg had no live price, so realized P&L is recorded as unknown.`);
+          }));
+        }
+        const cbody = $('#pfClosedBody');
+        if (cbody) {
+          cbody.innerHTML = closed.length ? closed.slice().reverse().map((x) => `<tr><td>${pfEsc(String(x.exitDate || x.createdAt || '').slice(0, 10))}</td><td>${pfEsc(x.name || 'Custom legs')}</td><td>${pfEsc(x.expiry || '--')}</td><td class="num ${Number(x.finalNetPnl) >= 0 ? 'positive' : 'negative'}">${x.finalNetPnl === null || x.finalNetPnl === undefined ? '-- (unpriced)' : formatMoney(Number(x.finalNetPnl))}</td><td>${pfEsc(x.source || '--')}</td></tr>`).join('')
+            : '<tr><td colspan="5">No closed trades yet.</td></tr>';
+        }
+        pfDrawChart(positions);
+        return { positions, groups, agg, closed };
+      }
+      window.renderOnePagePortfolio = renderOnePagePortfolio;
+      function addLegsToPortfolio(legs, name, expiry) {
+        if (!legs || !legs.length) return false;
+        const positions = pfPositions();
+        legs.forEach((leg) => {
+          positions.push({
+            id: 'pf-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+            side: leg.action, type: leg.type, strike: Number(leg.strike), lots: Number(leg.qty || 1),
+            entryPrice: leg.entryPrice == null ? null : Number(leg.entryPrice),
+            expiry: leg.expiry || expiry || state.expiry || '', portfolio: 'PAPER',
+            origin: name || 'Custom legs',
+            entrySource: leg.entryPriceSource || (leg.entryPriceTyped ? 'manual' : '')
+          });
+        });
+        return pfWrite(PF_WORKING, positions);
+      }
+      window.addLegsToPortfolio = addLegsToPortfolio;
+      $('#pfAddCurrentBtn')?.addEventListener('click', () => {
+        if (!state.legs.length) { toast('Load a strategy in Strategy Builder first.'); return; }
+        if (addLegsToPortfolio(state.legs, state.activeTemplateName || 'Custom legs', state.expiry)) {
+          renderOnePagePortfolio();
+          toast('Added to Portfolio: ' + (state.activeTemplateName || 'Custom legs') + ' (' + state.legs.length + ' legs).');
+        } else toast('Could not save to Portfolio — browser storage unavailable.');
+      });
+      $('#pfRefreshBtn')?.addEventListener('click', () => renderOnePagePortfolio());
+
+      /* ── Strategy-wise monthly + day-by-day profit (backtest) ──────
+         Both tables aggregate the SAME trade list, so each must sum
+         to the strategy total; the check line states the sums. */
+      function strategyPnlBreakdown(trades) {
+        const total = trades.reduce((t, x) => t + Number(x.pnl || 0), 0);
+        const byMonth = new Map(), byDay = new Map();
+        trades.forEach((x) => {
+          const mk = String(x.entryDate || '').slice(0, 7) || 'unknown';
+          const dk = String(x.exitDate || x.entryDate || '').slice(0, 10) || 'unknown';
+          if (!byMonth.has(mk)) byMonth.set(mk, { key: mk, trades: 0, wins: 0, pnl: 0 });
+          if (!byDay.has(dk)) byDay.set(dk, { key: dk, trades: 0, pnl: 0 });
+          const m = byMonth.get(mk), dd = byDay.get(dk);
+          m.trades++; dd.trades++;
+          if (Number(x.pnl) > 0) m.wins++;
+          m.pnl += Number(x.pnl || 0); dd.pnl += Number(x.pnl || 0);
+        });
+        const months = [...byMonth.values()].sort((a, b) => a.key.localeCompare(b.key));
+        const days = [...byDay.values()].sort((a, b) => a.key.localeCompare(b.key));
+        let cum = 0; months.forEach((m) => { cum += m.pnl; m.cum = cum; });
+        cum = 0; days.forEach((dd) => { cum += dd.pnl; dd.cum = cum; });
+        return {
+          total, months, days,
+          monthSum: months.reduce((t, m) => t + m.pnl, 0),
+          daySum: days.reduce((t, dd) => t + dd.pnl, 0)
+        };
+      }
+      function renderStrategyPnl() {
+        const sel = $('#btStrategyPnlSelect');
+        const check = $('#btStrategyPnlCheck');
+        if (!sel) return null;
+        const trades = (window.lastBacktestResults?.allTrades || []).filter((t) => t.strategy === sel.value);
+        if (!trades.length) {
+          if (check) check.textContent = 'No backtest run yet this session — run a backtest, then pick a strategy.';
+          return null;
+        }
+        const b = strategyPnlBreakdown(trades);
+        const ok = Math.abs(b.monthSum - b.total) < 0.01 && Math.abs(b.daySum - b.total) < 0.01;
+        if (check) check.innerHTML = `<strong>${pfEsc(sel.value)}</strong> · ${trades.length} trades · Total <strong>${formatMoney(b.total)}</strong> · Monthly sum ${formatMoney(b.monthSum)} · Day-by-day sum ${formatMoney(b.daySum)} · ${ok ? '<span class="positive"><strong>✓ sums match</strong></span>' : '<span class="negative"><strong>✗ SUM MISMATCH</strong></span>'} <span class="muted">(after backtest costs; stored validated card figures use their own convention and govern)</span>`;
+        const mb = $('#btStrategyMonthlyBody');
+        if (mb) mb.innerHTML = b.months.map((m) => `<tr class="${m.pnl < 0 ? 'tr-loss' : ''}"><td>${m.key}</td><td class="num">${m.trades}</td><td class="num">${m.wins}</td><td class="num ${m.pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(m.pnl)}</td><td class="num">${formatMoney(m.cum)}</td></tr>`).join('');
+        const db = $('#btStrategyDailyBody');
+        if (db) db.innerHTML = b.days.map((dd) => `<tr class="${dd.pnl < 0 ? 'tr-loss' : ''}"><td>${dd.key}</td><td class="num">${dd.trades}</td><td class="num ${dd.pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(dd.pnl)}</td><td class="num">${formatMoney(dd.cum)}</td></tr>`).join('');
+        if (typeof drawVBarChart === 'function') {
+          try { drawVBarChart($('#btStrategyMonthlyChart'), b.months.map((m) => ({ label: m.key, value: m.pnl })), { title: 'Monthly profit — ' + sel.value + ' (₹)' }); } catch (_) {}
+        }
+        return b;
+      }
+      window.renderStrategyPnl = renderStrategyPnl;
+      function populateStrategyPnl() {
+        const sel = $('#btStrategyPnlSelect');
+        if (!sel || !window.lastBacktestResults) return;
+        const names = [...new Set((window.lastBacktestResults.allTrades || []).map((t) => t.strategy))].sort();
+        const prev = sel.value;
+        sel.innerHTML = names.map((n) => `<option value="${pfEsc(n)}">${pfEsc(n)}</option>`).join('');
+        if (prev && names.includes(prev)) sel.value = prev;
+        renderStrategyPnl();
+      }
+      $('#btStrategyPnlSelect')?.addEventListener('change', renderStrategyPnl);
 
       function renderGreeks() {
         const body = $('#greeksBody');
@@ -12198,6 +12544,21 @@
         sel.dispatchEvent(new Event('change'));
       });
       $('#chainRefreshBtn').addEventListener('click', () => { fetchChain(); toast('Refreshing live chain…'); });
+      function syncChainExpirySelect() {
+        const sel = $('#chainExpirySelect'), main = $('#expirySelect');
+        if (!sel || !main) return;
+        const opts = [...(main.options || [])].map((o) => o.value).filter(Boolean);
+        const cur = main.value || state.expiry || '';
+        const html = opts.map((e) => { const d = expiryDte(e); return `<option value="${e}"${e === cur ? ' selected' : ''}>${e}${d === null ? '' : ` (${Math.round(d)} DTE)`}</option>`; }).join('');
+        if (sel.innerHTML !== html) sel.innerHTML = html;
+        if (cur) sel.value = cur;
+      }
+      $('#chainExpirySelect')?.addEventListener('change', (e) => {
+        const main = $('#expirySelect');
+        if (!main) return;
+        main.value = e.target.value;
+        main.dispatchEvent(new Event('change'));
+      });
 
       // Futures Chart tab controls (range + fan toggle).
       $('#futRange').addEventListener('change', renderFuturesChart);
@@ -12699,9 +13060,10 @@
         if (!savePaperTrades()) { toast('Could not save the paper trade — browser storage is unavailable.'); return; }
         const deck = $('#paperTradeDeck');
         if (deck) { openAdvancedTools(); deck.open = true; deck.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        addLegsToPortfolio(state.legs, trade.name, state.expiry);
         renderPaperTrade();
         renderBots();
-        toast('Paper trade saved — hold to 5 DTE, then close. Monitor it daily in the Paper Trade Deck.' + (modeledLegs.length ? ` Note: ${modeledLegs.length} leg(s) were saved at modelled (~) entry prices — the live quotes had not arrived yet.` : ''));
+        toast('Paper trade saved — hold to 5 DTE, then close. Monitor it daily in the Paper Trade Deck; same legs added to the Portfolio tab.' + (modeledLegs.length ? ` Note: ${modeledLegs.length} leg(s) were saved at modelled (~) entry prices — the live quotes had not arrived yet.` : ''));
       });
 
       // Roll = close each option leg at its current price (live LTP, else
@@ -13491,6 +13853,7 @@ function finishBacktest() {
         try { localStorage.setItem('niftyCsvBacktestsV1', JSON.stringify(window.strategyBacktests)); } catch (e) { /* storage unavailable */ }
 
         populateBacktestPayoff();
+        populateStrategyPnl();
         populateYearFilter();
 
         // Generate Detailed Trade Report
@@ -20073,6 +20436,13 @@ function finishBacktest() {
         }
       }
 
+      $('#surfaceMode')?.addEventListener('change', () => { $('#refreshSurfaceBtn')?.click(); });
+      $('#importFormat')?.addEventListener('change', (e) => {
+        const f = $('#batchImportFile');
+        if (f) f.accept = e.target.value === 'csv' ? '.csv' : '.json';
+        const st = $('#importStatus');
+        if (st) st.textContent = 'Import format: ' + e.target.selectedOptions?.[0]?.textContent + ' — click Import File.';
+      });
       $('#refreshSurfaceBtn')?.addEventListener('click', () => {
         const data = buildSurfaceData();
         if (data) renderSurfaceChart(data); else toast('Load option chain first.');
@@ -22586,7 +22956,7 @@ window.renderTradeLedger = function() {
         startDate, expiry, legs, createdAt: new Date().toISOString()
       });
       localStorage.setItem('nifty-portfolio-inbox-v1', JSON.stringify(inbox));
-      sayPortfolio('Saved to Portfolio (Paper) \u2014 open Nifty_Portfolio.html to see it.');
+      sayPortfolio('Saved to Portfolio (Paper) \u2014 opening the Portfolio tab.'); if (typeof window.setMainTab === 'function') window.setMainTab('portfolio');
     } catch (error) {
       sayPortfolio('Could not save to Portfolio: ' + (error && error.message ? error.message : 'storage unavailable'));
     }

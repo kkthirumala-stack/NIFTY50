@@ -201,3 +201,15 @@ test('layout11: portfolio x-axis labels inside canvas (right tick not clipped)',
   assert.match(pf, /ctx\.fillText\('NIFTY at expiry', pad\.left \+ plotW \/ 2, height - 7\);/, 'axis title centred, clear of both ticks');
   assert.doesNotMatch(pf, /fillText\(fmt\(maxX, 0\), width - pad\.right/, 'old centred-at-edge max tick gone');
 });
+
+test('onepage: root V2 redirects to /classic, portfolio page to /classic#portfolio', () => {
+  const v2 = read('Nifty_Strategy_Builder_V2.html');
+  assert.match(v2, /onepage-redirect/, 'V2 redirect script');
+  assert.match(v2, /location\.replace\("\/classic"\)/, 'V2 JS redirect');
+  assert.match(v2, /http-equiv="refresh" content="0; url=\/classic"/, 'V2 meta refresh');
+  assert.match(v2, /href="\/classic">Click here/, 'V2 visible fallback link');
+  const pf = read('Nifty_Portfolio.html');
+  assert.match(pf, /location\.replace\("\/classic#portfolio"\)/, 'portfolio JS redirect');
+  assert.match(pf, /http-equiv="refresh" content="0; url=\/classic#portfolio"/, 'portfolio meta refresh');
+  assert.match(pf, /href="\/classic#portfolio">Click here/, 'portfolio visible fallback link');
+});

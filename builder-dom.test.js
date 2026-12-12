@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -3546,4 +3546,129 @@ test('layout10: missing entry prices draw an explicit message, not empty axes', 
   const { canvas, calls } = recordingCanvas(page, 800);
   T.drawCombinedChart(canvas);
   assert.ok(calls.some((c) => c[0] === 'fillText' && /Entry prices missing/.test(String(c[1]))), 'message drawn');
+});
+
+test('onepage: tabs include Option Chain + Portfolio, deep links, no duplicate-page nav', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  for (const t of ['trade', 'chain', 'portfolio', 'backtest', 'dashboard', 'scenario', 'optimizer', 'analytics', 'paper', 'more']) {
+    assert.ok(src.includes(`id="mainTab-${t}"`), `tab button ${t}`);
+    assert.ok(src.includes(`id="mainPanel-${t}"`), `tab panel ${t}`);
+  }
+  assert.match(src, /id="mainTab-trade"[^>]*>Strategy Builder</, 'Trade renamed Strategy Builder');
+  assert.ok(src.includes("['#viewChain', 'chain']"), 'option chain in its own tab');
+  assert.ok(src.includes('id="chainExpirySelect"'), 'chain expiry selector');
+  assert.ok(src.includes('id="pfPayoffChart"') && src.includes('id="pfAddCurrentBtn"'), 'portfolio panel + graph');
+  assert.ok(src.includes('tabFromHash') && src.includes("portfolio: 'portfolio'"), 'deep links');
+  assert.ok(!src.includes('href="Nifty_Portfolio.html"'), 'no nav to duplicate portfolio page');
+  assert.ok(!src.includes('/gemini-review'), 'no duplicate-page nav link');
+  assert.ok(src.includes('href="/ratio"') && src.includes('href="/ladder"'), 'specialist pages linked from More Tools');
+});
+
+test('onepage workflow: load strategy -> graph -> save paper -> Portfolio + Paper same legs, calculations match', async () => {
+  const storage = new Map();
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate(CONDOR);
+  await flush();
+  assert.equal(T.state.legs.length, 4);
+  const analysis = T.getPayoffStats();
+  click(page, '#savePaperTradeBtn');
+  await flush();
+  const paper = JSON.parse(storage.get('nifty-paper-trades-v1'));
+  assert.equal(paper.length, 1, 'paper trade saved');
+  const pf = T.renderOnePagePortfolio();
+  assert.equal(pf.positions.length, 4, 'same 4 legs in Portfolio');
+  assert.deepEqual(
+    pf.positions.map((x) => [x.side, x.type, x.strike]).sort(),
+    paper[0].positions.map((x) => [x.action, x.type, x.strike]).sort(),
+    'Portfolio legs = Paper legs');
+  assert.ok(Math.abs(pf.agg.maxProfit - analysis.maxProfit) < 1,
+    `portfolio max profit ${pf.agg.maxProfit} = analysis ${analysis.maxProfit}`);
+  assert.ok(Math.abs(pf.agg.maxLoss - analysis.maxLoss) < 1,
+    `portfolio max loss ${pf.agg.maxLoss} = analysis ${analysis.maxLoss}`);
+  const spot = T.getSpot();
+  const expiryPnl = P.payoffAt(T.state.legs, spot, 65);
+  assert.ok(Math.abs(pf.agg.pnlAtSpot - expiryPnl) < 1, 'portfolio expiry P&L @ spot matches payoff math');
+  assert.ok(el(page, '#pfOpenBody').innerHTML.includes('Wide Iron Condor'), 'portfolio table shows strategy');
+  assert.ok(el(page, '#pfSummary').innerHTML.includes('Max profit'), 'portfolio summary rendered');
+});
+
+test('onepage: portfolio consumes old-page inbox + working storage (nothing lost)', async () => {
+  const storage = new Map();
+  storage.set('nifty-portfolio-working-v1', JSON.stringify([
+    { id: 'w1', side: 'SELL', type: 'CE', strike: 26000, lots: 1, entryPrice: 100, expiry: MAIN_EXPIRY, portfolio: 'REAL', origin: 'Old book' },
+  ]));
+  storage.set('nifty-portfolio-inbox-v1', JSON.stringify([
+    { name: 'Inbox trade', portfolio: 'PAPER', expiry: MAIN_EXPIRY, legs: [{ action: 'BUY', type: 'CE', strike: 26000, qty: 1, entryPrice: 100 }] },
+  ]));
+  storage.set('nifty-portfolio-trades-v1', JSON.stringify([
+    { name: 'Closed old', expiry: MAIN_EXPIRY, finalNetPnl: 1234, exitDate: '2026-12-01', source: 'manual' },
+  ]));
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const pf = page.ctx.__TEST__.renderOnePagePortfolio();
+  assert.equal(pf.positions.length, 2, 'working + inbox legs both present');
+  assert.equal(storage.has('nifty-portfolio-inbox-v1'), false, 'inbox consumed');
+  assert.equal(pf.closed.length, 1, 'closed trades preserved');
+  assert.ok(el(page, '#pfClosedBody').innerHTML.includes('Closed old'), 'closed table rendered');
+});
+
+test('onepage: strategy-wise monthly + day-by-day sums match total; selector switches', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const mk = (strategy, entryDate, exitDate, pnl) => ({ strategy, entryDate, exitDate, pnl });
+  page.ctx.lastBacktestResults = { allTrades: [
+    mk('Alpha', '2026-01-05', '2026-02-01', 1000), mk('Alpha', '2026-01-20', '2026-02-01', -400),
+    mk('Alpha', '2026-03-02', '2026-03-30', 2500),
+    mk('Beta', '2026-01-05', '2026-01-26', -900), mk('Beta', '2026-02-02', '2026-02-23', 300),
+  ], params: {} };
+  const b = T.strategyPnlBreakdown(page.ctx.lastBacktestResults.allTrades.filter((t) => t.strategy === 'Alpha'));
+  assert.equal(b.total, 3100);
+  assert.equal(b.monthSum, 3100, 'monthly sum = total');
+  assert.equal(b.daySum, 3100, 'day-by-day sum = total');
+  assert.equal(b.months.length, 2);
+  assert.equal(b.days.length, 2);
+  T.populateStrategyPnl();
+  const sel = el(page, '#btStrategyPnlSelect');
+  sel.value = 'Beta';
+  const b2 = T.renderStrategyPnl();
+  assert.equal(b2.total, -600, 'selector switches strategy');
+  assert.ok(el(page, '#btStrategyPnlCheck').innerHTML.includes('sums match'), 'check line proves sums');
+  assert.ok(el(page, '#btStrategyMonthlyBody').innerHTML.includes('2026-01'), 'monthly table rendered');
+  assert.ok(el(page, '#btStrategyDailyBody').innerHTML.includes('2026-02-23'), 'day-by-day table rendered');
+});
+
+test('onepage audit: every static control is wired, labelled-dead, or removed', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const markup = src.replace(/<script[\s\S]*?<\/script>/g, '');
+  const scripts = [...src.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n');
+  const buttons = [...markup.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
+  const selects = [...markup.matchAll(/<select[^>]*>/g)].map((m) => m[0]);
+  const inputs = [...markup.matchAll(/<input[^>]*>/g)].map((m) => m[0]);
+  assert.ok(buttons.length > 150 && selects.length > 60 && inputs.length > 100,
+    `controls enumerated: ${buttons.length} buttons, ${selects.length} selects, ${inputs.length} inputs`);
+  // Inline onclick handlers must resolve to a defined function.
+  const fns = new Set();
+  for (const m of markup.matchAll(/onclick="([^"]+)"/g)) {
+    for (const f of m[1].matchAll(/(?:window\.)?([A-Za-z_$][\w$]*)\s*\(/g)) {
+      if (!['event', 'document', 'getElementById', 'preventDefault', 'click', 'scrollIntoView'].includes(f[1])) fns.add(f[1]);
+    }
+  }
+  for (const f of fns) {
+    assert.ok(new RegExp(`(window\\.${f}\\s*=|function ${f}\\b|const ${f}\\b|let ${f}\\b)`).test(src),
+      `onclick handler ${f} is defined`);
+  }
+  // Formerly dead selects are now wired or disabled-with-reason.
+  for (const id of ['indexSelect', 'simUnderlying', 'surfaceSymbol', 'futSymbol']) {
+    assert.match(markup, new RegExp(`id="${id}"[^>]*disabled`), `${id} disabled (no feed)`);
+  }
+  assert.ok(scripts.includes("$('#surfaceMode')"), 'surfaceMode wired');
+  assert.ok(scripts.includes("$('#importFormat')"), 'importFormat wired');
+  assert.ok(!markup.includes('<option value="BANKNIFTY">BANKNIFTY</option>\n                </select>\n              </label>\n              <label class="sim-field"'),
+    'dead BANKNIFTY sim option removed');
 });
