@@ -158,7 +158,8 @@
       min-width: 320px;
       background: var(--bg);
       color: var(--text);
-      font: 13px/1.45 "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      font: 13px/1.45 "Segoe UI", Roboto, Inter, Arial, "Noto Sans", sans-serif;
+      font-variant-numeric: tabular-nums;
       -webkit-font-smoothing: antialiased;
     }
     button, select, input { font: inherit; color: inherit; }
@@ -605,10 +606,9 @@
     .strategy-list-row .sl-risk-tag { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .04em; line-height: 1.5; }
     .strategy-list-row .sl-risk-tag.risk-defined { color: #22c55e; background: #dcf5e3; }
     .strategy-list-row .sl-risk-tag.risk-tail { color: #ef4444; background: #fde8e8; }
-    /* Round 9: template badge chip (t.badge — 'Most Profitable', 'Best
-       Overall', 'Lowest Max Loss', 'Best in Trend'). The badge data
-       moved to Long Range in round 8 but nothing rendered it, so the
-       move was invisible — the chip renders it in the pills cluster. */
+    /* Template badge chip (t.badge). Enhance round: every badge must be
+       true as labelled — 'Highest POP', 'Narrowest Defined Wings
+       (Library)', 'Most Profitable (Library · Rolling)'. */
     .strategy-list-row .sl-badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .04em; line-height: 1.5; color: #8a6100; background: #fdf0c8; }
     .strategy-list-row .sl-ratio { font-size: 11px; font-weight: 800; margin-left: 4px; }
     .strategy-list-row .sl-ratio.ratio-good { color: #22c55e; }
@@ -629,11 +629,11 @@
     .strategy-list-row .sl-note { margin-top: 10px; padding: 7px 10px; font-size: 10.5px; line-height: 1.45; color: var(--text); background: var(--surface-muted); border-left: 3px solid var(--teal); border-radius: 0 6px 6px 0; }
     /* Narrow cards (small grid columns, Pro rail): stats wrap 2×2 so the
        hero P&L never overflows its cell. */
-    @container (max-width: 520px) {
-      .strategy-list-row .sl-stats { flex-wrap: wrap; row-gap: 8px; }
-      .strategy-list-row .sl-stat { flex: 1 1 40%; border-left: none; }
+    @container (max-width: 430px) {
+      .strategy-list-row .sl-stats { grid-template-columns: 1fr 1fr; row-gap: 8px; }
+      .strategy-list-row .sl-stat { border-left: none; }
       .strategy-list-row .sl-stat:nth-child(even) { border-left: 1px solid var(--border); }
-      .strategy-list-row .sl-stat.hero .v { font-size: 18px; }
+      .strategy-list-row .sl-stat.hero .v { font-size: 17px; }
     }
     /* Pro workbench: the rail is 250px, so cards collapse to compact rows. */
     body[data-layout="pro"] .strategy-list-row { padding: 9px 12px; border: none; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; border-radius: 0; box-shadow: none; }
@@ -1082,8 +1082,7 @@
       list-style: none;
       font-size: 12px;
       font-weight: 700;
-      letter-spacing: .05em;
-      text-transform: uppercase;
+      letter-spacing: .01em;
       color: var(--muted);
     }
     details.extra > summary::-webkit-details-marker { display: none; }
@@ -1446,7 +1445,24 @@
     input[type=range] { accent-color: var(--teal); cursor: pointer; }
     .nav-btn, .tab, button { transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
 
-    @media print { .card, .panel, .strategy-card, .workbench-wrapper { break-inside: avoid; } }
+    @media print {
+      .card, .panel, .strategy-list-row, .board, details.extra { break-inside: avoid; }
+      .topnav { position: static; }
+      .sl-badge, .sl-deploy, .sl-risk-tag, .strat-pill { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+    /* Enhance round: advanced-tools group heads + card KPI grid */
+    .adv-group-head { margin: 18px 2px 2px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .strategy-list-row .sl-stats { display: grid; grid-template-columns: 1.35fr .8fr .55fr 1.15fr; }
+    .strategy-list-row .sl-stat .v { font-size: 15px; }
+    .strategy-list-row .sl-stat.hero .v { font-size: 18px; }
+    .strategy-list-row .sl-ratio { display: block; margin: 1px 0 0; font-size: 10px; }
+    .strategy-list-row .sl-risk { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .strategy-list-row .sl-name-paren { color: var(--muted); font-weight: 600; }
+    .strategy-list-head .sl-iv-head { margin-left: auto; text-transform: none; letter-spacing: normal; }
+    .board input, .board select, .board textarea { max-width: 100%; }
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>
@@ -1484,14 +1500,14 @@
     </nav>
     <div class="nav-spacer"></div>
     <div class="chip-row" id="marketStatusChips">
-      <span class="chip info" title="NSE Market">📊 NIFTY <span id="mktSpot">--</span></span>
+      <span class="chip info" title="NSE Market" style="display:none;">📊 NIFTY <span id="mktSpot">--</span></span>
       <span class="chip offline" id="mktStatusChip" title="Quote source status">Loading</span>
       <span class="chip info" id="mktTimeChip" title="India Standard Time">⏱ --:--:--</span>
     </div>
     <div class="nav-actions">
       <div class="spot-pill"><span class="k">NIFTY</span> <span id="navSpot">--</span> <span id="navChg">--</span></div>
       <div class="avatar">AK</div>
-      <button class="icon-btn" title="Settings">⚙</button>
+      <button class="icon-btn" title="Settings (decorative — no settings panel yet)" aria-label="Settings (decorative)">⚙</button>
       <span style="display:inline-flex; gap:4px; align-items:center;" title="Layout: Pro (3-column workbench), Focus (payoff only), Dashboard (market snapshot first) — like Opstra / Sensibull / OptionStrat">
         <span style="font-size:10px; color:#ffffffaa; font-weight:700;">Layout:</span>
         <button class="layout-btn" type="button" data-layout="single" onclick="setLayout('single')">Single</button>
@@ -1502,7 +1518,7 @@
       <button class="theme-toggle" id="themeToggle" type="button" title="Toggle dark mode">Theme</button>
       <button class="nav-btn solid" id="createStrategyBtn" type="button" title="Start a fresh strategy — clears the current legs">＋ Create</button>
       <button class="nav-btn" id="refreshBtn" type="button">Refresh NSE data</button>
-      <button class="nav-btn solid" id="exportBtn" type="button">Export CSV</button>
+      <button class="nav-btn solid" id="exportBtn" type="button" style="display:none;" title="Duplicate of Positions Export CSV — hidden in enhance round">Export CSV</button>
       <button class="nav-btn solid" id="freeSuggestionsBtn" type="button">Free Suggestions</button>
     </div>
   </header>
@@ -1525,8 +1541,9 @@
        <span class="muted" style="font-size:10.5px; align-self:center;">BANKNIFTY / FINNIFTY: no feed — NIFTY only</span>
      </div>
      <!-- User Mode Selector (PRD Phase 2) -->
-     <div style="display:flex; gap:6px; margin-bottom:8px; align-items:center;">
-       <span style="font-size:11px; font-weight:700; color:var(--muted);">Mode:</span>
+     <div style="display:flex; gap:6px; margin-bottom:8px; align-items:center; flex-wrap:wrap;">
+       <span style="font-size:11px; color:var(--muted);"><strong>Start here:</strong> 1 Pick expiry (~45 DTE for bucket rows) → 2 Load a strategy → 3 Check payoff &amp; risk → 4 Backtest / Save paper trade</span>
+       <span style="font-size:11px; font-weight:700; color:var(--muted); margin-left:auto;">Mode:</span>
        <button class="btn small" id="modeBeginner" type="button" onclick="setUserMode('beginner')">Beginner</button>
        <button class="btn small" id="modeIntermediate" type="button" onclick="setUserMode('intermediate')">Intermediate</button>
        <button class="btn small" id="modeAdvanced" type="button" onclick="setUserMode('advanced')">Advanced</button>
@@ -1688,9 +1705,7 @@
           <h2>Strategies</h2>
           <span class="muted" id="templateCount"></span>
         </div>
-        <details id="filterSetsDetails" style="border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-bottom:18px;">
-          <summary style="padding:8px 12px; font-weight:700; font-size:12px; color:var(--text); list-style:none; cursor:pointer;">Filter Sets (group pills) <span style="float:right; font-weight:400;">▼</span></summary>
-          <div class="strat-pill-row" id="stratPillRow" role="group" aria-label="Quick filter strategies by group" style="padding:8px 12px 4px; display:flex; gap:8px; flex-wrap:wrap;">
+        <div class="strat-pill-row" id="stratPillRow" role="group" aria-label="Quick filter strategies by group">
           <button class="strat-pill active" type="button" data-pill="all" aria-pressed="true">All</button>
           <button class="strat-pill" type="button" data-pill="45dte" aria-pressed="false">45-DTE Range</button>
           <button class="strat-pill" type="button" data-pill="longrange" aria-pressed="false">Long Range · 45-DTE</button>
@@ -1702,23 +1717,24 @@
           <button class="strat-pill" type="button" data-pill="adjusted" aria-pressed="false">Adjusted · 45-DTE</button>
           <button class="strat-pill" type="button" data-pill="library" aria-pressed="false">Library · rolling</button>
           <button class="strat-pill deployable" type="button" data-pill="deployable" aria-pressed="false" title="Only rows whose Deploy signal is Yes">Deployable Only</button>
-          </div>
-        </details>
-<div class="strategy-name-list" role="listbox" aria-label="Select a strategy">
+        </div>
+<div class="strategy-name-list" role="list" aria-label="Select a strategy">
   <div class="strategy-list-head">
     <span id="strategyListCount"></span> strategies
     <span class="muted" style="font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px; margin-left:8px;">click a name to load it</span>
+    <span class="sl-iv sl-iv-head" id="strategyListIv" title="IV percentile">IV Pct —</span>
+    <div class="muted" style="flex:1 1 100%; font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px;">Bucket rows: 45-DTE after-tax, 92 weekly expiries unless stated · Library rows: rolling 100 trades · POP is theoretical, win rate is realised</div>
   </div>
   <div class="strategy-list-items" id="strategyListItems"></div>
 </div>
         <div style="font-size:10.5px; color:var(--muted); margin:10px 0 0;">Filters combine — group pill + direction + Filter + name all apply together.</div>
-        <div class="dir-filter-row" style="display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 0;" role="group" aria-label="Filter strategies by direction">
+        <div class="rail-controls" style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:12px; align-items:center;">
+        <div class="dir-filter-row" style="display:flex; gap:6px; flex-wrap:wrap; margin:0;" role="group" aria-label="Filter strategies by direction">
           <button class="dir-btn" type="button" data-dir="All" aria-pressed="true">All <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Bullish" aria-pressed="false">Bullish <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Bearish" aria-pressed="false">Bearish <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Non-Directional" aria-pressed="false">Non-Directional <span class="count"></span></button>
         </div>
-        <div class="rail-controls" style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:12px; align-items:center;">
           <label style="display:flex; align-items:center; gap:6px;">
             <span style="color:var(--muted);">Sort by:</span>
             <select id="stratSortBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
@@ -2430,6 +2446,7 @@
       <details id="advancedTools" class="board" aria-label="Advanced tools">
         <summary><span>Advanced tools</span> <span class="muted" style="font-weight:400;">— rules, paper trading, bots, backtester, analytics &amp; more</span></summary>
         <!-- Collapsible 1: Trading System Rules Validation -->
+        <div class="adv-group-head">Trade &amp; Paper</div>
         <details class="board extra" aria-label="Trading rules evaluation">
           <summary><span>Trading System Rules Validation</span></summary>
           <div class="rule-grid">
@@ -2585,6 +2602,7 @@
         </details>
 
         <!-- Collapsible 5: Strategy Backtesting Framework -->
+        <div class="adv-group-head">Backtest &amp; Validate</div>
         <details class="board extra" id="section-backtest" aria-label="Strategy backtesting">
           <summary><span>Strategy Backtester & Validation Engine</span></summary>
           <div class="doc-body">
@@ -3600,14 +3618,7 @@
               <span>Take Profit %</span>
               <input type="number" id="takeProfitPct" value="40" step="1" min="10" max="100" style="width:100px;">
             </label>
-            <label class="field tight">
-              <span>Trigger Type</span>
-              <select id="trailTriggerType" style="min-width:160px;">
-                <option value="premium">Premium %</option>
-                <option value="points">Points from Entry</option>
-                <option value="delta">Delta Neutral</option>
-              </select>
-            </label>
+            <div class="muted" style="align-self:end; font-size:11px;">Trigger: premium % of entry credit (only supported basis)</div>
             <label class="field tight">
               <span>Step Size</span>
               <input type="number" id="trailStepSize" value="5" step="1" min="1" max="20" style="width:100px;">
@@ -3903,11 +3914,11 @@
             <div>
               <h4>Export Strategies</h4>
               <div class="rule-grid">
-                <label class="field tight"><input type="checkbox" id="expIncludeAllStrategies" checked> Include All 28+ Strategies</label>
+                <label class="field tight"><input type="checkbox" id="expIncludeAllStrategies" checked> Include All Library Strategies (17)</label>
                 <label class="field tight"><input type="checkbox" id="expIncludeBacktest" checked> Include Backtest Results</label>
                 <label class="field tight"><input type="checkbox" id="expIncludeAI" checked> Include AI Bot Signals</label>
                 <label class="field tight"><input type="checkbox" id="expIncludeOI" checked> Include OI/PCR/Max Pain Data</label>
-                <label class="field tight"><input type="checkbox" id="expIncludeGreeks" checked> Include Greeks</label>
+                <div class="muted" style="font-size:11px;">Section checkboxes apply to CSV export; JSON always exports all sections.</div>
                 <label class="field tight"><input type="checkbox" id="expIncludeMonteCarlo" checked> Include Monte Carlo Distribution</label>
               </div>
               <div style="display:flex; gap:8px; margin-top:12px;">
@@ -3958,6 +3969,7 @@
       </details>
 
       <!-- Collapsible 10: Volatility Skew Analysis -->
+        <div class="adv-group-head">Market &amp; OI</div>
       <details class="board extra" id="section-skew" aria-label="Volatility Skew Analysis">
         <summary><span> Volatility Skew Analysis</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
@@ -4118,6 +4130,7 @@
       </details>
 
       <!-- Advanced Risk Analytics (PRD Phase 3) -->
+        <div class="adv-group-head">Risk &amp; Quant</div>
       <details class="board extra" id="section-risk" aria-label="Advanced Risk Analytics">
         <summary><span> Advanced Risk Analytics</span></summary>
         <div class="doc-body" style="padding:12px;">
@@ -4585,7 +4598,7 @@
         rollingDD: 70229,
         rollingTrades: 100,
         risk: 'Defined',
-        badge: 'Best Overall',
+        badge: 'Highest POP',
         isHighPop: true,
         note: "Symmetric ±500/±1100/±1500/±2200/±2700/±3300. 3 SELL + 3 BUY per side = defined risk both wings. Credit spreads (±500/±1100, ±1500/±2200) + financed catastrophe wings (±2700/±3300). ~1.5 SD short strikes for >85% POP.",
         adjustmentNote: "💡 <strong>Margin Sequencing:</strong> Batch A (6 SELL legs: ±500/±1500/±3300) → collect credit first. Batch B (6 BUY legs: ±1100/±2200/±2700) → buy protection with premium. Target 35-45% net credit. Defined risk both sides via balanced long/short leg counts.",
@@ -4739,7 +4752,7 @@
         isHighPop: true,
         note: "User-provided NSE prices (Spot ~25,100). 12-leg symmetric ±50/±550/±750/±1350/±1750/±2350. Batch A: 8 BUY hedges, Batch B: 4 SELL income (2×/6× ratio). All entry prices editable inline. Same legs as the Ratio Variant row.",
         adjustmentNote: "💡 <strong>Margin Sequencing:</strong> Execute Batch A (8 BUY hedges) first → collateral perimeter. Then Batch B (4 SELL income: ±550×2, ±1350×6) → SPAN offsets. Target 40% credit. Adjust: roll tested income layer further OTM. All entry prices below are editable — update when market opens.",
-        adjustShort: "⚠ Same legs, PT and rolling figures as Ratio Variant — differs only in editable entry-price snapshot, POP (91.8 vs 84.4), credit target and DTE tag.",
+        adjustShort: "⚠ DUPLICATE LEGS of Ratio Variant (same PT, same rolling +₹40,260/54%): kept only for its pinned editable entry-price snapshot (loads those prices, not live/model), POP 91.8 vs 84.4, credit target ₹15,000 vs ₹51,025. Prefer Ratio Variant for live pricing.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,28 18,22 28,14 40,14 48,22 60,22 68,14 80,14 90,28\" stroke=\"#3b82f6\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         optimizedSymmetric: true,
         ratioVariant: true,
@@ -4807,7 +4820,7 @@
         rollingDD: 101133,
         rollingTrades: 100,
         risk: 'Defined',
-        badge: 'Lowest Max Loss',
+        badge: 'Narrowest Defined Wings (Library)',
         isHighPop: true,
         note: "3 nested Iron Condors: ±300/±600/±900. 12 legs (6 BUY hedges first, 6 SELL premium second). High POP, defined risk.",
         adjustmentNote: "💡 <strong>Margin Sequencing:</strong> Execute Batch A (6 BUY hedges) first → collateral headroom. Then Batch B (6 SELL premium) → SPAN offsets. Target 40-50% credit. Adjust: roll untested wing when tested leg reaches 2× credit.",
@@ -4876,7 +4889,7 @@
         isHighPop: true,
         note: "External 12-leg matrix · 8 BUY hedges (Batch A) + 4 SELL income layers (Batch B) with 2×/6× ratio on income legs. 44 DTE, 81% skew warp.",
         adjustmentNote: "💡 <strong>Margin Sequencing:</strong> Batch A (8 BUY: ±50/±750/±1750/±2350 PE&CE) → collateral perimeter. Batch B (4 SELL: ±550×2, ±1350×6 PE&CE) → SPAN offsets. Net credit ₹51,025 target. Adjust: roll tested income layer further OTM.",
-        adjustShort: "Base Ratio matrix — ⚠ identical legs, PT and rolling figures to 12-Leg Matrix (Inline Prices); only the price snapshot/POP/credit tags differ.",
+        adjustShort: "Canonical Ratio matrix (live/model pricing) — ⚠ same legs/PT/rolling as 12-Leg Matrix (Inline Prices) and Original 29-Dec-2026; those rows differ only in price snapshot and stored snapshot figures.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,28 18,22 28,14 40,14 48,22 60,22 68,14 80,14 90,28\" stroke=\"#3b82f6\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         optimizedSymmetric: true,
         ratioVariant: true,
@@ -4915,7 +4928,7 @@
         isHighPop: true,
         note: "Original Matrix: Spot 25,110.55. Center 25,050–25,150. Net credit +₹51,025. Max profit +₹109,525. Max loss -₹59,475. Batch A first, then B.",
         adjustmentNote: "💡 <strong>Original Matrix:</strong> 2-Basket execution: A (8 BUY legs, 16 lots) → B (4 SELL legs, 16 lots). Margin ~₹6.72L. Peak ROM 16.07%. Breakevens tighter than variants. Best for max credit seekers.",
-        adjustShort: "⚠ Same legs as Ratio Variant, dated spot snapshot (25,110.55). Rolling 55% / +₹39,245 vs Ratio's 54% / +₹40,260.",
+        adjustShort: "⚠ DUPLICATE LEGS of Ratio Variant: dated spot snapshot 25,110.55, stored max profit ₹1,09,525 / margin ~₹6.72L from that snapshot (not live). Rolling differs slightly: 55% / +₹39,245 vs Ratio 54% / +₹40,260. Prefer Ratio Variant.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,28 20,22 30,14 45,14 55,22 70,22 80,14 90,28\" stroke=\"#22c55e\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         optimizedSymmetric: true,
         ratioVariant: true,
@@ -4955,7 +4968,7 @@
         rollingDD: 99348,
         rollingTrades: 100,
         risk: 'Unlimited',
-        badge: 'Most Profitable',
+        badge: 'Most Profitable (Library · Rolling)',
         isHighPop: true,
         note: "10-leg ladder: ATM Straddle + 2x inner shorts + 1x intermediate buys + 3x outer ratio + 2x financed tail hedges. 45 DTE optimal.",
         adjustmentNote: "💡 <strong>Long Range Execution:</strong> Phase 1: Buy L5/L6 (wings), then L1/L2 (ATM), then sell L3/L4/L7/L8. Phase 2: Day 20-25 (50% theta decay), buy L9/L10 with paper profits. Target: 50-60% of entry credit. Stop: Day 21 before expiry. ⚠ UNLIMITED tail — outer sells (3×) outnumber tail buys (2×); size accordingly.",
@@ -5035,7 +5048,6 @@
         rollingDD: 235450,
         rollingTrades: 100,
         risk: 'Defined',
-        badge: 'Best in Trend',
         isHighPop: false,
         note: "REVERSE with 1:2 ratio on wings · 8 SELL legs + 4 BUY wings at 2 lots each (16 lots total). Cheaper debit, 2× profit beyond ±1350.",
         adjustmentNote: "💡 <strong>Ratio Wing Logic:</strong> Each BUY wing is 2 lots instead of 1. Debit increases ~50% but profit slope doubles beyond breakevens. Max loss = debit paid. Best when VIX >22 (cheap wings). Exit at 100% profit or stop at 1.5× debit.",
@@ -5497,16 +5509,16 @@
       // test-14 round: it closes ALL legs when the live gross MTM loss
       // reaches 3x the FIXED initial credit (loss-only — NO spot>=
       // breakeven leg; the spot leg cost ~₹6L at every threshold in the
-      // sweep). D1: +₹14,71,243 / 77.2% (71/92), worst −₹1,27,515, DD
-      // ₹5,00,197, 21 stop exits / 71 held to expiry. D4 adds the
+      // sweep). D1: +₹13,83,739 / 76.1% (70/92), worst −₹1,28,983, DD
+      // ₹4,82,986, 21 stop exits / 71 held to expiry. D4 adds the
       // defensive put spread (conditionalLegs, armed in the Back-Dated
-      // Simulator only): +₹14,04,324 / 66.3% (61/92), worst −₹1,11,913,
-      // DD ₹4,68,199, 21 stops / 71 held, spread fired on 54 trades.
+      // Simulator only): +₹13,36,953 / 66.3% (61/92), worst −₹1,12,917,
+      // DD ₹4,61,775, 21 stops / 71 held, spread fired on 54 trades.
       // Round 10 re-derived both rows under the Monday convention
       // (stops / conditional legs evaluated from the first observation
       // day — scripts/round10-conventions.json; the round-9 figures
       // D1 +₹13,84,585 / 77.2% / 20 stops and D4 +₹13,25,889 / spread
-      // on 56 are superseded). D1 still clears the 75% bar at 77.2%.
+      // on 56 are superseded). D1 still clears the 75% bar at 76.1%.
       // The put spread made BOTH the total and the win rate WORSE than
       // the stop alone — it only trimmed the worst trade and the
       // drawdown. D4's 66.3% is BELOW the 75% bar: it is built with
@@ -5526,10 +5538,10 @@
         view: 'bullish',
         pop: 84.3,
         risk: 'Unlimited',
-        note: "The 1:4 Call Ratio Spread with a hard 3× loss-only stop: buy 1 CE +300, sell 4x CE +800, and close ALL legs when the live gross loss reaches 3× the FIXED initial credit (the trade's own entry credit, fixed at entry — no spot>=breakeven leg; the spot leg cost ~₹6L at every threshold in the sweep). Validated at 45 DTE on 92 weekly expiries after full costs: +₹14,71,243, 71/92 = 77.2% win, avg +₹15,992/trade, best +₹1,19,466, worst −₹1,27,515, max drawdown ₹5,00,197 — vs the hold version's +₹9,63,327 / 84.8% / worst −₹3,74,253. Round 10 re-derived under the Monday convention (stops evaluated from the first observation day): the round-9 figures (+₹13,84,585 / 77.2% / DD ₹5,07,319, 20 stops) are superseded — the stop now fires on 21 trades, 9 of them on the Monday itself. 77.2% still clears the 75% bar. The stop's edge is concentrated in two Nov-2026 disaster expiries (17 Nov −₹3,74,253 → −₹93,786; 24 Nov −₹3,52,362 → −₹50,777, together +₹5,82,052, more than the entire +₹5,07,916 gain over holding); in the round-9 scan 13 of 20 stops were whipsaws — the trade was stopped at a loss and would have done better held. Disaster insurance, not a generally winning rule. PATH-DEPENDENT: the stop is tested on daily closes only — an overnight gap past the level can lose more than 3× credit before the close, and the structure's expiry payoff is still uncapped above the breakeven (TAIL RISK). Day-by-Day runs this row hold-to-expiry (no daily marks there — see the adjustment note); the faithful surfaces are these stored figures and the Back-Dated Simulator, where the stop is set on load. NOT tested on this row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. One-sided: no lower breakeven (below the long strike the trade keeps the credit); the only breakeven is 26,717 on the upside. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        note: "The 1:4 Call Ratio Spread with a hard 3× loss-only stop: buy 1 CE +300, sell 4x CE +800, and close ALL legs when the live gross loss reaches 3× the FIXED initial credit (the trade's own entry credit, fixed at entry — no spot>=breakeven leg; the spot leg cost ~₹6L at every threshold in the sweep). Validated at 45 DTE on 92 weekly expiries after full costs: +₹13,83,739, 70/92 = 76.1% win, avg +₹15,041/trade, best +₹1,19,466, worst −₹1,28,983, max drawdown ₹4,82,986 — vs the hold version's +₹9,63,327 / 84.8% / worst −₹3,74,253. Round 10 re-derived under the Monday convention (stops evaluated from the first observation day): the round-9 figures (+₹13,84,585 / 77.2% / DD ₹5,07,319, 20 stops) are superseded — the stop now fires on 21 trades, 9 of them on the Monday itself. 76.1% still clears the 75% bar. The stop's edge is concentrated in two Nov-2026 disaster expiries (17 Nov −₹3,74,253 → −₹93,786; 24 Nov −₹3,52,362 → −₹50,777, together +₹5,82,052 of the +₹4,20,412 gain over holding); in the round-9 scan 13 of 20 stops were whipsaws — the trade was stopped at a loss and would have done better held. Disaster insurance, not a generally winning rule. PATH-DEPENDENT: the stop is tested on daily closes only — an overnight gap past the level can lose more than 3× credit before the close, and the structure's expiry payoff is still uncapped above the breakeven (TAIL RISK). Day-by-Day runs this row hold-to-expiry (no daily marks there — see the adjustment note); the faithful surfaces are these stored figures and the Back-Dated Simulator, where the stop is set on load. NOT tested on this row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. One-sided: no lower breakeven (below the long strike the trade keeps the credit); the only breakeven is 26,717 on the upside. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
         adjustmentNote: "Tested management is the 3× FIXED-credit stop only: loading this sets the Back-Dated Simulator Stop Loss to 300% — close ALL legs when the live gross loss reaches 3× the entry credit. Loss-only: there is NO spot>=breakeven leg, so a rally through the breakeven does NOT exit the trade by itself — the stop fires only on the loss. Path-dependent: tested on daily closes, so an overnight gap past the level can lose more than 3× credit, and the expiry payoff is still uncapped (TAIL RISK) — close it rather than adjust or roll above the breakeven, and never let a tested short call run unhedged. Day-by-Day holds this row to exit DTE (its engine has no daily marks, so a daily MTM stop cannot be evaluated there — a terminal-only check would fire on ~6/92 trades instead of the 20 the stop actually exits); the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. NOT tested: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop.",
         adjustShort: "3× stop set on load (loss-only, no spot leg). Edge is 2 Nov-2026 disasters; 13/20 stops were whipsaws (round-9 scan). Day-by-Day holds to expiry.",
-        dte45Net: 1405153, dte45FullNet: 1471243, dte45Win: 77.2, dte45Trades: 92, dte45DD: 500197, dte45Worst: -127515,
+        dte45Net: 1405153, dte45FullNet: 1383739, dte45Win: 76.1, dte45Trades: 92, dte45DD: 482986, dte45Worst: -128983,
         pt: 0, exitDte: 0, stopLossPct: 300,
         maxProfit: 61831, maxLoss: 0, netCreditTarget: 29331,
         legs: [
@@ -5543,10 +5555,10 @@
         view: 'bullish',
         pop: 84.3,
         risk: 'Unlimited',
-        note: "The 1:4 Call Ratio Spread with the 3× loss-only stop PLUS a defensive put spread: buy 1 CE +300, sell 4x CE +800; close ALL legs when the live gross loss reaches 3× the FIXED initial credit (loss-only, no spot leg); and once per trade, when K1 < spot < K2 (K1 = long-call strike, K2 = short-call strike) and DTE > 7, add SELL 2x PE at K1 + BUY 2x PE at K1−500. Validated at 45 DTE on 92 weekly expiries after full costs: +₹14,04,324, 61/92 = 66.3% win, avg +₹15,264/trade, best +₹1,43,334, worst −₹1,11,913, max drawdown ₹4,68,199 — 21 stop exits / 71 held, put spread fired on 54 trades. Round 10 re-derived under the Monday convention (stops and conditional legs evaluated from the first observation day): the round-9 figures (+₹13,25,889 / DD ₹4,78,298, spread on 56) are superseded — the spread now fires on 54 trades; it moves to a different day on 4 trades, and on 2 of them (expiries 2025-05-20 and 2026-02-03) it never fires at all because the Monday stop closes the trade first. 66.3% is BELOW the 75% bar — built with eyes open and shown as it is. The put spread made BOTH the total and the win rate worse than the stop alone (+₹14,71,243 / 77.2%); it only trimmed the worst trade (−₹1,11,913 vs −₹1,27,515) and the drawdown (₹4,68,199 vs ₹5,00,197). Same stop caveats as the D1 row: the edge is concentrated in the two Nov-2026 disaster expiries, 13 of 20 stops were whipsaws in the round-9 scan, the stop is path-dependent (daily closes only — a gap can lose more than 3× credit), and the expiry payoff is still uncapped above the breakeven (TAIL RISK). Day-by-Day runs this row hold-to-expiry with no stop and no put spread; the faithful surfaces are these stored figures and the Back-Dated Simulator, where the stop and the put-spread rule are armed on load. NOT tested on this row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. One-sided: no lower breakeven; the only breakeven is 26,717 on the upside. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        note: "The 1:4 Call Ratio Spread with the 3× loss-only stop PLUS a defensive put spread: buy 1 CE +300, sell 4x CE +800; close ALL legs when the live gross loss reaches 3× the FIXED initial credit (loss-only, no spot leg); and once per trade, when K1 < spot < K2 (K1 = long-call strike, K2 = short-call strike) and DTE > 7, add SELL 2x PE at K1 + BUY 2x PE at K1−500. Validated at 45 DTE on 92 weekly expiries after full costs: +₹13,36,953, 61/92 = 66.3% win, avg +₹14,532/trade, best +₹1,43,334, worst −₹1,12,917, max drawdown ₹4,61,775 — 21 stop exits / 71 held, put spread fired on 54 trades. Round 10 re-derived under the Monday convention (stops and conditional legs evaluated from the first observation day): the round-9 figures (+₹13,25,889 / DD ₹4,78,298, spread on 56) are superseded — the spread now fires on 54 trades; it moves to a different day on 4 trades, and on 2 of them (expiries 2025-05-20 and 2026-02-03) it never fires at all because the Monday stop closes the trade first. 66.3% is BELOW the 75% bar — built with eyes open and shown as it is. The put spread made BOTH the total and the win rate worse than the stop alone (+₹13,83,739 / 76.1%); it only trimmed the worst trade (−₹1,12,917 vs −₹1,28,983) and the drawdown (₹4,61,775 vs ₹4,82,986). Same stop caveats as the D1 row: the edge is concentrated in the two Nov-2026 disaster expiries, 13 of 20 stops were whipsaws in the round-9 scan, the stop is path-dependent (daily closes only — a gap can lose more than 3× credit), and the expiry payoff is still uncapped above the breakeven (TAIL RISK). Day-by-Day runs this row hold-to-expiry with no stop and no put spread; the faithful surfaces are these stored figures and the Back-Dated Simulator, where the stop and the put-spread rule are armed on load. NOT tested on this row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. One-sided: no lower breakeven; the only breakeven is 26,717 on the upside. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
         adjustmentNote: "Tested management is the 3× FIXED-credit stop PLUS the conditional put spread: loading this sets the Back-Dated Simulator Stop Loss to 300% (close ALL when the live gross loss reaches 3× the entry credit, loss-only, no spot leg) and arms the put-spread rule — once, when the long-call strike < spot < the short-call strike and DTE > 7, the simulator adds SELL 2x PE at the long-call strike + BUY 2x PE 500 pts below. The stop threshold stays fixed on the ORIGINAL entry premium even after the spread is added. Path-dependent: tested on daily closes, so an overnight gap past the level can lose more than 3× credit, and the expiry payoff is still uncapped (TAIL RISK) — close it rather than adjust or roll above the breakeven, and never let a tested short call run unhedged. Day-by-Day holds this row to exit DTE with no stop and no put spread (its engine has no daily marks and cannot add legs mid-trade); the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. 66.3% win is below the 75% bar. NOT tested: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop.",
         adjustShort: "3× stop set on load + put spread armed (SELL 2x PE K1 / BUY 2x PE K1−500 when K1 < spot < K2, DTE > 7). 66.3% — below the 75% bar.",
-        dte45Net: 1370108, dte45FullNet: 1404324, dte45Win: 66.3, dte45Trades: 92, dte45DD: 468199, dte45Worst: -111913,
+        dte45Net: 1370108, dte45FullNet: 1336953, dte45Win: 66.3, dte45Trades: 92, dte45DD: 461775, dte45Worst: -112917,
         pt: 0, exitDte: 0, stopLossPct: 300,
         conditionalLegs: [{ once: true,
           when: { type: 'spotBetween', low: 'K1', high: 'K2', minDte: 7 },
@@ -5581,10 +5593,10 @@
         view: 'bullish',
         pop: 84.3,
         risk: 'Unlimited',
-        note: "The 1:4 Call Ratio Spread with Loss Defense A (Canvas A9): buy 1 CE +300, sell 4x CE +800, and once per trade, when K1 < spot < K2 (K1 = long-call strike, K2 = short-call strike), DTE > 7 and stage < 1, add a bull put spread — SELL 2x PE at K1 + BUY 2x PE at K1−0.5EM (half the expected move below K1). No IVR condition on the trigger. Validated at 45 DTE on 92 weekly expiries after full costs: +₹10,84,838, 66/92 = 71.7% win, avg +₹11,792/trade, best +₹1,65,282, worst −₹3,54,537, max drawdown ₹8,61,166 — LDA fired on 61 trades, beating the hold version's +₹9,63,327 by +₹1,21,511. 71.7% is BELOW the 75% bar — built with eyes open and shown as it is. The LDA legs are added at trigger-day marks with their entry costs, joining from the day after the trigger; the spread is a one-shot defense, not a re-entry rule. Day-by-Day runs this row hold-to-expiry with no LDA (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator, where the LDA rule is armed on load, are the faithful surfaces. Same tail as the base ratio: the expiry payoff is uncapped above the breakeven (TAIL RISK). Figures are Monday-convention validated (round 10): stops and conditional legs evaluated from the first observation day. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
-        adjustmentNote: "Tested management is the LDA put spread only: loading this arms the rule in the Back-Dated Simulator — once, when the long-call strike < spot < the short-call strike, DTE > 7 and stage < 1, the simulator adds SELL 2x PE at the long-call strike + BUY 2x PE at half the expected move below it. No stop-loss and no profit target were tested. Day-by-Day holds this row to exit DTE with no LDA (its engine has no daily marks and cannot add legs mid-trade); the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. 71.7% win is below the 75% bar. Unlimited upside risk above the breakeven — close it rather than adjust or roll.",
-        adjustShort: "LDA put spread armed (SELL 2x PE K1 / BUY 2x PE K1−0.5EM when K1 < spot < K2, DTE > 7). 71.7% — below the 75% bar. Day-by-Day holds to expiry.",
-        dte45Net: 1024686, dte45FullNet: 1084838, dte45Win: 71.7, dte45Trades: 92, dte45DD: 861166, dte45Worst: -354537,
+        note: "The 1:4 Call Ratio Spread with Loss Defense A (Canvas A9): buy 1 CE +300, sell 4x CE +800, and once per trade, when K1 < spot < K2 (K1 = long-call strike, K2 = short-call strike), DTE > 7 and stage < 1, add a bull put spread — SELL 2x PE at K1 + BUY 2x PE at K1−0.5EM (half the expected move below K1). No IVR condition on the trigger. Validated at 45 DTE on 92 weekly expiries after full costs: +₹9,92,646, 65/92 = 70.7% win, avg +₹10,790/trade, best +₹1,65,282, worst −₹3,56,201, max drawdown ₹8,70,305 — LDA fired on 61 trades, beating the hold version's +₹9,63,327 by +₹29,319. 70.7% is BELOW the 75% bar — built with eyes open and shown as it is. The LDA legs are added at trigger-day marks with their entry costs, joining from the day after the trigger; the spread is a one-shot defense, not a re-entry rule. Day-by-Day runs this row hold-to-expiry with no LDA (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator, where the LDA rule is armed on load, are the faithful surfaces. Same tail as the base ratio: the expiry payoff is uncapped above the breakeven (TAIL RISK). Figures are Monday-convention validated (round 10): stops and conditional legs evaluated from the first observation day. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        adjustmentNote: "Tested management is the LDA put spread only: loading this arms the rule in the Back-Dated Simulator — once, when the long-call strike < spot < the short-call strike, DTE > 7 and stage < 1, the simulator adds SELL 2x PE at the long-call strike + BUY 2x PE at half the expected move below it. No stop-loss and no profit target were tested. Day-by-Day holds this row to exit DTE with no LDA (its engine has no daily marks and cannot add legs mid-trade); the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. 70.7% win is below the 75% bar. Unlimited upside risk above the breakeven — close it rather than adjust or roll.",
+        adjustShort: "LDA put spread armed (SELL 2x PE K1 / BUY 2x PE K1−0.5EM when K1 < spot < K2, DTE > 7). 70.7% — below the 75% bar. Day-by-Day holds to expiry.",
+        dte45Net: 1024686, dte45FullNet: 992646, dte45Win: 70.7, dte45Trades: 92, dte45DD: 870305, dte45Worst: -356201,
         pt: 0, exitDte: 0,
         conditionalLegs: [{ once: true,
           when: { type: 'spotBetween', low: 'K1', high: 'K2', minDte: 7, stageLt: 1 },
@@ -5602,10 +5614,10 @@
         view: 'bullish',
         pop: 84.3,
         risk: 'Unlimited',
-        note: "The 1:4 Call Ratio Spread with Profit Boost (Canvas A11): buy 1 CE +300, sell 4x CE +800, and once per trade, when spot < K1 (the long-call strike), DTE > 20, IV Rank > 45 and stage == 0, add an OTM put credit spread — SELL 2x PE at spot−1.0EM + BUY 2x PE at spot−1.5EM. Validated at 45 DTE on 92 weekly expiries after full costs (split-IV figures govern): +₹12,49,347, 75/92 = 81.5% win, avg +₹13,581/trade, best +₹1,29,044, worst −₹3,67,562, max drawdown ₹8,74,867 — Boost fired on 36 trades, beating the split-IV hold version (+₹10,52,424) by +₹1,96,923. Mean-IV cross-check: +₹11,95,148 / 77 wins / 83.7%. CONCENTRATED (concentration measured on the round-10 run, delta +₹1,03,865): the top 5 Boost trades by incremental value contribute +₹69,315 of that delta (66.7%; top 1 +₹16,129 = 15.5% on expiry 2026-05-05; top 3 +₹43,946 = 42.3%). Excluding the top 5, +₹34,550 of the delta remains (33.3%); the median Boost incremental is +₹8,585 and 33 of 36 Boost trades gained. FAILURE MODE: the three Mar–Apr 2026 trades, all fired 2026-03-02 — 2026-03-24 −₹64,118, 2026-03-31 −₹76,023, 2026-04-07 −₹39,657 — combined −₹1,79,798 of incremental loss. The Boost legs are added at trigger-day marks with their entry costs, joining from the day after the trigger. Day-by-Day runs this row hold-to-expiry with no Boost (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator, where the Boost rule is armed on load, are the faithful surfaces. Same tail as the base ratio: uncapped above the breakeven (TAIL RISK). Figures are Monday-convention validated (round 10). Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        note: "The 1:4 Call Ratio Spread with Profit Boost (Canvas A11): buy 1 CE +300, sell 4x CE +800, and once per trade, when spot < K1 (the long-call strike), DTE > 20, IV Rank > 45 and stage == 0, add an OTM put credit spread — SELL 2x PE at spot−1.0EM + BUY 2x PE at spot−1.5EM. Validated at 45 DTE on 92 weekly expiries after full costs (split-IV figures govern): +₹11,56,289, 75/92 = 81.5% win, avg +₹12,568/trade, best +₹1,29,044, worst −₹3,69,410, max drawdown ₹8,78,366 — Boost fired on 36 trades, beating the split-IV hold version (+₹10,52,424) by +₹1,03,865. Mean-IV cross-check: +₹11,03,788 / 77 wins / 83.7%. CONCENTRATED: the Boost edge is concentrated — the top 5 Boost trades by incremental value contribute +₹69,315 of the +₹1,03,865 delta (66.7%; top 1 +₹16,129 = 15.5% on expiry 2026-05-05; top 3 +₹43,946 = 42.3%). Excluding the top 5, +₹34,550 of the delta remains (33.3%); the median Boost incremental is +₹8,585 and 33 of 36 Boost trades gained. FAILURE MODE: the three Mar–Apr 2026 trades, all fired 2026-03-02 — 2026-03-24 −₹64,118, 2026-03-31 −₹76,023, 2026-04-07 −₹39,657 — combined −₹1,79,798 of incremental loss. The Boost legs are added at trigger-day marks with their entry costs, joining from the day after the trigger. Day-by-Day runs this row hold-to-expiry with no Boost (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator, where the Boost rule is armed on load, are the faithful surfaces. Same tail as the base ratio: uncapped above the breakeven (TAIL RISK). Figures are Monday-convention validated (round 10). Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
         adjustmentNote: "Tested management is the Profit Boost put spread only: loading this arms the rule in the Back-Dated Simulator — once, when spot < the long-call strike, DTE > 20, IV Rank > 45 and stage == 0, the simulator adds SELL 2x PE at spot−1.0EM + BUY 2x PE at spot−1.5EM. No stop-loss and no profit target were tested. CONCENTRATED edge: two-thirds of the gain sits in 5 trades, and the Mar–Apr 2026 failure mode cost −₹1,79,798 — size it as a concentrated bet, not a diversified one. Day-by-Day holds this row to exit DTE with no Boost; the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. Unlimited upside risk above the breakeven — close it rather than adjust or roll.",
-        adjustShort: "Boost put spread armed (SELL 2x PE spot−1.0EM / BUY 2x PE spot−1.5EM when spot < K1, DTE > 20, IVR > 45). Edge CONCENTRATED — top 5 trades = two-thirds of the Boost delta (round-10 measurement); Mar–Apr 2026 failure mode −₹1,79,798.",
-        dte45Net: 1179071, dte45FullNet: 1249347, dte45Win: 81.5, dte45Trades: 92, dte45DD: 874867, dte45Worst: -367562,
+        adjustShort: "Boost put spread armed (SELL 2x PE spot−1.0EM / BUY 2x PE spot−1.5EM when spot < K1, DTE > 20, IVR > 45). Edge CONCENTRATED — top 5 = 66.7% of the gain; Mar–Apr 2026 failure mode −₹1,79,798.",
+        dte45Net: 1179071, dte45FullNet: 1156289, dte45Win: 81.5, dte45Trades: 92, dte45DD: 878366, dte45Worst: -369410,
         pt: 0, exitDte: 0,
         conditionalLegs: [{ once: true, minIvr: 45,
           when: { type: 'spotBelow', ref: 'K1', minDte: 20, stageEq: 0 },
@@ -8705,6 +8717,10 @@
         // buttons and the name filter — all three narrow together.
         const filterBy = $('#stratFilterBy')?.value || 'all';
         const mkt = marketSnapshot();
+        // Enhance round: IV percentile is a market condition, identical on
+        // every card — shown once in the list head, not 40 times.
+        const ivHead = $('#strategyListIv');
+        if (ivHead) { const sig0 = deploySignal(templates[0], mkt); ivHead.textContent = sig0.ivText; ivHead.title = sig0.ivTitle; }
         // Round 8 (group F): quick-filter pills — one more axis on the
         // same arrays, composing with the direction buttons, the Filter
         // select and the name filter. A group pill passes only its own
@@ -8788,8 +8804,8 @@
         // Managed 1:4 bucket (round 9, re-derived round 10 under the
         // Monday convention): the 1:4 ratio with a hard 3x loss-only
         // stop, and the same stop plus a defensive put spread.
-        // D1: 77.2% / +₹14,71,243 (was 77.2% / +₹13,84,585, 20 stops —
-        // now 21, 9 on the Monday); D4: 66.3% / +₹14,04,324 (was
+        // D1: 76.1% / +₹13,83,739 (was 77.2% / +₹13,84,585, 20 stops —
+        // now 21, 9 on the Monday); D4: 66.3% / +₹13,36,953 (was
         // +₹13,25,889, spread on 56 — now 54) — below the 75% bar,
         // built with eyes open. Both load the stop into the Back-Dated
         // Simulator; Day-by-Day holds them to exit DTE.
@@ -8837,8 +8853,8 @@
           const trades = isBucket ? t.dte45Trades : t.rollingTrades;
           const worst = isBucket ? t.dte45Worst : null;
           const pnlCell = (pnl != null) ? `<div class="sl-stat hero"><div class="v ${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${formatMoney(pnl)}</div><div class="k">${isBucket ? 'After-tax P&L (45-DTE)' : 'Rolling P&L'}</div></div>` : '';
-          const winCell = (win != null) ? `<div class="sl-stat"><div class="v">${Number(win).toFixed(1)}%</div><div class="k">Win Rate</div></div>` : '';
-          const tradeCell = (trades != null) ? `<div class="sl-stat"><div class="v">${trades}</div><div class="k">Trades</div></div>` : '';
+          const winCell = (win != null) ? `<div class="sl-stat"><div class="v">${Number(win).toFixed(1)}%</div><div class="k">Win Rate (${isBucket ? '45-DTE' : 'rolling'})</div></div>` : '';
+          const tradeCell = (trades != null) ? `<div class="sl-stat"><div class="v">${trades}</div><div class="k">Trades (${isBucket ? '45-DTE' : 'rolling'})</div></div>` : '';
           // Reward-to-worst-loss ratio (round 7): P&L ÷ |worst loss| on
           // the row's own figures. Only for profitable rows with a real
           // worst loss — never for a losing row, and library rows have no
@@ -8849,7 +8865,7 @@
           // The rule is generic: any row whose worst figure is positive
           // gets the smallest-win label.
           const worstIsWin = worst != null && worst > 0;
-          const worstCell = (worst != null) ? `<div class="sl-stat"><div class="v ${worstIsWin ? 'pos' : 'neg'}">${formatMoney(worst)}${ratio != null ? ` <span class="sl-ratio ${ratio >= 1 ? 'ratio-good' : 'ratio-bad'}" title="Reward-to-worst-loss: ${isBucket ? 'after-tax P&L' : 'rolling P&L'} ÷ worst loss — above 1.0x the total profit exceeds the worst single trade.">${ratio.toFixed(2)}x</span>` : ''}</div><div class="k">${worstIsWin ? 'Smallest Win' : 'Worst Loss'}</div></div>` : '';
+          const worstCell = (worst != null) ? `<div class="sl-stat"><div class="v ${worstIsWin ? 'pos' : 'neg'}">${formatMoney(worst)}${ratio != null ? `<span class="sl-ratio ${ratio >= 1 ? 'ratio-good' : 'ratio-bad'}" title="Reward-to-worst-loss: ${isBucket ? 'after-tax P&L' : 'rolling P&L'} ÷ worst loss — above 1.0x the total profit exceeds the worst single trade.">${ratio.toFixed(2)}x reward/worst</span>` : ''}</div><div class="k">${worstIsWin ? 'Smallest Win' : 'Worst Loss'} (${isBucket ? '45-DTE' : 'rolling'})</div></div>` : '';
           const stats = (pnlCell || winCell) ? `<div class="sl-stats">${pnlCell}${winCell}${tradeCell}${worstCell}</div>` : '';
           // Win-rate bar on the visible row. Rolling for library rows,
           // 45-DTE for validated bucket rows — the measure is labelled on
@@ -8858,7 +8874,7 @@
           const cardWin = isBucket
             ? (t.dte45Win != null ? { v: Number(t.dte45Win), m: '45-DTE' } : null)
             : (t.rollingWin != null ? { v: Number(t.rollingWin), m: 'rolling' } : null);
-          const wrBar = cardWin ? `<div class="sl-wr"><div class="sl-wr-label">Win rate (${cardWin.m})</div><div class="sl-wr-track"><div style="flex:1; height:5px; background:#e8ecf0; border-radius:3px; overflow:hidden;"><div style="height:100%; width:${Math.max(0, Math.min(100, cardWin.v))}%; background:${cardWin.v >= 50 ? '#22c55e' : '#ef4444'};"></div></div><span class="sl-wr-pct" style="color:${cardWin.v >= 50 ? '#22c55e' : '#ef4444'};">${cardWin.v}%</span></div></div>` : '';
+          const wrBar = cardWin ? `<div class="sl-wr" role="img" aria-label="Win rate (${cardWin.m}) ${Number(cardWin.v).toFixed(1)}%"><div class="sl-wr-track"><div style="flex:1; height:5px; background:#e8ecf0; border-radius:3px; overflow:hidden;"><div style="height:100%; width:${Math.max(0, Math.min(100, cardWin.v))}%; background:${cardWin.v >= 50 ? '#22c55e' : '#ef4444'};"></div></div></div></div>` : '';
           // Risk line: estimated margin + validated max drawdown. Either
           // part is omitted when it cannot be computed — never invented.
           const risk = cardRiskLine(t, isBucket);
@@ -8875,23 +8891,22 @@
           // It lives in the pills cluster, so it stays visible in Pro.
           const riskTag = rowRiskTag(t);
           const riskTagHtml = riskTag ? `<span class="sl-risk-tag ${riskTag === 'DEFINED RISK' ? 'risk-defined' : 'risk-tail'}" title="${riskTag === 'DEFINED RISK' ? 'Both tails are capped: the payoff is flat beyond the outermost strikes.' : 'At least one tail is uncapped: the payoff keeps falling as spot moves further out.'}">${riskTag}</span>` : '';
-          // Template badge chip (round 9): t.badge is a rolling-measure
-          // badge from the 100-week validation ('Most Profitable' sits
-          // on Long Range, the top 100-trade total). Rendered only when
-          // the template carries one — four library rows do.
+          // Template badge chip: t.badge labels are scoped to the measure
+          // that makes them true (library rolling / stored POP / wing
+          // width). Rendered only when the template carries one.
           const badgeHtml = t.badge ? `<span class="sl-badge" title="Rolling backtest badge (100-week figures)">${t.badge}</span>` : '';
           return `<div class="strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0"
             onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${esc(t.name)}');}">
             <div class="sl-card-top"><div class="sl-name"><span class="sl-name-text">${t.name} ${warn}</span></div>
             <div class="sl-mini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div></div>
-            <div class="sl-card-pills"><div class="sl-deploy ${sig.cls}">${sig.deployText}</div><span class="sl-iv" title="${sig.ivTitle}">${sig.ivText}</span>${viewTag}${riskTagHtml}${badgeHtml}</div>
+            <div class="sl-card-pills"><div class="sl-deploy ${sig.cls}">${sig.deployText}</div>${viewTag}${riskTagHtml}${badgeHtml}</div>
             ${stats}${wrBar}${risk}${note}
             <div class="sl-pop">${pop}</div>
           </div>`;
         };
         const bucketHtml = bucket.length ? `<div class="strat-group-head"><span>45-DTE Range · ±1000 pts</span><span class="strat-group-count">${bucket.length}</span></div>
-          <div class="bucket-note">45 days to expiry · all legs within ±1000 pts of ATM · verified on 92 weekly expiries (after-tax totals) · Management differs by row (see each strip): strangle TP 50% of credit / 2×-credit stop · Put Ratio directional, close early on a rally</div>
+          <div class="bucket-note">45 days to expiry · all legs within ±1000 pts of ATM · Management differs by row (see each strip): strangle TP 50% of credit / 2×-credit stop · Put Ratio directional, close early on a rally</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing 45-DTE trade</summary><div style="margin-top:4px;">Roll the untested side in when a short strike's delta hits 25–30 (buy back the far spread, re-sell closer) for a net credit. Roll a tested side out only for a net credit — never a debit. Convert a tested condor into an iron fly at the new centre. Close the winning side and keep the tested spread. Close or roll the trade at 21 DTE; inside 14 DTE, close rather than adjust. Never adjust just to avoid booking a loss.</div></details>
           ${bucket.map((t) => rowHtml(t, true)).join('')}` : '';
         // Long Range · 75%+ Win bucket: channel strategies (The Option School
@@ -8901,7 +8916,7 @@
         // −₹1,18,645; TOS Put Ratio 77.2%, −₹3,64,235; Wide Strangle ±1000
         // PT50 88.0%, −₹56,243).
         const bucket75Html = bucket75.length ? `<div class="strat-group-head"><span>Long Range · 75%+ Win (45-DTE)</span><span class="strat-group-count">${bucket75.length}</span></div>
-          <div class="bucket-note">Long-range structures from the two YouTube channels studied · 45 days to expiry · verified on 92 weekly expiries (after-tax totals) · only win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry credit (applies in the Back-Dated Simulator; Day-by-Day holds to exit DTE)</div>
+          <div class="bucket-note">Long-range structures from the two YouTube channels studied · 45 days to expiry · only win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry credit (applies in the Back-Dated Simulator; Day-by-Day holds to exit DTE)</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Long Range trade</summary><div style="margin-top:4px;">PT 50% rows: exit when gross profit reaches 50% of the entry credit — that management is what the win rate was validated with. Held rows: hold to expiry, close or roll at 21 DTE. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected. The 1:4 Call Ratio Spread is unlimited risk with a −₹3,74,253 worst trade — it was tested WITHOUT the channel's weekly OTM-call hedge, so the hedged version will differ; never let a tested short call run unhedged.</div></details>
           ${bucket75.map((t) => rowHtml(t, true)).join('')}` : '';
         // Profit Breakout bucket: @Profitbreakout delta structures, validated
@@ -8911,7 +8926,7 @@
         // UNADJUSTED, hold to expiry: the channel's delta-triggered
         // re-entries are NOT in these numbers.
         const bucketPBHtml = bucketPB.length ? `<div class="strat-group-head"><span>Profit Breakout · 45-DTE</span><span class="strat-group-count">${bucketPB.length}</span></div>
-          <div class="bucket-note">Delta-defined structures from @Profitbreakout · 45 days to expiry · verified on 92 weekly expiries (after-tax totals) · win rate ≥75% AND profitable after full costs · legs are median 45-DTE delta-equivalent offsets · validated hold-to-expiry, delta re-entries NOT tested</div>
+          <div class="bucket-note">Delta-defined structures from @Profitbreakout · 45 days to expiry · win rate ≥75% AND profitable after full costs · legs are median 45-DTE delta-equivalent offsets · validated hold-to-expiry, delta re-entries NOT tested</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Profit Breakout trade</summary><div style="margin-top:4px;">0.20 hedge: exit a short when its delta collapses to 0.08–0.15, re-enter at 0.20–0.30; book the long hedge when its combined delta reaches 0.80, re-enter at ~0.25 per lot. Ratio Call: combined short |delta| below 0.20 → exit all and re-enter (buy 0.40, sell 2× 0.30, hedge 0.08); combined short delta 1.20 → exit all and reverse direction. These adjustment rules were NOT backtested. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected; close or roll at 21 DTE, and inside 14 DTE close rather than adjust.</div></details>
           ${bucketPB.map((t) => rowHtml(t, true)).join('')}` : '';
         // PR Sundar bucket: video Trade 2 redesign, bullish-only entries.
@@ -8930,7 +8945,7 @@
         // sum of parts). The ±750 strangle passed on interpolated data
         // (75.0%) but fails on real data (68.5%) and was removed.
         const bucketSMHtml = bucketSM.length ? `<div class="strat-group-head"><span>Smooth Profile · 45-DTE</span><span class="strat-group-count">${bucketSM.length}</span></div>
-          <div class="bucket-note">Smoother payoff and equity curves at 45 DTE · verified on 92 weekly expiries (after-tax totals) · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · the wing row softens the ratio's upside tail (does not cap it) — worst −₹2,80,922 vs −₹3,74,253 unwinged</div>
+          <div class="bucket-note">Smoother payoff and equity curves at 45 DTE · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · the wing row softens the ratio's upside tail (does not cap it) — worst −₹2,80,922 vs −₹3,74,253 unwinged</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Smooth Profile trade</summary><div style="margin-top:4px;">PT50 row: exit at PT50 (50% of the entry premium) — that management is what the 93.5% win rate was validated with. No stop-loss was tested; above the 26,717 breakeven close it rather than adjust or roll, and never let a short call run unhedged. Wing row: hold to expiry as tested (no PT, no 21-DTE exit); the wing softens the tail but does not cap it — above the 26,693 breakeven close it rather than adjust or roll. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected.</div></details>
           ${bucketSM.map((t) => rowHtml(t, true)).join('')}` : '';
         // Managed 1:4 bucket: the 1:4 ratio with a hard 3x loss-only
@@ -8939,17 +8954,17 @@
         // 13 of 20 stops were whipsaws in the round-9 scan; D4's 66.3% is below the 75%
         // bar and is shown as it is. Both rows are Unlimited (TAIL RISK).
         const bucketMGHtml = bucketMG.length ? `<div class="strat-group-head"><span>Managed 1:4 · 45-DTE</span><span class="strat-group-count">${bucketMG.length}</span></div>
-          <div class="bucket-note">1:4 Call Ratio Spread with a hard 3× loss-only stop (close all at 3× the FIXED entry credit) · verified on 92 weekly expiries (after-tax totals) · the stop is set in the Back-Dated Simulator on load; Day-by-Day holds to exit DTE · D4 adds a conditional put spread (SELL 2x PE at the long-call strike / BUY 2x PE 500 pts below, when long-call strike &lt; spot &lt; short-call strike and DTE &gt; 7), armed in the simulator only · D4's 66.3% win is below the 75% bar</div>
+          <div class="bucket-note">1:4 Call Ratio Spread with a hard 3× loss-only stop (close all at 3× the FIXED entry credit) · the stop is set in the Back-Dated Simulator on load; Day-by-Day holds to exit DTE · D4 adds a conditional put spread (SELL 2x PE at the long-call strike / BUY 2x PE 500 pts below, when long-call strike &lt; spot &lt; short-call strike and DTE &gt; 7), armed in the simulator only · D4's 66.3% win is below the 75% bar · simulator prices entry at the Friday tenor (46 DTE) with date-aware STT, so its totals run above these stored validated 45-DTE figures — stored figures govern</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Managed 1:4 trade</summary><div style="margin-top:4px;">The tested management IS the stop: close ALL legs when the live gross loss reaches 3× the entry credit (loss-only — no spot&gt;=breakeven leg, so a rally through the breakeven does not exit the trade by itself). Path-dependent: tested on daily closes, so an overnight gap past the level can lose more than 3× credit, and the expiry payoff is still uncapped above the 26,717 breakeven — close it rather than adjust or roll, and never let a tested short call run unhedged. The stop's edge is concentrated in two Nov-2026 disaster expiries (17 Nov −₹3,74,253 → −₹93,786; 24 Nov −₹3,52,362 → −₹50,777) and 13 of 20 stops were whipsaws in the round-9 scan — disaster insurance, not a generally winning rule. D4's put spread fires once when the long-call strike &lt; spot &lt; the short-call strike and DTE &gt; 7; it made the total and the win rate worse than the stop alone and only trimmed the worst trade and the drawdown. Day-by-Day runs both rows hold-to-expiry with no stop and no put spread (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator are the faithful surfaces. NOT tested on either row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. Hard stop everywhere: the 3× stop is the stop; never widen it mid-trade.</div></details>
           ${bucketMG.map((t) => rowHtml(t, true)).join('')}` : '';
         // Canvas Keepers bucket: the three Canvas-agent keepers. A1 is
         // the regime-gated EM 1:4 (28 trades, 100% — small sample, retry
-        // is manual); A9 adds Loss Defense A (71.7%, below the bar);
+        // is manual); A9 adds Loss Defense A (70.7%, below the bar);
         // A11 adds Profit Boost (81.5%, edge CONCENTRATED, top 5 =
         // 66.7% of the gain). No combined row, no auto-retry, no RANGE
         // iron condor.
         const bucketCVHtml = bucketCV.length ? `<div class="strat-group-head"><span>Canvas Keepers · 45-DTE</span><span class="strat-group-count">${bucketCV.length}</span></div>
-          <div class="bucket-note">Canvas-agent keepers validated at 45 DTE on 92 weekly expiries (after-tax totals) · A1 loads only on a passing regime day (BULL/BEAR) — retry is manual while DTE is 38–52 · A9/A11 arm their conditional put spread in the Back-Dated Simulator on load; Day-by-Day holds them to exit DTE · A11's edge is CONCENTRATED (top 5 trades = 66.7% of the gain) and its Mar–Apr 2026 failure mode cost −₹1,79,798</div>
+          <div class="bucket-note">Canvas-agent keepers · A1 loads only on a passing regime day (BULL/BEAR) — retry is manual while DTE is 38–52 · A9/A11 arm their conditional put spread in the Back-Dated Simulator on load; Day-by-Day holds them to exit DTE · A11's edge is CONCENTRATED (top 5 trades = 66.7% of the gain) and its Mar–Apr 2026 failure mode cost −₹1,79,798 · simulator entry tenor/STT convention differs (46-DTE Friday pricing), so simulator totals run above stored validated figures — stored figures govern</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Canvas Keepers trade</summary><div style="margin-top:4px;">A1: hold to expiry — no stop or target was tested; the ratio is uncapped beyond the short strike on the trend side, so close it rather than adjust or roll if spot runs through the short strike. A9/A11: the tested management IS the conditional put spread (armed in the Back-Dated Simulator on load); no stop-loss and no take-profit were tested. A11's edge is concentrated in 5 trades — do not size it as if the gain were spread evenly. Day-by-Day runs A9/A11 hold-to-expiry with no conditional legs and cannot run A1 at all (no fixed legs) — the stored figures and the Back-Dated Simulator are the faithful surfaces. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected.</div></details>
           ${bucketCV.map((t) => rowHtml(t, true)).join('')}` : '';
         // Adjusted Wide-Range bucket: the 7 adjusted variants (see the
@@ -8958,7 +8973,7 @@
         // profitable originals (Widened Wings, Calendar, Workbench-REVERSE)
         // were left untouched — their adjustments made them worse.
         const bucketADJHtml = bucketADJ.length ? `<div class="strat-group-head"><span>Adjusted Wide-Range · 45-DTE</span><span class="strat-group-count">${bucketADJ.length}</span></div>
-          <div class="bucket-note">Adjusted versions of 7 library templates · 45 days to expiry · verified on 92 weekly expiries (after-tax totals) · profitable after full costs AND a wider central profit zone (or more profit) than the original · all hold to expiry, no PT / no 21-DTE exit · none validated for a 5-DTE exit</div>
+          <div class="bucket-note">Adjusted versions of 7 library templates · 45 days to expiry · profitable after full costs AND a wider central profit zone (or more profit) than the original · all hold to expiry, no PT / no 21-DTE exit · none validated for a 5-DTE exit</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Adjusted Wide-Range trade</summary><div style="margin-top:4px;">All rows hold to expiry as tested — no profit target, no 21-DTE exit. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; inside 14 DTE, close rather than adjust. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected. Harvester is 45-DTE ONLY (its rolling backtest collapses to 16.3% win) — never run it weekly. The Straddle row is unlimited risk with a doubled tail (worst −₹2,97,184) — half size is the sensible default. Mega Range is capital-heavy (margin ~₹6,85,622, worst −₹5,47,661) — one set only.</div></details>
           ${bucketADJ.map((t) => rowHtml(t, true)).join('')}` : '';
         const allHead = list.length ? `<div class="strat-group-head"><span>Library · rolling (100 trades)</span><span class="strat-group-count">${list.length}</span></div>` : '';
@@ -9135,12 +9150,12 @@
       function cardRiskLine(t, isBucket) {
         try {
           const dd = isBucket ? t.dte45DD : t.rollingDD;
-          const ddTxt = (dd != null && Number.isFinite(Number(dd))) ? `Max DD ${formatMoney(dd)}` : '';
+          const ddTxt = (dd != null && Number.isFinite(Number(dd))) ? `<span>Max DD (${isBucket ? '45-DTE' : 'rolling'}) ${formatMoney(dd)}</span>` : '';
           let marginTxt = '';
           const margin = cardMarginValue(t);
-          if (margin != null) marginTxt = `Margin ~${formatMoney(margin)}`;
+          if (margin != null) marginTxt = `<span>Margin ~${formatMoney(margin)} (est.)</span>`;
           if (!marginTxt && !ddTxt) return '';
-          const parts = [marginTxt, ddTxt].filter(Boolean).join(' · ');
+          const parts = [marginTxt, ddTxt].filter(Boolean).join('');
           return `<div class="sl-risk" title="Margin is the engine's estimated broker margin (SPAN + 3% exposure) at the current spot; max drawdown is the validated backtest figure.">${parts}</div>`;
         } catch (_) { return ''; }
       }

@@ -603,8 +603,11 @@ test('strategy cards: hero P&L, stats, view tag, risk line, note strip, 120x40 s
   // Sparkline: 120x40 with a spot marker; win-rate % just outside the bar.
   assert.ok(html.includes('viewBox="0 0 120 40"'), 'sparkline is 120x40');
   assert.ok(html.includes('<circle'), 'spot marker dot present');
-  const pctIdx = html.indexOf('sl-wr-pct');
-  assert.ok(pctIdx > 0 && html.indexOf('height:5px') < pctIdx, '% follows the bar track');
+  // Enhance round: win rate shown ONCE (KPI cell, measure named); the bar
+  // is a pure visual with the value in its aria-label, no duplicate %.
+  assert.ok(!html.includes('sl-wr-pct'), 'no duplicate win-rate % beside the bar');
+  assert.ok(html.includes('Win Rate (45-DTE)') && html.includes('Win Rate (rolling)'), 'win KPI names its measure');
+  assert.ok(html.includes('aria-label="Win rate (45-DTE)'), 'bar aria-label carries value + measure');
 });
 
 test('deploy pill labels the chain IV percentile; sparkline segments by payoff sign; card grid', () => {
@@ -641,8 +644,12 @@ test('round 7: split deploy pill + IV chip, risk tags, ratio, bold note prefixes
   // number lives in a separate neutral chip with the definition tooltip.
   assert.ok(/class="sl-deploy[^"]*">Deploy: (Yes|No)/.test(html), 'deploy pill is the verdict only');
   assert.ok(!/class="sl-deploy[^"]*">[^<]*IV Pct/.test(html), 'deploy pill no longer carries the IV number');
-  assert.ok(/class="sl-iv"[^>]*>IV Pct \d+%/.test(html), 'neutral IV chip present');
-  assert.ok(html.includes('Deploy band for'), 'IV chip tooltip states the deploy band');
+  // Enhance round: IV percentile is market-wide, shown once in the list
+  // head (#strategyListIv), not repeated on every card.
+  assert.ok(!html.includes('class="sl-iv"'), 'no per-card IV chip repetition');
+  const ivHead = el(page, '#strategyListIv');
+  assert.ok(/^IV Pct \d+%/.test(ivHead.textContent), 'list-head IV chip present: ' + ivHead.textContent);
+  assert.ok(String(ivHead.title).includes('Deploy band for'), 'IV chip tooltip states the deploy band');
   // 3. Risk tags from the payoff at both extremes.
   assert.ok(html.includes('sl-risk-tag'), 'risk tag present');
   assert.ok(html.includes('DEFINED RISK'), 'defined-risk tag present');
@@ -1899,8 +1906,11 @@ test('round 8 layout: single-column controls sit ABOVE the 40-card list (flex or
   const dir = src.indexOf('<div class="dir-filter-row"');
   const controls = src.indexOf('<div class="rail-controls"');
   assert.ok(head > -1 && list > -1 && dir > -1 && controls > -1, 'all four rail children present');
-  assert.ok(head < list && list < dir && dir < controls,
-    'DOM order unchanged: rail-head, list, dir-filter-row, controls row');
+  // Enhance round: direction buttons merged into the controls bar and the
+  // pill row unwrapped from its details (sticky works again).
+  assert.ok(head < list && list < controls && controls < dir,
+    'DOM order: rail-head, list, controls bar (direction buttons inside it)');
+  assert.ok(!src.includes('filterSetsDetails'), 'pill row no longer trapped in a closed details');
   // In single-column layout only, flex order lifts the controls above the
   // list (rail-head keeps the default order 0, so it stays first).
   assert.ok(src.includes('body[data-layout="single"] .dir-filter-row { order: 1; }'),
@@ -1965,19 +1975,14 @@ test('round 8 layout: Pro sticky rail clears the sticky topnav (top 72px, not 12
     'topnav sticky top 0 / z-index 40 untouched');
 });
 
-test('round 8 layout: card stats wrap 2x2 at 520px card width, not 460px', () => {
+test('enhance layout: card stats are a 4-KPI grid, wrap 2x2 only under 430px', () => {
   const src = html();
-  assert.ok(src.includes('@container (max-width: 520px) {'),
-    'stats-wrap container query fires at 520px card width');
-  assert.ok(!src.includes('@container (max-width: 460px)'),
-    'no 460px stats-wrap breakpoint remains');
-  // The wrap rule itself is unchanged apart from the breakpoint.
-  assert.ok(src.includes('.strategy-list-row .sl-stats { flex-wrap: wrap; row-gap: 8px; }'),
-    'stats wrap rule unchanged');
-  assert.ok(src.includes('.strategy-list-row .sl-stat { flex: 1 1 40%; border-left: none; }'),
-    '2x2 stat cells unchanged');
-  assert.ok(src.includes('.strategy-list-row .sl-stat.hero .v { font-size: 18px; }'),
-    'wrapped hero size unchanged');
+  assert.ok(src.includes('.strategy-list-row .sl-stats { display: grid; grid-template-columns: 1.35fr .8fr .55fr 1.15fr; }'),
+    '4 KPIs in one grid row');
+  assert.ok(src.includes('@container (max-width: 430px) {'),
+    'stats wrap 2x2 only under 430px card width');
+  assert.ok(!src.includes('@container (max-width: 520px)'),
+    'no 520px stats-wrap breakpoint remains (4-in-a-row is the normal state)');
 });
 
 test('round 8 figures: "Most Profitable" badge follows the 100-trade top total (Long Range, not Mega Range)', async () => {
@@ -1990,16 +1995,16 @@ test('round 8 figures: "Most Profitable" badge follows the 100-trade top total (
   // Long Range tops the 100-trade roll (+₹1,63,165) ahead of Mega Range (+₹1,50,604).
   const top = [...T.templates].sort((a, b) => b.rollingNet - a.rollingNet)[0];
   assert.equal(top.name, 'Long Range (10-Leg Profit Utilization)', 'top total is Long Range');
-  assert.equal(byName.get('Long Range (10-Leg Profit Utilization)').badge, 'Most Profitable', 'badge sits on Long Range');
+  assert.equal(byName.get('Long Range (10-Leg Profit Utilization)').badge, 'Most Profitable (Library · Rolling)', 'badge sits on Long Range, scoped to library rolling');
   assert.equal(byName.get('Mega Range All-In-One 24-Leg (POP >95%)').badge, undefined, 'Mega Range no longer carries it');
-  assert.equal(byName.get('Optimized Symmetric 12-Leg (Workbench)').badge, 'Best Overall', 'Workbench keeps Best Overall (75%, smallest winner DD)');
+  assert.equal(byName.get('Optimized Symmetric 12-Leg (Workbench)').badge, 'Highest POP', 'Workbench badge is the true superlative (POP 95.9, highest stored)');
 });
 
 // ── Round 9: Managed 1:4 bucket (3× loss-only stop; D4 adds the put spread) ──
 // The two rows were validated at 45 DTE on 92 weekly expiries after FULL
 // costs (scripts/test-14-adjustments.js, phase 3 D1/D4) and RE-DERIVED in
 // round 10 under the Monday convention (scripts/round10-conventions.json).
-// D1: +₹14,71,243 / 77.2%; D4: +₹14,04,324 /
+// D1: +₹13,83,739 / 76.1%; D4: +₹13,36,953 /
 // 66.3% (was +₹13,25,889) — below the 75% bar, built with eyes open.
 // dte45Net is the brokerage-only companion (scripts/round10-nets.js /
 // verify-round9-d1.js brokerage-only section, fullCosts:false).
@@ -2017,26 +2022,21 @@ test('round 9 (managed 1:4): D1/D4 rows load with the tested legs and stored fig
   runBuilder(page.ctx);
   await flush();
   const T = page.ctx.__TEST__;
-  // ⚠ FIGURE DIVERGENCE (merge round, 12 Dec 2026): the stored
-  // D1/D4 figures below are the builder's current values, which
-  // DIVERGE from the validated Monday-convention figures in
-  // scripts/round10-conventions.json (D1 +₹13,83,739 / 76.1% /
-  // worst −₹1,28,983 / DD ₹4,82,986; D4 +₹13,36,953 / 66.3% /
-  // worst −₹1,12,917 / DD ₹4,61,775). The stored after-tax totals
-  // now EXCEED the brokerage-only totals, so the two columns are
-  // not comparable. Which convention governs is a user decision —
-  // this test pins the stored values so any further silent change
-  // fails loudly; it does not bless them as validated.
+  // Enhance round (12 Dec 2026): validated Monday-convention figures
+  // govern (scripts/round10-conventions.json). The divergent stored
+  // values (46-DTE Friday entry tenor + date-aware STT, after-tax
+  // above brokerage-only) were restored to validated; a full
+  // re-validation under the new convention is its own round.
   const byName = new Map(T.allBucketRows().map((t) => [t.name, t]));
   const stored = {
-    [MG_D1]: { total: 1471243, winPct: 77.2, trades: 92, worst: -127515, dd: 500197 },
-    [MG_D4]: { total: 1404324, winPct: 66.3, trades: 92, worst: -111913, dd: 468199 },
+    [MG_D1]: { total: 1383739, winPct: 76.1, trades: 92, worst: -128983, dd: 482986 },
+    [MG_D4]: { total: 1336953, winPct: 66.3, trades: 92, worst: -112917, dd: 461775 },
   };
   for (const [name, key, brokNet] of [[MG_D1, 'D1', 1405153], [MG_D4, 'D4', 1370108]]) {
     const row = byName.get(name);
     assert.ok(row, name + ' is a bucket row');
     const v = stored[name];
-    assert.equal(row.dte45FullNet, v.total, `${name} after-tax total matches stored ${key} (see divergence note)`);
+    assert.equal(row.dte45FullNet, v.total, `${name} after-tax total matches stored ${key} (validated Monday)`);
     assert.equal(row.dte45Win, v.winPct, `${name} win rate matches stored ${key}`);
     assert.equal(row.dte45Trades, v.trades, `${name} trade count matches stored ${key}`);
     assert.equal(row.dte45Worst, v.worst, `${name} worst trade matches stored ${key}`);
@@ -2168,7 +2168,7 @@ test('round 9 (managed 1:4): D4 row renders 66.3% — below the 75% bar, shown a
   };
   // The rendered win text, not just the stored field.
   assert.ok(seg(MG_D4).includes('66.3%'), 'D4 row shows 66.3%');
-  assert.ok(seg(MG_D1).includes('77.2%'), 'D1 row shows 77.2% (Monday re-derivation)');
+  assert.ok(seg(MG_D1).includes('76.1%'), 'D1 row shows 76.1% (validated Monday)');
   assert.ok(html.includes('below the 75% bar'), 'the shortfall is disclosed on the row, not hidden');
   assert.ok(seg(MG_D4).includes('<strong>3× stop set on load</strong>'), 'D4 note strip bolds the stop prefix');
 });
@@ -2201,7 +2201,7 @@ test('round 9 (managed 1:4): flat P&L sort puts D1 first overall — the highest
   const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
   const bestBucket = [...T.allBucketRows()].sort((a, b) => (b.dte45FullNet ?? -Infinity) - (a.dte45FullNet ?? -Infinity))[0];
   assert.equal(bestBucket.name, MG_D1, 'D1 is the highest 45-DTE total of any bucket row');
-  assert.equal(bestBucket.dte45FullNet, 1471243, 'D1 total is +₹14,71,243 (Monday re-derivation)');
+  assert.equal(bestBucket.dte45FullNet, 1383739, 'D1 total is +₹13,83,739 (validated Monday)');
   el(page, '#stratSortBy').value = 'rowPnl';
   T.renderStrategies();
   assert.equal(rowNames()[0], MG_D1, 'rowPnl: D1 first overall');
@@ -2237,8 +2237,8 @@ test('round 9 (badge): Long Range row renders the Most Profitable chip; unbadged
   const T = page.ctx.__TEST__;
   const html = () => el(page, '#strategyListItems').innerHTML;
   // Four templates carry a badge; exactly four chips render.
-  assert.equal((html().match(/sl-badge/g) || []).length, 4, 'four badge chips render');
-  for (const b of ['Best Overall', 'Lowest Max Loss', 'Most Profitable', 'Best in Trend']) {
+  assert.equal((html().match(/sl-badge/g) || []).length, 3, 'three badge chips render (enhance: Best in Trend removed)');
+  for (const b of ['Highest POP', 'Narrowest Defined Wings (Library)', 'Most Profitable (Library · Rolling)']) {
     assert.ok(html().includes(`>${b}<`), `badge "${b}" rendered`);
   }
   // The chip sits on the Long Range row itself: slice that row (up to
@@ -2294,27 +2294,23 @@ test('round 10 (canvas keepers): A1/A9/A11 rows carry the validated Monday figur
   assert.equal(a1.dte45Net, 637080, 'A1 brokerage-only total');
   assert.equal(JSON.stringify(a1.legs), '[]', 'A1 carries no fixed legs (cross-realm JSON compare)');
   assert.equal(a1.canvasRegime, true, 'A1 is regime-gated');
-  // A9 stored figures. ⚠ DIVERGE from the validated Monday snapshot
-  // (scripts/round10-conventions.json: +₹9,92,646 / 70.7% / worst
-  // −₹3,56,201 / DD ₹8,70,305) — see the divergence note in the
-  // round-9 test. Pinned as stored; user decision pending.
-  assert.equal(a9.dte45FullNet, 1084838, 'A9 after-tax total matches stored figure (see divergence note)');
-  assert.equal(a9.dte45Win, 71.7, 'A9 win rate 71.7%');
-  assert.equal(a9.dte45Worst, -354537, 'A9 worst trade');
-  assert.equal(a9.dte45DD, 861166, 'A9 drawdown (rounded-nets convention)');
+  // A9 validated Monday figures (enhance round restore).
+  assert.equal(a9.dte45FullNet, 992646, 'A9 after-tax total matches validated Monday figure');
+  assert.equal(a9.dte45Win, 70.7, 'A9 win rate 70.7%');
+  assert.equal(a9.dte45Worst, -356201, 'A9 worst trade');
+  assert.equal(a9.dte45DD, 870305, 'A9 drawdown');
   assert.equal(a9.dte45Net, nets.A9_brokerageOnly, 'A9 brokerage-only total');
   assert.equal(JSON.stringify(a9.conditionalLegs), JSON.stringify(CV_LDA_SPEC), 'A9 arms the LDA spec verbatim');
-  // A11 split-IV stored figures. ⚠ Total DIVERGES from the validated
-  // Monday split-IV snapshot (+₹11,56,289) — see divergence note.
-  assert.equal(a11.dte45FullNet, 1249347, 'A11 after-tax total matches stored figure (see divergence note)');
+  // A11 split-IV validated Monday figures (enhance round restore).
+  assert.equal(a11.dte45FullNet, 1156289, 'A11 after-tax total matches validated Monday figure');
   assert.equal(a11.dte45Win, 81.5, 'A11 win rate 81.5%');
-  assert.equal(a11.dte45Worst, -367562, 'A11 worst trade');
-  assert.equal(a11.dte45DD, 874867, 'A11 drawdown (rounded-nets convention)');
+  assert.equal(a11.dte45Worst, -369410, 'A11 worst trade');
+  assert.equal(a11.dte45DD, 878366, 'A11 drawdown');
   assert.equal(a11.dte45Net, nets.A11split_brokerageOnly, 'A11 brokerage-only total (split IV)');
   assert.ok(a11.note.includes('CONCENTRATED'), 'A11 row states the CONCENTRATED verdict');
   assert.ok(a11.note.includes('−₹1,79,798'), 'A11 row states the Mar–Apr 2026 failure mode');
   assert.ok(a11.adjustShort.includes('−₹1,79,798'), 'A11 visible strip states the Mar–Apr 2026 failure mode');
-  assert.ok(a11.note.includes('+₹11,95,148'), 'A11 row states the mean-IV cross-check');
+  assert.ok(a11.note.includes('+₹11,03,788'), 'A11 row states the mean-IV cross-check');
   assert.equal(JSON.stringify(a11.conditionalLegs), JSON.stringify(CV_BOOST_SPEC), 'A11 arms the Boost spec verbatim');
   // Rendered: A1's worst cell is labelled Smallest Win, never Worst Loss.
   const html = () => el(page, '#strategyListItems').innerHTML;
@@ -2466,8 +2462,8 @@ test('merge: every setup has a distinct name and a visible difference strip', as
   }
   // The strip the user reads renders from adjustShort.
   const html = el(page, '#strategyListItems').innerHTML;
-  assert.ok(html.includes('Same legs, PT and rolling figures as Ratio Variant'),
-    'Matrix strip cross-references its twin in the rendered list');
+  assert.ok(html.includes('DUPLICATE LEGS of Ratio Variant'),
+    'Matrix strip states the duplication plainly in the rendered list');
 });
 
 test('merge: simulator PT/stop reset on early-return load paths; refused load keeps management', async () => {
@@ -2516,4 +2512,32 @@ test('merge: CSS variables all defined; no duplicate simulator control IDs', () 
   assert.equal(src.split('function rollingWindowMA').length - 1, 1, 'one shared rollingWindowMA');
   assert.ok(src.includes('function exportStrategyFile'), 'inner JSON pair renamed');
   assert.ok(src.includes('window.exportStrategyJson = function'), 'window JSON pair keeps the onclick name');
+});
+
+test('enhance: dead controls removed; validated figures after-tax below brokerage-only', async () => {
+  const src = html();
+  assert.ok(!src.includes('trailTriggerType'), 'trailing-SL trigger type (never read) removed');
+  assert.ok(!src.includes('expIncludeGreeks'), 'export Include Greeks (never read) removed');
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  for (const t of T.allBucketRows()) {
+    if (t.dte45Net != null && t.dte45FullNet != null) {
+      assert.ok(t.dte45FullNet <= t.dte45Net, t.name + ': after-tax must not exceed brokerage-only');
+    }
+  }
+});
+
+test('enhance: V2 terminal honesty (defaults labelled, model ~, r=6.5%, no risk dome)', () => {
+  const v2 = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder_V2.html'), 'utf8');
+  assert.ok(v2.includes('Default — not live'), 'V2 defaults labelled not-live');
+  assert.ok(v2.includes('Model IV % (flat)'), 'V2 IV not conflated with VIX');
+  assert.ok(!v2.includes('IV (VIX)'), 'no IV (VIX) label');
+  assert.ok(!v2.includes('0.07'), 'no 7% risk-free rate anywhere in V2');
+  assert.ok(!v2.includes('Risk Dome') && !v2.includes('0.42'), 'scaled-copy risk dome removed');
+  assert.ok(v2.includes('getQuoteInfo') && v2.includes("source: 'model'"), 'price provenance tracked');
+  assert.ok(!v2.includes('08 Dec 2026 (Weekly)'), 'stale ranked-combinations date gone');
+  assert.ok(!v2.includes('NIFTY_HISTORY'), 'dead hardcoded history removed');
+  assert.ok(v2.includes('SPOT + spotShift'), 'what-if slider is points, not percent');
 });
