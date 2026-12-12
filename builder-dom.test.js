@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -3244,4 +3244,78 @@ test('layout5: ACTION header whole + card stats never overlap', () => {
   assert.ok(/@container \(max-width: 520px\) \{\s*\.strategy-list-row \.sl-stats \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/.test(l5), 'narrow cards wrap stats 2x2');
   assert.ok(src.indexOf('Layout5: ACTION header') > src.indexOf('.sl-stats { display: grid; grid-template-columns: 1.35fr'), 'layout5 after enhance grid rule');
   assert.ok(l5.includes('.analysis-card .metric .v { min-width: 0; overflow: hidden; text-overflow: ellipsis; }'), 'max-profit value cannot paint over POP label');
+});
+
+// ── Layout6: Backtest strategy selector + optimizer expiry ──
+test('layout6: selector lists all 40 setups grouped with measure-named figures; search filters', () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  const T = page.ctx.__TEST__;
+  assert.equal(T.allSetups().length, 40, '40 setups');
+  const html = T.strategyOptionsHtml('');
+  assert.equal((html.match(/<option value="[^"]/g) || []).length, 40, '40 strategy options');
+  assert.match(html, /<optgroup label="Long Range 75%\+">/);
+  assert.match(html, /Long Range 1:4 Call Ratio Spread — \+₹9,63,327 · 84\.8% win \(45-DTE after-tax, 92 trades\)/);
+  assert.match(html, /\(rolling weekly, 100 trades\)/, 'library rows name the rolling measure');
+  const filtered = T.strategyOptionsHtml('condor');
+  assert.ok((filtered.match(/<option value="[^"]/g) || []).length < 40, 'search narrows the list');
+  assert.match(filtered, /Iron Condor/);
+  assert.doesNotMatch(filtered, /1:4 Call Ratio/);
+});
+
+test('layout6: loading from selector = card load path; info + expiry shown; refused load does not sync', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  // Simulator sync lives in a later script block (not run here): stub it
+  // to verify the selector calls it after a successful load.
+  let syncCalls = 0;
+  page.ctx.syncStrategyFromBuilder = () => { syncCalls++; page.ctx.document.getElementById('btActiveStrategyTitle').textContent = T.state.activeTemplateName; };
+  assert.equal(T.loadStrategyFromSelector(''), false);
+  assert.equal(T.loadStrategyFromSelector('No Such Strategy'), false);
+  assert.equal(T.loadStrategyFromSelector(CONDOR), true);
+  await flush();
+  assert.equal(T.state.activeTemplateName, CONDOR);
+  assert.equal(T.state.legs.length, 4);
+  assert.equal(el(page, '#btActiveStrategyTitle').textContent, CONDOR, 'stepper header synced');
+  assert.ok(syncCalls >= 1, 'simulator sync called after selector load');
+  const src6 = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.match(src6, /units per lot\$\{_exps\.length \? ' · Expiry ' \+ _exps\.join\(' \+ '\)/, 'stepper desc shows expiry in shipped sync');
+  const info = el(page, '#stratSelInfo-backtest').textContent;
+  assert.match(info, /Loaded: Long Range Wide Iron Condor/);
+  assert.match(info, /Expiry 08-Dec-2026 \(\d+ DTE\)/);
+  assert.match(info, /45-DTE after-tax/, 'validated figure with measure in selector info');
+  assert.equal(el(page, '#stratSelSelect-backtest').value, CONDOR, 'selector reflects loaded strategy');
+  // Use current Trade legs keeps the same legs.
+  assert.equal(T.useCurrentTradeLegs(), true);
+  assert.equal(T.state.legs.length, 4);
+});
+
+test('layout6: optimizer + roll show expiry date and DTE (header, summary, rows)', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate(CONDOR);
+  await flush();
+  T.renderStrategySelectors();
+  assert.match(el(page, '#optExpiryLine').textContent, /Expiry: 08-Dec-2026 \(\d+ DTE\)/);
+  assert.match(el(page, '#optExpirySummary').textContent, /Expiry 08-Dec-2026/);
+  assert.match(el(page, '#rollExpirySummary').textContent, /Expiry 08-Dec-2026/);
+  T.runStrikeOptimizer();
+  const opt = el(page, '#optBody').innerHTML;
+  assert.match(opt, /for expiry <strong>08-Dec-2026 \(\d+ DTE\)<\/strong>/, 'optimizer results header names expiry');
+  assert.match(opt, /<th class="num">Expiry<\/th>/, 'candidate rows have Expiry column');
+  assert.match(opt, /08-Dec-2026 \(\d+ DTE\)<\/td>/, 'candidate row shows expiry date + DTE');
+  T.renderRollComparator();
+  const roll = el(page, '#rollBody').innerHTML;
+  assert.match(roll, /<th class="num">Expiry<\/th>/, 'roll rows have Expiry column');
+  assert.match(roll, /25-Jan-2027 \(\d+ DTE\)/, 'roll-out row shows next expiry date + DTE');
+  // Calendar/mixed legs: per-leg expiry in summary text.
+  const mixed = T.expirySummaryText([
+    { action: 'SELL', type: 'CE', strike: 26000, qty: 1, expiry: '08-Dec-2026' },
+    { action: 'BUY', type: 'CE', strike: 26000, qty: 1, expiry: '25-Jan-2027' },
+  ]);
+  assert.match(mixed, /08-Dec-2026 \(\d+ DTE\) ×1 leg \+ 25-Jan-2027 \(\d+ DTE\) ×1 leg \(calendar/);
 });
