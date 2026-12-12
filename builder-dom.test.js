@@ -3136,3 +3136,41 @@ test('layout: Trade is positions-left / payoff-right sticky, stacks narrow', () 
   assert.ok(/\.workbench-right \{ position: sticky;/.test(v2), 'V2 payoff column sticky');
   assert.ok(v2.includes('.workbench-grid { display: grid; grid-template-columns: 1fr 1.4fr;'), 'V2 positions left / payoff right grid kept');
 });
+
+// ── Layout2 fix round: live FAILs at 1027px ──
+test('layout2 a/d: cards in Trade, tabs replace content, scroll top', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  // Rail (strategy cards) lives inside the Trade workspace, below positions
+  const trade = src.slice(src.indexOf('id="mainPanel-trade"'), src.indexOf('id="mainPanel-backtest"'));
+  assert.ok(trade.includes('class="board rail"'), 'rail inside Trade panel');
+  assert.ok(trade.includes('id="strategyListItems"'), 'cards container inside Trade');
+  assert.ok(src.includes('#positionsPanel { grid-column: 1; grid-row: 1; }') && src.includes('.workspace .rail { grid-column: 1; grid-row: 2;'), 'cards below positions (left column grid rows)');
+  // Legacy saved dashboard/focus layout must not hide cards on Trade
+  assert.ok(src.includes('body[data-layout] .workspace .rail { display: flex !important; }'), 'rail never display:none on Trade');
+  // d) Trade panel hidden on other tabs (it is .workspace, not .main-panel)
+  assert.ok(src.includes('#mainPanel-trade[hidden] { display: none !important; }'), 'Trade hidden when inactive');
+  assert.ok(src.includes('pnl.hidden = t !== tab'), 'tab switch hides inactive panels');
+  assert.ok(src.includes("window.scrollTo({ top: 0"), 'tab switch scrolls to top');
+  assert.ok(src.includes('noScroll: true'), 'init restore does not scroll');
+  assert.ok(!src.includes('Choose a template on the left'), 'stale empty-state wording gone');
+});
+
+test('layout2 b/c: sticky graph contract + table/dashboard responsive', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(/\.workspace \.street \{\s*position: sticky; top: 52px; align-self: start;\s*height: fit-content; max-height: calc\(100vh - 60px\);/.test(src), 'classic street sticky contract');
+  assert.ok(src.includes('#positionsPanel .legs { min-width: 600px; }'), 'positions table scrolls in-column');
+  assert.ok(src.includes('#positionsPanel .table-wrap { overflow-x: auto; max-width: 100%; }'), 'table wrap contained');
+  assert.ok(src.includes('minmax(min(320px, 100%), 1fr)'), 'dashboard grid responsive floor');
+  assert.ok(src.includes('#btDashboard canvas { max-width: 100%;'), 'dashboard canvases contained');
+  const v2 = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder_V2.html'), 'utf8');
+  assert.ok(/max-width: 1080px[\s\S]*?\.workbench-right \{ order: -1; position: sticky;/.test(v2), 'V2 stacked payoff first + sticky');
+});
+
+test('layout2 a/e/f: free suggestions reveal + rate-limit; legs restore', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(src.includes("window.setMainTab('optimizer')"), 'free suggestions reveals optimizer tab');
+  assert.ok(src.includes('rate-limited right now'), 'graceful 429 message');
+  assert.ok(src.includes('freeSuggestInFlight'), 'in-flight guard, no endpoint hammering');
+  assert.ok(src.includes("localStorage.getItem('opstra_standalone_state')"), 'legs restored on load');
+  assert.ok(src.includes("entryPriceSource: (l.entryPrice === null"), 'restored provenance not upgraded to live');
+});

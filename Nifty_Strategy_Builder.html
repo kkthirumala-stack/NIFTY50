@@ -1712,6 +1712,35 @@
       body:not([data-layout="focus"]) .risk-rail { grid-column: 1; grid-row: 4; }
       .workspace .strategy-list-items { grid-template-columns: minmax(0, 1fr); }
     }
+    /* ── Layout2 fix round (live FAILs at 1027px) ──
+       d) Trade panel is .workspace, not .main-panel: the [hidden] rule
+          never hid it, so Positions+Analysis stayed above every tab.
+       a) Legacy saved layouts (dashboard/focus) display:none the rail,
+          so strategy cards were unreachable on Trade.
+       b) Sticky graph needs a tall left column to travel in and an
+          explicit align-self/height contract. */
+    #mainPanel-trade[hidden] { display: none !important; }
+    body[data-layout] .workspace .rail { display: flex !important; }
+    body:not([data-layout="focus"]) .workspace { align-items: start; }
+    body:not([data-layout="focus"]) .workspace .street {
+      position: sticky; top: 52px; align-self: start;
+      height: fit-content; max-height: calc(100vh - 60px);
+      overflow-y: auto; overflow-x: hidden; min-width: 0;
+    }
+    /* c) Positions table: scroll inside the left column instead of
+       clipping/overlapping at ~1027px; NET PREM never overlaps. */
+    #positionsPanel .table-wrap { overflow-x: auto; max-width: 100%; }
+    #positionsPanel .legs { min-width: 600px; }
+    #positionsPanel .legs th, #positionsPanel .legs td { overflow: hidden; text-overflow: ellipsis; }
+    #positionsPanel .legs td input, #positionsPanel .legs td select { max-width: 100%; min-width: 0; }
+    /* c) Dashboard charts responsive: no fixed 320px floor overflow. */
+    #btDashboard > div[style*="grid-template-columns"] { grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)) !important; }
+    #btDashboard canvas { max-width: 100%; height: auto; display: block; }
+    #btDashboard > div > div { min-width: 0; }
+    @media (max-width: 1100px) {
+      body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(380px, 1fr) minmax(420px, 1.1fr); }
+      .workspace .strategy-list-items { grid-template-columns: minmax(0, 1fr); }
+    }
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>
@@ -4880,6 +4909,7 @@
         if (pnl) pnl.hidden = t !== tab;
       });
       try { localStorage.setItem('niftyMainTabV1', tab); } catch (e) { /* storage unavailable */ }
+      if (!opts || !opts.noScroll) { try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); } }
       // Charts sized while hidden need a resize pass when shown again.
       if (!opts || !opts.noResize) {
         setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, 30);
@@ -4905,7 +4935,7 @@
     }
     var saved = 'trade';
     try { saved = localStorage.getItem('niftyMainTabV1') || 'trade'; } catch (e) { /* storage unavailable */ }
-    window.setMainTab(saved, { noResize: true });
+    window.setMainTab(saved, { noResize: true, noScroll: true });
   })();
   </script>
   <script src="payoff-math.js"></script>
@@ -7505,7 +7535,7 @@
           ? `Positions — ${state.activeTemplateName}`
           : (state.legs.length ? 'Positions — Custom (edited)' : 'Positions');
         if (!state.legs.length) {
-          body.innerHTML = '<tr class="empty-row"><td colspan="10">No active positions. Choose a template on the left or add a position above.</td></tr>';
+          body.innerHTML = '<tr class="empty-row"><td colspan="10">No active positions. Choose a strategy template below or add a position above.</td></tr>';
           return;
         }
         const strikes = getStrikes();
@@ -18715,7 +18745,27 @@ function finishBacktest() {
         if (tpl) tpl.backtest = window.strategyBacktests[name];
       });
 
+      // Restore the last published legs (same key the simulator syncs
+      // from) so added/loaded legs survive reload and mode toggles.
+      // Entry prices restore as typed/manual — provenance is never
+      // upgraded to live; chain refresh re-quotes unlocked legs only.
+      try {
+        const savedLegs = JSON.parse(localStorage.getItem('opstra_standalone_state') || 'null');
+        if (savedLegs && Array.isArray(savedLegs.legs) && savedLegs.legs.length && !state.legs.length) {
+          state.legs = savedLegs.legs
+            .filter((l) => l && Number.isFinite(Number(l.strike)) && ['BUY', 'SELL'].includes(l.action) && ['CE', 'PE', 'FUT'].includes(l.type))
+            .map((l) => ({ action: l.action, type: l.type, strike: Number(l.strike),
+              qty: Number(l.qty) || 1,
+              entryPrice: (l.entryPrice === null || l.entryPrice === undefined) ? null : Number(l.entryPrice),
+              entryPriceManual: l.entryPrice !== null && l.entryPrice !== undefined,
+              entryPriceTyped: l.entryPrice !== null && l.entryPrice !== undefined,
+              entryPriceSource: (l.entryPrice === null || l.entryPrice === undefined) ? null : 'manual',
+              entryIv: null, expiry: savedLegs.expiry || null }));
+          if (state.legs.length && savedLegs.activeTemplateName) state.activeTemplateName = savedLegs.activeTemplateName;
+        }
+      } catch (_) { /* corrupt saved legs: start empty */ }
       renderStrategies();
+      if (state.legs.length) renderAll();
       fetchChain();
       state.refreshTimer = setInterval(() => {
         if (!document.hidden && !$('#refreshBtn').disabled) fetchChain();
@@ -18807,13 +18857,17 @@ function finishBacktest() {
       /* ═══════════════════════════════════════════════════════════════════
          FREE AI SUGGESTIONS — rule-based recommendations (no API key)
          ═══════════════════════════════════════════════════════════════════ */
+      let freeSuggestInFlight = false;
       window.showFreeSuggestions = async function() {
         const panel = document.getElementById('freeSuggestPanel');
         const list = document.getElementById('freeSuggestList');
-        if (!panel || !list) return;
-        const visible = panel.style.display !== 'none';
-        panel.style.display = visible ? 'none' : 'block';
-        if (visible) return;
+        if (!panel || !list || freeSuggestInFlight) return;
+        // Panel was relocated into the Optimizer tab: reveal it there
+        // instead of toggling a hidden panel (looked like a no-op).
+        if (typeof window.setMainTab === 'function') window.setMainTab('optimizer');
+        panel.style.display = 'block';
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        freeSuggestInFlight = true;
         list.innerHTML = '<p>Loading suggestions…</p>';
         try {
           const spotEl = document.getElementById('dashSpot') || document.getElementById('mktSpot');
@@ -18832,8 +18886,15 @@ function finishBacktest() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ dte, capPerLot, riskMult, spot, view })
           });
-          const rec = await resp.json();
-          if (rec.error) { list.innerHTML = '<p style="color:#e74c3c;">Error: ' + rec.error + '</p>'; return; }
+          const rec = await resp.json().catch(() => ({}));
+          if (!resp.ok || rec.error) {
+            const rateLimited = resp.status === 429 || /too many requests/i.test(String(rec.error || ''));
+            list.innerHTML = '<p style="color:#b45309;">' + (rateLimited
+              ? 'Suggestions are rate-limited right now — wait a minute, then retry. Nothing was changed.'
+              : 'Suggestions unavailable right now (' + (rec.error || ('HTTP ' + resp.status)) + ').')
+              + '</p><button class="btn small" type="button" onclick="window.showFreeSuggestions()">Retry</button>';
+            return;
+          }
           const strategyName = rec.strategy || rec.name || 'N/A';
           const explanation = rec.explanation || '';
           const maxRisk = rec.maxRisk != null ? rec.maxRisk : (rec.maxLoss != null ? rec.maxLoss : null);
@@ -18861,8 +18922,9 @@ function finishBacktest() {
           }
           list.innerHTML = html;
         } catch (err) {
-          list.innerHTML = '<p style="color:#e74c3c;">Network error: ' + err.message + '</p>';
-        }
+          list.innerHTML = '<p style="color:#b45309;">Network error: ' + err.message + '</p>'
+            + '<button class="btn small" type="button" onclick="window.showFreeSuggestions()">Retry</button>';
+        } finally { freeSuggestInFlight = false; }
       };
       // Hash routing on load
       (function initHashRouting() {
