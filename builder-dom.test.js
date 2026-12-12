@@ -411,7 +411,8 @@ test('dashboard strip tiles populate from the chain (not "--") once renderAll co
     const txt = el(page, '#' + id).textContent;
     assert.ok(txt && txt !== '--', `${id} populated, got ${JSON.stringify(txt)}`);
   }
-  assert.equal(el(page, '#dashSpot').textContent, '25,698.90');
+  // Master round: fake chain timestamp (04-Dec) is stale vs run date, so spot is ~-marked, never live.
+  assert.equal(el(page, '#dashSpot').textContent, '~25,698.90');
   assert.equal(el(page, '#dashAtmIv').textContent, '15.0%');
   assert.equal(el(page, '#dashPcr').textContent, '1.00');
 });
@@ -1464,7 +1465,7 @@ test('calendar: a stored custom event renders alongside the built-in events', as
   const html = el(page, '#calendarEvents').innerHTML;
   assert.ok(html.includes('My custom earnings note'), 'custom event rendered: ' + html.slice(0, 300));
   assert.ok(html.includes('2026-12-20'), 'custom date rendered');
-  assert.ok(html.includes('RBI Monetary Policy Meeting'), 'built-in events kept');
+  assert.ok(html.includes('RBI MPC decision'), 'built-in verified events kept (master round seeds)');
 });
 
 test('calendar: corrupt stored events do not throw and built-ins still render', async () => {
@@ -1474,7 +1475,7 @@ test('calendar: corrupt stored events do not throw and built-ins still render', 
   assert.doesNotThrow(() => runBuilder(page.ctx), 'init survives corrupt calendar JSON');
   await flush();
   const html = el(page, '#calendarEvents').innerHTML;
-  assert.ok(html.includes('RBI Monetary Policy Meeting'), 'built-ins still render: ' + html.slice(0, 200));
+  assert.ok(html.includes('RBI MPC decision'), 'built-ins still render: ' + html.slice(0, 200));
 });
 
 test('calendar: Add to Calendar recovers from corrupt stored events and saves the new one', async () => {
@@ -2968,7 +2969,7 @@ test('enhance2 E1/E2/E4/E5: Scenario & Risk panel renders matrix, moves, liquidi
   assert.match(html, /~model/);
   assert.match(html, /Expected move vs realized/);
   assert.match(html, /ATM straddle/);
-  assert.match(html, /Liquidity \(live chain payload\)/);
+  assert.match(html, /Liquidity \(Friday close/, 'master round: liquidity heading carries chain provenance, not live claim');
   assert.match(html, /not in feed/, 'fake chain has zero bid/ask -> not in feed, never invented');
   assert.match(html, /Position sizing/);
   assert.match(html, /binding cap/);

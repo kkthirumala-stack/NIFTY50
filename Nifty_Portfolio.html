@@ -141,6 +141,175 @@
       .toolbar .hint { flex-basis: 100%; margin-left: 0; }
     }
   </style>
+<script src="./payoff-math.js"></script>
+<script>
+/* Master round shared UI: attachCrosshair + dashboard chart painters.
+   Hover/touch crosshair readout, click-to-pin (delta vs pin), series
+   toggles, data-table toggle, PNG export. Pure data math lives in
+   PayoffMath.crosshairData (unit-tested). */
+(function () {
+  'use strict';
+  var fmtRs = function (v) { return v === null || v === undefined || !isFinite(v) ? '--'
+    : (v < 0 ? '-₹' : '₹') + Math.abs(Math.round(v)).toLocaleString('en-IN'); };
+  window.MasterFmtRs = fmtRs;
+  window.attachCrosshair = function (canvas, opts) {
+    if (!canvas || canvas.dataset.crosshairAttached) return null;
+    canvas.dataset.crosshairAttached = '1';
+    var host = document.createElement('div');
+    host.className = 'crosshair-host';
+    host.style.cssText = 'font-size:11px;margin:6px 0;';
+    var readout = document.createElement('div');
+    readout.className = 'crosshair-readout';
+    readout.textContent = 'Hover / touch the chart for spot + P&L · click to pin a marker';
+    var controls = document.createElement('div');
+    controls.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0;';
+    var tableBox = document.createElement('div');
+    tableBox.hidden = true; tableBox.style.cssText = 'max-height:220px;overflow:auto;';
+    host.appendChild(controls); host.appendChild(readout); host.appendChild(tableBox);
+    (canvas.parentNode || document.body).insertBefore(host, canvas.nextSibling);
+    var visible = {};
+    function seriesList() {
+      var s = (opts.series ? opts.series() : []) || [];
+      return s.map(function (x) { return { label: x.label, color: x.color, valueAt: x.valueAt,
+        points: x.points, visible: visible[x.label] !== false && x.visible !== false }; });
+    }
+    function buildToggles() {
+      controls.innerHTML = '';
+      seriesList().forEach(function (s) {
+        var lab = document.createElement('label');
+        lab.style.cssText = 'display:inline-flex;gap:4px;align-items:center;cursor:pointer;';
+        var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = s.visible;
+        cb.addEventListener('change', function () { visible[s.label] = cb.checked; if (opts.onToggle) opts.onToggle(s.label, cb.checked); });
+        lab.appendChild(cb); lab.appendChild(document.createTextNode(s.label)); controls.appendChild(lab);
+      });
+      var tb = document.createElement('button'); tb.type = 'button'; tb.textContent = 'Data table';
+      tb.addEventListener('click', function () {
+        tableBox.hidden = !tableBox.hidden;
+        if (!tableBox.hidden) tableBox.innerHTML = buildTable();
+      });
+      controls.appendChild(tb);
+      var pb = document.createElement('button'); pb.type = 'button'; pb.textContent = 'PNG';
+      pb.title = 'Download this chart as PNG';
+      pb.addEventListener('click', function () {
+        var a = document.createElement('a'); a.download = (opts.pngName || 'payoff-chart') + '.png';
+        a.href = canvas.toDataURL('image/png'); a.click();
+      });
+      controls.appendChild(pb);
+      if (opts.extraButtons) opts.extraButtons(controls);
+    }
+    function buildTable() {
+      var plot = opts.getPlot && opts.getPlot(); if (!plot) return '<p>No chart data yet.</p>';
+      var step = opts.xStep || 50, s = seriesList().filter(function (x) { return x.visible; });
+      var rows = '';
+      for (var x = Math.ceil(plot.minX / step) * step; x <= plot.maxX; x += step) {
+        var vals = window.PayoffMath ? PayoffMath.crosshairData(s, x, pinned) : [];
+        rows += '<tr><td>' + Math.round(x).toLocaleString('en-IN') + '</td>' +
+          vals.map(function (v) { return '<td style="text-align:right">' + fmtRs(v.y) + '</td>'; }).join('') + '</tr>';
+      }
+      return '<table style="border-collapse:collapse;font-size:11px"><thead><tr><th>' + (opts.xLabel || 'Spot') + '</th>' +
+        s.map(function (x) { return '<th>' + x.label + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table>';
+    }
+    var pinned = null, downX = null;
+    function xAt(clientX) {
+      var plot = opts.getPlot && opts.getPlot(); if (!plot || !plot.width) return null;
+      var rect = canvas.getBoundingClientRect();
+      var px = clientX - rect.left;
+      if (px < plot.left || px > plot.left + plot.width) return null;
+      return plot.minX + (px - plot.left) / plot.width * (plot.maxX - plot.minX);
+    }
+    function show(x) {
+      if (x === null) { readout.textContent = pinned !== null
+        ? 'Pinned at ' + Math.round(pinned).toLocaleString('en-IN') + ' — hover to compare, click again to move pin'
+        : 'Hover / touch the chart for spot + P&L · click to pin a marker'; return; }
+      var vals = window.PayoffMath ? PayoffMath.crosshairData(seriesList(), x, pinned) : [];
+      readout.innerHTML = '<strong>' + (opts.xLabel || 'Spot') + ' ' + Math.round(x).toLocaleString('en-IN') + '</strong> · ' +
+        vals.filter(function (v) { return v.visible; }).map(function (v) {
+          return v.label + ' ' + fmtRs(v.y) + (v.delta !== null ? ' (Δ vs pin ' + fmtRs(v.delta) + ')' : '');
+        }).join(' · ') + (pinned !== null ? ' · pin ' + Math.round(pinned).toLocaleString('en-IN') : '');
+      if (opts.onHover) opts.onHover(x, pinned);
+    }
+    canvas.addEventListener('mousemove', function (e) { show(xAt(e.clientX)); });
+    canvas.addEventListener('touchmove', function (e) { if (e.touches[0]) show(xAt(e.touches[0].clientX)); }, { passive: true });
+    canvas.addEventListener('mouseleave', function () { show(null); });
+    canvas.addEventListener('pointerdown', function (e) { downX = e.clientX; });
+    canvas.addEventListener('pointerup', function (e) {
+      if (downX !== null && Math.abs(e.clientX - downX) < 5) {
+        var x = xAt(e.clientX);
+        if (x !== null) { pinned = (pinned !== null && Math.abs(pinned - x) < 1) ? null : x; show(x); if (opts.onPin) opts.onPin(pinned); }
+      }
+      downX = null;
+    });
+    buildToggles();
+    return { refresh: buildToggles, getPinned: function () { return pinned; }, readout: readout };
+  };
+  /* Dashboard painters: bars / line with hover value readout (title + div). */
+  function prep(canvas, h) {
+    var rect = canvas.getBoundingClientRect(); var w = rect.width || canvas.clientWidth || 600;
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width = w * dpr; canvas.height = (h || 180) * dpr; canvas.style.height = (h || 180) + 'px'; canvas.style.width = '100%';
+    var ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr); return { ctx: ctx, w: w, h: h || 180 };
+  }
+  window.MasterCharts = {
+    bars: function (canvas, items, opts) {
+      opts = opts || {}; if (!canvas) return;
+      var p = prep(canvas, opts.height), ctx = p.ctx;
+      ctx.font = '10px sans-serif'; ctx.fillStyle = '#64748b';
+      ctx.fillText((opts.title || '') + (opts.measure ? ' — ' + opts.measure : ''), 4, 12);
+      if (!items || !items.length) { ctx.fillText(opts.empty || 'No data in scope.', 4, 32); canvas._masterBars = []; return; }
+      var vals = items.map(function (i) { return Number(i.value) || 0; });
+      var lo = Math.min(0, Math.min.apply(null, vals)), hi = Math.max(0, Math.max.apply(null, vals));
+      var top = 20, bot = p.h - 28, plotH = bot - top, span = (hi - lo) || 1;
+      var y0 = top + (hi / span) * plotH, bw = Math.max(2, (p.w - 16) / items.length - 3);
+      canvas._masterBars = items.map(function (it, i) {
+        var x = 8 + i * ((p.w - 16) / items.length), v = Number(it.value) || 0;
+        var y = top + ((hi - v) / span) * plotH;
+        ctx.fillStyle = v >= 0 ? '#16a34a' : '#dc2626';
+        ctx.fillRect(x, Math.min(y, y0), bw, Math.max(1, Math.abs(y0 - y)));
+        ctx.fillStyle = '#64748b'; ctx.save(); ctx.translate(x + bw / 2, bot + 4); ctx.rotate(-0.5);
+        ctx.textAlign = 'right'; ctx.fillText(String(it.label).slice(0, 22), 0, 8); ctx.restore();
+        return { x: x, w: bw, label: it.label, value: v, extra: it.extra || '' };
+      });
+      ctx.strokeStyle = '#94a3b8'; ctx.beginPath(); ctx.moveTo(4, y0); ctx.lineTo(p.w - 4, y0); ctx.stroke();
+      if (!canvas.dataset.barHover) { canvas.dataset.barHover = '1';
+        canvas.addEventListener('mousemove', function (e) {
+          var r = canvas.getBoundingClientRect(), mx = e.clientX - r.left;
+          var b = (canvas._masterBars || []).find(function (x) { return mx >= x.x && mx <= x.x + x.w + 3; });
+          canvas.title = b ? b.label + ': ' + fmtRs(b.value) + (b.extra ? ' · ' + b.extra : '') : '';
+          var ro = canvas.parentNode && canvas.parentNode.querySelector('.chart-hover-readout');
+          if (ro) ro.textContent = canvas.title;
+        }); }
+    },
+    line: function (canvas, points, opts) {
+      opts = opts || {}; if (!canvas) return;
+      var p = prep(canvas, opts.height), ctx = p.ctx;
+      ctx.font = '10px sans-serif'; ctx.fillStyle = '#64748b';
+      ctx.fillText((opts.title || '') + (opts.measure ? ' — ' + opts.measure : ''), 4, 12);
+      if (!points || points.length < 2) { ctx.fillText(opts.empty || 'No data in scope.', 4, 32); return; }
+      var vals = points.map(function (x) { return x.y; });
+      var lo = Math.min.apply(null, vals.concat([0])), hi = Math.max.apply(null, vals.concat([0]));
+      var top = 20, bot = p.h - 18, span = (hi - lo) || 1;
+      var X = function (i) { return 8 + i / (points.length - 1) * (p.w - 16); };
+      var Y = function (v) { return top + ((hi - v) / span) * (bot - top); };
+      ctx.strokeStyle = '#94a3b8'; ctx.beginPath(); ctx.moveTo(4, Y(0)); ctx.lineTo(p.w - 4, Y(0)); ctx.stroke();
+      ctx.strokeStyle = opts.color || '#2563eb'; ctx.lineWidth = 2; ctx.beginPath();
+      points.forEach(function (pt, i) { i ? ctx.lineTo(X(i), Y(pt.y)) : ctx.moveTo(X(i), Y(pt.y)); }); ctx.stroke();
+      canvas._masterLine = { points: points, X: X };
+      if (!canvas.dataset.lineHover) { canvas.dataset.lineHover = '1';
+        canvas.addEventListener('mousemove', function (e) {
+          var m = canvas._masterLine; if (!m) return;
+          var r = canvas.getBoundingClientRect(), mx = e.clientX - r.left;
+          var i = Math.round((mx - 8) / Math.max(1, r.width - 16) * (m.points.length - 1));
+          i = Math.max(0, Math.min(m.points.length - 1, i));
+          var pt = m.points[i];
+          canvas.title = (pt.label || '') + ' ' + fmtRs(pt.y) + (pt.extra ? ' · ' + pt.extra : '');
+          var ro = canvas.parentNode && canvas.parentNode.querySelector('.chart-hover-readout');
+          if (ro) ro.textContent = canvas.title;
+        }); }
+    }
+  };
+})();
+</script>
+
 </head>
 <body>
   <main class="app">
@@ -271,6 +440,15 @@
           <p class="footnote" style="padding:0 12px 12px;margin:0">Calculated from entered premiums and the selected lot size. Unlimited tail risk is shown explicitly. Fees, slippage, early exercise, and margin are excluded.</p>
         </section>
 
+        <section class="panel" id="aggRiskPanel" aria-label="Portfolio aggregate risk">
+          <div class="panel-heading"><h2>Aggregate risk (all books)</h2><small>~model Greeks · margin est.</small></div>
+          <div style="padding:0 12px 12px; font-size:12px;">
+            <label><input type="checkbox" id="aggAllBooks" checked> Include REAL + PAPER + CUSTOM (else active tab only)</label>
+            <div id="aggRiskBody" style="margin-top:8px;">Add priced positions to see combined Δ / Θ / Vega, max loss and margin.</div>
+            <p class="footnote">Per-leg IV from chain when same expiry, else ATM IV labelled ~model. Δ ₹/pt, Θ ₹/day, Vega ₹/IV-pt. Margin is an estimate, not broker SPAN.</p>
+          </div>
+        </section>
+
         <details id="savedPortfoliosDetails" style="border:1px solid var(--border); border-radius:10px; overflow:hidden;">
           <summary style="padding:10px 14px; font-weight:750; font-size:13px; color:var(--text); list-style:none; cursor:pointer; display:flex; justify-content:space-between; align-items:center;">Saved portfolios <span style="float:right;">▼</span></summary>
           <div class="toolbar saved-portfolio-toolbar">
@@ -300,7 +478,7 @@
       const tabKey = 'nifty-portfolio-tab-v1';
       const validTabs = ['REAL', 'PAPER', 'CUSTOM'];
       let closedTrades = [];
-      const state = { positions: [], chain: null, expiry: '', requestId: 0, activeTab: 'REAL' };
+      const state = { positions: [], chain: null, expiry: '', requestId: 0, activeTab: 'REAL', chainStale: false };
       const templates = {
         'long-call': [['BUY', 'CE', 0, 1]],
         'long-put': [['BUY', 'PE', 0, 1]],
@@ -339,8 +517,23 @@
         const row = (state.chain?.records?.data || []).find((item) =>
           item.expiryDate === expiry && Number(item.strikePrice) === Number(position.strike));
         const value = Number(row?.[position.type]?.lastPrice);
-        return Number.isFinite(value) && value > 0 ? value : null;
+        if (!Number.isFinite(value) || value <= 0) return null;
+        // Stale last trade outside no-arbitrage bounds is not a live quote.
+        const years = Math.max(0, (new Date(expiry) - Date.now()) / (365 * 86400000));
+        if (window.PayoffMath && spot() > 0 && PayoffMath.isStaleQuote(position.type, spot(), Number(position.strike), years, value)) return null;
+        return value;
       };
+      const quoteStale = (position) => {
+        const expiry = position.expiry || state.expiry;
+        if (expiry !== state.expiry) return false;
+        const row = (state.chain?.records?.data || []).find((item) =>
+          item.expiryDate === expiry && Number(item.strikePrice) === Number(position.strike));
+        const value = Number(row?.[position.type]?.lastPrice);
+        if (!Number.isFinite(value) || value <= 0 || !(spot() > 0) || !window.PayoffMath) return false;
+        const years = Math.max(0, (new Date(expiry) - Date.now()) / (365 * 86400000));
+        return PayoffMath.isStaleQuote(position.type, spot(), Number(position.strike), years, value);
+      };
+      const chainMark = () => (state.chainStale || (window.PayoffMath && PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale)) ? '~' : '';
       const validEntry = (position) => Number.isFinite(Number(position.entryPrice))
         && position.entryPrice !== null && Number(position.entryPrice) >= 0;
       const units = (position) => Number(position.lots) * (lotSize() || 0);
@@ -437,6 +630,7 @@
         let total = 0;
         for (const position of list) {
           const ltp = quoteFor(position);
+        if ((state.chainStale || quoteStale(position)) && !window.confirm('Chain is stale / quote failed the no-arbitrage check. Close anyway? Realized P&L may be booked at a stale price (or not recorded).')) return;
           if (ltp === null || !validEntry(position)) return null;
           total += (ltp - Number(position.entryPrice)) * (position.side === 'BUY' ? 1 : -1) * units(position);
         }
@@ -469,8 +663,8 @@
             <td><select class="type" aria-label="Position ${index + 1} option type"><option ${position.type === 'CE' ? 'selected' : ''}>CE</option><option ${position.type === 'PE' ? 'selected' : ''}>PE</option></select></td>
             <td><input class="strike" aria-label="Position ${index + 1} strike" type="number" min="0" step="50" value="${position.strike}"></td>
             <td><input class="entry" aria-label="Position ${index + 1} entry price" type="number" min="0" step="0.05" value="${validEntry(position) ? position.entryPrice : ''}" placeholder="0.00"></td>
-            <td class="num ${ltp === null ? 'muted' : ''}">${ltp === null ? '--' : fmt(ltp)}</td>
-            <td class="num ${tone}">${livePnl === null ? '--' : signed(livePnl)}</td>
+            <td class="num ${ltp === null ? 'muted' : ''}" ${quoteStale(position) ? 'title="Stale last trade — outside no-arbitrage bounds; not used as live"' : ''}>${ltp === null ? (quoteStale(position) ? '~stale' : '--') : chainMark() + fmt(ltp)}${position.entrySource === 'model' ? ' <span title="Entry premium was modelled (~)">~entry</span>' : ''}</td>
+            <td class="num ${tone}">${livePnl === null ? '--' : chainMark() + signed(livePnl)}</td>
             <td style="white-space:nowrap;"><button class="close-pos" type="button" aria-label="Close position ${index + 1}">Close</button> <button class="remove" type="button" aria-label="Remove position ${index + 1}">×</button></td>
           </tr>`;
         }).join('');
@@ -494,7 +688,7 @@
             : stats.maxLoss >= 0 ? 'None' : fmt(Math.abs(stats.maxLoss));
         $('#summaryMetrics').innerHTML = [
           metric('Net credit / (debit)', premium === null ? '--' : signed(premium), premium === null ? '' : premium >= 0 ? 'positive' : 'negative'),
-          metric('Open P&L at NSE LTP', livePnl === null ? '--' : signed(livePnl), livePnl === null ? '' : livePnl >= 0 ? 'positive' : 'negative'),
+          metric(state.chainStale ? 'Open P&L at last chain (~stale)' : 'Open P&L at NSE LTP', livePnl === null ? '--' : chainMark() + signed(livePnl), livePnl === null ? '' : livePnl >= 0 ? 'positive' : 'negative'),
           metric('Max expiry profit', maxProfit, 'positive'),
           metric('Max expiry loss', maxLoss, 'negative'),
           metric('Expiry breakeven(s)', breakevens),
@@ -587,6 +781,7 @@
             if (typeof item.expiry === 'string' && item.expiry) position.expiry = item.expiry;
             position.portfolio = 'PAPER';
             position.origin = item.name || 'Strategy Builder';
+            position.entrySource = leg.entryPriceSource || (item.modeledEntry || leg.modeledEntry ? 'model' : '');
             state.positions.push(position);
             added += 1;
           });
@@ -689,7 +884,15 @@
         ctx.fillText('NIFTY at expiry', pad.left + 4, height - 7);
       }
 
+      const workingKey = 'nifty-portfolio-working-v1';
+      function persistWorking() { try { localStorage.setItem(workingKey, JSON.stringify(state.positions)); } catch (e) {} }
+      function restoreWorking() {
+        try { const v = JSON.parse(localStorage.getItem(workingKey) || '[]');
+          if (Array.isArray(v)) state.positions = v.filter((x) => x && ['BUY','SELL'].includes(x.side) && ['CE','PE'].includes(x.type) && Number(x.strike) > 0);
+        } catch (e) {}
+      }
       function renderAll() {
+        persistWorking();
         const hasPositions = visibleList().length > 0;
         $('#payoffPanel').hidden = !hasPositions;
         $('#riskPanel').hidden = !hasPositions;
@@ -698,6 +901,37 @@
         renderSummaryStrip();
         renderClosedTrades();
         drawChart();
+        renderAggregateRisk();
+      }
+      function renderAggregateRisk() {
+        const body = $('#aggRiskBody'); if (!body || !window.PayoffMath) return;
+        const all = $('#aggAllBooks')?.checked;
+        const list = all ? state.positions : visibleList();
+        const panel = $('#aggRiskPanel'); if (panel) panel.hidden = !state.positions.length;
+        if (!list.length || !(spot() > 0)) { body.textContent = 'Add priced positions (and load chain spot) to see combined Δ / Θ / Vega, max loss and margin.'; return; }
+        const atmIv = (() => { const rows = (state.chain?.records?.data || []).filter((r) => r.expiryDate === state.expiry);
+          if (!rows.length) return null;
+          const atm = rows.reduce((b, r) => Math.abs(r.strikePrice - spot()) < Math.abs(b.strikePrice - spot()) ? r : b);
+          const ivs = [Number(atm.CE?.impliedVolatility), Number(atm.PE?.impliedVolatility)].filter((v) => v > 0);
+          return ivs.length ? ivs.reduce((a, b) => a + b, 0) / ivs.length / 100 : null; })();
+        const legs = list.map((pos) => {
+          const expiry = pos.expiry || state.expiry;
+          const row = expiry === state.expiry ? (state.chain?.records?.data || []).find((r) =>
+            r.expiryDate === expiry && Number(r.strikePrice) === Number(pos.strike)) : null;
+          const chainIv = Number(row?.[pos.type]?.impliedVolatility);
+          const years = Math.max(0.001, (new Date(expiry) - Date.now()) / (365 * 86400000) || 0.001);
+          return { action: pos.side, type: pos.type, strike: Number(pos.strike), qty: Number(pos.lots) || 1,
+            entryPrice: validEntry(pos) ? Number(pos.entryPrice) : 0, years,
+            iv: chainIv > 0 ? chainIv / 100 : atmIv, ivSource: chainIv > 0 ? 'chain' : 'model',
+            expiry, book: pos.portfolio || 'REAL' };
+        });
+        const agg = PayoffMath.aggregateRisk(legs, spot(), lotSize() || 65);
+        const money = (v) => v === null || v === undefined ? '--' : signed(v);
+        body.innerHTML = `<div>Δ <strong>${money(agg.delta)}/pt</strong> · Θ <strong>${money(agg.theta)}/day</strong> · Vega <strong>${money(agg.vega)}/IV-pt</strong> · Γ ${agg.gamma.toFixed(3)}</div>`
+          + `<div>Max expiry profit <strong>${agg.maxProfit === null ? 'Unlimited/--' : money(agg.maxProfit)}</strong> · Max expiry loss <strong>${agg.maxLoss === null ? 'Unlimited (tail risk)' : money(agg.maxLoss)}</strong> · Margin (est.) <strong>${agg.margin === null ? '--' : fmt(agg.margin)}</strong></div>`
+          + `<div class="muted">${agg.legs} legs · ${all ? 'REAL+PAPER+CUSTOM' : state.activeTab + ' only'} · ${agg.modeledIvLegs} leg(s) at ~model IV · spot ${chainMark()}${fmt(spot())} (${state.chain?.records?.timestamp || 'no chain'})</div>`
+          + Object.entries(agg.byExpiry).map(([k, v]) => `<div class="muted">${escapeHtml(k)}: Δ ${money(v.delta)}/pt · Θ ${money(v.theta)}/day · Vega ${money(v.vega)}/IV-pt (${v.legs} legs)</div>`).join('')
+          + Object.entries(agg.byBook).map(([k, v]) => `<div class="muted">${escapeHtml(k)}: Δ ${money(v.delta)}/pt · Θ ${money(v.theta)}/day (${v.legs} legs)</div>`).join('');
       }
 
       function setStatus(message, isError = false) {
@@ -730,16 +964,19 @@
             throw new Error('The option-chain response is missing required data.');
           }
           if (requestId !== state.requestId) return;
-          state.chain = payload;
+          state.chain = payload; state.chainStale = false;
           state.expiry = payload.records.selectedExpiry || state.expiry;
           setExpiryOptions(payload.records.expiryDates, state.expiry);
           $('#spotValue').textContent = fmt(spot());
-          $('#marketTime').textContent = payload.records.timestamp || 'Unavailable';
-          setStatus(`NSE data loaded · ${strikes().length} strikes for ${state.expiry}.`);
+          $('#marketTime').textContent = (payload.records.timestamp || 'Unavailable') + (window.PayoffMath && PayoffMath.chainAgeLabel(payload.records.timestamp).stale ? ' — last close, not live' : '');
+          setStatus(`${window.PayoffMath ? PayoffMath.chainAgeLabel(payload.records.timestamp).label : 'NSE data loaded'} · ${strikes().length} strikes for ${state.expiry}.`);
           renderAll();
         } catch (error) {
           if (requestId !== state.requestId) return;
-          setStatus(`Live NSE sync failed. You can still build a manual portfolio. (${error.message})`, true);
+          state.chainStale = Boolean(state.chain);
+          setStatus(state.chain ? `Refresh failed — showing last chain (~stale, ${state.chain.records?.timestamp || 'time unknown'}). LTP/P&L marked ~. (${error.message})`
+            : `Live NSE sync failed. You can still build a manual portfolio. (${error.message})`, true);
+          renderAll();
         } finally {
           if (requestId === state.requestId) button.disabled = false;
         }
@@ -783,14 +1020,17 @@
           toast(`Add at least one position in the ${state.activeTab} portfolio before exporting.`);
           return;
         }
-        const header = ['Portfolio', 'Underlying', 'Expiry', 'Side', 'Lots', 'Option Type', 'Strike', 'Entry Price', 'NSE LTP', 'Live P&L'];
+        const header = ['Portfolio', 'Underlying', 'Expiry', 'Side', 'Lots', 'Option Type', 'Strike', 'Entry Price', 'NSE LTP', 'Live P&L', 'EntrySource', 'LtpSource', 'ChainTimestamp', 'ChainProvenance'];
         const rows = scoped.map((position) => {
           const ltp = quoteFor(position);
           const pnl = ltp !== null && validEntry(position) && lotSize()
             ? (ltp - Number(position.entryPrice)) * (position.side === 'BUY' ? 1 : -1) * units(position)
             : '';
           return [position.portfolio || 'REAL', 'NIFTY', position.expiry || state.expiry, position.side, position.lots, position.type, position.strike,
-            validEntry(position) ? Number(position.entryPrice).toFixed(2) : '', ltp ?? '', pnl === '' ? '' : pnl.toFixed(2)];
+            validEntry(position) ? Number(position.entryPrice).toFixed(2) : '', ltp ?? '', pnl === '' ? '' : pnl.toFixed(2),
+            position.entrySource || 'manual/imported', quoteStale(position) ? 'stale-rejected' : (state.chainStale ? 'cached-stale' : 'live'),
+            state.chain?.records?.timestamp || '',
+            window.PayoffMath ? PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label : ''];
         });
         const csv = [header, ...rows].map((row) => row.map((cell) =>
           `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\r\n');
@@ -855,10 +1095,10 @@
           savedAt: new Date().toISOString(),
           expiry: state.expiry,
           lotSize: lotSize() || 65,
-          positions: state.positions.map(({ id, side, type, strike, lots, entryPrice, portfolio, expiry }) => ({
+          positions: state.positions.map(({ id, side, type, strike, lots, entryPrice, portfolio, expiry, entrySource }) => ({
             id, side, type, strike: Number(strike), lots: Number(lots), entryPrice: validEntry({ entryPrice }) ? Number(entryPrice) : null,
             expiry: typeof expiry === 'string' ? expiry : '',
-            portfolio: validTabs.includes(portfolio) ? portfolio : 'REAL'
+            portfolio: validTabs.includes(portfolio) ? portfolio : 'REAL', entrySource: entrySource || ''
           }))
         };
         const match = saved.findIndex((entry) => entry.name.toLowerCase() === name.toLowerCase());
@@ -884,7 +1124,7 @@
             const restored = newPosition(position.side, position.type, Number(position.strike),
               Number(position.lots), position.entryPrice === null ? null : Number(position.entryPrice));
             restored.expiry = typeof position.expiry === 'string' ? position.expiry : '';
-            restored.portfolio = validTabs.includes(position.portfolio) ? position.portfolio : 'REAL';
+            restored.portfolio = validTabs.includes(position.portfolio) ? position.portfolio : 'REAL'; restored.entrySource = position.entrySource || '';
             return restored;
           });
         $('#lotSize').value = String(Number.isInteger(Number(item.lotSize)) && Number(item.lotSize) > 0 ? Number(item.lotSize) : 65);
@@ -1006,6 +1246,18 @@
         $('#portfolioName').value = $('#savedPortfolios').value;
       });
       window.addEventListener('resize', drawChart);
+      document.getElementById('aggAllBooks')?.addEventListener('change', renderAggregateRisk);
+      if (window.attachCrosshair) {
+        attachCrosshair($('#payoffChart'), {
+          xLabel: 'NIFTY at expiry', xStep: 50, pngName: 'portfolio-payoff',
+          getPlot: () => { const c = $('#payoffChart'); const anchor = spot() || anchorStrike();
+            const strikes2 = visibleList().map((x) => Number(x.strike));
+            const minX = Math.max(0, Math.min(anchor - 1000, ...strikes2) - 200);
+            const maxX = Math.max(anchor + 1000, ...strikes2) + 200;
+            return { left: 58, width: Math.max(50, (c.clientWidth || 600) - 70), minX, maxX }; },
+          series: () => [{ label: 'Expiry payoff', color: '#7194ff', valueAt: (x) => portfolioPnlAt(x) }]
+        });
+      }
       try {
         const savedTab = localStorage.getItem(tabKey);
         if (validTabs.includes(savedTab)) state.activeTab = savedTab;
@@ -1020,7 +1272,7 @@
           renderAll();
         });
       });
-      importInbox();
+      restoreWorking(); importInbox();
       closedTrades = readClosedTrades();
       renderSavedPortfolios();
       renderAll();

@@ -1345,6 +1345,165 @@
     return best;
   }
 
+  // ── Master round (12 Dec 2026): provenance, dashboard, aggregate risk ──
+  // No-arbitrage bounds for an option quote. A lastPrice outside them for the
+  // current spot is a stale old trade, not a live quote (27000PE case).
+  function quoteBounds(type, spot, strike, years) {
+    const s = Number(spot), k = Number(strike), y = Math.max(0, Number(years) || 0);
+    if (!(s > 0) || !(k > 0) || (type !== 'CE' && type !== 'PE')) return null;
+    const discK = k * Math.exp(-CONFIG.RISK_FREE_RATE * y);
+    return type === 'CE' ? { lower: Math.max(s - discK, 0), upper: s }
+      : { lower: Math.max(discK - s, 0), upper: discK };
+  }
+  function isStaleQuote(type, spot, strike, years, price) {
+    const p = Number(price); const b = quoteBounds(type, spot, strike, years);
+    if (!b || !Number.isFinite(p) || p <= 0) return true;
+    return p < b.lower - 0.1 || p > b.upper + 0.1;
+  }
+  // Chain age label: never call a weekend/cached chain "live".
+  // ts: NSE "04-Dec-2026 15:40:14" or ISO/date; now: Date/ms (injectable).
+  function chainAgeLabel(ts, now) {
+    const raw = String(ts || '').trim();
+    if (!raw) return { label: 'chain time unknown — not labelled live', stale: true, ageMin: null };
+    let t = Date.parse(raw.replace(/^(\d{2})-([A-Za-z]{3})-(\d{4})/, '$1 $2 $3'));
+    if (!Number.isFinite(t)) t = Date.parse(raw);
+    if (!Number.isFinite(t)) return { label: 'chain ' + raw + ' — age unknown', stale: true, ageMin: null };
+    const nowMs = now instanceof Date ? now.getTime() : (Number(now) || Date.now());
+    const ageMin = Math.max(0, Math.round((nowMs - t) / 60000));
+    const d = new Date(t);
+    const sameDay = d.toDateString() === new Date(nowMs).toDateString();
+    const dow = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()];
+    if (sameDay && ageMin <= 20) return { label: 'live chain · ' + raw, stale: false, ageMin };
+    if (!sameDay) return { label: dow + ' close · ' + raw + ' — market closed / not live', stale: true, ageMin };
+    return { label: 'delayed chain · ' + raw + ' (' + ageMin + ' min old) — not live', stale: true, ageMin };
+  }
+  function markValue(text, source) {
+    const s = String(source || '');
+    return (s === 'model' || s === 'stale' || s === 'default' || s === 'simulated' || s === 'cached') ? '~' + text : String(text);
+  }
+  // Dashboard aggregation over tidy trade rows {strategy,group,expiry,entry,exit,pnl,win,costs,measure}
+  function dashboardAggregate(rows, filters) {
+    const f = filters || {};
+    const list = (Array.isArray(rows) ? rows : []).filter((r) => r && Number.isFinite(Number(r.pnl)))
+      .filter((r) => !f.group || f.group === 'all' || r.group === f.group)
+      .filter((r) => !f.measure || f.measure === 'all' || r.measure === f.measure)
+      .filter((r) => !f.from || String(r.expiry || r.exit || '') >= f.from)
+      .filter((r) => !f.to || String(r.expiry || r.exit || '') <= f.to);
+    const bucket = (keyFn) => {
+      const m = new Map();
+      list.forEach((r) => { const k = keyFn(r); if (!k) return;
+        const o = m.get(k) || { key: k, pnl: 0, trades: 0, wins: 0 };
+        o.pnl += Number(r.pnl); o.trades++; if (Number(r.pnl) > 0) o.wins++; m.set(k, o); });
+      return [...m.values()].map((o) => ({ ...o, winRate: o.trades ? o.wins / o.trades * 100 : null }))
+        .sort((a, b) => String(a.key).localeCompare(String(b.key)));
+    };
+    const byStrategy = bucket((r) => r.strategy).sort((a, b) => b.pnl - a.pnl);
+    const byMonth = bucket((r) => String(r.expiry || r.exit || '').slice(0, 7));
+    const byYear = bucket((r) => String(r.expiry || r.exit || '').slice(0, 4));
+    const sorted = [...list].sort((a, b) => String(a.expiry || a.exit || '').localeCompare(String(b.expiry || b.exit || '')));
+    let cum = 0, peak = 0; const equity = sorted.map((r) => { cum += Number(r.pnl); peak = Math.max(peak, cum);
+      return { date: r.expiry || r.exit || '', equity: cum, drawdown: cum - peak }; });
+    const pnls = list.map((r) => Number(r.pnl));
+    const histogram = (() => { if (!pnls.length) return [];
+      const lo = Math.min(...pnls), hi = Math.max(...pnls), w = (hi - lo) / 10 || 1;
+      return Array.from({ length: 10 }, (_, i) => ({ lo: lo + i * w, hi: lo + (i + 1) * w,
+        count: pnls.filter((p) => p >= lo + i * w && (i === 9 ? p <= hi : p < lo + (i + 1) * w)).length })); })();
+    const heatmap = {}; // heatmap[year][month1-12]=pnl
+    byMonth.forEach((o) => { const [y, m] = o.key.split('-'); if (!y || !m) return;
+      (heatmap[y] = heatmap[y] || {})[Number(m)] = o.pnl; });
+    return { rows: list, byStrategy, byMonth, byYear, equity, histogram, heatmap,
+      totalPnl: pnls.reduce((a, b) => a + b, 0), trades: list.length,
+      wins: pnls.filter((p) => p > 0).length,
+      winRate: list.length ? pnls.filter((p) => p > 0).length / list.length * 100 : null,
+      maxDrawdown: equity.length ? Math.min(...equity.map((e) => e.drawdown)) : 0 };
+  }
+  function csvEscape(v) { const s = v === null || v === undefined ? '' : String(v);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+  // Flat tidy Power BI pack: one row per trade + strategy summary rows are
+  // separate exports (summary flag picks table). Plain numbers, ISO dates.
+  function powerBiCsv(rows, summary) {
+    if (summary) {
+      const agg = dashboardAggregate(rows, {});
+      const head = 'strategy,group,measure,trades,wins,win_rate_pct,total_pnl,provenance';
+      const lines = agg.byStrategy.map((o) => {
+        const r0 = (rows || []).find((r) => r.strategy === o.key) || {};
+        return [o.key, r0.group || '', r0.measure || '', o.trades, o.wins,
+          o.winRate === null ? '' : o.winRate.toFixed(2), Math.round(o.pnl), r0.provenance || 'stored validated / real run'].map(csvEscape).join(',');
+      });
+      return [head, ...lines].join('\n') + '\n';
+    }
+    const head = 'strategy,group,expiry,entry,exit,pnl,win,costs,measure,provenance';
+    const lines = (Array.isArray(rows) ? rows : []).map((r) => [r.strategy || '', r.group || '',
+      r.expiry || '', r.entry || '', r.exit || '', Number.isFinite(Number(r.pnl)) ? Math.round(Number(r.pnl)) : '',
+      Number(r.pnl) > 0 ? 1 : 0, r.costs === undefined ? '' : r.costs, r.measure || '',
+      r.provenance || ''].map(csvEscape).join(','));
+    return [head, ...lines].join('\n') + '\n';
+  }
+  // Aggregate risk across positions: legs [{action,type,strike,qty,entryPrice,years,iv,expiry,book}]
+  // Per-leg years/IV (caller supplies; ivSource labels model IV). Greeks in
+  // ₹ terms: delta ₹/pt, theta ₹/day, vega ₹/IV-pt (optionGreeks vega is /100).
+  function aggregateRisk(legs, spot, lotSize) {
+    const list = (Array.isArray(legs) ? legs : []).filter((l) => l && Number(l.strike) > 0);
+    const lot = Number(lotSize) || CONFIG.LOT_SIZE; const s = Number(spot);
+    const out = { delta: 0, gamma: 0, theta: 0, vega: 0, legs: list.length,
+      maxProfit: null, maxLoss: null, margin: null, modeledIvLegs: 0, byExpiry: {}, byBook: {} };
+    if (!list.length || !(s > 0)) return out;
+    list.forEach((leg) => {
+      const years = Math.max(0.0001, Number(leg.years) || 0.0001);
+      const iv = Number(leg.iv) > 0 ? (Number(leg.iv) > 1 ? Number(leg.iv) / 100 : Number(leg.iv)) : CONFIG.DEFAULT_IV;
+      if (!(Number(leg.iv) > 0) || leg.ivSource === 'model' || leg.ivSource === 'default') out.modeledIvLegs++;
+      const g = optionGreeks(leg.type, s, Number(leg.strike), years, iv);
+      const mult = (leg.action === 'BUY' ? 1 : -1) * (Number(leg.qty) || 1) * lot;
+      const d = { delta: g.delta * mult, gamma: g.gamma * mult, theta: g.theta * mult, vega: g.vega * mult };
+      ['delta','gamma','theta','vega'].forEach((k) => { out[k] += d[k]; });
+      [['byExpiry', leg.expiry || 'unknown'], ['byBook', leg.book || 'all']].forEach(([bag, key]) => {
+        const o = out[bag][key] = out[bag][key] || { delta: 0, theta: 0, vega: 0, legs: 0 };
+        o.delta += d.delta; o.theta += d.theta; o.vega += d.vega; o.legs++; });
+    });
+    const stats = computePayoffStats({ legs: list, lotSize: lot, spot: s, years: 30 / 365 });
+    out.maxProfit = stats.maxProfit; out.maxLoss = stats.maxLoss;
+    try { out.margin = estimateMargin(list, s, lot).totalMargin; } catch (e) { out.margin = null; }
+    return out;
+  }
+  // Crosshair data: value of each visible series at x (linear interp of
+  // [{x,y}] points or valueAt fn), plus pinned delta. Pure; UI draws lines.
+  function crosshairData(series, x, pinnedX) {
+    const val = (s, at) => {
+      if (!s || s.visible === false || !Number.isFinite(at)) return null;
+      if (typeof s.valueAt === 'function') { const v = Number(s.valueAt(at)); return Number.isFinite(v) ? v : null; }
+      const pts = (s.points || []).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)).sort((a, b) => a.x - b.x);
+      if (!pts.length) return null;
+      if (at <= pts[0].x) return pts[0].y;
+      if (at >= pts[pts.length - 1].x) return pts[pts.length - 1].y;
+      for (let i = 1; i < pts.length; i++) if (at <= pts[i].x) {
+        const a = pts[i - 1], b = pts[i]; return a.y + (b.y - a.y) * (at - a.x) / ((b.x - a.x) || 1); }
+      return null;
+    };
+    return (Array.isArray(series) ? series : []).map((s) => {
+      const y = val(s, x); const py = pinnedX === null || pinnedX === undefined ? null : val(s, pinnedX);
+      return { label: s.label || '', color: s.color || '', y, pinnedY: py,
+        delta: (y !== null && py !== null) ? y - py : null, visible: s.visible !== false };
+    });
+  }
+  // Verified event seeds only (audit E/F §4, verified 12 Dec 2026). Budget is
+  // EXPECTED not official; Tuesday expiry rule provisional for 2027.
+  const EVENT_SEEDS = [
+    { date: '2027-02-01', type: 'budget', label: 'Union Budget 2027-28 (expected, not official)', source: 'widely reported; no official notice found', verifiedOn: '2026-12-12' },
+    { date: '2027-02-05', type: 'rbi', label: 'RBI MPC decision (meeting 3–5 Feb)', source: 'RBI FY27 schedule', verifiedOn: '2026-12-12' },
+    { date: '2027-01-27', type: 'fomc', label: 'FOMC decision', source: 'Federal Reserve revised tentative schedule 12 Nov 2026', verifiedOn: '2026-12-12' },
+    { date: '2027-03-17', type: 'fomc', label: 'FOMC decision', source: 'Federal Reserve revised tentative schedule 12 Nov 2026', verifiedOn: '2026-12-12' },
+    { date: '2027-04-28', type: 'fomc', label: 'FOMC decision', source: 'Federal Reserve revised tentative schedule 12 Nov 2026', verifiedOn: '2026-12-12' },
+    { date: '2027-06-09', type: 'fomc', label: 'FOMC decision', source: 'Federal Reserve revised tentative schedule 12 Nov 2026', verifiedOn: '2026-12-12' },
+    { date: '2027-07-28', type: 'fomc', label: 'FOMC decision', source: 'Federal Reserve revised tentative schedule 12 Nov 2026', verifiedOn: '2026-12-12' },
+    { date: '2027-09-15', type: 'fomc', label: 'FOMC decision', source: 'Federal Reserve revised tentative schedule 12 Nov 2026', verifiedOn: '2026-12-12' },
+    { date: '2027-11-17', type: 'fomc', label: 'FOMC decision (26–27 Oct = strategy meeting, no rate decision)', source: 'Federal Reserve revised tentative schedule 12 Nov 2026', verifiedOn: '2026-12-12' },
+    { date: '', type: 'expiry-rule', label: 'NIFTY weekly expiry Tuesday, monthly last Tuesday, holiday → previous trading day (2027 provisional until NSE holiday circular; derive dates from live chain)', source: 'expiry schedule summary', verifiedOn: '2026-12-12' }
+  ];
+  function eventsInWindow(events, fromIso, toIso) {
+    return (Array.isArray(events) ? events : []).filter((e) => e && e.date && e.date >= fromIso && e.date <= toIso)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+
   return {
     CONFIG,
     FEES,
@@ -1380,6 +1539,9 @@
     rankCandidates,
     buildRollCandidates,
     evaluateRollCandidate,
-    bestRollCandidate
+    bestRollCandidate,
+    quoteBounds, isStaleQuote, chainAgeLabel, markValue,
+    dashboardAggregate, powerBiCsv, aggregateRisk, crosshairData,
+    EVENT_SEEDS, eventsInWindow
   };
 });

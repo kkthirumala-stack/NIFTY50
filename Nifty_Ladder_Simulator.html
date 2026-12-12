@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NIFTY 3-Leg Step-Down Ladder Payoff & Greeks Simulator</title>
+  <title>NIFTY 5-Leg Ladder (2 baseline + 3 smoothing) Payoff & Greeks Simulator</title>
   <style>
     :root {
       --bg: #f8fafc;
@@ -408,13 +408,182 @@
       background: #e2e8f0;
     }
   </style>
+<script src="./payoff-math.js"></script>
+<script>
+/* Master round shared UI: attachCrosshair + dashboard chart painters.
+   Hover/touch crosshair readout, click-to-pin (delta vs pin), series
+   toggles, data-table toggle, PNG export. Pure data math lives in
+   PayoffMath.crosshairData (unit-tested). */
+(function () {
+  'use strict';
+  var fmtRs = function (v) { return v === null || v === undefined || !isFinite(v) ? '--'
+    : (v < 0 ? '-₹' : '₹') + Math.abs(Math.round(v)).toLocaleString('en-IN'); };
+  window.MasterFmtRs = fmtRs;
+  window.attachCrosshair = function (canvas, opts) {
+    if (!canvas || canvas.dataset.crosshairAttached) return null;
+    canvas.dataset.crosshairAttached = '1';
+    var host = document.createElement('div');
+    host.className = 'crosshair-host';
+    host.style.cssText = 'font-size:11px;margin:6px 0;';
+    var readout = document.createElement('div');
+    readout.className = 'crosshair-readout';
+    readout.textContent = 'Hover / touch the chart for spot + P&L · click to pin a marker';
+    var controls = document.createElement('div');
+    controls.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0;';
+    var tableBox = document.createElement('div');
+    tableBox.hidden = true; tableBox.style.cssText = 'max-height:220px;overflow:auto;';
+    host.appendChild(controls); host.appendChild(readout); host.appendChild(tableBox);
+    (canvas.parentNode || document.body).insertBefore(host, canvas.nextSibling);
+    var visible = {};
+    function seriesList() {
+      var s = (opts.series ? opts.series() : []) || [];
+      return s.map(function (x) { return { label: x.label, color: x.color, valueAt: x.valueAt,
+        points: x.points, visible: visible[x.label] !== false && x.visible !== false }; });
+    }
+    function buildToggles() {
+      controls.innerHTML = '';
+      seriesList().forEach(function (s) {
+        var lab = document.createElement('label');
+        lab.style.cssText = 'display:inline-flex;gap:4px;align-items:center;cursor:pointer;';
+        var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = s.visible;
+        cb.addEventListener('change', function () { visible[s.label] = cb.checked; if (opts.onToggle) opts.onToggle(s.label, cb.checked); });
+        lab.appendChild(cb); lab.appendChild(document.createTextNode(s.label)); controls.appendChild(lab);
+      });
+      var tb = document.createElement('button'); tb.type = 'button'; tb.textContent = 'Data table';
+      tb.addEventListener('click', function () {
+        tableBox.hidden = !tableBox.hidden;
+        if (!tableBox.hidden) tableBox.innerHTML = buildTable();
+      });
+      controls.appendChild(tb);
+      var pb = document.createElement('button'); pb.type = 'button'; pb.textContent = 'PNG';
+      pb.title = 'Download this chart as PNG';
+      pb.addEventListener('click', function () {
+        var a = document.createElement('a'); a.download = (opts.pngName || 'payoff-chart') + '.png';
+        a.href = canvas.toDataURL('image/png'); a.click();
+      });
+      controls.appendChild(pb);
+      if (opts.extraButtons) opts.extraButtons(controls);
+    }
+    function buildTable() {
+      var plot = opts.getPlot && opts.getPlot(); if (!plot) return '<p>No chart data yet.</p>';
+      var step = opts.xStep || 50, s = seriesList().filter(function (x) { return x.visible; });
+      var rows = '';
+      for (var x = Math.ceil(plot.minX / step) * step; x <= plot.maxX; x += step) {
+        var vals = window.PayoffMath ? PayoffMath.crosshairData(s, x, pinned) : [];
+        rows += '<tr><td>' + Math.round(x).toLocaleString('en-IN') + '</td>' +
+          vals.map(function (v) { return '<td style="text-align:right">' + fmtRs(v.y) + '</td>'; }).join('') + '</tr>';
+      }
+      return '<table style="border-collapse:collapse;font-size:11px"><thead><tr><th>' + (opts.xLabel || 'Spot') + '</th>' +
+        s.map(function (x) { return '<th>' + x.label + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table>';
+    }
+    var pinned = null, downX = null;
+    function xAt(clientX) {
+      var plot = opts.getPlot && opts.getPlot(); if (!plot || !plot.width) return null;
+      var rect = canvas.getBoundingClientRect();
+      var px = clientX - rect.left;
+      if (px < plot.left || px > plot.left + plot.width) return null;
+      return plot.minX + (px - plot.left) / plot.width * (plot.maxX - plot.minX);
+    }
+    function show(x) {
+      if (x === null) { readout.textContent = pinned !== null
+        ? 'Pinned at ' + Math.round(pinned).toLocaleString('en-IN') + ' — hover to compare, click again to move pin'
+        : 'Hover / touch the chart for spot + P&L · click to pin a marker'; return; }
+      var vals = window.PayoffMath ? PayoffMath.crosshairData(seriesList(), x, pinned) : [];
+      readout.innerHTML = '<strong>' + (opts.xLabel || 'Spot') + ' ' + Math.round(x).toLocaleString('en-IN') + '</strong> · ' +
+        vals.filter(function (v) { return v.visible; }).map(function (v) {
+          return v.label + ' ' + fmtRs(v.y) + (v.delta !== null ? ' (Δ vs pin ' + fmtRs(v.delta) + ')' : '');
+        }).join(' · ') + (pinned !== null ? ' · pin ' + Math.round(pinned).toLocaleString('en-IN') : '');
+      if (opts.onHover) opts.onHover(x, pinned);
+    }
+    canvas.addEventListener('mousemove', function (e) { show(xAt(e.clientX)); });
+    canvas.addEventListener('touchmove', function (e) { if (e.touches[0]) show(xAt(e.touches[0].clientX)); }, { passive: true });
+    canvas.addEventListener('mouseleave', function () { show(null); });
+    canvas.addEventListener('pointerdown', function (e) { downX = e.clientX; });
+    canvas.addEventListener('pointerup', function (e) {
+      if (downX !== null && Math.abs(e.clientX - downX) < 5) {
+        var x = xAt(e.clientX);
+        if (x !== null) { pinned = (pinned !== null && Math.abs(pinned - x) < 1) ? null : x; show(x); if (opts.onPin) opts.onPin(pinned); }
+      }
+      downX = null;
+    });
+    buildToggles();
+    return { refresh: buildToggles, getPinned: function () { return pinned; }, readout: readout };
+  };
+  /* Dashboard painters: bars / line with hover value readout (title + div). */
+  function prep(canvas, h) {
+    var rect = canvas.getBoundingClientRect(); var w = rect.width || canvas.clientWidth || 600;
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width = w * dpr; canvas.height = (h || 180) * dpr; canvas.style.height = (h || 180) + 'px'; canvas.style.width = '100%';
+    var ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr); return { ctx: ctx, w: w, h: h || 180 };
+  }
+  window.MasterCharts = {
+    bars: function (canvas, items, opts) {
+      opts = opts || {}; if (!canvas) return;
+      var p = prep(canvas, opts.height), ctx = p.ctx;
+      ctx.font = '10px sans-serif'; ctx.fillStyle = '#64748b';
+      ctx.fillText((opts.title || '') + (opts.measure ? ' — ' + opts.measure : ''), 4, 12);
+      if (!items || !items.length) { ctx.fillText(opts.empty || 'No data in scope.', 4, 32); canvas._masterBars = []; return; }
+      var vals = items.map(function (i) { return Number(i.value) || 0; });
+      var lo = Math.min(0, Math.min.apply(null, vals)), hi = Math.max(0, Math.max.apply(null, vals));
+      var top = 20, bot = p.h - 28, plotH = bot - top, span = (hi - lo) || 1;
+      var y0 = top + (hi / span) * plotH, bw = Math.max(2, (p.w - 16) / items.length - 3);
+      canvas._masterBars = items.map(function (it, i) {
+        var x = 8 + i * ((p.w - 16) / items.length), v = Number(it.value) || 0;
+        var y = top + ((hi - v) / span) * plotH;
+        ctx.fillStyle = v >= 0 ? '#16a34a' : '#dc2626';
+        ctx.fillRect(x, Math.min(y, y0), bw, Math.max(1, Math.abs(y0 - y)));
+        ctx.fillStyle = '#64748b'; ctx.save(); ctx.translate(x + bw / 2, bot + 4); ctx.rotate(-0.5);
+        ctx.textAlign = 'right'; ctx.fillText(String(it.label).slice(0, 22), 0, 8); ctx.restore();
+        return { x: x, w: bw, label: it.label, value: v, extra: it.extra || '' };
+      });
+      ctx.strokeStyle = '#94a3b8'; ctx.beginPath(); ctx.moveTo(4, y0); ctx.lineTo(p.w - 4, y0); ctx.stroke();
+      if (!canvas.dataset.barHover) { canvas.dataset.barHover = '1';
+        canvas.addEventListener('mousemove', function (e) {
+          var r = canvas.getBoundingClientRect(), mx = e.clientX - r.left;
+          var b = (canvas._masterBars || []).find(function (x) { return mx >= x.x && mx <= x.x + x.w + 3; });
+          canvas.title = b ? b.label + ': ' + fmtRs(b.value) + (b.extra ? ' · ' + b.extra : '') : '';
+          var ro = canvas.parentNode && canvas.parentNode.querySelector('.chart-hover-readout');
+          if (ro) ro.textContent = canvas.title;
+        }); }
+    },
+    line: function (canvas, points, opts) {
+      opts = opts || {}; if (!canvas) return;
+      var p = prep(canvas, opts.height), ctx = p.ctx;
+      ctx.font = '10px sans-serif'; ctx.fillStyle = '#64748b';
+      ctx.fillText((opts.title || '') + (opts.measure ? ' — ' + opts.measure : ''), 4, 12);
+      if (!points || points.length < 2) { ctx.fillText(opts.empty || 'No data in scope.', 4, 32); return; }
+      var vals = points.map(function (x) { return x.y; });
+      var lo = Math.min.apply(null, vals.concat([0])), hi = Math.max.apply(null, vals.concat([0]));
+      var top = 20, bot = p.h - 18, span = (hi - lo) || 1;
+      var X = function (i) { return 8 + i / (points.length - 1) * (p.w - 16); };
+      var Y = function (v) { return top + ((hi - v) / span) * (bot - top); };
+      ctx.strokeStyle = '#94a3b8'; ctx.beginPath(); ctx.moveTo(4, Y(0)); ctx.lineTo(p.w - 4, Y(0)); ctx.stroke();
+      ctx.strokeStyle = opts.color || '#2563eb'; ctx.lineWidth = 2; ctx.beginPath();
+      points.forEach(function (pt, i) { i ? ctx.lineTo(X(i), Y(pt.y)) : ctx.moveTo(X(i), Y(pt.y)); }); ctx.stroke();
+      canvas._masterLine = { points: points, X: X };
+      if (!canvas.dataset.lineHover) { canvas.dataset.lineHover = '1';
+        canvas.addEventListener('mousemove', function (e) {
+          var m = canvas._masterLine; if (!m) return;
+          var r = canvas.getBoundingClientRect(), mx = e.clientX - r.left;
+          var i = Math.round((mx - 8) / Math.max(1, r.width - 16) * (m.points.length - 1));
+          i = Math.max(0, Math.min(m.points.length - 1, i));
+          var pt = m.points[i];
+          canvas.title = (pt.label || '') + ' ' + fmtRs(pt.y) + (pt.extra ? ' · ' + pt.extra : '');
+          var ro = canvas.parentNode && canvas.parentNode.querySelector('.chart-hover-readout');
+          if (ro) ro.textContent = canvas.title;
+        }); }
+    }
+  };
+})();
+</script>
+
 </head>
 <body>
   <div class="container">
     <div class="header">
       <div>
-        <h1>NIFTY 3-Leg Gradual Step-Down Ladder &amp; Greeks Simulator</h1>
-        <p>Baseline (+1x 26200 CE @ ₹369.05, -4x 26700 CE @ ₹185.00) + Custom 3-Leg Smoothing Ladder | Lot Size: 65</p>
+        <h1>NIFTY 5-Leg Ladder (2 baseline + 3 smoothing) &amp; Greeks Simulator</h1>
+        <p>Baseline (+1x 26200 CE @ ~₹369.05, -4x 26700 CE @ ~₹185.00 — undated defaults, edit to fills) + Custom 3-Leg Smoothing Ladder | Lot Size: 65 · spot/IV/DTE sliders are defaults (25922 / 13% / 31d), not live</p>
       </div>
       <div id="zeroLossBadge" class="badge warn">Checking both tails…</div>
     </div>
@@ -507,10 +676,11 @@
           <strong>Added Debit:</strong> <span id="debitSummary">470.0 pts (₹30,550)</span><br>
           <strong>Tail-Cap Buffer (upside only):</strong> <span id="bufferSummary">470.95 pts (₹30,612)</span><br>
           <strong>Downside Floor (expiry, spot below all strikes):</strong> <span id="floorSummary">—</span><br>
-          <span>Badge tests BOTH tails: zero-loss only if the downside floor and the capped tail are both ≥ ₹0. Entry LTPs are undated defaults — edit them to your fills.</span>
+          <span>Badge tests BOTH tails: zero-loss only if the downside floor and the capped tail are both ≥ ₹0. All entry LTPs (baseline 26200@369.05 / 26700@185.00 and smoothing legs) and spot/IV/DTE sliders are undated defaults — edit them to your fills. T+N P&L and Greeks are ~model (Black-Scholes, r=6.5%).</span>
         </div>
 
         <button class="btn-reset" id="resetBtn">Reset Defaults</button>
+        <button class="btn-reset" id="ladderCsvBtn" type="button">Export legs + payoff CSV (provenance)</button>
       </div>
 
       <!-- Chart, Table & Metrics Panel -->
@@ -521,7 +691,7 @@
             <div class="stat-value" id="statExpiryPnl">₹0</div>
           </div>
           <div class="stat-box">
-            <div class="stat-label">Ladder T+N P&amp;L</div>
+            <div class="stat-label">Ladder T+N P&amp;L (~model)</div>
             <div class="stat-value" id="statTheoPnl">₹0</div>
           </div>
           <div class="stat-box">
@@ -594,7 +764,7 @@
                 <tr>
                   <th>NIFTY Spot</th>
                   <th>Ladder Expiry P&amp;L</th>
-                  <th>Ladder T+N P&amp;L</th>
+                  <th>Ladder T+N P&amp;L (~model)</th>
                   <th>1x4 Unsmoothed</th>
                   <th>Improvement</th>
                   <th>Net Delta</th>
@@ -610,7 +780,7 @@
 
     <!-- Active Position Breakdown Table -->
     <div class="card">
-      <div class="card-title">Complete 5-Leg Smoothed Strategy &amp; Individual Leg Greeks</div>
+      <div class="card-title">Complete 5-Leg Smoothed Strategy &amp; Individual Leg Greeks (~model)</div>
       <div style="overflow-x: auto;">
         <table class="legs-table">
           <thead>
@@ -1053,5 +1223,30 @@
     window.addEventListener("resize", updateUI);
     window.addEventListener("load", updateUI);
   </script>
+<script>
+    if (window.attachCrosshair) {
+      attachCrosshair(document.getElementById('payoffCanvas'), {
+        xLabel: 'Spot', xStep: 100, pngName: 'ladder-payoff',
+        getPlot: () => { const c = document.getElementById('payoffCanvas');
+          return { left: 0, width: c.clientWidth || 600, minX: 25200, maxX: 27800 }; },
+        series: () => { const inp = getInputs(); const legs = getLegs(inp); return [
+          { label: 'Expiry payoff', color: '#059669', valueAt: (x) => calcLadderExpiry(x, legs) },
+          { label: 'T+N ~model', color: '#2563eb', valueAt: (x) => calcPortfolioSnapshot(x, inp.dte, inp.iv, legs).theoPnl },
+          { label: 'Baseline expiry', color: '#94a3b8', valueAt: (x) => calcBaselineExpiry(x) }
+        ]; }
+      });
+    }
+    document.getElementById('ladderCsvBtn')?.addEventListener('click', () => {
+      const inp = getInputs(); const legs = getLegs(inp);
+      const rows = [['role','dir','lots','strike','entry_price','provenance'],
+        ...legs.map(l => [l.role, l.dir, l.lots, l.strike, l.price, 'undated default — edit to fill']),
+        [], ['spot','expiry_pnl','tn_model_pnl','provenance']];
+      for (let x = 25200; x <= 27800; x += 100)
+        rows.push([x, Math.round(calcLadderExpiry(x, legs)), Math.round(calcPortfolioSnapshot(x, inp.dte, inp.iv, legs).theoPnl), 'expiry exact given entries; T+N ~model']);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' }));
+      a.download = 'ladder-payoff.csv'; a.click(); URL.revokeObjectURL(a.href);
+    });
+</script>
 </body>
 </html>
