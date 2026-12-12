@@ -822,10 +822,23 @@
     };
     const risk = Number(riskPct);
     const dd = Number(ddPct);
+    // Capital needed to size exactly 1 set under each cap, so a 0-set
+    // binding cap can explain itself instead of dead-ending (enhance3).
+    const capitalForOne = (perSet, pct) => {
+      const d = Number(perSet);
+      if (!Number.isFinite(d) || d <= 0) return null;
+      if (pct === null) return d; // margin cap: capital must cover margin
+      return Number.isFinite(pct) && pct > 0 ? d / (pct / 100) : null;
+    };
     return {
       byMargin: lotsBy(marginPerSet, cap),
       byMaxLoss: lotsBy(maxLossPerSet, Number.isFinite(risk) && risk > 0 ? cap * risk / 100 : NaN),
-      byDrawdown: lotsBy(drawdownPerSet, Number.isFinite(dd) && dd > 0 ? cap * dd / 100 : NaN)
+      byDrawdown: lotsBy(drawdownPerSet, Number.isFinite(dd) && dd > 0 ? cap * dd / 100 : NaN),
+      capitalForOneSet: {
+        byMargin: capitalForOne(marginPerSet, null),
+        byMaxLoss: capitalForOne(maxLossPerSet, risk),
+        byDrawdown: capitalForOne(drawdownPerSet, dd)
+      }
     };
   }
 

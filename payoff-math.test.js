@@ -573,6 +573,15 @@ test('enhance2 E5: positionSizing caps, unbounded max loss is n/a not a number',
   assert.equal(s2.byMaxLoss, null);
   assert.equal(s2.byDrawdown, null);
   assert.equal(PM.positionSizing({ capital: 0 }), null);
+  // enhance3: capital needed for 1 set under each cap (0-set explanation).
+  assert.equal(s.capitalForOneSet.byMargin, 73320);
+  assert.equal(s.capitalForOneSet.byMaxLoss, 23400 / 0.02); // ₹11,70,000 at 2%
+  assert.equal(s.capitalForOneSet.byDrawdown, 100859 / 0.10);
+  assert.equal(s2.capitalForOneSet.byMaxLoss, null, 'unlimited max loss: no finite capital');
+  assert.equal(s2.capitalForOneSet.byDrawdown, null);
+  const s3 = PM.positionSizing({ capital: 1000000, marginPerSet: 73320, maxLossPerSet: 32341, drawdownPerSet: null, riskPct: 2, ddPct: 10 });
+  assert.equal(s3.byMaxLoss, 0);
+  assert.ok(Math.ceil(s3.capitalForOneSet.byMaxLoss) === 1617050);
 });
 
 test('enhance2 E3/R-14: simulatePaths marks at horizon, deterministic rng, touch stats', () => {

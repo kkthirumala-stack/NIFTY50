@@ -6334,6 +6334,18 @@
         if (r) { const v = r.callIv || r.putIv || 0; if (v > 0) return v; }
         return PayoffMath.CONFIG.DEFAULT_IV * 100;
       }
+      // THE 1-sigma expected move (enhance3): spot x ATM IV (CE-first, the
+      // dashboard ATM IV) x sqrt(years). Dashboard range, analysis
+      // Expected Move, exec range, payoff-chart sigma bands and the
+      // Scenario & Risk 1-sigma band all route through here so they can
+      // never disagree. (atmIvDecimal() CE+PE-average remains the pricing
+      // / POP / model-mark vol and is labelled as such where shown; it is
+      // NOT the expected-move IV. A1's validated EM legs keep their own
+      // definition in the template note.) Returns null when unusable.
+      function expectedMoveSigma(spot, years) {
+        const ivDec = atmIvCeFirstPct() / 100;
+        return (spot > 0 && ivDec > 0 && years > 0) ? spot * ivDec * Math.sqrt(years) : null;
+      }
       // ATM IV (CE+PE average at the ATM strike) for one chain payload —
       // the same convention as atmIvDecimal(), but for a named expiry
       // instead of the selected main expiry. Decimal, or null when the
@@ -7198,9 +7210,8 @@
         const emEl = document.getElementById('mExpMove');
         if (emEl) {
           const spotNow = getSpot();
-          const ivDec = atmIvCeFirstPct() / 100;
-          const yrsNow = Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry()));
-          const expMove = (spotNow > 0 && ivDec > 0) ? spotNow * ivDec * Math.sqrt(yrsNow) : null;
+          const yrsNow = timeToExpiryYearsFor(effectiveExpiry()); // no floor: past expiry => '--', same as dashboard
+          const expMove = expectedMoveSigma(spotNow, yrsNow);
           emEl.textContent = expMove !== null ? `±${formatMoney(expMove)}` : '--';
         }
 
@@ -7392,8 +7403,7 @@
         // Expected-move bands (±1σ / ±2σ around the spot, from the ATM IV
         // and the effective expiry). Shaded behind the payoff curves so the
         // profit zone can be read against the likely range at a glance.
-        const sigmaRange = PayoffMath.getOneSigmaRange(center, atmIvDecimal() * 100, Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry())) * 365);
-        const em = sigmaRange ? { move: sigmaRange.sigma } : { move: 0 };
+        const em = { move: expectedMoveSigma(center, timeToExpiryYearsFor(effectiveExpiry())) || 0 };
         if (em.move > 0) {
           const band = (lo, hi, fill) => {
             const bx0 = Math.max(pad.left, x(lo)), bx1 = Math.min(width - pad.right, x(hi));
@@ -7807,7 +7817,7 @@
           }).join('');
           return `<tr><td><strong>${pct > 0 ? '+' : ''}${pct}%</strong> (${format(s, 0)})</td>${cells}</tr>`;
         }).join('');
-        const matrix = `<h4 style="margin:8px 0 4px;">Stress matrix — P/L ₹ by spot × date <span class="muted">(pre-expiry ~model at ATM IV ${(vol * 100).toFixed(1)}%, r 6.5%; expiry exact${hasMixedExpiries() ? '; mixed expiries settle each leg at its own expiry in the last column' : ''})</span></h4>`
+        const matrix = `<h4 style="margin:8px 0 4px;">Stress matrix — P/L ₹ by spot × date <span class="muted">(pre-expiry ~model at ATM IV (CE+PE avg, pricing vol) ${(vol * 100).toFixed(1)}%, r 6.5%; expiry exact${hasMixedExpiries() ? '; mixed expiries settle each leg at its own expiry in the last column' : ''})</span></h4>`
           + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th>Spot move</th>${cols.map((c) => `<th class="num">${c.label}</th>`).join('')}</tr></thead><tbody>${matrixRows}</tbody></table></div>`
           + `<div class="muted" style="font-size:11px;">Green cells reach the PT50 level${ptLevel !== null ? ` (${formatMoney(ptLevel)})` : ''}; red cells breach the −3× credit stop${stopLevel !== null ? ` (${formatMoney(stopLevel)})` : ' (n/a — debit structure)'}.</div>`;
 
@@ -7822,9 +7832,13 @@
         const straddle = straddleLive
           ? straddleQuotes[0] + straddleQuotes[1]
           : (optionModelPrice('CE', spot, atm, mainYears, vol) || 0) + (optionModelPrice('PE', spot, atm, mainYears, vol) || 0);
-        const sigma = spot * vol * Math.sqrt(Math.max(mainYears, 0.0001));
-        const beTxt = (stats.breakevens || []).filter(Number.isFinite).map((be) =>
-          `${format(be, 0)} (${((be - spot) / sigma >= 0 ? '+' : '')}${((be - spot) / sigma).toFixed(2)}σ, ${((be / spot - 1) * 100 >= 0 ? '+' : '')}${((be / spot - 1) * 100).toFixed(1)}%)`).join(' · ') || '--';
+        // 1-sigma band: same expectedMoveSigma path (CE-first ATM IV) as
+        // the dashboard/analysis — NOT the CE+PE-average pricing vol above,
+        // which read 12.7% / ±285 against the dashboard's 13.1% / ±293.
+        const emIvPct = atmIvCeFirstPct();
+        const sigma = expectedMoveSigma(spot, mainYears) || 0; // no floor (past expiry => 0 band, analysis '--')
+        const beTxt = sigma > 0 ? ((stats.breakevens || []).filter(Number.isFinite).map((be) =>
+          `${format(be, 0)} (${((be - spot) / sigma >= 0 ? '+' : '')}${((be - spot) / sigma).toFixed(2)}σ, ${((be / spot - 1) * 100 >= 0 ? '+' : '')}${((be / spot - 1) * 100).toFixed(1)}%)`).join(' · ') || '--') : '--';
         const obs = (window.historicalCsv && Array.isArray(window.historicalCsv.observations))
           ? window.historicalCsv.observations : [];
         const impliedPct = straddle / spot * 100;
@@ -7835,12 +7849,12 @@
           ? realized.histogram.map((b) => `${b.lo}–${b.hi}%:${'█'.repeat(Math.min(24, Math.round(b.count / Math.max(1, realized.count) * 48)))} ${b.count}`).join('<br>')
           : '';
         const expected = `<h4 style="margin:12px 0 4px;">Expected move vs realized</h4>`
-          + `<div>Live chain: ATM straddle ${straddleLive ? '' : '~model '}${format(straddle, 1)} pts = ±${impliedPct.toFixed(2)}% implied move to ${state.expiry || 'expiry'} (${dte} DTE). 1σ band ±${format(sigma, 0)} pts (${format(spot - sigma, 0)}–${format(spot + sigma, 0)}) at ATM IV ${(vol * 100).toFixed(1)}%. Breakeven(s): ${beTxt}.</div>`
+          + `<div>Live chain: ATM straddle ${straddleLive ? '' : '~model '}${format(straddle, 1)} pts = ±${impliedPct.toFixed(2)}% implied move to ${state.expiry || 'expiry'} (${dte} DTE). 1σ band ±${format(sigma, 0)} pts (${format(spot - sigma, 0)}–${format(spot + sigma, 0)}) at ATM IV (CE) ${emIvPct.toFixed(1)}% — same expected-move IV as the dashboard/analysis. Breakeven(s): ${beTxt}.</div>`
           + (realized
             ? `<div style="margin-top:4px;">Historical (observed daily closes, ${obs.length} obs to ${obs[obs.length - 1].iso}; overlapping 45-calendar-day windows, n=${realized.count}): |move| median ${realized.medianAbsPct.toFixed(2)}%, mean ${realized.meanAbsPct.toFixed(2)}%, p90 ${realized.p90AbsPct.toFixed(2)}%, max ${realized.maxAbsPct.toFixed(2)}%. ${realized.shareWithinBandPct !== null ? `${realized.shareWithinBandPct.toFixed(1)}% of past 45-day moves stayed inside today's straddle-implied ±${impliedPct.toFixed(2)}%.` : ''}</div>`
               + `<div class="muted" style="font-family:monospace; font-size:11px; margin-top:4px;">|45-day move| histogram<br>${histTxt}</div>`
             : '<div class="muted" style="margin-top:4px;">Historical realized moves unavailable — daily history (chain-data-daily.csv) not loaded yet.</div>')
-          + `<div style="margin-top:4px;">IV vs HV: ATM IV ${(vol * 100).toFixed(1)}% (live chain)${hv20 !== null ? ` · HV20 ${(hv20 * 100).toFixed(1)}%` : ''}${hv45 !== null ? ` · HV45 ${(hv45 * 100).toFixed(1)}%` : ''} <span class="muted">(HV = realised close-to-close vol from observed closes)</span></div>`;
+          + `<div style="margin-top:4px;">IV vs HV: ATM IV (CE) ${emIvPct.toFixed(1)}% (live chain)${hv20 !== null ? ` · HV20 ${(hv20 * 100).toFixed(1)}%` : ''}${hv45 !== null ? ` · HV45 ${(hv45 * 100).toFixed(1)}%` : ''} <span class="muted">(HV = realised close-to-close vol from observed closes)</span></div>`;
 
         // E4 — liquidity from the chain payload only.
         const liqRows = state.legs.map((leg) => {
@@ -7913,6 +7927,18 @@
           const bindingLots = binding.length ? Math.min(...binding) : null;
           sizingHtml += `<div>Per set: est. margin ${formatMoney(marginPerSet)} · max loss ${maxLossPerSet === null ? 'Unlimited' : formatMoney(maxLossPerSet)} · validated max drawdown ${ddPerSet ? `${formatMoney(ddPerSet)} (${ddMeasure})` : 'n/a (custom legs / not stored)'}.</div>`
             + `<div style="margin-top:4px;">Lots by est. margin: <strong>${lotsTxt(sizing.byMargin)}</strong> · by max-loss ≤ ${riskPct}% of capital: <strong>${lotsTxt(sizing.byMaxLoss)}</strong> · by drawdown ≤ ${ddPct}% of capital: <strong>${lotsTxt(sizing.byDrawdown)}</strong>${bindingLots !== null ? ` · <strong>binding cap: ${bindingLots} set${bindingLots === 1 ? '' : 's'}</strong>` : ''}.</div>`;
+          if (bindingLots === 0) {
+            // Explain the dead end: which cap(s) bind at 0, the budget vs
+            // per-set amount, and the capital needed for 1 set per cap.
+            const cap1 = sizing.capitalForOneSet || {};
+            const capTxt = (v) => v === null || v === undefined ? 'n/a' : formatMoney(Math.ceil(v));
+            const reasons = [];
+            if (sizing.byMargin === 0) reasons.push(`est. margin/set ${formatMoney(marginPerSet)} exceeds capital ${formatMoney(capital)}`);
+            if (sizing.byMaxLoss === 0) reasons.push(`max loss/set ${formatMoney(maxLossPerSet)} exceeds ${riskPct}% of ${formatMoney(capital)} capital (${formatMoney(capital * riskPct / 100)} budget)`);
+            if (sizing.byDrawdown === 0) reasons.push(`validated drawdown/set ${formatMoney(ddPerSet)} exceeds ${ddPct}% of ${formatMoney(capital)} capital (${formatMoney(capital * ddPct / 100)} budget)`);
+            sizingHtml += `<div style="margin-top:4px;"><strong>0 sets:</strong> ${reasons.join('; ')} — raise capital or the risk % to size ≥1 set.</div>`
+              + `<div style="margin-top:4px;">Capital needed for 1 set — by est. margin: <strong>${capTxt(cap1.byMargin)}</strong> · by max-loss ≤ ${riskPct}%: <strong>${capTxt(cap1.byMaxLoss)}</strong> · by drawdown ≤ ${ddPct}%: <strong>${capTxt(cap1.byDrawdown)}</strong>.</div>`;
+          }
           if (bindingLots !== null && bindingLots > 0) {
             const rows = [1, bindingLots].filter((v, i, a) => a.indexOf(v) === i).map((n) =>
               `<tr><td>${n} set${n === 1 ? '' : 's'}</td><td class="num">${formatMoney(marginPerSet * n)}</td><td class="num">${maxLossPerSet === null ? 'Unlimited' : formatMoney(maxLossPerSet * n)}</td><td class="num">${ddPerSet ? formatMoney(ddPerSet * n) : 'n/a'}</td></tr>`).join('');
@@ -10071,14 +10097,11 @@
         set('dashIvPct', (skew && atmIv > 0 && skew.ivPct != null) ? String(skew.ivPct) + '%' : '--');
         const mp = getMaxPain();
         set('dashMaxPain', mp ? format(mp) : (txt('liveMaxPain') || '--'));
-        const dte = timeToExpiryYears() * 365.25;
         const cleanSpot = Number(String(spot).replace(/,/g, ""));
-        if (Number.isFinite(cleanSpot) && Number.isFinite(atmIv) && atmIv > 0 && Number.isFinite(dte) && dte > 0) {
-          const range = PayoffMath.getOneSigmaRange(cleanSpot, atmIv, dte);
-          set('dashRange', range ? `${format(Math.round(range.lower))} – ${format(Math.round(range.upper))}` : '--');
-        } else {
-          set('dashRange', '--');
-        }
+        // Same expectedMoveSigma path as analysis/scenario (selected-expiry
+        // horizon here; analysis/scenario use the legs' effective expiry).
+        const dashSigma = expectedMoveSigma(cleanSpot, timeToExpiryYears());
+        set('dashRange', dashSigma !== null ? `${format(Math.round(cleanSpot - dashSigma))} – ${format(Math.round(cleanSpot + dashSigma))}` : '--');
         // Spot % change vs the previous daily close (real NSE closes from
         // chain-data-daily.csv — the same series the backtests run on).
         const histObs = window.historicalCsv?.observations || [];
@@ -15235,8 +15258,7 @@ function finishBacktest() {
          set('execConf', conf + '%');
          // Same 1-sigma expected move as the dashboard strip (spot x ATM IV x sqrt(T)),
          // so both panels always agree; maxPain +/- 200 was a different, arbitrary band.
-         const execYrs = timeToExpiryYears();
-         const execMove = (spot > 0 && execYrs > 0) ? spot * (atmIvCeFirstPct() / 100) * Math.sqrt(execYrs) : null;
+         const execMove = expectedMoveSigma(spot, timeToExpiryYears());
          set('execRange', execMove !== null ? format(Math.round(spot - execMove)) + ' \u2013 ' + format(Math.round(spot + execMove)) : '--');
          set('execAlerts', alerts.join(', '));
          const r = document.getElementById('execRationale');
@@ -16575,8 +16597,7 @@ function finishBacktest() {
 
         // Expected-move bands (±1σ / ±2σ around the spot, from the ATM IV
         // and the effective expiry) — same bands as the main payoff chart.
-        const sigmaRange = PayoffMath.getOneSigmaRange(center, atmIvDecimal() * 100, Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry())) * 365);
-        const em = sigmaRange ? { move: sigmaRange.sigma } : { move: 0 };
+        const em = { move: expectedMoveSigma(center, timeToExpiryYearsFor(effectiveExpiry())) || 0 };
         if (em.move > 0) {
           const band = (lo, hi, fill) => {
             const bx0 = Math.max(pad.left, x(lo)), bx1 = Math.min(width - pad.right, x(hi));

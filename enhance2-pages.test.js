@@ -66,7 +66,7 @@ test('enhance2 R-6: ladder badge tests both tails; defaults are not zero-loss', 
 
 test('enhance2 R-11/R-12: portfolio strip, clear and export are tab-scoped', () => {
   const s = read('Nifty_Portfolio.html');
-  assert.match(s, /const open = visibleList\(\);\s*\n\s*const openPnl = livePnlFor\(open\);/);
+  assert.match(s, /const open = visibleList\(\);[\s\S]*?const openPnl = open\.length \? livePnlFor\(open\) : 0;/); // enhance3: empty open = ₹0
   assert.doesNotMatch(s, /const open = visiblePositions\(\);\s*\n\s*const openPnl/);
   assert.match(s, /tabClosed = closedTrades\.filter/);
   assert.match(s, /unpriced excl\./);
@@ -81,4 +81,54 @@ test('enhance2 R-13: V2 margin guard removed (no double-count)', () => {
   const fn = s.slice(s.indexOf('function displayMargin'), s.indexOf('function suggestionMatchesView'));
   assert.match(fn, /addedExposure: 0/);
   assert.doesNotMatch(fn, /exposure === 0/);
+});
+
+test('enhance3: portfolio Total = Realized when no open trades; paper labelled', () => {
+  const s = read('Nifty_Portfolio.html');
+  // Empty open list is exactly ₹0 open P&L, not unknown — Total shows Realized.
+  assert.match(s, /const openPnl = open\.length \? livePnlFor\(open\) : 0;/);
+  assert.match(s, /const total = openPnl === null \? null : openPnl \+ realized;/);
+  // Unpriced-closed caveat carried onto Total; open-unpriced stays unknown.
+  assert.match(s, /metric\('Total P&L', total === null \? '-- \(open unpriced\)' : signed\(total\) \+ \(unpriced \?/);
+  // No seeded/demo trades ship in the page; simulator saves are labelled
+  // paper, not the user's real trades.
+  assert.match(s, /Simulator \(paper — not a real trade\)/);
+  assert.match(s, /ships with no seeded\/demo trades/);
+  assert.doesNotMatch(s, /seedTrades|demoTrades|sampleTrades/);
+});
+
+test('enhance3: ratio honesty at top + sign-before-rupee formatting', () => {
+  const s = read('Nifty_50_1-4_Ratio_Strategy_Builder.html');
+  assert.doesNotMatch(s, /2026 & 2025 Historical Backtest/);
+  assert.match(s, /Sample-data backtest — not verified history/);
+  // Short honesty line sits under the header, before the backtester section.
+  const topNote = s.indexOf('Backtest figures on this page use a');
+  assert.ok(topNote > 0 && topNote < s.indexOf('Strategy Backtester:'), 'honesty line near top');
+  assert.match(s, /hardcoded sample, not verified history<\/strong> \(16 of 52 spots/);
+  // No +₹${...} / sign-after-₹ patterns remain for signed money.
+  assert.doesNotMatch(s, /\+₹\$\{/);
+  assert.doesNotMatch(s, />= 0 \? '\+' : ''\}₹/);
+  // Pure formatter extracted from the page: sign before ₹, no double sign.
+  const m = s.match(/const fmtINR = [\s\S]*?const fmtINRSigned = [\s\S]*?\n    \};/);
+  assert.ok(m, 'fmtINR/fmtINRSigned present');
+  const { fmtINR, fmtINRSigned } = new Function(m[0] + '; return { fmtINR, fmtINRSigned };')();
+  assert.equal(fmtINRSigned(-1366), '-₹1,366');
+  assert.equal(fmtINRSigned(1366), '+₹1,366');
+  assert.equal(fmtINRSigned(0), '+₹0');
+  assert.equal(fmtINR(-1366), '-₹1,366');
+  assert.equal(fmtINR(963327), '₹9,63,327');
+});
+
+test('enhance3: classic EM one path (expectedMoveSigma) in source', () => {
+  const s = read('Nifty_Strategy_Builder.html');
+  assert.match(s, /function expectedMoveSigma\(spot, years\)/);
+  // Dashboard, analysis, exec, both chart bands, scenario: >= 6 call sites
+  // plus the definition.
+  assert.ok((s.match(/expectedMoveSigma\(/g) || []).length >= 7, 'all EM surfaces route through helper');
+  // Scenario sigma no longer uses the CE+PE-average pricing vol.
+  assert.doesNotMatch(s, /const sigma = spot \* vol \* Math\.sqrt/);
+  assert.match(s, /const sigma = expectedMoveSigma\(spot, mainYears\)/);
+  // Sizing 0-set explanation wired to capitalForOneSet.
+  assert.match(s, /sizing\.capitalForOneSet/);
+  assert.match(s, /Capital needed for 1 set/);
 });

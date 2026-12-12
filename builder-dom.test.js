@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -2972,6 +2972,27 @@ test('enhance2 E1/E2/E4/E5: Scenario & Risk panel renders matrix, moves, liquidi
   assert.match(html, /not in feed/, 'fake chain has zero bid/ask -> not in feed, never invented');
   assert.match(html, /Position sizing/);
   assert.match(html, /binding cap/);
+  // enhance3 EM unification: Scenario 1-sigma band == analysis Expected
+  // Move (same expectedMoveSigma path, CE-first ATM IV), IV labelled (CE).
+  assert.match(html, /ATM IV \(CE\) 15\.0% — same expected-move IV/);
+  assert.match(html, /ATM IV \(CE\+PE avg, pricing vol\)/, 'stress-matrix pricing vol labelled distinctly');
+  // Helper math exact: spot x CE-first ATM IV (fake chain CE IV 15%) x sqrt(T).
+  const yrs = 45 / 365.25;
+  assert.ok(Math.abs(T.expectedMoveSigma(25698.9, yrs) - 25698.9 * (T.atmIvCeFirstPct() / 100) * Math.sqrt(yrs)) < 1e-9);
+  assert.equal(T.atmIvCeFirstPct(), 15);
+  assert.equal(T.expectedMoveSigma(0, 0.1), null);
+  assert.equal(T.expectedMoveSigma(25698.9, 0), null, 'past expiry: no floored fake EM');
+  // enhance3 sizing dead-end: tiny capital -> binding 0 explained in-line
+  // with capital needed for 1 set under each cap.
+  el(page, '#srCapital').value = '100000';
+  T.renderScenarioRisk();
+  const html0 = el(page, '#srBody').innerHTML;
+  assert.match(html0, /binding cap: 0 sets/);
+  assert.match(html0, /<strong>0 sets:<\/strong>/);
+  assert.match(html0, /exceeds/);
+  assert.match(html0, /raise capital or the risk % to size ≥1 set/);
+  assert.match(html0, /Capital needed for 1 set — by est\. margin:/);
+  assert.match(html0, /by max-loss ≤ 2%:/);
   // Margin display includes exposure now (condor > max loss).
   const margin = el(page, '#mMargin').textContent;
   assert.match(margin, /^₹[\d,]+$/);

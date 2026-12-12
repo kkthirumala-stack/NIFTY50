@@ -73,8 +73,9 @@
             </button>
           </div>
           <p class="text-xs text-gray-400 mt-1">
-            <strong>1:4 Call & Put Ratios</strong> + <strong>Downside Structures</strong> • <strong>2026 & 2025 Historical Backtest</strong> • <strong>All-6 Leaderboard</strong>
+            <strong>1:4 Call & Put Ratios</strong> + <strong>Downside Structures</strong> • <strong>Sample-data backtest — not verified history</strong> • <strong>All-6 Leaderboard</strong>
           </p>
+          <p class="text-[11px] text-rose-300 mt-1">⚠ Backtest figures on this page use a <strong>hardcoded sample, not verified history</strong> (16 of 52 spots disagree with observed NSE closes) and are <strong>not comparable</strong> to the validated 1:4 result — see the data-honesty note in the backtester section.</p>
         </div>
 
         <div class="bg-gray-900 border border-emerald-500/40 rounded-lg px-3.5 py-2 flex items-center gap-3 shrink-0">
@@ -487,6 +488,16 @@
   </div>
 
   <script>
+    // Sign-before-₹ money formatting (enhance3): -₹1,366, never ₹-1,366 or
+    // +₹-1,366. fmtINR: sign only when negative; fmtINRSigned: explicit +/−.
+    const fmtINR = (v) => {
+      const n = Math.round(Number(v));
+      return Number.isFinite(n) ? (n < 0 ? '-₹' : '₹') + Math.abs(n).toLocaleString('en-IN') : '--';
+    };
+    const fmtINRSigned = (v) => {
+      const n = Math.round(Number(v));
+      return Number.isFinite(n) ? (n < 0 ? '-₹' : '+₹') + Math.abs(n).toLocaleString('en-IN') : '--';
+    };
     // =========================================================================
     // 1. HARDCODED SAMPLE SERIES (2025 & 2026) — NOT verified market data.
 // Phase A audit (12 Dec 2026) checked all 52 spots against the observed
@@ -972,8 +983,8 @@
     function renderStrategyCards() {
       document.getElementById('twoStrategyGrid').innerHTML = twoStrategies.map((c, idx) => {
         const isSel = selectedSource.group === 'core' && selectedSource.idx === idx;
-        const mp = typeof c.evalRes.maxProfit === 'number' ? `₹${c.evalRes.maxProfit.toLocaleString('en-IN')}` : c.evalRes.maxProfit;
-        const ml = typeof c.evalRes.maxLoss === 'number' ? `₹${c.evalRes.maxLoss.toLocaleString('en-IN')}` : c.evalRes.maxLoss;
+        const mp = typeof c.evalRes.maxProfit === 'number' ? fmtINR(c.evalRes.maxProfit) : c.evalRes.maxProfit;
+        const ml = typeof c.evalRes.maxLoss === 'number' ? fmtINR(c.evalRes.maxLoss) : c.evalRes.maxLoss;
         const legStr = c.legs.map(l => `${l.side === 'BUY' ? '+' : '-'}${l.qty}x ${l.strike}${l.type} (${l.expiry})`).join(' | ');
         return `
           <div onclick="selectStrategy('core', ${idx})" class="strat-card ${isSel ? 'selected' : ''} bg-gray-900 border border-gray-700 rounded-lg p-3.5">
@@ -985,7 +996,7 @@
             <div class="grid grid-cols-3 gap-2 mt-2.5 pt-2 border-t border-gray-800 text-xs">
               <div><span class="text-gray-500 block text-[11px]">Breakeven(s)</span><strong class="text-amber-300">${c.evalRes.breakevens.join(' / ') || 'None'}</strong></div>
               <div><span class="text-gray-500 block text-[11px]">Max P / L</span><strong class="text-emerald-400">${mp}</strong> / <strong class="text-rose-400">${ml}</strong></div>
-              <div><span class="text-gray-500 block text-[11px]">POP / Net EV (model est.)</span><strong class="text-white">${(c.evalRes.pop * 100).toFixed(1)}%</strong> | <strong class="text-blue-400">₹${c.evalRes.ev.toLocaleString('en-IN')}</strong></div>
+              <div><span class="text-gray-500 block text-[11px]">POP / Net EV (model est.)</span><strong class="text-white">${(c.evalRes.pop * 100).toFixed(1)}%</strong> | <strong class="text-blue-400">${fmtINRSigned(c.evalRes.ev)}</strong></div>
             </div>
           </div>
         `;
@@ -993,7 +1004,7 @@
 
       document.getElementById('downsideStructuresGrid').innerHTML = downsideStrategies.map((c, idx) => {
         const isSel = selectedSource.group === 'downside' && selectedSource.idx === idx;
-        const mp = typeof c.evalRes.maxProfit === 'number' ? `₹${c.evalRes.maxProfit.toLocaleString('en-IN')}` : c.evalRes.maxProfit;
+        const mp = typeof c.evalRes.maxProfit === 'number' ? fmtINR(c.evalRes.maxProfit) : c.evalRes.maxProfit;
         const legStr = c.legs.map(l => `${l.side === 'BUY' ? '+' : '-'}${l.qty}x ${l.strike}${l.type}`).join(' | ');
         return `
           <div onclick="selectStrategy('downside', ${idx})" class="strat-card ${isSel ? 'selected' : ''} bg-purple-950/20 border border-purple-500/35 rounded-lg p-3">
@@ -1067,19 +1078,19 @@
       const res = evaluateLegs(activeLegs, params);
       document.getElementById('ratioWarningBanner').classList.toggle('hidden', !res.unlimitedLoss);
 
-      document.getElementById('kpiMaxProfit').textContent = typeof res.maxProfit === 'number' ? `₹${res.maxProfit.toLocaleString('en-IN')}` : res.maxProfit;
-      document.getElementById('kpiMaxLoss').textContent = typeof res.maxLoss === 'number' ? `₹${res.maxLoss.toLocaleString('en-IN')}` : res.maxLoss;
+      document.getElementById('kpiMaxProfit').textContent = typeof res.maxProfit === 'number' ? fmtINR(res.maxProfit) : res.maxProfit;
+      document.getElementById('kpiMaxLoss').textContent = typeof res.maxLoss === 'number' ? fmtINR(res.maxLoss) : res.maxLoss;
       document.getElementById('kpiBreakevens').textContent = res.breakevens.length ? res.breakevens.join(' / ') : 'None';
-      document.getElementById('kpiPopEv').textContent = `${(res.pop * 100).toFixed(1)}% | ${res.ev >= 0 ? '+' : ''}₹${res.ev.toLocaleString('en-IN')}`;
+      document.getElementById('kpiPopEv').textContent = `${(res.pop * 100).toFixed(1)}% | ${fmtINRSigned(res.ev)}`;
 
       document.getElementById('greekDelta').textContent = netDelta.toFixed(2);
       const thetaEl = document.getElementById('greekTheta');
-      thetaEl.textContent = `${netTheta >= 0 ? '+' : ''}₹${Math.round(netTheta).toLocaleString('en-IN')}/d`;
+      thetaEl.textContent = `${fmtINRSigned(netTheta)}/d`;
       thetaEl.className = netTheta >= 0 ? 'text-emerald-400' : 'text-rose-400';
-      document.getElementById('greekVega').textContent = `₹${Math.round(netVega).toLocaleString('en-IN')}`;
+      document.getElementById('greekVega').textContent = fmtINR(netVega);
       document.getElementById('netPremDisplay').textContent = `${netPrem >= 0 ? 'Cr +' : 'Dr '}₹${Math.abs(Math.round(netPrem)).toLocaleString('en-IN')}`;
-      document.getElementById('estChargesDisplay').textContent = `-₹${res.estCharges.toLocaleString('en-IN')}`;
-      document.getElementById('estMarginDisplay').textContent = `~₹${res.estMargin.toLocaleString('en-IN')}`;
+      document.getElementById('estChargesDisplay').textContent = fmtINR(-Math.abs(res.estCharges));
+      document.getElementById('estMarginDisplay').textContent = `~${fmtINR(res.estMargin)}`;
 
       const simState = updateOptionSimulator(params);
       generateAdjustments(activeLegs, params);
@@ -1161,8 +1172,8 @@
             <td class="py-1.5 px-2 text-gray-300">₹${leg.premium.toFixed(2)}</td>
             <td class="py-1.5 px-2 text-purple-300 font-semibold">₹${simPrem.toFixed(2)}</td>
             <td class="py-1.5 px-2 text-gray-300">${(sign * d * leg.qty).toFixed(2)}</td>
-            <td class="py-1.5 px-2 text-gray-300">₹${Math.round(sign * th * leg.qty * lotSize)}</td>
-            <td class="py-1.5 pl-2 text-right font-bold ${legPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${legPnl >= 0 ? '+' : ''}₹${legPnl.toLocaleString('en-IN')}</td>
+            <td class="py-1.5 px-2 text-gray-300">${fmtINR(sign * th * leg.qty * lotSize)}</td>
+            <td class="py-1.5 pl-2 text-right font-bold ${legPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtINRSigned(legPnl)}</td>
           </tr>
         `;
       }).join('');
@@ -1170,12 +1181,12 @@
       const evalRes = evaluateLegs(activeLegs, params);
       const roiPct = ((totalSimMtm / Math.max(1, evalRes.estMargin)) * 100).toFixed(2);
       const mtmEl = document.getElementById('simMtmReadout');
-      mtmEl.textContent = `${totalSimMtm >= 0 ? '+' : ''}₹${totalSimMtm.toLocaleString('en-IN')}`;
+      mtmEl.textContent = fmtINRSigned(totalSimMtm);
       mtmEl.className = `text-base font-extrabold ${totalSimMtm >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
       document.getElementById('simRoiReadout').textContent = `${totalSimMtm >= 0 ? '+' : ''}${roiPct}%`;
       document.getElementById('simDeltaReadout').textContent = simDelta.toFixed(2);
-      document.getElementById('simThetaReadout').textContent = `${simTheta >= 0 ? '+' : ''}₹${Math.round(simTheta).toLocaleString('en-IN')}/d`;
-      document.getElementById('simVegaReadout').textContent = `₹${Math.round(simVega).toLocaleString('en-IN')}`;
+      document.getElementById('simThetaReadout').textContent = `${fmtINRSigned(simTheta)}/d`;
+      document.getElementById('simVegaReadout').textContent = fmtINR(simVega);
 
       return { simIv, daysElapsed, ivShiftPct };
     }
@@ -1245,7 +1256,7 @@
           });
 
           tradePnl = Math.round(dayPnl - charges);
-          dayPath.push(`D${s * 15}: ${tradePnl >= 0 ? '+' : ''}₹${tradePnl.toLocaleString('en-IN')}`);
+          dayPath.push(`D${s * 15}: ${fmtINRSigned(tradePnl)}`);
 
           if (tradePnl <= -slCap) {
             tradePnl = -Math.round(slCap);
@@ -1287,12 +1298,12 @@
       const res30 = simulateLegsStats(activeLegs, 30, slCap, params);
       const res45 = simulateLegsStats(activeLegs, 45, slCap, params);
 
-      document.getElementById('cmp30dSummary').textContent = `${res30.cumPnl >= 0 ? '+' : ''}₹${res30.cumPnl.toLocaleString('en-IN')} (${res30.winRate.toFixed(0)}% Win)`;
-      document.getElementById('cmp45dSummary').textContent = `${res45.cumPnl >= 0 ? '+' : ''}₹${res45.cumPnl.toLocaleString('en-IN')} (${res45.winRate.toFixed(0)}% Win)`;
+      document.getElementById('cmp30dSummary').textContent = `${fmtINRSigned(res30.cumPnl)} (${res30.winRate.toFixed(0)}% Win)`;
+      document.getElementById('cmp45dSummary').textContent = `${fmtINRSigned(res45.cumPnl)} (${res45.winRate.toFixed(0)}% Win)`;
 
       const winner = res45.avgPnl > res30.avgPnl
-        ? `45-Day Cycle (+₹${res45.avgPnl.toLocaleString('en-IN')}/trade avg)`
-        : `30-Day Cycle (+₹${res30.avgPnl.toLocaleString('en-IN')}/trade avg)`;
+        ? `45-Day Cycle (${fmtINRSigned(res45.avgPnl)}/trade avg)`
+        : `30-Day Cycle (${fmtINRSigned(res30.avgPnl)}/trade avg)`;
       document.getElementById('cmpBestHorizon').textContent = winner;
     }
 
@@ -1314,9 +1325,9 @@
             <td class="py-1.5 px-2 font-bold text-amber-300">#${rankIdx + 1}</td>
             <td class="py-1.5 px-2 font-semibold text-white">${r.name}</td>
             <td class="py-1.5 px-2 text-gray-300">${r.bt.winRate.toFixed(1)}% (${r.bt.wins}/${r.bt.trades.length})</td>
-            <td class="py-1.5 px-2 ${r.bt.avgPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${r.bt.avgPnl >= 0 ? '+' : ''}₹${r.bt.avgPnl.toLocaleString('en-IN')}</td>
-            <td class="py-1.5 px-2 text-rose-400">₹${r.bt.worstTrade.toLocaleString('en-IN')}</td>
-            <td class="py-1.5 px-2 text-right font-extrabold ${r.bt.cumPnl >= 0 ? 'text-cyan-300' : 'text-rose-400'}">${r.bt.cumPnl >= 0 ? '+' : ''}₹${r.bt.cumPnl.toLocaleString('en-IN')}</td>
+            <td class="py-1.5 px-2 ${r.bt.avgPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtINRSigned(r.bt.avgPnl)}</td>
+            <td class="py-1.5 px-2 text-rose-400">${fmtINR(r.bt.worstTrade)}</td>
+            <td class="py-1.5 px-2 text-right font-extrabold ${r.bt.cumPnl >= 0 ? 'text-cyan-300' : 'text-rose-400'}">${fmtINRSigned(r.bt.cumPnl)}</td>
           </tr>
         `;
       }).join('');
@@ -1340,20 +1351,20 @@
       const eqPoints = [0, ...trades.map(t => t.cumPnl)];
 
       const totEl = document.getElementById('btTotalPnl');
-      totEl.textContent = `${cumPnl >= 0 ? '+' : ''}₹${cumPnl.toLocaleString('en-IN')}`;
+      totEl.textContent = fmtINRSigned(cumPnl);
       totEl.className = `text-sm font-bold ${cumPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
       document.getElementById('btWinRate').textContent = `${winRate.toFixed(1)}% (${wins}/${trades.length})`;
-      document.getElementById('btAvgPnl').textContent = `${avgPnl >= 0 ? '+' : ''}₹${avgPnl.toLocaleString('en-IN')}`;
-      document.getElementById('btBestTrade').textContent = `+₹${(trades.length ? Math.max(...trades.map(t => t.pnl)) : 0).toLocaleString('en-IN')}`;
-      document.getElementById('btWorstTrade').textContent = `₹${(trades.length ? Math.min(...trades.map(t => t.pnl)) : 0).toLocaleString('en-IN')}`;
+      document.getElementById('btAvgPnl').textContent = fmtINRSigned(avgPnl);
+      document.getElementById('btBestTrade').textContent = fmtINRSigned(trades.length ? Math.max(...trades.map(t => t.pnl)) : 0);
+      document.getElementById('btWorstTrade').textContent = fmtINR(trades.length ? Math.min(...trades.map(t => t.pnl)) : 0);
 
       document.getElementById('backtestTableBody').innerHTML = trades.slice().reverse().map(t => `
         <tr>
           <td class="py-1.5 px-2 text-gray-300 whitespace-nowrap">${t.entryDate} → ${t.exitDate}</td>
           <td class="py-1.5 px-2 text-gray-200 whitespace-nowrap">${t.entrySpot.toLocaleString('en-IN')} → ${t.exitSpot.toLocaleString('en-IN')}</td>
           <td class="py-1.5 px-2 text-[11px] text-gray-400">${t.dayPathText}</td>
-          <td class="py-1.5 px-2 text-right font-bold whitespace-nowrap ${t.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${t.pnl >= 0 ? '+' : ''}₹${t.pnl.toLocaleString('en-IN')}</td>
-          <td class="py-1.5 px-2 text-right font-extrabold whitespace-nowrap ${t.cumPnl >= 0 ? 'text-cyan-300' : 'text-rose-300'}">${t.cumPnl >= 0 ? '+' : ''}₹${t.cumPnl.toLocaleString('en-IN')}</td>
+          <td class="py-1.5 px-2 text-right font-bold whitespace-nowrap ${t.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtINRSigned(t.pnl)}</td>
+          <td class="py-1.5 px-2 text-right font-extrabold whitespace-nowrap ${t.cumPnl >= 0 ? 'text-cyan-300' : 'text-rose-300'}">${fmtINRSigned(t.cumPnl)}</td>
         </tr>
       `).join('');
 
@@ -1380,7 +1391,7 @@
           plugins: { legend: { labels: { color: '#d1d5db', font: { size: 11 } } } },
           scales: {
             x: { ticks: { color: '#9ca3af', maxTicksLimit: 8 }, grid: { color: 'rgba(75,85,99,0.2)' } },
-            y: { ticks: { color: '#9ca3af', callback: v => '₹' + v.toLocaleString('en-IN') }, grid: { color: 'rgba(75,85,99,0.2)' } }
+            y: { ticks: { color: '#9ca3af', callback: v => fmtINR(v) }, grid: { color: 'rgba(75,85,99,0.2)' } }
           }
         }
       });
@@ -1639,7 +1650,7 @@
               callbacks: {
                 label: ctx => ctx.dataset.yAxisID === 'yOI'
                   ? `${ctx.dataset.label}: ${ctx.parsed.y} Lakhs`
-                  : `${ctx.dataset.label}: ₹${ctx.parsed.y.toLocaleString('en-IN')}`
+                  : `${ctx.dataset.label}: ${fmtINR(ctx.parsed.y)}`
               }
             }
           },
@@ -1650,7 +1661,7 @@
               min: yMinSuggested,
               max: yMaxSuggested,
               grid: { color: 'rgba(75, 85, 99, 0.25)' },
-              ticks: { color: '#9ca3af', callback: v => '₹' + v.toLocaleString('en-IN') }
+              ticks: { color: '#9ca3af', callback: v => fmtINR(v) }
             },
             yOI: { display: showOi, position: 'right', beginAtZero: true, suggestedMax: 180, grid: { drawOnChartArea: false }, ticks: { color: '#9ca3af', callback: v => v + 'L' } }
           }

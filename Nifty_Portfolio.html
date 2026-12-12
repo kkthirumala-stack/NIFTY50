@@ -236,7 +236,7 @@
         <section class="panel" aria-label="Closed trades">
           <div class="panel-heading"><h2>Closed Trades / Archive</h2><small id="closedCount">0 trades</small></div>
           <div class="toolbar">
-            <span class="hint">Simulated and closed trades land here with realized P&amp;L.</span>
+            <span class="hint">Simulated and closed trades land here with realized P&amp;L. Trades marked <strong>Simulator (paper)</strong> are simulated results saved from the Strategy Builder — paper trades, not your real trades. This page ships with no seeded/demo trades; anything listed was saved in this browser.</span>
             <button id="clearArchiveBtn" class="danger" type="button" style="margin-left:auto;">Clear archive</button>
           </div>
           <div class="scroll">
@@ -531,7 +531,10 @@
         // {position,index} wrappers, which livePnlFor read as positions
         // with no strike — Open/Total P&L were always "--" (Phase A R-11).
         const open = visibleList();
-        const openPnl = livePnlFor(open);
+        // No open trades => open P&L is exactly ₹0, not unknown: Total must
+        // still show Realized. livePnlFor returns null for an empty list
+        // (and for open legs without a live price — that stays unknown).
+        const openPnl = open.length ? livePnlFor(open) : 0;
         // Realized is tab-scoped like the open side; trades closed without
         // a live price (finalNetPnl null) are excluded and counted, not ₹0.
         const tabClosed = closedTrades.filter((trade) => (trade.portfolio || 'REAL') === state.activeTab);
@@ -542,7 +545,7 @@
         strip.innerHTML = [
           metric('Open P&L (live)', openPnl === null ? '--' : signed(openPnl), openPnl === null ? '' : openPnl >= 0 ? 'positive' : 'negative'),
           metric('Realized P&L', signed(realized) + (unpriced ? ` (${unpriced} unpriced excl.)` : ''), realized >= 0 ? 'positive' : 'negative'),
-          metric('Total P&L', total === null ? '--' : signed(total), total === null ? '' : total >= 0 ? 'positive' : 'negative'),
+          metric('Total P&L', total === null ? '-- (open unpriced)' : signed(total) + (unpriced ? ` (${unpriced} unpriced excl.)` : ''), total === null ? '' : total >= 0 ? 'positive' : 'negative'),
           metric('Trades', `${open.length} open · ${tabClosed.length} closed · ${state.activeTab}`)
         ].join('');
       }
@@ -565,7 +568,7 @@
             <td>${escapeHtml(trade.expiry || '--')}</td>
             <td class="num ${tone}">${Number.isFinite(pnl) ? signed(pnl) : '--'}</td>
             <td class="num">${trade.maxDrawdown == null || !Number.isFinite(Number(trade.maxDrawdown)) ? '--' : fmt(Math.abs(Number(trade.maxDrawdown)))}</td>
-            <td>${escapeHtml(trade.source || '--')}</td>
+            <td>${escapeHtml(trade.source === 'simulator' ? 'Simulator (paper — not a real trade)' : (trade.source || '--'))}</td>
           </tr>`;
         }).join('');
       }
