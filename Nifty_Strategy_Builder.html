@@ -29,6 +29,18 @@
       --violet-soft: #1e1a33;
       --blue: #60a5fa;
       --blue-soft: #12233f;
+      /* Aliases used across the page (were undefined -> transparent/inherited) */
+      --card: var(--panel);
+      --surface-muted: var(--panel-alt);
+      --fg: var(--text);
+      --accent: var(--teal);
+      --ok: var(--green);
+      --warn: var(--amber);
+      --info: var(--blue);
+      --danger: var(--red);
+      --blue-dark: #2563eb;
+      --green-dark: #16a34a;
+      --amber-dark: #b45309;
     }
     /* Light mode (opt-in via Theme toggle) */
     body.light {
@@ -53,6 +65,9 @@
       --violet-soft: #efeafa;
       --blue: #1f6fb2;
       --blue-soft: #e8f1fa;
+      --ok: #15824c;
+      --warn: #b45309;
+      --danger: #dc2626;
     }
     /* Legacy alias so older body.dark rules keep working */
     body.dark {
@@ -135,6 +150,8 @@
       .chip { font-size: 9.5px; padding: 3px 8px; }
     }
     * { box-sizing: border-box; }
+    input, select { max-width: 100%; }
+    .heading-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     html, body { height: 100%; }
     body {
       margin: 0;
@@ -261,7 +278,8 @@
       padding: 0 9px;
       border: 1px solid var(--border-strong);
       border-radius: 6px;
-      background: #fff;
+      background: var(--panel-alt);
+      color: var(--text);
       font-size: 12.5px;
       min-width: 150px;
     }
@@ -477,7 +495,6 @@
       border-bottom: 1px solid var(--border);
     }
     .rail-head h2 { margin: 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-    .direction-filters { display: grid; gap: 6px; padding: 10px 12px 4px; }
     .dir-btn {
       display: flex;
       align-items: center;
@@ -645,7 +662,6 @@
     .strat-group-head::after { content: ''; flex: 1; height: 1px; background: var(--border); }
     .strat-group-count { background: var(--teal-soft, #e6f4f1); color: var(--teal); border-radius: 999px; padding: 1px 8px; font-size: 10px; letter-spacing: 0; }
     .strat-group-note { font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); font-size: 9px; }
-    .strat-group-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .strat-empty { font-size: 10.5px; color: var(--muted); padding: 6px 2px 10px; }
 
     /* Gemini review: make the Sort/Filter/Name toolbar visually distinct from
@@ -694,7 +710,7 @@
       border-bottom: 1px solid var(--border);
       background: var(--panel-alt);
     }
-    .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: #fff; }
+    .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: var(--panel); }
     .seg label {
       position: relative;
       display: inline-flex;
@@ -712,10 +728,11 @@
     .seg label:first-child { border-right: 1px solid var(--border-strong); }
     .seg label:has(input:checked) { color: #fff; }
     .seg label:first-child:has(input:checked) { background: var(--green); }
+    .seg label:nth-child(2):has(input:checked) { background: #b45309; }
     .seg label:last-child:has(input:checked) { background: var(--red); }
 
-    .stepper { display: inline-flex; align-items: stretch; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: #fff; }
-    .stepper button { width: 28px; border: 0; background: #fff; font-size: 15px; line-height: 1; color: #4d5b68; }
+    .stepper { display: inline-flex; align-items: stretch; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: var(--panel); }
+    .stepper button { width: 28px; border: 0; background: var(--panel); font-size: 15px; line-height: 1; color: var(--muted); }
     .stepper button:hover:not(:disabled) { background: var(--teal-soft); color: var(--teal-dark); }
     .stepper input {
       width: 52px;
@@ -726,7 +743,8 @@
       text-align: center;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
-      background: #fff;
+      background: var(--panel-alt);
+      color: var(--text);
       min-height: 32px;
     }
     .btn {
@@ -734,12 +752,12 @@
       padding: 0 14px;
       border: 1px solid var(--border-strong);
       border-radius: 6px;
-      background: #fff;
+      background: var(--panel-alt);
       font-size: 12px;
       font-weight: 600;
-      color: #33404d;
+      color: var(--text);
     }
-    .btn:hover:not(:disabled) { border-color: #9fb0c0; background: #f4f7f9; }
+    .btn:hover:not(:disabled) { border-color: var(--border-strong); background: var(--teal-soft); }
     .btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
     .btn.primary:hover:not(:disabled) { background: var(--teal-dark); }
     .btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
@@ -828,7 +846,8 @@
       padding: 0 2px;
       border: 1px solid var(--border);
       border-radius: 5px;
-      background: #fff;
+      background: var(--panel-alt);
+      color: var(--text);
       font-size: 11px;
       text-overflow: ellipsis;
     }
@@ -846,7 +865,7 @@
       cursor: pointer;
     }
     .legs .remove:hover { background: var(--red-soft); color: var(--red); }
-    .legs tr.is-template td { background: #fbfdfc; }
+    .legs tr.is-template td { background: var(--panel-alt); }
     .buy { color: var(--green); font-weight: 700; }
     .sell { color: var(--red); font-weight: 700; }
     .positive { color: var(--green); }
@@ -856,7 +875,7 @@
     .muted { color: var(--muted); }
     .empty-row td { padding: 26px 12px; text-align: center; color: var(--muted); font-size: 12px; }
 
-    .tabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--border); background: #fff; }
+    .tabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--border); background: var(--panel); }
     .tab {
       position: relative;
       padding: 10px 12px;
@@ -997,7 +1016,7 @@
     .sim-speed select { min-height: 40px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--panel); font-size: 12.5px; font-weight: 600; }
     .sim-speed select:hover { border-color: var(--teal); }
 
-    .sim-tabs { display: flex; gap: 34px; justify-content: center; border-bottom: 1px solid var(--border); margin: 4px 0 16px; }
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 34px; justify-content: center; border-bottom: 1px solid var(--border); margin: 4px 0 16px; }
     .sim-tab { padding: 10px 4px; border: 0; border-bottom: 3px solid transparent; background: none; font-size: 12.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
     .sim-tab:hover { color: var(--text); }
     .sim-tab[aria-selected="true"] { color: var(--teal-dark); border-bottom-color: var(--teal); }
@@ -1044,7 +1063,7 @@
     .btn-chain-sell { background: var(--red-soft); color: var(--red); border: 1px solid #f2c8cc; padding: 2px 7px; font-size: 10px; font-weight: 700; border-radius: 4px; cursor: pointer; }
     .btn-chain-sell:hover { background: var(--red); color: #fff; }
 
-    .payoff-table { min-width: 520px; }
+    .table-wrap .payoff-table { min-width: 520px; }
     .payoff-table th, .payoff-table td { font-size: 11.5px; }
 
     .scenario-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 11px 12px 13px; border-top: 1px solid var(--border); }
@@ -1141,18 +1160,18 @@
     .ai-suggestion-panel { animation: slideDown 0.2s ease; }
     @keyframes slideDown { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:translateY(0); } }
     .bot-card p { margin: 0; font-size: 11px; color: var(--muted); line-height: 1.4; }
-    .bot-card .bot-insight { margin-top: 2px; padding: 8px 10px; border-radius: 6px; background: #fff; border: 1px solid var(--border); font-size: 11.5px; color: #2d3748; line-height: 1.45; }
+    .bot-card .bot-insight { margin-top: 2px; padding: 8px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--border); font-size: 11.5px; color: var(--text); line-height: 1.45; }
     .bot-card .bot-action { margin-top: auto; padding-top: 6px; }
 
     .paper-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 11px 13px; }
     .paper-status { flex: 1 1 240px; font-size: 11px; color: var(--muted); }
     .paper-status.warning { color: var(--amber); font-weight: 600; }
     .paper-events { display: grid; gap: 6px; padding: 0 13px 13px; }
-    .paper-event { padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; background: #fff; font-size: 11px; color: #4f5d6b; }
+    .paper-event { padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); font-size: 11px; color: var(--muted); }
 
     .doc-body { padding: 4px 14px 16px; }
     .doc-body h3 { margin: 14px 0 6px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-    .doc-body p, .doc-body li { color: #4f5d6b; font-size: 12px; line-height: 1.62; }
+    .doc-body p, .doc-body li { color: var(--muted); font-size: 12px; line-height: 1.62; }
     .doc-body ul { margin: 6px 0 10px 18px; padding: 0; }
     .doc-body strong { color: var(--text); }
 
@@ -1178,9 +1197,6 @@
       .workspace { grid-template-columns: 1fr; }
       .rail, section.board[aria-label="Positions"], .street { grid-column: 1; position: static; }
       #advancedTools { grid-column: 1 / -1; }
-      .template-scroll { max-height: 300px; }
-      .strat-group-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
-      .direction-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .dir-btn { justify-content: center; }
       .dir-btn .count { display: none; }
     }
@@ -1230,6 +1246,7 @@
     background: #102a38;
     border-bottom: 1px solid #ffffff24;
   }
+  body.light .topnav { background: var(--panel); border-bottom-color: var(--border); }
   .brand { flex: 0 0 auto; }
   .brand-name { white-space: nowrap; }
   .brand-sub { color: #b7d8d3; }
@@ -1260,7 +1277,8 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .dash-strip .ds:last-child .v { font-size: clamp(10px, 1vw, 13px); }
+  .dash-strip .ds:last-of-type .v { font-size: clamp(10px, 1vw, 13px); }
+  .dash-strip .ds input { width: 100%; min-width: 0; }
   .board { border-radius: 12px; box-shadow: 0 2px 8px #0d1b2a0a; }
   .tabs { overflow-x: auto; scrollbar-width: thin; }
   .tab { flex: 0 0 auto; }
@@ -1285,7 +1303,22 @@
     }
     .dash-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
-  @media (max-width: 1250px) {
+  /* The sticky topnav wraps taller than its 60px minimum (chip row drops
+     to its own row ≤1320px, nav-actions ≤1024px), so the 72px sticky
+     offsets would slide the pill row under the header. Raise them per
+     breakpoint to clear the wrapped header. */
+  @media (max-width: 1320px) {
+    body[data-layout="single"] .strat-pill-row,
+    body[data-layout="pro"] .strat-pill-row { top: 116px; }
+    body[data-layout="pro"] .rail { top: 116px; }
+    .dash-strip, .board, details[id], section[id] { scroll-margin-top: 116px; }
+  }
+  @media (max-width: 1024px) {
+    body[data-layout="single"] .strat-pill-row,
+    body[data-layout="pro"] .strat-pill-row { top: 160px; }
+    .dash-strip, .board, details[id], section[id] { scroll-margin-top: 160px; }
+  }
+  @media (max-width: 1270px) {
     .workspace,
     body[data-layout="dashboard"] .workspace,
     body[data-layout="pro"] .workspace { grid-template-columns: minmax(0, 1fr); }
@@ -1294,15 +1327,32 @@
     .workspace .street .tabs,
     .workspace .street .tab-pane { min-width: 0; max-width: 100%; }
     /* Pro is a 3-column workbench (250px rail + 520px + 420px minimums =
-       a 1214px floor, ~1250px with the shell padding) — without these
-       overrides it never collapses below 1250px and the page overflows
-       at 1081–1249px. The pro rules above have higher specificity than
-       the plain .workspace/.rail selectors, so they must be repeated
-       here, not just inherited. */
+       a 1214px floor, ~1248px with shell padding, ~1263px with a classic
+       scrollbar) — collapse at 1270px so no width band overflows. The
+       pro/dashboard/base column rules above have higher specificity
+       than the plain selectors, so every layout's columns are reset
+       here explicitly (Dashboard street and pre-JS base columns used
+       to stay in column 2/3 and force implicit tracks). */
     body[data-layout="pro"] .rail,
     body[data-layout="pro"] section.board[aria-label="Positions"],
     body[data-layout="pro"] .street { grid-column: 1; position: static; max-height: none; }
-    body[data-layout="pro"] #advancedTools { grid-column: 1 / -1; }
+    body[data-layout="dashboard"] section.board[aria-label="Positions"],
+    body[data-layout="dashboard"] .street,
+    .rail, section.board[aria-label="Positions"], .street { grid-column: 1; }
+    body[data-layout="pro"] #advancedTools,
+    body[data-layout="dashboard"] #advancedTools,
+    #advancedTools { grid-column: 1 / -1; }
+    /* Collapsed Pro is one column: cards regain their stats/risk/note
+       (hidden only for the 250px rail) and the controls reorder above
+       the list, matching Single. */
+    body[data-layout="pro"] .rail { overflow: visible; }
+    body[data-layout="pro"] .strategy-list-row .sl-stats { display: flex; }
+    body[data-layout="pro"] .strategy-list-row .sl-risk,
+    body[data-layout="pro"] .strategy-list-row .sl-note { display: block; }
+    body[data-layout="pro"] .dir-filter-row { order: 1; }
+    body[data-layout="pro"] .rail-controls { order: 2; }
+    body[data-layout="pro"] .strat-pill-row { order: 3; position: sticky; top: 72px; z-index: 5; background: var(--panel); box-shadow: 0 1px 0 var(--border); }
+    body[data-layout="pro"] .strategy-name-list { order: 4; }
   }
   @media (max-width: 720px) {
     .topnav { align-items: center; gap: 8px; padding: 9px 12px; }
@@ -1315,7 +1365,8 @@
     .topnav .nav-actions { order: 4; gap: 6px; }
     .topnav .nav-actions > span[title] { flex-wrap: wrap; }
     .dash-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .dash-strip .ds:last-child { grid-column: 1 / -1; }
+    .dash-strip .ds:last-of-type { grid-column: 1 / -1; }
+    .dash-strip > span { grid-column: 1 / -1; }
   }
   @media (max-width: 480px) {
     .topnav nav a { padding: 6px 9px; }
@@ -1517,7 +1568,7 @@
       </section>
       <!-- Free rule-based AI suggestions (no API key required) -->
       <div class="board free-suggest" id="freeSuggestPanel" style="display:none; margin-bottom:12px; border:1px solid var(--border); border-radius:10px; padding:12px; background:var(--panel);">
-        <h3 style="margin:0 0 8px;font-size:14px;">Free AI Suggestions</h3>
+        <h3 style="margin:0 0 8px;font-size:14px;">Rule-Based Suggestions (no AI)</h3>
         <p class="muted" style="margin:0 0 8px;font-size:11px;">Rule-based recommendations generated locally (no API key). Parameters are read from the current market data.</p>
         <div style="margin-bottom:8px;">
           <label class="field grow" style="font-size:11px;color:var(--muted);">
@@ -1572,7 +1623,7 @@
       <span id="dataSourceStatus" class="status-badge" title="Data source health">Connecting…</span>
       <div id="nseFailureBanner" role="alert" style="display:none; background:#ef4444; color:#ffffff; padding:10px 14px; border-radius:8px; margin:10px 0; font-size:13px; font-weight:700; box-shadow:0 2px 10px rgba(239,68,68,0.35); display:none; align-items:center; gap:10px; flex-wrap:wrap;">
         <span>⚠ NSE connection failed — prices are simulated and may be stale.</span>
-        <button type="button" onclick="document.getElementById('refreshBtn').click();" style="background:#ffffff; color:#ef4444; border:0; border-radius:6px; padding:5px 12px; font-size:12px; font-weight:800; cursor:pointer;">Retry now</button>
+        <button type="button" onclick="document.getElementById('refreshBtn').click();" style="background:var(--panel); color:#ef4444; border:0; border-radius:6px; padding:5px 12px; font-size:12px; font-weight:800; cursor:pointer;">Retry now</button>
       </div>
       <div id="inlineDisclaimer" style="font-size:10.5px; color:var(--muted); margin-top:8px; line-height:1.5;">
         <strong>Disclaimer:</strong> NIFTY Strategy Builder is an educational decision-support tool. It does not provide financial or investment advice and does not execute real-money brokerage orders. Market data sourced live from the local NSE India bridge. Options trading involves substantial risk; past performance does not guarantee future results. <a href="https://www.rbi.org.in" target="_blank" rel="noopener" style="color:var(--teal);">Full disclaimer</a>.
@@ -1626,7 +1677,7 @@
         </a>
         <a href="#backtest" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('section-backtest');" title="Backtest strategy performance">
           <span class="f-title">Backtester</span>
-          <span class="f-sub">37+ strategies, walk-forward, drawdown</span>
+          <span class="f-sub">40 strategies, walk-forward, drawdown</span>
         </a>
       </div>
     </details>
@@ -1638,18 +1689,18 @@
           <span class="muted" id="templateCount"></span>
         </div>
         <details id="filterSetsDetails" style="border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-bottom:18px;">
-          <summary style="padding:8px 12px; font-weight:700; font-size:12px; color:var(--text); list-style:none; cursor:pointer;">Filter Sets <span style="float:right; font-weight:400;">▼</span></summary>
+          <summary style="padding:8px 12px; font-weight:700; font-size:12px; color:var(--text); list-style:none; cursor:pointer;">Filter Sets (group pills) <span style="float:right; font-weight:400;">▼</span></summary>
           <div class="strat-pill-row" id="stratPillRow" role="group" aria-label="Quick filter strategies by group" style="padding:8px 12px 4px; display:flex; gap:8px; flex-wrap:wrap;">
           <button class="strat-pill active" type="button" data-pill="all" aria-pressed="true">All</button>
           <button class="strat-pill" type="button" data-pill="45dte" aria-pressed="false">45-DTE Range</button>
-          <button class="strat-pill" type="button" data-pill="longrange" aria-pressed="false">Long Range</button>
-          <button class="strat-pill" type="button" data-pill="pb" aria-pressed="false">Profit Breakout</button>
-          <button class="strat-pill" type="button" data-pill="pr" aria-pressed="false">PR Sundar</button>
-          <button class="strat-pill" type="button" data-pill="smooth" aria-pressed="false">Smooth</button>
-          <button class="strat-pill" type="button" data-pill="managed" aria-pressed="false">Managed 1:4</button>
-          <button class="strat-pill" type="button" data-pill="canvas" aria-pressed="false">Canvas Keepers</button>
-          <button class="strat-pill" type="button" data-pill="adjusted" aria-pressed="false">Adjusted</button>
-          <button class="strat-pill" type="button" data-pill="library" aria-pressed="false">Library</button>
+          <button class="strat-pill" type="button" data-pill="longrange" aria-pressed="false">Long Range · 45-DTE</button>
+          <button class="strat-pill" type="button" data-pill="pb" aria-pressed="false">Profit Breakout · 45-DTE</button>
+          <button class="strat-pill" type="button" data-pill="pr" aria-pressed="false">PR Sundar · 45-DTE</button>
+          <button class="strat-pill" type="button" data-pill="smooth" aria-pressed="false">Smooth · 45-DTE</button>
+          <button class="strat-pill" type="button" data-pill="managed" aria-pressed="false">Managed 1:4 · 45-DTE</button>
+          <button class="strat-pill" type="button" data-pill="canvas" aria-pressed="false">Canvas Keepers · 45-DTE</button>
+          <button class="strat-pill" type="button" data-pill="adjusted" aria-pressed="false">Adjusted · 45-DTE</button>
+          <button class="strat-pill" type="button" data-pill="library" aria-pressed="false">Library · rolling</button>
           <button class="strat-pill deployable" type="button" data-pill="deployable" aria-pressed="false" title="Only rows whose Deploy signal is Yes">Deployable Only</button>
           </div>
         </details>
@@ -1660,7 +1711,8 @@
   </div>
   <div class="strategy-list-items" id="strategyListItems"></div>
 </div>
-        <div class="dir-filter-row" style="display:flex; gap:6px; flex-wrap:wrap; margin:12px 0 0;" role="group" aria-label="Filter strategies by direction">
+        <div style="font-size:10.5px; color:var(--muted); margin:10px 0 0;">Filters combine — group pill + direction + Filter + name all apply together.</div>
+        <div class="dir-filter-row" style="display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 0;" role="group" aria-label="Filter strategies by direction">
           <button class="dir-btn" type="button" data-dir="All" aria-pressed="true">All <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Bullish" aria-pressed="false">Bullish <span class="count"></span></button>
           <button class="dir-btn" type="button" data-dir="Bearish" aria-pressed="false">Bearish <span class="count"></span></button>
@@ -1671,8 +1723,8 @@
             <span style="color:var(--muted);">Sort by:</span>
             <select id="stratSortBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
               <option value="deploy" selected>Trade Suggestion (Yes first)</option>
-              <option value="rowPnl">P&amp;L (High to Low)</option>
-              <option value="rowWin">Win Rate (High to Low)</option>
+              <option value="rowPnl">P&amp;L — after-tax 45-DTE / rolling (High to Low)</option>
+              <option value="rowWin">Win Rate — 45-DTE / rolling (High to Low)</option>
               <option value="rowWorst">Worst Loss (Lowest Loss First)</option>
               <option value="name">Name (A-Z)</option>
               <option value="credit">Net Credit (High to Low)</option>
@@ -1682,9 +1734,9 @@
               <option value="margin">Margin (Low to High)</option>
               <option value="roc">ROC % (High to Low)</option>
               <option value="legs">Legs Count (Few to Many)</option>
-              <option value="rollingNet">Rolling P&amp;L (High to Low)</option>
-              <option value="backtestScore">Backtest Score (High to Low)</option>
-              <option value="winRate">Backtest Win Rate (High to Low)</option>
+              <option value="rollingNet">Rolling P&amp;L (library only, High to Low)</option>
+              <option value="backtestScore">Day-by-Day Score (High to Low)</option>
+              <option value="winRate">Day-by-Day Win Rate (High to Low)</option>
             </select>
           </label>
           <label style="display:flex; align-items:center; gap:6px;">
@@ -1694,7 +1746,6 @@
 <option value="highpop">Multi-Leg Wide ≥90% POP Only</option>
               <option value="multileg">Multi-Leg (6+ Legs)</option>
               <option value="fortress">10–12 Leg Fortresses</option>
-              <option value="zerorisk">Zero-Risk / Asymmetric Wings</option>
               <option value="ultrawide">Ultra-Wide (>2-SD)</option>
               <option value="theta">Theta Harvesters</option>
               <option value="credit">Credit &gt; 0 (Net Credit)</option>
@@ -2117,9 +2168,9 @@
           <!-- Tab 5: Day-by-Day Backtest Simulator -->
           <div id="viewBacktest" class="tab-pane" hidden>
             <!-- Opstra / Sensibull Style Simulator Header -->
-            <div style="padding:10px 16px; border-bottom:1px solid var(--border); background:#ffffff; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+            <div style="padding:10px 16px; border-bottom:1px solid var(--border); background:var(--panel); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
               <div>
-                <div style="font-size:15px; font-weight:800; color:#1d2733; display:flex; align-items:center; gap:8px;">
+                <div style="font-size:15px; font-weight:800; color:var(--text); display:flex; align-items:center; gap:8px;">
                   <span id="btActiveStrategyTitle">No Strategy Loaded</span>
                   <span id="btActiveStrategyBadge" style="font-size:11px; padding:2px 8px; border-radius:10px; background:#e6f4f1; color:#3b82f6; font-weight:700;">0 Legs</span>
                   <span style="font-size:11px; padding:2px 8px; border-radius:4px; background:#f0f4f8; color:#1f6fb2; font-weight:600;">Opstra &amp; Sensibull Suite</span>
@@ -2142,8 +2193,8 @@
               <div style="display:flex; flex-direction:column; gap:10px;">
 
                 <!-- 1. Time-Step Navigation Bar -->
-                <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
-                  <div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+                <div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
+                  <div style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
                     <span>⏱️ Time-Step Stepper (Opstra Controls)</span>
                     <span id="opstraLivePnlBadge" style="padding:2px 8px; border-radius:10px; font-weight:800; font-size:11.5px; background:#e6f4f1; color:#3b82f6;">₹0.00</span>
                   </div>
@@ -2170,7 +2221,7 @@
                 </div>
 
                 <!-- Status Readout -->
-                  <div style="display:flex; justify-content:space-between; align-items:center; background:#f7f9fb; padding:6px 10px; border-radius:4px; font-size:11px; color:#1d2733; font-weight:600;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; background:#f7f9fb; padding:6px 10px; border-radius:4px; font-size:11px; color:var(--text); font-weight:600;">
                     <div><span style="color:#6a7686;">Time:</span> <span id="opstraSimTime" style="font-weight:700;">Day 0</span></div>
                     <div><span style="color:#6a7686;">DTE:</span> <span id="opstraDteDisplay" style="font-weight:700;">--</span></div>
                     <div><span style="color:#6a7686;">Spot:</span> <span id="opstraSpotDisplay" style="font-weight:700;">--</span> <span id="opstraSpotMove" style="font-size:10.5px;">(0 pts)</span></div>
@@ -2179,32 +2230,32 @@
 
                 <!-- 2. Portfolio Greeks Strip -->
                 <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;" id="opstraGreeksBar">
-                  <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
+                  <div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
                     <div style="font-size:9.5px; color:#6a7686; font-weight:700;">DELTA (Δ)</div>
-                    <div style="font-size:13px; font-weight:800; color:#1d2733;" id="opstraNetDelta">0.00</div>
+                    <div style="font-size:13px; font-weight:800; color:var(--text);" id="opstraNetDelta">0.00</div>
                   </div>
-                  <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
+                  <div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
                     <div style="font-size:9.5px; color:#6a7686; font-weight:700;">GAMMA (Γ)</div>
-                    <div style="font-size:13px; font-weight:800; color:#1d2733;" id="opstraNetGamma">0.0000</div>
+                    <div style="font-size:13px; font-weight:800; color:var(--text);" id="opstraNetGamma">0.0000</div>
                   </div>
-                  <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
+                  <div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
                     <div style="font-size:9.5px; color:#6a7686; font-weight:700;">THETA (Θ/day)</div>
                     <div style="font-size:13px; font-weight:800; color:#22c55e;" id="opstraNetTheta">+₹0</div>
                   </div>
-                  <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
+                  <div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:6px 8px; text-align:center;">
                     <div style="font-size:9.5px; color:#6a7686; font-weight:700;">VEGA (ν/1%)</div>
                     <div style="font-size:13px; font-weight:800; color:#1f6fb2;" id="opstraNetVega">₹0</div>
                   </div>
                 </div>
 
                 <!-- Back-Dated Trade Simulator (Opstra-style): replay any past date with real history -->
-                <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px; margin-bottom:10px;">
-                  <div style="font-size:13px; font-weight:800; color:#1d2733;">Back-Dated Trade Simulator</div>
+                <div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:10px 12px; margin-bottom:10px;">
+                  <div style="font-size:13px; font-weight:800; color:var(--text);">Back-Dated Trade Simulator</div>
                   <p id="scenarioCaption" style="margin:4px 0 0; font-size:11px; color:var(--muted);">Replay any past trade date using real NIFTY daily closes from NSE bhavcopies (daily data 1 Jan 2025 &ndash; 27 Nov 2026; a market holiday carries the previous trading day's close &mdash; never interpolated). Pick a start date and expiry, load a strategy, then Run &mdash; or step day by day / week by week through the historical path. Entry prices are re-modelled at the start date's spot &amp; IV, so they differ from the builder's live prices. Leg prices are Black-Scholes model prices, not historical option closes.</p>
                 </div>
 
                 <!-- 3. Parameter Controls -->
-                <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
+                <div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
                   <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:8px;">
                     <label class="field tight">
                       <span>Start Date</span>
@@ -2250,31 +2301,14 @@
                           <option value="ivcrush">Lower IV (11.5%)</option>
                         </select>
                       </label>
-                      <label class="field tight">
-                        <span>Start Spot (₹)</span>
-                        <input type="number" id="btSpot" step="50" style="padding:4px 6px; font-size:11px;" value="24000">
-                      </label>
-                      <label class="field tight">
-                        <span>IV %</span>
-                        <input type="number" id="btVol" step="0.5" style="padding:4px 6px; font-size:11px;" value="14.5">
-                      </label>
-                      <label class="field tight">
-                        <span>Slippage (pts)</span>
-                        <input type="number" id="scenarioSlippage" min="0" step="0.1" style="padding:4px 6px; font-size:11px;" value="0.5">
-                      </label>
-                      <label class="field tight">
-                        <span>Stop Loss %</span>
-                        <input type="number" id="scenarioStopLossPct" min="0" max="100" step="0.5" style="padding:4px 6px; font-size:11px;" value="0" title="0 = off. Exits early when the gross loss reaches this % of the entry premium.">
-                      </label>
-                      <label class="field tight">
-                        <span>Profit Target %</span>
-                        <input type="number" id="scenarioProfitTargetPct" min="0" max="200" step="0.5" style="padding:4px 6px; font-size:11px;" value="0" title="0 = off. Exits early when the gross profit reaches this % of the entry premium.">
-                      </label>
+                      <!-- Start Spot / IV / Slippage / Stop Loss / Profit Target live in the
+                           main block above; duplicate copies here shared the same element
+                           IDs, so edits here did nothing. Removed. -->
                     </div>
-                    <label style="display:flex; align-items:center; gap:6px; margin:2px 0 8px; font-size:11.5px; font-weight:600; color:#1d2733;">
+                    <label style="display:flex; align-items:center; gap:6px; margin:2px 0 8px; font-size:11.5px; font-weight:600; color:var(--text);">
                       <input type="checkbox" id="btAnchorStrikes" checked onchange="onAnchorToggle()">
                       Anchor strikes to start-date spot
-                      <span style="font-weight:400; color:#6a7686;">keeps each leg's offset from the builder anchor; off = use the builder's strikes as-is</span>
+                      <span style="font-weight:400; color:var(--muted);">keeps each leg's offset from the builder anchor; off = use the builder's strikes as-is</span>
                     </label>
                     <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
                       <button class="btn" id="runDayWiseMcBtn" type="button" onclick="runDayWiseMonteCarlo(20)" title="Monte Carlo 20x Paths" style="padding:5px 10px;">🎲 MC 20x</button>
@@ -2290,8 +2324,8 @@
                 </div>
 
                 <!-- 4. Position Legs Valuation & Adjustments Table -->
-                <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
-                  <div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:6px; display:flex; justify-content:space-between;">
+                <div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
+                  <div style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:6px; display:flex; justify-content:space-between;">
                     <span>Position Legs (Real-Time Revaluation)</span>
                     <span style="font-size:10px; color:#6a7686;">Roll ±50 to adjust</span>
                   </div>
@@ -2321,9 +2355,9 @@
               <div style="display:flex; flex-direction:column; gap:10px;">
 
                 <!-- 1. Dynamic Payoff Canvas (Expiry vs Step T+t Curve) -->
-                <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
+                <div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                    <span style="font-size:11.5px; font-weight:700; color:#1d2733;">Dynamic Payoff Diagram</span>
+                    <span style="font-size:11.5px; font-weight:700; color:var(--text);">Dynamic Payoff Diagram</span>
                     <div style="font-size:10px; display:flex; gap:10px; color:#6a7686;">
                       <span><span style="display:inline-block; width:10px; height:2.5px; background:#3b82f6; vertical-align:middle; margin-right:3px;"></span>Expiry (0 DTE)</span>
                       <span><span style="display:inline-block; width:10px; height:2.5px; background:#1f6fb2; vertical-align:middle; margin-right:3px;"></span>Live (T+t)</span>
@@ -2336,13 +2370,13 @@
                 </div>
 
                 <!-- 2. Institutional KPI Cards Strip -->
-                <div id="btKpiStrip" style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:8px 10px; display:none;">
+                <div id="btKpiStrip" style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; display:none;">
                   <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;" id="btKpiCards"></div>
                 </div>
 
                 <!-- 3. Day-wise Payoff Graph -->
-                <div id="btChartContainer" style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
-                  <div style="font-size:11.5px; font-weight:700; color:#1d2733; margin-bottom:4px;">Day-wise Payoff &mdash; Cumulative &amp; Daily P&amp;L vs NIFTY Spot</div>
+                <div id="btChartContainer" style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
+                  <div style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:4px;">Day-wise Payoff &mdash; Cumulative &amp; Daily P&amp;L vs NIFTY Spot</div>
                   <div id="btChartPlaceholder" style="display:flex; align-items:center; justify-content:center; height:190px; color:var(--muted); font-size:12px; text-align:center; padding:0 12px;">Run a simulation above to see the day-wise payoff graph &mdash; cumulative P&amp;L, daily P&amp;L and NIFTY spot, day by day to expiry.</div>
                   <div id="btChartCanvasWrap" style="position:relative; height:190px; width:100%; display:none;">
                     <canvas id="dayWiseBtChart" style="width:100%; height:190px;"></canvas>
@@ -2351,9 +2385,9 @@
                 </div>
 
                 <!-- 4. Trade Execution Log -->
-                <div id="btTableWrap" style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:10px 12px; display:none;">
+                <div id="btTableWrap" style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:10px 12px; display:none;">
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                    <span style="font-size:11.5px; font-weight:700; color:#1d2733;">Trade Execution Log</span>
+                    <span style="font-size:11.5px; font-weight:700; color:var(--text);">Trade Execution Log</span>
                     <button class="btn small ghost" type="button" onclick="exportDayWiseCsv()" style="padding:2px 8px; font-size:10.5px;">📥 CSV</button>
                   </div>
                   <div class="table-wrap" style="max-height:160px; overflow-y:auto; border:1px solid var(--border); border-radius:4px;">
@@ -2901,6 +2935,7 @@
               </div>
             </div>
 
+            <div class="table-wrap">
             <table class="payoff-table" id="btResultsTable" style="display:none; margin-top:8px;">
               <thead>
                 <tr>
@@ -2925,6 +2960,7 @@
               </thead>
               <tbody id="btResultsBody"></tbody>
             </table>
+            </div>
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-top:16px;">
               <div id="btChartBox" class="chart-box" style="display:none;">
                 <canvas id="btEquityChart" height="220"></canvas>
@@ -3143,6 +3179,7 @@
             </ul>
             <h3>Validated Strategy Performance (Research Consensus)</h3>
             <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Research-consensus figures from published studies — not backtests of this builder's data. See the strategy guide for sources and the verified 100-week / 45-DTE results.</div>
+            <div class="table-wrap">
             <table class="payoff-table" style="margin-top:8px;">
               <thead>
                 <tr>
@@ -3165,6 +3202,7 @@
                 <tr><td>Broken Wing Butterfly</td><td class="num negative">-0.5*</td><td class="num">~85%<div class="mini-bar"><div class="mini-bar-fill" style="width:85%;background:#22c55e"></div></div></td><td class="num">22.0%</td><td>Worst cost/credit ratio</td></tr>
               </tbody>
             </table>
+            </div>
             <p style="font-size:10px; color:var(--muted); margin-top:8px;">* = Estimated from research papers; actual backtest required for validation. All figures net of realistic Indian costs (2026 rules).</p>
 
             <!-- 45 DTE LONG-RANGE STRATEGY RECOMMENDATION (Research-Backed) -->
@@ -3205,7 +3243,7 @@
 
                 <div style="background:var(--card); padding:12px; border-radius:8px; border-left:4px solid var(--info);">
                   <h4 style="margin:0 0 8px; color:var(--info); font-size:13px;">🔄 ALTERNATIVE: REVERSE Variants (Long Vol)</h4>
-                  <p style="margin:0 0 8px; font-size:11px; line-height:1.6;"><strong>Ratio Wings 1:2:</strong> 8 SELL hedges + 8 BUY wings (2×) | Debit ~₹X | 2× profit slope beyond ±1350 | Best: VIX >22</p>
+                  <p style="margin:0 0 8px; font-size:11px; line-height:1.6;"><strong>Ratio Wings 1:2:</strong> 8 SELL legs + 4 BUY wings at 2 lots each | Debit ~₹X | 2× profit slope beyond ±1350 | Best: VIX >22</p>
                   <p style="margin:0 0 8px; font-size:11px; line-height:1.6;"><strong>Widened Wings:</strong> 8 SELL hedges + 4 BUY wings at ±1500/±2000 | 40% cheaper debit | Wider BE | Best: Large move conviction</p>
                   <p style="margin:0 0 8px; font-size:11px; line-height:1.6;"><strong>Calendar Overlay:</strong> +2 SELL near-term ATM (7 DTE) funds far-term wings | Theta positive | Best: High IV term structure</p>
                   <p style="margin:0; font-size:11px; color:var(--info);"><strong>Use when:</strong> Expecting >3% move in 45 days, VIX >22, earnings/event driven</p>
@@ -3310,6 +3348,7 @@
             </div>
 
             <h3>Adjustment Decision Engine (Automated)</h3>
+            <div class="table-wrap">
             <table class="legs" style="font-size:11px; margin-bottom:16px;">
               <thead>
                 <tr>
@@ -3321,6 +3360,7 @@
               </thead>
               <tbody id="adjustmentEngineTable"></tbody>
             </table>
+            </div>
 
             <h3>Profit Optimization Rules (Research-Backed)</h3>
             <div class="rule-grid" style="margin-bottom:16px;">
@@ -3387,6 +3427,7 @@
             </div>
 
             <h3>Strategy Selection Matrix by Regime</h3>
+            <div class="table-wrap">
             <table class="payoff-table" style="margin-top:8px; font-size:10px;">
               <thead>
                 <tr>
@@ -3449,6 +3490,7 @@
                 </tr>
               </tbody>
             </table>
+            </div>
 
             <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; align-items:end;">
               <label class="field tight"><span>Stop Loss (₹)</span><input type="number" id="simStopLoss" value="2000" min="0" step="500" style="min-width:110px;"></label>
@@ -3480,6 +3522,7 @@
                 <div class="v" style="font-size:16px; font-weight:700;" id="perfNetPnL">₹0</div>
               </div>
             </div>
+            <div class="table-wrap">
             <table class="payoff-table" id="botPerfTable" style="font-size:10px; margin-top:8px;">
               <thead>
                 <tr>
@@ -3488,6 +3531,7 @@
               </thead>
               <tbody id="botPerfBody"></tbody>
             </table>
+            </div>
 
             <!-- Bot Consensus Engine -->
             <h3 style="margin-top:24px; font-size:13px;"> Multi-Bot Consensus Engine</h3>
@@ -3630,6 +3674,7 @@
             <button class="btn ghost" id="exportRegimeBtn" type="button" disabled>Export CSV</button>
           </div>
           <div id="regimeBacktestStatus" class="status-line">Configure and run to see regime-specific performance.</div>
+          <div class="table-wrap">
           <table class="payoff-table" id="regimeBacktestTable" style="display:none; margin-top:16px; font-size:11px;">
             <thead>
               <tr>
@@ -3646,6 +3691,7 @@
             </thead>
             <tbody id="regimeBacktestBody"></tbody>
           </table>
+          </div>
 
           <h3>Calendar Nodes & Event Timeline</h3>
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:16px;">
@@ -3666,12 +3712,14 @@
           </div>
           <div style="border-top:1px solid var(--border); padding-top:12px; margin-top:12px;">
             <h4>Strategy Scheduler (Auto-execute on calendar nodes)</h4>
+            <div class="table-wrap">
             <table class="legs" style="font-size:11px;">
               <thead>
                 <tr><th>Event</th><th>Date</th><th>Strategy</th><th>Trigger</th><th>Status</th></tr>
               </thead>
               <tbody id="strategySchedulerBody"></tbody>
             </table>
+            </div>
           </div>
         </div>
       </details>
@@ -3881,11 +3929,12 @@
           </div>
 
           <h3>Strategy Comparison Matrix</h3>
-          <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Live values — computed from the 17 templates at the current spot, IV and expiry (Net Credit, Max Profit/Loss, breakevens, POP and margin are the live payoff panel's own math; the last column is each template's verified rolling 100-week result).</div>
+          <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Live values — computed from the 17 library templates at the current spot, IV and expiry (Net Credit, Max Profit/Loss, breakevens, POP and margin are the live payoff panel's own math; the last column is each template's verified rolling 100-week result).</div>
           <div style="display:flex; gap:10px; margin-bottom:12px;">
             <button class="btn primary" id="genComparisonBtn" type="button">Generate Comparison</button>
             <button class="btn ghost" id="exportComparisonBtn" type="button" disabled>Export Matrix CSV</button>
           </div>
+          <div class="table-wrap">
           <table class="payoff-table" id="comparisonMatrixTable" style="display:none; margin-top:12px; font-size:10px;">
             <thead>
               <tr>
@@ -3904,6 +3953,7 @@
             </thead>
             <tbody id="comparisonMatrixBody"></tbody>
           </table>
+          </div>
         </div>
       </details>
 
@@ -4146,7 +4196,7 @@
           <h3>Replay a strategy on historical NIFTY data</h3>
           <p class="muted" style="font-size:11px;">Select an entry date, expiry, and strategy. Spot and IV come from the historical daily series; matching NSE option closes are used when available, with model prices clearly identified for missing contracts. EOD data only; no intraday fills.</p>
           <div style="padding:18px; text-align:center; background:var(--panel); border:1px solid var(--border); border-radius:8px;">
-            <button class="btn primary" type="button" onclick="openDayWiseBacktest()" style="font-weight:700; padding:8px 16px;">Open Interactive Day-by-Day Simulator</button>
+            <button class="btn primary" type="button" onclick="openDayWiseBacktest()" style="font-weight:700; padding:8px 16px;">Open Day-by-Day Backtest</button>
           </div>
 
           <!-- Historical strategy replay -->
@@ -4159,7 +4209,7 @@
               <label class="field tight"><span>Strategy</span><select id="bdStrategy" style="min-width:220px;"></select></label>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0;">
-              <button class="btn primary" id="bdRunBtn" type="button">Simulate Historical Trade</button>
+              <button class="btn primary" id="bdRunBtn" type="button">Replay Historical Trade</button>
             </div>
             <details style="margin-bottom:8px;">
               <summary style="cursor:pointer; font-size:11px; font-weight:700;">Optional exit rules</summary>
@@ -4201,6 +4251,7 @@
           </div>
           <button class="btn primary" id="algoFindBtn" type="button" style="margin-top:12px;">Find Trading Opportunities</button>
           <div id="algoResults" style="margin-top:16px;">
+            <div class="table-wrap">
             <table class="payoff-table" id="algoTable" style="font-size:10px; margin-top:8px;">
               <thead>
                 <tr>
@@ -4209,6 +4260,7 @@
               </thead>
               <tbody id="algoBody"></tbody>
             </table>
+            </div>
           </div>
           <div id="algoInsight" class="status-line" style="margin-top:12px;"></div>
         </div>
@@ -4363,10 +4415,10 @@
           </div>
 
           <h4 style="font-size:12px; margin-top:24px;">Simulated Outcomes Check (assumed win rate)</h3>
-          <p class="muted" style="font-size:11px;">Generates 100 simulated trades from the assumed win rate / avg win / avg loss above and compares their totals with Observed P&L. This is not a permutation test of real trades and carries no significance/FDR claim.</p>
+          <p class="muted" style="font-size:11px;">Generates 100 simulated trades from the assumed win rate / avg win / avg loss above and compares their totals with the Comparison P&L. This is not a permutation test of real trades and carries no significance/FDR claim.</p>
           <div class="rule-grid">
-            <label class="field tight"><span>Permutations</span><input type="number" id="permCount" value="10000" step="1000" min="1000" max="50000" style="min-width:140px;"></label>
-            <label class="field tight"><span>Observed P&L ₹</span><input type="number" id="permObs" value="50000" step="1000" style="min-width:140px;"></label>
+            <label class="field tight"><span>Simulated trades</span><input type="number" id="permCount" value="10000" step="1000" min="1000" max="50000" style="min-width:140px;"></label>
+            <label class="field tight"><span>Comparison P&L ₹</span><input type="number" id="permObs" value="50000" step="1000" style="min-width:140px;"></label>
           </div>
           <button class="btn primary" id="calcPermBtn" type="button" style="margin-top:12px;">Run Simulated Outcomes Check</button>
           <div id="permResult" style="margin-top:12px; padding:12px; background:var(--panel-alt); border:1px solid var(--border); border-radius:6px; font-size:12px; font-weight:700; display:none;"></div>
@@ -4536,11 +4588,12 @@
         badge: 'Best Overall',
         isHighPop: true,
         note: "Symmetric ±500/±1100/±1500/±2200/±2700/±3300. 3 SELL + 3 BUY per side = defined risk both wings. Credit spreads (±500/±1100, ±1500/±2200) + financed catastrophe wings (±2700/±3300). ~1.5 SD short strikes for >85% POP.",
-        adjustmentNote: "💡 <strong>Margin Sequencing:</strong> Batch A (7 SELL legs: ±500/±1500/±3300) → collect credit first. Batch B (5 BUY legs: ±1100/±2200/±2700) → buy protection with premium. Target 35-45% net credit. Defined risk both sides via balanced long/short leg counts.",
+        adjustmentNote: "💡 <strong>Margin Sequencing:</strong> Batch A (6 SELL legs: ±500/±1500/±3300) → collect credit first. Batch B (6 BUY legs: ±1100/±2200/±2700) → buy protection with premium. Target 35-45% net credit. Defined risk both sides via balanced long/short leg counts.",
+        adjustShort: "Original Workbench: two credit spreads + catastrophe wings, defined risk. Rolling 75% but only +₹6,989. Twin: 8-Leg Adjusted (45-DTE).",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,28 18,22 28,14 50,14 48,22 60,22 68,14 80,14 90,28\" stroke=\"#1f6fb2\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         optimizedSymmetric: true,
-        batchA: [0,2,3,5,7,9,11],
-        batchB: [1,4,6,8,10],
+        batchA: [0,2,5,6,8,11],
+        batchB: [1,3,4,7,9,10],
         profitTargetPct: 40,
         legs: [
           ["SELL","PE",-500,1],
@@ -4568,7 +4621,8 @@
         risk: 'Defined',
         isHighPop: true,
         note: "16-leg monthly perimeter that now earns at the money. Original ±800 / ±1200 / ±2000 / ±2600 / ±3200 ladder plus a centre short ATM straddle hedged by ±600 wings. The centre is the max-profit zone (≈₹13.7k per set), so a flat/range-bound expiry pays instead of losing the old ATM debit. Defined risk with breakevens near ±1,080 and the outer profitable band at ±1,320 to ±2,140.",
-        adjustmentNote: "💡 <strong>Center-Profit Shield Protocol:</strong> 45 DTE deployment. The centre straddle funds the shape — book the whole structure at 50% of centre credit (typically Day 20-25). If spot walks past ±600 the long ±600 wings cap the added centre risk; if it tests ±800, roll that income layer 300-400 pts further out. Do not legs-in the ±2600/+3200 tail — it is what keeps the ratio defined.",
+        adjustmentNote: "💡 <strong>Center-Profit Shield Protocol:</strong> 45 DTE deployment. The centre straddle funds the shape — book the whole structure at 50% of centre credit (typically Day 20-25). If spot walks past ±600 the long ±600 wings offset the centre straddle (the whole structure is defined-risk, net 0/side); if it tests ±800, roll that income layer 300-400 pts further out. Do not legs-in the ±2600/±3200 tail — it is what keeps the ratio defined.",
+        adjustShort: "Ladder + centre short straddle, defined risk. ⚠ Rolling loser: 23% win, −₹69,343 despite the POP >83% name.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,30 22,26 34,18 44,10 50,7 56,10 66,18 78,26 90,30\" stroke=\"#22c55e\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         batchA: [0,2,4,5,6,8,10,11,14,15],
         batchB: [1,3,7,9,12,13],
@@ -4603,8 +4657,9 @@
         rollingTrades: 100,
         risk: 'Defined',
         isHighPop: true,
-        note: "Combines all 6 high-POP wide strategies into one mega-wide perimeter. ±400 to ±4200 strikes both sides. Inner credit layers + mid protection + outer catastrophe wings. Defined risk both wings via balanced long/short leg counts (12 SELL + 12 BUY).",
-        adjustmentNote: "💡 <strong>Mega Range Protocol:</strong> Deploy at 45 DTE. Execute Batch A (12 SELL income) first to collect credit. Then Batch B (12 BUY protection) using collected premium. Breakeven corridor: ~8,400 points (3.4σ). Target 45-55% net credit. Adjust: roll tested income layers further OTM when spot approaches short strike.",
+        note: "Combines all 6 high-POP wide strategies into one mega-wide perimeter. ±400 to ±4500 strikes both sides. Inner credit layers + mid protection + outer catastrophe wings. Defined risk both wings via balanced long/short leg counts (12 SELL + 12 BUY).",
+        adjustmentNote: "💡 <strong>Mega Range Protocol:</strong> Deploy at 45 DTE. Execute Batch A (12 SELL income) first to collect credit. Then Batch B (12 BUY protection) using collected premium. Wings run to ±4500. Target 45-55% net credit. Adjust: roll tested income layers further OTM when spot approaches short strike.",
+        adjustShort: "Widest ladder, 24 legs to ±4500, defined risk. Rolling 79% / +₹1,50,604 — not the 95% POP in the name. Original of the 20-Leg Adjusted row.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,30 18,24 26,18 34,12 46,12 50,22 54,12 66,12 74,18 82,24 90,30\" stroke=\"#7c2d12\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         batchA: [0,2,4,6,8,10,12,14,16,18,20,22],
         batchB: [1,3,5,7,9,11,13,15,17,19,21,23],
@@ -4649,8 +4704,9 @@
         rollingTrades: 100,
         risk: 'Defined',
         isHighPop: true,
-        note: "12-leg multi-tier symmetric fortress. 8 BUY perimeter shields + 4 SELL ratio income layers (±750 / ±1800). 4,100 pt breakeven corridor (2.1σ).",
+        note: "12-leg multi-tier symmetric fortress. 8 BUY perimeter shields + 4 SELL income entries (±750×2 / ±1800×6 per side). 4,100 pt breakeven corridor (2.1σ).",
         adjustmentNote: "💡 <strong>Fortress Sequencing:</strong> Execute 8 BUY wings first (collateral perimeter). Then SELL 2x at ±750 and 6x at ±1800. Target 40-50% credit. Adjust: roll tested income layer further OTM.",
+        adjustShort: "Matrix quantity pattern at wider offsets (shorts ±750×2 / ±1800×6), defined risk. Rolling 51% despite POP >92% name.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,26 22,20 32,14 42,14 50,22 58,14 68,14 78,20 90,26\" stroke=\"#3b82f6\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         batchA: [0,2,4,5,6,8,10,11],
         batchB: [1,3,7,9],
@@ -4681,8 +4737,9 @@
         rollingTrades: 100,
         risk: 'Defined',
         isHighPop: true,
-        note: "User-provided NSE prices (Spot ~25,100). 12-leg symmetric ±50/±550/±750/±1350/±1750/±2350. Batch A: 8 BUY hedges, Batch B: 4 SELL income (2×/6× ratio). All entry prices editable inline. Matches exact tier names and order from workbench.",
+        note: "User-provided NSE prices (Spot ~25,100). 12-leg symmetric ±50/±550/±750/±1350/±1750/±2350. Batch A: 8 BUY hedges, Batch B: 4 SELL income (2×/6× ratio). All entry prices editable inline. Same legs as the Ratio Variant row.",
         adjustmentNote: "💡 <strong>Margin Sequencing:</strong> Execute Batch A (8 BUY hedges) first → collateral perimeter. Then Batch B (4 SELL income: ±550×2, ±1350×6) → SPAN offsets. Target 40% credit. Adjust: roll tested income layer further OTM. All entry prices below are editable — update when market opens.",
+        adjustShort: "⚠ Same legs, PT and rolling figures as Ratio Variant — differs only in editable entry-price snapshot, POP (91.8 vs 84.4), credit target and DTE tag.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,28 18,22 28,14 40,14 48,22 60,22 68,14 80,14 90,28\" stroke=\"#3b82f6\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         optimizedSymmetric: true,
         ratioVariant: true,
@@ -4722,6 +4779,7 @@
         isHighPop: true,
         note: "10-leg weekend decay harvester. Thursday entry to capture 3-day holiday/weekend theta decay outside 1.8 SD (±1300 / ±1800) with capped disaster wings.",
         adjustmentNote: "💡 <strong>Weekend Harvester:</strong> Enter Thursday afternoon before 3:15 PM. Exit Monday morning at 9:30 AM to lock in accumulated 3-day weekend theta decay.",
+        adjustShort: "Weekend Thu→Mon original, defined risk. Rolling 49% despite POP >91% name. Not the 45-DTE Adjusted version.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,26 25,22 40,14 50,20 60,14 75,22 90,26\" stroke=\"#6b4fbb\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         batchA: [0,3,4,5,8,9],
         batchB: [1,2,6,7],
@@ -4753,6 +4811,7 @@
         isHighPop: true,
         note: "3 nested Iron Condors: ±300/±600/±900. 12 legs (6 BUY hedges first, 6 SELL premium second). High POP, defined risk.",
         adjustmentNote: "💡 <strong>Margin Sequencing:</strong> Execute Batch A (6 BUY hedges) first → collateral headroom. Then Batch B (6 SELL premium) → SPAN offsets. Target 40-50% credit. Adjust: roll untested wing when tested leg reaches 2× credit.",
+        adjustShort: "12 legs net to one condor (sell ±300 / buy ±1200) — 8 legs are pure cost. Rolling loser −₹44,200. Twin: Adjusted 4-Leg condor.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,28 20,28 28,14 40,14 48,28 60,28 68,14 80,14 90,28\" stroke=\"#6b4fbb\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         tripleNested: true,
         batchA: [0,1,2,3,4,5],
@@ -4784,8 +4843,9 @@
         rollingTrades: 100,
         risk: 'Defined',
         isHighPop: true,
-        note: "10-leg double-decker condor. Short credit layers outside 2.5 SD (±1600 & ±2000) with layered disaster wings. 90.3% empirical POP.",
+        note: "10-leg double-decker condor. Short credit layers outside 2.5 SD (±1600 & ±2000) with layered disaster wings. 90.4% theoretical POP (rolling win rate is 47%).",
         adjustmentNote: "💡 <strong>Deca-Condor Execution:</strong> Enter 4 inner/outer hedges first, then short credit pairs. Close when 50% max profit is reached or at 10 DTE.",
+        adjustShort: "Long-tail ladder (net +1 per side), defined risk. Rolling 47% / −₹46,187 despite POP >90% name. Original of the Adjusted condor.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,28 20,28 35,16 50,16 65,16 80,28 90,28\" stroke=\"#1f6fb2\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         batchA: [0,3,4,5,8,9],
         batchB: [1,2,6,7],
@@ -4816,6 +4876,7 @@
         isHighPop: true,
         note: "External 12-leg matrix · 8 BUY hedges (Batch A) + 4 SELL income layers (Batch B) with 2×/6× ratio on income legs. 44 DTE, 81% skew warp.",
         adjustmentNote: "💡 <strong>Margin Sequencing:</strong> Batch A (8 BUY: ±50/±750/±1750/±2350 PE&CE) → collateral perimeter. Batch B (4 SELL: ±550×2, ±1350×6 PE&CE) → SPAN offsets. Net credit ₹51,025 target. Adjust: roll tested income layer further OTM.",
+        adjustShort: "Base Ratio matrix — ⚠ identical legs, PT and rolling figures to 12-Leg Matrix (Inline Prices); only the price snapshot/POP/credit tags differ.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,28 18,22 28,14 40,14 48,22 60,22 68,14 80,14 90,28\" stroke=\"#3b82f6\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         optimizedSymmetric: true,
         ratioVariant: true,
@@ -4854,6 +4915,7 @@
         isHighPop: true,
         note: "Original Matrix: Spot 25,110.55. Center 25,050–25,150. Net credit +₹51,025. Max profit +₹109,525. Max loss -₹59,475. Batch A first, then B.",
         adjustmentNote: "💡 <strong>Original Matrix:</strong> 2-Basket execution: A (8 BUY legs, 16 lots) → B (4 SELL legs, 16 lots). Margin ~₹6.72L. Peak ROM 16.07%. Breakevens tighter than variants. Best for max credit seekers.",
+        adjustShort: "⚠ Same legs as Ratio Variant, dated spot snapshot (25,110.55). Rolling 55% / +₹39,245 vs Ratio's 54% / +₹40,260.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,28 20,22 30,14 45,14 55,22 70,22 80,14 90,28\" stroke=\"#22c55e\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         optimizedSymmetric: true,
         ratioVariant: true,
@@ -4896,7 +4958,8 @@
         badge: 'Most Profitable',
         isHighPop: true,
         note: "10-leg ladder: ATM Straddle + 2x inner shorts + 1x intermediate buys + 3x outer ratio + 2x financed tail hedges. 45 DTE optimal.",
-        adjustmentNote: "💡 <strong>Long Range Execution:</strong> Phase 1: Buy L5/L6 (wings), then L1/L2 (ATM), then sell L3/L4/L7/L8. Phase 2: Day 20-25 (50% theta decay), buy L9/L10 with paper profits. Target: 50-60% of entry credit. Stop: Day 21 before expiry. Fully defined risk ladder.",
+        adjustmentNote: "💡 <strong>Long Range Execution:</strong> Phase 1: Buy L5/L6 (wings), then L1/L2 (ATM), then sell L3/L4/L7/L8. Phase 2: Day 20-25 (50% theta decay), buy L9/L10 with paper profits. Target: 50-60% of entry credit. Stop: Day 21 before expiry. ⚠ UNLIMITED tail — outer sells (3×) outnumber tail buys (2×); size accordingly.",
+        adjustShort: "Library ladder, ⚠ UNLIMITED tail (outer sells 3× vs buys 2×) — not the Long Range 75%+ bucket. Twin: 8-Leg Credit Ladder (defined).",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,28 20,28 30,10 40,22 50,8 60,22 70,10 80,28 90,28\" stroke=\"#1f6fb2\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         longRange: true,
         longRangeDTE: 45,
@@ -4924,8 +4987,9 @@
         rollingTrades: 100,
         risk: 'Defined',
         isHighPop: true,
-        note: "Credit-adjusted variant: Inner longs shifted ±100, 4-lot wings shifted ±100 → converts debit to +₹10k credit. Peak ±550/±1350 shorts intact.",
+        note: "Credit-adjusted variant: Inner longs shifted ±100, 4-lot wings shifted ±100 → centre-zone profit +₹10,185 at the reference spot; credit target ₹10,185. Peak ±550/±1350 shorts intact.",
         adjustmentNote: "💡 <strong>Credit Engineering:</strong> Shift 1-lot inner longs from ±50→±150 and 4-lot outer wings from ±1750→±1850. Unlocks ~258 pts net credit (+₹16,770) while keeping ratio shorts at ±550/±1350. Center zone (25,000–25,300) now profits +₹10k. Max tail loss increases ~₹9k.",
+        adjustShort: "Ratio with inner longs ±50→±150 and outer wings ±1750→±1850. Rolling worse than base: 51% / +₹21,776 vs 54% / +₹40,260.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,28 18,22 28,14 40,14 48,22 60,22 68,14 80,14 90,28\" stroke=\"#22c55e\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         optimizedSymmetric: true,
         ratioVariant: true,
@@ -4973,14 +5037,15 @@
         risk: 'Defined',
         badge: 'Best in Trend',
         isHighPop: false,
-        note: "REVERSE with 1:2 ratio on wings · 8 SELL hedges + 8 BUY wings (2× each). Cheaper debit, 2× profit beyond ±1350.",
+        note: "REVERSE with 1:2 ratio on wings · 8 SELL legs + 4 BUY wings at 2 lots each (16 lots total). Cheaper debit, 2× profit beyond ±1350.",
         adjustmentNote: "💡 <strong>Ratio Wing Logic:</strong> Each BUY wing is 2 lots instead of 1. Debit increases ~50% but profit slope doubles beyond breakevens. Max loss = debit paid. Best when VIX >22 (cheap wings). Exit at 100% profit or stop at 1.5× debit.",
+        adjustShort: "Reverse debit, wings ×2, defined risk. ⚠ Worst rolling total in the library: 43% / −₹2,10,605.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,10 18,22 28,14 40,14 48,22 60,22 68,14 80,14 90,10\" stroke=\"#f59e0b\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         optimizedSymmetric: true,
         reverseStrategy: true,
         ratioWings: true,
         batchA: [0,1,2,3,4,5,6,7],
-        batchB: [8,9,10,11,12,13,14,15],
+        batchB: [8,9,10,11],
         profitTargetPct: 100,
         debitStructure: true,
         recommendedDTE: 45,
@@ -5009,8 +5074,9 @@
         rollingTrades: 100,
         risk: 'Unlimited',
         isHighPop: false,
-        note: "REVERSE: Long volatility / debit structure. 8 SELL hedges + 4 BUY income. Profits from large moves (>±1350). Debit paid = max loss. 45 DTE optimal.",
-        adjustmentNote: "💡 <strong>Reverse Logic:</strong> Sell hedges at ±50/±750/±1750/±2350 (collect premium), Buy wings at ±550/±1350 (pay premium). Net debit = max loss. Profit if Nifty moves >±1350. Exit at 50% profit or stop at 1.5x debit. VIX >20 favorable.",
+        note: "REVERSE: Long volatility / debit structure. 8 SELL hedges + 4 BUY income. Profits from large moves (>±1350). ⚠ Unlimited tail (net −2/side) — loss is NOT capped at the debit. 45 DTE optimal.",
+        adjustmentNote: "💡 <strong>Reverse Logic:</strong> Sell hedges at ±50/±750/±1750/±2350 (collect premium), Buy wings at ±550/±1350 (pay premium). ⚠ Unlimited tail: sells outnumber buys 2/side — loss is NOT capped at the debit. Profit if Nifty moves >±1350. Exit at 50% profit or stop at 1.5x debit. VIX >20 favorable.",
+        adjustShort: "Reverse of the RATIO matrix (not Workbench legs). ⚠ Unlimited tail — debit is NOT max loss. Rolling 49% / −₹76,565.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,10 18,22 28,14 40,14 48,22 60,22 68,14 80,14 90,10\" stroke=\"#ef4444\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         optimizedSymmetric: true,
         reverseStrategy: true,
@@ -5044,8 +5110,9 @@
         rollingTrades: 100,
         risk: 'Unlimited',
         isHighPop: false,
-        note: "REVERSE with widened wings · Same 8 SELL hedges, BUY wings at ±1500/±2000. Lower debit, wider profit zone, higher breakevens.",
+        note: "REVERSE with widened wings · Same 8 SELL hedges, BUY wings at ±1500/±2000. Lower debit, wider profit zone, higher breakevens. ⚠ Tail still unlimited (net −2/side); profit zone is a band, not open-ended.",
         adjustmentNote: "💡 <strong>Widened Wing Logic:</strong> Move BUY wings from ±550/±1350 → ±1500/±2000. Debit drops ~40% (cheaper OTM options). Profit zone starts further out but slope is steeper. Breakevens widen to ~±1600/±2100. Best for high conviction large-move trades.",
+        adjustShort: "Reverse with wings at ±1500/±2000; only profitable Reverse (rolling 51% / +₹43,092) but ⚠ tail still unlimited (net −2/side).",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,10 18,22 28,14 50,14 58,22 70,22 80,14 90,10\" stroke=\"#ef4444\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         optimizedSymmetric: true,
         reverseStrategy: true,
@@ -5080,8 +5147,9 @@
         rollingTrades: 100,
         risk: 'Unlimited',
         isHighPop: false,
-        note: "REVERSE + Calendar: Sell near-term ATM (7 DTE) to fund far-term wings (45 DTE). Theta positive overlay on long vol structure.",
+        note: "REVERSE + Calendar: Sell near-term ATM (7 DTE) to fund far-term wings (45 DTE). Theta positive overlay on long vol structure. ⚠ 14 legs; unlimited tail (net −3/side) — the short ATM straddle adds to, not funds away, the tail.",
         adjustmentNote: "💡 <strong>Calendar Overlay Logic:</strong> Add 2 SELL near-term ATM (7 DTE) to collect theta. Funds the 4 BUY far-term wings (45 DTE). Net debit reduced. If spot stable, near-term expires worthless → pure long vol. If spot moves, far-term wings profit. Roll near-term weekly. Best in high IV term structure (far-term IV > near-term).",
+        adjustShort: "⚠ 14 legs despite the name: Reverse + short ATM straddle overlay. Unlimited tail. Rolling 48% / −₹89,605.",
         svg: "<svg viewBox=\"0 0 100 40\"><line x1=\"0\" y1=\"20\" x2=\"100\" y2=\"20\" stroke=\"#dbe2e8\" stroke-dasharray=\"2 2\"/><polyline points=\"10,10 18,22 28,14 40,14 48,22 60,22 68,14 80,14 90,10\" stroke=\"#1f6fb2\" fill=\"none\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
         optimizedSymmetric: true,
         reverseStrategy: true,
@@ -5120,8 +5188,9 @@
         rollingTrades: 100,
         risk: 'Unlimited',
         isHighPop: false,
-        note: "Weekly ATM Short Straddle — entry 09:20, exit 15:15. Sell 1 Lot ATM CE + ATM PE. 25% leg stop loss with SL-to-cost. VIX filter 12-20 for entry. Undefined risk defined by per-leg SL. Best benchmark for validating builder, risk controls, P&L and backtest engine.",
+        note: "Weekly ATM Short Straddle — entry 09:20, exit 15:15. Sell 1 Lot ATM CE + ATM PE. 25% leg stop loss with SL-to-cost. VIX filter 12-20 for entry. Unlimited risk; the 25% per-leg SL is the only brake and can be gapped through. Best benchmark for validating builder, risk controls, P&L and backtest engine.",
         adjustmentNote: "💡 <strong>Short Straddle Protocol:</strong> Sell 1 lot ATM CE + ATM PE on current weekly expiry at 09:20. Apply 25% stop loss per leg; when one leg hits SL, move remaining leg SL to entry price (SL-to-cost). Close all positions 15:15. Profit target disabled initially — test 25/50/75% targets separately after baseline. VIX filter 12-20 for entry. Avoid selecting based only on POP/win rate; short straddles can show high POP while still losing money over time.",
+        adjustShort: "Intraday weekly straddle, 25% leg stop, unlimited risk. Rolling 48% / −₹13,041. Twin: 45-DTE Adjusted stack.",
         legs: [
           ["SELL","CE",0,1],
           ["SELL","PE",0,1]
@@ -5241,9 +5310,9 @@
         group: "Long Range 75%+",
         pop: 69.7,
         risk: 'Defined',
-        note: "Wide iron condor, shorts ±1000 with ±1500 wings, with a 50%-of-credit profit target. Validated at 45 DTE on 92 weekly expiries: 87.0% win, +₹28,594 after full costs on real NSE data — barely profitable (+₹311/trade). The safest keeper in this bucket: worst trade −₹28,330, max drawdown ₹1,00,859, defined max loss −₹23,831. The target lifts the win rate from 77.2% held.",
-        adjustmentNote: "Exit when gross profit reaches 50% of the entry credit — that is the validated management. Defined risk: max loss −₹23,831 per set. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
-        adjustShort: "Take profit at 50% of credit. Defined risk — max loss −₹23,831, worst trade −₹28,330.",
+        note: "Wide iron condor, shorts ±1000 with ±1500 wings, with a 50%-of-credit profit target. Validated at 45 DTE on 92 weekly expiries: 87.0% win, +₹28,594 after full costs on real NSE data — barely profitable (+₹311/trade). The safest keeper in this bucket: worst trade −₹28,330, max drawdown ₹1,00,859, defined max loss ₹23,831. The target lifts the win rate from 77.2% held.",
+        adjustmentNote: "Exit when gross profit reaches 50% of the entry credit — that is the validated management. Defined risk: max loss ₹23,831 per set. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
+        adjustShort: "Take profit at 50% of credit. Defined risk — max loss ₹23,831, worst trade −₹28,330.",
         dte45Net: 53056, dte45FullNet: 28594, dte45Win: 87.0, dte45Trades: 92, dte45DD: 100859, dte45Worst: -28330,
         pt: 50,
         maxProfit: 8669, maxLoss: 23831, netCreditTarget: 8669,
@@ -5259,9 +5328,9 @@
         group: "Long Range 75%+",
         pop: 69.7,
         risk: 'Defined',
-        note: "Wide iron condor, shorts ±1000 with ±1500 wings, held to expiry. Validated at 45 DTE on 92 weekly expiries: 77.2% win, +₹82,648 after full costs on real NSE data — more total profit than the PT-50% version. Defined risk: worst trade −₹29,253, max drawdown ₹1,79,532, max loss −₹23,831.",
-        adjustmentNote: "Held to expiry — no profit target. Defined risk: max loss −₹23,831 per set. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
-        adjustShort: "Held to expiry. Defined risk — max loss −₹23,831, worst trade −₹29,253.",
+        note: "Wide iron condor, shorts ±1000 with ±1500 wings, held to expiry. Validated at 45 DTE on 92 weekly expiries: 77.2% win, +₹82,648 after full costs on real NSE data — more total profit than the PT-50% version. Defined risk: worst trade −₹29,253, max drawdown ₹1,79,532, max loss ₹23,831.",
+        adjustmentNote: "Held to expiry — no profit target. Defined risk: max loss ₹23,831 per set. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
+        adjustShort: "Held to expiry. Defined risk — max loss ₹23,831, worst trade −₹29,253.",
         dte45Net: 90577, dte45FullNet: 82648, dte45Win: 77.2, dte45Trades: 92, dte45DD: 179532, dte45Worst: -29253,
         pt: 0,
         maxProfit: 8669, maxLoss: 23831, netCreditTarget: 8669,
@@ -5407,7 +5476,7 @@
         view: 'bullish',
         pop: 83.8,
         risk: 'Unlimited',
-        note: "The 1:4 Call Ratio Spread with a BUY CE +1500 wing: buy 1 CE +300, sell 4x CE +800, buy 1 CE +1500. The wing caps the upside tail the plain ratio suffers — worst trade −₹2,80,922 vs −₹3,74,253 for the PT50 row — while keeping 76/92 = 82.6% win and +₹8,21,854 after full costs on real NSE data, the highest total in this bucket, avg +₹8,933/trade, max drawdown ₹6,94,798. Still Unlimited: one wing cannot cap four shorts. Entry credit ₹24,612; max profit ₹57,112; the only breakeven is 26,693 on the upside. Hold to expiry, no profit target tested.",
+        note: "The 1:4 Call Ratio Spread with a BUY CE +1500 wing: buy 1 CE +300, sell 4x CE +800, buy 1 CE +1500. The wing softens the upside tail the plain ratio suffers (still unlimited: one wing cannot cap four shorts) — worst trade −₹2,80,922 vs −₹3,74,253 for the PT50 row — while keeping 76/92 = 82.6% win and +₹8,21,854 after full costs on real NSE data, the highest total in this bucket, avg +₹8,933/trade, max drawdown ₹6,94,798. Still Unlimited: one wing cannot cap four shorts. Entry credit ₹24,612; max profit ₹57,112; the only breakeven is 26,693 on the upside. Hold to expiry, no profit target tested.",
         adjustmentNote: "Tested management is hold to expiry — no profit target, no 21-DTE exit. The wing softens the tail but does not cap it: above the 26,693 breakeven the four shorts still outrun the one wing — close it rather than adjust or roll, and never let a tested short call run unhedged. The channel's weekly hedge was NOT tested here.",
         adjustShort: "Hold to expiry (no PT tested). Wing softens the tail — worst −₹2,80,922 vs −₹3,74,253 unwinged.",
         dte45Net: 843810, dte45FullNet: 821854, dte45Win: 82.6, dte45Trades: 92, dte45DD: 694798, dte45Worst: -280922,
@@ -5428,7 +5497,7 @@
       // test-14 round: it closes ALL legs when the live gross MTM loss
       // reaches 3x the FIXED initial credit (loss-only — NO spot>=
       // breakeven leg; the spot leg cost ~₹6L at every threshold in the
-      // sweep). D1: +₹14,71,243 / 76.1% (70/92), worst −₹1,27,515, DD
+      // sweep). D1: +₹14,71,243 / 77.2% (71/92), worst −₹1,27,515, DD
       // ₹5,00,197, 21 stop exits / 71 held to expiry. D4 adds the
       // defensive put spread (conditionalLegs, armed in the Back-Dated
       // Simulator only): +₹14,04,324 / 66.3% (61/92), worst −₹1,11,913,
@@ -5437,7 +5506,7 @@
       // (stops / conditional legs evaluated from the first observation
       // day — scripts/round10-conventions.json; the round-9 figures
       // D1 +₹13,84,585 / 77.2% / 20 stops and D4 +₹13,25,889 / spread
-      // on 56 are superseded). D1 still clears the 75% bar at 76.1%.
+      // on 56 are superseded). D1 still clears the 75% bar at 77.2%.
       // The put spread made BOTH the total and the win rate WORSE than
       // the stop alone — it only trimmed the worst trade and the
       // drawdown. D4's 66.3% is BELOW the 75% bar: it is built with
@@ -5457,7 +5526,7 @@
         view: 'bullish',
         pop: 84.3,
         risk: 'Unlimited',
-        note: "The 1:4 Call Ratio Spread with a hard 3× loss-only stop: buy 1 CE +300, sell 4x CE +800, and close ALL legs when the live gross loss reaches 3× the FIXED initial credit (the trade's own entry credit, fixed at entry — no spot>=breakeven leg; the spot leg cost ~₹6L at every threshold in the sweep). Validated at 45 DTE on 92 weekly expiries after full costs: +₹14,71,243, 70/92 = 77.2% win, avg +₹15,992/trade, best +₹1,19,466, worst −₹1,27,515, max drawdown ₹5,00,197 — vs the hold version's +₹9,63,327 / 84.8% / worst −₹3,74,253. Round 10 re-derived under the Monday convention (stops evaluated from the first observation day): the round-9 figures (+₹13,84,585 / 77.2% / DD ₹5,07,319, 20 stops) are superseded — the stop now fires on 21 trades, 9 of them on the Monday itself. 76.1% still clears the 75% bar. The stop's edge is concentrated in two Nov-2026 disaster expiries (17 Nov −₹3,74,253 → −₹93,786; 24 Nov −₹3,52,362 → −₹50,777, together +₹5,82,052 of the +₹4,20,412 gain over holding); in the round-9 scan 13 of 20 stops were whipsaws — the trade was stopped at a loss and would have done better held. Disaster insurance, not a generally winning rule. PATH-DEPENDENT: the stop is tested on daily closes only — an overnight gap past the level can lose more than 3× credit before the close, and the structure's expiry payoff is still uncapped above the breakeven (TAIL RISK). Day-by-Day runs this row hold-to-expiry (no daily marks there — see the adjustment note); the faithful surfaces are these stored figures and the Back-Dated Simulator, where the stop is set on load. NOT tested on this row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. One-sided: no lower breakeven (below the long strike the trade keeps the credit); the only breakeven is 26,717 on the upside. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        note: "The 1:4 Call Ratio Spread with a hard 3× loss-only stop: buy 1 CE +300, sell 4x CE +800, and close ALL legs when the live gross loss reaches 3× the FIXED initial credit (the trade's own entry credit, fixed at entry — no spot>=breakeven leg; the spot leg cost ~₹6L at every threshold in the sweep). Validated at 45 DTE on 92 weekly expiries after full costs: +₹14,71,243, 71/92 = 77.2% win, avg +₹15,992/trade, best +₹1,19,466, worst −₹1,27,515, max drawdown ₹5,00,197 — vs the hold version's +₹9,63,327 / 84.8% / worst −₹3,74,253. Round 10 re-derived under the Monday convention (stops evaluated from the first observation day): the round-9 figures (+₹13,84,585 / 77.2% / DD ₹5,07,319, 20 stops) are superseded — the stop now fires on 21 trades, 9 of them on the Monday itself. 77.2% still clears the 75% bar. The stop's edge is concentrated in two Nov-2026 disaster expiries (17 Nov −₹3,74,253 → −₹93,786; 24 Nov −₹3,52,362 → −₹50,777, together +₹5,82,052, more than the entire +₹5,07,916 gain over holding); in the round-9 scan 13 of 20 stops were whipsaws — the trade was stopped at a loss and would have done better held. Disaster insurance, not a generally winning rule. PATH-DEPENDENT: the stop is tested on daily closes only — an overnight gap past the level can lose more than 3× credit before the close, and the structure's expiry payoff is still uncapped above the breakeven (TAIL RISK). Day-by-Day runs this row hold-to-expiry (no daily marks there — see the adjustment note); the faithful surfaces are these stored figures and the Back-Dated Simulator, where the stop is set on load. NOT tested on this row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. One-sided: no lower breakeven (below the long strike the trade keeps the credit); the only breakeven is 26,717 on the upside. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
         adjustmentNote: "Tested management is the 3× FIXED-credit stop only: loading this sets the Back-Dated Simulator Stop Loss to 300% — close ALL legs when the live gross loss reaches 3× the entry credit. Loss-only: there is NO spot>=breakeven leg, so a rally through the breakeven does NOT exit the trade by itself — the stop fires only on the loss. Path-dependent: tested on daily closes, so an overnight gap past the level can lose more than 3× credit, and the expiry payoff is still uncapped (TAIL RISK) — close it rather than adjust or roll above the breakeven, and never let a tested short call run unhedged. Day-by-Day holds this row to exit DTE (its engine has no daily marks, so a daily MTM stop cannot be evaluated there — a terminal-only check would fire on ~6/92 trades instead of the 20 the stop actually exits); the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. NOT tested: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop.",
         adjustShort: "3× stop set on load (loss-only, no spot leg). Edge is 2 Nov-2026 disasters; 13/20 stops were whipsaws (round-9 scan). Day-by-Day holds to expiry.",
         dte45Net: 1405153, dte45FullNet: 1471243, dte45Win: 77.2, dte45Trades: 92, dte45DD: 500197, dte45Worst: -127515,
@@ -5474,7 +5543,7 @@
         view: 'bullish',
         pop: 84.3,
         risk: 'Unlimited',
-        note: "The 1:4 Call Ratio Spread with the 3× loss-only stop PLUS a defensive put spread: buy 1 CE +300, sell 4x CE +800; close ALL legs when the live gross loss reaches 3× the FIXED initial credit (loss-only, no spot leg); and once per trade, when K1 < spot < K2 (K1 = long-call strike, K2 = short-call strike) and DTE > 7, add SELL 2x PE at K1 + BUY 2x PE at K1−500. Validated at 45 DTE on 92 weekly expiries after full costs: +₹14,04,324, 61/92 = 66.3% win, avg +₹15,264/trade, best +₹1,43,334, worst −₹1,11,913, max drawdown ₹4,68,199 — 21 stop exits / 71 held, put spread fired on 54 trades. Round 10 re-derived under the Monday convention (stops and conditional legs evaluated from the first observation day): the round-9 figures (+₹13,25,889 / DD ₹4,78,298, spread on 56) are superseded — the spread now fires on 54 trades; it moves to a different day on 4 trades, and on 2 of them (expiries 2025-05-20 and 2026-02-03) it never fires at all because the Monday stop closes the trade first. 66.3% is BELOW the 75% bar — built with eyes open and shown as it is. The put spread made BOTH the total and the win rate worse than the stop alone (+₹14,71,243 / 76.1%); it only trimmed the worst trade (−₹1,11,913 vs −₹1,27,515) and the drawdown (₹4,68,199 vs ₹5,00,197). Same stop caveats as the D1 row: the edge is concentrated in the two Nov-2026 disaster expiries, 13 of 20 stops were whipsaws in the round-9 scan, the stop is path-dependent (daily closes only — a gap can lose more than 3× credit), and the expiry payoff is still uncapped above the breakeven (TAIL RISK). Day-by-Day runs this row hold-to-expiry with no stop and no put spread; the faithful surfaces are these stored figures and the Back-Dated Simulator, where the stop and the put-spread rule are armed on load. NOT tested on this row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. One-sided: no lower breakeven; the only breakeven is 26,717 on the upside. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        note: "The 1:4 Call Ratio Spread with the 3× loss-only stop PLUS a defensive put spread: buy 1 CE +300, sell 4x CE +800; close ALL legs when the live gross loss reaches 3× the FIXED initial credit (loss-only, no spot leg); and once per trade, when K1 < spot < K2 (K1 = long-call strike, K2 = short-call strike) and DTE > 7, add SELL 2x PE at K1 + BUY 2x PE at K1−500. Validated at 45 DTE on 92 weekly expiries after full costs: +₹14,04,324, 61/92 = 66.3% win, avg +₹15,264/trade, best +₹1,43,334, worst −₹1,11,913, max drawdown ₹4,68,199 — 21 stop exits / 71 held, put spread fired on 54 trades. Round 10 re-derived under the Monday convention (stops and conditional legs evaluated from the first observation day): the round-9 figures (+₹13,25,889 / DD ₹4,78,298, spread on 56) are superseded — the spread now fires on 54 trades; it moves to a different day on 4 trades, and on 2 of them (expiries 2025-05-20 and 2026-02-03) it never fires at all because the Monday stop closes the trade first. 66.3% is BELOW the 75% bar — built with eyes open and shown as it is. The put spread made BOTH the total and the win rate worse than the stop alone (+₹14,71,243 / 77.2%); it only trimmed the worst trade (−₹1,11,913 vs −₹1,27,515) and the drawdown (₹4,68,199 vs ₹5,00,197). Same stop caveats as the D1 row: the edge is concentrated in the two Nov-2026 disaster expiries, 13 of 20 stops were whipsaws in the round-9 scan, the stop is path-dependent (daily closes only — a gap can lose more than 3× credit), and the expiry payoff is still uncapped above the breakeven (TAIL RISK). Day-by-Day runs this row hold-to-expiry with no stop and no put spread; the faithful surfaces are these stored figures and the Back-Dated Simulator, where the stop and the put-spread rule are armed on load. NOT tested on this row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. One-sided: no lower breakeven; the only breakeven is 26,717 on the upside. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
         adjustmentNote: "Tested management is the 3× FIXED-credit stop PLUS the conditional put spread: loading this sets the Back-Dated Simulator Stop Loss to 300% (close ALL when the live gross loss reaches 3× the entry credit, loss-only, no spot leg) and arms the put-spread rule — once, when the long-call strike < spot < the short-call strike and DTE > 7, the simulator adds SELL 2x PE at the long-call strike + BUY 2x PE 500 pts below. The stop threshold stays fixed on the ORIGINAL entry premium even after the spread is added. Path-dependent: tested on daily closes, so an overnight gap past the level can lose more than 3× credit, and the expiry payoff is still uncapped (TAIL RISK) — close it rather than adjust or roll above the breakeven, and never let a tested short call run unhedged. Day-by-Day holds this row to exit DTE with no stop and no put spread (its engine has no daily marks and cannot add legs mid-trade); the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. 66.3% win is below the 75% bar. NOT tested: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop.",
         adjustShort: "3× stop set on load + put spread armed (SELL 2x PE K1 / BUY 2x PE K1−500 when K1 < spot < K2, DTE > 7). 66.3% — below the 75% bar.",
         dte45Net: 1370108, dte45FullNet: 1404324, dte45Win: 66.3, dte45Trades: 92, dte45DD: 468199, dte45Worst: -111913,
@@ -5512,9 +5581,9 @@
         view: 'bullish',
         pop: 84.3,
         risk: 'Unlimited',
-        note: "The 1:4 Call Ratio Spread with Loss Defense A (Canvas A9): buy 1 CE +300, sell 4x CE +800, and once per trade, when K1 < spot < K2 (K1 = long-call strike, K2 = short-call strike), DTE > 7 and stage < 1, add a bull put spread — SELL 2x PE at K1 + BUY 2x PE at K1−0.5EM (half the expected move below K1). No IVR condition on the trigger. Validated at 45 DTE on 92 weekly expiries after full costs: +₹10,84,838, 65/92 = 70.7% win, avg +₹10,790/trade, best +₹1,65,282, worst −₹3,54,537, max drawdown ₹8,61,166 — LDA fired on 61 trades, beating the hold version's +₹9,63,327 by +₹29,319. 70.7% is BELOW the 75% bar — built with eyes open and shown as it is. The LDA legs are added at trigger-day marks with their entry costs, joining from the day after the trigger; the spread is a one-shot defense, not a re-entry rule. Day-by-Day runs this row hold-to-expiry with no LDA (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator, where the LDA rule is armed on load, are the faithful surfaces. Same tail as the base ratio: the expiry payoff is uncapped above the breakeven (TAIL RISK). Figures are Monday-convention validated (round 10): stops and conditional legs evaluated from the first observation day. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
-        adjustmentNote: "Tested management is the LDA put spread only: loading this arms the rule in the Back-Dated Simulator — once, when the long-call strike < spot < the short-call strike, DTE > 7 and stage < 1, the simulator adds SELL 2x PE at the long-call strike + BUY 2x PE at half the expected move below it. No stop-loss and no profit target were tested. Day-by-Day holds this row to exit DTE with no LDA (its engine has no daily marks and cannot add legs mid-trade); the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. 70.7% win is below the 75% bar. Unlimited upside risk above the breakeven — close it rather than adjust or roll.",
-        adjustShort: "LDA put spread armed (SELL 2x PE K1 / BUY 2x PE K1−0.5EM when K1 < spot < K2, DTE > 7). 70.7% — below the 75% bar. Day-by-Day holds to expiry.",
+        note: "The 1:4 Call Ratio Spread with Loss Defense A (Canvas A9): buy 1 CE +300, sell 4x CE +800, and once per trade, when K1 < spot < K2 (K1 = long-call strike, K2 = short-call strike), DTE > 7 and stage < 1, add a bull put spread — SELL 2x PE at K1 + BUY 2x PE at K1−0.5EM (half the expected move below K1). No IVR condition on the trigger. Validated at 45 DTE on 92 weekly expiries after full costs: +₹10,84,838, 66/92 = 71.7% win, avg +₹11,792/trade, best +₹1,65,282, worst −₹3,54,537, max drawdown ₹8,61,166 — LDA fired on 61 trades, beating the hold version's +₹9,63,327 by +₹1,21,511. 71.7% is BELOW the 75% bar — built with eyes open and shown as it is. The LDA legs are added at trigger-day marks with their entry costs, joining from the day after the trigger; the spread is a one-shot defense, not a re-entry rule. Day-by-Day runs this row hold-to-expiry with no LDA (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator, where the LDA rule is armed on load, are the faithful surfaces. Same tail as the base ratio: the expiry payoff is uncapped above the breakeven (TAIL RISK). Figures are Monday-convention validated (round 10): stops and conditional legs evaluated from the first observation day. Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        adjustmentNote: "Tested management is the LDA put spread only: loading this arms the rule in the Back-Dated Simulator — once, when the long-call strike < spot < the short-call strike, DTE > 7 and stage < 1, the simulator adds SELL 2x PE at the long-call strike + BUY 2x PE at half the expected move below it. No stop-loss and no profit target were tested. Day-by-Day holds this row to exit DTE with no LDA (its engine has no daily marks and cannot add legs mid-trade); the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. 71.7% win is below the 75% bar. Unlimited upside risk above the breakeven — close it rather than adjust or roll.",
+        adjustShort: "LDA put spread armed (SELL 2x PE K1 / BUY 2x PE K1−0.5EM when K1 < spot < K2, DTE > 7). 71.7% — below the 75% bar. Day-by-Day holds to expiry.",
         dte45Net: 1024686, dte45FullNet: 1084838, dte45Win: 71.7, dte45Trades: 92, dte45DD: 861166, dte45Worst: -354537,
         pt: 0, exitDte: 0,
         conditionalLegs: [{ once: true,
@@ -5533,9 +5602,9 @@
         view: 'bullish',
         pop: 84.3,
         risk: 'Unlimited',
-        note: "The 1:4 Call Ratio Spread with Profit Boost (Canvas A11): buy 1 CE +300, sell 4x CE +800, and once per trade, when spot < K1 (the long-call strike), DTE > 20, IV Rank > 45 and stage == 0, add an OTM put credit spread — SELL 2x PE at spot−1.0EM + BUY 2x PE at spot−1.5EM. Validated at 45 DTE on 92 weekly expiries after full costs (split-IV figures govern): +₹12,49,347, 75/92 = 81.5% win, avg +₹12,568/trade, best +₹1,29,044, worst −₹3,67,562, max drawdown ₹8,74,867 — Boost fired on 36 trades, beating the split-IV hold version (+₹10,52,424) by +₹1,03,865. Mean-IV cross-check: +₹11,95,148 / 77 wins / 83.7%. CONCENTRATED: the Boost edge is concentrated — the top 5 Boost trades by incremental value contribute +₹69,315 of the +₹1,03,865 delta (66.7%; top 1 +₹16,129 = 15.5% on expiry 2026-05-05; top 3 +₹43,946 = 42.3%). Excluding the top 5, +₹34,550 of the delta remains (33.3%); the median Boost incremental is +₹8,585 and 33 of 36 Boost trades gained. FAILURE MODE: the three Mar–Apr 2026 trades, all fired 2026-03-02 — 2026-03-24 −₹64,118, 2026-03-31 −₹76,023, 2026-04-07 −₹39,657 — combined −₹1,79,798 of incremental loss. The Boost legs are added at trigger-day marks with their entry costs, joining from the day after the trigger. Day-by-Day runs this row hold-to-expiry with no Boost (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator, where the Boost rule is armed on load, are the faithful surfaces. Same tail as the base ratio: uncapped above the breakeven (TAIL RISK). Figures are Monday-convention validated (round 10). Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
+        note: "The 1:4 Call Ratio Spread with Profit Boost (Canvas A11): buy 1 CE +300, sell 4x CE +800, and once per trade, when spot < K1 (the long-call strike), DTE > 20, IV Rank > 45 and stage == 0, add an OTM put credit spread — SELL 2x PE at spot−1.0EM + BUY 2x PE at spot−1.5EM. Validated at 45 DTE on 92 weekly expiries after full costs (split-IV figures govern): +₹12,49,347, 75/92 = 81.5% win, avg +₹13,581/trade, best +₹1,29,044, worst −₹3,67,562, max drawdown ₹8,74,867 — Boost fired on 36 trades, beating the split-IV hold version (+₹10,52,424) by +₹1,96,923. Mean-IV cross-check: +₹11,95,148 / 77 wins / 83.7%. CONCENTRATED (concentration measured on the round-10 run, delta +₹1,03,865): the top 5 Boost trades by incremental value contribute +₹69,315 of that delta (66.7%; top 1 +₹16,129 = 15.5% on expiry 2026-05-05; top 3 +₹43,946 = 42.3%). Excluding the top 5, +₹34,550 of the delta remains (33.3%); the median Boost incremental is +₹8,585 and 33 of 36 Boost trades gained. FAILURE MODE: the three Mar–Apr 2026 trades, all fired 2026-03-02 — 2026-03-24 −₹64,118, 2026-03-31 −₹76,023, 2026-04-07 −₹39,657 — combined −₹1,79,798 of incremental loss. The Boost legs are added at trigger-day marks with their entry costs, joining from the day after the trigger. Day-by-Day runs this row hold-to-expiry with no Boost (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator, where the Boost rule is armed on load, are the faithful surfaces. Same tail as the base ratio: uncapped above the breakeven (TAIL RISK). Figures are Monday-convention validated (round 10). Entry credit ₹29,331; max profit ₹61,831 at 26,400.",
         adjustmentNote: "Tested management is the Profit Boost put spread only: loading this arms the rule in the Back-Dated Simulator — once, when spot < the long-call strike, DTE > 20, IV Rank > 45 and stage == 0, the simulator adds SELL 2x PE at spot−1.0EM + BUY 2x PE at spot−1.5EM. No stop-loss and no profit target were tested. CONCENTRATED edge: two-thirds of the gain sits in 5 trades, and the Mar–Apr 2026 failure mode cost −₹1,79,798 — size it as a concentrated bet, not a diversified one. Day-by-Day holds this row to exit DTE with no Boost; the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. Unlimited upside risk above the breakeven — close it rather than adjust or roll.",
-        adjustShort: "Boost put spread armed (SELL 2x PE spot−1.0EM / BUY 2x PE spot−1.5EM when spot < K1, DTE > 20, IVR > 45). Edge CONCENTRATED — top 5 = 66.7% of the gain; Mar–Apr 2026 failure mode −₹1,79,798.",
+        adjustShort: "Boost put spread armed (SELL 2x PE spot−1.0EM / BUY 2x PE spot−1.5EM when spot < K1, DTE > 20, IVR > 45). Edge CONCENTRATED — top 5 trades = two-thirds of the Boost delta (round-10 measurement); Mar–Apr 2026 failure mode −₹1,79,798.",
         dte45Net: 1179071, dte45FullNet: 1249347, dte45Win: 81.5, dte45Trades: 92, dte45DD: 874867, dte45Worst: -367562,
         pt: 0, exitDte: 0,
         conditionalLegs: [{ once: true, minIvr: 45,
@@ -5602,7 +5671,7 @@
         group: "Adjusted Wide-Range",
         pop: 68.7,
         risk: 'Defined',
-        note: "Mega Range with the inner shorts moved out to ±600 (0.37 delta, wider zone) and the farthest ±3500/±4500 layer removed (near-zero premium, 4 legs of pure cost) — 24 legs → 20. Validated at 45 DTE on 92 weekly expiries: +₹2,49,971 after full costs, 69.6% win (original +₹2,31,580) — the highest total of the adjusted set. Central zone 2,200 pts (breakevens 24,490 / 26,710), entry credit ₹72,798, margin ~₹6,85,622. BIG capital and a brutal tail: worst trade −₹5,47,661, max drawdown ₹16,57,166, max loss ₹6,35,702. Size it accordingly.",
+        note: "Mega Range with the inner shorts moved out to ±600 (0.37 delta, wider zone) and the farthest ±3500/±4500 layer removed (near-zero premium, 4 legs of pure cost) — 24 legs → 20. Validated at 45 DTE on 92 weekly expiries: +₹2,49,971 after full costs, 69.6% win (original +₹2,31,580) — second-highest total of the adjusted set (Adjusted Straddle is higher). Central zone 2,200 pts (breakevens 24,490 / 26,710), entry credit ₹72,798, margin ~₹6,85,622. BIG capital and a brutal tail: worst trade −₹5,47,661, max drawdown ₹16,57,166, max loss ₹6,35,702. Size it accordingly.",
         adjustmentNote: "Hold to expiry — no profit target tested. Defined risk but a very wide one: max loss ₹6,35,702 per set. This is a capital-heavy structure — deploy one set only until the drawdown profile is comfortable. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
         adjustShort: "Hold to expiry. Defined risk — max loss ₹6,35,702 · capital-heavy, worst −₹5,47,661.",
         dte45Net: 295210, dte45FullNet: 249971, dte45Win: 69.6, dte45Trades: 92, dte45DD: 1657166, dte45Worst: -547661,
@@ -5658,7 +5727,7 @@
         group: "Adjusted Wide-Range",
         pop: 55.3,
         risk: 'Defined',
-        note: "The 12 legs of Triple-Nested net exactly to a 4-leg condor — the other 8 legs are pure brokerage/tax cost (~₹840/trade). Collapsed to the net condor and widened to ±450/±1350 for a wider zone (1,650 pts). Validated at 45 DTE on 92 weekly expiries: +₹58,251 after full costs, 59.8% win (original −₹65,658). Entry credit ₹25,133, max loss ₹33,367, margin ~₹83,287 — the cheapest defined-risk row in this bucket.",
+        note: "The 12 legs of Triple-Nested net exactly to a 4-leg condor — the other 8 legs are pure brokerage/tax cost (~₹840/trade). Collapsed to the net condor and widened to ±450/±1350 for a wider zone (1,650 pts). Validated at 45 DTE on 92 weekly expiries: +₹58,251 after full costs, 59.8% win (original −₹65,658). Entry credit ₹25,133, max loss ₹33,367, margin ~₹83,287.",
         adjustmentNote: "Hold to expiry — no profit target tested. Defined risk: max loss ₹33,367 per set. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; hard stop at 2× the credit collected.",
         adjustShort: "Hold to expiry. Defined risk — max loss ₹33,367 · 12 legs collapsed to the net 4-leg condor.",
         dte45Net: 72126, dte45FullNet: 58251, dte45Win: 59.8, dte45Trades: 92, dte45DD: 318680, dte45Worst: -45292,
@@ -5739,9 +5808,21 @@
         ? value.toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits })
         : '--';
 
-      const formatSigned = (value, digits = 2) => Number.isFinite(value)
-        ? (value > 0 ? '+' : '') + format(value, digits)
-        : '--';
+      const clamp01 = (x) => Math.max(0, Math.min(1, x));
+
+      // Centred moving average of payoff points (risk-dome smoothing).
+      // One shared definition — was copy-pasted into three chart functions.
+      function rollingWindowMA(points, windowSize, multiplier) {
+        if (points.length < windowSize) return [];
+        const halfWindow = Math.floor(windowSize / 2);
+        return points.map((p, i) => {
+          const start = Math.max(0, i - halfWindow);
+          const end = Math.min(points.length, i + halfWindow + 1);
+          const window = points.slice(start, end).map(pt => pt.pnl);
+          const avg = window.reduce((a, b) => a + b, 0) / window.length;
+          return { spot: p.spot, pnl: avg * multiplier };
+        });
+      }
 
       const formatMoney = (value) => Number.isFinite(value)
         ? (value < 0 ? '-₹' : '₹') + format(Math.abs(value), 0)
@@ -5875,16 +5956,6 @@
           ce_chg: Number(row.CE?.change) || 0,
           pe_chg: Number(row.PE?.change) || 0
         })).sort((a, b) => a.strike - b.strike);
-
-      const getOiLevels = () => {
-        const spot = getSpot();
-        const rows = getOiRows();
-        const putsBelow = rows.filter((r) => r.strike <= spot);
-        const callsAbove = rows.filter((r) => r.strike >= spot);
-        const support = putsBelow.reduce((max, r) => (!max || r.putOi > max.putOi ? r : max), null);
-        const resistance = callsAbove.reduce((max, r) => (!max || r.callOi > max.callOi ? r : max), null);
-        return { support, resistance };
-      };
 
       function toast(msg) {
         const el = $('#toast');
@@ -6233,6 +6304,24 @@
         }
       }
 
+      // One place applies a loaded template's validated management to
+      // the Back-Dated Simulator: profit target, stop, and the armed
+      // conditional-legs stash. Called AFTER legs are set on EVERY
+      // successful load path (including the early-return branches);
+      // refused loads return before it, so the position on screen
+      // keeps its management. Rows without a validated pt/stop reset
+      // the inputs to 0 — nothing leaks from the previous row. The
+      // library profitTargetPct is deliberately NOT wired in: whether
+      // it means the same as the bucket pt is a user decision.
+      function applySimulatorManagement(tpl) {
+        const simPt = $('#scenarioProfitTargetPct');
+        if (simPt) simPt.value = tpl.pt ?? 0;
+        const simSl = $('#scenarioStopLossPct');
+        if (simSl) simSl.value = tpl.stopLossPct ?? 0;
+        window.activeConditionalLegs = tpl.conditionalLegs || null;
+        if (typeof window.updateScenarioCaption === 'function') window.updateScenarioCaption();
+      }
+
       function loadTemplate(name) {
         const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesMG !== 'undefined' ? templatesMG.find((t) => t.name === name) : undefined) || (typeof templatesCV !== 'undefined' ? templatesCV.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined);
         if (!tpl) return;
@@ -6242,18 +6331,11 @@
           toast('Load an expiry option chain first.');
           return;
         }
-        // Round 10: clear the armed conditional-legs stash ONCE at the
-        // top of every load (after the no-chain guard — clearing before
-        // it would disarm the rule for the position still on screen).
-        // The non-OI early-return branches below (max pain, PCR, VIX,
-        // event, tail, crown, long range, canvas) skip the main path
-        // that sets the stash, so loading one of them after D4/A9/A11
-        // left the old rule armed against unrelated legs. The main path
-        // below re-arms it when the loaded template carries
-        // conditionalLegs, so this clear can never drop a rule that
-        // should stay.
-        window.activeConditionalLegs = null;
-        if (typeof window.updateScenarioCaption === 'function') window.updateScenarioCaption();
+        // Simulator management (PT / stop / conditional stash) is
+        // applied by applySimulatorManagement() after legs are set on
+        // each successful branch below — NOT cleared here, so a refused
+        // load (no OI data, neutral PCR, VIX > 25, Canvas NO_TRADE…)
+        // leaves the on-screen position's management armed.
 
         // Handle special OI-anchored strategies
         if (tpl.oiAnchor === 'highestPutOI') {
@@ -6261,16 +6343,7 @@
           if (!highestPut) { toast('No Put OI data available.'); return; }
           state.activeTemplateName = name;
           state.legs = [createLeg('SELL', 'PE', highestPut.strike, 1)];
-          // OI-anchored load is still a template load: reset the stop
-          // and clear any armed conditional legs (round 9 — same rule
-          // as the main path below, which these branches skip).
-          const simSlPut = $('#scenarioStopLossPct');
-          if (simSlPut) simSlPut.value = 0;
-          // Round 10: the armed-legs stash lives on window, not state —
-          // state is scoped to the main script block and scenarioConfig()
-          // (a later block) cannot see it. Keep the caption in sync.
-          window.activeConditionalLegs = null;
-          if (typeof window.updateScenarioCaption === 'function') window.updateScenarioCaption();
+          applySimulatorManagement(tpl);
           toast(`PUT SELL OI Anchored: Sold ${highestPut.strike} PE (Put OI: ${formatOi(highestPut.putOi)})`);
           renderAll();
           return;
@@ -6280,11 +6353,7 @@
           if (!highestCall) { toast('No Call OI data available.'); return; }
           state.activeTemplateName = name;
           state.legs = [createLeg('SELL', 'CE', highestCall.strike, 1)];
-          const simSlCall = $('#scenarioStopLossPct');
-          if (simSlCall) simSlCall.value = 0;
-          // Round 10: stash lives on window (see the OI-put branch above).
-          window.activeConditionalLegs = null;
-          if (typeof window.updateScenarioCaption === 'function') window.updateScenarioCaption();
+          applySimulatorManagement(tpl);
           toast(`CALL SELL OI Anchored: Sold ${highestCall.strike} CE (Call OI: ${formatOi(highestCall.callOi)})`);
           renderAll();
           return;
@@ -6302,6 +6371,7 @@
             const strike = snapToChainStrike(target, strikes);
             return createLeg(action, type, strike, qty);
           });
+          applySimulatorManagement(tpl);
           toast(`MAX PAIN Pin Strategy: Strangle around ${maxPain} (±200)`);
           renderAll();
           return;
@@ -6329,6 +6399,7 @@
             toast('PCR in neutral zone, no contrarian setup');
             return;
           }
+          applySimulatorManagement(tpl);
           renderAll();
           return;
         }
@@ -6345,6 +6416,7 @@
             createLeg('SELL', 'PE', anchor - wingWidth/2, 1),
             createLeg('BUY', 'PE', anchor - wingWidth/2 - wingWidth, 1)
           ];
+          applySimulatorManagement(tpl);
           toast(`VIX Regime IC: VIX ${vix === null ? 'n/a' : vix.toFixed(1)} → ${wingWidth}pt wings`);
           renderAll();
           return;
@@ -6382,16 +6454,11 @@
           if (!Number.isFinite(longPx) || !Number.isFinite(shortPx)) { toast('Canvas entry could not be priced — no entry today.'); return; }
           const creditPts = 4 * shortPx - longPx;
           if (!(width > 0) || !(creditPts >= 0.10 * width)) { toast(`Canvas ${reg.regime}: credit gate failed — net credit ${creditPts.toFixed(1)} pts < 10% of the ${width}-pt width. No entry today.`); return; }
-          // No stop / PT on this row: reset the simulator inputs so a
-          // previous row's stop cannot leak into the A1 simulator run.
-          const simSlCv = $('#scenarioStopLossPct');
-          if (simSlCv) simSlCv.value = 0;
-          const simPtCv = $('#scenarioProfitTargetPct');
-          if (simPtCv) simPtCv.value = 0;
           state.activeTemplateName = name;
           state.legs = isBull
             ? [createLeg('BUY', 'CE', longStrike, 1), createLeg('SELL', 'CE', shortStrike, 4)]
             : [createLeg('BUY', 'PE', longStrike, 1), createLeg('SELL', 'PE', shortStrike, 4)];
+          applySimulatorManagement(tpl);
           toast(`Canvas ${reg.regime} (IV Rank ${reg.ivr.toFixed(1)}% · ADX ${reg.adx.toFixed(1)}): ${isBull ? 'BUY 1 CE ' + longStrike + ' / SELL 4 CE ' + shortStrike : 'BUY 1 PE ' + longStrike + ' / SELL 4 PE ' + shortStrike} — EM ${em.toFixed(0)} pts, ${dte} DTE, credit ${creditPts.toFixed(1)} pts. Hold to expiry.`);
           renderAll();
           return;
@@ -6403,6 +6470,7 @@
             createLeg('BUY', 'CE', anchor, 1),
             createLeg('BUY', 'PE', anchor, 1)
           ];
+          applySimulatorManagement(tpl);
           toast('Event Straddle loaded. Set entry prices manually. Exit on IV crush post-event.');
           renderAll();
           return;
@@ -6418,6 +6486,7 @@
             const strike = snapToChainStrike(target, strikes);
             return createLeg(action, type, strike, qty);
           });
+          applySimulatorManagement(tpl);
           toast(`${name} loaded. Enter when VIX < 15.`);
           renderAll();
           return;
@@ -6441,6 +6510,7 @@
             initialCallHedge: state.legs.find(l => l.type === 'CE' && l.action === 'BUY')?.strike,
             anchor: anchor
           };
+          applySimulatorManagement(tpl);
           toast('Crown Strategy loaded: Iron Fly → Evolution. Target ₹500 profit per adjustment.');
           renderAll();
           return;
@@ -6464,6 +6534,7 @@
             entryCredit: null,
             currentDTE: tpl.longRangeDTE
           };
+          applySimulatorManagement(tpl);
           toast('Long Range loaded: 10-leg ladder. Phase 1: Buy wings → ATM → Sell shorts. Phase 2 (Day 20-25): Buy tail hedges with profits. Target 55% credit.');
           renderAll();
           return;
@@ -6487,6 +6558,7 @@
             profitTargetPct: tpl.profitTargetPct,
             currentBatch: 'A' // A = BUY hedges first, B = SELL premium
           };
+          applySimulatorManagement(tpl);
           // Show batch execution banner
           showTripleNestedBatchBanner();
           renderAll();
@@ -6511,8 +6583,9 @@
           });
           // Store optimized symmetric state for batch execution UI
           state.optimizedSymmetricState = {
-            batchA: tpl.batchA, // BUY indices (8 legs)
-            batchB: tpl.batchB, // SELL indices (4 legs)
+            name: tpl.name,
+            batchA: tpl.batchA,
+            batchB: tpl.batchB,
             profitTargetPct: tpl.profitTargetPct,
             currentBatch: 'A'
           };
@@ -6526,6 +6599,7 @@
               }
             });
           }
+          applySimulatorManagement(tpl);
           showOptimizedSymmetricBatchBanner();
           renderAll();
           return;
@@ -6541,6 +6615,7 @@
             const strike = snapToChainStrike(target, strikes);
             return createLeg(action, type, strike, qty);
           });
+          applySimulatorManagement(tpl);
           toast('Asymmetric BWB loaded. Skip strike = zero risk one side.');
           renderAll();
           return;
@@ -6559,6 +6634,7 @@
             const strike = Math.round((anchor + offset) / 50) * 50;
             return createLeg(action, type, strike, qty);
           });
+          applySimulatorManagement(tpl);
           toast(`${name}: strikes placed exactly at anchor offsets (model prices where live quotes are unavailable).`);
           renderAll();
           return;
@@ -6654,22 +6730,10 @@
         // backtest does not use the simulator's PT, and the simulator
         // always runs to the expiry picked, so a 21-DTE exit must be
         // taken manually there.
-        if (tpl.pt != null) {
-          const simPt = $('#scenarioProfitTargetPct');
-          if (simPt) simPt.value = tpl.pt;
-        }
-        // Round 9 (Managed 1:4): the stop is wired the same way as the
-        // PT — set on EVERY load, so a hold row (stopLossPct undefined)
-        // resets the simulator Stop Loss to 0 and nothing leaks into the
-        // next row. The conditional-legs spec is stashed on window for
-        // scenarioConfig(); a template without conditionalLegs clears it.
-        // Round 10: it MUST live on window — state is scoped to this
-        // script block and scenarioConfig() lives in a later block, so
-        // reading state there threw ReferenceError and killed every run.
-        const simSl = $('#scenarioStopLossPct');
-        if (simSl) simSl.value = tpl.stopLossPct ?? 0;
-        window.activeConditionalLegs = tpl.conditionalLegs || null;
-        if (typeof window.updateScenarioCaption === 'function') window.updateScenarioCaption();
+        // PT / stop / conditional stash via the one helper (see
+        // applySimulatorManagement): set on EVERY load, so a hold row
+        // resets both inputs to 0 and nothing leaks into the next row.
+        applySimulatorManagement(tpl);
         if (tpl.pt > 0 && tpl.exitDte > 0) toast(`Profit Target ${tpl.pt}% set in the Back-Dated Simulator; this row exits at ${tpl.exitDte} DTE in the Day-by-Day Backtest. The simulator still runs to the expiry you pick — take the ${tpl.exitDte}-DTE exit yourself there.`);
         else if (tpl.pt > 0) toast(`Profit Target ${tpl.pt}% set in the Back-Dated Simulator — the Day-by-Day backtest holds to exit DTE.`);
         else if (tpl.exitDte > 0) toast(`This row exits at ${tpl.exitDte} DTE in the Day-by-Day Backtest.`);
@@ -6973,18 +7037,6 @@
           : [];
 
         // T+0 Risk Dome: Rolling window MA (45 points) × 0.42 smoothing factor
-        function rollingWindowMA(points, windowSize, multiplier) {
-          if (points.length < windowSize) return [];
-          const halfWindow = Math.floor(windowSize / 2);
-          return points.map((p, i) => {
-            const start = Math.max(0, i - halfWindow);
-            const end = Math.min(points.length, i + halfWindow + 1);
-            const window = points.slice(start, end).map(pt => pt.pnl);
-            const avg = window.reduce((a, b) => a + b, 0) / window.length;
-            return { spot: p.spot, pnl: avg * multiplier };
-          });
-        }
-
         const riskDomePoints = (showRiskDome && hasLegs && theoreticalPoints.length > 0)
           ? rollingWindowMA(theoreticalPoints, 45, 0.42)
           : [];
@@ -8736,7 +8788,7 @@
         // Managed 1:4 bucket (round 9, re-derived round 10 under the
         // Monday convention): the 1:4 ratio with a hard 3x loss-only
         // stop, and the same stop plus a defensive put spread.
-        // D1: 76.1% / +₹14,71,243 (was 77.2% / +₹13,84,585, 20 stops —
+        // D1: 77.2% / +₹14,71,243 (was 77.2% / +₹13,84,585, 20 stops —
         // now 21, 9 on the Monday); D4: 66.3% / +₹14,04,324 (was
         // +₹13,25,889, spread on 56 — now 54) — below the 75% bar,
         // built with eyes open. Both load the stop into the Back-Dated
@@ -8772,7 +8824,7 @@
           const sig = deploySignal(t, mkt);
           const m = btMetrics(t.name);
           const poor = hasPoorBacktest(t);
-          const pop = m ? `${m.winRate}% WR (Day-by-Day) (POP (28 Nov) ${t.pop || 0}%)` : (t.pop ? `${t.pop}% POP (28 Nov)${t.pop >= 90 ? ' ⭐' : ''}` : '—');
+          const pop = m ? `${m.winRate}% WR (Day-by-Day) (POP (28 Nov) theoretical ${t.pop || 0}%)` : (t.pop ? `${t.pop}% POP (28 Nov) theoretical${t.pop >= 90 ? ' ⭐' : ''}` : '—');
           const warn = poor ? `<span style="color:#ef4444; font-weight:800;" title="High theoretical POP but poor historical performance">⚠</span>` : '';
           // Hero stats: bucket rows show the validated 45-DTE after-tax
           // figures, library rows their stored rolling figures. The P&L
@@ -8784,7 +8836,7 @@
           const win = isBucket ? t.dte45Win : t.rollingWin;
           const trades = isBucket ? t.dte45Trades : t.rollingTrades;
           const worst = isBucket ? t.dte45Worst : null;
-          const pnlCell = (pnl != null) ? `<div class="sl-stat hero"><div class="v ${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${formatMoney(pnl)}</div><div class="k">${isBucket ? 'After-tax P&L' : 'Rolling P&L'}</div></div>` : '';
+          const pnlCell = (pnl != null) ? `<div class="sl-stat hero"><div class="v ${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${formatMoney(pnl)}</div><div class="k">${isBucket ? 'After-tax P&L (45-DTE)' : 'Rolling P&L'}</div></div>` : '';
           const winCell = (win != null) ? `<div class="sl-stat"><div class="v">${Number(win).toFixed(1)}%</div><div class="k">Win Rate</div></div>` : '';
           const tradeCell = (trades != null) ? `<div class="sl-stat"><div class="v">${trades}</div><div class="k">Trades</div></div>` : '';
           // Reward-to-worst-loss ratio (round 7): P&L ÷ |worst loss| on
@@ -8839,7 +8891,7 @@
           </div>`;
         };
         const bucketHtml = bucket.length ? `<div class="strat-group-head"><span>45-DTE Range · ±1000 pts</span><span class="strat-group-count">${bucket.length}</span></div>
-          <div class="bucket-note">45 days to expiry · all legs within ±1000 pts of ATM · verified on 92 weekly expiries (after-tax totals) · Take profit 50% of max · close/roll at 21 DTE · hard stop at 2× credit</div>
+          <div class="bucket-note">45 days to expiry · all legs within ±1000 pts of ATM · verified on 92 weekly expiries (after-tax totals) · Management differs by row (see each strip): strangle TP 50% of credit / 2×-credit stop · Put Ratio directional, close early on a rally</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing 45-DTE trade</summary><div style="margin-top:4px;">Roll the untested side in when a short strike's delta hits 25–30 (buy back the far spread, re-sell closer) for a net credit. Roll a tested side out only for a net credit — never a debit. Convert a tested condor into an iron fly at the new centre. Close the winning side and keep the tested spread. Close or roll the trade at 21 DTE; inside 14 DTE, close rather than adjust. Never adjust just to avoid booking a loss.</div></details>
           ${bucket.map((t) => rowHtml(t, true)).join('')}` : '';
         // Long Range · 75%+ Win bucket: channel strategies (The Option School
@@ -8848,7 +8900,7 @@
         // hit the win rate but lose money and are NOT here (Put Shield 75.0%,
         // −₹1,18,645; TOS Put Ratio 77.2%, −₹3,64,235; Wide Strangle ±1000
         // PT50 88.0%, −₹56,243).
-        const bucket75Html = bucket75.length ? `<div class="strat-group-head"><span>Long Range · 75%+ Win</span><span class="strat-group-count">${bucket75.length}</span></div>
+        const bucket75Html = bucket75.length ? `<div class="strat-group-head"><span>Long Range · 75%+ Win (45-DTE)</span><span class="strat-group-count">${bucket75.length}</span></div>
           <div class="bucket-note">Long-range structures from the two YouTube channels studied · 45 days to expiry · verified on 92 weekly expiries (after-tax totals) · only win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry credit (applies in the Back-Dated Simulator; Day-by-Day holds to exit DTE)</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Long Range trade</summary><div style="margin-top:4px;">PT 50% rows: exit when gross profit reaches 50% of the entry credit — that management is what the win rate was validated with. Held rows: hold to expiry, close or roll at 21 DTE. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected. The 1:4 Call Ratio Spread is unlimited risk with a −₹3,74,253 worst trade — it was tested WITHOUT the channel's weekly OTM-call hedge, so the hedged version will differ; never let a tested short call run unhedged.</div></details>
           ${bucket75.map((t) => rowHtml(t, true)).join('')}` : '';
@@ -8872,13 +8924,13 @@
         // −0.44 across all 32 rows — the widest structures lose money),
         // so these two earn their place by management and a wing: the
         // 1:4 ratio with a PT50 exit, and the 1:4 ratio with a +1500 call
-        // wing capping its upside tail. Rejected in the same round: 21-DTE
+        // wing softening its upside tail. Rejected in the same round: 21-DTE
         // exits on ratios and strangles (crush total), PT50 on the
         // small-premium PB Ratio Call (−69%), and double-layering (exact
         // sum of parts). The ±750 strangle passed on interpolated data
         // (75.0%) but fails on real data (68.5%) and was removed.
         const bucketSMHtml = bucketSM.length ? `<div class="strat-group-head"><span>Smooth Profile · 45-DTE</span><span class="strat-group-count">${bucketSM.length}</span></div>
-          <div class="bucket-note">Smoother payoff and equity curves at 45 DTE · verified on 92 weekly expiries (after-tax totals) · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · the wing row caps the ratio's upside tail — worst −₹2,80,922 vs −₹3,74,253 unwinged</div>
+          <div class="bucket-note">Smoother payoff and equity curves at 45 DTE · verified on 92 weekly expiries (after-tax totals) · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · the wing row softens the ratio's upside tail (does not cap it) — worst −₹2,80,922 vs −₹3,74,253 unwinged</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Smooth Profile trade</summary><div style="margin-top:4px;">PT50 row: exit at PT50 (50% of the entry premium) — that management is what the 93.5% win rate was validated with. No stop-loss was tested; above the 26,717 breakeven close it rather than adjust or roll, and never let a short call run unhedged. Wing row: hold to expiry as tested (no PT, no 21-DTE exit); the wing softens the tail but does not cap it — above the 26,693 breakeven close it rather than adjust or roll. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected.</div></details>
           ${bucketSM.map((t) => rowHtml(t, true)).join('')}` : '';
         // Managed 1:4 bucket: the 1:4 ratio with a hard 3x loss-only
@@ -8892,7 +8944,7 @@
           ${bucketMG.map((t) => rowHtml(t, true)).join('')}` : '';
         // Canvas Keepers bucket: the three Canvas-agent keepers. A1 is
         // the regime-gated EM 1:4 (28 trades, 100% — small sample, retry
-        // is manual); A9 adds Loss Defense A (70.7%, below the bar);
+        // is manual); A9 adds Loss Defense A (71.7%, below the bar);
         // A11 adds Profit Boost (81.5%, edge CONCENTRATED, top 5 =
         // 66.7% of the gain). No combined row, no auto-retry, no RANGE
         // iron condor.
@@ -8906,10 +8958,10 @@
         // profitable originals (Widened Wings, Calendar, Workbench-REVERSE)
         // were left untouched — their adjustments made them worse.
         const bucketADJHtml = bucketADJ.length ? `<div class="strat-group-head"><span>Adjusted Wide-Range · 45-DTE</span><span class="strat-group-count">${bucketADJ.length}</span></div>
-          <div class="bucket-note">Adjusted versions of the 17 library templates · 45 days to expiry · verified on 92 weekly expiries (after-tax totals) · profitable after full costs AND a wider central profit zone (or more profit) than the original · all hold to expiry, no PT / no 21-DTE exit · none validated for a 5-DTE exit</div>
+          <div class="bucket-note">Adjusted versions of 7 library templates · 45 days to expiry · verified on 92 weekly expiries (after-tax totals) · profitable after full costs AND a wider central profit zone (or more profit) than the original · all hold to expiry, no PT / no 21-DTE exit · none validated for a 5-DTE exit</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Adjusted Wide-Range trade</summary><div style="margin-top:4px;">All rows hold to expiry as tested — no profit target, no 21-DTE exit. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; inside 14 DTE, close rather than adjust. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected. Harvester is 45-DTE ONLY (its rolling backtest collapses to 16.3% win) — never run it weekly. The Straddle row is unlimited risk with a doubled tail (worst −₹2,97,184) — half size is the sensible default. Mega Range is capital-heavy (margin ~₹6,85,622, worst −₹5,47,661) — one set only.</div></details>
           ${bucketADJ.map((t) => rowHtml(t, true)).join('')}` : '';
-        const allHead = list.length ? `<div class="strat-group-head"><span>All strategies</span><span class="strat-group-count">${list.length}</span></div>` : '';
+        const allHead = list.length ? `<div class="strat-group-head"><span>Library · rolling (100 trades)</span><span class="strat-group-count">${list.length}</span></div>` : '';
         // Preserve the list's scroll position and open bucket-adjust
         // details across re-renders: renderAll now refreshes the list
         // (so the selected ring follows template loads), and a leg edit
@@ -8936,8 +8988,8 @@
             ...list.map((t) => [t, false]),
           ];
           flat.sort((a, b) => sortFn(a[0], b[0]));
-          const flatLabel = sortBy === 'rowPnl' ? 'Ranked by P&L (High to Low)'
-            : sortBy === 'rowWin' ? 'Ranked by Win Rate (High to Low)'
+          const flatLabel = sortBy === 'rowPnl' ? 'Ranked by P&L — after-tax 45-DTE / rolling (High to Low)'
+            : sortBy === 'rowWin' ? 'Ranked by Win Rate — 45-DTE / rolling (High to Low)'
             : 'Ranked by Worst Loss (Lowest Loss First)';
           bodyHtml = flat.length
             ? `<div class="strat-group-head"><span>${flatLabel}</span><span class="strat-group-count">${flat.length}</span></div>${flat.map(([t, isBucket]) => rowHtml(t, isBucket)).join('')}`
@@ -9301,20 +9353,32 @@
         const batchALegs = oss.batchA.length;
         const batchBLegs = oss.batchB.length;
         const currentBatch = oss.currentBatch;
-        const batchLabel = currentBatch === 'A' ? 'PROTECTIVE COLLATERAL (BUY 8)' : 'INCOME PREMIUM (SELL 4)';
+        // Derive side/count/title from the actual loaded legs — the
+        // family name hardcodes (Workbench title, Ratio offsets,
+        // BUY 8 / SELL 4) were wrong for most rows in this family.
+        const sideLabel = (indices) => {
+          const legs = indices.map((i) => state.legs[i]).filter(Boolean);
+          const buys = legs.filter((l) => l.action === 'BUY').length;
+          const sells = legs.length - buys;
+          const parts = [];
+          if (buys) parts.push(buys + ' BUY');
+          if (sells) parts.push(sells + ' SELL');
+          return parts.join(' / ') || 'no legs';
+        };
+        const batchLabel = sideLabel(currentBatch === 'A' ? oss.batchA : oss.batchB);
         const batchColor = currentBatch === 'A' ? 'var(--blue)' : 'var(--amber)';
         
         banner.style.display = 'flex';
         banner.style.background = currentBatch === 'A' ? 'var(--blue-soft)' : 'var(--amber-soft)';
         banner.style.borderColor = currentBatch === 'A' ? 'var(--blue)' : 'var(--amber)';
         
-        $('#adjustmentText').innerHTML = 
-          '<strong>Optimized Symmetric 12-Leg (Workbench)</strong> — ' +
-          'Offsets: ±50/±550/±750/±1350/±1750/±2350 | ' +
+        $('#adjustmentText').innerHTML =
+          '<strong>' + (oss.name || state.activeTemplateName || 'Optimized Symmetric') + '</strong> — ' +
+          state.legs.length + ' legs | ' +
           '<span style="color:' + batchColor + ';">' +
             'Batch ' + currentBatch + ': ' + batchLabel +
           '</span>' +
-          '| Target: ' + oss.profitTargetPct + '% credit';
+          (Number.isFinite(oss.profitTargetPct) ? ' | Target: ' + oss.profitTargetPct + '% credit' : '');
         
         // Remove existing batch buttons
         $('#executeBatchBtn')?.remove();
@@ -9353,21 +9417,24 @@
         if (!oss) return;
         
         const batchIndices = oss.currentBatch === 'A' ? oss.batchA : oss.batchB;
-        const isBuyBatch = oss.currentBatch === 'A';
-        
+
         batchIndices.forEach(idx => {
           const leg = state.legs[idx];
           if (leg) leg.batchExecuted = true;
         });
-        
-        toast('Batch ' + oss.currentBatch + ' executed: ' + batchIndices.length + ' ' + (isBuyBatch ? 'BUY hedges' : 'SELL premium') + ' legs confirmed.');
+
+        const doneLegs = batchIndices.map((i) => state.legs[i]).filter(Boolean);
+        const doneBuys = doneLegs.filter((l) => l.action === 'BUY').length;
+        const doneLabel = [doneBuys ? doneBuys + ' BUY' : '', doneLegs.length - doneBuys ? (doneLegs.length - doneBuys) + ' SELL' : ''].filter(Boolean).join(' / ');
+        toast('Batch ' + oss.currentBatch + ' executed: ' + doneLegs.length + ' legs confirmed (' + doneLabel + ').');
         
         if (oss.currentBatch === 'A') {
           oss.currentBatch = 'B';
           showOptimizedSymmetricBatchBanner();
         } else {
           $('#adjustmentBanner').style.display = 'none';
-          toast('✅ Optimized Symmetric 12-Leg fully deployed! 12 legs active (8 BUY / 4 SELL). Monitor for 40% credit target.');
+          const allBuys = state.legs.filter((l) => l.action === 'BUY').length;
+          toast('✅ ' + (oss.name || 'Optimized Symmetric') + ' fully deployed! ' + state.legs.length + ' legs active (' + allBuys + ' BUY / ' + (state.legs.length - allBuys) + ' SELL).' + (Number.isFinite(oss.profitTargetPct) ? ' Monitor for ' + oss.profitTargetPct + '% credit target.' : ''));
           state.optimizedSymmetricState = null;
         }
         
@@ -9434,6 +9501,7 @@
         const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
         const spot = getSpot() || 0;
         set('dashSpot', spot ? format(spot) : (txt('mktSpot') || '--'));
+        set('navSpot', spot ? format(spot) : '--');
         const rows = getOiRows();
         const atm = getAtm();
         const atmRow = rows.find((r) => r.strike === atm);
@@ -9481,8 +9549,12 @@
         const histObs = window.historicalCsv?.observations || [];
         if (histObs.length >= 2) {
           const last = Number(histObs[histObs.length - 1].spot), prev = Number(histObs[histObs.length - 2].spot);
-          set('dashSpotChg', (last > 0 && prev > 0) ? `${last >= prev ? '+' : ''}${((last - prev) / prev * 100).toFixed(2)}%` : '--');
-        } else set('dashSpotChg', '--');
+          const chgTxt = (last > 0 && prev > 0) ? `${last >= prev ? '+' : ''}${((last - prev) / prev * 100).toFixed(2)}%` : '--';
+          set('dashSpotChg', chgTxt);
+          set('navChg', chgTxt);
+          const navChgEl = document.getElementById('navChg');
+          if (navChgEl) navChgEl.classList.toggle('neg', last < prev);
+        } else { set('dashSpotChg', '--'); set('navChg', '--'); }
         // Futures premium/discount: no live futures feed on the free stack,
         // so this stays '—' rather than showing a premium off the manual
         // futures-price input (its default is stale).
@@ -9995,7 +10067,7 @@
         toast('Strategy exported to CSV.');
       }
 
-      function exportStrategyJson() {
+      function exportStrategyFile() {
         if (state.legs.length === 0) return;
         const payload = {
           template: state.activeTemplateName || 'Custom Strategy',
@@ -10003,7 +10075,7 @@
           spot: getSpot(),
           atm: getStrategyAnchor(),
           expiry: state.expiry || null,
-          lotSize: Number($('#lotSize').value) || 75,
+          lotSize: Number($('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE,
           legs: state.legs.map(leg => ({
             action: leg.action,
             type: leg.type,
@@ -10059,12 +10131,12 @@
       }
 
       $('#exportStrategyCsvBtn').addEventListener('click', exportStrategyCsv);
-      $('#exportStrategyJsonBtn').addEventListener('click', exportStrategyJson);
+      $('#exportStrategyJsonBtn').addEventListener('click', exportStrategyFile);
       $('#importStrategyJsonBtn').addEventListener('click', () => $('#importStrategyJson').click());
-      $('#importStrategyJson').addEventListener('change', importStrategyJson);
+      $('#importStrategyJson').addEventListener('change', importStrategyFile);
       $('#reestimatePricesBtn').addEventListener('click', reestimateEntryPrices);
 
-      function importStrategyJson(e) {
+      function importStrategyFile(e) {
         const file = e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
@@ -11012,7 +11084,6 @@
         let skippedForCoverage = 0;
 
         // Process expiries in async batches to keep UI responsive
-        const batchSize = 5; // Process 5 expiries at a time
         let currentIdx = 0;
 
         function processNextExpiry() {
@@ -11139,7 +11210,6 @@ function finishBacktest() {
             const avgWin = winsArr.length ? winsArr.reduce((a, b) => a + b, 0) / winsArr.length : 0;
             const avgLoss = lossArr.length ? lossArr.reduce((a, b) => a + b, 0) / lossArr.length : 0;
             const payoffRatio = avgLoss !== 0 ? Math.abs(avgWin / avgLoss) : (avgWin > 0 ? 99 : 0);
-            const clamp01 = (x) => Math.max(0, Math.min(1, x));
             const pfNum = Number.isFinite(Number(profitFactor)) ? Number(profitFactor) : 3;
             const rawScore = 100 * (
               0.40 * clamp01(sortinoVal / 4) +
@@ -11538,7 +11608,6 @@ function finishBacktest() {
           const avgWin = winsArr.length ? winsArr.reduce((a, b) => a + b, 0) / winsArr.length : 0;
           const avgLoss = lossArr.length ? lossArr.reduce((a, b) => a + b, 0) / lossArr.length : 0;
           const payoffRatio = avgLoss !== 0 ? Math.abs(avgWin / avgLoss) : (avgWin > 0 ? 99 : 0);
-          const clamp01 = (x) => Math.max(0, Math.min(1, x));
           const pfNum = Number.isFinite(Number(profitFactor)) ? Number(profitFactor) : 3;
           const rawScore = 100 * (0.40 * clamp01(sortinoVal / 4) + 0.25 * clamp01((pfNum - 1) / 2) + 0.20 * clamp01(calmarVal / 3) + 0.15 * clamp01(wins / st.length));
           const confidence = 0.6 + 0.4 * Math.min(1, Math.sqrt(st.length / 20));
@@ -11920,7 +11989,6 @@ function finishBacktest() {
         function renderSummaryCards(trades) {
           const totalTrades = trades.length;
           const winningTrades = trades.filter(t => t.pnl > 0).length;
-          const losingTrades = trades.filter(t => t.pnl < 0).length;
           const winRate = totalTrades > 0 ? (winningTrades / totalTrades * 100).toFixed(1) : 0;
           const totalPnl = trades.reduce((s, t) => s + t.pnl, 0);
           const avgPnl = totalTrades > 0 ? (totalPnl / totalTrades).toFixed(0) : 0;
@@ -12017,7 +12085,7 @@ function finishBacktest() {
               <td class="num">${t.holdDays}</td>
               <td class="num negative">${formatMoney(t.mae)} (${t.maePct}%)</td>
               <td class="num positive">${formatMoney(t.mfe)} (${t.mfePct}%)</td>
-              <td><span class="bot-pill" style="background:var(--info)22; color:var(--info); font-size:9px;">${t.exitReason}</span></td>
+              <td><span class="bot-pill" style="background:color-mix(in srgb, var(--info) 13%, transparent); color:var(--info); font-size:9px;">${t.exitReason}</span></td>
               <td style="font-size:8px; max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${t.legDetails}</td>
             </tr>
           `).join('');
@@ -12326,14 +12394,6 @@ function finishBacktest() {
       }
 
       // Normalize an expiry label like "24-Mar-2026", "2025-03-24", "24/03/2025" → "2025-03-24"
-      function normalizeExpiryKey(expiry) {
-        if (!expiry) return '';
-        const d = new Date(expiry);
-        if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
-        return String(expiry).trim();
-      }
-
-
       function simulateStrategy(strat, expiry, spot, atm, strikes, entryDte, exitDte, brokerage, slippage, lotSize, iv, exitSpotOverride, history = {}, exitIv = null) {
         const trades = [];
         const entryDate = new Date(expiry);
@@ -15435,7 +15495,6 @@ function finishBacktest() {
 
         const trailPct = Number($('#trailingSLPct').value);
         const tpPct = Number($('#takeProfitPct').value);
-        const triggerType = $('#trailTriggerType').value;
         const stepSize = Number($('#trailStepSize').value);
 
         // Get current P&L
@@ -15840,18 +15899,6 @@ function finishBacktest() {
             }).filter((p) => p.pnl !== null)
           : [];
 
-        function rollingWindowMA(points, windowSize, multiplier) {
-          if (points.length < windowSize) return [];
-          const halfWindow = Math.floor(windowSize / 2);
-          return points.map((p, i) => {
-            const start = Math.max(0, i - halfWindow);
-            const end = Math.min(points.length, i + halfWindow + 1);
-            const window = points.slice(start, end).map(pt => pt.pnl);
-            const avg = window.reduce((a, b) => a + b, 0) / window.length;
-            return { spot: p.spot, pnl: avg * multiplier };
-          });
-        }
-
         const riskDomePoints = (showRiskDome && hasLegs && theoreticalPoints.length > 0)
           ? rollingWindowMA(theoreticalPoints, 45, 0.42)
           : [];
@@ -16206,17 +16253,6 @@ function finishBacktest() {
             const s = minX + (maxX - minX) * i / 160;
             return { spot: s, pnl: modeledPnlAt(s, dteVal, ivShiftVal) || 0 };
           });
-          function rollingWindowMA(points, windowSize, multiplier) {
-            if (points.length < windowSize) return [];
-            const halfWindow = Math.floor(windowSize / 2);
-            return points.map((p, i) => {
-              const start = Math.max(0, i - halfWindow);
-              const end = Math.min(points.length, i + halfWindow + 1);
-              const window = points.slice(start, end).map(pt => pt.pnl);
-              const avg = window.reduce((a, b) => a + b, 0) / window.length;
-              return { spot: p.spot, pnl: avg * multiplier };
-            });
-          }
           const domePoints = rollingWindowMA(points, 45, 0.42);
           const idx = Math.round((spotAtMouse - minX) / (maxX - minX) * 160);
           if (domePoints[idx]) riskDome = domePoints[idx].pnl;
@@ -16844,7 +16880,6 @@ function finishBacktest() {
         const includeBacktest = $('#expIncludeBacktest').checked;
         const includeAI = $('#expIncludeAI').checked;
         const includeOI = $('#expIncludeOI').checked;
-        const includeGreeks = $('#expIncludeGreeks').checked;
         const includeMC = $('#expIncludeMonteCarlo').checked;
 
         const sections = [];
@@ -17267,10 +17302,14 @@ function finishBacktest() {
         list.innerHTML = '<p>Loading suggestions…</p>';
         try {
           const spotEl = document.getElementById('dashSpot') || document.getElementById('mktSpot');
-          const spot = parseFloat((spotEl && spotEl.textContent) || window.mktSpot || 24000) || 24000;
-          const dte = window.dashDte || 7;
-          const capPerLot = window.capPerLot || 50000;
-          const riskMult = window.riskMult || 1.5;
+          // Strip thousands separators first: parseFloat('25,698') is 25.
+          const spot = parseFloat(String((spotEl && spotEl.textContent) || '').replace(/[^0-9.]/g, '')) || 24000;
+          const dteEl = document.getElementById('dashDte');
+          const dte = parseInt(String((dteEl && dteEl.textContent) || ''), 10) || 7;
+          // No UI source for these two yet — explicit defaults, not
+          // unset window globals pretending to be live values.
+          const capPerLot = 50000;
+          const riskMult = 1.5;
           const viewEl = document.getElementById('freeSuggestView');
           const view = viewEl ? viewEl.value : 'neutral';
           const resp = await fetch('/api/free-recommendation', {
@@ -17986,7 +18025,7 @@ function finishBacktest() {
         const setStatus = (message) => { if (statusEl) statusEl.textContent = message; };
         const historical = () => window.historicalCsv;
 
-        function populateExpiries(selectedExpiry) {
+        function populateBdExpiries(selectedExpiry) {
           const history = historical();
           const series = history && history.observations || [];
           const lastDate = series.length ? series[series.length - 1].iso : '';
@@ -18026,7 +18065,7 @@ function finishBacktest() {
             ) || series.find((observation) => observation.iso < defaultExpiry);
             if (!defaultEntry) throw new Error('No historical entry date is available before the latest expiry.');
             dateEl.value = defaultEntry.iso;
-            populateExpiries(defaultExpiry);
+            populateBdExpiries(defaultExpiry);
             setStatus(`Historical data loaded: ${firstDate} to ${lastDate}. Option prices use exact NSE closes when available; other marks are model-priced.`);
           } catch (error) {
             setStatus(error.message);
@@ -18034,7 +18073,7 @@ function finishBacktest() {
         }
 
         dateEl.addEventListener('change', () => {
-          populateExpiries();
+          populateBdExpiries();
           setStatus(expiryEl.value ? 'Choose a strategy and simulate the historical trade.' : 'No observed expiry with settlement data is available after this entry date.');
         });
 
@@ -18691,11 +18730,24 @@ window.importStrategyJson = function() {
     // Load legs into state if state.legs exists
     if (Array.isArray(state.legs)) {
       state.legs = obj.legs.map(l => {
-        const [action, type, offset, qty] = Array.isArray(l) ? l : [l.action, l.type, l.offset || 0, l.qty || 1];
+        // Export emits absolute strikes; offset-only legs (array form
+        // or {offset}) anchor to today's ATM. Honour strike first —
+        // reading only offset landed every exported leg at ATM.
         const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
         const atm = Math.round(spot / 50) * 50;
-        const strike = atm + (offset || 0);
-        return createLeg ? createLeg(action, type, strike, qty || 1) : { action, type, strike, qty: qty||1, entryPrice: null };
+        const action = Array.isArray(l) ? l[0] : l.action;
+        const type = Array.isArray(l) ? l[1] : l.type;
+        const qty = (Array.isArray(l) ? l[3] : l.qty) || 1;
+        const strike = (!Array.isArray(l) && Number.isFinite(l.strike))
+          ? l.strike
+          : atm + ((Array.isArray(l) ? l[2] : l.offset) || 0);
+        const leg = createLeg ? createLeg(action, type, strike, qty) : { action, type, strike, qty, entryPrice: null };
+        if (!Array.isArray(l) && Number.isFinite(l.entryPrice)) {
+          leg.entryPrice = l.entryPrice;
+          leg.entryPriceManual = true;
+          leg.entryPriceTyped = true;
+        }
+        return leg;
       });
       if (typeof renderAll === 'function') renderAll();
     }
@@ -19651,7 +19703,7 @@ window.renderTradeLedger = function() {
           <div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:16px; margin-bottom:14px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
               <div>
-                <h4 style="margin:0; font-size:15px; color:#1d2733; font-weight:800;">Day-by-Day Institutional Simulation</h4>
+                <h4 style="margin:0; font-size:15px; color:var(--text); font-weight:800;">Day-by-Day Institutional Simulation</h4>
                 <div style="font-size:11px; color:var(--muted); margin-top:2px;">Period: ${startStr} to ${endStr} (${totalDays} trading sessions)</div>
               </div>
               <div style="display:flex; gap:8px;">
@@ -19672,7 +19724,7 @@ window.renderTradeLedger = function() {
               </div>
               <div style="padding:10px; background:var(--bg); border-radius:6px; text-align:center;">
                 <div style="font-size:10px; text-transform:uppercase; color:var(--muted); font-weight:700;">Win Rate</div>
-                <div style="font-size:15px; font-weight:800; color:#1d2733;">${winRate}%</div>
+                <div style="font-size:15px; font-weight:800; color:var(--text);">${winRate}%</div>
               </div>
               <div style="padding:10px; background:var(--bg); border-radius:6px; text-align:center;">
                 <div style="font-size:10px; text-transform:uppercase; color:var(--muted); font-weight:700;">Profit Factor</div>
