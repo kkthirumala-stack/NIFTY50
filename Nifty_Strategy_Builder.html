@@ -1818,6 +1818,52 @@
     @media (max-width: 640px) {
       .workspace .strategy-list-items { grid-template-columns: minmax(0, 1fr); }
     }
+    /* ── Layout5: ACTION header + card-stat overlap (live 1027/1920) ──
+       (1) Positions first header read "ACTI…": ACTION had 7% (~48px in
+       the ~700px left column at 1920, less in narrow two-col) minus
+       10px padding at 9px/.07em tracking. ACTION 7→11% (from EXPIRY
+       18→16, TYPE 12→11, remove-col 5→4; sum stays 100), headers
+       8.5px/.02em with 2px inline padding and no ellipsis, so ACTION /
+       EXPIRY / STRIKE / NET PREM read whole at 1027 and 1920.
+       (2) Card stats overlapped (hero amount over win% / reward-worst):
+       the @container 2×2 wrap (max-width:430px) was overridden by the
+       later enhance-round 4-col grid rule (same specificity, later
+       wins), and fr tracks default to minmax(auto,fr) so nowrap values
+       forced tracks wider than the card. Tracks are now minmax(0,…),
+       stats min-width:0, and the 2×2 wrap is re-asserted last at
+       container ≤520px (cards are ~360px in the left column at 1920,
+       ~470px stacked at 1027) with smaller values. Analysis-card
+       metric values can no longer paint over their labels. */
+    #positionsPanel .legs th {
+      font-size: 8.5px; letter-spacing: .02em; padding: 8px 2px;
+      overflow: visible; text-overflow: clip;
+    }
+    #positionsPanel .legs th:nth-child(1) { width: 11%; }
+    #positionsPanel .legs th:nth-child(2) { width: 6%; }
+    #positionsPanel .legs th:nth-child(3) { width: 11%; }
+    #positionsPanel .legs th:nth-child(4) { width: 12%; }
+    #positionsPanel .legs th:nth-child(5) { width: 16%; }
+    #positionsPanel .legs th:nth-child(6) { width: 11%; }
+    #positionsPanel .legs th:nth-child(7) { width: 8%; }
+    #positionsPanel .legs th:nth-child(8) { width: 10%; }
+    #positionsPanel .legs th:nth-child(9) { width: 11%; }
+    #positionsPanel .legs th:nth-child(10) { width: 4%; }
+    .strategy-list-row .sl-stats {
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, .8fr) minmax(0, .55fr) minmax(0, 1.15fr);
+      column-gap: 6px;
+    }
+    .strategy-list-row .sl-stat { min-width: 0; padding: 0 4px; overflow: hidden; }
+    .strategy-list-row .sl-stat .v { overflow: hidden; text-overflow: ellipsis; }
+    .strategy-list-row .sl-stat .k { line-height: 1.3; overflow-wrap: break-word; }
+    @container (max-width: 520px) {
+      .strategy-list-row .sl-stats { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 8px; }
+      .strategy-list-row .sl-stat { border-left: none; }
+      .strategy-list-row .sl-stat:nth-child(even) { border-left: 1px solid var(--border); }
+      .strategy-list-row .sl-stat .v { font-size: 14px; }
+      .strategy-list-row .sl-stat.hero .v { font-size: 16px; }
+    }
+    .analysis-card .metric .k { overflow-wrap: break-word; }
+    .analysis-card .metric .v { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>

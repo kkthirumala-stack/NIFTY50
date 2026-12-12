@@ -1983,8 +1983,12 @@ test('enhance layout: card stats are a 4-KPI grid, wrap 2x2 only under 430px', (
     '4 KPIs in one grid row');
   assert.ok(src.includes('@container (max-width: 430px) {'),
     'stats wrap 2x2 only under 430px card width');
-  assert.ok(!src.includes('@container (max-width: 520px)'),
-    'no 520px stats-wrap breakpoint remains (4-in-a-row is the normal state)');
+  // Layout5 supersedes the no-520 assertion: live overlap at 1027/1920
+  // proved the 430px wrap never applied (later enhance grid rule won)
+  // and ~360-470px cards need the 2x2 wrap; layout5 re-asserts it last
+  // at 520px with minmax(0,…) tracks (see layout5 test).
+  assert.ok(src.includes('@container (max-width: 520px)'),
+    'layout5 520px stats-wrap breakpoint present (supersedes enhance no-520)');
 });
 
 test('round 8 figures: "Most Profitable" badge follows the 100-trade top total (Long Range, not Mega Range)', async () => {
@@ -3219,4 +3223,25 @@ test('layout4: narrow stack <=1100 classic / <=1080 V2, no truncation/overlap', 
   assert.ok(v4.includes('html, body { overflow-x: clip; }'), 'no page h-scrollbar, sticky preserved');
   assert.ok(v2.includes('chartArea.top + 12'), 'Spot label inside plot');
   assert.ok(!v2.includes('chartArea.top - 6'), 'Spot label not clipped above plot');
+});
+
+test('layout5: ACTION header whole + card stats never overlap', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const l5 = src.slice(src.indexOf('Layout5: ACTION header'));
+  assert.ok(l5.length > 0, 'layout5 block present (last CSS wins)');
+  // ACTION widened, widths still sum to 100, headers not ellipsised
+  const widths = [...l5.matchAll(/#positionsPanel \.legs th:nth-child\((\d+)\) \{ width: (\d+)%; \}/g)]
+    .map((m) => [Number(m[1]), Number(m[2])]);
+  assert.equal(widths.length, 10, 'all 10 positions columns sized');
+  assert.equal(widths.reduce((s, [, w]) => s + w, 0), 100, 'column widths sum to 100%');
+  assert.ok(widths[0][1] >= 11, 'ACTION column >= 11% (was 7%, read ACTI…)');
+  assert.ok(l5.includes('overflow: visible; text-overflow: clip;'), 'headers never ellipsised');
+  assert.ok(/font-size: 8\.5px; letter-spacing: \.02em/.test(l5), 'header font/tracking fits ACTION');
+  // Card stats: shrinkable tracks + 2x2 wrap re-asserted last (the old
+  // @container wrap was overridden by the later 4-col enhance rule)
+  assert.ok(l5.includes('grid-template-columns: minmax(0, 1.35fr) minmax(0, .8fr) minmax(0, .55fr) minmax(0, 1.15fr)'), 'stat tracks can shrink (no overlap)');
+  assert.ok(l5.includes('.strategy-list-row .sl-stat { min-width: 0;'), 'stat cells shrink');
+  assert.ok(/@container \(max-width: 520px\) \{\s*\.strategy-list-row \.sl-stats \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/.test(l5), 'narrow cards wrap stats 2x2');
+  assert.ok(src.indexOf('Layout5: ACTION header') > src.indexOf('.sl-stats { display: grid; grid-template-columns: 1.35fr'), 'layout5 after enhance grid rule');
+  assert.ok(l5.includes('.analysis-card .metric .v { min-width: 0; overflow: hidden; text-overflow: ellipsis; }'), 'max-profit value cannot paint over POP label');
 });
