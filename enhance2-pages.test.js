@@ -156,3 +156,22 @@ test('layout9: light classic theme on every page; Classic link prominent', () =>
   const classic = read('Nifty_Strategy_Builder.html');
   assert.match(classic, /<body class="light">/);
 });
+
+
+test('layout10: no page silently blanks its payoff graph', () => {
+  const pf = read('Nifty_Portfolio.html');
+  assert.doesNotMatch(pf, /if \(!rect\.width\) return;/, 'portfolio silent blank removed');
+  assert.match(pf, /never silently blank at zero size/);
+  const ladder = read('Nifty_Ladder_Simulator.html');
+  assert.doesNotMatch(ladder, /rect\.width === 0 \|\| rect\.height === 0\) return;/, 'ladder silent blank removed');
+  assert.match(ladder, /never silently blank at zero size/);
+  for (const f of ['Nifty_Strategy_Builder_V2.html', 'Nifty_50_1-4_Ratio_Strategy_Builder.html']) {
+    assert.match(read(f), /typeof Chart === 'undefined'/, f + ' Chart.js guard');
+    assert.match(read(f), /Chart library failed to load/, f + ' visible failure message');
+  }
+  const ratio = read('Nifty_50_1-4_Ratio_Strategy_Builder.html');
+  assert.doesNotMatch(ratio, /color: '#d1d5db'/, 'ratio legend visible on light theme');
+  const classic = read('Nifty_Strategy_Builder.html');
+  assert.match(classic, /#payoffChart \{ width: 100%; min-width: 0; height: 320px; min-height: 200px; \}/, 'classic canvas size contract');
+  assert.doesNotMatch(classic, /Loading market option chain data…/, 'classic graph no longer waits forever for spot');
+});

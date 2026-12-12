@@ -1043,17 +1043,16 @@
     function drawChart(inp, legs) {
       const canvas = document.getElementById("payoffCanvas");
       const rect = canvas.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
+      // Layout10: never silently blank at zero size — fall back and draw.
+      const width = rect.width || canvas.clientWidth || (canvas.parentElement && canvas.parentElement.clientWidth) || 800;
+      const height = rect.height || canvas.clientHeight || 320;
 
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
 
       const ctx = canvas.getContext("2d");
       ctx.scale(dpr, dpr);
-
-      const width = rect.width;
-      const height = rect.height;
       const pad = { top: 24, right: 24, bottom: 36, left: 68 };
       const plotW = width - pad.left - pad.right;
       const plotH = height - pad.top - pad.bottom;

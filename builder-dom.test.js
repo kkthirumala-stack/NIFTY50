@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; } };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -3469,4 +3469,81 @@ test('layout9: optimizer run shows credit verdict column + summary heuristic lab
   assert.match(html, /net credit verdict: <strong>(Good|Fair|Poor)<\/strong>/, 'best verdict in summary');
   assert.match(html, /heuristic, model-based, not validated/);
   assert.match(html, /per-strike-group ±1000 in 100-pt steps|shift-all ±1000/, '±1000 range applied');
+});
+
+
+// Layout10 (user: payoff graph not loading anywhere): the graph must
+// never silently blank — zero-width canvas, missing live spot, and
+// missing entry prices all still draw (curve or explicit message).
+function recordingCanvas(page, width) {
+  const canvas = page.ctx.document.getElementById('payoffChart');
+  const calls = [];
+  canvas.getBoundingClientRect = () => ({ top: 0, left: 0, width, height: 320, right: width, bottom: 320 });
+  canvas.getContext = () => new Proxy({}, {
+    get: (t, prop) => {
+      if (prop === 'canvas') return canvas;
+      if (typeof prop === 'string') return (...a) => { calls.push([prop, ...a]); };
+      return undefined;
+    },
+    set: () => true,
+  });
+  for (const id of ['showPayoff', 'showTheoreticalPnl', 'fitBreakevens']) {
+    page.ctx.document.getElementById(id).checked = true;
+  }
+  return { canvas, calls };
+}
+
+test('layout10: payoff graph draws for loaded strategy (real width)', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate(CONDOR);
+  await flush();
+  const { canvas, calls } = recordingCanvas(page, 800);
+  T.drawCombinedChart(canvas);
+  assert.equal(canvas.width, 800);
+  assert.equal(canvas.height, 320);
+  assert.ok(calls.some((c) => c[0] === 'stroke'), 'payoff line stroked');
+  assert.equal(page.ctx.document.getElementById('payoffChartBox').hidden, false);
+});
+
+test('layout10: zero-width canvas retries are capped, then draws at fallback width', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate(CONDOR);
+  await flush();
+  const { canvas, calls } = recordingCanvas(page, 0);
+  for (let i = 0; i < 35; i++) T.drawCombinedChart(canvas);
+  assert.ok(canvas.width >= 320, 'canvas sized at fallback width, got ' + canvas.width);
+  assert.ok(calls.some((c) => c[0] === 'stroke'), 'payoff line stroked despite zero layout width');
+});
+
+test('layout10: no live chain/spot still draws, centred on leg strikes with note', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate(CONDOR);
+  await flush();
+  T.state.chain = null;
+  const { canvas, calls } = recordingCanvas(page, 800);
+  T.drawCombinedChart(canvas);
+  assert.ok(calls.some((c) => c[0] === 'stroke'), 'curve drawn without live spot');
+  assert.ok(calls.some((c) => c[0] === 'fillText' && /Live spot unavailable/.test(String(c[1]))), 'fallback centre labelled');
+});
+
+test('layout10: missing entry prices draw an explicit message, not empty axes', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  T.loadTemplate(CONDOR);
+  await flush();
+  T.state.legs.forEach((l) => { l.entryPrice = null; });
+  const { canvas, calls } = recordingCanvas(page, 800);
+  T.drawCombinedChart(canvas);
+  assert.ok(calls.some((c) => c[0] === 'fillText' && /Entry prices missing/.test(String(c[1]))), 'message drawn');
 });
