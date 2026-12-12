@@ -3196,3 +3196,27 @@ test('layout3: graph sticks in scrollport, TYPE/EXPIRY fit, V2 header offset', (
   assert.ok(/\.workbench-right \.payoff-panel \{ order: -1; position: sticky; top: 0;/.test(v2), 'V2 graph first + sticky in column');
   assert.ok(v2.includes('#pane-payoff .chart-box { height: 220px !important; }'), 'V2 chart shrinks short viewport');
 });
+
+test('layout4: narrow stack <=1100 classic / <=1080 V2, no truncation/overlap', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const l4 = src.slice(src.indexOf('Layout4: narrow stack'));
+  assert.ok(l4.length > 0, 'layout4 block present (last CSS wins)');
+  // 1027px: single column, graph street first sticky capped, positions full width below
+  assert.ok(l4.includes('@media (max-width: 1100px)'), 'stack breakpoint 1100 (1027 stacked, 1270/1920 two-col)');
+  assert.ok(l4.includes('grid-template-rows: minmax(0, 48vh) auto auto auto'), 'row1 sized to capped graph, positions start below it');
+  assert.ok(/\.workspace \.street \{\s*grid-column: 1; grid-row: 1 \/ span 4; position: sticky; top: 52px;/.test(l4), 'street sticky under tab bar, spans rows for travel');
+  assert.ok(l4.includes('max-height: 48vh'), 'graph capped so positions visible in lower half');
+  assert.ok(l4.includes('#positionsPanel { grid-column: 1; grid-row: 2; }'), 'positions full width row 2');
+  assert.ok(l4.includes('#positionsPanel .legs th, #positionsPanel .legs td { overflow: visible; text-overflow: clip; }'), 'no ellipsis truncation');
+  // >1100 contract untouched
+  assert.ok(src.includes('body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(460px, 5fr) minmax(520px, 7fr);'), 'wide two-col kept');
+  const v2 = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder_V2.html'), 'utf8');
+  const v4 = v2.slice(v2.indexOf('Layout4: terminal narrow'));
+  assert.ok(v4.includes('grid-template-rows: minmax(0, 46vh) auto'), 'V2 row1 sized to capped graph');
+  assert.ok(/\.workbench-right \{\s*grid-column: 1; grid-row: 1 \/ span 2; order: 0; position: sticky;/.test(v4), 'V2 payoff spans rows, sticky travel to page bottom');
+  assert.ok(v4.includes('.workbench-grid > div:first-child { grid-column: 1; grid-row: 2;'), 'V2 positions below graph, reachable');
+  assert.ok(v4.includes('.topbar { position: static; flex-wrap: wrap; overflow-x: visible; }'), 'V2 header wraps, no h-scroll/clip');
+  assert.ok(v4.includes('html, body { overflow-x: clip; }'), 'no page h-scrollbar, sticky preserved');
+  assert.ok(v2.includes('chartArea.top + 12'), 'Spot label inside plot');
+  assert.ok(!v2.includes('chartArea.top - 6'), 'Spot label not clipped above plot');
+});

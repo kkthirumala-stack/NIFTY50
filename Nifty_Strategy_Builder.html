@@ -1786,6 +1786,38 @@
     #positionsPanel .legs th:nth-child(10) { width: 5%; }
     #positionsPanel .legs .type-select { text-overflow: clip; font-weight: 700; }
     #positionsPanel .legs .expiry-select { text-overflow: clip; font-size: 10.5px; letter-spacing: -.2px; }
+    /* ── Layout4: narrow stack <=1100px (live truncation 1027x504) ──
+       Two columns left ~440px for a 10-col table: EXPIRY/STRIKE/headers
+       ellipsised. Decisive stack: payoff street first, sticky under the
+       tab bar, height-capped (48vh) with internal scroll + graph sticky
+       inside it; positions full width below scroll under it, so editing
+       a leg keeps the graph visible in the top half. Cards/risk after.
+       Street spans all rows so sticky has travel room to page bottom.
+       >1100px keeps positions-left / payoff-right unchanged. */
+    @media (max-width: 1100px) {
+      body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 48vh) auto auto auto; }
+      body:not([data-layout="focus"]) .workspace .street {
+        grid-column: 1; grid-row: 1 / span 4; position: sticky; top: 52px;
+        align-self: start; z-index: 20; height: auto; max-height: 48vh;
+        overflow-y: auto; overflow-x: hidden; min-width: 0;
+        background: var(--panel); border-radius: 12px;
+        box-shadow: 0 8px 18px rgb(15 42 61 / .16);
+      }
+      body:not([data-layout="focus"]) #positionsPanel { grid-column: 1; grid-row: 2; }
+      body:not([data-layout="focus"]) .workspace .rail { grid-column: 1; grid-row: 3; }
+      body:not([data-layout="focus"]) .risk-rail { grid-column: 1; grid-row: 4; }
+      #viewPayoff .payoff-layout { top: 0; }
+      .workspace .strategy-list-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      /* Full-width table: no ellipsis truncation of strike/expiry/values */
+      #positionsPanel .legs th, #positionsPanel .legs td { overflow: visible; text-overflow: clip; }
+      #positionsPanel .legs td input, #positionsPanel .legs td select { width: 100%; }
+    }
+    @media (max-width: 1100px) and (max-height: 640px) {
+      #payoffChart { height: 165px; }
+    }
+    @media (max-width: 640px) {
+      .workspace .strategy-list-items { grid-template-columns: minmax(0, 1fr); }
+    }
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>

@@ -391,6 +391,32 @@
     @media (max-height: 640px) {
       #pane-payoff .chart-box { height: 220px !important; }
     }
+    /* ── Layout4: terminal narrow <=1080px (live overlap 1027x504) ──
+       Right column was sticky in its own grid row (no travel room):
+       it overlapped positions, then pushed off on deep scroll.
+       Now: header static + wraps (no h-scroll, nothing clipped),
+       payoff column first spanning both rows, sticky top:8 capped
+       46vh internal scroll; positions full width below scroll under
+       it and stay reachable/editable with graph visible. */
+    @media (max-width: 1080px) {
+      html, body { overflow-x: clip; }
+      .topbar { position: static; flex-wrap: wrap; overflow-x: visible; }
+      .topbar > * { flex: 0 1 auto; min-width: 0; }
+      .topbar .spacer { display: none; }
+      .ticker-pill { flex-wrap: wrap; white-space: normal; }
+      .container { padding: 10px; }
+      .workbench-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 46vh) auto; }
+      .workbench-grid > div:first-child { grid-column: 1; grid-row: 2; min-width: 0; }
+      .workbench-right {
+        grid-column: 1; grid-row: 1 / span 2; order: 0; position: sticky;
+        top: 8px; z-index: 5; align-self: start; height: auto;
+        max-height: 46vh; overflow-y: auto; overflow-x: hidden; min-width: 0;
+        background: var(--bg); border-radius: 12px;
+        box-shadow: 0 8px 18px rgb(0 0 0 / .20);
+      }
+      #pane-payoff .chart-box { height: 185px !important; }
+      table.legs-table th, table.legs-table td { white-space: nowrap; }
+    }
   </style>
 </head>
 <body>
@@ -2128,7 +2154,10 @@ function spotLinePlugin(spotValue) {
         ctx.font = '10px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#f59e0b';
-        ctx.fillText('Spot ' + spotValue, px, chartArea.top - 6);
+        const label = 'Spot ' + spotValue;
+        const half = ctx.measureText(label).width / 2 + 2;
+        const lx = Math.min(Math.max(px, chartArea.left + half), chartArea.right - half);
+        ctx.fillText(label, lx, chartArea.top + 12); // inside plot, never clipped
       } catch (e) {
         // never break the payoff chart
       }
