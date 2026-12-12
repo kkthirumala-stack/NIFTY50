@@ -175,3 +175,29 @@ test('layout10: no page silently blanks its payoff graph', () => {
   assert.match(classic, /#payoffChart \{ width: 100%; min-width: 0; height: 320px; min-height: 200px; \}/, 'classic canvas size contract');
   assert.doesNotMatch(classic, /Loading market option chain data…/, 'classic graph no longer waits forever for spot');
 });
+
+test('layout11: ratio chart containers have explicit height contract (no stretch loop)', () => {
+  const ratio = read('Nifty_50_1-4_Ratio_Strategy_Builder.html');
+  // Payoff: fixed-height relative box, canvas capped; NOT flex-1/min-h only
+  // (container height = canvas + crosshair host fed Chart.js responsive
+  // sizing back into itself, stretching the canvas over ~9 screens).
+  assert.match(ratio, /class="chart-box" style="position:relative;height:420px;flex:none;margin-bottom:76px">\s*<canvas id="payoffChart" style="max-height:420px">/,
+    'payoff chart explicit height contract');
+  assert.doesNotMatch(ratio, /relative flex-1 min-h-\[340px\]/, 'old auto-height payoff wrapper gone');
+  // Backtest chart: same contract.
+  assert.match(ratio, /style="position:relative;height:284px;flex:none">\s*<canvas id="backtestChart">/,
+    'backtest chart explicit height contract');
+  assert.doesNotMatch(ratio, /min-h-\[240px\]">\s*<canvas id="backtestChart">/, 'old min-h-only backtest wrapper gone');
+  // Chart.js config stays responsive with maintainAspectRatio:false — safe
+  // only because the containers above now have explicit heights.
+  assert.equal((ratio.match(/maintainAspectRatio: false/g) || []).length, 2, 'both charts maintainAspectRatio:false');
+  assert.equal((ratio.match(/responsive: true/g) || []).length, 2, 'both charts responsive');
+});
+
+test('layout11: portfolio x-axis labels inside canvas (right tick not clipped)', () => {
+  const pf = read('Nifty_Portfolio.html');
+  assert.match(pf, /const pad = \{ left: 58, right: 30, top: 12, bottom: 26 \};/, 'right pad widened');
+  assert.match(pf, /ctx\.textAlign = 'right';\s*\n\s*ctx\.fillText\(fmt\(maxX, 0\), width - 4, height - 7\);/, 'max tick right-aligned inside canvas');
+  assert.match(pf, /ctx\.fillText\('NIFTY at expiry', pad\.left \+ plotW \/ 2, height - 7\);/, 'axis title centred, clear of both ticks');
+  assert.doesNotMatch(pf, /fillText\(fmt\(maxX, 0\), width - pad\.right/, 'old centred-at-edge max tick gone');
+});

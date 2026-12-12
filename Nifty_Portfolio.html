@@ -866,7 +866,7 @@
         });
         const minY = Math.min(0, ...points.map((point) => point.y));
         const maxY = Math.max(0, ...points.map((point) => point.y));
-        const pad = { left: 58, right: 12, top: 12, bottom: 26 };
+        const pad = { left: 58, right: 30, top: 12, bottom: 26 };
         const plotW = width - pad.left - pad.right;
         const plotH = height - pad.top - pad.bottom;
         const spread = Math.max(maxY - minY, 1);
@@ -897,11 +897,15 @@
           const value = yMax - (yMax - yMin) * index / 4;
           ctx.fillText(fmt(value, 0), pad.left - 7, pad.top + plotH * index / 4 + 3);
         }
-        ctx.textAlign = 'center';
-        ctx.fillText(fmt(minX, 0), pad.left, height - 7);
-        ctx.fillText(fmt(maxX, 0), width - pad.right, height - 7);
+        // X labels: min left-aligned, title centred, max right-aligned inside
+        // the canvas — centred max at width-pad.right clipped the rightmost
+        // tick, and the left title overlapped the min tick.
         ctx.textAlign = 'left';
-        ctx.fillText('NIFTY at expiry', pad.left + 4, height - 7);
+        ctx.fillText(fmt(minX, 0), pad.left, height - 7);
+        ctx.textAlign = 'center';
+        ctx.fillText('NIFTY at expiry', pad.left + plotW / 2, height - 7);
+        ctx.textAlign = 'right';
+        ctx.fillText(fmt(maxX, 0), width - 4, height - 7);
       }
 
       const workingKey = 'nifty-portfolio-working-v1';
