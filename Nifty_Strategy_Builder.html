@@ -1986,6 +1986,61 @@
       #positionsPanel .table-wrap { overflow-x: auto; max-width: 100%; }
       .embed-wrap { height: calc(100vh - 160px); min-height: 480px; }
     }
+
+    /* ── Adjust7: compact bucket-tag picker (user: tag strategies in
+       buckets, select to see all info on the left, save space) ──
+       Left column narrows 41.7% -> 37%; picker (bucket tags + compact
+       strategy tags + ONE info panel) sits top-left, Positions directly
+       below it; payoff graph/analysis right column widens. */
+    @media (min-width: 1101px) {
+      body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(400px, 37fr) minmax(520px, 63fr); }
+      body:not([data-layout="focus"]) .workspace .rail { grid-column: 1; grid-row: 1; }
+      body:not([data-layout="focus"]) #positionsPanel { grid-column: 1; grid-row: 2; }
+      body:not([data-layout="focus"]) .risk-rail { grid-column: 1; grid-row: 3; }
+    }
+    @media (min-width: 1101px) and (max-width: 1270px) {
+      body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(380px, 37fr) minmax(460px, 63fr); }
+    }
+    .workspace .strat-pill-row { gap: 4px; padding: 7px 10px 3px; }
+    .workspace .strat-pill { padding: 3px 8px; font-size: 10.5px; }
+    .workspace .rail-controls { margin: 6px 10px 0; padding: 6px 8px; gap: 6px !important; font-size: 11px !important; }
+    .workspace .rail-controls select, .workspace .rail-controls input { max-width: 100%; font-size: 11px; }
+    .workspace .rail-controls #stratNameFilter { min-width: 130px !important; flex: 1 1 130px; }
+    .workspace .dir-btn { padding: 3px 8px; font-size: 10.5px; }
+    .workspace .strategy-name-list { margin: 6px 10px 0; }
+    .workspace .strategy-list-head { padding: 6px 10px; }
+    .workspace .strategy-list-items { display: block; padding: 4px 6px; max-height: 318px; overflow-y: auto; }
+    .workspace .strat-group-head { margin: 7px 2px 4px; }
+    .strategy-tag { display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; padding: 5px 8px; margin: 0 0 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); cursor: pointer; font-size: 11.5px; text-align: left; }
+    .strategy-tag:hover { border-color: var(--teal); }
+    .strategy-tag:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+    .strategy-tag.selected { background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 700; }
+    .strategy-tag.selected .tag-fig { color: #e6f4f1; }
+    .strategy-tag .tag-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: #b6c2cc; }
+    .strategy-tag .tag-dot.dep-yes { background: #22c55e; }
+    .strategy-tag .tag-dot.dep-no { background: #ef4444; }
+    .strategy-tag .tag-dot.dep-unk { background: #e0b25a; }
+    .strategy-tag .sl-name-text { flex: 1 1 auto; min-width: 0; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+    .strategy-tag .tag-fig { flex: 0 0 auto; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .strategy-tag .tag-fig .pos { color: #22c55e; font-weight: 700; }
+    .strategy-tag .tag-fig .neg { color: #ef4444; font-weight: 700; }
+    .strategy-tag.selected .tag-fig .pos, .strategy-tag.selected .tag-fig .neg { color: #fff; }
+    .strategy-tag .tag-loaded { flex: 0 0 auto; font-size: 9px; font-weight: 800; letter-spacing: .04em; }
+    .strategy-info-panel { margin: 8px 10px 10px; }
+    .strategy-info-panel:empty { display: none; }
+    .strategy-info-panel .strategy-list-row { cursor: default; }
+    .strategy-info-panel .info-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+    .strategy-info-panel .info-load-btn { padding: 7px 18px; border: 0; border-radius: 8px; background: var(--teal); color: #fff; font-size: 12.5px; font-weight: 800; cursor: pointer; }
+    .strategy-info-panel .info-legs { margin-top: 8px; font-size: 11px; line-height: 1.55; color: var(--text); background: var(--surface-muted); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+    .strategy-info-panel .info-full-note { margin-top: 8px; font-size: 11px; line-height: 1.55; }
+    .strategy-info-panel .info-full-note summary { cursor: pointer; font-weight: 700; }
+    @media (max-width: 1100px) {
+      .workspace .strategy-list-items { max-height: 300px; }
+    }
+    @media (max-width: 800px) {
+      .workspace .strategy-list-items { max-height: none; overflow: visible; }
+      .strategy-tag .tag-fig { white-space: normal; text-align: right; }
+    }
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>
@@ -2230,28 +2285,19 @@
           <span class="muted" id="templateCount"></span>
         </div>
         <div class="strat-pill-row" id="stratPillRow" role="group" aria-label="Quick filter strategies by group">
-          <button class="strat-pill active" type="button" data-pill="all" aria-pressed="true">All</button>
-          <button class="strat-pill" type="button" data-pill="45dte" aria-pressed="false">45-DTE Range</button>
-          <button class="strat-pill" type="button" data-pill="longrange" aria-pressed="false">Long Range · 45-DTE</button>
-          <button class="strat-pill" type="button" data-pill="pb" aria-pressed="false">Profit Breakout · 45-DTE</button>
-          <button class="strat-pill" type="button" data-pill="pr" aria-pressed="false">PR Sundar · 45-DTE</button>
-          <button class="strat-pill" type="button" data-pill="smooth" aria-pressed="false">Smooth · 45-DTE</button>
-          <button class="strat-pill" type="button" data-pill="managed" aria-pressed="false">Managed 1:4 · 45-DTE</button>
-          <button class="strat-pill" type="button" data-pill="canvas" aria-pressed="false">Canvas Keepers · 45-DTE</button>
-          <button class="strat-pill" type="button" data-pill="adjusted" aria-pressed="false">Adjusted · 45-DTE</button>
-          <button class="strat-pill" type="button" data-pill="library" aria-pressed="false">Library · rolling</button>
-          <button class="strat-pill deployable" type="button" data-pill="deployable" aria-pressed="false" title="Only rows whose Deploy signal is Yes">Deployable Only</button>
+          <button class="strat-pill active" type="button" data-pill="all" aria-pressed="true">All 40</button>
+          <button class="strat-pill" type="button" data-pill="45dte" aria-pressed="false">45-DTE Range 2</button>
+          <button class="strat-pill" type="button" data-pill="longrange" aria-pressed="false">Long Range 4</button>
+          <button class="strat-pill" type="button" data-pill="pb" aria-pressed="false">Profit Breakout 2</button>
+          <button class="strat-pill" type="button" data-pill="pr" aria-pressed="false">PR Sundar 1</button>
+          <button class="strat-pill" type="button" data-pill="smooth" aria-pressed="false">Smooth 2</button>
+          <button class="strat-pill" type="button" data-pill="managed" aria-pressed="false">Managed 1:4 2</button>
+          <button class="strat-pill" type="button" data-pill="canvas" aria-pressed="false">Canvas 3</button>
+          <button class="strat-pill" type="button" data-pill="adjusted" aria-pressed="false">Adjusted 7</button>
+          <button class="strat-pill" type="button" data-pill="library" aria-pressed="false">Library 17</button>
+          <button class="strat-pill deployable" type="button" data-pill="deployable" aria-pressed="false" title="Only rows whose Deploy signal is Yes">Deployable</button>
         </div>
-<div class="strategy-name-list" role="list" aria-label="Select a strategy">
-  <div class="strategy-list-head">
-    <span id="strategyListCount"></span> strategies
-    <span class="muted" style="font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px; margin-left:8px;">click a name to load it</span>
-    <span class="sl-iv sl-iv-head" id="strategyListIv" title="IV percentile">IV Pct —</span>
-    <div class="muted" style="flex:1 1 100%; font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px;">Bucket rows: 45-DTE after-tax, 92 weekly expiries unless stated · Library rows: rolling 100 trades · POP is theoretical, win rate is realised</div>
-  </div>
-  <div class="strategy-list-items" id="strategyListItems"></div>
-</div>
-        <div style="font-size:10.5px; color:var(--muted); margin:10px 0 0;">Filters combine — group pill + direction + Filter + name all apply together.</div>
+        <div style="font-size:10.5px; color:var(--muted); margin:10px 0 0;"></div>
         <div class="rail-controls" style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:12px; align-items:center;">
         <div class="dir-filter-row" style="display:flex; gap:6px; flex-wrap:wrap; margin:0;" role="group" aria-label="Filter strategies by direction">
           <button class="dir-btn" type="button" data-dir="All" aria-pressed="true">All <span class="count"></span></button>
@@ -2297,10 +2343,20 @@
           </label>
           <label style="display:flex; align-items:center; gap:6px;">
             <span style="color:var(--muted);">Name filter:</span>
-            <input id="stratNameFilter" type="text" placeholder="Filter by strategy name..." style="padding:3px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:170px;">
+            <input id="stratNameFilter" type="text" placeholder="Search name / code (d1, a11)…" style="padding:3px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:170px;">
           </label>
-          <span id="stratSortHint" style="color:var(--muted); margin-left:auto;">Click a strategy to load</span>
+          <span id="stratSortHint" style="color:var(--muted); margin-left:auto;">Tag = info · Load = apply</span>
         </div>
+<div class="strategy-name-list" role="list" aria-label="Select a strategy">
+  <div class="strategy-list-head">
+    <span id="strategyListCount"></span> strategies
+    <span class="muted" style="font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px; margin-left:8px;">click a tag for info · Load applies it</span>
+    <span class="sl-iv sl-iv-head" id="strategyListIv" title="IV percentile">IV Pct —</span>
+    <div class="muted" style="flex:1 1 100%; font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px;">Bucket: 45-DTE after-tax (92 expiries unless stated) · Library: rolling 100 · POP theoretical, win realised</div>
+  </div>
+  <div class="strategy-list-items" id="strategyListItems"></div>
+</div>
+<div class="strategy-info-panel" id="strategyInfoPanel" aria-label="Selected strategy information"></div>
       </aside>
 
         <section class="board" id="positionsPanel" aria-label="Positions">
@@ -5698,6 +5754,7 @@
         // 'library') | 'deployable'. Lives in state so it survives
         // re-renders, like stratNameFilter.
         stratPillFilter: 'all',
+        pickerSelectedName: null,
         refreshTimer: null,
         activeTemplateName: null,
         chartPanOffset: 0,
@@ -7545,6 +7602,7 @@
       }
 
       function loadTemplate(name) {
+        state.pickerSelectedName = name;
         const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesMG !== 'undefined' ? templatesMG.find((t) => t.name === name) : undefined) || (typeof templatesCV !== 'undefined' ? templatesCV.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined);
         if (!tpl) return;
         const anchor = getStrategyAnchor();
@@ -11311,6 +11369,17 @@
         renderStrategies();
       }
 
+      // Adjust7 tag picker: selecting a strategy tag only SHOWS its
+      // info panel (left side); the panel's Load button applies it via
+      // the unchanged loadTemplate. Selection lives in state (survives
+      // tab switches/re-renders) and localStorage (survives reload).
+      function selectStrategyTag(name) {
+        state.pickerSelectedName = name;
+        try { localStorage.setItem('niftyPickerSelectedV1', name); } catch (_) {}
+        renderStrategies();
+      }
+      window.selectStrategyTag = selectStrategyTag;
+
       function renderStrategyList() {
         const sortBy = $('#stratSortBy')?.value || 'pop';
         const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
@@ -11435,10 +11504,67 @@
         const totalAll = allBucketRows().length + templates.length;
         $('#templateCount').textContent = (totalShown === totalAll) ? `${totalAll} setups` : `Showing ${totalShown} of ${totalAll} setups`;
         $('#strategyListCount').textContent = String(totalShown);
+        // Adjust7: resolve the tag-picker selection among shown rows:
+        // explicit tag click > loaded strategy > first shown. Restored
+        // from localStorage once so it survives reloads too.
+        if (!state.pickerSelectedName) {
+          try { state.pickerSelectedName = localStorage.getItem('niftyPickerSelectedV1') || null; } catch (_) {}
+        }
+        const shownRows = [
+          ...bucket.map((t) => [t, true, '45dte']), ...bucket75.map((t) => [t, true, 'longrange']),
+          ...bucketPB.map((t) => [t, true, 'pb']), ...bucketPR.map((t) => [t, true, 'pr']),
+          ...bucketSM.map((t) => [t, true, 'smooth']), ...bucketMG.map((t) => [t, true, 'managed']),
+          ...bucketCV.map((t) => [t, true, 'canvas']), ...bucketADJ.map((t) => [t, true, 'adjusted']),
+          ...list.map((t) => [t, false, 'library']),
+        ];
+        const pickerRow = shownRows.find(([t]) => t.name === state.pickerSelectedName)
+          || shownRows.find(([t]) => t.name === state.activeTemplateName)
+          || shownRows[0] || null;
+        const pickerSel = pickerRow ? pickerRow[0].name : '';
+        if (pickerRow) state.pickerSelectedName = pickerSel;
+        // Bucket tag counts derive from the actual arrays; Deployable
+        // counts rows whose Deploy signal is Yes right now.
+        const pillCounts = { all: totalAll, '45dte': templates45.length, longrange: templates75.length, pb: templatesPB.length, pr: templatesPR.length, smooth: templatesSM.length, managed: templatesMG.length, canvas: templatesCV.length, adjusted: templatesADJ.length, library: templates.length,
+          deployable: allSetups().filter((t) => deploySignal(t, mkt).cls === 'dep-yes').length };
+        const pillLabels = { all: 'All', '45dte': '45-DTE Range', longrange: 'Long Range', pb: 'Profit Breakout', pr: 'PR Sundar', smooth: 'Smooth', managed: 'Managed 1:4', canvas: 'Canvas', adjusted: 'Adjusted', library: 'Library', deployable: 'Deployable' };
+        $$('.strat-pill').forEach((b) => { const k = b.dataset.pill; if (pillLabels[k]) b.textContent = `${pillLabels[k]} ${pillCounts[k]}`; });
         const active = state.activeTemplateName || '';
         const esc = (s) => String(s).replace(/'/g, "\\'");
-        const rowHtml = (t, isBucket) => {
-          const sel = active === t.name ? 'selected' : '';
+        const GROUP_NOTES = {
+          '45dte': `<div class="bucket-note">45 days to expiry · all legs within ±1000 pts of ATM · Management differs by row (see each strip): strangle TP 50% of credit / 2×-credit stop · Put Ratio directional, close early on a rally · simulator/backtester re-runs price entry at the Friday tenor (46/365) with date-aware STT, so re-run totals run above these stored validated figures — stored figures govern</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing 45-DTE trade</summary><div style="margin-top:4px;">Roll the untested side in when a short strike's delta hits 25–30 (buy back the far spread, re-sell closer) for a net credit. Roll a tested side out only for a net credit — never a debit. Convert a tested condor into an iron fly at the new centre. Close the winning side and keep the tested spread. Close or roll the trade at 21 DTE; inside 14 DTE, close rather than adjust. Never adjust just to avoid booking a loss.</div></details>`,
+          'longrange': `<div class="bucket-note">Long-range structures from the two YouTube channels studied · 45 days to expiry · only win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry credit (applies in the Back-Dated Simulator; Day-by-Day holds to exit DTE) · simulator/backtester re-runs price entry at the Friday tenor (46/365) with date-aware STT, so re-run totals run above these stored validated figures — stored figures govern</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Long Range trade</summary><div style="margin-top:4px;">PT 50% rows: exit when gross profit reaches 50% of the entry credit — that management is what the win rate was validated with. Held rows: hold to expiry, close or roll at 21 DTE. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected. The 1:4 Call Ratio Spread is unlimited risk with a −₹3,74,253 worst trade — it was tested WITHOUT the channel's weekly OTM-call hedge, so the hedged version will differ; never let a tested short call run unhedged.</div></details>`,
+          'pb': `<div class="bucket-note">Delta-defined structures from @Profitbreakout · 45 days to expiry · win rate ≥75% AND profitable after full costs · legs are median 45-DTE delta-equivalent offsets · validated hold-to-expiry, delta re-entries NOT tested · simulator/backtester re-runs price entry at the Friday tenor (46/365) with date-aware STT, so re-run totals run above these stored validated figures — stored figures govern</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Profit Breakout trade</summary><div style="margin-top:4px;">0.20 hedge: exit a short when its delta collapses to 0.08–0.15, re-enter at 0.20–0.30; book the long hedge when its combined delta reaches 0.80, re-enter at ~0.25 per lot. Ratio Call: combined short |delta| below 0.20 → exit all and re-enter (buy 0.40, sell 2× 0.30, hedge 0.08); combined short delta 1.20 → exit all and reverse direction. These adjustment rules were NOT backtested. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected; close or roll at 21 DTE, and inside 14 DTE close rather than adjust.</div></details>`,
+          'pr': `<div class="bucket-note">PR Sundar "Some OPTIONS Strategies" Trade 2, redesigned at 45 DTE · bullish-only entries (entry spot above its 20-day SMA) · 45 qualifying trades of 92 (3 skipped for &lt;20 observations, 44 non-bullish not entered) · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator) · the row also exits at 21 DTE (wired per-template exitDte; Day-by-Day exits at 21 DTE for this row) · the row is unlimited risk (report spec, no put wing) · simulator/backtester re-runs price entry at the Friday tenor (46/365) with date-aware STT, so re-run totals run above these stored validated figures — stored figures govern</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing PR Sundar trade</summary><div style="margin-top:4px;">PT50 rows: exit when gross profit reaches 50% of the entry premium. The "Exit 21 DTE" row also exits at 21 DTE — loading it sets the simulator Profit Target to 50%, and the Day-by-Day Backtest exits that row at 21 DTE (wired per-template, so other rows keep their own exits — the global Exit DTE select is never changed on load); in the Back-Dated Simulator the trade runs to the expiry you pick, so take the 21-DTE exit yourself there. No stop-loss was tested on any row. The report-spec row has NO put wing and its downside is unlimited — if spot falls under its lower breakeven (25,024) close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.</div></details>`,
+          'smooth': `<div class="bucket-note">Smoother payoff and equity curves at 45 DTE · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · the wing row softens the ratio's upside tail (does not cap it) — worst −₹2,80,922 vs −₹3,74,253 unwinged · simulator/backtester re-runs price entry at the Friday tenor (46/365) with date-aware STT, so re-run totals run above these stored validated figures — stored figures govern</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Smooth Profile trade</summary><div style="margin-top:4px;">PT50 row: exit at PT50 (50% of the entry premium) — that management is what the 93.5% win rate was validated with. No stop-loss was tested; above the 26,717 breakeven close it rather than adjust or roll, and never let a short call run unhedged. Wing row: hold to expiry as tested (no PT, no 21-DTE exit); the wing softens the tail but does not cap it — above the 26,693 breakeven close it rather than adjust or roll. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected.</div></details>`,
+          'managed': `<div class="bucket-note">1:4 Call Ratio Spread with a hard 3× loss-only stop (close all at 3× the FIXED entry credit) · the stop is set in the Back-Dated Simulator on load; Day-by-Day holds to exit DTE · D4 adds a conditional put spread (SELL 2x PE at the long-call strike / BUY 2x PE 500 pts below, when long-call strike &lt; spot &lt; short-call strike and DTE &gt; 7), armed in the simulator only · D4's 66.3% win is below the 75% bar · simulator prices entry at the Friday tenor (46 DTE) with date-aware STT, so its totals run above these stored validated 45-DTE figures — stored figures govern</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Managed 1:4 trade</summary><div style="margin-top:4px;">The tested management IS the stop: close ALL legs when the live gross loss reaches 3× the entry credit (loss-only — no spot&gt;=breakeven leg, so a rally through the breakeven does not exit the trade by itself). Path-dependent: tested on daily closes, so an overnight gap past the level can lose more than 3× credit, and the expiry payoff is still uncapped above the 26,717 breakeven — close it rather than adjust or roll, and never let a tested short call run unhedged. The stop's edge is concentrated in two Nov-2026 disaster expiries (17 Nov −₹3,74,253 → −₹93,786; 24 Nov −₹3,52,362 → −₹50,777) and 13 of 20 stops were whipsaws in the round-9 scan — disaster insurance, not a generally winning rule. D4's put spread fires once when the long-call strike &lt; spot &lt; the short-call strike and DTE &gt; 7; it made the total and the win rate worse than the stop alone and only trimmed the worst trade and the drawdown. Day-by-Day runs both rows hold-to-expiry with no stop and no put spread (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator are the faithful surfaces. NOT tested on either row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. Hard stop everywhere: the 3× stop is the stop; never widen it mid-trade.</div></details>`,
+          'canvas': `<div class="bucket-note">Canvas-agent keepers · A1 loads only on a passing regime day (BULL/BEAR) — retry is manual while DTE is 38–52 · A9/A11 arm their conditional put spread in the Back-Dated Simulator on load; Day-by-Day holds them to exit DTE · A11's edge is CONCENTRATED (top 5 trades = 66.7% of the gain) and its Mar–Apr 2026 failure mode cost −₹1,79,798 · simulator entry tenor/STT convention differs (46-DTE Friday pricing), so simulator totals run above stored validated figures — stored figures govern</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Canvas Keepers trade</summary><div style="margin-top:4px;">A1: hold to expiry — no stop or target was tested; the ratio is uncapped beyond the short strike on the trend side, so close it rather than adjust or roll if spot runs through the short strike. A9/A11: the tested management IS the conditional put spread (armed in the Back-Dated Simulator on load); no stop-loss and no take-profit were tested. A11's edge is concentrated in 5 trades — do not size it as if the gain were spread evenly. Day-by-Day runs A9/A11 hold-to-expiry with no conditional legs and cannot run A1 at all (no fixed legs) — the stored figures and the Back-Dated Simulator are the faithful surfaces. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected.</div></details>`,
+          'adjusted': `<div class="bucket-note">Adjusted versions of 7 library templates · 45 days to expiry · profitable after full costs AND a wider central profit zone (or more profit) than the original · all hold to expiry, no PT / no 21-DTE exit · none validated for a 5-DTE exit · simulator/backtester re-runs price entry at the Friday tenor (46/365) with date-aware STT, so re-run totals run above these stored validated figures — stored figures govern</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Adjusted Wide-Range trade</summary><div style="margin-top:4px;">All rows hold to expiry as tested — no profit target, no 21-DTE exit. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; inside 14 DTE, close rather than adjust. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected. Harvester is 45-DTE ONLY (its rolling backtest collapses to 16.3% win) — never run it weekly. The Straddle row is unlimited risk with a doubled tail (worst −₹2,97,184) — half size is the sensible default. Mega Range is capital-heavy (margin ~₹6,85,622, worst −₹5,47,661) — one set only.</div></details>`
+        };
+        const GROUP_LABELS = { '45dte': '45-DTE Range', longrange: 'Long Range', pb: 'Profit Breakout', pr: 'PR Sundar', smooth: 'Smooth', managed: 'Managed 1:4', canvas: 'Canvas Keepers', adjusted: 'Adjusted Wide-Range', library: 'Library · rolling' };
+        const tagHtml = (t, isBucket) => {
+          const sel = pickerSel === t.name ? 'selected' : '';
+          const sig = deploySignal(t, mkt);
+          const pnl = isBucket ? t.dte45FullNet : t.rollingNet;
+          const win = isBucket ? t.dte45Win : t.rollingWin;
+          const fig = (pnl != null ? `<span class="${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${formatMoney(pnl)}</span>` : '')
+            + (win != null ? ` · ${Number(win).toFixed(1)}% win (${isBucket ? '45-DTE' : 'rolling'})` : '');
+          const loaded = active === t.name ? '<span class="tag-loaded">LOADED</span>' : '';
+          return `<div class="strategy-tag strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0" title="${t.name} — click for info, double-click to load"
+            onclick="event.stopPropagation();selectStrategyTag('${esc(t.name)}')"
+            ondblclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectStrategyTag('${esc(t.name)}');}">
+            <span class="tag-dot ${sig.cls}" title="${sig.deployText}"></span><span class="sl-name-text">${t.name}</span>${loaded}<span class="tag-fig">${fig}</span></div>`;
+        };
+        const infoHtml = (t, isBucket, groupKey) => {
+          const sel = pickerSel === t.name ? 'selected' : '';
           const sig = deploySignal(t, mkt);
           const m = btMetrics(t.name);
           const poor = hasPoorBacktest(t);
@@ -11497,45 +11623,41 @@
           // that makes them true (library rolling / stored POP / wing
           // width). Rendered only when the template carries one.
           const badgeHtml = t.badge ? `<span class="sl-badge" title="Rolling backtest badge (100-week figures)">${t.badge}</span>` : '';
-          return `<div class="strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0"
-            onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
-            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadTemplate('${esc(t.name)}');}">
-            <div class="sl-card-top"><div class="sl-name"><span class="sl-name-text">${t.name} ${warn}</span></div>
+          const legsTxt = (Array.isArray(t.legs) && t.legs.length)
+            ? t.legs.map((ld) => `${ld[0]} ${ld[3] || 1}× ${ld[1]} ${Number(ld[2]) >= 0 ? '+' : ''}${ld[2]}`).join(' · ')
+            : 'Legs are built at entry from the day\'s regime/expected move (see full note).';
+          const groupNote = GROUP_NOTES[groupKey] || '';
+          const fullNote = t.note ? `<details class="info-full-note"><summary>Full note / management</summary><div style="margin-top:4px;">${t.note}</div></details>` : '';
+          return `<div class="strategy-list-row info-card ${sel}" aria-label="Selected strategy: ${t.name}">
+            <div class="sl-card-top"><div class="sl-name"><span class="sl-name-text">${t.name} ${warn}</span>
+            <div class="muted" style="font-size:10.5px; margin-top:2px;">${GROUP_LABELS[groupKey] || ''} · ${isBucket ? '45-DTE after-tax' : 'rolling'} figures</div></div>
             <div class="sl-mini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div></div>
             <div class="sl-card-pills"><div class="sl-deploy ${sig.cls}">${sig.deployText}</div>${viewTag}${riskTagHtml}${badgeHtml}</div>
             ${stats}${wrBar}${risk}${note}
+            <div class="info-legs"><strong>Legs (offsets from ATM):</strong> ${legsTxt}</div>
+            ${groupNote}${fullNote}
             <div class="sl-pop">${pop}</div>
+            <div class="info-actions"><button type="button" class="info-load-btn" onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')">Load strategy</button>
+            <span class="muted" style="font-size:10.5px;">${active === t.name ? 'Currently loaded in Positions.' : 'Loads into Positions (left, below) with its tested management.'}</span></div>
           </div>`;
         };
-        const bucketHtml = bucket.length ? `<div class="strat-group-head"><span>45-DTE Range · ±1000 pts</span><span class="strat-group-count">${bucket.length}</span></div>
-          <div class="bucket-note">45 days to expiry · all legs within ±1000 pts of ATM · Management differs by row (see each strip): strangle TP 50% of credit / 2×-credit stop · Put Ratio directional, close early on a rally · simulator/backtester re-runs price entry at the Friday tenor (46/365) with date-aware STT, so re-run totals run above these stored validated figures — stored figures govern</div>
-          <details class="bucket-adjust"><summary>⚙ Adjusting a losing 45-DTE trade</summary><div style="margin-top:4px;">Roll the untested side in when a short strike's delta hits 25–30 (buy back the far spread, re-sell closer) for a net credit. Roll a tested side out only for a net credit — never a debit. Convert a tested condor into an iron fly at the new centre. Close the winning side and keep the tested spread. Close or roll the trade at 21 DTE; inside 14 DTE, close rather than adjust. Never adjust just to avoid booking a loss.</div></details>
-          ${bucket.map((t) => rowHtml(t, true)).join('')}` : '';
+        const bucketHtml = bucket.length ? `<div class="strat-group-head"><span>45-DTE Range · ±1000 pts</span><span class="strat-group-count">${bucket.length}</span></div>${bucket.map((t) => tagHtml(t, true)).join('')}` : '';
         // Long Range · 75%+ Win bucket: channel strategies (The Option School
         // + Equity Income) re-validated at 45 DTE on the same 92 expiries.
         // Gate: win rate >= 75% AND profitable after full costs. Three more
         // hit the win rate but lose money and are NOT here (Put Shield 75.0%,
         // −₹1,18,645; TOS Put Ratio 77.2%, −₹3,64,235; Wide Strangle ±1000
         // PT50 88.0%, −₹56,243).
-        const bucket75Html = bucket75.length ? `<div class="strat-group-head"><span>Long Range · 75%+ Win (45-DTE)</span><span class="strat-group-count">${bucket75.length}</span></div>
-          <div class="bucket-note">Long-range structures from the two YouTube channels studied · 45 days to expiry · only win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry credit (applies in the Back-Dated Simulator; Day-by-Day holds to exit DTE) · simulator/backtester re-runs price entry at the Friday tenor (46/365) with date-aware STT, so re-run totals run above these stored validated figures — stored figures govern</div>
-          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Long Range trade</summary><div style="margin-top:4px;">PT 50% rows: exit when gross profit reaches 50% of the entry credit — that management is what the win rate was validated with. Held rows: hold to expiry, close or roll at 21 DTE. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected. The 1:4 Call Ratio Spread is unlimited risk with a −₹3,74,253 worst trade — it was tested WITHOUT the channel's weekly OTM-call hedge, so the hedged version will differ; never let a tested short call run unhedged.</div></details>
-          ${bucket75.map((t) => rowHtml(t, true)).join('')}` : '';
+        const bucket75Html = bucket75.length ? `<div class="strat-group-head"><span>Long Range · 75%+ Win (45-DTE)</span><span class="strat-group-count">${bucket75.length}</span></div>${bucket75.map((t) => tagHtml(t, true)).join('')}` : '';
         // Profit Breakout bucket: @Profitbreakout delta structures, validated
         // at 45 DTE on the same 92 expiries. Legs are median 45-DTE
         // delta-equivalent offsets (the true 0.20/0.10 strikes need ±1,450
         // on the call side — this bucket does NOT fit ±1,000). Tested
         // UNADJUSTED, hold to expiry: the channel's delta-triggered
         // re-entries are NOT in these numbers.
-        const bucketPBHtml = bucketPB.length ? `<div class="strat-group-head"><span>Profit Breakout · 45-DTE</span><span class="strat-group-count">${bucketPB.length}</span></div>
-          <div class="bucket-note">Delta-defined structures from @Profitbreakout · 45 days to expiry · win rate ≥75% AND profitable after full costs · legs are median 45-DTE delta-equivalent offsets · validated hold-to-expiry, delta re-entries NOT tested · simulator/backtester re-runs price entry at the Friday tenor (46/365) with date-aware STT, so re-run totals run above these stored validated figures — stored figures govern</div>
-          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Profit Breakout trade</summary><div style="margin-top:4px;">0.20 hedge: exit a short when its delta collapses to 0.08–0.15, re-enter at 0.20–0.30; book the long hedge when its combined delta reaches 0.80, re-enter at ~0.25 per lot. Ratio Call: combined short |delta| below 0.20 → exit all and re-enter (buy 0.40, sell 2× 0.30, hedge 0.08); combined short delta 1.20 → exit all and reverse direction. These adjustment rules were NOT backtested. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected; close or roll at 21 DTE, and inside 14 DTE close rather than adjust.</div></details>
-          ${bucketPB.map((t) => rowHtml(t, true)).join('')}` : '';
+        const bucketPBHtml = bucketPB.length ? `<div class="strat-group-head"><span>Profit Breakout · 45-DTE</span><span class="strat-group-count">${bucketPB.length}</span></div>${bucketPB.map((t) => tagHtml(t, true)).join('')}` : '';
         // PR Sundar bucket: video Trade 2 redesign, bullish-only entries.
-        const bucketPRHtml = bucketPR.length ? `<div class="strat-group-head"><span>PR Sundar · 45-DTE</span><span class="strat-group-count">${bucketPR.length}</span></div>
-          <div class="bucket-note">PR Sundar "Some OPTIONS Strategies" Trade 2, redesigned at 45 DTE · bullish-only entries (entry spot above its 20-day SMA) · 45 qualifying trades of 92 (3 skipped for &lt;20 observations, 44 non-bullish not entered) · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator) · the row also exits at 21 DTE (wired per-template exitDte; Day-by-Day exits at 21 DTE for this row) · the row is unlimited risk (report spec, no put wing) · simulator/backtester re-runs price entry at the Friday tenor (46/365) with date-aware STT, so re-run totals run above these stored validated figures — stored figures govern</div>
-          <details class="bucket-adjust"><summary>⚙ Adjusting a losing PR Sundar trade</summary><div style="margin-top:4px;">PT50 rows: exit when gross profit reaches 50% of the entry premium. The "Exit 21 DTE" row also exits at 21 DTE — loading it sets the simulator Profit Target to 50%, and the Day-by-Day Backtest exits that row at 21 DTE (wired per-template, so other rows keep their own exits — the global Exit DTE select is never changed on load); in the Back-Dated Simulator the trade runs to the expiry you pick, so take the 21-DTE exit yourself there. No stop-loss was tested on any row. The report-spec row has NO put wing and its downside is unlimited — if spot falls under its lower breakeven (25,024) close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.</div></details>
-          ${bucketPR.map((t) => rowHtml(t, true)).join('')}` : '';
+        const bucketPRHtml = bucketPR.length ? `<div class="strat-group-head"><span>PR Sundar · 45-DTE</span><span class="strat-group-count">${bucketPR.length}</span></div>${bucketPR.map((t) => tagHtml(t, true)).join('')}` : '';
         // Smooth Profile bucket: smoother equity curves, not wider wings.
         // Width alone does not raise profit (zone vs total correlation
         // −0.44 across all 32 rows — the widest structures lose money),
@@ -11546,38 +11668,26 @@
         // small-premium PB Ratio Call (−69%), and double-layering (exact
         // sum of parts). The ±750 strangle passed on interpolated data
         // (75.0%) but fails on real data (68.5%) and was removed.
-        const bucketSMHtml = bucketSM.length ? `<div class="strat-group-head"><span>Smooth Profile · 45-DTE</span><span class="strat-group-count">${bucketSM.length}</span></div>
-          <div class="bucket-note">Smoother payoff and equity curves at 45 DTE · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · the wing row softens the ratio's upside tail (does not cap it) — worst −₹2,80,922 vs −₹3,74,253 unwinged · simulator/backtester re-runs price entry at the Friday tenor (46/365) with date-aware STT, so re-run totals run above these stored validated figures — stored figures govern</div>
-          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Smooth Profile trade</summary><div style="margin-top:4px;">PT50 row: exit at PT50 (50% of the entry premium) — that management is what the 93.5% win rate was validated with. No stop-loss was tested; above the 26,717 breakeven close it rather than adjust or roll, and never let a short call run unhedged. Wing row: hold to expiry as tested (no PT, no 21-DTE exit); the wing softens the tail but does not cap it — above the 26,693 breakeven close it rather than adjust or roll. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected.</div></details>
-          ${bucketSM.map((t) => rowHtml(t, true)).join('')}` : '';
+        const bucketSMHtml = bucketSM.length ? `<div class="strat-group-head"><span>Smooth Profile · 45-DTE</span><span class="strat-group-count">${bucketSM.length}</span></div>${bucketSM.map((t) => tagHtml(t, true)).join('')}` : '';
         // Managed 1:4 bucket: the 1:4 ratio with a hard 3x loss-only
         // stop (D1) and the same stop plus a defensive put spread (D4).
         // The stop's edge is the two Nov-2026 disaster expiries and
         // 13 of 20 stops were whipsaws in the round-9 scan; D4's 66.3% is below the 75%
         // bar and is shown as it is. Both rows are Unlimited (TAIL RISK).
-        const bucketMGHtml = bucketMG.length ? `<div class="strat-group-head"><span>Managed 1:4 · 45-DTE</span><span class="strat-group-count">${bucketMG.length}</span></div>
-          <div class="bucket-note">1:4 Call Ratio Spread with a hard 3× loss-only stop (close all at 3× the FIXED entry credit) · the stop is set in the Back-Dated Simulator on load; Day-by-Day holds to exit DTE · D4 adds a conditional put spread (SELL 2x PE at the long-call strike / BUY 2x PE 500 pts below, when long-call strike &lt; spot &lt; short-call strike and DTE &gt; 7), armed in the simulator only · D4's 66.3% win is below the 75% bar · simulator prices entry at the Friday tenor (46 DTE) with date-aware STT, so its totals run above these stored validated 45-DTE figures — stored figures govern</div>
-          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Managed 1:4 trade</summary><div style="margin-top:4px;">The tested management IS the stop: close ALL legs when the live gross loss reaches 3× the entry credit (loss-only — no spot&gt;=breakeven leg, so a rally through the breakeven does not exit the trade by itself). Path-dependent: tested on daily closes, so an overnight gap past the level can lose more than 3× credit, and the expiry payoff is still uncapped above the 26,717 breakeven — close it rather than adjust or roll, and never let a tested short call run unhedged. The stop's edge is concentrated in two Nov-2026 disaster expiries (17 Nov −₹3,74,253 → −₹93,786; 24 Nov −₹3,52,362 → −₹50,777) and 13 of 20 stops were whipsaws in the round-9 scan — disaster insurance, not a generally winning rule. D4's put spread fires once when the long-call strike &lt; spot &lt; the short-call strike and DTE &gt; 7; it made the total and the win rate worse than the stop alone and only trimmed the worst trade and the drawdown. Day-by-Day runs both rows hold-to-expiry with no stop and no put spread (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator are the faithful surfaces. NOT tested on either row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. Hard stop everywhere: the 3× stop is the stop; never widen it mid-trade.</div></details>
-          ${bucketMG.map((t) => rowHtml(t, true)).join('')}` : '';
+        const bucketMGHtml = bucketMG.length ? `<div class="strat-group-head"><span>Managed 1:4 · 45-DTE</span><span class="strat-group-count">${bucketMG.length}</span></div>${bucketMG.map((t) => tagHtml(t, true)).join('')}` : '';
         // Canvas Keepers bucket: the three Canvas-agent keepers. A1 is
         // the regime-gated EM 1:4 (28 trades, 100% — small sample, retry
         // is manual); A9 adds Loss Defense A (70.7%, below the bar);
         // A11 adds Profit Boost (81.5%, edge CONCENTRATED, top 5 =
         // 66.7% of the gain). No combined row, no auto-retry, no RANGE
         // iron condor.
-        const bucketCVHtml = bucketCV.length ? `<div class="strat-group-head"><span>Canvas Keepers · 45-DTE</span><span class="strat-group-count">${bucketCV.length}</span></div>
-          <div class="bucket-note">Canvas-agent keepers · A1 loads only on a passing regime day (BULL/BEAR) — retry is manual while DTE is 38–52 · A9/A11 arm their conditional put spread in the Back-Dated Simulator on load; Day-by-Day holds them to exit DTE · A11's edge is CONCENTRATED (top 5 trades = 66.7% of the gain) and its Mar–Apr 2026 failure mode cost −₹1,79,798 · simulator entry tenor/STT convention differs (46-DTE Friday pricing), so simulator totals run above stored validated figures — stored figures govern</div>
-          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Canvas Keepers trade</summary><div style="margin-top:4px;">A1: hold to expiry — no stop or target was tested; the ratio is uncapped beyond the short strike on the trend side, so close it rather than adjust or roll if spot runs through the short strike. A9/A11: the tested management IS the conditional put spread (armed in the Back-Dated Simulator on load); no stop-loss and no take-profit were tested. A11's edge is concentrated in 5 trades — do not size it as if the gain were spread evenly. Day-by-Day runs A9/A11 hold-to-expiry with no conditional legs and cannot run A1 at all (no fixed legs) — the stored figures and the Back-Dated Simulator are the faithful surfaces. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected.</div></details>
-          ${bucketCV.map((t) => rowHtml(t, true)).join('')}` : '';
+        const bucketCVHtml = bucketCV.length ? `<div class="strat-group-head"><span>Canvas Keepers · 45-DTE</span><span class="strat-group-count">${bucketCV.length}</span></div>${bucketCV.map((t) => tagHtml(t, true)).join('')}` : '';
         // Adjusted Wide-Range bucket: the 7 adjusted variants (see the
         // templatesADJ comment). Gate: profitable after full costs AND a
         // wider central zone or more profit than the original. The three
         // profitable originals (Widened Wings, Calendar, Workbench-REVERSE)
         // were left untouched — their adjustments made them worse.
-        const bucketADJHtml = bucketADJ.length ? `<div class="strat-group-head"><span>Adjusted Wide-Range · 45-DTE</span><span class="strat-group-count">${bucketADJ.length}</span></div>
-          <div class="bucket-note">Adjusted versions of 7 library templates · 45 days to expiry · profitable after full costs AND a wider central profit zone (or more profit) than the original · all hold to expiry, no PT / no 21-DTE exit · none validated for a 5-DTE exit · simulator/backtester re-runs price entry at the Friday tenor (46/365) with date-aware STT, so re-run totals run above these stored validated figures — stored figures govern</div>
-          <details class="bucket-adjust"><summary>⚙ Adjusting a losing Adjusted Wide-Range trade</summary><div style="margin-top:4px;">All rows hold to expiry as tested — no profit target, no 21-DTE exit. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; inside 14 DTE, close rather than adjust. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected. Harvester is 45-DTE ONLY (its rolling backtest collapses to 16.3% win) — never run it weekly. The Straddle row is unlimited risk with a doubled tail (worst −₹2,97,184) — half size is the sensible default. Mega Range is capital-heavy (margin ~₹6,85,622, worst −₹5,47,661) — one set only.</div></details>
-          ${bucketADJ.map((t) => rowHtml(t, true)).join('')}` : '';
+        const bucketADJHtml = bucketADJ.length ? `<div class="strat-group-head"><span>Adjusted Wide-Range · 45-DTE</span><span class="strat-group-count">${bucketADJ.length}</span></div>${bucketADJ.map((t) => tagHtml(t, true)).join('')}` : '';
         const allHead = list.length ? `<div class="strat-group-head"><span>Library · rolling (100 trades)</span><span class="strat-group-count">${list.length}</span></div>` : '';
         // Preserve the list's scroll position and open bucket-adjust
         // details across re-renders: renderAll now refreshes the list
@@ -11609,16 +11719,23 @@
             : sortBy === 'rowWin' ? 'Ranked by Win Rate — 45-DTE / rolling (High to Low)'
             : 'Ranked by Worst Loss (Lowest Loss First)';
           bodyHtml = flat.length
-            ? `<div class="strat-group-head"><span>${flatLabel}</span><span class="strat-group-count">${flat.length}</span></div>${flat.map(([t, isBucket]) => rowHtml(t, isBucket)).join('')}`
+            ? `<div class="strat-group-head"><span>${flatLabel}</span><span class="strat-group-count">${flat.length}</span></div>${flat.map(([t, isBucket]) => tagHtml(t, isBucket)).join('')}`
             : '<div class="strategy-list-empty">No strategies match.</div>';
         } else {
-          bodyHtml = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketMGHtml + bucketCVHtml + bucketADJHtml + allHead + list.map((t) => rowHtml(t, false)).join('')
+          bodyHtml = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketMGHtml + bucketCVHtml + bucketADJHtml + allHead + list.map((t) => tagHtml(t, false)).join('')
             + (totalShown === 0 ? '<div class="strategy-list-empty">No strategies match.</div>' : '');
         }
         const listEl = $('#strategyListItems');
         const prevScroll = listEl ? listEl.scrollTop : 0;
         const openKeys = listEl ? new Set([...listEl.querySelectorAll('details.bucket-adjust')].filter((d) => d.open).map((d) => (d.querySelector('summary')?.textContent || ''))) : new Set();
         listEl.innerHTML = bodyHtml;
+        const infoEl = $('#strategyInfoPanel');
+        if (infoEl) {
+          const prevInfoOpen = new Set([...infoEl.querySelectorAll('details')].filter((d) => d.open).map((d) => (d.querySelector('summary')?.textContent || '')));
+          infoEl.innerHTML = pickerRow ? infoHtml(pickerRow[0], pickerRow[1], pickerRow[2])
+            : '<div class="strategy-list-empty">No strategies match — clear the search/filter to see tags.</div>';
+          [...infoEl.querySelectorAll('details')].forEach((d) => { if (prevInfoOpen.has(d.querySelector('summary')?.textContent || '')) d.open = true; });
+        }
         if (listEl) {
           listEl.scrollTop = prevScroll;
           [...listEl.querySelectorAll('details.bucket-adjust')].forEach((d) => { if (openKeys.has(d.querySelector('summary')?.textContent || '')) d.open = true; });

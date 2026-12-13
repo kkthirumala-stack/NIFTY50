@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -242,6 +242,15 @@ const flush = async (n = 8) => {
 
 function el(ctxObj, sel) {
   return ctxObj.elements.get(sel.startsWith('#') ? sel.slice(1) : sel);
+}
+// Adjust7 tag picker: full card info lives in the single info panel;
+// selecting a tag renders that strategy's info there.
+function infoFor(page, name) {
+  page.ctx.__TEST__.selectStrategyTag(name);
+  return el(page, '#strategyInfoPanel').innerHTML;
+}
+function pickerHtml(page) {
+  return el(page, '#strategyListItems').innerHTML + el(page, '#strategyInfoPanel').innerHTML;
 }
 function click(ctxObj, sel) {
   const element = el(ctxObj, sel);
@@ -571,7 +580,9 @@ test('template rows: win-rate bar present with the measure labelled; hidden grid
   const page = makeContext(storage);
   runBuilder(page.ctx);
   await flush();
-  const html = el(page, '#strategyListItems').innerHTML;
+  const bucketInfo = infoFor(page, 'Long Range 1:4 Call Ratio Spread');
+  const libInfo = infoFor(page, 'Mega Range All-In-One 24-Leg (POP >95%)');
+  const html = bucketInfo + libInfo;
   assert.ok(html.includes('Win rate (rolling)'), 'rolling win-rate bar labelled on library rows: ' + html.slice(0, 300));
   assert.ok(html.includes('Win rate (45-DTE)'), '45-DTE win-rate bar labelled on bucket rows');
   assert.ok(html.includes('height:5px'), 'win-rate bar track present');
@@ -583,7 +594,11 @@ test('strategy cards: hero P&L, stats, view tag, risk line, note strip, 120x40 s
   const page = makeContext(storage);
   runBuilder(page.ctx);
   await flush();
-  const html = el(page, '#strategyListItems').innerHTML;
+  // Adjust7: tags are compact; full card info is in the info panel.
+  const html = infoFor(page, 'Long Range 1:4 Call Ratio Spread')
+    + infoFor(page, 'Mega Range All-In-One 24-Leg (POP >95%)')
+    + infoFor(page, '45-DTE Short Strangle ±500')
+    + infoFor(page, '45-DTE Put Ratio 1:2');
   // Hero P&L: largest stat, color-signed, measure named on the label.
   assert.ok(html.includes('sl-stat hero'), 'hero P&L cell present');
   assert.ok(html.includes('After-tax P&L'), 'bucket P&L labelled after-tax');
@@ -640,7 +655,11 @@ test('round 7: split deploy pill + IV chip, risk tags, ratio, bold note prefixes
   const page = makeContext(storage);
   runBuilder(page.ctx);
   await flush();
-  const html = el(page, '#strategyListItems').innerHTML;
+  const listHtml0 = el(page, '#strategyListItems').innerHTML;
+  const html = infoFor(page, 'Long Range 1:4 Call Ratio Spread')
+    + infoFor(page, '45-DTE Put Ratio 1:2')
+    + infoFor(page, '45-DTE Short Strangle ±500')
+    + infoFor(page, 'Mega Range All-In-One 24-Leg (POP >95%)');
   // 2. Split pill: the status pill carries only the verdict; the IV
   // number lives in a separate neutral chip with the definition tooltip.
   assert.ok(/class="sl-deploy[^"]*">Deploy: (Yes|No)/.test(html), 'deploy pill is the verdict only');
@@ -666,8 +685,8 @@ test('round 7: split deploy pill + IV chip, risk tags, ratio, bold note prefixes
   // 7. Counter counts the rows actually displayed: 17 library + 20 bucket.
   assert.equal(el(page, '#templateCount').textContent, '40 setups', 'unfiltered count is 40 setups');
   assert.equal(el(page, '#strategyListCount').textContent, '40', 'list count is 40');
-  const rows = (html.match(/class="strategy-list-row/g) || []).length;
-  assert.equal(rows, 40, '40 rows rendered');
+  const rows = (listHtml0.match(/class="strategy-tag strategy-list-row/g) || []).length;
+  assert.equal(rows, 40, '40 strategy tags rendered');
   // Filtering narrows the counter.
   const T = page.ctx.__TEST__;
   T.state.stratNameFilter = 'ratio';
@@ -707,7 +726,7 @@ test('round 7.1: metric sorts render one flat ranked list across all setups', as
   el(page, '#stratSortBy').value = 'rowWorst';
   T.renderStrategies();
   assert.equal(rowNames()[0], 'Canvas A1: Regime-Gated EM 1:4 Ratio', 'rowWorst: A1 smallest-win first');
-  assert.ok(html().lastIndexOf('After-tax P&L') < html().indexOf('Rolling P&L'), 'library rows (no worst) sort after all bucket rows');
+  assert.ok(html().lastIndexOf('win (45-DTE)') < html().indexOf('win (rolling)'), 'library rows (no worst) sort after all bucket rows');
   // Filters still apply identically: a name filter narrows the flat list.
   T.state.stratNameFilter = 'condor';
   T.renderStrategies();
@@ -1317,8 +1336,8 @@ test('round 8 figures: PR Sundar strip states the bullish-only 45-trade subset',
   assert.ok(pr, 'PR Sundar row present in the bucket rows');
   assert.ok(pr.adjustShort.includes('Bullish-only, 45 trades'), 'strip states the bullish-only 45-trade subset: ' + pr.adjustShort);
   // The strip the user reads renders from adjustShort — check it in the list HTML too.
-  const html = el(page, '#strategyListItems').innerHTML;
-  assert.ok(html.includes('Bullish-only, 45 trades'), 'PR strip rendered in the strategy list');
+  const html = infoFor(page, 'PR Sundar Trade 2 Redesign (PT 50% + Exit 21 DTE)');
+  assert.ok(html.includes('Bullish-only, 45 trades'), 'PR strip rendered in the info panel');
   // The strip edit must not have touched the row's figures.
   assert.equal(pr.dte45FullNet, 222001, 'PR 45-DTE after-tax net unchanged');
   assert.equal(pr.dte45Win, 75.6, 'PR 45-DTE win rate unchanged');
@@ -1615,7 +1634,7 @@ test('R8-E2/E3: row line labels the Day-by-Day win rate and dates the frozen POP
   runBuilder(page.ctx);
   await flush();
   const T = page.ctx.__TEST__;
-  let html = el(page, '#strategyListItems').innerHTML;
+  let html = infoFor(page, RATIO_14);
   assert.ok(html.includes('POP (28 Nov)'), 'stored POP is labelled with its 28 Nov snapshot date: ' + html.slice(0, 300));
   assert.ok(!html.includes('WR (Day-by-Day)'), 'no Day-by-Day win rate before any backtest run');
   assert.ok(html.includes('Win rate (45-DTE)'), 'bar label unchanged');
@@ -1625,7 +1644,7 @@ test('R8-E2/E3: row line labels the Day-by-Day win rate and dates the frozen POP
   // shows the second win rate — now labelled with its measure.
   page.ctx.strategyBacktests = { [RATIO_14]: { winRate: 79.5, score: 40, totalPnl: 474909, profitFactor: 2 } };
   T.renderStrategyList();
-  html = el(page, '#strategyListItems').innerHTML;
+  html = el(page, '#strategyInfoPanel').innerHTML;
   assert.ok(html.includes('79.5% WR (Day-by-Day)'), 'Day-by-Day win rate is labelled as such: ' + html.slice(0, 500));
   assert.ok(html.includes('POP (28 Nov)'), 'POP keeps its 28 Nov date next to the Day-by-Day rate');
   assert.ok(html.includes('Win rate (45-DTE)'), 'bar label still 45-DTE, not Day-by-Day');
@@ -1752,7 +1771,7 @@ test('round 8 (group F): Deployable Only shows only Deploy: Yes rows', async () 
   const T = page.ctx.__TEST__;
   const html = () => el(page, '#strategyListItems').innerHTML;
   const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
-  const depYes = (h) => (h.match(/sl-deploy dep-yes/g) || []).length;
+  const depYes = (h) => (h.match(/tag-dot dep-yes/g) || []).length;
   // The harness chain is flat (uniform 15% IV, PCR 1.00, no live VIX):
   // ivPct is 0, so every non-gated row is Deploy: Yes. Only three rows
   // are not: the two Short Straddles (gated on VIX 12–20, no live VIX →
@@ -1764,7 +1783,7 @@ test('round 8 (group F): Deployable Only shows only Deploy: Yes rows', async () 
   assert.equal(rowNames().length, 36, 'deployable shows 36 rows');
   assert.equal(el(page, '#templateCount').textContent, 'Showing 36 of 40 setups', 'deployable counter');
   assert.equal(depYes(html()), 36, 'every visible row is Deploy: Yes');
-  assert.ok(!/sl-deploy dep-(no|unk|none)/.test(html()), 'no Deploy: No / Unknown / — row survives the pill');
+  assert.ok(!/tag-dot dep-(no|unk|none)/.test(html()), 'no Deploy: No / Unknown / — row survives the pill');
   assert.ok(rowNames().includes('Long Range 1:4 Call Ratio Spread'), '1:4 is deployable');
   assert.ok(!rowNames().includes('NIFTY Weekly ATM Short Straddle 9:20'), 'weekly straddle hidden (no live VIX)');
   assert.ok(!rowNames().includes('NIFTY Short Straddle (Adjusted, + ±500 Strangle)'), 'adjusted straddle hidden (no live VIX)');
@@ -1846,7 +1865,7 @@ test('round 8 (group F): pill row markup, sticky rule and active-state wiring (s
     assert.ok(html.includes(`data-pill="${key}"`), `pill data-pill="${key}" present`);
   }
   assert.ok(html.includes('id="stratPillRow"'), 'pills row has an id');
-  assert.ok(html.includes('>Deployable Only<'), 'Deployable Only label present');
+  assert.ok(html.includes('>Deployable<') && html.includes('>All 40<') && html.includes('>Long Range 4<') && html.includes('>Library 17<'), 'bucket tags carry counts');
   assert.ok(html.includes('class="strat-pill active"') && html.includes('data-pill="all" aria-pressed="true"'), 'All starts active');
   // Sticky below the topnav: top 72px, the file's rail/scroll-margin
   // convention (header is 60px min-height). Opaque background + z-index
@@ -1910,8 +1929,8 @@ test('round 8 layout: single-column controls sit ABOVE the 40-card list (flex or
   assert.ok(head > -1 && list > -1 && dir > -1 && controls > -1, 'all four rail children present');
   // Enhance round: direction buttons merged into the controls bar and the
   // pill row unwrapped from its details (sticky works again).
-  assert.ok(head < list && list < controls && controls < dir,
-    'DOM order: rail-head, list, controls bar (direction buttons inside it)');
+  assert.ok(head < controls && controls < dir && dir < list,
+    'DOM order (adjust7): rail-head, compact controls bar, tag list');
   assert.ok(!src.includes('filterSetsDetails'), 'pill row no longer trapped in a closed details');
   // In single-column layout only, flex order lifts the controls above the
   // list (rail-head keeps the default order 0, so it stays first).
@@ -2152,7 +2171,7 @@ test('round 9 (managed 1:4): Managed pill shows exactly the 2 rows; counter read
   assert.equal(el(page, '#templateCount').textContent, 'Showing 2 of 40 setups', 'managed counter');
   assert.equal(el(page, '#strategyListCount').textContent, '2', 'managed list count');
   assert.ok(html().includes('Managed 1:4 · 45-DTE'), 'Managed section heading present');
-  assert.ok(html().includes('3× loss-only stop'), 'Managed bucket note names the stop');
+  assert.ok(infoFor(page, MG_D1).includes('3× loss-only stop'), 'Managed bucket note names the stop (info panel)');
   T.state.stratPillFilter = 'all';
   T.renderStrategies();
   assert.equal(rowNames().length, 40, 'All restores the full list');
@@ -2166,12 +2185,8 @@ test('round 9 (managed 1:4): D4 row renders 66.3% — below the 75% bar, shown a
   const T = page.ctx.__TEST__;
   T.state.stratPillFilter = 'managed';
   T.renderStrategies();
-  const html = el(page, '#strategyListItems').innerHTML;
-  const seg = (name) => {
-    const i = html.indexOf(name);
-    assert.ok(i >= 0, name + ' rendered');
-    return html.slice(i, i + 4000);
-  };
+  const seg = (name) => infoFor(page, name);
+  const html = seg(MG_D4);
   // The rendered win text, not just the stored field.
   assert.ok(seg(MG_D4).includes('66.3%'), 'D4 row shows 66.3%');
   assert.ok(seg(MG_D1).includes('76.1%'), 'D1 row shows 76.1% (validated Monday)');
@@ -2242,25 +2257,19 @@ test('round 9 (badge): Long Range row renders the Most Profitable chip; unbadged
   await flush();
   const T = page.ctx.__TEST__;
   const html = () => el(page, '#strategyListItems').innerHTML;
-  // Four templates carry a badge; exactly four chips render.
-  assert.equal((html().match(/sl-badge/g) || []).length, 3, 'three badge chips render (enhance: Best in Trend removed)');
+  // Adjust7: badge chips live in the info panel of the selected tag.
+  const badged = [...T.templates, ...T.allBucketRows()].filter((t) => t.badge);
+  assert.equal(badged.length, 3, 'three badge chips (enhance: Best in Trend removed)');
   for (const b of ['Highest POP', 'Narrowest Defined Wings (Library)', 'Most Profitable (Library · Rolling)']) {
-    assert.ok(html().includes(`>${b}<`), `badge "${b}" rendered`);
+    const owner = badged.find((t) => t.badge === b);
+    assert.ok(owner && infoFor(page, owner.name).includes(`>${b}<`), `badge "${b}" rendered in info panel`);
   }
-  // The chip sits on the Long Range row itself: slice that row (up to
-  // the next row's opening div — the mini payoff SVG between the name
-  // and the pills cluster is long, so a fixed window is too small).
-  const full = html();
-  const i = full.indexOf('Long Range (10-Leg Profit Utilization)');
-  assert.ok(i >= 0, 'Long Range row rendered');
-  const nextRow = full.indexOf('strategy-list-row', i + 10);
-  const longRangeRow = nextRow === -1 ? full.slice(i) : full.slice(i, nextRow);
-  assert.ok(longRangeRow.includes('Most Profitable'), 'Long Range row shows the Most Profitable chip');
+  assert.ok(infoFor(page, 'Long Range (10-Leg Profit Utilization)').includes('Most Profitable'), 'Long Range info shows the Most Profitable chip');
   // A template without a badge shows none: filter to Mega Range (neither
   // the 24-leg library row nor the 20-leg adjusted row carries one).
   T.state.stratNameFilter = 'mega range';
   T.renderStrategies();
-  assert.ok(!html().includes('sl-badge'), 'no badge chip on unbadged Mega Range rows');
+  assert.ok(!pickerHtml(page).includes('sl-badge'), 'no badge chip on unbadged Mega Range rows');
   assert.ok(html().includes('Mega Range All-In-One 24-Leg (POP >95%)'), 'Mega Range row still renders');
   T.state.stratNameFilter = '';
   T.renderStrategies();
@@ -2323,7 +2332,7 @@ test('round 10 (canvas keepers): A1/A9/A11 rows carry the validated Monday figur
   // Anchor on the name span, not the bare name: the row's onkeydown
   // handler quotes the name first, so a bare indexOf lands before the
   // name span and a slice to the next span ends before the worst cell.
-  const seg = (name) => { const i = html().indexOf('sl-name-text">' + name); assert.ok(i >= 0, name + ' rendered'); const j = html().indexOf('sl-name-text', i + name.length); return html().slice(i, j < 0 ? i + 6000 : j); };
+  const seg = (name) => infoFor(page, name);
   assert.ok(seg(CV_A1).includes('Smallest Win'), 'A1 row labels +₹6,111 Smallest Win');
   assert.ok(!seg(CV_A1).includes('Worst Loss'), 'A1 row shows no Worst Loss label');
   assert.ok(seg(CV_A9).includes('Worst Loss'), 'A9 row keeps the Worst Loss label');
@@ -2467,9 +2476,11 @@ test('merge: every setup has a distinct name and a visible difference strip', as
       t.name + ' has a difference strip');
   }
   // The strip the user reads renders from adjustShort.
-  const html = el(page, '#strategyListItems').innerHTML;
+  const dup = rows.find((t) => t.adjustShort.includes('DUPLICATE LEGS of Ratio Variant'));
+  assert.ok(dup, 'duplicate-legs row exists');
+  const html = infoFor(page, dup.name);
   assert.ok(html.includes('DUPLICATE LEGS of Ratio Variant'),
-    'Matrix strip states the duplication plainly in the rendered list');
+    'Matrix strip states the duplication plainly in the info panel');
 });
 
 test('merge: simulator PT/stop reset on early-return load paths; refused load keeps management', async () => {
@@ -3737,7 +3748,7 @@ test('onepage2: validated card max loss labelled apart from current-prices analy
   assert.ok(src.includes('Max Loss (current legs/prices)'), 'analysis max loss labelled current');
   assert.ok(src.includes('Validated max loss'), 'card max loss labelled validated');
   assert.ok(src.includes('maxLoss: 23831'), 'stored validated figure unchanged');
-  T.renderStrategyList();
+  T.selectStrategyTag(CONDOR);
   const listHtml = [...page.elements.values()].map((e) => e.innerHTML || '').join('');
   assert.ok(listHtml.includes('Validated max loss'), 'card risk line shows validated label');
 });
@@ -4274,4 +4285,58 @@ test('adjust6: hash always matches visible tab (load, programmatic, click push, 
   assert.equal(page2.ctx.location.hash, '#legs=abc123', 'share hash kept on load');
   page2.ctx.setMainTab('chain', { noScroll: true });
   assert.equal(page2.ctx.location.hash, '#chain', 'later switch syncs hash');
+});
+
+// ── Adjust7: compact bucket-tag picker ──
+test('adjust7: bucket tags with counts, compact strategy tags, one info panel, load applies', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  // Bucket tags: one compact row, counts in labels.
+  for (const label of ['>All 40<', '>45-DTE Range 2<', '>Long Range 4<', '>Profit Breakout 2<', '>PR Sundar 1<', '>Smooth 2<', '>Managed 1:4 2<', '>Canvas 3<', '>Adjusted 7<', '>Library 17<', '>Deployable<']) {
+    assert.ok(src.includes(label), 'bucket tag ' + label);
+  }
+  const list = () => el(page, '#strategyListItems').innerHTML;
+  const info = () => el(page, '#strategyInfoPanel').innerHTML;
+  // 40 compact one-line tags (name + P&L + win% measure + deploy dot), no tall cards in list.
+  assert.equal((list().match(/class="strategy-tag /g) || []).length, 40, '40 strategy tags');
+  assert.ok(!list().includes('sl-stats') && !list().includes('sl-note'), 'no tall card stats/notes in tag list');
+  assert.ok(list().includes('84.8% win (45-DTE)'), 'tag win% measure-labelled (45-DTE)');
+  assert.ok(list().includes('win (rolling)'), 'tag win% measure-labelled (rolling)');
+  assert.ok(list().includes('tag-dot dep-'), 'deploy dot on tags');
+  // Selecting a tag shows ALL info in the single left info panel, without loading.
+  const legsBefore = T.state.legs.length;
+  T.selectStrategyTag('Long Range Wide Iron Condor ±1000/±1500');
+  assert.ok(info().includes('Long Range Wide Iron Condor'), 'info panel names selection');
+  assert.ok(info().includes('viewBox="0 0 120 40"'), 'info sparkline');
+  assert.ok(info().includes('After-tax P&L (45-DTE)') && info().includes('Win Rate (45-DTE)'), 'info P&L/win measure-labelled');
+  assert.ok(info().includes('Worst Loss') && info().includes('Max DD'), 'info worst/DD');
+  assert.ok(info().includes('Validated max loss'), 'info validated max loss');
+  assert.ok(info().includes('Margin ~'), 'info margin est.');
+  assert.ok(info().includes('Legs (offsets from ATM)'), 'info legs summary');
+  assert.ok(info().includes('Load strategy'), 'info Load button');
+  assert.equal(T.state.legs.length, legsBefore, 'selecting a tag does not load legs');
+  assert.ok(list().includes('strategy-tag strategy-list-row selected'), 'selected tag highlighted');
+  // Bucket filter narrows tags; selection persists across re-renders (tab switches).
+  T.setStratPill('canvas');
+  assert.equal((list().match(/class="strategy-tag /g) || []).length, 3, 'canvas bucket shows 3 tags');
+  T.setStratPill('all');
+  T.renderStrategies();
+  assert.ok(info().includes('Canvas'), 'info follows shown selection after bucket switch');
+  // Load from info panel applies legs + management wiring unchanged.
+  T.selectStrategyTag('Managed 1:4 Call Ratio Spread (3× Stop)');
+  T.loadTemplate('Managed 1:4 Call Ratio Spread (3× Stop)');
+  await flush();
+  assert.equal(T.state.activeTemplateName, 'Managed 1:4 Call Ratio Spread (3× Stop)', 'load applies strategy');
+  assert.ok(T.state.legs.length >= 2, 'legs loaded');
+  assert.ok(info().includes('Currently loaded'), 'info marks loaded strategy');
+  // Layout: left 37%, picker row 1, Positions directly below (row 2), graph right.
+  assert.ok(src.includes('grid-template-columns: minmax(400px, 37fr) minmax(520px, 63fr)'), 'left column 37%');
+  const a7 = src.slice(src.indexOf('Adjust7: compact bucket-tag picker'));
+  assert.ok(a7.includes('.workspace .rail { grid-column: 1; grid-row: 1; }'), 'picker top-left');
+  assert.ok(a7.includes('#positionsPanel { grid-column: 1; grid-row: 2; }'), 'positions directly below info panel');
+  assert.ok(a7.includes('.strategy-list-items { display: block;') && a7.includes('max-height: 318px'), 'tag list compact scroll box');
+  assert.ok(src.includes("localStorage.setItem('niftyPickerSelectedV1'"), 'selection persisted');
 });
