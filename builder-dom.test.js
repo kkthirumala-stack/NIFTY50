@@ -4358,7 +4358,7 @@ test('adjust8: expiry change syncs pinned single-expiry legs + reprices; mixed s
   assert.ok(T.state.legs.every((l) => !l.expiry), 'single-expiry pinned legs move to selector expiry');
   assert.notEqual(T.state.legs[0].entryPrice, 369.05, 'cached entry repriced at new expiry');
   assert.notEqual(T.state.legs[1].entryPrice, 185, 'cached entry 2 repriced');
-  assert.ok(['model','cached','live'].includes(T.state.legs[0].entryPriceSource), 'provenance marked');
+  assert.ok(['model','cached','last-close'].includes(T.state.legs[0].entryPriceSource), 'provenance marked, never live on stale chain: '+T.state.legs[0].entryPriceSource);
   assert.equal(T.state.legs[2].entryPrice, 112, 'manual kept on automatic sync');
   assert.equal(T.state.legs[2].entryPriceSource, 'manual', 'manual flagged');
   const legsHtml = el(page, '#legsBody').innerHTML;
@@ -4382,4 +4382,46 @@ test('adjust8: expiry change syncs pinned single-expiry legs + reprices; mixed s
   const r = T.syncLegsToMainExpiry(true);
   assert.ok(r.repriced >= 2, 'explicit sync reprices');
   assert.ok(T.state.legs.every((l) => !l.expiry), 'explicit sync clears pins');
+});
+
+test('adjust9: fresh load selector follows leg expiry, entry syncs, source never live when closed', async () => {
+  // Legacy saved legs pinned 25-Jan, manual-looking entries, selector
+  // would default to first expiry 08-Dec — first paint must be synced.
+  const storage = new Map();
+  storage.set('opstra_standalone_state', JSON.stringify({
+    activeTemplateName: '45-DTE Short Strangle ±500', expiry: '25-Jan-2027',
+    legs: [
+      { action: 'SELL', type: 'PE', strike: 25400, qty: 1, entryPrice: 241.13 },
+      { action: 'SELL', type: 'CE', strike: 26400, qty: 1, entryPrice: 404.41 },
+    ],
+  }));
+  const page = makeContext(storage);
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  assert.equal(T.state.expiry, '25-Jan-2027', 'selector follows leg expiry');
+  assert.equal(el(page, '#expirySelect').value, '25-Jan-2027', 'selector element synced');
+  assert.ok(el(page, '#positionExpiryState').textContent.includes('✓ synced'), 'header synced, no mismatch');
+  assert.ok(!el(page, '#expirySyncBanner').innerHTML.includes('Sync all legs'), 'no mismatch banner on fresh load');
+  assert.notEqual(T.state.legs[0].entryPrice, 241.13, 'stale manual entry re-priced');
+  assert.notEqual(T.state.legs[1].entryPrice, 404.41, 'stale manual entry 2 re-priced');
+  assert.ok(T.state.legs.every((l) => l.entryPriceSource !== 'live' && l.entryPriceSource !== 'manual'),
+    'entry source is model/last-close/cached, never live/manual: ' + T.state.legs.map((l) => l.entryPriceSource));
+  const legsHtml = el(page, '#legsBody').innerHTML;
+  assert.ok(!legsHtml.includes('Entry premium source: live'), 'tooltip never says live when market closed');
+  assert.ok(legsHtml.includes('~'), '~ marker shown for non-live entry');
+  // Quote from stale (04-Dec) chain at main expiry => last close, ~ marked.
+  T.state.legs = [{ action: 'SELL', type: 'CE', strike: 25900, qty: 1, entryPrice: 1, entryPriceManual: true, entryPriceTyped: false, entryPriceSource: 'cached', expiry: null }];
+  T.state.expiry = MAIN_EXPIRY;
+  assert.ok(T.repriceLegEntry(T.state.legs[0], false), 'reprice at main expiry');
+  assert.equal(T.state.legs[0].entryPriceSource, 'last-close', 'stale chain quote labelled last-close');
+  T.renderAll();
+  const html2 = el(page, '#legsBody').innerHTML;
+  assert.ok(html2.includes('Entry premium source: last close'), 'tooltip says last close');
+  assert.ok(html2.includes('>~</span>'), '~ marker uniform for last-close');
+  // Publish carries provenance for faithful restore.
+  T.publishBuilderStrategy(true);
+  const saved = JSON.parse(storage.get('opstra_standalone_state'));
+  assert.equal(saved.legs[0].entryPriceSource, 'last-close', 'provenance published');
+  assert.equal(saved.legs[0].entryPriceTyped, false, 'typed flag published');
 });

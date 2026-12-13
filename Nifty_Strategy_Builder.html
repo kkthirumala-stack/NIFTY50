@@ -5782,8 +5782,17 @@
       // State-aware "live": only a connected chain whose timestamp is fresh
       // (PayoffMath.chainAgeLabel — same-day, <=20 min) may be called live;
       // everything else is last close / cached, never live.
+      function istMarketOpen(now) {
+        try {
+          const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now || new Date());
+          const get = (t) => parts.find((x) => x.type === t)?.value;
+          if (['Sat', 'Sun'].includes(get('weekday'))) return false;
+          const mins = Number(get('hour')) * 60 + Number(get('minute'));
+          return mins >= 555 && mins <= 930; // 09:15-15:30 IST
+        } catch (_) { return false; }
+      }
       function chainIsLive() {
-        return state.dataSourceState === 'connected'
+        return state.dataSourceState === 'connected' && istMarketOpen()
           && !PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale;
       }
 
@@ -7314,6 +7323,22 @@
       // the old expiry. Now: single-expiry leg sets always move to the new
       // selector expiry and re-price; mixed-expiry sets (calendar/diagonal)
       // keep pins but show a Positions banner with one-click Sync.
+      // adjust9: one entry-source taxonomy everywhere. 'live' only when
+      // market open (IST hours) AND that leg-expiry chain timestamp is
+      // fresh; a fetched-but-stale chain is 'last-close', a localStorage
+      // fallback chain is 'cached', Black-Scholes is 'model', hand-typed
+      // is 'manual'. ~ marks every non-live auto source uniformly.
+      function quoteEntrySource(leg) {
+        if (state.chainSource === 'simulated') return 'model';
+        const payload = chainPayloadFor(legExpiry(leg));
+        const age = PayoffMath.chainAgeLabel(payload?.records?.timestamp);
+        if (!age.stale && istMarketOpen() && state.chainSource !== 'cached-nse') return 'live';
+        return state.chainSource === 'cached-nse' ? 'cached' : 'last-close';
+      }
+      function entrySourceMark(src) { return ['model', 'cached', 'last-close'].includes(src) ? '~' : ''; }
+      function entrySourceLabel(src) {
+        return { live: 'live', 'last-close': 'last close', cached: 'cached', model: '~model', manual: 'manual', historical: 'historical' }[src] || src || 'unknown';
+      }
       function repriceLegEntry(leg, overwriteTyped) {
         if (leg.type === 'FUT') return false;
         if (leg.entryPriceTyped && !overwriteTyped) { leg.entryPriceSource = 'manual'; return false; }
@@ -7321,9 +7346,7 @@
         const price = repriceLegForExpiry(leg);
         if (price === null) return false;
         leg.entryPrice = price;
-        leg.entryPriceSource = q !== null
-          ? ((state.dataSourceState === 'connected' && !PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale) ? 'live' : 'cached')
-          : 'model';
+        leg.entryPriceSource = q !== null ? quoteEntrySource(leg) : 'model';
         leg.entryPriceManual = q !== null;
         if (overwriteTyped) leg.entryPriceTyped = false;
         leg.entryIv = impliedVolatilityFor(leg, timeToExpiryYearsFor(legExpiry(leg)));
@@ -7507,17 +7530,53 @@
         };
       }
 
+      // adjust9: first chain load after restore — auto (non-typed) entries
+      // re-price to LTP at the leg expiry so entry = LTP on first paint.
+      // Legacy saves (no provenance, entries forced manual by old restore)
+      // re-price only when their saved expiry was not the first expiry —
+      // the fresh-load mismatch case; otherwise they stay manual/typed,
+      // protecting hand-typed entries saved at the nearest expiry.
+      function initialEntrySync(expiries) {
+        if (!state.legs.length) { state.pendingEntrySync = false; state.legacyRestoredExpiry = null; return; }
+        if (state.legacyRestoredExpiry) {
+          const legacyExpiry = state.legacyRestoredExpiry;
+          state.legacyRestoredExpiry = null;
+          if (legacyExpiry !== expiries[0]) {
+            state.legs.forEach((leg) => { if (leg.type !== 'FUT') repriceLegEntry(leg, true); });
+          } else {
+            state.legs.forEach((leg) => {
+              if (leg.entryPrice !== null && leg.entryPrice !== undefined) { leg.entryPriceTyped = true; leg.entryPriceSource = 'manual'; }
+            });
+          }
+          state.pendingEntrySync = false;
+          return;
+        }
+        if (state.pendingEntrySync) {
+          state.pendingEntrySync = false;
+          state.legs.forEach((leg) => { if (leg.type !== 'FUT' && !leg.entryPriceTyped) repriceLegEntry(leg, false); });
+        }
+      }
       function populateExpiries(expiries) {
         const el = $('#expirySelect');
         const prev = state.expiry;
         state.expiries = Array.isArray(expiries) ? [...expiries] : [];
         el.innerHTML = expiries.map((d) => { const dd = expiryDte(d); return `<option value="${d}">${d}${dd === null || dd === undefined || !Number.isFinite(dd) ? '' : ` (${Math.round(dd)} DTE)`}</option>`; }).join('');
-        if (expiries.includes(prev)) {
+        // adjust9: on load the selector follows the legs. Restored/default
+        // legs pinned to one expiry (e.g. 25-Jan) with the selector at the
+        // first expiry (15-Dec) painted a mismatch banner on first load;
+        // now first paint is synced. Mixed-expiry legs keep the selector.
+        const legExps = [...new Set(state.legs.filter((l) => l.type !== 'FUT').map((l) => legExpiry(l)).filter(Boolean))];
+        const followLegs = legExps.length === 1 && expiries.includes(legExps[0]) ? legExps[0] : null;
+        if (followLegs) {
+          state.expiry = followLegs;
+          el.value = followLegs;
+        } else if (expiries.includes(prev)) {
           el.value = prev;
         } else {
           state.expiry = expiries[0] || '';
           el.value = state.expiry;
         }
+        initialEntrySync(expiries);
         populateStrikes();
         if (typeof renderOptimizerControls === 'function') { try { renderOptimizerControls(); } catch (_) {} }
       }
@@ -7545,7 +7604,7 @@
         const liveQuote = quoteFor(leg);
         if (liveQuote !== null) {
           leg.entryPrice = liveQuote;
-          leg.entryPriceSource = (state.dataSourceState === 'connected' && !PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale) ? 'live' : 'cached';
+          leg.entryPriceSource = quoteEntrySource(leg);
           leg.entryPriceManual = true; // Lock in the entry price at load time
         } else {
           // Estimate entry price using Black-Scholes with the chain's ATM IV
@@ -8202,7 +8261,7 @@
                 ? `<span title="Futures reference price (live spot at entry) — the payoff uses the live spot, not a strike">${format(leg.strike)} <span class="muted">ref</span></span>`
                 : `<select class="strike-select">${strikeOptions}</select>`}</td>
               <td><select class="expiry-select" title="${selectedExpiryFull} — Expiry for this leg. 'Main' follows the strategy expiry above; picking another expiry makes this a calendar/diagonal leg. Changing it re-prices the leg (unless you typed the entry price by hand).">${expiryOptions}</select></td>
-              <td class="num"><span title="Entry premium source: ${leg.entryPriceSource || (leg.entryPriceTyped ? 'manual' : 'unknown')}">${leg.entryPriceSource === 'model' || leg.entryPriceSource === 'cached' ? '~' : ''}</span><input class="entry-price-input" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" value="${leg.entryPrice != null && Number.isFinite(Number(leg.entryPrice)) ? Number(leg.entryPrice).toFixed(2) : ''}" placeholder="0.00">${leg.entryPriceTyped ? `<button class="reprice-leg-btn" type="button" data-leg="${idx}" title="Hand-typed entry — click to re-price at this leg's expiry (live quote or ~model)" style="font-size:9px; padding:0 4px; margin-left:2px;">manual · Reprice</button>` : ''}</td>
+              <td class="num"><span title="Entry premium source: ${entrySourceLabel(leg.entryPriceSource || (leg.entryPriceTyped ? 'manual' : null))}">${entrySourceMark(leg.entryPriceSource)}</span><input class="entry-price-input" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" value="${leg.entryPrice != null && Number.isFinite(Number(leg.entryPrice)) ? Number(leg.entryPrice).toFixed(2) : ''}" placeholder="0.00">${leg.entryPriceTyped ? `<button class="reprice-leg-btn" type="button" data-leg="${idx}" title="Hand-typed entry — click to re-price at this leg's expiry (live quote or ~model)" style="font-size:9px; padding:0 4px; margin-left:2px;">manual · Reprice</button>` : ''}</td>
               <td class="num" ${ltpModeled ? 'title="Modelled price (Black-Scholes) — the live quote for this expiry hasn\'t arrived yet"' : ''}>${ltp !== null ? (ltpModeled ? '~' : '') + format(ltp) : '--'}</td>
               <td class="num ${pnl === null ? '' : (pnl >= 0 ? 'positive' : 'negative')}">${pnl !== null ? formatMoney(pnl) : '--'}</td>
               <td class="num ${premium >= 0 ? 'positive' : 'negative'}">${formatMoney(premium)}</td>
@@ -8223,7 +8282,7 @@
           years: Math.max(0.001, timeToExpiryYearsFor(effectiveExpiry()) - wi.days / 365.25)
         } : null);
         const premium = totalPremium();
-        const aggMark = state.legs.some((l) => l.entryPriceSource === 'model' || l.entryPriceSource === 'cached') ? '~' : '';
+        const aggMark = state.legs.some((l) => entrySourceMark(l.entryPriceSource)) ? '~' : '';
         const ivMark = (chainAtmIvDecimal(state.chain, state.expiry) === null || state.chainSource === 'simulated') ? '~' : '';
         // Whether every leg has a usable entry price: only then is a null
         // maxLoss "unbounded" (rather than "incomplete legs").
@@ -9297,7 +9356,7 @@
         };
       }
       const pricingTxt = (live, modeled) => {
-        const liveWord = (state.dataSourceState === 'connected' && !PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale) ? 'live' : 'cached';
+        const liveWord = chainIsLive() ? 'live' : (state.chainSource === 'cached-nse' ? 'cached' : 'last close');
         return modeled === 0 ? `${liveWord} (${live})`
           : live === 0 ? `~model (${modeled})` : `${liveWord} ${live} · ~model ${modeled}`;
       };
@@ -9977,7 +10036,7 @@
         if (body) {
           body.innerHTML = groups.length ? groups.map((g, gi) => {
             const st = pfStats(g.positions);
-            const detail = g.positions.map((x) => `${x.entrySource === 'model' || x.entrySource === 'cached' ? '~' : ''}${x.side} ${x.lots || 1}× ${x.type} ${x.strike} @ ${x.entryPrice == null ? '--' : Number(x.entryPrice).toFixed(2)}`).join('<br>');
+            const detail = g.positions.map((x) => `${entrySourceMark(x.entrySource)}${x.side} ${x.lots || 1}× ${x.type} ${x.strike} @ ${x.entryPrice == null ? '--' : Number(x.entryPrice).toFixed(2)}`).join('<br>');
             const pfMtm = (() => { let t = 0, any = false; for (const x of g.positions) { const row = (state.chain?.records?.data || []).find((r) => r.expiryDate === (x.expiry || state.expiry) && Number(r.strikePrice) === Number(x.strike)); const ltp = Number(row?.[x.type]?.lastPrice); if (Number.isFinite(ltp) && ltp > 0 && x.entryPrice != null) { t += (ltp - Number(x.entryPrice)) * (x.side === 'BUY' ? 1 : -1) * Number(x.lots || 1) * (number($('#lotSize')?.value) || 65); any = true; } } return any ? t : null; })();
             const pfAdv = st.priced ? adjAdviceFor(st.legs, g.name, pfMtm, g.expiry || state.expiry) : null;
             const pfAdvLine = pfAdv ? `<br><span style="font-size:10.5px;"><strong>Advisor: ${pfEsc(pfAdv.call)}</strong> <span class="muted">(${pfEsc(pfAdv.family)}${pfAdv.heuristic ? ', heuristic — not backtested' : ', validated plan'}) · PT ${pfAdv.plan.ptAmt ? '+' + formatMoney(pfAdv.plan.ptAmt) : '--'} · Stop ${pfAdv.plan.stopAmt ? '−' + formatMoney(pfAdv.plan.stopAmt) : '--'}${pfAdv.nearest ? ' · nearest: ' + pfEsc(pfAdv.nearest.label) : ''}</span></span>` : '';
@@ -12525,7 +12584,7 @@
           const anchor = (typeof getStrategyAnchor === 'function' ? getStrategyAnchor() : null)
             || (typeof getSpot === 'function' ? getSpot() : null) || 0;
           const key = JSON.stringify([state.activeTemplateName || '', state.expiry || '', anchor, lotSizeVal,
-            legs.map((l) => [l.action, l.type, Number(l.strike), Number(l.qty) || 1])]);
+            legs.map((l) => [l.action, l.type, Number(l.strike), Number(l.qty) || 1, l.expiry || '', l.entryPriceSource || '', !!l.entryPriceTyped])]);
           // The key is the strategy only (never the separate-window dates):
           // a dated publish must survive the next render, so a plain
           // renderAll publish never overwrites it while the strategy is
@@ -12533,7 +12592,7 @@
           if (key === __lastPublishedStrategyKey && !extra) return true;
           const payload = {
             activeTemplateName: state.activeTemplateName || 'Custom strategy',
-            legs: legs.map((l) => ({ action: l.action, type: l.type, strike: Number(l.strike), qty: Number(l.qty) || 1, entryPrice: (l.entryPrice === null || l.entryPrice === undefined) ? null : Number(l.entryPrice) })),
+            legs: legs.map((l) => ({ action: l.action, type: l.type, strike: Number(l.strike), qty: Number(l.qty) || 1, entryPrice: (l.entryPrice === null || l.entryPrice === undefined) ? null : Number(l.entryPrice), entryPriceSource: l.entryPriceSource || null, entryPriceTyped: !!l.entryPriceTyped, expiry: l.expiry || null })),
             anchor: Number(anchor) || null,
             spot: (typeof getSpot === 'function' ? getSpot() : null) || null,
             lotSize: Number(document.getElementById('lotSize')?.value) || 65,
@@ -12656,7 +12715,7 @@
               const liveQuote = quoteFor(leg);
               if (liveQuote !== null) {
                 leg.entryPrice = liveQuote;
-                leg.entryPriceSource = 'live';
+                leg.entryPriceSource = quoteEntrySource(leg);
                 leg.entryPriceManual = true; // lock at the live quote
               } else if (leg.entryPrice === null) {
                 // Estimate missing entry prices using Black-Scholes
@@ -20335,20 +20394,31 @@ function finishBacktest() {
 
       // Restore the last published legs (same key the simulator syncs
       // from) so added/loaded legs survive reload and mode toggles.
-      // Entry prices restore as typed/manual — provenance is never
-      // upgraded to live; chain refresh re-quotes unlocked legs only.
+      // Provenance restores faithfully (adjust9): hand-typed stays manual,
+      // auto entries re-price to LTP on first chain load, and the expiry
+      // selector follows the legs so first paint is synced, no banner.
+      // Legacy saves without provenance are decided in initialEntrySync.
       try {
         const savedLegs = JSON.parse(localStorage.getItem('opstra_standalone_state') || 'null');
         if (savedLegs && Array.isArray(savedLegs.legs) && savedLegs.legs.length && !state.legs.length) {
+          const legacySave = savedLegs.legs.every((l) => !l || (l.entryPriceSource === undefined && l.entryPriceTyped === undefined));
           state.legs = savedLegs.legs
             .filter((l) => l && Number.isFinite(Number(l.strike)) && ['BUY', 'SELL'].includes(l.action) && ['CE', 'PE', 'FUT'].includes(l.type))
             .map((l) => ({ action: l.action, type: l.type, strike: Number(l.strike),
               qty: Number(l.qty) || 1,
               entryPrice: (l.entryPrice === null || l.entryPrice === undefined) ? null : Number(l.entryPrice),
               entryPriceManual: l.entryPrice !== null && l.entryPrice !== undefined,
-              entryPriceTyped: l.entryPrice !== null && l.entryPrice !== undefined,
-              entryPriceSource: (l.entryPrice === null || l.entryPrice === undefined) ? null : 'manual',
-              entryIv: null, expiry: savedLegs.expiry || null }));
+              entryPriceTyped: legacySave ? false : !!l.entryPriceTyped,
+              entryPriceSource: (l.entryPrice === null || l.entryPrice === undefined) ? null
+                : (legacySave ? 'cached' : (l.entryPriceSource || (l.entryPriceTyped ? 'manual' : 'cached'))),
+              entryIv: null, expiry: l.expiry || savedLegs.expiry || null }));
+          if (state.legs.length) {
+            const legExps = [...new Set(state.legs.filter((l) => l.type !== 'FUT').map((l) => l.expiry).filter(Boolean))];
+            if (legExps.length === 1) state.expiry = legExps[0];
+            else if (savedLegs.expiry) state.expiry = savedLegs.expiry;
+            if (legacySave && savedLegs.expiry) state.legacyRestoredExpiry = savedLegs.expiry;
+            else state.pendingEntrySync = state.legs.some((l) => !l.entryPriceTyped);
+          }
           if (state.legs.length && savedLegs.activeTemplateName) state.activeTemplateName = savedLegs.activeTemplateName;
         }
       } catch (_) { /* corrupt saved legs: start empty */ }
@@ -21007,7 +21077,7 @@ function finishBacktest() {
           state.legs.forEach((l) => {
             if (legExpiry(l) === exp && !l.entryPriceTyped) {
               const q = quoteFor(l);
-              if (q !== null) l.entryPrice = q;
+              if (q !== null) { l.entryPrice = q; l.entryPriceSource = quoteEntrySource(l); l.entryPriceManual = true; }
             }
           });
           renderAll();

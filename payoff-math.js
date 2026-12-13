@@ -1695,7 +1695,7 @@
   }
   function markValue(text, source) {
     const s = String(source || '');
-    return (s === 'model' || s === 'stale' || s === 'default' || s === 'simulated' || s === 'cached') ? '~' + text : String(text);
+    return (s === 'model' || s === 'stale' || s === 'default' || s === 'simulated' || s === 'cached' || s === 'last-close') ? '~' + text : String(text);
   }
   // Dashboard aggregation over tidy trade rows {strategy,group,expiry,entry,exit,pnl,win,costs,measure}
   function dashboardAggregate(rows, filters) {
