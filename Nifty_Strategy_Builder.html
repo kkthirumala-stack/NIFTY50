@@ -2364,6 +2364,8 @@
             <h2 id="positionTitle">Positions</h2>
             <div class="heading-actions">
               <span class="muted" id="positionCount">0 legs</span>
+              <span class="muted" id="positionExpiryState" title="Leg expiry vs main selector expiry"></span>
+              <button class="btn small ghost" id="repriceAllBtn" type="button" title="Re-price every entry at its leg expiry (live quote, or ~model until chain loads). Overwrites hand-typed entries.">Reprice all</button>
               <button class="btn small ghost" id="exportStrategyCsvBtn" type="button" title="Export current strategy as CSV" disabled>Export CSV</button>
               <button class="btn small ghost" id="exportStrategyJsonBtn" type="button" title="Export current strategy as JSON" disabled>Export JSON</button>
               <input type="file" id="importStrategyJson" accept=".json,.txt" title="Load WideRange JSON/TXT strategy file" style="display:none;" aria-label="Import strategy JSON">
@@ -2374,6 +2376,7 @@
               <button class="btn small ghost" id="clearBtn" type="button">Clear all</button>
             </div>
           </div>
+          <div id="expirySyncBanner" style="display:none; padding:9px 13px; background:var(--amber-soft); border-bottom:1px solid #efdcb4; color:var(--amber); font-size:11.5px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;"></div>
           <div id="backtestPromptBanner" style="display:none; padding:10px 14px; background:#e6f4f1; border-bottom:1px solid #c2e5de; color:#2563eb; font-size:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
             <div style="display:flex; align-items:center; gap:8px;">
               <span style="font-size:16px;">📈</span>
@@ -7305,6 +7308,60 @@
         return m !== null ? Math.round(m * 100) / 100 : null;
       }
 
+      // adjust8: expiry-change sync. Root cause of "entry price not sync
+      // when I change expiry": the change handler skipped every leg with
+      // leg.expiry set, so pinned legs never moved and entries stayed at
+      // the old expiry. Now: single-expiry leg sets always move to the new
+      // selector expiry and re-price; mixed-expiry sets (calendar/diagonal)
+      // keep pins but show a Positions banner with one-click Sync.
+      function repriceLegEntry(leg, overwriteTyped) {
+        if (leg.type === 'FUT') return false;
+        if (leg.entryPriceTyped && !overwriteTyped) { leg.entryPriceSource = 'manual'; return false; }
+        const q = quoteFor(leg);
+        const price = repriceLegForExpiry(leg);
+        if (price === null) return false;
+        leg.entryPrice = price;
+        leg.entryPriceSource = q !== null
+          ? ((state.dataSourceState === 'connected' && !PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale) ? 'live' : 'cached')
+          : 'model';
+        leg.entryPriceManual = q !== null;
+        if (overwriteTyped) leg.entryPriceTyped = false;
+        leg.entryIv = impliedVolatilityFor(leg, timeToExpiryYearsFor(legExpiry(leg)));
+        return true;
+      }
+      function syncLegsToMainExpiry(explicit) {
+        let repriced = 0, keptTyped = 0;
+        state.legs.forEach((leg) => {
+          if (leg.type === 'FUT') return;
+          leg.expiry = null;
+          if (leg.entryPriceTyped && !explicit) { keptTyped++; leg.entryPriceSource = 'manual'; return; }
+          if (repriceLegEntry(leg, explicit)) repriced++;
+        });
+        state.expirySyncDismissedFor = null;
+        return { repriced, keptTyped };
+      }
+      function handleMainExpiryChange(newExpiry) {
+        const oldExpiry = state.expiry;
+        // Compute leg expiries BEFORE moving the selector: unpinned legs
+        // follow state.expiry, so after the move they would look synced.
+        const legExpiries = [...new Set(state.legs.filter((l) => l.type !== 'FUT').map((l) => legExpiry(l)).filter(Boolean))];
+        state.expiry = newExpiry;
+        state.expirySyncDismissedFor = null;
+        let result = null;
+        if (legExpiries.length === 1 && legExpiries[0] !== newExpiry) {
+          result = syncLegsToMainExpiry(false);
+        }
+        populateStrikes();
+        fetchChain();
+        renderAll();
+        if (result && (result.repriced || result.keptTyped)) {
+          toast(`Expiry ${oldExpiry || '—'} → ${newExpiry}: legs synced, ${result.repriced} entr${result.repriced === 1 ? 'y' : 'ies'} re-priced at the new expiry (~ = model/cached until its chain loads)${result.keptTyped ? `; ${result.keptTyped} hand-typed kept — use Reprice` : ''}.`);
+        } else if (legExpiries.length > 1) {
+          toast(`Legs pinned to mixed expiries (${legExpiries.join(', ')}) — selector ${newExpiry}. Use “Sync all legs” in Positions to move and re-price them.`);
+        }
+        return result;
+      }
+
       // Pure payoff/pricing math lives in payoff-math.js (unit-tested in
       // payoff-math.test.js). It is exposed as globalThis.PayoffMath by that file,
       // which is loaded before this script.
@@ -8064,6 +8121,23 @@
         if (titleEl) titleEl.textContent = state.activeTemplateName
           ? `Positions — ${state.activeTemplateName}`
           : (state.legs.length ? 'Positions — Custom (edited)' : 'Positions');
+        // adjust8: Positions header expiry state + mismatch banner.
+        const expStateEl = $('#positionExpiryState');
+        const syncBanner = $('#expirySyncBanner');
+        const legExps = [...new Set(state.legs.filter((l) => l.type !== 'FUT').map((l) => legExpiry(l)).filter(Boolean))];
+        const mismatch = state.legs.length > 0 && state.expiry && legExps.some((e) => e !== state.expiry);
+        if (expStateEl) expStateEl.textContent = state.legs.length
+          ? `Legs: ${legExps.join(' + ') || '—'} · Selector: ${state.expiry || '—'}${mismatch ? ' ⚠ mismatch' : ' ✓ synced'}` : '';
+        if (syncBanner) {
+          if (mismatch && state.expirySyncDismissedFor !== state.expiry) {
+            syncBanner.style.display = 'flex';
+            syncBanner.innerHTML = `<span>Legs pinned to ${legExps.join(', ')} — selector is ${state.expiry}. Entry prices are for the leg expiries, not the selector.</span>`
+              + `<span style="display:flex; gap:6px;"><button class="btn small" id="syncLegsBtn" type="button" style="background:#fff; border-color:#d4a757; color:#874f07; font-weight:700;">Sync all legs to ${state.expiry} &amp; reprice</button>`
+              + `<button class="btn small ghost" id="keepPinnedBtn" type="button">Keep pinned</button></span>`;
+            const sb = $('#syncLegsBtn'); if (sb) sb.addEventListener('click', () => { const r = syncLegsToMainExpiry(true); populateStrikes(); fetchChain(); renderAll(); toast(`All legs synced to ${state.expiry}: ${r.repriced} entries re-priced.`); });
+            const kb = $('#keepPinnedBtn'); if (kb) kb.addEventListener('click', () => { state.expirySyncDismissedFor = state.expiry; renderAll(); });
+          } else { syncBanner.style.display = 'none'; syncBanner.innerHTML = ''; }
+        }
         if (!state.legs.length) {
           body.innerHTML = '<tr class="empty-row"><td colspan="10">No active positions. Choose a strategy template below or add a position above.</td></tr>';
           return;
@@ -8128,7 +8202,7 @@
                 ? `<span title="Futures reference price (live spot at entry) — the payoff uses the live spot, not a strike">${format(leg.strike)} <span class="muted">ref</span></span>`
                 : `<select class="strike-select">${strikeOptions}</select>`}</td>
               <td><select class="expiry-select" title="${selectedExpiryFull} — Expiry for this leg. 'Main' follows the strategy expiry above; picking another expiry makes this a calendar/diagonal leg. Changing it re-prices the leg (unless you typed the entry price by hand).">${expiryOptions}</select></td>
-              <td class="num"><span title="Entry premium source: ${leg.entryPriceSource || (leg.entryPriceTyped ? 'manual' : 'unknown')}">${leg.entryPriceSource === 'model' || leg.entryPriceSource === 'cached' ? '~' : ''}</span><input class="entry-price-input" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" value="${leg.entryPrice != null && Number.isFinite(Number(leg.entryPrice)) ? Number(leg.entryPrice).toFixed(2) : ''}" placeholder="0.00"></td>
+              <td class="num"><span title="Entry premium source: ${leg.entryPriceSource || (leg.entryPriceTyped ? 'manual' : 'unknown')}">${leg.entryPriceSource === 'model' || leg.entryPriceSource === 'cached' ? '~' : ''}</span><input class="entry-price-input" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" value="${leg.entryPrice != null && Number.isFinite(Number(leg.entryPrice)) ? Number(leg.entryPrice).toFixed(2) : ''}" placeholder="0.00">${leg.entryPriceTyped ? `<button class="reprice-leg-btn" type="button" data-leg="${idx}" title="Hand-typed entry — click to re-price at this leg's expiry (live quote or ~model)" style="font-size:9px; padding:0 4px; margin-left:2px;">manual · Reprice</button>` : ''}</td>
               <td class="num" ${ltpModeled ? 'title="Modelled price (Black-Scholes) — the live quote for this expiry hasn\'t arrived yet"' : ''}>${ltp !== null ? (ltpModeled ? '~' : '') + format(ltp) : '--'}</td>
               <td class="num ${pnl === null ? '' : (pnl >= 0 ? 'positive' : 'negative')}">${pnl !== null ? formatMoney(pnl) : '--'}</td>
               <td class="num ${premium >= 0 ? 'positive' : 'negative'}">${formatMoney(premium)}</td>
@@ -12780,7 +12854,7 @@
           if (!leg.entryPriceManual) leg.entryPrice = repriceLegForExpiry(leg);
         }
         if (e.target.classList.contains('expiry-select')) {
-          leg.expiry = e.target.value || null;
+          leg.expiry = e.target.value || null; leg.expiryPinnedExplicit = !!e.target.value;
           // Changing a leg's expiry re-prices it for that expiry (live quote
           // for that expiry once its chain loads, Black-Scholes meanwhile) —
           // unless the entry price was typed by hand, in which case it is
@@ -12813,6 +12887,8 @@
       });
 
       $('#legsBody').addEventListener('click', (e) => {
+        const rb = e.target.closest('.reprice-leg-btn');
+        if (rb) { const leg = state.legs[Number(rb.dataset.leg)]; if (leg && repriceLegEntry(leg, true)) { ensureLegChain(leg); renderAll(); } return; }
         const btn = e.target.closest('.remove');
         if (!btn) return;
         const row = btn.closest('tr[data-leg]');
@@ -12820,6 +12896,12 @@
         state.legs.splice(Number(row.dataset.leg), 1);
         clearSelectedStrategy();
         renderAll();
+      });
+
+      const repriceAllBtnEl = $('#repriceAllBtn');
+      if (repriceAllBtnEl) repriceAllBtnEl.addEventListener('click', () => {
+        let n = 0; state.legs.forEach((leg) => { if (repriceLegEntry(leg, true)) n++; ensureLegChain(leg); });
+        renderAll(); toast(`Re-priced ${n} entr${n === 1 ? 'y' : 'ies'} at leg expiries (~ = model/cached).`);
       });
 
       // Add Position Bar
@@ -13064,40 +13146,7 @@
       });
 
       // Expiry & Strike Dropdown Changes
-      $('#expirySelect').addEventListener('change', (e) => {
-        const oldExpiry = state.expiry;
-        state.expiry = e.target.value;
-        // Legs following the main expiry move to the new expiry: auto-priced
-        // entries MUST re-price there (live quote for that expiry when its
-        // chain is cached, ~model meanwhile, live when fetchChain lands) —
-        // keeping old-expiry entries under new-expiry labels silently
-        // fabricated max profit/loss. Hand-typed entries are kept and
-        // labelled manual; explicit per-leg expiries (calendars) don't move.
-        let repriced = 0, keptTyped = 0;
-        state.legs.forEach((leg) => {
-          if (leg.expiry || leg.type === 'FUT') return;
-          if (leg.entryPriceTyped) { keptTyped++; leg.entryPriceSource = 'manual'; return; }
-          const q = quoteFor(leg);
-          const price = repriceLegForExpiry(leg);
-          if (price !== null) {
-            leg.entryPrice = price;
-            leg.entryPriceSource = q !== null
-              ? ((state.dataSourceState === 'connected' && !PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale) ? 'live' : 'cached')
-              : 'model';
-            // ~model entries stay unlocked so fetchChain replaces them with
-            // the new expiry's live quote when it lands (then locks there).
-            leg.entryPriceManual = q !== null;
-            leg.entryIv = impliedVolatilityFor(leg, timeToExpiryYearsFor(legExpiry(leg)));
-            repriced++;
-          }
-        });
-        populateStrikes();
-        fetchChain();
-        renderAll();
-        if (repriced || keptTyped) {
-          toast(`Expiry ${oldExpiry || '—'} → ${state.expiry}: ${repriced} entr${repriced === 1 ? 'y' : 'ies'} re-priced at the new expiry (~ = model until its chain loads)${keptTyped ? `; ${keptTyped} hand-typed entr${keptTyped === 1 ? 'y' : 'ies'} kept (manual)` : ''}.`);
-        }
-      });
+      $('#expirySelect').addEventListener('change', (e) => handleMainExpiryChange(e.target.value));
 
       $('#strikeSelect').addEventListener('change', (e) => {
         state.strike = Number(e.target.value);

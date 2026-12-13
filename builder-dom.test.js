@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -4339,4 +4339,47 @@ test('adjust7: bucket tags with counts, compact strategy tags, one info panel, l
   assert.ok(a7.includes('#positionsPanel { grid-column: 1; grid-row: 2; }'), 'positions directly below info panel');
   assert.ok(a7.includes('.strategy-list-items { display: block;') && a7.includes('max-height: 318px'), 'tag list compact scroll box');
   assert.ok(src.includes("localStorage.setItem('niftyPickerSelectedV1'"), 'selection persisted');
+});
+
+test('adjust8: expiry change syncs pinned single-expiry legs + reprices; mixed shows banner; manual kept+flagged', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  // User repro: selector 15-Dec, legs pinned 12-Jan (cached) + manual.
+  T.state.expiry = '25-Jan-2027';
+  T.state.legs = [
+    { action:'BUY', type:'CE', strike:26200, qty:1, entryPrice:369.05, entryPriceManual:true, entryPriceTyped:false, entryPriceSource:'cached', expiry:'25-Jan-2027' },
+    { action:'SELL', type:'CE', strike:26700, qty:4, entryPrice:185, entryPriceManual:true, entryPriceTyped:false, entryPriceSource:'cached', expiry:'25-Jan-2027' },
+    { action:'SELL', type:'CE', strike:27000, qty:1, entryPrice:112, entryPriceManual:true, entryPriceTyped:true, entryPriceSource:'manual', expiry:'25-Jan-2027' },
+  ];
+  T.handleMainExpiryChange('08-Dec-2026');
+  await flush();
+  assert.ok(T.state.legs.every((l) => !l.expiry), 'single-expiry pinned legs move to selector expiry');
+  assert.notEqual(T.state.legs[0].entryPrice, 369.05, 'cached entry repriced at new expiry');
+  assert.notEqual(T.state.legs[1].entryPrice, 185, 'cached entry 2 repriced');
+  assert.ok(['model','cached','live'].includes(T.state.legs[0].entryPriceSource), 'provenance marked');
+  assert.equal(T.state.legs[2].entryPrice, 112, 'manual kept on automatic sync');
+  assert.equal(T.state.legs[2].entryPriceSource, 'manual', 'manual flagged');
+  const legsHtml = el(page, '#legsBody').innerHTML;
+  assert.ok(legsHtml.includes('manual · Reprice'), 'per-leg Reprice button shown');
+  assert.ok(el(page, '#positionExpiryState').textContent.includes('synced'), 'header shows synced');
+  // Per-leg Reprice overwrites manual.
+  assert.ok(T.repriceLegEntry(T.state.legs[2], true), 'reprice manual works');
+  assert.notEqual(T.state.legs[2].entryPrice, 112, 'manual entry updated by Reprice');
+  assert.equal(T.state.legs[2].entryPriceTyped, false, 'typed cleared after reprice');
+  // Mixed pinned (calendar): banner, legs do NOT move until explicit Sync.
+  T.state.legs[0].expiry = '25-Jan-2027'; T.state.legs[0].expiryPinnedExplicit = true;
+  T.state.legs[1].expiry = '08-Dec-2026';
+  T.state.legs[2].expiry = null;
+  T.handleMainExpiryChange('25-Jan-2027');
+  await flush();
+  assert.equal(T.state.legs[0].expiry, '25-Jan-2027', 'mixed pinned legs kept');
+  const banner = el(page, '#expirySyncBanner');
+  assert.ok(banner.innerHTML.includes('Sync all legs to 25-Jan-2027'), 'banner sync button');
+  assert.ok(banner.innerHTML.includes('Keep pinned'), 'banner keep pinned');
+  assert.ok(el(page, '#positionExpiryState').textContent.includes('mismatch'), 'header mismatch');
+  const r = T.syncLegsToMainExpiry(true);
+  assert.ok(r.repriced >= 2, 'explicit sync reprices');
+  assert.ok(T.state.legs.every((l) => !l.expiry), 'explicit sync clears pins');
 });
