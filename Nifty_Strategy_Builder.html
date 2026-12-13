@@ -2977,6 +2977,7 @@
                     <span>Position Legs (Real-Time Revaluation)</span>
                     <span style="font-size:10px; color:#6a7686;">Roll ±50 to adjust</span>
                   </div>
+                  <div id="btLegsSourceLine" role="status" style="font-size:11px; line-height:1.45; margin:0 0 8px; padding:7px 9px; border:1px solid #f2c94c; border-radius:4px; background:#fff8e1; color:#5b4a00;">No legs loaded into Backtest yet — select a strategy above and click Load, or click “Use current Trade legs”.</div>
                   <div class="table-wrap" style="max-height:190px; overflow-y:auto; border:1px solid var(--border); border-radius:4px;">
                     <table class="payoff-table" style="width:100%; margin:0; font-size:11px;">
                       <thead style="position:sticky; top:0; background:#f7f9fb; z-index:2;">
@@ -5328,8 +5329,31 @@
           } else if (++pfTries < 50) setTimeout(pfRender, 100);
         })();
       }
-      if (opts && opts.hash) {
-        try { history.replaceState(null, '', '#' + tab); } catch (e) { window.location.hash = tab; }
+      if (tab === 'backtest') {
+        // Adjust6: never a silent 0-legs Backtest when Builder has
+        // legs — auto-sync on open (bounded retry: tab script runs
+        // before the simulator/builder scripts define the hooks).
+        var btTries = 0;
+        (function btEnsure() {
+          if (typeof window.ensureBacktestLegs === 'function') {
+            try { window.ensureBacktestLegs(); } catch (e) {}
+          } else if (++btTries < 50) setTimeout(btEnsure, 100);
+        })();
+      }
+      // Adjust6: hash ALWAYS matches the visible tab. Programmatic
+      // switches (switchTab, advisor/roll jumps, portfolio save) used
+      // to leave a stale hash (#optimizer over Strategy Builder).
+      // User clicks push a history entry so Back/Forward traverse
+      // tabs; everything else replaceState (no history spam, and
+      // replaceState never fires hashchange, so no loop). A #legs=
+      // share link is preserved on the initial activation only —
+      // legs restore from it later in load; any later switch syncs.
+      var curHash = String(window.location.hash || '');
+      if (!(opts && opts.initial && curHash.indexOf('#legs=') === 0) && curHash !== '#' + tab) {
+        try {
+          if (opts && (opts.push || opts.hash)) history.pushState(null, '', '#' + tab);
+          else history.replaceState(null, '', '#' + tab);
+        } catch (e) { window.location.hash = tab; }
       }
       document.body.setAttribute('data-main-tab', tab);
       TABS.forEach(function (t) {
@@ -5373,7 +5397,7 @@
     var saved = 'trade';
     try { saved = localStorage.getItem('niftyMainTabV1') || 'trade'; } catch (e) { /* storage unavailable */ }
     // Deep link (#portfolio, #chain, ...) wins over the remembered tab.
-    window.setMainTab(tabFromHash() || saved, { noResize: true, noScroll: true });
+    window.setMainTab(tabFromHash() || saved, { noResize: true, noScroll: true, initial: true });
     window.addEventListener('hashchange', function () {
       var t = tabFromHash();
       if (t) window.setMainTab(t);
@@ -9583,9 +9607,11 @@
       function useCurrentTradeLegs() {
         if (!state.legs.length) { toast('No legs on the Trade tab yet — select a strategy here, or build legs on Trade first.'); return false; }
         revealBacktestPane();
-        if (typeof window.syncStrategyFromBuilder === 'function') window.syncStrategyFromBuilder();
+        // Adjust6: "Use current Trade legs" means EXACT Builder legs —
+        // sync with anchoring off, so strikes never silently differ.
+        if (typeof window.syncStrategyFromBuilder === 'function') window.syncStrategyFromBuilder({ exact: true });
         renderStrategySelectors();
-        toast(`Using current Trade legs (${state.activeTemplateName || 'custom'}, ${state.legs.length} legs, expiry ${expirySummaryText(state.legs)}).`);
+        toast(`Using exact current Trade legs (${state.activeTemplateName || 'custom'}, ${state.legs.length} legs, expiry ${expirySummaryText(state.legs)}).`);
         return true;
       }
       function loadedStrategyInfoText(tab) {
@@ -9602,7 +9628,10 @@
           }
           const btExp = (bt.expiries || []).map((e) => { const d = expiryDte(e); return `${e}${d === null ? '' : ` (${Math.round(d)} DTE)`}`; }).join(' + ');
           const btTpl = allSetups().find((t) => t.name === bt.title);
-          return `Loaded: ${bt.title} · ${bt.legCount} legs${btExp ? ' · Expiry ' + btExp : ''}${btTpl ? ' · ' + templateFigureLabel(btTpl) : ''}`;
+          const btSrc = bt.source === 'anchored'
+            ? ' · strikes re-anchored to simulator start spot (see Position Legs note); “Use current Trade legs” loads exact Builder strikes'
+            : bt.source === 'exact' ? ' · exact Builder legs' : '';
+          return `Loaded: ${bt.title} · ${bt.legCount} legs${btExp ? ' · Expiry ' + btExp : ''}${btTpl ? ' · ' + templateFigureLabel(btTpl) : ''}${btSrc}`;
         }
         if (!state.legs.length) return 'No strategy loaded — select a setup above and click Load, or click “Use current Trade legs”.';
         const exp = `Expiry ${expirySummaryText(state.legs)}`;
@@ -22184,6 +22213,11 @@ window.renderTradeLedger = function() {
   let opstraSimulationSteps = [];
   let scenarioLegs = [];
   let scenarioLegsBase = [];
+  // Adjust6: where scenarioLegs came from — 'exact' (Builder strikes
+  // as-is), 'anchored' (re-anchored to simulator start spot),
+  // 'default' (fallback iron fly), 'rolled' (hand ±50 rolls), '' none.
+  let scenarioLegsSource = '';
+  let scenarioSyncedTitle = '';
   let scenarioBaseAnchor = null;
   let scenarioAnchorKey = '';
   const ui = (id) => document.getElementById(id);
@@ -22397,15 +22431,94 @@ window.renderTradeLedger = function() {
   // keeps its signed offset from the builder anchor it was created at; the
   // toggle off restores the builder's strikes as-is. Entry prices are cleared
   // so they are re-modelled at the start date.
+  // Adjust6: explicit loaded-legs line in the Position Legs header.
+  // Legs WERE loaded but re-anchored strikes (25550/26050) differed
+  // from Builder legs (26200/26700) and read as "not loaded legs".
+  function btStrikesText(legs) {
+    return (legs || []).map((l) => `${l.action} ${l.qty || 1}x ${l.type} ${l.strike}`).join(' · ');
+  }
+  function btStartSpotInfo() {
+    const start = ui('scenarioStartDate')?.value || '';
+    const obs = (start && window.historicalCsv?.observations)
+      ? BacktestCore.spotOnOrBefore(window.historicalCsv.observations, start) : null;
+    const spot = (obs && obs.spot) || Number(ui('btSpot')?.valueAsNumber) || null;
+    return { start, spot };
+  }
+  window.renderBtLegsSourceLine = function() {
+    const line = ui('btLegsSourceLine');
+    if (!line) return;
+    const builder = (typeof window.getBuilderScenario === 'function')
+      ? window.getBuilderScenario() : null;
+    const builderLegs = (builder && builder.legs) || [];
+    if (!scenarioLegs.length) {
+      line.textContent = builderLegs.length
+        ? `No legs loaded into Backtest yet — Builder has ${builder.activeTemplateName || 'custom legs'} · ${builderLegs.length} legs (${btStrikesText(builderLegs)}). Click “Use current Trade legs” above to load them.`
+        : 'No legs loaded into Backtest yet — select a strategy above and click Load, or click “Use current Trade legs”.';
+      return;
+    }
+    const title = scenarioSyncedTitle
+      || (ui('btActiveStrategyTitle') || {}).textContent || 'Custom legs';
+    const baseTxt = btStrikesText(scenarioLegsBase);
+    const curTxt = btStrikesText(scenarioLegs);
+    let txt;
+    if (scenarioLegsSource === 'default') {
+      txt = `Legs loaded: default Iron Fly (${curTxt}) — no Builder legs were loaded, so this fallback is shown. Select a strategy above and click Load.`;
+    } else if (scenarioLegsSource === 'anchored' && curTxt !== baseTxt) {
+      const info = btStartSpotInfo();
+      txt = `Legs loaded: ${title} · re-anchored to simulator start ${info.start || 'date'}`
+        + `${info.spot ? ` spot ${Number(info.spot).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : ''}`
+        + ` — strikes ${curTxt} differ from Builder legs (${baseTxt}) by design`
+        + ` (same offsets from the start-date spot, as a back-dated entry would be).`
+        + ` For exact Builder legs click “Use current Trade legs”.`;
+    } else if (scenarioLegsSource === 'rolled') {
+      txt = `Legs loaded: ${title} · strikes ${curTxt} include your ±50 rolls`
+        + `${baseTxt && baseTxt !== curTxt ? ` (Builder legs: ${baseTxt})` : ''}.`
+        + ` Click “Use current Trade legs” to reload exact Builder legs.`;
+    } else {
+      txt = `Legs loaded: ${title} · exact Builder legs (${curTxt}) — no re-anchoring.`;
+    }
+    // Builder edited since sync: say so instead of looking stale.
+    const builderTxt = btStrikesText(builderLegs);
+    if (builderLegs.length && baseTxt && builderTxt !== baseTxt
+        && scenarioLegsSource !== 'default') {
+      txt += ` Builder legs have changed since sync (now ${builderTxt}) — click Sync Builder or “Use current Trade legs” to reload.`;
+    }
+    line.textContent = txt;
+  };
+  // Adjust6: Backtest opened with Builder legs but empty simulator →
+  // auto-sync (anchoring per toggle); never silent 0 legs.
+  window.ensureBacktestLegs = function() {
+    if (!scenarioLegs.length
+        && typeof window.getBuilderScenario === 'function'
+        && (window.getBuilderScenario().legs || []).length) {
+      window.syncStrategyFromBuilder();
+    } else {
+      window.renderBtLegsSourceLine();
+    }
+  };
+
   function applyStrikeAnchoring() {
-    if (!scenarioLegsBase.length) return;
+    if (!scenarioLegsBase.length) { window.renderBtLegsSourceLine(); return; }
     const on = ui('btAnchorStrikes') ? ui('btAnchorStrikes').checked : true;
-    if (!on || !scenarioBaseAnchor) { scenarioLegs = scenarioLegsBase.map((l) => ({ ...l })); return; }
+    if (!on || !scenarioBaseAnchor) {
+      scenarioLegs = scenarioLegsBase.map((l) => ({ ...l }));
+      if (scenarioLegsSource !== 'rolled') scenarioLegsSource = 'exact';
+      window.renderBtLegsSourceLine();
+      return;
+    }
     const obs = window.historicalCsv?.observations
       ? BacktestCore.spotOnOrBefore(window.historicalCsv.observations, ui('scenarioStartDate').value) : null;
     const startSpot = (obs && obs.spot) || Number(ui('btSpot')?.valueAsNumber) || null;
-    if (!startSpot) { scenarioLegs = scenarioLegsBase.map((l) => ({ ...l })); return; }
+    if (!startSpot) {
+      scenarioLegs = scenarioLegsBase.map((l) => ({ ...l }));
+      if (scenarioLegsSource !== 'rolled') scenarioLegsSource = 'exact';
+      window.renderBtLegsSourceLine();
+      return;
+    }
     scenarioLegs = BacktestCore.reanchorLegs(scenarioLegsBase, scenarioBaseAnchor, startSpot);
+    scenarioLegsSource = btStrikesText(scenarioLegs) !== btStrikesText(scenarioLegsBase)
+      ? 'anchored' : 'exact';
+    window.renderBtLegsSourceLine();
   }
 
   function anchorKey() {
@@ -22605,7 +22718,10 @@ window.renderTradeLedger = function() {
       scenarioLegs = rec.legs.map(l => ({ ...l }));
       scenarioLegsBase = rec.legs.map(l => ({ ...l }));
       scenarioBaseAnchor = null;
+      scenarioLegsSource = 'exact';
+      scenarioSyncedTitle = 'Recorded simulation';
       scenarioAnchorKey = anchorKey();
+      window.renderBtLegsSourceLine();
     }
     opstraSimulationSteps = rec.rows;
     currentSimulationRows = rec.rows;
@@ -22630,6 +22746,8 @@ window.renderTradeLedger = function() {
     const leg = scenarioLegs[legIndex];
     if (!leg || Number(leg.strike) + shiftPts <= 0) return;
     scenarioLegs[legIndex] = { ...leg, strike: Number(leg.strike) + shiftPts, entryPrice: null };
+    scenarioLegsSource = 'rolled';
+    window.renderBtLegsSourceLine();
     runDayWiseSimulation();
   };
 
@@ -22864,7 +22982,11 @@ window.renderTradeLedger = function() {
     }
     
     scenarioLegs = strategy.legs;
-    
+    scenarioLegsBase = strategy.legs.map((l) => ({ ...l }));
+    scenarioLegsSource = 'exact';
+    scenarioSyncedTitle = strategy.activeTemplateName || 'Custom legs';
+    window.renderBtLegsSourceLine();
+
     // Auto-calculate range (30 days before expiry)
     const expiryDate = new Date(expirySelect.value);
     const startDate = new Date(expiryDate);
@@ -23031,6 +23153,8 @@ window.renderTradeLedger = function() {
       const defSpot = (startObs && startObs.spot)
         || Number(ui('btSpot')?.valueAsNumber) || window.getBuilderScenario().spot || PayoffMath.CONFIG.FALLBACK_SPOT;
       const atm = Math.round(defSpot / 50) * 50;
+      scenarioLegsSource = 'default';
+      scenarioSyncedTitle = 'Default Iron Fly';
       scenarioLegs = [
         {action: 'SELL', type: 'PE', strike: atm - 500, qty: 1, entryPrice: null},
         {action: 'SELL', type: 'CE', strike: atm + 500, qty: 1, entryPrice: null},
@@ -23386,13 +23510,21 @@ window.renderTradeLedger = function() {
     return {
       legCount: scenarioLegs.length,
       title: (ui('btActiveStrategyTitle') || {}).textContent || 'No Strategy Loaded',
-      expiries: [...new Set(scenarioLegs.map((l) => l.expiry).filter(Boolean))]
+      expiries: [...new Set(scenarioLegs.map((l) => l.expiry).filter(Boolean))],
+      source: scenarioLegsSource,
+      strikes: scenarioLegs.map((l) => l.strike),
+      baseStrikes: scenarioLegsBase.map((l) => l.strike)
     };
   };
 
   // ── Sync with Builder ──
-  window.syncStrategyFromBuilder = function() {
+  window.syncStrategyFromBuilder = function(opts) {
     const { activeTemplateName, legs, spot, lotSize, anchor } = window.getBuilderScenario();
+    // Adjust6: exact sync (Use current Trade legs) turns anchoring
+    // off visibly, so loaded strikes are the Builder strikes.
+    if (opts && opts.exact && ui('btAnchorStrikes')) ui('btAnchorStrikes').checked = false;
+    scenarioSyncedTitle = activeTemplateName || 'Custom legs';
+    scenarioLegsSource = '';
     scenarioLegsBase = legs.map((l) => ({ ...l }));
     scenarioBaseAnchor = Number(anchor) || null;
     scenarioLegs = legs;
@@ -23406,6 +23538,7 @@ window.renderTradeLedger = function() {
     fillScenarioDates();
     applyStrikeAnchoring();
     scenarioAnchorKey = anchorKey();
+    window.renderBtLegsSourceLine();
     if (!ui('viewBacktest').hidden) runDayWiseSimulation();
   };
 

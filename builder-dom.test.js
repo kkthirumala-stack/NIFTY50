@@ -4160,3 +4160,118 @@ test('adjust5: <=800px static single-column stack, no overlay; 1027/1920 contrac
   // Stored validated figures untouched.
   assert.ok(src.includes('maxLoss: 23831'), 'stored figure unchanged');
 });
+
+// ── Adjust6: Backtest legs confusion (re-anchored ≠ not loaded) ──
+function runSimulatorScript(page) {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const marker = 'COMPLETE DAY-BY-DAY BACKTEST SIMULATOR ENGINE';
+  const start = src.indexOf(marker);
+  const scriptStart = src.lastIndexOf('<script>', start);
+  const scriptEnd = src.indexOf('</script>', start);
+  assert.ok(start > 0 && scriptStart > 0 && scriptEnd > start, 'simulator script found');
+  vm.runInContext(src.slice(scriptStart + '<script>'.length, scriptEnd), page.ctx,
+    { filename: 'simulator-script' });
+}
+
+test('adjust6: re-anchored legs labelled loaded; Use current Trade legs = exact; empty simulator auto-syncs', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  // Builder edited legs 26200/26700 (anchor 25900); simulator start
+  // 2026-11-11 spot 25,255.05 → re-anchored 25550/26050 (user tab).
+  page.ctx.getBuilderScenario = () => ({
+    activeTemplateName: 'Smooth PT50',
+    legs: [
+      { action: 'BUY', type: 'CE', strike: 26200, qty: 1, entryPrice: 43.95, expiry: '12-Jan-2027' },
+      { action: 'SELL', type: 'CE', strike: 26700, qty: 4, entryPrice: 2.55, expiry: '12-Jan-2027' },
+    ],
+    expiry: '12-Jan-2027', spot: 25921.8, anchor: 25900, lotSize: 65,
+  });
+  page.ctx.historicalCsv = {
+    observations: [{ iso: '2026-11-11', spot: 25255.05, iv: 0.14, hasIv: true }],
+    expiries: ['2026-12-08'],
+  };
+  const byId = (id) => page.ctx.document.getElementById(id);
+  byId('scenarioStartDate').value = '2026-11-11';
+  byId('btAnchorStrikes').checked = true;
+  byId('viewBacktest').hidden = true; // sync must not run simulation here
+  runSimulatorScript(page);
+  // Empty simulator + Builder legs → auto-sync, never silent 0 legs.
+  assert.equal(page.ctx.getBacktestLoadedState().legCount, 0, 'starts empty');
+  page.ctx.ensureBacktestLegs();
+  const loaded = page.ctx.getBacktestLoadedState();
+  assert.equal(loaded.legCount, 2, 'auto-synced on Backtest open');
+  assert.deepEqual(loaded.strikes, [25550, 26050], 're-anchored strikes');
+  assert.deepEqual(loaded.baseStrikes, [26200, 26700], 'builder strikes kept as base');
+  assert.equal(loaded.source, 'anchored');
+  const line = byId('btLegsSourceLine').textContent;
+  assert.match(line, /^Legs loaded: Smooth PT50 · re-anchored to simulator start 2026-11-11 spot 25,255\.05/);
+  assert.match(line, /strikes BUY 1x CE 25550 · SELL 4x CE 26050 differ from Builder legs \(BUY 1x CE 26200 · SELL 4x CE 26700\) by design/);
+  assert.match(line, /For exact Builder legs click “Use current Trade legs”/);
+  // Exact sync: anchoring visibly off, strikes = Builder strikes.
+  page.ctx.syncStrategyFromBuilder({ exact: true });
+  assert.equal(byId('btAnchorStrikes').checked, false, 'exact sync unticks anchoring');
+  assert.deepEqual(page.ctx.getBacktestLoadedState().strikes, [26200, 26700]);
+  assert.equal(page.ctx.getBacktestLoadedState().source, 'exact');
+  assert.match(byId('btLegsSourceLine').textContent,
+    /^Legs loaded: Smooth PT50 · exact Builder legs \(BUY 1x CE 26200 · SELL 4x CE 26700\) — no re-anchoring\./);
+  // Shipped wiring: selector button uses exact sync; line element exists.
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(src.includes('id="btLegsSourceLine"'), 'source line in Position Legs header');
+  assert.ok(src.includes('window.syncStrategyFromBuilder({ exact: true })'),
+    'Use current Trade legs syncs exact');
+  assert.ok(src.includes('window.ensureBacktestLegs'), 'auto-sync hook shipped');
+  assert.ok(src.includes('maxLoss: 23831'), 'stored figure unchanged');
+});
+
+test('adjust6: hash always matches visible tab (load, programmatic, click push, back/forward, #legs= kept)', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const start = src.indexOf('/* Layout round: main tabs.');
+  const scriptStart = src.lastIndexOf('<script>', start);
+  const scriptEnd = src.indexOf('</script>', start);
+  const tabScript = src.slice(scriptStart + '<script>'.length, scriptEnd);
+
+  const page = makeContext(new Map());
+  const calls = [];
+  page.ctx.history = {
+    pushState: (a, b, u) => { calls.push(['push', u]); page.ctx.location.hash = u; },
+    replaceState: (a, b, u) => { calls.push(['replace', u]); page.ctx.location.hash = u; },
+    back() {},
+  };
+  const listeners = {};
+  page.ctx.addEventListener = (type, fn) => { (listeners[type] ||= []).push(fn); };
+  page.ctx.scrollTo = () => {};
+  page.ctx.location.hash = '#optimizer'; // deep link wins on load
+  vm.runInContext(tabScript, page.ctx, { filename: 'main-tabs-script' });
+  assert.equal(page.ctx.document.body.getAttribute('data-main-tab'), 'optimizer',
+    'deep link tab visible');
+  assert.equal(page.ctx.location.hash, '#optimizer', 'hash matches on load');
+  // Programmatic switch (the #optimizer-over-Strategy-Builder bug).
+  page.ctx.setMainTab('trade', { noScroll: true });
+  assert.equal(page.ctx.location.hash, '#trade', 'programmatic switch syncs hash');
+  assert.deepEqual(calls.at(-1), ['replace', '#trade'], 'programmatic = replace, no history spam');
+  // User click path pushes, so Back traverses tabs.
+  page.ctx.setMainTab('backtest', { hash: true, noScroll: true });
+  assert.deepEqual(calls.at(-1), ['push', '#backtest'], 'click pushes history entry');
+  // Back/forward: browser sets hash, hashchange follows it.
+  page.ctx.location.hash = '#portfolio';
+  (listeners.hashchange || []).forEach((f) => f());
+  assert.equal(page.ctx.document.body.getAttribute('data-main-tab'), 'portfolio',
+    'hashchange (back/forward) shows matching tab');
+  assert.equal(page.ctx.location.hash, '#portfolio');
+
+  // #legs= share link preserved on initial activation (legs restore
+  // later in load); a later switch syncs to the tab hash.
+  const page2 = makeContext(new Map());
+  const calls2 = [];
+  page2.ctx.history = {
+    pushState: (a, b, u) => { calls2.push(['push', u]); page2.ctx.location.hash = u; },
+    replaceState: (a, b, u) => { calls2.push(['replace', u]); page2.ctx.location.hash = u; },
+    back() {},
+  };
+  page2.ctx.location.hash = '#legs=abc123';
+  vm.runInContext(tabScript, page2.ctx, { filename: 'main-tabs-script' });
+  assert.equal(page2.ctx.location.hash, '#legs=abc123', 'share hash kept on load');
+  page2.ctx.setMainTab('chain', { noScroll: true });
+  assert.equal(page2.ctx.location.hash, '#chain', 'later switch syncs hash');
+});
