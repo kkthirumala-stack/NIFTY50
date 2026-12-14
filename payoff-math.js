@@ -358,6 +358,19 @@
     const breakpoints = Array.from(new Set([0, ...pricedLegs.map((leg) => Number(leg.strike))]))
       .filter((s) => s >= 0 && Number.isFinite(s))
       .sort((a, b) => a - b);
+    // Adjust20: a caller payoffFn may be nonlinear (calendar far legs
+    // BS-valued at front expiry — a tent, not piecewise-linear). Sample a
+    // dense grid so BE/maxP/maxL/POP read the curve, not just strikes.
+    // Piecewise-linear payoffs are unchanged (extrema stay at strikes,
+    // crossings stay exact under linear interpolation).
+    if (payoffFn && breakpoints.length > 1) {
+      const strikes = pricedLegs.map((leg) => Number(leg.strike)).filter((k) => k > 0);
+      const lo = Math.max(0, Math.min(...strikes) * 0.75);
+      const hi = Math.max(...strikes) * 1.25;
+      const step = (hi - lo) / 400;
+      for (let x = lo; x <= hi; x += step) breakpoints.push(x);
+      breakpoints.sort((a, b) => a - b);
+    }
     const values = breakpoints.map((s) => ({ spot: s, pnl: payoff(s) }));
     const slope = rightSlopeOf(pricedLegs, lotSize);
 
@@ -1104,7 +1117,7 @@
         triggers: [], nearest: null, nearestSpot: null, nearestMoney: null, suggested: null, validated: null, heuristic: true, stats: null };
     }
     const years = Math.max(0.001, (Number.isFinite(Number(c.dte)) && c.dte !== null && c.dte !== undefined ? Math.max(0, Number(c.dte)) : 30) / 365.25);
-    const stats = computePayoffStats({ legs, lotSize: lot, spot: spot || legs[0].strike, years, vol: Number(c.ivPct) > 0 ? Number(c.ivPct) / 100 : CONFIG.DEFAULT_IV });
+    const stats = computePayoffStats({ legs, lotSize: lot, spot: spot || legs[0].strike, years, vol: Number(c.ivPct) > 0 ? Number(c.ivPct) / 100 : CONFIG.DEFAULT_IV, payoffFn: typeof c.payoffFn === 'function' ? c.payoffFn : undefined });
     // One POP computation path: caller may pass the Strategy Analysis POP
     // (same legs/spot/years/IV) so advisor and analysis never disagree.
     if (Number.isFinite(Number(c.pop)) && c.pop !== null && c.pop !== undefined) stats.pop = Number(c.pop);

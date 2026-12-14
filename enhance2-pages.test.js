@@ -127,7 +127,7 @@ test('enhance3: classic EM one path (expectedMoveSigma) in source', () => {
   assert.ok((s.match(/expectedMoveSigma\(/g) || []).length >= 7, 'all EM surfaces route through helper');
   // Scenario sigma no longer uses the CE+PE-average pricing vol.
   assert.doesNotMatch(s, /const sigma = spot \* vol \* Math\.sqrt/);
-  assert.match(s, /const sigma = expectedMoveSigma\(spot, mainYears\)/);
+  assert.match(s, /const sigma = expectedMoveSigma\(spot\)/); // adjust20: EM horizon defaults to front leg expiry (emYears), one path
   // Sizing 0-set explanation wired to capitalForOneSet.
   assert.match(s, /sizing\.capitalForOneSet/);
   assert.match(s, /Capital needed for 1 set/);

@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, buildIvRankLegs, strikeForDelta, ivRankRegimeFor, liveStrategyInfoHtml, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, buildIvRankLegs, strikeForDelta, ivRankRegimeFor, liveStrategyInfoHtml, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry, entryPriceFor, payoffAtFrontFor, frontExpiry, ltpFor, unrealizedProfit };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -4979,4 +4979,63 @@ test('adjust19: scenario per-leg expiry calendar marks + advisor stopPct debit',
   const stop = adv.triggers.find((t) => t.kind === 'stop-loss');
   assert.ok(stop.validated && /50% of entry premium/.test(stop.label), 'debit stop validated: ' + stop.label);
   assert.ok(adv.triggers.some((t) => t.kind === 'exit-dte' && t.validated), '21-DTE validated trigger');
+});
+
+test('adjust20: calendar preview=loaded entry, MTM~0, front-expiry stats, calendar label, EM one path', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const IVR = 'IV-Rank Selector (Calendar 0.16Δ)';
+  page.ctx.historicalCsv = B.parseCsv(fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8'));
+  const RealDate = Date;
+  class FakeDate extends RealDate {
+    constructor(...a) { super(...(a.length ? a : ['2026-11-20T12:00:00Z'])); }
+    static now() { return RealDate.parse('2026-11-20T12:00:00Z'); }
+  }
+  page.ctx.Date = FakeDate;
+  try {
+    T.state.chain = janChain(13.11);
+    T.state.chain.records.data.forEach((r) => { r.expiryDate = '04-Jan-2027'; });
+    T.state.expiry = '04-Jan-2027';
+    T.state.expiries = ['04-Jan-2027', '01-Feb-2027'];
+    // Preview LTPs (far legs ~model, no far chain cached)
+    const info = infoFor(page, IVR);
+    const previewLtps = [...info.matchAll(/LTP ~?([\d.]+)/g)].map((m) => Number(m[1]));
+    assert.equal(previewLtps.length, 4, 'preview 4 leg LTPs: ' + info.slice(0, 400));
+    const previewNet = info.match(/Net debit:<\/strong> ₹([\d,]+)/);
+    // Load: entries exact = preview, MTM ~0
+    T.loadTemplate(IVR);
+    await flush();
+    assert.equal(T.state.legs.length, 4);
+    assert.equal(JSON.stringify(T.state.legs.map((l) => Number(l.entryPrice.toFixed(2)))), JSON.stringify(previewLtps),
+      'loaded entry = preview LTP exact (far calendar legs same source)');
+    const mtm = T.state.legs.reduce((sum, l) => sum + (T.unrealizedProfit(l) || 0), 0);
+    assert.ok(Math.abs(mtm) < 1, 'MTM ~0 at load: ' + mtm);
+    // Front-expiry stats: tent, not flat -debit
+    const stats = T.getPayoffStats();
+    const debit = -T.state.legs.reduce((sum, l) => sum + (l.action === 'SELL' ? 1 : -1) * l.entryPrice * 65, 0);
+    assert.ok(debit > 0, 'calendar debit');
+    assert.ok(stats.maxProfit > 0, 'maxProfit positive at front expiry: ' + stats.maxProfit);
+    assert.ok(stats.maxLoss < 0 && stats.maxLoss > -debit * 1.5, 'maxLoss ~ -debit, not both -debit: ' + stats.maxLoss + ' debit ' + debit);
+    assert.notEqual(Math.round(stats.maxProfit), Math.round(stats.maxLoss), 'maxP != maxL');
+    assert.equal(stats.breakevens.length, 2, 'two BEs: ' + stats.breakevens);
+    assert.ok(stats.pop > 0 && stats.pop < 100, 'POP sane: ' + stats.pop);
+    // Advisor regime-correct: calendar family, not condor
+    T.renderAdjustmentAdvisor();
+    const adv = el(page, '#adjBody').innerHTML;
+    assert.ok(/calendar/.test(adv) && !/· condor ·/.test(adv), 'advisor family calendar: ' + adv.slice(0, 300));
+    assert.ok(!/Legs at .*selector/.test(adv), 'no advisor expiry-mismatch warning for calendar');
+    // Positions: calendar legs label, no sync banner
+    T.renderAll();
+    assert.ok(/calendar legs/.test(el(page, '#positionExpiryState').textContent),
+      'calendar legs label: ' + el(page, '#positionExpiryState').textContent);
+    assert.notEqual(el(page, '#expirySyncBanner').style.display, 'flex', 'no mismatch banner');
+    assert.ok(/front expiry/.test(el(page, '#mixedExpiryNote').textContent), 'mixed note front-expiry convention');
+    // EM one path: default horizon = front expiry (45d), not far (73d)
+    const em = T.expectedMoveSigma(T.getSpot());
+    const emFront = T.getSpot() * (T.atmIvCeFirstPct() / 100) * Math.sqrt(45 / 365.25);
+    assert.ok(Math.abs(em - emFront) / emFront < 0.03, 'EM front horizon: ' + em + ' vs ' + emFront);
+    assert.equal(T.frontExpiry(), '04-Jan-2027', 'front expiry');
+  } finally { page.ctx.Date = RealDate; }
 });
