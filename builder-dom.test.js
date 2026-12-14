@@ -4761,3 +4761,73 @@ test('adjust17: PCR/trend overlays, probability, adjustment, NIFTY strip', async
   set('stkPcrOi',0.55); page.ctx.renderStockWheel();
   assert.ok(el(page,'#stkTrend').innerHTML.includes('heavy call writing'), 'PCR bearish read');
 });
+
+test('adjust18: payoff strategy selector, Smooth 1:4 graph, live-test defect fixes', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  for (const id of ['stkPayoffPane','stkPayoffStrategy','stkSmoothWing','stkPayoffLegs'])
+    assert.ok(src.includes('id="'+id+'"'), id);
+  for (const v of ['csccss','smooth14','csp','cc','strangle','condor'])
+    assert.ok(src.includes('<option value="'+v+'">') || src.includes('value="'+v+'"'), 'payoff strategy '+v);
+  assert.ok(src.includes('order:-1') && src.includes('scroll-margin-top:140px'), 'payoff first at <=1100 + scroll offset');
+  assert.ok(src.includes("pane.scrollIntoView") && src.includes('det.scrollIntoView'), 'select + cycle detail scroll into view');
+  assert.ok(src.includes('padL = 82') && src.includes('placed.some'), 'chart padding + label de-collision');
+  assert.ok(src.includes('stk-opt-wrap') && src.includes('position:sticky;right:0'), 'optimizer scroll-x + sticky Load legs');
+  assert.ok(src.includes('Strategy changed — scanning'), 'optimizer auto-scan on strategy change');
+  assert.ok(src.includes('MTM (BS mark vs entry)'), 'advisor MTM mark vs entry');
+  assert.ok(src.includes('Neutral — bullish tilt'), 'PCR tilt label');
+  assert.ok(!src.includes('not in stock builder'), 'broker-add note removed');
+  assert.ok(src.includes('id="stkPutPrem" type="number" step="any"') && src.includes('id="stkCallPrem" type="number" step="any"'), 'premium step any');
+  // NIFTY 1:4 payoff graph exists: template legs + main payoff canvas
+  assert.ok(src.includes('Long Range 1:4 Call Ratio Spread') && src.includes('id="payoffChart"'), 'NIFTY 1:4 graph surface');
+  const page = makeContext(new Map());
+  const marker = '/* Adjust14: NIFTY 50 Stocks tab';
+  const scriptStart = src.lastIndexOf('<script>', src.indexOf(marker));
+  const end = src.indexOf('</script>', scriptStart);
+  vm.runInContext(src.slice(scriptStart + 8, end), page.ctx, { filename: 'stocks-script18' });
+  const set = (id, v) => { page.ctx.document.getElementById(id).value = String(v); };
+  page.ctx.selectNiftyStock('JSWSTEEL');
+  set('stkSpot',1307.2); set('stkCost',1307.2); set('stkLots',1); set('stkLot',675);
+  set('stkPutK',1242); set('stkPutPrem',20); set('stkCallK',1438); set('stkCallPrem',15);
+  set('stkDays',45); set('stkBtIv',25); set('stkPcrOi',1.35);
+  // Advisor at entry: MTM ~0 with model-consistent premiums -> HOLD, not TAKE PROFIT.
+  // (typed 20/15 vs BS marks differ, so assert call is not driven by premium collected)
+  set('stkPayoffStrategy','csccss'); page.ctx.renderStockWheel();
+  assert.ok(el(page,'#stkPayoffLegs').textContent.includes('CSCCSS legs'), 'csccss legs line');
+  const adv18 = el(page,'#stkAdvisor').innerHTML;
+  assert.ok(adv18.includes('HOLD') && !adv18.includes('TAKE PROFIT'), 'advisor HOLD at entry, not TAKE PROFIT: '+adv18.slice(0,160));
+  // Smooth 1:4 graph: legs +1.2%/+3.1%, uncapped loss, BE above short strike
+  set('stkPayoffStrategy','smooth14');
+  page.ctx.document.getElementById('stkSmoothWing').checked = false;
+  page.ctx.renderStockWheel();
+  const legsTxt = el(page,'#stkPayoffLegs').textContent;
+  assert.ok(legsTxt.includes('Smooth 1:4 legs') && legsTxt.includes('BUY 1× 1323 CE') && legsTxt.includes('SELL 4× 1348 CE'), 'smooth legs: '+legsTxt);
+  const note = el(page,'#stkPayoffNote').textContent;
+  assert.ok(note.includes('payoff · Smooth 1:4') && note.includes('max loss Unlimited'), 'smooth note: '+note);
+  assert.ok(/breakeven ₹1[3-9]\d\d/.test(note), 'smooth breakeven: '+note);
+  // Defined wing caps loss
+  page.ctx.document.getElementById('stkSmoothWing').checked = true;
+  page.ctx.renderStockWheel();
+  assert.ok(el(page,'#stkPayoffLegs').textContent.includes('BUY 3×'), 'wing leg in graph');
+  assert.ok(!el(page,'#stkPayoffNote').textContent.includes('max loss Unlimited'), 'wing caps max loss');
+  page.ctx.document.getElementById('stkSmoothWing').checked = false;
+  // Other strategies render legs
+  for (const [v,txt] of [['csp','Cash-secured put'],['cc','Covered call'],['strangle','Short strangle'],['condor','Iron condor']]) {
+    set('stkPayoffStrategy',v); page.ctx.renderStockWheel();
+    assert.ok(el(page,'#stkPayoffLegs').textContent.includes(txt), v+' legs');
+  }
+  // Optimizer Smooth load updates graph with long leg included
+  set('stkOptStrategy','smooth14');
+  const rows = page.ctx.runStockOptimizer();
+  assert.ok(rows.length >= 1, 'optimizer smooth rows');
+  page.ctx.loadStockOpt(0);
+  assert.equal(page.ctx.document.getElementById('stkPayoffStrategy').value, 'smooth14', 'load sets payoff strategy');
+  assert.ok(el(page,'#stkPayoffLegs').textContent.includes('loaded from optimizer'), 'exact loaded legs drawn');
+  assert.ok(/^\d+\.\d{2}$/.test(page.ctx.document.getElementById('stkCallPrem').value), 'premium rounded 2dp');
+  // PCR tilt: score 0-ish read must not contradict probability direction
+  set('stkPayoffStrategy','csccss'); set('stkPcrOi',1.35); page.ctx.renderStockWheel();
+  const tr = el(page,'#stkTrend').innerHTML;
+  if (tr.includes('Neutral — bullish tilt')) {
+    const m = tr.match(/Bullish (\d+)% · Range (\d+)% · Bearish (\d+)%/);
+    assert.ok(m && +m[1] > +m[3], 'bullish tilt probability matches: '+tr.slice(0,160));
+  }
+});

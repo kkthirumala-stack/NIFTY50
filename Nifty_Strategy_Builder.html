@@ -5390,13 +5390,13 @@
           <label>Shares/lot<br><input id="stkLot" type="number" step="1" min="1" style="width:80px;"></label>
           <label>Share cost ₹<br><input id="stkCost" type="number" step="0.05" min="0" style="width:110px;"></label>
           <label>Sell put strike ₹<br><input id="stkPutK" type="number" step="0.05" min="0" style="width:110px;"></label>
-          <label>Put premium ₹<br><input id="stkPutPrem" type="number" step="0.05" min="0" style="width:100px;"></label>
+          <label>Put premium ₹<br><input id="stkPutPrem" type="number" step="any" min="0" style="width:100px;"></label>
           <label>Sell call strike ₹<br><input id="stkCallK" type="number" step="0.05" min="0" style="width:110px;"></label>
-          <label>Call premium ₹<br><input id="stkCallPrem" type="number" step="0.05" min="0" style="width:100px;"></label>
+          <label>Call premium ₹<br><input id="stkCallPrem" type="number" step="any" min="0" style="width:100px;"></label>
           <label>Days to expiry<br><input id="stkDays" type="number" step="1" min="1" value="30" style="width:70px;"></label>
           <button class="btn" id="stkSuggestBtn" type="button">Suggest strikes (−5% put / +10% call, heuristic)</button>
         </div>
-        <style>@media(min-width:1101px){.stk-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,46%);gap:14px;align-items:start}.stk-payoff-pane{position:sticky;top:132px}}@media(max-width:1100px){.stk-payoff-pane{position:static}}</style>
+        <style>.stk-payoff-pane{scroll-margin-top:140px}.stk-opt-wrap{overflow-x:auto}.stk-opt-wrap th:last-child,.stk-opt-wrap td:last-child{position:sticky;right:0;background:#fff;box-shadow:-6px 0 8px rgba(0,0,0,.08);z-index:2}@media(min-width:1101px){.stk-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,46%);gap:14px;align-items:start}.stk-payoff-pane{position:sticky;top:132px}}@media(max-width:1100px){.stk-grid{display:flex;flex-direction:column;gap:14px}.stk-payoff-pane{position:static;order:-1;width:100%}}</style>
         <div class="stk-grid"><div>
         <div id="stkSummary" style="font-size:12px; margin:10px 0;">Enter spot (manual or server quote), then strikes/premiums from your broker chain.</div>
         <div id="stkAdvisor" style="font-size:12px; margin:10px 0; padding:10px; border:1px solid var(--border); border-radius:8px;">Adjustment Advisor (heuristic — not backtested): enter spot/strikes.</div>
@@ -5405,7 +5405,19 @@
             <thead><tr><th>Move</th><th class="num">Price ₹</th><th class="num">P&amp;L ₹</th><th>Status</th></tr></thead>
             <tbody id="stkScenarioBody"></tbody></table></div></div>
         </div>
-        <div class="stk-payoff-pane"><h4 style="margin:4px 0; font-size:12.5px;">Expiry payoff — shares + short call + short put <button class="btn small" id="stkPayoffRetry" type="button">Redraw / retry quote</button></h4>
+        <div class="stk-payoff-pane" id="stkPayoffPane"><h4 style="margin:4px 0; font-size:12.5px;">Expiry payoff <button class="btn small" id="stkPayoffRetry" type="button">Redraw / retry quote</button></h4>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:end; font-size:11.5px; margin:6px 0;">
+              <label>Payoff strategy <select id="stkPayoffStrategy">
+                <option value="csccss">CSCCSS (shares + sell call + sell put)</option>
+                <option value="smooth14">Smooth 1:4 (BUY 1 CE +1.2% / SELL 4 CE +3.1%)</option>
+                <option value="csp">Cash-secured put</option>
+                <option value="cc">Covered call</option>
+                <option value="strangle">Short strangle</option>
+                <option value="condor">Iron condor</option>
+              </select></label>
+              <label><input id="stkSmoothWing" type="checkbox"> Smooth defined wing: BUY 3× CE +6.3% (caps rally tail)</label>
+            </div>
+            <div id="stkPayoffLegs" class="muted" style="font-size:11.5px; margin:4px 0;">Legs appear after stock/spot selection.</div>
             <canvas id="stkPayoffCanvas" width="640" height="340" style="width:100%; height:340px; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas>
             <div id="stkPayoffNote" class="muted" style="font-size:11.5px;">Payoff draws on stock select, quote, strike edit and optimizer load.</div>
             <div style="margin-top:10px; padding:10px; border:1px solid var(--border); border-radius:8px;">
@@ -5458,7 +5470,7 @@
           <button class="btn primary" id="stkOptRunBtn" type="button">Scan strikes</button>
           <span id="stkOptNote" class="muted"></span>
         </div>
-        <div class="table-wrap" style="margin-top:8px; max-height:420px; overflow:auto;"><table class="payoff-table" style="font-size:11.5px; min-width:900px;">
+        <div class="table-wrap stk-opt-wrap" style="margin-top:8px; max-height:420px; overflow:auto;"><table class="payoff-table" style="font-size:11.5px; min-width:900px;">
           <thead><tr><th></th><th>Legs (model premium)</th><th class="num">Tenor</th><th class="num">Yield p.a. on capital</th><th class="num">Breakeven cushion</th><th class="num">Max profit</th><th class="num">Max loss</th><th class="num">POP (model)</th><th class="num">Capital</th><th></th></tr></thead>
           <tbody id="stkOptBody"><tr><td colspan="10">Enter spot, then Scan strikes.</td></tr></tbody></table></div>
         <h3 style="font-size:14px; margin:18px 0 6px;">Backtest — monthly cycles (selected stock): Wheel/CSCCSS or Smooth 1:4</h3>
@@ -24622,25 +24634,119 @@ window.renderTradeLedger = function() {
   function drawLine(canvas, pts, zeroLabel, overlays) {
     if (!canvas || !canvas.getContext) return;
     var ctx = canvas.getContext('2d'); if (!ctx) return;
-    var W = canvas.width || 640, H = canvas.height || 300, pad = 44;
+    var W = canvas.width || 640, H = canvas.height || 300, padL = 82, padR = 16, padT = 72, padB = 32;
     ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
-    if (!pts.length) { ctx.strokeStyle='#bbb'; ctx.beginPath(); ctx.moveTo(pad,H-30); ctx.lineTo(W-12,H-30); ctx.moveTo(pad,20); ctx.lineTo(pad,H-30); ctx.stroke(); ctx.fillStyle='#666'; ctx.font='13px sans-serif'; ctx.fillText('Waiting for spot — fetching quote… or type spot + strikes', 60, H/2); ctx.fillText('Use Redraw / retry quote if this stays.', 60, H/2+20); return; }
+    if (!pts.length) { ctx.strokeStyle='#bbb'; ctx.beginPath(); ctx.moveTo(padL,H-padB); ctx.lineTo(W-padR,H-padB); ctx.moveTo(padL,padT); ctx.lineTo(padL,H-padB); ctx.stroke(); ctx.fillStyle='#666'; ctx.font='13px sans-serif'; ctx.fillText('Waiting for spot — fetching quote… or type spot + strikes', padL+16, H/2); ctx.fillText('Use Redraw / retry quote if this stays.', padL+16, H/2+20); return; }
     var xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
     var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min(0, Math.min.apply(null, ys)), y1 = Math.max(0, Math.max.apply(null, ys));
     if (y1 === y0) y1 = y0 + 1;
-    var X = function (x) { return pad + (x - x0) / (x1 - x0 || 1) * (W - pad - 12); };
-    var Y = function (y) { return H - 30 - (y - y0) / (y1 - y0) * (H - 56); };
-    ctx.strokeStyle = '#bbb'; ctx.beginPath(); ctx.moveTo(pad, Y(0)); ctx.lineTo(W - 12, Y(0)); ctx.stroke();
+    var yPad = (y1 - y0) * 0.06; y0 -= yPad; y1 += yPad;
+    var X = function (x) { return padL + (x - x0) / (x1 - x0 || 1) * (W - padL - padR); };
+    var Y = function (y) { return H - padB - (y - y0) / (y1 - y0) * (H - padT - padB); };
+    ctx.strokeStyle = '#bbb'; ctx.beginPath(); ctx.moveTo(padL, Y(0)); ctx.lineTo(W - padR, Y(0)); ctx.stroke();
     ctx.strokeStyle = '#1565c0'; ctx.lineWidth = 2; ctx.beginPath();
     pts.forEach(function (p, k) { if (k) ctx.lineTo(X(p[0]), Y(p[1])); else ctx.moveTo(X(p[0]), Y(p[1])); });
     ctx.stroke(); ctx.lineWidth = 1; ctx.fillStyle = '#333'; ctx.font = '11px sans-serif';
-    ctx.fillText(rs(y1), 4, Y(y1) + 4); ctx.fillText(rs(y0), 4, Y(y0) + 4);
-    ctx.fillText(zeroLabel || '', pad, H - 10); ctx.fillText('₹' + Math.round(x1).toLocaleString('en-IN'), W - 70, H - 10);
+    ctx.textAlign = 'right'; ctx.fillText(rs(y1), padL - 6, Y(y1) + 4); ctx.fillText(rs(y0), padL - 6, Y(y0) + 4);
+    ctx.textAlign = 'left'; ctx.fillText(zeroLabel || '', padL, H - 10);
+    ctx.textAlign = 'right'; ctx.fillText('₹' + Math.round(x1).toLocaleString('en-IN'), W - padR, H - 10); ctx.textAlign = 'left';
+    // Overlay labels: de-collide BE/Spot/OI labels into separate rows.
+    var placed = [];
     (overlays || []).forEach(function (o) { if (!isFinite(o.x) || o.x < x0 || o.x > x1) return;
       ctx.strokeStyle = o.color; ctx.setLineDash(o.dash || []); ctx.beginPath();
-      ctx.moveTo(X(o.x), 18); ctx.lineTo(X(o.x), H - 30); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = o.color; ctx.font = '10px sans-serif'; ctx.fillText(o.label, Math.min(X(o.x) + 2, W - 86), 28 + (o.row || 0) * 12); });
+      ctx.moveTo(X(o.x), padT - 6); ctx.lineTo(X(o.x), H - padB); ctx.stroke(); ctx.setLineDash([]);
+      var lx = Math.max(padL, Math.min(X(o.x) + 3, W - padR - 92)), row = 0;
+      while (row < 5 && placed.some(function (q) { return q.row === row && Math.abs(q.x - lx) < 94; })) row++;
+      placed.push({ x: lx, row: row });
+      ctx.fillStyle = o.color; ctx.font = '10px sans-serif'; ctx.fillText(o.label, lx, 14 + row * 12); });
   }
+  // Adjust18: payoff-strategy selector (CSCCSS / Smooth 1:4 / CSP / CC /
+  // strangle / condor). Optimizer load stores an exact leg spec (long leg
+  // included) so the graph draws the loaded trade, not a re-derivation.
+  var stkPayoffSpec = null;
+  function payoffStrategy() { var el = $('stkPayoffStrategy'); return (el && el.value) || 'csccss'; }
+  function legText(l) {
+    if (l.type === 'SHARE') return 'Shares @₹' + Number(l.prem).toFixed(2);
+    return (l.qty > 0 ? 'BUY ' : 'SELL ') + Math.abs(l.qty) + '× ' + Math.round(l.K) + ' ' + l.type + ' @₹' + Number(l.prem).toFixed(2);
+  }
+  function legsPayoffPerShare(legs, S) {
+    var v = 0;
+    legs.forEach(function (l) {
+      if (l.type === 'SHARE') v += l.qty * (S - l.prem);
+      else if (l.type === 'CE') v += l.qty * (Math.max(S - l.K, 0) - l.prem);
+      else v += l.qty * (Math.max(l.K - S, 0) - l.prem);
+    });
+    return v;
+  }
+  function buildSelectedPayoff(i) {
+    var strat = payoffStrategy(), iv = (num('stkBtIv') || 20) / 100, T = i.days / 365;
+    var wingOn = !!($('stkSmoothWing') && $('stkSmoothWing').checked);
+    if (stkPayoffSpec && stkPayoffSpec.strategy === strat) {
+      var legs = stkPayoffSpec.legs.slice();
+      if (strat === 'smooth14') {
+        var hasWing = legs.some(function (l) { return l.wing; });
+        if (wingOn && !hasWing) {
+          var wk = Math.round(i.spot * 1.063);
+          legs.push({ qty: 3, type: 'CE', K: wk, prem: bs('CE', i.spot, wk, T, iv), wing: true });
+        } else if (!wingOn && hasWing) legs = legs.filter(function (l) { return !l.wing; });
+      }
+      return { strategy: strat, name: stkPayoffSpec.name, legs: legs, exact: true };
+    }
+    var putK = isFinite(i.putK) ? i.putK : Math.round(i.spot * 0.95);
+    var callK = isFinite(i.callK) ? i.callK : Math.round(i.spot * 1.10);
+    var putPrem = isFinite(i.putK) ? i.putPrem : bs('PE', i.spot, putK, T, iv);
+    var callPrem = isFinite(i.callK) ? i.callPrem : bs('CE', i.spot, callK, T, iv);
+    var L = [], name = 'CSCCSS';
+    if (strat === 'smooth14') {
+      var k1 = Math.round(i.spot * 1.012), k2 = Math.round(i.spot * 1.031);
+      if (k2 <= k1) k2 = k1 + Math.max(1, Math.round(i.spot * 0.01));
+      L = [{ qty: 1, type: 'CE', K: k1, prem: bs('CE', i.spot, k1, T, iv) },
+           { qty: -4, type: 'CE', K: k2, prem: bs('CE', i.spot, k2, T, iv) }];
+      name = 'Smooth 1:4';
+      if (wingOn) { var wk2 = Math.round(i.spot * 1.063);
+        L.push({ qty: 3, type: 'CE', K: wk2, prem: bs('CE', i.spot, wk2, T, iv), wing: true });
+        name = 'Smooth 1:4 defined (BUY 3 wing)'; }
+    } else if (strat === 'csp') { name = 'Cash-secured put';
+      L = [{ qty: -1, type: 'PE', K: putK, prem: putPrem }];
+    } else if (strat === 'cc') { name = 'Covered call';
+      L = [{ qty: 1, type: 'SHARE', prem: i.cost }, { qty: -1, type: 'CE', K: callK, prem: callPrem }];
+    } else if (strat === 'strangle') { name = 'Short strangle';
+      L = [{ qty: -1, type: 'PE', K: putK, prem: putPrem }, { qty: -1, type: 'CE', K: callK, prem: callPrem }];
+    } else if (strat === 'condor') { name = 'Iron condor';
+      var wp = Math.round(putK - i.spot * 0.05), wc = Math.round(callK + i.spot * 0.05);
+      L = [{ qty: -1, type: 'PE', K: putK, prem: putPrem }, { qty: 1, type: 'PE', K: wp, prem: bs('PE', i.spot, wp, T, iv) },
+           { qty: -1, type: 'CE', K: callK, prem: callPrem }, { qty: 1, type: 'CE', K: wc, prem: bs('CE', i.spot, wc, T, iv) }];
+    } else {
+      L = [{ qty: 1, type: 'SHARE', prem: i.cost }];
+      if (isFinite(i.putK)) L.push({ qty: -1, type: 'PE', K: i.putK, prem: i.putPrem });
+      if (isFinite(i.callK)) L.push({ qty: -1, type: 'CE', K: i.callK, prem: i.callPrem });
+    }
+    return { strategy: strat, name: name, legs: L, exact: false };
+  }
+  function payoffStats(legs, shares, spot) {
+    var f = function (S) { return legsPayoffPerShare(legs, S) * shares; };
+    var slope = 0;
+    legs.forEach(function (l) { if (l.type === 'SHARE' || l.type === 'CE') slope += l.qty; });
+    var kinks = [0, spot];
+    legs.forEach(function (l) { if (isFinite(l.K)) kinks.push(l.K); });
+    var vals = kinks.map(f);
+    var maxP = slope > 0 ? Infinity : Math.max.apply(null, vals);
+    var maxL = slope < 0 ? -Infinity : Math.min.apply(null, vals.concat([f(0)]));
+    var bes = [], prevS = spot * 0.1, prevV = f(prevS);
+    for (var k = 1; k <= 400; k++) {
+      var S = spot * (0.1 + 2.4 * k / 400), v = f(S);
+      if ((prevV < 0 && v >= 0) || (prevV > 0 && v <= 0)) {
+        var a = prevS, b = S;
+        for (var it = 0; it < 40; it++) { var m = (a + b) / 2;
+          if ((f(a) < 0) === (f(m) < 0)) a = m; else b = m; }
+        bes.push((a + b) / 2);
+      }
+      prevS = S; prevV = v;
+    }
+    return { f: f, maxProfit: maxP, maxLoss: maxL, bes: bes, slope: slope };
+  }
+  window.buildStockSelectedPayoff = buildSelectedPayoff;
+  window.stockPayoffStats = payoffStats;
   function renderWheel() {
     var i = inputs(), shares = i.lots * i.lot;
     if ($('stockSelTitle')) $('stockSelTitle').textContent = sel.name + ' (' + sel.symbol + ') · ' + sel.sector + ' · lot ' + sel.lot;
@@ -24667,18 +24773,30 @@ window.renderTradeLedger = function() {
       var st = isFinite(i.putK) && S < i.putK ? 'Put assigned — buy 2nd lot' : (isFinite(i.callK) && S > i.callK ? 'Called away — deliver shares' : 'Keep shares, premiums kept');
       return '<tr' + (pnl < 0 ? ' class="tr-loss"' : '') + '><td>' + (m > 0 ? '+' : '') + m + '%</td><td class="num">₹' + S.toFixed(2) + '</td><td class="num">' + rs(pnl) + '</td><td>' + st + '</td></tr>';
     }).join('');
-    var pts = []; for (var k = 0; k <= 60; k++) { var S = i.spot * (0.6 + 0.8 * k / 60); pts.push([S, payoffPerShare(S, i) * shares]); }
+    var selPay = buildSelectedPayoff(i);
+    var stats = payoffStats(selPay.legs, shares, i.spot);
+    var xLo, xHi;
+    if (selPay.strategy === 'csccss') { xLo = i.spot * 0.6; xHi = i.spot * 1.4; }
+    else if (selPay.strategy === 'smooth14') { xLo = i.spot * 0.88; xHi = i.spot * 1.18; }
+    else { xLo = i.spot * 0.75; xHi = i.spot * 1.25; }
+    var pts = []; for (var k = 0; k <= 80; k++) { var S = xLo + (xHi - xLo) * k / 80; pts.push([S, stats.f(S)]); }
     var ivT = (num('stkBtIv') || 20) / 100, sigma = i.spot * ivT * Math.sqrt(i.days / 365);
     var overlays = [{ x: i.spot, color: '#111', label: 'Spot ' + Math.round(i.spot), row: 0 },
       { x: i.spot - sigma, color: '#7c3aed', label: '-1σ ' + Math.round(i.spot - sigma), dash: [4, 4], row: 1 },
       { x: i.spot + sigma, color: '#7c3aed', label: '+1σ ' + Math.round(i.spot + sigma), dash: [4, 4], row: 1 }];
-    bes.forEach(function (b) { overlays.push({ x: b, color: '#f59e0b', label: 'BE ' + Math.round(b), row: 2 }); });
+    stats.bes.forEach(function (b) { overlays.push({ x: b, color: '#f59e0b', label: 'BE ' + Math.round(b), row: 2 }); });
     if (isFinite(num('stkOiSupport'))) overlays.push({ x: num('stkOiSupport'), color: '#16a34a', label: 'PutOI sup ' + Math.round(num('stkOiSupport')), dash: [2, 3], row: 3 });
     if (isFinite(num('stkOiResist'))) overlays.push({ x: num('stkOiResist'), color: '#dc2626', label: 'CallOI res ' + Math.round(num('stkOiResist')), dash: [2, 3], row: 3 });
     if (isFinite(num('stkMaxPain'))) overlays.push({ x: num('stkMaxPain'), color: '#0891b2', label: 'MaxPain ' + Math.round(num('stkMaxPain')), dash: [6, 3], row: 4 });
-    drawLine($('stkPayoffCanvas'), pts, '₹' + Math.round(i.spot * 0.6).toLocaleString('en-IN'), overlays);
+    var pcrNote = isFinite(num('stkPcrOi')) ? ' · PCR(OI) ' + num('stkPcrOi').toFixed(2) + ' (manual)' : '';
+    drawLine($('stkPayoffCanvas'), pts, '₹' + Math.round(xLo).toLocaleString('en-IN'), overlays);
     renderTrend(i, sigma);
-    if ($('stkPayoffNote')) $('stkPayoffNote').textContent = sel.symbol + ' payoff at expiry · spot ₹' + i.spot + ' · breakeven ' + (bes.length ? bes.map(function(b){return '₹'+b.toFixed(0);}).join(' / ') : '—') + ' · max profit ' + (isFinite(maxProfit) ? rs(maxProfit) : 'Unlimited') + ' · max loss ' + rs(maxLoss);
+    if ($('stkPayoffLegs')) $('stkPayoffLegs').textContent = selPay.name + ' legs: ' + selPay.legs.map(legText).join(' + ') +
+      (selPay.exact ? ' (loaded from optimizer — long leg included)' : ' (premiums: inputs or BS model where derived)') + pcrNote;
+    if ($('stkPayoffNote')) $('stkPayoffNote').textContent = sel.symbol + ' payoff · ' + selPay.name + ' at expiry · spot ₹' + i.spot +
+      ' · breakeven ' + (stats.bes.length ? stats.bes.map(function(b){return '₹'+b.toFixed(0);}).join(' / ') : 'none in range') +
+      ' · max profit ' + (isFinite(stats.maxProfit) ? rs(stats.maxProfit) : 'Unlimited') +
+      ' · max loss ' + (isFinite(stats.maxLoss) ? rs(stats.maxLoss) : 'Unlimited (uncapped rally tail)');
     renderAdvisor(i, shares, prem, capital, bes);
     return { i: i, shares: shares, prem: prem, capital: capital };
   }
@@ -24723,10 +24841,14 @@ window.renderTradeLedger = function() {
       if (fp > 0) score += 0; }
     if (isFinite(num('stkFutOiChg'))) reasons.push('Futures OI change ' + num('stkFutOiChg') + '% (manual)' +
       (num('stkFutOiChg') > 0 && isFinite(ret20) && ret20 > 0 ? ' — long build-up ▲' : num('stkFutOiChg') > 0 && isFinite(ret20) && ret20 < 0 ? ' — short build-up ▼' : ''));
-    var verdict = score >= 2 ? 'Bullish' : score <= -2 ? 'Bearish' : 'Neutral / range';
+    var pcrTilt = isFinite(pcr) ? (pcr > 1.2 ? 0.5 : pcr < 0.7 ? -0.5 : 0) : 0;
+    var verdict = score >= 2 ? 'Bullish' : score <= -2 ? 'Bearish'
+      : (score === 1 || (score === 0 && pcrTilt > 0)) ? 'Neutral — bullish tilt'
+      : (score === -1 || (score === 0 && pcrTilt < 0)) ? 'Neutral — bearish tilt' : 'Neutral / range';
     // Heuristic probability from score (not a forecast / no guarantee):
-    var pBull = Math.round(100 / (1 + Math.exp(-0.55 * score)) * 0.8);
-    var pBear = Math.round(100 / (1 + Math.exp(0.55 * score)) * 0.8);
+    var effScore = score + pcrTilt;
+    var pBull = Math.round(100 / (1 + Math.exp(-0.55 * effScore)) * 0.8);
+    var pBear = Math.round(100 / (1 + Math.exp(0.55 * effScore)) * 0.8);
     var pRange = Math.max(0, 100 - pBull - pBear);
     var adj;
     if (verdict === 'Bearish' && isFinite(i.putK) && i.spot < i.putK * 1.03)
@@ -24759,7 +24881,11 @@ window.renderTradeLedger = function() {
     var theta = 0;
     if (isFinite(i.callK)) theta += (bs('CE', i.spot, i.callK, T, iv) - bs('CE', i.spot, i.callK, Math.max(T - 1/365, 0), iv)) * shares;
     if (isFinite(i.putK)) theta += (bs('PE', i.spot, i.putK, T, iv) - bs('PE', i.spot, i.putK, Math.max(T - 1/365, 0), iv)) * shares;
-    var mtm = payoffPerShare(i.spot, i) * shares;
+    // MTM = BS mark vs entry (at entry spot/premiums this is ~0, so
+    // TAKE PROFIT cannot fire on the premium just collected).
+    var mtm = shares * (i.spot - i.cost);
+    if (isFinite(i.putK)) mtm += shares * (i.putPrem - bs('PE', i.spot, i.putK, T, iv));
+    if (isFinite(i.callK)) mtm += shares * (i.callPrem - bs('CE', i.spot, i.callK, T, iv));
     var popW = 0, totW = 0;
     for (var j = 0; j <= 200; j++) { var S = i.spot * (0.4 + 1.2 * j / 200);
       var z = (Math.log(S / i.spot) - (0.065 - iv * iv / 2) * T) / (iv * Math.sqrt(T)); var w = Math.exp(-z * z / 2);
@@ -24768,7 +24894,7 @@ window.renderTradeLedger = function() {
     var pt = prem * 0.5, stop = -2 * Math.max(prem, 1);
     var call = mtm >= pt && prem > 0 ? 'TAKE PROFIT' : (mtm <= stop ? 'STOP / ADJUST' : 'HOLD');
     el.innerHTML = '<b>Adjustment Advisor — ' + call + '</b> <span class="muted">(heuristic — not backtested)</span>' +
-      ' · MTM at spot (expiry payoff) <b>' + rs(mtm) + '</b> · POP (model) <b>' + pop.toFixed(0) + '%</b>' +
+      ' · MTM (BS mark vs entry) <b>' + rs(mtm) + '</b> · POP (model) <b>' + pop.toFixed(0) + '%</b>' +
       ' · Δ approx <b>' + Math.round(delta).toLocaleString('en-IN') + '</b> shares-equiv · θ approx <b>' + rs(theta) + '/day</b> (BS, IV ' + (iv*100).toFixed(0) + '%)' +
       '<br>Triggers: take profit at <b>' + rs(pt) + '</b> (50% premium) · stop/adjust at <b>' + rs(stop) + '</b> (2× premium)' +
       (isFinite(i.putK) ? ' · spot below put strike <b>₹' + i.putK + '</b> = assignment risk' : '') +
@@ -24779,15 +24905,18 @@ window.renderTradeLedger = function() {
   function selectStock(sym) {
     var x = STOCKS.filter(function (r) { return r.symbol === sym; })[0]; if (!x) return;
     sel = x; if ($('stkLot')) $('stkLot').value = x.lot;
+    stkPayoffSpec = null; optRows = [];
+    if ($('stkOptBody')) $('stkOptBody').innerHTML = '<tr><td colspan="10">Stock changed — scanning…</td></tr>';
     renderTable(); renderWheel();
-    var title = $('stockSelTitle');
-    if (title && title.scrollIntoView && typeof window !== 'undefined' && window.innerWidth) { try { title.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }
+    var pane = $('stkPayoffPane') || $('stockSelTitle');
+    var scrollPane = function () { if (pane && pane.scrollIntoView) { try { pane.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} } };
+    scrollPane(); setTimeout(scrollPane, 80);
     autoQuoteAndBacktest();
   }
   function suggestAndModelPremiums() {
     var spot = num('stkSpot'); if (!isFinite(spot)) return;
     var iv = (num('stkBtIv') || 20) / 100, days = Math.max(1, num('stkDays') || 30), T = days / 365;
-    if ($('stkCost')) $('stkCost').value = spot;
+    if ($('stkCost')) $('stkCost').value = Number(spot).toFixed(2);
     var putK = Math.round(spot * 0.95), callK = Math.round(spot * 1.10);
     if ($('stkPutK')) $('stkPutK').value = putK;
     if ($('stkCallK')) $('stkCallK').value = callK;
@@ -24803,7 +24932,7 @@ window.renderTradeLedger = function() {
       .then(function (d) {
         if (sel.symbol !== sym) return;
         if (d && typeof d.price === 'number') {
-          if ($('stkSpot')) $('stkSpot').value = d.price;
+          if ($('stkSpot')) $('stkSpot').value = Number(d.price).toFixed(2);
           if ($('stkQuoteNote')) $('stkQuoteNote').textContent = 'Server quote (delayed, verify) ₹' + d.price + ' fetched ' + new Date().toLocaleTimeString() + ' — not labelled live. Strikes/premiums suggested (BS model) — replace with broker chain.';
           suggestAndModelPremiums(); runOptimizer();
         } else throw new Error('no price');
@@ -24813,7 +24942,7 @@ window.renderTradeLedger = function() {
         var closes = BUNDLED_HIST.closes[sym];
         if (closes && closes.length) {
           var last = closes[closes.length - 1];
-          if ($('stkSpot')) $('stkSpot').value = last;
+          if ($('stkSpot')) $('stkSpot').value = Number(last).toFixed(2);
           if ($('stkQuoteNote')) $('stkQuoteNote').textContent = 'Server quote unavailable/timed out — using bundled last close ₹' + last + ' (11-Dec-2026, Yahoo). Type live spot to override.';
           suggestAndModelPremiums();
         } else if ($('stkQuoteNote')) $('stkQuoteNote').textContent = 'Server quote unavailable/timed out — enter spot manually, then Suggest strikes.';
@@ -24989,6 +25118,8 @@ window.renderTradeLedger = function() {
       pts.push([S, v]); }
     drawLine($('stkBtPayoffCanvas'), pts, '₹' + Math.round(c.spotIn * 0.6).toLocaleString('en-IN'));
     drawLine($('stkBtDailyCanvas'), c.daily.map(function (d, j) { return [j, d.cum]; }), c.entry);
+    var det = $('stkBtDetail');
+    if (det && det.scrollIntoView) setTimeout(function () { try { det.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }, 30);
     if ($('stkBtDailyBody')) $('stkBtDailyBody').innerHTML = c.daily.map(function (d) {
       return '<tr' + (d.cum < 0 ? ' class="tr-loss"' : '') + (c.breakeven === d.date ? ' style="outline:2px solid #2e7d32;"' : '') + '><td>' + d.date + (c.breakeven === d.date ? ' · Breakeven' : '') + '</td><td class="num">₹' + d.close.toFixed(2) + '</td><td class="num">' + rs(d.day) + '</td><td class="num">' + rs(d.cum) + '</td></tr>'; }).join('');
   }
@@ -25023,36 +25154,36 @@ window.renderTradeLedger = function() {
         if(strat==='csccss'){ prem=(putPrem+callPrem)*lot; capital=(cost+putK)*lot;
           payoff=function(S){return payoffPerShare(S,{cost:cost,putK:putK,putPrem:putPrem,callK:callK,callPrem:callPrem})*lot;};
           legs='Shares @'+cost.toFixed(0)+' + SELL '+callK+' CE @'+callPrem.toFixed(2)+' (Δ'+bsDelta('CE',spot,callK,T,iv).toFixed(2)+') + SELL '+putK+' PE @'+putPrem.toFixed(2)+' (Δ'+bsDelta('PE',spot,putK,T,iv).toFixed(2)+')';
-          load={putK:putK,putPrem:putPrem,callK:callK,callPrem:callPrem,days:days};
+          load={putK:putK,putPrem:putPrem,callK:callK,callPrem:callPrem,days:days,payoffStrategy:'csccss',name:'CSCCSS',legs:[{qty:1,type:'SHARE',prem:cost},{qty:-1,type:'PE',K:putK,prem:putPrem},{qty:-1,type:'CE',K:callK,prem:callPrem}]};
         } else if(strat==='csp'||strat==='wheel'){ prem=putPrem*lot; capital=putK*lot;
           payoff=function(S){return (putPrem-Math.max(putK-S,0))*lot;};
           legs='SELL '+putK+' PE @'+putPrem.toFixed(2)+' (Δ'+bsDelta('PE',spot,putK,T,iv).toFixed(2)+', '+pp+'% OTM)';
-          load={putK:putK,putPrem:putPrem,callK:'',callPrem:'',days:days};
+          load={putK:putK,putPrem:putPrem,callK:'',callPrem:'',days:days,payoffStrategy:'csp',name:'Cash-secured put',legs:[{qty:-1,type:'PE',K:putK,prem:putPrem}]};
         } else if(strat==='cc'){ prem=callPrem*lot; capital=cost*lot;
           payoff=function(S){return ((Math.min(S,callK)-cost)+callPrem)*lot;};
           legs='Shares @'+cost.toFixed(0)+' + SELL '+callK+' CE @'+callPrem.toFixed(2)+' (Δ'+bsDelta('CE',spot,callK,T,iv).toFixed(2)+', '+cp+'% OTM)';
-          load={putK:'',putPrem:'',callK:callK,callPrem:callPrem,days:days};
+          load={putK:'',putPrem:'',callK:callK,callPrem:callPrem,days:days,payoffStrategy:'cc',name:'Covered call',legs:[{qty:1,type:'SHARE',prem:cost},{qty:-1,type:'CE',K:callK,prem:callPrem}]};
         } else if(strat==='strangle'){ prem=(putPrem+callPrem)*lot; capital=0.20*spot*lot;
           payoff=function(S){return (putPrem+callPrem-Math.max(putK-S,0)-Math.max(S-callK,0))*lot;};
           legs='SELL '+putK+' PE @'+putPrem.toFixed(2)+' + SELL '+callK+' CE @'+callPrem.toFixed(2)+' (margin est. 20% notional)';
-          load={putK:putK,putPrem:putPrem,callK:callK,callPrem:callPrem,days:days};
+          load={putK:putK,putPrem:putPrem,callK:callK,callPrem:callPrem,days:days,payoffStrategy:'strangle',name:'Short strangle',legs:[{qty:-1,type:'PE',K:putK,prem:putPrem},{qty:-1,type:'CE',K:callK,prem:callPrem}]};
         } else if(strat==='condor'){ var wp=Math.round(spot*(1-(pp+5)/100)), wc=Math.round(spot*(1+(cp+5)/100));
           var wpP=bs('PE',spot,wp,T,iv), wcP=bs('CE',spot,wc,T,iv); prem=(putPrem+callPrem-wpP-wcP)*lot;
           capital=Math.max(putK-wp,wc-callK)*lot;
           payoff=function(S){return (putPrem+callPrem-wpP-wcP-Math.max(putK-S,0)+Math.max(wp-S,0)-Math.max(S-callK,0)+Math.max(S-wc,0))*lot;};
           legs='SELL '+putK+' PE / BUY '+wp+' PE + SELL '+callK+' CE / BUY '+wc+' CE, net @'+(prem/lot).toFixed(2);
-          load={putK:putK,putPrem:putPrem,callK:callK,callPrem:callPrem,days:days,note:'Condor wings BUY '+wp+' PE / BUY '+wc+' CE not in stock builder — add at broker.'};
+          load={putK:putK,putPrem:putPrem,callK:callK,callPrem:callPrem,days:days,payoffStrategy:'condor',name:'Iron condor',legs:[{qty:-1,type:'PE',K:putK,prem:putPrem},{qty:1,type:'PE',K:wp,prem:wpP},{qty:-1,type:'CE',K:callK,prem:callPrem},{qty:1,type:'CE',K:wc,prem:wcP}],note:'Condor wings included in payoff graph.'};
         } else if(strat==='smooth14'){ if(days!==45||pp!==5||cp!==10) return;
           var sk1=Math.round(spot*1.012), sk2=Math.round(spot*1.031); if(sk2<=sk1) sk2=sk1+Math.round(spot*.01);
           var sp1=bs('CE',spot,sk1,T,iv), sp2=bs('CE',spot,sk2,T,iv); prem=(-sp1+4*sp2)*lot; capital=0.25*spot*lot;
           payoff=function(S){return (Math.max(S-sk1,0)-4*Math.max(S-sk2,0)-sp1+4*sp2)*lot;};
           legs='Smooth 1:4 BUY 1× '+sk1+' CE @'+sp1.toFixed(2)+' + SELL 4× '+sk2+' CE @'+sp2.toFixed(2)+' (45D, PT50 target, uncapped rally tail, margin est. 25%)';
-          load={putK:'',putPrem:'',callK:sk2,callPrem:sp2,days:45,note:'Smooth long leg BUY '+sk1+' CE @'+sp1.toFixed(2)+' not in stock builder — add at broker.'};
+          load={putK:'',putPrem:'',callK:sk2,callPrem:sp2,days:45,payoffStrategy:'smooth14',name:'Smooth 1:4',legs:[{qty:1,type:'CE',K:sk1,prem:sp1},{qty:-4,type:'CE',K:sk2,prem:sp2}],note:'Smooth long leg BUY '+sk1+' CE included in payoff graph.'};
         } else { var k1=Math.round(spot*(1+pp/100)), k2=Math.round(spot*(1+cp/100)); if(k2<=k1) return;
           var p1=bs('CE',spot,k1,T,iv), p2=bs('CE',spot,k2,T,iv); prem=(4*p2-p1)*lot; capital=0.20*spot*lot;
           payoff=function(S){return (Math.max(S-k1,0)-4*Math.max(S-k2,0)-p1+4*p2)*lot;};
           legs='BUY 1× '+k1+' CE @'+p1.toFixed(2)+' + SELL 4× '+k2+' CE @'+p2.toFixed(2)+' (margin est., uncapped rally tail)';
-          load={putK:'',putPrem:'',callK:k2,callPrem:p2,days:days,note:'Ratio long leg BUY '+k1+' CE @'+p1.toFixed(2)+' not in stock builder — add at broker.'};
+          load={putK:'',putPrem:'',callK:k2,callPrem:p2,days:days,payoffStrategy:'smooth14',name:'1:4 call ratio',legs:[{qty:1,type:'CE',K:k1,prem:p1},{qty:-4,type:'CE',K:k2,prem:p2}],note:'Ratio long leg BUY '+k1+' CE included in payoff graph.'};
         }
         var maxP=-1e18,maxL=1e18,pop=0,be=null;
         for(var j=0;j<=200;j++){ var S=spot*(0.4+1.2*j/200), v=payoff(S); maxP=Math.max(maxP,v); maxL=Math.min(maxL,v);
@@ -25079,16 +25210,35 @@ window.renderTradeLedger = function() {
     if($('stkPutK')) $('stkPutK').value=L.putK; if($('stkPutPrem')) $('stkPutPrem').value=L.putPrem===''?'':Number(L.putPrem).toFixed(2);
     if($('stkCallK')) $('stkCallK').value=L.callK; if($('stkCallPrem')) $('stkCallPrem').value=L.callPrem===''?'':Number(L.callPrem).toFixed(2);
     if($('stkDays')) $('stkDays').value=L.days;
-    if($('stkOptNote')) $('stkOptNote').textContent='Loaded into stock builder (model premiums — replace with live chain). '+(L.note||'');
-    renderWheel(); }
+    if(L.payoffStrategy && $('stkPayoffStrategy')) $('stkPayoffStrategy').value=L.payoffStrategy;
+    stkPayoffSpec = L.legs ? {strategy:L.payoffStrategy, name:L.name||'Loaded strategy', legs:L.legs} : null;
+    if($('stkOptNote')) $('stkOptNote').textContent='Loaded into stock builder + payoff graph (model premiums — replace with live chain). '+(L.note||'');
+    renderWheel();
+    var pane=$('stkPayoffPane'); if(pane&&pane.scrollIntoView){try{pane.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}} }
   window.loadStockOpt=loadOpt;
   function bind() {
     ['stockSearch', 'stockSort'].forEach(function (id) { if ($(id)) { $(id).addEventListener('input', renderTable); $(id).addEventListener('change', renderTable); } });
     if ($('stockTableBody')) $('stockTableBody').addEventListener('click', function (e) {
-      var t = e.target.closest ? e.target.closest('[data-stock],[data-stock-btn]') : null;
-      if (t) selectStock(t.getAttribute('data-stock') || t.getAttribute('data-stock-btn')); });
+      var t = e.target.closest ? e.target.closest('[data-stock-btn],[data-stock]') : null;
+      if (t) selectStock(t.getAttribute('data-stock-btn') || t.getAttribute('data-stock')); });
+    if ($('stockTableBody')) $('stockTableBody').addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var t = e.target.closest ? e.target.closest('[data-stock]') : null;
+      if (t) { e.preventDefault(); selectStock(t.getAttribute('data-stock')); } });
     ['stkSpot','stkLots','stkLot','stkCost','stkPutK','stkPutPrem','stkCallK','stkCallPrem','stkDays','stkPcrOi','stkPcrVol','stkOiSupport','stkOiResist','stkMaxPain','stkDelivery','stkVolTrend','stkFutPrem','stkFutOiChg'].forEach(function (id) {
-      if ($(id)) $(id).addEventListener('input', renderWheel); });
+      if ($(id)) $(id).addEventListener('input', function () {
+        if (['stkSpot','stkCost','stkPutK','stkPutPrem','stkCallK','stkCallPrem','stkDays'].indexOf(id) >= 0) stkPayoffSpec = null;
+        renderWheel(); }); });
+    ['stkPutPrem','stkCallPrem'].forEach(function (id) {
+      if ($(id)) $(id).addEventListener('change', function () {
+        var v = parseFloat(this.value); if (isFinite(v)) this.value = v.toFixed(2); }); });
+    if ($('stkPayoffStrategy')) $('stkPayoffStrategy').addEventListener('change', function () { stkPayoffSpec = null; renderWheel(); });
+    if ($('stkSmoothWing')) $('stkSmoothWing').addEventListener('change', renderWheel);
+    if ($('stkOptStrategy')) $('stkOptStrategy').addEventListener('change', function () {
+      optRows = [];
+      if ($('stkOptBody')) $('stkOptBody').innerHTML = '<tr><td colspan="10">Strategy changed — scanning…</td></tr>';
+      if (isFinite(num('stkSpot'))) runOptimizer();
+      else if ($('stkOptNote')) $('stkOptNote').textContent = 'Strategy changed — enter spot, then Scan strikes.'; });
     if ($('stkPcrFetchBtn')) $('stkPcrFetchBtn').addEventListener('click', function () {
       if ($('stkPcrNote')) $('stkPcrNote').textContent = 'Trying server chain for ' + sel.symbol + '…';
       fetchTimeout('/api/option-chain?symbol=' + encodeURIComponent(sel.symbol), 8000)
@@ -25116,7 +25266,7 @@ window.renderTradeLedger = function() {
       var sym = sel.symbol.replace('&', '%26') + '.NS';
       if ($('stkQuoteNote')) $('stkQuoteNote').textContent = 'Fetching server quote…';
       fetchTimeout('/api/quote?symbol=' + sym, 8000).then(function (r) { return r.json(); }).then(function (d) {
-        if (d && typeof d.price === 'number') { $('stkSpot').value = d.price; if (!num('stkCost')) $('stkCost').value = d.price;
+        if (d && typeof d.price === 'number') { $('stkSpot').value = Number(d.price).toFixed(2); if (!num('stkCost')) $('stkCost').value = Number(d.price).toFixed(2);
           $('stkQuoteNote').textContent = 'Server quote (delayed, verify) ₹' + d.price + ' fetched ' + new Date().toLocaleTimeString() + ' — not labelled live.';
           renderWheel();
         } else throw new Error('no price');
@@ -25159,6 +25309,10 @@ window.renderTradeLedger = function() {
     if ($('stkBtCycleBody')) $('stkBtCycleBody').addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('[data-bt-cycle]') : null;
       if (t) openCycle(Number(t.getAttribute('data-bt-cycle'))); });
+    if ($('stkBtCycleBody')) $('stkBtCycleBody').addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var t = e.target.closest ? e.target.closest('[data-bt-cycle]') : null;
+      if (t) { e.preventDefault(); openCycle(Number(t.getAttribute('data-bt-cycle'))); } });
     if ($('stkBtBackBtn')) $('stkBtBackBtn').addEventListener('click', function () { $('stkBtDetail').hidden = true; });
   }
   if (document.getElementById('stockTableBody')) { bind(); if ($('stkLot')) $('stkLot').value = sel.lot; renderTable(); renderWheel(); renderCycles(); }
