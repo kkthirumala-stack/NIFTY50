@@ -4732,3 +4732,32 @@ test('adjust16: stocks parity sticky payoff, bundled history, advisor, bt day/fi
   const lossRows = (el(page,'#stkBtCycleBody').innerHTML.match(/data-bt-cycle/g)||[]).length;
   assert.equal(lossRows, cycles.filter(c=>c.pnl<0).length, 'loss filter exact');
 });
+
+test('adjust17: PCR/trend overlays, probability, adjustment, NIFTY strip', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  for (const id of ['stkPcrOi','stkPcrVol','stkOiSupport','stkOiResist','stkMaxPain','stkDelivery','stkVolTrend','stkFutPrem','stkFutOiChg','stkTrend','stkPcrFetchBtn','niftyTrendStrip'])
+    assert.ok(src.includes('id="'+id+'"'), id);
+  assert.ok(src.includes('server chain is NIFTY-only') || src.includes('Server option chain is'), 'honest stock chain label');
+  assert.ok(src.includes('Trend probability (heuristic'), 'probability label');
+  assert.ok(src.includes('Adjustment for current position'), 'stock adjustment');
+  assert.ok(src.includes('PutOI sup') && src.includes('CallOI res') && src.includes('MaxPain') && src.includes('-1σ'), 'graph overlays');
+  const page = makeContext(new Map());
+  const marker = '/* Adjust14: NIFTY 50 Stocks tab';
+  const scriptStart = src.lastIndexOf('<script>', src.indexOf(marker));
+  const end = src.indexOf('</script>', scriptStart);
+  vm.runInContext(src.slice(scriptStart + 8, end), page.ctx, { filename: 'stocks-script17' });
+  const set = (id, v) => { page.ctx.document.getElementById(id).value = String(v); };
+  page.ctx.selectNiftyStock('JSWSTEEL');
+  set('stkSpot',1307.2); set('stkCost',1307.2); set('stkLots',1); set('stkPutK',1242); set('stkPutPrem',20);
+  set('stkCallK',1438); set('stkCallPrem',15); set('stkDays',30); set('stkBtIv',25);
+  set('stkPcrOi',1.35); set('stkOiSupport',1200); set('stkOiResist',1400); set('stkMaxPain',1300); set('stkDelivery',55);
+  page.ctx.renderStockWheel();
+  const tr = el(page,'#stkTrend').innerHTML;
+  assert.ok(/Trend: (Bullish|Bearish|Neutral)/.test(tr), 'verdict');
+  assert.ok(tr.includes('20DMA') && tr.includes('RSI14') && tr.includes('PCR(OI) 1.35'), 'trend reasons');
+  const m = tr.match(/Bullish (\d+)% · Range (\d+)% · Bearish (\d+)%/);
+  assert.ok(m && (+m[1]+ +m[2]+ +m[3]) === 100, 'probabilities sum 100: '+tr.slice(0,200));
+  assert.ok(/HOLD|ADJUST/.test(tr) && tr.includes('Strategy fit'), 'adjustment + fit');
+  set('stkPcrOi',0.55); page.ctx.renderStockWheel();
+  assert.ok(el(page,'#stkTrend').innerHTML.includes('heavy call writing'), 'PCR bearish read');
+});
