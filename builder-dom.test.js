@@ -4594,3 +4594,71 @@ test('adjust13: breakeven-stage column, count, filter, detail mark', async () =>
   const daily = el(page, '#selBtTradeDailyBody').innerHTML;
   assert.ok(daily.includes('tr-breakeven') && daily.includes('Breakeven'), 'breakeven day marked in detail');
 });
+
+// ── Adjust14: NIFTY 50 Stocks tab, CSCCSS builder, backtest, optimizer ──
+test('adjust14: stocks tab 50 constituents, wheel math, cycle backtest, optimizer', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(src.includes('id="mainTab-stocks" data-main-tab="stocks"'), 'stocks tab button');
+  assert.ok(src.includes('id="mainPanel-stocks"'), 'stocks panel');
+  assert.ok(src.includes("'paper', 'stocks', 'more'"), 'TABS includes stocks');
+  assert.ok(src.includes("stocks: 'stocks'"), 'deep link #stocks');
+  assert.ok(src.includes('NO-BUILD'), 'honest verdict label');
+  assert.ok(src.includes('physically delivered'), 'delivery warning');
+  assert.ok(src.includes('model-priced (Black-Scholes'), 'BS label');
+  const page = makeContext(new Map());
+  const marker = '/* Adjust14: NIFTY 50 Stocks tab';
+  const start = src.indexOf('<script>', src.indexOf(marker) - 200);
+  const scriptStart = src.lastIndexOf('<script>', src.indexOf(marker));
+  const end = src.indexOf('</script>', scriptStart);
+  assert.ok(scriptStart > 0 && end > scriptStart, 'stocks script found');
+  vm.runInContext(src.slice(scriptStart + 8, end), page.ctx, { filename: 'stocks-script' });
+  const stocks = page.ctx.NIFTY50_STOCKS;
+  assert.equal(stocks.length, 50, '50 constituents');
+  assert.ok(stocks.some((x) => x.symbol === 'BSE'), 'BSE in (Sep-2026 review)');
+  assert.ok(!stocks.some((x) => x.symbol === 'WIPRO'), 'Wipro out');
+  assert.equal(stocks.find((x) => x.symbol === 'RELIANCE').lot, 500, 'Reliance lot Dec-26');
+  assert.equal(stocks.find((x) => x.symbol === 'HDFCBANK').lot, 650, 'HDFC lot Dec-26');
+  assert.ok(el(page, '#stockTableBody').innerHTML.includes('RELIANCE'), 'table renders');
+  assert.ok(el(page, '#stockCount').textContent.includes('50 of 50'), 'count label');
+  // Wheel math: spot/cost 1000, put 950@10, call 1100@8, lot 500
+  page.ctx.selectNiftyStock('RELIANCE');
+  const set = (id, v) => { page.ctx.document.getElementById(id).value = String(v); };
+  set('stkSpot', 1000); set('stkCost', 1000); set('stkLots', 1); set('stkPutK', 950); set('stkPutPrem', 10);
+  set('stkCallK', 1100); set('stkCallPrem', 8); set('stkDays', 30);
+  const r = page.ctx.renderStockWheel();
+  assert.equal(r.shares, 500); assert.equal(r.prem, 9000);
+  assert.equal(r.capital, 500 * 1000 + 500 * 950, 'capital shares+cash-secured');
+  const sum = el(page, '#stkSummary').innerHTML;
+  assert.ok(sum.includes('Max profit') && sum.includes('Breakeven'), 'summary fields');
+  assert.ok(el(page, '#stkScenarioBody').innerHTML.includes('Put assigned'), 'assignment scenario');
+  assert.ok(el(page, '#stkScenarioBody').innerHTML.includes('Called away'), 'called-away scenario');
+  // Optimizer ranks and loads
+  set('stkBtIv', 20); page.ctx.document.getElementById('stkOptStrategy').value = 'csccss';
+  const opt = page.ctx.runStockOptimizer();
+  assert.ok(opt.length >= 10 && opt[0].score >= opt[1].score, 'optimizer ranked');
+  assert.ok(el(page, '#stkOptBody').innerHTML.includes('★ best'), 'best highlighted');
+  page.ctx.loadStockOpt(0);
+  assert.ok(Number(el(page, '#stkPutK').value) > 0, 'load legs sets put strike');
+  for (const strat of ['csp', 'cc', 'wheel', 'strangle', 'condor', 'ratio']) {
+    page.ctx.document.getElementById('stkOptStrategy').value = strat;
+    assert.ok(page.ctx.runStockOptimizer().length > 0, 'optimizer ' + strat);
+  }
+  // Backtest on synthetic-but-labelled test closes (test fixture only)
+  const rows = [];
+  for (let k = 0; k < 260; k++) {
+    const d = new Date(Date.UTC(2025, 0, 1 + k));
+    rows.push({ date: d.toISOString().slice(0, 10), close: 1000 + 120 * Math.sin(k / 25) + k * 0.4 });
+  }
+  set('stkBtPutPct', 5); set('stkBtCallPct', 10); set('stkBtCost', 200);
+  page.ctx.document.getElementById('stkBtCsccss').checked = true;
+  const cycles = page.ctx.runStockWheelBacktest(rows, 'test fixture');
+  assert.ok(cycles.length >= 10, 'monthly cycles');
+  assert.ok(el(page, '#stkBtSummary').innerHTML.includes('Win'), 'bt summary');
+  assert.ok(el(page, '#stkBtMonthlyBody').innerHTML.includes('<tr'), 'monthly table');
+  assert.ok(el(page, '#stkBtCycleBody').innerHTML.includes('Breakeven') || el(page, '#stkBtCycleBody').innerHTML.includes('No'), 'breakeven column');
+  page.ctx.openStockBtCycle(0);
+  assert.equal(el(page, '#stkBtDetail').hidden, false, 'cycle detail opens');
+  assert.ok(el(page, '#stkBtDailyBody').innerHTML.includes('<tr'), 'daily table');
+  const parsed = page.ctx.parseStockCsv('Date,Close\n2026-01-01,100\n2026-01-02,101.5\n');
+  assert.equal(parsed.length, 2, 'csv parse');
+});

@@ -2327,6 +2327,7 @@
       <button class="main-tab" type="button" role="tab" id="mainTab-ladder" data-main-tab="ladder" aria-selected="false" aria-controls="mainPanel-ladder" tabindex="-1">Ladder</button>
       <button class="main-tab" type="button" role="tab" id="mainTab-analytics" data-main-tab="analytics" aria-selected="false" aria-controls="mainPanel-analytics" tabindex="-1">Analytics</button>
       <button class="main-tab" type="button" role="tab" id="mainTab-paper" data-main-tab="paper" aria-selected="false" aria-controls="mainPanel-paper" tabindex="-1">Paper Trade</button>
+      <button class="main-tab" type="button" role="tab" id="mainTab-stocks" data-main-tab="stocks" aria-selected="false" aria-controls="mainPanel-stocks" tabindex="-1">NIFTY 50 Stocks</button>
       <button class="main-tab" type="button" role="tab" id="mainTab-more" data-main-tab="more" aria-selected="false" aria-controls="mainPanel-more" tabindex="-1">More Tools</button>
     </nav>
     <details class="board quick-launch" aria-label="Quick launch features">
@@ -5364,6 +5365,110 @@
     </div>
     <div class="main-panel" id="mainPanel-analytics" role="tabpanel" aria-labelledby="mainTab-analytics" hidden></div>
     <div class="main-panel" id="mainPanel-paper" role="tabpanel" aria-labelledby="mainTab-paper" hidden></div>
+
+    <div class="main-panel" id="mainPanel-stocks" role="tabpanel" aria-labelledby="mainTab-stocks" hidden>
+      <section class="board" aria-label="NIFTY 50 Stocks" style="padding:14px;">
+        <h2 style="margin:0 0 6px; font-size:16px;">NIFTY 50 Stocks — CSCCSS / Wheel builder</h2>
+        <p class="muted" style="font-size:11.5px; margin:0 0 8px;">Constituents: NSE Indices list effective 30-Sep-2026 (BSE Ltd in, Wipro out), read 4-Dec-2026; lot sizes Dec-2026 contracts from NSE lot-size file (some lots change Jan-2027 — verify with broker). Prices are <b>manual</b> unless fetched via server quote (delayed, labelled) — never presented as live.</p>
+        <p style="font-size:11.5px; margin:0 0 10px; padding:8px; border:1px solid #d4a757; border-radius:8px; background:#fff8e6;"><b>Honest label — heuristic, not validated:</b> Ranjit CSCCSS/Wheel backtested on NIFTY proxy 13-Dec-2026 = <b>NO-BUILD</b> (0.20Δ short put 78.3% win but −₹3,84,184; CSCCSS strangle 71.7%, −₹2,56,930, full costs). Stock options are <b>physically delivered</b>: assignment means paying full strike value + delivery STT/charges and holding shares; a covered call called away delivers shares. Capital-heavy; downside doubles in a crash (shares + assigned put). Paper/education only.</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+          <input id="stockSearch" type="search" placeholder="Search name / symbol / sector" aria-label="Search stocks" style="min-width:220px;">
+          <label style="font-size:11.5px;">Sort <select id="stockSort"><option value="name">Name</option><option value="symbol">Symbol</option><option value="sector">Sector</option><option value="lot">Lot size</option></select></label>
+          <span id="stockCount" class="muted" style="font-size:11.5px;"></span>
+        </div>
+        <div class="table-wrap" style="max-height:320px; overflow:auto;"><table class="payoff-table" style="font-size:11.5px; min-width:640px;">
+          <thead><tr><th>Company</th><th>Symbol</th><th>Sector</th><th class="num">Lot (Dec-26)</th><th></th></tr></thead>
+          <tbody id="stockTableBody"></tbody>
+        </table></div>
+        <h3 id="stockSelTitle" style="font-size:14px; margin:14px 0 6px;">Select a stock</h3>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:11.5px; align-items:end;">
+          <label>Spot ₹ (manual)<br><input id="stkSpot" type="number" step="0.05" min="0" style="width:110px;"></label>
+          <button class="btn" id="stkQuoteBtn" type="button">Fetch server quote</button>
+          <span id="stkQuoteNote" class="muted"></span>
+          <label>Lots<br><input id="stkLots" type="number" step="1" min="1" value="1" style="width:60px;"></label>
+          <label>Shares/lot<br><input id="stkLot" type="number" step="1" min="1" style="width:80px;"></label>
+          <label>Share cost ₹<br><input id="stkCost" type="number" step="0.05" min="0" style="width:110px;"></label>
+          <label>Sell put strike ₹<br><input id="stkPutK" type="number" step="0.05" min="0" style="width:110px;"></label>
+          <label>Put premium ₹<br><input id="stkPutPrem" type="number" step="0.05" min="0" style="width:100px;"></label>
+          <label>Sell call strike ₹<br><input id="stkCallK" type="number" step="0.05" min="0" style="width:110px;"></label>
+          <label>Call premium ₹<br><input id="stkCallPrem" type="number" step="0.05" min="0" style="width:100px;"></label>
+          <label>Days to expiry<br><input id="stkDays" type="number" step="1" min="1" value="30" style="width:70px;"></label>
+          <button class="btn" id="stkSuggestBtn" type="button">Suggest strikes (−5% put / +10% call, heuristic)</button>
+        </div>
+        <div id="stkSummary" style="font-size:12px; margin:10px 0;">Enter spot (manual or server quote), then strikes/premiums from your broker chain.</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr)); gap:12px;">
+          <div><h4 style="margin:4px 0; font-size:12.5px;">Expiry payoff — shares + short call + short put</h4>
+            <canvas id="stkPayoffCanvas" width="640" height="300" style="width:100%; height:300px; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas></div>
+          <div><h4 style="margin:4px 0; font-size:12.5px;">Assignment scenarios</h4>
+            <div class="table-wrap"><table class="payoff-table" style="font-size:11.5px; min-width:420px;">
+            <thead><tr><th>Move</th><th class="num">Price ₹</th><th class="num">P&amp;L ₹</th><th>Status</th></tr></thead>
+            <tbody id="stkScenarioBody"></tbody></table></div></div>
+        </div>
+        <h3 style="font-size:14px; margin:16px 0 6px;">Monthly cycle tracker (paper, this browser)</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:11.5px;">
+          <label>Status <select id="stkCycleStatus"><option>Open</option><option>Assigned</option><option>Called away</option><option>Expired worthless</option><option>Closed</option></select></label>
+          <button class="btn primary" id="stkSaveCycleBtn" type="button">Save current cycle (paper)</button>
+          <span id="stkCycleNote" class="muted"></span>
+        </div>
+        <div class="table-wrap" style="margin-top:8px;"><table class="payoff-table" style="font-size:11.5px; min-width:760px;">
+          <thead><tr><th>Saved</th><th>Stock</th><th class="num">Spot</th><th>Put</th><th>Call</th><th class="num">Premium collected</th><th class="num">Capital</th><th>Status</th><th></th></tr></thead>
+          <tbody id="stkCycleBody"></tbody></table></div>
+        
+        <h3 style="font-size:14px; margin:18px 0 6px;">Stock legs optimizer</h3>
+        <p class="muted" style="font-size:11.5px; margin:0 0 8px;">Scans strike offsets (3–20% OTM, delta shown) × tenors 15/30/45 days. Premiums <b>model-priced Black-Scholes</b> (IV from backtest IV input, r=6.5%) — <b>heuristic, not validated</b>; verify live chain premiums before trading. Rank score = annualized yield % − 10×(max loss ÷ capital). POP = lognormal model estimate.</p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:11.5px; align-items:end;">
+          <label>Strategy <select id="stkOptStrategy">
+            <option value="csccss">CSCCSS (shares + sell call + sell put)</option>
+            <option value="csp">Cash-secured put only</option>
+            <option value="cc">Covered call only</option>
+            <option value="wheel">Wheel (CSP phase)</option>
+            <option value="strangle">Short strangle (adapted)</option>
+            <option value="condor">Iron condor (adapted)</option>
+            <option value="ratio">1:4 call ratio (adapted)</option>
+          </select></label>
+          <button class="btn primary" id="stkOptRunBtn" type="button">Scan strikes</button>
+          <span id="stkOptNote" class="muted"></span>
+        </div>
+        <div class="table-wrap" style="margin-top:8px; max-height:420px; overflow:auto;"><table class="payoff-table" style="font-size:11.5px; min-width:900px;">
+          <thead><tr><th></th><th>Legs (model premium)</th><th class="num">Tenor</th><th class="num">Yield p.a. on capital</th><th class="num">Breakeven cushion</th><th class="num">Max profit</th><th class="num">Max loss</th><th class="num">POP (model)</th><th class="num">Capital</th><th></th></tr></thead>
+          <tbody id="stkOptBody"><tr><td colspan="10">Enter spot, then Scan strikes.</td></tr></tbody></table></div>
+        <h3 style="font-size:14px; margin:18px 0 6px;">Backtest — monthly wheel / CSCCSS cycles (selected stock)</h3>
+        <p class="muted" style="font-size:11.5px; margin:0 0 8px;">Sequential monthly cycles: sell cash-secured put → if assigned, hold shares and sell covered calls (+ CSCCSS put if enabled) until called away, then repeat. <b>Option premiums are model-priced (Black-Scholes, IV input below, r=6.5%) — not traded prices.</b> Daily closes: tries public Yahoo chart for SYMBOL.NS; if unavailable (CORS/blocked), upload a price-history CSV (Date,Close) from NSE/broker — data source and range are labelled on results. Never fabricated. Costs: flat ₹ per cycle input; delivery STT/tax/dividends not modelled — real results will differ.</p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:11.5px; align-items:end;">
+          <label>IV %<br><input id="stkBtIv" type="number" step="0.5" min="1" value="20" style="width:70px;"></label>
+          <label>Put OTM %<br><input id="stkBtPutPct" type="number" step="0.5" min="0" value="5" style="width:70px;"></label>
+          <label>Call OTM %<br><input id="stkBtCallPct" type="number" step="0.5" min="0" value="10" style="width:70px;"></label>
+          <label><input id="stkBtCsccss" type="checkbox" checked> CSCCSS extra put while holding</label>
+          <label>Cost ₹/cycle<br><input id="stkBtCost" type="number" step="10" min="0" value="200" style="width:80px;"></label>
+          <button class="btn" id="stkBtFetchBtn" type="button">Fetch history &amp; run</button>
+          <label>or upload CSV <input id="stkBtCsv" type="file" accept=".csv,text/csv"></label>
+        </div>
+        <div id="stkBtNote" class="muted" style="font-size:11.5px; margin:8px 0;">No backtest run yet.</div>
+        <div id="stkBtSummary" style="font-size:12px; margin:8px 0;"></div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr)); gap:12px;">
+          <div><h4 style="margin:4px 0; font-size:12.5px;">Monthly profit (by cycle exit month)</h4>
+            <canvas id="stkBtMonthlyCanvas" width="640" height="260" style="width:100%; height:260px; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas>
+            <div class="table-wrap" style="max-height:240px; overflow:auto;"><table class="payoff-table" style="font-size:11.5px; min-width:380px;">
+            <thead><tr><th>Month</th><th class="num">Cycles</th><th class="num">Profit ₹</th><th class="num">Cumulative ₹</th></tr></thead>
+            <tbody id="stkBtMonthlyBody"></tbody></table></div></div>
+          <div><h4 style="margin:4px 0; font-size:12.5px;">Cycle details (click a cycle)</h4>
+            <div class="table-wrap" style="max-height:500px; overflow:auto;"><table class="payoff-table" style="font-size:11.5px; min-width:720px;">
+            <thead><tr><th>Entry</th><th>Exit</th><th>Phase</th><th class="num">Spot entry→exit</th><th class="num">Premium ₹</th><th>Breakeven stage</th><th class="num">P&amp;L ₹</th><th class="num">Cumulative ₹</th></tr></thead>
+            <tbody id="stkBtCycleBody"></tbody></table></div></div>
+        </div>
+        <div id="stkBtDetail" hidden>
+          <h4 id="stkBtDetailTitle" style="font-size:13px; margin:14px 0 6px;"></h4>
+          <button class="btn" id="stkBtBackBtn" type="button">← Back to cycles</button>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr)); gap:12px; margin-top:8px;">
+            <div><h5 style="margin:4px 0; font-size:12px;">Payoff at exit</h5><canvas id="stkBtPayoffCanvas" width="640" height="280" style="width:100%; height:280px; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas></div>
+            <div><h5 style="margin:4px 0; font-size:12px;">Day-by-day P&amp;L (BS marks, model)</h5><canvas id="stkBtDailyCanvas" width="640" height="280" style="width:100%; height:280px; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas>
+            <div class="table-wrap" style="max-height:240px; overflow:auto;"><table class="payoff-table" style="font-size:11.5px; min-width:380px;">
+            <thead><tr><th>Date</th><th class="num">Close ₹</th><th class="num">Day P&amp;L ₹</th><th class="num">Cumulative ₹</th></tr></thead>
+            <tbody id="stkBtDailyBody"></tbody></table></div></div>
+          </div>
+        </div>
+      </section>
+    </div>
     <div class="main-panel" id="mainPanel-more" role="tabpanel" aria-labelledby="mainTab-more" hidden>
       <section class="board" aria-label="Specialist pages" style="padding:14px; margin-bottom:12px;">
         <h2 style="margin:0 0 6px; font-size:15px;">Specialist tools — now tabs on this page</h2>
@@ -5419,7 +5524,7 @@
       ['details[aria-label="Trading system reference"]', 'more'],
       ['#section-scorecards', 'more'], ['#section-stratjson', 'more']
     ];
-    var TABS = ['trade', 'chain', 'portfolio', 'backtest', 'dashboard', 'scenario', 'optimizer', 'ratio', 'ladder', 'analytics', 'paper', 'more'];
+    var TABS = ['trade', 'chain', 'portfolio', 'backtest', 'dashboard', 'scenario', 'optimizer', 'ratio', 'ladder', 'analytics', 'paper', 'stocks', 'more'];
     function panel(tab) { return document.getElementById('mainPanel-' + tab); }
     MAP.forEach(function (pair) {
       var el = document.querySelector(pair[0]);
@@ -5448,7 +5553,7 @@
       if (host) return host.id.replace('mainPanel-', '');
       return 'trade';
     };
-    var HASH_TABS = { trade: 'trade', builder: 'trade', chain: 'chain', 'option-chain': 'chain', portfolio: 'portfolio', backtest: 'backtest', dashboard: 'dashboard', scenario: 'scenario', optimizer: 'optimizer', ratio: 'ratio', ladder: 'ladder', analytics: 'analytics', paper: 'paper', more: 'more' };
+    var HASH_TABS = { trade: 'trade', builder: 'trade', chain: 'chain', 'option-chain': 'chain', portfolio: 'portfolio', backtest: 'backtest', dashboard: 'dashboard', scenario: 'scenario', optimizer: 'optimizer', ratio: 'ratio', ladder: 'ladder', analytics: 'analytics', paper: 'paper', stocks: 'stocks', more: 'more' };
     function tabFromHash() {
       var h = String(window.location.hash || '').replace(/^#/, '').toLowerCase();
       return HASH_TABS[h] || null;
@@ -24380,5 +24485,367 @@ window.renderTradeLedger = function() {
 
 </script>
 
+
+<script>
+/* Adjust14: NIFTY 50 Stocks tab — CSCCSS/Wheel builder + monthly-cycle
+   backtest. Constituents NSE Indices effective 30-Sep-2026; lots Dec-2026.
+   Prices manual or server quote (labelled); backtest closes from public
+   Yahoo chart attempt or user CSV; premiums BS model-priced. Heuristic. */
+(function () {
+  'use strict';
+  var STOCKS = [
+    ['Adani Enterprises','ADANIENT','Metals & Mining',309],['Adani Ports and SEZ','ADANIPORTS','Services',475],
+    ['Apollo Hospitals','APOLLOHOSP','Healthcare',125],['Asian Paints','ASIANPAINT','Consumer Durables',250],
+    ['Axis Bank','AXISBANK','Financial Services',625],['BSE Ltd','BSE','Financial Services',200],
+    ['Bajaj Auto','BAJAJ-AUTO','Automobile',75],['Bajaj Finance','BAJFINANCE','Financial Services',750],
+    ['Bajaj Finserv','BAJAJFINSV','Financial Services',300],['Bharat Electronics','BEL','Capital Goods',1425],
+    ['Bharti Airtel','BHARTIARTL','Telecommunication',475],['Cipla','CIPLA','Healthcare',425],
+    ['Coal India','COALINDIA','Oil, Gas & Fuels',1350],["Dr. Reddy's Laboratories",'DRREDDY','Healthcare',625],
+    ['Eicher Motors','EICHERMOT','Automobile',100],['Eternal','ETERNAL','Consumer Services',2425],
+    ['Grasim Industries','GRASIM','Construction Materials',250],['HCL Technologies','HCLTECH','Information Technology',400],
+    ['HDFC Bank','HDFCBANK','Financial Services',650],['HDFC Life Insurance','HDFCLIFE','Financial Services',1100],
+    ['Hindalco Industries','HINDALCO','Metals & Mining',700],['Hindustan Unilever','HINDUNILVR','FMCG',300],
+    ['ICICI Bank','ICICIBANK','Financial Services',700],['ITC','ITC','FMCG',1725],
+    ['Infosys','INFY','Information Technology',400],['InterGlobe Aviation (IndiGo)','INDIGO','Services',150],
+    ['JSW Steel','JSWSTEEL','Metals & Mining',675],['Jio Financial Services','JIOFIN','Financial Services',2350],
+    ['Kotak Mahindra Bank','KOTAKBANK','Financial Services',2000],['Larsen & Toubro','LT','Construction',175],
+    ['Mahindra & Mahindra','M&M','Automobile',200],['Maruti Suzuki India','MARUTI','Automobile',50],
+    ['Max Healthcare Institute','MAXHEALTH','Healthcare',525],['NTPC','NTPC','Power',1500],
+    ['Nestle India','NESTLEIND','FMCG',500],['Oil & Natural Gas Corporation','ONGC','Oil, Gas & Fuels',2250],
+    ['Power Grid Corporation','POWERGRID','Power',1900],['Reliance Industries','RELIANCE','Oil, Gas & Fuels',500],
+    ['SBI Life Insurance','SBILIFE','Financial Services',375],['Shriram Finance','SHRIRAMFIN','Financial Services',825],
+    ['State Bank of India','SBIN','Financial Services',750],['Sun Pharmaceutical','SUNPHARMA','Healthcare',350],
+    ['Tata Consultancy Services','TCS','Information Technology',225],['Tata Consumer Products','TATACONSUM','FMCG',550],
+    ['Tata Motors Passenger Vehicles','TMPV','Automobile',1600],['Tata Steel','TATASTEEL','Metals & Mining',2750],
+    ['Tech Mahindra','TECHM','Information Technology',1200],['Titan Company','TITAN','Consumer Durables',175],
+    ['Trent','TRENT','Consumer Services',225],['UltraTech Cement','ULTRACEMCO','Construction Materials',50]
+  ].map(function (r) { return { name: r[0], symbol: r[1], sector: r[2], lot: r[3] }; });
+  window.NIFTY50_STOCKS = STOCKS;
+  var sel = STOCKS[37]; // Reliance default selection (no price assumed)
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); };
+  var rs = function (v) { return (v < 0 ? '-₹' : '₹') + Math.abs(Math.round(v)).toLocaleString('en-IN'); };
+  var num = function (id) { var v = parseFloat(($(id) || {}).value); return isFinite(v) ? v : NaN; };
+
+  function renderTable() {
+    var q = (($('stockSearch') || {}).value || '').toLowerCase();
+    var sort = ($('stockSort') || {}).value || 'name';
+    var rows = STOCKS.filter(function (x) { return !q || (x.name + ' ' + x.symbol + ' ' + x.sector).toLowerCase().indexOf(q) >= 0; });
+    rows.sort(function (a, b) { return sort === 'lot' ? a.lot - b.lot : String(a[sort]).localeCompare(String(b[sort])); });
+    if ($('stockCount')) $('stockCount').textContent = rows.length + ' of 50 stocks · list effective 30-Sep-2026 · lots Dec-2026';
+    if ($('stockTableBody')) $('stockTableBody').innerHTML = rows.map(function (x) {
+      return '<tr data-stock="' + esc(x.symbol) + '" tabindex="0" style="cursor:pointer;' + (sel && sel.symbol === x.symbol ? 'background:#e8f2ff;' : '') + '"><td>' + esc(x.name) + '</td><td><b>' + esc(x.symbol) + '</b></td><td>' + esc(x.sector) + '</td><td class="num">' + x.lot.toLocaleString('en-IN') + '</td><td><button class="btn small" type="button" data-stock-btn="' + esc(x.symbol) + '">Select</button></td></tr>';
+    }).join('') || '<tr><td colspan="5">No stock matches — clear search.</td></tr>';
+  }
+  function inputs() {
+    return { spot: num('stkSpot'), lots: Math.max(1, num('stkLots') || 1), lot: num('stkLot'), cost: num('stkCost'),
+      putK: num('stkPutK'), putPrem: num('stkPutPrem') || 0, callK: num('stkCallK'), callPrem: num('stkCallPrem') || 0,
+      days: Math.max(1, num('stkDays') || 30) };
+  }
+  function payoffPerShare(S, i) {
+    var v = (S - i.cost) + i.putPrem + i.callPrem;
+    if (isFinite(i.putK)) v -= Math.max(i.putK - S, 0);
+    if (isFinite(i.callK)) v -= Math.max(S - i.callK, 0);
+    return v;
+  }
+  function drawLine(canvas, pts, zeroLabel) {
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext('2d'); if (!ctx) return;
+    var W = canvas.width || 640, H = canvas.height || 300, pad = 44;
+    ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    if (!pts.length) { ctx.fillStyle = '#666'; ctx.fillText('Enter spot/strikes to draw payoff', 20, 30); return; }
+    var xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min(0, Math.min.apply(null, ys)), y1 = Math.max(0, Math.max.apply(null, ys));
+    if (y1 === y0) y1 = y0 + 1;
+    var X = function (x) { return pad + (x - x0) / (x1 - x0 || 1) * (W - pad - 12); };
+    var Y = function (y) { return H - 30 - (y - y0) / (y1 - y0) * (H - 56); };
+    ctx.strokeStyle = '#bbb'; ctx.beginPath(); ctx.moveTo(pad, Y(0)); ctx.lineTo(W - 12, Y(0)); ctx.stroke();
+    ctx.strokeStyle = '#1565c0'; ctx.lineWidth = 2; ctx.beginPath();
+    pts.forEach(function (p, k) { if (k) ctx.lineTo(X(p[0]), Y(p[1])); else ctx.moveTo(X(p[0]), Y(p[1])); });
+    ctx.stroke(); ctx.lineWidth = 1; ctx.fillStyle = '#333'; ctx.font = '11px sans-serif';
+    ctx.fillText(rs(y1), 4, Y(y1) + 4); ctx.fillText(rs(y0), 4, Y(y0) + 4);
+    ctx.fillText(zeroLabel || '', pad, H - 10); ctx.fillText('₹' + Math.round(x1).toLocaleString('en-IN'), W - 70, H - 10);
+  }
+  function renderWheel() {
+    var i = inputs(), shares = i.lots * i.lot;
+    if ($('stockSelTitle')) $('stockSelTitle').textContent = sel.name + ' (' + sel.symbol + ') · ' + sel.sector + ' · lot ' + sel.lot;
+    if (!isFinite(i.spot) || !isFinite(i.cost) || !isFinite(shares)) {
+      if ($('stkSummary')) $('stkSummary').innerHTML = 'Enter spot (manual or server quote) and share cost, then strikes/premiums from your broker chain. No price is assumed.';
+      if ($('stkScenarioBody')) $('stkScenarioBody').innerHTML = '<tr><td colspan="4">Awaiting spot/cost.</td></tr>';
+      drawLine($('stkPayoffCanvas'), []); return null;
+    }
+    var prem = (i.putPrem + i.callPrem) * shares;
+    var capital = shares * i.cost + (isFinite(i.putK) ? shares * i.putK : 0);
+    var maxProfit = isFinite(i.callK) ? payoffPerShare(i.callK, i) * shares : Infinity;
+    var maxLoss = payoffPerShare(0, i) * shares;
+    var premPer = i.putPrem + i.callPrem, bes = [];
+    if (isFinite(i.putK)) { var b1 = (i.cost + i.putK - premPer) / 2; if (b1 >= 0 && b1 < i.putK) bes.push(b1); }
+    var b2 = i.cost - premPer; if ((!isFinite(i.putK) || b2 >= i.putK) && (!isFinite(i.callK) || b2 <= i.callK)) bes.push(b2);
+    var yld = capital > 0 ? prem / capital * 365 / i.days * 100 : NaN;
+    if ($('stkSummary')) $('stkSummary').innerHTML =
+      '<b>' + shares.toLocaleString('en-IN') + ' shares</b> · Capital required (shares + cash-secured put) <b>' + rs(capital) + '</b> · Premium collected <b>' + rs(prem) + '</b>' +
+      ' · Annualized premium yield on capital <b>' + (isFinite(yld) ? yld.toFixed(1) + '%' : '--') + '</b> (' + i.days + ' days, before costs/tax)' +
+      ' · Max profit <b>' + (isFinite(maxProfit) ? rs(maxProfit) : 'Unlimited') + '</b> · Max loss (stock → 0, put assigned) <b>' + rs(maxLoss) + '</b>' +
+      ' · Breakeven' + (bes.length > 1 ? 's' : '') + ' <b>' + (bes.length ? bes.map(function (b) { return '₹' + b.toFixed(2); }).join(' / ') : 'none in range') + '</b>';
+    if ($('stkScenarioBody')) $('stkScenarioBody').innerHTML = [-20,-15,-10,-5,0,5,10,15,20].map(function (m) {
+      var S = i.spot * (1 + m / 100), pnl = payoffPerShare(S, i) * shares;
+      var st = isFinite(i.putK) && S < i.putK ? 'Put assigned — buy 2nd lot' : (isFinite(i.callK) && S > i.callK ? 'Called away — deliver shares' : 'Keep shares, premiums kept');
+      return '<tr' + (pnl < 0 ? ' class="tr-loss"' : '') + '><td>' + (m > 0 ? '+' : '') + m + '%</td><td class="num">₹' + S.toFixed(2) + '</td><td class="num">' + rs(pnl) + '</td><td>' + st + '</td></tr>';
+    }).join('');
+    var pts = []; for (var k = 0; k <= 60; k++) { var S = i.spot * (0.6 + 0.8 * k / 60); pts.push([S, payoffPerShare(S, i) * shares]); }
+    drawLine($('stkPayoffCanvas'), pts, '₹' + Math.round(i.spot * 0.6).toLocaleString('en-IN'));
+    return { i: i, shares: shares, prem: prem, capital: capital };
+  }
+  function selectStock(sym) {
+    var x = STOCKS.filter(function (r) { return r.symbol === sym; })[0]; if (!x) return;
+    sel = x; if ($('stkLot')) $('stkLot').value = x.lot;
+    if ($('stkQuoteNote')) $('stkQuoteNote').textContent = 'Price manual — fetch server quote or type spot.';
+    renderTable(); renderWheel();
+  }
+  window.selectNiftyStock = selectStock; window.renderStockWheel = renderWheel;
+
+  function cycles() { try { return JSON.parse(localStorage.getItem('niftyStocksWheelV1') || '[]'); } catch (e) { return []; } }
+  function renderCycles() {
+    var rows = cycles();
+    if ($('stkCycleBody')) $('stkCycleBody').innerHTML = rows.map(function (c, k) {
+      return '<tr><td>' + esc(c.saved) + '</td><td><b>' + esc(c.symbol) + '</b></td><td class="num">₹' + Number(c.spot).toFixed(2) + '</td><td>' + esc(c.put) + '</td><td>' + esc(c.call) + '</td><td class="num">' + rs(c.premium) + '</td><td class="num">' + rs(c.capital) + '</td><td>' + esc(c.status) + '</td><td><button class="btn small" type="button" data-cycle-del="' + k + '">Delete</button></td></tr>';
+    }).join('') || '<tr><td colspan="9">No paper cycles saved yet.</td></tr>';
+    if ($('stkCycleNote')) $('stkCycleNote').textContent = rows.length ? rows.length + ' cycle(s) · premium collected ' + rs(rows.reduce(function (a, c) { return a + c.premium; }, 0)) : '';
+  }
+
+  // ---- Backtest: sequential monthly wheel/CSCCSS on daily closes ----
+  function normCdf(x) { return 0.5 * (1 + erf(x / Math.SQRT2)); }
+  function erf(x) { var s = x < 0 ? -1 : 1; x = Math.abs(x); var t = 1 / (1 + 0.3275911 * x);
+    var y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return s * y; }
+  function bs(type, S, K, T, iv) {
+    if (T <= 0 || iv <= 0) return type === 'CE' ? Math.max(S - K, 0) : Math.max(K - S, 0);
+    var d1 = (Math.log(S / K) + (0.065 + iv * iv / 2) * T) / (iv * Math.sqrt(T)), d2 = d1 - iv * Math.sqrt(T);
+    return type === 'CE' ? S * normCdf(d1) - K * Math.exp(-0.065 * T) * normCdf(d2)
+                         : K * Math.exp(-0.065 * T) * normCdf(-d2) - S * normCdf(-d1);
+  }
+  var btCycles = [], btRows = [];
+  function runBacktest(rows, sourceLabel) {
+    btRows = rows;
+    var iv = (num('stkBtIv') || 20) / 100, putPct = (num('stkBtPutPct') || 0) / 100, callPct = (num('stkBtCallPct') || 0) / 100;
+    var csccss = !!($('stkBtCsccss') && $('stkBtCsccss').checked), cost = num('stkBtCost') || 0;
+    var lot = sel.lot, holding = null; btCycles = [];
+    // monthly cycles: entry index i, exit ~21 trading days later
+    for (var i = 0; i + 21 < rows.length; ) {
+      var e = rows[i], x = rows[i + 21], T = 30 / 365;
+      var cyc = { entry: e.date, exit: x.date, spotIn: e.close, spotOut: x.close, daily: [] };
+      if (!holding) {
+        cyc.phase = 'Cash-secured put'; cyc.putK = Math.round(e.close * (1 - putPct));
+        cyc.putPrem = bs('PE', e.close, cyc.putK, T, iv); cyc.callK = NaN; cyc.callPrem = 0; cyc.costBasis = NaN;
+        var assigned = x.close < cyc.putK;
+        cyc.premium = cyc.putPrem * lot;
+        cyc.pnl = cyc.premium - cost; // assignment itself is share purchase, P&L marked in holding phase
+        cyc.status = assigned ? 'Assigned' : 'Expired worthless';
+        if (assigned) holding = { cost: cyc.putK, since: x.date };
+        cyc.mark = function (S, t) { return (cyc.putPrem - bs('PE', S, cyc.putK, t, iv)) * lot - cost; };
+      } else {
+        cyc.phase = csccss ? 'Covered call + CSCCSS put' : 'Covered call';
+        cyc.costBasis = holding.cost;
+        cyc.callK = Math.round(e.close * (1 + callPct)); cyc.callPrem = bs('CE', e.close, cyc.callK, T, iv);
+        cyc.putK = csccss ? Math.round(e.close * (1 - putPct)) : NaN;
+        cyc.putPrem = csccss ? bs('PE', e.close, cyc.putK, T, iv) : 0;
+        cyc.premium = (cyc.callPrem + cyc.putPrem) * lot;
+        var called = x.close > cyc.callK, putAssigned = csccss && x.close < cyc.putK;
+        var sharePnl = ((called ? cyc.callK : x.close) - holding.cost) * lot;
+        var putPnl = csccss ? (cyc.putPrem - Math.max(cyc.putK - x.close, 0)) * lot : 0;
+        cyc.pnl = sharePnl + cyc.callPrem * lot + putPnl - cost;
+        cyc.status = called ? 'Called away' : (putAssigned ? 'Put assigned (2nd lot — averaged)' : 'Holding');
+        if (called) holding = null;
+        else if (putAssigned) holding.cost = (holding.cost + cyc.putK) / 2; // two lots, next cycle still one-lot model (labelled)
+        else holding.cost = x.close; // mark-to-market basis so cycle P&Ls sum without double count
+        (function (c) { c.mark = function (S, t) { return ((Math.min(S, c.callK)) - c.costBasis) * lot + (c.callPrem - bs('CE', S, c.callK, t, iv)) * lot + (isFinite(c.putK) ? (c.putPrem - bs('PE', S, c.putK, t, iv)) * lot : 0) - cost; }; })(cyc);
+      }
+      // day-by-day marks + breakeven stage (negative then recovered >=0)
+      var wasNeg = false, be = null, prev = 0;
+      for (var d = i; d <= i + 21; d++) {
+        var t = Math.max(0, (21 - (d - i))) / 365, m = (d === i + 21) ? cyc.pnl : cyc.mark(rows[d].close, t);
+        if (d > i && m < 0) wasNeg = true;
+        if (wasNeg && m >= 0 && !be) be = rows[d].date;
+        cyc.daily.push({ date: rows[d].date, close: rows[d].close, cum: m, day: m - prev }); prev = m;
+      }
+      cyc.breakeven = be; btCycles.push(cyc); i += 21;
+    }
+    var total = btCycles.reduce(function (a, c) { return a + c.pnl; }, 0);
+    var wins = btCycles.filter(function (c) { return c.pnl > 0; }).length;
+    var cum = 0, peak = 0, dd = 0, worst = btCycles.length ? Math.min.apply(null, btCycles.map(function (c) { return c.pnl; })) : 0;
+    btCycles.forEach(function (c) { cum += c.pnl; c.cum = cum; peak = Math.max(peak, cum); dd = Math.min(dd, cum - peak); });
+    var beCount = btCycles.filter(function (c) { return c.breakeven; }).length;
+    if ($('stkBtNote')) $('stkBtNote').textContent = 'Data: ' + sourceLabel + ' · ' + rows.length + ' daily closes ' + rows[0].date + ' → ' + rows[rows.length - 1].date + ' · premiums BS model IV ' + (iv * 100) + '% · lot ' + lot + ' · one-lot model, delivery STT/tax/dividends excluded.';
+    if ($('stkBtSummary')) $('stkBtSummary').innerHTML = btCycles.length ?
+      '<b>' + sel.symbol + ' wheel/CSCCSS:</b> ' + btCycles.length + ' cycles · Win ' + (wins / btCycles.length * 100).toFixed(1) + '% · Total P&amp;L <b>' + rs(total) + '</b> · Avg ' + rs(total / btCycles.length) + ' · Worst ' + rs(worst) + ' · Max DD ' + rs(dd) + ' · Breakeven reached: ' + beCount + ' of ' + btCycles.length + ' cycles' +
+      (holding ? ' · Still holding shares at end (marked at last close)' : '') : 'Not enough history (need >21 trading days).';
+    var months = {};
+    btCycles.forEach(function (c) { var m = c.exit.slice(0, 7); (months[m] = months[m] || { n: 0, p: 0 }).n++; months[m].p += c.pnl; });
+    var mcum = 0, mkeys = Object.keys(months).sort();
+    if ($('stkBtMonthlyBody')) $('stkBtMonthlyBody').innerHTML = mkeys.map(function (m) { mcum += months[m].p;
+      return '<tr' + (months[m].p < 0 ? ' class="tr-loss"' : '') + '><td>' + m + '</td><td class="num">' + months[m].n + '</td><td class="num">' + rs(months[m].p) + '</td><td class="num">' + rs(mcum) + '</td></tr>'; }).join('');
+    drawLine($('stkBtMonthlyCanvas'), mkeys.map(function (m, k) { return [k + 1, months[m].p]; }), 'month 1');
+    if ($('stkBtCycleBody')) $('stkBtCycleBody').innerHTML = btCycles.map(function (c, k) {
+      return '<tr data-bt-cycle="' + k + '" tabindex="0" style="cursor:pointer;"' + (c.pnl < 0 ? ' class="tr-loss"' : '') + '><td>' + c.entry + '</td><td>' + c.exit + '</td><td>' + esc(c.phase) + ' · ' + esc(c.status) + '</td><td class="num">₹' + c.spotIn.toFixed(0) + '→₹' + c.spotOut.toFixed(0) + '</td><td class="num">' + rs(c.premium) + '</td><td>' + (c.breakeven ? '<b>Yes · ' + c.breakeven + '</b>' : 'No') + '</td><td class="num">' + rs(c.pnl) + '</td><td class="num">' + rs(c.cum) + '</td></tr>';
+    }).join('');
+    if ($('stkBtDetail')) $('stkBtDetail').hidden = true;
+    return btCycles;
+  }
+  window.runStockWheelBacktest = runBacktest;
+  function openCycle(k) {
+    var c = btCycles[k]; if (!c) return;
+    if ($('stkBtDetail')) $('stkBtDetail').hidden = false;
+    if ($('stkBtDetailTitle')) $('stkBtDetailTitle').textContent = 'Cycle ' + c.entry + ' → ' + c.exit + ' · ' + c.phase + ' · ' + c.status + ' · P&L ' + rs(c.pnl) + (c.breakeven ? ' · Breakeven ' + c.breakeven : '');
+    var i = { cost: isFinite(c.costBasis) ? c.costBasis : c.spotIn, putK: c.putK, putPrem: c.putPrem || 0, callK: c.callK, callPrem: c.callPrem || 0 };
+    var pts = []; for (var j = 0; j <= 60; j++) { var S = c.spotIn * (0.6 + 0.8 * j / 60);
+      var v = isFinite(c.costBasis) ? payoffPerShare(S, i) * sel.lot : ((c.putPrem || 0) - Math.max(c.putK - S, 0)) * sel.lot;
+      pts.push([S, v]); }
+    drawLine($('stkBtPayoffCanvas'), pts, '₹' + Math.round(c.spotIn * 0.6).toLocaleString('en-IN'));
+    drawLine($('stkBtDailyCanvas'), c.daily.map(function (d, j) { return [j, d.cum]; }), c.entry);
+    if ($('stkBtDailyBody')) $('stkBtDailyBody').innerHTML = c.daily.map(function (d) {
+      return '<tr' + (d.cum < 0 ? ' class="tr-loss"' : '') + (c.breakeven === d.date ? ' style="outline:2px solid #2e7d32;"' : '') + '><td>' + d.date + (c.breakeven === d.date ? ' · Breakeven' : '') + '</td><td class="num">₹' + d.close.toFixed(2) + '</td><td class="num">' + rs(d.day) + '</td><td class="num">' + rs(d.cum) + '</td></tr>'; }).join('');
+  }
+  window.openStockBtCycle = openCycle;
+  function parseCsv(text) {
+    var lines = String(text).trim().split(/\r?\n/), head = lines[0].toLowerCase().split(',');
+    var di = head.findIndex(function (h) { return h.indexOf('date') >= 0; });
+    var ci = head.findIndex(function (h) { return h.indexOf('close') >= 0; });
+    if (di < 0) di = 0; if (ci < 0) ci = head.length - 1;
+    var rows = [];
+    lines.slice(1).forEach(function (ln) { var f = ln.split(','); var close = parseFloat(f[ci]);
+      var date = (f[di] || '').trim().slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date) && isFinite(close) && close > 0) rows.push({ date: date, close: close }); });
+    rows.sort(function (a, b) { return a.date < b.date ? -1 : 1; }); return rows;
+  }
+  window.parseStockCsv = parseCsv;
+
+
+  // ---- Stock legs optimizer (BS model, heuristic) ----
+  function bsDelta(type,S,K,T,iv){ if(T<=0||iv<=0) return 0; var d1=(Math.log(S/K)+(0.065+iv*iv/2)*T)/(iv*Math.sqrt(T)); return type==='CE'?normCdf(d1):normCdf(d1)-1; }
+  var optRows=[];
+  function runOptimizer(){
+    var spot=num('stkSpot'), iv=(num('stkBtIv')||20)/100, lot=sel.lot, strat=($('stkOptStrategy')||{}).value||'csccss';
+    if(!isFinite(spot)){ if($('stkOptNote')) $('stkOptNote').textContent='Enter spot first (manual or server quote).'; return []; }
+    var cost=isFinite(num('stkCost'))?num('stkCost'):spot, out=[];
+    [15,30,45].forEach(function(days){ var T=days/365;
+      [3,5,7,10,12,15,20].forEach(function(pp){ [5,7,10,12,15,20].forEach(function(cp){
+        var putK=Math.round(spot*(1-pp/100)), callK=Math.round(spot*(1+cp/100));
+        var putPrem=bs('PE',spot,putK,T,iv), callPrem=bs('CE',spot,callK,T,iv);
+        var legs, payoff, capital, prem, load;
+        if(strat==='csccss'||strat==='wheel'&&false){ }
+        if(strat==='csccss'){ prem=(putPrem+callPrem)*lot; capital=(cost+putK)*lot;
+          payoff=function(S){return payoffPerShare(S,{cost:cost,putK:putK,putPrem:putPrem,callK:callK,callPrem:callPrem})*lot;};
+          legs='Shares @'+cost.toFixed(0)+' + SELL '+callK+' CE @'+callPrem.toFixed(2)+' (Δ'+bsDelta('CE',spot,callK,T,iv).toFixed(2)+') + SELL '+putK+' PE @'+putPrem.toFixed(2)+' (Δ'+bsDelta('PE',spot,putK,T,iv).toFixed(2)+')';
+          load={putK:putK,putPrem:putPrem,callK:callK,callPrem:callPrem,days:days};
+        } else if(strat==='csp'||strat==='wheel'){ prem=putPrem*lot; capital=putK*lot;
+          payoff=function(S){return (putPrem-Math.max(putK-S,0))*lot;};
+          legs='SELL '+putK+' PE @'+putPrem.toFixed(2)+' (Δ'+bsDelta('PE',spot,putK,T,iv).toFixed(2)+', '+pp+'% OTM)';
+          load={putK:putK,putPrem:putPrem,callK:'',callPrem:'',days:days};
+        } else if(strat==='cc'){ prem=callPrem*lot; capital=cost*lot;
+          payoff=function(S){return ((Math.min(S,callK)-cost)+callPrem)*lot;};
+          legs='Shares @'+cost.toFixed(0)+' + SELL '+callK+' CE @'+callPrem.toFixed(2)+' (Δ'+bsDelta('CE',spot,callK,T,iv).toFixed(2)+', '+cp+'% OTM)';
+          load={putK:'',putPrem:'',callK:callK,callPrem:callPrem,days:days};
+        } else if(strat==='strangle'){ prem=(putPrem+callPrem)*lot; capital=0.20*spot*lot;
+          payoff=function(S){return (putPrem+callPrem-Math.max(putK-S,0)-Math.max(S-callK,0))*lot;};
+          legs='SELL '+putK+' PE @'+putPrem.toFixed(2)+' + SELL '+callK+' CE @'+callPrem.toFixed(2)+' (margin est. 20% notional)';
+          load={putK:putK,putPrem:putPrem,callK:callK,callPrem:callPrem,days:days};
+        } else if(strat==='condor'){ var wp=Math.round(spot*(1-(pp+5)/100)), wc=Math.round(spot*(1+(cp+5)/100));
+          var wpP=bs('PE',spot,wp,T,iv), wcP=bs('CE',spot,wc,T,iv); prem=(putPrem+callPrem-wpP-wcP)*lot;
+          capital=Math.max(putK-wp,wc-callK)*lot;
+          payoff=function(S){return (putPrem+callPrem-wpP-wcP-Math.max(putK-S,0)+Math.max(wp-S,0)-Math.max(S-callK,0)+Math.max(S-wc,0))*lot;};
+          legs='SELL '+putK+' PE / BUY '+wp+' PE + SELL '+callK+' CE / BUY '+wc+' CE, net @'+(prem/lot).toFixed(2);
+          load={putK:putK,putPrem:putPrem,callK:callK,callPrem:callPrem,days:days,note:'Condor wings BUY '+wp+' PE / BUY '+wc+' CE not in stock builder — add at broker.'};
+        } else { var k1=Math.round(spot*(1+pp/100)), k2=Math.round(spot*(1+cp/100)); if(k2<=k1) return;
+          var p1=bs('CE',spot,k1,T,iv), p2=bs('CE',spot,k2,T,iv); prem=(4*p2-p1)*lot; capital=0.20*spot*lot;
+          payoff=function(S){return (Math.max(S-k1,0)-4*Math.max(S-k2,0)-p1+4*p2)*lot;};
+          legs='BUY 1× '+k1+' CE @'+p1.toFixed(2)+' + SELL 4× '+k2+' CE @'+p2.toFixed(2)+' (margin est., uncapped rally tail)';
+          load={putK:'',putPrem:'',callK:k2,callPrem:p2,days:days,note:'Ratio long leg BUY '+k1+' CE @'+p1.toFixed(2)+' not in stock builder — add at broker.'};
+        }
+        var maxP=-1e18,maxL=1e18,pop=0,be=null;
+        for(var j=0;j<=200;j++){ var S=spot*(0.4+1.2*j/200), v=payoff(S); maxP=Math.max(maxP,v); maxL=Math.min(maxL,v);
+          var z=(Math.log(S/spot)-(0.065-iv*iv/2)*T)/(iv*Math.sqrt(T)); var w=Math.exp(-z*z/2);
+          if(v>0) pop+=w; if(be===null&&S<spot&&v>=0) be=S; }
+        pop=pop/200* (200/ (200)) ; // normalized below by grid weight approx
+        var totW=0,winW=0; for(var j2=0;j2<=200;j2++){ var S2=spot*(0.4+1.2*j2/200); var z2=(Math.log(S2/spot)-(0.065-iv*iv/2)*T)/(iv*Math.sqrt(T)); var w2=Math.exp(-z2*z2/2); totW+=w2; if(payoff(S2)>0) winW+=w2; }
+        pop=totW?winW/totW*100:0;
+        var yld=capital>0?prem/capital*365/days*100:0;
+        var cushion=be?(spot-be)/spot*100:0;
+        out.push({legs:legs,days:days,yld:yld,cushion:cushion,maxP:maxP,maxL:maxL,pop:pop,capital:capital,load:load,
+          score:yld-10*Math.abs(maxL)/Math.max(capital,1)});
+      }); });
+    });
+    out.sort(function(a,b){return b.score-a.score;}); optRows=out.slice(0,20);
+    if($('stkOptNote')) $('stkOptNote').textContent=optRows.length+' ranked (top 20) · BS model IV '+(iv*100)+'% · heuristic, not validated.';
+    if($('stkOptBody')) $('stkOptBody').innerHTML=optRows.map(function(r,k){
+      return '<tr'+(k===0?' style="background:#fff3cd;font-weight:600;"':'')+'><td>'+(k===0?'★ best':'')+'</td><td>'+esc(r.legs)+'</td><td class="num">'+r.days+'d</td><td class="num">'+r.yld.toFixed(1)+'%</td><td class="num">'+r.cushion.toFixed(1)+'%</td><td class="num">'+rs(r.maxP)+'</td><td class="num">'+rs(r.maxL)+'</td><td class="num">'+r.pop.toFixed(0)+'%</td><td class="num">'+rs(r.capital)+'</td><td><button class="btn small" type="button" data-opt-load="'+k+'">Load legs</button></td></tr>';
+    }).join('');
+    return optRows;
+  }
+  window.runStockOptimizer=runOptimizer;
+  function loadOpt(k){ var r=optRows[k]; if(!r) return; var L=r.load;
+    if($('stkPutK')) $('stkPutK').value=L.putK; if($('stkPutPrem')) $('stkPutPrem').value=L.putPrem===''?'':Number(L.putPrem).toFixed(2);
+    if($('stkCallK')) $('stkCallK').value=L.callK; if($('stkCallPrem')) $('stkCallPrem').value=L.callPrem===''?'':Number(L.callPrem).toFixed(2);
+    if($('stkDays')) $('stkDays').value=L.days;
+    if($('stkOptNote')) $('stkOptNote').textContent='Loaded into stock builder (model premiums — replace with live chain). '+(L.note||'');
+    renderWheel(); }
+  window.loadStockOpt=loadOpt;
+  function bind() {
+    ['stockSearch', 'stockSort'].forEach(function (id) { if ($(id)) { $(id).addEventListener('input', renderTable); $(id).addEventListener('change', renderTable); } });
+    if ($('stockTableBody')) $('stockTableBody').addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('[data-stock],[data-stock-btn]') : null;
+      if (t) selectStock(t.getAttribute('data-stock') || t.getAttribute('data-stock-btn')); });
+    ['stkSpot','stkLots','stkLot','stkCost','stkPutK','stkPutPrem','stkCallK','stkCallPrem','stkDays'].forEach(function (id) {
+      if ($(id)) $(id).addEventListener('input', renderWheel); });
+    if ($('stkSuggestBtn')) $('stkSuggestBtn').addEventListener('click', function () {
+      var spot = num('stkSpot'); if (!isFinite(spot)) { if ($('stkQuoteNote')) $('stkQuoteNote').textContent = 'Enter spot first.'; return; }
+      $('stkCost').value = spot; $('stkPutK').value = Math.round(spot * 0.95); $('stkCallK').value = Math.round(spot * 1.10); renderWheel(); });
+    if ($('stkQuoteBtn')) $('stkQuoteBtn').addEventListener('click', function () {
+      var sym = sel.symbol.replace('&', '%26') + '.NS';
+      if ($('stkQuoteNote')) $('stkQuoteNote').textContent = 'Fetching server quote…';
+      fetch('/api/quote?symbol=' + sym).then(function (r) { return r.json(); }).then(function (d) {
+        if (d && typeof d.price === 'number') { $('stkSpot').value = d.price; if (!num('stkCost')) $('stkCost').value = d.price;
+          $('stkQuoteNote').textContent = 'Server quote (delayed, verify) ₹' + d.price + ' fetched ' + new Date().toLocaleTimeString() + ' — not labelled live.';
+          renderWheel();
+        } else throw new Error('no price');
+      }).catch(function () { $('stkQuoteNote').textContent = 'Server quote unavailable — enter spot manually.'; });
+    });
+    if ($('stkSaveCycleBtn')) $('stkSaveCycleBtn').addEventListener('click', function () {
+      var r = renderWheel(); if (!r) { if ($('stkCycleNote')) $('stkCycleNote').textContent = 'Enter spot/cost/strikes first.'; return; }
+      var rows = cycles(); rows.push({ saved: new Date().toISOString().slice(0, 10), symbol: sel.symbol, spot: r.i.spot,
+        put: isFinite(r.i.putK) ? 'SELL ' + r.i.putK + ' PE @' + r.i.putPrem : '—',
+        call: isFinite(r.i.callK) ? 'SELL ' + r.i.callK + ' CE @' + r.i.callPrem : '—',
+        premium: Math.round(r.prem), capital: Math.round(r.capital), status: ($('stkCycleStatus') || {}).value || 'Open' });
+      try { localStorage.setItem('niftyStocksWheelV1', JSON.stringify(rows)); } catch (e) {}
+      renderCycles(); });
+    if ($('stkCycleBody')) $('stkCycleBody').addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('[data-cycle-del]') : null; if (!t) return;
+      var rows = cycles(); rows.splice(Number(t.getAttribute('data-cycle-del')), 1);
+      try { localStorage.setItem('niftyStocksWheelV1', JSON.stringify(rows)); } catch (err) {} renderCycles(); });
+    if ($('stkOptRunBtn')) $('stkOptRunBtn').addEventListener('click', runOptimizer);
+    if ($('stkOptBody')) $('stkOptBody').addEventListener('click', function(e){ var t=e.target.closest?e.target.closest('[data-opt-load]'):null; if(t) loadOpt(Number(t.getAttribute('data-opt-load'))); });
+    if ($('stkBtFetchBtn')) $('stkBtFetchBtn').addEventListener('click', function () {
+      if ($('stkBtNote')) $('stkBtNote').textContent = 'Fetching daily closes for ' + sel.symbol + '.NS…';
+      var url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(sel.symbol) + '.NS?range=5y&interval=1d';
+      fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+        var res = d.chart.result[0], ts = res.timestamp, closes = res.indicators.quote[0].close, rows = [];
+        ts.forEach(function (t, k) { if (isFinite(closes[k])) rows.push({ date: new Date(t * 1000).toISOString().slice(0, 10), close: closes[k] }); });
+        if (rows.length < 44) throw new Error('short');
+        runBacktest(rows, 'Yahoo Finance chart ' + sel.symbol + '.NS (public, delayed)');
+      }).catch(function () { if ($('stkBtNote')) $('stkBtNote').textContent = 'History fetch unavailable (blocked/CORS) — upload a Date,Close CSV from NSE/broker to run. Nothing fabricated.'; });
+    });
+    if ($('stkBtCsv')) $('stkBtCsv').addEventListener('change', function () {
+      var f = this.files && this.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () { var rows = parseCsv(rd.result);
+        if (rows.length < 44) { $('stkBtNote').textContent = 'CSV parsed ' + rows.length + ' rows — need at least 44 daily closes (Date,Close).'; return; }
+        runBacktest(rows, 'user-uploaded CSV ' + f.name); };
+      rd.readAsText(f); });
+    if ($('stkBtCycleBody')) $('stkBtCycleBody').addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('[data-bt-cycle]') : null;
+      if (t) openCycle(Number(t.getAttribute('data-bt-cycle'))); });
+    if ($('stkBtBackBtn')) $('stkBtBackBtn').addEventListener('click', function () { $('stkBtDetail').hidden = true; });
+  }
+  if (document.getElementById('stockTableBody')) { bind(); if ($('stkLot')) $('stkLot').value = sel.lot; renderTable(); renderWheel(); renderCycles(); }
+})();
+</script>
 </body>
 </html>
