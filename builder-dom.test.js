@@ -4425,3 +4425,54 @@ test('adjust9: fresh load selector follows leg expiry, entry syncs, source never
   assert.equal(saved.legs[0].entryPriceSource, 'last-close', 'provenance published');
   assert.equal(saved.legs[0].entryPriceTyped, false, 'typed flag published');
 });
+
+test('adjust10: selected strategy backtest panel — summary, monthly/day graphs+tables, trade details, sums match', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  page.ctx.historicalCsv = B.parseCsv(fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8'));
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  for (const id of ['selectedBtPanel', 'selBtMonthlyChart', 'selBtDailyChart', 'selBtTradesBody', 'selBtCsvBtn', 'selBtFilter', 'selBtSort']) {
+    assert.ok(src.includes('id="' + id + '"'), 'panel element ' + id);
+  }
+  assert.ok(src.includes('Backtest results below'), 'info panel links to results');
+  const rowFor = (name) => {
+    const t = T.allSetups().find((x) => x.name === name);
+    assert.ok(t, 'template ' + name);
+    return [t, T.allBucketRows().some((x) => x.name === name), 'test'];
+  };
+  // 1) Bucket condor, 2) managed D1 (stop not applied — disclosed), 3) library Workbench.
+  for (const name of ['Long Range Wide Iron Condor ±1000/±1500', 'Managed 1:4 Call Ratio Spread (3× Stop)', 'Optimized Symmetric 12-Leg (Workbench)']) {
+    await page.ctx.renderSelectedBacktest(rowFor(name));
+    const status = el(page, '#selBtStatus').innerHTML;
+    assert.ok(status.includes('✓ sums match total'), name + ' monthly/day sums match: ' + status.slice(0, 200));
+    assert.ok(el(page, '#selBtName').textContent === name, 'panel names ' + name);
+    const summary = el(page, '#selBtSummary').innerHTML;
+    for (const k of ['Trades', 'Win', '(computed, Day-by-Day)', 'Total P&L', 'Avg', 'Worst', 'Max DD', 'Profit factor', 'Stored validated']) {
+      assert.ok(summary.includes(k), name + ' summary has ' + k);
+    }
+    assert.ok((el(page, '#selBtMonthlyBody').innerHTML.match(/<tr/g) || []).length >= 12, name + ' monthly rows');
+    assert.ok((el(page, '#selBtDailyBody').innerHTML.match(/<tr/g) || []).length >= 50, name + ' day-by-day rows');
+    const trades = el(page, '#selBtTradesBody').innerHTML;
+    assert.ok((trades.match(/<tr/g) || []).length >= 50, name + ' trade detail rows');
+    assert.ok(trades.includes('BUY') || trades.includes('SELL'), name + ' legs/strikes shown');
+    assert.ok(el(page, '#selBtMonthlyChart').width > 0, name + ' monthly graph drawn (canvas sized)');
+    assert.ok(el(page, '#selBtDailyChart').width > 0, name + ' daily graph drawn (canvas sized)');
+  }
+  assert.ok(el(page, '#selBtStatus').innerHTML.length > 0, 'status present');
+  // Managed disclosure on D1.
+  await page.ctx.renderSelectedBacktest(rowFor('Managed 1:4 Call Ratio Spread (3× Stop)'));
+  assert.ok(el(page, '#selBtStatus').innerHTML.includes('NOT applied by this engine'), 'managed management disclosed');
+  assert.ok(el(page, '#selBtTradesBody').innerHTML.includes('tr-loss'), 'losing rows red');
+  // Filter losses only via control handler path (renderSelBtTrades is internal; use change listener).
+  el(page, '#selBtFilter').value = 'losses';
+  (el(page, '#selBtFilter')._listeners.change || []).forEach((f) => f());
+  assert.ok(el(page, '#selBtTradeCount').textContent.includes('of'), 'filter updates count');
+  el(page, '#selBtFilter').value = 'all';
+  // A1 regime row: stored summary + explicit not-replayable, nothing fabricated.
+  await page.ctx.renderSelectedBacktest(rowFor('Canvas A1: Regime-Gated EM 1:4 Ratio'));
+  assert.ok(el(page, '#selBtStatus').innerHTML.includes('Not replayable'), 'A1 not replayable note');
+  assert.ok(el(page, '#selBtSummary').innerHTML.includes('Stored validated (45-DTE after-tax)'), 'A1 stored figures shown');
+  assert.ok(el(page, '#selBtTradesBody').innerHTML.includes('Not replayable'), 'A1 no fabricated trades');
+});

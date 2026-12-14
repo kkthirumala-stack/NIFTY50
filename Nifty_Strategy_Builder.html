@@ -2027,6 +2027,16 @@
     .strategy-tag.selected .tag-fig .pos, .strategy-tag.selected .tag-fig .neg { color: #fff; }
     .strategy-tag .tag-loaded { flex: 0 0 auto; font-size: 9px; font-weight: 800; letter-spacing: .04em; }
     .strategy-info-panel { margin: 8px 10px 10px; }
+    /* Adjust10: selected-strategy backtest results (full width below) */
+    #selectedBtPanel { grid-column: 1 / -1; }
+    #selectedBtPanel .selbt-summary { display:flex; gap:14px; flex-wrap:wrap; font-size:11.5px; margin:8px 0; }
+    #selectedBtPanel .selbt-summary b { font-size:13px; }
+    #selectedBtPanel .selbt-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:14px; }
+    #selectedBtPanel canvas { width:100%; }
+    #selectedBtPanel .selbt-scroll { max-height:320px; overflow:auto; border:1px solid var(--border); border-radius:8px; }
+    #selectedBtPanel table { margin:0; font-size:10px; }
+    #selectedBtPanel .selbt-controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; font-size:11px; }
+
     .strategy-info-panel:empty { display: none; }
     .strategy-info-panel .strategy-list-row { cursor: default; }
     .strategy-info-panel .info-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
@@ -3135,6 +3145,29 @@
         <!-- Advanced tools: one collapsed section (Opstra-style progressive
              disclosure). Every advanced section below keeps its own <details>
              and works exactly as before once opened. -->
+
+      <section class="board" id="selectedBtPanel" aria-label="Selected strategy backtest results">
+        <div class="panel-head"><h2>Backtest Results — <span id="selBtName">select a strategy</span></h2>
+        <div class="heading-actions"><button class="btn small ghost" id="selBtCsvBtn" type="button">Export trades CSV</button>
+        <button class="btn small ghost" id="selBtRetryBtn" type="button" hidden>Retry</button></div></div>
+        <p class="muted" style="font-size:11px; margin:0 0 4px;">Auto-updates when you select a strategy tag above. Monthly profit by entry month · day-by-day profit by exit date with cumulative line · every trade below. Computed on real observed NSE daily spot/IV (option marks modelled, Black-Scholes) with the Day-by-Day engine — managed rows (PT/stop/conditional legs) run WITHOUT that management here, so computed totals differ from the stored validated figures, which govern.</p>
+        <div id="selBtStatus" style="font-size:11.5px; margin:6px 0;">Loading backtest…</div>
+        <div id="selBtSummary" class="selbt-summary"></div>
+        <div class="selbt-grid">
+          <div><h5 style="margin:0 0 6px; font-size:11px; color:var(--muted);">MONTHLY PROFIT GRAPH (ENTRY MONTH)</h5>
+            <canvas id="selBtMonthlyChart" height="200"></canvas>
+            <div class="selbt-scroll"><table class="payoff-table"><thead><tr><th>Month</th><th class="num">Trades</th><th class="num">Wins</th><th class="num">Profit</th><th class="num">Cumulative</th></tr></thead><tbody id="selBtMonthlyBody"><tr><td colspan="5">—</td></tr></tbody></table></div></div>
+          <div><h5 style="margin:0 0 6px; font-size:11px; color:var(--muted);">DAY-BY-DAY PROFIT GRAPH (EXIT DATE + CUMULATIVE)</h5>
+            <canvas id="selBtDailyChart" height="200"></canvas>
+            <div class="selbt-scroll"><table class="payoff-table"><thead><tr><th>Date</th><th class="num">Trades</th><th class="num">Day profit</th><th class="num">Cumulative</th></tr></thead><tbody id="selBtDailyBody"><tr><td colspan="4">—</td></tr></tbody></table></div></div>
+        </div>
+        <div class="selbt-controls"><strong style="font-size:11px;">TRADE DETAILS</strong>
+          <label>Show <select id="selBtFilter"><option value="all">All trades</option><option value="wins">Wins only</option><option value="losses">Losses only</option></select></label>
+          <label>Sort <select id="selBtSort"><option value="date">Entry date</option><option value="pnlDesc">P&amp;L high → low</option><option value="pnlAsc">P&amp;L low → high</option></select></label>
+          <span id="selBtTradeCount" class="muted"></span></div>
+        <div class="selbt-scroll" style="max-height:420px;"><table class="payoff-table"><thead><tr><th>Entry</th><th>Expiry</th><th class="num">Spot</th><th>Legs / strikes</th><th class="num">Credit/Debit</th><th>Exit</th><th>Exit reason</th><th class="num">P&amp;L</th><th class="num">Cumulative</th></tr></thead>
+        <tbody id="selBtTradesBody"><tr><td colspan="9">—</td></tr></tbody></table></div>
+      </section>
       <details id="advancedTools" class="board" aria-label="Advanced tools">
         <summary><span>Advanced tools</span> <span class="muted" style="font-weight:400;">— rules, paper trading, bots, backtester, analytics &amp; more</span></summary>
         <!-- Collapsible 1: Trading System Rules Validation -->
@@ -10180,6 +10213,160 @@
       }
       $('#btStrategyPnlSelect')?.addEventListener('change', renderStrategyPnl);
 
+      /* ── Adjust10: selected-strategy backtest results panel ──────
+         Selecting a tag auto-computes that one strategy with the SAME
+         engine as the Day-by-Day run (simulateStrategy +
+         BacktestCore.historicalTrade on observed daily spot/IV) and
+         aggregates with the SAME strategyPnlBreakdown as the
+         by-strategy panel — one computation path, sums must match.
+         Stored validated figures are shown beside the computed ones;
+         managed rows run unmanaged here (disclosed, never hidden). */
+      const selBtCache = new Map();
+      let selBtCurrent = null; // {name, trades, breakdown, summary}
+      let selBtToken = 0;
+      function selBtStored(t, isBucket) {
+        return isBucket
+          ? { pnl: t.dte45FullNet, win: t.dte45Win, trades: t.dte45Trades, worst: t.dte45Worst, dd: t.dte45DD, measure: '45-DTE after-tax' }
+          : { pnl: t.rollingNet, win: t.rollingWin, trades: t.rollingTrades, worst: null, dd: t.rollingDD, measure: 'rolling' };
+      }
+      function selBtManagedNote(t) {
+        const bits = [];
+        if (t.pt) bits.push('PT' + t.pt + ' profit target');
+        if (t.stopLossPct) bits.push(t.stopLossPct + '% stop');
+        if (Array.isArray(t.conditionalLegs) && t.conditionalLegs.length) bits.push('conditional adjustment legs');
+        if (t.canvasRegime) bits.push('regime gate + manual retry');
+        return bits.length ? 'Validated management (' + bits.join(', ') + ') is NOT applied by this engine — computed trades hold to the exit DTE. Stored validated figures govern.' : '';
+      }
+      function computeSelectedTrades(t, isBucket) {
+        const strat = getExtraTemplateStrategies([]).find((x) => x.name === t.name)
+          || { name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, exitDte: t.exitDte };
+        if (!Array.isArray(strat.legs) || !strat.legs.length) return null; // A1: no fixed legs
+        const series = window.historicalCsv?.observations || [];
+        if (!series.length) throw new Error('Daily history (chain-data-daily.csv) not loaded yet.');
+        let entryDte = isBucket ? 45 : (Number($('#btEntryDte')?.value) || 45);
+        let exitDte = strat.exitDte != null ? strat.exitDte : (isBucket ? 0 : (Number($('#btExitDte')?.value) || 0));
+        if (strat.type === 'longrange') { entryDte = 45; exitDte = 21; }
+        else if (strat.type === 'triplenested') { entryDte = 30; exitDte = 7; }
+        else if (strat.type === 'optimizedsymmetric') { entryDte = 45; exitDte = 5; }
+        else if (strat.type === 'monthly') { entryDte = 30; exitDte = 0; }
+        if (strat.exitDte != null) exitDte = strat.exitDte;
+        const brokerage = Number($('#btBrokerage')?.value) || 20;
+        const slippage = Number($('#btSlippage')?.value) || 0;
+        const lotSize = Number($('#btLotSize')?.value) || 65;
+        const trades = [];
+        let skipped = 0;
+        getBacktestExpiries().forEach((expiry) => {
+          const observed = BacktestCore.historicalTrade(series, expiry, entryDte, exitDte);
+          if (!observed) { skipped++; return; }
+          const atm = Math.round(observed.entry.spot / 50) * 50;
+          const strikes = []; for (let o = -60; o <= 60; o++) strikes.push(atm + o * 50);
+          simulateStrategy(strat, expiry, observed.entry.spot, atm, strikes, entryDte, exitDte,
+            brokerage, slippage, PayoffMath.lotSizeForExpiryDate(expiry, lotSize),
+            observed.entry.hasIv ? observed.entry.iv : (Number($('#btFallbackIv')?.value) || 14) / 100,
+            observed.exit.spot,
+            { quotes: window.historicalCsv?.optionQuotes, entryIso: observed.entry.iso, exitIso: observed.exit.iso },
+            observed.exit.hasIv ? observed.exit.iv : null)
+            .forEach((tr) => { tr.strategy = strat.name; tr.expiry = expiry; trades.push(tr); });
+        });
+        trades.sort((a, b) => String(a.exitDate).localeCompare(String(b.exitDate)));
+        return { trades, entryDte, exitDte, skipped };
+      }
+      function selBtSummary(trades) {
+        const b = strategyPnlBreakdown(trades);
+        const wins = trades.filter((x) => x.pnl > 0);
+        const losses = trades.filter((x) => x.pnl <= 0);
+        const grossWin = wins.reduce((s, x) => s + x.pnl, 0);
+        const grossLoss = Math.abs(losses.reduce((s, x) => s + x.pnl, 0));
+        let peak = 0, dd = 0;
+        b.days.forEach((d) => { peak = Math.max(peak, d.cum); dd = Math.min(dd, d.cum - peak); });
+        return { breakdown: b, total: b.total, trades: trades.length,
+          winPct: trades.length ? wins.length / trades.length * 100 : 0,
+          avg: trades.length ? b.total / trades.length : 0,
+          worst: trades.length ? Math.min(...trades.map((x) => x.pnl)) : 0,
+          best: trades.length ? Math.max(...trades.map((x) => x.pnl)) : 0,
+          dd, pf: grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? Infinity : 0) };
+      }
+      function renderSelBtTrades() {
+        const body = $('#selBtTradesBody'); if (!body || !selBtCurrent) return;
+        const filter = $('#selBtFilter')?.value || 'all';
+        const sort = $('#selBtSort')?.value || 'date';
+        let cum = 0;
+        const withCum = selBtCurrent.trades.map((tr) => { cum += Number(tr.pnl || 0); return { tr, cum }; });
+        let rows = withCum.filter(({ tr }) => filter === 'all' || (filter === 'wins' ? tr.pnl > 0 : tr.pnl <= 0));
+        if (sort === 'pnlDesc') rows = [...rows].sort((a, b) => b.tr.pnl - a.tr.pnl);
+        else if (sort === 'pnlAsc') rows = [...rows].sort((a, b) => a.tr.pnl - b.tr.pnl);
+        const cnt = $('#selBtTradeCount');
+        if (cnt) cnt.textContent = rows.length + ' of ' + withCum.length + ' trades shown · losing rows in red';
+        body.innerHTML = rows.length ? rows.map(({ tr, cum: c }) => `<tr class="${tr.pnl < 0 ? 'tr-loss' : ''}"><td>${tr.entryDate || ''}</td><td>${tr.expiry || ''}</td><td class="num">${Number(tr.spotEntry || 0).toLocaleString('en-IN')}</td><td>${pfEsc(tr.legDetails || '')}</td><td class="num ${tr.entryPremium >= 0 ? 'positive' : 'negative'}">${formatMoney(tr.entryPremium)}</td><td>${tr.exitDate || ''}</td><td>${pfEsc(tr.exitReason || '')}</td><td class="num ${tr.pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(tr.pnl)}</td><td class="num">${formatMoney(c)}</td></tr>`).join('')
+          : '<tr><td colspan="9">No trades match this filter.</td></tr>';
+      }
+      async function renderSelectedBacktest(pickerRow) {
+        const panel = $('#selectedBtPanel'); if (!panel || !pickerRow) return;
+        const [t, isBucket] = pickerRow;
+        const token = ++selBtToken;
+        const nameEl = $('#selBtName'); if (nameEl) nameEl.textContent = t.name;
+        const status = $('#selBtStatus'), retry = $('#selBtRetryBtn');
+        const stored = selBtStored(t, isBucket);
+        const storedTxt = stored.pnl != null
+          ? `Stored validated (${stored.measure}): <b class="${stored.pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(stored.pnl)}</b> · ${Number(stored.win).toFixed(1)}% win (${stored.measure}) · ${stored.trades} trades${stored.worst != null ? ' · worst ' + formatMoney(stored.worst) : ''}${stored.dd != null ? ' · DD ' + formatMoney(-Math.abs(stored.dd)) : ''}`
+          : 'No stored validated figures for this row.';
+        try {
+          if (window.historyLoadPromise) { if (status) status.textContent = 'Loading backtest for ' + t.name + '…'; await window.historyLoadPromise; }
+          if (token !== selBtToken) return;
+          const histEnd = window.historicalCsv?.observations?.at(-1)?.iso || 'none';
+          const key = t.name + '|' + histEnd + '|' + ($('#btEntryDte')?.value || '') + '|' + ($('#btExitDte')?.value || '');
+          let result = selBtCache.get(key);
+          if (!result) { result = computeSelectedTrades(t, isBucket); selBtCache.set(key, result); }
+          if (retry) retry.hidden = true;
+          if (!result) {
+            selBtCurrent = null;
+            if (status) status.innerHTML = 'Not replayable in this engine: legs are built at entry from the day\'s regime/expected move (no fixed legs). Stored validated figures below govern — no trades fabricated.';
+            const sum = $('#selBtSummary'); if (sum) sum.innerHTML = '<span>' + storedTxt + '</span>';
+            ['#selBtMonthlyBody', '#selBtDailyBody', '#selBtTradesBody'].forEach((sel) => { const el = $(sel); if (el) el.innerHTML = '<tr><td colspan="9">Not replayable — see note above.</td></tr>'; });
+            if (typeof drawVBarChart === 'function') drawVBarChart($('#selBtMonthlyChart'), [], { title: 'Monthly profit — not replayable', empty: 'Not replayable in this engine.' });
+            if (typeof drawPnlHistoryChart === 'function') drawPnlHistoryChart($('#selBtDailyChart'), []);
+            return;
+          }
+          const s = selBtSummary(result.trades);
+          selBtCurrent = { name: t.name, trades: result.trades, summary: s };
+          const b = s.breakdown;
+          const sumsOk = Math.abs(b.monthSum - b.total) < 0.01 && Math.abs(b.daySum - b.total) < 0.01;
+          const diff = stored.pnl != null ? b.total - stored.pnl : null;
+          if (status) status.innerHTML = `Computed (Day-by-Day engine, ${result.entryDte}→${result.exitDte} DTE, real observed spot/IV, after backtest costs): monthly sum ${formatMoney(b.monthSum)} · day-by-day sum ${formatMoney(b.daySum)} · ${sumsOk ? '<span class="positive"><strong>✓ sums match total</strong></span>' : '<span class="negative"><strong>✗ SUM MISMATCH</strong></span>'}${diff != null ? ' · differs from stored validated by ' + formatMoney(diff) + ' (convention/management — stored governs)' : ''}${result.skipped ? ' · ' + result.skipped + ' expiries skipped (no observed coverage)' : ''} ${pfEsc(selBtManagedNote(t))}`;
+          const sum = $('#selBtSummary');
+          if (sum) sum.innerHTML = `<span>Trades <b>${s.trades}</b></span><span>Win <b>${s.winPct.toFixed(1)}%</b> (computed, Day-by-Day)</span><span>Total P&L <b class="${s.total >= 0 ? 'positive' : 'negative'}">${formatMoney(s.total)}</b></span><span>Avg <b>${formatMoney(s.avg)}</b></span><span>Best <b class="positive">${formatMoney(s.best)}</b></span><span>Worst <b class="negative">${formatMoney(s.worst)}</b></span><span>Max DD <b class="negative">${formatMoney(s.dd)}</b></span><span>Profit factor <b>${Number.isFinite(s.pf) ? s.pf.toFixed(2) : '∞'}</b></span><span>${storedTxt}</span>`;
+          const mb = $('#selBtMonthlyBody');
+          if (mb) mb.innerHTML = b.months.map((m) => `<tr class="${m.pnl < 0 ? 'tr-loss' : ''}"><td>${m.key}</td><td class="num">${m.trades}</td><td class="num">${m.wins}</td><td class="num ${m.pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(m.pnl)}</td><td class="num">${formatMoney(m.cum)}</td></tr>`).join('') || '<tr><td colspan="5">No trades.</td></tr>';
+          const db = $('#selBtDailyBody');
+          if (db) db.innerHTML = b.days.map((d) => `<tr class="${d.pnl < 0 ? 'tr-loss' : ''}"><td>${d.key}</td><td class="num">${d.trades}</td><td class="num ${d.pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(d.pnl)}</td><td class="num">${formatMoney(d.cum)}</td></tr>`).join('') || '<tr><td colspan="4">No trades.</td></tr>';
+          if (typeof drawVBarChart === 'function') drawVBarChart($('#selBtMonthlyChart'), b.months.map((m) => ({ label: m.key, value: m.pnl })), { title: 'Monthly profit — ' + t.name + ' (₹)' });
+          if (typeof drawPnlHistoryChart === 'function') drawPnlHistoryChart($('#selBtDailyChart'), b.days.map((d) => ({ date: d.key, pnl: d.pnl })));
+          renderSelBtTrades();
+        } catch (err) {
+          if (token !== selBtToken) return;
+          selBtCurrent = null;
+          if (status) status.innerHTML = '<span class="negative">Backtest failed: ' + pfEsc(err.message || err) + '</span> ' + storedTxt;
+          if (retry) retry.hidden = false;
+        }
+      }
+      window.renderSelectedBacktest = renderSelectedBacktest;
+      let selBtTimer = null;
+      function scheduleSelectedBacktest(pickerRow) {
+        if (!pickerRow) return;
+        clearTimeout(selBtTimer);
+        selBtTimer = setTimeout(() => renderSelectedBacktest(pickerRow), 30);
+      }
+      $('#selBtFilter')?.addEventListener('change', renderSelBtTrades);
+      $('#selBtSort')?.addEventListener('change', renderSelBtTrades);
+      $('#selBtRetryBtn')?.addEventListener('click', () => { selBtCache.clear(); renderStrategies(); });
+      $('#selBtCsvBtn')?.addEventListener('click', () => {
+        if (!selBtCurrent?.trades?.length) { toast('No computed trades to export for this strategy.'); return; }
+        let cum = 0;
+        const rows = selBtCurrent.trades.map((tr) => { cum += Number(tr.pnl || 0); return [tr.entryDate, tr.expiry, tr.spotEntry, tr.legDetails, Math.round(tr.entryPremium), tr.exitDate, tr.exitReason, Math.round(tr.pnl), Math.round(cum)]; });
+        downloadCSV(['Entry', 'Expiry', 'Spot', 'Legs', 'CreditDebit', 'Exit', 'ExitReason', 'PnL', 'Cumulative'], rows, selBtCurrent.name.replace(/[^a-z0-9]+/gi, '_') + '_trades.csv');
+      });
+
+
       function renderGreeks() {
         const body = $('#greeksBody');
         if (!state.legs.length) {
@@ -11771,7 +11958,7 @@
             ${groupNote}${fullNote}
             <div class="sl-pop">${pop}</div>
             <div class="info-actions"><button type="button" class="info-load-btn" onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')">Load strategy</button>
-            <span class="muted" style="font-size:10.5px;">${active === t.name ? 'Currently loaded in Positions.' : 'Loads into Positions (left, below) with its tested management.'}</span></div>
+            <span class="muted" style="font-size:10.5px;">${active === t.name ? 'Currently loaded in Positions.' : 'Loads into Positions (left, below) with its tested management.'}</span> <a href="#selectedBtPanel" style="font-size:10.5px;">Backtest results below ↓</a></div>
           </div>`;
         };
         const bucketHtml = bucket.length ? `<div class="strat-group-head"><span>45-DTE Range · ±1000 pts</span><span class="strat-group-count">${bucket.length}</span></div>${bucket.map((t) => tagHtml(t, true)).join('')}` : '';
@@ -11869,6 +12056,7 @@
             : '<div class="strategy-list-empty">No strategies match — clear the search/filter to see tags.</div>';
           [...infoEl.querySelectorAll('details')].forEach((d) => { if (prevInfoOpen.has(d.querySelector('summary')?.textContent || '')) d.open = true; });
         }
+        scheduleSelectedBacktest(pickerRow);
         if (listEl) {
           listEl.scrollTop = prevScroll;
           [...listEl.querySelectorAll('details.bucket-adjust')].forEach((d) => { if (openKeys.has(d.querySelector('summary')?.textContent || '')) d.open = true; });
