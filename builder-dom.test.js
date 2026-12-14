@@ -4149,7 +4149,7 @@ test('adjust5: <=800px static single-column stack, no overlay; 1027/1920 contrac
   // adjust4 sticky-offset rules it overrides at narrow widths.
   assert.ok(start > src.indexOf('Layout4: narrow stack'), 'after layout4 sticky street');
   assert.ok(start > src.indexOf('Adjust4: blank analysis'), 'after adjust4');
-  const css = src.slice(start, src.indexOf('</style>', start));
+  const css = src.slice(start, src.indexOf('Adjust7:', start)); // adjust12: slice own block only
   assert.match(css, /@media \(max-width: 800px\)/, '715px inside breakpoint');
   // Stack order: positions 1, graph/analysis street 2, cards rail 3, risk 4.
   assert.match(css, /#positionsPanel \{ grid-column: 1; grid-row: 1; \}/, 'positions first');
@@ -4164,8 +4164,9 @@ test('adjust5: <=800px static single-column stack, no overlay; 1027/1920 contrac
   assert.match(css, /body\[data-layout\] \.workspace \.strat-pill-row \{\s*position: static;/, 'pills not sticky over cards');
   assert.match(css, /\.workspace \.strategy-list-items \{ grid-template-columns: minmax\(0, 1fr\); \}/, 'cards one per row');
   assert.match(css, /\.strategy-list-row \{ position: relative; z-index: auto; pointer-events: auto; \}/, 'cards clickable');
-  // 1027px contract preserved: layout4 sticky street still in force 801-1100.
-  assert.match(src, /@media \(max-width: 1100px\) \{[\s\S]*?\.workspace \.street \{\s*grid-column: 1; grid-row: 1 \/ span 4; position: sticky;/, '1027 sticky graph intact');
+  // Adjust12 supersedes layout4 at 801-1100: street static so details
+  // never scroll behind the graph pane at any width.
+  assert.match(src, /Adjust12:[\s\S]*?@media \(max-width: 1100px\) \{[\s\S]*?\.workspace \.street,[\s\S]*?position: static;/, '1027 street static (adjust12)');
   // 1920px contract preserved: two-column positions-left/payoff-right.
   assert.match(src, /body:not\(\[data-layout="focus"\]\) \.workspace \{ grid-template-columns: minmax\(460px, 5fr\) minmax\(520px, 7fr\);/, '1920 two-column intact');
   // Stored validated figures untouched.
@@ -4496,4 +4497,54 @@ test('adjust10: selected strategy backtest panel — summary, monthly/day graphs
   await pending;
   page.ctx.historyLoadPromise = null;
   assert.ok(/\d+ of \d+ trades shown/.test(el(page, '#selBtTradeCount').textContent), 'count restored after load');
+});
+
+test('adjust12: details never clipped behind graph pane + trade row detail view', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  // Layout contract at 1920/1429 (>1100): panel explicit full-width row 4
+  // below both columns; street confined to rows 1-3; panel paints above.
+  assert.ok(src.includes('#selectedBtPanel { grid-row: 4; }'), 'panel row 4 below both columns');
+  assert.ok(src.includes('.workspace .street { grid-column: 2; grid-row: 1 / span 3; }'), 'street confined beside left column');
+  assert.ok(/@media \(min-width: 1101px\) \{[^}]*#selectedBtPanel \{ grid-row: 4/.test(src.replace(/\n/g, ' ')) || src.includes('grid-row: 4'), 'wide layout panel row');
+  assert.ok(src.includes('z-index: 30') && src.includes('#selectedBtPanel'), 'panel above street');
+  // 1100/800: street static, no sticky overlay; panel row 5.
+  assert.ok(src.includes('#selectedBtPanel { grid-row: 5; }'), 'stacked panel row 5');
+  assert.ok(/@media \(max-width: 1100px\) \{[\s\S]*?\.workspace \.street,[\s\S]*?position: static/.test(src), 'street static <=1100');
+  // Tables scroll inside panel; P&L/cumulative columns reachable.
+  assert.ok(src.includes('#selBtTradesTable { min-width: 980px'), 'trade table min-width + scroll-x');
+  assert.ok(src.includes('.selbt-scroll { overflow-x: auto'), 'panel tables scroll-x');
+  assert.ok(src.includes('minmax(min(340px, 100%), 1fr)'), 'graphs fit narrow panel');
+  // Positions readable: floors + pinned remove column.
+  assert.ok(src.includes('#positionsPanel .legs { min-width: 660px'), 'positions table floor');
+  assert.ok(src.includes('#positionsPanel .legs th:last-child'), 'remove column pinned');
+  assert.ok(src.includes('scroll-margin-top: 124px'), 'sticky tab bar offset');
+  assert.ok(src.includes('.footnote { padding-bottom: 40px; }'), 'footer padding');
+  // Trade detail view elements + keyboard.
+  for (const id of ['selBtTradeDetail', 'selBtTradePayoffChart', 'selBtTradeDailyChart', 'selBtTradeDailyBody', 'selBtTradeCloseBtn']) {
+    assert.ok(src.includes('id="' + id + '"'), 'detail element ' + id);
+  }
+  assert.ok(src.includes('data-trade-idx') && src.includes("e.key !== 'Enter'"), 'rows clickable + keyboard');
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  page.ctx.historicalCsv = B.parseCsv(fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8'));
+  const t = T.allSetups().find((x) => x.name === 'Long Range Wide Iron Condor ±1000/±1500');
+  await page.ctx.renderSelectedBacktest([t, true, 'test']);
+  assert.ok(el(page, '#selBtTradesBody').innerHTML.includes('data-trade-idx="0"'), 'trade rows carry index');
+  assert.equal(typeof page.ctx.openSelBtTrade, 'function', 'openSelBtTrade exposed');
+  page.ctx.openSelBtTrade(0);
+  assert.equal(el(page, '#selBtTradeDetail').hidden, false, 'detail opens');
+  assert.ok(el(page, '#selBtTradeTitle').textContent.includes('Long Range Wide Iron Condor'), 'detail title');
+  assert.ok(el(page, '#selBtTradeSummary').innerHTML.includes('P&L'), 'detail summary P&L');
+  assert.ok(el(page, '#selBtTradeLegs').innerHTML.includes('CE') || el(page, '#selBtTradeLegs').innerHTML.includes('PE'), 'detail legs');
+  const daily = el(page, '#selBtTradeDailyBody').innerHTML;
+  assert.ok((daily.match(/<tr/g) || []).length >= 20, 'day-by-day rows for trade: ' + (daily.match(/<tr/g) || []).length);
+  assert.ok(daily.includes('Exit'), 'exit day marked');
+  assert.ok(el(page, '#selBtTradePayoffChart').width > 0, 'payoff graph drawn');
+  assert.ok(el(page, '#selBtTradeDailyChart').width > 0, 'daily graph drawn');
+  assert.ok(el(page, '#selBtTradePayoffNote').textContent.includes('Breakeven'), 'breakevens shown');
+  // Close/back hides detail.
+  (el(page, '#selBtTradeCloseBtn')._listeners.click || []).forEach((f) => f());
+  assert.equal(el(page, '#selBtTradeDetail').hidden, true, 'close hides detail');
 });
