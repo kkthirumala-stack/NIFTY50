@@ -4662,3 +4662,35 @@ test('adjust14: stocks tab 50 constituents, wheel math, cycle backtest, optimize
   const parsed = page.ctx.parseStockCsv('Date,Close\n2026-01-01,100\n2026-01-02,101.5\n');
   assert.equal(parsed.length, 2, 'csv parse');
 });
+
+test('adjust15: best-stock ranking, Smooth 1:4 optimizer + backtest monthly/day-by-day', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(src.includes('id="stkRankBody"') && src.includes('JSWSTEEL'), 'ranking table');
+  assert.ok(src.includes('Only 3 of 29 profitable on both'), 'honest rank label');
+  assert.ok(src.includes('value="smooth14"') && src.includes('value="smooth14pt50"'), 'smooth options');
+  const page = makeContext(new Map());
+  const marker = '/* Adjust14: NIFTY 50 Stocks tab';
+  const scriptStart = src.lastIndexOf('<script>', src.indexOf(marker));
+  const end = src.indexOf('</script>', scriptStart);
+  vm.runInContext(src.slice(scriptStart + 8, end), page.ctx, { filename: 'stocks-script15' });
+  const set = (id, v) => { page.ctx.document.getElementById(id).value = String(v); };
+  page.ctx.selectNiftyStock('JSWSTEEL');
+  set('stkSpot', 1307); set('stkCost', 1307); set('stkBtIv', 25);
+  page.ctx.document.getElementById('stkOptStrategy').value = 'smooth14';
+  const opt = page.ctx.runStockOptimizer();
+  assert.equal(opt.length, 1, 'smooth single defined structure');
+  assert.ok(opt[0].legs.includes('Smooth 1:4'), 'smooth legs');
+  const rows = [];
+  for (let k = 0; k < 300; k++) { const d = new Date(Date.UTC(2025, 0, 1 + k));
+    rows.push({ date: d.toISOString().slice(0, 10), close: 1000 + 80 * Math.sin(k / 20) + k * 0.3 }); }
+  set('stkBtCost', 200);
+  for (const strat of ['smooth14', 'smooth14pt50', 'wheel']) {
+    page.ctx.document.getElementById('stkBtStrategy').value = strat;
+    const cycles = page.ctx.runStockWheelBacktest(rows, 'test fixture');
+    assert.ok(cycles.length >= 8, strat + ' cycles');
+    assert.ok(el(page, '#stkBtMonthlyBody').innerHTML.includes('<tr'), strat + ' monthly');
+    page.ctx.openStockBtCycle(0);
+    assert.ok(el(page, '#stkBtDailyBody').innerHTML.includes('<tr'), strat + ' day-by-day');
+    if (strat !== 'wheel') assert.ok(cycles[0].ratioK1 > 0 && cycles[0].daily.length >= 2, 'ratio legs+daily');
+  }
+});
