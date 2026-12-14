@@ -2106,6 +2106,7 @@
     #selBtTradesBody tr[data-trade-idx] { cursor: pointer; }
     #selBtTradesBody tr[data-trade-idx]:hover td { background: var(--panel-alt); }
     #selBtTradesBody tr[data-trade-idx]:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+    #selBtTradeDailyBody tr.tr-breakeven td { background: rgba(21,128,61,.14); font-weight: 600; }
     #selBtTradeDetail { margin-top: 14px; border-top: 2px solid var(--border); padding-top: 10px; }
     #selBtTradeDetail[hidden] { display: none !important; }
     #selBtTradeDetail .selbt-grid canvas { height: 240px; }
@@ -3236,11 +3237,12 @@
             <div class="selbt-scroll"><table class="payoff-table"><thead><tr><th>Date</th><th class="num">Trades</th><th class="num">Day profit</th><th class="num">Cumulative</th></tr></thead><tbody id="selBtDailyBody"><tr><td colspan="4">—</td></tr></tbody></table></div></div>
         </div>
         <div class="selbt-controls"><strong style="font-size:11px;">TRADE DETAILS</strong>
-          <label>Show <select id="selBtFilter"><option value="all">All trades</option><option value="wins">Wins only</option><option value="losses">Losses only</option></select></label>
+          <label>Show <select id="selBtFilter"><option value="all">All trades</option><option value="wins">Wins only</option><option value="losses">Losses only</option><option value="beYes">Breakeven reached</option><option value="beNo">Breakeven not reached</option></select></label>
           <label>Sort <select id="selBtSort"><option value="date">Entry date</option><option value="pnlDesc">P&amp;L high → low</option><option value="pnlAsc">P&amp;L low → high</option></select></label>
           <span id="selBtTradeCount" class="muted"></span><span class="muted">Click a trade row for its payoff + day-by-day view</span></div>
-        <div class="selbt-scroll" style="max-height:420px;"><table class="payoff-table" id="selBtTradesTable"><thead><tr><th>Entry</th><th>Expiry</th><th class="num">Spot</th><th>Legs / strikes</th><th class="num">Credit/Debit</th><th>Exit</th><th>Exit reason</th><th class="num">P&amp;L</th><th class="num">Cumulative</th></tr></thead>
-        <tbody id="selBtTradesBody"><tr><td colspan="9">—</td></tr></tbody></table></div>
+        <p class="muted" id="selBtBeNote" style="font-size:11px; margin:0 0 4px;">Breakeven stage = after the entry day, the trade's daily MTM (model marks at observed spot/IV, after costs) was negative, then recovered to ≥ ₹0. MAE = worst daily MTM (max adverse excursion).</p>
+        <div class="selbt-scroll" style="max-height:420px;"><table class="payoff-table" id="selBtTradesTable"><thead><tr><th>Entry</th><th>Expiry</th><th class="num">Spot</th><th>Legs / strikes</th><th class="num">Credit/Debit</th><th>Exit</th><th>Exit reason</th><th class="num">P&amp;L</th><th class="num">Cumulative</th><th>Breakeven stage</th></tr></thead>
+        <tbody id="selBtTradesBody"><tr><td colspan="10">—</td></tr></tbody></table></div>
         <div id="selBtTradeDetail" hidden aria-label="Selected trade detail">
           <div class="panel-head"><h3 style="margin:0;font-size:13px;">Trade detail — <span id="selBtTradeTitle"></span></h3>
           <div class="heading-actions"><button class="btn small ghost" id="selBtTradeCloseBtn" type="button">← Back to trades</button></div></div>
@@ -10379,19 +10381,38 @@
         const cnt = $('#selBtTradeCount');
         if (cnt) cnt.textContent = text || '';
       }
+      /* Adjust13: breakeven stage per trade, MTM-based. After the
+         entry day (entry-day MTM is just -costs), did daily MTM go
+         negative and later recover to >= 0? Cached on the trade. */
+      function selBtBreakeven(tr) {
+        if (tr._beStage) return tr._beStage;
+        let rows = [];
+        try { rows = selBtTradeDailyRows(tr).slice(1); } catch (e) { rows = []; }
+        let mae = 0, wasNeg = false, beDate = null;
+        rows.forEach((r) => {
+          mae = Math.min(mae, r.cumNet);
+          if (r.cumNet < 0) wasNeg = true;
+          else if (wasNeg && !beDate) beDate = r.iso;
+        });
+        tr._beStage = { reached: !!beDate, beDate, wasNeg, mae };
+        return tr._beStage;
+      }
       function renderSelBtTrades() {
         const body = $('#selBtTradesBody'); if (!body || !selBtCurrent) return;
         const filter = $('#selBtFilter')?.value || 'all';
         const sort = $('#selBtSort')?.value || 'date';
         let cum = 0;
-        const withCum = selBtCurrent.trades.map((tr, idx) => { cum += Number(tr.pnl || 0); return { tr, cum, idx }; });
-        let rows = withCum.filter(({ tr }) => filter === 'all' || (filter === 'wins' ? tr.pnl > 0 : tr.pnl <= 0));
+        const withCum = selBtCurrent.trades.map((tr, idx) => { cum += Number(tr.pnl || 0); return { tr, cum, idx, be: selBtBreakeven(tr) }; });
+        const beCount = withCum.filter((x) => x.be.reached).length;
+        let rows = withCum.filter(({ tr, be }) => filter === 'all'
+          || (filter === 'wins' ? tr.pnl > 0 : filter === 'losses' ? tr.pnl <= 0
+            : filter === 'beYes' ? be.reached : !be.reached));
         if (sort === 'pnlDesc') rows = [...rows].sort((a, b) => b.tr.pnl - a.tr.pnl);
         else if (sort === 'pnlAsc') rows = [...rows].sort((a, b) => a.tr.pnl - b.tr.pnl);
         const cnt = $('#selBtTradeCount');
-        if (cnt) cnt.textContent = rows.length + ' of ' + withCum.length + ' trades shown · losing rows in red';
-        body.innerHTML = rows.length ? rows.map(({ tr, cum: c, idx }) => `<tr class="${tr.pnl < 0 ? 'tr-loss' : ''}" data-trade-idx="${idx}" tabindex="0" role="button" aria-label="Open trade ${tr.entryDate || ''} to ${tr.exitDate || ''} detail" title="Click for this trade's payoff + day-by-day view"><td>${tr.entryDate || ''}</td><td>${tr.expiry || ''}</td><td class="num">${Number(tr.spotEntry || 0).toLocaleString('en-IN')}</td><td>${pfEsc(tr.legDetails || '')}</td><td class="num ${tr.entryPremium >= 0 ? 'positive' : 'negative'}">${formatMoney(tr.entryPremium)}</td><td>${tr.exitDate || ''}</td><td>${pfEsc(tr.exitReason || '')}</td><td class="num ${tr.pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(tr.pnl)}</td><td class="num">${formatMoney(c)}</td></tr>`).join('')
-          : '<tr><td colspan="9">No trades match this filter.</td></tr>';
+        if (cnt) cnt.textContent = rows.length + ' of ' + withCum.length + ' trades shown · losing rows in red · Breakeven reached: ' + beCount + ' of ' + withCum.length + ' trades';
+        body.innerHTML = rows.length ? rows.map(({ tr, cum: c, idx, be }) => `<tr class="${tr.pnl < 0 ? 'tr-loss' : ''}" data-trade-idx="${idx}" tabindex="0" role="button" aria-label="Open trade ${tr.entryDate || ''} to ${tr.exitDate || ''} detail" title="Click for this trade's payoff + day-by-day view"><td>${tr.entryDate || ''}</td><td>${tr.expiry || ''}</td><td class="num">${Number(tr.spotEntry || 0).toLocaleString('en-IN')}</td><td>${pfEsc(tr.legDetails || '')}</td><td class="num ${tr.entryPremium >= 0 ? 'positive' : 'negative'}">${formatMoney(tr.entryPremium)}</td><td>${tr.exitDate || ''}</td><td>${pfEsc(tr.exitReason || '')}</td><td class="num ${tr.pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(tr.pnl)}</td><td class="num">${formatMoney(c)}</td><td class="${be.reached ? 'positive' : ''}"><b>${be.reached ? 'Yes · ' + be.beDate : 'No'}</b><br><span class="muted">MAE ${formatMoney(be.mae)}</span></td></tr>`).join('')
+          : '<tr><td colspan="10">No trades match this filter.</td></tr>';
       }
       async function renderSelectedBacktest(pickerRow) {
         const panel = $('#selectedBtPanel'); if (!panel || !pickerRow) return;
@@ -10430,7 +10451,7 @@
           const diff = stored.pnl != null ? b.total - stored.pnl : null;
           if (status) status.innerHTML = `Computed (Day-by-Day engine, ${result.entryDte}→${result.exitDte} DTE, real observed spot/IV, after backtest costs): monthly sum ${formatMoney(b.monthSum)} · day-by-day sum ${formatMoney(b.daySum)} · ${sumsOk ? '<span class="positive"><strong>✓ sums match total</strong></span>' : '<span class="negative"><strong>✗ SUM MISMATCH</strong></span>'}${diff != null ? ' · differs from stored validated by ' + formatMoney(diff) + ' (convention/management — stored governs)' : ''}${result.skipped ? ' · ' + result.skipped + ' expiries skipped (no observed coverage)' : ''} ${pfEsc(selBtManagedNote(t))}`;
           const sum = $('#selBtSummary');
-          if (sum) sum.innerHTML = `<span>Trades <b>${s.trades}</b></span><span>Win <b>${s.winPct.toFixed(1)}%</b> (computed, Day-by-Day)</span><span>Total P&L <b class="${s.total >= 0 ? 'positive' : 'negative'}">${formatMoney(s.total)}</b></span><span>Avg <b>${formatMoney(s.avg)}</b></span><span>Best <b class="positive">${formatMoney(s.best)}</b></span><span>Worst <b class="negative">${formatMoney(s.worst)}</b></span><span>Max DD <b class="negative">${formatMoney(s.dd)}</b></span><span>Profit factor <b>${Number.isFinite(s.pf) ? s.pf.toFixed(2) : '∞'}</b></span><span>${storedTxt}</span>`;
+          if (sum) sum.innerHTML = `<span>Trades <b>${s.trades}</b></span><span>Win <b>${s.winPct.toFixed(1)}%</b> (computed, Day-by-Day)</span><span>Total P&L <b class="${s.total >= 0 ? 'positive' : 'negative'}">${formatMoney(s.total)}</b></span><span>Avg <b>${formatMoney(s.avg)}</b></span><span>Best <b class="positive">${formatMoney(s.best)}</b></span><span>Worst <b class="negative">${formatMoney(s.worst)}</b></span><span>Max DD <b class="negative">${formatMoney(s.dd)}</b></span><span>Profit factor <b>${Number.isFinite(s.pf) ? s.pf.toFixed(2) : '∞'}</b></span><span>Breakeven reached <b>${result.trades.filter((tr) => selBtBreakeven(tr).reached).length} of ${result.trades.length} trades</b></span><span>${storedTxt}</span>`;
           const mb = $('#selBtMonthlyBody');
           if (mb) mb.innerHTML = b.months.map((m) => `<tr class="${m.pnl < 0 ? 'tr-loss' : ''}"><td>${m.key}</td><td class="num">${m.trades}</td><td class="num">${m.wins}</td><td class="num ${m.pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(m.pnl)}</td><td class="num">${formatMoney(m.cum)}</td></tr>`).join('') || '<tr><td colspan="5">No trades.</td></tr>';
           const db = $('#selBtDailyBody');
@@ -10460,8 +10481,8 @@
       $('#selBtCsvBtn')?.addEventListener('click', () => {
         if (!selBtCurrent?.trades?.length) { toast('No computed trades to export for this strategy.'); return; }
         let cum = 0;
-        const rows = selBtCurrent.trades.map((tr) => { cum += Number(tr.pnl || 0); return [tr.entryDate, tr.expiry, tr.spotEntry, tr.legDetails, Math.round(tr.entryPremium), tr.exitDate, tr.exitReason, Math.round(tr.pnl), Math.round(cum)]; });
-        downloadCSV(['Entry', 'Expiry', 'Spot', 'Legs', 'CreditDebit', 'Exit', 'ExitReason', 'PnL', 'Cumulative'], rows, selBtCurrent.name.replace(/[^a-z0-9]+/gi, '_') + '_trades.csv');
+        const rows = selBtCurrent.trades.map((tr) => { cum += Number(tr.pnl || 0); const be = selBtBreakeven(tr); return [tr.entryDate, tr.expiry, tr.spotEntry, tr.legDetails, Math.round(tr.entryPremium), tr.exitDate, tr.exitReason, Math.round(tr.pnl), Math.round(cum), be.reached ? 'Yes' : 'No', be.beDate || '', Math.round(be.mae)]; });
+        downloadCSV(['Entry', 'Expiry', 'Spot', 'Legs', 'CreditDebit', 'Exit', 'ExitReason', 'PnL', 'Cumulative', 'BreakevenStage', 'BreakevenDate', 'MaxAdverse'], rows, selBtCurrent.name.replace(/[^a-z0-9]+/gi, '_') + '_trades.csv');
       });
 
       /* Adjust12: click a trade row -> that trade's own view.
@@ -10555,6 +10576,8 @@
           [credit >= 0 ? 'Net credit' : 'Net debit', formatMoney(Math.abs(credit))],
           ['Costs', formatMoney(tr.costs)], ['P&L', formatMoney(tr.pnl)],
           ['Hold', `${tr.holdDays} days (${tr.entryDte}→${tr.exitDte} DTE)`],
+          ['Breakeven stage', (() => { const be = selBtBreakeven(tr); return be.reached ? 'Yes · ' + be.beDate : 'No'; })()],
+          ['Max adverse (MAE)', formatMoney(selBtBreakeven(tr).mae)],
         ].map(([k, v]) => `<span>${k} <b class="${k === 'P&L' ? (tr.pnl >= 0 ? 'positive' : 'negative') : ''}">${v}</b></span>`).join('');
         $('#selBtTradeLegs').innerHTML = (tr.legs || []).map((l) =>
           `<div><b>${l.action} ${l.qty}× ${l.strike} ${l.type}</b> entry ₹${Number(l.entryPrem).toFixed(2)} → exit ₹${Number(l.exitPrem).toFixed(2)}</div>`).join('');
@@ -10563,8 +10586,9 @@
           (bes.length ? bes.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : 'none in range') +
           ' · dot = realised P&L at exit spot.';
         const rows = selBtTradeDailyRows(tr);
+        const beDay = selBtBreakeven(tr).beDate;
         $('#selBtTradeDailyBody').innerHTML = rows.length ? rows.map((r) =>
-          `<tr class="${r.dailyNet < 0 ? 'tr-loss' : ''}"><td>${r.day}</td><td>${r.iso}${r.isExit ? ' · Exit' : ''}</td><td class="num">${Number(r.spot).toLocaleString('en-IN')}</td><td class="num">${(r.iv * 100).toFixed(1)}%</td><td class="num ${r.dailyNet >= 0 ? 'positive' : 'negative'}">${formatMoney(r.dailyNet)}</td><td class="num ${r.cumNet >= 0 ? 'positive' : 'negative'}"><b>${formatMoney(r.cumNet)}</b></td><td>${r.src}</td></tr>`).join('')
+          `<tr class="${r.iso === beDay ? 'tr-breakeven' : (r.dailyNet < 0 ? 'tr-loss' : '')}"><td>${r.day}</td><td>${r.iso}${r.iso === beDay ? ' · <b>Breakeven</b>' : ''}${r.isExit ? ' · Exit' : ''}</td><td class="num">${Number(r.spot).toLocaleString('en-IN')}</td><td class="num">${(r.iv * 100).toFixed(1)}%</td><td class="num ${r.dailyNet >= 0 ? 'positive' : 'negative'}">${formatMoney(r.dailyNet)}</td><td class="num ${r.cumNet >= 0 ? 'positive' : 'negative'}"><b>${formatMoney(r.cumNet)}</b></td><td>${r.src}</td></tr>`).join('')
           : '<tr><td colspan="7">No observed days in this trade window.</td></tr>';
         if (typeof drawPnlHistoryChart === 'function')
           drawPnlHistoryChart($('#selBtTradeDailyChart'), rows.map((r) => ({ date: r.iso, pnl: r.dailyNet })));

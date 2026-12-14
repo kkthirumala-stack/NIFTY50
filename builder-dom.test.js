@@ -4548,3 +4548,49 @@ test('adjust12: details never clipped behind graph pane + trade row detail view'
   (el(page, '#selBtTradeCloseBtn')._listeners.click || []).forEach((f) => f());
   assert.equal(el(page, '#selBtTradeDetail').hidden, true, 'close hides detail');
 });
+
+test('adjust13: breakeven-stage column, count, filter, detail mark', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(src.includes('<th>Breakeven stage</th>'), 'breakeven column header');
+  assert.ok(src.includes('id="selBtBeNote"') && src.includes('recovered to ≥ ₹0'), 'definition labelled on panel');
+  assert.ok(src.includes('value="beYes"') && src.includes('value="beNo"'), 'breakeven filter options');
+  assert.ok(src.includes("'BreakevenStage', 'BreakevenDate', 'MaxAdverse'"), 'CSV breakeven columns');
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  page.ctx.historicalCsv = B.parseCsv(fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8'));
+  const t = T.allSetups().find((x) => x.name === 'Long Range Wide Iron Condor ±1000/±1500');
+  await page.ctx.renderSelectedBacktest([t, true, 'test']);
+  const trades = el(page, '#selBtTradesBody').innerHTML;
+  const yes = (trades.match(/<b>Yes · /g) || []).length;
+  const no = (trades.match(/<b>No<\/b>/g) || []).length;
+  assert.ok(yes + no >= 50, 'every trade row Yes/No: ' + yes + '+' + no);
+  assert.ok(trades.includes('MAE '), 'MAE shown in column');
+  const cnt = el(page, '#selBtTradeCount').textContent;
+  const m = cnt.match(/Breakeven reached: (\d+) of (\d+) trades/);
+  assert.ok(m, 'count summary in header: ' + cnt);
+  assert.equal(Number(m[1]), yes, 'header count = Yes rows');
+  assert.equal(Number(m[2]), yes + no, 'header total = all rows');
+  assert.ok(el(page, '#selBtSummary').innerHTML.includes('Breakeven reached'), 'summary breakeven count');
+  // Filter breakeven yes/no.
+  el(page, '#selBtFilter').value = 'beYes';
+  (el(page, '#selBtFilter')._listeners.change || []).forEach((f) => f());
+  const yesRows = el(page, '#selBtTradesBody').innerHTML;
+  assert.equal((yesRows.match(/<tr/g) || []).length, yes, 'beYes filter rows = Yes count');
+  assert.ok(!yesRows.includes('<b>No</b>'), 'beYes filter excludes No');
+  el(page, '#selBtFilter').value = 'beNo';
+  (el(page, '#selBtFilter')._listeners.change || []).forEach((f) => f());
+  const noRows = el(page, '#selBtTradesBody').innerHTML;
+  assert.equal((noRows.match(/<tr/g) || []).length, no, 'beNo filter rows = No count');
+  el(page, '#selBtFilter').value = 'all';
+  (el(page, '#selBtFilter')._listeners.change || []).forEach((f) => f());
+  // Detail view marks breakeven day for a Yes trade (find its index).
+  const idx = [...trades.matchAll(/data-trade-idx="(\d+)"[\s\S]*?<b>Yes · /g)][0];
+  assert.ok(idx, 'a breakeven-reached trade exists');
+  page.ctx.openSelBtTrade(Number(idx[1]));
+  assert.ok(el(page, '#selBtTradeSummary').innerHTML.includes('Breakeven stage'), 'detail summary breakeven');
+  assert.ok(el(page, '#selBtTradeSummary').innerHTML.includes('Max adverse (MAE)'), 'detail summary MAE');
+  const daily = el(page, '#selBtTradeDailyBody').innerHTML;
+  assert.ok(daily.includes('tr-breakeven') && daily.includes('Breakeven'), 'breakeven day marked in detail');
+});
