@@ -1134,9 +1134,15 @@
     // fixed entry credit (D1/D4 3×). Heuristic credit stop 2× credit;
     // debit stop 50% of debit. Capped at defined max loss.
     const stopMult = userStop || (v && v.stopMultiple) || 2;
-    const stopValidated = !userStop && !!(v && v.stopMultiple) && credit > 0; // tested stop is a multiple of entry CREDIT; a debit-priced load is not that trade
-    let stopAmt = credit > 0 ? stopMult * credit : (debit > 0 ? 0.5 * debit : null);
-    let stopBasis = credit > 0 ? stopMult + '× credit' : '50% of debit';
+    // Adjust19: validated stop may be a % of |entry premium| (IV-Rank
+    // calendar debit stop 50% of debit; credit regimes 200% = 2x) —
+    // stopPct covers debit trades the credit-multiple form cannot.
+    const stopPct = (v && Number(v.stopPct) > 0) ? Number(v.stopPct) : null;
+    const stopValidated = !userStop && ((!!(v && v.stopMultiple) && credit > 0) || (!!stopPct && netPremium !== 0));
+    let stopAmt = (!userStop && stopPct) ? Math.abs(netPremium) * stopPct / 100
+      : credit > 0 ? stopMult * credit : (debit > 0 ? 0.5 * debit : null);
+    let stopBasis = (!userStop && stopPct) ? stopPct + '% of entry premium'
+      : credit > 0 ? stopMult + '× credit' : '50% of debit';
     if (stopAmt !== null && Number.isFinite(stats.maxLoss) && stats.maxLoss < 0 && stopAmt > Math.abs(stats.maxLoss)) {
       stopAmt = Math.abs(stats.maxLoss); stopBasis += ', capped at defined max loss';
     }

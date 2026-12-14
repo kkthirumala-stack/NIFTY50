@@ -255,8 +255,11 @@
   // CE IV and PE legs at the PE IV instead of every leg at the single vol
   // (the ATM mean IV). That is the check-boost-concentration Path C
   // pricing; without it, pricing is the single-vol (mean-IV) price.
-  function resolveTerms(legs, startSpot, years, vol, rate, repriceEntry = false, quotes, entryIso, expiry, splitVols = null) {
-    return legs.map(leg => {
+  // Adjust19: legExpiries (effective ISO expiry per leg, front = scenario
+  // end, later legs offset by their calendar gap) — a double calendar's
+  // long legs price/quote at their OWN tenor, never the front tenor.
+  function resolveTerms(legs, startSpot, years, vol, rate, repriceEntry = false, quotes, entryIso, expiry, splitVols = null, legExpiries = null) {
+    return legs.map((leg, legIdx) => {
       const { action, type } = leg;
       const strike = Number(leg.strike), qty = Number(leg.qty);
       if (!['BUY', 'SELL'].includes(action) || !['CE', 'PE'].includes(type) ||
@@ -265,9 +268,11 @@
       }
       const premium = Number(leg.entryPrice);
       const observed = !repriceEntry && leg.entryPrice != null && leg.entryPrice !== '' && Number.isFinite(premium) && premium >= 0;
-      const quote = repriceEntry ? optionQuoteAt(quotes, entryIso, expiry, type, strike) : null;
+      const legExpiry = (legExpiries && legExpiries[legIdx]) || expiry;
+      const legYears = legExpiry && entryIso ? Math.max(0, (Date.parse(legExpiry) - Date.parse(entryIso)) / DAY / 365) : years;
+      const quote = repriceEntry ? optionQuoteAt(quotes, entryIso, legExpiry, type, strike) : null;
       const legVol = splitVols ? (type === 'CE' ? splitVols.ce : splitVols.pe) : vol;
-      return { action, type, strike, qty, entryPrice: quote ?? (observed ? premium : price(type, startSpot, strike, years, legVol, rate)), entryPriceSource: quote != null ? 'historical' : 'model' };
+      return { action, type, strike, qty, expiry: legExpiry, entryPrice: quote ?? (observed ? premium : price(type, startSpot, strike, legYears, legVol, rate)), entryPriceSource: quote != null ? 'historical' : 'model' };
     });
   }
 
@@ -325,7 +330,16 @@
     // back to the single vol (the mean-IV price).
     const splitVols = splitIv && entryObs && Number.isFinite(entryObs.ceIv) && Number.isFinite(entryObs.peIv)
       ? { ce: entryObs.ceIv, pe: entryObs.peIv } : null;
-    const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(entryIso)) / DAY / 365, vol, rate, repriceEntry, quotes, entryIso, end, splitVols);
+    // Adjust19 per-leg expiry: leg.expiry may be ISO or DD-Mon-YYYY.
+    // The earliest leg expiry is the front (= scenario end); every other
+    // leg keeps its calendar gap after the front, so a back-dated
+    // double calendar (front end, long legs +25-40d) marks correctly
+    // even though the builder legs carry future expiry strings.
+    const parsedLegExpiries = legs.map((leg) => isoDay(leg && leg.expiry) || null);
+    const frontLegExpiry = parsedLegExpiries.filter(Boolean).sort()[0] || null;
+    const legExpiries = parsedLegExpiries.map((iso) => iso && frontLegExpiry
+      ? shiftDay(end, Math.round((Date.parse(iso) - Date.parse(frontLegExpiry)) / DAY)) : end);
+    const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(entryIso)) / DAY / 365, vol, rate, repriceEntry, quotes, entryIso, end, splitVols, legExpiries);
     const slipCost = (legList) => legList.reduce((n, leg) => n + slippage * lotSize * leg.qty, 0);
     // fullCosts: brokerage + STT + exchange + SEBI + stamp + GST via the shared FEES table, on entry AND on exit.
     const costToOpen = (legList, asOf = entryIso) => fullCosts
@@ -500,22 +514,28 @@
       const dte = (Date.parse(end) - Date.parse(iso)) / DAY;
       const years = dte / 365;
       const legsData = terms.map(leg => {
-        const quote = optionQuoteAt(quotes, iso, end, leg.type, leg.strike);
+        // Adjust19: each leg marks at its OWN expiry tenor (calendar long
+        // legs still carry time value when the front expires / at the
+        // 21-DTE exit); quote key and Greeks use the same per-leg expiry.
+        const legExpiry = leg.expiry || end;
+        const legDte = Math.round((Date.parse(legExpiry) - Date.parse(iso)) / DAY);
+        const legYears = Math.max(0, legDte / 365);
+        const quote = optionQuoteAt(quotes, iso, legExpiry, leg.type, leg.strike);
         // splitIv: CE legs mark at the day's CE IV, PE legs at the day's
         // PE IV; otherwise every leg marks at the ATM (mean) IV.
         const legVol = splitIv ? (leg.type === 'CE' ? dayCeIv : dayPeIv) : dayVol;
-        const currentPrice = quote ?? price(leg.type, spot, leg.strike, years, legVol, rate);
-        const g = math.optionGreeks(leg.type, spot, leg.strike, years, legVol, rate);
+        const currentPrice = quote ?? price(leg.type, spot, leg.strike, legYears, legVol, rate);
+        const g = math.optionGreeks(leg.type, spot, leg.strike, legYears, legVol, rate);
         const sign = leg.action === 'BUY' ? 1 : -1;
         const units = sign * leg.qty * lotSize;
-        return { ...leg, currentPrice, priceSource: quote != null ? 'historical' : 'model', pnl: (currentPrice - leg.entryPrice) * units,
+        return { ...leg, dte: legDte, currentPrice, priceSource: quote != null ? 'historical' : 'model', pnl: (currentPrice - leg.entryPrice) * units,
           delta: g.delta * sign * leg.qty, gamma: g.gamma * units, theta: g.theta * units, vega: g.vega * units };
       });
       const cumGrossPnl = legsData.reduce((n, leg) => n + leg.pnl, 0);
       // Cost of closing everything at this day's marks. Legs expiring worthless need no closing order.
       let exitCost = 0;
       if (fullCosts) {
-        const closing = legsData.filter(l => !(dte === 0 && l.currentPrice === 0))
+        const closing = legsData.filter(l => !(((l.dte != null ? l.dte : dte) === 0) && l.currentPrice === 0))
           .map(l => ({ action: l.action === 'BUY' ? 'SELL' : 'BUY', type: l.type, strike: l.strike, qty: l.qty, entryPrice: l.currentPrice }));
         exitCost = closing.length ? math.computeStrategyCosts(closing, lotSize, closing.map(l => l.entryPrice), { brokerage, asOf: iso }).totals.total + slipCost(closing) : 0;
       }
@@ -591,7 +611,7 @@
             const quote = optionQuoteAt(quotes, iso, end, leg.type, strike);
             const markVol = splitIv ? (leg.type === 'CE' ? dayCeIv : dayPeIv) : dayVol;
             const mark = quote ?? price(leg.type, spot, strike, years, markVol, rate);
-            return { action: leg.action, type: leg.type, strike, qty: leg.qty, entryPrice: mark, entryPriceSource: quote != null ? 'historical' : 'model', addedOn: iso };
+            return { action: leg.action, type: leg.type, strike, qty: leg.qty, expiry: end, entryPrice: mark, entryPriceSource: quote != null ? 'historical' : 'model', addedOn: iso };
           });
           entryCost += costToOpen(added, iso);
           terms.push(...added);

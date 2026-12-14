@@ -2371,15 +2371,16 @@
           <span class="muted" id="templateCount"></span>
         </div>
         <div class="strat-pill-row" id="stratPillRow" role="group" aria-label="Quick filter strategies by group">
-          <button class="strat-pill active" type="button" data-pill="all" aria-pressed="true">All 40</button>
+          <button class="strat-pill active" type="button" data-pill="all" aria-pressed="true">All 42</button>
           <button class="strat-pill" type="button" data-pill="45dte" aria-pressed="false">45-DTE Range 2</button>
           <button class="strat-pill" type="button" data-pill="longrange" aria-pressed="false">Long Range 4</button>
           <button class="strat-pill" type="button" data-pill="pb" aria-pressed="false">Profit Breakout 2</button>
           <button class="strat-pill" type="button" data-pill="pr" aria-pressed="false">PR Sundar 1</button>
           <button class="strat-pill" type="button" data-pill="smooth" aria-pressed="false">Smooth 2</button>
-          <button class="strat-pill" type="button" data-pill="managed" aria-pressed="false">Managed 1:4 2</button>
+          <button class="strat-pill" type="button" data-pill="managed" aria-pressed="false">Managed 1:4 3</button>
           <button class="strat-pill" type="button" data-pill="canvas" aria-pressed="false">Canvas 3</button>
           <button class="strat-pill" type="button" data-pill="adjusted" aria-pressed="false">Adjusted 7</button>
+          <button class="strat-pill" type="button" data-pill="ivrank" aria-pressed="false">IV-Rank 1</button>
           <button class="strat-pill" type="button" data-pill="library" aria-pressed="false">Library 17</button>
           <button class="strat-pill deployable" type="button" data-pill="deployable" aria-pressed="false" title="Only rows whose Deploy signal is Yes">Deployable</button>
         </div>
@@ -2582,6 +2583,12 @@
                   <span><span class="swatch" style="background:#f59e0b"></span> Breakeven</span>
                   <span><span class="swatch" style="background:rgba(239,68,68,0.55)"></span> Call OI</span>
                   <span><span class="swatch" style="background:rgba(34,197,94,0.55)"></span> Put OI</span>
+                  <span><span class="swatch" style="background:#3b82f6"></span> Spot</span>
+                  <span><span class="swatch" style="background:rgba(31,111,178,0.35)"></span> ±1σ EM</span>
+                  <span><span class="swatch" style="background:#16a34a"></span> Put OI wall</span>
+                  <span><span class="swatch" style="background:#dc2626"></span> Call OI wall</span>
+                  <span><span class="swatch" style="background:#7c3aed"></span> Max Pain</span>
+                  <span>PCR / Max Profit / Max Loss labelled on chart</span>
                 </div>
                 <div id="niftyTrendStrip" style="font-size:11.5px; margin-top:6px; padding:8px; border:1px solid var(--border); border-radius:8px;">PCR / trend: loading chain…</div>
                 <div id="mixedExpiryNote" class="muted" style="font-size:11px; margin-top:6px;" hidden></div>
@@ -2686,7 +2693,7 @@
               <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
                 <label class="field tight"><span>Strategy</span>
                   <span style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <input type="search" id="optStrategySearch" placeholder="Search 40 setups…" aria-label="Search optimizer strategies" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:140px;">
+                    <input type="search" id="optStrategySearch" placeholder="Search 42 setups…" aria-label="Search optimizer strategies" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:140px;">
                     <select id="optStrategySelect" aria-label="Optimizer strategy" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card); max-width:min(520px,100%);"></select>
                   </span></label>
                 <label class="field tight"><span>Expiry date</span>
@@ -3481,7 +3488,7 @@
             <!-- Methodology note: transparency about how the backtest is priced -->
             <div id="btMethodNote" style="display:flex; gap:8px; align-items:flex-start; font-size:10px; line-height:1.5; color:var(--muted); background:var(--panel-alt); border:1px solid var(--border); border-left:3px solid var(--teal); border-radius:6px; padding:7px 10px; margin-bottom:12px;">
               <span style="flex:0 0 auto;">ℹ️</span>
-              <span><strong style="color:var(--text);">Methodology:</strong> Option prices and costs are modeled, not executed fills. Without a CSV, spots and dates are simulated. With a CSV, only trades with dated entry and exit spot coverage are included; missing IV uses the fallback. This mode cannot verify intraday trades or stops. <strong style="color:var(--text);">Management is not applied in this engine</strong> — managed variants (D1/D4 3× stop, A9/A11 conditional legs, S5 PT50, PR PT50+21-DTE) run their legs unmanaged here, so their rows can match the plain 1:4; the stored card figures (45-DTE after-tax) govern. Universe: 41 rows = 39 of the 40 cards (Canvas A1 has no fixed legs and is excluded here; replay it in the Historical Simulator) + 2 backtest-only 10-leg variants, labelled as such.</span>
+              <span><strong style="color:var(--text);">Methodology:</strong> Option prices and costs are modeled, not executed fills. Without a CSV, spots and dates are simulated. With a CSV, only trades with dated entry and exit spot coverage are included; missing IV uses the fallback. This mode cannot verify intraday trades or stops. <strong style="color:var(--text);">Management is not applied in this engine</strong> — managed variants (D1/D4 and +300/+700 3× stop, A9/A11 conditional legs, S5 PT50, PR PT50+21-DTE) run their legs unmanaged here, so their rows can match the plain 1:4; the stored card figures (45-DTE after-tax) govern. Universe: 42 rows = 40 of the 42 cards (Canvas A1 and IV-Rank Selector have no fixed legs and are excluded here; replay them in the Historical Simulator) + 2 backtest-only 10-leg variants, labelled as such.</span>
             </div>
 
             <!-- Timeline playback bar -->
@@ -7059,6 +7066,21 @@
           ["SELL","CE",800,4]
         ]
       },
+      {
+        name: "Managed 1:4 Call Ratio +300/+700 (3× Stop)",
+        group: "Managed 1:4",
+        view: 'bullish',
+        risk: 'Unlimited',
+        note: "Best-profit legs from the 13-Dec-2026 best-legs grid (140 variants, in-sample): BUY 1 CE ATM+300 / SELL 4x CE ATM+700 with the D1 3× loss-only hard stop (close ALL when live gross loss reaches 3× the FIXED entry credit), hold otherwise — no PT, no 21-DTE exit (both crush ratios). Validated 45-DTE entry, 92 expiries, real observed spot/IV, full costs + 0.5pt slippage/leg/side, lot 65: +₹17,10,008, 82.6% win, worst −₹1,44,222, max drawdown −₹6,52,143. GRID-SELECTED / H2-CONCENTRATED: H1 73.9% / +₹3,62,212 with the whole −₹6,52,143 drawdown in H1, H2 91.3% / +₹13,47,796 — profit concentrated in the second half, stop edge is disaster insurance. SIZE FOR THE DRAWDOWN: −₹6.5L per set is ~35% deeper than D1 (+300/+800, DD −₹4,82,986); D1's stored figures are UNCHANGED and D1 remains the safer-DD row — this row does not replace it. 2pt/leg slippage still +₹16,51,996. Closer short (+700 vs +800) earns more, tail worse: expiry payoff uncapped above the breakeven (TAIL RISK), stop tested on daily closes so a gap can lose more than 3× credit. Day-by-Day runs this row hold-to-expiry (no daily marks); stored figures + Back-Dated Simulator (stop set on load) govern.",
+        adjustmentNote: "Tested management is the 3× FIXED-credit stop only: loading sets Back-Dated Simulator Stop Loss 300% — close ALL legs when live gross loss reaches 3× entry credit, loss-only, no spot leg, no PT, no 21-DTE exit. Size for DD −₹6,52,143/set (H1-concentrated drawdown, H2-concentrated profit — grid-selected, in-sample). Uncapped rally tail above breakeven; daily-close stop, gap can exceed 3× credit. D1 (+300/+800) unchanged, safer DD.",
+        adjustShort: "3× stop set on load. Grid-selected +300/+700: +₹17,10,008/82.6% but DD −₹6,52,143, H2-concentrated — size accordingly; D1 unchanged.",
+        dte45FullNet: 1710008, dte45Win: 82.6, dte45Trades: 92, dte45DD: 652143, dte45Worst: -144222,
+        pt: 0, exitDte: 0, stopLossPct: 300,
+        legs: [
+          ["BUY","CE",300,1],
+          ["SELL","CE",700,4]
+        ]
+      },
       ];
       // Canvas Keepers bucket (added 2026-12-05, round 10): the three
       // Canvas-agent keepers validated in scripts/test-canvas-agent.js
@@ -7298,6 +7320,26 @@
           ["SELL","PE",0,1],
           ["SELL","PE",-500,1]
         ]
+      },
+      ];
+      // IV-Rank Selector bucket (adjust19, 2026-12-13): regime-gated
+      // delta structure, legs computed at load (legs: [] like Canvas A1,
+      // so Day-by-Day excludes it; stored figures govern there).
+      // Calendar 0.16Δ is GRID-SELECTED (best-legs grid, in-sample) —
+      // labelled as such; base 0.25Δ figures kept on the row.
+      // dte45Net (brokerage-only) not computed for adjust19 rows: omitted
+      // rather than invented (after-tax dte45FullNet governs).
+      const templatesIV = [
+      {
+        name: "IV-Rank Selector (Calendar 0.16Δ)",
+        group: "IV-Rank",
+        risk: 'Unlimited',
+        note: "IV-Rank regime selector, 45-DTE entry. IV Rank = 252-trading-day min-max rank of mean ATM IV (same computeCanvasRegime ivr as Canvas A1 — NOT the chain IV-percentile chip). IVR < 30: double calendar — SELL front 0.16Δ CE + 0.16Δ PE, BUY same strikes at first expiry 25–40 days after front (refuses load if none in band; debit trade, PT 25% of debit / stop 50% of debit). IVR 30–60: iron condor SELL 16Δ CE/PE, BUY 5Δ wings (PT50 / 2× stop). IVR > 60: SELL 16Δ strangle (PT50 / 2× stop, uncapped tail). ALL regimes exit at 21 DTE (front). Strikes: BS delta bisection (r=6.5%, PayoffMath.optionGreeks) snapped to 50. Stored (calendar 0.16Δ, GRID-SELECTED from the 140-variant best-legs grid — in-sample, small overfit risk): 81 trades, 92.6% win, +₹3,11,563, max DD −₹12,524, worst −₹6,295, 45-DTE after full costs, lot 65. Base calendar 0.25Δ (as originally specified): 81 trades, 86.4%, +₹2,99,431, DD −₹21,421, worst −₹6,518. Regime split (base): calendar 64 trades 82.8% / +₹1,56,771 dominates; condor 12 + strangle 5 both 100% win but SMALL-N — unproven. Robust: 0.16Δ at 2pt/leg slippage 92.6% / +₹2,50,333, both split halves profitable (H1 97.1% / +₹1,26,310, H2 89.1% / +₹1,85,253); base +20pt/trade calendar haircut still +₹2,16,231. Calendar legs are MODEL-PRICED with NO term structure in the backtest — live calendar debit can differ. Day-by-Day cannot run this row (no fixed legs, regime/delta strikes at entry) — stored figures govern there; Back-Dated Simulator replays the entry-day regime with per-leg expiry marks (front = chosen expiry, long legs keep their calendar gap), PT/stop set per regime, 21-DTE exit is manual there (pick end = front expiry and close at 21 DTE).",
+        adjustmentNote: "Validated management is per-regime, set on load: calendar (IVR<30, debit) PT 25% of debit / stop 50% of debit; condor (30–60) and strangle (>60, credit) PT50 / 2× stop; ALL exit at 21 DTE (front). Do not carry one regime's thresholds into another. Calendar 0.16Δ is grid-selected; condor/strangle regimes are small-n (12/5 trades); calendar backtest legs model-priced, no term structure. Strangle regime tail is uncapped.",
+        adjustShort: "Regime-gated: IVR<30 calendar 0.16Δ PT25/stop50 debit · 30–60 condor 16Δ/5Δ PT50/2× · >60 strangle 16Δ PT50/2× · all exit 21 DTE. Grid-selected calendar; small-n condor/strangle.",
+        dte45FullNet: 311563, dte45Win: 92.6, dte45Trades: 81, dte45DD: 12524, dte45Worst: -6295,
+        pt: 0, exitDte: 21, stopLossPct: 0, ivRankSelector: true,
+        legs: []
       },
       ];
       const number = (value) => {
@@ -7977,20 +8019,26 @@
       }
       window.clearStaleReplayResults = clearStaleReplayResults;
 
-      function applySimulatorManagement(tpl) {
+      function applySimulatorManagement(tpl, mgmt) {
+        // Adjust19: mgmt overrides pt/stop for regime-dependent rows
+        // (IV-Rank Selector: calendar PT25/stop50 debit vs credit
+        // PT50/2x) — static template fields cannot express both.
+        const ptVal = (mgmt && mgmt.pt != null) ? mgmt.pt : (tpl.pt ?? 0);
+        const slVal = (mgmt && mgmt.stopLossPct != null) ? mgmt.stopLossPct : (tpl.stopLossPct ?? 0);
+        if (!tpl.ivRankSelector) state.ivRankLoaded = null;
         const simPt = $('#scenarioProfitTargetPct');
-        if (simPt) simPt.value = tpl.pt ?? 0;
+        if (simPt) simPt.value = ptVal;
         const simSl = $('#scenarioStopLossPct');
-        if (simSl) simSl.value = tpl.stopLossPct ?? 0;
+        if (simSl) simSl.value = slVal;
         // The Historical Options Simulator replay panel has its OWN exit
         // fields (#bdProfitTarget / #bdStopLoss) — writing only the
         // Day-by-Day scenario fields left that panel at 0/0 after loading
         // D1/D4 (live defect 12 Dec). Write both panels, and point the
         // replay strategy select at the loaded row when it is listed.
         const bdPt = $('#bdProfitTarget');
-        if (bdPt) bdPt.value = tpl.pt ?? 0;
+        if (bdPt) bdPt.value = ptVal;
         const bdSl = $('#bdStopLoss');
-        if (bdSl) bdSl.value = tpl.stopLossPct ?? 0;
+        if (bdSl) bdSl.value = slVal;
         const bdSel = $('#bdStrategy');
         if (bdSel && tpl.name && [...(bdSel.options || [])].some((o) => o.value === tpl.name)) bdSel.value = tpl.name;
         clearStaleReplayResults(tpl.name);
@@ -8000,7 +8048,7 @@
 
       function loadTemplate(name) {
         state.pickerSelectedName = name;
-        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesMG !== 'undefined' ? templatesMG.find((t) => t.name === name) : undefined) || (typeof templatesCV !== 'undefined' ? templatesCV.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined);
+        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesMG !== 'undefined' ? templatesMG.find((t) => t.name === name) : undefined) || (typeof templatesCV !== 'undefined' ? templatesCV.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined) || (typeof templatesIV !== 'undefined' ? templatesIV.find((t) => t.name === name) : undefined);
         if (!tpl) return;
         const anchor = getStrategyAnchor();
         const strikes = getStrikes();
@@ -8137,6 +8185,26 @@
             : [createLeg('BUY', 'PE', longStrike, 1), createLeg('SELL', 'PE', shortStrike, 4)];
           applySimulatorManagement(tpl);
           toast(`Canvas ${reg.regime} (IV Rank ${reg.ivr.toFixed(1)}% · ADX ${reg.adx.toFixed(1)}): ${isBull ? 'BUY 1 CE ' + longStrike + ' / SELL 4 CE ' + shortStrike : 'BUY 1 PE ' + longStrike + ' / SELL 4 PE ' + shortStrike} — EM ${em.toFixed(0)} pts, ${dte} DTE, credit ${creditPts.toFixed(1)} pts. Hold to expiry.`);
+          renderAll();
+          return;
+        }
+        if (tpl.ivRankSelector) {
+          // Adjust19 IV-Rank Selector: regime from today's IV Rank
+          // (computeCanvasRegime ivr, 252-day min-max — identical to
+          // the harness), delta strikes by BS bisection, per-regime
+          // PT/stop set on load, 21-DTE exit (manual in simulator).
+          const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+          if (!reg) { toast('Daily history not loaded yet — IV Rank needs it; load the historical CSV first.'); return; }
+          const spot = getSpot() || getAtm();
+          const dte = Math.round(expiryDte(state.expiry));
+          if (!spot || !Number.isFinite(dte) || dte <= 0) { toast('No usable spot or expiry for the IV-Rank entry.'); return; }
+          const built = buildIvRankLegs({ ivr: reg.ivr, spot, iv: atmIvDecimal(), dte, frontExpiry: state.expiry, expiryList: state.expiries || [] });
+          if (built.error) { toast(built.error); return; }
+          state.activeTemplateName = name;
+          state.ivRankLoaded = { regime: built.regime, ivr: reg.ivr, pt: built.pt, stopLossPct: built.stopLossPct, exitDte: 21, frontExpiry: state.expiry, longExpiry: built.longExpiry || null };
+          state.legs = built.legsSpec.map((l) => createLeg(l.action, l.type, l.strike, l.qty, l.expiry && l.expiry !== state.expiry ? l.expiry : null));
+          applySimulatorManagement(tpl, built);
+          toast(`IV-Rank ${reg.ivr.toFixed(1)}% → ${built.regime} regime: ${built.legsSpec.map((l) => l.action + ' ' + l.qty + 'x ' + l.type + ' ' + l.strike + (l.expiry && l.expiry !== state.expiry ? ' ' + l.expiry : '')).join(' / ')} — PT ${built.pt}% / stop ${built.stopLossPct}% of entry premium set on load, exit at 21 DTE.`);
           renderAll();
           return;
         }
@@ -8690,6 +8758,8 @@
       // rules) and is labelled VALIDATED with its stored figures; every
       // other rule is PayoffMath heuristic, labelled not backtested.
       const ADJ_VALIDATED_FIGURES = [
+        [/Managed 1:4 Call Ratio \+300\/\+700/, 'Grid-selected +300/+700 validated: +₹17,10,008 · 82.6% win (45-DTE after full costs, 92 trades) — 3× loss-only stop, DD −₹6,52,143, H2-concentrated; D1 +300/+800 unchanged'],
+        [/IV-Rank Selector/, 'IV-Rank Selector validated: +₹3,11,563 · 92.6% win (45-DTE after-tax, 81 trades, calendar 0.16Δ grid-selected; base 0.25Δ 86.4% / +₹2,99,431) — per-regime PT/stop, exit 21 DTE'], 
         [/Managed 1:4.*3× Stop \+ Put Spread/, 'D4 validated: +₹13,36,953 · 66.3% win (45-DTE after-tax, 92 trades) — 3× stop + conditional put spread'],
         [/Managed 1:4.*3× Stop/, 'D1 validated: +₹13,83,739 · 76.1% win (45-DTE after-tax, 92 trades) — 3× loss-only stop'],
         [/Canvas A9/, 'A9 validated: +₹9,92,646 · 70.7% win (45-DTE after-tax, 92 trades) — LDA put spread, no stop/PT tested'],
@@ -8701,13 +8771,25 @@
       ];
       function adjTemplateByName(name) {
         if (!name) return null;
-        const pools = [templates, templates45, templates75, templatesPB, templatesPR, templatesSM, templatesMG, templatesCV, templatesADJ];
+        const pools = [templates, templates45, templates75, templatesPB, templatesPR, templatesSM, templatesMG, templatesCV, templatesADJ, templatesIV];
         for (const pool of pools) { const t = (pool || []).find((x) => x.name === name); if (t) return t; }
         return null;
       }
       function adjValidatedFor(name) {
         const tpl = adjTemplateByName(name);
         if (!tpl) return null;
+        if (tpl.ivRankSelector) {
+          // Per-regime validated triggers: the loaded regime governs
+          // (calendar debit PT25/stop50 vs credit PT50/2x, exit 21 DTE).
+          const loaded = state.ivRankLoaded;
+          const reg = loaded ? null : computeCanvasRegime(new Date().toISOString().slice(0, 10));
+          const mgmt = loaded ? { regime: loaded.regime, pt: loaded.pt, stopLossPct: loaded.stopLossPct }
+            : ivRankRegimeFor(reg ? reg.ivr : 0);
+          const fig = ADJ_VALIDATED_FIGURES.find(([re]) => re.test(name || ''));
+          return { ptPct: mgmt.pt, stopPct: mgmt.stopLossPct, stopMultiple: null, exitDte: 21,
+            label: 'VALIDATED management (IV-Rank ' + mgmt.regime + ' regime)',
+            figures: (fig ? fig[1] : '') + ' — ' + mgmt.regime + ': PT ' + mgmt.pt + '% / stop ' + mgmt.stopLossPct + '% of entry premium, exit at 21 DTE (front).' };
+        }
         const fig = ADJ_VALIDATED_FIGURES.find(([re]) => re.test(name || ''));
         const hasRule = (tpl.pt > 0) || (tpl.stopLossPct >= 300) || (tpl.exitDte > 0) || !!tpl.conditionalLegs || !!fig;
         if (!hasRule) {
@@ -8738,9 +8820,12 @@
         // and legs re-price after — advisor must not mix selector DTE with
         // old-expiry legs/MTM.
         const explicitExpiries = legs.map((l) => l.expiry).filter(Boolean);
-        const legExp = explicitExpiries.length
+        // IV-Rank calendar: DTE/exit run off the FRONT expiry, not the
+        // long leg's later expiry.
+        const ivFront = (name && /IV-Rank Selector/.test(name) && state.ivRankLoaded && state.ivRankLoaded.frontExpiry) ? state.ivRankLoaded.frontExpiry : null;
+        const legExp = ivFront || (explicitExpiries.length
           ? explicitExpiries.slice().sort((x, y) => (safeExpiryDate(x)?.getTime() || 0) - (safeExpiryDate(y)?.getTime() || 0)).pop()
-          : null;
+          : null);
         const exp = legExp || expiryStr || effectiveExpiry();
         const dte = expiryDte(exp);
         const years = Math.max(0.001, timeToExpiryYearsFor(exp));
@@ -9180,8 +9265,41 @@
           ctx.fillText(`Spot: ${format(spot, 1)}`, sx, pad.top - 8);
         }
 
+        // Adjust19 overlays: OI walls, max pain, PCR, max profit/loss —
+        // same loaded-chain values the trend strip / analysis show.
+        {
+          const oiAll = getOiRows();
+          let putWall = null, callWall = null;
+          oiAll.forEach((r) => {
+            if (!putWall || (r.putOi || 0) > putWall.oi) putWall = { k: r.strike, oi: r.putOi || 0 };
+            if (!callWall || (r.callOi || 0) > callWall.oi) callWall = { k: r.strike, oi: r.callOi || 0 };
+          });
+          const totC = oiAll.reduce((sum, r) => sum + (r.callOi || 0), 0);
+          const totP = oiAll.reduce((sum, r) => sum + (r.putOi || 0), 0);
+          const pcrVal = totC > 0 ? totP / totC : null;
+          const mpVal = getMaxPain();
+          const vline = (val, color, label, rowIdx) => {
+            if (!val || val < minX || val > maxX) return;
+            const vx = x(val);
+            ctx.strokeStyle = color; ctx.lineWidth = 1.2; ctx.setLineDash([6, 3]);
+            ctx.beginPath(); ctx.moveTo(vx, pad.top); ctx.lineTo(vx, pad.top + plotH); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = color; ctx.font = 'bold 9px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText(label + ' ' + Math.round(val), Math.max(46, Math.min(width - 46, vx)), pad.top + plotH - 6 - rowIdx * 12);
+          };
+          vline(putWall && putWall.k, '#16a34a', 'Put wall', 0);
+          vline(callWall && callWall.k, '#dc2626', 'Call wall', 1);
+          vline(mpVal, '#7c3aed', 'Max Pain', 2);
+          ctx.font = 'bold 10px "Segoe UI", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#334155';
+          if (pcrVal !== null) ctx.fillText('PCR (OI) ' + pcrVal.toFixed(2), pad.left + 6, pad.top + 14);
+          const fmtExt = (v) => (v === Infinity || v === -Infinity || (v == null && stats.maxProfit != null)) ? 'Unlimited' : (v == null ? '--' : formatMoney(v));
+          ctx.textAlign = 'right';
+          ctx.fillText('Max Profit ' + fmtExt(stats.maxProfit) + ' · Max Loss ' + fmtExt(stats.maxLoss), width - pad.right - 6, pad.top + 14);
+          window.__payoffOverlays = { spot, breakevens: stats.breakevens, maxProfit: stats.maxProfit, maxLoss: stats.maxLoss,
+            pcr: pcrVal, putWall: putWall && putWall.k, callWall: callWall && callWall.k, maxPain: mpVal, em: em.move };
+        }
         // Futures Price Line — from the user-supplied futures price input
-        // (there is no live futures feed on this free stack, so the input
+        // (there is no live futures feed on this free stack, so the input on this free stack, so the input
         // is manual). Drawn only when it differs from spot by > 0.5%, so
         // it never hides behind the spot line; the label sits below the
         // axis to avoid colliding with the spot label.
@@ -10126,7 +10244,7 @@
           bar.className = 'strat-selector-bar';
           bar.style.cssText = `display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; padding:${prominent ? '12px 14px' : '8px 12px'}; border:1px solid var(--border); border-radius:8px; background:var(--card);`;
           bar.innerHTML = `<strong style="font-size:${prominent ? '14px' : '12.5px'};">Strategy</strong>`
-            + `<input type="search" id="stratSelSearch-${tab}" placeholder="Search 40 setups…" aria-label="Search strategies" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:150px;">`
+            + `<input type="search" id="stratSelSearch-${tab}" placeholder="Search 42 setups…" aria-label="Search strategies" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:150px;">`
             + `<select id="stratSelSelect-${tab}" aria-label="Select strategy" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); max-width:min(560px,100%); flex:1 1 280px;">${strategyOptionsHtml('')}</select>`
             + `<button class="btn primary" type="button" id="stratSelLoad-${tab}">Load</button>`
             + `<button class="btn" type="button" id="stratSelCurrent-${tab}">Use current Trade legs</button>`
@@ -10483,6 +10601,7 @@
         if (t.stopLossPct) bits.push(t.stopLossPct + '% stop');
         if (Array.isArray(t.conditionalLegs) && t.conditionalLegs.length) bits.push('conditional adjustment legs');
         if (t.canvasRegime) bits.push('regime gate + manual retry');
+        if (t.ivRankSelector) bits.push('IV-Rank regime gate + per-regime PT/stop + 21-DTE exit');
         return bits.length ? 'Validated management (' + bits.join(', ') + ') is NOT applied by this engine — computed trades hold to the exit DTE. Stored validated figures govern.' : '';
       }
       function computeSelectedTrades(t, isBucket) {
@@ -10594,7 +10713,9 @@
           if (!result) {
             selBtCurrent = null;
             resetSelBtTradeCount('0 trades shown · not replayable in this engine');
-            if (status) status.innerHTML = 'Not replayable in this engine: legs are built at entry from the day\'s regime/expected move (no fixed legs). Stored validated figures below govern — no trades fabricated.';
+            if (status) status.innerHTML = t.ivRankSelector
+              ? 'Not replayable in this Day-by-Day engine: legs are built at entry from the day\'s IV Rank regime + delta strikes (no fixed legs; calendar legs are per-leg-expiry). Stored validated figures below govern — no trades fabricated. Replay a single entry in the Back-Dated Simulator (per-leg expiry marks).'
+              : 'Not replayable in this engine: legs are built at entry from the day\'s regime/expected move (no fixed legs). Stored validated figures below govern — no trades fabricated.';
             const sum = $('#selBtSummary'); if (sum) sum.innerHTML = '<span>' + storedTxt + '</span>';
             ['#selBtMonthlyBody', '#selBtDailyBody', '#selBtTradesBody'].forEach((sel) => { const el = $(sel); if (el) el.innerHTML = '<tr><td colspan="9">Not replayable — see note above.</td></tr>'; });
             if (typeof drawVBarChart === 'function') drawVBarChart($('#selBtMonthlyChart'), [], { title: 'Monthly profit — not replayable', empty: 'Not replayable in this engine.' });
@@ -11803,6 +11924,8 @@
         'Profit Breakout Ratio Spread 1:2 — Call Side': ['pb', 'pb ratio'],
         'PR Sundar Trade 2 Redesign (PT 50% + Exit 21 DTE)': ['pr', 'pr sundar'],
         'Long Range 1:4 Call Ratio Spread': ['1:4', 'ratio'],
+        'IV-Rank Selector (Calendar 0.16Δ)': ['ivr', 'iv rank', 'selector', 'calendar selector'],
+        'Managed 1:4 Call Ratio +300/+700 (3× Stop)': ['+700', '300/700'],
       };
       function strategyNameMatches(t, query) {
         if (!query) return true;
@@ -11814,7 +11937,7 @@
         if (Object.values(STRATEGY_ALIASES).some((a) => a.includes(q))) return false;
         return t.name.toLowerCase().includes(q) || String(t.group || '').toLowerCase().includes(q);
       }
-      function allBucketRows() { return [...templates45, ...templates75, ...templatesPB, ...templatesPR, ...templatesSM, ...templatesMG, ...templatesCV, ...templatesADJ]; }
+      function allBucketRows() { return [...templates45, ...templates75, ...templatesPB, ...templatesPR, ...templatesSM, ...templatesMG, ...templatesCV, ...templatesADJ, ...templatesIV]; }
       // ── Per-template deploy signal (live IV percentile / PCR / VIX) ──
       // Guide §7 open item: turn the market readings the builder already
       // computes into a one-line deploy verdict per template, shown under
@@ -11922,6 +12045,63 @@
         canvasRegimeCache.set(dateIso, out);
         return out;
       }
+      // ── IV-Rank Selector (adjust19) ──
+      // Regime thresholds + management exactly as validated: calendar
+      // debit PT25/stop50, credit regimes PT50/2x, all exit 21 DTE.
+      function ivRankRegimeFor(ivr) {
+        if (ivr < 30) return { regime: 'calendar', pt: 25, stopLossPct: 50, exitDte: 21 };
+        if (ivr <= 60) return { regime: 'condor', pt: 50, stopLossPct: 200, exitDte: 21 };
+        return { regime: 'strangle', pt: 50, stopLossPct: 200, exitDte: 21 };
+      }
+      // BS delta strike by bisection (harness strikeForDelta, r=6.5% via
+      // PayoffMath.optionGreeks default), snapped to the 50-pt grid.
+      function strikeForDelta(type, spot, years, vol, target) {
+        let lo = spot * 0.7, hi = spot * 1.3;
+        for (let i = 0; i < 60; i++) {
+          const mid = (lo + hi) / 2;
+          const d = Math.abs(PayoffMath.optionGreeks(type, spot, mid, years, vol).delta);
+          if (type === 'CE') { if (d > target) lo = mid; else hi = mid; }
+          else { if (d > target) hi = mid; else lo = mid; }
+        }
+        return Math.round(((lo + hi) / 2) / 50) * 50;
+      }
+      // Build entry legs for a regime. frontExpiry/expiryList may be
+      // DD-Mon-YYYY (builder) or ISO (back-dated replay). Calendar
+      // refuses (error, no substitute) when no expiry sits 25-40d
+      // after the front — the harness takes no trade then.
+      function buildIvRankLegs({ ivr, spot, iv, dte, frontExpiry, expiryList }) {
+        const mgmt = ivRankRegimeFor(ivr);
+        const years = Math.max(dte, 1) / 365;
+        const k = (type, target) => strikeForDelta(type, spot, years, iv, target);
+        if (mgmt.regime === 'calendar') {
+          const frontMs = Date.parse(BacktestCore.isoDay(frontExpiry) || frontExpiry);
+          const candidates = (expiryList || [])
+            .map((e) => ({ e, gap: Math.round((Date.parse(BacktestCore.isoDay(e) || e) - frontMs) / 86400000) }))
+            .filter((x) => Number.isFinite(x.gap) && x.gap >= 25 && x.gap <= 40)
+            .sort((a, b) => a.gap - b.gap);
+          if (!candidates.length) return { error: `IV Rank ${Number(ivr).toFixed(1)}% → calendar regime, but no expiry 25–40 days after ${frontExpiry} is listed — no validated entry; select a ~45-DTE front expiry with a next-month expiry behind it.` };
+          const longExpiry = candidates[0].e;
+          const kce = k('CE', 0.16), kpe = k('PE', 0.16);
+          return { ...mgmt, longExpiry, legsSpec: [
+            { action: 'SELL', type: 'CE', strike: kce, qty: 1, expiry: frontExpiry },
+            { action: 'SELL', type: 'PE', strike: kpe, qty: 1, expiry: frontExpiry },
+            { action: 'BUY', type: 'CE', strike: kce, qty: 1, expiry: longExpiry },
+            { action: 'BUY', type: 'PE', strike: kpe, qty: 1, expiry: longExpiry },
+          ] };
+        }
+        if (mgmt.regime === 'condor') {
+          return { ...mgmt, legsSpec: [
+            { action: 'SELL', type: 'CE', strike: k('CE', 0.16), qty: 1, expiry: frontExpiry },
+            { action: 'SELL', type: 'PE', strike: k('PE', 0.16), qty: 1, expiry: frontExpiry },
+            { action: 'BUY', type: 'CE', strike: k('CE', 0.05), qty: 1, expiry: frontExpiry },
+            { action: 'BUY', type: 'PE', strike: k('PE', 0.05), qty: 1, expiry: frontExpiry },
+          ] };
+        }
+        return { ...mgmt, legsSpec: [
+          { action: 'SELL', type: 'CE', strike: k('CE', 0.16), qty: 1, expiry: frontExpiry },
+          { action: 'SELL', type: 'PE', strike: k('PE', 0.16), qty: 1, expiry: frontExpiry },
+        ] };
+      }
       // The row renders deployText in the status pill and ivText in a
       // separate neutral chip (round 7): the pill is the deployment gate,
       // the chip is a market condition — the two must not share one
@@ -11938,6 +12118,18 @@
         // verdict — Yes on BULL/BEAR, No on NO_TRADE/RANGE, Unknown
         // when the daily history is not loaded. The pill title names
         // the regime + IVR/ADX so the verdict is auditable.
+        if (t.ivRankSelector) {
+          const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+          if (!reg) return { cls: 'dep-unk', text: 'Deploy: Unknown — daily history not loaded', title: 'IV Rank needs the daily history (chain-data-daily.csv) — load it to get the calendar / condor / strangle regime.', deployText: 'Deploy: Unknown — no daily history', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: regime by 252-day IV Rank (<30 calendar, 30–60 condor, >60 strangle).' };
+          const mgmt = ivRankRegimeFor(reg.ivr);
+          const regTxt = `IV Rank ${reg.ivr.toFixed(1)}% → ${mgmt.regime}`;
+          if (mgmt.regime === 'calendar') {
+            const frontMs = Date.parse(BacktestCore.isoDay(state.expiry) || state.expiry);
+            const hasLong = (state.expiries || []).some((e) => { const gap = Math.round((Date.parse(BacktestCore.isoDay(e) || e) - frontMs) / 86400000); return gap >= 25 && gap <= 40; });
+            if (!hasLong) return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt + ', no expiry 25–40d after front', title: regTxt + '. Calendar regime needs a long expiry 25–40 days after the selected front expiry; none is listed — select a ~45-DTE front expiry.', deployText: 'Deploy: No — calendar, no long expiry', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: ' + regTxt + '.' };
+          }
+          return { cls: 'dep-yes', text: 'Deploy: Yes — ' + regTxt, title: regTxt + `. Load builds the ${mgmt.regime} legs at delta strikes, PT ${mgmt.pt}% / stop ${mgmt.stopLossPct}% of entry premium, exit 21 DTE.`, deployText: 'Deploy: Yes — ' + mgmt.regime, ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: ' + regTxt + '.' };
+        }
         if (t.canvasRegime) {
           const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
           if (!reg) return { cls: 'dep-unk', text: 'Deploy: Unknown — daily history not loaded', title: 'The Canvas regime needs the daily history (chain-data-daily.csv) — load it to get a BULL / BEAR / NO_TRADE / RANGE verdict.', deployText: 'Deploy: Unknown — no daily history', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today.' };
@@ -12102,6 +12294,96 @@
       }
       window.selectStrategyTag = selectStrategyTag;
 
+      // Adjust19: live detail for the selected row's info panel — spot,
+      // IV Rank/regime, expiry/DTE, PCR, OI walls, max pain, EM, and the
+      // row's legs (loaded legs, or a preview built exactly as load
+      // would: fixed offsets / IV-Rank delta regime) with LTP (~model
+      // when no live quote for that leg's expiry), IV, delta, net
+      // credit/debit, margin est., POP, Greeks and advisor triggers.
+      function liveStrategyInfoHtml(t) {
+        try {
+          const spot = getSpot() || getAtm();
+          const expiry = state.expiry || '';
+          const dte = expiryDte(expiry);
+          const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+          const rows = getOiRows();
+          const totC = rows.reduce((sum, r) => sum + (r.callOi || 0), 0);
+          const totP = rows.reduce((sum, r) => sum + (r.putOi || 0), 0);
+          const pcr = totC > 0 ? totP / totC : null;
+          let putWall = null, callWall = null;
+          rows.forEach((r) => {
+            if (!putWall || (r.putOi || 0) > putWall.oi) putWall = { k: r.strike, oi: r.putOi || 0 };
+            if (!callWall || (r.callOi || 0) > callWall.oi) callWall = { k: r.strike, oi: r.callOi || 0 };
+          });
+          const mp = getMaxPain();
+          const em = spot ? expectedMoveSigma(spot, timeToExpiryYearsFor(expiry)) : null;
+          const lot = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
+          const loaded = state.activeTemplateName === t.name && state.legs.length;
+          let legs = null, legNote = '';
+          if (loaded) legs = state.legs;
+          else if (t.ivRankSelector) {
+            if (!reg) legNote = 'IV Rank needs daily history — legs preview unavailable.';
+            else {
+              const built = buildIvRankLegs({ ivr: reg.ivr, spot, iv: atmIvDecimal(), dte: Math.round(dte || 45), frontExpiry: expiry, expiryList: state.expiries || [] });
+              if (built.error) legNote = built.error;
+              else legs = built.legsSpec.map((l) => ({ ...l, entryPrice: null }));
+            }
+          } else if (Array.isArray(t.legs) && t.legs.length) {
+            const anchor = getStrategyAnchor();
+            const strikes = getStrikes();
+            legs = t.legs.map((ld) => ({ action: ld[0], type: ld[1], strike: snapToChainStrike(anchor + Number(ld[2]), strikes), qty: Number(ld[3] || 1), expiry: null, entryPrice: null }));
+          } else legNote = 'Legs are built at entry from the day\'s regime — load to see live legs.';
+          let legsHtml = '', netHtml = '', statsHtml = '', greeksHtml = '', advisorHtml = '';
+          if (legs && legs.length && spot > 0) {
+            const priced = legs.map((l) => {
+              const probe = { action: l.action, type: l.type, strike: Number(l.strike), qty: Number(l.qty || 1), expiry: l.expiry || expiry };
+              const years = Math.max(0.001, timeToExpiryYearsFor(probe.expiry));
+              const q = quoteFor(probe);
+              const ltp = q !== null ? q : modeledLtpFor(probe);
+              const iv = impliedVolatilityFor(probe, years);
+              const g = PayoffMath.optionGreeks(probe.type, spot, probe.strike, years, iv || atmIvDecimal());
+              return { ...probe, ltp, modeled: q === null, iv, delta: g.delta, greeks: g,
+                entryPrice: (loaded && Number.isFinite(Number(l.entryPrice))) ? Number(l.entryPrice) : ltp };
+            });
+            legsHtml = '<div class="info-live-legs">' + priced.map((l) =>
+              `<div>${l.action} ${l.qty}× ${l.type} ${Number(l.strike).toLocaleString('en-IN')} ${l.expiry || ''} · LTP ${l.ltp == null ? '--' : (l.modeled ? '~' : '') + Number(l.ltp).toFixed(2)}${l.modeled ? ' (model)' : ''} · IV ${l.iv ? (l.iv * 100).toFixed(1) + '%' : '--'} · Δ ${l.delta.toFixed(3)}</div>`).join('') + '</div>';
+            const net = priced.reduce((sum, l) => sum + (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * l.qty * lot, 0);
+            netHtml = `<span><strong>Net ${net >= 0 ? 'credit' : 'debit'}:</strong> ${formatMoney(Math.abs(net))}${loaded ? ' (entry)' : ' (preview at current LTP/~model)'}</span>`;
+            const stats = computePayoffStats({ legs: priced, lotSize: lot, spot, years: Math.max(0.001, timeToExpiryYearsFor(expiry)), vol: atmIvDecimal() });
+            const fmtExt = (v) => (v === Infinity || v === -Infinity) ? 'Unlimited' : (v == null ? '--' : formatMoney(v));
+            let margin = null;
+            try { margin = PayoffMath.estimateMargin(priced, spot, lot).totalMargin; } catch (_) {}
+            statsHtml = `<span><strong>BE:</strong> ${stats.breakevens.length ? stats.breakevens.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : '--'}</span>`
+              + ` <span><strong>Max Profit:</strong> ${fmtExt(stats.maxProfit)}</span> <span><strong>Max Loss:</strong> ${fmtExt(stats.maxLoss)}</span>`
+              + ` <span><strong>POP:</strong> ${stats.pop != null ? stats.pop.toFixed(1) + '%' : '--'}</span>`
+              + ` <span><strong>Margin ~</strong>${margin != null ? formatMoney(margin) + ' (est.)' : '--'}</span>`;
+            const net_g = priced.reduce((acc, l) => {
+              const mult = (l.action === 'BUY' ? 1 : -1) * l.qty * lot;
+              acc.delta += l.greeks.delta * mult; acc.gamma += l.greeks.gamma * mult;
+              acc.theta += l.greeks.theta * mult; acc.vega += l.greeks.vega * mult;
+              return acc;
+            }, { delta: 0, gamma: 0, theta: 0, vega: 0 });
+            greeksHtml = `<span><strong>Greeks:</strong> Δ ${net_g.delta.toFixed(0)} · Γ ${net_g.gamma.toFixed(2)} · θ/day ${formatMoney(net_g.theta)} · ν ${formatMoney(net_g.vega)}</span>`;
+            if (loaded) {
+              const mtmVals = state.legs.map((l) => unrealizedProfit(l));
+              const mtm = mtmVals.some((v) => v !== null) ? mtmVals.reduce((sum, v) => sum + (v || 0), 0) : null;
+              const a = adjAdviceFor(state.legs, t.name, mtm, effectiveExpiry());
+              advisorHtml = `<div class="info-live-advisor"><strong>Advisor: ${a.call}</strong> — ${a.triggers.map((tr) => tr.label + ' [' + (tr.validated ? 'VALIDATED' : 'heuristic') + ']').join(' · ')}</div>`;
+            } else {
+              const v = adjValidatedFor(t.name);
+              if (v) advisorHtml = `<div class="info-live-advisor"><strong>${v.label}:</strong> ${v.figures}</div>`;
+            }
+          } else if (legNote) legsHtml = `<div class="muted">${legNote}</div>`;
+          return `<div class="info-live" style="font-size:11px; line-height:1.6; margin:6px 0; padding:8px; border:1px solid var(--border); border-radius:6px;">`
+            + `<div><strong>Spot:</strong> ${spot ? format(spot, 1) : '--'} · <strong>IV Rank:</strong> ${reg ? reg.ivr.toFixed(1) + '% (' + ivRankRegimeFor(reg.ivr).regime + ' regime)' : '— (daily history not loaded)'}`
+            + ` · <strong>Expiry:</strong> ${expiry || '--'}${dte != null ? ' (' + Math.round(dte) + ' DTE)' : ''}`
+            + ` · <strong>PCR (OI):</strong> ${pcr !== null ? pcr.toFixed(2) : '--'}`
+            + ` · <strong>Put OI wall:</strong> ${putWall ? format(putWall.k) : '--'} · <strong>Call OI wall:</strong> ${callWall ? format(callWall.k) : '--'}`
+            + ` · <strong>Max Pain:</strong> ${mp ? format(mp) : '--'}`
+            + (em ? ` · <strong>EM ±1σ:</strong> ${format(Math.round(spot - em))}–${format(Math.round(spot + em))}` : '')
+            + `</div>${legsHtml}<div>${netHtml} ${statsHtml} ${greeksHtml}</div>${advisorHtml}</div>`;
+        } catch (_) { return ''; }
+      }
       function renderStrategyList() {
         const sortBy = $('#stratSortBy')?.value || 'pop';
         const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
@@ -12111,7 +12393,7 @@
         const filterBy = $('#stratFilterBy')?.value || 'all';
         const mkt = marketSnapshot();
         // Enhance round: IV percentile is a market condition, identical on
-        // every card — shown once in the list head, not 40 times.
+        // every card — shown once in the list head, not 42 times.
         const ivHead = $('#strategyListIv');
         if (ivHead) { const sig0 = deploySignal(templates[0], mkt); ivHead.textContent = sig0.ivText; ivHead.title = sig0.ivTitle; }
         // Round 8 (group F): quick-filter pills — one more axis on the
@@ -12119,7 +12401,7 @@
         // select and the name filter. A group pill passes only its own
         // group ('45dte' → templates45, 'longrange' → templates75, 'pb'
         // → templatesPB, 'pr' → templatesPR, 'smooth' → templatesSM,
-        // 'managed' → templatesMG, 'canvas' → templatesCV, 'adjusted' → templatesADJ, 'library' → templates); 'deployable'
+        // 'managed' → templatesMG, 'canvas' → templatesCV, 'adjusted' → templatesADJ, 'ivrank' → templatesIV, 'library' → templates); 'deployable'
         // passes only rows whose Deploy pill is Yes — the same
         // deploySignal(t, mkt) the row renders, so the pill can never
         // disagree with the row's green Deploy badge.
@@ -12218,11 +12500,15 @@
         // 21-DTE exit); none is validated for a 5-DTE exit.
         const bucketADJ = templatesADJ.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('adjusted') && pillDeployOk(t));
         bucketADJ.sort(sortFn);
+        // IV-Rank Selector bucket (adjust19): 1 regime-gated row, legs
+        // computed at load from today's IV Rank (like Canvas A1).
+        const bucketIV = templatesIV.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('ivrank') && pillDeployOk(t));
+        bucketIV.sort(sortFn);
         // Heading counter (round 7): counts the rows actually displayed,
         // across all groups — not the filter's input size. Unfiltered the
-        // list shows 17 library rows + 23 bucket rows = 40; a filter or
+        // list shows 17 library rows + 25 bucket rows = 42; a filter or
         // name search narrows it and the heading says so.
-        const totalShown = bucket.length + bucket75.length + bucketPB.length + bucketPR.length + bucketSM.length + bucketMG.length + bucketCV.length + bucketADJ.length + list.length;
+        const totalShown = bucket.length + bucket75.length + bucketPB.length + bucketPR.length + bucketSM.length + bucketMG.length + bucketCV.length + bucketADJ.length + bucketIV.length + list.length;
         const totalAll = allBucketRows().length + templates.length;
         $('#templateCount').textContent = (totalShown === totalAll) ? `${totalAll} setups` : `Showing ${totalShown} of ${totalAll} setups`;
         $('#strategyListCount').textContent = String(totalShown);
@@ -12236,7 +12522,7 @@
           ...bucket.map((t) => [t, true, '45dte']), ...bucket75.map((t) => [t, true, 'longrange']),
           ...bucketPB.map((t) => [t, true, 'pb']), ...bucketPR.map((t) => [t, true, 'pr']),
           ...bucketSM.map((t) => [t, true, 'smooth']), ...bucketMG.map((t) => [t, true, 'managed']),
-          ...bucketCV.map((t) => [t, true, 'canvas']), ...bucketADJ.map((t) => [t, true, 'adjusted']),
+          ...bucketCV.map((t) => [t, true, 'canvas']), ...bucketADJ.map((t) => [t, true, 'adjusted']), ...bucketIV.map((t) => [t, true, 'ivrank']),
           ...list.map((t) => [t, false, 'library']),
         ];
         const pickerRow = shownRows.find(([t]) => t.name === state.pickerSelectedName)
@@ -12246,9 +12532,9 @@
         if (pickerRow) state.pickerSelectedName = pickerSel;
         // Bucket tag counts derive from the actual arrays; Deployable
         // counts rows whose Deploy signal is Yes right now.
-        const pillCounts = { all: totalAll, '45dte': templates45.length, longrange: templates75.length, pb: templatesPB.length, pr: templatesPR.length, smooth: templatesSM.length, managed: templatesMG.length, canvas: templatesCV.length, adjusted: templatesADJ.length, library: templates.length,
+        const pillCounts = { all: totalAll, '45dte': templates45.length, longrange: templates75.length, pb: templatesPB.length, pr: templatesPR.length, smooth: templatesSM.length, managed: templatesMG.length, canvas: templatesCV.length, adjusted: templatesADJ.length, ivrank: templatesIV.length, library: templates.length,
           deployable: allSetups().filter((t) => deploySignal(t, mkt).cls === 'dep-yes').length };
-        const pillLabels = { all: 'All', '45dte': '45-DTE Range', longrange: 'Long Range', pb: 'Profit Breakout', pr: 'PR Sundar', smooth: 'Smooth', managed: 'Managed 1:4', canvas: 'Canvas', adjusted: 'Adjusted', library: 'Library', deployable: 'Deployable' };
+        const pillLabels = { all: 'All', '45dte': '45-DTE Range', longrange: 'Long Range', pb: 'Profit Breakout', pr: 'PR Sundar', smooth: 'Smooth', managed: 'Managed 1:4', canvas: 'Canvas', adjusted: 'Adjusted', ivrank: 'IV-Rank', library: 'Library', deployable: 'Deployable' };
         $$('.strat-pill').forEach((b) => { const k = b.dataset.pill; if (pillLabels[k]) b.textContent = `${pillLabels[k]} ${pillCounts[k]}`; });
         const active = state.activeTemplateName || '';
         const esc = (s) => String(s).replace(/'/g, "\\'");
@@ -12263,14 +12549,16 @@
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing PR Sundar trade</summary><div style="margin-top:4px;">PT50 rows: exit when gross profit reaches 50% of the entry premium. The "Exit 21 DTE" row also exits at 21 DTE — loading it sets the simulator Profit Target to 50%, and the Day-by-Day Backtest exits that row at 21 DTE (wired per-template, so other rows keep their own exits — the global Exit DTE select is never changed on load); in the Back-Dated Simulator the trade runs to the expiry you pick, so take the 21-DTE exit yourself there. No stop-loss was tested on any row. The report-spec row has NO put wing and its downside is unlimited — if spot falls under its lower breakeven (25,024) close it rather than adjust or roll. Directional (bullish): only enter when spot is above its 20-day moving average; never enter in a downtrend. The video's own Trade 2 had no stop and no exit rule — do not trade it as taught.</div></details>`,
           'smooth': `<div class="bucket-note">Smoother payoff and equity curves at 45 DTE · win rate ≥75% AND profitable after full costs · PT 50% = exit at 50% of entry premium (Back-Dated Simulator; Day-by-Day holds to exit DTE) · the wing row softens the ratio's upside tail (does not cap it) — worst −₹2,80,922 vs −₹3,74,253 unwinged · simulator/backtester re-runs price entry at the Friday tenor (46/365) with date-aware STT, so re-run totals run above these stored validated figures — stored figures govern</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Smooth Profile trade</summary><div style="margin-top:4px;">PT50 row: exit at PT50 (50% of the entry premium) — that management is what the 93.5% win rate was validated with. No stop-loss was tested; above the 26,717 breakeven close it rather than adjust or roll, and never let a short call run unhedged. Wing row: hold to expiry as tested (no PT, no 21-DTE exit); the wing softens the tail but does not cap it — above the 26,693 breakeven close it rather than adjust or roll. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected.</div></details>`,
-          'managed': `<div class="bucket-note">1:4 Call Ratio Spread with a hard 3× loss-only stop (close all at 3× the FIXED entry credit) · the stop is set in the Back-Dated Simulator on load; Day-by-Day holds to exit DTE · D4 adds a conditional put spread (SELL 2x PE at the long-call strike / BUY 2x PE 500 pts below, when long-call strike &lt; spot &lt; short-call strike and DTE &gt; 7), armed in the simulator only · D4's 66.3% win is below the 75% bar · simulator prices entry at the Friday tenor (46 DTE) with date-aware STT, so its totals run above these stored validated 45-DTE figures — stored figures govern</div>
+          'managed': `<div class="bucket-note">1:4 Call Ratio Spread with a hard 3× loss-only stop (close all at 3× the FIXED entry credit) · the stop is set in the Back-Dated Simulator on load; Day-by-Day holds to exit DTE · D4 adds a conditional put spread (SELL 2x PE at the long-call strike / BUY 2x PE 500 pts below, when long-call strike &lt; spot &lt; short-call strike and DTE &gt; 7), armed in the simulator only · D4's 66.3% win is below the 75% bar · +300/+700 row is grid-selected (H2-concentrated profit, DD −₹6,52,143 — size for the drawdown; D1 +300/+800 unchanged, safer DD) · simulator prices entry at the Friday tenor (46 DTE) with date-aware STT, so its totals run above these stored validated 45-DTE figures — stored figures govern</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Managed 1:4 trade</summary><div style="margin-top:4px;">The tested management IS the stop: close ALL legs when the live gross loss reaches 3× the entry credit (loss-only — no spot&gt;=breakeven leg, so a rally through the breakeven does not exit the trade by itself). Path-dependent: tested on daily closes, so an overnight gap past the level can lose more than 3× credit, and the expiry payoff is still uncapped above the 26,717 breakeven — close it rather than adjust or roll, and never let a tested short call run unhedged. The stop's edge is concentrated in two Nov-2026 disaster expiries (17 Nov −₹3,74,253 → −₹93,786; 24 Nov −₹3,52,362 → −₹50,777) and 13 of 20 stops were whipsaws in the round-9 scan — disaster insurance, not a generally winning rule. D4's put spread fires once when the long-call strike &lt; spot &lt; the short-call strike and DTE &gt; 7; it made the total and the win rate worse than the stop alone and only trimmed the worst trade and the drawdown. Day-by-Day runs both rows hold-to-expiry with no stop and no put spread (its engine has no daily marks and cannot add legs mid-trade) — the stored figures and the Back-Dated Simulator are the faithful surfaces. NOT tested on either row: no take-profit, no gamma cutoff, no Jade Lizard, no 1.5× stop. Hard stop everywhere: the 3× stop is the stop; never widen it mid-trade.</div></details>`,
           'canvas': `<div class="bucket-note">Canvas-agent keepers · A1 loads only on a passing regime day (BULL/BEAR) — retry is manual while DTE is 38–52 · A9/A11 arm their conditional put spread in the Back-Dated Simulator on load; Day-by-Day holds them to exit DTE · A11's edge is CONCENTRATED (top 5 trades = 66.7% of the gain) and its Mar–Apr 2026 failure mode cost −₹1,79,798 · simulator entry tenor/STT convention differs (46-DTE Friday pricing), so simulator totals run above stored validated figures — stored figures govern</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Canvas Keepers trade</summary><div style="margin-top:4px;">A1: hold to expiry — no stop or target was tested; the ratio is uncapped beyond the short strike on the trend side, so close it rather than adjust or roll if spot runs through the short strike. A9/A11: the tested management IS the conditional put spread (armed in the Back-Dated Simulator on load); no stop-loss and no take-profit were tested. A11's edge is concentrated in 5 trades — do not size it as if the gain were spread evenly. Day-by-Day runs A9/A11 hold-to-expiry with no conditional legs and cannot run A1 at all (no fixed legs) — the stored figures and the Back-Dated Simulator are the faithful surfaces. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected.</div></details>`,
           'adjusted': `<div class="bucket-note">Adjusted versions of 7 library templates · 45 days to expiry · profitable after full costs AND a wider central profit zone (or more profit) than the original · all hold to expiry, no PT / no 21-DTE exit · none validated for a 5-DTE exit · simulator/backtester re-runs price entry at the Friday tenor (46/365) with date-aware STT, so re-run totals run above these stored validated figures — stored figures govern</div>
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing Adjusted Wide-Range trade</summary><div style="margin-top:4px;">All rows hold to expiry as tested — no profit target, no 21-DTE exit. If a short strike is tested, roll the untested side in for a net credit; close or roll at 21 DTE; inside 14 DTE, close rather than adjust. Hard stop everywhere: close the whole trade if the loss reaches 2× the credit collected. Harvester is 45-DTE ONLY (its rolling backtest collapses to 16.3% win) — never run it weekly. The Straddle row is unlimited risk with a doubled tail (worst −₹2,97,184) — half size is the sensible default. Mega Range is capital-heavy (margin ~₹6,85,622, worst −₹5,47,661) — one set only.</div></details>`
         };
-        const GROUP_LABELS = { '45dte': '45-DTE Range', longrange: 'Long Range', pb: 'Profit Breakout', pr: 'PR Sundar', smooth: 'Smooth', managed: 'Managed 1:4', canvas: 'Canvas Keepers', adjusted: 'Adjusted Wide-Range', library: 'Library · rolling' };
+        GROUP_NOTES['ivrank'] = `<div class="bucket-note">IV-Rank regime selector · 45-DTE entry, exit 21 DTE all regimes · IVR&lt;30 double calendar 0.16Δ (grid-selected, debit PT25/stop50) · 30–60 condor 16Δ/5Δ · &gt;60 strangle 16Δ (credit PT50/2×) · condor/strangle small-n (12/5 trades) · calendar backtest legs model-priced, NO term structure · base calendar 0.25Δ: 86.4% / +₹2,99,431 · Day-by-Day cannot run it (no fixed legs) — stored figures govern; Back-Dated Simulator replays entry-day regime with per-leg expiry marks</div>
+          <details class="bucket-adjust"><summary>⚙ Adjusting a losing IV-Rank Selector trade</summary><div style="margin-top:4px;">The tested management IS the per-regime PT/stop + 21-DTE exit set on load — calendar PT 25% of debit / stop 50% of debit; condor/strangle PT50 / 2× stop. Never carry one regime's thresholds into another, and never hold past 21 DTE (front) — the exit is part of the validated rule. Strangle regime tail is uncapped: close at the 2× stop, do not roll a stopped trade. Calendar: if spot leaves the tent (±1σ) the PT/stop governs, not a roll.</div></details>`;
+        const GROUP_LABELS = { '45dte': '45-DTE Range', longrange: 'Long Range', pb: 'Profit Breakout', pr: 'PR Sundar', smooth: 'Smooth', managed: 'Managed 1:4', canvas: 'Canvas Keepers', adjusted: 'Adjusted Wide-Range', ivrank: 'IV-Rank Selector', library: 'Library · rolling' };
         const tagHtml = (t, isBucket) => {
           const sel = pickerSel === t.name ? 'selected' : '';
           const sig = deploySignal(t, mkt);
@@ -12347,6 +12635,7 @@
           const badgeHtml = t.badge ? `<span class="sl-badge" title="Rolling backtest badge (100-week figures)">${t.badge}</span>` : '';
           const legsTxt = (Array.isArray(t.legs) && t.legs.length)
             ? t.legs.map((ld) => `${ld[0]} ${ld[3] || 1}× ${ld[1]} ${Number(ld[2]) >= 0 ? '+' : ''}${ld[2]}`).join(' · ')
+            : t.ivRankSelector ? 'Legs built at load from today\'s IV Rank regime + delta strikes (preview below).'
             : 'Legs are built at entry from the day\'s regime/expected move (see full note).';
           const groupNote = GROUP_NOTES[groupKey] || '';
           const fullNote = t.note ? `<details class="info-full-note"><summary>Full note / management</summary><div style="margin-top:4px;">${t.note}</div></details>` : '';
@@ -12357,6 +12646,7 @@
             <div class="sl-card-pills"><div class="sl-deploy ${sig.cls}">${sig.deployText}</div>${viewTag}${riskTagHtml}${badgeHtml}</div>
             ${stats}${wrBar}${risk}${note}
             <div class="info-legs"><strong>Legs (offsets from ATM):</strong> ${legsTxt}</div>
+            ${liveStrategyInfoHtml(t)}
             ${groupNote}${fullNote}
             <div class="sl-pop">${pop}</div>
             <div class="info-actions"><button type="button" class="info-load-btn" onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')">Load strategy</button>
@@ -12410,6 +12700,7 @@
         // profitable originals (Widened Wings, Calendar, Workbench-REVERSE)
         // were left untouched — their adjustments made them worse.
         const bucketADJHtml = bucketADJ.length ? `<div class="strat-group-head"><span>Adjusted Wide-Range · 45-DTE</span><span class="strat-group-count">${bucketADJ.length}</span></div>${bucketADJ.map((t) => tagHtml(t, true)).join('')}` : '';
+        const bucketIVHtml = bucketIV.length ? `<div class="strat-group-head"><span>IV-Rank Selector · 45-DTE</span><span class="strat-group-count">${bucketIV.length}</span></div>${bucketIV.map((t) => tagHtml(t, true)).join('')}` : '';
         const allHead = list.length ? `<div class="strat-group-head"><span>Library · rolling (100 trades)</span><span class="strat-group-count">${list.length}</span></div>` : '';
         // Preserve the list's scroll position and open bucket-adjust
         // details across re-renders: renderAll now refreshes the list
@@ -12433,7 +12724,7 @@
           const flat = [
             ...bucket.map((t) => [t, true]), ...bucket75.map((t) => [t, true]),
             ...bucketPB.map((t) => [t, true]), ...bucketPR.map((t) => [t, true]),
-            ...bucketSM.map((t) => [t, true]), ...bucketMG.map((t) => [t, true]), ...bucketCV.map((t) => [t, true]), ...bucketADJ.map((t) => [t, true]),
+            ...bucketSM.map((t) => [t, true]), ...bucketMG.map((t) => [t, true]), ...bucketCV.map((t) => [t, true]), ...bucketADJ.map((t) => [t, true]), ...bucketIV.map((t) => [t, true]),
             ...list.map((t) => [t, false]),
           ];
           flat.sort((a, b) => sortFn(a[0], b[0]));
@@ -12444,7 +12735,7 @@
             ? `<div class="strat-group-head"><span>${flatLabel}</span><span class="strat-group-count">${flat.length}</span></div>${flat.map(([t, isBucket]) => tagHtml(t, isBucket)).join('')}`
             : '<div class="strategy-list-empty">No strategies match.</div>';
         } else {
-          bodyHtml = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketMGHtml + bucketCVHtml + bucketADJHtml + allHead + list.map((t) => tagHtml(t, false)).join('')
+          bodyHtml = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketMGHtml + bucketCVHtml + bucketADJHtml + bucketIVHtml + allHead + list.map((t) => tagHtml(t, false)).join('')
             + (totalShown === 0 ? '<div class="strategy-list-empty">No strategies match.</div>' : '');
         }
         const listEl = $('#strategyListItems');
@@ -12610,7 +12901,7 @@
         } catch (_) { return ''; }
       }
 
-      // Direction counts cover the actual filtered universe — all 40
+      // Direction counts cover the actual filtered universe — all 42
       // setups (library + buckets) after the group pill, Deployable
       // toggle, Filter select and name filter — so Bullish + Bearish +
       // Non-Directional always sums to All. (The old counts mixed
@@ -12626,7 +12917,7 @@
           ...templates45.map((t) => [t, '45dte']), ...templates75.map((t) => [t, 'longrange']),
           ...templatesPB.map((t) => [t, 'pb']), ...templatesPR.map((t) => [t, 'pr']),
           ...templatesSM.map((t) => [t, 'smooth']), ...templatesMG.map((t) => [t, 'managed']),
-          ...templatesCV.map((t) => [t, 'canvas']), ...templatesADJ.map((t) => [t, 'adjusted']),
+          ...templatesCV.map((t) => [t, 'canvas']), ...templatesADJ.map((t) => [t, 'adjusted']), ...templatesIV.map((t) => [t, 'ivrank']),
         ];
         const universe = groupedRows
           .filter(([t, g]) => (pill === 'all' || pill === 'deployable' || pill === g)
@@ -13047,7 +13338,19 @@
               return '<br><b>Trend probability (heuristic, no guarantee):</b> Bullish ' + pb + '% · Range ' + pr + '% · Bearish ' + pe + '%' +
                 ' · <b>Adjustment:</b> ' + adjN + ' · PT 50% credit / stop 2–3× credit per strategy rules.';
             })() +
-            ' · OI bars on graph above; walls/max pain from loaded chain expiry (NSE trade data via server).';
+            (function () { var st = (state.legs && state.legs.length) ? getPayoffStats() : null;
+              var reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+              var emv = expectedMoveSigma(spot, timeToExpiryYearsFor(effectiveExpiry()));
+              var fmtE = function (v) { return (v === Infinity || v === -Infinity || (v == null && st && st.maxProfit != null)) ? 'Unlimited' : (v == null ? '--' : formatMoney(v)); };
+              return '<br><b>Spot</b> ' + (spot ? format(spot, 1) : '--') +
+                (reg ? ' · <b>IV Rank</b> ' + reg.ivr.toFixed(1) + '% (' + ivRankRegimeFor(reg.ivr).regime + ' regime)' : ' · IV Rank — (daily history not loaded)') +
+                ' · <b>Expiry</b> ' + (effectiveExpiry() || '--') + (expiryDte(effectiveExpiry()) != null ? ' (' + Math.round(expiryDte(effectiveExpiry())) + ' DTE)' : '') +
+                (emv ? ' · <b>EM ±1σ</b> ' + format(Math.round(spot - emv)) + '–' + format(Math.round(spot + emv)) : '') +
+                (st ? ' · <b>BE</b> ' + (st.breakevens.length ? st.breakevens.map(function (b) { return Math.round(b).toLocaleString('en-IN'); }).join(', ') : '--') +
+                  ' · <b>Max Profit</b> ' + fmtE(st.maxProfit) + ' · <b>Max Loss</b> ' + fmtE(st.maxLoss) +
+                  ' · <b>POP</b> ' + (st.pop != null ? st.pop.toFixed(1) + '%' : '--') : ' · load a strategy for BE / Max Profit / Max Loss / POP') + '.';
+            })() +
+            ' · OI bars + walls/max pain/PCR/spot/BE/EM overlays on graph above; walls/max pain from loaded chain expiry (NSE trade data via server).';
         })();
         const skew = buildSkewData();
         set('dashIvPct', (skew && atmIv > 0 && skew.ivPct != null) ? String(skew.ivPct) + '%' : '--');
@@ -17432,7 +17735,7 @@ function finishBacktest() {
       }
       function getExtraTemplateStrategies(existing) {
         const have = new Set((existing || []).map((s) => s.name));
-        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [], typeof templatesPR !== 'undefined' ? templatesPR : [], typeof templatesSM !== 'undefined' ? templatesSM : [], typeof templatesMG !== 'undefined' ? templatesMG : [], typeof templatesCV !== 'undefined' ? templatesCV : [], typeof templatesADJ !== 'undefined' ? templatesADJ : [])
+        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [], typeof templatesPR !== 'undefined' ? templatesPR : [], typeof templatesSM !== 'undefined' ? templatesSM : [], typeof templatesMG !== 'undefined' ? templatesMG : [], typeof templatesCV !== 'undefined' ? templatesCV : [], typeof templatesADJ !== 'undefined' ? templatesADJ : [], typeof templatesIV !== 'undefined' ? templatesIV : [])
           .filter((t) => Array.isArray(t.legs) && t.legs.length && !have.has(t.name))
           // stopLossPct / conditionalLegs are carried so a caller can see
           // the row's tested management — but runBacktest does NOT use
@@ -21917,7 +22220,8 @@ function finishBacktest() {
           typeof templatesSM !== 'undefined' ? templatesSM : [],
           typeof templatesMG !== 'undefined' ? templatesMG : [],
           typeof templatesCV !== 'undefined' ? templatesCV : [],
-          typeof templatesADJ !== 'undefined' ? templatesADJ : []
+          typeof templatesADJ !== 'undefined' ? templatesADJ : [],
+          typeof templatesIV !== 'undefined' ? templatesIV : []
         );
         const seenStrategies = new Set();
         const simulatorTemplates = strategyList.filter((template) => {
@@ -21925,7 +22229,7 @@ function finishBacktest() {
           // entry day) — include it anyway; run() builds the entry-day
           // legs and applies the regime + credit gates for that date.
           if (seenStrategies.has(template.name)) return false;
-          if (!template.canvasRegime && (!Array.isArray(template.legs) || !template.legs.length)) return false;
+          if (!template.canvasRegime && !template.ivRankSelector && (!Array.isArray(template.legs) || !template.legs.length)) return false;
           seenStrategies.add(template.name);
           return true;
         });
@@ -21935,7 +22239,7 @@ function finishBacktest() {
           // to the first row while prior replay results remain on screen.
           const wantedStrategy = stratEl.value || state.activeTemplateName || '';
           stratEl.innerHTML = simulatorTemplates
-            .map((t) => `<option value="${t.name}">${t.name}${t.canvasRegime ? ' (entry-day regime gate applies)' : ''}</option>`)
+            .map((t) => `<option value="${t.name}">${t.name}${t.canvasRegime ? ' (entry-day regime gate applies)' : t.ivRankSelector ? ' (entry-day IV-Rank regime applies)' : ''}</option>`)
             .join('');
           if (wantedStrategy && simulatorTemplates.some((t) => t.name === wantedStrategy)) {
             stratEl.value = wantedStrategy;
@@ -21945,8 +22249,10 @@ function finishBacktest() {
         function applyStrategyTarget() {
           if (!stratEl) return;
           const template = simulatorTemplates.find((item) => item.name === stratEl.value);
-          if (targetEl) targetEl.value = template && template.pt != null ? String(template.pt) : '0';
-          if (stopEl) stopEl.value = template && template.stopLossPct != null ? String(template.stopLossPct) : '0';
+          // IV-Rank defaults shown are the calendar regime's; run()
+          // rewrites both fields to the entry-day regime's PT/stop.
+          if (targetEl) targetEl.value = template && template.ivRankSelector ? '25' : template && template.pt != null ? String(template.pt) : '0';
+          if (stopEl) stopEl.value = template && template.ivRankSelector ? '50' : template && template.stopLossPct != null ? String(template.stopLossPct) : '0';
         }
         if (stratEl) stratEl.addEventListener('change', () => { applyStrategyTarget(); clearStaleReplayResults(stratEl.value); });
 
@@ -22065,11 +22371,11 @@ function finishBacktest() {
             if (!series.some((observation) => observation.iso === end)) throw new Error('Expiry settlement requires an exact observed NIFTY close on the selected expiry.');
             if (end <= start) throw new Error('Choose an expiry after the entry date.');
             const tpl = simulatorTemplates.find((template) => template.name === stratEl.value);
-            if (!tpl || (!tpl.canvasRegime && (!Array.isArray(tpl.legs) || !tpl.legs.length))) throw new Error('The selected strategy has no option legs.');
+            if (!tpl || (!tpl.canvasRegime && !tpl.ivRankSelector && (!Array.isArray(tpl.legs) || !tpl.legs.length))) throw new Error('The selected strategy has no option legs.');
             const lot = Number($('#lotSize') && $('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE;
             if (!Number.isInteger(lot) || lot < 1) throw new Error('Lot size must be a positive whole number.');
-            const profitTargetPct = Number($('#bdProfitTarget').valueAsNumber);
-            const stopLossPct = Number($('#bdStopLoss').valueAsNumber);
+            let profitTargetPct = Number($('#bdProfitTarget').valueAsNumber);
+            let stopLossPct = Number($('#bdStopLoss').valueAsNumber);
             if (![profitTargetPct, stopLossPct].every((value) => Number.isFinite(value) && value >= 0 && value <= 300)) {
               throw new Error('Exit-rule percentages must be between 0 and 300.');
             }
@@ -22078,7 +22384,23 @@ function finishBacktest() {
             const atm = round50(spot);
             const dte = (Date.parse(end + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / 86400000;
             let inputLegs;
-            if (tpl.canvasRegime) {
+            let ivRankNote = '';
+            if (tpl.ivRankSelector) {
+              // Adjust19 replay: entry-day IV Rank regime + delta strikes
+              // (same buildIvRankLegs as load); front = chosen expiry,
+              // calendar long legs keep their 25-40d gap (per-leg expiry
+              // marks in scenario()). PT/stop rewritten to the regime's;
+              // 21-DTE exit stays manual — the run goes to front expiry.
+              const reg = computeCanvasRegime(start);
+              if (!reg) throw new Error('IV-Rank Selector needs the daily history to judge the entry-day IV Rank — it is not loaded.');
+              const built = buildIvRankLegs({ ivr: reg.ivr, spot, iv, dte, frontExpiry: end, expiryList: history.expiries || [] });
+              if (built.error) throw new Error(built.error);
+              inputLegs = built.legsSpec;
+              profitTargetPct = built.pt; stopLossPct = built.stopLossPct;
+              if (targetEl) targetEl.value = String(built.pt);
+              if (stopEl) stopEl.value = String(built.stopLossPct);
+              ivRankNote = ` IV Rank ${reg.ivr.toFixed(1)}% → ${built.regime} regime, PT ${built.pt}% / stop ${built.stopLossPct}% of entry premium applied; validated 21-DTE exit is manual in this replay (run ends at front expiry ${end}).`;
+            } else if (tpl.canvasRegime) {
               // A1 replay: same construction as the load path, but for the
               // ENTRY date — regime from the daily history on/before it,
               // EM from entry spot/IV/DTE, credit gate at BS r=6.5%.
@@ -22124,12 +22446,18 @@ function finishBacktest() {
               const s = (spot - span) + (i / 120) * (span * 2);
               xs.push(s);
               expiry.push(legs.reduce((sum, leg) => {
-                const intrinsic = leg.type === 'CE' ? Math.max(0, s - leg.strike) : Math.max(0, leg.strike - s);
-                const diff = leg.action === 'BUY' ? intrinsic - leg.entryPrice : leg.entryPrice - intrinsic;
+                // Per-leg expiry: at front expiry a calendar long leg
+                // still carries time value — BS at its remaining tenor,
+                // not intrinsic.
+                const legYearsLeft = Math.max(0, (Date.parse(leg.expiry || end) - Date.parse(end)) / 86400000 / 365);
+                const atFront = legYearsLeft > 0 ? (optionModelPrice(leg.type, s, leg.strike, legYearsLeft, iv) || 0)
+                  : (leg.type === 'CE' ? Math.max(0, s - leg.strike) : Math.max(0, leg.strike - s));
+                const diff = leg.action === 'BUY' ? atFront - leg.entryPrice : leg.entryPrice - atFront;
                 return sum + diff * leg.qty * lot;
               }, 0));
               t0.push(legs.reduce((sum, leg) => {
-                const value = optionModelPrice(leg.type, s, leg.strike, years, iv);
+                const legYears = Math.max(0, (Date.parse(leg.expiry || end) - Date.parse(start)) / 86400000 / 365);
+                const value = optionModelPrice(leg.type, s, leg.strike, legYears, iv);
                 if (value == null) return sum;
                 const diff = leg.action === 'BUY' ? value - leg.entryPrice : leg.entryPrice - value;
                 return sum + diff * leg.qty * lot;
@@ -22171,7 +22499,7 @@ function finishBacktest() {
                 ['Replay range', `${formatMoney(minPnl)} to ${formatMoney(maxPnl)}`]
               ].map((item) => `<span><span class="muted">${item[0]}:</span> <strong>${item[1]}</strong></span>`).join('');
             }
-            setStatus(`${rows.filter((row) => row.spotSource === 'observed').length}/${rows.length} daily spot marks observed. Exit: ${exitLabel}. Actual NSE closes are used only for exact date, expiry, strike, and option-type matches; all other option marks are model-priced.`);
+            setStatus(`${rows.filter((row) => row.spotSource === 'observed').length}/${rows.length} daily spot marks observed. Exit: ${exitLabel}.${ivRankNote} Actual NSE closes are used only for exact date, expiry, strike, and option-type matches; all other option marks are model-priced.`);
           } catch (error) {
             const meta = $('#bdMeta'), statsEl = $('#bdStats');
             if (meta) { meta.textContent = '--'; delete meta.dataset.strategy; }
@@ -22292,7 +22620,7 @@ function finishBacktest() {
       function dashboardStoredRows(measure) {
         const groups = [['Library', templates], ['45-DTE Range', templates45], ['Long Range', templates75],
           ['Profit Breakout', templatesPB], ['PR Sundar', templatesPR], ['Smooth', templatesSM],
-          ['Managed', templatesMG], ['Canvas Keepers', templatesCV], ['Adjusted', templatesADJ]];
+          ['Managed', templatesMG], ['Canvas Keepers', templatesCV], ['Adjusted', templatesADJ], ['IV-Rank', templatesIV]];
         const rows = [];
         groups.forEach(([group, arr]) => (arr || []).forEach((t) => {
           const pnl = measure === 'storedRolling' ? t.rollingNet : t.dte45FullNet;

@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, buildIvRankLegs, strikeForDelta, ivRankRegimeFor, liveStrategyInfoHtml, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -683,18 +683,18 @@ test('round 7: split deploy pill + IV chip, risk tags, ratio, bold note prefixes
   assert.ok(html.includes('<strong>Directional:</strong>'), 'colon prefix bolded');
   assert.ok(html.includes('⚠ Worst trade'), 'warning note left unbolded');
   // 7. Counter counts the rows actually displayed: 17 library + 20 bucket.
-  assert.equal(el(page, '#templateCount').textContent, '40 setups', 'unfiltered count is 40 setups');
-  assert.equal(el(page, '#strategyListCount').textContent, '40', 'list count is 40');
+  assert.equal(el(page, '#templateCount').textContent, '42 setups', 'unfiltered count is 40 setups');
+  assert.equal(el(page, '#strategyListCount').textContent, '42', 'list count is 40');
   const rows = (listHtml0.match(/class="strategy-tag strategy-list-row/g) || []).length;
-  assert.equal(rows, 40, '40 strategy tags rendered');
+  assert.equal(rows, 42, '40 strategy tags rendered');
   // Filtering narrows the counter.
   const T = page.ctx.__TEST__;
   T.state.stratNameFilter = 'ratio';
   T.renderStrategies();
   const filteredCount = el(page, '#templateCount').textContent;
-  assert.ok(/^Showing \d+ of 40 setups$/.test(filteredCount), 'filtered counter format: ' + filteredCount);
+  assert.ok(/^Showing \d+ of 42 setups$/.test(filteredCount), 'filtered counter format: ' + filteredCount);
   const n = Number(filteredCount.match(/\d+/)[0]);
-  assert.ok(n > 0 && n < 40, 'filtered count is a strict subset: ' + filteredCount);
+  assert.ok(n > 0 && n < 42, 'filtered count is a strict subset: ' + filteredCount);
 });
 
 test('round 7.1: metric sorts render one flat ranked list across all setups', async () => {
@@ -712,9 +712,9 @@ test('round 7.1: metric sorts render one flat ranked list across all setups', as
   T.renderStrategies();
   assert.ok(!html().includes('45-DTE Range · ±1000 pts'), 'no bucket group headings under a metric sort');
   assert.ok(!html().includes('Long Range · 75%+ Win'), 'no Long Range heading under a metric sort');
-  assert.equal(rowNames()[0], 'Managed 1:4 Call Ratio Spread (3× Stop)', 'rowPnl: D1 first overall');
-  assert.equal(rowNames().length, 40, 'flat list still shows all 40 rows');
-  assert.equal(el(page, '#templateCount').textContent, '40 setups', 'counter counts the flat list');
+  assert.equal(rowNames()[0], 'Managed 1:4 Call Ratio +300/+700 (3× Stop)', 'rowPnl: +700 grid row first overall (adjust19)');
+  assert.equal(rowNames().length, 42, 'flat list still shows all 40 rows');
+  assert.equal(el(page, '#templateCount').textContent, '42 setups', 'counter counts the flat list');
   // Win rate high→low: the Canvas A1 row (100% on 28 trades) first overall,
   // ahead of the 93.5% Smooth Profile PT50 row.
   el(page, '#stratSortBy').value = 'rowWin';
@@ -731,9 +731,9 @@ test('round 7.1: metric sorts render one flat ranked list across all setups', as
   T.state.stratNameFilter = 'condor';
   T.renderStrategies();
   const names = rowNames();
-  assert.ok(names.length > 0 && names.length < 40, 'name filter narrows the flat list: ' + names.length);
+  assert.ok(names.length > 0 && names.length < 42, 'name filter narrows the flat list: ' + names.length);
   assert.ok(names.every((n) => n.toLowerCase().includes('condor')), 'every flat row matches the name filter');
-  assert.ok(/^Showing \d+ of 40 setups$/.test(el(page, '#templateCount').textContent), 'counter counts the filtered flat list');
+  assert.ok(/^Showing \d+ of 42 setups$/.test(el(page, '#templateCount').textContent), 'counter counts the filtered flat list');
   T.state.stratNameFilter = '';
   // Other sorts keep the grouped layout exactly as before.
   el(page, '#stratSortBy').value = 'deploy';
@@ -760,8 +760,8 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   const byName = new Map([...T.templates, ...T.allBucketRows()].map((t) => [t.name, t]));
   const everyPasses = (names, opt) => names.every((n) => T.matchesFilterBy(byName.get(n), opt));
   // Default: all 40 rows, counter unfiltered.
-  assert.equal(rowNames().length, 40, 'default filter shows all 40');
-  assert.equal(el(page, '#templateCount').textContent, '40 setups', 'default counter');
+  assert.equal(rowNames().length, 42, 'default filter shows all 40');
+  assert.equal(el(page, '#templateCount').textContent, '42 setups', 'default counter');
   // Multi-Leg (6+ legs): a strict subset; 2-leg rows are gone and
   // every visible row passes the shared predicate.
   setFilter('multileg');
@@ -771,7 +771,7 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   assert.ok(!names.includes('Long Range 1:4 Call Ratio Spread'), '2-leg 1:4 hidden by multileg');
   assert.ok(names.includes('Multi-Tier Fortress 12-Leg (POP >92%)'), '12-leg fortress shown by multileg');
   assert.ok(everyPasses(names, 'multileg'), 'every visible row passes the multileg predicate');
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 20 of 40 setups', 'counter counts the filtered list');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 20 of 42 setups', 'counter counts the filtered list');
   // Credit vs debit split on netCreditTarget.
   setFilter('credit');
   names = rowNames();
@@ -781,7 +781,7 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   assert.ok(everyPasses(names, 'credit'), 'every visible row passes the credit predicate');
   setFilter('debit');
   names = rowNames();
-  assert.equal(names.length, 11, 'debit shows 11 rows (10 pre-round-10 + A1, which carries no stored netCreditTarget so the debit predicate counts it)');
+  assert.equal(names.length, 13, 'debit shows 13 rows (11 + adjust19 +700/IV-Rank, no stored netCreditTarget so debit predicate counts them)');
   assert.ok(names.includes('45-DTE Put Ratio 1:2'), 'Put Ratio shown by debit');
   assert.ok(!names.includes('45-DTE Short Strangle ±500'), 'credit strangle hidden by debit');
   // Margin-based options use the row's displayed estimated margin:
@@ -794,14 +794,14 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   assert.ok(everyPasses(names, 'lowmargin'), 'every visible row passes the lowmargin predicate');
   setFilter('highroc');
   names = rowNames();
-  assert.equal(names.length, 23, 'highroc shows 23 rows (enhance2 R-13: gross-short exposure raises the margin denominator, 5 rows drop under 10% ROC)');
+  assert.equal(names.length, 24, 'highroc shows 24 rows (23 + adjust19 +700 ratio)');
   assert.ok(names.includes('Long Range 1:4 Call Ratio Spread'), '1:4 ROC ~382% shown by highroc');
   assert.ok(everyPasses(names, 'highroc'), 'every visible row passes the highroc predicate');
   // Zero-match option renders gracefully: the empty state, not a crash.
   setFilter('zerorisk');
   assert.equal(rowNames().length, 0, 'zerorisk matches no current row (its named structures were removed)');
   assert.ok(html().includes('No strategies match'), 'empty state shown for zero matches');
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 0 of 40 setups', 'counter counts zero');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 0 of 42 setups', 'counter counts zero');
   // Composes with the name filter: the intersection, not a replacement.
   setFilter('multileg');
   T.state.stratNameFilter = 'condor';
@@ -810,7 +810,7 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   assert.ok(names.length > 0 && names.length < 20, 'name filter narrows the multileg list: ' + names.length);
   assert.ok(names.every((n) => n.toLowerCase().includes('condor')), 'every row matches the name filter');
   assert.ok(everyPasses(names, 'multileg'), 'every row still passes the Filter select');
-  assert.ok(/^Showing \d+ of 40 setups$/.test(el(page, '#templateCount').textContent), 'counter counts the composed filter');
+  assert.ok(/^Showing \d+ of 42 setups$/.test(el(page, '#templateCount').textContent), 'counter counts the composed filter');
   T.state.stratNameFilter = '';
   // Composes with the flat ranked list: no group headings, still ranked.
   el(page, '#stratSortBy').value = 'rowPnl';
@@ -823,8 +823,8 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   // Back to all: the full 40 return.
   el(page, '#stratSortBy').value = 'deploy';
   setFilter('all');
-  assert.equal(rowNames().length, 40, 'all restores the full list');
-  assert.equal(el(page, '#templateCount').textContent, '40 setups', 'counter restored');
+  assert.equal(rowNames().length, 42, 'all restores the full list');
+  assert.equal(el(page, '#templateCount').textContent, '42 setups', 'counter restored');
 });
 
 test('round 7 helpers: boldNotePrefix, rowRiskTag, deploySignal split', async () => {
@@ -1734,13 +1734,14 @@ test('round 8 (group F): group pills narrow the list to that group; All restores
     ['pb', 2, ['Profit Breakout 0.20 Sell + 2× 0.10 Hedge', 'Profit Breakout Ratio Spread 1:2 — Call Side']],
     ['pr', 1, ['PR Sundar Trade 2 Redesign (PT 50% + Exit 21 DTE)']],
     ['smooth', 2, ['Smooth Profile 1:4 Call Ratio Spread (PT 50%)', 'Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)']],
-    ['managed', 2, ['Managed 1:4 Call Ratio Spread (3× Stop)', 'Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)']],
+    ['managed', 3, ['Managed 1:4 Call Ratio Spread (3× Stop)', 'Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)', 'Managed 1:4 Call Ratio +300/+700 (3× Stop)']],
+    ['ivrank', 1, ['IV-Rank Selector (Calendar 0.16Δ)']],
     ['adjusted', 7, ['Optimized Symmetric 8-Leg (Workbench — Adjusted)', 'Mega Range All-In-One 20-Leg (Adjusted)', 'Weekend Rapid Theta Harvester 8-Leg (Adjusted)', 'Triple-Nested Iron Condor (Adjusted, 4-Leg)', '2.5-SD Deca-Condor (Adjusted, Wide Iron Condor)', 'Long Range 8-Leg (Adjusted, Credit Ladder)', 'NIFTY Short Straddle (Adjusted, + ±500 Strangle)']],
   ];
   for (const [pill, count, names] of cases) {
     setPill(pill);
     assert.deepEqual([...rowNames()].sort(), [...names].sort(), `${pill} shows exactly its group rows`);
-    assert.equal(el(page, '#templateCount').textContent, `Showing ${count} of 40 setups`, `${pill} counter`);
+    assert.equal(el(page, '#templateCount').textContent, `Showing ${count} of 42 setups`, `${pill} counter`);
     assert.equal(el(page, '#strategyListCount').textContent, String(count), `${pill} list count`);
   }
   // Library: 17 rows, every one a templates entry, no bucket row.
@@ -1748,7 +1749,7 @@ test('round 8 (group F): group pills narrow the list to that group; All restores
   assert.equal(rowNames().length, 17, 'library shows 17 rows');
   assert.ok(rowNames().every((n) => libNames.has(n)), 'every library row is a library template');
   assert.ok(!rowNames().includes('Long Range 1:4 Call Ratio Spread'), 'no bucket row under the library pill');
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 17 of 40 setups', 'library counter');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 17 of 42 setups', 'library counter');
   // Group headings follow the pill: only the Long Range heading survives
   // its own pill, and the pill state survives a second re-render.
   setPill('longrange');
@@ -1758,9 +1759,9 @@ test('round 8 (group F): group pills narrow the list to that group; All restores
   assert.equal(rowNames().length, 4, 'pill filter survives a second re-render');
   // All restores everything.
   setPill('all');
-  assert.equal(rowNames().length, 40, 'all restores the full list');
-  assert.equal(el(page, '#templateCount').textContent, '40 setups', 'counter restored');
-  assert.equal(el(page, '#strategyListCount').textContent, '40', 'list count restored');
+  assert.equal(rowNames().length, 42, 'all restores the full list');
+  assert.equal(el(page, '#templateCount').textContent, '42 setups', 'counter restored');
+  assert.equal(el(page, '#strategyListCount').textContent, '42', 'list count restored');
 });
 
 test('round 8 (group F): Deployable Only shows only Deploy: Yes rows', async () => {
@@ -1777,12 +1778,12 @@ test('round 8 (group F): Deployable Only shows only Deploy: Yes rows', async () 
   // are not: the two Short Straddles (gated on VIX 12–20, no live VIX →
   // Unknown) and the Ratio Wings 1:2 (gated on a moving regime, the
   // harness regime is RANGING → No). So 40 − 4 = 36 deployable rows.
-  assert.equal(depYes(html()), 36, 'unfiltered list has 36 Deploy: Yes rows (34 pre-round-10 + A9/A11)');
+  assert.equal(depYes(html()), 37, 'unfiltered list has 36 Deploy: Yes rows (34 pre-round-10 + A9/A11)');
   T.state.stratPillFilter = 'deployable';
   T.renderStrategies();
-  assert.equal(rowNames().length, 36, 'deployable shows 36 rows');
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 36 of 40 setups', 'deployable counter');
-  assert.equal(depYes(html()), 36, 'every visible row is Deploy: Yes');
+  assert.equal(rowNames().length, 37, 'deployable shows 36 rows');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 37 of 42 setups', 'deployable counter');
+  assert.equal(depYes(html()), 37, 'every visible row is Deploy: Yes');
   assert.ok(!/tag-dot dep-(no|unk|none)/.test(html()), 'no Deploy: No / Unknown / — row survives the pill');
   assert.ok(rowNames().includes('Long Range 1:4 Call Ratio Spread'), '1:4 is deployable');
   assert.ok(!rowNames().includes('NIFTY Weekly ATM Short Straddle 9:20'), 'weekly straddle hidden (no live VIX)');
@@ -1796,7 +1797,7 @@ test('round 8 (group F): Deployable Only shows only Deploy: Yes rows', async () 
   // Back to all: the full 40 return.
   T.state.stratPillFilter = 'all';
   T.renderStrategies();
-  assert.equal(rowNames().length, 40, 'all restores the full list after deployable');
+  assert.equal(rowNames().length, 42, 'all restores the full list after deployable');
 });
 
 test('round 8 (group F): pills compose with the name filter and with a metric sort', async () => {
@@ -1814,7 +1815,7 @@ test('round 8 (group F): pills compose with the name filter and with a metric so
   T.renderStrategies();
   assert.deepEqual([...rowNames()].sort(), ['Long Range Wide Iron Condor ±1000/±1500', 'Long Range Wide Iron Condor ±1000/±1500 (PT 50%)'].sort(),
     'longrange + condor is the two condors');
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 2 of 40 setups', 'composed counter');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 2 of 42 setups', 'composed counter');
   T.state.stratPillFilter = 'library';
   T.state.stratNameFilter = 'straddle';
   T.renderStrategies();
@@ -1827,7 +1828,7 @@ test('round 8 (group F): pills compose with the name filter and with a metric so
   el(page, '#stratFilterBy').value = 'debit';
   T.renderStrategies();
   assert.deepEqual(rowNames(), ['45-DTE Put Ratio 1:2'], '45dte + debit is only the Put Ratio');
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 1 of 40 setups', 'composed counter');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 1 of 42 setups', 'composed counter');
   el(page, '#stratFilterBy').value = 'all';
   // Pill + metric sort: the flat ranked list respects the pill — no group
   // headings, still ranked by the metric.
@@ -1841,18 +1842,18 @@ test('round 8 (group F): pills compose with the name filter and with a metric so
   assert.equal(names[0], 'Long Range 1:4 Call Ratio Spread', 'rowPnl: 1:4 first overall in the pill');
   const pnls = names.map((n) => T.rowPnl(byName.get(n)) ?? -Infinity);
   assert.ok(pnls.every((p, i) => i === 0 || pnls[i - 1] >= p), 'flat pill list stays in P&L order');
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 4 of 40 setups', 'counter counts the flat pill list');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 4 of 42 setups', 'counter counts the flat pill list');
   // Deployable + metric sort: flat, ranked, all Deploy: Yes.
   T.state.stratPillFilter = 'deployable';
   T.renderStrategies();
-  assert.equal(rowNames().length, 36, 'deployable flat list has 36 rows');
+  assert.equal(rowNames().length, 37, 'deployable flat list has 36 rows');
   assert.ok(!/sl-deploy dep-(no|unk|none)/.test(html()), 'flat deployable list has no non-Yes row');
   assert.ok(!html().includes('45-DTE Range · ±1000 pts'), 'no group headings under deployable + metric sort');
   // Reset: grouped layout, full 40.
   el(page, '#stratSortBy').value = 'deploy';
   T.state.stratPillFilter = 'all';
   T.renderStrategies();
-  assert.equal(rowNames().length, 40, 'reset restores the full list');
+  assert.equal(rowNames().length, 42, 'reset restores the full list');
   assert.ok(html().includes('45-DTE Range · ±1000 pts'), 'grouped layout restored');
   assert.ok(html().includes('Library · rolling (100 trades)'), 'library group heading names the rolling measure');
 });
@@ -1865,7 +1866,7 @@ test('round 8 (group F): pill row markup, sticky rule and active-state wiring (s
     assert.ok(html.includes(`data-pill="${key}"`), `pill data-pill="${key}" present`);
   }
   assert.ok(html.includes('id="stratPillRow"'), 'pills row has an id');
-  assert.ok(html.includes('>Deployable<') && html.includes('>All 40<') && html.includes('>Long Range 4<') && html.includes('>Library 17<'), 'bucket tags carry counts');
+  assert.ok(html.includes('>Deployable<') && html.includes('>All 42<') && html.includes('>Long Range 4<') && html.includes('>Library 17<'), 'bucket tags carry counts');
   assert.ok(html.includes('class="strat-pill active"') && html.includes('data-pill="all" aria-pressed="true"'), 'All starts active');
   // Sticky below the topnav: top 72px, the file's rail/scroll-margin
   // convention (header is 60px min-height). Opaque background + z-index
@@ -2163,18 +2164,18 @@ test('round 9 (managed 1:4): Managed pill shows exactly the 2 rows; counter read
   const T = page.ctx.__TEST__;
   const html = () => el(page, '#strategyListItems').innerHTML;
   const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
-  assert.equal(rowNames().length, 40, 'unfiltered list is 40 rows');
-  assert.equal(el(page, '#templateCount').textContent, '40 setups', 'unfiltered counter is 40 setups');
+  assert.equal(rowNames().length, 42, 'unfiltered list is 40 rows');
+  assert.equal(el(page, '#templateCount').textContent, '42 setups', 'unfiltered counter is 40 setups');
   T.state.stratPillFilter = 'managed';
   T.renderStrategies();
-  assert.deepEqual([...rowNames()].sort(), [MG_D1, MG_D4].sort(), 'managed pill shows exactly the 2 rows');
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 2 of 40 setups', 'managed counter');
-  assert.equal(el(page, '#strategyListCount').textContent, '2', 'managed list count');
+  assert.deepEqual([...rowNames()].sort(), [MG_D1, MG_D4, 'Managed 1:4 Call Ratio +300/+700 (3× Stop)'].sort(), 'managed pill shows exactly the 3 rows');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 3 of 42 setups', 'managed counter');
+  assert.equal(el(page, '#strategyListCount').textContent, '3', 'managed list count');
   assert.ok(html().includes('Managed 1:4 · 45-DTE'), 'Managed section heading present');
   assert.ok(infoFor(page, MG_D1).includes('3× loss-only stop'), 'Managed bucket note names the stop (info panel)');
   T.state.stratPillFilter = 'all';
   T.renderStrategies();
-  assert.equal(rowNames().length, 40, 'All restores the full list');
+  assert.equal(rowNames().length, 42, 'All restores the full list');
 });
 
 test('round 9 (managed 1:4): D4 row renders 66.3% — below the 75% bar, shown as-is', async () => {
@@ -2221,12 +2222,13 @@ test('round 9 (managed 1:4): flat P&L sort puts D1 first overall — the highest
   const html = () => el(page, '#strategyListItems').innerHTML;
   const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
   const bestBucket = [...T.allBucketRows()].sort((a, b) => (b.dte45FullNet ?? -Infinity) - (a.dte45FullNet ?? -Infinity))[0];
-  assert.equal(bestBucket.name, MG_D1, 'D1 is the highest 45-DTE total of any bucket row');
-  assert.equal(bestBucket.dte45FullNet, 1383739, 'D1 total is +₹13,83,739 (validated Monday)');
+  assert.equal(bestBucket.name, 'Managed 1:4 Call Ratio +300/+700 (3× Stop)', '+700 grid row is highest bucket total (adjust19)');
+  assert.equal(bestBucket.dte45FullNet, 1710008, '+700 total +₹17,10,008');
+  assert.equal(T.allBucketRows().find((t) => t.name === MG_D1).dte45FullNet, 1383739, 'D1 total unchanged +₹13,83,739');
   el(page, '#stratSortBy').value = 'rowPnl';
   T.renderStrategies();
-  assert.equal(rowNames()[0], MG_D1, 'rowPnl: D1 first overall');
-  assert.equal(rowNames().length, 40, 'flat list still shows all 40 rows');
+  assert.equal(rowNames()[0], 'Managed 1:4 Call Ratio +300/+700 (3× Stop)', 'rowPnl: +700 first overall');
+  assert.equal(rowNames().length, 42, 'flat list still shows all 40 rows');
 });
 
 test('round 9 (managed 1:4): scenarioConfig carries the armed conditional legs (source)', () => {
@@ -2337,7 +2339,7 @@ test('round 10 (canvas keepers): A1/A9/A11 rows carry the validated Monday figur
   assert.ok(!seg(CV_A1).includes('Worst Loss'), 'A1 row shows no Worst Loss label');
   assert.ok(seg(CV_A9).includes('Worst Loss'), 'A9 row keeps the Worst Loss label');
   // Canvas pill shows exactly the 3 rows; counter is 40 unfiltered.
-  assert.equal(el(page, '#templateCount').textContent, '40 setups', 'unfiltered counter is 40 setups');
+  assert.equal(el(page, '#templateCount').textContent, '42 setups', 'unfiltered counter is 40 setups');
   T.state.stratPillFilter = 'canvas';
   T.renderStrategies();
   const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
@@ -2469,8 +2471,8 @@ test('merge: every setup has a distinct name and a visible difference strip', as
   await flush();
   const T = page.ctx.__TEST__;
   const rows = [...T.templates, ...T.allBucketRows()];
-  assert.equal(rows.length, 40, '40 setups total');
-  assert.equal(new Set(rows.map((t) => t.name)).size, 40, 'all names distinct');
+  assert.equal(rows.length, 42, '40 setups total');
+  assert.equal(new Set(rows.map((t) => t.name)).size, 42, 'all names distinct');
   for (const t of rows) {
     assert.ok(typeof t.adjustShort === 'string' && t.adjustShort.length > 10,
       t.name + ' has a difference strip');
@@ -2620,8 +2622,8 @@ test('fix1 defects 4+5: direction counts sum to the universe; aliases find coded
   const html = () => el(page, '#strategyListItems').innerHTML;
   const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim());
   const counts = T.computeDirectionCounts();
-  assert.equal(counts.All, 40, 'All counts all 40 setups');
-  assert.equal(counts.Bullish + counts.Bearish + counts['Non-Directional'], 40, 'direction counts sum to All');
+  assert.equal(counts.All, 42, 'All counts all 40 setups');
+  assert.equal(counts.Bullish + counts.Bearish + counts['Non-Directional'], 42, 'direction counts sum to All');
   assert.ok(counts.Bullish > 0 && counts.Bearish >= 1, 'both directions populated');
   // Bullish view: rows show, no stray empty message.
   T.state.activeFilter = 'Bullish';
@@ -2634,12 +2636,12 @@ test('fix1 defects 4+5: direction counts sum to the universe; aliases find coded
   T.setStratPill('deployable');
   assert.equal(T.state.stratPillFilter, 'managed', 'deployable toggle keeps group pill');
   assert.equal(T.state.stratDeployableOnly, true);
-  assert.equal(rowNames().length, 2, 'managed + deployable shows both D1/D4');
+  assert.equal(rowNames().length, 3, 'managed + deployable shows D1/D4/+700');
   T.setStratPill('longrange');
   assert.equal(T.state.stratDeployableOnly, true, 'group pill keeps deployable toggle');
   T.setStratPill('deployable');
   T.setStratPill('all');
-  assert.equal(rowNames().length, 40, 'reset restores 40');
+  assert.equal(rowNames().length, 42, 'reset restores 40');
   // Aliases.
   for (const [q, name] of [['d1', 'Managed 1:4 Call Ratio Spread (3× Stop)'],
     ['d4', 'Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)'],
@@ -2695,7 +2697,7 @@ test('polish (a): historical replay dropdown lists all 40 cards incl. Canvas A1'
   await flush();
   const html = el(page, '#bdStrategy').innerHTML;
   const options = [...html.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)];
-  assert.equal(options.length, 40, 'replay dropdown has 40 options, got ' + options.length);
+  assert.equal(options.length, 42, 'replay dropdown has 40 options, got ' + options.length);
   const a1 = options.find((o) => o[1] === 'Canvas A1: Regime-Gated EM 1:4 Ratio');
   assert.ok(a1, 'Canvas A1 present in replay dropdown');
   assert.ok(a1[2].includes('entry-day regime gate'), 'A1 option labels the gate: ' + a1[2]);
@@ -2759,7 +2761,7 @@ test('polish (f): futures price is spot-derived estimate; backtest universe alig
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
   assert.ok(!src.includes('value="24150"'), 'stale 24150 futures default gone');
   assert.ok(src.includes('Futures Price (est.)'), 'backtester futures cell labelled est.');
-  assert.ok(src.includes('Universe: 41 rows = 39 of the 40 cards'), 'universe arithmetic disclosed');
+  assert.ok(src.includes('Universe: 42 rows = 40 of the 42 cards'), 'universe arithmetic disclosed');
   assert.ok(!src.includes("'Long Range (10-Leg)'") && !src.includes('"Long Range (10-Leg)"'), 'Long Range alias renamed to card name');
   assert.ok(!src.includes("'Mega Range All-In-One 24-Leg'"), 'Mega alias renamed to card name');
   assert.equal((src.match(/backtest-only variant — not a card/g) || []).length, 8, 'both variants labelled in all copies');
@@ -2773,7 +2775,7 @@ test('polish (f): futures price is spot-derived estimate; backtest universe alig
   assert.equal(futTxt, expected, 'sim futures = spot +0.2% est. from same spot source');
   assert.ok(!futTxt.includes('24,150'), 'not the stale constant');
   // 39 card rows with fixed legs via getExtra (A1 excluded by design).
-  assert.equal(T.getExtraTemplateStrategies([]).length, 39, 'extra strategies = 39 fixed-leg cards');
+  assert.equal(T.getExtraTemplateStrategies([]).length, 40, 'extra strategies = 40 fixed-leg cards (A1+IV-Rank excluded, +700 included)');
 });
 
 test('polish (g): skew ATM IV uses dashboard CE-first source', async () => {
@@ -3262,14 +3264,14 @@ test('layout6: selector lists all 40 setups grouped with measure-named figures; 
   const page = makeContext(new Map());
   runBuilder(page.ctx);
   const T = page.ctx.__TEST__;
-  assert.equal(T.allSetups().length, 40, '40 setups');
+  assert.equal(T.allSetups().length, 42, '42 setups');
   const html = T.strategyOptionsHtml('');
-  assert.equal((html.match(/<option value="[^"]/g) || []).length, 40, '40 strategy options');
+  assert.equal((html.match(/<option value="[^"]/g) || []).length, 42, '42 strategy options');
   assert.match(html, /<optgroup label="Long Range 75%\+">/);
   assert.match(html, /Long Range 1:4 Call Ratio Spread — \+₹9,63,327 · 84\.8% win \(45-DTE after-tax, 92 trades\)/);
   assert.match(html, /\(rolling weekly, 100 trades\)/, 'library rows name the rolling measure');
   const filtered = T.strategyOptionsHtml('condor');
-  assert.ok((filtered.match(/<option value="[^"]/g) || []).length < 40, 'search narrows the list');
+  assert.ok((filtered.match(/<option value="[^"]/g) || []).length < 42, 'search narrows the list');
   assert.match(filtered, /Iron Condor/);
   assert.doesNotMatch(filtered, /1:4 Call Ratio/);
 });
@@ -3378,7 +3380,7 @@ test('layout8: optimizer panel has strategy + expiry selectors; expiry options c
   T.renderOptimizerControls();
   const strat = el(page, '#optStrategySelect').innerHTML;
   assert.match(strat, /value="__current">Current legs/, 'current-legs option present');
-  assert.equal((strat.match(/<option value="[^"]/g) || []).length, 41, 'current + 40 setups');
+  assert.equal((strat.match(/<option value="[^"]/g) || []).length, 43, 'current + 42 setups');
   assert.match(strat, /45-DTE after-tax/, 'measure-labelled options');
   const exp = el(page, '#optExpirySelect').innerHTML;
   assert.match(exp, /08-Dec-2026 \(\d+ DTE\)/, 'live expiry with DTE');
@@ -4296,13 +4298,13 @@ test('adjust7: bucket tags with counts, compact strategy tags, one info panel, l
   const T = page.ctx.__TEST__;
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
   // Bucket tags: one compact row, counts in labels.
-  for (const label of ['>All 40<', '>45-DTE Range 2<', '>Long Range 4<', '>Profit Breakout 2<', '>PR Sundar 1<', '>Smooth 2<', '>Managed 1:4 2<', '>Canvas 3<', '>Adjusted 7<', '>Library 17<', '>Deployable<']) {
+  for (const label of ['>All 42<', '>45-DTE Range 2<', '>Long Range 4<', '>Profit Breakout 2<', '>PR Sundar 1<', '>Smooth 2<', '>Managed 1:4 3<', '>Canvas 3<', '>Adjusted 7<', '>IV-Rank 1<', '>Library 17<', '>Deployable<']) {
     assert.ok(src.includes(label), 'bucket tag ' + label);
   }
   const list = () => el(page, '#strategyListItems').innerHTML;
   const info = () => el(page, '#strategyInfoPanel').innerHTML;
   // 40 compact one-line tags (name + P&L + win% measure + deploy dot), no tall cards in list.
-  assert.equal((list().match(/class="strategy-tag /g) || []).length, 40, '40 strategy tags');
+  assert.equal((list().match(/class="strategy-tag /g) || []).length, 42, '40 strategy tags');
   assert.ok(!list().includes('sl-stats') && !list().includes('sl-note'), 'no tall card stats/notes in tag list');
   assert.ok(list().includes('84.8% win (45-DTE)'), 'tag win% measure-labelled (45-DTE)');
   assert.ok(list().includes('win (rolling)'), 'tag win% measure-labelled (rolling)');
@@ -4830,4 +4832,151 @@ test('adjust18: payoff strategy selector, Smooth 1:4 graph, live-test defect fix
     const m = tr.match(/Bullish (\d+)% · Range (\d+)% · Bearish (\d+)%/);
     assert.ok(m && +m[1] > +m[3], 'bullish tilt probability matches: '+tr.slice(0,160));
   }
+});
+
+test('adjust19: IV-Rank Selector + 1:4 +700 rows, regime load, advisor, info/overlays visible', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const IVR = 'IV-Rank Selector (Calendar 0.16Δ)';
+  const R700 = 'Managed 1:4 Call Ratio +300/+700 (3× Stop)';
+  const rows = T.allBucketRows();
+  const ivrRow = rows.find((t) => t.name === IVR);
+  const r700 = rows.find((t) => t.name === R700);
+  assert.ok(ivrRow && r700, 'both adjust19 rows present');
+  assert.equal(T.allSetups().length, 42, 'All 42');
+  assert.deepEqual([ivrRow.dte45FullNet, ivrRow.dte45Win, ivrRow.dte45Trades, ivrRow.dte45DD, ivrRow.dte45Worst],
+    [311563, 92.6, 81, 12524, -6295], 'IVR stored grid figures');
+  assert.ok(/GRID-SELECTED/.test(ivrRow.note) && /0\.25Δ/.test(ivrRow.note) && /86\.4%/.test(ivrRow.note)
+    && /SMALL-N/.test(ivrRow.note) && /NO term structure/.test(ivrRow.note), 'IVR labels: grid/base/small-n/model');
+  assert.deepEqual([r700.dte45FullNet, r700.dte45Win, r700.dte45Trades, r700.dte45DD, r700.dte45Worst],
+    [1710008, 82.6, 92, 652143, -144222], '+700 stored figures');
+  assert.ok(/H2-CONCENTRATED/.test(r700.note) && /D1/.test(r700.note), '+700 H2/DD sizing note');
+  assert.equal(rows.find((t) => t.name === 'Managed 1:4 Call Ratio Spread (3× Stop)').dte45FullNet, 1383739, 'D1 unchanged');
+  // Delta strikes + regime management (pure helpers)
+  const kce = T.strikeForDelta('CE', 25921.8, 45 / 365, 0.1311, 0.16);
+  assert.ok(Math.abs(Math.abs(P.optionGreeks('CE', 25921.8, kce, 45 / 365, 0.1311).delta) - 0.16) < 0.02, 'CE delta strike ~0.16Δ: ' + kce);
+  assert.equal(JSON.stringify(T.ivRankRegimeFor(24.2)), JSON.stringify({ regime: 'calendar', pt: 25, stopLossPct: 50, exitDte: 21 }));
+  assert.equal(JSON.stringify(T.ivRankRegimeFor(45)), JSON.stringify({ regime: 'condor', pt: 50, stopLossPct: 200, exitDte: 21 }));
+  assert.equal(JSON.stringify(T.ivRankRegimeFor(80)), JSON.stringify({ regime: 'strangle', pt: 50, stopLossPct: 200, exitDte: 21 }));
+  const condor = T.buildIvRankLegs({ ivr: 45, spot: 25921.8, iv: 0.1311, dte: 45, frontExpiry: '25-Jan-2027', expiryList: ['25-Jan-2027'] });
+  assert.equal(condor.legsSpec.length, 4, 'condor 4 legs');
+  const strangle = T.buildIvRankLegs({ ivr: 80, spot: 25921.8, iv: 0.25, dte: 45, frontExpiry: '25-Jan-2027', expiryList: [] });
+  assert.equal(strangle.legsSpec.length, 2, 'strangle 2 legs');
+  const refused = T.buildIvRankLegs({ ivr: 10, spot: 25921.8, iv: 0.1311, dte: 45, frontExpiry: '25-Jan-2027', expiryList: ['25-Jan-2027', '01-Feb-2027'] });
+  assert.ok(refused.error && /25–40/.test(refused.error), 'calendar refuses without 25-40d long expiry');
+  // Day-by-Day: IVR excluded (no fixed legs), +700 included unmanaged-disclosed
+  const extra = T.getExtraTemplateStrategies([]);
+  assert.ok(!extra.some((s) => s.name === IVR), 'IVR not in Day-by-Day');
+  assert.ok(extra.some((s) => s.name === R700 && s.stopLossPct === 300), '+700 in Day-by-Day with stop carried');
+  // Live setup: 11-Dec-2026, IVR 24.2 calendar, front 25-Jan-2027 (45 DTE), long 22-Feb-2027
+  page.ctx.historicalCsv = B.parseCsv(fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8'));
+  const RealDate = Date;
+  class FakeDate extends RealDate {
+    constructor(...a) { super(...(a.length ? a : ['2026-11-20T12:00:00Z'])); }
+    static now() { return RealDate.parse('2026-11-20T12:00:00Z'); }
+  }
+  page.ctx.Date = FakeDate;
+  try {
+    T.state.chain = janChain(13.11);
+    T.state.chain.records.data.forEach((r) => { r.expiryDate = '04-Jan-2027'; });
+    T.state.expiry = '04-Jan-2027';
+    T.state.expiries = ['04-Jan-2027', '01-Feb-2027'];
+    const reg = T.computeCanvasRegime('2026-11-20');
+    assert.ok(reg.ivr < 30, 'calendar regime IVR<30: ' + reg.ivr);
+    const sig = T.deploySignal(ivrRow, { vix: null, pcr: 1, ivPct: 10, regime: 'FLAT' });
+    assert.equal(sig.cls, 'dep-yes', 'IVR deploy Yes');
+    assert.ok(/calendar/.test(sig.deployText), 'deploy pill names regime: ' + sig.deployText);
+    // Info panel preview BEFORE load: spot/IVR/expiry/PCR/walls/maxpain/EM/legs/LTP/IV/delta/credit-debit/margin/POP/Greeks/advisor
+    const info = infoFor(page, IVR);
+    for (const txt of ['Spot:', 'IV Rank:', 'calendar regime', 'Expiry:', '45 DTE', 'PCR (OI):', 'Put OI wall:', 'Call OI wall:',
+      'Max Pain:', 'EM ±1σ:', 'LTP', 'IV ', 'Δ ', 'Net debit:', 'BE:', 'Max Profit:', 'Max Loss:', 'POP:', 'Margin ~',
+      'Greeks:', 'VALIDATED management (IV-Rank calendar regime)', 'PT 25%', 'stop 50%', '21 DTE']) {
+      assert.ok(info.includes(txt), 'IVR info shows ' + txt);
+    }
+    const info700 = infoFor(page, R700);
+    for (const txt of ['Spot:', 'IV Rank:', 'PCR (OI):', 'Max Pain:', 'EM ±1σ:', 'LTP', 'Δ ', 'Net credit:', 'POP:', 'Margin ~', 'Greeks:', '3×']) {
+      assert.ok(info700.includes(txt), '+700 info shows ' + txt);
+    }
+    // Load IVR calendar: per-leg expiry long legs, PT25/stop50 wired both panels
+    T.loadTemplate(IVR);
+    await flush();
+    assert.equal(T.state.activeTemplateName, IVR);
+    assert.equal(T.state.legs.length, 4, 'calendar 4 legs');
+    assert.equal(T.state.legs.filter((l) => l.expiry === '01-Feb-2027').length, 2, 'long legs per-leg expiry');
+    assert.equal(T.state.ivRankLoaded.regime, 'calendar');
+    assert.equal(String(el(page, '#scenarioProfitTargetPct').value), '25', 'simulator PT25');
+    assert.equal(String(el(page, '#scenarioStopLossPct').value), '50', 'simulator stop50');
+    assert.equal(String(el(page, '#bdProfitTarget').value), '25', 'bd PT25');
+    assert.equal(String(el(page, '#bdStopLoss').value), '50', 'bd stop50');
+    T.renderAdjustmentAdvisor();
+    const adv = el(page, '#adjBody').innerHTML;
+    assert.ok(/VALIDATED management \(IV-Rank calendar regime\)/.test(adv), 'advisor validated regime: ' + adv.slice(0, 300));
+    assert.ok(/Take profit/.test(adv) && /Hard stop/.test(adv) && /21 DTE/.test(adv), 'advisor triggers visible');
+    const infoLoaded = infoFor(page, IVR);
+    assert.ok(infoLoaded.includes('Advisor:'), 'loaded info shows advisor call + triggers');
+    // Payoff overlays drawn + recorded
+    const { canvas, calls } = recordingCanvas(page, 900);
+    T.drawCombinedChart(canvas);
+    const ov = page.ctx.__payoffOverlays;
+    assert.ok(ov && ov.spot > 0 && ov.pcr !== null && ov.maxPain && ov.em > 0, 'overlays spot/PCR/maxPain/EM: ' + JSON.stringify(ov));
+    assert.ok(Array.isArray(ov.breakevens), 'overlay breakevens');
+    const drawn = calls.filter((c) => c[0] === 'fillText').map((c) => String(c[1])).join(' | ');
+    for (const txt of ['Spot:', 'PCR (OI)', 'Max Profit', 'Max Loss', 'Put wall', 'Call wall', 'Max Pain']) {
+      assert.ok(drawn.includes(txt), 'payoff chart draws ' + txt + ': ' + drawn.slice(0, 300));
+    }
+    // Load +700: legs +300/+700, stop 300 wired, advisor validated
+    T.loadTemplate(R700);
+    await flush();
+    assert.equal(T.state.legs.length, 2);
+    const anchor = Math.round(SPOT / 50) * 50;
+    assert.equal(JSON.stringify(T.state.legs.map((l) => [l.action, l.type, l.strike - anchor, l.qty])),
+      JSON.stringify([['BUY', 'CE', 300, 1], ['SELL', 'CE', 700, 4]]), '+700 legs BUY+300/SELL4+700');
+    assert.equal(String(el(page, '#scenarioStopLossPct').value), '300', '+700 stop300 wired');
+    assert.equal(T.state.ivRankLoaded, null, 'IVR regime cleared on other load');
+    T.renderAdjustmentAdvisor();
+    const adv700 = el(page, '#adjBody').innerHTML;
+    assert.ok(/Grid-selected \+300\/\+700 validated/.test(adv700) && /Hard stop/.test(adv700), '+700 advisor validated: ' + adv700.slice(0, 300));
+    const { canvas: c2, calls: calls2 } = recordingCanvas(page, 900);
+    T.drawCombinedChart(c2);
+    const drawn2 = calls2.filter((c) => c[0] === 'fillText').map((c) => String(c[1])).join(' | ');
+    assert.ok(drawn2.includes('Spot:') && drawn2.includes('BE ') && drawn2.includes('Max Loss Unlimited'), '+700 payoff spot/BE/maxL: ' + drawn2.slice(0, 300));
+  } finally { page.ctx.Date = RealDate; }
+});
+
+test('adjust19: scenario per-leg expiry calendar marks + advisor stopPct debit', () => {
+  const legs = [
+    { action: 'SELL', type: 'CE', strike: 27400, qty: 1, expiry: '25-Jan-2027' },
+    { action: 'SELL', type: 'PE', strike: 25000, qty: 1, expiry: '25-Jan-2027' },
+    { action: 'BUY', type: 'CE', strike: 27400, qty: 1, expiry: '22-Feb-2027' },
+    { action: 'BUY', type: 'PE', strike: 25000, qty: 1, expiry: '22-Feb-2027' },
+  ];
+  const r = B.scenario({ legs, start: '2026-12-11', end: '2027-01-25', startSpot: 25921.8, vol: 0.1311,
+    lotSize: 65, slippage: 0.5, fullCosts: true, sample: () => 0 });
+  assert.equal(r.terms[2].expiry, '2027-02-22', 'long leg effective expiry = front+28d');
+  assert.ok(r.terms[2].entryPrice > r.terms[0].entryPrice, 'long leg priced at longer tenor');
+  const last = r.rows.at(-1);
+  const front = last.legsData[0], long = last.legsData[2];
+  assert.equal(front.dte, 0, 'front dte 0 at end');
+  assert.equal(long.dte, 28, 'long dte 28 at front expiry');
+  assert.ok(long.currentPrice > 0, 'long leg carries time value at front expiry');
+  assert.ok(Number.isFinite(long.theta) && long.theta !== 0, 'long leg Greeks at own tenor');
+  // Quote key per leg expiry + worthless check per leg
+  const q = B.scenario({ legs, start: '2026-12-11', end: '2027-01-25', startSpot: 25921.8, vol: 0.1311,
+    lotSize: 65, slippage: 0.5, fullCosts: true, sample: () => 0, repriceEntry: true,
+    quotes: { '2026-12-11|2027-02-22|CE|27400': 999 } });
+  assert.equal(q.terms[2].entryPrice, 999, 'entry quote keyed to long-leg expiry');
+  assert.equal(q.terms[2].entryPriceSource, 'historical');
+  // Single-expiry unchanged: no expiry fields -> front tenor for all
+  const flat = B.scenario({ legs: legs.map(({ expiry, ...l }) => l), start: '2026-12-11', end: '2027-01-25',
+    startSpot: 25921.8, vol: 0.1311, lotSize: 65, slippage: 0.5, sample: () => 0 });
+  assert.ok(Math.abs(flat.terms[2].entryPrice - flat.terms[0].entryPrice) < 1e-9, 'flat legs same tenor');
+  // Advisor debit stopPct validated
+  const adv = P.adjustmentAdvice({ legs: legs.map((l, i) => ({ ...l, entryPrice: [50, 50, 120, 120][i] })),
+    lotSize: 65, spot: 25921.8, mtm: 0, dte: 45, ivPct: 13.11,
+    validated: { ptPct: 25, stopPct: 50, exitDte: 21, label: 'VALIDATED', figures: 'x' } });
+  const stop = adv.triggers.find((t) => t.kind === 'stop-loss');
+  assert.ok(stop.validated && /50% of entry premium/.test(stop.label), 'debit stop validated: ' + stop.label);
+  assert.ok(adv.triggers.some((t) => t.kind === 'exit-dte' && t.validated), '21-DTE validated trigger');
 });
