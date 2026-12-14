@@ -4470,9 +4470,30 @@ test('adjust10: selected strategy backtest panel — summary, monthly/day graphs
   (el(page, '#selBtFilter')._listeners.change || []).forEach((f) => f());
   assert.ok(el(page, '#selBtTradeCount').textContent.includes('of'), 'filter updates count');
   el(page, '#selBtFilter').value = 'all';
-  // A1 regime row: stored summary + explicit not-replayable, nothing fabricated.
+  // A1 after a replayable strategy: trade-count header must not stay stale
+  // (adjust11: was "61 of 61 trades shown" from the previous strategy).
+  const staleCount = el(page, '#selBtTradeCount').textContent;
+  assert.ok(/\d+ of \d+ trades shown/.test(staleCount), 'previous strategy count present: ' + staleCount);
   await page.ctx.renderSelectedBacktest(rowFor('Canvas A1: Regime-Gated EM 1:4 Ratio'));
   assert.ok(el(page, '#selBtStatus').innerHTML.includes('Not replayable'), 'A1 not replayable note');
   assert.ok(el(page, '#selBtSummary').innerHTML.includes('Stored validated (45-DTE after-tax)'), 'A1 stored figures shown');
   assert.ok(el(page, '#selBtTradesBody').innerHTML.includes('Not replayable'), 'A1 no fabricated trades');
+  assert.equal(el(page, '#selBtTradeCount').textContent, '0 trades shown · not replayable in this engine',
+    'A1 header reset, not stale: ' + staleCount);
+  // Error path resets the header too.
+  const savedHist = page.ctx.historicalCsv;
+  page.ctx.historicalCsv = { observations: [] };
+  await page.ctx.renderSelectedBacktest(rowFor('Long Range Wide Iron Condor ±1000/±1500'));
+  assert.ok(el(page, '#selBtStatus').innerHTML.includes('Backtest failed'), 'error status shown');
+  assert.equal(el(page, '#selBtTradeCount').textContent, '0 trades shown · backtest failed', 'error header reset');
+  page.ctx.historicalCsv = savedHist;
+  // Loading path resets immediately, before history resolves.
+  let releaseHist;
+  page.ctx.historyLoadPromise = new Promise((r) => { releaseHist = r; });
+  const pending = page.ctx.renderSelectedBacktest(rowFor('Long Range Wide Iron Condor ±1000/±1500'));
+  assert.equal(el(page, '#selBtTradeCount').textContent, 'Loading trades…', 'loading header reset');
+  releaseHist();
+  await pending;
+  page.ctx.historyLoadPromise = null;
+  assert.ok(/\d+ of \d+ trades shown/.test(el(page, '#selBtTradeCount').textContent), 'count restored after load');
 });

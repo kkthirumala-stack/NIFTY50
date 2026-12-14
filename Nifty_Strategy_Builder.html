@@ -10286,6 +10286,10 @@
           best: trades.length ? Math.max(...trades.map((x) => x.pnl)) : 0,
           dd, pf: grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? Infinity : 0) };
       }
+      function resetSelBtTradeCount(text) {
+        const cnt = $('#selBtTradeCount');
+        if (cnt) cnt.textContent = text || '';
+      }
       function renderSelBtTrades() {
         const body = $('#selBtTradesBody'); if (!body || !selBtCurrent) return;
         const filter = $('#selBtFilter')?.value || 'all';
@@ -10305,6 +10309,7 @@
         const [t, isBucket] = pickerRow;
         const token = ++selBtToken;
         const nameEl = $('#selBtName'); if (nameEl) nameEl.textContent = t.name;
+        resetSelBtTradeCount('Loading trades…'); // never show previous strategy's count
         const status = $('#selBtStatus'), retry = $('#selBtRetryBtn');
         const stored = selBtStored(t, isBucket);
         const storedTxt = stored.pnl != null
@@ -10320,6 +10325,7 @@
           if (retry) retry.hidden = true;
           if (!result) {
             selBtCurrent = null;
+            resetSelBtTradeCount('0 trades shown · not replayable in this engine');
             if (status) status.innerHTML = 'Not replayable in this engine: legs are built at entry from the day\'s regime/expected move (no fixed legs). Stored validated figures below govern — no trades fabricated.';
             const sum = $('#selBtSummary'); if (sum) sum.innerHTML = '<span>' + storedTxt + '</span>';
             ['#selBtMonthlyBody', '#selBtDailyBody', '#selBtTradesBody'].forEach((sel) => { const el = $(sel); if (el) el.innerHTML = '<tr><td colspan="9">Not replayable — see note above.</td></tr>'; });
@@ -10345,6 +10351,7 @@
         } catch (err) {
           if (token !== selBtToken) return;
           selBtCurrent = null;
+          resetSelBtTradeCount('0 trades shown · backtest failed');
           if (status) status.innerHTML = '<span class="negative">Backtest failed: ' + pfEsc(err.message || err) + '</span> ' + storedTxt;
           if (retry) retry.hidden = false;
         }
@@ -10353,6 +10360,7 @@
       let selBtTimer = null;
       function scheduleSelectedBacktest(pickerRow) {
         if (!pickerRow) return;
+        resetSelBtTradeCount('Loading trades…');
         clearTimeout(selBtTimer);
         selBtTimer = setTimeout(() => renderSelectedBacktest(pickerRow), 30);
       }
