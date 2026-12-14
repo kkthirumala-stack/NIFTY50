@@ -2370,6 +2370,13 @@
           <h2>Strategies</h2>
           <span class="muted" id="templateCount"></span>
         </div>
+        <div id="bestNowPanel" aria-label="Best strategy now" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0 0 12px;background:var(--panel-alt,#f8fafc);">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;">
+            <strong style="font-size:13px;">⭐ Best strategy now</strong>
+            <span class="muted" style="font-size:10.5px;">regime-ranked · stored 45-DTE after-tax figures govern</span>
+          </div>
+          <div id="bestNowBody" style="font-size:11.5px;line-height:1.55;margin-top:6px;">Loading regime…</div>
+        </div>
         <div class="strat-pill-row" id="stratPillRow" role="group" aria-label="Quick filter strategies by group">
           <button class="strat-pill active" type="button" data-pill="all" aria-pressed="true">All 42</button>
           <button class="strat-pill" type="button" data-pill="45dte" aria-pressed="false">45-DTE Range 2</button>
@@ -3234,7 +3241,7 @@
         <div class="panel-head"><h2>Backtest Results — <span id="selBtName">select a strategy</span></h2>
         <div class="heading-actions"><button class="btn small ghost" id="selBtCsvBtn" type="button">Export trades CSV</button>
         <button class="btn small ghost" id="selBtRetryBtn" type="button" hidden>Retry</button></div></div>
-        <p class="muted" style="font-size:11px; margin:0 0 4px;">Auto-updates when you select a strategy tag above. Monthly profit by entry month · day-by-day profit by exit date with cumulative line · every trade below. Computed on real observed NSE daily spot/IV (option marks modelled, Black-Scholes) with the Day-by-Day engine — managed rows (PT/stop/conditional legs) run WITHOUT that management here, so computed totals differ from the stored validated figures, which govern.</p>
+        <p class="muted" style="font-size:11px; margin:0 0 4px;">Auto-updates when you select a strategy tag above. Monthly profit by entry month · day-by-day profit by exit date with cumulative line · every trade below. Computed on real observed NSE daily spot/IV (option marks modelled, Black-Scholes) with the Day-by-Day engine — IV-Rank Selector and Managed 1:4 +300/+700 run WITH their tested management here (per-regime PT/stop + 21-DTE exit; 3× stop); other managed rows (PT/stop/conditional legs) run WITHOUT that management, so computed totals can differ from the stored validated figures, which govern.</p>
         <div id="selBtStatus" style="font-size:11.5px; margin:6px 0;">Loading backtest…</div>
         <div id="selBtSummary" class="selbt-summary"></div>
         <div class="selbt-grid">
@@ -3488,7 +3495,7 @@
             <!-- Methodology note: transparency about how the backtest is priced -->
             <div id="btMethodNote" style="display:flex; gap:8px; align-items:flex-start; font-size:10px; line-height:1.5; color:var(--muted); background:var(--panel-alt); border:1px solid var(--border); border-left:3px solid var(--teal); border-radius:6px; padding:7px 10px; margin-bottom:12px;">
               <span style="flex:0 0 auto;">ℹ️</span>
-              <span><strong style="color:var(--text);">Methodology:</strong> Option prices and costs are modeled, not executed fills. Without a CSV, spots and dates are simulated. With a CSV, only trades with dated entry and exit spot coverage are included; missing IV uses the fallback. This mode cannot verify intraday trades or stops. <strong style="color:var(--text);">Management is not applied in this engine</strong> — managed variants (D1/D4 and +300/+700 3× stop, A9/A11 conditional legs, S5 PT50, PR PT50+21-DTE) run their legs unmanaged here, so their rows can match the plain 1:4; the stored card figures (45-DTE after-tax) govern. Universe: 42 rows = 40 of the 42 cards (Canvas A1 and IV-Rank Selector have no fixed legs and are excluded here; replay them in the Historical Simulator) + 2 backtest-only 10-leg variants, labelled as such.</span>
+              <span><strong style="color:var(--text);">Methodology:</strong> Option prices and costs are modeled, not executed fills. Without a CSV, spots and dates are simulated. With a CSV, only trades with dated entry and exit spot coverage are included; missing IV uses the fallback. This mode cannot verify intraday trades or stops. <strong style="color:var(--text);"><strong>Management is applied only where stated</strong> — IV-Rank Selector (entry-day IV-Rank regime legs, calendar per-leg-expiry daily marks, PT25/stop50 debit or PT50/2× credit, 21-DTE exit) and Managed 1:4 +300/+700 (3×-credit stop on daily marks) run managed here; other managed variants (D1/D4, A9/A11 conditional legs, S5 PT50, PR PT50+21-DTE) run their legs unmanaged, so their rows can match the plain 1:4. Computed totals use this engine's costs/conventions and can differ from the stored card figures (45-DTE after-tax), which govern. Universe: 43 rows = 41 of the 42 cards (only Canvas A1, regime-gated with manual retry, is excluded here; replay it in the Historical Simulator) + 2 backtest-only 10-leg variants, labelled as such.</span>
             </div>
 
             <!-- Timeline playback bar -->
@@ -7071,7 +7078,7 @@
         group: "Managed 1:4",
         view: 'bullish',
         risk: 'Unlimited',
-        note: "Best-profit legs from the 13-Dec-2026 best-legs grid (140 variants, in-sample): BUY 1 CE ATM+300 / SELL 4x CE ATM+700 with the D1 3× loss-only hard stop (close ALL when live gross loss reaches 3× the FIXED entry credit), hold otherwise — no PT, no 21-DTE exit (both crush ratios). Validated 45-DTE entry, 92 expiries, real observed spot/IV, full costs + 0.5pt slippage/leg/side, lot 65: +₹17,10,008, 82.6% win, worst −₹1,44,222, max drawdown −₹6,52,143. GRID-SELECTED / H2-CONCENTRATED: H1 73.9% / +₹3,62,212 with the whole −₹6,52,143 drawdown in H1, H2 91.3% / +₹13,47,796 — profit concentrated in the second half, stop edge is disaster insurance. SIZE FOR THE DRAWDOWN: −₹6.5L per set is ~35% deeper than D1 (+300/+800, DD −₹4,82,986); D1's stored figures are UNCHANGED and D1 remains the safer-DD row — this row does not replace it. 2pt/leg slippage still +₹16,51,996. Closer short (+700 vs +800) earns more, tail worse: expiry payoff uncapped above the breakeven (TAIL RISK), stop tested on daily closes so a gap can lose more than 3× credit. Day-by-Day runs this row hold-to-expiry (no daily marks); stored figures + Back-Dated Simulator (stop set on load) govern.",
+        note: "Best-profit legs from the 13-Dec-2026 best-legs grid (140 variants, in-sample): BUY 1 CE ATM+300 / SELL 4x CE ATM+700 with the D1 3× loss-only hard stop (close ALL when live gross loss reaches 3× the FIXED entry credit), hold otherwise — no PT, no 21-DTE exit (both crush ratios). Validated 45-DTE entry, 92 expiries, real observed spot/IV, full costs + 0.5pt slippage/leg/side, lot 65: +₹17,10,008, 82.6% win, worst −₹1,44,222, max drawdown −₹6,52,143. GRID-SELECTED / H2-CONCENTRATED: H1 73.9% / +₹3,62,212 with the whole −₹6,52,143 drawdown in H1, H2 91.3% / +₹13,47,796 — profit concentrated in the second half, stop edge is disaster insurance. SIZE FOR THE DRAWDOWN: −₹6.5L per set is ~35% deeper than D1 (+300/+800, DD −₹4,82,986); D1's stored figures are UNCHANGED and D1 remains the safer-DD row — this row does not replace it. 2pt/leg slippage still +₹16,51,996. Closer short (+700 vs +800) earns more, tail worse: expiry payoff uncapped above the breakeven (TAIL RISK), stop tested on daily closes so a gap can lose more than 3× credit. Day-by-Day / Backtest Results simulate this row with the 3× stop applied on daily marks (adjust21); computed totals use that engine's costs/conventions and can differ from the stored figures, which govern; Back-Dated Simulator also sets the stop on load.",
         adjustmentNote: "Tested management is the 3× FIXED-credit stop only: loading sets Back-Dated Simulator Stop Loss 300% — close ALL legs when live gross loss reaches 3× entry credit, loss-only, no spot leg, no PT, no 21-DTE exit. Size for DD −₹6,52,143/set (H1-concentrated drawdown, H2-concentrated profit — grid-selected, in-sample). Uncapped rally tail above breakeven; daily-close stop, gap can exceed 3× credit. D1 (+300/+800) unchanged, safer DD.",
         adjustShort: "3× stop set on load. Grid-selected +300/+700: +₹17,10,008/82.6% but DD −₹6,52,143, H2-concentrated — size accordingly; D1 unchanged.",
         dte45FullNet: 1710008, dte45Win: 82.6, dte45Trades: 92, dte45DD: 652143, dte45Worst: -144222,
@@ -7334,7 +7341,7 @@
         name: "IV-Rank Selector (Calendar 0.16Δ)",
         group: "IV-Rank",
         risk: 'Unlimited',
-        note: "IV-Rank regime selector, 45-DTE entry. IV Rank = 252-trading-day min-max rank of mean ATM IV (same computeCanvasRegime ivr as Canvas A1 — NOT the chain IV-percentile chip). IVR < 30: double calendar — SELL front 0.16Δ CE + 0.16Δ PE, BUY same strikes at first expiry 25–40 days after front (refuses load if none in band; debit trade, PT 25% of debit / stop 50% of debit). IVR 30–60: iron condor SELL 16Δ CE/PE, BUY 5Δ wings (PT50 / 2× stop). IVR > 60: SELL 16Δ strangle (PT50 / 2× stop, uncapped tail). ALL regimes exit at 21 DTE (front). Strikes: BS delta bisection (r=6.5%, PayoffMath.optionGreeks) snapped to 50. Stored (calendar 0.16Δ, GRID-SELECTED from the 140-variant best-legs grid — in-sample, small overfit risk): 81 trades, 92.6% win, +₹3,11,563, max DD −₹12,524, worst −₹6,295, 45-DTE after full costs, lot 65. Base calendar 0.25Δ (as originally specified): 81 trades, 86.4%, +₹2,99,431, DD −₹21,421, worst −₹6,518. Regime split (base): calendar 64 trades 82.8% / +₹1,56,771 dominates; condor 12 + strangle 5 both 100% win but SMALL-N — unproven. Robust: 0.16Δ at 2pt/leg slippage 92.6% / +₹2,50,333, both split halves profitable (H1 97.1% / +₹1,26,310, H2 89.1% / +₹1,85,253); base +20pt/trade calendar haircut still +₹2,16,231. Calendar legs are MODEL-PRICED with NO term structure in the backtest — live calendar debit can differ. Day-by-Day cannot run this row (no fixed legs, regime/delta strikes at entry) — stored figures govern there; Back-Dated Simulator replays the entry-day regime with per-leg expiry marks (front = chosen expiry, long legs keep their calendar gap), PT/stop set per regime, 21-DTE exit is manual there (pick end = front expiry and close at 21 DTE).",
+        note: "IV-Rank regime selector, 45-DTE entry. IV Rank = 252-trading-day min-max rank of mean ATM IV (same computeCanvasRegime ivr as Canvas A1 — NOT the chain IV-percentile chip). IVR < 30: double calendar — SELL front 0.16Δ CE + 0.16Δ PE, BUY same strikes at first expiry 25–40 days after front (refuses load if none in band; debit trade, PT 25% of debit / stop 50% of debit). IVR 30–60: iron condor SELL 16Δ CE/PE, BUY 5Δ wings (PT50 / 2× stop). IVR > 60: SELL 16Δ strangle (PT50 / 2× stop, uncapped tail). ALL regimes exit at 21 DTE (front). Strikes: BS delta bisection (r=6.5%, PayoffMath.optionGreeks) snapped to 50. Stored (calendar 0.16Δ, GRID-SELECTED from the 140-variant best-legs grid — in-sample, small overfit risk): 81 trades, 92.6% win, +₹3,11,563, max DD −₹12,524, worst −₹6,295, 45-DTE after full costs, lot 65. Base calendar 0.25Δ (as originally specified): 81 trades, 86.4%, +₹2,99,431, DD −₹21,421, worst −₹6,518. Regime split (base): calendar 64 trades 82.8% / +₹1,56,771 dominates; condor 12 + strangle 5 both 100% win but SMALL-N — unproven. Robust: 0.16Δ at 2pt/leg slippage 92.6% / +₹2,50,333, both split halves profitable (H1 97.1% / +₹1,26,310, H2 89.1% / +₹1,85,253); base +20pt/trade calendar haircut still +₹2,16,231. Calendar legs are MODEL-PRICED with NO term structure in the backtest — live calendar debit can differ. Day-by-Day / Backtest Results simulate this row managed (adjust21): entry-day IV-Rank regime + delta strikes at 45 DTE, calendar per-leg-expiry daily marks, per-regime PT/stop and 21-DTE exit applied; computed totals use that engine's costs/conventions and can differ from the stored figures, which govern. Back-Dated Simulator replays a single entry the same way (front = chosen expiry, long legs keep their calendar gap).",
         adjustmentNote: "Validated management is per-regime, set on load: calendar (IVR<30, debit) PT 25% of debit / stop 50% of debit; condor (30–60) and strangle (>60, credit) PT50 / 2× stop; ALL exit at 21 DTE (front). Do not carry one regime's thresholds into another. Calendar 0.16Δ is grid-selected; condor/strangle regimes are small-n (12/5 trades); calendar backtest legs model-priced, no term structure. Strangle regime tail is uncapped.",
         adjustShort: "Regime-gated: IVR<30 calendar 0.16Δ PT25/stop50 debit · 30–60 condor 16Δ/5Δ PT50/2× · >60 strangle 16Δ PT50/2× · all exit 21 DTE. Grid-selected calendar; small-n condor/strangle.",
         dte45FullNet: 311563, dte45Win: 92.6, dte45Trades: 81, dte45DD: 12524, dte45Worst: -6295,
@@ -10626,6 +10633,226 @@
       }
       $('#btStrategyPnlSelect')?.addEventListener('change', renderStrategyPnl);
 
+
+      /* ── Adjust21: best-strategy-now panel + managed simulations ──
+         IV-Rank Selector and Managed 1:4 +300/+700 are simulated
+         WITH their tested management on daily observed spot/IV
+         marks (BS model premiums, per-leg expiry for calendar legs):
+         IV-Rank entry-day regime legs at 45 DTE, calendar PT25/
+         stop50 of debit, condor/strangle PT50/2x of credit, all
+         exit 21 DTE; +700 3x-credit loss-only stop, hold otherwise.
+         Same trade shape as simulateStrategy, so the selected panel
+         (monthly/day-by-day/trade details) and the Day-by-Day run
+         share one computation path. Computed != stored: costs and
+         conventions differ, stored validated figures govern. */
+      const MANAGED_SIM_700 = 'Managed 1:4 Call Ratio +300/+700 (3× Stop)';
+      function isManagedSimRow(t) {
+        return !!(t && (t.ivRankSelector || t.name === MANAGED_SIM_700));
+      }
+      function managedMark(type, spot, strike, dteDays, iv) {
+        const intrinsic = type === 'CE' ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
+        if (dteDays <= 0) return intrinsic;
+        const px = PayoffMath.optionModelPrice(type, spot, strike, Math.max(0.3, dteDays) / 365, Math.max(0.01, iv || 0.14));
+        return Math.max(intrinsic, Number.isFinite(px) ? px : 0, 0.05);
+      }
+      function computeManagedTrade(t, expiry, expiryList, opts) {
+        const series = window.historicalCsv?.observations || [];
+        if (!series.length) return null;
+        const expiryIso = BacktestCore.isoDay(expiry);
+        if (!expiryIso) return null;
+        const entryTarget = new Date(Date.parse(expiryIso) - 45 * 86400000).toISOString().slice(0, 10);
+        const entryObs = BacktestCore.spotOnOrBefore(series, entryTarget);
+        if (!entryObs || entryObs.iso < series[0].iso) return null;
+        // Entry must be a real ~45-DTE observation, not the series start
+        // carried forward: require the entry target inside coverage.
+        if (entryTarget < series[0].iso) return null;
+        const brokerage = opts?.brokerage ?? (Number($('#btBrokerage')?.value) || 20);
+        const slippage = opts?.slippage ?? (Number($('#btSlippage')?.value) || 0);
+        const lotSize = PayoffMath.lotSizeForExpiryDate(expiry, opts?.lotSize ?? (Number($('#btLotSize')?.value) || 65));
+        const entryIv = (entryObs.hasIv && entryObs.iv > 0) ? entryObs.iv : ((Number($('#btFallbackIv')?.value) || 14) / 100);
+        let legsSpec, mgmt, regime = null;
+        if (t.ivRankSelector) {
+          const reg = computeCanvasRegime(entryObs.iso);
+          if (!reg) return null;
+          const built = buildIvRankLegs({ ivr: reg.ivr, spot: entryObs.spot, iv: entryIv, dte: 45, frontExpiry: expiry, expiryList: expiryList || [] });
+          if (built.error) return null; // calendar with no long expiry: no validated entry
+          legsSpec = built.legsSpec; mgmt = built; regime = built.regime;
+        } else {
+          const atm = Math.round(entryObs.spot / 50) * 50;
+          legsSpec = (t.legs || []).map(([action, type, offset, qty]) => ({ action, type, strike: atm + offset, qty, expiry }));
+          mgmt = { pt: 0, stopLossPct: 300, exitDte: 0 };
+        }
+        if (!legsSpec.length) return null;
+        const legExpiryIso = legsSpec.map((l) => BacktestCore.isoDay(l.expiry) || expiryIso);
+        const dteAt = (iso, legIso) => Math.round((Date.parse(legIso) - Date.parse(iso)) / 86400000);
+        const premAt = (iso, obs) => legsSpec.map((l, i) =>
+          Math.round(managedMark(l.type, obs.spot, l.strike, dteAt(iso, legExpiryIso[i]),
+            (obs.hasIv && obs.iv > 0) ? obs.iv : entryIv) * 20) / 20);
+        const signed = (prems) => prems.reduce((sum, p, i) =>
+          sum + (legsSpec[i].action === 'BUY' ? -1 : 1) * p * legsSpec[i].qty * lotSize, 0);
+        const entryPremiums = premAt(entryObs.iso, entryObs);
+        const entryPremium = signed(entryPremiums);
+        const base = Math.abs(entryPremium);
+        if (!(base > 0)) return null;
+        const ptLevel = mgmt.pt ? (mgmt.pt / 100) * base : Infinity;
+        const stopLevel = mgmt.stopLossPct ? -(mgmt.stopLossPct / 100) * base : -Infinity;
+        // Daily marks entry -> front expiry (weekdays, observed or
+        // carried spot/IV, labelled in the trade detail view).
+        let exitIso = expiryIso, exitObs = null, exitPremiums = null, exitReason = 'Expiry';
+        let mae = 0, mfe = 0;
+        for (let ms = Date.parse(entryObs.iso); ms <= Date.parse(expiryIso); ms += 86400000) {
+          const wd = new Date(ms).getUTCDay();
+          if (wd === 0 || wd === 6) continue;
+          const iso = new Date(ms).toISOString().slice(0, 10);
+          const obs = BacktestCore.spotAtDate(series, iso) || BacktestCore.spotOnOrBefore(series, iso);
+          if (!obs) continue;
+          const prems = premAt(iso, obs);
+          const gross = entryPremium - signed(prems);
+          if (iso > entryObs.iso) { mae = Math.min(mae, gross); mfe = Math.max(mfe, gross); }
+          const frontDte = dteAt(iso, expiryIso);
+          let reason = null;
+          if (iso > entryObs.iso && gross >= ptLevel) reason = regime === 'calendar' ? 'PT25% of debit' : 'PT50% of credit';
+          else if (iso > entryObs.iso && gross <= stopLevel) reason = t.ivRankSelector
+            ? (regime === 'calendar' ? 'Stop 50% of debit' : 'Stop 2× credit') : 'Stop 3× credit';
+          else if (t.ivRankSelector && frontDte <= 21) reason = '21-DTE exit (' + regime + ')';
+          else if (iso === expiryIso) reason = 'Expiry';
+          if (reason) { exitIso = iso; exitObs = obs; exitPremiums = prems; exitReason = reason; break; }
+          exitObs = obs; exitPremiums = prems; exitIso = iso;
+        }
+        if (!exitObs || !exitPremiums) return null;
+        const exitPremium = signed(exitPremiums);
+        const grossPnl = entryPremium - exitPremium;
+        const entryLegsC = legsSpec.map((l, i) => ({ action: l.action, type: l.type, strike: l.strike, qty: l.qty, entryPrice: entryPremiums[i] }));
+        const closingLegsC = legsSpec.map((l, i) => ({ action: l.action === 'BUY' ? 'SELL' : 'BUY', type: l.type, strike: l.strike, qty: l.qty, entryPrice: exitPremiums[i] }))
+          .filter((l, i) => !(dteAt(exitIso, legExpiryIso[i]) <= 0 && l.entryPrice === 0));
+        const slipFor = (list) => list.reduce((sum, l) => sum + l.qty, 0) * slippage * lotSize;
+        const costs = PayoffMath.computeStrategyCosts(entryLegsC, lotSize, entryPremiums, { brokerage, asOf: entryObs.iso }).totals.total
+          + (closingLegsC.length ? PayoffMath.computeStrategyCosts(closingLegsC, lotSize, closingLegsC.map((l) => l.entryPrice), { brokerage, asOf: exitIso }).totals.total : 0)
+          + slipFor(entryLegsC) + slipFor(closingLegsC);
+        let investment = null;
+        try {
+          const m = PayoffMath.estimateMargin(entryLegsC, entryObs.spot, lotSize);
+          if (m && Number.isFinite(m.totalMargin) && m.totalMargin > 0) investment = Math.round(m.totalMargin);
+        } catch (e) { investment = null; }
+        const legs = legsSpec.map((l, i) => ({
+          action: l.action, type: l.type, strike: l.strike, qty: l.qty,
+          expiry: l.expiry, entryPrem: entryPremiums[i], exitPrem: exitPremiums[i],
+          delta: PayoffMath.optionGreeks(l.type, entryObs.spot, l.strike,
+            Math.max(0.001, dteAt(entryObs.iso, legExpiryIso[i]) / 365), Math.max(0.01, entryIv)).delta.toFixed(2),
+        }));
+        return {
+          strategy: t.name, expiry, expirySpot: entryObs.spot,
+          entryDate: entryObs.iso, exitDate: exitIso,
+          entryPremium, exitPremium, pnl: grossPnl - costs, grossPnl, costs,
+          credit: base, investment,
+          entryDte: 45, exitDte: Math.max(0, dteAt(exitIso, expiryIso)),
+          holdDays: Math.max(1, Math.round((Date.parse(exitIso) - Date.parse(entryObs.iso)) / 86400000)),
+          spotEntry: entryObs.spot, spotExit: exitObs.spot,
+          spotChgPct: ((exitObs.spot - entryObs.spot) / entryObs.spot * 100).toFixed(2),
+          entryPremiums, exitPremiums, quoteSource: 'model',
+          historicalEntryQuotes: 0, historicalExitQuotes: 0,
+          legs, exitReason, mae, mfe,
+          maePct: (mae / base * 100).toFixed(1), mfePct: (mfe / base * 100).toFixed(1),
+          pnlPct: ((grossPnl - costs) / base * 100).toFixed(1),
+          regime, entryIv,
+          legDetails: legs.map((l) => `${l.action} ${l.type} ${l.strike} x${l.qty} ${l.expiry} @₹${l.entryPrem}→₹${l.exitPrem}`).join(' | '),
+        };
+      }
+      function computeManagedTrades(t, expiries, opts) {
+        const trades = []; let skipped = 0;
+        (expiries || []).forEach((expiry) => {
+          const tr = computeManagedTrade(t, expiry, expiries, opts);
+          if (tr) trades.push(tr); else skipped++;
+        });
+        trades.sort((a, b) => String(a.exitDate).localeCompare(String(b.exitDate)));
+        return { trades, entryDte: 45, exitDte: t.ivRankSelector ? 21 : 0, skipped, managedSim: true };
+      }
+      window.computeManagedTrades = computeManagedTrades;
+
+      /* Best strategy now: rank IV-Rank Selector vs Managed +700 vs
+         D1 for TODAY's regime. Score = stored win/DD quality +
+         regime fit + trend fit, reasons shown per row — a ranking
+         aid, not a recommendation to trade; stored figures govern. */
+      function bestNowRanking() {
+        const rowsAll = (typeof allBucketRows === 'function') ? allBucketRows() : [];
+        const find = (name) => rowsAll.find((x) => x.name === name);
+        const iv = find('IV-Rank Selector (Calendar 0.16Δ)');
+        const r700 = find(MANAGED_SIM_700);
+        const d1 = find('Managed 1:4 Call Ratio Spread (3× Stop)');
+        if (!iv || !r700 || !d1) return null;
+        const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+        const ivr = reg ? reg.ivr : null;
+        const regime = ivr == null ? null : ivRankRegimeFor(ivr).regime;
+        const pcr = (typeof getPCR === 'function' && state.chain?.records?.data?.length) ? getPCR() : null;
+        const spot = (typeof getSpot === 'function') ? getSpot() : null;
+        let trendScore = 0;
+        if (reg && spot) trendScore += spot >= reg.ema ? 1 : -1;
+        if (pcr != null) trendScore += pcr > 1.2 ? 1 : pcr < 0.7 ? -1 : 0;
+        const trend = trendScore >= 1 ? 'bullish' : trendScore <= -1 ? 'bearish' : 'neutral/range';
+        const mk = (t, fit, reasons) => {
+          const calmar = t.dte45DD ? t.dte45FullNet / Math.abs(t.dte45DD) : 0;
+          const score = Number(t.dte45Win || 0) * 0.3 + Math.min(calmar, 5) * 6 + fit;
+          return { t, score, calmar, reasons };
+        };
+        const ivFit = regime === 'calendar' ? 25 : regime === 'condor' ? 12 : regime === 'strangle' ? -10 : 0;
+        const ivTrend = trend === 'bearish' ? (regime === 'strangle' ? -5 : 8) : trend === 'bullish' ? (regime === 'calendar' ? 2 : regime === 'strangle' ? -5 : 0) : 8;
+        const ratioRegime = regime === 'strangle' ? 8 : regime === 'condor' ? 5 : 0;
+        const ratioTrend700 = trend === 'bullish' ? 12 : trend === 'bearish' ? -18 : 2;
+        const ratioTrendD1 = trend === 'bullish' ? 10 : trend === 'bearish' ? -18 : 4;
+        const rows = [
+          mk(iv, ivFit + ivTrend, [
+            regime ? `IV Rank ${ivr.toFixed(1)}% → ${regime} regime` + (regime === 'calendar' ? ' (defined debit, PT25/stop50)' : regime === 'condor' ? ' (16Δ/5Δ, small-n)' : ' (uncapped tail, small-n — demoted)') : 'IV Rank unknown — daily history not loaded',
+            'lowest DD/worst of the three; grid-selected calendar, model-priced legs',
+          ]),
+          mk(r700, ratioRegime + ratioTrend700, [
+            trend === 'bullish' ? 'bullish trend fits the call ratio' : trend === 'bearish' ? 'bearish trend fights the bullish call ratio — demoted' : 'neutral trend: ratio needs spot to stay under the shorts',
+            'best stored profit, deepest DD −₹6,52,143, H2-concentrated, uncapped rally tail',
+          ]),
+          mk(d1, ratioRegime + ratioTrendD1, [
+            trend === 'bullish' ? 'bullish trend fits the call ratio' : trend === 'bearish' ? 'bearish trend fights the bullish call ratio — demoted' : 'neutral trend: wider +800 shorts, safer DD than +700',
+            'safer-DD ratio row; 3× stop is disaster insurance, uncapped rally tail',
+          ]),
+        ].sort((a, b) => b.score - a.score);
+        return { reg, ivr, regime, pcr, spot, trend, rows };
+      }
+      function renderBestNow() {
+        const body = $('#bestNowBody');
+        if (!body) return null;
+        const r = bestNowRanking();
+        if (!r) { body.textContent = 'Strategy rows not loaded yet.'; return null; }
+        const head = `<div>Spot <b>${r.spot ? format(r.spot, 1) : '--'}</b> · IV Rank <b>${r.ivr == null ? '— (history not loaded)' : r.ivr.toFixed(1) + '% → ' + r.regime}</b> · PCR (OI) <b>${r.pcr == null ? '—' : r.pcr.toFixed(2)}</b> · Trend <b>${r.trend}</b> (EMA-50 + PCR, heuristic)</div>`
+          + (r.trend === 'bearish' ? '<div class="negative"><b>Bearish tape:</b> both 1:4 rows are bullish structures — IV-Rank regime structure first, or wait; do not force a ratio entry.</div>' : '');
+        body.innerHTML = head + r.rows.map((row, i) => {
+          const t = row.t;
+          const enc = encodeURIComponent(t.name);
+          return `<div style="border-top:1px solid var(--border);padding:6px 0;">
+            <div><b>#${i + 1} ${pfEsc(t.name)}</b> <span class="muted">score ${row.score.toFixed(0)}</span></div>
+            <div>Stored 45-DTE after-tax: <b class="${t.dte45FullNet >= 0 ? 'positive' : 'negative'}">${formatMoney(t.dte45FullNet)}</b> · ${Number(t.dte45Win).toFixed(1)}% win · ${t.dte45Trades} trades · worst ${formatMoney(t.dte45Worst)} · DD ${formatMoney(-Math.abs(t.dte45DD))}</div>
+            <div class="muted">${row.reasons.map(pfEsc).join(' · ')}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+              <button class="btn small" type="button" data-best-act="load" data-best-name="${enc}">Load positions</button>
+              <button class="btn small ghost" type="button" data-best-act="paper" data-best-name="${enc}">Load + Add to Paper/Portfolio</button>
+            </div></div>`;
+        }).join('')
+          + '<div class="muted" style="margin-top:4px;">Ranking aid only — check expiry (~45 DTE), margin and the row note before trading. Simulations with management applied are in Backtest Results below each row.</div>';
+        return r;
+      }
+      function bestNowLoad(name, addPaper) {
+        loadTemplate(name);
+        if (addPaper) {
+          if (state.legs.length && state.activeTemplateName === name) $('#savePaperTradeBtn')?.click();
+          else toast('Load did not apply (regime/expiry gate) — nothing added to Paper/Portfolio.');
+        }
+        return state.legs.length;
+      }
+      window.renderBestNow = renderBestNow;
+      window.bestNowLoad = bestNowLoad;
+      $('#bestNowPanel')?.addEventListener('click', (e) => {
+        const btn = e.target.closest?.('[data-best-act]');
+        if (!btn) return;
+        bestNowLoad(decodeURIComponent(btn.dataset.bestName || ''), btn.dataset.bestAct === 'paper');
+      });
+
       /* ── Adjust10: selected-strategy backtest results panel ──────
          Selecting a tag auto-computes that one strategy with the SAME
          engine as the Day-by-Day run (simulateStrategy +
@@ -10643,6 +10870,9 @@
           : { pnl: t.rollingNet, win: t.rollingWin, trades: t.rollingTrades, worst: null, dd: t.rollingDD, measure: 'rolling' };
       }
       function selBtManagedNote(t) {
+        if (isManagedSimRow(t)) return t.ivRankSelector
+          ? 'Management APPLIED in this simulation: entry-day IV-Rank regime legs (calendar per-leg-expiry daily marks), PT25/stop50 of debit or PT50/2× of credit, 21-DTE exit. Computed costs/conventions differ from stored — stored validated figures govern.'
+          : 'Management APPLIED in this simulation: 3×-credit loss-only stop on daily marks, hold otherwise. Computed costs/conventions differ from stored — stored validated figures govern.';
         const bits = [];
         if (t.pt) bits.push('PT' + t.pt + ' profit target');
         if (t.stopLossPct) bits.push(t.stopLossPct + '% stop');
@@ -10652,6 +10882,11 @@
         return bits.length ? 'Validated management (' + bits.join(', ') + ') is NOT applied by this engine — computed trades hold to the exit DTE. Stored validated figures govern.' : '';
       }
       function computeSelectedTrades(t, isBucket) {
+        if (isManagedSimRow(t)) {
+          const series0 = window.historicalCsv?.observations || [];
+          if (!series0.length) throw new Error('Daily history (chain-data-daily.csv) not loaded yet.');
+          return computeManagedTrades(t, getBacktestExpiries());
+        }
         const strat = getExtraTemplateStrategies([]).find((x) => x.name === t.name)
           || { name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, exitDte: t.exitDte };
         if (!Array.isArray(strat.legs) || !strat.legs.length) return null; // A1: no fixed legs
@@ -10774,9 +11009,9 @@
           const b = s.breakdown;
           const sumsOk = Math.abs(b.monthSum - b.total) < 0.01 && Math.abs(b.daySum - b.total) < 0.01;
           const diff = stored.pnl != null ? b.total - stored.pnl : null;
-          if (status) status.innerHTML = `Computed (Day-by-Day engine, ${result.entryDte}→${result.exitDte} DTE, real observed spot/IV, after backtest costs): monthly sum ${formatMoney(b.monthSum)} · day-by-day sum ${formatMoney(b.daySum)} · ${sumsOk ? '<span class="positive"><strong>✓ sums match total</strong></span>' : '<span class="negative"><strong>✗ SUM MISMATCH</strong></span>'}${diff != null ? ' · differs from stored validated by ' + formatMoney(diff) + ' (convention/management — stored governs)' : ''}${result.skipped ? ' · ' + result.skipped + ' expiries skipped (no observed coverage)' : ''} ${pfEsc(selBtManagedNote(t))}`;
+          if (status) status.innerHTML = `Computed (${result.managedSim ? 'managed daily-mark simulation' : 'Day-by-Day engine'}, ${result.entryDte}→${result.exitDte} DTE, real observed spot/IV, after backtest costs): monthly sum ${formatMoney(b.monthSum)} · day-by-day sum ${formatMoney(b.daySum)} · ${sumsOk ? '<span class="positive"><strong>✓ sums match total</strong></span>' : '<span class="negative"><strong>✗ SUM MISMATCH</strong></span>'}${diff != null ? ' · differs from stored validated by ' + formatMoney(diff) + ' (convention/management — stored governs)' : ''}${result.skipped ? ' · ' + result.skipped + ' expiries skipped (no observed coverage)' : ''} ${pfEsc(selBtManagedNote(t))}`;
           const sum = $('#selBtSummary');
-          if (sum) sum.innerHTML = `<span>Trades <b>${s.trades}</b></span><span>Win <b>${s.winPct.toFixed(1)}%</b> (computed, Day-by-Day)</span><span>Total P&L <b class="${s.total >= 0 ? 'positive' : 'negative'}">${formatMoney(s.total)}</b></span><span>Avg <b>${formatMoney(s.avg)}</b></span><span>Best <b class="positive">${formatMoney(s.best)}</b></span><span>Worst <b class="negative">${formatMoney(s.worst)}</b></span><span>Max DD <b class="negative">${formatMoney(s.dd)}</b></span><span>Profit factor <b>${Number.isFinite(s.pf) ? s.pf.toFixed(2) : '∞'}</b></span><span>Breakeven reached <b>${result.trades.filter((tr) => selBtBreakeven(tr).reached).length} of ${result.trades.length} trades</b></span><span>${storedTxt}</span>`;
+          if (sum) sum.innerHTML = `<span>Trades <b>${s.trades}</b></span><span>Win <b>${s.winPct.toFixed(1)}%</b> (computed${result.managedSim ? ', managed simulation' : ', Day-by-Day'})</span><span>Total P&L <b class="${s.total >= 0 ? 'positive' : 'negative'}">${formatMoney(s.total)}</b></span><span>Avg <b>${formatMoney(s.avg)}</b></span><span>Best <b class="positive">${formatMoney(s.best)}</b></span><span>Worst <b class="negative">${formatMoney(s.worst)}</b></span><span>Max DD <b class="negative">${formatMoney(s.dd)}</b></span><span>Profit factor <b>${Number.isFinite(s.pf) ? s.pf.toFixed(2) : '∞'}</b></span><span>Breakeven reached <b>${result.trades.filter((tr) => selBtBreakeven(tr).reached).length} of ${result.trades.length} trades</b></span><span>${storedTxt}</span>`;
           const mb = $('#selBtMonthlyBody');
           if (mb) mb.innerHTML = b.months.map((m) => `<tr class="${m.pnl < 0 ? 'tr-loss' : ''}"><td>${m.key}</td><td class="num">${m.trades}</td><td class="num">${m.wins}</td><td class="num ${m.pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(m.pnl)}</td><td class="num">${formatMoney(m.cum)}</td></tr>`).join('') || '<tr><td colspan="5">No trades.</td></tr>';
           const db = $('#selBtDailyBody');
@@ -10831,11 +11066,13 @@
           const obs = BacktestCore.spotAtDate(series, iso) || BacktestCore.spotOnOrBefore(series, iso);
           if (!obs) return;
           const isExit = iso === tr.exitDate || i === days.length - 1;
-          const years = Math.max(0, (Date.parse(expiryIso) - Date.parse(iso)) / 86400000 / 365);
           const iv = (obs.hasIv && obs.iv > 0) ? obs.iv : fallbackIv;
-          const curPrems = tr.legs.map((l) => isExit ? Number(l.exitPrem) || 0
-            : Math.max(l.type === 'CE' ? Math.max(0, obs.spot - l.strike) : Math.max(0, l.strike - obs.spot),
-                PayoffMath.optionModelPrice(l.type, obs.spot, l.strike, Math.max(years, 0.3 / 365), iv) || 0));
+          const curPrems = tr.legs.map((l) => {
+            if (isExit) return Number(l.exitPrem) || 0;
+            const legIso = BacktestCore.isoDay(l.expiry) || expiryIso;
+            const legDte = Math.round((Date.parse(legIso) - Date.parse(iso)) / 86400000);
+            return managedMark(l.type, obs.spot, l.strike, legDte, iv);
+          });
           const curPremium = curPrems.reduce((sum, pr, j) => sum + (tr.legs[j].action === 'BUY' ? -1 : 1) * pr * tr.legs[j].qty * lotSize, 0);
           const cumNet = (Number(tr.entryPremium) || 0) - curPremium - (Number(tr.costs) || 0);
           rows.push({ day: rows.length + 1, iso, spot: obs.spot, iv,
@@ -10855,8 +11092,14 @@
         for (let i = 0; i <= 160; i++) {
           const x = lo + (i / 160) * (hi - lo); xs.push(x);
           ys.push(tr.legs.reduce((sum, l) => {
-            const intr = l.type === 'CE' ? Math.max(0, x - l.strike) : Math.max(0, l.strike - x);
-            return sum + (l.action === 'BUY' ? intr - l.entryPrem : l.entryPrem - intr) * l.qty * lotSize;
+            // Calendar legs: value at FRONT expiry — far legs keep
+            // BS time value for their remaining gap (tent, not flat).
+            const legIso = BacktestCore.isoDay(l.expiry) || BacktestCore.isoDay(tr.expiry);
+            const gapDays = Math.max(0, Math.round((Date.parse(legIso) - Date.parse(BacktestCore.isoDay(tr.expiry))) / 86400000));
+            const val = gapDays > 0
+              ? managedMark(l.type, x, l.strike, gapDays, tr.entryIv || 0.14)
+              : (l.type === 'CE' ? Math.max(0, x - l.strike) : Math.max(0, l.strike - x));
+            return sum + (l.action === 'BUY' ? val - l.entryPrem : l.entryPrem - val) * l.qty * lotSize;
           }, 0));
         }
         const bes = [];
@@ -10905,7 +11148,7 @@
           ['Max adverse (MAE)', formatMoney(selBtBreakeven(tr).mae)],
         ].map(([k, v]) => `<span>${k} <b class="${k === 'P&L' ? (tr.pnl >= 0 ? 'positive' : 'negative') : ''}">${v}</b></span>`).join('');
         $('#selBtTradeLegs').innerHTML = (tr.legs || []).map((l) =>
-          `<div><b>${l.action} ${l.qty}× ${l.strike} ${l.type}</b> entry ₹${Number(l.entryPrem).toFixed(2)} → exit ₹${Number(l.exitPrem).toFixed(2)}</div>`).join('');
+          `<div><b>${l.action} ${l.qty}× ${l.strike} ${l.type}${l.expiry ? ' ' + l.expiry : ''}</b> entry ₹${Number(l.entryPrem).toFixed(2)} → exit ₹${Number(l.exitPrem).toFixed(2)}</div>`).join('');
         const bes = drawSelBtTradePayoff(tr);
         $('#selBtTradePayoffNote').textContent = 'Breakeven(s) at expiry: ' +
           (bes.length ? bes.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : 'none in range') +
@@ -12435,6 +12678,7 @@
         } catch (_) { return ''; }
       }
       function renderStrategyList() {
+        try { renderBestNow(); } catch (e) { /* panel must never break the list */ }
         const sortBy = $('#stratSortBy')?.value || 'pop';
         const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
         // Round 7.2: the "Filter:" select narrows the rows actually
@@ -14559,6 +14803,7 @@
           return;
         }
 
+        if (strat.ivRankSelector) { loadTemplate(strat.name); return; }
         const anchor = getStrategyAnchor();
         const strikes = getStrikes();
         if (!strikes.length) {
@@ -15174,6 +15419,7 @@
               // 21-DTE rows) exit there; no main strategy carries
               // exitDte, so the type-based exits above are unaffected.
               if (strat.exitDte != null) stratExitDte = strat.exitDte;
+              if (strat.managedSim) { stratEntryDte = 45; stratExitDte = strat.ivRankSelector ? 21 : 0; }
               stratDTEMap[strat.name] = `${stratEntryDte}→${stratExitDte}`;
               // Causal entry/exit spots from the real historical series when available.
               // Entry at (expiry - entryDte), exit at (expiry - exitDte); both known by expiry.
@@ -15197,7 +15443,11 @@
               const atmUse = Math.round(entrySpot / 50) * 50;
               const strikesUse = [];
               for (let o = -60; o <= 60; o++) strikesUse.push(atmUse + o * 50);
-              const trades = simulateStrategy(strat, expiry, entrySpot, atmUse, strikesUse, stratEntryDte, stratExitDte, brokerage, slippage, PayoffMath.lotSizeForExpiryDate(expiry, lotSize), ivUse, exitSpotOverride, {
+              const trades = strat.managedSim
+                ? (() => { const tpl = allBucketRows().find((x) => x.name === strat.name);
+                    const tr = tpl ? computeManagedTrade(tpl, expiry, allExpiries, { brokerage, slippage, lotSize }) : null;
+                    return tr ? [tr] : []; })()
+                : simulateStrategy(strat, expiry, entrySpot, atmUse, strikesUse, stratEntryDte, stratExitDte, brokerage, slippage, PayoffMath.lotSizeForExpiryDate(expiry, lotSize), ivUse, exitSpotOverride, {
                 quotes: window.historicalCsv?.optionQuotes,
                 entryIso, exitIso
               }, exitIvUse);
@@ -17786,7 +18036,7 @@ function finishBacktest() {
       function getExtraTemplateStrategies(existing) {
         const have = new Set((existing || []).map((s) => s.name));
         return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [], typeof templatesPR !== 'undefined' ? templatesPR : [], typeof templatesSM !== 'undefined' ? templatesSM : [], typeof templatesMG !== 'undefined' ? templatesMG : [], typeof templatesCV !== 'undefined' ? templatesCV : [], typeof templatesADJ !== 'undefined' ? templatesADJ : [], typeof templatesIV !== 'undefined' ? templatesIV : [])
-          .filter((t) => Array.isArray(t.legs) && t.legs.length && !have.has(t.name))
+          .filter((t) => ((Array.isArray(t.legs) && t.legs.length) || t.ivRankSelector) && !have.has(t.name))
           // stopLossPct / conditionalLegs are carried so a caller can see
           // the row's tested management — but runBacktest does NOT use
           // them: simulateStrategy prices only entry and exit (a single
@@ -17795,7 +18045,7 @@ function finishBacktest() {
           // therefore runs managed rows unmanaged (same documented
           // limitation as PT50 rows); the stop and the conditional legs
           // live in the Back-Dated Simulator via scenarioConfig().
-          .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, pop: t.pop, exitDte: t.exitDte, stopLossPct: t.stopLossPct, conditionalLegs: t.conditionalLegs }));
+          .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, pop: t.pop, exitDte: t.exitDte, stopLossPct: t.stopLossPct, conditionalLegs: t.conditionalLegs, ivRankSelector: !!t.ivRankSelector, managedSim: isManagedSimRow(t) }));
       }
 
       // Curated single-strategy picks (always testable), plus every template strategy
@@ -17919,6 +18169,7 @@ function finishBacktest() {
         const sweepRealSeries = historicalCsv?.observations || [];
         
         for (const strat of filteredStrategies) {
+          if (strat.managedSim) continue; // managed rows run their validated 45-DTE rule, not a DTE sweep
           let bestSharpe = -Infinity;
           let bestParams = null;
           let bestTotalPnl = -Infinity;

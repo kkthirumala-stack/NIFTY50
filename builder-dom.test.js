@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, buildIvRankLegs, strikeForDelta, ivRankRegimeFor, liveStrategyInfoHtml, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry, entryPriceFor, payoffAtFrontFor, frontExpiry, ltpFor, unrealizedProfit };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, buildIvRankLegs, strikeForDelta, ivRankRegimeFor, liveStrategyInfoHtml, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry, entryPriceFor, payoffAtFrontFor, frontExpiry, ltpFor, unrealizedProfit, computeManagedTrades, computeManagedTrade, isManagedSimRow, bestNowRanking, renderBestNow, bestNowLoad, computeSelectedTrades };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -2672,7 +2672,7 @@ test('fix1 defects 3/6/7/8/9/10: source guards for sticky, themes, focus, POP, s
   assert.ok(src.includes('body.light .brand-sub { color: var(--muted); }'), 'light brand subtitle readable');
   assert.ok(src.includes('#paperTradesListWrap .legs { min-width: 880px; }'), 'paper actions cannot clip');
   // Backtester honesty.
-  assert.ok(src.includes('Management is not applied in this engine'), 'management disclosure on panel');
+  assert.ok(src.includes('Management is applied only where stated'), 'management disclosure on panel (adjust21 managed rows)');
   assert.ok(!src.includes('pop: strat.pop || ((wins'), 'POP never falls back to win rate (run)');
   assert.ok(!src.includes('pop: ((wins / st.length) * 100).toFixed(1)'), 'POP never falls back to win rate (aggregate)');
   assert.ok(src.includes("set('simSpot', spot ? format(spot) : '--')"), 'sim spot from chain spot');
@@ -2761,7 +2761,7 @@ test('polish (f): futures price is spot-derived estimate; backtest universe alig
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
   assert.ok(!src.includes('value="24150"'), 'stale 24150 futures default gone');
   assert.ok(src.includes('Futures Price (est.)'), 'backtester futures cell labelled est.');
-  assert.ok(src.includes('Universe: 42 rows = 40 of the 42 cards'), 'universe arithmetic disclosed');
+  assert.ok(src.includes('Universe: 43 rows = 41 of the 42 cards'), 'universe arithmetic disclosed');
   assert.ok(!src.includes("'Long Range (10-Leg)'") && !src.includes('"Long Range (10-Leg)"'), 'Long Range alias renamed to card name');
   assert.ok(!src.includes("'Mega Range All-In-One 24-Leg'"), 'Mega alias renamed to card name');
   assert.equal((src.match(/backtest-only variant — not a card/g) || []).length, 8, 'both variants labelled in all copies');
@@ -2775,7 +2775,7 @@ test('polish (f): futures price is spot-derived estimate; backtest universe alig
   assert.equal(futTxt, expected, 'sim futures = spot +0.2% est. from same spot source');
   assert.ok(!futTxt.includes('24,150'), 'not the stale constant');
   // 39 card rows with fixed legs via getExtra (A1 excluded by design).
-  assert.equal(T.getExtraTemplateStrategies([]).length, 40, 'extra strategies = 40 fixed-leg cards (A1+IV-Rank excluded, +700 included)');
+  assert.equal(T.getExtraTemplateStrategies([]).length, 41, 'extra strategies = 41 cards (only A1 excluded; IV-Rank managed-sim included)');
 });
 
 test('polish (g): skew ATM IV uses dashboard CE-first source', async () => {
@@ -4866,10 +4866,10 @@ test('adjust19: IV-Rank Selector + 1:4 +700 rows, regime load, advisor, info/ove
   assert.equal(strangle.legsSpec.length, 2, 'strangle 2 legs');
   const refused = T.buildIvRankLegs({ ivr: 10, spot: 25921.8, iv: 0.1311, dte: 45, frontExpiry: '25-Jan-2027', expiryList: ['25-Jan-2027', '01-Feb-2027'] });
   assert.ok(refused.error && /25–40/.test(refused.error), 'calendar refuses without 25-40d long expiry');
-  // Day-by-Day: IVR excluded (no fixed legs), +700 included unmanaged-disclosed
+  // Day-by-Day: IVR + +700 included as managed simulations (adjust21)
   const extra = T.getExtraTemplateStrategies([]);
-  assert.ok(!extra.some((s) => s.name === IVR), 'IVR not in Day-by-Day');
-  assert.ok(extra.some((s) => s.name === R700 && s.stopLossPct === 300), '+700 in Day-by-Day with stop carried');
+  assert.ok(extra.some((s) => s.name === IVR && s.managedSim && s.ivRankSelector), 'IVR in Day-by-Day managed');
+  assert.ok(extra.some((s) => s.name === R700 && s.stopLossPct === 300 && s.managedSim), '+700 in Day-by-Day managed with stop');
   // Live setup: 11-Dec-2026, IVR 24.2 calendar, front 25-Jan-2027 (45 DTE), long 22-Feb-2027
   page.ctx.historicalCsv = B.parseCsv(fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8'));
   const RealDate = Date;
@@ -5037,5 +5037,101 @@ test('adjust20: calendar preview=loaded entry, MTM~0, front-expiry stats, calend
     const emFront = T.getSpot() * (T.atmIvCeFirstPct() / 100) * Math.sqrt(45 / 365.25);
     assert.ok(Math.abs(em - emFront) / emFront < 0.03, 'EM front horizon: ' + em + ' vs ' + emFront);
     assert.equal(T.frontExpiry(), '04-Jan-2027', 'front expiry');
+  } finally { page.ctx.Date = RealDate; }
+});
+
+test('adjust21: best-strategy-now panel + managed simulations IV-Rank/+700', async () => {
+  const page = makeContext(new Map());
+  runBuilder(page.ctx);
+  await flush();
+  const T = page.ctx.__TEST__;
+  const IVR = 'IV-Rank Selector (Calendar 0.16Δ)';
+  const R700 = 'Managed 1:4 Call Ratio +300/+700 (3× Stop)';
+  page.ctx.historicalCsv = B.parseCsv(fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8'));
+  const RealDate = Date;
+  class FakeDate extends RealDate {
+    constructor(...a) { super(...(a.length ? a : ['2026-11-20T12:00:00Z'])); }
+    static now() { return RealDate.parse('2026-11-20T12:00:00Z'); }
+  }
+  page.ctx.Date = FakeDate;
+  try {
+    T.state.chain = janChain(13.11);
+    T.state.chain.records.data.forEach((r) => { r.expiryDate = '04-Jan-2027'; });
+    T.state.expiry = '04-Jan-2027';
+    T.state.expiries = ['04-Jan-2027', '01-Feb-2027'];
+    // Best panel: ranking, figures, buttons
+    const rank = T.renderBestNow();
+    assert.ok(rank && rank.rows.length === 3, 'three ranked rows');
+    assert.equal(rank.regime, 'calendar', 'IVR<30 calendar regime: ' + rank.ivr);
+    assert.equal(rank.rows[0].t.name, IVR, 'calendar regime ranks IV-Rank first');
+    const panel = el(page, '#bestNowBody').innerHTML;
+    for (const txt of ['#1', '#2', '#3', 'Stored 45-DTE after-tax', '92.6% win', '82.6% win', '76.1% win',
+      'Load positions', 'Load + Add to Paper/Portfolio', 'IV Rank', 'PCR (OI)', 'Trend']) {
+      assert.ok(panel.includes(txt), 'best panel has ' + txt);
+    }
+    // One-click load positions (+700)
+    assert.equal(T.bestNowLoad(R700, false), 2, '+700 loads 2 legs');
+    assert.equal(T.state.activeTemplateName, R700);
+    // Load + paper/portfolio (IV-Rank calendar)
+    const paperBefore = (T.state.paperTrades || []).length;
+    const pfBefore = T.pfPositions().length;
+    assert.equal(T.bestNowLoad(IVR, true), 4, 'IV-Rank loads 4 calendar legs');
+    assert.equal(T.state.paperTrades.length, paperBefore + 1, 'paper trade added');
+    assert.ok(T.pfPositions().length >= pfBefore + 4, 'portfolio legs added');
+    // Managed simulations: trades, management exits, sums
+    const rowFor = (name) => {
+      const t = T.allSetups().find((x) => x.name === name);
+      return [t, true, 'test'];
+    };
+    for (const name of [IVR, R700]) {
+      await page.ctx.renderSelectedBacktest(rowFor(name));
+      const status = el(page, '#selBtStatus').innerHTML;
+      assert.ok(status.includes('managed daily-mark simulation'), name + ' managed label: ' + status.slice(0, 160));
+      assert.ok(status.includes('Management APPLIED'), name + ' management applied disclosed');
+      assert.ok(status.includes('✓ sums match total'), name + ' sums match');
+      assert.ok(status.includes('stored validated figures govern'), name + ' stored governs');
+      const summary = el(page, '#selBtSummary').innerHTML;
+      assert.ok(summary.includes('(computed, managed simulation)'), name + ' win measure labelled');
+      assert.ok(summary.includes('Stored validated (45-DTE after-tax)'), name + ' stored beside computed');
+      assert.ok((el(page, '#selBtMonthlyBody').innerHTML.match(/<tr/g) || []).length >= 10, name + ' monthly rows');
+      assert.ok((el(page, '#selBtDailyBody').innerHTML.match(/<tr/g) || []).length >= 40, name + ' day-by-day rows');
+      assert.ok((el(page, '#selBtTradesBody').innerHTML.match(/<tr/g) || []).length >= 40, name + ' trade rows');
+    }
+    // Engine-level: exit reasons prove management; calendar per-leg expiry
+    const expiries = [];
+    // weekly-ish expiry list from history expiries if present
+    const hist = page.ctx.historicalCsv;
+    (hist.expiries || []).forEach((k) => {
+      const d = new Date(k + 'T12:00:00Z');
+      const mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()];
+      expiries.push(String(d.getUTCDate()).padStart(2, '0') + '-' + mon + '-' + d.getUTCFullYear());
+    });
+    assert.ok(expiries.length >= 50, 'expiry list ' + expiries.length);
+    const ivT = T.allBucketRows().find((x) => x.name === IVR);
+    const ivRes = T.computeManagedTrades(ivT, expiries);
+    assert.ok(ivRes.trades.length >= 40, 'IV managed trades ' + ivRes.trades.length);
+    const reasons = ivRes.trades.map((t) => t.exitReason).join(' | ');
+    assert.ok(/21-DTE exit/.test(reasons), '21-DTE exits present');
+    assert.ok(/PT25% of debit|Stop 50% of debit|PT50% of credit|Stop 2× credit/.test(reasons),
+      'per-regime PT/stop exits present: ' + reasons.slice(0, 300));
+    const cal = ivRes.trades.find((t) => t.regime === 'calendar');
+    assert.ok(cal, 'calendar trade present');
+    assert.ok(new Set(cal.legs.map((l) => l.expiry)).size === 2, 'calendar per-leg expiries');
+    assert.ok(cal.exitDte >= 21 || /PT|Stop/.test(cal.exitReason), 'calendar exits by 21 DTE or PT/stop');
+    const rT = T.allBucketRows().find((x) => x.name === R700);
+    const rRes = T.computeManagedTrades(rT, expiries);
+    assert.ok(rRes.trades.length >= 50, '+700 managed trades ' + rRes.trades.length);
+    assert.ok(rRes.trades.some((t) => t.exitReason === 'Stop 3× credit'), '3x stop exits present');
+    assert.ok(rRes.trades.every((t) => t.grossPnl > -3.6 * t.credit || t.exitReason === 'Stop 3× credit'),
+      'no unstopped trade blows far past 3x credit');
+    // Trade detail daily rows end at recorded P&L (calendar trade)
+    await page.ctx.renderSelectedBacktest(rowFor(IVR));
+    let maxDaily = 0;
+    for (let i = 0; i < 12; i++) {
+      page.ctx.openSelBtTrade(i);
+      maxDaily = Math.max(maxDaily, (el(page, '#selBtTradeDailyBody').innerHTML.match(/<tr/g) || []).length);
+    }
+    assert.ok(el(page, '#selBtTradeLegs').innerHTML.includes('SELL'), 'detail legs shown');
+    assert.ok(maxDaily >= 10, 'detail daily rows max over first trades: ' + maxDaily);
   } finally { page.ctx.Date = RealDate; }
 });
