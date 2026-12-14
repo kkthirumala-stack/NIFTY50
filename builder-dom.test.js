@@ -4694,3 +4694,41 @@ test('adjust15: best-stock ranking, Smooth 1:4 optimizer + backtest monthly/day-
     if (strat !== 'wheel') assert.ok(cycles[0].ratioK1 > 0 && cycles[0].daily.length >= 2, 'ratio legs+daily');
   }
 });
+
+test('adjust16: stocks parity sticky payoff, bundled history, advisor, bt day/filter/csv/sums', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  for (const id of ['stkAdvisor','stkPayoffRetry','stkBtDayCanvas','stkBtDayBody','stkBtFilter','stkBtCsvBtn','stkBtSums'])
+    assert.ok(src.includes('id="'+id+'"'), id);
+  assert.ok(src.includes('stk-payoff-pane') && src.includes('position:sticky;top:132px'), 'sticky payoff pane');
+  assert.ok(src.includes('fetchTimeout') && src.includes('8000'), 'quote timeout');
+  assert.ok(src.includes('scrollIntoView'), 'auto-scroll on select');
+  const page = makeContext(new Map());
+  const marker = '/* Adjust14: NIFTY 50 Stocks tab';
+  const scriptStart = src.lastIndexOf('<script>', src.indexOf(marker));
+  const end = src.indexOf('</script>', scriptStart);
+  vm.runInContext(src.slice(scriptStart + 8, end), page.ctx, { filename: 'stocks-script16' });
+  const hist = page.ctx.STOCK_BUNDLED_HIST;
+  assert.ok(hist.dates.length >= 490 && hist.closes.JSWSTEEL.length === hist.dates.length, 'bundled JSWSTEEL history');
+  assert.equal(hist.dates[hist.dates.length-1], '2026-12-11', 'bundled through 11-Dec-2026');
+  const set = (id, v) => { page.ctx.document.getElementById(id).value = String(v); };
+  page.ctx.selectNiftyStock('JSWSTEEL');
+  set('stkSpot',1307.2); set('stkCost',1307.2); set('stkLots',1); set('stkPutK',1242); set('stkPutPrem',20);
+  set('stkCallK',1438); set('stkCallPrem',15); set('stkDays',30); set('stkBtIv',25);
+  page.ctx.renderStockWheel();
+  const adv = el(page,'#stkAdvisor').innerHTML;
+  assert.ok(/HOLD|TAKE PROFIT|STOP/.test(adv) && adv.includes('POP') && adv.includes('heuristic'), 'advisor call/pop/label');
+  assert.ok(el(page,'#stkPayoffNote').textContent.includes('JSWSTEEL payoff'), 'payoff note');
+  const rows = hist.dates.map((d,k)=>({date:d, close:hist.closes.JSWSTEEL[k]}));
+  set('stkBtPutPct',5); set('stkBtCallPct',10); set('stkBtCost',200);
+  page.ctx.document.getElementById('stkBtCsccss').checked = true;
+  page.ctx.document.getElementById('stkBtStrategy').value = 'wheel';
+  const cycles = page.ctx.runStockWheelBacktest(rows, 'bundled test');
+  assert.ok(cycles.length >= 20, 'backtest actually runs on bundled history');
+  assert.ok(el(page,'#stkBtDayBody').innerHTML.includes('<tr'), 'day-by-day aggregate table');
+  assert.ok(el(page,'#stkBtSums').textContent.includes('sums match') && !el(page,'#stkBtSums').textContent.includes('MISMATCH'), 'sums match');
+  assert.ok(el(page,'#stkBtSummary').innerHTML.includes('Breakeven reached'), 'breakeven count');
+  page.ctx.document.getElementById('stkBtFilter').value = 'losses';
+  page.ctx.renderStockCycleRows();
+  const lossRows = (el(page,'#stkBtCycleBody').innerHTML.match(/data-bt-cycle/g)||[]).length;
+  assert.equal(lossRows, cycles.filter(c=>c.pnl<0).length, 'loss filter exact');
+});
