@@ -2126,7 +2126,18 @@
       background: var(--panel); box-shadow: -1px 0 0 var(--border);
     }
     #positionsPanel .legs .remove { width: 28px; min-height: 28px; }
-  </style>
+  
+        /* adjust22: accessibility / mobile polish */
+        :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+        kbd { border:1px solid var(--border); border-bottom-width:2px; border-radius:4px; padding:0 4px; font-size:10.5px; background:var(--panel-alt,#f8fafc); }
+        .heat-pos { background:#dcfce7; } .heat-neg { background:#fee2e2; } .heat-flat { background:#f1f5f9; }
+        @media (max-width: 800px) {
+          #bestNowPanel, #builderToolsPanel, #dataFreshness, #riskDashPanel { padding:10px; }
+          #builderToolsPanel .btn, #bestNowPanel .btn { min-height:40px; flex:1 1 42%; }
+          #riskDashBody { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+        }
+        @media (prefers-reduced-motion: reduce) { * { scroll-behavior:auto !important; transition:none !important; } }
+</style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>
     // Local copy first (offline-safe); fall back to the CDN; warn visibly if neither loads.
@@ -2376,6 +2387,19 @@
             <span class="muted" style="font-size:10.5px;">regime-ranked · stored 45-DTE after-tax figures govern</span>
           </div>
           <div id="bestNowBody" style="font-size:11.5px;line-height:1.55;margin-top:6px;">Loading regime…</div>
+        </div>
+        <div id="dataFreshness" role="status" aria-live="polite" style="border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin:0 0 12px;font-size:11.5px;line-height:1.5;">Checking data freshness…</div>
+        <div id="builderToolsPanel" aria-label="Alerts, export and shortcuts" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:11.5px;line-height:1.55;">
+          <strong style="font-size:13px;">🔔 Alerts &amp; positions</strong>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+            <button class="btn small" type="button" id="alertsOptInBtn">Enable PT / stop / breakeven alerts</button>
+            <button class="btn small ghost" type="button" id="exportPositionsBtn">Export positions JSON</button>
+            <button class="btn small ghost" type="button" id="importPositionsBtn">Import positions JSON</button>
+            <button class="btn small ghost" type="button" id="sharePositionsBtn">Copy share link</button>
+            <input type="file" id="importPositionsFile" accept="application/json,.json" hidden aria-label="Import positions JSON file">
+          </div>
+          <div id="alertsStatus" class="muted" style="margin-top:4px;">Alerts off — opt in for browser notifications when MTM crosses profit target / stop or spot crosses a breakeven.</div>
+          <div class="muted" style="margin-top:4px;">Keyboard: <kbd>1</kbd>–<kbd>9</kbd> tabs · <kbd>b</kbd> best strategy · <kbd>r</kbd> risk dashboard · <kbd>e</kbd> export · <kbd>?</kbd> shortcuts (ignored while typing).</div>
         </div>
         <div class="strat-pill-row" id="stratPillRow" role="group" aria-label="Quick filter strategies by group">
           <button class="strat-pill active" type="button" data-pill="all" aria-pressed="true">All 42</button>
@@ -5328,6 +5352,11 @@
           <button class="btn" id="pfRefreshBtn" type="button">Refresh</button>
         </div>
         <div id="pfSummary" style="display:flex; gap:14px; flex-wrap:wrap; font-size:12px; margin:10px 0;">Loading portfolio…</div>
+        <div id="riskDashPanel" aria-label="Risk dashboard" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0;">
+          <strong style="font-size:13px;">📊 Risk dashboard</strong>
+          <span class="muted" style="font-size:11px;"> aggregate Greeks · est. margin · scenario heatmap · expiry calendar (model marks, not live)</span>
+          <div id="riskDashBody" style="font-size:11.5px;line-height:1.55;margin-top:6px;">Loading risk…</div>
+        </div>
         <div style="position:relative; height:320px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
           <canvas id="pfPayoffChart" style="width:100%; height:320px; display:block;"></canvas>
         </div>
@@ -23517,6 +23546,366 @@ window.renderTradeLedger = function() {
   if (trades.length > 50) html += '<div style="margin-top:4px; color:var(--muted);">Showing 50 of ' + trades.length + ' trades.</div>';
   el.innerHTML = html;
 };
+
+
+      /* ── Adjust22 master round ────────────────────────────────
+         Performance guards, live Best-panel refresh + stacked-tail
+         warning, risk dashboard, opt-in alerts, export/import/
+         share, keyboard shortcuts, data-freshness banner.
+         No stored figure is touched anywhere below. */
+      const perf22 = { renders: [], chartSkips: 0, chartDraws: 0 };
+      function debounce22(fn, ms) {
+        let t = null;
+        return function (...a) { clearTimeout(t); t = setTimeout(() => fn.apply(this, a), ms); };
+      }
+      function measure22(label, fn) {
+        const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        const out = fn();
+        const ms = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0;
+        perf22.renders.push({ label, ms: Math.round(ms * 10) / 10, at: Date.now() });
+        if (perf22.renders.length > 60) perf22.renders.shift();
+        return out;
+      }
+      // Lazy render: run fn once the element is near the viewport
+      // (immediately where IntersectionObserver is unavailable).
+      function lazyRender22(el, fn) {
+        if (!el || typeof IntersectionObserver === 'undefined') { fn(); return; }
+        const io = new IntersectionObserver((es) => {
+          if (es.some((e) => e.isIntersecting)) { io.disconnect(); fn(); }
+        }, { rootMargin: '240px' });
+        io.observe(el);
+      }
+      // Chart redraw guard: identical legs/spot/expiry/size in the
+      // same tick is a duplicate paint (renderAll storms on ticks).
+      let chartKey22 = '', chartAt22 = 0, chartCanvas22 = null;
+      const drawCombinedChartOrig22 = drawCombinedChart;
+      drawCombinedChart = function (canvas) {
+        try {
+          const key = JSON.stringify([state.legs, Math.round(getSpot() || 0), state.expiry,
+            canvas && canvas.clientWidth, canvas && canvas.getBoundingClientRect ? Math.round(canvas.getBoundingClientRect().width) : 0, state.whatIf, state.activeTemplateName,
+            state.chain?.records?.timestamp]);
+          // Coalesce only a synchronous render storm (same tick):
+          // an explicit later redraw always paints.
+          if (canvas === chartCanvas22 && key === chartKey22 && chartAt22 && canvas.width > 0) { perf22.chartSkips++; return; }
+          chartKey22 = key; chartCanvas22 = canvas; chartAt22 = 1; perf22.chartDraws++;
+          Promise.resolve().then(() => { chartAt22 = 0; });
+        } catch (_) { /* guard must never block a draw */ }
+        return drawCombinedChartOrig22(canvas);
+      };
+      const renderAllOrig22 = renderAll;
+      let riskSig22 = '';
+      renderAll = function () {
+        const out = measure22('renderAll', () => renderAllOrig22());
+        // Debounced, signature-guarded side panels (not every tick).
+        scheduleSidePanels22();
+        return out;
+      };
+      const scheduleSidePanels22 = debounce22(() => {
+        try {
+          const sig = JSON.stringify([state.legs, pfPositions().length,
+            Math.round(getSpot() || 0), window.historicalCsv?.observations?.at(-1)?.iso]);
+          if (sig === riskSig22) return;
+          riskSig22 = sig;
+          renderDataFreshness22(); renderRiskDashboard22(); checkAlerts22();
+        } catch (e) { console.warn('adjust22 side panels failed:', e); }
+      }, 180);
+
+      function dataFreshness22(todayIso) {
+        const obs = window.historicalCsv?.observations || [];
+        const last = obs.length ? obs[obs.length - 1].iso : null;
+        const today = todayIso || new Date().toISOString().slice(0, 10);
+        if (!last) return { last: null, today, ageDays: null, stale: true,
+          text: '⚠ Daily history not loaded yet — IV Rank / regime may be missing. Reload if this persists.' };
+        const ageDays = Math.round((Date.parse(today) - Date.parse(last)) / 86400000);
+        // Weekend/holiday slack: >4 calendar days behind = stale.
+        const stale = ageDays > 4;
+        return { last, today, ageDays, stale,
+          text: (stale ? '⚠ ' : '✓ ') + 'Daily data through <b>' + last + '</b> (' + ageDays
+            + ' day(s) behind ' + today + ').'
+            + (stale ? ' Live site only serves new rows after a GitHub commit — commit the latest daily CSV + snapshot, then hard-refresh.'
+                     : ' Fresh enough for regime/IV-Rank (weekend/holiday slack allowed).') };
+      }
+      function renderDataFreshness22() {
+        const el = $('#dataFreshness'); if (!el) return null;
+        const f = dataFreshness22();
+        el.innerHTML = f.text;
+        el.style.borderColor = f.stale ? '#d97706' : 'var(--border)';
+        return f;
+      }
+
+      // Net uncapped tail of a leg set: short qty beyond long qty.
+      function tailExposure22(legs) {
+        const net = { CE: 0, PE: 0 };
+        (legs || []).forEach((l) => {
+          if (!net.hasOwnProperty(l.type)) return;
+          net[l.type] += (l.action === 'SELL' ? 1 : -1) * Number(l.qty || l.lots || 1);
+        });
+        return { callTail: Math.max(0, net.CE), putTail: Math.max(0, net.PE), net };
+      }
+      function stackedTailWarning22() {
+        const open = pfPositions().map((x) => ({ action: x.side, type: x.type, qty: x.lots }));
+        const cur = tailExposure22(state.legs);
+        const saved = tailExposure22(open);
+        const msgs = [];
+        if (cur.callTail > 0 && saved.callTail > 0)
+          msgs.push('⚠ <b>Stacked rally tail:</b> current legs already carry ' + cur.callTail
+            + ' net short CE and saved/paper positions carry ' + saved.callTail
+            + ' more — a rally hits both. Size for the combined tail, or prefer the defined-risk IV-Rank regime structure.');
+        if (cur.putTail > 0 && saved.putTail > 0)
+          msgs.push('⚠ <b>Stacked downside tail:</b> ' + cur.putTail + ' net short PE loaded + '
+            + saved.putTail + ' in saved/paper positions — a fall hits both.');
+        return msgs;
+      }
+      function enterWaitGuidance22(r) {
+        if (!r) return '';
+        const f = dataFreshness22();
+        const bits = [];
+        if (f.stale) bits.push('<b>Wait:</b> daily data is stale (' + f.last + ') — regime below may be wrong; commit fresh data / re-check before entering.');
+        if (r.ivr != null && Math.abs(r.ivr - 30) <= 2)
+          bits.push('<b>Marginal regime:</b> IV Rank ' + r.ivr.toFixed(1) + '% is within 2 pts of the 30 calendar/condor boundary — re-check at the open; the structure can flip.');
+        if (r.trend === 'bearish') bits.push('<b>Wait / defined-risk only:</b> bearish tape fights both 1:4 rows.');
+        if (!bits.length) bits.push('<b>Enter only if</b> expiry is ~45 DTE (38–52 band), margin fits, and live leg prices match the preview — otherwise wait; waiting inside the band costs nothing validated.');
+        return bits.join(' ');
+      }
+      const renderBestNowOrig22 = renderBestNow;
+      renderBestNow = function () {
+        const r = renderBestNowOrig22();
+        const body = $('#bestNowBody');
+        if (body && r) {
+          const extra = stackedTailWarning22()
+            .concat(['<div style="margin-top:4px;">' + enterWaitGuidance22(r) + '</div>',
+              '<div class="muted">Regime auto-refreshes every 60s and when the tab regains focus · refreshed '
+              + new Date().toLocaleTimeString() + '.</div>'])
+            .map((m) => '<div class="negative" style="margin-top:4px;">' + m + '</div>').join('');
+          body.innerHTML += extra;
+        }
+        return r;
+      };
+      window.renderBestNow = renderBestNow;
+      // Live regime refresh (cheap: ranking only, signature-guarded
+      // side panels handle the rest).
+      setInterval(() => { try { if (!document.hidden) renderBestNow(); } catch (_) {} }, 60000);
+      document.addEventListener?.('visibilitychange', () => {
+        if (!document.hidden) { try { renderBestNow(); scheduleSidePanels22(); } catch (_) {} }
+      });
+
+      function riskLegs22() {
+        const saved = pfPositions().map((x) => ({ action: x.side, type: x.type,
+          strike: Number(x.strike), qty: Number(x.lots || 1),
+          entryPrice: x.entryPrice == null ? null : Number(x.entryPrice),
+          expiry: x.expiry || state.expiry }));
+        return saved.length ? saved : state.legs.slice();
+      }
+      function renderRiskDashboard22() {
+        const el = $('#riskDashBody'); if (!el) return null;
+        const legs = riskLegs22();
+        const spot = getSpot() || 0;
+        const lot = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
+        if (!legs.length || !spot) {
+          el.innerHTML = 'No open legs yet — load a strategy or add legs to Portfolio to see aggregate Greeks, margin, scenarios and expiries.';
+          return { legs: 0 };
+        }
+        // Aggregate Greeks: each leg at its OWN expiry tenor.
+        const agg = { delta: 0, gamma: 0, theta: 0, vega: 0, rho: 0 };
+        legs.forEach((l) => {
+          const yrs = Math.max(0, timeToExpiryYearsFor(l.expiry || state.expiry) || 0);
+          const g = PayoffMath.portfolioGreeks([l], spot, yrs, atmIvDecimal(),
+            PayoffMath.CONFIG.RISK_FREE_RATE, lot);
+          Object.keys(agg).forEach((k) => { agg[k] += g[k]; });
+        });
+        let margin = null;
+        try { margin = PayoffMath.estimateMargin(legs, spot, lot).totalMargin; } catch (_) {}
+        const tail = tailExposure22(legs);
+        // Scenario heatmap: spot shift × IV shift, model marks.
+        const spotShifts = [-10, -5, -2, 0, 2, 5, 10];
+        const ivShifts = [-5, 0, 5];
+        const yearsList = legs.map((l) => Math.max(0, timeToExpiryYearsFor(l.expiry || state.expiry) || 0));
+        const priced = legs.every((l) => Number.isFinite(Number(l.entryPrice)));
+        let heat = '<div class="muted">Scenario P&amp;L needs entry prices on every leg.</div>';
+        if (priced) {
+          heat = '<div class="table-wrap"><table class="payoff-table" style="font-size:11px;" aria-label="Scenario heatmap">'
+            + '<thead><tr><th>IV \\ Spot</th>' + spotShifts.map((p) => '<th class="num">' + (p > 0 ? '+' : '') + p + '%</th>').join('') + '</tr></thead><tbody>'
+            + ivShifts.map((ivp) => '<tr><td>' + (ivp > 0 ? '+' : '') + ivp + ' pts</td>'
+              + spotShifts.map((p) => {
+                  const v = PayoffMath.modelPnlAt(legs, spot * (1 + p / 100), lot,
+                    Math.max(0.01, atmIvDecimal() + ivp / 100), yearsList);
+                  const cls = v == null ? '' : v > 1000 ? 'heat-pos' : v < -1000 ? 'heat-neg' : 'heat-flat';
+                  return '<td class="num ' + cls + '">' + (v == null ? '--' : formatMoney(v)) + '</td>';
+                }).join('') + '</tr>').join('')
+            + '</tbody></table></div>';
+        }
+        // Expiry calendar
+        const byExp = {};
+        legs.forEach((l) => { const k = l.expiry || state.expiry || '—'; byExp[k] = (byExp[k] || 0) + 1; });
+        const cal = Object.keys(byExp).sort().map((k) => {
+          const yrs = timeToExpiryYearsFor(k);
+          const dte = yrs == null ? '—' : Math.round(yrs * 365);
+          return '<b>' + pfEsc(k) + '</b> (' + dte + ' DTE, ' + byExp[k] + ' leg(s))';
+        }).join(' · ');
+        el.innerHTML =
+          '<div>Legs <b>' + legs.length + '</b> · Spot <b>' + format(spot, 1) + '</b>'
+          + ' · Δ <b>' + agg.delta.toFixed(0) + '</b> · Γ <b>' + agg.gamma.toFixed(3) + '</b>'
+          + ' · θ/day <b>' + formatMoney(agg.theta) + '</b> · Vega/pt <b>' + formatMoney(agg.vega / 100) + '</b>'
+          + ' · Est. margin <b>' + (margin == null ? '--' : formatMoney(margin)) + '</b>'
+          + (tail.callTail ? ' · <span class="negative">uncapped rally tail ' + tail.callTail + ' net short CE</span>' : '')
+          + (tail.putTail ? ' · <span class="negative">uncapped downside tail ' + tail.putTail + ' net short PE</span>' : '')
+          + '</div><div style="margin-top:4px;">Expiry calendar: ' + cal + '</div>'
+          + '<div style="margin-top:6px;">' + heat + '</div>'
+          + '<div class="muted">Greeks/scenarios are BS model marks at ATM IV — not live quotes; margin is the builder estimate, broker margin governs.</div>';
+        return { legs: legs.length, agg, margin, tail };
+      }
+
+      // ── Alerts (opt-in browser notifications) ──
+      const alerts22 = { enabled: false, fired: {} };
+      function alertLevels22() {
+        const legs = state.legs;
+        if (!legs.length) return null;
+        const lot = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
+        const credit = legs.reduce((t, l) => t + Number(l.entryPrice || 0) * Number(l.qty || 1) * lot
+          * (l.action === 'SELL' ? 1 : -1), 0);
+        let bes = [];
+        try { bes = getPayoffStats().breakevens || []; } catch (_) {}
+        return { credit, pt: credit > 0 ? credit * 0.5 : null,
+          stop: credit > 0 ? -2 * credit : null, breakevens: bes };
+      }
+      function checkAlerts22(notifyFn) {
+        if (!alerts22.enabled) return [];
+        const lv = alertLevels22(); if (!lv) return [];
+        const spot = getSpot() || 0;
+        let mtm = null;
+        try { const vals = state.legs.map((l) => unrealizedProfit(l)); mtm = vals.some((v) => v != null) ? vals.reduce((a, v) => a + (v || 0), 0) : null; } catch (_) {}
+        const hits = [];
+        const fire = (key, msg) => {
+          if (alerts22.fired[key]) return;
+          alerts22.fired[key] = Date.now(); hits.push(msg);
+          if (notifyFn) notifyFn(msg);
+          else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            try { new Notification('NIFTY Strategy Builder', { body: msg }); } catch (_) {}
+          }
+          toast('🔔 ' + msg);
+        };
+        if (mtm != null && lv.pt != null && mtm >= lv.pt)
+          fire('pt', 'Profit target reached: MTM ' + formatMoney(mtm) + ' ≥ PT ' + formatMoney(lv.pt));
+        if (mtm != null && lv.stop != null && mtm <= lv.stop)
+          fire('stop', 'Stop reached: MTM ' + formatMoney(mtm) + ' ≤ stop ' + formatMoney(lv.stop));
+        lv.breakevens.forEach((be) => {
+          if (spot && Math.abs(spot - be) / be < 0.002)
+            fire('be' + Math.round(be), 'Spot ' + format(spot, 0) + ' at breakeven ' + format(be, 0));
+        });
+        return hits;
+      }
+      async function enableAlerts22() {
+        const st = $('#alertsStatus');
+        if (typeof Notification === 'undefined') {
+          if (st) st.textContent = 'Browser notifications are not available here — alerts will show as on-page toasts only.';
+          alerts22.enabled = true; return alerts22.enabled;
+        }
+        try {
+          const perm = Notification.permission === 'granted' ? 'granted'
+            : await Notification.requestPermission();
+          alerts22.enabled = perm === 'granted';
+          if (st) st.textContent = alerts22.enabled
+            ? 'Alerts ON: PT (50% credit) / stop (2× credit) / breakeven-cross notifications while this tab is open.'
+            : 'Alerts not enabled (permission ' + perm + ').';
+        } catch (_) { alerts22.enabled = false; }
+        return alerts22.enabled;
+      }
+
+      // ── Export / import / share ──
+      function exportPositions22() {
+        return { app: 'nifty-strategy-builder', version: 22,
+          exportedAt: new Date().toISOString(),
+          name: state.activeTemplateName || 'Custom strategy',
+          expiry: state.expiry || null,
+          legs: state.legs.map((l) => ({ action: l.action, type: l.type,
+            strike: Number(l.strike), qty: Number(l.qty || 1),
+            entryPrice: l.entryPrice == null ? null : Number(l.entryPrice),
+            expiry: l.expiry || state.expiry || null })),
+          portfolio: pfPositions() };
+      }
+      function importPositions22(obj) {
+        if (!obj || !Array.isArray(obj.legs) || !obj.legs.length) throw new Error('No legs in file');
+        const legs = obj.legs.filter((l) => ['BUY', 'SELL'].includes(l.action)
+          && ['CE', 'PE'].includes(l.type) && Number(l.strike) > 0)
+          .map((l) => ({ action: l.action, type: l.type, strike: Number(l.strike),
+            qty: Number(l.qty || 1),
+            entryPrice: l.entryPrice == null ? null : Number(l.entryPrice),
+            expiry: l.expiry || obj.expiry || state.expiry }));
+        if (!legs.length) throw new Error('No valid legs in file');
+        state.legs = legs;
+        if (obj.expiry) state.expiry = obj.expiry;
+        state.activeTemplateName = obj.name || 'Imported positions';
+        alerts22.fired = {};
+        renderAll();
+        return legs.length;
+      }
+      function shareLink22() {
+        const data = btoa(unescape(encodeURIComponent(JSON.stringify(exportPositions22()))));
+        const base = (typeof location !== 'undefined' && location.origin && location.origin !== 'null')
+          ? location.origin + location.pathname : 'https://nifty-strategy-builder.onrender.com/classic';
+        return base + '#trade&legs64=' + encodeURIComponent(data);
+      }
+      function loadShareLink22(hash) {
+        const m = String(hash || '').match(/legs64=([^&]+)/);
+        if (!m) return 0;
+        const obj = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
+        return importPositions22(obj);
+      }
+      function download22(name, text) {
+        try {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+          a.download = name; a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        } catch (_) { toast('Export ready in console (download blocked here).'); console.log(text); }
+      }
+      $('#alertsOptInBtn')?.addEventListener('click', enableAlerts22);
+      $('#exportPositionsBtn')?.addEventListener('click', () =>
+        download22('nifty-positions.json', JSON.stringify(exportPositions22(), null, 2)));
+      $('#importPositionsBtn')?.addEventListener('click', () => $('#importPositionsFile')?.click());
+      $('#importPositionsFile')?.addEventListener('change', async (e) => {
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        try { toast('Imported ' + importPositions22(JSON.parse(await f.text())) + ' legs.'); }
+        catch (err) { toast('Import failed: ' + err.message); }
+      });
+      $('#sharePositionsBtn')?.addEventListener('click', async () => {
+        const link = shareLink22();
+        try { await navigator.clipboard.writeText(link); toast('Share link copied.'); }
+        catch (_) { toast('Share link: ' + link); }
+      });
+
+      // ── Keyboard shortcuts (ignored while typing) ──
+      const TAB_KEYS22 = ['trade', 'chain', 'portfolio', 'backtest', 'dashboard',
+        'scenario', 'optimizer', 'ratio', 'ladder'];
+      function shortcut22(key, target) {
+        const tag = String(target?.tagName || '').toUpperCase();
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || target?.isContentEditable) return null;
+        if (/^[1-9]$/.test(key)) {
+          const tab = TAB_KEYS22[Number(key) - 1];
+          if (typeof setMainTab === 'function') setMainTab(tab);
+          return tab;
+        }
+        if (key === 'b') { $('#bestNowPanel')?.scrollIntoView({ behavior: 'smooth' }); renderBestNow(); return 'best'; }
+        if (key === 'r') { if (typeof setMainTab === 'function') setMainTab('portfolio'); renderRiskDashboard22(); return 'risk'; }
+        if (key === 'e') { download22('nifty-positions.json', JSON.stringify(exportPositions22(), null, 2)); return 'export'; }
+        if (key === '?') { toast('Shortcuts: 1–9 tabs · b best · r risk · e export · ? help'); return 'help'; }
+        return null;
+      }
+      document.addEventListener?.('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        shortcut22(e.key, e.target);
+      });
+
+      // Boot: freshness + risk (lazy), share-link legs if present.
+      try { loadShareLink22(typeof location !== 'undefined' ? location.hash : ''); } catch (_) {}
+      lazyRender22($('#dataFreshness'), renderDataFreshness22);
+      lazyRender22($('#riskDashPanel'), renderRiskDashboard22);
+      window.__adjust22 = { perf22, debounce22, measure22, dataFreshness22,
+        renderDataFreshness22, tailExposure22, stackedTailWarning22,
+        enterWaitGuidance22, renderRiskDashboard22, alertLevels22,
+        checkAlerts22, enableAlerts22, alerts22, exportPositions22,
+        importPositions22, shareLink22, loadShareLink22, shortcut22,
+        scheduleSidePanels22 };
 
       window.getBuilderScenario = () => ({
         activeTemplateName: state.activeTemplateName || 'Custom strategy',
