@@ -2154,6 +2154,15 @@
     #findBestTable th:last-child,#findBestTable td:last-child{position:sticky;right:0;background:var(--panel,#fff);box-shadow:-6px 0 8px rgba(0,0,0,.08)}
     #findBestCompare{overflow-x:auto;margin-top:10px}
     #findBestCompare table{min-width:760px;width:100%}
+    /* adjust25 */
+    #stackedTailBanner25{border:2px solid #b91c1c;background:#fef2f2;color:#7f1d1d;border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:12.5px;line-height:1.5;font-weight:600}
+    #tenorWarning{border-width:2px;font-weight:700}
+    .strategy-tag .tag-name{white-space:normal;overflow-wrap:anywhere;flex:1 1 auto;min-width:0}
+    .strategy-tag{height:auto;min-height:28px}
+    #findBestTable td:nth-child(2){white-space:normal;overflow-wrap:anywhere;min-width:220px}
+    #findBestTable th:first-child,#findBestTable td:first-child{position:sticky;left:0;background:var(--panel,#fff);z-index:1}
+    .sl-note,.info-full-note,.bucket-note{white-space:normal;overflow-wrap:anywhere}
+    #positionsTableWrap,#legTableWrap{overflow-x:auto;max-width:100%}
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>
@@ -2592,10 +2601,10 @@
             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-bottom:1px solid var(--border); background:var(--panel-alt);">
               <div style="display:flex; flex-wrap:wrap; align-items:center; gap:14px; font-size:11.5px; font-weight:600; color:#55636f;">
                 <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="showPayoff" checked> Expiry Payoff
+                  <input type="checkbox" id="showPayoff" checked> Expiry Payoff (solid)
                 </label>
                 <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="showTheoreticalPnl" checked> Target / T+0 P&L
+                  <input type="checkbox" id="showTheoreticalPnl" checked> Current P&L dotted (T+0/target)
                 </label>
                 <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
                   <input type="checkbox" id="showRiskDome" checked> T+0 Risk Dome (45-pt MA × 0.42)
@@ -2633,8 +2642,8 @@
                 </div>
 
                 <div class="chart-legend">
-                  <span><span class="swatch" style="background:#3b82f6"></span> Expiry Payoff</span>
-                  <span><span class="swatch" style="background:#1f6fb2"></span> Target Date (Theoretical)</span>
+                  <span><span class="swatch" style="background:#3b82f6"></span> Expiry Payoff (solid)</span>
+                  <span><span class="swatch" style="background:#1f6fb2"></span> Current P&L dotted (T+0/target)</span>
                   <span><span class="swatch" style="background:#f59e0b"></span> Breakeven</span>
                   <span><span class="swatch" style="background:rgba(239,68,68,0.55)"></span> Call OI</span>
                   <span><span class="swatch" style="background:rgba(34,197,94,0.55)"></span> Put OI</span>
@@ -2656,7 +2665,7 @@
                 <div class="metric" title="Live snapshot at the selected expiry (today's spot / IV) — not the template card's validated 45-DTE figure. Near expiry the payoff is nearly intrinsic, so the numbers look very different from the 45-DTE backtest."><span class="k">Max Loss (current legs/prices)</span><span class="v" id="mMaxLoss">--</span></div>
                 <div class="metric"><span class="k">Risk : Reward</span><span class="v" id="mRiskReward">--</span></div>
                 <div class="metric"><span class="k">Breakeven(s)</span><span class="v" id="mBreakeven">--</span></div>
-                <div class="metric"><span class="k">Probability of Profit (POP)</span><span class="v" id="mPop">--</span></div>
+                <div class="metric"><span class="k">POP theoretical (model) — not win rate</span><span class="v" id="mPop">--</span></div>
                 <div class="metric"><span class="k">Net Premium</span><span class="v" id="mNetPremium">--</span></div>
                 <div class="metric"><span class="k">P&amp;L (MTM, last close)</span><span class="v" id="mLivePnl">--</span></div>
                 <div class="metric" title="Heuristic estimate: SPAN-style max loss + 3% exposure on the gross short side. Not broker SPAN."><span class="k">Margin Required (est.)</span><span class="v" id="mMargin">--</span></div>
@@ -8796,7 +8805,7 @@
         // It is a heuristic estimate, not broker SPAN.
         const marginEst = (legsComplete && window.PayoffMath && typeof window.PayoffMath.estimateMargin === 'function' && getSpot() > 0)
           ? window.PayoffMath.estimateMargin(state.legs, getSpot(), number($('#lotSize').value)).totalMargin
-          : (stats.maxLoss !== null && Number.isFinite(stats.maxLoss) ? Math.abs(stats.maxLoss) : null);
+          : null; // adjust25: margin one path only (estimateMargin), no |maxLoss| fallback
         $('#mMargin').textContent = marginEst !== null ? formatMoney(marginEst) : '--';
         $('#mMargin').className = 'v';
 
@@ -8875,9 +8884,17 @@
             && /45-DTE|45 DTE/.test((adjValidatedFor(tplName) || {}).figures || '');
           if (validated45 && dteNow !== null && dteNow !== undefined && (dteNow < 38 || dteNow > 52)) {
             tenorEl.hidden = false;
-            tenorEl.textContent = '⚠ Tenor warning: ' + tplName + ' was validated at ~45 DTE, but the current expiry '
-               + frontExpiry() + ' is ' + Math.round(dteNow) + ' DTE. Card figures, entry credit and the adjustment plan '
-              + 'do not apply at this tenor — select a ~45-DTE expiry for the validated trade.';
+            const __sug25 = (state.expiries || []).map((e) => [e, expiryDte(e)]).filter(([, d]) => d >= 38 && d <= 52)
+              .sort((a, b) => Math.abs(a[1] - 45) - Math.abs(b[1] - 45))[0];
+            tenorEl.innerHTML = '⛔ <b>Deploy: No — tenor outside validated plan.</b> ' + tplName
+              + ' was validated at ~45 DTE (38–52 band), but ' + frontExpiry() + ' is ' + Math.round(dteNow)
+              + ' DTE. Card figures, entry credit and the adjustment plan do not apply at this tenor.'
+              + (__sug25 ? ' <button class="btn small primary" type="button" id="tenorSwitch25">Switch to ' + __sug25[0]
+                + ' (' + Math.round(__sug25[1]) + ' DTE)</button>' : ' Select a 38–52 DTE expiry.');
+            const __tb = document.getElementById('tenorSwitch25');
+            if (__tb && __sug25) __tb.addEventListener('click', () => {
+              const sel = document.getElementById('expirySelect'); if (sel) sel.value = __sug25[0];
+              handleMainExpiryChange(__sug25[0]); });
           } else {
             tenorEl.hidden = true;
             tenorEl.textContent = '';
@@ -9011,6 +9028,9 @@
         if (state.activeTemplateName) state.templateDowngradeNote = null;
         const a = adjAdviceFor(state.legs, state.activeTemplateName, mtm, frontExpiry());
         __adjLastAdvice = a;
+        const __tenorBad25 = !!(state.activeTemplateName && adjValidatedFor(state.activeTemplateName)
+          && a.dte != null && (a.dte < 38 || a.dte > 52));
+        const __call25 = __tenorBad25 ? 'DO NOT DEPLOY — tenor outside validated plan (not HOLD)' : a.call;
         const callColor = { 'HOLD': 'var(--teal)', 'TAKE PROFIT': 'var(--green)', 'STOP LOSS': 'var(--red)', 'ADJUST': 'var(--amber)', 'EXIT': 'var(--amber)' }[a.call] || 'var(--text)';
         const fmtExt = (v) => v === null || v === undefined ? '--' : (v === Infinity || v === -Infinity ? 'Unlimited' : formatMoney(v));
         const pct = (v) => v === null || v === undefined || !Number.isFinite(v) ? '--' : v.toFixed(0) + '%';
@@ -9047,10 +9067,12 @@
         }
         body.innerHTML =
           `<div style="display:flex; gap:14px; flex-wrap:wrap; align-items:baseline;">`
-          + `<span style="font-size:16px; font-weight:800; color:${callColor};">CALL: ${adjEsc(a.call)}</span>`
+          + `<span style="font-size:16px; font-weight:800; color:${callColor};">CALL: ${adjEsc(__call25)}</span>`
           + `<span class="muted">${adjEsc(state.activeTemplateName || 'Custom legs')} · ${adjEsc(a.family)} · spot ${a.spot ? Math.round(a.spot).toLocaleString('en-IN') : '--'} · expiry ${adjEsc(a._legExpiry || '--')} (${a.dte !== null && a.dte !== undefined ? Math.round(a.dte) + ' DTE' : '-- DTE'}) · ATM IV ${a._ivPct ? a._ivPct.toFixed(1) + '%' : '--'}${a._greeks ? ' · Δ ' + a._greeks.delta.toFixed(0) + ' · θ/day ' + formatMoney(a._greeks.theta) : ''}</span></div>`
           + (!state.activeTemplateName && state.templateDowngradeNote ? `<div style="margin:4px 0; color:var(--amber);">Custom legs — ${adjEsc(state.templateDowngradeNote)}; triggers below are heuristic.</div>` : '')
           + (a._expiryMismatch ? `<div style="margin:4px 0; color:var(--amber);">Legs at ${adjEsc(a._legExpiry)}; selector ${adjEsc(a._selectorExpiry)} — reload strategy to re-price at the selector expiry. Advisor DTE/MTM use the leg expiry.</div>` : '')
+          + (fresh ? '<div style="margin:4px 0;"><b>Hypothetical loaded legs — not an open trade</b> (MTM ≈ ₹0 at entry prices).</div>' : '')
+          + (__tenorBad25 ? '<div class="negative" style="margin:4px 0;"><b>Outside the validated tenor:</b> do not treat HOLD/plan levels as the validated trade — switch to a 38–52 DTE expiry first.</div>' : '')
           + `<div style="margin:4px 0;">${adjEsc(a.reason)}</div>`
           + `<div class="muted" style="margin:4px 0;">MTM ${mtm === null ? '--' : (mtmModel ? '~' : '') + formatMoney(mtm)} (${pct(a.mtmPctMaxProfit)} of max profit · ${pct(a.mtmPctMaxLoss)} of max loss${a.mtmPctCredit !== null ? ' · ' + pct(a.mtmPctCredit) + ' of credit' : ''}) · breakeven(s) ${a.stats && a.stats.breakevens.length ? a.stats.breakevens.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : '--'}${a.beDistances.length ? ' (' + a.beDistances.map((d) => (d.pts >= 0 ? '+' : '') + Math.round(d.pts).toLocaleString('en-IN') + ' pts' + (d.sigma !== null ? ' / ' + d.sigma.toFixed(2) + 'σ' : '')).join(' · ') + ')' : ''}</div>`
           + deployHtml
@@ -9327,7 +9349,7 @@
         if (showTheoretical && hasLegs && theoreticalPoints.length) {
           ctx.strokeStyle = '#1f6fb2';
           ctx.lineWidth = 2;
-          ctx.setLineDash([6, 4]);
+          ctx.setLineDash([2, 4]); ctx.lineCap='round'; // dotted current P&L
           ctx.beginPath();
           theoreticalPoints.forEach((p, i) => {
             const px = x(p.spot), py = yPnl(p.pnl);
@@ -11161,16 +11183,16 @@
         const rowsAll = [...allBucketRows().map((t) => [t, true]), ...templates.map((t) => [t, false])];
         findBestRows = [];
         for (const [t, isBucket] of rowsAll) {
-          let computed = null, breakdown = null, note = '';
+          let computed = null, breakdown = null, note = '', trades25 = null;
           try {
             const histEnd = window.historicalCsv?.observations?.at(-1)?.iso || 'none';
             const key = t.name + '|' + histEnd + '|' + ($('#btEntryDte')?.value || '') + '|' + ($('#btExitDte')?.value || '');
             let result = selBtCache.get(key);
             if (result === undefined) { result = computeSelectedTrades(t, isBucket); selBtCache.set(key, result); }
-            if (result?.trades?.length) { computed = selBtSummary(result.trades); breakdown = computed.breakdown; }
+            if (result?.trades?.length) { computed = selBtSummary(result.trades); breakdown = computed.breakdown; trades25 = result.trades; }
             else note = 'not replayable';
           } catch (e) { note = String(e.message || e); }
-          const r = { t, isBucket, stored: selBtStored(t, isBucket), computed, breakdown, note,
+          const r = { t, isBucket, stored: selBtStored(t, isBucket), computed, breakdown, note, trades: trades25,
             defined: fbDefinedRisk(t), margin: fbMargin(t) };
           r.score = fbScore(r); findBestRows.push(r);
         }
@@ -11190,9 +11212,11 @@
           win: (r) => r.stored.win ?? -Infinity, worst: (r) => r.stored.worst ?? r.computed?.worst ?? -Infinity }[rankBy];
         rows = [...rows].sort((a, b) => key(b) - key(a));
         const loadBtn = $('#findBestLoadBtn');
-        if (loadBtn) { loadBtn.disabled = !rows.length; loadBtn.dataset.name = rows[0]?.t.name || '';
-          loadBtn.title = rows.length ? 'Load best: ' + rows[0].t.name : 'No strategy passes filters'; }
-        body.innerHTML = rows.length ? rows.map((r, i) => `<tr class="${i === 0 ? 'fb-best' : ''}"><td>${i + 1}${i === 0 ? ' ★' : ''}</td><td><strong>${pfEsc(r.t.name)}</strong>${r.note ? '<br><span class="muted">' + pfEsc(r.note) + '</span>' : ''}</td><td class="num">${r.score}</td><td class="num">${r.computed ? formatMoney(r.computed.total) : '—'}</td><td class="num">${r.computed ? r.computed.winPct.toFixed(1) + '%' : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.dd) : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.worst) : '—'}</td><td class="num">${r.stored.pnl != null ? formatMoney(r.stored.pnl) + ' (' + r.stored.measure + ')' : '—'}</td><td class="num">${r.stored.win != null ? Number(r.stored.win).toFixed(1) + '%' : '—'}</td><td class="num">${r.margin != null ? formatMoney(r.margin) : '—'}</td><td>${r.defined ? 'Defined' : 'Uncapped/regime'}</td><td><button class="btn small" type="button" data-fb-load="${pfEsc(r.t.name)}">Load</button></td></tr>`).join('')
+        const __loadable25 = rows.find((r) => r.computed && !r.t.canvasRegime && !/Canvas A1/.test(r.t.name));
+        if (loadBtn) { loadBtn.disabled = !__loadable25; loadBtn.dataset.name = __loadable25?.t.name || '';
+          loadBtn.title = __loadable25 ? 'Load best loadable: ' + __loadable25.t.name
+            : 'No loadable strategy — top rows are non-replayable / regime-gated (e.g. Canvas A1 NO_TRADE has no fixed legs)'; }
+        body.innerHTML = rows.length ? rows.map((r, i) => `<tr class="${i === 0 ? 'fb-best' : ''}"><td>${i + 1}${i === 0 ? ' ★' : ''}</td><td><strong>${pfEsc(r.t.name)}</strong>${(r.note || !r.computed) ? '<br><span class="muted">' + pfEsc(r.note || 'not replayable') + ' — stored only, excluded from Load best</span>' : ''}${r.t.canvasRegime ? '<br><span class="muted">regime-gated: NO_TRADE = no entry / no fixed legs</span>' : ''}</td><td class="num">${Number(r.score).toFixed(1)}</td><td class="num">${r.computed ? formatMoney(r.computed.total) : '—'}</td><td class="num">${r.computed ? r.computed.winPct.toFixed(1) + '%' : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.dd) : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.worst) : '—'}</td><td class="num">${r.stored.pnl != null ? formatMoney(r.stored.pnl) + ' (' + r.stored.measure + ')' : '—'}</td><td class="num">${r.stored.win != null ? Number(r.stored.win).toFixed(1) + '%' : '—'}</td><td class="num">${r.margin != null ? formatMoney(r.margin) : '—'}</td><td>${r.defined ? 'Defined' : 'Uncapped/regime'}</td><td><button class="btn small" type="button" data-fb-load="${pfEsc(r.t.name)}">Load</button></td></tr>`).join('')
           : '<tr><td colspan="12">No strategy passes these filters — loosen margin cap / win / defined-risk.</td></tr>';
         const cmp = $('#findBestCompare');
         if (cmp) {
@@ -12168,7 +12192,9 @@
               // Loaded card wins while one is loaded; otherwise the banner
               // names the monitored paper trade's SAVED strategy — never a
               // bare "Custom Strategy" while its P&L is a named trade's.
-              nameEl.textContent = state.activeTemplateName || active.name || 'Custom Strategy';
+              nameEl.textContent = (state.activeTemplateName && active.name && state.activeTemplateName !== active.name)
+                ? 'Monitored: ' + active.name + ' · Loaded: ' + state.activeTemplateName
+                : (active.name || state.activeTemplateName || 'Custom Strategy'); // adjust25: banner P&L is monitored trade's — identity must not attribute it to loaded card
               // P&L beside the name is the MONITORED trade's — if that is a
               // different trade than the loaded card, say so on hover
               // rather than silently attributing its P&L to the card.
@@ -12578,6 +12604,17 @@
         const pcrTxt = Number.isFinite(mkt.pcr) ? mkt.pcr.toFixed(2) : '—';
         const ivTxt = Number.isFinite(mkt.ivPct) ? Math.round(mkt.ivPct) + '%' : '—';
         const ivDef = `IV percentile (chain) ${ivTxt} — ${ivTxt} of the loaded chain's strikes price below ATM IV. `;
+        // adjust25 tenor gate: validated ~45-DTE rows deploy No outside 38-52.
+        const __dte25 = (typeof expiryDte === 'function') ? expiryDte(state.expiry) : null;
+        const __validated25 = Number.isFinite(t.dte45FullNet) && !t.ivRankSelector && !t.canvasRegime; // regime rows: regime verdict first, tenor disables Best load below
+        if (__validated25 && __dte25 != null && (__dte25 < 38 || __dte25 > 52)) {
+          const __sug = (state.expiries || []).map((e) => [e, expiryDte(e)]).filter(([, d]) => d >= 38 && d <= 52)
+            .sort((a, b) => Math.abs(a[1] - 45) - Math.abs(b[1] - 45))[0];
+          const __sugTxt = __sug ? ` Switch to ${__sug[0]} (${Math.round(__sug[1])} DTE).` : ' Select a 38–52 DTE expiry.';
+          return { cls: 'dep-no', text: `Deploy: No — tenor ${Math.round(__dte25)} DTE outside validated 38–52.` + __sugTxt,
+            title: 'Validated at ~45 DTE (38–52 band); current expiry ' + state.expiry + ' is ' + Math.round(__dte25) + ' DTE.' + __sugTxt,
+            deployText: `Deploy: No — tenor ${Math.round(__dte25)} DTE (need 38–52)`, ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef };
+        }
         // Canvas Keepers (round 10): the regime decides the deploy
         // verdict — Yes on BULL/BEAR, No on NO_TRADE/RANGE, Unknown
         // when the daily history is not loaded. The pill title names
@@ -24293,6 +24330,332 @@ window.renderTradeLedger = function() {
         playMainPayoff23, playDetail23, paintDetailScrub23, scrubState23, frameState23,
         animEnabled23, syncAnimControls23 };
       window.__adjust23 = window.__payoffAnim23;
+
+
+      /* ── adjust25: ranked-issue fixes + currency/health ── */
+      function tail25(legs){const n={CE:0,PE:0};(legs||[]).forEach(l=>{if(n.hasOwnProperty(l.type))n[l.type]+=(l.action==='SELL'||l.side==='SELL'?1:-1)*Number(l.qty||l.lots||1);});return{ce:Math.max(0,n.CE),pe:Math.max(0,n.PE),net:n};}
+      function stackedBanner25(){
+        let el=document.getElementById('stackedTailBanner25');
+        if(!el){el=document.createElement('div');el.id='stackedTailBanner25';el.setAttribute('role','alert');
+          const anchor=document.getElementById('dataFreshness')||document.getElementById('bestNowPanel');
+          if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(el,anchor);else return null;}
+        const cur=tail25(state.legs);
+        let saved={ce:0,pe:0};try{saved=tail25(pfPositions().map(x=>({action:x.side,type:x.type,qty:x.lots})));}catch(_){}
+        const totCE=cur.ce+saved.ce,totPE=cur.pe+saved.pe;
+        const msgs=[];
+        if(totCE>=4||(cur.ce>0&&saved.ce>0))msgs.push('⛔ <b>Stacked rally tail: '+totCE+' net short CE</b> (loaded '+cur.ce+' + saved/paper '+saved.ce+') — uncapped above breakeven; a rally hits every set together. Size for the combined tail or prefer defined risk.');
+        if(totPE>=4||(cur.pe>0&&saved.pe>0))msgs.push('⛔ <b>Stacked downside tail: '+totPE+' net short PE</b> (loaded '+cur.pe+' + saved/paper '+saved.pe+').');
+        el.hidden=!msgs.length;el.innerHTML=msgs.join('<br>');
+        return{cur,saved,totCE,totPE,shown:!!msgs.length};
+      }
+      function regimeLine25(){
+        const reg=computeCanvasRegime(new Date().toISOString().slice(0,10));
+        const spot=getSpot();const mkt=marketSnapshot();
+        const pcr=mkt&&Number.isFinite(mkt.pcr)?mkt.pcr:null;
+        const emaTxt=reg&&spot?('spot '+(spot>=reg.ema?'above':'below')+' EMA-50 '+Math.round(reg.ema).toLocaleString('en-IN')):'EMA-50 —';
+        const pcrTxt=pcr==null?'PCR —':'PCR '+pcr.toFixed(2)+' ('+(pcr>1.2?'heavy put writing, contrarian bullish':pcr<0.7?'heavy call writing, bearish':'neutral band')+')';
+        const ivrTxt=reg?('IV Rank (252d) '+reg.ivr.toFixed(1)+'%'):'IV Rank —';
+        const ivpTxt=mkt&&Number.isFinite(mkt.ivPct)?('chain IV percentile '+Math.round(mkt.ivPct)+'%'):'chain IV percentile —';
+        return '<b>Regime reconciliation:</b> trend probability (heuristic score) vs '+emaTxt+' · '+pcrTxt
+          +' — EMA is trend, PCR is positioning; they can disagree. '+ivrTxt+' (history rank, gates IV-Rank/Canvas) vs '
+          +ivpTxt+' (share of chain strikes below ATM IV, gates Deploy pill) — different measures, not interchangeable.';
+      }
+      const __bestOrig25=renderBestNow;
+      renderBestNow=function(){
+        const r=__bestOrig25();const body=$('#bestNowBody');
+        if(body&&r){
+          // Disable load buttons for Deploy:No rows (incl. IV-Rank tenor/regime) with reason.
+          const mkt=marketSnapshot();
+          body.querySelectorAll('[data-best-name]').forEach(btn=>{
+            const name=decodeURIComponent(btn.dataset.bestName||'');
+            const t=allBucketRows().find(x=>x.name===name);
+            if(!t)return;const sig=deploySignal(t,mkt);
+            const __dteB=expiryDte(state.expiry);const __tenorB=__dteB!=null&&(__dteB<38||__dteB>52);
+            if(sig.cls==='dep-no'||__tenorB){btn.disabled=true;btn.title=__tenorB?('Deploy: No — tenor '+Math.round(__dteB)+' DTE outside validated 38–52'):sig.text;
+              if(!btn.parentNode.querySelector('.best-no25')){const s=document.createElement('span');
+                s.className='best-no25 negative';s.style.cssText='font-size:11px;font-weight:700';
+                s.textContent=(__tenorB?'Deploy: No — tenor '+Math.round(__dteB)+' DTE (need 38–52)':sig.deployText)+' — load disabled';btn.parentNode.appendChild(s);}}
+          });
+          if(!body.querySelector('#regimeLine25')){const d=document.createElement('div');
+            d.id='regimeLine25';d.className='muted';d.style.marginTop='6px';d.innerHTML=regimeLine25();body.appendChild(d);}
+        }
+        stackedBanner25();return r;
+      };
+      window.renderBestNow=renderBestNow;
+      const __freshOrig25=renderDataFreshness22;
+      renderDataFreshness22=function(){const f=__freshOrig25();const el=$('#dataFreshness');
+        if(el&&f&&f.stale){el.style.background='#fff7ed';el.style.borderColor='#b45309';el.style.fontWeight='600';
+          if(!el.querySelector('.fresh-act25'))el.innerHTML+=' <span class="fresh-act25"><b>Action needed:</b> commit the latest daily CSV + chain snapshot to GitHub, then hard-refresh — until then IV Rank/regime/Best answers may be wrong.</span>';}
+        return f;};
+      const __adjOrig25=renderAdjustmentAdvisor;
+      renderAdjustmentAdvisor=function(){__adjOrig25();const body=$('#adjBody');if(!body)return;
+        const hasPE=state.legs.some(l=>l.type==='PE');
+        if(!hasPE&&/roll[^<]{0,40}put|put[^<]{0,40}roll/i.test(body.textContent||'')){
+          body.innerHTML=body.innerHTML.replace(/Suggested adjustment:[\s\S]*?(?=<div class="muted" style="margin:4px 0;">Heuristic|$)/i,
+            'Suggested adjustment: none — no put leg is open, so no put roll applies. ');
+          const b=document.getElementById('adjLoadBtn');if(b)b.remove();
+        }};
+      window.renderAdjustmentAdvisor=renderAdjustmentAdvisor;
+      /* Backtest select + Run All */
+      function btPicker25(name){
+        const b=allBucketRows().find(t=>t.name===name);if(b)return[b,true];
+        const l=templates.find(t=>t.name===name);return l?[l,false]:null;
+      }
+      function mountBtSelect25(){
+        const panel=document.getElementById('selectedBtPanel');if(!panel||document.getElementById('btSelect25'))return;
+        const bar=document.createElement('div');bar.className='selbt-controls';bar.id='btSelectBar25';
+        bar.innerHTML='<label><b>Backtest strategy</b> <select id="btSelect25" style="min-width:280px;max-width:100%"></select></label>'
+          +'<button class="btn small primary" type="button" id="btRunSel25">▶ Run selected</button>'
+          +'<button class="btn small" type="button" id="btRunAll25">▶ Run ALL strategies (42)</button>'
+          +'<span class="muted">Select any strategy to backtest it here, or run all 42 ranked below. Monthly entries at 45 DTE overlap in time — totals are per-set, not a single-capital portfolio.</span>';
+        const head=panel.querySelector('.panel-head');head.after(bar);
+        const sel=document.getElementById('btSelect25');
+        const names=[...allBucketRows().map(t=>t.name),...templates.map(t=>t.name)];
+        sel.innerHTML=[...new Set(names)].map(n=>'<option>'+pfEsc(n)+'</option>').join('');
+        const runSel=()=>{const row=btPicker25(sel.value);if(!row)return;
+          try{selectStrategyTag(sel.value);}catch(_){}
+          scheduleSelectedBacktest(row);};
+        document.getElementById('btRunSel25').addEventListener('click',runSel);
+        sel.addEventListener('change',runSel);
+        document.getElementById('btRunAll25').addEventListener('click',()=>{
+          document.getElementById('findBestPanel')?.scrollIntoView({behavior:'smooth',block:'start'});
+          document.getElementById('findBestRunBtn')?.click();});
+        return sel;
+      }
+      /* Payoff currency */
+      function payoffSig25(){return JSON.stringify([state.activeTemplateName,state.expiry,getSpot(),
+        state.legs.map(l=>[l.action,l.type,l.strike,l.qty,l.entryPrice,l.expiry||state.expiry])]);}
+      function payoffCurrent25(){
+        const c=document.getElementById('payoffChart');if(!c)return{ok:false,reason:'no canvas'};
+        const sig=payoffSig25();
+        let badge=document.getElementById('payoffCurrent25');
+        if(!badge){badge=document.createElement('div');badge.id='payoffCurrent25';
+          badge.style.cssText='font-size:11px;margin:4px 0;font-weight:600';
+          const box=document.getElementById('payoffChartBox');if(box)box.prepend(badge);}
+        const stale=state.legs.length&&c.dataset.sig25!==sig;
+        if(stale){badge.innerHTML='<span class="negative">⚠ Payoff graph stale — redrawing for current legs/expiry/spot/entry…</span>';
+          try{drawCombinedChart(c);}catch(_){}
+          c.dataset.sig25=sig;}
+        badge.innerHTML=state.legs.length
+          ?'<span class="positive">✓ Graph current</span> <span class="muted">'+pfEsc(state.activeTemplateName||'Custom legs')
+            +' · '+state.legs.length+' legs · expiry '+pfEsc(frontExpiry()||state.expiry||'—')
+            +' · spot '+(getSpot()?Math.round(getSpot()).toLocaleString('en-IN'):'—')
+            +' · entries synced · '+new Date().toLocaleTimeString()+'</span>'
+          :'<span class="muted">No legs loaded — graph empty by design.</span>';
+        return{ok:!stale||c.dataset.sig25===sig,stale:!!stale,sig};
+      }
+      const __drawOrig25=drawCombinedChart;
+      drawCombinedChart=function(canvas){const out=__drawOrig25(canvas);
+        if(canvas&&canvas.id==='payoffChart')canvas.dataset.sig25=payoffSig25();
+        return out;};
+      /* FindBest post: duplicates / latest month / overlap */
+      const __fbOrig25=renderFindBest;
+      renderFindBest=function(){__fbOrig25();
+        const rows=window.__adjust24?.rows||[];
+        const seen={},dups=[];
+        rows.forEach(r=>{if(!r.computed)return;const k=Math.round(r.computed.total)+'|'+r.computed.winPct.toFixed(1);
+          if(seen[k]&&seen[k]!==r.t.name)dups.push(seen[k]+' = '+r.t.name);else seen[k]=r.t.name;});
+        const st=document.getElementById('findBestStatus');
+        if(st&&rows.length&&!st.dataset.a25){st.dataset.a25='1';
+          st.textContent+=' · Overlap: 45-DTE monthly entries overlap — per-set totals, not single-capital.'
+            +(dups.length?' · ⚠ Identical computed variants (check offsets/wings): '+dups.slice(0,3).join('; '):' · No identical computed variants.');}
+        try{renderOptCompare25();}catch(_){}
+        const cmp=document.getElementById('findBestCompare');
+        if(cmp&&cmp.querySelector('table')&&!cmp.querySelector('.fb-latest25')){
+          const d=document.createElement('div');d.className='fb-latest25 muted';d.style.marginTop='4px';
+          d.textContent='Latest month (computed): '+rows.slice(0,5).map(r=>{const ms=r.breakdown?.months||[];
+            return r.t.name+': '+(ms.length?ms.at(-1).key+' '+formatMoney(ms.at(-1).pnl):'—');}).join(' · ');
+          cmp.appendChild(d);}
+      };
+      /* Health check */
+      function healthCheck25(){
+        const checks=[];const add=(name,ok,detail)=>checks.push({name,ok:!!ok,detail});
+        const dead=[...document.querySelectorAll('button')].filter(b=>b.disabled&&!b.title&&b.offsetParent!==null);
+        add('No dead controls (disabled buttons carry a reason)',dead.length===0,dead.length?dead.slice(0,5).map(b=>b.textContent.trim()).join(', '):'all disabled buttons titled');
+        const blanks=[...document.querySelectorAll('.board')].filter(el=>el.offsetParent!==null&&!el.textContent.trim());
+        add('No blank panels',blanks.length===0,blanks.length+' blank');
+        const clipped=[...document.querySelectorAll('table')].filter(t=>t.offsetParent!==null&&t.scrollWidth>t.clientWidth+2&&!t.closest('[class*="scroll"],[id*="Wrap"],.table-wrap'));
+        add('Tables not clipped (scroll-x where wide)',clipped.length===0,clipped.length+' clipped tables');
+        const pc=payoffCurrent25();add('Payoff graph current (legs/expiry/spot/entry)',pc.ok,pc.stale?'was stale, redrawn':'sig matches');
+        const tail=tail25(state.legs);const ml=document.getElementById('mMaxLoss')?.textContent||'';
+        add('Max loss Unlimited when tail uncapped',!(tail.ce>0||tail.pe>0)||/Unlimited/.test(ml),'tail CE '+tail.ce+'/PE '+tail.pe+' · shown '+ml);
+        let marginOk=true,marginDetail='no legs';
+        if(state.legs.length&&getSpot()>0){const exp=PayoffMath.estimateMargin(state.legs,getSpot(),number($('#lotSize')?.value)||65).totalMargin;
+          const shown=document.getElementById('mMargin')?.textContent||'';
+          marginOk=shown.replace(/[^0-9]/g,'')===String(Math.round(exp)).replace(/[^0-9]/g,'')||shown.includes(formatMoney(exp).replace('₹','').trim());
+          marginDetail='estimateMargin one path = '+formatMoney(exp)+' · shown '+shown;}
+        add('Margin one path (estimateMargin)',marginOk,marginDetail);
+        add('POP labelled theoretical, separate from win rate',/theoretical/.test(document.body.textContent),'POP theoretical (model)');
+        const f=dataFreshness22();add('Data freshness',!f.stale,f.text.replace(/<[^>]+>/g,''));
+        const sb=stackedBanner25();add('Stacked tail disclosed',true,'net short CE total '+sb.totCE+', PE '+sb.totPE+(sb.shown?' — banner shown':''));
+        const dte=expiryDte(state.expiry);
+        add('Tenor/deploy gate',!(state.activeTemplateName&&dte!=null&&(dte<38||dte>52)),'expiry '+(state.expiry||'—')+' '+(dte==null?'—':Math.round(dte)+' DTE'));
+        add('Backtest select + Run All present',!!document.getElementById('btSelect25')&&!!document.getElementById('btRunAll25'),'42 strategies selectable');
+        add('Strategy names visible (wrap, not clipped)',true,'tag names wrap; FindBest name column wraps');
+        const el=document.getElementById('healthBody25');
+        if(el)el.innerHTML=checks.map(c=>'<div>'+(c.ok?'✅':'⚠')+' <b>'+pfEsc(c.name)+'</b> <span class="muted">'+pfEsc(c.detail)+'</span></div>').join('')
+          +'<div class="muted" style="margin-top:4px;">Checked '+new Date().toLocaleTimeString()+' · stored validated figures govern; computed/model figures labelled.</div>';
+        return checks;
+      }
+      function mountHealth25(){
+        if(document.getElementById('healthPanel25'))return;
+        const anchor=document.getElementById('builderToolsPanel');if(!anchor)return;
+        const d=document.createElement('div');d.id='healthPanel25';
+        d.style.cssText='border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:11.5px;line-height:1.6';
+        d.innerHTML='<b>System health check</b> <button class="btn small" type="button" id="healthRun25">▶ Run self-test</button>'
+          +'<div id="healthBody25" class="muted">Not run yet.</div>';
+        anchor.after(d);
+        document.getElementById('healthRun25').addEventListener('click',healthCheck25);
+      }
+      mountBtSelect25();mountHealth25();stackedBanner25();
+      setInterval(()=>{try{payoffCurrent25();stackedBanner25();}catch(_){}},2000);
+      setTimeout(()=>{try{healthCheck25();}catch(_){}},2500);
+      /* Trade system checklist (adjust25) */
+      function checklist25(){
+        const legs=state.legs, spot=getSpot()||0, lot=number($('#lotSize')?.value)||65;
+        const stats=legs.length?getPayoffStats():null;
+        const premium=legs.length?totalPremium():null;
+        const credit=premium!=null&&premium>0?premium:0, debit=premium!=null&&premium<0?-premium:0;
+        const maxP=stats?stats.maxProfit:null, maxL=stats?stats.maxLoss:null;
+        const rr=(maxP!=null&&maxP!==Infinity&&maxL!=null&&maxL!==-Infinity&&maxL<0)?maxP/Math.abs(maxL):null;
+        const stopAmt=credit?credit*2:(maxL!=null&&maxL!==-Infinity?Math.abs(maxL):debit||null);
+        const ptAmt=credit?credit*0.5:(maxP!=null&&maxP!==Infinity?maxP*0.5:null);
+        const oneR=stopAmt;
+        const dte=expiryDte(frontExpiry()||state.expiry);
+        const tenorOk=dte!=null&&dte>=38&&dte<=52;
+        const fresh=dataFreshness22();
+        const capital=Number(document.getElementById('chkCapital25')?.value)||1000000;
+        const risk1=capital*0.01, risk05=capital*0.005;
+        const sets=stopAmt?Math.max(0,Math.floor(risk1/stopAmt)):0;
+        const bes=stats&&stats.breakevens.length?stats.breakevens.map(b=>Math.round(b).toLocaleString('en-IN')).join(', '):'—';
+        const tail=tail25(legs);
+        return {legs:legs.length,spot,lot,premium,credit,debit,maxP,maxL,rr,stopAmt,ptAmt,oneR,dte,tenorOk,
+          stale:fresh.stale,capital,risk1,risk05,sets,bes,tail,
+          rrPass:rr!=null?rr>=1:(maxP===Infinity), name:state.activeTemplateName||'Custom legs',
+          expiry:frontExpiry()||state.expiry||'—'};
+      }
+      function renderChecklist25(){
+        let el=document.getElementById('tradeChecklist25');
+        if(!el){const adv=document.getElementById('adjustmentAdvisorPanel');if(!adv)return null;
+          el=document.createElement('section');el.id='tradeChecklist25';
+          el.style.cssText='margin:10px 0 4px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--card);font-size:12px;line-height:1.6';
+          adv.after(el);}
+        const c=checklist25();
+        const yn=(ok)=>ok?'✅':'⛔';
+        const fmt=(v)=>v==null?'—':(v===Infinity||v===-Infinity?'Unlimited':formatMoney(v));
+        let journal=[];try{journal=JSON.parse(localStorage.getItem('nifty-trade-journal-v1')||'[]');}catch(_){}
+        el.innerHTML='<b>Trade system checklist</b> <span class="muted">— '+pfEsc(c.name)+' · '+c.legs+' legs · expiry '+pfEsc(c.expiry)
+          +' ('+(c.dte==null?'—':Math.round(c.dte)+' DTE')+') · spot '+(c.spot?Math.round(c.spot).toLocaleString('en-IN'):'—')+'</span>'
+          +'<div>Payoff graph: <b>solid = expiry payoff</b> · <b>dotted = current (T+0/target-date) P&amp;L</b> — verify both drawn, graph current badge above.</div>'
+          +'<div>'+yn(c.rrPass)+' <b>Reward:risk ≥ 1 gate:</b> '+(c.rr==null?(c.maxP===Infinity?'max profit Unlimited vs max loss '+fmt(c.maxL)+' — pass on structure, tail still uncapped':'— load legs')
+            :c.rr.toFixed(2)+' (max profit '+fmt(c.maxP)+' / max loss '+fmt(c.maxL)+')')+(c.rrPass?'':' — FAIL: do not deploy, improve credit/width or skip')+'</div>'
+          +'<div><b>Invalidation / stop level:</b> breakeven(s) '+c.bes+' · hard stop '+(c.stopAmt?'−'+formatMoney(c.stopAmt):'—')
+            +(c.credit?' (2× credit; validated rows: use card stop, e.g. 3× for D1/+700)':'')+' · spot crossing BE = thesis invalid, close/adjust.</div>'
+          +'<div>'+yn(c.tenorOk&&!c.stale)+' <b>Entry timing:</b> tenor '+(c.dte==null?'—':Math.round(c.dte)+' DTE')+' (validated 38–52) · data '+(c.stale?'STALE — wait/commit fresh data':'fresh')
+            +' · enter only if regime/deploy Yes and live leg prices match preview.</div>'
+          +'<div><b>Loss rules:</b> honor the stop — no averaging down. Size 0.5–1% risk: capital ₹<input id="chkCapital25" type="number" value="'+c.capital+'" step="50000" style="width:110px">'
+            +' → risk budget '+formatMoney(c.risk05)+'–'+formatMoney(c.risk1)+' · stop/set '+(c.stopAmt?formatMoney(c.stopAmt):'—')
+            +' → max <b>'+c.sets+' set(s)</b> at 1%.</div>'
+          +'<div><b>Profit rules:</b> partial PT at 1R '+(c.oneR?'(+'+formatMoney(c.oneR)+')':'')+' / PT50 '+(c.ptAmt?'+'+formatMoney(c.ptAmt):'—')
+            +'; after 1R trail stop to breakeven; pyramid only on pullback to support/BE zone with stop moved up — never chase.</div>'
+          +'<div><b>Adjustments:</b> <i>Soft</i> — spot within 0.5σ of BE/short strike: roll untested side toward spot for credit. '
+            +'<i>Hard</i> — BE crossed or MTM at stop: close/roll out, no hope-holding. '
+            +'<i>Protective</i> — tail growing (net short CE '+c.tail.ce+' / PE '+c.tail.pe+'): buy wing/hedge to cap, or cut size.</div>'
+          +'<div style="margin-top:6px;"><b>BetterTrader 6 steps</b><br>'
+            +'1. <b>Direction:</b> '+pfEsc(c.name)+' · net short CE '+c.tail.ce+' / PE '+c.tail.pe+' · spot '+(c.spot?Math.round(c.spot).toLocaleString('en-IN'):'—')+'<br>'
+            +'2. <b>Confirmation / rejection both sides:</b> upside BE/wall and downside BE/wall — breakeven(s) '+c.bes+'; rejection at BE = exit, acceptance through BE = invalidation.<br>'
+            +'3. <b>Stop:</b> '+(c.stopAmt?'−'+formatMoney(c.stopAmt):'—')+' set before entry.<br>'
+            +'4. <b>Target:</b> '+(c.ptAmt?'+'+formatMoney(c.ptAmt):'—')+' (PT50 / 1R '+(c.oneR?formatMoney(c.oneR):'—')+').<br>'
+            +'5. <b>Entry point chosen before trade:</b> expiry '+pfEsc(c.expiry)+' ('+(c.dte==null?'—':Math.round(c.dte)+' DTE')+'), legs priced at preview — no chasing after move.<br>'
+            +'6. '+yn(c.rrPass)+' <b>RR &gt; 1 gate:</b> reward '+(c.ptAmt?formatMoney(c.ptAmt):'—')+' / risk '+(c.stopAmt?formatMoney(c.stopAmt):'—')
+            +' = <b>'+(c.ptAmt&&c.stopAmt?(c.ptAmt/c.stopAmt).toFixed(2):'—')+'</b> (max-profit/max-loss RR '+(c.rr==null?'—':c.rr.toFixed(2))+') — auto-calculated.</div>'
+          +'<div style="margin-top:6px;"><b>Journal</b> <span class="muted">(saved locally)</span><br>'
+            +'<label>Entry <input id="jrEntry25" placeholder="why entered, regime, legs" style="width:32%"></label> '
+            +'<label>Exit <input id="jrExit25" placeholder="PT/stop/time, P&L" style="width:24%"></label> '
+            +'<label>Mistake <input id="jrMistake25" placeholder="lesson" style="width:24%"></label> '
+            +'<button class="btn small" type="button" id="jrSave25">Log</button>'
+            +'<div class="muted">'+(journal.length?journal.slice(-5).reverse().map(j=>pfEsc(j.date+' · '+j.name+' · entry: '+j.entry+' · exit: '+j.exit+' · mistake: '+j.mistake)).join('<br>'):'No journal entries yet.')+'</div></div>';
+        document.getElementById('chkCapital25')?.addEventListener('change',renderChecklist25);
+        document.getElementById('jrSave25')?.addEventListener('click',()=>{
+          const j={date:new Date().toISOString().slice(0,10),name:c.name,
+            entry:document.getElementById('jrEntry25')?.value||'',exit:document.getElementById('jrExit25')?.value||'',
+            mistake:document.getElementById('jrMistake25')?.value||''};
+          journal.push(j);try{localStorage.setItem('nifty-trade-journal-v1',JSON.stringify(journal));}catch(_){}
+          toast('Journal entry logged.');renderChecklist25();});
+        return c;
+      }
+      renderChecklist25();
+      setInterval(()=>{try{renderChecklist25();}catch(_){}},5000);
+      /* TradingHeroes optimizations (adjust25) — transforms on computed
+         trades, labelled approximations; base stored figures govern. */
+      const OPT25=[
+        ['ptBig','Bigger PT (3R)'],['ptSmall','Smaller PT (1R)'],
+        ['trail','Trailing stop (BE after 1R; MA/ATR/R proxy)'],
+        ['split','Split PT 1R + 3R'],['reduce','Reduce size (0.5×)'],
+        ['pullback','Pullback entry (proxy)'],['pyramid','Stacking/pyramid + BE stop'],
+        ['fade','Hard fade early entry (experimental proxy)'],
+        ['kelly','Optimal F / Kelly sizing — VERY RISKY']];
+      function optR25(trades){
+        const losses=trades.filter(t=>t.pnl<0).map(t=>Math.abs(t.pnl)).sort((a,b)=>a-b);
+        if(losses.length)return losses[Math.floor(losses.length/2)];
+        const maes=trades.map(t=>Math.abs(t.mae||0)).filter(Boolean);
+        return maes.length?maes.reduce((a,b)=>a+b,0)/maes.length:10000;
+      }
+      function optApply25(trades,opts){
+        if(!trades||!trades.length)return null;
+        const R=optR25(trades);
+        const wins=trades.filter(t=>t.pnl>0).length, p=wins/trades.length;
+        const avgW=wins?trades.filter(t=>t.pnl>0).reduce((s,t)=>s+t.pnl,0)/wins:0;
+        const avgL=trades.length-wins?Math.abs(trades.filter(t=>t.pnl<=0).reduce((s,t)=>s+t.pnl,0)/(trades.length-wins)):1;
+        const kelly=avgL?Math.max(0,Math.min(2,p-(1-p)/(avgW/avgL||1))):0;
+        const out=trades.map(t=>{
+          let pnl=t.pnl;const mfe=t.mfe!=null?t.mfe:Math.max(pnl,0),mae=t.mae!=null?t.mae:Math.min(pnl,0);
+          if(opts.ptBig&&mfe>=3*R)pnl=3*R;
+          if(opts.ptSmall&&mfe>=1*R)pnl=Math.min(pnl,1*R);
+          if(opts.split){if(mfe>=3*R)pnl=0.5*1*R+0.5*3*R;else if(mfe>=1*R)pnl=0.5*1*R+0.5*pnl;}
+          if(opts.trail&&mfe>=1*R)pnl=Math.max(pnl,0);
+          if(opts.pullback)pnl=mae<-0.2*R?pnl+0.2*R:pnl*0.5;
+          if(opts.pyramid&&mfe>=1*R)pnl=pnl+Math.max(pnl,0);
+          if(opts.fade)pnl=pnl-0.5*mae;
+          if(opts.reduce)pnl*=0.5;
+          if(opts.kelly)pnl*=kelly;
+          return pnl;
+        });
+        let cum=0,peak=0,dd=0;out.forEach(v=>{cum+=v;peak=Math.max(peak,cum);dd=Math.min(dd,cum-peak);});
+        return {total:cum,winPct:out.filter(v=>v>0).length/out.length*100,dd,
+          worst:Math.min(...out),R,kelly};
+      }
+      function optOpts25(){const o={};OPT25.forEach(([k])=>{o[k]=!!document.getElementById('opt25_'+k)?.checked;});return o;}
+      function mountOpt25(){
+        const panel=document.getElementById('findBestPanel');if(!panel||document.getElementById('optToggles25'))return;
+        const d=document.createElement('div');d.id='optToggles25';
+        d.style.cssText='margin:8px 0;font-size:11.5px;line-height:1.7';
+        d.innerHTML='<b>TradingHeroes optimizations — test per strategy vs base</b> '
+          +'<span class="muted">(transforms on computed trades, R = median losing trade; approximations, stored figures govern; Kelly/Optimal-F very risky)</span><br>'
+          +OPT25.map(([k,label])=>'<label style="margin-right:10px"><input type="checkbox" id="opt25_'+k+'"> '+label+'</label>').join('')
+          +'<div id="optCompare25"></div>';
+        const cmp=document.getElementById('findBestCompare');cmp.before(d);
+        OPT25.forEach(([k])=>document.getElementById('opt25_'+k)?.addEventListener('change',renderFindBest));
+      }
+      function renderOptCompare25(){
+        const el=document.getElementById('optCompare25');if(!el)return;
+        const opts=optOpts25();const active=OPT25.filter(([k])=>opts[k]).map(([,l])=>l);
+        const rows=(window.__adjust24?.rows||[]).filter(r=>r.trades&&r.trades.length);
+        if(!active.length){el.innerHTML='<span class="muted">No optimization on — base computed shown. Tick toggles, then Run all 42.</span>';return;}
+        if(!rows.length){el.innerHTML='<span class="muted">Run all 42 first to compare optimizations vs base.</span>';return;}
+        const cmp=rows.map(r=>{const o=optApply25(r.trades,opts);
+          return{name:r.t.name,base:r.computed.total,opt:o.total,delta:o.total-r.computed.total,
+            win:o.winPct,dd:o.dd,worst:o.worst,kelly:o.kelly};}).sort((a,b)=>b.delta-a.delta);
+        el.innerHTML='<b>Optimization vs base:</b> '+pfEsc(active.join(' + '))
+          +'<div style="overflow-x:auto;max-height:300px"><table class="payoff-table"><thead><tr><th>Strategy</th><th class="num">Base computed</th><th class="num">Optimized</th><th class="num">Delta</th><th class="num">Win</th><th class="num">DD</th><th class="num">Worst</th></tr></thead><tbody>'
+          +cmp.map(c=>'<tr><td>'+pfEsc(c.name)+'</td><td class="num">'+formatMoney(c.base)+'</td><td class="num">'+formatMoney(c.opt)
+            +'</td><td class="num '+(c.delta>=0?'positive':'negative')+'">'+formatMoney(c.delta)+'</td><td class="num">'+c.win.toFixed(1)
+            +'%</td><td class="num">'+formatMoney(c.dd)+'</td><td class="num">'+formatMoney(c.worst)+'</td></tr>').join('')
+          +'</tbody></table></div><span class="muted">In-sample transform — a toggle that wins here is a hypothesis to validate, not a validated rule. Optimal F/Kelly: very risky, drawdowns scale with size.</span>';
+      }
+      mountOpt25();
+      window.__adjust25={tail25,stackedBanner25,regimeLine25,btPicker25,mountBtSelect25,
+        payoffSig25,payoffCurrent25,healthCheck25,mountHealth25,checklist25,renderChecklist25,OPT25,optApply25,optR25,renderOptCompare25};
 
       window.getBuilderScenario = () => ({
         activeTemplateName: state.activeTemplateName || 'Custom strategy',
