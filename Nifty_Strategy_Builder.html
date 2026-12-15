@@ -1704,6 +1704,7 @@
     .street .tabs { display: none; }
     /* Beginner: Trade only (paper/advanced surfaces already tier-hidden) */
     body[data-mode="beginner"] .main-tab:not([data-main-tab="trade"]) { display: none; }
+    body[data-mode="beginner"] [data-tier="advanced"] { display: none !important; }
     @media (max-width: 1270px) {
       body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(420px, 1fr) minmax(460px, 1.15fr); }
     }
@@ -2031,6 +2032,7 @@
     .strategy-info-panel { margin: 8px 10px 10px; }
     /* Adjust10: selected-strategy backtest results (full width below) */
     #selectedBtPanel { grid-column: 1 / -1; }
+    body[data-main-tab]:not([data-main-tab="trade"]):not([data-main-tab="backtest"]) #selectedBtPanel { display:none !important; }
     #selectedBtPanel .selbt-summary { display:flex; gap:14px; flex-wrap:wrap; font-size:11.5px; margin:8px 0; }
     #selectedBtPanel .selbt-summary b { font-size:13px; }
     #selectedBtPanel .selbt-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:14px; }
@@ -2400,7 +2402,7 @@
         </a>
         <a href="#backtest" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('section-backtest');" title="Backtest strategy performance">
           <span class="f-title">Backtester</span>
-          <span class="f-sub">40 strategies, walk-forward, drawdown</span>
+          <span class="f-sub">42 strategies, walk-forward, drawdown</span>
         </a>
       </div>
     </details>
@@ -3076,7 +3078,7 @@
                     <button class="btn small ghost" type="button" onclick="opstraStepTime(1.0)" title="Step forward 1 Day" style="padding:3px 7px;">+1D ▶▶</button>
                     <button class="btn small ghost" type="button" onclick="opstraStepTime(7)" title="Step forward 7 Days" style="padding:3px 7px;">+7D ▶▶</button>
                     <button class="btn small ghost" type="button" onclick="opstraStepToEnd()" title="Jump to Expiry (0 DTE)" style="padding:3px 7px;">⏭ Expiry</button>
-<select id="opstraPlaySpeed" style="padding:2px 5px; border-radius:4px; border:1px solid var(--border); font-size:11px; background:#fff;">
+<select id="opstraPlaySpeed" aria-label="Replay speed" style="padding:2px 5px; border-radius:4px; border:1px solid var(--border); font-size:11px; background:#fff;">
                       <option value="1">1x</option>
                       <option value="2">2x</option>
                       <option value="5">5x</option>
@@ -3590,7 +3592,7 @@
                 <button class="sim-step" data-step="-7" type="button">|−1W</button>
                 <button class="sim-step" data-step="-1" type="button">|−1D</button>
                 <button class="sim-play" id="simPlayBtn" type="button">▶ Play</button>
-                <div class="sim-speed"><span class="lbl">Speed</span>                <select id="btSpeedMode" style="min-width:170px;">
+                <div class="sim-speed"><span class="lbl">Speed</span>                <select id="btSpeedMode" aria-label="Backtest speed" style="min-width:170px;">
                   <option value="full">Full (all expiries)</option>
                   <option value="sample20">Fast: Sample 20 expiries</option>
                   <option value="sample10">Very Fast: Sample 10</option>
@@ -4061,11 +4063,11 @@
               <!-- Strategy Filter for Detailed Report -->
               <div style="margin-bottom:12px;">
                 <label style="font-size:12px; color:var(--muted); margin-right:8px;">Filter Strategy:</label>
-                <select id="btDetailStrategyFilter" style="padding:6px 10px; border-radius:6px; border:1px solid var(--border); background:var(--card); min-width:300px;">
+                <select id="btDetailStrategyFilter" aria-label="Trade detail strategy filter" style="padding:6px 10px; border-radius:6px; border:1px solid var(--border); background:var(--card); min-width:300px;">
                   <option value="all">All Strategies</option>
                 </select>
                 <label style="font-size:12px; color:var(--muted); margin-left:16px; margin-right:8px;">Year:</label>
-                <select id="btDetailYearFilter" style="padding:6px 10px; border-radius:6px; border:1px solid var(--border); background:var(--card); min-width:100px;">
+                <select id="btDetailYearFilter" aria-label="Trade detail year filter" style="padding:6px 10px; border-radius:6px; border:1px solid var(--border); background:var(--card); min-width:100px;">
                   <option value="all">All Years</option>
                 </select>
               </div>
@@ -4433,10 +4435,10 @@
                 <strong> Exit Rules (Hard Stops):</strong>
               </div>
               <label class="field tight">
-                <input type="checkbox" id="fltExit50" checked> Profit target: 50% of max credit
+                <input type="checkbox" id="fltExit50" checked disabled title="Reference rule — not a live filter"> Profit target: 50% of max credit
               </label>
               <label class="field tight">
-                <input type="checkbox" id="fltExit1x" checked> Stop loss: 1× credit received (hard)
+                <input type="checkbox" id="fltExit1x" checked disabled title="Reference rule — not a live filter"> Stop loss: 1× credit received (hard)
               </label>
               <label class="field tight">
                 <input type="checkbox" id="fltExitDte" checked disabled title="Reference rule — shown for guidance, not a live filter"> Force close: 3 DTE (gamma risk)
@@ -4814,7 +4816,7 @@
 
           <h3>Live NSE Feed</h3>
           <div class="rule-grid" style="margin-bottom:16px;">
-            <label class="field tight"><input type="checkbox" id="liveNseEnabled"> Enable Live Feed</label>
+            <label class="field tight"><input type="checkbox" id="liveNseEnabled" disabled title="Reference only — use Connect button"> Enable Live Feed</label>
             <label class="field tight">
               <span>Data Source</span>
               <select id="liveNseSource" style="min-width:240px;">
@@ -4851,10 +4853,10 @@
           <div id="angeloneConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);">
             <h4>📊 Angel One SmartAPI Setup</h4>
             <div class="rule-grid">
-              <label class="field tight"><span>API Key</span><input type="text" id="angeloneApiKey" placeholder="your_api_key" style="min-width:200px;"></label>
-              <label class="field tight"><span>Client Code</span><input type="text" id="angeloneClientCode" placeholder="your_client_code" style="min-width:200px;"></label>
-              <label class="field tight"><span>Password</span><input type="password" id="angelonePassword" placeholder="your_password" style="min-width:200px;"></label>
-              <label class="field tight"><span>TOTP Secret</span><input type="text" id="angeloneTotp" placeholder="totp_secret" style="min-width:200px;"></label>
+              <label class="field tight"><span>API Key</span><input type="text" id="angeloneApiKey" disabled title="Not implemented — do not enter secrets here" placeholder="your_api_key" style="min-width:200px;"></label>
+              <label class="field tight"><span>Client Code</span><input type="text" id="angeloneClientCode" disabled title="Not implemented — do not enter secrets here" placeholder="your_client_code" style="min-width:200px;"></label>
+              <label class="field tight"><span>Password</span><input type="password" id="angelonePassword" disabled title="Not implemented — do not enter secrets here" placeholder="your_password" style="min-width:200px;"></label>
+              <label class="field tight"><span>TOTP Secret</span><input type="password" id="angeloneTotp" disabled title="Not implemented — do not enter secrets here" placeholder="totp_secret" style="min-width:200px;"></label>
             </div>
             <button class="btn small primary" id="angeloneConnectBtn" type="button">Connect to SmartAPI WS</button>
             <span id="angeloneStatus" class="muted" style="margin-left:10px;"></span>
@@ -4876,8 +4878,8 @@
           <div id="dhanConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);">
             <h4>💰 Dhan HQ Setup</h4>
             <div class="rule-grid">
-              <label class="field tight"><span>Client ID</span><input type="text" id="dhanClientId" placeholder="your_client_id" style="min-width:200px;"></label>
-              <label class="field tight"><span>Access Token</span><input type="text" id="dhanAccessToken" placeholder="your_access_token" style="min-width:200px;"></label>
+              <label class="field tight"><span>Client ID</span><input type="text" id="dhanClientId" disabled title="Not implemented — do not enter secrets here" placeholder="your_client_id" style="min-width:200px;"></label>
+              <label class="field tight"><span>Access Token</span><input type="password" id="dhanAccessToken" disabled title="Not implemented — do not enter secrets here" placeholder="your_access_token" style="min-width:200px;"></label>
             </div>
             <button class="btn small primary" id="dhanConnectBtn" type="button">Connect to Dhan WS</button>
             <span id="dhanStatus" class="muted" style="margin-left:10px;"></span>
@@ -5088,9 +5090,9 @@
         <summary><span> Strategy Comparison Tool</span></summary>
         <div class="doc-body" style="padding:12px;">
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
-            <select id="cmpStrat1" style="min-width:200px;"></select>
-            <select id="cmpStrat2" style="min-width:200px;"></select>
-            <select id="cmpStrat3" style="min-width:200px;"></select>
+            <select id="cmpStrat1" aria-label="Compare strategy 1" style="min-width:200px;"></select>
+            <select id="cmpStrat2" aria-label="Compare strategy 2" style="min-width:200px;"></select>
+            <select id="cmpStrat3" aria-label="Compare strategy 3" style="min-width:200px;"></select>
             <button class="btn primary" type="button" onclick="runStrategyComparison()">Compare</button>
           </div>
           <div id="cmpResult" style="overflow-x:auto;"></div>
@@ -5163,7 +5165,7 @@
       <details class="board extra" id="section-scorecards" aria-label="Strategy Scorecards" data-tier="advanced">
         <summary><span> Strategy Scorecards</span></summary>
         <div class="doc-body" style="padding:12px;">
-          <select id="scorecardStrat" style="min-width:240px;"></select>
+          <select id="scorecardStrat" aria-label="Scorecard strategy" style="min-width:240px;"></select>
           <button class="btn primary" type="button" onclick="renderScorecard()" style="margin-left:8px;">Show Card</button>
           <div id="scorecardResult" style="margin-top:10px;"></div>
         </div>
@@ -5200,7 +5202,7 @@
             <button class="btn primary" type="button" onclick="exportStrategyJson()">Export JSON</button>
             <button class="btn" type="button" onclick="importStrategyJson()">Import JSON</button>
           </div>
-          <textarea id="stratJsonArea" rows="8" style="width:100%; font-family:monospace; font-size:11px;" placeholder='{"name":"...","legs":[["SELL","CE",500,1]],"entryRules":[{"dte":45}],"exitRules":["PROFIT_50_PERCENT"]}'></textarea>
+          <textarea id="stratJsonArea" aria-label="Strategy JSON" rows="8" style="width:100%; font-family:monospace; font-size:11px;" placeholder='{"name":"...","legs":[["SELL","CE",500,1]],"entryRules":[{"dte":45}],"exitRules":["PROFIT_50_PERCENT"]}'></textarea>
           <div id="stratJsonStatus" style="margin-top:6px; font-size:11px; color:var(--muted);"></div>
         </div>
       </details>
@@ -5447,7 +5449,7 @@
           <a class="btn" href="/ratio" target="_blank" rel="noopener">Open direct</a>
         </div>
         <div class="embed-wrap">
-          <iframe class="embed-frame" id="embedFrame-ratio" title="1:4 Ratio Strategy Builder" data-src="/ratio" loading="lazy"></iframe>
+          <iframe class="embed-frame" id="embedFrame-ratio" title="1:4 Ratio Strategy Builder" data-src="ratio" loading="lazy"></iframe>
           <div class="embed-status" id="embedStatus-ratio" role="status">Loading 1:4 Ratio Strategy Builder…</div>
         </div>
       </section>
@@ -5462,7 +5464,7 @@
           <a class="btn" href="/ladder" target="_blank" rel="noopener">Open direct</a>
         </div>
         <div class="embed-wrap">
-          <iframe class="embed-frame" id="embedFrame-ladder" title="Ladder Simulator" data-src="/ladder" loading="lazy"></iframe>
+          <iframe class="embed-frame" id="embedFrame-ladder" title="Ladder Simulator" data-src="ladder" loading="lazy"></iframe>
           <div class="embed-status" id="embedStatus-ladder" role="status">Loading Ladder Simulator…</div>
         </div>
       </section>
@@ -11175,10 +11177,10 @@
       }
       function fbScore(r) {
         const pnl = r.stored.pnl ?? r.computed?.total ?? 0;
-        const dd = Math.abs(r.stored.dd ?? r.computed?.dd ?? 0) || 1;
+        const dd = Math.max(25000, Math.abs(r.stored.dd ?? r.computed?.dd ?? 0));
         const win = r.stored.win ?? r.computed?.winPct ?? 0;
         const worst = Math.abs(r.stored.worst ?? r.computed?.worst ?? 0);
-        return Math.round((pnl / dd) * 40 + win + (pnl > 0 ? 20 : -20) - Math.min(30, worst / 10000));
+        return Math.round(Math.max(-200, Math.min(300, (pnl / dd) * 40 + win + (pnl > 0 ? 20 : -20) - Math.min(30, worst / 10000))));
       }
       async function runFindBest() {
         const status = $('#findBestStatus'), body = $('#findBestBody');
@@ -18048,7 +18050,7 @@ function finishBacktest() {
       });
 
       // Historical CSV import and provenance.
-      window.window.historicalCsv = null;
+      if (!window.historicalCsv) window.historicalCsv = null;
       const historyStatus = $('#btHistoricalStatus');
       const clearHistoryBtn = $('#btClearHistoricalBtn');
       $('#btImportHistoricalBtn').addEventListener('click', async () => {
@@ -23425,6 +23427,7 @@ window.setUserMode = function(mode) {
   const m = ['beginner', 'intermediate', 'advanced'].includes(mode) ? mode : 'beginner';
   try { localStorage.setItem('niftyUserMode', m); } catch(_) {}
   document.body.setAttribute('data-mode', m);
+  if (m === 'beginner' && window.setMainTab) setMainTab('trade', {hash:true});
   ['beginner','intermediate','advanced'].forEach(x => {
     const b = document.getElementById('mode' + x.charAt(0).toUpperCase() + x.slice(1));
     if (b) { b.style.fontWeight = (x === m) ? '800' : '400'; b.setAttribute('aria-pressed', x === m ? 'true' : 'false'); }
@@ -24084,19 +24087,19 @@ window.renderTradeLedger = function() {
 
       // ── Keyboard shortcuts (ignored while typing) ──
       const TAB_KEYS22 = ['trade', 'chain', 'portfolio', 'backtest', 'dashboard',
-        'scenario', 'optimizer', 'ratio', 'ladder'];
+        'scenario', 'optimizer', 'ratio', 'ladder', 'analytics', 'paper', 'stocks', 'more'];
       function shortcut22(key, target) {
         const tag = String(target?.tagName || '').toUpperCase();
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || target?.isContentEditable) return null;
-        if (/^[1-9]$/.test(key)) {
-          const tab = TAB_KEYS22[Number(key) - 1];
+        if (/^[1-9]$/.test(key) || ['0','a','p','s','m'].includes(key)) {
+          const tab = /^[1-9]$/.test(key) ? TAB_KEYS22[Number(key) - 1] : TAB_KEYS22[9 + ['0','a','p','s','m'].indexOf(key) - (key==='0'?0:1)] || TAB_KEYS22[9];
           if (typeof setMainTab === 'function') setMainTab(tab);
           return tab;
         }
-        if (key === 'b') { $('#bestNowPanel')?.scrollIntoView({ behavior: 'smooth' }); renderBestNow(); return 'best'; }
+        if (key === 'b') { if (typeof setMainTab==='function') setMainTab('trade'); $('#bestNowPanel')?.scrollIntoView({ behavior: 'smooth' }); renderBestNow(); return 'best'; }
         if (key === 'r') { if (typeof setMainTab === 'function') setMainTab('portfolio'); renderRiskDashboard22(); return 'risk'; }
         if (key === 'e') { download22('nifty-positions.json', JSON.stringify(exportPositions22(), null, 2)); return 'export'; }
-        if (key === '?') { toast('Shortcuts: 1–9 tabs · b best · r risk · e export · ? help'); return 'help'; }
+        if (key === '?') { toast('Shortcuts: 1–9,0,a,p,s,m all 13 tabs · b best · r risk · e export · ? help'); return 'help'; }
         return null;
       }
       document.addEventListener?.('keydown', (e) => {
@@ -24447,6 +24450,9 @@ window.renderTradeLedger = function() {
       }
       /* Payoff currency */
       function payoffSig25(){return JSON.stringify([state.activeTemplateName,state.expiry,getSpot(),
+        document.getElementById('scenarioDte')?.value,document.getElementById('scenarioIvShift')?.value,
+        document.getElementById('lotSize')?.value,document.getElementById('showTheoreticalPnl')?.checked,
+        document.getElementById('showExpiryPayoff')?.checked,state.whatIf||null,
         state.legs.map(l=>[l.action,l.type,l.strike,l.qty,l.entryPrice,l.expiry||state.expiry])]);}
       function payoffCurrent25(){
         const c=document.getElementById('payoffChart');if(!c)return{ok:false,reason:'no canvas'};
@@ -24510,11 +24516,14 @@ window.renderTradeLedger = function() {
         add('Margin one path (estimateMargin)',marginOk,marginDetail);
         add('POP labelled theoretical, separate from win rate',/theoretical/.test(document.body.textContent),'POP theoretical (model)');
         const f=dataFreshness22();add('Data freshness',!f.stale,f.text.replace(/<[^>]+>/g,''));
-        const sb=stackedBanner25();add('Stacked tail disclosed',true,'net short CE total '+sb.totCE+', PE '+sb.totPE+(sb.shown?' — banner shown':''));
+        const sb=stackedBanner25();add('Stacked tail disclosed',sb.totCE===0&&sb.totPE===0||sb.shown,'net short CE total '+sb.totCE+', PE '+sb.totPE+(sb.shown?' — banner shown':''));
         const dte=expiryDte(state.expiry);
         add('Tenor/deploy gate',!(state.activeTemplateName&&dte!=null&&(dte<38||dte>52)),'expiry '+(state.expiry||'—')+' '+(dte==null?'—':Math.round(dte)+' DTE'));
         add('Backtest select + Run All present',!!document.getElementById('btSelect25')&&!!document.getElementById('btRunAll25'),'42 strategies selectable');
-        add('Strategy names visible (wrap, not clipped)',true,'tag names wrap; FindBest name column wraps');
+        add('Strategy names visible (wrap, not clipped)',![...document.querySelectorAll('.strat-tag,.strategy-tag')].some(e=>e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).whiteSpace==='nowrap'),'tag names wrap; FindBest name column wraps');
+        add('13 main tabs present',document.querySelectorAll('.main-tab').length===13,document.querySelectorAll('.main-tab').length+' tabs');
+        add('No duplicate runtime ids',(()=>{const ids=[...document.querySelectorAll('[id]')].map(e=>e.id);return new Set(ids).size===ids.length;})(),'runtime id scan');
+        add('Canvas graphs labelled',[...document.querySelectorAll('canvas')].every(c=>c.getAttribute('aria-label')||c.title||c.id),'canvas id/aria scan');
         const el=document.getElementById('healthBody25');
         if(el)el.innerHTML=checks.map(c=>'<div>'+(c.ok?'✅':'⚠')+' <b>'+pfEsc(c.name)+'</b> <span class="muted">'+pfEsc(c.detail)+'</span></div>').join('')
           +'<div class="muted" style="margin-top:4px;">Checked '+new Date().toLocaleTimeString()+' · stored validated figures govern; computed/model figures labelled.</div>';
@@ -24541,7 +24550,8 @@ window.renderTradeLedger = function() {
         const credit=premium!=null&&premium>0?premium:0, debit=premium!=null&&premium<0?-premium:0;
         const maxP=stats?stats.maxProfit:null, maxL=stats?stats.maxLoss:null;
         const rr=(maxP!=null&&maxP!==Infinity&&maxL!=null&&maxL!==-Infinity&&maxL<0)?maxP/Math.abs(maxL):null;
-        const stopAmt=credit?credit*2:(maxL!=null&&maxL!==-Infinity?Math.abs(maxL):debit||null);
+        const validatedStop=/3× Stop|3x Stop/.test(state.activeTemplateName||'')?3:(/IV-Rank/.test(state.activeTemplateName||'')?0.5:2);
+        const stopAmt=credit?credit*validatedStop:(debit?debit*(/IV-Rank/.test(state.activeTemplateName||'')?0.5:1):(maxL!=null&&maxL!==-Infinity?Math.abs(maxL):null));
         const ptAmt=credit?credit*0.5:(maxP!=null&&maxP!==Infinity?maxP*0.5:null);
         const oneR=stopAmt;
         const dte=expiryDte(frontExpiry()||state.expiry);
@@ -24554,7 +24564,7 @@ window.renderTradeLedger = function() {
         const tail=tail25(legs);
         return {legs:legs.length,spot,lot,premium,credit,debit,maxP,maxL,rr,stopAmt,ptAmt,oneR,dte,tenorOk,
           stale:fresh.stale,capital,risk1,risk05,sets,bes,tail,
-          rrPass:rr!=null?rr>=1:(maxP===Infinity), managedRr:(ptAmt&&stopAmt)?ptAmt/stopAmt:null, name:state.activeTemplateName||'Custom legs',
+          rrPass:rr!=null?rr>=1:!!(state.activeTemplateName&&state.activeTemplateName!=='Custom legs'&&maxP!=null), uncappedLoss:maxL==null&&legs.length>0, uncappedProfit:maxP==null&&legs.length>0, managedRr:(ptAmt&&stopAmt)?ptAmt/stopAmt:null, name:state.activeTemplateName||'Custom legs',
           expiry:frontExpiry()||state.expiry||'—'};
       }
       function renderChecklist25(){
@@ -24613,7 +24623,7 @@ window.renderTradeLedger = function() {
         return c;
       }
       renderChecklist25();
-      setInterval(()=>{try{renderChecklist25();}catch(_){}},5000);
+      setInterval(()=>{try{syncPanels26('watchdog');}catch(_){}},5000);
       /* TradingHeroes optimizations (adjust25) — transforms on computed
          trades, labelled approximations; base stored figures govern. */
       const OPT25=[
@@ -24721,6 +24731,49 @@ window.renderTradeLedger = function() {
       syncPanels26('mount');
       window.__adjust26={syncBtSelect26,syncPanels26,
         formatScore26:(v)=>Number(v).toLocaleString('en-IN',{minimumFractionDigits:1,maximumFractionDigits:1}),drawSelBtTradePayoff};
+
+
+      /* Adjust27: cross-verify every option — reveal helper, a11y, error surface */
+      function revealElement27(el){
+        if(!el) return false;
+        try{ if(window.mainTabForElement && window.setMainTab) setMainTab(mainTabForElement(el),{hash:true}); }catch(_){}
+        let d=el.closest&&el.closest('details'); if(d) d.open=true;
+        el.scrollIntoView&&el.scrollIntoView({behavior:'smooth',block:'start'});
+        return true;
+      }
+      function auditFix27(){
+        let labelled=0,titled=0,wrapped=0;
+        document.querySelectorAll('canvas').forEach(c=>{if(!c.getAttribute('aria-label')){c.setAttribute('role','img');c.setAttribute('aria-label',(c.id||'chart')+' chart');labelled++;}});
+        document.querySelectorAll('button[disabled]').forEach(b=>{if(!b.title){b.title='Disabled — complete the required step first (see panel note)';titled++;}});
+        document.querySelectorAll('input,select,textarea').forEach(el=>{
+          if(!el.getAttribute('aria-label')&&!el.closest('label')&&el.id){el.setAttribute('aria-label',el.id.replace(/([A-Z])/g,' $1'));labelled++;}});
+        document.querySelectorAll('.metric .v').forEach(v=>{if(v.textContent.trim())v.title=v.textContent.trim();});
+        return {labelled,titled,wrapped,tabs:document.querySelectorAll('.main-tab').length};
+      }
+      window.addEventListener&&window.addEventListener('error',e=>{
+        try{const m='⚠ Page error: '+String(e.message||'unknown').slice(0,160)+' — hard-refresh; if it repeats, note the panel.';
+          if(typeof toast==='function')toast(m);}catch(_){}});
+      const __savePaperOrig27=document.getElementById('savePaperTradeBtn');
+      if(__savePaperOrig27)__savePaperOrig27.addEventListener('click',()=>{
+        setTimeout(()=>revealElement27(document.getElementById('paperTradeDeck')),350);});
+      function quarantine27(){
+        const bad=['section-algo','section-ai-rec','section-stress','section-quant','section-scorecards','section-paper','section-ledger'];
+        bad.forEach(id=>{const el=document.getElementById(id);if(!el||el.querySelector('.quarantine27'))return;
+          const d=document.createElement('div');d.className='quarantine27';
+          d.style.cssText='background:#fff3cd;border:1px solid #e6c200;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:12px';
+          d.innerHTML='<b>⚠ Heuristic / legacy panel — not validated.</b> Figures here may use model, stored or simplified inputs and must not override validated strategy rows, current-leg payoff, or the Adjustment Advisor. Do not trade from this panel alone.';
+          el.prepend(d);});
+        return bad.length;
+      }
+      quarantine27();
+      document.addEventListener('click',e=>{
+        const b=e.target.closest&&e.target.closest('[data-stock-btn],[data-stock]');
+        if(!b)return;
+        ['stkPcrOi','stkPcrVol','stkOiSupport','stkOiResist','stkMaxPain','stkFutPrem','stkFutOiChg','stkDelivery'].forEach(id=>{
+          const el=document.getElementById(id);if(el)el.value='';});
+      },true);
+      auditFix27(); setTimeout(auditFix27,3000);
+      window.__adjust27={revealElement27,auditFix27,quarantine27};
 
       window.getBuilderScenario = () => ({
         activeTemplateName: state.activeTemplateName || 'Custom strategy',
@@ -26240,6 +26293,7 @@ window.renderTradeLedger = function() {
   };
 
   window.openDayWiseBacktest = function() {
+    if (window.setMainTab) setMainTab('backtest', {hash:true});
     const tabBtn = document.getElementById('tabBacktest');
     if (tabBtn) tabBtn.click();
     document.getElementById('viewBacktest')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
