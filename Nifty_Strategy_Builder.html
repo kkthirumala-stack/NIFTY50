@@ -2139,7 +2139,22 @@
           #riskDashBody { overflow-x:auto; -webkit-overflow-scrolling:touch; }
         }
         @media (prefers-reduced-motion: reduce) { * { scroll-behavior:auto !important; transition:none !important; } }
-</style>
+    /* adjust24 paper deck + find best */
+    #paperTradeDeck{scroll-margin-top:140px;max-width:100%;overflow:hidden}
+    #paperTradeDeck .paper-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    #paperStartReason{font-size:11px;color:var(--muted)}
+    #paperTradesListWrap .table-wrap{overflow-x:auto;max-width:100%}
+    #paperTradesListWrap table.legs{min-width:880px}
+    #paperTradesListWrap th:last-child,#paperTradesListWrap td:last-child{position:sticky;right:0;background:var(--panel,#fff);box-shadow:-6px 0 8px rgba(0,0,0,.08);z-index:2;white-space:nowrap}
+    #findBestPanel{border:1px solid var(--border);border-radius:8px;padding:10px;margin:10px 0}
+    #findBestPanel .fb-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:11.5px}
+    #findBestWrap{overflow-x:auto;max-height:460px}
+    #findBestTable{min-width:1080px;width:100%}
+    #findBestTable tr.fb-best td{background:rgba(21,128,61,.14);font-weight:600}
+    #findBestTable th:last-child,#findBestTable td:last-child{position:sticky;right:0;background:var(--panel,#fff);box-shadow:-6px 0 8px rgba(0,0,0,.08)}
+    #findBestCompare{overflow-x:auto;margin-top:10px}
+    #findBestCompare table{min-width:760px;width:100%}
+  </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>
     // Local copy first (offline-safe); fall back to the CDN; warn visibly if neither loads.
@@ -3276,6 +3291,22 @@
         <button class="btn small ghost" id="selBtRetryBtn" type="button" hidden>Retry</button></div></div>
         <p class="muted" style="font-size:11px; margin:0 0 4px;">Auto-updates when you select a strategy tag above. Monthly profit by entry month · day-by-day profit by exit date with cumulative line · every trade below. Computed on real observed NSE daily spot/IV (option marks modelled, Black-Scholes) with the Day-by-Day engine — IV-Rank Selector and Managed 1:4 +300/+700 run WITH their tested management here (per-regime PT/stop + 21-DTE exit; 3× stop); other managed rows (PT/stop/conditional legs) run WITHOUT that management, so computed totals can differ from the stored validated figures, which govern.</p>
         <div id="selBtStatus" style="font-size:11.5px; margin:6px 0;">Loading backtest…</div>
+        <div id="findBestPanel" aria-label="Find best strategy">
+          <div class="panel-head"><h3 style="margin:0;font-size:13px;">Find Best Strategy — all 42 ranked</h3>
+          <div class="heading-actions"><button class="btn small primary" id="findBestRunBtn" type="button">▶ Run all 42</button>
+          <button class="btn small ghost" id="findBestLoadBtn" type="button" disabled title="Run first, then load the highlighted best">Load best</button></div></div>
+          <p class="muted" style="font-size:11px;margin:4px 0;">Computed Day-by-Day/managed simulation beside stored validated figures (stored governs; measures named per row). Score balances profit, drawdown, win% and worst trade. Ranking aid, not a recommendation.</p>
+          <div class="fb-controls">
+            <label><input type="checkbox" id="fbDefinedOnly"> Defined risk only</label>
+            <label><input type="checkbox" id="fbWin75"> Win ≥75% (stored)</label>
+            <label>Margin cap ₹ <input type="number" id="fbMarginCap" min="0" step="10000" placeholder="no cap" style="width:110px"></label>
+            <label>Rank by <select id="fbRankBy"><option value="score">Score (balanced)</option><option value="profit">Profit</option><option value="dd">Drawdown (smallest)</option><option value="win">Win%</option><option value="worst">Worst trade</option></select></label>
+            <span id="findBestStatus" class="muted">Not run yet — click Run all 42.</span>
+          </div>
+          <div id="findBestWrap"><table class="payoff-table" id="findBestTable"><thead><tr><th>#</th><th>Strategy</th><th class="num">Score</th><th class="num">Computed P&amp;L</th><th class="num">Computed win</th><th class="num">Computed DD</th><th class="num">Computed worst</th><th class="num">Stored P&amp;L (measure)</th><th class="num">Stored win</th><th class="num">Margin est.</th><th>Risk</th><th></th></tr></thead>
+          <tbody id="findBestBody"><tr><td colspan="12" class="muted">No ranking yet.</td></tr></tbody></table></div>
+          <div id="findBestCompare" aria-label="Top 5 comparison"></div>
+        </div>
         <div id="selBtSummary" class="selbt-summary"></div>
         <div class="selbt-grid">
           <div><h5 style="margin:0 0 6px; font-size:11px; color:var(--muted);">MONTHLY PROFIT GRAPH (ENTRY MONTH)</h5>
@@ -3346,7 +3377,7 @@
         <details class="board extra" id="paperTradeDeck" aria-label="Paper trading workbench" data-tier="intermediate">
           <summary><span> Paper Trade Deck & Tracker</span></summary>
           <div class="paper-controls">
-            <button class="btn primary" id="startPaperBtn" type="button">Start Paper Trade</button>
+            <button class="btn primary" id="startPaperBtn" type="button">Start Paper Trade</button><span id="paperStartReason" role="status"></span>
             <button class="btn secondary" id="createPaperTradeBtn" type="button">Create New Trade</button>
             <button class="btn secondary" id="loadSamplePaperTradeBtn" type="button">Load Sample Trade</button>
             <button class="btn danger" id="closePaperBtn" type="button" disabled>Close Trade</button>
@@ -11097,6 +11128,88 @@
         downloadCSV(['Entry', 'Expiry', 'Spot', 'Legs', 'CreditDebit', 'Exit', 'ExitReason', 'PnL', 'Cumulative', 'BreakevenStage', 'BreakevenDate', 'MaxAdverse'], rows, selBtCurrent.name.replace(/[^a-z0-9]+/gi, '_') + '_trades.csv');
       });
 
+
+      /* Adjust24: Find Best Strategy — all 42 computed+stored ranked. */
+      let findBestRows = [];
+      function fbDefinedRisk(t) {
+        if (t.ivRankSelector) return false; // strangle regime uncapped
+        const legs = t.legs || [];
+        if (!legs.length) return false;
+        let ce = 0, pe = 0;
+        legs.forEach((l) => { const q = (l[0] === 'BUY' ? 1 : -1) * Number(l[3] || 1); if (l[1] === 'CE') ce += q; else if (l[1] === 'PE') pe += q; });
+        return ce >= 0 && pe >= 0;
+      }
+      function fbMargin(t) {
+        try {
+          const spot = getSpot() || getAtm(); if (!spot || !t.legs?.length) return null;
+          const anchor = getStrategyAnchor(); const strikes = getStrikes();
+          const priced = t.legs.map((ld) => ({ action: ld[0], type: ld[1], strike: snapToChainStrike(anchor + Number(ld[2]), strikes), qty: Number(ld[3] || 1), entryPrice: 100 }));
+          return PayoffMath.estimateMargin(priced, spot, number($('#lotSize')?.value) || 65).totalMargin;
+        } catch (_) { return null; }
+      }
+      function fbScore(r) {
+        const pnl = r.stored.pnl ?? r.computed?.total ?? 0;
+        const dd = Math.abs(r.stored.dd ?? r.computed?.dd ?? 0) || 1;
+        const win = r.stored.win ?? r.computed?.winPct ?? 0;
+        const worst = Math.abs(r.stored.worst ?? r.computed?.worst ?? 0);
+        return Math.round((pnl / dd) * 40 + win + (pnl > 0 ? 20 : -20) - Math.min(30, worst / 10000));
+      }
+      async function runFindBest() {
+        const status = $('#findBestStatus'), body = $('#findBestBody');
+        if (status) status.textContent = 'Running all 42…';
+        if (window.historyLoadPromise) await window.historyLoadPromise;
+        const rowsAll = [...allBucketRows().map((t) => [t, true]), ...templates.map((t) => [t, false])];
+        findBestRows = [];
+        for (const [t, isBucket] of rowsAll) {
+          let computed = null, breakdown = null, note = '';
+          try {
+            const histEnd = window.historicalCsv?.observations?.at(-1)?.iso || 'none';
+            const key = t.name + '|' + histEnd + '|' + ($('#btEntryDte')?.value || '') + '|' + ($('#btExitDte')?.value || '');
+            let result = selBtCache.get(key);
+            if (result === undefined) { result = computeSelectedTrades(t, isBucket); selBtCache.set(key, result); }
+            if (result?.trades?.length) { computed = selBtSummary(result.trades); breakdown = computed.breakdown; }
+            else note = 'not replayable';
+          } catch (e) { note = String(e.message || e); }
+          const r = { t, isBucket, stored: selBtStored(t, isBucket), computed, breakdown, note,
+            defined: fbDefinedRisk(t), margin: fbMargin(t) };
+          r.score = fbScore(r); findBestRows.push(r);
+        }
+        renderFindBest();
+        if (status) status.textContent = 'Ranked ' + findBestRows.length + ' strategies · computed + stored (stored governs).';
+      }
+      function renderFindBest() {
+        const body = $('#findBestBody'); if (!body) return;
+        const defOnly = $('#fbDefinedOnly')?.checked, win75 = $('#fbWin75')?.checked;
+        const cap = Number($('#fbMarginCap')?.value) || 0;
+        const rankBy = $('#fbRankBy')?.value || 'score';
+        let rows = findBestRows.filter((r) => (!defOnly || r.defined)
+          && (!win75 || (r.stored.win ?? 0) >= 75)
+          && (!cap || (r.margin != null && r.margin <= cap)));
+        const key = { score: (r) => r.score, profit: (r) => r.stored.pnl ?? -Infinity,
+          dd: (r) => -Math.abs(r.stored.dd ?? r.computed?.dd ?? Infinity),
+          win: (r) => r.stored.win ?? -Infinity, worst: (r) => r.stored.worst ?? r.computed?.worst ?? -Infinity }[rankBy];
+        rows = [...rows].sort((a, b) => key(b) - key(a));
+        const loadBtn = $('#findBestLoadBtn');
+        if (loadBtn) { loadBtn.disabled = !rows.length; loadBtn.dataset.name = rows[0]?.t.name || '';
+          loadBtn.title = rows.length ? 'Load best: ' + rows[0].t.name : 'No strategy passes filters'; }
+        body.innerHTML = rows.length ? rows.map((r, i) => `<tr class="${i === 0 ? 'fb-best' : ''}"><td>${i + 1}${i === 0 ? ' ★' : ''}</td><td><strong>${pfEsc(r.t.name)}</strong>${r.note ? '<br><span class="muted">' + pfEsc(r.note) + '</span>' : ''}</td><td class="num">${r.score}</td><td class="num">${r.computed ? formatMoney(r.computed.total) : '—'}</td><td class="num">${r.computed ? r.computed.winPct.toFixed(1) + '%' : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.dd) : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.worst) : '—'}</td><td class="num">${r.stored.pnl != null ? formatMoney(r.stored.pnl) + ' (' + r.stored.measure + ')' : '—'}</td><td class="num">${r.stored.win != null ? Number(r.stored.win).toFixed(1) + '%' : '—'}</td><td class="num">${r.margin != null ? formatMoney(r.margin) : '—'}</td><td>${r.defined ? 'Defined' : 'Uncapped/regime'}</td><td><button class="btn small" type="button" data-fb-load="${pfEsc(r.t.name)}">Load</button></td></tr>`).join('')
+          : '<tr><td colspan="12">No strategy passes these filters — loosen margin cap / win / defined-risk.</td></tr>';
+        const cmp = $('#findBestCompare');
+        if (cmp) {
+          const top = rows.slice(0, 5);
+          cmp.innerHTML = top.length ? '<h4 style="margin:6px 0;font-size:12px;">Top 5 side-by-side — monthly / day-by-day cumulative (computed)</h4>'
+            + '<table class="payoff-table"><thead><tr><th>Strategy</th><th class="num">Monthly cum. (last)</th><th class="num">Best month</th><th class="num">Worst month</th><th class="num">Day-by-day cum. (last)</th><th class="num">Computed DD</th><th class="num">Stored</th></tr></thead><tbody>'
+            + top.map((r) => { const ms = r.breakdown?.months || [], ds = r.breakdown?.days || [];
+                return `<tr><td>${pfEsc(r.t.name)}</td><td class="num">${ms.length ? formatMoney(ms.at(-1).cum) : '—'}</td><td class="num">${ms.length ? formatMoney(Math.max(...ms.map((m) => m.pnl))) : '—'}</td><td class="num">${ms.length ? formatMoney(Math.min(...ms.map((m) => m.pnl))) : '—'}</td><td class="num">${ds.length ? formatMoney(ds.at(-1).cum) : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.dd) : '—'}</td><td class="num">${r.stored.pnl != null ? formatMoney(r.stored.pnl) : '—'}</td></tr>`; }).join('')
+            + '</tbody></table>' : '';
+        }
+      }
+      $('#findBestRunBtn')?.addEventListener('click', () => runFindBest().catch((e) => { const st = $('#findBestStatus'); if (st) st.textContent = 'Find Best failed: ' + (e.message || e) + ' — Retry.'; }));
+      ['fbDefinedOnly','fbWin75','fbMarginCap','fbRankBy'].forEach((id) => document.getElementById(id)?.addEventListener('change', renderFindBest));
+      $('#findBestLoadBtn')?.addEventListener('click', (e) => { const n = e.currentTarget.dataset.name; if (n) { selectStrategyTag(n); loadTemplate(n); } });
+      $('#findBestBody')?.addEventListener('click', (e) => { const b = e.target.closest('[data-fb-load]'); if (b) { selectStrategyTag(b.dataset.fbLoad); loadTemplate(b.dataset.fbLoad); } });
+      window.__adjust24 = { runFindBest, renderFindBest, fbDefinedRisk, fbScore, get rows() { return findBestRows; } };
+
       /* Adjust12: click a trade row -> that trade's own view.
          Payoff = expiry intrinsic of its recorded legs/entry premiums.
          Day-by-day = BS marks at each observed day's spot/IV (same
@@ -11949,7 +12062,16 @@
         // Save Paper Trade (Positions panel) is usable whenever the current
         // legs are complete — it appends, never overwrites.
         const savePaperBtn = $('#savePaperTradeBtn');
-        if (savePaperBtn) savePaperBtn.disabled = !state.legs.length || !state.legs.every(hasEntryPrice);
+        if (savePaperBtn) { savePaperBtn.disabled = !state.legs.length || !state.legs.every(hasEntryPrice);
+          savePaperBtn.title = savePaperBtn.disabled ? 'Load a strategy with entry prices first' : 'Save current legs as paper trade'; }
+        // adjust24: Start button always explains itself.
+        const __reason = $('#paperStartReason');
+        const __startReason = active ? 'A paper trade is already being monitored — Close it or use Create New Trade / Save Paper Trade to add another.'
+          : !state.legs.length ? 'Load a strategy first, then Start.'
+          : !state.legs.every(hasEntryPrice) ? 'Waiting for entry prices on every leg (quotes/model) — then Start enables.'
+          : 'Ready: starts monitoring current legs.';
+        if (__reason) __reason.textContent = __startReason;
+        if (startBtn) startBtn.title = __startReason;
 
         if (!active) {
           startBtn.disabled = !state.legs.length || !state.legs.every(hasEntryPrice);
@@ -12105,15 +12227,15 @@
               entryEl.title = `Gross leg premiums (unsigned). Signed net premium: ${formatMoney(figs.entryNet)}.`;
             }
             const targetEl = $('#ptTarget');
-            if (targetEl) targetEl.textContent = target50 !== null ? formatMoney(target50) : '--';
+            if (targetEl) { targetEl.textContent = target50 !== null ? formatMoney(target50) : '— uncapped'; targetEl.title = target50 !== null ? '50% of max profit' : 'Max profit unlimited — use PT50% of credit / advisor trigger'; }
             const stopEl = $('#ptStop');
-            if (stopEl) stopEl.textContent = stop100 !== null ? formatMoney(-stop100) : '--';
+            if (stopEl) { stopEl.textContent = stop100 !== null ? formatMoney(-stop100) : '— uncapped tail'; stopEl.title = stop100 !== null ? 'Max loss (defined risk)' : 'Uncapped tail: no finite max loss — use advisor stop trigger (e.g. 3x/2x credit), not this card'; }
             const dteEl = $('#ptDte');
-            if (dteEl) dteEl.textContent = dte === null ? '--' : `${dte} Days`;
+            if (dteEl) { dteEl.textContent = dte === null ? '— no expiry' : `${dte} Days · ${active.expiry || ''}`; dteEl.title = 'DTE computed from trade expiry ' + (active.expiry || '—') + ' (not builder selector)'; }
             const days5El = $('#ptDaysTo5Dte');
             if (days5El) days5El.textContent = daysTo5 === null ? '--' : (daysTo5 > 0 ? `${daysTo5} days` : 'Reached — close');
             const popEl = $('#ptPop');
-            if (popEl) popEl.textContent = stats.pop !== null ? `${stats.pop.toFixed(1)}%` : '--';
+            if (popEl) { popEl.textContent = stats.pop !== null ? `${stats.pop.toFixed(1)}%` : '— no IV/spot'; popEl.title = stats.pop !== null ? 'POP at trade expiry' : 'POP needs spot + ATM IV for trade expiry chain'; }
 
             const bar = $('#ptProgressBar');
             const pctText = $('#ptProgressPct');
@@ -15184,9 +15306,12 @@
       $('#bannerViewTradeBtn')?.addEventListener('click', () => {
         const deck = $('#paperTradeDeck');
         if (deck) {
+          if (typeof window.setMainTab === 'function' && typeof window.mainTabForElement === 'function') window.setMainTab(window.mainTabForElement(deck));
           openAdvancedTools();
           deck.open = true;
-          deck.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          renderPaperTrade();
+          requestAnimationFrame(() => setTimeout(() => deck.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60));
+          toast('Paper Trade Deck opened below.');
         }
       });
 
