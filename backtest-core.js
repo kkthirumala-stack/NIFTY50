@@ -675,6 +675,7 @@
    * Matching observed entry closes are used; missing contracts are model-priced.
    */
   function historicalTrades(hist, { strategy='short_straddle', lotSize=65, brokerage=20, slippage=0.5, step=50 }={}) {
+    if(!['short_straddle','iron_condor','bull_call_spread','short_put'].includes(strategy)) throw new Error('Unknown strategy: '+strategy);
     const { observations, expiries } = hist;
     if (!expiries || !expiries.length) return [];
     const r = 0.065, results = [];

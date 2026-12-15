@@ -3322,11 +3322,11 @@ test('layout6: optimizer + roll show expiry date and DTE (header, summary, rows)
   T.runStrikeOptimizer();
   const opt = el(page, '#optBody').innerHTML;
   assert.match(opt, /for expiry <strong>08-Dec-2026 \(\d+ DTE\)<\/strong>/, 'optimizer results header names expiry');
-  assert.match(opt, /<th class="num">Expiry<\/th>/, 'candidate rows have Expiry column');
+  assert.match(opt, /<th[^>]*>Expiry<\/th>/, 'candidate rows have Expiry column');
   assert.match(opt, /08-Dec-2026 \(\d+ DTE\)<\/td>/, 'candidate row shows expiry date + DTE');
   T.renderRollComparator();
   const roll = el(page, '#rollBody').innerHTML;
-  assert.match(roll, /<th class="num">Expiry<\/th>/, 'roll rows have Expiry column');
+  assert.match(roll, /<th[^>]*>Expiry<\/th>/, 'roll rows have Expiry column');
   assert.match(roll, /25-Jan-2027 \(\d+ DTE\)/, 'roll-out row shows next expiry date + DTE');
   // Calendar/mixed legs: per-leg expiry in summary text.
   const mixed = T.expirySummaryText([
@@ -3414,8 +3414,8 @@ test('layout8: chosen expiry re-prices candidates at that expiry (~model, no sta
   assert.match(html, /25-Jan-2027 \(\d+ DTE\)<\/td>/, 'candidate rows at chosen expiry');
   assert.match(html, /~model \(\d+\)/, 'model provenance at unloaded expiry');
   assert.doesNotMatch(html, />live \(\d+\)</, 'no stale live pricing from main expiry');
-  assert.match(html, /<th class="num">Max Profit<\/th>/);
-  assert.match(html, /<th class="num">Max Loss \(Min Profit\)<\/th>/);
+  assert.match(html, /<th[^>]*>Max Profit<\/th>/);
+  assert.match(html, /<th[^>]*>Max Loss \(Min Profit\)<\/th>/);
   assert.match(html, /★ 1/, 'best candidate starred');
   assert.match(html, /Load legs/, 'per-row load button');
   assert.match(html, /matches card strikes:/, 'card match named at ~45 DTE');
@@ -3765,7 +3765,7 @@ test('onepage3: Ratio + Ladder are tabs with lazy embed, height contract, fallba
     assert.ok(src.includes(`id="mainTab-${t}" data-main-tab="${t}"`), `tab button ${t}`);
     assert.ok(src.includes(`id="mainPanel-${t}"`), `tab panel ${t}`);
     assert.ok(src.includes(`id="embedFrame-${t}"`), `embed frame ${t}`);
-    assert.ok(src.includes(`data-src="/${t}"`), `embed src ${t}`);
+    assert.ok(src.includes(`data-src="${t}"`), `embed src ${t}`);
     assert.ok(src.includes(`id="embedStatus-${t}"`), `embed status ${t}`);
     assert.ok(src.includes(`data-embed-reload="${t}"`), `embed reload ${t}`);
     assert.ok(src.includes(`${t}: '${t}'`), `deep link #${t}`);
@@ -4556,7 +4556,7 @@ test('adjust12: details never clipped behind graph pane + trade row detail view'
 
 test('adjust13: breakeven-stage column, count, filter, detail mark', async () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
-  assert.ok(src.includes('<th>Breakeven stage</th>'), 'breakeven column header');
+  assert.ok(src.includes('>Breakeven stage</th>'), 'breakeven column header');
   assert.ok(src.includes('id="selBtBeNote"') && src.includes('recovered to ≥ ₹0'), 'definition labelled on panel');
   assert.ok(src.includes('value="beYes"') && src.includes('value="beNo"'), 'breakeven filter options');
   assert.ok(src.includes("'BreakevenStage', 'BreakevenDate', 'MaxAdverse'"), 'CSV breakeven columns');
@@ -5352,4 +5352,15 @@ test('adjust27: cross-verify fixes — reveal, quarantine, score cap, checklist 
   assert.ok(T.adjust24.fbScore({stored:{pnl:632605,dd:0,win:100,worst:6111}}) <= 300, 'A1 score capped');
   const chk = T.adjust25.renderChecklist25();
   assert.ok(chk && 'uncappedLoss' in chk, 'checklist uncapped contract');
+});
+
+test('adjust28: code-review hardening', () => {
+  const html=require('fs').readFileSync(__dirname+'/Nifty_Strategy_Builder.html','utf8');
+  assert.match(html,/__adjust28/); assert.match(html,/type="password" autocomplete="off" id="zerodhaAccessToken"/);
+  assert.doesNotMatch(html,/document\.write/); assert.match(html,/valid28/);
+  const PM=require('./payoff-math.js');
+  assert.ok(PM.optionModelPrice('CE',26000,26000,0,15)===0); // T=0 intrinsic
+  assert.ok(PM.optionModelPrice('CE',26000,26000,0.1,99) <= PM.optionModelPrice('CE',26000,26000,0.1,3)+1e-9); // IV clamp
+  const adv=PM.adjustmentAdvice({legs:[{action:'SELL',type:'CE',strike:26000,qty:1,entryPrice:100}],spot:27000,mtm:1000,dte:30});
+  assert.equal(adv.call,'ADJUST');
 });

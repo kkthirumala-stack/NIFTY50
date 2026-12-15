@@ -232,6 +232,7 @@
         : Math.max(discountedStrike - spot, 0);
     }
     if (!Number.isFinite(vol) || vol <= 0) return null;
+    vol = Math.min(vol, 3); // IV clamp 300% — beyond is bad data, not a price
     const sigmaTime = vol * Math.sqrt(years);
     const d1 = (Math.log(spot / strike) + (rate + vol * vol / 2) * years) / sigmaTime;
     const d2 = d1 - sigmaTime;
@@ -1165,7 +1166,7 @@
     const shortPe = legs.filter((l) => l.type === 'PE' && l.action === 'SELL').map((l) => Number(l.strike));
     const testedCe = spot && shortCe.length ? Math.min(...shortCe) : null;
     const testedPe = spot && shortPe.length ? Math.max(...shortPe) : null;
-    const unlimitedUp = stats.maxLoss === -Infinity && (stats.slope === null || stats.slope < 0 || shortCe.length);
+    const unlimitedUp = (stats.maxLoss === null || stats.maxLoss === -Infinity) && (stats.slope === null || stats.slope < 0 || shortCe.length);
     const triggers = [];
     if (ptAmt !== null) triggers.push({ kind: 'take-profit', label: 'Take profit at +' + Math.round(ptAmt).toLocaleString('en-IN') + ' (' + ptBasis + ')',
       level: ptAmt, distance: mtm === null ? null : ptAmt - mtm, validated: ptValidated });
@@ -1290,7 +1291,7 @@
     } else if (v && v.exitDte && dte !== null && dte <= v.exitDte) {
       call = 'EXIT';
       reason = dte + ' DTE ≤ validated ' + v.exitDte + '-DTE exit. Close the trade (tested management), whatever the MTM.';
-    } else if (spot && bes.length && stats.maxLoss === -Infinity
+    } else if (spot && bes.length && (stats.maxLoss === null || stats.maxLoss === -Infinity)
       && ((unlimitedUp && spot >= Math.max(...bes)) || (!unlimitedUp && spot <= Math.min(...bes)))) {
       call = 'ADJUST';
       reason = 'Spot is beyond the breakeven on the UNLIMITED tail side. Hedge now (suggested legs) or close — never let an uncapped short run.';
@@ -1335,8 +1336,8 @@
     const creditPts = credit / lotSize;
     const maxLoss = (c.maxLoss === null || c.maxLoss === undefined) ? null : Number(c.maxLoss);
     const maxProfit = (c.maxProfit === null || c.maxProfit === undefined) ? null : Number(c.maxProfit);
-    const pop = Number.isFinite(Number(c.pop)) ? Number(c.pop) : null;
-    const beSigma = Number.isFinite(Number(c.beSigma)) ? Number(c.beSigma) : null;
+    const pop = (c.pop===null||c.pop===undefined||!Number.isFinite(Number(c.pop))) ? null : Number(c.pop);
+    const beSigma = (c.beSigma===null||c.beSigma===undefined||!Number.isFinite(Number(c.beSigma))) ? null : Number(c.beSigma);
     let score = 0;
     const bits = [];
     if (credit > 0) {
@@ -1437,7 +1438,7 @@
   function rankCandidates(candidates, criterion, weights) {
     const list = (Array.isArray(candidates) ? candidates : []).filter(Boolean);
     const w = weights || {};
-    const weight = (k) => Math.max(0, Number(w[k]) || 0);
+    const weight = (k) => (w[k]===undefined||w[k]===null ? 1 : Math.max(0, Number(w[k]) || 0));
     const metric = {
       pop: (x) => x.pop,
       rewardRisk: (x) => x.rewardRisk,
