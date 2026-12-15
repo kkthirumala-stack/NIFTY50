@@ -562,6 +562,8 @@
        below is display:none, so diagrams must live here to be seen). */
     .strategy-list-row .sl-mini { flex: 0 0 76px; margin-left: 8px; }
     .strategy-list-row .sl-mini svg { display: block; width: 76px; height: 30px; }
+    .payoff-anim-bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:11.5px; margin:6px 0; }
+    .payoff-anim-bar input[type=range] { flex:1 1 160px; min-width:120px; }
     .payoff-empty { padding: 20px; color: var(--muted); background: var(--panel-alt); }
     /* The left rail is name + one deploy-signal line; payoff detail belongs in the analysis panel. */
     .strategy-list-row .sl-pop { display: none; }
@@ -2607,6 +2609,13 @@
                 <div class="chart-box" id="payoffChartBox" hidden>
                   <canvas id="payoffChart" height="320"></canvas>
                 </div>
+                <div class="payoff-anim-bar" id="payoffAnimBar" aria-label="Payoff animation controls">
+                  <button class="btn small" id="payoffAnimPlay" type="button">▶ Play payoff</button>
+                  <button class="btn small ghost" id="payoffAnimPause" type="button">Pause</button>
+                  <label>Speed <select id="payoffAnimSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+                  <label><input type="checkbox" id="payoffAnimToggle" checked> Animation</label>
+                  <span class="muted" id="payoffAnimStatus">Animates when you select / load a trade. Reduced-motion is respected.</span>
+                </div>
 
                 <div class="chart-legend">
                   <span><span class="swatch" style="background:#3b82f6"></span> Expiry Payoff</span>
@@ -3294,6 +3303,13 @@
               <div id="selBtTradePayoffNote" class="muted" style="font-size:11px;margin-top:4px;"></div></div>
             <div><h5 style="margin:0 0 6px;font-size:11px;color:var(--muted);">DAY-BY-DAY P&amp;L (ENTRY → EXIT DAILY MARKS)</h5>
               <canvas id="selBtTradeDailyChart" height="240"></canvas>
+              <div class="payoff-anim-bar" aria-label="Trade day-by-day animation controls">
+                <button class="btn small" id="selBtAnimPlay" type="button">▶ Play trade</button>
+                <button class="btn small ghost" id="selBtAnimPause" type="button">Pause</button>
+                <label>Speed <select id="selBtAnimSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+                <input type="range" id="selBtAnimScrub" min="0" max="1000" value="1000" aria-label="Scrub trade timeline entry to exit">
+                <span class="muted" id="selBtAnimReadout">Scrub entry → exit</span>
+              </div>
               <div class="selbt-scroll"><table class="payoff-table"><thead><tr><th>Day</th><th>Date</th><th class="num">Spot</th><th class="num">IV</th><th class="num">Daily P&amp;L</th><th class="num">Cumulative</th><th>Source</th></tr></thead>
               <tbody id="selBtTradeDailyBody"><tr><td colspan="7">—</td></tr></tbody></table></div></div>
           </div>
@@ -5462,6 +5478,13 @@
             </div>
             <div id="stkPayoffLegs" class="muted" style="font-size:11.5px; margin:4px 0;">Legs appear after stock/spot selection.</div>
             <canvas id="stkPayoffCanvas" width="640" height="340" style="width:100%; height:340px; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas>
+            <div class="payoff-anim-bar" aria-label="Stock payoff animation controls">
+              <button class="btn small" id="stkAnimPlay" type="button">▶ Play payoff</button>
+              <button class="btn small ghost" id="stkAnimPause" type="button">Pause</button>
+              <label>Speed <select id="stkAnimSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+              <label><input type="checkbox" id="stkAnimToggle" checked> Animation</label>
+              <span class="muted" id="stkAnimStatus">Animates on stock select / strategy load.</span>
+            </div>
             <div id="stkPayoffNote" class="muted" style="font-size:11.5px;">Payoff draws on stock select, quote, strike edit and optimizer load.</div>
             <div style="margin-top:10px; padding:10px; border:1px solid var(--border); border-radius:8px;">
               <h4 style="margin:0 0 6px; font-size:12.5px;">PCR + market trend (trade data)</h4>
@@ -23907,6 +23930,245 @@ window.renderTradeLedger = function() {
         importPositions22, shareLink22, loadShareLink22, shortcut22,
         scheduleSidePanels22 };
 
+
+      /* ── adjust23: payoff graph animation ─────────────────────
+         Snapshot-reveal engine: the final chart is drawn by the
+         existing code first (figures untouched), then revealed
+         left→right with a leading dot, spot pulse and breakeven
+         pop markers. One rAF per canvas, cancelled on redraw /
+         toggle-off; reduced-motion or toggle off = instant final
+         frame. Trade detail adds an entry→exit scrubber over the
+         day-by-day P&L snapshot with a moving readout. */
+      const anim23 = { on: true, speed: 1, reduced: false, runs: new Map(), detail: null, plays: 0 };
+      try {
+        const saved23 = JSON.parse(localStorage.getItem('niftyPayoffAnimV1') || '{}');
+        if (typeof saved23.on === 'boolean') anim23.on = saved23.on;
+        if ([0.5, 1, 2].includes(Number(saved23.speed))) anim23.speed = Number(saved23.speed);
+      } catch (_) {}
+      try { anim23.reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (_) {}
+      function animSave23() { try { localStorage.setItem('niftyPayoffAnimV1', JSON.stringify({ on: anim23.on, speed: anim23.speed })); } catch (_) {} }
+      function animEnabled23() { return anim23.on && !anim23.reduced; }
+      const ease23 = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+      function frameState23(progress) {
+        const p = Math.max(0, Math.min(1, Number(progress) || 0));
+        return { progress: p, reveal: ease23(p), alpha: 0.25 + 0.75 * ease23(p),
+          pulse: 1 + 0.6 * Math.sin(p * Math.PI * 4) * (1 - p), done: p >= 1 };
+      }
+      function snapshot23(canvas) {
+        if (!canvas || !canvas.width || !canvas.height || typeof document === 'undefined') return null;
+        try {
+          const copy = document.createElement('canvas');
+          copy.width = canvas.width; copy.height = canvas.height;
+          const cctx = copy.getContext('2d');
+          if (!cctx || typeof cctx.drawImage !== 'function') return null;
+          cctx.drawImage(canvas, 0, 0);
+          return copy;
+        } catch (_) { return null; }
+      }
+      function paintFrame23(canvas, snap, progress, opts) {
+        const ctx = canvas.getContext && canvas.getContext('2d');
+        if (!ctx || typeof ctx.drawImage !== 'function') return false;
+        const f = frameState23(progress), W = canvas.width, H = canvas.height;
+        try {
+          ctx.save();
+          ctx.clearRect(0, 0, W, H);
+          ctx.globalAlpha = f.alpha;
+          ctx.beginPath(); ctx.rect(0, 0, Math.max(1, W * f.reveal), H); ctx.clip();
+          ctx.drawImage(snap, 0, 0);
+          ctx.restore();
+          // Leading sweep dot.
+          if (!f.done) {
+            ctx.save(); ctx.fillStyle = '#2563eb';
+            ctx.beginPath(); ctx.arc(W * f.reveal, H * 0.5, Math.max(3, W * 0.006), 0, Math.PI * 2); ctx.fill(); ctx.restore();
+          }
+          // Spot pulse + breakeven pop markers (fractions of width).
+          const marks = (opts && opts.markers) || [];
+          marks.forEach((m) => {
+            if (!isFinite(m.frac) || m.frac < 0 || m.frac > 1 || f.reveal < m.frac) return;
+            const pop = Math.min(1, (f.reveal - m.frac) * 6 + 0.2);
+            ctx.save(); ctx.strokeStyle = m.color || '#f59e0b'; ctx.fillStyle = m.color || '#f59e0b';
+            ctx.globalAlpha = pop; ctx.lineWidth = Math.max(1, W * 0.002);
+            ctx.beginPath(); ctx.moveTo(W * m.frac, H * 0.08); ctx.lineTo(W * m.frac, H * 0.92); ctx.stroke();
+            ctx.beginPath(); ctx.arc(W * m.frac, H * 0.5, Math.max(3, W * 0.007) * pop * (m.pulse ? f.pulse : 1), 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          });
+          return true;
+        } catch (_) { return false; }
+      }
+      function restore23(canvas, snap) {
+        try { const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(snap, 0, 0); } catch (_) {}
+      }
+      function animateCanvas23(canvas, opts) {
+        opts = opts || {};
+        if (!canvas || !animEnabled23()) return false;
+        const snap = opts.snapshot || snapshot23(canvas);
+        if (!snap) return false;
+        cancelAnim23(canvas);
+        const run = { canvas, snap, opts, start: null, pausedAt: null, progress: 0,
+          duration: (opts.duration || 950) / anim23.speed, raf: 0, playing: true };
+        anim23.runs.set(canvas, run); anim23.plays++;
+        const step = (now) => {
+          if (anim23.runs.get(canvas) !== run) return;
+          if (run.pausedAt != null) return;
+          if (run.start == null) run.start = now - run.progress * run.duration;
+          run.progress = Math.min(1, (now - run.start) / run.duration);
+          paintFrame23(canvas, snap, run.progress, opts);
+          if (opts.onProgress) { try { opts.onProgress(run.progress); } catch (_) {} }
+          if (run.progress < 1) run.raf = requestAnimationFrame(step);
+          else { restore23(canvas, snap); run.playing = false; anim23.runs.delete(canvas);
+            if (opts.onDone) { try { opts.onDone(); } catch (_) {} } }
+        };
+        run.step = step;
+        run.raf = requestAnimationFrame(step);
+        return true;
+      }
+      function pauseAnim23(canvas) {
+        const run = anim23.runs.get(canvas);
+        if (!run || run.pausedAt != null) return false;
+        run.pausedAt = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        if (run.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(run.raf);
+        return true;
+      }
+      function resumeAnim23(canvas) {
+        const run = anim23.runs.get(canvas);
+        if (!run || run.pausedAt == null) return false;
+        const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        if (run.start != null) run.start += now - run.pausedAt;
+        run.pausedAt = null;
+        run.raf = requestAnimationFrame(run.step);
+        return true;
+      }
+      function cancelAnim23(canvas) {
+        const run = anim23.runs.get(canvas);
+        if (!run) return false;
+        if (run.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(run.raf);
+        restore23(canvas, run.snap);
+        anim23.runs.delete(canvas);
+        return true;
+      }
+      function mainMarkers23() {
+        const plot = state.chartPlot; if (!plot || !plot.span) return [];
+        const frac = (v) => (plot.left + (v - plot.minX) / plot.span * plot.width) /
+          Math.max(1, ($('#payoffChart')?.clientWidth || plot.left + plot.width));
+        const marks = [];
+        const spot = getSpot() || getAtm();
+        if (spot) marks.push({ frac: frac(spot), color: '#2563eb', pulse: true, label: 'spot' });
+        try {
+          const stats = (typeof getPayoffStats === 'function') ? getPayoffStats() : null;
+          (stats?.breakevens || []).forEach((b) => marks.push({ frac: frac(b), color: '#f59e0b', label: 'BE' }));
+        } catch (_) {}
+        return marks;
+      }
+      function playMainPayoff23() {
+        const canvas = $('#payoffChart'); if (!canvas) return false;
+        drawCombinedChart(canvas);
+        const status = $('#payoffAnimStatus');
+        if (!animEnabled23()) { if (status) status.textContent = anim23.reduced ? 'Reduced motion on — animation skipped.' : 'Animation off.'; return false; }
+        if (status) status.textContent = 'Playing payoff…';
+        return animateCanvas23(canvas, { markers: mainMarkers23(),
+          onDone: () => { if (status) status.textContent = 'Payoff ready. ▶ replays.'; } });
+      }
+      // Animate on strategy select / load (not on hover/tick redraws).
+      const loadTemplateOrig23 = loadTemplate;
+      loadTemplate = function (name) {
+        const out = loadTemplateOrig23(name);
+        requestAnimationFrame(() => playMainPayoff23());
+        return out;
+      };
+      window.loadTemplate = loadTemplate;
+      if (typeof selectStrategyTag === 'function') {
+        const selectOrig23 = selectStrategyTag;
+        selectStrategyTag = function (name) {
+          const out = selectOrig23(name);
+          requestAnimationFrame(() => playMainPayoff23());
+          return out;
+        };
+        window.selectStrategyTag = selectStrategyTag;
+      }
+      // Trade-detail day-by-day scrubber / play.
+      function scrubState23(rows, frac) {
+        const list = Array.isArray(rows) ? rows : [];
+        if (!list.length) return { index: -1, row: null, frac: 0 };
+        const f = Math.max(0, Math.min(1, Number(frac) || 0));
+        const index = Math.min(list.length - 1, Math.round(f * (list.length - 1)));
+        return { index, row: list[index], frac: f };
+      }
+      function paintDetailScrub23(frac) {
+        const d = anim23.detail; if (!d) return null;
+        const st = scrubState23(d.rows, frac);
+        const canvas = $('#selBtTradeDailyChart');
+        if (canvas && d.snap) paintFrame23(canvas, d.snap, Math.max(0.02, st.frac), {});
+        const scrub = $('#selBtAnimScrub'); if (scrub) scrub.value = String(Math.round(st.frac * 1000));
+        const read = $('#selBtAnimReadout');
+        if (read && st.row) read.textContent = `${st.row.iso} · spot ${Number(st.row.spot).toLocaleString('en-IN')} · cumulative ${formatMoney(st.row.cumNet)} (${st.index + 1}/${d.rows.length})`;
+        return st;
+      }
+      function playDetail23() {
+        const d = anim23.detail; if (!d || !d.rows.length) return false;
+        const canvas = $('#selBtTradeDailyChart'); if (!canvas) return false;
+        if (!animEnabled23()) { paintDetailScrub23(1); return false; }
+        return animateCanvas23(canvas, { snapshot: d.snap, duration: 2400,
+          onProgress: (p) => paintDetailScrub23(p) });
+      }
+      if (typeof openSelBtTrade === 'function') {
+        const openOrig23 = openSelBtTrade;
+        openSelBtTrade = function (idx) {
+          const out = openOrig23(idx);
+          try {
+            const tr = selBtCurrent?.trades?.[idx];
+            const rows = tr ? selBtTradeDailyRows(tr) : [];
+            anim23.detail = { rows, snap: snapshot23($('#selBtTradeDailyChart')) };
+            paintDetailScrub23(0);
+            animateCanvas23($('#selBtTradePayoffChart'), { duration: 800 });
+            playDetail23();
+          } catch (_) {}
+          return out;
+        };
+        window.openSelBtTrade = openSelBtTrade;
+      }
+      function syncAnimControls23() {
+        [['#payoffAnimToggle', '#payoffAnimSpeed'], ['#stkAnimToggle', '#stkAnimSpeed']].forEach(([t, sp]) => {
+          if ($(t)) $(t).checked = anim23.on;
+          if ($(sp)) $(sp).value = String(anim23.speed);
+        });
+        if ($('#selBtAnimSpeed')) $('#selBtAnimSpeed').value = String(anim23.speed);
+      }
+      function bindAnimControls23() {
+        syncAnimControls23();
+        $('#payoffAnimPlay')?.addEventListener('click', () => {
+          const c = $('#payoffChart');
+          if (c && anim23.runs.get(c)?.pausedAt != null) resumeAnim23(c); else playMainPayoff23();
+        });
+        $('#payoffAnimPause')?.addEventListener('click', () => pauseAnim23($('#payoffChart')));
+        [['#payoffAnimToggle', '#payoffAnimSpeed'], ['#stkAnimToggle', '#stkAnimSpeed']].forEach(([t, sp]) => {
+          $(t)?.addEventListener('change', (e) => { anim23.on = !!e.target.checked; animSave23(); syncAnimControls23();
+            if (!anim23.on) [...anim23.runs.keys()].forEach(cancelAnim23); });
+          $(sp)?.addEventListener('change', (e) => { anim23.speed = Number(e.target.value) || 1; animSave23(); syncAnimControls23(); });
+        });
+        $('#selBtAnimSpeed')?.addEventListener('change', (e) => { anim23.speed = Number(e.target.value) || 1; animSave23(); syncAnimControls23(); });
+        $('#selBtAnimPlay')?.addEventListener('click', () => {
+          const c = $('#selBtTradeDailyChart');
+          if (c && anim23.runs.get(c)?.pausedAt != null) resumeAnim23(c); else playDetail23();
+        });
+        $('#selBtAnimPause')?.addEventListener('click', () => pauseAnim23($('#selBtTradeDailyChart')));
+        $('#selBtAnimScrub')?.addEventListener('input', (e) => {
+          cancelAnim23($('#selBtTradeDailyChart'));
+          paintDetailScrub23(Number(e.target.value) / 1000);
+        });
+        $('#stkAnimPlay')?.addEventListener('click', () => {
+          const c = document.getElementById('stkPayoffCanvas');
+          if (c && anim23.runs.get(c)?.pausedAt != null) resumeAnim23(c);
+          else if (window.__stockPayoffPlay23) window.__stockPayoffPlay23();
+          else animateCanvas23(c, {});
+        });
+        $('#stkAnimPause')?.addEventListener('click', () => pauseAnim23(document.getElementById('stkPayoffCanvas')));
+      }
+      bindAnimControls23();
+      window.__payoffAnim23 = { anim23, animateCanvas23, pauseAnim23, resumeAnim23, cancelAnim23,
+        playMainPayoff23, playDetail23, paintDetailScrub23, scrubState23, frameState23,
+        animEnabled23, syncAnimControls23 };
+      window.__adjust23 = window.__payoffAnim23;
+
       window.getBuilderScenario = () => ({
         activeTemplateName: state.activeTemplateName || 'Custom strategy',
         legs: state.legs.map(({action, type, strike, qty, entryPrice, expiry}) => ({action, type, strike, qty, entryPrice, expiry: expiry || state.expiry || null})),
@@ -25926,6 +26188,7 @@ window.renderTradeLedger = function() {
     stkPayoffSpec = null; optRows = [];
     if ($('stkOptBody')) $('stkOptBody').innerHTML = '<tr><td colspan="10">Stock changed — scanning…</td></tr>';
     renderTable(); renderWheel();
+    if (window.__payoffAnim23) window.__payoffAnim23.animateCanvas23($('stkPayoffCanvas'), {});
     var pane = $('stkPayoffPane') || $('stockSelTitle');
     var scrollPane = function () { if (pane && pane.scrollIntoView) { try { pane.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} } };
     scrollPane(); setTimeout(scrollPane, 80);
@@ -26232,6 +26495,7 @@ window.renderTradeLedger = function() {
     stkPayoffSpec = L.legs ? {strategy:L.payoffStrategy, name:L.name||'Loaded strategy', legs:L.legs} : null;
     if($('stkOptNote')) $('stkOptNote').textContent='Loaded into stock builder + payoff graph (model premiums — replace with live chain). '+(L.note||'');
     renderWheel();
+    if (window.__payoffAnim23) window.__payoffAnim23.animateCanvas23($('stkPayoffCanvas'), {});
     var pane=$('stkPayoffPane'); if(pane&&pane.scrollIntoView){try{pane.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}} }
   window.loadStockOpt=loadOpt;
   function bind() {
@@ -26250,7 +26514,7 @@ window.renderTradeLedger = function() {
     ['stkPutPrem','stkCallPrem'].forEach(function (id) {
       if ($(id)) $(id).addEventListener('change', function () {
         var v = parseFloat(this.value); if (isFinite(v)) this.value = v.toFixed(2); }); });
-    if ($('stkPayoffStrategy')) $('stkPayoffStrategy').addEventListener('change', function () { stkPayoffSpec = null; renderWheel(); });
+    if ($('stkPayoffStrategy')) $('stkPayoffStrategy').addEventListener('change', function () { stkPayoffSpec = null; renderWheel(); if (window.__payoffAnim23) window.__payoffAnim23.animateCanvas23($('stkPayoffCanvas'), {}); });
     if ($('stkSmoothWing')) $('stkSmoothWing').addEventListener('change', renderWheel);
     if ($('stkOptStrategy')) $('stkOptStrategy').addEventListener('change', function () {
       optRows = [];
@@ -26333,6 +26597,7 @@ window.renderTradeLedger = function() {
       if (t) { e.preventDefault(); openCycle(Number(t.getAttribute('data-bt-cycle'))); } });
     if ($('stkBtBackBtn')) $('stkBtBackBtn').addEventListener('click', function () { $('stkBtDetail').hidden = true; });
   }
+  window.__stockPayoffPlay23 = function () { renderWheel(); if (window.__payoffAnim23) return window.__payoffAnim23.animateCanvas23($('stkPayoffCanvas'), {}); return false; };
   if (document.getElementById('stockTableBody')) { bind(); if ($('stkLot')) $('stkLot').value = sel.lot; renderTable(); renderWheel(); renderCycles(); }
 })();
 </script>
