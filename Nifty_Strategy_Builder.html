@@ -2113,6 +2113,10 @@
     #selBtTradeDetail[hidden] { display: none !important; }
     #selBtTradeDetail .selbt-grid canvas { height: 240px; }
     #selBtTradeDetail table { min-width: 560px; width: 100%; }
+    #selBtTradeDetail .panel-head{flex-wrap:wrap;gap:8px}
+    #selBtTradeDetail h3,#selBtTradeTitle{white-space:normal;overflow-wrap:anywhere;min-width:0}
+    #selBtTradeSummary{flex-wrap:wrap;overflow-wrap:anywhere}
+    #selBtTradePayoffNote{white-space:normal;overflow-wrap:anywhere}
     /* Positions readable at 1429: table scrolls inside its panel,
        qty/strike/entry/LTP keep floors, remove stays pinned right. */
     #positionsPanel { min-width: 0; overflow: hidden; }
@@ -10931,7 +10935,7 @@
           const t = row.t;
           const enc = encodeURIComponent(t.name);
           return `<div style="border-top:1px solid var(--border);padding:6px 0;">
-            <div><b>#${i + 1} ${pfEsc(t.name)}</b> <span class="muted">score ${row.score.toFixed(0)}</span></div>
+            <div><b>#${i + 1} ${pfEsc(t.name)}</b> <span class="muted">score ${Number(row.score).toLocaleString('en-IN')}</span></div>
             <div>Stored 45-DTE after-tax: <b class="${t.dte45FullNet >= 0 ? 'positive' : 'negative'}">${formatMoney(t.dte45FullNet)}</b> · ${Number(t.dte45Win).toFixed(1)}% win · ${t.dte45Trades} trades · worst ${formatMoney(t.dte45Worst)} · DD ${formatMoney(-Math.abs(t.dte45DD))}</div>
             <div class="muted">${row.reasons.map(pfEsc).join(' · ')}</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
@@ -11216,7 +11220,7 @@
         if (loadBtn) { loadBtn.disabled = !__loadable25; loadBtn.dataset.name = __loadable25?.t.name || '';
           loadBtn.title = __loadable25 ? 'Load best loadable: ' + __loadable25.t.name
             : 'No loadable strategy — top rows are non-replayable / regime-gated (e.g. Canvas A1 NO_TRADE has no fixed legs)'; }
-        body.innerHTML = rows.length ? rows.map((r, i) => `<tr class="${i === 0 ? 'fb-best' : ''}"><td>${i + 1}${i === 0 ? ' ★' : ''}</td><td><strong>${pfEsc(r.t.name)}</strong>${(r.note || !r.computed) ? '<br><span class="muted">' + pfEsc(r.note || 'not replayable') + ' — stored only, excluded from Load best</span>' : ''}${r.t.canvasRegime ? '<br><span class="muted">regime-gated: NO_TRADE = no entry / no fixed legs</span>' : ''}</td><td class="num">${Number(r.score).toFixed(1)}</td><td class="num">${r.computed ? formatMoney(r.computed.total) : '—'}</td><td class="num">${r.computed ? r.computed.winPct.toFixed(1) + '%' : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.dd) : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.worst) : '—'}</td><td class="num">${r.stored.pnl != null ? formatMoney(r.stored.pnl) + ' (' + r.stored.measure + ')' : '—'}</td><td class="num">${r.stored.win != null ? Number(r.stored.win).toFixed(1) + '%' : '—'}</td><td class="num">${r.margin != null ? formatMoney(r.margin) : '—'}</td><td>${r.defined ? 'Defined' : 'Uncapped/regime'}</td><td><button class="btn small" type="button" data-fb-load="${pfEsc(r.t.name)}">Load</button></td></tr>`).join('')
+        body.innerHTML = rows.length ? rows.map((r, i) => `<tr class="${i === 0 ? 'fb-best' : ''}"><td>${i + 1}${i === 0 ? ' ★' : ''}</td><td><strong>${pfEsc(r.t.name)}</strong>${(r.note || !r.computed) ? '<br><span class="muted">' + pfEsc(r.note || 'not replayable') + ' — stored only, excluded from Load best</span>' : ''}${r.t.canvasRegime ? '<br><span class="muted">regime-gated: NO_TRADE = no entry / no fixed legs</span>' : ''}</td><td class="num">${Number(r.score).toLocaleString('en-IN',{minimumFractionDigits:1,maximumFractionDigits:1})}</td><td class="num">${r.computed ? formatMoney(r.computed.total) : '—'}</td><td class="num">${r.computed ? r.computed.winPct.toFixed(1) + '%' : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.dd) : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.worst) : '—'}</td><td class="num">${r.stored.pnl != null ? formatMoney(r.stored.pnl) + ' (' + r.stored.measure + ')' : '—'}</td><td class="num">${r.stored.win != null ? Number(r.stored.win).toFixed(1) + '%' : '—'}</td><td class="num">${r.margin != null ? formatMoney(r.margin) : '—'}</td><td>${r.defined ? 'Defined' : 'Uncapped/regime'}</td><td><button class="btn small" type="button" data-fb-load="${pfEsc(r.t.name)}">Load</button></td></tr>`).join('')
           : '<tr><td colspan="12">No strategy passes these filters — loosen margin cap / win / defined-risk.</td></tr>';
         const cmp = $('#findBestCompare');
         if (cmp) {
@@ -11275,47 +11279,66 @@
         const canvas = $('#selBtTradePayoffChart'); if (!canvas || !tr.legs?.length) return [];
         const lotSize = PayoffMath.lotSizeForExpiryDate(tr.expiry, Number($('#btLotSize')?.value) || 65);
         const strikes = tr.legs.map((l) => l.strike);
-        const span = Math.max(900, (Math.max(...strikes) - Math.min(...strikes)) * 1.1, tr.spotEntry * 0.09);
-        const lo = Math.min(tr.spotEntry, ...strikes) - span * 0.45, hi = Math.max(tr.spotEntry, tr.spotExit, ...strikes) + span * 0.45;
-        const xs = [], ys = [];
-        for (let i = 0; i <= 160; i++) {
-          const x = lo + (i / 160) * (hi - lo); xs.push(x);
-          ys.push(tr.legs.reduce((sum, l) => {
-            // Calendar legs: value at FRONT expiry — far legs keep
-            // BS time value for their remaining gap (tent, not flat).
-            const legIso = BacktestCore.isoDay(l.expiry) || BacktestCore.isoDay(tr.expiry);
-            const gapDays = Math.max(0, Math.round((Date.parse(legIso) - Date.parse(BacktestCore.isoDay(tr.expiry))) / 86400000));
-            const val = gapDays > 0
-              ? managedMark(l.type, x, l.strike, gapDays, tr.entryIv || 0.14)
-              : (l.type === 'CE' ? Math.max(0, x - l.strike) : Math.max(0, l.strike - x));
-            return sum + (l.action === 'BUY' ? val - l.entryPrem : l.entryPrem - val) * l.qty * lotSize;
-          }, 0));
+        const payoffAt26 = (x) => tr.legs.reduce((sum, l) => {
+          const legIso = BacktestCore.isoDay(l.expiry) || BacktestCore.isoDay(tr.expiry);
+          const gapDays = Math.max(0, Math.round((Date.parse(legIso) - Date.parse(BacktestCore.isoDay(tr.expiry))) / 86400000));
+          const val = gapDays > 0
+            ? managedMark(l.type, x, l.strike, gapDays, tr.entryIv || 0.14)
+            : (l.type === 'CE' ? Math.max(0, x - l.strike) : Math.max(0, l.strike - x));
+          return sum + (l.action === 'BUY' ? val - l.entryPrem : l.entryPrem - val) * l.qty * lotSize;
+        }, 0);
+        const scanLo = Math.min(tr.spotEntry, tr.spotExit, ...strikes) - 3000;
+        const scanHi = Math.max(tr.spotEntry, tr.spotExit, ...strikes) + 3000;
+        const besAll = [];
+        let prevX = scanLo, prevY = payoffAt26(scanLo);
+        for (let i = 1; i <= 600; i++) {
+          const x = scanLo + (i / 600) * (scanHi - scanLo), y = payoffAt26(x);
+          if ((prevY < 0) !== (y < 0)) besAll.push(prevX + (0 - prevY) / ((y - prevY) || 1) * (x - prevX));
+          prevX = x; prevY = y;
         }
-        const bes = [];
-        for (let i = 1; i < ys.length; i++) if ((ys[i-1] < 0) !== (ys[i] < 0))
-          bes.push(xs[i-1] + (0 - ys[i-1]) / ((ys[i] - ys[i-1]) || 1) * (xs[i] - xs[i-1]));
+        const anchors = [tr.spotEntry, tr.spotExit, ...strikes, ...besAll].filter(Number.isFinite);
+        const aLo = Math.min(...anchors), aHi = Math.max(...anchors);
+        const padX = Math.max(450, (aHi - aLo) * 0.16);
+        const lo = aLo - padX, hi = aHi + padX;
+        const xs = [], ys = [];
+        for (let i = 0; i <= 240; i++) {
+          const x = lo + (i / 240) * (hi - lo); xs.push(x); ys.push(payoffAt26(x));
+        }
+        const bes = besAll.filter((b) => b >= lo && b <= hi);
+        canvas.dataset.range26 = Math.round(lo) + '..' + Math.round(hi);
         const w = Math.max(320, canvas.parentElement?.getBoundingClientRect?.().width || 640), h = 240;
         canvas.width = w * 2; canvas.height = h * 2;
         const ctx = canvas.getContext('2d'); if (!ctx) return bes;
         ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, w, h);
         const padL = 62, padR = 14, padT = 14, padB = 26, pw = w - padL - padR, ph = h - padT - padB;
-        let minY = Math.min(0, ...ys), maxY = Math.max(0, ...ys); if (minY === maxY) { minY--; maxY++; }
+        let minY = Math.min(0, tr.pnl || 0, ...ys), maxY = Math.max(0, tr.pnl || 0, ...ys);
+        minY = Math.max(minY, -2.5 * Math.max(maxY, 1000));
+        maxY = Math.min(maxY, 2.5 * Math.max(Math.abs(minY), 1000));
+        const yPad = (maxY - minY || 1) * 0.10; minY -= yPad; maxY += yPad;
+        if (minY === maxY) { minY--; maxY++; }
+        canvas.dataset.yrange26 = Math.round(minY) + '..' + Math.round(maxY);
         const xOf = (x) => padL + ((x - lo) / (hi - lo || 1)) * pw;
         const yOf = (y) => padT + ph - ((y - minY) / (maxY - minY || 1)) * ph;
         ctx.strokeStyle = '#cbd5e1'; ctx.beginPath(); ctx.moveTo(padL, yOf(0)); ctx.lineTo(padL + pw, yOf(0)); ctx.stroke();
         ctx.fillStyle = '#64748b'; ctx.font = '10px monospace';
+        const clampLabel26 = (txt, x) => Math.max(padL, Math.min(x, padL + pw - ctx.measureText(txt).width));
         ctx.fillText(formatMoney(maxY), 3, padT + 8); ctx.fillText(formatMoney(minY), 3, padT + ph);
-        ctx.fillText(Math.round(lo).toLocaleString('en-IN'), padL, h - 8);
-        ctx.fillText(Math.round(hi).toLocaleString('en-IN'), padL + pw - 44, h - 8);
+        const loTxt = Math.round(lo).toLocaleString('en-IN'), hiTxt = Math.round(hi).toLocaleString('en-IN');
+        ctx.fillText(loTxt, clampLabel26(loTxt, padL), h - 8);
+        ctx.fillText(hiTxt, clampLabel26(hiTxt, padL + pw), h - 8);
         ctx.lineWidth = 2.4;
         for (let i = 1; i < xs.length; i++) {
           ctx.strokeStyle = (ys[i-1] + ys[i]) >= 0 ? '#15803d' : '#b91c1c';
           ctx.beginPath(); ctx.moveTo(xOf(xs[i-1]), yOf(ys[i-1])); ctx.lineTo(xOf(xs[i]), yOf(ys[i])); ctx.stroke();
         }
-        [[tr.spotEntry, '#1f6fb2', 'entry'], [tr.spotExit, '#f59e0b', 'exit']].forEach(([x, c, lab]) => {
+        [[tr.spotEntry, '#1f6fb2', 'entry', 0], [tr.spotExit, '#b45309', 'exit', 1],
+         ...bes.map((b, i) => [b, '#7c3aed', 'BE', 2 + i])].forEach(([x, c, lab, row]) => {
+          if (!Number.isFinite(x) || x < lo || x > hi) return;
           ctx.strokeStyle = c; ctx.setLineDash([4, 3]);
           ctx.beginPath(); ctx.moveTo(xOf(x), padT); ctx.lineTo(xOf(x), padT + ph); ctx.stroke(); ctx.setLineDash([]);
-          ctx.fillStyle = c; ctx.fillText(lab + ' ' + Math.round(x).toLocaleString('en-IN'), Math.min(xOf(x) + 3, w - 86), padT + 10);
+          const txt = lab + ' ' + Math.round(x).toLocaleString('en-IN');
+          ctx.fillStyle = c;
+          ctx.fillText(txt, clampLabel26(txt, xOf(x) + 3), padT + 10 + (row % 3) * 12);
         });
         ctx.fillStyle = tr.pnl >= 0 ? '#15803d' : '#b91c1c';
         ctx.beginPath(); ctx.arc(xOf(tr.spotExit), yOf(tr.pnl), 5, 0, Math.PI * 2); ctx.fill();
@@ -11341,7 +11364,7 @@
         const bes = drawSelBtTradePayoff(tr);
         $('#selBtTradePayoffNote').textContent = 'Breakeven(s) at expiry: ' +
           (bes.length ? bes.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : 'none in range') +
-          ' · dot = realised P&L at exit spot.';
+          ' · dot = realised P&L at exit spot · x-range hugs entry/exit/strikes/BE; uncapped tail continues beyond axis (y capped for shape visibility).';
         const rows = selBtTradeDailyRows(tr);
         const beDay = selBtBreakeven(tr).beDate;
         $('#selBtTradeDailyBody').innerHTML = rows.length ? rows.map((r) =>
@@ -24411,7 +24434,7 @@ window.renderTradeLedger = function() {
         const head=panel.querySelector('.panel-head');head.after(bar);
         const sel=document.getElementById('btSelect25');
         const names=[...allBucketRows().map(t=>t.name),...templates.map(t=>t.name)];
-        sel.innerHTML=[...new Set(names)].map(n=>'<option>'+pfEsc(n)+'</option>').join('');
+        sel.innerHTML=[...new Set(names)].map(n=>'<option value="'+pfEsc(n)+'">'+pfEsc(n)+'</option>').join('');
         const runSel=()=>{const row=btPicker25(sel.value);if(!row)return;
           try{selectStrategyTag(sel.value);}catch(_){}
           scheduleSelectedBacktest(row);};
@@ -24531,7 +24554,7 @@ window.renderTradeLedger = function() {
         const tail=tail25(legs);
         return {legs:legs.length,spot,lot,premium,credit,debit,maxP,maxL,rr,stopAmt,ptAmt,oneR,dte,tenorOk,
           stale:fresh.stale,capital,risk1,risk05,sets,bes,tail,
-          rrPass:rr!=null?rr>=1:(maxP===Infinity), name:state.activeTemplateName||'Custom legs',
+          rrPass:rr!=null?rr>=1:(maxP===Infinity), managedRr:(ptAmt&&stopAmt)?ptAmt/stopAmt:null, name:state.activeTemplateName||'Custom legs',
           expiry:frontExpiry()||state.expiry||'—'};
       }
       function renderChecklist25(){
@@ -24546,6 +24569,11 @@ window.renderTradeLedger = function() {
         let journal=[];try{journal=JSON.parse(localStorage.getItem('nifty-trade-journal-v1')||'[]');}catch(_){}
         el.innerHTML='<b>Trade system checklist</b> <span class="muted">— '+pfEsc(c.name)+' · '+c.legs+' legs · expiry '+pfEsc(c.expiry)
           +' ('+(c.dte==null?'—':Math.round(c.dte)+' DTE')+') · spot '+(c.spot?Math.round(c.spot).toLocaleString('en-IN'):'—')+'</span>'
+          +'<div id="chkRrSummary26"><b>RR summary:</b> structure reward:risk '+(c.rr==null?(c.maxP===Infinity?'Unlimited reward':'—'):c.rr.toFixed(2)+' : 1')
+          +' (reward '+fmt(c.maxP)+' / risk '+fmt(c.maxL)+') · managed PT/stop '+(c.managedRr==null?'—':c.managedRr.toFixed(2)+' : 1')
+          +' (PT '+(c.ptAmt?formatMoney(c.ptAmt):'—')+' / stop '+(c.stopAmt?formatMoney(c.stopAmt):'—')+')'
+          +' · <b>'+(c.rrPass?'✅ RR gate PASS':'⛔ RR gate FAIL — do not deploy')+'</b>'
+          +' <span class="muted">Gate judged on structure RR; managed PT50 vs 2×-credit stop is a win-rate trade (managed RR &lt;1 by design) — judge it with win rate/expectancy, not alone.</span></div>'
           +'<div>Payoff graph: <b>solid = expiry payoff</b> · <b>dotted = current (T+0/target-date) P&amp;L</b> — verify both drawn, graph current badge above.</div>'
           +'<div>'+yn(c.rrPass)+' <b>Reward:risk ≥ 1 gate:</b> '+(c.rr==null?(c.maxP===Infinity?'max profit Unlimited vs max loss '+fmt(c.maxL)+' — pass on structure, tail still uncapped':'— load legs')
             :c.rr.toFixed(2)+' (max profit '+fmt(c.maxP)+' / max loss '+fmt(c.maxL)+')')+(c.rrPass?'':' — FAIL: do not deploy, improve credit/width or skip')+'</div>'
@@ -24568,7 +24596,7 @@ window.renderTradeLedger = function() {
             +'4. <b>Target:</b> '+(c.ptAmt?'+'+formatMoney(c.ptAmt):'—')+' (PT50 / 1R '+(c.oneR?formatMoney(c.oneR):'—')+').<br>'
             +'5. <b>Entry point chosen before trade:</b> expiry '+pfEsc(c.expiry)+' ('+(c.dte==null?'—':Math.round(c.dte)+' DTE')+'), legs priced at preview — no chasing after move.<br>'
             +'6. '+yn(c.rrPass)+' <b>RR &gt; 1 gate:</b> reward '+(c.ptAmt?formatMoney(c.ptAmt):'—')+' / risk '+(c.stopAmt?formatMoney(c.stopAmt):'—')
-            +' = <b>'+(c.ptAmt&&c.stopAmt?(c.ptAmt/c.stopAmt).toFixed(2):'—')+'</b> (max-profit/max-loss RR '+(c.rr==null?'—':c.rr.toFixed(2))+') — auto-calculated.</div>'
+            +' = <b>'+(c.managedRr==null?'—':c.managedRr.toFixed(2))+'</b> managed; structure RR '+(c.rr==null?'—':c.rr.toFixed(2))+' — gate on structure RR (see RR summary), auto-calculated.</div>'
           +'<div style="margin-top:6px;"><b>Journal</b> <span class="muted">(saved locally)</span><br>'
             +'<label>Entry <input id="jrEntry25" placeholder="why entered, regime, legs" style="width:32%"></label> '
             +'<label>Exit <input id="jrExit25" placeholder="PT/stop/time, P&L" style="width:24%"></label> '
@@ -24656,6 +24684,43 @@ window.renderTradeLedger = function() {
       mountOpt25();
       window.__adjust25={tail25,stackedBanner25,regimeLine25,btPicker25,mountBtSelect25,
         payoffSig25,payoffCurrent25,healthCheck25,mountHealth25,checklist25,renderChecklist25,OPT25,optApply25,optR25,renderOptCompare25};
+
+      /* Adjust26: minor defects — dropdown sync/auto-update, immediate panel sync (no 2-5s lag) */
+      let __chkSig26='', __btSynced26='';
+      function syncBtSelect26(){
+        const sel=document.getElementById('btSelect25'); if(!sel) return null;
+        const name=state.pickerSelectedName||state.activeTemplateName||'';
+        if(name && (!sel.options.length || [...sel.options].some(o=>o.value===name)) && sel.value!==name){sel.value=name;sel.dataset.synced26=name;}
+        return sel.value;
+      }
+      function syncPanels26(reason){
+        try{syncBtSelect26();}catch(_){}
+        try{payoffCurrent25();}catch(_){}
+        try{stackedBanner25();}catch(_){}
+        try{
+          const sig=JSON.stringify([state.activeTemplateName,state.expiry,
+            state.legs.map(l=>[l.action,l.type,l.strike,l.qty,l.entryPrice,l.expiry||state.expiry])]);
+          if(sig!==__chkSig26 || !document.getElementById('tradeChecklist25')){
+            __chkSig26=sig; renderChecklist25();
+          }
+        }catch(_){}
+        return reason||'sync';
+      }
+      const __renderAllOrig26=renderAll;
+      renderAll=function(){const out=__renderAllOrig26(); syncPanels26('renderAll'); return out;};
+      window.renderAll=renderAll;
+      const __selectOrig26=selectStrategyTag;
+      selectStrategyTag=function(name){const out=__selectOrig26(name);
+        const sel=document.getElementById('btSelect25');
+        if(sel && (!sel.options.length || [...sel.options].some(o=>o.value===name))){sel.value=name;sel.dataset.synced26=name;}
+        __btSynced26=name; syncPanels26('select'); return out;};
+      window.selectStrategyTag=selectStrategyTag;
+      const __loadOrig26=loadTemplate;
+      loadTemplate=function(name){const out=__loadOrig26(name); syncPanels26('load'); return out;};
+      window.loadTemplate=loadTemplate;
+      syncPanels26('mount');
+      window.__adjust26={syncBtSelect26,syncPanels26,
+        formatScore26:(v)=>Number(v).toLocaleString('en-IN',{minimumFractionDigits:1,maximumFractionDigits:1}),drawSelBtTradePayoff};
 
       window.getBuilderScenario = () => ({
         activeTemplateName: state.activeTemplateName || 'Custom strategy',

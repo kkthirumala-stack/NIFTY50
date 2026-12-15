@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, buildIvRankLegs, strikeForDelta, ivRankRegimeFor, liveStrategyInfoHtml, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry, entryPriceFor, payoffAtFrontFor, frontExpiry, ltpFor, unrealizedProfit, computeManagedTrades, computeManagedTrade, isManagedSimRow, bestNowRanking, renderBestNow, bestNowLoad, computeSelectedTrades, adjust22: window.__adjust22, adjust23: window.__adjust23, adjust24: window.__adjust24, adjust25: window.__adjust25 };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, buildIvRankLegs, strikeForDelta, ivRankRegimeFor, liveStrategyInfoHtml, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry, entryPriceFor, payoffAtFrontFor, frontExpiry, ltpFor, unrealizedProfit, computeManagedTrades, computeManagedTrade, isManagedSimRow, bestNowRanking, renderBestNow, bestNowLoad, computeSelectedTrades, adjust22: window.__adjust22, adjust23: window.__adjust23, adjust24: window.__adjust24, adjust25: window.__adjust25, adjust26: window.__adjust26 };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -5307,4 +5307,33 @@ test('adjust25: tenor gate, stacked tail, bt select/run-all, payoff currency, he
     assert.ok(src.includes(needle), 'opt/bt needle: '+needle);
   const opt = T.adjust25.optApply25([{pnl:100,mfe:500,mae:-50},{pnl:-200,mfe:50,mae:-250}], {ptSmall:true,trail:true});
   assert.ok(opt && opt.R===200 && opt.total===-100, 'opt transform R/PT/trail: '+JSON.stringify(opt));
+});
+
+test('adjust26: bt dropdown sync, RR summary, immediate panel sync, A1 score comma', async () => {
+  const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
+  const T = page.ctx.__TEST__; const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  assert.ok(T.adjust26, 'adjust26 exposed');
+  assert.equal(T.adjust26.formatScore26(25304319), '2,53,04,319.0', 'A1 score en-IN comma');
+  assert.ok(src.includes("toLocaleString('en-IN',{minimumFractionDigits:1"), 'findbest score comma in source');
+  const sel = el(page,'#btSelect25'); assert.ok(sel, 'bt dropdown mounted');
+  const name = 'Managed 1:4 Call Ratio +300/+700 (3× Stop)';
+  T.selectStrategyTag(name);
+  assert.equal(sel.value, name, 'dropdown syncs immediately on strategy select (no lag)');
+  const chk = T.adjust25.renderChecklist25();
+  assert.ok('managedRr' in chk, 'checklist managed RR computed');
+  assert.ok(el(page,'#tradeChecklist25').innerHTML.includes('chkRrSummary26'), 'RR summary line rendered');
+  assert.ok(el(page,'#tradeChecklist25').innerHTML.includes('RR summary'), 'RR summary labelled');
+  assert.ok(el(page,'#tradeChecklist25').innerHTML.includes('Gate judged on structure RR'), 'RR gate basis reconciled');
+  T.renderAll();
+  assert.equal(sel.value, name, 'dropdown stays synced after renderAll');
+  assert.ok(el(page,'#payoffCurrent25'), 'payoff currency synced immediately on renderAll');
+  const tr26={entryDate:'2026-01-01',exitDate:'2026-02-01',expiry:'12-Jan-2027',spotEntry:25694,spotExit:24866,pnl:46642,costs:0,entryPremium:40000,entryIv:0.14,
+    legs:[{action:'BUY',type:'CE',strike:25994,qty:1,entryPrem:300,exitPrem:10},{action:'SELL',type:'CE',strike:26494,qty:4,entryPrem:170,exitPrem:5}]};
+  const bes26=T.adjust26.drawSelBtTradePayoff(tr26);
+  const cv=el(page,'#selBtTradePayoffChart');
+  assert.ok(bes26.length>=1 && bes26[0]>26000 && bes26[0]<27500,'trade BE in range: '+bes26);
+  const [lo26,hi26]=cv.dataset.range26.split('..').map(Number);
+  assert.ok(lo26<24866 && hi26>bes26[0] && hi26-lo26<4500,'x-range hugs anchors: '+cv.dataset.range26);
+  assert.ok(src.includes('clampLabel26') && src.includes('overflow-wrap:anywhere'),'labels inside + header wrap');
+  assert.ok(src.includes("syncPanels26('renderAll')") && src.includes("syncPanels26('select')"), 'immediate sync hooks, not interval-only');
 });
