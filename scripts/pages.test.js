@@ -55,7 +55,7 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 
       const pagesToCheck = [
-        { url: `${baseUrl}/`, label: 'V2 (/)', sigmaId: 'msRange' },
+        { url: `${baseUrl}/?legacy=1`, label: 'V2 (/?legacy=1)', sigmaId: 'msRange' },
         { url: `${baseUrl}/classic`, label: 'V1 (/classic)', sigmaId: 'dashRange' },
         { url: `${baseUrl}/ratio`, label: 'Ratio (/ratio)', sigmaId: 'oneSdBadge' },
         { url: `${baseUrl}/portfolio`, label: 'Portfolio (/portfolio)', sigmaId: null },
