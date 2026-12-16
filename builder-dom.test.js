@@ -5456,3 +5456,14 @@ test('adjust31: day-by-day Play step/loop/scrub sync + crosshair numbers', async
   T.adjust31.crosshair31.setCrosshair31(true);
   assert.equal(page.ctx.localStorage.getItem('niftyCrosshair31'),'1');
 });
+
+test('adjust32: user-friendly help/search/start/empty/tooltips/mobile', async () => {
+  const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  for (const id of ['ux32Bar','ux32HelpFloat','ux32Dialog','ux32Search','ux32Results'])
+    assert.ok(src.includes(id), id+' present');
+  assert.ok(src.includes('Start here:') && src.includes('Ctrl+K'), 'start bar + shortcut');
+  assert.ok(src.includes('Nothing here yet'), 'empty state text');
+  assert.ok(src.includes('Theoretical probability of profit'), 'plain POP tooltip');
+  assert.ok(src.includes('@media(max-width:800px)') && src.includes('min-height:44px'), 'mobile touch targets');
+  assert.ok(src.includes('window.__adjust32'), 'adjust32 exposed');
+});
