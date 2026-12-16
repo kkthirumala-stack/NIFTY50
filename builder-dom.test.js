@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, buildIvRankLegs, strikeForDelta, ivRankRegimeFor, liveStrategyInfoHtml, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry, entryPriceFor, payoffAtFrontFor, frontExpiry, ltpFor, unrealizedProfit, computeManagedTrades, computeManagedTrade, isManagedSimRow, bestNowRanking, renderBestNow, bestNowLoad, computeSelectedTrades, adjust22: window.__adjust22, adjust23: window.__adjust23, adjust24: window.__adjust24, adjust25: window.__adjust25, adjust26: window.__adjust26, adjust27: window.__adjust27 };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, buildIvRankLegs, strikeForDelta, ivRankRegimeFor, liveStrategyInfoHtml, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry, entryPriceFor, payoffAtFrontFor, frontExpiry, ltpFor, unrealizedProfit, computeManagedTrades, computeManagedTrade, isManagedSimRow, bestNowRanking, renderBestNow, bestNowLoad, computeSelectedTrades, adjust22: window.__adjust22, adjust23: window.__adjust23, adjust24: window.__adjust24, adjust25: window.__adjust25, adjust26: window.__adjust26, adjust27: window.__adjust27, adjust29: window.__adjust29 };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -626,13 +626,13 @@ test('strategy cards: hero P&L, stats, view tag, risk line, note strip, 120x40 s
   assert.ok(html.includes('aria-label="Win rate (45-DTE)'), 'bar aria-label carries value + measure');
 });
 
-test('deploy pill labels the chain IV percentile; sparkline segments by payoff sign; card grid', () => {
+test('deploy pill labels the chain IV share; sparkline segments by payoff sign; card grid', () => {
   const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
   const start = html.indexOf('function deploySignal');
   const end = html.indexOf('function deploySortRank', start);
   assert.ok(start > 0 && end > start, 'deploySignal found');
   const fn = html.slice(start, end);
-  assert.ok(fn.includes('IV Pct'), 'pill labels the number as IV Pct, not bare IV');
+  assert.ok(fn.includes('IV share'), 'pill labels the number as IV share, not percentile'); assert.ok(!fn.includes('IV Pct'), 'old IV Pct name gone');
   assert.ok(fn.includes("of the loaded chain's strikes price below ATM IV"), 'tooltip states the chain-percentile definition');
   assert.ok(fn.includes('Deploy band for'), 'tooltip states the deploy band');
   assert.ok(!fn.includes("'Deploy: Yes — IV '"), 'old bare-IV pill text gone');
@@ -663,12 +663,12 @@ test('round 7: split deploy pill + IV chip, risk tags, ratio, bold note prefixes
   // 2. Split pill: the status pill carries only the verdict; the IV
   // number lives in a separate neutral chip with the definition tooltip.
   assert.ok(/class="sl-deploy[^"]*">Deploy: (Yes|No)/.test(html), 'deploy pill is the verdict only');
-  assert.ok(!/class="sl-deploy[^"]*">[^<]*IV Pct/.test(html), 'deploy pill no longer carries the IV number');
+  assert.ok(!/class="sl-deploy[^"]*">[^<]*IV share/.test(html), 'deploy pill no longer carries the IV number');
   // Enhance round: IV percentile is market-wide, shown once in the list
   // head (#strategyListIv), not repeated on every card.
   assert.ok(!html.includes('class="sl-iv"'), 'no per-card IV chip repetition');
   const ivHead = el(page, '#strategyListIv');
-  assert.ok(/^IV Pct \d+%/.test(ivHead.textContent), 'list-head IV chip present: ' + ivHead.textContent);
+  assert.ok(/^IV share \d+%/.test(ivHead.textContent), 'list-head IV chip present: ' + ivHead.textContent);
   assert.ok(String(ivHead.title).includes('Deploy band for'), 'IV chip tooltip states the deploy band');
   // 3. Risk tags from the payoff at both extremes.
   assert.ok(html.includes('sl-risk-tag'), 'risk tag present');
@@ -850,10 +850,10 @@ test('round 7 helpers: boldNotePrefix, rowRiskTag, deploySignal split', async ()
   // definition + band in ivTitle.
   const sig = T.deploySignal(T.templates[0], { vix: 15, pcr: 0.9, ivPct: 13, regime: 'FLAT' });
   assert.equal(sig.deployText, 'Deploy: Yes');
-  assert.equal(sig.ivText, 'IV Pct 13%');
+  assert.equal(sig.ivText, 'IV share 13%');
   assert.ok(sig.ivTitle.includes("of the loaded chain's strikes price below ATM IV"), 'IV chip tooltip states the definition');
   assert.ok(sig.ivTitle.includes('Deploy band for'), 'IV chip tooltip states the deploy band');
-  assert.ok(!sig.deployText.includes('IV Pct'), 'verdict carries no IV number');
+  assert.ok(!sig.deployText.includes('IV share'), 'verdict carries no IV number');
 });
 
 test('round 7: loaded template gets the selected ring, surviving re-render', async () => {
@@ -2437,7 +2437,8 @@ test('round 10 (canvas A1): load builds the EM legs on a BULL day and refuses on
   try {
     const bull = T.computeCanvasRegime('2026-11-06');
     assert.equal(bull.regime, 'BULL', '2026-11-06 is BULL');
-    const yes = T.deploySignal(a1Row, mkt);
+    const savedExpiry29 = T.state.expiry; T.state.expiry = '21-Dec-2026'; // 45 DTE: tenor gate in band
+    const yes = T.deploySignal(a1Row, mkt); T.state.expiry = savedExpiry29;
     assert.equal(yes.cls, 'dep-yes', 'deploy pill is Yes on BULL');
     assert.ok(yes.title.includes('BULL'), 'deploy title names the BULL regime');
     T.loadTemplate(CV_A1);
@@ -5363,4 +5364,30 @@ test('adjust28: code-review hardening', () => {
   assert.ok(PM.optionModelPrice('CE',26000,26000,0.1,99) <= PM.optionModelPrice('CE',26000,26000,0.1,3)+1e-9); // IV clamp
   const adv=PM.adjustmentAdvice({legs:[{action:'SELL',type:'CE',strike:26000,qty:1,entryPrice:100}],spot:27000,mtm:1000,dte:30});
   assert.equal(adv.call,'ADJUST');
+});
+
+test('adjust29: deploy gates by type — 1:4 allowed at IV share 77, defined range blocked, audit 42', async () => {
+  const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
+  const T = page.ctx.__TEST__; const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  assert.ok(T.adjust29 && T.adjust29.deployGateAudit29, 'adjust29 audit exposed');
+  assert.ok(!src.includes('IV Pct') && src.includes('IV share (chain)'), 'metric renamed honestly');
+  const d = new Date(Date.now()+40*86400000); const mon=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+  T.state.expiry = String(d.getDate()).padStart(2,'0')+'-'+mon+'-'+d.getFullYear();
+  T.state.expiries = [T.state.expiry];
+  const byName = new Map([...T.templates, ...T.allBucketRows()].map((t) => [t.name, t]));
+  const mktBull = { vix: 15, pcr: 1.0, ivPct: 77, regime: 'RANGING', trendSpot: 25900, ema50: 24838 };
+  for (const name of ['Long Range 1:4 Call Ratio Spread','Managed 1:4 Call Ratio +300/+700 (3× Stop)','Smooth Profile 1:4 Call Ratio Spread (PT 50%)']) {
+    const sig = T.deploySignal(byName.get(name), mktBull);
+    assert.equal(sig.cls, 'dep-yes', name+' deploy Yes at 40DTE bullish IVshare77: '+sig.text);
+    assert.ok(/warning only|not a block/.test(sig.title), name+' IV share warning not block');
+  }
+  const defined = [...T.templates, ...T.allBucketRows()].find((t) => t.risk==='Defined' && !t.view);
+  assert.equal(T.deploySignal(defined, mktBull).cls, 'dep-no', 'defined range blocked IV share>=30: '+defined.name);
+  assert.equal(T.deploySignal(defined, {...mktBull, ivPct: 10}).cls, 'dep-yes', 'defined range allowed IV share<30');
+  const strangle = byName.get('Long Range Wide Short Strangle ±1000 (PT 50%)') || [...T.allBucketRows()].find((t)=>/Strangle/.test(t.name) && t.risk==='Unlimited' && !t.view);
+  if (strangle) assert.equal(T.deploySignal(strangle, mktBull).cls, 'dep-yes', 'unlimited non-dir warning only: '+strangle.name);
+  const audit = T.adjust29.deployGateAudit29(mktBull);
+  assert.equal(audit.length, 42, 'all 42 gates audited');
+  assert.ok(audit.every((r) => r.deployText && r.reason), 'every row has gate reason');
+  assert.ok(audit.filter((r)=>r.cls==='dep-no').every((r)=>/IV share|VIX|flat|tenor|NO_TRADE|RANGE|calendar/.test(r.reason)), 'every block has named reason: '+JSON.stringify(audit.filter(r=>r.cls==='dep-no')));
 });

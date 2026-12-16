@@ -2219,7 +2219,7 @@
        <div class="ds" title="CE IV at the ATM strike (PE fallback) — the single source for the expected move. The screener's Current IV is the CE+PE average instead, so the two can differ by a point or so."><div class="k">ATM IV</div><div class="v" id="dashAtmIv">--</div></div>
        <div class="ds"><div class="k">India VIX</div><div class="v" id="dashVix">--</div></div>
        <div class="ds"><div class="k">PCR (OI)</div><div class="v" id="dashPcr">--</div></div>
-       <div class="ds" title="ATM IV's percentile across TODAY's chain strikes (what share of strikes have a lower IV) — not a 1-year history. The screener's IV Percentile (1y) is the time-series one, so the two disagree by design."><div class="k">IV Percentile (chain)</div><div class="v" id="dashIvPct">--</div></div>
+       <div class="ds" title="Share of TODAY's chain strikes with IV below ATM IV — a chain-shape share, NOT a historical percentile. The screener's IV Percentile (1y) is the time-series one, so the two disagree by design."><div class="k">IV share (chain)</div><div class="v" id="dashIvPct">--</div></div>
        <div class="ds"><div class="k">Max Pain</div><div class="v" id="dashMaxPain">--</div></div>
        <div class="ds"><div class="k">Expected Range ±1σ</div><div class="v" id="dashRange">--</div></div>
        <div class="ds"><div class="k">Spot Δ (prev close)</div><div class="v" id="dashSpotChg">--</div></div>
@@ -2384,9 +2384,9 @@
           <span class="f-title">Strategy Finder</span>
           <span class="f-sub">Filter by view, risk bias, POP%</span>
         </a>
-        <a href="#market" class="feature-card secondary" onclick="event.preventDefault(); switchTab('dashStrip');" title="Market overview — spot, VIX, PCR, IV percentile, Max Pain">
+        <a href="#market" class="feature-card secondary" onclick="event.preventDefault(); switchTab('dashStrip');" title="Market overview — spot, VIX, PCR, IV share (chain), Max Pain">
           <span class="f-title">Market Overview</span>
-          <span class="f-sub">Spot, VIX, PCR, IV percentile, Max Pain</span>
+          <span class="f-sub">Spot, VIX, PCR, IV share (chain), Max Pain</span>
         </a>
         <a href="#oi" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('viewChain');" title="Open interest analysis — OI by strike, Max Pain, PCR">
           <span class="f-title">Open Interest Analysis</span>
@@ -2501,7 +2501,7 @@
   <div class="strategy-list-head">
     <span id="strategyListCount"></span> strategies
     <span class="muted" style="font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px; margin-left:8px;">click a tag for info · Load applies it</span>
-    <span class="sl-iv sl-iv-head" id="strategyListIv" title="IV percentile">IV Pct —</span>
+    <span class="sl-iv sl-iv-head" id="strategyListIv" title="Share of chain strikes with IV below ATM IV — not a historical percentile">IV share —</span>
     <div class="muted" style="flex:1 1 100%; font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px;">Bucket: 45-DTE after-tax (92 expiries unless stated) · Library: rolling 100 · POP theoretical, win realised</div>
   </div>
   <div class="strategy-list-items" id="strategyListItems"></div>
@@ -4997,7 +4997,7 @@
             <canvas role="img" aria-label="skewChart chart" id="skewChart"></canvas><div class="chart-placeholder" id="skewPlaceholder">Load the option chain, then Refresh Skew Analysis — the IV-by-strike curve draws here.</div>
             <div id="skewChartOverlay" style="position:absolute; top:10px; left:10px; right:10px; bottom:10px; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between;">
               <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted);"><span>OTM Puts (−)</span><span>ATM</span><span>OTM Calls (+)</span></div>
-              <div style="font-size:11px; font-weight:700; color:var(--accent); text-align:right;">Skew: <span id="skewValue">--</span> | IV Pctl (chain): <span id="skewIVPct">--</span></div>
+              <div style="font-size:11px; font-weight:700; color:var(--accent); text-align:right;">Skew: <span id="skewValue">--</span> | IV share (chain): <span id="skewIVPct">--</span></div>
             </div>
           </div>
           <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-top:16px;">
@@ -6991,6 +6991,7 @@
       {
         name: "Profit Breakout Ratio Spread 1:2 — Call Side",
         group: "Profit Breakout",
+        view: 'bullish',
         pop: 79.3,
         risk: 'Defined',
         note: "Profit Breakout New Ratio Spread 1:2, call side only (buy 0.50-delta, sell 2× 0.40-delta, hedge 0.10-delta), validated at 45 DTE on 92 weekly expiries: 80.4% win, +₹4,07,450 after full costs on real NSE data. Legs are the median 45-DTE delta-equivalent offsets. Directional (bullish): the put side LOSES after full costs (−₹50,599) and is NOT in this bucket. The 80.4% is flattered by the 2025–26 rally window — expect less in a flat or falling market. Defined risk: worst trade −₹46,158, max drawdown ₹2,27,060, max loss −₹51,681.",
@@ -12453,35 +12454,37 @@
         return t.name.toLowerCase().includes(q) || String(t.group || '').toLowerCase().includes(q);
       }
       function allBucketRows() { return [...templates45, ...templates75, ...templatesPB, ...templatesPR, ...templatesSM, ...templatesMG, ...templatesCV, ...templatesADJ, ...templatesIV]; }
-      // ── Per-template deploy signal (live IV percentile / PCR / VIX) ──
+      // ── Per-template deploy signal (live chain IV share / PCR / VIX) ──
       // Guide §7 open item: turn the market readings the builder already
       // computes into a one-line deploy verdict per template, shown under
       // the template name in the visible strategy list. Rules:
       //   Short Straddle (unlimited risk) → only when VIX is 12–20.
       //   REVERSE Ratio Wings (long-gamma breakout hedge) → only in a
       //     trending/breakout/volatile regime; No in a flat market.
-      //   Defined-risk range structures → when IV percentile < 30 (cheap
+      //   Defined-risk range structures → when chain IV share < 30 (cheap
       //     premium). The guide's PCR 0.8–1.2 band is the ideal, not a
       //     veto: PCR is shown in the reason but does not flip a
       //     defined-risk structure — the verified live values (IV 5%,
       //     PCR 0.59) must read Yes.
-      //   Everything else → when IV percentile < 50.
+      //   Everything else → when chain IV share < 50.
       // No input is ever invented: a VIX-gated verdict with no live VIX
       // reads Unknown (the old code fell back to a hardcoded VIX 15.0;
-      // that is exactly what this avoids), and a missing IV percentile
+      // that is exactly what this avoids), and a missing chain IV share
       // reads Unknown too.
       function marketSnapshot() {
         // No usable chain rows (e.g. the simulated offline fallback, whose
         // records.data is empty) means there is no market to judge against —
         // the deploy signal stays "—" instead of guessing from empty data.
-        // ivPct is the CHAIN IV percentile: the share of loaded chain
+        // ivPct is the CHAIN chain IV share: the share of loaded chain
         // strikes (within ±15% of ATM) whose IV sits below the ATM IV.
-        // It is NOT the ATM IV, NOT a time-series IV percentile and NOT
-        // IV Rank — the deploy pill labels it "IV Pct" and the tooltip
+        // It is NOT the ATM IV, NOT a time-series chain IV share and NOT
+        // IV Rank — the deploy pill labels it "IV share" and the tooltip
         // states the definition and the deploy band.
         if (!state.chain?.records?.data?.length) return null;
         const skew = buildSkewData();
-        return { vix: getLiveVix(), pcr: getPCR(), ivPct: skew ? Number(skew.ivPct) : NaN, regime: classifyRegime() };
+        const __reg29 = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+        return { vix: getLiveVix(), pcr: getPCR(), ivPct: skew ? Number(skew.ivPct) : NaN, regime: classifyRegime(),
+          trendSpot: __reg29 ? __reg29.spot : null, ema50: __reg29 ? __reg29.ema : null };
       }
       // ── Canvas regime (round 10, A1) ──
       // computeCanvasRegime(dateIso) reproduces the Canvas harness's
@@ -12624,21 +12627,21 @@
       // tooltip. text/title keep the old combined wording for
       // compatibility; deploySortRank uses cls only.
       function deploySignal(t, mkt) {
-        if (!mkt) return { cls: 'dep-none', text: 'Deploy: —', title: 'Load the option chain first.', deployText: 'Deploy: —', ivText: 'IV Pct —', ivTitle: 'Load the option chain first.' };
+        if (!mkt) return { cls: 'dep-none', text: 'Deploy: —', title: 'Load the option chain first.', deployText: 'Deploy: —', ivText: 'IV share —', ivTitle: 'Load the option chain first.' };
         const name = t.name || '';
         const pcrTxt = Number.isFinite(mkt.pcr) ? mkt.pcr.toFixed(2) : '—';
         const ivTxt = Number.isFinite(mkt.ivPct) ? Math.round(mkt.ivPct) + '%' : '—';
-        const ivDef = `IV percentile (chain) ${ivTxt} — ${ivTxt} of the loaded chain's strikes price below ATM IV. `;
+        const ivDef = `Chain IV share ${ivTxt} — ${ivTxt} of the loaded chain's strikes price below ATM IV. `;
         // adjust25 tenor gate: validated ~45-DTE rows deploy No outside 38-52.
         const __dte25 = (typeof expiryDte === 'function') ? expiryDte(state.expiry) : null;
-        const __validated25 = Number.isFinite(t.dte45FullNet) && !t.ivRankSelector && !t.canvasRegime; // regime rows: regime verdict first, tenor disables Best load below
+        const __validated25 = Number.isFinite(t.dte45FullNet) && !t.ivRankSelector && !t.canvasRegime; // regime rows check tenor after regime below, so the named block reason is the first failing gate
         if (__validated25 && __dte25 != null && (__dte25 < 38 || __dte25 > 52)) {
           const __sug = (state.expiries || []).map((e) => [e, expiryDte(e)]).filter(([, d]) => d >= 38 && d <= 52)
             .sort((a, b) => Math.abs(a[1] - 45) - Math.abs(b[1] - 45))[0];
           const __sugTxt = __sug ? ` Switch to ${__sug[0]} (${Math.round(__sug[1])} DTE).` : ' Select a 38–52 DTE expiry.';
           return { cls: 'dep-no', text: `Deploy: No — tenor ${Math.round(__dte25)} DTE outside validated 38–52.` + __sugTxt,
             title: 'Validated at ~45 DTE (38–52 band); current expiry ' + state.expiry + ' is ' + Math.round(__dte25) + ' DTE.' + __sugTxt,
-            deployText: `Deploy: No — tenor ${Math.round(__dte25)} DTE (need 38–52)`, ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef };
+            deployText: `Deploy: No — tenor ${Math.round(__dte25)} DTE (need 38–52)`, ivText: 'IV share ' + ivTxt, ivTitle: ivDef };
         }
         // Canvas Keepers (round 10): the regime decides the deploy
         // verdict — Yes on BULL/BEAR, No on NO_TRADE/RANGE, Unknown
@@ -12646,46 +12649,72 @@
         // the regime + IVR/ADX so the verdict is auditable.
         if (t.ivRankSelector) {
           const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
-          if (!reg) return { cls: 'dep-unk', text: 'Deploy: Unknown — daily history not loaded', title: 'IV Rank needs the daily history (chain-data-daily.csv) — load it to get the calendar / condor / strangle regime.', deployText: 'Deploy: Unknown — no daily history', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: regime by 252-day IV Rank (<30 calendar, 30–60 condor, >60 strangle).' };
+          if (!reg) return { cls: 'dep-unk', text: 'Deploy: Unknown — daily history not loaded', title: 'IV Rank needs the daily history (chain-data-daily.csv) — load it to get the calendar / condor / strangle regime.', deployText: 'Deploy: Unknown — no daily history', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: regime by 252-day IV Rank (<30 calendar, 30–60 condor, >60 strangle).' };
           const mgmt = ivRankRegimeFor(reg.ivr);
           const regTxt = `IV Rank ${reg.ivr.toFixed(1)}% → ${mgmt.regime}`;
           if (mgmt.regime === 'calendar') {
             const frontMs = Date.parse(BacktestCore.isoDay(state.expiry) || state.expiry);
             const hasLong = (state.expiries || []).some((e) => { const gap = Math.round((Date.parse(BacktestCore.isoDay(e) || e) - frontMs) / 86400000); return gap >= 25 && gap <= 40; });
-            if (!hasLong) return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt + ', no expiry 25–40d after front', title: regTxt + '. Calendar regime needs a long expiry 25–40 days after the selected front expiry; none is listed — select a ~45-DTE front expiry.', deployText: 'Deploy: No — calendar, no long expiry', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: ' + regTxt + '.' };
+            if (!hasLong) return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt + ', no expiry 25–40d after front', title: regTxt + '. Calendar regime needs a long expiry 25–40 days after the selected front expiry; none is listed — select a ~45-DTE front expiry.', deployText: 'Deploy: No — calendar, no long expiry', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: ' + regTxt + '.' };
           }
-          return { cls: 'dep-yes', text: 'Deploy: Yes — ' + regTxt, title: regTxt + `. Load builds the ${mgmt.regime} legs at delta strikes, PT ${mgmt.pt}% / stop ${mgmt.stopLossPct}% of entry premium, exit 21 DTE.`, deployText: 'Deploy: Yes — ' + mgmt.regime, ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: ' + regTxt + '.' };
+          if (__dte25 != null && (__dte25 < 38 || __dte25 > 52)) return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt + `, tenor ${Math.round(__dte25)} DTE outside validated 38–52`, title: regTxt + '; front expiry tenor outside 38–52 DTE blocks deploy.', deployText: `Deploy: No — tenor ${Math.round(__dte25)} DTE (need 38–52)`, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: ' + regTxt + ' + 38–52 DTE front tenor.' };
+          return { cls: 'dep-yes', text: 'Deploy: Yes — ' + regTxt, title: regTxt + `. Load builds the ${mgmt.regime} legs at delta strikes, PT ${mgmt.pt}% / stop ${mgmt.stopLossPct}% of entry premium, exit 21 DTE.`, deployText: 'Deploy: Yes — ' + mgmt.regime, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: ' + regTxt + '.' };
         }
         if (t.canvasRegime) {
           const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
-          if (!reg) return { cls: 'dep-unk', text: 'Deploy: Unknown — daily history not loaded', title: 'The Canvas regime needs the daily history (chain-data-daily.csv) — load it to get a BULL / BEAR / NO_TRADE / RANGE verdict.', deployText: 'Deploy: Unknown — no daily history', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today.' };
+          if (!reg) return { cls: 'dep-unk', text: 'Deploy: Unknown — daily history not loaded', title: 'The Canvas regime needs the daily history (chain-data-daily.csv) — load it to get a BULL / BEAR / NO_TRADE / RANGE verdict.', deployText: 'Deploy: Unknown — no daily history', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today.' };
           const regTxt = `Canvas ${reg.regime} · IV Rank ${reg.ivr.toFixed(1)}% · ADX ${reg.adx.toFixed(1)}`;
-          if (reg.regime === 'BULL' || reg.regime === 'BEAR') return { cls: 'dep-yes', text: 'Deploy: Yes — ' + regTxt, title: regTxt + '. The Canvas regime passes today — load the row to build the EM 1:4 for today only.', deployText: 'Deploy: Yes — ' + reg.regime, ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today. ' + regTxt + '.' };
-          if (reg.regime === 'NO_TRADE') return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt, title: regTxt + '. IV Rank is below 35 — no entry today; re-check tomorrow while DTE is 38–52.', deployText: 'Deploy: No — NO_TRADE', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today. ' + regTxt + '.' };
-          return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt, title: regTxt + '. A1 entered no iron condor in the validated window — no legs load on a RANGE day; re-check tomorrow while DTE is 38–52.', deployText: 'Deploy: No — RANGE', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today. ' + regTxt + '.' };
+          if ((reg.regime === 'BULL' || reg.regime === 'BEAR') && __dte25 != null && (__dte25 < 38 || __dte25 > 52)) return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt + `, tenor ${Math.round(__dte25)} DTE outside validated 38–52`, title: regTxt + '; tenor outside 38–52 DTE blocks deploy — re-check at a ~45-DTE expiry.', deployText: `Deploy: No — tenor ${Math.round(__dte25)} DTE (need 38–52)`, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime + 38–52 DTE tenor. ' + regTxt + '.' };
+          if (reg.regime === 'BULL' || reg.regime === 'BEAR') return { cls: 'dep-yes', text: 'Deploy: Yes — ' + regTxt, title: regTxt + '. The Canvas regime passes today — load the row to build the EM 1:4 for today only.', deployText: 'Deploy: Yes — ' + reg.regime, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today. ' + regTxt + '.' };
+          if (reg.regime === 'NO_TRADE') return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt, title: regTxt + '. IV Rank is below 35 — no entry today; re-check tomorrow while DTE is 38–52.', deployText: 'Deploy: No — NO_TRADE', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today. ' + regTxt + '.' };
+          return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt, title: regTxt + '. A1 entered no iron condor in the validated window — no legs load on a RANGE day; re-check tomorrow while DTE is 38–52.', deployText: 'Deploy: No — RANGE', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today. ' + regTxt + '.' };
         }
         if (/Short Straddle/.test(name)) {
-          if (mkt.vix === null) return { cls: 'dep-unk', text: 'Deploy: Unknown — no live VIX', title: 'The short straddle is gated on India VIX (12–20) and no live VIX is available right now.', deployText: 'Deploy: Unknown — no live VIX', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for the short straddle: India VIX 12–20 — no live VIX is available right now.' };
-          if (mkt.vix >= 12 && mkt.vix <= 20) return { cls: 'dep-yes', text: 'Deploy: Yes — VIX ' + mkt.vix.toFixed(1) + ' in 12–20', title: 'India VIX is inside the 12–20 band for short-straddle selling.', deployText: 'Deploy: Yes — VIX ' + mkt.vix.toFixed(1) + ' in 12–20', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for the short straddle: India VIX 12–20.' };
-          return { cls: 'dep-no', text: 'Deploy: No — VIX ' + mkt.vix.toFixed(1) + ' outside 12–20', title: 'India VIX is outside the 12–20 band for short-straddle selling.', deployText: 'Deploy: No — VIX ' + mkt.vix.toFixed(1) + ' outside 12–20', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for the short straddle: India VIX 12–20.' };
+          if (mkt.vix === null) return { cls: 'dep-unk', text: 'Deploy: Unknown — no live VIX', title: 'The short straddle is gated on India VIX (12–20) and no live VIX is available right now.', deployText: 'Deploy: Unknown — no live VIX', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for the short straddle: India VIX 12–20 — no live VIX is available right now.' };
+          if (mkt.vix >= 12 && mkt.vix <= 20) return { cls: 'dep-yes', text: 'Deploy: Yes — VIX ' + mkt.vix.toFixed(1) + ' in 12–20', title: 'India VIX is inside the 12–20 band for short-straddle selling.', deployText: 'Deploy: Yes — VIX ' + mkt.vix.toFixed(1) + ' in 12–20', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for the short straddle: India VIX 12–20.' };
+          return { cls: 'dep-no', text: 'Deploy: No — VIX ' + mkt.vix.toFixed(1) + ' outside 12–20', title: 'India VIX is outside the 12–20 band for short-straddle selling.', deployText: 'Deploy: No — VIX ' + mkt.vix.toFixed(1) + ' outside 12–20', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for the short straddle: India VIX 12–20.' };
         }
         if (/Ratio Wings 1:2/.test(name)) {
           const r = mkt.regime;
           if (r === 'TRENDING_UP' || r === 'TRENDING_DOWN' || r === 'BREAKOUT' || r === 'CRASH' || r === 'HIGH_VOL')
-            return { cls: 'dep-yes', text: 'Deploy: Yes — ' + r.toLowerCase() + ' regime', title: 'Long-gamma breakout hedge: deploy only when the market is moving, not flat.', deployText: 'Deploy: Yes — ' + r.toLowerCase() + ' regime', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for this structure: a trending, breakout or high-volatility regime.' };
-          return { cls: 'dep-no', text: 'Deploy: No — flat market', title: 'Long-gamma breakout hedge: it bleeds theta in a flat market — wait for a trend or breakout.', deployText: 'Deploy: No — flat market', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for this structure: a trending, breakout or high-volatility regime.' };
+            return { cls: 'dep-yes', text: 'Deploy: Yes — ' + r.toLowerCase() + ' regime', title: 'Long-gamma breakout hedge: deploy only when the market is moving, not flat.', deployText: 'Deploy: Yes — ' + r.toLowerCase() + ' regime', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for this structure: a trending, breakout or high-volatility regime.' };
+          return { cls: 'dep-no', text: 'Deploy: No — flat market', title: 'Long-gamma breakout hedge: it bleeds theta in a flat market — wait for a trend or breakout.', deployText: 'Deploy: No — flat market', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for this structure: a trending, breakout or high-volatility regime.' };
         }
-        if (!Number.isFinite(mkt.ivPct)) return { cls: 'dep-unk', text: 'Deploy: Unknown — no live IV data', title: 'IV percentile is unavailable from the current chain.', deployText: 'Deploy: Unknown — no live IV data', ivText: 'IV Pct —', ivTitle: 'IV percentile is unavailable from the current chain.' };
-        // The pill number is the chain IV percentile (see marketSnapshot):
-        // the share of loaded chain strikes pricing below ATM IV.
+        // adjust29 cross-verified gates by structure type. Chain IV
+        // share = % of chain strikes with IV below ATM IV (chain shape,
+        // NOT a historical percentile): it BLOCKS only defined-risk
+        // non-directional range rows (<30 band); everywhere else it is
+        // a warning, never a block. Directional rows gate on trend
+        // (spot vs EMA-50) + tenor (above); unlimited non-directional
+        // premium rows gate on tenor/VIX/regime handled above.
+        const ivWarn = Number.isFinite(mkt.ivPct) && mkt.ivPct >= 50
+          ? ` ⚠ chain IV share ${ivTxt} high — ATM IV sits above most strikes; check credit/stop, not a block.` : '';
+        const view29 = strategyView(t);
+        if (view29 === 'bullish' || view29 === 'bearish') {
+          let tSpot = Number.isFinite(mkt.trendSpot) ? mkt.trendSpot : null;
+          let ema = Number.isFinite(mkt.ema50) ? mkt.ema50 : null;
+          if (tSpot == null || ema == null) {
+            const reg29 = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+            if (reg29) { tSpot = reg29.spot; ema = reg29.ema; }
+          }
+          if (tSpot == null || ema == null)
+            return { cls: 'dep-yes', text: 'Deploy: Yes — tenor in band ⚠ trend unknown (daily history not loaded)' + ivWarn, title: 'Directional rows were validated unconditional on trend; trend is shown as a warning, tenor is the block. Daily history not loaded, so spot vs EMA-50 is unknown — check trend before entry.' + ivWarn, deployText: 'Deploy: Yes ⚠ trend unknown', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy gate for directional rows: 38–52 DTE tenor blocks; trend and chain IV share are warnings only.' };
+          const bullishTrend = tSpot >= ema;
+          const trendTxt = `spot ${Math.round(tSpot).toLocaleString('en-IN')} ${bullishTrend ? 'above' : 'below'} EMA-50 ${Math.round(ema).toLocaleString('en-IN')}`;
+          const ok29 = view29 === 'bullish' ? bullishTrend : !bullishTrend;
+          if (ok29) return { cls: 'dep-yes', text: `Deploy: Yes — ${view29} trend (${trendTxt})` + ivWarn, title: `Trend aligned: ${trendTxt}, tenor in band. Chain IV share ${ivTxt} is a warning only for directional rows — it is not a historical percentile and does not block.` + ivWarn, deployText: 'Deploy: Yes — ' + view29 + ' trend' + (ivWarn ? ' ⚠' : ''), ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy gate for directional rows: 38–52 DTE tenor blocks; trend and chain IV share are warnings only.' };
+          return { cls: 'dep-yes', text: `Deploy: Yes — tenor in band ⚠ trend against ${view29} row (${trendTxt})` + ivWarn, title: `Warning, not a block: trend is against this ${view29} structure (${trendTxt}), but it was validated unconditional on trend — size/stop accordingly. Tenor is the block; chain IV share ${ivTxt} never blocks directional rows.`, deployText: `Deploy: Yes ⚠ trend against ${view29}`, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy gate for directional rows: 38–52 DTE tenor blocks; trend and chain IV share are warnings only.' };
+        }
         if (t.risk === 'Defined') {
+          if (!Number.isFinite(mkt.ivPct)) return { cls: 'dep-unk', text: 'Deploy: Unknown — no live chain IV data', title: 'Chain IV share is unavailable from the current chain; defined-risk range rows gate on it (<30).', deployText: 'Deploy: Unknown — no chain IV data', ivText: 'IV share —', ivTitle: 'Chain IV share unavailable from the current chain.' };
           const pcrNote = (mkt.pcr >= 0.8 && mkt.pcr <= 1.2) ? '' : ' · PCR ' + pcrTxt;
           const pcrWarn = (mkt.pcr >= 0.8 && mkt.pcr <= 1.2) ? '' : ' PCR ' + pcrTxt + ' is outside the ideal 0.8-1.2 PCR band; watch for a directional move.';
-          if (mkt.ivPct < 30) return { cls: 'dep-yes', text: 'Deploy: Yes • IV Pct ' + ivTxt + pcrNote, title: ivDef + 'Deploy band for defined-risk range structures: IV percentile < 30 — premium is cheap.' + pcrWarn, deployText: 'Deploy: Yes' + pcrNote, ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for defined-risk range structures: IV percentile < 30 — premium is cheap.' + pcrWarn };
-          return { cls: 'dep-no', text: 'Deploy: No • IV Pct ' + ivTxt + ' too high', title: ivDef + 'Deploy band for defined-risk range structures: IV percentile < 30 — premium is too rich to sell into a range structure.', deployText: 'Deploy: No', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for defined-risk range structures: IV percentile < 30 — premium is too rich to sell into a range structure.' };
+          if (mkt.ivPct < 30) return { cls: 'dep-yes', text: 'Deploy: Yes • IV share ' + ivTxt + pcrNote, title: ivDef + 'Deploy band for defined-risk range structures: chain IV share < 30.' + pcrWarn, deployText: 'Deploy: Yes' + pcrNote, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for defined-risk range structures: chain IV share < 30.' + pcrWarn };
+          return { cls: 'dep-no', text: 'Deploy: No • IV share ' + ivTxt + ' ≥30 (defined range band)', title: ivDef + 'Deploy band for defined-risk range structures only: chain IV share < 30. This block does not apply to directional or unlimited rows.', deployText: 'Deploy: No — IV share ≥30', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for defined-risk range structures only: chain IV share < 30.' };
         }
-        if (mkt.ivPct < 50) return { cls: 'dep-yes', text: 'Deploy: Yes • IV Pct ' + ivTxt, title: ivDef + 'Deploy band for this structure: IV percentile < 50.', deployText: 'Deploy: Yes', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for this structure: IV percentile < 50.' };
-        return { cls: 'dep-no', text: 'Deploy: No • IV Pct ' + ivTxt + ' too high', title: ivDef + 'Deploy band for this structure: IV percentile < 50 — premium is too rich.', deployText: 'Deploy: No', ivText: 'IV Pct ' + ivTxt, ivTitle: ivDef + 'Deploy band for this structure: IV percentile < 50 — premium is too rich.' };
+        // Unlimited non-directional premium (e.g. wide strangle): tenor
+        // gate above + tail warning; chain IV share never blocks.
+        return { cls: 'dep-yes', text: 'Deploy: Yes — tenor in band, uncapped tail' + ivWarn, title: 'Unlimited non-directional row: gate is tenor (38–52 DTE for validated rows) plus tail sizing. Chain IV share ' + ivTxt + ' is a warning only, not a block.' + ivWarn, deployText: 'Deploy: Yes' + (ivWarn ? ' ⚠' : ''), ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy gate for unlimited non-directional rows: tenor + tail sizing; chain IV share is a warning only.' };
       }
 
       // Sort rank for the "Trade Suggestion" sort: Yes first, then Unknown,
@@ -12694,6 +12723,12 @@
         const s = deploySignal(t, mkt);
         return s.cls === 'dep-yes' ? 0 : s.cls === 'dep-unk' ? 1 : s.cls === 'dep-no' ? 2 : 3;
       }
+      // adjust29: audit every row's gate + reason (42 rows, one path).
+      function deployGateAudit29(mkt) {
+        return allSetups().map((t) => { const sig = deploySignal(t, mkt || marketSnapshot());
+          return { name: t.name, view: strategyView(t), risk: t.risk, cls: sig.cls, deployText: sig.deployText, reason: sig.text }; });
+      }
+      window.__adjust29 = { deployGateAudit29 };
 
       // A row's own validated figures (round 7 sort + ratio): bucket rows
       // show 45-DTE after-tax, library rows their rolling figures — never
@@ -13180,7 +13215,7 @@
             ${groupNote}${fullNote}
             <div class="sl-pop">${pop}</div>
             <div class="info-actions"><button type="button" class="info-load-btn" onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')">Load strategy</button>
-            <span class="muted" style="font-size:10.5px;">${active === t.name ? 'Currently loaded in Positions.' : 'Loads into Positions (left, below) with its tested management.'}</span> <a href="#selectedBtPanel" style="font-size:10.5px;">Backtest results below ↓</a></div>
+            <span class="muted" style="font-size:10.5px;">${active === t.name ? 'Currently loaded in Positions.' : 'Loads into Positions (left, below) with its tested management.'}</span>${sig.cls !== 'dep-yes' ? `<span class="negative" style="font-size:10.5px;font-weight:700;">${sig.deployText} — Load is for inspection; do not deploy until the gate passes.</span>` : ''} <a href="#selectedBtPanel" style="font-size:10.5px;">Backtest results below ↓</a></div>
           </div>`;
         };
         const bucketHtml = bucket.length ? `<div class="strat-group-head"><span>45-DTE Range · ±1000 pts</span><span class="strat-group-count">${bucket.length}</span></div>${bucket.map((t) => tagHtml(t, true)).join('')}` : '';
@@ -19882,7 +19917,7 @@ function finishBacktest() {
             <td><button class="btn small" type="button" data-scr-backtest="${r.name.replace(/"/g, '&quot;')}">BACKTEST</button></td>
           </tr>`).join('') || '<tr><td colspan="9" style="text-align:center; padding:16px;">No strategies match the filters.</td></tr>';
         const note = document.getElementById('screenerNote');
-        if (note) note.textContent = `Showing ${filtered.length} of ${rows.length} strategies. Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. IV Rank / IV Percentile / HV are computed from our daily closes + IVs (Jan 2025 – present). Current IV is the chain CE+PE-average ATM IV when a chain is loaded (default 15% otherwise — not live); the dashboard's ATM IV is the CE-first IV and its percentile is across the loaded chain's strikes, not 1y history.`;
+        if (note) note.textContent = `Showing ${filtered.length} of ${rows.length} strategies. Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. IV Rank / IV Percentile / HV are computed from our daily closes + IVs (Jan 2025 – present). Current IV is the chain CE+PE-average ATM IV when a chain is loaded (default 15% otherwise — not live); the dashboard's ATM IV is the CE-first IV and its IV share is across the loaded chain's strikes, not 1y history.`;
       }
 
       document.getElementById('section-screener')?.addEventListener('toggle', (e) => { if (e.target.open) renderScreener(); });
@@ -24382,10 +24417,10 @@ window.renderTradeLedger = function() {
         const emaTxt=reg&&spot?('spot '+(spot>=reg.ema?'above':'below')+' EMA-50 '+Math.round(reg.ema).toLocaleString('en-IN')):'EMA-50 —';
         const pcrTxt=pcr==null?'PCR —':'PCR '+pcr.toFixed(2)+' ('+(pcr>1.2?'heavy put writing, contrarian bullish':pcr<0.7?'heavy call writing, bearish':'neutral band')+')';
         const ivrTxt=reg?('IV Rank (252d) '+reg.ivr.toFixed(1)+'%'):'IV Rank —';
-        const ivpTxt=mkt&&Number.isFinite(mkt.ivPct)?('chain IV percentile '+Math.round(mkt.ivPct)+'%'):'chain IV percentile —';
+        const ivpTxt=mkt&&Number.isFinite(mkt.ivPct)?('chain IV share '+Math.round(mkt.ivPct)+'%'):'chain IV share —';
         return '<b>Regime reconciliation:</b> trend probability (heuristic score) vs '+emaTxt+' · '+pcrTxt
           +' — EMA is trend, PCR is positioning; they can disagree. '+ivrTxt+' (history rank, gates IV-Rank/Canvas) vs '
-          +ivpTxt+' (share of chain strikes below ATM IV, gates Deploy pill) — different measures, not interchangeable.';
+          +ivpTxt+' (share of chain strikes below ATM IV; gates only defined-risk range rows, warning elsewhere) — different measures, not interchangeable.';
       }
       const __bestOrig25=renderBestNow;
       renderBestNow=function(){
@@ -24398,10 +24433,10 @@ window.renderTradeLedger = function() {
             const t=allBucketRows().find(x=>x.name===name);
             if(!t)return;const sig=deploySignal(t,mkt);
             const __dteB=expiryDte(state.expiry);const __tenorB=__dteB!=null&&(__dteB<38||__dteB>52);
-            if(sig.cls==='dep-no'||__tenorB){btn.disabled=true;btn.title=__tenorB?('Deploy: No — tenor '+Math.round(__dteB)+' DTE outside validated 38–52'):sig.text;
+            if(sig.cls==='dep-no'){btn.disabled=true;btn.title=sig.text;
               if(!btn.parentNode.querySelector('.best-no25')){const s=document.createElement('span');
                 s.className='best-no25 negative';s.style.cssText='font-size:11px;font-weight:700';
-                s.textContent=(__tenorB?'Deploy: No — tenor '+Math.round(__dteB)+' DTE (need 38–52)':sig.deployText)+' — load disabled';btn.parentNode.appendChild(s);}}
+                s.textContent=sig.deployText+' — load disabled (reason above)';btn.parentNode.appendChild(s);}}
           });
           if(!body.querySelector('#regimeLine25')){const d=document.createElement('div');
             d.id='regimeLine25';d.className='muted';d.style.marginTop='6px';d.innerHTML=regimeLine25();body.appendChild(d);}
