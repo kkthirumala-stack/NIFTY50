@@ -27707,5 +27707,30 @@ d.innerHTML='<h2 style="margin:0 0 6px">Why this trade? Guided check</h2><p><spa
 document.body.appendChild(d);d.querySelectorAll('[data-preset34]').forEach(function(b){b.addEventListener('click',function(){applyPreset(b.getAttribute('data-preset34'))})});el('enh34DebriefBtn').addEventListener('click',debrief);var t=el('enh34Target');t.addEventListener('input',function(){el('enh34TargetOut').textContent=t.value+'% target — compare payoff at that spot vs BE'})}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 window.__adjust34b={badge:badge,preset:preset,applyPreset:applyPreset,debrief:debrief};})();
-</script></body>
+</script>
+<script>/*adjust35 screenshot review*/
+(function(){function el(id){return document.getElementById(id)}function txt(e){return e?String(e.textContent||'').trim():''}function num(t){var m=String(t||'').replace(/,/g,'').match(/-?\d+(\.\d+)?/);return m?parseFloat(m[0]):NaN}
+function staleDowngrade(ageMin,deploy){if(!isFinite(ageMin))return deploy+' (age unknown — verify before deploy)';if(ageMin>240)return 'DO NOT DEPLOY — data '+Math.round(ageMin/60)+'h old';if(ageMin>60)return deploy+' — ⚠ stale '+Math.round(ageMin)+' min, recheck live';return deploy}
+function beDistances(spot,bes){if(!isFinite(spot)||!bes||!bes.length)return'load legs';return bes.map(function(b){var d=Math.round(b-spot);return Math.round(b).toLocaleString('en-IN')+' ('+(d>=0?'+':'')+d.toLocaleString('en-IN')+' pts)'}).join(' · ')}
+function rrReconcile(rr,stop,pt){return 'Reward:risk '+(isFinite(rr)?rr.toFixed(2):'— (uncapped: judge by validated stop, not max loss)')+' · Stop '+(stop||'—')+' · PT '+(pt||'—')+' — one plan: honour stop first, PT second'}
+function contextText(sel,loaded,bt){return 'Selected: '+(sel||'none')+' | Loaded legs: '+(loaded||'none')+' | Backtested: '+(bt||'none')+((sel&&loaded&&sel!==loaded)?' ⚠ selected ≠ loaded — Load to trade it':'')}
+function prunePastExpiries(sel,today){if(!sel)return 0;var n=0;Array.prototype.slice.call(sel.options).forEach(function(o){var m=String(o.value||o.textContent).match(/20\d\d-\d\d-\d\d/);if(m&&m[0]<today){o.remove();n++}});return n}
+function syncQuick(){var spot=num(txt(el('spotDisplay')))||num((document.body.textContent.match(/NIFTY SPOT[^0-9]*([\d,]+\.?\d*)/)||[])[1]);var s=el('enh34Spot');if(s&&isFinite(spot)&&!s.dataset.touched)s.value=Math.round(spot);var ex=el('expirySelect');var d=el('enh34Dte');if(d&&ex){var m=txt(ex.options[ex.selectedIndex]).match(/(\d+)\s*DTE/i);if(m&&!d.dataset.touched)d.value=m[1]}}
+function moveEnhancements(){var f=document.querySelector('footer.footnote');['enh34Panel','enh34Gemini'].forEach(function(id){var e=el(id);if(e&&f&&e.compareDocumentPosition(f)&4)f.parentNode.insertBefore(e,f)})}
+function fewerOverlays(){document.querySelectorAll('input[type=checkbox]').forEach(function(c){var l=(c.closest('label')?c.closest('label').textContent:'')+(c.id||'');if(/OI wall|max pain|PCR|expected move|1σ|sigma/i.test(l)&&c.checked&&!c.dataset.user35){c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}))}c.addEventListener('change',function(){c.dataset.user35='1'})})}
+function refresh(){var b=el('ctx35');if(!b)return;var sel=txt(document.querySelector('.strat-tag.selected,.strategy-tag.selected,[aria-selected=true].strat'))||txt(el('selectedStrategyName'));var loaded=txt(el('loadedStrategyName'))||txt(document.querySelector('#positionExpiryState'));var bt=txt(document.querySelector('#selectedBtPanel h2,#selectedBtPanel h3'));b.textContent=contextText(sel,loaded,bt);
+var age=num((document.body.textContent.match(/(\d+)\s*min old/)||[])[1]);var dep=el('deploy35');if(dep)dep.textContent=staleDowngrade(age,'Deploy check');
+var spot=num(txt(el('spotDisplay')))||num((document.body.textContent.match(/NIFTY SPOT[^0-9]*([\d,]+\.?\d*)/)||[])[1]);var bes=(txt(el('mBreakeven')).match(/[\d,]+/g)||[]).map(function(x){return num(x)}).filter(function(x){return x>1000});var out=el('enh34Out');if(out&&bes.length)out.textContent=out.textContent.replace(/Breakeven distance:[^·]*/,'Breakeven(s): '+beDistances(spot,bes)+' ');
+var h=el('healthBody25');if(h&&/✅|PASS/.test(h.textContent)&&!/not a deploy/i.test(h.textContent))h.innerHTML+='<div>⚠ Health = UI checks only, not a deploy signal — check tenor/regime/stale above.</div>';
+var btPanel=el('selectedBtPanel');if(btPanel&&!el('recon35')){var r=document.createElement('p');r.id='recon35';r.textContent='Computed vs stored: computed = Day-by-Day engine (management may differ); stored validated governs deploy. Gap ≠ error if disclosed.';btPanel.appendChild(r)}
+syncQuick();prunePastExpiries(el('expirySelect'),new Date().toISOString().slice(0,10));}
+function init(){if(el('ctx35'))return;var st=document.createElement('style');st.textContent='#ctx35{position:sticky;top:52px;z-index:34;background:#fff7ed;border:1px solid #fdba74;padding:8px 12px;margin:8px 0;border-radius:8px;font-weight:600;white-space:normal;overflow-wrap:anywhere}thead th{position:sticky;top:0;background:var(--panel,#fff);z-index:2}.strat-tag,.strategy-tag,td,th{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}';document.head.appendChild(st);
+var b=document.createElement('div');b.id='ctx35';b.setAttribute('aria-live','polite');b.innerHTML='<span id="ctxText35"></span> <span id="deploy35"></span>';var nav=el('mainTabs');if(nav)nav.parentNode.insertBefore(b,nav.nextSibling);else document.body.prepend(b);
+// use ctxText for text to keep deploy span
+var orig=refresh;refresh=function(){orig();var t=el('ctxText35');if(t&&b.firstChild)t.textContent=b.childNodes[0].textContent};
+moveEnhancements();fewerOverlays();['enh34Spot','enh34Dte'].forEach(function(id){var e=el(id);if(e)e.addEventListener('input',function(){e.dataset.touched='1'})});refresh();setInterval(refresh,5000)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrReconcile:rrReconcile,contextText:contextText,prunePastExpiries:prunePastExpiries,refresh:refresh};})();
+</script>
+</body>
 </html>

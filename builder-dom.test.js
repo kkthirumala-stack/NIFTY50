@@ -5559,3 +5559,14 @@ test('adjust34b: gemini why badges presets debrief', async () => {
  vm.runInContext(src.slice(ss+8,se),page.ctx,{filename:'adjust34b'});
  assert.match(page.ctx.__adjust34b.badge('defined'),/capped/);assert.equal(page.ctx.__adjust34b.preset('crash').spot,-5);
 });
+
+test('adjust35: context stale BE reconcile', async () => {
+ const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+ for(const x of ['ctx35','deploy35','recon35','Computed vs stored','Health = UI checks only'])assert.ok(src.includes(x),x);
+ const page=makeContext(new Map());const start=src.indexOf('/*adjust35 screenshot review*/');const ss=src.lastIndexOf('<script>',start);const se=src.indexOf('</script>',start);
+ vm.runInContext(src.slice(ss+8,se),page.ctx,{filename:'adjust35'});
+ assert.match(page.ctx.__adjust35.staleDowngrade(400,'Deploy Yes'),/DO NOT DEPLOY/);
+ assert.match(page.ctx.__adjust35.beDistances(25900,[24900,26967]),/-1,000/);
+ assert.match(page.ctx.__adjust35.contextText('A','B','A'),/selected ≠ loaded/);
+ assert.match(page.ctx.__adjust35.rrReconcile(NaN,'-100','+50'),/uncapped/);
+});
