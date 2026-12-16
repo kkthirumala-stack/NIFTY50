@@ -5467,3 +5467,75 @@ test('adjust32: user-friendly help/search/start/empty/tooltips/mobile', async ()
   assert.ok(src.includes('@media(max-width:800px)') && src.includes('min-height:44px'), 'mobile touch targets');
   assert.ok(src.includes('window.__adjust32'), 'adjust32 exposed');
 });
+
+test('adjust33: start-bar Show restore, help search reset/sync, beginner tabs blocked with reason', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  for (const id of ['ux33ShowStart', 'ux33HelpClear', 'ux33HelpCount', 'ux33BeginnerBlock', 'ux33SwitchAdvanced'])
+    assert.ok(src.includes(id), id + ' present');
+  assert.ok(src.includes('Show start bar'), 'restore button labelled');
+  assert.ok(src.includes('hidden in Beginner mode'), 'beginner block reason text');
+  assert.ok(src.includes('window.__adjust33'), 'adjust33 exposed');
+
+  // Behaviour: run the adjust32/33 UX script in a registry DOM.
+  const page = makeContext(new Map());
+  const registry = new Map();
+  const reg = (id) => {
+    if (!registry.has(id)) registry.set(id, page.ctx.document.createElement('div'));
+    return registry.get(id);
+  };
+  for (const id of ['ux32Pick', 'ux32Check', 'ux32Bt', 'ux32HelpBtn', 'ux32Dismiss',
+    'ux32Search', 'ux33HelpClear', 'ux32Close', 'ux32Results', 'ux33HelpCount', 'ux32Dialog'])
+    reg(id);
+  page.ctx.document.getElementById = (id) => registry.get(id) || null;
+  page.ctx.document.querySelector = () => null;
+  page.ctx.document.body.setAttribute('data-mode', 'beginner');
+  page.ctx.document.body.setAttribute('data-main-tab', 'trade');
+  const tabCalls = [];
+  page.ctx.setMainTab = (tab) => { tabCalls.push(tab); page.ctx.document.body.setAttribute('data-main-tab', tab); };
+  page.ctx.setUserMode = (m) => page.ctx.document.body.setAttribute('data-mode', m);
+  const start = src.indexOf('/*adjust32 user-friendly UX*/');
+  const scriptStart = src.lastIndexOf('<script>', start);
+  const scriptEnd = src.indexOf('</script>', start);
+  assert.ok(scriptStart > 0 && scriptEnd > start, 'ux script found');
+  vm.runInContext(src.slice(scriptStart + '<script>'.length, scriptEnd), page.ctx,
+    { filename: 'adjust33-ux-script' });
+  for (const child of page.ctx.document.body.children) if (child.id) registry.set(child.id, child);
+  const bar = registry.get('ux32Bar'), show = registry.get('ux33ShowStart');
+  assert.ok(bar && show, 'start bar + Show restore button created');
+  assert.equal(show.style.display, 'none', 'Show hidden while bar visible');
+  page.ctx.__adjust33.hideStartBar();
+  assert.equal(page.ctx.localStorage.getItem('ux32StartHidden'), '1', 'hide persisted');
+  assert.equal(bar.style.display, 'none', 'bar hidden');
+  assert.equal(show.style.display, 'inline-flex', 'Show restore visible after Hide');
+  page.ctx.__adjust33.showStartBar();
+  assert.equal(page.ctx.localStorage.getItem('ux32StartHidden'), '0', 'restore persisted');
+  assert.equal(bar.style.display, '', 'bar restored');
+  assert.equal(show.style.display, 'none', 'Show hidden again');
+
+  // Help search: reopening resets query, filter + count stay in sync.
+  reg('ux32Search').value = 'payoff';
+  page.ctx.__adjust32.openHelp();
+  assert.equal(reg('ux32Search').value, '', 'help search reset on open');
+  assert.match(reg('ux32Results').innerHTML, /Start: pick a strategy/, 'all topics after reset');
+  assert.match(reg('ux33HelpCount').textContent, /Showing all 16 help topics/, 'count synced (all)');
+  page.ctx.__adjust32.renderHelp('payoff');
+  assert.match(reg('ux33HelpCount').textContent, /Showing \d+ of 16 help topics for "payoff"/, 'count synced (filtered)');
+  page.ctx.__adjust33.resetHelpSearch();
+  assert.equal(reg('ux32Search').value, '', 'clear resets query');
+  assert.match(reg('ux33HelpCount').textContent, /Showing all/, 'clear restores all');
+
+  // Beginner: non-trade tab blocked with reason, never blank; Advanced opens.
+  assert.equal(page.ctx.__adjust33.beginnerBlocked('chain'), true, 'chain blocked in Beginner');
+  assert.equal(page.ctx.__adjust33.beginnerBlocked('trade'), false, 'trade allowed in Beginner');
+  assert.equal(page.ctx.setMainTab('chain', { hash: true }), false, 'blocked switch returns false');
+  assert.deepEqual(tabCalls, [], 'original tab switch never ran for blocked tab');
+  assert.equal(page.ctx.document.body.getAttribute('data-main-tab'), 'trade', 'stays on Strategy Builder');
+  const notice = page.ctx.document.body.children.find((c) => c.id === 'ux33BeginnerBlock');
+  assert.ok(notice, 'block notice shown instead of blank panel');
+  assert.match(notice.innerHTML, /Option Chain blocked/, 'notice names the tab');
+  assert.match(notice.innerHTML, /hidden in Beginner mode/, 'notice gives the reason');
+  assert.match(notice.innerHTML, /Switch to Advanced/, 'notice offers the way forward');
+  page.ctx.setUserMode('advanced');
+  page.ctx.setMainTab('chain', { hash: true });
+  assert.deepEqual(tabCalls, ['chain'], 'Advanced opens the tab normally');
+});

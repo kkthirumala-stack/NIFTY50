@@ -2211,6 +2211,11 @@
 .ux32-empty{color:#475569;font-style:italic;padding:14px;text-align:center}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
 body[data-mode="beginner"] .main-tab{display:inline-flex!important;opacity:.55}
+body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
+.ux33-show{display:none;min-height:40px;padding:8px 12px;margin:8px 0;border-radius:8px;cursor:pointer;font-size:14px}
+.ux33-block{display:none;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin:8px 0;border:1px solid #f59e0b;border-radius:10px;background:#fffbeb;color:#92400e;font-size:14px}
+.ux33-block button{min-height:40px;padding:8px 12px;border-radius:8px;cursor:pointer}
+.ux33-count{color:#475569;font-size:13px;margin:6px 0}
 @media(pointer:coarse){.btn.small,.strat-pill,.btn-chain-buy,.btn-chain-sell{min-height:40px!important}}
 @media(max-width:800px){input,select{font-size:16px}.main-tabs{display:flex;overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch}.main-tab{flex:0 0 auto;min-height:44px}button,input,select{min-height:44px}.ux32-bar{font-size:15px}.ux32-help{bottom:10px;right:10px}}
 </style></head>
@@ -27581,8 +27586,55 @@ function go(tab){var b=el('mainTab-'+tab);if(b){b.click();b.scrollIntoView({bloc
 function renderHelp(q){var box=el('ux32Results');if(!box)return;q=(q||'').toLowerCase();
  var hits=TOPICS.filter(function(t){return !q||(t[0]+' '+t[2]).toLowerCase().indexOf(q)>=0});
  box.innerHTML=hits.length?hits.map(function(t,i){return '<button class="ux32-item" data-ux32-tab="'+t[1]+'"><b>'+t[0]+'</b><br>'+t[2]+'</button>'}).join(''):'<div class="ux32-empty">No help found. Try: payoff, backtest, expiry, paper.</div>';
+ var cnt=el('ux33HelpCount');if(cnt)cnt.textContent=q?('Showing '+hits.length+' of '+TOPICS.length+' help topics for "'+q+'"'):('Showing all '+TOPICS.length+' help topics');
  box.querySelectorAll('[data-ux32-tab]').forEach(function(b){b.addEventListener('click',function(){go(b.getAttribute('data-ux32-tab'))})});}
-function openHelp(){var d=el('ux32Dialog');if(d){d.classList.add('open');renderHelp('');var i=el('ux32Search');if(i)i.focus();}}
+function resetHelpSearch(){var i=el('ux32Search');if(i)i.value='';renderHelp('');if(i)i.focus();}
+function openHelp(){var d=el('ux32Dialog');if(d){d.classList.add('open');resetHelpSearch();}}
+/* adjust33: Beginner tabs blocked with reason (never blank panel) */
+var TAB_LABELS33={chain:'Option Chain',portfolio:'Portfolio',backtest:'Backtest',dashboard:'Dashboard',scenario:'Scenario & Risk',optimizer:'Optimizer & Roll',ratio:'Ratio',ladder:'Ladder',analytics:'Analytics',paper:'Paper Trade',stocks:'NIFTY 50 Stocks',more:'More Tools'};
+function beginnerBlocked33(tab){return document.body.getAttribute('data-mode')==='beginner'&&!!tab&&tab!=='trade';}
+function beginnerBlockReason33(tab){return (TAB_LABELS33[tab]||tab)+' is hidden in Beginner mode. Beginner shows Strategy Builder only, so this tab would open blank. Switch to Advanced to use all 13 tabs.';}
+function hideBeginnerBlock33(){var n=el('ux33BeginnerBlock');if(n)n.style.display='none';}
+function showBeginnerBlock33(tab){
+ var n=el('ux33BeginnerBlock');
+ if(!n){n=document.createElement('div');n.id='ux33BeginnerBlock';n.className='ux33-block';n.setAttribute('role','alert');
+  var tabs=document.querySelector('.main-tabs');
+  if(tabs&&tabs.parentNode)tabs.parentNode.insertBefore(n,tabs.nextSibling);else document.body.appendChild(n);}
+ n.innerHTML='<span>\uD83D\uDD12 <b>'+(TAB_LABELS33[tab]||tab)+' blocked:</b> '+beginnerBlockReason33(tab)+'</span><button id="ux33SwitchAdvanced" type="button">Switch to Advanced &amp; open</button><button id="ux33StayBeginner" type="button">Stay in Beginner</button>';
+ n.style.display='flex';
+ var sw=el('ux33SwitchAdvanced'),st=el('ux33StayBeginner');
+ if(sw)sw.addEventListener('click',function(){hideBeginnerBlock33();if(window.setUserMode)window.setUserMode('advanced');if(window.__origSetMainTab33)window.__origSetMainTab33(tab,{hash:true});});
+ if(st)st.addEventListener('click',hideBeginnerBlock33);
+ try{n.scrollIntoView({behavior:'smooth',block:'center'});}catch(_){}
+ return n;}
+function syncBeginnerTabs33(){
+ var beg=document.body.getAttribute('data-mode')==='beginner';
+ document.querySelectorAll('.main-tab').forEach(function(b){var t=b.getAttribute('data-main-tab');
+  if(beg&&t&&t!=='trade'){b.setAttribute('aria-disabled','true');b.title=beginnerBlockReason33(t);}
+  else{b.removeAttribute('aria-disabled');if(b.title&&b.title.indexOf('hidden in Beginner mode')>=0)b.title='';}});
+ if(!beg)hideBeginnerBlock33();}
+function wrapBeginnerGuard33(){
+ if(window.__adjust33Wrapped)return;window.__adjust33Wrapped=true;
+ var origTab=window.setMainTab;
+ if(typeof origTab==='function'){window.__origSetMainTab33=origTab;
+  window.setMainTab=function(tab,opts){
+   if(beginnerBlocked33(tab)&&!(opts&&opts.allowBeginner)){
+    showBeginnerBlock33(tab);
+    if(document.body.getAttribute('data-main-tab')!=='trade')origTab('trade',{noScroll:true});
+    else{try{history.replaceState(null,'','#trade');}catch(_){}}
+    return false;}
+   return origTab(tab,opts);};}
+ var origMode=window.setUserMode;
+ if(typeof origMode==='function'){window.setUserMode=function(m){var r=origMode(m);syncBeginnerTabs33();return r;};}
+ syncBeginnerTabs33();}
+function syncStartBar33(barEl,showEl){
+ var bar=barEl||el('ux32Bar'),show=showEl||el('ux33ShowStart'),hidden=false;
+ try{hidden=localStorage.getItem('ux32StartHidden')==='1';}catch(_){}
+ if(bar)bar.style.display=hidden?'none':'';
+ if(show)show.style.display=hidden?'inline-flex':'none';
+ return hidden;}
+function hideStartBar33(){try{localStorage.setItem('ux32StartHidden','1');}catch(_){}syncStartBar33();}
+function showStartBar33(){try{localStorage.setItem('ux32StartHidden','0');}catch(_){}syncStartBar33();var b=el('ux32Pick');if(b&&b.focus)b.focus();}
 function closeHelp(){var d=el('ux32Dialog');if(d)d.classList.remove('open');}
 function emptyStates(){document.querySelectorAll('tbody').forEach(function(tb){
  if(tb.querySelector('.ux32-empty')){if(tb.children.length>1)tb.querySelector('.ux32-empty').remove();return;}
@@ -27594,26 +27646,30 @@ function init(){
  var bar=document.createElement('div');bar.id='ux32Bar';bar.className='ux32-bar';
  bar.innerHTML='<b>Start here:</b><span>1 Pick strategy</span><button id="ux32Pick">Pick strategy</button><span>2 Check Deploy + expiry</span><button id="ux32Check">Check deploy</button><span>3 Backtest</span><button id="ux32Bt">Backtest</button><button id="ux32HelpBtn">? Help / Search (Ctrl+K)</button><span>Starter:</span><button data-ux32-starter="defined">Defined-risk</button><button data-ux32-starter="bullish">Bullish</button><button data-ux32-starter="range">Range</button><button id="ux32Dismiss">Hide</button>';
  var tabs=document.querySelector('.main-tabs');if(tabs&&tabs.parentNode)tabs.parentNode.insertBefore(bar,tabs.nextSibling);else document.body.insertBefore(bar,document.body.firstChild);
- try{if(localStorage.getItem('ux32StartHidden')==='1')bar.style.display='none';}catch(_){}
+ var showBtn=document.createElement('button');showBtn.id='ux33ShowStart';showBtn.className='ux33-show';showBtn.type='button';showBtn.textContent='Show start bar';showBtn.setAttribute('aria-label','Show the Start here bar again');
+ if(bar.parentNode)bar.parentNode.insertBefore(showBtn,bar.nextSibling);else document.body.appendChild(showBtn);
+ showBtn.addEventListener('click',showStartBar33);
+ syncStartBar33(bar,showBtn);
  el('ux32Pick').addEventListener('click',function(){go('trade');window.scrollTo({top:0,behavior:'smooth'})});
  el('ux32Check').addEventListener('click',function(){go('trade');var h=document.querySelector('[id*=health i],[class*=health i]');if(h)h.scrollIntoView({behavior:'smooth',block:'center'})});
  el('ux32Bt').addEventListener('click',function(){go('backtest')});
  el('ux32HelpBtn').addEventListener('click',openHelp);
  bar.querySelectorAll('[data-ux32-starter]').forEach(function(b){b.addEventListener('click',function(){go('trade');var q=b.getAttribute('data-ux32-starter');var inp=document.querySelector('input[placeholder*="Search 42"],input[placeholder*="Search name"]');if(inp){inp.value=q==='defined'?'condor':q==='bullish'?'1:4':'strangle';inp.dispatchEvent(new Event('input',{bubbles:true}));inp.focus();}})});
- el('ux32Dismiss').addEventListener('click',function(){bar.style.display='none';try{localStorage.setItem('ux32StartHidden','1')}catch(_){}});
+ el('ux32Dismiss').addEventListener('click',hideStartBar33);
  var help=document.createElement('button');help.className='ux32-help';help.id='ux32HelpFloat';help.textContent='? Help';help.setAttribute('aria-label','Open help and search');help.addEventListener('click',openHelp);document.body.appendChild(help);
  var top=document.createElement('button');top.className='ux32-top';top.textContent='↑ Top';top.setAttribute('aria-label','Back to top');top.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})});document.body.appendChild(top);
  var d=document.createElement('div');d.id='ux32Dialog';d.className='ux32-dialog';d.setAttribute('role','dialog');d.setAttribute('aria-label','Help and search');
- d.innerHTML='<div class="ux32-card"><h2>Help - plain words</h2><p>Search a topic, tap it to jump to that tab.</p><input id="ux32Search" type="search" placeholder="Search help: payoff, expiry, backtest, paper..." aria-label="Search help"><div id="ux32Results"></div><button class="ux32-item" id="ux32Close">Close (Esc)</button></div>';
+ d.innerHTML='<div class="ux32-card"><h2>Help - plain words</h2><p>Search a topic, tap it to jump to that tab.</p><input id="ux32Search" type="search" placeholder="Search help: payoff, expiry, backtest, paper..." aria-label="Search help"><div class="ux33-count" id="ux33HelpCount" aria-live="polite"></div><button class="ux32-item" id="ux33HelpClear" type="button">Clear search / show all topics</button><div id="ux32Results"></div><button class="ux32-item" id="ux32Close">Close (Esc)</button></div>';
  document.body.appendChild(d);
  el('ux32Search').addEventListener('input',function(){renderHelp(this.value)});
+ var clr=el('ux33HelpClear');if(clr)clr.addEventListener('click',resetHelpSearch);
  el('ux32Close').addEventListener('click',closeHelp);
  d.addEventListener('click',function(e){if(e.target===d)closeHelp()});
  document.addEventListener('keydown',function(e){
    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openHelp();}
    else if(e.key==='Escape')closeHelp();
    else if(e.key==='?'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))openHelp();});
- emptyStates();tooltips();
+ emptyStates();tooltips();wrapBeginnerGuard33();
  var modes={modeBeginner:'Beginner: builder only - other tabs visible, switch to Advanced to use all',modeIntermediate:'Intermediate: builder + backtest + paper',modeAdvanced:'Advanced: all 13 tabs'};
  Object.keys(modes).forEach(function(id){var b=el(id);if(b){b.title=modes[id];b.setAttribute('aria-label',modes[id]);}});
  document.querySelectorAll('input[placeholder*="Search name / code"]').forEach(function(i){i.placeholder='Search strategies - e.g. condor, ratio, D1';i.setAttribute('aria-label','Search strategies');});
@@ -27621,9 +27677,10 @@ function init(){
  var modes={modeBeginner:'Beginner: builder only - other tabs visible, switch to Advanced to use all',modeIntermediate:'Intermediate: builder + backtest + paper',modeAdvanced:'Advanced: all 13 tabs'};
  Object.keys(modes).forEach(function(id){var b=el(id);if(b){b.title=modes[id];b.setAttribute('aria-label',modes[id]);}});
  document.querySelectorAll('input[placeholder*="Search name / code"]').forEach(function(i){i.placeholder='Search strategies - e.g. condor, ratio, D1';i.setAttribute('aria-label','Search strategies');});
- var disc=el('inlineDisclaimer');if(disc&&disc.textContent.length>220){disc.title=disc.textContent;disc.textContent=disc.textContent.slice(0,220)+'... (hover for full disclaimer)';}},4000);
+ var disc=el('inlineDisclaimer');if(disc&&disc.textContent.length>220){disc.title=disc.textContent;disc.textContent=disc.textContent.slice(0,220)+'... (hover for full disclaimer)';}syncBeginnerTabs33();},4000);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 window.__adjust32={openHelp:openHelp,closeHelp:closeHelp,renderHelp:renderHelp,topics:TOPICS,emptyStates:emptyStates};
+window.__adjust33={showStartBar:showStartBar33,hideStartBar:hideStartBar33,syncStartBar:syncStartBar33,resetHelpSearch:resetHelpSearch,beginnerBlocked:beginnerBlocked33,beginnerBlockReason:beginnerBlockReason33,showBeginnerBlock:showBeginnerBlock33,syncBeginnerTabs:syncBeginnerTabs33};
 })();</script></body>
 </html>
