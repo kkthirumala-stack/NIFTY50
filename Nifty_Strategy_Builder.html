@@ -11278,7 +11278,7 @@
         });
         return rows;
       }
-      function drawSelBtTradePayoff(tr) {
+      function drawSelBtTradePayoff(tr, marker30) {
         const canvas = $('#selBtTradePayoffChart'); if (!canvas || !tr.legs?.length) return [];
         const lotSize = PayoffMath.lotSizeForExpiryDate(tr.expiry, Number($('#btLotSize')?.value) || 65);
         const strikes = tr.legs.map((l) => l.strike);
@@ -11299,9 +11299,18 @@
           if ((prevY < 0) !== (y < 0)) besAll.push(prevX + (0 - prevY) / ((y - prevY) || 1) * (x - prevX));
           prevX = x; prevY = y;
         }
-        const anchors = [tr.spotEntry, tr.spotExit, ...strikes, ...besAll].filter(Number.isFinite);
-        const aLo = Math.min(...anchors), aHi = Math.max(...anchors);
-        const padX = Math.max(450, (aHi - aLo) * 0.16);
+        /* adjust30: fit the axis to the STRUCTURE (strikes / breakevens /
+           max-profit zone), never to entry/exit spot. A far exit spot
+           (22,912 vs strikes 26,000/26,500, BE 26,739) stretched the old
+           range so the tent collapsed into a flat credit line. Entry/exit/
+           current spot outside the fitted range get an off-scale arrow
+           label at the edge instead of distorting the scale. */
+        const sLo = Math.min(...strikes), sHi = Math.max(...strikes);
+        const besNear = besAll.filter((b) => b >= sLo - 2500 && b <= sHi + 2500);
+        const peakX = strikes.reduce((best, k) => payoffAt26(k) > payoffAt26(best) ? k : best, strikes[0]);
+        const core = [...strikes, ...besNear, peakX].filter(Number.isFinite);
+        const aLo = Math.min(...core), aHi = Math.max(...core);
+        const padX = Math.max(400, (aHi - aLo) * 0.45);
         const lo = aLo - padX, hi = aHi + padX;
         const xs = [], ys = [];
         for (let i = 0; i <= 240; i++) {
@@ -11309,14 +11318,25 @@
         }
         const bes = besAll.filter((b) => b >= lo && b <= hi);
         canvas.dataset.range26 = Math.round(lo) + '..' + Math.round(hi);
+        canvas.dataset.range30 = canvas.dataset.range26;
+        canvas.dataset.fit30 = 'strikes-be-peak';
+        canvas.dataset.offscale30 = [tr.spotEntry, tr.spotExit]
+          .map((x) => !Number.isFinite(x) ? '' : x < lo ? 'left' : x > hi ? 'right' : 'in').join(',');
         const w = Math.max(320, canvas.parentElement?.getBoundingClientRect?.().width || 640), h = 240;
         canvas.width = w * 2; canvas.height = h * 2;
         const ctx = canvas.getContext('2d'); if (!ctx) return bes;
         ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, w, h);
         const padL = 62, padR = 14, padT = 14, padB = 26, pw = w - padL - padR, ph = h - padT - padB;
-        let minY = Math.min(0, tr.pnl || 0, ...ys), maxY = Math.max(0, tr.pnl || 0, ...ys);
-        minY = Math.max(minY, -2.5 * Math.max(maxY, 1000));
-        maxY = Math.min(maxY, 2.5 * Math.max(Math.abs(minY), 1000));
+        /* adjust30 y-fit: tent peak and the tail crossing zero must both
+           read. An uncapped tail running to -2.5x the peak flattened the
+           tent; cap the runaway side at 1.25x the opposite extreme (the
+           line exits the plot edge, disclosed in the note) while finite
+           defined-risk shapes still show in full. */
+        let minY = Math.min(0, ...ys), maxY = Math.max(0, ...ys);
+        if (maxY > 0 && minY < -1.25 * maxY) minY = -1.25 * maxY;
+        if (minY < 0 && maxY > 1.25 * Math.abs(minY) && payoffAt26(hi) > 0 && payoffAt26(lo) > 0) maxY = 1.25 * Math.abs(minY);
+        /* marker P&L dot is clamped to the plot (arrow if beyond), so a
+           deep-MAE day cannot re-flatten the tent either. */
         const yPad = (maxY - minY || 1) * 0.10; minY -= yPad; maxY += yPad;
         if (minY === maxY) { minY--; maxY++; }
         canvas.dataset.yrange26 = Math.round(minY) + '..' + Math.round(maxY);
@@ -11334,17 +11354,60 @@
           ctx.strokeStyle = (ys[i-1] + ys[i]) >= 0 ? '#15803d' : '#b91c1c';
           ctx.beginPath(); ctx.moveTo(xOf(xs[i-1]), yOf(ys[i-1])); ctx.lineTo(xOf(xs[i]), yOf(ys[i])); ctx.stroke();
         }
-        [[tr.spotEntry, '#1f6fb2', 'entry', 0], [tr.spotExit, '#b45309', 'exit', 1],
-         ...bes.map((b, i) => [b, '#7c3aed', 'BE', 2 + i])].forEach(([x, c, lab, row]) => {
-          if (!Number.isFinite(x) || x < lo || x > hi) return;
-          ctx.strokeStyle = c; ctx.setLineDash([4, 3]);
-          ctx.beginPath(); ctx.moveTo(xOf(x), padT); ctx.lineTo(xOf(x), padT + ph); ctx.stroke(); ctx.setLineDash([]);
-          const txt = lab + ' ' + Math.round(x).toLocaleString('en-IN');
-          ctx.fillStyle = c;
-          ctx.fillText(txt, clampLabel26(txt, xOf(x) + 3), padT + 10 + (row % 3) * 12);
-        });
+        /* adjust30 markers: in-range = dashed line; off-scale = arrow +
+           label pinned to that edge (never silently dropped, never
+           allowed to stretch the axis). Peak labelled so the max-profit
+           zone reads at a glance. */
+        const drawMark30 = (x, c, lab, row) => {
+          if (!Number.isFinite(x)) return;
+          ctx.fillStyle = c; ctx.strokeStyle = c;
+          const yTxt = padT + 10 + (row % 4) * 12;
+          if (x >= lo && x <= hi) {
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath(); ctx.moveTo(xOf(x), padT); ctx.lineTo(xOf(x), padT + ph); ctx.stroke(); ctx.setLineDash([]);
+            const txt = lab + ' ' + Math.round(x).toLocaleString('en-IN');
+            ctx.fillText(txt, clampLabel26(txt, xOf(x) + 3), yTxt);
+          } else {
+            const left = x < lo, ex = left ? padL : padL + pw;
+            ctx.beginPath();
+            ctx.moveTo(ex, yTxt - 4); ctx.lineTo(ex + (left ? 9 : -9), yTxt - 9); ctx.lineTo(ex + (left ? 9 : -9), yTxt + 1);
+            ctx.closePath(); ctx.fill();
+            const txt = (left ? '◀ ' : '') + lab + ' ' + Math.round(x).toLocaleString('en-IN') + ' off-scale' + (left ? '' : ' ▶');
+            ctx.fillText(txt, clampLabel26(txt, left ? padL + 12 : padL + pw - ctx.measureText(txt).width - 12), yTxt);
+          }
+        };
+        drawMark30(tr.spotEntry, '#1f6fb2', 'entry', 0);
+        drawMark30(tr.spotExit, '#b45309', 'exit', 1);
+        bes.forEach((b, i) => drawMark30(b, '#7c3aed', 'BE', 2 + i));
+        const peakY = payoffAt26(peakX);
+        if (peakY > 0) {
+          ctx.fillStyle = '#15803d';
+          ctx.beginPath(); ctx.arc(xOf(peakX), yOf(peakY), 3.5, 0, Math.PI * 2); ctx.fill();
+          const pTxt = 'max ' + formatMoney(peakY) + ' @ ' + Math.round(peakX).toLocaleString('en-IN');
+          ctx.fillText(pTxt, clampLabel26(pTxt, xOf(peakX) + 5), Math.max(padT + 10, yOf(peakY) - 6));
+        }
+        canvas.dataset.peak30 = Math.round(peakX) + ':' + Math.round(peakY);
+        /* Realised-P&L dot at exit spot (clamped to plot if off-scale). */
+        const clampX30 = (x) => Math.max(padL, Math.min(padL + pw, xOf(x)));
+        const clampY30 = (y) => Math.max(padT, Math.min(padT + ph, yOf(y)));
         ctx.fillStyle = tr.pnl >= 0 ? '#15803d' : '#b91c1c';
-        ctx.beginPath(); ctx.arc(xOf(tr.spotExit), yOf(tr.pnl), 5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(clampX30(tr.spotExit), clampY30(tr.pnl), 5, 0, Math.PI * 2); ctx.fill();
+        /* adjust30 Play/scrub marker: that day's spot line + cumulative
+           P&L dot, synced with the day-by-day scrubber. */
+        if (marker30 && Number.isFinite(marker30.spot)) {
+          drawMark30(marker30.spot, '#0e7490', marker30.label || 'spot', 3);
+          if (Number.isFinite(marker30.pnl)) {
+            ctx.fillStyle = marker30.pnl >= 0 ? '#0e7490' : '#b91c1c';
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.arc(clampX30(marker30.spot), clampY30(marker30.pnl), 6, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            const mTxt = formatMoney(marker30.pnl);
+            ctx.fillStyle = '#0e7490';
+            ctx.fillText(mTxt, clampLabel26(mTxt, clampX30(marker30.spot) + 8),
+              Math.max(padT + 10, Math.min(padT + ph, clampY30(marker30.pnl) - 8)));
+          }
+          canvas.dataset.marker30 = Math.round(marker30.spot) + ':' + Math.round(marker30.pnl || 0);
+        } else canvas.dataset.marker30 = '';
         return bes;
       }
       function openSelBtTrade(idx) {
@@ -11367,7 +11430,7 @@
         const bes = drawSelBtTradePayoff(tr);
         $('#selBtTradePayoffNote').textContent = 'Breakeven(s) at expiry: ' +
           (bes.length ? bes.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : 'none in range') +
-          ' · dot = realised P&L at exit spot · x-range hugs entry/exit/strikes/BE; uncapped tail continues beyond axis (y capped for shape visibility).';
+          ' · dot = realised P&L at exit spot · axis fitted to strikes/BE/max-profit zone (entry/exit off-scale shown as edge arrows); uncapped tail continues beyond axis. ▶ Play trade moves the spot/P&L dot on this graph with the day-by-day scrubber.';
         const rows = selBtTradeDailyRows(tr);
         const beDay = selBtBreakeven(tr).beDate;
         $('#selBtTradeDailyBody').innerHTML = rows.length ? rows.map((r) =>
@@ -24325,6 +24388,12 @@ window.renderTradeLedger = function() {
         const scrub = $('#selBtAnimScrub'); if (scrub) scrub.value = String(Math.round(st.frac * 1000));
         const read = $('#selBtAnimReadout');
         if (read && st.row) read.textContent = `${st.row.iso} · spot ${Number(st.row.spot).toLocaleString('en-IN')} · cumulative ${formatMoney(st.row.cumNet)} (${st.index + 1}/${d.rows.length})`;
+        /* adjust30: payoff graph moves with Play/scrub — redraw it with
+           this day's spot line + cumulative P&L dot (off-scale arrow if
+           spot is outside the fitted strike/BE axis). */
+        if (d.trade && st.row && typeof drawSelBtTradePayoff === 'function') {
+          try { drawSelBtTradePayoff(d.trade, { spot: st.row.spot, pnl: st.row.cumNet, label: st.row.iso.slice(5) }); } catch (_) {}
+        }
         return st;
       }
       function playDetail23() {
@@ -24341,7 +24410,7 @@ window.renderTradeLedger = function() {
           try {
             const tr = selBtCurrent?.trades?.[idx];
             const rows = tr ? selBtTradeDailyRows(tr) : [];
-            anim23.detail = { rows, snap: snapshot23($('#selBtTradeDailyChart')) };
+            anim23.detail = { rows, trade: tr, snap: snapshot23($('#selBtTradeDailyChart')) };
             paintDetailScrub23(0);
             animateCanvas23($('#selBtTradePayoffChart'), { duration: 800 });
             playDetail23();
@@ -24767,6 +24836,7 @@ window.renderTradeLedger = function() {
       syncPanels26('mount');
       window.__adjust26={syncBtSelect26,syncPanels26,
         formatScore26:(v)=>Number(v).toLocaleString('en-IN',{minimumFractionDigits:1,maximumFractionDigits:1}),drawSelBtTradePayoff};
+      window.__adjust30={drawSelBtTradePayoff};
 
 
       /* Adjust27: cross-verify every option — reveal helper, a11y, error surface */
