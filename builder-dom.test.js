@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, buildIvRankLegs, strikeForDelta, ivRankRegimeFor, liveStrategyInfoHtml, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry, entryPriceFor, payoffAtFrontFor, frontExpiry, ltpFor, unrealizedProfit, computeManagedTrades, computeManagedTrade, isManagedSimRow, bestNowRanking, renderBestNow, bestNowLoad, computeSelectedTrades, adjust22: window.__adjust22, adjust23: window.__adjust23, adjust24: window.__adjust24, adjust25: window.__adjust25, adjust26: window.__adjust26, adjust27: window.__adjust27, adjust29: window.__adjust29, adjust30: window.__adjust30 };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, buildIvRankLegs, strikeForDelta, ivRankRegimeFor, liveStrategyInfoHtml, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry, entryPriceFor, payoffAtFrontFor, frontExpiry, ltpFor, unrealizedProfit, computeManagedTrades, computeManagedTrade, isManagedSimRow, bestNowRanking, renderBestNow, bestNowLoad, computeSelectedTrades, adjust22: window.__adjust22, adjust23: window.__adjust23, adjust24: window.__adjust24, adjust25: window.__adjust25, adjust26: window.__adjust26, adjust27: window.__adjust27, adjust29: window.__adjust29, adjust30: window.__adjust30, adjust31: window.__adjust31 };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -5413,4 +5413,46 @@ test('adjust30: trade payoff fits strikes/BE, off-scale exit arrow, play marker 
   T.adjust30.drawSelBtTradePayoff(tr30,{spot:26100,pnl:-12635,label:'02-12'});
   assert.equal(cv.dataset.marker30,'26100:-12635','play marker synced on payoff');
   assert.ok(src.includes('off-scale') && src.includes('drawSelBtTradePayoff(d.trade'),'off-scale arrows + scrub sync in source');
+});
+
+test('adjust31: day-by-day Play step/loop/scrub sync + crosshair numbers', async () => {
+  const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
+  const T = page.ctx.__TEST__; const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  assert.ok(T.adjust31 && T.adjust31.stepDetail31, 'adjust31 exposed');
+  for (const id of ['selBtAnimPrev','selBtAnimNext','selBtAnimLoop','selBtCrosshairToggle31','crosshairToggle31'])
+    assert.ok(src.includes('id="'+id+'"'), id+' control present');
+  const rows=[0,1,2].map(i=>({day:i+1,iso:'2026-02-0'+(i+1),spot:26000+i*100,iv:0.14,dailyNet:i?500:-200,cumNet:-200+i*500,isExit:i===2}));
+  // fake table rows with recording classList
+  const E=(id)=>page.ctx.document.getElementById(id); const body=E('selBtTradeDailyBody');
+  body.children=rows.map(()=>{const c=new Set();return{dataset:{},classList:{add:x=>c.add(x),remove:x=>c.delete(x),contains:x=>c.has(x)},setAttribute(){},removeAttribute(){}};});
+  T.adjust31.setDetail31(rows,null);
+  let st=T.adjust31.paintDetailIndex31(0);
+  assert.equal(st.index,0); assert.ok(body.children[0].classList.contains('tr-playing'),'row0 highlighted');
+  assert.match(E('selBtAnimReadout').textContent,/Day 1\/3 · 2026-02-01 · spot 26,000/);
+  st=T.adjust31.stepDetail31(1); assert.equal(st.index,1);
+  assert.ok(body.children[1].classList.contains('tr-playing') && !body.children[0].classList.contains('tr-playing'),'highlight moves');
+  assert.equal(E('selBtTradeDailyChart').dataset.playIndex31,'1','day chart synced');
+  st=T.adjust31.stepDetail31(5); assert.equal(st.index,2,'clamps at exit without loop');
+  assert.equal(E('selBtAnimNext').disabled,true,'next disabled at exit');
+  E('selBtAnimLoop').checked=true;
+  st=T.adjust31.stepDetail31(1); assert.equal(st.index,0,'loop wraps exit -> entry');
+  st=T.adjust31.stepDetail31(-1); assert.equal(st.index,2,'loop wraps entry -> exit');
+  // crosshair values: day chart + trade payoff
+  const dc=E('selBtTradeDailyChart');
+  dc._cross31={kind:'day',left:56,top:30,width:300,height:124,minY:-1000,maxY:1000,cssW:368,cssH:180,
+    points:rows.map(r=>({date:r.iso,daily:r.dailyNet,cum:r.cumNet,spot:r.spot,iv:r.iv}))};
+  const dv=T.adjust31.crosshair31.crosshairValue31(dc,0.5);
+  assert.equal(dv.date,'2026-02-02'); assert.equal(dv.cum,300); assert.equal(dv.spot,26100);
+  assert.match(T.adjust31.crosshair31.crossLabel31(dv),/cumulative/);
+  const pc=E('selBtTradePayoffChart');
+  pc._cross31={kind:'tradePayoff',left:62,top:14,width:400,height:200,minX:25000,maxX:27000,minY:-5000,maxY:5000,cssW:476,cssH:240,valueAt:x=>(x-26000)*10};
+  const pv=T.adjust31.crosshair31.crosshairValue31(pc,0.75);
+  assert.equal(Math.round(pv.spot),26500); assert.equal(Math.round(pv.pnl),5000);
+  // toggle persisted + synced
+  assert.equal(T.adjust31.crosshair31.setCrosshair31(false),false);
+  assert.equal(page.ctx.localStorage.getItem('niftyCrosshair31'),'0','crosshair off persisted');
+  assert.equal(E('crosshairToggle31').checked,false);
+  assert.equal(E('selBtCrosshairToggle31').checked,false);
+  T.adjust31.crosshair31.setCrosshair31(true);
+  assert.equal(page.ctx.localStorage.getItem('niftyCrosshair31'),'1');
 });

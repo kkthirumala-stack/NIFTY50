@@ -2111,6 +2111,20 @@
     #selBtTradesBody tr[data-trade-idx]:hover td { background: var(--panel-alt); }
     #selBtTradesBody tr[data-trade-idx]:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
     #selBtTradeDailyBody tr.tr-breakeven td { background: rgba(21,128,61,.14); font-weight: 600; }
+    /* adjust31: Play-trade current-day row, synced with payoff + day chart */
+    #selBtTradeDailyBody tr.tr-playing td { background: rgba(37,99,235,.18) !important; font-weight: 700; box-shadow: inset 0 2px 0 #2563eb, inset 0 -2px 0 #2563eb; }
+    #selBtTradeDailyBody tr.tr-playing td:first-child { box-shadow: inset 3px 0 0 #2563eb, inset 0 2px 0 #2563eb, inset 0 -2px 0 #2563eb; }
+    #selBtAnimReadout { flex:1 1 100%; font-weight:600; color:var(--text); white-space:normal; overflow-wrap:anywhere; }
+    .payoff-anim-bar .anim-loop31 { display:inline-flex; gap:4px; align-items:center; cursor:pointer; }
+    /* adjust31 crosshair/crossover overlay with numbers */
+    .cross31-host { position:relative; }
+    .cross31 { position:absolute; pointer-events:none; z-index:5; display:none; }
+    .cross31 .cx-v,.cross31 .cx-h { position:absolute; background:rgba(37,99,235,.65); }
+    .cross31 .cx-v { width:1px; top:0; bottom:0; }
+    .cross31 .cx-h { height:1px; left:0; right:0; }
+    .cross31 .cx-dot { position:absolute; width:9px; height:9px; border-radius:50%; background:#2563eb; border:2px solid #fff; transform:translate(-50%,-50%); box-shadow:0 0 0 1px rgba(37,99,235,.6); }
+    .cross31 .cx-lab { position:absolute; background:rgba(15,23,42,.92); color:#fff; font-size:11px; font-weight:600; line-height:1.45; padding:4px 8px; border-radius:6px; white-space:nowrap; }
+    canvas.cross31-on { cursor:crosshair; touch-action:pan-y; }
     #selBtTradeDetail { margin-top: 14px; border-top: 2px solid var(--border); padding-top: 10px; }
     #selBtTradeDetail[hidden] { display: none !important; }
     #selBtTradeDetail .selbt-grid canvas { height: 240px; }
@@ -2642,8 +2656,9 @@
                 <div class="payoff-anim-bar" id="payoffAnimBar" aria-label="Payoff animation controls">
                   <button class="btn small" id="payoffAnimPlay" type="button">▶ Play payoff</button>
                   <button class="btn small ghost" id="payoffAnimPause" type="button">Pause</button>
-                  <label>Speed <select id="payoffAnimSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+                  <label>Speed <select id="payoffAnimSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
                   <label><input type="checkbox" id="payoffAnimToggle" checked> Animation</label>
+                  <label title="Hover/touch the chart for spot + P&L numbers"><input type="checkbox" id="crosshairToggle31" checked> Crosshair</label>
                   <span class="muted" id="payoffAnimStatus">Animates when you select / load a trade. Reduced-motion is respected.</span>
                 </div>
 
@@ -3350,11 +3365,15 @@
             <div><h5 style="margin:0 0 6px;font-size:11px;color:var(--muted);">DAY-BY-DAY P&amp;L (ENTRY → EXIT DAILY MARKS)</h5>
               <canvas role="img" aria-label="selBtTradeDailyChart chart" id="selBtTradeDailyChart" height="240"></canvas>
               <div class="payoff-anim-bar" aria-label="Trade day-by-day animation controls">
+                <button class="btn small ghost" id="selBtAnimPrev" type="button" aria-label="Previous day" title="Previous day (step back)">◀ Prev day</button>
                 <button class="btn small" id="selBtAnimPlay" type="button">▶ Play trade</button>
                 <button class="btn small ghost" id="selBtAnimPause" type="button">Pause</button>
-                <label>Speed <select id="selBtAnimSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+                <button class="btn small ghost" id="selBtAnimNext" type="button" aria-label="Next day" title="Next day (step forward)">Next day ▶</button>
+                <label>Speed <select id="selBtAnimSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+                <label class="anim-loop31" title="Replay from entry when the exit day is reached"><input type="checkbox" id="selBtAnimLoop"> Loop</label>
+                <label class="anim-loop31" title="Hover/touch payoff + day charts for spot/date/P&L numbers"><input type="checkbox" id="selBtCrosshairToggle31" checked> Crosshair</label>
                 <input type="range" id="selBtAnimScrub" min="0" max="1000" value="1000" aria-label="Scrub trade timeline entry to exit">
-                <span class="muted" id="selBtAnimReadout">Scrub entry → exit</span>
+                <span class="muted" id="selBtAnimReadout" aria-live="polite">Scrub entry → exit</span>
               </div>
               <div class="selbt-scroll"><table class="payoff-table"><thead><tr><th scope="col">Day</th><th scope="col">Date</th><th scope="col" class="num">Spot</th><th scope="col" class="num">IV</th><th scope="col" class="num">Daily P&amp;L</th><th scope="col" class="num">Cumulative</th><th scope="col">Source</th></tr></thead>
               <tbody id="selBtTradeDailyBody"><tr><td colspan="7">—</td></tr></tbody></table></div></div>
@@ -5527,7 +5546,7 @@
             <div class="payoff-anim-bar" aria-label="Stock payoff animation controls">
               <button class="btn small" id="stkAnimPlay" type="button">▶ Play payoff</button>
               <button class="btn small ghost" id="stkAnimPause" type="button">Pause</button>
-              <label>Speed <select id="stkAnimSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+              <label>Speed <select id="stkAnimSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
               <label><input type="checkbox" id="stkAnimToggle" checked> Animation</label>
               <span class="muted" id="stkAnimStatus">Animates on stock select / strategy load.</span>
             </div>
@@ -9237,6 +9256,7 @@
         maxY += yPadding;
 
         const yPnl = (pnl) => pad.top + (maxY - pnl) / (maxY - minY) * plotH;
+        if (state.chartPlot) { state.chartPlot.minY = minY; state.chartPlot.maxY = maxY; canvas._cross31 = { kind: 'mainPayoff', left: pad.left, top: pad.top, width: plotW, height: plotH, minX, maxX, minY, maxY, cssW: width, cssH: height }; }
 
         // Grid lines
         ctx.font = '10px "Segoe UI", sans-serif';
@@ -11387,6 +11407,7 @@
           ctx.fillText(pTxt, clampLabel26(pTxt, xOf(peakX) + 5), Math.max(padT + 10, yOf(peakY) - 6));
         }
         canvas.dataset.peak30 = Math.round(peakX) + ':' + Math.round(peakY);
+        canvas._cross31 = { kind: 'tradePayoff', left: padL, top: padT, width: pw, height: ph, minX: lo, maxX: hi, minY, maxY, cssW: w, cssH: h, valueAt: payoffAt26 };
         /* Realised-P&L dot at exit spot (clamped to plot if off-scale). */
         const clampX30 = (x) => Math.max(padL, Math.min(padL + pw, xOf(x)));
         const clampY30 = (y) => Math.max(padT, Math.min(padT + ph, yOf(y)));
@@ -11430,14 +11451,14 @@
         const bes = drawSelBtTradePayoff(tr);
         $('#selBtTradePayoffNote').textContent = 'Breakeven(s) at expiry: ' +
           (bes.length ? bes.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : 'none in range') +
-          ' · dot = realised P&L at exit spot · axis fitted to strikes/BE/max-profit zone (entry/exit off-scale shown as edge arrows); uncapped tail continues beyond axis. ▶ Play trade moves the spot/P&L dot on this graph with the day-by-day scrubber.';
+          ' · dot = realised P&L at exit spot · axis fitted to strikes/BE/max-profit zone (entry/exit off-scale shown as edge arrows); uncapped tail continues beyond axis. ▶ Play trade / Prev-Next day / scrub moves the spot/P&L dot on this graph, the day chart and the highlighted table row together (Loop replays).';
         const rows = selBtTradeDailyRows(tr);
         const beDay = selBtBreakeven(tr).beDate;
         $('#selBtTradeDailyBody').innerHTML = rows.length ? rows.map((r) =>
           `<tr class="${r.iso === beDay ? 'tr-breakeven' : (r.dailyNet < 0 ? 'tr-loss' : '')}"><td>${r.day}</td><td>${r.iso}${r.iso === beDay ? ' · <b>Breakeven</b>' : ''}${r.isExit ? ' · Exit' : ''}</td><td class="num">${Number(r.spot).toLocaleString('en-IN')}</td><td class="num">${(r.iv * 100).toFixed(1)}%</td><td class="num ${r.dailyNet >= 0 ? 'positive' : 'negative'}">${formatMoney(r.dailyNet)}</td><td class="num ${r.cumNet >= 0 ? 'positive' : 'negative'}"><b>${formatMoney(r.cumNet)}</b></td><td>${r.src}</td></tr>`).join('')
           : '<tr><td colspan="7">No observed days in this trade window.</td></tr>';
         if (typeof drawPnlHistoryChart === 'function')
-          drawPnlHistoryChart($('#selBtTradeDailyChart'), rows.map((r) => ({ date: r.iso, pnl: r.dailyNet })));
+          drawPnlHistoryChart($('#selBtTradeDailyChart'), rows.map((r) => ({ date: r.iso, pnl: r.dailyNet, spot: r.spot, iv: r.iv })));
         box.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
         $('#selBtTradeCloseBtn')?.focus?.();
       }
@@ -17885,6 +17906,9 @@ function finishBacktest() {
           if (i === 0) ctx.moveTo(cx, yOf(v)); else ctx.lineTo(cx, yOf(v));
         });
         ctx.stroke();
+        canvas._cross31 = { kind: 'day', left: pad.left, top: pad.top, width: plotW, height: plotH,
+          minY: scale.min, maxY: scale.max, cssW: width, cssH: height,
+          points: list.map((pt, i) => ({ date: pt.date, daily: daily[i], cum: cum[i], spot: pt.spot, iv: pt.iv })) };
         const step = Math.max(1, Math.ceil(list.length / 8));
         ctx.fillStyle = '#55636f'; ctx.font = '9px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
         list.forEach((p, i) => {
@@ -24230,7 +24254,7 @@ window.renderTradeLedger = function() {
       try {
         const saved23 = JSON.parse(localStorage.getItem('niftyPayoffAnimV1') || '{}');
         if (typeof saved23.on === 'boolean') anim23.on = saved23.on;
-        if ([0.5, 1, 2].includes(Number(saved23.speed))) anim23.speed = Number(saved23.speed);
+        if ([0.5, 1, 2, 4].includes(Number(saved23.speed))) anim23.speed = Number(saved23.speed);
       } catch (_) {}
       try { anim23.reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (_) {}
       function animSave23() { try { localStorage.setItem('niftyPayoffAnimV1', JSON.stringify({ on: anim23.on, speed: anim23.speed })); } catch (_) {} }
@@ -24293,6 +24317,7 @@ window.renderTradeLedger = function() {
         cancelAnim23(canvas);
         const run = { canvas, snap, opts, start: null, pausedAt: null, progress: 0,
           duration: (opts.duration || 950) / anim23.speed, raf: 0, playing: true };
+        run.progress = Math.max(0, Math.min(1, Number(opts.startProgress) || 0));
         anim23.runs.set(canvas, run); anim23.plays++;
         const step = (now) => {
           if (anim23.runs.get(canvas) !== run) return;
@@ -24380,28 +24405,101 @@ window.renderTradeLedger = function() {
         const index = Math.min(list.length - 1, Math.round(f * (list.length - 1)));
         return { index, row: list[index], frac: f };
       }
+      /* adjust31: day-by-day Play trade — step prev/next, loop, speed,
+         scrub; payoff graph + day chart + table row + readout all sync
+         to the same day index. */
+      function detailFrac31(index, total) { return total > 1 ? index / (total - 1) : 1; }
+      function loopOn31() { return !!($('#selBtAnimLoop') && $('#selBtAnimLoop').checked); }
+      function syncPlayBtn31() {
+        const d = anim23.detail, btn = $('#selBtAnimPlay');
+        const prev = $('#selBtAnimPrev'), next = $('#selBtAnimNext');
+        const n = d ? d.rows.length : 0, idx = d ? (d.index || 0) : 0;
+        if (btn) btn.textContent = d && d.playing ? '⏸ Playing…' : (idx > 0 && idx < n - 1 ? '▶ Resume trade' : '▶ Play trade');
+        if (prev) { prev.disabled = !n || (!loopOn31() && idx <= 0); prev.title = prev.disabled ? 'First day — nothing before entry' : 'Previous day (step back)'; }
+        if (next) { next.disabled = !n || (!loopOn31() && idx >= n - 1); next.title = next.disabled ? 'Last day — exit reached (enable Loop to wrap)' : 'Next day (step forward)'; }
+        return { index: idx, total: n, playing: !!(d && d.playing), loop: loopOn31() };
+      }
+      function highlightDetailRow31(index) {
+        const body = $('#selBtTradeDailyBody'); if (!body) return -1;
+        const rows = Array.from(body.children || []);
+        rows.forEach((tr, i) => {
+          const on = i === index;
+          if (tr.classList) { if (on) tr.classList.add('tr-playing'); else tr.classList.remove('tr-playing'); }
+          if (tr.dataset) tr.dataset.playing31 = on ? '1' : '';
+          if (tr.setAttribute) { if (on) tr.setAttribute('aria-current', 'true'); else if (tr.removeAttribute) tr.removeAttribute('aria-current'); }
+        });
+        if (body.dataset) body.dataset.playIndex31 = String(index);
+        // Keep the current row visible inside its own scroll box only
+        // (adjust container scrollTop; never scroll the whole page).
+        try {
+          const tr = rows[index], box = body.closest ? body.closest('.selbt-scroll') : null;
+          if (tr && box && isFinite(tr.offsetTop) && box.clientHeight) {
+            const top = tr.offsetTop - box.clientHeight / 2;
+            if (top < box.scrollTop || tr.offsetTop > box.scrollTop + box.clientHeight - 30) box.scrollTop = Math.max(0, top);
+          }
+        } catch (_) {}
+        return index;
+      }
       function paintDetailScrub23(frac) {
         const d = anim23.detail; if (!d) return null;
         const st = scrubState23(d.rows, frac);
+        d.index = st.index;
+        const fracIdx = detailFrac31(st.index, d.rows.length);
         const canvas = $('#selBtTradeDailyChart');
-        if (canvas && d.snap) paintFrame23(canvas, d.snap, Math.max(0.02, st.frac), {});
-        const scrub = $('#selBtAnimScrub'); if (scrub) scrub.value = String(Math.round(st.frac * 1000));
+        if (canvas && d.snap) paintFrame23(canvas, d.snap, Math.max(0.02, fracIdx), {});
+        if (canvas && canvas.dataset) canvas.dataset.playIndex31 = String(st.index);
+        const scrub = $('#selBtAnimScrub'); if (scrub) scrub.value = String(Math.round(fracIdx * 1000));
         const read = $('#selBtAnimReadout');
-        if (read && st.row) read.textContent = `${st.row.iso} · spot ${Number(st.row.spot).toLocaleString('en-IN')} · cumulative ${formatMoney(st.row.cumNet)} (${st.index + 1}/${d.rows.length})`;
+        if (read && st.row) read.textContent = `Day ${st.index + 1}/${d.rows.length} · ${st.row.iso} · spot ${Number(st.row.spot).toLocaleString('en-IN')} · IV ${(Number(st.row.iv || 0) * 100).toFixed(1)}% · daily ${formatMoney(st.row.dailyNet)} · cumulative ${formatMoney(st.row.cumNet)}${st.row.isExit ? ' · Exit' : ''}`;
+        if (read && read.dataset) read.dataset.playIndex31 = String(st.index);
+        highlightDetailRow31(st.index);
         /* adjust30: payoff graph moves with Play/scrub — redraw it with
            this day's spot line + cumulative P&L dot (off-scale arrow if
            spot is outside the fitted strike/BE axis). */
         if (d.trade && st.row && typeof drawSelBtTradePayoff === 'function') {
           try { drawSelBtTradePayoff(d.trade, { spot: st.row.spot, pnl: st.row.cumNet, label: st.row.iso.slice(5) }); } catch (_) {}
         }
+        syncPlayBtn31();
         return st;
+      }
+      function paintDetailIndex31(index) {
+        const d = anim23.detail; if (!d || !d.rows.length) return null;
+        let i = Math.round(Number(index) || 0);
+        if (loopOn31()) i = ((i % d.rows.length) + d.rows.length) % d.rows.length;
+        else i = Math.max(0, Math.min(d.rows.length - 1, i));
+        return paintDetailScrub23(detailFrac31(i, d.rows.length));
+      }
+      function stepDetail31(delta) {
+        const d = anim23.detail; if (!d || !d.rows.length) return null;
+        cancelAnim23($('#selBtTradeDailyChart')); d.playing = false;
+        return paintDetailIndex31((d.index || 0) + (Number(delta) || 0));
       }
       function playDetail23() {
         const d = anim23.detail; if (!d || !d.rows.length) return false;
         const canvas = $('#selBtTradeDailyChart'); if (!canvas) return false;
-        if (!animEnabled23()) { paintDetailScrub23(1); return false; }
-        return animateCanvas23(canvas, { snapshot: d.snap, duration: 2400,
-          onProgress: (p) => paintDetailScrub23(p) });
+        if (!animEnabled23()) { paintDetailIndex31(d.rows.length - 1); return false; }
+        // At exit: replay from entry (loop or manual Play both restart).
+        let from = detailFrac31(d.index || 0, d.rows.length);
+        if ((d.index || 0) >= d.rows.length - 1) { from = 0; paintDetailIndex31(0); }
+        d.playing = true; syncPlayBtn31();
+        const ok = animateCanvas23(canvas, { snapshot: d.snap,
+          duration: Math.max(1800, d.rows.length * 110) * (1 - from) + 300,
+          startProgress: from,
+          onProgress: (p) => paintDetailScrub23(p),
+          onDone: () => {
+            paintDetailIndex31(d.rows.length - 1);
+            if (loopOn31() && anim23.detail === d) {
+              d.playing = true; syncPlayBtn31();
+              setTimeout(() => { if (anim23.detail === d && loopOn31()) { paintDetailIndex31(0); playDetail23(); } }, 450);
+            } else { d.playing = false; syncPlayBtn31(); }
+          } });
+        if (!ok) { d.playing = false; syncPlayBtn31(); }
+        return ok;
+      }
+      function setDetail31(rows, trade) {
+        anim23.detail = { rows: rows || [], trade: trade || null,
+          snap: snapshot23($('#selBtTradeDailyChart')), index: 0, playing: false };
+        return anim23.detail;
       }
       if (typeof openSelBtTrade === 'function') {
         const openOrig23 = openSelBtTrade;
@@ -24410,7 +24508,7 @@ window.renderTradeLedger = function() {
           try {
             const tr = selBtCurrent?.trades?.[idx];
             const rows = tr ? selBtTradeDailyRows(tr) : [];
-            anim23.detail = { rows, trade: tr, snap: snapshot23($('#selBtTradeDailyChart')) };
+            setDetail31(rows, tr);
             paintDetailScrub23(0);
             animateCanvas23($('#selBtTradePayoffChart'), { duration: 800 });
             playDetail23();
@@ -24438,15 +24536,39 @@ window.renderTradeLedger = function() {
             if (!anim23.on) [...anim23.runs.keys()].forEach(cancelAnim23); });
           $(sp)?.addEventListener('change', (e) => { anim23.speed = Number(e.target.value) || 1; animSave23(); syncAnimControls23(); });
         });
-        $('#selBtAnimSpeed')?.addEventListener('change', (e) => { anim23.speed = Number(e.target.value) || 1; animSave23(); syncAnimControls23(); });
+        $('#selBtAnimSpeed')?.addEventListener('change', (e) => { anim23.speed = Number(e.target.value) || 1; animSave23(); syncAnimControls23();
+          // Speed applies immediately: restart playback from current day.
+          const c = $('#selBtTradeDailyChart'), d = anim23.detail;
+          if (d && d.playing && c && anim23.runs.get(c) && anim23.runs.get(c).pausedAt == null) { cancelAnim23(c); playDetail23(); } });
         $('#selBtAnimPlay')?.addEventListener('click', () => {
-          const c = $('#selBtTradeDailyChart');
-          if (c && anim23.runs.get(c)?.pausedAt != null) resumeAnim23(c); else playDetail23();
+          const c = $('#selBtTradeDailyChart'), d = anim23.detail;
+          if (c && anim23.runs.get(c)?.pausedAt != null) { if (d) d.playing = true; resumeAnim23(c); syncPlayBtn31(); }
+          else if (d && d.playing) { pauseAnim23(c); d.playing = false; syncPlayBtn31(); }
+          else playDetail23();
         });
-        $('#selBtAnimPause')?.addEventListener('click', () => pauseAnim23($('#selBtTradeDailyChart')));
+        $('#selBtAnimPause')?.addEventListener('click', () => { pauseAnim23($('#selBtTradeDailyChart'));
+          if (anim23.detail) anim23.detail.playing = false; syncPlayBtn31(); });
+        $('#selBtAnimPrev')?.addEventListener('click', () => stepDetail31(-1));
+        $('#selBtAnimNext')?.addEventListener('click', () => stepDetail31(1));
+        $('#selBtAnimLoop')?.addEventListener('change', () => syncPlayBtn31());
         $('#selBtAnimScrub')?.addEventListener('input', (e) => {
           cancelAnim23($('#selBtTradeDailyChart'));
+          if (anim23.detail) anim23.detail.playing = false;
           paintDetailScrub23(Number(e.target.value) / 1000);
+        });
+        $('#selBtTradeCloseBtn')?.addEventListener('click', () => {
+          cancelAnim23($('#selBtTradeDailyChart'));
+          if (anim23.detail) anim23.detail.playing = false;
+          highlightDetailRow31(-1); syncPlayBtn31();
+        });
+        // Arrow keys step days while trade detail is open (not while typing).
+        document.addEventListener?.('keydown', (e) => {
+          const box = $('#selBtTradeDetail');
+          if (!box || box.hidden || !anim23.detail) return;
+          const tag = e.target && e.target.tagName;
+          if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+          if (e.key === 'ArrowLeft') { e.preventDefault(); stepDetail31(-1); }
+          if (e.key === 'ArrowRight') { e.preventDefault(); stepDetail31(1); }
         });
         $('#stkAnimPlay')?.addEventListener('click', () => {
           const c = document.getElementById('stkPayoffCanvas');
@@ -24461,6 +24583,113 @@ window.renderTradeLedger = function() {
         playMainPayoff23, playDetail23, paintDetailScrub23, scrubState23, frameState23,
         animEnabled23, syncAnimControls23 };
       window.__adjust23 = window.__payoffAnim23;
+      /* adjust31 crosshair/crossover: hover/touch numbers on payoff +
+         day-by-day charts, toggle persisted. Overlay div (lines + dot +
+         label) over the canvas; values from each chart's own plot
+         metadata (_cross31 set by its draw function) — one source. */
+      const cross31 = { on: true };
+      try { const v = localStorage.getItem('niftyCrosshair31'); if (v !== null) cross31.on = v === '1'; } catch (_) {}
+      function crosshairValue31(canvas, fracX) {
+        const m = canvas && canvas._cross31; if (!m) return null;
+        const f = Math.max(0, Math.min(1, Number(fracX) || 0));
+        if (m.kind === 'day') {
+          if (!m.points || !m.points.length) return null;
+          const i = Math.min(m.points.length - 1, Math.max(0, Math.floor(f * m.points.length)));
+          const pt = m.points[i];
+          return { kind: 'day', index: i, date: pt.date, spot: pt.spot, iv: pt.iv,
+            daily: pt.daily, cum: pt.cum, fracX: (i + 0.5) / m.points.length, value: pt.cum };
+        }
+        const spot = m.minX + f * (m.maxX - m.minX);
+        let pnl = null, current = null;
+        if (m.kind === 'tradePayoff' && m.valueAt) pnl = m.valueAt(spot);
+        if (m.kind === 'mainPayoff') {
+          try { pnl = (typeof payoffAt === 'function') ? payoffAt(spot) : null; } catch (_) {}
+          try { current = (typeof modeledPnlAt === 'function')
+            ? modeledPnlAt(spot, number($('#scenarioDte')?.value), number($('#scenarioIvShift')?.value) / 100) : null; } catch (_) {}
+        }
+        return { kind: m.kind, spot, pnl, current, fracX: f, value: pnl };
+      }
+      function crossLabel31(v) {
+        if (!v) return '';
+        if (v.kind === 'day') return `${v.date || ''}${Number.isFinite(v.spot) ? ' · spot ' + Math.round(v.spot).toLocaleString('en-IN') : ''}` +
+          `${Number.isFinite(v.iv) ? ' · IV ' + (v.iv * 100).toFixed(1) + '%' : ''}<br>daily ${formatMoney(v.daily)} · cumulative ${formatMoney(v.cum)}`;
+        return `Spot ${Math.round(v.spot).toLocaleString('en-IN')}<br>Expiry P&L ${v.pnl == null ? '—' : formatMoney(v.pnl)}` +
+          `${v.current != null && Number.isFinite(v.current) ? ' · Current ' + formatMoney(v.current) : ''}`;
+      }
+      function ensureCross31(canvas) {
+        if (!canvas || !canvas.parentElement || typeof document === 'undefined') return null;
+        const host = canvas.parentElement;
+        if (host.classList) host.classList.add('cross31-host');
+        let ov = canvas._crossOv31;
+        if (!ov || ov.parentNode !== host) {
+          ov = document.createElement('div'); ov.className = 'cross31';
+          ov.innerHTML = '<div class="cx-v"></div><div class="cx-h"></div><div class="cx-dot"></div><div class="cx-lab"></div>';
+          host.appendChild(ov); canvas._crossOv31 = ov;
+        }
+        return ov;
+      }
+      function hideCross31(canvas) { const ov = canvas && canvas._crossOv31; if (ov) ov.style.display = 'none'; }
+      function showCross31(canvas, clientX, clientY) {
+        if (!cross31.on || !canvas || !canvas._cross31) { hideCross31(canvas); return null; }
+        const m = canvas._cross31, rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
+        const sx = rect.width / (m.cssW || rect.width), sy = rect.height / (m.cssH || rect.height);
+        const px = (clientX - rect.left) / sx, py = (clientY - rect.top) / sy;
+        const fracX = (px - m.left) / (m.width || 1);
+        if (fracX < -0.02 || fracX > 1.02 || py < m.top - 4 || py > m.top + m.height + 4) { hideCross31(canvas); return null; }
+        const v = crosshairValue31(canvas, fracX); if (!v) { hideCross31(canvas); return null; }
+        const ov = ensureCross31(canvas); if (!ov) return v;
+        const hostRect = canvas.parentElement.getBoundingClientRect();
+        const ox = rect.left - hostRect.left, oy = rect.top - hostRect.top;
+        const cx = ox + (m.left + v.fracX * m.width) * sx;
+        const valY = (v.value != null && Number.isFinite(v.value) && m.maxY > m.minY)
+          ? m.top + (m.maxY - Math.max(m.minY, Math.min(m.maxY, v.value))) / (m.maxY - m.minY) * m.height : py;
+        const cy = oy + valY * sy;
+        ov.style.display = 'block';
+        ov.style.left = ox + 'px'; ov.style.top = oy + 'px';
+        ov.style.width = rect.width + 'px'; ov.style.height = rect.height + 'px';
+        const vEl = ov.children[0], hEl = ov.children[1], dot = ov.children[2], lab = ov.children[3];
+        if (vEl) vEl.style.left = (cx - ox) + 'px';
+        if (hEl) hEl.style.top = (cy - oy) + 'px';
+        if (dot) { dot.style.left = (cx - ox) + 'px'; dot.style.top = (cy - oy) + 'px'; }
+        if (lab) {
+          lab.innerHTML = crossLabel31(v);
+          const flip = (cx - ox) > rect.width * 0.62;
+          lab.style.left = flip ? '' : ((cx - ox) + 10) + 'px';
+          lab.style.right = flip ? (rect.width - (cx - ox) + 10) + 'px' : '';
+          lab.style.top = Math.max(2, Math.min(rect.height - 52, (cy - oy) - 46)) + 'px';
+        }
+        if (canvas.dataset) canvas.dataset.cross31 = v.kind === 'day'
+          ? `${v.date}:${Math.round(v.cum)}` : `${Math.round(v.spot)}:${v.pnl == null ? '' : Math.round(v.pnl)}`;
+        return v;
+      }
+      function setCrosshair31(on) {
+        cross31.on = !!on;
+        try { localStorage.setItem('niftyCrosshair31', cross31.on ? '1' : '0'); } catch (_) {}
+        ['#crosshairToggle31', '#selBtCrosshairToggle31'].forEach((id) => { const el = $(id); if (el) el.checked = cross31.on; });
+        document.querySelectorAll?.('canvas').forEach((c) => {
+          if (c.classList) { if (cross31.on) c.classList.add('cross31-on'); else c.classList.remove('cross31-on'); }
+          if (!cross31.on) hideCross31(c);
+        });
+        return cross31.on;
+      }
+      function bindCrosshair31() {
+        ['payoffChart', 'selBtTradePayoffChart', 'selBtTradeDailyChart', 'selBtDailyChart'].forEach((id) => {
+          const c = document.getElementById(id); if (!c || c._crossBound31) return;
+          c._crossBound31 = true;
+          c.addEventListener?.('pointermove', (e) => showCross31(c, e.clientX, e.clientY));
+          c.addEventListener?.('pointerdown', (e) => showCross31(c, e.clientX, e.clientY));
+          c.addEventListener?.('pointerleave', (e) => { if (!e || e.pointerType !== 'touch') hideCross31(c); });
+        });
+        ['#crosshairToggle31', '#selBtCrosshairToggle31'].forEach((id) =>
+          $(id)?.addEventListener('change', (e) => setCrosshair31(!!e.target.checked)));
+        setCrosshair31(cross31.on);
+      }
+      bindCrosshair31();
+      window.__adjust31 = { stepDetail31, paintDetailIndex31, paintDetailScrub23,
+        playDetail23, setDetail31, highlightDetailRow31, syncPlayBtn31, detailFrac31,
+        crosshair31: { cross31, setCrosshair31, showCross31, hideCross31, crosshairValue31, crossLabel31 },
+        get detail() { return anim23.detail; } };
 
 
       /* ── adjust25: ranked-issue fixes + currency/health ── */
