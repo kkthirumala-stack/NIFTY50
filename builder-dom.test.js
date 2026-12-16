@@ -5539,3 +5539,23 @@ test('adjust33: start-bar Show restore, help search reset/sync, beginner tabs bl
   page.ctx.setMainTab('chain', { hash: true });
   assert.deepEqual(tabCalls, ['chain'], 'Advanced opens the tab normally');
 });
+
+test('adjust34: BE distance margin buffer quick build clarity', async () => {
+  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  for(const id of ['enh34Panel','enh34Buffer','enh34Quick','enh34Out'])assert.ok(src.includes(id),id);
+  assert.ok(src.includes('window.__adjust34')&&src.includes('Margin +')&&src.includes('Quick build by delta'));
+  const page=makeContext(new Map());page.ctx.PayoffMath=require('./payoff-math.js');
+  const start=src.indexOf('/*adjust34 enhancements*/');const ss=src.lastIndexOf('<script>',start);const se=src.indexOf('</script>',start);
+  vm.runInContext(src.slice(ss+8,se),page.ctx,{filename:'adjust34'});
+  assert.equal(page.ctx.__adjust34.marginBuffer(100000,15),115000);
+  assert.equal(page.ctx.__adjust34.beDistance(25900,26967),1067);
+  const k=page.ctx.__adjust34.quickStrike(25900,0.2,'CE',45,13);assert.ok(k>25900&&k%50===0,'CE delta strike '+k);
+});
+
+test('adjust34b: gemini why badges presets debrief', async () => {
+ const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+ for(const x of ['enh34Gemini','enh34Target','Scenario presets','Play sandbox debrief','Why this trade'])assert.ok(src.includes(x),x);
+ const page=makeContext(new Map());const start=src.indexOf('/*adjust34b gemini gaps*/');const ss=src.lastIndexOf('<script>',start);const se=src.indexOf('</script>',start);
+ vm.runInContext(src.slice(ss+8,se),page.ctx,{filename:'adjust34b'});
+ assert.match(page.ctx.__adjust34b.badge('defined'),/capped/);assert.equal(page.ctx.__adjust34b.preset('crash').spot,-5);
+});
