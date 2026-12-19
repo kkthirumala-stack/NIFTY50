@@ -1007,3 +1007,16 @@ test('adjust45 Duck transcription: pcrBand tiers + advisor do-nothing/costs/marg
   assert.ok(adv.suggested.estCosts > 65, 'full costs + qty slippage, not flat proxy: ' + adv.suggested.estCosts);
   assert.equal(adv.suggested.modeled, true, 'modelled close/new legs flagged');
 });
+
+
+test('adjust50 rankCandidates maxProfit/minProfit: unlimited first/last', () => {
+  const uncapped={maxProfit:null,maxLoss:null};
+  const defined={maxProfit:50000,maxLoss:-20000};
+  const small={maxProfit:10000,maxLoss:-5000};
+  const byMax=P.rankCandidates([defined,uncapped,small],'maxProfit');
+  assert.equal(byMax[0].candidate,uncapped,'unlimited max profit first');
+  assert.equal(byMax[1].candidate,defined);
+  const byMin=P.rankCandidates([defined,uncapped,small],'minProfit');
+  assert.equal(byMin[0].candidate,small,'highest min profit first');
+  assert.equal(byMin[2].candidate,uncapped,'uncapped min profit last');
+});

@@ -2538,6 +2538,14 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               <option value="research">Research-Backed Only</option>
             </select>
           </label>
+          <label style="display:flex; align-items:center; gap:6px;" title="Expiry payoff extremes at current spot/IV (~model entry prices, selected expiry) — not backtest P&L. Empty = off. Unlimited max profit passes any minimum; unlimited min profit (uncapped loss) fails any floor.">
+            <span style="color:var(--muted);">Max Profit ≥ ₹</span>
+            <input id="stratMinMaxProfit" type="number" step="1000" placeholder="off" aria-label="Minimum max profit in rupees" style="padding:3px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); width:96px;">
+          </label>
+          <label style="display:flex; align-items:center; gap:6px;" title="Min profit = worst expiry payoff (max loss, negative). Example -30000 keeps only rows whose worst expiry loss is ₹30,000 or less; uncapped rows fail. Empty = off.">
+            <span style="color:var(--muted);">Min Profit ≥ ₹</span>
+            <input id="stratMinMinProfit" type="number" step="1000" placeholder="off e.g. -30000" aria-label="Minimum min profit (worst expiry payoff) in rupees" style="padding:3px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); width:116px;">
+          </label>
           <label style="display:flex; align-items:center; gap:6px;">
             <span style="color:var(--muted);">Name filter:</span>
             <input id="stratNameFilter" type="text" placeholder="Search name / code (d1, a11)…" style="padding:3px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:170px;">
@@ -2830,6 +2838,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                     <option value="rewardRisk">Reward / max loss</option>
                     <option value="credit">Net credit</option>
                     <option value="maxLoss">Smallest max loss</option>
+                    <option value="maxProfit">Highest max profit</option>
+                    <option value="minProfit">Highest min profit (least max loss)</option>
                     <option value="margin">Lowest margin (est.)</option>
                     <option value="beSigma">Breakeven distance (σ)</option>
                   </select></label>
@@ -2846,6 +2856,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 <label class="field tight"><span>Credit</span><input id="optWCredit" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
                 <label class="field tight"><span>Safety</span><input id="optWSafety" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
                 <label class="field tight"><span>BE σ</span><input id="optWBe" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
+                <label class="field tight" title="Keep only candidates whose expiry max profit is at least this (₹). Unlimited passes. Empty = off."><span>Max Profit ≥ ₹</span><input id="optMinMaxProfit" type="number" step="1000" placeholder="off" style="width:96px;"></label>
+                <label class="field tight" title="Keep only candidates whose min profit (worst expiry payoff / max loss) is at least this (₹, e.g. -30000). Uncapped loss fails. Empty = off."><span>Min Profit ≥ ₹</span><input id="optMinMinProfit" type="number" step="1000" placeholder="off" style="width:96px;"></label>
                 <button class="btn primary" id="optRunBtn" type="button">Run optimizer</button>
               </div>
               <div id="optBody" style="font-size:12px;">Load a strategy, then run the optimizer. Grid: ≤3 distinct strike groups shift independently (±range; step scales 50/100/150 pts at ±500/±1000/±1500 so sets stay ≤9,261); larger structures use shift-all (100-pt steps) × widen/narrow (50-pt steps).</div>
@@ -8343,6 +8355,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         state.pickerSelectedName = name;
         const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesMG !== 'undefined' ? templatesMG.find((t) => t.name === name) : undefined) || (typeof templatesCV !== 'undefined' ? templatesCV.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined) || (typeof templatesIV !== 'undefined' ? templatesIV.find((t) => t.name === name) : undefined) || (typeof templatesOI !== 'undefined' ? templatesOI.find((t) => t.name === name) : undefined);
         if (!tpl) return;
+        if (!tpl.canvasRegime) state.canvasA1Inspection50 = null; // adjust50
         const anchor = getStrategyAnchor();
         const strikes = getStrikes();
         if (!strikes.length) {
@@ -8449,36 +8462,27 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           // definitions, see computeCanvasRegime); do NOT "fix" the
           // proxy to Wilder/OHLC ADX — the validated figures rest on
           // it, and the builder has no highs/lows anyway.
-          const reg = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
-          if (!reg) { toast('Daily history not loaded yet — load the historical CSV first.'); return; }
-          if (regimeStale44(reg)) { toast(`Canvas regime data stale — daily history ends ${reg.iso} (${regimeAgeDays44(reg)} days old), so today's A1 gate is unknown. Commit fresh daily data, then reload.`); return; }
-          if (reg.regime === 'NO_TRADE') { toast(`Canvas regime NO_TRADE (IV Rank ${reg.ivr.toFixed(1)}% < 35) — no entry today; re-check tomorrow while DTE is 38–52`); return; }
-          if (reg.regime === 'RANGE') { toast('Canvas regime RANGE — A1 entered no iron condor in the validated window, so no legs load; re-check tomorrow while DTE is 38–52'); return; }
-          const spot = getSpot() || getAtm();
-          const dte = Math.round(expiryDte(state.expiry));
-          if (!spot || !Number.isFinite(dte) || dte <= 0) { toast('No usable spot or expiry for the Canvas entry.'); return; }
-          const sigmaRange = PayoffMath.getOneSigmaRange(spot, atmIvDecimal() * 100, dte);
-          const em = sigmaRange ? sigmaRange.sigma : 0;
-          const isBull = reg.regime === 'BULL';
-          const longStrike = snapToChainStrike(isBull ? spot + 0.25 * em : spot - 0.25 * em, strikes);
-          const shortStrike = snapToChainStrike(isBull ? spot + 0.85 * em : spot - 0.85 * em, strikes);
-          const width = Math.abs(shortStrike - longStrike);
-          // Credit gate with Black-Scholes at r=6.5% (the harness's
-          // own gate, optionModelPrice defaults to RISK_FREE_RATE):
-          // net credit in points must be >= 10% of the width. SELL
-          // legs add, BUY legs subtract.
-          const bs = (type, strike) => optionModelPrice(type, spot, strike, Math.max(dte, 1) / 365, atmIvDecimal());
-          const longPx = bs(isBull ? 'CE' : 'PE', longStrike);
-          const shortPx = bs(isBull ? 'CE' : 'PE', shortStrike);
-          if (!Number.isFinite(longPx) || !Number.isFinite(shortPx)) { toast('Canvas entry could not be priced — no entry today.'); return; }
-          const creditPts = 4 * shortPx - longPx;
-          if (!(width > 0) || !(creditPts >= 0.10 * width)) { toast(`Canvas ${reg.regime}: credit gate failed — net credit ${creditPts.toFixed(1)} pts < 10% of the ${width}-pt width. No entry today.`); return; }
+          // Adjust50: one preview builder for info panel, mini payoff
+          // and load — preview legs = loaded legs. On NO_TRADE / RANGE /
+          // stale / credit-gate fail the legs load for INSPECTION only so
+          // the main payoff displays; deploy gate stays No and the toast
+          // + info panel state the reason inline. Not a validated entry.
+          const pv50 = canvasA1Preview50();
+          if (!pv50 || pv50.error) { toast(pv50 && pv50.error ? pv50.error : 'Canvas A1 preview unavailable.'); return; }
+          const reg = pv50.reg, spot = pv50.spot, dte = pv50.dte, em = pv50.em;
+          const isBull = pv50.isBull, longStrike = pv50.longStrike, shortStrike = pv50.shortStrike;
+          const creditPts = pv50.creditPts;
           state.activeTemplateName = name;
-          state.legs = isBull
-            ? [createLeg('BUY', 'CE', longStrike, 1), createLeg('SELL', 'CE', shortStrike, 4)]
-            : [createLeg('BUY', 'PE', longStrike, 1), createLeg('SELL', 'PE', shortStrike, 4)];
+          state.canvasA1Inspection50 = pv50.inspectionOnly
+            ? { regime: reg.regime, reason: pv50.reason || `Credit gate failed — net credit ${creditPts == null ? 'n/a' : creditPts.toFixed(1)} pts < 10% of the ${pv50.width}-pt width.`, ivr: reg.ivr }
+            : null;
+          state.legs = pv50.legsSpec.map((l) => createLeg(l.action, l.type, l.strike, l.qty));
           applySimulatorManagement(tpl);
-          toast(`Canvas ${reg.regime} (IV Rank ${reg.ivr.toFixed(1)}% · ADX ${reg.adx.toFixed(1)}): ${isBull ? 'BUY 1 CE ' + longStrike + ' / SELL 4 CE ' + shortStrike : 'BUY 1 PE ' + longStrike + ' / SELL 4 PE ' + shortStrike} — EM ${em.toFixed(0)} pts, ${dte} DTE, credit ${creditPts.toFixed(1)} pts. Hold to expiry.`);
+          if (pv50.inspectionOnly) {
+            toast(`A1 preview loaded for inspection only — ${state.canvasA1Inspection50.reason} Legs: BUY 1 ${pv50.type} ${longStrike} / SELL 4 ${pv50.type} ${shortStrike} (hypothetical ${isBull ? 'BULL-side' : 'BEAR-side'} EM legs, EM ${em.toFixed(0)} pts, ${dte} DTE). DO NOT DEPLOY.`);
+          } else {
+            toast(`Canvas ${reg.regime} (IV Rank ${reg.ivr.toFixed(1)}% · ADX ${reg.adx.toFixed(1)}): ${isBull ? 'BUY 1 CE ' + longStrike + ' / SELL 4 CE ' + shortStrike : 'BUY 1 PE ' + longStrike + ' / SELL 4 PE ' + shortStrike} — EM ${em.toFixed(0)} pts, ${dte} DTE, credit ${creditPts.toFixed(1)} pts. Hold to expiry.`);
+          }
           renderAll();
           return;
         }
@@ -10245,9 +10249,24 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           ev.isOriginal = cand.isOriginal;
           evaluated.push(ev);
         });
-        const ranked = PayoffMath.rankCandidates(evaluated, criterion, weights);
+        // Adjust50: max/min profit filter before ranking. Max profit
+        // null = Unlimited (passes any floor); min profit = maxLoss,
+        // null = uncapped loss (fails any floor). Empty input = off.
+        const optMinMaxProfit50 = numInputOr('#optMinMaxProfit', null);
+        const optMinMinProfit50 = numInputOr('#optMinMinProfit', null);
+        const profitOk50 = (ev) => (optMinMaxProfit50 == null || (ev.maxProfit === null ? Infinity : ev.maxProfit) >= optMinMaxProfit50)
+          && (optMinMinProfit50 == null || (ev.maxLoss === null ? -Infinity : ev.maxLoss) >= optMinMinProfit50);
+        const filtered50 = evaluated.filter(profitOk50);
+        const profitFilteredOut50 = evaluated.length - filtered50.length;
+        if (!filtered50.length) {
+          __optResults = [];
+          body.innerHTML = `<div class="negative" style="font-weight:700;">No optimizer candidate passes the max/min profit filter</div>`
+            + `<div class="muted" style="font-size:11px; margin-top:4px;">Searched ${gen.considered.toLocaleString('en-IN')} strike sets, ${evaluated.length.toLocaleString('en-IN')} scored, all ${profitFilteredOut50.toLocaleString('en-IN')} filtered out by Max Profit ≥ ${optMinMaxProfit50 == null ? 'off' : formatMoney(optMinMaxProfit50)} / Min Profit ≥ ${optMinMinProfit50 == null ? 'off' : formatMoney(optMinMinProfit50)} (expiry extremes at current spot/IV, ~model where marked). Relax a bound or clear it (empty = off), then re-run.</div>`;
+          return;
+        }
+        const ranked = PayoffMath.rankCandidates(filtered50, criterion, weights);
         const shown = ranked.slice(0, 10).map((r, i) => ({ ...r.candidate, rank: i + 1, score: r.score, breakdown: r.breakdown }));
-        const original = evaluated.find((e) => e.isOriginal);
+        const original = filtered50.find((e) => e.isOriginal); // adjust50: original shown only if it passes the profit filter
         if (original && !shown.some((s) => s.isOriginal)) {
           const r = ranked.find((x) => x.candidate === original);
           shown.push({ ...original, rank: null, score: r ? r.score : null });
@@ -10258,7 +10277,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         __optRunExpiry = chosenExpiry;
         const chosenDte = expiryDte(chosenExpiry);
         const atValidatedTenor = chosenDte !== null && Math.abs(Math.round(chosenDte) - 45) <= 7;
-        const critLabel = { balanced: 'balanced weighted score (0–100, min–max normalised: POP / reward-risk / credit / safety / BE σ)', pop: '~model POP', rewardRisk: 'reward / max loss', credit: 'net credit', maxLoss: 'smallest max loss', margin: 'lowest margin (est.)', beSigma: 'breakeven distance (σ)' }[criterion] || criterion;
+        const critLabel = { balanced: 'balanced weighted score (0–100, min–max normalised: POP / reward-risk / credit / safety / BE σ)', pop: '~model POP', rewardRisk: 'reward / max loss', credit: 'net credit', maxLoss: 'smallest max loss', maxProfit: 'highest max profit (Unlimited first)', minProfit: 'highest min profit / least max loss', margin: 'lowest margin (est.)', beSigma: 'breakeven distance (σ)' }[criterion] || criterion;
         const rows = shown.map((s, i) => {
           const flags = [
             s.isOriginal ? '<strong>current strikes</strong>' : '',
@@ -10270,7 +10289,16 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const best = s.rank === 1;
           return `<tr${best ? ' style="background:rgba(22,163,74,0.14); font-weight:600;"' : (s.isOriginal ? ' style="background:rgba(59,130,246,0.10);"' : '')}>`
             + `<td>${s.rank === null ? '—' : (best ? '★ ' : '') + s.rank}</td>`
-            + `<td>${legsTxt(s.legs)}<br><span class="muted" style="font-size:10.5px;">${escOptRoll(s.label)} · ${flags}</span></td>`
+            + `<td>${legsTxt(s.legs)}<br><span class="muted" style="font-size:10.5px;">${escOptRoll(s.label)} · ${flags}</span>`
+            + `<details style="font-size:10.5px; margin-top:2px;"><summary>Leg analysis</summary>`
+            + s.legs.map((l) => {
+                const contrib50 = (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * l.qty * lot;
+                const dist50 = Number(l.strike) - spot;
+                let g50 = null; try { g50 = PayoffMath.optionGreeks(l.type, spot, l.strike, Math.max(0.0001, timeToExpiryYearsFor(legExpiry(l))), vol); } catch (_) {}
+                const mult50 = (l.action === 'BUY' ? 1 : -1) * l.qty * lot;
+                return `<div>${l.action} ${l.qty}× ${l.type} ${format(l.strike, 0)}${legExpiry(l) ? ' @ ' + escOptRoll(legExpiry(l)) : ''} · entry ${Number(l.entryPrice || 0).toFixed(2)} · contribution ${contrib50 >= 0 ? '+' : ''}${formatMoney(contrib50)} · strike ${dist50 >= 0 ? '+' : ''}${Math.round(dist50)} pts (${(dist50 / spot * 100).toFixed(1)}%)${g50 ? ` · Δ ${(g50.delta * mult50).toFixed(0)} · θ/day ${formatMoney(g50.theta * mult50)}` : ''}</div>`;
+              }).join('')
+            + `<div><strong>Net:</strong> premium ${signedMoney(s.netPremium)} · Δ ${Number(s.delta || 0).toFixed(0)} · θ/day ${formatMoney(s.theta || 0)} · max profit ${maxTxt(s.maxProfit)} · min profit ${maxTxt(s.maxLoss)}</div></details></td>`
             + `<td class="num">${escOptRoll(expirySummaryText(s.legs))}</td>`
             + `<td class="num">${s.pop === null ? '--' : s.pop.toFixed(1) + '%'}</td>`
             + `<td class="num">${signedMoney(s.netPremium)}</td>`
@@ -10289,7 +10317,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const sumEl = document.getElementById('optSummaryLine');
         if (sumEl) sumEl.textContent = optimizerSummaryText(bestCand ? `best candidate ${pricingTxt(bestCand.liveCount, bestCand.modeledCount)} (per-row Pricing column)` : '');
         body.innerHTML = `<div id="optStatus" class="muted" style="font-size:11px; margin-bottom:6px;"></div>`
-          + `<div style="margin-bottom:6px;">Strategy <strong>${escOptRoll(state.activeTemplateName || 'custom legs')}</strong> · for expiry <strong>${escOptRoll(expirySummaryText(baseLegs))}</strong> · spot ${format(spot, 0)}. Searched <strong>${gen.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(gen.grid)}); ${gen.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} (★ = best by that criterion)${bestVerdict ? `; ★ net credit verdict: <strong>${bestVerdict.grade}</strong> (${escOptRoll(bestVerdict.reason)}) — heuristic, model-based, not validated` : ''}, ${escOptRoll(volTxt)}, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}. Max Profit / Max Loss (Min Profit) are expiry payoff extremes; Unlimited is never a window number.</div>`
+          + `<div style="margin-bottom:6px;">Strategy <strong>${escOptRoll(state.activeTemplateName || 'custom legs')}</strong> · for expiry <strong>${escOptRoll(expirySummaryText(baseLegs))}</strong> · spot ${format(spot, 0)}. Searched <strong>${gen.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(gen.grid)}); ${gen.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} (★ = best by that criterion)${bestVerdict ? `; ★ net credit verdict: <strong>${bestVerdict.grade}</strong> (${escOptRoll(bestVerdict.reason)}) — heuristic, model-based, not validated` : ''}, ${escOptRoll(volTxt)}, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}.${(optMinMaxProfit50 != null || optMinMinProfit50 != null) ? ` Profit filter: Max Profit ≥ ${optMinMaxProfit50 == null ? 'off' : formatMoney(optMinMaxProfit50)} / Min Profit ≥ ${optMinMinProfit50 == null ? 'off' : formatMoney(optMinMinProfit50)} — ${profitFilteredOut50.toLocaleString('en-IN')} candidate(s) filtered out before ranking.` : ''} Max Profit / Max Loss (Min Profit) are expiry payoff extremes; Unlimited is never a window number.</div>`
           + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">#</th><th scope="col">Strikes</th><th scope="col" class="num">Expiry</th><th scope="col" class="num">POP ~model</th><th scope="col" class="num">Net credit</th><th scope="col" title="Heuristic grade of the credit vs risk (credit/max-loss, credit vs 1σ expected move, POP, breakeven σ) — model-based, not validated">Credit verdict</th><th scope="col" class="num">Max Profit</th><th scope="col" class="num">Max Loss (Min Profit)</th><th scope="col" class="num">Reward/risk</th><th scope="col" class="num">Breakeven(s)</th><th scope="col" class="num">Margin</th><th scope="col" class="num" title="Balanced score breakdown on hover (POP/reward-risk/credit/safety/BE sigma contributions)">Score</th><th scope="col" class="num">Pricing</th><th scope="col"></th></tr></thead><tbody>${rows}</tbody></table></div>`
           + `<div class="muted" style="font-size:11px; margin-top:6px;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. POP is a normal zero-drift ~model estimate, not a validated win rate. Loading strikes re-quotes entry prices live where available (~model otherwise) and loads as custom legs — no card management (PT/stop/conditional legs) is armed.</div>`;
       }
@@ -10315,7 +10343,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         toast(`Optimizer legs loaded as custom legs${cand.cardMatch ? ` — strikes match "${cand.cardMatch}" (management not armed)` : ''}${tenorNote}${modeled ? `; ${modeled} leg(s) at ~model entry prices` : '; entry prices live-quoted for the chosen expiry'}.`);
       }
       $('#optRunBtn')?.addEventListener('click', () => { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } });
-      ['#optCriterion', '#optRange', '#optWPpop', '#optWReward', '#optWCredit', '#optWSafety', '#optWBe'].forEach((sel) => {
+      ['#optCriterion', '#optRange', '#optWPpop', '#optWReward', '#optWCredit', '#optWSafety', '#optWBe', '#optMinMaxProfit', '#optMinMinProfit'].forEach((sel) => {
         $(sel)?.addEventListener('change', () => { if (__optResults.length) { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } } });
       });
       $('#optStrategySearch')?.addEventListener('input', () => { try { renderOptimizerControls(); } catch (e) { console.warn('renderOptimizerControls failed:', e); } });
@@ -11446,7 +11474,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       }
       function fbMargin(t) {
         try {
-          const spot = getSpot() || getAtm(); if (!spot || !t.legs?.length) return null;
+          const spot = getSpot() || getAtm(); if (!spot || (!t.legs?.length && !t.canvasRegime)) return null; // adjust50
           const anchor = getStrategyAnchor();
           const iv = atmIvDecimal(), yrs = Math.max(1, expiryDte(state.expiry) || 45) / 365;
           const priced = pricedTemplateLegs(t, anchor, iv, yrs);
@@ -12962,6 +12990,53 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         canvasRegimeCache.set(dateIso, out);
         return out;
       }
+
+      // Adjust50: Canvas A1 payoff preview + inspection load. A1 carries
+      // legs: [] (EM legs are regime-built), so the mini payoff was blank
+      // and the info panel showed no legs/payoff on a NO_TRADE day — the
+      // user read that as "payoff not displaying". This builds the SAME
+      // EM 1:4 loadTemplate would build on a passing day; on NO_TRADE /
+      // RANGE / stale it uses the trend side (spot vs EMA-50) as a clearly
+      // labelled hypothetical so the payoff shape can be inspected.
+      // Preview/inspection NEVER changes the deploy gate: NO_TRADE stays
+      // Deploy No, stored figures unchanged, not a validated entry.
+      function canvasA1Preview50() {
+        try {
+          const reg = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
+          if (!reg) return { error: 'Daily history not loaded — Canvas regime unknown, so no A1 preview legs can be built. Load the historical CSV first.' };
+          const spot = getSpot() || getAtm() || reg.spot;
+          const dteRaw = Math.round(expiryDte(state.expiry));
+          const dte = (Number.isFinite(dteRaw) && dteRaw > 0) ? dteRaw : 45;
+          if (!(spot > 0)) return { error: 'No usable spot for the Canvas A1 preview.', reg };
+          const sigmaRange = PayoffMath.getOneSigmaRange(spot, atmIvDecimal() * 100, dte);
+          const em = sigmaRange ? sigmaRange.sigma : 0;
+          if (!(em > 0)) return { error: 'Expected move unavailable (spot/IV/DTE) — A1 preview cannot be built.', reg };
+          const passing = reg.regime === 'BULL' || reg.regime === 'BEAR';
+          const isBull = passing ? reg.regime === 'BULL' : (spot >= reg.ema);
+          const type = isBull ? 'CE' : 'PE';
+          const strikes = getStrikes();
+          const longStrike = snapToChainStrike(isBull ? spot + 0.25 * em : spot - 0.25 * em, strikes);
+          const shortStrike = snapToChainStrike(isBull ? spot + 0.85 * em : spot - 0.85 * em, strikes);
+          const width = Math.abs(shortStrike - longStrike);
+          const bs = (strike) => optionModelPrice(type, spot, strike, Math.max(dte, 1) / 365, atmIvDecimal());
+          const longPx = bs(longStrike), shortPx = bs(shortStrike);
+          const creditPts = (Number.isFinite(longPx) && Number.isFinite(shortPx)) ? 4 * shortPx - longPx : null;
+          const creditOk = creditPts != null && width > 0 && creditPts >= 0.10 * width;
+          const stale = (typeof regimeStale44 === 'function') && regimeStale44(reg);
+          const reason = stale
+            ? `Regime data stale — history ends ${reg.iso}; today's Canvas gate is unknown. Preview uses the last observation only.`
+            : reg.regime === 'NO_TRADE'
+              ? `Canvas NO_TRADE today — IV Rank ${reg.ivr.toFixed(1)}% < 35, so A1 has no validated entry today. Preview payoff only; re-check tomorrow while DTE is 38–52.`
+              : reg.regime === 'RANGE'
+                ? 'Canvas RANGE today — A1 entered no iron condor in the validated window, so no validated entry today. Preview payoff only; re-check tomorrow while DTE is 38–52.'
+                : '';
+          return { reg, spot, dte, em, isBull, type, longStrike, shortStrike, width, creditPts, creditOk, stale, passing, reason,
+            inspectionOnly: !passing || stale || !creditOk,
+            legsSpec: [ { action: 'BUY', type, strike: longStrike, qty: 1, expiry: null, entryPrice: null },
+                        { action: 'SELL', type, strike: shortStrike, qty: 4, expiry: null, entryPrice: null } ] };
+        } catch (e) { return { error: 'Canvas A1 preview unavailable: ' + String(e && e.message || e) }; }
+      }
+      window.canvasA1Preview50 = canvasA1Preview50;
       // ── IV-Rank Selector (adjust19) ──
       // Regime thresholds + management exactly as validated: calendar
       // debit PT25/stop50, credit regimes PT50/2x, all exit 21 DTE.
@@ -13172,7 +13247,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       function rowRiskTag(t) {
         try {
           const legs = Array.isArray(t.legs) ? t.legs : [];
-          if (!legs.length) return '';
+          if (!legs.length && !t.canvasRegime) return ''; // adjust50 A1 preview tail
           const anchor = getAtm() || getSpot() || 25600;
           const iv = atmIvDecimal();
           const yrs = Math.max(0.001, timeToExpiryYears());
@@ -13290,8 +13365,21 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const em = spot ? expectedMoveSigma(spot) : null;
           const lot = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
           const loaded = state.activeTemplateName === t.name && state.legs.length;
-          let legs = null, legNote = '';
-          if (loaded) legs = state.legs;
+          let legs = null, legNote = '', a1Banner50 = '';
+          if (t.canvasRegime) {
+            // Adjust50: A1 preview payoff even when NO_TRADE (legs: []
+            // previously showed nothing). Loaded inspection legs and the
+            // preview are the same EM legs; banner states the gate inline.
+            const pv50 = canvasA1Preview50();
+            if (pv50 && !pv50.error) {
+              legs = loaded ? state.legs : pv50.legsSpec;
+              const gate50 = pv50.inspectionOnly
+                ? (pv50.reason || `Credit gate failed — net credit ${pv50.creditPts == null ? 'n/a' : pv50.creditPts.toFixed(1)} pts < 10% of the ${pv50.width}-pt width.`)
+                : `Canvas ${pv50.reg.regime} passes today (IV Rank ${pv50.reg.ivr.toFixed(1)}% ≥ 35).`;
+              a1Banner50 = `<div class="negative" style="font-weight:700;">A1 payoff preview${pv50.inspectionOnly ? ' — INSPECTION ONLY, DO NOT DEPLOY' : ''}: ${gate50} Hypothetical ${pv50.isBull ? 'BULL-side CE' : 'BEAR-side PE'} EM legs (EM ${Math.round(pv50.em)} pts, ${pv50.dte} DTE) — payoff below is this preview, not a validated entry${pv50.inspectionOnly ? ' on a ' + pv50.reg.regime + ' day' : ''}.</div>`;
+            } else legNote = (pv50 && pv50.error) || 'Canvas A1 preview unavailable.';
+          }
+          else if (loaded) legs = state.legs;
           else if (t.ivRankSelector) {
             if (!reg) legNote = 'IV Rank needs daily history — legs preview unavailable.';
             else {
@@ -13319,8 +13407,11 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               return { ...probe, ltp, modeled: e ? e.modeled : true, iv, delta: g.delta, greeks: g,
                 entryPrice: (loaded && Number.isFinite(Number(l.entryPrice))) ? Number(l.entryPrice) : ltp };
             });
-            legsHtml = '<div class="info-live-legs">' + priced.map((l) =>
-              `<div>${l.action} ${l.qty}× ${l.type} ${Number(l.strike).toLocaleString('en-IN')} ${l.expiry || ''} · LTP ${l.ltp == null ? '--' : (l.modeled ? '~' : '') + Number(l.ltp).toFixed(2)}${l.modeled ? ' (model)' : ''} · IV ${l.iv ? (l.iv * 100).toFixed(1) + '%' : '--'} · Δ ${l.delta.toFixed(3)}</div>`).join('') + '</div>';
+            legsHtml = '<div class="info-live-legs"><strong>Leg analysis:</strong>' + priced.map((l) => {
+              const contrib50 = (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * l.qty * lot;
+              const dist50 = Number(l.strike) - spot;
+              return `<div>${l.action} ${l.qty}× ${l.type} ${Number(l.strike).toLocaleString('en-IN')} ${l.expiry || ''} · LTP ${l.ltp == null ? '--' : (l.modeled ? '~' : '') + Number(l.ltp).toFixed(2)}${l.modeled ? ' (model)' : ''} · IV ${l.iv ? (l.iv * 100).toFixed(1) + '%' : '--'} · Δ ${l.delta.toFixed(3)} · θ/day ${formatMoney(l.greeks.theta * (l.action === 'BUY' ? 1 : -1) * l.qty * lot)} · strike ${dist50 >= 0 ? '+' : ''}${Math.round(dist50)} pts (${spot ? (dist50 / spot * 100).toFixed(1) : '--'}%) from spot · net premium contribution ${contrib50 >= 0 ? '+' : ''}${formatMoney(contrib50)}</div>`;
+            }).join('') + '</div>';
             const net = priced.reduce((sum, l) => sum + (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * l.qty * lot, 0);
             netHtml = `<span><strong>Net ${net >= 0 ? 'credit' : 'debit'}:</strong> ${formatMoney(Math.abs(net))}${loaded ? ' (entry)' : ' (preview at current LTP/~model)'}</span>`;
             const stats = computePayoffStats({ legs: priced, lotSize: lot, spot, years: Math.max(0.001, timeToExpiryYearsFor(frontExpiryOf(priced))), vol: atmIvDecimal(), payoffFn: (s) => payoffAtFrontFor(priced, s, lot) });
@@ -13328,7 +13419,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             let margin = null;
             try { margin = PayoffMath.estimateMargin(priced, spot, lot).totalMargin; } catch (_) {}
             statsHtml = `<span><strong>BE:</strong> ${stats.breakevens.length ? stats.breakevens.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : '--'}</span>`
-              + ` <span><strong>Max Profit:</strong> ${fmtExt(stats.maxProfit)}</span> <span><strong>Max Loss:</strong> ${fmtExt(stats.maxLoss)}</span>`
+              + ` <span><strong>Max Profit:</strong> ${fmtExt(stats.maxProfit)}</span> <span><strong>Min Profit (Max Loss):</strong> ${fmtExt(stats.maxLoss)}</span>`
               + ` <span><strong>POP:</strong> ${stats.pop != null ? stats.pop.toFixed(1) + '%' : '--'}</span>`
               + ` <span><strong>Margin ~</strong>${margin != null ? formatMoney(margin) + ' (est.)' : '--'}</span>`;
             const net_g = priced.reduce((acc, l) => {
@@ -13349,15 +13440,83 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             }
           } else if (legNote) legsHtml = `<div class="muted">${legNote}</div>`;
           return `<div class="info-live" style="font-size:11px; line-height:1.6; margin:6px 0; padding:8px; border:1px solid var(--border); border-radius:6px;">`
-            + `<div><strong>Spot:</strong> ${spot ? format(spot, 1) : '--'} · <strong>IV Rank:</strong> ${reg ? reg.ivr.toFixed(1) + '% (' + ivRankRegimeFor(reg.ivr).regime + ' regime)' : '— (daily history not loaded)'}`
+            + `<div><strong>Spot:</strong> ${spot ? format(spot, 1) : '--'} · <strong>IV Rank:</strong> ${reg ? reg.ivr.toFixed(1) + '% (' + ivRankRegimeFor(reg.ivr).regime + ' regime)' : '— (daily history not loaded)'}${t.canvasRegime && reg ? ` · <strong>Canvas regime:</strong> ${reg.regime} (IV Rank ${reg.ivr.toFixed(1)}% vs 35 gate · ADX ${reg.adx.toFixed(1)} · EMA-50 ${format(reg.ema, 1)} · history ${reg.iso})` : ''}`
             + ` · <strong>Expiry:</strong> ${expiry || '--'}${dte != null ? ' (' + Math.round(dte) + ' DTE)' : ''}`
             + ` · <strong>PCR (OI):</strong> ${pcr !== null ? (pcr==null?'--':pcr.toFixed(2)) : '--'}`
             + ` · <strong>Put OI wall:</strong> ${putWall ? format(putWall.k) : '--'} · <strong>Call OI wall:</strong> ${callWall ? format(callWall.k) : '--'}`
             + ` · <strong>Max Pain:</strong> ${mp ? format(mp) : '--'}`
             + (em ? ` · <strong>EM ±1σ:</strong> ${format(Math.round(spot - em))}–${format(Math.round(spot + em))}` : '')
-            + `</div>${legsHtml}<div>${netHtml} ${statsHtml} ${greeksHtml}</div>${advisorHtml}</div>`;
+            + `</div>${a1Banner50}${legsHtml}<div>${netHtml} ${statsHtml} ${greeksHtml}</div>${advisorHtml}</div>`;
         } catch (_) { return ''; }
       }
+
+      // Adjust50: max/min profit filter + leg extremes. Max profit /
+      // min profit (= worst expiry payoff, i.e. max loss) computed from
+      // the row's preview legs at current spot/IV and selected expiry
+      // (~model entry prices) — NOT stored backtest P&L and NOT the
+      // validated-entry max loss on the card. Unlimited is Infinity /
+      // -Infinity, never a window number. Cached per market snapshot.
+      const __profitExtremesCache50 = new Map();
+      function rowProfitExtremes50(t) {
+        try {
+          const anchor = getAtm() || getSpot() || 25600;
+          const spot = getSpot() || anchor;
+          const iv = atmIvDecimal();
+          const yrs = Math.max(0.001, timeToExpiryYears());
+          const lot = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
+          let extraKey = '';
+          let priced = null;
+          if (t.canvasRegime) {
+            const pv = canvasA1Preview50();
+            if (!pv || pv.error) return null;
+            extraKey = `|${pv.longStrike}|${pv.shortStrike}`;
+            priced = pv.legsSpec.map((l) => ({ action: l.action, type: l.type, strike: l.strike, qty: l.qty,
+              entryPrice: optionModelPrice(l.type, spot, l.strike, yrs, iv, PayoffMath.CONFIG.RISK_FREE_RATE) || 0 }));
+          } else if (t.ivRankSelector) {
+            const reg = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
+            if (!reg) return null;
+            const built = buildIvRankLegs({ ivr: reg.ivr, spot, iv, dte: Math.round(expiryDte(state.expiry) || 45), frontExpiry: state.expiry, expiryList: state.expiries || [] });
+            if (built.error) return null;
+            extraKey = '|' + built.legsSpec.map((l) => l.strike).join(',');
+            priced = built.legsSpec.map((l) => ({ action: l.action, type: l.type, strike: l.strike, qty: l.qty,
+              entryPrice: optionModelPrice(l.type, spot, l.strike, yrs, iv, PayoffMath.CONFIG.RISK_FREE_RATE) || 0 }));
+          }
+          const key = `${t.name}|${anchor}|${iv.toFixed(4)}|${yrs.toFixed(4)}|${lot}${extraKey}`;
+          if (__profitExtremesCache50.has(key)) return __profitExtremesCache50.get(key);
+          if (!priced) priced = pricedTemplateLegs(t, anchor, iv, yrs);
+          let out = null;
+          if (priced && priced.length) {
+            const stats = computePayoffStats({ legs: priced, lotSize: lot, spot, years: yrs, vol: iv });
+            if (stats && !stats.incomplete) out = {
+              maxProfit: stats.maxProfit === null ? Infinity : stats.maxProfit,
+              minProfit: stats.maxLoss === null ? -Infinity : stats.maxLoss,
+              breakevens: stats.breakevens || [], pop: stats.pop };
+          }
+          if (__profitExtremesCache50.size > 128) __profitExtremesCache50.clear();
+          __profitExtremesCache50.set(key, out);
+          return out;
+        } catch (_) { return null; }
+      }
+      function profitFilterBounds50() {
+        const read = (sel, stateKey) => {
+          const el = $(sel);
+          const raw = el && el.value !== '' && el.value != null ? el.value : state[stateKey];
+          const v = raw === '' || raw == null ? null : Number(raw);
+          return Number.isFinite(v) ? v : null;
+        };
+        return { minMaxProfit: read('#stratMinMaxProfit', 'stratMinMaxProfit50'),
+                 minMinProfit: read('#stratMinMinProfit', 'stratMinMinProfit50') };
+      }
+      function profitFilterOk50(t) {
+        const b = profitFilterBounds50();
+        if (b.minMaxProfit == null && b.minMinProfit == null) return true;
+        const ex = rowProfitExtremes50(t);
+        if (!ex) return false; // cannot prove the bound — excluded, disclosed in hint
+        if (b.minMaxProfit != null && !(ex.maxProfit >= b.minMaxProfit)) return false;
+        if (b.minMinProfit != null && !(ex.minProfit >= b.minMinProfit)) return false;
+        return true;
+      }
+      window.__profitFilter50 = { rowProfitExtremes50, profitFilterOk50, profitFilterBounds50 };
       function renderStrategyList() {
         try { renderBestNow(); } catch (e) { /* panel must never break the list */ }
         const sortBy = $('#stratSortBy')?.value || 'pop';
@@ -13400,7 +13559,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const favs40 = favSet40();
         const pillGroupOk = (group) => pill === 'all' || pill === 'deployable' || isPopPill || isWinPill || isFavPill || pill === group;
         const pillDeployOk = (t) => (!(pill === 'deployable' || state.stratDeployableOnly) || deploySignal(t, mkt).cls === 'dep-yes')
-          && (!isPopPill || popBand(t) === pill) && (!isWinPill || winBand48(t) === pill) && (!isFavPill || favs40.has(t.name));
+          && (!isPopPill || popBand(t) === pill) && (!isWinPill || winBand48(t) === pill) && (!isFavPill || favs40.has(t.name))
+          && profitFilterOk50(t); // adjust50 max/min profit filter
         const sortFn = (a, b) => {
           switch (sortBy) {
             case 'deploy': return (deploySortRank(a, mkt) - deploySortRank(b, mkt)) || ((b.rollingNet ?? b.dte45FullNet ?? 0) - (a.rollingNet ?? a.dte45FullNet ?? 0));
@@ -13631,8 +13791,12 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           // that makes them true (library rolling / stored POP / wing
           // width). Rendered only when the template carries one.
           const badgeHtml = t.badge ? `<span class="sl-badge" title="Rolling backtest badge (100-week figures)">${t.badge}</span>` : '';
+          const a1Pv50 = t.canvasRegime ? canvasA1Preview50() : null;
           const legsTxt = (Array.isArray(t.legs) && t.legs.length)
             ? t.legs.map((ld) => `${ld[0]} ${ld[3] || 1}× ${ld[1]} ${Number(ld[2]) >= 0 ? '+' : ''}${ld[2]}`).join(' · ')
+            : t.canvasRegime ? (a1Pv50 && !a1Pv50.error
+                ? `Preview EM legs: BUY 1× ${a1Pv50.type} ${a1Pv50.longStrike.toLocaleString('en-IN')} · SELL 4× ${a1Pv50.type} ${a1Pv50.shortStrike.toLocaleString('en-IN')} (${a1Pv50.reg.regime}${a1Pv50.inspectionOnly ? ', inspection only' : ''})`
+                : 'A1 preview unavailable — ' + ((a1Pv50 && a1Pv50.error) || 'regime unknown'))
             : t.ivRankSelector ? 'Legs built at load from today\'s IV Rank regime + delta strikes (preview below).'
             : 'Legs are built at entry from the day\'s regime/expected move (see full note).';
           const groupNote = GROUP_NOTES[groupKey] || '';
@@ -13647,8 +13811,16 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             ${liveStrategyInfoHtml(t)}
             ${groupNote}${fullNote}
             <div class="sl-pop">${pop}</div>
-            <div class="info-actions"><button type="button" class="info-load-btn" ${sig.loadBlocked ? 'disabled title="' + esc(sig.loadBlockReason || sig.text) + '"' : ''} onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')">${sig.loadBlocked ? 'Load unavailable — gate' : 'Load strategy'}</button>
-            <span class="muted" style="font-size:10.5px;">${sig.loadBlocked ? esc(sig.loadBlockReason || sig.text) : active === t.name ? 'Currently loaded in Positions.' : 'Loads into Positions (left, below) with its tested management.'}</span>${sig.cls !== 'dep-yes' ? `<span class="negative" style="font-size:10.5px;font-weight:700;">${sig.deployText} — Load is for inspection; do not deploy until the gate passes.</span>` : ''} <a href="#selectedBtPanel" style="font-size:10.5px;">Backtest results below ↓</a></div>
+            <div class="info-actions">${(() => {
+              // Adjust50: A1 inspection load stays enabled on NO_TRADE so
+              // the payoff displays, with the reason inline (not tooltip-only).
+              const a1Inspect50 = t.canvasRegime && a1Pv50 && !a1Pv50.error && a1Pv50.inspectionOnly;
+              const a1Reason50 = a1Inspect50 ? (a1Pv50.reason || 'Credit gate failed — preview only.') : '';
+              if (a1Inspect50) return `<button type="button" class="info-load-btn" title="${esc(a1Reason50)}" onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')">Load A1 preview for inspection</button>
+            <span class="negative" style="font-size:10.5px;font-weight:700;">${esc(a1Reason50)} Load shows the preview payoff in Positions — DO NOT DEPLOY until Canvas regime is BULL/BEAR and Deploy says Yes.</span>`;
+              return `<button type="button" class="info-load-btn" ${sig.loadBlocked ? 'disabled title="' + esc(sig.loadBlockReason || sig.text) + '"' : ''} onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')">${sig.loadBlocked ? 'Load unavailable — gate' : 'Load strategy'}</button>
+            <span class="muted" style="font-size:10.5px;">${sig.loadBlocked ? esc(sig.loadBlockReason || sig.text) : active === t.name ? 'Currently loaded in Positions.' : 'Loads into Positions (left, below) with its tested management.'}</span>${sig.cls !== 'dep-yes' ? `<span class="negative" style="font-size:10.5px;font-weight:700;">${sig.deployText} — Load is for inspection; do not deploy until the gate passes.</span>` : ''}`;
+            })()} <a href="#selectedBtPanel" style="font-size:10.5px;">Backtest results below ↓</a></div>
           </div>`;
         };
         const bucketHtml = bucket.length ? `<div class="strat-group-head"><span>45-DTE Range · ±1000 pts</span><span class="strat-group-count">${bucket.length}</span></div>${bucket.map((t) => tagHtml(t, true)).join('')}` : '';
@@ -13770,7 +13942,13 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       // fetch, so it is cheap enough to run for every card on every
       // render). Shared by the payoff sparkline and the card risk line.
       function pricedTemplateLegs(t, anchor, iv, yrs) {
-        const legs = Array.isArray(t.legs) ? t.legs : [];
+        let legs = Array.isArray(t.legs) ? t.legs : [];
+        if (!legs.length && t.canvasRegime) {
+          // Adjust50: A1 mini payoff/margin from preview EM legs.
+          const pv50 = canvasA1Preview50();
+          if (!pv50 || pv50.error) return null;
+          legs = pv50.legsSpec.map((l) => [l.action, l.type, l.strike - anchor, l.qty]);
+        }
         if (!legs.length) return null;
         return legs.map((ld) => {
           const strike = Math.round((anchor + Number(ld[2])) / 50) * 50;
@@ -13784,11 +13962,12 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       function miniPayoffSvg(t) {
         try {
           const legs = Array.isArray(t.legs) ? t.legs : [];
-          if (!legs.length) return t.svg || '';
+          if (!legs.length && !t.canvasRegime) return t.svg || '';
           const anchor = getAtm() || getSpot() || 25600;
           const iv = atmIvDecimal();
           const yrs = Math.max(0.001, timeToExpiryYears());
-          const key = `${t.name}|${anchor}|${iv.toFixed(4)}|${yrs.toFixed(4)}`;
+          const pvKey50 = t.canvasRegime ? (() => { const pv = canvasA1Preview50(); return pv && !pv.error ? `|${pv.reg.regime}|${pv.longStrike}|${pv.shortStrike}` : '|nopreview'; })() : '';
+          const key = `${t.name}|${anchor}|${iv.toFixed(4)}|${yrs.toFixed(4)}${pvKey50}`;
           const cached = miniPayoffCache.get(key);
           if (cached) return cached;
           const lot = PayoffMath.CONFIG.LOT_SIZE;
@@ -13874,7 +14053,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const iv = atmIvDecimal();
           const yrs = Math.max(0.001, timeToExpiryYears());
           const lot = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
-          const key = `${t.name}|${anchor}|${iv.toFixed(4)}|${yrs.toFixed(4)}|${lot}`;
+          const key = `${t.name}|${anchor}|${iv.toFixed(4)}|${yrs.toFixed(4)}|${lot}` + (t.canvasRegime ? (() => { const pv = canvasA1Preview50(); return pv && !pv.error ? `|${pv.longStrike}|${pv.shortStrike}` : '|nopreview'; })() : ''); // adjust50
           let margin = cardMarginCache.get(key);
           if (margin === undefined) {
             const priced = pricedTemplateLegs(t, anchor, iv, yrs);
@@ -13937,7 +14116,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             && (!(pill === 'deployable' || state.stratDeployableOnly) || deploySignal(t, mkt).cls === 'dep-yes')
             && (!isPop49 || popBand49(t) === pill) && (!isWin49 || winBand49(t) === pill)
             && (!favs49 || favs49.has(t.name))
-            && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy))
+            && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && profitFilterOk50(t)) // adjust50
           .map(([t]) => t);
         return {
           'All': universe.length,
@@ -14826,6 +15005,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       // Strategy Sort/Filter Controls
       $('#stratSortBy')?.addEventListener('change', renderStrategies);
       $('#stratFilterBy')?.addEventListener('change', renderStrategies);
+      // Adjust50 max/min profit filter inputs (empty = off).
+      $('#stratMinMaxProfit')?.addEventListener('input', (e) => { state.stratMinMaxProfit50 = e.target.value; renderStrategies(); });
+      $('#stratMinMinProfit')?.addEventListener('input', (e) => { state.stratMinMinProfit50 = e.target.value; renderStrategies(); });
       $('#stratNameFilter')?.addEventListener('input', (e) => {
         state.stratNameFilter = e.target.value;
         renderStrategies();
@@ -28277,7 +28459,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust49 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust50 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));

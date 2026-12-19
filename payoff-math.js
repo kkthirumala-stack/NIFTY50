@@ -1527,15 +1527,24 @@
       credit: (x) => x.netPremium,
       beSigma: (x) => x.beSigma,
       margin: (x) => (x.margin === null || x.margin === undefined ? null : -x.margin),
-      maxLoss: (x) => x.maxLoss
+      maxLoss: (x) => x.maxLoss,
+      // Adjust50: max profit null = Unlimited (ranks first); min profit = maxLoss (null = uncapped, ranks last).
+      maxProfit: (x) => (x.maxProfit === null || x.maxProfit === undefined ? Infinity : x.maxProfit),
+      minProfit: (x) => x.maxLoss
     };
     if (criterion !== 'balanced' && metric[criterion]) {
       const f = metric[criterion];
       return list.map((candidate) => ({ candidate, score: f(candidate) }))
         .sort((a, b) => {
           const av = a.score, bv = b.score;
-          if (av === null || av === undefined || !Number.isFinite(av)) return 1;
-          if (bv === null || bv === undefined || !Number.isFinite(bv)) return -1;
+          const aBad = av === null || av === undefined || Number.isNaN(av) || av === -Infinity;
+          const bBad = bv === null || bv === undefined || Number.isNaN(bv) || bv === -Infinity;
+          if (aBad && bBad) return 0;
+          if (aBad) return 1;
+          if (bBad) return -1;
+          if (av === Infinity && bv === Infinity) return 0;
+          if (av === Infinity) return -1;
+          if (bv === Infinity) return 1;
           return bv - av;
         });
     }

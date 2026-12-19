@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, buildIvRankLegs, strikeForDelta, ivRankRegimeFor, liveStrategyInfoHtml, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry, entryPriceFor, payoffAtFrontFor, frontExpiry, ltpFor, unrealizedProfit, computeManagedTrades, computeManagedTrade, isManagedSimRow, bestNowRanking, renderBestNow, bestNowLoad, computeSelectedTrades, adjust22: window.__adjust22, adjust23: window.__adjust23, adjust24: window.__adjust24, adjust25: window.__adjust25, adjust26: window.__adjust26, adjust27: window.__adjust27, adjust29: window.__adjust29, adjust30: window.__adjust30, adjust31: window.__adjust31 };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, canvasA1Preview50, miniPayoffSvg, rowProfitExtremes50, profitFilterOk50, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, buildIvRankLegs, strikeForDelta, ivRankRegimeFor, liveStrategyInfoHtml, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry, entryPriceFor, payoffAtFrontFor, frontExpiry, ltpFor, unrealizedProfit, computeManagedTrades, computeManagedTrade, isManagedSimRow, bestNowRanking, renderBestNow, bestNowLoad, computeSelectedTrades, adjust22: window.__adjust22, adjust23: window.__adjust23, adjust24: window.__adjust24, adjust25: window.__adjust25, adjust26: window.__adjust26, adjust27: window.__adjust27, adjust29: window.__adjust29, adjust30: window.__adjust30, adjust31: window.__adjust31 };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -2408,7 +2408,7 @@ test('round 10 (canvas regime): computeCanvasRegime matches the harness anchors'
   assert.equal(T.computeCanvasRegime('2024-12-31'), null, 'no observation on/before 2024-12-31');
 });
 
-test('round 10 (canvas A1): load builds the EM legs on a BULL day and refuses on NO_TRADE', async () => {
+test('round 10 (canvas A1): load builds EM legs on BULL, inspection-only on NO_TRADE', async () => {
   const storage = new Map();
   const page = makeContext(storage);
   runBuilder(page.ctx);
@@ -2437,8 +2437,11 @@ test('round 10 (canvas A1): load builds the EM legs on a BULL day and refuses on
   assert.ok(/NO_TRADE/.test(noTrade.loadBlockReason), 'load block reason names NO_TRADE');
   T.loadTemplate(CV_A1);
   await flush();
-  assert.equal(T.state.legs.length, 0, 'NO_TRADE today: no legs load');
-  assert.notEqual(T.state.activeTemplateName, CV_A1, 'NO_TRADE today: A1 is not the active template');
+  // Adjust50: NO_TRADE loads preview legs for INSPECTION only (payoff
+  // displays); deploy pill above stays No / loadBlocked for deploy.
+  assert.equal(T.state.legs.length, 2, 'NO_TRADE today: inspection preview legs load');
+  assert.equal(T.state.activeTemplateName, CV_A1, 'inspection load names A1');
+  assert.ok(T.state.canvasA1Inspection50 && T.state.canvasA1Inspection50.regime==='NO_TRADE', 'inspection flag NO_TRADE');
   // Stub the date to a BULL day (2026-11-06; the fake chain expiry
   // 08-Dec-2026 is 32 DTE): BUY 1 CE 26000 / SELL 4 CE 26650.
   class FakeDate extends RealDate {
@@ -4909,7 +4912,7 @@ test('adjust19: IV-Rank Selector + 1:4 +700 rows, regime load, advisor, info/ove
     // Info panel preview BEFORE load: spot/IVR/expiry/PCR/walls/maxpain/EM/legs/LTP/IV/delta/credit-debit/margin/POP/Greeks/advisor
     const info = infoFor(page, IVR);
     for (const txt of ['Spot:', 'IV Rank:', 'calendar regime', 'Expiry:', '45 DTE', 'PCR (OI):', 'Put OI wall:', 'Call OI wall:',
-      'Max Pain:', 'EM ±1σ:', 'LTP', 'IV ', 'Δ ', 'Net debit:', 'BE:', 'Max Profit:', 'Max Loss:', 'POP:', 'Margin ~',
+      'Max Pain:', 'EM ±1σ:', 'LTP', 'IV ', 'Δ ', 'Net debit:', 'BE:', 'Max Profit:', 'Min Profit (Max Loss):', 'POP:', 'Margin ~',
       'Greeks:', 'VALIDATED management (IV-Rank calendar regime)', 'PT 25%', 'stop 50%', '21 DTE']) {
       assert.ok(info.includes(txt), 'IVR info shows ' + txt);
     }
@@ -5752,13 +5755,13 @@ test('adjust42 Duck: context fields, recents, validation, favourites empty, auto
   for(const x of ['ctx42','niftyRecents42','Recent: ','aria-invalid','lotSizeErr',
     'No favourites yet','__builderHadLegs42','duplicate strike row(s) ignored',
     'concentration','Model estimate under displayed assumptions',
-    'adjust45 aa0cc64/374','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust49','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
+    'adjust45 aa0cc64/374','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust50','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(src.includes("l.entryPrice==null?null:Number(l.entryPrice)"),'entry price in autosave key');
 });
 
 test('adjust43 Duck verify: tbody, managed note, PCR single path, context, score', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust49',
+  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust50',
     '__adjust43','data-recent43','aria-modal','Do-nothing: max profit','banked','__optExpiryTouched43',
     'ivRank43','Max loss UNCAPPED','front-expiry model payoff','ranked top-5']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('#selBtTradeBody'),'dead tbody id gone');
@@ -5771,7 +5774,7 @@ test('adjust44 live caveats: enhancements refresh, health stale, stale A1 load d
     'enh34Stamp','spotNow44','healthStale44','rerunHealth44','gateBestLegs44',
     'window.bestNowRanking = bestNowRanking','window.getOiRows = getOiRows',
     'auto-refreshes every 60s while visible','Load unavailable — gate',
-    'regime data stale','Build adjust49','adjust45 aa0cc64/374']) assert.ok(src.includes(x),'needle '+x);
+    'regime data stale','Build adjust50','adjust45 aa0cc64/374']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('<p id="enh34Out" aria-live="polite">'),'enhancements output not aria-live spam');
   // Behaviour: stale regime helper + A1/IV-Rank deploy unknown when stale.
   const page=makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -5802,7 +5805,7 @@ test('adjust45 Duck transcription data-trust/design (screenshot NOT uploaded)', 
   assert.ok(!html.includes('Debit ~₹X'), 'no placeholder debit');
   assert.ok(!html.includes('Validated Strategy Performance (Research Consensus)'), 'consensus not labelled validated');
   assert.ok(html.includes('synthetic formula — not market data'), 'surface synthetic labelled');
-  assert.ok(html.includes('Build adjust49'), 'build stamp');
+  assert.ok(html.includes('Build adjust50'), 'build stamp');
   assert.ok(html.includes('disabled-reason45'), 'visible disabled reasons');
   assert.ok(html.includes("formatValue: (v) => v.toFixed(1) + '%'"), 'dashboard % formatter');
   assert.ok(!html.includes('winRate * 1000'), 'no x1000 win-rate hack');
@@ -5814,7 +5817,7 @@ test('adjust45 Duck transcription data-trust/design (screenshot NOT uploaded)', 
 test('adjust46 critique: stale badge/truth row, KPI condense, beginner, anchor', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for(const x of ['App connected · market data stale (last close)','staleTruth46','beginnerName46',
-    'kpiMore46','More market data','anchorNote46','Unavailable — no futures feed','Build adjust49',
+    'kpiMore46','More market data','anchorNote46','Unavailable — no futures feed','Build adjust50',
     'adjust45 aa0cc64/374','Expected range = spot','PCR (OI) = total put OI'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes("badge.innerHTML = '<span class=\"dot\"></span>Connected'"),'no green Connected beside stale');
@@ -5854,7 +5857,7 @@ test('adjust46 Duck lean MVP: canonical inputs version + stale protection', () =
 
 test('adjust47 feedback loop: null PCR, stale deploy, IST regime, reversible gate',()=>{
  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
- for(const x of ['pcr != null && pcr > 1.3','pcr != null && pcr < 0.7','Deploy: Unknown — stale data','chainStale: state.dataSourceState','Date.now()+5.5*3600*1000','b.disabled=false','HV/IV history through','Build adjust49'])
+ for(const x of ['pcr != null && pcr > 1.3','pcr != null && pcr < 0.7','Deploy: Unknown — stale data','chainStale: state.dataSourceState','Date.now()+5.5*3600*1000','b.disabled=false','HV/IV history through','Build adjust50'])
   assert.ok(src.includes(x),'needle '+x);
  assert.ok(!src.includes('if (pcr < 0.7)'),'no null-PCR branch');
 });
@@ -5894,7 +5897,7 @@ test('adjust48: Win >=80% + Profit bucket, others separate, bucket rows included
 
 test('adjust49: stale label fresh window, direction counts cross pills, computed disclosure', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['within fresh window; regime/IV-Rank as of last close, not live','both Call-OI BE rows run WITH their tested management','Call-OI spread 2× stop, Call-OI 1:5 PT50 + 3× stop','Build adjust49'])
+  for(const x of ['within fresh window; regime/IV-Rank as of last close, not live','both Call-OI BE rows run WITH their tested management','Call-OI spread 2× stop, Call-OI 1:5 PT50 + 3× stop','Build adjust50'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('IV-Rank Selector and Managed 1:4 +300/+700 run WITH'),'stale computed disclosure gone');
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -5907,4 +5910,98 @@ test('adjust49: stale label fresh window, direction counts cross pills, computed
     assert.equal(c.Bullish + c.Bearish + c['Non-Directional'], c.All, pill+' direction counts sum to All');
   }
   T.state.stratPillFilter='all'; T.renderStrategies();
+});
+
+
+test('adjust50: A1 payoff preview + inspection load + inline NO_TRADE reason', async () => {
+  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  for(const x of ['canvasA1Preview50','A1 payoff preview','Load A1 preview for inspection','INSPECTION ONLY, DO NOT DEPLOY','Canvas NO_TRADE today','Build adjust50'])
+    assert.ok(src.includes(x),'needle '+x);
+  const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
+  const T = page.ctx.__TEST__;
+  // NO_TRADE history: IVR near min (11 vs 10-30 range), spot above EMA.
+  const obs=[]; const today=new Date(Date.now()+5.5*3600*1000);
+  for(let i=59;i>=0;i--){ const d=new Date(today.getTime()-i*86400000);
+    obs.push({iso:d.toISOString().slice(0,10), spot:25000+(59-i)*12, iv:i===0?11:(i===30?30:10+(i%5)), hasIv:true}); }
+  page.ctx.historicalCsv={observations:obs};
+  const pv=T.canvasA1Preview50();
+  assert.ok(pv && !pv.error, 'preview built: '+JSON.stringify(pv&&pv.error));
+  assert.equal(pv.reg.regime,'NO_TRADE','regime NO_TRADE ivr='+pv.reg.ivr);
+  assert.equal(pv.inspectionOnly,true);
+  assert.equal(pv.legsSpec.length,2);
+  assert.equal(pv.legsSpec[0].action,'BUY'); assert.equal(pv.legsSpec[1].qty,4);
+  assert.ok(pv.longStrike<pv.shortStrike,'bull-side CE strikes ordered');
+  const a1=T.allSetups().find(t=>t.canvasRegime);
+  assert.ok(a1,'A1 row exists'); assert.equal(a1.dte45FullNet,632605,'stored figure unchanged');
+  const svg=T.miniPayoffSvg(a1);
+  assert.ok(svg.includes('<polyline'),'mini payoff not blank: '+svg.slice(0,80));
+  const info=infoFor(page,a1.name);
+  assert.ok(info.includes('A1 payoff preview'),'info preview banner');
+  assert.ok(info.includes('NO_TRADE'),'inline NO_TRADE reason in info');
+  assert.ok(info.includes('Load A1 preview for inspection'),'inspection load button');
+  assert.ok(!/Load A1 preview for inspection[^<]*disabled/.test(info),'inspection button enabled');
+  assert.ok(info.includes('DO NOT DEPLOY'),'do-not-deploy inline');
+  assert.ok(info.includes('BUY 1'),'preview legs shown');
+  // Inspection load populates Positions so main payoff displays; gate stays No.
+  T.loadTemplate(a1.name); await flush();
+  assert.equal(T.state.activeTemplateName,a1.name);
+  assert.equal(T.state.legs.length,2,'inspection legs loaded');
+  assert.equal(T.state.legs[0].strike,pv.longStrike,'loaded = preview long strike');
+  assert.equal(T.state.legs[1].strike,pv.shortStrike,'loaded = preview short strike');
+  assert.ok(T.state.canvasA1Inspection50 && T.state.canvasA1Inspection50.regime==='NO_TRADE','inspection flag');
+  const sig=T.deploySignal(a1,{});
+  assert.notEqual(sig.cls,'dep-yes','deploy never Yes on NO_TRADE: '+sig.text);
+});
+
+
+test('adjust50: max/min profit filter (list) + optimizer filter + leg analysis', async () => {
+  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  for(const x of ['stratMinMaxProfit','stratMinMinProfit','optMinMaxProfit','optMinMinProfit','Leg analysis','rowProfitExtremes50','profitFilterOk50','Highest max profit'])
+    assert.ok(src.includes(x),'needle '+x);
+  const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
+  const T = page.ctx.__TEST__;
+  const rows=T.allSetups();
+  const condor=rows.find(t=>t.name===CONDOR);
+  const ratio=rows.find(t=>t.name==='Long Range 1:4 Call Ratio Spread');
+  const exC=T.rowProfitExtremes50(condor), exR=T.rowProfitExtremes50(ratio);
+  assert.ok(exC && Number.isFinite(exC.maxProfit) && Number.isFinite(exC.minProfit), 'condor extremes finite '+JSON.stringify(exC));
+  assert.ok(exC.maxProfit>0 && exC.minProfit<0, 'condor max>0 min<0');
+  assert.equal(exR.minProfit,-Infinity,'ratio uncapped min profit -Infinity');
+  // List filter via state bounds: min-profit floor keeps condor, drops ratio.
+  T.state.stratMinMaxProfit50=''; T.state.stratMinMinProfit50=String(Math.floor(exC.minProfit)-1);
+  assert.equal(T.profitFilterOk50(condor),true,'condor passes min-profit floor');
+  assert.equal(T.profitFilterOk50(ratio),false,'uncapped ratio fails min-profit floor');
+  T.state.stratMinMinProfit50=''; T.state.stratMinMaxProfit50=String(Math.ceil(exC.maxProfit)+100000);
+  assert.equal(T.profitFilterOk50(condor),false,'condor fails impossible max-profit floor');
+  T.state.stratMinMaxProfit50=''; T.state.stratMinMinProfit50='';
+  assert.equal(T.profitFilterOk50(ratio),true,'empty bounds = off');
+  // Direction counts mirror the filter.
+  T.state.stratPillFilter='all'; T.renderStrategies();
+  const allCount=T.computeDirectionCounts().All;
+  T.state.stratMinMinProfit50='-30000'; T.renderStrategies();
+  const filteredCount=T.computeDirectionCounts().All;
+  assert.ok(filteredCount<allCount,'min-profit floor narrows list '+filteredCount+'<'+allCount);
+  const shown=[...el(page,'#strategyListItems').innerHTML.matchAll(/sl-name-text\">([^<]+)/g)].length;
+  assert.equal(filteredCount,shown,'counts = shown rows under profit filter');
+  T.state.stratMinMinProfit50=''; T.renderStrategies();
+  // Leg analysis in info panel.
+  const info=infoFor(page,CONDOR);
+  assert.ok(info.includes('Leg analysis'),'info leg analysis');
+  assert.ok(info.includes('net premium contribution'),'leg contribution');
+  assert.ok(info.includes('Min Profit (Max Loss)'),'min profit labelled');
+  // Optimizer: leg analysis + profit filter disclosure + empty-result honesty.
+  T.loadTemplate(CONDOR); await flush();
+  page.ctx.document.getElementById('optMinMaxProfit').value='';
+  page.ctx.document.getElementById('optMinMinProfit').value='-100000';
+  T.runStrikeOptimizer();
+  let html=el(page,'#optBody').innerHTML;
+  assert.ok(html.includes('Leg analysis'),'optimizer leg analysis');
+  assert.ok(html.includes('contribution'),'optimizer leg contribution');
+  assert.ok(html.includes('Profit filter:'),'optimizer filter disclosed');
+  page.ctx.document.getElementById('optMinMaxProfit').value='999999999';
+  T.runStrikeOptimizer();
+  html=el(page,'#optBody').innerHTML;
+  assert.ok(html.includes('No optimizer candidate passes the max/min profit filter'),'empty filter result honest');
+  page.ctx.document.getElementById('optMinMaxProfit').value='';
+  page.ctx.document.getElementById('optMinMinProfit').value='';
 });
