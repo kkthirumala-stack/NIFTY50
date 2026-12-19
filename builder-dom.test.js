@@ -5752,13 +5752,13 @@ test('adjust42 Duck: context fields, recents, validation, favourites empty, auto
   for(const x of ['ctx42','niftyRecents42','Recent: ','aria-invalid','lotSizeErr',
     'No favourites yet','__builderHadLegs42','duplicate strike row(s) ignored',
     'concentration','Model estimate under displayed assumptions',
-    'adjust44 b611940/373','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust45','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
+    'adjust45 aa0cc64/374','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust46','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(src.includes("l.entryPrice==null?null:Number(l.entryPrice)"),'entry price in autosave key');
 });
 
 test('adjust43 Duck verify: tbody, managed note, PCR single path, context, score', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust45',
+  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust46',
     '__adjust43','data-recent43','aria-modal','Do-nothing: max profit','banked','__optExpiryTouched43',
     'ivRank43','Max loss UNCAPPED','front-expiry model payoff','ranked top-5']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('#selBtTradeBody'),'dead tbody id gone');
@@ -5771,7 +5771,7 @@ test('adjust44 live caveats: enhancements refresh, health stale, stale A1 load d
     'enh34Stamp','spotNow44','healthStale44','rerunHealth44','gateBestLegs44',
     'window.bestNowRanking = bestNowRanking','window.getOiRows = getOiRows',
     'auto-refreshes every 60s while visible','Load unavailable — gate',
-    'regime data stale','Build adjust45','adjust44 b611940/373']) assert.ok(src.includes(x),'needle '+x);
+    'regime data stale','Build adjust46','adjust45 aa0cc64/374']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('<p id="enh34Out" aria-live="polite">'),'enhancements output not aria-live spam');
   // Behaviour: stale regime helper + A1/IV-Rank deploy unknown when stale.
   const page=makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -5802,11 +5802,52 @@ test('adjust45 Duck transcription data-trust/design (screenshot NOT uploaded)', 
   assert.ok(!html.includes('Debit ~₹X'), 'no placeholder debit');
   assert.ok(!html.includes('Validated Strategy Performance (Research Consensus)'), 'consensus not labelled validated');
   assert.ok(html.includes('synthetic formula — not market data'), 'surface synthetic labelled');
-  assert.ok(html.includes('Build adjust45'), 'build stamp');
+  assert.ok(html.includes('Build adjust46'), 'build stamp');
   assert.ok(html.includes('disabled-reason45'), 'visible disabled reasons');
   assert.ok(html.includes("formatValue: (v) => v.toFixed(1) + '%'"), 'dashboard % formatter');
   assert.ok(!html.includes('winRate * 1000'), 'no x1000 win-rate hack');
   assert.ok(html.includes('executable: true'), 'optimizer executable bid/ask pricing');
   const ladder = fs.readFileSync(path.join(__dirname, 'Nifty_Ladder_Simulator.html'), 'utf8');
   assert.ok(ladder.includes('ladderSync45') && ladder.includes('max="60"'), 'ladder sync + DTE 60');
+});
+
+test('adjust46 critique: stale badge/truth row, KPI condense, beginner, anchor', async () => {
+  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  for(const x of ['App connected · market data stale (last close)','staleTruth46','beginnerName46',
+    'kpiMore46','More market data','anchorNote46','Unavailable — no futures feed','Build adjust46',
+    'adjust45 aa0cc64/374','Expected range = spot','PCR (OI) = total put OI'])
+    assert.ok(src.includes(x),'needle '+x);
+  assert.ok(!src.includes("badge.innerHTML = '<span class=\"dot\"></span>Connected'"),'no green Connected beside stale');
+  // Harness runs only main script; extract adjust46 block with DOM stubs.
+  const blk=src.slice(src.indexOf('/* adjust46 critique'));
+  const code=blk.slice(blk.indexOf('(function()'),blk.indexOf('</script>'));
+  const win={}; const doc={readyState:'loading',addEventListener(){},body:{dataset:{}},querySelectorAll(){return[]},getElementById(){return null}};
+  require('vm').runInNewContext(code,{window:win,document:doc,localStorage:{getItem(){return null},setItem(){}},setInterval(){},setTimeout(){},console});
+  const A=win.__adjust46;
+  assert.ok(A,'adjust46 helpers exposed');
+  const t=A.staleTruth46('Friday close · 18-Dec-2026 — market closed / not live','2026-12-11',8);
+  assert.ok(/Chain: Friday close/.test(t)&&/Daily history through 2026-12-11 \(8 day/.test(t),'datasets named separately: '+t);
+  assert.ok(!/192h/.test(t),'no conflated 192h');
+  assert.ok(/uncapped tail; stop is the protection, not a wing/.test(A.beginnerName46('Call-OI BE 1:5 Call Ratio (PT50 + 3× Stop)')),'beginner honest, not protective');
+  assert.ok(/loss capped/.test(A.beginnerName46('Call-OI BE Bear Call Spread (2× Stop)')),'spread beginner');
+});
+
+test('adjust46 Duck lean MVP: canonical inputs version + stale protection', () => {
+  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  for(const x of ['makeCanonical46','canonicalInputs46','isCurrent46','canon46','STALE DATA — deploy blocked','inputs changed — recalculating'])
+    assert.ok(src.includes(x),'needle '+x);
+  const blk=src.slice(src.indexOf('/* adjust46 critique'));
+  const code=blk.slice(blk.indexOf('(function()'),blk.indexOf('</script>'));
+  const win={}; const doc={readyState:'loading',addEventListener(){},body:{dataset:{}},querySelectorAll(){return[]},querySelector(){return null},getElementById(){return null}};
+  require('vm').runInNewContext(code,{window:win,document:doc,localStorage:{getItem(){return null},setItem(){}},setInterval(){},setTimeout(){},console});
+  const A=win.__adjust46;
+  const base={expiry:'25-Jan-2027',anchor:'25750',lot:'65',spot:'25,728.55',chainStale:true,histDays:8};
+  const c1=A.makeCanonical46(null,base);
+  assert.equal(c1.version,1); assert.equal(c1.changed,true); assert.equal(c1.stale,true,'weekend chain + 8d history = stale');
+  assert.ok(/^v1-/.test(c1.snapshotId));
+  const c2=A.makeCanonical46(c1,{...base});
+  assert.equal(c2.version,1,'same inputs no version bump'); assert.equal(c2.changed,false);
+  const c3=A.makeCanonical46(c2,{...base,anchor:'25800',chainStale:false,histDays:1});
+  assert.equal(c3.version,2,'anchor change bumps version'); assert.equal(c3.stale,false);
+  assert.notEqual(c3.snapshotId,c1.snapshotId);
 });
