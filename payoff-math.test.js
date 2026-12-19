@@ -939,3 +939,16 @@ test('adjust39: oiContext side-aware S/R, PCR definition, zero-OI null', () => {
   assert.equal(P.oiContext([{strike:25000,callOi:0,putOi:0}],25728),null);
   assert.ok(oc.supports.every(s=>s.strike<25728)&&oc.resistances.every(r=>r.strike>25728));
 });
+
+test('adjust40: oiContext scope, ties, partial data', () => {
+  const rows=[{strike:25000,callOi:100,putOi:900},{strike:25500,callOi:200,putOi:900},
+    {strike:26000,callOi:800,putOi:100},{strike:26500,callOi:800},{strike:27000,putOi:10}];
+  const oc=P.oiContext(rows,25728);
+  assert.equal(oc.scope.strikes,5); assert.equal(oc.scope.from,25000); assert.equal(oc.scope.to,27000);
+  assert.equal(oc.scope.tieSupport,true); assert.equal(oc.scope.tieResistance,true);
+  assert.equal(oc.supports[0].strike,25500,'tie: nearer spot first');
+  assert.equal(oc.resistances[0].strike,26000,'tie: nearer spot first');
+  assert.equal(oc.scope.partial,true); assert.equal(oc.scope.partialRows,2);
+  const clean=P.oiContext([{strike:25000,callOi:1,putOi:2},{strike:26000,callOi:2,putOi:1}],25728);
+  assert.equal(clean.scope.partial,false); assert.equal(clean.scope.tieSupport,false);
+});

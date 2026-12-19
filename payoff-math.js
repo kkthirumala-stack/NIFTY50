@@ -1873,10 +1873,23 @@
     if (!list.length || totC + totP <= 0 || !(spot > 0)) return null;
     const mk = (r, oi, chg) => ({ strike: Number(r.strike), oi, chgOi: chg || 0,
       distance: Math.round(Number(r.strike) - spot), share: (totC + totP) ? oi / (totC + totP) : 0 });
-    const supports = list.filter((r) => r.strike < spot && r.putOi > 0)
-      .sort((a, b) => b.putOi - a.putOi).slice(0, 3).map((r) => mk(r, r.putOi, r.putChgOi));
-    const resistances = list.filter((r) => r.strike > spot && r.callOi > 0)
-      .sort((a, b) => b.callOi - a.callOi).slice(0, 3).map((r) => mk(r, r.callOi, r.callChgOi));
+    // Scope/ties/partial (adjust40): deterministic tie-break = nearer
+    // spot first, then lower strike; tied top OI is flagged, never
+    // silently picked. Rows missing callOi/putOi are partial data —
+    // counted and flagged, not quietly treated as a real zero.
+    const partialRows = list.filter((r) => !Number.isFinite(Number(r.callOi)) || !Number.isFinite(Number(r.putOi))).length;
+    const supAll = list.filter((r) => r.strike < spot && r.putOi > 0)
+      .sort((a, b) => (b.putOi - a.putOi) || (Math.abs(a.strike - spot) - Math.abs(b.strike - spot)) || (a.strike - b.strike));
+    const resAll = list.filter((r) => r.strike > spot && r.callOi > 0)
+      .sort((a, b) => (b.callOi - a.callOi) || (Math.abs(a.strike - spot) - Math.abs(b.strike - spot)) || (a.strike - b.strike));
+    const supports = supAll.slice(0, 3).map((r) => mk(r, r.putOi, r.putChgOi));
+    const resistances = resAll.slice(0, 3).map((r) => mk(r, r.callOi, r.callChgOi));
+    const scope = { strikes: list.length,
+      from: Math.min(...list.map((r) => Number(r.strike))),
+      to: Math.max(...list.map((r) => Number(r.strike))),
+      partialRows, partial: partialRows > 0,
+      tieSupport: supAll.length > 1 && supAll[0].putOi === supAll[1].putOi,
+      tieResistance: resAll.length > 1 && resAll[0].callOi === resAll[1].callOi };
     let maxPain = null, minPain = Infinity;
     list.forEach((cand) => { let pain = 0;
       list.forEach((r) => { if (r.strike < cand.strike) pain += (cand.strike - r.strike) * (r.callOi || 0);
@@ -1885,7 +1898,7 @@
     const totCV = list.reduce((s, r) => s + (Number(r.callVol) || 0), 0);
     const totPV = list.reduce((s, r) => s + (Number(r.putVol) || 0), 0);
     return { pcr: totC > 0 ? totP / totC : null, pcrVolume: totCV > 0 ? totPV / totCV : null,
-      supports, resistances, maxPain, totalCallOi: totC, totalPutOi: totP,
+      supports, resistances, maxPain, totalCallOi: totC, totalPutOi: totP, scope,
       thresholds: { bullish: 1.2, bearish: 0.7 } };
   }
 
