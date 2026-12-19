@@ -2488,6 +2488,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           <button class="strat-pill" type="button" data-pill="pop70" aria-pressed="false" title="Stored theoretical POP above 70%, sorted by backtest profit">POP &gt;70</button>
           <button class="strat-pill" type="button" data-pill="pop6070" aria-pressed="false" title="Stored theoretical POP 60-70%, sorted by backtest profit">POP 60–70</button>
           <button class="strat-pill" type="button" data-pill="popother" aria-pressed="false" title="Stored theoretical POP below 60% or not stored, sorted by backtest profit">Others</button>
+          <button class="strat-pill" type="button" data-pill="win80" aria-pressed="false" title="Stored win rate at least 80% AND stored backtest profit above zero, sorted by backtest profit">Win ≥80% + Profit</button>
+          <button class="strat-pill" type="button" data-pill="winother" aria-pressed="false" title="All other strategies: win rate below 80%, not profitable, or no stored win/profit, sorted by backtest profit">Below 80% / Other</button>
           <button class="strat-pill" type="button" data-pill="favorites" aria-pressed="false" aria-label="Show favourite strategies only, sorted by backtest profit" title="Star a strategy tag to add it here">★ Favourites</button>
           <button class="strat-pill" type="button" data-pill="library" aria-pressed="false">Library 17</button>
           <button class="strat-pill deployable" type="button" data-pill="deployable" aria-pressed="false" title="Only rows whose Deploy signal is Yes">Deployable</button>
@@ -13385,12 +13387,20 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // stored backtest profit (rowPnl: 45-DTE after-tax bucket /
         // rolling library), highest first.
         const popBand = (t) => { const v = Number(t.pop); if (!Number.isFinite(v) || v <= 0) return 'popother'; return v > 70 ? 'pop70' : (v >= 60 ? 'pop6070' : 'popother'); };
+        // Adjust48 win bucket (user: 80% profit strategies in one bucket,
+        // others in a different bracket): stored win >= 80% AND stored
+        // profit > 0. Win alone never passes — a high-win losing row
+        // (PT50 trap pattern) stays in Below 80% / Other. Measure is the
+        // row's own stored measure: bucket rows 45-DTE after-tax, library
+        // rows rolling — named on every tag and in the heading.
+        const winBand48 = (t) => { const w = rowWin(t), pnl = rowPnl(t); return (w != null && Number(w) >= 80 && pnl != null && Number(pnl) > 0) ? 'win80' : 'winother'; };
         const isPopPill = pill === 'pop70' || pill === 'pop6070' || pill === 'popother';
+        const isWinPill = pill === 'win80' || pill === 'winother';
         const isFavPill = pill === 'favorites';
         const favs40 = favSet40();
-        const pillGroupOk = (group) => pill === 'all' || pill === 'deployable' || isPopPill || isFavPill || pill === group;
+        const pillGroupOk = (group) => pill === 'all' || pill === 'deployable' || isPopPill || isWinPill || isFavPill || pill === group;
         const pillDeployOk = (t) => (!(pill === 'deployable' || state.stratDeployableOnly) || deploySignal(t, mkt).cls === 'dep-yes')
-          && (!isPopPill || popBand(t) === pill) && (!isFavPill || favs40.has(t.name));
+          && (!isPopPill || popBand(t) === pill) && (!isWinPill || winBand48(t) === pill) && (!isFavPill || favs40.has(t.name));
         const sortFn = (a, b) => {
           switch (sortBy) {
             case 'deploy': return (deploySortRank(a, mkt) - deploySortRank(b, mkt)) || ((b.rollingNet ?? b.dte45FullNet ?? 0) - (a.rollingNet ?? a.dte45FullNet ?? 0));
@@ -13518,9 +13528,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (pickerRow) state.pickerSelectedName = pickerSel;
         // Bucket tag counts derive from the actual arrays; Deployable
         // counts rows whose Deploy signal is Yes right now.
-        const pillCounts = { all: totalAll, '45dte': templates45.length, longrange: templates75.length, pb: templatesPB.length, pr: templatesPR.length, smooth: templatesSM.length, managed: templatesMG.length, canvas: templatesCV.length, adjusted: templatesADJ.length, ivrank: templatesIV.length, calloi: templatesOI.length, pop70: allSetups().filter((t) => popBand(t) === 'pop70').length, pop6070: allSetups().filter((t) => popBand(t) === 'pop6070').length, popother: allSetups().filter((t) => popBand(t) === 'popother').length, favorites: allSetups().filter((t) => favs40.has(t.name)).length, library: templates.length,
+        const pillCounts = { all: totalAll, '45dte': templates45.length, longrange: templates75.length, pb: templatesPB.length, pr: templatesPR.length, smooth: templatesSM.length, managed: templatesMG.length, canvas: templatesCV.length, adjusted: templatesADJ.length, ivrank: templatesIV.length, calloi: templatesOI.length, pop70: allSetups().filter((t) => popBand(t) === 'pop70').length, pop6070: allSetups().filter((t) => popBand(t) === 'pop6070').length, popother: allSetups().filter((t) => popBand(t) === 'popother').length, win80: allSetups().filter((t) => winBand48(t) === 'win80').length, winother: allSetups().filter((t) => winBand48(t) === 'winother').length, favorites: allSetups().filter((t) => favs40.has(t.name)).length, library: templates.length,
           deployable: allSetups().filter((t) => deploySignal(t, mkt).cls === 'dep-yes').length };
-        const pillLabels = { all: 'All', '45dte': '45-DTE Range', longrange: 'Long Range', pb: 'Profit Breakout', pr: 'PR Sundar', smooth: 'Smooth', managed: 'Managed 1:4', canvas: 'Canvas', adjusted: 'Adjusted', ivrank: 'IV-Rank', calloi: 'Call-OI BE', pop70: 'POP >70', pop6070: 'POP 60–70', popother: 'Others', favorites: '★ Favourites', library: 'Library', deployable: 'Deployable' };
+        const pillLabels = { all: 'All', '45dte': '45-DTE Range', longrange: 'Long Range', pb: 'Profit Breakout', pr: 'PR Sundar', smooth: 'Smooth', managed: 'Managed 1:4', canvas: 'Canvas', adjusted: 'Adjusted', ivrank: 'IV-Rank', calloi: 'Call-OI BE', pop70: 'POP >70', pop6070: 'POP 60–70', popother: 'Others', win80: 'Win ≥80% + Profit', winother: 'Below 80% / Other', favorites: '★ Favourites', library: 'Library', deployable: 'Deployable' };
         $$('.strat-pill').forEach((b) => { const k = b.dataset.pill; if (pillLabels[k]) b.textContent = `${pillLabels[k]} ${pillCounts[k]}`; });
         const active = state.activeTemplateName || '';
         const esc = (s) => String(s).replace(/'/g, "\\'");
@@ -13707,7 +13717,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // arrays the grouped layout uses, so the direction + name
         // filters apply identically, the counter above already counts
         // it, and the selected ring comes from the same rowHtml.
-        const isMetricSort = sortBy === 'rowPnl' || sortBy === 'rowWin' || sortBy === 'rowWorst' || isPopPill || isFavPill;
+        const isMetricSort = sortBy === 'rowPnl' || sortBy === 'rowWin' || sortBy === 'rowWorst' || isPopPill || isWinPill || isFavPill;
         let bodyHtml;
         if (isMetricSort) {
           const flat = [
@@ -13718,9 +13728,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           ];
           // POP buckets always sort by stored backtest profit, whatever
           // the Sort-by select says; metric sorts keep their own order.
-          if (isPopPill || isFavPill) flat.sort((a, b) => (rowPnl(b[0]) ?? -Infinity) - (rowPnl(a[0]) ?? -Infinity));
+          if (isPopPill || isWinPill || isFavPill) flat.sort((a, b) => (rowPnl(b[0]) ?? -Infinity) - (rowPnl(a[0]) ?? -Infinity));
           else flat.sort((a, b) => sortFn(a[0], b[0]));
-          const flatLabel = isFavPill ? '★ Favourites · sorted by backtest profit — stored 45-DTE after-tax / rolling, high to low · star a tag to add/remove'
+          const flatLabel = isWinPill ? ((pill === 'win80' ? 'Win ≥80% + Profit bucket (stored win rate ≥ 80% AND stored profit > ₹0)' : 'Below 80% / Other bucket (stored win rate < 80%, or not profitable, or no stored win/profit)') + ' · sorted by backtest profit — stored 45-DTE after-tax (bucket rows) / rolling (library rows), high to low · win rate and profit are each row\'s own stored measure, named on its tag — the two measures are not the same backtest, and win rate alone never passes: check P&L, worst loss and drawdown on each row')
+            : isFavPill ? '★ Favourites · sorted by backtest profit — stored 45-DTE after-tax / rolling, high to low · star a tag to add/remove'
             : isPopPill ? ((pill === 'pop70' ? 'POP >70% bucket (POP > 70)' : pill === 'pop6070' ? 'POP 60–70% bucket (60 ≤ POP ≤ 70)' : 'Others bucket (POP < 60 or no stored POP)') + ' · sorted by backtest profit — stored 45-DTE after-tax / rolling, high to low · POP = theoretical probability of NET profit at expiry (profit zone between/inside the breakeven interval(s), model IV) — not win rate, not a guarantee: high POP can still lose money after costs/tails, check the P&L and worst loss on each row')
             : sortBy === 'rowPnl' ? 'Ranked by P&L — after-tax 45-DTE / rolling (High to Low)'
             : sortBy === 'rowWin' ? 'Ranked by Win Rate — 45-DTE / rolling (High to Low)'
@@ -28256,7 +28267,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust47 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust48 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));

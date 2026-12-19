@@ -5752,13 +5752,13 @@ test('adjust42 Duck: context fields, recents, validation, favourites empty, auto
   for(const x of ['ctx42','niftyRecents42','Recent: ','aria-invalid','lotSizeErr',
     'No favourites yet','__builderHadLegs42','duplicate strike row(s) ignored',
     'concentration','Model estimate under displayed assumptions',
-    'adjust45 aa0cc64/374','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust47','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
+    'adjust45 aa0cc64/374','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust48','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(src.includes("l.entryPrice==null?null:Number(l.entryPrice)"),'entry price in autosave key');
 });
 
 test('adjust43 Duck verify: tbody, managed note, PCR single path, context, score', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust47',
+  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust48',
     '__adjust43','data-recent43','aria-modal','Do-nothing: max profit','banked','__optExpiryTouched43',
     'ivRank43','Max loss UNCAPPED','front-expiry model payoff','ranked top-5']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('#selBtTradeBody'),'dead tbody id gone');
@@ -5771,7 +5771,7 @@ test('adjust44 live caveats: enhancements refresh, health stale, stale A1 load d
     'enh34Stamp','spotNow44','healthStale44','rerunHealth44','gateBestLegs44',
     'window.bestNowRanking = bestNowRanking','window.getOiRows = getOiRows',
     'auto-refreshes every 60s while visible','Load unavailable — gate',
-    'regime data stale','Build adjust47','adjust45 aa0cc64/374']) assert.ok(src.includes(x),'needle '+x);
+    'regime data stale','Build adjust48','adjust45 aa0cc64/374']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('<p id="enh34Out" aria-live="polite">'),'enhancements output not aria-live spam');
   // Behaviour: stale regime helper + A1/IV-Rank deploy unknown when stale.
   const page=makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -5802,7 +5802,7 @@ test('adjust45 Duck transcription data-trust/design (screenshot NOT uploaded)', 
   assert.ok(!html.includes('Debit ~₹X'), 'no placeholder debit');
   assert.ok(!html.includes('Validated Strategy Performance (Research Consensus)'), 'consensus not labelled validated');
   assert.ok(html.includes('synthetic formula — not market data'), 'surface synthetic labelled');
-  assert.ok(html.includes('Build adjust47'), 'build stamp');
+  assert.ok(html.includes('Build adjust48'), 'build stamp');
   assert.ok(html.includes('disabled-reason45'), 'visible disabled reasons');
   assert.ok(html.includes("formatValue: (v) => v.toFixed(1) + '%'"), 'dashboard % formatter');
   assert.ok(!html.includes('winRate * 1000'), 'no x1000 win-rate hack');
@@ -5814,7 +5814,7 @@ test('adjust45 Duck transcription data-trust/design (screenshot NOT uploaded)', 
 test('adjust46 critique: stale badge/truth row, KPI condense, beginner, anchor', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for(const x of ['App connected · market data stale (last close)','staleTruth46','beginnerName46',
-    'kpiMore46','More market data','anchorNote46','Unavailable — no futures feed','Build adjust47',
+    'kpiMore46','More market data','anchorNote46','Unavailable — no futures feed','Build adjust48',
     'adjust45 aa0cc64/374','Expected range = spot','PCR (OI) = total put OI'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes("badge.innerHTML = '<span class=\"dot\"></span>Connected'"),'no green Connected beside stale');
@@ -5854,7 +5854,40 @@ test('adjust46 Duck lean MVP: canonical inputs version + stale protection', () =
 
 test('adjust47 feedback loop: null PCR, stale deploy, IST regime, reversible gate',()=>{
  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
- for(const x of ['pcr != null && pcr > 1.3','pcr != null && pcr < 0.7','Deploy: Unknown — stale data','chainStale: state.dataSourceState','Date.now()+5.5*3600*1000','b.disabled=false','HV/IV history through','Build adjust47'])
+ for(const x of ['pcr != null && pcr > 1.3','pcr != null && pcr < 0.7','Deploy: Unknown — stale data','chainStale: state.dataSourceState','Date.now()+5.5*3600*1000','b.disabled=false','HV/IV history through','Build adjust48'])
   assert.ok(src.includes(x),'needle '+x);
  assert.ok(!src.includes('if (pcr < 0.7)'),'no null-PCR branch');
+});
+
+
+test('adjust48: Win >=80% + Profit bucket, others separate, bucket rows included', async () => {
+  const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
+  const T = page.ctx.__TEST__;
+  const html = () => el(page, '#strategyListItems').innerHTML;
+  const rowNames = () => [...html().matchAll(/sl-name-text\">([^<]+)/g)].map((m) => m[1].trim());
+  const setPill = (v) => { T.state.stratPillFilter = v; T.renderStrategies(); };
+  const rowWin = (t) => t.dte45Win ?? t.rollingWin;
+  const band = (t) => { const w = rowWin(t), pnl = T.rowPnl(t); return (w != null && Number(w) >= 80 && pnl != null && Number(pnl) > 0) ? 'win80' : 'winother'; };
+  let total = 0;
+  for (const pill of ['win80', 'winother']) {
+    setPill(pill);
+    const names = rowNames(); total += names.length;
+    const expect = T.allSetups().filter((t) => band(t) === pill)
+      .sort((a, b) => (T.rowPnl(b) ?? -Infinity) - (T.rowPnl(a) ?? -Infinity)).map((t) => t.name);
+    assert.deepEqual([...names], [...expect], pill + ' rows sorted by backtest profit');
+    assert.ok(html().includes('sorted by backtest profit'), pill + ' heading names sort');
+    assert.ok(html().includes('45-DTE after-tax'), pill + ' heading names measures');
+  }
+  assert.equal(total, 44, 'win buckets partition all 44 rows');
+  // Bucket rows too, not only library: exact-80 boundary + known passers.
+  setPill('win80');
+  const win80 = rowNames();
+  for (const n of ['Call-OI BE 1:5 Call Ratio (PT50 + 3× Stop)'])
+    assert.ok(win80.includes(n), 'bucket row at exactly 80.0% win included: ' + n);
+  assert.ok(win80.length >= 5, 'win80 bucket populated: ' + win80.length);
+  // No high-win loser sneaks in: every shown row is profitable.
+  const rows = new Map(T.allSetups().map((t) => [t.name, t]));
+  for (const n of win80) assert.ok(T.rowPnl(rows.get(n)) > 0 && rowWin(rows.get(n)) >= 80, 'win80 gate ' + n);
+  setPill('all');
+  assert.equal(rowNames().length, 44, 'all restores');
 });
