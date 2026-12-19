@@ -3357,7 +3357,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         <div id="findBestPanel" aria-label="Find best strategy">
           <div class="panel-head"><h3 style="margin:0;font-size:13px;">Find Best Strategy — all 44 ranked</h3>
           <div class="heading-actions"><button class="btn small primary" id="findBestRunBtn" type="button">▶ Rank all 44</button>
-          <button class="btn small ghost" id="findBestLoadBtn" type="button" disabled title="Rank first, then load the highlighted best">Load best positions</button></div></div>
+          <button class="btn small ghost" id="findBestLoadBtn" type="button" disabled title="Rank first, then load the highlighted best">Load best positions</button> <span id="findBestLoadReason44" class="muted" style="font-size:11px;">Rank first — then Load best enables for the top loadable row.</span></div></div>
           <p class="muted" style="font-size:11px;margin:4px 0;">Computed Day-by-Day/managed simulation beside stored validated figures (stored governs; measures named per row). Score balances profit, drawdown, win% and worst trade. Ranking aid, not a recommendation.</p>
           <div class="fb-controls">
             <label><input type="checkbox" id="fbDefinedOnly"> Defined risk only</label>
@@ -7614,6 +7614,19 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       };
 
       const getSpot = () => number(state.chain?.records?.underlyingValue);
+      // adjust44: regime/IV-Rank verdicts are only "today" if the daily
+      // history is fresh (same >4 calendar-day slack as dataFreshness22).
+      function regimeAgeDays44(reg, todayIso) {
+        if (!reg || !reg.iso) return null;
+        const today = todayIso || new Date().toISOString().slice(0, 10);
+        const d = Math.round((Date.parse(today) - Date.parse(reg.iso)) / 86400000);
+        return Number.isFinite(d) ? d : null;
+      }
+      function regimeStale44(reg, todayIso) {
+        const age = regimeAgeDays44(reg, todayIso);
+        return age != null && age > 4;
+      }
+      window.__regimeStale44 = regimeStale44;
 
       const getStrikes = () => Array.from(new Set((state.chain?.records?.data || [])
         .filter((row) => row.expiryDate === state.expiry && Number.isFinite(Number(row.strikePrice)))
@@ -8433,6 +8446,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           // it, and the builder has no highs/lows anyway.
           const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
           if (!reg) { toast('Daily history not loaded yet — load the historical CSV first.'); return; }
+          if (regimeStale44(reg)) { toast(`Canvas regime data stale — daily history ends ${reg.iso} (${regimeAgeDays44(reg)} days old), so today's A1 gate is unknown. Commit fresh daily data, then reload.`); return; }
           if (reg.regime === 'NO_TRADE') { toast(`Canvas regime NO_TRADE (IV Rank ${reg.ivr.toFixed(1)}% < 35) — no entry today; re-check tomorrow while DTE is 38–52`); return; }
           if (reg.regime === 'RANGE') { toast('Canvas regime RANGE — A1 entered no iron condor in the validated window, so no legs load; re-check tomorrow while DTE is 38–52'); return; }
           const spot = getSpot() || getAtm();
@@ -8470,6 +8484,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           // PT/stop set on load, 21-DTE exit (manual in simulator).
           const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
           if (!reg) { toast('Daily history not loaded yet — IV Rank needs it; load the historical CSV first.'); return; }
+          if (regimeStale44(reg)) { toast(`IV Rank data stale — daily history ends ${reg.iso} (${regimeAgeDays44(reg)} days old), so today's regime is unknown. Commit fresh daily data, then reload.`); return; }
           const spot = getSpot() || getAtm();
           const dte = Math.round(expiryDte(state.expiry));
           if (!spot || !Number.isFinite(dte) || dte <= 0) { toast('No usable spot or expiry for the IV-Rank entry.'); return; }
@@ -11071,7 +11086,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const r700 = find(MANAGED_SIM_700);
         const d1 = find('Managed 1:4 Call Ratio Spread (3× Stop)');
         if (!iv || !r700 || !d1) return null;
-        const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+        const regRaw44 = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+        const regStale44 = regimeStale44(regRaw44);
+        const reg = regStale44 ? null : regRaw44;
         const ivr = reg ? reg.ivr : null;
         const regime = ivr == null ? null : ivRankRegimeFor(ivr).regime;
         const pcr = (typeof getPCR === 'function' && state.chain?.records?.data?.length) ? getPCR() : null;
@@ -11092,7 +11109,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const ratioTrendD1 = trend === 'bullish' ? 10 : trend === 'bearish' ? -18 : 4;
         const rows = [
           mk(iv, ivFit + ivTrend, [
-            regime ? `IV Rank ${ivr.toFixed(1)}% → ${regime} regime` + (regime === 'calendar' ? ' (defined debit, PT25/stop50)' : regime === 'condor' ? ' (16Δ/5Δ, small-n)' : ' (uncapped tail, small-n — demoted)') : 'IV Rank unknown — daily history not loaded',
+            regStale44 ? `IV Rank stale — daily history ends ${regRaw44.iso} (${regimeAgeDays44(regRaw44)}d old); regime unknown, not today's` : regime ? `IV Rank ${ivr.toFixed(1)}% → ${regime} regime` + (regime === 'calendar' ? ' (defined debit, PT25/stop50)' : regime === 'condor' ? ' (16Δ/5Δ, small-n)' : ' (uncapped tail, small-n — demoted)') : 'IV Rank unknown — daily history not loaded',
             'lowest DD/worst of the three; grid-selected calendar, model-priced legs',
           ]),
           mk(r700, ratioRegime + ratioTrend700, [
@@ -11104,14 +11121,14 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             'safer-DD ratio row; 3× stop is disaster insurance, uncapped rally tail',
           ]),
         ].sort((a, b) => b.score - a.score);
-        return { reg, ivr, regime, pcr, spot, trend, rows };
+        return { reg, ivr, regime, pcr, spot, trend, rows, regStale44, regLastIso44: regRaw44 ? regRaw44.iso : null };
       }
       function renderBestNow() {
         const body = $('#bestNowBody');
         if (!body) return null;
         const r = bestNowRanking();
         if (!r) { body.textContent = 'Strategy rows not loaded yet.'; return null; }
-        const head = `<div>Spot <b>${r.spot ? format(r.spot, 1) : '--'}</b> · IV Rank <b>${r.ivr == null ? '— (history not loaded)' : r.ivr.toFixed(1) + '% → ' + r.regime}</b> · PCR (OI) <b>${r.pcr == null ? '—' : r.pcr.toFixed(2)}</b> · Trend <b>${r.trend}</b> (EMA-50 + PCR, heuristic)</div>`
+        const head = `<div>Spot <b>${r.spot ? format(r.spot, 1) : '--'}</b> · IV Rank <b>${r.ivr == null ? (r.regStale44 ? '— (stale, history ends ' + r.regLastIso44 + ')' : '— (history not loaded)') : r.ivr.toFixed(1) + '% → ' + r.regime}</b> · PCR (OI) <b>${r.pcr == null ? '—' : r.pcr.toFixed(2)}</b> · Trend <b>${r.trend}</b> (EMA-50 + PCR, heuristic)</div>`
           + (r.trend === 'bearish' ? '<div class="negative"><b>Bearish tape:</b> both 1:4 rows are bullish structures — IV-Rank regime structure first, or wait; do not force a ratio entry.</div>' : '');
         body.innerHTML = head + r.rows.map((row, i) => {
           const t = row.t;
@@ -11140,6 +11157,16 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       }
       window.renderBestNow = renderBestNow;
       window.bestNowLoad = bestNowLoad;
+      // adjust44: later enhancement scripts run in their own scope —
+      // expose the helpers they call, or best-legs/OI panels silently
+      // render "unavailable" live while tests (same-scope hook) pass.
+      window.bestNowRanking = bestNowRanking;
+      window.deploySignal = deploySignal;
+      window.allBucketRows = allBucketRows;
+      window.marketSnapshot = marketSnapshot;
+      window.getOiRows = getOiRows;
+      window.getSpot = getSpot;
+      window.liveStrategyInfoHtml = liveStrategyInfoHtml;
       $('#bestNowPanel')?.addEventListener('click', (e) => {
         const btn = e.target.closest?.('[data-best-act]');
         if (!btn) return;
@@ -11497,8 +11524,13 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const __loadable25 = rows.find((r) => r.computed && !r.t.canvasRegime && !/Canvas A1/.test(r.t.name));
         if (loadBtn) { loadBtn.disabled = !__loadable25; loadBtn.dataset.name = __loadable25?.t.name || '';
           loadBtn.title = __loadable25 ? 'Load best loadable: ' + __loadable25.t.name
-            : 'No loadable strategy — top rows are non-replayable / regime-gated (e.g. Canvas A1 NO_TRADE has no fixed legs)'; }
-        body.innerHTML = rows.length ? rows.map((r, i) => `<tr class="${i === 0 ? 'fb-best' : ''}"><td>${i + 1}${i === 0 ? ' ★' : ''}</td><td><strong>${pfEsc(r.t.name)}</strong>${(r.note || !r.computed) ? '<br><span class="muted">' + pfEsc(r.note || 'not replayable') + ' — stored only, excluded from Load best</span>' : ''}${r.t.canvasRegime ? '<br><span class="muted">regime-gated: NO_TRADE = no entry / no fixed legs</span>' : ''}</td><td class="num">${Number(r.score).toLocaleString('en-IN',{minimumFractionDigits:1,maximumFractionDigits:1})}</td><td class="num">${r.computed ? formatMoney(r.computed.total) : '—'}</td><td class="num">${r.computed ? r.computed.winPct.toFixed(1) + '%' : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.dd) : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.worst) : '—'}</td><td class="num">${r.stored.pnl != null ? formatMoney(r.stored.pnl) + ' (' + r.stored.measure + ')' : '—'}</td><td class="num">${r.stored.win != null ? Number(r.stored.win).toFixed(1) + '%' : '—'}</td><td class="num">${r.margin != null ? formatMoney(r.margin) : '—'}</td><td>${r.defined ? 'Defined' : 'Uncapped/regime'}</td><td><button class="btn small" type="button" data-fb-load="${pfEsc(r.t.name)}">Load positions</button></td></tr>`).join('')
+            : 'No loadable strategy in this filtered list — rows are non-replayable / regime-gated (e.g. Canvas A1 NO_TRADE/stale has no fixed legs)';
+          const __lr44 = document.getElementById('findBestLoadReason44');
+          if (__lr44) __lr44.textContent = __loadable25 ? 'Load best = ' + __loadable25.t.name + ' (top loadable; A1/regime-gated rows excluded).'
+            : 'Load best disabled: no loadable row in this filtered list (regime-gated/non-replayable only) — loosen filters or use a row Load.'; }
+        body.innerHTML = rows.length ? rows.map((r, i) => `<tr class="${i === 0 ? 'fb-best' : ''}"><td>${i + 1}${i === 0 ? ' ★' : ''}</td><td><strong>${pfEsc(r.t.name)}</strong>${(r.note || !r.computed) ? '<br><span class="muted">' + pfEsc(r.note || 'not replayable') + ' — stored only, excluded from Load best</span>' : ''}${r.t.canvasRegime ? '<br><span class="muted">regime-gated: NO_TRADE = no entry / no fixed legs</span>' : ''}</td><td class="num">${Number(r.score).toLocaleString('en-IN',{minimumFractionDigits:1,maximumFractionDigits:1})}</td><td class="num">${r.computed ? formatMoney(r.computed.total) : '—'}</td><td class="num">${r.computed ? r.computed.winPct.toFixed(1) + '%' : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.dd) : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.worst) : '—'}</td><td class="num">${r.stored.pnl != null ? formatMoney(r.stored.pnl) + ' (' + r.stored.measure + ')' : '—'}</td><td class="num">${r.stored.win != null ? Number(r.stored.win).toFixed(1) + '%' : '—'}</td><td class="num">${r.margin != null ? formatMoney(r.margin) : '—'}</td><td>${r.defined ? 'Defined' : 'Uncapped/regime'}</td><td>${(() => { const __sig44 = (r.t.canvasRegime || r.t.ivRankSelector) ? deploySignal(r.t, marketSnapshot()) : null; return (__sig44 && __sig44.loadBlocked)
+          ? '<button class="btn small" type="button" disabled title="' + pfEsc(__sig44.loadBlockReason || __sig44.text) + '">Load unavailable</button><br><span class="muted" style="font-size:10.5px;">' + pfEsc(__sig44.loadBlockReason || __sig44.deployText) + '</span>'
+          : '<button class="btn small" type="button" data-fb-load="' + pfEsc(r.t.name) + '">Load positions</button>'; })()}</td></tr>`).join('')
           : '<tr><td colspan="12">No strategy passes these filters — loosen margin cap / win / defined-risk.</td></tr>';
         const cmp = $('#findBestCompare');
         if (cmp) {
@@ -12998,25 +13030,27 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // the regime + IVR/ADX so the verdict is auditable.
         if (t.ivRankSelector) {
           const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
-          if (!reg) return { cls: 'dep-unk', text: 'Deploy: Unknown — daily history not loaded', title: 'IV Rank needs the daily history (chain-data-daily.csv) — load it to get the calendar / condor / strangle regime.', deployText: 'Deploy: Unknown — no daily history', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: regime by 252-day IV Rank (<30 calendar, 30–60 condor, >60 strangle).' };
+          if (!reg) return { cls: 'dep-unk', loadBlocked: true, loadBlockReason: 'Daily history not loaded — IV Rank regime unknown, no legs to load.', text: 'Deploy: Unknown — daily history not loaded', title: 'IV Rank needs the daily history (chain-data-daily.csv) — load it to get the calendar / condor / strangle regime.', deployText: 'Deploy: Unknown — no daily history', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: regime by 252-day IV Rank (<30 calendar, 30–60 condor, >60 strangle).' };
+          if (regimeStale44(reg)) return { cls: 'dep-unk', loadBlocked: true, loadBlockReason: `Regime data stale — history ends ${reg.iso} (${regimeAgeDays44(reg)}d old); today's IV Rank unknown.`, text: `Deploy: Unknown — regime data stale (history ends ${reg.iso})`, title: `IV Rank was computed from the last observation ${reg.iso}, ${regimeAgeDays44(reg)} days ago — that is not today's regime. Commit fresh daily data, then reload.`, deployText: `Deploy: Unknown — stale regime (${reg.iso})`, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: regime by 252-day IV Rank, fresh history only.' };
           const mgmt = ivRankRegimeFor(reg.ivr);
           const regTxt = `IV Rank ${reg.ivr.toFixed(1)}% → ${mgmt.regime}`;
           if (mgmt.regime === 'calendar') {
             const frontMs = Date.parse(BacktestCore.isoDay(state.expiry) || state.expiry);
             const hasLong = (state.expiries || []).some((e) => { const gap = Math.round((Date.parse(BacktestCore.isoDay(e) || e) - frontMs) / 86400000); return gap >= 25 && gap <= 40; });
-            if (!hasLong) return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt + ', no expiry 25–40d after front', title: regTxt + '. Calendar regime needs a long expiry 25–40 days after the selected front expiry; none is listed — select a ~45-DTE front expiry.', deployText: 'Deploy: No — calendar, no long expiry', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: ' + regTxt + '.' };
+            if (!hasLong) return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt + ', no expiry 25–40d after front', title: regTxt + '. Calendar regime needs a long expiry 25–40 days after the selected front expiry; none is listed — select a ~45-DTE front expiry.', loadBlocked: true, loadBlockReason: 'Calendar regime but no expiry 25–40d after front — no validated legs to load.', deployText: 'Deploy: No — calendar, no long expiry', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: ' + regTxt + '.' };
           }
           if (__dte25 != null && (__dte25 < 38 || __dte25 > 52)) return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt + `, tenor ${Math.round(__dte25)} DTE outside validated 38–52`, title: regTxt + '; front expiry tenor outside 38–52 DTE blocks deploy.', deployText: `Deploy: No — tenor ${Math.round(__dte25)} DTE (need 38–52)`, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: ' + regTxt + ' + 38–52 DTE front tenor.' };
           return { cls: 'dep-yes', text: 'Deploy: Yes — ' + regTxt, title: regTxt + `. Load builds the ${mgmt.regime} legs at delta strikes, PT ${mgmt.pt}% / stop ${mgmt.stopLossPct}% of entry premium, exit 21 DTE.`, deployText: 'Deploy: Yes — ' + mgmt.regime, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: ' + regTxt + '.' };
         }
         if (t.canvasRegime) {
           const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
-          if (!reg) return { cls: 'dep-unk', text: 'Deploy: Unknown — daily history not loaded', title: 'The Canvas regime needs the daily history (chain-data-daily.csv) — load it to get a BULL / BEAR / NO_TRADE / RANGE verdict.', deployText: 'Deploy: Unknown — no daily history', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today.' };
+          if (!reg) return { cls: 'dep-unk', loadBlocked: true, loadBlockReason: 'Daily history not loaded — Canvas regime unknown, no A1 legs to load.', text: 'Deploy: Unknown — daily history not loaded', title: 'The Canvas regime needs the daily history (chain-data-daily.csv) — load it to get a BULL / BEAR / NO_TRADE / RANGE verdict.', deployText: 'Deploy: Unknown — no daily history', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today.' };
+          if (regimeStale44(reg)) return { cls: 'dep-unk', loadBlocked: true, loadBlockReason: `Regime data stale — history ends ${reg.iso} (${regimeAgeDays44(reg)}d old); today's Canvas gate unknown.`, text: `Deploy: Unknown — regime data stale (history ends ${reg.iso})`, title: `Canvas ${reg.regime} was computed from the last observation ${reg.iso}, ${regimeAgeDays44(reg)} days ago — that is not today's gate. Commit fresh daily data, then reload.`, deployText: `Deploy: Unknown — stale regime (${reg.iso})`, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today, fresh history only.' };
           const regTxt = `Canvas ${reg.regime} · IV Rank ${reg.ivr.toFixed(1)}% · ADX ${reg.adx.toFixed(1)}`;
           if ((reg.regime === 'BULL' || reg.regime === 'BEAR') && __dte25 != null && (__dte25 < 38 || __dte25 > 52)) return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt + `, tenor ${Math.round(__dte25)} DTE outside validated 38–52`, title: regTxt + '; tenor outside 38–52 DTE blocks deploy — re-check at a ~45-DTE expiry.', deployText: `Deploy: No — tenor ${Math.round(__dte25)} DTE (need 38–52)`, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime + 38–52 DTE tenor. ' + regTxt + '.' };
           if (reg.regime === 'BULL' || reg.regime === 'BEAR') return { cls: 'dep-yes', text: 'Deploy: Yes — ' + regTxt, title: regTxt + '. The Canvas regime passes today — load the row to build the EM 1:4 for today only.', deployText: 'Deploy: Yes — ' + reg.regime, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today. ' + regTxt + '.' };
-          if (reg.regime === 'NO_TRADE') return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt, title: regTxt + '. IV Rank is below 35 — no entry today; re-check tomorrow while DTE is 38–52.', deployText: 'Deploy: No — NO_TRADE', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today. ' + regTxt + '.' };
-          return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt, title: regTxt + '. A1 entered no iron condor in the validated window — no legs load on a RANGE day; re-check tomorrow while DTE is 38–52.', deployText: 'Deploy: No — RANGE', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today. ' + regTxt + '.' };
+          if (reg.regime === 'NO_TRADE') return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt, title: regTxt + '. IV Rank is below 35 — no entry today; re-check tomorrow while DTE is 38–52.', loadBlocked: true, loadBlockReason: 'Canvas NO_TRADE today — A1 has no entry and no fixed legs to load; re-check tomorrow while DTE is 38–52.', deployText: 'Deploy: No — NO_TRADE', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today. ' + regTxt + '.' };
+          return { cls: 'dep-no', text: 'Deploy: No — ' + regTxt, title: regTxt + '. A1 entered no iron condor in the validated window — no legs load on a RANGE day; re-check tomorrow while DTE is 38–52.', loadBlocked: true, loadBlockReason: 'Canvas RANGE today — A1 entered no iron condor, no legs to load; re-check tomorrow while DTE is 38–52.', deployText: 'Deploy: No — RANGE', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today. ' + regTxt + '.' };
         }
         if (/Short Straddle/.test(name)) {
           if (mkt.vix === null) return { cls: 'dep-unk', text: 'Deploy: Unknown — no live VIX', title: 'The short straddle is gated on India VIX (12–20) and no live VIX is available right now.', deployText: 'Deploy: Unknown — no live VIX', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for the short straddle: India VIX 12–20 — no live VIX is available right now.' };
@@ -13586,8 +13620,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             ${liveStrategyInfoHtml(t)}
             ${groupNote}${fullNote}
             <div class="sl-pop">${pop}</div>
-            <div class="info-actions"><button type="button" class="info-load-btn" onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')">Load strategy</button>
-            <span class="muted" style="font-size:10.5px;">${active === t.name ? 'Currently loaded in Positions.' : 'Loads into Positions (left, below) with its tested management.'}</span>${sig.cls !== 'dep-yes' ? `<span class="negative" style="font-size:10.5px;font-weight:700;">${sig.deployText} — Load is for inspection; do not deploy until the gate passes.</span>` : ''} <a href="#selectedBtPanel" style="font-size:10.5px;">Backtest results below ↓</a></div>
+            <div class="info-actions"><button type="button" class="info-load-btn" ${sig.loadBlocked ? 'disabled title="' + esc(sig.loadBlockReason || sig.text) + '"' : ''} onclick="event.stopPropagation();loadTemplate('${esc(t.name)}')">${sig.loadBlocked ? 'Load unavailable — gate' : 'Load strategy'}</button>
+            <span class="muted" style="font-size:10.5px;">${sig.loadBlocked ? esc(sig.loadBlockReason || sig.text) : active === t.name ? 'Currently loaded in Positions.' : 'Loads into Positions (left, below) with its tested management.'}</span>${sig.cls !== 'dep-yes' ? `<span class="negative" style="font-size:10.5px;font-weight:700;">${sig.deployText} — Load is for inspection; do not deploy until the gate passes.</span>` : ''} <a href="#selectedBtPanel" style="font-size:10.5px;">Backtest results below ↓</a></div>
           </div>`;
         };
         const bucketHtml = bucket.length ? `<div class="strat-group-head"><span>45-DTE Range · ±1000 pts</span><span class="strat-group-count">${bucket.length}</span></div>${bucket.map((t) => tagHtml(t, true)).join('')}` : '';
@@ -25049,6 +25083,16 @@ window.renderTradeLedger = function() {
             // gate said Deploy No and Load was disabled, so the user
             // could not even preview/paper-trade. Load stays enabled
             // for preview/paper with a warning; deploy remains No.
+            if(sig.loadBlocked){
+              btn.disabled=true;
+              btn.title=sig.loadBlockReason||sig.text;
+              if(btn.dataset.bestAct==='load')btn.textContent='Load unavailable — gate';
+              if(!btn.parentNode.querySelector('.best-block44')){const s=document.createElement('span');
+                s.className='best-block44 negative';s.style.cssText='font-size:11px;font-weight:700';
+                s.textContent=(sig.loadBlockReason||sig.deployText);
+                btn.parentNode.appendChild(s);}
+              return;
+            }
             btn.disabled=false;
             if(sig.cls==='dep-no'){
               btn.title=sig.text+' Load is preview/paper only — deploy gate stays No.';
@@ -25190,8 +25234,11 @@ window.renderTradeLedger = function() {
         add('No duplicate runtime ids',(()=>{const ids=[...document.querySelectorAll('[id]')].map(e=>e.id);return new Set(ids).size===ids.length;})(),'runtime id scan');
         add('Canvas graphs labelled',[...document.querySelectorAll('canvas')].every(c=>c.getAttribute('aria-label')||c.title||c.id),'canvas id/aria scan');
         const el=document.getElementById('healthBody25');
-        if(el)el.innerHTML=checks.map(c=>'<div>'+(c.ok?'✅':'⚠')+' <b>'+pfEsc(c.name)+'</b> <span class="muted">'+pfEsc(c.detail)+'</span></div>').join('')
-          +'<div class="muted" style="margin-top:4px;">Checked '+new Date().toLocaleTimeString()+' · stored validated figures govern; computed/model figures labelled.</div>';
+        if(el){el.dataset.checkedAt=String(Date.now());
+          const __warn44=checks.filter(c=>!c.ok).length;
+          el.innerHTML='<div><b>'+(checks.length-__warn44)+'/'+checks.length+' checks pass'+(__warn44?' · ⚠ '+__warn44+' warning(s) below':'')+'</b> <span class="muted">Checked '+new Date().toLocaleTimeString()+' · auto-refreshes every 60s while visible · Health = UI checks only, not a deploy signal — check tenor/regime/stale above.</span></div>'
+          +checks.map(c=>'<div>'+(c.ok?'✅':'⚠')+' <b>'+pfEsc(c.name)+'</b> <span class="muted">'+pfEsc(c.detail)+'</span></div>').join('')
+          +'<div class="muted" style="margin-top:4px;">Stored validated figures govern; computed/model figures labelled.</div>';}
         return checks;
       }
       function mountHealth25(){
@@ -25200,7 +25247,7 @@ window.renderTradeLedger = function() {
         const d=document.createElement('div');d.id='healthPanel25';
         d.style.cssText='border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:11.5px;line-height:1.6';
         d.innerHTML='<b>System health check</b> <button class="btn small" type="button" id="healthRun25">▶ Run self-test</button>'
-          +'<div id="healthBody25" class="muted">Not run yet.</div>';
+          +'<div id="healthBody25" class="muted">Not run yet — runs automatically after load, then every 60s while visible.</div>';
         anchor.after(d);
         document.getElementById('healthRun25').addEventListener('click',healthCheck25);
       }
@@ -28002,19 +28049,19 @@ window.__adjust33={showStartBar:showStartBar33,hideStartBar:hideStartBar33,syncS
 function marginBuffer(margin,pct){return isFinite(margin)?Math.round(margin*(1+((pct===0||isFinite(pct))?pct:15)/100)):NaN}
 function beDistance(spot,be){return (isFinite(spot)&&isFinite(be))?Math.round(be-spot):NaN}
 function quickStrike(spot,delta,type,dte,iv){if(!window.PayoffMath||!PayoffMath.optionGreeks||!(spot>0))return NaN;var best=NaN,bd=1e9;for(var k=Math.round(spot*0.8/50)*50;k<=spot*1.2;k+=50){var g=PayoffMath.optionGreeks(type,spot,k,Math.max(dte,1)/365,(iv||13)/100);var d=Math.abs(Math.abs(g.delta)-delta);if(d<bd){bd=d;best=k}}return best}
-function refresh(){var out=el('enh34Out');if(!out)return;var spot=num((el('dashSpot')||el('mktSpot')||{}).textContent);var bes=(String((el('mBreakeven')||{}).textContent||'').match(/[\d,]+/g)||[]).map(function(x){return num(x)}).filter(function(x){return x>1000});var be=bes[0],mg=num((el('mMargin')||{}).textContent);var pctRaw=num((el('enh34Buffer')||{}).value);var pct=isFinite(pctRaw)?pctRaw:15;var d=beDistance(spot,be);out.textContent='Breakeven(s): '+(bes.length&&spot>1000?bes.map(function(b){var dd=Math.round(b-spot);return Math.round(b).toLocaleString('en-IN')+' ('+(dd>=0?'+':'')+dd.toLocaleString('en-IN')+' pts)'}).join(' · '):'load legs')+' · Margin +'+pct+'% buffer: '+(isFinite(mg)?'₹'+marginBuffer(mg,pct).toLocaleString('en-IN')+' (est. margin ₹'+mg.toLocaleString('en-IN')+')':'load legs')+' · T+0 dotted = today model, solid = expiry. Exit: validated stop/PT on card, honour stop, 21-DTE/PT50 only where tested.'}
-function quick(){var spot=num((el('enh34Spot')||{}).value),delta=num((el('enh34Delta')||{}).value),type=(el('enh34Type')||{}).value||'CE',dte=num((el('enh34Dte')||{}).value),iv=num((el('enh34Iv')||{}).value);var o0=el('enh34QuickOut');if(!(delta>0&&delta<1)){if(o0)o0.textContent='Delta must be between 0 and 1 (e.g. 0.20) — not searched.';return}if(!(dte>0))dte=45;if(!(iv>0))iv=13;var k=quickStrike(spot,delta,type,dte,iv);var o=el('enh34QuickOut');if(o)o.textContent=isFinite(k)?('Quick build: '+type+' strike '+k.toLocaleString('en-IN')+' ≈ '+delta+'Δ (model, verify live chain premium/delta before entry; use Option Chain B/S to add leg)'):'Enter spot (model unavailable)'}
+function spotNow44(){var a=num((el('dashSpot')||{}).textContent);if(a>1000)return a;var b=num((el('mktSpot')||{}).textContent);return b>1000?b:NaN}function refresh(manual){var out=el('enh34Out');if(!out)return;if(!manual&&document.hidden)return;var spot=spotNow44();var bes=(String((el('mBreakeven')||{}).textContent||'').match(/[\d,]+/g)||[]).map(function(x){return num(x)}).filter(function(x){return x>1000});var be=bes[0],mg=num((el('mMargin')||{}).textContent);var pctRaw=num((el('enh34Buffer')||{}).value);var pct=isFinite(pctRaw)?pctRaw:15;var d=beDistance(spot,be);var __txt44='Breakeven(s): '+(bes.length&&spot>1000?bes.map(function(b){var dd=Math.round(b-spot);return Math.round(b).toLocaleString('en-IN')+' ('+(dd>=0?'+':'')+dd.toLocaleString('en-IN')+' pts)'}).join(' · '):'load legs')+' · Margin +'+pct+'% buffer: '+(isFinite(mg)?'₹'+marginBuffer(mg,pct).toLocaleString('en-IN')+' (est. margin ₹'+mg.toLocaleString('en-IN')+')':'load legs')+' · T+0 dotted = today model, solid = expiry. Exit: validated stop/PT on card, honour stop, 21-DTE/PT50 only where tested.';if(out.textContent!==__txt44)out.textContent=__txt44;var st44=el('enh34Stamp');if(st44&&(manual||out.dataset.t44!==__txt44)){out.dataset.t44=__txt44;st44.textContent=' Updated '+new Date().toLocaleTimeString()+(manual?' (manual refresh)':'');}}
+function quick(){var spot=num((el('enh34Spot')||{}).value);if(!(spot>1000)){spot=spotNow44();if(spot>1000&&el('enh34Spot'))el('enh34Spot').value=Math.round(spot)}var _q44=0,delta=num((el('enh34Delta')||{}).value),type=(el('enh34Type')||{}).value||'CE',dte=num((el('enh34Dte')||{}).value),iv=num((el('enh34Iv')||{}).value);var o0=el('enh34QuickOut');if(!(delta>0&&delta<1)){if(o0)o0.textContent='Delta must be between 0 and 1 (e.g. 0.20) — not searched.';return}if(!(dte>0))dte=45;if(!(iv>0))iv=13;var k=quickStrike(spot,delta,type,dte,iv);var o=el('enh34QuickOut');if(o)o.textContent=isFinite(k)?('Quick build: '+type+' strike '+k.toLocaleString('en-IN')+' ≈ '+delta+'Δ (model, verify live chain premium/delta before entry; use Option Chain B/S to add leg)'):'Enter spot (model unavailable)'}
 function init(){if(el('enh34Panel'))return;var d=document.createElement('section');d.id='enh34Panel';d.setAttribute('aria-label','Enhancements: breakeven distance margin buffer quick build');d.style.cssText='margin:10px;padding:12px;border:1px solid var(--border,#cbd5e1);border-radius:10px;background:var(--card,#fff)';
-d.innerHTML='<h2 style="margin:0 0 6px">Enhancements — clarity &amp; quick build</h2><p id="enh34Out" aria-live="polite"></p><label>Margin buffer % <input id="enh34Buffer" type="number" value="15" min="0" max="100" style="width:70px"></label> <button id="enh34Refresh" type="button">Refresh clarity</button><hr><b>Quick build by delta</b> <label>Spot <input id="enh34Spot" type="number" placeholder="25900" style="width:90px"></label> <label>Delta <input id="enh34Delta" type="number" step="0.05" value="0.20" style="width:70px"></label> <select id="enh34Type" aria-label="Option type"><option>CE</option><option>PE</option></select> <label>DTE <input id="enh34Dte" type="number" value="45" style="width:60px"></label> <label>IV% <input id="enh34Iv" type="number" value="13" style="width:60px"></label> <button id="enh34Quick" type="button">Find strike</button><p id="enh34QuickOut" aria-live="polite"></p><p>Regime backtest: check Find Best stored DD/profit factor + monthly split before deploy; stress sliders spot/IV/time update T+0 Greeks live above.</p>';
-document.body.appendChild(d);el('enh34Refresh').addEventListener('click',refresh);el('enh34Quick').addEventListener('click',quick);refresh();setInterval(refresh,5000)}
+d.innerHTML='<h2 style="margin:0 0 6px">Enhancements — clarity &amp; quick build</h2><p id="enh34Out"></p><label>Margin buffer % <input id="enh34Buffer" type="number" value="15" min="0" max="100" style="width:70px"></label> <button id="enh34Refresh" type="button">Refresh clarity</button><span id="enh34Stamp" class="muted" style="font-size:11px;"></span><hr><b>Quick build by delta</b> <label>Spot <input id="enh34Spot" type="number" placeholder="25900" style="width:90px"></label> <label>Delta <input id="enh34Delta" type="number" step="0.05" value="0.20" style="width:70px"></label> <select id="enh34Type" aria-label="Option type"><option>CE</option><option>PE</option></select> <label>DTE <input id="enh34Dte" type="number" value="45" style="width:60px"></label> <label>IV% <input id="enh34Iv" type="number" value="13" style="width:60px"></label> <button id="enh34Quick" type="button">Find strike</button><p id="enh34QuickOut" aria-live="polite"></p><p>Regime backtest: check Find Best stored DD/profit factor + monthly split before deploy; stress sliders spot/IV/time update T+0 Greeks live above.</p>';
+document.body.appendChild(d);el('enh34Refresh').addEventListener('click',function(){refresh(true)});el('enh34Quick').addEventListener('click',quick);var bf44=el('enh34Buffer');if(bf44)bf44.addEventListener('input',function(){refresh(true)});refresh(true);setInterval(function(){refresh(false)},5000)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-window.__adjust34={marginBuffer:marginBuffer,beDistance:beDistance,quickStrike:quickStrike,refresh:refresh,quick:quick};})();
+window.__adjust34={marginBuffer:marginBuffer,beDistance:beDistance,quickStrike:quickStrike,refresh:refresh,quick:quick,spotNow44:spotNow44};})();
 </script>
 <script>/*adjust34b gemini gaps*/
 (function(){function el(id){return document.getElementById(id)}
 function badge(risk){return risk==='defined'?'Defined risk — max loss capped':risk==='unlimited'?'Unlimited tail — stop required':'Check tail before deploy'}
 function preset(name){var m={crash:{spot:-5,iv:5,days:0},rally:{spot:5,iv:-3,days:0},flat:{spot:0,iv:-2,days:7},volspike:{spot:-2,iv:10,days:0}};return m[name]||m.flat}
-function applyPreset(name){var v=preset(name);var ss=el('scenarioSpot');if(ss){var base=parseFloat(String((el('dashSpot')||el('mktSpot')||{}).textContent||'').replace(/[^0-9.]/g,''));if(isFinite(base)&&base>0){ss.value=Math.round(base*(1+v.spot/100));ss.dispatchEvent(new Event('input',{bubbles:true}));ss.dispatchEvent(new Event('change',{bubbles:true}))}}[['scenarioIvShift',v.iv],['scenarioDte',v.days]].forEach(function(x){var e=el(x[0]);if(e){e.value=x[1];e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}});var o=el('enh34PresetOut');if(o)o.textContent='Scenario preset '+name+': spot '+(v.spot>=0?'+':'')+v.spot+'%, IV '+(v.iv>=0?'+':'')+v.iv+' pts, +'+v.days+' days — model T+0, not forecast. Check Greeks/BE distance.'}
+function applyPreset(name){var v=preset(name);var ss=el('scenarioSpot');if(ss){var base=(function(){var a=parseFloat(String((el('dashSpot')||{}).textContent||'').replace(/[^0-9.]/g,''));if(a>1000)return a;return parseFloat(String((el('mktSpot')||{}).textContent||'').replace(/[^0-9.]/g,''))})();if(isFinite(base)&&base>0){ss.value=Math.round(base*(1+v.spot/100));ss.dispatchEvent(new Event('input',{bubbles:true}));ss.dispatchEvent(new Event('change',{bubbles:true}))}}[['scenarioIvShift',v.iv],['scenarioDte',v.days]].forEach(function(x){var e=el(x[0]);if(e){e.value=x[1];e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}});var o=el('enh34PresetOut');if(o)o.textContent='Scenario preset '+name+': spot '+(v.spot>=0?'+':'')+v.spot+'%, IV '+(v.iv>=0?'+':'')+v.iv+' pts, +'+v.days+' days — model T+0, not forecast. Check Greeks/BE distance.'}
 function debrief(){var o=el('enh34Debrief');if(o)o.textContent='Play debrief: Did price cross breakeven? Did stop/PT trigger first? Was tail capped? Log journal: followed plan / early exit / oversized.'}
 function init(){if(el('enh34Gemini'))return;var d=document.createElement('section');d.id='enh34Gemini';d.style.cssText='margin:10px;padding:12px;border:1px solid var(--border,#cbd5e1);border-radius:10px;background:var(--card,#fff)';
 d.innerHTML='<h2 style="margin:0 0 6px">Why this trade? Guided check</h2><p><span id="enh34Badge">'+badge('unlimited')+'</span> · Why: regime + tenor + BE distance must agree; if any fails, do not deploy.</p><p>Guided templates: Defined-risk range · Bullish 1:4 (tail) · Calendar (IVR&lt;30) — pick in Start bar, then Backtest → Paper.</p><label>Target spot scrubber <input id="enh34Target" type="range" min="-10" max="10" step="0.5" value="0" aria-label="Target spot percent scrubber"></label> <span id="enh34TargetOut">0%</span><p>Crosshair: hover payoff for BE/Greeks numbers; keyboard ←/→ steps Play day, Esc closes help.</p><div>Scenario presets: <button type="button" data-preset34="crash">Crash</button> <button type="button" data-preset34="rally">Rally</button> <button type="button" data-preset34="flat">Flat +7d</button> <button type="button" data-preset34="volspike">Vol spike</button></div><p id="enh34PresetOut" aria-live="polite"></p><button id="enh34DebriefBtn" type="button">Play sandbox debrief</button><p id="enh34Debrief" aria-live="polite"></p><p>Onboarding: 1 Pick → 2 Deploy/expiry → 3 Backtest → 4 Paper. Never live first.</p>';
@@ -28029,12 +28076,12 @@ function beDistances(spot,bes){if(!isFinite(spot)||!bes||!bes.length)return'load
 function rrReconcile(rr,stop,pt){return 'Reward:risk '+(isFinite(rr)?rr.toFixed(2):'— (uncapped: judge by validated stop, not max loss)')+' · Stop '+(stop||'—')+' · PT '+(pt||'—')+' — one plan: honour stop first, PT second'}
 function contextText(sel,loaded,bt){return 'Selected: '+(sel||'none')+' | Loaded legs: '+(loaded||'none')+' | Backtested: '+(bt||'none')+((sel&&loaded&&sel!==loaded)?' ⚠ selected ≠ loaded — Load to trade it':'')}
 function prunePastExpiries(sel,today){if(!sel)return 0;var n=0,mon={Jan:'01',Feb:'02',Mar:'03',Apr:'04',May:'05',Jun:'06',Jul:'07',Aug:'08',Sep:'09',Oct:'10',Nov:'11',Dec:'12'};Array.prototype.slice.call(sel.options).forEach(function(o){var t=String(o.value||o.textContent),m=t.match(/20\d\d-\d\d-\d\d/),iso=m?m[0]:null;if(!iso){var d=t.match(/(\d{1,2})[- ](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[- ](20\d\d)/);if(d)iso=d[3]+'-'+mon[d[2]]+'-'+('0'+d[1]).slice(-2)}if(iso&&iso<today&&!o.selected){o.remove();n++}});return n}
-function syncQuick(){var spot=num(txt(el('dashSpot')||el('mktSpot')));var s=el('enh34Spot');if(s&&spot>1000&&!s.dataset.touched)s.value=Math.round(spot);var ex=el('expirySelect');var d=el('enh34Dte');if(d&&ex){var m=txt(ex.options[ex.selectedIndex]).match(/(\d+)\s*DTE/i);if(m&&!d.dataset.touched)d.value=m[1]}}
+function syncQuick(){var spot=num(txt(el('dashSpot')));if(!(spot>1000))spot=num(txt(el('mktSpot')));var s=el('enh34Spot');if(s&&spot>1000&&!s.dataset.touched)s.value=Math.round(spot);var ex=el('expirySelect');var d=el('enh34Dte');if(d&&ex){var m=txt(ex.options[ex.selectedIndex]).match(/(\d+)\s*DTE/i);if(m&&!d.dataset.touched)d.value=m[1]}}
 function moveEnhancements(){var f=document.querySelector('footer.footnote');['enh34Panel','enh34Gemini'].forEach(function(id){var e=el(id);if(e&&f&&e.compareDocumentPosition(f)&4)f.parentNode.insertBefore(e,f)})}
 function fewerOverlays(){document.querySelectorAll('input[type=checkbox]').forEach(function(c){var l=(c.closest('label')?c.closest('label').textContent:'')+(c.id||'');if(/call oi|put oi|OI wall|max pain|PCR|expected move|1σ|sigma/i.test(l)&&c.checked&&!c.dataset.user35){c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}))}c.addEventListener('change',function(){c.dataset.user35='1'})})}
 function refresh(){var b=el('ctx35');if(!b)return;var sel=txt(el('selBtName'))||txt(document.querySelector('.strategy-tag.selected .sl-name-text,.strat-tag.selected .sl-name-text'));var loadedEl=document.querySelector('#positionsTitle,#positionTitle');var loaded=txt(loadedEl).replace(/^POSITIONS\s*[—-]\s*/i,'');if(!loaded||/^custom/i.test(loaded))loaded=sel&&document.querySelector('.strategy-tag.selected')?sel:loaded;var bt=txt(el('selBtName'));var ct=el('ctxText35');if(ct)ct.textContent=contextText(sel,loaded,bt);
 var ageM=document.body.textContent.match(/(\d+(?:\.\d+)?)\s*min old/)||document.body.textContent.match(/(\d+)\s*day\(s\) behind/);var age=ageM?parseFloat(ageM[1])*(/day/.test(ageM[0])?1440:1):NaN;var dep=el('deploy35');if(dep)dep.textContent='| '+staleDowngrade(age,'Deploy check');
-var spot=num(txt(el('dashSpot')||el('mktSpot')));var bes=(txt(el('mBreakeven')).match(/[\d,]+/g)||[]).map(function(x){return num(x)}).filter(function(x){return x>1000});var out=el('enh34Out');if(out&&bes.length&&spot>1000)out.textContent=out.textContent.replace(/(?:Breakeven distance:|Breakeven\(s\):)[^·]*/,'Breakeven(s): '+beDistances(spot,bes)+' ');
+var spot=num(txt(el('dashSpot')));if(!(spot>1000))spot=num(txt(el('mktSpot')));var bes=(txt(el('mBreakeven')).match(/[\d,]+/g)||[]).map(function(x){return num(x)}).filter(function(x){return x>1000});var out=el('enh34Out');if(out&&bes.length&&spot>1000)out.textContent=out.textContent.replace(/(?:Breakeven distance:|Breakeven\(s\):)[^·]*/,'Breakeven(s): '+beDistances(spot,bes)+' ');
 var h=el('healthBody25');if(h&&/✅|PASS/.test(h.textContent)&&!/not a deploy/i.test(h.textContent))h.innerHTML+='<div>⚠ Health = UI checks only, not a deploy signal — check tenor/regime/stale above.</div>';
 var btPanel=el('selectedBtPanel');if(btPanel&&!el('recon35')){var r=document.createElement('p');r.id='recon35';r.textContent='How to read: COMPUTED = this panel replay (Day-by-Day/managed engine, its costs/management). STORED VALIDATED = card figures from the validation harness — those govern deploy. Totals differ by convention/management; that gap alone is not an error. One trade per weekly expiry; weekly 45-DTE entries overlap, so several sets are open together.';btPanel.appendChild(r)}
 syncQuick();prunePastExpiries(el('expirySelect'),new Date().toISOString().slice(0,10));}
@@ -28069,11 +28116,13 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
    try{ const tmp=document.createElement('div'); tmp.innerHTML=(typeof liveStrategyInfoHtml==='function')?liveStrategyInfoHtml(t):'';
      const lg=tmp.querySelector('.info-live-legs'); if(lg) legsTxt=lg.textContent.trim().replace(/\s+/g,' · '); }catch(_){}
    const sr=oc?('S1 '+(oc.supports[0]?oc.supports[0].strike:'--')+' · R1 '+(oc.resistances[0]?oc.resistances[0].strike:'--')+' · PCR '+(oc.pcr==null?'--':oc.pcr.toFixed(2))+' · MaxPain '+(oc.maxPain||'--')):'OI unavailable — refresh chain';
-   const esc42=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); const top3=r.rows.slice(0,3).map((x,i)=>'#'+(i+1)+' '+esc42(x.t.name)).join(' · '); el.innerHTML='<b>Best legs to trade (ranking aid, stored 45-DTE after-tax governs):</b> '+top3+'<br>#1 legs: '+esc42(legsTxt)+
+   const esc42=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); const top3=r.rows.slice(0,3).map((x,i)=>'#'+(i+1)+' '+esc42(x.t.name)).join(' · '); const __html44='<b>Best legs to trade (ranking aid, stored 45-DTE after-tax governs):</b> '+top3+'<br>#1 legs: '+esc42(legsTxt)+
     '<br><span class="muted">Ranking: stored win/DD + regime/trend fit only — deploy/tenor gate, margin and tail are NOT applied here; check Deploy signal + info panel before loading. OI context (heuristic, not backtested): '+sr+
     '. Quote/OI as of loaded chain (check Last close / stale label above — stale or wide-spread legs are not current best legs). Model estimate under displayed assumptions; not a guarantee. Adjustment: follow Adjustment Advisor below; compare adjust vs do-nothing (before/after max profit/loss, costs, margin shown there) before loading any adjustment.</span> '+
     '<button class="btn small" type="button" id="bestLegsLoad39">Load #1 positions</button>';
+   if(el.dataset.html44!==__html44){el.dataset.html44=__html44;el.innerHTML=__html44;
    const b=$('#bestLegsLoad39'); if(b)b.onclick=()=>{ if(typeof bestNowLoad==='function')bestNowLoad(t.name,false); };
+   if(window.__adjust44&&window.__adjust44.gateBestLegs44)window.__adjust44.gateBestLegs44();}
    window.__bestLegs39={name:t.name,legs:legsTxt,oi:oc};
   }catch(e){ el.textContent='Best legs to trade: unavailable ('+(e&&e.message)+')'; }
  }
@@ -28083,7 +28132,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
  function agentStatus39(){
   const host=$('#mainPanel-more')||document.body; if(!host||$('#agentStatus39'))return;
   const d=document.createElement('div');d.id='agentStatus39';d.style.cssText='margin:10px;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px';
-  d.innerHTML='<b>Continuous improve agent:</b> daily ~8:52 PM EST — design screenshot, free-AI no-login cross-check (text/screenshot provenance reported), code audit, strategy backtest, report. <b>No upload/commit without your approval; no live trading.</b> Last verified build: adjust42 1a01abc/371, tests 348/348 (adjust43 Duck verification round in preparation).';
+  d.innerHTML='<b>Continuous improve agent:</b> daily ~8:52 PM EST — design screenshot, free-AI no-login cross-check (text/screenshot provenance reported), code audit, strategy backtest, report. <b>No upload/commit without your approval; no live trading.</b> Last verified build: adjust43 0517601/372, tests 351/351 (adjust44 live-caveat round in preparation).';
   host.appendChild(d);
  }
  setTimeout(agentStatus39,1000);
@@ -28123,10 +28172,10 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
   if(ctx&&!el('ctx42')){var sp=document.createElement('span');sp.id='ctx42';ctx.appendChild(sp);}
   function refreshCtx(){
     var out=el('ctx42'); if(!out)return;
-    var spot=txt(el('dashSpot')||el('mktSpot'));
+    var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust43 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust44 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   refreshCtx(); setInterval(refreshCtx,5000);
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -28181,7 +28230,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust43 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust44 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -28213,6 +28262,46 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
   window.__adjust43={refresh43:refresh43};
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init43,900)});else setTimeout(init43,900);
+})();
+</script>
+<script>/* adjust44 live caveats: health auto-refresh/stale label, best-legs load gate */
+(function(){
+ function el(id){return document.getElementById(id)}
+ function healthAgeMs44(){var h=el('healthBody25');var t=h&&Number(h.dataset.checkedAt);return t?Date.now()-t:null}
+ function rerunHealth44(force){
+   if(document.hidden&&!force)return false;
+   var age=healthAgeMs44();
+   if(!force&&age!=null&&age<55000)return false;
+   try{if(window.__adjust25&&window.__adjust25.healthCheck25){window.__adjust25.healthCheck25();return true}}catch(_){}
+   return false;
+ }
+ function markHealthStale44(){
+   var h=el('healthBody25');if(!h)return;
+   var age=healthAgeMs44();
+   var stale=age!=null&&age>90000;
+   var tag=el('healthStale44');
+   if(stale&&!tag){tag=document.createElement('div');tag.id='healthStale44';tag.className='negative';tag.style.fontWeight='700';
+     tag.textContent='Health result stale ('+Math.round(age/1000)+'s old) - re-running';h.prepend(tag);rerunHealth44(true);}
+   else if(!stale&&tag)tag.remove();
+ }
+ function gateBestLegs44(){
+   var b=el('bestLegsLoad39');if(!b||!window.__bestLegs39)return;
+   try{
+     if(typeof deploySignal!=='function'||typeof allBucketRows!=='function'||typeof marketSnapshot!=='function')return;
+     var t=allBucketRows().find(function(x){return x.name===window.__bestLegs39.name});
+     if(!t)return;var sig=deploySignal(t,marketSnapshot());
+     if(sig&&sig.loadBlocked){b.disabled=true;b.title=sig.loadBlockReason||sig.text;b.textContent='Load #1 unavailable - gate';
+       if(!el('bestLegsBlock44')){var s=document.createElement('span');s.id='bestLegsBlock44';s.className='negative';s.style.cssText='font-size:11px;font-weight:700;margin-left:6px';s.textContent=sig.loadBlockReason||sig.deployText;b.parentNode.appendChild(s);}}
+   }catch(_){}
+ }
+ function init44(){
+   setTimeout(function(){rerunHealth44(true)},6000);
+   setInterval(function(){rerunHealth44(false);markHealthStale44();gateBestLegs44()},15000);
+   document.addEventListener('visibilitychange',function(){if(!document.hidden){rerunHealth44(false);markHealthStale44();}});
+   setTimeout(gateBestLegs44,1200);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init44,1000)});else setTimeout(init44,1000);
+ window.__adjust44={healthAgeMs44:healthAgeMs44,rerunHealth44:rerunHealth44,markHealthStale44:markHealthStale44,gateBestLegs44:gateBestLegs44};
 })();
 </script>
 </body>

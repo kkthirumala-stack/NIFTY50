@@ -2417,18 +2417,30 @@ test('round 10 (canvas A1): load builds the EM legs on a BULL day and refuses on
   page.ctx.historicalCsv = B.parseCsv(fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8'));
   const mkt = { vix: null, pcr: 1.0, ivPct: 10, regime: 'FLAT' };
   const a1Row = T.allBucketRows().find((t) => t.name === CV_A1);
-  // Deploy pill with no history would be Unknown; with history the
-  // real today (last obs 2026-11-27, IVR 27.3) is NO_TRADE.
+  // adjust44: at real today the stage history is stale (>4d), so the
+  // gate is Unknown/stale + loadBlocked — never NO_TRADE-as-today.
+  const staleSig = T.deploySignal(a1Row, mkt);
+  if (staleSig.cls === 'dep-unk') {
+    assert.equal(staleSig.loadBlocked, true, 'stale A1 load blocked');
+    assert.ok(/stale/i.test(staleSig.title + staleSig.loadBlockReason), 'stale reason named');
+  }
+  // Fresh NO_TRADE day (2025-03-18, IVR 10.4): pill No, load blocked.
+  const RealDate = Date;
+  class FakeDateNT extends RealDate {
+    constructor(...a) { super(...(a.length ? a : ['2025-03-18T12:00:00Z'])); }
+    static now() { return RealDate.parse('2025-03-18T12:00:00Z'); }
+  }
+  page.ctx.Date = FakeDateNT;
   const noTrade = T.deploySignal(a1Row, mkt);
   assert.equal(noTrade.cls, 'dep-no', 'deploy pill is No on NO_TRADE');
-  assert.ok(/NO_TRADE|BULL|RANGE|BEAR|tenor|DTE/i.test(noTrade.title), 'deploy title names regime/tenor gate: '+noTrade.title); // adjust36: expiry-day IV % fix moved IVR, regime no longer hardcoded NO_TRADE
+  assert.equal(noTrade.loadBlocked, true, 'NO_TRADE A1 load disabled with reason');
+  assert.ok(/NO_TRADE/.test(noTrade.loadBlockReason), 'load block reason names NO_TRADE');
   T.loadTemplate(CV_A1);
   await flush();
   assert.equal(T.state.legs.length, 0, 'NO_TRADE today: no legs load');
   assert.notEqual(T.state.activeTemplateName, CV_A1, 'NO_TRADE today: A1 is not the active template');
   // Stub the date to a BULL day (2026-11-06; the fake chain expiry
   // 08-Dec-2026 is 32 DTE): BUY 1 CE 26000 / SELL 4 CE 26650.
-  const RealDate = Date;
   class FakeDate extends RealDate {
     constructor(...a) { super(...(a.length ? a : ['2026-11-06T12:00:00Z'])); }
     static now() { return RealDate.parse('2026-11-06T12:00:00Z'); }
@@ -5615,7 +5627,7 @@ test('adjust37: live tab fails — BE strip, portfolio expiry, risk output, quan
  const ratio=fs.readFileSync(path.join(__dirname,'Nifty_50_1-4_Ratio_Strategy_Builder.html'),'utf8');
  // BE strip reads real spot ids, all BEs with signed pts
  assert.ok(!src.includes("el('spotDisplay')"),'no phantom spotDisplay id');
- assert.ok(src.includes("el('dashSpot')||el('mktSpot')"),'BE strip spot from dashSpot/mktSpot');
+ assert.ok(src.includes('spotNow44'),'BE strip spot from dashSpot/mktSpot');
  assert.ok(src.includes("bes.map(function(b){var dd=Math.round(b-spot)"),'all BE distances signed');
  assert.ok(src.includes("mon={Jan:'01'"),'past-expiry prune parses DD-Mon-YYYY');
  // portfolio past expiry labelled + intrinsic close
@@ -5740,15 +5752,44 @@ test('adjust42 Duck: context fields, recents, validation, favourites empty, auto
   for(const x of ['ctx42','niftyRecents42','Recent: ','aria-invalid','lotSizeErr',
     'No favourites yet','__builderHadLegs42','duplicate strike row(s) ignored',
     'concentration','Model estimate under displayed assumptions',
-    'adjust42 1a01abc/371','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust43','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
+    'adjust43 0517601/372','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust44','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(src.includes("l.entryPrice==null?null:Number(l.entryPrice)"),'entry price in autosave key');
 });
 
 test('adjust43 Duck verify: tbody, managed note, PCR single path, context, score', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust43',
+  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust44',
     '__adjust43','data-recent43','aria-modal','Do-nothing: max profit','banked','__optExpiryTouched43',
     'ivRank43','Max loss UNCAPPED','front-expiry model payoff','ranked top-5']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('#selBtTradeBody'),'dead tbody id gone');
   assert.ok(!src.includes('.(pcr==null'),'no broken pcr regex');
+});
+
+test('adjust44 live caveats: enhancements refresh, health stale, stale A1 load disable', async () => {
+  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  for(const x of ['regimeStale44','loadBlocked','loadBlockReason','findBestLoadReason44',
+    'enh34Stamp','spotNow44','healthStale44','rerunHealth44','gateBestLegs44',
+    'window.bestNowRanking = bestNowRanking','window.getOiRows = getOiRows',
+    'auto-refreshes every 60s while visible','Load unavailable — gate',
+    'regime data stale','Build adjust44','adjust43 0517601/372']) assert.ok(src.includes(x),'needle '+x);
+  assert.ok(!src.includes('<p id="enh34Out" aria-live="polite">'),'enhancements output not aria-live spam');
+  // Behaviour: stale regime helper + A1/IV-Rank deploy unknown when stale.
+  const page=makeContext(new Map()); runBuilder(page.ctx); await flush();
+  const T=page.ctx.__TEST__;
+  page.ctx.historicalCsv=B.parseCsv(fs.readFileSync(path.join(__dirname,'chain-data-daily.csv'),'utf8'));
+  assert.equal(page.ctx.__regimeStale44({iso:'2026-12-11'},'2026-12-14'),false,'3d slack fresh');
+  assert.equal(page.ctx.__regimeStale44({iso:'2026-12-11'},'2026-12-19'),true,'8d stale');
+  const mkt={vix:null,pcr:1.0,ivPct:10,regime:'FLAT'};
+  const a1=T.allBucketRows().find(t=>t.name===CV_A1);
+  const sig=T.deploySignal(a1,mkt);
+  // Stage CSV ends 2026-12-04; at any run date >2026-12-08 this is stale.
+  if(Date.now()>Date.parse('2026-12-08T00:00:00Z')){
+    assert.equal(sig.cls,'dep-unk','stale A1 deploy unknown, not today verdict');
+    assert.equal(sig.loadBlocked,true,'stale A1 load disabled');
+  }
+  const rank=T.bestNowRanking();
+  if(rank && Date.now()>Date.parse('2026-12-08T00:00:00Z')){
+    assert.equal(rank.regStale44,true,'best-now regime stale flagged');
+    assert.equal(rank.ivr,null,'stale IV Rank not presented as today');
+  }
 });
