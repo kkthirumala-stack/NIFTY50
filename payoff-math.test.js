@@ -986,3 +986,24 @@ test('adjust43 Duck verify: flat-zero BE/POP, missing PCR, invalid legs, rank br
   const r=P.rankCandidates([{pop:80,rewardRisk:1,netPremium:100,maxLoss:-1000,beSigma:1},{pop:60,rewardRisk:2,netPremium:200,maxLoss:-500,beSigma:2}],'balanced');
   assert.ok(r[0].breakdown && Math.abs(Object.values(r[0].breakdown).reduce((a,b)=>a+b,0)-r[0].score)<1e-6,'breakdown sums');
 });
+
+test('adjust45 Duck transcription: pcrBand tiers + advisor do-nothing/costs/margin', () => {
+  assert.equal(P.pcrBand(null), null);
+  assert.equal(P.pcrBand(0.65).tier, 'extreme-low');
+  assert.equal(P.pcrBand(0.75).tier, 'low');
+  assert.equal(P.pcrBand(1.0).tier, 'ideal');
+  assert.equal(P.pcrBand(1.25).tier, 'high');
+  assert.equal(P.pcrBand(1.4).tier, 'extreme-high');
+  const condor = [
+    { action:'SELL', type:'PE', strike:24900, qty:1, entryPrice:131 },
+    { action:'BUY', type:'PE', strike:24400, qty:1, entryPrice:75 },
+    { action:'SELL', type:'CE', strike:26900, qty:1, entryPrice:217 },
+    { action:'BUY', type:'CE', strike:27400, qty:1, entryPrice:108 }];
+  const adv = P.adjustmentAdvice({ legs: condor, lotSize: 65, spot: 26850, mtm: -3000, dte: 30, sigma: 900,
+    priceFor: () => ({ price: 60, modeled: true }) });
+  assert.ok(adv.suggested.doNothing, 'do-nothing always attached');
+  assert.ok(Number.isFinite(adv.suggested.doNothing.margin), 'do-nothing margin');
+  assert.ok(Number.isFinite(adv.suggested.resultMargin), 'resulting margin');
+  assert.ok(adv.suggested.estCosts > 65, 'full costs + qty slippage, not flat proxy: ' + adv.suggested.estCosts);
+  assert.equal(adv.suggested.modeled, true, 'modelled close/new legs flagged');
+});

@@ -1298,6 +1298,11 @@
         : 'Protect the position: buy the opposite wing (PE under a long/future, CE over a short) or convert to a defined-risk vertical.',
         legs: spot ? [{ action: 'BUY', type: longCe ? 'PE' : 'CE', strike: snap50(spot + (longCe ? -500 : 500)), qty: 1 }] : [] };
     }
+    // adjust45: do-nothing baseline attached even when suggestion has no
+    // legs / no pricing — comparison must never vanish.
+    if (suggested) suggested.doNothing = { maxProfit: stats.maxProfit, maxLoss: stats.maxLoss,
+      maxProfitUnlimited: !!stats.maxProfitUnlimited, maxLossUnlimited: !!stats.maxLossUnlimited,
+      margin: (()=>{try{return estimateMargin(legs, spot || (legs[0]&&legs[0].strike) || 0, lot).totalMargin;}catch(_){return null;}})() };
     // Price suggested legs + resulting expiry max profit/loss.
     if (suggested && suggested.legs.length && typeof c.priceFor === 'function') {
       let cost = 0, modeled = false, ok = true;
@@ -1317,19 +1322,23 @@
       if (suggested.mode === 'roll-calendar') { const f = legs.filter(l=>l.action==='SELL').sort((a,b)=>String(a.expiry||'').localeCompare(String(b.expiry||'')))[0]; if (f) closeLegs43 = [f]; }
       for (const l of closeLegs43) {
         const q = c.priceFor(l);
+        if (q && q.modeled) modeled = true; // adjust45: modelled close counts
         if (!q || !Number.isFinite(Number(q.price))) { closeOk43 = false; break; }
         const px = Number(q.price), qty = Number(l.qty || 1);
         closeNet43 += (l.action === 'SELL' ? -1 : 1) * px * qty * lot;
         banked43 += (l.action === 'SELL' ? Number(l.entryPrice) - px : px - Number(l.entryPrice)) * qty * lot;
       }
-      const nLegs43 = pricedNew.length + closeLegs43.length;
       suggested.closeLegs = closeLegs43;
       suggested.bankedRealized = closeOk43 ? banked43 : null;
-      suggested.estCosts = Math.round(nLegs43 * lot * 0.5 * 2); // 0.5pt/leg/side slip proxy, labelled est.
+      // adjust45: full costs (brokerage/STT/exchange/GST) on execution
+      // trades + qty-weighted 0.5pt slippage; a 3x wing is 3 lots.
+      const exec45 = pricedNew.filter(l=>l.entryPrice!=null).map(l=>({action:l.action,type:l.type,strike:l.strike,qty:l.qty,entryPrice:l.entryPrice}))
+        .concat(closeLegs43.map(l=>{const q=c.priceFor(l);return {action:l.action==='SELL'?'BUY':'SELL',type:l.type,strike:l.strike,qty:l.qty,entryPrice:q?Number(q.price):0};}));
+      const slip45 = exec45.reduce((a,l)=>a+Math.abs(Number(l.qty||1)),0) * lot * 0.5;
+      suggested.estCosts = Math.round((exec45.length ? computeStrategyCosts(exec45, lot).totals.total : 0) + slip45);
       suggested.grossNet = ok && closeOk43 ? cost + closeNet43 : null;
       suggested.estNet = ok && closeOk43 ? cost + closeNet43 - suggested.estCosts : null;
-      suggested.doNothing = { maxProfit: stats.maxProfit, maxLoss: stats.maxLoss,
-        maxProfitUnlimited: !!stats.maxProfitUnlimited, maxLossUnlimited: !!stats.maxLossUnlimited }; if (ok && cost < 0 && /net credit/.test(suggested.description)) suggested.description += ' ⚠ At current prices this is a NET DEBIT of ' + Math.round(-cost).toLocaleString('en-IN') + ', not a credit — compare vs do-nothing before loading.';
+      if (suggested.estNet !== null && suggested.estNet < 0 && /net credit/.test(suggested.description)) suggested.description += ' ⚠ After closing legs + est. costs this is a NET DEBIT of ' + Math.round(-suggested.estNet).toLocaleString('en-IN') + ', not a credit — compare vs do-nothing before loading.';
       suggested.modeled = modeled;
       if (ok) {
         let combined = legs.concat(pricedNew);
@@ -1343,6 +1352,7 @@
         suggested.resultMaxProfitUnlimited = !!rs.maxProfitUnlimited;
         suggested.resultMaxLossUnlimited = !!rs.maxLossUnlimited;
         suggested.combinedLegs = combined;
+        try { suggested.resultMargin = estimateMargin(combined, spot || legs[0].strike, lot).totalMargin; } catch(_) { suggested.resultMargin = null; }
       }
     }
 
@@ -1978,6 +1988,19 @@
       thresholds: { bullish: 1.2, bearish: 0.7 } };
   }
 
+  // adjust45: one named PCR tier table. Surfaces used 0.7/0.8/0.85/0.9/
+  // 0.95/1.0/1.05/1.1/1.2/1.3 bands with opposite meanings for the same
+  // value; tiers are heuristic positioning reads, not a forecast.
+  function pcrBand(pcr){
+    if(pcr===null||pcr===undefined||!Number.isFinite(Number(pcr))) return null;
+    const v=Number(pcr);
+    if(v<0.7) return {tier:'extreme-low',label:'PCR <0.7 — heavy call writing (heuristic bearish)',neutral:false};
+    if(v<0.8) return {tier:'low',label:'PCR 0.7–0.8 — low, below ideal (heuristic)',neutral:false};
+    if(v<=1.2) return {tier:'ideal',label:'PCR 0.8–1.2 — neutral/ideal range (heuristic)',neutral:true};
+    if(v<=1.3) return {tier:'high',label:'PCR 1.2–1.3 — heavy put writing (heuristic bullish)',neutral:false};
+    return {tier:'extreme-high',label:'PCR >1.3 — extreme put writing, contrarian caution (heuristic)',neutral:false};
+  }
+
   // adjust41: dynamic BE-at-Call-OI-wall iteration. Fixed ATM offsets
   // only put BE on the wall when wall distance happened to match.
   // price(strike) must be same entry pricing loaded legs will use.
@@ -2015,7 +2038,7 @@
   }
 
   return {
-    oiContext, anchorCallOiBE,
+    oiContext, anchorCallOiBE, pcrBand,
     CONFIG,
     FEES,
     getLotSize,

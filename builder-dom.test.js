@@ -912,7 +912,7 @@ test('POP & Win Rate list: POP and win-rate bars in the row template', () => {
 
 test('Research Consensus table: win-rate bars on the 8 valued rows, none on N/A', () => {
   const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
-  const start = html.indexOf('Validated Strategy Performance');
+  const start = html.indexOf('Research Consensus Strategies');
   const end = html.indexOf('45 DTE LONG-RANGE STRATEGY RECOMMENDATION', start);
   assert.ok(start > 0 && end > start, 'consensus section found');
   const section = html.slice(start, end);
@@ -5691,7 +5691,7 @@ test('adjust39: OI walls/PCR, best legs, prev/next trade, tab hygiene', async ()
   const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for (const x of ['showOiWalls39','bestLegs39','Best legs to trade','selBtPrevTrade39','selBtNextTrade39',
     'Trade ','stepTrade39','agentStatus39','Continuous improve agent','not guaranteed support',
-    'PCR = total Put OI','linear:true','Export results CSV','rule-based via server endpoint'])
+    'PCR = total Put OI','linear:true','Export results CSV','suggestions via server endpoint'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('Trend probability (heuristic, no guarantee)'),'no invented probabilities in trend strip');
   assert.ok(!src.includes('ChgOiOi'),'no double OI field');
@@ -5752,13 +5752,13 @@ test('adjust42 Duck: context fields, recents, validation, favourites empty, auto
   for(const x of ['ctx42','niftyRecents42','Recent: ','aria-invalid','lotSizeErr',
     'No favourites yet','__builderHadLegs42','duplicate strike row(s) ignored',
     'concentration','Model estimate under displayed assumptions',
-    'adjust43 0517601/372','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust44','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
+    'adjust44 b611940/373','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust45','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(src.includes("l.entryPrice==null?null:Number(l.entryPrice)"),'entry price in autosave key');
 });
 
 test('adjust43 Duck verify: tbody, managed note, PCR single path, context, score', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust44',
+  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust45',
     '__adjust43','data-recent43','aria-modal','Do-nothing: max profit','banked','__optExpiryTouched43',
     'ivRank43','Max loss UNCAPPED','front-expiry model payoff','ranked top-5']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('#selBtTradeBody'),'dead tbody id gone');
@@ -5771,7 +5771,7 @@ test('adjust44 live caveats: enhancements refresh, health stale, stale A1 load d
     'enh34Stamp','spotNow44','healthStale44','rerunHealth44','gateBestLegs44',
     'window.bestNowRanking = bestNowRanking','window.getOiRows = getOiRows',
     'auto-refreshes every 60s while visible','Load unavailable — gate',
-    'regime data stale','Build adjust44','adjust43 0517601/372']) assert.ok(src.includes(x),'needle '+x);
+    'regime data stale','Build adjust45','adjust44 b611940/373']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('<p id="enh34Out" aria-live="polite">'),'enhancements output not aria-live spam');
   // Behaviour: stale regime helper + A1/IV-Rank deploy unknown when stale.
   const page=makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -5792,4 +5792,21 @@ test('adjust44 live caveats: enhancements refresh, health stale, stale A1 load d
     assert.equal(rank.regStale44,true,'best-now regime stale flagged');
     assert.equal(rank.ivr,null,'stale IV Rank not presented as today');
   }
+});
+
+test('adjust45 Duck transcription data-trust/design (screenshot NOT uploaded)', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(!/oiAll\.reduce\(\(sum, r\) => sum \+ \(r\.callOi/.test(html), 'no raw PCR sum overlay');
+  assert.ok(html.includes('pcrBand(pcrN)'), 'trend PCR uses named tiers');
+  assert.ok(html.includes('hasMixedExpiries()) ? \'~\' : \'\'') || html.includes("hasMixedExpiries()) ? '~'"), 'calendar ~ mark');
+  assert.ok(!html.includes('Debit ~₹X'), 'no placeholder debit');
+  assert.ok(!html.includes('Validated Strategy Performance (Research Consensus)'), 'consensus not labelled validated');
+  assert.ok(html.includes('synthetic formula — not market data'), 'surface synthetic labelled');
+  assert.ok(html.includes('Build adjust45'), 'build stamp');
+  assert.ok(html.includes('disabled-reason45'), 'visible disabled reasons');
+  assert.ok(html.includes("formatValue: (v) => v.toFixed(1) + '%'"), 'dashboard % formatter');
+  assert.ok(!html.includes('winRate * 1000'), 'no x1000 win-rate hack');
+  assert.ok(html.includes('executable: true'), 'optimizer executable bid/ask pricing');
+  const ladder = fs.readFileSync(path.join(__dirname, 'Nifty_Ladder_Simulator.html'), 'utf8');
+  assert.ok(ladder.includes('ladderSync45') && ladder.includes('max="60"'), 'ladder sync + DTE 60');
 });

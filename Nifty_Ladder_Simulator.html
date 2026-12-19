@@ -590,7 +590,7 @@
     <div class="header">
       <div>
         <h1>NIFTY 5-Leg Ladder (2 baseline + 3 smoothing) &amp; Greeks Simulator</h1>
-        <p>Baseline (+1x 26200 CE @ ~₹369.05, -4x 26700 CE @ ~₹185.00 — undated defaults, edit to fills) + Custom 3-Leg Smoothing Ladder | Lot Size: 65 · spot/IV/DTE sliders are defaults (25922 / 13% / 31d), not live</p>
+        <p>Baseline (+1x 26200 CE @ ~₹369.05, -4x 26700 CE @ ~₹185.00 — undated defaults, edit to fills) + Custom 3-Leg Smoothing Ladder | Lot Size: 65 · spot/IV/DTE sliders start as defaults (25922 / 13% / 31d), not live — spot/DTE sync from builder when embedded (label below sliders)</p>
       </div>
       <div id="zeroLossBadge" class="badge warn">Checking both tails…</div>
       <a href="/classic" style="font-weight:700;">Classic UI</a>
@@ -614,7 +614,7 @@
             <span>Days to Expiry (DTE)</span>
             <span class="control-val" id="dteVal">31 Days</span>
           </div>
-          <input type="range" id="dteSlider" min="0" max="31" step="1" value="31">
+          <input type="range" id="dteSlider" min="0" max="60" step="1" value="31">
         </div>
 
         <div class="control-group">
@@ -1254,6 +1254,28 @@
       a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' }));
       a.download = 'ladder-payoff.csv'; a.click(); URL.revokeObjectURL(a.href);
     });
+</script>
+<script>/* adjust45: builder sync (spot + expiry DTE), only if untouched */
+(function(){
+ var touched={};
+ ['spotSlider','dteSlider','ivSlider'].forEach(function(id){var e=document.getElementById(id);
+   if(e)e.addEventListener('input',function(){touched[id]=1;});});
+ var note=document.createElement('p');note.id='ladderSync45';note.style.cssText='font-size:11px;color:#64748b';
+ note.textContent='Defaults — not synced yet (open from builder Ladder tab to sync spot/expiry).';
+ var anchor=document.getElementById('spotSlider'); if(anchor&&anchor.parentNode)anchor.parentNode.appendChild(note);
+ window.addEventListener('message',function(ev){
+   if(ev.origin!==window.location.origin)return;
+   var d=ev.data||{}; if(d.type!=='nifty-expiry-sync37')return;
+   var spot=Number(d.spot), applied=[];
+   var ss=document.getElementById('spotSlider');
+   if(ss&&spot>1000&&!touched.spotSlider){ss.min=Math.min(Number(ss.min),Math.floor(spot*0.92));ss.max=Math.max(Number(ss.max),Math.ceil(spot*1.08));ss.value=Math.round(spot);ss.dispatchEvent(new Event('input',{bubbles:true}));delete touched.spotSlider;applied.push('spot '+Math.round(spot));}
+   if(d.expiry){var exp=new Date(d.expiry), dte=Math.round((exp-Date.now())/86400000);
+     var ds=document.getElementById('dteSlider');
+     if(ds&&dte>=0&&dte<=60&&!touched.dteSlider){ds.value=dte;ds.dispatchEvent(new Event('input',{bubbles:true}));delete touched.dteSlider;applied.push('DTE '+dte+' ('+d.expiry+')');}}
+   note.textContent=applied.length?('Synced from builder: '+applied.join(' · ')+' — chain age in builder governs; premiums still ~model defaults.')
+     :'Builder sync received but sliders were edited — your values kept.';
+ });
+})();
 </script>
 </body>
 </html>
