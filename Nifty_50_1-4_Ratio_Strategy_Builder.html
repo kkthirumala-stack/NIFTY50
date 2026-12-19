@@ -307,7 +307,7 @@
         </div>
         <div>
           <label class="block text-gray-400 mb-1">Days Left (DTE)</label>
-          <input type="number" id="dteInput" value="30" min="1" max="365" class="w-full font-semibold" />
+          <input type="number" id="dteInput" value="30" min="1" max="365" class="w-full font-semibold" / readonly title="Derived from Primary Expiry — change expiry to change DTE">
         </div>
         <div>
           <label class="block text-gray-400 mb-1">India VIX (%)</label>
@@ -810,7 +810,7 @@
       let defaultIdx = EXPIRY_LIST.findIndex(e => e.id === defaultCode);
       if (defaultIdx < 0) defaultIdx = 0;
       sel.innerHTML = EXPIRY_LIST.map((e, i) =>
-        `<option value="${e.dte}" data-code="${e.id}" data-label="${e.label}" ${i === defaultIdx ? 'selected' : ''}>${e.label}</option>`
+        `<option value="${e.id}" data-dte="${e.dte}" data-code="${e.id}" data-label="${e.label}" ${i === defaultIdx ? 'selected' : ''}>${e.label}</option>`
       ).join('');
       return EXPIRY_LIST[defaultIdx];
     }
@@ -2011,7 +2011,7 @@
 
     document.getElementById('expirySelect').addEventListener('change', e => {
       const opt = e.target.options[e.target.selectedIndex];
-      document.getElementById('dteInput').value = opt.value;
+      document.getElementById('dteInput').value = opt.dataset.dte;
       document.getElementById('selectedExpiryBadge').textContent = opt.dataset.label;
       if (opt.dataset.code === '45D Cycle') document.getElementById('btWindowSelect').value = '45';
       else document.getElementById('btWindowSelect').value = '30';
@@ -2107,11 +2107,48 @@
       }
     }
 
+    // Parent expiry sync (adjust37): main builder posts its expiry;
+    // map DD-Mon-YYYY / ISO to this page's unique option id.
+    function syncExpiry37(expiry, spot) {
+      const sel = document.getElementById('expirySelect');
+      if (!sel || !expiry) return false;
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      let id = null;
+      let m = String(expiry).match(/(\d{1,2})[- ](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/);
+      if (m) id = String(m[1]).padStart(2, '0') + ' ' + m[2];
+      else if ((m = String(expiry).match(/(20\d\d)-(\d\d)-(\d\d)/))) id = m[3] + ' ' + months[Number(m[2]) - 1];
+      if (!id) return false;
+      if (![...sel.options].some((o) => o.value === id)) {
+        // Parent expiry may be a Monday monthly (e.g. 25-Jan-2027)
+        // absent from this Tuesday list: add it exact, never snap to
+        // a different date silently (adjust37).
+        const ym = String(expiry).match(/(20\d\d)/);
+        const target = new Date(id + ' ' + (ym ? ym[1] : new Date().getFullYear()));
+        const dte = Math.max(1, Math.round((target - new Date()) / 86400000));
+        const opt = document.createElement('option');
+        opt.value = id; opt.dataset.dte = dte; opt.dataset.code = id;
+        opt.dataset.label = id + ' ' + (ym ? ym[1] : '') + ' (synced from builder)';
+        opt.textContent = opt.dataset.label;
+        sel.appendChild(opt);
+      }
+      if (sel.value !== id) { sel.value = id; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+      const spotInput = document.getElementById('spotInput');
+      if (spotInput && Number(spot) > 0 && spotInput.value === '25921.80') {
+        spotInput.value = Number(spot).toFixed(2); buildTwoStrategies(false);
+      }
+      return true;
+    }
+    window.__syncExpiry37 = syncExpiry37;
+    window.addEventListener('message', (e) => {
+      if (e.origin !== window.location.origin) return;
+      if (e.data && e.data.type === 'nifty-expiry-sync37') syncExpiry37(e.data.expiry, e.data.spot);
+    });
     window.addEventListener('DOMContentLoaded', () => {
       const initialExp = populateExpiryDropdown('30D Cycle');
       document.getElementById('dteInput').value = initialExp.dte;
       document.getElementById('selectedExpiryBadge').textContent = initialExp.label;
       buildTwoStrategies(false);
+      try { const q = new URLSearchParams(window.location.search); syncExpiry37(q.get('expiry'), q.get('spot')); } catch (_) {}
       fetchChainSpot();
     });
   </script>

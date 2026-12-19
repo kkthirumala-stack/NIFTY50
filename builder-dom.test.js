@@ -3592,6 +3592,7 @@ test('onepage workflow: load strategy -> graph -> save paper -> Portfolio + Pape
   await flush();
   assert.equal(T.state.legs.length, 4);
   const analysis = T.getPayoffStats();
+  T.state.expiry = '26-Jan-2027'; // adjust37: fake-chain expiry is past; expired legs correctly excluded from portfolio aggregate
   click(page, '#savePaperTradeBtn');
   await flush();
   const paper = JSON.parse(storage.get('nifty-paper-trades-v1'));
@@ -3968,6 +3969,7 @@ test('adjust1: Adjustment Advisor panel + validated labels + portfolio status li
   assert.match(html, /Validated at ~45 DTE/, 'tenor honesty: fake chain expiry is not 45 DTE, debit-priced load is not the validated credit trade');
   assert.match(html, /Hard stop at −[\d,]+ \(50% of debit\)/, 'stop falls back to heuristic debit basis, not labelled validated 3x');
   // Portfolio compact advisor line per position.
+  T.state.expiry = '26-Jan-2027'; // adjust37: fake-chain 08-Dec-2026 is past — portfolio correctly labels EXPIRED, advisor needs a future expiry
   T.addLegsToPortfolio(T.state.legs, T.state.activeTemplateName, T.state.expiry);
   T.renderOnePagePortfolio();
   const pfHtml = el(page, '#pfOpenBody').innerHTML;
@@ -5517,9 +5519,9 @@ test('adjust33: start-bar Show restore, help search reset/sync, beginner tabs bl
   page.ctx.__adjust32.openHelp();
   assert.equal(reg('ux32Search').value, '', 'help search reset on open');
   assert.match(reg('ux32Results').innerHTML, /Start: pick a strategy/, 'all topics after reset');
-  assert.match(reg('ux33HelpCount').textContent, /Showing all 16 help topics/, 'count synced (all)');
+  assert.match(reg('ux33HelpCount').textContent, /Showing all 17 help topics/, 'count synced (all)');
   page.ctx.__adjust32.renderHelp('payoff');
-  assert.match(reg('ux33HelpCount').textContent, /Showing \d+ of 16 help topics for "payoff"/, 'count synced (filtered)');
+  assert.match(reg('ux33HelpCount').textContent, /Showing \d+ of 17 help topics for "payoff"/, 'count synced (filtered)');
   page.ctx.__adjust33.resetHelpSearch();
   assert.equal(reg('ux32Search').value, '', 'clear resets query');
   assert.match(reg('ux33HelpCount').textContent, /Showing all/, 'clear restores all');
@@ -5606,4 +5608,27 @@ test('adjust36: reverify fixes — MC dead box, ctx banner, starter, DD, cache, 
  assert.ok(Math.abs(hist.observations[0].peIv-0.0023)<1e-9,'PE IV 0.23% not 23%');
  const merged=B.mergeHistoricalData({observations:[{iso:'2026-12-15',spot:100,hasIv:true,iv:0.1}]},{observations:[{iso:'2026-12-15',spot:999,hasIv:true,iv:0.2}]});
  assert.equal(merged.observations[0].spot,100,'primary wins merge');
+});
+
+test('adjust37: live tab fails — BE strip, portfolio expiry, risk output, quant route, MC help, ratio sync', async () => {
+ const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+ const ratio=fs.readFileSync(path.join(__dirname,'Nifty_50_1-4_Ratio_Strategy_Builder.html'),'utf8');
+ // BE strip reads real spot ids, all BEs with signed pts
+ assert.ok(!src.includes("el('spotDisplay')"),'no phantom spotDisplay id');
+ assert.ok(src.includes("el('dashSpot')||el('mktSpot')"),'BE strip spot from dashSpot/mktSpot');
+ assert.ok(src.includes("bes.map(function(b){var dd=Math.round(b-spot)"),'all BE distances signed');
+ assert.ok(src.includes("mon={Jan:'01'"),'past-expiry prune parses DD-Mon-YYYY');
+ // portfolio past expiry labelled + intrinsic close
+ for(const x of ['pfIsExpired','EXPIRED','expired settlement approx','close/remove'])assert.ok(src.includes(x),x);
+ // scenario risk metrics visible output without backtest
+ assert.ok(src.includes('No backtest trades yet.')&&src.includes('Open Backtest tab'),'risk metrics output not toast-only');
+ // quant route: hash + mode raised before tab guard
+ assert.ok(src.includes("quant: 'scenario'")&&src.includes('openQuantFromHash'),'quant hash route');
+ assert.ok(src.indexOf('Explicit navigation wins over the mode filter FIRST')<src.indexOf("window.setMainTab(window.mainTabForElement(el))"),'mode raised before setMainTab');
+ // Monte Carlo help topic -> analytics
+ assert.ok(src.includes("['Monte Carlo','analytics'"),'MC help topic');
+ // ratio expiry sync: unique values + bridge both sides
+ assert.ok(ratio.includes('value="${e.id}" data-dte="${e.dte}"')&&!ratio.includes('value="${e.dte}"'),'ratio expiry values unique');
+ assert.ok(ratio.includes('nifty-expiry-sync37')&&src.includes('syncRatioExpiry37'),'parent<->ratio expiry bridge');
+ assert.ok(ratio.includes('readonly title="Derived from Primary Expiry'),'ratio DTE derived');
 });
