@@ -2706,6 +2706,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 <div class="chart-box" id="payoffChartBox" hidden>
                   <canvas role="img" aria-label="payoffChart chart" id="payoffChart" height="320"></canvas>
                 </div>
+                <div id="tradeTakeAmount55" aria-label="Amount needed to take this trade" style="font-size:12px; margin-top:6px; padding:9px 10px; border:2px solid #16a34a; border-radius:8px; background:rgba(34,197,94,0.08);">Amount to take this trade: load legs to see margin / credit / debit.</div>
                 <div class="payoff-anim-bar" id="payoffAnimBar" aria-label="Payoff animation controls">
                   <button class="btn small" id="payoffAnimPlay" type="button">▶ Play payoff</button>
                   <button class="btn small ghost" id="payoffAnimPause" type="button">Pause</button>
@@ -9132,6 +9133,29 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           : null; // adjust25: margin one path only (estimateMargin), no |maxLoss| fallback
         $('#mMargin').textContent = marginEst !== null ? formatMoney(marginEst) : '--';
         $('#mMargin').className = 'v';
+        // Adjust55: amount to take the trade, directly under payoff graph.
+        // Capital to keep = est. margin blocked (one-path estimateMargin;
+        // credit received / debit paid shown separately, never added on
+        // top — that would double-count). +15% buffer is a suggestion.
+        const takeEl55 = document.getElementById('tradeTakeAmount55');
+        if (takeEl55) {
+          if (!state.legs.length) takeEl55.innerHTML = '<strong>Amount to take this trade:</strong> load legs to see margin / credit / debit.';
+          else {
+            const lot55 = number($('#lotSize')?.value) || 65;
+            const creditTxt55 = premium === null ? 'credit/debit -- (entry prices incomplete)'
+              : premium >= 0 ? `Credit collected <strong class="positive">+${formatMoney(premium)}</strong> (${(premium / lot55).toFixed(1)} pts)`
+              : `Debit paid <strong class="negative">${formatMoney(premium)}</strong> (${Math.abs(premium / lot55).toFixed(1)} pts)`;
+            const maxP55 = (stats.maxProfitUnlimited || stats.maxProfit === Infinity) ? 'Unlimited' : (stats.maxProfit !== null ? formatMoney(stats.maxProfit) : '--');
+            const maxL55 = (stats.maxLossUnlimited || stats.maxLoss === -Infinity) ? 'Unlimited' : (stats.maxLoss !== null ? formatMoney(stats.maxLoss) : (legsComplete ? 'Unlimited' : '--'));
+            takeEl55.innerHTML = `<strong>Amount to take this trade (1 set, as loaded):</strong> `
+              + (marginEst !== null
+                  ? `keep <strong style="font-size:15px;">${formatMoney(marginEst)}</strong> est. margin blocked`
+                    + ` · with +15% buffer <strong>${formatMoney(Math.round(marginEst * 1.15))}</strong>`
+                  : 'margin -- (spot/entry incomplete)')
+              + ` · ${creditTxt55} · Max profit <strong>${maxP55}</strong> · Max loss <strong class="negative">${maxL55}</strong>`
+              + `<div class="muted" style="font-size:10.5px;">Est. margin (SPAN-style + 3% exposure), not broker SPAN — check broker margin before ordering. Credit/debit is inside the margin figure, not extra. Per set; multiply by sets, overlapping weekly entries multiply capital.</div>`;
+          }
+        }
 
         if (premium !== null) {
           const label = premium >= 0 ? `${aggMark}+${formatMoney(premium)} (Credit)` : `${aggMark}${formatMoney(premium)} (Debit)`;
@@ -11322,9 +11346,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         body.innerHTML = head + r.rows.map((row, i) => {
           const t = row.t;
           const enc = encodeURIComponent(t.name);
-          return `<div style="border-top:1px solid var(--border);padding:6px 0;">
-            <div><b>#${i + 1} ${pfEsc(t.name)}</b> <span class="muted">score ${Number(row.score).toLocaleString('en-IN')}</span></div>
-            <div>Stored 45-DTE after-tax: <b class="${t.dte45FullNet >= 0 ? 'positive' : 'negative'}">${formatMoney(t.dte45FullNet)}</b> · ${Number(t.dte45Win).toFixed(1)}% win · ${t.dte45Trades} trades · worst ${formatMoney(t.dte45Worst)} · DD ${formatMoney(-Math.abs(t.dte45DD))}</div>
+          const pdBn55 = t.dte45Trades ? t.dte45FullNet / t.dte45Trades / (t.exitDte === 21 ? 24 : 45) : null;
+          return `<div style="border-top:1px solid var(--border);border-left:4px solid ${i === 0 ? '#16a34a' : '#dc2626'};background:${i === 0 ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.05)'};padding:6px 8px;">
+            <div><b>#${i + 1} ${pfEsc(t.name)}</b> <span class="muted">score ${Number(row.score).toLocaleString('en-IN')}</span>${i === 0 ? ' <strong style="color:#15803d;">★ BEST TO DEPLOY (check Deploy gate)</strong>' : ''}</div>
+            <div>Stored 45-DTE after-tax: <b class="${t.dte45FullNet >= 0 ? 'positive' : 'negative'}">${formatMoney(t.dte45FullNet)}</b> · ${Number(t.dte45Win).toFixed(1)}% win · ${t.dte45Trades} trades · worst ${formatMoney(t.dte45Worst)} · DD ${formatMoney(-Math.abs(t.dte45DD))}${pdBn55 != null ? ` · <strong style="color:${i === 0 ? '#15803d' : '#dc2626'};">avg ${pdBn55 >= 0 ? '+' : ''}${formatMoney(Math.round(pdBn55))}/day</strong>` : ''}</div>
             <div class="muted">${row.reasons.map(pfEsc).join(' · ')}</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
               <button class="btn small" type="button" data-best-act="load" data-best-name="${enc}">Load positions</button>
@@ -13567,10 +13592,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             legsHtml = '<div class="info-live-legs"><strong>Leg analysis:</strong>' + priced.map((l) => {
               const contrib50 = (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * l.qty * lot;
               const dist50 = Number(l.strike) - spot;
-              return `<div>${l.action} ${l.qty}× ${l.type} ${Number(l.strike).toLocaleString('en-IN')} ${l.expiry || ''} · LTP ${l.ltp == null ? '--' : (l.modeled ? '~' : '') + Number(l.ltp).toFixed(2)}${l.modeled ? ' (model)' : ''} · IV ${l.iv ? (l.iv * 100).toFixed(1) + '%' : '--'} · Δ ${l.delta.toFixed(3)} · θ/day ${formatMoney(l.greeks.theta * (l.action === 'BUY' ? 1 : -1) * l.qty * lot)} · strike ${dist50 >= 0 ? '+' : ''}${Math.round(dist50)} pts (${spot ? (dist50 / spot * 100).toFixed(1) : '--'}%) from spot · net premium contribution ${contrib50 >= 0 ? '+' : ''}${formatMoney(contrib50)}</div>`;
+              return `<div>${l.action} ${l.qty}× ${l.type} ${Number(l.strike).toLocaleString('en-IN')} ${l.expiry || ''} · LTP ${l.ltp == null ? '--' : (l.modeled ? '~' : '') + Number(l.ltp).toFixed(2)}${l.modeled ? ' (model)' : ''} · IV ${l.iv ? (l.iv * 100).toFixed(1) + '%' : '--'} · Δ ${l.delta.toFixed(3)} · Γ ${(l.greeks.gamma * (l.action === 'BUY' ? 1 : -1) * l.qty * lot).toFixed(2)} · θ/day ${formatMoney(l.greeks.theta * (l.action === 'BUY' ? 1 : -1) * l.qty * lot)} · strike ${dist50 >= 0 ? '+' : ''}${Math.round(dist50)} pts (${spot ? (dist50 / spot * 100).toFixed(1) : '--'}%) from spot · ν ${formatMoney(l.greeks.vega * (l.action === 'BUY' ? 1 : -1) * l.qty * lot)} · net premium contribution ${contrib50 >= 0 ? '+' : ''}${formatMoney(contrib50)}</div>`;
             }).join('') + '</div>';
             const net = priced.reduce((sum, l) => sum + (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * l.qty * lot, 0);
-            netHtml = `<span><strong>Net ${net >= 0 ? 'credit' : 'debit'}:</strong> ${formatMoney(Math.abs(net))}${loaded ? ' (entry)' : ' (preview at current LTP/~model)'}</span>`;
+            netHtml = `<span><strong>${net >= 0 ? 'Credit collected' : 'Debit paid'}:</strong> ${formatMoney(Math.abs(net))} (${Math.abs(net / lot).toFixed(1)} pts)${loaded ? ' (entry)' : ' (preview at current LTP/~model)'}</span>`;
             const stats = computePayoffStats({ legs: priced, lotSize: lot, spot, years: Math.max(0.001, timeToExpiryYearsFor(frontExpiryOf(priced))), vol: atmIvDecimal(), payoffFn: (s) => payoffAtFrontFor(priced, s, lot) });
             const fmtExt = (v) => (v === Infinity || v === -Infinity) ? 'Unlimited' : (v == null ? '--' : formatMoney(v));
             let margin = null;
@@ -13585,7 +13610,22 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               acc.theta += l.greeks.theta * mult; acc.vega += l.greeks.vega * mult;
               return acc;
             }, { delta: 0, gamma: 0, theta: 0, vega: 0 });
-            greeksHtml = `<span><strong>Greeks:</strong> Δ ${net_g.delta.toFixed(0)} · Γ ${net_g.gamma.toFixed(2)} · θ/day ${formatMoney(net_g.theta)} · ν ${formatMoney(net_g.vega)}</span>`;
+            greeksHtml = `<span><strong>Greeks (net, per set):</strong> Δ delta ${net_g.delta.toFixed(0)} · Γ gamma ${net_g.gamma.toFixed(2)} · θ theta/day ${formatMoney(net_g.theta)} · ν vega ${formatMoney(net_g.vega)}</span>`;
+            // Adjust55: all check-data as tiles — credit, profit, gamma, rest.
+            const tile55 = (k, v, cls) => `<div style="border:1px solid var(--border);border-radius:6px;padding:5px 7px;min-width:104px;flex:1;"><div class="muted" style="font-size:9.5px;text-transform:uppercase;letter-spacing:.04em;">${k}</div><div class="${cls || ''}" style="font-weight:800;font-size:12.5px;">${v}</div></div>`;
+            statsHtml = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;">`
+              + tile55(net >= 0 ? 'Credit collected' : 'Debit paid', `${net >= 0 ? '+' : '-'}${formatMoney(Math.abs(net))} · ${Math.abs(net / lot).toFixed(1)} pts`, net >= 0 ? 'positive' : 'negative')
+              + tile55('Max Profit', fmtExt(stats.maxProfit), 'positive')
+              + tile55('Min Profit (Max Loss)', fmtExt(stats.maxLoss), 'negative')
+              + tile55('Breakeven(s)', stats.breakevens.length ? stats.breakevens.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : '--')
+              + tile55('POP (model, not win%)', stats.pop != null ? stats.pop.toFixed(1) + '%' : '--')
+              + tile55('Margin est. / take amt', margin != null ? formatMoney(margin) : '--')
+              + tile55('Δ Delta', net_g.delta.toFixed(0))
+              + tile55('Γ Gamma', net_g.gamma.toFixed(2))
+              + tile55('θ Theta / day', formatMoney(net_g.theta), net_g.theta >= 0 ? 'positive' : 'negative')
+              + tile55('ν Vega', formatMoney(net_g.vega))
+              + `</div><div class="muted" style="font-size:10px;">${loaded ? 'Entry prices as loaded' : 'Preview at current LTP / ~model'} · Greeks net per set at current spot/IV · margin is est., not broker SPAN.</div>`;
+            netHtml = ''; greeksHtml = '';
             if (loaded) {
               const mtmVals = state.legs.map((l) => unrealizedProfit(l));
               const mtm = mtmVals.some((v) => v !== null) ? mtmVals.reduce((sum, v) => sum + (v || 0), 0) : null;
@@ -13885,6 +13925,25 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         GROUP_NOTES['weekly'] = `<div class="bucket-note">Weekly strangle RESEARCH bucket (adjust51) \u00b7 7-DTE entry, 101 weekly expiries, real observed spot/IV, BS model marks flat per side (no smile/term), full costs + 0.5pt slippage \u00b7 management GRID-SELECTED in-sample \u00b7 NOT deploy-validated (weekly tenor outside validated 38\u201352 DTE band) \u2014 Deploy No, preview/paper load only \u00b7 uncapped tails except reverse-jade downside wing (wing model-priced ~\u20b90.05, slip2 collapses to +\u20b91,431, cap unproven) \u00b7 naked weekly call alone was a trap (78.2% win, -\u20b912,078 hold) \u2014 put leg is profit engine, wing at entry destroys weekly profit</div>
           <details class="bucket-adjust"><summary>\u2699 Adjusting a losing Weekly Strangle trade</summary><div style="margin-top:4px;">Tested management is each row's PT/stop set on load (daily-close basis; gap can exceed stop). Add-on after fall (spot -300 \u2192 sell PE entry-ATM-400 / buy -900) improved research totals but is manual, not wired. Never hold naked weekly call unstopped; never buy wing at entry weekly. Size for DD \u20b943k\u201390k/set and uncapped tails.</div></details>`;
         const GROUP_LABELS = { '45dte': '45-DTE Range', longrange: 'Long Range', pb: 'Profit Breakout', pr: 'PR Sundar', smooth: 'Smooth', managed: 'Managed 1:4', canvas: 'Canvas Keepers', adjusted: 'Adjusted Wide-Range', ivrank: 'IV-Rank Selector', calloi: 'Call-OI Breakeven', weekly: 'Weekly Strangle (research, not deploy-validated)', library: 'Library · rolling' };
+        // Adjust55: stored avg profit per day + green best-deploy highlight.
+        // Per-day = stored total profit / trades / nominal hold days
+        // (45-DTE bucket 45d, exit-21 rows 24d, weekly/rolling 7d), each
+        // row's own stored measure. Overlapping weekly entries multiply
+        // capital — per-day is per set, not account return.
+        const perDay55 = (t) => {
+          const pnl55 = t.dte45FullNet != null ? t.dte45FullNet : t.rollingNet;
+          const tr55 = t.dte45FullNet != null ? t.dte45Trades : t.rollingTrades;
+          if (pnl55 == null || !tr55) return null;
+          const hold55 = t.weeklyResearch ? 7 : (t.dte45FullNet != null ? (t.exitDte === 21 ? 24 : 45) : 7);
+          return { perDay: pnl55 / tr55 / hold55, hold: hold55, measure: t.weeklyResearch ? 'weekly' : (t.dte45FullNet != null ? (t.measureShort || '45-DTE') : 'rolling') };
+        };
+        const best55 = (() => {
+          const all55 = allSetups().map((t) => ({ t, pd: perDay55(t), dep: deploySignal(t, mkt).cls === 'dep-yes' })).filter((x) => x.pd);
+          const dep55 = all55.filter((x) => x.dep);
+          const pool55 = dep55.length ? dep55 : all55;
+          const top55 = pool55.slice().sort((a, b) => b.pd.perDay - a.pd.perDay)[0] || null;
+          return top55 ? { name: top55.t.name, perDay: top55.pd.perDay, deployable: dep55.length > 0 } : null;
+        })();
         const tagHtml = (t, isBucket) => {
           const sel = pickerSel === t.name ? 'selected' : '';
           const sig = deploySignal(t, mkt);
@@ -13893,11 +13952,14 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const fig = (pnl != null ? `<span class="${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${formatMoney(pnl)}</span>` : '')
             + (win != null ? ` · ${Number(win).toFixed(1)}% win (${isBucket ? (t.measureShort || '45-DTE') : 'rolling'})` : '');
           const loaded = active === t.name ? '<span class="tag-loaded">LOADED</span>' : '';
-          return `<div class="strategy-tag strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0" title="${t.name} — click for info, double-click to load"
+          const pd55 = perDay55(t);
+          const isBest55 = best55 && best55.name === t.name;
+          const pdHtml55 = pd55 ? `<span style="font-weight:800;color:${isBest55 ? '#15803d' : '#dc2626'};" title="Stored avg profit/day = stored total / trades / ${pd55.hold}d hold (${pd55.measure}); per set, overlapping entries multiply capital">${isBest55 ? (best55.deployable ? '★ BEST DEPLOY ' : '★ BEST PER-DAY (not deployable today) ') : ''}${pd55.perDay >= 0 ? '+' : ''}${formatMoney(Math.round(pd55.perDay))}/day</span>` : '';
+          return `<div class="strategy-tag strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0" style="border-left:4px solid ${isBest55 ? '#16a34a' : '#dc2626'};${isBest55 ? 'background:rgba(34,197,94,0.14);' : 'background:rgba(239,68,68,0.05);'}" title="${t.name} — click for info, double-click to load"
             onclick="event.stopPropagation();selectStrategyTag('${esc(t.name)}')"
             ondblclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectStrategyTag('${esc(t.name)}');}">
-            <span class="tag-dot ${sig.cls}" title="${sig.deployText}"></span><button type="button" class="fav-star40" aria-pressed="${favs40.has(t.name)}" aria-label="${favs40.has(t.name) ? 'Remove' : 'Add'} ${t.name} ${favs40.has(t.name) ? 'from' : 'to'} favourites" title="Favourite" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:13px;color:${favs40.has(t.name) ? '#f59e0b' : 'var(--muted)'};" onclick="event.stopPropagation();toggleFav40('${esc(t.name)}')">${favs40.has(t.name) ? '★' : '☆'}</button><span class="sl-name-text">${t.name}</span>${loaded}<span class="tag-fig">${fig}</span></div>`;
+            <span class="tag-dot ${sig.cls}" title="${sig.deployText}"></span><button type="button" class="fav-star40" aria-pressed="${favs40.has(t.name)}" aria-label="${favs40.has(t.name) ? 'Remove' : 'Add'} ${t.name} ${favs40.has(t.name) ? 'from' : 'to'} favourites" title="Favourite" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:13px;color:${favs40.has(t.name) ? '#f59e0b' : 'var(--muted)'};" onclick="event.stopPropagation();toggleFav40('${esc(t.name)}')">${favs40.has(t.name) ? '★' : '☆'}</button><span class="sl-name-text">${t.name}</span>${loaded}<span class="tag-fig">${fig} · ${pdHtml55}</span></div>`;
         };
         const infoHtml = (t, isBucket, groupKey) => {
           const sel = pickerSel === t.name ? 'selected' : '';
@@ -13930,7 +13992,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           // gets the smallest-win label.
           const worstIsWin = worst != null && worst > 0;
           const worstCell = (worst != null) ? `<div class="sl-stat"><div class="v ${worstIsWin ? 'pos' : 'neg'}">${formatMoney(worst)}${ratio != null ? `<span class="sl-ratio ${ratio >= 1 ? 'ratio-good' : 'ratio-bad'}" title="Reward-to-worst-loss: ${isBucket ? 'after-tax P&L' : 'rolling P&L'} ÷ worst loss — above 1.0x the total profit exceeds the worst single trade.">${ratio.toFixed(2)}x reward/worst</span>` : ''}</div><div class="k">${worstIsWin ? 'Smallest Win' : 'Worst Loss'} (${isBucket ? (t.measureShort || '45-DTE') : 'rolling'})</div></div>` : '';
-          const stats = (pnlCell || winCell) ? `<div class="sl-stats">${pnlCell}${winCell}${tradeCell}${worstCell}</div>` : '';
+          const pdInfo55 = perDay55(t);
+          const isBestInfo55 = best55 && best55.name === t.name;
+          const perDayCell55 = pdInfo55 ? `<div class="sl-stat" style="border:2px solid ${isBestInfo55 ? '#16a34a' : '#dc2626'};background:${isBestInfo55 ? 'rgba(34,197,94,0.14)' : 'rgba(239,68,68,0.06)'};"><div class="v" style="color:${isBestInfo55 ? '#15803d' : '#dc2626'};">${pdInfo55.perDay >= 0 ? '+' : ''}${formatMoney(Math.round(pdInfo55.perDay))}/day</div><div class="k">${isBestInfo55 ? (best55.deployable ? '★ BEST TO DEPLOY — avg profit/day' : '★ BEST PER-DAY — NOT deployable today (gate)') : 'Avg profit/day (not best)'} (${pdInfo55.measure}, ${pdInfo55.hold}d hold, per set)</div></div>` : '';
+          const stats = (pnlCell || winCell) ? `<div class="sl-stats">${pnlCell}${winCell}${tradeCell}${worstCell}${perDayCell55}</div>` : '';
           // Win-rate bar on the visible row. Rolling for library rows,
           // 45-DTE for validated bucket rows — the measure is labelled on
           // the bar, and the % sits just outside the bar's right end so a
@@ -28667,7 +28732,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust54 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust55 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -28722,7 +28787,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust54 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust55 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
