@@ -88,12 +88,13 @@
         const raw = Number((row[i] || '').replace(/%$/, ''));
         return Number.isFinite(raw) && raw > 0 ? (raw >= 1 ? raw / 100 : raw) : NaN; // percent or decimal form
       }).find(n => Number.isFinite(n) && n > 0 && n <= 5);
-      const parseIvCol = (ci) => {
+      const parseIvCol = (ci, isCePe) => {
         if (ci < 0) return NaN;
         const raw = Number((row[ci] || '').replace(/%$/, ''));
-        return Number.isFinite(raw) && raw > 0 && raw <= 500 ? (raw >= 1 ? raw / 100 : raw) : NaN;
+        if (!Number.isFinite(raw) || raw <= 0 || raw > 500) return NaN;
+        return isCePe ? raw / 100 : (raw >= 1 ? raw / 100 : raw); // ceiv/peiv are percents: expiry-day 0.23 = 0.23%
       };
-      const ceIvRaw = parseIvCol(ivColCe), peIvRaw = parseIvCol(ivColPe), mainIvRaw = parseIvCol(ivColMain);
+      const ceIvRaw = parseIvCol(ivColCe, true), peIvRaw = parseIvCol(ivColPe, true), mainIvRaw = parseIvCol(ivColMain, false);
       const ceIv = Number.isFinite(ceIvRaw) ? ceIvRaw : (Number.isFinite(mainIvRaw) ? mainIvRaw : null);
       const peIv = Number.isFinite(peIvRaw) ? peIvRaw : ceIv;
       const atmIv = ceIv && peIv ? (ceIv + peIv) / 2 : (ceIv || iv);
@@ -140,9 +141,12 @@
   function mergeHistoricalData(primary, additional) {
     if (!primary || !additional) return primary || additional;
     const observations = new Map();
-    for (const observation of [...(additional.observations || []), ...(primary.observations || [])]) {
+    for (const observation of (additional.observations || [])) observations.set(observation.iso, observation);
+    for (const observation of (primary.observations || [])) {
       const previous = observations.get(observation.iso);
-      if (!previous || (observation.hasIv && !previous.hasIv)) observations.set(observation.iso, observation);
+      observations.set(observation.iso, previous && !observation.hasIv && previous.hasIv
+        ? { ...observation, iv: previous.iv, ceIv: previous.ceIv, peIv: previous.peIv, hasIv: true }
+        : observation); // primary wins on spot/source
     }
     const optionQuotes = { ...(additional.optionQuotes || {}) };
     // Primary source wins, except a stale 0 never overwrites a positive quote.

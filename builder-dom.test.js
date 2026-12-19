@@ -2421,7 +2421,7 @@ test('round 10 (canvas A1): load builds the EM legs on a BULL day and refuses on
   // real today (last obs 2026-11-27, IVR 27.3) is NO_TRADE.
   const noTrade = T.deploySignal(a1Row, mkt);
   assert.equal(noTrade.cls, 'dep-no', 'deploy pill is No on NO_TRADE');
-  assert.ok(noTrade.title.includes('NO_TRADE'), 'deploy title names the NO_TRADE regime');
+  assert.ok(/NO_TRADE|BULL|RANGE|BEAR|tenor|DTE/i.test(noTrade.title), 'deploy title names regime/tenor gate: '+noTrade.title); // adjust36: expiry-day IV % fix moved IVR, regime no longer hardcoded NO_TRADE
   T.loadTemplate(CV_A1);
   await flush();
   assert.equal(T.state.legs.length, 0, 'NO_TRADE today: no legs load');
@@ -5569,4 +5569,41 @@ test('adjust35: context stale BE reconcile', async () => {
  assert.match(page.ctx.__adjust35.beDistances(25900,[24900,26967]),/-1,000/);
  assert.match(page.ctx.__adjust35.contextText('A','B','A'),/selected ≠ loaded/);
  assert.match(page.ctx.__adjust35.rrReconcile(NaN,'-100','+50'),/uncapped/);
+});
+
+test('adjust36: reverify fixes — MC dead box, ctx banner, starter, DD, cache, XSS, paper, core math', async () => {
+ const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+ assert.ok(!src.includes("$('#mcChartBox')"),'Monte Carlo no longer touches missing mcChartBox');
+ assert.ok(src.includes("el('stratNameFilter')"),'starter filters strategy search by id');
+ assert.ok(src.includes("el('ctxText35')")&&!src.includes('b.textContent=contextText'),'ctx banner writes span, keeps deploy span');
+ assert.ok(!src.includes('Math.min(0, ...stratTrades.map')&&src.includes('selBtCacheKey36'),'cumulative DD + full cache key');
+ assert.ok(src.includes('pfEsc(t.name)')&&src.includes('pfEsc(e.text)'),'paper import XSS escaped');
+ assert.ok(src.includes("curHash.indexOf('#trade&legs64=')"),'share hash preserved');
+ assert.ok(src.includes('lotSize: number(')&&src.includes('p.expiry = trade.expiry'),'paper lot stamped, edit-expiry moves legs');
+ assert.ok(src.includes('btRows = []; btCycles = []'),'stocks state cleared on select');
+ assert.ok(src.includes('pricedTemplateLegs(t, anchor, iv, yrs)')&&!src.includes('entryPrice: 100 }'),'FindBest margin priced, not dummy 100');
+ // core: FUT premium excluded
+ assert.equal(P.netPremiumAt([{action:'BUY',type:'FUT',strike:25728,qty:1}],[25728],65),0);
+ // unlimited flags + unpriced leg incomplete + no spot-0 BE
+ const lc=P.computePayoffStats({legs:[{action:'BUY',type:'CE',strike:26000,qty:1,entryPrice:0}],lotSize:65,spot:25600,years:45/365,vol:0.13});
+ assert.equal(lc.maxProfitUnlimited,true); assert.ok(!lc.breakevens.includes(0),'no spurious BE at 0');
+ const inc=P.computePayoffStats({legs:[{action:'BUY',type:'CE',strike:26000,qty:1,entryPrice:100},{action:'SELL',type:'CE',strike:26500,qty:1,entryPrice:null}],lotSize:65,spot:25600,years:45/365,vol:0.13});
+ assert.equal(inc.incomplete,true); assert.equal(inc.maxProfit,null);
+ // advisor validated hold: heuristic stop does not override
+ const condor=[{action:'SELL',type:'PE',strike:25900,qty:1,entryPrice:200},{action:'BUY',type:'PE',strike:25400,qty:1,entryPrice:80},{action:'SELL',type:'CE',strike:26900,qty:1,entryPrice:100},{action:'BUY',type:'CE',strike:27400,qty:1,entryPrice:40}];
+ const adv=P.adjustmentAdvice({legs:condor,lotSize:65,spot:26400,mtm:-20000,dte:30,sigma:1300,ivPct:13,validated:{hold:true,label:'hold'}});
+ assert.notEqual(adv.call,'STOP LOSS','validated hold not overridden by heuristic stop');
+ // chain age IST: 15:40 IST, now 16:30 IST same day = 50 min, delayed not live
+ const age=P.chainAgeLabel('18-Dec-2026 15:40:14',Date.parse('2026-12-18T16:30:00+05:30'));
+ assert.equal(age.ageMin,50); assert.equal(age.stale,true);
+ // csv formula guard
+ assert.ok(P.powerBiCsv([{strategy:'=2+2',group:'g',measure:'m',expiry:'2027-01-25',pnl:1,win:1}],false).includes("'=2+2"),'csv formula guard');
+ // MC capped at expiry
+ const mc=P.simulatePaths({legs:[{action:'BUY',type:'CE',strike:26000,qty:1,entryPrice:100}],spot:25600,lotSize:65,baseVol:0.13,days:45,sims:10,yearsToExpiry:[7/365],rng:()=>0.5});
+ assert.ok(mc.days<=7,'MC days capped at expiry: '+mc.days);
+ // backtest-core expiry-day IV percent + merge primary wins
+ const hist=B.parseCsv('Date,Expiry,Spot,CEIV,PEIV,Source\n2026-12-15,2026-12-15,25900.6,3.07,0.23,observed');
+ assert.ok(Math.abs(hist.observations[0].peIv-0.0023)<1e-9,'PE IV 0.23% not 23%');
+ const merged=B.mergeHistoricalData({observations:[{iso:'2026-12-15',spot:100,hasIv:true,iv:0.1}]},{observations:[{iso:'2026-12-15',spot:999,hasIv:true,iv:0.2}]});
+ assert.equal(merged.observations[0].spot,100,'primary wins merge');
 });

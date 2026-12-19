@@ -9,9 +9,9 @@ const P = require('./payoff-math.js');
 test('master provenance: stale quote + chain age never call weekend live', () => {
   assert.equal(P.isStaleQuote('PE', 25921.8, 27000, 3 / 365, 1051.5), true);
   assert.equal(P.isStaleQuote('CE', 25600, 25600, 30 / 365, 200), false);
-  const sat = P.chainAgeLabel('04-Dec-2026 15:40:14', new Date('2026-12-05T10:00:00'));
+  const sat = P.chainAgeLabel('04-Dec-2026 15:40:14', new Date('2026-12-05T10:00:00+05:30'));
   assert.equal(sat.stale, true); assert.match(sat.label, /Friday close/); assert.match(sat.label, /not live/);
-  const live = P.chainAgeLabel('04-Dec-2026 15:40:14', new Date('2026-12-04T15:45:00'));
+  const live = P.chainAgeLabel('04-Dec-2026 15:40:14', new Date('2026-12-04T15:45:00+05:30')) // adjust36 IST;
   assert.equal(live.stale, false);
   assert.equal(P.markValue('100', 'model'), '~100');
   assert.equal(P.markValue('100', 'live'), '100');

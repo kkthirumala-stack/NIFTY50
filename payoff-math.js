@@ -136,7 +136,7 @@
   }
 
   // Black-Scholes Greeks for a single option. Returns {delta, gamma, theta, vega, rho}.
-  // theta is per-year; vega/rho are per 1.0 (100%) vol/rate change.
+  // theta is per-day; vega/rho are per 1 IV/rate point (code divides by 365 / 100).
   function optionGreeks(type, spot, strike, years, vol, rate = CONFIG.RISK_FREE_RATE) {
     const g = { delta: 0, gamma: 0, theta: 0, vega: 0, rho: 0 };
     // A future's delta is 1 by construction (gains ₹1 per ₹1 rise in the
@@ -292,7 +292,7 @@
   function computeBreakevens(values) {
     const breakevens = [];
     values.forEach((point, index) => {
-      if (point.pnl === 0) breakevens.push(point.spot);
+      if (point.pnl === 0 && point.spot > 0 && (index === 0 || values[index - 1].pnl !== 0)) breakevens.push(point.spot);
       if (index > 0) {
         const prev = values[index - 1];
         if ((point.pnl > 0 && prev.pnl < 0) || (point.pnl < 0 && prev.pnl > 0)) {
@@ -347,8 +347,9 @@
       return leg.entryPrice !== null && leg.entryPrice !== undefined
         && Number.isFinite(entry) && entry >= 0;
     });
-    if (!safeLegs.length || !hasPrice) {
-      return { maxProfit: null, maxLoss: null, breakevens: [], pop: null, slope: null };
+    const allPriced = safeLegs.length > 0 && safeLegs.every((leg) => leg.entryPrice !== null && leg.entryPrice !== undefined && Number.isFinite(Number(leg.entryPrice)) && Number(leg.entryPrice) >= 0);
+    if (!safeLegs.length || !hasPrice || !allPriced) {
+      return { maxProfit: null, maxLoss: null, breakevens: [], pop: null, slope: null, maxProfitUnlimited: false, maxLossUnlimited: false, incomplete: safeLegs.length > 0 && !allPriced };
     }
 
     const pricedLegs = safeLegs.filter((leg) => {
@@ -398,6 +399,8 @@
     return {
       maxProfit,
       maxLoss,
+      maxProfitUnlimited: max === Infinity,
+      maxLossUnlimited: min === -Infinity,
       breakevens: Array.from(new Set(breakevens)).sort((a, b) => a - b),
       pop,
       slope: Number.isFinite(slope) ? slope : null
@@ -756,6 +759,7 @@
       const price = prices[i] === null || prices[i] === undefined ? NaN : Number(prices[i]);
       const qty = Number(legs[i] && legs[i].qty);
       if (!Number.isFinite(price) || price < 0 || !Number.isFinite(qty) || qty === 0) return null;
+      if (legs[i].type === 'FUT') continue; // futures entry spot is not option premium
       total += (legs[i].action === 'SELL' ? 1 : -1) * price * qty * lotSize;
     }
     return total;
@@ -871,10 +875,13 @@
     if (!Array.isArray(legs) || !legs.length || !(spot > 0) || !(lotSize > 0)
       || !(baseVol > 0) || !Number.isFinite(nSims) || nSims < 1
       || !Number.isFinite(nDays) || nDays < 1) return null;
-    const years0 = legs.map((leg, i) => {
+    const years0raw = legs.map((leg, i) => {
       const y = Array.isArray(yearsToExpiry) ? Number(yearsToExpiry[i]) : Number(yearsToExpiry);
       return Number.isFinite(y) ? Math.max(0, y) : 0;
     });
+    const years0 = years0raw;
+    const capDays36 = Math.max(1, Math.floor(Math.min(...years0raw.filter((y)=>y>0).concat([nDays/365.25])) * 365.25));
+    const simDays36 = Math.min(nDays, capDays36); // never simulate past nearest expiry
     const pt = Number(ptTarget);
     const stop = Number(stopTarget);
     const bes = (Array.isArray(breakevens) ? breakevens : []).filter(Number.isFinite);
@@ -898,7 +905,7 @@
       let ptDay = null, stopHit = false, beTouch = false, shortTouch = false;
       let pnl = modelPnlAt(legs, px, lotSize, vol, years0);
       if (pnl === null) return null;
-      for (let d = 1; d <= nDays; d++) {
+      for (let d = 1; d <= simDays36; d++) {
         const z = normalInv(Math.min(0.999999, Math.max(1e-6, rand())));
         px *= Math.exp((CONFIG.RISK_FREE_RATE - 0.5 * vol * vol) * dt + vol * Math.sqrt(dt) * z);
         if (!beTouch && bes.length) {
@@ -923,7 +930,7 @@
     return {
       results,
       sims: nSims,
-      days: nDays,
+      days: simDays36,
       probPtPct: Number.isFinite(pt) && pt > 0 ? ptHits / nSims * 100 : null,
       medianDaysToPt: ptDays.length ? ptDays[Math.floor(ptDays.length / 2)] : null,
       probStopPct: Number.isFinite(stop) && stop < 0 ? stopHits / nSims * 100 : null,
@@ -1166,7 +1173,8 @@
     const shortPe = legs.filter((l) => l.type === 'PE' && l.action === 'SELL').map((l) => Number(l.strike));
     const testedCe = spot && shortCe.length ? Math.min(...shortCe) : null;
     const testedPe = spot && shortPe.length ? Math.max(...shortPe) : null;
-    const unlimitedUp = (stats.maxLoss === null || stats.maxLoss === -Infinity) && (stats.slope === null || stats.slope < 0 || shortCe.length);
+    const netCe36 = legs.filter((l)=>l.type==='CE').reduce((t,l)=>(t+(l.action==='BUY'?1:-1)*Number(l.qty||0)),0) + legs.filter((l)=>l.type==='FUT').reduce((t,l)=>(t+(l.action==='BUY'?1:-1)*Number(l.qty||0)),0);
+    const unlimitedUp = netCe36 < 0;
     const triggers = [];
     if (ptAmt !== null) triggers.push({ kind: 'take-profit', label: 'Take profit at +' + Math.round(ptAmt).toLocaleString('en-IN') + ' (' + ptBasis + ')',
       level: ptAmt, distance: mtm === null ? null : ptAmt - mtm, validated: ptValidated });
@@ -1282,10 +1290,12 @@
     // ── The call ──
     let call = 'HOLD', reason = 'Inside the plan: no trigger hit. Nearest trigger below.';
     const dte = Number.isFinite(Number(c.dte)) && c.dte !== null && c.dte !== undefined ? Math.max(0, Number(c.dte)) : null;
-    if (mtm !== null && ptAmt !== null && mtm >= ptAmt) {
+    const ptDefinitive = !v || ptValidated || !!userPt;
+    const stopDefinitive = !v || stopValidated || !!userStop;
+    if (mtm !== null && ptAmt !== null && mtm >= ptAmt && ptDefinitive) {
       call = 'TAKE PROFIT';
       reason = 'MTM +' + Math.round(mtm).toLocaleString('en-IN') + ' reached the ' + ptBasis + ' target (+' + Math.round(ptAmt).toLocaleString('en-IN') + '). Book it — remaining premium is not worth the gamma/tail risk.';
-    } else if (mtm !== null && stopAmt !== null && mtm <= -stopAmt) {
+    } else if (mtm !== null && stopAmt !== null && mtm <= -stopAmt && stopDefinitive) {
       call = 'STOP LOSS';
       reason = 'MTM −' + Math.round(Math.abs(mtm)).toLocaleString('en-IN') + ' hit the ' + stopBasis + ' stop (−' + Math.round(stopAmt).toLocaleString('en-IN') + '). Close ALL legs; do not average or roll a stopped trade.';
     } else if (v && v.exitDte && dte !== null && dte <= v.exitDte) {
@@ -1298,15 +1308,18 @@
     } else if ((upTested || dnTested) && (mtm === null || mtm < 0)) {
       call = 'ADJUST';
       reason = (upTested ? 'Call' : 'Put') + ' side is being tested (spot near short strike/breakeven) with MTM ' + (mtm === null ? 'unknown' : '−' + Math.round(Math.abs(mtm)).toLocaleString('en-IN')) + '. ' + (suggested ? suggested.description : 'Roll the untested side or add a hedge wing.');
-    } else if (dte !== null && dte <= 7 && credit > 0 && family !== 'calendar') {
+    } else if (dte !== null && dte <= 7 && credit > 0 && family !== 'calendar' && !(v && v.hold)) {
       call = 'ADJUST';
       reason = dte + ' DTE: short gamma is now the dominant risk. Close, or roll out to the next expiry for a net credit — do not hold naked/defined credit into expiry week for the last premium.';
-    } else if (family === 'calendar' && dte !== null && dte <= 7) {
+    } else if (family === 'calendar' && dte !== null && dte <= 7 && !(v && v.hold)) {
       call = 'ADJUST';
       reason = dte + ' DTE on the near leg: close/roll the front leg now; the calendar edge decays into pin risk inside a week.';
     } else if (mtm !== null && mtm > 0 && ptAmt && mtm >= 0.75 * ptAmt) {
       call = 'HOLD';
       reason = 'MTM is ' + Math.round(mtm / ptAmt * 100) + '% of the profit target — hold, but tighten: book early if spot turns toward a short strike.';
+    }
+    if (v && call === 'HOLD' && mtm !== null && ((ptAmt !== null && mtm >= ptAmt && !ptDefinitive) || (stopAmt !== null && mtm <= -stopAmt && !stopDefinitive))) {
+      reason = 'Heuristic PT/stop level reached, but validated management for this row does not include that trigger — HOLD per validated plan (heuristic level shown in triggers only).';
     }
     const pctOf = (base) => (mtm !== null && base) ? mtm / Math.abs(base) * 100 : null;
     return {
@@ -1701,13 +1714,14 @@
   function chainAgeLabel(ts, now) {
     const raw = String(ts || '').trim();
     if (!raw) return { label: 'chain time unknown — not labelled live', stale: true, ageMin: null };
-    let t = Date.parse(raw.replace(/^(\d{2})-([A-Za-z]{3})-(\d{4})/, '$1 $2 $3'));
+    let t = Date.parse(raw.replace(/^(\d{2})-([A-Za-z]{3})-(\d{4})/, '$1 $2 $3') + ' GMT+0530'); // NSE timestamps are IST
     if (!Number.isFinite(t)) t = Date.parse(raw);
     if (!Number.isFinite(t)) return { label: 'chain ' + raw + ' — age unknown', stale: true, ageMin: null };
     const nowMs = now instanceof Date ? now.getTime() : (Number(now) || Date.now());
     const ageMin = Math.max(0, Math.round((nowMs - t) / 60000));
     const d = new Date(t);
-    const sameDay = d.toDateString() === new Date(nowMs).toDateString();
+    const istDay = (ms) => new Date(ms + 5.5 * 3600000).toISOString().slice(0, 10);
+    const sameDay = istDay(t) === istDay(nowMs);
     const dow = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()];
     if (sameDay && ageMin <= 20) return { label: 'live chain · ' + raw, stale: false, ageMin };
     if (!sameDay) return { label: dow + ' close · ' + raw + ' — market closed / not live', stale: true, ageMin };
@@ -1753,7 +1767,8 @@
       winRate: list.length ? pnls.filter((p) => p > 0).length / list.length * 100 : null,
       maxDrawdown: equity.length ? Math.min(...equity.map((e) => e.drawdown)) : 0 };
   }
-  function csvEscape(v) { const s = v === null || v === undefined ? '' : String(v);
+  function csvEscape(v) { let s = v === null || v === undefined ? '' : String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
   // Flat tidy Power BI pack: one row per trade + strategy summary rows are
   // separate exports (summary flag picks table). Plain numbers, ISO dates.

@@ -121,15 +121,16 @@ test('computePayoffStats marks infinite max profit for unlimited right slope', (
   assert.deepEqual(stats.breakevens, [24300]); // strike + premium
 });
 
-test('computePayoffStats ignores unpriced legs when calculating tail risk', () => {
+test('computePayoffStats flags unpriced legs incomplete instead of ignoring them (adjust36)', () => {
   const legs = [
     { action: 'BUY', type: 'CE', strike: 24000, qty: 1, entryPrice: 300 },
     { action: 'BUY', type: 'CE', strike: 24200, qty: 1, entryPrice: null }
   ];
   const stats = computePayoffStats({ legs, lotSize: 1, spot: 24000, years: 0.02 });
-  assert.equal(stats.maxProfit, null); // unpriced leg ignored, right slope unbounded -> null
-  assert.equal(stats.maxLoss, -300);
-  assert.deepEqual(stats.breakevens, [24300]);
+  assert.equal(stats.incomplete, true);
+  assert.equal(stats.maxProfit, null);
+  assert.equal(stats.maxLoss, null); // never present partial-leg stats as whole
+  assert.deepEqual(stats.breakevens, []);
 });
 
 test('computePayoffStats marks infinite max loss for negative right slope', () => {
