@@ -952,3 +952,14 @@ test('adjust40: oiContext scope, ties, partial data', () => {
   const clean=P.oiContext([{strike:25000,callOi:1,putOi:2},{strike:26000,callOi:2,putOi:1}],25728);
   assert.equal(clean.scope.partial,false); assert.equal(clean.scope.tieSupport,false);
 });
+
+test('adjust41: BE iterates to actual Call-OI wall', () => {
+  const price=(k)=>P.optionModelPrice('CE',25728.55,k,45/365,0.1115);
+  for(const wall of [26500,26750,27000]){
+    const sp=P.anchorCallOiBE({kind:'spread',wall,atm:25750,price});
+    assert.ok(Math.abs(sp.breakeven-wall)<=25,'spread BE near wall '+wall+' got '+sp.breakeven);
+    const ra=P.anchorCallOiBE({kind:'ratio',wall,atm:25750,price});
+    assert.ok(Math.abs(ra.breakeven-wall)<=25,'ratio BE near wall '+wall+' got '+ra.breakeven);
+  }
+  assert.equal(P.anchorCallOiBE({kind:'spread',wall:0,atm:25750,price}),null);
+});

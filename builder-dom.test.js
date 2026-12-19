@@ -5729,3 +5729,8 @@ test('adjust40: Call-OI BE both built + POP buckets sorted by backtest profit', 
   assert.ok(html().includes('Favourites'), 'favourites heading');
   assert.ok(html().includes('aria-label="Remove Call-OI BE 1:5'), 'star aria label plain');
 });
+
+test('adjust41: Call-OI load anchors BE to actual wall', async () => {
+  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  for(const x of ['anchorCallOiBE','callOiAnchor','legs iterated, breakeven','NOT anchored to Call OI','ACTUAL highest Call-OI wall']) assert.ok(src.includes(x),'needle '+x);
+});

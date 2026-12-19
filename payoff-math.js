@@ -1902,8 +1902,44 @@
       thresholds: { bullish: 1.2, bearish: 0.7 } };
   }
 
+  // adjust41: dynamic BE-at-Call-OI-wall iteration. Fixed ATM offsets
+  // only put BE on the wall when wall distance happened to match.
+  // price(strike) must be same entry pricing loaded legs will use.
+  function anchorCallOiBE(opts){
+    const o=opts||{}, wall=Number(o.wall), atm=Math.round(Number(o.atm)/50)*50, price=o.price;
+    if(!(wall>0)||!(atm>0)||typeof price!=='function') return null;
+    let best=null;
+    const consider=(legs,creditPts,breakeven)=>{
+      if(!(creditPts>0)||!Number.isFinite(breakeven)) return;
+      const err=breakeven-wall, cand={legs,creditPts,breakeven,wall,error:err,absError:Math.abs(err)};
+      if(!best||cand.absError<best.absError-1e-9||(Math.abs(cand.absError-best.absError)<=1e-9&&err<=0&&best.error>0)) best=cand;
+    };
+    if(o.kind==='spread'){
+      for(let short=wall-1000;short<=wall;short+=50){
+        if(short<=atm) continue;
+        const sp=price(short), bp=price(short+500);
+        if(!(sp>0)||!(bp>=0)) continue;
+        const credit=sp-bp; consider([['SELL','CE',short,1],['BUY','CE',short+500,1]],credit,short+credit);
+      }
+    } else if(o.kind==='ratio'){
+      // Buy near ATM (+/-300) and width 400-900 keeps structure near
+      // validated BUY ATM / SELL 5x ATM+700; far walls may only get
+      // closest achievable BE — error is returned and shown, not hidden.
+      for(let buy=atm-300;buy<=atm+300;buy+=50){
+        const bp=price(buy); if(!(bp>0)) continue;
+        for(let short=buy+400;short<=buy+900;short+=50){
+          const sp=price(short); if(!(sp>0)) continue;
+          const credit=5*sp-bp, be=(credit-buy+5*short)/4;
+          if(be<=short) continue;
+          consider([['BUY','CE',buy,1],['SELL','CE',short,5]],credit,be);
+        }
+      }
+    }
+    return best;
+  }
+
   return {
-    oiContext,
+    oiContext, anchorCallOiBE,
     CONFIG,
     FEES,
     getLotSize,
