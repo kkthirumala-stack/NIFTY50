@@ -10457,14 +10457,16 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             + `<td>${s.rank === null ? '—' : (best ? '★ ' : '') + s.rank}</td>`
             + `<td>${legsTxt(s.legs)}<br><span class="muted" style="font-size:10.5px;">${escOptRoll(s.label)} · ${flags}</span>`
             + `<details style="font-size:10.5px; margin-top:2px;"><summary>Leg analysis</summary>`
+            + `<div class="table-wrap"><table class="payoff-table leg-table56" style="margin:4px 0;font-size:10.5px;"><thead><tr><th scope="col">Leg</th><th scope="col">Expiry</th><th scope="col" class="num">Entry</th><th scope="col" class="num">Strike vs spot</th><th scope="col" class="num">Δ</th><th scope="col" class="num">θ/day</th><th scope="col" class="num">Contribution</th></tr></thead><tbody>`
             + s.legs.map((l) => {
                 const contrib50 = (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * l.qty * lot;
                 const dist50 = Number(l.strike) - spot;
                 let g50 = null; try { g50 = PayoffMath.optionGreeks(l.type, spot, l.strike, Math.max(0.0001, timeToExpiryYearsFor(legExpiry(l))), vol); } catch (_) {}
                 const mult50 = (l.action === 'BUY' ? 1 : -1) * l.qty * lot;
-                return `<div>${l.action} ${l.qty}× ${l.type} ${format(l.strike, 0)}${legExpiry(l) ? ' @ ' + escOptRoll(legExpiry(l)) : ''} · entry ${Number(l.entryPrice || 0).toFixed(2)} · contribution ${contrib50 >= 0 ? '+' : ''}${formatMoney(contrib50)} · strike ${dist50 >= 0 ? '+' : ''}${Math.round(dist50)} pts (${(dist50 / spot * 100).toFixed(1)}%)${g50 ? ` · Δ ${(g50.delta * mult50).toFixed(0)} · θ/day ${formatMoney(g50.theta * mult50)}` : ''}</div>`;
+                return `<tr><td><strong>${l.action} ${l.qty}× ${l.type} ${format(l.strike, 0)}</strong></td><td>${legExpiry(l) ? escOptRoll(legExpiry(l)) : '--'}</td><td class="num">${Number(l.entryPrice || 0).toFixed(2)}</td><td class="num">${dist50 >= 0 ? '+' : ''}${Math.round(dist50)} pts (${(dist50 / spot * 100).toFixed(1)}%)</td><td class="num">${g50 ? (g50.delta * mult50).toFixed(0) : '--'}</td><td class="num">${g50 ? formatMoney(g50.theta * mult50) : '--'}</td><td class="num">${contrib50 >= 0 ? '+' : ''}${formatMoney(contrib50)}</td></tr>`;
               }).join('')
-            + `<div><strong>Net:</strong> premium ${signedMoney(s.netPremium)} · Δ ${Number(s.delta || 0).toFixed(0)} · θ/day ${formatMoney(s.theta || 0)} · max profit ${maxTxt(s.maxProfit)} · min profit ${maxTxt(s.maxLoss)}</div></details></td>`
+            + `<tr style="font-weight:800;"><td>Net</td><td></td><td class="num"></td><td class="num"></td><td class="num">${Number(s.delta || 0).toFixed(0)}</td><td class="num">${formatMoney(s.theta || 0)}</td><td class="num">${signedMoney(s.netPremium)}</td></tr></tbody></table></div>`
+            + `<div><strong>Max profit</strong> ${maxTxt(s.maxProfit)} · <strong>min profit (max loss)</strong> ${maxTxt(s.maxLoss)}</div></details></td>`
             + `<td class="num">${escOptRoll(expirySummaryText(s.legs))}</td>`
             + `<td class="num">${s.pop === null ? '--' : s.pop.toFixed(1) + '%'}</td>`
             + `<td class="num">${signedMoney(s.netPremium)}</td>`
@@ -13589,11 +13591,38 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               return { ...probe, ltp, modeled: e ? e.modeled : true, iv, delta: g.delta, greeks: g,
                 entryPrice: (loaded && Number.isFinite(Number(l.entryPrice))) ? Number(l.entryPrice) : ltp };
             });
-            legsHtml = '<div class="info-live-legs"><strong>Leg analysis:</strong>' + priced.map((l) => {
+            // Adjust56: leg analysis as a table (was a wall of text in
+            // screenshot). Same numbers, one row per leg + Net row.
+            const netPrem56 = priced.reduce((sum, l) => sum + (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * l.qty * lot, 0);
+            const netG56 = priced.reduce((acc, l) => { const m56 = (l.action === 'BUY' ? 1 : -1) * l.qty * lot;
+              acc.delta += l.greeks.delta * m56; acc.gamma += l.greeks.gamma * m56;
+              acc.theta += l.greeks.theta * m56; acc.vega += l.greeks.vega * m56; return acc; },
+              { delta: 0, gamma: 0, theta: 0, vega: 0 });
+            legsHtml = '<div class="info-live-legs"><strong>Leg analysis</strong>'
+              + '<div class="table-wrap"><table class="payoff-table leg-table56" style="width:100%;margin:4px 0;font-size:11px;">'
+              + '<thead><tr><th scope="col">Leg</th><th scope="col">Expiry</th><th scope="col" class="num">LTP</th><th scope="col" class="num">IV</th>'
+              + '<th scope="col" class="num">Δ Delta</th><th scope="col" class="num">Γ Gamma</th><th scope="col" class="num">θ/day</th><th scope="col" class="num">ν Vega</th>'
+              + '<th scope="col" class="num">Strike vs spot</th><th scope="col" class="num">Net premium</th></tr></thead><tbody>'
+              + priced.map((l) => {
               const contrib50 = (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * l.qty * lot;
               const dist50 = Number(l.strike) - spot;
-              return `<div>${l.action} ${l.qty}× ${l.type} ${Number(l.strike).toLocaleString('en-IN')} ${l.expiry || ''} · LTP ${l.ltp == null ? '--' : (l.modeled ? '~' : '') + Number(l.ltp).toFixed(2)}${l.modeled ? ' (model)' : ''} · IV ${l.iv ? (l.iv * 100).toFixed(1) + '%' : '--'} · Δ ${l.delta.toFixed(3)} · Γ ${(l.greeks.gamma * (l.action === 'BUY' ? 1 : -1) * l.qty * lot).toFixed(2)} · θ/day ${formatMoney(l.greeks.theta * (l.action === 'BUY' ? 1 : -1) * l.qty * lot)} · strike ${dist50 >= 0 ? '+' : ''}${Math.round(dist50)} pts (${spot ? (dist50 / spot * 100).toFixed(1) : '--'}%) from spot · ν ${formatMoney(l.greeks.vega * (l.action === 'BUY' ? 1 : -1) * l.qty * lot)} · net premium contribution ${contrib50 >= 0 ? '+' : ''}${formatMoney(contrib50)}</div>`;
-            }).join('') + '</div>';
+              const sgn56 = l.action === 'BUY' ? 1 : -1;
+              return `<tr><td><strong>${l.action} ${l.qty}× ${l.type} ${Number(l.strike).toLocaleString('en-IN')}</strong></td>`
+                + `<td>${l.expiry || '--'}</td>`
+                + `<td class="num">${l.ltp == null ? '--' : (l.modeled ? '~' : '') + Number(l.ltp).toFixed(2)}${l.modeled ? ' (model)' : ''}</td>`
+                + `<td class="num">${l.iv ? (l.iv * 100).toFixed(1) + '%' : '--'}</td>`
+                + `<td class="num">${l.delta.toFixed(3)}</td>`
+                + `<td class="num">${(l.greeks.gamma * sgn56 * l.qty * lot).toFixed(2)}</td>`
+                + `<td class="num">${formatMoney(l.greeks.theta * sgn56 * l.qty * lot)}</td>`
+                + `<td class="num">${formatMoney(l.greeks.vega * sgn56 * l.qty * lot)}</td>`
+                + `<td class="num">${dist50 >= 0 ? '+' : ''}${Math.round(dist50)} pts (${spot ? (dist50 / spot * 100).toFixed(1) : '--'}%)</td>`
+                + `<td class="num">${contrib50 >= 0 ? '+' : ''}${formatMoney(contrib50)}</td></tr>`;
+            }).join('')
+              + `<tr style="font-weight:800;border-top:2px solid var(--border);"><td>Net (per set)</td><td></td><td class="num"></td><td class="num"></td>`
+              + `<td class="num">${netG56.delta.toFixed(0)}</td><td class="num">${netG56.gamma.toFixed(2)}</td>`
+              + `<td class="num">${formatMoney(netG56.theta)}</td><td class="num">${formatMoney(netG56.vega)}</td><td class="num"></td>`
+              + `<td class="num">${netPrem56 >= 0 ? '+' : ''}${formatMoney(netPrem56)} ${netPrem56 >= 0 ? 'credit' : 'debit'}</td></tr>`
+              + '</tbody></table></div></div>';
             const net = priced.reduce((sum, l) => sum + (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * l.qty * lot, 0);
             netHtml = `<span><strong>${net >= 0 ? 'Credit collected' : 'Debit paid'}:</strong> ${formatMoney(Math.abs(net))} (${Math.abs(net / lot).toFixed(1)} pts)${loaded ? ' (entry)' : ' (preview at current LTP/~model)'}</span>`;
             const stats = computePayoffStats({ legs: priced, lotSize: lot, spot, years: Math.max(0.001, timeToExpiryYearsFor(frontExpiryOf(priced))), vol: atmIvDecimal(), payoffFn: (s) => payoffAtFrontFor(priced, s, lot) });
@@ -14752,38 +14781,42 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           var band45 = (window.PayoffMath && PayoffMath.pcrBand) ? PayoffMath.pcrBand(pcrN) : null;
           var read = !isFinite(pcrN) || !band45 ? 'PCR unavailable — refresh chain'
             : 'PCR ' + pcrN.toFixed(2) + ' — ' + band45.label;
-          el.innerHTML = '<b>NIFTY PCR / trend:</b> ' + read +
-            (hiP ? ' · Put OI level S1 (below spot, not guaranteed support) <b>' + format(hiP.k) + '</b> (' + Math.round(spot-hiP.k) + ' pts below)' : '') +
-            (hiC ? ' · Call OI level R1 (above spot, not guaranteed resistance) <b>' + format(hiC.k) + '</b> (' + Math.round(hiC.k-spot) + ' pts above)' : '') +
-            (mpN ? ' · Max pain <b>' + format(mpN) + '</b>' : '') +
-            (function () { var sc = !isFinite(pcrN) ? 0 : pcrN > 1.2 ? 2 : pcrN < 0.7 ? -2 : pcrN > 1 ? 1 : pcrN < 0.85 ? -1 : 0;
-              if (mpN && spot) sc += spot < mpN ? 1 : spot > mpN ? -1 : 0;
-              if (hiP && spot && spot < hiP.k) sc -= 1; if (hiC && spot && spot > hiC.k) sc += 1;
-              var pb = Math.round(100 / (1 + Math.exp(-0.55 * sc)) * 0.8);
-              var pe = Math.round(100 / (1 + Math.exp(0.55 * sc)) * 0.8);
-              var pr = Math.max(0, 100 - pb - pe);
-              var adjN = sc >= 2 ? 'HOLD bullish/neutral structures; roll shorts up if spot > ' + (hiC ? format(hiC.k) : 'call wall')
-                : sc <= -2 ? 'HEDGE / roll down: add put hedge or roll shorts down if spot < ' + (hiP ? format(hiP.k) : 'put wall') + '; PT on rallies to max pain'
-                : 'HOLD range structures; adjust on break of ' + (hiP ? format(hiP.k) : 'support') + ' / ' + (hiC ? format(hiC.k) : 'resistance');
-              return '<br><b>Bias (heuristic score, not a probability):</b> ' + (sc>=2?'bullish':sc<=-2?'bearish':'range/neutral') + ' · <b>Adjustment:</b> ' + adjN + ' · Follow the Adjustment Advisor call below (validated plan where labelled) — do-nothing is the baseline.';
-            })() +
-            (function () { var st = (state.legs && state.legs.length) ? getPayoffStats() : null;
-              var reg = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
-              var emv = expectedMoveSigma(spot);
-              var fmtE = function (v) { return (v === Infinity || v === -Infinity || (v == null && st && st.maxProfit != null)) ? 'Unlimited' : (v == null ? '--' : formatMoney(v)); };
-              return '<br><b>Spot</b> ' + (spot ? format(spot, 1) : '--') +
-                (reg ? ' · <b>IV Rank</b> ' + reg.ivr.toFixed(1) + '% (' + ivRankRegimeFor(reg.ivr).regime + ' regime)' : ' · IV Rank — (daily history not loaded)') +
-                ' · <b>Expiry</b> ' + (frontExpiry() || '--') + (hasMixedExpiries() ? ' (front, calendar legs)' : '') + (expiryDte(frontExpiry()) != null ? ' (' + Math.round(expiryDte(frontExpiry())) + ' DTE)' : '') +
-                (emv ? ' · <b>EM ±1σ</b> ' + format(Math.round(spot - emv)) + '–' + format(Math.round(spot + emv)) : '') +
-                (st ? ' · <b>BE</b> ' + (st.breakevens.length ? st.breakevens.map(function (b) { return Math.round(b).toLocaleString('en-IN'); }).join(', ') : '--') +
-                  ' · <b>Max Profit</b> ' + fmtE(st.maxProfit) + ' · <b>Max Loss</b> ' + fmtE(st.maxLoss) +
-                  ' · <b>POP</b> ' + (st.pop != null ? st.pop.toFixed(1) + '%' : '--') : ' · load a strategy for BE / Max Profit / Max Loss / POP') + '.';
-            })() +
-            ' · PCR = total Put OI ÷ total Call OI (loaded chain expiry; >1 more put OI, <1 more call OI — positioning, not a forecast). OI levels are positioning levels, not guaranteed support/resistance.' +
-            (oc39 && oc39.scope ? ' OI scope: ' + oc39.scope.strikes + ' strikes ' + format(oc39.scope.from) + '–' + format(oc39.scope.to) + ' on the loaded expiry' +
-              (oc39.scope.partial ? ' · ⚠ partial OI data (' + oc39.scope.partialRows + ' rows missing call/put OI — PCR/walls understated)' : '') +
-              (oc39.scope.tieResistance ? ' · ⚠ tied top Call OI (nearest strike shown first)' : '') +
-              (oc39.scope.tieSupport ? ' · ⚠ tied top Put OI (nearest strike shown first)' : '') + (oc39.scope.duplicateRows ? ' · ⚠ '+oc39.scope.duplicateRows+' duplicate strike row(s) ignored (not summed)' : '') + (oc39.scope.invalidRows ? ' · ⚠ '+oc39.scope.invalidRows+' invalid/negative OI row(s) excluded' : '') + (oc39.scope.tieMaxPain ? ' · ⚠ tied max pain (first shown)' : '') + (oc39.resistances[0]&&oc39.resistances[0].share!=null ? ' · R1 concentration '+(oc39.resistances[0].share*100).toFixed(1)+'% of total Call OI in scope' : '') + '.' : '');
+          var sc = !isFinite(pcrN) ? 0 : pcrN > 1.2 ? 2 : pcrN < 0.7 ? -2 : pcrN > 1 ? 1 : pcrN < 0.85 ? -1 : 0;
+          if (mpN && spot) sc += spot < mpN ? 1 : spot > mpN ? -1 : 0;
+          if (hiP && spot && spot < hiP.k) sc -= 1; if (hiC && spot && spot > hiC.k) sc += 1;
+          var adjN = sc >= 2 ? 'HOLD bullish/neutral structures; roll shorts up if spot > ' + (hiC ? format(hiC.k) : 'call wall')
+            : sc <= -2 ? 'HEDGE / roll down: add put hedge or roll shorts down if spot < ' + (hiP ? format(hiP.k) : 'put wall') + '; PT on rallies to max pain'
+            : 'HOLD range structures; adjust on break of ' + (hiP ? format(hiP.k) : 'support') + ' / ' + (hiC ? format(hiC.k) : 'resistance');
+          var st = (state.legs && state.legs.length) ? getPayoffStats() : null;
+          var reg = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
+          var emv = expectedMoveSigma(spot);
+          var fmtE = function (v) { return (v === Infinity || v === -Infinity || (v == null && st && st.maxProfit != null)) ? 'Unlimited' : (v == null ? '--' : formatMoney(v)); };
+          // Adjust56: PCR/trend details in a table (was a wall of text).
+          var row56 = function (k, v) { return '<tr><td><strong>' + k + '</strong></td><td>' + v + '</td></tr>'; };
+          el.innerHTML = '<b>NIFTY PCR / trend</b>'
+            + '<div class="table-wrap"><table class="payoff-table pcr-table56" style="width:100%;margin:4px 0;font-size:11.5px;"><tbody>'
+            + row56('PCR (OI)', read)
+            + row56('Put OI level S1', hiP ? '<b>' + format(hiP.k) + '</b> (' + Math.round(spot-hiP.k) + ' pts below spot; positioning level, not guaranteed support)' : '--')
+            + row56('Call OI level R1', hiC ? '<b>' + format(hiC.k) + '</b> (' + Math.round(hiC.k-spot) + ' pts above spot; positioning level, not guaranteed resistance)' : '--')
+            + row56('Max pain', mpN ? '<b>' + format(mpN) + '</b>' : '--')
+            + row56('Bias (heuristic score, not a probability)', sc>=2?'bullish':sc<=-2?'bearish':'range/neutral')
+            + row56('Adjustment', adjN + ' · Follow the Adjustment Advisor call below (validated plan where labelled) — do-nothing is the baseline.')
+            + row56('Spot', spot ? format(spot, 1) : '--')
+            + row56('IV Rank', reg ? reg.ivr.toFixed(1) + '% (' + ivRankRegimeFor(reg.ivr).regime + ' regime)' : '— (daily history not loaded)')
+            + row56('Expiry', (frontExpiry() || '--') + (hasMixedExpiries() ? ' (front, calendar legs)' : '') + (expiryDte(frontExpiry()) != null ? ' (' + Math.round(expiryDte(frontExpiry())) + ' DTE)' : ''))
+            + row56('EM ±1σ', emv ? format(Math.round(spot - emv)) + '–' + format(Math.round(spot + emv)) : '--')
+            + (st ? row56('Breakeven(s)', st.breakevens.length ? st.breakevens.map(function (x) { return Math.round(x).toLocaleString('en-IN'); }).join(', ') : '--')
+                  + row56('Max Profit', fmtE(st.maxProfit))
+                  + row56('Max Loss', fmtE(st.maxLoss))
+                  + row56('POP', st.pop != null ? st.pop.toFixed(1) + '%' : '--')
+                : row56('Loaded strategy', 'load a strategy for BE / Max Profit / Max Loss / POP'))
+            + '</tbody></table></div>'
+            + '<div class="muted" style="font-size:10.5px;">PCR = total Put OI ÷ total Call OI (loaded chain expiry; &gt;1 more put OI, &lt;1 more call OI — positioning, not a forecast). OI levels are positioning levels, not guaranteed support/resistance.'
+            + (oc39 && oc39.scope ? ' OI scope: ' + oc39.scope.strikes + ' strikes ' + format(oc39.scope.from) + '–' + format(oc39.scope.to) + ' on the loaded expiry'
+              + (oc39.scope.partial ? ' · ⚠ partial OI data (' + oc39.scope.partialRows + ' rows missing call/put OI — PCR/walls understated)' : '')
+              + (oc39.scope.tieResistance ? ' · ⚠ tied top Call OI (nearest strike shown first)' : '')
+              + (oc39.scope.tieSupport ? ' · ⚠ tied top Put OI (nearest strike shown first)' : '') + (oc39.scope.duplicateRows ? ' · ⚠ '+oc39.scope.duplicateRows+' duplicate strike row(s) ignored (not summed)' : '') + (oc39.scope.invalidRows ? ' · ⚠ '+oc39.scope.invalidRows+' invalid/negative OI row(s) excluded' : '') + (oc39.scope.tieMaxPain ? ' · ⚠ tied max pain (first shown)' : '') + (oc39.resistances[0]&&oc39.resistances[0].share!=null ? ' · R1 concentration '+(oc39.resistances[0].share*100).toFixed(1)+'% of total Call OI in scope' : '') + '.' : '')
+            + '</div>';
         })();
         const skew = buildSkewData();
         set('dashIvPct', (skew && atmIv > 0 && skew.ivPct != null) ? String(skew.ivPct) + '%' : '--');
@@ -28669,14 +28702,37 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
    const oc=(window.PayoffMath&&PayoffMath.oiContext)?PayoffMath.oiContext(rows,spot):null;
    if(!r||!r.rows.length){el.textContent='Best legs to trade: strategy ranking unavailable — load chain/history.';return;}
    const top=r.rows[0], t=top.t;
-   let legsTxt='legs preview in strategy info panel (click its tag)';
-   try{ const tmp=document.createElement('div'); tmp.innerHTML=(typeof liveStrategyInfoHtml==='function')?liveStrategyInfoHtml(t):'';
-     const lg=tmp.querySelector('.info-live-legs'); if(lg) legsTxt=lg.textContent.trim().replace(/\s+/g,' · '); }catch(_){}
-   const sr=oc?('S1 '+(oc.supports[0]?oc.supports[0].strike:'--')+' · R1 '+(oc.resistances[0]?oc.resistances[0].strike:'--')+' · PCR '+(oc.pcr==null?'--':oc.pcr.toFixed(2))+' · MaxPain '+(oc.maxPain||'--')):'OI unavailable — refresh chain';
-   const esc42=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); const top3=r.rows.slice(0,3).map((x,i)=>'#'+(i+1)+' '+esc42(x.t.name)).join(' · '); const __html44='<b>Best legs to trade (ranking aid, stored 45-DTE after-tax governs):</b> '+top3+'<br>#1 legs: '+esc42(legsTxt)+
-    '<br><span class="muted">Ranking: stored win/DD + regime/trend fit only — deploy/tenor gate, margin and tail are NOT applied here; check Deploy signal + info panel before loading. OI context (heuristic, not backtested): '+sr+
-    '. Quote/OI as of loaded chain (check Last close / stale label above — WARNING only: stale/wide-spread legs may still rank here — check bid/ask spread on Option Chain before loading (spread gate not enforced on this panel)). Model estimate under displayed assumptions; not a guarantee. Adjustment: follow Adjustment Advisor below; compare adjust vs do-nothing (before/after max profit/loss, costs, margin shown there) before loading any adjustment.</span> '+
-    '<button class="btn small" type="button" id="bestLegsLoad39">Load #1 positions</button>';
+   const esc42=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+   // Adjust56: details in tables, not a wall of text (screenshot).
+   let legsTable56='<div class="muted">Legs preview in strategy info panel (click its tag).</div>', legsTxt='';
+   try{ const infoHtml56=(typeof liveStrategyInfoHtml==='function')?liveStrategyInfoHtml(t):'';
+     const a56=infoHtml56.indexOf('<div class="info-live-legs">'), b56=infoHtml56.indexOf('</table>',a56);
+     if(a56>=0&&b56>a56){ legsTable56=infoHtml56.slice(a56,b56+8)+'</div>'; legsTxt=legsTable56.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim(); }
+   }catch(_){}
+   const inr56=v=>v==null?'--':((v>=0?'+':'-')+'₹'+Math.abs(Math.round(v)).toLocaleString('en-IN'));
+   const rankRows56=r.rows.slice(0,3).map((x,i)=>{
+     const pd56=(x.t.dte45FullNet!=null&&x.t.dte45Trades)?x.t.dte45FullNet/x.t.dte45Trades/(x.t.exitDte===21?24:45):null;
+     return '<tr'+(i===0?' style="background:rgba(22,163,74,0.12);font-weight:600;"':'')+'><td>#'+(i+1)+'</td><td>'+esc42(x.t.name)+'</td>'
+       +'<td class="num">'+inr56(x.t.dte45FullNet)+'</td><td class="num">'+(x.t.dte45Win!=null?Number(x.t.dte45Win).toFixed(1)+'%':'--')+'</td>'
+       +'<td class="num">'+(pd56!=null?inr56(pd56)+'/day':'--')+'</td>'
+       +'<td class="num">'+(x.t.dte45DD!=null?'-₹'+Math.abs(Math.round(x.t.dte45DD)).toLocaleString('en-IN'):'--')+'</td>'
+       +'<td>'+esc42((x.reasons||[]).join('; '))+'</td></tr>'; }).join('');
+   const oiRows56=oc?(
+       '<tr><td>Put OI level S1 (below spot)</td><td class="num">'+(oc.supports[0]?oc.supports[0].strike.toLocaleString('en-IN'):'--')+'</td></tr>'
+     + '<tr><td>Call OI level R1 (above spot)</td><td class="num">'+(oc.resistances[0]?oc.resistances[0].strike.toLocaleString('en-IN'):'--')+'</td></tr>'
+     + '<tr><td>PCR (OI)</td><td class="num">'+(oc.pcr==null?'--':oc.pcr.toFixed(2))+'</td></tr>'
+     + '<tr><td>Max pain</td><td class="num">'+(oc.maxPain?oc.maxPain.toLocaleString('en-IN'):'--')+'</td></tr>')
+     : '<tr><td colspan="2">OI unavailable — refresh chain</td></tr>';
+   const sr='S1 '+(oc&&oc.supports[0]?oc.supports[0].strike:'--')+' R1 '+(oc&&oc.resistances[0]?oc.resistances[0].strike:'--');
+   const __html44='<b>Best legs to trade (ranking aid, stored 45-DTE after-tax governs)</b>'
+    + '<div class="table-wrap"><table class="payoff-table best-legs-table56" style="width:100%;margin:4px 0;font-size:11px;">'
+    + '<thead><tr><th scope="col">#</th><th scope="col">Strategy</th><th scope="col" class="num">Stored profit</th><th scope="col" class="num">Win</th><th scope="col" class="num">Avg profit/day</th><th scope="col" class="num">Max DD</th><th scope="col">Why ranked</th></tr></thead>'
+    + '<tbody>'+rankRows56+'</tbody></table></div>'
+    + '<b>#1 legs</b>'+legsTable56
+    + '<b>OI context (heuristic, not backtested)</b>'
+    + '<div class="table-wrap"><table class="payoff-table oi-table56" style="margin:4px 0;font-size:11px;min-width:280px;"><tbody>'+oiRows56+'</tbody></table></div>'
+    + '<span class="muted">Ranking: stored win/DD + regime/trend fit only — deploy/tenor gate, margin and tail are NOT applied here; check Deploy signal + info panel before loading. OI levels are positioning levels, not guaranteed support/resistance. Quote/OI as of loaded chain (check Last close / stale label above — WARNING only: stale/wide-spread legs may still rank here — check bid/ask spread on Option Chain before loading (spread gate not enforced on this panel)). Model estimate under displayed assumptions; not a guarantee. Adjustment: follow Adjustment Advisor below; compare adjust vs do-nothing (before/after max profit/loss, costs, margin shown there) before loading any adjustment.</span> '
+    + '<button class="btn small" type="button" id="bestLegsLoad39">Load #1 positions</button>';
    if(el.dataset.html44!==__html44){el.dataset.html44=__html44;el.innerHTML=__html44;
    const b=$('#bestLegsLoad39'); if(b)b.onclick=()=>{ if(typeof bestNowLoad==='function')bestNowLoad(t.name,false); };
    if(window.__adjust44&&window.__adjust44.gateBestLegs44)window.__adjust44.gateBestLegs44();}
@@ -28732,7 +28788,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust55 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust56 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -28787,7 +28843,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust55 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust56 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
