@@ -5564,7 +5564,7 @@ test('adjust34b: gemini why badges presets debrief', async () => {
 
 test('adjust35: context stale BE reconcile', async () => {
  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
- for(const x of ['ctx35','deploy35','recon35','Computed vs stored','Health = UI checks only'])assert.ok(src.includes(x),x);
+ for(const x of ['ctx35','deploy35','recon35','COMPUTED = this panel replay','Health = UI checks only'])assert.ok(src.includes(x),x);
  const page=makeContext(new Map());const start=src.indexOf('/*adjust35 screenshot review*/');const ss=src.lastIndexOf('<script>',start);const se=src.indexOf('</script>',start);
  vm.runInContext(src.slice(ss+8,se),page.ctx,{filename:'adjust35'});
  assert.match(page.ctx.__adjust35.staleDowngrade(400,'Deploy Yes'),/DO NOT DEPLOY/);
@@ -5631,4 +5631,45 @@ test('adjust37: live tab fails — BE strip, portfolio expiry, risk output, quan
  assert.ok(ratio.includes('value="${e.id}" data-dte="${e.dte}"')&&!ratio.includes('value="${e.dte}"'),'ratio expiry values unique');
  assert.ok(ratio.includes('nifty-expiry-sync37')&&src.includes('syncRatioExpiry37'),'parent<->ratio expiry bridge');
  assert.ok(ratio.includes('readonly title="Derived from Primary Expiry'),'ratio DTE derived');
+});
+
+test('adjust38: duplicate trades deduped, Find Best rank/load, tenor preview load', async () => {
+  const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
+  const T = page.ctx.__TEST__; const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  const A = T.adjust24;
+  // Duplicate screenshot rows: same entry/exit/legs/pnl = one trade.
+  const dup = [
+    { entryDate:'2026-09-25', expiry:'09-Nov-2026', exitDate:'2026-11-09', legDetails:'BUY CE 23450 | SELL CE 23950 x4', pnl:-171249 },
+    { entryDate:'2026-09-25', expiry:'10-Nov-2026', exitDate:'2026-11-09', legDetails:'BUY CE 23450 | SELL CE 23950 x4', pnl:-171249 },
+    { entryDate:'2026-10-09', expiry:'23-Nov-2026', exitDate:'2026-11-23', legDetails:'BUY CE 22800 | SELL CE 23300 x4', pnl:-345804 },
+  ];
+  const dd = A.dedupeTrades38(dup);
+  assert.equal(dd.trades.length, 2, 'duplicate cycle removed');
+  assert.equal(dd.removed, 1);
+  assert.equal(A.fmtDate38('2026-11-09'), '09-Nov-2026', 'unified date format');
+  assert.ok(A.maxConcurrent38(dup) >= 1, 'overlap count computes');
+  for (const x of ['one per weekly expiry','Weekly entries overlap','duplicate trade(s) removed',
+    'COMPUTED = this panel replay','STORED VALIDATED','Rank all 42','Load positions',
+    'Load preview/paper','preview/paper only','Switch to ','inBandExpiry38','loadFindBest38',
+    '.strategy-tag{height:28px','text-overflow:ellipsis;overflow-wrap:normal','Strategy tags one line each'])
+    assert.ok(src.includes(x), 'needle: '+x);
+  assert.ok(!src.includes("btn.disabled=true;btn.title=sig.text"), 'Best load not disabled by deploy gate');
+  // Rank by before first run auto-ranks (handler wired), then rows exist.
+  const rankEl = el(page,'#fbRankBy'); rankEl.value = 'profit';
+  (rankEl._listeners.change || []).forEach((f) => f.call(rankEl, { target: rankEl }));
+  await flush(30);
+  assert.equal(A.rows.length, 42, 'rank-by auto-runs ranking');
+  assert.ok(el(page,'#findBestBody').innerHTML.includes('Load positions'), 'row load buttons labelled');
+  // Load positions verifies + reports.
+  const name = A.rows.find((r) => !r.t.canvasRegime && r.t.legs && r.t.legs.length).t.name;
+  const ok = A.loadFindBest38(name);
+  assert.equal(ok, true, 'load applies: '+name);
+  assert.equal(T.state.activeTemplateName, name);
+  assert.ok(T.state.legs.length > 0, 'legs loaded');
+  assert.ok(el(page,'#findBestStatus').textContent.includes('Loaded positions'), 'load status visible');
+  // Tenor preview note at 37 DTE: deploy gate separate, switch offered.
+  T.state.expiry = '25-Jan-2027';
+  T.state.expiries = ['25-Jan-2027','01-Feb-2027'];
+  const note = A.tenorPreviewNote38();
+  if (note) assert.ok(/Preview\/paper only/.test(note) && /Deploy gate is separate/.test(note), 'tenor preview note: '+note);
 });

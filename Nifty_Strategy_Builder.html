@@ -2177,8 +2177,14 @@
     /* adjust25 */
     #stackedTailBanner25{border:2px solid #b91c1c;background:#fef2f2;color:#7f1d1d;border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:12.5px;line-height:1.5;font-weight:600}
     #tenorWarning{border-width:2px;font-weight:700}
-    .strategy-tag .sl-name-text{white-space:normal;overflow-wrap:anywhere;flex:1 1 auto;min-width:0}
-    .strategy-tag{height:auto;min-height:28px}
+    /* Adjust38: tags one line each. overflow-wrap:anywhere broke long
+       Smooth names into huge vertical character columns. Name ellipsizes
+       on one line (full name in title tooltip + info panel on click);
+       figures shrink instead of squeezing the name to one character. */
+    .strategy-tag{height:28px;min-height:28px;max-height:28px;flex-wrap:nowrap;overflow:hidden}
+    .strategy-tag .sl-name-text{flex:1 1 auto;min-width:0;font-size:11.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;word-break:normal}
+    .strategy-tag .tag-fig{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .strategy-tag .tag-dot,.strategy-tag .tag-loaded{flex:0 0 auto}
     #findBestTable td:nth-child(2){white-space:normal;overflow-wrap:anywhere;min-width:220px}
     #findBestTable th:first-child,#findBestTable td:first-child{position:sticky;left:0;background:var(--panel,#fff);z-index:1}
     .sl-note,.info-full-note,.bucket-note{white-space:normal;overflow-wrap:anywhere}
@@ -3343,15 +3349,15 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         <div id="selBtStatus" style="font-size:11.5px; margin:6px 0;">Loading backtest…</div>
         <div id="findBestPanel" aria-label="Find best strategy">
           <div class="panel-head"><h3 style="margin:0;font-size:13px;">Find Best Strategy — all 42 ranked</h3>
-          <div class="heading-actions"><button class="btn small primary" id="findBestRunBtn" type="button">▶ Run all 42</button>
-          <button class="btn small ghost" id="findBestLoadBtn" type="button" disabled title="Run first, then load the highlighted best">Load best</button></div></div>
+          <div class="heading-actions"><button class="btn small primary" id="findBestRunBtn" type="button">▶ Rank all 42</button>
+          <button class="btn small ghost" id="findBestLoadBtn" type="button" disabled title="Rank first, then load the highlighted best">Load best positions</button></div></div>
           <p class="muted" style="font-size:11px;margin:4px 0;">Computed Day-by-Day/managed simulation beside stored validated figures (stored governs; measures named per row). Score balances profit, drawdown, win% and worst trade. Ranking aid, not a recommendation.</p>
           <div class="fb-controls">
             <label><input type="checkbox" id="fbDefinedOnly"> Defined risk only</label>
             <label><input type="checkbox" id="fbWin75"> Win ≥75% (stored)</label>
             <label>Margin cap ₹ <input type="number" id="fbMarginCap" min="0" step="10000" placeholder="no cap" style="width:110px"></label>
             <label>Rank by <select id="fbRankBy"><option value="score">Score (balanced)</option><option value="profit">Profit</option><option value="dd">Drawdown (smallest)</option><option value="win">Win%</option><option value="worst">Worst trade</option></select></label>
-            <span id="findBestStatus" class="muted">Not run yet — click Run all 42.</span>
+            <span id="findBestStatus" class="muted">Not ranked yet — click Rank all 42 (or change Rank by).</span>
           </div>
           <div id="findBestWrap"><table class="payoff-table" id="findBestTable"><thead><tr><th scope="col">#</th><th scope="col">Strategy</th><th scope="col" class="num">Score</th><th scope="col" class="num">Computed P&amp;L</th><th scope="col" class="num">Computed win</th><th scope="col" class="num">Computed DD</th><th scope="col" class="num">Computed worst</th><th scope="col" class="num">Stored P&amp;L (measure)</th><th scope="col" class="num">Stored win</th><th scope="col" class="num">Margin est.</th><th scope="col">Risk</th><th scope="col"></th></tr></thead>
           <tbody id="findBestBody"><tr><td colspan="12" class="muted">No ranking yet.</td></tr></tbody></table></div>
@@ -3371,7 +3377,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           <label>Sort <select id="selBtSort"><option value="date">Entry date</option><option value="pnlDesc">P&amp;L high → low</option><option value="pnlAsc">P&amp;L low → high</option></select></label>
           <span id="selBtTradeCount" class="muted"></span><span class="muted">Click a trade row for its payoff + day-by-day view</span></div>
         <p class="muted" id="selBtBeNote" style="font-size:11px; margin:0 0 4px;">Breakeven stage = after the entry day, the trade's daily MTM (model marks at observed spot/IV, after costs) was negative, then recovered to ≥ ₹0. MAE = worst daily MTM (max adverse excursion).</p>
-        <div class="selbt-scroll" style="max-height:420px;"><table class="payoff-table" id="selBtTradesTable"><thead><tr><th scope="col">Entry</th><th scope="col">Expiry</th><th scope="col" class="num">Spot</th><th scope="col">Legs / strikes</th><th scope="col" class="num">Credit/Debit</th><th scope="col">Exit</th><th scope="col">Exit reason</th><th scope="col" class="num">P&amp;L</th><th scope="col" class="num">Cumulative</th><th scope="col">Breakeven stage</th></tr></thead>
+        <div class="selbt-scroll" style="max-height:420px;"><table class="payoff-table" id="selBtTradesTable"><thead><tr><th scope="col">Entry date</th><th scope="col">Expiry (one per week)</th><th scope="col" class="num">Spot at entry</th><th scope="col">Legs: entry → exit price</th><th scope="col" class="num">Credit (+) / Debit (−)</th><th scope="col">Exit date</th><th scope="col">Exit reason</th><th scope="col" class="num">Trade P&amp;L</th><th scope="col" class="num">Cumulative P&amp;L</th><th scope="col">Breakeven stage + MAE</th></tr></thead>
         <tbody id="selBtTradesBody"><tr><td colspan="10">—</td></tr></tbody></table></div>
         <div id="selBtTradeDetail" hidden aria-label="Selected trade detail">
           <div class="panel-head"><h3 style="margin:0;font-size:13px;">Trade detail — <span id="selBtTradeTitle"></span></h3>
@@ -11043,6 +11049,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       }
       function bestNowLoad(name, addPaper) {
         loadTemplate(name);
+        const __note38 = tenorPreviewNote38();
+        if (__note38 && state.activeTemplateName === name && state.legs.length) toast('Loaded for preview/paper.' + __note38);
         if (addPaper) {
           if (state.legs.length && state.activeTemplateName === name) $('#savePaperTradeBtn')?.click();
           else toast('Load did not apply (regime/expiry gate) — nothing added to Paper/Portfolio.');
@@ -11086,11 +11094,57 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         return bits.length ? 'Validated management (' + bits.join(', ') + ') is NOT applied by this engine — computed trades hold to the exit DTE. Stored validated figures govern.' : '';
       }
       function selBtCacheKey36(t, histEnd){ const ex=getBacktestExpiries(); return [t.name,histEnd,$('#btEntryDte')?.value||'',$('#btExitDte')?.value||'',$('#btBrokerage')?.value||'',$('#btSlippage')?.value||'',$('#btLotSize')?.value||'',$('#btFallbackIv')?.value||'',ex.length,ex[0]||'',ex[ex.length-1]||''].join('|'); }
+      // Adjust38: safety net — identical entry+exit+legs is one trade,
+      // never two (duplicate expiry cycle). Weekly 45-DTE entries overlap,
+      // so also report max concurrent sets for the capital label.
+      function dedupeTrades38(trades) {
+        const seen = new Set(); const out = []; let removed = 0;
+        for (const tr of trades || []) {
+          const key = [tr.entryDate, tr.exitDate, tr.legDetails || '', Math.round(Number(tr.pnl) || 0)].join('|');
+          if (seen.has(key)) { removed++; continue; }
+          seen.add(key); out.push(tr);
+        }
+        return { trades: out, removed };
+      }
+      function maxConcurrent38(trades) {
+        const ev = [];
+        (trades || []).forEach((tr) => { if (tr.entryDate && tr.exitDate) { ev.push([tr.entryDate, 1]); ev.push([tr.exitDate, -1]); } });
+        ev.sort((a, b) => a[0].localeCompare(b[0]) || b[1] - a[1]);
+        let cur = 0, max = 0; ev.forEach((e) => { cur += e[1]; max = Math.max(max, cur); });
+        return max;
+      }
+      function inBandExpiry38() {
+        return (state.expiries || []).map((e) => [e, expiryDte(e)])
+          .filter(([, d]) => d >= 38 && d <= 52)
+          .sort((a, b) => Math.abs(a[1] - 45) - Math.abs(b[1] - 45))[0] || null;
+      }
+      function tenorPreviewNote38() {
+        const d = expiryDte(state.expiry);
+        if (d == null || (d >= 38 && d <= 52)) return '';
+        const sug = inBandExpiry38();
+        return ' Preview/paper only at ' + Math.round(d) + ' DTE — Deploy gate is separate and still No (validated 38–52 DTE)'
+          + (sug ? '; switch to ' + sug[0] + ' (' + Math.round(sug[1]) + ' DTE) for the validated tenor.' : '; select a 38–52 DTE expiry for the validated tenor.');
+      }
+      function switchInBandExpiry38() {
+        const sug = inBandExpiry38();
+        if (!sug) { toast('No 38–52 DTE expiry listed — cannot auto-switch.'); return null; }
+        const sel = document.getElementById('expirySelect'); if (sel) sel.value = sug[0];
+        handleMainExpiryChange(sug[0]);
+        toast('Switched to in-band expiry ' + sug[0] + ' (' + Math.round(sug[1]) + ' DTE) — reload positions to price at validated tenor.');
+        return sug[0];
+      }
+      function fmtDate38(v) {
+        const iso = BacktestCore.isoDay(v); if (!iso) return String(v || '');
+        const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        return iso.slice(8, 10) + '-' + m[Number(iso.slice(5, 7)) - 1] + '-' + iso.slice(0, 4);
+      }
       function computeSelectedTrades(t, isBucket) {
         if (isManagedSimRow(t)) {
           const series0 = window.historicalCsv?.observations || [];
           if (!series0.length) throw new Error('Daily history (chain-data-daily.csv) not loaded yet.');
-          return computeManagedTrades(t, getBacktestExpiries());
+          const mg = computeManagedTrades(t, getBacktestExpiries());
+          if (mg && Array.isArray(mg.trades)) { const d = dedupeTrades38(mg.trades); mg.trades = d.trades; mg.duplicatesRemoved = d.removed; }
+          return mg;
         }
         const strat = getExtraTemplateStrategies([]).find((x) => x.name === t.name)
           || { name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, exitDte: t.exitDte };
@@ -11124,7 +11178,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             .forEach((tr) => { tr.strategy = strat.name; tr.expiry = expiry; trades.push(tr); });
         });
         trades.sort((a, b) => String(a.exitDate).localeCompare(String(b.exitDate)));
-        return { trades, entryDte, exitDte, skipped };
+        const dd38 = dedupeTrades38(trades);
+        return { trades: dd38.trades, entryDte, exitDte, skipped, duplicatesRemoved: dd38.removed };
       }
       function selBtSummary(trades) {
         const b = strategyPnlBreakdown(trades);
@@ -11174,8 +11229,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (sort === 'pnlDesc') rows = [...rows].sort((a, b) => b.tr.pnl - a.tr.pnl);
         else if (sort === 'pnlAsc') rows = [...rows].sort((a, b) => a.tr.pnl - b.tr.pnl);
         const cnt = $('#selBtTradeCount');
-        if (cnt) cnt.textContent = rows.length + ' of ' + withCum.length + ' trades shown · losing rows in red · Breakeven reached: ' + beCount + ' of ' + withCum.length + ' trades';
-        body.innerHTML = rows.length ? rows.map(({ tr, cum: c, idx, be }) => `<tr class="${tr.pnl < 0 ? 'tr-loss' : ''}" data-trade-idx="${idx}" tabindex="0" role="button" aria-label="Open trade ${tr.entryDate || ''} to ${tr.exitDate || ''} detail" title="Click for this trade's payoff + day-by-day view"><td>${tr.entryDate || ''}</td><td>${tr.expiry || ''}</td><td class="num">${Number(tr.spotEntry || 0).toLocaleString('en-IN')}</td><td>${pfEsc(tr.legDetails || '')}</td><td class="num ${tr.entryPremium >= 0 ? 'positive' : 'negative'}">${formatMoney(tr.entryPremium)}</td><td>${tr.exitDate || ''}</td><td>${pfEsc(tr.exitReason || '')}</td><td class="num ${tr.pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(tr.pnl)}</td><td class="num">${formatMoney(c)}</td><td class="${be.reached ? 'positive' : ''}"><b>${be.reached ? 'Yes · ' + be.beDate : 'No'}</b><br><span class="muted">MAE ${formatMoney(be.mae)}</span></td></tr>`).join('')
+        if (cnt) cnt.textContent = rows.length + ' of ' + withCum.length + ' trades shown (one per weekly expiry; entries overlap) · losing rows in red · Breakeven reached: ' + beCount + ' of ' + withCum.length + ' trades';
+        body.innerHTML = rows.length ? rows.map(({ tr, cum: c, idx, be }) => `<tr class="${tr.pnl < 0 ? 'tr-loss' : ''}" data-trade-idx="${idx}" tabindex="0" role="button" aria-label="Open trade ${tr.entryDate || ''} to ${tr.exitDate || ''} detail" title="Click for this trade's payoff + day-by-day view"><td>${fmtDate38(tr.entryDate)}</td><td>${fmtDate38(tr.expiry)}</td><td class="num">${Number(tr.spotEntry || 0).toLocaleString('en-IN')}</td><td>${pfEsc(tr.legDetails || '')}</td><td class="num ${tr.entryPremium >= 0 ? 'positive' : 'negative'}">${formatMoney(tr.entryPremium)}</td><td>${fmtDate38(tr.exitDate)}</td><td>${pfEsc(tr.exitReason || '')}</td><td class="num ${tr.pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(tr.pnl)}</td><td class="num">${formatMoney(c)}</td><td class="${be.reached ? 'positive' : ''}"><b>${be.reached ? 'Yes · ' + fmtDate38(be.beDate) : 'No'}</b><br><span class="muted">MAE ${formatMoney(be.mae)}</span></td></tr>`).join('')
           : '<tr><td colspan="10">No trades match this filter.</td></tr>';
       }
       async function renderSelectedBacktest(pickerRow) {
@@ -11215,7 +11270,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const b = s.breakdown;
           const sumsOk = Math.abs(b.monthSum - b.total) < 0.01 && Math.abs(b.daySum - b.total) < 0.01;
           const diff = stored.pnl != null ? b.total - stored.pnl : null;
-          if (status) status.innerHTML = `Computed (${result.managedSim ? 'managed daily-mark simulation' : 'Day-by-Day engine'}, ${result.entryDte}→${result.exitDte} DTE, real observed spot/IV, after backtest costs; monthly by entry month, day-by-day by exit day): monthly sum ${formatMoney(b.monthSum)} · day-by-day sum ${formatMoney(b.daySum)} · ${sumsOk ? '<span class="positive"><strong>✓ sums match total</strong></span>' : '<span class="negative"><strong>✗ SUM MISMATCH</strong></span>'}${diff != null ? ' · differs from stored validated by ' + formatMoney(diff) + ' (convention/management — stored governs)' : ''}${result.skipped ? ' · ' + result.skipped + ' expiries skipped (no observed coverage)' : ''} ${pfEsc(selBtManagedNote(t))}`;
+          if (status) status.innerHTML = `Computed (${result.managedSim ? 'managed daily-mark simulation' : 'Day-by-Day engine'}, ${result.entryDte}→${result.exitDte} DTE, real observed spot/IV, after backtest costs; monthly by entry month, day-by-day by exit day): monthly sum ${formatMoney(b.monthSum)} · day-by-day sum ${formatMoney(b.daySum)} · ${sumsOk ? '<span class="positive"><strong>✓ sums match total</strong></span>' : '<span class="negative"><strong>✗ SUM MISMATCH</strong></span>'}${diff != null ? ' · Computed total differs from stored validated total by ' + formatMoney(diff) + ' — different engine/management/costs; stored validated governs deploy, computed is this panel\'s replay' : ''} · Weekly entries overlap: up to ${maxConcurrent38(result.trades)} sets open at once (per-set totals; capital/margin multiply by concurrent sets)${result.duplicatesRemoved ? ' · ' + result.duplicatesRemoved + ' duplicate trade(s) removed (same entry/exit/legs — holiday-shifted expiry listed twice)' : ''}${result.skipped ? ' · ' + result.skipped + ' expiries skipped (no observed coverage)' : ''} ${pfEsc(selBtManagedNote(t))}`;
           const sum = $('#selBtSummary');
           if (sum) sum.innerHTML = `<span>Trades <b>${s.trades}</b></span><span>Win <b>${s.winPct.toFixed(1)}%</b> (computed${result.managedSim ? ', managed simulation' : ', Day-by-Day'})</span><span>Total P&L <b class="${s.total >= 0 ? 'positive' : 'negative'}">${formatMoney(s.total)}</b></span><span>Avg <b>${formatMoney(s.avg)}</b></span><span>Best <b class="positive">${formatMoney(s.best)}</b></span><span>Worst <b class="negative">${formatMoney(s.worst)}</b></span><span>Max DD <b class="negative">${formatMoney(s.dd)}</b></span><span>Profit factor <b>${Number.isFinite(s.pf) ? s.pf.toFixed(2) : '∞'}</b></span><span>Breakeven reached <b>${result.trades.filter((tr) => selBtBreakeven(tr).reached).length} of ${result.trades.length} trades</b></span><span>${storedTxt}</span>`;
           const mb = $('#selBtMonthlyBody');
@@ -11278,13 +11333,28 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const worst = Math.abs(r.stored.worst ?? r.computed?.worst ?? 0);
         return Math.round(Math.max(-200, Math.min(300, (pnl / dd) * 40 + win + (pnl > 0 ? 20 : -20) - Math.min(30, worst / 10000))));
       }
+      let findBestRunning38 = false;
       async function runFindBest() {
+        if (findBestRunning38) return findBestRows;
+        findBestRunning38 = true;
         const status = $('#findBestStatus'), body = $('#findBestBody');
-        if (status) status.textContent = 'Running all 42…';
+        const runBtn = $('#findBestRunBtn');
+        if (runBtn) { runBtn.disabled = true; runBtn.textContent = 'Ranking…'; }
+        try {
+        if (status) status.textContent = 'Ranking all 42 — loading history…';
         if (window.historyLoadPromise) await window.historyLoadPromise;
         const rowsAll = [...allBucketRows().map((t) => [t, true]), ...templates.map((t) => [t, false])];
         findBestRows = [];
+        let done38 = 0;
         for (const [t, isBucket] of rowsAll) {
+          done38++;
+          if (status) status.textContent = 'Ranking ' + done38 + ' of ' + rowsAll.length + ': ' + t.name + '…';
+          // Yield so progress paints — the old synchronous loop froze the
+          // page for the whole run and looked like a dead button.
+          await new Promise((r) => {
+            if (typeof MessageChannel === 'function') { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); }
+            else r();
+          });
           let computed = null, breakdown = null, note = '', trades25 = null;
           try {
             const histEnd = window.historicalCsv?.observations?.at(-1)?.iso || 'none';
@@ -11299,7 +11369,36 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           r.score = fbScore(r); findBestRows.push(r);
         }
         renderFindBest();
-        if (status) status.textContent = 'Ranked ' + findBestRows.length + ' strategies · computed + stored (stored governs).';
+        if (status) status.textContent = 'Ranked ' + findBestRows.length + ' strategies by ' + ($('#fbRankBy')?.selectedOptions?.[0]?.textContent || 'score') + ' · computed + stored (stored governs). Use Load positions on a row, or Load best.';
+        return findBestRows;
+        } finally {
+          findBestRunning38 = false;
+          if (runBtn) { runBtn.disabled = false; runBtn.textContent = '▶ Rank all 42'; }
+        }
+      }
+      // Adjust38: Load must visibly work — verify legs actually changed,
+      // say so, and scroll Positions into view (panel is far below it).
+      function loadFindBest38(name) {
+        const status = $('#findBestStatus');
+        if (!name) { if (status) status.textContent = 'Nothing to load — run Rank all 42 first.'; return false; }
+        try {
+          selectStrategyTag(name);
+          loadTemplate(name);
+        } catch (e) {
+          if (status) status.textContent = 'Load failed for ' + name + ': ' + (e.message || e);
+          toast('Load failed: ' + name);
+          return false;
+        }
+        const ok = state.activeTemplateName === name && Array.isArray(state.legs) && state.legs.length > 0;
+        if (status) status.textContent = ok
+          ? 'Loaded positions: ' + name + ' (' + state.legs.length + ' legs) — see Positions above.' + tenorPreviewNote38() + ' Check Deploy/expiry before trading.'
+          : 'Load did not apply for ' + name + ' (regime/expiry/chain gate — see toast). Positions unchanged.';
+        toast(ok ? 'Loaded: ' + name : 'Load did not apply: ' + name);
+        if (ok) {
+          const pos = document.getElementById('positionsPanel') || document.querySelector('#positionsTitle,#positionTitle');
+          if (pos && pos.scrollIntoView) pos.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        return ok;
       }
       function renderFindBest() {
         const body = $('#findBestBody'); if (!body) return;
@@ -11318,7 +11417,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (loadBtn) { loadBtn.disabled = !__loadable25; loadBtn.dataset.name = __loadable25?.t.name || '';
           loadBtn.title = __loadable25 ? 'Load best loadable: ' + __loadable25.t.name
             : 'No loadable strategy — top rows are non-replayable / regime-gated (e.g. Canvas A1 NO_TRADE has no fixed legs)'; }
-        body.innerHTML = rows.length ? rows.map((r, i) => `<tr class="${i === 0 ? 'fb-best' : ''}"><td>${i + 1}${i === 0 ? ' ★' : ''}</td><td><strong>${pfEsc(r.t.name)}</strong>${(r.note || !r.computed) ? '<br><span class="muted">' + pfEsc(r.note || 'not replayable') + ' — stored only, excluded from Load best</span>' : ''}${r.t.canvasRegime ? '<br><span class="muted">regime-gated: NO_TRADE = no entry / no fixed legs</span>' : ''}</td><td class="num">${Number(r.score).toLocaleString('en-IN',{minimumFractionDigits:1,maximumFractionDigits:1})}</td><td class="num">${r.computed ? formatMoney(r.computed.total) : '—'}</td><td class="num">${r.computed ? r.computed.winPct.toFixed(1) + '%' : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.dd) : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.worst) : '—'}</td><td class="num">${r.stored.pnl != null ? formatMoney(r.stored.pnl) + ' (' + r.stored.measure + ')' : '—'}</td><td class="num">${r.stored.win != null ? Number(r.stored.win).toFixed(1) + '%' : '—'}</td><td class="num">${r.margin != null ? formatMoney(r.margin) : '—'}</td><td>${r.defined ? 'Defined' : 'Uncapped/regime'}</td><td><button class="btn small" type="button" data-fb-load="${pfEsc(r.t.name)}">Load</button></td></tr>`).join('')
+        body.innerHTML = rows.length ? rows.map((r, i) => `<tr class="${i === 0 ? 'fb-best' : ''}"><td>${i + 1}${i === 0 ? ' ★' : ''}</td><td><strong>${pfEsc(r.t.name)}</strong>${(r.note || !r.computed) ? '<br><span class="muted">' + pfEsc(r.note || 'not replayable') + ' — stored only, excluded from Load best</span>' : ''}${r.t.canvasRegime ? '<br><span class="muted">regime-gated: NO_TRADE = no entry / no fixed legs</span>' : ''}</td><td class="num">${Number(r.score).toLocaleString('en-IN',{minimumFractionDigits:1,maximumFractionDigits:1})}</td><td class="num">${r.computed ? formatMoney(r.computed.total) : '—'}</td><td class="num">${r.computed ? r.computed.winPct.toFixed(1) + '%' : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.dd) : '—'}</td><td class="num">${r.computed ? formatMoney(r.computed.worst) : '—'}</td><td class="num">${r.stored.pnl != null ? formatMoney(r.stored.pnl) + ' (' + r.stored.measure + ')' : '—'}</td><td class="num">${r.stored.win != null ? Number(r.stored.win).toFixed(1) + '%' : '—'}</td><td class="num">${r.margin != null ? formatMoney(r.margin) : '—'}</td><td>${r.defined ? 'Defined' : 'Uncapped/regime'}</td><td><button class="btn small" type="button" data-fb-load="${pfEsc(r.t.name)}">Load positions</button></td></tr>`).join('')
           : '<tr><td colspan="12">No strategy passes these filters — loosen margin cap / win / defined-risk.</td></tr>';
         const cmp = $('#findBestCompare');
         if (cmp) {
@@ -11330,11 +11429,19 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             + '</tbody></table>' : '';
         }
       }
-      $('#findBestRunBtn')?.addEventListener('click', () => runFindBest().catch((e) => { const st = $('#findBestStatus'); if (st) st.textContent = 'Find Best failed: ' + (e.message || e) + ' — Retry.'; }));
-      ['fbDefinedOnly','fbWin75','fbMarginCap','fbRankBy'].forEach((id) => document.getElementById(id)?.addEventListener('change', renderFindBest));
-      $('#findBestLoadBtn')?.addEventListener('click', (e) => { const n = e.currentTarget.dataset.name; if (n) { selectStrategyTag(n); loadTemplate(n); } });
-      $('#findBestBody')?.addEventListener('click', (e) => { const b = e.target.closest('[data-fb-load]'); if (b) { selectStrategyTag(b.dataset.fbLoad); loadTemplate(b.dataset.fbLoad); } });
-      window.__adjust24 = { runFindBest, renderFindBest, fbDefinedRisk, fbScore, get rows() { return findBestRows; } };
+      $('#findBestRunBtn')?.addEventListener('click', () => runFindBest().catch((e) => { const st = $('#findBestStatus'); if (st) st.textContent = 'Find Best failed: ' + (e.message || e) + ' — click Rank all 42 to retry.'; }));
+      // Rank/filter controls work even before the first run: they rank
+      // first, then apply — previously Rank by silently did nothing.
+      const fbControl38 = () => {
+        if (!findBestRows.length) runFindBest().catch((e) => { const st = $('#findBestStatus'); if (st) st.textContent = 'Find Best failed: ' + (e.message || e) + ' — click Rank all 42 to retry.'; });
+        else renderFindBest();
+      };
+      ['fbDefinedOnly','fbWin75','fbRankBy'].forEach((id) => document.getElementById(id)?.addEventListener('change', fbControl38));
+      document.getElementById('fbMarginCap')?.addEventListener('input', fbControl38);
+      document.getElementById('fbMarginCap')?.addEventListener('change', fbControl38);
+      $('#findBestLoadBtn')?.addEventListener('click', (e) => loadFindBest38(e.currentTarget.dataset.name));
+      $('#findBestBody')?.addEventListener('click', (e) => { const b = e.target.closest('[data-fb-load]'); if (b) loadFindBest38(b.dataset.fbLoad); });
+      window.__adjust24 = { runFindBest, renderFindBest, fbDefinedRisk, fbScore, loadFindBest38, dedupeTrades38, maxConcurrent38, fmtDate38, inBandExpiry38, tenorPreviewNote38, switchInBandExpiry38, get rows() { return findBestRows; } };
 
       /* Adjust12: click a trade row -> that trade's own view.
          Payoff = expiry intrinsic of its recorded legs/entry premiums.
@@ -17069,8 +17176,12 @@ function finishBacktest() {
           const last = historicalCsv.observations.at(-1).iso;
           const start = sEl?.value || first, end = eEl?.value || last;
           if (historicalCsv.expiries.length) {
-            return historicalCsv.expiries.filter(k => k >= start && k <= end && k >= first && k <= last)
-              .map(k => formatExpiryDate(new Date(`${k}T12:00:00`)));
+            // Adjust38: one expiry per weekly cycle — holiday-shifted
+            // (Mon) + scheduled (Tue) duplicates double-counted a trade.
+            const inRange = historicalCsv.expiries.filter(k => k >= start && k <= end && k >= first && k <= last);
+            const deduped = BacktestCore.dedupeWeeklyExpiries
+              ? BacktestCore.dedupeWeeklyExpiries(inRange, historicalCsv.observations) : inRange;
+            return deduped.map(k => formatExpiryDate(new Date(`${k}T12:00:00`)));
           }
           return generateExpiriesInRange(start > first ? start : first, end < last ? end : last);
         }
@@ -24815,11 +24926,27 @@ window.renderTradeLedger = function() {
             const name=decodeURIComponent(btn.dataset.bestName||'');
             const t=allBucketRows().find(x=>x.name===name);
             if(!t)return;const sig=deploySignal(t,mkt);
-            const __dteB=expiryDte(state.expiry);const __tenorB=__dteB!=null&&(__dteB<38||__dteB>52);
-            if(sig.cls==='dep-no'){btn.disabled=true;btn.title=sig.text;
+            // Adjust38: Deploy gate != Load gate. At 37 DTE the tenor
+            // gate said Deploy No and Load was disabled, so the user
+            // could not even preview/paper-trade. Load stays enabled
+            // for preview/paper with a warning; deploy remains No.
+            btn.disabled=false;
+            if(sig.cls==='dep-no'){
+              btn.title=sig.text+' Load is preview/paper only — deploy gate stays No.';
+              if(btn.dataset.bestAct==='load')btn.textContent='Load preview/paper';
               if(!btn.parentNode.querySelector('.best-no25')){const s=document.createElement('span');
                 s.className='best-no25 negative';s.style.cssText='font-size:11px;font-weight:700';
-                s.textContent=sig.deployText+' — load disabled (reason above)';btn.parentNode.appendChild(s);}}
+                s.textContent=sig.deployText+' — load = preview/paper only, do not deploy';
+                btn.parentNode.appendChild(s);
+                const sug=inBandExpiry38();
+                if(sug&&!btn.parentNode.querySelector('.best-switch38')){
+                  const sw=document.createElement('button');
+                  sw.type='button';sw.className='btn small primary best-switch38';
+                  sw.textContent='Switch to '+sug[0]+' ('+Math.round(sug[1])+' DTE)';
+                  sw.title='Auto-switch main expiry into the validated 38–52 DTE band, then load again';
+                  sw.addEventListener('click',()=>{switchInBandExpiry38();renderBestNow();});
+                  btn.parentNode.appendChild(sw);}}
+            }
           });
           if(!body.querySelector('#regimeLine25')){const d=document.createElement('div');
             d.id='regimeLine25';d.className='muted';d.style.marginTop='6px';d.innerHTML=regimeLine25();body.appendChild(d);}
@@ -24939,7 +25066,7 @@ window.renderTradeLedger = function() {
         const dte=expiryDte(state.expiry);
         add('Tenor/deploy gate',!(state.activeTemplateName&&dte!=null&&(dte<38||dte>52)),'expiry '+(state.expiry||'—')+' '+(dte==null?'—':Math.round(dte)+' DTE'));
         add('Backtest select + Run All present',!!document.getElementById('btSelect25')&&!!document.getElementById('btRunAll25'),'42 strategies selectable');
-        add('Strategy names visible (wrap, not clipped)',![...document.querySelectorAll('.strat-tag,.strategy-tag')].some(e=>e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).whiteSpace==='nowrap'),'tag names wrap; FindBest name column wraps');
+        add('Strategy tags one line each',![...document.querySelectorAll('.strategy-tag')].some(e=>e.clientHeight>34),'tags 28px one line, name ellipsis + title tooltip; FindBest name column wraps');
         add('13 main tabs present',document.querySelectorAll('.main-tab').length===13,document.querySelectorAll('.main-tab').length+' tabs');
         add('No duplicate runtime ids',(()=>{const ids=[...document.querySelectorAll('[id]')].map(e=>e.id);return new Set(ids).size===ids.length;})(),'runtime id scan');
         add('Canvas graphs labelled',[...document.querySelectorAll('canvas')].every(c=>c.getAttribute('aria-label')||c.title||c.id),'canvas id/aria scan');
@@ -27790,9 +27917,9 @@ function refresh(){var b=el('ctx35');if(!b)return;var sel=txt(el('selBtName'))||
 var ageM=document.body.textContent.match(/(\d+(?:\.\d+)?)\s*min old/)||document.body.textContent.match(/(\d+)\s*day\(s\) behind/);var age=ageM?parseFloat(ageM[1])*(/day/.test(ageM[0])?1440:1):NaN;var dep=el('deploy35');if(dep)dep.textContent='| '+staleDowngrade(age,'Deploy check');
 var spot=num(txt(el('dashSpot')||el('mktSpot')));var bes=(txt(el('mBreakeven')).match(/[\d,]+/g)||[]).map(function(x){return num(x)}).filter(function(x){return x>1000});var out=el('enh34Out');if(out&&bes.length&&spot>1000)out.textContent=out.textContent.replace(/(?:Breakeven distance:|Breakeven\(s\):)[^·]*/,'Breakeven(s): '+beDistances(spot,bes)+' ');
 var h=el('healthBody25');if(h&&/✅|PASS/.test(h.textContent)&&!/not a deploy/i.test(h.textContent))h.innerHTML+='<div>⚠ Health = UI checks only, not a deploy signal — check tenor/regime/stale above.</div>';
-var btPanel=el('selectedBtPanel');if(btPanel&&!el('recon35')){var r=document.createElement('p');r.id='recon35';r.textContent='Computed vs stored: computed = Day-by-Day engine (management may differ); stored validated governs deploy. Gap ≠ error if disclosed.';btPanel.appendChild(r)}
+var btPanel=el('selectedBtPanel');if(btPanel&&!el('recon35')){var r=document.createElement('p');r.id='recon35';r.textContent='How to read: COMPUTED = this panel replay (Day-by-Day/managed engine, its costs/management). STORED VALIDATED = card figures from the validation harness — those govern deploy. Totals differ by convention/management; that gap alone is not an error. One trade per weekly expiry; weekly 45-DTE entries overlap, so several sets are open together.';btPanel.appendChild(r)}
 syncQuick();prunePastExpiries(el('expirySelect'),new Date().toISOString().slice(0,10));}
-function init(){if(el('ctx35'))return;var st=document.createElement('style');st.textContent='#ctx35{position:sticky;top:52px;z-index:30;background:#fff7ed;border:1px solid #fdba74;padding:8px 12px;margin:8px 0;border-radius:8px;font-weight:600;white-space:normal;overflow-wrap:anywhere}.strat-tag,.strategy-tag{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}.strategy-tag .sl-name-text{white-space:normal;overflow:visible;text-overflow:clip}';document.head.appendChild(st);
+function init(){if(el('ctx35'))return;var st=document.createElement('style');st.textContent='#ctx35{position:sticky;top:52px;z-index:30;background:#fff7ed;border:1px solid #fdba74;padding:8px 12px;margin:8px 0;border-radius:8px;font-weight:600;white-space:normal;overflow-wrap:anywhere}.strategy-tag{flex-wrap:nowrap;overflow:hidden}.strategy-tag .sl-name-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}';document.head.appendChild(st);
 var b=document.createElement('div');b.id='ctx35';b.setAttribute('aria-live','polite');b.innerHTML='<span id="ctxText35"></span> <span id="deploy35"></span>';var nav=el('mainTabs');if(nav)nav.parentNode.insertBefore(b,nav.nextSibling);else document.body.prepend(b);
 moveEnhancements();fewerOverlays();['enh34Spot','enh34Dte'].forEach(function(id){var e=el(id);if(e)e.addEventListener('input',function(){e.dataset.touched='1'})});refresh();setInterval(refresh,5000)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();

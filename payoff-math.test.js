@@ -1,6 +1,7 @@
 'use strict';
 
 const test = require('node:test');
+const P = require('./payoff-math.js');
 const assert = require('node:assert/strict');
 
 const {
@@ -913,4 +914,17 @@ test('adjust2: nearest spot (sigma) vs nearest money, 0.11sigma BE is nearest ri
   assert.match(a.validated.figures, /hold to expiry \(\+₹82,648 · 77\.2% win, 45-DTE after-tax, 92 trades\); PT\/stop below are heuristic/);
   assert.equal(a.heuristic, true, 'PT/stop remain heuristic under hold-validated');
   assert.ok(a.triggers.every((x) => x.validated === false), 'no trigger labelled validated under hold');
+});
+
+test('adjust38: chain age label — garbage/future never live, IST weekday', () => {
+  const now = new Date('2026-12-19T14:00:00Z'); // Sat
+  const g = P.chainAgeLabel('not-a-date', now);
+  assert.equal(g.stale, true); assert.equal(g.ageMin, null);
+  assert.ok(/age unknown, not labelled live/.test(g.label), g.label);
+  const fut = P.chainAgeLabel('19-Dec-2026 23:59:59', now);
+  assert.equal(fut.stale, true); assert.ok(/future timestamp/.test(fut.label), fut.label);
+  const fri = P.chainAgeLabel('18-Dec-2026 15:40:14', now);
+  assert.equal(fri.stale, true); assert.ok(/^Friday close/.test(fri.label), fri.label);
+  const live = P.chainAgeLabel('18-Dec-2026 15:40:14', new Date('2026-12-18T10:20:00Z'));
+  assert.equal(live.stale, false); assert.ok(/^live chain/.test(live.label), live.label);
 });

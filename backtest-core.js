@@ -133,9 +133,36 @@
       }
     }
     if (!observations.size) throw new Error('No valid dated NIFTY spot observations were found. Check the CSV dates and prices.');
-    const result = { observations: [...observations.values()].sort((a, b) => a.iso.localeCompare(b.iso)), expiries: [...expiries].sort() };
+    const obsList = [...observations.values()].sort((a, b) => a.iso.localeCompare(b.iso));
+    const result = { observations: obsList, expiries: dedupeWeeklyExpiries([...expiries], obsList) };
     if (Object.keys(optionQuotes).length) result.optionQuotes = optionQuotes;
     return result;
+  }
+
+
+  // One trade per weekly expiry cycle. Holiday-shifted expiries appear
+  // twice in merged data: the actual settlement day (e.g. Mon 09-Nov-2026,
+  // Tue was a holiday) and the scheduled Tuesday from older rows. Both
+  // settle at the same close, so keeping both double-counts one trade
+  // (same entry, same exit, same P&L). Cluster expiries <=3 days apart
+  // and keep one: the scheduled weekday (Thu pre-Sep-2025, Tue after)
+  // when it is a trading observation, else the observation day, else
+  // the earliest.
+  function dedupeWeeklyExpiries(expiries, observations) {
+    const obs = new Set((observations || []).map((o) => o && o.iso).filter(Boolean));
+    const list = [...new Set((expiries || []).map(isoDay).filter(Boolean))].sort();
+    const out = [];
+    for (const iso of list) {
+      const prev = out[out.length - 1];
+      if (prev && (Date.parse(iso) - Date.parse(prev)) / DAY <= 3) {
+        const schedDay = prev < '2025-09-01' ? 4 : 2;
+        const score = (x) => (new Date(x + 'T00:00:00Z').getUTCDay() === schedDay && obs.has(x) ? 2 : obs.has(x) ? 1 : 0);
+        if (score(iso) > score(prev)) out[out.length - 1] = iso;
+        continue;
+      }
+      out.push(iso);
+    }
+    return out;
   }
 
   function mergeHistoricalData(primary, additional) {
@@ -153,9 +180,10 @@
     for (const [key, value] of Object.entries(primary.optionQuotes || {})) {
       if (!(key in optionQuotes) || value > 0) optionQuotes[key] = value;
     }
+    const mergedObs = [...observations.values()].sort((a, b) => a.iso.localeCompare(b.iso));
     return {
-      observations: [...observations.values()].sort((a, b) => a.iso.localeCompare(b.iso)),
-      expiries: [...new Set([...(primary.expiries || []), ...(additional.expiries || [])])].sort(),
+      observations: mergedObs,
+      expiries: dedupeWeeklyExpiries([...(primary.expiries || []), ...(additional.expiries || [])], mergedObs),
       optionQuotes
     };
   }
@@ -895,5 +923,5 @@
     return `${name} (${n})`;
   }
 
-  return { isoDay, historicalTrades, rollingTrades, parseCsv, mergeHistoricalData, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt, quotesFromSnapshots, reanchorLegs, generateWeeklyExpiries, resolveTradeLegExpiry, nextUniqueName };
+  return { isoDay, historicalTrades, rollingTrades, parseCsv, mergeHistoricalData, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt, quotesFromSnapshots, reanchorLegs, generateWeeklyExpiries, resolveTradeLegExpiry, nextUniqueName, dedupeWeeklyExpiries };
 });

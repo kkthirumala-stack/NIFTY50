@@ -1714,15 +1714,20 @@
   function chainAgeLabel(ts, now) {
     const raw = String(ts || '').trim();
     if (!raw) return { label: 'chain time unknown — not labelled live', stale: true, ageMin: null };
-    let t = Date.parse(raw.replace(/^(\d{2})-([A-Za-z]{3})-(\d{4})/, '$1 $2 $3') + ' GMT+0530'); // NSE timestamps are IST
-    if (!Number.isFinite(t)) t = Date.parse(raw);
-    if (!Number.isFinite(t)) return { label: 'chain ' + raw + ' — age unknown', stale: true, ageMin: null };
+    // Adjust38: only a real NSE-shaped timestamp may be labelled live.
+    // Garbage ('not-a-date') previously parsed as year 0530 and invented
+    // a weekday; a future timestamp was clamped to age 0 = live.
+    const m38 = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(raw);
+    if (!m38) return { label: 'chain ' + raw + ' — age unknown, not labelled live', stale: true, ageMin: null };
+    let t = Date.parse(raw.replace(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})/, '$1 $2 $3') + ' GMT+0530'); // NSE timestamps are IST
+    if (!Number.isFinite(t)) return { label: 'chain ' + raw + ' — age unknown, not labelled live', stale: true, ageMin: null };
     const nowMs = now instanceof Date ? now.getTime() : (Number(now) || Date.now());
+    if (t > nowMs + 5 * 60000) return { label: 'chain ' + raw + ' — future timestamp, not labelled live', stale: true, ageMin: null };
     const ageMin = Math.max(0, Math.round((nowMs - t) / 60000));
-    const d = new Date(t);
     const istDay = (ms) => new Date(ms + 5.5 * 3600000).toISOString().slice(0, 10);
     const sameDay = istDay(t) === istDay(nowMs);
-    const dow = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()];
+    // Weekday in IST (date-only stamps shifted a day in UTC/EST before).
+    const dow = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date(t + 5.5 * 3600000).getUTCDay()];
     if (sameDay && ageMin <= 20) return { label: 'live chain · ' + raw, stale: false, ageMin };
     if (!sameDay) return { label: dow + ' close · ' + raw + ' — market closed / not live', stale: true, ageMin };
     return { label: 'delayed chain · ' + raw + ' (' + ageMin + ' min old) — not live', stale: true, ageMin };

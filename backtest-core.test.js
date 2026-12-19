@@ -2,6 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const B = require('./backtest-core.js');
 const { defaultRange, isoDay, parseCsv, mergeHistoricalData, historicalTrade, historicalTrades, rollingTrades, spotOnOrBefore, scenario, monteCarlo, quotesFromSnapshots, price } = require('./backtest-core.js');
 
 const within = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
@@ -889,4 +890,23 @@ test('Monday convention: A9 LDA and A11 Boost totals + Monday trigger days', () 
   // Boost delta vs the split-IV hold is +₹1,04,107 (governing).
   const holdSplit = expiries.map((e) => finalNet(run(e, { splitIv: true })));
   assert.equal(Math.round(a11sNets.reduce((a, b) => a + b, 0)) - Math.round(holdSplit.reduce((a, b) => a + b, 0)), 104107, 'Boost delta vs hold-split is +₹1,04,107');
+});
+
+test('adjust38: holiday-shifted + scheduled expiry dedupe to one weekly cycle', () => {
+  const obs = [{ iso: '2026-11-09' }, { iso: '2026-11-17' }, { iso: '2026-11-23' }, { iso: '2026-12-01' }];
+  // Screenshot case: Mon 09-Nov actual + Tue 10-Nov scheduled (holiday),
+  // Mon 23-Nov + Tue 24-Nov — one trade per week, keep settlement day.
+  assert.deepEqual(
+    B.dedupeWeeklyExpiries(['2026-11-10', '2026-11-09', '2026-11-17', '2026-11-24', '2026-11-23', '2026-12-01'], obs),
+    ['2026-11-09', '2026-11-17', '2026-11-23', '2026-12-01']);
+  // Normal Tuesdays untouched; scheduled Tuesday kept when it traded.
+  assert.deepEqual(
+    B.dedupeWeeklyExpiries(['2026-11-03', '2026-11-10', '2026-11-17'], [{ iso: '2026-11-10' }]),
+    ['2026-11-03', '2026-11-10', '2026-11-17']);
+  // parseCsv: duplicate cycle in CSV collapses.
+  const csv = 'date,expiry,spot,ce_iv,pe_iv,source\n'
+    + '2026-11-09,2026-11-09,25000,12,12,observed\n'
+    + '2026-11-09,2026-11-10,25000,12,12,observed\n'
+    + '2026-11-17,2026-11-17,25100,12,12,observed\n';
+  assert.deepEqual(B.parseCsv(csv).expiries, ['2026-11-09', '2026-11-17']);
 });
