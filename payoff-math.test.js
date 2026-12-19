@@ -215,9 +215,9 @@ test('computeBreakevens returns empty when payoff never crosses zero', () => {
   assert.deepEqual(computeBreakevens(values), []);
 });
 
-test('estimatePop returns null without spot or breakevens', () => {
+test('estimatePop null without spot; no-BE flat zero is 0.1 (adjust42)', () => {
   const payoffFn = () => 0;
-  assert.equal(estimatePop([], 24000, 0.02, 0.15, payoffFn), null);
+  assert.equal(estimatePop([], 24000, 0.02, 0.15, payoffFn), 0.1);
   assert.equal(estimatePop([24000], 0, 0.02, 0.15, payoffFn), null);
 });
 
@@ -962,4 +962,16 @@ test('adjust41: BE iterates to actual Call-OI wall', () => {
     assert.ok(Math.abs(ra.breakeven-wall)<=25,'ratio BE near wall '+wall+' got '+ra.breakeven);
   }
   assert.equal(P.anchorCallOiBE({kind:'spread',wall:0,atm:25750,price}),null);
+});
+
+test('adjust42 Duck: oiContext duplicates not summed, missing!=zero, same-side share', () => {
+  const oc=P.oiContext([{strike:25000,callOi:100,putOi:300},{strike:25000,callOi:999,putOi:999},
+    {strike:26000,callOi:200,putOi:null},{strike:27000,callOi:-5,putOi:10}],25500);
+  assert.equal(oc.totalCallOi,300); assert.equal(oc.scope.duplicateRows,1);
+  assert.equal(oc.scope.invalidRows,1); assert.equal(oc.scope.partial,true);
+  assert.ok(Math.abs(oc.resistances[0].share-200/300)<1e-9,'share of total Call OI');
+  assert.ok(Math.abs(oc.supports[0].share-300/310)<1e-9,'share of total Put OI');
+  assert.equal(P.estimatePop([],25500,45/365,0.12,()=>100),99.9,'no BE always profit');
+  assert.equal(P.estimatePop([],25500,45/365,0.12,()=>-100),0.1,'no BE always loss');
+  assert.equal(P.estimatePop([],25500,45/365,0.12,()=>0),0.1,'flat zero is not profit');
 });

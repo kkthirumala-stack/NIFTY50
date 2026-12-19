@@ -5734,3 +5734,12 @@ test('adjust41: Call-OI load anchors BE to actual wall', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for(const x of ['anchorCallOiBE','callOiAnchor','legs iterated, breakeven','NOT anchored to Call OI','ACTUAL highest Call-OI wall']) assert.ok(src.includes(x),'needle '+x);
 });
+
+test('adjust42 Duck: context fields, recents, validation, favourites empty, autosave key', async () => {
+  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  for(const x of ['ctx42','niftyRecents42','Recent: ','aria-invalid','lotSizeErr',
+    'No favourites yet','__builderHadLegs42','duplicate strike row(s) ignored',
+    'concentration','Model estimate under displayed assumptions',
+    'adjust41 16ce188/370','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust42','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
+  assert.ok(src.includes("l.entryPrice==null?null:Number(l.entryPrice)"),'entry price in autosave key');
+});

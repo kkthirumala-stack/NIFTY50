@@ -308,7 +308,14 @@
   // breakevens. `payoffFn` classifies each interval as profitable or not.
   // Returns a clamped percentage in [0.1, 99.9], or null without valid inputs.
   function estimatePop(breakevens, spot, years, vol, payoffFn) {
-    if (!(spot > 0) || !(vol > 0) || !breakevens.length || typeof payoffFn !== 'function') return null;
+    if (!(spot > 0) || !(vol > 0) || typeof payoffFn !== 'function') return null;
+    // adjust42 (Duck): no breakeven != unknown POP. Always-profit => ~100,
+    // always-loss/flat-zero => ~0 (strict profit >0). Probe both sides.
+    if (!breakevens || !breakevens.length) {
+      const sd0 = spot * vol * Math.sqrt(Math.max(0.001, years));
+      const probes = [Math.max(0, spot - 3 * sd0), spot, spot + 3 * sd0];
+      return probes.some((x) => payoffFn(x) > 0) && probes.every((x) => payoffFn(x) > 0) ? 99.9 : 0.1;
+    }
     const stdDev = spot * vol * Math.sqrt(Math.max(0.001, years));
     if (!Number.isFinite(stdDev) || stdDev <= 0) return null;
 
@@ -1867,36 +1874,50 @@
   // largest Call OI strikes ABOVE spot. Positioning levels, not
   // guaranteed support/resistance. Null on zero total OI.
   function oiContext(rows, spot) {
-    const list = (rows || []).filter((r) => r && Number.isFinite(Number(r.strike)));
-    const totC = list.reduce((s, r) => s + (Number(r.callOi) || 0), 0);
-    const totP = list.reduce((s, r) => s + (Number(r.putOi) || 0), 0);
+    // adjust42 (Duck): missing OI stays missing (null), never zero;
+    // negative OI is invalid; duplicate strikes are NOT summed (first
+    // kept, duplicates flagged); concentration share uses same-side total.
+    const raw = (rows || []).filter((r) => r && Number.isFinite(Number(r.strike)) && Number(r.strike) > 0);
+    const seen = new Set(); let duplicateRows = 0, invalidRows = 0;
+    const list = [];
+    for (const r of raw) {
+      const k = Number(r.strike);
+      if (seen.has(k)) { duplicateRows++; continue; }
+      seen.add(k);
+      const norm = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+      const callOi = norm(r.callOi), putOi = norm(r.putOi);
+      if ((callOi !== null && callOi < 0) || (putOi !== null && putOi < 0)) invalidRows++;
+      list.push({ ...r, strike: k,
+        callOi: callOi !== null && callOi >= 0 ? callOi : null,
+        putOi: putOi !== null && putOi >= 0 ? putOi : null });
+    }
+    const totC = list.reduce((sum, r) => sum + (r.callOi || 0), 0);
+    const totP = list.reduce((sum, r) => sum + (r.putOi || 0), 0);
     if (!list.length || totC + totP <= 0 || !(spot > 0)) return null;
-    const mk = (r, oi, chg) => ({ strike: Number(r.strike), oi, chgOi: chg || 0,
-      distance: Math.round(Number(r.strike) - spot), share: (totC + totP) ? oi / (totC + totP) : 0 });
-    // Scope/ties/partial (adjust40): deterministic tie-break = nearer
-    // spot first, then lower strike; tied top OI is flagged, never
-    // silently picked. Rows missing callOi/putOi are partial data —
-    // counted and flagged, not quietly treated as a real zero.
-    const partialRows = list.filter((r) => !Number.isFinite(Number(r.callOi)) || !Number.isFinite(Number(r.putOi))).length;
+    const mk = (r, oi, chg, sideTotal) => ({ strike: r.strike, oi, chgOi: chg || 0,
+      distance: Math.round(r.strike - spot), share: sideTotal > 0 ? oi / sideTotal : null });
+    const partialRows = list.filter((r) => r.callOi === null || r.putOi === null).length;
     const supAll = list.filter((r) => r.strike < spot && r.putOi > 0)
       .sort((a, b) => (b.putOi - a.putOi) || (Math.abs(a.strike - spot) - Math.abs(b.strike - spot)) || (a.strike - b.strike));
     const resAll = list.filter((r) => r.strike > spot && r.callOi > 0)
       .sort((a, b) => (b.callOi - a.callOi) || (Math.abs(a.strike - spot) - Math.abs(b.strike - spot)) || (a.strike - b.strike));
-    const supports = supAll.slice(0, 3).map((r) => mk(r, r.putOi, r.putChgOi));
-    const resistances = resAll.slice(0, 3).map((r) => mk(r, r.callOi, r.callChgOi));
+    const supports = supAll.slice(0, 3).map((r) => mk(r, r.putOi, r.putChgOi, totP));
+    const resistances = resAll.slice(0, 3).map((r) => mk(r, r.callOi, r.callChgOi, totC));
     const scope = { strikes: list.length,
-      from: Math.min(...list.map((r) => Number(r.strike))),
-      to: Math.max(...list.map((r) => Number(r.strike))),
-      partialRows, partial: partialRows > 0,
+      from: Math.min(...list.map((r) => r.strike)),
+      to: Math.max(...list.map((r) => r.strike)),
+      partialRows, partial: partialRows > 0, duplicateRows, invalidRows,
       tieSupport: supAll.length > 1 && supAll[0].putOi === supAll[1].putOi,
-      tieResistance: resAll.length > 1 && resAll[0].callOi === resAll[1].callOi };
+      tieResistance: resAll.length > 1 && resAll[0].callOi === resAll[1].callOi,
+      tieMaxPain: false };
     let maxPain = null, minPain = Infinity;
     list.forEach((cand) => { let pain = 0;
       list.forEach((r) => { if (r.strike < cand.strike) pain += (cand.strike - r.strike) * (r.callOi || 0);
         if (r.strike > cand.strike) pain += (r.strike - cand.strike) * (r.putOi || 0); });
-      if (pain < minPain) { minPain = pain; maxPain = Number(cand.strike); } });
-    const totCV = list.reduce((s, r) => s + (Number(r.callVol) || 0), 0);
-    const totPV = list.reduce((s, r) => s + (Number(r.putVol) || 0), 0);
+      if (pain < minPain - 1e-9) { minPain = pain; maxPain = cand.strike; scope.tieMaxPain = false; }
+      else if (Math.abs(pain - minPain) <= 1e-9 && cand.strike !== maxPain) scope.tieMaxPain = true; });
+    const totCV = list.reduce((sum, r) => sum + (Number(r.callVol) || 0), 0);
+    const totPV = list.reduce((sum, r) => sum + (Number(r.putVol) || 0), 0);
     return { pcr: totC > 0 ? totP / totC : null, pcrVolume: totCV > 0 ? totPV / totCV : null,
       supports, resistances, maxPain, totalCallOi: totC, totalPutOi: totP, scope,
       thresholds: { bullish: 1.2, bearish: 0.7 } };
