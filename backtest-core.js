@@ -151,16 +151,18 @@
   function dedupeWeeklyExpiries(expiries, observations) {
     const obs = new Set((observations || []).map((o) => o && o.iso).filter(Boolean));
     const list = [...new Set((expiries || []).map(isoDay).filter(Boolean))].sort();
-    const out = [];
+    const out = []; let anchor43 = null;
     for (const iso of list) {
       const prev = out[out.length - 1];
-      if (prev && (Date.parse(iso) - Date.parse(prev)) / DAY <= 3) {
+      // adjust43: cluster anchored to FIRST date; chaining vs retained
+      // date collapsed distinct cycles spanning >3 days into one.
+      if (prev && anchor43 && (Date.parse(iso) - Date.parse(anchor43)) / DAY <= 3) {
         const schedDay = prev < '2025-09-01' ? 4 : 2;
         const score = (x) => (new Date(x + 'T00:00:00Z').getUTCDay() === schedDay && obs.has(x) ? 2 : obs.has(x) ? 1 : 0);
         if (score(iso) > score(prev)) out[out.length - 1] = iso;
         continue;
       }
-      out.push(iso);
+      out.push(iso); anchor43 = iso;
     }
     return out;
   }

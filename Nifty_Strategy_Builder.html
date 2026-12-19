@@ -2652,7 +2652,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-bottom:1px solid var(--border); background:var(--panel-alt);">
               <div style="display:flex; flex-wrap:wrap; align-items:center; gap:14px; font-size:11.5px; font-weight:600; color:#55636f;">
                 <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="showPayoff" checked> Expiry Payoff (solid)
+                  <input type="checkbox" id="showPayoff" checked> Expiry / front-expiry model payoff (solid, ~model for calendars)
                 </label>
                 <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
                   <input type="checkbox" id="showTheoreticalPnl" checked> Current P&L dotted (T+0/target)
@@ -2695,7 +2695,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 </div>
 
                 <div class="chart-legend">
-                  <span><span class="swatch" style="background:#3b82f6"></span> Expiry Payoff (solid)</span>
+                  <span><span class="swatch" style="background:#3b82f6"></span> Expiry / front-expiry model payoff (solid, ~model for calendars)</span>
                   <span><span class="swatch" style="background:#1f6fb2"></span> Current P&L dotted (T+0/target)</span>
                   <span><span class="swatch" style="background:#f59e0b"></span> Breakeven</span>
                   <span><span class="swatch" style="background:rgba(239,68,68,0.55)"></span> Call OI</span>
@@ -3462,7 +3462,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           <!-- Live P&L Dashboard (shown when trade active) -->
           <div id="paperDashboard" hidden>
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; padding:12px 14px; border-bottom:1px solid var(--border); background:var(--panel-alt);">
-              <div class="stat teal"><span class="k">Live P&L</span><span class="v" id="ptLivePnl">--</span></div>
+              <div class="stat teal"><span class="k">Paper P&L (freshness in banner)</span><span class="v" id="ptLivePnl">--</span></div>
               <div class="stat"><span class="k">Entry Value (gross)</span><span class="v" id="ptEntryValue">--</span></div>
               <div class="stat green"><span class="k">Target (50%)</span><span class="v" id="ptTarget">--</span></div>
               <div class="stat red"><span class="k">Stop Loss (100%)</span><span class="v" id="ptStop">--</span></div>
@@ -3496,7 +3496,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                     <th scope="col">Type</th>
                     <th scope="col">Qty</th>
                     <th scope="col" class="num">Entry ₹</th>
-                    <th scope="col" class="num">Live LTP ₹</th>
+                    <th scope="col" class="num">LTP ₹ (see freshness)</th>
                     <th scope="col" class="num">Leg P&L</th>
                     <th scope="col" class="num">Return %</th>
                   </tr>
@@ -3508,7 +3508,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
 
           <!-- Saved paper trades: every saved trade (open + closed) with entry date, days to the 5-DTE target, live/final P&L and entry-vs-current premium. A new save never overwrites an earlier one. -->
           <div id="paperTradesListWrap" style="padding:12px 14px; border-top:1px solid var(--border);">
-            <div style="font-weight:800; font-size:12px; margin-bottom:8px;">Saved paper trades <span class="muted" style="font-weight:400;">— hold to 5 DTE, then close · monitor daily: each row re-prices live</span></div>
+            <div style="font-weight:800; font-size:12px; margin-bottom:8px;">Saved paper trades <span class="muted" style="font-weight:400;">— hold to 5 DTE, then close · monitor daily: each row re-prices from chain (live / last-close / ~model as labelled)</span></div>
             <div class="table-wrap">
               <table class="legs">
                 <thead>
@@ -3526,7 +3526,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 <tbody id="paperTradesListBody"></tbody>
               </table>
             </div>
-            <!-- Round 3: one bar per open trade at its live P&L. -->
+            <!-- Round 3: one bar per open trade at its paper P&L. -->
             <div id="paperPnlChartWrap" style="margin-top:12px; display:none;">
               <div style="font-weight:800; font-size:12px; margin-bottom:4px;">Open trades — live P&amp;L</div>
               <canvas role="img" aria-label="paperPnlChart chart" id="paperPnlChart" height="180" style="width:100%;"></canvas>
@@ -8385,7 +8385,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               createLeg('SELL', 'CE', anchor + 250, 1),
               createLeg('BUY', 'CE', anchor + 450, 1)
             ];
-            toast(`PCR Contrarian (${pcr.toFixed(2)} > 1.3): Bear Call Spread`);
+            toast(`PCR Contrarian (${(pcr==null?'--':pcr.toFixed(2))} > 1.3): Bear Call Spread`);
           } else if (pcr < 0.7) {
             // Extreme call writing - sell put spread
             state.activeTemplateName = name;
@@ -8393,7 +8393,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               createLeg('SELL', 'PE', anchor - 250, 1),
               createLeg('BUY', 'PE', anchor - 450, 1)
             ];
-            toast(`PCR Contrarian (${pcr.toFixed(2)} < 0.7): Bull Put Spread`);
+            toast(`PCR Contrarian (${(pcr==null?'--':pcr.toFixed(2))} < 0.7): Bull Put Spread`);
           } else {
             // Neutral PCR (0.7-1.3): no contrarian edge, leave the position untouched.
             toast('PCR in neutral zone, no contrarian setup');
@@ -8490,7 +8490,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const oc41 = PayoffMath.oiContext ? PayoffMath.oiContext(getOiRows(), spot41) : null;
           const wall41 = oc41 && oc41.resistances && oc41.resistances[0] ? oc41.resistances[0].strike : null;
           const kind41 = tpl.risk === 'Defined' ? 'spread' : 'ratio';
-          const built41 = wall41 && PayoffMath.anchorCallOiBE ? PayoffMath.anchorCallOiBE({kind:kind41, wall:wall41, atm:anchor,
+          const built41 = wall41 && PayoffMath.anchorCallOiBE ? PayoffMath.anchorCallOiBE({kind:kind41, wall:wall41, atm:(typeof getAtm==='function'?getAtm():anchor),
             price:(strike)=>{ const e=entryPriceFor({action:'BUY',type:'CE',strike,qty:1,expiry:null}); return e?e.price:null; }}) : null;
           state.activeTemplateName = name;
           if (built41) {
@@ -8502,7 +8502,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             state.legs = tpl.legs.map((l)=>createLeg(l[0],l[1],snapToChainStrike(anchor+l[2],strikes),l[3]));
             state.callOiAnchor = window.__callOiAnchor42 = null;
             applySimulatorManagement(tpl);
-            toast('⚠️ No Call-OI wall in loaded chain — fixed-offset legs loaded, breakeven is NOT anchored to Call OI. Refresh NSE chain / select expiry, then load again.', 7000);
+            toast(wall41 ? '⚠️ Call-OI wall '+wall41+' found but no strike iteration reached it — fixed-offset legs loaded, breakeven is NOT anchored to Call OI.' : '⚠️ No Call-OI wall in loaded chain — fixed-offset legs loaded, breakeven is NOT anchored to Call OI. Refresh NSE chain / select expiry, then load again.', 7000);
           }
           renderAll(); return;
         }
@@ -9192,7 +9192,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           && a.dte != null && (a.dte < 38 || a.dte > 52));
         const __call25 = __tenorBad25 ? 'DO NOT DEPLOY — tenor outside validated plan (not HOLD)' : a.call;
         const callColor = { 'HOLD': 'var(--teal)', 'TAKE PROFIT': 'var(--green)', 'STOP LOSS': 'var(--red)', 'ADJUST': 'var(--amber)', 'EXIT': 'var(--amber)' }[a.call] || 'var(--text)';
-        const fmtExt = (v) => v === null || v === undefined ? '--' : (v === Infinity || v === -Infinity ? 'Unlimited' : formatMoney(v));
+        const fmtExt = (v, unl) => unl ? 'Unlimited' : (v === null || v === undefined ? '--' : (v === Infinity || v === -Infinity ? 'Unlimited' : formatMoney(v)));
         const pct = (v) => v === null || v === undefined || !Number.isFinite(v) ? '--' : v.toFixed(0) + '%';
         const fresh = mtm === null || Math.abs(mtm) < 1;
         let deployHtml = '';
@@ -9220,7 +9220,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           suggHtml = `<div style="margin:6px 0;"><strong>Suggested adjustment:</strong> ${adjEsc(s.description)}`;
           if (s.legs && s.legs.length) {
             suggHtml += '<br>' + s.legs.map((l) => `${l.action} ${l.qty}× ${l.type} ${Number(l.strike).toLocaleString('en-IN')}${l.expiry ? ' ' + adjEsc(l.expiry) : ''} @ ${l.entryPrice === null || l.entryPrice === undefined ? '--' : (l.modeled ? '~' : '') + Number(l.entryPrice).toFixed(2)}`).join(' · ');
-            if (s.estNet !== null && s.estNet !== undefined) suggHtml += `<br>Est. ${s.estNet >= 0 ? 'credit' : 'cost'} to adjust now: <strong>${s.modeled ? '~' : ''}${formatMoney(Math.abs(s.estNet))}</strong>${s.modeled ? ' (~model prices)' : ''} · resulting max profit <strong>${fmtExt(s.resultMaxProfit)}</strong> / max loss <strong>${fmtExt(s.resultMaxLoss)}</strong> (expiry, current legs + adjustment).`;
+            if (s.estNet !== null && s.estNet !== undefined) suggHtml += `<br>Est. ${s.estNet >= 0 ? 'credit' : 'cost'} to adjust now: <strong>${s.modeled ? '~' : ''}${formatMoney(Math.abs(s.estNet))}</strong>${s.modeled ? ' (~model prices)' : ''} · resulting max profit <strong>${fmtExt(s.resultMaxProfit,s.resultMaxProfitUnlimited)}</strong> / max loss <strong>${fmtExt(s.resultMaxLoss,s.resultMaxLossUnlimited)}</strong> (expiry, incl. banked ${s.bankedRealized==null?'--':formatMoney(s.bankedRealized)} from closing old legs, est. costs ${formatMoney(s.estCosts||0)}). Do-nothing: max profit <strong>${fmtExt(s.doNothing&&s.doNothing.maxProfit,s.doNothing&&s.doNothing.maxProfitUnlimited)}</strong> / max loss <strong>${fmtExt(s.doNothing&&s.doNothing.maxLoss,s.doNothing&&s.doNothing.maxLossUnlimited)}</strong> — adjust only if resulting beats do-nothing after costs.`;
             suggHtml += ` <button class="btn small" type="button" id="adjLoadBtn">Load adjustment legs (preview)</button>`;
           }
           suggHtml += '</div>';
@@ -10159,8 +10159,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const expSel = document.getElementById('optExpirySelect');
         if (expSel) {
           const { list, computed } = optimizerExpiryOptions();
-          const keep = __optExpiry && list.includes(__optExpiry) ? __optExpiry
-            : (state.expiry && list.includes(state.expiry) ? state.expiry : list[0] || '');
+          const keep = (window.__optExpiryTouched43 && __optExpiry && list.includes(__optExpiry)) ? __optExpiry
+            : (state.expiry && list.includes(state.expiry) ? state.expiry : (__optExpiry && list.includes(__optExpiry) ? __optExpiry : list[0] || ''));
           __optExpiry = keep;
           expSel.innerHTML = list.map((e) => {
             const d = expiryDte(e);
@@ -10212,7 +10212,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           evaluated.push(ev);
         });
         const ranked = PayoffMath.rankCandidates(evaluated, criterion, weights);
-        const shown = ranked.slice(0, 10).map((r, i) => ({ ...r.candidate, rank: i + 1, score: r.score }));
+        const shown = ranked.slice(0, 10).map((r, i) => ({ ...r.candidate, rank: i + 1, score: r.score, breakdown: r.breakdown }));
         const original = evaluated.find((e) => e.isOriginal);
         if (original && !shown.some((s) => s.isOriginal)) {
           const r = ranked.find((x) => x.candidate === original);
@@ -10220,7 +10220,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         }
         shown.forEach((s) => { s.cardMatch = validatedCardMatch(s.legs); });
         __optResults = shown;
-        __optSignature = legsSignature(state.legs);
+        __optSignature = legsSignature(state.legs); window.__optRunSpot43 = spot;
         __optRunExpiry = chosenExpiry;
         const chosenDte = expiryDte(chosenExpiry);
         const atValidatedTenor = chosenDte !== null && Math.abs(Math.round(chosenDte) - 45) <= 7;
@@ -10246,6 +10246,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             + `<td class="num">${s.rewardRisk === null ? '--' : s.rewardRisk.toFixed(2) + 'x'}</td>`
             + `<td class="num">${s.breakevens.length ? s.breakevens.map((be) => format(be, 0)).join(' / ') : '--'}${s.beSigma !== null ? `<br><span class="muted">${s.beSigma.toFixed(2)}σ nearest</span>` : ''}</td>`
             + `<td class="num">${formatMoney(s.margin)} est.</td>`
+            + `<td class="num" title="${s.breakdown ? escOptRoll(Object.entries(s.breakdown).map(([k,v])=>k+' '+v.toFixed(1)).join(' · ')) : 'single-criterion score'}">${s.score===null||s.score===undefined?'--':Number(s.score).toFixed(1)}</td>`
             + `<td class="num">${pricingTxt(s.liveCount, s.modeledCount)}</td>`
             + `<td><button class="btn small" type="button" data-opt-load="${i}">Load legs</button></td></tr>`;
         }).join('');
@@ -10255,13 +10256,13 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (sumEl) sumEl.textContent = optimizerSummaryText(bestCand ? `best candidate ${pricingTxt(bestCand.liveCount, bestCand.modeledCount)} (per-row Pricing column)` : '');
         body.innerHTML = `<div id="optStatus" class="muted" style="font-size:11px; margin-bottom:6px;"></div>`
           + `<div style="margin-bottom:6px;">Strategy <strong>${escOptRoll(state.activeTemplateName || 'custom legs')}</strong> · for expiry <strong>${escOptRoll(expirySummaryText(baseLegs))}</strong> · spot ${format(spot, 0)}. Searched <strong>${gen.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(gen.grid)}); ${gen.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} (★ = best by that criterion)${bestVerdict ? `; ★ net credit verdict: <strong>${bestVerdict.grade}</strong> (${escOptRoll(bestVerdict.reason)}) — heuristic, model-based, not validated` : ''}, ${escOptRoll(volTxt)}, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}. Max Profit / Max Loss (Min Profit) are expiry payoff extremes; Unlimited is never a window number.</div>`
-          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">#</th><th scope="col">Strikes</th><th scope="col" class="num">Expiry</th><th scope="col" class="num">POP ~model</th><th scope="col" class="num">Net credit</th><th scope="col" title="Heuristic grade of the credit vs risk (credit/max-loss, credit vs 1σ expected move, POP, breakeven σ) — model-based, not validated">Credit verdict</th><th scope="col" class="num">Max Profit</th><th scope="col" class="num">Max Loss (Min Profit)</th><th scope="col" class="num">Reward/risk</th><th scope="col" class="num">Breakeven(s)</th><th scope="col" class="num">Margin</th><th scope="col" class="num">Pricing</th><th scope="col"></th></tr></thead><tbody>${rows}</tbody></table></div>`
+          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">#</th><th scope="col">Strikes</th><th scope="col" class="num">Expiry</th><th scope="col" class="num">POP ~model</th><th scope="col" class="num">Net credit</th><th scope="col" title="Heuristic grade of the credit vs risk (credit/max-loss, credit vs 1σ expected move, POP, breakeven σ) — model-based, not validated">Credit verdict</th><th scope="col" class="num">Max Profit</th><th scope="col" class="num">Max Loss (Min Profit)</th><th scope="col" class="num">Reward/risk</th><th scope="col" class="num">Breakeven(s)</th><th scope="col" class="num">Margin</th><th scope="col" class="num" title="Balanced score breakdown on hover (POP/reward-risk/credit/safety/BE sigma contributions)">Score</th><th scope="col" class="num">Pricing</th><th scope="col"></th></tr></thead><tbody>${rows}</tbody></table></div>`
           + `<div class="muted" style="font-size:11px; margin-top:6px;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. POP is a normal zero-drift ~model estimate, not a validated win rate. Loading strikes re-quotes entry prices live where available (~model otherwise) and loads as custom legs — no card management (PT/stop/conditional legs) is armed.</div>`;
       }
       function renderOptimizerStale() {
         const status = $('#optStatus');
         if (!status || !__optResults.length) return;
-        status.textContent = (legsSignature(state.legs) === __optSignature && optChosenExpiry() === __optRunExpiry)
+        status.textContent = (legsSignature(state.legs) === __optSignature && optChosenExpiry() === __optRunExpiry && (!window.__optRunSpot43 || Math.abs((getSpot()||0)-window.__optRunSpot43) < 25))
           ? '' : 'Legs/expiry changed since this optimizer run — results below are for the previous structure/expiry. Re-run for the current legs and expiry.';
       }
       function loadOptimizerCandidate(idx) {
@@ -10294,7 +10295,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       });
       $('#optExpirySelect')?.addEventListener('change', (e) => {
         try {
-          __optExpiry = e.target.value;
+          __optExpiry = e.target.value; window.__optExpiryTouched43 = true;
           renderOptimizerControls();
           renderOptimizerStale();
           // Fetch that expiry's own chain; until it lands pricing is
@@ -10382,7 +10383,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             + `<td><button class="btn small" type="button" data-roll-apply="${i}">${btnLabel}</button></td></tr>`;
         }).join('');
         body.innerHTML = `<div style="margin-bottom:6px;">Chain: ${PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label} · ${source === 'paper' ? `Monitored paper trade <strong>${escOptRoll(trade.name)}</strong> (${escOptRoll(trade.expiry || '')}${Number(trade.realizedRollPnl) ? `, already banked ${signedMoney(Number(trade.realizedRollPnl))}` : ''})` : `Current builder legs (${escOptRoll(currentExpiry || '')})`} at spot ${format(spot, 0)}${nextExpiry ? `; next expiry ${escOptRoll(nextExpiry)} (+${daysAdded}d)` : '; no later expiry in the chain list — roll-out rows unavailable'}.</div>`
-          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">Action</th><th scope="col" class="num">Expiry</th><th scope="col" class="num">Exec net</th><th scope="col" class="num">Est. costs</th><th scope="col" class="num">Banked P&amp;L</th><th scope="col" class="num">Max profit (combined)</th><th scope="col" class="num">Max loss (combined)</th><th scope="col" class="num">Breakeven(s)</th><th scope="col" class="num">POP ~model</th><th scope="col" class="num">Margin</th><th scope="col" class="num">Δ ₹/pt</th><th scope="col" class="num">Θ ₹/day</th><th scope="col" class="num">Days added</th><th scope="col" class="num">Pricing</th><th scope="col"></th></tr></thead><tbody>${rows}</tbody></table></div>`
+          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">Action</th><th scope="col" class="num">Expiry</th><th scope="col" class="num">Exec net</th><th scope="col" class="num">Est. costs</th><th scope="col" class="num">Banked P&amp;L</th><th scope="col" class="num">Max profit (combined)</th><th scope="col" class="num">Max loss (combined)</th><th scope="col" class="num">Breakeven(s)</th><th scope="col" class="num">POP ~model</th><th scope="col" class="num">Margin</th><th scope="col" class="num">Δ ₹/pt</th><th scope="col" class="num">Θ ₹/day</th><th scope="col" class="num">Days added</th><th scope="col" class="num" title="Balanced score breakdown on hover (POP/reward-risk/credit/safety/BE sigma contributions)">Score</th><th scope="col" class="num">Pricing</th><th scope="col"></th></tr></thead><tbody>${rows}</tbody></table></div>`
           + `<div class="muted" style="font-size:11px; margin-top:6px;">Combined max profit/loss = banked realized P&amp;L + resulting position at held/new entry prices. Exec net is gross; est. costs are separate. ~model prices are Black-Scholes estimates (r 6.5%), not fills. Applying a row ${source === 'paper' ? 'updates the paper trade (banking realized P&amp;L) and loads the resulting legs' : 'loads the resulting legs'} as custom legs — no card management is armed.</div>`;
       }
       function applyRollCandidate(idx) {
@@ -11164,7 +11165,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       function selBtManagedNote(t) {
         if (isManagedSimRow(t)) return t.ivRankSelector
           ? 'Management APPLIED in this simulation: entry-day IV-Rank regime legs (calendar per-leg-expiry daily marks), PT25/stop50 of debit or PT50/2× of credit, 21-DTE exit. Computed costs/conventions differ from stored — stored validated figures govern.'
-          : 'Management APPLIED in this simulation: 3×-credit loss-only stop on daily marks, hold otherwise. Computed costs/conventions differ from stored — stored validated figures govern.';
+          : 'Management APPLIED in this simulation: ' + (t.pt ? 'PT' + t.pt + ' profit target + ' : '') + (t.stopLossPct ? (t.stopLossPct / 100) + '×-credit loss-only stop on daily marks' : 'no stop') + (t.pt ? '' : ', hold otherwise') + '. Computed costs/conventions differ from stored — stored validated figures govern.';
         const bits = [];
         if (t.pt) bits.push('PT' + t.pt + ' profit target');
         if (t.stopLossPct) bits.push(t.stopLossPct + '% stop');
@@ -12145,8 +12146,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           // Rule 4: Profit Target & Stop Levels
           if (stats.maxProfit > 0 && stats.maxProfit !== Infinity) {
             const targetRs = stats.maxProfit * (targetPct / 100);
-            const stopRs = Math.abs(maxLoss || 0) * (stopPct / 100);
-            notes.push({ text: `Execution Plan: Take profit at ${targetPct}% of max profit (${formatMoney(targetRs)}) and stop out at ${stopPct}% of max loss (${formatMoney(stopRs)}).`, tone: 'positive' });
+            const stopRs = (maxLoss==null||!isFinite(maxLoss)) ? null : Math.abs(maxLoss) * (stopPct / 100);
+            notes.push({ text: stopRs===null ? `Execution Plan: Take profit at ${targetPct}% of max profit (${formatMoney(targetRs)}). Max loss UNCAPPED — no % -of-max-loss stop; use credit-multiple stop from Adjustment Advisor.` : `Execution Plan: Take profit at ${targetPct}% of max profit (${formatMoney(targetRs)}) and stop out at ${stopPct}% of max loss (${formatMoney(stopRs)}).`, tone: stopRs===null?'warning':'positive' });
           }
         }
 
@@ -13297,7 +13298,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           return `<div class="info-live" style="font-size:11px; line-height:1.6; margin:6px 0; padding:8px; border:1px solid var(--border); border-radius:6px;">`
             + `<div><strong>Spot:</strong> ${spot ? format(spot, 1) : '--'} · <strong>IV Rank:</strong> ${reg ? reg.ivr.toFixed(1) + '% (' + ivRankRegimeFor(reg.ivr).regime + ' regime)' : '— (daily history not loaded)'}`
             + ` · <strong>Expiry:</strong> ${expiry || '--'}${dte != null ? ' (' + Math.round(dte) + ' DTE)' : ''}`
-            + ` · <strong>PCR (OI):</strong> ${pcr !== null ? pcr.toFixed(2) : '--'}`
+            + ` · <strong>PCR (OI):</strong> ${pcr !== null ? (pcr==null?'--':pcr.toFixed(2)) : '--'}`
             + ` · <strong>Put OI wall:</strong> ${putWall ? format(putWall.k) : '--'} · <strong>Call OI wall:</strong> ${callWall ? format(callWall.k) : '--'}`
             + ` · <strong>Max Pain:</strong> ${mp ? format(mp) : '--'}`
             + (em ? ` · <strong>EM ±1σ:</strong> ${format(Math.round(spot - em))}–${format(Math.round(spot + em))}` : '')
@@ -14261,9 +14262,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           var hiP = oc39 && oc39.supports[0] ? {k:oc39.supports[0].strike, oi:oc39.supports[0].oi} : null;
           var mpN = getMaxPain();
           var read = !isFinite(pcrN) ? 'PCR unavailable — refresh chain'
-            : pcrN > 1.2 ? 'PCR ' + pcrN.toFixed(2) + ' >1.2 heavy put writing — contrarian bullish (heuristic)'
-            : pcrN < 0.7 ? 'PCR ' + pcrN.toFixed(2) + ' <0.7 heavy call writing — bearish (heuristic)'
-            : 'PCR ' + pcrN.toFixed(2) + ' neutral 0.7–1.2 (heuristic)';
+            : pcrN > 1.2 ? 'PCR ' + (pcrN==null||!isFinite(pcrN)?'--':pcrN.toFixed(2)) + ' >1.2 heavy put writing — contrarian bullish (heuristic)'
+            : pcrN < 0.7 ? 'PCR ' + (pcrN==null||!isFinite(pcrN)?'--':pcrN.toFixed(2)) + ' <0.7 heavy call writing — bearish (heuristic)'
+            : 'PCR ' + (pcrN==null||!isFinite(pcrN)?'--':pcrN.toFixed(2)) + ' neutral 0.7–1.2 (heuristic)';
           el.innerHTML = '<b>NIFTY PCR / trend:</b> ' + read +
             (hiP ? ' · Put OI level S1 (below spot, not guaranteed support) <b>' + format(hiP.k) + '</b> (' + Math.round(spot-hiP.k) + ' pts below)' : '') +
             (hiC ? ' · Call OI level R1 (above spot, not guaranteed resistance) <b>' + format(hiC.k) + '</b> (' + Math.round(hiC.k-spot) + ' pts above)' : '') +
@@ -14441,7 +14442,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             // then cleared before any publish this session (resurrection bug),
             // but never on a fresh empty load with nothing saved.
             let __savedHadLegs=false; try{const __sv=JSON.parse(localStorage.getItem('opstra_standalone_state')||'null');__savedHadLegs=!!(__sv&&Array.isArray(__sv.legs)&&__sv.legs.length);}catch(_){}
-            if (__lastPublishedStrategyKey || (__savedHadLegs && window.__builderHadLegs42)) {
+            if (__lastPublishedStrategyKey || (__savedHadLegs)) {
               localStorage.setItem('opstra_standalone_state', JSON.stringify({
                 activeTemplateName: '', legs: [], anchor: null, spot: null,
                 lotSize: lotSizeVal, expiry: state.expiry || null,
@@ -14721,6 +14722,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             // never hide it (relocated panes are forced visible by CSS).
             p.hidden = p.id === 'viewPayoff' ? false : !isTarget;
           });
+          // adjust43: relocated panes live in other main tabs — navigate there
+          const owner43 = {chain:'chain', greeks:'analytics', futures:'analytics', pnl:'analytics', table:'analytics', backtest:'backtest'}[target];
+          if (owner43 && typeof setMainTab === 'function') setMainTab(owner43);
           if (target === 'payoff') drawCombinedChart($('#payoffChart'));
           if (target === 'chain') renderOptionChain();
           if (target === 'table') renderPayoffTable();
@@ -18240,7 +18244,7 @@ function finishBacktest() {
         drawHBarChart($('#btStratWrChart'), list.map((r) => ({ label: r.name, value: Number(r.winRate) || 0 })), { title: 'Win rate by strategy', pct: true, marker: 50, markerLabel: '50%', empty: 'No strategies match the current filters.' });
       }
 
-      // Paper Trade Deck: one horizontal bar per OPEN trade at its live P&L.
+      // Paper Trade Deck: one horizontal bar per OPEN trade at its paper P&L.
       function drawPaperPnlBars() {
         const wrap = $('#paperPnlChartWrap');
         const canvas = $('#paperPnlChart');
@@ -18256,7 +18260,7 @@ function finishBacktest() {
         }).filter((b) => b.value !== null && b.value !== undefined);
         if (!bars.length) { wrap.style.display = 'none'; return; }
         wrap.style.display = 'block';
-        drawHBarChart(canvas, bars, { title: 'Open trades — live P&L (₹)' });
+        drawHBarChart(canvas, bars, { title: 'Open trades — paper P&L (₹)' });
       }
 
       // Local calendar date (YYYY-MM-DD). toISOString() is UTC, so an
@@ -19221,7 +19225,7 @@ function finishBacktest() {
             const putOiStrike = getHighestPutOI()?.strike || atm - 300;
             const callOiStrike = getHighestCallOI()?.strike || atm + 300;
             return {
-              reason: `Ranging market (VIX ${vixTxt}, PCR ${pcr.toFixed(2)}). Sell strangle at OI extremes.`,
+              reason: `Ranging market (VIX ${vixTxt}, PCR ${(pcr==null?'--':pcr.toFixed(2))}). Sell strangle at OI extremes.`,
               legs: [
                 { action: 'SELL', type: 'PE', strike: putOiStrike, qty: 1 },
                 { action: 'SELL', type: 'CE', strike: callOiStrike, qty: 1 }
@@ -19231,7 +19235,7 @@ function finishBacktest() {
           case 'trendFollow': // Trend Following
             if (regime === 'TRENDING_UP') {
               return {
-                reason: `Trending UP (PCR ${pcr.toFixed(2)} < 0.9). Bull Put Spread.`,
+                reason: `Trending UP (PCR ${(pcr==null?'--':pcr.toFixed(2))} > 1.3 put-writing, heuristic). Bull Put Spread.`,
                 legs: [
                   { action: 'SELL', type: 'PE', strike: atm - 200, qty: 1 },
                   { action: 'BUY', type: 'PE', strike: atm - 400, qty: 1 }
@@ -19239,7 +19243,7 @@ function finishBacktest() {
               };
             } else if (regime === 'TRENDING_DOWN') {
               return {
-                reason: `Trending DOWN (PCR ${pcr.toFixed(2)} > 1.2). Bear Call Spread.`,
+                reason: `Trending DOWN (PCR ${(pcr==null?'--':pcr.toFixed(2))} < 0.7 call-writing, heuristic). Bear Call Spread.`,
                 legs: [
                   { action: 'SELL', type: 'CE', strike: atm + 200, qty: 1 },
                   { action: 'BUY', type: 'CE', strike: atm + 400, qty: 1 }
@@ -19322,7 +19326,7 @@ function finishBacktest() {
             const dir = pcr > 1.1 ? 'UP' : pcr < 0.9 ? 'DOWN' : 'NEUTRAL';
             if (dir === 'NEUTRAL') return null;
             return {
-              reason: `Breakout: ${dir} (PCR ${pcr.toFixed(2)}). Directional ${dir === 'UP' ? 'CE' : 'PE'} spread.`,
+              reason: `Breakout: ${dir} (PCR ${(pcr==null?'--':pcr.toFixed(2))}). Directional ${dir === 'UP' ? 'CE' : 'PE'} spread.`,
               legs: dir === 'UP'
                 ? [
                     { action: 'BUY', type: 'CE', strike: atm + 100, qty: 1 },
@@ -19391,7 +19395,7 @@ function finishBacktest() {
           case 'pcrContrarian': // PCR Contrarian
             if (pcr > 1.3) {
               return {
-                reason: `PCR ${pcr.toFixed(2)} > 1.3 (extreme put writing). Contrarian: Bear Call Spread.`,
+                reason: `PCR ${(pcr==null?'--':pcr.toFixed(2))} > 1.3 (extreme put writing). Contrarian: Bear Call Spread.`,
                 legs: [
                   { action: 'SELL', type: 'CE', strike: atm + 200, qty: 1 },
                   { action: 'BUY', type: 'CE', strike: atm + 400, qty: 1 }
@@ -19399,7 +19403,7 @@ function finishBacktest() {
               };
             } else if (pcr < 0.7) {
               return {
-                reason: `PCR ${pcr.toFixed(2)} < 0.7 (extreme call writing). Contrarian: Bull Put Spread.`,
+                reason: `PCR ${(pcr==null?'--':pcr.toFixed(2))} < 0.7 (extreme call writing). Contrarian: Bull Put Spread.`,
                 legs: [
                   { action: 'SELL', type: 'PE', strike: atm - 200, qty: 1 },
                   { action: 'BUY', type: 'PE', strike: atm - 400, qty: 1 }
@@ -19524,7 +19528,7 @@ function finishBacktest() {
             const strike = pcr > 1.05 ? atm + 100 : atm - 100;
             const type = pcr > 1.05 ? 'CE' : 'PE';
             return {
-              reason: `Tape reading: ${bias} (PCR ${pcr.toFixed(2)}). Flow suggests ${pcr > 1.05 ? 'upside' : 'downside'} move.`,
+              reason: `Tape reading: ${bias} (PCR ${(pcr==null?'--':pcr.toFixed(2))}). Flow suggests ${pcr > 1.05 ? 'upside' : 'downside'} move.`,
               legs: [
                 { action: 'BUY', type, strike, qty: 1 },
                 { action: 'SELL', type, strike: type === 'CE' ? strike + 300 : strike - 300, qty: 1 }
@@ -19533,7 +19537,7 @@ function finishBacktest() {
           
           case 'regimeBot': // Regime Classifier
             const activeBots = aiBots.filter(b => b.regime.includes(regime) || b.regime.includes('ALL')).map(b => b.name).join(', ');
-            return { reason: `Regime: ${regime} (VIX ${vix === null ? 'n/a' : vix.toFixed(1)}, PCR ${pcr.toFixed(2)}). Active bots: ${activeBots}.`, legs: [] };
+            return { reason: `Regime: ${regime} (VIX ${vix === null ? 'n/a' : vix.toFixed(1)}, PCR ${(pcr==null?'--':pcr.toFixed(2))}). Active bots: ${activeBots}.`, legs: [] };
           
           default:
             return null;
@@ -19618,25 +19622,15 @@ function finishBacktest() {
        }
 
       function getPCR() {
-        const rows = getOiRows();
-        const totalCallOi = rows.reduce((s, r) => s + r.callOi, 0);
-        const totalPutOi = rows.reduce((s, r) => s + r.putOi, 0);
-        return totalCallOi > 0 ? totalPutOi / totalCallOi : null;
+        // adjust43: single oiContext definition everywhere (dedupe,
+        // missing=null, negative excluded) — raw sums disagreed on screen.
+        const oc = window.PayoffMath && PayoffMath.oiContext ? PayoffMath.oiContext(getOiRows(), getSpot() || 1) : null;
+        return oc ? oc.pcr : null;
       }
 
       function getMaxPain() {
-        const rows = getOiRows();
-        if (!rows.length || !rows.some(r=>(r.callOi||0)+(r.putOi||0)>0)) return null;
-        let minPain = Infinity, maxPainStrike = null;
-        rows.forEach(candidate => {
-          let pain = 0;
-          rows.forEach(r => {
-            if (r.strike < candidate.strike) pain += (candidate.strike - r.strike) * r.callOi;
-            if (r.strike > candidate.strike) pain += (r.strike - candidate.strike) * r.putOi;
-          });
-          if (pain < minPain) { minPain = pain; maxPainStrike = candidate.strike; }
-        });
-        return maxPainStrike;
+        const oc = window.PayoffMath && PayoffMath.oiContext ? PayoffMath.oiContext(getOiRows(), getSpot() || 1) : null;
+        return oc ? oc.maxPain : null;
       }
 
       function getHighestPutOI() {
@@ -19678,7 +19672,7 @@ function finishBacktest() {
         // stayed "Loading..." and the consensus stayed at 0 signals.
         // (5 Dec 2026, live demo.) Show '--' and analyse on PCR/OI instead.
         $('#vixCurrent').value = vix === null ? '--' : vix.toFixed(2);
-        $('#pcrCurrent').value = pcr.toFixed(2);
+        $('#pcrCurrent').value = (pcr==null?'--':pcr.toFixed(2));
         $('#maxPainCurrent').value = maxPain || '--';
         $('#maxPainDist').value = maxPain ? (distToMaxPain >= 0 ? '+' : '') + distToMaxPain : '--';
 
@@ -19741,7 +19735,7 @@ function finishBacktest() {
         else { pcrSignal = 'NEUTRAL'; pcrDesc = 'Balanced. Iron condor or jade lizard preferred.'; }
 
         $('#pcrSignal').textContent = pcrSignal;
-        $('#pcrAnalysis').innerHTML = pcrDesc + ` Current PCR: ${pcr.toFixed(2)}. Trend: ${pcr > 1 ? 'Rising (bullish)' : pcr < 1 ? 'Falling (bearish)' : 'Flat'}.`;
+        $('#pcrAnalysis').innerHTML = pcrDesc + ` Current PCR: ${(pcr==null?'--':pcr.toFixed(2))}. Trend: ${pcr > 1 ? 'Rising (bullish)' : pcr < 1 ? 'Falling (bearish)' : 'Flat'}.`;
         $('#pcrContrarianBtn').onclick = () => {
           if (pcr > 1.3) { addLeg('SELL', 'CE', getAtm() + 200, 1); addLeg('BUY', 'CE', getAtm() + 400, 1); toast('PCR Contrarian: Bear Call Spread'); }
           else if (pcr < 0.7) { addLeg('SELL', 'PE', getAtm() - 200, 1); addLeg('BUY', 'PE', getAtm() - 400, 1); toast('PCR Contrarian: Bull Put Spread'); }
@@ -19795,7 +19789,7 @@ function finishBacktest() {
         // VIX is null on a cached snapshot (no India VIX in the NSE payload,
         // Yahoo proxy not yet answered) — the unguarded toFixed threw here and
         // the click died after the analysis was done (5 Dec 2026).
-        statusEl.textContent = `✅ Analysis complete. Regime: ${regime} | VIX: ${vix === null ? 'N/A' : vix.toFixed(1)} | PCR: ${pcr.toFixed(2)} | Max Pain: ${maxPain || 'N/A'} | ${aiBots.filter(b => b.active).length}/${aiBots.length} bots active`;
+        statusEl.textContent = `✅ Analysis complete. Regime: ${regime} | VIX: ${vix === null ? 'N/A' : vix.toFixed(1)} | PCR: ${(pcr==null?'--':pcr.toFixed(2))} | Max Pain: ${maxPain || 'N/A'} | ${aiBots.filter(b => b.active).length}/${aiBots.length} bots active`;
         statusEl.className = 'status-line';
 
         $('#autoTradeBtn').disabled = false;
@@ -20090,7 +20084,7 @@ function finishBacktest() {
 
         $('#regimeSelect').value = regime;
         $('#vixCurrent').value = vix === null ? '--' : vix.toFixed(2);
-        $('#pcrCurrent').value = pcr.toFixed(2);
+        $('#pcrCurrent').value = (pcr==null?'--':pcr.toFixed(2));
         $('#maxPainCurrent').value = maxPain || '--';
         $('#maxPainDist').value = maxPain ? (spot - maxPain >= 0 ? '+' : '') + (spot - maxPain) : '--';
 
@@ -20108,7 +20102,7 @@ function finishBacktest() {
         const totPutOi = oiRows.reduce((s, r) => s + r.putOi, 0);
         const setOiSum = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
         setOiSum('oiSumMaxPain', maxPain || '--');
-        setOiSum('oiSumPcr', pcr ? pcr.toFixed(2) : '--');
+        setOiSum('oiSumPcr', pcr ? (pcr==null?'--':pcr.toFixed(2)) : '--');
         setOiSum('oiSumCallOi', formatOi(totCallOi));
         setOiSum('oiSumPutOi', formatOi(totPutOi));
         setOiSum('oiSumHiCall', highestCall ? `${highestCall.strike} (${formatOi(highestCall.callOi)})` : '--');
@@ -20138,7 +20132,7 @@ function finishBacktest() {
         else if (pcr < 0.9) { pcrSignal = 'MILDLY BEARISH'; pcrDesc = 'Call heavy, resistance likely holds. Sell call credit spreads.'; }
         else { pcrSignal = 'NEUTRAL'; pcrDesc = 'Balanced. Iron condor or jade lizard preferred.'; }
         $('#pcrSignal').textContent = pcrSignal;
-        $('#pcrAnalysis').innerHTML = pcrDesc + ` Current PCR: ${pcr.toFixed(2)}. Trend: ${pcr > 1 ? 'Rising (bullish)' : pcr < 1 ? 'Falling (bearish)' : 'Flat'}.`;
+        $('#pcrAnalysis').innerHTML = pcrDesc + ` Current PCR: ${(pcr==null?'--':pcr.toFixed(2))}. Trend: ${pcr > 1 ? 'Rising (bullish)' : pcr < 1 ? 'Falling (bearish)' : 'Flat'}.`;
       }
 
       // OI chart — Call vs Put OI by strike, OI buildup (Chg OI), or the
@@ -23142,15 +23136,20 @@ function finishBacktest() {
           const atmPts = data.dtes.map((dte) => data.surface.find((s) => s.dte === dte && Math.abs(s.strike - atmStrike) < 1));
           const ivs = atmPts.map((p) => (p ? p.iv : 0)).filter((v) => v > 0);
           const sorted = [...ivs].sort((a, b) => a - b);
-          const rankPct = (iv) => {
+          const rankPct = (iv) => { // percentile: share below
             if (!sorted.length) return 0;
             const below = sorted.filter((v) => v < iv).length;
             return Math.round((below / sorted.length) * 100);
           };
+          const ivRank43 = (iv) => { // rank: (iv-min)/(max-min)
+            if (!sorted.length) return 0;
+            const lo = sorted[0], hi = sorted[sorted.length - 1];
+            return hi === lo ? 50 : Math.round((iv - lo) / (hi - lo) * 100);
+          };
           termBody.innerHTML = data.dtes.map((dte, i) => {
             const p = atmPts[i];
             const iv = p ? p.iv : 0;
-            return `<tr><td>${dte}D</td><td class="num">${iv ? iv.toFixed(1) + '%' : '--'}</td><td class="num">${iv ? rankPct(iv) + '%' : '--'}</td><td class="num">${iv ? rankPct(iv) + '%' : '--'}</td></tr>`;
+            return `<tr><td>${dte}D</td><td class="num">${iv ? iv.toFixed(1) + '%' : '--'}</td><td class="num">${iv ? ivRank43(iv) + '%' : '--'}</td><td class="num">${iv ? rankPct(iv) + '%' : '--'}</td></tr>`;
           }).join('');
         }
       }
@@ -25029,7 +25028,7 @@ window.renderTradeLedger = function() {
         const spot=getSpot();const mkt=marketSnapshot();
         const pcr=mkt&&Number.isFinite(mkt.pcr)?mkt.pcr:null;
         const emaTxt=reg&&spot?('spot '+(spot>=reg.ema?'above':'below')+' EMA-50 '+Math.round(reg.ema).toLocaleString('en-IN')):'EMA-50 —';
-        const pcrTxt=pcr==null?'PCR —':'PCR '+pcr.toFixed(2)+' ('+(pcr>1.2?'heavy put writing, contrarian bullish':pcr<0.7?'heavy call writing, bearish':'neutral band')+')';
+        const pcrTxt=pcr==null?'PCR —':'PCR '+(pcr==null?'--':pcr.toFixed(2))+' ('+(pcr>1.2?'heavy put writing, contrarian bullish':pcr<0.7?'heavy call writing, bearish':'neutral band')+')';
         const ivrTxt=reg?('IV Rank (252d) '+reg.ivr.toFixed(1)+'%'):'IV Rank —';
         const ivpTxt=mkt&&Number.isFinite(mkt.ivPct)?('chain IV share '+Math.round(mkt.ivPct)+'%'):'chain IV share —';
         return '<b>Regime reconciliation:</b> trend probability (heuristic score) vs '+emaTxt+' · '+pcrTxt
@@ -25151,14 +25150,14 @@ window.renderTradeLedger = function() {
         rows.forEach(r=>{if(!r.computed)return;const k=Math.round(r.computed.total)+'|'+r.computed.winPct.toFixed(1);
           if(seen[k]&&seen[k]!==r.t.name)dups.push(seen[k]+' = '+r.t.name);else seen[k]=r.t.name;});
         const st=document.getElementById('findBestStatus');
-        if(st&&rows.length&&!st.dataset.a25){st.dataset.a25='1';
+        if(st&&rows.length&&!/Overlap: 45-DTE/.test(st.textContent)){
           st.textContent+=' · Overlap: 45-DTE monthly entries overlap — per-set totals, not single-capital.'
             +(dups.length?' · ⚠ Identical computed variants (check offsets/wings): '+dups.slice(0,3).join('; '):' · No identical computed variants.');}
         try{renderOptCompare25();}catch(_){}
         const cmp=document.getElementById('findBestCompare');
         if(cmp&&cmp.querySelector('table')&&!cmp.querySelector('.fb-latest25')){
           const d=document.createElement('div');d.className='fb-latest25 muted';d.style.marginTop='4px';
-          d.textContent='Latest month (computed): '+rows.slice(0,5).map(r=>{const ms=r.breakdown?.months||[];
+          d.textContent='Latest month (computed, ranked top-5): '+[...rows].filter(r=>r.computed).sort((a,b)=>(b.score||0)-(a.score||0)).slice(0,5).map(r=>{const ms=r.breakdown?.months||[];
             return r.t.name+': '+(ms.length?ms.at(-1).key+' '+formatMoney(ms.at(-1).pnl):'—');}).join(' · ');
           cmp.appendChild(d);}
       };
@@ -27379,9 +27378,9 @@ window.renderTradeLedger = function() {
     vote(isFinite(d200) ? last > d200 : null, 'Price vs 200DMA ' + (isFinite(d200) ? '₹' + d200.toFixed(0) : ''));
     vote(isFinite(rsi) ? rsi >= 50 : null, 'RSI14 ' + (isFinite(rsi) ? rsi.toFixed(0) + (rsi > 70 ? ' (overbought)' : rsi < 30 ? ' (oversold)' : '') : ''));
     vote(isFinite(ret20) ? ret20 > 0 : null, '20-day return ' + (isFinite(ret20) ? ret20.toFixed(1) + '%' : ''));
-    if (isFinite(pcr)) { var pTxt = pcr > 1.2 ? 'PCR(OI) ' + pcr.toFixed(2) + ' >1.2 heavy put writing — contrarian bullish ▲'
-      : pcr < 0.7 ? 'PCR(OI) ' + pcr.toFixed(2) + ' <0.7 heavy call writing — bearish ▼'
-      : 'PCR(OI) ' + pcr.toFixed(2) + ' neutral 0.7–1.2';
+    if (isFinite(pcr)) { var pTxt = pcr > 1.2 ? 'PCR(OI) ' + (pcr==null?'--':pcr.toFixed(2)) + ' >1.2 heavy put writing — contrarian bullish ▲'
+      : pcr < 0.7 ? 'PCR(OI) ' + (pcr==null?'--':pcr.toFixed(2)) + ' <0.7 heavy call writing — bearish ▼'
+      : 'PCR(OI) ' + (pcr==null?'--':pcr.toFixed(2)) + ' neutral 0.7–1.2';
       if (pcr > 1.2) score += 1; else if (pcr < 0.7) score -= 1; reasons.push(pTxt); }
     else reasons.push('PCR(OI) — enter from broker chain (server chain is NIFTY-only)');
     if (isFinite(pcrV)) reasons.push('PCR(volume) ' + pcrV.toFixed(2) + (pcrV > 1 ? ' put-volume heavy' : ' call-volume heavy'));
@@ -28084,12 +28083,12 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
  function agentStatus39(){
   const host=$('#mainPanel-more')||document.body; if(!host||$('#agentStatus39'))return;
   const d=document.createElement('div');d.id='agentStatus39';d.style.cssText='margin:10px;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px';
-  d.innerHTML='<b>Continuous improve agent:</b> daily ~8:52 PM EST — design screenshot, free-AI no-login cross-check (text/screenshot provenance reported), code audit, strategy backtest, report. <b>No upload/commit without your approval; no live trading.</b> Last verified build: adjust41 16ce188/370, tests 346/346 (adjust42 Duck-spec round in preparation).';
+  d.innerHTML='<b>Continuous improve agent:</b> daily ~8:52 PM EST — design screenshot, free-AI no-login cross-check (text/screenshot provenance reported), code audit, strategy backtest, report. <b>No upload/commit without your approval; no live trading.</b> Last verified build: adjust42 1a01abc/371, tests 348/348 (adjust43 Duck verification round in preparation).';
   host.appendChild(d);
  }
  setTimeout(agentStatus39,1000);
  // Prev/Next trade: use visible trade rows order
- function tradeRows39(){return Array.from(document.querySelectorAll('#selBtTradeBody tr[data-trade-idx], #selBtTradeBody tr')).filter(r=>r.textContent.trim());}
+ function tradeRows39(){return Array.from(document.querySelectorAll('#selBtTradesBody tr[data-trade-idx], #selBtTradesBody tr')).filter(r=>r.textContent.trim());}
  function stepTrade39(dir){
    const rows=tradeRows39(); if(!rows.length)return;
    let cur=rows.findIndex(r=>r.classList.contains('tr-selected')||r.getAttribute('aria-selected')==='true');
@@ -28105,7 +28104,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
  document.addEventListener('click',e=>{
    if(e.target.id==='selBtPrevTrade39')stepTrade39(-1);
    if(e.target.id==='selBtNextTrade39')stepTrade39(1);
-   const tr=e.target.closest&&e.target.closest('#selBtTradeBody tr');
+   const tr=e.target.closest&&e.target.closest('#selBtTradesBody tr');
    if(tr){const rows=tradeRows39();const i=rows.indexOf(tr);if(i>=0){window.__selBtTradeIdx39=i;const p=$('#selBtTradePos39');if(p)p.textContent='Trade '+(i+1)+'/'+rows.length;}}
  });
  // scrub keyboard: step sized to days when detail opens (poll cheap)
@@ -28127,7 +28126,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot')||el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust42 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust43 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   refreshCtx(); setInterval(refreshCtx,5000);
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -28154,6 +28153,66 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
   window.__adjust42={refreshCtx:refreshCtx};
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
+})();
+</script>
+
+<script>/* adjust43 Duck verification: context/recents/star/enhancements/help/disabled/bestlegs stale */
+(function(){
+ function el(id){return document.getElementById(id)} function txt(e){return e?String(e.textContent||'').trim():''}
+ function init43(){
+  // Enhancements into Trade panel, beginner hidden, badge from legs text
+  var trade=el('mainPanel-trade');
+  ['enh34Panel','enh34Gemini'].forEach(function(id){var e=el(id); if(e&&trade&&e.parentNode!==trade)trade.appendChild(e);});
+  var st=document.createElement('style');
+  st.textContent='body[data-mode="beginner"] #enh34Panel,body[data-mode="beginner"] #enh34Gemini{display:none!important}';
+  document.head.appendChild(st);
+  // Context bar truth: placeholder != selected; custom != selected; data age from chain label only
+  function refresh43(){
+   var selEl=document.querySelector('.strategy-tag.selected .sl-name-text,.strat-tag.selected .sl-name-text');
+   var sel=txt(selEl)||null;
+   var bt=txt(el('selBtName')); if(/select a strategy/i.test(bt))bt=null;
+   var loaded=txt(el('positionTitle')||el('positionsTitle')).replace(/^POSITIONS\s*[—-]\s*/i,'');
+   if(!loaded||/^positions$/i.test(loaded))loaded=null;
+   var ct=el('ctxText35');
+   if(ct&&window.__adjust35)ct.textContent=window.__adjust35.contextText(sel,loaded,bt);
+   var out=el('ctx42');
+   if(out){
+     var spotTxt=txt(el('dashSpot')); if(!spotTxt||spotTxt==='--')spotTxt=txt(el('mktSpot'));
+     var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
+     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
+     var anch=window.__callOiAnchor42;
+     out.textContent=' | Build adjust43 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+   }
+   // badge from analysis max loss text
+   var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
+   if(badge&&ml)badge.textContent=/unlimited/i.test(ml)?'Unlimited tail — stop required':'Defined risk — max loss capped (check card)';
+   // disabled titles clear when enabled; reason for disabled selects
+   document.querySelectorAll('button:not([disabled])').forEach(function(b){if(/Unavailable until its inputs are ready/.test(b.title||''))b.title='';});
+   document.querySelectorAll('select[disabled],input[disabled]').forEach(function(e){if(!e.title)e.title='Unavailable in this mode/state — see panel label';});
+   // recents as buttons
+   var row=el('recents42');
+   if(row&&row.dataset.btn43!=='1'){
+     try{var r=JSON.parse(localStorage.getItem('niftyRecents42')||'[]');
+       if(r.length){row.innerHTML='Recent: '+r.map(function(n){return '<button type="button" class="btn small" data-recent43="'+n.replace(/"/g,'&quot;')+'">'+n.replace(/</g,'&lt;')+'</button>'}).join(' ');
+       row.dataset.btn43='1';
+       row.querySelectorAll('[data-recent43]').forEach(function(b){b.onclick=function(){
+         var tag=[].find.call(document.querySelectorAll('.strategy-tag,.strat-tag'),function(t){return txt(t.querySelector('.sl-name-text'))===b.getAttribute('data-recent43')});
+         if(tag)tag.click();};});}
+     }catch(_){}
+   }
+  }
+  refresh43(); setInterval(refresh43,4000);
+  // star keyboard: stop propagation so Enter/Space on star toggles fav
+  document.addEventListener('keydown',function(e){
+    var star=e.target.closest&&e.target.closest('.fav-star40,[data-fav]');
+    if(star&&(e.key==='Enter'||e.key===' ')){e.stopPropagation();e.preventDefault();star.click();}
+  },true);
+  // help dialog modal + focus restore
+  var help=el('helpDialog')||document.querySelector('[role="dialog"]');
+  if(help){help.setAttribute('aria-modal','true');}
+  window.__adjust43={refresh43:refresh43};
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init43,900)});else setTimeout(init43,900);
 })();
 </script>
 </body>

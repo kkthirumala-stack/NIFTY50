@@ -5683,7 +5683,7 @@ test('adjust39: OI walls/PCR, best legs, prev/next trade, tab hygiene', async ()
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('Trend probability (heuristic, no guarantee)'),'no invented probabilities in trend strip');
   assert.ok(!src.includes('ChgOiOi'),'no double OI field');
-  assert.ok(src.includes('return totalCallOi > 0 ? totalPutOi / totalCallOi : null;'),'getPCR null not 1');
+  assert.ok(src.includes('oc ? oc.pcr : null'),'getPCR single oiContext, null not 1');
 });
 
 test('adjust40: Call-OI BE both built + POP buckets sorted by backtest profit', async () => {
@@ -5740,6 +5740,15 @@ test('adjust42 Duck: context fields, recents, validation, favourites empty, auto
   for(const x of ['ctx42','niftyRecents42','Recent: ','aria-invalid','lotSizeErr',
     'No favourites yet','__builderHadLegs42','duplicate strike row(s) ignored',
     'concentration','Model estimate under displayed assumptions',
-    'adjust41 16ce188/370','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust42','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
+    'adjust42 1a01abc/371','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust43','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(src.includes("l.entryPrice==null?null:Number(l.entryPrice)"),'entry price in autosave key');
+});
+
+test('adjust43 Duck verify: tbody, managed note, PCR single path, context, score', async () => {
+  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust43',
+    '__adjust43','data-recent43','aria-modal','Do-nothing: max profit','banked','__optExpiryTouched43',
+    'ivRank43','Max loss UNCAPPED','front-expiry model payoff','ranked top-5']) assert.ok(src.includes(x),'needle '+x);
+  assert.ok(!src.includes('#selBtTradeBody'),'dead tbody id gone');
+  assert.ok(!src.includes('.(pcr==null'),'no broken pcr regex');
 });

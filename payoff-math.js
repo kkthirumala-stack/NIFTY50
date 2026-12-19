@@ -292,7 +292,10 @@
   function computeBreakevens(values) {
     const breakevens = [];
     values.forEach((point, index) => {
-      if (point.pnl === 0 && point.spot > 0 && (index === 0 || values[index - 1].pnl !== 0)) breakevens.push(point.spot);
+      // adjust43: flat-zero plateau emits BOTH endpoints (sign-change
+      // boundary), else BE vanishes and POP collapses to 0.1.
+      if (point.pnl === 0 && point.spot > 0 && (index === 0 || values[index - 1].pnl !== 0
+        || index === values.length - 1 || values[index + 1].pnl !== 0)) breakevens.push(point.spot);
       if (index > 0) {
         const prev = values[index - 1];
         if ((point.pnl > 0 && prev.pnl < 0) || (point.pnl < 0 && prev.pnl > 0)) {
@@ -308,7 +311,7 @@
   // breakevens. `payoffFn` classifies each interval as profitable or not.
   // Returns a clamped percentage in [0.1, 99.9], or null without valid inputs.
   function estimatePop(breakevens, spot, years, vol, payoffFn) {
-    if (!(spot > 0) || !(vol > 0) || typeof payoffFn !== 'function') return null;
+    if (!(spot > 0) || !(vol > 0) || !(years > 0) || !Number.isFinite(years) || typeof payoffFn !== 'function') return null;
     // adjust42 (Duck): no breakeven != unknown POP. Always-profit => ~100,
     // always-loss/flat-zero => ~0 (strict profit >0). Probe both sides.
     if (!breakevens || !breakevens.length) {
@@ -327,12 +330,14 @@
     for (let index = 0; index <= points.length; index += 1) {
       const low = index === 0 ? -Infinity : points[index - 1];
       const high = index === points.length ? Infinity : points[index];
-      const probe = low === -Infinity
-        ? high - Math.max(stdDev, 1)
+      // adjust43: probe several points; a zero plateau inside the
+      // interval must not classify the whole interval as no-profit.
+      const probes = low === -Infinity
+        ? [high - Math.max(stdDev, 1), high - 1, high - 0.01]
         : high === Infinity
-          ? low + Math.max(stdDev, 1)
-          : (low + high) / 2;
-      if (payoffFn(probe) <= 0) continue;
+          ? [low + Math.max(stdDev, 1), low + 1, low + 0.01]
+          : [(low + high) / 2, low + (high - low) * 0.25, low + (high - low) * 0.75];
+      if (!probes.some((x) => x > 0 && payoffFn(x) > 0)) continue;
 
       const lowerProbability = low === -Infinity ? 0 : normalCdf((low - spot) / stdDev);
       const upperProbability = high === Infinity ? 1 : normalCdf((high - spot) / stdDev);
@@ -348,6 +353,13 @@
   // POP from a normal (zero-drift) distribution around the spot.
   function computePayoffStats({ legs, lotSize = CONFIG.LOT_SIZE, spot, years, vol = CONFIG.DEFAULT_IV, rate = CONFIG.RISK_FREE_RATE, payoffFn }) {
     const safeLegs = Array.isArray(legs) ? legs.filter((leg) => leg && typeof leg === 'object') : [];
+    // adjust43: invalid strike/type/action/qty => incomplete, never
+    // contradictory unlimited stats from a leg payoffAt ignores.
+    const invalidLeg = safeLegs.some((leg) => !['CE','PE','FUT'].includes(leg.type)
+      || !['BUY','SELL'].includes(leg.action)
+      || (leg.type !== 'FUT' && !(Number(leg.strike) > 0))
+      || (leg.qty !== undefined && leg.qty !== null && !(Number(leg.qty) > 0)));
+    if (invalidLeg) return { maxProfit: null, maxLoss: null, breakevens: [], pop: null, slope: null, maxProfitUnlimited: false, maxLossUnlimited: false, incomplete: true };
     const payoff = payoffFn || ((s) => payoffAt(safeLegs, s, lotSize));
     const hasPrice = safeLegs.some((leg) => {
       const entry = Number(leg.entryPrice);
@@ -392,8 +404,24 @@
       if (slope > 0) max = Infinity;
       else min = -Infinity;
       if (last.pnl !== 0) {
-        const cross = last.spot - last.pnl / slope;
-        if (cross > last.spot) breakevens.push(cross);
+        if (payoffFn) {
+          // adjust43: nonlinear (calendar) payoff — bisect the true
+          // curve beyond grid; expiry-slope extrapolation was ~200pt off.
+          let loX = last.spot, loY = last.pnl, hiX = null;
+          for (let x = last.spot * 1.05 + 50; x < last.spot * 4 + 10000; x = x * 1.25 + 50) {
+            const y = payoff(x);
+            if (y === 0 || (y > 0) !== (loY > 0)) { hiX = x; break; }
+            loX = x; loY = y;
+          }
+          if (hiX !== null) {
+            for (let i = 0; i < 80; i++) { const mid = (loX + hiX) / 2, y = payoff(mid);
+              if ((y > 0) === (loY > 0)) { loX = mid; loY = y; } else hiX = mid; }
+            breakevens.push((loX + hiX) / 2);
+          }
+        } else {
+          const cross = last.spot - last.pnl / slope;
+          if (cross > last.spot) breakevens.push(cross);
+        }
       }
     }
 
@@ -1281,7 +1309,27 @@
         return Object.assign({}, l, { entryPrice: Math.round(Number(q.price) * 100) / 100, modeled: !!q.modeled });
       });
       suggested.legs = pricedNew;
-      suggested.estNet = ok ? cost : null; if (ok && cost < 0 && /net credit/.test(suggested.description)) suggested.description += ' ⚠ At current prices this is a NET DEBIT of ' + Math.round(-cost).toLocaleString('en-IN') + ', not a credit — compare vs do-nothing before loading.';
+      // adjust43: rolls must price CLOSING old legs + banked P&L + costs,
+      // and show do-nothing baseline. estNet = true execution net.
+      let closeLegs43 = [], banked43 = 0, closeNet43 = 0, closeOk43 = true;
+      if (suggested.mode === 'roll-untested-pe') closeLegs43 = legs.filter((l) => l.type === 'PE');
+      if (suggested.mode === 'roll-untested-ce') closeLegs43 = legs.filter((l) => l.type === 'CE');
+      if (suggested.mode === 'roll-calendar') { const f = legs.filter(l=>l.action==='SELL').sort((a,b)=>String(a.expiry||'').localeCompare(String(b.expiry||'')))[0]; if (f) closeLegs43 = [f]; }
+      for (const l of closeLegs43) {
+        const q = c.priceFor(l);
+        if (!q || !Number.isFinite(Number(q.price))) { closeOk43 = false; break; }
+        const px = Number(q.price), qty = Number(l.qty || 1);
+        closeNet43 += (l.action === 'SELL' ? -1 : 1) * px * qty * lot;
+        banked43 += (l.action === 'SELL' ? Number(l.entryPrice) - px : px - Number(l.entryPrice)) * qty * lot;
+      }
+      const nLegs43 = pricedNew.length + closeLegs43.length;
+      suggested.closeLegs = closeLegs43;
+      suggested.bankedRealized = closeOk43 ? banked43 : null;
+      suggested.estCosts = Math.round(nLegs43 * lot * 0.5 * 2); // 0.5pt/leg/side slip proxy, labelled est.
+      suggested.grossNet = ok && closeOk43 ? cost + closeNet43 : null;
+      suggested.estNet = ok && closeOk43 ? cost + closeNet43 - suggested.estCosts : null;
+      suggested.doNothing = { maxProfit: stats.maxProfit, maxLoss: stats.maxLoss,
+        maxProfitUnlimited: !!stats.maxProfitUnlimited, maxLossUnlimited: !!stats.maxLossUnlimited }; if (ok && cost < 0 && /net credit/.test(suggested.description)) suggested.description += ' ⚠ At current prices this is a NET DEBIT of ' + Math.round(-cost).toLocaleString('en-IN') + ', not a credit — compare vs do-nothing before loading.';
       suggested.modeled = modeled;
       if (ok) {
         let combined = legs.concat(pricedNew);
@@ -1289,8 +1337,11 @@
         if (suggested.mode === 'roll-untested-ce') combined = legs.filter((l) => l.type !== 'CE').concat(pricedNew);
         if (suggested.mode === 'roll-calendar') { const front = legs.filter(l=>l.action==='SELL').sort((a,b)=>String(a.expiry||'').localeCompare(String(b.expiry||'')))[0]; combined = legs.filter(l=>l!==front).concat(pricedNew); }
         const rs = computePayoffStats({ legs: combined, lotSize: lot, spot: spot || legs[0].strike, years, vol: Number(c.ivPct) > 0 ? Number(c.ivPct) / 100 : CONFIG.DEFAULT_IV });
-        suggested.resultMaxProfit = rs.maxProfit;
-        suggested.resultMaxLoss = rs.maxLoss;
+        const bank = closeOk43 ? banked43 - suggested.estCosts : 0;
+        suggested.resultMaxProfit = rs.maxProfit === null ? null : rs.maxProfit + bank;
+        suggested.resultMaxLoss = rs.maxLoss === null ? null : rs.maxLoss + bank;
+        suggested.resultMaxProfitUnlimited = !!rs.maxProfitUnlimited;
+        suggested.resultMaxLossUnlimited = !!rs.maxLossUnlimited;
         suggested.combinedLegs = combined;
       }
     }
@@ -1335,7 +1386,7 @@
       validated: v ? { label: v.label || 'Validated management', figures: v.figures || '', ptValidated, stopValidated, hold: !!v.hold } : null,
       heuristic: !(ptValidated || stopValidated || (v && v.exitDte)),
       plan: { ptAmt, ptBasis, ptValidated, stopAmt, stopBasis, stopValidated, credit, debit, netPremium },
-      stats: { maxProfit: stats.maxProfit, maxLoss: stats.maxLoss, breakevens: bes, pop: stats.pop },
+      stats: { maxProfit: stats.maxProfit, maxLoss: stats.maxLoss, maxProfitUnlimited: !!stats.maxProfitUnlimited, maxLossUnlimited: !!stats.maxLossUnlimited, breakevens: bes, pop: stats.pop },
       mtm, mtmPctMaxProfit: pctOf(stats.maxProfit === Infinity ? null : stats.maxProfit),
       mtmPctMaxLoss: pctOf(stats.maxLoss === -Infinity ? null : stats.maxLoss),
       mtmPctCredit: credit > 0 ? pctOf(credit) : null,
@@ -1491,14 +1542,15 @@
     });
     const totalWeight = ranges.reduce((n, r) => n + weight(r.k), 0) || 1;
     return list.map((candidate) => {
-      let score = 0;
+      let score = 0; const breakdown = {};
       ranges.forEach(({ k, f, lo, hi }) => {
         const v = f(candidate);
         const norm = (v === null || v === undefined || !Number.isFinite(v)) ? 0
           : (hi === lo ? 0.5 : (v - lo) / (hi - lo));
+        breakdown[k] = weight(k) * norm / totalWeight * 100;
         score += weight(k) * norm;
       });
-      return { candidate, score: score / totalWeight * 100 };
+      return { candidate, score: score / totalWeight * 100, breakdown };
     }).sort((a, b) => b.score - a.score);
   }
 
@@ -1916,9 +1968,12 @@
         if (r.strike > cand.strike) pain += (r.strike - cand.strike) * (r.putOi || 0); });
       if (pain < minPain - 1e-9) { minPain = pain; maxPain = cand.strike; scope.tieMaxPain = false; }
       else if (Math.abs(pain - minPain) <= 1e-9 && cand.strike !== maxPain) scope.tieMaxPain = true; });
-    const totCV = list.reduce((sum, r) => sum + (Number(r.callVol) || 0), 0);
-    const totPV = list.reduce((sum, r) => sum + (Number(r.putVol) || 0), 0);
-    return { pcr: totC > 0 ? totP / totC : null, pcrVolume: totCV > 0 ? totPV / totCV : null,
+    const volNorm = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) || Number(v) < 0 ? null : Number(v));
+    const totCV = list.reduce((sum, r) => sum + (volNorm(r.callVol) || 0), 0);
+    const totPV = list.reduce((sum, r) => sum + (volNorm(r.putVol) || 0), 0);
+    const hasCall = list.some((r) => r.callOi !== null), hasPut = list.some((r) => r.putOi !== null);
+    // adjust43: all-missing put side is unknown PCR, not fabricated 0.
+    return { pcr: (hasCall && hasPut && totC > 0) ? totP / totC : null, pcrVolume: totCV > 0 ? totPV / totCV : null,
       supports, resistances, maxPain, totalCallOi: totC, totalPutOi: totP, scope,
       thresholds: { bullish: 1.2, bearish: 0.7 } };
   }

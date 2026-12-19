@@ -910,3 +910,9 @@ test('adjust38: holiday-shifted + scheduled expiry dedupe to one weekly cycle', 
     + '2026-11-17,2026-11-17,25100,12,12,observed\n';
   assert.deepEqual(B.parseCsv(csv).expiries, ['2026-11-09', '2026-11-17']);
 });
+
+test('adjust43: dedupe cluster anchored, distinct cycles survive', () => {
+  const out=B.dedupeWeeklyExpiries(['2026-11-02','2026-11-05','2026-11-08','2026-11-10'],
+    [{iso:'2026-11-02'},{iso:'2026-11-05'},{iso:'2026-11-10'}]);
+  assert.equal(out.length,2,'two clusters, got '+out);
+});

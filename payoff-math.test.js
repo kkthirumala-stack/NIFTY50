@@ -975,3 +975,14 @@ test('adjust42 Duck: oiContext duplicates not summed, missing!=zero, same-side s
   assert.equal(P.estimatePop([],25500,45/365,0.12,()=>-100),0.1,'no BE always loss');
   assert.equal(P.estimatePop([],25500,45/365,0.12,()=>0),0.1,'flat zero is not profit');
 });
+
+test('adjust43 Duck verify: flat-zero BE/POP, missing PCR, invalid legs, rank breakdown', () => {
+  const st=P.computePayoffStats({legs:[{action:'BUY',type:'CE',strike:100,qty:1,entryPrice:10},{action:'SELL',type:'CE',strike:200,qty:1,entryPrice:10}],lotSize:1,spot:90,years:1,vol:0.5});
+  assert.deepEqual(st.breakevens,[100]); assert.ok(Math.abs(st.pop-41.2)<0.5,'POP '+st.pop);
+  assert.equal(P.oiContext([{strike:90,callOi:100,putOi:null},{strike:110,callOi:100,putOi:null}],100).pcr,null);
+  const bad=P.computePayoffStats({legs:[{action:'BUY',type:'CE',strike:NaN,qty:1,entryPrice:10}],lotSize:65,spot:26000,years:0.1,vol:0.12});
+  assert.equal(bad.incomplete,true); assert.equal(bad.maxProfitUnlimited,false);
+  assert.equal(P.estimatePop([26000],26000,NaN,0.12,()=>1),null);
+  const r=P.rankCandidates([{pop:80,rewardRisk:1,netPremium:100,maxLoss:-1000,beSigma:1},{pop:60,rewardRisk:2,netPremium:200,maxLoss:-500,beSigma:2}],'balanced');
+  assert.ok(r[0].breakdown && Math.abs(Object.values(r[0].breakdown).reduce((a,b)=>a+b,0)-r[0].score)<1e-6,'breakdown sums');
+});
