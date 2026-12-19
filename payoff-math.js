@@ -2016,10 +2016,11 @@
   function anchorCallOiBE(opts){
     const o=opts||{}, wall=Number(o.wall), atm=Math.round(Number(o.atm)/50)*50, price=o.price;
     if(!(wall>0)||!(atm>0)||typeof price!=='function') return null;
-    let best=null;
+    let best=null; const cands53=[];
     const consider=(legs,creditPts,breakeven)=>{
       if(!(creditPts>0)||!Number.isFinite(breakeven)) return;
       const err=breakeven-wall, cand={legs,creditPts,breakeven,wall,error:err,absError:Math.abs(err)};
+      cands53.push(cand);
       if(!best||cand.absError<best.absError-1e-9||(Math.abs(cand.absError-best.absError)<=1e-9&&err<=0&&best.error>0)) best=cand;
     };
     if(o.kind==='spread'){
@@ -2039,13 +2040,17 @@
         for(let short=buy+250;short<=buy+600;short+=50){
           const sp=price(short); if(!(sp>0)) continue;
           if(o.kind==='ratio14wing'){
-            const wp=price(short+1100); if(!(wp>=0)) continue;
-            const credit=4*sp-bp-3*wp;
-            // payoff above wing flat; BE between short and wing:
-            // credit+(S-buy)-4(S-short)=0 => S=(credit-buy+4short)/3
-            const be=(credit-buy+4*short)/3;
-            if(be<=short||be>=short+1100) continue;
-            consider([['BUY','CE',buy,1],['SELL','CE',short,4],['BUY','CE',short+1100,3]],credit,be);
+            const wq=Number(o.wingQty)||3, wd=Number(o.wingDist)||1100;
+            const wp=price(short+wd); if(!(wp>=0)) continue;
+            const credit=4*sp-bp-wq*wp;
+            // BE between short and wing: credit+(S-buy)-4(S-short)=0
+            // => S=(credit-buy+4short)/3. With a 1x wing (wq<3) the
+            // payoff keeps falling above the wing, so BE can sit past
+            // it: S=(credit-buy+4short-wq*wing)/(3-wq).
+            let be=(credit-buy+4*short)/3;
+            if(be>=short+wd){ if(wq>=3) continue; be=(credit-buy+4*short-wq*(short+wd))/(3-wq); }
+            if(be<=short) continue;
+            consider([['BUY','CE',buy,1],['SELL','CE',short,4],['BUY','CE',short+wd,wq]],credit,be);
           } else {
             const credit=4*sp-bp, be=(credit-buy+4*short)/3;
             if(be<=short) continue;
@@ -2066,6 +2071,19 @@
           consider([['BUY','CE',buy,1],['SELL','CE',short,5]],credit,be);
         }
       }
+    }
+    // adjust53: among candidates whose BE lands within 25 pts of the
+    // wall (or the closest achievable band), prefer the validated
+    // offset family (preferBuyOffset / preferWidth) instead of an
+    // arbitrary first-found combo — anchoring shifts the validated
+    // legs out, it does not reshape them.
+    if(best&&(o.preferBuyOffset!=null||o.preferWidth!=null)){
+      const band=cands53.filter(c=>c.absError<=Math.max(25,best.absError));
+      const dev=c=>{const b=c.legs[0][2]-atm,w=c.legs[1][2]-c.legs[0][2];
+        return (o.preferBuyOffset!=null?Math.abs(b-Number(o.preferBuyOffset)):0)
+              +(o.preferWidth!=null?Math.abs(w-Number(o.preferWidth)):0);};
+      band.sort((a,b)=>dev(a)-dev(b)||a.absError-b.absError);
+      if(band.length) best=band[0];
     }
     return best;
   }

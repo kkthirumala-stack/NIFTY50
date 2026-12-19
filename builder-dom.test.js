@@ -5755,13 +5755,13 @@ test('adjust42 Duck: context fields, recents, validation, favourites empty, auto
   for(const x of ['ctx42','niftyRecents42','Recent: ','aria-invalid','lotSizeErr',
     'No favourites yet','__builderHadLegs42','duplicate strike row(s) ignored',
     'concentration','Model estimate under displayed assumptions',
-    'adjust45 aa0cc64/374','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust52','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
+    'adjust45 aa0cc64/374','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust53','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(src.includes("l.entryPrice==null?null:Number(l.entryPrice)"),'entry price in autosave key');
 });
 
 test('adjust43 Duck verify: tbody, managed note, PCR single path, context, score', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust52',
+  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust53',
     '__adjust43','data-recent43','aria-modal','Do-nothing: max profit','banked','__optExpiryTouched43',
     'ivRank43','Max loss UNCAPPED','front-expiry model payoff','ranked top-5']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('#selBtTradeBody'),'dead tbody id gone');
@@ -5774,7 +5774,7 @@ test('adjust44 live caveats: enhancements refresh, health stale, stale A1 load d
     'enh34Stamp','spotNow44','healthStale44','rerunHealth44','gateBestLegs44',
     'window.bestNowRanking = bestNowRanking','window.getOiRows = getOiRows',
     'auto-refreshes every 60s while visible','Load unavailable — gate',
-    'regime data stale','Build adjust52','adjust45 aa0cc64/374']) assert.ok(src.includes(x),'needle '+x);
+    'regime data stale','Build adjust53','adjust45 aa0cc64/374']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('<p id="enh34Out" aria-live="polite">'),'enhancements output not aria-live spam');
   // Behaviour: stale regime helper + A1/IV-Rank deploy unknown when stale.
   const page=makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -5805,7 +5805,7 @@ test('adjust45 Duck transcription data-trust/design (screenshot NOT uploaded)', 
   assert.ok(!html.includes('Debit ~₹X'), 'no placeholder debit');
   assert.ok(!html.includes('Validated Strategy Performance (Research Consensus)'), 'consensus not labelled validated');
   assert.ok(html.includes('synthetic formula — not market data'), 'surface synthetic labelled');
-  assert.ok(html.includes('Build adjust52'), 'build stamp');
+  assert.ok(html.includes('Build adjust53'), 'build stamp');
   assert.ok(html.includes('disabled-reason45'), 'visible disabled reasons');
   assert.ok(html.includes("formatValue: (v) => v.toFixed(1) + '%'"), 'dashboard % formatter');
   assert.ok(!html.includes('winRate * 1000'), 'no x1000 win-rate hack');
@@ -5817,7 +5817,7 @@ test('adjust45 Duck transcription data-trust/design (screenshot NOT uploaded)', 
 test('adjust46 critique: stale badge/truth row, KPI condense, beginner, anchor', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for(const x of ['App connected · market data stale (last close)','staleTruth46','beginnerName46',
-    'kpiMore46','More market data','anchorNote46','Unavailable — no futures feed','Build adjust52',
+    'kpiMore46','More market data','anchorNote46','Unavailable — no futures feed','Build adjust53',
     'adjust45 aa0cc64/374','Expected range = spot','PCR (OI) = total put OI'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes("badge.innerHTML = '<span class=\"dot\"></span>Connected'"),'no green Connected beside stale');
@@ -5857,7 +5857,7 @@ test('adjust46 Duck lean MVP: canonical inputs version + stale protection', () =
 
 test('adjust47 feedback loop: null PCR, stale deploy, IST regime, reversible gate',()=>{
  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
- for(const x of ['pcr != null && pcr > 1.3','pcr != null && pcr < 0.7','Deploy: Unknown — stale data','chainStale: state.dataSourceState','Date.now()+5.5*3600*1000','b.disabled=false','HV/IV history through','Build adjust52'])
+ for(const x of ['pcr != null && pcr > 1.3','pcr != null && pcr < 0.7','Deploy: Unknown — stale data','chainStale: state.dataSourceState','Date.now()+5.5*3600*1000','b.disabled=false','HV/IV history through','Build adjust53'])
   assert.ok(src.includes(x),'needle '+x);
  assert.ok(!src.includes('if (pcr < 0.7)'),'no null-PCR branch');
 });
@@ -5897,7 +5897,7 @@ test('adjust48: Win >=80% + Profit bucket, others separate, bucket rows included
 
 test('adjust49: stale label fresh window, direction counts cross pills, computed disclosure', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['within fresh window; regime/IV-Rank as of last close, not live','all four Call-OI BE rows run WITH their tested management','Call-OI spread 2× stop, 1:5 PT50 + 3× stop, 1:4 PT50 + 3× stop, 1:4 wing 3× stop','Build adjust52'])
+  for(const x of ['within fresh window; regime/IV-Rank as of last close, not live','all four Call-OI BE rows run WITH their tested management','Call-OI spread 2× stop, 1:5 PT50 + 3× stop, 1:4 PT50 + 3× stop, 1:4 wing 3× stop','Build adjust53'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('IV-Rank Selector and Managed 1:4 +300/+700 run WITH'),'stale computed disclosure gone');
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -5915,7 +5915,7 @@ test('adjust49: stale label fresh window, direction counts cross pills, computed
 
 test('adjust50: A1 payoff preview + inspection load + inline NO_TRADE reason', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['canvasA1Preview50','A1 payoff preview','Load A1 preview for inspection','INSPECTION ONLY, DO NOT DEPLOY','Canvas NO_TRADE today','Build adjust52'])
+  for(const x of ['canvasA1Preview50','A1 payoff preview','Load A1 preview for inspection','INSPECTION ONLY, DO NOT DEPLOY','Canvas NO_TRADE today','Build adjust53'])
     assert.ok(src.includes(x),'needle '+x);
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
   const T = page.ctx.__TEST__;
@@ -6008,7 +6008,7 @@ test('adjust50: max/min profit filter (list) + optimizer filter + leg analysis',
 
 test('adjust51: weekly strangle bucket rows, deploy No, measure label', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['templatesWK','weeklyResearch','Weekly Strangle CE+500/PE-500 (PT50)','not deploy-validated','Build adjust52'])
+  for(const x of ['templatesWK','weeklyResearch','Weekly Strangle CE+500/PE-500 (PT50)','not deploy-validated','Build adjust53'])
     assert.ok(src.includes(x),'needle '+x);
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
   const T = page.ctx.__TEST__;
@@ -6059,7 +6059,7 @@ test('adjust51: auto-load most-profit 45-DTE legs', async () => {
 
 test('adjust52: 1:4 BE at high Call-OI wall rows + anchor kinds', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['Call-OI BE 1:4 Call Ratio (PT50 + 3× Stop)','Call-OI BE 1:4 + Wing Defined (3× Stop)','ratio14wing','breakeven should be at high OI point for 1:4','Build adjust52'])
+  for(const x of ['Call-OI BE 1:4 Call Ratio (PT50 + 3× Stop)','Call-OI BE 1:4 + Wing Defined (3× Stop)','ratio14wing','breakeven should be at high OI point for 1:4','Build adjust53'])
     assert.ok(src.includes(x),'needle '+x);
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
   const T = page.ctx.__TEST__;
@@ -6077,4 +6077,30 @@ test('adjust52: 1:4 BE at high Call-OI wall rows + anchor kinds', async () => {
   assert.equal(shown.length,4,'calloi pill 4 rows');
   assert.equal(T.computeDirectionCounts().All,4,'direction counts mirror calloi');
   T.state.stratPillFilter='all'; T.renderStrategies();
+});
+
+test('adjust53: plain 1:4 loads BE anchored to Call-OI wall (screenshot BE26845)', async () => {
+  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  for(const x of ['plain14Pattern53','anchor14For53','BE anchored to Call-OI wall','wall-anchored legs are not separately backtested','preview = load','Build adjust53'])
+    assert.ok(src.includes(x),'needle '+x);
+  const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
+  const T = page.ctx.__TEST__, A = page.ctx.__anchor14_53;
+  assert.ok(A,'anchor helper exposed');
+  const rows=T.allSetups();
+  const managed=rows.find(t=>t.name==='Managed 1:4 Call Ratio Spread (3× Stop)');
+  assert.equal(JSON.stringify(A.plain14Pattern53(managed)),JSON.stringify({kind:'ratio14',buyOff:300,width:500}),'Managed pattern');
+  const wing=rows.find(t=>t.name.includes('Smooth Profile 1:4')&&t.name.includes('Wing'));
+  assert.equal(A.plain14Pattern53(wing).kind,'ratio14wing','S4 wing pattern');
+  assert.equal(A.plain14Pattern53(rows.find(t=>t.callOiBE)),null,'callOi rows use own branch');
+  const plain14=rows.filter(t=>A.plain14Pattern53(t));
+  assert.ok(plain14.length>=7,'plain 1:4 rows anchored: '+plain14.map(t=>t.name).join(','));
+  // Screenshot wall: highest Call OI at 27,000
+  for (const r of T.state.chain.records.data) r.CE.openInterest = r.strikePrice===27000 ? 999999 : 1000;
+  T.loadTemplate(managed.name); await flush();
+  const anch=page.ctx.__callOiAnchor42;
+  assert.ok(anch&&anch.wall>0,'anchor recorded on Managed load: '+JSON.stringify(anch));
+  assert.ok(Math.abs(anch.breakeven-anch.wall)<=100,'BE at wall, err '+(anch.breakeven-anch.wall));
+  assert.equal(JSON.stringify(T.state.legs.map(l=>[l.action,l.qty])),JSON.stringify([['BUY',1],['SELL',4]]),'loaded 1:4 legs');
+  assert.ok(el(page,'#adjustmentText').innerHTML.includes('BE anchored to Call-OI wall'),'banner disclosure');
+  assert.ok(el(page,'#adjustmentText').innerHTML.includes('not separately backtested'),'stored-figure disclosure');
 });

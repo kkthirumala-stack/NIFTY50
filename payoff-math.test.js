@@ -1030,3 +1030,13 @@ test('adjust50 rankCandidates maxProfit/minProfit: unlimited first/last', () => 
   assert.equal(byMin[0].candidate,small,'highest min profit first');
   assert.equal(byMin[2].candidate,uncapped,'uncapped min profit last');
 });
+
+test('adjust53: anchor prefers validated width; 1x wing BE past wing', () => {
+  const price=(k)=>P.optionModelPrice('CE',25728.55,k,37/365,0.1115);
+  const b=P.anchorCallOiBE({kind:'ratio14',wall:27000,atm:25750,price,preferBuyOffset:300,preferWidth:500});
+  assert.ok(b&&Math.abs(b.breakeven-27000)<=25,'BE at wall got '+(b&&b.breakeven));
+  assert.ok(b.legs[0][2]>26050,'legs shifted out vs fixed +300: '+JSON.stringify(b.legs));
+  const w=P.anchorCallOiBE({kind:'ratio14wing',wall:27000,atm:25750,price,preferBuyOffset:300,preferWidth:500,wingQty:1,wingDist:700});
+  assert.ok(w&&Math.abs(w.breakeven-27000)<=25,'wing1 BE at wall got '+(w&&w.breakeven));
+  assert.equal(w.legs[2][3],1,'wing qty 1'); assert.equal(w.legs[2][2]-w.legs[1][2],700,'wing dist preserved');
+});

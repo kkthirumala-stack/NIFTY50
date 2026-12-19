@@ -8428,6 +8428,44 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (typeof window.updateScenarioCaption === 'function') window.updateScenarioCaption();
       }
 
+      // adjust53: plain CE 1:4 rows (BUY 1 CE / SELL 4 CE, optional
+      // 1x wing) anchor breakeven to the highest Call-OI wall above
+      // spot on load AND in preview (screenshot 19-Dec: Managed 1:4
+      // fixed +300/+800 loaded BE 26,845 while wall was 27,000).
+      // Legs shift out preserving the validated width family
+      // (preferBuyOffset/preferWidth in anchorCallOiBE); stored
+      // figures remain the fixed-offset backtest — anchored legs are
+      // NOT separately backtested, stated on load/banner/preview.
+      function plain14Pattern53(tpl) {
+        const L = tpl && tpl.legs;
+        if (!Array.isArray(L) || tpl.callOiBE || tpl.canvasRegime) return null;
+        const is = (l,a,q) => Array.isArray(l) && l[0]===a && l[1]==='CE' && Number(l[3])===q;
+        if (L.length===2 && is(L[0],'BUY',1) && is(L[1],'SELL',4))
+          return { kind:'ratio14', buyOff:Number(L[0][2]), width:Number(L[1][2])-Number(L[0][2]) };
+        if (L.length===3 && is(L[0],'BUY',1) && is(L[1],'SELL',4) && is(L[2],'BUY',1))
+          return { kind:'ratio14wing', buyOff:Number(L[0][2]), width:Number(L[1][2])-Number(L[0][2]),
+                   wingQty:1, wingDist:Number(L[2][2])-Number(L[1][2]) };
+        return null;
+      }
+      function anchor14For53(tpl) {
+        const pat = plain14Pattern53(tpl);
+        if (!pat) return null;
+        const spot = getSpot() || getStrategyAnchor();
+        const oc = PayoffMath.oiContext ? PayoffMath.oiContext(getOiRows(), spot) : null;
+        const wall = oc && oc.resistances && oc.resistances[0] ? oc.resistances[0].strike : null;
+        const built = wall && PayoffMath.anchorCallOiBE ? PayoffMath.anchorCallOiBE({
+          kind: pat.kind, wall, atm: (typeof getAtm==='function' ? getAtm() : getStrategyAnchor()),
+          preferBuyOffset: pat.buyOff, preferWidth: pat.width,
+          wingQty: pat.wingQty, wingDist: pat.wingDist,
+          price: (strike)=>{ const e=entryPriceFor({action:'BUY',type:'CE',strike,qty:1,expiry:null}); return e?e.price:null; }
+        }) : null;
+        // Wall too close/far to reach within 100 pts: do not distort
+        // the validated legs chasing it — fixed offsets + warning.
+        const usable = built && built.absError <= 100 ? built : null;
+        return { pat, wall, built: usable, closest: built, tie: !!(oc && oc.scope && oc.scope.tieResistance) };
+      }
+      window.__anchor14_53 = { plain14Pattern53, anchor14For53 };
+
       function loadTemplate(name) {
         state.pickerSelectedName = name;
         const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesMG !== 'undefined' ? templatesMG.find((t) => t.name === name) : undefined) || (typeof templatesCV !== 'undefined' ? templatesCV.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined) || (typeof templatesIV !== 'undefined' ? templatesIV.find((t) => t.name === name) : undefined) || (typeof templatesOI !== 'undefined' ? templatesOI.find((t) => t.name === name) : undefined) || (typeof templatesWK !== 'undefined' ? templatesWK.find((t) => t.name === name) : undefined);
@@ -8592,6 +8630,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const wall41 = oc41 && oc41.resistances && oc41.resistances[0] ? oc41.resistances[0].strike : null;
           const kind41 = tpl.callOiKind || (tpl.risk === 'Defined' ? 'spread' : 'ratio');
           const built41 = wall41 && PayoffMath.anchorCallOiBE ? PayoffMath.anchorCallOiBE({kind:kind41, wall:wall41, atm:(typeof getAtm==='function'?getAtm():anchor),
+            preferBuyOffset: tpl.legs && tpl.legs[0] ? Number(tpl.legs[0][2]) : null,
+            preferWidth: tpl.legs && tpl.legs[1] && tpl.legs[0] ? Math.abs(Number(tpl.legs[1][2])-Number(tpl.legs[0][2])) : null,
             price:(strike)=>{ const e=entryPriceFor({action:'BUY',type:'CE',strike,qty:1,expiry:null}); return e?e.price:null; }}) : null;
           state.activeTemplateName = name;
           if (built41) {
@@ -8784,7 +8824,31 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           return;
         }
 
+        // adjust53: plain 1:4 CE rows load wall-anchored (see helper).
+        const anch53 = anchor14For53(tpl);
+        if (anch53) {
+          if (anch53.built) {
+            state.activeTemplateName = name;
+            state.legs = anch53.built.legs.map((l)=>createLeg(l[0],l[1],l[2],l[3]));
+            state.callOiAnchor = window.__callOiAnchor42 = {wall:anch53.wall, breakeven:anch53.built.breakeven, error:anch53.built.error, expiry:state.expiry, tie:anch53.tie};
+            const note53 = `BE anchored to Call-OI wall ${anch53.wall.toLocaleString('en-IN')} (${state.expiry}): legs adjusted to ${anch53.built.legs.map((l)=>l[0]+' '+l[3]+'x CE '+Number(l[2]).toLocaleString('en-IN')).join(' / ')}, breakeven ${Math.round(anch53.built.breakeven).toLocaleString('en-IN')} (${anch53.built.error>=0?'+':''}${Math.round(anch53.built.error)} pts vs wall)${anch53.tie?' — tied Call OI, nearer wall used':''}. Stored figures are the fixed-offset (${tpl.legs.map((l)=>l[0]+' CE '+(Number(l[2])>=0?'+':'')+l[2]).join(' / ')}) backtest — wall-anchored legs are not separately backtested; reload after chain/expiry change to re-anchor.`;
+            const banner53 = $('#adjustmentBanner');
+            if (banner53) { banner53.style.display='flex';
+              $('#adjustmentText').innerHTML = note53 + (tpl.adjustmentNote ? ' ' + tpl.adjustmentNote : '');
+              const ab53 = $('#applyAdjustmentBtn'); if (ab53) ab53.style.display = tpl.adjustmentLegs ? 'inline-block' : 'none';
+              const cb53 = $('#crownStepBtn'); if (cb53) cb53.style.display='none'; }
+            applySimulatorManagement(tpl);
+            toast(note53, 8000);
+            monitorMatchingSavedTrade(name);
+            renderAll();
+            if (typeof showBacktestPromptBanner === 'function') showBacktestPromptBanner(name);
+            return;
+          }
+          toast(anch53.wall ? `⚠️ Call-OI wall ${anch53.wall} found but no 1:4 strike iteration reached it — fixed-offset legs loaded, breakeven is NOT at the wall.` : '⚠️ No Call-OI wall in loaded chain — fixed-offset 1:4 legs loaded, breakeven is NOT anchored to Call OI. Refresh NSE chain / select expiry, then load again.', 7000);
+        }
+
         // Standard template loading
+        state.callOiAnchor = window.__callOiAnchor42 = null; // adjust53: no stale anchor label
         state.activeTemplateName = name;
         state.legs = tpl.legs.map((legData) => {
           const action = legData[0];
@@ -13472,9 +13536,17 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               else legs = built.legsSpec.map((l) => ({ ...l, entryPrice: null }));
             }
           } else if (Array.isArray(t.legs) && t.legs.length) {
-            const anchor = getStrategyAnchor();
-            const strikes = getStrikes();
-            legs = t.legs.map((ld) => ({ action: ld[0], type: ld[1], strike: snapToChainStrike(anchor + Number(ld[2]), strikes), qty: Number(ld[3] || 1), expiry: null, entryPrice: null }));
+            const anch53 = (typeof anchor14For53 === 'function') ? anchor14For53(t) : null;
+            if (anch53 && anch53.built) {
+              // adjust53: preview = load — wall-anchored legs, not fixed offsets
+              legs = anch53.built.legs.map((l) => ({ action: l[0], type: l[1], strike: l[2], qty: l[3], expiry: null, entryPrice: null }));
+              a1Banner50 = `<div style="font-weight:700;">BE anchored to Call-OI wall ${anch53.wall.toLocaleString('en-IN')}: preview legs adjusted so breakeven ${Math.round(anch53.built.breakeven).toLocaleString('en-IN')} (${anch53.built.error>=0?'+':''}${Math.round(anch53.built.error)} pts vs wall). Stored figures are the fixed-offset backtest — anchored legs not separately backtested.</div>`;
+            } else {
+              const anchor = getStrategyAnchor();
+              const strikes = getStrikes();
+              legs = t.legs.map((ld) => ({ action: ld[0], type: ld[1], strike: snapToChainStrike(anchor + Number(ld[2]), strikes), qty: Number(ld[3] || 1), expiry: null, entryPrice: null }));
+              if (anch53) a1Banner50 = `<div class="negative" style="font-weight:700;">No Call-OI wall in loaded chain — preview shows fixed-offset legs, breakeven NOT anchored to Call OI.</div>`;
+            }
           } else legNote = 'Legs are built at entry from the day\'s regime — load to see live legs.';
           let legsHtml = '', netHtml = '', statsHtml = '', greeksHtml = '', advisorHtml = '';
           if (legs && legs.length && spot > 0) {
@@ -28585,7 +28657,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust44 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust53 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -28640,7 +28712,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust52 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust53 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
