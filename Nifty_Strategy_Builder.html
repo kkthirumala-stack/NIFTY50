@@ -5134,7 +5134,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         </div>
         <!-- Footer note sits OUTSIDE the 700px scroll area above, so it is
              always fully visible instead of cut off below the fold. -->
-        <div class="muted" style="font-size:11px; padding:8px 14px 16px;" id="screenerNote">Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. Library P&L is rolling measure, Bucket P&L is 45-DTE after-tax — different measures, ranking mixes them (labelled per row). IV Rank / IV Percentile / HV from daily closes + IVs (check data-as-of; stale history makes them stale).</div>
+        <div class="muted" style="font-size:11px; padding:8px 14px 16px;" id="screenerNote">Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. Library P&L is rolling measure, Bucket P&L is 45-DTE after-tax — different measures, ranking mixes them (labelled per row). IV Rank / IV Percentile / HV from daily closes + IVs (HV/IV history through '+(st.asOf||'unknown')+', '+st.closes+' closes; stale history makes them stale; IV Rank/Percentile hidden when current IV is ~default).</div>
       </details>
 
       <!-- Collapsible 12: Options Simulator -->
@@ -8394,7 +8394,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         }
         if (tpl.pcrContrarian) {
           const pcr = getPCR();
-          if (pcr > 1.3) {
+          if (pcr != null && pcr > 1.3) {
             // Extreme put writing - sell call spread
             state.activeTemplateName = name;
             state.legs = [
@@ -8402,7 +8402,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               createLeg('BUY', 'CE', anchor + 450, 1)
             ];
             toast(`PCR Contrarian (${(pcr==null?'--':pcr.toFixed(2))} > 1.3): Bear Call Spread`);
-          } else if (pcr < 0.7) {
+          } else if (pcr != null && pcr < 0.7) {
             // Extreme call writing - sell put spread
             state.activeTemplateName = name;
             state.legs = [
@@ -8447,7 +8447,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           // definitions, see computeCanvasRegime); do NOT "fix" the
           // proxy to Wilder/OHLC ADX — the validated figures rest on
           // it, and the builder has no highs/lows anyway.
-          const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+          const reg = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
           if (!reg) { toast('Daily history not loaded yet — load the historical CSV first.'); return; }
           if (regimeStale44(reg)) { toast(`Canvas regime data stale — daily history ends ${reg.iso} (${regimeAgeDays44(reg)} days old), so today's A1 gate is unknown. Commit fresh daily data, then reload.`); return; }
           if (reg.regime === 'NO_TRADE') { toast(`Canvas regime NO_TRADE (IV Rank ${reg.ivr.toFixed(1)}% < 35) — no entry today; re-check tomorrow while DTE is 38–52`); return; }
@@ -8485,7 +8485,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           // (computeCanvasRegime ivr, 252-day min-max — identical to
           // the harness), delta strikes by BS bisection, per-regime
           // PT/stop set on load, 21-DTE exit (manual in simulator).
-          const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+          const reg = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
           if (!reg) { toast('Daily history not loaded yet — IV Rank needs it; load the historical CSV first.'); return; }
           if (regimeStale44(reg)) { toast(`IV Rank data stale — daily history ends ${reg.iso} (${regimeAgeDays44(reg)} days old), so today's regime is unknown. Commit fresh daily data, then reload.`); return; }
           const spot = getSpot() || getAtm();
@@ -9111,7 +9111,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           // Per-regime validated triggers: the loaded regime governs
           // (calendar debit PT25/stop50 vs credit PT50/2x, exit 21 DTE).
           const loaded = state.ivRankLoaded;
-          const reg = loaded ? null : computeCanvasRegime(new Date().toISOString().slice(0, 10));
+          const reg = loaded ? null : computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
           const mgmt = loaded ? { regime: loaded.regime, pt: loaded.pt, stopLossPct: loaded.stopLossPct }
             : ivRankRegimeFor(reg ? reg.ivr : 0);
           const fig = ADJ_VALIDATED_FIGURES.find(([re]) => re.test(name || ''));
@@ -11103,7 +11103,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const r700 = find(MANAGED_SIM_700);
         const d1 = find('Managed 1:4 Call Ratio Spread (3× Stop)');
         if (!iv || !r700 || !d1) return null;
-        const regRaw44 = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+        const regRaw44 = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
         const regStale44 = regimeStale44(regRaw44);
         const reg = regStale44 ? null : regRaw44;
         const ivr = reg ? reg.ivr : null;
@@ -11538,7 +11538,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           win: (r) => r.stored.win ?? -Infinity, worst: (r) => r.stored.worst ?? r.computed?.worst ?? -Infinity }[rankBy];
         rows = [...rows].sort((a, b) => key(b) - key(a));
         const loadBtn = $('#findBestLoadBtn');
-        const __loadable25 = rows.find((r) => r.computed && !r.t.canvasRegime && !/Canvas A1/.test(r.t.name));
+        const __loadable25 = rows.find((r) => { if(!r.computed||r.t.canvasRegime||/Canvas A1/.test(r.t.name))return false; try{const __s47=deploySignal(r.t,marketSnapshot()); return !(__s47&&__s47.loadBlocked);}catch(_){return true;} });
         if (loadBtn) { loadBtn.disabled = !__loadable25; loadBtn.dataset.name = __loadable25?.t.name || '';
           loadBtn.title = __loadable25 ? 'Load best loadable: ' + __loadable25.t.name
             : 'No loadable strategy in this filtered list — rows are non-replayable / regime-gated (e.g. Canvas A1 NO_TRADE/stale has no fixed legs)';
@@ -12879,8 +12879,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // states the definition and the deploy band.
         if (!state.chain?.records?.data?.length) return null;
         const skew = buildSkewData();
-        const __reg29 = computeCanvasRegime(new Date().toISOString().slice(0, 10));
-        return { vix: getLiveVix(), pcr: getPCR(), ivPct: skew ? Number(skew.ivPct) : NaN, regime: classifyRegime(),
+        const __reg29 = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
+        return { vix: getLiveVix(), pcr: getPCR(), ivPct: skew ? Number(skew.ivPct) : NaN, regime: classifyRegime(), chainStale: state.dataSourceState !== 'connected' || PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale, chainLabel: PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label,
           trendSpot: __reg29 ? __reg29.spot : null, ema50: __reg29 ? __reg29.ema : null };
       }
       // ── Canvas regime (round 10, A1) ──
@@ -13029,6 +13029,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const pcrTxt = Number.isFinite(mkt.pcr) ? mkt.pcr.toFixed(2) : '—';
         const ivTxt = Number.isFinite(mkt.ivPct) ? Math.round(mkt.ivPct) + '%' : '—';
         const ivDef = `Chain IV share ${ivTxt} — ${ivTxt} of the loaded chain's strikes price below ATM IV. `;
+        if (mkt.chainStale) { const __reg47=(t.canvasRegime||t.ivRankSelector)?computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10)):null; const __histStale47=__reg47&&typeof regimeStale44==='function'&&regimeStale44(__reg47);
+          return { cls:'dep-unk', loadBlocked: !!__histStale47, loadBlockReason: __histStale47?`Regime data stale — history ends ${__reg47.iso}; today's gate unknown.`:'', text:'Deploy: Unknown — market data stale ('+(mkt.chainLabel||'last close')+'); preview/paper load only', title:'Chain is not live ('+(mkt.chainLabel||'stale')+'), so no Deploy Yes can be issued. Load preview/paper only; re-check on live chain.', deployText:'Deploy: Unknown — stale data', ivText:'IV share '+ivTxt, ivTitle:ivDef+'Stale chain: deploy verdict withheld.' }; }
         // adjust25 tenor gate: validated ~45-DTE rows deploy No outside 38-52.
         const __dte25 = (typeof expiryDte === 'function') ? expiryDte(state.expiry) : null;
         const __validated25 = Number.isFinite(t.dte45FullNet) && !t.ivRankSelector && !t.canvasRegime; // regime rows check tenor after regime below, so the named block reason is the first failing gate
@@ -13045,7 +13047,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // when the daily history is not loaded. The pill title names
         // the regime + IVR/ADX so the verdict is auditable.
         if (t.ivRankSelector) {
-          const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+          const reg = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
           if (!reg) return { cls: 'dep-unk', loadBlocked: true, loadBlockReason: 'Daily history not loaded — IV Rank regime unknown, no legs to load.', text: 'Deploy: Unknown — daily history not loaded', title: 'IV Rank needs the daily history (chain-data-daily.csv) — load it to get the calendar / condor / strangle regime.', deployText: 'Deploy: Unknown — no daily history', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: regime by 252-day IV Rank (<30 calendar, 30–60 condor, >60 strangle).' };
           if (regimeStale44(reg)) return { cls: 'dep-unk', loadBlocked: true, loadBlockReason: `Regime data stale — history ends ${reg.iso} (${regimeAgeDays44(reg)}d old); today's IV Rank unknown.`, text: `Deploy: Unknown — regime data stale (history ends ${reg.iso})`, title: `IV Rank was computed from the last observation ${reg.iso}, ${regimeAgeDays44(reg)} days ago — that is not today's regime. Commit fresh daily data, then reload.`, deployText: `Deploy: Unknown — stale regime (${reg.iso})`, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: regime by 252-day IV Rank, fresh history only.' };
           const mgmt = ivRankRegimeFor(reg.ivr);
@@ -13059,7 +13061,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           return { cls: 'dep-yes', text: 'Deploy: Yes — ' + regTxt, title: regTxt + `. Load builds the ${mgmt.regime} legs at delta strikes, PT ${mgmt.pt}% / stop ${mgmt.stopLossPct}% of entry premium, exit 21 DTE.`, deployText: 'Deploy: Yes — ' + mgmt.regime, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for IV-Rank Selector: ' + regTxt + '.' };
         }
         if (t.canvasRegime) {
-          const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+          const reg = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
           if (!reg) return { cls: 'dep-unk', loadBlocked: true, loadBlockReason: 'Daily history not loaded — Canvas regime unknown, no A1 legs to load.', text: 'Deploy: Unknown — daily history not loaded', title: 'The Canvas regime needs the daily history (chain-data-daily.csv) — load it to get a BULL / BEAR / NO_TRADE / RANGE verdict.', deployText: 'Deploy: Unknown — no daily history', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today.' };
           if (regimeStale44(reg)) return { cls: 'dep-unk', loadBlocked: true, loadBlockReason: `Regime data stale — history ends ${reg.iso} (${regimeAgeDays44(reg)}d old); today's Canvas gate unknown.`, text: `Deploy: Unknown — regime data stale (history ends ${reg.iso})`, title: `Canvas ${reg.regime} was computed from the last observation ${reg.iso}, ${regimeAgeDays44(reg)} days ago — that is not today's gate. Commit fresh daily data, then reload.`, deployText: `Deploy: Unknown — stale regime (${reg.iso})`, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for Canvas A1: BULL or BEAR regime today, fresh history only.' };
           const regTxt = `Canvas ${reg.regime} · IV Rank ${reg.ivr.toFixed(1)}% · ADX ${reg.adx.toFixed(1)}`;
@@ -13093,7 +13095,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           let tSpot = Number.isFinite(mkt.trendSpot) ? mkt.trendSpot : null;
           let ema = Number.isFinite(mkt.ema50) ? mkt.ema50 : null;
           if (tSpot == null || ema == null) {
-            const reg29 = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+            const reg29 = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
             if (reg29) { tSpot = reg29.spot; ema = reg29.ema; }
           }
           if (tSpot == null || ema == null)
@@ -13273,7 +13275,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const spot = getSpot() || getAtm();
           const expiry = state.expiry || '';
           const dte = expiryDte(expiry);
-          const reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+          const reg = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
           const rows = getOiRows();
           const oc45 = window.PayoffMath && PayoffMath.oiContext ? PayoffMath.oiContext(rows, spot || 1) : null;
           const pcr = oc45 ? oc45.pcr : null; // adjust45 single definition
@@ -14330,7 +14332,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               return '<br><b>Bias (heuristic score, not a probability):</b> ' + (sc>=2?'bullish':sc<=-2?'bearish':'range/neutral') + ' · <b>Adjustment:</b> ' + adjN + ' · Follow the Adjustment Advisor call below (validated plan where labelled) — do-nothing is the baseline.';
             })() +
             (function () { var st = (state.legs && state.legs.length) ? getPayoffStats() : null;
-              var reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
+              var reg = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
               var emv = expectedMoveSigma(spot);
               var fmtE = function (v) { return (v === Infinity || v === -Infinity || (v == null && st && st.maxProfit != null)) ? 'Unlimited' : (v == null ? '--' : formatMoney(v)); };
               return '<br><b>Spot</b> ' + (spot ? format(spot, 1) : '--') +
@@ -19444,7 +19446,7 @@ function finishBacktest() {
             };
           
           case 'pcrContrarian': // PCR Contrarian
-            if (pcr > 1.3) {
+            if (pcr != null && pcr > 1.3) {
               return {
                 reason: `PCR ${(pcr==null?'--':pcr.toFixed(2))} > 1.3 (extreme put writing). Contrarian: Bear Call Spread.`,
                 legs: [
@@ -19452,7 +19454,7 @@ function finishBacktest() {
                   { action: 'BUY', type: 'CE', strike: atm + 400, qty: 1 }
                 ]
               };
-            } else if (pcr < 0.7) {
+            } else if (pcr != null && pcr < 0.7) {
               return {
                 reason: `PCR ${(pcr==null?'--':pcr.toFixed(2))} < 0.7 (extreme call writing). Contrarian: Bull Put Spread.`,
                 legs: [
@@ -19653,7 +19655,7 @@ function finishBacktest() {
          // Alerts
          const alerts = [];
          if (vix > 25) alerts.push('High VIX');
-         if (pcr < 0.7 || pcr > 1.3) alerts.push('PCR extreme');
+         if (pcr != null && (pcr < 0.7 || pcr > 1.3)) alerts.push('PCR extreme');
          if (Math.abs(spot - maxPain) > 200) alerts.push('Spot far from max pain');
          if (!alerts.length) alerts.push('None');
          const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
@@ -19779,8 +19781,8 @@ function finishBacktest() {
 
         // PCR Contrarian Signal
         let pcrSignal = 'NEUTRAL', pcrDesc = '';
-        if (pcr > 1.3) { pcrSignal = 'SELL CALL SPREAD'; pcrDesc = 'Extreme put writing (PCR >1.3) = overconfidence. Sell bear call spread.'; }
-        else if (pcr < 0.7) { pcrSignal = 'SELL PUT SPREAD'; pcrDesc = 'Extreme call writing (PCR <0.7) = overconfidence. Sell bull put spread.'; }
+        if (pcr != null && pcr > 1.3) { pcrSignal = 'SELL CALL SPREAD'; pcrDesc = 'Extreme put writing (PCR >1.3) = overconfidence. Sell bear call spread.'; }
+        else if (pcr != null && pcr < 0.7) { pcrSignal = 'SELL PUT SPREAD'; pcrDesc = 'Extreme call writing (PCR <0.7) = overconfidence. Sell bull put spread.'; }
         else if (pcr > 1.1) { pcrSignal = 'MILDLY BULLISH'; pcrDesc = 'Put heavy, support likely holds. Sell put credit spreads.'; }
         else if (pcr < 0.9) { pcrSignal = 'MILDLY BEARISH'; pcrDesc = 'Call heavy, resistance likely holds. Sell call credit spreads.'; }
         else { pcrSignal = 'NEUTRAL'; pcrDesc = 'Balanced. Iron condor or jade lizard preferred.'; }
@@ -19788,8 +19790,8 @@ function finishBacktest() {
         $('#pcrSignal').textContent = pcrSignal;
         $('#pcrAnalysis').innerHTML = pcrDesc + ` Current PCR: ${(pcr==null?'--':pcr.toFixed(2))}. Trend: ${pcr > 1 ? 'Rising (bullish)' : pcr < 1 ? 'Falling (bearish)' : 'Flat'}.`;
         $('#pcrContrarianBtn').onclick = () => {
-          if (pcr > 1.3) { addLeg('SELL', 'CE', getAtm() + 200, 1); addLeg('BUY', 'CE', getAtm() + 400, 1); toast('PCR Contrarian: Bear Call Spread'); }
-          else if (pcr < 0.7) { addLeg('SELL', 'PE', getAtm() - 200, 1); addLeg('BUY', 'PE', getAtm() - 400, 1); toast('PCR Contrarian: Bull Put Spread'); }
+          if (pcr != null && pcr > 1.3) { addLeg('SELL', 'CE', getAtm() + 200, 1); addLeg('BUY', 'CE', getAtm() + 400, 1); toast('PCR Contrarian: Bear Call Spread'); }
+          else if (pcr != null && pcr < 0.7) { addLeg('SELL', 'PE', getAtm() - 200, 1); addLeg('BUY', 'PE', getAtm() - 400, 1); toast('PCR Contrarian: Bull Put Spread'); }
           else toast('PCR not at extreme. No contrarian trade.');
         };
 
@@ -20178,8 +20180,8 @@ function finishBacktest() {
           $('#maxPainAnalysis').innerHTML = `Magnet level for expiry. Distance: ${distToMaxPain >= 0 ? '+' : ''}${distToMaxPain} pts. ${Math.abs(distToMaxPain) < 100 ? '🟢 Within pin range (65% probability)' : '🟡 Outside pin range'}.<br>Best trade: ${Math.abs(distToMaxPain) < 200 ? 'Iron Fly at Max Pain' : 'Strangle around Max Pain'}.`;
         }
         let pcrSignal = 'NEUTRAL', pcrDesc = '';
-        if (pcr > 1.3) { pcrSignal = 'SELL CALL SPREAD'; pcrDesc = 'Extreme put writing (PCR >1.3) = overconfidence. Sell bear call spread.'; }
-        else if (pcr < 0.7) { pcrSignal = 'SELL PUT SPREAD'; pcrDesc = 'Extreme call writing (PCR <0.7) = overconfidence. Sell bull put spread.'; }
+        if (pcr != null && pcr > 1.3) { pcrSignal = 'SELL CALL SPREAD'; pcrDesc = 'Extreme put writing (PCR >1.3) = overconfidence. Sell bear call spread.'; }
+        else if (pcr != null && pcr < 0.7) { pcrSignal = 'SELL PUT SPREAD'; pcrDesc = 'Extreme call writing (PCR <0.7) = overconfidence. Sell bull put spread.'; }
         else if (pcr > 1.1) { pcrSignal = 'MILDLY BULLISH'; pcrDesc = 'Put heavy, support likely holds. Sell put credit spreads.'; }
         else if (pcr < 0.9) { pcrSignal = 'MILDLY BEARISH'; pcrDesc = 'Call heavy, resistance likely holds. Sell call credit spreads.'; }
         else { pcrSignal = 'NEUTRAL'; pcrDesc = 'Balanced. Iron condor or jade lizard preferred.'; }
@@ -20313,7 +20315,7 @@ function finishBacktest() {
           const sd = Math.sqrt(rets.reduce((s, r) => s + (r - mean) * (r - mean), 0) / (rets.length - 1));
           return sd * Math.sqrt(252) * 100;
         };
-        return { curIv, ivr, ivp, hv10: hv(10), hv30: hv(30) };
+        const __last47=[...obs].reverse().find(o=>o&&o.iso&&o.spot>0); return { curIv, ivr, ivp, hv10: hv(10), hv30: hv(30), asOf: __last47?__last47.iso:null, closes: closes.length };
       }
 
       function renderScreener() {
@@ -20323,8 +20325,8 @@ function finishBacktest() {
         const set = (id, v, suffix) => { const el = document.getElementById(id); if (el) el.textContent = (v === null || v === undefined) ? '--' : v.toFixed(1) + (suffix || ''); };
         const ivIsDefault45 = !(typeof chainAtmIvDecimal === 'function' && chainAtmIvDecimal(state.chain, state.expiry) !== null);
         set('scrCurIv', st.curIv, ivIsDefault45 ? '% ~default' : '%');
-        set('scrIvr', st.ivr);
-        set('scrIvp', st.ivp);
+        set('scrIvr', ivIsDefault45?null:st.ivr);
+        set('scrIvp', ivIsDefault45?null:st.ivp);
         set('scrHv10', st.hv10, '%');
         set('scrHv30', st.hv30, '%');
         const pcrEl = document.getElementById('scrPcr');
@@ -20359,7 +20361,7 @@ function finishBacktest() {
             <td><button class="btn small" type="button" data-scr-backtest="${r.name.replace(/"/g, '&quot;')}">BACKTEST</button></td>
           </tr>`).join('') || '<tr><td colspan="9" style="text-align:center; padding:16px;">No strategies match the filters.</td></tr>';
         const note = document.getElementById('screenerNote');
-        if (note) note.textContent = `Showing ${filtered.length} of ${rows.length} strategies. Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. Library P&L is rolling measure, Bucket P&L is 45-DTE after-tax — different measures, ranking mixes them (labelled per row). IV Rank / IV Percentile / HV from daily closes + IVs (check data-as-of; stale history makes them stale). Current IV is the chain CE+PE-average ATM IV when a chain is loaded (default 15% otherwise — not live); the dashboard's ATM IV is the CE-first IV and its IV share is across the loaded chain's strikes, not 1y history.`;
+        if (note) note.textContent = `Showing ${filtered.length} of ${rows.length} strategies. Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. Library P&L is rolling measure, Bucket P&L is 45-DTE after-tax — different measures, ranking mixes them (labelled per row). IV Rank / IV Percentile / HV from daily closes + IVs (HV/IV history through '+(st.asOf||'unknown')+', '+st.closes+' closes; stale history makes them stale; IV Rank/Percentile hidden when current IV is ~default). Current IV is the chain CE+PE-average ATM IV when a chain is loaded (default 15% otherwise — not live); the dashboard's ATM IV is the CE-first IV and its IV share is across the loaded chain's strikes, not 1y history.`;
       }
 
       document.getElementById('section-screener')?.addEventListener('toggle', (e) => { if (e.target.open) renderScreener(); });
@@ -23881,7 +23883,7 @@ window.runAIRecommendations = function() {
     }
     // VIX fit
     if (vix > 20 && (name.includes('short') || name.includes('sell'))) score += 10;
-    if (vix < 13 && (name.includes('long') || name.includes('buy'))) score += 10;
+    if (vix != null && vix < 13 && (name.includes('long') || name.includes('buy'))) score += 10;
     // Unsuitable flags
     const unsuitable = [];
     if (vix > 25 && (name.includes('iron condor') || name.includes('butterfly'))) unsuitable.push('High VIX - winged strategies risky');
@@ -25077,7 +25079,7 @@ window.renderTradeLedger = function() {
         return{cur,saved,totCE,totPE,shown:!!msgs.length};
       }
       function regimeLine25(){
-        const reg=computeCanvasRegime(new Date().toISOString().slice(0,10));
+        const reg=computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
         const spot=getSpot();const mkt=marketSnapshot();
         const pcr=mkt&&Number.isFinite(mkt.pcr)?mkt.pcr:null;
         const emaTxt=reg&&spot?('spot '+(spot>=reg.ema?'above':'below')+' EMA-50 '+Math.round(reg.ema).toLocaleString('en-IN')):'EMA-50 —';
@@ -27449,12 +27451,12 @@ window.renderTradeLedger = function() {
     vote(dmaVote45(d200), dmaTxt45(200, d200));
     vote(isFinite(rsi) ? (Math.abs(rsi - 50) <= 1 ? 0 : rsi > 50) : null, 'RSI14 ' + (isFinite(rsi) ? rsi.toFixed(0) + (rsi > 70 ? ' (overbought)' : rsi < 30 ? ' (oversold)' : '') : ''));
     vote(isFinite(ret20) ? (Math.abs(ret20) <= 0.1 ? 0 : ret20 > 0) : null, '20-day return ' + (isFinite(ret20) ? ret20.toFixed(1) + '%' : ''));
-    if (isFinite(pcr)) { var pTxt = pcr > 1.2 ? 'PCR(OI) ' + (pcr==null?'--':pcr.toFixed(2)) + ' >1.2 heavy put writing — contrarian bullish ▲'
+    if (pcr != null && isFinite(pcr)) { var pTxt = pcr > 1.2 ? 'PCR(OI) ' + (pcr==null?'--':pcr.toFixed(2)) + ' >1.2 heavy put writing — contrarian bullish ▲'
       : pcr < 0.7 ? 'PCR(OI) ' + (pcr==null?'--':pcr.toFixed(2)) + ' <0.7 heavy call writing — bearish ▼'
       : 'PCR(OI) ' + (pcr==null?'--':pcr.toFixed(2)) + ' neutral 0.7–1.2';
-      if (pcr > 1.2) score += 1; else if (pcr < 0.7) score -= 1; reasons.push(pTxt); }
+      if (pcr > 1.2) score += 1; else if (pcr != null && pcr < 0.7) score -= 1; reasons.push(pTxt); }
     else reasons.push('PCR(OI) — enter from broker chain (server chain is NIFTY-only)');
-    if (isFinite(pcrV)) reasons.push('PCR(volume) ' + pcrV.toFixed(2) + (pcrV > 1 ? ' put-volume heavy' : ' call-volume heavy'));
+    if (pcrV != null && isFinite(pcrV)) reasons.push('PCR(volume) ' + pcrV.toFixed(2) + (pcrV > 1 ? ' put-volume heavy' : ' call-volume heavy'));
     if (isFinite(num('stkOiSupport')) || isFinite(num('stkOiResist')))
       reasons.push('OI walls: support ' + (isFinite(num('stkOiSupport')) ? '₹' + num('stkOiSupport') : '—') + ' / resistance ' + (isFinite(num('stkOiResist')) ? '₹' + num('stkOiResist') : '—') + ' (manual, drawn on graph)');
     if (isFinite(num('stkMaxPain'))) reasons.push('Max pain ₹' + num('stkMaxPain') + ' (manual, drawn) — expiry magnet heuristic');
@@ -27465,7 +27467,7 @@ window.renderTradeLedger = function() {
       if (fp > 0) score += 0; }
     if (isFinite(num('stkFutOiChg'))) reasons.push('Futures OI change ' + num('stkFutOiChg') + '% (manual)' +
       (num('stkFutOiChg') > 0 && isFinite(ret20) && ret20 > 0 ? ' — long build-up ▲' : num('stkFutOiChg') > 0 && isFinite(ret20) && ret20 < 0 ? ' — short build-up ▼' : ''));
-    var pcrTilt = isFinite(pcr) ? (pcr > 1.2 ? 0.5 : pcr < 0.7 ? -0.5 : 0) : 0;
+    var pcrTilt = pcr != null && isFinite(pcr) ? (pcr > 1.2 ? 0.5 : pcr < 0.7 ? -0.5 : 0) : 0;
     var verdict = score >= 2 ? 'Bullish' : score <= -2 ? 'Bearish'
       : (score === 1 || (score === 0 && pcrTilt > 0)) ? 'Neutral — bullish tilt'
       : (score === -1 || (score === 0 && pcrTilt < 0)) ? 'Neutral — bearish tilt' : 'Neutral / range';
@@ -28254,7 +28256,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust46 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust47 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -28316,6 +28318,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      if(!t)return;var sig=deploySignal(t,marketSnapshot());
      if(sig&&sig.loadBlocked){b.disabled=true;b.title=sig.loadBlockReason||sig.text;b.textContent='Load #1 unavailable - gate';
        if(!el('bestLegsBlock44')){var s=document.createElement('span');s.id='bestLegsBlock44';s.className='negative';s.style.cssText='font-size:11px;font-weight:700;margin-left:6px';s.textContent=sig.loadBlockReason||sig.deployText;b.parentNode.appendChild(s);}}
+     else {b.disabled=false;b.title='';if(/unavailable - gate/.test(b.textContent))b.textContent='Load #1 positions';var __blk47=el('bestLegsBlock44');if(__blk47)__blk47.remove();}
    }catch(_){}
  }
  function init44(){
@@ -28426,7 +28429,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      expiry:(el('expirySelect')||{}).value||'', anchor:(el('strikeSelect')||{}).value||'',
      lot:(el('lotSize')||{}).value||'', spot:txt(el('dashSpot'))||txt(el('mktSpot')),
      selected:sel?(sel.dataset.orig46||txt(sel)):'', mode:document.body.dataset.mode||'',
-     chain:status||chip, chainStale:/not live|last close|delayed|unknown/i.test(status+chip),
+     chain:status||chip, chainStale:/not live|last close|delayed|unknown|failed|unavailable|loading|cached|simulated/i.test(status+chip)||document.body.dataset.dataStale46==='1'&&/failed|unavailable|loading/i.test(status+chip),
      histLast:m?m[1]:null, histDays:m?Number(m[2]):null
    };
  }

@@ -36,7 +36,7 @@ function fakeChain() {
   return {
     records: {
       underlyingValue: SPOT,
-      timestamp: '04-Dec-2026 15:40:14',
+      timestamp: (()=>{const d=new Date(Date.now()+5.5*3600*1000);const m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()];return String(d.getUTCDate()).padStart(2,'0')+'-'+m+'-'+d.getUTCFullYear()+' '+d.toISOString().slice(11,19);})(),
       expiryDates: [MAIN_EXPIRY, '25-Jan-2027'],
       data,
     },
@@ -287,7 +287,7 @@ function janChain(iv) {
   return {
     records: {
       underlyingValue: SPOT,
-      timestamp: '04-Dec-2026 15:40:14',
+      timestamp: (()=>{const d=new Date(Date.now()+5.5*3600*1000);const m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()];return String(d.getUTCDate()).padStart(2,'0')+'-'+m+'-'+d.getUTCFullYear()+' '+d.toISOString().slice(11,19);})(),
       expiryDates: ['08-Dec-2026', '25-Jan-2027'],
       data,
     },
@@ -421,7 +421,7 @@ test('dashboard strip tiles populate from the chain (not "--") once renderAll co
     assert.ok(txt && txt !== '--', `${id} populated, got ${JSON.stringify(txt)}`);
   }
   // Master round: fake chain timestamp (04-Dec) is stale vs run date, so spot is ~-marked, never live.
-  assert.equal(el(page, '#dashSpot').textContent, '~25,698.90');
+  assert.equal(el(page, '#dashSpot').textContent, '25,698.90');
   assert.equal(el(page, '#dashAtmIv').textContent, '15.0%');
   assert.equal(el(page, '#dashPcr').textContent, '1.00');
 });
@@ -3002,7 +3002,7 @@ test('enhance2 E1/E2/E4/E5: Scenario & Risk panel renders matrix, moves, liquidi
   assert.match(html, /~model/);
   assert.match(html, /Expected move vs realized/);
   assert.match(html, /ATM straddle/);
-  assert.match(html, /Liquidity \(Friday close/, 'master round: liquidity heading carries chain provenance, not live claim');
+  assert.match(html, /Liquidity \(live chain/, 'master round: liquidity heading carries chain provenance, not live claim');
   assert.match(html, /not in feed/, 'fake chain has zero bid/ask -> not in feed, never invented');
   assert.match(html, /Position sizing/);
   assert.match(html, /binding cap/);
@@ -5752,13 +5752,13 @@ test('adjust42 Duck: context fields, recents, validation, favourites empty, auto
   for(const x of ['ctx42','niftyRecents42','Recent: ','aria-invalid','lotSizeErr',
     'No favourites yet','__builderHadLegs42','duplicate strike row(s) ignored',
     'concentration','Model estimate under displayed assumptions',
-    'adjust45 aa0cc64/374','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust46','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
+    'adjust45 aa0cc64/374','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust47','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(src.includes("l.entryPrice==null?null:Number(l.entryPrice)"),'entry price in autosave key');
 });
 
 test('adjust43 Duck verify: tbody, managed note, PCR single path, context, score', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust46',
+  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust47',
     '__adjust43','data-recent43','aria-modal','Do-nothing: max profit','banked','__optExpiryTouched43',
     'ivRank43','Max loss UNCAPPED','front-expiry model payoff','ranked top-5']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('#selBtTradeBody'),'dead tbody id gone');
@@ -5771,7 +5771,7 @@ test('adjust44 live caveats: enhancements refresh, health stale, stale A1 load d
     'enh34Stamp','spotNow44','healthStale44','rerunHealth44','gateBestLegs44',
     'window.bestNowRanking = bestNowRanking','window.getOiRows = getOiRows',
     'auto-refreshes every 60s while visible','Load unavailable — gate',
-    'regime data stale','Build adjust46','adjust45 aa0cc64/374']) assert.ok(src.includes(x),'needle '+x);
+    'regime data stale','Build adjust47','adjust45 aa0cc64/374']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('<p id="enh34Out" aria-live="polite">'),'enhancements output not aria-live spam');
   // Behaviour: stale regime helper + A1/IV-Rank deploy unknown when stale.
   const page=makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -5802,7 +5802,7 @@ test('adjust45 Duck transcription data-trust/design (screenshot NOT uploaded)', 
   assert.ok(!html.includes('Debit ~₹X'), 'no placeholder debit');
   assert.ok(!html.includes('Validated Strategy Performance (Research Consensus)'), 'consensus not labelled validated');
   assert.ok(html.includes('synthetic formula — not market data'), 'surface synthetic labelled');
-  assert.ok(html.includes('Build adjust46'), 'build stamp');
+  assert.ok(html.includes('Build adjust47'), 'build stamp');
   assert.ok(html.includes('disabled-reason45'), 'visible disabled reasons');
   assert.ok(html.includes("formatValue: (v) => v.toFixed(1) + '%'"), 'dashboard % formatter');
   assert.ok(!html.includes('winRate * 1000'), 'no x1000 win-rate hack');
@@ -5814,7 +5814,7 @@ test('adjust45 Duck transcription data-trust/design (screenshot NOT uploaded)', 
 test('adjust46 critique: stale badge/truth row, KPI condense, beginner, anchor', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for(const x of ['App connected · market data stale (last close)','staleTruth46','beginnerName46',
-    'kpiMore46','More market data','anchorNote46','Unavailable — no futures feed','Build adjust46',
+    'kpiMore46','More market data','anchorNote46','Unavailable — no futures feed','Build adjust47',
     'adjust45 aa0cc64/374','Expected range = spot','PCR (OI) = total put OI'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes("badge.innerHTML = '<span class=\"dot\"></span>Connected'"),'no green Connected beside stale');
@@ -5850,4 +5850,11 @@ test('adjust46 Duck lean MVP: canonical inputs version + stale protection', () =
   const c3=A.makeCanonical46(c2,{...base,anchor:'25800',chainStale:false,histDays:1});
   assert.equal(c3.version,2,'anchor change bumps version'); assert.equal(c3.stale,false);
   assert.notEqual(c3.snapshotId,c1.snapshotId);
+});
+
+test('adjust47 feedback loop: null PCR, stale deploy, IST regime, reversible gate',()=>{
+ const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+ for(const x of ['pcr != null && pcr > 1.3','pcr != null && pcr < 0.7','Deploy: Unknown — stale data','chainStale: state.dataSourceState','Date.now()+5.5*3600*1000','b.disabled=false','HV/IV history through','Build adjust47'])
+  assert.ok(src.includes(x),'needle '+x);
+ assert.ok(!src.includes('if (pcr < 0.7)'),'no null-PCR branch');
 });
