@@ -2029,6 +2029,30 @@
         if(!(sp>0)||!(bp>=0)) continue;
         const credit=sp-bp; consider([['SELL','CE',short,1],['BUY','CE',short+500,1]],credit,short+credit);
       }
+    } else if(o.kind==='ratio14'||o.kind==='ratio14wing'){
+      // adjust52: 1:4 BE at wall. Validated offsets BUY ATM+700 /
+      // SELL 4x ATM+1050 (plain) and +650/+1050/+2150 wing (defined),
+      // BE ~ATM+1250. Search buy/short near those widths so BE~=wall;
+      // wing fixed short+1100 (defined cap preserved).
+      for(let buy=atm-100;buy<=wall;buy+=50){
+        const bp=price(buy); if(!(bp>0)) continue;
+        for(let short=buy+250;short<=buy+600;short+=50){
+          const sp=price(short); if(!(sp>0)) continue;
+          if(o.kind==='ratio14wing'){
+            const wp=price(short+1100); if(!(wp>=0)) continue;
+            const credit=4*sp-bp-3*wp;
+            // payoff above wing flat; BE between short and wing:
+            // credit+(S-buy)-4(S-short)=0 => S=(credit-buy+4short)/3
+            const be=(credit-buy+4*short)/3;
+            if(be<=short||be>=short+1100) continue;
+            consider([['BUY','CE',buy,1],['SELL','CE',short,4],['BUY','CE',short+1100,3]],credit,be);
+          } else {
+            const credit=4*sp-bp, be=(credit-buy+4*short)/3;
+            if(be<=short) continue;
+            consider([['BUY','CE',buy,1],['SELL','CE',short,4]],credit,be);
+          }
+        }
+      }
     } else if(o.kind==='ratio'){
       // Buy near ATM (+/-300) and width 400-900 keeps structure near
       // validated BUY ATM / SELL 5x ATM+700; far walls may only get

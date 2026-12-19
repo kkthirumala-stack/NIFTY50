@@ -962,6 +962,16 @@ test('adjust41: BE iterates to actual Call-OI wall', () => {
     assert.ok(Math.abs(ra.breakeven-wall)<=25,'ratio BE near wall '+wall+' got '+ra.breakeven);
   }
   assert.equal(P.anchorCallOiBE({kind:'spread',wall:0,atm:25750,price}),null);
+  // adjust52: 1:4 plain + defined wing BE at wall
+  for(const wall of [26500,26750,27000,27250]){
+    const r14=P.anchorCallOiBE({kind:'ratio14',wall,atm:25750,price});
+    assert.ok(r14&&Math.abs(r14.breakeven-wall)<=25,'ratio14 BE near wall '+wall+' got '+(r14&&r14.breakeven));
+    assert.deepEqual(r14.legs.map(l=>[l[0],l[3]]),[['BUY',1],['SELL',4]],'ratio14 legs');
+    const w14=P.anchorCallOiBE({kind:'ratio14wing',wall,atm:25750,price});
+    assert.ok(w14&&Math.abs(w14.breakeven-wall)<=25,'ratio14wing BE near wall '+wall+' got '+(w14&&w14.breakeven));
+    assert.equal(w14.legs[2][2]-w14.legs[1][2],1100,'wing short+1100');
+    assert.equal(w14.legs.reduce((n,l)=>n+(l[0]==='BUY'?l[3]:-l[3]),0),0,'defined net zero');
+  }
 });
 
 test('adjust42 Duck: oiContext duplicates not summed, missing!=zero, same-side share', () => {
