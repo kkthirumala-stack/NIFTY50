@@ -1251,7 +1251,7 @@
       }
     } else if (family === 'calendar') {
       suggested = { mode: 'add', description: 'Calendar/diagonal: adjust on front-leg expiry or IV crush — close the near leg and roll it out (sell same strike, next expiry) only for a net credit; exit if spot leaves the tent (±1σ) or IV rank collapses.',
-        legs: c.nextExpiry ? [{ action: 'SELL', type: legs[0].type === 'PE' ? 'PE' : 'CE', strike: snap50(spot || legs[0].strike), qty: 1, expiry: c.nextExpiry }] : [] };
+        legs: c.nextExpiry ? [{ action: 'SELL', type: (legs.find(l=>l.action==='SELL')||legs[0]).type, strike: (legs.find(l=>l.action==='SELL')||legs[0]).strike, qty: (legs.find(l=>l.action==='SELL')||legs[0]).qty || 1, expiry: c.nextExpiry }] : [] }; suggested.mode='roll-calendar';
     } else if (family === 'vertical') {
       const type = legs[0].type;
       const k = type === 'CE' ? snap50((spot || 0) + 500) : snap50((spot || 0) - 500);
@@ -1274,12 +1274,13 @@
         return Object.assign({}, l, { entryPrice: Math.round(Number(q.price) * 100) / 100, modeled: !!q.modeled });
       });
       suggested.legs = pricedNew;
-      suggested.estNet = ok ? cost : null; // +credit / −debit to add now
+      suggested.estNet = ok ? cost : null; if (ok && cost < 0 && /net credit/.test(suggested.description)) suggested.description += ' ⚠ At current prices this is a NET DEBIT of ' + Math.round(-cost).toLocaleString('en-IN') + ', not a credit — compare vs do-nothing before loading.';
       suggested.modeled = modeled;
       if (ok) {
         let combined = legs.concat(pricedNew);
         if (suggested.mode === 'roll-untested-pe') combined = legs.filter((l) => l.type !== 'PE').concat(pricedNew);
         if (suggested.mode === 'roll-untested-ce') combined = legs.filter((l) => l.type !== 'CE').concat(pricedNew);
+        if (suggested.mode === 'roll-calendar') { const front = legs.filter(l=>l.action==='SELL').sort((a,b)=>String(a.expiry||'').localeCompare(String(b.expiry||'')))[0]; combined = legs.filter(l=>l!==front).concat(pricedNew); }
         const rs = computePayoffStats({ legs: combined, lotSize: lot, spot: spot || legs[0].strike, years, vol: Number(c.ivPct) > 0 ? Number(c.ivPct) / 100 : CONFIG.DEFAULT_IV });
         suggested.resultMaxProfit = rs.maxProfit;
         suggested.resultMaxLoss = rs.maxLoss;
@@ -1860,7 +1861,36 @@
       .sort((a, b) => a.date.localeCompare(b.date));
   }
 
+
+  // adjust39: one OI context. PCR = total Put OI / total Call OI.
+  // Supports = largest Put OI strikes BELOW spot; resistances =
+  // largest Call OI strikes ABOVE spot. Positioning levels, not
+  // guaranteed support/resistance. Null on zero total OI.
+  function oiContext(rows, spot) {
+    const list = (rows || []).filter((r) => r && Number.isFinite(Number(r.strike)));
+    const totC = list.reduce((s, r) => s + (Number(r.callOi) || 0), 0);
+    const totP = list.reduce((s, r) => s + (Number(r.putOi) || 0), 0);
+    if (!list.length || totC + totP <= 0 || !(spot > 0)) return null;
+    const mk = (r, oi, chg) => ({ strike: Number(r.strike), oi, chgOi: chg || 0,
+      distance: Math.round(Number(r.strike) - spot), share: (totC + totP) ? oi / (totC + totP) : 0 });
+    const supports = list.filter((r) => r.strike < spot && r.putOi > 0)
+      .sort((a, b) => b.putOi - a.putOi).slice(0, 3).map((r) => mk(r, r.putOi, r.putChgOi));
+    const resistances = list.filter((r) => r.strike > spot && r.callOi > 0)
+      .sort((a, b) => b.callOi - a.callOi).slice(0, 3).map((r) => mk(r, r.callOi, r.callChgOi));
+    let maxPain = null, minPain = Infinity;
+    list.forEach((cand) => { let pain = 0;
+      list.forEach((r) => { if (r.strike < cand.strike) pain += (cand.strike - r.strike) * (r.callOi || 0);
+        if (r.strike > cand.strike) pain += (r.strike - cand.strike) * (r.putOi || 0); });
+      if (pain < minPain) { minPain = pain; maxPain = Number(cand.strike); } });
+    const totCV = list.reduce((s, r) => s + (Number(r.callVol) || 0), 0);
+    const totPV = list.reduce((s, r) => s + (Number(r.putVol) || 0), 0);
+    return { pcr: totC > 0 ? totP / totC : null, pcrVolume: totCV > 0 ? totPV / totCV : null,
+      supports, resistances, maxPain, totalCallOi: totC, totalPutOi: totP,
+      thresholds: { bullish: 1.2, bearish: 0.7 } };
+  }
+
   return {
+    oiContext,
     CONFIG,
     FEES,
     getLotSize,

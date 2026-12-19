@@ -928,3 +928,14 @@ test('adjust38: chain age label — garbage/future never live, IST weekday', () 
   const live = P.chainAgeLabel('18-Dec-2026 15:40:14', new Date('2026-12-18T10:20:00Z'));
   assert.equal(live.stale, false); assert.ok(/^live chain/.test(live.label), live.label);
 });
+
+test('adjust39: oiContext side-aware S/R, PCR definition, zero-OI null', () => {
+  const rows=[{strike:25000,callOi:100,putOi:900,putChgOi:50,callVol:10,putVol:30},
+    {strike:25500,callOi:200,putOi:500},{strike:26000,callOi:800,putOi:100,callChgOi:40},
+    {strike:26500,callOi:600,putOi:50}];
+  const oc=P.oiContext(rows,25728);
+  assert.equal(oc.supports[0].strike,25000); assert.equal(oc.resistances[0].strike,26000);
+  assert.ok(Math.abs(oc.pcr-(1550/1700))<1e-9); assert.equal(oc.pcrVolume,3);
+  assert.equal(P.oiContext([{strike:25000,callOi:0,putOi:0}],25728),null);
+  assert.ok(oc.supports.every(s=>s.strike<25728)&&oc.resistances.every(r=>r.strike>25728));
+});

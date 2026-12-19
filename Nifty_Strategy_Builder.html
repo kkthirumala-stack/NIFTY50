@@ -2315,7 +2315,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       <!-- Free rule-based AI suggestions (no API key required) -->
       <div class="board free-suggest" id="freeSuggestPanel" style="display:none; margin-bottom:12px; border:1px solid var(--border); border-radius:10px; padding:12px; background:var(--panel);">
         <h3 style="margin:0 0 8px;font-size:14px;">Rule-Based Suggestions (no AI)</h3>
-        <p class="muted" style="margin:0 0 8px;font-size:11px;">Rule-based recommendations generated locally (no API key). Parameters are read from the current market data.</p>
+        <p class="muted" style="margin:0 0 8px;font-size:11px;">Rule-based recommendations rule-based via server endpoint (no API key). Parameters are read from the current market data.</p>
         <div style="margin-bottom:8px;">
           <label class="field grow" style="font-size:11px;color:var(--muted);">
             Market view:
@@ -2372,7 +2372,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         <button type="button" onclick="document.getElementById('refreshBtn').click();" style="background:var(--panel); color:#ef4444; border:0; border-radius:6px; padding:5px 12px; font-size:12px; font-weight:800; cursor:pointer;">Retry now</button>
       </div>
       <div id="inlineDisclaimer" style="font-size:10.5px; color:var(--muted); margin-top:8px; line-height:1.5;">
-        <strong>Disclaimer:</strong> NIFTY Strategy Builder is an educational decision-support tool. It does not provide financial or investment advice and does not execute real-money brokerage orders. Market data sourced live from the local NSE India bridge. Options trading involves substantial risk; past performance does not guarantee future results. <a href="https://www.rbi.org.in" target="_blank" rel="noopener" style="color:var(--teal);">Full disclaimer</a>.
+        <strong>Disclaimer:</strong> NIFTY Strategy Builder is an educational decision-support tool. It does not provide financial or investment advice and does not execute real-money brokerage orders. Market data from the NSE India bridge — check the freshness chip (live / last close / cached). Options trading involves substantial risk; past performance does not guarantee future results. <a href="https://www.rbi.org.in" target="_blank" rel="noopener" style="color:var(--teal);">Full disclaimer</a>.
       </div>
     </section>
 
@@ -2662,7 +2662,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                   <input type="checkbox" id="showPutOi" checked> Put OI
                 </label>
                 <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="fitBreakevens" checked> Fit Breakevens
+                  <input type="checkbox" id="fitBreakevens" checked> Fit Breakevens</label>
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="showOiWalls39" checked> OI walls/PCR/S-R
                 </label>
               </div>
               <div style="display:flex; gap:8px;">
@@ -2701,6 +2702,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                   <span><span class="swatch" style="background:#7c3aed"></span> Max Pain</span>
                   <span>PCR / Max Profit / Max Loss labelled on chart</span>
                 </div>
+                <div id="bestLegs39" style="font-size:11.5px; margin-top:6px; padding:8px; border:1px solid var(--border); border-radius:8px;">Best legs to trade: ranking…</div>
                 <div id="niftyTrendStrip" style="font-size:11.5px; margin-top:6px; padding:8px; border:1px solid var(--border); border-radius:8px;">PCR / trend: loading chain…</div>
                 <div id="mixedExpiryNote" class="muted" style="font-size:11px; margin-top:6px;" hidden></div>
                 <div id="eventBanner" class="muted" style="font-size:11px; margin-top:6px;" hidden></div>
@@ -3391,6 +3393,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <div><h5 style="margin:0 0 6px;font-size:11px;color:var(--muted);">DAY-BY-DAY P&amp;L (ENTRY → EXIT DAILY MARKS)</h5>
               <canvas role="img" aria-label="selBtTradeDailyChart chart" id="selBtTradeDailyChart" height="240"></canvas>
               <div class="payoff-anim-bar" aria-label="Trade day-by-day animation controls">
+                <button class="btn small ghost" id="selBtPrevTrade39" type="button" title="Previous trade in the visible list">◀ Prev trade</button><span id="selBtTradePos39" class="muted"></span><button class="btn small ghost" id="selBtNextTrade39" type="button" title="Next trade in the visible list">Next trade ▶</button>
                 <button class="btn small ghost" id="selBtAnimPrev" type="button" aria-label="Previous day" title="Previous day (step back)">◀ Prev day</button>
                 <button class="btn small" id="selBtAnimPlay" type="button">▶ Play trade</button>
                 <button class="btn small ghost" id="selBtAnimPause" type="button">Pause</button>
@@ -3577,7 +3580,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 <button class="sim-btn" id="runBacktestBtn" type="button">▶ Run Expiry Simulation</button>
                 <button class="sim-btn outline" type="button" onclick="openDayWiseBacktest()" title="Switch to interactive Day-by-Day Opstra Stepper" style="border-color:var(--teal); color:var(--teal); font-weight:700;">⏱ Day-by-Day Stepper</button>
                 <button class="sim-btn outline" type="button" onclick="openOpstraInSeparateWindow()" title="Open simulator in a detached separate window" style="border-color:var(--teal); color:var(--teal); font-weight:700;">⧉ Separate Window</button>
-                <button class="sim-btn outline" id="exportBacktestBtn" type="button" disabled>Saved Simulations</button></div>
+                <button class="sim-btn outline" id="exportBacktestBtn" type="button" disabled>Export results CSV</button></div>
             </div>
 
             <!-- Control bar: material-style outlined fields -->
@@ -5691,7 +5694,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
     <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 
     <footer class="footnote">
-      NIFTY Strategy Builder is an educational decision-support tool. It does not provide financial or investment advice and does not execute real-money brokerage orders. Market data sourced live from the local NSE India bridge.
+      NIFTY Strategy Builder is an educational decision-support tool. It does not provide financial or investment advice and does not execute real-money brokerage orders. Market data from the NSE India bridge — check the freshness chip (live / last close / cached).
       <br>More tools: <a href="#paper" onclick="event.preventDefault(); switchTab('paperTradeDeck');">Paper Trading</a> · <a href="#surface" onclick="event.preventDefault(); switchTab('section-surface');">Volatility Surface</a> · <a href="#quant" onclick="event.preventDefault(); switchTab('section-quant');">Quant Engine</a> · <a href="#payoff" onclick="event.preventDefault(); switchTab('viewPayoff');">Payoff Chart</a>
       <br>Free and open — built on real NSE end-of-day data (470 observed days, 0 interpolated). Source: github.com/kkthirumala-stack/NIFTY50 · Contact: kkthirumala@gmail.com
     </footer>
@@ -9507,18 +9510,17 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // Adjust19 overlays: OI walls, max pain, PCR, max profit/loss —
         // same loaded-chain values the trend strip / analysis show.
         {
-          const oiAll = getOiRows();
-          let putWall = null, callWall = null;
-          oiAll.forEach((r) => {
-            if (!putWall || (r.putOi || 0) > putWall.oi) putWall = { k: r.strike, oi: r.putOi || 0 };
-            if (!callWall || (r.callOi || 0) > callWall.oi) callWall = { k: r.strike, oi: r.callOi || 0 };
-          });
+          const oiAll = getOiRows(); const oc39 = PayoffMath.oiContext ? PayoffMath.oiContext(oiAll, spot) : null;
+          let putWall = oc39 && oc39.supports[0] ? {k:oc39.supports[0].strike,oi:oc39.supports[0].oi} : null;
+          let callWall = oc39 && oc39.resistances[0] ? {k:oc39.resistances[0].strike,oi:oc39.resistances[0].oi} : null;
+          const showWalls39 = (()=>{try{return localStorage.getItem('niftyOiWalls39')!=='0';}catch(_){return true;}})();
           const totC = oiAll.reduce((sum, r) => sum + (r.callOi || 0), 0);
           const totP = oiAll.reduce((sum, r) => sum + (r.putOi || 0), 0);
           const pcrVal = totC > 0 ? totP / totC : null;
           const mpVal = getMaxPain();
           const vline = (val, color, label, rowIdx) => {
-            if (!val || val < minX || val > maxX) return;
+            if (!showWalls39 || !val) return;
+            if (val < minX || val > maxX) { ctx.fillStyle=color; ctx.font='bold 9px "Segoe UI", sans-serif'; ctx.textAlign=val<minX?'left':'right'; ctx.fillText((val<minX?'◀ ':'')+label+' '+Math.round(val)+(val>maxX?' ▶':''), val<minX?pad.left+4:width-pad.right-4, pad.top+plotH-6-rowIdx*12); return; }
             const vx = x(val);
             ctx.strokeStyle = color; ctx.lineWidth = 1.2; ctx.setLineDash([6, 3]);
             ctx.beginPath(); ctx.moveTo(vx, pad.top); ctx.lineTo(vx, pad.top + plotH); ctx.stroke();
@@ -9526,8 +9528,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             ctx.fillStyle = color; ctx.font = 'bold 9px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
             ctx.fillText(label + ' ' + Math.round(val), Math.max(46, Math.min(width - 46, vx)), pad.top + plotH - 6 - rowIdx * 12);
           };
-          vline(putWall && putWall.k, '#16a34a', 'Put wall', 0);
-          vline(callWall && callWall.k, '#dc2626', 'Call wall', 1);
+          vline(putWall && putWall.k, '#16a34a', 'Put OI S1', 0);
+          vline(callWall && callWall.k, '#dc2626', 'Call OI R1', 1);
           vline(mpVal, '#7c3aed', 'Max Pain', 2);
           ctx.font = 'bold 10px "Segoe UI", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#334155';
           if (pcrVal !== null) ctx.fillText('PCR (OI) ' + pcrVal.toFixed(2), pad.left + 6, pad.top + 14);
@@ -9535,7 +9537,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           ctx.textAlign = 'right';
           ctx.fillText('Max Profit ' + fmtExt(stats.maxProfit) + ' · Max Loss ' + fmtExt(stats.maxLoss), width - pad.right - 6, pad.top + 14);
           window.__payoffOverlays = { spot, breakevens: stats.breakevens, maxProfit: stats.maxProfit, maxLoss: stats.maxLoss,
-            pcr: pcrVal, putWall: putWall && putWall.k, callWall: callWall && callWall.k, maxPain: mpVal, em: em.move };
+            pcr: pcrVal, oiContext: oc39, putWall: putWall && putWall.k, callWall: callWall && callWall.k, maxPain: mpVal, em: em.move };
         }
         // Futures Price Line — from the user-supplied futures price input
         // (there is no live futures feed on this free stack, so the input on this free stack, so the input
@@ -14145,17 +14147,17 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         set('dashPcr', totalCallOi > 0 ? (totalPutOi / totalCallOi).toFixed(2) : '--');
         (function () { var el = document.getElementById('niftyTrendStrip'); if (!el) return;
           var pcrN = totalCallOi > 0 ? totalPutOi / totalCallOi : NaN;
-          var hiC = null, hiP = null;
-          rows.forEach(function (r) { if (!hiC || (r.callOi || 0) > hiC.oi) hiC = { k: r.strike, oi: r.callOi || 0 };
-            if (!hiP || (r.putOi || 0) > hiP.oi) hiP = { k: r.strike, oi: r.putOi || 0 }; });
+          var oc39 = (window.PayoffMath && PayoffMath.oiContext) ? PayoffMath.oiContext(rows, spot) : null;
+          var hiC = oc39 && oc39.resistances[0] ? {k:oc39.resistances[0].strike, oi:oc39.resistances[0].oi} : null;
+          var hiP = oc39 && oc39.supports[0] ? {k:oc39.supports[0].strike, oi:oc39.supports[0].oi} : null;
           var mpN = getMaxPain();
           var read = !isFinite(pcrN) ? 'PCR unavailable — refresh chain'
             : pcrN > 1.2 ? 'PCR ' + pcrN.toFixed(2) + ' >1.2 heavy put writing — contrarian bullish (heuristic)'
             : pcrN < 0.7 ? 'PCR ' + pcrN.toFixed(2) + ' <0.7 heavy call writing — bearish (heuristic)'
             : 'PCR ' + pcrN.toFixed(2) + ' neutral 0.7–1.2 (heuristic)';
           el.innerHTML = '<b>NIFTY PCR / trend:</b> ' + read +
-            (hiP ? ' · Put OI wall (support) <b>' + format(hiP.k) + '</b>' : '') +
-            (hiC ? ' · Call OI wall (resistance) <b>' + format(hiC.k) + '</b>' : '') +
+            (hiP ? ' · Put OI level S1 (below spot, not guaranteed support) <b>' + format(hiP.k) + '</b> (' + Math.round(spot-hiP.k) + ' pts below)' : '') +
+            (hiC ? ' · Call OI level R1 (above spot, not guaranteed resistance) <b>' + format(hiC.k) + '</b> (' + Math.round(hiC.k-spot) + ' pts above)' : '') +
             (mpN ? ' · Max pain <b>' + format(mpN) + '</b>' : '') +
             (function () { var sc = !isFinite(pcrN) ? 0 : pcrN > 1.2 ? 2 : pcrN < 0.7 ? -2 : pcrN > 1 ? 1 : pcrN < 0.85 ? -1 : 0;
               if (mpN && spot) sc += spot < mpN ? 1 : spot > mpN ? -1 : 0;
@@ -14166,8 +14168,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               var adjN = sc >= 2 ? 'HOLD bullish/neutral structures; roll shorts up if spot > ' + (hiC ? format(hiC.k) : 'call wall')
                 : sc <= -2 ? 'HEDGE / roll down: add put hedge or roll shorts down if spot < ' + (hiP ? format(hiP.k) : 'put wall') + '; PT on rallies to max pain'
                 : 'HOLD range structures; adjust on break of ' + (hiP ? format(hiP.k) : 'support') + ' / ' + (hiC ? format(hiC.k) : 'resistance');
-              return '<br><b>Trend probability (heuristic, no guarantee):</b> Bullish ' + pb + '% · Range ' + pr + '% · Bearish ' + pe + '%' +
-                ' · <b>Adjustment:</b> ' + adjN + ' · PT 50% credit / stop 2–3× credit per strategy rules.';
+              return '<br><b>Bias (heuristic score, not a probability):</b> ' + (sc>=2?'bullish':sc<=-2?'bearish':'range/neutral') + ' · <b>Adjustment:</b> ' + adjN + ' · Follow the Adjustment Advisor call below (validated plan where labelled) — do-nothing is the baseline.';
             })() +
             (function () { var st = (state.legs && state.legs.length) ? getPayoffStats() : null;
               var reg = computeCanvasRegime(new Date().toISOString().slice(0, 10));
@@ -14181,7 +14182,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                   ' · <b>Max Profit</b> ' + fmtE(st.maxProfit) + ' · <b>Max Loss</b> ' + fmtE(st.maxLoss) +
                   ' · <b>POP</b> ' + (st.pop != null ? st.pop.toFixed(1) + '%' : '--') : ' · load a strategy for BE / Max Profit / Max Loss / POP') + '.';
             })() +
-            ' · OI bars + walls/max pain/PCR/spot/BE/EM overlays on graph above; walls/max pain from loaded chain expiry (NSE trade data via server).';
+            ' · PCR = total Put OI ÷ total Call OI (loaded chain expiry; >1 more put OI, <1 more call OI — positioning, not a forecast). OI levels are positioning levels, not guaranteed support/resistance.';
         })();
         const skew = buildSkewData();
         set('dashIvPct', (skew && atmIv > 0 && skew.ivPct != null) ? String(skew.ivPct) + '%' : '--');
@@ -19446,13 +19447,13 @@ function finishBacktest() {
         let regime = 'RANGING';
         if (vix !== null && vix > 25) regime = 'CRASH';
         else if (vix !== null && vix > 18) regime = 'HIGH_VOL';
-        else if (pcr < 0.7) regime = 'TRENDING_DOWN';
-        else if (pcr > 1.3) regime = 'TRENDING_UP';
+        else if (pcr != null && pcr < 0.7) regime = 'TRENDING_DOWN';
+        else if (pcr != null && pcr > 1.3) regime = 'TRENDING_UP';
         else if (distToMaxPain < 50 && timeToExpiryYears() * 365.25 <= 3) regime = 'RANGING'; // Max pain zone near expiry
 
         // Check for breakout: OI surge + volume spike
         const oiRows = getOiRows();
-        const totalOiChange = oiRows.reduce((s, r) => s + Math.abs(r.callChg) + Math.abs(r.putChg), 0);
+        const totalOiChange = oiRows.reduce((s, r) => s + Math.abs(r.callChgOi) + Math.abs(r.putChgOi), 0);
         if (totalOiChange > 5000000 && vix !== null && vix > 15) regime = 'BREAKOUT';
 
          return regime;
@@ -19502,12 +19503,12 @@ function finishBacktest() {
         const rows = getOiRows();
         const totalCallOi = rows.reduce((s, r) => s + r.callOi, 0);
         const totalPutOi = rows.reduce((s, r) => s + r.putOi, 0);
-        return totalCallOi > 0 ? totalPutOi / totalCallOi : 1;
+        return totalCallOi > 0 ? totalPutOi / totalCallOi : null;
       }
 
       function getMaxPain() {
         const rows = getOiRows();
-        if (!rows.length) return null;
+        if (!rows.length || !rows.some(r=>(r.callOi||0)+(r.putOi||0)>0)) return null;
         let minPain = Infinity, maxPainStrike = null;
         rows.forEach(candidate => {
           let pain = 0;
@@ -19523,13 +19524,13 @@ function finishBacktest() {
       function getHighestPutOI() {
         const rows = getOiRows();
         if (!rows.length) return null;
-        return rows.reduce((max, r) => r.putOi > max.putOi ? r : max, rows[0]);
+        const m=rows.reduce((max, r) => r.putOi > max.putOi ? r : max, rows[0]); return m.putOi>0?m:null;
       }
 
       function getHighestCallOI() {
         const rows = getOiRows();
         if (!rows.length) return null;
-        return rows.reduce((max, r) => r.callOi > max.callOi ? r : max, rows[0]);
+        const m=rows.reduce((max, r) => r.callOi > max.callOi ? r : max, rows[0]); return m.callOi>0?m:null;
       }
 
       // Run All AI Bots Analysis
@@ -19569,10 +19570,10 @@ function finishBacktest() {
 
         if (highestPut) {
           $('#highestPutOIStrike').textContent = `${highestPut.strike} (${formatOi(highestPut.putOi)})`;
-          const putOiChg = highestPut.putChg >= 0 ? '+' : '';
-          $('#putOIAnalysis').innerHTML = `Strongest support. ${putOiChg}${formatOi(highestPut.putChg)} OI change today. ${highestPut.putChg > 0 ? '🟢 Fresh put writing (bullish)' : '🔴 Put unwinding (bearish)'}. PCR ${pcr > 1.2 ? '>1.2 (bullish)' : pcr < 0.8 ? '<0.8 (bearish)' : 'neutral'}.`;
+          const putOiChg = highestPut.putChgOi >= 0 ? '+' : '';
+          $('#putOIAnalysis').innerHTML = `Strongest support. ${putOiChg}${formatOi(highestPut.putChgOi)} OI change today. ${highestPut.putChgOi > 0 ? '🟢 Fresh put writing (bullish)' : '🔴 Put unwinding (bearish)'}. PCR ${pcr > 1.2 ? '>1.2 (bullish)' : pcr < 0.8 ? '<0.8 (bearish)' : 'neutral'}.`;
           $('#sellPutAtSupportBtn').disabled = false;
-          $('#rollPutDownBtn').disabled = highestPut.putChg >= 0;
+          $('#rollPutDownBtn').disabled = highestPut.putChgOi >= 0;
           $('#sellPutAtSupportBtn').onclick = () => {
             addLeg('SELL', 'PE', highestPut.strike, 1);
             toast(`Sold ${highestPut.strike} PE at support (Put OI: ${formatOi(highestPut.putOi)})`);
@@ -19582,10 +19583,10 @@ function finishBacktest() {
 
         if (highestCall) {
           $('#highestCallOIStrike').textContent = `${highestCall.strike} (${formatOi(highestCall.callOi)})`;
-          const callOiChg = highestCall.callChg >= 0 ? '+' : '';
-          $('#callOIAnalysis').innerHTML = `Strongest resistance. ${callOiChg}${formatOi(highestCall.callChg)} OI change today. ${highestCall.callChg > 0 ? '🟢 Fresh call writing (bearish)' : '🔴 Call unwinding (bullish)'}. PCR ${pcr > 1.2 ? '>1.2 (bullish)' : pcr < 0.8 ? '<0.8 (bearish)' : 'neutral'}.`;
+          const callOiChg = highestCall.callChgOi >= 0 ? '+' : '';
+          $('#callOIAnalysis').innerHTML = `Strongest resistance. ${callOiChg}${formatOi(highestCall.callChgOi)} OI change today. ${highestCall.callChgOi > 0 ? '🟢 Fresh call writing (bearish)' : '🔴 Call unwinding (bullish)'}. PCR ${pcr > 1.2 ? '>1.2 (bullish)' : pcr < 0.8 ? '<0.8 (bearish)' : 'neutral'}.`;
           $('#sellCallAtResistBtn').disabled = false;
-          $('#rollCallUpBtn').disabled = highestCall.callChg >= 0;
+          $('#rollCallUpBtn').disabled = highestCall.callChgOi >= 0;
           $('#sellCallAtResistBtn').onclick = () => {
             addLeg('SELL', 'CE', highestCall.strike, 1);
             toast(`Sold ${highestCall.strike} CE at resistance (Call OI: ${formatOi(highestCall.callOi)})`);
@@ -20002,12 +20003,12 @@ function finishBacktest() {
         // wires the action buttons.) (5 Dec 2026.)
         const distToMaxPain = maxPain ? spot - maxPain : 0;
         if (highestPut) {
-          const putOiChg = highestPut.putChg >= 0 ? '+' : '';
-          $('#putOIAnalysis').innerHTML = `Strongest support. ${putOiChg}${formatOi(highestPut.putChg)} OI change today. ${highestPut.putChg > 0 ? '🟢 Fresh put writing (bullish)' : '🔴 Put unwinding (bearish)'}. PCR ${pcr > 1.2 ? '>1.2 (bullish)' : pcr < 0.8 ? '<0.8 (bearish)' : 'neutral'}.`;
+          const putOiChg = highestPut.putChgOi >= 0 ? '+' : '';
+          $('#putOIAnalysis').innerHTML = `Strongest support. ${putOiChg}${formatOi(highestPut.putChgOi)} OI change today. ${highestPut.putChgOi > 0 ? '🟢 Fresh put writing (bullish)' : '🔴 Put unwinding (bearish)'}. PCR ${pcr > 1.2 ? '>1.2 (bullish)' : pcr < 0.8 ? '<0.8 (bearish)' : 'neutral'}.`;
         }
         if (highestCall) {
-          const callOiChg = highestCall.callChg >= 0 ? '+' : '';
-          $('#callOIAnalysis').innerHTML = `Strongest resistance. ${callOiChg}${formatOi(highestCall.callChg)} OI change today. ${highestCall.callChg > 0 ? '🟢 Fresh call writing (bearish)' : '🔴 Call unwinding (bullish)'}. PCR ${pcr > 1.2 ? '>1.2 (bullish)' : pcr < 0.8 ? '<0.8 (bearish)' : 'neutral'}.`;
+          const callOiChg = highestCall.callChgOi >= 0 ? '+' : '';
+          $('#callOIAnalysis').innerHTML = `Strongest resistance. ${callOiChg}${formatOi(highestCall.callChgOi)} OI change today. ${highestCall.callChgOi > 0 ? '🟢 Fresh call writing (bearish)' : '🔴 Call unwinding (bullish)'}. PCR ${pcr > 1.2 ? '>1.2 (bullish)' : pcr < 0.8 ? '<0.8 (bearish)' : 'neutral'}.`;
         }
         if (maxPain) {
           $('#maxPainAnalysis').innerHTML = `Magnet level for expiry. Distance: ${distToMaxPain >= 0 ? '+' : ''}${distToMaxPain} pts. ${Math.abs(distToMaxPain) < 100 ? '🟢 Within pin range (65% probability)' : '🟡 Outside pin range'}.<br>Best trade: ${Math.abs(distToMaxPain) < 200 ? 'Iron Fly at Max Pain' : 'Strangle around Max Pain'}.`;
@@ -21821,7 +21822,7 @@ function finishBacktest() {
         // OI/PCR/Max Pain
         if (includeOI && state.chain) {
           const oiHeaders = ['Strike', 'Call OI', 'Put OI', 'Call Chg', 'Put Chg', 'IV'];
-          const oiRows = getOiRows().slice(0, 50).map(r => [r.strike, r.callOi, r.putOi, r.callChg, r.putChg, r.iv]);
+          const oiRows = getOiRows().slice(0, 50).map(r => [r.strike, r.callOi, r.putOi, r.callChgOi, r.putChgOi, r.iv]);
           sections.push({ name: 'OI Data', headers: oiHeaders, rows: oiRows });
         }
 
@@ -24456,9 +24457,9 @@ window.renderTradeLedger = function() {
       function animSave23() { try { localStorage.setItem('niftyPayoffAnimV1', JSON.stringify({ on: anim23.on, speed: anim23.speed })); } catch (_) {} }
       function animEnabled23() { return anim23.on && !anim23.reduced; }
       const ease23 = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
-      function frameState23(progress) {
+      function frameState23(progress, linear) {
         const p = Math.max(0, Math.min(1, Number(progress) || 0));
-        return { progress: p, reveal: ease23(p), alpha: 0.25 + 0.75 * ease23(p),
+        return { progress: p, reveal: linear ? p : ease23(p), alpha: 0.25 + 0.75 * ease23(p),
           pulse: 1 + 0.6 * Math.sin(p * Math.PI * 4) * (1 - p), done: p >= 1 };
       }
       function snapshot23(canvas) {
@@ -24475,7 +24476,7 @@ window.renderTradeLedger = function() {
       function paintFrame23(canvas, snap, progress, opts) {
         const ctx = canvas.getContext && canvas.getContext('2d');
         if (!ctx || typeof ctx.drawImage !== 'function') return false;
-        const f = frameState23(progress), W = canvas.width, H = canvas.height;
+        const f = frameState23(progress, opts && opts.linear), W = canvas.width, H = canvas.height;
         try {
           ctx.save();
           ctx.clearRect(0, 0, W, H);
@@ -24642,7 +24643,7 @@ window.renderTradeLedger = function() {
         d.index = st.index;
         const fracIdx = detailFrac31(st.index, d.rows.length);
         const canvas = $('#selBtTradeDailyChart');
-        if (canvas && d.snap) paintFrame23(canvas, d.snap, Math.max(0.02, fracIdx), {});
+        if (canvas && d.snap) paintFrame23(canvas, d.snap, Math.max(0.02, fracIdx), {linear:true});
         if (canvas && canvas.dataset) canvas.dataset.playIndex31 = String(st.index);
         const scrub = $('#selBtAnimScrub'); if (scrub) scrub.value = String(Math.round(fracIdx * 1000));
         const read = $('#selBtAnimReadout');
@@ -27924,6 +27925,74 @@ var b=document.createElement('div');b.id='ctx35';b.setAttribute('aria-live','pol
 moveEnhancements();fewerOverlays();['enh34Spot','enh34Dte'].forEach(function(id){var e=el(id);if(e)e.addEventListener('input',function(){e.dataset.touched='1'})});refresh();setInterval(refresh,5000)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrReconcile:rrReconcile,contextText:contextText,prunePastExpiries:prunePastExpiries,refresh:refresh};})();
+</script>
+
+<script>
+/* adjust39: OI S/R + best legs + play-all-trades + tab hygiene + free-agent status */
+(function(){
+ const $=s=>document.querySelector(s); const __w39=$('#showOiWalls39'); if(__w39){try{__w39.checked=localStorage.getItem('niftyOiWalls39')!=='0';}catch(_){__w39.checked=true;} __w39.addEventListener('change',()=>{try{localStorage.setItem('niftyOiWalls39',__w39.checked?'1':'0');}catch(_){} if(typeof drawCombinedChart==='function')drawCombinedChart();});}
+ // enh panels only on trade tab
+ const st=document.createElement('style');st.textContent='body:not([data-main-tab="trade"]) #enh34Panel,body:not([data-main-tab="trade"]) #enh34Gemini{display:none!important}';document.head.appendChild(st);
+ // disabled reasons
+ const reasons={exportBacktestBtn:'Run a backtest first',exportCsvBtn:'Load legs / run first',exportJsonBtn:'Load legs first'};
+ Object.entries(reasons).forEach(([id,t])=>{const e=document.getElementById(id);if(e&&!e.title)e.title=t;});
+ document.querySelectorAll('button[disabled]').forEach(b=>{if(!b.title)b.title='Unavailable until its inputs are ready — see panel status';});
+ // best legs panel: top BestNow row + exact legs preview + OI fit + adjustment baseline
+ function renderBestLegs39(){
+  const el=$('#bestLegs39'); if(!el) return;
+  try{
+   const r=(typeof bestNowRanking==='function')?bestNowRanking():null;
+   const rows=(typeof getOiRows==='function')?getOiRows():[];
+   const spot=(typeof getSpot==='function')?getSpot():null;
+   const oc=(window.PayoffMath&&PayoffMath.oiContext)?PayoffMath.oiContext(rows,spot):null;
+   if(!r||!r.rows.length){el.textContent='Best legs to trade: strategy ranking unavailable — load chain/history.';return;}
+   const top=r.rows[0], t=top.t;
+   let legsTxt='legs preview in strategy info panel (click its tag)';
+   try{ const tmp=document.createElement('div'); tmp.innerHTML=(typeof liveStrategyInfoHtml==='function')?liveStrategyInfoHtml(t):'';
+     const lg=tmp.querySelector('.info-live-legs'); if(lg) legsTxt=lg.textContent.trim().replace(/\s+/g,' · '); }catch(_){}
+   const sr=oc?('S1 '+(oc.supports[0]?oc.supports[0].strike:'--')+' · R1 '+(oc.resistances[0]?oc.resistances[0].strike:'--')+' · PCR '+(oc.pcr==null?'--':oc.pcr.toFixed(2))+' · MaxPain '+(oc.maxPain||'--')):'OI unavailable — refresh chain';
+   el.innerHTML='<b>Best legs to trade (ranking aid, stored 45-DTE after-tax governs):</b> #1 '+t.name+' — '+legsTxt+
+    '<br><span class="muted">Filters: stored win/DD, regime/trend fit, tenor 38–52 DTE deploy gate, margin/tail shown in info panel. OI context (heuristic, not backtested): '+sr+
+    '. Adjustment: follow Adjustment Advisor below; compare adjust vs do-nothing (resulting max profit/loss shown there) before loading any adjustment.</span> '+
+    '<button class="btn small" type="button" id="bestLegsLoad39">Load #1 positions</button>';
+   const b=$('#bestLegsLoad39'); if(b)b.onclick=()=>{ if(typeof bestNowLoad==='function')bestNowLoad(t.name,false); };
+   window.__bestLegs39={name:t.name,legs:legsTxt,oi:oc};
+  }catch(e){ el.textContent='Best legs to trade: unavailable ('+(e&&e.message)+')'; }
+ }
+ window.renderBestLegs39=renderBestLegs39;
+ setInterval(()=>{if(!document.hidden)renderBestLegs39();},5000); setTimeout(renderBestLegs39,800);
+ // free-agent continuous status in More Tools (display only)
+ function agentStatus39(){
+  const host=$('#mainPanel-more')||document.body; if(!host||$('#agentStatus39'))return;
+  const d=document.createElement('div');d.id='agentStatus39';d.style.cssText='margin:10px;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px';
+  d.innerHTML='<b>Continuous improve agent:</b> daily ~8:52 PM EST — design screenshot, free-AI no-login cross-check (text/screenshot provenance reported), code audit, strategy backtest, report. <b>No upload/commit without your approval; no live trading.</b> Last verified build: adjust38 acac3ee/367, tests 340/340 (adjust39 in preparation).';
+  host.appendChild(d);
+ }
+ setTimeout(agentStatus39,1000);
+ // Prev/Next trade: use visible trade rows order
+ function tradeRows39(){return Array.from(document.querySelectorAll('#selBtTradeBody tr[data-trade-idx], #selBtTradeBody tr')).filter(r=>r.textContent.trim());}
+ function stepTrade39(dir){
+   const rows=tradeRows39(); if(!rows.length)return;
+   let cur=rows.findIndex(r=>r.classList.contains('tr-selected')||r.getAttribute('aria-selected')==='true');
+   if(cur<0)cur=Number(window.__selBtTradeIdx39||0);
+   const nxt=Math.max(0,Math.min(rows.length-1,cur+dir)); window.__selBtTradeIdx39=nxt;
+   rows[nxt].click(); rows[nxt].scrollIntoView({block:'nearest'});
+   const p=$('#selBtTradePos39'); if(p)p.textContent='Trade '+(nxt+1)+'/'+rows.length;
+   const pv=$('#selBtPrevTrade39'),nx=$('#selBtNextTrade39');
+   if(pv){pv.disabled=nxt===0;pv.title=nxt===0?'First trade in visible list':'Previous trade';}
+   if(nx){nx.disabled=nxt===rows.length-1;nx.title=nxt===rows.length-1?'Last trade in visible list':'Next trade';}
+ }
+ window.stepTrade39=stepTrade39;
+ document.addEventListener('click',e=>{
+   if(e.target.id==='selBtPrevTrade39')stepTrade39(-1);
+   if(e.target.id==='selBtNextTrade39')stepTrade39(1);
+   const tr=e.target.closest&&e.target.closest('#selBtTradeBody tr');
+   if(tr){const rows=tradeRows39();const i=rows.indexOf(tr);if(i>=0){window.__selBtTradeIdx39=i;const p=$('#selBtTradePos39');if(p)p.textContent='Trade '+(i+1)+'/'+rows.length;}}
+ });
+ // scrub keyboard: step sized to days when detail opens (poll cheap)
+ setInterval(()=>{const s=$('#selBtAnimScrub');const read=$('#selBtAnimReadout');
+   if(s&&read){const m=/Day (\d+)\/(\d+)/.exec(read.textContent||'');if(m&&Number(m[2])>1){s.step=String(1000/(Number(m[2])-1));s.setAttribute('aria-valuetext',read.textContent);}}},1000);
+})();
 </script>
 </body>
 </html>

@@ -4929,7 +4929,7 @@ test('adjust19: IV-Rank Selector + 1:4 +700 rows, regime load, advisor, info/ove
     assert.ok(ov && ov.spot > 0 && ov.pcr !== null && ov.maxPain && ov.em > 0, 'overlays spot/PCR/maxPain/EM: ' + JSON.stringify(ov));
     assert.ok(Array.isArray(ov.breakevens), 'overlay breakevens');
     const drawn = calls.filter((c) => c[0] === 'fillText').map((c) => String(c[1])).join(' | ');
-    for (const txt of ['Spot:', 'PCR (OI)', 'Max Profit', 'Max Loss', 'Put wall', 'Call wall', 'Max Pain']) {
+    for (const txt of ['Spot:', 'PCR (OI)', 'Max Profit', 'Max Loss', 'Put OI S1', 'Call OI R1', 'Max Pain']) {
       assert.ok(drawn.includes(txt), 'payoff chart draws ' + txt + ': ' + drawn.slice(0, 300));
     }
     // Load +700: legs +300/+700, stop 300 wired, advisor validated
@@ -5672,4 +5672,16 @@ test('adjust38: duplicate trades deduped, Find Best rank/load, tenor preview loa
   T.state.expiries = ['25-Jan-2027','01-Feb-2027'];
   const note = A.tenorPreviewNote38();
   if (note) assert.ok(/Preview\/paper only/.test(note) && /Deploy gate is separate/.test(note), 'tenor preview note: '+note);
+});
+
+test('adjust39: OI walls/PCR, best legs, prev/next trade, tab hygiene', async () => {
+  const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
+  const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  for (const x of ['showOiWalls39','bestLegs39','Best legs to trade','selBtPrevTrade39','selBtNextTrade39',
+    'Trade ','stepTrade39','agentStatus39','Continuous improve agent','not guaranteed support',
+    'PCR = total Put OI','linear:true','Export results CSV','rule-based via server endpoint'])
+    assert.ok(src.includes(x),'needle '+x);
+  assert.ok(!src.includes('Trend probability (heuristic, no guarantee)'),'no invented probabilities in trend strip');
+  assert.ok(!src.includes('ChgOiOi'),'no double OI field');
+  assert.ok(src.includes('return totalCallOi > 0 ? totalPutOi / totalCallOi : null;'),'getPCR null not 1');
 });
