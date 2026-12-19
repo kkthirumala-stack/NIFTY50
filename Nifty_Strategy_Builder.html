@@ -2515,7 +2515,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           <label style="display:flex; align-items:center; gap:6px;">
             <span style="color:var(--muted);">Sort by:</span>
             <select id="stratSortBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
-              <option value="deploy" selected>Trade Suggestion (Yes first)</option>
+              <option value="bucketProfit" selected>Bucket profit — most to least (within each bucket)</option>
+              <option value="deploy">Trade Suggestion (Yes first)</option>
               <option value="rowPnl">P&amp;L — after-tax 45-DTE / rolling (High to Low)</option>
               <option value="rowWin">Win Rate — 45-DTE / rolling (High to Low)</option>
               <option value="rowWorst">Worst Loss (Lowest Loss First)</option>
@@ -2831,7 +2832,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
                 <label class="field tight"><span>Strategy</span>
                   <span style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <input type="search" id="optStrategySearch" placeholder="Search 44 setups…" aria-label="Search optimizer strategies" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:140px;">
+                    <input type="search" id="optStrategySearch" placeholder="Search 50 setups…" aria-label="Search optimizer strategies" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:140px;">
                     <select id="optStrategySelect" aria-label="Optimizer strategy" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card); max-width:min(520px,100%);"></select>
                   </span></label>
                 <label class="field tight"><span>Expiry date</span>
@@ -3379,7 +3380,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         <p class="muted" style="font-size:11px; margin:0 0 4px;">Auto-updates when you select a strategy tag above. Monthly profit by entry month · day-by-day profit by exit date with cumulative line · every trade below. Computed on real observed NSE daily spot/IV (option marks modelled, Black-Scholes) with the Day-by-Day engine — IV-Rank Selector, Managed 1:4 +300/+700 and all four Call-OI BE rows run WITH their tested management here (per-regime PT/stop + 21-DTE exit; 3× stop; Call-OI spread 2× stop, 1:5 PT50 + 3× stop, 1:4 PT50 + 3× stop, 1:4 wing 3× stop); other managed rows (PT/stop/conditional legs) run WITHOUT that management, so computed totals can differ from the stored validated figures, which govern. Weekly Strangle rows: computed replay here is at this panel's ~45-DTE tenor, NOT their stored weekly 7-DTE entry — stored weekly figures govern the research claim.</p>
         <div id="selBtStatus" style="font-size:11.5px; margin:6px 0;">Loading backtest…</div>
         <div id="findBestPanel" aria-label="Find best strategy">
-          <div class="panel-head"><h3 style="margin:0;font-size:13px;">Find Best Strategy — all 44 ranked</h3>
+          <div class="panel-head"><h3 style="margin:0;font-size:13px;">Find Best Strategy — all 50 ranked</h3>
           <div class="heading-actions"><button class="btn small primary" id="findBestRunBtn" type="button">▶ Rank all 50</button>
           <button class="btn small ghost" id="findBestLoadBtn" type="button" disabled title="Rank first, then load the highlighted best">Load best positions</button> <span id="findBestLoadReason44" class="muted" style="font-size:11px;">Rank first — then Load best enables for the top loadable row.</span></div></div>
           <p class="muted" style="font-size:11px;margin:4px 0;">Computed Day-by-Day/managed simulation beside stored validated figures (stored governs; measures named per row). Score balances profit, drawdown, win% and worst trade. Ranking aid, not a recommendation.</p>
@@ -10767,7 +10768,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           bar.className = 'strat-selector-bar';
           bar.style.cssText = `display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; padding:${prominent ? '12px 14px' : '8px 12px'}; border:1px solid var(--border); border-radius:8px; background:var(--card);`;
           bar.innerHTML = `<strong style="font-size:${prominent ? '14px' : '12.5px'};">Strategy</strong>`
-            + `<input type="search" id="stratSelSearch-${tab}" placeholder="Search 44 setups…" aria-label="Search strategies" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:150px;">`
+            + `<input type="search" id="stratSelSearch-${tab}" placeholder="Search 50 setups…" aria-label="Search strategies" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:150px;">`
             + `<select id="stratSelSelect-${tab}" aria-label="Select strategy" style="padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); max-width:min(560px,100%); flex:1 1 280px;">${strategyOptionsHtml('')}</select>`
             + `<button class="btn primary" type="button" id="stratSelLoad-${tab}">Load</button>`
             + `<button class="btn" type="button" id="stratSelCurrent-${tab}">Use current Trade legs</button>`
@@ -11603,7 +11604,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       });
 
 
-      /* Adjust24: Find Best Strategy — all 44 computed+stored ranked. */
+      /* Adjust24: Find Best Strategy — all 50 computed+stored ranked. */
       let findBestRows = [];
       function fbDefinedRisk(t) {
         if (t.ivRankSelector) return false; // strangle regime uncapped
@@ -11637,7 +11638,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const runBtn = $('#findBestRunBtn');
         if (runBtn) { runBtn.disabled = true; runBtn.textContent = 'Ranking…'; }
         try {
-        if (status) status.textContent = 'Ranking all 44 — loading history…';
+        if (status) status.textContent = 'Ranking all 50 — loading history…';
         if (window.historyLoadPromise) await window.historyLoadPromise;
         const rowsAll = [...allBucketRows().map((t) => [t, true]), ...templates.map((t) => [t, false])];
         findBestRows = [];
@@ -13675,7 +13676,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       window.__profitFilter50 = { rowProfitExtremes50, profitFilterOk50, profitFilterBounds50 };
       function renderStrategyList() {
         try { renderBestNow(); } catch (e) { /* panel must never break the list */ }
-        const sortBy = $('#stratSortBy')?.value || 'pop';
+        const sortBy = $('#stratSortBy')?.value || 'bucketProfit'; // adjust54 default
         const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
         // Round 7.2: the "Filter:" select narrows the rows actually
         // displayed, in both layouts. It composes with the direction
@@ -13724,7 +13725,14 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             // rows 45-DTE after-tax, library rows rolling. Worst loss
             // sorts least-loss first (largest value first); rows with no
             // worst figure (library rows) sort last.
-            case 'rowPnl': return (rowPnl(b) ?? -Infinity) - (rowPnl(a) ?? -Infinity);
+            // Adjust54 (user: arrange most profit to least in the bucket
+            // list itself): default grouped order — every bucket (and the
+            // library section) sorted by the row's own stored profit
+            // (45-DTE after-tax bucket / rolling library / weekly),
+            // highest first, least last; ties by win rate then name.
+            // Group headings stay; choosing another Sort-by overrides.
+            case 'bucketProfit':
+            case 'rowPnl': return ((rowPnl(b) ?? -Infinity) - (rowPnl(a) ?? -Infinity)) || ((rowWin(b) ?? -Infinity) - (rowWin(a) ?? -Infinity)) || a.name.localeCompare(b.name);
             case 'rowWin': return (rowWin(b) ?? -Infinity) - (rowWin(a) ?? -Infinity);
             case 'rowWorst': return (rowWorst(b) ?? -Infinity) - (rowWorst(a) ?? -Infinity);
             case 'name': return a.name.localeCompare(b.name);
@@ -14075,6 +14083,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         } else {
           bodyHtml = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketMGHtml + bucketCVHtml + bucketADJHtml + bucketIVHtml + bucketOIHtml + bucketWKHtml + allHead + list.map((t) => tagHtml(t, false)).join('')
             + (totalShown === 0 ? '<div class="strategy-list-empty">No strategies match.</div>' : '');
+          // Adjust54: label the ordering on every group heading.
+          if (sortBy === 'bucketProfit') bodyHtml = bodyHtml.replace(/<span class="strat-group-count">/g, '<span class="muted" style="font-size:10px;">most \u2192 least profit</span><span class="strat-group-count">');
         }
         const listEl = $('#strategyListItems');
         const prevScroll = listEl ? listEl.scrollTop : 0;
@@ -14246,7 +14256,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         } catch (_) { return ''; }
       }
 
-      // Direction counts cover the actual filtered universe — all 44
+      // Direction counts cover the actual filtered universe — all 50
       // setups (library + buckets) after the group pill, Deployable
       // toggle, Filter select and name filter — so Bullish + Bearish +
       // Non-Directional always sums to All. (The old counts mixed
@@ -14289,7 +14299,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
 
       function renderStrategies() {
         const filter = state.activeFilter;
-        const sortBy = $('#stratSortBy')?.value || 'pop';
+        const sortBy = $('#stratSortBy')?.value || 'bucketProfit'; // adjust54 default
         const filterBy = $('#stratFilterBy')?.value || 'all';
         
 
@@ -25619,7 +25629,7 @@ window.renderTradeLedger = function() {
         bar.innerHTML='<label><b>Backtest strategy</b> <select id="btSelect25" style="min-width:280px;max-width:100%"></select></label>'
           +'<button class="btn small primary" type="button" id="btRunSel25">▶ Run selected</button>'
           +'<button class="btn small" type="button" id="btRunAll25">▶ Run ALL strategies (50)</button>'
-          +'<span class="muted">Select any strategy to backtest it here, or run all 44 ranked below. Monthly entries at 45 DTE overlap in time — totals are per-set, not a single-capital portfolio.</span>';
+          +'<span class="muted">Select any strategy to backtest it here, or run all 50 ranked below. Monthly entries at 45 DTE overlap in time — totals are per-set, not a single-capital portfolio.</span>';
         const head=panel.querySelector('.panel-head');head.after(bar);
         const sel=document.getElementById('btSelect25');
         const names=[...allBucketRows().map(t=>t.name),...templates.map(t=>t.name)];
@@ -25705,7 +25715,7 @@ window.renderTradeLedger = function() {
         const sb=stackedBanner25();add('Stacked tail disclosed',sb.totCE===0&&sb.totPE===0||sb.shown,'net short CE total '+sb.totCE+', PE '+sb.totPE+(sb.shown?' — banner shown':''));
         const dte=expiryDte(state.expiry);
         add('Tenor/deploy gate',!(state.activeTemplateName&&dte!=null&&(dte<38||dte>52)),'expiry '+(state.expiry||'—')+' '+(dte==null?'—':Math.round(dte)+' DTE'));
-        add('Backtest select + Run All present',!!document.getElementById('btSelect25')&&!!document.getElementById('btRunAll25'),'44 strategies selectable');
+        add('Backtest select + Run All present',!!document.getElementById('btSelect25')&&!!document.getElementById('btRunAll25'),'50 strategies selectable');
         add('Strategy tags one line each',![...document.querySelectorAll('.strategy-tag')].some(e=>e.clientHeight>34),'tags 28px one line, name ellipsis + title tooltip; FindBest name column wraps');
         add('13 main tabs present',document.querySelectorAll('.main-tab').length===13,document.querySelectorAll('.main-tab').length+' tabs');
         add('No duplicate runtime ids',(()=>{const ids=[...document.querySelectorAll('[id]')].map(e=>e.id);return new Set(ids).size===ids.length;})(),'runtime id scan');
@@ -25868,8 +25878,8 @@ window.renderTradeLedger = function() {
         const el=document.getElementById('optCompare25');if(!el)return;
         const opts=optOpts25();const active=OPT25.filter(([k])=>opts[k]).map(([,l])=>l);
         const rows=(window.__adjust24?.rows||[]).filter(r=>r.trades&&r.trades.length);
-        if(!active.length){el.innerHTML='<span class="muted">No optimization on — base computed shown. Tick toggles, then Run all 44.</span>';return;}
-        if(!rows.length){el.innerHTML='<span class="muted">Run all 44 first to compare optimizations vs base.</span>';return;}
+        if(!active.length){el.innerHTML='<span class="muted">No optimization on — base computed shown. Tick toggles, then Run all 50.</span>';return;}
+        if(!rows.length){el.innerHTML='<span class="muted">Run all 50 first to compare optimizations vs base.</span>';return;}
         const cmp=rows.map(r=>{const o=optApply25(r.trades,opts);
           return{name:r.t.name,base:r.computed.total,opt:o.total,delta:o.total-r.computed.total,
             win:o.winPct,dd:o.dd,worst:o.worst,kelly:o.kelly};}).sort((a,b)=>b.delta-a.delta);
@@ -28657,7 +28667,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust53 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust54 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -28712,7 +28722,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust53 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust54 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
