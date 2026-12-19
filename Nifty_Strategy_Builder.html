@@ -2442,7 +2442,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         </a>
         <a href="#backtest" class="feature-card tertiary" onclick="event.preventDefault(); switchTab('section-backtest');" title="Backtest strategy performance">
           <span class="f-title">Backtester</span>
-          <span class="f-sub">44 strategies, walk-forward, drawdown</span>
+          <span class="f-sub">48 strategies, walk-forward, drawdown</span>
         </a>
       </div>
     </details>
@@ -2461,6 +2461,15 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           <div id="bestNowBody" style="font-size:11.5px;line-height:1.55;margin-top:6px;">Loading regime…</div>
         </div>
         <div id="dataFreshness" role="status" aria-live="polite" style="border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin:0 0 12px;font-size:11.5px;line-height:1.5;">Checking data freshness…</div>
+        <div id="tradeDates51" aria-label="45-DTE trade dates alert" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:11.5px;line-height:1.55;background:var(--panel-alt,#f8fafc);">
+          <strong style="font-size:13px;">📅 45-DTE trade dates</strong>
+          <div id="tradeDates51Body" style="margin-top:4px;">Loading expiry dates…</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+            <button class="btn small" type="button" id="tradeDatesAlertBtn">Enable 45-DTE entry-window alert</button>
+            <button class="btn small" type="button" id="autoLoad45Btn">Auto-load most-profit 45-DTE legs</button>
+          </div>
+          <div id="tradeDates51Status" class="muted" style="margin-top:4px;">Alert off — opt in to be notified once per expiry when its 38–52 DTE entry window opens (tab must stay open).</div>
+        </div>
         <div id="builderToolsPanel" aria-label="Alerts, export and shortcuts" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:11.5px;line-height:1.55;">
           <strong style="font-size:13px;">🔔 Alerts &amp; positions</strong>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
@@ -2474,7 +2483,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           <div class="muted" style="margin-top:4px;">Keyboard: <kbd>1</kbd>–<kbd>9</kbd> tabs · <kbd>b</kbd> best strategy · <kbd>r</kbd> risk dashboard · <kbd>e</kbd> export · <kbd>?</kbd> shortcuts (ignored while typing).</div>
         </div>
         <div class="strat-pill-row" id="stratPillRow" role="group" aria-label="Quick filter strategies by group">
-          <button class="strat-pill active" type="button" data-pill="all" aria-pressed="true">All 44</button>
+          <button class="strat-pill active" type="button" data-pill="all" aria-pressed="true">All 48</button>
           <button class="strat-pill" type="button" data-pill="45dte" aria-pressed="false">45-DTE Range 2</button>
           <button class="strat-pill" type="button" data-pill="longrange" aria-pressed="false">Long Range 4</button>
           <button class="strat-pill" type="button" data-pill="pb" aria-pressed="false">Profit Breakout 2</button>
@@ -2485,6 +2494,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           <button class="strat-pill" type="button" data-pill="adjusted" aria-pressed="false">Adjusted 7</button>
           <button class="strat-pill" type="button" data-pill="ivrank" aria-pressed="false">IV-Rank 1</button>
           <button class="strat-pill" type="button" data-pill="calloi" aria-pressed="false">Call-OI BE 2</button>
+          <button class="strat-pill" type="button" data-pill="weekly" aria-pressed="false">Weekly Strangle 4</button>
           <button class="strat-pill" type="button" data-pill="pop70" aria-pressed="false" title="Stored theoretical POP above 70%, sorted by backtest profit">POP &gt;70</button>
           <button class="strat-pill" type="button" data-pill="pop6070" aria-pressed="false" title="Stored theoretical POP 60-70%, sorted by backtest profit">POP 60–70</button>
           <button class="strat-pill" type="button" data-pill="popother" aria-pressed="false" title="Stored theoretical POP below 60% or not stored, sorted by backtest profit">Others</button>
@@ -3366,11 +3376,11 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         <div class="panel-head"><h2>Backtest Results — <span id="selBtName">select a strategy</span></h2>
         <div class="heading-actions"><button class="btn small ghost" id="selBtCsvBtn" type="button">Export trades CSV</button>
         <button class="btn small ghost" id="selBtRetryBtn" type="button" hidden>Retry</button></div></div>
-        <p class="muted" style="font-size:11px; margin:0 0 4px;">Auto-updates when you select a strategy tag above. Monthly profit by entry month · day-by-day profit by exit date with cumulative line · every trade below. Computed on real observed NSE daily spot/IV (option marks modelled, Black-Scholes) with the Day-by-Day engine — IV-Rank Selector, Managed 1:4 +300/+700 and both Call-OI BE rows run WITH their tested management here (per-regime PT/stop + 21-DTE exit; 3× stop; Call-OI spread 2× stop, Call-OI 1:5 PT50 + 3× stop); other managed rows (PT/stop/conditional legs) run WITHOUT that management, so computed totals can differ from the stored validated figures, which govern.</p>
+        <p class="muted" style="font-size:11px; margin:0 0 4px;">Auto-updates when you select a strategy tag above. Monthly profit by entry month · day-by-day profit by exit date with cumulative line · every trade below. Computed on real observed NSE daily spot/IV (option marks modelled, Black-Scholes) with the Day-by-Day engine — IV-Rank Selector, Managed 1:4 +300/+700 and both Call-OI BE rows run WITH their tested management here (per-regime PT/stop + 21-DTE exit; 3× stop; Call-OI spread 2× stop, Call-OI 1:5 PT50 + 3× stop); other managed rows (PT/stop/conditional legs) run WITHOUT that management, so computed totals can differ from the stored validated figures, which govern. Weekly Strangle rows: computed replay here is at this panel's ~45-DTE tenor, NOT their stored weekly 7-DTE entry — stored weekly figures govern the research claim.</p>
         <div id="selBtStatus" style="font-size:11.5px; margin:6px 0;">Loading backtest…</div>
         <div id="findBestPanel" aria-label="Find best strategy">
           <div class="panel-head"><h3 style="margin:0;font-size:13px;">Find Best Strategy — all 44 ranked</h3>
-          <div class="heading-actions"><button class="btn small primary" id="findBestRunBtn" type="button">▶ Rank all 44</button>
+          <div class="heading-actions"><button class="btn small primary" id="findBestRunBtn" type="button">▶ Rank all 48</button>
           <button class="btn small ghost" id="findBestLoadBtn" type="button" disabled title="Rank first, then load the highlighted best">Load best positions</button> <span id="findBestLoadReason44" class="muted" style="font-size:11px;">Rank first — then Load best enables for the top loadable row.</span></div></div>
           <p class="muted" style="font-size:11px;margin:4px 0;">Computed Day-by-Day/managed simulation beside stored validated figures (stored governs; measures named per row). Score balances profit, drawdown, win% and worst trade. Ranking aid, not a recommendation.</p>
           <div class="fb-controls">
@@ -3378,7 +3388,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <label><input type="checkbox" id="fbWin75"> Win ≥75% (stored)</label>
             <label>Margin cap ₹ <input type="number" id="fbMarginCap" min="0" step="10000" placeholder="no cap" style="width:110px"></label>
             <label>Rank by <select id="fbRankBy"><option value="score">Score (balanced)</option><option value="profit">Profit</option><option value="dd">Drawdown (smallest)</option><option value="win">Win%</option><option value="worst">Worst trade</option></select></label>
-            <span id="findBestStatus" class="muted">Not ranked yet — click Rank all 44 (or change Rank by).</span>
+            <span id="findBestStatus" class="muted">Not ranked yet — click Rank all 48 (or change Rank by).</span>
           </div>
           <div id="findBestWrap"><table class="payoff-table" id="findBestTable"><thead><tr><th scope="col">#</th><th scope="col">Strategy</th><th scope="col" class="num">Score</th><th scope="col" class="num">Computed P&amp;L</th><th scope="col" class="num">Computed win</th><th scope="col" class="num">Computed DD</th><th scope="col" class="num">Computed worst</th><th scope="col" class="num">Stored P&amp;L (measure)</th><th scope="col" class="num">Stored win</th><th scope="col" class="num">Margin est.</th><th scope="col">Risk</th><th scope="col"></th></tr></thead>
           <tbody id="findBestBody"><tr><td colspan="12" class="muted">No ranking yet.</td></tr></tbody></table></div>
@@ -3648,7 +3658,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <!-- Methodology note: transparency about how the backtest is priced -->
             <div id="btMethodNote" style="display:flex; gap:8px; align-items:flex-start; font-size:10px; line-height:1.5; color:var(--muted); background:var(--panel-alt); border:1px solid var(--border); border-left:3px solid var(--teal); border-radius:6px; padding:7px 10px; margin-bottom:12px;">
               <span style="flex:0 0 auto;">ℹ️</span>
-              <span><strong style="color:var(--text);">Methodology:</strong> Option prices and costs are modeled, not executed fills. Without a CSV, spots and dates are simulated. With a CSV, only trades with dated entry and exit spot coverage are included; missing IV uses the fallback. This mode cannot verify intraday trades or stops. <strong style="color:var(--text);"><strong>Management is applied only where stated</strong> — IV-Rank Selector (entry-day IV-Rank regime legs, calendar per-leg-expiry daily marks, PT25/stop50 debit or PT50/2× credit, 21-DTE exit) Managed 1:4 +300/+700 (3×-credit stop on daily marks) and both Call-OI BE rows (spread 2×-credit stop; 1:5 PT50 + 3×-credit stop, daily marks) run managed here; other managed variants (D1/D4, A9/A11 conditional legs, S5 PT50, PR PT50+21-DTE) run their legs unmanaged, so their rows can match the plain 1:4. Computed totals use this engine's costs/conventions and can differ from the stored card figures (45-DTE after-tax), which govern. Universe: 45 rows = 43 of the 44 cards (only Canvas A1, regime-gated with manual retry, is excluded here; replay it in the Historical Simulator) + 2 backtest-only 10-leg variants, labelled as such.</span>
+              <span><strong style="color:var(--text);">Methodology:</strong> Option prices and costs are modeled, not executed fills. Without a CSV, spots and dates are simulated. With a CSV, only trades with dated entry and exit spot coverage are included; missing IV uses the fallback. This mode cannot verify intraday trades or stops. <strong style="color:var(--text);"><strong>Management is applied only where stated</strong> — IV-Rank Selector (entry-day IV-Rank regime legs, calendar per-leg-expiry daily marks, PT25/stop50 debit or PT50/2× credit, 21-DTE exit) Managed 1:4 +300/+700 (3×-credit stop on daily marks) and both Call-OI BE rows (spread 2×-credit stop; 1:5 PT50 + 3×-credit stop, daily marks) run managed here; other managed variants (D1/D4, A9/A11 conditional legs, S5 PT50, PR PT50+21-DTE) run their legs unmanaged, so their rows can match the plain 1:4. Computed totals use this engine's costs/conventions and can differ from the stored card figures (45-DTE after-tax), which govern. Universe: 49 rows = 47 of the 48 cards (only Canvas A1, regime-gated with manual retry, is excluded here; replay it in the Historical Simulator) + 2 backtest-only 10-leg variants, labelled as such.</span>
             </div>
 
             <!-- Timeline playback bar -->
@@ -7593,6 +7603,45 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         ]
       },
       ];
+      // Weekly Strangle bucket (adjust51, 2026-12-19): user chose build
+      // weekly strangle bucket from weekly-call-selling report. Entry
+      // 7 DTE, 101 weekly expiries, real observed spot/IV, BS model
+      // marks flat per side (no smile/term), full costs + 0.5pt
+      // slippage, GRID-SELECTED in-sample. NOT deploy-validated:
+      // weekly tenor outside 38-52 band, Deploy No, preview/paper only.
+      // dte45* fields reused for plumbing ONLY; measureLabel governs
+      // every displayed measure name (weekly, never 45-DTE).
+      const templatesWK = [
+      { name: "Weekly Strangle CE+500/PE-500 (PT50)", group: "Weekly Strangle", view: 'non-directional', risk: 'Unlimited',
+        note: "Weekly (7-DTE entry) short strangle SELL CE ATM+500 / SELL PE ATM-500, PT50 exit. Backtest 101 weekly expiries, full costs + 0.5pt slippage, model marks: 90.1% win, +\u20b91,39,215, worst -\u20b943,036, DD -\u20b943,036, slip2 +\u20b91,04,020, margin ~\u20b94.50L. GRID-SELECTED in-sample, NOT deploy-validated; uncapped both tails. Put leg is profit engine; wing at entry destroys weekly profit.",
+        adjustmentNote: "PT50 set on load. No stop tested on this row; uncapped tails -65/pt each side beyond breakevens. If spot falls 300 from entry, add-on put-spread tested better in research but is manual, not wired. Deploy No: weekly research row, preview/paper only.",
+        adjustShort: "Weekly PT50 strangle: 90.1% / +\u20b91,39,215 (101 expiries, grid-selected, model marks, NOT deploy-validated).",
+        dte45FullNet: 139215, dte45Win: 90.1, dte45Trades: 101, dte45DD: 43036, dte45Worst: -43036,
+        pt: 50, exitDte: 0, stopLossPct: 0, weeklyResearch: true, entryDte: 7, measureLabel: 'Weekly 7-DTE entry', measureShort: 'weekly',
+        legs: [["SELL","CE",500,1],["SELL","PE",-500,1]] },
+      { name: "Weekly Strangle CE+200/PE-600 (PT80 + 2x Stop)", group: "Weekly Strangle", view: 'non-directional', risk: 'Unlimited',
+        note: "Weekly (7-DTE entry) asymmetric strangle SELL CE ATM+200 / SELL PE ATM-600, PT80 + 2x-credit stop. Backtest 101 weekly expiries, full costs + 0.5pt slippage, model marks: 76.2% win, +\u20b91,83,416, worst -\u20b932,208, DD -\u20b957,490, slip2 +\u20b91,36,265, margin ~\u20b94.46L. GRID-SELECTED in-sample, NOT deploy-validated; uncapped both tails, call side close to spot.",
+        adjustmentNote: "PT80 + 2x stop set on load, loss-only on fixed entry credit. Uncapped tails; daily-close stop only, gap can exceed. Deploy No: weekly research row, preview/paper only.",
+        adjustShort: "Weekly PT80+2x strangle: 76.2% / +\u20b91,83,416 (101 expiries, grid-selected, model marks, NOT deploy-validated).",
+        dte45FullNet: 183416, dte45Win: 76.2, dte45Trades: 101, dte45DD: 57490, dte45Worst: -32208,
+        pt: 80, exitDte: 0, stopLossPct: 200, weeklyResearch: true, entryDte: 7, measureLabel: 'Weekly 7-DTE entry', measureShort: 'weekly',
+        legs: [["SELL","CE",200,1],["SELL","PE",-600,1]] },
+      { name: "Weekly CE+300 + 2xPE-400 (PT50)", group: "Weekly Strangle", view: 'non-directional', risk: 'Unlimited',
+        note: "Weekly (7-DTE entry) SELL CE ATM+300 / SELL 2x PE ATM-400, PT50. Backtest 101 weekly expiries, full costs + 0.5pt slippage, model marks: 76.2% win, +\u20b91,65,786, worst -\u20b946,273, DD -\u20b989,516, slip2 +\u20b91,15,583, margin ~\u20b96.97L. GRID-SELECTED in-sample, NOT deploy-validated; downside slope -130/pt, profit bought with tail.",
+        adjustmentNote: "PT50 set on load. Double put tail -130/pt below lower breakeven; size for DD -\u20b989,516/set. Deploy No: weekly research row, preview/paper only.",
+        adjustShort: "Weekly PT50 double-put: 76.2% / +\u20b91,65,786 (101 expiries, grid-selected, model marks, NOT deploy-validated).",
+        dte45FullNet: 165786, dte45Win: 76.2, dte45Trades: 101, dte45DD: 89516, dte45Worst: -46273,
+        pt: 50, exitDte: 0, stopLossPct: 0, weeklyResearch: true, entryDte: 7, measureLabel: 'Weekly 7-DTE entry', measureShort: 'weekly',
+        legs: [["SELL","CE",300,1],["SELL","PE",-400,2]] },
+      { name: "Weekly Reverse Jade CE+500/PE-500 Wing-1000 (PT50 + 2x Stop)", group: "Weekly Strangle", view: 'non-directional', risk: 'Unlimited',
+        note: "Weekly (7-DTE entry) reverse jade SELL CE ATM+500 / SELL PE ATM-500 / BUY PE ATM-1000, PT50 + 2x stop. Backtest 101 weekly expiries, full costs + 0.5pt slippage, model marks: 84.2% win, +\u20b91,10,727, worst -\u20b916,891, DD -\u20b935,909, margin ~\u20b92.49L. WARNING wing model-priced ~\u20b90.05 flat-IV; slip2 collapses to +\u20b91,431, downside cap UNPROVEN at real prices. GRID-SELECTED, NOT deploy-validated; upside uncapped.",
+        adjustmentNote: "PT50 + 2x stop set on load. Wing cost at live prices may erase edge (slip2 +\u20b91,431); verify live wing price before any paper entry. Deploy No: weekly research row, preview/paper only.",
+        adjustShort: "Weekly reverse jade PT50+2x: 84.2% / +\u20b91,10,727 (101 expiries, grid-selected, wing unproven, NOT deploy-validated).",
+        dte45FullNet: 110727, dte45Win: 84.2, dte45Trades: 101, dte45DD: 35909, dte45Worst: -16891,
+        pt: 50, exitDte: 0, stopLossPct: 200, weeklyResearch: true, entryDte: 7, measureLabel: 'Weekly 7-DTE entry', measureShort: 'weekly',
+        legs: [["SELL","CE",500,1],["SELL","PE",-500,1],["BUY","PE",-1000,1]] },
+      ];
+
       const number = (value) => {
         const n = Number(value);
         return Number.isFinite(n) ? n : 0;
@@ -8353,7 +8402,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
 
       function loadTemplate(name) {
         state.pickerSelectedName = name;
-        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesMG !== 'undefined' ? templatesMG.find((t) => t.name === name) : undefined) || (typeof templatesCV !== 'undefined' ? templatesCV.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined) || (typeof templatesIV !== 'undefined' ? templatesIV.find((t) => t.name === name) : undefined) || (typeof templatesOI !== 'undefined' ? templatesOI.find((t) => t.name === name) : undefined);
+        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesMG !== 'undefined' ? templatesMG.find((t) => t.name === name) : undefined) || (typeof templatesCV !== 'undefined' ? templatesCV.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined) || (typeof templatesIV !== 'undefined' ? templatesIV.find((t) => t.name === name) : undefined) || (typeof templatesOI !== 'undefined' ? templatesOI.find((t) => t.name === name) : undefined) || (typeof templatesWK !== 'undefined' ? templatesWK.find((t) => t.name === name) : undefined);
         if (!tpl) return;
         if (!tpl.canvasRegime) state.canvasA1Inspection50 = null; // adjust50
         const anchor = getStrategyAnchor();
@@ -9106,7 +9155,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       ];
       function adjTemplateByName(name) {
         if (!name) return null;
-        const pools = [templates, templates45, templates75, templatesPB, templatesPR, templatesSM, templatesMG, templatesCV, templatesADJ, templatesIV, templatesOI];
+        const pools = [templates, templates45, templates75, templatesPB, templatesPR, templatesSM, templatesMG, templatesCV, templatesADJ, templatesIV, templatesOI, templatesWK];
         for (const pool of pools) { const t = (pool || []).find((x) => x.name === name); if (t) return t; }
         return null;
       }
@@ -11233,7 +11282,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       let selBtToken = 0;
       function selBtStored(t, isBucket) {
         return isBucket
-          ? { pnl: t.dte45FullNet, win: t.dte45Win, trades: t.dte45Trades, worst: t.dte45Worst, dd: t.dte45DD, measure: '45-DTE after-tax' }
+          ? { pnl: t.dte45FullNet, win: t.dte45Win, trades: t.dte45Trades, worst: t.dte45Worst, dd: t.dte45DD, measure: (t.measureLabel || '45-DTE') + ' after-tax' }
           : { pnl: t.rollingNet, win: t.rollingWin, trades: t.rollingTrades, worst: null, dd: t.rollingDD, measure: 'rolling' };
       }
       function selBtManagedNote(t) {
@@ -11528,14 +11577,14 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         return findBestRows;
         } finally {
           findBestRunning38 = false;
-          if (runBtn) { runBtn.disabled = false; runBtn.textContent = '▶ Rank all 44'; }
+          if (runBtn) { runBtn.disabled = false; runBtn.textContent = '▶ Rank all 48'; }
         }
       }
       // Adjust38: Load must visibly work — verify legs actually changed,
       // say so, and scroll Positions into view (panel is far below it).
       function loadFindBest38(name) {
         const status = $('#findBestStatus');
-        if (!name) { if (status) status.textContent = 'Nothing to load — run Rank all 44 first.'; return false; }
+        if (!name) { if (status) status.textContent = 'Nothing to load — run Rank all 48 first.'; return false; }
         try {
           selectStrategyTag(name);
           loadTemplate(name);
@@ -11589,11 +11638,11 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             + '</tbody></table>' : '';
         }
       }
-      $('#findBestRunBtn')?.addEventListener('click', () => runFindBest().catch((e) => { const st = $('#findBestStatus'); if (st) st.textContent = 'Find Best failed: ' + (e.message || e) + ' — click Rank all 44 to retry.'; }));
+      $('#findBestRunBtn')?.addEventListener('click', () => runFindBest().catch((e) => { const st = $('#findBestStatus'); if (st) st.textContent = 'Find Best failed: ' + (e.message || e) + ' — click Rank all 48 to retry.'; }));
       // Rank/filter controls work even before the first run: they rank
       // first, then apply — previously Rank by silently did nothing.
       const fbControl38 = () => {
-        if (!findBestRows.length) runFindBest().catch((e) => { const st = $('#findBestStatus'); if (st) st.textContent = 'Find Best failed: ' + (e.message || e) + ' — click Rank all 44 to retry.'; });
+        if (!findBestRows.length) runFindBest().catch((e) => { const st = $('#findBestStatus'); if (st) st.textContent = 'Find Best failed: ' + (e.message || e) + ' — click Rank all 48 to retry.'; });
         else renderFindBest();
       };
       ['fbDefinedOnly','fbWin75','fbRankBy'].forEach((id) => document.getElementById(id)?.addEventListener('change', fbControl38));
@@ -12869,6 +12918,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         'Managed 1:4 Call Ratio +300/+700 (3× Stop)': ['+700', '300/700'],
         'Call-OI BE Bear Call Spread (Defined, 2× Stop)': ['call oi', 'oi be', 'bear call spread', 'defined spread'],
         'Call-OI BE 1:5 Call Ratio (PT50 + 3× Stop)': ['call oi', 'oi be', '1:5', 'ratio 1:5'],
+        'Weekly Strangle CE+500/PE-500 (PT50)': ['weekly','strangle','weekly strangle'],
+        'Weekly Strangle CE+200/PE-600 (PT80 + 2x Stop)': ['weekly','strangle','asymmetric'],
+        'Weekly CE+300 + 2xPE-400 (PT50)': ['weekly','strangle','double put'],
+        'Weekly Reverse Jade CE+500/PE-500 Wing-1000 (PT50 + 2x Stop)': ['weekly','reverse jade','jade'],
       };
       function strategyNameMatches(t, query) {
         if (!query) return true;
@@ -12880,7 +12933,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (Object.values(STRATEGY_ALIASES).some((a) => a.includes(q))) return false;
         return t.name.toLowerCase().includes(q) || String(t.group || '').toLowerCase().includes(q);
       }
-      function allBucketRows() { return [...templates45, ...templates75, ...templatesPB, ...templatesPR, ...templatesSM, ...templatesMG, ...templatesCV, ...templatesADJ, ...templatesIV, ...templatesOI]; }
+      function allBucketRows() { return [...templates45, ...templates75, ...templatesPB, ...templatesPR, ...templatesSM, ...templatesMG, ...templatesCV, ...templatesADJ, ...templatesIV, ...templatesOI, ...templatesWK]; }
       // ── Per-template deploy signal (live chain IV share / PCR / VIX) ──
       // Guide §7 open item: turn the market readings the builder already
       // computes into a one-line deploy verdict per template, shown under
@@ -13106,6 +13159,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const pcrTxt = Number.isFinite(mkt.pcr) ? mkt.pcr.toFixed(2) : '—';
         const ivTxt = Number.isFinite(mkt.ivPct) ? Math.round(mkt.ivPct) + '%' : '—';
         const ivDef = `Chain IV share ${ivTxt} — ${ivTxt} of the loaded chain's strikes price below ATM IV. `;
+        if (t.weeklyResearch) return { cls: 'dep-no', text: 'Deploy: No — weekly research row, not deploy-validated (7-DTE entry, grid-selected, model marks); preview/paper load only', title: 'Weekly Strangle bucket is research only: 101 weekly expiries, grid-selected management, model marks, uncapped tails. Not validated for deploy; load for preview/paper only.', deployText: 'Deploy: No — weekly research', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Weekly research row: no deploy gate passes.' };
         if (mkt.chainStale) { const __reg47=(t.canvasRegime||t.ivRankSelector)?computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10)):null; const __histStale47=__reg47&&typeof regimeStale44==='function'&&regimeStale44(__reg47);
           return { cls:'dep-unk', loadBlocked: !!__histStale47, loadBlockReason: __histStale47?`Regime data stale — history ends ${__reg47.iso}; today's gate unknown.`:'', text:'Deploy: Unknown — market data stale ('+(mkt.chainLabel||'last close')+'); preview/paper load only', title:'Chain is not live ('+(mkt.chainLabel||'stale')+'), so no Deploy Yes can be issued. Load preview/paper only; re-check on live chain.', deployText:'Deploy: Unknown — stale data', ivText:'IV share '+ivTxt, ivTitle:ivDef+'Stale chain: deploy verdict withheld.' }; }
         // adjust25 tenor gate: validated ~45-DTE rows deploy No outside 38-52.
@@ -13660,11 +13714,13 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // Call-OI BE bucket (adjust40): defined spread + uncapped 1:5.
         const bucketOI = templatesOI.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('calloi') && pillDeployOk(t));
         bucketOI.sort(sortFn);
+        const bucketWK = templatesWK.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('weekly') && pillDeployOk(t));
+        bucketWK.sort(sortFn);
         // Heading counter (round 7): counts the rows actually displayed,
         // across all groups — not the filter's input size. Unfiltered the
         // list shows 17 library rows + 25 bucket rows = 42; a filter or
         // name search narrows it and the heading says so.
-        const totalShown = bucket.length + bucket75.length + bucketPB.length + bucketPR.length + bucketSM.length + bucketMG.length + bucketCV.length + bucketADJ.length + bucketIV.length + bucketOI.length + list.length;
+        const totalShown = bucket.length + bucket75.length + bucketPB.length + bucketPR.length + bucketSM.length + bucketMG.length + bucketCV.length + bucketADJ.length + bucketIV.length + bucketOI.length + bucketWK.length + list.length;
         const totalAll = allBucketRows().length + templates.length;
         $('#templateCount').textContent = (totalShown === totalAll) ? `${totalAll} setups` : `Showing ${totalShown} of ${totalAll} setups`;
         $('#strategyListCount').textContent = String(totalShown);
@@ -13678,7 +13734,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           ...bucket.map((t) => [t, true, '45dte']), ...bucket75.map((t) => [t, true, 'longrange']),
           ...bucketPB.map((t) => [t, true, 'pb']), ...bucketPR.map((t) => [t, true, 'pr']),
           ...bucketSM.map((t) => [t, true, 'smooth']), ...bucketMG.map((t) => [t, true, 'managed']),
-          ...bucketCV.map((t) => [t, true, 'canvas']), ...bucketADJ.map((t) => [t, true, 'adjusted']), ...bucketIV.map((t) => [t, true, 'ivrank']), ...bucketOI.map((t) => [t, true, 'calloi']),
+          ...bucketCV.map((t) => [t, true, 'canvas']), ...bucketADJ.map((t) => [t, true, 'adjusted']), ...bucketIV.map((t) => [t, true, 'ivrank']), ...bucketOI.map((t) => [t, true, 'calloi']), ...bucketWK.map((t) => [t, true, 'weekly']),
           ...list.map((t) => [t, false, 'library']),
         ];
         const pickerRow = shownRows.find(([t]) => t.name === state.pickerSelectedName)
@@ -13688,9 +13744,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (pickerRow) state.pickerSelectedName = pickerSel;
         // Bucket tag counts derive from the actual arrays; Deployable
         // counts rows whose Deploy signal is Yes right now.
-        const pillCounts = { all: totalAll, '45dte': templates45.length, longrange: templates75.length, pb: templatesPB.length, pr: templatesPR.length, smooth: templatesSM.length, managed: templatesMG.length, canvas: templatesCV.length, adjusted: templatesADJ.length, ivrank: templatesIV.length, calloi: templatesOI.length, pop70: allSetups().filter((t) => popBand(t) === 'pop70').length, pop6070: allSetups().filter((t) => popBand(t) === 'pop6070').length, popother: allSetups().filter((t) => popBand(t) === 'popother').length, win80: allSetups().filter((t) => winBand48(t) === 'win80').length, winother: allSetups().filter((t) => winBand48(t) === 'winother').length, favorites: allSetups().filter((t) => favs40.has(t.name)).length, library: templates.length,
+        const pillCounts = { all: totalAll, '45dte': templates45.length, longrange: templates75.length, pb: templatesPB.length, pr: templatesPR.length, smooth: templatesSM.length, managed: templatesMG.length, canvas: templatesCV.length, adjusted: templatesADJ.length, ivrank: templatesIV.length, calloi: templatesOI.length, weekly: templatesWK.length, pop70: allSetups().filter((t) => popBand(t) === 'pop70').length, pop6070: allSetups().filter((t) => popBand(t) === 'pop6070').length, popother: allSetups().filter((t) => popBand(t) === 'popother').length, win80: allSetups().filter((t) => winBand48(t) === 'win80').length, winother: allSetups().filter((t) => winBand48(t) === 'winother').length, favorites: allSetups().filter((t) => favs40.has(t.name)).length, library: templates.length,
           deployable: allSetups().filter((t) => deploySignal(t, mkt).cls === 'dep-yes').length };
-        const pillLabels = { all: 'All', '45dte': '45-DTE Range', longrange: 'Long Range', pb: 'Profit Breakout', pr: 'PR Sundar', smooth: 'Smooth', managed: 'Managed 1:4', canvas: 'Canvas', adjusted: 'Adjusted', ivrank: 'IV-Rank', calloi: 'Call-OI BE', pop70: 'POP >70', pop6070: 'POP 60–70', popother: 'Others', win80: 'Win ≥80% + Profit', winother: 'Below 80% / Other', favorites: '★ Favourites', library: 'Library', deployable: 'Deployable' };
+        const pillLabels = { all: 'All', '45dte': '45-DTE Range', longrange: 'Long Range', pb: 'Profit Breakout', pr: 'PR Sundar', smooth: 'Smooth', managed: 'Managed 1:4', canvas: 'Canvas', adjusted: 'Adjusted', ivrank: 'IV-Rank', calloi: 'Call-OI BE', weekly: 'Weekly Strangle', pop70: 'POP >70', pop6070: 'POP 60–70', popother: 'Others', win80: 'Win ≥80% + Profit', winother: 'Below 80% / Other', favorites: '★ Favourites', library: 'Library', deployable: 'Deployable' };
         $$('.strat-pill').forEach((b) => { const k = b.dataset.pill; if (pillLabels[k]) b.textContent = `${pillLabels[k]} ${pillCounts[k]}`; });
         const active = state.activeTemplateName || '';
         const esc = (s) => String(s).replace(/'/g, "\\'");
@@ -13716,14 +13772,16 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           <details class="bucket-adjust"><summary>⚙ Adjusting a losing IV-Rank Selector trade</summary><div style="margin-top:4px;">The tested management IS the per-regime PT/stop + 21-DTE exit set on load — calendar PT 25% of debit / stop 50% of debit; condor/strangle PT50 / 2× stop. Never carry one regime's thresholds into another, and never hold past 21 DTE (front) — the exit is part of the validated rule. Strangle regime tail is uncapped: close at the 2× stop, do not roll a stopped trade. Calendar: if spot leaves the tent (±1σ) the PT/stop governs, not a roll.</div></details>`;
         GROUP_NOTES['calloi'] = `<div class="bucket-note">Breakeven AT the Call-OI resistance wall (adjust40, user: build both) · 45-DTE entry · On load, legs iterate to the ACTUAL highest Call-OI wall above spot in the selected expiry chain (BE \u2248 wall, error shown); stored backtest is distance-anchored (spread +1255 / ratio +1001) because local data has NO historical OI; OI concentration is a positioning level, not guaranteed resistance · sellers profit below the BE/wall, buyers above it · management GRID-SELECTED in-sample, 95 trades, full costs + 0.5pt slippage</div>
           <details class="bucket-adjust"><summary>\u2699 Adjusting a losing Call-OI BE trade</summary><div style="margin-top:4px;">The tested management IS the stop (spread 2\u00d7 credit, ratio PT50 + 3\u00d7 credit, both loss-only on FIXED entry credit) \u2014 if spot breaks and holds above the breakeven/Call-OI wall, buyers are winning: honour the stop, close all legs, do not roll a stopped trade. Ratio tail is uncapped (-\u20b9260/pt) so a gap past the stop loses more than 3\u00d7 credit; spread loss is capped by its wing. No PT on the spread and no 21-DTE exit on either row \u2014 both tested far worse.</div></details>`;
-        const GROUP_LABELS = { '45dte': '45-DTE Range', longrange: 'Long Range', pb: 'Profit Breakout', pr: 'PR Sundar', smooth: 'Smooth', managed: 'Managed 1:4', canvas: 'Canvas Keepers', adjusted: 'Adjusted Wide-Range', ivrank: 'IV-Rank Selector', calloi: 'Call-OI Breakeven', library: 'Library · rolling' };
+        GROUP_NOTES['weekly'] = `<div class="bucket-note">Weekly strangle RESEARCH bucket (adjust51) \u00b7 7-DTE entry, 101 weekly expiries, real observed spot/IV, BS model marks flat per side (no smile/term), full costs + 0.5pt slippage \u00b7 management GRID-SELECTED in-sample \u00b7 NOT deploy-validated (weekly tenor outside validated 38\u201352 DTE band) \u2014 Deploy No, preview/paper load only \u00b7 uncapped tails except reverse-jade downside wing (wing model-priced ~\u20b90.05, slip2 collapses to +\u20b91,431, cap unproven) \u00b7 naked weekly call alone was a trap (78.2% win, -\u20b912,078 hold) \u2014 put leg is profit engine, wing at entry destroys weekly profit</div>
+          <details class="bucket-adjust"><summary>\u2699 Adjusting a losing Weekly Strangle trade</summary><div style="margin-top:4px;">Tested management is each row's PT/stop set on load (daily-close basis; gap can exceed stop). Add-on after fall (spot -300 \u2192 sell PE entry-ATM-400 / buy -900) improved research totals but is manual, not wired. Never hold naked weekly call unstopped; never buy wing at entry weekly. Size for DD \u20b943k\u201390k/set and uncapped tails.</div></details>`;
+        const GROUP_LABELS = { '45dte': '45-DTE Range', longrange: 'Long Range', pb: 'Profit Breakout', pr: 'PR Sundar', smooth: 'Smooth', managed: 'Managed 1:4', canvas: 'Canvas Keepers', adjusted: 'Adjusted Wide-Range', ivrank: 'IV-Rank Selector', calloi: 'Call-OI Breakeven', weekly: 'Weekly Strangle (research, not deploy-validated)', library: 'Library · rolling' };
         const tagHtml = (t, isBucket) => {
           const sel = pickerSel === t.name ? 'selected' : '';
           const sig = deploySignal(t, mkt);
           const pnl = isBucket ? t.dte45FullNet : t.rollingNet;
           const win = isBucket ? t.dte45Win : t.rollingWin;
           const fig = (pnl != null ? `<span class="${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${formatMoney(pnl)}</span>` : '')
-            + (win != null ? ` · ${Number(win).toFixed(1)}% win (${isBucket ? '45-DTE' : 'rolling'})` : '');
+            + (win != null ? ` · ${Number(win).toFixed(1)}% win (${isBucket ? (t.measureShort || '45-DTE') : 'rolling'})` : '');
           const loaded = active === t.name ? '<span class="tag-loaded">LOADED</span>' : '';
           return `<div class="strategy-tag strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0" title="${t.name} — click for info, double-click to load"
             onclick="event.stopPropagation();selectStrategyTag('${esc(t.name)}')"
@@ -13748,9 +13806,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const win = isBucket ? t.dte45Win : t.rollingWin;
           const trades = isBucket ? t.dte45Trades : t.rollingTrades;
           const worst = isBucket ? t.dte45Worst : null;
-          const pnlCell = (pnl != null) ? `<div class="sl-stat hero"><div class="v ${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${formatMoney(pnl)}</div><div class="k">${isBucket ? 'After-tax P&L (45-DTE)' : 'Rolling P&L'}</div></div>` : '';
-          const winCell = (win != null) ? `<div class="sl-stat"><div class="v">${Number(win).toFixed(1)}%</div><div class="k">Win Rate (${isBucket ? '45-DTE' : 'rolling'})</div></div>` : '';
-          const tradeCell = (trades != null) ? `<div class="sl-stat"><div class="v">${trades}</div><div class="k">Trades (${isBucket ? '45-DTE' : 'rolling'})</div></div>` : '';
+          const pnlCell = (pnl != null) ? `<div class="sl-stat hero"><div class="v ${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${formatMoney(pnl)}</div><div class="k">${isBucket ? ('After-tax P&L (' + (t.measureShort || '45-DTE') + ')') : 'Rolling P&L'}</div></div>` : '';
+          const winCell = (win != null) ? `<div class="sl-stat"><div class="v">${Number(win).toFixed(1)}%</div><div class="k">Win Rate (${isBucket ? (t.measureShort || '45-DTE') : 'rolling'})</div></div>` : '';
+          const tradeCell = (trades != null) ? `<div class="sl-stat"><div class="v">${trades}</div><div class="k">Trades (${isBucket ? (t.measureShort || '45-DTE') : 'rolling'})</div></div>` : '';
           // Reward-to-worst-loss ratio (round 7): P&L ÷ |worst loss| on
           // the row's own figures. Only for profitable rows with a real
           // worst loss — never for a losing row, and library rows have no
@@ -13761,7 +13819,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           // The rule is generic: any row whose worst figure is positive
           // gets the smallest-win label.
           const worstIsWin = worst != null && worst > 0;
-          const worstCell = (worst != null) ? `<div class="sl-stat"><div class="v ${worstIsWin ? 'pos' : 'neg'}">${formatMoney(worst)}${ratio != null ? `<span class="sl-ratio ${ratio >= 1 ? 'ratio-good' : 'ratio-bad'}" title="Reward-to-worst-loss: ${isBucket ? 'after-tax P&L' : 'rolling P&L'} ÷ worst loss — above 1.0x the total profit exceeds the worst single trade.">${ratio.toFixed(2)}x reward/worst</span>` : ''}</div><div class="k">${worstIsWin ? 'Smallest Win' : 'Worst Loss'} (${isBucket ? '45-DTE' : 'rolling'})</div></div>` : '';
+          const worstCell = (worst != null) ? `<div class="sl-stat"><div class="v ${worstIsWin ? 'pos' : 'neg'}">${formatMoney(worst)}${ratio != null ? `<span class="sl-ratio ${ratio >= 1 ? 'ratio-good' : 'ratio-bad'}" title="Reward-to-worst-loss: ${isBucket ? 'after-tax P&L' : 'rolling P&L'} ÷ worst loss — above 1.0x the total profit exceeds the worst single trade.">${ratio.toFixed(2)}x reward/worst</span>` : ''}</div><div class="k">${worstIsWin ? 'Smallest Win' : 'Worst Loss'} (${isBucket ? (t.measureShort || '45-DTE') : 'rolling'})</div></div>` : '';
           const stats = (pnlCell || winCell) ? `<div class="sl-stats">${pnlCell}${winCell}${tradeCell}${worstCell}</div>` : '';
           // Win-rate bar on the visible row. Rolling for library rows,
           // 45-DTE for validated bucket rows — the measure is labelled on
@@ -13871,6 +13929,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // were left untouched — their adjustments made them worse.
         const bucketADJHtml = bucketADJ.length ? `<div class="strat-group-head"><span>Adjusted Wide-Range · 45-DTE</span><span class="strat-group-count">${bucketADJ.length}</span></div>${bucketADJ.map((t) => tagHtml(t, true)).join('')}` : '';
         const bucketOIHtml = bucketOI.length ? `<div class="strat-group-head"><span>Call-OI Breakeven · 45-DTE</span><span class="strat-group-count">${bucketOI.length}</span></div>${bucketOI.map((t) => tagHtml(t, true)).join('')}` : '';
+        const bucketWKHtml = bucketWK.length ? `<div class="strat-group-head"><span>Weekly Strangle · research (not deploy-validated)</span><span class="strat-group-count">${bucketWK.length}</span></div>${bucketWK.map((t) => tagHtml(t, true)).join('')}` : '';
         const bucketIVHtml = bucketIV.length ? `<div class="strat-group-head"><span>IV-Rank Selector · 45-DTE</span><span class="strat-group-count">${bucketIV.length}</span></div>${bucketIV.map((t) => tagHtml(t, true)).join('')}` : '';
         const allHead = list.length ? `<div class="strat-group-head"><span>Library · rolling (100 trades)</span><span class="strat-group-count">${list.length}</span></div>` : '';
         // Preserve the list's scroll position and open bucket-adjust
@@ -13895,7 +13954,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const flat = [
             ...bucket.map((t) => [t, true]), ...bucket75.map((t) => [t, true]),
             ...bucketPB.map((t) => [t, true]), ...bucketPR.map((t) => [t, true]),
-            ...bucketSM.map((t) => [t, true]), ...bucketMG.map((t) => [t, true]), ...bucketCV.map((t) => [t, true]), ...bucketADJ.map((t) => [t, true]), ...bucketIV.map((t) => [t, true]), ...bucketOI.map((t) => [t, true]),
+            ...bucketSM.map((t) => [t, true]), ...bucketMG.map((t) => [t, true]), ...bucketCV.map((t) => [t, true]), ...bucketADJ.map((t) => [t, true]), ...bucketIV.map((t) => [t, true]), ...bucketOI.map((t) => [t, true]), ...bucketWK.map((t) => [t, true]),
             ...list.map((t) => [t, false]),
           ];
           // POP buckets always sort by stored backtest profit, whatever
@@ -13912,7 +13971,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             ? `<div class="strat-group-head"><span>${flatLabel}</span><span class="strat-group-count">${flat.length}</span></div>${flat.map(([t, isBucket]) => tagHtml(t, isBucket)).join('')}`
             : '<div class="strategy-list-empty">'+(isFavPill?'No favourites yet — tap ☆ on any strategy tag to add it here.':'No strategies match — clear search/filter.')+'</div>';
         } else {
-          bodyHtml = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketMGHtml + bucketCVHtml + bucketADJHtml + bucketIVHtml + bucketOIHtml + allHead + list.map((t) => tagHtml(t, false)).join('')
+          bodyHtml = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketMGHtml + bucketCVHtml + bucketADJHtml + bucketIVHtml + bucketOIHtml + bucketWKHtml + allHead + list.map((t) => tagHtml(t, false)).join('')
             + (totalShown === 0 ? '<div class="strategy-list-empty">No strategies match.</div>' : '');
         }
         const listEl = $('#strategyListItems');
@@ -14068,7 +14127,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       function cardRiskLine(t, isBucket) {
         try {
           const dd = isBucket ? t.dte45DD : t.rollingDD;
-          const ddTxt = (dd != null && Number.isFinite(Number(dd))) ? `<span>Max DD (${isBucket ? '45-DTE' : 'rolling'}) ${formatMoney(dd)}</span>` : '';
+          const ddTxt = (dd != null && Number.isFinite(Number(dd))) ? `<span>Max DD (${isBucket ? (t.measureShort || '45-DTE') : 'rolling'}) ${formatMoney(dd)}</span>` : '';
           // Card max loss = defined loss at the VALIDATED entry credit
           // (45-DTE bucket / stored library figure), NOT the live Analysis
           // max loss at current legs/prices — label it so the two never
@@ -14101,7 +14160,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           ...templates45.map((t) => [t, '45dte']), ...templates75.map((t) => [t, 'longrange']),
           ...templatesPB.map((t) => [t, 'pb']), ...templatesPR.map((t) => [t, 'pr']),
           ...templatesSM.map((t) => [t, 'smooth']), ...templatesMG.map((t) => [t, 'managed']),
-          ...templatesCV.map((t) => [t, 'canvas']), ...templatesADJ.map((t) => [t, 'adjusted']), ...templatesIV.map((t) => [t, 'ivrank']), ...templatesOI.map((t) => [t, 'calloi']),
+          ...templatesCV.map((t) => [t, 'canvas']), ...templatesADJ.map((t) => [t, 'adjusted']), ...templatesIV.map((t) => [t, 'ivrank']), ...templatesOI.map((t) => [t, 'calloi']), ...templatesWK.map((t) => [t, 'weekly']),
         ];
         // adjust49: mirror renderStrategyList cross-cutting pills
         // (POP / Win80 / Favourites) — counts must describe the rows
@@ -18965,7 +19024,7 @@ function finishBacktest() {
       }
       function getExtraTemplateStrategies(existing) {
         const have = new Set((existing || []).map((s) => s.name));
-        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [], typeof templatesPR !== 'undefined' ? templatesPR : [], typeof templatesSM !== 'undefined' ? templatesSM : [], typeof templatesMG !== 'undefined' ? templatesMG : [], typeof templatesCV !== 'undefined' ? templatesCV : [], typeof templatesADJ !== 'undefined' ? templatesADJ : [], typeof templatesIV !== 'undefined' ? templatesIV : [], typeof templatesOI !== 'undefined' ? templatesOI : [])
+        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [], typeof templatesPR !== 'undefined' ? templatesPR : [], typeof templatesSM !== 'undefined' ? templatesSM : [], typeof templatesMG !== 'undefined' ? templatesMG : [], typeof templatesCV !== 'undefined' ? templatesCV : [], typeof templatesADJ !== 'undefined' ? templatesADJ : [], typeof templatesIV !== 'undefined' ? templatesIV : [], typeof templatesOI !== 'undefined' ? templatesOI : [], typeof templatesWK !== 'undefined' ? templatesWK : [])
           .filter((t) => ((Array.isArray(t.legs) && t.legs.length) || t.ivRankSelector) && !have.has(t.name))
           // stopLossPct / conditionalLegs are carried so a caller can see
           // the row's tested management — but runBacktest does NOT use
@@ -23451,7 +23510,8 @@ function finishBacktest() {
           typeof templatesCV !== 'undefined' ? templatesCV : [],
           typeof templatesADJ !== 'undefined' ? templatesADJ : [],
           typeof templatesIV !== 'undefined' ? templatesIV : [],
-          typeof templatesOI !== 'undefined' ? templatesOI : []
+          typeof templatesOI !== 'undefined' ? templatesOI : [],
+          typeof templatesWK !== 'undefined' ? templatesWK : []
         );
         const seenStrategies = new Set();
         const simulatorTemplates = strategyList.filter((template) => {
@@ -23850,7 +23910,7 @@ function finishBacktest() {
       function dashboardStoredRows(measure) {
         const groups = [['Library', templates], ['45-DTE Range', templates45], ['Long Range', templates75],
           ['Profit Breakout', templatesPB], ['PR Sundar', templatesPR], ['Smooth', templatesSM],
-          ['Managed', templatesMG], ['Canvas Keepers', templatesCV], ['Adjusted', templatesADJ], ['IV-Rank', templatesIV], ['Call-OI BE', templatesOI]];
+          ['Managed', templatesMG], ['Canvas Keepers', templatesCV], ['Adjusted', templatesADJ], ['IV-Rank', templatesIV], ['Call-OI BE', templatesOI], ['Weekly Strangle', templatesWK]];
         const rows = [];
         groups.forEach(([group, arr]) => (arr || []).forEach((t) => {
           const pnl = measure === 'storedRolling' ? t.rollingNet : t.dte45FullNet;
@@ -24766,6 +24826,97 @@ window.renderTradeLedger = function() {
           setTimeout(() => URL.revokeObjectURL(a.href), 4000);
         } catch (_) { toast('Export ready in console (download blocked here).'); console.log(text); }
       }
+
+      // adjust51: 45-DTE trade dates + entry-window alert. Validated
+      // rows enter ~45 DTE, deploy band 38-52 DTE. For each listed
+      // expiry: entry window = expiry-52d .. expiry-38d, ideal 45-DTE
+      // date = expiry-45d, 21-DTE exit date = expiry-21d. Alert is
+      // opt-in, once per expiry, tab-open only (no server push).
+      function tradeDates51(expiries, nowMs) {
+        const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+        const day = 86400000;
+        const fmt = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+        return (expiries || []).map((e) => {
+          const d = safeExpiryDate(e); if (!d) return null;
+          const expMs = d.getTime(); const dte = Math.round((expMs - now) / day);
+          const winStart = expMs - 52 * day, winEnd = expMs - 38 * day;
+          const status = dte < 0 ? 'expired' : (now >= winStart && now <= winEnd ? 'in-window' : (now < winStart ? 'upcoming' : 'window-closed'));
+          return { expiry: e, dte, status, entry45: fmt(expMs - 45 * day), windowStart: fmt(winStart), windowEnd: fmt(winEnd),
+            exit21: fmt(expMs - 21 * day), daysToWindow: Math.ceil((winStart - now) / day), daysLeftInWindow: Math.floor((winEnd - now) / day) };
+        }).filter(Boolean).filter((r) => r.dte >= 0).sort((a, b) => a.dte - b.dte);
+      }
+      let tradeDatesAlertOn51 = false;
+      function renderTradeDates51() {
+        const body = $('#tradeDates51Body'); if (!body) return null;
+        const rows = tradeDates51(state.expiries || []);
+        const inWin = rows.filter((r) => r.status === 'in-window');
+        const next = rows.find((r) => r.status === 'upcoming');
+        let html = '';
+        if (inWin.length) html += inWin.map((r) => `<div><strong style="color:#16a34a;">● ENTRY WINDOW OPEN</strong> — expiry <strong>${r.expiry}</strong> (${r.dte} DTE, in 38–52 band) · ideal 45-DTE entry was <strong>${r.entry45}</strong> · window closes <strong>${r.windowEnd}</strong> (${r.daysLeftInWindow}d left) · 21-DTE exit <strong>${r.exit21}</strong></div>`).join('');
+        else html += `<div><strong>No expiry in 38–52 DTE entry window today.</strong></div>`;
+        if (next) html += `<div>Next window: expiry <strong>${next.expiry}</strong> opens <strong>${next.windowStart}</strong> (in ${next.daysToWindow}d) · ideal 45-DTE entry <strong>${next.entry45}</strong> · window ${next.windowStart} → ${next.windowEnd} · 21-DTE exit ${next.exit21}</div>`;
+        const closed = rows.filter((r) => r.status === 'window-closed').slice(0, 2);
+        if (closed.length) html += closed.map((r) => `<div class="muted">Window closed: ${r.expiry} (${r.dte} DTE &lt; 38) — do not enter 45-DTE rows on this expiry.</div>`).join('');
+        if (!rows.length) html = 'Expiry list not loaded yet — dates appear after chain loads.';
+        body.innerHTML = html;
+        if (tradeDatesAlertOn51 && inWin.length) {
+          for (const r of inWin) {
+            const key = 'nifty45Alert51:' + r.expiry;
+            let fired = false; try { fired = !!localStorage.getItem(key); } catch (_) {}
+            if (!fired) {
+              try { localStorage.setItem(key, String(Date.now())); } catch (_) {}
+              const msg = `45-DTE entry window open: expiry ${r.expiry} (${r.dte} DTE), window closes ${r.windowEnd}, 21-DTE exit ${r.exit21}. Check Deploy gate + regime before entry.`;
+              toast(msg);
+              let __saved51 = null; try { __saved51 = localStorage.getItem('opstra_standalone_state'); } catch (_) {}
+              if (!__saved51) autoLoadMostProfit45();
+              try { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('NIFTY 45-DTE entry window', { body: msg }); } catch (_) {}
+            }
+          }
+        }
+        return rows;
+      }
+      async function enableTradeDatesAlert51() {
+        const st = $('#tradeDates51Status');
+        if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+          try { await Notification.requestPermission(); } catch (_) {}
+        }
+        tradeDatesAlertOn51 = true;
+        if (st) st.textContent = 'Alert ON: notified once per expiry when its 38–52 DTE entry window opens, while this tab stays open. Dates above update every minute.';
+        renderTradeDates51();
+        return tradeDatesAlertOn51;
+      }
+      $('#tradeDatesAlertBtn')?.addEventListener('click', enableTradeDatesAlert51);
+      window.__tradeDates51 = { tradeDates51, renderTradeDates51, enableTradeDatesAlert51 };
+      setInterval(() => { try { renderTradeDates51(); } catch (_) {} }, 60000);
+      setTimeout(() => { try { renderTradeDates51(); } catch (_) {} }, 1500);
+
+
+      // adjust51: auto-load most-profit 45-DTE legs. Top stored
+      // 45-DTE after-tax profit row with fixed legs (weekly research
+      // rows excluded — different measure). Switches to in-band
+      // expiry closest to 45 DTE first; if none in band, loads at
+      // current expiry as preview and says so (Deploy gate unchanged).
+      function mostProfit45Row51() {
+        return allBucketRows().filter((t) => !t.weeklyResearch && Number.isFinite(t.dte45FullNet) && Array.isArray(t.legs) && t.legs.length)
+          .sort((a, b) => b.dte45FullNet - a.dte45FullNet)[0] || null;
+      }
+      function autoLoadMostProfit45() {
+        const top = mostProfit45Row51(); if (!top) return null;
+        const inBand = (state.expiries || []).map((e) => [e, expiryDte(e)]).filter(([, d]) => d != null && d >= 38 && d <= 52)
+          .sort((a, b) => Math.abs(a[1] - 45) - Math.abs(b[1] - 45))[0];
+        if (inBand && inBand[0] !== state.expiry) {
+          state.expiry = inBand[0];
+          const sel = $('#expirySelect'); if (sel) sel.value = inBand[0];
+        }
+        loadTemplate(top.name);
+        const dte = expiryDte(state.expiry);
+        toast('Auto-loaded most-profit 45-DTE legs: ' + top.name + ' (+' + formatMoney(top.dte45FullNet) + ' · ' + top.dte45Win + '% win, 45-DTE after-tax, ' + top.dte45Trades + ' trades) at ' + state.expiry + (dte != null ? ' (' + Math.round(dte) + ' DTE' + (dte >= 38 && dte <= 52 ? ', in band' : ', OUTSIDE 38–52 band — preview only, Deploy No') + ')' : '') + '. Check Deploy gate/regime before entry — highest profit also carries its worst/DD on the card.');
+        return top;
+      }
+      $('#autoLoad45Btn')?.addEventListener('click', autoLoadMostProfit45);
+      window.__tradeDates51.mostProfit45Row51 = mostProfit45Row51;
+      window.__tradeDates51.autoLoadMostProfit45 = autoLoadMostProfit45;
+
       $('#alertsOptInBtn')?.addEventListener('click', enableAlerts22);
       $('#exportPositionsBtn')?.addEventListener('click', () =>
         download22('nifty-positions.json', JSON.stringify(exportPositions22(), null, 2)));
@@ -25365,7 +25516,7 @@ window.renderTradeLedger = function() {
         const bar=document.createElement('div');bar.className='selbt-controls';bar.id='btSelectBar25';
         bar.innerHTML='<label><b>Backtest strategy</b> <select id="btSelect25" style="min-width:280px;max-width:100%"></select></label>'
           +'<button class="btn small primary" type="button" id="btRunSel25">▶ Run selected</button>'
-          +'<button class="btn small" type="button" id="btRunAll25">▶ Run ALL strategies (44)</button>'
+          +'<button class="btn small" type="button" id="btRunAll25">▶ Run ALL strategies (48)</button>'
           +'<span class="muted">Select any strategy to backtest it here, or run all 44 ranked below. Monthly entries at 45 DTE overlap in time — totals are per-set, not a single-capital portfolio.</span>';
         const head=panel.querySelector('.panel-head');head.after(bar);
         const sel=document.getElementById('btSelect25');
@@ -28157,7 +28308,7 @@ var TOPICS=[
 ['Start: pick a strategy','trade','Choose a bucket, click a strategy name to see details, then Load strategy. Deploy Yes/No tells if today fits its validated rules.'],
 ['Expiry and DTE','trade','DTE = days to expiry. Most validated strategies need 38-52 DTE. If Deploy says No for tenor, switch expiry first.'],
 ['Payoff graph','trade','Solid line = profit/loss at expiry. Dotted line = today/target model. Crosshair shows spot and P&L numbers.'],
-['Backtest one or all','backtest','Select a strategy and Run selected, or Run ALL strategies (44). Stored validated figures govern over computed replay.'],
+['Backtest one or all','backtest','Select a strategy and Run selected, or Run ALL strategies (48). Stored validated figures govern over computed replay.'],
 ['Day-by-day Play trade','backtest','Open a trade row, then Play / Prev / Next / scrub. Payoff dot, day chart, table row and readout move together.'],
 ['Paper trade safely','paper','Save Paper Trade to monitor without real money. Check stop, target and breakeven before any live trade.'],
 ['Option chain','chain','B = buy, S = sell at that strike. Check LTP, IV, OI and expiry date. Weekend prices are last close, not live.'],
@@ -28459,7 +28610,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust50 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust51 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
