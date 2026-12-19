@@ -5752,13 +5752,13 @@ test('adjust42 Duck: context fields, recents, validation, favourites empty, auto
   for(const x of ['ctx42','niftyRecents42','Recent: ','aria-invalid','lotSizeErr',
     'No favourites yet','__builderHadLegs42','duplicate strike row(s) ignored',
     'concentration','Model estimate under displayed assumptions',
-    'adjust45 aa0cc64/374','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust48','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
+    'adjust45 aa0cc64/374','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust49','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(src.includes("l.entryPrice==null?null:Number(l.entryPrice)"),'entry price in autosave key');
 });
 
 test('adjust43 Duck verify: tbody, managed note, PCR single path, context, score', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust48',
+  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust49',
     '__adjust43','data-recent43','aria-modal','Do-nothing: max profit','banked','__optExpiryTouched43',
     'ivRank43','Max loss UNCAPPED','front-expiry model payoff','ranked top-5']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('#selBtTradeBody'),'dead tbody id gone');
@@ -5771,7 +5771,7 @@ test('adjust44 live caveats: enhancements refresh, health stale, stale A1 load d
     'enh34Stamp','spotNow44','healthStale44','rerunHealth44','gateBestLegs44',
     'window.bestNowRanking = bestNowRanking','window.getOiRows = getOiRows',
     'auto-refreshes every 60s while visible','Load unavailable — gate',
-    'regime data stale','Build adjust48','adjust45 aa0cc64/374']) assert.ok(src.includes(x),'needle '+x);
+    'regime data stale','Build adjust49','adjust45 aa0cc64/374']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('<p id="enh34Out" aria-live="polite">'),'enhancements output not aria-live spam');
   // Behaviour: stale regime helper + A1/IV-Rank deploy unknown when stale.
   const page=makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -5802,7 +5802,7 @@ test('adjust45 Duck transcription data-trust/design (screenshot NOT uploaded)', 
   assert.ok(!html.includes('Debit ~₹X'), 'no placeholder debit');
   assert.ok(!html.includes('Validated Strategy Performance (Research Consensus)'), 'consensus not labelled validated');
   assert.ok(html.includes('synthetic formula — not market data'), 'surface synthetic labelled');
-  assert.ok(html.includes('Build adjust48'), 'build stamp');
+  assert.ok(html.includes('Build adjust49'), 'build stamp');
   assert.ok(html.includes('disabled-reason45'), 'visible disabled reasons');
   assert.ok(html.includes("formatValue: (v) => v.toFixed(1) + '%'"), 'dashboard % formatter');
   assert.ok(!html.includes('winRate * 1000'), 'no x1000 win-rate hack');
@@ -5814,7 +5814,7 @@ test('adjust45 Duck transcription data-trust/design (screenshot NOT uploaded)', 
 test('adjust46 critique: stale badge/truth row, KPI condense, beginner, anchor', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for(const x of ['App connected · market data stale (last close)','staleTruth46','beginnerName46',
-    'kpiMore46','More market data','anchorNote46','Unavailable — no futures feed','Build adjust48',
+    'kpiMore46','More market data','anchorNote46','Unavailable — no futures feed','Build adjust49',
     'adjust45 aa0cc64/374','Expected range = spot','PCR (OI) = total put OI'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes("badge.innerHTML = '<span class=\"dot\"></span>Connected'"),'no green Connected beside stale');
@@ -5854,7 +5854,7 @@ test('adjust46 Duck lean MVP: canonical inputs version + stale protection', () =
 
 test('adjust47 feedback loop: null PCR, stale deploy, IST regime, reversible gate',()=>{
  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
- for(const x of ['pcr != null && pcr > 1.3','pcr != null && pcr < 0.7','Deploy: Unknown — stale data','chainStale: state.dataSourceState','Date.now()+5.5*3600*1000','b.disabled=false','HV/IV history through','Build adjust48'])
+ for(const x of ['pcr != null && pcr > 1.3','pcr != null && pcr < 0.7','Deploy: Unknown — stale data','chainStale: state.dataSourceState','Date.now()+5.5*3600*1000','b.disabled=false','HV/IV history through','Build adjust49'])
   assert.ok(src.includes(x),'needle '+x);
  assert.ok(!src.includes('if (pcr < 0.7)'),'no null-PCR branch');
 });
@@ -5890,4 +5890,21 @@ test('adjust48: Win >=80% + Profit bucket, others separate, bucket rows included
   for (const n of win80) assert.ok(T.rowPnl(rows.get(n)) > 0 && rowWin(rows.get(n)) >= 80, 'win80 gate ' + n);
   setPill('all');
   assert.equal(rowNames().length, 44, 'all restores');
+});
+
+test('adjust49: stale label fresh window, direction counts cross pills, computed disclosure', async () => {
+  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  for(const x of ['within fresh window; regime/IV-Rank as of last close, not live','both Call-OI BE rows run WITH their tested management','Call-OI spread 2× stop, Call-OI 1:5 PT50 + 3× stop','Build adjust49'])
+    assert.ok(src.includes(x),'needle '+x);
+  assert.ok(!src.includes('IV-Rank Selector and Managed 1:4 +300/+700 run WITH'),'stale computed disclosure gone');
+  const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
+  const T = page.ctx.__TEST__;
+  for (const pill of ['all','win80','winother','pop70','pop6070','popother','favorites','calloi']) {
+    T.state.stratPillFilter = pill; T.renderStrategies();
+    const shown = [...el(page,'#strategyListItems').innerHTML.matchAll(/sl-name-text\">([^<]+)/g)].length;
+    const c = T.computeDirectionCounts();
+    assert.equal(c.All, shown, pill+' direction All = shown rows');
+    assert.equal(c.Bullish + c.Bearish + c['Non-Directional'], c.All, pill+' direction counts sum to All');
+  }
+  T.state.stratPillFilter='all'; T.renderStrategies();
 });
