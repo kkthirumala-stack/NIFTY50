@@ -8279,11 +8279,23 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const spot = getSpot();
         const strike = number(leg.strike);
         if (marketPrice === null || spot <= 0 || strike <= 0) return atmIvDecimal();
+        // Mirror PayoffMath.impliedVolatility: reject market prices outside the
+        // model's reachable range (IV clamp at 3.0) rather than converging to a
+        // bogus bracket endpoint.
+        const rate = PayoffMath.CONFIG.RISK_FREE_RATE;
+        const discountedStrike = strike * Math.exp(-rate * years);
+        const intrinsic = leg.type === 'CE'
+          ? Math.max(spot - discountedStrike, 0)
+          : Math.max(discountedStrike - spot, 0);
+        if (marketPrice < intrinsic - 1e-9) return atmIvDecimal();
         let low = 0.001, high = 4.0;
+        const priceHi = optionModelPrice(leg.type, spot, strike, years, high, rate);
+        if (priceHi === null || marketPrice > priceHi + 1e-9) return atmIvDecimal();
         for (let i = 0; i < 40; i++) {
           const mid = (low + high) / 2;
-          const p = optionModelPrice(leg.type, spot, strike, years, mid);
+          const p = optionModelPrice(leg.type, spot, strike, years, mid, rate);
           if (p === null) return atmIvDecimal();
+          if (Math.abs(p - marketPrice) < 1e-6) return mid;
           if (p > marketPrice) high = mid;
           else low = mid;
         }
@@ -29447,7 +29459,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
    var row=el('recents42');
    if(row&&row.dataset.btn43!=='1'){
      try{var r=JSON.parse(localStorage.getItem('niftyRecents42')||'[]');
-       if(r.length){row.innerHTML='Recent: '+r.map(function(n){return '<button type="button" class="btn small" data-recent43="'+n.replace(/"/g,'&quot;')+'">'+n.replace(/</g,'&lt;')+'</button>'}).join(' ');
+        if(r.length){var esc43=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};row.innerHTML='Recent: '+r.map(function(n){var e=esc43(n);return '<button type="button" class="btn small" data-recent43="'+e+'">'+e+'</button>'}).join(' ');
        row.dataset.btn43='1';
        row.querySelectorAll('[data-recent43]').forEach(function(b){b.onclick=function(){
          var tag=[].find.call(document.querySelectorAll('.strategy-tag,.strat-tag'),function(t){return txt(t.querySelector('.sl-name-text'))===b.getAttribute('data-recent43')});

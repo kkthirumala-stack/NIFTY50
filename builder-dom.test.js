@@ -5301,7 +5301,7 @@ test('adjust25: tenor gate, stacked tail, bt select/run-all, payoff currency, he
   for (const needle of ['Deploy: No — tenor','DO NOT DEPLOY — tenor','Hypothetical loaded legs',
     'stackedTailBanner25','btSelect25','btRunAll25','payoffCurrent25','healthCheck25',
     'POP theoretical (model) — not win rate','regimeLine25','excluded from Load best',
-    'margin one path only','Graph current','Run ALL strategies (50)'])
+    'margin one path only','Graph current','Run ALL strategies (51)'])
     assert.ok(src.includes(needle), 'needle: '+needle);
   assert.equal(T.adjust25.tail25([{action:'SELL',type:'CE',qty:4},{action:'BUY',type:'CE',qty:1}]).ce, 3);
   const banner = T.adjust25.stackedBanner25();
