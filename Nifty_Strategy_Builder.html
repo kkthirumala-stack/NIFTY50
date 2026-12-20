@@ -2048,6 +2048,21 @@
     .strategy-info-panel .info-legs { margin-top: 8px; font-size: 11px; line-height: 1.55; color: var(--text); background: var(--surface-muted); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
     .strategy-info-panel .info-full-note { margin-top: 8px; font-size: 11px; line-height: 1.55; }
     .strategy-info-panel .info-full-note summary { cursor: pointer; font-weight: 700; }
+    /* adjust71: compact list accordion — click one strategy row, all
+       details for that particular one expand in place under it; others
+       stay one-line collapsed so space is not covered. */
+    .strategy-tag .tag-chev71 { flex:0 0 auto; font-size:11px; font-weight:800; }
+    .strategy-tag.expanded71 { border-radius:10px 10px 0 0; margin-bottom:0; }
+    .workspace .strategy-list-items.has-expanded71 { max-height:70vh; }
+    .strategy-detail71 { margin:0 0 8px; border:1px solid var(--teal); border-top:0; border-radius:0 0 10px 10px; padding:8px; background:var(--panel); overflow-x:auto; max-width:100%; box-sizing:border-box; }
+    .strategy-detail71 .info-actions { display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+    .strategy-detail71 .info-load-btn { padding:7px 18px; border:0; border-radius:8px; background:var(--teal); color:#fff; font-size:12.5px; font-weight:800; cursor:pointer; }
+    .strategy-detail71 .info-load-btn:disabled { opacity:.55; cursor:not-allowed; }
+    .strategy-detail71 .info-legs { margin-top:8px; font-size:11px; line-height:1.55; background:var(--surface-muted); border:1px solid var(--border); border-radius:6px; padding:6px 8px; overflow-wrap:anywhere; }
+    .strategy-detail71 .info-full-note { margin-top:8px; font-size:11px; line-height:1.55; }
+    .strategy-detail71 .info-full-note summary { cursor:pointer; font-weight:700; }
+    .strategy-detail71 table { max-width:100%; }
+    @media (max-width:800px){ .workspace .strategy-list-items.has-expanded71{max-height:none;overflow:visible;} }
     @media (max-width: 1100px) {
       .workspace .strategy-list-items { max-height: 300px; }
     }
@@ -2592,12 +2607,12 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <span style="color:var(--muted);">Name filter:</span>
             <input id="stratNameFilter" type="text" placeholder="Search name / code (d1, a11)…" style="padding:3px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:170px;">
           </label>
-          <span id="stratSortHint" style="color:var(--muted); margin-left:auto;">Tag = info · Load = apply</span>
+          <span id="stratSortHint" style="color:var(--muted); margin-left:auto;">Click strategy = expand details · Load = apply</span>
         </div>
 <div class="strategy-name-list" role="list" aria-label="Select a strategy">
   <div class="strategy-list-head">
     <span id="strategyListCount"></span> strategies
-    <span class="muted" style="font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px; margin-left:8px;">click a tag for info · Load applies it</span>
+    <span class="muted" style="font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px; margin-left:8px;">click a strategy to expand its details · click again to collapse · Load applies it</span>
     <span class="sl-iv sl-iv-head" id="strategyListIv" title="Share of chain strikes with IV below ATM IV — not a historical percentile">IV share —</span>
     <div class="muted" style="flex:1 1 100%; font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px;">Bucket: 45-DTE after-tax (92 expiries unless stated) · Library: rolling 100 · POP theoretical, win realised</div>
   </div>
@@ -3510,6 +3525,31 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           <tbody id="findBestBody"><tr><td colspan="12" class="muted">No ranking yet.</td></tr></tbody></table></div>
           <div id="findBestCompare" aria-label="Top 5 comparison"></div>
         </div>
+
+        <div id="allTrades71" aria-label="All backtest trades, all strategies" style="margin:10px 0;border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+          <strong>📋 All backtest trades — every trade, all remaining strategies (adjust71)</strong>
+          <div class="muted" style="font-size:11px;">COMPUTED Day-by-Day / managed simulation — stored validated figures govern deploy, computed ≠ stored. Universe: 20 replayable cards (96 trades each at current history) + Multi-Tier Fortress 10-Leg backtest-only variant (not a card, labelled) = 21 replay rows; Canvas A1 is stored-only (regime-gated, manual retry) — stored summary shown in summary line, NO replay trades invented for it. Weekly rows compute at ~45-DTE tenor (stored weekly 7-DTE governs research claim); library rows compute at panel entry DTE (stored rolling governs); only Managed +700 + both Call-OI rows run tested management, other managed rows run unmanaged. MAE/MFE = daily-close model MTM net of costs on observed days (not the engine random intraday path — never compare MAE/MFE across runs). Expiry breakeven(s) gross of costs. Click a trade for payoff + day-by-day detail; Prev/Next trade steps within the filtered list.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;font-size:11.5px;">
+            <button class="btn small primary" id="allTradesRun71" type="button">▶ Run ALL — show all trades</button>
+            <label>Strategy <select id="allTradesStrategy71"><option value="all">All strategies</option></select></label>
+            <label>Result <select id="allTradesWin71"><option value="all">Win + Loss</option><option value="wins">Wins only</option><option value="losses">Losses only</option></select></label>
+            <label>Month <select id="allTradesMonth71"><option value="all">All months</option></select></label>
+            <label>Search <input id="allTradesSearch71" type="text" placeholder="strategy / date / strike…" style="min-width:150px;"></label>
+            <label>Sort <select id="allTradesSort71"><option value="date">Entry date</option><option value="pnlDesc">P&amp;L high → low</option><option value="pnlAsc">P&amp;L low → high</option><option value="strategy">Strategy A–Z</option></select></label>
+            <button class="btn small ghost" id="allTradesCsv71" type="button">⬇ Export filtered trades CSV</button>
+            <span id="allTradesStale71" class="negative" style="font-weight:700;"></span>
+          </div>
+          <div id="allTradesSummary71" style="font-size:11.5px;line-height:1.55;">Not run yet — click Run ALL (or Run ALL strategies (21) above) to display every trade.</div>
+          <div style="display:flex;gap:8px;align-items:center;margin:6px 0;font-size:11.5px;">
+            <button class="btn small ghost" id="allTradesPrev71" type="button">◀ Prev page</button>
+            <span id="allTradesPage71" class="muted"></span>
+            <button class="btn small ghost" id="allTradesNext71" type="button">Next page ▶</button>
+            <span id="allTradesCount71" class="muted"></span>
+          </div>
+          <div class="selbt-scroll" style="max-height:520px;"><table class="payoff-table" id="allTradesTable71" style="min-width:1500px;width:100%;"><thead><tr>
+            <th scope="col">Strategy</th><th scope="col">Entry</th><th scope="col">Expiry</th><th scope="col" class="num">Entry spot</th><th scope="col">Legs exact BUY/SELL qty strike CE/PE @ entry→exit</th><th scope="col" class="num">Credit (+) / Debit (−) ₹</th><th scope="col">Exit</th><th scope="col">Exit reason</th><th scope="col" class="num">Exit spot</th><th scope="col" class="num">Gross ₹</th><th scope="col" class="num">Costs+slip ₹</th><th scope="col" class="num">Net P&amp;L ₹</th><th scope="col">Win/Loss</th><th scope="col" class="num">MAE ₹</th><th scope="col" class="num">MFE ₹</th><th scope="col">Expiry BE(s) gross</th><th scope="col">BE stage / recovery</th>
+          </tr></thead><tbody id="allTradesBody71"><tr><td colspan="17" class="muted">No all-trades run yet.</td></tr></tbody></table></div>
+        </div>
         <div id="selBtSummary" class="selbt-summary"></div>
         <div class="selbt-grid">
           <div><h5 style="margin:0 0 6px; font-size:11px; color:var(--muted);">MONTHLY PROFIT GRAPH (ENTRY MONTH)</h5>
@@ -3605,10 +3645,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <p style="margin:4px 0 8px; font-size:11px; color:var(--muted); line-height:1.5;">When ON, the builder checks every open paper trade every 15 seconds (tab open) and <b>automatically books the adjustment trade</b> when a rule triggers — same rules as the backtest auto mode and the video: <b>add weekly hedge</b> BUY naked-qty CE short+300 · <b>roll hedge</b> before its weekly expiry · <b>shift bought call +100</b> after a 300-pt fall · <b>book profit</b> (close all) at 80% of entry credit. Optional <b>3×-credit stop</b> (validated for the 1:4) is OFF by default — the video had no stop. Booked legs, prices (~ = model/last-close, never called live), banked P&amp;L and costs are written in the ledger below and saved with the trade. Paper only — no real order is placed.</p>
             <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:11.5px; margin-bottom:8px;">
               <label style="font-weight:800;"><input type="checkbox" id="autoAdj63On" checked> 🤖 AUTO-ADD adjustment trades</label>
-              <label><input type="checkbox" id="autoAdj63Hedge" checked> Weekly hedge + roll</label>
-              <label><input type="checkbox" id="autoAdj63Shift" checked> Shift +100 on −300 fall</label>
-              <label><input type="checkbox" id="autoAdj63Book" checked> Book profit at 80% credit</label>
-              <label title="Validated for Managed 1:4; OFF by default because the video strategy had no stop and a small-credit trade can dip past 3x credit on MTM noise"><input type="checkbox" id="autoAdj63Stop"> 3×-credit stop (validated 1:4)</label>
+              <label><input type="checkbox" id="autoAdj63Hedge" checked> 🛡 Weekly hedge + roll</label>
+              <label><input type="checkbox" id="autoAdj63Shift" checked> 💰 Shift +100 on −300 fall (lock profit)</label>
+              <label><input type="checkbox" id="autoAdj63Book" checked> 💰 Book profit at 80% credit</label>
+              <label title="Validated for Managed 1:4; OFF by default because the video strategy had no stop and a small-credit trade can dip past 3x credit on MTM noise"><input type="checkbox" id="autoAdj63Stop"> ⚠ 3×-credit stop (validated 1:4)</label>
               <button class="btn small primary" type="button" id="autoAdj63RunBtn">▶ Run auto check now</button>
             </div>
             <div id="autoAdj63Status" role="status" style="font-size:11px; line-height:1.5; padding:7px 9px; border:1px solid var(--border); border-radius:4px; background:#fff8e1; color:#5b4a00; margin-bottom:8px;">Auto adjustment: waiting for an open paper trade. Start one above — the weekly hedge is added automatically.</div>
@@ -6413,6 +6453,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // re-renders, like stratNameFilter.
         stratPillFilter: 'all',
         pickerSelectedName: null,
+        expandedStrategyName71: null, // adjust71 accordion: one expanded at a time, null = all collapsed
         refreshTimer: null,
         activeTemplateName: null,
         chartPanOffset: 0,
@@ -8710,7 +8751,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const body = document.getElementById('adjBody');
         if (!body) return;
         if (!state.legs.length) {
-          body.innerHTML = 'Load a strategy (or add custom legs) to see its adjustment plan — profit target, hard stop, spot triggers and suggested adjustment legs.';
+          body.innerHTML = (state.__adjUndo71 ? '<div><b>Adjustment preview loaded: '+adjEsc(state.__adjUndo71.title)+'</b> — all legs closed in preview, banked '+formatMoney(state.__adjUndo71.banked||0)+'. <button class="btn small" type="button" onclick="undoAdj71()">↩ Undo — restore original legs</button></div>' : 'Load a strategy (or add custom legs) to see its adjustment plan — weekly hedge, profit and loss adjustments with exact legs and Load options.');
           __adjLastAdvice = null;
           return;
         }
@@ -8747,25 +8788,117 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           return `<li${mark ? ' style="font-weight:700;"' : ''}>${adjEsc(t.label)}${dist} <span class="muted">[${t.validated ? 'VALIDATED' : 'heuristic'}]</span>${mark}</li>`;
         }).join('');
         // adjust58: exact leg + price to buy/sell in every adjustment row
-        const adjRows57 = [];
+        // adjust71: VERY CLEAR adjustments — three sections (weekly
+        // hedge / profit / loss-spot-tested), exact legs, cost, resulting
+        // BE/max vs do-nothing, basis, status, Load preview + Undo.
+        const lot71 = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
         const mtmTxt57 = mtm === null ? '--' : formatMoney(mtm);
-        const lot58 = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
-        const px58 = (leg) => { const e = entryPriceFor({action:leg.action,type:leg.type,strike:leg.strike,qty:leg.qty,expiry:leg.expiry||legExpiry(leg)}); return e && e.price!=null ? (e.modeled?'~':'')+'₹'+Number(e.price).toFixed(2) : 'price n/a — check chain'; };
-        const legTxt58 = (action,qty,type,strike,expiry) => '<b>'+adjEsc(action)+' '+adjEsc(qty)+'× '+adjEsc(type)+' '+Number(strike).toLocaleString('en-IN')+'</b> '+(expiry?adjEsc(expiry)+' ':'')+'@ '+px58({action,type,strike,qty,expiry})+' ('+(qty*lot58)+' qty)';
-        const closeTxt58 = () => state.legs.map(l=>legTxt58(l.action==='BUY'?'SELL':'BUY',l.qty,l.type,l.strike,legExpiry(l))+' <span class="muted">entry ₹'+Number(l.entryPrice||0).toFixed(2)+'</span>').join('<br>');
         const netShort58 = (type) => state.legs.filter(l=>l.type===type).reduce((t,l)=>t+(l.action==='SELL'?l.qty:-l.qty),0);
         const shortStrike58 = (type) => { const ss=state.legs.filter(l=>l.type===type&&l.action==='SELL').map(l=>Number(l.strike)); return ss.length?(type==='CE'?Math.min(...ss):Math.max(...ss)):null; };
         const snap58 = (x)=>Math.round(x/50)*50;
-        const hedge58 = (type) => { const n=Math.max(1,netShort58(type)); const ss=shortStrike58(type); const be=a.stats&&a.stats.breakevens&&a.stats.breakevens.length?(type==='CE'?Math.max(...a.stats.breakevens):Math.min(...a.stats.breakevens)):null; const base=ss!=null?ss:(be!=null?be:(a.spot||0)); const strike=snap58(type==='CE'?base+500:base-500); return legTxt58('BUY',n,type,strike,frontExpiry())+' — wing caps '+(type==='CE'?'upside':'downside')+' tail'; };
-        const roll58 = (type) => { const ss=state.legs.filter(l=>l.type===type&&l.action==='SELL'); if(!ss.length) return hedge58(type==='CE'?'PE':'CE'); return ss.map(l=>legTxt58('BUY',l.qty,type,l.strike,legExpiry(l))+' then '+legTxt58('SELL',l.qty,type,snap58(Number(l.strike)+(type==='PE'?300:-300)),legExpiry(l))).join('<br>'); };
-        if (a.plan && a.plan.ptAmt) adjRows57.push(['Profit', 'MTM reaches +' + formatMoney(a.plan.ptAmt) + ' (' + adjEsc(a.plan.ptBasis) + ')', 'Close ALL legs at current price:<br>'+closeTxt58(), a.plan.ptValidated ? 'VALIDATED' : 'heuristic', mtm !== null && mtm >= a.plan.ptAmt ? 'HIT NOW' : 'waiting']);
-        if (a.plan && a.plan.stopAmt) adjRows57.push(['Loss', 'MTM falls to −' + formatMoney(a.plan.stopAmt) + ' (' + adjEsc(a.plan.stopBasis) + ')', 'Close ALL legs at current price (hard stop, do not roll):<br>'+closeTxt58(), a.plan.stopValidated ? 'VALIDATED' : 'heuristic', mtm !== null && mtm <= -a.plan.stopAmt ? 'HIT NOW' : 'waiting']);
-        (a.triggers||[]).filter(t=>t.kind==='adjust-spot').forEach(t=>adjRows57.push(['Spot / tested side', adjEsc(t.label), /Call side/.test(t.label) ? 'Call tested — buy wing:<br>'+hedge58('CE')+'<br>or roll untested put:<br>'+roll58('PE') : /Put side/.test(t.label) ? 'Put tested — buy wing:<br>'+hedge58('PE')+'<br>or roll untested call:<br>'+roll58('CE') : 'Breakeven cross — hedge tested side:<br>'+hedge58('CE')+'<br>'+hedge58('PE')+'<br>or close:<br>'+closeTxt58(), t.validated?'VALIDATED':'heuristic', 'watch']));
-        if (a.suggested && a.suggested.legs && a.suggested.legs.length) adjRows57.push(['Adjustment trade now', 'Current MTM ' + mtmTxt57 + ' · CALL: ' + adjEsc(__call25), a.suggested.legs.map(l=>legTxt58(l.action,l.qty,l.type,l.strike,l.expiry||frontExpiry())).join('<br>'), a.heuristic?'heuristic':'VALIDATED plan', a.call==='ADJUST'?'DO NOW':'only if trigger hits']);
-        else if (a.suggested) adjRows57.push(['Adjustment trade now', 'Current MTM ' + mtmTxt57 + ' · CALL: ' + adjEsc(__call25), adjEsc(a.suggested.description), 'heuristic', a.call==='ADJUST'?'DO NOW':'only if trigger hits']);
-        const adjTable57 = adjRows57.length ? '<div style="margin:8px 0;"><strong>Adjustment trades — exact leg &amp; price to buy/sell (loaded trade only)</strong><div class="table-wrap"><table class="payoff-table adj-trades-table57 adj-exact58" style="width:100%;margin:4px 0;font-size:11px;"><thead><tr><th scope="col">When</th><th scope="col">Trigger (profit/loss/spot)</th><th scope="col">Exact leg to BUY/SELL @ price</th><th scope="col">Basis</th><th scope="col">Status</th></tr></thead><tbody>'
-          + adjRows57.map(r=>'<tr'+(r[4]==='HIT NOW'||r[4]==='DO NOW'?' style="background:rgba(220,38,38,0.12);font-weight:700;"':'')+'><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td><td>'+r[3]+'</td><td>'+r[4]+'</td></tr>').join('')
-          + '</tbody></table></div><span class="muted">Prices are current LTP for that leg expiry (~ = model/last-close, not live — recheck bid/ask before ordering). Qty = lots × lot size. Adjustment legs are preview only until you load them; compare vs do-nothing after costs.</span></div>' : '';
+        const mainExp71 = state.legs.map(l=>legExpiry(l)).filter(Boolean).sort((x,y)=>(expiryDte(y)||0)-(expiryDte(x)||0))[0] || state.expiry || frontExpiry(); // main = latest leg expiry; weekly hedge is front, never main
+        const pxObj71 = (action,qty,type,strike,expiry) => { const e = entryPriceFor({action,type,strike,qty,expiry:expiry||mainExp71}); return e && e.price!=null ? {price:Number(e.price), modeled:!!e.modeled, source:e.source||null} : {price:null, modeled:true, source:null}; };
+        const pxTxt71 = (o) => o.price==null ? 'price n/a — check chain' : entrySourceMark(o.source||(o.modeled?'model':null))+'₹'+o.price.toFixed(2)+((o.modeled||o.source==='last-close'||o.source==='cached')?' (~'+(o.source||'model')+', not live)':'');
+        const legLine71 = (action,qty,type,strike,expiry) => { const o=pxObj71(action,qty,type,strike,expiry); return {html:'<b>'+action+' '+qty+'× '+type+' '+Number(strike).toLocaleString('en-IN')+'</b> '+adjEsc(expiry||mainExp71||'')+' @ '+pxTxt71(o)+' ('+(qty*lot71)+' qty)', px:o}; };
+        const clone71 = () => state.legs.map(l=>({...l}));
+        const bankedClose71 = (l) => { const o=pxObj71(l.action==='BUY'?'SELL':'BUY',l.qty,l.type,l.strike,legExpiry(l)); return o.price==null?0:(l.action==='BUY'?(o.price-Number(l.entryPrice||0)):(Number(l.entryPrice||0)-o.price))*l.qty*lot71; };
+        const costOpen71 = (action,qty,o) => o.price==null?0:(action==='BUY'?-1:1)*o.price*qty*lot71;
+        const statsTxt71 = (legs,banked) => { if(!legs.length) return 'flat — banked '+formatMoney(banked||0)+', no open legs'; const front71=frontExpiryOf(legs.map(l=>({...l,expiry:l.expiry||mainExp71})))||mainExp71; const st=computePayoffStats({legs,lotSize:lot71,spot:getSpot()||getAtm()||25600,years:Math.max(0.001,timeToExpiryYearsFor(front71)),vol:atmIvDecimal()||0.15,payoffFn:(x)=>payoffAtFrontFor(legs,x,lot71)+(banked||0)}); const f=(v,unl)=>unl?'Unlimited':(v==null?'--':formatMoney(v)); return 'max profit '+f(st.maxProfit,st.maxProfitUnlimited)+' · max loss '+f(st.maxLoss,st.maxLossUnlimited)+' · BE '+(st.breakevens&&st.breakevens.length?st.breakevens.map(b=>Math.round(b).toLocaleString('en-IN')).join(', '):'none in range')+' @ front expiry '+front71+(front71!==mainExp71?' (weekly hedge expiry; main legs ~model-valued, tail returns after hedge expiry unless rolled)':'')+(banked?' · banked '+formatMoney(banked)+' included in this row':''); };
+        const margin71 = (legs) => { try{ const m=PayoffMath.estimateMargin(legs,getSpot()||getAtm()||25600,lot71); return m&&Number.isFinite(m.totalMargin)?m.totalMargin:null; }catch(_){ return null; } };
+        const doNothing71 = statsTxt71(state.legs,0);
+        const rows71 = { hedge:[], profit:[], loss:[] };
+        const reg71 = {};
+        let seq71 = 0;
+        const addRow71 = (section,title,trigger,lines,cost,resultLegs,banked,basis,status) => {
+          const id='adj71_'+(++seq71);
+          reg71[id]={title,resultLegs,banked:banked||0};
+          const mBefore=margin71(state.legs), mAfter=margin71(resultLegs);
+          rows71[section].push({id,title,trigger,lines:lines.join('<br>'),cost,result:statsTxt71(resultLegs,banked||0),
+            margin:(mBefore!=null&&mAfter!=null)?'est. margin '+formatMoney(mBefore)+' → '+formatMoney(mAfter)+' ('+(mAfter-mBefore>=0?'+':'')+formatMoney(mAfter-mBefore)+')':'est. margin n/a',
+            basis,status});
+        };
+        const closeAll71 = () => { const lines=state.legs.map(l=>legLine71(l.action==='BUY'?'SELL':'BUY',l.qty,l.type,l.strike,legExpiry(l)).html+' <span class="muted">entry ₹'+Number(l.entryPrice||0).toFixed(2)+'</span>');
+          const banked=state.legs.reduce((t,l)=>t+bankedClose71(l),0);
+          const cost=state.legs.reduce((t,l)=>{const o=pxObj71(l.action==='BUY'?'SELL':'BUY',l.qty,l.type,l.strike,legExpiry(l));return t+costOpen71(l.action==='BUY'?'SELL':'BUY',l.qty,o);},0);
+          return {lines,banked,cost}; };
+        // --- 1. Weekly hedge ---
+        const nakedCE71 = Math.max(0, state.legs.filter(l=>l.type==='CE'&&legExpiry(l)===mainExp71).reduce((t,l)=>t+(l.action==='SELL'?l.qty:-l.qty),0)); // main-expiry naked only; weekly hedge does not net
+        const shortCE71 = shortStrike58('CE');
+        const hedgeLeg71 = state.legs.find(l=>l.action==='BUY'&&l.type==='CE'&&legExpiry(l)&&mainExp71&&legExpiry(l)!==mainExp71&&(expiryDte(legExpiry(l))??99)<(expiryDte(mainExp71)??99));
+        const weeklyExp71 = (state.expiries||[]).filter(e=>e!==mainExp71&&(expiryDte(e)??-1)>=0&&(expiryDte(e)??99)<(expiryDte(mainExp71)??99)).sort((x,y)=>(expiryDte(x)||0)-(expiryDte(y)||0))[0]||null;
+        const hedgeStatus71 = hedgeLeg71
+          ? 'Weekly hedge PRESENT: BUY '+hedgeLeg71.qty+'× CE '+Number(hedgeLeg71.strike).toLocaleString('en-IN')+' exp '+legExpiry(hedgeLeg71)+' ('+Math.round(expiryDte(legExpiry(hedgeLeg71))||0)+' DTE, roll before expiry) · naked CE qty uncovered: '+Math.max(0,nakedCE71-hedgeLeg71.qty)+' · hedge expiry is NOT main expiry ('+mainExp71+')'
+          : 'Weekly hedge ABSENT · naked CE qty uncovered: '+nakedCE71+(weeklyExp71?' · next weekly expiry '+weeklyExp71+' ('+Math.round(expiryDte(weeklyExp71)||0)+' DTE)':' · no weekly expiry before main expiry listed')+' · main expiry '+mainExp71;
+        if (nakedCE71>0 && shortCE71!=null && weeklyExp71 && !hedgeLeg71) {
+          const strike=snap58(shortCE71+300), line=legLine71('BUY',nakedCE71,'CE',strike,weeklyExp71);
+          const result=[...clone71(),{action:'BUY',type:'CE',strike,qty:nakedCE71,entryPrice:line.px.price,entryPriceManual:true,entryPriceSource:line.px.modeled?'model':line.px.source,expiry:weeklyExp71}];
+          addRow71('hedge','Add weekly hedge','Now — naked short CE uncovered (video rule: hedge = margin rent, roll weekly or tail returns)',[line.html],costOpen71('BUY',nakedCE71,line.px),result,0,'heuristic / video research — NOT validated','DO NOW if deploying naked ratio');
+        }
+        if (hedgeLeg71) {
+          const nextW=(state.expiries||[]).filter(e=>e!==legExpiry(hedgeLeg71)&&(expiryDte(e)??-1)>(expiryDte(legExpiry(hedgeLeg71))??-1)&&(expiryDte(e)??99)<(expiryDte(mainExp71)??99)).sort((x,y)=>(expiryDte(x)||0)-(expiryDte(y)||0))[0]||null;
+          if (nextW) { const closeL=legLine71('SELL',hedgeLeg71.qty,'CE',hedgeLeg71.strike,legExpiry(hedgeLeg71));
+            const openL=legLine71('BUY',hedgeLeg71.qty,'CE',hedgeLeg71.strike,nextW);
+            const result=clone71().filter((l,i)=>i!==state.legs.indexOf(hedgeLeg71)).concat([{action:'BUY',type:'CE',strike:Number(hedgeLeg71.strike),qty:hedgeLeg71.qty,entryPrice:openL.px.price,entryPriceManual:true,entryPriceSource:openL.px.modeled?'model':openL.px.source,expiry:nextW}]);
+            addRow71('hedge','Roll weekly hedge','Before hedge expiry '+legExpiry(hedgeLeg71)+' ('+Math.round(expiryDte(legExpiry(hedgeLeg71))||0)+' DTE) — roll or naked tail + margin jump returns',[closeL.html+' (close old hedge)',openL.html+' (open new hedge)'],costOpen71('SELL',hedgeLeg71.qty,closeL.px)+costOpen71('BUY',hedgeLeg71.qty,openL.px),result,bankedClose71(hedgeLeg71),'heuristic / video research — NOT validated',(expiryDte(legExpiry(hedgeLeg71))??99)<=2?'HIT NOW — roll today':'waiting');
+          }
+          const closeL=legLine71('SELL',hedgeLeg71.qty,'CE',hedgeLeg71.strike,legExpiry(hedgeLeg71));
+          addRow71('hedge','Remove weekly hedge','Only if closing/reducing shorts too — removing alone reopens naked tail',[closeL.html],costOpen71('SELL',hedgeLeg71.qty,closeL.px),clone71().filter((l,i)=>i!==state.legs.indexOf(hedgeLeg71)),bankedClose71(hedgeLeg71),'heuristic','waiting — caution');
+        }
+        if (!rows71.hedge.length) rows71.hedge.push({id:'',title:'No weekly hedge adjustment',trigger:hedgeStatus71,lines:'No naked CE short / no weekly expiry before main expiry — nothing to hedge here.',cost:0,result:doNothing71,margin:'',basis:'—',status:'—'});
+        // --- 2. Profit ---
+        const ca71=closeAll71();
+        const ptAmt71=a.plan&&a.plan.ptAmt?a.plan.ptAmt:null;
+        const maxP71=a.stats&&Number.isFinite(a.stats.maxProfit)?a.stats.maxProfit:null;
+        addRow71('profit','Book profit — close ALL legs','Target '+(ptAmt71?('+'+formatMoney(ptAmt71)+' ('+adjEsc(a.plan.ptBasis)+')'):'—')+(maxP71?' · separate basis: 50% of max profit = +'+formatMoney(maxP71*0.5)+' (advisor/paper target — never compare with PT50-credit basis)':'')+' · MTM now '+mtmTxt57,ca71.lines,ca71.cost,[],ca71.banked,a.plan&&a.plan.ptValidated?'VALIDATED':'heuristic',mtm!==null&&ptAmt71&&mtm>=ptAmt71?'HIT NOW':'waiting');
+        const longCE71=state.legs.filter(l=>l.action==='BUY'&&l.type==='CE').sort((x,y)=>x.strike-y.strike)[0];
+        if (longCE71) { const closeL=legLine71('SELL',longCE71.qty,'CE',longCE71.strike,legExpiry(longCE71));
+          const openL=legLine71('BUY',longCE71.qty,'CE',snap58(Number(longCE71.strike)+100),legExpiry(longCE71));
+          const result=clone71().map((l,i)=>i===state.legs.indexOf(longCE71)?{...l,strike:snap58(Number(l.strike)+100),entryPrice:openL.px.price,entryPriceManual:true,entryPriceSource:openL.px.modeled?'model':openL.px.source}:l);
+          addRow71('profit','Shift bought call +100 (lock profit)','After ~300-pt fall / long call in profit — pocket difference, keep upside',[closeL.html+' (close old long)',openL.html+' (open shifted long)'],costOpen71('SELL',longCE71.qty,closeL.px)+costOpen71('BUY',longCE71.qty,openL.px),result,bankedClose71(longCE71),'heuristic / video research — NOT validated','waiting');
+        }
+        const shortLeg71=state.legs.filter(l=>l.action==='SELL').sort((x,y)=>y.qty-x.qty)[0];
+        if (shortLeg71 && shortLeg71.qty>1) { const closeL=legLine71('BUY',1,shortLeg71.type,shortLeg71.strike,legExpiry(shortLeg71));
+          const result=clone71().map((l,i)=>i===state.legs.indexOf(shortLeg71)?{...l,qty:l.qty-1}:l);
+          addRow71('profit','Partial book — buy back 1 short lot','MTM in profit but target not hit — reduce tail, keep rest running',[closeL.html],costOpen71('BUY',1,closeL.px),result,bankedClose71({...shortLeg71,qty:1}),'heuristic','waiting');
+        }
+        if (shortLeg71) { const dir=shortLeg71.type==='CE'?100:-100;
+          const closeL=legLine71('BUY',shortLeg71.qty,shortLeg71.type,shortLeg71.strike,legExpiry(shortLeg71));
+          const openL=legLine71('SELL',shortLeg71.qty,shortLeg71.type,snap58(Number(shortLeg71.strike)+dir),legExpiry(shortLeg71));
+          const result=clone71().map((l,i)=>i===state.legs.indexOf(shortLeg71)?{...l,strike:snap58(Number(l.strike)+dir),entryPrice:openL.px.price,entryPriceManual:true,entryPriceSource:openL.px.modeled?'model':openL.px.source}:l);
+          addRow71('profit','Roll short away (book / extend)','Short tested or profit to lock — move short '+(dir>0?'+100':'−100')+' pts',[closeL.html+' (buy back short)',openL.html+' (sell new short)'],costOpen71('BUY',shortLeg71.qty,closeL.px)+costOpen71('SELL',shortLeg71.qty,openL.px),result,bankedClose71(shortLeg71),'heuristic','waiting');
+        }
+        // --- 3. Loss / spot-tested ---
+        const stopAmt71=a.plan&&a.plan.stopAmt?a.plan.stopAmt:null;
+        addRow71('loss','Hard stop — close ALL legs','MTM falls to '+(stopAmt71?('−'+formatMoney(stopAmt71)+' ('+adjEsc(a.plan.stopBasis)+')'):'stop level')+' · MTM now '+mtmTxt57+' — do not roll a stopped trade',ca71.lines,ca71.cost,[],ca71.banked,a.plan&&a.plan.stopValidated?'VALIDATED (1:4 3× stop)':'heuristic',mtm!==null&&stopAmt71&&mtm<=-stopAmt71?'HIT NOW':'waiting');
+        if (nakedCE71>0 && shortCE71!=null) { const strike=snap58(shortCE71+500), line=legLine71('BUY',nakedCE71,'CE',strike,mainExp71);
+          addRow71('loss','Buy wing cap (main expiry)','Call side tested / spot near short strike '+Number(shortCE71).toLocaleString('en-IN')+' — cap upside tail at main expiry',[line.html],costOpen71('BUY',nakedCE71,line.px),[...clone71(),{action:'BUY',type:'CE',strike,qty:nakedCE71,entryPrice:line.px.price,entryPriceManual:true,entryPriceSource:line.px.modeled?'model':line.px.source,expiry:mainExp71}],0,'heuristic (wing variant backtested separately — see card)','watch');
+          const dir=50, closeL=legLine71('BUY',shortLeg71?shortLeg71.qty:1,'CE',shortCE71,mainExp71);
+          const openL=legLine71('SELL',shortLeg71?shortLeg71.qty:1,'CE',snap58(shortCE71+dir),mainExp71);
+          if (shortLeg71&&shortLeg71.type==='CE') { const result=clone71().map((l,i)=>i===state.legs.indexOf(shortLeg71)?{...l,strike:snap58(Number(l.strike)+dir),entryPrice:openL.px.price,entryPriceManual:true,entryPriceSource:openL.px.modeled?'model':openL.px.source}:l);
+            addRow71('loss','Roll short CE +50','Spot testing short strike — small roll, check credit vs do-nothing',[closeL.html,openL.html],costOpen71('BUY',shortLeg71.qty,closeL.px)+costOpen71('SELL',shortLeg71.qty,openL.px),result,bankedClose71(shortLeg71),'heuristic','watch'); }
+        }
+        if (longCE71) { const sellPE=legLine71('SELL',2,'PE',snap58(Number(longCE71.strike)),mainExp71);
+          const buyPE=legLine71('BUY',2,'PE',snap58(Number(longCE71.strike)-500),mainExp71);
+          const result=[...clone71(),
+            {action:'SELL',type:'PE',strike:snap58(Number(longCE71.strike)),qty:2,entryPrice:sellPE.px.price,entryPriceManual:true,entryPriceSource:sellPE.px.modeled?'model':sellPE.px.source,expiry:mainExp71},
+            {action:'BUY',type:'PE',strike:snap58(Number(longCE71.strike)-500),qty:2,entryPrice:buyPE.px.price,entryPriceManual:true,entryPriceSource:buyPE.px.modeled?'model':buyPE.px.source,expiry:mainExp71}];
+          addRow71('loss','Defensive put spread (D4 style)','Spot between long-call and short-call strikes, DTE > 7 — adds downside credit cushion',[sellPE.html,buyPE.html],costOpen71('SELL',2,sellPE.px)+costOpen71('BUY',2,buyPE.px),result,0,'heuristic (D4-style; validated only as D4 conditional in simulator)','watch');
+        }
+        const beTxt71=a.stats&&a.stats.breakevens&&a.stats.breakevens.length?a.stats.breakevens.map(b=>Math.round(b).toLocaleString('en-IN')).join(', '):'—';
+        addRow71('loss','Breakeven-cross close','Spot crosses BE '+beTxt71+' — thesis invalid, close rather than hope-hold',ca71.lines,ca71.cost,[],ca71.banked,'heuristic (BE-cross close backtested in adjust58 scenario — stored row governs)','watch');
+        window.__adj71={rows:rows71,reg:reg71,hedgeStatus:hedgeStatus71,doNothing:doNothing71};
+        const section71=(key,head,note)=>'<details open style="margin:8px 0;border:1px solid var(--border);border-radius:8px;padding:8px;"><summary style="cursor:pointer;font-weight:800;">'+head+'</summary>'
+          +(note?'<div class="muted" style="font-size:11px;margin:4px 0;">'+note+'</div>':'')
+          +'<div class="table-wrap"><table class="payoff-table adj-trades-table57 adj-exact58 adj71-table" style="width:100%;margin:4px 0;font-size:11px;"><thead><tr><th scope="col">Adjustment</th><th scope="col">When / trigger</th><th scope="col">Exact leg to BUY/SELL @ price</th><th scope="col">Cost (−) / credit (+) ₹</th><th scope="col">Resulting max / BE (vs do-nothing)</th><th scope="col">Basis</th><th scope="col">Status</th><th scope="col">Load</th></tr></thead><tbody>'
+          +rows71[key].map(r=>'<tr'+(r.status.startsWith('HIT NOW')||r.status.startsWith('DO NOW')?' style="background:rgba(220,38,38,0.12);font-weight:700;"':'')+'><td><b>'+adjEsc(r.title)+'</b></td><td>'+r.trigger+'</td><td>'+r.lines+'</td><td class="'+(r.cost>=0?'positive':'negative')+'">'+(r.cost>=0?'+':'')+formatMoney(r.cost)+'</td><td>'+adjEsc(r.result)+'<br><span class="muted">Do-nothing: '+adjEsc(doNothing71)+'</span>'+(r.margin?'<br><span class="muted">'+adjEsc(r.margin)+'</span>':'')+'</td><td>'+adjEsc(r.basis)+'</td><td>'+adjEsc(r.status)+'</td><td>'+(r.id?'<button class="btn small" type="button" onclick="loadAdj71(\''+r.id+'\',\'preview\')">Load preview</button> <button class="btn small ghost" type="button" onclick="loadAdj71(\''+r.id+'\',\'paper\')" title="Book into monitored paper trade only after explicit confirm — never a real order">Book in Paper…</button>':'—')+'</td></tr>').join('')
+          +'</tbody></table></div></details>';
+        const undo71=state.__adjUndo71?'<div style="margin:6px 0;"><button class="btn small" type="button" onclick="undoAdj71()">↩ Undo adjustment preview — restore original legs</button> <span class="muted">Preview loaded: '+adjEsc(state.__adjUndo71.title)+' (banked '+formatMoney(state.__adjUndo71.banked||0)+' in adjustment row; Builder payoff = open legs only) — monitored paper trade unchanged unless you Book in Paper with confirm.</span></div>':'';
+        const adjTable57='<div style="margin:8px 0;"><strong>Adjustments — very clear, exact leg &amp; price, Load option each (loaded trade only)</strong>'
+          +undo71
+          +section71('hedge','🛡 WEEKLY HEDGE adjustments',adjEsc(hedgeStatus71)+' · Weekly hedge = margin rent (video/research, slip-sensitive), not validated profit.')
+          +section71('profit','💰 PROFIT adjustments — book / lock profit','MTM now '+mtmTxt57+(mtmModel?' (~model)':'')+' · PT50-credit basis and 50%-of-max-profit basis are different rules — each row names its basis.')
+          +section71('loss','⚠ LOSS / SPOT-TESTED adjustments','Validated 3× stop applies to 1:4 rows only; other rows heuristic unless labelled. Deploy gate warning above stays if stale/tenor out of band.')
+          +'<span class="muted">Prices current for that leg expiry (~ = model/last-close, never live on weekend — recheck bid/ask). Load preview replaces Builder legs only (Undo restores); Book in Paper asks explicit confirm and books banked P&amp;L into monitored paper trade; no real order is ever placed. Resulting BE/max one payoff path incl. banked.</span></div>';
         let suggHtml = '';
         if (a.suggested) {
           const s = a.suggested;
@@ -8814,6 +8947,39 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         toast('Adjustment legs loaded — review strikes/prices before deploying. Heuristic, not backtested.');
         renderAll();
       }
+      window.loadAdj71 = function (id, mode) {
+        const reg = window.__adj71 && window.__adj71.reg[id];
+        if (!reg) { toast('Adjustment not available — reload advisor.'); return false; }
+        if (mode === 'paper') {
+          const trade = monitoredPaperTrade();
+          if (!trade) { toast('No open monitored paper trade — Load preview instead, or start Paper Trade first.'); return false; }
+          const ok = typeof confirm === 'function' ? confirm('Book adjustment into monitored PAPER trade "' + trade.name + '"?\n\n' + reg.title + '\nBanked P&L ' + formatMoney(reg.banked || 0) + ' will be added to realized roll P&L and positions replaced with resulting legs.\n\nPaper only — no real order.') : false;
+          if (!ok) { toast('Paper booking cancelled — nothing changed.'); return false; }
+          const sig71=(legs)=>legs.map(l=>[l.action,l.type,l.strike,l.qty].join(':')).sort().join('|');
+          if (sig71(trade.positions||[]) !== sig71(state.__adjUndo71 ? state.__adjUndo71.legs : state.legs)) { toast('Paper booking blocked: monitored paper legs differ from Builder legs this adjustment was computed from — load paper trade into Builder first. Nothing changed.'); return false; }
+          trade.positions = reg.resultLegs.map((l) => ({ action:l.action, type:l.type, strike:Number(l.strike), qty:Number(l.qty||1), entryPrice:l.entryPrice, expiry:l.expiry||trade.expiry }));
+          trade.realizedRollPnl = (Number(trade.realizedRollPnl)||0) + (reg.banked||0);
+          if (!trade.positions.length) trade.status='closed';
+          trade.autoLedger63 = [...(trade.autoLedger63||[]), { at:new Date().toISOString(), iso:new Date().toISOString().slice(0,10), label:'Manual adjustment booked (adjust71): '+reg.title, reason:reg.title, closed:[], opened:trade.positions, banked:reg.banked||0, costs:0, spot:getSpot()||null, source:'adjust71-manual' }];
+          savePaperTrades(); renderPaperTrade(); renderAll();
+          toast('Booked in Paper: ' + reg.title + ' · banked ' + formatMoney(reg.banked||0) + ' — paper only, no real order.');
+          return true;
+        }
+        if (!state.__adjUndo71) state.__adjUndo71 = { legs: state.legs.map((l)=>({...l})), name: state.activeTemplateName, title: reg.title, banked: reg.banked||0, expiry: state.expiry, downgrade: state.templateDowngradeNote };
+        state.legs = reg.resultLegs.map((l) => ({ action:l.action, type:l.type, strike:Number(l.strike), qty:Number(l.qty||1),
+          entryPrice:l.entryPrice==null?null:Number(l.entryPrice), entryPriceManual:true, entryPriceTyped:false,
+          entryPriceSource:l.entryPriceSource||null, entryIv:l.entryIv??null, expiry:l.expiry||null }));
+        clearSelectedStrategy();
+        toast('Adjustment preview loaded: ' + reg.title + ' · banked ' + formatMoney(reg.banked||0) + ' shown in adjustment row (Builder payoff = open legs only) — Undo in Adjustment Advisor restores original legs. Monitored paper trade unchanged.');
+        renderAll();
+        return true;
+      };
+      window.undoAdj71 = function () {
+        const u = state.__adjUndo71; if (!u) { toast('Nothing to undo.'); return false; }
+        state.legs = u.legs.map((l)=>({...l})); state.activeTemplateName = u.name; if(u.expiry) state.expiry=u.expiry; state.templateDowngradeNote=u.downgrade||null; state.__adjUndo71 = null;
+        toast('Adjustment preview undone — original legs restored.');
+        renderAll(); return true;
+      };
       ['adjPtPct', 'adjStopMult'].forEach((id) => {
         document.getElementById(id)?.addEventListener('input', () => { try { renderAdjustmentAdvisor(); } catch (_) {} });
       });
@@ -10732,7 +10898,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (!body) return null;
         const r = bestNowRanking();
         if (!r) { body.textContent = 'Strategy rows not loaded yet.'; return null; }
-        const head = `<div>Spot <b>${r.spot ? format(r.spot, 1) : '--'}</b> · IV Rank <b>${r.ivr == null ? (r.regStale44 ? '— (stale, history ends ' + r.regLastIso44 + ')' : '— (history not loaded)') : r.ivr.toFixed(1) + '% → ' + r.regime}</b> · PCR (OI) <b>${r.pcr == null ? '—' : r.pcr.toFixed(2)}</b> · Trend <b>${r.trend}</b> (EMA-50 + PCR, heuristic)</div>`
+        const head = `<div>Spot <b>${r.spot ? format(r.spot, 1) : '--'}</b> · IV Rank <b>${r.ivr == null ? (r.regStale44 ? '— (stale, history ends ' + r.regLastIso44 + ')' : '— (history not loaded)') : r.ivr.toFixed(1) + '% → ' + r.regime + ' IV regime (market context only — IV-Rank Selector deleted adjust70, not loadable)'}</b> · PCR (OI) <b>${r.pcr == null ? '—' : r.pcr.toFixed(2)}</b> · Trend <b>${r.trend}</b> (EMA-50 + PCR, heuristic)</div>`
           + (r.trend === 'bearish' ? '<div class="negative"><b>Bearish tape:</b> both 1:4 rows are bullish structures — defined-risk Profit Breakout Hedge first, or wait; do not force a ratio entry.</div>' : '');
         // adjust57: only loaded row in BOTH panels (not the other two)
         const __loadedIdx57 = r.rows.findIndex(x=>x.t.name===state.activeTemplateName);
@@ -11171,6 +11337,189 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       $('#findBestLoadBtn')?.addEventListener('click', (e) => loadFindBest38(e.currentTarget.dataset.name));
       $('#findBestBody')?.addEventListener('click', (e) => { const b = e.target.closest('[data-fb-load]'); if (b) loadFindBest38(b.dataset.fbLoad); });
       window.__adjust24 = { runFindBest, renderFindBest, fbDefinedRisk, fbScore, loadFindBest38, dedupeTrades38, maxConcurrent38, fmtDate38, inBandExpiry38, tenorPreviewNote38, switchInBandExpiry38, get rows() { return findBestRows; } };
+
+
+      /* adjust71: ALL backtest trades — every computed trade, all
+         remaining strategies, paginated. Universe assembled deliberately:
+         20 replayable cards + Multi-Tier 10-leg backtest-only variant;
+         Canvas A1 stored-only, no invented trades. */
+      const allTrades71 = { rows: [], filtered: [], page: 0, perPage: 100, running: false, stale: false, detailPos: -1, perStrategy: [], a1Stored: null };
+      const VARIANT71 = { name: 'Multi-Tier Fortress 10-Leg (backtest-only variant — not a card)', type: 'sell',
+        legs: [['SELL','PE',-750,2],['BUY','PE',-1050,2],['SELL','PE',-1800,6],['BUY','PE',-2400,4],['BUY','PE',-3000,1],['SELL','CE',750,2],['BUY','CE',1050,2],['SELL','CE',1800,6],['BUY','CE',2400,4],['BUY','CE',3000,1]] };
+      function beStage71(tr) {
+        if (tr._be71) return tr._be71;
+        const be = selBtBreakeven(tr);
+        let mfe = 0;
+        try { selBtTradeDailyRows(tr).slice(1).forEach((r) => { mfe = Math.max(mfe, r.cumNet); }); } catch (_) {}
+        tr._be71 = { reached: be.reached, beDate: be.beDate, wasNeg: be.wasNeg, mae: be.mae, mfe };
+        return tr._be71;
+      }
+      function expiryBes71(tr) {
+        if (tr._bes71) return tr._bes71;
+        const legs = tr.legs || [];
+        if (!legs.length) { tr._bes71 = []; return []; }
+        const lot = PayoffMath.lotSizeForExpiryDate(tr.expiry, Number($('#btLotSize')?.value) || 65);
+        const payoff = (x) => legs.reduce((sum, l) => {
+          const val = l.type === 'CE' ? Math.max(0, x - l.strike) : Math.max(0, l.strike - x);
+          return sum + (l.action === 'BUY' ? val - l.entryPrem : l.entryPrem - val) * l.qty * lot;
+        }, 0);
+        const strikes = legs.map((l) => l.strike);
+        const pts = [...new Set([Math.min(...strikes) - 3000, ...strikes, Math.max(...strikes) + 3000])].sort((a, b) => a - b);
+        const bes = [];
+        for (let i = 1; i < pts.length; i++) {
+          const y0 = payoff(pts[i - 1]), y1 = payoff(pts[i]);
+          if (y0 === 0) bes.push(pts[i - 1]);
+          else if ((y0 < 0) !== (y1 < 0) && y1 !== y0) bes.push(pts[i - 1] + (0 - y0) / (y1 - y0) * (pts[i] - pts[i - 1]));
+        }
+        tr._bes71 = [...new Set(bes.map((b) => Math.round(b)))];
+        return tr._bes71;
+      }
+      function legsTxt71(tr) {
+        return (tr.legs || []).map((l) => `${l.action} ${l.qty}× ${l.type} ${Number(l.strike).toLocaleString('en-IN')}${l.expiry ? ' ' + l.expiry : ''} @₹${Number(l.entryPrem).toFixed(2)}→₹${Number(l.exitPrem).toFixed(2)}`).join(' · ') || (tr.legDetails || '');
+      }
+      async function runAllTrades71() {
+        if (allTrades71.running) return allTrades71.rows;
+        allTrades71.running = true;
+        const sumEl = $('#allTradesSummary71');
+        try {
+          if (window.historyLoadPromise) await window.historyLoadPromise;
+          const cards = [...allBucketRows().map((t) => [t, true, false]), ...templates.map((t) => [t, false, false])];
+          const universe = [...cards, [VARIANT71, false, true]];
+          allTrades71.rows = []; allTrades71.perStrategy = []; allTrades71.a1Stored = null;
+          let done = 0;
+          for (const [t, isBucket, isVariant] of universe) {
+            done++;
+            if (sumEl) sumEl.textContent = 'Running all trades ' + done + ' of ' + universe.length + ' strategies: ' + t.name + '… (chunked, page stays responsive)';
+            await new Promise((r) => { if (typeof MessageChannel === 'function') { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); } else r(); });
+            let result = null, note = '';
+            if (t.canvasRegime || /Canvas A1:/.test(t.name)) note = 'stored-only — regime-gated, no replay trades invented';
+            else try {
+              const histEnd = window.historicalCsv?.observations?.at(-1)?.iso || 'none';
+              const key = selBtCacheKey36(t, histEnd);
+              result = selBtCache.get(key);
+              if (result === undefined) { result = computeSelectedTrades(t, isBucket); selBtCache.set(key, result); }
+            } catch (e) { note = String(e.message || e); }
+            const trades = result?.trades || [];
+            if (!trades.length && (t.canvasRegime || /Canvas A1:/.test(t.name))) allTrades71.a1Stored = selBtStored(t, true);
+            const total = trades.reduce((a, tr) => a + Number(tr.pnl || 0), 0);
+            allTrades71.perStrategy.push({ name: t.name, isVariant, trades: trades.length, total, note: trades.length ? '' : (note || 'stored-only / not replayable') });
+            trades.forEach((tr, idx) => allTrades71.rows.push({ strategy: t.name, isVariant, tr, idx }));
+          }
+          allTrades71.stale = false; allTrades71.page = 0;
+          const stratSel = $('#allTradesStrategy71');
+          if (stratSel) stratSel.innerHTML = '<option value="all">All strategies</option>' + allTrades71.perStrategy.map((x) => '<option value="' + pfEsc(x.name) + '">' + pfEsc(x.name) + ' (' + x.trades + ')</option>').join('');
+          const months = [...new Set(allTrades71.rows.map((r) => String(r.tr.entryDate || '').slice(0, 7)).filter(Boolean))].sort();
+          const monthSel = $('#allTradesMonth71');
+          if (monthSel) monthSel.innerHTML = '<option value="all">All months</option>' + months.map((m) => '<option value="' + m + '">' + m + '</option>').join('');
+          renderAllTrades71();
+          return allTrades71.rows;
+        } finally { allTrades71.running = false; }
+      }
+      function filteredAllTrades71() {
+        const strat = $('#allTradesStrategy71')?.value || 'all';
+        const win = $('#allTradesWin71')?.value || 'all';
+        const month = $('#allTradesMonth71')?.value || 'all';
+        const q = ($('#allTradesSearch71')?.value || '').trim().toLowerCase();
+        const sort = $('#allTradesSort71')?.value || 'date';
+        let rows = allTrades71.rows.filter((r) =>
+          (strat === 'all' || r.strategy === strat)
+          && (win === 'all' || (win === 'wins' ? r.tr.pnl > 0 : r.tr.pnl <= 0))
+          && (month === 'all' || String(r.tr.entryDate || '').slice(0, 7) === month)
+          && (!q || (r.strategy + ' ' + r.tr.entryDate + ' ' + r.tr.expiry + ' ' + legsTxt71(r.tr)).toLowerCase().includes(q)));
+        if (sort === 'pnlDesc') rows = [...rows].sort((a, b) => b.tr.pnl - a.tr.pnl);
+        else if (sort === 'pnlAsc') rows = [...rows].sort((a, b) => a.tr.pnl - b.tr.pnl);
+        else if (sort === 'strategy') rows = [...rows].sort((a, b) => a.strategy.localeCompare(b.strategy) || String(a.tr.entryDate).localeCompare(String(b.tr.entryDate)));
+        else rows = [...rows].sort((a, b) => String(a.tr.entryDate).localeCompare(String(b.tr.entryDate)) || a.strategy.localeCompare(b.strategy));
+        return rows;
+      }
+      function renderAllTrades71() {
+        const body = $('#allTradesBody71'); if (!body) return;
+        allTrades71.filtered = filteredAllTrades71();
+        const rows = allTrades71.filtered;
+        const pages = Math.max(1, Math.ceil(rows.length / allTrades71.perPage));
+        allTrades71.page = Math.max(0, Math.min(allTrades71.page, pages - 1));
+        const pageRows = rows.slice(allTrades71.page * allTrades71.perPage, (allTrades71.page + 1) * allTrades71.perPage);
+        const total = allTrades71.rows.reduce((a, r) => a + Number(r.tr.pnl || 0), 0);
+        const perSum = allTrades71.perStrategy.reduce((a, x) => a + x.total, 0);
+        const wins = allTrades71.rows.filter((r) => r.tr.pnl > 0).length;
+        const best = allTrades71.rows.length ? allTrades71.rows.reduce((a, r) => r.tr.pnl > a.tr.pnl ? r : a) : null;
+        const worst = allTrades71.rows.length ? allTrades71.rows.reduce((a, r) => r.tr.pnl < a.tr.pnl ? r : a) : null;
+        const cardTrades = allTrades71.perStrategy.filter((x) => !x.isVariant).reduce((a, x) => a + x.trades, 0);
+        const varTrades = allTrades71.perStrategy.filter((x) => x.isVariant).reduce((a, x) => a + x.trades, 0);
+        const sumEl = $('#allTradesSummary71');
+        if (sumEl && allTrades71.rows.length) {
+          const a1 = allTrades71.a1Stored;
+          sumEl.innerHTML = '<b>COMPUTED total ' + formatMoney(total) + '</b> · ' + allTrades71.rows.length.toLocaleString('en-IN') + ' trades (' + cardTrades.toLocaleString('en-IN') + ' from 20 replayable cards + ' + varTrades + ' Multi-Tier backtest-only variant) · wins ' + wins.toLocaleString('en-IN') + ' (' + (allTrades71.rows.length ? (wins / allTrades71.rows.length * 100).toFixed(1) : '0.0') + '% computed win) · best ' + (best ? formatMoney(best.tr.pnl) + ' (' + pfEsc(best.strategy) + ' ' + best.tr.entryDate + ')' : '—') + ' · worst ' + (worst ? formatMoney(worst.tr.pnl) + ' (' + pfEsc(worst.strategy) + ' ' + worst.tr.entryDate + ')' : '—')
+            + ' · sum check: table total ' + formatMoney(total) + ' = per-strategy computed totals ' + formatMoney(perSum) + ' ' + (Math.abs(total - perSum) < 0.01 ? '<span class="positive"><b>✓ sums match</b></span>' : '<span class="negative"><b>✗ SUM MISMATCH</b></span>')
+            + (a1 ? ' · Canvas A1 stored-only: stored ' + formatMoney(a1.pnl) + ' · ' + Number(a1.win).toFixed(1) + '% win (' + pfEsc(a1.measure) + ') · ' + a1.trades + ' trades — no replay trades invented' : '')
+            + ' · stored validated governs deploy; computed ≠ stored (weekly/library/managed measure differences in panel note). Overlapping entries: per-set totals, capital multiplies.';
+        }
+        const staleEl = $('#allTradesStale71');
+        if (staleEl) staleEl.textContent = allTrades71.stale && allTrades71.rows.length ? '⚠ Inputs changed — all-trades table stale, Run ALL again.' : '';
+        const cnt = $('#allTradesCount71');
+        if (cnt) cnt.textContent = 'Showing ' + pageRows.length + ' of ' + rows.length.toLocaleString('en-IN') + ' filtered trades (' + allTrades71.rows.length.toLocaleString('en-IN') + ' total) · losing rows red · click a trade for detail';
+        const pg = $('#allTradesPage71');
+        if (pg) pg.textContent = 'Page ' + (allTrades71.page + 1) + ' of ' + pages;
+        const prev = $('#allTradesPrev71'), next = $('#allTradesNext71');
+        if (prev) prev.disabled = allTrades71.page === 0;
+        if (next) next.disabled = allTrades71.page >= pages - 1;
+        body.innerHTML = pageRows.length ? pageRows.map((r, i) => {
+          const tr = r.tr, be = beStage71(tr), bes = expiryBes71(tr);
+          const pos = allTrades71.page * allTrades71.perPage + i;
+          return '<tr class="' + (tr.pnl < 0 ? 'tr-loss' : '') + '" data-alltrade71="' + pos + '" tabindex="0" role="button" aria-label="Open trade detail ' + pfEsc(r.strategy) + ' ' + tr.entryDate + '" title="Click for payoff + day-by-day detail" style="cursor:pointer;">'
+            + '<td>' + pfEsc(r.strategy) + (r.isVariant ? ' <span class="muted">(backtest-only variant, not a card)</span>' : '') + '</td>'
+            + '<td>' + fmtDate38(tr.entryDate) + '</td><td>' + fmtDate38(tr.expiry) + '</td>'
+            + '<td class="num">' + Number(tr.spotEntry || 0).toLocaleString('en-IN') + '</td>'
+            + '<td style="white-space:normal;overflow-wrap:anywhere;min-width:260px;">' + pfEsc(legsTxt71(tr)) + '</td>'
+            + '<td class="num ' + (tr.entryPremium >= 0 ? 'positive' : 'negative') + '">' + formatMoney(tr.entryPremium) + '</td>'
+            + '<td>' + fmtDate38(tr.exitDate) + '</td><td>' + pfEsc(tr.exitReason || '') + '</td>'
+            + '<td class="num">' + Number(tr.spotExit || 0).toLocaleString('en-IN') + '</td>'
+            + '<td class="num">' + formatMoney(tr.grossPnl) + '</td><td class="num">' + formatMoney(tr.costs) + '</td>'
+            + '<td class="num ' + (tr.pnl >= 0 ? 'positive' : 'negative') + '"><b>' + formatMoney(tr.pnl) + '</b></td>'
+            + '<td class="' + (tr.pnl > 0 ? 'positive' : 'negative') + '"><b>' + (tr.pnl > 0 ? 'Win' : 'Loss') + '</b></td>'
+            + '<td class="num negative">' + formatMoney(be.mae) + '</td><td class="num positive">' + formatMoney(be.mfe) + '</td>'
+            + '<td>' + (bes.length ? bes.map((b) => b.toLocaleString('en-IN')).join(', ') : '— none in range') + '</td>'
+            + '<td>' + (be.reached ? '<span class="positive"><b>Yes</b> · recovered ' + fmtDate38(be.beDate) + '</span>' : (be.wasNeg ? 'No — never recovered' : 'No — never negative')) + '</td></tr>';
+        }).join('') : '<tr><td colspan="17" class="muted">No trades match — clear filters or Run ALL.</td></tr>';
+      }
+      function openAllTrade71(pos) {
+        const rows = allTrades71.filtered.length ? allTrades71.filtered : filteredAllTrades71();
+        const r = rows[pos]; if (!r) return;
+        allTrades71.detailPos = pos;
+        selBtCurrent = { name: r.strategy, trades: rows.map((x) => x.tr), summary: null };
+        openSelBtTrade(pos);
+        const p = $('#selBtTradePos39');
+        if (p) p.textContent = 'Trade ' + (pos + 1) + '/' + rows.length + ' (all-trades filtered list)';
+      }
+      function allTradesCsv71() {
+        const rows = filteredAllTrades71();
+        if (!rows.length) { toast('No filtered trades to export — Run ALL first.'); return; }
+        const out = rows.map((r) => { const tr = r.tr, be = beStage71(tr), bes = expiryBes71(tr);
+          return [r.strategy, tr.entryDate, tr.expiry, Math.round(tr.spotEntry), legsTxt71(tr), Math.round(tr.entryPremium), tr.exitDate, tr.exitReason, Math.round(tr.spotExit), Math.round(tr.grossPnl), Math.round(tr.costs), Math.round(tr.pnl), tr.pnl > 0 ? 'Win' : 'Loss', Math.round(be.mae), Math.round(be.mfe), bes.join(' '), be.reached ? 'Yes' : 'No', be.beDate || '']; });
+        downloadCSV(['Strategy','Entry','Expiry','EntrySpot','Legs','CreditDebitINR','Exit','ExitReason','ExitSpot','GrossINR','CostsINR','NetPnLINR','WinLoss','MAEINR','MFEINR','ExpiryBreakevens','BreakevenStage','RecoveryDate'], out, 'all_backtest_trades_adjust71');
+      }
+      $('#allTradesRun71')?.addEventListener('click', () => runAllTrades71().catch((e) => { const el = $('#allTradesSummary71'); if (el) el.textContent = 'All-trades run failed: ' + (e.message || e) + ' — click Run ALL to retry.'; }));
+      ['allTradesStrategy71','allTradesWin71','allTradesMonth71','allTradesSort71'].forEach((id) => document.getElementById(id)?.addEventListener('change', () => { allTrades71.page = 0; renderAllTrades71(); }));
+      $('#allTradesSearch71')?.addEventListener('input', () => { allTrades71.page = 0; renderAllTrades71(); });
+      $('#allTradesPrev71')?.addEventListener('click', () => { allTrades71.page--; renderAllTrades71(); });
+      $('#allTradesNext71')?.addEventListener('click', () => { allTrades71.page++; renderAllTrades71(); });
+      $('#allTradesCsv71')?.addEventListener('click', allTradesCsv71);
+      $('#allTradesBody71')?.addEventListener('click', (e) => { const row = e.target.closest?.('tr[data-alltrade71]'); if (row) openAllTrade71(Number(row.dataset.alltrade71)); });
+      $('#allTradesBody71')?.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; const row = e.target.closest?.('tr[data-alltrade71]'); if (row) { e.preventDefault(); openAllTrade71(Number(row.dataset.alltrade71)); } });
+      document.addEventListener('click', (e) => {
+        if (e.target.id === 'btRunAll25' || e.target.id === 'findBestRunBtn') setTimeout(() => runAllTrades71().catch(() => {}), 0);
+        if ((e.target.id === 'selBtPrevTrade39' || e.target.id === 'selBtNextTrade39') && allTrades71.detailPos >= 0 && !$('#selBtTradeDetail')?.hidden) {
+          e.stopPropagation(); e.preventDefault();
+          const rows = allTrades71.filtered;
+          const nxt = Math.max(0, Math.min(rows.length - 1, allTrades71.detailPos + (e.target.id === 'selBtNextTrade39' ? 1 : -1)));
+          openAllTrade71(nxt);
+        }
+      }, true);
+      document.addEventListener('change', (e) => {
+        if (['btEntryDte','btExitDte','btBrokerage','btSlippage','btLotSize','btFallbackIv'].includes(e.target.id) && allTrades71.rows.length) { allTrades71.stale = true; renderAllTrades71(); }
+      });
+      window.__allTrades71 = { run: runAllTrades71, render: renderAllTrades71, filtered: filteredAllTrades71, open: openAllTrade71, csv: allTradesCsv71, beStage: beStage71, expiryBes: expiryBes71,
+        get rows() { return allTrades71.rows; }, get perStrategy() { return allTrades71.perStrategy; }, get state() { return allTrades71; } };
 
       /* Adjust12: click a trade row -> that trade's own view.
          Payoff = expiry intrinsic of its recorded legs/entry premiums.
@@ -12998,9 +13347,17 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       // the unchanged loadTemplate. Selection lives in state (survives
       // tab switches/re-renders) and localStorage (survives reload).
       function selectStrategyTag(name) {
+        // adjust71 accordion: click expands that particular strategy's
+        // details in place; clicking the open one collapses it; clicking
+        // another collapses the previous (one open at a time). Expanding
+        // never changes loaded legs — Load applies.
+        state.expandedStrategyName71 = (state.expandedStrategyName71 === name) ? null : name;
         state.pickerSelectedName = name;
         try { localStorage.setItem('niftyPickerSelectedV1', name); } catch (_) {}
         renderStrategies();
+        if (state.expandedStrategyName71) {
+          try { document.querySelector('.strategy-detail71')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+        }
       }
       window.selectStrategyTag = selectStrategyTag;
       // Adjust40 favourites (Duck UX): star on a tag, persisted, plain
@@ -13468,7 +13825,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const top55 = pool55.slice().sort((a, b) => b.pd.perDay - a.pd.perDay)[0] || null;
           return top55 ? { name: top55.t.name, perDay: top55.pd.perDay, deployable: dep55.length > 0 } : null;
         })();
-        const tagHtml = (t, isBucket) => {
+        const tagHtml = (t, isBucket, groupKey) => {
           const sel = pickerSel === t.name ? 'selected' : '';
           const sig = deploySignal(t, mkt);
           const pnl = isBucket ? t.dte45FullNet : t.rollingNet;
@@ -13479,11 +13836,13 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const pd55 = perDay55(t);
           const isBest55 = best55 && best55.name === t.name;
           const pdHtml55 = pd55 ? `<span style="font-weight:800;color:${isBest55 ? '#15803d' : '#dc2626'};" title="Stored avg profit/day = stored total / trades / ${pd55.hold}d hold (${pd55.measure}); per set, overlapping entries multiply capital">${isBest55 ? (best55.deployable ? '★ BEST DEPLOY ' : '★ BEST PER-DAY (not deployable today) ') : ''}${pd55.perDay >= 0 ? '+' : ''}${formatMoney(Math.round(pd55.perDay))}/day</span>` : '';
-          return `<div class="strategy-tag strategy-list-row ${sel}" role="option" aria-selected="${sel === 'selected'}" tabindex="0" style="border-left:4px solid ${isBest55 ? '#16a34a' : '#dc2626'};${isBest55 ? 'background:rgba(34,197,94,0.14);' : 'background:rgba(239,68,68,0.05);'}" title="${escHtml66(t.name)} — click for info, double-click to load"
+          const expanded71 = state.expandedStrategyName71 === t.name;
+          const detail71 = expanded71 ? `<div class="strategy-detail71" role="region" aria-label="Details for ${escHtml66(t.name)}">${infoHtml(t, isBucket, groupKey || (isBucket ? '' : 'library')).replace('sl-name-text','sl-detail-name71')}</div>` : '';
+          return `<div class="strategy-tag strategy-list-row ${sel}${expanded71 ? ' expanded71' : ''}" role="option" aria-selected="${sel === 'selected'}" aria-expanded="${expanded71}" tabindex="0" style="border-left:4px solid ${isBest55 ? '#16a34a' : '#dc2626'};${isBest55 ? 'background:rgba(34,197,94,0.14);' : 'background:rgba(239,68,68,0.05);'}" title="${escHtml66(t.name)} — click to ${expanded71 ? 'collapse' : 'expand'} details, double-click to load"
             onclick="event.stopPropagation();selectStrategyTag('${esc(t.name)}')"
             ondblclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectStrategyTag('${esc(t.name)}');}">
-            <span class="tag-dot ${sig.cls}" title="${escHtml66(sig.deployText)}"></span><button type="button" class="fav-star40" aria-pressed="${favs40.has(t.name)}" aria-label="${favs40.has(t.name) ? 'Remove' : 'Add'} ${escHtml66(t.name)} ${favs40.has(t.name) ? 'from' : 'to'} favourites" title="Favourite" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:13px;color:${favs40.has(t.name) ? '#f59e0b' : 'var(--muted)'};" onclick="event.stopPropagation();toggleFav40('${esc(t.name)}')">${favs40.has(t.name) ? '★' : '☆'}</button><span class="sl-name-text">${escHtml66(t.name)}</span>${loaded}<span class="tag-fig" title="${escHtml66((pnl!=null?((pnl>=0?"+":"")+formatMoney(pnl)):"")+(win!=null?(" · "+Number(win).toFixed(1)+"% win ("+(isBucket?(t.measureShort||"45-DTE"):"rolling")+")"):"")+(pd55?(" · "+(pd55.perDay>=0?"+":"")+formatMoney(Math.round(pd55.perDay))+"/day stored avg"):""))}">${fig} · ${pdHtml55}</span></div>`;
+            <span class="tag-dot ${sig.cls}" title="${escHtml66(sig.deployText)}"></span><button type="button" class="fav-star40" aria-pressed="${favs40.has(t.name)}" aria-label="${favs40.has(t.name) ? 'Remove' : 'Add'} ${escHtml66(t.name)} ${favs40.has(t.name) ? 'from' : 'to'} favourites" title="Favourite" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:13px;color:${favs40.has(t.name) ? '#f59e0b' : 'var(--muted)'};" onclick="event.stopPropagation();toggleFav40('${esc(t.name)}')">${favs40.has(t.name) ? '★' : '☆'}</button><span class="sl-name-text">${escHtml66(t.name)}</span>${loaded}<span class="tag-fig" title="${escHtml66((pnl!=null?((pnl>=0?"+":"")+formatMoney(pnl)):"")+(win!=null?(" · "+Number(win).toFixed(1)+"% win ("+(isBucket?(t.measureShort||"45-DTE"):"rolling")+")"):"")+(pd55?(" · "+(pd55.perDay>=0?"+":"")+formatMoney(Math.round(pd55.perDay))+"/day stored avg"):""))}">${fig} · ${pdHtml55}</span><span class="tag-chev71" aria-hidden="true">${expanded71 ? '▾' : '▸'}</span></div>${detail71}`;
         };
         const infoHtml = (t, isBucket, groupKey) => {
           const sel = pickerSel === t.name ? 'selected' : '';
@@ -13568,6 +13927,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             ${liveStrategyInfoHtml(t)}
             ${groupNote}${fullNote}
             <div class="sl-pop">${pop}</div>
+            ${(() => { try { const r71 = (window.__roi68 && window.__roi68.rows) ? window.__roi68.rows().find((x) => x.name === t.name) : null; return r71 ? `<div class="muted" style="font-size:11px;margin-top:6px;">Blueprint ROI: rank ${r71.rank ? '#' + r71.rank : '— unranked'} · ${escHtml66(r71.decision)} · annualized ${escHtml66(r71.annText || '—')} · investment ${r71.margin != null ? formatMoney(r71.margin) + '/set est. margin' : '— margin unavailable'} — blueprint never overrides Deploy today gate above.</div>` : ''; } catch (_) { return ''; } })()}
             <div class="info-actions">${(() => {
               // Adjust50: A1 inspection load stays enabled on NO_TRADE so
               // the payoff displays, with the reason inline (not tooltip-only).
@@ -13580,23 +13940,23 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             })()} <a href="#selectedBtPanel" style="font-size:10.5px;">Backtest results below ↓</a></div>
           </div>`;
         };
-        const bucketHtml = bucket.length ? `<div class="strat-group-head"><span>45-DTE Range · ±1000 pts</span><span class="strat-group-count">${bucket.length}</span></div>${bucket.map((t) => tagHtml(t, true)).join('')}` : '';
+        const bucketHtml = bucket.length ? `<div class="strat-group-head"><span>45-DTE Range · ±1000 pts</span><span class="strat-group-count">${bucket.length}</span></div>${bucket.map((t) => tagHtml(t, true, '45dte')).join('')}` : '';
         // Long Range · 75%+ Win bucket: channel strategies (The Option School
         // + Equity Income) re-validated at 45 DTE on the same 92 expiries.
         // Gate: win rate >= 75% AND profitable after full costs. Three more
         // hit the win rate but lose money and are NOT here (Put Shield 75.0%,
         // −₹1,18,645; TOS Put Ratio 77.2%, −₹3,64,235; Wide Strangle ±1000
         // PT50 88.0%, −₹56,243).
-        const bucket75Html = bucket75.length ? `<div class="strat-group-head"><span>Long Range · 75%+ Win (45-DTE)</span><span class="strat-group-count">${bucket75.length}</span></div>${bucket75.map((t) => tagHtml(t, true)).join('')}` : '';
+        const bucket75Html = bucket75.length ? `<div class="strat-group-head"><span>Long Range · 75%+ Win (45-DTE)</span><span class="strat-group-count">${bucket75.length}</span></div>${bucket75.map((t) => tagHtml(t, true, 'longrange')).join('')}` : '';
         // Profit Breakout bucket: @Profitbreakout delta structures, validated
         // at 45 DTE on the same 92 expiries. Legs are median 45-DTE
         // delta-equivalent offsets (the true 0.20/0.10 strikes need ±1,450
         // on the call side — this bucket does NOT fit ±1,000). Tested
         // UNADJUSTED, hold to expiry: the channel's delta-triggered
         // re-entries are NOT in these numbers.
-        const bucketPBHtml = bucketPB.length ? `<div class="strat-group-head"><span>Profit Breakout · 45-DTE</span><span class="strat-group-count">${bucketPB.length}</span></div>${bucketPB.map((t) => tagHtml(t, true)).join('')}` : '';
+        const bucketPBHtml = bucketPB.length ? `<div class="strat-group-head"><span>Profit Breakout · 45-DTE</span><span class="strat-group-count">${bucketPB.length}</span></div>${bucketPB.map((t) => tagHtml(t, true, 'pb')).join('')}` : '';
         // PR Sundar bucket: video Trade 2 redesign, bullish-only entries.
-        const bucketPRHtml = bucketPR.length ? `<div class="strat-group-head"><span>PR Sundar · 45-DTE</span><span class="strat-group-count">${bucketPR.length}</span></div>${bucketPR.map((t) => tagHtml(t, true)).join('')}` : '';
+        const bucketPRHtml = bucketPR.length ? `<div class="strat-group-head"><span>PR Sundar · 45-DTE</span><span class="strat-group-count">${bucketPR.length}</span></div>${bucketPR.map((t) => tagHtml(t, true, 'pr')).join('')}` : '';
         // Smooth Profile bucket: smoother equity curves, not wider wings.
         // Width alone does not raise profit (zone vs total correlation
         // −0.44 across all 32 rows — the widest structures lose money),
@@ -13607,29 +13967,29 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // small-premium PB Ratio Call (−69%), and double-layering (exact
         // sum of parts). The ±750 strangle passed on interpolated data
         // (75.0%) but fails on real data (68.5%) and was removed.
-        const bucketSMHtml = bucketSM.length ? `<div class="strat-group-head"><span>Smooth Profile · 45-DTE</span><span class="strat-group-count">${bucketSM.length}</span></div>${bucketSM.map((t) => tagHtml(t, true)).join('')}` : '';
+        const bucketSMHtml = bucketSM.length ? `<div class="strat-group-head"><span>Smooth Profile · 45-DTE</span><span class="strat-group-count">${bucketSM.length}</span></div>${bucketSM.map((t) => tagHtml(t, true, 'smooth')).join('')}` : '';
         // Managed 1:4 bucket: the 1:4 ratio with a hard 3x loss-only
         // stop (D1) and the same stop plus a defensive put spread (D4).
         // The stop's edge is the two Nov-2026 disaster expiries and
         // 13 of 20 stops were whipsaws in the round-9 scan; D4's 66.3% is below the 75%
         // bar and is shown as it is. Both rows are Unlimited (TAIL RISK).
-        const bucketMGHtml = bucketMG.length ? `<div class="strat-group-head"><span>Managed 1:4 · 45-DTE</span><span class="strat-group-count">${bucketMG.length}</span></div>${bucketMG.map((t) => tagHtml(t, true)).join('')}` : '';
+        const bucketMGHtml = bucketMG.length ? `<div class="strat-group-head"><span>Managed 1:4 · 45-DTE</span><span class="strat-group-count">${bucketMG.length}</span></div>${bucketMG.map((t) => tagHtml(t, true, 'managed')).join('')}` : '';
         // Canvas Keepers bucket: the three Canvas-agent keepers. A1 is
         // the regime-gated EM 1:4 (28 trades, 100% — small sample, retry
         // is manual); A9 adds Loss Defense A (70.7%, below the bar);
         // A11 adds Profit Boost (81.5%, edge CONCENTRATED, top 5 =
         // 66.7% of the gain). No combined row, no auto-retry, no RANGE
         // iron condor.
-        const bucketCVHtml = bucketCV.length ? `<div class="strat-group-head"><span>Canvas Keepers · 45-DTE</span><span class="strat-group-count">${bucketCV.length}</span></div>${bucketCV.map((t) => tagHtml(t, true)).join('')}` : '';
+        const bucketCVHtml = bucketCV.length ? `<div class="strat-group-head"><span>Canvas Keepers · 45-DTE</span><span class="strat-group-count">${bucketCV.length}</span></div>${bucketCV.map((t) => tagHtml(t, true, 'canvas')).join('')}` : '';
         // Adjusted Wide-Range bucket: the 7 adjusted variants (see the
         // templatesADJ comment). Gate: profitable after full costs AND a
         // wider central zone or more profit than the original. The three
         // profitable originals (Widened Wings, Calendar, Workbench-REVERSE)
         // were left untouched — their adjustments made them worse.
-        const bucketADJHtml = bucketADJ.length ? `<div class="strat-group-head"><span>Adjusted Wide-Range · 45-DTE</span><span class="strat-group-count">${bucketADJ.length}</span></div>${bucketADJ.map((t) => tagHtml(t, true)).join('')}` : '';
-        const bucketOIHtml = bucketOI.length ? `<div class="strat-group-head"><span>Call-OI Breakeven · 45-DTE</span><span class="strat-group-count">${bucketOI.length}</span></div>${bucketOI.map((t) => tagHtml(t, true)).join('')}` : '';
-        const bucketWKHtml = bucketWK.length ? `<div class="strat-group-head"><span>Weekly Strangle · research (not deploy-validated)</span><span class="strat-group-count">${bucketWK.length}</span></div>${bucketWK.map((t) => tagHtml(t, true)).join('')}` : '';
-        const bucketIVHtml = bucketIV.length ? `<div class="strat-group-head"><span>IV-Rank Selector · 45-DTE</span><span class="strat-group-count">${bucketIV.length}</span></div>${bucketIV.map((t) => tagHtml(t, true)).join('')}` : '';
+        const bucketADJHtml = bucketADJ.length ? `<div class="strat-group-head"><span>Adjusted Wide-Range · 45-DTE</span><span class="strat-group-count">${bucketADJ.length}</span></div>${bucketADJ.map((t) => tagHtml(t, true, 'adjusted')).join('')}` : '';
+        const bucketOIHtml = bucketOI.length ? `<div class="strat-group-head"><span>Call-OI Breakeven · 45-DTE</span><span class="strat-group-count">${bucketOI.length}</span></div>${bucketOI.map((t) => tagHtml(t, true, 'calloi')).join('')}` : '';
+        const bucketWKHtml = bucketWK.length ? `<div class="strat-group-head"><span>Weekly Strangle · research (not deploy-validated)</span><span class="strat-group-count">${bucketWK.length}</span></div>${bucketWK.map((t) => tagHtml(t, true, 'weekly')).join('')}` : '';
+        const bucketIVHtml = bucketIV.length ? `<div class="strat-group-head"><span>IV-Rank Selector · 45-DTE</span><span class="strat-group-count">${bucketIV.length}</span></div>${bucketIV.map((t) => tagHtml(t, true, 'ivrank')).join('')}` : '';
         const allHead = list.length ? `<div class="strat-group-head"><span>Library · rolling (100 trades)</span><span class="strat-group-count">${list.length}</span></div>` : '';
         // Preserve the list's scroll position and open bucket-adjust
         // details across re-renders: renderAll now refreshes the list
@@ -13667,10 +14027,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             : sortBy === 'rowWin' ? 'Ranked by Win Rate — 45-DTE / rolling (High to Low)'
             : 'Ranked by Worst Loss (Lowest Loss First)';
           bodyHtml = flat.length
-            ? `<div class="strat-group-head"><span>${flatLabel}</span><span class="strat-group-count">${flat.length}</span></div>${flat.map(([t, isBucket]) => tagHtml(t, isBucket)).join('')}`
+            ? `<div class="strat-group-head"><span>${flatLabel}</span><span class="strat-group-count">${flat.length}</span></div>${flat.map(([t, isBucket]) => tagHtml(t, isBucket, (shownRows.find(([x]) => x.name === t.name) || [])[2] || (isBucket ? '' : 'library'))).join('')}`
             : '<div class="strategy-list-empty">'+(isFavPill?'No favourites yet — tap ☆ on any strategy tag to add it here.':'No strategies match — clear search/filter.')+'</div>';
         } else {
-          bodyHtml = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketMGHtml + bucketCVHtml + bucketADJHtml + bucketIVHtml + bucketOIHtml + bucketWKHtml + allHead + list.map((t) => tagHtml(t, false)).join('')
+          bodyHtml = bucketHtml + bucket75Html + bucketPBHtml + bucketPRHtml + bucketSMHtml + bucketMGHtml + bucketCVHtml + bucketADJHtml + bucketIVHtml + bucketOIHtml + bucketWKHtml + allHead + list.map((t) => tagHtml(t, false, 'library')).join('')
             + (totalShown === 0 ? '<div class="strategy-list-empty">No strategies match.</div>' : '');
           // Adjust54: label the ordering on every group heading.
           if (sortBy === 'bucketProfit') bodyHtml = bodyHtml.replace(/<span class="strat-group-count">/g, '<span class="muted" style="font-size:10px;">most \u2192 least profit</span><span class="strat-group-count">');
@@ -13679,11 +14039,18 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const prevScroll = listEl ? listEl.scrollTop : 0;
         const openKeys = listEl ? new Set([...listEl.querySelectorAll('details.bucket-adjust')].filter((d) => d.open).map((d) => (d.querySelector('summary')?.textContent || ''))) : new Set();
         listEl.innerHTML = bodyHtml;
+        if (listEl.classList) listEl.classList.toggle('has-expanded71', !!state.expandedStrategyName71 && bodyHtml.includes('strategy-detail71'));
         const infoEl = $('#strategyInfoPanel');
         if (infoEl) {
           const prevInfoOpen = new Set([...infoEl.querySelectorAll('details')].filter((d) => d.open).map((d) => (d.querySelector('summary')?.textContent || '')));
-          infoEl.innerHTML = pickerRow ? infoHtml(pickerRow[0], pickerRow[1], pickerRow[2])
-            : '<div class="strategy-list-empty">No strategies match — clear the search/filter to see tags.</div>';
+          // adjust71: full details render ONLY inside the expanded list
+          // row (one at a time); panel below is a one-line hint so it
+          // does not cover space. Same infoHtml, same row object.
+          infoEl.innerHTML = pickerRow
+            ? '<div class="muted" style="font-size:11px;">' + (state.expandedStrategyName71 === pickerRow[0].name
+                ? 'Details for <b>' + escHtml66(pickerRow[0].name) + '</b> are expanded in the list above — click its row again to collapse. Load inside the details applies it; expanding never changes loaded legs.'
+                : 'Click a strategy in the list above to expand all its details here in place — one at a time, others stay collapsed.') + '</div>'
+            : '<div class="strategy-list-empty">No strategies match — clear the search/filter to see the list.</div>';
           [...infoEl.querySelectorAll('details')].forEach((d) => { if (prevInfoOpen.has(d.querySelector('summary')?.textContent || '')) d.open = true; });
         }
         scheduleSelectedBacktest(pickerRow);
@@ -28689,7 +29056,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust70 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust71 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -28744,7 +29111,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust70 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust71 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
