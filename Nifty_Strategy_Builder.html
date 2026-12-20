@@ -2325,7 +2325,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                <div class="v" style="font-size:13px; font-weight:800;" id="execVol">--</div>
              </div>
              <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
-               <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">RECOMMENDED STRATEGY</div>
+               <div class="k" style="font-size:9.5px; color:var(--muted); font-weight:700;">RECOMMENDED STRATEGY (fresh chain only)</div>
                <div class="v" style="font-size:12px; font-weight:800;" id="execStrategy">--</div>
              </div>
              <div class="stat" style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
@@ -2998,23 +2998,24 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               </div>
               <label style="display:flex; align-items:center; gap:4px; font-size:11.5px;">Greek
                 <select id="chainGreekSelect" aria-label="Greek column" style="padding:3px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
-                  <option value="delta" selected>Delta</option>
-                  <option value="theta">Theta</option>
-                  <option value="vega">Vega</option>
-                  <option value="gamma">Gamma</option>
-                  <option value="itm">ITM Prob</option>
+                  <option value="delta" selected>Delta Δ</option>
+                  <option value="theta">Theta Θ (₹/day)</option>
+                  <option value="vega">Vega ν (₹/IV-pt)</option>
+                  <option value="gamma">Gamma Γ (per pt)</option>
+                  <option value="itm">ITM Prob (≈|Δ|)</option>
                 </select>
               </label>
               <input id="chainSearchInput" type="text" placeholder="Search strike…" aria-label="Search strike" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card); width:110px;">
-              <label style="display:flex; align-items:center; gap:4px; font-size:11.5px;">Expiry
-                <select id="chainExpirySelect" aria-label="Option chain expiry" style="padding:3px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);"></select>
+              <label style="display:flex; align-items:center; gap:4px; font-size:11.5px;" title="Changing this moves strategy legs to the new expiry and reprices them">Strategy expiry — moves &amp; reprices legs
+                <select id="chainExpirySelect" aria-label="Strategy expiry — moves and reprices legs" title="Strategy expiry — moves &amp; reprices legs" style="padding:3px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);"></select>
               </label>
               <div id="chainExpiryChips" style="display:flex; gap:4px; flex-wrap:wrap;"></div>
               <div class="market-spacer"></div>
-              <button class="btn small" id="chainRefreshBtn" type="button" title="Re-fetch the live chain">↻ Refresh</button>
+              <button class="btn small" id="chainRefreshBtn" type="button" title="Re-fetch the chain (live only in market hours with a fresh timestamp; otherwise last close)">↻ Refresh</button>
               <button class="btn small" id="jumpAtmBtn" type="button">Jump to ATM</button>
             </div>
-            <div class="muted" style="font-size:11px; margin:2px 0 8px;">Click <strong>B</strong> or <strong>S</strong> to add a leg. ITM Prob ≈ |Δ| (Black-Scholes). Full chain shows Chg OI / Volume / LTP change with a totals row. The chain refreshes on demand (5-min cache) — there is no live streaming on this free stack.</div>
+            <div id="chainFresh85" class="muted" style="font-size:11.5px; margin:2px 0 4px; font-weight:600;">Chain freshness: checking…</div>
+            <div class="muted" style="font-size:11px; margin:2px 0 8px;">Click <strong>B</strong> or <strong>S</strong> to add a leg (toast names exact leg, expiry, price and basis). ITM Prob ≈ |Δ| (Black-Scholes); selecting ITM Prob as the Greek repeats the outer ITM Prob columns (same ≈|Δ|). Theta ₹/day, Vega ₹/IV-pt, Gamma per pt. Full chain shows Chg OI / Volume / LTP change with a totals row; missing LTP/Change is —, flat Change is 0.00. The chain refreshes on demand (5-min cache) — there is no live streaming on this free stack.</div>
             <div class="oi-summary" id="oiSummary" aria-label="OI summary">
               <div class="oi-sum"><span class="k">Max Pain</span><span class="v" id="oiSumMaxPain">--</span></div>
               <div class="oi-sum"><span class="k">PCR (OI)</span><span class="v" id="oiSumPcr">--</span></div>
@@ -3033,7 +3034,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 <span class="muted" style="font-size:11px;">Daily data only — no intraday line</span>
               </div>
               <canvas role="img" aria-label="oiChart chart" id="oiChart" style="width:100%; height:220px; display:block; margin-top:8px;"></canvas>
-              <div class="muted" style="font-size:11px; margin-top:6px;">Call OI (teal) and Put OI (purple) by strike from the live chain. Dashed line = spot. Max Pain view draws the total pain curve; its minimum is the Max Pain strike.</div>
+              <div class="muted" style="font-size:11px; margin-top:6px;">Call OI (teal) and Put OI (purple) by strike from the loaded chain (live only when the freshness line above says live; otherwise last close). Dashed line = spot. Max Pain view draws the total pain curve; its minimum is the Max Pain strike.</div>
             </div>
             <div class="table-wrap">
               <table class="chain-table">
@@ -3138,8 +3139,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                     <th scope="col">Position Leg</th>
                     <th scope="col" class="num">Delta Δ (₹/pt)</th>
                     <th scope="col" class="num">Gamma Γ (₹/pt²)</th>
-                    <th scope="col" class="num">Theta (Θ / day)</th>
-                    <th scope="col" class="num">Vega (Vega ν (₹/IV-pt))</th>
+                    <th scope="col" class="num">Theta Θ (₹/day)</th>
+                    <th scope="col" class="num">Vega ν (₹/IV-pt)</th>
                     <th scope="col" class="num">Entry LTP</th>
                     <th scope="col" class="num">Open IV</th>
                     <th scope="col" class="num">Current IV</th>
@@ -4664,7 +4665,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 <div class="bot-head"><h4>PCR Contrarian Signal</h4><span class="bot-pill warning" id="pcrSignal">--</span></div>
                 <p id="pcrAnalysis">Loading...</p>
                 <div style="margin-top:8px;">
-                  <button class="btn small" id="pcrContrarianBtn" type="button">Execute Contrarian</button>
+                  <button class="btn small" id="pcrContrarianBtn" type="button" title="PCR heuristic only — adds no legs">PCR heuristic — no auto legs</button>
                 </div>
               </div>
             </div>
@@ -5701,7 +5702,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         <div style="position:relative; height:320px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
           <canvas role="img" aria-label="pfPayoffChart chart" id="pfPayoffChart" style="width:100%; height:320px; display:block;"></canvas>
         </div>
-        <div class="muted" style="font-size:11px; margin:6px 0;">Aggregate expiry payoff of open portfolio legs. ~ = modelled/cached entry price, not a live quote. Max profit/loss use the same payoff math as Strategy Analysis — for one strategy they must match.</div>
+        <div class="muted" style="font-size:11px; margin:6px 0;">Aggregate expiry payoff of open portfolio legs (single expiry only). ~ = modelled/cached entry price, not a live quote. Mixed expiries: aggregate max profit/loss and expiry P&L are n/a — see per-expiry groups below (single-expiry intrinsic would not be exact). For one single-expiry strategy, max profit/loss use the same payoff math as Strategy Analysis.</div>
         <h3 style="font-size:13px; margin:14px 0 6px;">Open strategies</h3>
         <div class="table-wrap"><table class="payoff-table" style="font-size:11px;">
           <thead><tr><th scope="col">Strategy</th><th scope="col">Expiry</th><th scope="col" class="num">Legs</th><th scope="col">Leg detail</th><th scope="col" class="num">Net premium</th><th scope="col" class="num">Max profit</th><th scope="col" class="num">Max loss</th><th scope="col" class="num">Expiry P&amp;L @ spot</th><th scope="col">Actions</th></tr></thead>
@@ -6289,8 +6290,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       opts = opts || {}; if (!canvas) return;
       var p = prep(canvas, opts.height), ctx = p.ctx; canvas._masterFormat = opts.formatValue || fmtRs; // adjust45 per-paint formatter
       ctx.font = '10px sans-serif'; ctx.fillStyle = '#64748b';
-      ctx.fillText((opts.title || '') + (opts.measure ? ' — ' + opts.measure : ''), 4, 12);
-      if (!items || !items.length) { ctx.fillText(opts.empty || 'No data in scope.', 4, 32); canvas._masterBars = []; return; }
+      var title85 = (opts.title || '') + (opts.measure ? ' — ' + opts.measure : ''); var maxCh85 = Math.max(24, Math.floor((p.w - 8) / 6)); if (title85.length > maxCh85) title85 = title85.slice(0, maxCh85 - 1) + '…'; ctx.fillText(title85, 4, 12); /* adjust85 axis title truncation */
+      if (!items || !items.length) { var em85 = opts.empty || 'No data in scope.'; ctx.fillText(em85.length > maxCh85 ? em85.slice(0, maxCh85 - 1) + '…' : em85, 4, 32); canvas.title = em85; canvas._masterBars = []; return; }
       var vals = items.map(function (i) { return Number(i.value) || 0; });
       var lo = Math.min(0, Math.min.apply(null, vals)), hi = Math.max(0, Math.max.apply(null, vals));
       var top = 20, bot = p.h - 46, plotH = bot - top, span = (hi - lo) || 1;
@@ -6319,8 +6320,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       opts = opts || {}; if (!canvas) return;
       var p = prep(canvas, opts.height), ctx = p.ctx; canvas._masterFormat = opts.formatValue || fmtRs; // adjust45 per-paint formatter
       ctx.font = '10px sans-serif'; ctx.fillStyle = '#64748b';
-      ctx.fillText((opts.title || '') + (opts.measure ? ' — ' + opts.measure : ''), 4, 12);
-      if (!points || points.length < 2) { ctx.fillText(opts.empty || 'No data in scope.', 4, 32); return; }
+      var title85 = (opts.title || '') + (opts.measure ? ' — ' + opts.measure : ''); var maxCh85 = Math.max(24, Math.floor((p.w - 8) / 6)); if (title85.length > maxCh85) title85 = title85.slice(0, maxCh85 - 1) + '…'; ctx.fillText(title85, 4, 12); /* adjust85 */
+      if (!points || points.length < 2) { var em85 = opts.empty || 'No data in scope.'; ctx.fillText(em85.length > maxCh85 ? em85.slice(0, maxCh85 - 1) + '…' : em85, 4, 32); canvas.title = em85; return; }
       var vals = points.map(function (x) { return x.y; });
       var lo = Math.min.apply(null, vals.concat([0])), hi = Math.max.apply(null, vals.concat([0]));
       var top = 20, bot = p.h - 18, span = (hi - lo) || 1;
@@ -6439,7 +6440,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           </div>
           <div class="risk-rows">
             <div class="risk-row"><span class="k">Delta</span><span class="v">${netDelta.toFixed(2)}</span></div>
-            <div class="risk-row"><span class="k">Gamma</span><span class="v">${netGamma.toFixed(4)}</span></div>
+            <div class="risk-row"><span class="k">Gamma</span><span class="v">${netGamma.toFixed(5)}</span></div>
             <div class="risk-row"><span class="k">Theta / day</span><span class="v">${netTheta >= 0 ? '+' : ''}${netTheta.toFixed(0)}</span></div>
             <div class="risk-row"><span class="k">Vega / 1%</span><span class="v">${netVega >= 0 ? '+' : ''}${netVega.toFixed(0)}</span></div>
             <div class="risk-row"><span class="k">Lots</span><span class="v">${lots}</span></div>
@@ -7201,6 +7202,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           putLtp: Number(row.PE?.lastPrice) || 0,
           callChg: Number(row.CE?.change) || 0,
           putChg: Number(row.PE?.change) || 0,
+          callChgMissing: row.CE?.change == null || row.CE?.change === '',
+          putChgMissing: row.PE?.change == null || row.PE?.change === '', /* adjust85 flat 0 != missing */
           callChgOi: Number(row.CE?.changeinOpenInterest) || 0,
           putChgOi: Number(row.PE?.changeinOpenInterest) || 0,
           callVol: Number(row.CE?.totalTradedVolume) || 0,
@@ -7945,7 +7948,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               createLeg('SELL', 'CE', anchor + 250, 1),
               createLeg('BUY', 'CE', anchor + 450, 1)
             ];
-            toast(`PCR Contrarian (${(pcr==null?'--':pcr.toFixed(2))} > 1.3): Bear Call Spread`);
+            toast(`PCR Contrarian heuristic (not validated): PCR ${pcr.toFixed(2)} > 1.3 put-OI heavy — Bear Call Spread loaded for preview/paper; check Deploy gate.`);
           } else if (pcr != null && pcr < 0.7) {
             // Extreme call writing - sell put spread
             state.activeTemplateName = name;
@@ -7953,7 +7956,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               createLeg('SELL', 'PE', anchor - 250, 1),
               createLeg('BUY', 'PE', anchor - 450, 1)
             ];
-            toast(`PCR Contrarian (${(pcr==null?'--':pcr.toFixed(2))} < 0.7): Bull Put Spread`);
+            toast(`PCR Contrarian heuristic (not validated): PCR ${pcr.toFixed(2)} < 0.7 call-OI heavy — Bull Put Spread loaded for preview/paper; check Deploy gate.`);
           } else {
             // Neutral PCR (0.7-1.3): no contrarian edge, leave the position untouched.
             toast('PCR in neutral zone, no contrarian setup');
@@ -9534,17 +9537,26 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const spot = getSpot();
         renderChainExpiryChips();
         syncChainExpirySelect();
+        const live85 = chainIsLive(); /* adjust85 bounds-stale LTP keeps ~ even when live (per-row, like IV) */
+        const freshEl85 = $('#chainFresh85');
+        if (freshEl85) freshEl85.textContent = live85
+          ? `Chain: live · strategy expiry ${state.expiry || '—'} · spot ${spot ? format(spot, 1) : '— n/a'} · LTP/IV live`
+          : `Chain: ~last close — not live (${PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label}) · strategy expiry ${state.expiry || '—'} · spot ${spot ? '~' + format(spot, 1) + ' (last close)' : '— n/a'} · LTP/IV are ~last close`;
+        const ltpLab85 = live85 ? 'LTP' : '~LTP (last close)';
+        const ivLab85 = live85 ? 'IV %' : '~IV % (last close)';
         if (!rows.length) {
           body.innerHTML = '<tr><td colspan="17" style="text-align:center; padding:20px;">No option chain records.</td></tr>';
           drawOiChart(); // explicit "load the chain" message, never blank
           return;
         }
-        const greekLabel = { delta: 'Δ', theta: 'Θ', vega: 'Vega', gamma: 'Γ', itm: 'ITM Prob' }[state.chainGreek] || 'Δ';
+        const greekLabel = { delta: 'Δ', theta: 'Θ ₹/day', vega: 'Vega ₹/IV-pt', gamma: 'Γ /pt', itm: 'ITM Prob (same ≈|Δ|)' }[state.chainGreek] || 'Δ'; /* adjust85 units */
         const greekFmt = (g) => {
           const v = greekValue(g, state.chainGreek);
-          if (v === null || v === undefined || !Number.isFinite(v)) return '--';
+          if (v === null || v === undefined || !Number.isFinite(v)) return '— n/a';
           if (state.chainGreek === 'itm') return v.toFixed(0) + '%';
-          return v.toFixed(2);
+          if (state.chainGreek === 'gamma') return v.toFixed(5); /* adjust85 gamma not always 0.00 */
+          if (state.chainGreek === 'delta') return v.toFixed(3);
+          return v.toFixed(2); // theta ₹/day, vega ₹/IV-pt per share
         };
         const q = (state.chainSearch || '').trim();
         let visible = rows;
@@ -9563,8 +9575,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               <th scope="col" colspan="6" style="text-align:center; background:#fdeaec; color:#ef4444; border-left:1px solid var(--border);">PUTS</th>
             </tr>
             <tr>
-              <th scope="col" class="num">OI Chng</th><th scope="col" class="num">OI</th><th scope="col" class="num">Volume</th><th scope="col" class="num">IV %</th><th scope="col" class="num">LTP</th><th scope="col" class="num">Change</th>
-              <th scope="col" class="num">Change</th><th scope="col" class="num">LTP</th><th scope="col" class="num">IV %</th><th scope="col" class="num">Volume</th><th scope="col" class="num">OI</th><th scope="col" class="num">OI Chng</th>
+              <th scope="col" class="num">OI Chng</th><th scope="col" class="num">OI</th><th scope="col" class="num">Volume</th><th scope="col" class="num">${ivLab85}</th><th scope="col" class="num">${ltpLab85}</th><th scope="col" class="num">Change</th>
+              <th scope="col" class="num">Change</th><th scope="col" class="num">${ltpLab85}</th><th scope="col" class="num">${ivLab85}</th><th scope="col" class="num">Volume</th><th scope="col" class="num">OI</th><th scope="col" class="num">OI Chng</th>
             </tr>`;
           const tot = rows.reduce((a, r) => ({ cOi: a.cOi + r.callOi, pOi: a.pOi + r.putOi, cVol: a.cVol + r.callVol, pVol: a.pVol + r.putVol }), { cOi: 0, pOi: 0, cVol: 0, pVol: 0 });
           body.innerHTML = visible.map((r) => {
@@ -9574,13 +9586,13 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               <td class="num" style="${itmC ? 'background:#e6f4ea;' : ''}">${formatOi(r.callChgOi)}</td>
               <td class="num" style="${itmC ? 'background:#e6f4ea;' : ''}">${formatOi(r.callOi)}</td>
               <td class="num">${formatOi(r.callVol)}</td>
-              <td class="num">${r.callIv > 0 ? (r.callStale ? '~' : '') + r.callIv.toFixed(1) : '--'}</td>
-              <td class="num font-bold" ${r.callStale ? 'title="Stale last trade — outside no-arbitrage bounds for current spot"' : ''}>${r.callStale ? '~' : '' }${format(r.callLtp)}</td>
-              <td class="num ${r.callChg >= 0 ? 'positive' : 'negative'}">${r.callChg ? format(r.callChg) : '--'}</td>
+              <td class="num">${r.callIv > 0 ? ((r.callStale || !live85) ? '~' : '') + r.callIv.toFixed(1) : '—'}</td>
+              <td class="num font-bold" ${r.callStale ? 'title="Stale last trade — outside no-arbitrage bounds for current spot"' : ''}>${r.callLtp > 0 ? ((r.callStale || !live85) ? '~' : '') + format(r.callLtp) : '—'}</td>
+              <td class="num ${r.callChg >= 0 ? 'positive' : 'negative'}">${r.callChgMissing ? '—' : format(r.callChg)}</td>
               <td class="num" style="text-align:center; font-weight:700; background:${isAtm ? 'var(--teal-soft)' : '#f9fafb'};">${r.strike}${isAtm ? '<span class="badge-atm">ATM</span>' : ''}</td>
-              <td class="num ${r.putChg >= 0 ? 'positive' : 'negative'}">${r.putChg ? format(r.putChg) : '--'}</td>
-              <td class="num font-bold" ${r.putStale ? 'title="Stale last trade — outside no-arbitrage bounds for current spot"' : ''}>${r.putStale ? '~' : '' }${format(r.putLtp)}</td>
-              <td class="num">${r.putIv > 0 ? (r.putStale ? '~' : '') + r.putIv.toFixed(1) : '--'}</td>
+              <td class="num ${r.putChg >= 0 ? 'positive' : 'negative'}">${r.putChgMissing ? '—' : format(r.putChg)}</td>
+              <td class="num font-bold" ${r.putStale ? 'title="Stale last trade — outside no-arbitrage bounds for current spot"' : ''}>${r.putLtp > 0 ? ((r.putStale || !live85) ? '~' : '') + format(r.putLtp) : '—'}</td>
+              <td class="num">${r.putIv > 0 ? ((r.putStale || !live85) ? '~' : '') + r.putIv.toFixed(1) : '—'}</td>
               <td class="num">${formatOi(r.putVol)}</td>
               <td class="num" style="${itmP ? 'background:#fdeaec;' : ''}">${formatOi(r.putOi)}</td>
               <td class="num" style="${itmP ? 'background:#fdeaec;' : ''}">${formatOi(r.putChgOi)}</td>
@@ -9599,36 +9611,36 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <th scope="col" colspan="8" style="text-align:center; background:#fdeaec; color:#ef4444; border-left:1px solid var(--border);">PUTS</th>
           </tr>
           <tr>
-            <th scope="col" class="num">ITM Prob</th><th scope="col" class="num">IV %</th><th scope="col" class="num">${greekLabel}</th><th scope="col" class="num">OI</th><th scope="col" class="num">Chg OI</th><th scope="col" class="num">LTP</th><th scope="col" style="text-align:center;">Buy</th><th scope="col" style="text-align:center; border-right:1px solid var(--border);">Sell</th>
-            <th scope="col" style="text-align:center; border-left:1px solid var(--border);">Buy</th><th scope="col" style="text-align:center;">Sell</th><th scope="col" class="num">LTP</th><th scope="col" class="num">Chg OI</th><th scope="col" class="num">OI</th><th scope="col" class="num">${greekLabel}</th><th scope="col" class="num">IV %</th><th scope="col" class="num">ITM Prob</th>
+            <th scope="col" class="num">ITM Prob (≈|Δ|)</th><th scope="col" class="num">${ivLab85}</th><th scope="col" class="num">${greekLabel}</th><th scope="col" class="num">OI</th><th scope="col" class="num">Chg OI</th><th scope="col" class="num">${ltpLab85}</th><th scope="col" style="text-align:center;">Buy</th><th scope="col" style="text-align:center; border-right:1px solid var(--border);">Sell</th>
+            <th scope="col" style="text-align:center; border-left:1px solid var(--border);">Buy</th><th scope="col" style="text-align:center;">Sell</th><th scope="col" class="num">${ltpLab85}</th><th scope="col" class="num">Chg OI</th><th scope="col" class="num">OI</th><th scope="col" class="num">${greekLabel}</th><th scope="col" class="num">${ivLab85}</th><th scope="col" class="num">ITM Prob (≈|Δ|)</th>
           </tr>`;
         body.innerHTML = visible.map((r) => {
           const isAtm = r.strike === atm;
           const cePct = Math.round(((r.callOi || 0) / maxOi) * 100);
           const pePct = Math.round(((r.putOi || 0) / maxOi) * 100);
           const g = chainRowGreeks(r);
-          const itmC = g.call ? (Math.abs(g.call.delta) * 100).toFixed(0) + '%' : '--';
-          const itmP = g.put ? (Math.abs(g.put.delta) * 100).toFixed(0) + '%' : '--';
+          const itmC = g.call ? (Math.abs(g.call.delta) * 100).toFixed(0) + '%' : '—';
+          const itmP = g.put ? (Math.abs(g.put.delta) * 100).toFixed(0) + '%' : '—';
           return `
             <tr class="${isAtm ? 'atm' : ''}">
               <td class="num">${itmC}</td>
-              <td class="num">${r.callIv > 0 ? (r.callStale ? '~' : '') + r.callIv.toFixed(1) : '--'}</td>
+              <td class="num">${r.callIv > 0 ? ((r.callStale || !live85) ? '~' : '') + r.callIv.toFixed(1) : '—'}</td>
               <td class="num">${greekFmt(g.call)}</td>
               <td class="num">${formatOi(r.callOi)}<div class="oi-bar ce"><div style="width:${cePct}%"></div></div></td>
               <td class="num">${formatOi(r.callChgOi)}</td>
-              <td class="num font-bold" ${r.callStale ? 'title="Stale last trade — outside no-arbitrage bounds for current spot"' : ''}>${r.callStale ? '~' : '' }${format(r.callLtp)}</td>
-              <td style="text-align:center;"><button class="btn-chain-buy" data-action="BUY" data-type="CE" data-strike="${r.strike}">B</button></td>
-              <td style="text-align:center; border-right:1px solid var(--border);"><button class="btn-chain-sell" data-action="SELL" data-type="CE" data-strike="${r.strike}">S</button></td>
+              <td class="num font-bold" ${r.callStale ? 'title="Stale last trade — outside no-arbitrage bounds for current spot"' : ''}>${r.callLtp > 0 ? ((r.callStale || !live85) ? '~' : '') + format(r.callLtp) : '—'}</td>
+              <td style="text-align:center;"><button class="btn-chain-buy" data-action="BUY" data-type="CE" data-strike="${r.strike}" title="BUY 1× ${r.strike} CE ${escHtml66(state.expiry || '')}" aria-label="BUY 1× ${r.strike} CE ${escHtml66(state.expiry || '')}">B</button></td>
+              <td style="text-align:center; border-right:1px solid var(--border);"><button class="btn-chain-sell" data-action="SELL" data-type="CE" data-strike="${r.strike}" title="SELL 1× ${r.strike} CE ${escHtml66(state.expiry || '')}" aria-label="SELL 1× ${r.strike} CE ${escHtml66(state.expiry || '')}">S</button></td>
               <td class="num" style="text-align:center; font-weight:700; background:${isAtm ? 'var(--teal-soft)' : '#f9fafb'};">
                 ${r.strike}${isAtm ? '<span class="badge-atm">ATM</span>' : ''}
               </td>
-              <td style="text-align:center; border-left:1px solid var(--border);"><button class="btn-chain-buy" data-action="BUY" data-type="PE" data-strike="${r.strike}">B</button></td>
-              <td style="text-align:center;"><button class="btn-chain-sell" data-action="SELL" data-type="PE" data-strike="${r.strike}">S</button></td>
-              <td class="num font-bold" ${r.putStale ? 'title="Stale last trade — outside no-arbitrage bounds for current spot"' : ''}>${r.putStale ? '~' : '' }${format(r.putLtp)}</td>
+              <td style="text-align:center; border-left:1px solid var(--border);"><button class="btn-chain-buy" data-action="BUY" data-type="PE" data-strike="${r.strike}" title="BUY 1× ${r.strike} PE ${escHtml66(state.expiry || '')}" aria-label="BUY 1× ${r.strike} PE ${escHtml66(state.expiry || '')}">B</button></td>
+              <td style="text-align:center;"><button class="btn-chain-sell" data-action="SELL" data-type="PE" data-strike="${r.strike}" title="SELL 1× ${r.strike} PE ${escHtml66(state.expiry || '')}" aria-label="SELL 1× ${r.strike} PE ${escHtml66(state.expiry || '')}">S</button></td>
+              <td class="num font-bold" ${r.putStale ? 'title="Stale last trade — outside no-arbitrage bounds for current spot"' : ''}>${r.putLtp > 0 ? ((r.putStale || !live85) ? '~' : '') + format(r.putLtp) : '—'}</td>
               <td class="num">${formatOi(r.putChgOi)}</td>
               <td class="num">${formatOi(r.putOi)}<div class="oi-bar pe"><div style="width:${pePct}%"></div></div></td>
               <td class="num">${greekFmt(g.put)}</td>
-              <td class="num">${r.putIv > 0 ? (r.putStale ? '~' : '') + r.putIv.toFixed(1) : '--'}</td>
+              <td class="num">${r.putIv > 0 ? ((r.putStale || !live85) ? '~' : '') + r.putIv.toFixed(1) : '—'}</td>
               <td class="num">${itmP}</td>
             </tr>
           `;
@@ -9642,7 +9654,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const el = $('#chainExpiryChips');
         if (!el) return;
         const list = (state.expiries || []).slice(0, 6);
-        el.innerHTML = list.map((d) => `<button type="button" class="btn small seg-btn" data-expiry="${escHtml66(d)}" aria-pressed="${d === state.expiry}" title="Show the chain for ${escHtml66(d)}">${escHtml66(d)}</button>`).join('');
+        el.innerHTML = list.map((d) => `<button type="button" class="btn small seg-btn" data-expiry="${escHtml66(d)}" aria-pressed="${d === state.expiry}" title="Strategy expiry ${escHtml66(d)} — moves &amp; reprices legs to ${escHtml66(d)}" aria-label="Strategy expiry ${escHtml66(d)} — moves and reprices legs">${escHtml66(d)}</button>`).join('');
       }
 
       function renderPayoffTable() {
@@ -10499,8 +10511,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
          saved is lost: working positions (nifty-portfolio-working-v1),
          builder inbox (nifty-portfolio-inbox-v1, consumed here) and
          closed trades (nifty-portfolio-trades-v1). Aggregate payoff
-         uses PayoffMath — the same math as Strategy Analysis, so a
-         single strategy's max profit/loss must match both places. */
+         uses PayoffMath — same math as Strategy Analysis for a single
+         expiry; mixed-expiry aggregates are n/a (adjust85). */
       const PF_WORKING = 'nifty-portfolio-working-v1';
       const PF_INBOX = 'nifty-portfolio-inbox-v1';
       const PF_CLOSED = 'nifty-portfolio-trades-v1';
@@ -10542,17 +10554,45 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       function pfStats(positions) {
         const legs = pfLegs(positions);
         const lot = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
-        const spot = getSpot() || getAtm() || PayoffMath.CONFIG.FALLBACK_SPOT;
+        const chainSpot85 = getSpot() || getAtm() || 0;
+        const spot = chainSpot85 || PayoffMath.CONFIG.FALLBACK_SPOT;
+        const spotFallback85 = !chainSpot85; /* adjust85 labelled fallback */
+        const expiries85 = [...new Set((positions || []).map((x) => x.expiry || '').filter(Boolean))];
+        const mixedExpiry85 = expiries85.length > 1;
         const priced = legs.length && legs.every((l) => Number.isFinite(l.entryPrice));
-        if (!priced) return { legs, lot, spot, priced: false, maxProfit: null, maxLoss: null, netPremium: null, pnlAtSpot: null };
+        if (!priced) return { legs, lot, spot, spotFallback: spotFallback85, expiries: expiries85, mixedExpiry: mixedExpiry85, priced: false, maxProfit: null, maxLoss: null, netPremium: null, pnlAtSpot: null };
+        const netPremium85 = legs.reduce((t, l) => t + l.entryPrice * l.qty * lot * (l.action === 'SELL' ? 1 : -1), 0);
+        if (mixedExpiry85) return { legs, lot, spot, spotFallback: spotFallback85, expiries: expiries85, mixedExpiry: true, priced: true,
+          maxProfit: null, maxLoss: null, maxProfitUnlimited: false, maxLossUnlimited: false, netPremium: netPremium85, pnlAtSpot: null }; /* adjust85 never single-expiry intrinsic as exact */
         const stats = computePayoffStats({ legs, lotSize: lot, spot, years: 30 / 365, vol: atmIvDecimal() });
         return {
-          legs, lot, spot, priced: true,
+          legs, lot, spot, spotFallback: spotFallback85, expiries: expiries85, mixedExpiry: false, priced: true,
           maxProfit: stats.maxProfit, maxLoss: stats.maxLoss,
           maxProfitUnlimited: stats.maxProfitUnlimited, maxLossUnlimited: stats.maxLossUnlimited, /* adjust82 */
-          netPremium: legs.reduce((t, l) => t + l.entryPrice * l.qty * lot * (l.action === 'SELL' ? 1 : -1), 0),
+          netPremium: netPremium85,
           pnlAtSpot: payoffOfLegs(legs, spot, lot)
         };
+      }
+      // adjust85 portfolio close pricing: LTP 0/missing/bounds-stale is
+      // UNPRICED (null), never a fake ₹0 exit. Expired intrinsic may be 0.
+      function pfClosePrice85(x, expired) {
+        if (!x || x.entryPrice == null || !Number.isFinite(Number(x.entryPrice))) return null;
+        const spot85 = getSpot() || 0;
+        if (expired) {
+          if (!(spot85 > 0)) return null;
+          const intr85 = x.type === 'CE' ? Math.max(0, spot85 - Number(x.strike)) : Math.max(0, Number(x.strike) - spot85);
+          return { price: intr85, basis: `intrinsic vs spot ${format(spot85, 1)} (expired settlement approx.)` };
+        }
+        const row85 = (state.chain?.records?.data || []).find((r) => r.expiryDate === (x.expiry || state.expiry) && Number(r.strikePrice) === Number(x.strike));
+        const ltp85 = Number(row85?.[x.type]?.lastPrice);
+        if (!Number.isFinite(ltp85) || ltp85 <= 0) return null;
+        const yrs85 = Math.max(0, timeToExpiryYearsFor(x.expiry || state.expiry) || 0);
+        if (PayoffMath.isStaleQuote && PayoffMath.isStaleQuote(x.type, spot85, Number(x.strike), yrs85, ltp85)) return null;
+        return { price: ltp85, basis: chainIsLive() ? 'live LTP' : `last-close LTP (${PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label})` };
+      }
+      function pfIstDate85() { return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10); }
+      function pfStructSig85(legs, expiry) {
+        return (legs || []).filter((l) => ['CE', 'PE'].includes(l.type)).map((l) => [l.action || l.side, l.type, Number(l.strike), Number(l.qty || l.lots || 1), l.expiry || expiry || ''].join('|')).sort().join(';');
       }
       function pfExpiryIso(expiry) {
         const t = String(expiry || '');
@@ -10591,6 +10631,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         ctx.clearRect(0, 0, w, h);
         const st = pfStats(positions);
         ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+        if (st.mixedExpiry) { ctx.fillStyle = '#64748b'; ctx.fillText('Mixed expiries — aggregate expiry payoff n/a; see per-expiry groups below.', w / 2, h / 2); return; } /* adjust85 */
         if (!st.priced) {
           ctx.fillStyle = '#64748b';
           ctx.fillText(positions.length ? 'Entry prices missing on some legs — aggregate payoff cannot be drawn yet.' : 'No open portfolio legs yet — add the current Strategy Builder legs to see the aggregate payoff.', w / 2, h / 2);
@@ -10635,31 +10676,32 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           sumEl.innerHTML = [
             ['Open strategies', String(groups.filter((g) => !pfIsExpired(g.expiry)).length) + (groups.some((g) => pfIsExpired(g.expiry)) ? ' (+' + groups.filter((g) => pfIsExpired(g.expiry)).length + ' expired — close/remove)' : '')],
             ['Open legs', String(livePositions.length)],
-            ['Net premium', agg.netPremium === null ? '--' : formatMoney(agg.netPremium)],
-            ['Max profit (current legs/prices)', fmtExt(agg.maxProfit, agg.maxProfitUnlimited)],
-            ['Max loss (current legs/prices)', fmtExt(agg.maxLoss, agg.maxLossUnlimited)],
-            ['Expiry P&L @ spot', agg.pnlAtSpot === null ? '--' : formatMoney(agg.pnlAtSpot)],
+            ['Net premium', agg.netPremium === null ? '— unpriced (entry prices incomplete)' : agg.netPremium > 0 ? formatMoney(agg.netPremium) + ' (net credit — received)' : agg.netPremium < 0 ? formatMoney(Math.abs(agg.netPremium)) + ' (net debit — paid)' : '₹0 (flat)'],
+            ['Max profit (current legs/prices)', agg.mixedExpiry ? 'n/a (mixed expiry — per-expiry groups below)' : fmtExt(agg.maxProfit, agg.maxProfitUnlimited)],
+            ['Max loss (current legs/prices)', agg.mixedExpiry ? 'n/a (mixed expiry — per-expiry groups below)' : fmtExt(agg.maxLoss, agg.maxLossUnlimited)],
+            ['Expiry P&L @ spot' + (agg.spotFallback ? ' (fallback spot — no chain)' : ''), agg.mixedExpiry ? 'n/a (mixed expiry — per-expiry groups below)' : agg.pnlAtSpot === null ? '— unpriced (entry prices incomplete)' : formatMoney(agg.pnlAtSpot)],
             ['Closed trades', String(closed.length)],
-            ['Realized (closed)', formatMoney(closed.reduce((t, x) => t + (Number.isFinite(Number(x.finalNetPnl)) && x.finalNetPnl !== null ? Number(x.finalNetPnl) : 0), 0))]
+            ['Realized (closed)', formatMoney(closed.reduce((t, x) => t + (x.finalNetPnl !== null && x.finalNetPnl !== undefined && Number.isFinite(Number(x.finalNetPnl)) ? Number(x.finalNetPnl) : 0), 0)) + (() => { const u85 = closed.filter((x) => x.finalNetPnl === null || x.finalNetPnl === undefined || !Number.isFinite(Number(x.finalNetPnl))).length; return u85 ? ` (excludes ${u85} unpriced closed row${u85 === 1 ? '' : 's'})` : ''; })()]
           ].map((kv) => `<span><span class="muted">${kv[0]}:</span> <strong>${kv[1]}</strong></span>`).join('');
         }
         const body = $('#pfOpenBody');
         if (body) {
           body.innerHTML = groups.length ? groups.map((g, gi) => {
             const st = pfStats(g.positions);
-            const detail = g.positions.map((x) => `${entrySourceMark(x.entrySource)}${pfEsc(x.side)} ${Number(x.lots) || 1}× ${pfEsc(x.type)} ${pfEsc(x.strike)} @ ${x.entryPrice == null ? '--' : Number(x.entryPrice).toFixed(2)}`).join('<br>');
+            const detail = g.positions.map((x) => `${entrySourceMark(x.entrySource)}${pfEsc(x.side)} ${Number(x.lots) || 1}× ${pfEsc(x.type)} ${pfEsc(x.strike)} @ ${x.entryPrice == null ? '— unpriced' : Number(x.entryPrice).toFixed(2)}`).join('<br>');
             const pfMtm = (() => { let t = 0, priced = 0; for (const x of g.positions) { const row = (state.chain?.records?.data || []).find((r) => r.expiryDate === (x.expiry || state.expiry) && Number(r.strikePrice) === Number(x.strike)); const ltp = Number(row?.[x.type]?.lastPrice); if (Number.isFinite(ltp) && ltp > 0 && x.entryPrice != null) { t += (ltp - Number(x.entryPrice)) * (x.side === 'BUY' ? 1 : -1) * Number(x.lots || 1) * (number($('#lotSize')?.value) || 65); priced++; } } return priced === g.positions.length && priced > 0 ? t : null; })();
             const pfExpired = pfIsExpired(g.expiry);
             const pfAdv = (!pfExpired && st.priced) ? adjAdviceFor(st.legs, g.name, pfMtm, g.expiry || state.expiry) : null;
-            const pfAdvLine = pfExpired ? `<br><span class="negative" style="font-size:10.5px;"><strong>EXPIRED ${pfEsc(g.expiry)}</strong> — not an open trade; Close settles at intrinsic vs current spot, or Remove.</span>` : pfAdv ? `<br><span style="font-size:10.5px;"><strong>Advisor: ${pfEsc(pfAdv.call)}</strong> <span class="muted">(${pfEsc(pfAdv.family)}${pfAdv.heuristic ? ', heuristic — not backtested' : ', validated plan'}) · PT ${pfAdv.plan.ptAmt ? '+' + formatMoney(pfAdv.plan.ptAmt) : '--'} · Stop ${pfAdv.plan.stopAmt ? '−' + formatMoney(pfAdv.plan.stopAmt) : '--'}${pfAdv.nearest ? ' · nearest: ' + pfEsc(pfAdv.nearest.label) : ''}</span></span>` : '';
-            return `<tr><td><strong>${pfEsc(g.name)}</strong><br><span class="muted">${pfEsc(g.book)}</span>${pfAdvLine}</td><td>${pfEsc(g.expiry || '--')}${pfExpired ? '<br><span class="negative"><strong>EXPIRED</strong></span>' : ''}</td><td class="num">${g.positions.length}</td><td>${detail}</td>`
-              + `<td class="num">${st.netPremium === null ? '--' : formatMoney(st.netPremium)}</td><td class="num positive">${pfExpired ? 'expired — not applicable' : fmtExt(st.maxProfit, st.maxProfitUnlimited)}</td><td class="num negative">${pfExpired ? 'expired — not applicable' : fmtExt(st.maxLoss, st.maxLossUnlimited)}</td>`
-              + `<td class="num ${(st.pnlAtSpot || 0) >= 0 ? 'positive' : 'negative'}">${pfExpired || st.pnlAtSpot === null ? '--' : formatMoney(st.pnlAtSpot)}</td>`
+            const pfAdvLine = pfExpired ? `<br><span class="negative" style="font-size:10.5px;"><strong>EXPIRED ${pfEsc(g.expiry)}</strong> — not an open trade; Close settles at intrinsic vs current spot, or Remove.</span>` : pfAdv ? `<br><span style="font-size:10.5px;"><strong>Advisor: ${pfEsc(pfAdv.call)}</strong> <span class="muted">(${pfEsc(pfAdv.family)}${pfAdv.heuristic ? ', heuristic — not backtested' : ', validated plan'}) · PT ${pfAdv.plan.ptAmt ? '+' + formatMoney(pfAdv.plan.ptAmt) : '— n/a'} · Stop ${pfAdv.plan.stopAmt ? '−' + formatMoney(pfAdv.plan.stopAmt) : '— n/a'}${pfAdv.nearest ? ' · nearest: ' + pfEsc(pfAdv.nearest.label) : ''}</span></span>` : '';
+            return `<tr><td><strong>${pfEsc(g.name)}</strong><br><span class="muted">${pfEsc(g.book)}</span>${pfAdvLine}</td><td>${pfEsc(g.expiry || '— no expiry')}${pfExpired ? '<br><span class="negative"><strong>EXPIRED</strong></span>' : ''}</td><td class="num">${g.positions.length}</td><td>${detail}</td>`
+              + `<td class="num">${st.netPremium === null ? '— unpriced' : st.netPremium > 0 ? formatMoney(st.netPremium) + ' credit' : st.netPremium < 0 ? formatMoney(Math.abs(st.netPremium)) + ' debit' : '₹0 flat'}</td><td class="num positive">${pfExpired ? 'expired — not applicable' : fmtExt(st.maxProfit, st.maxProfitUnlimited)}</td><td class="num negative">${pfExpired ? 'expired — not applicable' : fmtExt(st.maxLoss, st.maxLossUnlimited)}</td>`
+              + `<td class="num ${(st.pnlAtSpot || 0) >= 0 ? 'positive' : 'negative'}">${pfExpired ? '— expired' : st.pnlAtSpot === null ? '— unpriced' : formatMoney(st.pnlAtSpot)}</td>`
               + `<td style="white-space:nowrap;"><button class="btn small" type="button" data-pf-close="${gi}">Close</button> <button class="btn small" type="button" data-pf-remove="${gi}">Remove</button></td></tr>`;
           }).join('') : '<tr><td colspan="9">No open portfolio strategies yet — load a strategy and click “Add current Strategy Builder legs”, or Save Paper Trade.</td></tr>';
           body.querySelectorAll('[data-pf-remove]').forEach((btn) => btn.addEventListener('click', () => {
             const g = groups[Number(btn.getAttribute('data-pf-remove'))];
             if (!g) return;
+            if (!confirm(`Remove ${g.name} (${g.positions.length} leg(s), expiry ${g.expiry || '— no expiry'}) from Portfolio? This deletes the saved paper position without recording realized P&L.`)) return; /* adjust85 */
             const drop = new Set(g.positions);
             pfWrite(PF_WORKING, pfPositions().filter((x) => !drop.has(x) && !g.positions.some((y) => y.id && y.id === x.id)));
             renderOnePagePortfolio();
@@ -10673,35 +10715,31 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             const lot = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
             let realized = 0, priced = true;
             const pfExpiredClose = pfIsExpired(g.expiry);
-            const pfSpot = getSpot();
+            const bases85 = [];
             for (const x of g.positions) {
-              const row = (state.chain?.records?.data || []).find((r) => r.expiryDate === (x.expiry || state.expiry) && Number(r.strikePrice) === Number(x.strike));
-              let ltp = Number(row?.[x.type]?.lastPrice);
-              if (pfExpiredClose && pfSpot > 0) {
-                // Past expiry has no chain row: settle at intrinsic vs
-                // current spot (labelled in the toast), never unknown.
-                ltp = x.type === 'CE' ? Math.max(0, pfSpot - Number(x.strike)) : Math.max(0, Number(x.strike) - pfSpot);
-              }
-              if (!Number.isFinite(ltp) || ltp < 0 || x.entryPrice == null) { priced = false; break; }
-              realized += (ltp - Number(x.entryPrice)) * (x.side === 'BUY' ? 1 : -1) * Number(x.lots || 1) * lot;
+              const cp85 = pfClosePrice85(x, pfExpiredClose); /* adjust85 LTP 0/missing/bounds-stale = unpriced */
+              if (!cp85) { priced = false; bases85.push(`${x.side} ${x.strike} ${x.type}: — unpriced`); continue; }
+              bases85.push(`${x.side} ${x.strike} ${x.type} @ ₹${cp85.price.toFixed(2)} (${cp85.basis})`);
+              realized += (cp85.price - Number(x.entryPrice)) * (x.side === 'BUY' ? 1 : -1) * Number(x.lots || 1) * lot;
             }
+            if (!confirm(`Close ${g.name} (paper, expiry ${g.expiry || '— no expiry'}) on ${pfIstDate85()} IST?\nPrice basis: ${bases85.join('; ')}.\n${priced ? 'Realized ' + formatMoney(realized) + '.' : 'A leg is unpriced — realized P&L will be recorded as unknown, never a fake ₹0 exit.'}`)) return; /* adjust85 confirm basis+date */
             const closedList = pfRead(PF_CLOSED);
             closedList.push({
               name: g.name, source: 'portfolio-tab', portfolio: g.book, status: 'closed',
               startDate: '', expiry: g.expiry,
               legs: g.positions.map((x) => `${x.side} ${x.lots || 1} ${x.type} ${x.strike}`).join(' · '),
               finalNetPnl: priced ? Math.round(realized * 100) / 100 : null,
-              exitDate: new Date().toISOString().slice(0, 10), createdAt: new Date().toISOString()
+              exitDate: pfIstDate85(), createdAt: new Date().toISOString() /* adjust85 IST exit date */
             });
             if (!pfWrite(PF_CLOSED, closedList)) { toast('Could not save the closed trade — browser storage unavailable.'); return; }
             pfWrite(PF_WORKING, pfPositions().filter((x) => !g.positions.some((y) => y.id && y.id === x.id)));
             renderOnePagePortfolio();
-            toast(priced ? `Closed ${g.name} — realized ${formatMoney(realized)} ${pfExpiredClose ? 'at intrinsic vs current spot (expired settlement approx.)' : 'at current LTP'}.` : `Closed ${g.name} — a leg had no live price, so realized P&L is recorded as unknown.`);
+            toast(priced ? `Closed ${g.name} — realized ${formatMoney(realized)} (${bases85.join('; ')}; ${pfIstDate85()} IST).` : `Closed ${g.name} — a leg was unpriced (LTP 0/missing/bounds-stale), so realized P&L is recorded as unknown, never ₹0.`);
           }));
         }
         const cbody = $('#pfClosedBody');
         if (cbody) {
-          cbody.innerHTML = closed.length ? closed.slice().reverse().map((x) => `<tr><td>${pfEsc(String(x.exitDate || x.createdAt || '').slice(0, 10))}</td><td>${pfEsc(x.name || 'Custom legs')}</td><td>${pfEsc(x.expiry || '--')}</td><td class="num ${Number(x.finalNetPnl) >= 0 ? 'positive' : 'negative'}">${x.finalNetPnl === null || x.finalNetPnl === undefined ? '-- (unpriced)' : formatMoney(Number(x.finalNetPnl))}</td><td>${pfEsc(x.source || '--')}</td></tr>`).join('')
+          cbody.innerHTML = closed.length ? closed.slice().reverse().map((x) => `<tr><td>${pfEsc(String(x.exitDate || x.createdAt || '').slice(0, 10) || '— no date')}</td><td>${pfEsc(x.name || 'Custom legs')}</td><td>${pfEsc(x.expiry || '— no expiry')}</td><td class="num ${Number(x.finalNetPnl) >= 0 ? 'positive' : 'negative'}">${x.finalNetPnl === null || x.finalNetPnl === undefined ? '— unpriced (unknown)' : formatMoney(Number(x.finalNetPnl))}</td><td>${pfEsc(x.source || '— no source')}</td></tr>`).join('')
             : '<tr><td colspan="5">No closed trades yet.</td></tr>';
         }
         pfDrawChart(livePositions);
@@ -10733,9 +10771,15 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       window.addLegsToPortfolio = addLegsToPortfolio;
       $('#pfAddCurrentBtn')?.addEventListener('click', () => {
         if (!state.legs.length) { toast('Load a strategy in Strategy Builder first.'); return; }
-        if (addLegsToPortfolio(state.legs, state.activeTemplateName || 'Custom legs', state.expiry)) {
+        const fut85 = state.legs.filter((l) => l.type === 'FUT').length;
+        const optLegs85 = state.legs.filter((l) => ['CE', 'PE'].includes(l.type));
+        if (!optLegs85.length) { toast(`Nothing added: ${fut85} FUT leg(s) are excluded from Portfolio (options only).`); return; }
+        const sig85 = pfStructSig85(optLegs85, state.expiry);
+        const dup85 = pfGroups(pfPositions()).some((g) => pfStructSig85(g.positions, g.expiry) === sig85);
+        if (dup85) { toast('Already in Portfolio — identical structure (action/type/strike/qty/expiry) exists; no duplicate added.'); return; } /* adjust85 */
+        if (addLegsToPortfolio(optLegs85, state.activeTemplateName || 'Custom legs', state.expiry)) {
           renderOnePagePortfolio();
-          toast('Added to Portfolio: ' + (state.activeTemplateName || 'Custom legs') + ' (' + state.legs.length + ' legs).');
+          toast('Added to Portfolio: ' + (state.activeTemplateName || 'Custom legs') + ' (' + optLegs85.length + ' legs)' + (fut85 ? ` — ${fut85} FUT leg(s) excluded (options only).` : '.'));
         } else toast('Could not save to Portfolio — browser storage unavailable.');
       });
       $('#pfRefreshBtn')?.addEventListener('click', () => renderOnePagePortfolio());
@@ -10996,7 +11040,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (!body) return null;
         const r = bestNowRanking();
         if (!r) { body.textContent = 'Strategy rows not loaded yet.'; return null; }
-        const head = `<div>Spot <b>${r.spot ? format(r.spot, 1) : '--'}</b> · IV Rank <b>${r.ivr == null ? (r.regStale44 ? '— (stale, history ends ' + r.regLastIso44 + ')' : '— (history not loaded)') : r.ivr.toFixed(1) + '% → ' + r.regime + ' IV regime (market context only — IV-Rank Selector deleted adjust70, not loadable)'}</b> · PCR (OI) <b>${r.pcr == null ? '—' : r.pcr.toFixed(2)}</b> · Trend <b>${r.trend}</b> (EMA-50 + PCR, heuristic)</div>`
+        const staleBn85 = (() => { try { return !!marketSnapshot().chainStale; } catch (_) { return !chainIsLive(); } })(); /* adjust85 */
+        const head = `<div>${staleBn85 ? '<b>Stale/last-close chain — preview only, Deploy Unknown (no deploy recommendation).</b> ' : ''}Spot <b>${r.spot ? (staleBn85 ? '~' : '') + format(r.spot, 1) + (staleBn85 ? ' (last close)' : '') : '— n/a'}</b> · IV Rank <b>${r.ivr == null ? (r.regStale44 ? '— (stale, history ends ' + r.regLastIso44 + ')' : '— (history not loaded)') : r.ivr.toFixed(1) + '% → ' + r.regime + ' IV regime (market context only — IV-Rank Selector deleted adjust70, not loadable)'}</b> · PCR (OI) <b>${r.pcr == null ? '— n/a' : (staleBn85 ? '~' : '') + r.pcr.toFixed(2) + (staleBn85 ? ' (last close)' : '')}</b> · Trend <b>${r.trend}</b> (EMA-50 + PCR, heuristic)</div>`
           + (r.trend === 'bearish' ? '<div class="negative"><b>Bearish tape:</b> both 1:4 rows are bullish structures — defined-risk Profit Breakout Hedge first, or wait; do not force a ratio entry.</div>' : '');
         // adjust57: only loaded row in BOTH panels (not the other two)
         const __loadedIdx57 = r.rows.findIndex(x=>x.t.name===state.activeTemplateName);
@@ -11007,8 +11052,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const t = row.t;
           const enc = encodeURIComponent(t.name);
           const pdBn55 = t.dte45Trades ? t.dte45FullNet / t.dte45Trades / (t.exitDte === 21 ? 24 : 45) : null;
-          return `<div style="border-top:1px solid var(--border);border-left:4px solid ${i === 0 ? '#16a34a' : '#dc2626'};background:${i === 0 ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.05)'};padding:6px 8px;">
-            <div><b>#${i + 1} ${pfEsc(t.name)}</b> <span class="muted">score ${Number(row.score).toLocaleString('en-IN')}</span>${i === 0 ? ' <strong style="color:#15803d;">★ BEST TO DEPLOY (check Deploy gate)</strong>' : ''}${t.name===state.activeTemplateName ? ' <strong>● LOADED</strong>' : ''}</div>
+          return `<div style="border-top:1px solid var(--border);border-left:4px solid ${i === 0 ? (staleBn85 ? '#d97706' : '#16a34a') : '#dc2626'};background:${i === 0 ? (staleBn85 ? 'rgba(217,119,6,0.10)' : 'rgba(34,197,94,0.12)') : 'rgba(239,68,68,0.05)'};padding:6px 8px;">
+            <div><b>#${i + 1} ${pfEsc(t.name)}</b> <span class="muted">score ${Number(row.score).toLocaleString('en-IN')}</span>${i === 0 ? (staleBn85 ? ' <strong style="color:#b45309;">★ HIGHEST RANKED — preview only (stale, not deploy)</strong>' : ' <strong style="color:#15803d;">★ BEST TO DEPLOY (check Deploy gate)</strong>') : ''}${t.name===state.activeTemplateName ? ' <strong>● LOADED</strong>' : ''}</div>
             <div>Stored 45-DTE after-tax: <b class="${t.dte45FullNet >= 0 ? 'positive' : 'negative'}">${formatMoney(t.dte45FullNet)}</b> · ${Number(t.dte45Win).toFixed(1)}% win · ${t.dte45Trades} trades · worst ${formatMoney(t.dte45Worst)} · DD ${formatMoney(-Math.abs(t.dte45DD))}${pdBn55 != null ? ` · <strong style="color:${i === 0 ? '#15803d' : '#dc2626'};">avg ${pdBn55 >= 0 ? '+' : ''}${formatMoney(Math.round(pdBn55))}/day</strong>` : ''}</div>
             <div class="muted">${row.reasons.map(pfEsc).join(' · ')}</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
@@ -11016,7 +11061,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               <button class="btn small ghost" type="button" data-best-act="paper" data-best-name="${enc}">Load + Add to Paper/Portfolio</button>
             </div></div>`;
         }).join('')
-          + '<div class="muted" style="margin-top:4px;">Ranking aid only — check expiry (~45 DTE), margin and the row note before trading. Simulations with management applied are in Backtest Results below each row.</div>';
+          + '<div class="muted" style="margin-top:4px;">' + (staleBn85 ? 'Stale chain: ranking is a last-close preview only — Deploy Unknown until a fresh live chain. ' : '') + 'Ranking aid only — check expiry (~45 DTE), margin and the row note before trading. Simulations with management applied are in Backtest Results below each row.</div>';
         return r;
       }
       function bestNowLoad(name, addPaper) {
@@ -11968,7 +12013,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <tr>
               <td><strong>${escHtml66(leg.action)} ${escHtml66(leg.qty)}x ${escHtml66(leg.strike)} ${escHtml66(leg.type)}</strong></td>
               <td class="num">${legDelta.toFixed(2)}</td>
-              <td class="num">${legGamma.toFixed(4)}</td>
+              <td class="num">${legGamma.toFixed(5)}</td>
               <td class="num ${legTheta >= 0 ? 'positive' : 'negative'}">${formatMoney(legTheta)}</td>
               <td class="num">${formatMoney(legVega)}</td>
               <td class="num">${hasEntryPrice(leg) ? format(Number(leg.entryPrice)) : '--'}</td>
@@ -11983,7 +12028,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           <tr style="background:#f2f5f8; font-weight:700; border-top:2px solid var(--border-strong);">
             <td>NET POSITION GREEKS</td>
             <td class="num ${netDelta >= 0 ? 'positive' : 'negative'}">${netDelta.toFixed(2)}</td>
-            <td class="num">${netGamma.toFixed(4)}</td>
+            <td class="num">${netGamma.toFixed(5)}</td>
             <td class="num ${netTheta >= 0 ? 'positive' : 'negative'}">${formatMoney(netTheta)}</td>
             <td class="num">${formatMoney(netVega)}</td>
             <td class="num">--</td>
@@ -13104,7 +13149,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (!state.chain?.records?.data?.length) return null;
         const skew = buildSkewData();
         const __reg29 = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
-        return { vix: getLiveVix(), pcr: getPCR(), ivPct: skew ? Number(skew.ivPct) : NaN, regime: classifyRegime(), chainStale: state.dataSourceState !== 'connected' || PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale, chainLabel: PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label,
+        return { vix: getLiveVix(), pcr: getPCR(), ivPct: skew ? Number(skew.ivPct) : NaN, regime: classifyRegime(), chainStale: state.dataSourceState !== 'connected' || PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale || !chainIsLive(), /* adjust85 market-closed = stale: Exec/Best-Now/Deploy agree with Option Chain chainIsLive; genuinely live fresh unchanged */ chainLabel: PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label,
           trendSpot: __reg29 ? __reg29.spot : null, ema50: __reg29 ? __reg29.ema : null };
       }
       // ── Canvas regime (round 10, A1) ──
@@ -13304,6 +13349,18 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (t.weeklyResearch) return { cls: 'dep-no', text: 'Deploy: No — weekly research row, not deploy-validated (7-DTE entry, grid-selected, model marks); preview/paper load only', title: 'Weekly Strangle bucket is research only: 101 weekly expiries, grid-selected management, model marks, uncapped tails. Not validated for deploy; load for preview/paper only.', deployText: 'Deploy: No — weekly research', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Weekly research row: no deploy gate passes.' };
         if (mkt.chainStale) { const __reg47=(t.canvasRegime||t.ivRankSelector)?computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10)):null; const __histStale47=__reg47&&typeof regimeStale44==='function'&&regimeStale44(__reg47);
           return { cls:'dep-unk', loadBlocked: !!__histStale47, loadBlockReason: __histStale47?`Regime data stale — history ends ${__reg47.iso}; today's gate unknown.`:'', text:'Deploy: Unknown — market data stale ('+(mkt.chainLabel||'last close')+'); preview/paper load only', title:'Chain is not live ('+(mkt.chainLabel||'stale')+'), so no Deploy Yes can be issued. Load preview/paper only; re-check on live chain.', deployText:'Deploy: Unknown — stale data', ivText:'IV share '+ivTxt, ivTitle:ivDef+'Stale chain: deploy verdict withheld.' }; }
+        // adjust85 win/profit gate (hard numeric gate): Deploy Yes needs
+        // stored win >=75% AND profit on the row's NAMED measure.
+        {
+          const has45_85 = Number.isFinite(t.dte45FullNet) || Number.isFinite(t.dte45Win);
+          const meas85 = has45_85 ? '45-DTE after-tax' : (Number.isFinite(t.rollingNet) || Number.isFinite(t.rollingWin)) ? 'rolling' : null;
+          const win85 = has45_85 ? Number(t.dte45Win) : Number(t.rollingWin);
+          const pnl85 = has45_85 ? Number(t.dte45FullNet) : Number(t.rollingNet);
+          const gate85 = (reason85) => ({ cls: 'dep-no', text: 'Deploy: No — ' + reason85, title: reason85 + '. Gate: win ≥75% and profitable after full costs on the named measure; win rate alone never passes.', deployText: 'Deploy: No — ' + reason85, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for this row: ≥75% win + profit on named measure.' });
+          if (!meas85 || !Number.isFinite(win85)) return gate85('win unknown on named measure (no stored 45-DTE after-tax or rolling win) — cannot Deploy Yes');
+          if (win85 < 75) return gate85(`win ${win85.toFixed(1)}% (${meas85}) below 75% gate`);
+          if (!Number.isFinite(pnl85) || pnl85 <= 0) return gate85(`unprofitable on ${meas85} (${Number.isFinite(pnl85) ? formatMoney(pnl85) : 'profit unknown'}) despite ${win85.toFixed(1)}% win (${meas85})`);
+        }
         // adjust25 tenor gate: validated ~45-DTE rows deploy No outside 38-52.
         const __dte25 = (typeof expiryDte === 'function') ? expiryDte(state.expiry) : null;
         const __validated25 = Number.isFinite(t.dte45FullNet) && !t.ivRankSelector && !t.canvasRegime; // regime rows check tenor after regime below, so the named block reason is the first failing gate
@@ -13692,7 +13749,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               acc.theta += l.greeks.theta * mult; acc.vega += l.greeks.vega * mult;
               return acc;
             }, { delta: 0, gamma: 0, theta: 0, vega: 0 });
-            greeksHtml = `<span><strong>Greeks (net, per set):</strong> Δ delta ${net_g.delta.toFixed(0)} · Γ gamma ${net_g.gamma.toFixed(2)} · θ theta/day ${formatMoney(net_g.theta)} · ν vega ${formatMoney(net_g.vega)}</span>`;
+            greeksHtml = `<span><strong>Greeks (net, per set):</strong> Δ delta ${net_g.delta.toFixed(2)} · Γ gamma ${net_g.gamma.toFixed(4)} · θ theta/day ${formatMoney(net_g.theta)} · ν vega ${formatMoney(net_g.vega)}</span>`;
             // Adjust55: all check-data as tiles — credit, profit, gamma, rest.
             const tile55 = (k, v, cls) => `<div style="border:1px solid var(--border);border-radius:6px;padding:5px 7px;min-width:104px;flex:1;"><div class="muted" style="font-size:9.5px;text-transform:uppercase;letter-spacing:.04em;">${k}</div><div class="${cls || ''}" style="font-weight:800;font-size:12.5px;">${v}</div></div>`;
             statsHtml = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;">`
@@ -13702,8 +13759,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               + tile55('Breakeven(s)', stats.breakevens.length ? stats.breakevens.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : 'none in payoff range')
               + tile55('POP (model, not win%)', stats.pop != null ? (stats.pop>=99.5?'— ≥99.5% suppressed':stats.pop.toFixed(1) + '%') : 'not calculated — preview legs unpriced')
               + tile55(loaded ? 'Margin est. / take amt (loaded entry basis)' : 'Margin est. / take amt (chain LTP/~model per leg)', margin != null ? formatMoney(margin) + marginBasis82 + '; ' + netCash84(net) + ' inside, no buffer added' : 'not calculated — preview legs unpriced') /* adjust82 take-amt composition on the face, equation gated to defined-risk branch */
-              + tile55('Δ Delta', net_g.delta.toFixed(0))
-              + tile55('Γ Gamma', net_g.gamma.toFixed(2))
+              + tile55('Δ Delta', net_g.delta.toFixed(2))
+              + tile55('Γ Gamma', net_g.gamma.toFixed(4))
               + tile55('θ Theta / day', formatMoney(net_g.theta), net_g.theta >= 0 ? 'positive' : 'negative')
               + tile55('ν Vega', formatMoney(net_g.vega))
               + `</div><div class="muted" style="font-size:10px;">${loaded ? 'Entry prices as loaded' : 'Preview at current LTP / ~model'} · Greeks net per set at current spot/IV · margin is est., not broker SPAN — check broker margin before ordering. List-row Margin ~ and ROI Investment are the ~model preview basis (flat ATM-IV model legs, same number as each other); this tile is ${loaded ? 'loaded entry-price' : 'chain LTP/~model per leg (smile/last-close)'} basis${(() => { try { const cm82 = (typeof cardMarginValue === 'function') ? cardMarginValue(t) : null; return (cm82 != null && margin != null && cm82 !== margin) ? ' — here ' + formatMoney(margin) + ' vs list/ROI ' + formatMoney(cm82) + ', difference ' + formatMoney(margin - cm82) + ' — mainly the net-premium (credit/debit) difference between the two price bases, plus any strike/width difference (anchored/loaded strikes vs fixed preview offsets)' : ((cm82 != null && margin != null && cm82 === margin) ? ' — here both bases agree' : ' — one basis not calculated yet, so no agreement is claimed'); /* adjust82 */ } catch (_) { return ''; } })()}. One estimateMargin path, two named bases; neither is broker SPAN.</div>`;
@@ -14808,12 +14865,13 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const atm = getAtm();
         const atmRow = rows.find((r) => r.strike === atm);
         const atmIv = atmRow ? (atmRow.callIv || atmRow.putIv || 0) : 0;
-        set('dashAtmIv', atmIv > 0 ? (state.chainSource === 'simulated' ? '~sim ' : '') + atmIv.toFixed(1) + '%' : '~default 15.0%');
+        const staleDash85 = PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale || state.dataSourceState !== 'connected'; const tilde85 = staleDash85 ? '~' : ''; /* adjust85 */
+        set('dashAtmIv', atmIv > 0 ? (state.chainSource === 'simulated' ? '~sim ' : tilde85) + atmIv.toFixed(1) + '%' + (staleDash85 ? ' (last close)' : '') : '~default 15.0% (not live)');
         // Keep the fetched VIX in dashVixValue: every strip refresh recomputes
         // from state, so a one-time fetch that is not stored would be wiped
         // back to '--' by the next refresh.
         const vix = Number(state.chain?.records?.indiaVIX?.lastPrice) || parseFloat(txt('liveVIX')) || dashVixValue || 0;
-        set('dashVix', vix > 0 ? vix.toFixed(2) : '--');
+        set('dashVix', vix > 0 ? tilde85 + vix.toFixed(2) + (staleDash85 ? ' (last close)' : '') : '— n/a (no VIX)');
         if (vix <= 0 && !dashVixFetchStarted) {
           // India VIX is not in the NSE snapshot payload — fetch it once
           // from the server's Yahoo quote proxy and fill the strip.
@@ -14821,7 +14879,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           fetch('/api/quote?symbol=%5EINDIAVIX').then((r) => r.json()).then((d) => {
             const v = Number(d && d.price);
             if (v > 0) {
-              dashVixValue = v; set('dashVix', v.toFixed(2));
+              dashVixValue = v; const staleVix85 = PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale || state.dataSourceState !== 'connected' || !chainIsLive(); set('dashVix', (staleVix85 ? '~' : '') + v.toFixed(2) + (staleVix85 ? ' (last close)' : '')); /* adjust85 async VIX suffix like other dash values */
               // The VIX arrives AFTER the chain load, which already rendered
               // the strategy list and the exec summary with getLiveVix() ===
               // null ("Unknown — no live VIX" / "Unknown (--)"). Refresh both
@@ -14834,7 +14892,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const ocDash45 = window.PayoffMath && PayoffMath.oiContext ? PayoffMath.oiContext(rows, spot || 1) : null;
         const totalCallOi = ocDash45 ? ocDash45.totalCallOi : 0;
         const totalPutOi = ocDash45 ? ocDash45.totalPutOi : 0;
-        set('dashPcr', ocDash45 && ocDash45.pcr != null ? ocDash45.pcr.toFixed(2) : '--');
+        set('dashPcr', ocDash45 && ocDash45.pcr != null ? tilde85 + ocDash45.pcr.toFixed(2) + (staleDash85 ? ' (last close)' : '') : '— n/a (no chain OI)');
         (function () { var el = document.getElementById('niftyTrendStrip'); if (!el) return;
           var pcrN = ocDash45 && ocDash45.pcr != null ? ocDash45.pcr : NaN;
           var oc39 = (window.PayoffMath && PayoffMath.oiContext) ? PayoffMath.oiContext(rows, spot) : null;
@@ -14882,14 +14940,14 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             + '</div>';
         })();
         const skew = buildSkewData();
-        set('dashIvPct', (skew && atmIv > 0 && skew.ivPct != null) ? String(skew.ivPct) + '%' : '--');
+        set('dashIvPct', (skew && atmIv > 0 && skew.ivPct != null) ? tilde85 + String(skew.ivPct) + '%' : '— n/a');
         const mp = getMaxPain();
-        set('dashMaxPain', mp ? format(mp) : (txt('liveMaxPain') || '--'));
+        set('dashMaxPain', mp ? tilde85 + format(mp) + (staleDash85 ? ' (last close)' : '') : (txt('liveMaxPain') || '— n/a'));
         const cleanSpot = Number(String(spot).replace(/,/g, ""));
         // Same expectedMoveSigma path as analysis/scenario (selected-expiry
         // horizon here; analysis/scenario use the legs' effective expiry).
         const dashSigma = expectedMoveSigma(cleanSpot);
-        set('dashRange', dashSigma !== null ? `${format(Math.round(cleanSpot - dashSigma))} – ${format(Math.round(cleanSpot + dashSigma))}` : '--');
+        set('dashRange', dashSigma !== null ? `${tilde85}${format(Math.round(cleanSpot - dashSigma))} – ${format(Math.round(cleanSpot + dashSigma))}${staleDash85 ? ' (last close)' : ''}` : '— n/a (no spot/IV)');
         // Spot % change vs the previous daily close (real NSE closes from
         // chain-data-daily.csv — the same series the backtests run on).
         const histObs = window.historicalCsv?.observations || [];
@@ -14904,7 +14962,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // Futures premium/discount: no live futures feed on the free stack,
         // so this stays '—' rather than showing a premium off the manual
         // futures-price input (its default is stale).
-        set('dashFut', '—');
+        set('dashFut', 'Unavailable — no futures feed'); /* adjust85 never bare dash */
         set('dashLot', String(number($('#lotSize').value) || 65));
         const dteNow = state.expiry ? expiryDte(state.expiry) : null; /* adjust78 calendar DTE */
         set('dashDte', dteNow !== null ? String(dteNow) + 'd' : '--');
@@ -15796,7 +15854,11 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const type = btn.dataset.type;
         const strike = Number(btn.dataset.strike);
         addLeg(action, type, strike, 1);
-        toast(`Added ${action} ${strike} ${type} to strategy.`);
+        const leg85 = state.legs[state.legs.length - 1] || {};
+        const src85 = leg85.entryPriceSource;
+        const basis85 = src85 === 'model' ? '~model' : src85 === 'live' ? 'live LTP' : src85 === 'cached' ? '~cached last close' : src85 === 'manual' ? 'manual' : '~last close';
+        const px85 = leg85.entryPrice != null && Number.isFinite(Number(leg85.entryPrice)) ? `${src85 === 'live' ? '' : '~'}₹${Number(leg85.entryPrice).toFixed(2)} (${basis85})` : '— unpriced (no quote/model)';
+        toast(`Added ${action} 1× ${strike} ${type} ${state.expiry || ''} @ ${px85} — view in Strategy Builder Positions.`); /* adjust85 exact B/S */
       });
 
       $('#jumpAtmBtn').addEventListener('click', () => {
@@ -15824,8 +15886,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const sel = $('#expirySelect');
         sel.value = btn.dataset.expiry;
         sel.dispatchEvent(new Event('change'));
+        toast(`Strategy expiry → ${btn.dataset.expiry}: legs moved & repriced to ${btn.dataset.expiry} (~model/last close until that chain loads).`); /* adjust85 */
       });
-      $('#chainRefreshBtn').addEventListener('click', () => { fetchChain(); toast('Refreshing live chain…'); });
+      $('#chainRefreshBtn').addEventListener('click', () => { fetchChain(); toast('Refreshing chain… (live only in market hours with a fresh timestamp; otherwise last close)'); });
       function syncChainExpirySelect() {
         const sel = $('#chainExpirySelect'), main = $('#expirySelect');
         if (!sel || !main) return;
@@ -15840,6 +15903,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (!main) return;
         main.value = e.target.value;
         main.dispatchEvent(new Event('change'));
+        toast(`Strategy expiry → ${e.target.value}: legs moved & repriced to ${e.target.value} (~model/last close until that chain loads).`); /* adjust85 */
       });
 
       // Futures Chart tab controls (range + fan toggle).
@@ -19918,7 +19982,7 @@ function finishBacktest() {
         { id: 'putSellBot', name: 'Put Sell OI Bot', regime: ['RANGING', 'TRENDING_UP'], desc: 'Sells PE at highest Put OI strike, rolls on unwind', color: 'var(--green)', active: false },
         { id: 'callSellBot', name: 'Call Sell OI Bot', regime: ['RANGING', 'TRENDING_DOWN'], desc: 'Sells CE at highest Call OI strike, rolls on unwind', color: 'var(--red)', active: false },
         { id: 'maxPainBot', name: 'Max Pain Pin Bot', regime: ['RANGING'], desc: 'Strangles around Max Pain 2-3 days before expiry', color: 'var(--violet)', active: false },
-        { id: 'pcrContrarian', name: 'PCR Contrarian Bot', regime: ['RANGING', 'HIGH_VOL'], desc: 'Extreme PCR (>1.3/<0.7) → opposite side credit spread', color: 'var(--amber)', active: false },
+        { id: 'pcrContrarian', name: 'PCR Contrarian Bot', regime: ['RANGING', 'HIGH_VOL'], desc: 'Extreme PCR (>1.3/<0.7) heuristic positioning — not validated, no directive', color: 'var(--amber)', active: false },
         { id: 'vixMeanRev', name: 'VIX Mean Reversion Bot', regime: ['HIGH_VOL', 'CRASH'], desc: 'Sells IV spike (VIX>25), buys back at mean', color: 'var(--violet)', active: false },
         { id: 'volCrush', name: 'Vol Crush Bot', regime: ['HIGH_VOL'], desc: 'Sell IV when VIX > 18, iron fly tight wings for vol crush', color: 'var(--amber)', active: false },
         { id: 'eventBot', name: 'Event Vol Crush Bot', regime: ['HIGH_VOL'], desc: 'Pre-event straddle/iron fly, exit post-event IV crush', color: 'var(--blue)', active: false },
@@ -20186,7 +20250,7 @@ function finishBacktest() {
           case 'pcrContrarian': // PCR Contrarian
             if (pcr != null && pcr > 1.3) {
               return {
-                reason: `PCR ${(pcr==null?'--':pcr.toFixed(2))} > 1.3 (extreme put writing). Contrarian: Bear Call Spread.`,
+                reason: `PCR heuristic (not validated): ${pcr.toFixed(2)} > 1.3 put-OI heavy, contrarian caution — preview Bear Call Spread only, check Deploy gate.`,
                 legs: [
                   { action: 'SELL', type: 'CE', strike: atm + 200, qty: 1 },
                   { action: 'BUY', type: 'CE', strike: atm + 400, qty: 1 }
@@ -20194,7 +20258,7 @@ function finishBacktest() {
               };
             } else if (pcr != null && pcr < 0.7) {
               return {
-                reason: `PCR ${(pcr==null?'--':pcr.toFixed(2))} < 0.7 (extreme call writing). Contrarian: Bull Put Spread.`,
+                reason: `PCR heuristic (not validated): ${pcr.toFixed(2)} < 0.7 call-OI heavy, contrarian caution — preview Bull Put Spread only, check Deploy gate.`,
                 legs: [
                   { action: 'SELL', type: 'PE', strike: atm - 200, qty: 1 },
                   { action: 'BUY', type: 'PE', strike: atm - 400, qty: 1 }
@@ -20396,20 +20460,21 @@ function finishBacktest() {
          if (pcr != null && (pcr < 0.7 || pcr > 1.3)) alerts.push('PCR extreme');
          if (Math.abs(spot - maxPain) > 200) alerts.push('Spot far from max pain');
          if (!alerts.length) alerts.push('None');
+         const stale85 = (() => { try { return !!marketSnapshot().chainStale; } catch (_) { return !chainIsLive(); } })(); /* adjust85 */
          const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
-         set('execRegime', regime);
-         set('execVol', vix === null ? volState + ' (--)' : volState + ' (' + vix.toFixed(1) + ')');
-         set('execStrategy', rec);
+         set('execRegime', stale85 ? regime + ' (~last close — not live)' : regime);
+         set('execVol', vix === null ? volState + ' (VIX — n/a)' : volState + ' (VIX ' + (stale85 ? '~' : '') + vix.toFixed(1) + (stale85 ? ', last close' : '') + ')'); /* adjust85 VIX named */
+         set('execStrategy', stale85 ? 'Unknown — stale data; preview only: ' + rec : rec);
          const execEl = document.getElementById('execStrategy');
-         if (execEl) { execEl.style.cursor = 'pointer'; execEl.title = 'Click to load this strategy'; execEl.onclick = () => loadTemplate(rec); }
-         set('execConf', conf + '%');
+         if (execEl) { execEl.style.cursor = 'pointer'; execEl.title = stale85 ? 'Stale/last-close chain — click to load preview/paper only, Deploy Unknown' : 'Click to load this strategy'; execEl.onclick = () => loadTemplate(rec); }
+         set('execConf', stale85 ? '— heuristic, unvalidated (stale)' : conf + '% (heuristic)');
          // Same 1-sigma expected move as the dashboard strip (spot x ATM IV x sqrt(T)),
          // so both panels always agree; maxPain +/- 200 was a different, arbitrary band.
          const execMove = expectedMoveSigma(spot);
-         set('execRange', execMove !== null ? format(Math.round(spot - execMove)) + ' \u2013 ' + format(Math.round(spot + execMove)) : '--');
-         set('execAlerts', alerts.join(', '));
+         set('execRange', execMove !== null ? (stale85 ? '~' : '') + format(Math.round(spot - execMove)) + ' \u2013 ' + format(Math.round(spot + execMove)) + (stale85 ? ' (last close)' : '') : '— n/a (no spot/IV)');
+         set('execAlerts', (stale85 ? 'Stale chain — preview only, Deploy Unknown. ' : '') + alerts.join(', '));
          const r = document.getElementById('execRationale');
-         if (r) r.textContent = rationale;
+         if (r) r.textContent = stale85 ? ('Stale/last-close preview only — no deploy recommendation. Spot ~' + format(spot, 1) + ' (last close) · PCR ' + (pcr == null ? '— n/a' : '~' + pcr.toFixed(2) + ' (last close)') + '. Heuristic regime read: ' + rationale) : rationale;
        }
 
       function getPCR() {
@@ -20474,7 +20539,7 @@ function finishBacktest() {
         if (highestPut) {
           $('#highestPutOIStrike').textContent = `${highestPut.strike} (${formatOi(highestPut.putOi)})`;
           const putOiChg = highestPut.putChgOi >= 0 ? '+' : '';
-          $('#putOIAnalysis').innerHTML = `Strongest support. ${putOiChg}${formatOi(highestPut.putChgOi)} OI change today. ${highestPut.putChgOi > 0 ? '🟢 Fresh put writing (bullish)' : '🔴 Put unwinding (bearish)'}. PCR ${pcr > 1.2 ? '>1.2 (bullish)' : pcr < 0.8 ? '<0.8 (bearish)' : 'neutral'}.`;
+          $('#putOIAnalysis').innerHTML = `Strongest support. ${putOiChg}${formatOi(highestPut.putChgOi)} OI change today. ${highestPut.putChgOi > 0 ? '🟢 Fresh put writing (bullish)' : '🔴 Put unwinding (bearish)'}. PCR ${pcr > 1.2 ? '>1.2 (put-OI heavy, heuristic)' : pcr < 0.8 ? '<0.8 (call-OI heavy, heuristic)' : 'neutral (heuristic)'}.`;
           $('#sellPutAtSupportBtn').disabled = false;
           $('#rollPutDownBtn').disabled = highestPut.putChgOi >= 0;
           $('#sellPutAtSupportBtn').onclick = () => {
@@ -20487,7 +20552,7 @@ function finishBacktest() {
         if (highestCall) {
           $('#highestCallOIStrike').textContent = `${highestCall.strike} (${formatOi(highestCall.callOi)})`;
           const callOiChg = highestCall.callChgOi >= 0 ? '+' : '';
-          $('#callOIAnalysis').innerHTML = `Strongest resistance. ${callOiChg}${formatOi(highestCall.callChgOi)} OI change today. ${highestCall.callChgOi > 0 ? '🟢 Fresh call writing (bearish)' : '🔴 Call unwinding (bullish)'}. PCR ${pcr > 1.2 ? '>1.2 (bullish)' : pcr < 0.8 ? '<0.8 (bearish)' : 'neutral'}.`;
+          $('#callOIAnalysis').innerHTML = `Strongest resistance. ${callOiChg}${formatOi(highestCall.callChgOi)} OI change today. ${highestCall.callChgOi > 0 ? '🟢 Fresh call writing (bearish)' : '🔴 Call unwinding (bullish)'}. PCR ${pcr > 1.2 ? '>1.2 (put-OI heavy, heuristic)' : pcr < 0.8 ? '<0.8 (call-OI heavy, heuristic)' : 'neutral (heuristic)'}.`;
           $('#sellCallAtResistBtn').disabled = false;
           $('#rollCallUpBtn').disabled = highestCall.callChgOi >= 0;
           $('#sellCallAtResistBtn').onclick = () => {
@@ -20499,7 +20564,7 @@ function finishBacktest() {
 
         if (maxPain) {
           $('#maxPainStrike').textContent = maxPain;
-          $('#maxPainAnalysis').innerHTML = `Magnet level for expiry. Distance: ${distToMaxPain >= 0 ? '+' : ''}${distToMaxPain} pts. ${Math.abs(distToMaxPain) < 100 ? '🟢 Within pin range (65% probability)' : '🟡 Outside pin range'}.<br>Best trade: ${Math.abs(distToMaxPain) < 200 ? 'Iron Fly at Max Pain' : 'Strangle around Max Pain'}.`;
+          $('#maxPainAnalysis').innerHTML = `Magnet level for expiry. Distance: ${distToMaxPain >= 0 ? '+' : ''}${distToMaxPain} pts. ${Math.abs(distToMaxPain) < 100 ? 'Near Max Pain (reference level, heuristic — no pin probability claimed)' : 'Away from Max Pain (heuristic reference only)'}.`;
           $('#strangleAtMaxPainBtn').onclick = () => {
             const offset = 200;
             addLeg('SELL', 'CE', maxPain + offset, 1);
@@ -20519,19 +20584,15 @@ function finishBacktest() {
 
         // PCR Contrarian Signal
         let pcrSignal = 'NEUTRAL', pcrDesc = '';
-        if (pcr != null && pcr > 1.3) { pcrSignal = 'SELL CALL SPREAD'; pcrDesc = 'Extreme put writing (PCR >1.3) = overconfidence. Sell bear call spread.'; }
-        else if (pcr != null && pcr < 0.7) { pcrSignal = 'SELL PUT SPREAD'; pcrDesc = 'Extreme call writing (PCR <0.7) = overconfidence. Sell bull put spread.'; }
-        else if (pcr > 1.1) { pcrSignal = 'MILDLY BULLISH'; pcrDesc = 'Put heavy, support likely holds. Sell put credit spreads.'; }
-        else if (pcr < 0.9) { pcrSignal = 'MILDLY BEARISH'; pcrDesc = 'Call heavy, resistance likely holds. Sell call credit spreads.'; }
-        else { pcrSignal = 'NEUTRAL'; pcrDesc = 'Balanced. Iron condor or jade lizard preferred.'; }
+        if (pcr != null && pcr > 1.3) { pcrSignal = 'PCR EXTREME — HEURISTIC'; pcrDesc = 'Heuristic only (not validated): PCR >1.3 = put-OI heavy / crowded put writing, contrarian caution. No directional directive and no auto legs — check trend and the Deploy gate.'; }
+        else if (pcr != null && pcr < 0.7) { pcrSignal = 'PCR EXTREME — HEURISTIC'; pcrDesc = 'Heuristic only (not validated): PCR <0.7 = call-OI heavy / crowded call writing, contrarian caution. No directional directive and no auto legs — check trend and the Deploy gate.'; }
+        else if (pcr > 1.1) { pcrSignal = 'PUT-OI HEAVY — HEURISTIC'; pcrDesc = 'Heuristic only: put-OI heavy positioning, not a forecast or trade directive.'; }
+        else if (pcr < 0.9) { pcrSignal = 'CALL-OI HEAVY — HEURISTIC'; pcrDesc = 'Heuristic only: call-OI heavy positioning, not a forecast or trade directive.'; }
+        else { pcrSignal = 'NEUTRAL — HEURISTIC'; pcrDesc = 'Heuristic only: balanced put/call OI positioning, not a trade directive.'; }
 
         $('#pcrSignal').textContent = pcrSignal;
-        $('#pcrAnalysis').innerHTML = pcrDesc + ` Current PCR: ${(pcr==null?'--':pcr.toFixed(2))}. Trend: ${pcr > 1 ? 'Rising (bullish)' : pcr < 1 ? 'Falling (bearish)' : 'Flat'}.`;
-        $('#pcrContrarianBtn').onclick = () => {
-          if (pcr != null && pcr > 1.3) { addLeg('SELL', 'CE', getAtm() + 200, 1); addLeg('BUY', 'CE', getAtm() + 400, 1); toast('PCR Contrarian: Bear Call Spread'); }
-          else if (pcr != null && pcr < 0.7) { addLeg('SELL', 'PE', getAtm() - 200, 1); addLeg('BUY', 'PE', getAtm() - 400, 1); toast('PCR Contrarian: Bull Put Spread'); }
-          else toast('PCR not at extreme. No contrarian trade.');
-        };
+        $('#pcrAnalysis').innerHTML = pcrDesc + ` Current PCR: ${(pcr==null?'— n/a (no chain OI)':pcr.toFixed(2))}. Positioning: ${pcr > 1 ? 'put-OI heavy' : pcr < 1 ? 'call-OI heavy' : 'balanced'} (heuristic, not a forecast).`;
+        $('#pcrContrarianBtn').onclick = () => { toast('PCR is a labelled heuristic only — no legs added. Check trend and the Deploy gate, then add legs manually in Strategy Builder.'); };
 
         // Activate bots for current regime
         aiBots.forEach(bot => {
@@ -20908,23 +20969,23 @@ function finishBacktest() {
         const distToMaxPain = maxPain ? spot - maxPain : 0;
         if (highestPut) {
           const putOiChg = highestPut.putChgOi >= 0 ? '+' : '';
-          $('#putOIAnalysis').innerHTML = `Strongest support. ${putOiChg}${formatOi(highestPut.putChgOi)} OI change today. ${highestPut.putChgOi > 0 ? '🟢 Fresh put writing (bullish)' : '🔴 Put unwinding (bearish)'}. PCR ${pcr > 1.2 ? '>1.2 (bullish)' : pcr < 0.8 ? '<0.8 (bearish)' : 'neutral'}.`;
+          $('#putOIAnalysis').innerHTML = `Strongest support. ${putOiChg}${formatOi(highestPut.putChgOi)} OI change today. ${highestPut.putChgOi > 0 ? '🟢 Fresh put writing (bullish)' : '🔴 Put unwinding (bearish)'}. PCR ${pcr > 1.2 ? '>1.2 (put-OI heavy, heuristic)' : pcr < 0.8 ? '<0.8 (call-OI heavy, heuristic)' : 'neutral (heuristic)'}.`;
         }
         if (highestCall) {
           const callOiChg = highestCall.callChgOi >= 0 ? '+' : '';
-          $('#callOIAnalysis').innerHTML = `Strongest resistance. ${callOiChg}${formatOi(highestCall.callChgOi)} OI change today. ${highestCall.callChgOi > 0 ? '🟢 Fresh call writing (bearish)' : '🔴 Call unwinding (bullish)'}. PCR ${pcr > 1.2 ? '>1.2 (bullish)' : pcr < 0.8 ? '<0.8 (bearish)' : 'neutral'}.`;
+          $('#callOIAnalysis').innerHTML = `Strongest resistance. ${callOiChg}${formatOi(highestCall.callChgOi)} OI change today. ${highestCall.callChgOi > 0 ? '🟢 Fresh call writing (bearish)' : '🔴 Call unwinding (bullish)'}. PCR ${pcr > 1.2 ? '>1.2 (put-OI heavy, heuristic)' : pcr < 0.8 ? '<0.8 (call-OI heavy, heuristic)' : 'neutral (heuristic)'}.`;
         }
         if (maxPain) {
-          $('#maxPainAnalysis').innerHTML = `Magnet level for expiry. Distance: ${distToMaxPain >= 0 ? '+' : ''}${distToMaxPain} pts. ${Math.abs(distToMaxPain) < 100 ? '🟢 Within pin range (65% probability)' : '🟡 Outside pin range'}.<br>Best trade: ${Math.abs(distToMaxPain) < 200 ? 'Iron Fly at Max Pain' : 'Strangle around Max Pain'}.`;
+          $('#maxPainAnalysis').innerHTML = `Magnet level for expiry. Distance: ${distToMaxPain >= 0 ? '+' : ''}${distToMaxPain} pts. ${Math.abs(distToMaxPain) < 100 ? 'Near Max Pain (reference level, heuristic — no pin probability claimed)' : 'Away from Max Pain (heuristic reference only)'}.`;
         }
         let pcrSignal = 'NEUTRAL', pcrDesc = '';
-        if (pcr != null && pcr > 1.3) { pcrSignal = 'SELL CALL SPREAD'; pcrDesc = 'Extreme put writing (PCR >1.3) = overconfidence. Sell bear call spread.'; }
-        else if (pcr != null && pcr < 0.7) { pcrSignal = 'SELL PUT SPREAD'; pcrDesc = 'Extreme call writing (PCR <0.7) = overconfidence. Sell bull put spread.'; }
-        else if (pcr > 1.1) { pcrSignal = 'MILDLY BULLISH'; pcrDesc = 'Put heavy, support likely holds. Sell put credit spreads.'; }
-        else if (pcr < 0.9) { pcrSignal = 'MILDLY BEARISH'; pcrDesc = 'Call heavy, resistance likely holds. Sell call credit spreads.'; }
-        else { pcrSignal = 'NEUTRAL'; pcrDesc = 'Balanced. Iron condor or jade lizard preferred.'; }
+        if (pcr != null && pcr > 1.3) { pcrSignal = 'PCR EXTREME — HEURISTIC'; pcrDesc = 'Heuristic only (not validated): PCR >1.3 = put-OI heavy / crowded put writing, contrarian caution. No directional directive and no auto legs — check trend and the Deploy gate.'; }
+        else if (pcr != null && pcr < 0.7) { pcrSignal = 'PCR EXTREME — HEURISTIC'; pcrDesc = 'Heuristic only (not validated): PCR <0.7 = call-OI heavy / crowded call writing, contrarian caution. No directional directive and no auto legs — check trend and the Deploy gate.'; }
+        else if (pcr > 1.1) { pcrSignal = 'PUT-OI HEAVY — HEURISTIC'; pcrDesc = 'Heuristic only: put-OI heavy positioning, not a forecast or trade directive.'; }
+        else if (pcr < 0.9) { pcrSignal = 'CALL-OI HEAVY — HEURISTIC'; pcrDesc = 'Heuristic only: call-OI heavy positioning, not a forecast or trade directive.'; }
+        else { pcrSignal = 'NEUTRAL — HEURISTIC'; pcrDesc = 'Heuristic only: balanced put/call OI positioning, not a trade directive.'; }
         $('#pcrSignal').textContent = pcrSignal;
-        $('#pcrAnalysis').innerHTML = pcrDesc + ` Current PCR: ${(pcr==null?'--':pcr.toFixed(2))}. Trend: ${pcr > 1 ? 'Rising (bullish)' : pcr < 1 ? 'Falling (bearish)' : 'Flat'}.`;
+        $('#pcrAnalysis').innerHTML = pcrDesc + ` Current PCR: ${(pcr==null?'— n/a (no chain OI)':pcr.toFixed(2))}. Positioning: ${pcr > 1 ? 'put-OI heavy' : pcr < 1 ? 'call-OI heavy' : 'balanced'} (heuristic, not a forecast).`;
       }
 
       // OI chart — Call vs Put OI by strike, OI buildup (Chg OI), or the
@@ -22096,7 +22157,7 @@ function finishBacktest() {
 
         if ($('#hudShowGreeks').checked) {
           $('#hudDelta').textContent = totalDelta.toFixed(1);
-          $('#hudGamma').textContent = totalGamma.toFixed(2);
+          $('#hudGamma').textContent = totalGamma.toFixed(4);
           $('#hudTheta').textContent = formatMoney(totalTheta);
           $('#hudVega').textContent = formatMoney(totalVega);
         } else {
@@ -24404,14 +24465,21 @@ function finishBacktest() {
           ['Managed', templatesMG], ['Canvas Keepers', templatesCV], ['Adjusted', templatesADJ], ['IV-Rank', templatesIV], ['Call-OI BE', templatesOI], ['Weekly Strangle', templatesWK]];
         const rows = [];
         groups.forEach(([group, arr]) => (arr || []).forEach((t) => {
+          // adjust85: weekly rows reuse dte45* fields for plumbing ONLY.
+          // Their measure is Weekly 7-DTE entry in every surface
+          // (dashboard + summary/Power BI CSV) — never 45-DTE after-tax.
+          const weekly85 = !!(t.weeklyResearch || /weekly/i.test(t.measureLabel || ''));
+          if (weekly85 && measure === 'storedRolling') return; // no rolling figure exists
           const pnl = measure === 'storedRolling' ? t.rollingNet : t.dte45FullNet;
           const win = measure === 'storedRolling' ? t.rollingWin : t.dte45Win;
           const trades = measure === 'storedRolling' ? t.rollingTrades : t.dte45Trades;
           if (!Number.isFinite(Number(pnl))) return;
+          const rowMeasure85 = weekly85 ? 'Weekly 7-DTE entry (weekly research, stored)'
+            : measure === 'storedRolling' ? 'rolling (stored validated)' : '45-DTE after-tax (stored validated)';
           rows.push({ strategy: t.name, group: t.group || group, expiry: '', entry: '', exit: '',
             pnl: Number(pnl), winRate: Number.isFinite(Number(win)) ? Number(win) : null,
-            trades: Number(trades) || null, costs: '', measure: measure === 'storedRolling' ? 'rolling (stored validated)' : '45-DTE after-tax (stored validated)',
-            provenance: 'stored validated figure' });
+            trades: Number(trades) || null, costs: '', measure: rowMeasure85, measureLabel: rowMeasure85,
+            provenance: weekly85 ? 'stored weekly research figure (Weekly 7-DTE entry)' : 'stored validated figure' });
         }));
         return rows;
       }
@@ -24459,15 +24527,15 @@ function finishBacktest() {
         const scopeEl = $('#dashScope');
         if (measure !== 'run') {
           const rows = stored.filter((r) => group === 'all' || r.group === group);
-          if (scopeEl) scopeEl.textContent = `Scope: ${rows.length} stored validated rows · measure: ${measureLabel} · group: ${group}. Month/year/equity/histogram/heatmap need per-trade data — switch Measure to "Backtest run" after running a backtest (stored rows are not split into invented trades). Date slicers apply to run rows only.`;
+          if (scopeEl) scopeEl.textContent = `Scope: ${rows.length} stored rows · measure: ${measureLabel}${measure === 'stored45' ? ' + Weekly Strangle rows separately labelled Weekly 7-DTE entry (never 45-DTE)' : ''} · group: ${group}. Stored-figures view — no backtest run yet for time charts: month/year/equity/histogram/heatmap need per-trade run data, switch Measure to "Backtest run" after running a backtest (stored rows are not split into invented trades). Date slicers apply to run rows only.`;
           MasterCharts.bars($('#dashByStrategy'), rows.slice().sort((a, b) => b.pnl - a.pnl)
-            .map((r) => ({ label: r.strategy, value: r.pnl, extra: r.trades ? r.trades + ' trades' : '' })),
-            { title: 'P&L by strategy', measure: measureLabel });
+            .map((r) => ({ label: r.strategy, value: r.pnl, extra: (r.trades ? r.trades + ' trades · ' : '') + r.measure })),
+            { title: 'P&L by strategy', measure: measure === 'stored45' ? 'per-row measure (weekly rows = Weekly 7-DTE)' : measureLabel });
           MasterCharts.bars($('#dashWinRate'), rows.filter((r) => r.winRate !== null)
             .sort((a, b) => b.winRate - a.winRate)
-            .map((r) => ({ label: r.strategy, value: r.winRate, extra: measureLabel })),
-            { title: 'Win-rate bars (%)', measure: measureLabel, formatValue: (v) => v.toFixed(1) + '%' });
-          const emptyMsg = 'Run Expiry Simulation to populate — stored rows have no per-trade series.';
+            .map((r) => ({ label: r.strategy, value: r.winRate, extra: r.measure })),
+            { title: 'Win-rate bars (%)', measure: measure === 'stored45' ? 'per-row measure (weekly rows = Weekly 7-DTE)' : measureLabel, formatValue: (v) => v.toFixed(1) + '%' });
+          const emptyMsg = 'Stored-figures view — no backtest run yet (not a dead chart): equity/monthly need per-trade run data. Run Expiry Simulation, then Measure = Backtest run.';
           ['dashByMonth', 'dashByYear', 'dashHistogram'].forEach((id) =>
             MasterCharts.bars($('#' + id), [], { title: id.replace('dash', ''), measure: measureLabel, empty: emptyMsg }));
           ['dashEquity', 'dashDrawdown'].forEach((id) =>
@@ -25192,7 +25260,7 @@ window.renderTradeLedger = function() {
                   const v = PayoffMath.modelPnlAt(legs, spot * (1 + p / 100), lot,
                     Math.max(0.01, atmIvDecimal() + ivp / 100), yearsList);
                   const cls = v == null ? '' : v > 1000 ? 'heat-pos' : v < -1000 ? 'heat-neg' : 'heat-flat';
-                  return '<td class="num ' + cls + '">' + (v == null ? '--' : formatMoney(v)) + '</td>';
+                  return '<td class="num ' + cls + '">' + (v == null ? '— n/a' : formatMoney(v)) + '</td>';
                 }).join('') + '</tr>').join('')
             + '</tbody></table></div>';
         }
@@ -25206,9 +25274,9 @@ window.renderTradeLedger = function() {
         }).join(' · ');
         el.innerHTML =
           '<div>Legs <b>' + legs.length + '</b> · Spot <b>' + format(spot, 1) + '</b>'
-          + ' · Δ <b>' + agg.delta.toFixed(0) + '</b> · Γ <b>' + agg.gamma.toFixed(3) + '</b>'
-          + ' · θ/day <b>' + formatMoney(agg.theta) + '</b> · Vega/pt <b>' + formatMoney(agg.vega) + '</b>'
-          + ' · Est. margin <b>' + (margin == null ? '--' : formatMoney(margin)) + '</b>'
+          + ' · Δ <b>' + agg.delta.toFixed(2) + '</b> · Γ <b>' + agg.gamma.toFixed(4) + '</b>'
+          + ' · θ ₹/day <b>' + formatMoney(agg.theta) + '</b> · Vega ₹/IV-pt <b>' + formatMoney(agg.vega) + '</b>'
+          + ' · Est. margin <b>' + (margin == null ? '— n/a (unpriced)' : formatMoney(margin)) + '</b>'
           + (tail.callTail ? ' · <span class="negative">uncapped rally tail ' + tail.callTail + ' net short CE</span>' : '')
           + (tail.putTail ? ' · <span class="negative">uncapped downside tail ' + tail.putTail + ' net short PE</span>' : '')
           + '</div><div style="margin-top:4px;">Expiry calendar: ' + cal + '</div>'
@@ -28863,9 +28931,9 @@ window.renderTradeLedger = function() {
     vote(dmaVote45(d200), dmaTxt45(200, d200));
     vote(isFinite(rsi) ? (Math.abs(rsi - 50) <= 1 ? 0 : rsi > 50) : null, 'RSI14 ' + (isFinite(rsi) ? rsi.toFixed(0) + (rsi > 70 ? ' (overbought)' : rsi < 30 ? ' (oversold)' : '') : ''));
     vote(isFinite(ret20) ? (Math.abs(ret20) <= 0.1 ? 0 : ret20 > 0) : null, '20-day return ' + (isFinite(ret20) ? ret20.toFixed(1) + '%' : ''));
-    if (pcr != null && isFinite(pcr)) { var pTxt = pcr > 1.2 ? 'PCR(OI) ' + (pcr==null?'--':pcr.toFixed(2)) + ' >1.2 heavy put writing — contrarian bullish ▲'
-      : pcr < 0.7 ? 'PCR(OI) ' + (pcr==null?'--':pcr.toFixed(2)) + ' <0.7 heavy call writing — bearish ▼'
-      : 'PCR(OI) ' + (pcr==null?'--':pcr.toFixed(2)) + ' neutral 0.7–1.2';
+    if (pcr != null && isFinite(pcr)) { var pTxt = pcr > 1.2 ? 'PCR(OI) ' + (pcr==null?'--':pcr.toFixed(2)) + ' >1.2 put-OI heavy (heuristic tilt)'
+      : pcr < 0.7 ? 'PCR(OI) ' + (pcr==null?'--':pcr.toFixed(2)) + ' <0.7 call-OI heavy (heuristic)'
+      : 'PCR(OI) ' + (pcr==null?'--':pcr.toFixed(2)) + ' neutral 0.7–1.2 (heuristic)';
       if (pcr > 1.2) score += 1; else if (pcr != null && pcr < 0.7) score -= 1; reasons.push(pTxt); }
     else reasons.push('PCR(OI) — enter from broker chain (server chain is NIFTY-only)');
     if (pcrV != null && isFinite(pcrV)) reasons.push('PCR(volume) ' + pcrV.toFixed(2) + (pcrV > 1 ? ' put-volume heavy' : ' call-volume heavy'));
@@ -29381,6 +29449,7 @@ var TOPICS=[
 ['One-click paper','paper','Load + Add to Paper from Best strategy, or Save Paper Trade. Monitor stop/target daily.'],
 ['Monte Carlo','analytics','Run Monte Carlo in Chart Enhancements for the P&L distribution of loaded legs; MC 20x in Day-by-Day Backtest replays 20 paths. Model simulation, not a forecast - check worst path and drawdown, not only the mean.'],
 ['Keyboard shortcuts','trade','Ctrl+K search help. ? opens help. 1-9,0,a,p,s,m switch tabs. Esc closes help.'],
+['Guide \u00a7145: weekly measure, deploy win gate, stale chain/portfolio safety (adjust85)','chain','Weekly Strangle rows keep their Weekly 7-DTE entry measure everywhere (dashboard, summary and Power BI CSV) and are never labelled 45-DTE after-tax; the 90.1% weekly win stays weekly. Deploy Yes now requires stored win at least 75% AND profit on the row named measure (45-DTE after-tax or rolling, named in the reason); below 75%, unprofitable or unknown win is Deploy No, while Managed 1:4 82.6% and Profit Breakout Hedge 77.2% (both 45-DTE after-tax) can still be Yes when fresh, in 38-52 DTE band and other gates pass. On a stale/last-close chain the Executive Summary and Best-Now are preview-only: Deploy Unknown, no BEST TO DEPLOY, confidence heuristic/unvalidated or suppressed, spot/PCR marked ~last close, volatility labelled VIX. Option Chain shows its own freshness line inside the tab; stale LTP/IV are ~last close, missing LTP is an em dash not 0.00, flat Change 0.00 is not missing, Refresh/OI wording is neutral chain unless actually live, and the chain expiry control is labelled Strategy expiry - moves and reprices legs with a toast naming the new expiry. Chain B/S toast names BUY/SELL 1x strike CE/PE expiry at the exact entry price and basis (live/last close/~model) plus view-in-builder hint. Greeks: Gamma shows more decimals, Theta is rupees/day, Vega rupees/IV-pt, ITM Prob is approx |delta| and duplicates the Greek ITM column when selected. Dashboard strip marks ATM IV/VIX/PCR/Max Pain/Expected Range ~last close when stale and futures stays Unavailable - no futures feed. PCR wording is one labelled heuristic (PCR over 1.3 = put-OI heavy, contrarian caution, no auto legs, no invented pin probability). Portfolio mixed-expiry aggregate max profit/loss and expiry P&L are n/a (mixed expiry - per-expiry groups below), never single-expiry intrinsic as exact; net premium says credit received/debit paid, fallback spot is labelled, realized excludes unpriced closed rows when any, bare dashes are labelled, delta shows decimals. Portfolio Close confirms price basis and IST date, LTP 0/missing/bounds-stale is unpriced (never fake rupee-0 exit), Remove confirms, Add-current duplicate structure warns with no duplicate and FUT legs are warned as excluded. Floating Summary/Jumps/Top/Help fade smaller and click-through over chain/portfolio tables; Summary hover/focus restores opacity and click while dimmed, dimmed Top/Help stay click-through over tables. Bounds-stale LTP keeps its ~ even on a live chain (fresh LTP plain, both chain views); market-closed counts as stale for Executive Summary, Best-Now and Deploy exactly as on the Option Chain, so surfaces agree after the close and genuinely live fresh data is unchanged; the async dashboard VIX carries the (last close) suffix when stale like the other dashboard values. Dashboard stored-figures equity/monthly placeholders say no backtest run yet, not dead charts. Stored validated figures unchanged; modelled ~ never live; paper only, no real order.'],
 ['Guide \u00a7144: paper adjustments atomic, ledger, preview undo (adjust84)','paper','Auto and manual paper adjustments are atomic: if any leg cannot be priced, the paper trade is unchanged (legs, banked P&L and status) and the message says so. Manual Book in Paper writes exact closed/opened leg strings (BUY/SELL qty strike type expiry @ price, source) in the ledger, deducts the same est. costs as auto (₹20/leg + 0.5pt slippage per lot-unit), and close-all booking records realized close P&L with entry/close nets and keeps closed legs recoverable. Load preview never overwrites your saved builder legs: the original legs and Undo are persisted, so reload restores the preview with Undo available (close-all preview does not write an empty tombstone). Preview detection is by leg structure (action/type/strike/qty/expiry) only, so chain repricing drifting a preview entry price never destroys Undo or publishes the preview over the saved original; only loading a structurally different strategy clears the stale Undo. Booking is blocked while a preview is loaded (Undo first, then book from original legs), when paper legs differ from builder legs in action/strike/qty/expiry/entry price, or when any adjustment leg price is missing (preview is estimate-only at the ~₹0.05 model floor, never booked with a null entry). Paper headings say live only in market hours with a live chain; otherwise last close — not live. Cashflow reads net credit ₹X (received) / net debit ₹X (paid), never a negative debit. Adjustment LOAD column stays pinned at the right (scroll → for LOAD if the table overflows) and floating pills fade click-through over adjustment/paper tables. Stored validated figures govern (measure named per row, e.g. 45-DTE after-tax). Paper only — no real order.'],
 ['Guide \u00a7143: trade detail, simulator load, pills, filtered totals (adjust83)','backtest','Clicking a trade row opens its detail in a row directly under that trade (not below the whole table); the trade count shows loaded trades, never a stale Loading label. Open in bottom simulator loads that trade entry date, expiry, entry spot and legs and scrolls the simulator into view; entry premiums are re-modelled at start spot/IV, so simulator P&L can differ from the trade recorded P&L (labelled in simulator status). Floating Top/Help fade and stop intercepting clicks over strategy/backtest tables (keyboard focus restores them); Summary stays clickable. Estimated Outcome and the Time-Stepper P&L read not run yet until you run them, never a bare -- or fake zero. Advisor percentages read n/a when max profit is unlimited or loss is uncapped. DEFINED RISK means max loss is capped; profit may still be uncapped (see Max Profit). The all-trades summary shows a filtered subtotal for all filtered rows (not just the page shown) plus the unfiltered all-rows sum-check, each labelled. Prev/Next trade navigation counts trade rows only, never the detail row under a trade, and switching to a not-replayable strategy preserves the detail panel. Chain-quote tooltips: live in market hours, ~last-close/~model otherwise; modelled ~ prices are never live. Stored validated figures govern (measure named per row, e.g. 45-DTE after-tax). Paper only.'],
 ['Guide \u00a7142: max profit, margins, ROI preview (adjust82)','trade','Max Profit Unlimited (uncapped) means the payoff keeps rising beyond the hedge (e.g. Profit Breakout Hedge net +1 CE) while max loss stays capped; it is never a blank. Two margins can both be right: list-row Margin ~ / ROI Investment are the ~model preview basis (same number), the expanded tile is chain LTP/~model per leg and shows its true margin basis — defined-risk: max loss + 3% exposure; naked/uncapped: 12% of notional − net credit + 3% exposure; long-only: debit paid — with credit/debit inside and no buffer added; the difference between bases is mainly the net-premium difference, plus any anchored/loaded strike/width difference, and agreement is claimed only when both bases are calculated and equal. Unpriced legs read not calculated, never Unlimited and never a ₹0-entry margin. Find Best Margin est. and the comparison matrix are ~model preview basis; the rail margin is loaded entry basis. ROI Investment/annualized/rank are preview figures and move as quotes settle; stored Total Return and win% (measure named per row, e.g. 45-DTE after-tax) do not. Modelled ~ prices are never live. Paper only.']];
@@ -29661,7 +29730,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD84='adjust84'; /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD85='adjust85'; /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -29692,7 +29761,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust84 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust85 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -30707,7 +30776,7 @@ function floatCss80(){
 function floatTick80(){
   floatCss80();
   var dim=false;
-  ['roiRank68','allTrades71','selBtTradesTable','strategiesList77','strategyListItems','selectedBtPanel','btPerStrat73','adjBody','paperTradeDeck','autoAdj63Panel'] /* adjust84 dim over adjustment/paper tables too — pills never intercept LOAD */.forEach(function(id){var e=$(id);if(!e||dim)return;
+  ['roiRank68','allTrades71','selBtTradesTable','strategiesList77','strategyListItems','selectedBtPanel','btPerStrat73','adjBody','paperTradeDeck','autoAdj63Panel','viewChain','chainBody','pfPayoffChart','mainPanel-portfolio'] /* adjust85 dim over chain/portfolio too — pills never cover ITM PROB / chart right edge */.forEach(function(id){var e=$(id);if(!e||dim)return;
     var r=e.getBoundingClientRect();
     if(r.width&&r.top<window.innerHeight&&r.bottom>window.innerHeight-220)dim=true;});
   document.body.classList.toggle('floatDim80',dim);
@@ -30799,6 +30868,22 @@ function css84(){ if(document.getElementById('css84'))return; var st=document.cr
   document.head.appendChild(st); }
 css84(); setInterval(css84,1000);
 window.__layout84={css:css84};
+})();
+</script>
+<script>
+/* adjust85: floating pills smaller/more transparent, click-through over
+   chain/portfolio tables; hover/focus restores. Guide §145. */
+(function(){'use strict';
+function css85(){ if(document.getElementById('css85'))return; var st=document.createElement('style');st.id='css85';
+  st.textContent='.ux32-top,.ux32-help,#railToggle79{opacity:.35;transform:scale(.92);transform-origin:bottom right;transition:opacity .2s,transform .2s}'
+  +'.ux32-top:hover,.ux32-help:hover,#railToggle79:hover,.ux32-top:focus-visible,.ux32-help:focus-visible,#railToggle79:focus-visible{opacity:1;transform:scale(1)}'
+  +'body.floatDim80 .ux32-top,body.floatDim80 .ux32-help{opacity:.16!important;pointer-events:none!important;transform:scale(.88)}'
+  +'body.floatDim80 #railToggle79{opacity:.30!important;pointer-events:auto!important;transform:scale(.92)}'
+  +'body.floatDim80 #railToggle79:hover,body.floatDim80 #railToggle79:focus-visible{opacity:1!important;pointer-events:auto!important;transform:scale(1)}' /* adjust85 Summary hover/focus restores while dimmed; dimmed Top/Help stay click-through over tables */
+  +'body.floatDim80 .ux32-top:focus-visible,body.floatDim80 .ux32-help:focus-visible{opacity:1!important;pointer-events:auto!important;transform:scale(1)}';
+  document.head.appendChild(st); }
+css85(); setInterval(css85,1000);
+window.__layout85={css:css85};
 })();
 </script>
 </body>
