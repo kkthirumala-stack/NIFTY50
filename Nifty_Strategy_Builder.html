@@ -11409,7 +11409,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           + ' · entry ' + pfEsc(st.entryDte) + ' DTE → exit ' + pfEsc(st.exitDte) + ' DTE (per-row overrides: Long Range 45→21, exit-21 rows, weekly/library as panel note)'
           + ' · brokerage ₹' + pfEsc(st.brokerage) + '/order · slippage ₹' + pfEsc(st.slippage) + '/unit · lot ' + pfEsc(st.lot)
           + ' · fallback IV ' + pfEsc(st.fallbackIv) + '%'
-          + (st.quotes75 && st.quotes75.status==='ready' ? ' · <b>option-history quotes: ' + Number(st.quotes75.count||0).toLocaleString('en-IN') + ' real closes (' + pfEsc(st.quotes75.first||'—') + ' → ' + pfEsc(st.quotes75.last||'—') + ') reprice matched legs, model elsewhere — same quotes version = same total on rerun</b>' : ' · <span class="negative"><b>⚠ option-history quotes ' + pfEsc((st.quotes75&&st.quotes75.status)||'unknown') + ' — legs model-priced; total NOT comparable to a quotes run</b></span>') + '.';
+          + (st.quotes75 && st.quotes75.status==='ready' ? ' · <b>quotes state at run start: option-history quotes: ' + Number(st.quotes75.count||0).toLocaleString('en-IN') + ' real closes (' + pfEsc(st.quotes75.first||'—') + ' → ' + pfEsc(st.quotes75.last||'—') + ') reprice matched legs, model elsewhere — same quotes version = same total on rerun</b>' : ' · <span class="negative"><b>⚠ quotes state at run start: option-history quotes ' + pfEsc((st.quotes75&&st.quotes75.status)||'unknown') + ' — legs model-priced; total NOT comparable to a quotes run</b></span>') + '.';
       }
       window.__btSettings72 = btSettings72;
       const VARIANT71 = { name: 'Multi-Tier Fortress 10-Leg (backtest-only variant — not a card)', type: 'sell',
@@ -25192,7 +25192,7 @@ window.renderTradeLedger = function() {
         const fmt = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
         return (expiries || []).map((e) => {
           const d = safeExpiryDate(e); if (!d) return null;
-          const expMs = d.getTime(); const dte = Math.round((expMs - now) / day);
+          const expMs = d.getTime(); const dte = expiryDte(e); /* adjust79 IST calendar DTE, same as header */
           const winStart = expMs - 52 * day, winEnd = expMs - 38 * day;
           const status = dte < 0 ? 'expired' : (now >= winStart && now <= winEnd ? 'in-window' : (now < winStart ? 'upcoming' : 'window-closed'));
           return { expiry: e, dte, status, entry45: fmt(expMs - 45 * day), windowStart: fmt(winStart), windowEnd: fmt(winEnd),
@@ -25625,7 +25625,7 @@ window.renderTradeLedger = function() {
           else if (d && d.playing) { pauseAnim23(c); d.playing = false; syncPlayBtn31(); }
           else playDetail23();
         });
-        $('#selBtAnimPause')?.addEventListener('click', () => { pauseAnim23($('#selBtTradeDailyChart'));
+        $('#selBtAnimPause')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if(window.__stopAll79)window.__stopAll79(); var _sy79=window.scrollY; setTimeout(function(){if(Math.abs(window.scrollY-_sy79)>8)window.scrollTo(0,_sy79);},60); pauseAnim23($('#selBtTradeDailyChart')); /* adjust79 Pause in place, stops play-all */
           if (anim23.detail) anim23.detail.playing = false; syncPlayBtn31(); });
         $('#selBtAnimPrev')?.addEventListener('click', () => stepDetail31(-1));
         $('#selBtAnimNext')?.addEventListener('click', () => stepDetail31(1));
@@ -28238,7 +28238,7 @@ window.renderTradeLedger = function() {
     ui('btActiveStrategyBadge').textContent = `${legs.length} Legs`;
     ui('btSpot').value = spot;
     const _exps = [...new Set(legs.map((l) => l.expiry).filter(Boolean))];
-    const _expTxt = _exps.map((e) => { const d = (window.safeExpiryDate&&window.safeExpiryDate(e))||Date.parse(e); /* adjust78 exported expiry instant */ const ms=(d instanceof Date)?d.getTime():d; const cd=(typeof expiryDte==='function')?expiryDte(e):null; return Number.isFinite(ms) ? `${e} (${cd!=null?cd:Math.max(0, Math.round((ms - Date.now()) / 86400000))} calendar DTE today)` : e; }).join(' + '); // adjust78 calendar DTE, same as header
+    const _expTxt = _exps.map((e) => { const d = (window.safeExpiryDate&&window.safeExpiryDate(e))||Date.parse(e); /* adjust78 exported expiry instant */ const ms=(d instanceof Date)?d.getTime():d; const cd=(window.__expiryDte78?window.__expiryDte78(e):null); /* adjust79 exported calendar DTE, closure expiryDte invisible here */ return Number.isFinite(ms) ? `${e} (${cd!=null?cd:Math.max(0, Math.round((ms - Date.now()) / 86400000))} calendar DTE today)` : e; }).join(' + '); // adjust78 calendar DTE, same as header
     ui('btActiveStrategyDesc').textContent = `${lotSize} units per lot${_exps.length ? ' · Expiry ' + _expTxt : ''}. Rolls reprice the scenario leg without changing the builder.`;
     if (typeof window.renderStrategySelectors === 'function') { try { window.renderStrategySelectors(); } catch (_) {} }
     fillScenarioDates();
@@ -29479,7 +29479,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD78='adjust78'; /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD79='adjust79'; /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -29510,7 +29510,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust78 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust79 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -30086,18 +30086,15 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var show=rows.filter(function(x){return (filter==='all'||x.decision===filter)&&(measureF==='all'||measureKey69(x)===measureF);});
     sum.innerHTML+='<br><span class="muted">Showing '+show.length+' of '+rows.length+' strategies (decision/measure filter).</span>';
     function th69(key,label){var active=(sortKey===key)||(key==='inv'&&(sortKey==='invAsc'||sortKey==='invDesc'));var arrow=key==='inv'?(sortKey==='invAsc'?' ▲':(sortKey==='invDesc'?' ▼':'')):(active?' ▼':'');return '<th data-sort69="'+key+'" style="cursor:pointer;" title="Click to sort by '+String(label).replace(/<[^>]+>/g,' ').replace(/"/g,'')+'">'+label+arrow+'</th>';}
-    tbl.innerHTML='<div class="muted" style="font-size:10.5px;margin:2px 0;">Table scrolls sideways → Blueprint Decision and Deploy today are the last columns; Rank + Strategy stay pinned left.</div><table class="data-table roi78" style="font-size:11.5px;min-width:1242px;width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;"><colgroup><col style="width:56px"><col style="width:220px"><col style="width:118px"><col style="width:118px"><col style="width:118px"><col style="width:92px"><col style="width:104px"><col style="width:76px"><col style="width:190px"><col style="width:150px"></colgroup><thead><tr>'+th69('ann','Rank')+'<th class="roi-sticky78 roi-strat78">Strategy</th>'+th69('inv','Investment ₹/set<br><span class="muted">est. margin, not SPAN</span>')+th69('total','Total Return ₹<br><span class="muted">stored, after full costs</span>')+th69('perDay','Avg Return ₹/trade<br><span class="muted">· ₹/day</span>')+th69('perTrade','% Return per trade')+th69('ann','Annualized % Return')+th69('win','Win %')+'<th>Blueprint Decision</th><th>Deploy today</th></tr></thead><tbody>'
+    tbl.innerHTML='<div class="muted" style="font-size:10.5px;margin:2px 0;">adjust79: 7 wider columns — Avg/day in Total, Win/measure in Strategy. Table scrolls sideways if needed; no pinned columns overlapping.</div><table class="data-table roi79" style="font-size:11.5px;min-width:1096px;width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;"><colgroup><col style="width:56px"><col style="width:260px"><col style="width:130px"><col style="width:170px"><col style="width:130px"><col style="width:190px"><col style="width:160px"></colgroup><thead><tr>'+th69('ann','Rank')+th69('win','Strategy<br><span class="muted">win · measure · trades</span>')+th69('inv','Investment ₹/set<br><span class="muted">est. margin, not SPAN</span>')+th69('total','Total Return ₹<br><span class="muted">stored · avg/trade · avg/day</span>')+th69('ann','Annualized % Return<br><span class="muted">% per trade below</span>')+'<th>Blueprint Decision</th><th>Deploy today</th></tr></thead><tbody>'
       +show.map(function(x){
         var both=x.decision==='DEPLOY'&&x.deployCls==='dep-yes';
         var dec=x.decision==='DEPLOY'?(both?'DEPLOY (blueprint) — deployable today per gate':'DEPLOY (blueprint) — not deployable today: '+x.deployToday):x.decision;
         var decColor=both?'#15803d':(x.decision==='DO NOT DEPLOY'?'#b91c1c':'#92400e');
-        return '<tr><td class="roi-sticky78 roi-rank78">'+(x.displayRank69?('#'+x.displayRank69):'— unranked')+'</td><td class="roi-sticky78 roi-strat78"><strong>'+esc68(x.name)+'</strong>'+(x.research?' <span class="muted">(research)</span>':'')+'<br><span class="muted">'+esc68(x.measure)+' · '+x.trades+' trades · '+x.hold+'d hold</span></td>'
+        return '<tr><td>'+(x.displayRank69?('#'+x.displayRank69):'— unranked')+'</td><td><strong>'+esc68(x.name)+'</strong>'+(x.research?' <span class="muted">(research)</span>':'')+'<br><span class="muted">'+(Number.isFinite(x.win)?x.win.toFixed(1)+'% win':'win —')+' · gate '+(x.win>=75&&x.profit>0?'PASS':'FAIL')+' · '+esc68(x.measure)+' · '+x.trades+' trades · '+x.hold+'d hold</span></td>'
         +'<td>'+(x.margin!=null?fmtINR68(x.margin):'— margin unavailable')+'</td>'
-        +'<td style="color:'+(x.profit>0?'#15803d':'#b91c1c')+';font-weight:700;">'+fmtINR68(x.profit)+'</td>'
-        +'<td>'+fmtINR68(Math.round(x.avg))+'/trade<br><span class="muted">'+fmtINR68(Math.round(x.perDay))+'/day</span></td>'
-        +'<td>'+(Number.isFinite(x.perTradeROI)?((x.perTradeROI*100).toFixed(2)+'%'):'—')+'</td>'
-        +'<td><strong>'+x.annText+'</strong></td>'
-        +'<td>'+(Number.isFinite(x.win)?x.win.toFixed(1)+'%':'—')+'<br><span class="muted">gate '+(x.win>=75&&x.profit>0?'PASS':'FAIL')+'</span></td>'
+        +'<td style="color:'+(x.profit>0?'#15803d':'#b91c1c')+';font-weight:700;">'+fmtINR68(x.profit)+'<br><span class="muted" style="font-weight:400;">'+fmtINR68(Math.round(x.avg))+'/trade · '+fmtINR68(Math.round(x.perDay))+'/day</span></td>'
+        +'<td><strong>'+x.annText+'</strong><br><span class="muted">'+(Number.isFinite(x.perTradeROI)?((x.perTradeROI*100).toFixed(2)+'% per trade'):'— per trade')+'</span></td>'
         +'<td style="color:'+decColor+';font-weight:800;">'+esc68(dec)+'<br><span class="muted" style="font-weight:400;">'+esc68(x.reason)+'</span></td>'
         +'<td>'+esc68(x.deployToday)+'</td></tr>';
       }).join('')+'</tbody></table>'
@@ -30333,6 +30330,115 @@ setTimeout(mount75,1500);
 window.__layout75={jump:jump75,rail:rail75,jumpNav:jumpNav75,detailUnderRow:detailUnderRow75,popGuard:popGuard75,updateRail:updateRail75};
 })();
 
+</script>
+
+<script>
+/* adjust79 decisive layout: rail = overlay drawer DEFAULT CLOSED (never
+   squeezes content), strategies/ROI full width, single quotes status,
+   Play/Pause in place, DTE IST rollover. */
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id);};
+function css79(){
+  if($('css79'))return;
+  var st=document.createElement('style');st.id='css79';st.textContent=
+   'body{padding-right:0!important}body.rail76 .ux32-help{right:14px!important;bottom:22px!important}body.rail76 .ux32-top{right:14px!important;bottom:84px!important}'
+  +'#railSummary75{display:none!important}#railSummary75.open79{display:flex!important;position:fixed!important;right:14px;top:108px;width:272px;max-width:calc(100vw - 28px);z-index:90;max-height:calc(100vh - 124px);overflow-y:auto;box-shadow:0 18px 44px rgb(15 42 61/.35)}'
+  +'#railToggle79{position:fixed;right:14px;bottom:146px;z-index:91;padding:9px 12px;border-radius:999px;border:2px solid var(--teal,#0f766e);background:var(--panel,#fff);font-weight:800;cursor:pointer;box-shadow:0 8px 22px rgb(15 42 61/.25)}'
+  +'@media(max-width:1100px){#railToggle79{display:none}#railSummary75.open79{display:none!important}}'
+  +'#strategiesList77,#stratPillRow,.strategies-head79{scroll-margin-top:176px!important}'
+  +'.workspace .strategy-list-items{grid-template-columns:minmax(0,1fr)!important}'
+  +'.strategy-detail71{min-width:0;overflow-x:auto}.strategy-detail71 .sl-stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important}'
+  +'.strategy-detail71 td,.strategy-detail71 th{min-width:96px;white-space:normal;overflow-wrap:break-word;word-break:normal}'
+  +'.strategy-tag .sl-name-text,.sl-detail-name71{overflow-wrap:break-word;word-break:normal;min-width:160px}'
+  +'@media(min-width:1280px){body:not([data-layout="focus"]) .workspace{grid-template-columns:minmax(600px,5fr) minmax(520px,7fr)!important}}'
+  +'#roiTable68{overflow-x:auto!important;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;max-width:100%}'
+  +'.roi79 th,.roi79 td{position:static!important;white-space:normal;overflow-wrap:break-word;word-break:normal;vertical-align:top;padding:6px 8px}'
+  +'#quotesStatus79{font-size:11.5px;font-weight:700;margin:6px 0;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--panel,#fff)}'
+  /* adjust79 audit: strategies full-width row, ROI nowrap specificity, one sticky bar */
+  +'@media(min-width:1101px){body:not([data-layout="focus"]) .workspace .rail{grid-column:1/-1!important;grid-row:1!important}body:not([data-layout="focus"]) #positionsPanel{grid-column:1!important;grid-row:2!important}body:not([data-layout="focus"]) .workspace .street{grid-column:2!important;grid-row:2/span 2!important}body:not([data-layout="focus"]) .risk-rail{grid-column:1!important;grid-row:3!important}#selectedBtPanel{grid-row:4!important}#advancedTools{grid-row:5!important}}'
+  +'.workspace .strategy-list-items{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;max-height:none!important;overflow:visible!important;gap:6px}'
+  +'.workspace .strategy-list-items>.strat-group-head,.workspace .strategy-list-items>.bucket-note,.workspace .strategy-list-items>.strategy-detail71{grid-column:1/-1}'
+  +'.strategy-detail71{overflow-x:visible!important}.strategy-detail71 .leg-table56,.strategy-detail71 table{min-width:0!important;width:100%}'
+  +'#roiRank68 th,#roiRank68 td{white-space:normal!important;overflow-wrap:break-word}'
+  +'#ctx35,.jumpNav75{position:static!important}'
+  +'#roiRank68,#allTrades71,#selectedBtPanel,#paperPayoff67,#viewBacktest,#adjustmentAdvisorPanel,#selBtTradeDetail,#stratPillRow,#strategiesList77{scroll-margin-top:112px!important}';
+  document.head.appendChild(st);
+}
+function rail79(){
+  css79();
+  var rail=$('railSummary75'); if(!rail||$('railToggle79'))return;
+  rail.classList.remove('open79'); rail.setAttribute('aria-hidden','true');
+  var close=document.createElement('button');close.type='button';close.id='railClose79';close.className='btn small ghost';close.textContent='✕ Close summary';
+  close.addEventListener('click',function(){setRail79(false);});
+  rail.insertBefore(close,rail.firstChild);
+  var b=document.createElement('button');b.type='button';b.id='railToggle79';b.textContent='📌 Summary / Jumps';b.setAttribute('aria-expanded','false');
+  b.addEventListener('click',function(){setRail79(!rail.classList.contains('open79'));});
+  document.body.appendChild(b);
+  rail.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-jump75]'))setRail79(false);});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')setRail79(false);});
+}
+function setRail79(open){var rail=$('railSummary75'),b=$('railToggle79');if(!rail)return;
+  rail.classList.toggle('open79',!!open);rail.setAttribute('aria-hidden',open?'false':'true');
+  if(b)b.setAttribute('aria-expanded',open?'true':'false');
+  if(open&&window.__layout75)window.__layout75.updateRail();}
+window.__rail79={open:function(){setRail79(true);},close:function(){setRail79(false);},isOpen:function(){var r=$('railSummary75');return !!(r&&r.classList.contains('open79'));}};
+/* single quotes status */
+function quotes79(){
+  var panel=$('selectedBtPanel'); if(!panel)return;
+  var el=$('quotesStatus79');
+  if(!el){el=document.createElement('div');el.id='quotesStatus79';el.setAttribute('role','status');
+    var anchor=$('btMode73')||panel.firstChild; panel.insertBefore(el,anchor?anchor.nextSibling:panel.firstChild);}
+  var hs=window.__historyState77,qs=window.__quotesState75;
+  var settled=(hs&&/ready|unavailable|failed|skipped/.test(hs.phase))||(qs&&/ready|unavailable/.test(qs.status));
+  if(settled){
+    el.textContent=(qs&&qs.status==='ready')?'History/quotes ready — Run ALL enabled.':'History ready, quotes unavailable/skipped — Run ALL enabled, model-priced marks labelled.';
+  }else{
+    var t0=(hs&&hs.t0)||(window.__quotesGate76&&window.__quotesGate76.t0)||Date.now();
+    var sec=Math.max(0,Math.round((Date.now()-t0)/1000));
+    el.textContent='Loading '+((hs&&hs.stage)||window.__historyStage76||'history/quotes')+'… '+sec+'s — Run ALL enables when quotes settle.';
+  }
+  /* duplicates: no other Loading/Ready quotes text in Backtest panel */
+  ['btModeStatus73','allTradesSummary71','selBtStatus'].forEach(function(id){var e=$(id);if(!e)return;
+    if(/Loading (1\/2|2\/2|history|quotes)|history\/quotes loading|History\/quotes ready/.test(e.textContent||'')){
+      if(id==='btModeStatus73')e.textContent='Backtest mode: All strategies (21) / Individual strategy — quotes status above.';
+      else if(id==='allTradesSummary71'&&/Loading/.test(e.textContent))e.textContent='Not run yet — quotes status above; click Run ALL when ready.';
+    }});
+  document.querySelectorAll('#selectedBtPanel button[title]').forEach(function(b){if(/Loading .*Run ALL enables/.test(b.title))b.removeAttribute('title');});
+}
+/* Play/Pause in place; stop play-all separately */
+function stopAll79(){var b=$('btPlayAll73');if(b&&/Stop playing all/.test(b.textContent))b.click();}
+document.addEventListener('click',function(e){
+  var t=e.target.closest&&e.target.closest('#selBtAnimPause,#selBtAnimPlay');
+  if(!t)return;
+  stopAll79(); /* adjust79 Pause trade also stops Play-all advancing trades */
+  var y=window.scrollY;
+  setTimeout(function(){if(Math.abs(window.scrollY-y)>8)window.scrollTo(0,y);},30);
+  setTimeout(function(){if(Math.abs(window.scrollY-y)>8)window.scrollTo(0,y);},120);
+},true);
+/* DTE IST rollover */
+function istDay79(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}catch(_){return new Date().toISOString().slice(0,10);}}
+var lastIst79=istDay79();
+function dteTick79(force){
+  var today=istDay79();
+  if(!force&&today===lastIst79)return false;
+  lastIst79=today;
+  try{if(window.renderAll)window.renderAll();}catch(_){}
+  try{if(window.renderStrategySelectors)window.renderStrategySelectors();}catch(_){}
+  try{if(window.renderBtLegsSourceLine)window.renderBtLegsSourceLine();}catch(_){}
+  try{if(window.__btMode73&&(!window.__simSteps77||!window.__simSteps77()))window.__btMode73.simDefaults(null);}catch(_){}
+  try{if(window.__layout75)window.__layout75.updateRail();}catch(_){}
+  return true;
+}
+window.__dteTick79=dteTick79;
+function mount79(){rail79();quotes79();}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount79);else mount79();
+setTimeout(mount79,1600);
+setInterval(quotes79,500);
+setInterval(function(){dteTick79(false);},30000); /* adjust79 minute-scale IST rollover check */
+document.addEventListener('visibilitychange',function(){if(!document.hidden){quotes79();dteTick79(false);}});
+window.__stopAll79=stopAll79; window.__layout79={rail:rail79,quotes:quotes79,dteTick:dteTick79,stopAll:stopAll79};
+})();
 </script>
 </body>
 </html>
