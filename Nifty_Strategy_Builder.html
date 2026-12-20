@@ -2189,6 +2189,18 @@
     #findBestTable th:first-child,#findBestTable td:first-child{position:sticky;left:0;background:var(--panel,#fff);z-index:1}
     .sl-note,.info-full-note,.bucket-note{white-space:normal;overflow-wrap:anywhere}
     #positionsTableWrap,#legTableWrap{overflow-x:auto;max-width:100%}
+    /* adjust65 free-AI remaining: pill axis grouping labels */
+    .pill-axis65{flex:0 0 auto;align-self:center;border-left:2px solid var(--border-strong);padding-left:8px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-left:6px}
+    .pill-axis65:first-child{margin-left:0}
+    /* adjust65 tag ellipsis wrap: never break names anywhere into a tall column */
+    .strategy-list-row .sl-name{overflow-wrap:break-word;word-break:normal}
+    .strategy-list-row .sl-name-text{overflow-wrap:break-word;word-break:normal;text-overflow:ellipsis}
+    .sl-note,.info-full-note,.bucket-note{overflow-wrap:anywhere} /* long tokens in notes */
+    /* adjust65 nested column scroll: inner scrollers contain wheel, stable gutter */
+    .strategy-list-items,.selbt-scroll,#findBestWrap,#findBestCompare,.table-wrap,#paperTradesListWrap{overscroll-behavior:contain;scrollbar-gutter:stable} /* street column chains to page, no wheel trap */
+    /* adjust65 visible disabled reasons (not tooltip-only) */
+    .disabled-reason65{display:inline-block;margin-left:6px;font-size:11px;color:var(--muted);font-weight:600}
+    .disabled-reason65[hidden]{display:none}
   </style>
   <script src="./libs/chart.umd.min.js"></script>
   <script>
@@ -2333,7 +2345,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       <div class="market-row">
         <label class="field grow">
           <span>Select Index / Stock</span>
-          <select id="indexSelect" aria-label="Index or stock" disabled title="NIFTY only — no BANKNIFTY/FINNIFTY feed on this stack">
+          <select id="indexSelect" aria-label="Index or stock" disabled data-disabled-reason="NIFTY only — no BANKNIFTY/FINNIFTY feed" title="NIFTY only — no BANKNIFTY/FINNIFTY feed on this stack">
             <option value="NIFTY">NIFTY 50</option>
           </select>
         </label>
@@ -2482,27 +2494,30 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           <div id="alertsStatus" class="muted" style="margin-top:4px;">Alerts off — opt in for browser notifications when MTM crosses profit target / stop or spot crosses a breakeven.</div>
           <div class="muted" style="margin-top:4px;">Keyboard: <kbd>1</kbd>–<kbd>9</kbd> tabs · <kbd>b</kbd> best strategy · <kbd>r</kbd> risk dashboard · <kbd>e</kbd> export · <kbd>?</kbd> shortcuts (ignored while typing).</div>
         </div>
-        <div class="strat-pill-row" id="stratPillRow" role="group" aria-label="Quick filter strategies by group">
-          <button class="strat-pill active" type="button" data-pill="all" aria-pressed="true">All 51</button>
-          <button class="strat-pill" type="button" data-pill="45dte" aria-pressed="false">45-DTE Range 2</button>
-          <button class="strat-pill" type="button" data-pill="longrange" aria-pressed="false">Long Range 4</button>
-          <button class="strat-pill" type="button" data-pill="pb" aria-pressed="false">Profit Breakout 2</button>
-          <button class="strat-pill" type="button" data-pill="pr" aria-pressed="false">PR Sundar 1</button>
-          <button class="strat-pill" type="button" data-pill="smooth" aria-pressed="false">Smooth 2</button>
-          <button class="strat-pill" type="button" data-pill="managed" aria-pressed="false">Managed 1:4 4</button>
-          <button class="strat-pill" type="button" data-pill="canvas" aria-pressed="false">Canvas 3</button>
-          <button class="strat-pill" type="button" data-pill="adjusted" aria-pressed="false">Adjusted 7</button>
-          <button class="strat-pill" type="button" data-pill="ivrank" aria-pressed="false">IV-Rank 1</button>
-          <button class="strat-pill" type="button" data-pill="calloi" aria-pressed="false">Call-OI BE 4</button>
-          <button class="strat-pill" type="button" data-pill="weekly" aria-pressed="false">Weekly Strangle 4</button>
-          <button class="strat-pill" type="button" data-pill="pop70" aria-pressed="false" title="Stored theoretical POP above 70%, sorted by backtest profit">POP &gt;70</button>
-          <button class="strat-pill" type="button" data-pill="pop6070" aria-pressed="false" title="Stored theoretical POP 60-70%, sorted by backtest profit">POP 60–70</button>
-          <button class="strat-pill" type="button" data-pill="popother" aria-pressed="false" title="Stored theoretical POP below 60% or not stored, sorted by backtest profit">Others</button>
-          <button class="strat-pill" type="button" data-pill="win80" aria-pressed="false" title="Stored win rate at least 80% AND stored backtest profit above zero, sorted by backtest profit">Win ≥80% + Profit</button>
-          <button class="strat-pill" type="button" data-pill="winother" aria-pressed="false" title="All other strategies: win rate below 80%, not profitable, or no stored win/profit, sorted by backtest profit">Below 80% / Other</button>
-          <button class="strat-pill" type="button" data-pill="favorites" aria-pressed="false" aria-label="Show favourite strategies only, sorted by backtest profit" title="Star a strategy tag to add it here">★ Favourites</button>
-          <button class="strat-pill" type="button" data-pill="library" aria-pressed="false">Library 17</button>
-          <button class="strat-pill deployable" type="button" data-pill="deployable" aria-pressed="false" title="Only rows whose Deploy signal is Yes">Deployable</button>
+        <div class="strat-pill-row" id="stratPillRow" role="group" aria-label="Quick filter strategies: Family, Performance and Status groups (adjust65)">
+          <span class="pill-axis65">Family:</span>
+          <button class="strat-pill active" type="button" data-axis="family" data-pill="all" aria-pressed="true">All 51</button>
+          <button class="strat-pill" type="button" data-axis="family" data-pill="45dte" aria-pressed="false">45-DTE Range 2</button>
+          <button class="strat-pill" type="button" data-axis="family" data-pill="longrange" aria-pressed="false">Long Range 4</button>
+          <button class="strat-pill" type="button" data-axis="family" data-pill="pb" aria-pressed="false">Profit Breakout 2</button>
+          <button class="strat-pill" type="button" data-axis="family" data-pill="pr" aria-pressed="false">PR Sundar 1</button>
+          <button class="strat-pill" type="button" data-axis="family" data-pill="smooth" aria-pressed="false">Smooth 2</button>
+          <button class="strat-pill" type="button" data-axis="family" data-pill="managed" aria-pressed="false">Managed 1:4 4</button>
+          <button class="strat-pill" type="button" data-axis="family" data-pill="canvas" aria-pressed="false">Canvas 3</button>
+          <button class="strat-pill" type="button" data-axis="family" data-pill="adjusted" aria-pressed="false">Adjusted 7</button>
+          <button class="strat-pill" type="button" data-axis="family" data-pill="ivrank" aria-pressed="false">IV-Rank 1</button>
+          <button class="strat-pill" type="button" data-axis="family" data-pill="calloi" aria-pressed="false">Call-OI BE 4</button>
+          <button class="strat-pill" type="button" data-axis="family" data-pill="weekly" aria-pressed="false">Weekly Strangle 4</button>
+          <button class="strat-pill" type="button" data-axis="family" data-pill="library" aria-pressed="false">Library 17</button>
+          <span class="pill-axis65">Performance:</span>
+          <button class="strat-pill" type="button" data-axis="performance" data-pill="pop70" aria-pressed="false" title="Stored theoretical POP above 70%, sorted by backtest profit">POP &gt;70</button>
+          <button class="strat-pill" type="button" data-axis="performance" data-pill="pop6070" aria-pressed="false" title="Stored theoretical POP 60-70%, sorted by backtest profit">POP 60–70</button>
+          <button class="strat-pill" type="button" data-axis="performance" data-pill="popother" aria-pressed="false" title="Stored theoretical POP below 60% or not stored, sorted by backtest profit">Others</button>
+          <button class="strat-pill" type="button" data-axis="performance" data-pill="win80" aria-pressed="false" title="Stored win rate at least 80% AND stored backtest profit above zero, sorted by backtest profit">Win ≥80% + Profit</button>
+          <button class="strat-pill" type="button" data-axis="performance" data-pill="winother" aria-pressed="false" title="All other strategies: win rate below 80%, not profitable, or no stored win/profit, sorted by backtest profit">Below 80% / Other</button>
+          <span class="pill-axis65">Status:</span>
+          <button class="strat-pill" type="button" data-axis="status" data-pill="favorites" aria-pressed="false" aria-label="Show favourite strategies only, sorted by backtest profit" title="Star a strategy tag to add it here">★ Favourites</button>
+          <button class="strat-pill deployable" type="button" data-axis="status" data-pill="deployable" aria-pressed="false" title="Only rows whose Deploy signal is Yes">Deployable</button>
         </div>
         <div style="font-size:10.5px; color:var(--muted); margin:10px 0 0;"></div>
         <div class="rail-controls" style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:12px; align-items:center;">
@@ -2582,11 +2597,11 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               <span class="muted" id="positionCount">0 legs</span>
               <span class="muted" id="positionExpiryState" title="Leg expiry vs main selector expiry"></span>
               <button class="btn small ghost" id="repriceAllBtn" type="button" title="Re-price every entry at its leg expiry (live quote, or ~model until chain loads). Overwrites hand-typed entries.">Reprice all</button>
-              <button class="btn small ghost" id="exportStrategyCsvBtn" type="button" title="Export current strategy as CSV" disabled>Export CSV</button>
-              <button class="btn small ghost" id="exportStrategyJsonBtn" type="button" title="Export current strategy as JSON" disabled>Export JSON</button>
+              <button class="btn small ghost" id="exportStrategyCsvBtn" type="button" data-disabled-reason="Load legs first to export" title="Export current strategy as CSV" disabled>Export CSV</button>
+              <button class="btn small ghost" id="exportStrategyJsonBtn" type="button" data-disabled-reason="Load legs first to export" title="Export current strategy as JSON" disabled>Export JSON</button>
               <input type="file" id="importStrategyJson" accept=".json,.txt" title="Load WideRange JSON/TXT strategy file" style="display:none;" aria-label="Import strategy JSON">
               <button class="btn small ghost" id="importStrategyJsonBtn" type="button" title="Import WideRange JSON/TXT strategy file">📤 Load JSON</button>
-              <button class="btn small ghost" id="reestimatePricesBtn" type="button" title="Re-estimate entry prices using Black-Scholes for missing strikes" disabled>🔄 Re-estimate</button>
+              <button class="btn small ghost" id="reestimatePricesBtn" type="button" data-disabled-reason="Load legs first to re-estimate" title="Re-estimate entry prices using Black-Scholes for missing strikes" disabled>🔄 Re-estimate</button>
               <button class="btn small" id="backtestStrategyBtn" type="button" style="background:#3b82f6; color:#fff; font-weight:600;" title="Simulate day-by-day P&L for loaded strategy" onclick="openDayWiseBacktest()">📈 Backtest</button>
               <button class="btn small" id="savePaperTradeBtn" type="button" style="background:#3b82f6; color:#fff; font-weight:600;" title="Save the current trade as a paper trade — hold to 5 DTE, then close. Monitor it daily in the Paper Trade Deck.">💾 Save Paper Trade</button>
               <button class="btn small ghost" id="clearBtn" type="button">Clear all</button>
@@ -3431,6 +3446,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           <tr><td>Set &amp; Forget far strangle ±2000 (45-DTE proxy)</td><td>Hold</td><td>80.0%</td><td>−₹1,44,865</td><td>−₹83,041</td><td>−₹3,05,016</td><td>−₹2,53,665</td><td>TRAP: high win, loses</td></tr>
           </tbody></table>
           <div class="muted" style="font-size:11px;">Verdict: 2:3 is a debit, low-win structure — even its best ₹30k-loss-stop version wins only ~40–45% and loses in 2026, so no 2:3 row is built. 1:4 Managed +300/+700 with the validated 3× stop remains the channel winner. Credit-multiple stops do not suit debit ratios (tiny/negative credit); fixed ₹ loss stops were tested instead. Double-calendar / weekly-hedge channel variants are multi-expiry and not in this single-expiry harness.</div>
+          <div class="muted" id="feedbackConflicts65" style="font-size:11px;margin-top:4px;"><strong>Feedback conflicts resolved (adjust65):</strong> PT50 is structure-specific, not universally good or bad — Managed 1:4 PT50 alone is a trap (83.2% win, −₹5,15,039, adjust58 scenario harness, 95 trades) while S5 PT50 stored is profitable (93.5%, +₹2,48,466, 45-DTE after-tax) and Call-OI PT50+3× stop passes; always read PT50 with its structure, stop and measure. Margin shown is est. margin (not broker SPAN) and moves with expiry/IV/spot, so different panels at different expiries legitimately differ — credit/debit sits inside margin, never added on top. PT50 bases differ by panel: advisor/paper target = 50% of max profit, checklist/validated PT50 = 50% of entry credit — both now labelled, never compare the two rupee values as one rule. Margin card vs analysis can differ by expiry/IV basis (est., not SPAN). Count: All 51 strategy cards; Day-by-Day universe is 52 rows (50 cards replayed, Canvas A1 stored-only excluded, + 2 backtest-only variants) — 51 vs 52 is cards vs replay rows, not a missing strategy.</div>
         </div>
         <div id="videoStrategy62" aria-label="TOS video 1:4 weekly hedge strategy backtest" style="margin:8px 0;">
           <strong>TOS Video 1:4 + Weekly Hedge — backtest (adjust62, research row added, Deploy No)</strong>
@@ -3704,7 +3720,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <div class="sim-controls">
               <label class="sim-field" style="flex:1 1 150px;">
                 <span class="sim-label">Index / Stock</span>
-                <select id="simUnderlying" disabled title="NIFTY only — no BANKNIFTY history in our data">
+                <select id="simUnderlying" disabled data-disabled-reason="NIFTY only — no BANKNIFTY history in our data" title="NIFTY only — no BANKNIFTY history in our data">
                   <option value="NIFTY" selected>NIFTY</option>
                 </select>
               </label>
@@ -4527,7 +4543,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 <p id="putOIAnalysis">Loading...</p>
                 <div style="margin-top:8px;">
                   <button class="btn small" id="sellPutAtSupportBtn" type="button">Sell PE Here</button>
-                  <button class="btn small ghost" id="rollPutDownBtn" type="button" disabled title="Suggestion only — enabled when put OI is falling; does not change legs">Roll suggestion ↓</button>
+                  <button class="btn small ghost" id="rollPutDownBtn" type="button" disabled data-disabled-reason="Enabled when put OI is falling" title="Suggestion only — enabled when put OI is falling; does not change legs">Roll suggestion ↓</button>
                 </div>
               </div>
               <div class="bot-card" style="border-left:4px solid var(--red);">
@@ -4535,7 +4551,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 <p id="callOIAnalysis">Loading...</p>
                 <div style="margin-top:8px;">
                   <button class="btn small" id="sellCallAtResistBtn" type="button">Sell CE Here</button>
-                  <button class="btn small ghost" id="rollCallUpBtn" type="button" disabled title="Suggestion only — enabled when call OI is falling; does not change legs">Roll suggestion ↑</button>
+                  <button class="btn small ghost" id="rollCallUpBtn" type="button" disabled data-disabled-reason="Enabled when call OI is falling" title="Suggestion only — enabled when call OI is falling; does not change legs">Roll suggestion ↑</button>
                 </div>
               </div>
               <div class="bot-card" style="border-left:4px solid var(--violet);">
@@ -12599,7 +12615,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const bots = [
           {
             icon: '',
-            title: 'Profit Target Bot (50% Rule)',
+            title: 'Profit Target Bot (50% of max profit — not PT50 credit)',
             pill: !active ? { text: 'Standby', cls: '' } :
               (target50 !== null && livePnl >= target50) ? { text: 'TARGET HIT', cls: 'positive' } : { text: 'Monitoring', cls: 'active' },
             desc: 'Tracks 50% of maximum potential profit to exit before high gamma risk.',
@@ -26070,7 +26086,7 @@ window.renderTradeLedger = function() {
         const bar=document.createElement('div');bar.className='selbt-controls';bar.id='btSelectBar25';
         bar.innerHTML='<label><b>Backtest strategy</b> <select id="btSelect25" style="min-width:280px;max-width:100%"></select></label>'
           +'<button class="btn small primary" type="button" id="btRunSel25">▶ Run selected</button>'
-          +'<button class="btn small" type="button" id="btRunAll25">▶ Run ALL strategies (50)</button>'
+          +'<button class="btn small" type="button" id="btRunAll25">▶ Run ALL strategies (51)</button>'
           +'<span class="muted">Select any strategy to backtest it here, or run all 51 ranked below. Monthly entries at 45 DTE overlap in time — totals are per-set, not a single-capital portfolio.</span>';
         const head=panel.querySelector('.panel-head');head.after(bar);
         const sel=document.getElementById('btSelect25');
@@ -29085,7 +29101,7 @@ var TOPICS=[
 ['Start: pick a strategy','trade','Choose a bucket, click a strategy name to see details, then Load strategy. Deploy Yes/No tells if today fits its validated rules.'],
 ['Expiry and DTE','trade','DTE = days to expiry. Most validated strategies need 38-52 DTE. If Deploy says No for tenor, switch expiry first.'],
 ['Payoff graph','trade','Solid line = profit/loss at expiry. Dotted line = today/target model. Crosshair shows spot and P&L numbers.'],
-['Backtest one or all','backtest','Select a strategy and Run selected, or Run ALL strategies (50). Stored validated figures govern over computed replay.'],
+['Backtest one or all','backtest','Select a strategy and Run selected, or Run ALL strategies (51). Stored validated figures govern over computed replay.'],
 ['Day-by-day Play trade','backtest','Open a trade row, then Play / Prev / Next / scrub. Payoff dot, day chart, table row and readout move together.'],
 ['Paper trade safely','paper','Save Paper Trade to monitor without real money. Check stop, target and breakeven before any live trade.'],
 ['Option chain','chain','B = buy, S = sell at that strike. Check LTP, IV, OI and expiry date. Weekend prices are last close, not live.'],
@@ -29352,7 +29368,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust64 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust65 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -29407,7 +29423,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust64 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust65 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -29763,6 +29779,34 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
   var tries59=0;
   var timer59=setInterval(function(){tries59++;if(render59()||tries59>60)clearInterval(timer59);},1000);
   window.__adjust59={renderPrevMonthLoss59:render59,runPrevMonth59:run59};
+})();
+</script>
+<script>
+/* adjust65: visible disabled-reason spans — generic, follows disabled state.
+   Any control with data-disabled-reason gets a visible span beside it while
+   disabled (reason never tooltip-only); hidden once enabled. */
+(function(){
+  function sync65(el){
+    var reason=el.getAttribute('data-disabled-reason')||((el.tagName==='BUTTON'||el.tagName==='SELECT')?el.getAttribute('title'):null); if(!reason) return;
+    var span=el.nextElementSibling;
+    if(!span||!span.classList||!span.classList.contains('disabled-reason65')){
+      span=document.createElement('span'); span.className='disabled-reason65';
+      el.parentNode.insertBefore(span, el.nextSibling);
+    }
+    if(!span.id) span.id='disReason65-'+Math.random().toString(36).slice(2,8);
+    el.setAttribute('aria-describedby',span.id);
+    span.textContent='⛔ '+reason;
+    span.hidden=!el.disabled;
+  }
+  function syncAll65(){ document.querySelectorAll('[data-disabled-reason],button[disabled][title],select[disabled][title]').forEach(sync65); }
+  window.__syncDisabledReasons65=syncAll65;
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',syncAll65); else syncAll65();
+  try{
+    new MutationObserver(function(muts){
+      muts.forEach(function(m){ if(m.attributeName==='disabled') sync65(m.target); });
+    }).observe(document.documentElement,{attributes:true,attributeFilter:['disabled'],subtree:true});
+  }catch(e){}
+  /* no interval: MutationObserver follows disabled state (adjust65) */
 })();
 </script>
 </body>
