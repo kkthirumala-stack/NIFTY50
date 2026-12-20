@@ -1004,3 +1004,39 @@ test('adjust61: booked adjustment trades in simulation (video sequence)', () => 
   assert.throws(()=>B.scenario({...cfg,adjustments:[{iso:'2026-09-08',label:'x',close:[{action:'BUY',type:'CE',strike:99999,qty:1}]}]}),/no open/);
   assert.throws(()=>B.scenario({...cfg,adjustments:[{iso:'2027-01-01',label:'x',closeAll:true}]}),/outside the simulation window/);
 });
+
+test('adjust63: auto adjustment decision — same rules paper live + backtest', () => {
+  const legs=[{action:'BUY',type:'CE',strike:26100,qty:1,expiry:'25-Jan-2027'},{action:'SELL',type:'CE',strike:26700,qty:4,expiry:'25-Jan-2027'}];
+  const base={legs,spot:25728,entrySpot:25728,pnl:0,credit:15000,todayIso:'2026-12-19',mainExpiryIso:'2027-01-25',weeklyExpiries:['2026-12-22','2026-12-29','2027-01-05']};
+  const hedge=B.autoAdjDecision63(base);
+  assert.equal(hedge.id,'hedge'); assert.deepEqual(hedge.open,[{action:'BUY',type:'CE',strike:27000,qty:3,expiry:'2026-12-29'}]);
+  assert.equal(B.autoAdjDecision63({...base,pnl:12000}).id,'book80');
+  assert.equal(B.autoAdjDecision63({...base,pnl:-46000}).id,'stop3x');
+  assert.equal(B.autoAdjDecision63({...base,pnl:-46000,rules:{stop3x:false}}).id,'hedge','stop off = video rules');
+  const hedged=[...legs,{action:'BUY',type:'CE',strike:27000,qty:3,expiry:'2026-12-29'}];
+  assert.equal(B.autoAdjDecision63({...base,legs:hedged}),null,'hedge in place, nothing triggered');
+  const roll=B.autoAdjDecision63({...base,legs:hedged,todayIso:'2026-12-28'});
+  assert.equal(roll.id,'rollhedge'); assert.equal(roll.open[0].expiry,'2027-01-05');
+  const shift=B.autoAdjDecision63({...base,spot:25400,rules:{hedge:false}});
+  assert.equal(shift.id,'shiftup'); assert.equal(shift.open[0].strike,26200);
+  assert.equal(B.autoAdjDecision63({...base,spot:25400,rules:{hedge:false},done:{shifted:true}}),null,'shift once only');
+  assert.equal(B.autoAdjDecision63({...base,legs:[{action:'SELL',type:'CE',strike:26700,qty:1,expiry:'25-Jan-2027'}]}),null,'non-ratio: no hedge invented');
+});
+
+test('adjust63: planAutoAdjustments63 books hedge+rolls in backtest window', () => {
+  const series=[]; let spot=25228;
+  for(let d=new Date('2026-11-18T00:00:00Z'); d<=new Date('2026-12-18T00:00:00Z'); d.setUTCDate(d.getUTCDate()+1)){
+    if([0,6].includes(d.getUTCDay())) continue;
+    series.push({iso:d.toISOString().slice(0,10),spot,iv:0.14,hasIv:true,source:'observed'});
+    spot+=15;
+  }
+  const cfg={legs:[{action:'BUY',type:'CE',strike:26100,qty:1},{action:'SELL',type:'CE',strike:26700,qty:4}],
+    start:'2026-11-18',end:'2026-12-18',startSpot:25228,vol:0.14,lotSize:65,slippage:0.5,series,fullCosts:true};
+  const plan=B.planAutoAdjustments63(cfg,{hedge:true,shift:true,book80:true,stop3x:false});
+  assert.ok(plan.length>=2,'auto plan books trades: '+JSON.stringify(plan));
+  assert.equal(plan[0].label,'Add weekly hedge'); assert.equal(plan[0].open[0].strike,27000);
+  assert.ok(plan.some(a=>a.label==='Roll weekly hedge'),'hedge rolled before expiry');
+  const withAdj=B.scenario({...cfg,adjustments:plan});
+  assert.ok(withAdj.adjustmentLedger.length>=2);
+  assert.ok(Number.isFinite(withAdj.rows[withAdj.rows.length-1].cumNetPnl));
+});

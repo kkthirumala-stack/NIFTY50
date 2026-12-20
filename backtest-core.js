@@ -1110,5 +1110,112 @@
     return `${name} (${n})`;
   }
 
-  return { isoDay, historicalTrades, rollingTrades, parseCsv, mergeHistoricalData, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt, quotesFromSnapshots, reanchorLegs, generateWeeklyExpiries, resolveTradeLegExpiry, nextUniqueName, dedupeWeeklyExpiries, annotateMarkIv, ivIssue59, quotePlausible59 };
+
+  // ── adjust63: AUTO adjustment trades — one rule engine, two surfaces ──
+  // Paper trading (live) and the backtest simulation must add the SAME
+  // adjustment trades automatically, so the decision lives here once.
+  // Rules (video + validated stop), priority order:
+  //   1) 3x-credit stop: P&L <= -3 x entry credit -> close all
+  //      (validated for the 1:4; labelled, can be switched off).
+  //   2) Book profit: P&L >= 80% of entry credit -> close all (video).
+  //   3) Roll weekly hedge before it expires (video).
+  //   4) Add weekly hedge BUY naked-qty CE short+300 (video).
+  //   5) Shift bought call +100 once after a 300-pt fall (video).
+  // Only ratio-style CE structures (SELL CE qty > BUY CE qty) get hedge /
+  // shift rules; stop/book need a positive entry credit. Returns null
+  // when nothing triggers — never invents a trade.
+  function autoAdjDecision63(input) {
+    const o = input || {};
+    const legs = (o.legs || []).filter((l) => l && l.type !== 'FUT');
+    if (!legs.length) return null;
+    const rules = { hedge: true, shift: true, book80: true, stop3x: true, ...(o.rules || {}) };
+    const today = isoDay(o.todayIso) || '';
+    const mainExp = isoDay(o.mainExpiryIso) || '';
+    const credit = Number(o.credit) || 0;
+    const pnl = (o.pnl === null || o.pnl === undefined) ? null : Number(o.pnl);
+    const buyCe = legs.filter((l) => l.action === 'BUY' && l.type === 'CE' && (!isoDay(l.expiry) || !mainExp || isoDay(l.expiry) >= mainExp))
+      .sort((a, b) => b.qty - a.qty)[0];
+    const sellCe = legs.filter((l) => l.action === 'SELL' && l.type === 'CE').sort((a, b) => b.qty - a.qty)[0];
+    const hedge = legs.find((l) => l.action === 'BUY' && l.type === 'CE' && isoDay(l.expiry) && mainExp && isoDay(l.expiry) < mainExp);
+    const weeklies = [...new Set((o.weeklyExpiries || []).map(isoDay).filter(Boolean))].sort();
+    const ref = (l) => ({ action: l.action, type: l.type, strike: Number(l.strike), qty: Number(l.qty), expiry: isoDay(l.expiry) || mainExp || undefined });
+    if (rules.stop3x && credit > 0 && pnl !== null && Number.isFinite(pnl) && pnl <= -3 * credit) {
+      return { id: 'stop3x', label: 'Auto stop: close all (3x credit)', closeAll: true,
+        reason: `P&L ${Math.round(pnl)} <= -3x entry credit ${Math.round(credit)} (validated 1:4 stop)` };
+    }
+    if (rules.book80 && credit > 0 && pnl !== null && Number.isFinite(pnl) && pnl >= 0.8 * credit) {
+      return { id: 'book80', label: 'Auto book profit: close all (80% of credit)', closeAll: true,
+        reason: `P&L ${Math.round(pnl)} >= 80% of entry credit ${Math.round(credit)} (video rule)` };
+    }
+    if (!sellCe || !buyCe || !(sellCe.qty > buyCe.qty)) return null;
+    if (rules.hedge && hedge && today) {
+      const hExp = isoDay(hedge.expiry);
+      if (hExp <= shiftDay(today, 1)) {
+        const ne = weeklies.find((w) => w > hExp && (!mainExp || w < mainExp) && w > today);
+        if (ne) return { id: 'rollhedge', label: 'Auto roll weekly hedge', close: [ref(hedge)],
+          open: [{ action: 'BUY', type: 'CE', strike: Number(hedge.strike), qty: Number(hedge.qty), expiry: ne }],
+          reason: `Weekly hedge expires ${hExp} — roll to ${ne} before naked tail returns (video)` };
+        return { id: 'closehedge', label: 'Auto close expiring weekly hedge', close: [ref(hedge)], open: [],
+          reason: `Weekly hedge expires ${hExp} and no later weekly falls before the main expiry` };
+      }
+      return null; // hedge in place and not expiring: wait (shift may still apply below)
+    }
+    if (rules.hedge && !hedge && today && mainExp) {
+      const he = weeklies.find((w) => w >= shiftDay(today, 5) && w < mainExp) || weeklies.find((w) => w > today && w < mainExp);
+      if (he) return { id: 'hedge', label: 'Auto add weekly hedge', close: [],
+        open: [{ action: 'BUY', type: 'CE', strike: Number(sellCe.strike) + 300, qty: Number(sellCe.qty) - Number(buyCe.qty), expiry: he }],
+        reason: `Naked ${sellCe.qty - buyCe.qty}x CE short — weekly hedge at short+300, margin relief (video)` };
+    }
+    if (rules.shift && !(o.done && o.done.shifted) && Number(o.entrySpot) > 0 && Number(o.spot) > 0
+        && Number(o.spot) <= Number(o.entrySpot) - 300) {
+      return { id: 'shiftup', label: 'Auto shift bought call up +100', close: [ref(buyCe)],
+        open: [{ action: 'BUY', type: 'CE', strike: Number(buyCe.strike) + 100, qty: Number(buyCe.qty), expiry: mainExp || undefined }],
+        reason: `Spot ${Math.round(o.spot)} is 300+ pts below entry ${Math.round(o.entrySpot)} — pocket decayed premium (video; protection moves away)` };
+    }
+    return null;
+  }
+
+  // Backtest surface of the same engine: plan the auto adjustment trades
+  // over a scenario window by replaying with scenario() and asking
+  // autoAdjDecision63 at each step, exactly as paper asks it live.
+  // Returns the adjustment specs to book (possibly empty).
+  function planAutoAdjustments63(config, rules) {
+    const plan = [];
+    let shifted = false;
+    for (let guard = 0; guard < 24; guard++) {
+      const res = scenario({ ...config, adjustments: plan.length ? plan : undefined });
+      const rows = res.rows;
+      if (!rows.length) break;
+      const first = rows[0], endIso = isoDay(config.end);
+      const credit = -(first.legsData.reduce((n, l) => n + l.entryPrice * l.qty * first.lotSize * (l.action === 'BUY' ? 1 : -1), 0));
+      const weeklies = generateWeeklyExpiries(first.iso, endIso);
+      let next = null;
+      for (const r of rows) {
+        if (!r.legsData || !r.legsData.length) continue;
+        const d = autoAdjDecision63({
+          legs: r.legsData, spot: r.spot, entrySpot: first.startSpot,
+          pnl: r.cumNetPnl, credit, todayIso: r.iso, mainExpiryIso: endIso,
+          weeklyExpiries: weeklies, done: { shifted }, rules
+        });
+        if (!d) continue;
+        // Book-profit needs the trade to have lived a week (video demo
+        // convention); the stop can fire any day.
+        if (d.id === 'book80' && !(r.day > 7)) continue;
+        if (d.id === 'hedge' && r.iso !== first.iso && plan.some((a) => a.label.includes('weekly hedge'))) continue;
+        next = { iso: r.iso, label: d.label.replace(/^Auto /, '').replace(/^./, (c) => c.toUpperCase()),
+          ...(d.closeAll ? { closeAll: true } : {}),
+          ...(d.close && d.close.length ? { close: d.close } : {}),
+          ...(d.open && d.open.length ? { open: d.open } : {}) };
+        if (d.id === 'shiftup') shifted = true;
+        break;
+      }
+      if (!next) break;
+      if (plan.some((a) => a.iso === next.iso && a.label === next.label)) break; // never loop on one trigger
+      plan.push(next);
+      if (next.closeAll) break;
+    }
+    return plan;
+  }
+
+  return { isoDay, autoAdjDecision63, planAutoAdjustments63, historicalTrades, rollingTrades, parseCsv, mergeHistoricalData, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt, quotesFromSnapshots, reanchorLegs, generateWeeklyExpiries, resolveTradeLegExpiry, nextUniqueName, dedupeWeeklyExpiries, annotateMarkIv, ivIssue59, quotePlausible59 };
 });

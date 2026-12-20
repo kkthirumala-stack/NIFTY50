@@ -3299,6 +3299,11 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 <div id="adj61Panel" style="background:var(--panel); border:1px solid #f2c94c; border-radius:6px; padding:10px 12px;">
                   <div style="font-size:12.5px; font-weight:800; color:var(--text);">🔧 Adjustment Trades in this Backtest (like the video)</div>
                   <p style="margin:4px 0 8px; font-size:11px; color:var(--muted); line-height:1.5;">Step to any day (+1D / +7D / Play), then click an adjustment below. It is a <b>booked trade at that day's close</b>: the old leg is closed @ that day's ~model price, the new leg opens @ that day's ~model price, realised P&amp;L is banked, full costs + slippage are charged, and the replay continues with the new legs. This is <b>not</b> the old ±50 scenario reprice (that reset to Day 0). Weekly hedge legs carry their own expiry and cash-settle. Prices are Black-Scholes ~model marks on real observed spot/IV, not historical option closes.</p>
+                  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:11.5px; margin-bottom:8px; padding:7px 9px; border:1px solid #f2c94c; border-radius:4px; background:#fff8e1; color:#5b4a00;">
+                    <label style="font-weight:800;" title="When ON, running the simulation automatically books the adjustment trades (weekly hedge, rolls, shift, book profit) — same rules as paper trading live"><input type="checkbox" id="autoAdj63BtOn" checked onchange="autoAdj63BtToggle()"> 🤖 AUTO-ADD adjustment trades in this backtest</label>
+                    <label title="Validated for Managed 1:4; OFF by default — the video had no stop"><input type="checkbox" id="autoAdj63BtStop" onchange="autoAdj63BtToggle()"> + 3×-credit stop</label>
+                    <span id="autoAdj63BtStatus">Auto ON: Run Simulation and the hedge/roll/shift/book trades are booked for you in the ledger below. Untick for the plain backtest.</span>
+                  </div>
                   <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
                     <button class="btn small primary" type="button" id="adj61VideoBtn" onclick="adj61VideoDemo()" title="One click: 1:4 + weekly hedge, roll hedge weekly, shift bought call up after a 300-pt fall, book profit at 80% of credit — the Option School video sequence on this window" style="font-weight:700;">▶ Video demo: hedge + roll + shift + book profit</button>
                     <button class="btn small ghost" type="button" id="adj61UndoBtn" onclick="adj61Undo()" title="Remove the last adjustment trade and re-run">↩ Undo last adjustment</button>
@@ -3544,6 +3549,27 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             </select>
           </div>
           <div class="paper-status" id="paperStatus">No active paper trade. Build or select a strategy and click Start Paper Trade.</div>
+
+          <!-- adjust63: AUTO adjustment trades in paper trading (live) -->
+          <div id="autoAdj63Panel" style="border:1px solid #f2c94c; border-radius:6px; padding:10px 12px; margin:10px 0; background:var(--panel);">
+            <div style="font-size:12.5px; font-weight:800;">🤖 Auto adjustment trades — paper trading (live)</div>
+            <p style="margin:4px 0 8px; font-size:11px; color:var(--muted); line-height:1.5;">When ON, the builder checks every open paper trade every 15 seconds (tab open) and <b>automatically books the adjustment trade</b> when a rule triggers — same rules as the backtest auto mode and the video: <b>add weekly hedge</b> BUY naked-qty CE short+300 · <b>roll hedge</b> before its weekly expiry · <b>shift bought call +100</b> after a 300-pt fall · <b>book profit</b> (close all) at 80% of entry credit. Optional <b>3×-credit stop</b> (validated for the 1:4) is OFF by default — the video had no stop. Booked legs, prices (~ = model/last-close, never called live), banked P&amp;L and costs are written in the ledger below and saved with the trade. Paper only — no real order is placed.</p>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:11.5px; margin-bottom:8px;">
+              <label style="font-weight:800;"><input type="checkbox" id="autoAdj63On" checked> 🤖 AUTO-ADD adjustment trades</label>
+              <label><input type="checkbox" id="autoAdj63Hedge" checked> Weekly hedge + roll</label>
+              <label><input type="checkbox" id="autoAdj63Shift" checked> Shift +100 on −300 fall</label>
+              <label><input type="checkbox" id="autoAdj63Book" checked> Book profit at 80% credit</label>
+              <label title="Validated for Managed 1:4; OFF by default because the video strategy had no stop and a small-credit trade can dip past 3x credit on MTM noise"><input type="checkbox" id="autoAdj63Stop"> 3×-credit stop (validated 1:4)</label>
+              <button class="btn small primary" type="button" id="autoAdj63RunBtn">▶ Run auto check now</button>
+            </div>
+            <div id="autoAdj63Status" role="status" style="font-size:11px; line-height:1.5; padding:7px 9px; border:1px solid var(--border); border-radius:4px; background:#fff8e1; color:#5b4a00; margin-bottom:8px;">Auto adjustment: waiting for an open paper trade. Start one above — the weekly hedge is added automatically.</div>
+            <div class="table-wrap" style="overflow-x:auto; border:1px solid var(--border); border-radius:4px;">
+              <table class="legs" style="width:100%; margin:0; font-size:11px;">
+                <thead><tr><th scope="col">When</th><th scope="col">Auto adjustment booked</th><th scope="col">Closed @ price</th><th scope="col">Opened @ price</th><th scope="col" class="num">Banked P&amp;L</th><th scope="col" class="num">Costs est.</th></tr></thead>
+                <tbody id="autoAdj63LedgerBody"><tr><td colspan="6" style="color:var(--muted);">No auto adjustment trades booked yet on the monitored paper trade.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
 
           <!-- Live P&L Dashboard (shown when trade active) -->
           <div id="paperDashboard" hidden>
@@ -13018,6 +13044,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         }
 
         renderPaperTradesList();
+        try { renderAutoAdj63Panel(); } catch (_) {}
         const allEvents = state.paperTrades.flatMap((t) => t.events || []);
         eventsEl.innerHTML = allEvents.map((e) => `
           <div class="paper-event">
@@ -16220,6 +16247,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           // A modelled entry is flagged on the trade (the deck shows it)
           // so the P&L baseline is never mistaken for live quotes.
           modeledEntry: modeledLegs.length > 0,
+          entryCredit63: Math.round(paperPositionsForSave().reduce((n, l) => n + (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * l.qty, 0) * (number($('#lotSize').value) || 65)),
           positions: paperPositionsForSave(),
           events: [{ at: Date.now(), text: `Entered paper trade: ${state.activeTemplateName || 'Custom Strategy'}` }]
         };
@@ -16249,6 +16277,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           targetDte: 5,
           status: 'open',
           modeledEntry: modeledLegs.length > 0,
+          entryCredit63: Math.round(paperPositionsForSave().reduce((n, l) => n + (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * l.qty, 0) * (number($('#lotSize').value) || 65)),
           positions: paperPositionsForSave(),
           events: [{ at: Date.now(), text: `Created new paper trade: ${state.activeTemplateName || 'Custom Strategy'}` }]
         };
@@ -16377,6 +16406,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           targetDte: 5,
           status: 'open',
           modeledEntry: modeledLegs.length > 0,
+          entryCredit63: Math.round(paperPositionsForSave().reduce((n, l) => n + (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * l.qty, 0) * (number($('#lotSize').value) || 65)),
           positions: paperPositionsForSave(),
           events: [{ at: Date.now(), text: `Saved paper trade: ${state.activeTemplateName || 'Custom Strategy'} (hold to 5 DTE)` }]
         };
@@ -16432,6 +16462,186 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       }
       $('#rollPaperBtn').addEventListener('click', () => rollPaperTrade(50));
       $('#rollPaperDownBtn')?.addEventListener('click', () => rollPaperTrade(-50));
+
+      // ── adjust63: AUTO adjustment trades in paper trading (live) ──
+      // Same rule engine as the backtest auto mode
+      // (BacktestCore.autoAdjDecision63): add weekly hedge, roll it
+      // before expiry, shift bought call +100 after a 300-pt fall, book
+      // profit at 80% of entry credit, optional 3x-credit stop (OFF by
+      // default — video had no stop). Checked every 15s while the tab
+      // is open and on demand; every booked trade lands in the trade's
+      // autoLedger63 + events and is saved with the trade. Paper only.
+      const autoAdj63Key = 'nifty-auto-adj63';
+      function autoAdj63Settings() {
+        try {
+          const v = JSON.parse(localStorage.getItem(autoAdj63Key) || 'null');
+          if (v && typeof v === 'object') return { on: true, hedge: true, shift: true, book80: true, stop3x: false, ...v };
+        } catch (_) {}
+        return { on: true, hedge: true, shift: true, book80: true, stop3x: false };
+      }
+      function autoAdj63SyncControls() {
+        const cfg = autoAdj63Settings();
+        const set = (id, v) => { const el = $('#' + id); if (el) el.checked = !!v; };
+        set('autoAdj63On', cfg.on); set('autoAdj63Hedge', cfg.hedge); set('autoAdj63Shift', cfg.shift);
+        set('autoAdj63Book', cfg.book80); set('autoAdj63Stop', cfg.stop3x);
+        return cfg;
+      }
+      function autoAdj63ReadControls() {
+        const get = (id, dflt) => { const el = $('#' + id); return el ? !!el.checked : dflt; };
+        const cfg = { on: get('autoAdj63On', true), hedge: get('autoAdj63Hedge', true), shift: get('autoAdj63Shift', true),
+          book80: get('autoAdj63Book', true), stop3x: get('autoAdj63Stop', false) };
+        try { localStorage.setItem(autoAdj63Key, JSON.stringify(cfg)); } catch (_) {}
+        return cfg;
+      }
+      const autoAdj63FmtExp = (iso) => {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+        if (!m) return iso || '';
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        return `${m[3]}-${months[Number(m[2]) - 1]}-${m[1]}`;
+      };
+      let autoAdj63Busy = false;
+      let autoAdj63LastStatus = '';
+      function autoAdj63Execute(trade, decision, figs) {
+        const lotSize = Number(trade.lotSize) || number($('#lotSize').value) || 65;
+        const closedTxt = [], openedTxt = [];
+        let banked = 0, tradedLegs = 0, anyModeled = false;
+        const closeOne = (ref) => {
+          const idx = (trade.positions || []).findIndex((x) => x.action === ref.action && x.type === ref.type
+            && Number(x.strike) === Number(ref.strike)
+            && BacktestCore.isoDay(x.expiry || trade.expiry) === BacktestCore.isoDay(ref.expiry || trade.expiry));
+          if (idx < 0) return false;
+          const pos = trade.positions[idx];
+          const res = paperLtpFor(trade, pos);
+          if (res.price === null || res.price === undefined) return false;
+          if (res.modeled) anyModeled = true;
+          const qty = Math.min(Number(ref.qty) || pos.qty, pos.qty);
+          banked += (pos.action === 'BUY' ? res.price - pos.entryPrice : pos.entryPrice - res.price) * qty * lotSize;
+          tradedLegs++;
+          closedTxt.push(`${pos.action === 'BUY' ? 'SELL' : 'BUY'} ${qty}x ${pos.type} ${pos.strike} exp ${pos.expiry || trade.expiry} @ ${res.modeled ? '~' : ''}₹${Number(res.price).toFixed(2)}`);
+          if (qty >= pos.qty) trade.positions.splice(idx, 1); else pos.qty -= qty;
+          return true;
+        };
+        if (decision.closeAll) {
+          for (const pos of [...(trade.positions || [])]) {
+            if (!closeOne({ action: pos.action, type: pos.type, strike: pos.strike, qty: pos.qty, expiry: pos.expiry || trade.expiry })) return null;
+          }
+        } else {
+          for (const ref of decision.close || []) if (!closeOne(ref)) return null;
+          for (const leg of decision.open || []) {
+            const expiry = autoAdj63FmtExp(leg.expiry || BacktestCore.isoDay(trade.expiry));
+            const res = paperLtpFor(trade, { ...leg, expiry });
+            if (res.price === null || res.price === undefined) return null;
+            if (res.modeled) anyModeled = true;
+            tradedLegs++;
+            trade.positions.push({ action: leg.action, type: leg.type, strike: Number(leg.strike), qty: Number(leg.qty),
+              expiry, entryPrice: Math.round(res.price * 100) / 100, entryPriceManual: true, autoAdj63: true });
+            openedTxt.push(`${leg.action} ${leg.qty}x ${leg.type} ${leg.strike} exp ${expiry} @ ${res.modeled ? '~' : ''}₹${Number(res.price).toFixed(2)}`);
+          }
+        }
+        // Est. costs: ₹20/order + 0.5pt slippage per lot-unit traded.
+        const costs = tradedLegs * 20 + 0.5 * lotSize * tradedLegs;
+        banked = Math.round((banked - costs) * 100) / 100;
+        trade.realizedRollPnl = Math.round(((Number(trade.realizedRollPnl) || 0) + banked) * 100) / 100;
+        if (decision.id === 'shiftup') trade.autoShifted63 = true;
+        if (anyModeled) trade.modeledEntry = true;
+        const entry = { at: Date.now(), iso: localIsoDate(), label: decision.label, reason: decision.reason,
+          closed: closedTxt, opened: openedTxt, banked, costs: Math.round(costs),
+          spot: getSpot() || null, source: chainIsLive() ? 'live chain' : 'last close / ~model' };
+        trade.autoLedger63 = trade.autoLedger63 || [];
+        trade.autoLedger63.push(entry);
+        trade.events = trade.events || [];
+        trade.events.unshift({ at: Date.now(), text: `🤖 ${decision.label}: ${[...closedTxt, ...openedTxt].join(' · ') || 'closed'} — banked ${formatMoney(banked)} (${entry.source}). ${decision.reason}` });
+        if (decision.closeAll) {
+          trade.status = 'closed';
+          trade.closedAt = localIsoDate();
+          trade.closePnl = figs && figs.pnl !== null && figs.pnl !== undefined ? Math.round((figs.pnl - costs) * 100) / 100 : trade.realizedRollPnl;
+          trade.entryNet = figs ? figs.entryNet : trade.entryNet;
+          trade.closeNet = figs ? figs.currentNet : trade.closeNet;
+          if (state.activePaperTradeId === trade.id) state.activePaperTradeId = null;
+        }
+        return entry;
+      }
+      function autoAdj63Check(manual) {
+        const cfg = autoAdj63ReadControls();
+        if (!cfg.on && !manual) { autoAdj63LastStatus = 'Auto adjustment is OFF — tick 🤖 AUTO-ADD to book adjustment trades automatically in paper trading.'; renderAutoAdj63Panel(); return; }
+        if (autoAdj63Busy || typeof BacktestCore === 'undefined' || !BacktestCore.autoAdjDecision63) return;
+        autoAdj63Busy = true;
+        try {
+          const open = (state.paperTrades || []).filter((t) => t.status === 'open');
+          if (!open.length) {
+            autoAdj63LastStatus = 'Auto adjustment ON, waiting: no open paper trade. Start Paper Trade above — the weekly hedge is then added automatically.';
+            return;
+          }
+          const notes = [];
+          for (const trade of open) {
+            const figs = paperTradeLiveFigures(trade);
+            if (figs.missing) { notes.push(`"${trade.name}": waiting for leg prices.`); continue; }
+            if (trade.entryCredit63 === undefined || trade.entryCredit63 === null) {
+              trade.entryCredit63 = Math.round(figs.entryNet); // signed: + = credit collected
+              savePaperTrades();
+            }
+            const anyModeled = figs.perLeg.some((pl) => pl.modeled);
+            const decision = BacktestCore.autoAdjDecision63({
+              legs: trade.positions, spot: getSpot(), entrySpot: trade.entrySpot,
+              pnl: figs.pnl, credit: trade.entryCredit63, todayIso: localIsoDate(),
+              mainExpiryIso: trade.expiry, weeklyExpiries: state.expiries || [],
+              done: { shifted: !!trade.autoShifted63 },
+              rules: { hedge: cfg.hedge, shift: cfg.shift, book80: cfg.book80, stop3x: cfg.stop3x }
+            });
+            if (!decision) {
+              const credit = trade.entryCredit63;
+              notes.push(`"${trade.name}": no rule triggered now — P&L ${formatMoney(figs.pnl)}${anyModeled ? ' (~model)' : ''}`
+                + (credit > 0 ? `, book-profit at ${formatMoney(0.8 * credit)} (80% of ${formatMoney(credit)} credit)` : ', no entry credit for book/stop rules')
+                + (trade.entrySpot ? `, shift at spot ≤ ${format(trade.entrySpot - 300)}` : '') + '.');
+              continue;
+            }
+            if (decision.closeAll && anyModeled) {
+              notes.push(`"${trade.name}": ${decision.label} triggered but leg prices are ~model — not auto-closing on a modelled mark; will book when live/last-close quotes price every leg.`);
+              continue;
+            }
+            const entry = autoAdj63Execute(trade, decision, figs);
+            if (!entry) { notes.push(`"${trade.name}": ${decision.label} triggered but a leg could not be priced — trade unchanged, retrying next check.`); continue; }
+            savePaperTrades();
+            notes.push(`🤖 BOOKED on "${trade.name}": ${entry.label} — ${[...entry.closed, ...entry.opened].join(' · ')} · banked ${formatMoney(entry.banked)} (${entry.source}).`);
+            toast(`🤖 Auto adjustment booked: ${entry.label} — banked ${formatMoney(entry.banked)}`);
+          }
+          autoAdj63LastStatus = notes.join(' ');
+        } finally {
+          autoAdj63Busy = false;
+          renderPaperTrade();
+          renderBots();
+        }
+      }
+      function renderAutoAdj63Panel() {
+        const statusEl = $('#autoAdj63Status');
+        const body = $('#autoAdj63LedgerBody');
+        if (!statusEl || !body) return;
+        const active = monitoredPaperTrade();
+        const cfg = autoAdj63Settings();
+        if (!cfg.on) statusEl.textContent = 'Auto adjustment is OFF — tick 🤖 AUTO-ADD above and adjustment trades book themselves in paper trading (and in the backtest auto mode).';
+        else if (autoAdj63LastStatus) statusEl.textContent = autoAdj63LastStatus;
+        else if (!active) statusEl.textContent = 'Auto adjustment ON, waiting: no open paper trade. Start Paper Trade above — the weekly hedge is then added automatically.';
+        else statusEl.textContent = `Auto adjustment ON — checking "${active.name}" every 15s: weekly hedge + roll, shift +100 on a 300-pt fall, book profit at 80% of credit${cfg.stop3x ? ', 3×-credit stop' : ' (3× stop off)'}.`;
+        const ledger = (active && active.autoLedger63) || [];
+        body.innerHTML = ledger.length ? ledger.map((e) => `<tr>
+            <td>${pfEsc(e.iso || '')}<br><span class="muted">${e.spot ? 'spot ' + format(e.spot) : ''} · ${pfEsc(e.source || '')}</span></td>
+            <td><strong>${pfEsc(e.label)}</strong><br><span class="muted">${pfEsc(e.reason || '')}</span></td>
+            <td>${e.closed && e.closed.length ? e.closed.map(pfEsc).join('<br>') : '—'}</td>
+            <td>${e.opened && e.opened.length ? e.opened.map(pfEsc).join('<br>') : '—'}</td>
+            <td class="num ${e.banked >= 0 ? 'positive' : 'negative'}"><strong>${formatMoney(e.banked)}</strong></td>
+            <td class="num">-₹${Number(e.costs || 0).toLocaleString('en-IN')}</td>
+          </tr>`).join('')
+          : '<tr><td colspan="6" style="color:var(--muted);">No auto adjustment trades booked yet on the monitored paper trade — start one and the weekly hedge books itself.</td></tr>';
+      }
+      window.autoAdj63Check = autoAdj63Check;
+      ['autoAdj63On','autoAdj63Hedge','autoAdj63Shift','autoAdj63Book','autoAdj63Stop'].forEach((id) => {
+        $('#' + id)?.addEventListener('change', () => { autoAdj63ReadControls(); autoAdj63LastStatus = ''; autoAdj63Check(false); });
+      });
+      $('#autoAdj63RunBtn')?.addEventListener('click', () => autoAdj63Check(true));
+      autoAdj63SyncControls();
+      setInterval(() => { try { if (!document.hidden) autoAdj63Check(false); } catch (_) {} }, 15000);
+      setTimeout(() => { try { autoAdj63Check(false); } catch (_) {} }, 4000);
+
 
       // Global Live Paper Banner button events
       $('#bannerViewTradeBtn')?.addEventListener('click', () => {
@@ -26387,6 +26597,8 @@ window.renderTradeLedger = function() {
   let scenarioLegsSource = '';
   // adjust61: booked adjustment trades inside the simulation.
   let simAdjustments61 = [];
+  let autoAdj63Suppressed = false; // adjust63: manual clear/undo/do pauses auto re-adding
+  let autoAdj63Signature = '';
   let lastLedger61 = [];
   let lastCompare61 = null;
   let scenarioSyncedTitle = '';
@@ -27390,6 +27602,29 @@ window.renderTradeLedger = function() {
     let config;
     try { config = scenarioConfig(); }
     catch (error) { clearDayWiseSimulation(); setScenarioStatus(error.message); return; }
+    // adjust63: AUTO-ADD adjustment trades in the backtest — same rules
+    // as paper trading live (BacktestCore.planAutoAdjustments63). Runs
+    // when the toggle is ON, no manual adjustments exist, and the user
+    // has not cleared/undone auto trades for this window.
+    try {
+      const autoOn63 = ui('autoAdj63BtOn') ? ui('autoAdj63BtOn').checked : true;
+      const sig63 = [config.start, config.end, (config.legs || []).map((l) => l.action + l.type + l.strike + 'x' + l.qty).join(',')].join('|');
+      if (autoOn63 && !autoAdj63Suppressed && !simAdjustments61.length && sig63 !== autoAdj63Signature
+          && typeof BacktestCore.planAutoAdjustments63 === 'function') {
+        const plan63 = BacktestCore.planAutoAdjustments63(config,
+          { hedge: true, shift: true, book80: true, stop3x: !!(ui('autoAdj63BtStop') && ui('autoAdj63BtStop').checked) });
+        autoAdj63Signature = sig63;
+        if (plan63.length) {
+          simAdjustments61 = plan63;
+          config.adjustments = plan63;
+          const st63 = ui('autoAdj63BtStatus');
+          if (st63) st63.textContent = `🤖 Auto booked ${plan63.length} adjustment trade(s): ${plan63.map((a) => a.iso + ' ' + a.label).join(' · ')}. Ledger + with-vs-without below; untick AUTO for the plain backtest.`;
+        } else {
+          const st63 = ui('autoAdj63BtStatus');
+          if (st63) st63.textContent = '🤖 Auto ON: no adjustment rule triggered on this window/legs (needs a 1:4-style ratio for hedge/shift, or 80%-of-credit profit to book).';
+        }
+      }
+    } catch (e63) { console.log('Auto adjustment planning skipped:', e63.message); }
     try {
       const snapQuotes = await window.loadSnapshotQuotes(config.start, config.end);
       if (snapQuotes) config.quotes = { ...(config.quotes || {}), ...snapQuotes };
@@ -27766,20 +28001,30 @@ window.renderTradeLedger = function() {
       `<tr><td>${a.label}</td><td style="color:var(--muted);">${a.why}</td><td style="text-align:center;"><button class="btn small primary" type="button" onclick="adj61Do(${i})" title="Book this exact adjustment trade on the stepped day">▶ Do this adjustment</button></td></tr>`).join('')
       : '<tr><td colspan="3" style="color:var(--muted);">No open legs on the stepped day — nothing to adjust.</td></tr>';
   }
+  window.autoAdj63BtToggle = function() {
+    const on = ui('autoAdj63BtOn') && ui('autoAdj63BtOn').checked;
+    autoAdj63Suppressed = !on;
+    autoAdj63Signature = '';
+    if (!on) { simAdjustments61 = []; const st = ui('autoAdj63BtStatus'); if (st) st.textContent = 'Auto OFF — plain backtest, no adjustment trades added. Tick AUTO to book them automatically.'; }
+    runDayWiseSimulation();
+  };
   window.adj61Do = function(i) {
     const a = adj61CurrentActions[i]; if (!a) return;
+    autoAdj63Suppressed = true; // manual control takes over from auto
     simAdjustments61 = simAdjustments61.concat([a.spec]);
     setScenarioStatus(`Adjustment booked on ${a.spec.iso}: ${a.spec.label}. Replaying with the new legs…`);
     runDayWiseSimulation(a.spec.iso);
   };
   window.adj61Undo = function() {
     if (!simAdjustments61.length) { setScenarioStatus('No adjustment trade to undo.'); return; }
+    autoAdj63Suppressed = true; // do not let auto re-add what was undone
     const removed = simAdjustments61[simAdjustments61.length - 1];
     simAdjustments61 = simAdjustments61.slice(0, -1);
     setScenarioStatus(`Undid adjustment: ${removed.label} on ${removed.iso}.`);
     runDayWiseSimulation(removed.iso);
   };
   window.adj61Clear = function() {
+    autoAdj63Suppressed = true; // cleared means cleared until AUTO is re-ticked / legs re-sync
     simAdjustments61 = [];
     setScenarioStatus('All adjustment trades cleared — plain backtest.');
     runDayWiseSimulation();
@@ -27862,6 +28107,7 @@ window.renderTradeLedger = function() {
       plan.push(next);
     }
     if (!plan.length) { setScenarioStatus('Video demo: no adjustment triggered on this window (hedge expiry must fall before the monthly expiry). Pick a longer window.'); return; }
+    autoAdj63Suppressed = true; // explicit demo plan, auto must not replace it
     simAdjustments61 = plan;
     setScenarioStatus(`Video demo booked ${plan.length} adjustment trade(s): ${plan.map(a => a.iso + ' ' + a.label).join(' · ')}. Step through the days to see each one.`);
     runDayWiseSimulation(plan[0].iso);
@@ -27874,7 +28120,7 @@ window.renderTradeLedger = function() {
     // off visibly, so loaded strikes are the Builder strikes.
     if (opts && opts.exact && ui('btAnchorStrikes')) ui('btAnchorStrikes').checked = false;
     scenarioSyncedTitle = activeTemplateName || 'Custom legs';
-    simAdjustments61 = []; lastLedger61 = []; lastCompare61 = null; // adjust61: new legs, old adjustments invalid
+    simAdjustments61 = []; lastLedger61 = []; lastCompare61 = null; autoAdj63Suppressed = false; autoAdj63Signature = ''; // adjust61/63: new legs, old adjustments invalid, auto re-arms
     scenarioLegsSource = '';
     scenarioLegsBase = legs.map((l) => ({ ...l }));
     scenarioBaseAnchor = Number(anchor) || null;
@@ -29099,7 +29345,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust62 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust63 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -29154,7 +29400,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust62 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust63 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
