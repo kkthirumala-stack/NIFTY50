@@ -3596,8 +3596,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               <div class="payoff-anim-bar" aria-label="Trade day-by-day animation controls">
                 <button class="btn small ghost" id="selBtPrevTrade39" type="button" title="Previous trade in the visible list">◀ Prev trade</button><span id="selBtTradePos39" class="muted"></span><button class="btn small ghost" id="selBtNextTrade39" type="button" title="Next trade in the visible list">Next trade ▶</button>
                 <button class="btn small ghost" id="selBtAnimPrev" type="button" aria-label="Previous day" title="Previous day (step back)">◀ Prev day</button>
-                <button class="btn small" id="selBtAnimPlay" type="button">▶ Play trade</button>
-                <button class="btn small ghost" id="selBtAnimPause" type="button" title="Pause this trade replay only — never reruns backtest">⏸ Pause trade</button>
+                <button class="btn small" id="selBtAnimPlay" type="button" title="Play/Pause/Resume/Replay this trade only — never reruns backtest">▶ Play trade</button>
+                <!-- adjust81 one Pause/Resume/Replay control only: selBtAnimPlay toggle (duplicate selBtAnimPause removed) -->
                 <button class="btn small ghost" id="selBtAnimNext" type="button" aria-label="Next day" title="Next day (step forward)">Next day ▶</button>
                 <label>Speed <select id="selBtAnimSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
                 <label class="anim-loop31" title="Replay from entry when the exit day is reached"><input type="checkbox" id="selBtAnimLoop"> Loop</label>
@@ -11163,6 +11163,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           : 'No stored validated figures for this row.';
         try {
           if (window.historyLoadPromise) { if (status) status.textContent = 'Loading backtest for ' + t.name + '…'; await window.historyLoadPromise; }
+          if (window.__detailHold80) return; /* adjust81 Pause during await: never hide detail/redraw monthly under held detail */
           if (token !== selBtToken) return;
           const histEnd = window.historicalCsv?.observations?.at(-1)?.iso || 'none';
           const key = selBtCacheKey36(t, histEnd);
@@ -25492,7 +25493,7 @@ window.renderTradeLedger = function() {
         const d = anim23.detail, btn = $('#selBtAnimPlay');
         const prev = $('#selBtAnimPrev'), next = $('#selBtAnimNext');
         const n = d ? d.rows.length : 0, idx = d ? (d.index || 0) : 0;
-        if (btn) btn.textContent = d && d.playing ? '⏸ Pause trade' : (n && idx >= n - 1 ? '▶ Replay trade' : (idx > 0 ? '▶ Resume trade' : '▶ Play trade'));
+        if (btn) btn.textContent = (n && idx >= n - 1) ? '▶ Replay trade' /* adjust81 last-day Replay wins over playing residue */ : (d && d.playing ? '⏸ Pause trade' : (idx > 0 ? '▶ Resume trade' : '▶ Play trade'));
         if (prev) { prev.disabled = !n || (!loopOn31() && idx <= 0); prev.title = prev.disabled ? 'First day — nothing before entry' : 'Previous day (step back)'; }
         if (next) { next.disabled = !n || (!loopOn31() && idx >= n - 1); next.title = next.disabled ? 'Last day — exit reached (enable Loop to wrap)' : 'Next day (step forward)'; }
         return { index: idx, total: n, playing: !!(d && d.playing), loop: loopOn31() };
@@ -25618,15 +25619,31 @@ window.renderTradeLedger = function() {
           // Speed applies immediately: restart playback from current day.
           const c = $('#selBtTradeDailyChart'), d = anim23.detail;
           if (d && d.playing && c && anim23.runs.get(c) && anim23.runs.get(c).pausedAt == null) { cancelAnim23(c); playDetail23(); } });
-        $('#selBtAnimPlay')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); var _sy78=window.scrollY; setTimeout(function(){if(Math.abs(window.scrollY-_sy78)>8)window.scrollTo(0,_sy78);},60); /* adjust78 Replay stays in trade detail, never scrolls to Simulator */
+        $('#selBtAnimPlay')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); var _sy81=window.scrollY; [30,150,400].forEach(function(ms){setTimeout(function(){if(Math.abs(window.scrollY-_sy81)>8)window.scrollTo(0,_sy81);},ms);}); /* adjust81 Replay/Pause stays in detail, no scroll while held */
           const c = $('#selBtTradeDailyChart'), d = anim23.detail;
-          if (d && d.rows.length && (d.index||0) >= d.rows.length-1 && !d.playing) { cancelAnim23(c); playDetail23(); } /* adjust77 Replay from exit, paused-at-end included */
-          else if (c && anim23.runs.get(c)?.pausedAt != null) { if (d) d.playing = true; resumeAnim23(c); syncPlayBtn31(); }
-          else if (d && d.playing) { pauseAnim23(c); d.playing = false; syncPlayBtn31(); }
+          const run81 = c ? anim23.runs.get(c) : null;
+          const paused81 = !!(run81 && run81.pausedAt != null);
+          const atExit81 = !!(d && d.rows.length && (d.index||0) >= d.rows.length-1);
+          if (d && d.playing && !paused81 && !atExit81) { pauseAnim23(c); d.playing = false; syncPlayBtn31(); } /* Pause */
+          else if (atExit81) { /* adjust81 Replay alone restarts Day0 advancing — cancel any paused residue first, no prior Pause click needed */
+            cancelAnim23(c); if (d) { d.playing = false; d.index = 0; }
+            paintDetailIndex31(0);
+            const ok81 = playDetail23();
+            if (!ok81 && d && d.rows.length > 1 && animEnabled23()) { /* RAF/snapshot fallback: step days on interval so Replay always advances */
+              d.playing = true; syncPlayBtn31();
+              if (window.__replayTimer81) clearInterval(window.__replayTimer81);
+              window.__replayTimer81 = setInterval(function(){
+                if (!d.playing || anim23.detail !== d) { clearInterval(window.__replayTimer81); window.__replayTimer81 = null; return; }
+                const nxt = (d.index||0) + 1;
+                if (nxt >= d.rows.length - 1) { paintDetailIndex31(d.rows.length-1); d.playing = false; syncPlayBtn31(); clearInterval(window.__replayTimer81); window.__replayTimer81 = null; }
+                else paintDetailIndex31(nxt);
+              }, Math.max(40, 110 / (anim23.speed || 1)));
+            }
+          }
+          else if (paused81) { if (d) d.playing = true; resumeAnim23(c); syncPlayBtn31(); } /* Resume same day */
           else playDetail23();
         });
-        $('#selBtAnimPause')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if(window.__stopAll79)window.__stopAll79(); var _sy79=window.scrollY; setTimeout(function(){if(Math.abs(window.scrollY-_sy79)>8)window.scrollTo(0,_sy79);},60); pauseAnim23($('#selBtTradeDailyChart')); /* adjust79 Pause in place, stops play-all */
-          if (anim23.detail) anim23.detail.playing = false; syncPlayBtn31(); });
+        /* adjust81 duplicate Pause listener removed — single toggle above */
         $('#selBtAnimPrev')?.addEventListener('click', () => stepDetail31(-1));
         $('#selBtAnimNext')?.addEventListener('click', () => stepDetail31(1));
         $('#selBtAnimLoop')?.addEventListener('change', (e) => { e.stopPropagation(); var _sy78=window.scrollY; setTimeout(function(){if(Math.abs(window.scrollY-_sy78)>8)window.scrollTo(0,_sy78);},60); syncPlayBtn31(); /* adjust78 Loop stays in detail */ const d=anim23.detail; if(e.target.checked&&d&&d.rows.length&&(d.index||0)>=d.rows.length-1&&!d.playing) playDetail23(); }); /* adjust77 loop at exit replays in detail */
@@ -29484,7 +29501,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD80='adjust80'; /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD81='adjust81'; /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -29515,7 +29532,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust80 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust81 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -30096,7 +30113,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var show=rows.filter(function(x){return (filter==='all'||x.decision===filter)&&(measureF==='all'||measureKey69(x)===measureF);});
     sum.innerHTML+='<br><span class="muted">Showing '+show.length+' of '+rows.length+' strategies (decision/measure filter).</span>';
     function th69(key,label){var active=(sortKey===key)||(key==='inv'&&(sortKey==='invAsc'||sortKey==='invDesc'));var arrow=key==='inv'?(sortKey==='invAsc'?' ▲':(sortKey==='invDesc'?' ▼':'')):(active?' ▼':'');return '<th data-sort69="'+key+'" style="cursor:pointer;" title="Click to sort by '+String(label).replace(/<[^>]+>/g,' ').replace(/"/g,'')+'">'+label+arrow+'</th>';}
-    tbl.innerHTML='<div class="muted" style="font-size:10.5px;margin:2px 0;">adjust80: 7 wider columns — Avg/day in Total, Win/measure in Strategy. Table scrolls sideways if needed; no pinned columns overlapping.</div><table class="data-table roi79" style="font-size:11.5px;min-width:1096px;width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;"><colgroup><col style="width:56px"><col style="width:260px"><col style="width:130px"><col style="width:170px"><col style="width:130px"><col style="width:190px"><col style="width:160px"></colgroup><thead><tr>'+th69('ann','Rank')+th69('win','Strategy<br><span class="muted">win · measure · trades</span>')+th69('inv','Investment ₹/set<br><span class="muted">est. margin, not SPAN</span>')+th69('total','Total Return ₹<br><span class="muted">stored · avg/trade · avg/day</span>')+th69('ann','Annualized % Return<br><span class="muted">% per trade below</span>')+'<th>Blueprint Decision</th><th>Deploy today</th></tr></thead><tbody>'
+    tbl.innerHTML='<div class="muted" style="font-size:10.5px;margin:2px 0;">adjust81: 7 wider columns — Avg/day in Total, Win/measure in Strategy. Table scrolls sideways if needed; no pinned columns overlapping.</div><table class="data-table roi79" style="font-size:11.5px;min-width:1096px;width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;"><colgroup><col style="width:56px"><col style="width:260px"><col style="width:130px"><col style="width:170px"><col style="width:130px"><col style="width:190px"><col style="width:160px"></colgroup><thead><tr>'+th69('ann','Rank')+th69('win','Strategy<br><span class="muted">win · measure · trades</span>')+th69('inv','Investment ₹/set<br><span class="muted">est. margin, not SPAN</span>')+th69('total','Total Return ₹<br><span class="muted">stored · avg/trade · avg/day</span>')+th69('ann','Annualized % Return<br><span class="muted">% per trade below</span>')+'<th>Blueprint Decision</th><th>Deploy today</th></tr></thead><tbody>'
       +show.map(function(x){
         var both=x.decision==='DEPLOY'&&x.deployCls==='dep-yes';
         var dec=x.decision==='DEPLOY'?(both?'DEPLOY (blueprint) — deployable today per gate':'DEPLOY (blueprint) — not deployable today: '+x.deployToday):x.decision;
@@ -30272,7 +30289,7 @@ function detailUnderRow75(row){
 document.addEventListener('click',function(e){
   if(e.target.closest&&e.target.closest('#selBtTradeDetail')) return; /* adjust78 detail controls never trigger row/simulator scroll */
   var row=e.target.closest&&e.target.closest('tr[data-alltrade71],tr[data-trade-idx]');
-  if(row) setTimeout(function(){detailUnderRow75(row);
+  if(row && !window.__detailHold80 && !window.__playAllPaused80) setTimeout(function(){detailUnderRow75(row); /* adjust81 no move/scroll while paused */
     var d=$('selBtTradeDetail'); if(d&&!d.hidden) d.scrollIntoView({behavior:'smooth',block:'start'});},80);
   /* ROI row click: detail immediately under ROI table */
   var roiRow=e.target.closest&&e.target.closest('#roiRank68 tbody tr');
@@ -30419,7 +30436,7 @@ function quotes79(){
 /* Play/Pause in place; stop play-all separately */
 function stopAll79(){if(window.__btMode73&&window.__btMode73.stopPlayAll){window.__btMode73.stopPlayAll();return;}var b=$('btPlayAll73');if(b&&/Stop playing all/.test(b.textContent))b.click();} /* adjust80 direct stop, no click-toggle restart */
 document.addEventListener('click',function(e){
-  var t=e.target.closest&&e.target.closest('#selBtAnimPause,#selBtAnimPlay');
+  var t=e.target.closest&&e.target.closest('#selBtAnimPlay') /* adjust81 single toggle */;
   if(!t)return;
   stopAll79(); /* adjust79 Pause trade also stops Play-all advancing trades */
   var y=window.scrollY;
@@ -30490,13 +30507,13 @@ function pauseAll80(){
 document.addEventListener('click',function(e){
   var close=e.target.closest&&e.target.closest('#selBtTradeCloseBtn');
   if(close){window.__detailHold80=false;window.__playAllPaused80=false;return;}
-  var t=e.target.closest&&e.target.closest('#selBtAnimPause,#selBtAnimPlay');
+  var t=e.target.closest&&e.target.closest('#selBtAnimPlay') /* adjust81 single toggle */;
   if(!t)return;
   var label=t.textContent||'';
   var y=window.scrollY;
-  if(t.id==='selBtAnimPause'||/Pause trade/.test(label)) pauseAll80();
+  if(/Pause trade/.test(label)) pauseAll80(); /* adjust81 label-only, one control */
   else { /* Resume/Replay/Play: same trade/day, detail held, play-all stays stopped */
-    window.__detailHold80=true;
+    window.__detailHold80=true; window.__playAllPaused80=true; /* adjust81 in-flight play-all awaiting run must not start/open/scroll */
     if(window.__btMode73&&window.__btMode73.stopPlayAll)window.__btMode73.stopPlayAll();
     var d=$('selBtTradeDetail'); if(d)d.hidden=false;
   }
@@ -30535,6 +30552,34 @@ setInterval(floatTick80,700);
 window.addEventListener('scroll',floatTick80,{passive:true});
 document.addEventListener('visibilitychange',function(){if(!document.hidden){quotesTick80();floatTick80();}});
 window.__layout80={clearLoading:clearLoading80,pauseAll:pauseAll80,floatTick:floatTick80,settled:settled80};
+})();
+</script>
+
+<script>
+/* adjust81 narrow: one Pause/Resume/Replay toggle, Replay alone restarts,
+   no viewport scroll while paused/detail held. */
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id);};
+function css81(){ if($('css81'))return; var st=document.createElement('style');st.id='css81';
+  st.textContent='body,#selectedBtPanel,#selBtTradeDetail{overflow-anchor:none}'; /* adjust81 render height changes above detail must not anchor-scroll to monthly graph */
+  document.head.appendChild(st); }
+var holdY81=null, holdUntil81=0;
+function holdScroll81(y){ holdY81=y; holdUntil81=Date.now()+2500; }
+document.addEventListener('click',function(e){
+  var t=e.target.closest&&e.target.closest('#selBtAnimPlay'); if(!t)return;
+  if(/Pause trade/.test(t.textContent||'')) holdScroll81(window.scrollY);
+},true);
+/* user intentional scroll (wheel/touch/keys) releases the hold */
+['wheel','touchmove'].forEach(function(ev){document.addEventListener(ev,function(){holdUntil81=0;},{passive:true});});
+setInterval(function(){
+  css81();
+  if(holdY81!=null && Date.now()<holdUntil81 && window.__detailHold80){
+    var d=$('selBtTradeDetail'); if(d&&!d.hidden&&Math.abs(window.scrollY-holdY81)>8)window.scrollTo(0,holdY81);
+  }
+},120);
+window.__layout81={holdScroll:holdScroll81,state:function(){return{holdY:holdY81,holding:Date.now()<holdUntil81,singleToggle:!!$('selBtAnimPlay')&&!$('selBtAnimPause')};}};
+css81();
 })();
 </script>
 </body>
