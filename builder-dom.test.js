@@ -6294,6 +6294,11 @@ test('adjust65: free-AI remaining — pill axes, tag wrap, disabled reasons, nes
   const row=src.slice(src.indexOf('id="stratPillRow"'),src.indexOf('id="stratPillRow"')+4000);
   assert.ok(row.indexOf('Family:')<row.indexOf('Performance:')&&row.indexOf('Performance:')<row.indexOf('Status:'),'pill axis order');
   assert.ok(row.includes('data-pill="deployable"'),'deployable pill kept');
+  // Axis label highlight: CSS rule + JS variable for mutual exclusion
+  assert.ok(src.includes('.pill-axis65.active'),'axis highlight CSS present');
+  assert.ok(src.includes('activeAxis'),'axis mutual exclusion variable');
+  // Robust disabled-reason span: id-based lookup instead of nextElementSibling
+  assert.ok(src.includes('data-dis-reason65-id'),'disabled reason id attribute');
 });
 
 test('adjust65b: Duck feedback conflicts PT50 margin count resolved', async () => {

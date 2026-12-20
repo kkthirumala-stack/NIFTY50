@@ -2192,6 +2192,8 @@
     /* adjust65 free-AI remaining: pill axis grouping labels */
     .pill-axis65{flex:0 0 auto;align-self:center;border-left:2px solid var(--border-strong);padding-left:8px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-left:6px}
     .pill-axis65:first-child{margin-left:0}
+    /* adjust65 axis highlight when its pill group is active */
+    .pill-axis65.active{color:var(--text);font-weight:800}
     /* adjust65 tag ellipsis wrap: never break names anywhere into a tall column */
     .strategy-list-row .sl-name{overflow-wrap:break-word;word-break:normal}
     .strategy-list-row .sl-name-text{overflow-wrap:break-word;word-break:normal;text-overflow:ellipsis}
@@ -13659,6 +13661,16 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             : b.dataset.pill === state.stratPillFilter;
           b.classList.toggle('active', on);
           b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        // Axis label highlight: highlight the pill-axis65 span for the active
+        // pill's axis (mutual exclusion — only one axis highlighted at a time).
+        var activeAxis = null;
+        $$('.strat-pill').forEach(function(b){
+          if(b.classList.contains('active')){ activeAxis = b.dataset.axis; }
+        });
+        $$('.pill-axis65').forEach((span) => {
+          var axis = span.textContent.replace(/:$/, '').trim().toLowerCase();
+          span.classList.toggle('active', axis === activeAxis);
         });
         renderStrategies();
       }
@@ -29788,12 +29800,14 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
 (function(){
   function sync65(el){
     var reason=el.getAttribute('data-disabled-reason')||((el.tagName==='BUTTON'||el.tagName==='SELECT')?el.getAttribute('title'):null); if(!reason) return;
-    var span=el.nextElementSibling;
+    var spanId=el.getAttribute('data-dis-reason65-id');
+    var span=spanId ? document.getElementById(spanId) : null;
     if(!span||!span.classList||!span.classList.contains('disabled-reason65')){
       span=document.createElement('span'); span.className='disabled-reason65';
+      span.id='disReason65-'+Math.random().toString(36).slice(2,8);
+      el.setAttribute('data-dis-reason65-id',span.id);
       el.parentNode.insertBefore(span, el.nextSibling);
     }
-    if(!span.id) span.id='disReason65-'+Math.random().toString(36).slice(2,8);
     el.setAttribute('aria-describedby',span.id);
     span.textContent='⛔ '+reason;
     span.hidden=!el.disabled;
@@ -29807,6 +29821,22 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     }).observe(document.documentElement,{attributes:true,attributeFilter:['disabled'],subtree:true});
   }catch(e){}
   /* no interval: MutationObserver follows disabled state (adjust65) */
+  // Axis label click: clicking an axis label selects the first pill of that axis
+  var axisLabels = document.querySelectorAll('.pill-axis65');
+  for(var i=0; i<axisLabels.length; i++){
+    (function(span){
+      span.addEventListener('click', function(){
+        var axis = span.textContent.replace(/:$/, '').trim().toLowerCase(); // family / performance / status
+        var pills = document.querySelectorAll('.strat-pill');
+        var firstPill = null;
+        for(var j=0; j<pills.length; j++){
+          if(pills[j].dataset.axis === axis){ firstPill = pills[j]; break; }
+        }
+        if(firstPill) firstPill.click();
+      });
+    })(axisLabels[i]);
+  }
+  /* end axis label click */
 })();
 </script>
 </body>
