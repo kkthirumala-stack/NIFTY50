@@ -33,6 +33,71 @@
     return { start: shiftDay(end, -30), end };
   }
 
+  // adjust59: daily IV marks can be unreliable even when spot is real.
+  // The CSV IV is the FRONT-expiry ATM IV duplicated across expiries, so
+  // on a weekly expiry day it can collapse (1-Dec-2026 mean 0.57%,
+  // 15-Dec-2026 mean 1.65%, CE 3.07 / PE 0.23) or one side can collapse
+  // (3-Aug-2026 CE 2.84% vs PE 17.60%). Marking a 45-DTE leg at that IV
+  // invents a huge one-day MTM swing and can fire a stop / profit target
+  // / adjustment that never traded. Raw IV stays on the observation for
+  // disclosure; marking engines must use markIv/markCeIv/markPeIv, which
+  // carry the last RELIABLE IV forward (labelled, never interpolated
+  // between closes) and fall back only before the first reliable row.
+  function ivIssue59(o) {
+    if (!o || !o.hasIv) return 'missing IV';
+    const ce = Number(o.ceIv), pe = Number(o.peIv), mean = Number(o.iv);
+    if (!Number.isFinite(mean) || mean <= 0) return 'missing IV';
+    if (mean < 0.05) return 'collapsed expiry-day IV';
+    if (mean > 1.5) return 'implausible IV';
+    if (Number.isFinite(ce) && Number.isFinite(pe) && ce > 0 && pe > 0) {
+      const lo = Math.min(ce, pe), hi = Math.max(ce, pe);
+      if (lo < 0.03 || hi / lo > 3) return 'one-sided IV collapse';
+    }
+    return '';
+  }
+  function annotateMarkIv(observations, fallbackIv = math.CONFIG.DEFAULT_IV) {
+    const list = [...(observations || [])].sort((a, b) => String(a.iso).localeCompare(String(b.iso)));
+    const reliable = [];
+    const median59 = (vals) => { const a = [...vals].sort((x, y) => x - y); return a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2; };
+    for (const o of list) {
+      const issue = ivIssue59(o);
+      o.ivReliable = !issue;
+      o.ivIssue = issue;
+      if (!issue) {
+        reliable.push(o);
+        o.markIv = o.iv; o.markCeIv = o.ceIv; o.markPeIv = o.peIv;
+        o.markIvIso = o.iso; o.markIvSource = 'observed';
+      } else if (reliable.length) {
+        // Median of the last 5 reliable IVs, not the last one alone:
+        // the day before a collapse is usually an expiry-eve spike
+        // (14-Dec-2026 18.66% -> 15-Dec collapse -> 16-Dec 13.63%;
+        // median-of-5 = 13.91%). Past data only, no interpolation.
+        const win = reliable.slice(-5);
+        o.markIv = median59(win.map((x) => x.iv));
+        o.markCeIv = median59(win.map((x) => x.ceIv));
+        o.markPeIv = median59(win.map((x) => x.peIv));
+        o.markIvIso = win[win.length - 1].iso;
+        o.markIvSource = 'carried-reliable-median5';
+      } else {
+        o.markIv = fallbackIv; o.markCeIv = fallbackIv; o.markPeIv = fallbackIv;
+        o.markIvIso = ''; o.markIvSource = 'fallback';
+      }
+    }
+    return list;
+  }
+  // adjust59: a stored option close outside no-arbitrage bounds is a
+  // stale/untraded print, not a mark: below intrinsic (by more than a
+  // tick) or above the underlying/strike cap. Reject it so the caller
+  // falls back to the labelled model price instead of booking phantom P&L.
+  function quotePlausible59(type, strike, value, spot) {
+    if (!Number.isFinite(value) || value < 0) return false;
+    if (!Number.isFinite(spot) || spot <= 0 || !Number.isFinite(strike) || strike <= 0) return true;
+    const intrinsic = type === 'CE' ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
+    const cap = type === 'CE' ? spot : strike;
+    const tol = Math.max(0.1, intrinsic * 0.005);
+    return value >= intrinsic - tol && value <= cap + tol;
+  }
+
   function parseCsv(text, fallbackIv = math.CONFIG.DEFAULT_IV) {
     const records = [];
     let record = [], value = '', quoted = false;
@@ -126,14 +191,13 @@
       if (expiry && type && Number.isFinite(strike) && strike > 0 && Number.isFinite(close) && close >= 0) {
         // A stale 0 close on an in-the-money leg is missing data, not a real
         // free option: never let it overwrite/be stored as an observed quote.
-        const intrinsic = type === 'CE' ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
-        if (!(close === 0 && intrinsic > 0)) {
+        if (quotePlausible59(type, strike, close, spot)) {
           optionQuotes[`${iso}|${expiry}|${type}|${strike}`] = close;
         }
       }
     }
     if (!observations.size) throw new Error('No valid dated NIFTY spot observations were found. Check the CSV dates and prices.');
-    const obsList = [...observations.values()].sort((a, b) => a.iso.localeCompare(b.iso));
+    const obsList = annotateMarkIv([...observations.values()], fallbackIv);
     const result = { observations: obsList, expiries: dedupeWeeklyExpiries([...expiries], obsList) };
     if (Object.keys(optionQuotes).length) result.optionQuotes = optionQuotes;
     return result;
@@ -182,7 +246,7 @@
     for (const [key, value] of Object.entries(primary.optionQuotes || {})) {
       if (!(key in optionQuotes) || value > 0) optionQuotes[key] = value;
     }
-    const mergedObs = [...observations.values()].sort((a, b) => a.iso.localeCompare(b.iso));
+    const mergedObs = annotateMarkIv([...observations.values()]);
     return {
       observations: mergedObs,
       expiries: dedupeWeeklyExpiries([...(primary.expiries || []), ...(additional.expiries || [])], mergedObs),
@@ -239,11 +303,11 @@
     return entry && exit && entry.iso < exit.iso ? { entry, exit } : null;
   }
 
-  function optionQuoteAt(quotes, iso, expiry, type, strike) {
+  function optionQuoteAt(quotes, iso, expiry, type, strike, spot) {
     if (!quotes || !iso || !expiry) return null;
     const key = `${iso}|${expiry}|${type}|${strike}`;
     const value = quotes instanceof Map ? quotes.get(key) : quotes[key];
-    return Number.isFinite(value) && value >= 0 ? value : null;
+    return quotePlausible59(type, Number(strike), value, Number(spot)) ? value : null;
   }
 
   /**
@@ -278,8 +342,8 @@
         const spot = Number(snap.spot);
         const ceIntrinsic = Number.isFinite(spot) && spot > 0 ? Math.max(0, spot - strike) : 0;
         const peIntrinsic = Number.isFinite(spot) && spot > 0 ? Math.max(0, strike - spot) : 0;
-        if (Number.isFinite(ce) && ce >= 0 && !(ce === 0 && ceIntrinsic > 0)) quotes[`${snap.date}|${snap.expiry}|CE|${strike}`] = ce;
-        if (Number.isFinite(pe) && pe >= 0 && !(pe === 0 && peIntrinsic > 0)) quotes[`${snap.date}|${snap.expiry}|PE|${strike}`] = pe;
+        if (quotePlausible59('CE', strike, ce, spot)) quotes[`${snap.date}|${snap.expiry}|CE|${strike}`] = ce;
+        if (quotePlausible59('PE', strike, pe, spot)) quotes[`${snap.date}|${snap.expiry}|PE|${strike}`] = pe;
       }
     }
     return quotes;
@@ -304,7 +368,7 @@
       const observed = !repriceEntry && leg.entryPrice != null && leg.entryPrice !== '' && Number.isFinite(premium) && premium >= 0;
       const legExpiry = (legExpiries && legExpiries[legIdx]) || expiry;
       const legYears = legExpiry && entryIso ? Math.max(0, (Date.parse(legExpiry) - Date.parse(entryIso)) / DAY / 365) : years;
-      const quote = repriceEntry ? optionQuoteAt(quotes, entryIso, legExpiry, type, strike) : null;
+      const quote = repriceEntry ? optionQuoteAt(quotes, entryIso, legExpiry, type, strike, startSpot) : null;
       const legVol = splitVols ? (type === 'CE' ? splitVols.ce : splitVols.pe) : vol;
       return { action, type, strike, qty, expiry: legExpiry, entryPrice: quote ?? (observed ? premium : price(type, startSpot, strike, legYears, legVol, rate)), entryPriceSource: quote != null ? 'historical' : 'model' };
     });
@@ -327,10 +391,11 @@
     // If historical series is provided, automatically pull startSpot and vol from series on start date
     let entryObs = null;
     if (series && Array.isArray(series) && series.length) {
+      annotateMarkIv(series, vol);
       entryObs = spotOnOrBefore(series, start);
       if (entryObs) {
         startSpot = entryObs.spot;
-        if (entryObs.hasIv && entryObs.iv > 0) vol = entryObs.iv;
+        if (entryObs.markIv > 0) vol = entryObs.markIv;
         repriceEntry = true;
       }
     }
@@ -362,8 +427,8 @@
     // observation's CE IV and PE legs at its PE IV; without a series there
     // are no per-side IVs, so splitVols stays null and entry pricing falls
     // back to the single vol (the mean-IV price).
-    const splitVols = splitIv && entryObs && Number.isFinite(entryObs.ceIv) && Number.isFinite(entryObs.peIv)
-      ? { ce: entryObs.ceIv, pe: entryObs.peIv } : null;
+    const splitVols = splitIv && entryObs && Number.isFinite(entryObs.markCeIv) && Number.isFinite(entryObs.markPeIv)
+      ? { ce: entryObs.markCeIv, pe: entryObs.markPeIv } : null;
     // Adjust19 per-leg expiry: leg.expiry may be ISO or DD-Mon-YYYY.
     // The earliest leg expiry is the front (= scenario end); every other
     // leg keeps its calendar gap after the front, so a back-dated
@@ -470,7 +535,7 @@
       const ivSeries = [];
       let lastIv = null;
       for (const o of series) {
-        if (o && o.hasIv && Number.isFinite(o.iv) && o.iv > 0) lastIv = o.iv;
+        if (o && o.ivReliable !== false && Number.isFinite(o.iv) && o.iv > 0) lastIv = o.iv; // adjust59: collapsed IV must not distort IV Rank
         ivSeries.push(lastIv);
       }
       for (let i = 0; i < series.length; i++) {
@@ -513,17 +578,25 @@
       let dayObs = null;
       let isHistorical = false;
       let spotSource = 'simulated';
+      // adjust59: with a historical series, only an exact observed
+      // trading day may fire SL/PT/conditional adjustments. A holiday
+      // carried-forward mark (previous spot, one less DTE) or a stale /
+      // simulated fallback mark is display-only — exiting on it books a
+      // trade on a day the market never opened. Without a series the
+      // run is an explicit simulation, so its marks may trigger.
+      let triggerEligible59 = !(series && Array.isArray(series) && series.length);
       const randSample = typeof sample === 'function' ? sample : () => 0;
       if (series && Array.isArray(series) && series.length) {
         const histObs = spotAtDate(series, iso) || spotOnOrBefore(series, iso);
         if (histObs) {
           dayObs = histObs;
           spot = histObs.spot;
-          if (histObs.hasIv && histObs.iv > 0) dayVol = histObs.iv;
+          if (histObs.markIv > 0) dayVol = histObs.markIv;
           if (splitIv) {
-            if (Number.isFinite(histObs.ceIv)) dayCeIv = histObs.ceIv;
-            if (Number.isFinite(histObs.peIv)) dayPeIv = histObs.peIv;
+            if (Number.isFinite(histObs.markCeIv)) dayCeIv = histObs.markCeIv;
+            if (Number.isFinite(histObs.markPeIv)) dayPeIv = histObs.markPeIv;
           }
+          triggerEligible59 = histObs.iso === iso;
           isHistorical = true;
           // Be explicit about provenance. spotAtDate returns the stored
           // observation on an exact match (its .source is 'observed' from
@@ -554,7 +627,7 @@
         const legExpiry = leg.expiry || end;
         const legDte = Math.round((Date.parse(legExpiry) - Date.parse(iso)) / DAY);
         const legYears = Math.max(0, legDte / 365);
-        const quote = optionQuoteAt(quotes, iso, legExpiry, leg.type, leg.strike);
+        const quote = optionQuoteAt(quotes, iso, legExpiry, leg.type, leg.strike, spot);
         // splitIv: CE legs mark at the day's CE IV, PE legs at the day's
         // PE IV; otherwise every leg marks at the ATM (mean) IV.
         const legVol = splitIv ? (leg.type === 'CE' ? dayCeIv : dayPeIv) : dayVol;
@@ -584,6 +657,9 @@
       const quoteSource = realMarks === 0 ? 'model' : realMarks === legsData.length ? 'real' : 'mixed';
       const row = { day: i + 1, iso, date: iso, spot, startSpot, dayChg: spot - prevSpot, dte, years, vol: dayVol, rate, lotSize,
         isHistorical, spotSource, quoteSource, exitCost,
+        obsIso: dayObs ? dayObs.iso : '', ivReliable: dayObs ? !!dayObs.ivReliable : null,
+        ivIssue: dayObs ? (dayObs.ivIssue || '') : '', markIvSource: dayObs ? (dayObs.markIvSource || '') : 'simulated',
+        markIvIso: dayObs ? (dayObs.markIvIso || '') : '', triggerEligible: triggerEligible59,
         legsData, portVal: legsData.reduce((n, leg) => n + leg.currentPrice * leg.qty * lotSize * (leg.action === 'BUY' ? 1 : -1), 0),
         dayFriction: i ? 0 : entryCost, cumGrossPnl, cumNetPnl,
         dailyGrossPnl: cumGrossPnl - prevGross, dailyNetPnl: cumNetPnl - prevNet,
@@ -595,8 +671,8 @@
       peak = Math.max(peak, cumNetPnl);
       maxDrawdown = Math.max(maxDrawdown, peak - cumNetPnl);
       let closeReason = null;
-      if (stopThreshold > 0 && cumGrossPnl <= -stopThreshold) closeReason = 'SL';
-      else if (profitThreshold > 0 && cumGrossPnl >= profitThreshold) closeReason = 'PT';
+      if (triggerEligible59 && stopThreshold > 0 && cumGrossPnl <= -stopThreshold) closeReason = 'SL';
+      else if (triggerEligible59 && profitThreshold > 0 && cumGrossPnl >= profitThreshold) closeReason = 'PT';
       if (closeReason) {
         row.closedEarly = true;
         row.closeReason = closeReason;
@@ -627,7 +703,7 @@
       // participate in every later day's legsData, gross/net P&L and exit
       // costs, and are marked addedOn in the returned terms. Firing sets
       // the shared stage to 1 (see the stage comment at the spec setup).
-      if (conditionalSpecs.length) {
+      if (conditionalSpecs.length && triggerEligible59) {
         const entryCostBefore = entryCost;
         for (const spec of conditionalSpecs) {
           if (spec.once && spec.fired) continue;
@@ -642,7 +718,7 @@
           const em = spot * (splitIv ? dayCeIv : dayVol) * Math.sqrt(Math.max(dte, 1) / 365);
           const added = spec.legs.map((leg) => {
             const strike = leg.strikeRef.kind === 'static' ? leg.strikeRef.value : resolveEmRef(leg.strikeRef, spot, em);
-            const quote = optionQuoteAt(quotes, iso, end, leg.type, strike);
+            const quote = optionQuoteAt(quotes, iso, end, leg.type, strike, spot);
             const markVol = splitIv ? (leg.type === 'CE' ? dayCeIv : dayPeIv) : dayVol;
             const mark = quote ?? price(leg.type, spot, strike, years, markVol, rate);
             return { action: leg.action, type: leg.type, strike, qty: leg.qty, expiry: end, entryPrice: mark, entryPriceSource: quote != null ? 'historical' : 'model', addedOn: iso };
@@ -711,6 +787,7 @@
   function historicalTrades(hist, { strategy='short_straddle', lotSize=65, brokerage=20, slippage=0.5, step=50 }={}) {
     if(!['short_straddle','iron_condor','bull_call_spread','short_put'].includes(strategy)) throw new Error('Unknown strategy: '+strategy);
     const { observations, expiries } = hist;
+    annotateMarkIv(observations || []);
     if (!expiries || !expiries.length) return [];
     const r = 0.065, results = [];
     for (const exp of expiries) {
@@ -726,7 +803,7 @@
       const entryObs = spotOnOrBefore(observations, entryIso, 4);
       const settleObs = spotOnOrBefore(observations, exp, 4);
       if (!entryObs || !settleObs) continue;
-      const sp=entryObs.spot, ss=settleObs.spot, iv=entryObs.iv||0.15, T=Math.max(1,(Date.parse(isoDay(exp))-Date.parse(entryObs.iso))/DAY)/365;
+      const sp=entryObs.spot, ss=settleObs.spot, iv=(entryObs.markIv||entryObs.iv)||0.15, T=Math.max(1,(Date.parse(isoDay(exp))-Date.parse(entryObs.iso))/DAY)/365;
       const atm=Math.round(sp/step)*step;
       // Use the shared Black-Scholes price (math.optionModelPrice via the
       // outer price() helper). The old local price() used N(x) =
@@ -735,7 +812,7 @@
       // and inflated every historicalTrades total by the same factor.
       let historicalEntryQuotes = 0;
       const priceAt = (type, K) => {
-        const quote = optionQuoteAt(hist.optionQuotes, entryObs.iso, exp, type, K);
+        const quote = optionQuoteAt(hist.optionQuotes, entryObs.iso, exp, type, K, sp);
         if (quote !== null) {
           historicalEntryQuotes += 1;
           return quote;
@@ -802,6 +879,7 @@
    */
   function rollingTrades(hist, templateLegs, { lotSize=65, brokerage=20, slippage=0.5, step=50 }={}) {
     const { observations, expiries } = hist;
+    annotateMarkIv(observations || []);
     if (!expiries || !expiries.length || !Array.isArray(templateLegs) || !templateLegs.length) return { trades: [], wins: 0, winRate: 0, totalNet: 0, avgNet: 0, best: 0, worst: 0, maxDrawdown: 0 };
     const r = 0.065, trades = [];
     for (const exp of expiries) {
@@ -814,7 +892,7 @@
       const entryObs = spotOnOrBefore(observations, entryIso, 4);
       const settleObs = spotOnOrBefore(observations, exp, 4);
       if (!entryObs || !settleObs) continue;
-      const sp=entryObs.spot, ss=settleObs.spot, iv=entryObs.iv||0.15, T=Math.max(1,(Date.parse(isoDay(exp))-Date.parse(entryObs.iso))/DAY)/365;
+      const sp=entryObs.spot, ss=settleObs.spot, iv=(entryObs.markIv||entryObs.iv)||0.15, T=Math.max(1,(Date.parse(isoDay(exp))-Date.parse(entryObs.iso))/DAY)/365;
       const effLotSize = math.lotSizeForExpiryDate(exp, lotSize);
       const atm=Math.round(sp/step)*step;
       const legs = templateLegs.map(l => {
@@ -825,7 +903,7 @@
       let historicalEntryQuotes = 0;
       const entryPremiums = [], settlePremiums = [];
       legs.forEach(l => {
-        const quote = optionQuoteAt(hist.optionQuotes, entryObs.iso, exp, l.type, l.strike);
+        const quote = optionQuoteAt(hist.optionQuotes, entryObs.iso, exp, l.type, l.strike, sp);
         const entry = quote === null ? price(l.type, sp, l.strike, T, iv, r) : quote;
         if (quote !== null) historicalEntryQuotes += 1;
         const settle = l.type==='CE' ? Math.max(0, ss - l.strike) : Math.max(0, l.strike - ss);
@@ -925,5 +1003,5 @@
     return `${name} (${n})`;
   }
 
-  return { isoDay, historicalTrades, rollingTrades, parseCsv, mergeHistoricalData, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt, quotesFromSnapshots, reanchorLegs, generateWeeklyExpiries, resolveTradeLegExpiry, nextUniqueName, dedupeWeeklyExpiries };
+  return { isoDay, historicalTrades, rollingTrades, parseCsv, mergeHistoricalData, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt, quotesFromSnapshots, reanchorLegs, generateWeeklyExpiries, resolveTradeLegExpiry, nextUniqueName, dedupeWeeklyExpiries, annotateMarkIv, ivIssue59, quotePlausible59 };
 });

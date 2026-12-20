@@ -46,11 +46,11 @@ test('parses observation dates independently of expiry and ignores ambiguous opt
 test('imports option-close quotes when a historical CSV identifies date, expiry, strike, and type', () => {
   const parsed = parseCsv([
     'Date,Expiry,Spot,Strike,Option Type,Close',
-    '2027-01-08,2027-01-11,110,100,CE,7.25',
-    '2027-01-08,2027-01-11,110,120,PE,5'
+    '2027-01-08,2027-01-11,110,100,CE,12.25',
+    '2027-01-08,2027-01-11,110,120,PE,12'
   ].join('\n'));
-  assert.equal(parsed.optionQuotes['2027-01-08|2027-01-11|CE|100'], 7.25);
-  assert.equal(parsed.optionQuotes['2027-01-08|2027-01-11|PE|120'], 5);
+  assert.equal(parsed.optionQuotes['2027-01-08|2027-01-11|CE|100'], 12.25);
+  assert.equal(parsed.optionQuotes['2027-01-08|2027-01-11|PE|120'], 12);
 });
 
 test('merges contract closes without replacing observed spot or IV data', () => {
@@ -179,18 +179,18 @@ test('scenario pulls daily spots and IV from historical series when provided', (
 
 test('scenario uses exact historical option closes when supplied and labels their source', () => {
   const quotes = {
-    '2027-01-08|2027-01-11|CE|100': 7,
-    '2027-01-08|2027-01-11|PE|120': 5,
+    '2027-01-08|2027-01-11|CE|100': 12,
+    '2027-01-08|2027-01-11|PE|120': 12,
     '2027-01-11|2027-01-11|CE|100': 10,
     '2027-01-11|2027-01-11|PE|120': 10
   };
   const result = scenario({ ...config, repriceEntry: true, quotes });
   const [entry, expiry] = result.rows;
-  assert.deepEqual(entry.legsData.map(leg => leg.currentPrice), [7, 5]);
+  assert.deepEqual(entry.legsData.map(leg => leg.currentPrice), [12, 12]);
   assert.deepEqual(expiry.legsData.map(leg => leg.currentPrice), [10, 10]);
   assert.ok(expiry.legsData.every(leg => leg.priceSource === 'historical'));
   assert.equal(result.historicalMarks, 4);
-  within(expiry.cumNetPnl, 25);
+  within(expiry.cumNetPnl, -170); // adjust59 plausible quotes: gross -130 - brokerage 40
 });
 
 test('weekend entry uses the previous observed close for historical option entry quotes', () => {
@@ -271,27 +271,27 @@ test('quotesFromSnapshots builds the optionQuoteAt key map from chain snapshots'
 
 test('scenario tags each row quoteSource real/model/mixed from snapshot coverage', () => {
   const full = {
-    '2027-01-08|2027-01-11|CE|100': 7,
-    '2027-01-08|2027-01-11|PE|120': 5,
+    '2027-01-08|2027-01-11|CE|100': 12,
+    '2027-01-08|2027-01-11|PE|120': 12,
     '2027-01-11|2027-01-11|CE|100': 10,
     '2027-01-11|2027-01-11|PE|120': 10
   };
   // Fully covered: both rows price off real LTPs.
   const covered = scenario({ ...config, repriceEntry: true, quotes: full });
   assert.deepEqual(covered.rows.map(r => r.quoteSource), ['real', 'real']);
-  assert.deepEqual(covered.rows[0].legsData.map(l => l.currentPrice), [7, 5]);
+  assert.deepEqual(covered.rows[0].legsData.map(l => l.currentPrice), [12, 12]);
 
   // Only the entry date covered: the expiry row falls back to model prices.
   const entryOnly = {
-    '2027-01-08|2027-01-11|CE|100': 7,
-    '2027-01-08|2027-01-11|PE|120': 5
+    '2027-01-08|2027-01-11|CE|100': 12,
+    '2027-01-08|2027-01-11|PE|120': 12
   };
   const partial = scenario({ ...config, repriceEntry: true, quotes: entryOnly });
   assert.deepEqual(partial.rows.map(r => r.quoteSource), ['real', 'model']);
   assert.ok(partial.rows[1].legsData.every(l => l.priceSource === 'model'));
 
   // Only one leg of the entry date covered: that row is mixed.
-  const oneLeg = { '2027-01-08|2027-01-11|CE|100': 7 };
+  const oneLeg = { '2027-01-08|2027-01-11|CE|100': 12 };
   const mixed = scenario({ ...config, repriceEntry: true, quotes: oneLeg });
   assert.equal(mixed.rows[0].quoteSource, 'mixed');
   assert.deepEqual(mixed.rows[0].legsData.map(l => l.priceSource), ['historical', 'model']);
@@ -578,8 +578,8 @@ test('M6: quotesFromSnapshots skips a stale 0 LTP where the leg has intrinsic va
     strikes: [
       { strike: 22050, ceLtp: 0, peLtp: 5 },       // deep-ITM CE: 0 is stale, skipped; OTM PE 5 kept
       { strike: 26000, ceLtp: 0, peLtp: 0 },       // OTM CE 0 kept (worthless); ITM PE (₹301 intrinsic) 0 is stale, skipped
-      { strike: 25000, ceLtp: 123.45, peLtp: 0 },  // ITM CE nonzero kept; OTM PE 0 kept (worthless)
-      { strike: 24000, ceLtp: 5, peLtp: 0 },       // ITM CE 5 kept; OTM PE 0 kept (worthless)
+      { strike: 25000, ceLtp: 723.45, peLtp: 0 },  // ITM CE above intrinsic kept; OTM PE 0 kept (worthless)
+      { strike: 24000, ceLtp: 1705, peLtp: 0 },    // ITM CE above intrinsic kept; OTM PE 0 kept (worthless)
     ],
   };
   const q = quotesFromSnapshots(snap);
@@ -587,9 +587,9 @@ test('M6: quotesFromSnapshots skips a stale 0 LTP where the leg has intrinsic va
   assert.equal(q['2026-12-04|2026-12-08|PE|22050'], 5);
   assert.equal(q['2026-12-04|2026-12-08|CE|26000'], 0, '0 kept for a worthless call');
   assert.equal(q['2026-12-04|2026-12-08|PE|26000'], undefined, 'stale 0 on an ITM put is not stored');
-  assert.equal(q['2026-12-04|2026-12-08|CE|25000'], 123.45);
+  assert.equal(q['2026-12-04|2026-12-08|CE|25000'], 723.45);
   assert.equal(q['2026-12-04|2026-12-08|PE|25000'], 0);
-  assert.equal(q['2026-12-04|2026-12-08|CE|24000'], 5);
+  assert.equal(q['2026-12-04|2026-12-08|CE|24000'], 1705);
   assert.equal(q['2026-12-04|2026-12-08|PE|24000'], 0);
 });
 
@@ -799,7 +799,7 @@ test('D1 and D4 totals from the real CSV match the Monday re-derivation', () => 
   assert.ok(Math.max(...d1Engine.map((n, i) => Math.abs(n - d1Scan[i]))) <= 1, 'D1 per-trade nets match the scan to the rupee');
   // Golden totals reflect date-era STT (0.10% options to Mar-2026, 0.15% from Apr-2026)
   // and the IPFT-inclusive exchange rate (0.03553%); wins/fired counts are unchanged.
-  assert.deepEqual(statsOf(d1Engine), { total: 1471243, wins: 71, worst: -127515, dd: 500197 }, 'D1 Monday stats');
+  assert.deepEqual(statsOf(d1Engine), { total: 1469764, wins: 71, worst: -127515, dd: 500197 }, 'D1 Monday stats');
   // D4: scenario({ stopLossPct: 300, conditionalLegs }) versus the
   // independently validated Monday aggregate.
   const d4Engine = [];
@@ -809,7 +809,7 @@ test('D1 and D4 totals from the real CSV match the Monday re-derivation', () => 
     d4Engine.push(r.rows.at(-1).cumNetPnl);
     if (r.terms.some((l) => l.addedOn)) fired++;
   }
-  assert.deepEqual(statsOf(d4Engine), { total: 1404324, wins: 61, worst: -111913, dd: 468199 }, 'D4 Monday stats');
+  assert.deepEqual(statsOf(d4Engine), { total: 1403812, wins: 61, worst: -111913, dd: 468199 }, 'D4 Monday stats');
   assert.equal(fired, 55, 'put spread fired on 55 trades');
 });
 
@@ -865,7 +865,7 @@ test('Monday convention: A9 LDA and A11 Boost totals + Monday trigger days', () 
   const a9Nets = a9Runs.map(finalNet);
   const a9Fired = a9Runs.filter((r) => r.terms.some((l) => l.addedOn)).length;
   assert.equal(a9Fired, 61, 'LDA fired on 61 trades');
-  assert.deepEqual(statsRounded(a9Nets), { total: 1084838, wins: 66, worst: -354537, dd: 861166 }, 'A9 Monday stats (harness convention — the row figures)');
+  assert.deepEqual(statsRounded(a9Nets), { total: 1085649, wins: 66, worst: -354537, dd: 861166 }, 'A9 Monday stats (harness convention — the row figures)');
   // Monday LDA: expiry 2025-05-06 fires on 2025-03-24, the Monday
   // itself (entry Saturday 2025-03-22, first observation Monday).
   assert.deepEqual(firedOn(a9Runs[expiries.indexOf('2025-05-06')]), ['2025-03-24'], 'LDA fires on the Monday for expiry 2025-05-06');
@@ -875,21 +875,21 @@ test('Monday convention: A9 LDA and A11 Boost totals + Monday trigger days', () 
   const a11mRuns = expiries.map((e) => run(e, { conditionalLegs: BOOST_SPEC }));
   const a11mNets = a11mRuns.map(finalNet);
   const a11mFired = a11mRuns.filter((r) => r.terms.some((l) => l.addedOn)).length;
-  assert.equal(a11mFired, 36, 'Boost (mean IV) fired on 36 trades');
-  assert.deepEqual(statsRounded(a11mNets), { total: 1195148, wins: 77, worst: -372590, dd: 894531 }, 'A11 mean-IV Monday stats (harness convention — the cross-check figures)');
+  assert.equal(a11mFired, 35, 'Boost (mean IV) fired on 35 trades (adjust59 sanitized marks)');
+  assert.deepEqual(statsRounded(a11mNets), { total: 1186388, wins: 77, worst: -372590, dd: 894531 }, 'A11 mean-IV Monday stats (harness convention — the cross-check figures)');
   // A11 split IV (governing): total +₹12,49,347 / 75 wins / fired 36.
   const a11sRuns = expiries.map((e) => run(e, { conditionalLegs: BOOST_SPEC, splitIv: true }));
   const a11sNets = a11sRuns.map(finalNet);
   const a11sFired = a11sRuns.filter((r) => r.terms.some((l) => l.addedOn)).length;
-  assert.equal(a11sFired, 36, 'Boost (split IV) fired on 36 trades');
-  assert.deepEqual(statsRounded(a11sNets), { total: 1249347, wins: 75, worst: -367562, dd: 874867 }, 'A11 split-IV Monday stats (harness convention — the governing row figures)');
+  assert.equal(a11sFired, 35, 'Boost (split IV) fired on 35 trades (adjust59 sanitized marks)');
+  assert.deepEqual(statsRounded(a11sNets), { total: 1240720, wins: 75, worst: -367562, dd: 874867 }, 'A11 split-IV Monday stats (harness convention — the governing row figures)');
   // Monday Boost: expiry 2025-03-11 fires on 2025-01-27, the Monday
   // itself; the top incremental trade 2026-05-05 fires 2026-03-23.
   assert.deepEqual(firedOn(a11sRuns[expiries.indexOf('2025-03-11')]), ['2025-01-27'], 'Boost fires on the Monday for expiry 2025-03-11');
   assert.deepEqual(firedOn(a11sRuns[expiries.indexOf('2026-05-05')]), ['2026-03-23'], 'Boost fires on the Monday for expiry 2026-05-05');
   // Boost delta vs the split-IV hold is +₹1,04,107 (governing).
   const holdSplit = expiries.map((e) => finalNet(run(e, { splitIv: true })));
-  assert.equal(Math.round(a11sNets.reduce((a, b) => a + b, 0)) - Math.round(holdSplit.reduce((a, b) => a + b, 0)), 104107, 'Boost delta vs hold-split is +₹1,04,107');
+  assert.equal(Math.round(a11sNets.reduce((a, b) => a + b, 0)) - Math.round(holdSplit.reduce((a, b) => a + b, 0)), 95480, 'Boost delta vs hold-split is +₹95,480 (adjust59 sanitized marks)');
 });
 
 test('adjust38: holiday-shifted + scheduled expiry dedupe to one weekly cycle', () => {
@@ -915,4 +915,58 @@ test('adjust43: dedupe cluster anchored, distinct cycles survive', () => {
   const out=B.dedupeWeeklyExpiries(['2026-11-02','2026-11-05','2026-11-08','2026-11-10'],
     [{iso:'2026-11-02'},{iso:'2026-11-05'},{iso:'2026-11-10'}]);
   assert.equal(out.length,2,'two clusters, got '+out);
+});
+
+test('adjust59: collapsed expiry-day IV never marks; median-of-5 reliable carried', () => {
+  const csv = 'date,expiry,spot,ce_iv,pe_iv,source\n'
+    + '2026-12-07,2026-12-08,25800,13,13,observed\n'
+    + '2026-12-08,2026-12-08,25850,14,14,observed\n'
+    + '2026-12-09,2026-12-15,25900,13.5,13.5,observed\n'
+    + '2026-12-10,2026-12-15,25920,12.5,12.5,observed\n'
+    + '2026-12-14,2026-12-15,25931,14.99,22.32,observed\n'
+    + '2026-12-15,2026-12-15,25900,3.07,0.23,observed\n'
+    + '2026-12-16,2026-12-22,25666,13.98,13.28,observed\n';
+  const h = B.parseCsv(csv);
+  const bad = h.observations.find(o => o.iso === '2026-12-15');
+  assert.equal(bad.ivReliable, false);
+  assert.equal(bad.ivIssue, 'collapsed expiry-day IV');
+  assert.equal(bad.markIvSource, 'carried-reliable-median5');
+  assert.ok(Math.abs(bad.markIv - 0.135) < 1e-9, 'median of last 5 reliable = 13.5%, got ' + bad.markIv);
+  assert.ok(bad.iv < 0.02, 'raw collapsed IV preserved for disclosure');
+  const oneSided = B.annotateMarkIv([
+    { iso: '2026-07-31', spot: 24800, iv: 0.0846, ceIv: 0.08, peIv: 0.089, hasIv: true },
+    { iso: '2026-08-03', spot: 24774, iv: 0.1022, ceIv: 0.0284, peIv: 0.176, hasIv: true },
+  ]);
+  assert.equal(oneSided[1].ivReliable, false);
+  assert.equal(oneSided[1].ivIssue, 'one-sided IV collapse');
+  assert.equal(oneSided[1].markIv, 0.0846);
+});
+
+test('adjust59: stale quote outside no-arbitrage bounds rejected', () => {
+  const q = { '2026-12-18|2026-12-22|CE|25000': 10, '2026-12-18|2026-12-22|CE|26000': 40 };
+  assert.equal(B.optionQuoteAt(q, '2026-12-18', '2026-12-22', 'CE', 25000, 25728), null, 'below intrinsic 728');
+  assert.equal(B.optionQuoteAt(q, '2026-12-18', '2026-12-22', 'CE', 26000, 25728), 40);
+  const snap = B.quotesFromSnapshots({ date: '2026-12-18', expiry: '2026-12-22', spot: 25728,
+    strikes: [{ strike: 25000, ceLtp: 10, peLtp: 5 }, { strike: 26000, ceLtp: 40, peLtp: 300 }] });
+  assert.ok(!('2026-12-18|2026-12-22|CE|25000' in snap), 'snapshot below-intrinsic dropped');
+  assert.equal(snap['2026-12-18|2026-12-22|CE|26000'], 40);
+});
+
+test('adjust59: holiday carried mark cannot fire stop; exact day can', () => {
+  // Entry Fri 2026-11-06, holiday Mon 2026-11-09 (no obs), expiry Tue 2026-11-10.
+  // Spot crashes by Fri close so MTM is deep negative; the holiday row
+  // (carried spot, less DTE) must not close the trade — only Tue can.
+  const series = B.annotateMarkIv([
+    { iso: '2026-11-05', spot: 25000, iv: 0.13, ceIv: 0.13, peIv: 0.13, hasIv: true, source: 'observed' },
+    { iso: '2026-11-06', spot: 26200, iv: 0.13, ceIv: 0.13, peIv: 0.13, hasIv: true, source: 'observed' },
+    { iso: '2026-11-10', spot: 26200, iv: 0.13, ceIv: 0.13, peIv: 0.13, hasIv: true, source: 'observed' },
+  ]);
+  const r = B.scenario({ legs: [{ action: 'SELL', type: 'CE', strike: 25500, qty: 1, entryPrice: 50 }],
+    start: '2026-11-05', end: '2026-11-10', startSpot: 25000, vol: 0.13, lotSize: 65,
+    slippage: 0.5, series, stopLossPct: 100000, fullCosts: true });
+  const holiday = r.rows.find(x => x.iso === '2026-11-09');
+  assert.ok(holiday, 'holiday row shown');
+  assert.equal(holiday.triggerEligible, false);
+  assert.ok(!holiday.closedEarly, 'no exit on holiday mark');
+  assert.equal(r.rows[r.rows.length - 1].iso, '2026-11-10');
 });

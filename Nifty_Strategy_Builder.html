@@ -3378,8 +3378,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         <div class="panel-head"><h2>Backtest Results — <span id="selBtName">select a strategy</span></h2>
         <div class="heading-actions"><button class="btn small ghost" id="selBtCsvBtn" type="button">Export trades CSV</button>
         <button class="btn small ghost" id="selBtRetryBtn" type="button" hidden>Retry</button></div></div>
-        <p class="muted" style="font-size:11px; margin:0 0 4px;">Auto-updates when you select a strategy tag above. Monthly profit by entry month · day-by-day profit by exit date with cumulative line · every trade below. Computed on real observed NSE daily spot/IV (option marks modelled, Black-Scholes) with the Day-by-Day engine — IV-Rank Selector, Managed 1:4 +300/+700 and all four Call-OI BE rows run WITH their tested management here (per-regime PT/stop + 21-DTE exit; 3× stop; Call-OI spread 2× stop, 1:5 PT50 + 3× stop, 1:4 PT50 + 3× stop, 1:4 wing 3× stop); other managed rows (PT/stop/conditional legs) run WITHOUT that management, so computed totals can differ from the stored validated figures, which govern. Weekly Strangle rows: computed replay here is at this panel's ~45-DTE tenor, NOT their stored weekly 7-DTE entry — stored weekly figures govern the research claim.</p>
+        <p class="muted" style="font-size:11px; margin:0 0 4px;">Auto-updates when you select a strategy tag above. Monthly profit by entry month · day-by-day profit by exit date with cumulative line · every trade below. Computed on real observed NSE daily spot/IV (option marks modelled, Black-Scholes; adjust59: collapsed expiry-day IV never marks a leg — median of last 5 reliable IVs carried and labelled, triggers only on observed trading days, stale quotes outside no-arbitrage bounds rejected) with the Day-by-Day engine — IV-Rank Selector, Managed 1:4 +300/+700 and all four Call-OI BE rows run WITH their tested management here (per-regime PT/stop + 21-DTE exit; 3× stop; Call-OI spread 2× stop, 1:5 PT50 + 3× stop, 1:4 PT50 + 3× stop, 1:4 wing 3× stop); other managed rows (PT/stop/conditional legs) run WITHOUT that management, so computed totals can differ from the stored validated figures, which govern. Weekly Strangle rows: computed replay here is at this panel's ~45-DTE tenor, NOT their stored weekly 7-DTE entry — stored weekly figures govern the research claim.</p>
         <div id="selBtStatus" style="font-size:11.5px; margin:6px 0;">Loading backtest…</div>
+        <div id="prevMonthLoss59" aria-label="Previous month losing trade adjustment profit loss reduction" style="margin:8px 0;"></div>
         <div id="findBestPanel" aria-label="Find best strategy">
           <div class="panel-head"><h3 style="margin:0;font-size:13px;">Find Best Strategy — all 50 ranked</h3>
           <div class="heading-actions"><button class="btn small primary" id="findBestRunBtn" type="button">▶ Rank all 50</button>
@@ -3421,7 +3422,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <div><h5 style="margin:0 0 6px;font-size:11px;color:var(--muted);">PAYOFF AT EXPIRY (THIS TRADE'S LEGS / ENTRY)</h5>
               <canvas role="img" aria-label="selBtTradePayoffChart chart" id="selBtTradePayoffChart" height="240"></canvas>
               <div id="selBtTradePayoffNote" class="muted" style="font-size:11px;margin-top:4px;"></div></div>
-            <div><h5 style="margin:0 0 6px;font-size:11px;color:var(--muted);">DAY-BY-DAY P&amp;L (ENTRY → EXIT DAILY MARKS)</h5>
+            <div><h5 style="margin:0 0 6px;font-size:11px;color:var(--muted);">DAY-BY-DAY P&amp;L (ENTRY → EXIT DAILY MARKS — observed trading days only; unreliable IV labelled)</h5>
               <canvas role="img" aria-label="selBtTradeDailyChart chart" id="selBtTradeDailyChart" height="240"></canvas>
               <div class="payoff-anim-bar" aria-label="Trade day-by-day animation controls">
                 <button class="btn small ghost" id="selBtPrevTrade39" type="button" title="Previous trade in the visible list">◀ Prev trade</button><span id="selBtTradePos39" class="muted"></span><button class="btn small ghost" id="selBtNextTrade39" type="button" title="Next trade in the visible list">Next trade ▶</button>
@@ -11210,7 +11211,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const brokerage = opts?.brokerage ?? (Number($('#btBrokerage')?.value) || 20);
         const slippage = opts?.slippage ?? (Number($('#btSlippage')?.value) || 0);
         const lotSize = PayoffMath.lotSizeForExpiryDate(expiry, opts?.lotSize ?? (Number($('#btLotSize')?.value) || 65));
-        const entryIv = (entryObs.hasIv && entryObs.iv > 0) ? entryObs.iv : ((Number($('#btFallbackIv')?.value) || 14) / 100);
+        const entryIv = (entryObs.markIv > 0) ? entryObs.markIv : // adjust59 sanitized mark IV
+             ((Number($('#btFallbackIv')?.value) || 14) / 100);
         let legsSpec, mgmt, regime = null;
         if (t.ivRankSelector) {
           const reg = computeCanvasRegime(entryObs.iso);
@@ -11228,7 +11230,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const dteAt = (iso, legIso) => Math.round((Date.parse(legIso) - Date.parse(iso)) / 86400000);
         const premAt = (iso, obs) => legsSpec.map((l, i) =>
           Math.round(managedMark(l.type, obs.spot, l.strike, dteAt(iso, legExpiryIso[i]),
-            (obs.hasIv && obs.iv > 0) ? obs.iv : entryIv) * 20) / 20);
+            (obs.markIv > 0) ? obs.markIv : entryIv) * 20) / 20);
         const signed = (prems) => prems.reduce((sum, p, i) =>
           sum + (legsSpec[i].action === 'BUY' ? -1 : 1) * p * legsSpec[i].qty * lotSize, 0);
         const entryPremiums = premAt(entryObs.iso, entryObs);
@@ -11247,17 +11249,24 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const iso = new Date(ms).toISOString().slice(0, 10);
           const obs = BacktestCore.spotAtDate(series, iso) || BacktestCore.spotOnOrBefore(series, iso);
           if (!obs) continue;
-          const prems = premAt(iso, obs);
+          // adjust59: a holiday weekday carries the previous spot/IV
+          // with one less DTE — that invented theta mark must not fire
+          // PT/stop/21-DTE or count in MAE/MFE. Only exact observed
+          // trading days trigger. A holiday expiry settles at the
+          // previous close, so its exit date is the observation date.
+          const exactDay59 = obs.iso === iso;
+          const markIso59 = exactDay59 ? iso : obs.iso;
+          const prems = premAt(markIso59, obs);
           const gross = entryPremium - signed(prems);
-          if (iso > entryObs.iso) { mae = Math.min(mae, gross); mfe = Math.max(mfe, gross); }
+          if (exactDay59 && iso > entryObs.iso) { mae = Math.min(mae, gross); mfe = Math.max(mfe, gross); }
           const frontDte = dteAt(iso, expiryIso);
           let reason = null;
-          if (iso > entryObs.iso && gross >= ptLevel) reason = regime === 'calendar' ? 'PT25% of debit' : ('PT' + mgmt.pt + '% of credit');
-          else if (iso > entryObs.iso && gross <= stopLevel) reason = t.ivRankSelector
+          if (exactDay59 && iso > entryObs.iso && gross >= ptLevel) reason = regime === 'calendar' ? 'PT25% of debit' : ('PT' + mgmt.pt + '% of credit');
+          else if (exactDay59 && iso > entryObs.iso && gross <= stopLevel) reason = t.ivRankSelector
             ? (regime === 'calendar' ? 'Stop 50% of debit' : 'Stop 2× credit') : ('Stop ' + (mgmt.stopLossPct / 100) + '× credit');
-          else if (t.ivRankSelector && frontDte <= 21) reason = '21-DTE exit (' + regime + ')';
+          else if (exactDay59 && t.ivRankSelector && frontDte <= 21) reason = '21-DTE exit (' + regime + ')';
           else if (iso === expiryIso) reason = 'Expiry';
-          if (reason) { exitIso = iso; exitObs = obs; exitPremiums = prems; exitReason = reason; break; }
+          if (reason) { exitIso = markIso59; exitObs = obs; exitPremiums = prems; exitReason = reason; break; }
           exitObs = obs; exitPremiums = prems; exitIso = iso;
         }
         if (!exitObs || !exitPremiums) return null;
@@ -11525,10 +11534,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const strikes = []; for (let o = -Math.ceil(maxOff/50); o <= Math.ceil(maxOff/50); o++) strikes.push(atm + o * 50);
           simulateStrategy(strat, expiry, observed.entry.spot, atm, strikes, entryDte, exitDte,
             brokerage, slippage, PayoffMath.lotSizeForExpiryDate(expiry, lotSize),
-            observed.entry.hasIv ? observed.entry.iv : (Number($('#btFallbackIv')?.value) || 14) / 100,
+            observed.entry.markIv > 0 ? observed.entry.markIv : (Number($('#btFallbackIv')?.value) || 14) / 100,
             observed.exit.spot,
             { quotes: window.historicalCsv?.optionQuotes, entryIso: observed.entry.iso, exitIso: observed.exit.iso },
-            observed.exit.hasIv ? observed.exit.iv : null)
+            observed.exit.markIv > 0 ? observed.exit.markIv : null)
             .forEach((tr) => { tr.strategy = strat.name; tr.expiry = expiry; trades.push(tr); });
         });
         trades.sort((a, b) => String(a.exitDate).localeCompare(String(b.exitDate)));
@@ -11812,18 +11821,17 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const lotSize = PayoffMath.lotSizeForExpiryDate(tr.expiry, Number($('#btLotSize')?.value) || 65);
         const expiryIso = BacktestCore.isoDay(tr.expiry) || tr.exitDate;
         const entryObs = BacktestCore.spotOnOrBefore(series, tr.entryDate);
-        const fallbackIv = (entryObs && entryObs.hasIv && entryObs.iv > 0) ? entryObs.iv : 0.14;
-        const days = [];
-        for (let ms = Date.parse(tr.entryDate); ms <= Date.parse(tr.exitDate); ms += 86400000) {
-          const wd = new Date(ms).getUTCDay();
-          if (wd > 0 && wd < 6) days.push(new Date(ms).toISOString().split('T')[0]);
-        }
+        const fallbackIv = (entryObs && entryObs.markIv > 0) ? entryObs.markIv : 0.14; // adjust59
+        // adjust59: daily marks only on observed trading days — no
+        // holiday weekday rows with carried spot and decaying DTE.
+        const days = series.filter((o) => o.iso >= tr.entryDate && o.iso <= tr.exitDate).map((o) => o.iso);
+        if (!days.length) days.push(tr.entryDate, tr.exitDate);
         const rows = []; let prev = null;
         days.forEach((iso, i) => {
           const obs = BacktestCore.spotAtDate(series, iso) || BacktestCore.spotOnOrBefore(series, iso);
           if (!obs) return;
           const isExit = iso === tr.exitDate || i === days.length - 1;
-          const iv = (obs.hasIv && obs.iv > 0) ? obs.iv : fallbackIv;
+          const iv = (obs.markIv > 0) ? obs.markIv : fallbackIv; // adjust59: never collapsed expiry-day IV
           const curPrems = tr.legs.map((l) => {
             if (isExit) return Number(l.exitPrem) || 0;
             const legIso = BacktestCore.isoDay(l.expiry) || expiryIso;
@@ -11834,7 +11842,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const cumNet = (Number(tr.entryPremium) || 0) - curPremium - (Number(tr.costs) || 0);
           rows.push({ day: rows.length + 1, iso, spot: obs.spot, iv,
             dailyNet: prev === null ? cumNet : cumNet - prev, cumNet,
-            src: obs.iso === iso ? 'Observed' : 'Carried', isExit });
+            src: (obs.iso === iso ? 'Observed' : 'Carried') + (obs.ivReliable === false ? ' · IV ' + (obs.ivIssue || 'unreliable') + ' — mark IV carried (median of last 5 reliable)' : ''), isExit });
           prev = cumNet;
         });
         return rows;
@@ -13180,7 +13188,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const ivSeries = [];
         for (let i = 0; i <= idx; i++) {
           const o = obs[i];
-          if (o && o.hasIv && Number.isFinite(Number(o.iv)) && Number(o.iv) > 0) lastIv = Number(o.iv);
+          if (o && o.ivReliable !== false && Number.isFinite(Number(o.iv)) && Number(o.iv) > 0) lastIv = Number(o.iv); // adjust59
           ivSeries.push(lastIv);
         }
         const win = ivSeries.slice(Math.max(0, idx - 251)).filter((v) => v != null);
@@ -16656,13 +16664,13 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 const observed = BacktestCore.historicalTrade(realSeries, expiry, stratEntryDte, stratExitDte);
                 if (!observed) { skippedForCoverage++; return; }
                 entrySpot = observed.entry.spot;
-                ivUse = observed.entry.hasIv ? observed.entry.iv : ivUse;
+                ivUse = observed.entry.markIv > 0 ? observed.entry.markIv : ivUse;
                 exitSpotOverride = observed.exit.spot;
                 entryIso = observed.entry.iso;
                 exitIso = observed.exit.iso;
                 // Exit is marked at the exit day's observed IV (M4), not
                 // the entry day's.
-                exitIvUse = observed.exit.hasIv ? observed.exit.iv : null;
+                exitIvUse = observed.exit.markIv > 0 ? observed.exit.markIv : null;
               }
               const atmUse = Math.round(entrySpot / 50) * 50;
               const strikesUse = [];
@@ -17349,7 +17357,7 @@ function finishBacktest() {
         if (trade.exitDate > lastObs) { toast(`Trade exits ${trade.exitDate}, past the last observed close ${lastObs}. Pick an earlier trade.`); return; }
         const expiryIso = BacktestCore.isoDay(trade.expiry) || trade.exitDate;
         const entryObs = BacktestCore.spotOnOrBefore(series, trade.entryDate);
-        const fallbackIv = (entryObs && entryObs.hasIv && entryObs.iv > 0) ? entryObs.iv : 0.14;
+        const fallbackIv = (entryObs && entryObs.markIv > 0) ? entryObs.markIv : 0.14; // adjust59
         // Weekdays from entry to exit (entry is often a Saturday — the first
         // row is the next trading day, so day 1 shows the weekend move).
         const days = [];
@@ -17367,14 +17375,26 @@ function finishBacktest() {
         days.forEach((iso, i) => {
           const obs = BacktestCore.spotAtDate(series, iso) || BacktestCore.spotOnOrBefore(series, iso);
           if (!obs) return;
+          // adjust59: holiday weekday = carried previous close; do not
+          // invent a daily mark (exit row still shown at settlement).
+          if (obs.iso !== iso && iso !== trade.exitDate && i !== days.length - 1) return;
           const spot = obs.spot;
-          const iv = (obs.hasIv && obs.iv > 0) ? obs.iv : fallbackIv;
+          const iv = (obs.markIv > 0) ? obs.markIv : fallbackIv; // adjust59: never collapsed expiry-day IV
           // Last row = exit day: use the trade's recorded exit premiums so
           // the final net equals the backtest's realized P&L exactly.
           const isExit = (iso === trade.exitDate) || (i === days.length - 1);
-          const years = Math.max(0, (Date.parse(expiryIso) - Date.parse(iso)) / 86400000 / 365);
-          const curPrems = trade.legs.map((l, j) => isExit ? exitPrems[j]
-            : PayoffMath.optionModelPrice(l.type, spot, l.strike, years, iv));
+          const curPrems = trade.legs.map((l, j) => {
+            if (isExit) return exitPrems[j];
+            // adjust59: per-leg expiry tenor (calendar long legs are not
+            // front-tenor) + intrinsic floor, same managedMark as the
+            // selected-trade daily rows.
+            const legIso59 = BacktestCore.isoDay(l.expiry) || expiryIso;
+            const legDte59 = Math.round((Date.parse(legIso59) - Date.parse(obs.iso)) / 86400000);
+            return typeof managedMark === 'function'
+              ? managedMark(l.type, spot, l.strike, legDte59, iv)
+              : Math.max(l.type === 'CE' ? Math.max(0, spot - l.strike) : Math.max(0, l.strike - spot),
+                  PayoffMath.optionModelPrice(l.type, spot, l.strike, Math.max(0, legDte59) / 365, iv) || 0);
+          });
           const curPremium = curPrems.reduce((sum, pr, j) => sum + (trade.legs[j].action === 'BUY' ? -1 : 1) * pr * trade.legs[j].qty * lotSize, 0);
           const gross = entryPremium - curPremium;
           const costs = btPayoffDaywiseCosts(trade.legs, entryPrems, curPrems, brokerage, slippage, lotSize, trade.entryDate, iso, isExit && Number(trade.exitDte) === 0);
@@ -17383,7 +17403,7 @@ function finishBacktest() {
             : (series[0].iso > iso ? 'Backfilled' : 'Carried'); // holiday: previous trading day's close, never interpolated
           peak = Math.max(peak, net);
           maxDD = Math.max(maxDD, peak - net);
-          rows.push({ day: i + 1, iso, spot, iv, dailyNet: prevNet === null ? net : net - prevNet, cumNet: net, gross, costs, src, isExit });
+          rows.push({ day: rows.length + 1, iso: obs.iso, spot, iv, dailyNet: prevNet === null ? net : net - prevNet, cumNet: net, gross, costs, src: src + (obs.ivReliable === false ? ' · IV unreliable — mark IV carried' : ''), isExit });
           prevNet = net;
         });
         if (rows.length < 2) { toast('Not enough historical days to replay this trade.'); return; }
@@ -17987,7 +18007,7 @@ function finishBacktest() {
         // Simulate entry premiums
         let historicalEntryQuotes = 0, historicalExitQuotes = 0;
         const entryPremiums = legs.map(leg => {
-          const quote = BacktestCore.optionQuoteAt(history.quotes, entryIso, expiryIso, leg.type, leg.strike);
+          const quote = BacktestCore.optionQuoteAt(history.quotes, entryIso, expiryIso, leg.type, leg.strike, spot); // adjust59 bounds
           if (quote !== null) {
             historicalEntryQuotes += 1;
             return quote;
@@ -18036,7 +18056,7 @@ function finishBacktest() {
         const exitIV = Math.max(0.08, (isFinite(exitIv) && exitIv > 0 ? exitIv : expiryIV));
         const exitPremiums = legs.map((leg, i) => {
           const quote = exitDte > 0
-            ? BacktestCore.optionQuoteAt(history.quotes, exitIso, expiryIso, leg.type, leg.strike)
+            ? BacktestCore.optionQuoteAt(history.quotes, exitIso, expiryIso, leg.type, leg.strike, spotAtExit) // adjust59 bounds
             : null;
           if (quote !== null) {
             historicalExitQuotes += 1;
@@ -19435,11 +19455,11 @@ function finishBacktest() {
                   const observed = BacktestCore.historicalTrade(sweepRealSeries, expiry, stratEntryDte, stratExitDte);
                   if (!observed) continue;
                   entrySpot = observed.entry.spot;
-                  ivUse = observed.entry.hasIv ? observed.entry.iv : ivUse;
+                  ivUse = observed.entry.markIv > 0 ? observed.entry.markIv : ivUse;
                   exitSpotOverride = observed.exit.spot;
                   entryIso = observed.entry.iso;
                   exitIso = observed.exit.iso;
-                  exitIvUse = observed.exit.hasIv ? observed.exit.iv : null;
+                  exitIvUse = observed.exit.markIv > 0 ? observed.exit.markIv : null;
                 }
                 const atm = Math.round(entrySpot / 50) * 50;
                 const strikes = [];
@@ -20796,7 +20816,7 @@ function finishBacktest() {
       // computed from our daily closes + IVs (last 252 observations = 1y).
       function ivScreenerStats() {
         const obs = (window.historicalCsv && window.historicalCsv.observations) || [];
-        const ivs = obs.map((o) => o.iv).filter((v) => typeof v === 'number' && v > 0);
+        const ivs = obs.filter((o) => o.ivReliable !== false).map((o) => o.iv).filter((v) => typeof v === 'number' && v > 0); // adjust59
         const closes = obs.map((o) => o.spot).filter((v) => typeof v === 'number' && v > 0);
         // Current IV as a DECIMAL (atmIvDecimal averages CE+PE at the ATM
         // strike; the daily-history ivs are decimals too). The old code
@@ -21188,7 +21208,7 @@ function finishBacktest() {
         const classifyWeek = (exp, prevExp) => {
           const cur = obsByIso.get(exp), prev = prevExp ? obsByIso.get(prevExp) : null;
           const ret = (cur && prev && prev.spot) ? (cur.spot - prev.spot) / prev.spot : 0;
-          const iv = (cur && cur.iv) || 0.15;
+          const iv = (cur && (cur.markIv || cur.iv)) || 0.15;
           if (ret <= -0.05) return 'CRASH';
           if (ret <= -0.02) return 'TRENDING_DOWN';
           if (ret >= 0.02) return 'TRENDING_UP';
@@ -23909,7 +23929,7 @@ function finishBacktest() {
             if (![profitTargetPct, stopLossPct].every((value) => Number.isFinite(value) && value >= 0 && value <= 300)) {
               throw new Error('Exit-rule percentages must be between 0 and 300.');
             }
-            const iv = entryObs.hasIv && entryObs.iv > 0 ? entryObs.iv : PayoffMath.CONFIG.DEFAULT_IV;
+            const iv = entryObs.markIv > 0 ? entryObs.markIv : PayoffMath.CONFIG.DEFAULT_IV; // adjust59
             const spot = entryObs.spot;
             const atm = round50(spot);
             const dte = (Date.parse(end + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / 86400000;
@@ -24642,7 +24662,7 @@ window.runWalkForward = async function() {
     const atm = Math.round(spot / 50) * 50;
     const lgs = legs.map(l => ({...l, strike: l.type==='CE' ? atm+500 : atm-500, entryPrice: null}));
     try {
-      const res = BacktestCore.scenario({legs:lgs, start:sub[0].iso, end:sub[sub.length-1].iso, startSpot:spot, vol:sub[0].iv||0.16, lotSize:PayoffMath.getLotSize(), slippage:0.5, series:sub, quotes:window.historicalCsv?.optionQuotes, repriceEntry:true, sample:()=>0.5});
+      const res = BacktestCore.scenario({legs:lgs, start:sub[0].iso, end:sub[sub.length-1].iso, startSpot:spot, vol:sub[0].markIv||sub[0].iv||0.16, lotSize:PayoffMath.getLotSize(), slippage:0.5, series:sub, quotes:window.historicalCsv?.optionQuotes, repriceEntry:true, sample:()=>0.5});
       const last = res.rows[res.rows.length-1];
       return {
         n: res.rows.length, finalPnl: last.cumNetPnl, maxDD: res.maxDrawdown,
@@ -26394,7 +26414,7 @@ window.renderTradeLedger = function() {
       // use, so refresh them now instead of only at Run time.
       const btSpotEl = ui('btSpot'), btVolEl = ui('btVol');
       if (btSpotEl) btSpotEl.value = Math.round(observed.spot * 10) / 10;
-      if (btVolEl && observed.hasIv && observed.iv > 0) btVolEl.value = (observed.iv * 100).toFixed(1);
+      if (btVolEl && observed.markIv > 0) btVolEl.value = (observed.markIv * 100).toFixed(1); // adjust59
     }
     populateScenarioExpiries();
   };
@@ -26440,7 +26460,7 @@ window.renderTradeLedger = function() {
       const obs = BacktestCore.spotOnOrBefore(observations, startStr);
       if (obs) {
         spot = obs.spot;
-        if (obs.hasIv && obs.iv > 0) vol = obs.iv;
+        if (obs.markIv > 0) vol = obs.markIv; // adjust59
         ui('btSpot').value = Math.round(spot * 10) / 10;
         ui('btVol').value = (vol * 100).toFixed(1);
       }
@@ -28815,7 +28835,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust58 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust59 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -28870,7 +28890,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust58 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust59 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -29140,6 +29160,92 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init46,700)});else setTimeout(init46,700);
  window.__adjust46={staleTruth46:staleTruth46,beginnerName46:beginnerName46,refresh46:refresh46,makeCanonical46:makeCanonical46,canonicalInputs46:canonicalInputs46,isCurrent46:isCurrent46,pollCanonical46:pollCanonical46,getCanonical46:function(){return canon46}};
+})();
+</script>
+<script>
+/* adjust59: previous-month losing trade — adjustment profit/loss reduction.
+   Managed 1:4 +300/+700, 45-DTE entry, real observed spot, sanitized
+   mark IV, BS model marks, full costs + 0.5pt slip, lot 65. Computed
+   replay only; stored validated figures govern. */
+(function(){
+  function el59(id){return document.getElementById(id);}
+  function rs59(n){return (n<0?'-₹':'+₹')+Math.abs(Math.round(n)).toLocaleString('en-IN');}
+  function run59(expiry,scen,obs){
+    var DAY=864e5,LOT=65;
+    function addD(s,n){return new Date(Date.parse(s+'T12:00:00Z')+n*DAY).toISOString().slice(0,10);}
+    function dte(a,b){return Math.round((Date.parse(b)-Date.parse(a))/DAY);}
+    var eObs=BacktestCore.spotOnOrBefore(obs,addD(expiry,-45)); if(!eObs)return null;
+    var atm=Math.round(eObs.spot/50)*50;
+    var legs=[{action:'BUY',type:'CE',strike:atm+300,qty:1,expiry:expiry},{action:'SELL',type:'CE',strike:atm+700,qty:4,expiry:expiry}];
+    function mark(l,o){var y=Math.max(dte(o.iso,expiry),0)/365;
+      if(y<=0)return Math.max(l.type==='CE'?o.spot-l.strike:l.strike-o.spot,0);
+      return PayoffMath.optionModelPrice(l.type,o.spot,l.strike,y,l.type==='PE'?(o.markPeIv||o.markIv):o.markIv,0.065);}
+    function cost(list,prices,date){return PayoffMath.computeStrategyCosts(list.map(function(l,i){return Object.assign({},l,{entryPrice:prices[i]});}),LOT,prices,{brokerage:20,asOf:date}).totals.total+list.reduce(function(n,l){return n+0.5*LOT*l.qty;},0);}
+    legs.forEach(function(l){l.entryPrice=mark(l,eObs);});
+    var credit=legs.reduce(function(n,l){return n+(l.action==='SELL'?1:-1)*l.entryPrice*l.qty*LOT;},0);
+    var costs=cost(legs,legs.map(function(l){return l.entryPrice;}),eObs.iso),adjusted='';
+    function mtm(o){return -costs+legs.reduce(function(n,l){return n+(l.action==='SELL'?1:-1)*(l.entryPrice-mark(l,o))*l.qty*LOT;},0);}
+    function closeAll(o){var m=legs.map(function(l){return mark(l,o);});
+      var v=-costs+legs.reduce(function(n,l,i){return n+(l.action==='SELL'?1:-1)*(l.entryPrice-m[i])*l.qty*LOT;},0);
+      var idx=legs.map(function(l,i){return i;}).filter(function(i){return !(o.iso>=expiry&&m[i]===0);});
+      if(idx.length)v-=cost(idx.map(function(i){return Object.assign({},legs[i],{action:legs[i].action==='BUY'?'SELL':'BUY'});}),idx.map(function(i){return m[i];}),o.iso);
+      return v;}
+    function addLeg(action,type,strike,qty,o){var l={action:action,type:type,strike:strike,qty:qty,expiry:expiry};
+      l.entryPrice=mark(l,o);costs+=cost([l],[l.entryPrice],o.iso);legs.push(l);
+      adjusted=o.iso+': '+action+' '+qty+'x '+type+' '+strike+' @ '+l.entryPrice.toFixed(2)+' (spot '+o.spot+')';}
+    function payoffAt(S){return credit+(Math.max(S-(atm+300),0)-4*Math.max(S-(atm+700),0))*LOT;}
+    var be=atm+700;for(var S=atm+700;S<atm+3000;S+=5){if(payoffAt(S)<=0){be=S;break;}}
+    var maxProfit=payoffAt(atm+700),worst=0,worstDate='';
+    function done(o,exit){return {expiry:expiry,entry:eObs.iso,entrySpot:eObs.spot,atm:atm,credit:credit,be:be,
+      exitDate:o.iso,exit:exit,adjusted:adjusted,worstMtm:worst,worstDate:worstDate,net:closeAll(o)};}
+    var days=obs.filter(function(o){return o.iso>eObs.iso&&o.iso<=expiry;});
+    for(var i=0;i<days.length;i++){var o=days[i],m=mtm(o);
+      if(m<worst){worst=m;worstDate=o.iso;}
+      if(scen.pt&&m>=scen.pt*maxProfit)return done(o,'PT50 close');
+      if(scen.stop&&m<=-scen.stop*credit)return done(o,'3x credit stop close');
+      if(scen.exit21&&dte(o.iso,expiry)<=21)return done(o,'21-DTE exit');
+      if(!adjusted&&scen.beClose&&o.spot>=be){adjusted=o.iso+': spot '+o.spot+' >= BE '+be;return done(o,'BE-cross close');}
+      if(!adjusted&&scen.wingAtShort&&o.spot>=atm+700)addLeg('BUY','CE',atm+1200,3,o);
+      if(!adjusted&&scen.wingAtBE&&o.spot>=be)addLeg('BUY','CE',Math.round((be+500)/50)*50,3,o);
+      if(!adjusted&&scen.sellPut&&o.spot>=atm+700)addLeg('SELL','PE',atm-500,2,o);
+    }
+    return done(BacktestCore.spotOnOrBefore(obs,expiry),'Expiry');
+  }
+  var SCEN59=[['Hold to expiry (do nothing)',{}],['3x credit stop (VALIDATED)',{stop:3}],
+    ['PT50 + 3x stop',{pt:.5,stop:3}],['BE cross close',{beClose:1}],
+    ['Short strike tested: BUY 3x CE wing +1200',{wingAtShort:1}],
+    ['BE cross: BUY 3x CE wing BE+500',{wingAtBE:1}],
+    ['Call tested: SELL 2x PE -500 (roll put)',{sellPut:1}],
+    ['Wing at short + 3x stop',{wingAtShort:1,stop:3}],['Exit 21 DTE',{exit21:1}]];
+  function render59(){
+    var box=el59('prevMonthLoss59'); if(!box)return false;
+    var hist=window.historicalCsv,obs=hist&&hist.observations;
+    if(!obs||!obs.length||!window.BacktestCore||!window.PayoffMath){box.innerHTML='<span class="muted">Loading daily history…</span>';return false;}
+    var latest=obs[obs.length-1].iso;
+    var prevMonth=new Date(Date.parse(latest.slice(0,8)+'01T12:00:00Z')-864e5).toISOString().slice(0,7);
+    var expiries=(hist.expiries||[]).filter(function(e){return String(e).indexOf(prevMonth)===0;}).sort();
+    var trades=expiries.map(function(e){return run59(e,{},obs);}).filter(Boolean);
+    var losses=trades.filter(function(t){return t.net<0;}).sort(function(a,b){return a.net-b.net;});
+    if(!losses.length){box.innerHTML='<strong>Previous-month losing trade ('+prevMonth+'):</strong> no losing Managed 1:4 +300/+700 expiry that month (computed replay).';return true;}
+    var worst=losses[0];
+    var rows=SCEN59.map(function(pair){var r=run59(worst.expiry,pair[1],obs);
+      return '<tr><td>'+pair[0]+'</td><td class="num '+(r.net>=0?'positive':'negative')+'"><b>'+rs59(r.net)+'</b></td>'+
+      '<td class="num '+(r.net-worst.net>0?'positive':'negative')+'">'+rs59(r.net-worst.net)+'</td>'+
+      '<td>'+r.exitDate+' · '+r.exit+'</td><td>'+(r.adjusted||'—')+'</td></tr>';}).join('');
+    box.innerHTML='<strong>Previous-month losing trade — adjustment profit/loss reduction ('+prevMonth+')</strong>'+
+      '<div class="muted" style="font-size:11px;margin:2px 0;">Worst losing Managed 1:4 +300/+700 expiry that month: entry '+worst.entry+
+      ' spot '+worst.entrySpot+' · BUY 1x CE '+(worst.atm+300)+' / SELL 4x CE '+(worst.atm+700)+' · expiry '+worst.expiry+
+      ' · credit '+rs59(worst.credit)+' · BE '+worst.be+' · hold '+rs59(worst.net)+' · worst daily MTM '+rs59(worst.worstMtm)+' on '+worst.worstDate+
+      '. Computed replay: real observed spot, sanitized mark IV, BS model marks, full costs + 0.5pt slip, lot 65. Loss reduction = scenario P&amp;L minus hold P&amp;L. Stored validated figures govern.</div>'+
+      '<div class="table-wrap"><table class="payoff-table prev-month-loss-table59" style="width:100%;font-size:11px;"><thead><tr>'+
+      '<th scope="col">Adjustment scenario</th><th scope="col" class="num">Trade P&amp;L</th><th scope="col" class="num">Loss reduction vs hold</th>'+
+      '<th scope="col">Exit</th><th scope="col">Adjustment trade (exact leg @ price)</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+      '<div class="muted" style="font-size:11px;">All '+prevMonth+' expiries hold P&amp;L: '+trades.map(function(t){return t.expiry+' '+rs59(t.net);}).join(' · ')+'</div>';
+    return true;
+  }
+  var tries59=0;
+  var timer59=setInterval(function(){tries59++;if(render59()||tries59>60)clearInterval(timer59);},1000);
+  window.__adjust59={renderPrevMonthLoss59:render59,runPrevMonth59:run59};
 })();
 </script>
 </body>
