@@ -9404,6 +9404,17 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const mark = isNearSpot ? ' ← nearest spot trigger' : (isNearMoney ? ' ← nearest ₹ trigger' : '');
           return `<li${mark ? ' style="font-weight:700;"' : ''}>${adjEsc(t.label)}${dist} <span class="muted">[${t.validated ? 'VALIDATED' : 'heuristic'}]</span>${mark}</li>`;
         }).join('');
+        // adjust57: adjustment trades table — when (profit/loss/spot) + what trade (call/put buy/sell)
+        const adjRows57 = [];
+        const mtmTxt57 = mtm === null ? '--' : formatMoney(mtm);
+        if (a.plan && a.plan.ptAmt) adjRows57.push(['Profit', 'MTM reaches +' + formatMoney(a.plan.ptAmt) + ' (' + adjEsc(a.plan.ptBasis) + ')', 'SELL/BUY back ALL legs — close trade (take profit)', a.plan.ptValidated ? 'VALIDATED' : 'heuristic', mtm !== null && mtm >= a.plan.ptAmt ? 'HIT NOW' : 'waiting']);
+        if (a.plan && a.plan.stopAmt) adjRows57.push(['Loss', 'MTM falls to −' + formatMoney(a.plan.stopAmt) + ' (' + adjEsc(a.plan.stopBasis) + ')', 'BUY/SELL back ALL legs — close trade (hard stop, do not roll)', a.plan.stopValidated ? 'VALIDATED' : 'heuristic', mtm !== null && mtm <= -a.plan.stopAmt ? 'HIT NOW' : 'waiting']);
+        (a.triggers||[]).filter(t=>t.kind==='adjust-spot').forEach(t=>adjRows57.push(['Spot / tested side', adjEsc(t.label), /Call side/.test(t.label) ? 'Call tested: roll untested PUT side (SELL PE closer / BUY PE wing) or BUY CE wing' : /Put side/.test(t.label) ? 'Put tested: roll untested CALL side (SELL CE closer / BUY CE wing) or BUY PE wing' : 'Breakeven cross: hedge tested side (BUY CE above BE / BUY PE below BE) or close', t.validated?'VALIDATED':'heuristic', 'watch']));
+        if (a.suggested && a.suggested.legs && a.suggested.legs.length) adjRows57.push(['Adjustment trade now', 'Current MTM ' + mtmTxt57 + ' · CALL: ' + adjEsc(__call25), a.suggested.legs.map(l=>l.action+' '+l.qty+'× '+l.type+' '+Number(l.strike).toLocaleString('en-IN')+(l.expiry?' '+adjEsc(l.expiry):'')).join(' · '), a.heuristic?'heuristic':'VALIDATED plan', a.call==='ADJUST'?'DO NOW':'only if trigger hits']);
+        else if (a.suggested) adjRows57.push(['Adjustment trade now', 'Current MTM ' + mtmTxt57 + ' · CALL: ' + adjEsc(__call25), adjEsc(a.suggested.description), 'heuristic', a.call==='ADJUST'?'DO NOW':'only if trigger hits']);
+        const adjTable57 = adjRows57.length ? '<div style="margin:8px 0;"><strong>Adjustment trades — profit / loss / spot triggers (loaded trade only)</strong><div class="table-wrap"><table class="payoff-table adj-trades-table57" style="width:100%;margin:4px 0;font-size:11px;"><thead><tr><th scope="col">When</th><th scope="col">Trigger (profit/loss/spot)</th><th scope="col">Trade to do (call/put buy/sell)</th><th scope="col">Basis</th><th scope="col">Status</th></tr></thead><tbody>'
+          + adjRows57.map(r=>'<tr'+(r[4]==='HIT NOW'||r[4]==='DO NOW'?' style="background:rgba(220,38,38,0.12);font-weight:700;"':'')+'><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td><td>'+r[3]+'</td><td>'+r[4]+'</td></tr>').join('')
+          + '</tbody></table></div><span class="muted">Adjustment legs are preview only until you load them; compare vs do-nothing after costs. Validated rows: tested management governs, heuristic rows are rules of thumb.</span></div>' : '';
         let suggHtml = '';
         if (a.suggested) {
           const s = a.suggested;
@@ -9430,7 +9441,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           + `<div class="muted" style="margin:4px 0;">${a.heuristic ? 'Heuristic — not backtested. ' : ''}Triggers marked [heuristic] are rules of thumb, not validated management; [VALIDATED] triggers are the tested rule for this card.</div>`
           + ((a.nearestSpot || a.nearestMoney) ? `<div class="muted" style="margin:4px 0;">Nearest spot trigger ranked by σ distance; nearest ₹ trigger by ₹ distance${a.nearestSpot ? ' — spot: ' + adjEsc(a.nearestSpot.label) + (a.nearestSpot.sigmaDist !== null && a.nearestSpot.sigmaDist !== undefined ? ' (' + Math.abs(a.nearestSpot.sigmaDist).toFixed(2) + 'σ away)' : '') : ''}${a.nearestMoney ? ' · ₹: ' + adjEsc(a.nearestMoney.label) + ' (' + formatMoney(Math.abs(a.nearestMoney.distance)) + ' away)' : ''}.</div>` : '')
           + (trigHtml ? `<ul style="margin:4px 0 4px 18px; padding:0;">${trigHtml}</ul>` : '')
-          + suggHtml;
+          + adjTable57 + suggHtml;
         const btn = document.getElementById('adjLoadBtn');
         if (btn) btn.addEventListener('click', applyAdjustmentPreview);
       }
@@ -11345,12 +11356,17 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (!r) { body.textContent = 'Strategy rows not loaded yet.'; return null; }
         const head = `<div>Spot <b>${r.spot ? format(r.spot, 1) : '--'}</b> · IV Rank <b>${r.ivr == null ? (r.regStale44 ? '— (stale, history ends ' + r.regLastIso44 + ')' : '— (history not loaded)') : r.ivr.toFixed(1) + '% → ' + r.regime}</b> · PCR (OI) <b>${r.pcr == null ? '—' : r.pcr.toFixed(2)}</b> · Trend <b>${r.trend}</b> (EMA-50 + PCR, heuristic)</div>`
           + (r.trend === 'bearish' ? '<div class="negative"><b>Bearish tape:</b> both 1:4 rows are bullish structures — IV-Rank regime structure first, or wait; do not force a ratio entry.</div>' : '');
-        body.innerHTML = head + r.rows.map((row, i) => {
+        // adjust57: only loaded row in BOTH panels (not the other two)
+        const __loadedIdx57 = r.rows.findIndex(x=>x.t.name===state.activeTemplateName);
+        const __onlyLoaded57 = __loadedIdx57>=0 && !window.__bestShowAll57;
+        const __rows57 = __onlyLoaded57 ? [r.rows[__loadedIdx57]] : r.rows;
+        body.innerHTML = head + (__onlyLoaded57 ? '<div class="loaded-only57" style="margin:4px 0;"><b>Loaded row only</b> — other ranked rows hidden. <button class="btn small ghost" type="button" data-best-act="showall">Show all 3</button></div>' : (__loadedIdx57>=0 ? '<div style="margin:4px 0;"><button class="btn small ghost" type="button" data-best-act="loadedonly">Show loaded row only</button></div>' : ''))
+          + __rows57.map((row) => { const i = r.rows.indexOf(row);
           const t = row.t;
           const enc = encodeURIComponent(t.name);
           const pdBn55 = t.dte45Trades ? t.dte45FullNet / t.dte45Trades / (t.exitDte === 21 ? 24 : 45) : null;
           return `<div style="border-top:1px solid var(--border);border-left:4px solid ${i === 0 ? '#16a34a' : '#dc2626'};background:${i === 0 ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.05)'};padding:6px 8px;">
-            <div><b>#${i + 1} ${pfEsc(t.name)}</b> <span class="muted">score ${Number(row.score).toLocaleString('en-IN')}</span>${i === 0 ? ' <strong style="color:#15803d;">★ BEST TO DEPLOY (check Deploy gate)</strong>' : ''}</div>
+            <div><b>#${i + 1} ${pfEsc(t.name)}</b> <span class="muted">score ${Number(row.score).toLocaleString('en-IN')}</span>${i === 0 ? ' <strong style="color:#15803d;">★ BEST TO DEPLOY (check Deploy gate)</strong>' : ''}${t.name===state.activeTemplateName ? ' <strong>● LOADED</strong>' : ''}</div>
             <div>Stored 45-DTE after-tax: <b class="${t.dte45FullNet >= 0 ? 'positive' : 'negative'}">${formatMoney(t.dte45FullNet)}</b> · ${Number(t.dte45Win).toFixed(1)}% win · ${t.dte45Trades} trades · worst ${formatMoney(t.dte45Worst)} · DD ${formatMoney(-Math.abs(t.dte45DD))}${pdBn55 != null ? ` · <strong style="color:${i === 0 ? '#15803d' : '#dc2626'};">avg ${pdBn55 >= 0 ? '+' : ''}${formatMoney(Math.round(pdBn55))}/day</strong>` : ''}</div>
             <div class="muted">${row.reasons.map(pfEsc).join(' · ')}</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
@@ -11383,10 +11399,15 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       window.getOiRows = getOiRows;
       window.getSpot = getSpot;
       window.liveStrategyInfoHtml = liveStrategyInfoHtml;
+      window.getLoaded57 = () => ({ name: state.activeTemplateName || null, legs: (state.legs||[]).map(l=>({action:l.action,type:l.type,strike:l.strike,qty:l.qty,expiry:l.expiry||state.expiry||null,entryPrice:l.entryPrice})) });
       $('#bestNowPanel')?.addEventListener('click', (e) => {
         const btn = e.target.closest?.('[data-best-act]');
         if (!btn) return;
+        if (btn.dataset.bestAct === 'showall') { window.__bestShowAll57 = true; renderBestNow(); return; }
+        if (btn.dataset.bestAct === 'loadedonly') { window.__bestShowAll57 = false; renderBestNow(); return; }
+        window.__bestShowAll57 = false;
         bestNowLoad(decodeURIComponent(btn.dataset.bestName || ''), btn.dataset.bestAct === 'paper');
+        renderBestNow(); if (window.renderBestLegs39) window.renderBestLegs39();
       });
 
       /* ── Adjust10: selected-strategy backtest results panel ──────
@@ -28701,42 +28722,39 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
    const spot=(typeof getSpot==='function')?getSpot():null;
    const oc=(window.PayoffMath&&PayoffMath.oiContext)?PayoffMath.oiContext(rows,spot):null;
    if(!r||!r.rows.length){el.textContent='Best legs to trade: strategy ranking unavailable — load chain/history.';return;}
-   const top=r.rows[0], t=top.t;
+   // adjust57 (screenshot): below payoff show ONLY the loaded trade —
+   // not all three ranked trades, not #1 legs when #2/#3 is loaded.
+   const loaded57=(typeof getLoaded57==='function')?getLoaded57():{name:null,legs:[]};
    const esc42=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-   // Adjust56: details in tables, not a wall of text (screenshot).
-   let legsTable56='<div class="muted">Legs preview in strategy info panel (click its tag).</div>', legsTxt='';
-   try{ const infoHtml56=(typeof liveStrategyInfoHtml==='function')?liveStrategyInfoHtml(t):'';
-     const a56=infoHtml56.indexOf('<div class="info-live-legs">'), b56=infoHtml56.indexOf('</table>',a56);
-     if(a56>=0&&b56>a56){ legsTable56=infoHtml56.slice(a56,b56+8)+'</div>'; legsTxt=legsTable56.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim(); }
-   }catch(_){}
-   const inr56=v=>v==null?'--':((v>=0?'+':'-')+'₹'+Math.abs(Math.round(v)).toLocaleString('en-IN'));
-   const rankRows56=r.rows.slice(0,3).map((x,i)=>{
-     const pd56=(x.t.dte45FullNet!=null&&x.t.dte45Trades)?x.t.dte45FullNet/x.t.dte45Trades/(x.t.exitDte===21?24:45):null;
-     return '<tr'+(i===0?' style="background:rgba(22,163,74,0.12);font-weight:600;"':'')+'><td>#'+(i+1)+'</td><td>'+esc42(x.t.name)+'</td>'
-       +'<td class="num">'+inr56(x.t.dte45FullNet)+'</td><td class="num">'+(x.t.dte45Win!=null?Number(x.t.dte45Win).toFixed(1)+'%':'--')+'</td>'
-       +'<td class="num">'+(pd56!=null?inr56(pd56)+'/day':'--')+'</td>'
-       +'<td class="num">'+(x.t.dte45DD!=null?'-₹'+Math.abs(Math.round(x.t.dte45DD)).toLocaleString('en-IN'):'--')+'</td>'
-       +'<td>'+esc42((x.reasons||[]).join('; '))+'</td></tr>'; }).join('');
+   if(!loaded57.name || !loaded57.legs.length){
+     const __h57='<b>Loaded trade legs (below payoff — loaded trade only)</b><div class="muted">No strategy loaded yet. Load one row from Best strategy now (left) — only that loaded trade\'s legs and its adjustment trades will show here, not all three ranked trades.</div>';
+     if(el.dataset.html44!==__h57){el.dataset.html44=__h57;el.innerHTML=__h57;}
+     window.__bestLegs39={name:null,legs:'',oi:oc,loadedOnly57:true};
+     return;
+   }
+   const t=(typeof allBucketRows==='function'?allBucketRows():[]).find(x=>x.name===loaded57.name) || r.rows.map(x=>x.t).find(x=>x.name===loaded57.name) || {name:loaded57.name};
+   const rankIdx57=r.rows.findIndex(x=>x.t.name===loaded57.name);
+   let legsTable56='', legsTxt='';
+   // Actual loaded legs table (only these legs — circled row when loaded)
+   const spot57=spot||0;
+   legsTable56='<div class="table-wrap"><table class="payoff-table leg-table56 loaded-legs-table57" style="width:100%;margin:4px 0;font-size:11px;"><thead><tr><th scope="col">Leg</th><th scope="col">Expiry</th><th scope="col" class="num">Entry</th><th scope="col" class="num">Strike vs spot</th></tr></thead><tbody>'
+     + loaded57.legs.map(l=>'<tr><td><strong>'+esc42(l.action)+' '+esc42(l.qty)+'× '+esc42(l.type)+' '+Number(l.strike).toLocaleString('en-IN')+'</strong></td><td>'+esc42(l.expiry||'--')+'</td><td class="num">'+(l.entryPrice==null?'--':Number(l.entryPrice).toFixed(2))+'</td><td class="num">'+(spot57?((l.strike-spot57>=0?'+':'')+Math.round(l.strike-spot57).toLocaleString('en-IN')+' pts'):'--')+'</td></tr>').join('')
+     + '</tbody></table></div>';
+   legsTxt=loaded57.legs.map(l=>l.action+' '+l.qty+'x '+l.type+' '+l.strike).join(' ');
    const oiRows56=oc?(
        '<tr><td>Put OI level S1 (below spot)</td><td class="num">'+(oc.supports[0]?oc.supports[0].strike.toLocaleString('en-IN'):'--')+'</td></tr>'
      + '<tr><td>Call OI level R1 (above spot)</td><td class="num">'+(oc.resistances[0]?oc.resistances[0].strike.toLocaleString('en-IN'):'--')+'</td></tr>'
      + '<tr><td>PCR (OI)</td><td class="num">'+(oc.pcr==null?'--':oc.pcr.toFixed(2))+'</td></tr>'
      + '<tr><td>Max pain</td><td class="num">'+(oc.maxPain?oc.maxPain.toLocaleString('en-IN'):'--')+'</td></tr>')
      : '<tr><td colspan="2">OI unavailable — refresh chain</td></tr>';
-   const sr='S1 '+(oc&&oc.supports[0]?oc.supports[0].strike:'--')+' R1 '+(oc&&oc.resistances[0]?oc.resistances[0].strike:'--');
-   const __html44='<b>Best legs to trade (ranking aid, stored 45-DTE after-tax governs)</b>'
-    + '<div class="table-wrap"><table class="payoff-table best-legs-table56" style="width:100%;margin:4px 0;font-size:11px;">'
-    + '<thead><tr><th scope="col">#</th><th scope="col">Strategy</th><th scope="col" class="num">Stored profit</th><th scope="col" class="num">Win</th><th scope="col" class="num">Avg profit/day</th><th scope="col" class="num">Max DD</th><th scope="col">Why ranked</th></tr></thead>'
-    + '<tbody>'+rankRows56+'</tbody></table></div>'
-    + '<b>#1 legs</b>'+legsTable56
+   const __html44='<b>Loaded trade legs only — '+esc42(loaded57.name)+(rankIdx57>=0?' (ranked #'+(rankIdx57+1)+' in Best strategy now)':'')+'</b>'
+    + '<div class="muted">Only the loaded trade is shown below the payoff — not all three ranked trades. Adjustment trades for this loaded trade (profit/loss/spot triggers, call/put buy/sell) are in Adjustment Advisor below.</div>'
+    + legsTable56
     + '<b>OI context (heuristic, not backtested)</b>'
     + '<div class="table-wrap"><table class="payoff-table oi-table56" style="margin:4px 0;font-size:11px;min-width:280px;"><tbody>'+oiRows56+'</tbody></table></div>'
-    + '<span class="muted">Ranking: stored win/DD + regime/trend fit only — deploy/tenor gate, margin and tail are NOT applied here; check Deploy signal + info panel before loading. OI levels are positioning levels, not guaranteed support/resistance. Quote/OI as of loaded chain (check Last close / stale label above — WARNING only: stale/wide-spread legs may still rank here — check bid/ask spread on Option Chain before loading (spread gate not enforced on this panel)). Model estimate under displayed assumptions; not a guarantee. Adjustment: follow Adjustment Advisor below; compare adjust vs do-nothing (before/after max profit/loss, costs, margin shown there) before loading any adjustment.</span> '
-    + '<button class="btn small" type="button" id="bestLegsLoad39">Load #1 positions</button>';
-   if(el.dataset.html44!==__html44){el.dataset.html44=__html44;el.innerHTML=__html44;
-   const b=$('#bestLegsLoad39'); if(b)b.onclick=()=>{ if(typeof bestNowLoad==='function')bestNowLoad(t.name,false); };
-   if(window.__adjust44&&window.__adjust44.gateBestLegs44)window.__adjust44.gateBestLegs44();}
-   window.__bestLegs39={name:t.name,legs:legsTxt,oi:oc};
+    + '<span class="muted">Stored figures govern; check Deploy gate before trading. OI levels are positioning levels, not guaranteed support/resistance.</span>';
+   if(el.dataset.html44!==__html44){el.dataset.html44=__html44;el.innerHTML=__html44;}
+   window.__bestLegs39={name:t.name,legs:legsTxt,oi:oc,loadedOnly57:true};
   }catch(e){ el.textContent='Best legs to trade: unavailable ('+(e&&e.message)+')'; }
  }
  window.renderBestLegs39=renderBestLegs39;
@@ -28788,7 +28806,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust56 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust57 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -28843,7 +28861,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust56 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust57 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -28905,7 +28923,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      if(!t)return;var sig=deploySignal(t,marketSnapshot());
      if(sig&&sig.loadBlocked){b.disabled=true;b.title=sig.loadBlockReason||sig.text;b.textContent='Load #1 unavailable - gate';
        if(!el('bestLegsBlock44')){var s=document.createElement('span');s.id='bestLegsBlock44';s.className='negative';s.style.cssText='font-size:11px;font-weight:700;margin-left:6px';s.textContent=sig.loadBlockReason||sig.deployText;b.parentNode.appendChild(s);}}
-     else {b.disabled=false;b.title='';if(/unavailable - gate/.test(b.textContent))b.textContent='Load #1 positions';var __blk47=el('bestLegsBlock44');if(__blk47)__blk47.remove();}
+     else {b.disabled=false;b.title='';if(/unavailable - gate/.test(b.textContent))b.textContent='Load loaded-trade positions';var __blk47=el('bestLegsBlock44');if(__blk47)__blk47.remove();}
    }catch(_){}
  }
  function init44(){
@@ -28964,7 +28982,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     // best-legs gate reversible: clear stale block when gate passes
     var bl=el('bestLegsLoad39'), blk=el('bestLegsBlock44');
     if(bl&&blk&&!bl.disabled) blk.remove();
-    if(bl&&!bl.disabled&&/unavailable - gate/.test(bl.textContent)) bl.textContent='Load #1 positions';
+    if(bl&&!bl.disabled&&/unavailable - gate/.test(bl.textContent)) bl.textContent='Load loaded-trade positions';
   }
   disabledReasons45(); setInterval(disabledReasons45,4000);
   window.__adjust45={disabledReasons45:disabledReasons45};
