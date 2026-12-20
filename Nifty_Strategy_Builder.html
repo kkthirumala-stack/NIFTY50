@@ -2609,7 +2609,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           </label>
           <span id="stratSortHint" style="color:var(--muted); margin-left:auto;">Click strategy = expand details · Load = apply</span>
         </div>
-<div class="strategy-name-list" role="list" aria-label="Select a strategy">
+<div class="strategy-name-list" id="strategiesList77" role="list" aria-label="Select a strategy">
   <div class="strategy-list-head">
     <span id="strategyListCount"></span> strategies
     <span class="muted" style="font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px; margin-left:8px;">click a strategy to expand its details · click again to collapse · Load applies it</span>
@@ -3455,7 +3455,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         <div class="heading-actions"><button class="btn small ghost" id="selBtCsvBtn" type="button">Export trades CSV</button>
         <button class="btn small ghost" id="selBtRetryBtn" type="button" hidden>Retry</button></div></div>
         <div id="btMode73" aria-label="Backtest mode all or individual strategy" style="margin:8px 0;border:2px solid var(--border);border-radius:10px;padding:10px 12px;">
-          <strong>Backtest mode (adjust73):</strong>
+          <strong>Backtest mode:</strong>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0;font-size:12px;">
             <button class="btn small primary" id="btModeAll73" type="button" aria-pressed="true">All strategies (21)</button>
             <button class="btn small" id="btModeInd73" type="button" aria-pressed="false">Individual strategy</button>
@@ -3520,7 +3520,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <span class="muted">Changing target/benchmark re-ranks and re-buckets live. Blueprint decision never overrides Deploy today gate.</span>
           </div>
           <div id="roiSummary68" style="font-size:11.5px;line-height:1.55;">Loading ROI ranking…</div>
-          <div id="roiTable68" style="overflow-x:auto;margin-top:6px;"></div>
+          <div id="roiTable68" style="overflow-x:auto;max-width:100%;scrollbar-gutter:stable;margin-top:6px;box-shadow:inset -18px 0 18px -18px rgb(15 42 61/.45);"></div>
           <div class="muted" style="font-size:10.5px;margin-top:6px;">Formula: Net Profit ₹ = stored total (after full costs); avg/trade = Net ÷ trades; Initial Investment = est. margin/set, PREVIEW basis — same number as list-row Margin ~ (PayoffMath.estimateMargin one path, not broker SPAN, credit/debit inside margin, fixed-offset preview legs model-priced at current spot/IV/tenor; loaded analysis margin is loaded-entry basis and differs by the credit difference — check broker margin before ordering); per-trade ROI = avg/trade ÷ est. margin/set; Annualized ROI = ((1+per-trade ROI)^(365÷hold days)−1)×100, hold 45d (45-DTE), 24d (exit-21), 7d (weekly/rolling) — model annualization assuming back-to-back reinvestment, overlapping entries multiply capital, not a guaranteed yearly return. Display capped &gt;999% / floored ≤−100% (loss ≥ margin). Buckets (first match, counts sum to all cards): DO NOT DEPLOY if profit ≤₹0 or annualized ≤ benchmark or insufficient data (margin unavailable — unranked, never invented); DEPLOY (blueprint) only if annualized &gt; target AND profit &gt;₹0 AND win ≥75%; otherwise REVIEW (incl. win &lt;75% at best, and high-margin flag: est. margin ≥₹3,00,000 with avg &lt;₹100/day). Exactly benchmark = DO NOT, exactly target = REVIEW. Green only when blueprint DEPLOY and Deploy today = Yes. All 21 cards accounted (30 not-required deleted adjust70 — drop list empty by construction, deleted list in Guide §131); Day-by-Day 21 replay rows vs 21 cards as explained above. Educational ranking aid, not a trade recommendation.</div>
         </div>
         <div id="findBestPanel" aria-label="Find best strategy">
@@ -12757,7 +12757,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           : monitored67;
         const ctx = canvas.getContext && canvas.getContext('2d');
         const W = canvas.clientWidth || 900, H = 300, dpr = window.devicePixelRatio || 1;
-        if (canvas.width !== Math.round(W*dpr)) { canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr); }
+        if (canvas.width !== Math.round(W*dpr) || canvas.height !== Math.round(H*dpr)) { canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr); }
         if (ctx) { ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H); }
         if (!active || !(active.positions||[]).length) {
           __paperPayoffLastId67 = null;
@@ -12809,17 +12809,17 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (yMin<focusLo*1.6 && focusLo<0){yMin=focusLo*1.25;clipped=true;}
         if (yMax>focusHi*1.6 && focusHi>0){yMax=focusHi*1.25;clipped=true;}
         if (yMax-yMin<1000){yMax+=500;yMin-=500;}
-        const L=74,R=14,T=16,B=34, pw=W-L-R, ph=H-T-B;
+        const L=88,R=38,T=16,B=42, pw=W-L-R, ph=H-T-B;
         const X=x=>L+(x-lo)/(hi-lo)*pw, Y=y=>T+(yMax-Math.max(yMin,Math.min(yMax,y)))/(yMax-yMin)*ph;
         ctx.strokeStyle='#cbd5e1';ctx.fillStyle='#64748b';ctx.font='10.5px system-ui';ctx.textAlign='right';
         for(let i=0;i<=4;i++){const y=yMin+(yMax-yMin)*i/4,yy=Y(y);ctx.beginPath();ctx.moveTo(L,yy);ctx.lineTo(W-R,yy);ctx.stroke();ctx.fillText(formatMoney(Math.round(y)),L-6,yy+3);}
         ctx.textAlign='center';
-        for(let i=0;i<=5;i++){const x=lo+(hi-lo)*i/5;ctx.fillText(format(Math.round(x)),X(x),H-12);}
+        for(let i=0;i<=5;i++){const x=lo+(hi-lo)*i/5;ctx.fillText(format(Math.round(x)),Math.max(L+24,Math.min(W-R-24,X(x))),H-14);}
         ctx.strokeStyle='#94a3b8';ctx.beginPath();ctx.moveTo(L,Y(0));ctx.lineTo(W-R,Y(0));ctx.stroke();
         const draw=(arr,color,dash)=>{ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(dash||[]);ctx.beginPath();arr.forEach((y,i)=>{const xx=X(xs[i]),yy=Y(y);i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);});ctx.stroke();ctx.setLineDash([]);};
         draw(y0s,'#2563eb',[5,4]); draw(ys,'#0f766e',[]);
-        if (spot>0){ctx.strokeStyle='#dc2626';ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(X(spot),T);ctx.lineTo(X(spot),H-B);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#dc2626';ctx.fillText('Spot '+format(Math.round(spot)),X(spot),T+10);}
-        ctx.fillStyle='#b45309';(stats.breakevens||[]).forEach(b=>{if(b>=lo&&b<=hi){ctx.beginPath();ctx.moveTo(X(b),T);ctx.lineTo(X(b),H-B);ctx.strokeStyle='#f59e0b';ctx.stroke();ctx.fillText('BE '+format(Math.round(b)),X(b),H-B-4);}});
+        if (spot>0){ctx.strokeStyle='#dc2626';ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(X(spot),T);ctx.lineTo(X(spot),H-B);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#dc2626';ctx.fillText('Spot '+format(Math.round(spot)),Math.max(L+34,Math.min(W-R-34,X(spot))),T+10);}
+        ctx.fillStyle='#b45309';(stats.breakevens||[]).forEach(b=>{if(b>=lo&&b<=hi){ctx.beginPath();ctx.moveTo(X(b),T);ctx.lineTo(X(b),H-B);ctx.strokeStyle='#f59e0b';ctx.stroke();ctx.fillText('BE '+format(Math.round(b)),Math.max(L+30,Math.min(W-R-30,X(b))),H-B-4);}});
         if (note) note.textContent = 'Solid teal = expiry payoff (front expiry; far calendar legs ~model-valued) · dotted blue = ~model T+0 at current IV (not live) · red = spot ('+(chainIsLive()?'live':'last close')+') · amber = breakeven. Same legs as monitored trade above; banked adjustment P&L included. Builder payoff stats for same legs are before banked and at main expiry, so BE/max/MTM there differ from this Paper graph by banked amount + front-expiry ~model valuation of far legs — one trade, two labelled bases, not two truths.'+(clipped?' Axis focused — uncapped tail continues beyond the chart (see Max loss/profit above).':'');
         // Scroll into view once when a different trade is loaded/started
         // while Paper tab is showing — not on every 15s re-render.
@@ -25484,7 +25484,7 @@ window.renderTradeLedger = function() {
         const d = anim23.detail, btn = $('#selBtAnimPlay');
         const prev = $('#selBtAnimPrev'), next = $('#selBtAnimNext');
         const n = d ? d.rows.length : 0, idx = d ? (d.index || 0) : 0;
-        if (btn) btn.textContent = d && d.playing ? '⏸ Pause trade' : (idx > 0 && idx < n - 1 ? '▶ Resume trade' : '▶ Play trade');
+        if (btn) btn.textContent = d && d.playing ? '⏸ Pause trade' : (n && idx >= n - 1 ? '▶ Replay trade' : (idx > 0 ? '▶ Resume trade' : '▶ Play trade'));
         if (prev) { prev.disabled = !n || (!loopOn31() && idx <= 0); prev.title = prev.disabled ? 'First day — nothing before entry' : 'Previous day (step back)'; }
         if (next) { next.disabled = !n || (!loopOn31() && idx >= n - 1); next.title = next.disabled ? 'Last day — exit reached (enable Loop to wrap)' : 'Next day (step forward)'; }
         return { index: idx, total: n, playing: !!(d && d.playing), loop: loopOn31() };
@@ -25547,7 +25547,7 @@ window.renderTradeLedger = function() {
       function playDetail23() {
         const d = anim23.detail; if (!d || !d.rows.length) return false;
         const canvas = $('#selBtTradeDailyChart'); if (!canvas) return false;
-        if (!animEnabled23()) { paintDetailIndex31(d.rows.length - 1); return false; }
+        if (!animEnabled23()) { paintDetailIndex31(0); const _r=$('#selBtAnimReadout'); if(_r)_r.textContent='Animation off / reduced motion — Day 1 shown; enable Animation to replay, or Prev/Next/scrub to step. '+(_r.textContent||''); d.playing=false; syncPlayBtn31(); return false; }
         // At exit: replay from entry (loop or manual Play both restart).
         let from = detailFrac31(d.index || 0, d.rows.length);
         if ((d.index || 0) >= d.rows.length - 1) { from = 0; paintDetailIndex31(0); }
@@ -25560,7 +25560,7 @@ window.renderTradeLedger = function() {
             paintDetailIndex31(d.rows.length - 1);
             if (loopOn31() && anim23.detail === d) {
               d.playing = true; syncPlayBtn31();
-              setTimeout(() => { if (anim23.detail === d && loopOn31()) { paintDetailIndex31(0); playDetail23(); } }, 450);
+              setTimeout(() => { if (anim23.detail === d && loopOn31() && d.playing) { paintDetailIndex31(0); playDetail23(); } }, 450);
             } else { d.playing = false; syncPlayBtn31(); }
           } });
         if (!ok) { d.playing = false; syncPlayBtn31(); }
@@ -25612,7 +25612,8 @@ window.renderTradeLedger = function() {
           if (d && d.playing && c && anim23.runs.get(c) && anim23.runs.get(c).pausedAt == null) { cancelAnim23(c); playDetail23(); } });
         $('#selBtAnimPlay')?.addEventListener('click', () => {
           const c = $('#selBtTradeDailyChart'), d = anim23.detail;
-          if (c && anim23.runs.get(c)?.pausedAt != null) { if (d) d.playing = true; resumeAnim23(c); syncPlayBtn31(); }
+          if (d && d.rows.length && (d.index||0) >= d.rows.length-1 && !d.playing) { cancelAnim23(c); playDetail23(); } /* adjust77 Replay from exit, paused-at-end included */
+          else if (c && anim23.runs.get(c)?.pausedAt != null) { if (d) d.playing = true; resumeAnim23(c); syncPlayBtn31(); }
           else if (d && d.playing) { pauseAnim23(c); d.playing = false; syncPlayBtn31(); }
           else playDetail23();
         });
@@ -25620,7 +25621,7 @@ window.renderTradeLedger = function() {
           if (anim23.detail) anim23.detail.playing = false; syncPlayBtn31(); });
         $('#selBtAnimPrev')?.addEventListener('click', () => stepDetail31(-1));
         $('#selBtAnimNext')?.addEventListener('click', () => stepDetail31(1));
-        $('#selBtAnimLoop')?.addEventListener('change', () => syncPlayBtn31());
+        $('#selBtAnimLoop')?.addEventListener('change', (e) => { syncPlayBtn31(); const d=anim23.detail; if(e.target.checked&&d&&d.rows.length&&(d.index||0)>=d.rows.length-1&&!d.playing) playDetail23(); }); /* adjust77 loop at exit replays in detail */
         $('#selBtAnimScrub')?.addEventListener('input', (e) => {
           cancelAnim23($('#selBtTradeDailyChart'));
           if (anim23.detail) anim23.detail.playing = false;
@@ -26370,7 +26371,7 @@ window.renderTradeLedger = function() {
     // Readout populated before Run; Greeks labelled not run yet (not fake zeros)
     var dte=(start&&expiry)?Math.round((Date.parse(expiry)-Date.parse(start))/86400000):null;
     var tEl=$73('opstraSimTime'); if(tEl) tEl.textContent='Day 0'+(start?' · '+start:'');
-    var dEl=$73('opstraDteDisplay'); if(dEl) dEl.textContent=dte==null?'--':String(dte);
+    var dEl=$73('opstraDteDisplay'); if(dEl) dEl.textContent=dte==null?'--':String(dte)+' at start date';
     var sEl=$73('opstraSpotDisplay'); if(sEl) sEl.textContent=spot?Number(spot).toLocaleString('en-IN')+' (start-date close)':'--';
     ['opstraNetDelta','opstraNetGamma','opstraNetTheta','opstraNetVega'].forEach(function(id){
       var e=$73(id); if(e&&/^(0\.00|0\.0000|\+?₹0|—)/.test(e.textContent||'')) e.textContent='— not run yet';
@@ -26386,13 +26387,13 @@ window.renderTradeLedger = function() {
       if(sim&&!$73('simBottomHead73')){
         var head=document.createElement('div'); head.id='simBottomHead73';
         head.style.cssText='padding:12px 16px;border-bottom:2px solid var(--border);background:var(--panel);';
-        head.innerHTML='<div style="font-size:16px;font-weight:800;">🎬 Simulator — bottom of Backtest (one organized surface, adjust73)</div>'
+        head.innerHTML='<div style="font-size:16px;font-weight:800;">🎬 Simulator — bottom of Backtest (one organized surface)</div>'
           +'<div class="muted" style="font-size:11.5px;margin-top:4px;line-height:1.6;"><b>Setup</b> strategy (All/Individual above) · start/expiry/spot/IV/slippage/stop/target &nbsp;|&nbsp; <b>Controls</b> Start / −7D / −1D / Play / +1D / +7D / Expiry / speed / record &nbsp;|&nbsp; <b>Readout</b> Day · DTE · Spot · P&amp;L · Greeks &nbsp;|&nbsp; <b>Payoff graph + day-to-day profit</b> synced &nbsp;|&nbsp; <b>Adjustments in simulation</b> booked trades + auto-add. Trade detail above reuses this same bottom simulator (Open in bottom simulator) — no duplicate simulator copy.</div>';
         sim.insertBefore(head,sim.firstChild);
       }
     }catch(_){}
-    simDefaults73(null);
-    if(window.historyLoadPromise) window.historyLoadPromise.then(function(){simDefaults73(null);}).catch(function(){});
+    if(!window.__simSteps77||!window.__simSteps77()) simDefaults73(null); /* adjust77 never reset a run readout to Day 0 */
+    if(window.historyLoadPromise) window.historyLoadPromise.then(function(){if(!window.__simSteps77||!window.__simSteps77())simDefaults73(null);}).catch(function(){});
   }
   function openSimulator73(tradeInfo){
     populate73();
@@ -26480,6 +26481,7 @@ window.renderTradeLedger = function() {
   /* ── Dates ─────────────────────────────────────────── */
   
   // Auto-load historical series if available from server
+  window.__historyState77={phase:'csv',t0:Date.now(),stage:'1/2 daily CSV',error:''};
   window.historyLoadPromise = (async function loadDefaultHistoryData() {
     try {
       if (!window.historicalCsv) {
@@ -26487,7 +26489,7 @@ window.renderTradeLedger = function() {
         // real closes; fall back to the weekly file.
         // adjust74: no-store so a cached older CSV can never silently
         // define backtest totals; record provenance for panel naming.
-        window.__historyStage76='1/2 daily CSV'; let resp = await fetch('chain-data-daily.csv', { cache: 'no-store' }); // adjust76 stage
+        window.__historyStage76='1/2 daily CSV'; window.__historyState77.phase='csv'; window.__historyState77.stage=window.__historyStage76; let resp = await fetch('chain-data-daily.csv', { cache: 'no-store' }); // adjust76 stage
         let srcFile74 = 'chain-data-daily.csv (repo daily NSE closes, auto-loaded)';
         if (!resp.ok) { resp = await fetch('chain-data.csv', { cache: 'no-store' }); srcFile74 = 'chain-data.csv (WEEKLY-expiry fallback — coarser granularity than daily, auto-loaded because daily CSV failed)'; }
         if (resp.ok) {
@@ -26513,7 +26515,7 @@ window.renderTradeLedger = function() {
         // observations/expiries so stored/harness universe governs.
         const obsBefore74 = window.historicalCsv?.observations || null;
         const expBefore74 = window.historicalCsv?.expiries || null;
-        window.__historyStage76='2/2 option quotes (~6.1 lakh, first load parses)'; const optionHistory = await window.loadNiftyOptionHistory(); // adjust76 stage
+        window.__historyStage76='2/2 option quotes (~6.1 lakh, first load parses)'; window.__historyState77.phase='quotes'; window.__historyState77.stage=window.__historyStage76; const optionHistory = await window.loadNiftyOptionHistory(); // adjust76 stage
         if (window.__quotesSkip76) { /* adjust76 late-arrival guard: user chose model-priced run; discard late quotes, never mutate totals */
           if (window.historicalCsv && obsBefore74) window.historicalCsv = { ...window.historicalCsv, observations: obsBefore74, expiries: expBefore74, optionQuotes: {} };
           window.__quotesState75 = { status:'unavailable', count:0, first:'', last:'', error:'timeout — model-priced by choice (late quotes discarded)', version:(window.__quotesState75?window.__quotesState75.version+1:1) };
@@ -26527,7 +26529,7 @@ window.renderTradeLedger = function() {
           }
         }
         optionHistoryLabel = `NSE actual contract closes loaded (quotes only, universe unchanged): ${optionHistory.quotes.toLocaleString()} quotes, ${optionHistory.firstDate} to ${optionHistory.lastDate}.`;
-        window.__quotesState75 = { status:'ready', count:optionHistory.quotes||0, first:optionHistory.firstDate||'', last:optionHistory.lastDate||'', version:(window.__quotesState75?window.__quotesState75.version+1:1) };
+        window.__historyState77.phase='ready'; window.__historyState77.stage='ready'; window.__quotesState75 = { status:'ready', count:optionHistory.quotes||0, first:optionHistory.firstDate||'', last:optionHistory.lastDate||'', version:(window.__quotesState75?window.__quotesState75.version+1:1) };
       } catch (error) {
         optionHistoryLabel = `NSE option history unavailable (${error.message}); unmatched option marks use model prices.`;
         window.__quotesState75 = { status:'unavailable', count:0, first:'', last:'', error:String(error.message||error), version:(window.__quotesState75?window.__quotesState75.version+1:1) };
@@ -27107,13 +27109,15 @@ window.renderTradeLedger = function() {
     }
   };
 
+  window.__simSteps77=function(){return opstraSimulationSteps.length;};
   window.opstraStepTime = async function(deltaFractionDays) {
     opstraPausePlay();
-    if (!opstraSimulationSteps.length) { await runDayWiseSimulation(); if(!opstraSimulationSteps.length) return; }
+    if (!opstraSimulationSteps.length) { await runDayWiseSimulation(); if(!opstraSimulationSteps.length){var _st=document.getElementById('scenarioStatus'); if(_st)_st.textContent='Simulator step: no steps — check start/expiry dates and loaded legs, then Run Simulation. ' + (_st.textContent||''); return;} }
     const stepCount = Math.round(deltaFractionDays >= 1.0 ? deltaFractionDays : (deltaFractionDays > 0 ? 1 : (deltaFractionDays <= -1.0 ? deltaFractionDays : -1)));
     let nextIdx = opstraCurrentStepIndex + stepCount;
     if (nextIdx < 0) nextIdx = 0;
     if (nextIdx >= opstraSimulationSteps.length) nextIdx = opstraSimulationSteps.length - 1;
+    if (nextIdx===opstraCurrentStepIndex){var _b=document.getElementById('scenarioStatus'); if(_b)_b.textContent=(deltaFractionDays>0?'At expiry/last day ':'At start/first day ')+opstraSimulationSteps[nextIdx].date+' (Day '+(nextIdx+1)+'/'+opstraSimulationSteps.length+') — no further day in this direction; '+(deltaFractionDays>0?'Start or Play simulator restarts.':'Play simulator or +1D advances.');}
     opstraRenderStep(nextIdx);
   };
 
@@ -27138,7 +27142,8 @@ window.renderTradeLedger = function() {
   }
 
   async function opstraStartPlay() {
-    if (!opstraSimulationSteps.length) { await runDayWiseSimulation(); }
+    if (window.__opstraStarting77) return; window.__opstraStarting77=true;
+    try{ if (!opstraSimulationSteps.length) { await runDayWiseSimulation(); } } finally { window.__opstraStarting77=false; }
     if (!opstraSimulationSteps.length) return;
     if (opstraCurrentStepIndex === opstraSimulationSteps.length - 1) opstraRenderStep(0);
     const btn = document.getElementById('opstraPlayBtn');
@@ -27245,8 +27250,8 @@ window.renderTradeLedger = function() {
     const moveEl = document.getElementById('opstraSpotMove');
     const pnlEl = document.getElementById('opstraLivePnlBadge');
 
-    if (timeEl) timeEl.textContent = step.date;
-    if (dteEl) dteEl.textContent = step.dte.toFixed(1) + ' Days';
+    if (timeEl) timeEl.textContent = 'Day '+(stepIdx+1)+'/'+opstraSimulationSteps.length+' · '+step.date;
+    if (dteEl) dteEl.textContent = step.dte.toFixed(1) + ' Days at this date';
     if (spotEl) spotEl.textContent = '₹' + step.spot.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     if (moveEl) {
       const mv = step.spot - step.startSpot;
@@ -28225,7 +28230,7 @@ window.renderTradeLedger = function() {
     ui('btActiveStrategyBadge').textContent = `${legs.length} Legs`;
     ui('btSpot').value = spot;
     const _exps = [...new Set(legs.map((l) => l.expiry).filter(Boolean))];
-    const _expTxt = _exps.map((e) => { const d = Date.parse(e); return Number.isFinite(d) ? `${e} (${Math.max(0, Math.round((d - Date.now()) / 86400000))} DTE)` : e; }).join(' + ');
+    const _expTxt = _exps.map((e) => { const d = (typeof safeExpiryDate==='function'&&safeExpiryDate(e))||Date.parse(e); const ms=(d instanceof Date)?d.getTime():d; return Number.isFinite(ms) ? `${e} (${Math.max(0, Math.round((ms - Date.now()) / 86400000))} DTE today)` : e; }).join(' + '); // adjust77 one DTE convention
     ui('btActiveStrategyDesc').textContent = `${lotSize} units per lot${_exps.length ? ' · Expiry ' + _expTxt : ''}. Rolls reprice the scenario leg without changing the builder.`;
     if (typeof window.renderStrategySelectors === 'function') { try { window.renderStrategySelectors(); } catch (_) {} }
     fillScenarioDates();
@@ -29175,7 +29180,7 @@ var TOPICS=[
 ['Start: pick a strategy','trade','Choose a bucket, click a strategy name to see details, then Load strategy. Deploy Yes/No tells if today fits its validated rules.'],
 ['Expiry and DTE','trade','DTE = days to expiry. Most validated strategies need 38-52 DTE. If Deploy says No for tenor, switch expiry first.'],
 ['Payoff graph','trade','Solid line = profit/loss at expiry. Dotted line = today/target model. Crosshair shows spot and P&L numbers.'],
-['Backtest one or all','backtest','Backtest mode adjust73: All strategies (21) per-strategy summary + every trade, or Individual strategy selector with monthly/day-by-day/all its trades. Click every trade for payoff graph, day-to-day profit table/graph and simulator Play/Pause/scrub. Stored validated figures govern over computed replay.'],
+['Backtest one or all','backtest','Backtest mode: All strategies (21) per-strategy summary + every trade, or Individual strategy selector with monthly/day-by-day/all its trades. Click every trade for payoff graph, day-to-day profit table/graph and simulator Play/Pause/scrub. Stored validated figures govern over computed replay.'],
 ['Day-by-day Play trade','backtest','Open a trade row, then Play / Prev / Next / scrub. Payoff dot, day chart, table row and readout move together.'],
 ['Paper trade safely','paper','Save Paper Trade to monitor without real money. Check stop, target and breakeven before any live trade.'],
 ['Option chain','chain','B = buy, S = sell at that strike. Check LTP, IV, OI and expiry date. Weekend prices are last close, not live.'],
@@ -29442,7 +29447,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust76 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust77 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -30072,8 +30077,8 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
       +(drops.length?(' · capital freed if dropped: <strong>'+fmtINR68(freed)+'</strong> sum est. margin/set (per set, not concurrent capital).'):' · 30 not-required strategies already deleted adjust70 (list in Guide §131) — drop list empty at current target/benchmark.')+' Stored governs; blueprint DEPLOY is not deployable today unless Deploy today = Yes.';
     var show=rows.filter(function(x){return (filter==='all'||x.decision===filter)&&(measureF==='all'||measureKey69(x)===measureF);});
     sum.innerHTML+='<br><span class="muted">Showing '+show.length+' of '+rows.length+' strategies (decision/measure filter).</span>';
-    function th69(key,label){var active=(sortKey===key)||(key==='inv'&&(sortKey==='invAsc'||sortKey==='invDesc'));var arrow=key==='inv'?(sortKey==='invAsc'?' ▲':(sortKey==='invDesc'?' ▼':'')):(active?' ▼':'');return '<th data-sort69="'+key+'" style="cursor:pointer;white-space:nowrap;" title="Click to sort by '+label+'">'+label+arrow+'</th>';}
-    tbl.innerHTML='<table class="data-table" style="font-size:11.5px;min-width:1180px;"><thead><tr>'+th69('ann','Rank')+'<th style="position:sticky;left:0;background:var(--panel,#fff);z-index:1;">Strategy</th>'+th69('inv','Investment ₹/set<br><span class="muted">est. margin, not SPAN</span>')+th69('total','Total Return ₹<br><span class="muted">stored, after full costs</span>')+th69('perDay','Avg Return ₹/trade<br><span class="muted">· ₹/day</span>')+th69('perTrade','% Return per trade')+th69('ann','Annualized % Return')+th69('win','Win %')+'<th>Blueprint Decision</th><th>Deploy today</th></tr></thead><tbody>'
+    function th69(key,label){var active=(sortKey===key)||(key==='inv'&&(sortKey==='invAsc'||sortKey==='invDesc'));var arrow=key==='inv'?(sortKey==='invAsc'?' ▲':(sortKey==='invDesc'?' ▼':'')):(active?' ▼':'');return '<th data-sort69="'+key+'" style="cursor:pointer;white-space:nowrap;" title="Click to sort by '+String(label).replace(/<[^>]+>/g,' ').replace(/"/g,'')+'">'+label+arrow+'</th>';}
+    tbl.innerHTML='<table class="data-table" style="font-size:11.5px;min-width:1020px;"><thead><tr>'+th69('ann','Rank')+'<th style="position:sticky;left:0;background:var(--panel,#fff);z-index:1;">Strategy</th>'+th69('inv','Investment ₹/set<br><span class="muted">est. margin, not SPAN</span>')+th69('total','Total Return ₹<br><span class="muted">stored, after full costs</span>')+th69('perDay','Avg Return ₹/trade<br><span class="muted">· ₹/day</span>')+th69('perTrade','% Return per trade')+th69('ann','Annualized % Return')+th69('win','Win %')+'<th>Blueprint Decision</th><th>Deploy today</th></tr></thead><tbody>'
       +show.map(function(x){
         var both=x.decision==='DEPLOY'&&x.deployCls==='dep-yes';
         var dec=x.decision==='DEPLOY'?(both?'DEPLOY (blueprint) — deployable today per gate':'DEPLOY (blueprint) — not deployable today: '+x.deployToday):x.decision;
@@ -30109,8 +30114,22 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
 var $=function(id){return document.getElementById(id);};
 var esc=function(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};
 function jump75(id,tab){
-  if(tab){var b=$('mainTab-'+tab); if(b) b.click();}
-  setTimeout(function(){var e=$(id); if(e){e.hidden=false; e.scrollIntoView({behavior:'smooth',block:'start'});} },tab?120:0);
+  var e=$(id);
+  if(!e){ if(window.toast)toast('Jump target missing: '+id); return; }
+  if(id==='viewBacktest'){ try{ if(window.ensureBacktestLegs)window.ensureBacktestLegs(); }catch(_){}
+    var ttl=$('btActiveStrategyTitle');
+    if(ttl&&/No Strategy Loaded/.test(ttl.textContent)){ var st=$('scenarioStatus'); if(st)st.textContent='No strategy in Builder yet — load one in STRATEGIES, then Sync Builder. Simulator legs are empty (not stale).'; }
+  }
+  var host=tab;
+  try{ var panel=e.closest&&e.closest('[id^="mainPanel-"]'); if(panel)host=panel.id.replace('mainPanel-',''); }catch(_){}
+  var cur=document.body.getAttribute('data-main-tab');
+  if(host&&host!==cur){var b=$('mainTab-'+host); if(b)b.click();}
+  requestAnimationFrame(function(){requestAnimationFrame(function(){
+    var el=$(id); if(!el)return; el.hidden=false;
+    var off=132; try{var mt=document.querySelector('.main-tabs'),jn=document.querySelector('.jumpNav75'); off=((mt&&mt.offsetHeight)||52)+((jn&&jn.offsetHeight)||40)+16;}catch(_){}
+    var y=el.getBoundingClientRect().top+window.scrollY-off;
+    window.scrollTo({top:Math.max(0,y),behavior:'smooth'});
+  });});
 }
 window.__jump75=jump75;
 var JUMPS75=[['Adjustments','adjBody','trade'],['Backtest','selectedBtPanel','trade'],['Simulator','viewBacktest','trade'],['Paper payoff','paperPayoff67','paper'],['ROI ranking','roiRank68','trade'],['Top',null,null]];
@@ -30135,12 +30154,12 @@ function rail75(){
   var hide=$('bottomBarHide75'); if(hide) hide.addEventListener('click',function(){bar.style.display='none';});
   var st=document.createElement('style'); st.textContent=
     '#bottomBar75{display:none;position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--panel,#fff);border-top:2px solid var(--border);padding:6px 8px;gap:4px;flex-wrap:wrap;align-items:center;box-shadow:0 -6px 14px rgb(15 42 61/.15)}'
-    +'@media(max-width:1100px){#bottomBar75{display:flex}body{padding-bottom:64px}}'
+    +'@media(max-width:1100px){#bottomBar75{display:flex;flex-wrap:nowrap;overflow-x:auto;height:52px}#railSummary75{display:none}body{padding-bottom:60px}}@media(max-height:560px){#railSummary75 .muted{display:none}}'
     +'.jumpNav75{position:sticky;top:52px;z-index:30;display:flex;gap:4px;flex-wrap:wrap;background:var(--panel,#fff);border:1px solid var(--border);border-radius:8px;padding:6px;margin:8px 0}'
     +'.jumpNav75 button[aria-current="true"]{background:var(--teal,#0f766e);color:#fff}'
-    +'#railSummary75{border:2px solid var(--teal,#0f766e);box-sizing:border-box}'
-    +'@media(min-width:1101px){#railSummary75{position:fixed;right:14px;top:108px;width:156px;z-index:55;max-height:calc(100vh - 116px);overflow-y:auto;overflow-x:hidden}body{padding-right:184px}body.rail76 .ux32-help{right:22px;bottom:22px;z-index:56}body.rail76 .ux32-top{right:22px;bottom:84px;z-index:56}}' /* adjust76: rail inset from scrollbar, floating Top/Help clear of rail bottom corner */+'@media(max-width:1100px){body.rail76 .ux32-help{right:14px;bottom:78px;z-index:61}body.rail76 .ux32-top{right:14px;bottom:140px;z-index:61}}'
-    +'#roiRank68,#allTrades71,#selectedBtPanel,#paperPayoff67,#viewBacktest,#adjBody{scroll-margin-top:124px}';
+    +'#railSummary75{border:2px solid var(--teal,#0f766e);box-sizing:border-box;padding:10px;background:var(--panel,#fff)}'
+    +'@media(min-width:1101px){#railSummary75{position:fixed;right:14px;top:124px;width:156px;z-index:55;max-height:calc(100vh - 264px);overflow-y:auto;overflow-x:hidden}body{padding-right:184px}body.rail76 .ux32-help{right:22px;bottom:22px;z-index:56}body.rail76 .ux32-top{right:22px;bottom:84px;z-index:56}}' /* adjust76: rail inset from scrollbar, floating Top/Help clear of rail bottom corner */+'@media(max-width:1100px){body.rail76 .ux32-help{right:14px;bottom:78px;z-index:61}body.rail76 .ux32-top{right:14px;bottom:140px;z-index:61}}'
+    +'#roiRank68,#allTrades71,#selectedBtPanel,#paperPayoff67,#viewBacktest,#adjBody,#selBtTradeDetail,#strategiesList77{scroll-margin-top:148px}#roiRank68 th{white-space:normal}#roiRank68 th:nth-child(2),#roiRank68 td:nth-child(2){max-width:220px}.strategy-tag .sl-name-text{flex:1 1 140px}@media(min-width:1101px) and (max-width:1499px){.strategy-tag .tag-fig{max-width:46%}}';
   document.head.appendChild(st);
   updateRail75(); setInterval(updateRail75,3000);
 }
@@ -30171,7 +30190,7 @@ function popGuard75(){
 }
 /* Section jump chips for long tabs */
 var TAB_SECTIONS75={
- trade:[['Strategies','stratSel-trade'],['Adjustments','adjBody'],['Backtest','selectedBtPanel'],['ROI','roiRank68'],['Simulator','viewBacktest']],
+ trade:[['Strategies','strategiesList77'],['Adjustments','adjBody'],['Backtest','selectedBtPanel'],['ROI','roiRank68'],['Simulator','viewBacktest']],
  backtest:[['Backtest results','selectedBtPanel'],['All trades','allTrades71'],['ROI','roiRank68'],['Simulator','viewBacktest']],
  paper:[['Paper deck','paperTradeDeck'],['Payoff graph ↓','paperPayoff67']],
  portfolio:[['Portfolio','mainPanel-portfolio']],
@@ -30244,8 +30263,8 @@ document.addEventListener('change',function(e){
 function mount75(){rail75();jumpNav75();popGuard75();
   /* adjust76: Run gated until quotes settle, VISIBLE stage+elapsed, timeout choice */
   var runs=['allTradesRun71','btModeRun73','btRunAll25','findBestRunBtn','allTradesFull72','btPlayAll73'];
-  if(window.historyLoadPromise && !window.__quotesGate76){
-    window.__quotesGate76={t0:Date.now(),done:false};
+  if(window.historyLoadPromise && !window.__quotesGate76 && !(window.__historyState77&&/ready|unavailable|failed|skipped/.test(window.__historyState77.phase)) && !(window.__quotesState75&&/ready|unavailable/.test(window.__quotesState75.status))){ /* adjust77 settled before mount: never print Loading */
+    window.__quotesGate76={t0:(window.__historyState77&&window.__historyState77.t0)||Date.now(),done:false};
     runs.forEach(function(id){var b=$(id); if(b&&!b.disabled){b.disabled=true;b.dataset.was75='1';}});
     var note=$('allTradesSummary71'), st=$('btModeStatus73');
     var skip=document.createElement('button'); skip.type='button'; skip.id='quotesSkip76'; skip.className='btn small ghost';
@@ -30268,7 +30287,7 @@ function mount75(){rail75();jumpNav75();popGuard75();
       runs.forEach(function(id){var b=$(id); if(b) b.title=msg;});
       if(sec>=10) skip.style.display=''; }
     tick76(); window.__quotesGate76.iv=setInterval(tick76,500);
-    window.historyLoadPromise.then(function(){enable76('History/quotes ready — click Run ALL.');}).catch(function(){enable76('History/quotes unavailable — Run ALL enabled, model-priced marks labelled.');});
+    window.historyLoadPromise.then(function(){var q=window.__quotesState75; if(window.__historyState77&&window.__historyState77.phase==='csv')window.__historyState77.phase=(q&&q.status==='ready')?'ready':'unavailable'; enable76(q&&q.status==='ready'?'History/quotes ready — click Run ALL.':'History ready, quotes unavailable — Run ALL enabled, model-priced marks labelled (not comparable with quotes-ready totals).');}).catch(function(){if(window.__historyState77)window.__historyState77.phase='failed'; enable76('History/quotes unavailable — Run ALL enabled, model-priced marks labelled.');});
   }
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount75);else mount75();
