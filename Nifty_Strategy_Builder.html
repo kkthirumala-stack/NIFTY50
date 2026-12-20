@@ -7302,9 +7302,17 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       // (or the main expiry's ATM IV when no term structure is live).
       const legExpiry = (leg) => leg.expiry || state.expiry || '';
       const expiryDte = (expiryStr) => {
+        /* adjust78 ONE DTE convention: IST calendar days to expiry date
+           (20-Dec -> 25-Jan = 36 everywhere: header, selector, simulator
+           desc, gates). Fractional instant days (35.7) never display as
+           a different integer. Pricing still uses timeToExpiryYears. */
         const d = safeExpiryDate(expiryStr);
-        return d ? Math.max(0, (d.getTime() - Date.now()) / 86400000) : null;
+        if (!d) return null;
+        const istToday = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+        const expDay = d.toISOString().slice(0,10);
+        return Math.max(0, Math.round((Date.parse(expDay+'T00:00:00Z') - Date.parse(istToday+'T00:00:00Z')) / 86400000));
       };
+      window.__expiryDte78 = expiryDte; window.safeExpiryDate = safeExpiryDate; /* adjust78 export: simulator IIFE cannot see closure-private safeExpiryDate */
       // The latest expiry among the legs (the date the expiry-payoff curve
       // is drawn at). Single-expiry strategies: identical to state.expiry.
       function effectiveExpiry() {
@@ -14790,7 +14798,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // futures-price input (its default is stale).
         set('dashFut', '—');
         set('dashLot', String(number($('#lotSize').value) || 65));
-        const dteNow = state.expiry ? Math.round(Math.max(0, timeToExpiryYears() * 365.25)) : null;
+        const dteNow = state.expiry ? expiryDte(state.expiry) : null; /* adjust78 calendar DTE */
         set('dashDte', dteNow !== null ? String(dteNow) + 'd' : '--');
       }
 
@@ -25610,7 +25618,7 @@ window.renderTradeLedger = function() {
           // Speed applies immediately: restart playback from current day.
           const c = $('#selBtTradeDailyChart'), d = anim23.detail;
           if (d && d.playing && c && anim23.runs.get(c) && anim23.runs.get(c).pausedAt == null) { cancelAnim23(c); playDetail23(); } });
-        $('#selBtAnimPlay')?.addEventListener('click', () => {
+        $('#selBtAnimPlay')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); var _sy78=window.scrollY; setTimeout(function(){if(Math.abs(window.scrollY-_sy78)>8)window.scrollTo(0,_sy78);},60); /* adjust78 Replay stays in trade detail, never scrolls to Simulator */
           const c = $('#selBtTradeDailyChart'), d = anim23.detail;
           if (d && d.rows.length && (d.index||0) >= d.rows.length-1 && !d.playing) { cancelAnim23(c); playDetail23(); } /* adjust77 Replay from exit, paused-at-end included */
           else if (c && anim23.runs.get(c)?.pausedAt != null) { if (d) d.playing = true; resumeAnim23(c); syncPlayBtn31(); }
@@ -25621,7 +25629,7 @@ window.renderTradeLedger = function() {
           if (anim23.detail) anim23.detail.playing = false; syncPlayBtn31(); });
         $('#selBtAnimPrev')?.addEventListener('click', () => stepDetail31(-1));
         $('#selBtAnimNext')?.addEventListener('click', () => stepDetail31(1));
-        $('#selBtAnimLoop')?.addEventListener('change', (e) => { syncPlayBtn31(); const d=anim23.detail; if(e.target.checked&&d&&d.rows.length&&(d.index||0)>=d.rows.length-1&&!d.playing) playDetail23(); }); /* adjust77 loop at exit replays in detail */
+        $('#selBtAnimLoop')?.addEventListener('change', (e) => { e.stopPropagation(); var _sy78=window.scrollY; setTimeout(function(){if(Math.abs(window.scrollY-_sy78)>8)window.scrollTo(0,_sy78);},60); syncPlayBtn31(); /* adjust78 Loop stays in detail */ const d=anim23.detail; if(e.target.checked&&d&&d.rows.length&&(d.index||0)>=d.rows.length-1&&!d.playing) playDetail23(); }); /* adjust77 loop at exit replays in detail */
         $('#selBtAnimScrub')?.addEventListener('input', (e) => {
           cancelAnim23($('#selBtTradeDailyChart'));
           if (anim23.detail) anim23.detail.playing = false;
@@ -26518,7 +26526,7 @@ window.renderTradeLedger = function() {
         window.__historyStage76='2/2 option quotes (~6.1 lakh, first load parses)'; window.__historyState77.phase='quotes'; window.__historyState77.stage=window.__historyStage76; const optionHistory = await window.loadNiftyOptionHistory(); // adjust76 stage
         if (window.__quotesSkip76) { /* adjust76 late-arrival guard: user chose model-priced run; discard late quotes, never mutate totals */
           if (window.historicalCsv && obsBefore74) window.historicalCsv = { ...window.historicalCsv, observations: obsBefore74, expiries: expBefore74, optionQuotes: {} };
-          window.__quotesState75 = { status:'unavailable', count:0, first:'', last:'', error:'timeout — model-priced by choice (late quotes discarded)', version:(window.__quotesState75?window.__quotesState75.version+1:1) };
+          window.__historyState77.phase='skipped'; window.__historyState77.stage='skipped'; window.__quotesState75 = { status:'unavailable', count:0, first:'', last:'', error:'timeout — model-priced by choice (late quotes discarded)', version:(window.__quotesState75?window.__quotesState75.version+1:1) };
           const hs76=document.getElementById('btHistoricalStatus'); if(hs76) hs76.textContent='Option quotes arrived late and were discarded by your model-priced choice — summary names quotes unavailable; reload page to use quotes.';
           return; }
         if (window.historicalCsv && obsBefore74) {
@@ -26531,7 +26539,7 @@ window.renderTradeLedger = function() {
         optionHistoryLabel = `NSE actual contract closes loaded (quotes only, universe unchanged): ${optionHistory.quotes.toLocaleString()} quotes, ${optionHistory.firstDate} to ${optionHistory.lastDate}.`;
         window.__historyState77.phase='ready'; window.__historyState77.stage='ready'; window.__quotesState75 = { status:'ready', count:optionHistory.quotes||0, first:optionHistory.firstDate||'', last:optionHistory.lastDate||'', version:(window.__quotesState75?window.__quotesState75.version+1:1) };
       } catch (error) {
-        optionHistoryLabel = `NSE option history unavailable (${error.message}); unmatched option marks use model prices.`;
+        optionHistoryLabel = `NSE option history unavailable (${error.message}); unmatched option marks use model prices.`; window.__historyState77.phase='unavailable'; window.__historyState77.stage='unavailable'; window.__historyState77.error=String(error.message||error);
         window.__quotesState75 = { status:'unavailable', count:0, first:'', last:'', error:String(error.message||error), version:(window.__quotesState75?window.__quotesState75.version+1:1) };
       }
       const hStatus = document.getElementById('btHistoricalStatus');
@@ -26557,7 +26565,7 @@ window.renderTradeLedger = function() {
         }
       } catch (e) { /* redraw is best-effort; tab activation also redraws */ }
     } catch (e) {
-      console.log('Default historical CSV load skipped:', e.message);
+      window.__historyState77.phase='failed'; window.__historyState77.stage='failed'; window.__historyState77.error=String(e.message||e); console.log('Default historical CSV load skipped:', e.message);
     }
   })();
 
@@ -27251,7 +27259,7 @@ window.renderTradeLedger = function() {
     const pnlEl = document.getElementById('opstraLivePnlBadge');
 
     if (timeEl) timeEl.textContent = 'Day '+(stepIdx+1)+'/'+opstraSimulationSteps.length+' · '+step.date;
-    if (dteEl) dteEl.textContent = step.dte.toFixed(1) + ' Days at this date';
+    if (dteEl) dteEl.textContent = Math.round(step.dte) + ' calendar DTE at this date (' + step.dte.toFixed(1) + 'd to expiry instant)'; /* adjust78 */
     if (spotEl) spotEl.textContent = '₹' + step.spot.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     if (moveEl) {
       const mv = step.spot - step.startSpot;
@@ -28230,7 +28238,7 @@ window.renderTradeLedger = function() {
     ui('btActiveStrategyBadge').textContent = `${legs.length} Legs`;
     ui('btSpot').value = spot;
     const _exps = [...new Set(legs.map((l) => l.expiry).filter(Boolean))];
-    const _expTxt = _exps.map((e) => { const d = (typeof safeExpiryDate==='function'&&safeExpiryDate(e))||Date.parse(e); const ms=(d instanceof Date)?d.getTime():d; return Number.isFinite(ms) ? `${e} (${Math.max(0, Math.round((ms - Date.now()) / 86400000))} DTE today)` : e; }).join(' + '); // adjust77 one DTE convention
+    const _expTxt = _exps.map((e) => { const d = (window.safeExpiryDate&&window.safeExpiryDate(e))||Date.parse(e); /* adjust78 exported expiry instant */ const ms=(d instanceof Date)?d.getTime():d; const cd=(typeof expiryDte==='function')?expiryDte(e):null; return Number.isFinite(ms) ? `${e} (${cd!=null?cd:Math.max(0, Math.round((ms - Date.now()) / 86400000))} calendar DTE today)` : e; }).join(' + '); // adjust78 calendar DTE, same as header
     ui('btActiveStrategyDesc').textContent = `${lotSize} units per lot${_exps.length ? ' · Expiry ' + _expTxt : ''}. Rolls reprice the scenario leg without changing the builder.`;
     if (typeof window.renderStrategySelectors === 'function') { try { window.renderStrategySelectors(); } catch (_) {} }
     fillScenarioDates();
@@ -29447,7 +29455,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust77 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    return; /* adjust78 dead writer: refresh43 sole stamp path */ var anch=window.__callOiAnchor42; out.textContent=' | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -29471,7 +29479,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__adjust42={refreshCtx:refreshCtx};
+  window.__BUILD78='adjust78'; /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -29502,7 +29510,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust76 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust78 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -30077,13 +30085,13 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
       +(drops.length?(' · capital freed if dropped: <strong>'+fmtINR68(freed)+'</strong> sum est. margin/set (per set, not concurrent capital).'):' · 30 not-required strategies already deleted adjust70 (list in Guide §131) — drop list empty at current target/benchmark.')+' Stored governs; blueprint DEPLOY is not deployable today unless Deploy today = Yes.';
     var show=rows.filter(function(x){return (filter==='all'||x.decision===filter)&&(measureF==='all'||measureKey69(x)===measureF);});
     sum.innerHTML+='<br><span class="muted">Showing '+show.length+' of '+rows.length+' strategies (decision/measure filter).</span>';
-    function th69(key,label){var active=(sortKey===key)||(key==='inv'&&(sortKey==='invAsc'||sortKey==='invDesc'));var arrow=key==='inv'?(sortKey==='invAsc'?' ▲':(sortKey==='invDesc'?' ▼':'')):(active?' ▼':'');return '<th data-sort69="'+key+'" style="cursor:pointer;white-space:nowrap;" title="Click to sort by '+String(label).replace(/<[^>]+>/g,' ').replace(/"/g,'')+'">'+label+arrow+'</th>';}
-    tbl.innerHTML='<table class="data-table" style="font-size:11.5px;min-width:1020px;"><thead><tr>'+th69('ann','Rank')+'<th style="position:sticky;left:0;background:var(--panel,#fff);z-index:1;">Strategy</th>'+th69('inv','Investment ₹/set<br><span class="muted">est. margin, not SPAN</span>')+th69('total','Total Return ₹<br><span class="muted">stored, after full costs</span>')+th69('perDay','Avg Return ₹/trade<br><span class="muted">· ₹/day</span>')+th69('perTrade','% Return per trade')+th69('ann','Annualized % Return')+th69('win','Win %')+'<th>Blueprint Decision</th><th>Deploy today</th></tr></thead><tbody>'
+    function th69(key,label){var active=(sortKey===key)||(key==='inv'&&(sortKey==='invAsc'||sortKey==='invDesc'));var arrow=key==='inv'?(sortKey==='invAsc'?' ▲':(sortKey==='invDesc'?' ▼':'')):(active?' ▼':'');return '<th data-sort69="'+key+'" style="cursor:pointer;" title="Click to sort by '+String(label).replace(/<[^>]+>/g,' ').replace(/"/g,'')+'">'+label+arrow+'</th>';}
+    tbl.innerHTML='<div class="muted" style="font-size:10.5px;margin:2px 0;">Table scrolls sideways → Blueprint Decision and Deploy today are the last columns; Rank + Strategy stay pinned left.</div><table class="data-table roi78" style="font-size:11.5px;min-width:1242px;width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;"><colgroup><col style="width:56px"><col style="width:220px"><col style="width:118px"><col style="width:118px"><col style="width:118px"><col style="width:92px"><col style="width:104px"><col style="width:76px"><col style="width:190px"><col style="width:150px"></colgroup><thead><tr>'+th69('ann','Rank')+'<th class="roi-sticky78 roi-strat78">Strategy</th>'+th69('inv','Investment ₹/set<br><span class="muted">est. margin, not SPAN</span>')+th69('total','Total Return ₹<br><span class="muted">stored, after full costs</span>')+th69('perDay','Avg Return ₹/trade<br><span class="muted">· ₹/day</span>')+th69('perTrade','% Return per trade')+th69('ann','Annualized % Return')+th69('win','Win %')+'<th>Blueprint Decision</th><th>Deploy today</th></tr></thead><tbody>'
       +show.map(function(x){
         var both=x.decision==='DEPLOY'&&x.deployCls==='dep-yes';
         var dec=x.decision==='DEPLOY'?(both?'DEPLOY (blueprint) — deployable today per gate':'DEPLOY (blueprint) — not deployable today: '+x.deployToday):x.decision;
         var decColor=both?'#15803d':(x.decision==='DO NOT DEPLOY'?'#b91c1c':'#92400e');
-        return '<tr><td>'+(x.displayRank69?('#'+x.displayRank69):'— unranked')+'</td><td style="position:sticky;left:0;background:var(--panel,#fff);"><strong>'+esc68(x.name)+'</strong>'+(x.research?' <span class="muted">(research)</span>':'')+'<br><span class="muted">'+esc68(x.measure)+' · '+x.trades+' trades · '+x.hold+'d hold</span></td>'
+        return '<tr><td class="roi-sticky78 roi-rank78">'+(x.displayRank69?('#'+x.displayRank69):'— unranked')+'</td><td class="roi-sticky78 roi-strat78"><strong>'+esc68(x.name)+'</strong>'+(x.research?' <span class="muted">(research)</span>':'')+'<br><span class="muted">'+esc68(x.measure)+' · '+x.trades+' trades · '+x.hold+'d hold</span></td>'
         +'<td>'+(x.margin!=null?fmtINR68(x.margin):'— margin unavailable')+'</td>'
         +'<td style="color:'+(x.profit>0?'#15803d':'#b91c1c')+';font-weight:700;">'+fmtINR68(x.profit)+'</td>'
         +'<td>'+fmtINR68(Math.round(x.avg))+'/trade<br><span class="muted">'+fmtINR68(Math.round(x.perDay))+'/day</span></td>'
@@ -30126,13 +30134,17 @@ function jump75(id,tab){
   if(host&&host!==cur){var b=$('mainTab-'+host); if(b)b.click();}
   requestAnimationFrame(function(){requestAnimationFrame(function(){
     var el=$(id); if(!el)return; el.hidden=false;
-    var off=132; try{var mt=document.querySelector('.main-tabs'),jn=document.querySelector('.jumpNav75'); off=((mt&&mt.offsetHeight)||52)+((jn&&jn.offsetHeight)||40)+16;}catch(_){}
+    var off=132; try{var mt=document.querySelector('.main-tabs'); var panel2=el.closest&&el.closest('[id^="mainPanel-"]'); var jn=panel2?panel2.querySelector('.jumpNav75'):document.querySelector('.jumpNav75'); off=((mt&&mt.offsetHeight)||52)+((jn&&jn.offsetHeight)||40)+14;}catch(_){} /* adjust78 offset from active panel bars only */
+    var anc=el.parentElement;
+    while(anc&&anc!==document.body){ if(anc.scrollHeight>anc.clientHeight+4&&/auto|scroll/.test(getComputedStyle(anc).overflowY)){
+      anc.scrollTop+=el.getBoundingClientRect().top-anc.getBoundingClientRect().top-off; } anc=anc.parentElement; } /* adjust78 scroll street ancestor too */
+    if(id==='stratPillRow'){var items=$('strategyListItems'); if(items)items.scrollTop=0;}
     var y=el.getBoundingClientRect().top+window.scrollY-off;
     window.scrollTo({top:Math.max(0,y),behavior:'smooth'});
   });});
 }
 window.__jump75=jump75;
-var JUMPS75=[['Adjustments','adjBody','trade'],['Backtest','selectedBtPanel','trade'],['Simulator','viewBacktest','trade'],['Paper payoff','paperPayoff67','paper'],['ROI ranking','roiRank68','trade'],['Top',null,null]];
+var JUMPS75=[['Adjustments','adjustmentAdvisorPanel','trade'] /* adjust78 Advisor heading, not body */,['Backtest','selectedBtPanel','trade'],['Simulator','viewBacktest','trade'],['Paper payoff','paperPayoff67','paper'],['ROI ranking','roiRank68','trade'],['Top',null,null]];
 function jumpHtml75(){return JUMPS75.map(function(j,i){return '<button type="button" class="btn small ghost" data-jump75="'+i+'">'+j[0]+'</button>';}).join(' ');}
 function bindJumps75(root){ if(!root||root.__j75) return; root.__j75=1;
   root.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-jump75]'); if(!b)return;
@@ -30143,10 +30155,10 @@ function rail75(){
   var d=document.createElement('section'); d.id='railSummary75'; d.className='board';
   d.setAttribute('aria-label','Sticky summary and section jumps');
   d.innerHTML='<strong style="font-size:12px;">📌 Summary — always here (right rail)</strong>'
-    +'<div id="railSummaryBody75" style="font-size:11.5px;line-height:1.6;margin:6px 0;">Loading…</div>'
-    +'<div style="display:flex;flex-wrap:wrap;gap:4px;">'+jumpHtml75()+'</div>'
+    +'<div id="railSummaryBody75" style="font-size:11px;line-height:1.45;margin:5px 0;">Loading…</div>'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">'+jumpHtml75()+'</div>' /* adjust78 all jumps visible, no rail scroll */
     +'<div class="muted" style="font-size:10.5px;margin-top:4px;">Jump buttons go straight to the section — no scroll down then top. Narrow screens: sticky bottom bar.</div>';
-  street.appendChild(d); document.body.classList.add('rail76'); bindJumps75(d);
+  document.body.appendChild(d); document.body.classList.add('rail76'); /* adjust78 rail on body: fixed rail survives tab switch */ bindJumps75(d);
   var bar=document.createElement('div'); bar.id='bottomBar75';
   bar.innerHTML='<span id="bottomBarTxt75" style="font-size:11px;font-weight:700;"></span> '+jumpHtml75()
     +' <button type="button" class="btn small ghost" id="bottomBarHide75" aria-label="Hide bottom bar">✕</button>';
@@ -30154,12 +30166,34 @@ function rail75(){
   var hide=$('bottomBarHide75'); if(hide) hide.addEventListener('click',function(){bar.style.display='none';});
   var st=document.createElement('style'); st.textContent=
     '#bottomBar75{display:none;position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--panel,#fff);border-top:2px solid var(--border);padding:6px 8px;gap:4px;flex-wrap:wrap;align-items:center;box-shadow:0 -6px 14px rgb(15 42 61/.15)}'
-    +'@media(max-width:1100px){#bottomBar75{display:flex;flex-wrap:nowrap;overflow-x:auto;height:52px}#railSummary75{display:none}body{padding-bottom:60px}}@media(max-height:560px){#railSummary75 .muted{display:none}}'
-    +'.jumpNav75{position:sticky;top:52px;z-index:30;display:flex;gap:4px;flex-wrap:wrap;background:var(--panel,#fff);border:1px solid var(--border);border-radius:8px;padding:6px;margin:8px 0}'
+    +'@media(max-width:1100px){#bottomBar75{display:flex;flex-wrap:nowrap;overflow-x:auto;height:52px}#railSummary75{display:none}body{padding-bottom:60px}}@media(max-height:900px){#railSummary75 .muted{display:none}}'
+    +'#mainPanel-trade>.jumpNav75{grid-column:1/-1;grid-row:0}.jumpNav75{position:sticky;top:52px;z-index:30;display:flex;gap:4px;flex-wrap:wrap;background:var(--panel,#fff);border:1px solid var(--border);border-radius:8px;padding:6px;margin:8px 0}'
     +'.jumpNav75 button[aria-current="true"]{background:var(--teal,#0f766e);color:#fff}'
-    +'#railSummary75{border:2px solid var(--teal,#0f766e);box-sizing:border-box;padding:10px;background:var(--panel,#fff)}'
-    +'@media(min-width:1101px){#railSummary75{position:fixed;right:14px;top:124px;width:156px;z-index:55;max-height:calc(100vh - 264px);overflow-y:auto;overflow-x:hidden}body{padding-right:184px}body.rail76 .ux32-help{right:22px;bottom:22px;z-index:56}body.rail76 .ux32-top{right:22px;bottom:84px;z-index:56}}' /* adjust76: rail inset from scrollbar, floating Top/Help clear of rail bottom corner */+'@media(max-width:1100px){body.rail76 .ux32-help{right:14px;bottom:78px;z-index:61}body.rail76 .ux32-top{right:14px;bottom:140px;z-index:61}}'
-    +'#roiRank68,#allTrades71,#selectedBtPanel,#paperPayoff67,#viewBacktest,#adjBody,#selBtTradeDetail,#strategiesList77{scroll-margin-top:148px}#roiRank68 th{white-space:normal}#roiRank68 th:nth-child(2),#roiRank68 td:nth-child(2){max-width:220px}.strategy-tag .sl-name-text{flex:1 1 140px}@media(min-width:1101px) and (max-width:1499px){.strategy-tag .tag-fig{max-width:46%}}';
+    +'#railSummary75{border:2px solid var(--teal,#0f766e);box-sizing:border-box;padding:8px;background:var(--panel,#fff);display:flex;flex-direction:column}#railSummaryBody75{overflow-y:auto;min-height:0}#railSummary75>div:last-of-type{flex:0 0 auto}'
+    +'#railSummary75 [data-jump75]{padding:4px 6px;font-size:11px}'
+    /* adjust78 rail: full usable height, compact, jumps in 2-col grid always
+       visible (no rail-internal scroll hiding ROI/Top at 1536x~800);
+       floating Top/Help move LEFT of rail, never reserve rail height. */
+    +'@media(min-width:1101px){#railSummary75{position:fixed;right:14px;top:108px;width:168px;z-index:55;max-height:calc(100vh - 124px);overflow-y:auto;overflow-x:hidden}body{padding-right:198px}body.rail76 .ux32-help{right:198px;bottom:22px;z-index:56}body.rail76 .ux32-top{right:198px;bottom:84px;z-index:56}}'
+    +'@media(max-width:1100px){body.rail76 .ux32-help{right:14px;bottom:78px;z-index:61}body.rail76 .ux32-top{right:14px;bottom:140px;z-index:61}}'
+    +'#roiRank68,#allTrades71,#selectedBtPanel,#paperPayoff67,#viewBacktest,#adjustmentAdvisorPanel,#selBtTradeDetail,#stratPillRow,#strategiesList77{scroll-margin-top:148px}'
+    /* adjust78 ROI geometry: pinned Rank(54)+Strategy(220,left:54) never
+       overlap Investment; Blueprint/Deploy wrap, scroll affordance. */
+    +'#roiTable68{overflow-x:auto;max-width:100%;scrollbar-gutter:stable}'
+    +'.roi78 th,.roi78 td{white-space:normal;overflow-wrap:break-word;word-break:normal;vertical-align:top;padding:5px 7px}'
+    +'.roi78 th:nth-child(1),.roi78 td.roi-rank78{width:54px;min-width:54px}'
+    +'.roi-sticky78{position:sticky;background:var(--panel,#fff);z-index:2}'
+    +'.roi78 th:nth-child(1){left:0;z-index:3}.roi-rank78{left:0}'
+    +'.roi-strat78{left:56px;width:220px;min-width:200px;max-width:240px;box-shadow:6px 0 8px -6px rgb(15 42 61/.35)}'
+    +'.roi78 th:nth-child(3),.roi78 td:nth-child(3){min-width:112px;white-space:nowrap}'
+    +'.roi78 th:nth-child(9),.roi78 td:nth-child(9){min-width:180px}.roi78 th:nth-child(10),.roi78 td:nth-child(10){min-width:150px;position:sticky;right:0;background:var(--panel,#fff);z-index:2;box-shadow:-6px 0 8px -6px rgb(15 42 61/.35)}'
+    /* adjust78 strategies: sticky filters never overlay list/detail;
+       expanded detail text never vertical character columns. */
+    +'.workspace .strat-pill-row{position:static!important;top:auto!important}'
+    +'.strategy-detail71{overflow-x:auto}.strategy-detail71 table{min-width:420px;width:100%}'
+    +'.strategy-detail71 td,.strategy-detail71 th{white-space:normal;overflow-wrap:break-word;word-break:normal;min-width:72px}'
+    +'.strategy-detail71 .sl-name-text,.strategy-detail71 .sl-name{white-space:normal;overflow-wrap:break-word;word-break:normal}'
+    +'.strategy-tag .sl-name-text{flex:1 1 140px}@media(min-width:1101px){.strategy-tag .tag-fig{max-width:42%}}.strategy-detail71 .sl-stats{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))!important}.strategy-detail71 .leg-table56{min-width:680px}.sl-detail-name71{overflow-wrap:break-word;word-break:normal;min-width:140px}';
   document.head.appendChild(st);
   updateRail75(); setInterval(updateRail75,3000);
 }
@@ -30190,7 +30224,7 @@ function popGuard75(){
 }
 /* Section jump chips for long tabs */
 var TAB_SECTIONS75={
- trade:[['Strategies','strategiesList77'],['Adjustments','adjBody'],['Backtest','selectedBtPanel'],['ROI','roiRank68'],['Simulator','viewBacktest']],
+ trade:[['Strategies','stratPillRow'],['Adjustments','adjustmentAdvisorPanel'] /* adjust78 */,['Backtest','selectedBtPanel'],['ROI','roiRank68'],['Simulator','viewBacktest']],
  backtest:[['Backtest results','selectedBtPanel'],['All trades','allTrades71'],['ROI','roiRank68'],['Simulator','viewBacktest']],
  paper:[['Paper deck','paperTradeDeck'],['Payoff graph ↓','paperPayoff67']],
  portfolio:[['Portfolio','mainPanel-portfolio']],
@@ -30229,6 +30263,7 @@ function detailUnderRow75(row){
   return true;
 }
 document.addEventListener('click',function(e){
+  if(e.target.closest&&e.target.closest('#selBtTradeDetail')) return; /* adjust78 detail controls never trigger row/simulator scroll */
   var row=e.target.closest&&e.target.closest('tr[data-alltrade71],tr[data-trade-idx]');
   if(row) setTimeout(function(){detailUnderRow75(row);
     var d=$('selBtTradeDetail'); if(d&&!d.hidden) d.scrollIntoView({behavior:'smooth',block:'start'});},80);
@@ -30271,19 +30306,22 @@ function mount75(){rail75();jumpNav75();popGuard75();
     skip.textContent='Run without quotes (model-priced, labelled)'; skip.style.display='none';
     if(note&&note.parentNode) note.parentNode.insertBefore(skip,note.nextSibling);
     function enable76(msg){ if(window.__quotesGate76.done)return; window.__quotesGate76.done=true; clearInterval(window.__quotesGate76.iv);
-      runs.forEach(function(id){var b=$(id);if(b&&b.dataset.was75){b.disabled=false;delete b.dataset.was75;b.removeAttribute('title');}});
+      runs.forEach(function(id){var b=$(id);if(b){if(b.dataset.was75){b.disabled=false;delete b.dataset.was75;} if(/Loading/.test(b.title||''))b.removeAttribute('title');}}); /* adjust78 clear stale Loading titles on all run buttons */
       skip.style.display='none';
       if(note&&/Loading/.test(note.textContent)) note.textContent=msg;
-      if(st&&/Loading/.test(st.textContent)) st.textContent=msg; }
+      if(st&&/Loading/.test(st.textContent)) st.textContent='Backtest mode: All strategies (21) / Individual strategy — '+msg; } /* adjust78 no Loading beside Ready */
     window.__quotesGate76.enable=enable76;
     skip.addEventListener('click',function(){ window.__quotesSkip76=true;
       window.__quotesState75={status:'unavailable',count:0,first:'',last:'',error:'timeout — model-priced by choice',version:(window.__quotesState75?window.__quotesState75.version+1:1)};
       enable76('Quotes skipped by choice — Run ALL enabled, model-priced marks; summary names quotes unavailable (not comparable with quotes-ready totals).'); });
-    function tick76(){ var sec=Math.round((Date.now()-window.__quotesGate76.t0)/1000);
-      var stage=window.__historyStage76||'history/quotes';
+    function tick76(){ if(window.__quotesGate76.done) return;
+      var hs=window.__historyState77, qs=window.__quotesState75;
+      if((hs&&/ready|unavailable|failed|skipped/.test(hs.phase))||(qs&&/ready|unavailable/.test(qs.status))){ enable76(qs&&qs.status==='ready'?'History/quotes ready — click Run ALL.':'History ready, quotes unavailable — Run ALL enabled, model-priced marks labelled.'); return; } /* adjust78 settled: never Loading+Ready together */
+      var sec=Math.round((Date.now()-window.__quotesGate76.t0)/1000);
+      var stage=(hs&&hs.stage)||window.__historyStage76||'history/quotes';
       var msg='Loading '+stage+'… '+sec+'s — Run ALL enables when quotes state settles; summary will name ready/unavailable (deterministic totals). First load parses ~6.1 lakh quotes.';
-      if(note&&(/Not run yet|Loading/.test(note.textContent))) note.textContent=msg;
-      if(st) st.textContent=msg;
+      if(note&&(/Not run yet|Loading/.test(note.textContent))) note.textContent=msg; /* adjust78 ONE quotes status writer */
+      if(st&&/Loading/.test(st.textContent)) st.textContent='Backtest mode: All strategies (21) / Individual — history/quotes loading, see all-trades summary below.';
       runs.forEach(function(id){var b=$(id); if(b) b.title=msg;});
       if(sec>=10) skip.style.display=''; }
     tick76(); window.__quotesGate76.iv=setInterval(tick76,500);
