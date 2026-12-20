@@ -3346,7 +3346,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                   <div style="font-size:12.5px; font-weight:800; color:var(--text);">🔧 Adjustment Trades in this Backtest (like the video)</div>
                   <p style="margin:4px 0 8px; font-size:11px; color:var(--muted); line-height:1.5;">Step to any day (+1D / +7D / Play), then click an adjustment below. It is a <b>booked trade at that day's close</b>: the old leg is closed @ that day's ~model price, the new leg opens @ that day's ~model price, realised P&amp;L is banked, full costs + slippage are charged, and the replay continues with the new legs. This is <b>not</b> the old ±50 scenario reprice (that reset to Day 0). Weekly hedge legs carry their own expiry and cash-settle. Prices are Black-Scholes ~model marks on real observed spot/IV, not historical option closes.</p>
                   <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:11.5px; margin-bottom:8px; padding:7px 9px; border:1px solid #f2c94c; border-radius:4px; background:#fff8e1; color:#5b4a00;">
-                    <label style="font-weight:800;" title="When ON, running the simulation automatically books the adjustment trades (weekly hedge, rolls, shift, book profit) — same rules as paper trading live"><input type="checkbox" id="autoAdj63BtOn" checked onchange="autoAdj63BtToggle()"> 🤖 AUTO-ADD adjustment trades in this backtest</label>
+                    <label style="font-weight:800;" title="When ON, running the simulation automatically books the adjustment trades (weekly hedge, rolls, shift, book profit) — same rules as paper trading (live only in market hours with a live chain; otherwise last close)"><input type="checkbox" id="autoAdj63BtOn" checked onchange="autoAdj63BtToggle()"> 🤖 AUTO-ADD adjustment trades in this backtest</label>
                     <label title="Validated for Managed 1:4; OFF by default — the video had no stop"><input type="checkbox" id="autoAdj63BtStop" onchange="autoAdj63BtToggle()"> + 3×-credit stop</label>
                     <span id="autoAdj63BtStatus">Auto ON: Run Simulation and the hedge/roll/shift/book trades are booked for you in the ledger below. Untick for the plain backtest.</span>
                   </div>
@@ -3644,9 +3644,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <button class="btn primary" id="startPaperBtn" type="button">Start Paper Trade</button><button class="btn" id="paperPayoffJump67" type="button" title="Scroll to the loaded paper trade payoff graph at the bottom of this Paper Trade section">↓ Payoff graph (bottom)</button><span id="paperStartReason" role="status"></span>
             <button class="btn secondary" id="createPaperTradeBtn" type="button">Create New Trade</button>
             <button class="btn secondary" id="loadSamplePaperTradeBtn" type="button">Load Sample Trade</button>
-            <button class="btn danger" id="closePaperBtn" type="button" disabled>Close Trade</button>
-            <button class="btn" id="rollPaperBtn" type="button" disabled>Roll +50 pts</button>
-            <button class="btn" id="rollPaperDownBtn" type="button" disabled>Roll −50 pts</button>
+            <button class="btn danger" id="closePaperBtn" type="button" disabled title="Close unavailable — no open monitored paper trade">Close Trade</button>
+            <button class="btn" id="rollPaperBtn" type="button" disabled title="Roll unavailable — no open monitored paper trade">Roll +50 pts</button>
+            <button class="btn" id="rollPaperDownBtn" type="button" disabled title="Roll unavailable — no open monitored paper trade">Roll −50 pts</button>
             <button class="btn ghost" id="savePaperStrategyBtn" type="button" title="Save current strategy as paper trade template">Save Strategy</button>
             <button class="btn ghost" id="loadPaperStrategyBtn" type="button" title="Load a saved paper trade strategy">Load Strategy</button>
             <select id="savedPaperStrategiesSelect" style="min-width:200px; display:none;" aria-label="Saved paper trade strategies">
@@ -3657,7 +3657,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
 
           <!-- adjust63: AUTO adjustment trades in paper trading (live) -->
           <div id="autoAdj63Panel" style="border:1px solid #f2c94c; border-radius:6px; padding:10px 12px; margin:10px 0; background:var(--panel);">
-            <div style="font-size:12.5px; font-weight:800;">🤖 Auto adjustment trades — paper trading (live)</div>
+            <div id="paperLiveHead84" style="font-size:12.5px; font-weight:800;">🤖 Auto adjustment trades — paper trading (last close — not live)</div>
             <p style="margin:4px 0 8px; font-size:11px; color:var(--muted); line-height:1.5;">When ON, the builder checks every open paper trade every 15 seconds (tab open) and <b>automatically books the adjustment trade</b> when a rule triggers — same rules as the backtest auto mode and the video: <b>add weekly hedge</b> BUY naked-qty CE short+300 · <b>roll hedge</b> before its weekly expiry · <b>shift bought call +100</b> after a 300-pt fall · <b>book profit</b> (close all) at 80% of entry credit. Optional <b>3×-credit stop</b> (validated for the 1:4) is OFF by default — the video had no stop. Booked legs, prices (~ = model/last-close, never called live), banked P&amp;L and costs are written in the ledger below and saved with the trade. Paper only — no real order is placed.</p>
             <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:11.5px; margin-bottom:8px;">
               <label style="font-weight:800;"><input type="checkbox" id="autoAdj63On" checked> 🤖 AUTO-ADD adjustment trades</label>
@@ -3665,7 +3665,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               <label><input type="checkbox" id="autoAdj63Shift" checked> 💰 Shift +100 on −300 fall (lock profit)</label>
               <label><input type="checkbox" id="autoAdj63Book" checked> 💰 Book profit at 80% credit</label>
               <label title="Validated for Managed 1:4; OFF by default because the video strategy had no stop and a small-credit trade can dip past 3x credit on MTM noise"><input type="checkbox" id="autoAdj63Stop"> ⚠ 3×-credit stop (validated 1:4)</label>
-              <button class="btn small primary" type="button" id="autoAdj63RunBtn">▶ Run auto check now</button>
+              <button class="btn small primary" type="button" id="autoAdj63RunBtn" title="Runs one adjustment check now; if a rule triggers it books a PAPER adjustment (never a real order). When AUTO is OFF this is a manual one-off and still may book paper.">▶ Run auto check now</button>
             </div>
             <div id="autoAdj63Status" role="status" style="font-size:11px; line-height:1.5; padding:7px 9px; border:1px solid var(--border); border-radius:4px; background:#fff8e1; color:#5b4a00; margin-bottom:8px;">Auto adjustment: waiting for an open paper trade. Start one above — the weekly hedge is added automatically.</div>
             <div class="table-wrap" style="overflow-x:auto; border:1px solid var(--border); border-radius:4px;">
@@ -3745,7 +3745,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             </div>
             <!-- Round 3: one bar per open trade at its paper P&L. -->
             <div id="paperPnlChartWrap" style="margin-top:12px; display:none;">
-              <div style="font-weight:800; font-size:12px; margin-bottom:4px;">Open trades — live P&amp;L</div>
+              <div id="paperOpenHead84" style="font-weight:800; font-size:12px; margin-bottom:4px;">Open trades — paper P&amp;L (last close)</div>
               <canvas role="img" aria-label="paperPnlChart chart" id="paperPnlChart" height="180" style="width:100%;"></canvas>
             </div>
           </div>
@@ -7661,6 +7661,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       // the fresh-load mismatch case; otherwise they stay manual/typed,
       // protecting hand-typed entries saved at the nearest expiry.
       function initialEntrySync(expiries) {
+        /* adjust84: never reprice a restored adjustment preview — its
+           entry prices are the preview basis; drift would also endanger
+           Undo. Saved original stays untouched until Undo/deliberate load. */
+        if (state.__adjUndo71) { state.pendingEntrySync = false; state.legacyRestoredExpiry = null; return; }
         if (!state.legs.length) { state.pendingEntrySync = false; state.legacyRestoredExpiry = null; return; }
         if (state.legacyRestoredExpiry) {
           const legacyExpiry = state.legacyRestoredExpiry;
@@ -8552,7 +8556,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             const lot55 = number($('#lotSize')?.value) || 65;
             const creditTxt55 = premium === null ? 'credit/debit -- (entry prices incomplete)'
               : premium >= 0 ? `Credit collected <strong class="positive">+${formatMoney(premium)}</strong> (${(premium / lot55).toFixed(1)} pts)`
-              : `Debit paid <strong class="negative">${formatMoney(premium)}</strong> (${Math.abs(premium / lot55).toFixed(1)} pts)`;
+              : `Debit paid <strong class="negative">${formatMoney(Math.abs(premium))} (paid)</strong> (${Math.abs(premium / lot55).toFixed(1)} pts)`;
             const maxP55 = (stats.maxProfitUnlimited || stats.maxProfit === Infinity) ? 'Unlimited (uncapped)' : (stats.maxProfit !== null ? formatMoney(stats.maxProfit) : 'not calculated — entry prices incomplete');
             const maxL55 = (stats.maxLossUnlimited || stats.maxLoss === -Infinity) ? 'Unlimited (uncapped)' : (stats.maxLoss !== null ? formatMoney(stats.maxLoss) : 'not calculated — entry prices incomplete');
             takeEl55.innerHTML = `<strong>Amount to take this trade (1 set, as loaded):</strong> `
@@ -8566,7 +8570,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         }
 
         if (premium !== null) {
-          const label = premium >= 0 ? `${aggMark}+${formatMoney(premium)} (Credit)` : `${aggMark}${formatMoney(premium)} (Debit)`;
+          const label = premium >= 0 ? `${aggMark}+${formatMoney(premium)} (Credit — received)` : `${aggMark}${formatMoney(Math.abs(premium))} (Debit — paid)`; /* adjust84 debit unsigned */
           $('#mNetPremium').textContent = label;
           $('#mNetPremium').className = `v ${premium >= 0 ? 'positive' : 'negative'}`;
         } else {
@@ -8721,6 +8725,31 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         };
       }
       function adjEsc(v) { return String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+      /* adjust84 helpers: exact leg strings, identity incl expiry+entry,
+         net cashflow words, preview-undo persistence, live wording. */
+      const ADJ_UNDO_KEY84='nifty-adj-preview-undo84';
+      function legStr84(l,price,source,modeled){ if(!l||typeof l!=='object')return '— no leg'; const px=(price!==undefined?price:l.entryPrice);
+        const src=source||(l&&(l.entryPriceSource||(l.modeled?'model':null)))||null;
+        const pxTxt=(px==null||!Number.isFinite(Number(px)))?'— no quote':(((modeled||src==='model')?'~':'')+'₹'+Number(px).toFixed(2));
+        return String(l.action)+' '+(Number(l.qty)||1)+'× '+Number(l.strike).toLocaleString('en-IN')+' '+String(l.type)+' '+String(l.expiry||'')+' @ '+pxTxt+(src?' ('+src+((src==='model'||src==='last-close'||src==='cached')?', not live':'')+')':''); }
+      function norm84(legs,fb){ return (legs||[]).filter(l=>l&&typeof l==='object').map(l=>({action:l.action,type:l.type,strike:Number(l.strike),qty:Number(l.qty)||1,expiry:l.expiry||fb||'',entry:(l.entryPrice==null||!Number.isFinite(Number(l.entryPrice)))?null:Number(l.entryPrice)})).sort((x,y)=>[x.action,x.type,x.strike,x.expiry,x.qty].join(':').localeCompare([y.action,y.type,y.strike,y.expiry,y.qty].join(':'))); }
+      /* Booking identity: structure + entry price (±0.10). */
+      function sigMatch84(a,b,expA,expB){ const A=norm84(a,expA),B=norm84(b,expB); if(A.length!==B.length)return false;
+        return A.every((x,i)=>{const y=B[i]; return x.action===y.action&&x.type===y.type&&x.strike===y.strike&&x.qty===y.qty&&x.expiry===y.expiry&&((x.entry==null&&y.entry==null)||(x.entry!=null&&y.entry!=null&&Math.abs(x.entry-y.entry)<=0.10));}); }
+      /* Preview detection: STRUCTURE ONLY (action/type/strike/qty/expiry).
+         Preview legs are non-typed, so chain landing / initial sync can
+         reprice their entry by >₹0.10 — that drift must never be read as
+         a deliberate new load that clears Undo and publishes the preview
+         over the saved original. Entry stays in booking identity above. */
+      function structMatch84(a,b,expA,expB){ const A=norm84(a,expA),B=norm84(b,expB); if(A.length!==B.length)return false;
+        return A.every((x,i)=>{const y=B[i]; return x.action===y.action&&x.type===y.type&&x.strike===y.strike&&x.qty===y.qty&&x.expiry===y.expiry;}); }
+      function netCash84(v){ const n=Number(v)||0; return n>=0?'net credit '+formatMoney(Math.abs(n))+' (received)':'net debit '+formatMoney(Math.abs(n))+' (paid)'; }
+      function missingPx84(legs){ return (legs||[]).some(l=>l.entryPrice==null||!Number.isFinite(Number(l.entryPrice))||Number(l.entryPrice)<=0); }
+      function adjCosts84(n,lot){ return Math.round((n*20+0.5*(lot||65)*n)*100)/100; }
+      function persistUndo84(){ try{ if(state.__adjUndo71)localStorage.setItem(ADJ_UNDO_KEY84,JSON.stringify(state.__adjUndo71)); else localStorage.removeItem(ADJ_UNDO_KEY84);}catch(_){} }
+      function updatePaperLive84(){ const live=chainIsLive(); const h1=document.getElementById('paperLiveHead84'); if(h1)h1.textContent=live?'🤖 Auto adjustment trades — paper trading (live)':'🤖 Auto adjustment trades — paper trading (last close — not live)';
+        const h2=document.getElementById('paperOpenHead84'); if(h2)h2.textContent=live?'Open trades — live P&L':'Open trades — paper P&L (last close)'; return live; }
       function adjAdviceFor(legs, name, mtm, expiryStr) {
         const lot = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
         const spot = getSpot() || getAtm() || 0;
@@ -8799,9 +8828,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const verdict = PayoffMath.creditVerdict(
             { netPremium: a.plan.netPremium, maxProfit: a.stats.maxProfit === Infinity ? null : a.stats.maxProfit,
               maxLoss: a.stats.maxLoss === -Infinity ? null : a.stats.maxLoss, pop: a.stats.pop,
-              beSigma: a.beDistances.length ? Math.min(...a.beDistances.map((d) => Math.abs(d.sigma ?? 99))) : null },
+              beSigma: (a.beDistances||[]).length ? Math.min(...(a.beDistances||[]).map((d) => Math.abs(d.sigma ?? 99))) : null },
             { lotSize: number($('#lotSize')?.value) || 65, sigma: a.sigma });
-          deployHtml = `<div style="margin:6px 0;"><strong>Deploy check (before entry):</strong> net ${a.plan.credit > 0 ? 'credit ' + formatMoney(a.plan.credit) : 'debit ' + formatMoney(a.plan.debit)} · POP ${a.stats.pop != null && a.stats.pop >= 99.5 ? '— ≥99.5% suppressed (front/short-DTE, not deployable)' : (a.stats.pop != null ? a.stats.pop.toFixed(1) + '%' : '--')} (same as Strategy Analysis) /* adjust76 */ · credit verdict <strong>${adjEsc(verdict.grade)}</strong> <span class="muted">(${adjEsc(verdict.reason)} — heuristic, model-based, not validated)</span>. Plan before deploying: take profit ${a.plan.ptAmt ? '+' + formatMoney(a.plan.ptAmt) : '--'}, hard stop ${a.plan.stopAmt ? '−' + formatMoney(a.plan.stopAmt) : '--'}.</div>`;
+          deployHtml = `<div style="margin:6px 0;"><strong>Deploy check (before entry):</strong> ${netCash84(a.plan.credit > 0 ? a.plan.credit : -Math.abs(a.plan.debit))} · POP ${a.stats.pop != null && a.stats.pop >= 99.5 ? '— ≥99.5% suppressed (front/short-DTE, not deployable)' : (a.stats.pop != null ? a.stats.pop.toFixed(1) + '%' : '— n/a (no IV/spot)')} (same as Strategy Analysis) /* adjust76 */ · credit verdict <strong>${adjEsc(verdict.grade)}</strong> <span class="muted">(${adjEsc(verdict.reason)} — heuristic, model-based, not validated)</span>. Plan before deploying: take profit ${a.plan.ptAmt ? '+' + formatMoney(a.plan.ptAmt) : '— n/a'}, hard stop ${a.plan.stopAmt ? '−' + formatMoney(a.plan.stopAmt) : '— n/a'}.</div>`;
         }
         const trigHtml = a.triggers.map((t) => {
           const dist = t.distance === null || t.distance === undefined ? ''
@@ -8818,7 +8847,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // hedge / profit / loss-spot-tested), exact legs, cost, resulting
         // BE/max vs do-nothing, basis, status, Load preview + Undo.
         const lot71 = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
-        const mtmTxt57 = mtm === null ? '--' : formatMoney(mtm);
+        const mtmTxt57 = mtm === null ? '— n/a (no quote)' : formatMoney(mtm); /* adjust84 */
         const netShort58 = (type) => state.legs.filter(l=>l.type===type).reduce((t,l)=>t+(l.action==='SELL'?l.qty:-l.qty),0);
         const shortStrike58 = (type) => { const ss=state.legs.filter(l=>l.type===type&&l.action==='SELL').map(l=>Number(l.strike)); return ss.length?(type==='CE'?Math.min(...ss):Math.max(...ss)):null; };
         const snap58 = (x)=>Math.round(x/50)*50;
@@ -8827,8 +8856,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const pxTxt71 = (o) => (o.price==null||!(o.price>0)) ? '~₹0.05 (model floor — quote missing, check chain; Load reprices from chain/model, never ₹0.00)' : entrySourceMark(o.source||(o.modeled?'model':null))+'₹'+o.price.toFixed(2)+((o.modeled||o.source==='last-close'||o.source==='cached')?' (~'+(o.source||'model')+', not live)':'');
         const legLine71 = (action,qty,type,strike,expiry) => { const o=pxObj71(action,qty,type,strike,expiry); return {html:'<b>'+action+' '+qty+'× '+type+' '+Number(strike).toLocaleString('en-IN')+'</b> '+adjEsc(expiry||mainExp71||'')+' @ '+pxTxt71(o)+' ('+(qty*lot71)+' qty)', px:o}; };
         const clone71 = () => state.legs.map(l=>({...l}));
-        const bankedClose71 = (l) => { const o=pxObj71(l.action==='BUY'?'SELL':'BUY',l.qty,l.type,l.strike,legExpiry(l)); return o.price==null?0:(l.action==='BUY'?(o.price-Number(l.entryPrice||0)):(Number(l.entryPrice||0)-o.price))*l.qty*lot71; };
-        const costOpen71 = (action,qty,o) => o.price==null?0:(action==='BUY'?-1:1)*o.price*qty*lot71;
+        const bankedClose71 = (l) => { const o=pxObj71(l.action==='BUY'?'SELL':'BUY',l.qty,l.type,l.strike,legExpiry(l)); const px84=o.price==null?0.05:o.price; return (l.action==='BUY'?(px84-Number(l.entryPrice||0)):(Number(l.entryPrice||0)-px84))*l.qty*lot71; }; /* adjust84 math uses displayed ~₹0.05 floor; booking blocked when missing */
+        const costOpen71 = (action,qty,o) => (action==='BUY'?-1:1)*(o.price==null?0.05:o.price)*qty*lot71; /* adjust84 floor-consistent */
         const statsTxt71 = (legs,banked) => { if(!legs.length) return 'flat — banked '+formatMoney(banked||0)+', no open legs'; const front71=frontExpiryOf(legs.map(l=>({...l,expiry:l.expiry||mainExp71})))||mainExp71; const st=computePayoffStats({legs,lotSize:lot71,spot:getSpot()||getAtm()||25600,years:Math.max(0.001,timeToExpiryYearsFor(front71)),vol:atmIvDecimal()||0.15,payoffFn:(x)=>payoffAtFrontFor(legs,x,lot71)+(banked||0)}); const f=(v,unl)=>unl?'Unlimited (uncapped)':(v==null?'not calculated — leg price missing':formatMoney(v)); /* adjust82 */ return 'max profit '+f(st.maxProfit,st.maxProfitUnlimited)+' · max loss '+f(st.maxLoss,st.maxLossUnlimited)+' · BE '+(st.breakevens&&st.breakevens.length?st.breakevens.map(b=>Math.round(b).toLocaleString('en-IN')).join(', '):'none in range')+' @ front expiry '+front71+(front71!==mainExp71?' (weekly hedge expiry; main legs ~model-valued, tail returns after hedge expiry unless rolled)':'')+(banked?' · banked '+formatMoney(banked)+' included in this row':''); };
         const margin71 = (legs) => { try{ const m=PayoffMath.estimateMargin(legs,getSpot()||getAtm()||25600,lot71); return m&&Number.isFinite(m.totalMargin)?m.totalMargin:null; }catch(_){ return null; } };
         const doNothing71 = statsTxt71(state.legs,0);
@@ -8837,9 +8866,29 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         let seq71 = 0;
         const addRow71 = (section,title,trigger,lines,cost,resultLegs,banked,basis,status) => {
           const id='adj71_'+(++seq71);
-          reg71[id]={title,resultLegs,banked:banked||0};
+          /* adjust84: derive exact closed/opened strings + missing flag by
+             diffing builder legs vs result legs (qty/entry aware). */
+          const meta84=(()=>{ const closed=[],opened=[]; let missing=false;
+            const key84=l=>[l.action,l.type,Number(l.strike),l.expiry||legExpiry(l)||mainExp71||''].join(':');
+            const resPool=resultLegs.map(l=>({...l,_used84:false}));
+            const closeStr84=(l,qty)=>{ const o=pxObj71(l.action==='BUY'?'SELL':'BUY',qty,l.type,l.strike,legExpiry(l));
+              if(o.price==null)missing=true;
+              return legStr84({action:l.action==='BUY'?'SELL':'BUY',qty,strike:l.strike,type:l.type,expiry:legExpiry(l)},o.price,o.source||(o.modeled?'model':null),o.modeled); };
+            const openStr84=(l,qty)=>{ if(l.entryPrice==null||!(Number(l.entryPrice)>0))missing=true;
+              return legStr84({...l,qty,expiry:l.expiry||mainExp71},l.entryPrice,l.entryPriceSource||null,l.entryPriceSource==='model'); };
+            state.legs.forEach(l=>{ const m=resPool.find(r=>!r._used84&&key84(r)===key84(l));
+              if(!m){ closed.push(closeStr84(l,l.qty)); return; } m._used84=true;
+              const entryDiff84=(l.entryPrice==null)!==(m.entryPrice==null)||(l.entryPrice!=null&&m.entryPrice!=null&&Math.abs(Number(l.entryPrice)-Number(m.entryPrice))>0.10);
+              if(entryDiff84){ closed.push(closeStr84(l,l.qty)); opened.push(openStr84(m,m.qty)); }
+              else if(Number(m.qty)<Number(l.qty)) closed.push(closeStr84(l,Number(l.qty)-Number(m.qty)));
+              else if(Number(m.qty)>Number(l.qty)) opened.push(openStr84(m,Number(m.qty)-Number(l.qty))); });
+            resPool.filter(r=>!r._used84).forEach(r=>opened.push(openStr84(r,r.qty)));
+            if(missingPx84(resultLegs))missing=true;
+            const costs=adjCosts84(closed.length+opened.length,lot71);
+            return {closed,opened,missing,costs,closeAll:resultLegs.length===0}; })();
+          reg71[id]={title,resultLegs,banked:banked||0,...meta84};
           const mBefore=margin71(state.legs), mAfter=margin71(resultLegs);
-          rows71[section].push({id,title,trigger,lines:lines.join('<br>'),cost,result:statsTxt71(resultLegs,banked||0),
+          rows71[section].push({id,title,trigger,lines:lines.join('<br>'),cost,missing84:meta84.missing,costs84:meta84.costs,result:statsTxt71(resultLegs,banked||0),
             margin:(mBefore!=null&&mAfter!=null)?'est. margin '+formatMoney(mBefore)+' → '+formatMoney(mAfter)+' ('+(mAfter-mBefore>=0?'+':'')+formatMoney(mAfter-mBefore)+')':'est. margin n/a',
             basis,status});
         };
@@ -8915,8 +8964,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         window.__adj71={rows:rows71,reg:reg71,hedgeStatus:hedgeStatus71,doNothing:doNothing71};
         const section71=(key,head,note)=>'<details open style="margin:8px 0;border:1px solid var(--border);border-radius:8px;padding:8px;"><summary style="cursor:pointer;font-weight:800;">'+head+'</summary>'
           +(note?'<div class="muted" style="font-size:11px;margin:4px 0;">'+note+'</div>':'')
-          +'<div class="table-wrap"><table class="payoff-table adj-trades-table57 adj-exact58 adj71-table" style="width:100%;margin:4px 0;font-size:11px;"><thead><tr><th scope="col">Adjustment</th><th scope="col">When / trigger</th><th scope="col">Exact leg to BUY/SELL @ price</th><th scope="col">Cost (−) / credit (+) ₹</th><th scope="col">Resulting max / BE (vs do-nothing)</th><th scope="col">Basis</th><th scope="col">Status</th><th scope="col">Load</th></tr></thead><tbody>'
-          +rows71[key].map(r=>'<tr'+(r.status.startsWith('HIT NOW')||r.status.startsWith('DO NOW')?' style="background:rgba(220,38,38,0.12);font-weight:700;"':'')+'><td><b>'+adjEsc(r.title)+'</b></td><td>'+r.trigger+'</td><td>'+r.lines+'</td><td class="'+(r.cost>=0?'positive':'negative')+'">'+(r.cost>=0?'+':'')+formatMoney(r.cost)+'</td><td>'+adjEsc(r.result)+'<br><span class="muted">Do-nothing: '+adjEsc(doNothing71)+'</span>'+(r.margin?'<br><span class="muted">'+adjEsc(r.margin)+'</span>':'')+'</td><td>'+adjEsc(r.basis)+'</td><td>'+adjEsc(r.status)+'</td><td>'+(r.id?'<button class="btn small" type="button" onclick="loadAdj71(\''+r.id+'\',\'preview\')">Load preview</button> <button class="btn small ghost" type="button" onclick="loadAdj71(\''+r.id+'\',\'paper\')" title="Book into monitored paper trade only after explicit confirm — never a real order">Book in Paper…</button>':'—')+'</td></tr>').join('')
+          +'<div class="muted" style="font-size:10.5px;">LOAD column stays pinned at right — scroll → for LOAD if the table overflows.</div><div class="table-wrap adj-scroll84" style="overflow-x:auto;"><table class="payoff-table adj-trades-table57 adj-exact58 adj71-table" style="width:100%;margin:4px 0;font-size:11px;"><thead><tr><th scope="col">Adjustment</th><th scope="col">When / trigger</th><th scope="col">Exact leg to BUY/SELL @ price</th><th scope="col">Cashflow</th><th scope="col">Resulting max / BE (vs do-nothing)</th><th scope="col">Basis</th><th scope="col">Status</th><th scope="col" class="adj-load84">Load</th></tr></thead><tbody>'
+          +rows71[key].map(r=>'<tr'+(r.status.startsWith('HIT NOW')||r.status.startsWith('DO NOW')?' style="background:rgba(220,38,38,0.12);font-weight:700;"':'')+'><td><b>'+adjEsc(r.title)+'</b></td><td>'+r.trigger+'</td><td>'+r.lines+'</td><td class="'+(r.cost>=0?'positive':'negative')+'">'+netCash84(r.cost)+(r.missing84?'<br><span class="muted">estimate-only — leg price missing (~₹0.05 floor in math); Book in Paper blocked</span>':'')+'</td><td>'+adjEsc(r.result)+'<br><span class="muted">Do-nothing: '+adjEsc(doNothing71)+'</span>'+(r.margin?'<br><span class="muted">'+adjEsc(r.margin)+'</span>':'')+'</td><td>'+adjEsc(r.basis)+'</td><td>'+adjEsc(r.status)+'</td><td class="adj-load84">'+(r.id?'<button class="btn small" type="button" onclick="loadAdj71(\''+r.id+'\',\'preview\')">Load preview</button> <button class="btn small ghost" type="button" onclick="loadAdj71(\''+r.id+'\',\'paper\')" title="Book into monitored paper trade only after explicit confirm — never a real order">Book in Paper…</button>':'—')+'</td></tr>').join('')
           +'</tbody></table></div></details>';
         const undo71=state.__adjUndo71?'<div style="margin:6px 0;"><button class="btn small" type="button" onclick="undoAdj71()">↩ Undo adjustment preview — restore original legs</button> <span class="muted">Preview loaded: '+adjEsc(state.__adjUndo71.title)+' (banked '+formatMoney(state.__adjUndo71.banked||0)+' in adjustment row; Builder payoff = open legs only) — monitored paper trade unchanged unless you Book in Paper with confirm.</span></div>':'';
         const adjTable57='<div style="margin:8px 0;"><strong>Adjustments — very clear, exact leg &amp; price, Load option each (loaded trade only)</strong>'
@@ -8930,8 +8979,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const s = a.suggested;
           suggHtml = `<div style="margin:6px 0;"><strong>Suggested adjustment:</strong> ${adjEsc(s.description)}`;
           if (s.legs && s.legs.length) {
-            suggHtml += '<br>' + s.legs.map((l) => `${adjEsc(l.action)} ${adjEsc(l.qty)}× ${adjEsc(l.type)} ${Number(l.strike).toLocaleString('en-IN')}${l.expiry ? ' ' + adjEsc(l.expiry) : ''} @ ${l.entryPrice === null || l.entryPrice === undefined ? '--' : (l.modeled ? '~' : '') + Number(l.entryPrice).toFixed(2)}`).join(' · ');
-            if (s.estNet !== null && s.estNet !== undefined) suggHtml += `<br>Est. ${s.estNet >= 0 ? 'credit' : 'cost'} to adjust now: <strong>${s.modeled ? '~' : ''}${formatMoney(Math.abs(s.estNet))}</strong>${s.modeled ? ' (~model prices)' : ''} · resulting max profit <strong>${fmtExt(s.resultMaxProfit,s.resultMaxProfitUnlimited)}</strong> / max loss <strong>${fmtExt(s.resultMaxLoss,s.resultMaxLossUnlimited)}</strong> (expiry, incl. banked ${s.bankedRealized==null?'--':formatMoney(s.bankedRealized)} from closing old legs, est. costs ${formatMoney(s.estCosts||0)}). Do-nothing: max profit <strong>${fmtExt(s.doNothing&&s.doNothing.maxProfit,s.doNothing&&s.doNothing.maxProfitUnlimited)}</strong> / max loss <strong>${fmtExt(s.doNothing&&s.doNothing.maxLoss,s.doNothing&&s.doNothing.maxLossUnlimited)}</strong> — adjust only if resulting beats do-nothing after costs.`;
+            suggHtml += '<br>' + s.legs.map((l) => `${adjEsc(l.action)} ${adjEsc(l.qty)}× ${adjEsc(l.type)} ${Number(l.strike).toLocaleString('en-IN')}${l.expiry ? ' ' + adjEsc(l.expiry) : ''} @ ${l.entryPrice === null || l.entryPrice === undefined ? '— no quote' : (l.modeled ? '~' : '') + '₹' + Number(l.entryPrice).toFixed(2)}`).join(' · ');
+            if (s.estNet !== null && s.estNet !== undefined) suggHtml += `<br>Est. cashflow to adjust now: <strong>${s.modeled ? '~' : ''}${netCash84(s.estNet)}</strong>${s.modeled ? ' (~model prices)' : ''} · resulting max profit <strong>${fmtExt(s.resultMaxProfit,s.resultMaxProfitUnlimited)}</strong> / max loss <strong>${fmtExt(s.resultMaxLoss,s.resultMaxLossUnlimited)}</strong> (expiry, incl. banked ${s.bankedRealized==null?'— n/a (no quote)':formatMoney(s.bankedRealized)} from closing old legs, est. costs ${formatMoney(s.estCosts||0)}). Do-nothing: max profit <strong>${fmtExt(s.doNothing&&s.doNothing.maxProfit,s.doNothing&&s.doNothing.maxProfitUnlimited)}</strong> / max loss <strong>${fmtExt(s.doNothing&&s.doNothing.maxLoss,s.doNothing&&s.doNothing.maxLossUnlimited)}</strong> — adjust only if resulting beats do-nothing after costs.`;
             suggHtml += ` <button class="btn small" type="button" id="adjLoadBtn">Load adjustment legs (preview)</button>`;
           }
           suggHtml += '</div>';
@@ -8939,13 +8988,13 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         body.innerHTML =
           `<div style="display:flex; gap:14px; flex-wrap:wrap; align-items:baseline;">`
           + `<span style="font-size:16px; font-weight:800; color:${callColor};">CALL: ${adjEsc(__call25)}</span>`
-          + `<span class="muted">${adjEsc(state.activeTemplateName || 'Custom legs')} · ${adjEsc(a.family)} · spot ${a.spot ? Math.round(a.spot).toLocaleString('en-IN') : '--'} · expiry ${adjEsc(a._legExpiry || '--')} (${a.dte !== null && a.dte !== undefined ? Math.round(a.dte) + ' DTE' : '-- DTE'}) · ATM IV ${a._ivPct ? a._ivPct.toFixed(1) + '%' : '--'}${a._greeks ? ' · Δ ' + a._greeks.delta.toFixed(0) + ' · θ/day ' + formatMoney(a._greeks.theta) : ''}</span></div>`
+          + `<span class="muted">${adjEsc(state.activeTemplateName || 'Custom legs')} · ${adjEsc(a.family)} · spot ${a.spot ? Math.round(a.spot).toLocaleString('en-IN') : '— n/a (no quote)'} · expiry ${adjEsc(a._legExpiry || '— n/a')} (${a.dte !== null && a.dte !== undefined ? Math.round(a.dte) + ' DTE' : '— n/a DTE'}) · ATM IV ${a._ivPct ? a._ivPct.toFixed(1) + '%' : '— n/a'}${a._greeks ? ' · Δ ' + a._greeks.delta.toFixed(0) + ' · θ/day ' + formatMoney(a._greeks.theta) : ''}</span></div>`
           + (!state.activeTemplateName && state.templateDowngradeNote ? `<div style="margin:4px 0; color:var(--amber);">Custom legs — ${adjEsc(state.templateDowngradeNote)}; triggers below are heuristic.</div>` : '')
           + (a._expiryMismatch ? `<div style="margin:4px 0; color:var(--amber);">Legs at ${adjEsc(a._legExpiry)}; selector ${adjEsc(a._selectorExpiry)} — reload strategy to re-price at the selector expiry. Advisor DTE/MTM use the leg expiry.</div>` : '')
           + (fresh ? '<div style="margin:4px 0;"><b>Hypothetical loaded legs — not an open trade</b> (MTM ≈ ₹0 at entry prices).</div>' : '')
           + (__tenorBad25 ? '<div class="negative" style="margin:4px 0;"><b>Outside the validated tenor:</b> do not treat HOLD/plan levels as the validated trade — switch to a 38–52 DTE expiry first.</div>' : '')
           + `<div style="margin:4px 0;">${adjEsc(a.reason)}</div>`
-          + `<div class="muted" style="margin:4px 0;">MTM ${mtm === null ? '--' : (mtmModel ? '~' : '') + formatMoney(mtm)} (${pctExt83(a.mtmPctMaxProfit, !!(a.stats && a.stats.maxProfitUnlimited), 'max profit unlimited')} of max profit · ${pctExt83(a.mtmPctMaxLoss, !!(a.stats && a.stats.maxLossUnlimited), 'loss uncapped')} of max loss${a.mtmPctCredit !== null ? ' · ' + pct(a.mtmPctCredit) + ' of credit' : ''}) · breakeven(s) ${a.stats && a.stats.breakevens.length ? a.stats.breakevens.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : '--'}${a.beDistances.length ? ' (' + a.beDistances.map((d) => (d.pts >= 0 ? '+' : '') + Math.round(d.pts).toLocaleString('en-IN') + ' pts' + (d.sigma !== null ? ' / ' + d.sigma.toFixed(2) + 'σ' : '')).join(' · ') + ')' : ''}</div>`
+          + `<div class="muted" style="margin:4px 0;">MTM ${mtm === null ? '— n/a (no quote)' : (mtmModel ? '~' : '') + formatMoney(mtm)} (${pctExt83(a.mtmPctMaxProfit, !!(a.stats && a.stats.maxProfitUnlimited), 'max profit unlimited')} of max profit · ${pctExt83(a.mtmPctMaxLoss, !!(a.stats && a.stats.maxLossUnlimited), 'loss uncapped')} of max loss${a.mtmPctCredit !== null ? ' · ' + pct(a.mtmPctCredit) + ' of credit' : ''}) · breakeven(s) ${a.stats && a.stats.breakevens.length ? a.stats.breakevens.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : 'none in range'}${(a.beDistances||[]).length ? ' (' + (a.beDistances||[]).map((d) => (d.pts >= 0 ? '+' : '') + Math.round(d.pts).toLocaleString('en-IN') + ' pts' + (d.sigma !== null ? ' / ' + d.sigma.toFixed(2) + 'σ' : '')).join(' · ') + ')' : ''}</div>`
           + deployHtml
           + (a.validated ? `<div style="margin:4px 0;"><strong>${adjEsc(a.validated.label)}:</strong> ${adjEsc(a.validated.figures)}${a.dte !== null && a.dte !== undefined && (a.dte < 38 || a.dte > 52) ? ' <strong style="color:var(--amber);">⚠ Validated at ~45 DTE — current expiry is ' + Math.round(a.dte) + ' DTE, so entry credit/plan levels differ; select a ~45-DTE expiry for the validated trade.</strong>' : ''}</div>` : '')
           + `<div class="muted" style="margin:4px 0;">${a.heuristic ? 'Heuristic — not backtested. ' : ''}Triggers marked [heuristic] are rules of thumb, not validated management; [VALIDATED] triggers are the tested rule for this card.</div>`
@@ -8979,30 +9028,51 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (mode === 'paper') {
           const trade = monitoredPaperTrade();
           if (!trade) { toast('No open monitored paper trade — Load preview instead, or start Paper Trade first.'); return false; }
-          const ok = typeof confirm === 'function' ? confirm('Book adjustment into monitored PAPER trade "' + trade.name + '"?\n\n' + reg.title + '\nBanked P&L ' + formatMoney(reg.banked || 0) + ' will be added to realized roll P&L and positions replaced with resulting legs.\n\nPaper only — no real order.') : false;
+          /* adjust84 checks BEFORE confirm: preview, missing, identity. */
+          if (state.__adjUndo71) { toast('Paper booking blocked: an adjustment preview is loaded and this row was computed on preview legs — Undo the preview first, then Book in Paper from the original legs. Nothing changed.'); return false; }
+          if (reg.missing || missingPx84(reg.resultLegs)) { toast('Paper booking blocked: a leg price is missing (shown ~₹0.05 model floor, estimate-only) — wait for a quote/model price for every leg. Nothing changed; no null entry written.'); return false; }
+          if (!sigMatch84(trade.positions||[], state.legs, trade.expiry, state.expiry)) { toast('Paper booking blocked: monitored paper legs differ from Builder legs this adjustment was computed from (action/strike/qty/expiry/entry price) — load paper trade into Builder first. Nothing changed.'); return false; }
+          const lot84 = Number(trade.lotSize) || number($('#lotSize')?.value) || 65;
+          const costs84 = reg.costs!=null?reg.costs:adjCosts84((reg.closed||[]).length+(reg.opened||[]).length,lot84);
+          const bankedNet84 = Math.round(((reg.banked||0)-costs84)*100)/100;
+          const ok = typeof confirm === 'function' ? confirm('Book adjustment into monitored PAPER trade "' + trade.name + '"?\n\n' + reg.title + '\nClosed: ' + ((reg.closed||[]).join('; ')||'none') + '\nOpened: ' + ((reg.opened||[]).join('; ')||'none') + '\nBanked P&L ' + formatMoney(reg.banked||0) + ' − est. costs ' + formatMoney(costs84) + ' (₹20/leg + 0.5pt slippage, same as auto) = ' + formatMoney(bankedNet84) + ' added to realized roll P&L; positions replaced with resulting legs.\n\nPaper only — no real order.') : false;
           if (!ok) { toast('Paper booking cancelled — nothing changed.'); return false; }
-          const sig71=(legs)=>legs.map(l=>[l.action,l.type,l.strike,l.qty].join(':')).sort().join('|');
-          if (sig71(trade.positions||[]) !== sig71(state.__adjUndo71 ? state.__adjUndo71.legs : state.legs)) { toast('Paper booking blocked: monitored paper legs differ from Builder legs this adjustment was computed from — load paper trade into Builder first. Nothing changed.'); return false; }
-          trade.positions = reg.resultLegs.map((l) => ({ action:l.action, type:l.type, strike:Number(l.strike), qty:Number(l.qty||1), entryPrice:l.entryPrice, expiry:l.expiry||trade.expiry }));
-          trade.realizedRollPnl = (Number(trade.realizedRollPnl)||0) + (reg.banked||0);
-          if (!trade.positions.length) trade.status='closed';
-          trade.autoLedger63 = [...(trade.autoLedger63||[]), { at:new Date().toISOString(), iso:new Date().toISOString().slice(0,10), label:'Manual adjustment booked (adjust71): '+reg.title, reason:reg.title, closed:[], opened:trade.positions, banked:reg.banked||0, costs:0, spot:getSpot()||null, source:'adjust71-manual' }];
+          const origPositions84 = (trade.positions||[]).map(l=>({...l}));
+          const entryNet84 = origPositions84.reduce((t,l)=>t+(l.action==='SELL'?1:-1)*Number(l.entryPrice||0)*(Number(l.qty)||1)*lot84,0);
+          trade.positions = reg.resultLegs.map((l) => ({ action:l.action, type:l.type, strike:Number(l.strike), qty:Number(l.qty||1), entryPrice:Number(l.entryPrice), expiry:l.expiry||trade.expiry, entryPriceSource:l.entryPriceSource||null }));
+          trade.realizedRollPnl = Math.round(((Number(trade.realizedRollPnl)||0) + bankedNet84)*100)/100;
+          if (!trade.positions.length) { /* adjust84 close-all booking */
+            trade.status='closed'; trade.closedAt=localIsoDate();
+            trade.entryNet=Math.round(entryNet84*100)/100;
+            trade.closeNet=Math.round((entryNet84-(reg.banked||0))*100)/100;
+            trade.closePnl=trade.realizedRollPnl;
+            trade.closedPositions84=origPositions84;
+            if (state.activePaperTradeId === trade.id) state.activePaperTradeId = null;
+          }
+          trade.autoLedger63 = [...(trade.autoLedger63||[]), { at:Date.now(), iso:localIsoDate(), label:'Manual adjustment booked (adjust84): '+reg.title, reason:reg.title, closed:[...(reg.closed||[])], opened:[...(reg.opened||[])], banked:bankedNet84, costs:Math.round(costs84), spot:getSpot()||null, source:chainIsLive()?'live chain':'last close / ~model' }];
+          trade.events = trade.events || [];
+          trade.events.unshift({ at:Date.now(), text:'Manual adjustment booked: '+reg.title+': '+[...(reg.closed||[]),...(reg.opened||[])].join(' · ')+' — banked '+formatMoney(bankedNet84)+' after est. costs '+formatMoney(costs84)+'. Paper only.' });
           savePaperTrades(); renderPaperTrade(); renderAll();
-          toast('Booked in Paper: ' + reg.title + ' · banked ' + formatMoney(reg.banked||0) + ' — paper only, no real order.');
+          toast('Booked in Paper: ' + reg.title + ' · banked ' + formatMoney(bankedNet84) + ' after est. costs ' + formatMoney(costs84) + ' — paper only, no real order.');
           return true;
         }
-        if (!state.__adjUndo71) state.__adjUndo71 = { legs: state.legs.map((l)=>({...l})), name: state.activeTemplateName, title: reg.title, banked: reg.banked||0, expiry: state.expiry, downgrade: state.templateDowngradeNote };
-        state.legs = reg.resultLegs.map((l) => ({ action:l.action, type:l.type, strike:Number(l.strike), qty:Number(l.qty||1),
+        const previewLegs84 = reg.resultLegs.map((l) => ({ action:l.action, type:l.type, strike:Number(l.strike), qty:Number(l.qty||1),
           entryPrice:l.entryPrice==null?null:Number(l.entryPrice), entryPriceManual:true, entryPriceTyped:false,
           entryPriceSource:l.entryPriceSource||null, entryIv:l.entryIv??null, expiry:l.expiry||null }));
+        if (!state.__adjUndo71) state.__adjUndo71 = { legs: state.legs.map((l)=>({...l})), name: state.activeTemplateName, title: reg.title, banked: reg.banked||0, expiry: state.expiry, downgrade: state.templateDowngradeNote, previewLegs: previewLegs84 };
+        else { state.__adjUndo71.title=reg.title; state.__adjUndo71.banked=reg.banked||0; state.__adjUndo71.previewLegs=previewLegs84; }
+        state.legs = previewLegs84.map(l=>({...l}));
+        state.pendingEntrySync=false; state.legacyRestoredExpiry=null; /* adjust84 no initial-sync reprice of preview */
+        persistUndo84(); /* adjust84 original + Undo survive reload; publish suppressed during preview */
         clearSelectedStrategy();
-        toast('Adjustment preview loaded: ' + reg.title + ' · banked ' + formatMoney(reg.banked||0) + ' shown in adjustment row (Builder payoff = open legs only) — Undo in Adjustment Advisor restores original legs. Monitored paper trade unchanged.');
+        toast('Adjustment preview loaded: ' + reg.title + (reg.missing?' · ESTIMATE-ONLY — a leg price is missing (~₹0.05 floor in math); Book in Paper is blocked until every leg prices.':'') + ' · banked ' + formatMoney(reg.banked||0) + ' shown in adjustment row (Builder payoff = open legs only) — Undo in Adjustment Advisor restores original legs (also after reload). Monitored paper trade unchanged; saved builder legs not overwritten.');
         renderAll();
         return true;
       };
       window.undoAdj71 = function () {
         const u = state.__adjUndo71; if (!u) { toast('Nothing to undo.'); return false; }
         state.legs = u.legs.map((l)=>({...l})); state.activeTemplateName = u.name; if(u.expiry) state.expiry=u.expiry; state.templateDowngradeNote=u.downgrade||null; state.__adjUndo71 = null;
+        persistUndo84();
         toast('Adjustment preview undone — original legs restored.');
         renderAll(); return true;
       };
@@ -9731,7 +9801,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         });
         const netAt = (prices) => prices.some((x) => x === null) ? null : PayoffMath.netPremiumAt(state.legs, prices, lot);
         const netLtp = netAt(ltpPrices), netMid = netAt(midPrices), netWorst = netAt(worstPrices);
-        const netTxt = (v) => v === null ? '-- (incomplete feed)' : `${v >= 0 ? '+' : ''}${formatMoney(v)} ${v >= 0 ? 'credit' : 'debit'}`;
+        const netTxt = (v) => v === null ? '— n/a (incomplete feed)' : netCash84(v); /* adjust84 */
         const liquidity = `<h4 style="margin:12px 0 4px;">Liquidity (${escHtml66(PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label)}; ~ = stale bid/ask outside no-arbitrage bounds, excluded from mid/worst)</h4>`
           + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">Leg</th><th scope="col" class="num">LTP</th><th scope="col" class="num">Bid</th><th scope="col" class="num">Ask</th><th scope="col" class="num">Spread % mid</th><th scope="col" class="num">Volume</th><th scope="col" class="num">OI</th></tr></thead><tbody>${liqRows}</tbody></table></div>`
           + `<div>Net premium at LTP: <strong>${netTxt(netLtp)}</strong> · at mid: <strong>${netTxt(netMid)}</strong> · crossing the spread (sell bid / buy ask): <strong>${netTxt(netWorst)}</strong>${netMid !== null && netWorst !== null ? ` — spread cost vs mid ${formatMoney(netMid - netWorst)}` : ''}.</div>`
@@ -10160,7 +10230,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           return `<tr${isBest ? ' style="background:rgba(34,197,94,0.14);"' : ''}>`
             + `<td><strong>${escOptRoll(r.label)}</strong><br><span class="muted" style="font-size:10.5px;">${flags}</span></td>`
             + `<td class="num">${r.kind === 'close' ? '— (flat)' : escOptRoll(expirySummaryText(r.resultLegs.length ? r.resultLegs : legs))}</td>`
-            + `<td class="num">${r.kind === 'hold' ? '—' : signedMoney(r.execNet) + (r.execNet >= 0 ? ' credit' : ' debit')}</td>`
+            + `<td class="num">${r.kind === 'hold' ? '—' : netCash84(r.execNet)}</td>`
             + `<td class="num">${r.estCosts ? formatMoney(r.estCosts) + ' est.' : '—'}</td>`
             + `<td class="num">${r.bankedRealized ? signedMoney(r.bankedRealized) : '—'}</td>`
             + `<td class="num">${maxTxt(r.combinedMaxProfit, tailUnl82(r.resultLegs).profit, r.combinedMaxLoss)}</td>`
@@ -12531,11 +12601,11 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <td>${status}</td>
             <td class="num">${figs ? `${formatMoney(figs.entryNet)} → ${figs.currentNet === null ? '—' : (figs.perLeg.some((pl) => pl.modeled) ? '~' : '') + formatMoney(figs.currentNet)}` : '—'}</td>
             <td class="num ${pnl === null ? '' : (pnl >= 0 ? 'positive' : 'negative')}"><strong>${pnl === null ? '—' : ((figs && figs.perLeg.some((pl) => pl.modeled)) ? '~' : '') + formatMoney(pnl)}</strong></td>
-            <td class="num">${pop === null || pop === undefined ? '—' : pop>=99.5 ? '— ≥99.5% suppressed' : pop.toFixed(1) + '%'}</td> <!-- adjust76 saved paper POP -->
+            <td class="num">${isClosed ? '— closed' : popLabel76(pop, t.positions)}</td> <!-- adjust84 saved POP mixed/front + >=99.5 suppressed, same as dashboard -->
             <td style="white-space:nowrap;">${isClosed ? `<button class="btn small ghost" data-pt-act="legs" data-pt-id="${pfEsc(t.id)}">${__expandedClosedTrades.has(t.id) ? 'Hide legs' : 'Legs'}</button> ` : `<button class="btn small ghost" data-pt-act="monitor" data-pt-id="${pfEsc(t.id)}">Monitor</button> <button class="btn small ghost" data-pt-act="close" data-pt-id="${pfEsc(t.id)}">Close</button> <button class="btn small ghost" data-pt-act="editexpiry" data-pt-id="${pfEsc(t.id)}">Edit Expiry</button> `}<button class="btn small ghost" data-pt-act="load" data-pt-id="${pfEsc(t.id)}">Load</button> <button class="btn small ghost" data-pt-act="delete" data-pt-id="${pfEsc(t.id)}">Delete</button></td>
           </tr>`;
           if (!isClosed || !__expandedClosedTrades.has(t.id)) return row;
-          const legRows = (t.positions || []).map((p) => `<tr><td>${pfEsc(p.action)}</td><td>${pfEsc(p.strike)}</td><td>${pfEsc(p.type)}</td><td>${pfEsc(p.qty)}x</td><td class="num">₹${Number(p.entryPrice).toFixed(2)}</td></tr>`).join('');
+          const legRows = ((t.positions && t.positions.length) ? t.positions : (t.closedPositions84 || [])).map((p) => /* adjust84 closed legs recoverable */ `<tr><td>${pfEsc(p.action)}</td><td>${pfEsc(p.strike)}</td><td>${pfEsc(p.type)}</td><td>${pfEsc(p.qty)}x</td><td class="num">₹${Number(p.entryPrice).toFixed(2)}</td></tr>`).join('');
           const nets = (t.entryNet != null && t.closeNet != null) ? `Entry net ${formatMoney(t.entryNet)} → close net ${formatMoney(t.closeNet)} · ` : '';
           return row + `<tr><td colspan="8" style="background:var(--panel-alt); font-size:11px; padding:8px 12px;"><strong>Closed legs</strong> — ${nets}close P&L ${t.closePnl === null || t.closePnl === undefined ? '—' : formatMoney(t.closePnl)}<table class="legs" style="margin-top:6px;"><thead><tr><th scope="col">Action</th><th scope="col">Strike</th><th scope="col">Type</th><th scope="col">Qty</th><th scope="col" class="num">Entry ₹</th></tr></thead><tbody>${legRows}</tbody></table></td></tr>`;
         }).join('');
@@ -12563,6 +12633,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (savePaperBtn) { savePaperBtn.disabled = !state.legs.length || !state.legs.every(hasEntryPrice);
           savePaperBtn.title = savePaperBtn.disabled ? 'Load a strategy with entry prices first' : 'Save current legs as paper trade'; }
         // adjust24: Start button always explains itself.
+        updatePaperLive84(); /* adjust84 conditional live wording */
+        if (closeBtn) closeBtn.title = active ? 'Close the monitored paper trade (paper only — no real order)' : 'Close unavailable — no open monitored paper trade';
+        if (rollBtn) rollBtn.title = active ? 'Roll monitored paper legs +50 pts at current prices (paper only)' : 'Roll unavailable — no open monitored paper trade';
+        if (rollDownBtn) rollDownBtn.title = active ? 'Roll monitored paper legs −50 pts at current prices (paper only)' : 'Roll unavailable — no open monitored paper trade';
         const __reason = $('#paperStartReason');
         const __startReason = active ? 'A paper trade is already being monitored — Close it or use Create New Trade / Save Paper Trade to add another.'
           : !state.legs.length ? 'Load a strategy first, then Start.'
@@ -12627,8 +12701,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 <td><strong>${pfEsc(pl.strike)}</strong></td>
                 <td><span class="badge ${pl.type === 'CE' ? 'teal' : 'rose'}">${pfEsc(pl.type)}</span></td>
                 <td>${pfEsc(pl.qty)}x</td>
-                <td class="num">₹${Number(pl.entryPrice).toFixed(2)}</td>
-                <td class="num"${ltpTitle}>₹${ltp !== null ? (pl.modeled ? '~' : '') + Number(ltp).toFixed(2) : '--'}</td>
+                <td class="num">${pl.entryPrice==null||!Number.isFinite(Number(pl.entryPrice)) ? '— no quote' : '₹'+Number(pl.entryPrice).toFixed(2)}</td>
+                <td class="num"${ltpTitle}>${ltp !== null && ltp !== undefined ? '₹' + (pl.modeled ? '~' : '') + Number(ltp).toFixed(2) : '— no quote'}</td>
                 <td class="num ${pl.legPnl === null ? '' : (pl.legPnl >= 0 ? 'positive' : 'negative')}"><strong>${pl.legPnl === null ? '—' : formatMoney(pl.legPnl)}</strong>${legBar}</td>
                 <td class="num ${retPct === null ? '' : (retPct >= 0 ? 'positive' : 'negative')}">${retPct === null ? '—' : `${retPct >= 0 ? '+' : ''}${retPct.toFixed(1)}%`}</td>
               </tr>
@@ -12733,7 +12807,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             const dteEl = $('#ptDte');
             if (dteEl) { dteEl.textContent = dte === null ? '— no expiry' : `${dte} Days · ${active.expiry || ''}`; dteEl.title = 'DTE computed from trade expiry ' + (active.expiry || '—') + ' (not builder selector)'; }
             const days5El = $('#ptDaysTo5Dte');
-            if (days5El) days5El.textContent = daysTo5 === null ? '--' : (daysTo5 > 0 ? `${daysTo5} days` : 'Reached — close');
+            if (days5El) { days5El.textContent = daysTo5 === null ? '— n/a (no expiry)' : (daysTo5 > 0 ? `${daysTo5} days` : 'Reached — close'); days5El.title = daysTo5 === null ? 'Trade expiry missing — days to 5 DTE cannot be calculated' : 'Days until trade reaches 5 DTE'; } /* adjust84 */
             const popEl = $('#ptPop');
             if (popEl) { popEl.textContent = popLabel76(stats.pop, active.positions); popEl.title = 'POP model at trade expiry; >=99.5% or mixed/front-expiry basis suppressed — not deployable probability'; } // adjust76
 
@@ -12803,7 +12877,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const beTxt = stats.breakevens && stats.breakevens.length ? stats.breakevens.map(b=>format(Math.round(b))).join(' / ') : '— none in range';
         const maxPTxt = stats.maxProfitUnlimited ? 'Unlimited (uncapped upside)' : (stats.maxProfit==null ? 'not calculated — entry prices incomplete' : formatMoney(Math.round(stats.maxProfit))); /* adjust82 flag, not null-guessing */
         const maxLTxt = stats.maxLossUnlimited ? 'Unlimited (uncapped tail — loss continues)' : (stats.maxLoss==null ? 'not calculated — entry prices incomplete' : formatMoney(Math.round(stats.maxLoss)));
-        const unpriced67 = legs.some(l=>!(l.entryPrice>0)); const creditTxt = unpriced67 ? 'waiting for entry prices (~model/quote)' : figs.entryNet>=0 ? 'Credit '+formatMoney(Math.round(figs.entryNet)) : 'Debit '+formatMoney(Math.round(-figs.entryNet));
+        const unpriced67 = legs.some(l=>!(l.entryPrice>0)); const creditTxt = unpriced67 ? 'waiting for entry prices (~model/quote)' : netCash84(Math.round(figs.entryNet));
         const anyModeled = figs.perLeg.some(pl=>pl.modeled);
         const mtmTxt = figs.pnl==null ? '— (quote missing)' : ((anyModeled?'~model ':'')+formatMoney(Math.round(figs.pnl)));
         const spotTxt = spot>0 ? format(spot,2)+' ('+(chainIsLive()?'live':'last close')+')' : '—';
@@ -13585,7 +13659,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               + `<tr style="font-weight:800;border-top:2px solid var(--border);"><td>Net (per set)</td><td></td><td class="num"></td><td class="num"></td>`
               + `<td class="num">${netG56.delta.toFixed(0)}</td><td class="num">${netG56.gamma.toFixed(2)}</td>`
               + `<td class="num">${formatMoney(netG56.theta)}</td><td class="num">${formatMoney(netG56.vega)}</td><td class="num"></td>`
-              + `<td class="num">${netPrem56 >= 0 ? '+' : ''}${formatMoney(netPrem56)} ${netPrem56 >= 0 ? 'credit' : 'debit'}</td></tr>`
+              + `<td class="num">${netCash84(netPrem56)}</td></tr>`
               + '</tbody></table></div></div>';
             const net = priced.reduce((sum, l) => sum + (l.action === 'SELL' ? 1 : -1) * (Number(l.entryPrice) || 0) * l.qty * lot, 0);
             netHtml = `<span><strong>${net >= 0 ? 'Credit collected' : 'Debit paid'}:</strong> ${formatMoney(Math.abs(net))} (${Math.abs(net / lot).toFixed(1)} pts)${loaded ? ' (entry)' : ' (preview at current LTP/~model)'}</span>`;
@@ -13622,12 +13696,12 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             // Adjust55: all check-data as tiles — credit, profit, gamma, rest.
             const tile55 = (k, v, cls) => `<div style="border:1px solid var(--border);border-radius:6px;padding:5px 7px;min-width:104px;flex:1;"><div class="muted" style="font-size:9.5px;text-transform:uppercase;letter-spacing:.04em;">${k}</div><div class="${cls || ''}" style="font-weight:800;font-size:12.5px;">${v}</div></div>`;
             statsHtml = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;">`
-              + tile55(net >= 0 ? 'Credit collected' : 'Debit paid', unpriced82 ? 'not calculated — preview legs unpriced' : `${net >= 0 ? '+' : '-'}${formatMoney(Math.abs(net))} · ${Math.abs(net / lot).toFixed(1)} pts`, net >= 0 ? 'positive' : 'negative')
+              + tile55(net >= 0 ? 'Credit collected' : 'Debit paid', unpriced82 ? 'not calculated — preview legs unpriced' : `${formatMoney(Math.abs(net))} (${net >= 0 ? 'received' : 'paid'}) · ${Math.abs(net / lot).toFixed(1)} pts`, net >= 0 ? 'positive' : 'negative')
               + tile55('Max Profit (expiry, preview legs)', fmtExt(stats.maxProfit, stats.maxProfitUnlimited), 'positive')
               + tile55('Min Profit (Max Loss)', fmtExt(stats.maxLoss, stats.maxLossUnlimited), 'negative')
               + tile55('Breakeven(s)', stats.breakevens.length ? stats.breakevens.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : 'none in payoff range')
               + tile55('POP (model, not win%)', stats.pop != null ? (stats.pop>=99.5?'— ≥99.5% suppressed':stats.pop.toFixed(1) + '%') : 'not calculated — preview legs unpriced')
-              + tile55(loaded ? 'Margin est. / take amt (loaded entry basis)' : 'Margin est. / take amt (chain LTP/~model per leg)', margin != null ? formatMoney(margin) + marginBasis82 + '; ' + (net >= 0 ? 'credit ' + formatMoney(net) : 'debit ' + formatMoney(-net)) + ' inside, no buffer added' : 'not calculated — preview legs unpriced') /* adjust82 take-amt composition on the face, equation gated to defined-risk branch */
+              + tile55(loaded ? 'Margin est. / take amt (loaded entry basis)' : 'Margin est. / take amt (chain LTP/~model per leg)', margin != null ? formatMoney(margin) + marginBasis82 + '; ' + netCash84(net) + ' inside, no buffer added' : 'not calculated — preview legs unpriced') /* adjust82 take-amt composition on the face, equation gated to defined-risk branch */
               + tile55('Δ Delta', net_g.delta.toFixed(0))
               + tile55('Γ Gamma', net_g.gamma.toFixed(2))
               + tile55('θ Theta / day', formatMoney(net_g.theta), net_g.theta >= 0 ? 'positive' : 'negative')
@@ -14944,6 +15018,17 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       function publishBuilderStrategy(extra) {
         try {
           if (typeof localStorage === 'undefined') return false;
+          /* adjust84: preview never overwrites saved original legs (incl.
+             close-all empty tombstone, and incl. dated/extra publishes).
+             Detection is structure-only: entry-price drift from chain
+             repricing is still the preview. Only legs whose STRUCTURE
+             differs mean a deliberate new load — clear stale undo,
+             publish normally. */
+          if (state.__adjUndo71) {
+            const pv84=state.__adjUndo71.previewLegs||[];
+            if (structMatch84(state.legs||[],pv84,state.expiry,state.expiry)) return true;
+            state.__adjUndo71=null; persistUndo84();
+          }
           const legs = (state.legs || []).filter((l) => l && Number.isFinite(Number(l.strike)));
           const lotSizeVal = Number(document.getElementById('lotSize')?.value) || 65;
           if (!legs.length) {
@@ -16359,27 +16444,30 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       let autoAdj63Busy = false;
       let autoAdj63LastStatus = '';
       function autoAdj63Execute(trade, decision, figs) {
+        /* adjust84 plan-then-apply (like roll): mutate a working copy only;
+           any pricing failure returns null with trade byte-unchanged. */
         const lotSize = Number(trade.lotSize) || number($('#lotSize').value) || 65;
+        const work84 = (trade.positions || []).map(l=>({...l}));
         const closedTxt = [], openedTxt = [];
         let banked = 0, tradedLegs = 0, anyModeled = false;
         const closeOne = (ref) => {
-          const idx = (trade.positions || []).findIndex((x) => x.action === ref.action && x.type === ref.type
+          const idx = work84.findIndex((x) => x.action === ref.action && x.type === ref.type
             && Number(x.strike) === Number(ref.strike)
             && BacktestCore.isoDay(x.expiry || trade.expiry) === BacktestCore.isoDay(ref.expiry || trade.expiry));
           if (idx < 0) return false;
-          const pos = trade.positions[idx];
+          const pos = work84[idx];
           const res = paperLtpFor(trade, pos);
           if (res.price === null || res.price === undefined) return false;
           if (res.modeled) anyModeled = true;
           const qty = Math.min(Number(ref.qty) || pos.qty, pos.qty);
           banked += (pos.action === 'BUY' ? res.price - pos.entryPrice : pos.entryPrice - res.price) * qty * lotSize;
           tradedLegs++;
-          closedTxt.push(`${pos.action === 'BUY' ? 'SELL' : 'BUY'} ${qty}x ${pos.type} ${pos.strike} exp ${pos.expiry || trade.expiry} @ ${res.modeled ? '~' : ''}₹${Number(res.price).toFixed(2)}`);
-          if (qty >= pos.qty) trade.positions.splice(idx, 1); else pos.qty -= qty;
+          closedTxt.push(legStr84({action:pos.action==='BUY'?'SELL':'BUY',qty,strike:pos.strike,type:pos.type,expiry:pos.expiry||trade.expiry},res.price,res.modeled?'~model':(chainIsLive()?'live chain':'last close'),res.modeled));
+          if (qty >= pos.qty) work84.splice(idx, 1); else pos.qty -= qty;
           return true;
         };
         if (decision.closeAll) {
-          for (const pos of [...(trade.positions || [])]) {
+          for (const pos of [...work84]) {
             if (!closeOne({ action: pos.action, type: pos.type, strike: pos.strike, qty: pos.qty, expiry: pos.expiry || trade.expiry })) return null;
           }
         } else {
@@ -16390,20 +16478,22 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             if (res.price === null || res.price === undefined) return null;
             if (res.modeled) anyModeled = true;
             tradedLegs++;
-            trade.positions.push({ action: leg.action, type: leg.type, strike: Number(leg.strike), qty: Number(leg.qty),
+            work84.push({ action: leg.action, type: leg.type, strike: Number(leg.strike), qty: Number(leg.qty),
               expiry, entryPrice: Math.round(res.price * 100) / 100, entryPriceManual: true, autoAdj63: true });
-            openedTxt.push(`${leg.action} ${leg.qty}x ${leg.type} ${leg.strike} exp ${expiry} @ ${res.modeled ? '~' : ''}₹${Number(res.price).toFixed(2)}`);
+            openedTxt.push(legStr84({action:leg.action,qty:leg.qty,strike:leg.strike,type:leg.type,expiry},res.price,res.modeled?'~model':(chainIsLive()?'live chain':'last close'),res.modeled));
           }
         }
-        // Est. costs: ₹20/order + 0.5pt slippage per lot-unit traded.
-        const costs = tradedLegs * 20 + 0.5 * lotSize * tradedLegs;
+        const costs = adjCosts84(tradedLegs, lotSize);
         banked = Math.round((banked - costs) * 100) / 100;
-        trade.realizedRollPnl = Math.round(((Number(trade.realizedRollPnl) || 0) + banked) * 100) / 100;
-        if (decision.id === 'shiftup') trade.autoShifted63 = true;
-        if (anyModeled) trade.modeledEntry = true;
         const entry = { at: Date.now(), iso: localIsoDate(), label: decision.label, reason: decision.reason,
           closed: closedTxt, opened: openedTxt, banked, costs: Math.round(costs),
           spot: getSpot() || null, source: chainIsLive() ? 'live chain' : 'last close / ~model' };
+        /* apply only now that every leg priced */
+        if (decision.closeAll) trade.closedPositions84 = (trade.positions||[]).map(l=>({...l}));
+        trade.positions = work84;
+        trade.realizedRollPnl = Math.round(((Number(trade.realizedRollPnl) || 0) + banked) * 100) / 100;
+        if (decision.id === 'shiftup') trade.autoShifted63 = true;
+        if (anyModeled) trade.modeledEntry = true;
         trade.autoLedger63 = trade.autoLedger63 || [];
         trade.autoLedger63.push(entry);
         trade.events = trade.events || [];
@@ -16418,6 +16508,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         }
         return entry;
       }
+      window.__adjust84 = { execute: autoAdj63Execute, legStr: legStr84, sigMatch: sigMatch84, structMatch: structMatch84, netCash: netCash84, updatePaperLive: updatePaperLive84, undoKey: ADJ_UNDO_KEY84 };
       function autoAdj63Check(manual) {
         const cfg = autoAdj63ReadControls();
         if (!cfg.on && !manual) { autoAdj63LastStatus = 'Auto adjustment is OFF — tick 🤖 AUTO-ADD to book adjustment trades automatically in paper trading.'; renderAutoAdj63Panel(); return; }
@@ -16462,7 +16553,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             notes.push(`🤖 BOOKED on "${trade.name}": ${entry.label} — ${[...entry.closed, ...entry.opened].join(' · ')} · banked ${formatMoney(entry.banked)} (${entry.source}).`);
             toast(`🤖 Auto adjustment booked: ${entry.label} — banked ${formatMoney(entry.banked)}`);
           }
-          autoAdj63LastStatus = notes.join(' ');
+          autoAdj63LastStatus = (!cfg.on && manual ? 'Manual one-off check (AUTO OFF): ' : '') + notes.join(' ');
         } finally {
           autoAdj63Busy = false;
           renderPaperTrade();
@@ -16475,7 +16566,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (!statusEl || !body) return;
         const active = monitoredPaperTrade();
         const cfg = autoAdj63Settings();
-        if (!cfg.on) statusEl.textContent = 'Auto adjustment is OFF — tick 🤖 AUTO-ADD above and adjustment trades book themselves in paper trading (and in the backtest auto mode).';
+        updatePaperLive84();
+        const runBtn84=$('#autoAdj63RunBtn'); if(runBtn84){ runBtn84.textContent=cfg.on?'▶ Run auto check now':'▶ Run manual one-off check now (AUTO OFF — may book paper adjustment)'; runBtn84.title=cfg.on?'Runs one auto adjustment check now; a triggered rule books a PAPER adjustment (never a real order).':'AUTO is OFF: this button is a manual one-off — if a rule triggers it WILL book a PAPER adjustment (never a real order). Tick AUTO-ADD for automatic checks.'; }
+        if (!cfg.on) statusEl.textContent = 'Auto adjustment is OFF — tick 🤖 AUTO-ADD above and adjustment trades book themselves in paper trading (and in the backtest auto mode). The Run button is a manual one-off: it may still book a paper adjustment if a rule triggers.';
         else if (autoAdj63LastStatus) statusEl.textContent = autoAdj63LastStatus;
         else if (!active) statusEl.textContent = 'Auto adjustment ON, waiting: no open paper trade. Start Paper Trade above — the weekly hedge is then added automatically.';
         else statusEl.textContent = `Auto adjustment ON — checking "${active.name}" every 15s: weekly hedge + roll, shift +100 on a 300-pt fall, book profit at 80% of credit${cfg.stop3x ? ', 3×-credit stop' : ' (3× stop off)'}.`;
@@ -16483,8 +16576,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         body.innerHTML = ledger.length ? ledger.map((e) => `<tr>
             <td>${pfEsc(e.iso || '')}<br><span class="muted">${e.spot ? 'spot ' + format(e.spot) : ''} · ${pfEsc(e.source || '')}</span></td>
             <td><strong>${pfEsc(e.label)}</strong><br><span class="muted">${pfEsc(e.reason || '')}</span></td>
-            <td>${e.closed && e.closed.length ? e.closed.map(pfEsc).join('<br>') : '—'}</td>
-            <td>${e.opened && e.opened.length ? e.opened.map(pfEsc).join('<br>') : '—'}</td>
+            <td>${e.closed && e.closed.length ? e.closed.map(x=>pfEsc(typeof x==='string'?x:legStr84(x))).join('<br>') : '—'}</td> /* adjust84 never [object Object] */
+            <td>${e.opened && e.opened.length ? e.opened.map(x=>pfEsc(typeof x==='string'?x:legStr84(x))).join('<br>') : '—'}</td>
             <td class="num ${e.banked >= 0 ? 'positive' : 'negative'}"><strong>${formatMoney(e.banked)}</strong></td>
             <td class="num">-₹${Number(e.costs || 0).toLocaleString('en-IN')}</td>
           </tr>`).join('')
@@ -23010,8 +23103,19 @@ function finishBacktest() {
           if (state.legs.length && savedLegs.activeTemplateName) state.activeTemplateName = String(savedLegs.activeTemplateName).slice(0, 120);
         }
       } catch (_) { /* corrupt saved legs: start empty */ }
+      /* adjust84: restore persisted adjustment preview + Undo after reload;
+         saved original legs in opstra key stay untouched (publish suppressed). */
+      try { const u84=JSON.parse(localStorage.getItem(ADJ_UNDO_KEY84)||'null');
+        if (u84 && Array.isArray(u84.legs) && u84.legs.length && Array.isArray(u84.previewLegs)) {
+          const clean84=legs=>legs.filter(l=>l&&['BUY','SELL'].includes(l.action)&&['CE','PE','FUT'].includes(l.type)&&Number.isFinite(Number(l.strike))).map(l=>({...l,strike:Number(l.strike),qty:Math.min(100,Math.max(1,Math.round(Number(l.qty)||1))),entryPrice:(l.entryPrice==null||!Number.isFinite(Number(l.entryPrice)))?null:Number(l.entryPrice),expiry:validExpiry66(l.expiry)}));
+          state.__adjUndo71={legs:clean84(u84.legs),name:u84.name||null,title:String(u84.title||'Adjustment preview').slice(0,120),banked:Number(u84.banked)||0,expiry:validExpiry66(u84.expiry)||state.expiry,downgrade:u84.downgrade||null,previewLegs:clean84(u84.previewLegs)};
+          state.legs=state.__adjUndo71.previewLegs.map(l=>({...l}));
+          state.pendingEntrySync=false; state.legacyRestoredExpiry=null; /* adjust84 restored preview is not repriced by initialEntrySync */
+          state.activeTemplateName=null;
+          if(state.__adjUndo71.expiry)state.expiry=state.__adjUndo71.expiry;
+        } } catch(_){}
       renderStrategies();
-      if (state.legs.length) renderAll();
+      if (state.legs.length || state.__adjUndo71) renderAll();
       fetchChain();
       state.refreshTimer = setInterval(() => {
         if (!document.hidden && !$('#refreshBtn').disabled) fetchChain();
@@ -23662,7 +23766,10 @@ function finishBacktest() {
         if (state.chainFetchInFlight[exp]) return;
         fetchChainForExpiry(exp).then((payload) => {
           if (!payload) return;
-          state.legs.forEach((l) => {
+          /* adjust84: chain landing must not reprice preview legs while
+             Undo is armed (structure-only publish also protects saved
+             original if entry is changed by hand). LTP still re-renders. */
+          if (!state.__adjUndo71) state.legs.forEach((l) => {
             if (legExpiry(l) === exp && !l.entryPriceTyped) {
               const q = quoteFor(l);
               if (q !== null) { l.entryPrice = q; l.entryPriceSource = quoteEntrySource(l); l.entryPriceManual = true; }
@@ -29274,6 +29381,7 @@ var TOPICS=[
 ['One-click paper','paper','Load + Add to Paper from Best strategy, or Save Paper Trade. Monitor stop/target daily.'],
 ['Monte Carlo','analytics','Run Monte Carlo in Chart Enhancements for the P&L distribution of loaded legs; MC 20x in Day-by-Day Backtest replays 20 paths. Model simulation, not a forecast - check worst path and drawdown, not only the mean.'],
 ['Keyboard shortcuts','trade','Ctrl+K search help. ? opens help. 1-9,0,a,p,s,m switch tabs. Esc closes help.'],
+['Guide \u00a7144: paper adjustments atomic, ledger, preview undo (adjust84)','paper','Auto and manual paper adjustments are atomic: if any leg cannot be priced, the paper trade is unchanged (legs, banked P&L and status) and the message says so. Manual Book in Paper writes exact closed/opened leg strings (BUY/SELL qty strike type expiry @ price, source) in the ledger, deducts the same est. costs as auto (₹20/leg + 0.5pt slippage per lot-unit), and close-all booking records realized close P&L with entry/close nets and keeps closed legs recoverable. Load preview never overwrites your saved builder legs: the original legs and Undo are persisted, so reload restores the preview with Undo available (close-all preview does not write an empty tombstone). Preview detection is by leg structure (action/type/strike/qty/expiry) only, so chain repricing drifting a preview entry price never destroys Undo or publishes the preview over the saved original; only loading a structurally different strategy clears the stale Undo. Booking is blocked while a preview is loaded (Undo first, then book from original legs), when paper legs differ from builder legs in action/strike/qty/expiry/entry price, or when any adjustment leg price is missing (preview is estimate-only at the ~₹0.05 model floor, never booked with a null entry). Paper headings say live only in market hours with a live chain; otherwise last close — not live. Cashflow reads net credit ₹X (received) / net debit ₹X (paid), never a negative debit. Adjustment LOAD column stays pinned at the right (scroll → for LOAD if the table overflows) and floating pills fade click-through over adjustment/paper tables. Stored validated figures govern (measure named per row, e.g. 45-DTE after-tax). Paper only — no real order.'],
 ['Guide \u00a7143: trade detail, simulator load, pills, filtered totals (adjust83)','backtest','Clicking a trade row opens its detail in a row directly under that trade (not below the whole table); the trade count shows loaded trades, never a stale Loading label. Open in bottom simulator loads that trade entry date, expiry, entry spot and legs and scrolls the simulator into view; entry premiums are re-modelled at start spot/IV, so simulator P&L can differ from the trade recorded P&L (labelled in simulator status). Floating Top/Help fade and stop intercepting clicks over strategy/backtest tables (keyboard focus restores them); Summary stays clickable. Estimated Outcome and the Time-Stepper P&L read not run yet until you run them, never a bare -- or fake zero. Advisor percentages read n/a when max profit is unlimited or loss is uncapped. DEFINED RISK means max loss is capped; profit may still be uncapped (see Max Profit). The all-trades summary shows a filtered subtotal for all filtered rows (not just the page shown) plus the unfiltered all-rows sum-check, each labelled. Prev/Next trade navigation counts trade rows only, never the detail row under a trade, and switching to a not-replayable strategy preserves the detail panel. Chain-quote tooltips: live in market hours, ~last-close/~model otherwise; modelled ~ prices are never live. Stored validated figures govern (measure named per row, e.g. 45-DTE after-tax). Paper only.'],
 ['Guide \u00a7142: max profit, margins, ROI preview (adjust82)','trade','Max Profit Unlimited (uncapped) means the payoff keeps rising beyond the hedge (e.g. Profit Breakout Hedge net +1 CE) while max loss stays capped; it is never a blank. Two margins can both be right: list-row Margin ~ / ROI Investment are the ~model preview basis (same number), the expanded tile is chain LTP/~model per leg and shows its true margin basis — defined-risk: max loss + 3% exposure; naked/uncapped: 12% of notional − net credit + 3% exposure; long-only: debit paid — with credit/debit inside and no buffer added; the difference between bases is mainly the net-premium difference, plus any anchored/loaded strike/width difference, and agreement is claimed only when both bases are calculated and equal. Unpriced legs read not calculated, never Unlimited and never a ₹0-entry margin. Find Best Margin est. and the comparison matrix are ~model preview basis; the rail margin is loaded entry basis. ROI Investment/annualized/rank are preview figures and move as quotes settle; stored Total Return and win% (measure named per row, e.g. 45-DTE after-tax) do not. Modelled ~ prices are never live. Paper only.']];
 function el(id){return document.getElementById(id)}
@@ -29553,7 +29661,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD83='adjust83'; /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD84='adjust84'; /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -29584,7 +29692,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust83 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust84 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -30599,7 +30707,7 @@ function floatCss80(){
 function floatTick80(){
   floatCss80();
   var dim=false;
-  ['roiRank68','allTrades71','selBtTradesTable','strategiesList77','strategyListItems','selectedBtPanel','btPerStrat73'] /* adjust83 dim over strategy list + backtest tables too */.forEach(function(id){var e=$(id);if(!e||dim)return;
+  ['roiRank68','allTrades71','selBtTradesTable','strategiesList77','strategyListItems','selectedBtPanel','btPerStrat73','adjBody','paperTradeDeck','autoAdj63Panel'] /* adjust84 dim over adjustment/paper tables too — pills never intercept LOAD */.forEach(function(id){var e=$(id);if(!e||dim)return;
     var r=e.getBoundingClientRect();
     if(r.width&&r.top<window.innerHeight&&r.bottom>window.innerHeight-220)dim=true;});
   document.body.classList.toggle('floatDim80',dim);
@@ -30677,6 +30785,20 @@ function css83(){ if(document.getElementById('css83'))return; var st=document.cr
   document.head.appendChild(st); }
 css83(); setInterval(css83,1000);
 window.__layout83={css:css83};
+})();
+</script>
+
+<script>
+/* adjust84: adjustment LOAD column pinned right inside its scroll
+   container; pills already fade click-through over adj/paper (floatTick80). Guide §144. */
+(function(){'use strict';
+function css84(){ if(document.getElementById('css84'))return; var st=document.createElement('style');st.id='css84';
+  st.textContent='.adj71-table th.adj-load84,.adj71-table td.adj-load84{position:sticky;right:0;z-index:3;background:var(--panel,#fff);box-shadow:-8px 0 10px rgba(0,0,0,.10);min-width:158px}'
+  +'.adj-scroll84{overflow-x:auto;max-width:100%}'
+  +'.adj71-table td.adj-load84 .btn{white-space:normal;margin:2px 0}';
+  document.head.appendChild(st); }
+css84(); setInterval(css84,1000);
+window.__layout84={css:css84};
 })();
 </script>
 </body>
