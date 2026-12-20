@@ -3542,7 +3542,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
 
         <div id="allTrades71" aria-label="All backtest trades, all strategies" style="margin:10px 0;border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
           <strong>📋 All backtest trades — every trade, all remaining strategies (adjust71)</strong>
-          <div class="muted" style="font-size:11px;">COMPUTED Day-by-Day / managed simulation — stored validated figures govern deploy, computed ≠ stored. Universe: 20 replayable cards (96 trades each at current history) + Multi-Tier Fortress 10-Leg backtest-only variant (not a card, labelled) = 21 replay rows; Canvas A1 is stored-only (regime-gated, manual retry) — stored summary shown in summary line, NO replay trades invented for it. Weekly rows compute at ~45-DTE tenor (stored weekly 7-DTE governs research claim); library rows compute at panel entry DTE (stored rolling governs); only Managed +700 + both Call-OI rows run tested management, other managed rows run unmanaged. MAE/MFE = daily-close model MTM net of costs on observed days (not the engine random intraday path — never compare MAE/MFE across runs). Expiry breakeven(s) gross of costs. Click a trade for payoff + day-by-day detail; Prev/Next trade steps within the filtered list.</div>
+          <div class="muted" style="font-size:11px;">COMPUTED Day-by-Day / managed simulation — stored validated figures govern deploy, computed ≠ stored. Universe: 20 replayable cards (trades/row from the actual run, named in the summary below — it depends on the loaded history window, never assume a fixed count) + Multi-Tier Fortress 10-Leg backtest-only variant (not a card, labelled) = 21 replay rows; Canvas A1 is stored-only (regime-gated, manual retry) — stored summary shown in summary line, NO replay trades invented for it. Weekly rows compute at ~45-DTE tenor (stored weekly 7-DTE governs research claim); library rows compute at panel entry DTE (stored rolling governs); only Managed +700 + both Call-OI rows run tested management, other managed rows run unmanaged. MAE/MFE = daily-close model MTM net of costs on observed days (not the engine random intraday path — never compare MAE/MFE across runs). Expiry breakeven(s) gross of costs. Click a trade for payoff + day-by-day detail; Prev/Next trade steps within the filtered list.</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;font-size:11.5px;">
             <button class="btn small primary" id="allTradesRun71" type="button">▶ Run ALL — show all trades</button>
             <button class="btn small ghost" id="allTradesFull72" type="button" title="Set Backtest Period to Full history (all observed data) and run all trades">Full history</button>
@@ -5927,7 +5927,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
     <footer class="footnote">
       NIFTY Strategy Builder is an educational decision-support tool. It does not provide financial or investment advice and does not execute real-money brokerage orders. Market data from the NSE India bridge — check the freshness chip (live / last close / cached).
       <br>More tools: <a href="#paper" onclick="event.preventDefault(); switchTab('paperTradeDeck');">Paper Trading</a> · <a href="#surface" onclick="event.preventDefault(); switchTab('section-surface');">Volatility Surface</a> · <a href="#quant" onclick="event.preventDefault(); switchTab('section-quant');">Quant Engine</a> · <a href="#payoff" onclick="event.preventDefault(); switchTab('viewPayoff');">Payoff Chart</a>
-      <br>Free and open — built on real NSE end-of-day data (470 observed days, 0 interpolated). Source: github.com/kkthirumala-stack/NIFTY50 · Contact: kkthirumala@gmail.com
+      <br>Free and open — built on real NSE end-of-day data (daily-history source, range and observed/carried counts named in the Backtest panel). Source: github.com/kkthirumala-stack/NIFTY50 · Contact: kkthirumala@gmail.com
     </footer>
   </div>
 
@@ -11368,14 +11368,22 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       // 96/row) with no window named — same engine, different window.
       function btSettings72() {
         const obs = window.historicalCsv?.observations || [];
+        // adjust74: name the exact data source behind the window. Live
+        // verify once showed 2024-01-01/731 days/155 expiries/149
+        // trades-row while repo chain-data-daily.csv is 2025-01-01/
+        // 485 days/108 expiries — totals from different loaded data
+        // (cached/imported/fallback) must never read as the same run.
+        const prov74 = window.__historyProvenance74 || null;
+        const srcCounts74 = {};
+        obs.forEach((o) => { const k = String(o.source || 'unknown'); srcCounts74[k] = (srcCounts74[k] || 0) + 1; });
         const first = obs[0]?.iso || '', last = obs.at(-1)?.iso || '';
         const period = $('#btPeriod')?.value || 'full';
         const start = $('#btStartDate')?.value || first, end = $('#btEndDate')?.value || last;
-        const isFull = !!first && start <= first && end >= last;
+        const isFull = period === 'full' && !!first && start <= first && end >= last; // adjust74: custom full-span is not labelled Full history
         const periodLabel = period === 'full' ? 'Full history' : period === '1y' ? 'Last 1 Year' : period === '2y' ? 'Last 2 Years' : period === '3y' ? 'Last 3 Years' : period === '5y' ? 'Last 5 Years' : 'Custom dates';
         let expiries = 0; try { expiries = getBacktestExpiries().length; } catch (_) {}
         return { period, periodLabel, start, end, first, last, isFull, expiries,
-          obs: obs.length, entryDte: $('#btEntryDte')?.value || '45', exitDte: $('#btExitDte')?.value || '0',
+          obs: obs.length, srcCounts74, prov74, entryDte: $('#btEntryDte')?.value || '45', exitDte: $('#btExitDte')?.value || '0',
           brokerage: $('#btBrokerage')?.value || '20', slippage: $('#btSlippage')?.value || '1',
           lot: $('#btLotSize')?.value || '65', fallbackIv: $('#btFallbackIv')?.value || '14' };
       }
@@ -11383,8 +11391,12 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (!st) return '';
         const warn = st.isFull ? '<span class="positive"><b>Full history window</b></span>'
           : '<span class="negative"><b>⚠ ' + pfEsc(st.periodLabel) + ' window — not full history.</b></span> Partial-window total below is NOT the all-history total; click <b>Full history</b> for every observed expiry.';
+        const sc74 = st.srcCounts74 || {};
+        const srcTxt74 = Object.keys(sc74).sort((a,b)=>(a==='observed'?-1:b==='observed'?1:a.localeCompare(b))).map((k) => sc74[k].toLocaleString('en-IN') + ' ' + pfEsc(k)).join(' + ') || 'source unknown';
+        const provTxt74 = st.prov74 && st.prov74.label ? pfEsc(st.prov74.label) : 'loaded history (provenance not recorded — reload page; if you imported a CSV, totals are from that file, not the repo daily CSV)';
         return warn + ' Window <b>' + pfEsc(st.start || '—') + ' → ' + pfEsc(st.end || '—') + '</b>'
-          + ' · data as-of ' + pfEsc(st.last || '—') + ' (' + st.obs.toLocaleString('en-IN') + ' observed days, ' + pfEsc(st.first || '—') + ' → ' + pfEsc(st.last || '—') + ', 0 interpolated)'
+          + ' · <b>data source: ' + provTxt74 + '</b>'
+          + ' · data as-of ' + pfEsc(st.last || '—') + ' (' + st.obs.toLocaleString('en-IN') + ' observation days: ' + srcTxt74 + ', ' + pfEsc(st.first || '—') + ' → ' + pfEsc(st.last || '—') + '; only days labelled observed are observed closes — carried = previous close, interpolated = NOT observed)'
           + ' · ' + st.expiries + ' expiries in window'
           + ' · entry ' + pfEsc(st.entryDte) + ' DTE → exit ' + pfEsc(st.exitDte) + ' DTE (per-row overrides: Long Range 45→21, exit-21 rows, weekly/library as panel note)'
           + ' · brokerage ₹' + pfEsc(st.brokerage) + '/order · slippage ₹' + pfEsc(st.slippage) + '/unit · lot ' + pfEsc(st.lot)
@@ -11506,7 +11518,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           sumEl.innerHTML = '<b>COMPUTED total ' + formatMoney(total) + '</b> · ' + allTrades71.rows.length.toLocaleString('en-IN') + ' trades (' + cardTrades.toLocaleString('en-IN') + ' from 20 replayable cards, ' + Math.round(cardTrades / 20) + ' trades/row in this window + ' + varTrades + ' Multi-Tier backtest-only variant) · wins ' + wins.toLocaleString('en-IN') + ' (' + (allTrades71.rows.length ? (wins / allTrades71.rows.length * 100).toFixed(1) : '0.0') + '% computed win) · best ' + (best ? formatMoney(best.tr.pnl) + ' (' + pfEsc(best.strategy) + ' ' + best.tr.entryDate + ')' : '—') + ' · worst ' + (worst ? formatMoney(worst.tr.pnl) + ' (' + pfEsc(worst.strategy) + ' ' + worst.tr.entryDate + ')' : '—')
             + ' · sum check: table total ' + formatMoney(total) + ' = per-strategy computed totals ' + formatMoney(perSum) + ' ' + (Math.abs(total - perSum) < 0.01 ? '<span class="positive"><b>✓ sums match</b></span>' : '<span class="negative"><b>✗ SUM MISMATCH</b></span>')
             + (a1 ? ' · Canvas A1 stored-only: stored ' + formatMoney(a1.pnl) + ' · ' + Number(a1.win).toFixed(1) + '% win (' + pfEsc(a1.measure) + ') · ' + a1.trades + ' trades — no replay trades invented' : '')
-            + ' · stored validated governs deploy; computed ≠ stored (weekly/library/managed measure differences in panel note). Overlapping entries: per-set totals, capital multiplies.';
+            + ' · stored validated governs deploy; computed ≠ stored: stored rows are validated samples (mostly 92/95 trades, measure named per row in per-strategy table) while this computed full-history run is ' + Math.round(cardTrades / 20) + ' trades/row over the window/source named above — different sample and measure, totals are not directly comparable (weekly/library/managed differences in panel note). Overlapping entries: per-set totals, capital multiplies.';
         }
         const staleEl = $('#allTradesStale71');
         if (staleEl) staleEl.textContent = allTrades71.stale && allTrades71.rows.length ? '⚠ Inputs changed — all-trades table stale, Run ALL again.' : '';
@@ -19124,8 +19136,9 @@ function finishBacktest() {
 
       // One-click full-history backtest: observed daily data + 45→0 DTE.
       $('#btRun2526Btn').addEventListener('click', () => {
-        const firstObs = window.historicalCsv?.observations?.[0]?.iso || '2024-01-01';
-        const lastObs = window.historicalCsv?.observations?.at(-1)?.iso || '2026-11-27';
+        const firstObs = window.historicalCsv?.observations?.[0]?.iso || '';
+        const lastObs = window.historicalCsv?.observations?.at(-1)?.iso || '';
+        if (!firstObs || !lastObs) { toast('Daily history not loaded yet — wait for chain-data-daily.csv, then run full history.'); return; }
         $('#btPeriod').value = 'custom';
         $('#btStartDate').value = firstObs;
         $('#btEndDate').value = lastObs;
@@ -19150,6 +19163,8 @@ function finishBacktest() {
           window.historicalCsv = BacktestCore.mergeHistoricalData(parsed, {
             observations: [], expiries: [], optionQuotes: window.historicalCsv?.optionQuotes || {}
           });
+          window.historicalCsv.observations.sort((a, b) => a.iso.localeCompare(b.iso));
+          window.__historyProvenance74 = { label: 'USER-IMPORTED CSV: ' + file.name + ' (not the repo daily CSV — backtest totals are from this file)', fetchedAt: new Date().toISOString() };
           const start = parsed.observations[0].iso;
           const end = parsed.observations.at(-1).iso;
           $('#btStartDate').value = start;
@@ -19167,6 +19182,7 @@ function finishBacktest() {
       });
       clearHistoryBtn.addEventListener('click', () => {
         window.historicalCsv = null;
+        window.__historyProvenance74 = { label: 'none — historical data cleared (synthetic/modelled mode)' };
         clearHistoryBtn.hidden = true;
         historyStatus.textContent = 'Modelled marks. No historical data loaded.';
         runBacktest();
@@ -26460,11 +26476,16 @@ window.renderTradeLedger = function() {
       if (!window.historicalCsv) {
         // Prefer the daily spot/IV series so the Day-by-Day simulator replays
         // real closes; fall back to the weekly file.
-        let resp = await fetch('chain-data-daily.csv');
-        if (!resp.ok) resp = await fetch('chain-data.csv');
+        // adjust74: no-store so a cached older CSV can never silently
+        // define backtest totals; record provenance for panel naming.
+        let resp = await fetch('chain-data-daily.csv', { cache: 'no-store' });
+        let srcFile74 = 'chain-data-daily.csv (repo daily NSE closes, auto-loaded)';
+        if (!resp.ok) { resp = await fetch('chain-data.csv', { cache: 'no-store' }); srcFile74 = 'chain-data.csv (WEEKLY-expiry fallback — coarser granularity than daily, auto-loaded because daily CSV failed)'; }
         if (resp.ok) {
           const text = await resp.text();
           window.historicalCsv = BacktestCore.parseCsv(text);
+          window.historicalCsv.observations.sort((a, b) => a.iso.localeCompare(b.iso));
+          window.__historyProvenance74 = { label: srcFile74, rows: text.split(/\r?\n/).filter(Boolean).length - 1, fetchedAt: new Date().toISOString() };
           console.log('✓ Historical spot/IV series auto-loaded:', window.historicalCsv.observations.length, 'observations');
           const dh = document.getElementById('dayWiseDataHint');
           if (dh) dh.textContent = `Historical data through ${window.historicalCsv.observations.at(-1).iso} — a run anchored to a later expiry cannot start; pick an earlier expiry.`;
@@ -26472,14 +26493,32 @@ window.renderTradeLedger = function() {
       }
       let optionHistoryLabel = 'Option history is unavailable; unmatched option marks use model prices.';
       try {
+        // adjust74 ROOT CAUSE: historical-data.js merges option history
+        // into window.historicalCsv with mergeHistoricalData, which
+        // unions observations+expiries too — live that prepended 2024
+        // (731 obs/155 expiries/149 trades-row) vs repo daily CSV
+        // (485/108/96), silently changing every computed total.
+        // Option history is a QUOTES enhancement only: snapshot the
+        // daily-CSV universe, keep merged optionQuotes, restore
+        // observations/expiries so stored/harness universe governs.
+        const obsBefore74 = window.historicalCsv?.observations || null;
+        const expBefore74 = window.historicalCsv?.expiries || null;
         const optionHistory = await window.loadNiftyOptionHistory();
-        optionHistoryLabel = `NSE actual contract closes loaded: ${optionHistory.quotes.toLocaleString()} quotes, ${optionHistory.firstDate} to ${optionHistory.lastDate}.`;
+        if (window.historicalCsv && obsBefore74) {
+          const mergedObs74 = window.historicalCsv.observations?.length || 0;
+          window.historicalCsv = { ...window.historicalCsv, observations: obsBefore74, expiries: expBefore74 };
+          if (mergedObs74 !== obsBefore74.length && window.__historyProvenance74) {
+            window.__historyProvenance74.label += ' + option-history quotes only (' + optionHistory.quotes.toLocaleString('en-IN') + ' quotes, ' + optionHistory.firstDate + ' to ' + optionHistory.lastDate + '; its extra ' + (mergedObs74 - obsBefore74.length) + ' observation days/expiries EXCLUDED from backtest universe — quotes reprice overlapping trades only)';
+          }
+        }
+        optionHistoryLabel = `NSE actual contract closes loaded (quotes only, universe unchanged): ${optionHistory.quotes.toLocaleString()} quotes, ${optionHistory.firstDate} to ${optionHistory.lastDate}.`;
       } catch (error) {
         optionHistoryLabel = `NSE option history unavailable (${error.message}); unmatched option marks use model prices.`;
       }
       const hStatus = document.getElementById('btHistoricalStatus');
       if (hStatus && window.historicalCsv?.observations?.length) {
-        hStatus.textContent = `Observed spot/IV dataset active: ${window.historicalCsv.observations.length} observations (${window.historicalCsv.observations[0].iso} to ${window.historicalCsv.observations.at(-1).iso}). ${optionHistoryLabel}`;
+        const sc74 = {}; window.historicalCsv.observations.forEach((o) => { const k = String(o.source || 'unknown'); sc74[k] = (sc74[k] || 0) + 1; });
+        hStatus.textContent = `Spot/IV dataset active: ${window.historicalCsv.observations.length} observation days (${Object.keys(sc74).sort((a,b)=>(a==='observed'?-1:b==='observed'?1:a.localeCompare(b))).map((k) => sc74[k] + ' ' + k).join(' + ')}, ${window.historicalCsv.observations[0].iso} to ${window.historicalCsv.observations.at(-1).iso}). Source: ${(window.__historyProvenance74 && window.__historyProvenance74.label) || 'loaded history'}. ${optionHistoryLabel}`;
       }
       if (window.historicalCsv?.observations?.length) {
         if (!ui('scenarioStartDate').value) {
@@ -29391,7 +29430,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust73 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust74 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -29446,7 +29485,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust73 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust74 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
