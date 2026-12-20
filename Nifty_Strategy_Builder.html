@@ -1379,7 +1379,7 @@
     .dash-strip .ds .v { font-size: 11px; }
   }
   /* Keep the workbench focused on its content instead of stretching edge-to-edge. */
-  .shell { max-width: 1560px; padding: 10px clamp(12px, 1.5vw, 20px) 28px; }
+  .shell { max-width: none; width: 100%; box-sizing: border-box; margin: 0; padding: 10px 12px 28px; } /* adjust64: full width, no left/right empty gutter */
   .topnav { gap: 8px; }
   .topnav .nav-actions { gap: 6px; }
   .layout-btn { padding: 4px 8px; }
@@ -6032,7 +6032,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
     var saved = 'trade';
     try { saved = localStorage.getItem('niftyMainTabV1') || 'trade'; } catch (e) { /* storage unavailable */ }
     // Deep link (#portfolio, #chain, ...) wins over the remembered tab.
-    window.setMainTab(tabFromHash() || saved, { noResize: true, noScroll: true, initial: true });
+    window.setMainTab(tabFromHash() || 'trade', { noResize: true, noScroll: true, initial: true }); /* adjust64: root/no-hash always Strategy Builder; saved tab no longer lands on More Tools */
     // #quant / #quant-engine route to the Quant Engine section itself
     // (adjust37): tab alone left the details closed below the fold.
     function openQuantFromHash() {
@@ -9700,6 +9700,12 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const yPadding = (maxY - minY) * 0.12 || 500;
         minY -= yPadding;
         maxY += yPadding;
+        // adjust64 focused axis: uncapped tail at far x flattened curve.
+        // Clip display only; annotate clipped loss, never hide tail.
+        let axisClipped64 = false;
+        const focusFloor64 = -Math.max(30000, maxY * 3);
+        if (minY < focusFloor64) { minY = focusFloor64; axisClipped64 = true; }
+        state.axisClipped64 = axisClipped64;
 
         const yPnl = (pnl) => pad.top + (maxY - pnl) / (maxY - minY) * plotH;
         if (state.chartPlot) { state.chartPlot.minY = minY; state.chartPlot.maxY = maxY; canvas._cross31 = { kind: 'mainPayoff', left: pad.left, top: pad.top, width: plotW, height: plotH, minX, maxX, minY, maxY, cssW: width, cssH: height }; }
@@ -9730,6 +9736,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           }
         }
 
+        if (axisClipped64) { ctx.fillStyle = '#b45309'; ctx.font = 'bold 11px "Segoe UI", sans-serif'; ctx.textAlign = 'left'; ctx.fillText('Axis focused — loss continues below (uncapped tail, see Max Loss)', pad.left + 4, pad.top + plotH - 8); }
         // OI Bars
         const slot = plotW / Math.max(1, rows.length);
         const barW = Math.max(2, Math.min(10, slot * 0.35));
@@ -11479,7 +11486,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const __loadedIdx57 = r.rows.findIndex(x=>x.t.name===state.activeTemplateName);
         const __onlyLoaded57 = __loadedIdx57>=0 && !window.__bestShowAll57;
         const __rows57 = __onlyLoaded57 ? [r.rows[__loadedIdx57]] : r.rows;
-        body.innerHTML = head + (__onlyLoaded57 ? '<div class="loaded-only57" style="margin:4px 0;"><b>Loaded row only</b> — other ranked rows hidden. <button class="btn small ghost" type="button" data-best-act="showall">Show all 3</button></div>' : (__loadedIdx57>=0 ? '<div style="margin:4px 0;"><button class="btn small ghost" type="button" data-best-act="loadedonly">Show loaded row only</button></div>' : ''))
+        body.innerHTML = head + (__onlyLoaded57 ? '<div class="loaded-only57" style="margin:4px 0;"><b>Loaded row only</b> — other ranked rows (#1/#3) hidden by your loaded-only view. <button class="btn small ghost" type="button" data-best-act="showall">Show all 3</button></div>' : (__loadedIdx57>=0 ? '<div style="margin:4px 0;"><button class="btn small ghost" type="button" data-best-act="loadedonly">Show loaded row only</button></div>' : ''))
           + __rows57.map((row) => { const i = r.rows.indexOf(row);
           const t = row.t;
           const enc = encodeURIComponent(t.name);
@@ -29224,7 +29231,7 @@ window.__adjust34b={badge:badge,preset:preset,applyPreset:applyPreset,debrief:de
 function staleDowngrade(ageMin,deploy){if(!isFinite(ageMin))return deploy+' (age unknown — verify before deploy)';if(ageMin>240)return 'DO NOT DEPLOY — data '+Math.round(ageMin/60)+'h old';if(ageMin>60)return deploy+' — ⚠ stale '+Math.round(ageMin)+' min, recheck live';return deploy}
 function beDistances(spot,bes){if(!isFinite(spot)||!bes||!bes.length)return'load legs';return bes.map(function(b){var d=Math.round(b-spot);return Math.round(b).toLocaleString('en-IN')+' ('+(d>=0?'+':'')+d.toLocaleString('en-IN')+' pts)'}).join(' · ')}
 function rrReconcile(rr,stop,pt){return 'Reward:risk '+(isFinite(rr)?rr.toFixed(2):'— (uncapped: judge by validated stop, not max loss)')+' · Stop '+(stop||'—')+' · PT '+(pt||'—')+' — one plan: honour stop first, PT second'}
-function contextText(sel,loaded,bt){return 'Selected: '+(sel||'none')+' | Loaded legs: '+(loaded||'none')+' | Backtested: '+(bt||'none')+((sel&&loaded&&sel!==loaded)?' ⚠ selected ≠ loaded — Load to trade it':'')}
+function contextText(sel,loaded,bt){return 'Selected: '+(sel||'none')+' | Loaded legs: '+(loaded||'none')+' | Backtested: '+(bt||'none')+((sel&&loaded&&sel!==loaded)?' ⚠ SELECTED ≠ LOADED — payoff/positions show LOADED legs; click Load on selected to trade it':'')}
 function prunePastExpiries(sel,today){if(!sel)return 0;var n=0,mon={Jan:'01',Feb:'02',Mar:'03',Apr:'04',May:'05',Jun:'06',Jul:'07',Aug:'08',Sep:'09',Oct:'10',Nov:'11',Dec:'12'};Array.prototype.slice.call(sel.options).forEach(function(o){var t=String(o.value||o.textContent),m=t.match(/20\d\d-\d\d-\d\d/),iso=m?m[0]:null;if(!iso){var d=t.match(/(\d{1,2})[- ](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[- ](20\d\d)/);if(d)iso=d[3]+'-'+mon[d[2]]+'-'+('0'+d[1]).slice(-2)}if(iso&&iso<today&&!o.selected){o.remove();n++}});return n}
 function syncQuick(){var spot=num(txt(el('dashSpot')));if(!(spot>1000))spot=num(txt(el('mktSpot')));var s=el('enh34Spot');if(s&&spot>1000&&!s.dataset.touched)s.value=Math.round(spot);var ex=el('expirySelect');var d=el('enh34Dte');if(d&&ex){var m=txt(ex.options[ex.selectedIndex]).match(/(\d+)\s*DTE/i);if(m&&!d.dataset.touched)d.value=m[1]}}
 function moveEnhancements(){var f=document.querySelector('footer.footnote');['enh34Panel','enh34Gemini'].forEach(function(id){var e=el(id);if(e&&f&&e.compareDocumentPosition(f)&4)f.parentNode.insertBefore(e,f)})}
@@ -29345,7 +29352,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust63 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust64 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -29400,7 +29407,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust63 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust64 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -29588,7 +29595,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
    });
    var badge=el('canon46');
    if(badge&&canon46)badge.textContent=' | Inputs '+canon46.snapshotId+
-     (canon46.stale?' · STALE DATA — deploy blocked':' · data current')+
+     (canon46.stale?(' · '+(canon46.inputs&&isFinite(canon46.inputs.histDays)&&canon46.inputs.histDays>4?'Daily history stale — regime/IV-Rank not current':'Chain not live (last close) — deploy gate uses chain age')+' — see freshness row'):' · data current')+
      (on?' · inputs changed — recalculating…':'');
  }
  function pollCanonical46(){
