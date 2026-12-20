@@ -379,7 +379,7 @@
     return math.optionModelPrice(type, spot, strike, years, vol, rate);
   };
 
-  function scenario({ legs, start, end, startSpot, vol, lotSize, slippage, brokerage = 20, rate = math.CONFIG.RISK_FREE_RATE, drift = 0, sample, series, quotes, repriceEntry = false, stopLossPct = 0, profitTargetPct = 0, fullCosts = false, conditionalLegs = null, splitIv = false }) {
+  function scenario({ legs, start, end, startSpot, vol, lotSize, slippage, brokerage = 20, rate = math.CONFIG.RISK_FREE_RATE, drift = 0, sample, series, quotes, repriceEntry = false, stopLossPct = 0, profitTargetPct = 0, fullCosts = false, conditionalLegs = null, splitIv = false, adjustments = null }) {
     // Work exclusively with ISO dates after accepting the supported input formats.
     // Comparing the original strings makes DD/MM/YYYY inputs compare incorrectly.
     start = isoDay(start);
@@ -569,6 +569,36 @@
       });
       return { once: spec.once !== false, type: when.type, minDte, low, high, ref, stageLt, stageEq, minIvr, legs: specLegs, fired: false };
     });
+    // adjust61: manual adjustment trades executed INSIDE the simulation,
+    // like the Option School video (weekly hedge roll, shift the bought
+    // call up after a fall, book profit). Each adjustment is a booked
+    // trade at that day's close marks: closing legs realise P&L into
+    // bankedGross and leave the position, opening legs enter at that
+    // day's mark with their own expiry (a weekly hedge expires before
+    // the monthly legs and cash-settles). This replaces the old ±50
+    // scenario reprice, which reset to Day 0 and never booked anything.
+    // A malformed adjustment throws at setup, never silently ignored.
+    const adjLeg = (leg, where) => {
+      if (!leg || !['BUY', 'SELL'].includes(leg.action) || !['CE', 'PE'].includes(leg.type)) throw new Error(`adjustments ${where}: every leg needs a valid side (BUY/SELL) and option type (CE/PE).`);
+      const strike = Number(leg.strike), qty = Number(leg.qty == null ? 1 : leg.qty);
+      if (!Number.isFinite(strike) || strike <= 0) throw new Error(`adjustments ${where}: strike must be positive.`);
+      if (!Number.isInteger(qty) || qty <= 0) throw new Error(`adjustments ${where}: qty must be a positive whole number.`);
+      const expiry = leg.expiry ? isoDay(leg.expiry) : null;
+      if (leg.expiry && !expiry) throw new Error(`adjustments ${where}: expiry must be a valid date.`);
+      return { action: leg.action, type: leg.type, strike, qty, expiry };
+    };
+    const adjustmentSpecs = (adjustments || []).map((spec, si) => {
+      if (!spec || typeof spec !== 'object') throw new Error(`adjustments[${si}] must be an object.`);
+      const iso = isoDay(spec.iso);
+      if (!iso) throw new Error(`adjustments[${si}]: iso must be a valid date.`);
+      if (iso < dates[0] || iso > end) throw new Error(`adjustments[${si}]: ${iso} is outside the simulation window ${dates[0]}..${end}.`);
+      const close = (spec.close || []).map((l, li) => adjLeg(l, `[${si}].close[${li}]`));
+      const open = (spec.open || []).map((l, li) => adjLeg(l, `[${si}].open[${li}]`));
+      if (!spec.closeAll && !close.length && !open.length) throw new Error(`adjustments[${si}] needs close legs, open legs, or closeAll.`);
+      return { iso, label: String(spec.label || 'Adjustment'), close, open, closeAll: !!spec.closeAll, done: false };
+    });
+    let bankedGross = 0; // realised gross P&L from closed/settled legs
+    const adjustmentLedger = [];
     let stage = 0; // shared adjustment stage for this trade (see comment above)
     let spot = startSpot, prevSpot = startSpot, prevNet = 0, prevGross = 0, peak = 0, maxDrawdown = 0;
     const rows = [];
@@ -620,6 +650,63 @@
       }
       const dte = (Date.parse(end) - Date.parse(iso)) / DAY;
       const years = dte / 365;
+      // adjust61: execute today's adjustment trades at today's close
+      // marks BEFORE marking the row, so the stepped day already shows
+      // the new legs (entered at today's mark, P&L 0) and the banked
+      // realised P&L. Only on an exact observed trading day when a
+      // series is loaded (adjust59 rule) — an adjustment dated on a
+      // holiday is carried to the next observed day and labelled.
+      const todaysAdjustments = [];
+      if (adjustmentSpecs.length && triggerEligible59) {
+        const markOf = (type, strike, expiryIso) => {
+          const legDte = Math.max(0, Math.round((Date.parse(expiryIso) - Date.parse(iso)) / DAY));
+          const q = optionQuoteAt(quotes, iso, expiryIso, type, strike, spot);
+          const mv = splitIv ? (type === 'CE' ? dayCeIv : dayPeIv) : dayVol;
+          return { price: q ?? price(type, spot, strike, legDte / 365, mv, rate), source: q != null ? 'historical' : 'model' };
+        };
+        for (const spec of adjustmentSpecs) {
+          if (spec.done || spec.iso > iso) continue;
+          spec.done = true;
+          const entry = { iso, scheduledIso: spec.iso, label: spec.label, spot, closed: [], opened: [], realisedGross: 0, costs: 0, netCash: 0 };
+          const closeList = spec.closeAll
+            ? terms.map(t => ({ action: t.action, type: t.type, strike: t.strike, qty: t.qty, expiry: t.expiry || end }))
+            : spec.close;
+          for (const cl of closeList) {
+            const idx = terms.findIndex(t => t.action === cl.action && t.type === cl.type && t.strike === cl.strike && (cl.expiry == null || (t.expiry || end) === cl.expiry));
+            if (idx < 0) throw new Error(`adjustment "${spec.label}" on ${iso}: no open ${cl.action} ${cl.qty}x ${cl.type} ${cl.strike} leg to close.`);
+            const term = terms[idx];
+            const closeQty = Math.min(cl.qty, term.qty);
+            const m = markOf(term.type, term.strike, term.expiry || end);
+            const sign = term.action === 'BUY' ? 1 : -1;
+            const realised = (m.price - term.entryPrice) * sign * closeQty * lotSize;
+            bankedGross += realised;
+            entry.realisedGross += realised;
+            // Cash: closing a BUY sells it (+), closing a SELL buys it back (-).
+            entry.netCash += sign * m.price * closeQty * lotSize;
+            const closingLeg = { action: term.action === 'BUY' ? 'SELL' : 'BUY', type: term.type, strike: term.strike, qty: closeQty, entryPrice: m.price };
+            const c = costToOpen([closingLeg], iso);
+            entryCost += c; entry.costs += c;
+            entry.closed.push({ action: closingLeg.action, type: term.type, strike: term.strike, qty: closeQty, expiry: term.expiry || end, price: m.price, priceSource: m.source, entryPrice: term.entryPrice, realisedGross: realised });
+            if (closeQty >= term.qty) terms.splice(idx, 1); else term.qty -= closeQty;
+          }
+          for (const ol of spec.open) {
+            const expiryIso = ol.expiry || end;
+            if (expiryIso < iso) throw new Error(`adjustment "${spec.label}" on ${iso}: opening leg expiry ${expiryIso} is before the adjustment date.`);
+            const m = markOf(ol.type, ol.strike, expiryIso);
+            const sign = ol.action === 'BUY' ? 1 : -1;
+            entry.netCash -= sign * m.price * ol.qty * lotSize;
+            const newTerm = { action: ol.action, type: ol.type, strike: ol.strike, qty: ol.qty, expiry: expiryIso, entryPrice: m.price, entryPriceSource: m.source, addedOn: iso, adjustment: spec.label };
+            const c = costToOpen([newTerm], iso);
+            entryCost += c; entry.costs += c;
+            terms.push(newTerm);
+            entry.opened.push({ action: ol.action, type: ol.type, strike: ol.strike, qty: ol.qty, expiry: expiryIso, price: m.price, priceSource: m.source });
+          }
+          entry.bankedGross = bankedGross;
+          entry.openLegsAfter = terms.map(t => ({ action: t.action, type: t.type, strike: t.strike, qty: t.qty, expiry: t.expiry || end, entryPrice: t.entryPrice }));
+          adjustmentLedger.push(entry);
+          todaysAdjustments.push(entry);
+        }
+      }
       const legsData = terms.map(leg => {
         // Adjust19: each leg marks at its OWN expiry tenor (calendar long
         // legs still carry time value when the front expires / at the
@@ -638,11 +725,11 @@
         return { ...leg, dte: legDte, currentPrice, priceSource: quote != null ? 'historical' : 'model', pnl: (currentPrice - leg.entryPrice) * units,
           delta: g.delta * sign * leg.qty, gamma: g.gamma * units, theta: g.theta * units, vega: g.vega * units };
       });
-      const cumGrossPnl = legsData.reduce((n, leg) => n + leg.pnl, 0);
+      const cumGrossPnl = bankedGross + legsData.reduce((n, leg) => n + leg.pnl, 0); // adjust61: banked realised + open marks
       // Cost of closing everything at this day's marks. Legs expiring worthless need no closing order.
       let exitCost = 0;
       if (fullCosts) {
-        const closing = legsData.filter(l => !(((l.dte != null ? l.dte : dte) === 0) && l.currentPrice === 0))
+        const closing = legsData.filter(l => !(((l.dte != null ? l.dte : dte) === 0) && (l.currentPrice === 0 || (l.expiry && l.expiry < end)))) // adjust61: weekly-hedge legs cash-settle at their expiry, no closing order; front-expiry cost convention unchanged
           .map(l => ({ action: l.action === 'BUY' ? 'SELL' : 'BUY', type: l.type, strike: l.strike, qty: l.qty, entryPrice: l.currentPrice }));
         exitCost = closing.length ? math.computeStrategyCosts(closing, lotSize, closing.map(l => l.entryPrice), { brokerage, asOf: iso }).totals.total + slipCost(closing) : 0;
       }
@@ -660,7 +747,7 @@
         obsIso: dayObs ? dayObs.iso : '', ivReliable: dayObs ? !!dayObs.ivReliable : null,
         ivIssue: dayObs ? (dayObs.ivIssue || '') : '', markIvSource: dayObs ? (dayObs.markIvSource || '') : 'simulated',
         markIvIso: dayObs ? (dayObs.markIvIso || '') : '', triggerEligible: triggerEligible59,
-        legsData, portVal: legsData.reduce((n, leg) => n + leg.currentPrice * leg.qty * lotSize * (leg.action === 'BUY' ? 1 : -1), 0),
+        legsData, bankedGrossPnl: bankedGross, adjustmentsToday: todaysAdjustments, portVal: legsData.reduce((n, leg) => n + leg.currentPrice * leg.qty * lotSize * (leg.action === 'BUY' ? 1 : -1), 0),
         dayFriction: i ? 0 : entryCost, cumGrossPnl, cumNetPnl,
         dailyGrossPnl: cumGrossPnl - prevGross, dailyNetPnl: cumNetPnl - prevNet,
         netDelta: legsData.reduce((n, leg) => n + leg.delta * lotSize, 0),
@@ -671,7 +758,8 @@
       peak = Math.max(peak, cumNetPnl);
       maxDrawdown = Math.max(maxDrawdown, peak - cumNetPnl);
       let closeReason = null;
-      if (triggerEligible59 && stopThreshold > 0 && cumGrossPnl <= -stopThreshold) closeReason = 'SL';
+      if (todaysAdjustments.length && terms.length === 0) closeReason = 'ADJ_CLOSE';
+      else if (triggerEligible59 && stopThreshold > 0 && cumGrossPnl <= -stopThreshold) closeReason = 'SL';
       else if (triggerEligible59 && profitThreshold > 0 && cumGrossPnl >= profitThreshold) closeReason = 'PT';
       if (closeReason) {
         row.closedEarly = true;
@@ -738,13 +826,32 @@
           maxDrawdown = Math.max(maxDrawdown, peak - cumNetPnl);
         }
       }
+      // adjust61: legs expiring today (weekly hedge before the monthly
+      // expiry) cash-settle at today's intrinsic mark: bank the realised
+      // P&L and remove them so later days never mark an expired leg.
+      // Today's row already includes their intrinsic P&L, so the total
+      // is continuous into tomorrow's banked figure. The final expiry
+      // day needs no settlement bookkeeping (run ends), but banking is
+      // harmless and keeps terms honest.
+      for (let ti = terms.length - 1; ti >= 0; ti--) {
+        const t = terms[ti];
+        const tExpiry = t.expiry || end;
+        if (tExpiry <= iso && tExpiry < end) {
+          const intrinsic = t.type === 'CE' ? Math.max(0, spot - t.strike) : Math.max(0, t.strike - spot);
+          const sign = t.action === 'BUY' ? 1 : -1;
+          const realised = (intrinsic - t.entryPrice) * sign * t.qty * lotSize;
+          bankedGross += realised;
+          adjustmentLedger.push({ iso, scheduledIso: tExpiry, label: `Weekly hedge settled at expiry ${tExpiry}`, spot, closed: [{ action: t.action === 'BUY' ? 'SELL' : 'BUY', type: t.type, strike: t.strike, qty: t.qty, expiry: tExpiry, price: intrinsic, priceSource: 'settlement', entryPrice: t.entryPrice, realisedGross: realised }], opened: [], realisedGross: realised, costs: 0, netCash: sign * intrinsic * t.qty * lotSize, bankedGross, settled: true });
+          terms.splice(ti, 1);
+        }
+      }
       rows.push(row);
       prevNet = cumNetPnl;
       prevGross = cumGrossPnl;
       prevSpot = spot;
     }
     const historicalMarks = rows.reduce((total, row) => total + row.legsData.filter(leg => leg.priceSource === 'historical').length, 0);
-    return { rows, entryCost, maxDrawdown, dates: dates.slice(0, rows.length), terms, historicalMarks };
+    return { rows, entryCost, maxDrawdown, dates: dates.slice(0, rows.length), terms, historicalMarks, adjustmentLedger, bankedGrossPnl: bankedGross };
   }
 
   function monteCarlo(config, count = 20) {

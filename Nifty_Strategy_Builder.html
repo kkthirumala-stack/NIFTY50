@@ -3272,7 +3272,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 <div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:10px 12px;">
                   <div style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:6px; display:flex; justify-content:space-between;">
                     <span>Position Legs (Real-Time Revaluation)</span>
-                    <span style="font-size:10px; color:var(--muted);">Roll ±50 to adjust</span>
+                    <span style="font-size:10px; color:var(--muted);">±50 = scenario reprice from entry · booked adjustments below ↓</span>
                   </div>
                   <div id="btLegsSourceLine" role="status" style="font-size:11px; line-height:1.45; margin:0 0 8px; padding:7px 9px; border:1px solid #f2c94c; border-radius:4px; background:#fff8e1; color:#5b4a00;">No legs loaded into Backtest yet — select a strategy above and click Load, or click “Use current Trade legs”.</div>
                   <div class="table-wrap" style="max-height:190px; overflow-y:auto; border:1px solid var(--border); border-radius:4px;">
@@ -3291,6 +3291,31 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                         </tr>
                       </thead>
                       <tbody id="opstraLegsBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- 5. Adjustment trades inside the simulation (adjust61, video style) -->
+                <div id="adj61Panel" style="background:var(--panel); border:1px solid #f2c94c; border-radius:6px; padding:10px 12px;">
+                  <div style="font-size:12.5px; font-weight:800; color:var(--text);">🔧 Adjustment Trades in this Backtest (like the video)</div>
+                  <p style="margin:4px 0 8px; font-size:11px; color:var(--muted); line-height:1.5;">Step to any day (+1D / +7D / Play), then click an adjustment below. It is a <b>booked trade at that day's close</b>: the old leg is closed @ that day's ~model price, the new leg opens @ that day's ~model price, realised P&amp;L is banked, full costs + slippage are charged, and the replay continues with the new legs. This is <b>not</b> the old ±50 scenario reprice (that reset to Day 0). Weekly hedge legs carry their own expiry and cash-settle. Prices are Black-Scholes ~model marks on real observed spot/IV, not historical option closes.</p>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+                    <button class="btn small primary" type="button" id="adj61VideoBtn" onclick="adj61VideoDemo()" title="One click: 1:4 + weekly hedge, roll hedge weekly, shift bought call up after a 300-pt fall, book profit at 80% of credit — the Option School video sequence on this window" style="font-weight:700;">▶ Video demo: hedge + roll + shift + book profit</button>
+                    <button class="btn small ghost" type="button" id="adj61UndoBtn" onclick="adj61Undo()" title="Remove the last adjustment trade and re-run">↩ Undo last adjustment</button>
+                    <button class="btn small ghost" type="button" id="adj61ClearBtn" onclick="adj61Clear()" title="Remove all adjustment trades and re-run the plain backtest">🗑 Clear adjustments</button>
+                  </div>
+                  <div id="adj61Now" role="status" style="font-size:11px; line-height:1.5; margin:0 0 8px; padding:7px 9px; border:1px solid var(--border); border-radius:4px; background:#fff8e1; color:#5b4a00;">Run the simulation, step to a day, then adjust. No adjustment trades yet.</div>
+                  <div class="table-wrap" style="overflow-x:auto; border:1px solid var(--border); border-radius:4px; margin-bottom:8px;">
+                    <table class="payoff-table" style="width:100%; margin:0; font-size:11px;">
+                      <thead style="background:#f7f9fb;"><tr><th scope="col">Adjustment (exact trade @ stepped day)</th><th scope="col">Why / video rule</th><th scope="col" style="text-align:center;">Do it</th></tr></thead>
+                      <tbody id="adj61ActionsBody"><tr><td colspan="3" style="color:var(--muted);">Run the simulation first — exact adjustment legs with ~prices appear here for the stepped day.</td></tr></tbody>
+                    </table>
+                  </div>
+                  <div id="adj61Compare" style="font-size:11.5px; font-weight:700; margin:0 0 6px;"></div>
+                  <div class="table-wrap" style="overflow-x:auto; border:1px solid var(--border); border-radius:4px;">
+                    <table class="payoff-table" style="width:100%; margin:0; font-size:11px;">
+                      <thead style="background:#f7f9fb;"><tr><th scope="col">Date</th><th scope="col">Adjustment</th><th scope="col">Closed @ price</th><th scope="col">Opened @ price</th><th scope="col" class="num">Booked P&amp;L</th><th scope="col" class="num">Costs</th><th scope="col" class="num">Net cash</th><th scope="col" class="num">Banked total</th></tr></thead>
+                      <tbody id="adj61LedgerBody"><tr><td colspan="8" style="color:var(--muted);">No adjustment trades booked yet in this simulation.</td></tr></tbody>
                     </table>
                   </div>
                 </div>
@@ -4939,19 +4964,19 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           </div>
           
           <!-- Zerodha Kite Connect Config -->
-          <div id="zerodhaConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);">
+          <div id="zerodhaConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);"><div style="font-size:11px;font-weight:700;color:#b91c1c;margin:4px 0;">⛔ Do not enter secrets here — API key / token / password fields are disabled. This page never collects broker credentials.</div>
             <h4> Zerodha Kite Connect Setup</h4>
             <div class="rule-grid">
-              <label class="field tight"><span>API Key</span><input type="password" autocomplete="off" id="zerodhaApiKey" placeholder="your_api_key" style="min-width:200px;"></label>
-              <label class="field tight"><span>Access Token</span><input type="password" autocomplete="off" id="zerodhaAccessToken" placeholder="your_access_token" style="min-width:200px;"></label>
-              <label class="field tight"><span>Instruments</span><input type="password" autocomplete="off" id="zerodhaInstruments" value="NSE:NIFTY 50,NSE:NIFTY 25000 CE,NSE:NIFTY 25000 PE" placeholder="Comma-separated" style="min-width:300px;"></label>
+              <label class="field tight"><span>API Key</span><input type="password" autocomplete="off" id="zerodhaApiKey" placeholder="your_api_key" style="min-width:200px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
+              <label class="field tight"><span>Access Token</span><input type="password" autocomplete="off" id="zerodhaAccessToken" placeholder="your_access_token" style="min-width:200px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
+              <label class="field tight"><span>Instruments</span><input type="password" autocomplete="off" id="zerodhaInstruments" value="NSE:NIFTY 50,NSE:NIFTY 25000 CE,NSE:NIFTY 25000 PE" placeholder="Comma-separated" style="min-width:300px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
             </div>
-            <button class="btn small primary" id="zerodhaConnectBtn" type="button">Connect to Kite WS</button>
+            <button class="btn small primary" id="zerodhaConnectBtn" type="button" disabled title="Disabled — secret-entry feed connections are not implemented in this page; do not enter API keys, tokens or passwords here.">Connect to Kite WS</button>
             <span id="zerodhaStatus" class="muted" style="margin-left:10px;"></span>
           </div>
           
           <!-- Angel One SmartAPI Config -->
-          <div id="angeloneConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);">
+          <div id="angeloneConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);"><div style="font-size:11px;font-weight:700;color:#b91c1c;margin:4px 0;">⛔ Do not enter secrets here — API key / token / password fields are disabled. This page never collects broker credentials.</div>
             <h4>📊 Angel One SmartAPI Setup</h4>
             <div class="rule-grid">
               <label class="field tight"><span>API Key</span><input type="text" id="angeloneApiKey" disabled title="Not implemented — do not enter secrets here" placeholder="your_api_key" style="min-width:200px;"></label>
@@ -4959,42 +4984,42 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               <label class="field tight"><span>Password</span><input type="password" id="angelonePassword" disabled title="Not implemented — do not enter secrets here" placeholder="your_password" style="min-width:200px;"></label>
               <label class="field tight"><span>TOTP Secret</span><input type="password" id="angeloneTotp" disabled title="Not implemented — do not enter secrets here" placeholder="totp_secret" style="min-width:200px;"></label>
             </div>
-            <button class="btn small primary" id="angeloneConnectBtn" type="button">Connect to SmartAPI WS</button>
+            <button class="btn small primary" id="angeloneConnectBtn" type="button" disabled title="Disabled — secret-entry feed connections are not implemented in this page; do not enter API keys, tokens or passwords here.">Connect to SmartAPI WS</button>
             <span id="angeloneStatus" class="muted" style="margin-left:10px;"></span>
           </div>
           
           <!-- TrueData Config -->
-          <div id="truedataConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);">
+          <div id="truedataConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);"><div style="font-size:11px;font-weight:700;color:#b91c1c;margin:4px 0;">⛔ Do not enter secrets here — API key / token / password fields are disabled. This page never collects broker credentials.</div>
             <h4>🔴 TrueData Setup</h4>
             <div class="rule-grid">
-              <label class="field tight"><span>Username</span><input type="text" id="truedataUser" placeholder="your_username" style="min-width:200px;"></label>
-              <label class="field tight"><span>Password</span><input type="password" id="truedataPass" placeholder="your_password" style="min-width:200px;"></label>
-              <label class="field tight"><span>WebSocket URL</span><input type="text" id="truedataWsUrl" value="wss://api.truedata.in/websocket" placeholder="wss://..." style="min-width:300px;"></label>
+              <label class="field tight"><span>Username</span><input type="text" id="truedataUser" placeholder="your_username" style="min-width:200px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
+              <label class="field tight"><span>Password</span><input type="password" id="truedataPass" placeholder="your_password" style="min-width:200px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
+              <label class="field tight"><span>WebSocket URL</span><input type="text" id="truedataWsUrl" value="wss://api.truedata.in/websocket" placeholder="wss://..." style="min-width:300px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
             </div>
-            <button class="btn small primary" id="truedataConnectBtn" type="button">Connect to TrueData WS</button>
+            <button class="btn small primary" id="truedataConnectBtn" type="button" disabled title="Disabled — secret-entry feed connections are not implemented in this page; do not enter API keys, tokens or passwords here.">Connect to TrueData WS</button>
             <span id="truedataStatus" class="muted" style="margin-left:10px;"></span>
           </div>
           
           <!-- Dhan HQ Config -->
-          <div id="dhanConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);">
+          <div id="dhanConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);"><div style="font-size:11px;font-weight:700;color:#b91c1c;margin:4px 0;">⛔ Do not enter secrets here — API key / token / password fields are disabled. This page never collects broker credentials.</div>
             <h4>💰 Dhan HQ Setup</h4>
             <div class="rule-grid">
               <label class="field tight"><span>Client ID</span><input type="text" id="dhanClientId" disabled title="Not implemented — do not enter secrets here" placeholder="your_client_id" style="min-width:200px;"></label>
               <label class="field tight"><span>Access Token</span><input type="password" id="dhanAccessToken" disabled title="Not implemented — do not enter secrets here" placeholder="your_access_token" style="min-width:200px;"></label>
             </div>
-            <button class="btn small primary" id="dhanConnectBtn" type="button">Connect to Dhan WS</button>
+            <button class="btn small primary" id="dhanConnectBtn" type="button" disabled title="Disabled — secret-entry feed connections are not implemented in this page; do not enter API keys, tokens or passwords here.">Connect to Dhan WS</button>
             <span id="dhanStatus" class="muted" style="margin-left:10px;"></span>
           </div>
           
           <!-- Custom WebSocket Config -->
-          <div id="customWsConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);">
+          <div id="customWsConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);"><div style="font-size:11px;font-weight:700;color:#b91c1c;margin:4px 0;">⛔ Do not enter secrets here — API key / token / password fields are disabled. This page never collects broker credentials.</div>
             <h4>🔌 Custom WebSocket Endpoint</h4>
             <div class="rule-grid">
-              <label class="field tight"><span>WebSocket URL</span><input type="text" id="customWsUrl" placeholder="wss://your-server.com/ws" style="min-width:300px;"></label>
-              <label class="field tight"><span>Auth Token (optional)</span><input type="text" id="customWsToken" placeholder="Bearer token or API key" style="min-width:300px;"></label>
+              <label class="field tight"><span>WebSocket URL</span><input type="text" id="customWsUrl" placeholder="wss://your-server.com/ws" style="min-width:300px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
+              <label class="field tight"><span>Auth Token (optional)</span><input type="text" id="customWsToken" placeholder="Bearer token or API key" style="min-width:300px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
               <label class="field tight"><span>Message Format</span><select id="customWsFormat" style="min-width:200px;"><option value="json">JSON (auto-detect)</option><option value="truedata">TrueData format</option><option value="kite">Kite format</option><option value="generic">Generic {spot, vix, pcr, oi...}</option></select></label>
             </div>
-            <button class="btn small primary" id="customWsConnectBtn" type="button">Connect to Custom WS</button>
+            <button class="btn small primary" id="customWsConnectBtn" type="button" disabled title="Disabled — secret-entry feed connections are not implemented in this page; do not enter API keys, tokens or passwords here.">Connect to Custom WS</button>
             <span id="customWsStatus" class="muted" style="margin-left:10px;"></span>
           </div>
           
@@ -5013,7 +5038,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <button class="btn" id="disconnectLiveNseBtn" type="button" disabled>Disconnect</button>
             <button class="btn ghost" id="testLiveNseBtn" type="button">Test Connection</button>
           </div>
-          <div id="liveNseStatus" class="status-line">Select a data source and configure credentials to connect.</div>
+          <div id="liveNseStatus" class="status-line">Select a data source to connect. Secret-entry sources (Zerodha/Angel One/TrueData/Dhan/custom token) are disabled — never enter API keys, tokens or passwords in this page.</div>
           <div id="liveNseMetrics" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:8px; margin-top:12px; font-size:11px;">
             <div class="stat blue"><div class="k">Spot</div><div class="v" id="liveSpot">--</div></div>
             <div class="stat green"><div class="k">VIX</div><div class="v" id="liveVIX">--</div></div>
@@ -25888,6 +25913,9 @@ window.renderTradeLedger = function() {
         add('Strategy tags one line each',![...document.querySelectorAll('.strategy-tag')].some(e=>e.clientHeight>34),'tags 28px one line, name ellipsis + title tooltip; FindBest name column wraps');
         add('13 main tabs present',document.querySelectorAll('.main-tab').length===13,document.querySelectorAll('.main-tab').length+' tabs');
         add('No duplicate runtime ids',(()=>{const ids=[...document.querySelectorAll('[id]')].map(e=>e.id);return new Set(ids).size===ids.length;})(),'runtime id scan');
+        const secretIds61=['zerodhaApiKey','zerodhaAccessToken','angeloneApiKey','angelonePassword','angeloneTotp','truedataUser','truedataPass','dhanClientId','dhanAccessToken','customWsToken','zerodhaConnectBtn','angeloneConnectBtn','truedataConnectBtn','dhanConnectBtn','customWsConnectBtn'];
+        const liveSecrets61=secretIds61.filter(id=>{const e=document.getElementById(id);return e&&!e.disabled;});
+        add('Secret fields disabled (no API key/token/password entry)',liveSecrets61.length===0,liveSecrets61.length?('LIVE: '+liveSecrets61.join(', ')):'all broker/feed secret fields + connect buttons disabled, labelled do-not-enter');
         add('Canvas graphs labelled',[...document.querySelectorAll('canvas')].every(c=>c.getAttribute('aria-label')||c.title||c.id),'canvas id/aria scan');
         const el=document.getElementById('healthBody25');
         if(el){el.dataset.checkedAt=String(Date.now());
@@ -26326,6 +26354,10 @@ window.renderTradeLedger = function() {
   // as-is), 'anchored' (re-anchored to simulator start spot),
   // 'default' (fallback iron fly), 'rolled' (hand ±50 rolls), '' none.
   let scenarioLegsSource = '';
+  // adjust61: booked adjustment trades inside the simulation.
+  let simAdjustments61 = [];
+  let lastLedger61 = [];
+  let lastCompare61 = null;
   let scenarioSyncedTitle = '';
   let scenarioBaseAnchor = null;
   let scenarioAnchorKey = '';
@@ -26531,7 +26563,8 @@ window.renderTradeLedger = function() {
       // fullCosts), not just brokerage + slippage. Day-wise P&L is lower by
       // roughly Rs 1,000-3,000 per set per trade than the old brokerage-only
       // figures — old totals are not comparable to the new ones.
-      fullCosts: true
+      fullCosts: true,
+      adjustments: simAdjustments61.length ? simAdjustments61 : undefined
     };
   }
 
@@ -26927,6 +26960,7 @@ window.renderTradeLedger = function() {
 
     // 4. Draw Opstra Dynamic Payoff Chart
     drawOpstraPayoffCanvas(step);
+    renderAdj61Actions(step);
   }
 
   // ── Draw Opstra Dual Payoff Chart (Expiry + Step T+t Curve) ──
@@ -26979,7 +27013,7 @@ window.renderTradeLedger = function() {
         const q = Number(leg.qty || 1) * lotSize;
         expP += (leg.action === 'BUY' ? (intrinsic - entry) : (entry - intrinsic)) * q;
       });
-      expiryPnls.push(expP);
+      expiryPnls.push(expP + (step.bankedGrossPnl || 0)); // adjust61 banked realised
 
       // 2. Simulated Step P&L (T = step.dte)
       let stepP = 0;
@@ -26990,7 +27024,7 @@ window.renderTradeLedger = function() {
         const q = Number(leg.qty || 1) * lotSize;
         stepP += (leg.action === 'BUY' ? (optVal - entry) : (entry - optVal)) * q;
       });
-      stepPnls.push(stepP);
+      stepPnls.push(stepP + (step.bankedGrossPnl || 0));
     }
 
     // Min and Max PnL across both curves
@@ -27242,7 +27276,7 @@ window.renderTradeLedger = function() {
     }
   };
 
-  window.runDayWiseSimulation = async function() {
+  window.runDayWiseSimulation = async function(focusIso61) {
     if (window.historyLoadPromise) await window.historyLoadPromise;
     opstraPausePlay();
     // Auto-sync legs from builder if none loaded
@@ -27339,7 +27373,7 @@ window.renderTradeLedger = function() {
       : 'Observed spot/IV history is used when available; option marks are modelled.';
     const lastRow = rows[rows.length - 1];
     const earlyCloseNote = lastRow && lastRow.closedEarly
-      ? ` Closed early on ${lastRow.iso} \u2014 ${lastRow.closeReason === 'SL' ? 'Stop Loss' : 'Profit Target'} hit.`
+      ? ` Closed early on ${lastRow.iso} \u2014 ${lastRow.closeReason === 'SL' ? 'Stop Loss' : lastRow.closeReason === 'ADJ_CLOSE' ? 'adjustment close-all (booked)' : 'Profit Target'} hit.`
       : '';
     // Round 9/10: say when a conditional rule is armed for the run, and
     // on which day it fired — the trigger day's row carries the
@@ -27355,8 +27389,19 @@ window.renderTradeLedger = function() {
     setScenarioStatus(`${historyLabel}${toleratedHolidays.length ? ` ${toleratedHolidays.length} weekday(s) with no observed close (${toleratedHolidays.slice(0, 5).join(', ')}) — NSE holidays, skipped by the engine.` : ''} Costs include brokerage, slippage, STT, exchange, SEBI, stamp duty and GST (entry and exit).${earlyCloseNote}${armedRuleNote}`);
     currentSimulationRows = rows;
     opstraSimulationSteps = rows;
+    lastLedger61 = result.adjustmentLedger || [];
+    // adjust61: honest with-vs-without comparison on the same window.
+    lastCompare61 = null;
+    if (simAdjustments61.length) {
+      try {
+        const base61 = BacktestCore.scenario({ ...config, adjustments: undefined });
+        lastCompare61 = { withAdj: rows[rows.length - 1].cumNetPnl, without: base61.rows[base61.rows.length - 1].cumNetPnl };
+      } catch (_) { lastCompare61 = null; }
+    }
     renderInstitutionalOutputs(rows, rows.length, maxDrawdown);
-    opstraRenderStep(0);
+    const focusIdx61 = focusIso61 ? rows.findIndex(r => r.iso >= focusIso61) : 0;
+    opstraRenderStep(focusIdx61 >= 0 ? focusIdx61 : 0);
+    renderAdj61();
   };
 
   function renderInstitutionalOutputs(rows, totalDays, maxDrawdown) {
@@ -27435,7 +27480,7 @@ window.renderTradeLedger = function() {
             <td style="text-align:center; font-size:10px; color:var(--muted);" title="Data provenance — spot & IV: Observed = real close, Interp. = interpolated between weekly closes (does not occur in the current data), Carried = this row's IVs were carried from the previous observed day, Carried-forward/Backfilled = no row in the file. Option marks: Real = real LTP from a chain snapshot, Model = Black-Scholes model price, Mixed = some legs real, some modelled">${srcLabel} · ${quoteLabel}</td>
             <td style="text-align:center; font-size:11px;">
               <span style="display:inline-block; padding:2px 8px; border-radius:10px; font-weight:700; background:${isWin ? '#e4f5ec' : '#fdeaec'}; color:${isWin ? '#22c55e' : '#ef4444'};">
-                ${isWin ? '✅ Profit' : '❌ Loss'}${r.closedEarly ? (r.closeReason === 'SL' ? ' \u00b7 SL exit' : ' \u00b7 PT exit') : ''}
+                ${isWin ? '✅ Profit' : '❌ Loss'}${r.closedEarly ? (r.closeReason === 'SL' ? ' \u00b7 SL exit' : r.closeReason === 'ADJ_CLOSE' ? ' \u00b7 Adjustment close' : ' \u00b7 PT exit') : ''}${r.adjustmentsToday && r.adjustmentsToday.length ? ' \u00b7 🔧 ' + r.adjustmentsToday.map(a => a.label).join(', ') : ''}
               </span>
             </td>
           </tr>`;
@@ -27626,6 +27671,171 @@ window.renderTradeLedger = function() {
     };
   };
 
+
+  // ── adjust61: booked adjustment trades inside the simulation ──
+  const fmt61 = (v) => (v >= 0 ? '+₹' : '-₹') + Math.abs(Math.round(v)).toLocaleString('en-IN');
+  const legTxt61 = (l) => `${l.action} ${l.qty}x ${l.type} ${l.strike}${l.expiry ? ' exp ' + l.expiry : ''}`;
+  function adj61Step() { return opstraSimulationSteps[opstraCurrentStepIndex] || null; }
+  function adj61Price61(step, type, strike, expiryIso) {
+    const endIso = ui('scenarioEndDate')?.value || step.iso;
+    const exp = expiryIso || endIso;
+    const dte = Math.max(0, Math.round((Date.parse(exp) - Date.parse(step.iso)) / 86400000));
+    return BacktestCore.price(type, step.spot, strike, dte / 365, step.vol, step.rate);
+  }
+  function adj61WeeklyExpiry61(fromIso) {
+    // Next weekly expiry ~7 days out: first simulation row at/after +6d,
+    // else +7 calendar days. Must be before the monthly expiry to be a hedge.
+    const target = Date.parse(fromIso) + 6 * 86400000;
+    const row = opstraSimulationSteps.find(r => Date.parse(r.iso) >= target);
+    return row ? row.iso : new Date(Date.parse(fromIso) + 7 * 86400000).toISOString().slice(0, 10);
+  }
+  function adj61ActionsFor(step) {
+    if (!step || !step.legsData || !step.legsData.length) return [];
+    const endIso = ui('scenarioEndDate')?.value || '';
+    const legs = step.legsData;
+    const buyCe = legs.find(l => l.action === 'BUY' && l.type === 'CE' && (!l.expiry || l.expiry >= endIso));
+    const sellCe = legs.filter(l => l.action === 'SELL' && l.type === 'CE').sort((a, b) => b.qty - a.qty)[0];
+    const hedge = legs.find(l => l.action === 'BUY' && l.type === 'CE' && l.expiry && endIso && l.expiry < endIso);
+    const acts = [];
+    const px = (type, strike, exp) => '~₹' + adj61Price61(step, type, strike, exp).toFixed(2);
+    if (sellCe && buyCe && sellCe.qty > buyCe.qty && !hedge) {
+      const hq = sellCe.qty - buyCe.qty, hs = sellCe.strike + 300, he = adj61WeeklyExpiry61(step.iso);
+      if (he < endIso) acts.push({ id: 'hedge', label: `Add weekly hedge: BUY ${hq}x CE ${hs} exp ${he} @ ${px('CE', hs, he)}`, why: 'Video: cheap weekly calls cover the naked shorts, margin relief — rent, decays to zero', spec: { iso: step.iso, label: 'Add weekly hedge', open: [{ action: 'BUY', type: 'CE', strike: hs, qty: hq, expiry: he }] } });
+    }
+    if (hedge) {
+      const ne = adj61WeeklyExpiry61(step.iso);
+      if (ne < endIso && ne > hedge.expiry) acts.push({ id: 'rollhedge', label: `Roll weekly hedge: SELL ${hedge.qty}x CE ${hedge.strike} exp ${hedge.expiry} @ ~₹${hedge.currentPrice.toFixed(2)} → BUY ${hedge.qty}x CE ${hedge.strike} exp ${ne} @ ${px('CE', hedge.strike, ne)}`, why: 'Video: roll before the weekly hedge expires or margin jumps and naked tail returns', spec: { iso: step.iso, label: 'Roll weekly hedge', close: [{ action: 'BUY', type: 'CE', strike: hedge.strike, qty: hedge.qty, expiry: hedge.expiry }], open: [{ action: 'BUY', type: 'CE', strike: hedge.strike, qty: hedge.qty, expiry: ne }] } });
+    }
+    if (buyCe) {
+      const ns = buyCe.strike + 100;
+      acts.push({ id: 'shiftup', label: `Shift bought call up +100: SELL ${buyCe.qty}x CE ${buyCe.strike} @ ~₹${buyCe.currentPrice.toFixed(2)} → BUY ${buyCe.qty}x CE ${ns} @ ${px('CE', ns)}`, why: 'Video: after a fall, pocket decayed premium, raise downside credit (protection moves away — stated)', spec: { iso: step.iso, label: 'Shift bought call up +100', close: [{ action: 'BUY', type: 'CE', strike: buyCe.strike, qty: buyCe.qty }], open: [{ action: 'BUY', type: 'CE', strike: ns, qty: buyCe.qty }] } });
+    }
+    if (sellCe) {
+      for (const shift of [50, -50]) {
+        const ns = sellCe.strike + shift;
+        acts.push({ id: 'rollshort' + shift, label: `Roll short leg ${shift > 0 ? '+' : ''}${shift} booked: BUY ${sellCe.qty}x CE ${sellCe.strike} @ ~₹${sellCe.currentPrice.toFixed(2)} → SELL ${sellCe.qty}x CE ${ns} @ ${px('CE', ns)}`, why: shift > 0 ? 'Move breakeven away when rally threatens the short strike' : 'Collect more credit when spot falls away (breakeven moves closer — stated)', spec: { iso: step.iso, label: `Roll short leg ${shift > 0 ? '+' : ''}${shift}`, close: [{ action: 'SELL', type: 'CE', strike: sellCe.strike, qty: sellCe.qty }], open: [{ action: 'SELL', type: 'CE', strike: ns, qty: sellCe.qty }] } });
+      }
+      const wq = Math.max(1, sellCe.qty - (buyCe ? buyCe.qty : 0)), ws = sellCe.strike + 800;
+      if (!legs.some(l => l.action === 'BUY' && l.type === 'CE' && l.strike === ws)) acts.push({ id: 'wing', label: `Buy wing cap: BUY ${wq}x CE ${ws} @ ${px('CE', ws)}`, why: 'Cap the uncapped rally tail (defined risk from here; costs premium)', spec: { iso: step.iso, label: 'Buy wing cap', open: [{ action: 'BUY', type: 'CE', strike: ws, qty: wq }] } });
+    }
+    if (buyCe && !legs.some(l => l.type === 'PE')) {
+      const ps = buyCe.strike, pw = buyCe.strike - 500;
+      acts.push({ id: 'putspread', label: `Add defensive put spread: SELL 2x PE ${ps} @ ${px('PE', ps)} / BUY 2x PE ${pw} @ ${px('PE', pw)}`, why: 'D4-style defense: extra credit if spot stays above the put spread', spec: { iso: step.iso, label: 'Add defensive put spread', open: [{ action: 'SELL', type: 'PE', strike: ps, qty: 2 }, { action: 'BUY', type: 'PE', strike: pw, qty: 2 }] } });
+    }
+    acts.push({ id: 'closeall', label: `Close ALL legs now @ stepped-day prices (${legs.map(l => (l.action === 'BUY' ? 'SELL' : 'BUY') + ' ' + l.qty + 'x ' + l.type + ' ' + l.strike + ' @ ~₹' + l.currentPrice.toFixed(2)).join(' · ')})`, why: 'Video: book profit when most realistic profit is captured; screen P&L is not realised until closed', spec: { iso: step.iso, label: 'Close all (book P&L)', closeAll: true } });
+    return acts;
+  }
+  let adj61CurrentActions = [];
+  function renderAdj61Actions(step) {
+    const body = ui('adj61ActionsBody'); if (!body) return;
+    adj61CurrentActions = adj61ActionsFor(step);
+    const now = ui('adj61Now');
+    if (now && step) now.innerHTML = `<b>Stepped day ${step.iso}</b> · spot ₹${Math.round(step.spot).toLocaleString('en-IN')} · ${Math.round(step.dte)} DTE · P&amp;L <b>${fmt61(step.cumNetPnl)}</b> (banked ${fmt61(step.bankedGrossPnl || 0)}) · open legs: ${step.legsData.map(legTxt61).join(' · ') || 'none'} · ${simAdjustments61.length} adjustment trade(s) booked in this run. Clicking below books the trade on <b>${step.iso}</b> and replays from there.`;
+    body.innerHTML = adj61CurrentActions.length ? adj61CurrentActions.map((a, i) =>
+      `<tr><td>${a.label}</td><td style="color:var(--muted);">${a.why}</td><td style="text-align:center;"><button class="btn small primary" type="button" onclick="adj61Do(${i})" title="Book this exact adjustment trade on the stepped day">▶ Do this adjustment</button></td></tr>`).join('')
+      : '<tr><td colspan="3" style="color:var(--muted);">No open legs on the stepped day — nothing to adjust.</td></tr>';
+  }
+  window.adj61Do = function(i) {
+    const a = adj61CurrentActions[i]; if (!a) return;
+    simAdjustments61 = simAdjustments61.concat([a.spec]);
+    setScenarioStatus(`Adjustment booked on ${a.spec.iso}: ${a.spec.label}. Replaying with the new legs…`);
+    runDayWiseSimulation(a.spec.iso);
+  };
+  window.adj61Undo = function() {
+    if (!simAdjustments61.length) { setScenarioStatus('No adjustment trade to undo.'); return; }
+    const removed = simAdjustments61[simAdjustments61.length - 1];
+    simAdjustments61 = simAdjustments61.slice(0, -1);
+    setScenarioStatus(`Undid adjustment: ${removed.label} on ${removed.iso}.`);
+    runDayWiseSimulation(removed.iso);
+  };
+  window.adj61Clear = function() {
+    simAdjustments61 = [];
+    setScenarioStatus('All adjustment trades cleared — plain backtest.');
+    runDayWiseSimulation();
+  };
+  function renderAdj61() {
+    const body = ui('adj61LedgerBody'); if (!body) return;
+    body.innerHTML = lastLedger61.length ? lastLedger61.map(e =>
+      `<tr><td>${e.iso}${e.scheduledIso && e.scheduledIso !== e.iso ? ' (sched. ' + e.scheduledIso + ')' : ''}</td><td><b>${e.label}</b><br><span style="color:var(--muted);">spot ₹${Math.round(e.spot).toLocaleString('en-IN')}</span></td>` +
+      `<td>${e.closed.length ? e.closed.map(c => `${c.action} ${c.qty}x ${c.type} ${c.strike} @ ₹${c.price.toFixed(2)}${c.priceSource === 'model' ? ' ~' : ''}`).join('<br>') : '—'}</td>` +
+      `<td>${e.opened.length ? e.opened.map(c => `${c.action} ${c.qty}x ${c.type} ${c.strike} exp ${c.expiry} @ ₹${c.price.toFixed(2)}${c.priceSource === 'model' ? ' ~' : ''}`).join('<br>') : '—'}</td>` +
+      `<td class="num" style="color:${e.realisedGross >= 0 ? '#22c55e' : '#ef4444'};font-weight:700;">${fmt61(e.realisedGross)}</td>` +
+      `<td class="num">-₹${Math.round(e.costs).toLocaleString('en-IN')}</td>` +
+      `<td class="num">${fmt61(e.netCash)}</td>` +
+      `<td class="num" style="font-weight:700;">${fmt61(e.bankedGross)}</td></tr>`).join('')
+      : '<tr><td colspan="8" style="color:var(--muted);">No adjustment trades booked yet in this simulation.</td></tr>';
+    const cmp = ui('adj61Compare');
+    if (cmp) cmp.innerHTML = lastCompare61
+      ? `Final P&amp;L <b>with adjustments ${fmt61(lastCompare61.withAdj)}</b> vs <b>no adjustment ${fmt61(lastCompare61.without)}</b> on the same window → adjustments ${lastCompare61.withAdj >= lastCompare61.without ? 'added' : 'cost'} <b>${fmt61(lastCompare61.withAdj - lastCompare61.without)}</b>. <span style="color:var(--muted);font-weight:400;">One simulated trade, ~model marks — not a validated rule; stored validated figures govern.</span>`
+      : '';
+    const step = adj61Step(); if (step) renderAdj61Actions(step);
+  }
+  window.renderAdj61 = renderAdj61;
+  // One-click video sequence on the current window/legs: weekly hedge at
+  // entry, roll it before each weekly expiry, shift the bought call up
+  // +100 on the first 300-pt fall, book profit (close all) at 80% of the
+  // entry credit. Planned iteratively on model marks, then replayed.
+  window.adj61VideoDemo = async function() {
+    if (!scenarioLegs.length) syncStrategyFromBuilder();
+    let config;
+    try { config = scenarioConfig(); } catch (e) { setScenarioStatus(e.message); return; }
+    const buyCe = config.legs.find(l => l.action === 'BUY' && l.type === 'CE');
+    const sellCe = config.legs.filter(l => l.action === 'SELL' && l.type === 'CE').sort((a, b) => b.qty - a.qty)[0];
+    if (!buyCe || !sellCe || sellCe.qty <= buyCe.qty) {
+      setScenarioStatus('Video demo needs a 1:4-style ratio (BUY CE + more SELL CE). Load Managed 1:4 Call Ratio first, then click the demo.');
+      if (typeof toast === 'function') toast('Load Managed 1:4 first for the video demo.');
+      return;
+    }
+    const plan = [];
+    const hq = sellCe.qty - buyCe.qty, hs = sellCe.strike + 300;
+    let shifted = false, closed = false;
+    for (let guard = 0; guard < 16 && !closed; guard++) {
+      let res;
+      try { res = BacktestCore.scenario({ ...config, adjustments: plan.length ? plan : undefined }); }
+      catch (e) { setScenarioStatus('Video demo planning failed: ' + e.message); return; }
+      const rows = res.rows, first = rows[0], endIso = config.end;
+      const credit = -(first.legsData.reduce((n, l) => n + l.entryPrice * l.qty * first.lotSize * (l.action === 'BUY' ? 1 : -1), 0));
+      let next = null;
+      // 1) hedge at entry
+      if (!plan.some(a => a.label === 'Add weekly hedge')) {
+        const he = (rows.find(r => Date.parse(r.iso) >= Date.parse(first.iso) + 6 * 86400000) || {}).iso;
+        if (he && he < endIso) next = { iso: first.iso, label: 'Add weekly hedge', open: [{ action: 'BUY', type: 'CE', strike: hs, qty: hq, expiry: he }] };
+      }
+      // 2) roll hedge the day before its expiry
+      if (!next) {
+        for (const r of rows) {
+          const h = r.legsData.find(l => l.action === 'BUY' && l.type === 'CE' && l.expiry && l.expiry < endIso);
+          if (!h) continue;
+          const idx = rows.indexOf(r);
+          const nextRow = rows[idx + 1];
+          if (nextRow && nextRow.iso >= h.expiry) {
+            const ne = (rows.find(x => Date.parse(x.iso) >= Date.parse(r.iso) + 6 * 86400000) || {}).iso;
+            if (ne && ne < endIso && ne > h.expiry) { next = { iso: r.iso, label: 'Roll weekly hedge', close: [{ action: 'BUY', type: 'CE', strike: h.strike, qty: h.qty, expiry: h.expiry }], open: [{ action: 'BUY', type: 'CE', strike: h.strike, qty: h.qty, expiry: ne }] }; break; }
+          }
+        }
+      }
+      // 3) shift bought call up after a 300-pt fall
+      if (!next && !shifted) {
+        const r = rows.find(x => x.spot <= first.startSpot - 300 && x.dte > 7);
+        if (r) {
+          const b = r.legsData.find(l => l.action === 'BUY' && l.type === 'CE' && (!l.expiry || l.expiry >= endIso));
+          if (b) { next = { iso: r.iso, label: 'Shift bought call up +100', close: [{ action: 'BUY', type: 'CE', strike: b.strike, qty: b.qty }], open: [{ action: 'BUY', type: 'CE', strike: b.strike + 100, qty: b.qty }] }; shifted = true; }
+        }
+      }
+      // 4) book profit at 80% of entry credit
+      if (!next && credit > 0) {
+        const r = rows.find(x => x.day > 7 && x.cumNetPnl >= 0.8 * credit);
+        if (r) { next = { iso: r.iso, label: 'Close all (book P&L)', closeAll: true }; closed = true; }
+      }
+      if (!next) break;
+      plan.push(next);
+    }
+    if (!plan.length) { setScenarioStatus('Video demo: no adjustment triggered on this window (hedge expiry must fall before the monthly expiry). Pick a longer window.'); return; }
+    simAdjustments61 = plan;
+    setScenarioStatus(`Video demo booked ${plan.length} adjustment trade(s): ${plan.map(a => a.iso + ' ' + a.label).join(' · ')}. Step through the days to see each one.`);
+    runDayWiseSimulation(plan[0].iso);
+  };
+
   // ── Sync with Builder ──
   window.syncStrategyFromBuilder = function(opts) {
     const { activeTemplateName, legs, spot, lotSize, anchor } = window.getBuilderScenario();
@@ -27633,6 +27843,7 @@ window.renderTradeLedger = function() {
     // off visibly, so loaded strikes are the Builder strikes.
     if (opts && opts.exact && ui('btAnchorStrikes')) ui('btAnchorStrikes').checked = false;
     scenarioSyncedTitle = activeTemplateName || 'Custom legs';
+    simAdjustments61 = []; lastLedger61 = []; lastCompare61 = null; // adjust61: new legs, old adjustments invalid
     scenarioLegsSource = '';
     scenarioLegsBase = legs.map((l) => ({ ...l }));
     scenarioBaseAnchor = Number(anchor) || null;
@@ -27715,6 +27926,7 @@ window.renderTradeLedger = function() {
     if (dayWiseChartInstance) { dayWiseChartInstance.destroy(); dayWiseChartInstance = null; }
     currentSimulationRows = [];
     opstraSimulationSteps = [];
+    simAdjustments61 = []; lastLedger61 = []; lastCompare61 = null; renderAdj61();
     // Back to the empty state: placeholder, not a hidden box or a dead canvas.
     const chartBox = document.getElementById('btChartContainer');
     const chartPh = document.getElementById('btChartPlaceholder');
@@ -28856,7 +29068,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust60 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust61 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -28911,7 +29123,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust60 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust61 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));

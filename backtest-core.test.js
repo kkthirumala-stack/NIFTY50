@@ -970,3 +970,37 @@ test('adjust59: holiday carried mark cannot fire stop; exact day can', () => {
   assert.ok(!holiday.closedEarly, 'no exit on holiday mark');
   assert.equal(r.rows[r.rows.length - 1].iso, '2026-11-10');
 });
+
+test('adjust61: booked adjustment trades in simulation (video sequence)', () => {
+  const dates=['2026-09-01','2026-09-02','2026-09-03','2026-09-04','2026-09-07','2026-09-08','2026-09-09','2026-09-10','2026-09-11','2026-09-14','2026-09-15','2026-09-16','2026-09-17','2026-09-18','2026-09-21','2026-09-22','2026-09-23','2026-09-24','2026-09-25','2026-09-28','2026-09-29'];
+  const series=dates.map((iso,i)=>({iso,spot:24064-i*40,iv:0.13,ceIv:0.13,peIv:0.13,hasIv:true,source:'observed'}));
+  const legs=[{action:'BUY',type:'CE',strike:24300,qty:1},{action:'SELL',type:'CE',strike:24700,qty:4}];
+  const cfg={legs,start:'2026-09-01',end:'2026-09-29',startSpot:24064,vol:0.13,lotSize:65,slippage:0.5,series,fullCosts:true};
+  const base=B.scenario(cfg);
+  const adj=B.scenario({...cfg,adjustments:[
+    {iso:'2026-09-01',label:'Add weekly hedge',open:[{action:'BUY',type:'CE',strike:25000,qty:3,expiry:'2026-09-08'}]},
+    {iso:'2026-09-07',label:'Roll weekly hedge',close:[{action:'BUY',type:'CE',strike:25000,qty:3,expiry:'2026-09-08'}],open:[{action:'BUY',type:'CE',strike:25000,qty:3,expiry:'2026-09-15'}]},
+    {iso:'2026-09-08',label:'Shift bought call up +100',close:[{action:'BUY',type:'CE',strike:24300,qty:1}],open:[{action:'BUY',type:'CE',strike:24400,qty:1}]},
+    {iso:'2026-09-17',label:'Close all (book P&L)',closeAll:true},
+  ]});
+  // ledger: hedge opened, rolled (booked loss), shifted (cash pocketed), hedge settled, close-all ends run
+  assert.deepEqual(adj.adjustmentLedger.map(e=>e.label),
+    ['Add weekly hedge','Roll weekly hedge','Shift bought call up +100','Weekly hedge settled at expiry 2026-09-15','Close all (book P&L)']);
+  const roll=adj.adjustmentLedger[1];
+  assert.ok(roll.realisedGross<0,'hedge decay booked as realised loss');
+  assert.ok(roll.closed[0].price>=0 && roll.opened[0].expiry==='2026-09-15');
+  const shift=adj.adjustmentLedger[2];
+  assert.ok(shift.netCash>0,'shift up pockets premium cash');
+  assert.equal(adj.rows[adj.rows.length-1].iso,'2026-09-17','close-all ends simulation');
+  assert.equal(adj.rows[adj.rows.length-1].closeReason,'ADJ_CLOSE');
+  // daily P&L sums to final; banked + open reconciles on adjustment day
+  within(adj.rows.reduce((a,r)=>a+r.dailyNetPnl,0), adj.rows[adj.rows.length-1].cumNetPnl);
+  const adjDay=adj.rows.find(r=>r.iso==='2026-09-08');
+  within(adjDay.cumGrossPnl, adjDay.bankedGrossPnl + adjDay.legsData.reduce((n,l)=>n+l.pnl,0));
+  assert.ok(adjDay.legsData.some(l=>l.strike===24400),'new shifted leg open on adjustment day');
+  assert.ok(!adjDay.legsData.some(l=>l.strike===24300),'old leg closed, not repriced from entry');
+  assert.ok(Number.isFinite(base.rows[base.rows.length-1].cumNetPnl));
+  // malformed adjustments throw, never silently ignored
+  assert.throws(()=>B.scenario({...cfg,adjustments:[{iso:'2026-09-08',label:'x',close:[{action:'BUY',type:'CE',strike:99999,qty:1}]}]}),/no open/);
+  assert.throws(()=>B.scenario({...cfg,adjustments:[{iso:'2027-01-01',label:'x',closeAll:true}]}),/outside the simulation window/);
+});
