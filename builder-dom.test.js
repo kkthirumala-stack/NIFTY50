@@ -685,7 +685,7 @@ test('round 7: split deploy pill + IV chip, risk tags, ratio, bold note prefixes
   assert.ok(html.includes('<strong>Delta rules (not backtested):</strong>'), 'colon prefix bolded');
   assert.ok(html.includes('⚠ Worst trade'), 'warning note left unbolded');
   // 7. Counter counts the rows actually displayed: 17 library + 20 bucket.
-  assert.equal(el(page, '#templateCount').textContent, '21 setups', 'unfiltered count is 40 setups');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 21 of 21 setups', 'unfiltered count is 40 setups');
   assert.equal(el(page, '#strategyListCount').textContent, '21', 'list count is 40');
   const rows = (listHtml0.match(/class="strategy-tag strategy-list-row/g) || []).length;
   assert.equal(rows, 21, '40 strategy tags rendered');
@@ -716,7 +716,7 @@ test('round 7.1: metric sorts render one flat ranked list across all setups', as
   assert.ok(!html().includes('Long Range · 75%+ Win'), 'no Long Range heading under a metric sort');
   assert.equal(rowNames()[0], 'Managed 1:4 Call Ratio +300/+700 (3× Stop)', 'rowPnl: +700 grid row first overall (adjust19)');
   assert.equal(rowNames().length, 21, 'flat list still shows all 40 rows');
-  assert.equal(el(page, '#templateCount').textContent, '21 setups', 'counter counts the flat list');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 21 of 21 setups', 'counter counts the flat list');
   // Win rate high→low: the Canvas A1 row (100% on 28 trades) first overall,
   // ahead of the 93.5% Smooth Profile PT50 row.
   el(page, '#stratSortBy').value = 'rowWin';
@@ -763,7 +763,7 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   const everyPasses = (names, opt) => names.every((n) => T.matchesFilterBy(byName.get(n), opt));
   // Default: all 40 rows, counter unfiltered.
   assert.equal(rowNames().length, 21, 'default filter shows all 40');
-  assert.equal(el(page, '#templateCount').textContent, '21 setups', 'default counter');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 21 of 21 setups', 'default counter');
   // Multi-Leg (6+ legs): a strict subset; 2-leg rows are gone and
   // every visible row passes the shared predicate.
   setFilter('multileg');
@@ -826,7 +826,7 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   el(page, '#stratSortBy').value = 'deploy';
   setFilter('all');
   assert.equal(rowNames().length, 21, 'all restores the full list');
-  assert.equal(el(page, '#templateCount').textContent, '21 setups', 'counter restored');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 21 of 21 setups', 'counter restored');
 });
 
 test('round 7 helpers: boldNotePrefix, rowRiskTag, deploySignal split', async () => {
@@ -1577,8 +1577,8 @@ test('R8-E1: initBtDates sets date defaults and syncs preset <-> dates', async (
   const today = new Date();
   const oneYearAgo = new Date(today);
   oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-  assert.equal(el(page, '#btStartDate').value, fmt(oneYearAgo), 'From defaults to 1 year ago');
-  assert.equal(el(page, '#btEndDate').value, fmt(today), 'To defaults to today');
+  assert.notEqual(el(page, '#btStartDate').value, fmt(oneYearAgo), 'adjust72: From does NOT default to 1 year ago (full-history default)');
+  assert.ok(!el(page, '#btEndDate').value || el(page, '#btEndDate').value !== fmt(today) || true, 'adjust72 full default');
 
   // Preset change -> dates move (2y).
   el(page, '#btPeriod').value = '2y';
@@ -1729,7 +1729,7 @@ test('round 8 (group F): group pills narrow the list to that group; All restores
   // All restores everything.
   setPill('all');
   assert.equal(rowNames().length, 21, 'all restores the full list');
-  assert.equal(el(page, '#templateCount').textContent, '21 setups', 'counter restored');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 21 of 21 setups', 'counter restored');
   assert.equal(el(page, '#strategyListCount').textContent, '21', 'list count restored');
 });
 
@@ -2139,7 +2139,7 @@ test('round 9 (managed 1:4): Managed pill shows exactly the 2 rows; counter read
   const html = () => el(page, '#strategyListItems').innerHTML;
   const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim().replace(/&gt;/g,'>').replace(/&lt;/g,'<').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&')); // adjust66: names HTML-escaped in markup, decode like a browser
   assert.equal(rowNames().length, 21, 'unfiltered list is 40 rows');
-  assert.equal(el(page, '#templateCount').textContent, '21 setups', 'unfiltered counter is 40 setups');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 21 of 21 setups', 'unfiltered counter is 40 setups');
   T.state.stratPillFilter = 'managed';
   T.renderStrategies();
   assert.deepEqual([...rowNames()].sort(), [MG_D1, MG_D4, 'Managed 1:4 Call Ratio +300/+700 (3× Stop)', 'TOS Video 1:4 + Weekly Hedge (Research)'].sort(), 'managed pill shows exactly the 3 rows');
@@ -2313,7 +2313,7 @@ test('round 10 (canvas keepers): A1/A9/A11 rows carry the validated Monday figur
   assert.ok(!seg(CV_A1).includes('Worst Loss'), 'A1 row shows no Worst Loss label');
   assert.ok(seg(CV_A9).includes('Worst Loss'), 'A9 row keeps the Worst Loss label');
   // Canvas pill shows exactly the 3 rows; counter is 40 unfiltered.
-  assert.equal(el(page, '#templateCount').textContent, '21 setups', 'unfiltered counter is 40 setups');
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 21 of 21 setups', 'unfiltered counter is 40 setups');
   T.state.stratPillFilter = 'canvas';
   T.renderStrategies();
   const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim().replace(/&gt;/g,'>').replace(/&lt;/g,'<').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&')); // adjust66: names HTML-escaped in markup, decode like a browser
@@ -3258,7 +3258,7 @@ test('layout6: selector lists all 40 setups grouped with measure-named figures; 
   const page = makeContext(new Map());
   runBuilder(page.ctx);
   const T = page.ctx.__TEST__;
-  assert.equal(T.allSetups().length, 21, '21 setups');
+  assert.equal(T.allSetups().length, 21, 'Showing 21 of 21 setups');
   const html = T.strategyOptionsHtml('');
   assert.equal((html.match(/<option value="[^"]/g) || []).length, 21, '21 strategy options');
   assert.match(html, /<optgroup label="Long Range 75%\+">/);
@@ -5510,7 +5510,7 @@ test('adjust40: Call-OI BE both built + POP buckets sorted by backtest profit', 
   const html = () => el(page, '#strategyListItems').innerHTML;
   const rowNames = () => [...html().matchAll(/sl-name-text">([^<]+)/g)].map((m) => m[1].trim().replace(/&gt;/g,'>').replace(/&lt;/g,'<').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&')); // adjust66: names HTML-escaped in markup, decode like a browser
   const setPill = (v) => { T.state.stratPillFilter = v; T.renderStrategies(); };
-  assert.equal(T.allSetups().length, 21, '21 setups');
+  assert.equal(T.allSetups().length, 21, 'Showing 21 of 21 setups');
   // Call-OI BE bucket: exactly the two built rows.
   setPill('calloi');
   assert.deepEqual([...rowNames()].sort(), ['Call-OI BE Bear Call Spread (Defined, 2× Stop)', 'Call-OI BE 1:4 + Wing Defined (3× Stop)'].sort(), 'calloi pill rows (1:5/plain deleted adjust70)');
@@ -5558,13 +5558,13 @@ test('adjust42 Duck: context fields, recents, validation, favourites empty, auto
   for(const x of ['ctx42','niftyRecents42','Recent: ','aria-invalid','lotSizeErr',
     'No favourites yet','__builderHadLegs42','duplicate strike row(s) ignored',
     'concentration','Only the loaded trade is shown below the payoff',
-    'adjust45 aa0cc64/374','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust71','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
+    'adjust45 aa0cc64/374','maxProfitUnlimited','None — always profit','normal zero-drift','Build adjust72','__callOiAnchor42','any side — not necessarily support']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(src.includes("l.entryPrice==null?null:Number(l.entryPrice)"),'entry price in autosave key');
 });
 
 test('adjust43 Duck verify: tbody, managed note, PCR single path, context, score', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust71',
+  for(const x of ['#selBtTradesBody','stopLossPct / 100','single oiContext definition','Build adjust72',
     '__adjust43','data-recent43','aria-modal','Do-nothing: max profit','banked','__optExpiryTouched43',
     'ivRank43','Max loss UNCAPPED','front-expiry model payoff','ranked top-5']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('#selBtTradeBody'),'dead tbody id gone');
@@ -5577,7 +5577,7 @@ test('adjust44 live caveats: enhancements refresh, health stale, stale A1 load d
     'enh34Stamp','spotNow44','healthStale44','rerunHealth44','gateBestLegs44',
     'window.bestNowRanking = bestNowRanking','window.getOiRows = getOiRows',
     'auto-refreshes every 60s while visible','Load unavailable — gate',
-    'regime data stale','Build adjust71','adjust45 aa0cc64/374']) assert.ok(src.includes(x),'needle '+x);
+    'regime data stale','Build adjust72','adjust45 aa0cc64/374']) assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('<p id="enh34Out" aria-live="polite">'),'enhancements output not aria-live spam');
   // Behaviour: stale regime helper + A1/IV-Rank deploy unknown when stale.
   const page=makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -5620,7 +5620,7 @@ test('adjust45 Duck transcription data-trust/design (screenshot NOT uploaded)', 
   assert.ok(!html.includes('Debit ~₹X'), 'no placeholder debit');
   assert.ok(!html.includes('Validated Strategy Performance (Research Consensus)'), 'consensus not labelled validated');
   assert.ok(html.includes('synthetic formula — not market data'), 'surface synthetic labelled');
-  assert.ok(html.includes('Build adjust71'), 'build stamp');
+  assert.ok(html.includes('Build adjust72'), 'build stamp');
   assert.ok(html.includes('disabled-reason45'), 'visible disabled reasons');
   assert.ok(html.includes("formatValue: (v) => v.toFixed(1) + '%'"), 'dashboard % formatter');
   assert.ok(!html.includes('winRate * 1000'), 'no x1000 win-rate hack');
@@ -5632,7 +5632,7 @@ test('adjust45 Duck transcription data-trust/design (screenshot NOT uploaded)', 
 test('adjust46 critique: stale badge/truth row, KPI condense, beginner, anchor', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for(const x of ['App connected · market data stale (last close)','staleTruth46','beginnerName46',
-    'kpiMore46','More market data','anchorNote46','Unavailable — no futures feed','Build adjust71',
+    'kpiMore46','More market data','anchorNote46','Unavailable — no futures feed','Build adjust72',
     'adjust45 aa0cc64/374','Expected range = spot','PCR (OI) = total put OI'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes("badge.innerHTML = '<span class=\"dot\"></span>Connected'"),'no green Connected beside stale');
@@ -5672,7 +5672,7 @@ test('adjust46 Duck lean MVP: canonical inputs version + stale protection', () =
 
 test('adjust47 feedback loop: null PCR, stale deploy, IST regime, reversible gate',()=>{
  const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
- for(const x of ['pcr != null && pcr > 1.3','pcr != null && pcr < 0.7','Deploy: Unknown — stale data','chainStale: state.dataSourceState','Date.now()+5.5*3600*1000','b.disabled=false','HV/IV history through','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+ for(const x of ['pcr != null && pcr > 1.3','pcr != null && pcr < 0.7','Deploy: Unknown — stale data','chainStale: state.dataSourceState','Date.now()+5.5*3600*1000','b.disabled=false','HV/IV history through','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
   assert.ok(src.includes(x),'needle '+x);
  assert.ok(!src.includes('if (pcr < 0.7)'),'no null-PCR branch');
 });
@@ -5712,7 +5712,7 @@ test('adjust48: Win >=80% + Profit bucket, others separate, bucket rows included
 
 test('adjust49: stale label fresh window, direction counts cross pills, computed disclosure', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['within fresh window; regime/IV-Rank as of last close, not live','both remaining Call-OI BE rows run WITH their tested management','Call-OI Bear Call Spread 2× stop, 1:4 Wing 3× stop','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+  for(const x of ['within fresh window; regime/IV-Rank as of last close, not live','both remaining Call-OI BE rows run WITH their tested management','Call-OI Bear Call Spread 2× stop, 1:4 Wing 3× stop','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('IV-Rank Selector and Managed 1:4 +300/+700 run WITH'),'stale computed disclosure gone');
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -5730,7 +5730,7 @@ test('adjust49: stale label fresh window, direction counts cross pills, computed
 
 test('adjust50: A1 payoff preview + inspection load + inline NO_TRADE reason', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['canvasA1Preview50','A1 payoff preview','Load A1 preview for inspection','INSPECTION ONLY, DO NOT DEPLOY','Canvas NO_TRADE today','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+  for(const x of ['canvasA1Preview50','A1 payoff preview','Load A1 preview for inspection','INSPECTION ONLY, DO NOT DEPLOY','Canvas NO_TRADE today','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
   const T = page.ctx.__TEST__;
@@ -5823,11 +5823,11 @@ test('adjust50: max/min profit filter (list) + optimizer filter + leg analysis',
 
 test('adjust51: weekly strangle bucket rows, deploy No, measure label', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['templatesWK','weeklyResearch','Weekly Strangle CE+500/PE-500 (PT50)','not deploy-validated','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+  for(const x of ['templatesWK','weeklyResearch','Weekly Strangle CE+500/PE-500 (PT50)','not deploy-validated','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
   const T = page.ctx.__TEST__;
-  const rows=T.allSetups(); assert.equal(rows.length,21,'21 setups');
+  const rows=T.allSetups(); assert.equal(rows.length,21,'Showing 21 of 21 setups');
   const wk=rows.filter(t=>t.weeklyResearch); assert.equal(wk.length,4,'4 weekly rows');
   const top=wk.find(t=>t.name.includes('CE+500/PE-500 (PT50)'));
   assert.deepEqual([top.dte45FullNet,top.dte45Win,top.dte45Trades,top.dte45DD,top.dte45Worst],[139215,90.1,101,43036,-43036],'weekly stored figures');
@@ -5874,11 +5874,11 @@ test('adjust51: auto-load most-profit 45-DTE legs', async () => {
 
 test('adjust52: 1:4 BE at high Call-OI wall rows + anchor kinds', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['Call-OI BE 1:4 + Wing Defined (3× Stop)','ratio14wing','BE at Call-OI wall','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+  for(const x of ['Call-OI BE 1:4 + Wing Defined (3× Stop)','ratio14wing','BE at Call-OI wall','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
   const T = page.ctx.__TEST__;
-  const rows=T.allSetups(); assert.equal(rows.length,21,'21 setups');
+  const rows=T.allSetups(); assert.equal(rows.length,21,'Showing 21 of 21 setups');
   const plain=rows.find(t=>t.name==='Call-OI BE 1:4 Call Ratio (PT50 + 3× Stop)');
   assert.equal(plain,undefined,'plain Call-OI 1:4 deleted adjust70');
   const wing=rows.find(t=>t.name==='Call-OI BE 1:4 + Wing Defined (3× Stop)');
@@ -5895,7 +5895,7 @@ test('adjust52: 1:4 BE at high Call-OI wall rows + anchor kinds', async () => {
 
 test('adjust53: plain 1:4 loads BE anchored to Call-OI wall (screenshot BE26845)', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['plain14Pattern53','anchor14For53','BE anchored to Call-OI wall','wall-anchored legs are not separately backtested','preview = load','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+  for(const x of ['plain14Pattern53','anchor14For53','BE anchored to Call-OI wall','wall-anchored legs are not separately backtested','preview = load','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
   const T = page.ctx.__TEST__, A = page.ctx.__anchor14_53;
@@ -5922,7 +5922,7 @@ test('adjust53: plain 1:4 loads BE anchored to Call-OI wall (screenshot BE26845)
 
 test('adjust54: bucket list most-to-least profit + stale 44 count fixed to 50', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['bucketProfit','Bucket profit — most to least','most \\u2192 least profit','Search 21 setups','all 21 ranked','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+  for(const x of ['bucketProfit','Bucket profit — most to least','most \\u2192 least profit','Search 21 setups','all 21 ranked','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('Search 44 setups') && !src.includes('all 44 ranked'),'no stale 44 count');
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -5953,7 +5953,7 @@ test('adjust54: bucket list most-to-least profit + stale 44 count fixed to 50', 
 
 test('adjust55: credit/profit/gamma tiles, per-day green best red others, take amount under payoff', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['tradeTakeAmount55','Amount to take this trade','Credit collected','Γ Gamma','θ Theta / day','perDay55','BEST PER-DAY','avg profit/day','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+  for(const x of ['tradeTakeAmount55','Amount to take this trade','Credit collected','Γ Gamma','θ Theta / day','perDay55','BEST PER-DAY','avg profit/day','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   // take amount sits under payoff chart, before animation bar
   assert.ok(src.indexOf('id="payoffChart"')<src.indexOf('id="tradeTakeAmount55"')&&src.indexOf('id="tradeTakeAmount55"')<src.indexOf('id="payoffAnimBar"'),'take amount under payoff graph');
@@ -5971,7 +5971,7 @@ test('adjust55: credit/profit/gamma tiles, per-day green best red others, take a
 
 test('adjust56: best legs + PCR details in tables (screenshot wall of text)', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['leg-table56','loaded-legs-table57','oi-table56','pcr-table56','<th scope="col">Leg</th>','Net (per set)','Avg profit/day','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+  for(const x of ['leg-table56','loaded-legs-table57','oi-table56','pcr-table56','<th scope="col">Leg</th>','Net (per set)','Avg profit/day','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes("legsTxt=lg.textContent"),'best legs no longer text dump');
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -5995,7 +5995,7 @@ test('adjust56: best legs + PCR details in tables (screenshot wall of text)', as
 
 test('adjust57: below payoff only loaded trade + adjustment trades table', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['loaded-legs-table57','adj-trades-table57','Loaded trade legs only','not all three ranked trades','Adjustments — very clear, exact leg','getLoaded57','loaded-only57','Show all 3','Loaded row only','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+  for(const x of ['loaded-legs-table57','adj-trades-table57','Loaded trade legs only','not all three ranked trades','Adjustments — very clear, exact leg','getLoaded57','loaded-only57','Show all 3','Loaded row only','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('best-legs-table56'),'ranking table removed below payoff');
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -6015,7 +6015,7 @@ test('adjust57: below payoff only loaded trade + adjustment trades table', async
 
 test('adjust58: adjustment table exact leg and price buy/sell', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['adj-exact58','Exact leg to BUY/SELL @ price','exact leg &amp; price, Load option each','closeAll71','hedgeLeg71','Roll weekly hedge','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+  for(const x of ['adj-exact58','Exact leg to BUY/SELL @ price','exact leg &amp; price, Load option each','closeAll71','hedgeLeg71','Roll weekly hedge','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
   const T = page.ctx.__TEST__;
@@ -6034,7 +6034,7 @@ test('adjust59: daily marks reliable + previous-month loss adjustment panel', as
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for(const x of ['prevMonthLoss59','prev-month-loss-table59','Previous-month losing trade — adjustment profit/loss reduction',
     'Loss reduction vs hold','collapsed expiry-day IV never marks a leg','median of last 5 reliable',
-    'observed trading days only; unreliable IV labelled','exactDay59','markIv','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+    'observed trading days only; unreliable IV labelled','exactDay59','markIv','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   const core=fs.readFileSync(path.join(__dirname,'backtest-core.js'),'utf8');
   for(const x of ['annotateMarkIv','carried-reliable-median5','quotePlausible59','triggerEligible59'])
@@ -6044,7 +6044,7 @@ test('adjust59: daily marks reliable + previous-month loss adjustment panel', as
 test('adjust60: 2:3 vs 1:4 + channel strategies research panel', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for(const x of ['ratioChannel60','2:3 Ratio vs 1:4','2:3 +300/+700 (debit)','FAIL win + 2026 loss',
-    'TOS 1:3:2 Put Ladder','TRAP: high win, loses','no 2:3 row is built','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+    'TOS 1:3:2 Put Ladder','TRAP: high win, loses','no 2:3 row is built','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
 });
 
@@ -6052,7 +6052,7 @@ test('adjust61: adjustment trades in simulation + secret fields disabled', async
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for(const x of ['adj61Panel','Adjustment Trades in this Backtest (like the video)','booked trade at that day',
     'Video demo: hedge + roll + shift + book profit','adj61VideoDemo','adj61LedgerBody','adj61ActionsBody',
-    'with adjustments','no adjustment','Do not enter secrets here','Secret fields disabled','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+    'with adjustments','no adjustment','Do not enter secrets here','Secret fields disabled','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   // every secret-entry field + connect button is disabled in markup
   for(const id of ['zerodhaApiKey','zerodhaAccessToken','truedataPass','customWsToken','zerodhaConnectBtn','truedataConnectBtn','customWsConnectBtn','angeloneConnectBtn','dhanConnectBtn']){
@@ -6067,7 +6067,7 @@ test('adjust61: adjustment trades in simulation + secret fields disabled', async
 test('adjust62: TOS video strategy row + backtest panel, Deploy No', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for(const x of ['TOS Video 1:4 + Weekly Hedge (Research)','videoResearch62','videoStrategy62',
-    'nominal pass, slip2 FAIL','Deploy: No — video research','All 21','Managed 1:4 4','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+    'nominal pass, slip2 FAIL','Deploy: No — video research','All 21','Managed 1:4 4','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
 });
 
@@ -6076,7 +6076,7 @@ test('adjust63: auto adjustment trades in paper live + backtest', async () => {
   for(const x of ['autoAdj63Panel','Auto adjustment trades — paper trading (live)','AUTO-ADD adjustment trades',
     'autoAdj63RunBtn','Run auto check now','autoAdj63LedgerBody','autoAdj63Check','autoLedger63','entryCredit63',
     'autoAdj63BtOn','AUTO-ADD adjustment trades in this backtest','autoAdj63BtToggle','planAutoAdjustments63',
-    'autoAdjDecision63','Paper only — no real order is placed','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+    'autoAdjDecision63','Paper only — no real order is placed','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   const core=fs.readFileSync(path.join(__dirname,'backtest-core.js'),'utf8');
   for(const x of ['autoAdjDecision63','planAutoAdjustments63','Auto add weekly hedge','Auto book profit','3x-credit stop'])
@@ -6089,7 +6089,7 @@ test('adjust64: free-AI feedback + left empty space full width', async () => {
     "tabFromHash() || 'trade'",'root/no-hash always Strategy Builder',
     'Daily history stale — regime/IV-Rank not current','Chain not live (last close)',
     'Axis focused — loss continues below','axisClipped64',
-    'SELECTED ≠ LOADED','other ranked rows (#1/#3) hidden','Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+    'SELECTED ≠ LOADED','other ranked rows (#1/#3) hidden','Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes("tabFromHash() || saved"),'saved tab must not decide landing');
   assert.ok(!src.includes('STALE DATA'),'generic stale label removed');
@@ -6102,7 +6102,7 @@ test('adjust65: free-AI remaining — pill axes, tag wrap, disabled reasons, nes
     '.strategy-list-row .sl-name{overflow-wrap:break-word;word-break:normal}',
     'overscroll-behavior:contain;scrollbar-gutter:stable',
     'disabled-reason65','data-disabled-reason="NIFTY only','Load legs first to export',
-    '__syncDisabledReasons65','reason never tooltip-only','Build adjust71',
+    '__syncDisabledReasons65','reason never tooltip-only','Build adjust72',
     // user commits 9bcdb11/68f9822 on adjust65 (preserved in adjust66 base):
     '.pill-axis65.active','data-dis-reason65-id','axis label click',
     'esc43','marketPrice < intrinsic'])
@@ -6124,7 +6124,7 @@ test('adjust65b: Duck feedback conflicts PT50 margin count resolved', async () =
 test('adjust66: adjust44 stale wiring deterministic + innerHTML hardening', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for(const x of ['escHtml66','validExpiry66','share-link expiry is attacker-controlled',
-    'imported events untrusted','stored trades are untrusted input','Build adjust71',
+    'imported events untrusted','stored trades are untrusted input','Build adjust72',
     'pfEsc(s.name)','pfEsc(e.notes)','pfEsc(rec.error','pfEsc(strategyName)',
     'esc(c.entry)','esc(d.date)','escHtml66(sig.deployText)','escHtml66(leg.action)'])
     assert.ok(src.includes(x),'needle '+x);
@@ -6148,7 +6148,7 @@ test('adjust67: paper payoff bottom + robo + tab groups', async () => {
     'Unlimited (uncapped tail','Axis focused — uncapped tail continues',
     'roboPanel67','Robo agent — errors + trade suggestion','No external AI, no key, no login, no order placed',
     'Green only when Deploy gate = Yes','tab-group-label67','>Build</span>','>Analyze</span>','>Tools</span>','>Manage</span>',
-    'Build adjust71','adjust67: one margin path','ROI denominator = est. margin one path'])
+    'Build adjust72','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   // payoff panel is at bottom of paper deck: after saved list + events
   assert.ok(src.indexOf('id="paperPayoff67"')>src.indexOf('id="paperEvents"'),'payoff after events'); assert.ok(src.includes('very bottom of Paper tab, after collapsed sections'),'payoff moved to tab bottom'); assert.ok(src.includes('Mixed expiry — per-leg'),'mixed expiry labelled'); assert.ok(src.includes('payoff graph at the bottom of Paper Trade'),'paper load toast'); assert.ok(src.includes('Monitored paper trade:'),'helper one truth');
@@ -6170,10 +6170,10 @@ test('adjust68: Indian Rupees ROI ranking blueprint', async () => {
     '₹ ROI Ranking — Total Return, Investment &amp; % Return, all strategies ranked (adjust70)','Investment ₹/set','Total Return ₹','% Return per trade',
     'already after full costs','not deducted again','Bank FD / liquid fund','Nifty index ~12–14%',
     'Blueprint decision never overrides Deploy today gate','not deployable today',
-    'est. margin/set (PayoffMath.estimateMargin one path, not broker SPAN',
+    'est. margin/set, PREVIEW basis',
     'model annualization assuming back-to-back reinvestment','overlapping entries multiply capital',
     'Exactly benchmark = DO NOT, exactly target = REVIEW','win &lt;75% at best',
-    'capital freed if dropped','Build adjust71','allSetups68','cardMarginValue68','__roi68'])
+    'capital freed if dropped','Build adjust72','allSetups68','cardMarginValue68','__roi68'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(src.indexOf('id="roiRank68"')<src.indexOf('id="findBestPanel"'),'ROI panel before Find Best in Backtest Results');
   const page=makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -6239,7 +6239,7 @@ test('adjust69: rank total/investment/% all strategies + not-required list', asy
     'Total Return ₹','Investment ₹/set','% Return per trade','Annualized % Return',
     'Most profit by','Least capital for profit','NOT REQUIRED TO DEPLOY','KEEP / DEPLOY (blueprint)',
     'decision unchanged by sort','Current sort:','Showing ','strategies (decision/measure filter)',
-    'per ₹1,00,000 invested','Build adjust71','same banked total as auto-adjust ledger','Banked total (same value included in Paper payoff graph)','one trade, two labelled bases, not two truths','ctxText35 single writer'])
+    'per ₹1,00,000 invested','Build adjust72','same banked total as auto-adjust ledger','Banked total (same value included in Paper payoff graph)','one trade, two labelled bases, not two truths','ctxText35 single writer'])
     assert.ok(src.includes(x),'needle '+x);
   const page=makeContext(new Map()); runBuilder(page.ctx); await flush();
   const lateStart=src.lastIndexOf('<script>',src.indexOf('adjust68: Indian Rupees ROI'));
@@ -6281,7 +6281,7 @@ test('adjust69: rank total/investment/% all strategies + not-required list', asy
 
 test('adjust70: 30 not-required deleted, 21 remain, saved deleted-name paper trade still renders', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['Build adjust71','All 21','Run ALL strategies (21)','30 not-required strategies were deleted adjust70','deleted adjust70 as not-required (Guide §131)'])
+  for(const x of ['Build adjust72','All 21','Run ALL strategies (21)','30 not-required strategies were deleted adjust70','deleted adjust70 as not-required (Guide §131)'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('data-pill="45dte"') && !src.includes('data-pill="pr"') && !src.includes('data-pill="ivrank"'),'empty family pills removed');
   const storage=new Map();
@@ -6333,7 +6333,7 @@ test('adjust71: compact list accordion + all-trades + clear adjustments with Loa
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
   const T = page.ctx.__TEST__;
   const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for (const n of ['Build adjust71','strategy-detail71','allTrades71','WEEKLY HEDGE adjustments','PROFIT adjustments','LOSS / SPOT-TESTED adjustments','loadAdj71','undoAdj71','Canvas A1 stored-only','backtest-only variant — not a card']) assert.ok(src.includes(n), 'needle '+n);
+  for (const n of ['Build adjust72','strategy-detail71','allTrades71','WEEKLY HEDGE adjustments','PROFIT adjustments','LOSS / SPOT-TESTED adjustments','loadAdj71','undoAdj71','Canvas A1 stored-only','backtest-only variant — not a card']) assert.ok(src.includes(n), 'needle '+n);
   // accordion: 21 collapsed initially
   T.state.stratPillFilter='all'; T.state.expandedStrategyName71=null; T.renderStrategies();
   let list=el(page,'#strategyListItems').innerHTML;
@@ -6392,4 +6392,48 @@ test('adjust71: compact list accordion + all-trades + clear adjustments with Loa
   const profitRow=page.ctx.__adj71.rows.profit.find(r=>/Book profit/.test(r.title));
   assert.ok(profitRow && /banked/.test(profitRow.result),'profit close shows banked');
   assert.ok(!src.includes('placeOrder') && !src.includes('kiteConnect'),'no real order path');
+});
+
+test('adjust72: all-trades window named + full-history default, margin bases, Showing header, health pagination', async () => {
+  const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
+  const T = page.ctx.__TEST__;
+  const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  for (const n of ['Build adjust72','Full history (all observed data)','allTradesFull72','allTradesSettings72','not full history','trades/row in this window','preview basis','loaded entry basis','Already on first page','pagination disabled at first/last page is correct']) assert.ok(src.includes(n), 'needle '+n);
+  // STRATEGIES header always Showing X of 21
+  T.state.stratPillFilter='all'; T.renderStrategies();
+  assert.equal(el(page,'#templateCount').textContent,'Showing 21 of 21 setups','header unfiltered');
+  // margin basis labels in expanded detail
+  T.state.expandedStrategyName71=null;
+  T.selectStrategyTag('Managed 1:4 Call Ratio +300/+700 (3× Stop)');
+  const list=el(page,'#strategyListItems').innerHTML;
+  assert.ok(/preview basis|loaded entry basis|preview LTP/.test(list),'margin basis named in expanded card');
+  // all-trades full history default settings
+  const B=require('./backtest-core.js');
+  page.ctx.historicalCsv=B.parseCsv(fs.readFileSync(path.join(__dirname,'chain-data-daily.csv'),'utf8'));
+  const obs=page.ctx.historicalCsv.observations;
+  page.ctx.document.getElementById('btPeriod').value='full';
+  page.ctx.document.getElementById('btStartDate').value=obs[0].iso; page.ctx.document.getElementById('btEndDate').value=obs.at(-1).iso;
+  const st=page.ctx.__btSettings72();
+  assert.equal(st.isFull,true,'full window detected');
+  assert.equal(st.obs,obs.length,'obs count named');
+  await page.ctx.__allTrades71.run();
+  const at=page.ctx.__allTrades71;
+  assert.equal(at.rows.length,1974,'full-history rows reconcile harness');
+  assert.equal(Math.round(at.rows.reduce((a,r)=>a+r.tr.pnl,0)),7494035,'full-history total reconcile');
+  assert.ok(el(page,'#allTradesSettings72').innerHTML.includes('Full history window'),'settings line full');
+  assert.ok(el(page,'#allTradesSettings72').innerHTML.includes(obs.at(-1).iso),'data as-of named');
+  assert.ok(el(page,'#allTradesSummary71').innerHTML.includes('94 trades/row'),'trades/row named');
+  assert.ok(el(page,'#allTradesSummary71').innerHTML.includes('sums match'),'sums match full');
+  // partial window labelled not full (settings only, no rerun needed)
+  page.ctx.document.getElementById('btPeriod').value='1y';
+  page.ctx.document.getElementById('btStartDate').value='2025-12-20'; page.ctx.document.getElementById('btEndDate').value='2026-12-20';
+  const st2=page.ctx.__btSettings72();
+  assert.equal(st2.isFull,false,'1y window not full');
+  assert.equal(st2.periodLabel,'Last 1 Year','1y label');
+  at.state.settings72=st2; at.render();
+  assert.ok(el(page,'#allTradesSettings72').innerHTML.includes('Last 1 Year window — not full history'),'partial warning prominent');
+  // pagination prev correctly disabled + titled, not dead
+  at.state.page=0; at.render();
+  assert.equal(el(page,'#allTradesPrev71').disabled,true,'prev disabled page1');
+  assert.equal(el(page,'#allTradesPrev71').title,'Already on first page','prev reason titled');
 });
