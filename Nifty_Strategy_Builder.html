@@ -3480,6 +3480,19 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           </tbody></table>
           <div class="muted" style="font-size:11px;">Verdict: the weekly hedge is margin rent, not profit — rolls cost so much (many transactions, model-priced far-OTM weeklies) that the video strategy earns ~⅓ of Managed 1:4 and turns negative at 2pt slippage. Row added as research (Managed 1:4 group, Deploy No, preview/paper); use the Video demo in the simulator to see adjustments booked. Stored validated figures unchanged.</div>
         </div>
+        <div id="roiRank68" aria-label="Indian Rupees ROI ranking blueprint" style="margin:8px 0;border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+          <strong>₹ ROI Ranking — Indian blueprint (adjust68)</strong>
+          <div class="muted" style="font-size:11px;">Rank by annualized ROI on est. margin/set, Net Profit ₹ tie-break. Stored figures are already after full costs (brokerage/STT/GST/stamp in stored totals — not deducted again); computed figures are labelled separately elsewhere and do not govern. Benchmarks: Bank FD / liquid fund ~6.5–7.5% p.a., Nifty index ~12–14% p.a. — below benchmark annualized loses vs zero-effort. Cross-measure comparison is indicative only: every row names its measure, trades and win%; stored governs.</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0;font-size:11.5px;">
+            <label>Target % p.a. <input id="roiTarget68" type="number" value="15" min="0" step="0.5" style="width:64px;"></label>
+            <label>Benchmark % p.a. <input id="roiBench68" type="number" value="7" min="0" step="0.5" style="width:64px;"></label>
+            <label>Decision <select id="roiFilter68"><option value="all">All decisions</option><option value="DEPLOY">DEPLOY (blueprint)</option><option value="REVIEW">REVIEW</option><option value="DO NOT DEPLOY">DO NOT DEPLOY</option></select></label>
+            <span class="muted">Changing target/benchmark re-ranks and re-buckets live. Blueprint decision never overrides Deploy today gate.</span>
+          </div>
+          <div id="roiSummary68" style="font-size:11.5px;line-height:1.55;">Loading ROI ranking…</div>
+          <div id="roiTable68" style="overflow-x:auto;margin-top:6px;"></div>
+          <div class="muted" style="font-size:10.5px;margin-top:6px;">Formula: Net Profit ₹ = stored total (after full costs); avg/trade = Net ÷ trades; Initial Investment = est. margin/set (PayoffMath.estimateMargin one path, not broker SPAN, credit/debit inside margin, preview legs at current spot/IV); per-trade ROI = avg/trade ÷ est. margin/set; Annualized ROI = ((1+per-trade ROI)^(365÷hold days)−1)×100, hold 45d (45-DTE), 24d (exit-21), 7d (weekly/rolling) — model annualization assuming back-to-back reinvestment, overlapping entries multiply capital, not a guaranteed yearly return. Display capped &gt;999% / floored ≤−100% (loss ≥ margin). Buckets (first match, counts sum to all cards): DO NOT DEPLOY if profit ≤₹0 or annualized ≤ benchmark or insufficient data (margin unavailable — unranked, never invented); DEPLOY (blueprint) only if annualized &gt; target AND profit &gt;₹0 AND win ≥75%; otherwise REVIEW (incl. win &lt;75% at best, and high-margin flag: est. margin ≥₹3,00,000 with avg &lt;₹100/day). Exactly benchmark = DO NOT, exactly target = REVIEW. Green only when blueprint DEPLOY and Deploy today = Yes. All 51 cards accounted; Day-by-Day 52 replay rows vs 51 cards as explained above. Educational ranking aid, not a trade recommendation.</div>
+        </div>
         <div id="findBestPanel" aria-label="Find best strategy">
           <div class="panel-head"><h3 style="margin:0;font-size:13px;">Find Best Strategy — all 51 ranked</h3>
           <div class="heading-actions"><button class="btn small primary" id="findBestRunBtn" type="button">▶ Rank all 51</button>
@@ -11600,6 +11613,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       window.bestNowRanking = bestNowRanking;
       window.deploySignal = deploySignal;
       window.allBucketRows = allBucketRows;
+      window.allSetups68 = allSetups; window.cardMarginValue68 = cardMarginValue; window.formatMoney68 = formatMoney; /* adjust68 ROI panel: same row objects + margin one path */
       window.marketSnapshot = marketSnapshot;
       window.getOiRows = getOiRows;
       window.getSpot = getSpot;
@@ -29548,7 +29562,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust67 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    var anch=window.__callOiAnchor42; out.textContent=' | Build adjust68 | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -29603,7 +29617,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust67 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust68 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -30037,6 +30051,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
         html+='<div style="margin-top:4px;"><strong>Trade suggestion:</strong> #1 regime-ranked <strong>'+esc67(top.t.name)+'</strong> — Deploy gate: <strong style="color:'+(yes?'#15803d':'#b91c1c')+';">'+esc67(sig?sig.deployText:'unknown')+'</strong>'
           +(yes?' — deployable per gate (still check legs/prices before any real order; paper first).':' — <strong>do not deploy today</strong>; load preview/paper only. Ranking is not a deploy verdict.')
           +'<div class="muted" style="font-size:10.5px;">Regime '+esc67(r.regime||'—')+' · IV Rank '+(r.ivr==null?'—':Number(r.ivr).toFixed(1)+'%')+(r.regStale44?' · ⚠ regime history stale (last '+esc67(r.regLastIso44||'—')+')':'')+' · stored figures govern, measure named on card.</div></div>';
+        try{ var roi68=(window.__roi68&&window.__roi68.rows)?window.__roi68.rows().find(function(x){return x.name===top.t.name;}):null; if(roi68) html+='<div style="margin-top:2px;">Blueprint ROI: rank '+(roi68.rank?('#'+roi68.rank):'— unranked')+' · '+esc67(roi68.decision)+' · annualized '+(roi68.annText||'—')+' — Deploy today gate above governs first, blueprint rank second.</div>'; }catch(e68){}
       }
     }catch(e){ html+='<div>Trade suggestion error: '+esc67(e.message)+'</div>'; }
     body.innerHTML=html;
@@ -30052,6 +30067,102 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     if(window.renderPaperPayoff67) window.renderPaperPayoff67();
     var el=document.getElementById('paperPayoff67'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
   });
+})();
+</script>
+
+<script>
+/* adjust68: Indian Rupees ROI ranking blueprint. Same row objects
+   (allSetups68), margin one path (cardMarginValue68 =
+   estimateMargin on preview legs), stored after-full-costs figures
+   govern. Blueprint decision never overrides Deploy today gate. */
+(function(){
+  var esc68=window.escHtml66||function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');};
+  function fmtINR68(v){ if(!Number.isFinite(v)) return '—'; var neg=v<0; var a=Math.round(Math.abs(v)); return (neg?'-₹':'₹')+a.toLocaleString('en-IN'); }
+  function calc68(initial,finalValue,days){ var net=finalValue-initial; var roi=initial>0?net/initial*100:NaN; var ann=(initial>0&&days>0&&finalValue>=0)?(Math.pow(finalValue/initial,365/days)-1)*100:NaN; return {net:net,roi:roi,ann:ann}; }
+  function annFromPerTrade68(r,hold){ if(!Number.isFinite(r)||!(hold>0)) return NaN; if(r<=-1) return -100; return (Math.pow(1+r,365/hold)-1)*100; }
+  function annText68(ann,r){ if(r!=null&&r<-1) return '≤−100% (loss ≥ margin, ann. n/a)'; if(!Number.isFinite(ann)) return '—'; if(ann>999) return '>999%'; if(ann<=-100) return '−100%'; return (ann>=0?'+':'')+ann.toFixed(ann>99?0:2)+'%'; }
+  function bucket68(x,target,bench){
+    if(!x||x.margin==null||!(x.margin>0)||!Number.isFinite(x.margin)||!(x.trades>0)||!(x.hold>0)||!Number.isFinite(x.profit)||!Number.isFinite(x.win)) return {decision:'DO NOT DEPLOY',reason:'insufficient data — margin unavailable, unranked, never invented'};
+    if(x.profit<=0) return {decision:'DO NOT DEPLOY',reason:'Net Profit ≤ ₹0'};
+    if(!(x.ann>bench)) return {decision:'DO NOT DEPLOY',reason:'annualized ≤ benchmark '+bench+'% (FD/liquid)'};
+    if(x.margin>=300000&&x.perDay<100) return {decision:'REVIEW',reason:'high capital locked (est. margin ≥₹3,00,000) for low ₹/day (<₹100/day)'};
+    if(x.ann>target&&x.win>=75) return {decision:'DEPLOY',reason:'annualized > target '+target+'%, profit >₹0, win ≥75%'};
+    if(x.win<75) return {decision:'REVIEW',reason:'win '+x.win.toFixed(1)+'% < 75% gate — REVIEW at best, ROI alone never deploys'};
+    return {decision:'REVIEW',reason:'annualized ≤ target '+target+'% (above benchmark)'};
+  }
+  function rows68(target,bench){
+    target=Number.isFinite(target)?target:15; bench=Number.isFinite(bench)?bench:7;
+    var setups=(typeof window.allSetups68==='function')?window.allSetups68():[];
+    var mkt=(typeof window.marketSnapshot==='function')?window.marketSnapshot():null;
+    var rows=setups.map(function(t){
+      var is45=t.dte45FullNet!=null;
+      var profit=is45?t.dte45FullNet:t.rollingNet;
+      var win=is45?t.dte45Win:t.rollingWin;
+      var trades=is45?t.dte45Trades:t.rollingTrades;
+      var hold=t.weeklyResearch?7:(is45?(t.exitDte===21?24:45):7);
+      var measure=t.weeklyResearch?'weekly':(is45?(t.measureShort||'45-DTE after-tax'):'rolling');
+      if(is45&&!t.measureShort) measure='45-DTE after-tax';
+      var margin=null; try{ margin=(typeof window.cardMarginValue68==='function')?window.cardMarginValue68(t):null; }catch(e){}
+      if(!(margin>0)||!Number.isFinite(margin)) margin=null;
+      var avg=(Number.isFinite(profit)&&trades>0)?profit/trades:NaN;
+      var perDay=Number.isFinite(avg)?avg/hold:NaN;
+      var r=(margin&&Number.isFinite(avg))?avg/margin:NaN;
+      var ann=annFromPerTrade68(r,hold);
+      var score=(Number.isFinite(r)&&r>-1)?(365/hold)*Math.log(1+r):(r<=-1?-Infinity:NaN);
+      var sig=null; try{ sig=(typeof window.deploySignal==='function')?window.deploySignal(t,mkt):null; }catch(e){}
+      var x={name:t.name,profit:profit,win:Number(win),trades:trades,hold:hold,measure:measure,margin:margin,avg:avg,perDay:perDay,perTradeROI:r,ann:ann,score:score,deployToday:sig?sig.deployText:'Deploy: —',deployCls:sig?sig.cls:'dep-none',research:!!(t.weeklyResearch||t.videoResearch62)};
+      var b=bucket68(x,target,bench); x.decision=b.decision; x.reason=b.reason; x.annText=annText68(ann,r);
+      return x;
+    });
+    var ranked=rows.filter(function(x){return x.margin!=null&&Number.isFinite(x.score);}).sort(function(a,b){
+      if(b.score!==a.score) return b.score-a.score;
+      if(b.profit!==a.profit) return b.profit-a.profit;
+      if(b.win!==a.win) return b.win-a.win;
+      if(b.perDay!==a.perDay) return b.perDay-a.perDay;
+      return a.name<b.name?-1:1;
+    });
+    ranked.forEach(function(x,i){x.rank=i+1;});
+    var unranked=rows.filter(function(x){return x.rank==null;}).sort(function(a,b){return (b.profit||0)-(a.profit||0);});
+    return ranked.concat(unranked);
+  }
+  function render68(){
+    var sum=document.getElementById('roiSummary68'), tbl=document.getElementById('roiTable68');
+    if(!sum||!tbl) return;
+    var target=parseFloat((document.getElementById('roiTarget68')||{}).value); if(!Number.isFinite(target)) target=15;
+    var bench=parseFloat((document.getElementById('roiBench68')||{}).value); if(!Number.isFinite(bench)) bench=7;
+    var filter=(document.getElementById('roiFilter68')||{}).value||'all';
+    var rows=rows68(target,bench);
+    if(!rows.length){ sum.textContent='Strategy rows not loaded yet — ROI ranking will appear here (never blank).'; tbl.innerHTML=''; return; }
+    var counts={DEPLOY:0,REVIEW:0,'DO NOT DEPLOY':0}; rows.forEach(function(x){counts[x.decision]++;});
+    var byPct=rows.filter(function(x){return x.rank;})[0]||null;
+    var byRs=rows.slice().sort(function(a,b){return b.profit-a.profit;})[0]||null;
+    var byDay=rows.filter(function(x){return Number.isFinite(x.perDay);}).sort(function(a,b){return b.perDay-a.perDay;})[0]||null;
+    var drops=rows.filter(function(x){return x.decision==='DO NOT DEPLOY';});
+    var freed=drops.reduce(function(s,x){return s+(x.margin||0);},0);
+    sum.innerHTML='<strong>Executive summary:</strong> #1 by annualized %: <strong>'+esc68(byPct?byPct.name:'—')+'</strong> ('+(byPct?byPct.annText:'—')+', '+esc68(byPct?byPct.measure:'')+') · #1 by Net Profit ₹: <strong>'+esc68(byRs?byRs.name:'—')+'</strong> ('+fmtINR68(byRs?byRs.profit:NaN)+' stored total) · #1 by avg ₹/day: <strong>'+esc68(byDay?byDay.name:'—')+'</strong> ('+fmtINR68(byDay?Math.round(byDay.perDay):NaN)+'/day)'
+      +'<br>Buckets: DEPLOY (blueprint) '+counts.DEPLOY+' · REVIEW '+counts.REVIEW+' · DO NOT DEPLOY '+counts['DO NOT DEPLOY']+' = '+(counts.DEPLOY+counts.REVIEW+counts['DO NOT DEPLOY'])+' of '+rows.length+' cards'
+      +'<br><strong>Drop list (DO NOT DEPLOY, free capital):</strong> '+(drops.length?drops.map(function(x){return esc68(x.name);}).join('; '):'none')
+      +' · capital freed if dropped: <strong>'+fmtINR68(freed)+'</strong> sum est. margin/set (per set, not concurrent capital; unranked rows excluded from sum). Stored governs; blueprint DEPLOY is not deployable today unless Deploy today = Yes.';
+    var show=rows.filter(function(x){return filter==='all'||x.decision===filter;});
+    tbl.innerHTML='<table class="data-table" style="font-size:11.5px;"><thead><tr><th>Rank</th><th>Strategy Name</th><th>Initial Investment (₹)<br><span class="muted">est. margin/set</span></th><th>Net Profit (₹)<br><span class="muted">stored total · avg/trade</span></th><th>% Return (ROI)<br><span class="muted">per-trade · annualized</span></th><th>Win · Trades · Measure</th><th>Blueprint Decision</th><th>Deploy today</th></tr></thead><tbody>'
+      +show.map(function(x){
+        var both=x.decision==='DEPLOY'&&x.deployCls==='dep-yes';
+        var dec=x.decision==='DEPLOY'?(both?'DEPLOY (blueprint) — deployable today per gate':'DEPLOY (blueprint) — not deployable today: '+x.deployToday):x.decision;
+        var decColor=both?'#15803d':(x.decision==='DO NOT DEPLOY'?'#b91c1c':'#92400e');
+        return '<tr><td>'+(x.rank?('#'+x.rank):'— unranked')+'</td><td><strong>'+esc68(x.name)+'</strong>'+(x.research?' <span class="muted">(research)</span>':'')+'</td>'
+        +'<td>'+(x.margin!=null?fmtINR68(x.margin):'— margin unavailable')+'</td>'
+        +'<td style="color:'+(x.profit>0?'#15803d':'#b91c1c')+';font-weight:700;">'+fmtINR68(x.profit)+'<br><span class="muted" style="font-weight:400;">avg '+fmtINR68(Math.round(x.avg))+'/trade · '+fmtINR68(Math.round(x.perDay))+'/day</span></td>'
+        +'<td>'+(Number.isFinite(x.perTradeROI)?((x.perTradeROI*100).toFixed(2)+'% per trade'):'—')+'<br><strong>'+x.annText+' annualized</strong></td>'
+        +'<td>'+(Number.isFinite(x.win)?x.win.toFixed(1)+'% win':'—')+' · '+x.trades+' trades<br><span class="muted">'+esc68(x.measure)+' · '+x.hold+'d hold · win gate '+(x.win>=75&&x.profit>0?'PASS':'FAIL')+'</span></td>'
+        +'<td style="color:'+decColor+';font-weight:800;">'+esc68(dec)+'<br><span class="muted" style="font-weight:400;">'+esc68(x.reason)+'</span></td>'
+        +'<td>'+esc68(x.deployToday)+'</td></tr>';
+      }).join('')+'</tbody></table>'
+      +(show.length?'':'<div class="muted">No rows in this decision bucket at current target/benchmark.</div>');
+  }
+  window.__roi68={calc:calc68,bucket:bucket68,rows:function(){var t=parseFloat((document.getElementById('roiTarget68')||{}).value),b=parseFloat((document.getElementById('roiBench68')||{}).value);return rows68(Number.isFinite(t)?t:15,Number.isFinite(b)?b:7);},render:render68,fmtINR:fmtINR68,annFromPerTrade:annFromPerTrade68};
+  ['roiTarget68','roiBench68','roiFilter68'].forEach(function(id){var el=document.getElementById(id); if(el){el.addEventListener('input',render68); el.addEventListener('change',render68);}});
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(render68,800);}); else setTimeout(render68,800);
+  setTimeout(render68,4000);
 })();
 </script>
 </body>
