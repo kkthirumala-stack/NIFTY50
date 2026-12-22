@@ -151,16 +151,16 @@ function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot =
       candidates.push(t);
     }
 
-    // Long Strangle — pure directional bet; high IV = expensive, low IV = cheap
+    // Long Strangle — pure volatility bet; prefer at low/normal IV too instead of falling back to neutral short-vol
     if (isHighIV) {
       t = longStrangle(capitalPerLot, riskMult, spot, years, vol);
       t.score = scoreStrategy(t, 'volatile', isHighIV, isLowIV, iv);
-      t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+      t.ivLevel = 'High';
       candidates.push(t);
-    } else if (isLowIV) {
+    } else {
       t = longStrangle(capitalPerLot, riskMult, spot, years, vol);
-      t.score = scoreStrategy(t, 'entry-value', isHighIV, isLowIV, iv);
-      t.ivLevel = iv >= 18 ? 'High' : iv <= 12 ? 'Low' : 'Normal';
+      t.score = scoreStrategy(t, 'volatile', isHighIV, isLowIV, iv);
+      t.ivLevel = isLowIV ? 'Low' : 'Normal';
       candidates.push(t);
     }
   }

@@ -44,14 +44,16 @@ function corsHeadersFor(request) {
   const headers = {
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    Vary: 'Origin'
+    Vary: 'Origin',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer'
   };
   const origin = request?.headers?.origin;
   if (!origin) {
     headers['Access-Control-Allow-Origin'] = '*';
     return headers;
   }
-  let allowed = origin === 'null';
+  let allowed = false;
   if (!allowed) {
     try {
       const parsed = new URL(origin);
@@ -475,13 +477,19 @@ async function handleRequest(request, response) {
     return;
   }
   if (url.pathname === '/api/free-recommendation') {
+    if (request.method !== 'POST') {
+      replyJson(405, { error: 'Only POST requests are supported.' });
+      return;
+    }
     try {
       const body = await readJsonBody(request);
       const { dte, capPerLot, riskMult, spot, view } = body || {};
       const risk = riskMult === 1.4 ? 'high' : riskMult === 0.7 ? 'low' : 'medium';
-      const rec = dte && capPerLot && riskMult && spot
-        ? freeRecommend({ view: view || 'neutral', capital: capPerLot, risk, spot, dte })
-        : { error: 'Missing parameters: dte, capPerLot, riskMult, spot' };
+      if (!Number.isFinite(Number(dte)) || !Number.isFinite(Number(capPerLot)) || !Number.isFinite(Number(riskMult)) || !Number.isFinite(Number(spot)) || Number(spot) <= 0) {
+        replyJson(400, { error: 'Missing or invalid parameters: dte, capPerLot, riskMult, spot' });
+        return;
+      }
+      const rec = freeRecommend({ view: view || 'neutral', capital: Number(capPerLot), risk, spot: Number(spot), dte: Number(dte) });
       replyJson(200, rec);
     } catch (error) {
       sendServerError(response, error, request);
@@ -749,18 +757,18 @@ async function handleRequest(request, response) {
   // 404, so no directory traversal or arbitrary file reads.
   const snapMatch = /^\/snapshots\/(\d{4}-\d{2}-\d{2}\.json|index\.json)$/.exec(url.pathname);
   if (snapMatch) {
-    await serveStaticFile(response, path.join(__dirname, 'snapshots', snapMatch[1]));
+    await serveStaticFile(response, path.join(__dirname, 'snapshots', snapMatch[1]), request);
     return;
   }
 
   if (url.pathname === '/history/nifty-option-history.csv.gz' || url.pathname === '/history/nifty-option-history.json') {
-    await serveStaticFile(response, path.join(__dirname, 'history', path.basename(url.pathname)));
+    await serveStaticFile(response, path.join(__dirname, 'history', path.basename(url.pathname)), request);
     return;
   }
 
   const assetName = url.pathname.slice(1);
   if (PUBLIC_ASSETS.has(assetName)) {
-    await serveStaticFile(response, path.join(__dirname, assetName));
+    await serveStaticFile(response, path.join(__dirname, assetName), request);
     return;
   }
 
