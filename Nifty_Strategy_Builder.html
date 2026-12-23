@@ -1347,6 +1347,34 @@
        (hidden only for the 250px rail) and the controls reorder above
        the list, matching Single. */
     body[data-layout="pro"] .rail { overflow: visible; }
+    /* Trade positions-left layout: positions on left, payoff graph on right at bottom,
+       all other details stacked above the payoff graph */
+    body[data-layout="trade-positions-left"] .workspace {
+      grid-template-columns: 250px minmax(0, 1fr);
+    }
+    body[data-layout="trade-positions-left"] .rail {
+      grid-column: 1;
+      position: sticky;
+      top: 72px;
+      max-height: calc(100vh - 84px);
+      overflow-y: auto;
+    }
+    body[data-layout="trade-positions-left"] .street {
+      grid-column: 2;
+      display: grid;
+      gap: 12px;
+      min-width: 0;
+      grid-template-rows: auto 1fr;
+    }
+    body[data-layout="trade-positions-left"] .street .tab-pane:not(:last-child) {
+      grid-row: 1;
+    }
+    body[data-layout="trade-positions-left"] .street .tab-pane:last-child {
+      grid-row: 2;
+    }
+    body[data-layout="trade-positions-left"] section.board[aria-label="Positions"] {
+      grid-column: 1;
+    }
     body[data-layout="pro"] .strategy-list-row .sl-stats { display: flex; }
     body[data-layout="pro"] .strategy-list-row .sl-risk,
     body[data-layout="pro"] .strategy-list-row .sl-note { display: block; }
@@ -2741,246 +2769,16 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         <!-- Main Strategy Analysis Board with Tabs -->
         <section class="board" aria-label="Strategy analysis">
           <nav class="tabs" role="tablist">
-            <button class="tab" id="tabPayoff" role="tab" aria-selected="true" data-tab="payoff">Payoff Chart</button>
             <button class="tab" id="tabFutures" role="tab" aria-selected="false" data-tab="futures">Futures Chart</button>
             <button class="tab" id="tabGreeks" role="tab" aria-selected="false" data-tab="greeks">Greeks Exposure</button>
             <button class="tab" id="tabPnl" role="tab" aria-selected="false" data-tab="pnl">P&amp;L</button>
             <button class="tab" id="tabChain" role="tab" aria-selected="false" data-tab="chain">Option Chain</button>
             <button class="tab" id="tabTable" role="tab" aria-selected="false" data-tab="table">Payoff Table</button>
             <button class="tab" id="tabBacktest" role="tab" aria-selected="false" data-tab="backtest">📈 Day-by-Day Backtest</button>
+            <button class="tab" id="tabPayoff" role="tab" aria-selected="true" data-tab="payoff">Payoff Chart</button>
           </nav>
 
           <!-- Tab 1: Payoff Chart View -->
-          <div id="viewPayoff" class="tab-pane">
-            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-bottom:1px solid var(--border); background:var(--panel-alt);">
-              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:14px; font-size:11.5px; font-weight:600; color:#55636f;">
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="showPayoff" checked> Expiry / front-expiry model payoff (solid, ~model for calendars)
-                </label>
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="showTheoreticalPnl" checked> Current P&L dotted (T+0/target)
-                </label>
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="showRiskDome" checked> T+0 Risk Dome (45-pt MA × 0.42)
-                </label>
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="showCallOi" checked> Call OI
-                </label>
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="showPutOi" checked> Put OI
-                </label>
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                  <input type="checkbox" id="fitBreakevens" checked> Fit Breakevens</label>
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="showOiWalls39" checked> OI walls/PCR/S-R
-                </label>
-              </div>
-              <div style="display:flex; gap:8px;">
-                <button class="btn small" id="fitChartBtn" type="button" title="Reset zoom and center at ATM">Reset Zoom</button>
-              </div>
-            </div>
-            <div id="oiDataHint" hidden style="padding:4px 14px; font-size:11px; color:#b45309;">Call/Put OI bars need live chain data — load/refresh the option chain first.</div>
-
-            <div id="analysisError" class="analysis-alert" role="alert" hidden></div>
-            <div id="tenorWarning" class="analysis-alert" role="alert" hidden></div>
-            <div class="payoff-layout">
-              <div class="payoff-main">
-                <div id="payoffEmpty" class="payoff-empty">Choose a strategy or add a position to see its payoff.</div>
-                <div class="chart-box" id="payoffChartBox" hidden>
-                  <canvas role="img" aria-label="payoffChart chart" id="payoffChart" height="320"></canvas>
-                </div>
-                <div id="tradeTakeAmount55" aria-label="Amount needed to take this trade" style="font-size:12px; margin-top:6px; padding:9px 10px; border:2px solid #16a34a; border-radius:8px; background:rgba(34,197,94,0.08);">Amount to take this trade: load legs to see margin / credit / debit.</div>
-                <div class="payoff-anim-bar" id="payoffAnimBar" aria-label="Payoff animation controls">
-                  <button class="btn small" id="payoffAnimPlay" type="button">▶ Play payoff</button>
-                  <button class="btn small ghost" id="payoffAnimPause" type="button">Pause</button>
-                  <label>Speed <select id="payoffAnimSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
-                  <label><input type="checkbox" id="payoffAnimToggle" checked> Animation</label>
-                  <label title="Hover/touch the chart for spot + P&L numbers"><input type="checkbox" id="crosshairToggle31" checked> Crosshair</label>
-                  <span class="muted" id="payoffAnimStatus">Animates when you select / load a trade. Reduced-motion is respected.</span>
-                </div>
-
-                <div class="chart-legend">
-                  <span><span class="swatch" style="background:#3b82f6"></span> Expiry / front-expiry model payoff (solid, ~model for calendars)</span>
-                  <span><span class="swatch" style="background:#1f6fb2"></span> Current P&L dotted (T+0/target)</span>
-                  <span><span class="swatch" style="background:#f59e0b"></span> Breakeven</span>
-                  <span><span class="swatch" style="background:rgba(239,68,68,0.55)"></span> Call OI</span>
-                  <span><span class="swatch" style="background:rgba(34,197,94,0.55)"></span> Put OI</span>
-                  <span><span class="swatch" style="background:#3b82f6"></span> Spot</span>
-                  <span><span class="swatch" style="background:rgba(31,111,178,0.35)"></span> ±1σ EM</span>
-                  <span><span class="swatch" style="background:#16a34a"></span> Put OI wall</span>
-                  <span><span class="swatch" style="background:#dc2626"></span> Call OI wall</span>
-                  <span><span class="swatch" style="background:#7c3aed"></span> Max Pain</span>
-                  <span>PCR / Max Profit / Max Loss labelled on chart</span>
-                </div>
-                <div id="bestLegs39" style="font-size:11.5px; margin-top:6px; padding:8px; border:1px solid var(--border); border-radius:8px;">Best legs to trade: ranking…</div>
-                <div id="niftyTrendStrip" style="font-size:11.5px; margin-top:6px; padding:8px; border:1px solid var(--border); border-radius:8px;">PCR / trend: loading chain…</div>
-                <div id="mixedExpiryNote" class="muted" style="font-size:11px; margin-top:6px;" hidden></div>
-                <div id="eventBanner" class="muted" style="font-size:11px; margin-top:6px;" hidden></div>
-              </div>
-
-              <aside class="analysis-card" id="metricStrip" aria-label="Strategy analysis">
-                <div class="ac-head">Strategy Analysis</div>
-                <div class="metric" title="Snapshot at the selected expiry (spot / IV as labelled above — live in market hours, ~last-close otherwise) — not the template card's validated 45-DTE figure. Near expiry the payoff is nearly intrinsic, so the numbers look very different from the 45-DTE backtest."><span class="k">Max Profit (current legs/prices)</span><span class="v" id="mMaxProfit">--</span></div>
-                <div class="metric" title="Snapshot at the selected expiry (spot / IV as labelled above — live in market hours, ~last-close otherwise) — not the template card's validated 45-DTE figure. Near expiry the payoff is nearly intrinsic, so the numbers look very different from the 45-DTE backtest."><span class="k">Max Loss (current legs/prices)</span><span class="v" id="mMaxLoss">--</span></div>
-                <div class="metric"><span class="k">Risk : Reward</span><span class="v" id="mRiskReward">--</span></div>
-                <div class="metric"><span class="k">Breakeven(s)</span><span class="v" id="mBreakeven">--</span></div>
-                <div class="metric"><span class="k">POP theoretical (model) — not win rate</span><span class="v" id="mPop">--</span></div>
-                <div class="metric"><span class="k">Net Premium</span><span class="v" id="mNetPremium">--</span></div>
-                <div class="metric"><span class="k">P&amp;L (MTM, last close)</span><span class="v" id="mLivePnl">--</span></div>
-                <div class="metric" title="Heuristic estimate, branch-dependent: defined-risk = max loss + 3% exposure; naked/uncapped = 12% notional − net credit + 3% exposure; long-only = debit paid. Not broker SPAN."><span class="k" title="Loaded legs at entry prices, estimateMargin one path, not broker SPAN. List-row Margin ~ / ROI investment are preview basis and differ mainly by credit/strike basis.">Margin Required (est., loaded entry basis)</span><span class="v" id="mMargin">--</span></div>
-                <div class="metric"><span class="k">Expected Move (±1σ)</span><span class="v" id="mExpMove">--</span></div>
-              </aside>
-            </div>
-            <!-- Adjustment Advisor (adjust1): profit/loss-based adjustment
-                 calls for every strategy. Validated management (D1/D4 3x
-                 stop, PT50 rows, PR 21-DTE, A1/A9/A11) is labelled
-                 VALIDATED with figures; all other rules are heuristic,
-                 not backtested. Suggested-leg prices: live chain where
-                 available, ~model otherwise. -->
-            <section id="adjustmentAdvisorPanel" aria-label="Adjustment advisor" style="margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
-              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; justify-content:space-between;">
-                <strong style="font-size:13px;">Adjustment Advisor — adjust / hold / exit based on profit &amp; loss</strong>
-                <span style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
-                  <label class="field tight"><span>Profit target % (blank = plan)</span><input id="adjPtPct" type="number" min="5" max="300" step="5" placeholder="plan" style="width:80px;"></label>
-                  <label class="field tight"><span>Stop × credit (blank = plan)</span><input id="adjStopMult" type="number" min="0.5" max="10" step="0.5" placeholder="plan" style="width:80px;"></label>
-                </span>
-              </div>
-              <div id="adjBody" style="font-size:12px; margin-top:8px;">Load a strategy to see its adjustment plan.</div>
-            </section>
-            <div class="skeleton skeleton-metric" id="sklMetrics"></div>
-
-            <div class="scenario-row">
-              <label class="field tight">
-                <span>Target Spot (₹)</span>
-                <input id="scenarioSpot" type="number" step="50" placeholder="e.g. 24000">
-              </label>
-              <label class="field tight">
-                <span>Target DTE (days)</span>
-                <input id="scenarioDte" type="number" min="0" max="90" step="1" value="0">
-              </label>
-              <label class="field tight">
-                <span>IV Shift (+/-% pt)</span>
-                <input id="scenarioIvShift" type="number" min="-50" max="50" step="1" value="0">
-              </label>
-              <button class="btn primary" id="calcScenarioBtn" type="button">Simulate P&L</button>
-              <div class="scenario-result">
-                <div class="k">Estimated Outcome</div>
-                <div class="v" id="scenarioResult">not run — click Simulate P&amp;L</div>
-              </div>
-            </div>
-            <div class="whatif-row" style="display:flex; gap:18px; flex-wrap:wrap; align-items:flex-end; margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
-              <div style="flex:1; min-width:170px;">
-                <label style="display:flex; justify-content:space-between; font-size:11.5px;"><span>Spot <span class="muted">(%)</span></span><strong id="wiSpotVal">0%</strong></label>
-                <input id="wiSpot" type="range" min="-10" max="10" step="0.5" value="0" style="width:100%;" aria-label="Spot move percent">
-                <div class="muted" style="font-size:10.5px;" id="wiSpotHint">Spot at last-close price</div>
-              </div>
-              <div style="flex:1; min-width:170px;">
-                <label style="display:flex; justify-content:space-between; font-size:11.5px;"><span>IV <span class="muted">(%)</span></span><strong id="wiIvVal">0%</strong></label>
-                <input id="wiIv" type="range" min="-50" max="50" step="1" value="0" style="width:100%;" aria-label="Implied volatility move percent">
-                <div class="muted" style="font-size:10.5px;" id="wiIvHint">IV at last-close level</div>
-              </div>
-              <div style="flex:1; min-width:170px;">
-                <label style="display:flex; justify-content:space-between; font-size:11.5px;"><span>Next n Days</span><strong id="wiDaysVal">0d</strong></label>
-                <input id="wiDays" type="range" min="0" max="45" step="1" value="0" style="width:100%;" aria-label="Days forward for before-expiry valuation">
-                <div class="muted" style="font-size:10.5px;" id="wiDaysHint">Valued today</div>
-              </div>
-              <label class="field tight" style="min-width:150px;">
-                <span>Payoff date</span>
-                <input id="wiDate" type="date" aria-label="Payoff date for before-expiry valuation">
-              </label>
-              <button class="btn small ghost" id="wiReset" type="button" title="Clear all what-if inputs">Reset</button>
-            </div>
-            <div class="muted" style="font-size:11px; margin:0 0 8px;">What-if sliders move the scenario inputs above — the theoretical (dashed) curve, payoff table, POP and Greeks all update live. The expiry payoff (solid line) and breakevens do not move: they are fixed by the legs.</div>
-
-            <!-- Scenario & Risk (enhance2): stress matrix, expected vs
-                 realized move, liquidity, position sizing. Pre-expiry
-                 cells are Black-Scholes model marks (~model, r = 6.5%);
-                 the expiry column is exact intrinsic. -->
-            <details id="scenarioRiskPanel" style="margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
-              <summary style="cursor:pointer; font-weight:700; font-size:13px;">Scenario &amp; Risk — stress matrix · expected vs realized move · liquidity · sizing</summary>
-              <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end; margin:10px 0;">
-                <label class="field tight"><span>Capital (₹)</span><input id="srCapital" type="number" min="0" step="10000" value="1000000" style="width:130px;"></label>
-                <label class="field tight"><span>Max-loss risk % of capital</span><input id="srRiskPct" type="number" min="0" step="0.5" value="2" style="width:90px;"></label>
-                <label class="field tight"><span>Drawdown budget % of capital</span><input id="srDdPct" type="number" min="0" step="1" value="10" style="width:90px;"></label>
-                <span class="muted" style="font-size:11px;">Sizing uses est. margin (not broker SPAN), defined max loss, and the loaded template's validated drawdown where stored.</span>
-              </div>
-              <div id="srBody" style="font-size:12px;">Load a strategy with entry prices to see the scenario matrix.</div>
-            </details>
-            <!-- Strike Optimizer + Roll Comparator (enhance4): model
-                 estimates at current spot/IV (live chain where available,
-                 ~model otherwise) — never backtest results. Validated
-                 card figures apply to a card's exact strikes only. -->
-            <details id="strikeOptimizerPanel" style="margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
-              <summary style="cursor:pointer; font-weight:700; font-size:13px;">Strike Optimizer — search strike shifts for the loaded structure (~model scores, not backtested) <span id="optExpirySummary" style="color:var(--teal);"></span></summary>
-              <div id="optExpiryLine" style="font-size:12px; font-weight:700; margin:8px 0 2px;">Expiry: load a strategy to see its expiry date.</div>
-              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
-                <label class="field tight"><span>Strategy</span>
-                  <span style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <input type="search" id="optStrategySearch" placeholder="Search 21 setups…" aria-label="Search optimizer strategies" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:140px;">
-                    <select id="optStrategySelect" aria-label="Optimizer strategy" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card); max-width:min(520px,100%);"></select>
-                  </span></label>
-                <label class="field tight"><span>Expiry date</span>
-                  <select id="optExpirySelect" aria-label="Optimizer expiry date" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);"></select></label>
-                <span id="optExpirySource" class="muted" style="font-size:11px;"></span>
-              </div>
-              <div id="optSummaryLine" style="font-size:12px; margin:4px 0;">Select a strategy and expiry date, then run the optimizer to find optimized legs with max profit / max loss (min profit).</div>
-              <div class="muted" style="font-size:11px; margin:8px 0;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. Leg sides/types/quantities/expiries are preserved; only strikes move. Candidates that collapse or invert strike order (wings inside shorts) are rejected; defined-risk structures stay defined.</div>
-              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
-                <label class="field tight"><span>Rank by</span>
-                  <select id="optCriterion" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
-                    <option value="balanced" selected>Balanced (weighted)</option>
-                    <option value="pop">POP (~model)</option>
-                    <option value="rewardRisk">Reward / max loss</option>
-                    <option value="credit">Net credit</option>
-                    <option value="maxLoss">Smallest max loss</option>
-                    <option value="maxProfit">Highest max profit</option>
-                    <option value="minProfit">Highest min profit (least max loss)</option>
-                    <option value="margin">Lowest margin (est.)</option>
-                    <option value="beSigma">Breakeven distance (σ)</option>
-                  </select></label>
-                <label class="field tight"><span>Search range</span>
-                  <select id="optRange" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
-                    <option value="250">±250 pts</option>
-                    <option value="500" selected>±500 pts</option>
-                    <option value="1000">±1000 pts</option>
-                    <option value="1500">±1500 pts</option>
-                  </select></label>
-                <span class="muted" style="font-size:11px;">Balanced weights:</span>
-                <label class="field tight"><span>POP</span><input id="optWPpop" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
-                <label class="field tight"><span>Reward/risk</span><input id="optWReward" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
-                <label class="field tight"><span>Credit</span><input id="optWCredit" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
-                <label class="field tight"><span>Safety</span><input id="optWSafety" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
-                <label class="field tight"><span>BE σ</span><input id="optWBe" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
-                <label class="field tight" title="Keep only candidates whose expiry max profit is at least this (₹). Unlimited passes. Empty = off."><span>Max Profit ≥ ₹</span><input id="optMinMaxProfit" type="number" step="1000" placeholder="off" style="width:96px;"></label>
-                <label class="field tight" title="Keep only candidates whose min profit (worst expiry payoff / max loss) is at least this (₹, e.g. -30000). Uncapped loss fails. Empty = off."><span>Min Profit ≥ ₹</span><input id="optMinMinProfit" type="number" step="1000" placeholder="off" style="width:96px;"></label>
-                <button class="btn primary" id="optRunBtn" type="button">Run optimizer</button>
-              </div>
-              <div id="optBody" style="font-size:12px;">Load a strategy, then run the optimizer. Grid: ≤3 distinct strike groups shift independently (±range; step scales 50/100/150 pts at ±500/±1000/±1500 so sets stay ≤9,261); larger structures use shift-all (100-pt steps) × widen/narrow (50-pt steps).</div>
-            </details>
-
-            <details id="rollComparatorPanel" style="margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
-              <summary style="cursor:pointer; font-weight:700; font-size:13px;">Roll / Adjustment Comparator — hold vs close vs roll vs hedge (~model where marked) <span id="rollExpirySummary" style="color:var(--teal);"></span></summary>
-              <div class="muted" style="font-size:11px; margin:8px 0;">Each row is priced at the live chain where available, ~model otherwise (Black-Scholes, r 6.5%). Max profit/loss are combined: banked realized P&amp;L (incl. any already-banked paper roll P&amp;L) plus the resulting position — a roll cannot hide a locked loss. Est. costs (brokerage/STT/exchange/GST approx.) are shown separately and are not netted into the execution credit/debit. The ★ row is best only by the criterion you pick — compare the trade-offs; there is no single recommended action. Adding the D4-style put spread now is not the validated D4 rule (D4 adds it only when K1 &lt; spot &lt; K2 and DTE &gt; 7).</div>
-              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
-                <label class="field tight"><span>Position</span>
-                  <select id="rollSource" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
-                    <option value="builder" selected>Current builder legs</option>
-                    <option value="paper">Monitored paper trade</option>
-                  </select></label>
-                <label class="field tight"><span>Highlight best by</span>
-                  <select id="rollCriterion" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
-                    <option value="maxLoss" selected>Smallest combined max loss</option>
-                    <option value="execNet">Most execution credit</option>
-                    <option value="pop">POP (~model)</option>
-                    <option value="margin">Lowest margin (est.)</option>
-                    <option value="theta">Highest theta (₹/day)</option>
-                    <option value="delta">Delta closest to 0</option>
-                  </select></label>
-                <label class="field tight"><span>Custom shift (pts)</span><input id="rollCustomShift" type="number" step="50" value="0" style="width:80px;"></label>
-                <label class="field tight"><span>Wing width (pts)</span><input id="rollWingWidth" type="number" min="50" step="50" value="500" style="width:80px;"></label>
-              </div>
-              <div id="rollBody" style="font-size:12px;">Load a strategy (or save/monitor a paper trade) to compare hold / close / roll / hedge actions.</div>
-            </details>
-          </div>
 
           <!-- Tab: Futures Chart -->
           <div id="viewFutures" class="tab-pane" hidden>
@@ -3480,6 +3278,238 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
     </div>
           </div>
           <!-- END viewBacktest -->
+
+           <!-- Tab: Payoff Chart (moved last — trade-positions-left layout keeps it bottom-right) -->
+          <div id="viewPayoff" class="tab-pane">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-bottom:1px solid var(--border); background:var(--panel-alt);">
+              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:14px; font-size:11.5px; font-weight:600; color:#55636f;">
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                  <input type="checkbox" id="showPayoff" checked> Expiry / front-expiry model payoff (solid, ~model for calendars)
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                  <input type="checkbox" id="showTheoreticalPnl" checked> Current P&L dotted (T+0/target)
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                  <input type="checkbox" id="showRiskDome" checked> T+0 Risk Dome (45-pt MA × 0.42)
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                  <input type="checkbox" id="showCallOi" checked> Call OI
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                  <input type="checkbox" id="showPutOi" checked> Put OI
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                  <input type="checkbox" id="fitBreakevens" checked> Fit Breakevens</label>
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="showOiWalls39" checked> OI walls/PCR/S-R
+                </label>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button class="btn small" id="fitChartBtn" type="button" title="Reset zoom and center at ATM">Reset Zoom</button>
+              </div>
+            </div>
+            <div id="oiDataHint" hidden style="padding:4px 14px; font-size:11px; color:#b45309;">Call/Put OI bars need live chain data — load/refresh the option chain first.</div>
+
+            <div id="analysisError" class="analysis-alert" role="alert" hidden></div>
+            <div id="tenorWarning" class="analysis-alert" role="alert" hidden></div>
+            <div class="payoff-layout">
+              <div class="payoff-main">
+                <div id="payoffEmpty" class="payoff-empty">Choose a strategy or add a position to see its payoff.</div>
+                <div class="chart-box" id="payoffChartBox" hidden>
+                  <canvas role="img" aria-label="payoffChart chart" id="payoffChart" height="320"></canvas>
+                </div>
+                <div id="tradeTakeAmount55" aria-label="Amount needed to take this trade" style="font-size:12px; margin-top:6px; padding:9px 10px; border:2px solid #16a34a; border-radius:8px; background:rgba(34,197,94,0.08);">Amount to take this trade: load legs to see margin / credit / debit.</div>
+                <div class="payoff-anim-bar" id="payoffAnimBar" aria-label="Payoff animation controls">
+                  <button class="btn small" id="payoffAnimPlay" type="button">▶ Play payoff</button>
+                  <button class="btn small ghost" id="payoffAnimPause" type="button">Pause</button>
+                  <label>Speed <select id="payoffAnimSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+                  <label><input type="checkbox" id="payoffAnimToggle" checked> Animation</label>
+                  <label title="Hover/touch the chart for spot + P&L numbers"><input type="checkbox" id="crosshairToggle31" checked> Crosshair</label>
+                  <span class="muted" id="payoffAnimStatus">Animates when you select / load a trade. Reduced-motion is respected.</span>
+                </div>
+
+                <div class="chart-legend">
+                  <span><span class="swatch" style="background:#3b82f6"></span> Expiry / front-expiry model payoff (solid, ~model for calendars)</span>
+                  <span><span class="swatch" style="background:#1f6fb2"></span> Current P&L dotted (T+0/target)</span>
+                  <span><span class="swatch" style="background:#f59e0b"></span> Breakeven</span>
+                  <span><span class="swatch" style="background:rgba(239,68,68,0.55)"></span> Call OI</span>
+                  <span><span class="swatch" style="background:rgba(34,197,94,0.55)"></span> Put OI</span>
+                  <span><span class="swatch" style="background:#3b82f6"></span> Spot</span>
+                  <span><span class="swatch" style="background:rgba(31,111,178,0.35)"></span> ±1σ EM</span>
+                  <span><span class="swatch" style="background:#16a34a"></span> Put OI wall</span>
+                  <span><span class="swatch" style="background:#dc2626"></span> Call OI wall</span>
+                  <span><span class="swatch" style="background:#7c3aed"></span> Max Pain</span>
+                  <span>PCR / Max Profit / Max Loss labelled on chart</span>
+                </div>
+                <div id="bestLegs39" style="font-size:11.5px; margin-top:6px; padding:8px; border:1px solid var(--border); border-radius:8px;">Best legs to trade: ranking…</div>
+                <div id="niftyTrendStrip" style="font-size:11.5px; margin-top:6px; padding:8px; border:1px solid var(--border); border-radius:8px;">PCR / trend: loading chain…</div>
+                <div id="mixedExpiryNote" class="muted" style="font-size:11px; margin-top:6px;" hidden></div>
+                <div id="eventBanner" class="muted" style="font-size:11px; margin-top:6px;" hidden></div>
+              </div>
+
+              <aside class="analysis-card" id="metricStrip" aria-label="Strategy analysis">
+                <div class="ac-head">Strategy Analysis</div>
+                <div class="metric" title="Snapshot at the selected expiry (spot / IV as labelled above — live in market hours, ~last-close otherwise) — not the template card's validated 45-DTE figure. Near expiry the payoff is nearly intrinsic, so the numbers look very different from the 45-DTE backtest."><span class="k">Max Profit (current legs/prices)</span><span class="v" id="mMaxProfit">--</span></div>
+                <div class="metric" title="Snapshot at the selected expiry (spot / IV as labelled above — live in market hours, ~last-close otherwise) — not the template card's validated 45-DTE figure. Near expiry the payoff is nearly intrinsic, so the numbers look very different from the 45-DTE backtest."><span class="k">Max Loss (current legs/prices)</span><span class="v" id="mMaxLoss">--</span></div>
+                <div class="metric"><span class="k">Risk : Reward</span><span class="v" id="mRiskReward">--</span></div>
+                <div class="metric"><span class="k">Breakeven(s)</span><span class="v" id="mBreakeven">--</span></div>
+                <div class="metric"><span class="k">POP theoretical (model) — not win rate</span><span class="v" id="mPop">--</span></div>
+                <div class="metric"><span class="k">Net Premium</span><span class="v" id="mNetPremium">--</span></div>
+                <div class="metric"><span class="k">P&amp;L (MTM, last close)</span><span class="v" id="mLivePnl">--</span></div>
+                <div class="metric" title="Heuristic estimate, branch-dependent: defined-risk = max loss + 3% exposure; naked/uncapped = 12% notional − net credit + 3% exposure; long-only = debit paid. Not broker SPAN."><span class="k" title="Loaded legs at entry prices, estimateMargin one path, not broker SPAN. List-row Margin ~ / ROI investment are preview basis and differ mainly by credit/strike basis.">Margin Required (est., loaded entry basis)</span><span class="v" id="mMargin">--</span></div>
+                <div class="metric"><span class="k">Expected Move (±1σ)</span><span class="v" id="mExpMove">--</span></div>
+              </aside>
+            </div>
+            <!-- Adjustment Advisor (adjust1): profit/loss-based adjustment
+                 calls for every strategy. Validated management (D1/D4 3x
+                 stop, PT50 rows, PR 21-DTE, A1/A9/A11) is labelled
+                 VALIDATED with figures; all other rules are heuristic,
+                 not backtested. Suggested-leg prices: live chain where
+                 available, ~model otherwise. -->
+            <section id="adjustmentAdvisorPanel" aria-label="Adjustment advisor" style="margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
+              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; justify-content:space-between;">
+                <strong style="font-size:13px;">Adjustment Advisor — adjust / hold / exit based on profit &amp; loss</strong>
+                <span style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+                  <label class="field tight"><span>Profit target % (blank = plan)</span><input id="adjPtPct" type="number" min="5" max="300" step="5" placeholder="plan" style="width:80px;"></label>
+                  <label class="field tight"><span>Stop × credit (blank = plan)</span><input id="adjStopMult" type="number" min="0.5" max="10" step="0.5" placeholder="plan" style="width:80px;"></label>
+                </span>
+              </div>
+              <div id="adjBody" style="font-size:12px; margin-top:8px;">Load a strategy to see its adjustment plan.</div>
+            </section>
+            <div class="skeleton skeleton-metric" id="sklMetrics"></div>
+
+            <div class="scenario-row">
+              <label class="field tight">
+                <span>Target Spot (₹)</span>
+                <input id="scenarioSpot" type="number" step="50" placeholder="e.g. 24000">
+              </label>
+              <label class="field tight">
+                <span>Target DTE (days)</span>
+                <input id="scenarioDte" type="number" min="0" max="90" step="1" value="0">
+              </label>
+              <label class="field tight">
+                <span>IV Shift (+/-% pt)</span>
+                <input id="scenarioIvShift" type="number" min="-50" max="50" step="1" value="0">
+              </label>
+              <button class="btn primary" id="calcScenarioBtn" type="button">Simulate P&L</button>
+              <div class="scenario-result">
+                <div class="k">Estimated Outcome</div>
+                <div class="v" id="scenarioResult">not run — click Simulate P&amp;L</div>
+              </div>
+            </div>
+            <div class="whatif-row" style="display:flex; gap:18px; flex-wrap:wrap; align-items:flex-end; margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
+              <div style="flex:1; min-width:170px;">
+                <label style="display:flex; justify-content:space-between; font-size:11.5px;"><span>Spot <span class="muted">(%)</span></span><strong id="wiSpotVal">0%</strong></label>
+                <input id="wiSpot" type="range" min="-10" max="10" step="0.5" value="0" style="width:100%;" aria-label="Spot move percent">
+                <div class="muted" style="font-size:10.5px;" id="wiSpotHint">Spot at last-close price</div>
+              </div>
+              <div style="flex:1; min-width:170px;">
+                <label style="display:flex; justify-content:space-between; font-size:11.5px;"><span>IV <span class="muted">(%)</span></span><strong id="wiIvVal">0%</strong></label>
+                <input id="wiIv" type="range" min="-50" max="50" step="1" value="0" style="width:100%;" aria-label="Implied volatility move percent">
+                <div class="muted" style="font-size:10.5px;" id="wiIvHint">IV at last-close level</div>
+              </div>
+              <div style="flex:1; min-width:170px;">
+                <label style="display:flex; justify-content:space-between; font-size:11.5px;"><span>Next n Days</span><strong id="wiDaysVal">0d</strong></label>
+                <input id="wiDays" type="range" min="0" max="45" step="1" value="0" style="width:100%;" aria-label="Days forward for before-expiry valuation">
+                <div class="muted" style="font-size:10.5px;" id="wiDaysHint">Valued today</div>
+              </div>
+              <label class="field tight" style="min-width:150px;">
+                <span>Payoff date</span>
+                <input id="wiDate" type="date" aria-label="Payoff date for before-expiry valuation">
+              </label>
+              <button class="btn small ghost" id="wiReset" type="button" title="Clear all what-if inputs">Reset</button>
+            </div>
+            <div class="muted" style="font-size:11px; margin:0 0 8px;">What-if sliders move the scenario inputs above — the theoretical (dashed) curve, payoff table, POP and Greeks all update live. The expiry payoff (solid line) and breakevens do not move: they are fixed by the legs.</div>
+
+            <!-- Scenario & Risk (enhance2): stress matrix, expected vs
+                 realized move, liquidity, position sizing. Pre-expiry
+                 cells are Black-Scholes model marks (~model, r = 6.5%);
+                 the expiry column is exact intrinsic. -->
+            <details id="scenarioRiskPanel" style="margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
+              <summary style="cursor:pointer; font-weight:700; font-size:13px;">Scenario &amp; Risk — stress matrix · expected vs realized move · liquidity · sizing</summary>
+              <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end; margin:10px 0;">
+                <label class="field tight"><span>Capital (₹)</span><input id="srCapital" type="number" min="0" step="10000" value="1000000" style="width:130px;"></label>
+                <label class="field tight"><span>Max-loss risk % of capital</span><input id="srRiskPct" type="number" min="0" step="0.5" value="2" style="width:90px;"></label>
+                <label class="field tight"><span>Drawdown budget % of capital</span><input id="srDdPct" type="number" min="0" step="1" value="10" style="width:90px;"></label>
+                <span class="muted" style="font-size:11px;">Sizing uses est. margin (not broker SPAN), defined max loss, and the loaded template's validated drawdown where stored.</span>
+              </div>
+              <div id="srBody" style="font-size:12px;">Load a strategy with entry prices to see the scenario matrix.</div>
+            </details>
+            <!-- Strike Optimizer + Roll Comparator (enhance4): model
+                 estimates at current spot/IV (live chain where available,
+                 ~model otherwise) — never backtest results. Validated
+                 card figures apply to a card's exact strikes only. -->
+            <details id="strikeOptimizerPanel" style="margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
+              <summary style="cursor:pointer; font-weight:700; font-size:13px;">Strike Optimizer — search strike shifts for the loaded structure (~model scores, not backtested) <span id="optExpirySummary" style="color:var(--teal);"></span></summary>
+              <div id="optExpiryLine" style="font-size:12px; font-weight:700; margin:8px 0 2px;">Expiry: load a strategy to see its expiry date.</div>
+              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
+                <label class="field tight"><span>Strategy</span>
+                  <span style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <input type="search" id="optStrategySearch" placeholder="Search 21 setups…" aria-label="Search optimizer strategies" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card); min-width:140px;">
+                    <select id="optStrategySelect" aria-label="Optimizer strategy" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card); max-width:min(520px,100%);"></select>
+                  </span></label>
+                <label class="field tight"><span>Expiry date</span>
+                  <select id="optExpirySelect" aria-label="Optimizer expiry date" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);"></select></label>
+                <span id="optExpirySource" class="muted" style="font-size:11px;"></span>
+              </div>
+              <div id="optSummaryLine" style="font-size:12px; margin:4px 0;">Select a strategy and expiry date, then run the optimizer to find optimized legs with max profit / max loss (min profit).</div>
+              <div class="muted" style="font-size:11px; margin:8px 0;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. Leg sides/types/quantities/expiries are preserved; only strikes move. Candidates that collapse or invert strike order (wings inside shorts) are rejected; defined-risk structures stay defined.</div>
+              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
+                <label class="field tight"><span>Rank by</span>
+                  <select id="optCriterion" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                    <option value="balanced" selected>Balanced (weighted)</option>
+                    <option value="pop">POP (~model)</option>
+                    <option value="rewardRisk">Reward / max loss</option>
+                    <option value="credit">Net credit</option>
+                    <option value="maxLoss">Smallest max loss</option>
+                    <option value="maxProfit">Highest max profit</option>
+                    <option value="minProfit">Highest min profit (least max loss)</option>
+                    <option value="margin">Lowest margin (est.)</option>
+                    <option value="beSigma">Breakeven distance (σ)</option>
+                  </select></label>
+                <label class="field tight"><span>Search range</span>
+                  <select id="optRange" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                    <option value="250">±250 pts</option>
+                    <option value="500" selected>±500 pts</option>
+                    <option value="1000">±1000 pts</option>
+                    <option value="1500">±1500 pts</option>
+                  </select></label>
+                <span class="muted" style="font-size:11px;">Balanced weights:</span>
+                <label class="field tight"><span>POP</span><input id="optWPpop" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
+                <label class="field tight"><span>Reward/risk</span><input id="optWReward" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
+                <label class="field tight"><span>Credit</span><input id="optWCredit" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
+                <label class="field tight"><span>Safety</span><input id="optWSafety" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
+                <label class="field tight"><span>BE σ</span><input id="optWBe" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
+                <label class="field tight" title="Keep only candidates whose expiry max profit is at least this (₹). Unlimited passes. Empty = off."><span>Max Profit ≥ ₹</span><input id="optMinMaxProfit" type="number" step="1000" placeholder="off" style="width:96px;"></label>
+                <label class="field tight" title="Keep only candidates whose min profit (worst expiry payoff / max loss) is at least this (₹, e.g. -30000). Uncapped loss fails. Empty = off."><span>Min Profit ≥ ₹</span><input id="optMinMinProfit" type="number" step="1000" placeholder="off" style="width:96px;"></label>
+                <button class="btn primary" id="optRunBtn" type="button">Run optimizer</button>
+              </div>
+              <div id="optBody" style="font-size:12px;">Load a strategy, then run the optimizer. Grid: ≤3 distinct strike groups shift independently (±range; step scales 50/100/150 pts at ±500/±1000/±1500 so sets stay ≤9,261); larger structures use shift-all (100-pt steps) × widen/narrow (50-pt steps).</div>
+            </details>
+
+            <details id="rollComparatorPanel" style="margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
+              <summary style="cursor:pointer; font-weight:700; font-size:13px;">Roll / Adjustment Comparator — hold vs close vs roll vs hedge (~model where marked) <span id="rollExpirySummary" style="color:var(--teal);"></span></summary>
+              <div class="muted" style="font-size:11px; margin:8px 0;">Each row is priced at the live chain where available, ~model otherwise (Black-Scholes, r 6.5%). Max profit/loss are combined: banked realized P&amp;L (incl. any already-banked paper roll P&amp;L) plus the resulting position — a roll cannot hide a locked loss. Est. costs (brokerage/STT/exchange/GST approx.) are shown separately and are not netted into the execution credit/debit. The ★ row is best only by the criterion you pick — compare the trade-offs; there is no single recommended action. Adding the D4-style put spread now is not the validated D4 rule (D4 adds it only when K1 &lt; spot &lt; K2 and DTE &gt; 7).</div>
+              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
+                <label class="field tight"><span>Position</span>
+                  <select id="rollSource" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                    <option value="builder" selected>Current builder legs</option>
+                    <option value="paper">Monitored paper trade</option>
+                  </select></label>
+                <label class="field tight"><span>Highlight best by</span>
+                  <select id="rollCriterion" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
+                    <option value="maxLoss" selected>Smallest combined max loss</option>
+                    <option value="execNet">Most execution credit</option>
+                    <option value="pop">POP (~model)</option>
+                    <option value="margin">Lowest margin (est.)</option>
+                    <option value="theta">Highest theta (₹/day)</option>
+                    <option value="delta">Delta closest to 0</option>
+                  </select></label>
+                <label class="field tight"><span>Custom shift (pts)</span><input id="rollCustomShift" type="number" step="50" value="0" style="width:80px;"></label>
+                <label class="field tight"><span>Wing width (pts)</span><input id="rollWingWidth" type="number" min="50" step="50" value="500" style="width:80px;"></label>
+              </div>
+              <div id="rollBody" style="font-size:12px;">Load a strategy (or save/monitor a paper trade) to compare hold / close / roll / hedge actions.</div>
+            </details>
+          </div>
 
         </section>
 
@@ -14950,7 +14980,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       // The header scrolls away and sticky strategy pills use top:0
       // (see final CSS block); no measured header offset is needed.
       window.setLayout = function(name) {
-        const layout = ['pro', 'focus', 'dashboard', 'single'].includes(name) ? name : 'single';
+        const layout = ['pro', 'focus', 'dashboard', 'single', 'trade-positions-left'].includes(name) ? name : 'single';
         document.body.setAttribute('data-layout', layout);
         try { localStorage.setItem('niftyLayoutV1', layout); } catch (e) { /* storage unavailable */ }
         document.querySelectorAll('.layout-btn').forEach((b) => b.classList.toggle('active', b.dataset.layout === layout));
@@ -14960,12 +14990,12 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       // Reset once to 'single'; a later manual switch to Pro still sticks,
       // because the migration flag stays set and only the layout is saved.
       try {
-        if (!localStorage.getItem('niftyLayoutV2migrated')) {
-          localStorage.setItem('niftyLayoutV1', 'single');
-          localStorage.setItem('niftyLayoutV2migrated', '1');
+        if (!localStorage.getItem('niftyLayoutV3migrated')) {
+          localStorage.setItem('niftyLayoutV1', 'trade-positions-left');
+          localStorage.setItem('niftyLayoutV3migrated', '1');
         }
-        setLayout(localStorage.getItem('niftyLayoutV1') || 'single');
-      } catch (e) { setLayout('single'); }
+        setLayout(localStorage.getItem('niftyLayoutV1') || 'trade-positions-left');
+      } catch (e) { setLayout('trade-positions-left'); }
 
       // Create: start a fresh strategy. Our own addition — Opstra has no
       // Create button; creation there happens through the Builder itself.
@@ -30893,9 +30923,9 @@ function rail75(){
   var d=document.createElement('section'); d.id='railSummary75'; d.className='board';
   d.setAttribute('aria-label','Sticky summary and section jumps');
   d.innerHTML='<strong style="font-size:12px;">📌 Summary — always here (right rail)</strong>'
-    +'<div id="railSummaryBody75" style="font-size:11px;line-height:1.45;margin:5px 0;">Loading…</div>'
-    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">'+jumpHtml75()+'</div>' /* adjust78 all jumps visible, no rail scroll */
-    +'<div class="muted" style="font-size:10.5px;margin-top:4px;">Jump buttons go straight to the section — no scroll down then top. Narrow screens: sticky bottom bar.</div>';
+    +'<div id="railSummaryBody75" style="font-size:11px;line-height:1.45;margin:5px 0;display:flex;flex-wrap:wrap;gap:8px;">Loading…</div>'
+    +'<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;">'+jumpHtml75()+'</div>'
+    +'<div class="muted" style="font-size:10.5px;margin-top:4px;white-space:nowrap;">Jump buttons go straight to the section — no scroll down then top. Narrow screens: sticky bottom bar.</div>';
   document.body.appendChild(d); document.body.classList.add('rail76'); /* adjust78 rail on body: fixed rail survives tab switch */ bindJumps75(d);
   var bar=document.createElement('div'); bar.id='bottomBar75';
   bar.innerHTML='<span id="bottomBarTxt75" style="font-size:11px;font-weight:700;"></span> '+jumpHtml75()
