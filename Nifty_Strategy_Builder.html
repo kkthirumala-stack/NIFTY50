@@ -2662,6 +2662,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               <button class="btn small ghost" id="repriceAllBtn" type="button" title="Re-price every entry at its leg expiry (chain quote: live in market hours; ~last-close/~model otherwise). Overwrites hand-typed entries.">Reprice all</button>
               <button class="btn small ghost" id="exportStrategyCsvBtn" type="button" data-disabled-reason="Load legs first to export" title="Export current strategy as CSV" disabled>Export CSV</button>
               <button class="btn small ghost" id="exportStrategyJsonBtn" type="button" data-disabled-reason="Load legs first to export" title="Export current strategy as JSON" disabled>Export JSON</button>
+              <button class="btn small ghost" id="exportStrategyIcsBtn" type="button" data-disabled-reason="Load legs first to export" title="Export current strategy window (entry → expiry, 21-DTE exit reminder) as an iCalendar .ics file" disabled>Export .ics</button>
+              <button class="btn small" id="saveChainSnapshotBtn" type="button" title="Save current chain as snapshot (stores under localStorage)" style="background:#6b46c1; color:#fff;">📸 Save Snapshot</button>
+              <button class="btn small" id="diffChainSnapshotBtn" type="button" title="Diff current chain vs saved snapshot" style="background:#808080; color:#fff; opacity:0.7;" disabled>🔍 Diff</button>
               <input type="file" id="importStrategyJson" accept=".json,.txt" title="Load WideRange JSON/TXT strategy file" style="display:none;" aria-label="Import strategy JSON">
               <button class="btn small ghost" id="importStrategyJsonBtn" type="button" title="Import WideRange JSON/TXT strategy file">📤 Load JSON</button>
               <button class="btn small ghost" id="reestimatePricesBtn" type="button" data-disabled-reason="Load legs first to re-estimate" title="Re-estimate entry prices using Black-Scholes for missing strikes" disabled>🔄 Re-estimate</button>
@@ -2670,6 +2673,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               <button class="btn small ghost" id="clearBtn" type="button">Clear all</button>
             </div>
           </div>
+          <div id="chainSnapshotDiff" style="display:none; margin:10px 0; padding:10px; background:var(--panel-alt); border-radius:8px; font-size:12px;"></div>
           <div id="expirySyncBanner" style="display:none; padding:9px 13px; background:var(--amber-soft); border-bottom:1px solid #efdcb4; color:var(--amber); font-size:11.5px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;"></div>
           <div id="backtestPromptBanner" style="display:none; padding:10px 14px; background:#e6f4f1; border-bottom:1px solid #c2e5de; color:#2563eb; font-size:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
             <div style="display:flex; align-items:center; gap:8px;">
@@ -3484,9 +3488,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
              and works exactly as before once opened. -->
 
       <section class="board" id="selectedBtPanel" aria-label="Selected strategy backtest results">
-        <div class="panel-head"><h2>Backtest Results — <span id="selBtName">select a strategy</span></h2>
-        <div class="heading-actions"><button class="btn small ghost" id="selBtCsvBtn" type="button">Export trades CSV</button>
-        <button class="btn small ghost" id="selBtRetryBtn" type="button" hidden>Retry</button></div></div>
+<div class="panel-head"><h2>Backtest Results — <span id="selBtName">select a strategy</span></h2>
+<div id="verdictBar" class="verdict-bar" style="margin-top:6px;font-size:11px;color:var(--muted);">Deploy: —</div>
+<div class="heading-actions"><button class="btn small ghost" id="selBtCsvBtn" type="button">Export trades CSV</button>
+<button class="btn small ghost" id="selBtRetryBtn" type="button" hidden>Retry</button></div></div>
         <div id="btMode73" aria-label="Backtest mode all or individual strategy" style="margin:8px 0;border:2px solid var(--border);border-radius:10px;padding:10px 12px;">
           <strong>Backtest mode:</strong>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0;font-size:12px;">
@@ -3709,13 +3714,26 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             </div>
           </div>
 
+          <!-- Industry-standard Paper Account parameters (realistic capital, costs, slippage) -->
+          <div id="paperAccountPanel" style="margin:12px 0; padding:10px 12px; border:1px solid var(--border); border-radius:6px; background:var(--panel-alt);">
+            <div style="font-weight:800; font-size:12.5px; margin-bottom:6px;">📊 Paper Account — realistic parameters</div>
+            <div style="font-size:11px; color:var(--muted); margin-bottom:8px;">Industry-standard paper trading uses your real capital, fees, and slippage so the simulation is not artificially profitable.</div>
+            <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; font-size:11.5px;">
+              <label>Starting capital ₹ <input type="number" id="paperAccountCapital" min="0" step="1000" style="width:120px"></label>
+              <label>Per-contract commission ₹ <input type="number" id="paperAccountCommission" min="0" step="0.5" style="width:90px"></label>
+              <label>Slippage % <input type="number" id="paperAccountSlippage" min="0" step="0.1" style="width:80px"></label>
+              <button class="btn small" type="button" id="paperAccountSave">💾 Save account</button>
+              <span id="paperAccountStatus" role="status" style="font-size:11px; color:var(--muted);"></span>
+            </div>
+          </div>
+
           <!-- Live P&L Dashboard (shown when trade active) -->
           <div id="paperDashboard" hidden>
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; padding:12px 14px; border-bottom:1px solid var(--border); background:var(--panel-alt);">
               <div class="stat teal"><span class="k">Paper P&L (freshness in banner)</span><span class="v" id="ptLivePnl">--</span></div>
               <div class="stat"><span class="k">Entry Value (gross)</span><span class="v" id="ptEntryValue">--</span></div>
-              <div class="stat green"><span class="k">Target (50%)</span><span class="v" id="ptTarget">--</span></div>
-              <div class="stat red"><span class="k">Stop Loss (100%)</span><span class="v" id="ptStop">--</span></div>
+              <div class="stat green"><span class="k">Target (PT50: 50% of max profit)</span><span class="v" id="ptTarget">--</span></div>
+              <div class="stat red"><span class="k">Stop Loss (1R = 100% of max loss)</span><span class="v" id="ptStop">--</span></div>
               <div class="stat amber"><span class="k">DTE</span><span class="v" id="ptDte">--</span></div>
               <div class="stat violet"><span class="k">POP Remaining</span><span class="v" id="ptPop">--</span></div>
               <div class="stat amber"><span class="k">Days to 5 DTE</span><span class="v" id="ptDaysTo5Dte">--</span></div>
@@ -3784,7 +3802,14 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           </div>
 
           <div id="paperTradeMetrics" style="display:none; margin-top:12px; padding:10px; background:var(--panel-alt); border-radius:8px; font-size:12px;"></div>
-          <div class="paper-events" id="paperEvents"></div>
+          <div id="paperJournalPanel" style="margin-top:12px; padding:10px; background:var(--panel-alt); border-radius:8px; font-size:12px;">
+            <div style="font-weight:800; font-size:12px; margin-bottom:8px;">📋 Paper trade journal <span class="muted" style="font-weight:400;">— every paper-trade event: closes, rolls, target-profit bookings and adjustment bookings</span></div>
+            <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
+              <input id="paperEventNew" type="text" placeholder="Add a manual journal note…" style="flex:1; min-width:120px;">
+              <button class="btn small" id="paperEventAddBtn" type="button">+ Add</button>
+            </div>
+            <div id="paperEvents" style="display:flex; flex-direction:column; gap:4px;"></div>
+          </div>
           <!-- adjust67: loaded/monitored paper trade payoff at BOTTOM of Paper Trade -->
           <section id="paperPayoff67" aria-label="Loaded paper trade payoff graph" style="margin-top:14px;padding:12px 14px;border:2px solid var(--teal,#0f766e);border-radius:10px;background:var(--panel,#fff);">
             <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -5449,6 +5474,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <button class="btn small" type="button" onclick="runStressTest('ivcrush')">IV Crush -10pts</button>
             <button class="btn small" type="button" onclick="runStressTest('ivspike')">IV Spike +10pts</button>
             <button class="btn small" type="button" onclick="runStressTest('blackswan')">Black Swan -20%</button>
+            <button class="btn small" type="button" onclick="runStressTest('ce14')" style="background:var(--teal); border-color:var(--teal); color:#fff;">14 CE Stress Box</button>
           </div>
           <div id="stressResult" style="font-size:11px;"></div>
         </div>
@@ -6399,6 +6425,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
 
       const chainCacheKey = 'nifty-option-chain-cache-v1';
       const paperTradesCacheKey = 'nifty-paper-trades-v1';
+      const paperAccountCacheKey = 'nifty-paper-account-v1';
 
       // ── Risk rail renderer ──────────────────────────────────────────────
       function renderRiskPanel() {
@@ -11787,19 +11814,32 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const days = series.filter((o) => o.iso >= tr.entryDate && o.iso <= tr.exitDate).map((o) => o.iso);
         if (!days.length) days.push(tr.entryDate, tr.exitDate);
         const rows = []; let prev = null;
+        const entryPrem = Number(tr.entryPremium) || 0;
+        const stopLevel = (entryPrem > 0) ? -3 * entryPrem : null;
+        let stopTriggered = false;
         days.forEach((iso, i) => {
+          if (stopTriggered) return;
           const obs = BacktestCore.spotAtDate(series, iso) || BacktestCore.spotOnOrBefore(series, iso);
           if (!obs) return;
-          const isExit = iso === tr.exitDate || i === days.length - 1;
+          let isExit = iso === tr.exitDate || i === days.length - 1;
           const iv = (obs.markIv > 0) ? obs.markIv : fallbackIv; // adjust59: never collapsed expiry-day IV
           const curPrems = tr.legs.map((l) => {
-            if (isExit) return Number(l.exitPrem) || 0;
+            // For the original exit day use exitPrem; for all other days (including
+            // a stop day) use MTM marks — the stop is evaluated after marks.
+            if (isExit && !stopTriggered) return Number(l.exitPrem) || 0;
             const legIso = BacktestCore.isoDay(l.expiry) || expiryIso;
             const legDte = Math.round((Date.parse(legIso) - Date.parse(iso)) / 86400000);
             return managedMark(l.type, obs.spot, l.strike, legDte, iv);
           });
           const curPremium = curPrems.reduce((sum, pr, j) => sum + (tr.legs[j].action === 'BUY' ? -1 : 1) * pr * tr.legs[j].qty * lotSize, 0);
-          const cumNet = (Number(tr.entryPremium) || 0) - curPremium - (Number(tr.costs) || 0);
+          const cumNet = entryPrem - curPremium - (Number(tr.costs) || 0);
+          // v1.3: Daily MTM stop — credit trades stop out when cumulative
+          // MTM reaches −3× the fixed entry credit.
+          if (!stopTriggered && stopLevel !== null && cumNet <= stopLevel) {
+            stopTriggered = true;
+            isExit = true;
+            tr.exitReason = 'Stop 3× credit';
+          }
           rows.push({ day: rows.length + 1, iso, spot: obs.spot, iv,
             dailyNet: prev === null ? cumNet : cumNet - prev, cumNet,
             src: (obs.iso === iso ? 'Observed' : 'Carried') + (obs.ivReliable === false ? ' · IV ' + (obs.ivIssue || 'unreliable') + ' — mark IV carried (median of last 5 reliable)' : ''), isExit });
@@ -11969,6 +12009,24 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         $('#selBtTradeDailyBody').innerHTML = rows.length ? rows.map((r) =>
           `<tr class="${r.iso === beDay ? 'tr-breakeven' : (r.dailyNet < 0 ? 'tr-loss' : '')}"><td>${r.day}</td><td>${r.iso}${r.iso === beDay ? ' · <b>Breakeven</b>' : ''}${r.isExit ? ' · <b>Exit trigger: ' + pfEsc(tr.exitReason || 'exit') + '</b>' : ''}</td><td class="num">${Math.max(0, Math.round((Date.parse(BacktestCore.isoDay(tr.expiry) || tr.exitDate) - Date.parse(r.iso)) / 86400000))}</td><td class="num">${Number(r.spot).toLocaleString('en-IN')}</td><td class="num">${(r.iv * 100).toFixed(1)}%</td><td class="num ${r.dailyNet >= 0 ? 'positive' : 'negative'}">${formatMoney(r.dailyNet)}</td><td class="num ${r.cumNet >= 0 ? 'positive' : 'negative'}"><b>${formatMoney(r.cumNet)}</b></td><td class="num">${bes.length ? Math.round(bes.reduce((a,b)=>Math.abs(b-r.spot)<Math.abs(a-r.spot)?b:a,bes[0]) - r.spot).toLocaleString('en-IN') : '—'}</td><td>${r.isExit ? '<b>Exit: ' + pfEsc(tr.exitReason || '') + '</b> · ' : ''}${r.src}</td></tr>`).join('')
           : '<tr><td colspan="9">No observed days in this trade window.</td></tr>';
+        // v1.3: 3-row reconciliation — Replay MTM vs stored trade P&L
+        const replayMtm = rows.length ? rows[rows.length - 1].cumNet : 0;
+        const storedPnl = Number(tr.pnl) || 0;
+        const diff = replayMtm - storedPnl;
+        const recHtml = '<div style="margin-top:8px; padding:8px 10px; background:var(--panel); border:1px solid var(--border); border-radius:6px; font-size:11px;">' +
+          '<strong>Replay final MTM:</strong> ' + formatMoney(replayMtm) + ' | ' +
+          '<strong>Stored trade P&L:</strong> ' + formatMoney(storedPnl) + ' | ' +
+          '<strong>Difference:</strong> ' + (diff >= 0 ? '+' : '') + formatMoney(diff) +
+          '</div>';
+        const scrollDiv = $('#selBtTradeDailyBody').closest('.selbt-scroll');
+        if (scrollDiv && !scrollDiv.nextElementSibling?.matches('.reconciliation3')) {
+          const recDiv = document.createElement('div');
+          recDiv.className = 'reconciliation3';
+          recDiv.innerHTML = recHtml;
+          scrollDiv.parentNode.insertBefore(recDiv, scrollDiv.nextSibling);
+        } else if (scrollDiv) {
+          scrollDiv.nextElementSibling.innerHTML = recHtml;
+        }
         if (typeof drawPnlHistoryChart === 'function')
           drawPnlHistoryChart($('#selBtTradeDailyChart'), rows.map((r) => ({ date: r.iso, pnl: r.dailyNet, spot: r.spot, iv: r.iv })));
         if(!window.__detailHold80 && !window.__playAllPaused80){ box.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); $('#selBtTradeCloseBtn')?.focus?.(); } /* adjust80 no auto-scroll/focus while interacting */
@@ -12688,6 +12746,67 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         }).join('');
         if (historyChanged) savePaperTrades();
       }
+      // Paper performance metrics — win rate, expectancy, max drawdown, and
+      // a graduation rule computed from every closed trade's stored closePnl.
+      function renderPaperPerformanceMetrics() {
+        const metricsEl2 = $('#paperTradeMetrics');
+        if (!metricsEl2) return;
+        const closed = (state.paperTrades || [])
+          .filter((t) => t.status === 'closed' && typeof t.closePnl === 'number');
+        if (!closed.length) { metricsEl2.style.display = 'none'; return; }
+        const total = closed.reduce((s, t) => s + t.closePnl, 0);
+        const wins = closed.filter((t) => t.closePnl > 0);
+        const losses = closed.filter((t) => t.closePnl < 0);
+        const winRate = wins.length / closed.length * 100;
+        const avgWin = wins.length ? wins.reduce((s, t) => s + t.closePnl, 0) / wins.length : 0;
+        const avgLoss = losses.length ? losses.reduce((s, t) => s + t.closePnl, 0) / losses.length : 0;
+        const lossSum = losses.reduce((s, t) => s + t.closePnl, 0);
+        const profitFactor = lossSum ? (wins.reduce((s, t) => s + t.closePnl, 0) / -lossSum) : Infinity;
+        const expectancy = (winRate / 100) * avgWin + (1 - winRate / 100) * avgLoss;
+        // Max drawdown over time, chronological by closedAt.
+        const chrono = closed.slice().sort((a, b) => String(a.closedAt || '').localeCompare(String(b.closedAt || '')));
+        let cum = 0, peak = 0, maxDD = 0;
+        chrono.forEach((t) => { cum += t.closePnl; peak = Math.max(peak, cum); maxDD = Math.max(maxDD, peak - cum); });
+        // Graduation rule: industry-standard demo-graduation gate.
+        const ready = closed.length >= 20 && winRate >= 50 && profitFactor >= 1.2 && expectancy > 0;
+        const pct = (v) => (typeof v === 'number' && Number.isFinite(v)) ? v.toFixed(1) : '—';
+        const fmt = (v) => (typeof v === 'number' && Number.isFinite(v)) ? v.toFixed(2) : '—';
+        metricsEl2.innerHTML = `
+          <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:8px;">
+            <div style="flex:1; min-width:140px; background:var(--panel-alt); border-radius:8px; padding:10px; font-size:12px;">
+              <div class="muted" style="font-size:10px; text-transform:uppercase; letter-spacing:.5px;">closed trades</div>
+              <div style="font-size:15px; font-weight:600;">${closed.length}</div>
+            </div>
+            <div style="flex:1; min-width:140px; background:var(--panel-alt); border-radius:8px; padding:10px; font-size:12px;">
+              <div class="muted" style="font-size:10px; text-transform:uppercase; letter-spacing:.5px;">win rate</div>
+              <div style="font-size:15px; font-weight:600;">${pct(winRate)}%</div>
+            </div>
+            <div style="flex:1; min-width:140px; background:var(--panel-alt); border-radius:8px; padding:10px; font-size:12px;">
+              <div class="muted" style="font-size:10px; text-transform:uppercase; letter-spacing:.5px;">expectancy / trade</div>
+              <div style="font-size:15px; font-weight:600;">₹${fmt(expectancy)}</div>
+            </div>
+            <div style="flex:1; min-width:140px; background:var(--panel-alt); border-radius:8px; padding:10px; font-size:12px;">
+              <div class="muted" style="font-size:10px; text-transform:uppercase; letter-spacing:.5px;">max drawdown</div>
+              <div style="font-size:15px; font-weight:600;">₹${fmt(maxDD)}</div>
+            </div>
+            <div style="flex:1; min-width:140px; background:var(--panel-alt); border-radius:8px; padding:10px; font-size:12px;">
+              <div class="muted" style="font-size:10px; text-transform:uppercase; letter-spacing:.5px;">profit factor</div>
+              <div style="font-size:15px; font-weight:600;">${Number.isFinite(profitFactor) ? profitFactor.toFixed(2) : '∞'}</div>
+            </div>
+            <div style="flex:1; min-width:140px; background:var(--panel-alt); border-radius:8px; padding:10px; font-size:12px;">
+              <div class="muted" style="font-size:10px; text-transform:uppercase; letter-spacing:.5px;">total P&L</div>
+              <div style="font-size:15px; font-weight:600; color:${total >= 0 ? 'var(--ok)' : 'var(--danger)'};">${total >= 0 ? '+' : ''}₹${fmt(total)}</div>
+            </div>
+          </div>
+          <div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border); font-size:11px; color:var(--muted);">
+            <div class="${ready ? 'positive' : 'negative'}" style="font-weight:600;">
+              ${ready ? '✅ Graduation rule met (≥20 trades, ≥50% WR, PF≥1.2, +expectancy)'
+                : '📚 Keep trading — graduation needs ≥20 closed trades, ≥50% win rate, profit factor ≥1.2, positive expectancy'}
+            </div>
+          </div>
+        `;
+        metricsEl2.style.display = 'block';
+      }
       function renderPaperTrade() {
         // The monitored trade (see monitoredPaperTrade): the banner,
         // dashboard, deck list and bots all show THIS trade.
@@ -12905,7 +13024,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             legsBody.innerHTML = legRows;
           }
 
-          if (metricsEl) metricsEl.style.display = 'none';
+          // Paper performance metrics (win rate / expectancy / drawdown).
+          try { renderPaperPerformanceMetrics(); } catch (_) { if (metricsEl) metricsEl.style.display = 'none'; }
         }
 
         renderPaperTradesList();
@@ -15000,6 +15120,33 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         set('dashDte', dteNow !== null ? String(dteNow) + 'd' : '--');
       }
 
+      // v1.1: single Payoff KPI strip — POP (model, at trade expiry), PT target
+      // (PT50 = 50% of max profit — advisor/paper basis), 1R (stop = 100% of max
+      // loss), and max profit. One canonical strip for the payoff view; never a
+      // second definition of these rupee figures.
+      function renderBtKpiStrip() {
+        const kpiStrip = $('#btKpiStrip');
+        const kpiCards = $('#btKpiCards');
+        if (!kpiStrip || !kpiCards) return;
+        const legs = state && state.legs && state.legs.length ? state.legs
+          : (state && state.activeTemplateName ? ((templates.find((t) => t.name === state.activeTemplateName) || {}).legs || []) : []);
+        if (!legs.length) { kpiStrip.style.display = 'none'; return; }
+        const positions = legs.map((l) => ({ action: l.action, type: l.type, strike: l.strike, qty: l.qty, entryPrice: l.entryPrice, expiry: l.expiry || null }));
+        const stats = getPayoffStatsForPositions(positions, state.expiry);
+        const popTxt = (stats.pop !== null && Number.isFinite(stats.pop)) ? stats.pop.toFixed(1) + '%' : '—';
+        const maxP = (stats.maxProfit !== null && stats.maxProfit !== Infinity) ? Math.round(stats.maxProfit) : null;
+        const maxL = (stats.maxLoss !== null && stats.maxLoss !== -Infinity) ? Math.round(stats.maxLoss) : null;
+        const target50 = maxP !== null && maxP > 0 ? Math.round(maxP * 0.5) : null;
+        const oneR = maxL !== null ? Math.abs(maxL) : null;
+        const fmt = (v) => (v !== null && v !== undefined) ? ('+' + formatMoney(v)) : '—';
+        kpiCards.innerHTML = `
+          <div class="stat"><span class="k">POP</span><span class="v">${popTxt}</span></div>
+          <div class="stat green"><span class="k">Target PT50</span><span class="v">${target50 !== null ? fmt(target50) : '— uncapped'}</span></div>
+          <div class="stat red"><span class="k">1R / Stop</span><span class="v">${oneR !== null ? '−' + formatMoney(oneR) : '— uncapped tail'}</span></div>
+          <div class="stat"><span class="k">Max Profit</span><span class="v">${maxP !== null ? fmt(maxP) : '— uncapped'}</span></div>`;
+        kpiStrip.style.display = '';
+      }
+
       function renderAll() {
         // One guarded panel render: a throw is logged, never propagated.
         // Adjust4: analysis/graph/advisor failures are ALSO visible —
@@ -15068,6 +15215,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           // IV percentile) written by the renders above. Reading first left it
           // showing '--' until some later re-render happened to run.
           try { renderDashboardStrip(); } catch (e) { console.warn('renderDashboardStrip failed:', e); }
+          // v1.1 payoff KPI strip — POP / PT target / 1R / max profit for the loaded strategy
+          try { renderBtKpiStrip(); } catch (e) { console.warn('renderBtKpiStrip failed:', e); }
+          const vb = document.getElementById('verdictBar');
+          if (vb) vb.textContent = state && state.activeTemplateName ? ('Loaded: ' + state.activeTemplateName) : 'Deploy: —';
           // Publish the current strategy for the standalone simulator (its
           // "Sync from Builder" reads this key). Cheap no-op when unchanged.
           publishBuilderStrategy();
@@ -15583,6 +15734,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const hasLegs = state.legs.length > 0;
         $('#exportStrategyCsvBtn').disabled = !hasLegs;
         $('#exportStrategyJsonBtn').disabled = !hasLegs;
+        $('#exportStrategyIcsBtn').disabled = !hasLegs;
         $('#reestimatePricesBtn').disabled = !hasLegs;
       }
 
@@ -15656,6 +15808,179 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         toast('Strategy exported to JSON.');
       }
 
+      // v1.4: strategy-window .ics export — an all-day event spanning entry
+      // (today) to expiry, plus reminder events at the 21-DTE exit and 5-DTE
+      // close gates, so the trade's management windows land in the trader's
+      // real calendar. RFC 5545: CRLF line endings, folded at 75 octets.
+      function icsFoldLine(line) {
+        const s = String(line || '');
+        if (s.length <= 73) return s;
+        const out = [s.slice(0, 73)];
+        let i = 73;
+        while (i < s.length) { out.push(' ' + s.slice(i, i + 72)); i += 72; }
+        return out.join('\r\n');
+      }
+      function icsEsc(s) {
+        return String(s == null ? '' : s)
+          .replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,')
+          .replace(/\r?\n/g, '\\n');
+      }
+      function icsDate(d) {
+        return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+      }
+      function exportStrategyIcs() {
+        if (!state.legs.length) { toast('Load a strategy first — nothing to export.'); return; }
+        const expiry = safeExpiryDate(state.expiry);
+        if (!expiry) { toast('No valid expiry (DD-Mon-YYYY) on the strategy — .ics needs dates.'); return; }
+        const name = state.activeTemplateName || 'Custom Strategy';
+        const now = new Date();
+        const stamp = now.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+        const uidBase = 'nsb-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '@nifty-builder';
+        const legsDesc = state.legs.map((l) => `${l.action} ${l.qty}x ${l.strike} ${l.type}${l.expiry && l.expiry !== state.expiry ? ' (' + l.expiry + ')' : ''}`).join(', ');
+        // Expiry instant is pinned at 10:00 UTC (15:30 IST close); the all-day
+        // window covers the expiry calendar day, so DTEND is expiry + 1 day.
+        const startD = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 10, 0, 0));
+        const endD = new Date(expiry.getTime() + 86400000);
+        const exit21 = new Date(expiry.getTime() - 21 * 86400000);
+        const close5 = new Date(expiry.getTime() - 5 * 86400000);
+        const mainDesc = 'NIFTY strategy window. Legs: ' + legsDesc + '. Saved ' + localIsoDate()
+          + '. Management: 21-DTE exit ' + exit21.toISOString().slice(0, 10)
+          + ', close by 5 DTE ' + close5.toISOString().slice(0, 10)
+          + '. Paper trade — not investment advice.';
+        const lines = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//Nifty Strategy Builder//EN',
+          'CALSCALE:GREGORIAN',
+          'BEGIN:VEVENT',
+          'UID:' + uidBase,
+          'DTSTAMP:' + stamp,
+          'DTSTART;VALUE=DATE:' + icsDate(startD),
+          'DTEND;VALUE=DATE:' + icsDate(endD),
+          'SUMMARY:' + icsEsc('📊 ' + name + ' window → expiry ' + state.expiry),
+          'DESCRIPTION:' + icsEsc(mainDesc),
+          'TRANSP:TRANSPARENT',
+          'END:VEVENT',
+          'BEGIN:VEVENT',
+          'UID:' + uidBase + '-exit21',
+          'DTSTAMP:' + stamp,
+          'DTSTART;VALUE=DATE:' + icsDate(exit21),
+          'DTEND;VALUE=DATE:' + icsDate(new Date(exit21.getTime() + 86400000)),
+          'SUMMARY:' + icsEsc('🚪 ' + name + ' — 21-DTE exit gate'),
+          'DESCRIPTION:' + icsEsc('Exit (or roll) the ' + name + ' position at 21 DTE per the validated management rule. Legs: ' + legsDesc),
+          'TRANSP:TRANSPARENT',
+          'END:VEVENT',
+          'BEGIN:VEVENT',
+          'UID:' + uidBase + '-close5',
+          'DTSTAMP:' + stamp,
+          'DTSTART;VALUE=DATE:' + icsDate(close5),
+          'DTEND;VALUE=DATE:' + icsDate(expiry),
+          'SUMMARY:' + icsEsc('⏰ ' + name + ' — close by 5 DTE'),
+          'DESCRIPTION:' + icsEsc('Close the ' + name + ' paper trade by 5 DTE to avoid gamma/pin risk. Legs: ' + legsDesc),
+          'TRANSP:TRANSPARENT',
+          'END:VEVENT',
+          'END:VCALENDAR',
+        ];
+        const text = lines.map(icsFoldLine).join('\r\n') + '\r\n';
+        const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        const fname = (state.activeTemplateName || 'Custom').replace(/[^a-zA-Z0-9]/g, '_');
+        link.download = `${fname}_window_${localIsoDate()}.ics`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        toast('Strategy window exported to .ics — add it to your calendar.');
+      }
+
+      // v1.4: Chain snapshot save / diff — store a snapshot of the current
+      // chain, then diff a later reload against it: strikes added/removed,
+      // CE/PE LTP/OI/IV changes per strike. Stored under
+      // nifty-chain-snapshot-v1 so it survives a reload.
+      const chainSnapshotKey78 = 'nifty-chain-snapshot-v1';
+      function saveChainSnapshot() {
+        if (!state.chain?.records?.data?.length) { toast('No chain data to snapshot.'); return; }
+        const snap = { savedAt: Date.now(), chain: state.chain };
+        try {
+          localStorage.setItem(chainSnapshotKey78, JSON.stringify(snap));
+          toast('Chain snapshot saved.');
+        } catch (_) { toast('Snapshot save failed — storage unavailable.'); }
+        const b = $('#diffChainSnapshotBtn');
+        if (b) b.disabled = false;
+      }
+      function compactChain(data) {
+        const out = new Map();
+        for (const r of (data || [])) {
+          const k = String(r.strikePrice);
+          const c = r.CE || {}, p = r.PE || {};
+          out.set(k, {
+            ce: { ltp: c.lastPrice, iv: c.impliedVolatility, oi: c.openInterest },
+            pe: { ltp: p.lastPrice, iv: p.impliedVolatility, oi: p.openInterest },
+          });
+        }
+        return out;
+      }
+      function diffChainSnapshot() {
+        const panel = $('#chainSnapshotDiff');
+        if (!panel) return;
+        panel.style.display = 'block';
+        if (!state.chain?.records?.data?.length) {
+          panel.innerHTML = '<div class="muted" style="padding:8px 12px;">No live chain data to diff.</div>';
+          return;
+        }
+        let stored;
+        try { stored = JSON.parse(localStorage.getItem(chainSnapshotKey78) || 'null'); } catch (_) { stored = null; }
+        if (!stored || !stored.chain?.records?.data?.length) {
+          panel.innerHTML = '<div class="muted" style="padding:8px 12px;">No saved snapshot yet — click "Save Snapshot" first.</div>';
+          return;
+        }
+        const cur = compactChain(state.chain.records.data);
+        const prev = compactChain(stored.chain.records.data);
+        const curKeys = new Set(cur.keys());
+        const prevKeys = new Set(prev.keys());
+        const added = [...curKeys].filter((k) => !prevKeys.has(k));
+        const removed = [...prevKeys].filter((k) => !curKeys.has(k));
+        const common = [...curKeys].filter((k) => prevKeys.has(k));
+        const changed = common.filter((k) => {
+          const a = cur.get(k), b = prev.get(k);
+          return (a.ce.ltp||0)!==(b.ce.ltp||0) || (a.pe.ltp||0)!==(b.pe.ltp||0)
+            || (a.ce.oi||0)!==(b.ce.oi||0) || (a.pe.oi||0)!==(b.pe.oi||0)
+            || (a.ce.iv||0)!==(b.ce.iv||0) || (a.pe.iv||0)!==(b.pe.iv||0);
+        });
+        const fmtVix = (v) => (v==null||v==='')?'—':Number(v).toFixed(2);
+        const fmtInt = (v) => (v==null||v==='')?'—':Number(v).toLocaleString();
+        const delta = (n, p) => { const d = Number(n||0) - Number(p||0); return d ? (d>0?'+':'') + d.toLocaleString() : ''; };
+        const savedAt = stored.savedAt ? new Date(stored.savedAt).toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit', second:'2-digit'}) : '—';
+        const changedRows = changed.map((k) => {
+          const a = cur.get(k), b = prev.get(k);
+          return `<tr>
+            <td class="num">${k}</td>
+            <td class="num">${fmtVix(a.ce.ltp)} ${delta(a.ce.ltp,b.ce.ltp)}</td>
+            <td class="num">${fmtVix(a.pe.ltp)} ${delta(a.pe.ltp,b.pe.ltp)}</td>
+            <td class="num">${fmtInt(a.ce.oi)} ${delta(a.ce.oi,b.ce.oi)}</td>
+            <td class="num">${fmtInt(a.pe.oi)} ${delta(a.pe.oi,b.pe.oi)}</td>
+            <td class="num">${a.ce.iv!=null?fmtVix(a.ce.iv):'—'} / ${b.ce.iv!=null?fmtVix(b.ce.iv):'—'}</td>
+            <td class="num">${a.pe.iv!=null?fmtVix(a.pe.iv):'—'} / ${b.pe.iv!=null?fmtVix(b.pe.iv):'—'}</td>
+          </tr>`;
+        }).join('');
+        panel.innerHTML = `<div style="margin-bottom:8px; font-size:11px; color:var(--muted);">
+          Snapshot saved <strong>${savedAt}</strong> · chain ${stored.chain.records?.timestamp||'—'}. <strong>${changed.length}</strong> strikes changed, <strong>${added.length}</strong> added since snapshot, <strong>${removed.length}</strong> removed.
+        </div>
+        <table style="font-size:11px; width:100%; border-collapse:collapse;">
+          <thead><tr>
+            <th scope="col" style="text-align:left;">Strike</th>
+            <th scope="col" class="num">CE LTP (Δ)</th>
+            <th scope="col" class="num">PE LTP (Δ)</th>
+            <th scope="col" class="num">CE OI (Δ)</th>
+            <th scope="col" class="num">PE OI (Δ)</th>
+            <th scope="col" class="num">CE IV (now / snap)</th>
+            <th scope="col" class="num">PE IV (now / snap)</th>
+          </tr></thead>
+          <tbody>${changedRows || '<tr><td colspan="7" class="muted" style="text-align:center; padding:12px;">No per-strike changes since snapshot.</td></tr>'}</tbody>
+        </table>`;
+      }
+
       function reestimateEntryPrices() {
         const spot = getSpot() || getAtm();
         const years = timeToExpiryYears();
@@ -15687,6 +16012,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       });
       $('#exportStrategyCsvBtn').addEventListener('click', exportStrategyCsv);
       $('#exportStrategyJsonBtn').addEventListener('click', exportStrategyFile);
+      $('#exportStrategyIcsBtn').addEventListener('click', exportStrategyIcs);
+      $('#saveChainSnapshotBtn').addEventListener('click', saveChainSnapshot);
+      $('#diffChainSnapshotBtn').addEventListener('click', diffChainSnapshot);
       $('#importStrategyJsonBtn').addEventListener('click', () => $('#importStrategyJson').click());
       $('#importStrategyJson').addEventListener('change', importStrategyFile);
       $('#reestimatePricesBtn').addEventListener('click', reestimateEntryPrices);
@@ -16128,6 +16456,46 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         } catch (_) { return false; }
       }
 
+      // Paper account parameters (starting capital, per-contract commission,
+      // slippage %) persist under their own key so a reload keeps the account
+      // the trader was using. Saved as a single JSON object; every field is
+      // validated on load so a corrupt value never reaches the inputs.
+      function loadPaperAccount() {
+        try {
+          const raw = localStorage.getItem(paperAccountCacheKey);
+          if (!raw) return false;
+          const p = JSON.parse(raw);
+          const cap = document.getElementById('paperAccountCapital');
+          if (cap && typeof p.capital === 'number' && Number.isFinite(p.capital) && p.capital >= 0) cap.value = p.capital;
+          const comm = document.getElementById('paperAccountCommission');
+          if (comm && typeof p.commission === 'number' && Number.isFinite(p.commission) && p.commission >= 0) comm.value = p.commission;
+          const slipp = document.getElementById('paperAccountSlippage');
+          if (slipp && typeof p.slippage === 'number' && Number.isFinite(p.slippage) && p.slippage >= 0) slipp.value = p.slippage;
+          return true;
+        } catch (_) { return false; }
+      }
+      function savePaperAccount() {
+        const cap = document.getElementById('paperAccountCapital');
+        const comm = document.getElementById('paperAccountCommission');
+        const slipp = document.getElementById('paperAccountSlippage');
+        const pick = (el) => { const v = parseFloat(el && el.value); return Number.isFinite(v) && v >= 0 ? v : 0; };
+        const data = {
+          capital: pick(cap),
+          commission: pick(comm),
+          slippage: pick(slipp),
+        };
+        try {
+          localStorage.setItem(paperAccountCacheKey, JSON.stringify(data));
+          const status = $('#paperAccountStatus');
+          if (status) status.textContent = 'Account saved.';
+          return true;
+        } catch (_) {
+          const status = $('#paperAccountStatus');
+          if (status) status.textContent = 'Save failed — storage unavailable.';
+          return false;
+        }
+      }
+
       // Unique trade ids: bare Date.now() collides when two saves land in
       // the same millisecond (and two tabs can share a millisecond too).
       // A per-page counter + random suffix makes a collision impossible in
@@ -16377,6 +16745,21 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       }
       $('#closePaperBtn').addEventListener('click', () => closePaperTrade());
 
+      // Paper journal: manual new-event entry attached to the monitored paper trade.
+      $('#paperEventAddBtn')?.addEventListener('click', () => {
+        const input = $('#paperEventNew');
+        const text = input ? input.value.trim() : '';
+        if (!text) return;
+        const active = monitoredPaperTrade();
+        if (!active) { toast('No open paper trade to attach a journal event to.'); return; }
+        active.events = active.events || [];
+        active.events.unshift({ at: Date.now(), text: 'Manual journal: ' + text });
+        input.value = '';
+        savePaperTrades();
+        renderPaperTrade();
+        toast('Journal event added.');
+      });
+
       // Saved-trades list actions (event delegation — rows re-render).
       $('#paperTradesListBody')?.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-pt-act]');
@@ -16400,6 +16783,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           state.activeTemplateName = trade.name;
           // Tracking follows the loaded trade: monitor it from now on.
           state.activePaperTradeId = id;
+          // Journal auto-link: record the load into the builder.
+          trade.events = trade.events || [];
+          trade.events.unshift({ at: Date.now(), text: 'Loaded paper trade legs into the builder.' });
           savePaperTrades();
           renderAll();
           toast(`Loaded "${trade.name}" into the builder.`);
@@ -21388,6 +21774,7 @@ function finishBacktest() {
 
       // Trailing SL/TP
       function updateTrailingSLTP() {
+        if (document.hidden) return; /* no DOM churn while tab backgrounded */
         if (!state.paperTrades.length) return;
         const activeTrade = state.paperTrades.find(t => t.active);
         if (!activeTrade) return;
@@ -22342,6 +22729,7 @@ function finishBacktest() {
       function simulateLiveNSE(interval) {
         let simSpot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
         const tick = () => {
+          if (document.hidden) return; /* no DOM churn while tab backgrounded */
           simSpot = Math.max(1, simSpot + (Math.random() - 0.5) * 10);
           const el = document.getElementById('liveSpot');
           if (el) el.textContent = simSpot.toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -22405,7 +22793,8 @@ function finishBacktest() {
               $('#liveSpot').textContent = Number(data.spot).toLocaleString('en-IN');
               
               // Poll for updates
-              liveNseInterval = setInterval(() => {
+              liveNseInterval = setInterval(async () => {
+                if (document.hidden) return;
                 fetch((location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '') + '/api/nse')
                   .then(r => r.json())
                   .then(d => {
@@ -22478,6 +22867,7 @@ function finishBacktest() {
               
               // Poll for updates
               liveNseInterval = setInterval(async () => {
+                if (document.hidden) return;
                 const fresh = await fetchYahooData();
                 if (fresh) {
                   if (fresh['^NSEI']?.price) {
@@ -23151,6 +23541,15 @@ function finishBacktest() {
 
       // ===================== INITIALIZE =====================
       loadPaperTrades();
+      loadPaperAccount();
+      const savePaperAcctBtn = $('#paperAccountSave');
+      if (savePaperAcctBtn) {
+        savePaperAcctBtn.addEventListener('click', () => {
+          savePaperAccount();
+          renderPaperTradesList();
+          renderPaperTrade();
+        });
+      }
 
       // Hydrate persisted realized backtest metrics onto strategies (from prior backtests)
       window.strategyBacktests = {};
@@ -23243,6 +23642,7 @@ function finishBacktest() {
 
       // Market status chip updater
       function updateMarketStatus() {
+        if (document.hidden) return; /* no DOM churn while tab backgrounded */
         const now = new Date();
         const timeStr = now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' IST';
         const chip = $('#mktTimeChip');
@@ -23354,7 +23754,7 @@ function finishBacktest() {
           let html = '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px;">';
           html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">STRATEGY</div><div class="v" style="font-size:13px; font-weight:800;">' + pfEsc(strategyName) + '</div></div>';
           html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">MAX RISK</div><div class="v" style="font-size:13px; font-weight:800;">' + fmt(maxRisk) + '</div></div>';
-          html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div <div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">MAX PROFIT</div><div class="v" style="font-size:13px; font-weight:800;">' + fmt(maxProfit) + '</div></div>';
+          html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">MAX PROFIT</div><div class="v" style="font-size:13px; font-weight:800;">' + fmt(maxProfit) + '</div></div>';
           if (prob != null) html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">PROBABILITY</div><div class="v" style="font-size:13px; font-weight:800;">' + pfEsc(prob) + '%</div></div>';
           if (ev != null) html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">EXPECTED RETURN</div><div class="v" style="font-size:13px; font-weight:800; color:' + (ev >= 0 ? '#16a34a' : '#dc2626') + ';">' + fmt(ev) + '</div></div>';
           html += '</div>';
@@ -24850,29 +25250,79 @@ window.runStressTest = function(scenario) {
   const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
   const atm = Math.round(spot / 50) * 50;
   const lotSize = PayoffMath.getLotSize();
-  const t = templates[0];
-  if (!t) { toast('No strategy template.'); return; }
   let testSpot = spot, testVol = 0.16;
-  if (scenario === 'gapup') testSpot = spot * 1.05;
-  else if (scenario === 'gapdown') testSpot = spot * 0.95;
-  else if (scenario === 'ivcrush') testVol = 0.06;
-  else if (scenario === 'ivspike') testVol = 0.26;
-  else if (scenario === 'blackswan') testSpot = spot * 0.80;
-  const mathLegs = t.legs.map(leg => {
-    const action = leg[0], type = leg[1], offset = leg[2], qty = leg[3];
-    const strike = atm + offset;
-    const bs = PayoffMath.optionModelPrice(type, spot, strike, 30/365, 0.16, 0.065);
-    return { action, type, strike, qty: qty||1, entryPrice: bs !== null ? bs : 0 };
-  });
-  const stats = PayoffMath.computePayoffStats({ legs: mathLegs, lotSize, spot: testSpot, years: 30/365, vol: testVol });
-  const pnl = (stats && stats.maxProfit != null && stats.maxLoss != null) ? (stats.maxProfit + stats.maxLoss) / 2 : 0; /* adjust82 null extremes never averaged as 0 */
+  let mathLegs = null;
+  let stripRows = null;
+  let isStrip = false;
+  if (scenario === 'ce14') {
+    // 14 CE Stress Box — long CE strip, ATM ±300 in 50-pt steps (13 strikes),
+    // expiry P&L per strike evaluated at current spot/IV.
+    isStrip = true;
+    testSpot = spot; testVol = 0.16;
+    stripRows = [];
+    for (let o = -300; o <= 300; o += 50) {
+      const K = atm + o;
+      const entry = PayoffMath.optionModelPrice('CE', spot, K, 30/365, 0.16, 0.065);
+      const price = entry !== null ? entry : 0;
+      stripRows.push({ strike: K, entry: price, pnl: (Math.max(0, testSpot - K) - price) * lotSize });
+    }
+  } else {
+    const t = templates[0];
+    if (!t) { toast('No strategy template.'); return; }
+    if (scenario === 'gapup') testSpot = spot * 1.05;
+    else if (scenario === 'gapdown') testSpot = spot * 0.95;
+    else if (scenario === 'ivcrush') testVol = 0.06;
+    else if (scenario === 'ivspike') testVol = 0.26;
+    else if (scenario === 'blackswan') testSpot = spot * 0.80;
+    mathLegs = t.legs.map(leg => {
+      const action = leg[0], type = leg[1], offset = leg[2], qty = leg[3];
+      const strike = atm + offset;
+      const bs = PayoffMath.optionModelPrice(type, spot, strike, 30/365, 0.16, 0.065);
+      return { action, type, strike, qty: qty||1, entryPrice: bs !== null ? bs : 0 };
+    });
+  }
+  const statsLegs = isStrip ? stripRows.map(r => ({ action: 'BUY', type: 'CE', strike: r.strike, qty: 1, entryPrice: r.entry })) : mathLegs;
+  const stats = PayoffMath.computePayoffStats({ legs: statsLegs, lotSize, spot: testSpot, years: 30/365, vol: testVol });
+  let popText, maxProfit = 0, maxLoss = 0;
+  if (isStrip) {
+    const pnls = stripRows.map(r => r.pnl);
+    maxProfit = Math.max(...pnls);
+    maxLoss = Math.min(...pnls);
+    const wins = pnls.filter(p => p > 0).length;
+    popText = (wins / pnls.length * 100).toFixed(1) + '%';
+  } else {
+    popText = stats && stats.pop !== null ? (stats.pop >= 99.5 ? '>99.5% (model scenario)' : stats.pop.toFixed(1) + '%') : '--';
+  }
+  let extra = '';
+  if (isStrip) {
+    const pnls = stripRows.map(r => r.pnl).slice().sort((a, b) => a - b);
+    const cvarN = Math.max(1, Math.ceil(pnls.length * 0.15));
+    const cvar = pnls.slice(0, cvarN).reduce((s, p) => s + p, 0) / cvarN;
+    const avg = pnls.reduce((s, p) => s + p, 0) / pnls.length;
+    const rowsHtml = stripRows.map(r => '<tr><td style="text-align:left;padding:3px 6px;border-bottom:1px solid var(--border);">'+r.strike+'</td><td style="text-align:right;padding:3px 6px;border-bottom:1px solid var(--border);">₹'+r.entry.toFixed(2)+'</td><td style="text-align:right;padding:3px 6px;border-bottom:1px solid var(--border); color:'+(r.pnl>=0?'#22c55e':'#ef4444')+';">'+(r.pnl>=0?'+':'')+Math.round(r.pnl).toLocaleString()+'</td><td style="text-align:left;padding:3px 6px;border-bottom:1px solid var(--border); font-size:10px; color:var(--muted);">'+(r.pnl>=0?'Profit':'Loss')+'</td></tr>').join('');
+    extra = '<div style="overflow:auto; max-width:100%;"><table style="width:100%;border-collapse:collapse;font-size:10.5px;margin-top:6px;"><thead><tr><th style="text-align:left;padding:4px 6px;border-bottom:2px solid var(--border);">Strike</th><th style="text-align:right;padding:4px 6px;border-bottom:2px solid var(--border);">Entry</th><th style="text-align:right;padding:4px 6px;border-bottom:2px solid var(--border);">Expiry P&amp;L</th><th style="text-align:left;padding:4px 6px;border-bottom:2px solid var(--border);">Result</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></div>' +
+      '<div style="font-size:11px;margin-top:6px;padding:6px 8px;background:var(--panel-alt);border:1px solid var(--border);border-radius:4px;"><strong>Avg P&L:</strong> '+(avg>=0?'+':'')+Math.round(avg).toLocaleString()+' | <strong>CVaR (worst 15%):</strong> '+(cvar>=0?'+':'')+Math.round(cvar).toLocaleString()+' | <strong>POP:</strong> '+popText+'</div>';
+  }
   const el = document.getElementById('stressResult');
-  if (el) el.innerHTML = '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:4px;">' +
-    '<strong>' + scenario.toUpperCase() + '</strong> — Spot: ' + Math.round(testSpot).toLocaleString() + ' | IV: ' + (testVol*100).toFixed(1) + '% | ' +
-    'Max Profit: ' + (stats && stats.maxProfitUnlimited ? 'Unlimited (uncapped)' : (stats && stats.maxProfit !== null ? Math.round(stats.maxProfit).toLocaleString() : 'not calculated')) + ' | ' +
-    'Max Loss: ' + (stats && stats.maxLossUnlimited ? 'Unlimited (uncapped)' : (stats && stats.maxLoss !== null ? Math.round(stats.maxLoss).toLocaleString() : 'not calculated')) + ' | ' +
-    'POP: ' + (stats && stats.pop !== null ? (stats.pop>=99.5?'>99.5% (model scenario)':stats.pop.toFixed(1) + '%') : '--') +
-    '</div>';
+  if (el) {
+    let head;
+    if (isStrip) {
+      head = '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:4px;">' +
+        '<strong>' + scenario.toUpperCase() + '</strong> — Spot: ' + Math.round(testSpot).toLocaleString() + ' | IV: ' + (testVol*100).toFixed(1) + '% | ' +
+        'Max Profit: ' + Math.round(maxProfit).toLocaleString() + ' | ' +
+        'Max Loss: ' + Math.round(maxLoss).toLocaleString() + ' | ' +
+        'POP: ' + popText +
+        '</div>';
+    } else {
+      head = '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:4px;">' +
+        '<strong>' + scenario.toUpperCase() + '</strong> — Spot: ' + Math.round(testSpot).toLocaleString() + ' | IV: ' + (testVol*100).toFixed(1) + '% | ' +
+        'Max Profit: ' + (stats && stats.maxProfitUnlimited ? 'Unlimited (uncapped)' : (stats && stats.maxProfit !== null ? Math.round(stats.maxProfit).toLocaleString() : 'not calculated')) + ' | ' +
+        'Max Loss: ' + (stats && stats.maxLossUnlimited ? 'Unlimited (uncapped)' : (stats && stats.maxLoss !== null ? Math.round(stats.maxLoss).toLocaleString() : 'not calculated')) + ' | ' +
+        'POP: ' + (stats && stats.pop !== null ? (stats.pop>=99.5?'>99.5% (model scenario)':stats.pop.toFixed(1) + '%') : '--') +
+        '</div>';
+    }
+    el.innerHTML = head + extra;
+  }
 };
 
 window.runRiskAnalytics = function() {
