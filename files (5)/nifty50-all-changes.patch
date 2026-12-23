@@ -1,0 +1,525 @@
+diff --git a/.github/workflows/test.yml b/.github/workflows/test.yml
+new file mode 100644
+index 0000000..c8561f4
+--- /dev/null
++++ b/.github/workflows/test.yml
+@@ -0,0 +1,28 @@
++name: test
++on: [push, pull_request]
++permissions:
++  contents: read
++jobs:
++  test:
++    runs-on: ubuntu-latest
++    timeout-minutes: 15
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-node@v4
++        with:
++          node-version: 22
++          cache: npm
++      - run: npm ci
++      - run: npx playwright install --with-deps chromium
++      - run: npm test
++  python:
++    runs-on: ubuntu-latest
++    timeout-minutes: 15
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-python@v5
++        with:
++          python-version: '3.12'
++      - run: pip install -r nifty_quant/requirements.txt
++      - run: python -m nifty_quant.test_framework
++      - run: python -m nifty_quant.test_regressions
+diff --git a/Nifty_Strategy_Builder.html b/Nifty_Strategy_Builder.html
+index 4627284..3779407 100644
+--- a/Nifty_Strategy_Builder.html
++++ b/Nifty_Strategy_Builder.html
+@@ -31169,7 +31169,7 @@ function quotes79(){
+   if(!el){el=document.createElement('div');el.id='quotesStatus79';el.setAttribute('role','status');
+     var anchor=$('btMode73')||panel.firstChild; panel.insertBefore(el,anchor?anchor.nextSibling:panel.firstChild);}
+   var hs=window.__historyState77,qs=window.__quotesState75;
+-  var settled=(hs&&/ready|unavailable|failed|skipped/.test(hs.phase))||(qs&&qs.status==='ready|unavailable/.test(qs.status));
++  var settled=(hs&&/ready|unavailable|failed|skipped/.test(hs.phase))||(qs&&/ready|unavailable/.test(qs.status));
+   var cur;
+   if(settled){
+     cur=(qs&&qs.status==='ready')?'History/quotes ready — Run ALL enabled.':'History ready, quotes unavailable/skipped — Run ALL enabled, model-priced marks labelled.';
+@@ -31411,5 +31411,17 @@ css85(); setInterval(css85,1000);
+ window.__layout85={css:css85};
+ })();
+ </script>
++<style id="layoutPolish">
++html body #dashStrip .v{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;line-height:1.25}
++html body #ctx35{font-weight:400!important;font-size:12.5px!important;line-height:1.5;max-height:6.2em;overflow-y:auto}
++html body #ux32Bar{gap:8px!important;align-items:center}
++html body #ux32Bar button{padding:6px 12px!important;min-height:36px}
++html body #railToggle79,html body .ux32-top,html body #ux32HelpFloat{top:auto!important;left:auto!important;right:12px!important}
++html body #railToggle79{bottom:calc(12px + env(safe-area-inset-bottom,0px))!important}
++html body #ux32HelpFloat{bottom:calc(64px + env(safe-area-inset-bottom,0px))!important}
++html body .ux32-top{bottom:calc(120px + env(safe-area-inset-bottom,0px))!important}
++html body{padding-bottom:160px!important}
++@media (max-width:720px){html body #ux32Bar button{min-height:44px}}
++</style>
+ </body>
+ </html>
+diff --git a/nifty_quant/analytics/greeks.py b/nifty_quant/analytics/greeks.py
+index a40fd22..f1fb803 100644
+--- a/nifty_quant/analytics/greeks.py
++++ b/nifty_quant/analytics/greeks.py
+@@ -15,6 +15,7 @@ warnings.filterwarnings('ignore')
+ 
+ from ..config.models import OptionContract, OptionType, Greeks
+ from ..config.settings import SETTINGS
++from ..config.models import OptionChainSnapshot, MultiLegPosition
+ 
+ 
+ @dataclass
+diff --git a/nifty_quant/analytics/regime.py b/nifty_quant/analytics/regime.py
+index 05f318b..4c88cf6 100644
+--- a/nifty_quant/analytics/regime.py
++++ b/nifty_quant/analytics/regime.py
+@@ -76,7 +76,7 @@ class GEXEngine:
+     Computes GEX from option chain OI and Greeks
+     """
+ 
+-    def __init__(self, lot_size: int = 75):
++    def __init__(self, lot_size: int = 65):
+         self.lot_size = lot_size
+         self.gamma_flip_history: List[Tuple[datetime, float]] = []
+ 
+@@ -229,7 +229,7 @@ class GEXEngine:
+ class DEXEngine:
+     """Delta Exposure Engine"""
+ 
+-    def __init__(self, lot_size: int = 75):
++    def __init__(self, lot_size: int = 65):
+         self.lot_size = lot_size
+ 
+     def compute_dex_profile(self, chain: OptionChainSnapshot, spot: float) -> DEXProfile:
+@@ -278,7 +278,7 @@ class DEXEngine:
+ class VannaCharmEngine:
+     """Vanna and Charm (second-order Greeks) for expiry week dynamics"""
+ 
+-    def __init__(self, lot_size: int = 75):
++    def __init__(self, lot_size: int = 65):
+         self.lot_size = lot_size
+ 
+     def compute_vanna_charm_profile(self, chain: OptionChainSnapshot, spot: float) -> Dict:
+@@ -439,7 +439,7 @@ class RegimeDetector:
+                 'notes': 'Mean reversion favored, sell premium at extremes'
+             },
+             Regime.NEGATIVE_GAMMA: {
+-                'preferred_strategies': ['ratio_spreads', 'directional_spreads', 'long_options_defined_risk'],
++                'preferred_strategies': ['ratio_spread', 'directional_spreads', 'long_options_defined_risk'],
+                 'avoid_strategies': ['short_straddle', 'short_strangle', 'naked_selling'],
+                 'position_sizing': 'reduced',
+                 'profit_target': '30-40%',
+@@ -448,7 +448,7 @@ class RegimeDetector:
+                 'notes': 'Trend continuation likely, avoid short gamma'
+             },
+             Regime.HIGH_VIX: {
+-                'preferred_strategies': ['iron_condor_wide', 'ratio_spreads', 'calendar_spreads'],
++                'preferred_strategies': ['iron_condor_wide', 'ratio_spread', 'calendar_spread'],
+                 'avoid_strategies': ['short_atm_straddle', 'naked_short'],
+                 'position_sizing': 'reduced_50%',
+                 'profit_target': '40%',
+@@ -577,7 +577,7 @@ class MarketStructureAnalyzer:
+         }
+ 
+ 
+-def create_regime_detector(lot_size: int = 75) -> RegimeDetector:
++def create_regime_detector(lot_size: int = 65) -> RegimeDetector:
+     """Factory function to create complete regime detection system"""
+     gex = GEXEngine(lot_size)
+     dex = DEXEngine(lot_size)
+diff --git a/nifty_quant/backtest/engine.py b/nifty_quant/backtest/engine.py
+index 414cb09..ce174b7 100644
+--- a/nifty_quant/backtest/engine.py
++++ b/nifty_quant/backtest/engine.py
+@@ -19,6 +19,8 @@ from ..config.models import (
+     OptionChainSnapshot, OptionContract, OptionType, PositionSide, Greeks
+ )
+ from ..config.settings import SETTINGS, BacktestConfig, CostConfig, StrategyConfig, RiskConfig
++from ..config.settings import StrategyType
++from ..analytics.regime import RegimeSignal
+ from ..data.provider import DataManager, create_data_manager
+ from ..analytics.greeks import GreeksEngine, create_greeks_engine
+ from ..analytics.regime import RegimeDetector, create_regime_detector, MarketStructureAnalyzer
+@@ -117,7 +119,7 @@ class BacktestEngine:
+             return
+ 
+         # Get expiries for this day
+-        expiries = self.data_manager.get_expiries(symbol, trade_date, trade_date + timedelta(days=60))
++        expiries = self.data_manager.get_expiries(symbol, trade_date, trade_date + timedelta(days=max(60, self.strategy_config.entry_dte + 15)))
+         if not expiries:
+             return
+ 
+@@ -147,14 +149,20 @@ class BacktestEngine:
+                 realized_vol=row['realized_vol_20']
+             )
+ 
+-            # Get option chain for nearest monthly expiry
+-            monthly_expiries = [e for e in expiries if (e - trade_date).days >= 28]
+-            if not monthly_expiries:
+-                continue
+-
+-            target_expiry = monthly_expiries[0]
++            # Entry chain: the expiry closest to the configured entry DTE
++            target_expiry = min(
++                expiries,
++                key=lambda e: abs((e - trade_date).days - self.strategy_config.entry_dte)
++            )
+             chain = self.data_manager.get_chain_at(symbol, target_expiry, decision_time)
+ 
++            # Mark open positions using the chain for their own expiry
++            for position in self.strategy_manager.active_positions:
++                own_expiry = position.legs[0].contract.expiry
++                own_chain = chain if own_expiry == target_expiry else \
++                    self.data_manager.get_chain_at(symbol, own_expiry, decision_time)
++                self.greeks_engine.update_position_prices(position, own_chain)
++
+             # Detect regime
+             regime_signal = self.regime_detector.detect_regime(
+                 chain, market_snapshot.spot, market_snapshot.vix,
+@@ -234,12 +242,13 @@ class BacktestEngine:
+         for leg in position.legs:
+             leg.quantity = sizing_result.lots
+ # Recalculate metrics with new quantity
+-        position.net_premium = sum(leg.entry_price * leg.side.value * leg.quantity for leg in position.legs)
+-        position.max_profit = abs(position.net_premium) * self.strategy_config.profit_target_pct
+-        position.max_loss = abs(position.net_premium) * self.strategy_config.stop_loss_pct
++        position.max_profit = abs(position.net_premium) * position.legs[0].contract.lot_size * self.strategy_config.profit_target_pct
++        position.max_loss = abs(position.net_premium) * position.legs[0].contract.lot_size * self.strategy_config.stop_loss_pct
+         position.profit_target = position.max_profit
+         position.stop_loss = position.max_loss
+ 
++        position.gex_regime = regime_signal.regime.value
++
+         # Add to active positions
+         self.current_positions.append(position)
+         self.strategy_manager.active_positions.append(position)
+@@ -291,11 +300,17 @@ class BacktestEngine:
+         self.position_sizer.update_history(self.all_trades)
+ 
+     def _close_all_positions(self, timestamp: datetime):
+-        """Force close all remaining positions at end of backtest"""
++        """Force close remaining positions at their last marked prices"""
+         for position in self.current_positions[:]:
+-            # Create dummy chain with current prices
+-            # In practice, would use last available prices
+-            pass
++            if position.is_closed:
++                continue
++            position.close_position(timestamp, "end_of_backtest", {})
++            chain = self.data_manager.get_chain_at(
++                "NIFTY", position.legs[0].contract.expiry, timestamp
++            )
++            self._close_position(position, chain, timestamp)
++            if position in self.strategy_manager.active_positions:
++                self.strategy_manager.active_positions.remove(position)
+ 
+     def _calculate_costs(self, position: MultiLegPosition) -> Dict:
+         """Calculate all trading costs"""
+@@ -397,10 +412,12 @@ class BacktestEngine:
+         # Monthly/Yearly returns
+         daily_returns = pd.Series(
+             [pnl for _, pnl in self.daily_pnl],
+-            index=[dt for dt, _ in self.daily_pnl]
++            index=pd.to_datetime([dt for dt, _ in self.daily_pnl])
+         )
+-        monthly = daily_returns.resample('M').sum() / self.config.initial_capital * 100
+-        yearly = daily_returns.resample('Y').sum() / self.config.initial_capital * 100
++        monthly = daily_returns.resample('ME').sum() / self.config.initial_capital * 100
++        yearly = daily_returns.resample('YE').sum() / self.config.initial_capital * 100
++        monthly.index = monthly.index.strftime('%Y-%m')
++        yearly.index = yearly.index.strftime('%Y')
+ 
+         # Regime performance
+         regime_perf = self._calculate_regime_performance()
+diff --git a/nifty_quant/bots/manager.py b/nifty_quant/bots/manager.py
+index baf3384..a6aa759 100644
+--- a/nifty_quant/bots/manager.py
++++ b/nifty_quant/bots/manager.py
+@@ -8,6 +8,7 @@ import uuid
+ from typing import Dict, List, Optional, Any, Callable
+ from dataclasses import dataclass, field
+ from datetime import datetime, date
++from datetime import timedelta
+ from enum import Enum
+ import logging
+ from concurrent.futures import ThreadPoolExecutor
+@@ -286,9 +287,6 @@ class StrategyBot:
+                 leg.quantity = sizing.lots
+             
+             # Update position metrics
+-            position.net_premium = sum(
+-                leg.entry_price * leg.side.value * leg.quantity for leg in position.legs
+-            )
+             
+             self.state.current_positions.append(position)
+             logger.info(f"Bot {self.config.bot_id} entered position: {position.strategy_type}")
+diff --git a/nifty_quant/config/models.py b/nifty_quant/config/models.py
+index 366c149..1e34f03 100644
+--- a/nifty_quant/config/models.py
++++ b/nifty_quant/config/models.py
+@@ -24,7 +24,7 @@ class OptionContract:
+     expiry: date
+     strike: float
+     option_type: OptionType
+-    lot_size: int = 75
++    lot_size: int = 65
+ 
+     @property
+     def key(self) -> str:
+diff --git a/nifty_quant/config/settings.py b/nifty_quant/config/settings.py
+index 8e9e8c0..21dae30 100644
+--- a/nifty_quant/config/settings.py
++++ b/nifty_quant/config/settings.py
+@@ -51,7 +51,7 @@ class ExitReason(Enum):
+ @dataclass
+ class MarketConfig:
+     symbol: str = "NIFTY"
+-    lot_size: int = 75
++    lot_size: int = 65
+     tick_size: float = 0.05
+     exchange: str = "NFO"
+     timezone: str = "Asia/Kolkata"
+@@ -117,7 +117,7 @@ class RiskConfig:
+     baseline_vix: float = 14.0
+     min_lots: int = 1
+     max_lots: int = 10
+-    lot_size: int = 75
++    lot_size: int = 65
+     capital: float = 10_00_000
+     margin_per_lot: float = 1_50_000
+     margin_buffer_pct: float = 0.30
+diff --git a/nifty_quant/data/provider.py b/nifty_quant/data/provider.py
+index 05a41d1..1c973a7 100644
+--- a/nifty_quant/data/provider.py
++++ b/nifty_quant/data/provider.py
+@@ -70,7 +70,7 @@ class MockDataProvider(DataProvider):
+         dates = dates[dates.dayofweek < 5]
+ 
+         n = len(dates)
+-        returns = np.random.normal(0.00001, 0.008, n)
++        returns = np.random.normal(0.0000003, 0.0005, n)  # per-minute: ~15% a year
+         spot = 22000 * np.exp(np.cumsum(returns))
+ 
+         self._spot_df = pd.DataFrame({
+diff --git a/nifty_quant/paper/engine.py b/nifty_quant/paper/engine.py
+index 2dcd987..fe183ff 100644
+--- a/nifty_quant/paper/engine.py
++++ b/nifty_quant/paper/engine.py
+@@ -132,7 +132,7 @@ class SlippageModel:
+         quote: OptionQuote,
+         quantity: int,
+         side: PositionSide,
+-        lot_size: int = 75
++        lot_size: int = 65
+     ) -> float:
+         """Calculate slippage in price terms"""
+         # Base slippage
+diff --git a/nifty_quant/pyproject.toml b/nifty_quant/pyproject.toml
+index 7602bc2..43e07ab 100644
+--- a/nifty_quant/pyproject.toml
++++ b/nifty_quant/pyproject.toml
+@@ -12,7 +12,7 @@ license = {text = "MIT"}
+ requires-python = ">=3.10"
+ dependencies = [
+     "numpy>=1.24.0",
+-    "pandas>=2.0.0",
++    "pandas>=2.2.0",
+     "scipy>=1.10.0",
+     "scikit-learn>=1.3.0",
+     "requests>=2.31.0",
+diff --git a/nifty_quant/requirements.txt b/nifty_quant/requirements.txt
+index c5eb61e..2c659d8 100644
+--- a/nifty_quant/requirements.txt
++++ b/nifty_quant/requirements.txt
+@@ -1,7 +1,7 @@
+ # Nifty Quantitative Options Strategy Framework - Requirements
+ # Core dependencies
+ numpy>=1.24.0
+-pandas>=2.0.0
++pandas>=2.2.0
+ scipy>=1.10.0
+ scikit-learn>=1.3.0
+ 
+diff --git a/nifty_quant/risk/dashboard.py b/nifty_quant/risk/dashboard.py
+index 1dc32a0..0b658ea 100644
+--- a/nifty_quant/risk/dashboard.py
++++ b/nifty_quant/risk/dashboard.py
+@@ -4,6 +4,7 @@ Real-time risk analytics, Greeks tracking, and portfolio risk management
+ """
+ from datetime import datetime, date, timedelta
+ from typing import Dict, List, Optional, Any, Tuple
++from typing import Callable
+ from dataclasses import dataclass, field
+ from enum import Enum
+ import numpy as np
+diff --git a/nifty_quant/risk/sizing.py b/nifty_quant/risk/sizing.py
+index 16d422c..da4bea4 100644
+--- a/nifty_quant/risk/sizing.py
++++ b/nifty_quant/risk/sizing.py
+@@ -38,7 +38,7 @@ class SizingParams:
+     baseline_vix: float = 14.0
+     min_lots: int = 1
+     max_lots: int = 10
+-    lot_size: int = 75
++    lot_size: int = 65
+     margin_per_lot: float = 1_50_000
+     margin_buffer: float = 0.30
+     win_rate: float = 0.60
+@@ -198,7 +198,7 @@ class DrawdownController:
+ class MarginCalculator:
+     """Calculate margin requirements for multi-leg positions"""
+ 
+-    def __init__(self, lot_size: int = 75):
++    def __init__(self, lot_size: int = 65):
+         self.lot_size = lot_size
+ 
+     def calculate_span_margin(self, position: MultiLegPosition, spot: float) -> float:
+diff --git a/nifty_quant/strategies/engine.py b/nifty_quant/strategies/engine.py
+index ecdfa6c..e7b6499 100644
+--- a/nifty_quant/strategies/engine.py
++++ b/nifty_quant/strategies/engine.py
+@@ -44,7 +44,7 @@ class StrikeSelector:
+                 continue
+ 
+             # For short positions, we want the delta magnitude
+-            current_delta = abs(quote.delta) if side == PositionSide.SHORT else quote.delta
++            current_delta = abs(quote.delta)
+             diff = abs(current_delta - target_delta)
+ 
+             if diff < best_diff:
+@@ -568,7 +568,8 @@ class StrategyBuilder:
+         """Calculate max profit, max loss, breakevens"""
+         # Net premium
+         net_premium = position.net_premium
+-        position.max_profit = abs(net_premium)  # For credit strategies
++        premium_value = abs(net_premium) * position.legs[0].contract.lot_size  # rupees, like P&L
++        position.max_profit = premium_value  # For credit strategies
+ 
+         # For defined risk strategies, calculate max loss
+         if position.strategy_type in ["iron_condor", "iron_butterfly", "butterfly", "calendar_spread"]:
+@@ -576,12 +577,12 @@ class StrategyBuilder:
+             strikes = sorted([leg.contract.strike for leg in position.legs])
+             if position.strategy_type == "iron_condor":
+                 width = strikes[2] - strikes[1]  # Short put to short call distance
+-                position.max_loss = (width * position.legs[0].quantity * position.legs[0].contract.lot_size) - abs(net_premium)
++                position.max_loss = (width * position.legs[0].quantity * position.legs[0].contract.lot_size) - premium_value
+             elif position.strategy_type == "iron_butterfly":
+                 width = strikes[3] - strikes[0]  # Full width
+-                position.max_loss = (width * position.legs[0].quantity * position.legs[0].contract.lot_size) - abs(net_premium)
++                position.max_loss = (width * position.legs[0].quantity * position.legs[0].contract.lot_size) - premium_value
+             else:
+-                position.max_loss = abs(net_premium) * 2  # Approximation
++                position.max_loss = premium_value * 2  # Approximation
+ 
+         # Breakevens (simplified)
+         if net_premium > 0:  # Credit strategy
+@@ -592,8 +593,8 @@ class StrategyBuilder:
+             position.breakeven_lower = spot
+ 
+         # Set profit target and stop loss
+-        position.profit_target = abs(net_premium) * self.config.profit_target_pct
+-        position.stop_loss = abs(net_premium) * self.config.stop_loss_pct
++        position.profit_target = premium_value * self.config.profit_target_pct
++        position.stop_loss = premium_value * self.config.stop_loss_pct
+ 
+ 
+ class StrategyManager:
+@@ -692,7 +693,6 @@ class StrategyManager:
+     ) -> List[MultiLegPosition]:
+         """Manage active positions - check exits, rolls"""
+         closed_positions = []
+-        prices = {leg.contract.key: leg.current_price for pos in self.active_positions for leg in pos.legs}
+ 
+         for position in self.active_positions[:]:
+             # Update prices and Greeks
+@@ -702,7 +702,7 @@ class StrategyManager:
+             exit_reason = self._check_exit_conditions(position, chain, market_data, regime_signal)
+ 
+             if exit_reason:
+-                position.close_position(chain.timestamp, exit_reason, prices)
++                position.close_position(chain.timestamp, exit_reason, {})
+                 closed_positions.append(position)
+                 self.active_positions.remove(position)
+                 continue
+@@ -735,7 +735,7 @@ class StrategyManager:
+             return ExitReason.STOP_LOSS.value
+ 
+         # Regime change exit
+-        if regime_signal.regime != Regime(position.gex_regime):
++        if position.gex_regime and regime_signal.regime != Regime(position.gex_regime):
+             if regime_signal.regime in [Regime.HIGH_VIX, Regime.NEGATIVE_GAMMA]:
+                 return ExitReason.REGIME_CHANGE.value
+ 
+diff --git a/nifty_quant/strategies/factory.py b/nifty_quant/strategies/factory.py
+index cae0235..a533741 100644
+--- a/nifty_quant/strategies/factory.py
++++ b/nifty_quant/strategies/factory.py
+@@ -285,11 +285,8 @@ class StrategyFactory:
+             position.add_leg(leg)
+         
+         # Calculate position metrics
+-        position.net_premium = sum(
+-            leg.entry_price * leg.side.value * leg.quantity for leg in position.legs
+-        )
+-        position.max_profit = abs(position.net_premium) * self.config.profit_target_pct
+-        position.max_loss = abs(position.net_premium) * self.config.stop_loss_pct
++        position.max_profit = abs(position.net_premium) * position.legs[0].contract.lot_size * self.config.profit_target_pct
++        position.max_loss = abs(position.net_premium) * position.legs[0].contract.lot_size * self.config.stop_loss_pct
+         position.profit_target = position.max_profit
+         position.stop_loss = position.max_loss
+         
+diff --git a/nifty_quant/test_regressions.py b/nifty_quant/test_regressions.py
+new file mode 100644
+index 0000000..a463ac5
+--- /dev/null
++++ b/nifty_quant/test_regressions.py
+@@ -0,0 +1,17 @@
++"""Run with: python -m nifty_quant.test_regressions"""
++from datetime import date
++
++from nifty_quant.backtest.engine import create_backtest_engine
++
++
++def main():
++    engine = create_backtest_engine()
++    result = engine.run_backtest("NIFTY", date(2024, 1, 1), date(2024, 2, 29), progress_bar=False)
++    assert engine.all_trades, "backtest opened no trades"
++    assert not [p for p in engine.current_positions if not p.is_closed], "positions left open"
++    assert all(isinstance(k, str) for k in result.monthly_returns), "report keys must be strings"
++    print(f"OK: {len(engine.all_trades)} trades")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/nifty_quant/triple_calendar_backtest.py b/nifty_quant/triple_calendar_backtest.py
+index 86a3aaa..d12e58e 100644
+--- a/nifty_quant/triple_calendar_backtest.py
++++ b/nifty_quant/triple_calendar_backtest.py
+@@ -21,6 +21,8 @@ from typing import Dict, List, Optional, Tuple
+ from dataclasses import dataclass, field
+ from enum import Enum
+ import logging
++from nifty_quant.config.models import OptionChainSnapshot
++from nifty_quant.config.settings import BacktestConfig, StrategyConfig
+ 
+ from nifty_quant import (
+     create_data_manager, create_greeks_engine, create_regime_detector,
+diff --git a/scripts/pages.test.js b/scripts/pages.test.js
+index c7b9f72..f43a6ac 100644
+--- a/scripts/pages.test.js
++++ b/scripts/pages.test.js
+@@ -66,7 +66,7 @@ test('all served pages load without JS errors and render sigma ranges', async ()
+       for (const { url, label, sigmaId } of pagesToCheck) {
+         const errors = [];
+         page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+-        page.on('console', (msg) => { if (msg.type() === 'error') errors.push('console: ' + msg.text()); });
++        page.on('console', (msg) => { if (msg.type() === 'error' && !/status of 502|ERR_NAME_NOT_RESOLVED/.test(msg.text())) errors.push('console: ' + msg.text()); });
+ 
+         const response = await page.goto(url, { waitUntil: 'load', timeout: 60000 });
+         assert.ok(response && response.ok(), `${label} returned non-ok status`);

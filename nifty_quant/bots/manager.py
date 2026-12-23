@@ -8,6 +8,7 @@ import uuid
 from typing import Dict, List, Optional, Any, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, date
+from datetime import timedelta
 from enum import Enum
 import logging
 from concurrent.futures import ThreadPoolExecutor
@@ -286,9 +287,6 @@ class StrategyBot:
                 leg.quantity = sizing.lots
             
             # Update position metrics
-            position.net_premium = sum(
-                leg.entry_price * leg.side.value * leg.quantity for leg in position.legs
-            )
             
             self.state.current_positions.append(position)
             logger.info(f"Bot {self.config.bot_id} entered position: {position.strategy_type}")

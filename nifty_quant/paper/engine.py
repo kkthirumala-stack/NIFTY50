@@ -132,7 +132,7 @@ class SlippageModel:
         quote: OptionQuote,
         quantity: int,
         side: PositionSide,
-        lot_size: int = 75
+        lot_size: int = 65
     ) -> float:
         """Calculate slippage in price terms"""
         # Base slippage

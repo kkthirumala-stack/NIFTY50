@@ -21,6 +21,8 @@ from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass, field
 from enum import Enum
 import logging
+from nifty_quant.config.models import OptionChainSnapshot
+from nifty_quant.config.settings import BacktestConfig, StrategyConfig
 
 from nifty_quant import (
     create_data_manager, create_greeks_engine, create_regime_detector,

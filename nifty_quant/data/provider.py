@@ -70,7 +70,7 @@ class MockDataProvider(DataProvider):
         dates = dates[dates.dayofweek < 5]
 
         n = len(dates)
-        returns = np.random.normal(0.00001, 0.008, n)
+        returns = np.random.normal(0.0000003, 0.0005, n)  # per-minute: ~15% a year
         spot = 22000 * np.exp(np.cumsum(returns))
 
         self._spot_df = pd.DataFrame({

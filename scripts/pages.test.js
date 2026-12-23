@@ -66,7 +66,7 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       for (const { url, label, sigmaId } of pagesToCheck) {
         const errors = [];
         page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-        page.on('console', (msg) => { if (msg.type() === 'error') errors.push('console: ' + msg.text()); });
+        page.on('console', (msg) => { if (msg.type() === 'error' && !/status of 502|ERR_NAME_NOT_RESOLVED/.test(msg.text())) errors.push('console: ' + msg.text()); });
 
         const response = await page.goto(url, { waitUntil: 'load', timeout: 60000 });
         assert.ok(response && response.ok(), `${label} returned non-ok status`);

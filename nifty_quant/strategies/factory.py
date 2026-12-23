@@ -285,11 +285,8 @@ class StrategyFactory:
             position.add_leg(leg)
         
         # Calculate position metrics
-        position.net_premium = sum(
-            leg.entry_price * leg.side.value * leg.quantity for leg in position.legs
-        )
-        position.max_profit = abs(position.net_premium) * self.config.profit_target_pct
-        position.max_loss = abs(position.net_premium) * self.config.stop_loss_pct
+        position.max_profit = abs(position.net_premium) * position.legs[0].contract.lot_size * self.config.profit_target_pct
+        position.max_loss = abs(position.net_premium) * position.legs[0].contract.lot_size * self.config.stop_loss_pct
         position.profit_target = position.max_profit
         position.stop_loss = position.max_loss
         

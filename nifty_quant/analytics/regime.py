@@ -76,7 +76,7 @@ class GEXEngine:
     Computes GEX from option chain OI and Greeks
     """
 
-    def __init__(self, lot_size: int = 75):
+    def __init__(self, lot_size: int = 65):
         self.lot_size = lot_size
         self.gamma_flip_history: List[Tuple[datetime, float]] = []
 
@@ -229,7 +229,7 @@ class GEXEngine:
 class DEXEngine:
     """Delta Exposure Engine"""
 
-    def __init__(self, lot_size: int = 75):
+    def __init__(self, lot_size: int = 65):
         self.lot_size = lot_size
 
     def compute_dex_profile(self, chain: OptionChainSnapshot, spot: float) -> DEXProfile:
@@ -278,7 +278,7 @@ class DEXEngine:
 class VannaCharmEngine:
     """Vanna and Charm (second-order Greeks) for expiry week dynamics"""
 
-    def __init__(self, lot_size: int = 75):
+    def __init__(self, lot_size: int = 65):
         self.lot_size = lot_size
 
     def compute_vanna_charm_profile(self, chain: OptionChainSnapshot, spot: float) -> Dict:
@@ -439,7 +439,7 @@ class RegimeDetector:
                 'notes': 'Mean reversion favored, sell premium at extremes'
             },
             Regime.NEGATIVE_GAMMA: {
-                'preferred_strategies': ['ratio_spreads', 'directional_spreads', 'long_options_defined_risk'],
+                'preferred_strategies': ['ratio_spread', 'directional_spreads', 'long_options_defined_risk'],
                 'avoid_strategies': ['short_straddle', 'short_strangle', 'naked_selling'],
                 'position_sizing': 'reduced',
                 'profit_target': '30-40%',
@@ -448,7 +448,7 @@ class RegimeDetector:
                 'notes': 'Trend continuation likely, avoid short gamma'
             },
             Regime.HIGH_VIX: {
-                'preferred_strategies': ['iron_condor_wide', 'ratio_spreads', 'calendar_spreads'],
+                'preferred_strategies': ['iron_condor_wide', 'ratio_spread', 'calendar_spread'],
                 'avoid_strategies': ['short_atm_straddle', 'naked_short'],
                 'position_sizing': 'reduced_50%',
                 'profit_target': '40%',
@@ -577,7 +577,7 @@ class MarketStructureAnalyzer:
         }
 
 
-def create_regime_detector(lot_size: int = 75) -> RegimeDetector:
+def create_regime_detector(lot_size: int = 65) -> RegimeDetector:
     """Factory function to create complete regime detection system"""
     gex = GEXEngine(lot_size)
     dex = DEXEngine(lot_size)

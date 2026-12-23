@@ -44,7 +44,7 @@ class StrikeSelector:
                 continue
 
             # For short positions, we want the delta magnitude
-            current_delta = abs(quote.delta) if side == PositionSide.SHORT else quote.delta
+            current_delta = abs(quote.delta)
             diff = abs(current_delta - target_delta)
 
             if diff < best_diff:
@@ -568,7 +568,8 @@ class StrategyBuilder:
         """Calculate max profit, max loss, breakevens"""
         # Net premium
         net_premium = position.net_premium
-        position.max_profit = abs(net_premium)  # For credit strategies
+        premium_value = abs(net_premium) * position.legs[0].contract.lot_size  # rupees, like P&L
+        position.max_profit = premium_value  # For credit strategies
 
         # For defined risk strategies, calculate max loss
         if position.strategy_type in ["iron_condor", "iron_butterfly", "butterfly", "calendar_spread"]:
@@ -576,12 +577,12 @@ class StrategyBuilder:
             strikes = sorted([leg.contract.strike for leg in position.legs])
             if position.strategy_type == "iron_condor":
                 width = strikes[2] - strikes[1]  # Short put to short call distance
-                position.max_loss = (width * position.legs[0].quantity * position.legs[0].contract.lot_size) - abs(net_premium)
+                position.max_loss = (width * position.legs[0].quantity * position.legs[0].contract.lot_size) - premium_value
             elif position.strategy_type == "iron_butterfly":
                 width = strikes[3] - strikes[0]  # Full width
-                position.max_loss = (width * position.legs[0].quantity * position.legs[0].contract.lot_size) - abs(net_premium)
+                position.max_loss = (width * position.legs[0].quantity * position.legs[0].contract.lot_size) - premium_value
             else:
-                position.max_loss = abs(net_premium) * 2  # Approximation
+                position.max_loss = premium_value * 2  # Approximation
 
         # Breakevens (simplified)
         if net_premium > 0:  # Credit strategy
@@ -592,8 +593,8 @@ class StrategyBuilder:
             position.breakeven_lower = spot
 
         # Set profit target and stop loss
-        position.profit_target = abs(net_premium) * self.config.profit_target_pct
-        position.stop_loss = abs(net_premium) * self.config.stop_loss_pct
+        position.profit_target = premium_value * self.config.profit_target_pct
+        position.stop_loss = premium_value * self.config.stop_loss_pct
 
 
 class StrategyManager:
@@ -692,7 +693,6 @@ class StrategyManager:
     ) -> List[MultiLegPosition]:
         """Manage active positions - check exits, rolls"""
         closed_positions = []
-        prices = {leg.contract.key: leg.current_price for pos in self.active_positions for leg in pos.legs}
 
         for position in self.active_positions[:]:
             # Update prices and Greeks
@@ -702,7 +702,7 @@ class StrategyManager:
             exit_reason = self._check_exit_conditions(position, chain, market_data, regime_signal)
 
             if exit_reason:
-                position.close_position(chain.timestamp, exit_reason, prices)
+                position.close_position(chain.timestamp, exit_reason, {})
                 closed_positions.append(position)
                 self.active_positions.remove(position)
                 continue
@@ -735,7 +735,7 @@ class StrategyManager:
             return ExitReason.STOP_LOSS.value
 
         # Regime change exit
-        if regime_signal.regime != Regime(position.gex_regime):
+        if position.gex_regime and regime_signal.regime != Regime(position.gex_regime):
             if regime_signal.regime in [Regime.HIGH_VIX, Regime.NEGATIVE_GAMMA]:
                 return ExitReason.REGIME_CHANGE.value
 

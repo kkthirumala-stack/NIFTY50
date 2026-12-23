@@ -19,6 +19,8 @@ from ..config.models import (
     OptionChainSnapshot, OptionContract, OptionType, PositionSide, Greeks
 )
 from ..config.settings import SETTINGS, BacktestConfig, CostConfig, StrategyConfig, RiskConfig
+from ..config.settings import StrategyType
+from ..analytics.regime import RegimeSignal
 from ..data.provider import DataManager, create_data_manager
 from ..analytics.greeks import GreeksEngine, create_greeks_engine
 from ..analytics.regime import RegimeDetector, create_regime_detector, MarketStructureAnalyzer
@@ -117,7 +119,7 @@ class BacktestEngine:
             return
 
         # Get expiries for this day
-        expiries = self.data_manager.get_expiries(symbol, trade_date, trade_date + timedelta(days=60))
+        expiries = self.data_manager.get_expiries(symbol, trade_date, trade_date + timedelta(days=max(60, self.strategy_config.entry_dte + 15)))
         if not expiries:
             return
 
@@ -147,13 +149,19 @@ class BacktestEngine:
                 realized_vol=row['realized_vol_20']
             )
 
-            # Get option chain for nearest monthly expiry
-            monthly_expiries = [e for e in expiries if (e - trade_date).days >= 28]
-            if not monthly_expiries:
-                continue
-
-            target_expiry = monthly_expiries[0]
+            # Entry chain: the expiry closest to the configured entry DTE
+            target_expiry = min(
+                expiries,
+                key=lambda e: abs((e - trade_date).days - self.strategy_config.entry_dte)
+            )
             chain = self.data_manager.get_chain_at(symbol, target_expiry, decision_time)
+
+            # Mark open positions using the chain for their own expiry
+            for position in self.strategy_manager.active_positions:
+                own_expiry = position.legs[0].contract.expiry
+                own_chain = chain if own_expiry == target_expiry else \
+                    self.data_manager.get_chain_at(symbol, own_expiry, decision_time)
+                self.greeks_engine.update_position_prices(position, own_chain)
 
             # Detect regime
             regime_signal = self.regime_detector.detect_regime(
@@ -234,11 +242,12 @@ class BacktestEngine:
         for leg in position.legs:
             leg.quantity = sizing_result.lots
 # Recalculate metrics with new quantity
-        position.net_premium = sum(leg.entry_price * leg.side.value * leg.quantity for leg in position.legs)
-        position.max_profit = abs(position.net_premium) * self.strategy_config.profit_target_pct
-        position.max_loss = abs(position.net_premium) * self.strategy_config.stop_loss_pct
+        position.max_profit = abs(position.net_premium) * position.legs[0].contract.lot_size * self.strategy_config.profit_target_pct
+        position.max_loss = abs(position.net_premium) * position.legs[0].contract.lot_size * self.strategy_config.stop_loss_pct
         position.profit_target = position.max_profit
         position.stop_loss = position.max_loss
+
+        position.gex_regime = regime_signal.regime.value
 
         # Add to active positions
         self.current_positions.append(position)
@@ -291,11 +300,17 @@ class BacktestEngine:
         self.position_sizer.update_history(self.all_trades)
 
     def _close_all_positions(self, timestamp: datetime):
-        """Force close all remaining positions at end of backtest"""
+        """Force close remaining positions at their last marked prices"""
         for position in self.current_positions[:]:
-            # Create dummy chain with current prices
-            # In practice, would use last available prices
-            pass
+            if position.is_closed:
+                continue
+            position.close_position(timestamp, "end_of_backtest", {})
+            chain = self.data_manager.get_chain_at(
+                "NIFTY", position.legs[0].contract.expiry, timestamp
+            )
+            self._close_position(position, chain, timestamp)
+            if position in self.strategy_manager.active_positions:
+                self.strategy_manager.active_positions.remove(position)
 
     def _calculate_costs(self, position: MultiLegPosition) -> Dict:
         """Calculate all trading costs"""
@@ -397,10 +412,12 @@ class BacktestEngine:
         # Monthly/Yearly returns
         daily_returns = pd.Series(
             [pnl for _, pnl in self.daily_pnl],
-            index=[dt for dt, _ in self.daily_pnl]
+            index=pd.to_datetime([dt for dt, _ in self.daily_pnl])
         )
-        monthly = daily_returns.resample('M').sum() / self.config.initial_capital * 100
-        yearly = daily_returns.resample('Y').sum() / self.config.initial_capital * 100
+        monthly = daily_returns.resample('ME').sum() / self.config.initial_capital * 100
+        yearly = daily_returns.resample('YE').sum() / self.config.initial_capital * 100
+        monthly.index = monthly.index.strftime('%Y-%m')
+        yearly.index = yearly.index.strftime('%Y')
 
         # Regime performance
         regime_perf = self._calculate_regime_performance()

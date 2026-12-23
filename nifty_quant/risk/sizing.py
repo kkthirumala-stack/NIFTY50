@@ -38,7 +38,7 @@ class SizingParams:
     baseline_vix: float = 14.0
     min_lots: int = 1
     max_lots: int = 10
-    lot_size: int = 75
+    lot_size: int = 65
     margin_per_lot: float = 1_50_000
     margin_buffer: float = 0.30
     win_rate: float = 0.60
@@ -198,7 +198,7 @@ class DrawdownController:
 class MarginCalculator:
     """Calculate margin requirements for multi-leg positions"""
 
-    def __init__(self, lot_size: int = 75):
+    def __init__(self, lot_size: int = 65):
         self.lot_size = lot_size
 
     def calculate_span_margin(self, position: MultiLegPosition, spot: float) -> float:

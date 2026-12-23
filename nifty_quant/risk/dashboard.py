@@ -4,6 +4,7 @@ Real-time risk analytics, Greeks tracking, and portfolio risk management
 """
 from datetime import datetime, date, timedelta
 from typing import Dict, List, Optional, Any, Tuple
+from typing import Callable
 from dataclasses import dataclass, field
 from enum import Enum
 import numpy as np

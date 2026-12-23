@@ -51,7 +51,7 @@ class ExitReason(Enum):
 @dataclass
 class MarketConfig:
     symbol: str = "NIFTY"
-    lot_size: int = 75
+    lot_size: int = 65
     tick_size: float = 0.05
     exchange: str = "NFO"
     timezone: str = "Asia/Kolkata"
@@ -117,7 +117,7 @@ class RiskConfig:
     baseline_vix: float = 14.0
     min_lots: int = 1
     max_lots: int = 10
-    lot_size: int = 75
+    lot_size: int = 65
     capital: float = 10_00_000
     margin_per_lot: float = 1_50_000
     margin_buffer_pct: float = 0.30

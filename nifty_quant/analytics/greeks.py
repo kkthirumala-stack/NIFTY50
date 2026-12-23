@@ -15,6 +15,7 @@ warnings.filterwarnings('ignore')
 
 from ..config.models import OptionContract, OptionType, Greeks
 from ..config.settings import SETTINGS
+from ..config.models import OptionChainSnapshot, MultiLegPosition
 
 
 @dataclass

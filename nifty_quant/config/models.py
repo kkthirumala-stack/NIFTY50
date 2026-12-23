@@ -24,7 +24,7 @@ class OptionContract:
     expiry: date
     strike: float
     option_type: OptionType
-    lot_size: int = 75
+    lot_size: int = 65
 
     @property
     def key(self) -> str:
