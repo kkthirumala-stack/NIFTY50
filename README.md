@@ -43,7 +43,7 @@ Render's free service may sleep when idle, so the first visit or NSE refresh can
 
 ## Verification
 
-Run `npm test` for HTTP routes, option-chain error handling, payoff calculations, historical data handling, simulation accounting, and page-load checks (Playwright). Run `npm run test:local` to verify every served page loads with zero JS errors and no document-level horizontal overflow at mobile widths. `npm run audit:templates` checks the checked-in snapshot; `npm run audit:live` extracts and audits the actual runtime strategy catalogue from the main builder. The Python sizing safety tests run with `python -m unittest nifty_quant.test_sizing_safety nifty_quant.test_backtest_costs`. These checks run in GitHub Actions and do not establish historical execution or future profitability.
+Run `npm test` for HTTP routes, option-chain error handling, payoff calculations, historical data handling, simulation accounting, and page-load checks (Playwright). Run `npm run test:local` to verify every served page loads with zero JS errors and no document-level horizontal overflow at mobile widths. `npm run audit:templates` checks the checked-in snapshot; `npm run audit:live` extracts and audits the actual runtime strategy catalogues from the main builder and the ratio builder. The Python sizing safety tests run with `python -m unittest nifty_quant.test_sizing_safety nifty_quant.test_backtest_costs`. These checks run in GitHub Actions and do not establish historical execution or future profitability.
 
 ## Optional Gemini analysis
 
