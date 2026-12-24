@@ -147,6 +147,7 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
         viewportWidth: window.innerWidth,
         positions: rect(pos), chart: rect(chart), advisor: rect(advisor),
         workspace: rect(workspace), rail: rect(rail), street: rect(street), viewPayoff: rect(viewPayoff),
+        payoffInsideStreet: !!street?.contains(viewPayoff),
         positionsCss: css(pos), chartCss: css(chart), workspaceCss: css(workspace), streetCss: css(street), payoffCss: css(viewPayoff),
         canvasWidth: document.getElementById('payoffChart')?.width ?? 0,
         canvasHeight: document.getElementById('payoffChart')?.height ?? 0
@@ -157,6 +158,11 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
       'positions should be on the left and payoff chart on the right: ' + JSON.stringify(geometry));
     assert.ok(geometry.chart.left < geometry.viewportWidth * 0.5,
       'desktop Trade Left should use a true two-column workbench, not leave an unused middle column: ' + JSON.stringify(geometry));
+    assert.ok(geometry.payoffInsideStreet, 'payoff pane must live inside the right-hand analysis column: ' + JSON.stringify(geometry));
+    assert.ok(Math.abs(geometry.positions.top - geometry.chart.top) < 150,
+      'positions and payoff should start on the same aligned workbench row: ' + JSON.stringify(geometry));
+    assert.ok(geometry.rail?.height <= 320,
+      'strategy picker should be compact and scroll internally above the trade row: ' + JSON.stringify(geometry));
     assert.ok(geometry.canvasWidth > 0 && geometry.canvasHeight > 0, 'payoff canvas should be sized after strategy load');
     assert.ok(geometry.advisor?.top !== null && geometry.advisor.top >= geometry.chart.bottom,
       'adjustment advisor should be below the payoff graph: ' + JSON.stringify(geometry));
