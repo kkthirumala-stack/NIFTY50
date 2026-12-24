@@ -5,12 +5,13 @@ from types import SimpleNamespace
 
 from nifty_quant.backtest.engine import BacktestEngine
 from nifty_quant.config.models import PositionSide
-from nifty_quant.config.settings import CostConfig
+from nifty_quant.config.settings import BacktestConfig, CostConfig
 
 
 class BacktestCostAccountingTests(unittest.TestCase):
     def setUp(self):
         self.engine = BacktestEngine.__new__(BacktestEngine)
+        self.engine.config = BacktestConfig(include_costs=True, include_slippage=True)
         self.engine.cost_config = CostConfig(
             brokerage_per_order=20.0,
             stt_rate=0.0005,
@@ -60,6 +61,23 @@ class BacktestCostAccountingTests(unittest.TestCase):
         self.assertEqual(costs["sell_turnover"], 0.0)
         self.assertEqual(costs["buy_turnover"], 650.0)
 
+
+
+    def test_respects_include_costs_and_include_slippage_switches(self):
+        position = SimpleNamespace(legs=[
+            self.leg(PositionSide.LONG, entry=100, exit_price=80),
+        ])
+
+        self.engine.config.include_slippage = False
+        without_slippage = self.engine._calculate_costs(position)
+        self.assertEqual(without_slippage["slippage"], 0.0)
+        self.assertGreater(without_slippage["total"], 0.0)
+
+        self.engine.config.include_costs = False
+        no_costs = self.engine._calculate_costs(position)
+        for key in ("commission", "stt", "exchange_charges", "gst", "sebi", "stamp_duty", "slippage", "total"):
+            self.assertEqual(no_costs[key], 0.0)
+        self.assertGreater(no_costs["total_turnover"], 0.0)
 
     def test_rejects_non_finite_or_negative_prices(self):
         for entry, exit_price in ((float("nan"), 10), (10, float("inf")), (-1, 10)):
