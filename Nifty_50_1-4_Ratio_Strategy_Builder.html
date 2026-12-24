@@ -800,7 +800,11 @@
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       const list = [
         { id: '30D Cycle', label: '30-Day Positional Cycle (30 DTE)', dte: 30, isMonthly: true },
-        { id: '45D Cycle', label: '45-Day Positional Cycle (45 DTE)', dte: 45, isMonthly: true }
+        { id: '45D Cycle', label: '45-Day Positional Cycle (45 DTE)', dte: 45, isMonthly: true },
+        // The 45D calendar-long ratio uses a 60D hedge. It must exist in the
+        // expiry registry so pricing, Greeks, simulator and the editable row
+        // all use 60 DTE instead of silently falling back to the 45D front.
+        { id: '60D Cycle', label: '60-Day Positional Cycle (60 DTE)', dte: 60, isMonthly: true }
       ];
 
       let cursor = new Date(refDate);
@@ -1242,7 +1246,8 @@
             // static tuple audit cannot safely collapse a calendar into one expiry.
             runtimeLegs: strategy.legs.map((leg) => ({
               side: leg.side, type: leg.type, strike: Number(leg.strike), qty: Number(leg.qty),
-              expiry: String(leg.expiry || ''), premium: Number(leg.premium)
+              expiry: String(leg.expiry || ''), expiryDte: getExpiryDte(leg.expiry, current.dte),
+              premium: Number(leg.premium)
             })),
             dynamicKind: multiExpiry ? 'multi-expiry' : '',
             note: strategy.tag || ''
