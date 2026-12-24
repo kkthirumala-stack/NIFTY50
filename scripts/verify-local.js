@@ -95,11 +95,8 @@ async function main() {
           // truth; use the public runtime catalogue + loadTemplate API, as the
           // dedicated integration suite does. Force the documented offline
           // path so an external NSE response cannot make this smoke test flaky.
-          await page.route('**/api/option-chain*', (route) => route.fulfill({
-            status: 502,
-            contentType: 'application/json',
-            body: JSON.stringify({ error: 'NSE unavailable (verification fixture)' })
-          }));
+          // Leave the app's shared option-chain API untouched: a route installed
+          // here would leak into subsequent page smoke tests.
           await page.waitForFunction(
             () => typeof window.__NIFTY_STRATEGY_CATALOGUE === 'function',
             null, { timeout: 20000 }
