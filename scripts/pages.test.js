@@ -220,7 +220,7 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         'calendar risk metric must disclose that it is only a front-expiry mark');
       assert.match(calendarUi.badge, /NOT TESTED.*MULTI-EXPIRY/i);
       assert.match(calendarUi.comparison, /Not tested.*multi-expiry/i);
-      assert.match(calendarUi.backtestMessage, /lacks per-expiry historical option marks/i);
+      assert.match(calendarUi.backtestMessage, /historical dataset lacks per-expiry option marks/i);
       assert.match(calendarUi.leaderboardMessage, /multi-expiry.*excluded/i);
 
       await page.goto(`${baseUrl}/classic`, { waitUntil: 'load', timeout: 60000 });
