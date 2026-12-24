@@ -91,12 +91,30 @@ async function main() {
         for (const width of [390, 320]) {
           await page.setViewportSize({ width, height: 844 });
           await page.waitForTimeout(100);
-          const layout = await page.evaluate(() => ({
-            viewport: document.documentElement.clientWidth,
-            document: Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth || 0)
-          }));
+          const layout = await page.evaluate(() => {
+            const viewport = document.documentElement.clientWidth;
+            const documentWidth = Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth || 0);
+            const offenders = [...document.querySelectorAll('body *')]
+              .map((el) => {
+                const rect = el.getBoundingClientRect();
+                return {
+                  tag: el.tagName.toLowerCase(),
+                  id: el.id || '',
+                  className: typeof el.className === 'string' ? el.className.slice(0, 120) : '',
+                  left: Math.round(rect.left),
+                  right: Math.round(rect.right),
+                  width: Math.round(rect.width),
+                  scrollWidth: el.scrollWidth,
+                  overflowX: getComputedStyle(el).overflowX
+                };
+              })
+              .filter((el) => el.right > viewport + 2 && el.width > 0)
+              .sort((a, b) => b.right - a.right)
+              .slice(0, 6);
+            return { viewport, document: documentWidth, offenders };
+          });
           if (layout.document > layout.viewport + 2) {
-            errors.push(`layout overflow at ${width}px: document ${layout.document}px vs viewport ${layout.viewport}px`);
+            errors.push(`layout overflow at ${width}px: document ${layout.document}px vs viewport ${layout.viewport}px; offenders=${JSON.stringify(layout.offenders)}`);
           }
         }
         await page.setViewportSize({ width: 1440, height: 900 });
