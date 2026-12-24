@@ -2703,6 +2703,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
 <div class="strategy-name-list" id="strategiesList77" role="list" aria-label="Select a strategy">
   <div class="strategy-list-head">
     <span id="strategyListCount"></span> strategies
+    <button type="button" class="btn small" id="stratCompactToggle" style="margin-left:8px;" title="Expand strategy list to show all rows">Show all</button>
     <span class="muted" style="font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px; margin-left:8px;">click a strategy to expand its details · click again to collapse · Load applies it</span>
     <span class="sl-iv sl-iv-head" id="strategyListIv" title="Share of chain strikes with IV below ATM IV — not a historical percentile">IV share —</span>
     <div class="muted" style="flex:1 1 100%; font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px;">Bucket: 45-DTE after-tax (92 expiries unless stated) · Library: rolling 100 · POP theoretical, win realised</div>
@@ -31667,6 +31668,19 @@ html body{padding-bottom:160px!important}
     :where(.grid, .flex, .grid > *, .flex > *, input, select, textarea) { min-width: 0; }
 </style>
 
+<style id="compact87">
+/* ── Simplify87: compact two-row strategy list (page-space saver) ─────────────
+   Default state: the 2-column strategy grid shows exactly two rows (~4 tags);
+   the rest stays reachable by scroll inside the same box. "Show all" toggles
+   back to the full-height list. ID+class specificity (1,1,0) outranks the
+   .workspace .strategy-list-items (0,2,0) max-height:none !important rules,
+   so the compact contract holds in every layout. DOM is untouched — every
+   row is still rendered, only the box height changes. */
+#strategyListItems.compact87 { max-height: 92px !important; overflow-y: auto !important; overscroll-behavior: contain; }
+#strategyListItems.compact87::-webkit-scrollbar { width: 7px; }
+#strategyListItems.compact87::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+</style>
+
   <!-- Classic payoff redraw guard: strategy loads can unhide/reflow the
        trade pane after the initial render. Repaint after layout settles. -->
   <script>
@@ -31797,5 +31811,25 @@ html body{padding-bottom:160px!important}
     schedule();
   })();
   </script>
+<script>
+// Simplify87: compact two-row strategy list — the list starts at two rows to
+// save page space; "Show all" restores full height. The compact87 class lives
+// on #strategyListItems itself, so renderStrategyList()'s innerHTML rebuilds
+// (every leg edit / chain refresh) never reset it, and the button label
+// always mirrors the state. DOM is unchanged — all rows stay rendered.
+(function compactList87() {
+  var btn = document.getElementById('stratCompactToggle');
+  var list = document.getElementById('strategyListItems');
+  if (!btn || !list) return;
+  var expanded = false;
+  function apply87() {
+    list.classList.toggle('compact87', !expanded);
+    btn.textContent = expanded ? 'Show less' : 'Show all';
+    btn.title = expanded ? 'Collapse the strategy list back to two rows' : 'Expand strategy list to show all rows';
+  }
+  btn.addEventListener('click', function () { expanded = !expanded; apply87(); });
+  apply87();
+})();
+</script>
 </body>
 </html>
