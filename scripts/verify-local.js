@@ -89,6 +89,50 @@ async function main() {
       try {
         await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
         await page.waitForTimeout(1200);
+        if (label === 'Classic (/classic)') {
+          // Exercise the real strategy -> positions -> payoff handoff. A
+          // page-load smoke test alone misses charts that stay hidden after
+          // a strategy is loaded into the builder.
+          const loadButtons = page.locator('[onclick*="loadTemplate"]');
+          const buttonCount = await loadButtons.count();
+          let clickedLoad = false;
+          for (let i = 0; i < buttonCount; i++) {
+            const button = loadButtons.nth(i);
+            if (await button.isVisible().catch(() => false) && await button.isEnabled().catch(() => false)) {
+              await button.click({ timeout: 5000 }).catch(() => {});
+              clickedLoad = await page.waitForFunction(
+                () => !!(window.__lastTemplateLoad && window.__lastTemplateLoad.ok),
+                null, { timeout: 5000 }
+              ).then(() => true).catch(() => false);
+              if (clickedLoad) break;
+            }
+          }
+          if (!clickedLoad) errors.push('classic strategy-load regression: no enabled strategy Load button completed successfully');
+          else {
+            await page.waitForTimeout(500);
+            const payoffState = await page.evaluate(() => {
+              const box = document.getElementById('payoffChartBox');
+              const canvas = document.getElementById('payoffChart');
+              if (!box || !canvas) return { exists: false };
+              const ctx = canvas.getContext('2d');
+              let painted = false;
+              try {
+                const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                for (let i = 3; i < pixels.length; i += 4) {
+                  if (pixels[i] > 0) { painted = true; break; }
+                }
+              } catch (_) {}
+              return {
+                exists: true, visible: !box.hidden && box.getBoundingClientRect().width >= 120,
+                width: canvas.width, height: canvas.height, painted,
+                loadedLegs: (window.__lastTemplateLoad && window.__lastTemplateLoad.ok) ? true : false
+              };
+            });
+            if (!payoffState.exists || !payoffState.visible || payoffState.width < 120 || payoffState.height < 160 || !payoffState.painted) {
+              errors.push('classic strategy-load payoff regression: ' + JSON.stringify(payoffState));
+            }
+          }
+        }
         const snapshotName = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
         await page.screenshot({ path: path.join(snapshotDir, `${snapshotName}--desktop.png`), fullPage: true, animations: 'disabled' });
         // Check tablet and narrow mobile breakpoints used by common devices. A
