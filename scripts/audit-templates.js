@@ -34,12 +34,20 @@ function independentTailCheck(legs) {
 
 const rows = [];
 const failures = [];
+let riskReviews = 0;
+let dynamicReviews = 0;
+
 for (const [index, template] of T.entries()) {
   const name = String(template && template.name || `Template #${index + 1}`);
   const rawLegs = template && template.legs;
   if (!Array.isArray(rawLegs) || rawLegs.length === 0) {
-    failures.push({ strategy: name, issue: 'NO LEGS' });
-    rows.push({ strategy: name, legs: 0, status: 'NO LEGS' });
+    if (template && template.dynamicKind) {
+      dynamicReviews++;
+      rows.push({ strategy: name, legs: 0, status: 'DYNAMIC REVIEW', issues: template.dynamicKind });
+    } else {
+      failures.push({ strategy: name, issue: 'NO STATIC LEGS OR DYNAMIC BUILDER DECLARATION' });
+      rows.push({ strategy: name, legs: 0, status: 'NO LEGS' });
+    }
     continue;
   }
 
@@ -75,29 +83,52 @@ for (const [index, template] of T.entries()) {
     sum + (leg.action === 'SELL' ? 1 : -1) * leg.qty * leg.entryPrice * LOT, 0);
   const tailAgrees = (stats.maxProfit === null) === tail.unlimitedProfit
     && (stats.maxLoss === null) === tail.unlimitedLoss;
-  const issues = [...validation.errors];
+  const declaredUnlimited = String(template.risk || '').toLowerCase() === 'unlimited';
+  const nakedCallErrors = validation.errors.filter((issue) => /naked call sell/i.test(issue));
+  const issues = validation.errors.filter((issue) => !/naked call sell/i.test(issue));
+
+  if (tail.unlimitedLoss && !declaredUnlimited) {
+    issues.push('unlimited max loss is not disclosed by template risk metadata');
+  }
+  if (declaredUnlimited && !tail.unlimitedLoss) {
+    issues.push('template declares unlimited loss but payoff tail check did not confirm it');
+  }
+  if (nakedCallErrors.length && !declaredUnlimited) {
+    issues.push(...nakedCallErrors);
+  }
   if (stats.incomplete) issues.push('payoff statistics incomplete');
   if (!tailAgrees) issues.push('independent tail check mismatch');
 
+  const riskAcknowledged = declaredUnlimited && tail.unlimitedLoss;
+  if (riskAcknowledged) riskReviews++;
   if (issues.length) failures.push({ strategy: name, issue: issues.join('; ') });
+
   rows.push({
     strategy: name,
+    group: template.group || '-',
     legs: legs.length,
     netPremium: Math.round(netPremium),
     maxProfit: stats.maxProfit === null ? 'UNLIMITED' : Math.round(stats.maxProfit),
     maxLoss: stats.maxLoss === null ? 'UNLIMITED' : Math.round(stats.maxLoss),
     breakevens: stats.breakevens.map((value) => Math.round(value)).join('/') || '-',
+    declaredRisk: template.risk || 'UNSPECIFIED',
     riskScore: validation.riskScore,
     warnings: validation.warnings.length,
     tailCheck: tailAgrees ? 'PASS' : 'FAIL',
-    status: issues.length ? 'FAIL' : 'PASS',
+    status: issues.length ? 'FAIL' : (riskAcknowledged ? 'RISK REVIEW' : 'PASS'),
     issues: issues.join('; ')
   });
 }
 
-console.log(`Strategy template audit | spot=${SPOT} | lot=${LOT} | days=${DAYS} | IV=${VOL}`);
+console.log(`Strategy audit | sourceCount=${T.length} | spot=${SPOT} | lot=${LOT} | days=${DAYS} | IV=${VOL}`);
 console.table(rows);
-console.log(`Audited: ${rows.length} | Passed: ${rows.length - failures.length} | Failed: ${failures.length}`);
+console.log(`Audited: ${rows.length} | Risk reviews: ${riskReviews} | Dynamic reviews: ${dynamicReviews} | Failed: ${failures.length}`);
+if (riskReviews) {
+  console.warn('Risk review required: unlimited-loss strategies are retained but must be explicitly reviewed and sized; they are not classified as defined-risk.');
+}
+if (dynamicReviews) {
+  console.warn('Dynamic strategies are identified but require runtime-generated-leg tests for complete payoff verification.');
+}
 if (failures.length) {
   console.error('Strategy audit failures:', failures);
   process.exitCode = 1;
