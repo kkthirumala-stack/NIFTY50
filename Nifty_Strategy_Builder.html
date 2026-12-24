@@ -8041,8 +8041,15 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (!tpl.canvasRegime) state.canvasA1Inspection50 = null; // adjust50
         const anchor = getStrategyAnchor();
         const strikes = getStrikes();
-        if (!strikes.length) {
-          toast('Load an expiry option chain first.');
+        const modelOnlyLoad = !strikes.length;
+        // A missing NSE chain must not block ordinary strategy construction.
+        // snapToChainStrike() already falls back to the 50-point NIFTY grid,
+        // and createLeg()/entryPriceFor() use explicitly labelled BS prices
+        // when no executable quote is available. Context-dependent strategies
+        // (OI / max-pain / IV-rank / regime gates) still enforce their own
+        // data requirements in the branches below.
+        if (modelOnlyLoad && !(getSpot() > 0 || anchor > 0)) {
+          toast('Cannot load this strategy: no usable NIFTY spot is available.');
           return;
         }
         // Simulator management (PT / stop / conditional stash) is
@@ -8523,6 +8530,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // Notify user about Day-by-Day backtest availability
         if (typeof showBacktestPromptBanner === 'function') {
           showBacktestPromptBanner(name);
+        }
+        if (modelOnlyLoad) {
+          toast('Strategy loaded in model-only mode: entry prices and payoff are estimates (~). Refresh the NSE option chain before treating prices as executable.', 8000);
         }
       }
 
@@ -13400,6 +13410,19 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             : (Array.isArray(t.conditionalLegs) && t.conditionalLegs.length) ? 'conditional-legs'
             : (t.regimeGate || t.regimeGated || t.canvasRegime) ? 'regime-gated'
             : (t.legsFactory || t.dynamicBuilder) ? 'dynamic-builder' : '',
+          // Loader classification is separate from payoff/risk classification.
+          // CI uses it to exercise every strategy that can be built without a
+          // live OI/IV-rank/regime data dependency.
+          loaderKind: t.oiAnchor ? 'oi-anchor'
+            : t.maxPainAnchor ? 'max-pain'
+            : t.pcrContrarian ? 'pcr-contrarian'
+            : t.vixRegime ? 'vix-regime'
+            : t.canvasRegime ? 'canvas-regime'
+            : t.ivRankSelector ? 'iv-rank'
+            : (t.callOiSelector || t.callOiAnchor || t.callOiWall) ? 'call-oi'
+            : (Array.isArray(t.conditionalLegs) && t.conditionalLegs.length) ? 'conditional-legs'
+            : (t.regimeGate || t.regimeGated) ? 'regime-gated'
+            : (t.legsFactory || t.dynamicBuilder) ? 'dynamic-builder' : 'static',
           note: String(t.note || '').slice(0, 500)
         }));
       };
