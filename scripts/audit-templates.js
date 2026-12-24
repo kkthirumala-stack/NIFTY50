@@ -24,11 +24,13 @@ function independentTailCheck(legs) {
     return sum + signed * leg.qty * LOT * (intrinsic - leg.entryPrice);
   }, 0);
   const highTail = pnl(1_000_000) - pnl(999_000);
-  const lowTail = pnl(0) - pnl(1_000);
   const epsilon = 1e-3;
+  // Option spot cannot fall below zero. A short put therefore has a large
+  // but finite maximum loss at S=0; only the high-price call tail can be
+  // mathematically unbounded for vanilla CE/PE legs.
   return {
-    unlimitedProfit: highTail > epsilon || lowTail > epsilon,
-    unlimitedLoss: highTail < -epsilon || lowTail < -epsilon
+    unlimitedProfit: highTail > epsilon,
+    unlimitedLoss: highTail < -epsilon
   };
 }
 
