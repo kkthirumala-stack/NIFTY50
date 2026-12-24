@@ -25792,17 +25792,37 @@ window.renderTradeLedger = function() {
       let chartKey22 = '', chartAt22 = 0, chartCanvas22 = null;
       const drawCombinedChartOrig22 = drawCombinedChart;
       drawCombinedChart = function (canvas) {
+        let key = '';
+        let canPaintCurve = false;
         try {
-          const key = JSON.stringify([state.legs, Math.round(getSpot() || 0), state.expiry,
-            canvas && canvas.clientWidth, canvas && canvas.getBoundingClientRect ? Math.round(canvas.getBoundingClientRect().width) : 0, state.whatIf, state.activeTemplateName,
+          const rectWidth = canvas && canvas.getBoundingClientRect
+            ? Math.round(canvas.getBoundingClientRect().width) : 0;
+          key = JSON.stringify([state.legs, Math.round(getSpot() || 0), state.expiry,
+            canvas && canvas.clientWidth, rectWidth, state.whatIf, state.activeTemplateName,
             state.chain?.records?.timestamp]);
-          // Coalesce only a synchronous render storm (same tick):
-          // an explicit later redraw always paints.
-          if (canvas === chartCanvas22 && key === chartKey22 && chartAt22 && canvas.width > 0) { perf22.chartSkips++; return; }
+          // The canvas element's default intrinsic width is 300 even when its
+          // parent is hidden. That is NOT evidence of a successful prior draw.
+          // Skip a same-tick duplicate only after a real payoff curve was drawn
+          // for this exact signature; zero-width / missing-entry attempts must
+          // remain eligible for the later layout/price-ready redraw.
+          if (canvas === chartCanvas22 && key === chartKey22 && chartAt22
+              && canvas.dataset.payoffCurveReady22 === key) {
+            perf22.chartSkips++;
+            return;
+          }
           chartKey22 = key; chartCanvas22 = canvas; chartAt22 = 1; perf22.chartDraws++;
+          canPaintCurve = !!(canvas && rectWidth >= 120 && state.legs.length
+            && state.legs.every(hasEntryPrice)
+            && (($('#showPayoff') && $('#showPayoff').checked)
+              || ($('#showTheoreticalPnl') && $('#showTheoreticalPnl').checked)));
           Promise.resolve().then(() => { chartAt22 = 0; });
         } catch (_) { /* guard must never block a draw */ }
-        return drawCombinedChartOrig22(canvas);
+        const out = drawCombinedChartOrig22(canvas);
+        if (canvas) {
+          if (canPaintCurve) canvas.dataset.payoffCurveReady22 = key;
+          else delete canvas.dataset.payoffCurveReady22;
+        }
+        return out;
       };
       const renderAllOrig22 = renderAll;
       let riskSig22 = '';
