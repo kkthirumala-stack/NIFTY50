@@ -58,6 +58,7 @@ Added `scripts/audit-templates.test.js` for a defined-risk spread, a naked short
 4. Add backtest tests for quote coverage, stale/missing prices, fees, slippage, holiday gaps, and out-of-sample periods.
 5. Add CI that installs dependencies and runs Node tests, Python safety tests, template audits, and browser smoke tests on each pull request.
 6. Split the UI into modules only with parity tests to prevent regressions during refactoring.
+7. Keep the CI Python dependency set aligned with package-level imports; the initial workflow attempt exposed the package's `requests` import and the workflow now installs `requests`, `scipy`, and `tqdm` in addition to NumPy/Pandas.
 
 ## Verification status
 
