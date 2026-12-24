@@ -1081,8 +1081,10 @@
       const estMargin = totalShortLots > 0
         ? (unlimitedLoss ? Math.max(finiteMaxLoss + 18000, totalShortLots * 62000) : Math.max(24000, Math.round(finiteMaxLoss * 1.15)))
         : Math.max(5000, Math.round(finiteMaxLoss));
-      const estCharges = estimate2026Charges(legs, lotSize);
-      const ev = Math.round((pop * finiteMaxProf) - ((1 - pop) * finiteMaxLoss * 0.70) - estCharges);
+      const estCharges = estimate2026Charges(legs, lotSize); // entry-only KPI
+      const expectedExitMarks = legs.map((leg) => calcLegPayoffAtNearestExpiry(leg, spot, minLegDte, params));
+      const roundTripCharges = estimate2026Charges(legs, lotSize, expectedExitMarks);
+      const ev = Math.round((pop * finiteMaxProf) - ((1 - pop) * finiteMaxLoss * 0.70) - roundTripCharges);
 
       return {
         maxProfit: unlimitedProfit ? 'Unlimited' : Math.round(maxProfit),
@@ -1092,6 +1094,7 @@
         minLegDte,
         estMargin: Math.round(estMargin),
         estCharges,
+        roundTripCharges,
         breakevens,
         pop,
         ev
