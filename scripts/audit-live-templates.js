@@ -64,11 +64,11 @@ async function main() {
     ratioPage.on('pageerror', (error) => pageErrors.push(error.message));
     await ratioPage.goto(`${baseUrl}/ratio`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await ratioPage.waitForFunction(
-      () => typeof window.__NIFTY_RATIO_STRATEGY_CATALOGUE === 'function',
+      () => typeof window.__NIFTY_BUILD_RATIO_AUDIT_CATALOGUE === 'function',
       null,
       { timeout: 30000 }
     );
-    const ratioCatalogue = await ratioPage.evaluate(() => window.__NIFTY_RATIO_STRATEGY_CATALOGUE());
+    const ratioCatalogue = await ratioPage.evaluate(() => window.__NIFTY_BUILD_RATIO_AUDIT_CATALOGUE());
     if (!Array.isArray(ratioCatalogue) || ratioCatalogue.length === 0) {
       throw new Error('Ratio builder strategy catalogue was empty.');
     }
