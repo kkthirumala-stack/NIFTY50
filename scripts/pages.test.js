@@ -111,6 +111,84 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       assert.equal(putBack.risk, 'Defined', 'put back ratio should have bounded loss');
       assert.equal(callFront.risk, 'Unlimited', 'uncovered short-call tail remains unlimited risk');
 
+      // Exercise all 8 generated calendar variants (30D/45D × wing/no-wing).
+      // The live audit must expose their actual legs and two separate expiries;
+      // static single-expiry payoff tuples are not sufficient evidence.
+      const ratioAudit = await page.evaluate(() => window.__NIFTY_BUILD_RATIO_AUDIT_CATALOGUE());
+      const calendarRows = ratioAudit.filter((item) => item.dynamicKind === 'multi-expiry');
+      assert.equal(calendarRows.length, 8, 'all 8 calendar-long variants should be identified');
+      for (const item of calendarRows) {
+        assert.ok(Array.isArray(item.runtimeLegs) && item.runtimeLegs.length >= 2,
+          item.name + ': generated calendar legs must be available to the audit');
+        const expiries = [...new Set(item.runtimeLegs.map((leg) => leg.expiry))];
+        assert.equal(expiries.length, 2, item.name + ': calendar should contain exactly two expiries');
+        const times = expiries.map((expiry) => Date.parse(expiry)).sort((a, b) => a - b);
+        assert.ok(times.every(Number.isFinite), item.name + ': expiry dates must be parseable');
+        const gapDays = Math.round((times[1] - times[0]) / 86400000);
+        assert.ok(gapDays >= 25 && gapDays <= 40, item.name + ': long expiry should be 25–40 days behind front expiry');
+        assert.ok(item.runtimeLegs.every((leg) => ['BUY', 'SELL'].includes(leg.side)
+          && ['CE', 'PE'].includes(leg.type) && Number.isFinite(leg.strike)
+          && Number.isInteger(leg.qty) && leg.qty > 0
+          && Number.isFinite(leg.premium) && leg.premium > 0),
+        item.name + ': every generated leg needs valid side/type/strike/qty/model premium');
+      }
+
+      // A short-put ratio is bounded at spot zero, but the loss can be much
+      // larger than the old 80%-of-spot scan showed. Compare the UI's max loss
+      // against an independent spot-zero calculation from the displayed legs.
+      const putTail = await page.evaluate(() => {
+        document.getElementById('select30dBtn').click();
+        document.getElementById('ratioModeSelect').value = 'FRONT';
+        document.getElementById('beWidenerSelect').value = 'STANDARD';
+        document.getElementById('autoTailWingToggle').checked = false;
+        window.buildTwoStrategies(true);
+        window.selectStrategy('core', 1);
+        const lot = Number(document.getElementById('lotSizeInput').value);
+        const legs = [...document.querySelectorAll('#legsTableBody tr')].map((row) => {
+          const cells = row.querySelectorAll('td');
+          return {
+            side: cells[0].querySelector('button').textContent.trim(),
+            qty: Number(cells[1].querySelector('input').value),
+            strike: Number(cells[3].querySelector('input').value),
+            type: cells[4].querySelector('select').value,
+            premium: Number(cells[5].querySelector('input').value)
+          };
+        });
+        const pnlAtZero = legs.reduce((sum, leg) => {
+          const intrinsic = leg.type === 'PE' ? leg.strike : 0;
+          return sum + (leg.side === 'BUY' ? 1 : -1) * (intrinsic - leg.premium) * leg.qty * lot;
+        }, 0);
+        const displayedLoss = Number((document.getElementById('kpiMaxLoss').textContent.match(/-?[\\d,]+(?:\\.\\d+)?/) || ['NaN'])[0].replace(/,/g, ''));
+        return { legs, pnlAtZero, displayedLoss, label: document.getElementById('kpiMaxLoss').textContent };
+      });
+      assert.equal(putTail.legs.length, 2, 'standard put front ratio should load both legs');
+      assert.ok(Number.isFinite(putTail.displayedLoss), 'put max loss should be a finite displayed value');
+      assert.ok(Math.abs(putTail.displayedLoss - Math.round(putTail.pnlAtZero)) <= 2,
+        'displayed max loss must include the true spot-zero put tail');
+
+      // Calendar legs must never be passed through the single-expiry historical
+      // simulator. It lacks per-expiry historical option marks and must say so.
+      const calendarUi = await page.evaluate(() => {
+        document.getElementById('ratioModeSelect').value = 'FRONT';
+        document.getElementById('beWidenerSelect').value = 'CALENDAR_LONG';
+        document.getElementById('autoTailWingToggle').checked = false;
+        window.buildTwoStrategies(true);
+        window.selectStrategy('core', 0);
+        return {
+          expiries: [...new Set([...document.querySelectorAll('#legsTableBody tr')].map((row) =>
+            row.querySelectorAll('td')[2].querySelector('select').value))],
+          badge: document.getElementById('btDatasetBadge').textContent,
+          comparison: document.getElementById('cmp30dSummary').textContent,
+          backtestMessage: document.getElementById('backtestTableBody').textContent,
+          leaderboardMessage: document.getElementById('allStrategiesLeaderboardBody').textContent
+        };
+      });
+      assert.equal(calendarUi.expiries.length, 2, 'calendar strategy must retain two distinct expiries');
+      assert.match(calendarUi.badge, /NOT TESTED.*MULTI-EXPIRY/i);
+      assert.match(calendarUi.comparison, /Not tested.*multi-expiry/i);
+      assert.match(calendarUi.backtestMessage, /lacks per-expiry historical option marks/i);
+      assert.match(calendarUi.leaderboardMessage, /multi-expiry.*excluded/i);
+
       await page.goto(`${baseUrl}/classic`, { waitUntil: 'load', timeout: 60000 });
       await page.waitForFunction(
         () => typeof window.__NIFTY_STRATEGY_CATALOGUE === 'function',
@@ -122,6 +200,22 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       assert.ok(regimeStrategy, 'regime-gated Canvas A1 strategy should be in the runtime catalogue');
       assert.equal(regimeStrategy.dynamicKind, 'regime-gated');
       assert.equal(regimeStrategy.risk, 'Unlimited');
+
+      // Canvas A1 has no fixed legs. With the checked-in daily series now stale,
+      // its generated legs are inspection-only and must not be mistaken for a
+      // validated live entry.
+      await page.waitForFunction(
+        () => window.historicalCsv && Array.isArray(window.historicalCsv.observations)
+          && window.historicalCsv.observations.length > 200,
+        null,
+        { timeout: 30000 }
+      );
+      const a1Preview = await page.evaluate(() => window.canvasA1Preview50());
+      assert.ok(a1Preview && !a1Preview.error, 'Canvas A1 should produce a guarded inspection preview');
+      assert.equal(a1Preview.stale, true, 'the checked-in daily history should be recognized as stale');
+      assert.equal(a1Preview.inspectionOnly, true, 'stale Canvas regime must never be presented as deployable');
+      assert.match(a1Preview.reason, /stale/i);
+      assert.equal(a1Preview.legsSpec.length, 2, 'inspection preview should still expose its hypothetical legs');
 
       // Offline regression: a failed NSE request must not block a normal
       // fixed-strike strategy from loading as an explicitly model-priced
