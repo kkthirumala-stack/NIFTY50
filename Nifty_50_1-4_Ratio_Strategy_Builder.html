@@ -1207,6 +1207,33 @@
 
       twoStrategies = twoStrategies.map(s => ({ ...s, evalRes: evaluateLegs(s.legs, params) }));
       downsideStrategies = downsideStrategies.map(s => ({ ...s, evalRes: evaluateLegs(s.legs, params) }));
+
+      // Read-only export for CI: audit the generated core and downside
+      // structures at the current ratio-builder settings.
+      window.__NIFTY_RATIO_STRATEGY_CATALOGUE = function () {
+        const current = getMarketParams();
+        const currentAtm = Math.round(current.spot / 50) * 50;
+        const modeLabel = [
+          document.getElementById('ratioModeSelect').value,
+          document.getElementById('beWidenerSelect').value,
+          document.getElementById('autoTailWingToggle').checked ? 'WING' : 'NO-WING',
+          `${current.dte}D`
+        ].join(' / ');
+        return [...twoStrategies, ...downsideStrategies].map((strategy) => {
+          const expiries = [...new Set(strategy.legs.map((leg) => leg.expiry))];
+          const multiExpiry = expiries.length > 1;
+          return {
+            name: `Ratio builder — ${modeLabel} — ${strategy.name}`,
+            group: 'Ratio builder',
+            risk: strategy.evalRes.unlimitedLoss ? 'Unlimited' : 'Defined',
+            legs: multiExpiry ? null : strategy.legs.map((leg) => [
+              leg.side, leg.type, Math.round(leg.strike - currentAtm), leg.qty
+            ]),
+            dynamicKind: multiExpiry ? 'multi-expiry' : '',
+            note: strategy.tag || ''
+          };
+        });
+      };
       renderStrategyCards();
 
       if (!preserveSelection) selectStrategy(selectedSource.group, selectedSource.idx);
