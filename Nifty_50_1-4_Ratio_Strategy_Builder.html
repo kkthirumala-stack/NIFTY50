@@ -1004,7 +1004,9 @@
       const netCallQty = legs.filter(l => l.type === 'CE').reduce((a, l) => a + (l.side === 'BUY' ? l.qty : -l.qty), 0);
       const netPutQty  = legs.filter(l => l.type === 'PE').reduce((a, l) => a + (l.side === 'BUY' ? l.qty : -l.qty), 0);
       const unlimitedProfit = netCallQty > 0;
-      const unlimitedLoss   = netCallQty < 0 || netPutQty < 0;
+      // A short call has unbounded loss as spot rises. A short put's
+      // loss is bounded at spot = 0, so it is high-risk but not unlimited.
+      const unlimitedLoss   = netCallQty < 0;
 
       let pop = 0.50;
       if (breakevens.length === 0) {
