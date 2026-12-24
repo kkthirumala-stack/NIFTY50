@@ -31713,5 +31713,89 @@ html body{padding-bottom:160px!important}
     schedule();
   })();
   </script>
+
+  <!-- Classic payoff reliability guard: redraw after strategy commits, price
+       updates, tab visibility changes and the final layout pass. -->
+  <script>
+  (function installPayoffLifecycleGuard() {
+    const canvas = document.getElementById('payoffChart');
+    const box = document.getElementById('payoffChartBox');
+    const legsBody = document.getElementById('legsBody');
+    const pane = document.getElementById('viewPayoff');
+    if (!canvas || !box) return;
+
+    let generation = 0;
+    const delays = [0, 50, 140, 300, 550, 900, 1400, 2100];
+
+    function isTradeVisible() {
+      const tab = document.body.getAttribute('data-main-tab');
+      return (!tab || tab === 'trade') && (!pane || !pane.hidden);
+    }
+
+    function redrawOnce() {
+      if (!isTradeVisible() || !document.documentElement.contains(canvas)) return false;
+      const rows = legsBody ? legsBody.querySelectorAll('tr').length : 0;
+      if (!rows) return false;
+      try {
+        if (typeof window.redrawTabCharts === 'function') window.redrawTabCharts('trade');
+      } catch (error) {
+        console.error('Payoff chart lifecycle redraw failed:', error);
+      }
+      return box.getBoundingClientRect().width >= 120 &&
+        !!canvas.dataset.payoffCurveReady22;
+    }
+
+    function schedule() {
+      const run = ++generation;
+      delays.forEach((delay) => {
+        setTimeout(() => {
+          if (run !== generation) return;
+          if (redrawOnce()) generation++;
+        }, delay);
+      });
+    }
+
+    // Wrap the final public loader, including existing strategy wrappers.
+    if (typeof window.loadTemplate === 'function' && !window.loadTemplate.__payoffGuarded) {
+      const originalLoad = window.loadTemplate;
+      const guardedLoad = function (...args) {
+        const result = originalLoad.apply(this, args);
+        schedule();
+        return result;
+      };
+      guardedLoad.__payoffGuarded = true;
+      window.loadTemplate = guardedLoad;
+    }
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(schedule);
+      observer.observe(box);
+      if (pane) observer.observe(pane);
+    }
+
+    if (typeof MutationObserver !== 'undefined') {
+      const observer = new MutationObserver(() => schedule());
+      if (legsBody) observer.observe(legsBody, { childList: true, subtree: true, attributes: true });
+      observer.observe(box, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
+      if (pane) observer.observe(pane, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
+    }
+
+    window.addEventListener('resize', schedule, { passive: true });
+    window.addEventListener('pageshow', schedule);
+    window.addEventListener('hashchange', schedule);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) schedule();
+    });
+    document.addEventListener('click', (event) => {
+      const target = event.target;
+      if (target && target.closest &&
+          target.closest('[onclick*="loadTemplate"], .info-load-btn, .strategy-tag, [data-strategy-name]')) {
+        schedule();
+      }
+    }, true);
+
+    schedule();
+  })();
+  </script>
 </body>
 </html>
