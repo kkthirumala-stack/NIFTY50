@@ -180,7 +180,7 @@ test('all served pages load without JS errors and render sigma ranges', async ()
           return sum + (leg.side === 'BUY' ? 1 : -1) * (intrinsic - leg.premium) * leg.qty * lot;
         }, 0);
         const lossText = document.getElementById('kpiMaxLoss').textContent;
-        const lossMatch = lossText.match(/-₹([\\d,]+(?:\\.\\d+)?)/);
+        const lossMatch = lossText.match(/-₹([0-9,]+(?:[.][0-9]+)?)/);
         const displayedLoss = lossMatch ? -Number(lossMatch[1].replace(/,/g, '')) : NaN;
         return {
           legs, pnlAtZero, displayedLoss, label: lossText,
