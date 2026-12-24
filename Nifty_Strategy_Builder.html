@@ -598,6 +598,12 @@
     .strategy-list-row .sl-deploy.dep-no { color: #ef4444; background: #fde8e8; }
     .strategy-list-row .sl-deploy.dep-unk { color: #8a6d00; background: #fdf3d0; }
     .strategy-list-row .sl-deploy.dep-none { color: var(--muted); background: var(--surface-muted); }
+    /* options-strategy-radar fit badge parity: RECOMMENDED / VIABLE / CAUTION / AVOID */
+    .strategy-list-row .sl-fit-badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .04em; line-height: 1.5; }
+    .strategy-list-row .sl-fit-badge.recommended { color: #22c55e; background: #dcf5e3; }
+    .strategy-list-row .sl-fit-badge.viable { color: #1d4ed8; background: #dbeafe; }
+    .strategy-list-row .sl-fit-badge.caution { color: #b45309; background: #fdeedd; }
+    .strategy-list-row .sl-fit-badge.avoid { color: var(--muted); background: var(--surface-muted); }
     .strategy-list-row .sl-view-tag { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1.5; background: var(--surface-muted); color: var(--muted); }
     .strategy-list-row .sl-view-tag.view-bullish { color: #22c55e; background: #dcf5e3; }
     .strategy-list-row .sl-view-tag.view-bearish { color: #ef4444; background: #fde8e8; }
@@ -1227,6 +1233,9 @@
     .rule-grid { flex-direction: column; }
     .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .payoff-table { font-size: 10px; }
+    /* options-strategy-radar screener parity: view pill + confidence badge */
+    .scr-view-pill { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 64px; padding: 1px 7px; border-radius: 999px; font-size: 8px; font-weight: 800; letter-spacing: .02em; line-height: 1; text-transform: uppercase; white-space: nowrap; }
+    .scr-conf { display: inline-flex; align-items: center; justify-content: center; min-width: 56px; padding: 1px 7px; border-radius: 999px; font-size: 8px; font-weight: 800; letter-spacing: .02em; line-height: 1; text-transform: uppercase; white-space: nowrap; }
     .stat { min-width: 0; }
     .btn { padding: 6px 10px; font-size: 12px; }
     .topnav { flex-wrap: wrap; }
@@ -2357,6 +2366,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       <button class="nav-btn solid" id="createStrategyBtn" type="button" title="Start a fresh strategy — clears the current legs">＋ Create</button>
       <button class="nav-btn" id="refreshBtn" type="button" title="Re-fetch NSE chain/history (disabled while a fetch is already running)">Refresh NSE data</button>
       <button class="nav-btn solid" id="exportBtn" type="button" style="display:none;" title="Duplicate of Positions Export CSV — hidden in enhance round">Export CSV</button>
+      <button class="nav-btn solid" id="exportPdfBtn" type="button" title="Export strategy plan as PDF">Export PDF</button>
       <button class="nav-btn solid" id="freeSuggestionsBtn" type="button">Free Suggestions</button>
       <button class="layout-btn" id="layoutTradePositionsLeft" type="button" data-layout="trade-positions-left" title="Trade positions left: positions rail left, payoff stacked right">Trade Left</button>
       <button class="layout-btn" id="layoutPro" type="button" data-layout="pro" title="Pro 3-column workbench">Pro</button>
@@ -3323,6 +3333,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                   <input type="checkbox" id="fitBreakevens" checked> Fit Breakevens</label>
                 <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="showOiWalls39" checked> OI walls/PCR/S-R
                 </label>
+                <span class="mkt-view-pill" style="display:inline-flex; align-items:center; gap:4px; background:var(--panel-alt); border:1px solid var(--border); border-radius:6px; padding:3px 6px; font-size:10px; color:var(--muted); margin-left:12px; white-space:nowrap;">
+                  Market View: <span id="mktViewLabel">—</span>
+                </span>
               </div>
               <div style="display:flex; gap:8px;">
                 <button class="btn small" id="fitChartBtn" type="button" title="Reset zoom and center at ATM">Reset Zoom</button>
@@ -5490,7 +5503,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           </div>
           <div style="overflow-x:auto; margin-top:12px;">
             <table class="payoff-table">
-              <thead><tr><th scope="col">Strategy</th><th scope="col">Source</th><th scope="col" class="num">Total P&amp;L</th><th scope="col" class="num">Win %</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Capital (est.)</th><th scope="col" class="num">Avg P&amp;L</th><th scope="col" class="num">Max DD</th><th scope="col"></th></tr></thead>
+              <thead><tr><th scope="col">Strategy</th><th scope="col">Source</th><th scope="col">View</th><th scope="col">Confidence</th><th scope="col" class="num">Total P&amp;L</th><th scope="col" class="num">Win %</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Capital (est.)</th><th scope="col" class="num">Avg P&amp;L</th><th scope="col" class="num">Max DD</th><th scope="col"></th></tr></thead>
               <tbody id="screenerBody"></tbody>
             </table>
           </div>
@@ -14430,7 +14443,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <div class="sl-card-top"><div class="sl-name"><span class="sl-name-text">${escHtml66(t.name)} ${warn}</span>
             <div class="muted" style="font-size:10.5px; margin-top:2px;">${GROUP_LABELS[groupKey] || ''} · ${isBucket ? '45-DTE after-tax' : 'rolling'} figures</div></div>
             <div class="sl-mini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div></div>
-            <div class="sl-card-pills"><div class="sl-deploy ${sig.cls}">${escHtml66(sig.deployText)}</div>${viewTag}${riskTagHtml}${badgeHtml}</div>
+            <div class="sl-card-pills"><div class="sl-deploy ${sig.cls}">${escHtml66(sig.deployText)}</div><span class="sl-fit-badge ${sig.cls === 'dep-yes' ? 'recommended' : sig.cls === 'dep-unk' ? 'viable' : sig.cls === 'dep-no' ? 'caution' : 'avoid'}" title="${sig.cls === 'dep-yes' ? 'RECOMMENDED — deploy gate passes' : sig.cls === 'dep-unk' ? 'VIABLE — conditionally deployable' : sig.cls === 'dep-no' ? 'CAUTION — gate blocks deployment' : 'AVOID — not deployable'}">● ${sig.cls === 'dep-yes' ? 'RECOMMENDED' : sig.cls === 'dep-unk' ? 'VIABLE' : sig.cls === 'dep-no' ? 'CAUTION' : 'AVOID'}</span>${viewTag}${riskTagHtml}${badgeHtml}</div>
             ${stats}${wrBar}${risk}${note}
             <div class="info-legs"><strong>Legs (offsets from ATM):</strong> ${escHtml66(legsTxt)}</div>
             ${liveStrategyInfoHtml(t)}
@@ -17282,6 +17295,44 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       $('#refreshBtn').addEventListener('click', fetchChain);
       $('#exportBtn').addEventListener('click', exportCsv);
       $('#freeSuggestionsBtn').addEventListener('click', () => window.showFreeSuggestions());
+      // One-click PDF export (options-strategy-radar parity): html2canvas + jsPDF from CDN, window.print() fallback
+      (function initExportPdf() {
+        const btn = document.getElementById('exportPdfBtn');
+        if (!btn) return;
+        function loadPdfScript(src) {
+          return new Promise((res, rej) => {
+            const s = document.createElement('script');
+            s.src = src; s.onload = res; s.onerror = rej;
+            document.head.appendChild(s);
+          });
+        }
+        async function ensurePdfLibs() {
+          if (typeof window.html2canvas === 'function' && window.jspdf && window.jspdf.jsPDF) return;
+          await loadPdfScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+          await loadPdfScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+        }
+        btn.addEventListener('click', async () => {
+          const target = document.querySelector('.shell') || document.body;
+          try {
+            btn.disabled = true; btn.textContent = 'Exporting…';
+            await ensurePdfLibs();
+            const canvas = await window.html2canvas(target, { scale: 2, backgroundColor: getComputedStyle(document.body).backgroundColor || '#ffffff', useCORS: true });
+            const { jsPDF } = window.jspdf;
+            const img = canvas.toDataURL('image/png');
+            const pdf = new jsPDF({ orientation: canvas.width > canvas.height ? 'landscape' : 'portrait', unit: 'px', format: [canvas.width, canvas.height] });
+            pdf.addImage(img, 'PNG', 0, 0, canvas.width, canvas.height);
+            const name = (state.activeTemplateName || 'plan').replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-+|-+$/g, '') || 'plan';
+            pdf.save('strategy-plan-' + name + '-' + new Date().toISOString().slice(0, 10) + '.pdf');
+            toast('PDF exported: strategy plan');
+          } catch (err) {
+            console.warn('PDF export via libs failed, falling back to print', err);
+            toast('PDF libraries unavailable — opening print dialog (Save as PDF)');
+            window.print();
+          } finally {
+            btn.disabled = false; btn.textContent = 'Export PDF';
+          }
+        });
+      })();
       const freeViewSelect = document.getElementById('freeSuggestView');
       if (freeViewSelect) freeViewSelect.addEventListener('change', () => window.showFreeSuggestions());
       window.addEventListener('resize', () => drawCombinedChart($('#payoffChart')));
@@ -21664,20 +21715,30 @@ function finishBacktest() {
         // this filtered view, so the bars always match the rows shown.
         const scrMaxAbsPnl = Math.max(1, ...filtered.map((r) => Math.abs(r.pnl || 0)));
         const fmt = (v) => (v >= 0 ? '+' : '') + '₹' + Math.round(v).toLocaleString('en-IN');
-        body.innerHTML = filtered.map((r) => `
+        // options-strategy-radar screener parity: per-row view pill + confidence badge.
+        // View pill uses the same colours as the payoff-tab market-view pill.
+        const VIEW_PILL = { bullish: { lbl: 'BULLISH', color: '#16a34a' }, bearish: { lbl: 'BEARISH', color: '#dc2626' }, volatile: { lbl: 'VOLATILE', color: '#f59e0b' } };
+        const viewPill = (v) => { const p = VIEW_PILL[v]; return p ? `<span class="scr-view-pill" style="color:${p.color}; background:${p.color}1a; border:1px solid ${p.color}55;">${p.lbl}</span>` : '<span class="scr-view-pill" style="color:var(--muted); background:var(--surface-muted); border:1px solid var(--border);">NEUTRAL</span>'; };
+        // Confidence from win rate on the row's own measure (75% is the deploy gate): HIGH ≥75, MEDIUM ≥60, else LOW.
+        const conf = (w) => (w >= 75 ? { lbl: 'HIGH', color: '#15803d', bg: '#dcf5e3' } : w >= 60 ? { lbl: 'MEDIUM', color: '#b45309', bg: '#fdeedd' } : { lbl: 'LOW', color: '#b91c1c', bg: '#fde8e8' });
+        body.innerHTML = filtered.map((r, i) => {
+          const c = conf(r.win);
+          return `
           <tr>
             <td>${r.name}</td>
             <td>${r.source === 'library' ? 'Library · rolling' : 'Bucket · 45-DTE after-tax'}</td>
+            <td>${viewPill(r.view)}</td>
+            <td><span class="scr-conf" style="color:${c.color}; background:${c.bg};" title="Rank #${i + 1} by Total P&L in this view · win ${r.win.toFixed(1)}% on the row's own measure">#${i + 1} · ${c.lbl}</span></td>
             <td class="num" style="color:${r.pnl >= 0 ? 'var(--green)' : 'var(--red)'}; font-weight:700;">${fmt(r.pnl)}<div style="height:5px; background:#e8ecf0; border-radius:3px; margin-top:3px; overflow:hidden;" title="Total P&L vs the largest in this view"><div style="height:100%; width:${(chartHBarFrac(r.pnl, scrMaxAbsPnl) * 100).toFixed(1)}%; background:${r.pnl >= 0 ? '#22c55e' : '#ef4444'};"></div></div></td>
             <td class="num">${r.win.toFixed(1)}%</td>
             <td class="num">${r.trades}</td>
             <td class="num">${r.capital}</td>
             <td class="num">${fmt(r.avg)}</td>
             <td class="num">${r.dd ? '₹' + Math.round(r.dd).toLocaleString('en-IN') : '--'}</td>
-            <td><button class="btn small" type="button" data-scr-backtest="${r.name.replace(/"/g, '&quot;')}">BACKTEST</button></td>
-          </tr>`).join('') || '<tr><td colspan="9" style="text-align:center; padding:16px;">No strategies match the filters.</td></tr>';
+            <td><button class="btn small" type="button" data-scr-backtest="${r.name.replace(/"/g, '"')}">BACKTEST</button></td>
+          </tr>`; }).join('') || '<tr><td colspan="11" style="text-align:center; padding:16px;">No strategies match the filters.</td></tr>';
         const note = document.getElementById('screenerNote');
-        if (note) note.textContent = `Showing ${filtered.length} of ${rows.length} strategies. Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. Library P&L is rolling measure, Bucket P&L is 45-DTE after-tax — different measures, ranking mixes them (labelled per row). IV Rank / IV Percentile / HV from daily closes + IVs (HV/IV history through ${st.asOf||'unknown'}, ${st.closes} closes; stale history makes them stale; IV Rank/Percentile hidden when current IV is ~default). Current IV is the chain CE+PE-average ATM IV when a chain is loaded (default 15% otherwise — not live); the dashboard's ATM IV is the CE-first IV and its IV share is across the loaded chain's strikes, not 1y history.`;
+        if (note) note.textContent = `Showing ${filtered.length} of ${rows.length} strategies. Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. Library P&L is rolling measure, Bucket P&L is 45-DTE after-tax — different measures, ranking mixes them (labelled per row). IV Rank / IV Percentile / HV from daily closes + IVs (HV/IV history through ${st.asOf||'unknown'}, ${st.closes} closes; stale history makes them stale; IV Rank/Percentile hidden when current IV is ~default). Current IV is the chain CE+PE-average ATM IV when a chain is loaded (default 15% otherwise — not live); the dashboard's ATM IV is the CE-first IV and its IV share is across the loaded chain's strikes, not 1y history. Rows ranked by Total P&L (largest first). View: BULLISH / BEARISH / VOLATILE / NEUTRAL per strategy's algoView. Confidence: HIGH (≥75% win) / MEDIUM (≥60% win) / LOW (<60% win) on the row's own win measure.`;
       }
 
       document.getElementById('section-screener')?.addEventListener('toggle', (e) => { if (e.target.open) renderScreener(); });
@@ -24904,7 +24965,16 @@ function finishBacktest() {
 
         const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
         const atm = Math.round(spot / 50) * 50;
-
+        // Market-view pill under the payoff chart (options-strategy-radar parity):
+        (function () {
+          const viewSel = $('#algoView');
+          const viewLabel = $('#mktViewLabel');
+          if (!viewSel || !viewLabel) return;
+          const map = { neutral: 'Neutral / Range-bound', bullish: 'Bullish', bearish: 'Bearish', volatile: 'High Volatility Expected', lowvol: 'Low Volatility Expected' };
+          const apply = function () { viewLabel.textContent = map[viewSel.value] || viewSel.value; viewLabel.style.color = viewSel.value === 'bullish' ? '#16a34a' : (viewSel.value === 'bearish' ? '#dc2626' : (viewSel.value === 'volatile' ? '#f59e0b' : '#6b7280')); };
+          viewSel.addEventListener('change', apply);
+          apply();
+        })();
         const candidates = templates.filter(t => {
           if (t.legs.length > maxLegs) return false;
           if (t.pop && t.pop < minPop) return false;
