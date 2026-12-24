@@ -7511,7 +7511,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       function modeledLtpFor(leg) {
         // A future is marked at the spot, whatever the date.
         if (leg.type === 'FUT') { const s = getSpot(); return s > 0 ? s : null; }
-        const spot = getSpot();
+        const spot = getSpot() || number(state.modelPreviewSpot);
         const strike = number(leg.strike);
         const years = timeToExpiryYearsFor(legExpiry(leg));
         if (!(spot > 0) || !(strike > 0) || !(years > 0)) return null;
@@ -8036,14 +8036,19 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
 
       function loadTemplate(name) {
         state.pickerSelectedName = name;
+        window.__lastTemplateLoad = { name, ok: false, modelOnly: false };
         const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesMG !== 'undefined' ? templatesMG.find((t) => t.name === name) : undefined) || (typeof templatesCV !== 'undefined' ? templatesCV.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined) || (typeof templatesIV !== 'undefined' ? templatesIV.find((t) => t.name === name) : undefined) || (typeof templatesOI !== 'undefined' ? templatesOI.find((t) => t.name === name) : undefined) || (typeof templatesWK !== 'undefined' ? templatesWK.find((t) => t.name === name) : undefined);
         if (!tpl) { toast('Strategy not in the current 21 — it may have been deleted adjust70 as not-required (Guide §131). Saved paper/portfolio legs are unchanged.'); return; }
         if (!tpl.canvasRegime) state.canvasA1Inspection50 = null; // adjust50
-        const anchor = getStrategyAnchor();
+        const liveAnchor = getStrategyAnchor();
+        const anchor = Number(liveAnchor) > 0 ? Number(liveAnchor)
+          : (getSpot() > 0 ? Math.round(getSpot() / 50) * 50 : PayoffMath.CONFIG.FALLBACK_SPOT);
         const strikes = getStrikes();
-        if (!strikes.length) {
-          toast('Load an expiry option chain first.');
-          return;
+        const modelOnlyPreview = !strikes.length;
+        state.modelPreviewSpot = modelOnlyPreview ? anchor : null;
+        window.__lastTemplateLoad = { name, ok: false, modelOnly: modelOnlyPreview };
+        if (modelOnlyPreview) {
+          toast(`NSE option chain unavailable — loading ${name} as a model-priced preview around NIFTY ${anchor.toLocaleString('en-IN')}. Prices are estimates, not live quotes; refresh the chain before trading.`, 8000);
         }
         // Simulator management (PT / stop / conditional stash) is
         // applied by applySimulatorManagement() after legs are set on
@@ -8059,7 +8064,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           state.legs = [createLeg('SELL', 'PE', highestPut.strike, 1)];
           applySimulatorManagement(tpl);
           toast(`PUT SELL OI Anchored: Sold ${highestPut.strike} PE (Put OI: ${formatOi(highestPut.putOi)})`);
-          renderAll();
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
         if (tpl.oiAnchor === 'highestCallOI') {
@@ -8069,7 +8074,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           state.legs = [createLeg('SELL', 'CE', highestCall.strike, 1)];
           applySimulatorManagement(tpl);
           toast(`CALL SELL OI Anchored: Sold ${highestCall.strike} CE (Call OI: ${formatOi(highestCall.callOi)})`);
-          renderAll();
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
         if (tpl.maxPainAnchor) {
@@ -8087,7 +8092,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           });
           applySimulatorManagement(tpl);
           toast(`MAX PAIN Pin Strategy: Strangle around ${maxPain} (±200)`);
-          renderAll();
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
         if (tpl.pcrContrarian) {
@@ -8114,7 +8119,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             return;
           }
           applySimulatorManagement(tpl);
-          renderAll();
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
         if (tpl.vixRegime) {
@@ -8132,7 +8137,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           ];
           applySimulatorManagement(tpl);
           toast(`VIX Regime IC: VIX ${vix === null ? 'n/a' : vix.toFixed(1)} → ${wingWidth}pt wings`);
-          renderAll();
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
         if (tpl.canvasRegime) {
@@ -8166,7 +8171,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           } else {
             toast(`Canvas ${reg.regime} (IV Rank ${reg.ivr.toFixed(1)}% · ADX ${reg.adx.toFixed(1)}): ${isBull ? 'BUY 1 CE ' + longStrike + ' / SELL 4 CE ' + shortStrike : 'BUY 1 PE ' + longStrike + ' / SELL 4 PE ' + shortStrike} — EM ${em.toFixed(0)} pts, ${dte} DTE, credit ${creditPts.toFixed(1)} pts. Hold to expiry.`);
           }
-          renderAll();
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
         if (tpl.ivRankSelector) {
@@ -8187,7 +8192,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           state.legs = built.legsSpec.map((l) => createLeg(l.action, l.type, l.strike, l.qty, l.expiry && l.expiry !== state.expiry ? l.expiry : null));
           applySimulatorManagement(tpl, built);
           toast(`IV-Rank ${reg.ivr.toFixed(1)}% → ${built.regime} regime: ${built.legsSpec.map((l) => l.action + ' ' + l.qty + 'x ' + l.type + ' ' + l.strike + (l.expiry && l.expiry !== state.expiry ? ' ' + l.expiry : '')).join(' / ')} — PT ${built.pt}% / stop ${built.stopLossPct}% of entry premium set on load, exit at 21 DTE.`);
-          renderAll();
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
         if (tpl.callOiBE) {
@@ -8213,7 +8218,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             applySimulatorManagement(tpl);
             toast(wall41 ? '⚠️ Call-OI wall '+wall41+' found but no strike iteration reached it — fixed-offset legs loaded, breakeven is NOT anchored to Call OI.' : '⚠️ No Call-OI wall in loaded chain — fixed-offset legs loaded, breakeven is NOT anchored to Call OI. Refresh NSE chain / select expiry, then load again.', 7000);
           }
-          renderAll(); return;
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll(); return;
         }
         if (tpl.eventPlay) {
           // Long straddle for events - user must set entry prices manually
@@ -8224,7 +8229,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           ];
           applySimulatorManagement(tpl);
           toast('Event Straddle loaded. Set entry prices manually. Exit on IV crush post-event.');
-          renderAll();
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
         if (tpl.tailHedge) {
@@ -8240,7 +8245,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           });
           applySimulatorManagement(tpl);
           toast(`${name} loaded. Enter when VIX < 15.`);
-          renderAll();
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
         if (tpl.crownStrategy) {
@@ -8264,7 +8269,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           };
           applySimulatorManagement(tpl);
           toast('Crown Strategy loaded: Iron Fly → Evolution. Target ₹500 profit per adjustment.');
-          renderAll();
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
         if (tpl.longRange) {
@@ -8288,7 +8293,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           };
           applySimulatorManagement(tpl);
           toast('Long Range loaded: 10-leg ladder. Phase 1: Buy wings → ATM → Sell shorts. Phase 2 (Day 20-25): Buy tail hedges with profits. Target 55% credit.');
-          renderAll();
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
         if (tpl.tripleNested) {
@@ -8313,7 +8318,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           applySimulatorManagement(tpl);
           // Show batch execution banner
           showTripleNestedBatchBanner();
-          renderAll();
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
         if (tpl.optimizedSymmetric) {
@@ -8353,7 +8358,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           }
           applySimulatorManagement(tpl);
           showOptimizedSymmetricBatchBanner();
-          renderAll();
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
         if (tpl.asymmetric) {
@@ -8369,7 +8374,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           });
           applySimulatorManagement(tpl);
           toast('Asymmetric BWB loaded. Skip strike = zero risk one side.');
-          renderAll();
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
 
@@ -8388,7 +8393,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           });
           applySimulatorManagement(tpl);
           toast(`${name}: strikes placed exactly at anchor offsets (model prices where live quotes are unavailable).`);
-          renderAll();
+          window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
 
@@ -8408,7 +8413,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             applySimulatorManagement(tpl);
             toast(note53, 8000);
             monitorMatchingSavedTrade(name);
-            renderAll();
+            window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
             if (typeof showBacktestPromptBanner === 'function') showBacktestPromptBanner(name);
             return;
           }
@@ -8519,7 +8524,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // Tracking follows selection: monitor the saved trade for this
         // template + expiry, if one is open (see monitorMatchingSavedTrade).
         monitorMatchingSavedTrade(name);
-        renderAll();
+        window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
         // Notify user about Day-by-Day backtest availability
         if (typeof showBacktestPromptBanner === 'function') {
           showBacktestPromptBanner(name);
@@ -8926,7 +8931,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const h2=document.getElementById('paperOpenHead84'); if(h2)h2.textContent=live?'Open trades — live P&L':'Open trades — paper P&L (last close)'; return live; }
       function adjAdviceFor(legs, name, mtm, expiryStr) {
         const lot = number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
-        const spot = getSpot() || getAtm() || 0;
+        const spot = getSpot() || getAtm() || number(state.modelPreviewSpot) || 0;
         // DTE/expiry derive from the LEGS (explicit per-leg expiry wins over
         // the selector): during an expiry change the selector moves first
         // and legs re-price after — advisor must not mix selector DTE with
@@ -10197,7 +10202,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       function runStrikeOptimizer() {
         const body = $('#optBody');
         if (!body) return;
-        const spot = getSpot();
+        const spot = getSpot() || number(state.modelPreviewSpot);
         if (!state.legs.length || !(spot > 0)) {
           body.innerHTML = 'Load a strategy (with a live spot) first, then run the optimizer.';
           return;
@@ -10547,7 +10552,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       function loadStrategyFromSelector(name, fromTab67) {
         if (!name) { toast('Select a strategy first.'); return false; }
         loadTemplate(name);
-        if (state.activeTemplateName !== name) {
+        if (!window.__lastTemplateLoad || window.__lastTemplateLoad.name !== name || window.__lastTemplateLoad.ok !== true) {
           // Refused load (A1 NO_TRADE, neutral PCR, VIX gate…): the
           // toast already explained; do not sync stale legs as if the
           // selected strategy had loaded.
@@ -15545,6 +15550,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
 
           state.chain = payload;
           state.chainSource = 'nse';
+          state.modelPreviewSpot = null;
           try { localStorage.setItem(chainCacheKey, JSON.stringify({ savedAt: Date.now(), chain: payload })); } catch (_) {}
 
            populateExpiries(payload.records.expiryDates || []);
