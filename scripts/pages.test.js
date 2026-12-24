@@ -111,6 +111,23 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       assert.equal(putBack.risk, 'Defined', 'put back ratio should have bounded loss');
       assert.equal(callFront.risk, 'Unlimited', 'uncovered short-call tail remains unlimited risk');
 
+      // Reconcile the ratio-builder fee calculator against a hand calculation.
+      // The live KPI is entry-only; historical P&L must charge both entry and exit.
+      const ratioFees = await page.evaluate(() => {
+        const legs = [
+          { side: 'BUY', qty: 1, premium: 100 },
+          { side: 'SELL', qty: 2, premium: 50 }
+        ];
+        return {
+          entryOnly: window.__NIFTY_RATIO_CHARGES_AUDIT(legs, 65),
+          roundTrip: window.__NIFTY_RATIO_CHARGES_AUDIT(legs, 65, [120, 40]),
+          label: document.getElementById('estChargesDisplay').previousElementSibling.textContent
+        };
+      });
+      assert.equal(ratioFees.entryOnly, 63, 'entry-side taxes and fees should reconcile to the hand calculation');
+      assert.equal(ratioFees.roundTrip, 127, 'backtest fees must include both entry and exit turnover and orders');
+      assert.match(ratioFees.label, /Entry Fees/i, 'the live KPI must not imply entry-only fees are round-trip costs');
+
       // Exercise all 8 generated calendar variants (30D/45D × wing/no-wing).
       // The live audit must expose their actual legs and two separate expiries;
       // static single-expiry payoff tuples are not sufficient evidence.
