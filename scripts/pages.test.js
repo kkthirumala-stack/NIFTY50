@@ -120,18 +120,22 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       for (const item of calendarRows) {
         assert.ok(Array.isArray(item.runtimeLegs) && item.runtimeLegs.length >= 2,
           item.name + ': generated calendar legs must be available to the audit');
-        const expiries = [...new Set(item.runtimeLegs.map((leg) => leg.expiry))];
-        assert.equal(expiries.length, 2, item.name + ': calendar should contain exactly two expiries');
-        const times = expiries.map((expiry) => Date.parse(expiry)).sort((a, b) => a - b);
-        assert.ok(times.every(Number.isFinite), item.name + ': expiry dates must be parseable');
-        const gapDays = Math.round((times[1] - times[0]) / 86400000);
-        assert.ok(gapDays >= 25 && gapDays <= 40, item.name + ': long expiry should be 25–40 days behind front expiry');
+        const expiries = [...new Set(item.runtimeLegs.map((leg) => leg.expiryDte))].sort((a, b) => a - b);
+        assert.equal(expiries.length, 2, item.name + ': calendar should contain exactly two distinct expiry DTEs');
+        assert.ok(expiries.every((dte) => Number.isFinite(dte) && dte > 0),
+          item.name + ': expiry DTEs must be finite and positive');
+        assert.equal(expiries[0], item.days, item.name + ': short legs should use the selected front expiry');
+        assert.equal(expiries[1], item.days + 15, item.name + ': long hedge should be 15 DTE beyond the front cycle');
         assert.ok(item.runtimeLegs.every((leg) => ['BUY', 'SELL'].includes(leg.side)
           && ['CE', 'PE'].includes(leg.type) && Number.isFinite(leg.strike)
           && Number.isInteger(leg.qty) && leg.qty > 0
           && Number.isFinite(leg.premium) && leg.premium > 0),
         item.name + ': every generated leg needs valid side/type/strike/qty/model premium');
       }
+      const fortyFiveDayCalendars = calendarRows.filter((item) => /45D/.test(item.name));
+      assert.equal(fortyFiveDayCalendars.length, 4, 'four 45D calendar variants should be audited');
+      assert.ok(fortyFiveDayCalendars.every((item) => item.runtimeLegs.some((leg) => leg.expiry === '60D Cycle' && leg.expiryDte === 60)),
+        '45D calendars must price and retain their long hedge at 60 DTE, not fall back to 45 DTE');
 
       // A short-put ratio is bounded at spot zero, but the loss can be much
       // larger than the old 80%-of-spot scan showed. Compare the UI's max loss
