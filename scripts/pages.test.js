@@ -89,6 +89,27 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         page.removeAllListeners('pageerror');
         page.removeAllListeners('console');
       }
+
+      // The ratio page computes its structures from current market settings.
+      // Verify its live risk classifier: short puts are bounded at spot zero,
+      // while an uncovered short call has an unbounded upside loss.
+      await page.goto(`${baseUrl}/ratio`, { waitUntil: 'load', timeout: 60000 });
+      await page.waitForFunction(
+        () => typeof window.__NIFTY_RATIO_STRATEGY_CATALOGUE === 'function',
+        null,
+        { timeout: 30000 }
+      );
+      const ratioCatalogue = await page.evaluate(() => window.__NIFTY_RATIO_STRATEGY_CATALOGUE());
+      assert.equal(ratioCatalogue.length, 6, 'ratio builder should expose two core and four downside structures');
+      const putFront = ratioCatalogue.find((item) => /Put Front Ratio/.test(item.name));
+      const callFront = ratioCatalogue.find((item) => /Call Front Ratio/.test(item.name));
+      const putBack = ratioCatalogue.find((item) => /ITM-Anchor Put Back Ratio/.test(item.name));
+      assert.ok(putFront, 'put front ratio should be present');
+      assert.ok(callFront, 'call front ratio should be present');
+      assert.ok(putBack, 'put back ratio should be present');
+      assert.equal(putFront.risk, 'Defined', 'short-put loss is bounded at spot zero');
+      assert.equal(putBack.risk, 'Defined', 'put back ratio should have bounded loss');
+      assert.equal(callFront.risk, 'Unlimited', 'uncovered short-call tail remains unlimited risk');
     } finally {
       await browser.close();
     }
