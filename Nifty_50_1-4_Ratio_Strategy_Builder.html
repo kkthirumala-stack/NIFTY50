@@ -1394,6 +1394,17 @@
       }).join('');
 
       const res = evaluateLegs(activeLegs, params);
+      const multiExpiryPosition = hasMultipleLegExpiries(activeLegs);
+      const maxProfitCaption = document.getElementById('kpiMaxProfit')?.previousElementSibling;
+      const maxLossCaption = document.getElementById('kpiMaxLoss')?.previousElementSibling;
+      if (maxProfitCaption) {
+        maxProfitCaption.textContent = multiExpiryPosition ? 'Max Profit @ Front Expiry' : 'Max Profit';
+        maxProfitCaption.title = multiExpiryPosition ? 'Later-expiry legs are model-marked at the front expiry; this is not the final calendar payoff.' : 'Same-expiry terminal payoff estimate.';
+      }
+      if (maxLossCaption) {
+        maxLossCaption.textContent = multiExpiryPosition ? 'Max Loss @ Front Expiry' : 'Max Loss';
+        maxLossCaption.title = multiExpiryPosition ? 'Later-expiry legs retain model time value at the front expiry; this is not the maximum loss over the full calendar life.' : 'Same-expiry terminal payoff estimate, including the spot-zero put boundary.';
+      }
       document.getElementById('ratioWarningBanner').classList.toggle('hidden', !res.unlimitedLoss);
 
       const aggMark = activeLegs.some(l => (l.premiumSource || 'model') === 'model') ? '~' : '';
@@ -1972,7 +1983,7 @@
       const yMaxSuggested = fitProfitZone ? Math.round(peakProfit * 1.15) : undefined;
 
       const datasets = [
-        { type: 'line', label: 'Expiry Payoff (₹)', data: expiryData, borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.14)', borderWidth: 2.5, fill: true, pointRadius: 2, pointHoverRadius: 5, tension: 0.1, yAxisID: 'y', order: 1 },
+        { type: 'line', label: hasMultipleLegExpiries(activeLegs) ? 'Front-expiry Mark (₹)' : 'Expiry Payoff (₹)', data: expiryData, borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.14)', borderWidth: 2.5, fill: true, pointRadius: 2, pointHoverRadius: 5, tension: 0.1, yAxisID: 'y', order: 1 },
         { type: 'line', label: 'T+0 Payoff (₹)', data: tZeroData, borderColor: '#3b82f6', borderWidth: 2, borderDash: [5, 5], fill: false, pointRadius: 0, tension: 0.2, yAxisID: 'y', order: 2 }
       ];
 
