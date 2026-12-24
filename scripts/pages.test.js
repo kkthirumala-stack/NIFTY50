@@ -110,6 +110,18 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       assert.equal(putFront.risk, 'Defined', 'short-put loss is bounded at spot zero');
       assert.equal(putBack.risk, 'Defined', 'put back ratio should have bounded loss');
       assert.equal(callFront.risk, 'Unlimited', 'uncovered short-call tail remains unlimited risk');
+
+      await page.goto(`${baseUrl}/classic`, { waitUntil: 'load', timeout: 60000 });
+      await page.waitForFunction(
+        () => typeof window.__NIFTY_STRATEGY_CATALOGUE === 'function',
+        null,
+        { timeout: 30000 }
+      );
+      const mainCatalogue = await page.evaluate(() => window.__NIFTY_STRATEGY_CATALOGUE());
+      const regimeStrategy = mainCatalogue.find((item) => /Canvas A1: Regime-Gated EM 1:4 Ratio/.test(item.name));
+      assert.ok(regimeStrategy, 'regime-gated Canvas A1 strategy should be in the runtime catalogue');
+      assert.equal(regimeStrategy.dynamicKind, 'regime-gated');
+      assert.equal(regimeStrategy.risk, 'Unlimited');
     } finally {
       await browser.close();
     }
