@@ -129,27 +129,36 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
     // the payoff chart rather than overlapping it.
     await page.evaluate(() => window.setLayout('trade-positions-left'));
     const geometry = await page.evaluate(() => {
-      const pos = document.getElementById('positionsPanel')?.getBoundingClientRect();
-      const chart = document.getElementById('payoffChartBox')?.getBoundingClientRect();
-      const advisor = document.getElementById('adjBody')?.getBoundingClientRect();
+      const rect = (el) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width, height:r.height };
+      };
+      const css = (el) => el ? (() => { const s=getComputedStyle(el); return {display:s.display, position:s.position, gridColumn:s.gridColumn, gridRow:s.gridRow, width:s.width, transform:s.transform}; })() : null;
+      const pos = document.getElementById('positionsPanel');
+      const chart = document.getElementById('payoffChartBox');
+      const advisor = document.getElementById('adjBody');
+      const workspace = document.getElementById('mainPanel-trade');
+      const rail = workspace?.querySelector('.rail');
+      const street = workspace?.querySelector('.street');
+      const viewPayoff = document.getElementById('viewPayoff');
       return {
         layout: document.body.getAttribute('data-layout'),
         viewportWidth: window.innerWidth,
-        positionsRight: pos?.right ?? null,
-        payoffLeft: chart?.left ?? null,
-        payoffBottom: chart?.bottom ?? null,
-        advisorTop: advisor?.top ?? null,
+        positions: rect(pos), chart: rect(chart), advisor: rect(advisor),
+        workspace: rect(workspace), rail: rect(rail), street: rect(street), viewPayoff: rect(viewPayoff),
+        positionsCss: css(pos), chartCss: css(chart), workspaceCss: css(workspace), streetCss: css(street), payoffCss: css(viewPayoff),
         canvasWidth: document.getElementById('payoffChart')?.width ?? 0,
         canvasHeight: document.getElementById('payoffChart')?.height ?? 0
       };
     });
     assert.equal(geometry.layout, 'trade-positions-left');
-    assert.ok(geometry.positionsRight !== null && geometry.payoffLeft !== null && geometry.positionsRight <= geometry.payoffLeft + 2,
+    assert.ok(geometry.positions?.right !== null && geometry.chart?.left !== null && geometry.positions.right <= geometry.chart.left + 2,
       'positions should be on the left and payoff chart on the right: ' + JSON.stringify(geometry));
-    assert.ok(geometry.payoffLeft < geometry.viewportWidth * 0.5,
+    assert.ok(geometry.chart.left < geometry.viewportWidth * 0.5,
       'desktop Trade Left should use a true two-column workbench, not leave an unused middle column: ' + JSON.stringify(geometry));
     assert.ok(geometry.canvasWidth > 0 && geometry.canvasHeight > 0, 'payoff canvas should be sized after strategy load');
-    assert.ok(geometry.advisorTop !== null && geometry.advisorTop >= geometry.payoffBottom,
+    assert.ok(geometry.advisor?.top !== null && geometry.advisor.top >= geometry.chart.bottom,
       'adjustment advisor should be below the payoff graph: ' + JSON.stringify(geometry));
 
     // Exercise the optimizer with a compact strategy and a small strike grid.
