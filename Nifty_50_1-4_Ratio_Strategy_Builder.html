@@ -804,7 +804,7 @@
         // The 45D calendar-long ratio uses a 60D hedge. It must exist in the
         // expiry registry so pricing, Greeks, simulator and the editable row
         // all use 60 DTE instead of silently falling back to the 45D front.
-        { id: '60D Cycle', label: '60-Day Positional Cycle (60 DTE)', dte: 60, isMonthly: true }
+        { id: '60D Cycle', label: '60-Day Positional Cycle (60 DTE)', dte: 60, isMonthly: true, hedgeOnly: true }
       ];
 
       let cursor = new Date(refDate);
@@ -835,12 +835,16 @@
 
     function populateExpiryDropdown(defaultCode = '30D Cycle') {
       const sel = document.getElementById('expirySelect');
-      let defaultIdx = EXPIRY_LIST.findIndex(e => e.id === defaultCode);
+      // 60D is a valid calendar hedge expiry, not a supported primary cycle.
+      // Keep it available in each editable leg's expiry menu without letting
+      // the primary selector imply that the 30D/45D backtest supports 60D.
+      const primaryExpiries = EXPIRY_LIST.filter((e) => !e.hedgeOnly);
+      let defaultIdx = primaryExpiries.findIndex(e => e.id === defaultCode);
       if (defaultIdx < 0) defaultIdx = 0;
-      sel.innerHTML = EXPIRY_LIST.map((e, i) =>
+      sel.innerHTML = primaryExpiries.map((e, i) =>
         `<option value="${e.id}" data-dte="${e.dte}" data-code="${e.id}" data-label="${e.label}" ${i === defaultIdx ? 'selected' : ''}>${e.label}</option>`
       ).join('');
-      return EXPIRY_LIST[defaultIdx];
+      return primaryExpiries[defaultIdx];
     }
 
     function getExpiryDte(expId, fallbackDte) {
