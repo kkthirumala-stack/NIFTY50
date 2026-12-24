@@ -125,7 +125,22 @@ async function main() {
             ).then(() => true).catch(() => false);
             if (!loaded) errors.push('classic strategy-load regression: loadTemplate did not complete for ' + choice.name);
             else {
-              await page.waitForTimeout(700);
+              // Reproduce the hidden/zero-width first-paint case, then reveal
+              // the chart and demand a genuine payoff-curve-ready marker.
+              // A few text pixels on the canvas are not a successful graph.
+              await page.evaluate(() => {
+                const box = document.getElementById('payoffChartBox');
+                if (!box) return;
+                box.style.display = 'none';
+                window.redrawTabCharts?.('trade');
+                box.style.display = '';
+                window.redrawTabCharts?.('trade');
+              });
+              await page.waitForFunction(() => {
+                const c = document.getElementById('payoffChart');
+                return !!(c && c.dataset.payoffCurveReady22);
+              }, null, { timeout: 5000 }).catch(() => false);
+              await page.waitForTimeout(150);
               const payoffState = await page.evaluate(() => {
                 const box = document.getElementById('payoffChartBox');
                 const canvas = document.getElementById('payoffChart');
@@ -141,11 +156,12 @@ async function main() {
                 return {
                   exists: true, visible: !box.hidden && box.getBoundingClientRect().width >= 120,
                   width: canvas.width, height: canvas.height, painted,
+                  curveReady: !!canvas.dataset.payoffCurveReady22,
                   loadedLegs: document.querySelectorAll('#legsBody tr').length
                 };
               });
               if (!payoffState.exists || !payoffState.visible || payoffState.width < 120 ||
-                  payoffState.height < 160 || !payoffState.painted ||
+                  payoffState.height < 160 || !payoffState.painted || !payoffState.curveReady ||
                   payoffState.loadedLegs !== choice.legCount) {
                 errors.push('classic strategy-load payoff regression: ' + JSON.stringify(payoffState));
               }
