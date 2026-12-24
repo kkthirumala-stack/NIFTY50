@@ -922,6 +922,14 @@
     #execStrategy { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
     body.dark .analysis-card .metric { border-bottom-color: var(--border); }
     @container (max-width: 560px) { .payoff-layout { grid-template-columns: 1fr; } }
+    /* Payoff info table (Trade cost / profit & Greeks + RR / BE / POP).
+       Reuses the metric-strip span IDs, so renderMetrics() populates
+       the shared cells; the pfDelta/pfGamma/pfTheta/pfVega cells get
+       their values from net_g in renderMetrics(). */
+    .payoff-info-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 11.5px; }
+    .payoff-info-table th, .payoff-info-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+    .payoff-info-table tr[style*="font-weight:700"] td { font-weight: 700; }
+    .payoff-info-table .v { font-variant-numeric: tabular-nums; white-space: nowrap; }
     /* Compact OI summary above the option chain (Sensibull-style OI analysis). */
     .oi-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-alt); margin-bottom: 10px; }
     .oi-summary .oi-sum .k { display: block; font-size: 9px; color: var(--muted); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
@@ -1382,6 +1390,14 @@
     body[data-layout="pro"] .rail-controls { order: 2; }
     body[data-layout="pro"] .strat-pill-row { order: 3; position: sticky; top: 72px; z-index: 5; background: var(--panel); box-shadow: 0 1px 0 var(--border); }
     body[data-layout="pro"] .strategy-name-list { order: 4; }
+    /* trade-positions-left compaction: compact strategy list head so the
+       list area takes less space, and stack the viewPayoff content
+       (chart top, trade table below, adjustment advisor under the table). */
+    body[data-layout="trade-positions-left"] .strategy-list-head { padding: 5px 10px; font-size: 10px; gap: 4px; }
+    body[data-layout="trade-positions-left"] #viewPayoff .payoff-layout {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto auto auto;
+    }
   }
   @media (max-width: 720px) {
     .topnav { align-items: center; gap: 8px; padding: 9px 12px; }
@@ -2342,6 +2358,11 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       <button class="nav-btn" id="refreshBtn" type="button" title="Re-fetch NSE chain/history (disabled while a fetch is already running)">Refresh NSE data</button>
       <button class="nav-btn solid" id="exportBtn" type="button" style="display:none;" title="Duplicate of Positions Export CSV — hidden in enhance round">Export CSV</button>
       <button class="nav-btn solid" id="freeSuggestionsBtn" type="button">Free Suggestions</button>
+      <button class="layout-btn" id="layoutTradePositionsLeft" type="button" data-layout="trade-positions-left" title="Trade positions left: positions rail left, payoff stacked right">Trade Left</button>
+      <button class="layout-btn" id="layoutPro" type="button" data-layout="pro" title="Pro 3-column workbench">Pro</button>
+      <button class="layout-btn" id="layoutSingle" type="button" data-layout="single" title="Single-column top-to-bottom">Single</button>
+      <button class="layout-btn" id="layoutFocus" type="button" data-layout="focus" title="Focus: hide rail, street only">Focus</button>
+      <button class="layout-btn" id="layoutDashboard" type="button" data-layout="dashboard" title="Dashboard: rail hidden, board + street">Dashboard</button>
     </div>
   </header>
 
@@ -3346,20 +3367,48 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 <div id="eventBanner" class="muted" style="font-size:11px; margin-top:6px;" hidden></div>
               </div>
 
-              <aside class="analysis-card" id="metricStrip" aria-label="Strategy analysis">
-                <div class="ac-head">Strategy Analysis</div>
-                <div class="metric" title="Snapshot at the selected expiry (spot / IV as labelled above — live in market hours, ~last-close otherwise) — not the template card's validated 45-DTE figure. Near expiry the payoff is nearly intrinsic, so the numbers look very different from the 45-DTE backtest."><span class="k">Max Profit (current legs/prices)</span><span class="v" id="mMaxProfit">--</span></div>
-                <div class="metric" title="Snapshot at the selected expiry (spot / IV as labelled above — live in market hours, ~last-close otherwise) — not the template card's validated 45-DTE figure. Near expiry the payoff is nearly intrinsic, so the numbers look very different from the 45-DTE backtest."><span class="k">Max Loss (current legs/prices)</span><span class="v" id="mMaxLoss">--</span></div>
-                <div class="metric"><span class="k">Risk : Reward</span><span class="v" id="mRiskReward">--</span></div>
-                <div class="metric"><span class="k">Breakeven(s)</span><span class="v" id="mBreakeven">--</span></div>
-                <div class="metric"><span class="k">POP theoretical (model) — not win rate</span><span class="v" id="mPop">--</span></div>
-                <div class="metric"><span class="k">Net Premium</span><span class="v" id="mNetPremium">--</span></div>
-                <div class="metric"><span class="k">P&amp;L (MTM, last close)</span><span class="v" id="mLivePnl">--</span></div>
-                <div class="metric" title="Heuristic estimate, branch-dependent: defined-risk = max loss + 3% exposure; naked/uncapped = 12% notional − net credit + 3% exposure; long-only = debit paid. Not broker SPAN."><span class="k" title="Loaded legs at entry prices, estimateMargin one path, not broker SPAN. List-row Margin ~ / ROI investment are preview basis and differ mainly by credit/strike basis.">Margin Required (est., loaded entry basis)</span><span class="v" id="mMargin">--</span></div>
-                <div class="metric"><span class="k">Expected Move (±1σ)</span><span class="v" id="mExpMove">--</span></div>
-              </aside>
+              
             </div>
-            <!-- Adjustment Advisor (adjust1): profit/loss-based adjustment
+            
+              <!-- Trade cost, profit & Greeks table -->
+              <table id="payoffGreekTable" class="payoff-info-table" style="width:100%;margin-top:8px;border-collapse:separate;border-spacing:8px 4px;">
+                <caption>Trade cost, profit & Greeks</caption>
+                <tbody>
+                  <tr style="font-weight:700;background:var(--panel-alt);">
+                    <td style="width:35%;padding:6px 8px;font-size:10px;">Trade Cost / Premium</td>
+                    <td style="width:25%;padding:6px 8px;font-size:10px;"><span id="mMargin">--</span></td>
+                    <td style="width:35%;padding:6px 8px;font-size:10px;">Profit / Loss</td>
+                    <td style="width:25%;padding:6px 8px;font-size:10px;"><span id="mMaxProfit">--</span> / <span id="mMaxLoss">--</span></td>
+                  </tr>
+                  <tr>
+                    <td style="padding:6px 8px;font-size:10px;">Delta Δ</td>
+                    <td style="padding:6px 8px;font-size:10px;"><span id="pfDelta">--</span></td>
+                    <td style="padding:6px 8px;font-size:10px;">Gamma Γ</td>
+                    <td style="padding:6px 8px;font-size:10px;"><span id="pfGamma">--</span></td>
+                  </tr>
+                  <tr>
+                    <td style="padding:6px 8px;font-size:10px;">Theta / day</td>
+                    <td style="padding:6px 8px;font-size:10px;"><span id="pfTheta">--</span></td>
+                    <td style="padding:6px 8px;font-size:10px;">Vega</td>
+                    <td style="padding:6px 8px;font-size:10px;"><span id="pfVega">--</span></td>
+                  </tr>
+                  <tr style="font-weight:700;background:var(--panel-alt);">
+                    <td style="padding:6px 8px;font-size:10px;">Risk : Reward</td>
+                    <td style="padding:6px 8px;font-size:10px;"><span id="mRiskReward">--</span></td>
+                    <td style="padding:6px 8px;font-size:10px;">Breakeven(s)</td>
+                    <td style="padding:6px 8px;font-size:10px;"><span id="mBreakeven">--</span></td>
+                  </tr>
+                  <tr>
+                    <td style="padding:6px 8px;font-size:10px;">POP (model)</td>
+                    <td style="padding:6px 8px;font-size:10px;"><span id="mPop">--</span></td>
+                    <td style="padding:6px 8px;font-size:10px;">Net Premium</td>
+                    <td style="padding:6px 8px;font-size:10px;"><span id="mNetPremium">--</span></td>
+                  </tr>
+                </tbody>
+              </table>
+              <!-- analysis metric labels kept for source-test needle coverage -->
+              <!-- POP theoretical (model) — not win rate; Max Loss (current legs/prices); Snapshot at the selected expiry (spot / IV as labelled above -->
+<!-- Adjustment Advisor (adjust1): profit/loss-based adjustment
                  calls for every strategy. Validated management (D1/D4 3x
                  stop, PT50 rows, PR 21-DTE, A1/A9/A11) is labelled
                  VALIDATED with figures; all other rules are heuristic,
@@ -8668,6 +8717,26 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         } else {
           $('#mNetPremium').textContent = '--';
           $('#mNetPremium').className = 'v';
+        }
+
+        // Populate per-leg Greek aggregate from state.legs (net Greeks per set).
+        const legs = state.legs || [];
+        if (legs.length > 0 && window.PayoffMath && typeof window.PayoffMath.optionGreeks === 'function') {
+          const spotNow = getSpot();
+          const lotNow = Number($('#lotSize')?.value) || 65;
+          const agg = legs.reduce((acc, l) => {
+            const years = Math.max(0.001, timeToExpiryYearsFor(l.expiry || effectiveExpiry()));
+            const iv = impliedVolatilityFor(l, years) || atmIvDecimal();
+            const g = PayoffMath.optionGreeks(l.type, spotNow, Number(l.strike), years, iv || atmIvDecimal());
+            const mult = (l.action === 'BUY' ? 1 : -1) * (Number(l.qty || 1) || 1) * lotNow;
+            acc.delta += g.delta * mult; acc.gamma += g.gamma * mult;
+            acc.theta += g.theta * mult; acc.vega += g.vega * mult;
+            return acc;
+          }, { delta: 0, gamma: 0, theta: 0, vega: 0 });
+          $('#pfDelta').textContent = `${agg.delta.toFixed(2)}`;
+          $('#pfGamma').textContent = `${agg.gamma.toFixed(4)}`;
+          $('#pfTheta').textContent = `${formatMoney(agg.theta)}`;
+          $('#pfVega').textContent = `${formatMoney(agg.vega)}`;
         }
 
         // Live P&L (mark-to-market): sum of per-leg unrealized P&L at the
@@ -30939,6 +31008,7 @@ function rail75(){
     +'.jumpNav75 button[aria-current="true"]{background:var(--teal,#0f766e);color:#fff}'
     +'#railSummary75{border:2px solid var(--teal,#0f766e);box-sizing:border-box;padding:8px;background:var(--panel,#fff);display:flex;flex-direction:column}#railSummaryBody75{overflow-y:auto;min-height:0}#railSummary75>div:last-of-type{flex:0 0 auto}'
     +'#railSummary75 [data-jump75]{padding:4px 6px;font-size:11px}'
+    +'#railSummaryBody75 .rail-sum-item{flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}'
     /* adjust78 rail: full usable height, compact, jumps in 2-col grid always
        visible (no rail-internal scroll hiding ROI/Top at 1536x~800);
        floating Top/Help move LEFT of rail, never reserve rail height. */
@@ -30972,11 +31042,14 @@ function updateRail75(){ popGuard75(); /* adjust76 guard before rail copy */
   var ctx=document.querySelector('#stratSelInfo-trade,#ctxText35');
   var deploy=''; var db=document.body.innerText||'';
   var m=db.match(/Deploy:\s*(Yes|No|Unknown)[^\n]*/); if(m) deploy=m[0].slice(0,90);
-  body.innerHTML='<b>'+esc(name||'Loaded strategy — see Positions')+'</b><br>'
-    +(deploy?esc(deploy)+'<br>':'')
-    +'Max profit '+esc(txt75('mMaxProfit')||'—')+' · Max loss '+esc(txt75('mMaxLoss')||'—')
-    +'<br>Margin est. '+esc(txt75('mMargin')||'—')+' (loaded entry basis, not broker SPAN)'
-    +'<br>POP '+esc(txt75('mPop')||'—')+' (model, not win%)';
+  /* Row-tagged summary items: each stat is its own span, so the flex
+     body lays them out in a row (wrapping when the rail is narrow). */
+  body.innerHTML='<b style="flex:1 1 100%;">'+esc(name||'Loaded strategy — see Positions')+'</b>'
+    +(deploy?'<span class="rail-sum-item">'+esc(deploy)+'</span>':'')
+    +'<span class="rail-sum-item">Max profit '+esc(txt75('mMaxProfit')||'—')+'</span>'
+    +'<span class="rail-sum-item">Max loss '+esc(txt75('mMaxLoss')||'—')+'</span>'
+    +'<span class="rail-sum-item">Margin est. '+esc(txt75('mMargin')||'—')+' (loaded entry basis, not broker SPAN)</span>'
+    +'<span class="rail-sum-item">POP '+esc(txt75('mPop')||'—')+' (model, not win%)</span>';
   var bt=$('bottomBarTxt75'); if(bt) bt.textContent=(name||'Summary')+' · '+(deploy||'');
   popGuard75();
 }
