@@ -8,20 +8,19 @@ const LOT = Number(process.env.NIFTY_AUDIT_LOT_SIZE || P.CONFIG.LOT_SIZE);
 const SPOT = Number(process.env.NIFTY_AUDIT_SPOT || P.CONFIG.FALLBACK_SPOT);
 const DAYS = Number(process.env.NIFTY_AUDIT_DAYS || 30);
 const VOL = Number(process.env.NIFTY_AUDIT_IV || P.CONFIG.DEFAULT_IV);
-const ATM = Math.round(SPOT / P.CONFIG.STRIKE_STEP) * P.CONFIG.STRIKE_STEP;
 
 if (!Array.isArray(T)) throw new TypeError('Template input must be a JSON array.');
 for (const [name, value] of Object.entries({ LOT, SPOT, DAYS, VOL })) {
   if (!Number.isFinite(value) || value <= 0) throw new RangeError(`${name} must be a finite positive number.`);
 }
 
-function independentTailCheck(legs) {
+function independentTailCheck(legs, lotSize = LOT) {
   const pnl = (spot) => legs.reduce((sum, leg) => {
     const intrinsic = leg.type === 'CE'
       ? Math.max(0, spot - leg.strike)
       : Math.max(0, leg.strike - spot);
     const signed = leg.action === 'BUY' ? 1 : -1;
-    return sum + signed * leg.qty * LOT * (intrinsic - leg.entryPrice);
+    return sum + signed * leg.qty * lotSize * (intrinsic - leg.entryPrice);
   }, 0);
   const highTail = pnl(1_000_000) - pnl(999_000);
   const epsilon = 1e-3;
@@ -53,6 +52,16 @@ for (const [index, template] of T.entries()) {
     continue;
   }
 
+  const strategySpot = Number.isFinite(Number(template.spot)) && Number(template.spot) > 0
+    ? Number(template.spot) : SPOT;
+  const strategyDays = Number.isFinite(Number(template.days)) && Number(template.days) > 0
+    ? Number(template.days) : DAYS;
+  const strategyVol = Number.isFinite(Number(template.iv)) && Number(template.iv) > 0
+    ? Number(template.iv) : VOL;
+  const strategyLot = Number.isFinite(Number(template.lotSize)) && Number(template.lotSize) > 0
+    ? Number(template.lotSize) : LOT;
+  const strategyAtm = Math.round(strategySpot / P.CONFIG.STRIKE_STEP) * P.CONFIG.STRIKE_STEP;
+
   const malformed = [];
   const legs = rawLegs.map((tuple, legIndex) => {
     if (!Array.isArray(tuple) || tuple.length < 4) {
@@ -66,8 +75,8 @@ for (const [index, template] of T.entries()) {
     if (!Number.isFinite(Number(qty)) || Number(qty) <= 0) malformed.push(`leg ${legIndex + 1}: quantity must be positive`);
     if (!['BUY', 'SELL'].includes(action) || !['CE', 'PE'].includes(type)
       || !Number.isFinite(Number(offset)) || !Number.isFinite(Number(qty)) || Number(qty) <= 0) return null;
-    const strike = ATM + Number(offset);
-    const entryPrice = P.optionModelPrice(type, SPOT, strike, DAYS / 365, VOL, P.CONFIG.RISK_FREE_RATE);
+    const strike = strategyAtm + Number(offset);
+    const entryPrice = P.optionModelPrice(type, strategySpot, strike, strategyDays / 365, strategyVol, P.CONFIG.RISK_FREE_RATE);
     if (!Number.isFinite(entryPrice) || entryPrice < 0) malformed.push(`leg ${legIndex + 1}: model entry price unavailable`);
     return { action, type, strike, qty: Number(qty), entryPrice };
   });
@@ -78,11 +87,11 @@ for (const [index, template] of T.entries()) {
     continue;
   }
 
-  const validation = P.validateStrategy(legs, SPOT, LOT);
-  const stats = P.computePayoffStats({ legs, lotSize: LOT, spot: SPOT, years: DAYS / 365, vol: VOL });
-  const tail = independentTailCheck(legs);
+  const validation = P.validateStrategy(legs, strategySpot, strategyLot);
+  const stats = P.computePayoffStats({ legs, lotSize: strategyLot, spot: strategySpot, years: strategyDays / 365, vol: strategyVol });
+  const tail = independentTailCheck(legs, strategyLot);
   const netPremium = legs.reduce((sum, leg) =>
-    sum + (leg.action === 'SELL' ? 1 : -1) * leg.qty * leg.entryPrice * LOT, 0);
+    sum + (leg.action === 'SELL' ? 1 : -1) * leg.qty * leg.entryPrice * strategyLot, 0);
   const tailAgrees = (stats.maxProfit === null) === tail.unlimitedProfit
     && (stats.maxLoss === null) === tail.unlimitedLoss;
   const declaredUnlimited = String(template.risk || '').toLowerCase() === 'unlimited';
@@ -112,6 +121,10 @@ for (const [index, template] of T.entries()) {
   rows.push({
     strategy: name,
     group: template.group || '-',
+    spot: strategySpot,
+    days: strategyDays,
+    iv: strategyVol,
+    lotSize: strategyLot,
     legs: legs.length,
     netPremium: Math.round(netPremium),
     maxProfit: stats.maxProfit === null ? 'UNLIMITED' : Math.round(stats.maxProfit),
