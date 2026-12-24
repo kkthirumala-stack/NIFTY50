@@ -30,9 +30,9 @@ python -m unittest nifty_quant.test_sizing_safety
 
 ### 2. Runtime strategy catalogue and template audit hardening
 
-The main builder now exposes a read-only runtime catalogue to its CI audit. The new `scripts/audit-live-templates.js` opens the actual `/classic` application in Playwright and extracts the live strategy arrays; it does not treat the older 23-row snapshot as the full library. Dynamic builders with no static legs are reported separately for runtime-generated-leg verification.
+The main builder and ratio builder now expose read-only runtime catalogues to CI. The new `scripts/audit-live-templates.js` opens `/classic` and `/ratio` in Playwright and extracts the actual UI strategy definitions. It audits the main builder's runtime entries plus all 192 ratio-builder combinations across FRONT/BACK, four breakeven modes, wing on/off, and 30D/45D horizons. Multi-expiry and conditional builders are reported separately for scenario-specific verification; the old 23-row JSON snapshot is retained as an additional regression source.
 
-The audit distinguishes a malformed or undisclosed unlimited-loss structure (failure) from a strategy that explicitly declares unlimited risk (risk review). A declared unlimited-risk strategy is never labelled defined-risk or silently treated as safe. The checked-in snapshot now explicitly discloses the five structures whose tail losses were detected.
+The audit distinguishes malformed or undisclosed unlimited call-side loss (failure) from an explicitly disclosed unlimited-risk strategy (risk review). It uses each generated strategy's own spot, DTE, IV, and lot size. It also treats short-put losses as bounded at spot zero, rather than incorrectly calling them mathematically unlimited. A conservative unlimited-risk label remains a review item when a static same-expiry payoff is bounded, because operational hedge-roll risk may be path-dependent. The checked-in snapshot now explicitly discloses the five legacy structures with unlimited-loss tails.
 
 Updated `scripts/audit-templates.js`:
 
@@ -47,7 +47,7 @@ Updated `scripts/audit-templates.js`:
 - Prints risk score, warnings count, breakevens, max profit/loss, and explicit pass/fail status.
 - Supports controlled audit assumptions through `NIFTY_AUDIT_SPOT`, `NIFTY_AUDIT_LOT_SIZE`, `NIFTY_AUDIT_DAYS`, and `NIFTY_AUDIT_IV`.
 
-Added `scripts/audit-templates.test.js` for a defined-risk spread, an undisclosed naked short call, an explicitly disclosed unlimited-risk strategy, dynamic builders, and malformed/empty templates. Added it to `npm test`. CI now runs both snapshot and live-catalogue audits.
+Added `scripts/audit-templates.test.js` for defined-risk spreads, short puts, naked short calls, explicit and conservative unlimited-risk labels, per-strategy market assumptions, dynamic builders, and malformed/empty templates. Added a browser regression asserting the ratio builder marks short-put ratios as bounded while retaining unlimited risk for uncovered short calls. Added it to `npm test`. CI now runs both snapshot and live-catalogue audits.
 
 ## Important limitations found during review
 
@@ -92,7 +92,7 @@ This corrects fee arithmetic under the repository's configured rates; it does no
 - Source changes committed to the working branch: yes.
 - Automated tests added: yes.
 - GitHub Actions on the earlier revision: 452 Node tests passed; Python sizing tests passed, including the new transaction-cost accounting tests.
-- The mobile smoke test identified a ratio-page horizontal overflow at 320px; a grid/flex min-width fix has been committed and a diagnostic rerun is pending.
-- Current revision: full CI, mobile smoke checks, snapshot audit, and live runtime catalogue audit pending.
+- The mobile smoke test identified and then verified a fix for ratio-page horizontal overflow at 320px; the 390px and 320px checks passed on the responsive CSS revision.
+- Latest revision: rerun pending for the expanded 192-case ratio catalogue, short-put risk regression, per-strategy audit assumptions, and final Node/Python suite.
 - Full strategy catalogue verification: pending the new Playwright runtime audit; dynamic builders are reported separately.
 - `main` branch: one helper-only commit (`ee48430`) was created directly by GitHub's file-creation operation; it adds an unused audit script and does not alter application behavior. The working branch now includes that commit and carries the updated version. No production deployment has been verified.
