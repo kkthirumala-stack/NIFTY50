@@ -13384,6 +13384,23 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         return t.name.toLowerCase().includes(q) || String(t.group || '').toLowerCase().includes(q);
       }
       function allBucketRows() { return [...templates45, ...templates75, ...templatesPB, ...templatesPR, ...templatesSM, ...templatesMG, ...templatesCV, ...templatesADJ, ...templatesIV, ...templatesOI, ...templatesWK]; }
+      // Stable, read-only export used by CI to audit the actual runtime
+      // strategy catalogue rather than the older checked-in JSON snapshot.
+      window.__NIFTY_STRATEGY_CATALOGUE = function () {
+        const rows = [...templates, ...allBucketRows()];
+        return rows.map((t) => ({
+          name: String(t.name || ''),
+          group: String(t.group || ''),
+          risk: String(t.risk || ''),
+          pop: Number.isFinite(Number(t.pop)) ? Number(t.pop) : null,
+          legs: Array.isArray(t.legs) ? t.legs.map((leg) => Array.isArray(leg) ? leg.slice(0, 4) : leg) : null,
+          dynamicKind: t.eventPlay ? 'event-play'
+            : t.ivRankSelector ? 'iv-rank'
+            : (t.callOiSelector || t.callOiAnchor || t.callOiWall) ? 'call-oi'
+            : (t.legsFactory || t.dynamicBuilder) ? 'dynamic-builder' : '',
+          note: String(t.note || '').slice(0, 500)
+        }));
+      };
       // ── Per-template deploy signal (live chain IV share / PCR / VIX) ──
       // Guide §7 open item: turn the market readings the builder already
       // computes into a one-line deploy verdict per template, shown under
