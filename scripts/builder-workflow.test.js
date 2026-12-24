@@ -209,7 +209,18 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
     // Run one strategy through the actual expiry-backtest button using a
     // short sampled window, rather than only unit-testing the math module.
     await page.evaluate(async (name) => {
-      try { if (window.historyLoadPromise) await window.historyLoadPromise; } catch (_) {}
+      // Use the repository's daily spot/IV CSV as the deterministic fixture.
+      // The separate 610k-row option-quote enhancement is intentionally skipped
+      // here so this integration test verifies the model-priced backtest path
+      // without waiting for an optional quote-history parse.
+      window.__quotesSkip76 = true;
+      let csvResponse = await fetch('/chain-data-daily.csv', { cache: 'no-store' });
+      if (!csvResponse.ok) csvResponse = await fetch('/chain-data.csv', { cache: 'no-store' });
+      if (!csvResponse.ok) throw new Error('Historical CSV fixture could not be loaded for the backtest test');
+      const csvText = await csvResponse.text();
+      window.historicalCsv = BacktestCore.parseCsv(csvText);
+      window.historicalCsv.observations.sort((a, b) => a.iso.localeCompare(b.iso));
+      window.historyLoadPromise = Promise.resolve(window.historicalCsv);
       const observations = window.historicalCsv?.observations || [];
       const period = document.getElementById('btPeriod');
       const speed = document.getElementById('btSpeedMode');
