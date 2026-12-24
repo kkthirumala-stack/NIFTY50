@@ -228,14 +228,17 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
       return {
         width: window.innerWidth,
         scrollWidth: document.documentElement.scrollWidth,
+        rail: rect('mainPanel-trade') && (() => { const r=document.querySelector('#mainPanel-trade .rail')?.getBoundingClientRect(); return r ? {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height} : null; })(),
         positions: rect('positionsPanel'),
         street: rect('viewPayoff'),
         chart: rect('payoffChartBox'),
         advisor: rect('adjBody')
       };
     });
-    assert.ok(mobileGeometry.positions && mobileGeometry.chart && mobileGeometry.street,
-      'mobile Trade Left should keep both positions and payoff panels present');
+    assert.ok(mobileGeometry.rail && mobileGeometry.positions && mobileGeometry.chart && mobileGeometry.street,
+      'mobile Trade Left should keep strategy picker, positions and payoff panels present');
+    assert.ok(mobileGeometry.rail.top < mobileGeometry.positions.top && mobileGeometry.rail.height <= 280,
+      'mobile strategy picker should stay compact above the positions panel: ' + JSON.stringify(mobileGeometry));
     assert.ok(mobileGeometry.positions.left >= -1 && mobileGeometry.positions.right <= mobileGeometry.width + 1,
       'mobile positions panel must fit the viewport: ' + JSON.stringify(mobileGeometry));
     assert.ok(mobileGeometry.chart.left >= -1 && mobileGeometry.chart.right <= mobileGeometry.width + 1,
