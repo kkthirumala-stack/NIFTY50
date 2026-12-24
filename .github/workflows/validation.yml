@@ -1,0 +1,51 @@
+name: NIFTY50 validation
+
+on:
+  push:
+    branches: [main, "codex/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    name: Node tests and strategy audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Run automated tests
+        run: npm test
+      - name: Run desktop and mobile browser smoke tests
+        run: npm run test:local
+      - name: Audit checked-in strategy snapshot
+        run: npm run audit:templates
+      - name: Audit live runtime strategy catalogue
+        run: npm run audit:live
+
+  python-risk:
+    name: Python position sizing safety tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip numpy pandas scipy requests tqdm
+      - name: Run risk sizing regression tests
+        run: python -m unittest nifty_quant.test_sizing_safety nifty_quant.test_backtest_costs

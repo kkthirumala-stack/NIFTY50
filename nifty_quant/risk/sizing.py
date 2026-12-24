@@ -262,30 +262,77 @@ class PositionSizer:
         correlation_adj: float = 1.0,
         method: SizingMethod = None
     ) -> SizingResult:
-        """Calculate optimal position size"""
+        """Calculate a risk- and margin-constrained position size.
 
-        method = method or SizingMethod(self.config.kelly_fraction > 0 and "quarter_kelly" or "fixed_risk")
-        warnings = []
+        A zero-lot result means the trade does not satisfy the configured
+        risk/margin constraints. Never force a minimum lot past either cap.
+        """
+        method = method or (
+            SizingMethod.QUARTER_KELLY
+            if self.config.kelly_fraction > 0 else SizingMethod.FIXED_RISK
+        )
+        warnings: List[str] = []
 
-        # Base margin required
-        margin_required = self.margin_calc.total_margin(position, spot)
-        margin_with_buffer = margin_required * (1 + self.config.margin_buffer_pct)
+        inputs = {
+            "spot": spot,
+            "current_vix": current_vix,
+            "current_drawdown": current_drawdown,
+            "realized_vol": realized_vol,
+            "correlation_adj": correlation_adj,
+            "capital": self.config.capital,
+        }
+        for name, value in inputs.items():
+            if not np.isfinite(value):
+                raise ValueError(f"{name} must be a finite number")
+        if spot <= 0 or self.config.capital <= 0:
+            raise ValueError("spot and capital must be greater than zero")
+        if current_vix < 0 or realized_vol < 0:
+            raise ValueError("VIX and realized volatility cannot be negative")
+        if not 0 <= current_drawdown <= 1:
+            raise ValueError("current_drawdown must be between 0 and 1")
+        if not 0 <= correlation_adj <= 1:
+            raise ValueError("correlation_adj must be between 0 and 1")
+        for name in ("max_risk_per_trade_pct", "max_portfolio_risk_pct"):
+            limit = float(getattr(self.config, name))
+            if not np.isfinite(limit) or not 0 <= limit <= 1:
+                raise ValueError(f"{name} must be between 0 and 1")
 
-        # Method 1: Fixed Risk
+        margin_required = float(self.margin_calc.total_margin(position, spot))
+        if not np.isfinite(margin_required) or margin_required < 0:
+            raise ValueError("calculated margin must be finite and non-negative")
+        margin_buffer_pct = float(self.config.margin_buffer_pct)
+        if not np.isfinite(margin_buffer_pct) or margin_buffer_pct < 0:
+            raise ValueError("margin_buffer_pct must be finite and non-negative")
+        margin_per_lot = margin_required * (1 + margin_buffer_pct)
+
+        try:
+            risk_per_lot = float(position.max_loss)
+        except (TypeError, ValueError):
+            risk_per_lot = float("nan")
+        if not np.isfinite(risk_per_lot) or risk_per_lot <= 0:
+            warnings.append(
+                "Sizing blocked: position has no finite, positive max_loss. "
+                "Define and validate strategy risk before sizing."
+            )
+            return SizingResult(
+                lots=0, risk_amount=0.0, risk_pct=0.0,
+                margin_required=0.0, margin_pct=0.0,
+                method_used=method, kelly_fraction=0.0,
+                vix_multiplier=1.0, drawdown_multiplier=1.0,
+                correlation_multiplier=correlation_adj,
+                final_multiplier=1.0, warnings=warnings
+            )
+
         if method == SizingMethod.FIXED_RISK:
-            risk_amount = self.config.capital * self.config.max_risk_per_trade_pct
-            lots_by_risk = int(risk_amount / max(position.max_loss, 1)) if position.max_loss > 0 else self.config.min_lots
-            lots = np.clip(lots_by_risk, self.config.min_lots, self.config.max_lots)
+            risk_budget = self.config.capital * self.config.max_risk_per_trade_pct
+            lots = int(risk_budget / risk_per_lot)
 
-        # Method 2: Kelly-based
         elif method in [SizingMethod.KELLY, SizingMethod.HALF_KELLY, SizingMethod.QUARTER_KELLY]:
             fraction = {
                 SizingMethod.KELLY: 1.0,
                 SizingMethod.HALF_KELLY: 0.5,
                 SizingMethod.QUARTER_KELLY: 0.25
             }[method]
-
-            # Calculate Kelly from history
             if len(self.trade_history) >= 20:
                 win_rate = sum(1 for t in self.trade_history if t.win) / len(self.trade_history)
                 wins = [t for t in self.trade_history if t.win]
@@ -293,28 +340,23 @@ class PositionSizer:
                 avg_win = np.mean([t.net_pnl_after_costs for t in wins]) if wins else 5000
                 avg_loss = abs(np.mean([t.net_pnl_after_costs for t in losses])) if losses else 4000
             else:
-                win_rate = 0.60
-                avg_win = 5000
-                avg_loss = 4000
-
+                win_rate, avg_win, avg_loss = 0.60, 5000, 4000
+                warnings.append(
+                    "Kelly sizing uses fallback assumptions because fewer than "
+                    "20 completed trades are available."
+                )
             kelly_f = self.kelly.fractional_kelly(win_rate, avg_win, avg_loss, fraction)
+            lots = int((self.config.capital * kelly_f) / risk_per_lot)
 
-            # Convert to lots
-            risk_per_lot = position.max_loss if position.max_loss > 0 else 10000
-            kelly_risk = self.config.capital * kelly_f
-            lots = int(kelly_risk / risk_per_lot)
-            lots = np.clip(lots, self.config.min_lots, self.config.max_lots)
-
-        # Method 3: VIX Parity
         elif method == SizingMethod.VIX_PARITY:
-            base_lots = self.config.capital / (self.config.margin_per_lot * (1 + self.config.margin_buffer_pct))
+            denominator = self.config.margin_per_lot * (1 + margin_buffer_pct)
+            if not np.isfinite(denominator) or denominator <= 0:
+                raise ValueError("margin_per_lot must be finite and greater than zero")
+            base_lots = self.config.capital / denominator
             vix_mult = self.vix_parity.get_multiplier(current_vix)
             lots = int(base_lots * vix_mult)
-            lots = np.clip(lots, self.config.min_lots, self.config.max_lots)
 
-        # Method 4: Hybrid (Kelly + VIX + Drawdown)
         elif method == SizingMethod.HYBRID:
-            # Start with quarter Kelly
             if len(self.trade_history) >= 20:
                 win_rate = sum(1 for t in self.trade_history if t.win) / len(self.trade_history)
                 wins = [t for t in self.trade_history if t.win]
@@ -322,46 +364,58 @@ class PositionSizer:
                 avg_win = np.mean([t.net_pnl_after_costs for t in wins]) if wins else 5000
                 avg_loss = abs(np.mean([t.net_pnl_after_costs for t in losses])) if losses else 4000
             else:
-                win_rate = 0.60
-                avg_win = 5000
-                avg_loss = 4000
-
+                win_rate, avg_win, avg_loss = 0.60, 5000, 4000
+                warnings.append(
+                    "Hybrid sizing uses fallback Kelly assumptions because fewer "
+                    "than 20 completed trades are available."
+                )
             kelly_f = self.kelly.fractional_kelly(win_rate, avg_win, avg_loss, 0.25)
             kelly_risk = self.config.capital * kelly_f
-
-            # Apply VIX parity
             vix_mult = self.vix_parity.get_multiplier(current_vix)
-
-            # Apply drawdown control
             dd_mult = self.drawdown_ctrl.get_multiplier(current_drawdown)
-
-            # Apply correlation adjustment
             corr_mult = correlation_adj
-
             final_mult = vix_mult * dd_mult * corr_mult
-            adjusted_risk = kelly_risk * final_mult
+            lots = int((kelly_risk * final_mult) / risk_per_lot)
 
-            risk_per_lot = position.max_loss if position.max_loss > 0 else 10000
-            lots = int(adjusted_risk / risk_per_lot)
-            lots = np.clip(lots, self.config.min_lots, self.config.max_lots)
-
-        # Method 5: Fixed Lots
         else:
-            lots = self.config.min_lots
+            lots = int(self.config.min_lots)
 
-        # Final margin check
-        total_margin = margin_with_buffer * lots
-        max_allowed_margin = self.config.capital * self.config.max_portfolio_risk_pct if hasattr(self.config, 'max_portfolio_risk_pct') else self.config.capital * 0.6
+        raw_max_lots = float(self.config.max_lots)
+        raw_min_lots = float(self.config.min_lots)
+        if (not np.isfinite(raw_min_lots) or not np.isfinite(raw_max_lots)
+            or not raw_min_lots.is_integer() or not raw_max_lots.is_integer()):
+            raise ValueError("lot limits must be finite whole numbers")
+        max_lots = int(raw_max_lots)
+        min_lots = int(raw_min_lots)
+        if min_lots < 1 or max_lots < min_lots:
+            raise ValueError("lot limits must satisfy 1 <= min_lots <= max_lots")
+        requested_lots = max(0, min(int(lots), max_lots))
+        if 0 < requested_lots < min_lots:
+            requested_lots = 0
+            warnings.append("Calculated size is below min_lots; no position will be opened.")
 
-        if total_margin > max_allowed_margin:
-            lots = max(1, int(max_allowed_margin / margin_with_buffer))
-            warnings.append(f"Reduced lots due to margin limit: {lots}")
+        max_allowed_margin = self.config.capital * self.config.max_portfolio_risk_pct
+        if not np.isfinite(max_allowed_margin) or max_allowed_margin < 0:
+            raise ValueError("max_portfolio_risk_pct must produce a non-negative finite limit")
+        if margin_per_lot > 0:
+            affordable_lots = int(max_allowed_margin // margin_per_lot)
+            allowed_lots = min(requested_lots, affordable_lots)
+        else:
+            allowed_lots = requested_lots
 
-        # Ensure minimum lots
-        lots = max(lots, self.config.min_lots)
+        if allowed_lots < requested_lots:
+            warnings.append(
+                f"Reduced size from {requested_lots} to {allowed_lots} lot(s) "
+                "to respect the portfolio margin limit."
+            )
+        if 0 < allowed_lots < min_lots:
+            allowed_lots = 0
+            warnings.append("Margin limit cannot fund the configured minimum lot; trade blocked.")
 
-        # Calculate final metrics
-        risk_amount = lots * (position.max_loss if position.max_loss > 0 else 10000)
+        # Recompute all displayed values from the final allowed lot count.
+        lots = int(allowed_lots)
+        total_margin = margin_per_lot * lots
+        risk_amount = risk_per_lot * lots
         risk_pct = risk_amount / self.config.capital
         margin_pct = total_margin / self.config.capital
 
@@ -372,11 +426,11 @@ class PositionSizer:
             margin_required=total_margin,
             margin_pct=margin_pct,
             method_used=method,
-            kelly_fraction=kelly_f if 'kelly_f' in locals() else 0,
-            vix_multiplier=vix_mult if 'vix_mult' in locals() else 1.0,
-            drawdown_multiplier=dd_mult if 'dd_mult' in locals() else 1.0,
-            correlation_multiplier=corr_mult if 'corr_mult' in locals() else 1.0,
-            final_multiplier=final_mult if 'final_mult' in locals() else 1.0,
+            kelly_fraction=kelly_f if "kelly_f" in locals() else 0.0,
+            vix_multiplier=vix_mult if "vix_mult" in locals() else 1.0,
+            drawdown_multiplier=dd_mult if "dd_mult" in locals() else 1.0,
+            correlation_multiplier=corr_mult if "corr_mult" in locals() else 1.0,
+            final_multiplier=final_mult if "final_mult" in locals() else 1.0,
             warnings=warnings
         )
 

@@ -65,6 +65,7 @@ async function main() {
       { url: `${baseUrl}/portfolio`, label: 'Portfolio (/portfolio)' },
       { url: `${baseUrl}/backtest`, label: 'Backtest (/backtest)' },
       { url: `${baseUrl}/ladder`, label: 'Ladder (/ladder)' },
+      { url: `${baseUrl}/gemini-review`, label: 'Gemini review (/gemini-review)' },
     ];
 
     for (const { url, label } of pagesToCheck) {
@@ -83,7 +84,41 @@ async function main() {
       let failed = false;
       try {
         await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
-        await page.waitForTimeout(2000);
+        await page.waitForTimeout(1200);
+        // Check the narrow mobile breakpoints used by common phones. A
+        // horizontally scrollable data table is fine; the document itself
+        // must not become wider than the viewport.
+        for (const width of [390, 320]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.waitForTimeout(100);
+          const layout = await page.evaluate(() => {
+            const viewport = document.documentElement.clientWidth;
+            const documentWidth = Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth || 0);
+            const describe = (el) => {
+              const rect = el.getBoundingClientRect();
+              return {
+                tag: el.tagName.toLowerCase(), id: el.id || '',
+                className: typeof el.className === 'string' ? el.className.slice(0, 120) : '',
+                left: Math.round(rect.left), right: Math.round(rect.right),
+                width: Math.round(rect.width), clientWidth: el.clientWidth,
+                scrollWidth: el.scrollWidth, overflowX: getComputedStyle(el).overflowX
+              };
+            };
+            const offenders = [...document.querySelectorAll('body *')]
+              .map(describe)
+              .filter((el) => el.right > viewport + 2 && el.width > 0)
+              .sort((a, b) => b.right - a.right)
+              .slice(0, 6);
+            const table = document.querySelector('#backtestTableBody')?.closest('table');
+            const parents = [];
+            for (let el = table?.parentElement; el && parents.length < 6; el = el.parentElement) parents.push(describe(el));
+            return { viewport, document: documentWidth, offenders, parents };
+          });
+          if (layout.document > layout.viewport + 2) {
+            errors.push(`layout overflow at ${width}px: document ${layout.document}px vs viewport ${layout.viewport}px; offenders=${JSON.stringify(layout.offenders)}`);
+          }
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
       } catch (err) {
         failed = true;
         errors.push(`navigation: ${err.message.split('\n')[0]}`);

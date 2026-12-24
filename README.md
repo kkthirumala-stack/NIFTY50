@@ -36,13 +36,14 @@ This app needs a Node.js server for `/api/option-chain`; GitHub Pages alone only
 1. Create a GitHub repository and push the files in this project folder to it. Do not include `.env` files or credentials.
 2. In Render, choose **New → Blueprint** and connect that GitHub repository.
 3. Review the `nifty-strategy-builder` web service and deploy it using the free plan.
-4. Open the Render URL after the deployment health check passes.
+4. The Blueprint targets `main` and uses `autoDeployTrigger: checksPass`: after the service is linked and the Blueprint is synced, Render deploys main-branch commits only after the repository's GitHub checks pass.
+5. Open the Render URL after the deployment health check passes.
 
-Render's free service may sleep when idle, so the first visit or NSE refresh can take longer. Live data availability depends on NSE access and may be limited outside market hours.
+Render's free service may sleep when idle, so the first visit or NSE refresh can take longer. Live data availability depends on NSE access and may be limited outside market hours. A GitHub merge alone cannot prove that Render is connected; confirm the service's Deploys page shows the new commit.
 
 ## Verification
 
-Run `npm test` for HTTP routes, option-chain error handling, payoff calculations, historical data handling, simulation accounting, and page-load checks (Playwright). Run `npm run test:local` to verify every served page loads with zero JS errors against a locally spawned server. The test suite runs in GitHub Actions. These checks do not establish historical execution or future profitability.
+Run `npm test` for HTTP routes, option-chain error handling, payoff calculations, historical data handling, simulation accounting, and page-load checks (Playwright). Run `npm run test:local` to verify every served page loads with zero JS errors and no document-level horizontal overflow at mobile widths. `npm run audit:templates` checks the checked-in snapshot; `npm run audit:live` extracts and audits the actual runtime strategy catalogues from the main builder and the ratio builder. The Python sizing safety tests run with `python -m unittest nifty_quant.test_sizing_safety nifty_quant.test_backtest_costs`. These checks run in GitHub Actions and do not establish historical execution or future profitability.
 
 ## Optional Gemini analysis
 

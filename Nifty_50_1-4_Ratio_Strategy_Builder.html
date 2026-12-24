@@ -252,7 +252,31 @@
     [class*="text-cyan-2"], [class*="text-cyan-3"], [class*="text-cyan-4"] { color: #0e7490 !important; }
     [class*="text-blue-2"], [class*="text-blue-3"], [class*="text-blue-4"] { color: #1d4ed8 !important; }
     [class*="text-purple-2"], [class*="text-purple-3"], [class*="text-purple-4"] { color: #6d28d9 !important; }
-  </style>
+  
+    /* Shared responsive/accessibility polish */
+    html { scroll-behavior: smooth; }
+    img, canvas, svg, video { max-width: 100%; }
+    button, input, select, textarea { max-width: 100%; touch-action: manipulation; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--teal, var(--blue, #2563eb)); outline-offset: 2px;
+    }
+    :where(.table-wrap, .table-container, .table-scroll, .chain-wrap, .payoff-wrap) {
+      max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+    }
+    :where(.card, .panel, .board, .section, .container, .app, main) { min-width: 0; }
+    @media (max-width: 640px) {
+      :where(.grid-main, .workspace, .main-grid, .content-grid) { grid-template-columns: minmax(0, 1fr) !important; }
+      :where(.header, .topbar, .toolbar, .actions, .nav, .controls) { flex-wrap: wrap; }
+      :where(button, input, select, textarea) { min-height: 40px; }
+      :where(.container, .app, .shell, main) { max-width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+
+    /* Allow grid/flex children and form controls to shrink at phone widths. */
+    :where(.grid, .flex, .grid > *, .flex > *, input, select, textarea) { min-width: 0; }
+</style>
 </head>
 <body class="min-h-screen p-3 md:p-5">
   <div class="max-w-7xl mx-auto space-y-4">
@@ -980,7 +1004,9 @@
       const netCallQty = legs.filter(l => l.type === 'CE').reduce((a, l) => a + (l.side === 'BUY' ? l.qty : -l.qty), 0);
       const netPutQty  = legs.filter(l => l.type === 'PE').reduce((a, l) => a + (l.side === 'BUY' ? l.qty : -l.qty), 0);
       const unlimitedProfit = netCallQty > 0;
-      const unlimitedLoss   = netCallQty < 0 || netPutQty < 0;
+      // A short call has unbounded loss as spot rises. A short put's
+      // loss is bounded at spot = 0, so it is high-risk but not unlimited.
+      const unlimitedLoss   = netCallQty < 0;
 
       let pop = 0.50;
       if (breakevens.length === 0) {
@@ -1183,6 +1209,75 @@
 
       twoStrategies = twoStrategies.map(s => ({ ...s, evalRes: evaluateLegs(s.legs, params) }));
       downsideStrategies = downsideStrategies.map(s => ({ ...s, evalRes: evaluateLegs(s.legs, params) }));
+
+      // Read-only export for CI: audit the generated core and downside
+      // structures at the current ratio-builder settings.
+      window.__NIFTY_RATIO_STRATEGY_CATALOGUE = function () {
+        const current = getMarketParams();
+        const currentAtm = Math.round(current.spot / 50) * 50;
+        const modeLabel = [
+          document.getElementById('ratioModeSelect').value,
+          document.getElementById('beWidenerSelect').value,
+          document.getElementById('autoTailWingToggle').checked ? 'WING' : 'NO-WING',
+          `${current.dte}D`
+        ].join(' / ');
+        return [...twoStrategies, ...downsideStrategies].map((strategy) => {
+          const expiries = [...new Set(strategy.legs.map((leg) => leg.expiry))];
+          const multiExpiry = expiries.length > 1;
+          return {
+            name: `Ratio builder — ${modeLabel} — ${strategy.name}`,
+            group: 'Ratio builder',
+            risk: strategy.evalRes.unlimitedLoss ? 'Unlimited' : 'Defined',
+            spot: current.spot,
+            days: current.dte,
+            iv: current.iv,
+            lotSize: current.lotSize,
+            legs: multiExpiry ? null : strategy.legs.map((leg) => [
+              leg.side, leg.type, Math.round(leg.strike - currentAtm), leg.qty
+            ]),
+            dynamicKind: multiExpiry ? 'multi-expiry' : '',
+            note: strategy.tag || ''
+          };
+        });
+      };
+
+      // Exercise every supported ratio mode, breakeven mode, wing toggle,
+      // and both 30D/45D horizons for a reproducible catalogue audit.
+      window.__NIFTY_BUILD_RATIO_AUDIT_CATALOGUE = function () {
+        const modeSelect = document.getElementById('ratioModeSelect');
+        const beSelect = document.getElementById('beWidenerSelect');
+        const wingToggle = document.getElementById('autoTailWingToggle');
+        const old = {
+          mode: modeSelect.value,
+          be: beSelect.value,
+          wing: wingToggle.checked,
+          cycle: Number(document.getElementById('dteInput').value) >= 40 ? '45' : '30'
+        };
+        const rows = [];
+        try {
+          for (const cycle of ['30', '45']) {
+            document.getElementById(cycle === '30' ? 'select30dBtn' : 'select45dBtn').click();
+            for (const mode of ['FRONT', 'BACK']) {
+              for (const be of ['STANDARD', 'CALENDAR_LONG', 'CREDIT_SUBSIDY', 'RATIO_1_3']) {
+                for (const wing of [false, true]) {
+                  modeSelect.value = mode;
+                  beSelect.value = be;
+                  wingToggle.checked = wing;
+                  buildTwoStrategies(true);
+                  rows.push(...window.__NIFTY_RATIO_STRATEGY_CATALOGUE());
+                }
+              }
+            }
+          }
+        } finally {
+          document.getElementById(old.cycle === '30' ? 'select30dBtn' : 'select45dBtn').click();
+          modeSelect.value = old.mode;
+          beSelect.value = old.be;
+          wingToggle.checked = old.wing;
+          buildTwoStrategies(true);
+        }
+        return rows;
+      };
       renderStrategyCards();
 
       if (!preserveSelection) selectStrategy(selectedSource.group, selectedSource.idx);
