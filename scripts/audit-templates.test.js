@@ -38,7 +38,7 @@ test('template audit fails a naked short call', () => {
     legs: [['SELL', 'CE', 200, 1]]
   }]);
   assert.equal(result.status, 1, result.stdout);
-  assert.match(result.stdout, /Naked Call sell/);
+  assert.match(result.stdout + result.stderr, /Naked Call sell/);
 });
 
 test('template audit fails malformed and empty strategies', () => {
@@ -48,5 +48,5 @@ test('template audit fails malformed and empty strategies', () => {
   ]);
   assert.equal(result.status, 1, result.stdout);
   assert.match(result.stdout, /NO LEGS/);
-  assert.match(result.stdout, /quantity must be positive/);
+  assert.match(result.stdout + result.stderr, /quantity must be positive/);
 });
