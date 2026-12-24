@@ -51,12 +51,12 @@ Added `scripts/audit-templates.test.js` for a defined-risk spread, an undisclose
 
 ## Important limitations found during review
 
-1. **The checked-in template snapshot is not the live strategy catalogue.** The audit script reads `scripts/templates-snapshot.json`. It does not yet discover every strategy registered dynamically in the browser application. Passing this audit must not be interpreted as every UI strategy having been checked.
+1. **Static and dynamic strategies need different verification.** CI now extracts the actual static strategy arrays from the main browser UI. Dynamic builders without fixed legs are counted as `DYNAMIC REVIEW`; they still need scenario-specific tests that generate real legs and run the payoff engine.
 2. **Template entry prices are theoretical.** The audit uses Black–Scholes estimates at a controlled spot, IV, and DTE. It is a structural/payoff consistency check, not an executable quote, slippage, or fill validation.
 3. **The Python margin calculator is an approximation.** It is not a live NSE/clearing-corporation SPAN calculator and should not be presented as an exchange margin guarantee.
 4. **Backtest inputs need provenance.** The reviewed engine maps VIX to ATM IV as an approximation in its market snapshot. Actual option-contract closes, model-priced marks, and synthetic Monte Carlo paths must remain visibly distinct in results.
 5. **The main browser builder is a very large single HTML application.** Splitting it into testable modules is a larger architectural task and was not attempted in this targeted pass.
-6. **Runtime verification is outstanding.** The GitHub connector can read and commit source files, but it does not provide a local Node/Python runtime here. The full `npm test`, `npm run test:local`, browser/mobile checks, and Python regression test have not been run in this environment.
+6. **Production runtime verification remains outstanding.** GitHub Actions is the execution environment for this review. The earlier revision passed all 452 Node tests and Python sizing checks; mobile verification then caught a 320px overflow in the ratio page. A min-width fix and more detailed overflow diagnostics have been added; the latest CI run must confirm the fix and complete the snapshot/live-catalogue audits.
 
 ### 3. Python backtest transaction-cost correction
 
@@ -81,19 +81,18 @@ This corrects fee arithmetic under the repository's configured rates; it does no
 
 ## Recommended next engineering pass
 
-1. Export the actual runtime strategy registry to a machine-readable catalogue and audit every strategy from that source.
+1. Add scenario-based runtime-generated-leg tests for every dynamic builder kind (event, IV-rank, OI-anchored, and any future generator).
 2. Add property-based payoff tests across random multi-leg combinations, including futures, calendars, ratios, and mixed expiries.
 3. Add expiry-aware lot-size and contract-master tests; do not assume a single hard-coded lot size for all historical contracts.
-4. Add backtest tests for quote coverage, stale/missing prices, fees, slippage, holiday gaps, and out-of-sample periods.
-5. Add CI that installs dependencies and runs Node tests, Python safety tests, template audits, and browser smoke tests on each pull request.
-6. Split the UI into modules only with parity tests to prevent regressions during refactoring.
-7. Keep the CI Python dependency set aligned with package-level imports; the initial workflow attempt exposed the package's `requests` import and the workflow now installs `requests`, `scipy`, and `tqdm` in addition to NumPy/Pandas.
+4. Expand backtest tests for quote coverage, stale/missing prices, partial exits, roll execution costs, holiday gaps, and out-of-sample periods.
+5. Split the UI into modules only with parity tests to prevent regressions during refactoring.
 
 ## Verification status
 
 - Source changes committed to the working branch: yes.
 - Automated tests added: yes.
-- GitHub Actions on the earlier revision: 450 Node tests passed; Python sizing tests passed; the snapshot audit correctly exposed five unlimited-loss definitions before risk disclosure was added.
-- Current revision: full CI and mobile smoke checks pending.
+- GitHub Actions on the earlier revision: 452 Node tests passed; Python sizing tests passed, including the new transaction-cost accounting tests.
+- The mobile smoke test identified a ratio-page horizontal overflow at 320px; a grid/flex min-width fix has been committed and a diagnostic rerun is pending.
+- Current revision: full CI, mobile smoke checks, snapshot audit, and live runtime catalogue audit pending.
 - Full strategy catalogue verification: pending the new Playwright runtime audit; dynamic builders are reported separately.
-- Production deployment or `main` branch changed: no.
+- `main` branch: one helper-only commit (`ee48430`) was created directly by GitHub's file-creation operation; it adds an unused audit script and does not alter application behavior. The working branch now includes that commit and carries the updated version. No production deployment has been verified.
