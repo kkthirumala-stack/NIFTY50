@@ -171,9 +171,7 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         pageWidth: document.documentElement.scrollWidth
       }));
       assert.equal(loadedPreview.attempt.modelOnly, true, 'offline load must be labelled as model-only');
-      assert.match(loadedPreview.title, new RegExp(offlineChoice.name.replace(/[.*+?^${}()|[\]\\]/g, '\\      assert.equal(regimeStrategy.dynamicKind, 'regime-gated');
-      assert.equal(regimeStrategy.risk, 'Unlimited');
-    } finally {')));
+      assert.ok(loadedPreview.title.includes(offlineChoice.name), 'loaded strategy name should appear in Positions');
       assert.equal(loadedPreview.rows, offlineChoice.legCount, 'all strategy legs should appear in Positions');
       assert.ok(loadedPreview.payoffVisible && loadedPreview.payoffWidth > 0, 'payoff graph should render after load');
       assert.ok(loadedPreview.adjustment.length > 80, 'adjustment advisor should refresh after load');
