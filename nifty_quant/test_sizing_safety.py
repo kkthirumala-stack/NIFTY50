@@ -63,6 +63,21 @@ class PositionSizingSafetyTests(unittest.TestCase):
                 self.assertEqual(result.lots, 0)
                 self.assertTrue(result.warnings)
 
+
+    def test_rejects_drawdown_and_risk_limits_outside_unit_interval(self):
+        with self.assertRaisesRegex(ValueError, "current_drawdown"):
+            self.sizer.calculate_size(
+                self.position(), spot=24_000, current_vix=15,
+                current_drawdown=1.01, method=SizingMethod.FIXED_RISK,
+            )
+
+        self.sizer.config.max_portfolio_risk_pct = 1.5
+        with self.assertRaisesRegex(ValueError, "max_portfolio_risk_pct"):
+            self.sizer.calculate_size(
+                self.position(), spot=24_000, current_vix=15,
+                current_drawdown=0, method=SizingMethod.FIXED_RISK,
+            )
+
     def test_rejects_invalid_correlation_multiplier(self):
         with self.assertRaises(ValueError):
             self.sizer.calculate_size(
