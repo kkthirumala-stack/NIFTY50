@@ -45,7 +45,7 @@ for (const [index, template] of T.entries()) {
   if (!Array.isArray(rawLegs) || rawLegs.length === 0) {
     if (template && template.dynamicKind) {
       dynamicReviews++;
-      rows.push({ strategy: name, legs: 0, status: 'DYNAMIC REVIEW', issues: template.dynamicKind });
+      rows.push({ strategy: name, legs: 0, declaredRisk: template.risk || 'UNSPECIFIED', status: 'DYNAMIC REVIEW', issues: template.dynamicKind });
     } else {
       failures.push({ strategy: name, issue: 'NO STATIC LEGS OR DYNAMIC BUILDER DECLARATION' });
       rows.push({ strategy: name, legs: 0, status: 'NO LEGS' });
