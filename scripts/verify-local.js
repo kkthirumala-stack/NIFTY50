@@ -90,46 +90,68 @@ async function main() {
         await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
         await page.waitForTimeout(1200);
         if (label === 'Classic (/classic)') {
-          // Exercise the real strategy -> positions -> payoff handoff. A
-          // page-load smoke test alone misses charts that stay hidden after
-          // a strategy is loaded into the builder.
-          const loadButtons = page.locator('[onclick*="loadTemplate"]');
-          const buttonCount = await loadButtons.count();
-          let clickedLoad = false;
-          for (let i = 0; i < buttonCount; i++) {
-            const button = loadButtons.nth(i);
-            if (await button.isVisible().catch(() => false) && await button.isEnabled().catch(() => false)) {
-              await button.click({ timeout: 5000 }).catch(() => {});
-              clickedLoad = await page.waitForFunction(
-                () => !!(window.__lastTemplateLoad && window.__lastTemplateLoad.ok),
-                null, { timeout: 5000 }
-              ).then(() => true).catch(() => false);
-              if (clickedLoad) break;
-            }
-          }
-          if (!clickedLoad) errors.push('classic strategy-load regression: no enabled strategy Load button completed successfully');
-          else {
-            await page.waitForTimeout(500);
-            const payoffState = await page.evaluate(() => {
-              const box = document.getElementById('payoffChartBox');
-              const canvas = document.getElementById('payoffChart');
-              if (!box || !canvas) return { exists: false };
-              const ctx = canvas.getContext('2d');
-              let painted = false;
-              try {
-                const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-                for (let i = 3; i < pixels.length; i += 4) {
-                  if (pixels[i] > 0) { painted = true; break; }
-                }
-              } catch (_) {}
-              return {
-                exists: true, visible: !box.hidden && box.getBoundingClientRect().width >= 120,
-                width: canvas.width, height: canvas.height, painted,
-                loadedLegs: (window.__lastTemplateLoad && window.__lastTemplateLoad.ok) ? true : false
-              };
-            });
-            if (!payoffState.exists || !payoffState.visible || payoffState.width < 120 || payoffState.height < 160 || !payoffState.painted) {
-              errors.push('classic strategy-load payoff regression: ' + JSON.stringify(payoffState));
+          // Exercise a real fixed-leg strategy load deterministically. The
+          // selector UI is populated asynchronously and is not the source of
+          // truth; use the public runtime catalogue + loadTemplate API, as the
+          // dedicated integration suite does. Force the documented offline
+          // path so an external NSE response cannot make this smoke test flaky.
+          await page.route('**/api/option-chain*', (route) => route.fulfill({
+            status: 502,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: 'NSE unavailable (verification fixture)' })
+          }));
+          await page.waitForFunction(
+            () => typeof window.__NIFTY_STRATEGY_CATALOGUE === 'function',
+            null, { timeout: 20000 }
+          );
+          await page.waitForFunction(
+            () => document.querySelectorAll('#expirySelect option').length > 1,
+            null, { timeout: 20000 }
+          );
+          const choice = await page.evaluate(() => {
+            const catalogue = window.__NIFTY_STRATEGY_CATALOGUE();
+            const select = document.getElementById('stratSelSelect-backtest');
+            const allowed = new Set([...(select?.options || [])].map((o) => o.value));
+            const item = catalogue.find((t) => Array.isArray(t.legs) && t.legs.length
+              && !t.dynamicKind
+              && !/OI|PCR|Max Pain|VIX|Canvas|IV-Rank|Call-OI/i.test(t.name)
+              && allowed.has(t.name));
+            return item ? { name: item.name, legCount: item.legs.length } : null;
+          });
+          if (!choice) {
+            errors.push('classic strategy-load regression: no fixed-leg strategy is available in the runtime catalogue');
+          } else {
+            await page.evaluate((name) => window.loadTemplate(name), choice.name);
+            const loaded = await page.waitForFunction(
+              (name) => window.__lastTemplateLoad?.name === name && window.__lastTemplateLoad.ok === true,
+              choice.name, { timeout: 10000 }
+            ).then(() => true).catch(() => false);
+            if (!loaded) errors.push('classic strategy-load regression: loadTemplate did not complete for ' + choice.name);
+            else {
+              await page.waitForTimeout(700);
+              const payoffState = await page.evaluate(() => {
+                const box = document.getElementById('payoffChartBox');
+                const canvas = document.getElementById('payoffChart');
+                if (!box || !canvas) return { exists: false };
+                const ctx = canvas.getContext('2d');
+                let painted = false;
+                try {
+                  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                  for (let i = 3; i < pixels.length; i += 4) {
+                    if (pixels[i] > 0) { painted = true; break; }
+                  }
+                } catch (_) {}
+                return {
+                  exists: true, visible: !box.hidden && box.getBoundingClientRect().width >= 120,
+                  width: canvas.width, height: canvas.height, painted,
+                  loadedLegs: document.querySelectorAll('#legsBody tr').length
+                };
+              });
+              if (!payoffState.exists || !payoffState.visible || payoffState.width < 120 ||
+                  payoffState.height < 160 || !payoffState.painted ||
+                  payoffState.loadedLegs !== choice.legCount) {
+                errors.push('classic strategy-load payoff regression: ' + JSON.stringify(payoffState));
+              }
             }
           }
         }
