@@ -983,7 +983,10 @@
       const legDtes = legs.map(l => getExpiryDte(l.expiry, dte));
       const minLegDte = legDtes.length ? Math.min(...legDtes) : dte;
       const T = Math.max(1, minLegDte) / 365;
-      const minS = Math.floor((spot * 0.80) / 10) * 10;
+      // Include the true lower bound of the underlying. Short puts have finite,
+      // but potentially very large, losses at spot = 0; scanning only 80–120%
+      // of spot understated max loss and could make a dangerous ratio look safe.
+      const minS = 0;
       const maxS = Math.ceil((spot * 1.20) / 10) * 10;
 
       let maxProfit = -Infinity, maxLoss = Infinity, prevPnL = null;
@@ -1235,6 +1238,12 @@
             legs: multiExpiry ? null : strategy.legs.map((leg) => [
               leg.side, leg.type, Math.round(leg.strike - currentAtm), leg.qty
             ]),
+            // Preserve the actual generated legs for the runtime audit. The
+            // static tuple audit cannot safely collapse a calendar into one expiry.
+            runtimeLegs: strategy.legs.map((leg) => ({
+              side: leg.side, type: leg.type, strike: Number(leg.strike), qty: Number(leg.qty),
+              expiry: String(leg.expiry || ''), premium: Number(leg.premium)
+            })),
             dynamicKind: multiExpiry ? 'multi-expiry' : '',
             note: strategy.tag || ''
           };
@@ -1503,6 +1512,11 @@
       return NIFTY_HISTORY;
     }
 
+    function hasMultipleLegExpiries(legs) {
+      const expiries = new Set((legs || []).map((leg) => String(leg && leg.expiry || '').trim()).filter(Boolean));
+      return expiries.size > 1;
+    }
+
     function getTakeProfitCap(legsForEval, params) {
       const tpVal = document.getElementById('btTpSelect')?.value || 'NONE';
       if (tpVal === 'NONE') return Infinity;
@@ -1515,6 +1529,14 @@
     }
 
     function simulateLegsStats(legsToTest, holdCalDays, slCap, params) {
+      // This historical harness has one expiry clock and 15-day sampling.
+      // Applying that clock to calendar legs silently forces every expiry to
+      // the same date, producing fabricated P&L. Refuse rather than misreport.
+      if (hasMultipleLegExpiries(legsToTest)) return {
+        unsupported: true,
+        reason: 'Multi-expiry calendar backtest is unavailable: per-expiry historical option marks are not in this dataset.',
+        trades: [], cumPnl: 0, wins: 0, winRate: 0, avgPnl: 0, worstTrade: 0
+      };
       const hist = getFilteredHistory();
       const currentAtm = Math.round(params.spot / 50) * 50;
       const stepSpan = Math.max(1, Math.round(holdCalDays / 15));
@@ -1599,6 +1621,13 @@
 
     function compare30dVs45d(params) {
       if (!activeLegs.length) return;
+      if (hasMultipleLegExpiries(activeLegs)) {
+        const note = 'Not tested — multi-expiry calendar';
+        document.getElementById('cmp30dSummary').textContent = note;
+        document.getElementById('cmp45dSummary').textContent = note;
+        document.getElementById('cmpBestHorizon').textContent = 'No valid 30D/45D comparison';
+        return;
+      }
       const slCap = document.getElementById('btSlSelect').value === 'NONE' ? Infinity : parseFloat(document.getElementById('btSlSelect').value);
       const res30 = simulateLegsStats(activeLegs, 30, slCap, params);
       const res45 = simulateLegsStats(activeLegs, 45, slCap, params);
@@ -1618,7 +1647,9 @@
         ...downsideStrategies.map((s, idx) => ({ ...s, group: 'downside', idx }))
       ];
 
-      const ranked = allCandidates.map(c => ({
+      const testedCandidates = allCandidates.filter((candidate) => !hasMultipleLegExpiries(candidate.legs));
+      const skippedMultiExpiry = allCandidates.length - testedCandidates.length;
+      const ranked = testedCandidates.map(c => ({
         ...c,
         bt: simulateLegsStats(c.legs, holdCalDays, slCap, params)
       })).sort((a, b) => b.bt.cumPnl - a.bt.cumPnl);
@@ -1635,7 +1666,7 @@
             <td class="py-1.5 px-2 text-right font-extrabold ${r.bt.cumPnl >= 0 ? 'text-cyan-300' : 'text-rose-400'}">${fmtINRSigned(r.bt.cumPnl)}</td>
           </tr>
         `;
-      }).join('');
+      }).join('') + (skippedMultiExpiry ? `<tr><td colspan="6" class="py-2 px-2 text-amber-300">${skippedMultiExpiry} multi-expiry calendar structure(s) excluded — this dataset has no per-expiry historical option marks.</td></tr>` : '');
     }
 
     function runHistoricalBacktest() {
@@ -1647,6 +1678,18 @@
       const slCap = document.getElementById('btSlSelect').value === 'NONE' ? Infinity : parseFloat(document.getElementById('btSlSelect').value);
 
       renderAllStrategiesLeaderboard(holdCalDays, slCap, params);
+      if (hasMultipleLegExpiries(activeLegs)) {
+        const note = 'Not backtested: calendar legs have different expiries. This historical dataset lacks per-expiry option marks, so no reliable calendar P&L is available.';
+        document.getElementById('btDatasetBadge').textContent = 'NOT TESTED — MULTI-EXPIRY';
+        document.getElementById('btTotalPnl').textContent = '—';
+        document.getElementById('btWinRate').textContent = '—';
+        document.getElementById('btAvgPnl').textContent = '—';
+        document.getElementById('btBestTrade').textContent = '—';
+        document.getElementById('btWorstTrade').textContent = '—';
+        document.getElementById('backtestTableBody').innerHTML = `<tr><td colspan="5" class="py-3 px-2 text-amber-300">${note}</td></tr>`;
+        if (backtestChart) { backtestChart.destroy(); backtestChart = null; }
+        return;
+      }
       const { trades, cumPnl, wins, winRate, avgPnl } = simulateLegsStats(activeLegs, holdCalDays, slCap, params);
 
       const yrLabel = yr === '2026' ? '2026 sample (to 04 Dec)' : (yr === '2025' ? '2025 sample' : '2025 & 2026 sample combined');
