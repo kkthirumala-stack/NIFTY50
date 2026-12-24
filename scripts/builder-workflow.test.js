@@ -249,10 +249,13 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
     const backtest = await page.evaluate(() => ({
       status: document.getElementById('backtestStatus')?.textContent || '',
       rows: document.querySelectorAll('#btResultsBody tr').length,
-      historyRows: window.historicalCsv?.observations?.length || 0
+      historyRows: window.historicalCsv?.observations?.length || 0,
+      historyLabel: document.getElementById('btHistoricalStatus')?.textContent || ''
     }));
     assert.doesNotMatch(backtest.status, /Backtest error/i, 'backtest should not throw: ' + backtest.status);
     assert.ok(backtest.rows > 0, 'backtest should produce a results row; status=' + backtest.status + ', historyRows=' + backtest.historyRows);
+    assert.match(backtest.historyLabel, /skipped by choice|model prices/i, 'model-priced backtest must disclose quote-history omission: ' + backtest.historyLabel);
+    console.log(`Backtest integration: ${backtest.rows} result row(s), ${backtest.historyRows} daily observations; ${backtest.historyLabel}`);
 
     assert.deepEqual(pageErrors, [], 'builder workflow should not emit uncaught browser errors');
   } finally {
