@@ -28,7 +28,15 @@ Run with:
 python -m unittest nifty_quant.test_sizing_safety
 ```
 
-### 2. Strategy-template audit hardening
+### 2. Runtime strategy catalogue and template audit hardening
+
+The main builder now exposes a read-only runtime catalogue to its CI audit. The new `scripts/audit-live-templates.js` opens the actual `/classic` application in Playwright and extracts the live strategy arrays; it does not treat the older 23-row snapshot as the full library. Dynamic builders with no static legs are reported separately for runtime-generated-leg verification.
+
+The audit distinguishes a malformed or undisclosed unlimited-loss structure (failure) from a strategy that explicitly declares unlimited risk (risk review). A declared unlimited-risk strategy is never labelled defined-risk or silently treated as safe. The checked-in snapshot now explicitly discloses the five structures whose tail losses were detected.
+
+Updated `scripts/audit-templates.js`:
+
+
 
 Updated `scripts/audit-templates.js`:
 
@@ -39,7 +47,7 @@ Updated `scripts/audit-templates.js`:
 - Prints risk score, warnings count, breakevens, max profit/loss, and explicit pass/fail status.
 - Supports controlled audit assumptions through `NIFTY_AUDIT_SPOT`, `NIFTY_AUDIT_LOT_SIZE`, `NIFTY_AUDIT_DAYS`, and `NIFTY_AUDIT_IV`.
 
-Added `scripts/audit-templates.test.js` for a defined-risk spread, a naked short call, and malformed/empty templates. Added it to `npm test`.
+Added `scripts/audit-templates.test.js` for a defined-risk spread, an undisclosed naked short call, an explicitly disclosed unlimited-risk strategy, dynamic builders, and malformed/empty templates. Added it to `npm test`. CI now runs both snapshot and live-catalogue audits.
 
 ## Important limitations found during review
 
@@ -49,6 +57,13 @@ Added `scripts/audit-templates.test.js` for a defined-risk spread, a naked short
 4. **Backtest inputs need provenance.** The reviewed engine maps VIX to ATM IV as an approximation in its market snapshot. Actual option-contract closes, model-priced marks, and synthetic Monte Carlo paths must remain visibly distinct in results.
 5. **The main browser builder is a very large single HTML application.** Splitting it into testable modules is a larger architectural task and was not attempted in this targeted pass.
 6. **Runtime verification is outstanding.** The GitHub connector can read and commit source files, but it does not provide a local Node/Python runtime here. The full `npm test`, `npm run test:local`, browser/mobile checks, and Python regression test have not been run in this environment.
+
+### 3. Webpage and deployment improvements
+
+- Added explicit unlimited-loss warning chips to the main strategy list.
+- Applied consistent keyboard focus, reduced-motion, touch-target, and small-screen overflow improvements to the main builder, ratio builder, ladder simulator, portfolio page, V2 redirect page, backtest simulator, and Gemini review page.
+- Extended browser smoke coverage to the Gemini review route and 320px/390px viewport checks.
+- Updated `render.yaml` to target `main` and use Render's `checksPass` auto-deploy mode. Render should deploy only after GitHub CI checks pass, assuming the existing Render service is linked to this repository/branch and the Blueprint is synced.
 
 ## Recommended next engineering pass
 
@@ -64,6 +79,7 @@ Added `scripts/audit-templates.test.js` for a defined-risk spread, a naked short
 
 - Source changes committed to the working branch: yes.
 - Automated tests added: yes.
-- Tests executed in a local runtime during this review: no.
-- Full strategy catalogue verified: no; the current audit source is a checked-in snapshot.
+- GitHub Actions on the earlier revision: 450 Node tests passed; Python sizing tests passed; the snapshot audit correctly exposed five unlimited-loss definitions before risk disclosure was added.
+- Current revision: full CI and mobile smoke checks pending.
+- Full strategy catalogue verification: pending the new Playwright runtime audit; dynamic builders are reported separately.
 - Production deployment or `main` branch changed: no.
