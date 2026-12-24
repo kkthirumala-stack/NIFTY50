@@ -286,10 +286,16 @@ class PositionSizer:
                 raise ValueError(f"{name} must be a finite number")
         if spot <= 0 or self.config.capital <= 0:
             raise ValueError("spot and capital must be greater than zero")
-        if current_vix < 0 or current_drawdown < 0 or realized_vol < 0:
-            raise ValueError("VIX, drawdown, and realized volatility cannot be negative")
+        if current_vix < 0 or realized_vol < 0:
+            raise ValueError("VIX and realized volatility cannot be negative")
+        if not 0 <= current_drawdown <= 1:
+            raise ValueError("current_drawdown must be between 0 and 1")
         if not 0 <= correlation_adj <= 1:
             raise ValueError("correlation_adj must be between 0 and 1")
+        for name in ("max_risk_per_trade_pct", "max_portfolio_risk_pct"):
+            limit = float(getattr(self.config, name))
+            if not np.isfinite(limit) or not 0 <= limit <= 1:
+                raise ValueError(f"{name} must be between 0 and 1")
 
         margin_required = float(self.margin_calc.total_margin(position, spot))
         if not np.isfinite(margin_required) or margin_required < 0:
@@ -374,8 +380,13 @@ class PositionSizer:
         else:
             lots = int(self.config.min_lots)
 
-        max_lots = int(self.config.max_lots)
-        min_lots = int(self.config.min_lots)
+        raw_max_lots = float(self.config.max_lots)
+        raw_min_lots = float(self.config.min_lots)
+        if (not np.isfinite(raw_min_lots) or not np.isfinite(raw_max_lots)
+            or not raw_min_lots.is_integer() or not raw_max_lots.is_integer()):
+            raise ValueError("lot limits must be finite whole numbers")
+        max_lots = int(raw_max_lots)
+        min_lots = int(raw_min_lots)
         if min_lots < 1 or max_lots < min_lots:
             raise ValueError("lot limits must satisfy 1 <= min_lots <= max_lots")
         requested_lots = max(0, min(int(lots), max_lots))
