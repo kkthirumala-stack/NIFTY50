@@ -58,7 +58,20 @@ Added `scripts/audit-templates.test.js` for a defined-risk spread, an undisclose
 5. **The main browser builder is a very large single HTML application.** Splitting it into testable modules is a larger architectural task and was not attempted in this targeted pass.
 6. **Runtime verification is outstanding.** The GitHub connector can read and commit source files, but it does not provide a local Node/Python runtime here. The full `npm test`, `npm run test:local`, browser/mobile checks, and Python regression test have not been run in this environment.
 
-### 3. Webpage and deployment improvements
+### 3. Python backtest transaction-cost correction
+
+Updated `nifty_quant/backtest/engine.py`:
+
+- Computes buy-side and sell-side turnover separately across both entry and exit fills.
+- Applies STT to sell-side premium turnover, stamp duty to buy-side turnover, and exchange/SEBI/slippage charges to total turnover.
+- Keeps brokerage at two orders per leg (entry + exit) and GST on brokerage plus exchange charges.
+- Rejects invalid lot sizes, quantities, and non-finite/negative option prices rather than returning misleading costs.
+
+Added `nifty_quant/test_backtest_costs.py` with hand-calculated multi-leg entry/exit tests, including long/short side reversals and invalid price/lot-size cases. The Python CI job runs this alongside the position-sizing safety tests.
+
+This corrects fee arithmetic under the repository's configured rates; it does not independently validate those configured rates against every historical exchange tariff or account/broker schedule.
+
+### 4. Webpage and deployment improvements
 
 - Added explicit unlimited-loss warning chips to the main strategy list.
 - Applied consistent keyboard focus, reduced-motion, touch-target, and small-screen overflow improvements to the main builder, ratio builder, ladder simulator, portfolio page, V2 redirect page, backtest simulator, and Gemini review page.
