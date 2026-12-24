@@ -212,6 +212,39 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
     savedLegCount, { timeout: 30000 });
     assert.equal(await page.locator('#legsBody tr').count(), savedLegCount, 'saved strategy reload should restore every leg');
 
+    // Verify the same workspace stacks cleanly on a phone-sized viewport.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      if (typeof window.setMainTab === 'function') window.setMainTab('trade');
+      window.setLayout('trade-positions-left');
+    });
+    const mobileGeometry = await page.evaluate(() => {
+      const rect = (id) => {
+        const el = document.getElementById(id);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width };
+      };
+      return {
+        width: window.innerWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        positions: rect('positionsPanel'),
+        street: rect('viewPayoff'),
+        chart: rect('payoffChartBox'),
+        advisor: rect('adjBody')
+      };
+    });
+    assert.ok(mobileGeometry.positions && mobileGeometry.chart && mobileGeometry.street,
+      'mobile Trade Left should keep both positions and payoff panels present');
+    assert.ok(mobileGeometry.positions.left >= -1 && mobileGeometry.positions.right <= mobileGeometry.width + 1,
+      'mobile positions panel must fit the viewport: ' + JSON.stringify(mobileGeometry));
+    assert.ok(mobileGeometry.chart.left >= -1 && mobileGeometry.chart.right <= mobileGeometry.width + 1,
+      'mobile payoff graph must fit the viewport: ' + JSON.stringify(mobileGeometry));
+    assert.ok(mobileGeometry.street.top >= mobileGeometry.positions.bottom - 1,
+      'mobile payoff panel should stack below positions: ' + JSON.stringify(mobileGeometry));
+    assert.ok(mobileGeometry.scrollWidth <= mobileGeometry.width + 2,
+      'mobile builder must not create horizontal page overflow: ' + JSON.stringify(mobileGeometry));
+
     // Run one strategy through the actual expiry-backtest button using a
     // short sampled window, rather than only unit-testing the math module.
     await page.evaluate(async (name) => {
