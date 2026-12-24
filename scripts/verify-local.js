@@ -94,24 +94,25 @@ async function main() {
           const layout = await page.evaluate(() => {
             const viewport = document.documentElement.clientWidth;
             const documentWidth = Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth || 0);
+            const describe = (el) => {
+              const rect = el.getBoundingClientRect();
+              return {
+                tag: el.tagName.toLowerCase(), id: el.id || '',
+                className: typeof el.className === 'string' ? el.className.slice(0, 120) : '',
+                left: Math.round(rect.left), right: Math.round(rect.right),
+                width: Math.round(rect.width), clientWidth: el.clientWidth,
+                scrollWidth: el.scrollWidth, overflowX: getComputedStyle(el).overflowX
+              };
+            };
             const offenders = [...document.querySelectorAll('body *')]
-              .map((el) => {
-                const rect = el.getBoundingClientRect();
-                return {
-                  tag: el.tagName.toLowerCase(),
-                  id: el.id || '',
-                  className: typeof el.className === 'string' ? el.className.slice(0, 120) : '',
-                  left: Math.round(rect.left),
-                  right: Math.round(rect.right),
-                  width: Math.round(rect.width),
-                  scrollWidth: el.scrollWidth,
-                  overflowX: getComputedStyle(el).overflowX
-                };
-              })
+              .map(describe)
               .filter((el) => el.right > viewport + 2 && el.width > 0)
               .sort((a, b) => b.right - a.right)
               .slice(0, 6);
-            return { viewport, document: documentWidth, offenders };
+            const table = document.querySelector('#backtestTableBody')?.closest('table');
+            const parents = [];
+            for (let el = table?.parentElement; el && parents.length < 6; el = el.parentElement) parents.push(describe(el));
+            return { viewport, document: documentWidth, offenders, parents };
           });
           if (layout.document > layout.viewport + 2) {
             errors.push(`layout overflow at ${width}px: document ${layout.document}px vs viewport ${layout.viewport}px; offenders=${JSON.stringify(layout.offenders)}`);
