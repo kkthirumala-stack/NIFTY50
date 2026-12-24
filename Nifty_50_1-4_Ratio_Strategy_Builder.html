@@ -804,7 +804,7 @@
         // The 45D calendar-long ratio uses a 60D hedge. It must exist in the
         // expiry registry so pricing, Greeks, simulator and the editable row
         // all use 60 DTE instead of silently falling back to the 45D front.
-        { id: '60D Cycle', label: '60-Day Positional Cycle (60 DTE)', dte: 60, isMonthly: true, hedgeOnly: true }
+        { id: '60D Cycle', label: '60-Day Modelled Hedge (60 DTE)', dte: 60, isMonthly: true, hedgeOnly: true }
       ];
 
       let cursor = new Date(refDate);
@@ -1393,7 +1393,7 @@
         netVega  += sign * bs.vega * leg.qty * params.lotSize;
         netPrem  += -sign * leg.premium * leg.qty * params.lotSize;
 
-        const expOpts = EXPIRY_LIST.map(e => `<option value="${e.id}" ${leg.expiry === e.id ? 'selected' : ''}>${e.id}</option>`).join('');
+        const expOpts = EXPIRY_LIST.map(e => `<option value="${e.id}" ${leg.expiry === e.id ? 'selected' : ''}>${e.id}${e.hedgeOnly ? ' (modelled hedge)' : ''}</option>`).join('');
         return `
           <tr>
             <td class="py-1.5 pr-1"><button type="button" onclick="toggleSide(${i})" class="px-2 py-0.5 rounded font-bold text-[11px] ${leg.side === 'BUY' ? 'badge-buy' : 'badge-sell'}">${leg.side}</button></td>
