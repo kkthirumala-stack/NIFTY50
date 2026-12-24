@@ -17416,7 +17416,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       // Backtesting Engine
       let expiryRunId = 0;
       async function runBacktest() {
-        if (window.historyLoadPromise) await window.historyLoadPromise;
+        if (window.__quotesSkip76 && window.historyCsvPromise) await window.historyCsvPromise;
+        else if (window.historyLoadPromise) await window.historyLoadPromise;
         const runId = ++expiryRunId;
         const period = $('#btPeriod').value;
         const uiEntryDte = Number($('#btEntryDte').value);
@@ -27468,8 +27469,13 @@ window.renderTradeLedger = function() {
 
   /* ── Dates ─────────────────────────────────────────── */
   
-  // Auto-load historical series if available from server
+  // Auto-load historical series if available from server.
+  // Resolve this promise as soon as daily spot/IV history is ready; optional
+  // option-contract quotes are a separate enhancement and must not block a
+  // model-priced backtest when the user chooses to skip them.
   window.__historyState77={phase:'csv',t0:Date.now(),stage:'1/2 daily CSV',error:''};
+  let resolveHistoryCsvReady77;
+  window.historyCsvPromise = new Promise((resolve) => { resolveHistoryCsvReady77 = resolve; });
   window.historyLoadPromise = (async function loadDefaultHistoryData() {
     try {
       if (!window.historicalCsv) {
@@ -27490,6 +27496,7 @@ window.renderTradeLedger = function() {
           if (dh) dh.textContent = `Historical data through ${window.historicalCsv.observations.at(-1).iso} — a run anchored to a later expiry cannot start; pick an earlier expiry.`;
         }
       }
+      if (resolveHistoryCsvReady77) resolveHistoryCsvReady77(window.historicalCsv || null);
       let optionHistoryLabel = 'Option history is unavailable; unmatched option marks use model prices.';
       window.__quotesState75 = { status:'loading', count:0, first:'', last:'', version:(window.__quotesState75?window.__quotesState75.version+1:1) };
       try {
@@ -27503,6 +27510,13 @@ window.renderTradeLedger = function() {
         // observations/expiries so stored/harness universe governs.
         const obsBefore74 = window.historicalCsv?.observations || null;
         const expBefore74 = window.historicalCsv?.expiries || null;
+        if (window.__quotesSkip76) {
+          window.__historyState77.phase='skipped'; window.__historyState77.stage='skipped';
+          window.__quotesState75 = { status:'unavailable', count:0, first:'', last:'', error:'option quotes skipped by choice — model-priced', version:(window.__quotesState75?window.__quotesState75.version+1:1) };
+          const hs76 = document.getElementById('btHistoricalStatus');
+          if (hs76) hs76.textContent = 'Option quote history skipped by choice — unmatched marks use model prices; backtests use the daily spot/IV dataset.';
+          return;
+        }
         window.__historyStage76='2/2 option quotes (~6.1 lakh, first load parses)'; window.__historyState77.phase='quotes'; window.__historyState77.stage=window.__historyStage76; const optionHistory = await window.loadNiftyOptionHistory(); // adjust76 stage
         if (window.__quotesSkip76) { /* adjust76 late-arrival guard: user chose model-priced run; discard late quotes, never mutate totals */
           if (window.historicalCsv && obsBefore74) window.historicalCsv = { ...window.historicalCsv, observations: obsBefore74, expiries: expBefore74, optionQuotes: {} };
@@ -27545,6 +27559,7 @@ window.renderTradeLedger = function() {
         }
       } catch (e) { /* redraw is best-effort; tab activation also redraws */ }
     } catch (e) {
+      if (resolveHistoryCsvReady77) resolveHistoryCsvReady77(window.historicalCsv || null);
       window.__historyState77.phase='failed'; window.__historyState77.stage='failed'; window.__historyState77.error=String(e.message||e); console.log('Default historical CSV load skipped:', e.message);
     }
   })();
@@ -31297,7 +31312,7 @@ function mount75(){rail75();jumpNav75();popGuard75();
     runs.forEach(function(id){var b=$(id); if(b&&!b.disabled){b.disabled=true;b.dataset.was75='1';}});
     var note=$('allTradesSummary71'), st=$('btModeStatus73');
     var skip=document.createElement('button'); skip.type='button'; skip.id='quotesSkip76'; skip.className='btn small ghost';
-    skip.textContent='Run without quotes (model-priced, labelled)'; skip.style.display='none';
+    skip.textContent='Run without quotes (model-priced, labelled)'; skip.style.display='';
     if(note&&note.parentNode) note.parentNode.insertBefore(skip,note.nextSibling);
     function enable76(msg){ if(window.__quotesGate76.done)return; window.__quotesGate76.done=true; clearInterval(window.__quotesGate76.iv);
       runs.forEach(function(id){var b=$(id);if(b){if(b.dataset.was75){b.disabled=false;delete b.dataset.was75;} if(/Loading/.test(b.title||''))b.removeAttribute('title');}}); /* adjust78 clear stale Loading titles on all run buttons */
