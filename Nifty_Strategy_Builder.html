@@ -14372,6 +14372,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           const fig = (pnl != null ? `<span class="${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${formatMoney(pnl)}</span>` : '')
             + (win != null ? ` · ${Number(win).toFixed(1)}% win (${isBucket ? (t.measureShort || '45-DTE') : 'rolling'})` : '');
           const loaded = active === t.name ? '<span class="tag-loaded">LOADED</span>' : '';
+          const riskFlag = String(t.risk || '').toLowerCase() === 'unlimited'
+            ? '<span class="strategy-risk-flag" role="note" title="Unlimited loss exposure: inspect the payoff, size conservatively, and use a defined-risk alternative when appropriate">UNLIMITED LOSS</span>'
+            : '';
           const pd55 = perDay55(t);
           const isBest55 = best55 && best55.name === t.name;
           const pdHtml55 = pd55 ? `<span style="font-weight:800;color:${isBest55 ? '#15803d' : '#dc2626'};" title="Stored avg profit/day = stored total / trades / ${pd55.hold}d hold (${pd55.measure}); per set, overlapping entries multiply capital">${isBest55 ? (best55.deployable ? '★ BEST DEPLOY ' : '★ BEST PER-DAY (not deployable today) ') : ''}${pd55.perDay >= 0 ? '+' : ''}${formatMoney(Math.round(pd55.perDay))}/day</span>` : '';
@@ -14381,7 +14384,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             onclick="event.stopPropagation();selectStrategyTag('${esc(t.name)}')"
             ondblclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectStrategyTag('${esc(t.name)}');}">
-            <span class="tag-dot ${sig.cls}" title="${escHtml66(sig.deployText)}"></span><button type="button" class="fav-star40" aria-pressed="${favs40.has(t.name)}" aria-label="${favs40.has(t.name) ? 'Remove' : 'Add'} ${escHtml66(t.name)} ${favs40.has(t.name) ? 'from' : 'to'} favourites" title="Favourite" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:13px;color:${favs40.has(t.name) ? '#f59e0b' : 'var(--muted)'};" onclick="event.stopPropagation();toggleFav40('${esc(t.name)}')">${favs40.has(t.name) ? '★' : '☆'}</button><span class="sl-name-text">${escHtml66(t.name)}</span>${loaded}<span class="tag-fig" title="${escHtml66((pnl!=null?((pnl>=0?"+":"")+formatMoney(pnl)):"")+(win!=null?(" · "+Number(win).toFixed(1)+"% win ("+(isBucket?(t.measureShort||"45-DTE"):"rolling")+")"):"")+(pd55?(" · "+(pd55.perDay>=0?"+":"")+formatMoney(Math.round(pd55.perDay))+"/day stored avg"):""))}">${fig} · ${pdHtml55}</span><span class="tag-chev71" aria-hidden="true">${expanded71 ? '▾' : '▸'}</span></div>${detail71}`;
+            <span class="tag-dot ${sig.cls}" title="${escHtml66(sig.deployText)}"></span><button type="button" class="fav-star40" aria-pressed="${favs40.has(t.name)}" aria-label="${favs40.has(t.name) ? 'Remove' : 'Add'} ${escHtml66(t.name)} ${favs40.has(t.name) ? 'from' : 'to'} favourites" title="Favourite" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:13px;color:${favs40.has(t.name) ? '#f59e0b' : 'var(--muted)'};" onclick="event.stopPropagation();toggleFav40('${esc(t.name)}')">${favs40.has(t.name) ? '★' : '☆'}</button><span class="sl-name-text">${escHtml66(t.name)}</span>${loaded}${riskFlag}<span class="tag-fig" title="${escHtml66((pnl!=null?((pnl>=0?"+":"")+formatMoney(pnl)):"")+(win!=null?(" · "+Number(win).toFixed(1)+"% win ("+(isBucket?(t.measureShort||"45-DTE"):"rolling")+")"):"")+(pd55?(" · "+(pd55.perDay>=0?"+":"")+formatMoney(Math.round(pd55.perDay))+"/day stored avg"):""))}">${fig} · ${pdHtml55}</span><span class="tag-chev71" aria-hidden="true">${expanded71 ? '▾' : '▸'}</span></div>${detail71}`;
         };
         const infoHtml = (t, isBucket, groupKey) => {
           const sel = pickerSel === t.name ? 'selected' : '';
@@ -31582,6 +31585,23 @@ html body #ux32HelpFloat{bottom:calc(64px + env(safe-area-inset-bottom,0px))!imp
 html body .ux32-top{bottom:calc(120px + env(safe-area-inset-bottom,0px))!important}
 html body{padding-bottom:160px!important}
 @media (max-width:720px){html body #ux32Bar button{min-height:44px}}
+
+    /* Strategy safety + readability polish */
+    .strategy-risk-flag { display:inline-flex; align-items:center; flex:0 0 auto; padding:3px 7px; border:1px solid #b45309; border-radius:999px; background:#451a03; color:#fde68a; font-size:9px; font-weight:900; letter-spacing:.045em; line-height:1.2; white-space:nowrap; }
+    body.light .strategy-risk-flag { background:#fff7ed; color:#9a3412; border-color:#fdba74; }
+    .strategy-tag { min-width:0; }
+    .strategy-tag .sl-name-text { min-width:0; overflow-wrap:anywhere; }
+    .strategy-tag:focus-visible { outline:2px solid var(--teal); outline-offset:3px; }
+    .strategy-detail71 { min-width:0; overflow-wrap:anywhere; }
+    .table-wrap, .chain-wrap, .payoff-wrap { max-width:100%; overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
+    @media (max-width:720px) {
+      .strategy-risk-flag { font-size:8px; padding:3px 5px; }
+      .strategy-tag { gap:6px; }
+      .strategy-tag .tag-fig { flex:1 1 100%; min-width:0; white-space:normal; }
+      .strategy-detail71 { max-width:100%; }
+    }
+    @media (prefers-reduced-motion:reduce) { *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
 </style>
 </body>
 </html>
