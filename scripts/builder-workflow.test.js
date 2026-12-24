@@ -159,8 +159,8 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
     assert.ok(geometry.chart.left < geometry.viewportWidth * 0.5,
       'desktop Trade Left should use a true two-column workbench, not leave an unused middle column: ' + JSON.stringify(geometry));
     assert.ok(geometry.payoffInsideStreet, 'payoff pane must live inside the right-hand analysis column: ' + JSON.stringify(geometry));
-    assert.ok(Math.abs(geometry.positions.top - geometry.chart.top) < 150,
-      'positions and payoff should start on the same aligned workbench row: ' + JSON.stringify(geometry));
+    assert.ok(Math.abs(geometry.positions.top - geometry.viewPayoff.top) < 40,
+      'positions panel and right-hand payoff panel should start on the same aligned workbench row: ' + JSON.stringify(geometry));
     assert.ok(geometry.rail?.height <= 320,
       'strategy picker should be compact and scroll internally above the trade row: ' + JSON.stringify(geometry));
     assert.ok(geometry.canvasWidth > 0 && geometry.canvasHeight > 0, 'payoff canvas should be sized after strategy load');
