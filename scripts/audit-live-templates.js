@@ -51,6 +51,7 @@ async function main() {
     await page.goto(`${baseUrl}/classic`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForFunction(
       () => typeof window.__NIFTY_STRATEGY_CATALOGUE === 'function',
+      null,
       { timeout: 30000 }
     );
 
