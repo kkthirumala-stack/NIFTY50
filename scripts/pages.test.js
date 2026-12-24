@@ -155,7 +155,13 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         return item ? { name: item.name, legCount: item.legs.length } : null;
       });
       assert.ok(offlineChoice, 'offline builder should expose a loadable fixed-leg strategy');
-      await offlinePage.evaluate((name) => window.loadTemplate(name), offlineChoice.name);
+      // Exercise the same visible strategy-row -> Load button path as a user,
+      // rather than bypassing it with a direct global function call.
+      const strategyRow = offlinePage.locator('.strategy-tag').filter({ hasText: offlineChoice.name }).first();
+      await strategyRow.click();
+      const loadButton = offlinePage.locator('.info-load-btn').filter({ hasText: 'Load strategy' }).first();
+      await loadButton.waitFor({ state: 'visible', timeout: 10000 });
+      await loadButton.click();
       await offlinePage.waitForFunction(
         (name) => window.__lastTemplateLoad?.name === name && window.__lastTemplateLoad.ok === true,
         offlineChoice.name,
@@ -167,6 +173,8 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         rows: document.querySelectorAll('#legsBody tr').length,
         payoffVisible: document.getElementById('payoffChartBox')?.hidden === false,
         payoffWidth: document.getElementById('payoffChart')?.getBoundingClientRect().width || 0,
+        curveReady: !!document.getElementById('payoffChart')?.dataset.payoffCurveReady22,
+        curvePoints: Number(document.getElementById('payoffChart')?.dataset.payoffCurvePainted22 || 0),
         adjustment: document.getElementById('adjBody')?.textContent || '',
         pageWidth: document.documentElement.scrollWidth
       }));
@@ -174,6 +182,8 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       assert.ok(loadedPreview.title.includes(offlineChoice.name), 'loaded strategy name should appear in Positions');
       assert.equal(loadedPreview.rows, offlineChoice.legCount, 'all strategy legs should appear in Positions');
       assert.ok(loadedPreview.payoffVisible && loadedPreview.payoffWidth > 0, 'payoff graph should render after load');
+      assert.ok(loadedPreview.curveReady && loadedPreview.curvePoints >= 2,
+        'actual finite payoff curve must be stroked; axes/text alone do not count');
       assert.ok(loadedPreview.adjustment.length > 80, 'adjustment advisor should refresh after load');
       assert.ok(loadedPreview.pageWidth <= 1442, 'desktop builder should not overflow horizontally');
 
