@@ -55,6 +55,18 @@ test('template audit reports an explicitly disclosed naked short call as risk re
 
 
 
+
+test('template audit treats a naked short put as bounded downside risk', () => {
+  const result = runAudit([{
+    name: 'Naked short put',
+    risk: 'Defined',
+    legs: [['SELL', 'PE', -200, 1]]
+  }]);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(result.stdout, /PASS/);
+  assert.doesNotMatch(result.stdout, /maxLoss.*UNLIMITED/);
+});
+
 test('template audit retains conservative unlimited-risk labels for bounded static payoffs', () => {
   const result = runAudit([{
     name: 'Weekly hedge with operational roll risk',
