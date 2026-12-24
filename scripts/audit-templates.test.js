@@ -53,6 +53,18 @@ test('template audit reports an explicitly disclosed naked short call as risk re
   assert.match(result.stderr, /unlimited-loss strategies/);
 });
 
+
+test('template audit identifies dynamic builders without inventing static legs', () => {
+  const result = runAudit([{
+    name: 'Call OI anchored builder',
+    dynamicKind: 'call-oi',
+    legs: null
+  }]);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(result.stdout, /DYNAMIC REVIEW/);
+  assert.match(result.stderr, /Dynamic strategies/);
+});
+
 test('template audit fails malformed and empty strategies', () => {
   const result = runAudit([
     { name: 'Empty', legs: [] },
