@@ -162,7 +162,9 @@ test('all served pages load without JS errors and render sigma ranges', async ()
           const intrinsic = leg.type === 'PE' ? leg.strike : 0;
           return sum + (leg.side === 'BUY' ? 1 : -1) * (intrinsic - leg.premium) * leg.qty * lot;
         }, 0);
-        const displayedLoss = Number((document.getElementById('kpiMaxLoss').textContent.match(/-?[\\d,]+(?:\\.\\d+)?/) || ['NaN'])[0].replace(/,/g, ''));
+        const lossText = document.getElementById('kpiMaxLoss').textContent;
+        const lossAmount = Number(lossText.replace(/[^\\d.]/g, ''));
+        const displayedLoss = /-/.test(lossText) ? -lossAmount : lossAmount;
         return { legs, pnlAtZero, displayedLoss, label: document.getElementById('kpiMaxLoss').textContent };
       });
       assert.equal(putTail.legs.length, 2, 'standard put front ratio should load both legs');
