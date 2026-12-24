@@ -31635,5 +31635,52 @@ html body{padding-bottom:160px!important}
     /* Allow grid/flex children and form controls to shrink at phone widths. */
     :where(.grid, .flex, .grid > *, .flex > *, input, select, textarea) { min-width: 0; }
 </style>
+
+  <!-- Classic payoff redraw guard: strategy loads can unhide/reflow the
+       trade pane after the initial render. Repaint after layout settles. -->
+  <script>
+  (function installClassicPayoffRedrawGuard() {
+    const canvas = document.getElementById('payoffChart');
+    const box = document.getElementById('payoffChartBox');
+    if (!canvas || !box) return;
+    let scheduled = false;
+    let retries = 0;
+    const redraw = () => {
+      scheduled = false;
+      if (box.hidden || !document.documentElement.contains(canvas)) return;
+      const width = box.getBoundingClientRect().width;
+      if (width < 120) {
+        if (retries++ < 60) setTimeout(schedule, 100);
+        return;
+      }
+      retries = 0;
+      try {
+        if (typeof window.redrawTabCharts === 'function') window.redrawTabCharts('trade');
+      } catch (error) {
+        console.error('Classic payoff redraw failed:', error);
+      }
+    };
+    function schedule() {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => requestAnimationFrame(redraw));
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(schedule);
+      observer.observe(box);
+    }
+    window.addEventListener('resize', schedule, { passive: true });
+    window.addEventListener('hashchange', () => {
+      if (location.hash === '#trade' || location.hash === '#payoff') schedule();
+    });
+    // Inline Load buttons run before this bubbling listener, so the redraw
+    // sees the newly committed legs and the now-visible chart container.
+    document.addEventListener('click', (event) => {
+      if (event.target && event.target.closest &&
+          event.target.closest('[onclick*="loadTemplate"], .info-load-btn')) schedule();
+    });
+    schedule();
+  })();
+  </script>
 </body>
 </html>
