@@ -60,6 +60,16 @@ class BacktestCostAccountingTests(unittest.TestCase):
         self.assertEqual(costs["sell_turnover"], 0.0)
         self.assertEqual(costs["buy_turnover"], 650.0)
 
+
+    def test_rejects_non_finite_or_negative_prices(self):
+        for entry, exit_price in ((float("nan"), 10), (10, float("inf")), (-1, 10)):
+            with self.subTest(entry=entry, exit_price=exit_price):
+                position = SimpleNamespace(legs=[
+                    self.leg(PositionSide.LONG, entry=entry, exit_price=exit_price),
+                ])
+                with self.assertRaisesRegex(ValueError, "prices must be finite"):
+                    self.engine._calculate_costs(position)
+
     def test_rejects_invalid_contract_lot_size(self):
         position = SimpleNamespace(legs=[
             self.leg(PositionSide.LONG, entry=10, exit_price=11, lot_size=0),
