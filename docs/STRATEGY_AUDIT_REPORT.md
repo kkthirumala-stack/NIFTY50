@@ -65,9 +65,10 @@ Updated `nifty_quant/backtest/engine.py`:
 - Computes buy-side and sell-side turnover separately across both entry and exit fills.
 - Applies STT to sell-side premium turnover, stamp duty to buy-side turnover, and exchange/SEBI/slippage charges to total turnover.
 - Keeps brokerage at two orders per leg (entry + exit) and GST on brokerage plus exchange charges.
+- Honors the existing `include_costs` and `include_slippage` backtest switches instead of charging fees unconditionally.
 - Rejects invalid lot sizes, quantities, and non-finite/negative option prices rather than returning misleading costs.
 
-Added `nifty_quant/test_backtest_costs.py` with hand-calculated multi-leg entry/exit tests, including long/short side reversals and invalid price/lot-size cases. The Python CI job runs this alongside the position-sizing safety tests.
+Added `nifty_quant/test_backtest_costs.py` with hand-calculated multi-leg entry/exit tests, including long/short side reversals, invalid price/lot-size cases, and the backtest cost toggles. The Python CI job runs this alongside the position-sizing safety tests.
 
 This corrects fee arithmetic under the repository's configured rates; it does not independently validate those configured rates against every historical exchange tariff or account/broker schedule.
 
