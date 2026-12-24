@@ -122,6 +122,99 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       assert.ok(regimeStrategy, 'regime-gated Canvas A1 strategy should be in the runtime catalogue');
       assert.equal(regimeStrategy.dynamicKind, 'regime-gated');
       assert.equal(regimeStrategy.risk, 'Unlimited');
+
+      // Offline regression: a failed NSE request must not block a normal
+      // fixed-strike strategy from loading as an explicitly model-priced
+      // preview. Loading must update positions, payoff, adjustment advice,
+      // optimizer and the Backtest leg hand-off together.
+      const offlinePage = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      await offlinePage.route('**/api/option-chain*', (route) => route.fulfill({
+        status: 502,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'NSE unavailable (test fixture)' })
+      }));
+      await offlinePage.goto(`${baseUrl}/classic`, { waitUntil: 'load', timeout: 60000 });
+      await offlinePage.waitForFunction(
+        () => typeof window.__NIFTY_STRATEGY_CATALOGUE === 'function',
+        null,
+        { timeout: 30000 }
+      );
+      await offlinePage.waitForFunction(
+        () => document.querySelectorAll('#expirySelect option').length > 1,
+        null,
+        { timeout: 20000 }
+      );
+      const offlineChoice = await offlinePage.evaluate(() => {
+        const catalogue = window.__NIFTY_STRATEGY_CATALOGUE();
+        const select = document.getElementById('stratSelSelect-backtest');
+        const allowed = new Set([...(select?.options || [])].map((o) => o.value));
+        const item = catalogue.find((t) => Array.isArray(t.legs) && t.legs.length
+          && !t.dynamicKind
+          && !/OI|PCR|Max Pain|VIX|Canvas|IV-Rank|Call-OI/i.test(t.name)
+          && allowed.has(t.name));
+        return item ? { name: item.name, legCount: item.legs.length } : null;
+      });
+      assert.ok(offlineChoice, 'offline builder should expose a loadable fixed-leg strategy');
+      await offlinePage.evaluate((name) => window.loadTemplate(name), offlineChoice.name);
+      await offlinePage.waitForFunction(
+        (name) => window.__lastTemplateLoad?.name === name && window.__lastTemplateLoad.ok === true,
+        offlineChoice.name,
+        { timeout: 10000 }
+      );
+      const loadedPreview = await offlinePage.evaluate(() => ({
+        attempt: window.__lastTemplateLoad,
+        title: document.getElementById('positionTitle')?.textContent || '',
+        rows: document.querySelectorAll('#legsBody tr').length,
+        payoffVisible: document.getElementById('payoffChartBox')?.hidden === false,
+        payoffWidth: document.getElementById('payoffChart')?.getBoundingClientRect().width || 0,
+        adjustment: document.getElementById('adjBody')?.textContent || '',
+        pageWidth: document.documentElement.scrollWidth
+      }));
+      assert.equal(loadedPreview.attempt.modelOnly, true, 'offline load must be labelled as model-only');
+      assert.match(loadedPreview.title, new RegExp(offlineChoice.name.replace(/[.*+?^${}()|[\]\\]/g, '\\      assert.equal(regimeStrategy.dynamicKind, 'regime-gated');
+      assert.equal(regimeStrategy.risk, 'Unlimited');
+    } finally {')));
+      assert.equal(loadedPreview.rows, offlineChoice.legCount, 'all strategy legs should appear in Positions');
+      assert.ok(loadedPreview.payoffVisible && loadedPreview.payoffWidth > 0, 'payoff graph should render after load');
+      assert.ok(loadedPreview.adjustment.length > 80, 'adjustment advisor should refresh after load');
+      assert.ok(loadedPreview.pageWidth <= 1442, 'desktop builder should not overflow horizontally');
+
+      const optimizer = await offlinePage.evaluate(() => {
+        const panel = document.getElementById('strikeOptimizerPanel');
+        if (panel) panel.open = true;
+        document.getElementById('optRunBtn')?.click();
+        return document.getElementById('optBody')?.textContent || '';
+      });
+      await offlinePage.waitForFunction(
+        () => {
+          const text = document.getElementById('optBody')?.textContent || '';
+          return text.length > 100 && !/with a live spot/i.test(text);
+        },
+        null,
+        { timeout: 20000 }
+      );
+      assert.ok(optimizer.length > 0, 'optimizer action should be wired');
+
+      const backtestHandoff = await offlinePage.evaluate((name) => {
+        const select = document.getElementById('stratSelSelect-backtest');
+        const button = document.getElementById('stratSelLoad-backtest');
+        if (!select || !button || ![...(select.options || [])].some((o) => o.value === name)) return false;
+        select.value = name;
+        button.click();
+        return true;
+      }, offlineChoice.name);
+      assert.ok(backtestHandoff, 'Backtest strategy selector should be available');
+      await offlinePage.waitForFunction(
+        () => {
+          const text = document.getElementById('btLegsSourceLine')?.textContent || '';
+          return /Loaded:|exact Builder legs/i.test(text) && !/No legs loaded/i.test(text);
+        },
+        null,
+        { timeout: 15000 }
+      );
+      const backtestLegs = await offlinePage.locator('#opstraLegsBody tr').count();
+      assert.ok(backtestLegs >= offlineChoice.legCount, 'Backtest should receive all loaded strategy legs');
+      await offlinePage.close();
     } finally {
       await browser.close();
     }
