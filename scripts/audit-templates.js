@@ -90,8 +90,12 @@ for (const [index, template] of T.entries()) {
   if (tail.unlimitedLoss && !declaredUnlimited) {
     issues.push('unlimited max loss is not disclosed by template risk metadata');
   }
+  const riskNotes = [];
   if (declaredUnlimited && !tail.unlimitedLoss) {
-    issues.push('template declares unlimited loss but payoff tail check did not confirm it');
+    // A conservative risk label can include path-dependent or operational
+    // exposure (for example, a weekly hedge that must be rolled). Do not
+    // downgrade that disclosure based on a static same-expiry payoff alone.
+    riskNotes.push('unlimited-risk label is conservative or path-dependent; static payoff tail is bounded');
   }
   if (nakedCallErrors.length && !declaredUnlimited) {
     issues.push(...nakedCallErrors);
@@ -99,7 +103,7 @@ for (const [index, template] of T.entries()) {
   if (stats.incomplete) issues.push('payoff statistics incomplete');
   if (!tailAgrees) issues.push('independent tail check mismatch');
 
-  const riskAcknowledged = declaredUnlimited && tail.unlimitedLoss;
+  const riskAcknowledged = declaredUnlimited && (tail.unlimitedLoss || riskNotes.length > 0);
   if (riskAcknowledged) riskReviews++;
   if (issues.length) failures.push({ strategy: name, issue: issues.join('; ') });
 
@@ -116,7 +120,8 @@ for (const [index, template] of T.entries()) {
     warnings: validation.warnings.length,
     tailCheck: tailAgrees ? 'PASS' : 'FAIL',
     status: issues.length ? 'FAIL' : (riskAcknowledged ? 'RISK REVIEW' : 'PASS'),
-    issues: issues.join('; ')
+    issues: issues.join('; '),
+    riskNotes: riskNotes.join('; ')
   });
 }
 
@@ -124,7 +129,7 @@ console.log(`Strategy audit | sourceCount=${T.length} | spot=${SPOT} | lot=${LOT
 console.table(rows);
 console.log(`Audited: ${rows.length} | Risk reviews: ${riskReviews} | Dynamic reviews: ${dynamicReviews} | Failed: ${failures.length}`);
 if (riskReviews) {
-  console.warn('Risk review required: unlimited-loss strategies are retained but must be explicitly reviewed and sized; they are not classified as defined-risk.');
+  console.warn('Risk review required: unlimited-risk labels and/or payoff tails require explicit review; these strategies are not classified as defined-risk.');
 }
 if (dynamicReviews) {
   console.warn('Dynamic strategies are identified but require runtime-generated-leg tests for complete payoff verification.');
