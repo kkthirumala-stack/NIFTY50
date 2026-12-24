@@ -79,6 +79,13 @@ This corrects fee arithmetic under the repository's configured rates; it does no
 - Extended browser smoke coverage to the Gemini review route and 320px/390px viewport checks.
 - Updated `render.yaml` to target `main` and use Render's `checksPass` auto-deploy mode. Render should deploy only after GitHub CI checks pass, assuming the existing Render service is linked to this repository/branch and the Blueprint is synced.
 
+### 5. Builder workflow and model-only reliability
+
+- Removed the blanket option-chain requirement from ordinary static strategy loading. When NSE strike rows are unavailable but a valid spot is present, the builder can construct the strategy on its 50-point strike grid using clearly labelled Black–Scholes estimates. OI-, max-pain-, IV-rank-, and regime-dependent templates remain gated by their required market inputs.
+- Moved the payoff pane into the right-hand workspace column and aligned it with the left Positions panel. The strategy picker is constrained to a scrollable panel so it cannot push the trade workspace far below the fold; narrow layouts stack the panels.
+- Split daily spot/IV history readiness from the optional option-contract quote-history enhancement. A model-priced backtest can proceed from the daily CSV without waiting for the large option-history parse, and late quote data is prevented from changing the selected daily backtest universe after the user chooses to skip it.
+- Added a Playwright workflow test that exercises all 17 offline-loadable static strategies in the 21-entry runtime catalogue, checks positions/payoff/advisor/roll-comparator/KPI refresh, validates the desktop left/right layout, runs the legs optimizer, round-trips a saved strategy, and runs an expiry backtest using daily history with model-priced marks. The remaining four catalogue entries require market context and are intentionally not asserted as offline-loadable.
+
 ## Recommended next engineering pass
 
 1. Add scenario-based runtime-generated-leg tests for every dynamic builder kind (event, IV-rank, OI-anchored, and any future generator).
