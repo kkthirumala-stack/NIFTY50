@@ -347,25 +347,31 @@ class BacktestEngine:
 
         total_turnover = buy_turnover + sell_turnover
 
+        include_costs = bool(getattr(getattr(self, "config", None), "include_costs", True))
+        include_slippage = bool(getattr(getattr(self, "config", None), "include_slippage", True))
+
         # Brokerage: one entry and one exit order for each leg.
         num_orders = len(position.legs) * 2
-        brokerage = num_orders * self.cost_config.brokerage_per_order
+        brokerage = num_orders * self.cost_config.brokerage_per_order if include_costs else 0.0
 
         # STT is charged on sell-side option premium turnover.
-        stt = sell_turnover * self.cost_config.stt_rate
+        stt = sell_turnover * self.cost_config.stt_rate if include_costs else 0.0
 
         # Exchange and SEBI charges apply to both buy and sell turnover.
-        exchange_charges = total_turnover * self.cost_config.exchange_charges_rate
-        sebi = total_turnover * self.cost_config.sebi_charges_rate
+        exchange_charges = total_turnover * self.cost_config.exchange_charges_rate if include_costs else 0.0
+        sebi = total_turnover * self.cost_config.sebi_charges_rate if include_costs else 0.0
 
         # GST on brokerage + exchange charges.
-        gst = (brokerage + exchange_charges) * self.cost_config.gst_rate
+        gst = (brokerage + exchange_charges) * self.cost_config.gst_rate if include_costs else 0.0
 
         # Stamp duty applies to buy-side turnover.
-        stamp = buy_turnover * self.cost_config.stamp_duty_rate
+        stamp = buy_turnover * self.cost_config.stamp_duty_rate if include_costs else 0.0
 
-        # Slippage applies to both entry and exit turnover.
-        slippage = total_turnover * self.cost_config.slippage_bps / 10000
+        # Slippage applies to both entry and exit turnover when enabled.
+        slippage = (
+            total_turnover * self.cost_config.slippage_bps / 10000
+            if include_costs and include_slippage else 0.0
+        )
 
         total = brokerage + stt + exchange_charges + gst + sebi + stamp + slippage
         return {
