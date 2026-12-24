@@ -54,6 +54,18 @@ test('template audit reports an explicitly disclosed naked short call as risk re
 });
 
 
+
+test('template audit retains conservative unlimited-risk labels for bounded static payoffs', () => {
+  const result = runAudit([{
+    name: 'Weekly hedge with operational roll risk',
+    risk: 'Unlimited',
+    legs: [['BUY', 'CE', 0, 1], ['SELL', 'CE', 200, 1]]
+  }]);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(result.stdout, /RISK REVIEW/);
+  assert.match(result.stdout, /static payoff tail is bounded/);
+});
+
 test('template audit identifies dynamic builders without inventing static legs', () => {
   const result = runAudit([{
     name: 'Call OI anchored builder',
