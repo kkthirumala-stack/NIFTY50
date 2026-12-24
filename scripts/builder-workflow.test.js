@@ -65,6 +65,9 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
     // live executable quotes.
     await page.addInitScript(() => {
       localStorage.removeItem('nifty-paper-strategies-v1');
+      // Skip the optional 610k-row option-history file; daily CSV remains
+      // the real historical universe for this model-priced backtest test.
+      window.__quotesSkip76 = true;
       localStorage.setItem('niftyLayoutV1', 'trade-positions-left');
       localStorage.setItem('niftyLayoutV3migrated', '1');
     });
@@ -212,18 +215,10 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
     // Run one strategy through the actual expiry-backtest button using a
     // short sampled window, rather than only unit-testing the math module.
     await page.evaluate(async (name) => {
-      // Use the repository's daily spot/IV CSV as the deterministic fixture.
-      // The separate 610k-row option-quote enhancement is intentionally skipped
-      // here so this integration test verifies the model-priced backtest path
-      // without waiting for an optional quote-history parse.
+      // Wait for the app's daily spot/IV history stage only. The optional
+      // option-quote enhancement was skipped before page scripts started.
       window.__quotesSkip76 = true;
-      let csvResponse = await fetch('/chain-data-daily.csv', { cache: 'no-store' });
-      if (!csvResponse.ok) csvResponse = await fetch('/chain-data.csv', { cache: 'no-store' });
-      if (!csvResponse.ok) throw new Error('Historical CSV fixture could not be loaded for the backtest test');
-      const csvText = await csvResponse.text();
-      window.historicalCsv = BacktestCore.parseCsv(csvText);
-      window.historicalCsv.observations.sort((a, b) => a.iso.localeCompare(b.iso));
-      window.historyLoadPromise = Promise.resolve(window.historicalCsv);
+      if (window.historyLoadPromise) await window.historyLoadPromise;
       const observations = window.historicalCsv?.observations || [];
       const period = document.getElementById('btPeriod');
       const speed = document.getElementById('btSpeedMode');
