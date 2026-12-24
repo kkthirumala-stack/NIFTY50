@@ -968,16 +968,29 @@
       setTimeout(() => box.classList.add('hidden'), 2800);
     }
 
-    function estimate2026Charges(legs, lotSize) {
-      let stt = 0, txn = 0, stamp = 0, brok = legs.length * 20;
-      legs.forEach(l => {
-        const turnover = l.premium * l.qty * lotSize;
-        if (l.side === 'SELL') stt += turnover * 0.0015;
+    function estimate2026Charges(legs, lotSize, exitPrices = null) {
+      let stt = 0, txn = 0, stamp = 0, sebi = 0;
+      const roundTrip = Array.isArray(exitPrices);
+      const brok = legs.length * 20 * (roundTrip ? 2 : 1);
+      const addTurnover = (side, price, qty) => {
+        const turnover = Number(price) * Number(qty) * lotSize;
+        if (!Number.isFinite(turnover) || turnover < 0) throw new RangeError('Option turnover must be finite and non-negative.');
+        if (side === 'SELL') stt += turnover * 0.0015;
         else stamp += turnover * 0.00003;
         txn += turnover * 0.0003553;
+        sebi += turnover * 0.000001;
+      };
+      legs.forEach((leg, index) => {
+        addTurnover(leg.side, leg.premium, leg.qty);
+        if (roundTrip) addTurnover(leg.side === 'BUY' ? 'SELL' : 'BUY', exitPrices[index], leg.qty);
       });
-      return Math.round(stt + txn + stamp + brok + (brok + txn) * 0.18);
+      const gst = (brok + txn + sebi) * 0.18;
+      return Math.round(stt + txn + stamp + sebi + brok + gst);
     }
+    // Read-only regression hook: expose the same cost calculation used by
+    // the UI/backtest so the browser suite can reconcile entry and exit fees.
+    window.__NIFTY_RATIO_CHARGES_AUDIT = (legs, lotSize, exitPrices) =>
+      estimate2026Charges(legs, lotSize, exitPrices);
 
     function calcLegPayoffAtNearestExpiry(leg, spotAtEval, minLegDte, params) {
       const legDte = getExpiryDte(leg.expiry, params.dte);
@@ -1585,7 +1598,6 @@
           return { ...tpl, strike, entryPrem, premium: entryPrem };
         });
 
-        const charges = estimate2026Charges(legEntries, params.lotSize);
         let tradePnl = 0, exitRow = hist[i + stepSpan], exitTag = '';
         const dayPath = [];
 
@@ -1594,15 +1606,21 @@
           const dayIv = dayRow.vix / 100;
           const remCalDte = Math.max(0, holdCalDays - s * 15);
           let dayPnl = 0;
+          const exitPrices = [];
 
           legEntries.forEach(le => {
             const sign = le.side === 'BUY' ? 1 : -1;
             const curPrice = remCalDte === 0
               ? (le.type === 'CE' ? Math.max(0, dayRow.spot - le.strike) : Math.max(0, le.strike - dayRow.spot))
               : BlackScholes.calc(le.type, dayRow.spot, le.strike, remCalDte / 365, params.riskFree, dayIv).price;
+            exitPrices.push(curPrice);
             dayPnl += sign * (curPrice - le.entryPrem) * le.qty * params.lotSize;
           });
 
+          // Charge both opening and closing executions at their respective
+          // premiums, including sell-side STT, buy-side stamp duty, SEBI,
+          // exchange charges, brokerage and GST.
+          const charges = estimate2026Charges(legEntries, params.lotSize, exitPrices);
           tradePnl = Math.round(dayPnl - charges);
           dayPath.push(`D${s * 15}: ${fmtINRSigned(tradePnl)}`);
 
