@@ -65,6 +65,7 @@ async function main() {
       { url: `${baseUrl}/portfolio`, label: 'Portfolio (/portfolio)' },
       { url: `${baseUrl}/backtest`, label: 'Backtest (/backtest)' },
       { url: `${baseUrl}/ladder`, label: 'Ladder (/ladder)' },
+      { url: `${baseUrl}/gemini-review`, label: 'Gemini review (/gemini-review)' },
     ];
 
     for (const { url, label } of pagesToCheck) {
@@ -83,7 +84,22 @@ async function main() {
       let failed = false;
       try {
         await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
-        await page.waitForTimeout(2000);
+        await page.waitForTimeout(1200);
+        // Check the narrow mobile breakpoints used by common phones. A
+        // horizontally scrollable data table is fine; the document itself
+        // must not become wider than the viewport.
+        for (const width of [390, 320]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.waitForTimeout(100);
+          const layout = await page.evaluate(() => ({
+            viewport: document.documentElement.clientWidth,
+            document: Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth || 0)
+          }));
+          if (layout.document > layout.viewport + 2) {
+            errors.push(`layout overflow at ${width}px: document ${layout.document}px vs viewport ${layout.viewport}px`);
+          }
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
       } catch (err) {
         failed = true;
         errors.push(`navigation: ${err.message.split('\n')[0]}`);
