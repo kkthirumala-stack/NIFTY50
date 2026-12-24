@@ -177,11 +177,10 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       assert.ok(loadedPreview.adjustment.length > 80, 'adjustment advisor should refresh after load');
       assert.ok(loadedPreview.pageWidth <= 1442, 'desktop builder should not overflow horizontally');
 
-      const optimizer = await offlinePage.evaluate(() => {
+      await offlinePage.evaluate(() => {
         const panel = document.getElementById('strikeOptimizerPanel');
         if (panel) panel.open = true;
         document.getElementById('optRunBtn')?.click();
-        return document.getElementById('optBody')?.textContent || '';
       });
       await offlinePage.waitForFunction(
         () => {
@@ -191,7 +190,9 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         null,
         { timeout: 20000 }
       );
-      assert.ok(optimizer.length > 0, 'optimizer action should be wired');
+      const optimizerResult = await offlinePage.locator('#optBody').innerText();
+      assert.ok(optimizerResult.length > 100 && !/with a live spot/i.test(optimizerResult),
+        'optimizer should score candidates using the model-preview spot');
 
       const backtestHandoff = await offlinePage.evaluate((name) => {
         const select = document.getElementById('stratSelSelect-backtest');
@@ -210,8 +211,16 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         null,
         { timeout: 15000 }
       );
-      const backtestLegs = await offlinePage.locator('#opstraLegsBody tr').count();
-      assert.ok(backtestLegs >= offlineChoice.legCount, 'Backtest should receive all loaded strategy legs');
+      const backtestState = await offlinePage.evaluate(() => ({
+        title: document.getElementById('btActiveStrategyTitle')?.textContent || '',
+        badge: document.getElementById('btActiveStrategyBadge')?.textContent || '',
+        source: document.getElementById('btLegsSourceLine')?.textContent || ''
+      }));
+      assert.ok(backtestState.title.includes(offlineChoice.name), 'Backtest should receive the selected strategy');
+      assert.match(backtestState.badge, new RegExp(String(offlineChoice.legCount)),
+        'Backtest should receive the complete leg count');
+      assert.match(backtestState.source, /Loaded:|exact Builder legs/i,
+        'Backtest should identify the loaded source');
       await offlinePage.close();
     } finally {
       await browser.close();
