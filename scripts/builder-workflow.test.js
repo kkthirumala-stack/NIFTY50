@@ -126,6 +126,7 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
     assert.ok(loadAudit.catalogueCount > 0, 'runtime strategy catalogue should be populated');
     assert.ok(loadAudit.offlineLoadableCount > 0, 'at least one static strategy should be offline-loadable');
     assert.deepEqual(loadAudit.failures, [], 'every offline-loadable strategy should populate positions, payoff and advisor');
+    console.log(`Builder workflow audit: ${loadAudit.offlineLoadableCount} offline-loadable static strategies passed out of ${loadAudit.catalogueCount} runtime catalogue entries.`);
 
     // The right-side payoff panel must stay to the right of the positions
     // panel in the requested Trade Left layout; adjustment guidance sits below
