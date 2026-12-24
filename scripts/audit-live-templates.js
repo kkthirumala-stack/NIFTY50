@@ -55,17 +55,32 @@ async function main() {
       { timeout: 30000 }
     );
 
-    const catalogue = await page.evaluate(() => window.__NIFTY_STRATEGY_CATALOGUE());
-    if (!Array.isArray(catalogue) || catalogue.length === 0) {
-      throw new Error('Runtime strategy catalogue was empty; refusing to audit the stale snapshot instead.');
-    }
-    if (pageErrors.length) {
-      throw new Error('Runtime catalogue page raised JavaScript errors: ' + pageErrors.join(' | '));
+    const mainCatalogue = await page.evaluate(() => window.__NIFTY_STRATEGY_CATALOGUE());
+    if (!Array.isArray(mainCatalogue) || mainCatalogue.length === 0) {
+      throw new Error('Main builder strategy catalogue was empty; refusing to audit the stale snapshot instead.');
     }
 
+    const ratioPage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    ratioPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await ratioPage.goto(`${baseUrl}/ratio`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await ratioPage.waitForFunction(
+      () => typeof window.__NIFTY_RATIO_STRATEGY_CATALOGUE === 'function',
+      null,
+      { timeout: 30000 }
+    );
+    const ratioCatalogue = await ratioPage.evaluate(() => window.__NIFTY_RATIO_STRATEGY_CATALOGUE());
+    if (!Array.isArray(ratioCatalogue) || ratioCatalogue.length === 0) {
+      throw new Error('Ratio builder strategy catalogue was empty.');
+    }
+
+    if (pageErrors.length) {
+      throw new Error('Strategy catalogue page raised JavaScript errors: ' + pageErrors.join(' | '));
+    }
+
+    const catalogue = [...mainCatalogue, ...ratioCatalogue];
     const jsonPath = path.join(tempDir, 'runtime-strategies.json');
     fs.writeFileSync(jsonPath, JSON.stringify(catalogue, null, 2));
-    console.log(`Extracted ${catalogue.length} strategies from the live /classic UI registry.`);
+    console.log(`Extracted ${mainCatalogue.length} main-builder and ${ratioCatalogue.length} ratio-builder strategies.`);
 
     const audit = spawnSync(process.execPath, [
       path.join(__dirname, 'audit-templates.js'),
