@@ -134,6 +134,7 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
       const advisor = document.getElementById('adjBody')?.getBoundingClientRect();
       return {
         layout: document.body.getAttribute('data-layout'),
+        viewportWidth: window.innerWidth,
         positionsRight: pos?.right ?? null,
         payoffLeft: chart?.left ?? null,
         payoffBottom: chart?.bottom ?? null,
@@ -145,6 +146,8 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
     assert.equal(geometry.layout, 'trade-positions-left');
     assert.ok(geometry.positionsRight !== null && geometry.payoffLeft !== null && geometry.positionsRight <= geometry.payoffLeft + 2,
       'positions should be on the left and payoff chart on the right: ' + JSON.stringify(geometry));
+    assert.ok(geometry.payoffLeft < geometry.viewportWidth * 0.5,
+      'desktop Trade Left should use a true two-column workbench, not leave an unused middle column: ' + JSON.stringify(geometry));
     assert.ok(geometry.canvasWidth > 0 && geometry.canvasHeight > 0, 'payoff canvas should be sized after strategy load');
     assert.ok(geometry.advisorTop !== null && geometry.advisorTop >= geometry.payoffBottom,
       'adjustment advisor should be below the payoff graph: ' + JSON.stringify(geometry));
