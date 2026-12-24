@@ -7270,7 +7270,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
 
       const getAtm = () => {
         const strikes = getStrikes();
-        if (!strikes.length) return getSpot() ? Math.round(getSpot() / 50) * 50 : 0;
+        if (!strikes.length) {
+          const spot = getSpot() || number(state.modelPreviewSpot);
+          return spot > 0 ? Math.round(spot / 50) * 50 : 0;
+        }
         return strikes.reduce((closest, strike) =>
           Math.abs(strike - getSpot()) < Math.abs(closest - getSpot()) ? strike : closest, strikes[0]);
       };
