@@ -181,6 +181,8 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         return {
           expiries: [...new Set([...document.querySelectorAll('#legsTableBody tr')].map((row) =>
             row.querySelectorAll('td')[2].querySelector('select').value))],
+          primaryExpiryOptions: [...document.querySelectorAll('#expirySelect option')].map((option) => option.value),
+          legExpiryOptions: [...document.querySelector('#legsTableBody tr td:nth-child(3) select').options].map((option) => option.value),
           badge: document.getElementById('btDatasetBadge').textContent,
           comparison: document.getElementById('cmp30dSummary').textContent,
           maxLossCaption: document.getElementById('kpiMaxLoss').previousElementSibling.textContent,
@@ -189,6 +191,8 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         };
       });
       assert.equal(calendarUi.expiries.length, 2, 'calendar strategy must retain two distinct expiries');
+      assert.ok(!calendarUi.primaryExpiryOptions.includes('60D Cycle'), '60D hedge must not masquerade as a supported primary backtest cycle');
+      assert.ok(calendarUi.legExpiryOptions.includes('60D Cycle'), '60D hedge must remain selectable on individual legs');
       assert.match(calendarUi.maxLossCaption, /Max Loss @ Front Expiry/i,
         'calendar risk metric must disclose that it is only a front-expiry mark');
       assert.match(calendarUi.badge, /NOT TESTED.*MULTI-EXPIRY/i);
