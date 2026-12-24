@@ -91,8 +91,9 @@ This corrects fee arithmetic under the repository's configured rates; it does no
 
 - Source changes committed to the working branch: yes.
 - Automated tests added: yes.
-- GitHub Actions on the earlier revision: 452 Node tests passed; Python sizing tests passed, including the new transaction-cost accounting tests.
-- The mobile smoke test identified and then verified a fix for ratio-page horizontal overflow at 320px; the 390px and 320px checks passed on the responsive CSS revision.
-- Latest revision: rerun pending for the expanded 192-case ratio catalogue, short-put risk regression, per-strategy audit assumptions, and final Node/Python suite.
-- Full strategy catalogue verification: pending the new Playwright runtime audit; dynamic builders are reported separately.
+- Latest GitHub Actions run: 454/454 Node tests passed; all 10 Python sizing/backtest-cost tests passed.
+- Desktop and mobile browser smoke tests passed across all served routes, including 320px and 390px widths.
+- Snapshot audit passed. Live runtime audit passed 213 definitions (21 main-builder entries plus 192 ratio-builder combinations): 35 explicit risk reviews, 9 dynamic/multi-expiry reviews, and 0 hard failures.
+- The short-put risk regression confirms put losses are bounded at zero spot; uncovered short-call losses remain classified as unlimited.
+- Static strategy structures pass the payoff/validation checks under controlled model assumptions. Dynamic and multi-expiry structures are explicitly reported for separate scenario verification, not claimed fully certified.
 - `main` branch: one helper-only commit (`ee48430`) was created directly by GitHub's file-creation operation; it adds an unused audit script and does not alter application behavior. The working branch now includes that commit and carries the updated version. No production deployment has been verified.
