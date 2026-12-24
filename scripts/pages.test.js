@@ -183,11 +183,14 @@ test('all served pages load without JS errors and render sigma ranges', async ()
             row.querySelectorAll('td')[2].querySelector('select').value))],
           badge: document.getElementById('btDatasetBadge').textContent,
           comparison: document.getElementById('cmp30dSummary').textContent,
+          maxLossCaption: document.getElementById('kpiMaxLoss').previousElementSibling.textContent,
           backtestMessage: document.getElementById('backtestTableBody').textContent,
           leaderboardMessage: document.getElementById('allStrategiesLeaderboardBody').textContent
         };
       });
       assert.equal(calendarUi.expiries.length, 2, 'calendar strategy must retain two distinct expiries');
+      assert.match(calendarUi.maxLossCaption, /Max Loss @ Front Expiry/i,
+        'calendar risk metric must disclose that it is only a front-expiry mark');
       assert.match(calendarUi.badge, /NOT TESTED.*MULTI-EXPIRY/i);
       assert.match(calendarUi.comparison, /Not tested.*multi-expiry/i);
       assert.match(calendarUi.backtestMessage, /lacks per-expiry historical option marks/i);
