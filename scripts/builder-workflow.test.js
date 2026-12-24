@@ -191,8 +191,11 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
     // Save then reload the exact builder legs; this must repaint both the
     // left positions table and the right payoff graph.
     const savedLegCount = await page.locator('#legsBody tr').count();
-    await page.locator('#savePaperStrategyBtn').click();
     await page.evaluate(() => {
+      // Paper Trade Deck controls live in a collapsible/secondary panel;
+      // trigger the real handlers without requiring the panel to be opened
+      // just to test persistence behavior.
+      document.getElementById('savePaperStrategyBtn')?.click();
       const select = document.getElementById('savedPaperStrategiesSelect');
       if (!select) throw new Error('saved strategy selector missing');
       select.value = '-1';
