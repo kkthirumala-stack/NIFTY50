@@ -325,9 +325,13 @@ class BacktestEngine:
             if not np.isfinite(quantity) or quantity <= 0:
                 raise ValueError("Option quantity must be finite and positive")
 
-            entry_value = abs(float(leg.entry_price)) * quantity * lot_size
-            exit_price = leg.exit_price if leg.exit_price is not None else leg.current_price
-            exit_value = abs(float(exit_price)) * quantity * lot_size
+            entry_price = float(leg.entry_price)
+            exit_price = float(leg.exit_price if leg.exit_price is not None else leg.current_price)
+            if (not np.isfinite(entry_price) or entry_price < 0
+                or not np.isfinite(exit_price) or exit_price < 0):
+                raise ValueError("Option entry and exit prices must be finite and non-negative")
+            entry_value = entry_price * quantity * lot_size
+            exit_value = exit_price * quantity * lot_size
 
             # Opening a long is a buy; opening a short is a sell. Closing
             # reverses that side, so STT and stamp duty must be assigned to
