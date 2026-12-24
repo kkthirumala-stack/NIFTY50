@@ -1228,6 +1228,10 @@
             name: `Ratio builder — ${modeLabel} — ${strategy.name}`,
             group: 'Ratio builder',
             risk: strategy.evalRes.unlimitedLoss ? 'Unlimited' : 'Defined',
+            spot: current.spot,
+            days: current.dte,
+            iv: current.iv,
+            lotSize: current.lotSize,
             legs: multiExpiry ? null : strategy.legs.map((leg) => [
               leg.side, leg.type, Math.round(leg.strike - currentAtm), leg.qty
             ]),
@@ -1235,6 +1239,44 @@
             note: strategy.tag || ''
           };
         });
+      };
+
+      // Exercise every supported ratio mode, breakeven mode, wing toggle,
+      // and both 30D/45D horizons for a reproducible catalogue audit.
+      window.__NIFTY_BUILD_RATIO_AUDIT_CATALOGUE = function () {
+        const modeSelect = document.getElementById('ratioModeSelect');
+        const beSelect = document.getElementById('beWidenerSelect');
+        const wingToggle = document.getElementById('autoTailWingToggle');
+        const old = {
+          mode: modeSelect.value,
+          be: beSelect.value,
+          wing: wingToggle.checked,
+          cycle: Number(document.getElementById('dteInput').value) >= 40 ? '45' : '30'
+        };
+        const rows = [];
+        try {
+          for (const cycle of ['30', '45']) {
+            document.getElementById(cycle === '30' ? 'select30dBtn' : 'select45dBtn').click();
+            for (const mode of ['FRONT', 'BACK']) {
+              for (const be of ['STANDARD', 'CALENDAR_LONG', 'CREDIT_SUBSIDY', 'RATIO_1_3']) {
+                for (const wing of [false, true]) {
+                  modeSelect.value = mode;
+                  beSelect.value = be;
+                  wingToggle.checked = wing;
+                  buildTwoStrategies(true);
+                  rows.push(...window.__NIFTY_RATIO_STRATEGY_CATALOGUE());
+                }
+              }
+            }
+          }
+        } finally {
+          document.getElementById(old.cycle === '30' ? 'select30dBtn' : 'select45dBtn').click();
+          modeSelect.value = old.mode;
+          beSelect.value = old.be;
+          wingToggle.checked = old.wing;
+          buildTwoStrategies(true);
+        }
+        return rows;
       };
       renderStrategyCards();
 
