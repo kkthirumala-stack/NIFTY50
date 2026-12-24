@@ -313,32 +313,57 @@ class BacktestEngine:
                 self.strategy_manager.active_positions.remove(position)
 
     def _calculate_costs(self, position: MultiLegPosition) -> Dict:
-        """Calculate all trading costs"""
-        total_premium = sum(abs(leg.entry_price * leg.quantity) for leg in position.legs)
-        total_notional = sum(leg.entry_price * leg.quantity * leg.contract.lot_size for leg in position.legs)
+        """Calculate entry and exit costs using side-specific turnover."""
+        buy_turnover = 0.0
+        sell_turnover = 0.0
 
-        # Brokerage: per order
-        num_orders = len(position.legs) * 2  # Entry + exit
+        for leg in position.legs:
+            lot_size = float(leg.contract.lot_size)
+            quantity = abs(float(leg.quantity))
+            if not np.isfinite(lot_size) or lot_size <= 0:
+                raise ValueError("Option lot size must be finite and positive")
+            if not np.isfinite(quantity) or quantity <= 0:
+                raise ValueError("Option quantity must be finite and positive")
+
+            entry_value = abs(float(leg.entry_price)) * quantity * lot_size
+            exit_price = leg.exit_price if leg.exit_price is not None else leg.current_price
+            exit_value = abs(float(exit_price)) * quantity * lot_size
+
+            # Opening a long is a buy; opening a short is a sell. Closing
+            # reverses that side, so STT and stamp duty must be assigned to
+            # the correct turnover rather than charged on every premium.
+            if leg.side == PositionSide.LONG:
+                buy_turnover += entry_value
+                sell_turnover += exit_value
+            elif leg.side == PositionSide.SHORT:
+                sell_turnover += entry_value
+                buy_turnover += exit_value
+            else:
+                raise ValueError(f"Unsupported position side: {leg.side!r}")
+
+        total_turnover = buy_turnover + sell_turnover
+
+        # Brokerage: one entry and one exit order for each leg.
+        num_orders = len(position.legs) * 2
         brokerage = num_orders * self.cost_config.brokerage_per_order
 
-        # STT: 0.05% on sell side premium
-        stt = total_premium * self.cost_config.stt_rate
+        # STT is charged on sell-side option premium turnover.
+        stt = sell_turnover * self.cost_config.stt_rate
 
-        # Exchange charges
-        exchange_charges = total_notional * self.cost_config.exchange_charges_rate
+        # Exchange and SEBI charges apply to both buy and sell turnover.
+        exchange_charges = total_turnover * self.cost_config.exchange_charges_rate
+        sebi = total_turnover * self.cost_config.sebi_charges_rate
 
-        # GST on brokerage + exchange charges
+        # GST on brokerage + exchange charges.
         gst = (brokerage + exchange_charges) * self.cost_config.gst_rate
 
-        # SEBI charges
-        sebi = total_notional * self.cost_config.sebi_charges_rate
+        # Stamp duty applies to buy-side turnover.
+        stamp = buy_turnover * self.cost_config.stamp_duty_rate
 
-        # Stamp duty
-        stamp = total_notional * self.cost_config.stamp_duty_rate
+        # Slippage applies to both entry and exit turnover.
+        slippage = total_turnover * self.cost_config.slippage_bps / 10000
 
-        # Slippage
-        slippage = total_notional * self.cost_config.slippage_bps / 10000
-
+        total = brokerage + stt + exchange_charges + gst + sebi + stamp + slippage
         return {
             'commission': brokerage,
             'stt': stt,
@@ -347,7 +372,10 @@ class BacktestEngine:
             'sebi': sebi,
             'stamp_duty': stamp,
             'slippage': slippage,
-            'total': brokerage + stt + exchange_charges + gst + sebi + stamp + slippage
+            'buy_turnover': buy_turnover,
+            'sell_turnover': sell_turnover,
+            'total_turnover': total_turnover,
+            'total': total
         }
 
     def _record_daily_equity(self, trade_date: date):
