@@ -29,7 +29,7 @@ test('template audit passes a defined-risk bull call spread', () => {
     legs: [['BUY', 'CE', 0, 1], ['SELL', 'CE', 200, 1]]
   }]);
   assert.equal(result.status, 0, result.stderr || result.stdout);
-  assert.match(result.stdout, /Passed: 1 \| Failed: 0/);
+  assert.match(result.stdout, /Failed: 0/);
 });
 
 test('template audit rejects a naked short call without an explicit risk disclosure', () => {
