@@ -9265,6 +9265,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
 
       function drawCombinedChart(canvas) {
         if (!canvas) return;
+        delete canvas.dataset.payoffCurvePainted22;
         const hasPositions = state.legs.length > 0;
         $('#payoffEmpty').hidden = hasPositions;
         $('#payoffChartBox').hidden = !hasPositions;
@@ -9506,6 +9507,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             else ctx.lineTo(px, py);
           });
           ctx.stroke();
+          // Record actual finite curve geometry, not merely canvas existence or text pixels.
+          if (payoffPoints.length >= 2 && payoffPoints.every((p) => Number.isFinite(p.spot) && Number.isFinite(p.pnl))) {
+            canvas.dataset.payoffCurvePainted22 = String(payoffPoints.length);
+          }
         }
 
         // Theoretical T+0 Curve (dashed — it is a model value at the
@@ -9522,6 +9527,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           });
           ctx.stroke();
           ctx.setLineDash([]);
+          if (theoreticalPoints.length >= 2 && theoreticalPoints.every((p) => Number.isFinite(p.spot) && Number.isFinite(p.pnl))) {
+            canvas.dataset.payoffCurvePainted22 = String(theoreticalPoints.length);
+          }
         }
 
         // T+0 Risk Dome: Smoothed dome line (purple)
@@ -25819,7 +25827,10 @@ window.renderTradeLedger = function() {
         } catch (_) { /* guard must never block a draw */ }
         const out = drawCombinedChartOrig22(canvas);
         if (canvas) {
-          if (canPaintCurve) canvas.dataset.payoffCurveReady22 = key;
+          // Ready means the renderer actually stroked a finite curve. A
+          // canvas containing only axes, labels, or an error message is not ready.
+          const paintedPoints = Number(canvas.dataset.payoffCurvePainted22 || 0);
+          if (canPaintCurve && paintedPoints >= 2) canvas.dataset.payoffCurveReady22 = key;
           else delete canvas.dataset.payoffCurveReady22;
         }
         return out;
