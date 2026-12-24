@@ -107,6 +107,9 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
           if (!title.includes(row.name)) failures.push(row.name + ': Positions header did not update');
           if (document.getElementById('payoffChartBox')?.hidden) failures.push(row.name + ': payoff chart remained hidden');
           if (!document.getElementById('adjBody')?.textContent.trim()) failures.push(row.name + ': adjustment advisor is empty');
+          if (!document.querySelector('#rollBody table tbody tr')) failures.push(row.name + ': roll/adjustment comparator has no actionable rows');
+          const kpi = document.getElementById('btKpiStrip');
+          if (!kpi || kpi.style.display === 'none') failures.push(row.name + ': backtest KPI strip did not update');
           const analysisError = document.getElementById('analysisError');
           if (analysisError && !analysisError.hidden) failures.push(row.name + ': analysis render error: ' + analysisError.textContent);
         } catch (error) {
