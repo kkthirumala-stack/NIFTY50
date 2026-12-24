@@ -50,7 +50,7 @@ test('template audit reports an explicitly disclosed naked short call as risk re
   }]);
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stdout, /RISK REVIEW/);
-  assert.match(result.stderr, /unlimited-loss strategies/);
+  assert.match(result.stderr, /unlimited-risk labels/);
 });
 
 
