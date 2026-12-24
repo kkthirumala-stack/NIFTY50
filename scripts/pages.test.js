@@ -180,12 +180,16 @@ test('all served pages load without JS errors and render sigma ranges', async ()
           return sum + (leg.side === 'BUY' ? 1 : -1) * (intrinsic - leg.premium) * leg.qty * lot;
         }, 0);
         const lossText = document.getElementById('kpiMaxLoss').textContent;
-        const lossAmount = Number(lossText.replace(/[^\\d.]/g, ''));
-        const displayedLoss = /-/.test(lossText) ? -lossAmount : lossAmount;
-        return { legs, pnlAtZero, displayedLoss, label: document.getElementById('kpiMaxLoss').textContent };
+        const lossMatch = lossText.match(/-₹([\\d,]+(?:\\.\\d+)?)/);
+        const displayedLoss = lossMatch ? -Number(lossMatch[1].replace(/,/g, '')) : NaN;
+        return {
+          legs, pnlAtZero, displayedLoss, label: lossText,
+          title: document.getElementById('activeStrategyTitle').textContent
+        };
       });
+      assert.match(putTail.title, /Put Front Ratio/i, 'the downside front-ratio strategy must be selected');
       assert.equal(putTail.legs.length, 2, 'standard put front ratio should load both legs');
-      assert.ok(Number.isFinite(putTail.displayedLoss), 'put max loss should be a finite displayed value');
+      assert.ok(Number.isFinite(putTail.displayedLoss), 'put max loss should be a finite displayed value, not Unlimited');
       assert.ok(Math.abs(putTail.displayedLoss - Math.round(putTail.pnlAtZero)) <= 2,
         `displayed max loss must include the true spot-zero put tail (displayed=${putTail.displayedLoss}, spotZero=${putTail.pnlAtZero}, label=${putTail.label}, legs=${JSON.stringify(putTail.legs)})`);
 
