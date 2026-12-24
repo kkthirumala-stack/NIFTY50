@@ -31679,6 +31679,95 @@ html body{padding-bottom:160px!important}
 
     /* Allow grid/flex children and form controls to shrink at phone widths. */
     :where(.grid, .flex, .grid > *, .flex > *, input, select, textarea) { min-width: 0; }
+
+    /* Final Trade Left workbench contract. The payoff pane is relocated into
+       .street below, so this rule owns the real desktop grid geometry. */
+    @media (min-width: 1101px) {
+      body[data-layout="trade-positions-left"] #mainPanel-trade.workspace {
+        grid-template-columns: minmax(400px, 5fr) minmax(520px, 7fr) !important;
+        grid-template-rows: auto minmax(0, 1fr);
+        align-items: start;
+      }
+      body[data-layout="trade-positions-left"] #mainPanel-trade .workspace .rail,
+      body[data-layout="trade-positions-left"] #mainPanel-trade .rail {
+        grid-column: 1 / -1 !important;
+        grid-row: 1 !important;
+        position: static !important;
+        height: auto !important;
+        max-height: 300px !important;
+        overflow-y: auto !important;
+      }
+      body[data-layout="trade-positions-left"] #mainPanel-trade #positionsPanel {
+        grid-column: 1 !important;
+        grid-row: 2 !important;
+        min-width: 0;
+      }
+      body[data-layout="trade-positions-left"] #mainPanel-trade .street {
+        grid-column: 2 !important;
+        grid-row: 2 !important;
+        position: static !important;
+        top: auto !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        min-width: 0;
+      }
+      body[data-layout="trade-positions-left"] #mainPanel-trade #viewPayoff {
+        display: block !important;
+        width: 100%;
+        min-width: 0;
+      }
+      body[data-layout="trade-positions-left"] #mainPanel-trade #viewPayoff .payoff-layout {
+        grid-template-columns: minmax(0, 1fr) !important;
+        position: static !important;
+        top: auto !important;
+      }
+    }
+    @media (max-width: 1100px) {
+      body[data-layout="trade-positions-left"] #mainPanel-trade.workspace {
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-rows: none;
+      }
+      body[data-layout="trade-positions-left"] #mainPanel-trade #positionsPanel {
+        grid-column: 1 !important;
+        grid-row: 1 !important;
+      }
+      body[data-layout="trade-positions-left"] #mainPanel-trade .street {
+        grid-column: 1 !important;
+        grid-row: 2 !important;
+        position: static !important;
+        top: auto !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      body[data-layout="trade-positions-left"] #mainPanel-trade .rail {
+        grid-column: 1 !important;
+        grid-row: 3 !important;
+        position: static !important;
+        max-height: none !important;
+        overflow: visible !important;
+      }
+    }
 </style>
+<script>
+  // Keep the payoff/analysis pane inside the workspace's right-hand street.
+  // It was previously emitted after the workspace closing tag, so grid layout
+  // rules could never place it beside the Positions panel.
+  (function placePayoffPaneInWorkspace() {
+    const place = () => {
+      const pane = document.getElementById('viewPayoff');
+      const street = document.querySelector('#mainPanel-trade .street');
+      if (pane && street && !street.contains(pane)) {
+        street.appendChild(pane);
+      }
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', place, { once: true });
+    } else {
+      place();
+    }
+  })();
+</script>
 </body>
 </html>
