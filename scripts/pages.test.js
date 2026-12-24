@@ -187,7 +187,7 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       assert.equal(putTail.legs.length, 2, 'standard put front ratio should load both legs');
       assert.ok(Number.isFinite(putTail.displayedLoss), 'put max loss should be a finite displayed value');
       assert.ok(Math.abs(putTail.displayedLoss - Math.round(putTail.pnlAtZero)) <= 2,
-        'displayed max loss must include the true spot-zero put tail');
+        `displayed max loss must include the true spot-zero put tail (displayed=${putTail.displayedLoss}, spotZero=${putTail.pnlAtZero}, label=${putTail.label}, legs=${JSON.stringify(putTail.legs)})`);
 
       // Calendar legs must never be passed through the single-expiry historical
       // simulator. It lacks per-expiry historical option marks and must say so.
