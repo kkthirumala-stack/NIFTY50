@@ -32,13 +32,25 @@ test('template audit passes a defined-risk bull call spread', () => {
   assert.match(result.stdout, /Passed: 1 \| Failed: 0/);
 });
 
-test('template audit fails a naked short call', () => {
+test('template audit rejects a naked short call without an explicit risk disclosure', () => {
   const result = runAudit([{
     name: 'Naked short call',
     legs: [['SELL', 'CE', 200, 1]]
   }]);
   assert.equal(result.status, 1, result.stdout);
   assert.match(result.stdout + result.stderr, /Naked Call sell/);
+});
+
+
+test('template audit reports an explicitly disclosed naked short call as risk review', () => {
+  const result = runAudit([{
+    name: 'Disclosed naked short call',
+    risk: 'Unlimited',
+    legs: [['SELL', 'CE', 200, 1]]
+  }]);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(result.stdout, /RISK REVIEW/);
+  assert.match(result.stderr, /unlimited-loss strategies/);
 });
 
 test('template audit fails malformed and empty strategies', () => {
