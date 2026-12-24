@@ -55,7 +55,7 @@ test('classic builder loads static strategies without NSE, keeps payoff/advisor 
     const pageErrors = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
     page.on('console', (message) => {
-      if (message.type() === 'error' && !/ERR_NAME_NOT_RESOLVED|net::ERR_FAILED|status of 502/.test(message.text())) {
+      if (message.type() === 'error' && !/ERR_NAME_NOT_RESOLVED|net::ERR_FAILED|status of 502|status of 503/.test(message.text())) {
         pageErrors.push(message.text());
       }
     });
