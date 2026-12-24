@@ -13768,6 +13768,18 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       function rowWin(t) { return t.dte45Win ?? t.rollingWin; }
       function rowWorst(t) { return (t.dte45Worst != null ? Number(t.dte45Worst) : null); }
 
+      // Global top‑5 strategies everywhere, ranked by maximum profit (rowPnl).
+      // The denominator in "Showing X of Y setups" stays at 21 (full universe);
+      // the numerator X depends on filters + top‑5 membership.
+      function top5SetupNames() {
+        return new Set(
+          allSetups()
+            .sort((a, b) => (rowPnl(b) ?? -Infinity) - (rowPnl(a) ?? -Infinity))
+            .slice(0, 5)
+            .map((t) => t.name)
+        );
+      }
+
       // Bold the leading rule prefix of a note strip (round 7): "Prefix:
       // rest" shapes (Directional:, Delta rules (not backtested):) and a
       // short list of leading rule phrases verified in the data. Anything
@@ -14229,7 +14241,11 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           }
         };
         const viewOk = (t) => state.activeFilter === 'All' || strategyView(t) === state.activeFilter.toLowerCase();
-        let list = templates.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('library') && pillDeployOk(t));
+        // Global top‑5 (Option B): one fixed set everywhere, ranked by max
+        // profit (rowPnl). Rows outside the set are hidden from every
+        // surface; the "Showing X of Y" denominator keeps the universe (21).
+        const top5 = top5SetupNames();
+        let list = templates.filter((t) => top5.has(t.name) && viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('library') && pillDeployOk(t));
         list.sort(sortFn);
         // 45-DTE bucket: its own section at the top of the list, same sort.
         // Both survivors are non-directional, so the bucket shows under All /
@@ -14241,24 +14257,24 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // filter (All shows everything). The 17 library templates are all
         // non-directional (see strategyView), so Bullish/Bearish views show
         // only the directional bucket rows tagged above.
-        const bucket = templates45.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('45dte') && pillDeployOk(t));
+        const bucket = templates45.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('45dte') && top5.has(t.name) && pillDeployOk(t));
         bucket.sort(sortFn);
         // Long Range · 75%+ Win bucket: same view rules as the 45-DTE
         // bucket (view-filtered, same sort).
-        const bucket75 = templates75.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('longrange') && pillDeployOk(t));
+        const bucket75 = templates75.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('longrange') && top5.has(t.name) && pillDeployOk(t));
         bucket75.sort(sortFn);
         // Profit Breakout bucket: same section rules. Only 2 of 6 tested
         // structures pass (0.20 hedge 77.2% / +₹4,67,387; Ratio Call 80.4%
         // / +₹4,07,450 after full costs on real NSE data). Excluded: Ratio
         // Put side, Iron Condor 0.20Δ/±1000, and any ±1000-capped 0.20 trade.
-        const bucketPB = templatesPB.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('pb') && pillDeployOk(t));
+        const bucketPB = templatesPB.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('pb') && top5.has(t.name) && pillDeployOk(t));
         bucketPB.sort(sortFn);
         // PR Sundar bucket: 1 keeper (the report-spec PT50+21DTE row,
         // bullish-only, 34/45 = 75.6% win). The 21-DTE exit is wired
         // per-template (exitDte field; runBacktest honours strat.exitDte
         // — the global #btExitDte select is deliberately NOT changed on
         // load, so a 21 never leaks into other rows).
-        const bucketPR = templatesPR.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('pr') && pillDeployOk(t));
+        const bucketPR = templatesPR.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('pr') && top5.has(t.name) && pillDeployOk(t));
         bucketPR.sort(sortFn);
         // Smooth Profile bucket: 2 keepers from the smooth-profile round
         // (28 Nov 2026), re-validated on real NSE data the same evening.
@@ -14270,7 +14286,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // win, +₹8,21,854, the bucket's top earner on real data. Both
         // hold to expiry (explicit exitDte: 0); only the PT50 row
         // carries a PT.
-        const bucketSM = templatesSM.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('smooth') && pillDeployOk(t));
+        const bucketSM = templatesSM.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('smooth') && top5.has(t.name) && pillDeployOk(t));
         bucketSM.sort(sortFn);
         // Managed 1:4 bucket (round 9, re-derived round 10 under the
         // Monday convention): the 1:4 ratio with a hard 3x loss-only
@@ -14280,30 +14296,30 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // +₹13,25,889, spread on 56 — now 54) — below the 75% bar,
         // built with eyes open. Both load the stop into the Back-Dated
         // Simulator; Day-by-Day holds them to exit DTE.
-        const bucketMG = templatesMG.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('managed') && pillDeployOk(t));
+        const bucketMG = templatesMG.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('managed') && top5.has(t.name) && pillDeployOk(t));
         bucketMG.sort(sortFn);
         // Canvas Keepers bucket (round 10): A1 (regime-gated EM 1:4,
         // 28 trades), A9 (1:4 + LDA) and A11 (1:4 + Profit Boost).
         // Same view rules as the other buckets. A1 carries no view tag
         // (its direction is the day's regime) so it shows under All
         // and Non-Directional; A9/A11 are bullish like the base ratio.
-        const bucketCV = templatesCV.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('canvas') && pillDeployOk(t));
+        const bucketCV = templatesCV.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('canvas') && top5.has(t.name) && pillDeployOk(t));
         bucketCV.sort(sortFn);
         // Adjusted Wide-Range bucket: 7 adjusted variants that pass the
         // gate at 45 DTE (profitable after full costs AND a wider central
         // zone or more profit than the original), validated 2026-12-05 on
         // the same 92 weekly expiries. All hold to expiry (no PT, no
         // 21-DTE exit); none is validated for a 5-DTE exit.
-        const bucketADJ = templatesADJ.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('adjusted') && pillDeployOk(t));
+        const bucketADJ = templatesADJ.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('adjusted') && top5.has(t.name) && pillDeployOk(t));
         bucketADJ.sort(sortFn);
         // IV-Rank Selector bucket (adjust19): 1 regime-gated row, legs
         // computed at load from today's IV Rank (like Canvas A1).
-        const bucketIV = templatesIV.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('ivrank') && pillDeployOk(t));
+        const bucketIV = templatesIV.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('ivrank') && top5.has(t.name) && pillDeployOk(t));
         bucketIV.sort(sortFn);
         // Call-OI BE bucket (adjust40): defined spread + uncapped 1:5.
-        const bucketOI = templatesOI.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('calloi') && pillDeployOk(t));
+        const bucketOI = templatesOI.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('calloi') && top5.has(t.name) && pillDeployOk(t));
         bucketOI.sort(sortFn);
-        const bucketWK = templatesWK.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('weekly') && pillDeployOk(t));
+        const bucketWK = templatesWK.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('weekly') && top5.has(t.name) && pillDeployOk(t));
         bucketWK.sort(sortFn);
         // Heading counter (round 7): counts the rows actually displayed,
         // across all groups — not the filter's input size. Unfiltered the
@@ -14326,6 +14342,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           ...bucketCV.map((t) => [t, true, 'canvas']), ...bucketADJ.map((t) => [t, true, 'adjusted']), ...bucketIV.map((t) => [t, true, 'ivrank']), ...bucketOI.map((t) => [t, true, 'calloi']), ...bucketWK.map((t) => [t, true, 'weekly']),
           ...list.map((t) => [t, false, 'library']),
         ];
+        // Global top‑5 (Option B): pill counts derive from the shown
+        // top‑5 rows (all buckets + list), not the full universe.
+        const shownTop = shownRows.map(([t]) => t);
         const pickerRow = shownRows.find(([t]) => t.name === state.pickerSelectedName)
           || shownRows.find(([t]) => t.name === state.activeTemplateName)
           || shownRows[0] || null;
@@ -14333,8 +14352,8 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (pickerRow) state.pickerSelectedName = pickerSel;
         // Bucket tag counts derive from the actual arrays; Deployable
         // counts rows whose Deploy signal is Yes right now.
-        const pillCounts = { all: totalAll, '45dte': templates45.length, longrange: templates75.length, pb: templatesPB.length, pr: templatesPR.length, smooth: templatesSM.length, managed: templatesMG.length, canvas: templatesCV.length, adjusted: templatesADJ.length, ivrank: templatesIV.length, calloi: templatesOI.length, weekly: templatesWK.length, pop70: allSetups().filter((t) => popBand(t) === 'pop70').length, pop6070: allSetups().filter((t) => popBand(t) === 'pop6070').length, popother: allSetups().filter((t) => popBand(t) === 'popother').length, win80: allSetups().filter((t) => winBand48(t) === 'win80').length, winother: allSetups().filter((t) => winBand48(t) === 'winother').length, favorites: allSetups().filter((t) => favs40.has(t.name)).length, library: templates.length,
-          deployable: allSetups().filter((t) => deploySignal(t, mkt).cls === 'dep-yes').length };
+        const pillCounts = { all: shownTop.length, '45dte': bucket.length, longrange: bucket75.length, pb: bucketPB.length, pr: bucketPR.length, smooth: bucketSM.length, managed: bucketMG.length, canvas: bucketCV.length, adjusted: bucketADJ.length, ivrank: bucketIV.length, calloi: bucketOI.length, weekly: bucketWK.length, pop70: shownTop.filter((t) => popBand(t) === 'pop70').length, pop6070: shownTop.filter((t) => popBand(t) === 'pop6070').length, popother: shownTop.filter((t) => popBand(t) === 'popother').length, win80: shownTop.filter((t) => winBand48(t) === 'win80').length, winother: shownTop.filter((t) => winBand48(t) === 'winother').length, favorites: shownTop.filter((t) => favs40.has(t.name)).length, library: list.length,
+          deployable: shownTop.filter((t) => deploySignal(t, mkt).cls === 'dep-yes').length };
         const pillLabels = { all: 'All', '45dte': '45-DTE Range', longrange: 'Long Range', pb: 'Profit Breakout', pr: 'PR Sundar', smooth: 'Smooth', managed: 'Managed 1:4', canvas: 'Canvas', adjusted: 'Adjusted', ivrank: 'IV-Rank', calloi: 'Call-OI BE', weekly: 'Weekly Strangle', pop70: 'POP >70', pop6070: 'POP 60–70', popother: 'Others', win80: 'Win ≥80% + Profit', winother: 'Below 80% / Other', favorites: '★ Favourites', library: 'Library', deployable: 'Deployable' };
         $$('.strat-pill').forEach((b) => { const k = b.dataset.pill; if (pillLabels[k]) b.textContent = `${pillLabels[k]} ${pillCounts[k]}`; });
         const active = state.activeTemplateName || '';
@@ -14784,6 +14803,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const filterBy = $('#stratFilterBy')?.value || 'all';
         const nameFilter = (state.stratNameFilter || '').trim().toLowerCase();
         const mkt = marketSnapshot();
+        const top5dc = top5SetupNames(); // global top‑5: counts describe the rows the list actually shows
         const groupedRows = [
           ...templates.map((t) => [t, 'library']),
           ...templates45.map((t) => [t, '45dte']), ...templates75.map((t) => [t, 'longrange']),
@@ -14801,6 +14821,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const favs49 = pill === 'favorites' ? favSet40() : null;
         const universe = groupedRows
           .filter(([t, g]) => (pill === 'all' || pill === 'deployable' || isPop49 || isWin49 || pill === 'favorites' || pill === g)
+            && top5dc.has(t.name) // global top‑5
             && (!(pill === 'deployable' || state.stratDeployableOnly) || deploySignal(t, mkt).cls === 'dep-yes')
             && (!isPop49 || popBand49(t) === pill) && (!isWin49 || winBand49(t) === pill)
             && (!favs49 || favs49.has(t.name))
@@ -21749,7 +21770,11 @@ function finishBacktest() {
         const rows = [];
         templates.forEach((t) => rows.push({ name: t.name, source: 'library', view: strategyView(t), risk: t.risk, pnl: t.rollingNet, win: t.rollingWin, trades: t.rollingTrades, avg: t.rollingTrades ? t.rollingNet / t.rollingTrades : 0, dd: t.rollingDD, capital: capital(t) }));
         allBucketRows().forEach((r) => rows.push({ name: r.name, source: 'bucket', view: strategyView(r), risk: r.risk, pnl: r.dte45FullNet, win: r.dte45Win, trades: r.dte45Trades, avg: r.dte45Trades ? r.dte45FullNet / r.dte45Trades : 0, dd: r.dte45DD, capital: capital(r) }));
-        const filtered = rows.filter((r) => (bias === 'all' || r.view === bias) && (risk === 'all' || r.risk === risk) && (source === 'all' || r.source === source));
+        // Global top-5 (Option B): only top-5 rows appear in the screener;
+        // the "Showing X of Y" denominator stays at the universe count.
+        const top5scr = top5SetupNames();
+        const shownAll = rows.filter((r) => top5scr.has(r.name));
+        const filtered = shownAll.filter((r) => (bias === 'all' || r.view === bias) && (risk === 'all' || r.risk === risk) && (source === 'all' || r.source === source));
         filtered.sort((a, b) => b.pnl - a.pnl);
         // Round 3: per-row profit bars scale against the largest |P&L| in
         // this filtered view, so the bars always match the rows shown.
