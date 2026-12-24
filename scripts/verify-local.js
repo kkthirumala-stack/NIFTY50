@@ -1,6 +1,7 @@
 'use strict';
 
 const { spawn } = require('node:child_process');
+const fs = require('node:fs');
 const net = require('node:net');
 const { once } = require('node:events');
 const path = require('node:path');
@@ -21,6 +22,9 @@ async function getAvailablePort() {
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 async function main() {
+  const snapshotDir = path.resolve(process.env.NIFTY_SNAPSHOT_DIR || path.join(__dirname, '..', 'artifacts', 'page-snapshots'));
+  fs.mkdirSync(snapshotDir, { recursive: true });
+  console.log(`Page snapshots will be saved to ${snapshotDir}`);
   const port = await getAvailablePort();
   const serverProcess = spawn(process.execPath, [path.join(__dirname, '..', 'Nifty_Option_Chain_Server.js')], {
     env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
@@ -85,10 +89,12 @@ async function main() {
       try {
         await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
         await page.waitForTimeout(1200);
-        // Check the narrow mobile breakpoints used by common phones. A
+        const snapshotName = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        await page.screenshot({ path: path.join(snapshotDir, `${snapshotName}--desktop.png`), fullPage: true, animations: 'disabled' });
+        // Check tablet and narrow mobile breakpoints used by common devices. A
         // horizontally scrollable data table is fine; the document itself
         // must not become wider than the viewport.
-        for (const width of [390, 320]) {
+        for (const width of [768, 390, 320]) {
           await page.setViewportSize({ width, height: 844 });
           await page.waitForTimeout(100);
           const layout = await page.evaluate(() => {
@@ -116,6 +122,10 @@ async function main() {
           });
           if (layout.document > layout.viewport + 2) {
             errors.push(`layout overflow at ${width}px: document ${layout.document}px vs viewport ${layout.viewport}px; offenders=${JSON.stringify(layout.offenders)}`);
+          }
+          if (width === 768 || width === 390) {
+            const device = width === 768 ? 'tablet' : 'mobile';
+            await page.screenshot({ path: path.join(snapshotDir, `${snapshotName}--${device}.png`), fullPage: true, animations: 'disabled' });
           }
         }
         await page.setViewportSize({ width: 1440, height: 900 });
@@ -147,6 +157,11 @@ async function main() {
     }
     const totalErrors = results.reduce((n, r) => n + r.errors.length, 0);
     const failedPages = results.filter(r => r.failed).length;
+    fs.writeFileSync(path.join(snapshotDir, 'verification-summary.json'), JSON.stringify({
+      createdAt: new Date().toISOString(),
+      pages: results.map(r => ({ label: r.label, errors: r.errors, failed: r.failed, elapsedSeconds: Number(r.elapsed) }))
+    }, null, 2));
+    console.log(`Snapshots: ${results.length * 3} viewport captures | Directory: ${snapshotDir}`);
     console.log(`Pages: ${results.length} | Failed loads: ${failedPages} | Total JS Errors: ${totalErrors}`);
     if (totalErrors > 0 || failedPages > 0) {
       process.exitCode = 1;
