@@ -9666,7 +9666,20 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           if (pcrVal !== null) ctx.fillText('PCR (OI) ' + pcrVal.toFixed(2), pad.left + 6, pad.top + 14);
           const fmtExt = (v, unl) => (unl || v === Infinity || v === -Infinity) ? 'Unlimited' : (v == null ? 'not calculated' : formatMoney(v)); /* adjust82 unlimited flag, not null-guessing */
           ctx.textAlign = 'right';
-          ctx.fillText('Max Profit ' + fmtExt(stats.maxProfit, stats.maxProfitUnlimited) + ' · Max Loss ' + fmtExt(stats.maxLoss, stats.maxLossUnlimited), width - pad.right - 6, pad.top + 14);
+          const mplTxt = 'Max Profit ' + fmtExt(stats.maxProfit, stats.maxProfitUnlimited)
+            + ' · Max Loss ' + fmtExt(stats.maxLoss, stats.maxLossUnlimited);
+          // Marker lines (spot, breakeven, OI walls, max pain) run the full
+          // plot height, so whichever one crosses this top-right annotation
+          // used to strike through its glyphs. A light halo keeps the text
+          // readable over any shaded zone without moving it.
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255,255,255,.9)';
+          ctx.lineWidth = 3;
+          ctx.lineJoin = 'round';
+          ctx.strokeText(mplTxt, width - pad.right - 6, pad.top + 14);
+          ctx.restore();
+          ctx.fillStyle = '#334155';
+          ctx.fillText(mplTxt, width - pad.right - 6, pad.top + 14);
           window.__payoffOverlays = { spot, breakevens: stats.breakevens, maxProfit: stats.maxProfit, maxLoss: stats.maxLoss,
             pcr: pcrVal, oiContext: oc39, putWall: putWall && putWall.k, callWall: callWall && callWall.k, maxPain: mpVal, em: em.move };
         }
