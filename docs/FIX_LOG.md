@@ -23,10 +23,20 @@ actually happening and offers a retry that re-runs the real request.
 **Verification (2026-12-24):** all four states rendered and measured in light
 and dark at 375, 768 and 1440px with no overflow; a chain that fails then
 recovers drives error → loading → hidden in about a second, and the Retry
-button issues a fresh `/api/option-chain` request; `npm test` 453/455 (the two
-failures also fail on `main` and are date-dependent expiry tests unrelated to
-this change); `npm run audit:templates` 23 audited / 0 failed;
-`npm run audit:live` 213 audited / 0 failed.
+button issues a fresh `/api/option-chain` request; `npm test` 455/455;
+`npm run audit:templates` 23 audited / 0 failed; `npm run audit:live` 213
+audited / 0 failed.
+
+### Test flake fixed on the way (TEST-01)
+
+`adjust8` and `adjust9` failed between 09:15 and 15:30 IST on any weekday, on
+`main` as well as on this branch. Both assert that a stale chain is never
+labelled `live`, but the fake chain stamps itself with the current IST clock,
+so during market hours the quote really is live and `live` was the correct
+answer to a question the test assumed had one answer. The tests now pin the
+chain to a finished session (`18-Dec-2026 15:30:00` and `04-Dec-2026
+15:30:00`) before asserting, so the provenance assertion means the same thing
+at any hour. No product code changed: the app was labelling correctly.
 
 ## Cycle 2 — Layout sweep (2026-12-24)
 

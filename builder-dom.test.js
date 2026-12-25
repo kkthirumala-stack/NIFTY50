@@ -4374,6 +4374,11 @@ test('adjust8: expiry change syncs pinned single-expiry legs + reprices; mixed s
     { action:'SELL', type:'CE', strike:26700, qty:4, entryPrice:185, entryPriceManual:true, entryPriceTyped:false, entryPriceSource:'cached', expiry:'25-Jan-2027' },
     { action:'SELL', type:'CE', strike:27000, qty:1, entryPrice:112, entryPriceManual:true, entryPriceTyped:true, entryPriceSource:'manual', expiry:'25-Jan-2027' },
   ];
+  // The fake chain stamps itself with the current IST wall clock, so its quote
+  // is genuinely "live" during 09:15-15:30 IST. Pin a finished session so
+  // "never live on a stale chain" holds at any hour (this failed in that window).
+  assert.ok(T.state.chain, 'fake chain loaded');
+  T.state.chain.records.timestamp = '18-Dec-2026 15:30:00';
   T.handleMainExpiryChange('08-Dec-2026');
   await flush();
   assert.ok(T.state.legs.every((l) => !l.expiry), 'single-expiry pinned legs move to selector expiry');
@@ -4432,6 +4437,8 @@ test('adjust9: fresh load selector follows leg expiry, entry syncs, source never
   assert.ok(!legsHtml.includes('Entry premium source: live'), 'tooltip never says live when market closed');
   assert.ok(legsHtml.includes('~'), '~ marker shown for non-live entry');
   // Quote from stale (04-Dec) chain at main expiry => last close, ~ marked.
+  // Same clock caveat as adjust8: pin the chain to that finished session.
+  T.state.chain.records.timestamp = '04-Dec-2026 15:30:00';
   T.state.legs = [{ action: 'SELL', type: 'CE', strike: 25900, qty: 1, entryPrice: 1, entryPriceManual: true, entryPriceTyped: false, entryPriceSource: 'cached', expiry: null }];
   T.state.expiry = MAIN_EXPIRY;
   assert.ok(T.repriceLegEntry(T.state.legs[0], false), 'reprice at main expiry');
