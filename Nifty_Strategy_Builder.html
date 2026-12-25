@@ -9611,7 +9611,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           // the marker: the dashed line runs straight through the glyphs
           // when centred and reads as a strikethrough.
           const beTxt = `BE ${Math.round(be)}`;
-          const beW = ctx.measureText(beTxt).width;
+          // measureText is not available on every canvas double (the DOM
+          // tests stub one), so fall back to a per-character estimate.
+          const beMetrics = typeof ctx.measureText === 'function' ? ctx.measureText(beTxt) : null;
+          const beW = beMetrics && typeof beMetrics.width === 'number' ? beMetrics.width : beTxt.length * 6;
           ctx.textAlign = 'left';
           let labelX = bx + 7;
           if (labelX + beW > width - pad.right || bx > width - pad.right - beW - 9) {
