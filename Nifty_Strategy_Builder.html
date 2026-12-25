@@ -2371,6 +2371,54 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
 /* Table mobile scroll */
 .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
 .table-wrap table{min-width:600px}
+</style>
+<style>/* data-state: loading, error and degraded notices for the data-driven views.
+   Dashboard, Backtest and Optimizer all read the same two feeds (live NSE
+   chain, historical series), so they share one notice instead of three
+   bespoke ones. Colour comes from the existing tokens so dark mode needs
+   no extra rules. */
+.view-data-state{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 12px;align-items:start;
+  margin:10px 0 12px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;
+  background:var(--panel-alt);color:var(--text);font-size:12px;line-height:1.5}
+.view-data-state[hidden]{display:none}
+.view-data-state .vds-icon{grid-row:1 / span 3;width:26px;height:26px;display:flex;align-items:center;justify-content:center;
+  border-radius:50%;font-size:14px;font-weight:700;line-height:1;flex:0 0 auto}
+.view-data-state .vds-title{font-weight:700;font-size:12.5px;margin:0}
+.view-data-state .vds-body{margin:2px 0 0;color:var(--muted);font-size:11.5px;max-width:78ch}
+.view-data-state .vds-body b{color:var(--text);font-weight:700}
+.view-data-state .vds-actions{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:2px}
+.view-data-state .vds-btn{font:inherit;font-size:11.5px;font-weight:700;padding:5px 12px;border-radius:7px;cursor:pointer;
+  border:1px solid var(--border-strong);background:var(--panel);color:var(--text)}
+.view-data-state .vds-btn:hover{border-color:var(--teal);color:var(--teal)}
+.view-data-state .vds-btn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.view-data-state .vds-spinner{grid-row:1 / span 3;align-self:start;margin:3px 0 0 3px;
+  width:18px;height:18px;border:2px solid var(--border);border-top-color:var(--teal);
+  border-radius:50%;animation:vds-spin .8s linear infinite}
+@keyframes vds-spin{to{transform:rotate(360deg)}}
+.view-data-state .vds-bars{grid-column:2;display:flex;flex-direction:column;gap:6px;margin-top:2px}
+.view-data-state .vds-bar{height:9px;border-radius:4px;background:var(--border);animation:vds-pulse 1.4s ease-in-out infinite}
+.view-data-state .vds-bar.w70{width:70%}
+.view-data-state .vds-bar.w45{width:45%}
+@keyframes vds-pulse{0%{opacity:.55}50%{opacity:1}100%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){
+  .view-data-state .vds-spinner,.view-data-state .vds-bar{animation:none}
+  .view-data-state .vds-bar{opacity:.7}
+}
+/* loading */
+.view-data-state.vds-loading{border-color:var(--border)}
+.view-data-state.vds-loading .vds-icon{background:var(--teal-soft);color:var(--teal)}
+/* degraded: usable, but a feed is missing and figures are partly modelled */
+.view-data-state.vds-degraded{background:var(--amber-soft);border-color:var(--amber)}
+.view-data-state.vds-degraded .vds-icon{background:var(--amber);color:#fff}
+/* error: nothing usable without a retry */
+.view-data-state.vds-error{background:var(--red-soft);border-color:var(--red)}
+.view-data-state.vds-error .vds-icon{background:var(--red);color:#fff}
+.view-data-state.vds-error .vds-btn:hover{border-color:var(--red);color:var(--red)}
+@media (max-width:640px){
+  .view-data-state{grid-template-columns:auto minmax(0,1fr);padding:10px 12px}
+  .view-data-state .vds-actions,.view-data-state .vds-bars{grid-column:1 / -1}
+  .view-data-state .vds-icon{grid-row:1 / span 2}
+}
 </style></head>
 <body class="light"><a class="skip-link" href="#mainContent" style="position:absolute;left:-9999px" onfocus="this.style.left='8px'" onblur="this.style.left='-9999px'">Skip to main content</a>
   <header class="topnav">
@@ -15555,6 +15603,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
 
       function setDataSourceState(s) {
         state.dataSourceState = s;
+        // The Dashboard/Backtest/Optimizer data notices read the chain feed
+        // state off the window: it otherwise lives only in this closure.
+        window.__dataSourceState90 = s;
+        if (s === 'loading' || s === 'connected' || s === 'delayed') window.__dataSourceError90 = '';
         const statusEl = $('#status');
         const badge = $('#dataSourceStatus');
         const marketChip = $('#mktStatusChip');
@@ -15677,6 +15729,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           setDataSourceState('connected');
         } catch (err) {
           console.warn('NSE fetch failed, checking cache:', err);
+          window.__dataSourceError90 = err && err.name === 'AbortError'
+            ? 'request timed out after 10 s'
+            : ((err && err.message) || 'unknown error');
           let cached;
           try { cached = localStorage.getItem(chainCacheKey); } catch (_) {}
           if (cached && (!state.chain || state.chainSource === 'simulated')) {
@@ -27596,14 +27651,21 @@ window.renderTradeLedger = function() {
         hStatus.textContent = `Spot/IV dataset active: ${window.historicalCsv.observations.length} observation days (${Object.keys(sc74).sort((a,b)=>(a==='observed'?-1:b==='observed'?1:a.localeCompare(b))).map((k) => sc74[k] + ' ' + k).join(' + ')}, ${window.historicalCsv.observations[0].iso} to ${window.historicalCsv.observations.at(-1).iso}). Source: ${(window.__historyProvenance74 && window.__historyProvenance74.label) || 'loaded history'}. ${optionHistoryLabel}`;
       }
       if (window.historicalCsv?.observations?.length) {
-        if (!ui('scenarioStartDate').value) {
+        // ui() and populateScenarioExpiries() are closure-local to other
+        // script blocks, so calling them here threw a ReferenceError that
+        // landed in the catch below and stamped phase='failed' on a load
+        // that had actually succeeded, which is what the Backtest and
+        // Optimizer data notices were reporting. Use the DOM directly and
+        // reach the simulator's helper through the window it exports.
+        const startsEl = document.getElementById('scenarioStartDate');
+        if (startsEl && !startsEl.value) {
           const observations = window.historicalCsv.observations;
           const last = observations.at(-1).iso;
           const target = Date.parse(`${last}T00:00:00Z`) - 30 * 86400000;
           const anchor = observations.filter(o => Date.parse(`${o.iso}T00:00:00Z`) <= target).at(-1);
-          ui('scenarioStartDate').value = (anchor || observations[0]).iso;
+          startsEl.value = (anchor || observations[0]).iso;
         }
-        populateScenarioExpiries();
+        if (typeof window.populateScenarioExpiries === 'function') window.populateScenarioExpiries();
       }
       // Daily history arriving after first paint must repaint charts that
       // drew (or messaged) without it — e.g. Analytics history chart.
@@ -28166,6 +28228,10 @@ window.renderTradeLedger = function() {
   };
 
   window.__simSteps77=function(){return opstraSimulationSteps.length;};
+  // The history loader runs in a separate script block and needs this once
+  // the daily series lands; without the export it threw a ReferenceError
+  // that marked a good history load as failed.
+  window.populateScenarioExpiries=populateScenarioExpiries;
   window.opstraStepTime = async function(deltaFractionDays) {
     opstraPausePlay();
     if (!opstraSimulationSteps.length) { await runDayWiseSimulation(); if(!opstraSimulationSteps.length){var _st=document.getElementById('scenarioStatus'); if(_st)_st.textContent='Simulator step: no steps — check start/expiry dates and loaded legs, then Run Simulation. ' + (_st.textContent||''); return;} }
@@ -31910,6 +31976,285 @@ html body{padding-bottom:160px!important}
   }
   btn.addEventListener('click', function () { expanded = !expanded; apply87(); });
   apply87();
+})();
+</script>
+<script>
+/* Data states for the three views that read live feeds: Dashboard, Backtest
+   and Optimizer. Each of them silently looked finished while the NSE chain
+   request was still in flight, and silently looked empty when it failed.
+   They all read the same two feeds, so one notice covers all three: what is
+   still loading, what failed, and a button that actually retries the failed
+   request instead of asking the reader to reload blind. */
+(function () {
+  'use strict';
+
+  var VIEWS = {
+    dashboard: { needs: ['chain', 'history'], what: 'Dashboard cards' },
+    backtest: { needs: ['history', 'quotes'], what: 'Backtest results' },
+    optimizer: { needs: ['chain', 'history'], what: 'Optimizer results' }
+  };
+
+  var FEEDS = {
+    chain: 'live option chain',
+    history: 'daily history',
+    quotes: 'option quotes'
+  };
+
+  var mountedAt = Date.now();
+  var cards = {};
+  var painted = {};
+
+  function byId(id) {
+    try { return document.getElementById(id); } catch (_) { return null; }
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function seconds(ms) { return Math.round((ms || 0) / 1000); }
+
+  // Each feed collapses to one of four states: loading, ready, degraded
+  // (usable, but figures are partly modelled or a snapshot), error.
+  function chainState(v) {
+    if (v === 'connected') return 'ready';
+    if (v === 'delayed') return 'degraded';
+    if (v === 'failed') return 'error';
+    return 'loading';
+  }
+  function historyState(v, hasHistory) {
+    // A loaded series is usable whatever the phase string says: the extras
+    // that run after the parse (date defaults, chart repaint) are not the
+    // calendar a backtest replays over.
+    if (hasHistory) {
+      if (v === 'csv' || v === 'quotes') return 'loading';
+      return v === 'ready' ? 'ready' : 'degraded';
+    }
+    if (v === 'csv' || v === 'quotes') return 'loading';
+    return 'error';
+  }
+  function quotesState(v) {
+    if (v === 'ready') return 'ready';
+    if (v === 'unavailable') return 'degraded';
+    return 'loading';
+  }
+
+  function snapshot(override) {
+    var o = override || {};
+    var h = window.__historyState77 || {};
+    var q = window.__quotesState75 || {};
+    var csv = window.historicalCsv;
+    var hasHistory = !!(csv && csv.observations && csv.observations.length);
+    var chain = o.chain !== undefined ? o.chain : window.__dataSourceState90;
+    return {
+      chain: chain || 'loading',
+      history: o.history !== undefined ? o.history : (h.phase || 'loading'),
+      quotes: o.quotes !== undefined ? o.quotes : (q.status || 'loading'),
+      hasHistory: o.hasHistory !== undefined ? o.hasHistory : hasHistory,
+      stage: o.stage !== undefined ? o.stage : (h.stage || ''),
+      chainError: o.chainError !== undefined ? o.chainError : (window.__dataSourceError90 || ''),
+      elapsedMs: o.elapsedMs !== undefined ? o.elapsedMs : Math.max(0, Date.now() - mountedAt)
+    };
+  }
+
+  // Pure: snapshot in, notice out. Free of DOM and clock so the tests can
+  // pin every branch.
+  function compute(view, snap) {
+    var def = VIEWS[view];
+    if (!def) return { kind: 'ready' };
+    var s = snap || {};
+    var hasHistory = s.hasHistory !== false;
+    var status = {
+      chain: chainState(s.chain),
+      history: historyState(s.history, hasHistory),
+      quotes: quotesState(s.quotes)
+    };
+    var errored = def.needs.filter(function (f) { return status[f] === 'error'; });
+    var pending = def.needs.filter(function (f) { return status[f] === 'loading'; });
+    var degraded = def.needs.filter(function (f) { return status[f] === 'degraded'; });
+
+    if (errored.length) {
+      if (errored[0] === 'chain') {
+        var why = s.chainError ? ' (' + s.chainError + ')' : '';
+        return {
+          kind: 'error',
+          title: 'Live option chain unavailable' + why,
+          body: 'NSE did not return a chain, so ' + def.what.toLowerCase() +
+            ' fall back to simulated prices instead of the live market. ' +
+            'Retry the fetch, and if it keeps failing check that the local server is running.',
+          retry: 'live',
+          retryLabel: 'Retry live fetch'
+        };
+      }
+      return {
+        kind: 'error',
+        title: 'Historical series did not load',
+        body: 'The daily spot/IV series is the calendar a backtest replays over, and it is missing, ' +
+          'so ' + def.what.toLowerCase() + ' have no dates to run against. Reloading fetches it again.',
+        retry: 'reload',
+        retryLabel: 'Reload page'
+      };
+    }
+
+    if (pending.length) {
+      var names = pending.map(function (f) { return FEEDS[f]; });
+      return {
+        kind: 'loading',
+        title: names.length > 1
+          ? 'Loading ' + names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + '\u2026'
+          : 'Loading ' + names[0] + '\u2026',
+        stage: s.stage && pending.indexOf('history') >= 0 ? 'Stage ' + s.stage + '. ' : '',
+        tail: ' so far. ' + def.what + ' fill in as the data settles; nothing here is final yet.',
+        elapsedMs: s.elapsedMs || 0,
+        retry: '',
+        retryLabel: ''
+      };
+    }
+
+    if (degraded.length) {
+      var parts = [];
+      if (degraded.indexOf('chain') >= 0) parts.push('the live NSE feed is unreachable, so prices come from the last saved snapshot');
+      if (degraded.indexOf('history') >= 0) parts.push('the historical series is unavailable, so there is no past window to replay');
+      if (degraded.indexOf('quotes') >= 0) parts.push('NSE contract closes are missing, so unmatched marks use the Black\u2013Scholes model');
+      var chainDown = degraded.indexOf('chain') >= 0;
+      return {
+        kind: 'degraded',
+        title: chainDown ? 'Using a saved NSE snapshot' : 'Running on model prices',
+        body: 'Everything below still computes, with one caveat: ' + parts.join('; ') + '. ' +
+          'Treat the figures as estimates until the feed returns.',
+        retry: chainDown ? 'live' : '',
+        retryLabel: chainDown ? 'Retry live fetch' : ''
+      };
+    }
+
+    return { kind: 'ready' };
+  }
+
+  function markup(note) {
+    var head = note.kind === 'loading'
+      ? '<span class="vds-spinner" aria-hidden="true"></span>'
+      : '<span class="vds-icon" aria-hidden="true">!</span>';
+    var body = note.kind === 'loading'
+      ? '<p class="vds-body">' + esc(note.stage) +
+        '<span class="vds-elapsed">' + seconds(note.elapsedMs) + 's</span>' +
+        esc(note.tail) + '</p>'
+      : '<p class="vds-body">' + esc(note.body) + '</p>';
+    var bars = note.kind === 'loading'
+      ? '<div class="vds-bars" aria-hidden="true"><span class="vds-bar w70"></span><span class="vds-bar w45"></span></div>'
+      : '';
+    var action = note.retry
+      ? '<div class="vds-actions"><button class="vds-btn" type="button" data-vds-retry="' + esc(note.retry) +
+        '">' + esc(note.retryLabel) + '</button></div>'
+      : '';
+    return head + '<p class="vds-title">' + esc(note.title) + '</p>' + body + bars + action;
+  }
+
+  // What the notice says, ignoring the ticking counter: until this changes
+  // there is nothing new to announce, so only the counter is repainted.
+  function signature(note) {
+    return [note.kind, note.title, note.body || '', note.stage || '', note.tail || '', note.retry || ''].join('|');
+  }
+
+  function retry(kind) {
+    if (kind !== 'reload') {
+      var btn = byId('refreshBtn');
+      if (btn && !btn.disabled) {
+        try { btn.click(); } catch (_) {}
+        render();
+        return 'chain';
+      }
+    }
+    try { window.location.reload(); } catch (_) {}
+    return 'reload';
+  }
+
+  function card(view) {
+    if (cards[view]) return cards[view];
+    var host = byId('mainPanel-' + view);
+    if (!host) return null;
+    var el;
+    try {
+      el = document.createElement('div');
+      el.className = 'view-data-state vds-loading';
+      el.id = 'dataState-' + view;
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      el.addEventListener('click', function (ev) {
+        var t = ev && ev.target;
+        var btn = t && t.closest ? t.closest('[data-vds-retry]') : null;
+        if (!btn) return;
+        retry(btn.getAttribute('data-vds-retry'));
+      });
+      if (host.firstChild) host.insertBefore(el, host.firstChild);
+      else host.appendChild(el);
+    } catch (_) { return null; }
+    cards[view] = el;
+    return el;
+  }
+
+  function render() {
+    var snap = snapshot();
+    Object.keys(VIEWS).forEach(function (view) {
+      var el = card(view);
+      if (!el) return;
+      var note = compute(view, snap);
+      try {
+        if (note.kind === 'ready') {
+          if (painted[view] !== 'ready') {
+            el.hidden = true;
+            el.className = 'view-data-state vds-ready';
+            el.innerHTML = '';
+            painted[view] = 'ready';
+          }
+          return;
+        }
+        var sig = signature(note);
+        if (painted[view] !== sig) {
+          // An error is worth interrupting a screen reader for; the rest
+          // are quiet status updates.
+          el.setAttribute('role', note.kind === 'error' ? 'alert' : 'status');
+          el.setAttribute('aria-live', note.kind === 'error' ? 'assertive' : 'polite');
+          el.className = 'view-data-state vds-' + note.kind;
+          el.hidden = false;
+          el.innerHTML = markup(note);
+          painted[view] = sig;
+        } else if (note.kind === 'loading') {
+          var clock = el.querySelector && el.querySelector('.vds-elapsed');
+          if (clock) clock.textContent = seconds(note.elapsedMs) + 's';
+        }
+      } catch (_) {}
+    });
+    return snap;
+  }
+
+  // The page updates these states from three different scripts, so poll
+  // cheaply and re-render on the events that change what is on screen.
+  function start() {
+    try { render(); } catch (_) {}
+    try { setInterval(function () { if (!document.hidden) render(); }, 1000); } catch (_) {}
+    try {
+      document.addEventListener('click', function (ev) {
+        var t = ev && ev.target;
+        if (t && t.closest && t.closest('.main-tab, [data-tab], #refreshBtn')) setTimeout(render, 0);
+      }, true);
+    } catch (_) {}
+    try {
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
+    } catch (_) {}
+  }
+
+  window.__dataState90 = {
+    views: Object.keys(VIEWS),
+    compute: compute,
+    snapshot: snapshot,
+    signature: signature,
+    render: render,
+    retry: retry,
+    card: card
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();
 </script>
 </body>
