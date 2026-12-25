@@ -1,6 +1,29 @@
 # FIX LOG — NIFTY Strategy Builder
 
-_Last updated: 2026-11-21_
+_Last updated: 2026-12-24_
+
+## Cycle 2 — Layout sweep (2026-12-24)
+
+Measured the running app at 1440, 1366, 1280, 1180, 1027 and 900px: element
+rects for floating controls, cell `scrollWidth` vs `clientWidth` for every
+table cell, and control fit against each field's own minimum. Six defects
+found this way, all fixed and re-measured after the fix.
+
+### Verified
+
+| Bug | Symptom | Root Cause | Fix | Status |
+|-----|---------|------------|-----|--------|
+| LAYOUT-01 | Positions table drew LTP as `~158…` | LTP column 8% of the 660px table floor = 53px for a 57px value | Column budget rebalanced to 11/8/8/12/13/12/11/10/11/4 (still 100%) | **Verified** |
+| LAYOUT-02 | Qty input clipped mid-field | 6% column too narrow for the 44px minimum on its input | Qty column raised to 8% (52.8px >= 44px + cell padding) | **Verified** |
+| LAYOUT-03 | Entry `~` source marker printed on its own line above the field | 8px marker plus 64px field did not fit the 11% column, so the cell wrapped | Cell is nowrap; field sized to the space left after the marker | **Verified** |
+| LAYOUT-04 | Help and Top buttons overlapped each other and the rail toggle | Injected rail stylesheet pinned them at 14px/22px and 14px/84px | 12px right inset, Help 64px and Top 120px from the bottom, one column | **Verified** |
+| LAYOUT-05 | Breakeven chart label struck through by the marker it labels | Label was centred on its own dashed marker | Label drawn beside the marker, flipping side near the right edge | **Verified** |
+| LAYOUT-06 | Payoff annotation cut by a marker line | Annotation sits inside the plot, where marker lines run full height | Light halo behind the annotation text | **Verified** |
+
+**Verification (2026-12-24):** zero overflowing cells and no overlapping
+floating controls at all six widths; `npm test` 454/454;
+`npm run audit:templates` 23 audited / 0 failed; `npm run audit:live`
+213 audited / 0 failed.
 
 ## Cycle 1 — Continuous Audit (2026-11-21)
 
