@@ -9607,8 +9607,19 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           // never print on top of each other, and keep each label on-canvas.
           // Whole rupees only — the raw float ("BE 26474.65") is long enough
           // for neighbouring labels to collide.
-          const labelX = Math.max(42, Math.min(width - 42, bx));
-          ctx.fillText(`BE ${Math.round(be)}`, labelX, zeroY - 8 - (bi % 2) * 14);
+          // Sit the label beside its own marker instead of centring it on
+          // the marker: the dashed line runs straight through the glyphs
+          // when centred and reads as a strikethrough.
+          const beTxt = `BE ${Math.round(be)}`;
+          const beW = ctx.measureText(beTxt).width;
+          ctx.textAlign = 'left';
+          let labelX = bx + 7;
+          if (labelX + beW > width - pad.right || bx > width - pad.right - beW - 9) {
+            ctx.textAlign = 'right';
+            labelX = bx - 7;
+            if (labelX - beW < pad.left + 2) { ctx.textAlign = 'left'; labelX = bx + 7; }
+          }
+          ctx.fillText(beTxt, labelX, zeroY - 8 - (bi % 2) * 14);
         });
 
         // Spot Line
