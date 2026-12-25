@@ -67,7 +67,15 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       for (const { url, label, sigmaId } of pagesToCheck) {
         const errors = [];
         page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-        page.on('console', (msg) => { if (msg.type() === 'error' && !/status of 502|ERR_NAME_NOT_RESOLVED/.test(msg.text())) errors.push('console: ' + msg.text()); });
+        // Ignore browser-generated noise that is not app behaviour: a favicon
+        // probe (the server has no icon to serve, so it 404s) and failed NSE
+        // fetches, which the app is expected to tolerate.
+        page.on('console', (msg) => {
+          const fromFavicon = /favicon/i.test(msg.location()?.url || '') || /favicon/i.test(msg.text());
+          if (msg.type() === 'error' && !fromFavicon && !/status of 502|ERR_NAME_NOT_RESOLVED/.test(msg.text())) {
+            errors.push('console: ' + msg.text());
+          }
+        });
 
         const response = await page.goto(url, { waitUntil: 'load', timeout: 60000 });
         assert.ok(response && response.ok(), `${label} returned non-ok status`);
@@ -276,16 +284,27 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         const catalogue = window.__NIFTY_STRATEGY_CATALOGUE();
         const select = document.getElementById('stratSelSelect-backtest');
         const allowed = new Set([...(select?.options || [])].map((o) => o.value));
+        // Only strategies the strategy list actually paints have a clickable
+        // row: the global top-5 filter hides every setup outside the top five
+        // by row P&L, so a catalogue-only pick can point at a strategy with no
+        // row in the DOM and the row click below would time out. Rows are
+        // matched on their title attribute (which holds the catalogue name)
+        // because the visible label is rewritten once market data loads.
+        const rowTitles = [...document.querySelectorAll('.strategy-tag')]
+          .map((row) => row.getAttribute('title') || '');
+        const hasRenderedRow = (name) => rowTitles.some((title) => title.startsWith(`${name} —`));
         const item = catalogue.find((t) => Array.isArray(t.legs) && t.legs.length
           && !t.dynamicKind
           && !/OI|PCR|Max Pain|VIX|Canvas|IV-Rank|Call-OI/i.test(t.name)
-          && allowed.has(t.name));
+          && !/["\\]/.test(t.name)
+          && allowed.has(t.name)
+          && hasRenderedRow(t.name));
         return item ? { name: item.name, legCount: item.legs.length } : null;
       });
-      assert.ok(offlineChoice, 'offline builder should expose a loadable fixed-leg strategy');
+      assert.ok(offlineChoice, 'offline builder should expose a loadable fixed-leg strategy with a rendered row');
       // Exercise the same visible strategy-row -> Load button path as a user,
       // rather than bypassing it with a direct global function call.
-      const strategyRow = offlinePage.locator('.strategy-tag').filter({ hasText: offlineChoice.name }).first();
+      const strategyRow = offlinePage.locator(`.strategy-tag[title^="${offlineChoice.name} —"]`).first();
       await strategyRow.click();
       const loadButton = offlinePage.locator('.info-load-btn').filter({ hasText: 'Load strategy' }).first();
       await loadButton.waitFor({ state: 'visible', timeout: 10000 });
