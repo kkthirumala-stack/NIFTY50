@@ -2,6 +2,42 @@
 
 _Last updated: 2026-12-24_
 
+## Cycle 3 — Data states for the three feed-driven views (2026-12-24)
+
+Dashboard, Backtest and Optimizer render from the live NSE option chain and
+the historical series, and all three looked finished while those feeds were
+still in flight and looked empty when a feed failed. Each now shows what is
+actually happening and offers a retry that re-runs the real request.
+
+### Verified
+
+| Bug | Symptom | Root Cause | Fix | Status |
+|-----|---------|------------|-----|--------|
+| DATA-01 | Dashboard and Optimizer looked complete with a chain request still running | Nothing in either panel knew the chain had not arrived | One shared notice at the top of each panel: spinner, what is loading, the history stage and elapsed seconds | **Verified** |
+| DATA-02 | A failed chain request left the panels looking merely empty | `setDataSourceState('failed')` only updated the global status line | Error notice naming the cause (`HTTP 502`, timeout) with a Retry button that re-runs the live fetch | **Verified** |
+| DATA-03 | Backtest reported a history failure it never had | The history loader called `ui()` and `populateScenarioExpiries()`, both closure-local to other script blocks; the ReferenceError landed in its catch and stamped `phase='failed'` on a load that had succeeded | Reads the date field from the DOM and reaches the simulator helper through the window it now exports | **Verified** |
+| DATA-04 | No distinction between "nothing works" and "usable but modelled" | A single failure path for every degraded feed | Cached chain and model-priced quotes are a quieter degraded notice, not an error | **Verified** |
+| DATA-05 | A slow feed would re-announce itself every second | Re-rendering the whole notice on each tick | Only the elapsed counter repaints once the wording settles; errors use `role="alert"` | **Verified** |
+| DATA-06 | A history phase string outranked the data actually loaded | `phase === 'failed'` was trusted over the presence of 485 observations | A loaded series counts as usable whatever the phase says | **Verified** |
+
+**Verification (2026-12-24):** all four states rendered and measured in light
+and dark at 375, 768 and 1440px with no overflow; a chain that fails then
+recovers drives error → loading → hidden in about a second, and the Retry
+button issues a fresh `/api/option-chain` request; `npm test` 455/455;
+`npm run audit:templates` 23 audited / 0 failed; `npm run audit:live` 213
+audited / 0 failed.
+
+### Test flake fixed on the way (TEST-01)
+
+`adjust8` and `adjust9` failed between 09:15 and 15:30 IST on any weekday, on
+`main` as well as on this branch. Both assert that a stale chain is never
+labelled `live`, but the fake chain stamps itself with the current IST clock,
+so during market hours the quote really is live and `live` was the correct
+answer to a question the test assumed had one answer. The tests now pin the
+chain to a finished session (`18-Dec-2026 15:30:00` and `04-Dec-2026
+15:30:00`) before asserting, so the provenance assertion means the same thing
+at any hour. No product code changed: the app was labelling correctly.
+
 ## Cycle 2 — Layout sweep (2026-12-24)
 
 Measured the running app at 1440, 1366, 1280, 1180, 1027 and 900px: element

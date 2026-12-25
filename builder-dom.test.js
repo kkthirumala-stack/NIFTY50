@@ -4374,6 +4374,11 @@ test('adjust8: expiry change syncs pinned single-expiry legs + reprices; mixed s
     { action:'SELL', type:'CE', strike:26700, qty:4, entryPrice:185, entryPriceManual:true, entryPriceTyped:false, entryPriceSource:'cached', expiry:'25-Jan-2027' },
     { action:'SELL', type:'CE', strike:27000, qty:1, entryPrice:112, entryPriceManual:true, entryPriceTyped:true, entryPriceSource:'manual', expiry:'25-Jan-2027' },
   ];
+  // The fake chain stamps itself with the current IST wall clock, so its quote
+  // is genuinely "live" during 09:15-15:30 IST. Pin a finished session so
+  // "never live on a stale chain" holds at any hour (this failed in that window).
+  assert.ok(T.state.chain, 'fake chain loaded');
+  T.state.chain.records.timestamp = '18-Dec-2026 15:30:00';
   T.handleMainExpiryChange('08-Dec-2026');
   await flush();
   assert.ok(T.state.legs.every((l) => !l.expiry), 'single-expiry pinned legs move to selector expiry');
@@ -4432,6 +4437,8 @@ test('adjust9: fresh load selector follows leg expiry, entry syncs, source never
   assert.ok(!legsHtml.includes('Entry premium source: live'), 'tooltip never says live when market closed');
   assert.ok(legsHtml.includes('~'), '~ marker shown for non-live entry');
   // Quote from stale (04-Dec) chain at main expiry => last close, ~ marked.
+  // Same clock caveat as adjust8: pin the chain to that finished session.
+  T.state.chain.records.timestamp = '04-Dec-2026 15:30:00';
   T.state.legs = [{ action: 'SELL', type: 'CE', strike: 25900, qty: 1, entryPrice: 1, entryPriceManual: true, entryPriceTyped: false, entryPriceSource: 'cached', expiry: null }];
   T.state.expiry = MAIN_EXPIRY;
   assert.ok(T.repriceLegEntry(T.state.legs[0], false), 'reprice at main expiry');
@@ -7368,4 +7375,85 @@ test('adjust85 audit: bounds-stale LTP ~ on live chain, market-closed stale unif
   page2.ctx.__TEST__.renderDashboardStrip(); await flush();
   assert.equal(el(page2,'#dashVix').textContent,'~16.55 (last close)','async dash VIX stale suffix');
   console.log('ADJ85 audit bounds-stale LTP/market-closed unify/pills/VIX/condor 10793/-21707');
+});
+
+test('data states: Dashboard/Backtest/Optimizer say loading, error or degraded instead of looking blank', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  for (const n of ['view-data-state', 'vds-spinner', 'vds-degraded', 'vds-error', '__dataState90',
+    'data-vds-retry', 'window.__dataSourceState90', 'window.populateScenarioExpiries',
+    'vds-elapsed', 'prefers-reduced-motion'])
+    assert.ok(src.includes(n), 'needle ' + n);
+
+  // The history loader used to call ui() and populateScenarioExpiries(), both
+  // closure-local to OTHER <script> blocks. The ReferenceError landed in its
+  // catch and stamped phase='failed' on a load that had succeeded, which is
+  // what made Backtest report a failure it never had.
+  const historyLoader = src.slice(src.indexOf('async function loadDefaultHistoryData'),
+    src.indexOf('window.__snapshotIndex = null', src.indexOf('async function loadDefaultHistoryData')));
+  assert.ok(historyLoader.length > 2000, 'history loader located');
+  // Comments explain the bug by name, so judge the code only.
+  const historyCode = historyLoader.replace(/\/\/[^\n]*/g, '');
+  assert.ok(!/\bui\(/.test(historyCode), 'history loader must not reach into another script\u2019s ui()');
+  assert.ok(!/(?<!window\.)\bpopulateScenarioExpiries\(/.test(historyCode),
+    'history loader reaches the simulator helper through the window');
+  assert.ok(src.includes("const startsEl = document.getElementById('scenarioStartDate')"), 'history defaults via the DOM');
+  assert.ok(src.includes('if (typeof window.populateScenarioExpiries === \'function\') window.populateScenarioExpiries();'),
+    'simulator helper reached through its window export');
+  assert.ok(src.includes('window.populateScenarioExpiries=populateScenarioExpiries;'), 'simulator exports the helper');
+
+  // Run just the notice module against the fake DOM.
+  const page = makeContext(new Map());
+  const start = src.indexOf('<script>\n/* Data states for the three views');
+  assert.ok(start > 0, 'notice module found in the page');
+  const code = src.slice(start + '<script>'.length, src.indexOf('</script>', start));
+  vm.runInContext(code, page.ctx);
+  const D = page.ctx.__dataState90;
+  assert.ok(D && typeof D.compute === 'function', 'module exported');
+  // .join: the array comes from the vm realm, so deepStrictEqual would
+  // compare prototypes that legitimately differ.
+  assert.equal(D.views.join(','), 'dashboard,backtest,optimizer', 'three views covered');
+
+  const settled = { chain: 'connected', history: 'ready', quotes: 'ready', hasHistory: true, elapsedMs: 0 };
+  for (const v of D.views) assert.equal(D.compute(v, settled).kind, 'ready', v + ' hides when settled');
+
+  // A slow chain: the views that price from it wait, Backtest does not.
+  const loading = { chain: 'loading', history: 'ready', quotes: 'ready', hasHistory: true, elapsedMs: 4000 };
+  assert.equal(D.compute('dashboard', loading).kind, 'loading');
+  assert.equal(D.compute('optimizer', loading).kind, 'loading');
+  assert.equal(D.compute('backtest', loading).kind, 'ready', 'backtest does not need the live chain');
+  assert.match(D.compute('dashboard', loading).title, /live option chain/);
+  assert.match(D.compute('backtest', { ...loading, history: 'quotes', quotes: 'loading' }).title, /daily history and option quotes/);
+
+  // A failed chain is an error carrying the reason and a live retry.
+  const failed = { chain: 'failed', chainError: 'HTTP 502', history: 'ready', quotes: 'ready', hasHistory: true, elapsedMs: 9000 };
+  const err = D.compute('dashboard', failed);
+  assert.equal(err.kind, 'error');
+  assert.equal(err.retry, 'live');
+  assert.match(err.title, /HTTP 502/);
+  assert.equal(D.compute('backtest', failed).kind, 'ready', 'a chain failure is not a backtest failure');
+
+  // Usable-but-modelled data is degraded, never an error.
+  assert.equal(D.compute('dashboard', { ...failed, chain: 'delayed' }).kind, 'degraded');
+  assert.equal(D.compute('backtest', { chain: 'connected', history: 'ready', quotes: 'unavailable', hasHistory: true }).kind, 'degraded');
+  assert.equal(D.compute('backtest', { chain: 'connected', history: 'ready', quotes: 'ready', hasHistory: false }).kind, 'error');
+  // A loaded series is usable whatever the phase string claims.
+  assert.equal(D.compute('backtest', { chain: 'connected', history: 'failed', quotes: 'ready', hasHistory: true }).kind, 'degraded');
+
+  // Render: paints the notice, escalates it for assistive tech, hides on settle.
+  page.ctx.__dataSourceState90 = 'failed'; page.ctx.__dataSourceError90 = 'HTTP 502';
+  page.ctx.__historyState77 = { phase: 'ready', stage: 'ready' };
+  page.ctx.__quotesState75 = { status: 'ready' };
+  D.render();
+  // D.card(): the fake DOM does not index dynamically created elements by
+  // id, so look the notice up the way the page does.
+  const card = D.card('dashboard');
+  assert.ok(card && card.id === 'dataState-dashboard', 'notice mounted in the panel');
+  assert.equal(card.hidden, false);
+  assert.match(card.innerHTML, /Live option chain unavailable/);
+  assert.equal(card.getAttribute('role'), 'alert', 'errors are announced');
+  page.ctx.__dataSourceState90 = 'connected';
+  page.ctx.historicalCsv = { observations: [{ iso: '2026-12-01' }] };
+  D.render();
+  assert.equal(card.hidden, true, 'settled notice hides');
+  console.log('DATA90 states: loading/error/degraded/ready x3 views, retry wired, scope bugs pinned');
 });
