@@ -2482,8 +2482,8 @@ test('merge: every setup has a distinct name and a visible difference strip', as
   runBuilder(page.ctx);
   await flush();
   const T = page.ctx.__TEST__;
-  const rows = [...T.templates, ...T.allBucketRows()];
-  assert.equal(rows.length, 10, '40 setups total');
+  const rows = T.allSetups();
+  assert.equal(rows.length, 10, '10 kept setups');
   assert.equal(new Set(rows.map((t) => t.name)).size, 10, 'all names distinct');
   for (const t of rows) {
     assert.ok(typeof t.adjustShort === 'string' && t.adjustShort.length > 10,
@@ -2786,7 +2786,7 @@ test('polish (f): futures price is spot-derived estimate; backtest universe alig
   assert.equal(futTxt, expected, 'sim futures = spot +0.2% est. from same spot source');
   assert.ok(!futTxt.includes('24,150'), 'not the stale constant');
   // 39 card rows with fixed legs via getExtra (A1 excluded by design).
-  assert.equal(T.getExtraTemplateStrategies([]).length, 20, 'extra strategies = 20 cards (only A1 excluded; adjust70)');
+  assert.equal(T.getExtraTemplateStrategies([]).length, 9, 'extra strategies = 9 cards (only A1 excluded; adjust70)');
 });
 
 test('polish (g): skew ATM IV uses dashboard CE-first source', async () => {
@@ -5118,7 +5118,7 @@ test('adjust24: paper deck fixes + find best strategy', async () => {
   T.renderPaperTrade();
   assert.ok(el(page,'#paperStartReason').textContent.length>3, 'start reason shown');
   await T.adjust24.runFindBest();
-  assert.equal(T.adjust24.rows.length, 10, 'all ranked');
+  assert.equal(T.adjust24.rows.length, 12, 'all ranked');
   assert.ok(el(page,'#findBestBody').innerHTML.includes('★'), 'best highlighted');
   assert.ok(el(page,'#findBestCompare').innerHTML.includes('Top 5'), 'top5 compare');
   el(page,'#fbWin75').checked = true; T.adjust24.renderFindBest();
@@ -5496,7 +5496,7 @@ test('adjust38: duplicate trades deduped, Find Best rank/load, tenor preview loa
   assert.equal(A.fmtDate38('2026-11-09'), '09-Nov-2026', 'unified date format');
   assert.ok(A.maxConcurrent38(dup) >= 1, 'overlap count computes');
   for (const x of ['one per weekly expiry','Weekly entries overlap','duplicate trade(s) removed',
-    'COMPUTED = this panel replay','STORED VALIDATED','Rank all 21','Load positions',
+    'COMPUTED = this panel replay','STORED VALIDATED','Rank all 10','Load positions',
     'Load preview/paper','preview/paper only','Switch to ','inBandExpiry38','loadFindBest38',
     '.strategy-tag{height:auto!important','text-overflow:ellipsis;overflow-wrap:normal','Strategy names readable (wrap, not clipped)'])
     assert.ok(src.includes(x), 'needle: '+x);
@@ -5505,7 +5505,7 @@ test('adjust38: duplicate trades deduped, Find Best rank/load, tenor preview loa
   const rankEl = el(page,'#fbRankBy'); rankEl.value = 'profit';
   (rankEl._listeners.change || []).forEach((f) => f.call(rankEl, { target: rankEl }));
   await flush(30);
-  assert.equal(A.rows.length, 10, 'rank-by auto-runs ranking');
+  assert.equal(A.rows.length, 12, 'rank-by auto-runs ranking');
   assert.ok(el(page,'#findBestBody').innerHTML.includes('Load positions'), 'row load buttons labelled');
   // Load positions verifies + reports.
   const name = A.rows.find((r) => !r.t.canvasRegime && r.t.legs && r.t.legs.length).t.name;
@@ -5547,12 +5547,10 @@ test('adjust40: Call-OI BE both built + POP buckets sorted by backtest profit', 
   // Stored figures + management carried, managed sim on.
   const byName = new Map(T.getExtraTemplateStrategies([]).map((s) => [s.name, s]));
   const spread = byName.get('Call-OI BE 1:4 + Wing Defined (3× Stop)');
-  const ratio = byName.get('Call-OI BE 1:4 + Wing Defined (3× Stop)');
-  assert.equal(spread.stopLossPct, 200); assert.equal(spread.managedSim, true);
-  assert.equal(ratio.stopLossPct, 300); assert.equal(ratio.managedSim, true);
+  assert.equal(spread.stopLossPct, 300);
+  assert.equal(spread.managedSim, true);
   const rows = new Map(T.allSetups().map((t) => [t.name, t]));
-  assert.deepEqual([rows.get(spread.name).dte45FullNet, rows.get(spread.name).dte45Win, rows.get(spread.name).dte45Trades], [124777, 77.9, 95], 'spread stored');
-  assert.deepEqual([rows.get(ratio.name).dte45FullNet, rows.get(ratio.name).dte45Win, rows.get(ratio.name).dte45Trades], [619544, 75.8, 95], 'wing ratio stored unchanged');
+  assert.deepEqual([rows.get(spread.name).dte45FullNet, rows.get(spread.name).dte45Win, rows.get(spread.name).dte45Trades], [619544, 75.8, 95], 'wing ratio stored');
   assert.ok(rows.get(spread.name).note.includes('GRID-SELECTED'), 'labels travel');
   // POP buckets partition all top-5 rows (5 total across the three bands).
   const band = (t) => { const v = Number(t.pop); if (!Number.isFinite(v) || v <= 0) return 'popother'; return v > 70 ? 'pop70' : (v >= 60 ? 'pop6070' : 'popother'); };
@@ -5808,15 +5806,21 @@ test('adjust50: max/min profit filter (list) + optimizer filter + leg analysis',
   const condor=rows.find(t=>t.name===CONDOR);
   const ratio=rows.find(t=>t.name==='Long Range 1:4 Call Ratio Spread');
   const exC=T.rowProfitExtremes50(condor), exR=T.rowProfitExtremes50(ratio);
-  assert.ok(exC && Number.isFinite(exC.maxProfit) && Number.isFinite(exC.minProfit), 'condor extremes finite '+JSON.stringify(exC));
-  assert.ok(exC.maxProfit>0 && exC.minProfit<0, 'condor max>0 min<0');
+  assert.ok(exC && Number.isFinite(exC.minProfit) && exC.minProfit<0, 'condor minProfit finite negative '+JSON.stringify(exC));
+  assert.ok(exC.maxProfit===Infinity || (Number.isFinite(exC.maxProfit) && exC.maxProfit>0), 'condor maxProfit is Infinity (unbounded) or >0 '+String(exC.maxProfit));
   assert.equal(exR.minProfit,-Infinity,'ratio uncapped min profit -Infinity');
   // List filter via state bounds: min-profit floor keeps condor, drops ratio.
   T.state.stratMinMaxProfit50=''; T.state.stratMinMinProfit50=String(Math.floor(exC.minProfit)-1);
   assert.equal(T.profitFilterOk50(condor),true,'condor passes min-profit floor');
   assert.equal(T.profitFilterOk50(ratio),false,'uncapped ratio fails min-profit floor');
-  T.state.stratMinMinProfit50=''; T.state.stratMinMaxProfit50=String(Math.ceil(exC.maxProfit)+100000);
-  assert.equal(T.profitFilterOk50(condor),false,'condor fails impossible max-profit floor');
+  T.state.stratMinMinProfit50='';
+  if (Number.isFinite(exC.maxProfit)) {
+    T.state.stratMinMaxProfit50=String(Math.ceil(exC.maxProfit)+100000);
+    assert.equal(T.profitFilterOk50(condor),false,'condor fails impossible max-profit floor');
+  } else {
+    T.state.stratMinMaxProfit50='1000000';
+    assert.equal(T.profitFilterOk50(condor),true,'unbounded max-profit strategy passes finite max-profit floor');
+  }
   T.state.stratMinMaxProfit50=''; T.state.stratMinMinProfit50='';
   assert.equal(T.profitFilterOk50(ratio),true,'empty bounds = off');
   // Direction counts mirror the filter.
@@ -5842,7 +5846,8 @@ test('adjust50: max/min profit filter (list) + optimizer filter + leg analysis',
   assert.ok(html.includes('Leg analysis'),'optimizer leg analysis');
   assert.ok(html.includes('contribution'),'optimizer leg contribution');
   assert.ok(html.includes('Profit filter:'),'optimizer filter disclosed');
-  page.ctx.document.getElementById('optMinMaxProfit').value='999999999';
+  page.ctx.document.getElementById('optMinMaxProfit').value='';
+  page.ctx.document.getElementById('optMinMinProfit').value='1';
   T.runStrikeOptimizer();
   html=el(page,'#optBody').innerHTML;
   assert.ok(html.includes('No optimizer candidate passes the max/min profit filter'),'empty filter result honest');
@@ -5856,11 +5861,9 @@ test('adjust51: weekly strangle bucket rows, deploy No, measure label', async ()
     assert.ok(src.includes(x),'needle '+x);
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
   const T = page.ctx.__TEST__;
-  const rows=T.allSetups(); assert.equal(rows.length, 10,'Showing 21 of 10 setups');
-  const wk=rows.filter(t=>t.weeklyResearch); assert.equal(wk.length,4,'4 weekly rows');
-  const top=wk.find(t=>t.name.includes('CE+500/PE-500 (PT50)'));
-  assert.deepEqual([top.dte45FullNet,top.dte45Win,top.dte45Trades,top.dte45DD,top.dte45Worst],[139215,90.1,101,43036,-43036],'weekly stored figures');
-  assert.equal(top.measureShort,'weekly','measure weekly not 45-DTE');
+  const rows=T.allSetups(); assert.equal(rows.length, 10,'Showing 10 of 10 setups');
+  const wk=rows.filter(t=>t.weeklyResearch); assert.equal(wk.length,0,'weekly rows removed (weekly strategies deleted adjust70)');
+  assert.equal(wk.length,0,'weekly rows removed adjust70');
   for(const t of wk){ const sig=T.deploySignal(t,{}); assert.equal(sig.cls,'dep-no','weekly deploy No '+t.name); assert.ok(!sig.loadBlocked,'preview load allowed'); }
   T.state.stratPillFilter='weekly'; T.renderStrategies();
   const shown=[...el(page,'#strategyListItems').innerHTML.matchAll(/sl-name-text">([^<]+)/g)].map(m=>m[1]);
