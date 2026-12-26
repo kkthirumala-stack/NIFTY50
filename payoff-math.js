@@ -1547,6 +1547,10 @@
     }
     if (minMaxP !== null && (ev.maxProfit === null || ev.maxProfit === undefined ? Infinity : ev.maxProfit) < minMaxP) return false;
     if (minMinP !== null && (ev.maxLoss === null || ev.maxLoss === undefined ? -Infinity : ev.maxLoss) < minMinP) return false;
+    // BE-band research definition is credit-positive: a debit "lottery
+    // tent" can pass BE-distance + max-profit while losing at spot.
+    if (f.requireCredit && !(Number(ev.netPremium) > 0)) return false;
+    if (f.definedOnly && (ev.upsideUnlimited || ev.downsideUnlimited)) return false;
     return true;
   }
 

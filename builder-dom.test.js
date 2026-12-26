@@ -2683,7 +2683,7 @@ test('fix1 defects 3/6/7/8/9/10: source guards for sticky, themes, focus, POP, s
   assert.ok(src.includes('Management is applied only where stated'), 'management disclosure on panel (adjust21 managed rows)');
   assert.ok(!src.includes('pop: strat.pop || ((wins'), 'POP never falls back to win rate (run)');
   assert.ok(!src.includes('pop: ((wins / st.length) * 100).toFixed(1)'), 'POP never falls back to win rate (aggregate)');
-  assert.ok(src.includes("set('simSpot', spot ? format(spot) : '--')"), 'sim spot from chain spot');
+  assert.ok(src.includes("set('simSpot', spot ? simMark + format(spot)"), 'sim spot from chain spot (adjust85 stale mark)');
   assert.ok(!src.includes('futVal / 1.002'), 'spot not back-derived from futures');
   // Skew guards + placeholders.
   assert.ok(src.includes('Insufficient quoted IVs on both wings'), 'skew insufficient-data message');
@@ -2769,7 +2769,7 @@ test('polish (f): futures price is spot-derived estimate; backtest universe alig
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
   assert.ok(!src.includes('value="24150"'), 'stale 24150 futures default gone');
   assert.ok(src.includes('Futures Price (est.)'), 'backtester futures cell labelled est.');
-  assert.ok(src.includes('Universe: 21 rows = 20 of the 21 cards'), 'universe arithmetic disclosed');
+  assert.ok(src.includes('Universe: 10 replay rows = 9 of the current 10 cards'), 'universe arithmetic disclosed (adjust88)');
   assert.ok(!src.includes("'Long Range (10-Leg)'") && !src.includes('"Long Range (10-Leg)"'), 'Long Range alias renamed to card name');
   assert.ok(!src.includes("'Mega Range All-In-One 24-Leg'"), 'Mega alias renamed to card name');
   assert.equal((src.match(/backtest-only variant — not a card/g) || []).length, 5, 'remaining variant labelled in all copies + adjust71 all-trades universe (Monthly variant deleted adjust70)');
@@ -5115,7 +5115,7 @@ test('adjust24: paper deck fixes + find best strategy', async () => {
   T.renderPaperTrade();
   assert.ok(el(page,'#paperStartReason').textContent.length>3, 'start reason shown');
   await T.adjust24.runFindBest();
-  assert.equal(T.adjust24.rows.length, 12, 'all ranked');
+  assert.equal(T.adjust24.rows.length, 10, 'all ranked (adjust88 deleted excluded)');
   assert.ok(el(page,'#findBestBody').innerHTML.includes('★'), 'best highlighted');
   assert.ok(el(page,'#findBestCompare').innerHTML.includes('Top 5'), 'top5 compare');
   el(page,'#fbWin75').checked = true; T.adjust24.renderFindBest();
@@ -5502,7 +5502,7 @@ test('adjust38: duplicate trades deduped, Find Best rank/load, tenor preview loa
   const rankEl = el(page,'#fbRankBy'); rankEl.value = 'profit';
   (rankEl._listeners.change || []).forEach((f) => f.call(rankEl, { target: rankEl }));
   await flush(30);
-  assert.equal(A.rows.length, 12, 'rank-by auto-runs ranking');
+  assert.equal(A.rows.length, 10, 'rank-by auto-runs ranking (adjust88)');
   assert.ok(el(page,'#findBestBody').innerHTML.includes('Load positions'), 'row load buttons labelled');
   // Load positions verifies + reports.
   const name = A.rows.find((r) => !r.t.canvasRegime && r.t.legs && r.t.legs.length).t.name;
@@ -5739,7 +5739,7 @@ test('adjust48: Win >=80% + Profit bucket, others separate, bucket rows included
 
 test('adjust49: stale label fresh window, direction counts cross pills, computed disclosure', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['within fresh window; regime/IV-Rank as of last close, not live','both remaining Call-OI BE rows run WITH their tested management','Call-OI Bear Call Spread 2× stop, 1:4 Wing 3× stop','Build adjust87/master-fix','adjust67: one margin path','ROI denominator = est. margin one path'])
+  for(const x of ['within fresh window; regime/IV-Rank as of last close, not live','remaining Call-OI BE 1:4 Wing row run WITH their tested management','Weekly Strangle and Call-OI Bear Call Spread rows were deleted','Build adjust87/master-fix','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('IV-Rank Selector and Managed 1:4 +300/+700 run WITH'),'stale computed disclosure gone');
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
@@ -6164,7 +6164,7 @@ test('adjust65b: Duck feedback conflicts PT50 margin count resolved', async () =
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for(const x of ['feedbackConflicts65','PT50 is structure-specific','83.2% win, −₹5,15,039',
     'est. margin (not broker SPAN)','credit/debit sits inside margin',
-    'All 10 strategy cards','Day-by-Day universe is 10 rows','30 not-required strategies were deleted adjust70'])
+    'All 10 strategy cards','Day-by-Day universe is 10 replay rows','Deleted rows (incl. Weekly, Call-OI Bear Call, Long Range 10-Leg) are not replayed'])
     assert.ok(src.includes(x),'needle '+x);
 });
 
@@ -6328,7 +6328,7 @@ test('adjust69: rank total/investment/% all strategies + not-required list', asy
 
 test('adjust70: 30 not-required deleted, 21 remain, saved deleted-name paper trade still renders', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['Build adjust87/master-fix','All 10','Run ALL strategies (10)','30 not-required strategies were deleted adjust70','deleted adjust70 as not-required (Guide §131)'])
+  for(const x of ['Build adjust87/master-fix','All 10','Run ALL strategies (10)','Deleted rows (incl. Weekly, Call-OI Bear Call, Long Range 10-Leg) are not replayed','deleted adjust70 as not-required (Guide §131)'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('data-pill="45dte"') && !src.includes('data-pill="pr"') && !src.includes('data-pill="ivrank"'),'empty family pills removed');
   const storage=new Map();
@@ -7767,4 +7767,97 @@ test('adjust87 audit: no truncation/overlap guards (final cascade, scroll-margin
   if (html.includes('class="rail-sum-item">') && !/rail-sum-item"[^>]*title=/.test(html))
     gaps.push('rail-sum-item clips with no title/full-text route');
   assert.deepEqual(gaps, [], 'no truncation/overlap gaps: ' + gaps.join(' | '));
+});
+
+
+test('adjust88: backtest audit — deleted rows out of every universe, CSV negatives numeric, quotes guard', async () => {
+  const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
+  const hist = fs.readFileSync(path.join(__dirname,'historical-data.js'),'utf8');
+  for (const n of ['adjust88 deleted library rows never ranked','10 replay rows (11 universe entries','Export filtered trades CSV','seeded synthetic intraday path','No current-10 strategy matches filter','Long Range 10-Leg is deleted']) assert.ok(src.includes(n),'needle '+n);
+  for (const bad of ['= 21 replay rows','both remaining Call-OI','Weekly rows compute at ~45-DTE','20 replayable cards']) assert.ok(!src.includes(bad),'stale gone: '+bad);
+  assert.ok(hist.includes('quotes-only guard at the source'),'historical-data guard');
+  assert.ok(src.includes('adjust88 10 options, deleted excluded'),'btSelect25 source guard (late script not in harness)');
+  // CSV esc: negative numbers numeric, formula text guarded (extract esc36 behaviour via source regex contract)
+  assert.ok(src.includes("!/^-?\\d+(\\.\\d+)?$/.test(t)"),'csv numeric exemption');
+  const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
+  const B = require('./backtest-core.js');
+  page.ctx.historicalCsv = B.parseCsv(fs.readFileSync(path.join(__dirname,'chain-data-daily.csv'),'utf8'));
+  const obs = page.ctx.historicalCsv.observations;
+  assert.equal(obs.length,485); assert.equal(page.ctx.historicalCsv.expiries.length,108);
+  assert.equal(obs.filter(o=>o.source==='observed').length,484);
+  assert.equal(obs.filter(o=>o.source==='carried').length,1);
+  assert.equal(obs.filter(o=>/interpol/i.test(o.source||'')).length,0,'no interpolation');
+  page.ctx.document.getElementById('btPeriod').value='full';
+  page.ctx.document.getElementById('btStartDate').value=obs[0].iso;
+  page.ctx.document.getElementById('btEndDate').value=obs.at(-1).iso;
+  await page.ctx.__allTrades71.run();
+  const at = page.ctx.__allTrades71;
+  assert.equal(at.perStrategy.length,11,'10 cards + variant');
+  assert.equal(at.rows.length,960,'960 computed trades');
+  assert.equal(Math.round(at.rows.reduce((a,r)=>a+r.tr.pnl,0)),1456655,'computed total unchanged by audit fixes');
+  assert.ok(at.perStrategy.every(x=>x.isVariant||x.trades===96||x.trades===0),'96/row replayable, A1 zero');
+  const deleted=['Multi-Tier Fortress 12-Leg (POP >92%)','Long Range (10-Leg Profit Utilization)','Weekly Strangle CE+500/PE-500 (PT50)','Call-OI BE Bear Call Spread (Defined, 2× Stop)','TOS Video 1:4 + Weekly Hedge (Research)'];
+  for (const d of deleted) assert.ok(!at.perStrategy.some(x=>x.name===d),'deleted absent all-trades '+d);
+  // Find Best ranks exactly 10, no deleted
+  const fb = await page.ctx.__adjust24.runFindBest();
+  assert.equal(fb.length,10,'Find Best exactly 10');
+  for (const d of deleted) assert.ok(!fb.some(r=>r.t.name===d),'deleted absent FindBest '+d);
+  // selectors: btSelect25 + btModeSelect73 + btCustomStrategy contain no deleted
+  for (const id of ['btSelect25','btModeSelect73','btCustomStrategy']) {
+    const sel = page.ctx.document.getElementById(id);
+    if (!sel || !sel.options) continue;
+    const vals=[...sel.options].map(o=>o.value);
+    for (const d of deleted) assert.ok(!vals.includes(d),id+' no deleted '+d);
+    console.log('ADJ88 selector',id,vals.length);
+  }
+  // monthly/yearly aggregates (entry period) rendered by ALL mode
+  await page.ctx.__btMode73.runAll();
+  const aggHtml = el(page,'#btAgg73').innerHTML;
+  assert.ok(aggHtml.includes('Monthly aggregate')&&aggHtml.includes('Yearly aggregate'),'agg present');
+  console.log('ADJ88 perStrategy', JSON.stringify(at.perStrategy.map(x=>[x.name,x.trades,Math.round(x.total),x.winPct==null?null:+x.winPct.toFixed(1)])));
+});
+
+test('trade finder + optimizer preset: no fabricated figures, defined+credit gate', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(!src.includes('(t.netCreditTarget || 50000) * 1.5'), 'finder max profit not fabricated x1.5');
+  assert.ok(!src.includes('const beLow = atm - 1000'), 'finder BE not atm+-1000');
+  for (const x of ['optDefinedOnly', 'requireCredit', 'No priced candidate passes', 'evaluateCandidate(legs, { spot, lotSize: lot'])
+    assert.ok(src.includes(x), 'needle ' + x);
+});
+
+test('audit88: stale labels, no invented spot, deleted rows stay deleted, empty states', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  // Scenario straddle never calls a stale chain live.
+  assert.ok(html.includes("chainIsLive() ? 'Live chain' : '~Last-close chain (not live)'"), 'scenario stale straddle label');
+  assert.ok(!html.includes('<div>Live chain: ATM straddle'), 'no unconditional Live chain claim');
+  // Header/sim spot carry the stale tilde like dashSpot; no bare -- there.
+  assert.ok(html.includes("set('navSpot', spot ? simMark + format(spot) : '— n/a')"), 'navSpot stale tilde');
+  assert.ok(html.includes("set('simSpot', spot ? simMark + format(spot) : '— n/a')"), 'simSpot stale tilde');
+  assert.ok(html.includes("staleHdr88"), 'market header stale labels');
+  // No invented spot/DTE in suggestions, sizing, algo, comparison, stress.
+  assert.ok(!html.includes("|| 24000;\n          const dteEl"), 'free suggest no 24000');
+  assert.ok(html.includes('never invent spot 24000 / DTE 7'), 'free suggest refusal');
+  assert.ok(html.includes('Basis: spot '), 'free suggest basis line');
+  assert.ok(!html.includes('getSpot() || 24000'), 'sizing no 24000');
+  assert.ok(html.includes('Nothing ranked on an invented spot'), 'algo refusal');
+  assert.ok(html.includes('Comparison not run on an invented spot'), 'comparison refusal');
+  assert.ok(html.includes('Stress test not run on an invented spot'), 'stress refusal');
+  // Deleted rows never resurface in scorecard/comparison/algo/AI/matrix/export/regime.
+  for (const x of ['audit88 scorecard: deleted excluded', 'audit88 comparison: deleted excluded',
+    'audit88 algo finder: deleted excluded', 'audit88 AI rec: deleted excluded',
+    'audit88 comparison matrix: current 10 only', 'audit88 deleted rows never exported as current',
+    'audit88 regime backtest: deleted excluded', 'never deleted templates[0]'])
+    assert.ok(html.includes(x), x);
+  // Scorecard invents no capital/expected return.
+  assert.ok(!html.includes('capital*0.3'), 'scorecard no invented expected return');
+  assert.ok(html.includes('heuristic scorecard; stored validated figures'), 'scorecard honest label');
+  // Chain search no-match and no-records are explicit, never blank.
+  assert.ok(html.includes('No strike matches the search'), 'chain search empty state');
+  assert.ok(html.includes('No option chain records yet — press Refresh chain'), 'chain empty next step');
+  // Save-paper lands on the Paper tab (deck is not in the hidden panel).
+  assert.ok(html.includes("setMainTab('paper', { noScroll: true }); openAdvancedTools(); deck.open = true"), 'save paper tab switch');
+  // Secret fields absent (ids only in the health-check denylist).
+  for (const id of ['zerodhaApiKey', 'angelonePassword', 'dhanAccessToken'])
+    assert.ok(!html.includes('id="' + id + '"'), 'no secret input ' + id);
+  assert.ok(!/<input[^>]*type="password"/.test(html), 'no password input anywhere');
 });

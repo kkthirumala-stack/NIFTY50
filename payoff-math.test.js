@@ -1087,3 +1087,10 @@ test('adjust87 audit: BE 1300-1500 band — no breakeven fails ANY active bound'
   assert.ok(ev && Math.abs(ev.nearestBeDist - 1400) < 1,
     'nearest BE is the -1400 put side, not the +1400 call side tie / far side: ' + (ev && ev.nearestBeDist));
 });
+
+test('optimizer BE band: debit lottery + unlimited tail rejected when required', () => {
+  const f = { minBeDist: 1300, maxBeDist: 1500, minMaxProfit: 15000, requireCredit: true, definedOnly: true };
+  assert.equal(P.passesOptimizerFilters({ nearestBeDist: 1400, maxProfit: 82190, maxLoss: -5560, netPremium: -5560 }, f), false, 'debit tent fails credit');
+  assert.equal(P.passesOptimizerFilters({ nearestBeDist: 1400, maxProfit: 20000, maxLoss: null, netPremium: 5000, upsideUnlimited: true }, f), false, 'unlimited fails defined-only');
+  assert.equal(P.passesOptimizerFilters({ nearestBeDist: 1311, maxProfit: 24877, maxLoss: -40123, netPremium: 5377 }, f), true, 'defined credit D passes');
+});

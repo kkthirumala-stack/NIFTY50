@@ -15,7 +15,15 @@
           if (!Object.keys(optionHistory.optionQuotes || {}).length) {
             throw new Error('NSE option history contains no traded contract closes.');
           }
-          root.historicalCsv = root.BacktestCore.mergeHistoricalData(root.historicalCsv, optionHistory);
+          // adjust88 quotes-only guard at the source: option history must
+          // never expand the backtest universe (observations/expiries stay
+          // the daily-CSV ones) on ANY page using this loader, incl. the
+          // standalone simulator which had no restore guard.
+          const primary88 = root.historicalCsv;
+          const merged88 = root.BacktestCore.mergeHistoricalData(primary88, optionHistory);
+          root.historicalCsv = primary88 && primary88.observations && primary88.observations.length
+            ? { ...merged88, observations: primary88.observations, expiries: primary88.expiries }
+            : merged88;
           return {
             dates: optionHistory.observations.length,
             quotes: Object.keys(optionHistory.optionQuotes).length,
