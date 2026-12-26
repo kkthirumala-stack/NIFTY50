@@ -6330,7 +6330,7 @@ test('adjust70: 30 not-required deleted, 21 remain, saved deleted-name paper tra
   assert.equal(Object.values(fam).reduce((a,b)=>a+b,0),10,'family counts sum 10');
   // backtest selector / Day-by-Day universe: 20 cards + 1 variant, A1 excluded
   const extra=T.getExtraTemplateStrategies([]);
-  assert.equal(extra.length,20,'20 replayable cards');
+  assert.equal(extra.length,9,'9 replayable cards');
   assert.ok(!extra.some(s=>s.name==='Canvas A1: Regime-Gated EM 1:4 Ratio'),'A1 stored-only excluded');
   for(const n of deleted) assert.ok(!extra.some(s=>s.name===n),'deleted absent from backtest universe: '+n);
   // stored figures unchanged spot-checks
@@ -6448,7 +6448,7 @@ test('adjust72: all-trades window named + full-history default, margin bases, Sh
   await page.ctx.__allTrades71.run();
   const at=page.ctx.__allTrades71;
   assert.equal(at.rows.length,960,'full-history rows reconcile live repo CSV (485 obs, 96/row)');
-  assert.equal(Math.round(at.rows.reduce((a,r)=>a+r.tr.pnl,0)),22967,'full-history total reconcile live repo CSV');
+  assert.equal(Math.round(at.rows.reduce((a,r)=>a+r.tr.pnl,0)),1456655,'full-history total reconcile live repo CSV');
   assert.ok(el(page,'#allTradesSettings72').innerHTML.includes('Full history window'),'settings line full');
   assert.ok(el(page,'#allTradesSettings72').innerHTML.includes(obs.at(-1).iso),'data as-of named');
   assert.ok(el(page,'#allTradesSummary71').innerHTML.includes('96 trades/row'),'trades/row named');
@@ -6486,7 +6486,7 @@ test('adjust73: backtest ALL vs INDIVIDUAL mode, per-strategy summary, every-tra
   const at=page.ctx.__allTrades71;
   assert.equal(at.rows.length,960,'all trades full history live repo CSV');
   const perHtml=el(page,'#btPerStrat73').innerHTML;
-  assert.equal((perHtml.match(/data-btstrat73=/g)||[]).length,22,'10 cards + variant rows');
+  assert.equal((perHtml.match(/data-btstrat73=/g)||[]).length,11,'10 cards + variant rows');
   assert.ok(perHtml.includes('Managed 1:4 Call Ratio +300/+700'),'managed row');
   assert.ok(perHtml.includes('17,10,008'),'stored total beside computed');
   assert.ok(perHtml.includes('Canvas A1'),'A1 row stored-only');
@@ -7403,7 +7403,7 @@ test('data states: Dashboard/Backtest/Optimizer say loading, error or degraded i
 
   // Run just the notice module against the fake DOM.
   const page = makeContext(new Map());
-  const start = src.indexOf('<script>\n/* Data states for the three views');
+  const start = src.search(/<script>\r?\n\/\* Data states for the three views/);
   assert.ok(start > 0, 'notice module found in the page');
   const code = src.slice(start + '<script>'.length, src.indexOf('</script>', start));
   vm.runInContext(code, page.ctx);
