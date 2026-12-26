@@ -2657,7 +2657,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       <aside class="board rail" aria-label="Strategy templates">
         <div class="rail-head">
           <h2>Strategies</h2>
-          <span class="muted" id="templateCount"></span>
+          <div class="rail-head-meta"><span class="muted" id="templateCount"></span><button type="button" id="restoreDeletedBtn" class="restore-deleted-btn" hidden onclick="restoreAllDeletedStrategiesFromUI();renderAll();" title="Restore strategies hidden from this browser"></button></div>
         </div>
         <div id="bestNowPanel" aria-label="Best strategy now" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0 0 12px;background:var(--panel-alt,#f8fafc);">
           <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -3267,7 +3267,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                   <div id="btLegsSourceLine" role="status" style="font-size:11px; line-height:1.45; margin:0 0 8px; padding:7px 9px; border:1px solid #f2c94c; border-radius:4px; background:#fff8e1; color:#5b4a00;">No legs loaded into Backtest yet — select a strategy above and click Load, or click “Use current Trade legs”.</div>
                   <div class="table-wrap" style="max-height:190px; overflow-y:auto; border:1px solid var(--border); border-radius:4px;">
                     <table class="payoff-table" style="width:100%; margin:0; font-size:11px;">
-                      <thead style="position:sticky; top:0; background:#f7f9fb; z-index:2;">
+                      <thead style="position:sticky; top:0; background:var(--panel-alt, #f7f9fb); z-index:2;">
                         <tr>
                           <th scope="col">Leg</th>
                           <th scope="col" style="text-align:center;">Side</th>
@@ -3358,7 +3358,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                   </div>
                   <div class="table-wrap" style="max-height:160px; overflow-y:auto; border:1px solid var(--border); border-radius:4px;">
                     <table class="payoff-table" style="width:100%; margin:0; font-size:10.5px;">
-                      <thead style="position:sticky; top:0; background:#f7f9fb; z-index:2;">
+                      <thead style="position:sticky; top:0; background:var(--panel-alt, #f7f9fb); z-index:2;">
                         <tr>
                           <th scope="col">Day</th>
                           <th scope="col">Date</th>
@@ -10702,6 +10702,20 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           }
         } catch (e) {}
       }
+      function restoreAllDeletedStrategiesFromUI() {
+        try {
+          const ls = (typeof localStorage !== 'undefined' && localStorage) ||
+                     (typeof window !== 'undefined' && window.localStorage);
+          if (ls) ls.removeItem('niftyDeletedStrategiesV1');
+        } catch (e) {}
+      }
+      function updateRestoreDeletedBtn() {
+        const btn = (typeof document !== 'undefined') ? document.getElementById('restoreDeletedBtn') : null;
+        if (!btn) return;
+        const count = deletedNamesFromStorageV1().size;
+        btn.hidden = count === 0;
+        if (count > 0) btn.textContent = 'Restore ' + count + ' hidden';
+      }
 
       function allSetups() { return notDeletedStrategyList([...allBucketRows(), ...templates]); }
       function strategyOptionsHtml(filter) {
@@ -11934,7 +11948,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         try {
           if (window.historyLoadPromise) await window.historyLoadPromise;
           allTrades71.settings72 = btSettings72(); // adjust75 snapshot settings+quotes at run start
-          const cards = [...allBucketRows().map((t) => [t, true, false]), ...templates.map((t) => [t, false, false])];
+          const cards = [...allBucketRows().map((t) => [t, true, false]), ...notDeletedStrategyList(templates).map((t) => [t, false, false])];
           const universe = [...cards, [VARIANT71, false, true]];
           allTrades71.rows = []; allTrades71.perStrategy = []; allTrades71.a1Stored = null;
           let done = 0;
@@ -12003,6 +12017,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const filtWins83 = rows.filter((r) => r.tr.pnl > 0).length;
         const best = allTrades71.rows.length ? allTrades71.rows.reduce((a, r) => r.tr.pnl > a.tr.pnl ? r : a) : null;
         const worst = allTrades71.rows.length ? allTrades71.rows.reduce((a, r) => r.tr.pnl < a.tr.pnl ? r : a) : null;
+        const replayableCards = allTrades71.perStrategy.filter((x) => !x.isVariant && x.trades > 0).length;
         const cardTrades = allTrades71.perStrategy.filter((x) => !x.isVariant).reduce((a, x) => a + x.trades, 0);
         const varTrades = allTrades71.perStrategy.filter((x) => x.isVariant).reduce((a, x) => a + x.trades, 0);
         const setEl72 = $('#allTradesSettings72');
@@ -12010,10 +12025,10 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const sumEl = $('#allTradesSummary71');
         if (sumEl && allTrades71.rows.length) {
           const a1 = allTrades71.a1Stored;
-          sumEl.innerHTML = '<b>Filtered (all filtered rows): ' + rows.length.toLocaleString('en-IN') + ' trades · total ' + formatMoney(filtTotal83) + ' · wins ' + filtWins83.toLocaleString('en-IN') + ' (' + (rows.length ? (filtWins83 / rows.length * 100).toFixed(1) : '0.0') + '% computed win, filtered)</b><br>Unfiltered all-rows: <b>COMPUTED total ' + formatMoney(total) + '</b> · ' + allTrades71.rows.length.toLocaleString('en-IN') + ' trades (' + cardTrades.toLocaleString('en-IN') + ' from 20 replayable cards, ' + Math.round(cardTrades / 20) + ' trades/row in this window + ' + varTrades + ' Multi-Tier backtest-only variant) · wins ' + wins.toLocaleString('en-IN') + ' (' + (allTrades71.rows.length ? (wins / allTrades71.rows.length * 100).toFixed(1) : '0.0') + '% computed win) · best ' + (best ? formatMoney(best.tr.pnl) + ' (' + pfEsc(best.strategy) + ' ' + best.tr.entryDate + ')' : '—') + ' · worst ' + (worst ? formatMoney(worst.tr.pnl) + ' (' + pfEsc(worst.strategy) + ' ' + worst.tr.entryDate + ')' : '—')
+          sumEl.innerHTML = '<b>Filtered (all filtered rows): ' + rows.length.toLocaleString('en-IN') + ' trades · total ' + formatMoney(filtTotal83) + ' · wins ' + filtWins83.toLocaleString('en-IN') + ' (' + (rows.length ? (filtWins83 / rows.length * 100).toFixed(1) : '0.0') + '% computed win, filtered)</b><br>Unfiltered all-rows: <b>COMPUTED total ' + formatMoney(total) + '</b> · ' + allTrades71.rows.length.toLocaleString('en-IN') + ' trades (' + cardTrades.toLocaleString('en-IN') + ' from ' + replayableCards + ' replayable cards, ' + (replayableCards ? Math.round(cardTrades / replayableCards) : 0) + ' trades/row in this window + ' + varTrades + ' Multi-Tier backtest-only variant) · wins ' + wins.toLocaleString('en-IN') + ' (' + (allTrades71.rows.length ? (wins / allTrades71.rows.length * 100).toFixed(1) : '0.0') + '% computed win) · best ' + (best ? formatMoney(best.tr.pnl) + ' (' + pfEsc(best.strategy) + ' ' + best.tr.entryDate + ')' : '—') + ' · worst ' + (worst ? formatMoney(worst.tr.pnl) + ' (' + pfEsc(worst.strategy) + ' ' + worst.tr.entryDate + ')' : '—')
             + ' · sum check (unfiltered): table total ' + formatMoney(total) + ' = per-strategy computed totals ' + formatMoney(perSum) + ' ' + (Math.abs(total - perSum) < 0.01 ? '<span class="positive"><b>✓ sums match</b></span>' : '<span class="negative"><b>✗ SUM MISMATCH</b></span>')
             + (a1 ? ' · Canvas A1 stored-only: stored ' + formatMoney(a1.pnl) + ' · ' + Number(a1.win).toFixed(1) + '% win (' + pfEsc(a1.measure) + ') · ' + a1.trades + ' trades — no replay trades invented' : '')
-            + ' · stored validated governs deploy; computed ≠ stored: stored rows are validated samples (mostly 92/95 trades, measure named per row in per-strategy table) while this computed full-history run is ' + Math.round(cardTrades / 20) + ' trades/row over the window/source named above — different sample and measure, totals are not directly comparable (weekly/library/managed differences in panel note). Overlapping entries: per-set totals, capital multiplies.';
+            + ' · stored validated governs deploy; computed ≠ stored: stored rows are validated samples (mostly 92/95 trades, measure named per row in per-strategy table) while this computed full-history run is ' + (replayableCards ? Math.round(cardTrades / replayableCards) : 0) + ' trades/row over the window/source named above — different sample and measure, totals are not directly comparable (weekly/library/managed differences in panel note). Overlapping entries: per-set totals, capital multiplies.';
         }
         const staleEl = $('#allTradesStale71');
         if (staleEl) staleEl.textContent = allTrades71.stale && allTrades71.rows.length ? '⚠ Inputs changed — all-trades table stale, Run ALL again.' : '';
@@ -14493,6 +14508,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const totalAll = allSetups().length;
         $('#templateCount').textContent = `Showing ${totalShown} of ${totalAll} setups`; // adjust72: always, filter or not
         $('#strategyListCount').textContent = String(totalShown);
+        if (typeof updateRestoreDeletedBtn === 'function') updateRestoreDeletedBtn();
         // Adjust7: resolve the tag-picker selection among shown rows:
         // explicit tag click > loaded strategy > first shown. Restored
         // from localStorage once so it survives reloads too.
@@ -14586,7 +14602,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             onclick="event.stopPropagation();selectStrategyTag('${esc(t.name)}')"
             ondblclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectStrategyTag('${esc(t.name)}');}">
-            <span class="tag-dot ${sig.cls}" title="${escHtml66(sig.deployText)}"></span><button type="button" class="fav-star40" aria-pressed="${favs40.has(t.name)}" aria-label="${favs40.has(t.name) ? 'Remove' : 'Add'} ${escHtml66(t.name)} ${favs40.has(t.name) ? 'from' : 'to'} favourites" title="Favourite" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:13px;color:${favs40.has(t.name) ? '#f59e0b' : 'var(--muted)'};" onclick="event.stopPropagation();toggleFav40('${esc(t.name)}')">${favs40.has(t.name) ? '★' : '☆'}</button><button type="button" class="del-strat-v1" aria-label="Delete ${escHtml66(t.name)} strategy" title="Delete strategy (persisted)" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:13px;color:var(--muted);" onclick="event.stopPropagation();deleteStrategyFromUI('${esc(t.name)}');setTimeout(function(){renderAll();},0);">🗑</button><span class="sl-name-text">${escHtml66(t.name)}</span>${loaded}${riskFlag}<span class="tag-fig" title="${escHtml66((pnl!=null?((pnl>=0?"+":"")+formatMoney(pnl)):"")+(win!=null?(" · "+Number(win).toFixed(1)+"% win ("+(isBucket?(t.measureShort||"45-DTE"):"rolling")+")"):"")+(pd55?(" · "+(pd55.perDay>=0?"+":"")+formatMoney(Math.round(pd55.perDay))+"/day stored avg"):""))}">${fig} · ${pdHtml55}</span><span class="tag-chev71" aria-hidden="true">${expanded71 ? '▾' : '▸'}</span></div>${detail71}`;
+            <span class="tag-dot ${sig.cls}" title="${escHtml66(sig.deployText)}"></span><button type="button" class="fav-star40${favs40.has(t.name) ? ' is-fav' : ''}" aria-pressed="${favs40.has(t.name)}" aria-label="${favs40.has(t.name) ? 'Remove' : 'Add'} ${escHtml66(t.name)} ${favs40.has(t.name) ? 'from' : 'to'} favourites" title="Favourite" onclick="event.stopPropagation();toggleFav40('${esc(t.name)}')">${favs40.has(t.name) ? '★' : '☆'}</button><button type="button" class="del-strat-v1" aria-label="Hide ${escHtml66(t.name)} strategy" title="Hide strategy (reversible via Restore)" onclick="event.stopPropagation();deleteStrategyFromUI('${esc(t.name)}');renderAll();">🗑</button><span class="sl-name-text">${escHtml66(t.name)}</span>${loaded}${riskFlag}<span class="tag-fig" title="${escHtml66((pnl!=null?((pnl>=0?"+":"")+formatMoney(pnl)):"")+(win!=null?(" · "+Number(win).toFixed(1)+"% win ("+(isBucket?(t.measureShort||"45-DTE"):"rolling")+")"):"")+(pd55?(" · "+(pd55.perDay>=0?"+":"")+formatMoney(Math.round(pd55.perDay))+"/day stored avg"):""))}">${fig} · ${pdHtml55}</span><span class="tag-chev71" aria-hidden="true">${expanded71 ? '▾' : '▸'}</span></div>${detail71}`;
         };
         const infoHtml = (t, isBucket, groupKey) => {
           const sel = pickerSel === t.name ? 'selected' : '';
@@ -27418,15 +27434,17 @@ window.renderTradeLedger = function() {
       if(stratSel.value==='' ) stratSel.value='all';
       window.__allTrades71.state.page=0; window.__allTrades71.render();
     }
+    var activeCount73=(typeof allSetups==='function')?allSetups().length:10;
     if(st) st.textContent=mode73==='all'
-      ?'ALL mode (21 strategies): per-strategy summary + monthly/yearly aggregate + every trade below. Click a strategy row for Individual mode. Click any trade for payoff graph, day-to-day profit and simulator Play.'
+      ?'ALL mode ('+activeCount73+' strategies): per-strategy summary + monthly/yearly aggregate + every trade below. Click a strategy row for Individual mode. Click any trade for payoff graph, day-to-day profit and simulator Play.'
       :'INDIVIDUAL mode: '+(sel?sel.value:'')+' — summary, monthly graph/table, day-by-day graph/table, ALL its trades below; click every trade for payoff + day-to-day profit + simulator.';
     return mode73;
   }
   function renderPerStrat73(){
     var box=$73('btPerStrat73'); if(!box||!window.__allTrades71) return;
     var per=window.__allTrades71.perStrategy||[];
-    if(!per.length){box.innerHTML='<div class="muted" style="font-size:11.5px;">Per-strategy summary: click Run ALL strategies — 21 rows with trades, win%, computed total, avg, best/worst, DD, stored total + measure.</div>';return;}
+    var activeCount73=(typeof allSetups==='function')?allSetups().length:10;
+    if(!per.length){box.innerHTML='<div class="muted" style="font-size:11.5px;">Per-strategy summary: click Run ALL strategies — '+activeCount73+' rows with trades, win%, computed total, avg, best/worst, DD, stored total + measure.</div>';return;}
     var cards=per.filter(function(x){return !x.isVariant;});
     var total=per.reduce(function(a,x){return a+x.total;},0);
     var rows=per.map(function(x){
@@ -30518,7 +30536,7 @@ var spot=num(txt(el('dashSpot')));if(!(spot>1000))spot=num(txt(el('mktSpot')));v
 var h=el('healthBody25');if(h&&/✅|PASS/.test(h.textContent)&&!/not a deploy/i.test(h.textContent))h.innerHTML+='<div>⚠ Health = UI checks only, not a deploy signal — check tenor/regime/stale above.</div>';
 var btPanel=el('selectedBtPanel');if(btPanel&&!el('recon35')){var r=document.createElement('p');r.id='recon35';r.textContent='How to read: COMPUTED = this panel replay (Day-by-Day/managed engine, its costs/management). STORED VALIDATED = card figures from the validation harness — those govern deploy. Totals differ by convention/management; that gap alone is not an error. One trade per weekly expiry; weekly 45-DTE entries overlap, so several sets are open together.';btPanel.appendChild(r)}
 syncQuick();prunePastExpiries(el('expirySelect'),new Date().toISOString().slice(0,10));}
-function init(){if(el('ctx35'))return;var st=document.createElement('style');st.textContent='#ctx35{position:sticky;top:52px;z-index:30;background:#fff7ed;border:1px solid #fdba74;padding:8px 12px;margin:8px 0;border-radius:8px;font-weight:600;white-space:normal;overflow-wrap:anywhere}.strategy-tag{flex-wrap:nowrap;overflow:hidden}.strategy-tag .sl-name-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}';document.head.appendChild(st);
+function init(){if(el('ctx35'))return;var st=document.createElement('style');st.textContent='#ctx35{position:sticky;top:48px;z-index:31;background:var(--panel-alt,#fff7ed);color:var(--text,#431407);border:1px solid #fdba74;padding:8px 12px;margin:8px 0;border-radius:8px;font-weight:600;white-space:normal;overflow-wrap:anywhere}.strategy-tag{flex-wrap:nowrap;overflow:hidden}.strategy-tag .sl-name-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}';document.head.appendChild(st);
 var b=document.createElement('div');b.id='ctx35';b.setAttribute('aria-live','polite');b.innerHTML='<span id="ctxText35"></span> <span id="deploy35"></span>';var nav=el('mainTabs');if(nav)nav.parentNode.insertBefore(b,nav.nextSibling);else document.body.prepend(b);
 moveEnhancements();fewerOverlays();['enh34Spot','enh34Dte'].forEach(function(id){var e=el(id);if(e)e.addEventListener('input',function(){e.dataset.touched='1'})});refresh();setInterval(refresh,5000)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
@@ -31266,7 +31284,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var show=rows.filter(function(x){return (filter==='all'||x.decision===filter)&&(measureF==='all'||measureKey69(x)===measureF);});
     sum.innerHTML+='<br><span class="muted">Showing '+show.length+' of '+rows.length+' strategies (decision/measure filter).</span>';
     function th69(key,label){var active=(sortKey===key)||(key==='inv'&&(sortKey==='invAsc'||sortKey==='invDesc'));var arrow=key==='inv'?(sortKey==='invAsc'?' ▲':(sortKey==='invDesc'?' ▼':'')):(active?' ▼':'');return '<th data-sort69="'+key+'" style="cursor:pointer;" title="Click to sort by '+String(label).replace(/<[^>]+>/g,' ').replace(/"/g,'')+'">'+label+arrow+'</th>';}
-    tbl.innerHTML='<div style="font-size:11px;margin:2px 0;line-height:1.5;"><strong>How to read:</strong> Total Return and win% are <strong>stored</strong> backtest figures (measure named in each row, e.g. 45-DTE after-tax) and do not change in this session. Investment is a <strong>preview</strong> estimate — est. margin/set from ~model preview legs at the current spot/IV/selected expiry — so Investment, annualized % and rank can move as chain/quotes settle, with no load/save; that is the preview denominator moving, not the stored result. Annualized % = ((1 + stored avg/trade ÷ preview Investment)^(365 ÷ hold days) − 1) × 100, hold days per row (45d for 45-DTE, 24d exit-21, 7d weekly/rolling), compounded assuming back-to-back reinvestment — exact formula also under the ROI table. Basis as of this read: spot '+esc68((function(){var sp82=((document.getElementById('dashSpot')||{}).textContent||'').trim(); if(!sp82||sp82==='--')sp82=((document.getElementById('mktSpot')||{}).textContent||'').trim(); if(!sp82||sp82==='--')return '— (no spot yet — preview not calculated)'; var lbl82=((document.getElementById('chainAgeLabel')||document.getElementById('dataFreshness')||{}).textContent||''); return sp82+(/stale|last close|cached/i.test(lbl82)?' (last close — not live)':'');})())+' · expiry '+esc68((function(){var e=document.getElementById('expirySelect');return e&&e.options[e.selectedIndex]?e.options[e.selectedIndex].textContent:'—';})())+' · '+new Date().toLocaleTimeString()+' (preview updates as quotes settle; stored total/win, measure named per row, do not). Avg/day is inside Total, win/measure inside Strategy; table scrolls sideways if needed; no pinned columns overlapping.</div><table class="data-table roi79" style="font-size:11.5px;min-width:1096px;width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;"><colgroup><col style="width:56px"><col style="width:260px"><col style="width:130px"><col style="width:170px"><col style="width:130px"><col style="width:190px"><col style="width:160px"></colgroup><thead><tr>'+th69('ann','Rank')+th69('win','Strategy<br><span class="muted">win · measure · trades</span>')+th69('inv','Investment ₹/set<br><span class="muted">preview est. margin — updates as quotes settle, not SPAN</span>')+th69('total','Total Return ₹<br><span class="muted">stored, fixed · avg/trade · avg/day</span>')+th69('ann','Annualized % Return<br><span class="muted">% per trade below</span>')+'<th>Blueprint Decision</th><th>Deploy today</th></tr></thead><tbody>'
+    tbl.innerHTML='<div style="font-size:11px;margin:2px 0;line-height:1.5;"><strong>How to read:</strong> Total Return and win% are <strong>stored</strong> backtest figures (measure named in each row, e.g. 45-DTE after-tax) and do not change in this session. Investment is a <strong>preview</strong> estimate — est. margin/set from ~model preview legs at the current spot/IV/selected expiry — so Investment, annualized % and rank can move as chain/quotes settle, with no load/save; that is the preview denominator moving, not the stored result. Annualized % = ((1 + stored avg/trade ÷ preview Investment)^(365 ÷ hold days) − 1) × 100, hold days per row (45d for 45-DTE, 24d exit-21, 7d weekly/rolling), compounded assuming back-to-back reinvestment — exact formula also under the ROI table. Basis as of this read: spot '+esc68((function(){var sp82=((document.getElementById('dashSpot')||{}).textContent||'').trim(); if(!sp82||sp82==='--')sp82=((document.getElementById('mktSpot')||{}).textContent||'').trim(); if(!sp82||sp82==='--')return '— (no spot yet — preview not calculated)'; var lbl82=((document.getElementById('chainAgeLabel')||document.getElementById('dataFreshness')||{}).textContent||''); return sp82+(/stale|last close|cached/i.test(lbl82)?' (last close — not live)':'');})())+' · expiry '+esc68((function(){var e=document.getElementById('expirySelect');return e&&e.options[e.selectedIndex]?e.options[e.selectedIndex].textContent:'—';})())+' · '+new Date().toLocaleTimeString()+' (preview updates as quotes settle; stored total/win, measure named per row, do not). Avg/day is inside Total, win/measure inside Strategy; table scrolls sideways if needed; no pinned columns overlapping.</div><div class="table-wrap"><table class="data-table roi79" style="font-size:11.5px;min-width:1096px;width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;"><colgroup><col style="width:56px"><col style="width:260px"><col style="width:130px"><col style="width:170px"><col style="width:130px"><col style="width:190px"><col style="width:160px"></colgroup><thead><tr>'+th69('ann','Rank')+th69('win','Strategy<br><span class="muted">win · measure · trades</span>')+th69('inv','Investment ₹/set<br><span class="muted">preview est. margin — updates as quotes settle, not SPAN</span>')+th69('total','Total Return ₹<br><span class="muted">stored, fixed · avg/trade · avg/day</span>')+th69('ann','Annualized % Return<br><span class="muted">% per trade below</span>')+'<th>Blueprint Decision</th><th>Deploy today</th></tr></thead><tbody>'
       +show.map(function(x){
         var both=x.decision==='DEPLOY'&&x.deployCls==='dep-yes';
         var dec=x.decision==='DEPLOY'?(both?'DEPLOY (blueprint) — deployable today per gate':'DEPLOY (blueprint) — not deployable today: '+x.deployToday):x.decision;
@@ -31277,7 +31295,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
         +'<td><strong>'+x.annText+'</strong><br><span class="muted">'+(Number.isFinite(x.perTradeROI)?((x.perTradeROI*100).toFixed(2)+'% per trade'):'— per trade')+'</span></td>'
         +'<td style="color:'+decColor+';font-weight:800;">'+esc68(dec)+'<br><span class="muted" style="font-weight:400;">'+esc68(x.reason)+'</span></td>'
         +'<td>'+esc68(x.deployToday)+'</td></tr>';
-      }).join('')+'</tbody></table>'
+      }).join('')+'</tbody></table></div>'
       +(show.length?'':'<div class="muted">No rows match decision/measure filter at current target/benchmark.</div>');
     tbl.querySelectorAll('[data-sort69]').forEach(function(th){th.addEventListener('click',function(){var k=th.getAttribute('data-sort69');var sel=document.getElementById('roiSort69');if(!sel)return;if(k==='inv') sel.value=(sel.value==='invAsc'?'invDesc':'invAsc');else sel.value=k;render68();});});
     window.__roi69lastShow=show;
@@ -31344,7 +31362,7 @@ function rail75(){
   var st=document.createElement('style'); st.textContent=
     '#bottomBar75{display:none;position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--panel,#fff);border-top:2px solid var(--border);padding:6px 8px;gap:4px;flex-wrap:wrap;align-items:center;box-shadow:0 -6px 14px rgb(15 42 61/.15)}'
     +'@media(max-width:1100px){#bottomBar75{display:flex;flex-wrap:nowrap;overflow-x:auto;height:52px}#railSummary75{display:none}body{padding-bottom:60px}}@media(max-height:900px){#railSummary75 .muted{display:none}}'
-    +'#mainPanel-trade>.jumpNav75{grid-column:1/-1;grid-row:0}.jumpNav75{position:sticky;top:52px;z-index:30;display:flex;gap:4px;flex-wrap:wrap;background:var(--panel,#fff);border:1px solid var(--border);border-radius:8px;padding:6px;margin:8px 0}'
+    +'#mainPanel-trade>.jumpNav75{grid-column:1/-1;grid-row:0}.jumpNav75{position:sticky;top:96px;z-index:29;display:flex;gap:4px;flex-wrap:wrap;background:var(--panel,#fff);border:1px solid var(--border);border-radius:8px;padding:6px;margin:8px 0}'
     +'.jumpNav75 button[aria-current="true"]{background:var(--teal,#0f766e);color:#fff}'
     +'#railSummary75{border:2px solid var(--teal,#0f766e);box-sizing:border-box;padding:8px;background:var(--panel,#fff);display:flex;flex-direction:column}#railSummaryBody75{overflow-y:auto;min-height:0}#railSummary75>div:last-of-type{flex:0 0 auto}'
     +'#railSummary75 [data-jump75]{padding:4px 6px;font-size:11px}'
@@ -31851,6 +31869,19 @@ html body{padding-bottom:160px!important}
       .strategy-tag .tag-fig { flex:1 1 100%; min-width:0; white-space:normal; }
       .strategy-detail71 { max-width:100%; }
     }
+    /* Strategy row action buttons + restore pill polish */
+    .rail-head-meta { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .restore-deleted-btn { border:1px solid var(--border); background:var(--panel-alt,#f8fafc); color:var(--teal); border-radius:999px; padding:2px 9px; font-size:10.5px; font-weight:700; cursor:pointer; line-height:1.4; }
+    .restore-deleted-btn:hover { border-color:var(--teal); background:var(--teal-soft,rgba(20,184,166,.12)); }
+    .fav-star40, .del-strat-v1 { background:none; border:none; border-radius:4px; cursor:pointer; padding:2px 4px; min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; font-size:13px; line-height:1; color:var(--muted); flex:0 0 auto; transition:color .12s ease, background-color .12s ease; }
+    .fav-star40.is-fav { color:#f59e0b; }
+    .fav-star40:hover { color:#d97706; background:rgba(245,158,11,.12); }
+    .del-strat-v1:hover { color:#dc2626; background:rgba(239,68,68,.12); }
+    .strategy-tag.selected .fav-star40:not(.is-fav), .strategy-tag.selected .del-strat-v1 { color:rgba(255,255,255,.85); }
+    .strategy-tag.selected .del-strat-v1:hover { color:#fee2e2; background:rgba(255,255,255,.16); }
+    .strategy-tag.selected .fav-star40:hover { color:#fef3c7; background:rgba(255,255,255,.16); }
+    @media (pointer:coarse) { .fav-star40, .del-strat-v1 { min-width:36px; min-height:36px; } }
+    body:not(.light) #btLegsSourceLine { background:var(--panel-alt,#1e293b) !important; color:#fde68a !important; border-color:#b45309 !important; }
     @media (prefers-reduced-motion:reduce) { *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
 
     /* Shared responsive/accessibility polish */

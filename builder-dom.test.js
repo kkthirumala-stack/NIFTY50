@@ -7207,7 +7207,7 @@ test('adjust85: weekly measure never 45-DTE, deploy win/profit gate named measur
   const wk90=wk.find(r=>r.winRate===90.1); assert.ok(wk90&&/Weekly/.test(wk90.measure),'90.1% weekly stays weekly');
   assert.ok(!T.dashboardStoredRows('storedRolling').some(r=>/Weekly/.test(r.strategy)),'weekly excluded from rolling (no such figure)');
   const csv=P.powerBiCsv(rows45,true);
-  const wkLine=csv.split('\n').find(l=>l.includes('71.7')||l.includes('Long Range 1:4 Call Ratio Spread'));
+  const wkLine=csv.split('\n').find(l=>l.includes('Weekly Strangle'));
   assert.ok(wkLine&&/Weekly 7-DTE/.test(wkLine)&&!/45-DTE/.test(wkLine),'PowerBI summary weekly measure: '+wkLine);
   // deploy gate fresh + in-band
   const d=new Date(Date.now()+45*86400000); const mon=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
