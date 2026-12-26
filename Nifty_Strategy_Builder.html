@@ -10643,7 +10643,67 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         }
         return 'no validated figure stored';
       }
-      function allSetups() { return [...allBucketRows(), ...templates]; }
+      // ── Deleted-strategy universe reduction (10 kept, 11 removed) ──
+      // Strategies removed from the runtime universe (kept as archive in source).
+      const DELETED_STRATEGY_NAMES_V1 = [
+        "Multi-Tier Fortress 12-Leg (POP >92%)",
+        "Long Range (10-Leg Profit Utilization)",
+        "Long Range Wide Iron Condor ±1000/±1500",
+        "Profit Breakout Ratio Spread 1:2 — Call Side",
+        "TOS Video 1:4 + Weekly Hedge (Research)",
+        "2.5-SD Deca-Condor (Adjusted, Wide Iron Condor)",
+        "Call-OI BE Bear Call Spread (Defined, 2× Stop)",
+        "Weekly Strangle CE+500/PE-500 (PT50)",
+        "Weekly Strangle CE+200/PE-600 (PT80 + 2x Stop)",
+        "Weekly CE+300 + 2xPE-400 (PT50)",
+        "Weekly Reverse Jade CE+500/PE-500 Wing-1000 (PT50 + 2x Stop)"
+      ];
+      function isDeletedStrategyV1(name) { return DELETED_STRATEGY_NAMES_V1.indexOf(String(name)) !== -1; }
+      // Also consult localStorage so the user can delete additional strategies from the UI.
+      function deletedNamesFromStorageV1() {
+        try {
+          const ls = (typeof localStorage !== 'undefined' && localStorage) ||
+                     (typeof window !== 'undefined' && window.localStorage);
+          if (!ls) return new Set();
+          const raw = ls.getItem('niftyDeletedStrategiesV1');
+          if (!raw) return new Set();
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) return new Set(arr.filter(String));
+        } catch (e) { return new Set(); }
+        return new Set();
+      }
+      function notDeletedStrategyList(list) {
+        const storageDeleted = deletedNamesFromStorageV1();
+        return list.filter((t) => {
+          if (isDeletedStrategyV1(t.name)) return false;
+          return !storageDeleted.has(t.name);
+        });
+      }
+      // UI hook: mark one strategy as deleted (persisted to localStorage).
+      function deleteStrategyFromUI(name) {
+        const cur = deletedNamesFromStorageV1();
+        cur.add(String(name));
+        try {
+          const ls = (typeof localStorage !== 'undefined' && localStorage) ||
+                     (typeof window !== 'undefined' && window.localStorage);
+          if (ls) ls.setItem('niftyDeletedStrategiesV1', JSON.stringify([...cur]));
+        } catch (e) {}
+      }
+      // UI hook: restore one previously-deleted strategy.
+      function restoreStrategyFromUI(name) {
+        const cur = deletedNamesFromStorageV1();
+        cur.delete(String(name));
+        try {
+          const ls = (typeof localStorage !== 'undefined' && localStorage) ||
+                     (typeof window !== 'undefined' && window.localStorage);
+          if (ls) {
+            if (cur.size === 0) ls.removeItem('niftyDeletedStrategiesV1');
+            else ls.setItem('niftyDeletedStrategiesV1', JSON.stringify([...cur]));
+          }
+        } catch (e) {}
+      }
+
+      function allSetups() { return notDeletedStrategyList([...allBucketRows(), ...templates]); }
       function strategyOptionsHtml(filter) {
         const q = String(filter || '').trim().toLowerCase();
         const groups = new Map();
@@ -13504,11 +13564,11 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (Object.values(STRATEGY_ALIASES).some((a) => a.includes(q))) return false;
         return t.name.toLowerCase().includes(q) || String(t.group || '').toLowerCase().includes(q);
       }
-      function allBucketRows() { return [...templates45, ...templates75, ...templatesPB, ...templatesPR, ...templatesSM, ...templatesMG, ...templatesCV, ...templatesADJ, ...templatesIV, ...templatesOI, ...templatesWK]; }
+      function allBucketRows() { return notDeletedStrategyList([...templates45, ...templates75, ...templatesPB, ...templatesPR, ...templatesSM, ...templatesMG, ...templatesCV, ...templatesADJ, ...templatesIV, ...templatesOI, ...templatesWK]); }
       // Stable, read-only export used by CI to audit the actual runtime
       // strategy catalogue rather than the older checked-in JSON snapshot.
       window.__NIFTY_STRATEGY_CATALOGUE = function () {
-        const rows = [...templates, ...allBucketRows()];
+        const rows = notDeletedStrategyList([...templates, ...allBucketRows()]);
         return rows.map((t) => ({
           name: String(t.name || ''),
           group: String(t.group || ''),
@@ -14430,7 +14490,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // list shows 17 library rows + 25 bucket rows = 42; a filter or
         // name search narrows it and the heading says so.
         const totalShown = bucket.length + bucket75.length + bucketPB.length + bucketPR.length + bucketSM.length + bucketMG.length + bucketCV.length + bucketADJ.length + bucketIV.length + bucketOI.length + bucketWK.length + list.length;
-        const totalAll = allBucketRows().length + templates.length;
+        const totalAll = allSetups().length;
         $('#templateCount').textContent = `Showing ${totalShown} of ${totalAll} setups`; // adjust72: always, filter or not
         $('#strategyListCount').textContent = String(totalShown);
         // Adjust7: resolve the tag-picker selection among shown rows:
@@ -14526,7 +14586,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             onclick="event.stopPropagation();selectStrategyTag('${esc(t.name)}')"
             ondblclick="event.stopPropagation();loadTemplate('${esc(t.name)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectStrategyTag('${esc(t.name)}');}">
-            <span class="tag-dot ${sig.cls}" title="${escHtml66(sig.deployText)}"></span><button type="button" class="fav-star40" aria-pressed="${favs40.has(t.name)}" aria-label="${favs40.has(t.name) ? 'Remove' : 'Add'} ${escHtml66(t.name)} ${favs40.has(t.name) ? 'from' : 'to'} favourites" title="Favourite" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:13px;color:${favs40.has(t.name) ? '#f59e0b' : 'var(--muted)'};" onclick="event.stopPropagation();toggleFav40('${esc(t.name)}')">${favs40.has(t.name) ? '★' : '☆'}</button><span class="sl-name-text">${escHtml66(t.name)}</span>${loaded}${riskFlag}<span class="tag-fig" title="${escHtml66((pnl!=null?((pnl>=0?"+":"")+formatMoney(pnl)):"")+(win!=null?(" · "+Number(win).toFixed(1)+"% win ("+(isBucket?(t.measureShort||"45-DTE"):"rolling")+")"):"")+(pd55?(" · "+(pd55.perDay>=0?"+":"")+formatMoney(Math.round(pd55.perDay))+"/day stored avg"):""))}">${fig} · ${pdHtml55}</span><span class="tag-chev71" aria-hidden="true">${expanded71 ? '▾' : '▸'}</span></div>${detail71}`;
+            <span class="tag-dot ${sig.cls}" title="${escHtml66(sig.deployText)}"></span><button type="button" class="fav-star40" aria-pressed="${favs40.has(t.name)}" aria-label="${favs40.has(t.name) ? 'Remove' : 'Add'} ${escHtml66(t.name)} ${favs40.has(t.name) ? 'from' : 'to'} favourites" title="Favourite" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:13px;color:${favs40.has(t.name) ? '#f59e0b' : 'var(--muted)'};" onclick="event.stopPropagation();toggleFav40('${esc(t.name)}')">${favs40.has(t.name) ? '★' : '☆'}</button><button type="button" class="del-strat-v1" aria-label="Delete ${escHtml66(t.name)} strategy" title="Delete strategy (persisted)" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:13px;color:var(--muted);" onclick="event.stopPropagation();deleteStrategyFromUI('${esc(t.name)}');setTimeout(function(){renderAll();},0);">🗑</button><span class="sl-name-text">${escHtml66(t.name)}</span>${loaded}${riskFlag}<span class="tag-fig" title="${escHtml66((pnl!=null?((pnl>=0?"+":"")+formatMoney(pnl)):"")+(win!=null?(" · "+Number(win).toFixed(1)+"% win ("+(isBucket?(t.measureShort||"45-DTE"):"rolling")+")"):"")+(pd55?(" · "+(pd55.perDay>=0?"+":"")+formatMoney(Math.round(pd55.perDay))+"/day stored avg"):""))}">${fig} · ${pdHtml55}</span><span class="tag-chev71" aria-hidden="true">${expanded71 ? '▾' : '▸'}</span></div>${detail71}`;
         };
         const infoHtml = (t, isBucket, groupKey) => {
           const sel = pickerSel === t.name ? 'selected' : '';
@@ -20325,7 +20385,7 @@ function finishBacktest() {
       }
       function getExtraTemplateStrategies(existing) {
         const have = new Set((existing || []).map((s) => s.name));
-        return templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [], typeof templatesPR !== 'undefined' ? templatesPR : [], typeof templatesSM !== 'undefined' ? templatesSM : [], typeof templatesMG !== 'undefined' ? templatesMG : [], typeof templatesCV !== 'undefined' ? templatesCV : [], typeof templatesADJ !== 'undefined' ? templatesADJ : [], typeof templatesIV !== 'undefined' ? templatesIV : [], typeof templatesOI !== 'undefined' ? templatesOI : [], typeof templatesWK !== 'undefined' ? templatesWK : [])
+        return notDeletedStrategyList(templates.concat(typeof templates45 !== 'undefined' ? templates45 : [], typeof templates75 !== 'undefined' ? templates75 : [], typeof templatesPB !== 'undefined' ? templatesPB : [], typeof templatesPR !== 'undefined' ? templatesPR : [], typeof templatesSM !== 'undefined' ? templatesSM : [], typeof templatesMG !== 'undefined' ? templatesMG : [], typeof templatesCV !== 'undefined' ? templatesCV : [], typeof templatesADJ !== 'undefined' ? templatesADJ : [], typeof templatesIV !== 'undefined' ? templatesIV : [], typeof templatesOI !== 'undefined' ? templatesOI : [], typeof templatesWK !== 'undefined' ? templatesWK : []))
           .filter((t) => ((Array.isArray(t.legs) && t.legs.length) || t.ivRankSelector) && !have.has(t.name))
           // stopLossPct / conditionalLegs are carried so a caller can see
           // the row's tested management — but runBacktest does NOT use
@@ -24820,7 +24880,7 @@ function finishBacktest() {
         const stratEl = $('#bdStrategy');
         const targetEl = $('#bdProfitTarget');
         const stopEl = $('#bdStopLoss');
-        const strategyList = templates.concat(
+        const strategyList = notDeletedStrategyList(templates.concat(
           typeof templates45 !== 'undefined' ? templates45 : [],
           typeof templates75 !== 'undefined' ? templates75 : [],
           typeof templatesPB !== 'undefined' ? templatesPB : [],
@@ -24832,7 +24892,7 @@ function finishBacktest() {
           typeof templatesIV !== 'undefined' ? templatesIV : [],
           typeof templatesOI !== 'undefined' ? templatesOI : [],
           typeof templatesWK !== 'undefined' ? templatesWK : []
-        );
+        ));
         const seenStrategies = new Set();
         const simulatorTemplates = strategyList.filter((template) => {
           // Canvas A1 carries legs: [] (its EM legs are computed from the
