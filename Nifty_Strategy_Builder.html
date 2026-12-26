@@ -4022,7 +4022,7 @@ html,body{max-width:100%;overflow-x:clip}
               <span class="muted" style="font-size:10.5px;">solid = expiry payoff · dotted = ~model T+0 · banked adjustment P&amp;L included</span>
             </div>
             <div id="paperPayoffMeta67" style="font-size:11.5px;line-height:1.6;margin:6px 0;">Load/start a paper trade — payoff graph will show here</div>
-            <canvas id="paperPayoffChart67" role="img" aria-label="Loaded paper trade payoff graph" height="300" style="width:100%;height:300px;display:block;"></canvas>
+            <canvas id="paperPayoffChart67" role="img" aria-label="Loaded paper trade payoff graph" height="300" style="width:100%;max-width:1180px;margin:0 auto;height:320px;display:block;"></canvas>
             <div id="paperPayoffNote67" class="muted" style="font-size:10.5px;margin-top:4px;">Same legs as the monitored paper trade above — updates on load, start, monitor, leg change, auto-adjustment booking and close. ~ = model, never live; last-close labelled.</div>
           </section>
         </details>
@@ -9336,7 +9336,7 @@ html,body{max-width:100%;overflow-x:clip}
         }
         canvas._drawRetries = 0;
         const width = Math.max(320, rect.width || canvas.clientWidth || (canvas.parentElement && canvas.parentElement.clientWidth) || 800);
-        const height = 320;
+        const height = Math.max(220, Math.min(320, Math.round(rect.height) || 320)); /* adjust91 responsive, CSS contract */
         const scale = window.devicePixelRatio || 1;
         canvas.width = Math.round(width * scale);
         canvas.height = Math.round(height * scale);
@@ -9468,7 +9468,7 @@ html,body{max-width:100%;overflow-x:clip}
           const val = maxY - (maxY - minY) * i / 4;
           ctx.fillStyle = '#55647a';
           ctx.textAlign = 'right';
-          ctx.fillText(formatMoney(val), pad.left - 8, py);
+          ctx.fillText(width<640&&typeof chartShortMoney==='function'?chartShortMoney(val):formatMoney(Math.round(val)), pad.left - 8, py); /* adjust91 */
 
           // Right Y Axis (OI)
           if (showCallOi || showPutOi) {
@@ -9664,7 +9664,7 @@ html,body{max-width:100%;overflow-x:clip}
           ctx.fillStyle = '#3b82f6';
           ctx.font = 'bold 10px "Segoe UI", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(`Spot: ${format(spot, 1)}`, sx, pad.top - 8);
+          ctx.save();ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=3;const _st=`Spot: ${format(spot, 1)}`;const _sw=((ctx.measureText&&ctx.measureText(_st)&&ctx.measureText(_st).width)||_st.length*6);const _sx=Math.max(2+_sw/2,Math.min(width-2-_sw/2,sx));ctx.strokeText(_st,_sx,pad.top-8);ctx.fillText(_st,_sx,pad.top-8);ctx.restore(); /* adjust91 no clip */
         }
 
         // Adjust19 overlays: OI walls, max pain, PCR, max profit/loss —
@@ -9742,7 +9742,7 @@ html,body{max-width:100%;overflow-x:clip}
         const firstStrike = Math.ceil(minX / step) * step;
         for (let s = firstStrike; s <= maxX; s += step) {
           const sx = x(s);
-          ctx.fillText(String(s), sx, pad.top + plotH + 16);
+          ctx.fillText(s.toLocaleString('en-IN'), Math.max(pad.left+26,Math.min(width-pad.right-26,sx)), pad.top + plotH + 16); /* adjust91 */
         }
 
         // Interactive Crosshair Tooltip
@@ -12242,10 +12242,8 @@ html,body{max-width:100%;overflow-x:clip}
         ctx.strokeStyle = '#cbd5e1'; ctx.beginPath(); ctx.moveTo(padL, yOf(0)); ctx.lineTo(padL + pw, yOf(0)); ctx.stroke();
         ctx.fillStyle = '#64748b'; ctx.font = '10px monospace';
         const clampLabel26 = (txt, x) => Math.max(padL, Math.min(x, padL + pw - ctx.measureText(txt).width));
-        ctx.fillText(formatMoney(maxY), 3, padT + 8); ctx.fillText(formatMoney(minY), 3, padT + ph);
-        const loTxt = Math.round(lo).toLocaleString('en-IN'), hiTxt = Math.round(hi).toLocaleString('en-IN');
-        ctx.fillText(loTxt, clampLabel26(loTxt, padL), h - 8);
-        ctx.fillText(hiTxt, clampLabel26(hiTxt, padL + pw), h - 8);
+        for(let i=0;i<=4;i++){const yv=minY+(maxY-minY)*i/4;ctx.strokeStyle='#e5e7eb';ctx.beginPath();ctx.moveTo(padL,yOf(yv));ctx.lineTo(padL+pw,yOf(yv));ctx.stroke();ctx.fillStyle='#64748b';ctx.fillText(formatMoney(Math.round(yv/1000)*1000),3,yOf(yv)+3);} /* adjust91 y ticks */
+        for(let i=0;i<=5;i++){const xv=lo+(hi-lo)*i/5,xt=Math.round(xv/50)*50,txt=xt.toLocaleString('en-IN');ctx.fillText(txt,clampLabel26(txt,xOf(xt)-18),h-8);} /* adjust91 x ticks */
         ctx.lineWidth = 2.4;
         for (let i = 1; i < xs.length; i++) {
           ctx.strokeStyle = (ys[i-1] + ys[i]) >= 0 ? '#15803d' : '#b91c1c';
@@ -13383,7 +13381,7 @@ html,body{max-width:100%;overflow-x:clip}
               positions: state.legs.map(l=>({action:l.action,type:l.type,strike:l.strike,qty:l.qty,entryPrice:(l.entryPrice==null?0:l.entryPrice),expiry:legExpiry(l)})) }
           : monitored67;
         const ctx = canvas.getContext && canvas.getContext('2d');
-        const W = canvas.clientWidth || 900, H = 300, dpr = window.devicePixelRatio || 1;
+        const W = canvas.clientWidth || 900, H = Math.max(260,Math.min(400,Math.round(W*0.32))), dpr = window.devicePixelRatio || 1; canvas.style.height=H+'px'; /* adjust91 responsive height */
         if (canvas.width !== Math.round(W*dpr) || canvas.height !== Math.round(H*dpr)) { canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr); }
         if (ctx) { ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H); }
         if (!active || !(active.positions||[]).length) {
@@ -13436,18 +13434,23 @@ html,body{max-width:100%;overflow-x:clip}
         if (yMin<focusLo*1.6 && focusLo<0){yMin=focusLo*1.25;clipped=true;}
         if (yMax>focusHi*1.6 && focusHi>0){yMax=focusHi*1.25;clipped=true;}
         if (yMax-yMin<1000){yMax+=500;yMin-=500;}
-        const L=88,R=38,T=16,B=42, pw=W-L-R, ph=H-T-B;
+        const L=88,R=W<640?44:64,T=36,B=48, pw=W-L-R, ph=H-T-B; /* adjust91 label room + pill side */
         const X=x=>L+(x-lo)/(hi-lo)*pw, Y=y=>T+(yMax-Math.max(yMin,Math.min(yMax,y)))/(yMax-yMin)*ph;
         ctx.strokeStyle='#cbd5e1';ctx.fillStyle='#64748b';ctx.font='10.5px system-ui';ctx.textAlign='right';
-        for(let i=0;i<=4;i++){const y=yMin+(yMax-yMin)*i/4,yy=Y(y);ctx.beginPath();ctx.moveTo(L,yy);ctx.lineTo(W-R,yy);ctx.stroke();ctx.fillText(formatMoney(Math.round(y)),L-6,yy+3);}
+        const yStep91=[5000,10000,20000,25000,50000,100000].find(v=>(yMax-yMin)/v<=5)||100000;
+        for(let y=Math.ceil(yMin/yStep91)*yStep91;y<=yMax;y+=yStep91){const yy=Y(y);ctx.beginPath();ctx.moveTo(L,yy);ctx.lineTo(W-R,yy);ctx.stroke();ctx.fillText(formatMoney(y),L-6,yy+3);} /* adjust91 nice y ticks */
         ctx.textAlign='center';
-        for(let i=0;i<=5;i++){const x=lo+(hi-lo)*i/5;ctx.fillText(format(Math.round(x)),Math.max(L+24,Math.min(W-R-24,X(x))),H-14);}
+        const xStep91=[100,250,500,1000].find(v=>(hi-lo)/v<=7)||1000;
+        for(let x=Math.ceil(lo/xStep91)*xStep91;x<=hi;x+=xStep91){ctx.beginPath();ctx.moveTo(X(x),H-B);ctx.lineTo(X(x),H-B+5);ctx.stroke();ctx.fillText(Math.round(x).toLocaleString('en-IN'),Math.max(L+28,Math.min(W-R-28,X(x))),H-24);} /* adjust91 strike ticks */
+        ctx.fillText('NIFTY at expiry →',L+pw/2,H-8);
         ctx.strokeStyle='#94a3b8';ctx.beginPath();ctx.moveTo(L,Y(0));ctx.lineTo(W-R,Y(0));ctx.stroke();
         const draw=(arr,color,dash)=>{ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(dash||[]);ctx.beginPath();arr.forEach((y,i)=>{const xx=X(xs[i]),yy=Y(y);i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);});ctx.stroke();ctx.setLineDash([]);};
         draw(y0s,'#2563eb',[5,4]); draw(ys,'#0f766e',[]);
-        if (spot>0){ctx.strokeStyle='#dc2626';ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(X(spot),T);ctx.lineTo(X(spot),H-B);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#dc2626';ctx.fillText('Spot '+format(Math.round(spot)),Math.max(L+34,Math.min(W-R-34,X(spot))),T+10);}
-        ctx.fillStyle='#b45309';(stats.breakevens||[]).forEach(b=>{if(b>=lo&&b<=hi){ctx.beginPath();ctx.moveTo(X(b),T);ctx.lineTo(X(b),H-B);ctx.strokeStyle='#f59e0b';ctx.stroke();ctx.fillText('BE '+format(Math.round(b)),Math.max(L+30,Math.min(W-R-30,X(b))),H-B-4);}});
-        if (note) note.textContent = 'Solid teal = expiry payoff (front expiry; far calendar legs ~model-valued) · dotted blue = ~model T+0 at current IV (not live) · red = spot ('+(chainIsLive()?'live':'last close')+') · amber = breakeven. Same legs as monitored trade above; banked adjustment P&L included. Builder payoff stats for same legs are before banked and at main expiry, so BE/max/MTM there differ from this Paper graph by banked amount + front-expiry ~model valuation of far legs — one trade, two labelled bases, not two truths.'+(clipped?' Axis focused — uncapped tail continues beyond the chart (see Max loss/profit above).':'');
+        const halo91=(txt,x,y,color,align)=>{ctx.save();ctx.font='bold 11px system-ui';ctx.textAlign=align||'center';const w91=(ctx.measureText&&ctx.measureText(txt)&&ctx.measureText(txt).width)||txt.length*6;const cx91=align==='left'?Math.min(x,W-R-w91-2):align==='right'?Math.max(x,L+w91+2):Math.max(L+w91/2+2,Math.min(W-R-w91/2-2,x));ctx.strokeStyle='rgba(255,255,255,.94)';ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeText(txt,cx91,y);ctx.fillStyle=color;ctx.fillText(txt,cx91,y);ctx.restore();};
+        if (spot>0){ctx.strokeStyle='#dc2626';ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(X(spot),T);ctx.lineTo(X(spot),H-B);ctx.stroke();ctx.setLineDash([]);halo91('Spot '+format(Math.round(spot)),X(spot),T-12,'#dc2626');const t0spot91=t0Fn(spot);ctx.beginPath();ctx.arc(X(spot),Y(t0spot91),4,0,Math.PI*2);ctx.fillStyle='#2563eb';ctx.fill();halo91('T+0 ~model '+formatMoney(Math.round(t0spot91)),X(spot)+8,Y(t0spot91)-10,'#2563eb','left');canvas.dataset.t0AtSpot91=Math.round(t0spot91);}
+        (stats.breakevens||[]).forEach((b,i)=>{if(b>=lo&&b<=hi){ctx.beginPath();ctx.moveTo(X(b),T);ctx.lineTo(X(b),H-B);ctx.strokeStyle='#f59e0b';ctx.lineWidth=1.6;ctx.stroke();ctx.beginPath();ctx.arc(X(b),Y(0),4,0,Math.PI*2);ctx.fillStyle='#f59e0b';ctx.fill();halo91('BE '+format(Math.round(b)),X(b)+8,Y(0)-12-i*16,'#b45309','left');}}); /* adjust91 BE labelled at zero */
+        const maxI91=ys.indexOf(Math.max(...ys)); if(ys[maxI91]>0) halo91('Max '+formatMoney(Math.round(ys[maxI91]))+' @ '+format(Math.round(xs[maxI91])),X(xs[maxI91]),Math.max(T+12,Y(ys[maxI91])-10),'#0f766e');
+        if (note) note.textContent = 'MTM above is LTP/entry based (₹0 when just loaded, entry=current price); dotted T+0 at spot is ~model IV value shown on graph — difference is model-vs-LTP, not an error. Solid teal = expiry payoff (front expiry; far calendar legs ~model-valued) · dotted blue = ~model T+0 at current IV (not live) · red = spot ('+(chainIsLive()?'live':'last close')+') · amber = breakeven. Same legs as monitored trade above; banked adjustment P&L included. Builder payoff stats for same legs are before banked and at main expiry, so BE/max/MTM there differ from this Paper graph by banked amount + front-expiry ~model valuation of far legs — one trade, two labelled bases, not two truths.'+(clipped?' Axis focused — uncapped tail continues beyond the chart (see Max loss/profit above).':'');
         // Scroll into view once when a different trade is loaded/started
         // while Paper tab is showing — not on every 15s re-render.
         const panel=$('#mainPanel-paper');
@@ -18380,9 +18383,8 @@ function finishBacktest() {
         ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1; ctx.beginPath();
         ctx.moveTo(padL, yOf(0)); ctx.lineTo(padL + pw, yOf(0)); ctx.stroke();
         ctx.fillStyle = '#64748b'; ctx.font = '10px monospace';
-        ctx.fillText(formatMoney(maxY), 3, padT + 8);
-        ctx.fillText(formatMoney(minY), 3, padT + ph);
-        ctx.fillText('0', 3, yOf(0) + 3);
+        for(let i=0;i<=4;i++){const yv=minY+(maxY-minY)*i/4;ctx.strokeStyle='#e5e7eb';ctx.beginPath();ctx.moveTo(padL,yOf(yv));ctx.lineTo(padL+pw,yOf(yv));ctx.stroke();ctx.fillStyle='#64748b';ctx.fillText(formatMoney(Math.round(yv/1000)*1000),3,yOf(yv)+3);}
+        for(let i=0;i<=5;i++){const xv=Math.round((lo+(hi-lo)*i/5)/50)*50,txt=xv.toLocaleString('en-IN');ctx.fillText(txt,Math.max(padL,Math.min(padL+pw-42,xOf(xv)-18)),h-8);} /* adjust91 ticks */
 
         // Profit (green) / loss (red) segments
         ctx.lineWidth = 2.4;
@@ -18394,8 +18396,7 @@ function finishBacktest() {
           ctx.strokeStyle = color; ctx.setLineDash([4, 3]);
           ctx.beginPath(); ctx.moveTo(xOf(x), padT); ctx.lineTo(xOf(x), padT + ph); ctx.stroke(); ctx.setLineDash([]);
         };
-        vline(trade.spotEntry, '#1f6fb2');
-        vline(trade.spotExit, '#f59e0b');
+        vline(trade.spotEntry, '#1f6fb2'); vline(trade.spotExit, '#f59e0b'); ctx.font='bold 10px system-ui'; ctx.fillStyle='#1f6fb2'; ctx.fillText('entry '+Math.round(trade.spotEntry).toLocaleString('en-IN'),Math.max(padL,Math.min(padL+pw-90,xOf(trade.spotEntry)+4)),padT+10); ctx.fillStyle='#b45309'; ctx.fillText('exit '+Math.round(trade.spotExit).toLocaleString('en-IN'),Math.max(padL,Math.min(padL+pw-80,xOf(trade.spotExit)+4)),padT+24); bes.forEach((b,i)=>{vline(b,'#7c3aed');ctx.fillStyle='#7c3aed';ctx.fillText('BE '+Math.round(b).toLocaleString('en-IN'),Math.max(padL,Math.min(padL+pw-80,xOf(b)+4)),yOf(0)-10-i*14);}); /* adjust91 labels */
         // Expiry spot marker (the payoff curve is evaluated at expiry).
         // NOTE: trade.expirySpot is the ENTRY spot (set that way when the
         // trade is recorded), so use the true expiry spot: the exit spot
@@ -28334,12 +28335,12 @@ window.renderTradeLedger = function() {
     const canvas = document.getElementById('opstraPayoffCanvas');
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-        if (rect.width < 120) {
+        if (rect.width < 120 && (canvas._r91=(canvas._r91||0)+1)<=30) {
           requestAnimationFrame(() => drawOpstraPayoffCanvas(step));
           return;
         }
     const width = Math.max(300, rect.width);
-    const height = 260;
+    const height = Math.max(200,Math.min(320,Math.round(rect.height)||230)); canvas.style.height=height+'px'; /* adjust91 no squash */
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
@@ -30492,7 +30493,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD90='adjust90/master-fix'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD90='adjust91/master-fix'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -30523,7 +30524,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust90/master-fix | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust91/master-fix | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -31556,7 +31557,7 @@ function floatCss80(){
 function floatTick80(){
   floatCss80();
   var dim=false;
-  ['roiRank68','allTrades71','selBtTradesTable','strategiesList77','strategyListItems','selectedBtPanel','btPerStrat73','adjBody','paperTradeDeck','autoAdj63Panel','viewChain','chainBody','pfPayoffChart','mainPanel-portfolio'] /* adjust85 dim over chain/portfolio too — pills never cover ITM PROB / chart right edge */.forEach(function(id){var e=$(id);if(!e||dim)return;
+  ['roiRank68','allTrades71','selBtTradesTable','strategiesList77','strategyListItems','selectedBtPanel','btPerStrat73','adjBody','paperTradeDeck','autoAdj63Panel','viewChain','chainBody','pfPayoffChart','mainPanel-portfolio','payoffChartBox','paperPayoff67','selBtTradePayoffChart','btPayoffChart','viewPayoff','viewBacktest','stkPayoffCanvas','bdPayoffChart','opstraPayoffCanvas'] /* adjust85 dim over chain/portfolio too — pills never cover ITM PROB / chart right edge */.forEach(function(id){var e=$(id);if(!e||dim)return;
     var r=e.getBoundingClientRect();
     if(r.width&&r.top<window.innerHeight&&r.bottom>window.innerHeight-220)dim=true;});
   document.body.classList.toggle('floatDim80',dim);
@@ -32264,7 +32265,7 @@ window.__revealLoaded87=function(name,force){
   },90);
   return true;
 };
-window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust90/master-fix'};
+window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust91/master-fix'};
 })();
 </script>
 </body>
