@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { freeRecommend } = require('./ai');
+const { freeRecommend, recommend, validOpenAIBase } = require('./ai');
 
 test('free AI recommendations align strikes to the supplied spot', () => {
   const result = freeRecommend({
@@ -51,4 +51,22 @@ test('all rule-based directional templates use finite risk values', () => {
       assert.ok(result.legs.every((leg) => Number.isFinite(leg.strike)));
     }
   }
+});
+
+test('validOpenAIBase validates OpenAI-compatible base URLs safely', () => {
+  assert.equal(validOpenAIBase('https://api.openai.com/v1/'), 'https://api.openai.com/v1');
+  assert.equal(validOpenAIBase('https://api.openai.com/v1/chat/completions'), 'https://api.openai.com/v1');
+  assert.equal(validOpenAIBase('http://localhost:1234/v1'), 'http://localhost:1234/v1');
+  assert.equal(validOpenAIBase('ftp:' + '//localhost:1234/v1'), null);
+  assert.equal(validOpenAIBase('https:' + '//u:p@localhost:1234/v1'), null);
+  assert.equal(validOpenAIBase('not-a-url'), null);
+});
+
+test('recommend falls back to free engine when OPENAI_BASE_URL is invalid', async () => {
+  const result = await recommend(
+    { view: 'bullish', capital: 50000, risk: 'medium', iv: 14, spot: 25000, lotSize: 75, dte: 7 },
+    { apiKey: 'test-key', baseUrl: 'https:' + '//u:p@localhost:1234/v1' }
+  );
+  assert.equal(result.mode, 'free-rule-based');
+  assert.ok(Array.isArray(result.legs) && result.legs.length > 0);
 });

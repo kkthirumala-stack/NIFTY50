@@ -527,13 +527,21 @@ function netCredit(longPrice, shortPrice) {
 
 // ── Optional LLM hook ───────────────────────────────────
 
+const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
+
 async function llmRecommend(input, opts) {
   const apiKey = opts.apiKey || process.env.OPENAI_API_KEY;
+  const openAiBaseUrl = opts.baseUrl || process.env.OPENAI_BASE_URL || DEFAULT_OPENAI_BASE_URL;
   const ollamaUrl = opts.ollamaUrl || process.env.OLLAMA_URL;
   const model = opts.model || process.env.AI_MODEL || 'gpt-4o-mini';
 
   if (apiKey) {
-    return callOpenAI(apiKey, model, input);
+    const base = validOpenAIBase(openAiBaseUrl);
+    if (!base) {
+      console.warn('Ignoring invalid OPENAI_BASE_URL (must be http(s) without userinfo); falling back to free engine');
+      return null;
+    }
+    return callOpenAI(apiKey, model, input, base);
   }
   if (ollamaUrl) {
     const base = validOllamaBase(ollamaUrl);
@@ -557,9 +565,15 @@ function validOllamaBase(url) {
   }
 }
 
-async function callOpenAI(apiKey, model, input) {
+function validOpenAIBase(url) {
+  const base = validOllamaBase(url);
+  if (!base) return null;
+  return base.replace(/\/chat\/completions$/, '');
+}
+
+async function callOpenAI(apiKey, model, input, baseUrl = DEFAULT_OPENAI_BASE_URL) {
   const fetch = require('node-fetch');
-  const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+  const resp = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
     timeout: 10000,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
@@ -658,4 +672,4 @@ async function recommend(input, opts = {}) {
   return freeRecommend(input);
 }
 
-module.exports = { recommend, freeRecommend };
+module.exports = { recommend, freeRecommend, validOpenAIBase };
