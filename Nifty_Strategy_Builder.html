@@ -3239,7 +3239,7 @@ html,body{max-width:100%;overflow-x:clip}
                       <input type="number" id="btVol" step="0.5" style="padding:4px 6px; font-size:11px;" value="14.5">
                     </label>
                     <label class="field tight">
-                      <span>Slippage (pts)</span>
+                      <span>Slippage pts/leg/side (₹/unit)</span>
                       <input type="number" id="scenarioSlippage" min="0" step="0.1" style="padding:4px 6px; font-size:11px;" value="0.5">
                     </label>
                     <label class="field tight">
@@ -3703,7 +3703,7 @@ html,body{max-width:100%;overflow-x:clip}
             <button class="btn small primary" id="btModeAll73" type="button" aria-pressed="true">All strategies (10)</button>
             <button class="btn small" id="btModeInd73" type="button" aria-pressed="false">Individual strategy</button>
             <label>Strategy <select id="btModeSelect73" style="min-width:260px;max-width:100%" aria-label="Individual strategy selector"></select></label>
-            <button class="btn small primary" id="btModeRun73" type="button">▶ Run ALL strategies</button>
+            <button class="btn small primary" id="btModeRun73" type="button">▶ Run ALL strategies (10)</button>
             <button class="btn small ghost" id="btSim73" type="button" title="Open Day-by-Day / Back-Dated simulator with selected strategy, adjustments and auto-add preserved">🎬 Open simulator (day-to-day + adjustments)</button>
             <button class="btn small ghost" id="btPlayAll73" type="button" title="Open each filtered trade detail in sequence: payoff graph + day-to-day profit + Play trade simulator">▶ Play all trades sequentially</button>
             <span id="btModeStatus73" class="muted" role="status">ALL mode: per-strategy summary + monthly/yearly + every trade below. Click a strategy row for Individual mode. Click any trade for payoff graph, day-to-day profit and simulator Play.</span>
@@ -3926,7 +3926,7 @@ html,body{max-width:100%;overflow-x:clip}
             <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; font-size:11.5px;">
               <label>Starting capital ₹ <input type="number" id="paperAccountCapital" min="0" step="1000" style="width:120px"></label>
               <label>Per-contract commission ₹ <input type="number" id="paperAccountCommission" min="0" step="0.5" style="width:90px"></label>
-              <label>Slippage % <input type="number" id="paperAccountSlippage" min="0" step="0.1" style="width:80px"></label>
+              <label>Slippage % (saved only — not applied) <input type="number" id="paperAccountSlippage" min="0" step="0.1" style="width:80px"></label>
               <button class="btn small" type="button" id="paperAccountSave">💾 Save account</button>
               <span id="paperAccountStatus" role="status" style="font-size:11px; color:var(--muted);"></span>
             </div>
@@ -4228,7 +4228,7 @@ html,body{max-width:100%;overflow-x:clip}
                 <input id="btBrokerage" type="number" min="0" max="100" step="1" value="20">
               </label>
               <label class="sim-field" style="flex:1 1 100px;">
-                <span class="sim-label">Slippage ₹/unit</span>
+                <span class="sim-label">Slippage pts/leg/side (₹/unit)</span>
                 <input id="btSlippage" type="number" min="0" max="10" step="0.5" value="1">
               </label>
               <label class="sim-field" style="flex:1 1 90px;">
@@ -11407,6 +11407,9 @@ html,body{max-width:100%;overflow-x:clip}
         const r = bestNowRanking();
         if (!r) { body.textContent = 'Strategy rows not loaded yet.'; return null; }
         const staleBn85 = (() => { try { return !!marketSnapshot().chainStale; } catch (_) { return !chainIsLive(); } })(); /* adjust85 */
+        /* adjust90: stored figures govern ranking; BEST TO DEPLOY only
+           when deploySignal for that row is Yes AND chain fresh. */
+        const deployOk90 = (t) => { try { const sig = deploySignal(t, marketSnapshot()); return !staleBn85 && sig && (sig.deployText==='Deploy: Yes' || /^Deploy: Yes/.test(sig.deployText||sig.text||'')); } catch(_){ return false; } };
         const head = `<div>${staleBn85 ? '<b>Stale/last-close chain — preview only, Deploy Unknown (no deploy recommendation).</b> ' : ''}Spot <b>${r.spot ? (staleBn85 ? '~' : '') + format(r.spot, 1) + (staleBn85 ? ' (last close)' : '') : '— n/a'}</b> · IV Rank <b>${r.ivr == null ? (r.regStale44 ? '— (stale, history ends ' + r.regLastIso44 + ')' : '— (history not loaded)') : r.ivr.toFixed(1) + '% → ' + r.regime + ' IV regime (market context only — IV-Rank Selector deleted adjust70, not loadable)'}</b> · PCR (OI) <b>${r.pcr == null ? '— n/a' : (staleBn85 ? '~' : '') + r.pcr.toFixed(2) + (staleBn85 ? ' (last close)' : '')}</b> · Trend <b>${r.trend}</b> (EMA-50 + PCR, heuristic)</div>`
           + (r.trend === 'bearish' ? '<div class="negative"><b>Bearish tape:</b> both 1:4 rows are bullish structures — defined-risk Profit Breakout Hedge first, or wait; do not force a ratio entry.</div>' : '');
         // adjust57: only loaded row in BOTH panels (not the other two)
@@ -11418,8 +11421,8 @@ html,body{max-width:100%;overflow-x:clip}
           const t = row.t;
           const enc = encodeURIComponent(t.name);
           const pdBn55 = t.dte45Trades ? t.dte45FullNet / t.dte45Trades / (t.exitDte === 21 ? 24 : 45) : null;
-          return `<div style="border-top:1px solid var(--border);border-left:4px solid ${i === 0 ? (staleBn85 ? '#d97706' : '#16a34a') : '#dc2626'};background:${i === 0 ? (staleBn85 ? 'rgba(217,119,6,0.10)' : 'rgba(34,197,94,0.12)') : 'rgba(239,68,68,0.05)'};padding:6px 8px;">
-            <div><b>#${i + 1} ${pfEsc(t.name)}</b> <span class="muted">score ${Number(row.score).toLocaleString('en-IN')}</span>${i === 0 ? (staleBn85 ? ' <strong style="color:#b45309;">★ HIGHEST RANKED — preview only (stale, not deploy)</strong>' : ' <strong style="color:#15803d;">★ BEST TO DEPLOY (check Deploy gate)</strong>') : ''}${t.name===state.activeTemplateName ? ' <strong>● LOADED</strong>' : ''}</div>
+          return `<div style="border-top:1px solid var(--border);border-left:4px solid ${i === 0 ? (deployOk90(t) ? '#16a34a' : '#d97706') : '#dc2626'};background:${i === 0 ? (deployOk90(t) ? 'rgba(34,197,94,0.12)' : 'rgba(217,119,6,0.10)') : 'rgba(239,68,68,0.05)'} /* adjust90 green only Deploy Yes */;padding:6px 8px;">
+            <div><b>#${i + 1} ${pfEsc(t.name)}</b> <span class="muted">score ${Number(row.score).toLocaleString('en-IN')}</span>${i === 0 ? (deployOk90(t) ? ' <strong style="color:#15803d;">★ BEST TO DEPLOY (stored governs, Deploy gate Yes)</strong>' : ' <strong style="color:#b45309;">★ HIGHEST RANKED — stored governs, preview only (Deploy gate not Yes)</strong>') : ''}${t.name===state.activeTemplateName ? ' <strong>● LOADED</strong>' : ''}</div>
             <div>Stored 45-DTE after-tax: <b class="${t.dte45FullNet >= 0 ? 'positive' : 'negative'}">${formatMoney(t.dte45FullNet)}</b> · ${Number(t.dte45Win).toFixed(1)}% win · ${t.dte45Trades} trades · worst ${formatMoney(t.dte45Worst)} · DD ${formatMoney(-Math.abs(t.dte45DD))}${pdBn55 != null ? ` · <strong style="color:${i === 0 ? '#15803d' : '#dc2626'};">avg ${pdBn55 >= 0 ? '+' : ''}${formatMoney(Math.round(pdBn55))}/day</strong>` : ''}</div>
             <div class="muted">${row.reasons.map(pfEsc).join(' · ')}</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
@@ -11895,8 +11898,10 @@ html,body{max-width:100%;overflow-x:clip}
         let expiries = 0; try { expiries = getBacktestExpiries().length; } catch (_) {}
         return { period, periodLabel, start, end, first, last, isFull, expiries,
           obs: obs.length, srcCounts74, prov74, entryDte: $('#btEntryDte')?.value || '45', exitDte: $('#btExitDte')?.value || '0',
-          brokerage: $('#btBrokerage')?.value || '20', slippage: $('#btSlippage')?.value || '1',
-          lot: $('#btLotSize')?.value || '65', fallbackIv: $('#btFallbackIv')?.value || '14', quotes75: window.__quotesState75 ? {...window.__quotesState75} : {status:'unknown',count:Object.keys(window.historicalCsv?.optionQuotes||{}).length,first:'',last:'',version:0} };
+          /* adjust90 settings honesty: 0 is a real setting, never
+             silently displayed as the default. */
+          brokerage: $('#btBrokerage')?.value ?? '20', slippage: $('#btSlippage')?.value ?? '1',
+          lot: $('#btLotSize')?.value ?? '65', fallbackIv: $('#btFallbackIv')?.value ?? '14', quotes75: window.__quotesState75 ? {...window.__quotesState75} : {status:'unknown',count:Object.keys(window.historicalCsv?.optionQuotes||{}).length,first:'',last:'',version:0} };
       }
       function btSettingsHtml72(st) {
         if (!st) return '';
@@ -11910,7 +11915,7 @@ html,body{max-width:100%;overflow-x:clip}
           + ' · data as-of ' + pfEsc(st.last || '—') + ' (' + st.obs.toLocaleString('en-IN') + ' observation days: ' + srcTxt74 + ', ' + pfEsc(st.first || '—') + ' → ' + pfEsc(st.last || '—') + '; only days labelled observed are observed closes — carried = previous close, interpolated = NOT observed)'
           + ' · ' + st.expiries + ' expiries in window'
           + ' · entry ' + pfEsc(st.entryDte) + ' DTE → exit ' + pfEsc(st.exitDte) + ' DTE (per-row overrides named in panel note; deleted weekly/library rows not replayed)'
-          + ' · brokerage ₹' + pfEsc(st.brokerage) + '/order · slippage ₹' + pfEsc(st.slippage) + '/unit · lot ' + pfEsc(st.lot)
+          + ' · brokerage ₹' + pfEsc(st.brokerage) + '/order · slippage ' + pfEsc(st.slippage) + ' pts/leg/side (₹/unit) · lot ' + pfEsc(st.lot) + ' (75 for pre-2026 expiries when lot=65)'
           + ' · fallback IV ' + pfEsc(st.fallbackIv) + '%'
           + (st.quotes75 && st.quotes75.status==='ready' ? ' · <b>quotes state at run start: option-history quotes: ' + Number(st.quotes75.count||0).toLocaleString('en-IN') + ' real closes (' + pfEsc(st.quotes75.first||'—') + ' → ' + pfEsc(st.quotes75.last||'—') + ') reprice matched legs, model elsewhere — same quotes version = same total on rerun</b>' : ' · <span class="negative"><b>⚠ quotes state at run start: option-history quotes ' + pfEsc((st.quotes75&&st.quotes75.status)||'unknown') + ' — legs model-priced; total NOT comparable to a quotes run</b></span>') + '.';
       }
@@ -12130,7 +12135,13 @@ html,body{max-width:100%;overflow-x:clip}
         if (!days.length) days.push(tr.entryDate, tr.exitDate);
         const rows = []; let prev = null;
         const entryPrem = Number(tr.entryPremium) || 0;
-        const stopLevel = (entryPrem > 0) ? -3 * entryPrem : null;
+        /* adjust90: replay 3x stop ONLY for managed rows specifying it
+           (Managed +300/+700, Call-OI Wing); never invent it for other
+           rows, never mutate tr.exitReason/exitDate. */
+        const row90 = [...(typeof allBucketRows==='function'?allBucketRows():[]), ...(typeof templates!=='undefined'?templates:[])]
+          .find((x)=>x && x.name===tr.strategy); /* adjust90 no selBtCurrent fallback in mixed list */
+        const stopSpec90 = !!(row90 && isManagedSimRow(row90) && Number(row90.stopLossPct)===300);
+        const stopLevel = (stopSpec90 && entryPrem > 0) ? -3 * entryPrem : null;
         let stopTriggered = false;
         days.forEach((iso, i) => {
           if (stopTriggered) return;
@@ -12150,14 +12161,16 @@ html,body{max-width:100%;overflow-x:clip}
           const cumNet = entryPrem - curPremium - (Number(tr.costs) || 0);
           // v1.3: Daily MTM stop — credit trades stop out when cumulative
           // MTM reaches −3× the fixed entry credit.
-          if (!stopTriggered && stopLevel !== null && cumNet <= stopLevel) {
+          let exitReason90 = isExit ? (tr.exitReason || 'Expiry') : null;
+          const gross90 = entryPrem - curPremium; /* adjust90 gross basis, same as computeManagedTrade */
+          if (!stopTriggered && stopLevel !== null && iso > tr.entryDate && iso < tr.exitDate && gross90 <= stopLevel) {
             stopTriggered = true;
             isExit = true;
-            tr.exitReason = 'Stop 3× credit';
+            exitReason90 = 'Stop 3× credit'; /* adjust90 local only, tr unchanged */
           }
           rows.push({ day: rows.length + 1, iso, spot: obs.spot, iv,
             dailyNet: prev === null ? cumNet : cumNet - prev, cumNet,
-            src: (obs.iso === iso ? 'Observed' : 'Carried') + (obs.ivReliable === false ? ' · IV ' + (obs.ivIssue || 'unreliable') + ' — mark IV carried (median of last 5 reliable)' : ''), isExit });
+            src: (obs.iso === iso ? 'Observed' : 'Carried') + (obs.ivReliable === false ? ' · IV ' + (obs.ivIssue || 'unreliable') + ' — mark IV carried (median of last 5 reliable)' : ''), isExit, exitReason: exitReason90 });
           prev = cumNet;
         });
         return rows;
@@ -12322,7 +12335,7 @@ html,body{max-width:100%;overflow-x:clip}
         const rows = selBtTradeDailyRows(tr);
         const beDay = selBtBreakeven(tr).beDate;
         $('#selBtTradeDailyBody').innerHTML = rows.length ? rows.map((r) =>
-          `<tr class="${r.iso === beDay ? 'tr-breakeven' : (r.dailyNet < 0 ? 'tr-loss' : '')}"><td>${r.day}</td><td>${r.iso}${r.iso === beDay ? ' · <b>Breakeven</b>' : ''}${r.isExit ? ' · <b>Exit trigger: ' + pfEsc(tr.exitReason || 'exit') + '</b>' : ''}</td><td class="num">${Math.max(0, Math.round((Date.parse(BacktestCore.isoDay(tr.expiry) || tr.exitDate) - Date.parse(r.iso)) / 86400000))}</td><td class="num">${Number(r.spot).toLocaleString('en-IN')}</td><td class="num">${(r.iv * 100).toFixed(1)}%</td><td class="num ${r.dailyNet >= 0 ? 'positive' : 'negative'}">${formatMoney(r.dailyNet)}</td><td class="num ${r.cumNet >= 0 ? 'positive' : 'negative'}"><b>${formatMoney(r.cumNet)}</b></td><td class="num">${bes.length ? Math.round(bes.reduce((a,b)=>Math.abs(b-r.spot)<Math.abs(a-r.spot)?b:a,bes[0]) - r.spot).toLocaleString('en-IN') : '—'}</td><td>${r.isExit ? '<b>Exit: ' + pfEsc(tr.exitReason || '') + '</b> · ' : ''}${r.src}</td></tr>`).join('')
+          `<tr class="${r.iso === beDay ? 'tr-breakeven' : (r.dailyNet < 0 ? 'tr-loss' : '')}"><td>${r.day}</td><td>${r.iso}${r.iso === beDay ? ' · <b>Breakeven</b>' : ''}${r.isExit ? ' · <b>Exit trigger: ' + pfEsc(r.exitReason || tr.exitReason || 'exit') + '</b>' : ''}</td><td class="num">${Math.max(0, Math.round((Date.parse(BacktestCore.isoDay(tr.expiry) || tr.exitDate) - Date.parse(r.iso)) / 86400000))}</td><td class="num">${Number(r.spot).toLocaleString('en-IN')}</td><td class="num">${(r.iv * 100).toFixed(1)}%</td><td class="num ${r.dailyNet >= 0 ? 'positive' : 'negative'}">${formatMoney(r.dailyNet)}</td><td class="num ${r.cumNet >= 0 ? 'positive' : 'negative'}"><b>${formatMoney(r.cumNet)}</b></td><td class="num">${bes.length ? Math.round(bes.reduce((a,b)=>Math.abs(b-r.spot)<Math.abs(a-r.spot)?b:a,bes[0]) - r.spot).toLocaleString('en-IN') : '—'}</td><td>${r.isExit ? '<b>Exit: ' + pfEsc(r.exitReason || tr.exitReason || '') + '</b> · ' : ''}${r.src}</td></tr>`).join('')
           : '<tr><td colspan="9">No observed days in this trade window.</td></tr>';
         // v1.3: 3-row reconciliation — Replay MTM vs stored trade P&L
         const replayMtm = rows.length ? rows[rows.length - 1].cumNet : 0;
@@ -12347,6 +12360,7 @@ html,body{max-width:100%;overflow-x:clip}
         if(!window.__detailHold80 && !window.__playAllPaused80){ box.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); $('#selBtTradeCloseBtn')?.focus?.(); } /* adjust80 no auto-scroll/focus while interacting */
       }
       window.openSelBtTrade = openSelBtTrade;
+      window.__selBtTradeDailyRows90 = selBtTradeDailyRows; /* adjust90 test hook */
       $('#selBtTradesBody')?.addEventListener('click', (e) => {
         const row = e.target.closest?.('tr[data-trade-idx]');
         if (row) openSelBtTrade(Number(row.dataset.tradeIdx));
@@ -17919,12 +17933,12 @@ function finishBacktest() {
             const yr = (yearVal && yearVal !== 'all') ? ` (${yearVal})` : '';
             if (!cands.length) {
               el.style.display = 'block';
-              el.innerHTML = `<strong>⭐ Best to deploy:</strong> <span class="muted">no strategy clears the bar (≥10 trades, ≥50% win, positive P&amp;L) in this window${yr}.</span>`;
+              el.innerHTML = `<strong>⭐ Best computed in this window (not a deploy verdict):</strong> <span class="muted">no strategy clears the bar (≥10 trades, ≥50% win, positive P&amp;L) in this window${yr}.</span>`;
               return;
             }
             const best = cands[0], second = cands[1];
             el.style.display = 'block';
-            el.innerHTML = `<strong>⭐ Best to deploy: ${best.name}</strong> — ${Number(best.winRate).toFixed(1)}% win · ${best.trades} trades · total P&amp;L ${formatMoney(best.totalPnl)} · max drawdown ${formatMoney(best.maxDD)} · ₹${best.calmar.toFixed(2)} earned per ₹1 of drawdown${second ? ` · Runner-up: ${second.name} (${Number(second.winRate).toFixed(1)}% win, ${formatMoney(second.totalPnl)})` : ''}. <span class="muted">From this backtest window${yr} — paper results, not a guarantee. Prefer 30–45 DTE in ranging markets, with a stop-loss.</span>`;
+            el.innerHTML = `<strong>⭐ Best computed in this window (not a deploy verdict): ${pfEsc(best.name)}</strong> — computed ${Number(best.winRate).toFixed(1)}% win · ${best.trades} trades · total P&amp;L ${formatMoney(best.totalPnl)} · max drawdown ${formatMoney(best.maxDD)} · ₹${best.calmar.toFixed(2)} earned per ₹1 of drawdown${second ? ` · Runner-up: ${pfEsc(second.name)} (${Number(second.winRate).toFixed(1)}% win, ${formatMoney(second.totalPnl)})` : ''}. <span class="muted">From this backtest window${yr} — paper results, not a guarantee. Stored validated figures govern deploy; check Deploy gate on fresh chain.</span>`;
           }
 
           // Sort function
@@ -24878,7 +24892,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
             }
             const result = BacktestCore.scenario({
               legs: inputLegs, start, end, startSpot: spot, vol: iv, lotSize: lot,
-              slippage: 0.5, series, quotes: history.optionQuotes, repriceEntry: true, fullCosts: true,
+              slippage: 0.5, series, quotes: history.optionQuotes, repriceEntry: scenarioLegsSource !== 'trade90', /* adjust90 clicked entryPrem honoured */ fullCosts: true,
               stopLossPct, profitTargetPct
             });
             const legs = result.terms;
@@ -27188,7 +27202,7 @@ window.renderTradeLedger = function() {
     var allBtn=$73('btModeAll73'), indBtn=$73('btModeInd73'), runBtn=$73('btModeRun73'), st=$73('btModeStatus73');
     if(allBtn){allBtn.classList.toggle('primary',mode73==='all');allBtn.setAttribute('aria-pressed',mode73==='all'?'true':'false');}
     if(indBtn){indBtn.classList.toggle('primary',mode73==='individual');indBtn.setAttribute('aria-pressed',mode73==='individual'?'true':'false');}
-    if(runBtn) runBtn.textContent=mode73==='all'?'▶ Run ALL strategies':'▶ Run selected strategy';
+    if(runBtn) runBtn.textContent=mode73==='all'?'▶ Run ALL strategies (10)':'▶ Run selected strategy';
     var per=$73('btPerStrat73'), agg=$73('btAgg73');
     if(per) per.style.display=mode73==='all'?'':'none';
     if(agg) agg.style.display=mode73==='all'?'':'none';
@@ -27259,11 +27273,11 @@ window.renderTradeLedger = function() {
       +data.map(function(x){return '<tr class="'+(x.pnl<0?'tr-loss':'')+'"><td>'+esc73(x.k)+'</td><td class="num">'+x.trades+'</td><td class="num">'+x.wins+'</td><td class="num '+(x.pnl>=0?'positive':'negative')+'">'+money73(x.pnl)+'</td><td class="num">'+money73(x.cum)+'</td></tr>';}).join('')
       +'</tbody></table></div></div>';
     }
-    box.innerHTML='<div style="display:flex;gap:14px;flex-wrap:wrap;">'+tbl('Monthly aggregate — ALL strategies',months)+tbl('Yearly aggregate — ALL strategies',years)+'</div>';
+    box.innerHTML='<div style="display:flex;gap:14px;flex-wrap:wrap;">'+tbl('Monthly aggregate — All strategies + variant',months)+tbl('Yearly aggregate — All strategies + variant',years)+'</div>';
   }
   async function runAll73(){
     setMode73('all');
-    var st=$73('btModeStatus73'); if(st) st.textContent='Running ALL 10 strategies — chunked, page stays responsive…';
+    var st=$73('btModeStatus73'); if(st) st.textContent='Running ALL — 9 replayable cards + Multi-Tier variant (Canvas A1 stored-only), chunked, page stays responsive…';
     await window.__allTrades71.run();
     renderPerStrat73(); renderAgg73(); setMode73('all');
     var per=$73('btPerStrat73'); if(per) per.scrollIntoView({behavior:'smooth',block:'start'});
@@ -27349,10 +27363,11 @@ window.renderTradeLedger = function() {
     var sel=$73('btModeSelect73'), name=(tradeInfo&&tradeInfo.name)||(sel?sel.value:'');
     var trade=tradeInfo&&tradeInfo.tr;
     window.__simTrade83=trade?{name:name,entryDate:trade.entryDate,expiry:trade.expiry,spotEntry:trade.spotEntry}:null; /* adjust83 guard async defaults */
-    try{ if(name&&window.selectStrategyTag) window.selectStrategyTag(name); }catch(_){console.error(_)}
+    /* adjust90: do NOT selectStrategyTag — that reloads template offsets at current spot; clicked trade legs load exactly below. */
     /* adjust75: never silently re-anchor/reload builder legs on simulator open/tab return (demo BUY 26050/SELL 26450 surprise). Builder legs unchanged; simulator uses its own scenario legs. */
     organizeSimulator73();
     var d=simDefaults73(trade||null);
+    if(trade&&window.__loadTradeLegs90)window.__loadTradeLegs90(trade,name); /* adjust90 exact clicked legs */
     if(trade){var auto=$73('autoAdj63BtOn'); if(auto) auto.checked=false;}
     var sim=$73('viewBacktest');
     if(sim){sim.hidden=false;
@@ -27861,7 +27876,7 @@ window.renderTradeLedger = function() {
       startSpot: spot, vol: vol,
        series: observations,
        quotes: window.historicalCsv?.optionQuotes,
-      repriceEntry: true,
+      repriceEntry: scenarioLegsSource !== 'trade90', /* adjust90 clicked entryPrem honoured */
       lotSize: window.getBuilderScenario().lotSize, slippage, sample: randGaussian,
       stopLossPct, profitTargetPct,
       // Round 9: conditional legs armed by a template load (D4's
@@ -27932,19 +27947,51 @@ window.renderTradeLedger = function() {
       txt = `Legs loaded: ${title} · strikes ${curTxt} include your ±50 rolls`
         + `${baseTxt && baseTxt !== curTxt ? ` (Builder legs: ${baseTxt})` : ''}.`
         + ` Click “Use current Trade legs” to reload exact Builder legs.`;
+    } else if (scenarioLegsSource === 'trade90') {
+      txt = `Legs loaded: ${title} · exact clicked-trade legs (${curTxt}) — no re-anchoring, not current Builder legs.`;
     } else {
       txt = `Legs loaded: ${title} · exact Builder legs (${curTxt}) — no re-anchoring.`;
     }
     // Builder edited since sync: say so instead of looking stale.
     const builderTxt = btStrikesText(builderLegs);
     if (builderLegs.length && baseTxt && builderTxt !== baseTxt
-        && scenarioLegsSource !== 'default') {
+        && scenarioLegsSource !== 'default' && scenarioLegsSource !== 'trade90') {
       txt += ` Builder legs have changed since sync (now ${builderTxt}) — click Sync Builder or “Use current Trade legs” to reload.`;
     }
     line.textContent = txt;
   };
   // Adjust6: Backtest opened with Builder legs but empty simulator →
   // auto-sync (anchoring per toggle); never silent 0 legs.
+  /* adjust90: clicked backtest trade legs exactly into simulator —
+     strikes/qty/type/expiry/entryPrem, anchor OFF, no builder reload. */
+  window.__loadTradeLegs90 = function(trade, name) {
+    if (!trade || !Array.isArray(trade.legs) || !trade.legs.length) return null;
+    var legs = trade.legs.map(function(l){ return {action:l.action,type:l.type,strike:Number(l.strike),qty:Number(l.qty)||1,
+      expiry:l.expiry||trade.expiry,entryPrice:(l.entryPrem!=null?Number(l.entryPrem):null)}; });
+    scenarioLegs = legs.map(function(l){return {...l};});
+    scenarioLegsBase = legs.map(function(l){return {...l};});
+    scenarioLegsSource = 'trade90';
+    scenarioSyncedTitle = (name||trade.strategy||'Clicked trade') + ' · clicked trade ' + (trade.entryDate||'');
+    scenarioAnchorKey = anchorKey(); scenarioBaseAnchor = null; /* adjust90 */
+    try { simAdjustments61 = []; lastLedger61 = null; lastCompare61 = null;
+      if (typeof autoAdj63Reset === 'function') autoAdj63Reset();
+      opstraSimulationSteps = []; currentSimulationRows = []; opstraCurrentStepIndex = 0;
+      window.activeConditionalLegs = null;
+      var cap90 = ui('conditionalLegsCaption'); if (cap90) cap90.textContent = '';
+      var ti90 = ui('btActiveStrategyTitle'); if (ti90) ti90.textContent = scenarioSyncedTitle;
+    } catch(_){console.error(_)}
+    var anch = ui('btAnchorStrikes'); if (anch) anch.checked = false;
+    /* adjust90 management fields from clicked row, never leaked */
+    try { var rows90 = (window.allBucketRows ? window.allBucketRows() : []);
+      var row90 = rows90.find(function(x){return x.name===(name||trade.strategy);});
+      var sl90 = ui('scenarioStopLossPct'), pt90 = ui('scenarioProfitTargetPct');
+      if (sl90) sl90.value = row90 && row90.stopLossPct ? String(row90.stopLossPct) : '0';
+      if (pt90) pt90.value = row90 && row90.pt ? String(row90.pt) : '0';
+    } catch(_){console.error(_)}
+    window.renderBtLegsSourceLine();
+    return legs;
+  };
+  window.__scenarioLegs90 = function(){ return scenarioLegs.map(function(l){return {...l};}); };
   window.ensureBacktestLegs = function() {
     if (!scenarioLegs.length
         && typeof window.getBuilderScenario === 'function'
@@ -27956,6 +28003,7 @@ window.renderTradeLedger = function() {
   };
 
   function applyStrikeAnchoring() {
+    if (scenarioLegsSource === 'trade90') { scenarioLegs = scenarioLegsBase.map((l)=>({...l})); window.renderBtLegsSourceLine(); return; } /* adjust90 anchor toggle never re-anchors clicked trade */
     if (!scenarioLegsBase.length) { window.renderBtLegsSourceLine(); return; }
     const on = ui('btAnchorStrikes') ? ui('btAnchorStrikes').checked : true;
     if (!on || !scenarioBaseAnchor) {
@@ -28475,7 +28523,7 @@ window.renderTradeLedger = function() {
       // simulation, as before.
       series: window.historicalCsv?.observations,
       quotes: window.historicalCsv?.optionQuotes,
-      repriceEntry: true,
+      repriceEntry: scenarioLegsSource !== 'trade90', /* adjust90 clicked entryPrem honoured */
       sample: randGaussian
     };
     
@@ -28601,7 +28649,7 @@ window.renderTradeLedger = function() {
     if (!scenarioLegs.length) syncStrategyFromBuilder();
     // Re-anchor strikes when the start date / anchor / toggle changed since the
     // last run; otherwise keep the current legs so ±50 rolls survive re-runs.
-    if (scenarioLegsBase.length && anchorKey() !== scenarioAnchorKey) {
+    if (scenarioLegsSource !== 'trade90' && scenarioLegsBase.length && anchorKey() !== scenarioAnchorKey) { /* adjust90 clicked-trade legs exact */
       applyStrikeAnchoring();
       scenarioAnchorKey = anchorKey();
     }
@@ -30444,7 +30492,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD87='adjust87/master-fix'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD90='adjust90/master-fix'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -30475,7 +30523,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust87/master-fix | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust90/master-fix | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -31280,7 +31328,7 @@ document.addEventListener('change',function(e){
 },true);
 function mount75(){rail75();jumpNav75();popGuard75();
   /* adjust76: Run gated until quotes settle, VISIBLE stage+elapsed, timeout choice */
-  var runs=['allTradesRun71','btModeRun73','btRunAll25','findBestRunBtn','allTradesFull72','btPlayAll73'];
+  var runs=['allTradesRun71','btModeRun73','btRunAll25','findBestRunBtn','allTradesFull72','btPlayAll73','btRunSel25','runBacktestBtn','btRun2025Btn','btRun2526Btn','runWalkForwardBtn','runParameterSweepBtn']; /* adjust90 individual runs gated too — same quotes honesty */
   if(window.historyLoadPromise && !window.__quotesGate76 && !(window.__historyState77&&/ready|unavailable|failed|skipped/.test(window.__historyState77.phase)) && !(window.__quotesState75&&/ready|unavailable/.test(window.__quotesState75.status))){ /* adjust77 settled before mount: never print Loading */
     window.__quotesGate76={t0:(window.__historyState77&&window.__historyState77.t0)||Date.now(),done:false};
     runs.forEach(function(id){var b=$(id); if(b&&!b.disabled){b.disabled=true;b.dataset.was75='1';}});
@@ -32216,7 +32264,7 @@ window.__revealLoaded87=function(name,force){
   },90);
   return true;
 };
-window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust87/master-fix'};
+window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust90/master-fix'};
 })();
 </script>
 </body>
