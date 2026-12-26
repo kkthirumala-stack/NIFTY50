@@ -2419,7 +2419,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
   .view-data-state .vds-actions,.view-data-state .vds-bars{grid-column:1 / -1}
   .view-data-state .vds-icon{grid-row:1 / span 2}
 }
-</style></head>
+</style><style id="masterFix86">.strategy-tag{flex-wrap:wrap!important;height:auto!important}.strategy-tag .sl-name-text{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:break-word}.metric .k,.metric .v,.strategy-list-row .sl-stat .v{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}.strategy-detail71,.strategy-detail71 .info-load-btn,#positionsPanel,#viewPayoff{scroll-margin-top:190px}body.floatDim80 #railToggle79{opacity:.16!important;pointer-events:none!important}body.floatDim80 #railToggle79:hover,body.floatDim80 #railToggle79:focus-visible{opacity:1!important;pointer-events:auto!important}.adj-scroll84{scroll-padding-right:170px}</style></head>
 <body class="light"><a class="skip-link" href="#mainContent" style="position:absolute;left:-9999px" onfocus="this.style.left='8px'" onblur="this.style.left='-9999px'">Skip to main content</a>
   <header class="topnav">
     <div class="brand">
@@ -3419,13 +3419,14 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 <button class="btn small" id="fitChartBtn" type="button" title="Reset zoom and center at ATM">Reset Zoom</button>
               </div>
             </div>
+            <div id="pcrDef86" class="muted" style="font-size:11px;margin:2px 14px 8px;">PCR (OI) = total put OI ÷ total call OI, loaded expiry, all included strikes — positioning ratio, not a directional signal. ~ = stale/last-close chain.</div>
             <div id="oiDataHint" hidden style="padding:4px 14px; font-size:11px; color:#b45309;">Call/Put OI bars need live chain data — load/refresh the option chain first.</div>
 
             <div id="analysisError" class="analysis-alert" role="alert" hidden></div>
             <div id="tenorWarning" class="analysis-alert" role="alert" hidden></div>
             <div class="payoff-layout">
               <div class="payoff-main">
-                <div id="payoffEmpty" class="payoff-empty">Choose a strategy or add a position to see its payoff.</div>
+                <div id="payoffEmpty" class="payoff-empty"><strong>No strategy loaded — payoff graph is empty.</strong><br>Selected is not loaded: click a strategy in STRATEGIES, then <strong>Load strategy</strong> in its detail — or add a leg in Positions.<div style="margin-top:8px"><button class="btn small primary" type="button" onclick="window.__jump75&&window.__jump75('stratPillRow','trade')">Go to STRATEGIES list</button></div></div>
                 <div class="chart-box" id="payoffChartBox" hidden>
                   <canvas role="img" aria-label="payoffChart chart" id="payoffChart" height="320"></canvas>
                 </div>
@@ -5330,11 +5331,6 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 <option value="simulation">🎮 Simulation Mode (Offline)</option>
                 <option value="python_workbench">🐍 Python Workbench (Port 8765) — Fallback Data</option>
                 <option value="yahoo_finance">📊 Yahoo Finance (Free) — Spot + VIX</option>
-                <option value="zerodha"> Zerodha Kite Connect (WebSocket)</option>
-                <option value="angelone">📊 Angel One SmartAPI (WebSocket)</option>
-                <option value="truedata">🔴 TrueData (WebSocket)</option>
-                <option value="dhan">💰 Dhan HQ (WebSocket)</option>
-                <option value="custom_ws">🔌 Custom WebSocket Endpoint</option>
                 <option value="proxy">⚙️ Local NSE Proxy (Port 3001/3002)</option>
               </select>
             </label>
@@ -5342,66 +5338,6 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
               <span>Refresh Interval</span>
               <input type="number" id="liveNseInterval" value="5" min="1" max="60" step="1" style="width:80px;"> sec
             </label>
-          </div>
-          
-          <!-- Zerodha Kite Connect Config -->
-          <div id="zerodhaConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);"><div style="font-size:11px;font-weight:700;color:#b91c1c;margin:4px 0;">⛔ Do not enter secrets here — API key / token / password fields are disabled. This page never collects broker credentials.</div>
-            <h4> Zerodha Kite Connect Setup</h4>
-            <div class="rule-grid">
-              <label class="field tight"><span>API Key</span><input type="password" autocomplete="off" id="zerodhaApiKey" placeholder="your_api_key" style="min-width:200px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
-              <label class="field tight"><span>Access Token</span><input type="password" autocomplete="off" id="zerodhaAccessToken" placeholder="your_access_token" style="min-width:200px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
-              <label class="field tight"><span>Instruments</span><input type="password" autocomplete="off" id="zerodhaInstruments" value="NSE:NIFTY 50,NSE:NIFTY 25000 CE,NSE:NIFTY 25000 PE" placeholder="Comma-separated" style="min-width:300px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
-            </div>
-            <button class="btn small primary" id="zerodhaConnectBtn" type="button" disabled title="Disabled — secret-entry feed connections are not implemented in this page; do not enter API keys, tokens or passwords here.">Connect to Kite WS</button>
-            <span id="zerodhaStatus" class="muted" style="margin-left:10px;"></span>
-          </div>
-          
-          <!-- Angel One SmartAPI Config -->
-          <div id="angeloneConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);"><div style="font-size:11px;font-weight:700;color:#b91c1c;margin:4px 0;">⛔ Do not enter secrets here — API key / token / password fields are disabled. This page never collects broker credentials.</div>
-            <h4>📊 Angel One SmartAPI Setup</h4>
-            <div class="rule-grid">
-              <label class="field tight"><span>API Key</span><input type="text" id="angeloneApiKey" disabled title="Not implemented — do not enter secrets here" placeholder="your_api_key" style="min-width:200px;"></label>
-              <label class="field tight"><span>Client Code</span><input type="text" id="angeloneClientCode" disabled title="Not implemented — do not enter secrets here" placeholder="your_client_code" style="min-width:200px;"></label>
-              <label class="field tight"><span>Password</span><input type="password" id="angelonePassword" disabled title="Not implemented — do not enter secrets here" placeholder="your_password" style="min-width:200px;"></label>
-              <label class="field tight"><span>TOTP Secret</span><input type="password" id="angeloneTotp" disabled title="Not implemented — do not enter secrets here" placeholder="totp_secret" style="min-width:200px;"></label>
-            </div>
-            <button class="btn small primary" id="angeloneConnectBtn" type="button" disabled title="Disabled — secret-entry feed connections are not implemented in this page; do not enter API keys, tokens or passwords here.">Connect to SmartAPI WS</button>
-            <span id="angeloneStatus" class="muted" style="margin-left:10px;"></span>
-          </div>
-          
-          <!-- TrueData Config -->
-          <div id="truedataConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);"><div style="font-size:11px;font-weight:700;color:#b91c1c;margin:4px 0;">⛔ Do not enter secrets here — API key / token / password fields are disabled. This page never collects broker credentials.</div>
-            <h4>🔴 TrueData Setup</h4>
-            <div class="rule-grid">
-              <label class="field tight"><span>Username</span><input type="text" id="truedataUser" placeholder="your_username" style="min-width:200px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
-              <label class="field tight"><span>Password</span><input type="password" id="truedataPass" placeholder="your_password" style="min-width:200px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
-              <label class="field tight"><span>WebSocket URL</span><input type="text" id="truedataWsUrl" value="wss://api.truedata.in/websocket" placeholder="wss://..." style="min-width:300px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
-            </div>
-            <button class="btn small primary" id="truedataConnectBtn" type="button" disabled title="Disabled — secret-entry feed connections are not implemented in this page; do not enter API keys, tokens or passwords here.">Connect to TrueData WS</button>
-            <span id="truedataStatus" class="muted" style="margin-left:10px;"></span>
-          </div>
-          
-          <!-- Dhan HQ Config -->
-          <div id="dhanConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);"><div style="font-size:11px;font-weight:700;color:#b91c1c;margin:4px 0;">⛔ Do not enter secrets here — API key / token / password fields are disabled. This page never collects broker credentials.</div>
-            <h4>💰 Dhan HQ Setup</h4>
-            <div class="rule-grid">
-              <label class="field tight"><span>Client ID</span><input type="text" id="dhanClientId" disabled title="Not implemented — do not enter secrets here" placeholder="your_client_id" style="min-width:200px;"></label>
-              <label class="field tight"><span>Access Token</span><input type="password" id="dhanAccessToken" disabled title="Not implemented — do not enter secrets here" placeholder="your_access_token" style="min-width:200px;"></label>
-            </div>
-            <button class="btn small primary" id="dhanConnectBtn" type="button" disabled title="Disabled — secret-entry feed connections are not implemented in this page; do not enter API keys, tokens or passwords here.">Connect to Dhan WS</button>
-            <span id="dhanStatus" class="muted" style="margin-left:10px;"></span>
-          </div>
-          
-          <!-- Custom WebSocket Config -->
-          <div id="customWsConfig" style="display:none; margin-bottom:12px; padding:12px; background:var(--panel-alt); border-radius:8px; border:1px solid var(--border);"><div style="font-size:11px;font-weight:700;color:#b91c1c;margin:4px 0;">⛔ Do not enter secrets here — API key / token / password fields are disabled. This page never collects broker credentials.</div>
-            <h4>🔌 Custom WebSocket Endpoint</h4>
-            <div class="rule-grid">
-              <label class="field tight"><span>WebSocket URL</span><input type="text" id="customWsUrl" placeholder="wss://your-server.com/ws" style="min-width:300px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
-              <label class="field tight"><span>Auth Token (optional)</span><input type="text" id="customWsToken" placeholder="Bearer token or API key" style="min-width:300px;" disabled title="Disabled — do not enter secrets here. Broker/feed credentials are never entered in this page."></label>
-              <label class="field tight"><span>Message Format</span><select id="customWsFormat" style="min-width:200px;"><option value="json">JSON (auto-detect)</option><option value="truedata">TrueData format</option><option value="kite">Kite format</option><option value="generic">Generic {spot, vix, pcr, oi...}</option></select></label>
-            </div>
-            <button class="btn small primary" id="customWsConnectBtn" type="button" disabled title="Disabled — secret-entry feed connections are not implemented in this page; do not enter API keys, tokens or passwords here.">Connect to Custom WS</button>
-            <span id="customWsStatus" class="muted" style="margin-left:10px;"></span>
           </div>
           
           <!-- Yahoo Finance Config -->
@@ -5419,7 +5355,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             <button class="btn" id="disconnectLiveNseBtn" type="button" disabled>Disconnect</button>
             <button class="btn ghost" id="testLiveNseBtn" type="button">Test Connection</button>
           </div>
-          <div id="liveNseStatus" class="status-line">Select a data source to connect. Secret-entry sources (Zerodha/Angel One/TrueData/Dhan/custom token) are disabled — never enter API keys, tokens or passwords in this page.</div>
+          <div id="liveNseStatus" class="status-line">Select a data source to connect. No secret-entry fields exist in this page — broker/feed credentials are never collected here.</div>
           <div id="liveNseMetrics" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:8px; margin-top:12px; font-size:11px;">
             <div class="stat blue"><div class="k">Spot</div><div class="v" id="liveSpot">--</div></div>
             <div class="stat green"><div class="k">VIX</div><div class="v" id="liveVIX">--</div></div>
@@ -7617,7 +7553,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       }
       function ltpFor(leg) {
         const q = quoteFor(leg);
-        if (q !== null) return { price: q, modeled: false };
+        if (q !== null) return { price: q, modeled: false, source: leg.type==='FUT'?null:(typeof quoteEntrySource==='function'?quoteEntrySource(leg):null) };
         // No live quote for this leg's expiry yet — fetch that expiry's chain
         // in the background (the LTP flips to the live price when it lands)
         // and model meanwhile.
@@ -8119,7 +8055,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         state.pickerSelectedName = name;
         window.__lastTemplateLoad = { name, ok: false, modelOnly: false };
         const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesMG !== 'undefined' ? templatesMG.find((t) => t.name === name) : undefined) || (typeof templatesCV !== 'undefined' ? templatesCV.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined) || (typeof templatesIV !== 'undefined' ? templatesIV.find((t) => t.name === name) : undefined) || (typeof templatesOI !== 'undefined' ? templatesOI.find((t) => t.name === name) : undefined) || (typeof templatesWK !== 'undefined' ? templatesWK.find((t) => t.name === name) : undefined);
-        if (!tpl) { toast('Strategy not in the current 10 — it may have been deleted adjust70 as not-required (Guide §131). Saved paper/portfolio legs are unchanged.'); return; }
+        if (!tpl || (typeof isDeletedStrategyV1==='function' && isDeletedStrategyV1(name))) { toast('Strategy not in the current 10 — it may have been deleted adjust70 as not-required (Guide §131). Saved paper/portfolio legs are unchanged.'); return; }
         if (!tpl.canvasRegime) state.canvasA1Inspection50 = null; // adjust50
         const liveAnchor = getStrategyAnchor();
         const anchor = Number(liveAnchor) > 0 ? Number(liveAnchor)
@@ -8673,7 +8609,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         }
         const strikes = getStrikes();
         body.innerHTML = state.legs.map((leg, idx) => {
-          const { price: ltp, modeled: ltpModeled } = ltpFor(leg);
+          const { price: ltp, modeled: ltpModeled, source: ltpSource86 } = ltpFor(leg); const ltpMark86 = ltpModeled ? '~' : (typeof entrySourceMark==='function'?entrySourceMark(ltpSource86):'');
           const pnl = unrealizedProfit(leg);
           const premium = signedPremium(leg);
           // Keep exact-strike templates editable even when the strike sits
@@ -8732,7 +8668,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 : `<select class="strike-select">${strikeOptions}</select>`}</td>
               <td><select class="expiry-select" title="${escHtml66(selectedExpiryFull)} — Expiry for this leg. 'Main' follows the strategy expiry above; picking another expiry makes this a calendar/diagonal leg. Changing it re-prices the leg (unless you typed the entry price by hand).">${expiryOptions}</select></td>
               <td class="num"><span title="Entry premium source: ${escHtml66(entrySourceLabel(leg.entryPriceSource || (leg.entryPriceTyped ? 'manual' : null)))}">${entrySourceMark(leg.entryPriceSource)}</span><input class="entry-price-input" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" value="${leg.entryPrice != null && Number.isFinite(Number(leg.entryPrice)) ? Number(leg.entryPrice).toFixed(2) : ''}" placeholder="0.00">${leg.entryPriceTyped ? `<button class="reprice-leg-btn" type="button" data-leg="${idx}" title="Hand-typed entry — click to re-price at this leg's expiry (chain quote: live in market hours; ~last-close/~model otherwise)" style="font-size:9px; padding:0 4px; margin-left:2px;">manual · Reprice</button>` : ''}</td>
-              <td class="num" ${ltpModeled ? 'title="Modelled price (Black-Scholes) — the live quote for this expiry hasn\'t arrived yet"' : ''}>${ltp !== null ? (ltpModeled ? '~' : '') + format(ltp) : '--'}</td>
+              <td class="num" ${ltpModeled ? 'title="Modelled price (Black-Scholes) — the live quote for this expiry hasn\'t arrived yet"' : ''}>${ltp !== null ? ltpMark86 + format(ltp) : '— no quote'}</td>
               <td class="num ${pnl === null ? '' : (pnl >= 0 ? 'positive' : 'negative')}">${pnl !== null ? formatMoney(pnl) : '--'}</td>
               <td class="num ${premium >= 0 ? 'positive' : 'negative'}">${formatMoney(premium)}</td>
               <td><button class="remove" type="button" title="Remove leg">×</button></td>
@@ -9007,7 +8943,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       function netCash84(v){ const n=Number(v)||0; return n>=0?'net credit '+formatMoney(Math.abs(n))+' (received)':'net debit '+formatMoney(Math.abs(n))+' (paid)'; }
       function missingPx84(legs){ return (legs||[]).some(l=>l.entryPrice==null||!Number.isFinite(Number(l.entryPrice))||Number(l.entryPrice)<=0); }
       function adjCosts84(n,lot){ return Math.round((n*20+0.5*(lot||65)*n)*100)/100; }
-      function persistUndo84(){ try{ if(state.__adjUndo71)localStorage.setItem(ADJ_UNDO_KEY84,JSON.stringify(state.__adjUndo71)); else localStorage.removeItem(ADJ_UNDO_KEY84);}catch(_){} }
+      function persistUndo84(){ try{ if(state.__adjUndo71)localStorage.setItem(ADJ_UNDO_KEY84,JSON.stringify(state.__adjUndo71)); else localStorage.removeItem(ADJ_UNDO_KEY84);}catch(_){console.error(_)} }
       function updatePaperLive84(){ const live=chainIsLive(); const h1=document.getElementById('paperLiveHead84'); if(h1)h1.textContent=live?'🤖 Auto adjustment trades — paper trading (live)':'🤖 Auto adjustment trades — paper trading (last close — not live)';
         const h2=document.getElementById('paperOpenHead84'); if(h2)h2.textContent=live?'Open trades — live P&L':'Open trades — paper P&L (last close)'; return live; }
       function adjAdviceFor(legs, name, mtm, expiryStr) {
@@ -9112,7 +9048,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const shortStrike58 = (type) => { const ss=state.legs.filter(l=>l.type===type&&l.action==='SELL').map(l=>Number(l.strike)); return ss.length?(type==='CE'?Math.min(...ss):Math.max(...ss)):null; };
         const snap58 = (x)=>Math.round(x/50)*50;
         const mainExp71 = state.legs.map(l=>legExpiry(l)).filter(Boolean).sort((x,y)=>(expiryDte(y)||0)-(expiryDte(x)||0))[0] || state.expiry || frontExpiry(); // main = latest leg expiry; weekly hedge is front, never main
-        const pxObj71 = (action,qty,type,strike,expiry) => { const probe71={action,type,strike,qty,expiry:expiry||mainExp71}; try{ensureLegChain(probe71);}catch(_){} const e = entryPriceFor(probe71); return e && e.price!=null ? {price:Number(e.price), modeled:!!e.modeled, source:e.source||null} : {price:null, modeled:true, source:null}; };
+        const pxObj71 = (action,qty,type,strike,expiry) => { const probe71={action,type,strike,qty,expiry:expiry||mainExp71}; try{ensureLegChain(probe71);}catch(_){console.error(_)} const e = entryPriceFor(probe71); return e && e.price!=null ? {price:Number(e.price), modeled:!!e.modeled, source:e.source||null} : {price:null, modeled:true, source:null}; };
         const pxTxt71 = (o) => (o.price==null||!(o.price>0)) ? '~₹0.05 (model floor — quote missing, check chain; Load reprices from chain/model, never ₹0.00)' : entrySourceMark(o.source||(o.modeled?'model':null))+'₹'+o.price.toFixed(2)+((o.modeled||o.source==='last-close'||o.source==='cached')?' (~'+(o.source||'model')+', not live)':'');
         const legLine71 = (action,qty,type,strike,expiry) => { const o=pxObj71(action,qty,type,strike,expiry); return {html:'<b>'+action+' '+qty+'× '+type+' '+Number(strike).toLocaleString('en-IN')+'</b> '+adjEsc(expiry||mainExp71||'')+' @ '+pxTxt71(o)+' ('+(qty*lot71)+' qty)', px:o}; };
         const clone71 = () => state.legs.map(l=>({...l}));
@@ -10636,13 +10572,16 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       }
       function templateFigureLabel(tpl) {
         if (Number.isFinite(tpl.dte45FullNet)) {
-          return `${tpl.dte45FullNet >= 0 ? '+' : ''}${formatMoney(tpl.dte45FullNet)} · ${tpl.dte45Win}% win (45-DTE after-tax, ${tpl.dte45Trades} trades)`;
+          return `${tpl.dte45FullNet >= 0 ? '+' : ''}${formatMoney(tpl.dte45FullNet)} · ${tpl.dte45Win}% win (${rowMeasure86(tpl)}, ${tpl.dte45Trades} trades)`;
         }
         if (Number.isFinite(tpl.rollingNet)) {
           return `${tpl.rollingNet >= 0 ? '+' : ''}${formatMoney(tpl.rollingNet)} · ${tpl.rollingWin}% win (rolling weekly, ${tpl.rollingTrades} trades)`;
         }
         return 'no validated figure stored';
       }
+      function isWeekly86(t){return !!(t&&(t.weeklyResearch||/weekly/i.test(t.measureLabel||'')||t.measureShort==='weekly'));}
+      function rowMeasure86(t){if(isWeekly86(t))return 'Weekly 7-DTE entry';if(t&&(Number.isFinite(t.dte45FullNet)||Number.isFinite(t.dte45Win)))return '45-DTE after-tax';if(t&&(Number.isFinite(t.rollingNet)||Number.isFinite(t.rollingWin)))return 'rolling';return 'no validated figure stored';}
+      window.__isWeekly86=isWeekly86;window.__rowMeasure86=rowMeasure86;
       // ── Deleted-strategy universe reduction (10 kept, 11 removed) ──
       // Strategies removed from the runtime universe (kept as archive in source).
       const DELETED_STRATEGY_NAMES_V1 = [
@@ -11477,7 +11416,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       let selBtToken = 0;
       function selBtStored(t, isBucket) {
         return isBucket
-          ? { pnl: t.dte45FullNet, win: t.dte45Win, trades: t.dte45Trades, worst: t.dte45Worst, dd: t.dte45DD, measure: (t.measureLabel || '45-DTE') + ' after-tax' }
+          ? { pnl: t.dte45FullNet, win: t.dte45Win, trades: t.dte45Trades, worst: t.dte45Worst, dd: t.dte45DD, measure: rowMeasure86(t) }
           : { pnl: t.rollingNet, win: t.rollingWin, trades: t.rollingTrades, worst: null, dd: t.rollingDD, measure: 'rolling' };
       }
       function selBtManagedNote(t) {
@@ -11546,11 +11485,11 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           return mg;
         }
         const strat = getExtraTemplateStrategies([]).find((x) => x.name === t.name)
-          || { name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, exitDte: t.exitDte };
+          || { name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, exitDte: t.exitDte, entryDte: t.entryDte, weeklyResearch: !!t.weeklyResearch };
         if (!Array.isArray(strat.legs) || !strat.legs.length) return null; // A1: no fixed legs
         const series = window.historicalCsv?.observations || [];
         if (!series.length) throw new Error('Daily history (chain-data-daily.csv) not loaded yet.');
-        let entryDte = isBucket ? 45 : (Number($('#btEntryDte')?.value) || 45);
+        let entryDte = (t.entryDte ?? strat.entryDte) ?? (isBucket ? 45 : (Number($('#btEntryDte')?.value) || 45)); // weekly rows replay 7->0, never forced 45
         let exitDte = strat.exitDte != null ? strat.exitDte : (isBucket ? 0 : (Number($('#btExitDte')?.value) || 0));
         if (strat.type === 'longrange') { entryDte = 45; exitDte = 21; }
         else if (strat.type === 'triplenested') { entryDte = 30; exitDte = 7; }
@@ -13994,7 +13933,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           if (!legs.length && !t.canvasRegime) return ''; // adjust50 A1 preview tail
           const anchor = getAtm() || getSpot() || 25600;
           const iv = atmIvDecimal();
-          const yrs = Math.max(0.001, timeToExpiryYears());
+          const yrs = ((t.weeklyResearch || t.dte45FullNet == null) ? 7 : 45) / 365; // preview at row validated tenor, current spot/IV; selected expiry must not flip ROI bucket
           const lot = PayoffMath.CONFIG.LOT_SIZE;
           const priced = pricedTemplateLegs(t, anchor, iv, yrs);
           if (!priced || !priced.length) return '';
@@ -15628,7 +15567,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             // adjust42: also tombstone when legs were restored from storage
             // then cleared before any publish this session (resurrection bug),
             // but never on a fresh empty load with nothing saved.
-            let __savedHadLegs=false; try{const __sv=JSON.parse(localStorage.getItem('opstra_standalone_state')||'null');__savedHadLegs=!!(__sv&&Array.isArray(__sv.legs)&&__sv.legs.length);}catch(_){}
+            let __savedHadLegs=false; try{const __sv=JSON.parse(localStorage.getItem('opstra_standalone_state')||'null');__savedHadLegs=!!(__sv&&Array.isArray(__sv.legs)&&__sv.legs.length);}catch(_){console.error(_)}
             if (__lastPublishedStrategyKey || (__savedHadLegs)) {
               localStorage.setItem('opstra_standalone_state', JSON.stringify({
                 activeTemplateName: '', legs: [], anchor: null, spot: null,
@@ -17058,7 +16997,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
       });
 
       $('#loadSamplePaperTradeBtn').addEventListener('click', () => {
-        const sampleName = 'Long Range Wide Iron Condor ±1000/±1500';
+        const sampleName = 'Profit Breakout 0.20 Sell + 2× 0.10 Hedge';
         // loadTemplate searches every template array (templates,
         // templates45, templates75, PB/PR/SM/MG/ADJ) — the condor lives in
         // templates75, so a plain templates.find() misses it. Toast only
@@ -20411,7 +20350,7 @@ function finishBacktest() {
           // therefore runs managed rows unmanaged (same documented
           // limitation as PT50 rows); the stop and the conditional legs
           // live in the Back-Dated Simulator via scenarioConfig().
-          .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, pop: t.pop, pt: t.pt, exitDte: t.exitDte, stopLossPct: t.stopLossPct, conditionalLegs: t.conditionalLegs, ivRankSelector: !!t.ivRankSelector, callOiBE: !!t.callOiBE, managedSim: isManagedSimRow(t) }));
+          .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, pop: t.pop, pt: t.pt, exitDte: t.exitDte, stopLossPct: t.stopLossPct, conditionalLegs: t.conditionalLegs, ivRankSelector: !!t.ivRankSelector, callOiBE: !!t.callOiBE, managedSim: isManagedSimRow(t), entryDte: t.entryDte, weeklyResearch: !!t.weeklyResearch, measureShort: t.measureShort }));
       }
 
       // Curated single-strategy picks (always testable), plus every template strategy
@@ -20755,17 +20694,12 @@ function finishBacktest() {
       $('#liveNseSource').addEventListener('change', (e) => {
         const source = e.target.value;
         // Hide all config panels
-        ['zerodhaConfig', 'angeloneConfig', 'truedataConfig', 'dhanConfig', 'customWsConfig', 'yahooFinanceConfig'].forEach(id => {
+        ['yahooFinanceConfig'].forEach(id => {
           const el = $('#' + id);
           if (el) el.style.display = 'none';
         });
         // Show relevant panel
         const panelMap = {
-          'zerodha': 'zerodhaConfig',
-          'angelone': 'angeloneConfig',
-          'truedata': 'truedataConfig',
-          'dhan': 'dhanConfig',
-          'custom_ws': 'customWsConfig',
           'yahoo_finance': 'yahooFinanceConfig'
         };
         if (panelMap[source]) {
@@ -21770,12 +21704,14 @@ function finishBacktest() {
         const totCallOi = ocSum45 ? ocSum45.totalCallOi : 0;
         const totPutOi = ocSum45 ? ocSum45.totalPutOi : 0;
         const setOiSum = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-        setOiSum('oiSumMaxPain', maxPain || '--');
-        setOiSum('oiSumPcr', pcr ? (pcr==null?'--':pcr.toFixed(2)) : '--');
-        setOiSum('oiSumCallOi', formatOi(totCallOi));
-        setOiSum('oiSumPutOi', formatOi(totPutOi));
-        setOiSum('oiSumHiCall', highestCall ? `${highestCall.strike} (${formatOi(highestCall.callOi)})` : '--');
-        setOiSum('oiSumHiPut', highestPut ? `${highestPut.strike} (${formatOi(highestPut.putOi)})` : '--');
+        const oiMark86 = (typeof chainIsLive==='function' && chainIsLive()) ? '' : '~';
+        const oiVal86 = (v) => (v==='--'||v==null||v==='' ? '— no chain' : oiMark86+v);
+        setOiSum('oiSumMaxPain', oiVal86(maxPain || '--'));
+        setOiSum('oiSumPcr', oiVal86(pcr ? pcr.toFixed(2) : '--'));
+        setOiSum('oiSumCallOi', oiVal86(formatOi(totCallOi)));
+        setOiSum('oiSumPutOi', oiVal86(formatOi(totPutOi)));
+        setOiSum('oiSumHiCall', oiVal86(highestCall ? `${highestCall.strike} (${formatOi(highestCall.callOi)})` : '--'));
+        setOiSum('oiSumHiPut', oiVal86(highestPut ? `${highestPut.strike} (${formatOi(highestPut.putOi)})` : '--'));
 
         // The OI/PCR/Max Pain analysis paragraphs ("Loading..." in the HTML)
         // are written here too, so they populate on every render — they used
@@ -23130,7 +23066,6 @@ function finishBacktest() {
       }
 
       // Live NSE Feed
-      let liveNseSocket = null;
       let liveNseInterval = null;
 
       // Offline simulation for the Live Feed. simulateLiveNSE was called by
@@ -23167,29 +23102,15 @@ function finishBacktest() {
           connectPythonWorkbench(interval);
         } else if (source === 'yahoo_finance') {
           connectYahooFinance(interval);
-        } else if (source === 'zerodha') {
-          connectZerodha();
-        } else if (source === 'angelone') {
-          connectAngelOne();
-        } else if (source === 'truedata') {
-          connectTrueData();
-        } else if (source === 'dhan') {
-          connectDhan();
-        } else if (source === 'custom_ws') {
-          connectCustomWS();
         } else if (source === 'proxy') {
           $('#liveConnStatus').textContent = 'Error';
-          $('#liveNseStatus').textContent = '❌ NSE Proxy blocked by NSE anti-bot. Use broker API or Simulation.';
+          $('#liveNseStatus').textContent = '❌ NSE Proxy blocked by NSE anti-bot. Use Simulation or Yahoo.';
           $('#connectLiveNseBtn').disabled = false;
           $('#disconnectLiveNseBtn').disabled = true;
-          toast('NSE blocks all automated requests. Use broker API (Zerodha/Angel/TrueData/Dhan) or Simulation mode.');
+          toast('NSE blocks automated requests. Use Simulation or Yahoo mode.');
         }
       }
       
-      // Per-broker panel Connect buttons (previously unwired — only the
-      // generic Connect Live Feed dispatch above reached these functions).
-      [['zerodhaConnectBtn', connectZerodha], ['angeloneConnectBtn', connectAngelOne], ['truedataConnectBtn', connectTrueData], ['dhanConnectBtn', connectDhan], ['customWsConnectBtn', connectCustomWS]]
-        .forEach(([id, fn]) => document.getElementById(id)?.addEventListener('click', () => fn()));
 
       function connectPythonWorkbench(interval) {
         $('#liveConnStatus').textContent = 'Connecting...';
@@ -23307,243 +23228,9 @@ function finishBacktest() {
         });
       }
       
-      // Broker API Connectors (require valid credentials)
-      function connectZerodha() {
-        const apiKey = $('#zerodhaApiKey').value.trim();
-        const accessToken = $('#zerodhaAccessToken').value.trim();
-        const instruments = $('#zerodhaInstruments').value.trim();
-        
-        if (!apiKey || !accessToken) {
-          $('#zerodhaStatus').textContent = '❌ Enter API Key & Access Token';
-          $('#zerodhaStatus').style.color = 'var(--red)';
-          resetConnectBtns();
-          return;
-        }
-        
-        $('#zerodhaStatus').textContent = '🔄 Connecting to Kite WebSocket...';
-        $('#zerodhaStatus').style.color = 'var(--amber)';
-        
-        try {
-          // Kite Connect WebSocket URL
-          const wsUrl = `wss://ws.kite.trade?api_key=${apiKey}&access_token=${accessToken}`;
-          liveNseSocket = new WebSocket(wsUrl);
-          
-          liveNseSocket.onopen = () => {
-            $('#liveConnStatus').textContent = 'Connected (Zerodha)';
-            $('#liveNseStatus').textContent = 'Live feed via Zerodha Kite Connect.';
-            $('#zerodhaStatus').textContent = '✅ Connected';
-            $('#zerodhaStatus').style.color = 'var(--green)';
-            
-            // Subscribe to instruments
-            const tokens = instruments.split(',').map(s => s.trim()).filter(Boolean);
-            liveNseSocket.send(JSON.stringify({
-              a: 'subscribe',
-              v: tokens
-            }));
-            liveNseSocket.send(JSON.stringify({ a: 'mode', v: ['full', ...tokens] }));
-          };
-          
-          liveNseSocket.onmessage = (event) => {
-            try {
-              const data = JSON.parse(event.data);
-              if (Array.isArray(data)) {
-                handleZerodhaTicks(data);
-              }
-            } catch (e) {
-              console.error('Zerodha WS parse error:', e);
-            }
-          };
-          
-          liveNseSocket.onerror = (err) => {
-            console.error('Zerodha WS error:', err);
-            $('#zerodhaStatus').textContent = '❌ Connection failed';
-            $('#zerodhaStatus').style.color = 'var(--red)';
-            resetConnectBtns();
-          };
-          
-          liveNseSocket.onclose = () => {
-            $('#liveConnStatus').textContent = 'Disconnected';
-            $('#zerodhaStatus').textContent = '⚠️ Disconnected';
-            $('#zerodhaStatus').style.color = 'var(--amber)';
-          };
-        } catch (e) {
-          $('#zerodhaStatus').textContent = '❌ ' + e.message;
-          $('#zerodhaStatus').style.color = 'var(--red)';
-          resetConnectBtns();
-        }
-      }
-      
-      function handleZerodhaTicks(ticks) {
-        let spot = 0, vix = 0;
-        const oiData = {};
-        
-        ticks.forEach(tick => {
-          if (tick.tradable && tick.last_price) {
-            if (tick.instrument_token === 256265) { // NIFTY 50 index
-              spot = tick.last_price;
-            } else if (tick.instrument_token === 260105) { // India VIX
-              vix = tick.last_price;
-            }
-            // Store OI for PCR/MaxPain
-            oiData[tick.instrument_token] = {
-              oi: tick.oi || 0,
-              last_price: tick.last_price,
-              strike: tick.strike,
-              type: tick.instrument_type
-            };
-          }
-        });
-        
-        if (spot > 0) {
-          $('#liveSpot').textContent = Math.round(spot).toLocaleString('en-IN');
-          calculatePCRMaxPainFromOI(oiData, spot);
-        }
-        if (vix > 0) $('#liveVIX').textContent = vix.toFixed(2);
-      }
-      
-      function connectAngelOne() {
-        $('#angeloneStatus').textContent = '⚠️ Angel One SmartAPI requires Node.js backend for TOTP auth. Use their REST API + WebSocket from server.';
-        $('#angeloneStatus').style.color = 'var(--amber)';
-        resetConnectBtns();
-        toast('Angel One: Implement server-side auth, then connect WebSocket from client.');
-      }
-      
-      function connectTrueData() {
-        const user = $('#truedataUser').value.trim();
-        const pass = $('#truedataPass').value.trim();
-        const wsUrl = $('#truedataWsUrl').value.trim() || 'wss://api.truedata.in/websocket';
-        
-        if (!user || !pass) {
-          $('#truedataStatus').textContent = '❌ Enter Username & Password';
-          $('#truedataStatus').style.color = 'var(--red)';
-          resetConnectBtns();
-          return;
-        }
-        
-        $('#truedataStatus').textContent = '🔄 Connecting to TrueData...';
-        $('#truedataStatus').style.color = 'var(--amber)';
-        
-        try {
-          liveNseSocket = new WebSocket(wsUrl);
-          
-          liveNseSocket.onopen = () => {
-            // TrueData auth message
-            liveNseSocket.send(JSON.stringify({
-              method: 'login',
-              user: user,
-              password: pass
-            }));
-            $('#liveConnStatus').textContent = 'Connected (TrueData)';
-            $('#liveNseStatus').textContent = 'Live feed via TrueData WebSocket.';
-            $('#truedataStatus').textContent = '✅ Connected';
-            $('#truedataStatus').style.color = 'var(--green)';
-          };
-          
-          liveNseSocket.onmessage = (event) => {
-            try {
-              const data = JSON.parse(event.data);
-              if (data.spot) $('#liveSpot').textContent = data.spot.toLocaleString('en-IN');
-              if (data.vix) $('#liveVIX').textContent = data.vix.toFixed(2);
-              if (data.pcr) $('#livePCR').textContent = data.pcr.toFixed(2);
-              if (data.maxPain) $('#liveMaxPain').textContent = data.maxPain.toLocaleString('en-IN');
-            } catch (e) {
-              console.error('TrueData parse:', e);
-            }
-          };
-          
-          liveNseSocket.onerror = () => {
-            $('#truedataStatus').textContent = '❌ Connection failed';
-            $('#truedataStatus').style.color = 'var(--red)';
-            resetConnectBtns();
-          };
-        } catch (e) {
-          $('#truedataStatus').textContent = '❌ ' + e.message;
-          $('#truedataStatus').style.color = 'var(--red)';
-          resetConnectBtns();
-        }
-      }
-      
-      function connectDhan() {
-        $('#dhanStatus').textContent = '⚠️ Dhan HQ WebSocket requires server-side token. Use their REST API from backend.';
-        $('#dhanStatus').style.color = 'var(--amber)';
-        resetConnectBtns();
-        toast('Dhan: Implement server-side token refresh, then connect WebSocket.');
-      }
-      
-      function connectCustomWS() {
-        const wsUrl = $('#customWsUrl').value.trim();
-        const token = $('#customWsToken').value.trim();
-        const format = $('#customWsFormat').value;
-        
-        if (!wsUrl) {
-          $('#customWsStatus').textContent = '❌ Enter WebSocket URL';
-          $('#customWsStatus').style.color = 'var(--red)';
-          resetConnectBtns();
-          return;
-        }
-        
-        $('#customWsStatus').textContent = '🔄 Connecting...';
-        $('#customWsStatus').style.color = 'var(--amber)';
-        
-        try {
-          liveNseSocket = new WebSocket(wsUrl);
-          
-          liveNseSocket.onopen = () => {
-            if (token) liveNseSocket.send(JSON.stringify({ auth: token }));
-            $('#liveConnStatus').textContent = 'Connected (Custom)';
-            $('#liveNseStatus').textContent = 'Live feed via custom WebSocket.';
-            $('#customWsStatus').textContent = '✅ Connected';
-            $('#customWsStatus').style.color = 'var(--green)';
-          };
-          
-          liveNseSocket.onmessage = (event) => {
-            try {
-              const data = JSON.parse(event.data);
-              handleCustomWSMessage(data, format);
-            } catch (e) {
-              console.error('Custom WS parse:', e);
-            }
-          };
-          
-          liveNseSocket.onerror = () => {
-            $('#customWsStatus').textContent = '❌ Connection failed';
-            $('#customWsStatus').style.color = 'var(--red)';
-            resetConnectBtns();
-          };
-        } catch (e) {
-          $('#customWsStatus').textContent = '❌ ' + e.message;
-          $('#customWsStatus').style.color = 'var(--red)';
-          resetConnectBtns();
-        }
-      }
-      
-      function handleCustomWSMessage(data, format) {
-        if (format === 'generic' || format === 'json') {
-          if (data.spot) $('#liveSpot').textContent = Number(data.spot).toLocaleString('en-IN');
-          if (data.vix) $('#liveVIX').textContent = Number(data.vix).toFixed(2);
-          if (data.pcr) $('#livePCR').textContent = Number(data.pcr).toFixed(2);
-          if (data.maxPain) $('#liveMaxPain').textContent = Number(data.maxPain).toLocaleString('en-IN');
-          if (data.latency) $('#liveLatency').textContent = data.latency;
-        }
-      }
-      
-      function resetConnectBtns() {
-        $('#connectLiveNseBtn').disabled = false;
-        $('#disconnectLiveNseBtn').disabled = true;
-      }
-      
-      function calculatePCRMaxPainFromOI(oiData, spot) {
-        // Simplified - would need full option chain for accurate PCR/MaxPain
-        $('#livePCR').textContent = '—';
-        $('#liveMaxPain').textContent = '—';
-      }
-
-
       function disconnectLiveNSE() {
         if (liveNseInterval) clearInterval(liveNseInterval);
-        if (liveNseSocket) liveNseSocket.close();
         liveNseInterval = null;
-        liveNseSocket = null;
         
         $('#connectLiveNseBtn').disabled = false;
         $('#disconnectLiveNseBtn').disabled = true;
@@ -24017,7 +23704,7 @@ function finishBacktest() {
           state.pendingEntrySync=false; state.legacyRestoredExpiry=null; /* adjust84 restored preview is not repriced by initialEntrySync */
           state.activeTemplateName=null;
           if(state.__adjUndo71.expiry)state.expiry=state.__adjUndo71.expiry;
-        } } catch(_){}
+        } } catch(_){console.error(_)}
       renderStrategies();
       if (state.legs.length || state.__adjUndo71) renderAll();
       fetchChain();
@@ -26931,7 +26618,7 @@ window.renderTradeLedger = function() {
           const anchor=document.getElementById('dataFreshness')||document.getElementById('bestNowPanel');
           if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(el,anchor);else return null;}
         const cur=tail25(state.legs);
-        let saved={ce:0,pe:0};try{saved=tail25(pfPositions().map(x=>({action:x.side,type:x.type,qty:x.lots})));}catch(_){}
+        let saved={ce:0,pe:0};try{saved=tail25(pfPositions().map(x=>({action:x.side,type:x.type,qty:x.lots})));}catch(_){console.error(_)}
         const totCE=cur.ce+saved.ce,totPE=cur.pe+saved.pe;
         const msgs=[];
         if(totCE>=4||(cur.ce>0&&saved.ce>0))msgs.push('⛔ <b>Stacked rally tail: '+totCE+' net short CE</b> (loaded '+cur.ce+' + saved/paper '+saved.ce+') — uncapped above breakeven; a rally hits every set together. Size for the combined tail or prefer defined risk.');
@@ -27030,7 +26717,7 @@ window.renderTradeLedger = function() {
         const names=[...allBucketRows().map(t=>t.name),...templates.map(t=>t.name)];
         sel.innerHTML=[...new Set(names)].map(n=>'<option value="'+pfEsc(n)+'">'+pfEsc(n)+'</option>').join('');
         const runSel=()=>{const row=btPicker25(sel.value);if(!row)return;
-          try{selectStrategyTag(sel.value);}catch(_){}
+          try{selectStrategyTag(sel.value);}catch(_){console.error(_)}
           scheduleSelectedBacktest(row);};
         document.getElementById('btRunSel25').addEventListener('click',runSel);
         sel.addEventListener('change',runSel);
@@ -27054,7 +26741,7 @@ window.renderTradeLedger = function() {
           const box=document.getElementById('payoffChartBox');if(box)box.prepend(badge);}
         const stale=state.legs.length&&c.dataset.sig25!==sig;
         if(stale){badge.innerHTML='<span class="negative">⚠ Payoff graph stale — redrawing for current legs/expiry/spot/entry…</span>';
-          try{drawCombinedChart(c);}catch(_){}
+          try{drawCombinedChart(c);}catch(_){console.error(_)}
           c.dataset.sig25=sig;}
         // Only rewrite badge when meaningful content (legs/expiry/spot) changes;
         // the trailing timestamp must not force a DOM rewrite every poll (flicker fix).
@@ -27085,7 +26772,7 @@ window.renderTradeLedger = function() {
         if(st&&rows.length&&!/Overlap: 45-DTE/.test(st.textContent)){
           st.textContent+=' · Overlap: 45-DTE monthly entries overlap — per-set totals, not single-capital.'
             +(dups.length?' · ⚠ Identical computed variants (check offsets/wings): '+dups.slice(0,3).join('; '):' · No identical computed variants.');}
-        try{renderOptCompare25();}catch(_){}
+        try{renderOptCompare25();}catch(_){console.error(_)}
         const cmp=document.getElementById('findBestCompare');
         if(cmp&&cmp.querySelector('table')&&!cmp.querySelector('.fb-latest25')){
           const d=document.createElement('div');d.className='fb-latest25 muted';d.style.marginTop='4px';
@@ -27122,8 +26809,8 @@ window.renderTradeLedger = function() {
         add('13 main tabs present',document.querySelectorAll('.main-tab').length===13,document.querySelectorAll('.main-tab').length+' tabs');
         add('No duplicate runtime ids',(()=>{const ids=[...document.querySelectorAll('[id]')].map(e=>e.id);return new Set(ids).size===ids.length;})(),'runtime id scan');
         const secretIds61=['zerodhaApiKey','zerodhaAccessToken','angeloneApiKey','angelonePassword','angeloneTotp','truedataUser','truedataPass','dhanClientId','dhanAccessToken','customWsToken','zerodhaConnectBtn','angeloneConnectBtn','truedataConnectBtn','dhanConnectBtn','customWsConnectBtn'];
-        const liveSecrets61=secretIds61.filter(id=>{const e=document.getElementById(id);return e&&!e.disabled;});
-        add('Secret fields disabled (no API key/token/password entry)',liveSecrets61.length===0,liveSecrets61.length?('LIVE: '+liveSecrets61.join(', ')):'all broker/feed secret fields + connect buttons disabled, labelled do-not-enter');
+        const liveSecrets61=secretIds61.filter(id=>document.getElementById(id));
+        add('No secret-entry fields (broker/feed credentials never collected)',liveSecrets61.length===0,liveSecrets61.length?('PRESENT: '+liveSecrets61.join(', ')):'no broker/feed secret fields or connect buttons in page');
         add('Canvas graphs labelled',[...document.querySelectorAll('canvas')].every(c=>c.getAttribute('aria-label')||c.title||c.id),'canvas id/aria scan');
         const el=document.getElementById('healthBody25');
         if(el){el.dataset.checkedAt=String(Date.now());
@@ -27144,8 +26831,8 @@ window.renderTradeLedger = function() {
         document.getElementById('healthRun25').addEventListener('click',healthCheck25);
       }
       mountBtSelect25();mountHealth25();stackedBanner25();
-      setInterval(()=>{try{payoffCurrent25();stackedBanner25();}catch(_){}},2000);
-      setTimeout(()=>{try{healthCheck25();}catch(_){}},2500);
+      setInterval(()=>{try{payoffCurrent25();stackedBanner25();}catch(_){console.error(_)}},2000);
+      setTimeout(()=>{try{healthCheck25();}catch(_){console.error(_)}},2500);
       /* Trade system checklist (adjust25) */
       function checklist25(){
         const legs=state.legs, spot=getSpot()||0, lot=number($('#lotSize')?.value)||65;
@@ -27180,7 +26867,7 @@ window.renderTradeLedger = function() {
         const c=checklist25();
         const yn=(ok)=>ok?'✅':'⛔';
         const fmt=(v,unl)=>unl?'Unlimited (uncapped)':(v==null?'not calculated — entry prices incomplete':(v===Infinity||v===-Infinity?'Unlimited (uncapped)':formatMoney(v))); /* adjust82 */
-        let journal=[];try{journal=JSON.parse(localStorage.getItem('nifty-trade-journal-v1')||'[]');}catch(_){}
+        let journal=[];try{journal=JSON.parse(localStorage.getItem('nifty-trade-journal-v1')||'[]');}catch(_){console.error(_)}
         el.innerHTML='<b>Trade system checklist</b> <span class="muted">— '+pfEsc(c.name)+' · '+c.legs+' legs · expiry '+pfEsc(c.expiry)
           +' ('+(c.dte==null?'—':Math.round(c.dte)+' DTE')+') · spot '+(c.spot?Math.round(c.spot).toLocaleString('en-IN'):'—')+'</span>'
           +'<div id="chkRrSummary26"><b>RR summary:</b> structure reward:risk '+(c.rr==null?(c.maxP===Infinity?'Unlimited reward':'—'):c.rr.toFixed(2)+' : 1')
@@ -27222,12 +26909,12 @@ window.renderTradeLedger = function() {
           const j={date:new Date().toISOString().slice(0,10),name:c.name,
             entry:document.getElementById('jrEntry25')?.value||'',exit:document.getElementById('jrExit25')?.value||'',
             mistake:document.getElementById('jrMistake25')?.value||''};
-          journal.push(j);try{localStorage.setItem('nifty-trade-journal-v1',JSON.stringify(journal));}catch(_){}
+          journal.push(j);try{localStorage.setItem('nifty-trade-journal-v1',JSON.stringify(journal));}catch(_){console.error(_)}
           toast('Journal entry logged.');renderChecklist25();});
         return c;
       }
       renderChecklist25();
-      setInterval(()=>{try{syncPanels26('watchdog');}catch(_){}},5000);
+      setInterval(()=>{try{syncPanels26('watchdog');}catch(_){console.error(_)}},5000);
       /* TradingHeroes optimizations (adjust25) — transforms on computed
          trades, labelled approximations; base stored figures govern. */
       const OPT25=[
@@ -27308,16 +26995,16 @@ window.renderTradeLedger = function() {
         return sel.value;
       }
       function syncPanels26(reason){
-        try{syncBtSelect26();}catch(_){}
-        try{payoffCurrent25();}catch(_){}
-        try{stackedBanner25();}catch(_){}
+        try{syncBtSelect26();}catch(_){console.error(_)}
+        try{payoffCurrent25();}catch(_){console.error(_)}
+        try{stackedBanner25();}catch(_){console.error(_)}
         try{
           const sig=JSON.stringify([state.activeTemplateName,state.expiry,
             state.legs.map(l=>[l.action,l.type,l.strike,l.qty,l.entryPrice,l.expiry||state.expiry])]);
           if(sig!==__chkSig26 || !document.getElementById('tradeChecklist25')){
             __chkSig26=sig; renderChecklist25();
           }
-        }catch(_){}
+        }catch(_){console.error(_)}
         return reason||'sync';
       }
       const __renderAllOrig26=renderAll;
@@ -27341,7 +27028,7 @@ window.renderTradeLedger = function() {
       /* Adjust27: cross-verify every option — reveal helper, a11y, error surface */
       function revealElement27(el){
         if(!el) return false;
-        try{ if(window.mainTabForElement && window.setMainTab) setMainTab(mainTabForElement(el),{hash:true}); }catch(_){}
+        try{ if(window.mainTabForElement && window.setMainTab) setMainTab(mainTabForElement(el),{hash:true}); }catch(_){console.error(_)}
         let d=el.closest&&el.closest('details'); if(d) d.open=true;
         el.scrollIntoView&&el.scrollIntoView({behavior:'smooth',block:'start'});
         return true;
@@ -27357,7 +27044,7 @@ window.renderTradeLedger = function() {
       }
       window.addEventListener&&window.addEventListener('error',e=>{
         try{const m='⚠ Page error: '+String(e.message||'unknown').slice(0,160)+' — hard-refresh; if it repeats, note the panel.';
-          if(typeof toast==='function')toast(m);}catch(_){}});
+          if(typeof toast==='function')toast(m);}catch(_){console.error(_)}});
       const __savePaperOrig27=document.getElementById('savePaperTradeBtn');
       if(__savePaperOrig27)__savePaperOrig27.addEventListener('click',()=>{
         setTimeout(()=>revealElement27(document.getElementById('paperTradeDeck')),350);});
@@ -27521,9 +27208,9 @@ window.renderTradeLedger = function() {
     var start='', expiry='', spot=null;
     if(trade){
       start=String(trade.entryDate||'').slice(0,10); expiry=String(trade.expiry||'').slice(0,10);
-      try{ if(window.BacktestCore&&BacktestCore.isoDay) start=BacktestCore.isoDay(trade.entryDate)||start; }catch(_){} /* adjust83 */
+      try{ if(window.BacktestCore&&BacktestCore.isoDay) start=BacktestCore.isoDay(trade.entryDate)||start; }catch(_){console.error(_)} /* adjust83 */
       // expiry may be label format; convert via BacktestCore if present
-      try{ if(window.BacktestCore&&BacktestCore.isoDay) expiry=BacktestCore.isoDay(trade.expiry)||expiry; }catch(_){}
+      try{ if(window.BacktestCore&&BacktestCore.isoDay) expiry=BacktestCore.isoDay(trade.expiry)||expiry; }catch(_){console.error(_)}
       spot=Number(trade.spotEntry)||null;
       var anch=$73('btAnchorStrikes'); if(anch) anch.checked=false;
     } else if(obs.length){
@@ -27566,7 +27253,7 @@ window.renderTradeLedger = function() {
           +'<div class="muted" style="font-size:11.5px;margin-top:4px;line-height:1.6;"><b>Setup</b> strategy (All/Individual above) · start/expiry/spot/IV/slippage/stop/target &nbsp;|&nbsp; <b>Controls</b> Start / −7D / −1D / Play / +1D / +7D / Expiry / speed / record &nbsp;|&nbsp; <b>Readout</b> Day · DTE · Spot · P&amp;L · Greeks &nbsp;|&nbsp; <b>Payoff graph + day-to-day profit</b> synced &nbsp;|&nbsp; <b>Adjustments in simulation</b> booked trades + auto-add. Trade detail above reuses this same bottom simulator (Open in bottom simulator) — no duplicate simulator copy.</div>';
         sim.insertBefore(head,sim.firstChild);
       }
-    }catch(_){}
+    }catch(_){console.error(_)}
     simCaption73(); if(!window.__simTrade83&&(!window.__simSteps77||!window.__simSteps77())) simDefaults73(null); /* adjust77/83 */
     if(window.historyLoadPromise) window.historyLoadPromise.then(function(){simCaption73(); if(!window.__simTrade83&&(!window.__simSteps77||!window.__simSteps77()))simDefaults73(null);}).catch(function(){}); /* adjust83 ROOT CAUSE: resolved-history .then ran AFTER openSimulator73(trade) and re-applied future defaults over the clicked trade entry/expiry/spot */
   }
@@ -27575,7 +27262,7 @@ window.renderTradeLedger = function() {
     var sel=$73('btModeSelect73'), name=(tradeInfo&&tradeInfo.name)||(sel?sel.value:'');
     var trade=tradeInfo&&tradeInfo.tr;
     window.__simTrade83=trade?{name:name,entryDate:trade.entryDate,expiry:trade.expiry,spotEntry:trade.spotEntry}:null; /* adjust83 guard async defaults */
-    try{ if(name&&window.selectStrategyTag) window.selectStrategyTag(name); }catch(_){}
+    try{ if(name&&window.selectStrategyTag) window.selectStrategyTag(name); }catch(_){console.error(_)}
     /* adjust75: never silently re-anchor/reload builder legs on simulator open/tab return (demo BUY 26050/SELL 26450 surprise). Builder legs unchanged; simulator uses its own scenario legs. */
     organizeSimulator73();
     var d=simDefaults73(trade||null);
@@ -30014,14 +29701,14 @@ window.renderTradeLedger = function() {
           .filter(function (r) { return /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || '').slice(0, 10)) && isFinite(r.close); }) // adjust66: API dates ISO only
           .map(function (r) { return { date: String(r.date).slice(0, 10), close: Number(r.close) }; });
         if (rows.length < 44) throw new Error('short');
-        if (sel.symbol === sym) runBacktest(rows, 'server /api/history ' + sym + '.NS');
+        if (sel.symbol === sym) runStockBacktest(rows, 'server /api/history ' + sym + '.NS');
       })
       .catch(function () {
         if (sel.symbol !== sym) return;
         var closes = BUNDLED_HIST.closes[sym];
         if (closes && closes.length >= 44) {
           var rows = BUNDLED_HIST.dates.map(function (dt, k) { return { date: dt, close: closes[k] }; });
-          runBacktest(rows, 'bundled Yahoo Finance daily closes ' + sym + '.NS fetched 13-Dec-2026 (through 11-Dec-2026)');
+          runStockBacktest(rows, 'bundled Yahoo Finance daily closes ' + sym + '.NS fetched 13-Dec-2026 (through 11-Dec-2026)');
         } else if ($('stkBtNote')) $('stkBtNote').textContent = 'No bundled history for ' + sym + ' and server history unavailable — upload a Date,Close CSV from NSE/broker to run. Nothing fabricated.';
       });
   }
@@ -30048,7 +29735,7 @@ window.renderTradeLedger = function() {
                          : K * Math.exp(-0.065 * T) * normCdf(-d2) - S * normCdf(-d1);
   }
   var btCycles = [], btRows = [];
-  function runBacktest(rows, sourceLabel) {
+  function runStockBacktest(rows, sourceLabel) {
     btRows = rows;
     var iv = (num('stkBtIv') || 20) / 100, putPct = (num('stkBtPutPct') || 0) / 100, callPct = (num('stkBtCallPct') || 0) / 100;
     var csccss = !!($('stkBtCsccss') && $('stkBtCsccss').checked), cost = num('stkBtCost') || 0;
@@ -30162,7 +29849,7 @@ window.renderTradeLedger = function() {
     if ($('stkBtDetail')) $('stkBtDetail').hidden = true;
   }
   window.renderStockCycleRows = renderCycleRows;
-  window.runStockWheelBacktest = runBacktest;
+  window.runStockWheelBacktest = runStockBacktest;
   function openCycle(k) {
     var c = btCycles[k]; if (!c) return;
     if ($('stkBtDetail')) $('stkBtDetail').hidden = false;
@@ -30270,7 +29957,7 @@ window.renderTradeLedger = function() {
     if($('stkOptNote')) $('stkOptNote').textContent='Loaded into stock builder + payoff graph (model premiums — replace with live chain). '+(L.note||'');
     renderWheel();
     if (window.__payoffAnim23) window.__payoffAnim23.animateCanvas23($('stkPayoffCanvas'), {});
-    var pane=$('stkPayoffPane'); if(pane&&pane.scrollIntoView){try{pane.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}} }
+    var pane=$('stkPayoffPane'); if(pane&&pane.scrollIntoView){try{pane.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){console.error(e)}} }
   window.loadStockOpt=loadOpt;
   function bind() {
     ['stockSearch', 'stockSort'].forEach(function (id) { if ($(id)) { $(id).addEventListener('input', renderTable); $(id).addEventListener('change', renderTable); } });
@@ -30343,7 +30030,7 @@ window.renderTradeLedger = function() {
     if ($('stkOptRunBtn')) $('stkOptRunBtn').addEventListener('click', runOptimizer);
     if ($('stkOptBody')) $('stkOptBody').addEventListener('click', function(e){ var t=e.target.closest?e.target.closest('[data-opt-load]'):null; if(t) loadOpt(Number(t.getAttribute('data-opt-load'))); });
     if ($('stkBtFetchBtn')) $('stkBtFetchBtn').addEventListener('click', fetchHistoryAndRun);
-    if ($('stkBtStrategy')) $('stkBtStrategy').addEventListener('change', function () { if (btRows.length) runBacktest(btRows, 're-run, same history'); else fetchHistoryAndRun(); });
+    if ($('stkBtStrategy')) $('stkBtStrategy').addEventListener('change', function () { if (btRows.length) runStockBacktest(btRows, 're-run, same history'); else fetchHistoryAndRun(); });
     if ($('stkBtFilter')) $('stkBtFilter').addEventListener('change', renderCycleRows);
     if ($('stkPayoffRetry')) $('stkPayoffRetry').addEventListener('click', function () { renderWheel(); autoQuoteAndBacktest(); });
     if ($('stkBtCsvBtn')) $('stkBtCsvBtn').addEventListener('click', function () {
@@ -30360,7 +30047,7 @@ window.renderTradeLedger = function() {
       var rd = new FileReader();
       rd.onload = function () { var rows = parseCsv(rd.result);
         if (rows.length < 44) { $('stkBtNote').textContent = 'CSV parsed ' + rows.length + ' rows — need at least 44 daily closes (Date,Close).'; return; }
-        runBacktest(rows, 'user-uploaded CSV ' + f.name); };
+        runStockBacktest(rows, 'user-uploaded CSV ' + f.name); };
       rd.readAsText(f); });
     if ($('stkBtCycleBody')) $('stkBtCycleBody').addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('[data-bt-cycle]') : null;
@@ -30422,7 +30109,7 @@ function showBeginnerBlock33(tab){
  var sw=el('ux33SwitchAdvanced'),st=el('ux33StayBeginner');
  if(sw)sw.addEventListener('click',function(){hideBeginnerBlock33();if(window.setUserMode)window.setUserMode('advanced');if(window.__origSetMainTab33)window.__origSetMainTab33(tab,{hash:true});});
  if(st)st.addEventListener('click',hideBeginnerBlock33);
- try{n.scrollIntoView({behavior:'smooth',block:'center'});}catch(_){}
+ try{n.scrollIntoView({behavior:'smooth',block:'center'});}catch(_){console.error(_)}
  return n;}
 function syncBeginnerTabs33(){
  var beg=document.body.getAttribute('data-mode')==='beginner';
@@ -30438,7 +30125,7 @@ function wrapBeginnerGuard33(){
    if(beginnerBlocked33(tab)&&!(opts&&opts.allowBeginner)){
     showBeginnerBlock33(tab);
     if(document.body.getAttribute('data-main-tab')!=='trade')origTab('trade',{noScroll:true});
-    else{try{history.replaceState(null,'','#trade');}catch(_){}}
+    else{try{history.replaceState(null,'','#trade');}catch(_){console.error(_)}}
     return false;}
    return origTab(tab,opts);};}
  var origMode=window.setUserMode;
@@ -30446,12 +30133,12 @@ function wrapBeginnerGuard33(){
  syncBeginnerTabs33();}
 function syncStartBar33(barEl,showEl){
  var bar=barEl||el('ux32Bar'),show=showEl||el('ux33ShowStart'),hidden=false;
- try{hidden=localStorage.getItem('ux32StartHidden')==='1';}catch(_){}
+ try{hidden=localStorage.getItem('ux32StartHidden')==='1';}catch(_){console.error(_)}
  if(bar)bar.style.display=hidden?'none':'';
  if(show)show.style.display=hidden?'inline-flex':'none';
  return hidden;}
-function hideStartBar33(){try{localStorage.setItem('ux32StartHidden','1');}catch(_){}syncStartBar33();}
-function showStartBar33(){try{localStorage.setItem('ux32StartHidden','0');}catch(_){}syncStartBar33();var b=el('ux32Pick');if(b&&b.focus)b.focus();}
+function hideStartBar33(){try{localStorage.setItem('ux32StartHidden','1');}catch(_){console.error(_)}syncStartBar33();}
+function showStartBar33(){try{localStorage.setItem('ux32StartHidden','0');}catch(_){console.error(_)}syncStartBar33();var b=el('ux32Pick');if(b&&b.focus)b.focus();}
 function closeHelp(){var d=el('ux32Dialog');if(d)d.classList.remove('open');}
 function emptyStates(){document.querySelectorAll('tbody').forEach(function(tb){
  if(tb.querySelector('.ux32-empty')){if(tb.children.length>1)tb.querySelector('.ux32-empty').remove();return;}
@@ -30502,10 +30189,10 @@ function beDistance(spot,be){return (isFinite(spot)&&isFinite(be))?Math.round(be
 function quickStrike(spot,delta,type,dte,iv){if(!window.PayoffMath||!PayoffMath.optionGreeks||!(spot>0))return NaN;var best=NaN,bd=1e9;for(var k=Math.round(spot*0.8/50)*50;k<=spot*1.2;k+=50){var g=PayoffMath.optionGreeks(type,spot,k,Math.max(dte,1)/365,(iv||13)/100);var d=Math.abs(Math.abs(g.delta)-delta);if(d<bd){bd=d;best=k}}return best}
 function spotNow44(){var a=num((el('dashSpot')||{}).textContent);if(a>1000)return a;var b=num((el('mktSpot')||{}).textContent);return b>1000?b:NaN}function refresh(manual){var out=el('enh34Out');if(!out)return;if(!manual&&document.hidden)return;var spot=spotNow44();var bes=(String((el('mBreakeven')||{}).textContent||'').match(/[\d,]+/g)||[]).map(function(x){return num(x)}).filter(function(x){return x>1000});var be=bes[0],mg=num((el('mMargin')||{}).textContent);var pctRaw=num((el('enh34Buffer')||{}).value);var pct=isFinite(pctRaw)?pctRaw:15;var d=beDistance(spot,be);var __txt44='Breakeven(s): '+(bes.length&&spot>1000?bes.map(function(b){var dd=Math.round(b-spot);return Math.round(b).toLocaleString('en-IN')+' ('+(dd>=0?'+':'')+dd.toLocaleString('en-IN')+' pts)'}).join(' · '):'load legs')+' · Margin +'+pct+'% buffer: '+(isFinite(mg)?'₹'+marginBuffer(mg,pct).toLocaleString('en-IN')+' (est. margin ₹'+mg.toLocaleString('en-IN')+')':'load legs')+' · T+0 dotted = today model, solid = expiry. Exit: validated stop/PT on card, honour stop, 21-DTE/PT50 only where tested.';if(out.textContent!==__txt44)out.textContent=__txt44;var st44=el('enh34Stamp');if(st44&&(manual||out.dataset.t44!==__txt44)){out.dataset.t44=__txt44;st44.textContent=' Updated '+new Date().toLocaleTimeString()+(manual?' (manual refresh)':'');}}
 function quick(){var spot=num((el('enh34Spot')||{}).value);if(!(spot>1000)){spot=spotNow44();if(spot>1000&&el('enh34Spot'))el('enh34Spot').value=Math.round(spot)}var _q44=0,delta=num((el('enh34Delta')||{}).value),type=(el('enh34Type')||{}).value||'CE',dte=num((el('enh34Dte')||{}).value),iv=num((el('enh34Iv')||{}).value);var o0=el('enh34QuickOut');if(!(delta>0&&delta<1)){if(o0)o0.textContent='Delta must be between 0 and 1 (e.g. 0.20) — not searched.';return}if(!(dte>0))dte=45;if(!(iv>0))iv=13;var k=quickStrike(spot,delta,type,dte,iv);var o=el('enh34QuickOut');if(o)o.textContent=isFinite(k)?('Quick build: '+type+' strike '+k.toLocaleString('en-IN')+' ≈ '+delta+'Δ (model, verify live chain premium/delta before entry; use Option Chain B/S to add leg)'):'Enter spot (model unavailable)'}
-function init(){if(el('enh34Panel'))return;var d=document.createElement('section');d.id='enh34Panel';d.setAttribute('aria-label','Enhancements: breakeven distance margin buffer quick build');d.style.cssText='margin:10px;padding:12px;border:1px solid var(--border,#cbd5e1);border-radius:10px;background:var(--card,#fff)';
+function initEnh34(){if(el('enh34Panel'))return;var d=document.createElement('section');d.id='enh34Panel';d.setAttribute('aria-label','Enhancements: breakeven distance margin buffer quick build');d.style.cssText='margin:10px;padding:12px;border:1px solid var(--border,#cbd5e1);border-radius:10px;background:var(--card,#fff)';
 d.innerHTML='<h2 style="margin:0 0 6px">Enhancements — clarity &amp; quick build</h2><p id="enh34Out"></p><label>Margin buffer % <input id="enh34Buffer" type="number" value="15" min="0" max="100" style="width:70px"></label> <button id="enh34Refresh" type="button">Refresh clarity</button><span id="enh34Stamp" class="muted" style="font-size:11px;"></span><hr><b>Quick build by delta</b> <label>Spot <input id="enh34Spot" type="number" placeholder="25900" style="width:90px"></label> <label>Delta <input id="enh34Delta" type="number" step="0.05" value="0.20" style="width:70px"></label> <select id="enh34Type" aria-label="Option type"><option>CE</option><option>PE</option></select> <label>DTE <input id="enh34Dte" type="number" value="45" style="width:60px"></label> <label>IV% <input id="enh34Iv" type="number" value="13" style="width:60px"></label> <button id="enh34Quick" type="button">Find strike</button><p id="enh34QuickOut" aria-live="polite"></p><p>Regime backtest: check Find Best stored DD/profit factor + monthly split before deploy; stress sliders spot/IV/time update T+0 Greeks live above.</p>';
 document.body.appendChild(d);el('enh34Refresh').addEventListener('click',function(){refresh(true)});el('enh34Quick').addEventListener('click',quick);var bf44=el('enh34Buffer');if(bf44)bf44.addEventListener('input',function(){refresh(true)});refresh(true);setInterval(function(){refresh(false)},5000)}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else initEnh34();
 window.__adjust34={marginBuffer:marginBuffer,beDistance:beDistance,quickStrike:quickStrike,refresh:refresh,quick:quick,spotNow44:spotNow44};})();
 </script>
 <script>/*adjust34b gemini gaps*/
@@ -30514,10 +30201,10 @@ function badge(risk){return risk==='defined'?'Defined risk — max loss capped':
 function preset(name){var m={crash:{spot:-5,iv:5,days:0},rally:{spot:5,iv:-3,days:0},flat:{spot:0,iv:-2,days:7},volspike:{spot:-2,iv:10,days:0}};return m[name]||m.flat}
 function applyPreset(name){var v=preset(name);var ss=el('scenarioSpot');if(ss){var base=(function(){var a=parseFloat(String((el('dashSpot')||{}).textContent||'').replace(/[^0-9.]/g,''));if(a>1000)return a;return parseFloat(String((el('mktSpot')||{}).textContent||'').replace(/[^0-9.]/g,''))})();if(isFinite(base)&&base>0){ss.value=Math.round(base*(1+v.spot/100));ss.dispatchEvent(new Event('input',{bubbles:true}));ss.dispatchEvent(new Event('change',{bubbles:true}))}}[['scenarioIvShift',v.iv],['scenarioDte',v.days]].forEach(function(x){var e=el(x[0]);if(e){e.value=x[1];e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}});var o=el('enh34PresetOut');if(o)o.textContent='Scenario preset '+name+': spot '+(v.spot>=0?'+':'')+v.spot+'%, IV '+(v.iv>=0?'+':'')+v.iv+' pts, +'+v.days+' days — model T+0, not forecast. Check Greeks/BE distance.'}
 function debrief(){var o=el('enh34Debrief');if(o)o.textContent='Play debrief: Did price cross breakeven? Did stop/PT trigger first? Was tail capped? Log journal: followed plan / early exit / oversized.'}
-function init(){if(el('enh34Gemini'))return;var d=document.createElement('section');d.id='enh34Gemini';d.style.cssText='margin:10px;padding:12px;border:1px solid var(--border,#cbd5e1);border-radius:10px;background:var(--card,#fff)';
+function initEnh34b(){if(el('enh34Gemini'))return;var d=document.createElement('section');d.id='enh34Gemini';d.style.cssText='margin:10px;padding:12px;border:1px solid var(--border,#cbd5e1);border-radius:10px;background:var(--card,#fff)';
 d.innerHTML='<h2 style="margin:0 0 6px">Why this trade? Guided check</h2><p><span id="enh34Badge">'+badge('unlimited')+'</span> · Why: regime + tenor + BE distance must agree; if any fails, do not deploy.</p><p>Guided templates: Defined-risk range · Bullish 1:4 (tail) · Calendar (IVR&lt;30) — pick in Start bar, then Backtest → Paper.</p><label>Target spot scrubber <input id="enh34Target" type="range" min="-10" max="10" step="0.5" value="0" aria-label="Target spot percent scrubber"></label> <span id="enh34TargetOut">0%</span><p>Crosshair: hover payoff for BE/Greeks numbers; keyboard ←/→ steps Play day, Esc closes help.</p><div>Scenario presets: <button type="button" data-preset34="crash">Crash</button> <button type="button" data-preset34="rally">Rally</button> <button type="button" data-preset34="flat">Flat +7d</button> <button type="button" data-preset34="volspike">Vol spike</button></div><p id="enh34PresetOut" aria-live="polite"></p><button id="enh34DebriefBtn" type="button">Play sandbox debrief</button><p id="enh34Debrief" aria-live="polite"></p><p>Onboarding: 1 Pick → 2 Deploy/expiry → 3 Backtest → 4 Paper. Never live first.</p>';
 document.body.appendChild(d);d.querySelectorAll('[data-preset34]').forEach(function(b){b.addEventListener('click',function(){applyPreset(b.getAttribute('data-preset34'))})});el('enh34DebriefBtn').addEventListener('click',debrief);var t=el('enh34Target');t.addEventListener('input',function(){el('enh34TargetOut').textContent=t.value+'% target — compare payoff at that spot vs BE'})}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else initEnh34b();
 window.__adjust34b={badge:badge,preset:preset,applyPreset:applyPreset,debrief:debrief};})();
 </script>
 <script>/*adjust35 screenshot review*/
@@ -30536,17 +30223,17 @@ var spot=num(txt(el('dashSpot')));if(!(spot>1000))spot=num(txt(el('mktSpot')));v
 var h=el('healthBody25');if(h&&/✅|PASS/.test(h.textContent)&&!/not a deploy/i.test(h.textContent))h.innerHTML+='<div>⚠ Health = UI checks only, not a deploy signal — check tenor/regime/stale above.</div>';
 var btPanel=el('selectedBtPanel');if(btPanel&&!el('recon35')){var r=document.createElement('p');r.id='recon35';r.textContent='How to read: COMPUTED = this panel replay (Day-by-Day/managed engine, its costs/management). STORED VALIDATED = card figures from the validation harness — those govern deploy. Totals differ by convention/management; that gap alone is not an error. One trade per weekly expiry; weekly 45-DTE entries overlap, so several sets are open together.';btPanel.appendChild(r)}
 syncQuick();prunePastExpiries(el('expirySelect'),new Date().toISOString().slice(0,10));}
-function init(){if(el('ctx35'))return;var st=document.createElement('style');st.textContent='#ctx35{position:sticky;top:48px;z-index:31;background:var(--panel-alt,#fff7ed);color:var(--text,#431407);border:1px solid #fdba74;padding:8px 12px;margin:8px 0;border-radius:8px;font-weight:600;white-space:normal;overflow-wrap:anywhere}.strategy-tag{flex-wrap:nowrap;overflow:hidden}.strategy-tag .sl-name-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}';document.head.appendChild(st);
+function initCtx35(){if(el('ctx35'))return;var st=document.createElement('style');st.textContent='#ctx35{position:sticky;top:48px;z-index:31;background:var(--panel-alt,#fff7ed);color:var(--text,#431407);border:1px solid #fdba74;padding:8px 12px;margin:8px 0;border-radius:8px;font-weight:600;white-space:normal;overflow-wrap:anywhere}.strategy-tag{flex-wrap:nowrap;overflow:hidden}.strategy-tag .sl-name-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}';document.head.appendChild(st);
 var b=document.createElement('div');b.id='ctx35';b.setAttribute('aria-live','polite');b.innerHTML='<span id="ctxText35"></span> <span id="deploy35"></span>';var nav=el('mainTabs');if(nav)nav.parentNode.insertBefore(b,nav.nextSibling);else document.body.prepend(b);
 moveEnhancements();fewerOverlays();['enh34Spot','enh34Dte'].forEach(function(id){var e=el(id);if(e)e.addEventListener('input',function(){e.dataset.touched='1'})});refresh();setInterval(refresh,5000)}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else initCtx35();
 window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrReconcile:rrReconcile,contextText:contextText,prunePastExpiries:prunePastExpiries,refresh:refresh};})();
 </script>
 
 <script>
 /* adjust39: OI S/R + best legs + play-all-trades + tab hygiene + free-agent status */
 (function(){
- const $=s=>document.querySelector(s); const __w39=$('#showOiWalls39'); if(__w39){try{__w39.checked=localStorage.getItem('niftyOiWalls39')!=='0';}catch(_){__w39.checked=true;} __w39.addEventListener('change',()=>{try{localStorage.setItem('niftyOiWalls39',__w39.checked?'1':'0');}catch(_){} if(typeof drawCombinedChart==='function')drawCombinedChart();});}
+ const $=s=>document.querySelector(s); const __w39=$('#showOiWalls39'); if(__w39){try{__w39.checked=localStorage.getItem('niftyOiWalls39')!=='0';}catch(_){__w39.checked=true;} __w39.addEventListener('change',()=>{try{localStorage.setItem('niftyOiWalls39',__w39.checked?'1':'0');}catch(_){console.error(_)} if(typeof drawCombinedChart==='function')drawCombinedChart();});}
  // enh panels only on trade tab
  const st=document.createElement('style');st.textContent='body:not([data-main-tab="trade"]) #enh34Panel,body:not([data-main-tab="trade"]) #enh34Gemini{display:none!important}';document.head.appendChild(st);
  // disabled reasons
@@ -30659,7 +30346,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     document.addEventListener('click',function(e){
       var tag=e.target.closest&&e.target.closest('.strategy-tag,.strat-tag'); if(!tag)return;
       var name=txt(tag.querySelector('.sl-name-text'))||tag.getAttribute('data-name')||''; if(!name)return;
-      try{var r=JSON.parse(localStorage.getItem('niftyRecents42')||'[]').filter(function(x){return x!==name});r.unshift(name);localStorage.setItem('niftyRecents42',JSON.stringify(r.slice(0,5)));}catch(_){}
+      try{var r=JSON.parse(localStorage.getItem('niftyRecents42')||'[]').filter(function(x){return x!==name});r.unshift(name);localStorage.setItem('niftyRecents42',JSON.stringify(r.slice(0,5)));}catch(_){console.error(_)}
       renderRec();
     });
   }
@@ -30718,7 +30405,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
        row.querySelectorAll('[data-recent43]').forEach(function(b){b.onclick=function(){
          var tag=[].find.call(document.querySelectorAll('.strategy-tag,.strat-tag'),function(t){return txt(t.querySelector('.sl-name-text'))===b.getAttribute('data-recent43')});
          if(tag)tag.click();};});}
-     }catch(_){}
+     }catch(_){console.error(_)}
    }
   }
   refresh43(); setInterval(refresh43,4000);
@@ -30743,7 +30430,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
    if(document.hidden&&!force)return false;
    var age=healthAgeMs44();
    if(!force&&age!=null&&age<55000)return false;
-   try{if(window.__adjust25&&window.__adjust25.healthCheck25){window.__adjust25.healthCheck25();return true}}catch(_){}
+   try{if(window.__adjust25&&window.__adjust25.healthCheck25){window.__adjust25.healthCheck25();return true}}catch(_){console.error(_)}
    return false;
  }
  function markHealthStale44(){
@@ -30764,7 +30451,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      if(sig&&sig.loadBlocked){b.disabled=true;b.title=sig.loadBlockReason||sig.text;b.textContent='Load #1 unavailable - gate';
        if(!el('bestLegsBlock44')){var s=document.createElement('span');s.id='bestLegsBlock44';s.className='negative';s.style.cssText='font-size:11px;font-weight:700;margin-left:6px';s.textContent=sig.loadBlockReason||sig.deployText;b.parentNode.appendChild(s);}}
      else {b.disabled=false;b.title='';if(/unavailable - gate/.test(b.textContent))b.textContent='Load loaded-trade positions';var __blk47=el('bestLegsBlock44');if(__blk47)__blk47.remove();}
-   }catch(_){}
+   }catch(_){console.error(_)}
  }
  function init44(){
    setTimeout(function(){rerunHealth44(true)},6000);
@@ -30938,11 +30625,11 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var cards=secondary.map(el).filter(Boolean).map(function(v){return v.closest('.ds')}).filter(Boolean);
      var btn=document.createElement('button');btn.id='kpiMore46';btn.type='button';btn.className='btn small';
      btn.setAttribute('aria-expanded','false');
-     var show=false;try{show=localStorage.getItem('niftyKpiMore46')==='1'}catch(_){}
+     var show=false;try{show=localStorage.getItem('niftyKpiMore46')==='1'}catch(_){console.error(_)}
      function apply(){cards.forEach(function(c){c.style.display=show?'':'none'});
        btn.textContent=show?'Less market data':'More market data (IV share, futures, lot, payoff date)';
        btn.setAttribute('aria-expanded',show?'true':'false');}
-     btn.onclick=function(){show=!show;try{localStorage.setItem('niftyKpiMore46',show?'1':'0')}catch(_){}apply();};
+     btn.onclick=function(){show=!show;try{localStorage.setItem('niftyKpiMore46',show?'1':'0')}catch(_){console.error(_)}apply();};
      strip.appendChild(btn);apply();
    }
    // Anchor sync: highlight + centre chain row; payoff redraw via existing handler,
@@ -31092,7 +30779,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     new MutationObserver(function(muts){
       muts.forEach(function(m){ if(m.attributeName==='disabled') sync65(m.target); });
     }).observe(document.documentElement,{attributes:true,attributeFilter:['disabled'],subtree:true});
-  }catch(e){}
+  }catch(e){console.error(e)}
   /* no interval: MutationObserver follows disabled state (adjust65) */
   // Axis label click: clicking an axis label selects the first pill of that axis
   var axisLabels = document.querySelectorAll('.pill-axis65');
@@ -31142,7 +30829,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
         html+='<div style="margin-top:4px;"><strong>Trade suggestion:</strong> #1 regime-ranked <strong>'+esc67(top.t.name)+'</strong> — Deploy gate: <strong style="color:'+(yes?'#15803d':'#b91c1c')+';">'+esc67(sig?sig.deployText:'unknown')+'</strong>'
           +(yes?' — deployable per gate (still check legs/prices before any real order; paper first).':' — <strong>do not deploy today</strong>; load preview/paper only. Ranking is not a deploy verdict.')
           +'<div class="muted" style="font-size:10.5px;">Regime '+esc67(r.regime||'—')+' · IV Rank '+(r.ivr==null?'—':Number(r.ivr).toFixed(1)+'%')+(r.regStale44?' · ⚠ regime history stale (last '+esc67(r.regLastIso44||'—')+')':'')+' · stored figures govern, measure named on card.</div></div>';
-        try{ var roi68=(window.__roi68&&window.__roi68.rows)?window.__roi68.rows().find(function(x){return x.name===top.t.name;}):null; if(roi68) html+='<div style="margin-top:2px;">Blueprint ROI: rank '+(roi68.rank?('#'+roi68.rank):'— unranked')+' · '+esc67(roi68.decision)+' · annualized '+(roi68.annText||'—')+' — Deploy today gate above governs first, blueprint rank second.</div>'; }catch(e68){}
+        try{ var roi68=(window.__roi68&&window.__roi68.rows)?window.__roi68.rows().find(function(x){return x.name===top.t.name;}):null; if(roi68) html+='<div style="margin-top:2px;">Blueprint ROI: rank '+(roi68.rank?('#'+roi68.rank):'— unranked')+' · '+esc67(roi68.decision)+' · annualized '+(roi68.annText||'—')+' — Deploy today gate above governs first, blueprint rank second.</div>'; }catch(e68){console.error(e68)}
       }
     }catch(e){ html+='<div>Trade suggestion error: '+esc67(e.message)+'</div>'; }
     body.innerHTML=html;
@@ -31191,16 +30878,16 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
       var win=is45?t.dte45Win:t.rollingWin;
       var trades=is45?t.dte45Trades:t.rollingTrades;
       var hold=t.weeklyResearch?7:(is45?(t.exitDte===21?24:45):7);
-      var measure=t.weeklyResearch?'weekly':(is45?(t.measureShort||'45-DTE after-tax'):'rolling');
+      var measure=t.weeklyResearch?'Weekly 7-DTE entry':(is45?(t.measureShort||'45-DTE after-tax'):'rolling');
       if(is45&&!t.measureShort) measure='45-DTE after-tax';
-      var margin=null; try{ margin=(typeof window.cardMarginValue68==='function')?window.cardMarginValue68(t):null; }catch(e){}
+      var margin=null; try{ margin=(typeof window.cardMarginValue68==='function')?window.cardMarginValue68(t):null; }catch(e){console.error(e)}
       if(!(margin>0)||!Number.isFinite(margin)) margin=null;
       var avg=(Number.isFinite(profit)&&trades>0)?profit/trades:NaN;
       var perDay=Number.isFinite(avg)?avg/hold:NaN;
       var r=(margin&&Number.isFinite(avg))?avg/margin:NaN;
       var ann=annFromPerTrade68(r,hold);
       var score=(Number.isFinite(r)&&r>-1)?(365/hold)*Math.log(1+r):(r<=-1?-Infinity:NaN);
-      var sig=null; try{ sig=(typeof window.deploySignal==='function')?window.deploySignal(t,mkt):null; }catch(e){}
+      var sig=null; try{ sig=(typeof window.deploySignal==='function')?window.deploySignal(t,mkt):null; }catch(e){console.error(e)}
       var x={name:t.name,profit:profit,win:Number(win),trades:trades,hold:hold,measure:measure,margin:margin,avg:avg,perDay:perDay,perTradeROI:r,ann:ann,score:score,deployToday:sig?sig.deployText:'Deploy: —',deployCls:sig?sig.cls:'dep-none',research:!!(t.weeklyResearch||t.videoResearch62)};
       var b=bucket68(x,target,bench); x.decision=b.decision; x.reason=b.reason; x.annText=annText68(ann,r);
       return x;
@@ -31302,7 +30989,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
   }
   window.__roi68={calc:calc68,bucket:bucket68,sortRows69:sortRows69,csv69:csv69,measureKey69:measureKey69,rows:function(){var t=parseFloat((document.getElementById('roiTarget68')||{}).value),b=parseFloat((document.getElementById('roiBench68')||{}).value);return rows68(Number.isFinite(t)?t:15,Number.isFinite(b)?b:7);},render:render68,fmtINR:fmtINR68,annFromPerTrade:annFromPerTrade68};
   ['roiTarget68','roiBench68','roiFilter68','roiSort69','roiMeasure69'].forEach(function(id){var el=document.getElementById(id); if(el){el.addEventListener('input',render68); el.addEventListener('change',render68);}});
-  var csvBtn=document.getElementById('roiCsv69'); if(csvBtn) csvBtn.addEventListener('click',function(){var rows=window.__roi69lastShow||sortRows69(rows68(15,7),'ann');var txt=csv69(rows);try{var blob=new Blob([txt],{type:'text/csv'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nifty-roi-ranking.csv';a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);}catch(e){} try{if(navigator.clipboard)navigator.clipboard.writeText(txt);}catch(e){}});
+  var csvBtn=document.getElementById('roiCsv69'); if(csvBtn) csvBtn.addEventListener('click',function(){var rows=window.__roi69lastShow||sortRows69(rows68(15,7),'ann');var txt=csv69(rows);try{var blob=new Blob([txt],{type:'text/csv'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nifty-roi-ranking.csv';a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);}catch(e){console.error(e)} try{if(navigator.clipboard)navigator.clipboard.writeText(txt);}catch(e){console.error(e)}});
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(render68,800);}); else setTimeout(render68,800);
   setTimeout(render68,4000);
 })();
@@ -31319,17 +31006,17 @@ var esc=function(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/<
 function jump75(id,tab){
   var e=$(id);
   if(!e){ if(window.toast)toast('Jump target missing: '+id); return; }
-  if(id==='viewBacktest'){ try{ if(window.ensureBacktestLegs)window.ensureBacktestLegs(); }catch(_){}
+  if(id==='viewBacktest'){ try{ if(window.ensureBacktestLegs)window.ensureBacktestLegs(); }catch(_){console.error(_)}
     var ttl=$('btActiveStrategyTitle');
     if(ttl&&/No Strategy Loaded/.test(ttl.textContent)){ var st=$('scenarioStatus'); if(st)st.textContent='No strategy in Builder yet — load one in STRATEGIES, then Sync Builder. Simulator legs are empty (not stale).'; }
   }
   var host=tab;
-  try{ var panel=e.closest&&e.closest('[id^="mainPanel-"]'); if(panel)host=panel.id.replace('mainPanel-',''); }catch(_){}
+  try{ var panel=e.closest&&e.closest('[id^="mainPanel-"]'); if(panel)host=panel.id.replace('mainPanel-',''); }catch(_){console.error(_)}
   var cur=document.body.getAttribute('data-main-tab');
   if(host&&host!==cur){var b=$('mainTab-'+host); if(b)b.click();}
   requestAnimationFrame(function(){requestAnimationFrame(function(){
     var el=$(id); if(!el)return; el.hidden=false;
-    var off=132; try{var mt=document.querySelector('.main-tabs'); var panel2=el.closest&&el.closest('[id^="mainPanel-"]'); var jn=panel2?panel2.querySelector('.jumpNav75'):document.querySelector('.jumpNav75'); off=((mt&&mt.offsetHeight)||52)+((jn&&jn.offsetHeight)||40)+14;}catch(_){} /* adjust78 offset from active panel bars only */
+    var off=132; try{var mt=document.querySelector('.main-tabs'); var panel2=el.closest&&el.closest('[id^="mainPanel-"]'); var jn=panel2?panel2.querySelector('.jumpNav75'):document.querySelector('.jumpNav75'); off=((mt&&mt.offsetHeight)||52)+((jn&&jn.offsetHeight)||40)+14;}catch(_){console.error(_)} /* adjust78 offset from active panel bars only */
     var anc=el.parentElement;
     while(anc&&anc!==document.body){ if(anc.scrollHeight>anc.clientHeight+4&&/auto|scroll/.test(getComputedStyle(anc).overflowY)){
       anc.scrollTop+=el.getBoundingClientRect().top-anc.getBoundingClientRect().top-off; } anc=anc.parentElement; } /* adjust78 scroll street ancestor too */
@@ -31423,7 +31110,7 @@ function popGuard75(){
 }
 /* Section jump chips for long tabs */
 var TAB_SECTIONS75={
- trade:[['Strategies','stratPillRow'],['Adjustments','adjustmentAdvisorPanel'] /* adjust78 */,['Backtest','selectedBtPanel'],['ROI','roiRank68'],['Simulator','viewBacktest']],
+ trade:[['Strategies','stratPillRow'],['Positions','positionsPanel'],['Payoff','viewPayoff'],['Adjustments','adjustmentAdvisorPanel'] /* adjust78 */,['Backtest','selectedBtPanel'],['ROI','roiRank68'],['Simulator','viewBacktest']],
  backtest:[['Backtest results','selectedBtPanel'],['All trades','allTrades71'],['ROI','roiRank68'],['Simulator','viewBacktest']],
  paper:[['Paper deck','paperTradeDeck'],['Payoff graph ↓','paperPayoff67']],
  portfolio:[['Portfolio','mainPanel-portfolio']],
@@ -31476,14 +31163,16 @@ document.addEventListener('click',function(e){
   /* ROI row click: detail immediately under ROI table */
   var roiRow=e.target.closest&&e.target.closest('#roiRank68 tbody tr');
   if(roiRow){
-    var old=$('roiDetail75'); if(old) old.remove();
+    var old=$('roiDetail75'); if(old){var orow=old.closest('tr'); if(orow)orow.remove(); else old.remove();}
     var cells=[].map.call(roiRow.querySelectorAll('td'),function(c){return c.textContent.trim();});
     var div=document.createElement('div'); div.id='roiDetail75';
     div.style.cssText='border:2px solid var(--teal,#0f766e);border-radius:8px;padding:10px;margin:8px 0;font-size:12px;line-height:1.6;';
-    div.innerHTML='<strong>'+esc(cells[1]||cells[0]||'Strategy')+'</strong> — detail immediately below ROI table (no scrolling):<br>'+esc(cells.join(' · '))
+    div.innerHTML='<strong>'+esc(cells[1]||cells[0]||'Strategy')+'</strong> — detail immediately under this row:<br>'+esc(cells.join(' · '))
       +'<br><span class="muted">Blueprint decision ≠ Deploy today. Load from STRATEGIES list; stored figures govern.</span>';
-    var tbl=roiRow.closest('table'); var host=tbl&&(tbl.closest('.selbt-scroll')||tbl);
-    if(host&&host.parentNode) host.parentNode.insertBefore(div,host.nextSibling);
+    var tr=document.createElement('tr'); tr.id='roiDetailRow';
+    var td=document.createElement('td'); td.colSpan=roiRow.cells.length; td.style.cssText='padding:0;border:0';
+    td.appendChild(div); tr.appendChild(td);
+    roiRow.parentNode.insertBefore(tr,roiRow.nextSibling); /* detail immediately under clicked row */
     div.scrollIntoView({behavior:'smooth',block:'nearest'});
   }
   /* Adjustment Load: result visible — scroll payoff/rail into view */
@@ -31643,11 +31332,11 @@ function dteTick79(force){
   var today=istDay79();
   if(!force&&today===lastIst79)return false;
   lastIst79=today;
-  try{if(window.renderAll)window.renderAll();}catch(_){}
-  try{if(window.renderStrategySelectors)window.renderStrategySelectors();}catch(_){}
-  try{if(window.renderBtLegsSourceLine)window.renderBtLegsSourceLine();}catch(_){}
-  try{if(window.__btMode73&&(!window.__simSteps77||!window.__simSteps77()))window.__btMode73.simDefaults(null);}catch(_){}
-  try{if(window.__layout75)window.__layout75.updateRail();}catch(_){}
+  try{if(window.renderAll)window.renderAll();}catch(_){console.error(_)}
+  try{if(window.renderStrategySelectors)window.renderStrategySelectors();}catch(_){console.error(_)}
+  try{if(window.renderBtLegsSourceLine)window.renderBtLegsSourceLine();}catch(_){console.error(_)}
+  try{if(window.__btMode73&&(!window.__simSteps77||!window.__simSteps77()))window.__btMode73.simDefaults(null);}catch(_){console.error(_)}
+  try{if(window.__layout75)window.__layout75.updateRail();}catch(_){console.error(_)}
   return true;
 }
 window.__dteTick79=dteTick79;
@@ -31684,7 +31373,7 @@ function clearLoading80(){
     if(/Loading (1\/2|2\/2|history|quotes)|history\/quotes loading/.test(e.textContent||'')){
       e.textContent=id==='btModeStatus73'?'Backtest mode: All strategies (10) / Individual strategy — quotes status above.':'Not run yet — quotes status above; click Run when ready.';n++;}});
   var skip=$('quotesSkip76'); if(skip)skip.style.display='none';
-  if(window.__syncDisabledReasons65)try{window.__syncDisabledReasons65();}catch(_){}
+  if(window.__syncDisabledReasons65)try{window.__syncDisabledReasons65();}catch(_){console.error(_)}
   return n;
 }
 function quotesTick80(){ if(settled80()) clearLoading80(); }

@@ -613,7 +613,10 @@
       // Rough estimate: (wing width − net credit) × lots
       const st = computePayoffStats({ legs, lotSize: lots, spot: s, years: 7 / 365 });
       if (st && Number.isFinite(st.maxLoss)) {
-        margin = Math.max(0, -st.maxLoss);            // already in INR incl. qty and lot size
+        const atmCap = Math.round(s / CONFIG.STRIKE_STEP) * CONFIG.STRIKE_STEP;
+        const grossHeavier = Math.max(sells.filter(l=>l.type==='CE').reduce((n,l)=>n+Math.abs(Number(l.qty||1)),0), sells.filter(l=>l.type==='PE').reduce((n,l)=>n+Math.abs(Number(l.qty||1)),0));
+        const nakedEquiv = Math.max(0, atmCap * lots * Math.max(1,grossHeavier) * 0.12 - Math.max(0,netCreditPerLot) * lots);
+        margin = Math.min(Math.max(0, -st.maxLoss), nakedEquiv); // defined SPAN never above naked equivalent
       } else {
         // Loss is unbounded (e.g. unhedged short call leg): scale the naked heuristic by net short tail qty
         const atm = Math.round(s / CONFIG.STRIKE_STEP) * CONFIG.STRIKE_STEP;
@@ -643,7 +646,8 @@
     const futQty = futLegs.reduce((n, l) => n + Math.abs(Number(l.qty || 1)), 0);
     const grossShortQty = (type) => sells.filter(l => l.type === type)
       .reduce((n, l) => n + Math.abs(Number(l.qty || 1)), 0);
-    const exposureUnits = Math.max(grossShortQty('CE'), grossShortQty('PE'), futQty);
+    const sideUnits=(type)=>Math.min(grossShortQty(type), Math.max(grossShortQty(type)>0?1:0, Math.max(0, netShortQty(type))));
+    const exposureUnits = Math.max(sideUnits('CE'), sideUnits('PE'), futQty);
     const exposureMargin = exposureUnits > 0 ? s * lots * 0.03 * exposureUnits : 0;
     return {
       spnMargin: Math.round(margin),
@@ -994,16 +998,20 @@
   // convention — loss grows to strike×qty as spot → 0) when the net PE/FUT
   // position below the lowest strike is short. A long FUT is uncapped
   // downside, a short FUT uncapped upside.
-  function tailRisk(legs) {
-    const net = (type) => (Array.isArray(legs) ? legs : [])
-      .filter((l) => l && l.type === type)
-      .reduce((n, l) => n + (l.action === 'BUY' ? 1 : -1) * Math.abs(Number(l.qty) || 1), 0);
-    const fut = net('FUT');
-    return {
-      upsideUnlimited: net('CE') + fut < 0,
-      downsideUnlimited: net('PE') - fut < 0,
-      get defined() { return !this.upsideUnlimited && !this.downsideUnlimited; }
-    };
+  function tailRisk(legs, yearsList) {
+    const list = Array.isArray(legs) ? legs : [];
+    const yrs = list.map((l,i)=>{ const y=Array.isArray(yearsList)?Number(yearsList[i]):NaN; return Number.isFinite(y)?y:null; });
+    const cuts = [...new Set(yrs.filter(y=>y!==null))].sort((a,b)=>a-b);
+    // Segment after each expiry: legs with years>cut (or unknown tenor) remain.
+    const segments = cuts.length>1 ? cuts.map(c=>list.filter((l,i)=>yrs[i]===null||yrs[i]>c)) : [list];
+    let up=false, down=false;
+    for (const seg of segments) {
+      const net=(type)=>seg.filter(l=>l&&l.type===type).reduce((n,l)=>n+(l.action==='BUY'?1:-1)*Math.abs(Number(l.qty)||1),0);
+      if (net('CE')+net('FUT')<0) up=true;
+      if (net('PE')-net('FUT')<0) down=true;
+    }
+    return { upsideUnlimited:up, downsideUnlimited:down,
+      get defined(){return !this.upsideUnlimited&&!this.downsideUnlimited;} };
   }
 
   // Candidate strike sets for the optimizer. Leg sides/types/qty/expiries
@@ -1471,6 +1479,9 @@
       return Number.isFinite(y) ? Math.max(0, y) : 0;
     });
     const years = Math.max(...yearsList, 0);
+    const frontYears = Math.min(...yearsList);
+    const gaps = yearsList.map(y=>Math.max(0,y-frontYears));
+    const mixedExpiry = gaps.some(g=>g>1e-9);
     let modeledCount = 0, liveCount = 0;
     const priced = [];
     for (const leg of legs) {
@@ -1479,10 +1490,10 @@
       if (q.modeled) modeledCount++; else liveCount++;
       priced.push(cloneLeg(leg, { entryPrice: Math.round(Number(q.price) * 100) / 100 }));
     }
-    const stats = computePayoffStats({ legs: priced, lotSize, spot, years: Math.max(0.001, years), vol });
+    const stats = computePayoffStats({ legs: priced, lotSize, spot, years: Math.max(0.001, mixedExpiry?frontYears:years), vol, payoffFn: mixedExpiry ? (x=>modelPnlAt(priced,x,lotSize,vol,gaps)) : undefined });
     const netPremium = netPremiumAt(priced, priced.map((l) => l.entryPrice), lotSize);
     const margin = estimateMargin(priced, spot, lotSize).totalMargin;
-    const sigma = Number(c.sigma) > 0 ? Number(c.sigma) : spot * vol * Math.sqrt(Math.max(0.001, years));
+    const sigma = Number(c.sigma) > 0 ? Number(c.sigma) : spot * vol * Math.sqrt(Math.max(0.001, mixedExpiry?frontYears:years));
     const beSigma = (stats.breakevens.length && sigma > 0)
       ? Math.min(...stats.breakevens.map((be) => Math.abs(be - spot) / sigma)) : null;
     let delta = 0, theta = 0;
@@ -1492,7 +1503,7 @@
       delta += g.delta * mult;
       theta += g.theta * mult;
     });
-    const tail = tailRisk(priced);
+    const tail = tailRisk(priced, yearsList);
     return {
       legs: priced,
       netPremium,
@@ -1507,7 +1518,7 @@
       delta, theta,
       upsideUnlimited: tail.upsideUnlimited,
       downsideUnlimited: tail.downsideUnlimited,
-      modeledCount, liveCount
+      modeledCount, liveCount, mixedExpiry, horizonYears: mixedExpiry?frontYears:years, statsBasis: mixedExpiry?'front-expiry, far legs ~model':'expiry'
     };
   }
 

@@ -522,12 +522,12 @@ test('enhance2 R-13: condor margin = max loss + exposure (not bare max loss)', (
   assert.equal(m.spnMargin, 23400); // (500 wing − 140 credit) × 65
   assert.equal(m.exposureMargin, 49920); // 3% × 25600 × 65 × 1 gross short unit
   assert.equal(m.totalMargin, 23400 + 49920);
-  // Ratio book: exposure on gross short CE (4), not net (3).
+  // Ratio book: exposure on net short CE (3), gross 4 double-counted the long leg (master-fix).
   const ratio = [
     { action: 'BUY', type: 'CE', strike: 25900, entryPrice: 300, qty: 1 },
     { action: 'SELL', type: 'CE', strike: 26400, entryPrice: 100, qty: 4 }
   ];
-  assert.equal(estimateMargin(ratio, 25600, 65).exposureMargin, 49920 * 4);
+  assert.equal(estimateMargin(ratio, 25600, 65).exposureMargin, 49920 * 3);
 });
 
 test('enhance2 E1: modelPnlAt expiry column is exact, pre-expiry carries time value', () => {
@@ -1039,4 +1039,14 @@ test('adjust53: anchor prefers validated width; 1x wing BE past wing', () => {
   const w=P.anchorCallOiBE({kind:'ratio14wing',wall:27000,atm:25750,price,preferBuyOffset:300,preferWidth:500,wingQty:1,wingDist:700});
   assert.ok(w&&Math.abs(w.breakeven-27000)<=25,'wing1 BE at wall got '+(w&&w.breakeven));
   assert.equal(w.legs[2][3],1,'wing qty 1'); assert.equal(w.legs[2][2]-w.legs[1][2],700,'wing dist preserved');
+});
+
+test('master-fix: optimizer calendar front-expiry stats + segment tail', () => {
+  const priceFor=(leg)=>({price:P.optionModelPrice(leg.type,25600,leg.strike,leg.years,0.13),modeled:true});
+  const cal=[{action:'SELL',type:'CE',strike:25600,qty:1,years:7/365},{action:'BUY',type:'CE',strike:25600,qty:1,years:45/365}];
+  const r=P.evaluateCandidate(cal,{spot:25600,lotSize:65,vol:0.13,yearsList:[7/365,45/365],priceFor});
+  assert.ok(r && r.mixedExpiry && r.maxProfit>0 && r.breakevens.length===2 && r.pop>20, JSON.stringify(r));
+  const wing=[{action:'BUY',type:'CE',strike:25900,qty:1},{action:'SELL',type:'CE',strike:26400,qty:4},{action:'BUY',type:'CE',strike:27600,qty:3}];
+  assert.equal(P.tailRisk(wing,[45/365,45/365,7/365]).upsideUnlimited,true,'weekly wing expires, tail unlimited after');
+  assert.equal(P.tailRisk(wing,[45/365,45/365,45/365]).upsideUnlimited,false);
 });

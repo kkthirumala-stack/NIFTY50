@@ -221,7 +221,7 @@ function builderSource() {
   const end = html.indexOf('</script>', start);
   assert.ok(start > 0 && end > start, 'main script block not found');
   let src = html.slice(start + '<script>'.length, end);
-  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, canvasA1Preview50, miniPayoffSvg, rowProfitExtremes50, profitFilterOk50, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, buildIvRankLegs, strikeForDelta, ivRankRegimeFor, liveStrategyInfoHtml, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry, entryPriceFor, payoffAtFrontFor, frontExpiry, ltpFor, unrealizedProfit, computeManagedTrades, computeManagedTrade, isManagedSimRow, bestNowRanking, renderBestNow, bestNowLoad, computeSelectedTrades, dashboardStoredRows, updateExecSummary, renderOptionChain, renderDashboardStrip, pfClosePrice85, pfIstDate85, pfStructSig85, adjust22: window.__adjust22, adjust23: window.__adjust23, adjust24: window.__adjust24, adjust25: window.__adjust25, adjust26: window.__adjust26, adjust27: window.__adjust27, adjust29: window.__adjust29, adjust30: window.__adjust30, adjust31: window.__adjust31 };\n';
+  const hook = '\n      window.__TEST__ = { get state(){ return state; }, loadTemplate, applySimulatorManagement, renderAll, renderStrategies, renderStrategyList, boldNotePrefix, rowRiskTag, deploySignal, computeCanvasRegime, canvasA1Preview50, miniPayoffSvg, rowProfitExtremes50, profitFilterOk50, matchesFilterBy, allBucketRows, rowPnl, cardMarginValue, getExtraTemplateStrategies, publishBuilderStrategy, savePaperTrades, loadPaperTrades, paperTradeLiveFigures, monitoredPaperTrade, renderPaperTrade, renderPaperTradesList, getSpot, getStrikes, fetchChain, templates, chartMonthlyPnl, chartYearlyPnl, chartBarZero, chartAxisTicks, chartHBarFrac, chartCumSeries, chartShortMoney, drawVBarChart, drawHBarChart, drawPnlHistoryChart, drawMonthlyPnlBars, drawStrategyBars, drawPaperPnlBars, drawPaperHistChart, recordPaperPnlHistory, renderScreener, renderSimMetrics, getPayoffStats, getPayoffStatsForPositions, expiryAtmIvDecimal, chainAtmIvDecimal, runAIBots, computeConsensus, updateBotPerfDisplay, updateConsensusDisplay, botPerf, nextTradeId, importFromJSON, closePaperTrade, simulateStrategy, setStratPill, computeDirectionCounts, strategyNameMatches, buildSkewData, format, clearSelectedStrategy, updateSimInfoStrip, atmIvCeFirstPct, expectedMoveSigma, clearStaleReplayResults, importFromCSV, importStrategyFile, renderScenarioRisk, rollPaperTrade, runMonteCarlo, runStrikeOptimizer, loadOptimizerCandidate, renderRollComparator, applyRollCandidate, loadStrategyFromSelector, useCurrentTradeLegs, renderStrategySelectors, loadedStrategyInfoText, expirySummaryText, templateFigureLabel, strategyOptionsHtml, buildStrategySelectors, allSetups, renderOptimizerControls, shiftedLegsForOptimizer, optimizerExpiryOptions, optChosenExpiry, setOptExpiry: (v) => { __optExpiry = v; }, drawCombinedChart, renderOnePagePortfolio, addLegsToPortfolio, pfPositions, pfStats, pfGroups, strategyPnlBreakdown, renderStrategyPnl, populateStrategyPnl, renderFuturesChart, drawOiChart, renderAdjustmentAdvisor, adjValidatedFor, adjAdviceFor, selectStrategyTag, buildIvRankLegs, strikeForDelta, ivRankRegimeFor, liveStrategyInfoHtml, syncLegsToMainExpiry, handleMainExpiryChange, repriceLegEntry, entryPriceFor, payoffAtFrontFor, frontExpiry, ltpFor, unrealizedProfit, computeManagedTrades, computeManagedTrade, isManagedSimRow, bestNowRanking, renderBestNow, bestNowLoad, computeSelectedTrades, dashboardStoredRows, updateExecSummary, renderOptionChain, renderDashboardStrip, pfClosePrice85, pfIstDate85, pfStructSig85, adjust22: window.__adjust22, adjust23: window.__adjust23, adjust24: window.__adjust24, adjust25: window.__adjust25, adjust26: window.__adjust26, adjust27: window.__adjust27, adjust29: window.__adjust29, adjust30: window.__adjust30, adjust31: window.__adjust31 };\n';
   const replaced = src.replace(/\}\)\(\);\s*$/, hook + '    })();');
   assert.ok(replaced !== src, 'IIFE close not found for hook injection');
   return replaced;
@@ -1852,7 +1852,7 @@ test('round 8 (group F): pill row markup, sticky rule and active-state wiring (s
     assert.ok(html.includes(`data-pill="${key}"`), `pill data-pill="${key}" present`);
   }
   assert.ok(html.includes('id="stratPillRow"'), 'pills row has an id');
-  assert.ok(html.includes('>Deployable<') && html.includes('>All 10<') && html.includes('>Long Range 0<') && html.includes('>Library 0<'), 'bucket tags carry counts');
+  assert.ok(html.includes('>Deployable<') && html.includes('>All 5<') && html.includes('>Long Range 0<') && html.includes('>Library 0<'), 'bucket tags carry counts');
   assert.ok(html.includes('class="strat-pill active"') && html.includes('data-pill="all" aria-pressed="true"'), 'All starts active');
   // Sticky below the topnav: top 72px, the file's rail/scroll-margin
   // convention (header is 60px min-height). Opaque background + z-index
@@ -2090,9 +2090,8 @@ test('round 9 (managed 1:4): loadTemplate sets the simulator stop to 300 and res
   await flush();
   assert.equal(stopInput(), 0, 'wing row (hold to expiry) resets the stop to 0');
   // The PT50 row sets a PT but no stop: the stop stays 0 there too.
-  T.loadTemplate('Long Range 1:4 Call Ratio Spread');
-  await flush();
-  assert.equal(stopInput(), 0, 'Weekly PT50 row sets no stop');
+  T.applySimulatorManagement({name:'Synthetic PT50 (test only)', pt:50, stopLossPct:0});
+  assert.equal(stopInput(), 0, 'Synthetic PT50 sets no stop');
   assert.equal(Number(ptEl().value), 50, 'Weekly PT50 row still sets its PT to 50');
 });
 
@@ -2503,14 +2502,13 @@ test('merge: simulator PT/stop reset on early-return load paths; refused load ke
   const ptEl = () => page.ctx.document.getElementById('scenarioProfitTargetPct');
   const stopEl = () => page.ctx.document.getElementById('scenarioStopLossPct');
   // PT50 row sets PT 50 via the main path...
-  T.loadTemplate('Long Range 1:4 Call Ratio Spread');
-  await flush();
-  assert.equal(Number(ptEl().value), 50, 'Weekly PT50 row sets PT 50');
+  T.applySimulatorManagement({name:'Synthetic PT50 (test only)', pt:50, stopLossPct:0});
+  assert.equal(Number(ptEl().value), 50, 'Synthetic PT50 sets PT 50');
   // ...then an optimizedSymmetric early-return row must reset it.
   T.loadTemplate('Managed 1:4 Call Ratio +300/+700 (3× Stop)');
   await flush();
   assert.equal(Number(ptEl().value), 0, 'remaining library load resets PT to 0');
-  assert.equal(Number(stopEl().value), 0, 'remaining library load resets stop to 0');
+  assert.equal(Number(stopEl().value), 300, 'Managed 3x-stop load sets stop 300 (PT reset, stop armed)');
   // D4 arms stop + conditional stash; a refused Canvas A1 load
   // (NO_TRADE on the fake chain date) must not disarm them.
   T.loadTemplate(MG_D4);
@@ -2584,10 +2582,9 @@ test('fix1 defect 1: D1 load sets stop in BOTH simulator panels; plain row reset
   assert.equal(Number(doc.getElementById('scenarioStopLossPct').value), 300, 'Day-by-Day stop 300');
   assert.equal(Number(doc.getElementById('bdStopLoss').value), 300, 'Historical replay stop 300');
   assert.equal(Number(doc.getElementById('bdProfitTarget').value), 0, 'Historical replay PT 0 for D1');
-  T.loadTemplate('Long Range 1:4 Call Ratio Spread');
-  await flush();
-  assert.equal(Number(doc.getElementById('bdProfitTarget').value), 50, 'Weekly PT50 PT 50 in Historical panel');
-  assert.equal(Number(doc.getElementById('bdStopLoss').value), 0, 'Weekly PT50 stop reset in Historical panel');
+  T.applySimulatorManagement({name:'Synthetic PT50 (test only)', pt:50, stopLossPct:0});
+  assert.equal(Number(doc.getElementById('bdProfitTarget').value), 50, 'Synthetic PT50 PT 50 in Historical panel');
+  assert.equal(Number(doc.getElementById('bdStopLoss').value), 0, 'Synthetic PT50 stop reset in Historical panel');
   T.loadTemplate('Long Range 1:4 Call Ratio Spread');
   await flush();
   assert.equal(Number(doc.getElementById('scenarioStopLossPct').value), 0, 'plain row resets Day-by-Day stop');
@@ -3617,7 +3614,7 @@ test('onepage workflow: load strategy -> graph -> save paper -> Portfolio + Pape
   const spot = T.getSpot();
   const expiryPnl = P.payoffAt(T.state.legs, spot, 65);
   assert.ok(Math.abs(pf.agg.pnlAtSpot - expiryPnl) < 1, 'portfolio expiry P&L @ spot matches payoff math');
-  assert.ok(el(page, '#pfOpenBody').innerHTML.includes('Wide Iron Condor'), 'portfolio table shows strategy');
+  assert.ok(el(page, '#pfOpenBody').innerHTML.includes(CONDOR), 'portfolio table shows strategy');
   assert.ok(el(page, '#pfSummary').innerHTML.includes('Max profit'), 'portfolio summary rendered');
 });
 
@@ -3744,7 +3741,7 @@ test('onepage2: main expiry change re-prices auto entries, keeps hand-typed labe
     assert.equal(T.state.legs[i].entryPriceSource, 'model', `leg ${i} ~model until new chain loads`);
   }
   const stats = T.getPayoffStats();
-  assert.ok(stats.maxProfit > 1000, 'max profit sane at new expiry, got ' + stats.maxProfit);
+  assert.ok(stats.maxProfit===null && stats.maxProfitUnlimited===true && Number.isFinite(stats.maxLoss), 'PB Hedge uncapped upside at new expiry');
 });
 
 test('onepage2: validated card max loss labelled apart from current-prices analysis; banner saved name', async () => {
@@ -4316,7 +4313,7 @@ test('adjust7: bucket tags with counts, compact strategy tags, one info panel, l
   const T = page.ctx.__TEST__;
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
   // Bucket tags: one compact row, counts in labels.
-  for (const label of ['>All 10<', '>Long Range 1<', '>Profit Breakout 1<', '>Smooth 1<', '>Managed 1:4 3<', '>Canvas 3<', '>Adjusted 0<', '>Call-OI BE 1<', '>Weekly Strangle 0<', '>Library 0<', '>Deployable<']) {
+  for (const label of ['>All 5<', '>Long Range 0<', '>Profit Breakout 0<', '>Smooth 0<', '>Managed 1:4 3<', '>Canvas 2<', '>Adjusted 0<', '>Call-OI BE 0<', '>Weekly Strangle 0<', '>Library 0<', '>Deployable<']) {
     assert.ok(src.includes(label), 'bucket tag ' + label);
   }
   const list = () => el(page, '#strategyListItems').innerHTML;
@@ -4613,7 +4610,7 @@ test('adjust13: breakeven-stage column, count, filter, detail mark', async () =>
   el(page, '#selBtFilter').value = 'all';
   (el(page, '#selBtFilter')._listeners.change || []).forEach((f) => f());
   // Detail view marks breakeven day for a Yes trade (find its index).
-  const idx = [...trades.matchAll(/data-trade-idx="(\d+)"[\s\S]*?<b>Yes · /g)][0];
+  const idx = [...trades.matchAll(/data-trade-idx="(\d+)"(?:(?!<\/tr>)[\s\S])*?<b>Yes · /g)][0];
   assert.ok(idx, 'a breakeven-reached trade exists');
   page.ctx.openSelBtTrade(Number(idx[1]));
   assert.ok(el(page, '#selBtTradeSummary').innerHTML.includes('Breakeven stage'), 'detail summary breakeven');
@@ -5194,7 +5191,7 @@ test('adjust27: cross-verify fixes — reveal, quarantine, score cap, checklist 
   assert.ok(T.adjust27, 'adjust27 exposed');
   for (const needle of ['revealElement27','quarantine27','Heuristic / legacy panel','10 strategies, walk-forward',
     'setMainTab(\'backtest\', {hash:true})','body[data-mode="beginner"] [data-tier="advanced"]',
-    'Not implemented — do not enter secrets here','Math.max(25000','uncappedLoss','scenarioDte'])
+    'No secret-entry fields exist in this page','Math.max(25000','uncappedLoss','scenarioDte'])
     assert.ok(src.includes(needle), 'needle: '+needle);
   const a = T.adjust27.auditFix27();
   assert.ok(a && typeof a.tabs === 'number', 'audit runs: '+JSON.stringify(a));
@@ -5206,7 +5203,7 @@ test('adjust27: cross-verify fixes — reveal, quarantine, score cap, checklist 
 
 test('adjust28: code-review hardening', () => {
   const html=require('fs').readFileSync(__dirname+'/Nifty_Strategy_Builder.html','utf8');
-  assert.match(html,/__adjust28/); assert.match(html,/type="password" autocomplete="off" id="zerodhaAccessToken"/);
+  assert.match(html,/__adjust28/); assert.doesNotMatch(html,/id="(zerodhaApiKey|customWsToken)"|function connectZerodha/);
   assert.doesNotMatch(html,/document\.write/); assert.match(html,/valid28/);
   const PM=require('./payoff-math.js');
   assert.ok(PM.optionModelPrice('CE',26000,26000,0,15)===0); // T=0 intrinsic
@@ -6084,12 +6081,11 @@ test('adjust61: adjustment trades in simulation + secret fields disabled', async
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for(const x of ['adj61Panel','Adjustment Trades in this Backtest (like the video)','booked trade at that day',
     'Video demo: hedge + roll + shift + book profit','adj61VideoDemo','adj61LedgerBody','adj61ActionsBody',
-    'with adjustments','no adjustment','Do not enter secrets here','Secret fields disabled','Build adjust85','adjust67: one margin path','ROI denominator = est. margin one path'])
+    'with adjustments','no adjustment','No secret-entry fields exist in this page','No secret-entry fields (broker/feed credentials never collected)','Build adjust85','adjust67: one margin path','ROI denominator = est. margin one path'])
     assert.ok(src.includes(x),'needle '+x);
   // every secret-entry field + connect button is disabled in markup
   for(const id of ['zerodhaApiKey','zerodhaAccessToken','truedataPass','customWsToken','zerodhaConnectBtn','truedataConnectBtn','customWsConnectBtn','angeloneConnectBtn','dhanConnectBtn']){
-    const m=src.match(new RegExp('<[^>]*id="'+id+'"[^>]*>'));
-    assert.ok(m && /disabled/.test(m[0]), id+' disabled: '+(m&&m[0]));
+    assert.ok(!src.includes('id="'+id+'"'), id+' absent (deleted, not disabled)');
   }
   const core=fs.readFileSync(path.join(__dirname,'backtest-core.js'),'utf8');
   for(const x of ['adjustmentSpecs','bankedGross','adjustmentLedger','ADJ_CLOSE','Weekly hedge settled'])
