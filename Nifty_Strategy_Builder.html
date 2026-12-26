@@ -941,6 +941,32 @@
     .oi-summary .oi-sum .k { display: block; font-size: 9px; color: var(--muted); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
     .oi-summary .oi-sum .v { display: block; margin-top: 2px; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
 
+    /* Decision card: consolidate the loaded strategy's readiness and data
+       provenance before the user opens a backtest or paper trade. */
+    .trade-decision-card { margin-top: 10px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-alt); }
+    .trade-decision-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    .trade-decision-title { font-size: 12.5px; font-weight: 800; letter-spacing: .02em; }
+    .trade-decision-status { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; }
+    .trade-decision-status.ready { color:#166534; background:#dcfce7; }
+    .trade-decision-status.review { color:#92400e; background:#fef3c7; }
+    .trade-decision-status.blocked { color:#991b1b; background:#fee2e2; }
+    .trade-decision-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; margin-top:9px; }
+    .trade-decision-item { min-width:0; padding:7px 8px; border:1px solid var(--border); border-radius:7px; background:var(--panel); }
+    .trade-decision-item .k { display:block; color:var(--muted); font-size:9px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; }
+    .trade-decision-item .v { display:block; margin-top:2px; font-size:11.5px; font-weight:750; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .trade-decision-next { margin-top:8px; font-size:11px; line-height:1.45; color:var(--muted); }
+    @media (max-width: 760px) { .trade-decision-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    .trade-command-center { margin: 10px 12px 0; padding: 13px 14px; border: 1px solid var(--border-strong); border-radius: 12px; background: linear-gradient(135deg,var(--panel-alt),var(--panel)); box-shadow: 0 4px 14px rgba(15,42,61,.08); }
+    .trade-command-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    .trade-command-head h3 { margin:0; font-size:14px; letter-spacing:.01em; }
+    .trade-command-sub { color:var(--muted); font-size:10.5px; }
+    .trade-command-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:10px; }
+    .trade-command-kpi { min-width:0; padding:8px 9px; border:1px solid var(--border); border-radius:8px; background:var(--panel); }
+    .trade-command-kpi .k { display:block; color:var(--muted); font-size:9px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+    .trade-command-kpi .v { display:block; margin-top:3px; font-size:14px; font-weight:850; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .trade-command-actions { display:flex; gap:7px; flex-wrap:wrap; margin-top:10px; }
+    @media (max-width:760px) { .trade-command-center { margin-left:8px; margin-right:8px; } .trade-command-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
     /* ===== Options Simulator style (backtest dashboard) ===== */
     .sim-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 2px 0 14px; }
     .sim-title { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.01em; color: var(--text); }
@@ -2847,6 +2873,16 @@ html,body{max-width:100%;overflow-x:clip}
             </div>
             <button class="btn small" type="button" onclick="openDayWiseBacktest()" style="background:#3b82f6; color:#fff; font-weight:700; border:none; padding:4px 12px; border-radius:4px;">▶ Open Day-by-Day Backtest</button>
           </div>
+          <section id="tradeCommandCenter" class="trade-command-center" aria-label="Trade command center">
+            <div class="trade-command-head"><div><h3>Trade Command Center</h3><span id="tradeCommandSub" class="trade-command-sub">Load a strategy to see decision-grade metrics.</span></div><span id="tradeCommandBadge" class="trade-decision-status blocked">No position</span></div>
+            <div class="trade-command-kpis">
+              <div class="trade-command-kpi"><span class="k">Strategy</span><span class="v" id="tradeCommandStrategy">Not loaded</span></div>
+              <div class="trade-command-kpi"><span class="k">Max loss</span><span class="v" id="tradeCommandLoss">—</span></div>
+              <div class="trade-command-kpi"><span class="k">Breakeven</span><span class="v" id="tradeCommandBreakeven">—</span></div>
+              <div class="trade-command-kpi"><span class="k">Next action</span><span class="v" id="tradeCommandAction">Load strategy</span></div>
+            </div>
+            <div class="trade-command-actions"><button class="btn small primary" type="button" onclick="openDayWiseBacktest()">Run day-by-day backtest</button><button class="btn small ghost" type="button" onclick="document.getElementById('scenarioRiskPanel')?.scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('scenarioRiskPanel')?.setAttribute('open','')">Open risk stress test</button><button class="btn small ghost" type="button" onclick="document.getElementById('savePaperTradeBtn')?.click()">Save paper trade</button></div>
+          </section>
           <div id="adjustmentBanner" style="display:none; padding:9px 13px; background:var(--amber-soft); border-bottom:1px solid #efdcb4; color:var(--amber); font-size:11.5px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
             <div id="adjustmentText"></div>
             <button class="btn small" id="applyAdjustmentBtn" type="button" style="background:#fff; border-color:#d4a757; color:#874f07; font-weight:700;">Apply Adjustment</button>
@@ -3459,6 +3495,16 @@ html,body{max-width:100%;overflow-x:clip}
                   <canvas role="img" aria-label="payoffChart chart" id="payoffChart" height="320"></canvas>
                 </div>
                 <div id="tradeTakeAmount55" aria-label="Amount needed to take this trade" style="font-size:12px; margin-top:6px; padding:9px 10px; border:2px solid #16a34a; border-radius:8px; background:rgba(34,197,94,0.08);">Amount to take this trade: load legs to see margin / credit / debit.</div>
+                <section id="tradeDecisionCard" class="trade-decision-card" aria-label="Trade decision summary">
+                  <div class="trade-decision-head"><span class="trade-decision-title">Decision readiness</span><span id="tradeDecisionStatus" class="trade-decision-status review">Loading</span></div>
+                  <div class="trade-decision-grid">
+                    <div class="trade-decision-item"><span class="k">Pricing</span><span class="v" id="tradeDecisionPricing">—</span></div>
+                    <div class="trade-decision-item"><span class="k">Expiry</span><span class="v" id="tradeDecisionExpiry">—</span></div>
+                    <div class="trade-decision-item"><span class="k">Risk shape</span><span class="v" id="tradeDecisionRisk">—</span></div>
+                    <div class="trade-decision-item"><span class="k">History</span><span class="v" id="tradeDecisionHistory">—</span></div>
+                  </div>
+                  <div id="tradeDecisionNext" class="trade-decision-next" aria-live="polite">Load a strategy to see the next action.</div>
+                </section>
                 <div class="payoff-anim-bar" id="payoffAnimBar" aria-label="Payoff animation controls">
                   <button class="btn small" id="payoffAnimPlay" type="button">▶ Play payoff</button>
                   <button class="btn small ghost" id="payoffAnimPause" type="button">Pause</button>
@@ -8810,6 +8856,68 @@ html,body{max-width:100%;overflow-x:clip}
               + ` · ${creditTxt55} · Max profit <strong>${maxP55}</strong> · Max loss <strong class="negative">${maxL55}</strong>`
               + `<div class="muted" style="font-size:10.5px;">Est. margin (SPAN-style + 3% exposure), not broker SPAN — check broker margin before ordering. Credit/debit is inside the margin figure, not extra. Per set; multiply by sets, overlapping weekly entries multiply capital.</div>`;
           }
+        }
+
+        // Decision readiness summary: one compact, provenance-aware answer
+        // to "can I review this trade now?". It mirrors the payoff metrics
+        // above and deliberately distinguishes live/observed data from model
+        // estimates and stale historical coverage.
+        const decisionStatus = document.getElementById('tradeDecisionStatus');
+        const decisionPricing = document.getElementById('tradeDecisionPricing');
+        const decisionExpiry = document.getElementById('tradeDecisionExpiry');
+        const decisionRisk = document.getElementById('tradeDecisionRisk');
+        const decisionHistory = document.getElementById('tradeDecisionHistory');
+        const decisionNext = document.getElementById('tradeDecisionNext');
+        if (decisionStatus && decisionPricing && decisionExpiry && decisionRisk && decisionHistory && decisionNext) {
+          const hasLegs = state.legs.length > 0;
+          const priced = hasLegs && state.legs.every(hasEntryPrice);
+          const modeledLegs = state.legs.some((l) => ltpFor(l).modeled || entrySourceMark(l.entryPriceSource));
+          const unlimitedRisk = stats.maxLossUnlimited || stats.maxLoss === -Infinity;
+          const freshnessText = (document.getElementById('dataFreshness')?.textContent || '').trim();
+          const staleHistory = /stale|behind|last close|carried/i.test(freshnessText);
+          const riskText = !hasLegs ? 'No position' : unlimitedRisk ? 'Open-tail risk' : stats.maxLoss !== null ? `Defined · ${formatMoney(Math.abs(stats.maxLoss))} max loss` : 'Needs prices';
+          const pricingText = !hasLegs ? 'No legs' : !priced ? 'Incomplete quotes' : modeledLegs ? '~Model / mixed' : 'Observed closes';
+          const historyText = !hasLegs ? 'Not applicable' : staleHistory ? 'Stale / last close' : 'Current snapshot';
+          const expiryText = effectiveExpiry() || state.expiry || 'Not selected';
+          let status = 'review', label = 'Review';
+          let next = 'Load a strategy and verify entry prices before relying on the payoff metrics.';
+          if (!hasLegs) { status = 'blocked'; label = 'No position'; }
+          else if (!priced) { status = 'blocked'; label = 'Needs pricing'; next = 'Use Reprice all or enter every premium, then run the day-by-day backtest.'; }
+          else if (unlimitedRisk) { status = 'review'; label = 'Risk review'; next = 'Run Scenario & Risk and confirm capital/margin tolerance before paper trading an open-tail structure.'; }
+          else if (staleHistory || modeledLegs) { status = 'review'; label = 'Model review'; next = 'Prices are usable for analysis, but verify the historical/session source before treating the result as deployable.'; }
+          else { status = 'ready'; label = 'Ready to test'; next = 'Run the day-by-day backtest to validate this fully priced, defined-risk setup against observed history.'; }
+          decisionStatus.className = `trade-decision-status ${status}`;
+          decisionStatus.textContent = label;
+          decisionPricing.textContent = pricingText;
+          decisionExpiry.textContent = expiryText;
+          decisionRisk.textContent = riskText;
+          decisionHistory.textContent = historyText;
+          decisionNext.textContent = next;
+        }
+
+        const commandBadge = document.getElementById('tradeCommandBadge');
+        const commandStrategy = document.getElementById('tradeCommandStrategy');
+        const commandLoss = document.getElementById('tradeCommandLoss');
+        const commandBreakeven = document.getElementById('tradeCommandBreakeven');
+        const commandAction = document.getElementById('tradeCommandAction');
+        const commandSub = document.getElementById('tradeCommandSub');
+        if (commandBadge && commandStrategy && commandLoss && commandBreakeven && commandAction && commandSub) {
+          const commandHasLegs = state.legs.length > 0;
+          const commandPriced = commandHasLegs && state.legs.every(hasEntryPrice);
+          const commandUnlimited = stats.maxLossUnlimited || stats.maxLoss === -Infinity;
+          const commandModeled = state.legs.some((l) => ltpFor(l).modeled || entrySourceMark(l.entryPriceSource));
+          const commandStaleHistory = /stale|behind|last close|carried/i.test((document.getElementById('dataFreshness')?.textContent || '').trim());
+          const commandName = state.activeTemplateName || (commandHasLegs ? 'Custom strategy' : 'Not loaded');
+          const commandActionText = !commandHasLegs ? 'Load strategy' : !commandPriced ? 'Price all legs' : commandUnlimited ? 'Stress-test risk' : 'Run backtest';
+          const commandLabel = !commandHasLegs ? 'No position' : !commandPriced ? 'Needs pricing' : commandUnlimited ? 'Risk review' : commandModeled ? 'Model review' : 'Ready to test';
+          const commandClass = !commandHasLegs || !commandPriced ? 'blocked' : (commandUnlimited || commandModeled ? 'review' : 'ready');
+          commandBadge.className = `trade-decision-status ${commandClass}`;
+          commandBadge.textContent = commandLabel;
+          commandStrategy.textContent = commandName;
+          commandLoss.textContent = !commandHasLegs ? '—' : commandUnlimited ? 'Open-tail' : stats.maxLoss !== null ? formatMoney(Math.abs(stats.maxLoss)) : 'Needs prices';
+          commandBreakeven.textContent = stats.breakevens.length ? stats.breakevens.map((b) => Math.round(b)).join(' / ') : commandHasLegs ? 'None / pending' : '—';
+          commandAction.textContent = commandActionText;
+          commandSub.textContent = commandHasLegs ? `${effectiveExpiry() || state.expiry || 'Expiry pending'} · ${commandModeled ? 'model/mixed pricing' : 'observed pricing'} · ${commandStaleHistory ? 'historical data stale' : 'history current'}` : 'Load a strategy to see decision-grade metrics.';
         }
 
         if (premium !== null) {
