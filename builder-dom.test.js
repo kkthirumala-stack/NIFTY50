@@ -383,7 +383,7 @@ test('sync publishes the CURRENT builder legs, never a stale key', async () => {
   assert.equal(pub.activeTemplateName, CONDOR, 'publish follows the condor load');
   assert.equal(pub.legs.length, 4, 'publish carries the 4 condor legs');
   assert.deepEqual(pub.legs.map((l) => [l.action, l.type, l.strike]), [
-    ['SELL', 'PE', 24700], ['BUY', 'PE', 24200], ['SELL', 'CE', 26700], ['BUY', 'CE', 27200],
+    ['SELL', 'CE', 26750], ['SELL', 'PE', 25150], ['BUY', 'CE', 27150], ['BUY', 'PE', 24750],
   ]);
 
   // A second template load re-publishes again (no stale retention): load
@@ -1285,8 +1285,8 @@ test('round 8 figures: remaining 2 library rows carry the corrected 100-trade ro
   // [rollingNet, rollingWin, rollingDD] per row, from
   // validate-rolling-realdata-results.json (100 trades each).
   const expected = {
-    'Managed 1:4 Call Ratio +300/+700 (3× Stop)': [163165, 55, 99348],
-    'Managed 1:4 Call Ratio Spread (3× Stop)': [86805, 51, 163168],
+    'Long Range (10-Leg Profit Utilization)': [163165, 55, 99348],
+    'Multi-Tier Fortress 12-Leg (POP >92%)': [86805, 51, 163168],
   };
   assert.equal(Object.keys(expected).length, 2, 'expected table covers both remaining library rows');
   for (const [name, [net, win, dd]] of Object.entries(expected)) {
@@ -1312,8 +1312,8 @@ test('round 8 figures: landmarks; deleted sign-flip rows absent (adjust70)', asy
   for (const name of ['Mega Range All-In-One 24-Leg (POP >95%)','Optimized Symmetric 12-Leg (Workbench)','Triple-Nested Iron Condor (12-Leg)']) {
     assert.equal(byName.get(name), undefined, name + ' deleted adjust70');
   }
-  assert.equal(byName.get('Managed 1:4 Call Ratio +300/+700 (3× Stop)').rollingNet, 163165, 'Long Range 10-Leg rollingNet unchanged');
-  assert.equal(byName.get('Managed 1:4 Call Ratio Spread (3× Stop)').rollingWin, 51, 'Multi-Tier rollingWin unchanged');
+  assert.equal(byName.get('Long Range (10-Leg Profit Utilization)').rollingNet, 163165, 'Long Range 10-Leg rollingNet unchanged');
+  assert.equal(byName.get('Multi-Tier Fortress 12-Leg (POP >92%)').rollingWin, 51, 'Multi-Tier rollingWin unchanged');
 });
 
 test('round 8 figures: PR Sundar row deleted adjust70 (historical figures in Guide)', async () => {
@@ -2006,8 +2006,8 @@ test('round 8 figures: "Most Profitable" badge follows the 100-trade top total (
   const byName = new Map(T.templates.map((t) => [t.name, t]));
   // Long Range tops the 100-trade roll (+₹1,63,165) ahead of Mega Range (+₹1,50,604).
   const top = [...T.templates].sort((a, b) => b.rollingNet - a.rollingNet)[0];
-  assert.equal(top.name, 'Managed 1:4 Call Ratio +300/+700 (3× Stop)', 'top total is Long Range');
-  assert.equal(byName.get('Managed 1:4 Call Ratio +300/+700 (3× Stop)').badge, 'Most Profitable (Library · Rolling)', 'badge sits on Long Range, scoped to library rolling');
+  assert.equal(top.name, 'Long Range (10-Leg Profit Utilization)', 'top total is Long Range');
+  assert.equal(byName.get('Long Range (10-Leg Profit Utilization)').badge, 'Most Profitable (Library · Rolling)', 'badge sits on Long Range, scoped to library rolling');
   assert.equal(byName.get('Mega Range All-In-One 24-Leg (POP >95%)'), undefined, 'Mega Range deleted adjust70');
   assert.equal(byName.get('Optimized Symmetric 12-Leg (Workbench)'), undefined, 'Workbench deleted adjust70');
 });
