@@ -720,7 +720,7 @@ test('enhance4 roll candidates: full action set, wing qty, D4-style convert anch
   assert.ok(!PM.buildRollCandidates(ratio, {}).some((r) => r.id.startsWith('roll-out')));
 });
 
-test('enhance4 roll evaluation: banked + standalone = combined, costs separate', () => {
+test('enhance4 roll evaluation: banked net of costs + standalone = combined (adjust92)', () => {
   const priceFor = (l) => ({ price: PM.optionModelPrice(l.type, 25600, l.strike, 45 / 365, 0.13), modeled: true });
   const ratio = [
     { action: 'BUY', type: 'CE', strike: 25900, qty: 1, entryPrice: 300 },
@@ -734,13 +734,14 @@ test('enhance4 roll evaluation: banked + standalone = combined, costs separate',
   assert.equal(ev.hold.estCosts, 0);
   assert.equal(ev.hold.combinedMaxLoss, null, 'ratio tail stays unlimited on hold');
   // Close: combined result is exactly prior banked + locked P&L.
-  assert.ok(Math.abs(ev.close.combinedMaxProfit - (1000 + ev.close.bankedRealized)) < 1e-6);
+  assert.ok(Math.abs(ev.close.combinedMaxProfit - (1000 + ev.close.bankedNet)) < 1e-6, 'combined banked net of costs');
+  assert.ok(Math.abs(ev.close.bankedNet - (ev.close.bankedRealized - ev.close.estCosts)) < 1e-6);
   assert.equal(ev.close.combinedMaxProfit, ev.close.combinedMaxLoss);
   assert.equal(ev.close.margin, 0);
   assert.ok(ev.close.estCosts > 0, 'execution costs estimated, shown separately');
   // Roll: combined = banked total + standalone, locked loss not hidden.
   const r = ev['roll-100'];
-  assert.ok(Math.abs(r.bankedTotal - (1000 + r.bankedRealized)) < 1e-6);
+  assert.ok(Math.abs(r.bankedTotal - (1000 + r.bankedNet)) < 1e-6);
   if (r.maxProfit !== null) assert.ok(Math.abs(r.combinedMaxProfit - (r.bankedTotal + r.maxProfit)) < 1e-6);
   assert.ok(r.resultLegs.every((l) => Number.isFinite(l.entryPrice)), 'reopened legs carry exec entry prices');
   // Add-wing caps the tail: finite combined max loss.
@@ -1093,4 +1094,28 @@ test('optimizer BE band: debit lottery + unlimited tail rejected when required',
   assert.equal(P.passesOptimizerFilters({ nearestBeDist: 1400, maxProfit: 82190, maxLoss: -5560, netPremium: -5560 }, f), false, 'debit tent fails credit');
   assert.equal(P.passesOptimizerFilters({ nearestBeDist: 1400, maxProfit: 20000, maxLoss: null, netPremium: 5000, upsideUnlimited: true }, f), false, 'unlimited fails defined-only');
   assert.equal(P.passesOptimizerFilters({ nearestBeDist: 1311, maxProfit: 24877, maxLoss: -40123, netPremium: 5377 }, f), true, 'defined credit D passes');
+});
+
+test('adjust92: classify 1:4+weekly hedge ratio not calendar; defined BUY1/SELL4/BUY3 ratio not vertical', () => {
+  const L = (action, strike, qty, expiry, entryPrice=100) => ({ action, type:'CE', strike, qty, expiry, entryPrice });
+  assert.equal(P.classifyStructure([L('BUY',25800,1,'25-Jan-2027'),L('SELL',26750,4,'25-Jan-2027'),L('BUY',27050,3,'29-Dec-2026')]), 'ratio');
+  assert.equal(P.classifyStructure([L('BUY',25800,1),L('SELL',26750,4),L('BUY',27600,3)]), 'ratio');
+  assert.equal(P.classifyStructure([L('SELL',26000,1,'15-Dec-2026'),L('BUY',26000,1,'25-Jan-2027')]), 'calendar', 'true calendar stays calendar');
+  const hedged = P.adjustmentAdvice({ legs:[L('BUY',25800,1,'25-Jan-2027',514),L('SELL',26750,4,'25-Jan-2027',138),L('BUY',27050,3,'29-Dec-2026',4)],
+    lotSize:65, spot:25728, mtm:0, dte:29, sigma:900, nextExpiry:'05-Jan-2027', priceFor:()=>({price:10,modeled:true}) });
+  assert.equal(hedged.family,'ratio');
+  assert.equal(hedged.suggested.mode,'roll-hedge');
+  assert.ok(hedged.suggested.closeLegs.every(l=>l.expiry==='29-Dec-2026'), 'closes only front hedge, never main short');
+  assert.ok(!/close the main short(?! for this)/.test(hedged.suggested.description.replace('do not close the main short for this','')));
+  const defined = P.adjustmentAdvice({ legs:[L('BUY',25800,1,undefined,514),L('SELL',26750,4,undefined,138),L('BUY',27600,3,undefined,20)],
+    lotSize:65, spot:25728, mtm:0, dte:29, sigma:900, priceFor:()=>({price:10,modeled:true}) });
+  assert.equal(defined.family,'ratio');
+  assert.equal(defined.suggested.legs.length,0,'defined wing: no extra hedge inside wing');
+  // insufficient hedge tops up only uncovered qty
+  const top = P.adjustmentAdvice({ legs:[L('BUY',25800,1,'25-Jan-2027',514),L('SELL',26750,4,'25-Jan-2027',138),L('BUY',27050,1,'29-Dec-2026',4)],
+    lotSize:65, spot:25728, mtm:0, dte:29, sigma:900, priceFor:()=>({price:10,modeled:true}) });
+  assert.equal(top.suggested.legs[0].qty,2,'top-up 3-1=2');
+  // roll candidates: defined wing gets no add-wing; hedged main still naked for wing candidate
+  const defRolls = P.buildRollCandidates([L('BUY',25800,1),L('SELL',26750,4),L('BUY',27600,3)], { currentExpiry:'25-Jan-2027' });
+  assert.ok(!defRolls.some(r=>r.id==='add-wing'),'defined: no extra wing candidate');
 });

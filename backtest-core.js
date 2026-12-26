@@ -599,6 +599,27 @@
     });
     let bankedGross = 0; // realised gross P&L from closed/settled legs
     const adjustmentLedger = [];
+    // adjust92: weekly-hedge cash settlement, callable on the SL/PT/
+    // close-all break path too (previously settlement sat after the
+    // break, so an SL on hedge-expiry day left terms/ledger unbanked).
+    const settleExpired92 = (iso, spotNow) => {
+      const settled = [];
+      for (let ti = terms.length - 1; ti >= 0; ti--) {
+        const t = terms[ti];
+        const tExpiry = t.expiry || end;
+        if (tExpiry <= iso && tExpiry < end) {
+          const intrinsic = t.type === 'CE' ? Math.max(0, spotNow - t.strike) : Math.max(0, t.strike - spotNow);
+          const sign = t.action === 'BUY' ? 1 : -1;
+          const realised = (intrinsic - t.entryPrice) * sign * t.qty * lotSize;
+          bankedGross += realised;
+          const entry92 = { iso, scheduledIso: tExpiry, label: `Weekly hedge settled at expiry ${tExpiry}`, spot: spotNow, closed: [{ action: t.action === 'BUY' ? 'SELL' : 'BUY', type: t.type, strike: t.strike, qty: t.qty, expiry: tExpiry, price: intrinsic, priceSource: 'settlement', entryPrice: t.entryPrice, realisedGross: realised }], opened: [], realisedGross: realised, costs: 0, netCash: sign * intrinsic * t.qty * lotSize, bankedGross, settled: true };
+          adjustmentLedger.push(entry92);
+          settled.push(entry92);
+          terms.splice(ti, 1);
+        }
+      }
+      return settled;
+    };
     let stage = 0; // shared adjustment stage for this trade (see comment above)
     let spot = startSpot, prevSpot = startSpot, prevNet = 0, prevGross = 0, peak = 0, maxDrawdown = 0;
     const rows = [];
@@ -675,7 +696,10 @@
             const idx = terms.findIndex(t => t.action === cl.action && t.type === cl.type && t.strike === cl.strike && (cl.expiry == null || (t.expiry || end) === cl.expiry));
             if (idx < 0) throw new Error(`adjustment "${spec.label}" on ${iso}: no open ${cl.action} ${cl.qty}x ${cl.type} ${cl.strike} leg to close.`);
             const term = terms[idx];
-            const closeQty = Math.min(cl.qty, term.qty);
+            // adjust92: partial close is exact — closing more than the
+            // open qty is an error, never a silent clamp to term.qty.
+            if (cl.qty > term.qty) throw new Error(`adjustment "${spec.label}" on ${iso}: partial-close qty ${cl.qty} exceeds open ${term.action} ${term.qty}x ${term.type} ${term.strike} leg — reduce the close qty (no silent clamp).`);
+            const closeQty = cl.qty;
             const m = markOf(term.type, term.strike, term.expiry || end);
             const sign = term.action === 'BUY' ? 1 : -1;
             const realised = (m.price - term.entryPrice) * sign * closeQty * lotSize;
@@ -762,6 +786,15 @@
       else if (triggerEligible59 && stopThreshold > 0 && cumGrossPnl <= -stopThreshold) closeReason = 'SL';
       else if (triggerEligible59 && profitThreshold > 0 && cumGrossPnl >= profitThreshold) closeReason = 'PT';
       if (closeReason) {
+        // adjust92 SL/PT/close-all settlement bookkeeping: bank any
+        // front leg expiring today before breaking (row cum P&L already
+        // includes its intrinsic mark, so totals stay continuous).
+        const settled92 = settleExpired92(iso, spot);
+        if (settled92.length) {
+          row.bankedGrossPnl = bankedGross;
+          row.adjustmentsToday = (row.adjustmentsToday || []).concat(settled92);
+          row.settledToday92 = settled92;
+        }
         row.closedEarly = true;
         row.closeReason = closeReason;
         row.closeDay = i;
@@ -826,30 +859,19 @@
           maxDrawdown = Math.max(maxDrawdown, peak - cumNetPnl);
         }
       }
-      // adjust61: legs expiring today (weekly hedge before the monthly
-      // expiry) cash-settle at today's intrinsic mark: bank the realised
-      // P&L and remove them so later days never mark an expired leg.
-      // Today's row already includes their intrinsic P&L, so the total
-      // is continuous into tomorrow's banked figure. The final expiry
-      // day needs no settlement bookkeeping (run ends), but banking is
-      // harmless and keeps terms honest.
-      for (let ti = terms.length - 1; ti >= 0; ti--) {
-        const t = terms[ti];
-        const tExpiry = t.expiry || end;
-        if (tExpiry <= iso && tExpiry < end) {
-          const intrinsic = t.type === 'CE' ? Math.max(0, spot - t.strike) : Math.max(0, t.strike - spot);
-          const sign = t.action === 'BUY' ? 1 : -1;
-          const realised = (intrinsic - t.entryPrice) * sign * t.qty * lotSize;
-          bankedGross += realised;
-          adjustmentLedger.push({ iso, scheduledIso: tExpiry, label: `Weekly hedge settled at expiry ${tExpiry}`, spot, closed: [{ action: t.action === 'BUY' ? 'SELL' : 'BUY', type: t.type, strike: t.strike, qty: t.qty, expiry: tExpiry, price: intrinsic, priceSource: 'settlement', entryPrice: t.entryPrice, realisedGross: realised }], opened: [], realisedGross: realised, costs: 0, netCash: sign * intrinsic * t.qty * lotSize, bankedGross, settled: true });
-          terms.splice(ti, 1);
-        }
-      }
+      // adjust61/92: legs expiring today cash-settle (see settleExpired92).
+      settleExpired92(iso, spot);
       rows.push(row);
       prevNet = cumNetPnl;
       prevGross = cumGrossPnl;
       prevSpot = spot;
     }
+    // adjust92: an adjustment dated on a holiday/weekend executes on the
+    // next observed day (scheduledIso labelled in the ledger); if no
+    // observed day remains in the window (or the run closed first) it is
+    // an explicit error, never silently dropped.
+    const undone92 = adjustmentSpecs.filter((spec) => !spec.done);
+    if (undone92.length) throw new Error(`adjustment "${undone92[0].label}" scheduled ${undone92[0].iso} never executed — no observed trading day on/after that date inside the simulation window (holiday/weekend at window end, or the run closed first). Move it to an observed day.`);
     const historicalMarks = rows.reduce((total, row) => total + row.legsData.filter(leg => leg.priceSource === 'historical').length, 0);
     return { rows, entryCost, maxDrawdown, dates: dates.slice(0, rows.length), terms, historicalMarks, adjustmentLedger, bankedGrossPnl: bankedGross };
   }
@@ -1133,44 +1155,78 @@
     const mainExp = isoDay(o.mainExpiryIso) || '';
     const credit = Number(o.credit) || 0;
     const pnl = (o.pnl === null || o.pnl === undefined) ? null : Number(o.pnl);
-    const buyCe = legs.filter((l) => l.action === 'BUY' && l.type === 'CE' && (!isoDay(l.expiry) || !mainExp || isoDay(l.expiry) >= mainExp))
-      .sort((a, b) => b.qty - a.qty)[0];
-    const sellCe = legs.filter((l) => l.action === 'SELL' && l.type === 'CE').sort((a, b) => b.qty - a.qty)[0];
-    const hedge = legs.find((l) => l.action === 'BUY' && l.type === 'CE' && isoDay(l.expiry) && mainExp && isoDay(l.expiry) < mainExp);
+    // adjust92: naked qty nets ALL main-expiry CE legs (split sells /
+    // split buys / defined wing). A front weekly hedge is separate: it
+    // covers only while it lives. The shift leg is the main-expiry buy
+    // BELOW the short (never the wing above it, never the hedge).
+    const isMain92 = (l) => { const e = isoDay(l.expiry); return !e || !mainExp || e === mainExp; };
+    const mainCe = legs.filter((l) => l.type === 'CE' && isMain92(l));
+    const sellQty92 = mainCe.filter((l) => l.action === 'SELL').reduce((t, l) => t + (Number(l.qty) || 0), 0);
+    const buyQty92 = mainCe.filter((l) => l.action === 'BUY').reduce((t, l) => t + (Number(l.qty) || 0), 0);
+    const naked92 = sellQty92 - buyQty92;
+    const sellCe = mainCe.filter((l) => l.action === 'SELL').sort((a, b) => Number(a.strike) - Number(b.strike))[0] || null;
+    const buyCe = mainCe.filter((l) => l.action === 'BUY' && (!sellCe || Number(l.strike) < Number(sellCe.strike)))
+      .sort((a, b) => (Number(b.qty) || 0) - (Number(a.qty) || 0) || Number(a.strike) - Number(b.strike))[0] || null;
+    const hedges92 = legs.filter((l) => l.action === 'BUY' && l.type === 'CE' && isoDay(l.expiry) && mainExp && isoDay(l.expiry) < mainExp);
+    const hedgeQty92 = hedges92.reduce((t, l) => t + (Number(l.qty) || 0), 0);
+    const hedge = hedges92.slice().sort((a, b) => isoDay(a.expiry).localeCompare(isoDay(b.expiry)))[0] || null;
     const weeklies = [...new Set((o.weeklyExpiries || []).map(isoDay).filter(Boolean))].sort();
     const ref = (l) => ({ action: l.action, type: l.type, strike: Number(l.strike), qty: Number(l.qty), expiry: isoDay(l.expiry) || mainExp || undefined });
+    // Book/stop basis is GROSS P&L vs fixed original entry credit, the
+    // same basis as scenario SL/PT and paper figures (labelled gross).
     if (rules.stop3x && credit > 0 && pnl !== null && Number.isFinite(pnl) && pnl <= -3 * credit) {
       return { id: 'stop3x', label: 'Auto stop: close all (3x credit)', closeAll: true,
-        reason: `P&L ${Math.round(pnl)} <= -3x entry credit ${Math.round(credit)} (validated 1:4 stop)` };
+        reason: `Gross P&L ${Math.round(pnl)} <= -3x fixed entry credit ${Math.round(credit)} (validated 1:4 stop; gross, before costs)` };
     }
-    if (rules.book80 && credit > 0 && pnl !== null && Number.isFinite(pnl) && pnl >= 0.8 * credit) {
+    // adjust92: book80 needs day > 7 on paper too (same as backtest plan).
+    const day92 = (o.day !== null && o.day !== undefined) ? Number(o.day)
+      : (o.ageDays !== null && o.ageDays !== undefined) ? Number(o.ageDays) + 1 : null;
+    if (rules.book80 && credit > 0 && pnl !== null && Number.isFinite(pnl) && pnl >= 0.8 * credit
+        && !(day92 !== null && Number.isFinite(day92) && day92 <= 7)) {
       return { id: 'book80', label: 'Auto book profit: close all (80% of credit)', closeAll: true,
-        reason: `P&L ${Math.round(pnl)} >= 80% of entry credit ${Math.round(credit)} (video rule)` };
+        reason: `Gross P&L ${Math.round(pnl)} >= 80% of fixed entry credit ${Math.round(credit)} (video rule; gross, before costs${day92 !== null ? ', day ' + day92 + ' > 7' : ''})` };
     }
-    if (!sellCe || !buyCe || !(sellCe.qty > buyCe.qty)) return null;
+    // Defined wing / no naked main short: no hedge invented, no shift.
+    if (!sellCe || !buyCe || naked92 <= 0) return null; // ratio-style only: a lone short gets no invented hedge
     if (rules.hedge && hedge && today) {
       const hExp = isoDay(hedge.expiry);
-      if (hExp <= shiftDay(today, 1)) {
-        const ne = weeklies.find((w) => w > hExp && (!mainExp || w < mainExp) && w > today);
-        if (ne) return { id: 'rollhedge', label: 'Auto roll weekly hedge', close: [ref(hedge)],
-          open: [{ action: 'BUY', type: 'CE', strike: Number(hedge.strike), qty: Number(hedge.qty), expiry: ne }],
-          reason: `Weekly hedge expires ${hExp} — roll to ${ne} before naked tail returns (video)` };
-        return { id: 'closehedge', label: 'Auto close expiring weekly hedge', close: [ref(hedge)], open: [],
-          reason: `Weekly hedge expires ${hExp} and no later weekly falls before the main expiry` };
+      if (hExp < today) {
+        // Expired hedge: cash-settle intrinsic + remove (paper execute /
+        // scenario settlement), unblocking stop/book on the next check.
+        return { id: 'settlehedge', label: 'Auto settle expired weekly hedge', settle: hedges92.filter((l) => isoDay(l.expiry) < today).map(ref), close: [], open: [],
+          reason: `Weekly hedge expired ${hExp} — cash-settle at intrinsic and remove before any other rule` };
       }
-      return null; // hedge in place and not expiring: wait (shift may still apply below)
+      if (hExp <= shiftDay(today, 1)) {
+        const ne = weeklies.find((w) => w > hExp && w > today && (!mainExp || w < mainExp));
+        if (ne) return { id: 'rollhedge', label: 'Auto roll weekly hedge', close: hedges92.map(ref),
+          open: [{ action: 'BUY', type: 'CE', strike: Number(hedge.strike), qty: naked92, expiry: ne }],
+          reason: `Weekly hedge expires ${hExp} — roll full naked ${naked92}x to ${ne} (DTE>=1) before naked tail returns (video)` };
+        return { id: 'closehedge', label: 'Auto close expiring weekly hedge', close: hedges92.map(ref), open: [],
+          reason: `Weekly hedge expires ${hExp} and no later weekly (DTE>=1) falls before the main expiry` };
+      }
+      if (hedgeQty92 < naked92) {
+        // Insufficient hedge: top up the uncovered qty (same hedge expiry
+        // while it still has DTE>=2, else next weekly DTE>=1).
+        const topQty92 = naked92 - hedgeQty92;
+        const he = hExp > shiftDay(today, 1) ? hExp
+          : (weeklies.find((w) => w > today && (!mainExp || w < mainExp)) || null);
+        if (he) return { id: 'hedge', label: 'Auto top up weekly hedge', close: [],
+          open: [{ action: 'BUY', type: 'CE', strike: Number(sellCe.strike) + 300, qty: topQty92, expiry: he }],
+          reason: `Weekly hedge covers ${hedgeQty92} of ${naked92} naked CE — top up ${topQty92}x at short+300 exp ${he}` };
+      }
+      // Hedge in place and sufficient: fall through — shift stays reachable.
     }
     if (rules.hedge && !hedge && today && mainExp) {
       const he = weeklies.find((w) => w >= shiftDay(today, 5) && w < mainExp) || weeklies.find((w) => w > today && w < mainExp);
       if (he) return { id: 'hedge', label: 'Auto add weekly hedge', close: [],
-        open: [{ action: 'BUY', type: 'CE', strike: Number(sellCe.strike) + 300, qty: Number(sellCe.qty) - Number(buyCe.qty), expiry: he }],
-        reason: `Naked ${sellCe.qty - buyCe.qty}x CE short — weekly hedge at short+300, margin relief (video)` };
+        open: [{ action: 'BUY', type: 'CE', strike: Number(sellCe.strike) + 300, qty: naked92, expiry: he }],
+        reason: `Naked ${naked92}x CE short (main-expiry net) — weekly hedge at short+300 exp ${he} (DTE>=1), margin relief (video)` };
     }
-    if (rules.shift && !(o.done && o.done.shifted) && Number(o.entrySpot) > 0 && Number(o.spot) > 0
+    if (rules.shift && buyCe && !(o.done && o.done.shifted) && Number(o.entrySpot) > 0 && Number(o.spot) > 0
         && Number(o.spot) <= Number(o.entrySpot) - 300) {
       return { id: 'shiftup', label: 'Auto shift bought call up +100', close: [ref(buyCe)],
         open: [{ action: 'BUY', type: 'CE', strike: Number(buyCe.strike) + 100, qty: Number(buyCe.qty), expiry: mainExp || undefined }],
-        reason: `Spot ${Math.round(o.spot)} is 300+ pts below entry ${Math.round(o.entrySpot)} — pocket decayed premium (video; protection moves away)` };
+        reason: `Spot ${Math.round(o.spot)} is 300+ pts below entry ${Math.round(o.entrySpot)} — shift main bought call ${Number(buyCe.strike)} up +100, pocket decayed premium (video; protection moves away)` };
     }
     return null;
   }
@@ -1182,26 +1238,38 @@
   function planAutoAdjustments63(config, rules) {
     const plan = [];
     let shifted = false;
+    let originalCredit92 = null; // fixed original entry credit, excl. hedge
+    const suppressed92 = new Set();
     for (let guard = 0; guard < 24; guard++) {
       const res = scenario({ ...config, adjustments: plan.length ? plan : undefined });
       const rows = res.rows;
       if (!rows.length) break;
       const first = rows[0], endIso = isoDay(config.end);
-      const credit = -(first.legsData.reduce((n, l) => n + l.entryPrice * l.qty * first.lotSize * (l.action === 'BUY' ? 1 : -1), 0));
+      if (originalCredit92 === null) {
+        // Main-expiry legs only: a weekly hedge booked on day 1 (or already
+        // present) must not shrink the credit book/stop are measured on.
+        originalCredit92 = -(first.legsData
+          .filter((l) => !isoDay(l.expiry) || isoDay(l.expiry) === endIso)
+          .reduce((n, l) => n + l.entryPrice * l.qty * first.lotSize * (l.action === 'BUY' ? 1 : -1), 0));
+      }
+      const credit = originalCredit92;
       const weeklies = generateWeeklyExpiries(first.iso, endIso);
       let next = null;
       for (const r of rows) {
         if (!r.legsData || !r.legsData.length) continue;
+        // adjust92: a trigger on a holiday/carried row is SKIPPED to the
+        // next observed row — it neither books on the holiday nor
+        // terminates planning.
+        if (r.triggerEligible === false) continue;
         const d = autoAdjDecision63({
           legs: r.legsData, spot: r.spot, entrySpot: first.startSpot,
-          pnl: r.cumNetPnl, credit, todayIso: r.iso, mainExpiryIso: endIso,
-          weeklyExpiries: weeklies, done: { shifted }, rules
+          pnl: r.cumGrossPnl, credit, todayIso: r.iso, mainExpiryIso: endIso,
+          weeklyExpiries: weeklies, done: { shifted }, rules, day: r.day
         });
         if (!d) continue;
-        // Book-profit needs the trade to have lived a week (video demo
-        // convention); the stop can fire any day.
-        if (d.id === 'book80' && !(r.day > 7)) continue;
-        if (d.id === 'hedge' && r.iso !== first.iso && plan.some((a) => a.label.includes('weekly hedge'))) continue;
+        if (d.id === 'settlehedge') continue; // scenario settles it itself
+        const key92 = r.iso + '|' + d.id;
+        if (suppressed92.has(key92)) continue;
         next = { iso: r.iso, label: d.label.replace(/^Auto /, '').replace(/^./, (c) => c.toUpperCase()),
           ...(d.closeAll ? { closeAll: true } : {}),
           ...(d.close && d.close.length ? { close: d.close } : {}),
@@ -1210,7 +1278,14 @@
         break;
       }
       if (!next) break;
-      if (plan.some((a) => a.iso === next.iso && a.label === next.label)) break; // never loop on one trigger
+      if (plan.some((a) => a.iso === next.iso && a.label === next.label)) {
+        // adjust92: duplicate trigger suppresses only that iso+rule and
+        // planning continues — it does not terminate the whole plan.
+        suppressed92.add(next.iso + '|' + next.label.replace(/^(Add|Top up|Roll|Close|Shift|Book|Stop).*/, (m) => m));
+        suppressed92.add(next.iso + '|hedge'); suppressed92.add(next.iso + '|rollhedge');
+        suppressed92.add(next.iso + '|shiftup'); suppressed92.add(next.iso + '|book80'); suppressed92.add(next.iso + '|stop3x');
+        continue;
+      }
       plan.push(next);
       if (next.closeAll) break;
     }

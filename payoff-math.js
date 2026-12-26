@@ -1111,11 +1111,43 @@
   // is passed in by the caller via ctx.validated and labelled
   // VALIDATED; every other rule here is a heuristic and labelled
   // "Heuristic — not backtested". Never present heuristic as validated.
+  // adjust92: expiry strings arrive as ISO or DD-Mon-YYYY; parse for order.
+  function expiryTime92(v) {
+    if (!v) return null;
+    const str = String(v).trim();
+    let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
+    if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    m = /^(\d{1,2})[- ]([A-Za-z]{3,9})[- ](\d{4})/.exec(str);
+    if (m) {
+      const mon = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[2].slice(0, 3).toLowerCase());
+      if (mon >= 0) return Date.UTC(+m[3], mon, +m[1]);
+    }
+    const t = Date.parse(str);
+    return Number.isFinite(t) ? t : null;
+  }
   function classifyStructure(legs) {
     const ls = (Array.isArray(legs) ? legs : []).filter((l) => l && (l.type === 'CE' || l.type === 'PE' || l.type === 'FUT'));
     if (!ls.length) return 'other';
     const expiries = new Set(ls.map((l) => l.expiry).filter(Boolean));
-    if (expiries.size > 1) return 'calendar';
+    if (expiries.size > 1) {
+      // adjust92: a long front-expiry hedge over a main-expiry structure
+      // (1:4 + weekly hedge) is that structure WITH a hedge, not a
+      // calendar — classifying it calendar made the advisor suggest
+      // rolling/closing the MAIN short. Only a front SHORT (calendar /
+      // diagonal / double-calendar) is a calendar.
+      const times = ls.map((l) => expiryTime92(l.expiry)).filter((t) => t !== null);
+      if (times.length) {
+        const mainT = Math.max(...times);
+        const front = ls.filter((l) => { const t = expiryTime92(l.expiry); return t !== null && t < mainT; });
+        const main = ls.filter((l) => { const t = expiryTime92(l.expiry); return t === null || t === mainT; });
+        if (front.length && main.length && front.every((l) => l.action === 'BUY')
+            && main.some((l) => l.action === 'SELL')) {
+          const fam = classifyStructure(main.map((l) => ({ ...l, expiry: undefined })));
+          if (fam !== 'other' && fam !== 'calendar') return fam;
+        }
+      }
+      return 'calendar';
+    }
     if (ls.some((l) => l.type === 'FUT')) return 'directional';
     const q = (type, action) => ls.filter((l) => l.type === type && l.action === action)
       .reduce((t, l) => t + (Number(l.qty) || 0), 0);
@@ -1139,6 +1171,14 @@
       const bCe = Math.min(...strikes('CE', 'BUY')), bPe = Math.max(...strikes('PE', 'BUY'));
       return bCe === bPe ? 'straddle' : 'strangle';
     }
+    // adjust92: defined ratio BUY1/SELL4/BUY3 has equal total long/short
+    // qty but THREE strikes — it is a (defined) ratio, never a vertical;
+    // the vertical suggestion (BUY inside the wing) was harmful. A true
+    // vertical is one side, equal qty, exactly two strikes.
+    const ceStrikes92 = new Set(ls.filter((l) => l.type === 'CE').map((l) => Number(l.strike)));
+    const peStrikes92 = new Set(ls.filter((l) => l.type === 'PE').map((l) => Number(l.strike)));
+    if ((ceB && ceS && !peB && !peS && ceStrikes92.size >= 3)
+        || (peB && peS && !ceB && !ceS && peStrikes92.size >= 3)) return 'ratio';
     // Vertical: one side, equal long/short qty, different strikes.
     if (((ceB && ceS && ceB === ceS && !peB && !peS) || (peB && peS && peB === peS && !ceB && !ceS))) return 'vertical';
     if (ls.length === 1) return 'directional';
@@ -1248,9 +1288,16 @@
     const nearest = (nearestSpot && bySigma(nearestSpot) <= 0.5) ? nearestSpot : (nearestMoney || nearestSpot);
 
     // ── Suggested adjustment legs by family/situation ──
+    // adjust92: naked excess is a MAIN-expiry quantity; a front weekly
+    // hedge nets only while it lives and must be rolled, not treated as
+    // a permanent wing (and never as a calendar front short).
+    const legTimes92 = legs.map((l) => expiryTime92(l.expiry)).filter((t) => t !== null);
+    const mainT92 = legTimes92.length ? Math.max(...legTimes92) : null;
+    const isMain92 = (l) => { const t = expiryTime92(l.expiry); return t === null || mainT92 === null || t === mainT92; };
+    const frontHedge92 = legs.filter((l) => !isMain92(l) && l.action === 'BUY');
     const excess = (type) => {
-      const s = legs.filter((l) => l.type === type && l.action === 'SELL').reduce((t, l) => t + Number(l.qty || 0), 0);
-      const b = legs.filter((l) => l.type === type && l.action === 'BUY').reduce((t, l) => t + Number(l.qty || 0), 0);
+      const s = legs.filter((l) => l.type === type && l.action === 'SELL' && isMain92(l)).reduce((t, l) => t + Number(l.qty || 0), 0);
+      const b = legs.filter((l) => l.type === type && l.action === 'BUY' && isMain92(l)).reduce((t, l) => t + Number(l.qty || 0), 0);
       return { s, b, net: s - b };
     };
     let suggested = null;
@@ -1258,22 +1305,43 @@
     const dnTested = spot && ((testedPe && spot <= testedPe + 0.25 * (sigma || 400)) || bes.some((be) => spot <= be + 0.25 * (sigma || 400) && be < (testedCe || Infinity)));
     if (family === 'ratio') {
       const ce = excess('CE'), pe = excess('PE');
-      if (ce.net > 0) {
+      const hedgeCeQty92 = frontHedge92.filter((l) => l.type === 'CE').reduce((t, l) => t + Number(l.qty || 0), 0);
+      const hedgePeQty92 = frontHedge92.filter((l) => l.type === 'PE').reduce((t, l) => t + Number(l.qty || 0), 0);
+      if (ce.net > 0 && hedgeCeQty92 >= ce.net) {
+        // Weekly hedge covers the naked qty for now: the adjustment is
+        // rolling THAT hedge before it expires — never closing/rolling
+        // the main short, and no extra wing on top of a full hedge.
+        const h = frontHedge92.find((l) => l.type === 'CE');
+        suggested = { mode: 'roll-hedge', description: 'Weekly hedge BUY ' + hedgeCeQty92 + '× CE ' + Number(h.strike).toLocaleString('en-IN') + ' ' + (h.expiry || '') + ' covers the naked ' + ce.net + '× main short — roll the hedge to the next weekly before it expires (tail returns unrolled); do not close the main short for this.',
+          legs: c.nextExpiry ? [{ action: 'BUY', type: 'CE', strike: Number(h.strike), qty: hedgeCeQty92, expiry: c.nextExpiry }] : [] };
+      } else if (pe.net > 0 && hedgePeQty92 >= pe.net) {
+        const h = frontHedge92.find((l) => l.type === 'PE');
+        suggested = { mode: 'roll-hedge', description: 'Front hedge BUY ' + hedgePeQty92 + '× PE ' + Number(h.strike).toLocaleString('en-IN') + ' ' + (h.expiry || '') + ' covers the naked ' + pe.net + '× main short — roll the hedge before it expires; do not close the main short for this.',
+          legs: c.nextExpiry ? [{ action: 'BUY', type: 'PE', strike: Number(h.strike), qty: hedgePeQty92, expiry: c.nextExpiry }] : [] };
+      } else if (ce.net > 0) {
         const be = bes.filter((x) => spot && x > spot).sort((a, b) => a - b)[0];
-        const k = Math.max(snap50(be || 0), (testedCe || snap50(spot || 0)) + 500);
-        suggested = { mode: 'add', description: 'Cap the call tail: BUY ' + ce.net + '× CE ' + k.toLocaleString('en-IN') + ' (excess shorts) — converts ratio to defined risk above ' + k.toLocaleString('en-IN') + '.',
-          legs: [{ action: 'BUY', type: 'CE', strike: k, qty: ce.net }] };
+        const wingCe92 = Math.max(0, ...legs.filter((l) => l.type === 'CE' && l.action === 'BUY' && isMain92(l)).map((l) => Number(l.strike)));
+        const need92 = ce.net - hedgeCeQty92;
+        const k = Math.max(snap50(be || 0), (testedCe || snap50(spot || 0)) + 500, wingCe92 && testedCe && wingCe92 > testedCe ? wingCe92 : 0);
+        suggested = { mode: 'add', description: (hedgeCeQty92 > 0 ? 'Weekly hedge covers only ' + hedgeCeQty92 + ' of ' + ce.net + ' naked — top up: ' : 'Cap the call tail: ') + 'BUY ' + need92 + '× CE ' + k.toLocaleString('en-IN') + ' (uncovered excess shorts) — defined risk above ' + k.toLocaleString('en-IN') + ' at main expiry.',
+          legs: [{ action: 'BUY', type: 'CE', strike: k, qty: need92 }] };
       } else if (pe.net > 0) {
         const be = bes.filter((x) => spot && x < spot).sort((a, b) => b - a)[0];
-        const k = Math.min(snap50(be || Infinity), (testedPe || snap50(spot || 0)) - 500);
-        suggested = { mode: 'add', description: 'Cap the put tail: BUY ' + pe.net + '× PE ' + k.toLocaleString('en-IN') + ' (excess shorts) — converts ratio to defined risk below ' + k.toLocaleString('en-IN') + '.',
-          legs: [{ action: 'BUY', type: 'PE', strike: k, qty: pe.net }] };
+        const wingPe92 = Math.min(Infinity, ...legs.filter((l) => l.type === 'PE' && l.action === 'BUY' && isMain92(l)).map((l) => Number(l.strike)));
+        const need92 = pe.net - hedgePeQty92;
+        const k = Math.min(snap50(be || Infinity), (testedPe || snap50(spot || 0)) - 500, wingPe92 !== Infinity && testedPe && wingPe92 < testedPe ? wingPe92 : Infinity);
+        suggested = { mode: 'add', description: (hedgePeQty92 > 0 ? 'Front hedge covers only ' + hedgePeQty92 + ' of ' + pe.net + ' naked — top up: ' : 'Cap the put tail: ') + 'BUY ' + need92 + '× PE ' + k.toLocaleString('en-IN') + ' (uncovered excess shorts) — defined risk below ' + k.toLocaleString('en-IN') + ' at main expiry.',
+          legs: [{ action: 'BUY', type: 'PE', strike: k, qty: need92 }] };
+      } else {
+        suggested = { mode: 'add', description: 'Defined ratio — main-expiry longs already cover the shorts (no naked tail); no hedge wing to add. Adjust only at PT/stop or breakeven cross.', legs: [] };
       }
     } else if (family === 'strangle' || family === 'straddle') {
       const ce = excess('CE'), pe = excess('PE');
       const add = [];
-      if (ce.net > 0 && testedCe) add.push({ action: 'BUY', type: 'CE', strike: testedCe + 500, qty: ce.net });
-      if (pe.net > 0 && testedPe) add.push({ action: 'BUY', type: 'PE', strike: testedPe - 500, qty: pe.net });
+      const ceNeed92 = ce.net - frontHedge92.filter((l) => l.type === 'CE').reduce((t, l) => t + Number(l.qty || 0), 0);
+      const peNeed92 = pe.net - frontHedge92.filter((l) => l.type === 'PE').reduce((t, l) => t + Number(l.qty || 0), 0);
+      if (ceNeed92 > 0 && testedCe) add.push({ action: 'BUY', type: 'CE', strike: testedCe + 500, qty: ceNeed92 });
+      if (peNeed92 > 0 && testedPe) add.push({ action: 'BUY', type: 'PE', strike: testedPe - 500, qty: peNeed92 });
       if (add.length) suggested = { mode: 'add', description: 'Add hedge wings 500 pts beyond the shorts — converts naked ' + family + ' to defined-risk condor/fly. Alternative: roll the tested short out for a net credit.', legs: add };
       else if (ce.b || pe.b) suggested = { mode: 'add', description: 'Long ' + family + ': sell a wing against the tested side to cut theta, or close at PT/stop.', legs: [] };
     } else if (family === 'condor' || family === 'butterfly') {
@@ -1297,9 +1365,14 @@
         legs: c.nextExpiry ? [{ action: 'SELL', type: (legs.find(l=>l.action==='SELL')||legs[0]).type, strike: (legs.find(l=>l.action==='SELL')||legs[0]).strike, qty: (legs.find(l=>l.action==='SELL')||legs[0]).qty || 1, expiry: c.nextExpiry }] : [] }; suggested.mode='roll-calendar';
     } else if (family === 'vertical') {
       const type = legs[0].type;
-      const k = type === 'CE' ? snap50((spot || 0) + 500) : snap50((spot || 0) - 500);
-      suggested = { mode: 'add', description: 'Vertical tested: roll the whole spread out to the next expiry for a net credit, or close at stop — do not add legs that invert the spread. Optional hedge: BUY ' + type + ' ' + k.toLocaleString('en-IN') + '.',
-        legs: [{ action: 'BUY', type, strike: k, qty: 1 }] };
+      const short92 = legs.filter((l) => l.type === type && l.action === 'SELL');
+      const shortK92 = short92.length ? (type === 'CE' ? Math.max(...short92.map((l) => Number(l.strike))) : Math.min(...short92.map((l) => Number(l.strike)))) : null;
+      const shortQ92 = short92.reduce((t, l) => t + Number(l.qty || 0), 0) || 1;
+      // adjust92: hedge sits BEYOND the short, never inside the spread.
+      const k = type === 'CE' ? Math.max(snap50((spot || 0) + 500), shortK92 ? shortK92 + 500 : 0)
+        : Math.min(snap50((spot || 0) - 500), shortK92 ? shortK92 - 500 : Infinity);
+      suggested = { mode: 'add', description: 'Vertical tested: roll the whole spread out to the next expiry for a net credit, or close at stop — do not add legs that invert the spread. Optional hedge beyond the short: BUY ' + shortQ92 + '× ' + type + ' ' + k.toLocaleString('en-IN') + '.',
+        legs: [{ action: 'BUY', type, strike: k, qty: shortQ92 }] };
     } else if (family === 'directional') {
       const longCe = legs.some((l) => l.type === 'CE' && l.action === 'BUY');
       suggested = { mode: 'add', description: longCe ? 'Protect the long call: BUY PE below spot, or sell a CE above to convert to a vertical and cut theta.'
@@ -1325,9 +1398,10 @@
       // adjust43: rolls must price CLOSING old legs + banked P&L + costs,
       // and show do-nothing baseline. estNet = true execution net.
       let closeLegs43 = [], banked43 = 0, closeNet43 = 0, closeOk43 = true;
-      if (suggested.mode === 'roll-untested-pe') closeLegs43 = legs.filter((l) => l.type === 'PE');
-      if (suggested.mode === 'roll-untested-ce') closeLegs43 = legs.filter((l) => l.type === 'CE');
-      if (suggested.mode === 'roll-calendar') { const f = legs.filter(l=>l.action==='SELL').sort((a,b)=>String(a.expiry||'').localeCompare(String(b.expiry||'')))[0]; if (f) closeLegs43 = [f]; }
+      if (suggested.mode === 'roll-untested-pe') closeLegs43 = legs.filter((l) => l.type === 'PE' && isMain92(l)); /* adjust92 front hedge never closed by a main-side roll */
+      if (suggested.mode === 'roll-untested-ce') closeLegs43 = legs.filter((l) => l.type === 'CE' && isMain92(l));
+      if (suggested.mode === 'roll-calendar') { const f = legs.filter(l=>l.action==='SELL').sort((a,b)=>(expiryTime92(a.expiry)??Infinity)-(expiryTime92(b.expiry)??Infinity))[0]; if (f) closeLegs43 = [f]; }
+      if (suggested.mode === 'roll-hedge') closeLegs43 = frontHedge92.slice(); /* adjust92 close only the front hedge */
       for (const l of closeLegs43) {
         const q = c.priceFor(l);
         if (q && q.modeled) modeled = true; // adjust45: modelled close counts
@@ -1350,9 +1424,10 @@
       suggested.modeled = modeled;
       if (ok) {
         let combined = legs.concat(pricedNew);
-        if (suggested.mode === 'roll-untested-pe') combined = legs.filter((l) => l.type !== 'PE').concat(pricedNew);
-        if (suggested.mode === 'roll-untested-ce') combined = legs.filter((l) => l.type !== 'CE').concat(pricedNew);
-        if (suggested.mode === 'roll-calendar') { const front = legs.filter(l=>l.action==='SELL').sort((a,b)=>String(a.expiry||'').localeCompare(String(b.expiry||'')))[0]; combined = legs.filter(l=>l!==front).concat(pricedNew); }
+        if (suggested.mode === 'roll-untested-pe') combined = legs.filter((l) => !(l.type === 'PE' && isMain92(l))).concat(pricedNew);
+        if (suggested.mode === 'roll-untested-ce') combined = legs.filter((l) => !(l.type === 'CE' && isMain92(l))).concat(pricedNew);
+        if (suggested.mode === 'roll-calendar') { const front = legs.filter(l=>l.action==='SELL').sort((a,b)=>(expiryTime92(a.expiry)??Infinity)-(expiryTime92(b.expiry)??Infinity))[0]; combined = legs.filter(l=>l!==front).concat(pricedNew); }
+        if (suggested.mode === 'roll-hedge') combined = legs.filter((l) => !frontHedge92.includes(l)).concat(pricedNew);
         const rs = computePayoffStats({ legs: combined, lotSize: lot, spot: spot || legs[0].strike, years, vol: Number(c.ivPct) > 0 ? Number(c.ivPct) / 100 : CONFIG.DEFAULT_IV });
         const bank = closeOk43 ? banked43 - suggested.estCosts : 0;
         suggested.resultMaxProfit = rs.maxProfit === null ? null : rs.maxProfit + bank;
@@ -1663,15 +1738,21 @@
     }
     // Add wing/hedge: buy back the net-short quantity on each side,
     // wingWidth beyond the extreme short strike.
-    const netShort = (type) => Math.max(0, src.filter((l) => l.type === type)
+    // adjust92: naked qty nets MAIN-expiry legs only — a defined wing
+    // already covers its shorts (no extra wing), and a front weekly
+    // hedge does not permanently net the main tail.
+    const rollTimes92 = src.map((l) => expiryTime92(l.expiry)).filter((t) => t !== null);
+    const rollMainT92 = rollTimes92.length ? Math.max(...rollTimes92) : null;
+    const isRollMain92 = (l) => { const t = expiryTime92(l.expiry); return t === null || rollMainT92 === null || t === rollMainT92; };
+    const netShort = (type) => Math.max(0, src.filter((l) => l.type === type && isRollMain92(l))
       .reduce((n, l) => n + (l.action === 'SELL' ? 1 : -1) * Math.abs(Number(l.qty) || 1), 0));
     const wings = [];
     if (netShort('CE') > 0) {
-      const k = Math.max(...src.filter((l) => l.type === 'CE' && l.action === 'SELL').map((l) => Number(l.strike)));
+      const k = Math.max(...src.filter((l) => l.type === 'CE' && l.action === 'SELL' && isRollMain92(l)).map((l) => Number(l.strike)));
       wings.push({ action: 'BUY', type: 'CE', strike: k + wingWidth, qty: netShort('CE'), expiry: opts.currentExpiry || null });
     }
     if (netShort('PE') > 0) {
-      const k = Math.min(...src.filter((l) => l.type === 'PE' && l.action === 'SELL').map((l) => Number(l.strike)));
+      const k = Math.min(...src.filter((l) => l.type === 'PE' && l.action === 'SELL' && isRollMain92(l)).map((l) => Number(l.strike)));
       wings.push({ action: 'BUY', type: 'PE', strike: k - wingWidth, qty: netShort('PE'), expiry: opts.currentExpiry || null });
     }
     if (wings.length && wings.every((w) => w.strike > 0)) {
@@ -1738,7 +1819,7 @@
       if (Number.isFinite(entry)) {
         bankedRealized += (leg.action === 'BUY' ? px - entry : entry - px) * qty * lotSize;
       }
-      execTrades.push({ action: leg.action === 'BUY' ? 'SELL' : 'BUY', type: leg.type, strike: leg.strike, qty, entryPrice: px });
+      execTrades.push({ action: leg.action === 'BUY' ? 'SELL' : 'BUY', type: leg.type, strike: leg.strike, qty, entryPrice: px, expiry: leg.expiry || null });
     }
     const openPriced = [];
     for (const leg of descriptor.openLegs || []) {
@@ -1747,7 +1828,7 @@
       const qty = Math.abs(Number(leg.qty) || 1);
       execNet += (leg.action === 'SELL' ? 1 : -1) * px * qty * lotSize;
       openPriced.push(cloneLeg(leg, { entryPrice: px }));
-      execTrades.push({ action: leg.action, type: leg.type, strike: leg.strike, qty, entryPrice: px });
+      execTrades.push({ action: leg.action, type: leg.type, strike: leg.strike, qty, entryPrice: px, expiry: leg.expiry || null });
     }
     // Result legs: held legs keep entry, opened legs take their exec price
     // (matched in order — openLegs are the tail of resultLegs for adds and
@@ -1758,7 +1839,6 @@
       tail.forEach((leg, i) => { leg.entryPrice = openPriced[i].entryPrice; });
     }
     const priorBanked = Number(c.priorBanked) || 0;
-    const bankedTotal = priorBanked + bankedRealized;
     let stats = { maxProfit: null, maxLoss: null, breakevens: [], pop: null };
     let margin = 0, delta = 0, theta = 0;
     if (resultLegs.length) {
@@ -1777,11 +1857,15 @@
     }
     const estCosts = execTrades.length
       ? computeStrategyCosts(execTrades, lotSize).totals.total : 0;
+    // adjust92: banked/combined are NET of execution costs — a roll or
+    // close cannot hide its costs outside the banked total.
+    const bankedNet = bankedRealized - estCosts;
+    const bankedTotal = priorBanked + bankedNet;
     const tail = tailRisk(resultLegs);
     return {
       id: descriptor.id, label: descriptor.label, kind: descriptor.kind,
       expiry: descriptor.expiry || null, daysAdded: descriptor.daysAdded || 0,
-      execNet, estCosts, bankedRealized, bankedTotal,
+      execNet, estCosts, bankedRealized, bankedNet, bankedTotal, execLegs92: execTrades.map((l) => ({ ...l })),
       resultLegs,
       maxProfit: stats.maxProfit, maxLoss: stats.maxLoss,
       combinedMaxProfit: stats.maxProfit === null ? null : bankedTotal + stats.maxProfit,
@@ -2164,7 +2248,7 @@
     tailRisk,
     optimizerCandidates,
     creditVerdict,
-    classifyStructure,
+    classifyStructure, expiryTime92,
     adjustmentAdvice,
     evaluateCandidate,
     passesOptimizerFilters,
