@@ -3056,6 +3056,7 @@ test('enhance4 strike optimizer: grid, labelling, card match, load as custom', a
   const T = page.ctx.__TEST__;
   T.loadTemplate(CONDOR);
   await flush();
+  page.ctx.document.getElementById('optMinBeDist').value=''; page.ctx.document.getElementById('optMaxBeDist').value=''; // BE default 1300-1500 cleared: this test covers other optimizer features
   T.runStrikeOptimizer();
   const html = el(page, '#optBody').innerHTML;
   assert.match(html, /Optimizer scores are model estimates at current IV, not backtest results\. Validated figures on cards apply to the card's exact strikes only\./);
@@ -3074,6 +3075,7 @@ test('enhance4 strike optimizer: grid, labelling, card match, load as custom', a
   // Ratio: per-group grid, tail flagged, exact card strikes named.
   T.loadTemplate('Long Range 1:4 Call Ratio Spread');
   await flush();
+  page.ctx.document.getElementById('optMinBeDist').value=''; page.ctx.document.getElementById('optMaxBeDist').value=''; // BE default 1300-1500 cleared: this test covers other optimizer features
   T.runStrikeOptimizer();
   const html2 = el(page, '#optBody').innerHTML;
   assert.match(html2, /per-strike-group/);
@@ -3324,6 +3326,7 @@ test('layout6: optimizer + roll show expiry date and DTE (header, summary, rows)
   assert.match(el(page, '#optExpiryLine').textContent, /Expiry: 08-Dec-2026 \(\d+ DTE\)/);
   assert.match(el(page, '#optExpirySummary').textContent, /Expiry 08-Dec-2026/);
   assert.match(el(page, '#rollExpirySummary').textContent, /Expiry 08-Dec-2026/);
+  page.ctx.document.getElementById('optMinBeDist').value=''; page.ctx.document.getElementById('optMaxBeDist').value=''; // BE default 1300-1500 cleared: this test covers other optimizer features
   T.runStrikeOptimizer();
   const opt = el(page, '#optBody').innerHTML;
   assert.match(opt, /for expiry <strong>08-Dec-2026 \(\d+ DTE\)<\/strong>/, 'optimizer results header names expiry');
@@ -3369,6 +3372,7 @@ test('layout7: backtest info never claims Loaded before simulator sync; header d
   assert.match(src, /window\.getBacktestLoadedState = function/, 'simulator exposes loaded state');
   assert.ok(src.includes('const _expTxt = _exps.map') && src.includes('calendar DTE today)` : e;'), 'header desc adds (N DTE)');
   // Expiry column immediately after Strikes (optimizer) / Action (roll).
+  page.ctx.document.getElementById('optMinBeDist').value=''; page.ctx.document.getElementById('optMaxBeDist').value=''; // BE default 1300-1500 cleared: this test covers other optimizer features
   T.runStrikeOptimizer();
   const optHead = el(page, '#optBody').innerHTML.match(/<thead>.*?<\/thead>/)[0];
   assert.ok(optHead.indexOf('>Strikes<') < optHead.indexOf('>Expiry<') && optHead.indexOf('>Expiry<') < optHead.indexOf('POP'), 'optimizer Expiry after Strikes, before POP');
@@ -3414,6 +3418,7 @@ test('layout8: chosen expiry re-prices candidates at that expiry (~model, no sta
   // must be ~model — never the main expiry's live prices.
   el(page, '#optExpirySelect').value = '25-Jan-2027';
   T.setOptExpiry('25-Jan-2027');
+  page.ctx.document.getElementById('optMinBeDist').value=''; page.ctx.document.getElementById('optMaxBeDist').value=''; // BE default 1300-1500 cleared: this test covers other optimizer features
   T.runStrikeOptimizer();
   const html = el(page, '#optBody').innerHTML;
   assert.match(html, /25-Jan-2027 \(\d+ DTE\)<\/td>/, 'candidate rows at chosen expiry');
@@ -3448,6 +3453,7 @@ test('layout8: optimizer strategy selector loads via card path; unlimited max lo
   await flush();
   T.renderOptimizerControls();
   assert.equal(el(page, '#optStrategySelect').value, 'Long Range 1:4 Call Ratio Spread');
+  page.ctx.document.getElementById('optMinBeDist').value=''; page.ctx.document.getElementById('optMaxBeDist').value=''; // BE default 1300-1500 cleared: this test covers other optimizer features
   T.runStrikeOptimizer();
   const html = el(page, '#optBody').innerHTML;
   assert.match(html, /Max Loss \(Min Profit\)/);
@@ -3483,6 +3489,7 @@ test('layout9: optimizer run shows credit verdict column + summary heuristic lab
   assert.equal(T.loadStrategyFromSelector(CONDOR), true);
   await flush();
   el(page, '#optRange').value = '1000';
+  page.ctx.document.getElementById('optMinBeDist').value=''; page.ctx.document.getElementById('optMaxBeDist').value=''; // BE default 1300-1500 cleared: this test covers other optimizer features
   T.runStrikeOptimizer();
   const html = el(page, '#optBody').innerHTML;
   assert.match(html, /Credit verdict/, 'verdict column header');
@@ -5836,6 +5843,8 @@ test('adjust50: max/min profit filter (list) + optimizer filter + leg analysis',
   assert.ok(info.includes('Min Profit (Max Loss)'),'min profit labelled');
   // Optimizer: leg analysis + profit filter disclosure + empty-result honesty.
   T.loadTemplate(CONDOR); await flush();
+  page.ctx.document.getElementById('optMinBeDist').value='';
+  page.ctx.document.getElementById('optMaxBeDist').value='';
   page.ctx.document.getElementById('optMinMaxProfit').value='';
   page.ctx.document.getElementById('optMinMinProfit').value='-100000';
   T.runStrikeOptimizer();
@@ -5854,10 +5863,19 @@ test('adjust50: max/min profit filter (list) + optimizer filter + leg analysis',
 
 test('BE 1300-1500 optimizer filter: inputs, preset, empty-result honesty (research)', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['optMinBeDist','optMaxBeDist','optBePresetBtn','BE 1300–1500 + MaxP ≥ ₹15,000','passesOptimizerFilters','pts nearest'])
+  for(const x of ['optMinBeDist','optMaxBeDist','optBePresetBtn','optBeClearBtn','optBeResetBtn','algoMinBeDist','algoMaxBeDist','algoMinMaxProfit','algoMinCredit','algoBePresetBtn','algoBeClearBtn','algoBeResetBtn','Min BE pts','Max BE pts','Clear BE filter','Reset BE 1300–1500','BE 1300–1500 + MaxP ≥ ₹15,000','passesOptimizerFilters','pts nearest','TAIL RISK (unlimited)'])
     assert.ok(src.includes(x),'needle '+x);
+  assert.ok(/id="optMinBeDist"[^>]*value="1300"/.test(src),'optimizer Min BE default 1300');
+  assert.ok(/id="optMaxBeDist"[^>]*value="1500"/.test(src),'optimizer Max BE default 1500');
+  assert.ok(/id="algoMinBeDist"[^>]*value="1300"/.test(src),'finder Min BE default 1300');
+  assert.ok(/id="algoMaxBeDist"[^>]*value="1500"/.test(src),'finder Max BE default 1500');
+  assert.ok(/id="algoMinMaxProfit"[^>]*value="15000"/.test(src),'finder MaxP default 15000');
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
   const T = page.ctx.__TEST__;
+  assert.equal(page.ctx.document.getElementById('optMinBeDist').value,'1300','DOM Min BE default');
+  assert.equal(page.ctx.document.getElementById('optMaxBeDist').value,'1500','DOM Max BE default');
+  assert.equal(page.ctx.document.getElementById('algoMinBeDist').value,'1300','finder DOM Min BE default');
+  assert.equal(page.ctx.document.getElementById('algoMaxBeDist').value,'1500','finder DOM Max BE default');
   T.loadTemplate(CONDOR); await flush();
   page.ctx.document.getElementById('optMinBeDist').value='100000';
   page.ctx.document.getElementById('optMaxBeDist').value='';

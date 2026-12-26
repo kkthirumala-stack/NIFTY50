@@ -3650,10 +3650,12 @@ html,body{max-width:100%;overflow-x:clip}
                 <label class="field tight"><span>BE σ</span><input id="optWBe" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
                 <label class="field tight" title="Keep only candidates whose expiry max profit is at least this (₹). Unlimited passes. Empty = off."><span>Max Profit ≥ ₹</span><input id="optMinMaxProfit" type="number" step="1000" placeholder="off" style="width:96px;"></label>
                 <label class="field tight" title="Keep only candidates whose min profit (worst expiry payoff / max loss) is at least this (₹, e.g. -30000). Uncapped loss fails. Empty = off."><span>Min Profit ≥ ₹</span><input id="optMinMinProfit" type="number" step="1000" placeholder="off" style="width:96px;"></label>
-                <label class="field tight" title="Keep only candidates whose NEAREST expiry breakeven is at least this many pts from spot. No breakeven fails. Empty = off. Research/model filter — not validated."><span>Nearest BE ≥ pts</span><input id="optMinBeDist" type="number" min="0" step="50" placeholder="off" style="width:84px;"></label>
-                <label class="field tight" title="Keep only candidates whose NEAREST expiry breakeven is at most this many pts from spot. Empty = off."><span>Nearest BE ≤ pts</span><input id="optMaxBeDist" type="number" min="0" step="50" placeholder="off" style="width:84px;"></label>
+                <label class="field tight" title="Keep only candidates whose NEAREST expiry breakeven is at least this many pts from spot. No breakeven fails. Empty = off. Research/model filter — not validated."><span>Min BE pts</span><input id="optMinBeDist" type="number" min="0" step="50" value="1300" placeholder="off" style="width:84px;"></label>
+                <label class="field tight" title="Keep only candidates whose NEAREST expiry breakeven is at most this many pts from spot. Empty = off."><span>Max BE pts</span><input id="optMaxBeDist" type="number" min="0" step="50" value="1500" placeholder="off" style="width:84px;"></label>
                 <label class="field tight" title="Reject candidates with an unlimited tail (either side)."><span>Defined risk only</span><input id="optDefinedOnly" type="checkbox"></label>
                 <button class="btn" id="optBePresetBtn" type="button" title="Research preset: nearest BE 1300–1500 pts from spot and max profit at least ₹15,000 per set. Model candidates only — backtest before any deploy decision.">BE 1300–1500 + MaxP ≥ ₹15,000</button>
+                <button class="btn" id="optBeClearBtn" type="button" title="Clear Min/Max BE pts (empty = BE filter off); credit/max-profit filters stay as set">Clear BE filter</button>
+                <button class="btn" id="optBeResetBtn" type="button" title="Reset BE filter to Min 1300 / Max 1500 pts from spot">Reset BE 1300–1500</button>
                 <button class="btn primary" id="optRunBtn" type="button">Run optimizer</button>
               </div>
               <div id="optBody" style="font-size:12px;">Load a strategy, then run the optimizer. Grid: ≤3 distinct strike groups shift independently (±range; step scales 50/100/150 pts at ±500/±1000/±1500 so sets stay ≤9,261); larger structures use shift-all (100-pt steps) × widen/narrow (50-pt steps).</div>
@@ -5703,15 +5705,22 @@ html,body{max-width:100%;overflow-x:clip}
             <label class="field tight"><span>Risk Bias</span><select id="algoRisk" style="min-width:160px;"><option value="defined">Defined Risk (Credit/Debit Spreads)</option><option value="undefined">Undefined Risk (Naked/Straddle)</option><option value="hedged">Hedged (Collars/Wings)</option></select></label>
             <label class="field tight"><span>Directional Bias</span><select id="algoDir" style="min-width:160px;"><option value="none">None (Non-directional)</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option></select></label>
             <label class="field tight"><span>Min POP %</span><select id="algoPop" style="min-width:160px;"><option value="70">70%+</option><option value="80">80%+</option><option value="85">85%+</option><option value="90">90%+</option></select></label>
+            <label class="field tight" title="Nearest breakeven at least this many pts from spot. Empty = off."><span>Min BE pts</span><input id="algoMinBeDist" type="number" min="0" step="50" value="1300" placeholder="off" style="min-width:110px;"></label>
+            <label class="field tight" title="Nearest breakeven at most this many pts from spot. Empty = off."><span>Max BE pts</span><input id="algoMaxBeDist" type="number" min="0" step="50" value="1500" placeholder="off" style="min-width:110px;"></label>
+            <label class="field tight" title="Max profit at least this ₹ per set. Unlimited passes. Empty = off."><span>Max Profit ≥ ₹</span><input id="algoMinMaxProfit" type="number" step="1000" value="15000" placeholder="off" style="min-width:120px;"></label>
+            <label class="field tight" title="Net credit at least this ₹ per set. Empty = off (BE band already requires credit &gt; 0)."><span>Net Credit ≥ ₹</span><input id="algoMinCredit" type="number" step="1000" placeholder="off" style="min-width:120px;"></label>
             <label class="field tight"><span>Max Legs</span><select id="algoLegs" style="min-width:160px;"><option value="4">4 legs max</option><option value="8">8 legs max</option><option value="12">12 legs max</option><option value="24">24 legs max</option></select></label>
           </div>
           <button class="btn primary" id="algoFindBtn" type="button" style="margin-top:12px;">Find Trading Opportunities</button>
+          <button class="btn" id="algoBePresetBtn" type="button" style="margin-top:12px;" title="Set Min BE 1300 / Max BE 1500 pts and Max Profit ≥ ₹15,000, then find">BE 1300–1500 + MaxP ≥ ₹15,000</button>
+          <button class="btn" id="algoBeClearBtn" type="button" style="margin-top:12px;" title="Clear Min/Max BE pts (empty = BE filter off)">Clear BE filter</button>
+          <button class="btn" id="algoBeResetBtn" type="button" style="margin-top:12px;" title="Reset BE filter to Min 1300 / Max 1500 pts">Reset BE 1300–1500</button>
           <div id="algoResults" style="margin-top:16px;">
             <div class="table-wrap">
             <table class="payoff-table" id="algoTable" style="font-size:10px; margin-top:8px;">
               <thead>
                 <tr>
-                  <th scope="col">Strategy</th><th scope="col" class="num">Legs</th><th scope="col" class="num">POP %</th><th scope="col" class="num">Net Credit</th><th scope="col" class="num">Max Profit</th><th scope="col" class="num">Max Loss</th><th scope="col" class="num">BE Range</th><th scope="col" class="num">Action</th>
+                  <th scope="col">Strategy</th><th scope="col" class="num">Legs</th><th scope="col" class="num">POP %</th><th scope="col" class="num">Net Credit</th><th scope="col" class="num">Max Profit</th><th scope="col" class="num">Max Loss</th><th scope="col" class="num">BE Range / nearest BE pts</th><th scope="col" class="num">Action</th>
                 </tr>
               </thead>
               <tbody id="algoBody"></tbody>
@@ -10434,6 +10443,10 @@ html,body{max-width:100%;overflow-x:clip}
           else { const ob88 = $('#optBody'); if (ob88) ob88.innerHTML = '<div class="muted" style="font-size:11px;">BE 1300–1500 preset set: Nearest BE 1300–1500 pts from spot and Max Profit ≥ ₹15,000 per set (research/model filter, not validated). No legs loaded yet — load a strategy, then Run optimizer.</div>'; }
         } catch (e) { console.warn('optBePreset failed:', e); }
       });
+      // BE filter defaults 1300-1500 (also value= attrs; JS covers restored DOM).
+      [['#optMinBeDist','1300'],['#optMaxBeDist','1500'],['#algoMinBeDist','1300'],['#algoMaxBeDist','1500'],['#algoMinMaxProfit','15000']].forEach(([sel89,v89])=>{const e89=$(sel89); if(e89 && e89.value==='') e89.value=v89;});
+      $('#optBeClearBtn')?.addEventListener('click', () => { const a=$('#optMinBeDist'),b=$('#optMaxBeDist'); if(a)a.value=''; if(b)b.value=''; if (__optResults.length && state.legs.length) { try { runStrikeOptimizer(); } catch(e){ console.warn('optBeClear failed:',e); } } });
+      $('#optBeResetBtn')?.addEventListener('click', () => { const a=$('#optMinBeDist'),b=$('#optMaxBeDist'); if(a)a.value='1300'; if(b)b.value='1500'; if (state.legs.length) { try { runStrikeOptimizer(); } catch(e){ console.warn('optBeReset failed:',e); } } });
       $('#optStrategySearch')?.addEventListener('input', () => { try { renderOptimizerControls(); } catch (e) { console.warn('renderOptimizerControls failed:', e); } });
       $('#optStrategySelect')?.addEventListener('change', (e) => {
         try {
@@ -24958,6 +24971,9 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         const dir = $('#algoDir').value;
         const minPop = Number($('#algoPop').value);
         const maxLegs = Number($('#algoLegs').value);
+        const algoNum89 = (id) => { const v = document.getElementById(id)?.value; return (v === '' || v == null || !Number.isFinite(Number(v))) ? null : Number(v); };
+        const algoMinBe89 = algoNum89('algoMinBeDist'), algoMaxBe89 = algoNum89('algoMaxBeDist');
+        const algoMinMaxP89 = algoNum89('algoMinMaxProfit'), algoMinCredit89 = algoNum89('algoMinCredit');
 
         const spot = getSpot();
         if (!(spot > 1000)) { $('#algoBody').innerHTML = '<tr><td colspan="8">No spot yet — refresh the chain first. Nothing ranked on an invented spot.</td></tr>'; return; } /* audit88 */
@@ -24983,6 +24999,8 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
           const defined = !ev.upsideUnlimited && !ev.downsideUnlimited;
           if (risk === 'defined' && !defined) return false;
           if (risk === 'undefined' && defined) return false;
+          if (!PayoffMath.passesOptimizerFilters(ev, { minBeDist: algoMinBe89, maxBeDist: algoMaxBe89, minMaxProfit: algoMinMaxP89, requireCredit: algoMinBe89 != null || algoMaxBe89 != null })) return false;
+          if (algoMinCredit89 != null && !(ev.netPremium >= algoMinCredit89)) return false;
           return true;
         }).filter(({ t }) => {
           const name = t.name.toLowerCase();
@@ -25001,14 +25019,17 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
             <td class="num">₹${Math.round(ev.netPremium).toLocaleString('en-IN')}</td>
             <td class="num positive">${money(ev.maxProfit)}</td>
             <td class="num negative">${money(ev.maxLoss)}</td>
-            <td class="num">${ev.breakevens.length ? ev.breakevens.map(be => Math.round(be).toLocaleString('en-IN')).join(' / ') : '--'}</td>
+            <td class="num">${ev.breakevens.length ? ev.breakevens.map(be => Math.round(be).toLocaleString('en-IN')).join(' / ') : '--'}${ev.nearestBeDist != null ? `<br><span class="muted">${Math.round(ev.nearestBeDist).toLocaleString('en-IN')} pts nearest</span>` : '<br><span class="muted">no BE</span>'}<br><span class="muted">${(!ev.upsideUnlimited && !ev.downsideUnlimited) ? 'defined risk' : 'TAIL RISK (unlimited)'}</span></td>
             <td><button class="btn small primary" onclick="loadStrategyFromBacktest('${t.name.replace(/'/g, "\\'")}')" style="padding:2px 6px; font-size:10px;">Load</button></td>
           </tr>`).join('')
-          : '<tr><td colspan="8">No priced candidate passes these filters at the selected expiry — relax POP/risk or load that expiry chain. Nothing is estimated from template targets.</td></tr>';
-        $('#algoInsight').textContent = `Found ${candidates.length} priced opportunities matching: ${view} view, ${risk} risk, ${dir} bias, POP ≥${minPop}% (~model POP, not a win rate), ≤${maxLegs} legs. Spot ${Math.round(spot).toLocaleString('en-IN')}, expiry ${state.expiry || '--'}; credit/max/BE are expiry extremes at live-or-~model entry prices, not backtest results.`;
+          : `<tr><td colspan="8">No priced candidate passes these filters at the selected expiry — Nearest BE ${algoMinBe89 == null ? 'off' : algoMinBe89 + ' pts'}–${algoMaxBe89 == null ? 'off' : algoMaxBe89 + ' pts'} from spot, Max Profit ≥ ${algoMinMaxP89 == null ? 'off' : '₹' + algoMinMaxP89.toLocaleString('en-IN')}, Net Credit ≥ ${algoMinCredit89 == null ? 'off' : '₹' + algoMinCredit89.toLocaleString('en-IN')}. Relax/clear a bound (empty = off) or load that expiry chain. Nothing is estimated from template targets.</td></tr>`;
+        $('#algoInsight').textContent = `Found ${candidates.length} priced opportunities matching: ${view} view, ${risk} risk, ${dir} bias, POP ≥${minPop}% (~model POP, not a win rate), ≤${maxLegs} legs, Nearest BE ${algoMinBe89 == null ? 'off' : algoMinBe89 + ' pts'}–${algoMaxBe89 == null ? 'off' : algoMaxBe89 + ' pts'} from spot, Max Profit ≥ ${algoMinMaxP89 == null ? 'off' : '₹' + algoMinMaxP89.toLocaleString('en-IN')}, Net Credit ≥ ${algoMinCredit89 == null ? 'off' : '₹' + algoMinCredit89.toLocaleString('en-IN')} (research/model filter, not validated). Spot ${Math.round(spot).toLocaleString('en-IN')}, expiry ${state.expiry || '--'}; credit/max/BE are expiry extremes at live-or-~model entry prices, not backtest results.`;
         $('#algoInsight').className = 'status-line';
       }
       $('#algoFindBtn')?.addEventListener('click', findTradeOpportunities);
+      $('#algoBePresetBtn')?.addEventListener('click', () => { const set89=(id,v)=>{const e=document.getElementById(id); if(e)e.value=v;}; set89('algoMinBeDist','1300'); set89('algoMaxBeDist','1500'); set89('algoMinMaxProfit','15000'); findTradeOpportunities(); });
+      $('#algoBeClearBtn')?.addEventListener('click', () => { ['algoMinBeDist','algoMaxBeDist'].forEach(id=>{const e=document.getElementById(id); if(e)e.value='';}); });
+      $('#algoBeResetBtn')?.addEventListener('click', () => { const a=document.getElementById('algoMinBeDist'),b=document.getElementById('algoMaxBeDist'); if(a)a.value='1300'; if(b)b.value='1500'; });
 
       // ── Futures Dashboard & Heatmap ──
       function updateFuturesData() {
