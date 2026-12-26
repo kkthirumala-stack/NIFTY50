@@ -25528,8 +25528,13 @@ window.runStrategyComparison = function() {
     const maxProfit = stats.maxProfit;
     const rr = stats.maxLossUnlimited ? '— (unlimited loss)' : (stats.maxProfitUnlimited ? '∞ (unlimited profit)' : ((maxProfit != null && maxLoss && maxLoss !== 0) ? (maxProfit / Math.abs(maxLoss)).toFixed(2) : 'not calculated')); /* adjust82 flags carried, null never guessed */
     return { name: t.name, pop: stats.pop, maxProfit, maxLoss, maxProfitUnlimited: !!stats.maxProfitUnlimited, maxLossUnlimited: !!stats.maxLossUnlimited, credit, rr, legs: t.legs.length };
-  });
-  const html = '<table class="payoff-table" style="width:100%; font-size:11px;"><thead><tr><th scope="col">Metric</th>' +
+   });
+   const finiteProfit = rows.filter(r => Number.isFinite(r.maxProfit));
+   const finiteReward = rows.filter(r => !r.maxLossUnlimited && !r.maxProfitUnlimited && Number.isFinite(r.maxProfit) && Number.isFinite(r.maxLoss) && r.maxLoss < 0);
+   const bestProfit = finiteProfit.sort((a, b) => b.maxProfit - a.maxProfit)[0];
+   const bestPop = rows.filter(r => Number.isFinite(r.pop)).sort((a, b) => b.pop - a.pop)[0];
+   const bestReward = finiteReward.sort((a, b) => (b.maxProfit / Math.abs(b.maxLoss)) - (a.maxProfit / Math.abs(a.maxLoss)))[0];
+   const html = '<table class="payoff-table" style="width:100%; font-size:11px;"><thead><tr><th scope="col">Metric</th>' +
     rows.map(r => '<th scope="col">' + pfEsc(r.name) + '</th>').join('') + '</tr></thead><tbody>' +
     ['POP','Max Profit','Max Loss','Credit/Debit','Risk/Reward','Legs'].map(m => {
       const vals = rows.map(r => {
@@ -25543,7 +25548,13 @@ window.runStrategyComparison = function() {
       return '<tr><td><strong>' + m + '</strong></td>' + vals.map(v=>'<td class="num">' + v + '</td>').join('') + '</tr>';
     }).join('') + '</tbody></table>';
   const basis = '<div style="font-size:11px; color:var(--muted); margin-bottom:6px;">Priced at ' + pfEsc(state.expiry || '—') + ' (' + Math.round(years * 365) + ' DTE), ATM IV ' + (vol * 100).toFixed(1) + '% — ~model premiums at current spot/IV (IV source: ' + (chainAtmIvDecimal(state.chain, state.expiry) === null ? 'default 15% — not live' : pfEsc(PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label)) + ').</div>';
-  document.getElementById('cmpResult').innerHTML = basis + html;
+   const badge = (label, row, value) => row ? '<span style="display:inline-flex;align-items:center;gap:4px;padding:5px 8px;border:1px solid var(--border);border-radius:999px;background:var(--panel-alt);font-size:10.5px;"><strong>' + label + '</strong> ' + pfEsc(row.name) + ' <span style="color:var(--muted);">(' + value + ')</span></span>' : '';
+   const summary = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;">' +
+     badge('Max profit', bestProfit, bestProfit ? '+' + Math.round(bestProfit.maxProfit).toLocaleString('en-IN') : '') +
+     badge('Highest POP', bestPop, bestPop ? bestPop.pop.toFixed(1) + '%' : '') +
+     badge('Best defined R:R', bestReward, bestReward ? (bestReward.maxProfit / Math.abs(bestReward.maxLoss)).toFixed(2) + 'x' : '') +
+     '</div>';
+   document.getElementById('cmpResult').innerHTML = basis + summary + html;
 };
 
 window.runAIRecommendations = function() {
