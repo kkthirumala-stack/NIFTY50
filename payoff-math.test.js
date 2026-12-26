@@ -661,6 +661,17 @@ test('enhance4 optimizer scoring: metrics, tail flag, ranking, unpriced null', (
   assert.ok(ev.pop > 50 && ev.pop < 100);
   assert.ok(ev.netPremium > 0, 'ratio is a credit at these strikes/IV');
   assert.ok(ev.margin > 0 && ev.beSigma > 0 && ev.modeledCount === 2 && ev.liveCount === 0);
+  assert.ok(ev.nearestBe > 25600 && ev.nearestBeDist > 0, 'nearest BE + distance pts');
+  // BE-distance + profit hard filter (research): band inclusive, off = pass.
+  const f = { minBeDist: 1300, maxBeDist: 1500, minMaxProfit: 15000 };
+  assert.equal(PM.passesOptimizerFilters({ nearestBeDist: 1300, maxProfit: 15000, maxLoss: -1 }, f), true, 'band edges inclusive');
+  assert.equal(PM.passesOptimizerFilters({ nearestBeDist: 1500, maxProfit: null, maxLoss: null }, f), true, 'unlimited max profit passes floor');
+  assert.equal(PM.passesOptimizerFilters({ nearestBeDist: 1299, maxProfit: 99999, maxLoss: -1 }, f), false, 'BE too near fails');
+  assert.equal(PM.passesOptimizerFilters({ nearestBeDist: 1501, maxProfit: 99999, maxLoss: -1 }, f), false, 'BE too far fails');
+  assert.equal(PM.passesOptimizerFilters({ nearestBeDist: 1400, maxProfit: 14999, maxLoss: -1 }, f), false, 'max profit below 15000 fails');
+  assert.equal(PM.passesOptimizerFilters({ nearestBeDist: null, maxProfit: 99999, maxLoss: -1 }, f), false, 'no BE fails active band');
+  assert.equal(PM.passesOptimizerFilters({ nearestBeDist: null, maxProfit: 1, maxLoss: null }, {}), true, 'empty bounds = off');
+  assert.equal(PM.passesOptimizerFilters({ nearestBeDist: 1400, maxProfit: 99999, maxLoss: null }, { ...f, minMinProfit: -30000 }), false, 'uncapped loss fails min-profit floor');
   assert.equal(PM.evaluateCandidate(ratio, { ...ctx, priceFor: () => null }), null,
     'unpriced leg -> whole candidate null, never zero');
   const gen = PM.optimizerCandidates(ratio, { range: 250 });
@@ -1049,4 +1060,30 @@ test('master-fix: optimizer calendar front-expiry stats + segment tail', () => {
   const wing=[{action:'BUY',type:'CE',strike:25900,qty:1},{action:'SELL',type:'CE',strike:26400,qty:4},{action:'BUY',type:'CE',strike:27600,qty:3}];
   assert.equal(P.tailRisk(wing,[45/365,45/365,7/365]).upsideUnlimited,true,'weekly wing expires, tail unlimited after');
   assert.equal(P.tailRisk(wing,[45/365,45/365,45/365]).upsideUnlimited,false);
+});
+
+test('adjust87 audit: BE 1300-1500 band — no breakeven fails ANY active bound', () => {
+  // Number(null) === 0 must not let a no-BE candidate pass a max-only band
+  // (0 <= 1500). The comment in passesOptimizerFilters already promises
+  // "No breakeven fails an active BE band" — pin it for every bound shape.
+  const noBe = { nearestBeDist: null, maxProfit: 99999, maxLoss: -1 };
+  assert.equal(P.passesOptimizerFilters(noBe, { minBeDist: 1300, maxBeDist: 1500 }), false, 'both bounds');
+  assert.equal(P.passesOptimizerFilters(noBe, { maxBeDist: 1500 }), false, 'max-only band, no BE');
+  assert.equal(P.passesOptimizerFilters(noBe, { minBeDist: 1300 }), false, 'min-only band, no BE');
+  assert.equal(P.passesOptimizerFilters({ ...noBe, nearestBeDist: undefined }, { maxBeDist: 1500 }), false, 'undefined BE, max-only');
+  assert.equal(P.passesOptimizerFilters({ ...noBe, nearestBeDist: NaN }, { maxBeDist: 1500 }), false, 'NaN BE, max-only');
+  assert.equal(P.passesOptimizerFilters({ ...noBe, nearestBeDist: '' }, { maxBeDist: 1500 }), false, 'empty BE is not 0 pts');
+  // Inverted / nonsense bounds never silently pass everything.
+  assert.equal(P.passesOptimizerFilters({ nearestBeDist: 1400, maxProfit: 1, maxLoss: -1 },
+    { minBeDist: 1500, maxBeDist: 1300 }), false, 'inverted band matches nothing');
+  assert.equal(P.passesOptimizerFilters({ nearestBeDist: 1400, maxProfit: 1, maxLoss: -1 },
+    { minBeDist: 'abc', maxBeDist: 1500 }), true, 'non-numeric bound = off, max still applies');
+  // Nearest, not any: evaluateCandidate reports the NEAREST breakeven.
+  const priceFor = (l) => ({ price: 0, modeled: true });
+  const ev = P.evaluateCandidate([
+    { action: 'SELL', type: 'PE', strike: 24200, qty: 1 },
+    { action: 'SELL', type: 'CE', strike: 27000, qty: 1 },
+  ], { spot: 25600, lotSize: 65, vol: 0.13, yearsList: 45 / 365, priceFor });
+  assert.ok(ev && Math.abs(ev.nearestBeDist - 1400) < 1,
+    'nearest BE is the -1400 put side, not the +1400 call side tie / far side: ' + (ev && ev.nearestBeDist));
 });

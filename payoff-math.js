@@ -1496,6 +1496,10 @@
     const sigma = Number(c.sigma) > 0 ? Number(c.sigma) : spot * vol * Math.sqrt(Math.max(0.001, mixedExpiry?frontYears:years));
     const beSigma = (stats.breakevens.length && sigma > 0)
       ? Math.min(...stats.breakevens.map((be) => Math.abs(be - spot) / sigma)) : null;
+    // BE-distance filter (research): nearest expiry breakeven to spot, pts.
+    const nearestBe = stats.breakevens.length
+      ? stats.breakevens.reduce((a, b) => Math.abs(b - spot) < Math.abs(a - spot) ? b : a) : null;
+    const nearestBeDist = nearestBe === null ? null : Math.abs(nearestBe - spot);
     let delta = 0, theta = 0;
     priced.forEach((leg, i) => {
       const g = optionGreeks(leg.type, spot, leg.strike, Math.max(0.0001, yearsList[i]), vol);
@@ -1514,12 +1518,36 @@
       margin,
       rewardRisk: (stats.maxProfit !== null && stats.maxLoss !== null && stats.maxLoss < 0)
         ? stats.maxProfit / Math.abs(stats.maxLoss) : null,
-      beSigma,
+      beSigma, nearestBe, nearestBeDist,
       delta, theta,
       upsideUnlimited: tail.upsideUnlimited,
       downsideUnlimited: tail.downsideUnlimited,
       modeledCount, liveCount, mixedExpiry, horizonYears: mixedExpiry?frontYears:years, statsBasis: mixedExpiry?'front-expiry, far legs ~model':'expiry'
     };
+  }
+
+  // Optimizer hard filters (research/model candidates, never validated):
+  // nearest-BE distance band in pts + max-profit floor + min-profit
+  // (max-loss) floor. null/undefined bound = off. No breakeven fails an
+  // active BE band; maxProfit null = Unlimited passes a floor;
+  // maxLoss null = uncapped fails a min-profit floor.
+  function passesOptimizerFilters(ev, filters) {
+    if (!ev) return false;
+    const f = filters || {};
+    const bound = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+    const minBe = bound(f.minBeDist), maxBe = bound(f.maxBeDist);
+    const minMaxP = bound(f.minMaxProfit), minMinP = bound(f.minMinProfit);
+    if (minBe !== null || maxBe !== null) {
+      const rawBe = ev.nearestBeDist;
+      if (rawBe === null || rawBe === undefined || (typeof rawBe === 'string' && rawBe.trim() === '')) return false;
+      const d = Number(rawBe);
+      if (!Number.isFinite(d)) return false;
+      if (minBe !== null && d < minBe) return false;
+      if (maxBe !== null && d > maxBe) return false;
+    }
+    if (minMaxP !== null && (ev.maxProfit === null || ev.maxProfit === undefined ? Infinity : ev.maxProfit) < minMaxP) return false;
+    if (minMinP !== null && (ev.maxLoss === null || ev.maxLoss === undefined ? -Infinity : ev.maxLoss) < minMinP) return false;
+    return true;
   }
 
   // Rank evaluated candidates by a transparent criterion. Single-metric
@@ -2135,6 +2163,7 @@
     classifyStructure,
     adjustmentAdvice,
     evaluateCandidate,
+    passesOptimizerFilters,
     rankCandidates,
     buildRollCandidates,
     evaluateRollCandidate,

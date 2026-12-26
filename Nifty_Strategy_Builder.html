@@ -2419,7 +2419,34 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
   .view-data-state .vds-actions,.view-data-state .vds-bars{grid-column:1 / -1}
   .view-data-state .vds-icon{grid-row:1 / span 2}
 }
-</style><style id="masterFix86">.strategy-tag{flex-wrap:wrap!important;height:auto!important}.strategy-tag .sl-name-text{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:break-word}.metric .k,.metric .v,.strategy-list-row .sl-stat .v{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}.strategy-detail71,.strategy-detail71 .info-load-btn,#positionsPanel,#viewPayoff{scroll-margin-top:190px}body.floatDim80 #railToggle79{opacity:.16!important;pointer-events:none!important}body.floatDim80 #railToggle79:hover,body.floatDim80 #railToggle79:focus-visible{opacity:1!important;pointer-events:auto!important}.adj-scroll84{scroll-padding-right:170px}</style></head>
+</style><style id="masterFix86">.strategy-tag{flex-wrap:wrap!important;height:auto!important}.strategy-tag .sl-name-text{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:break-word}.metric .k,.metric .v,.strategy-list-row .sl-stat .v{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}.strategy-detail71,.strategy-detail71 .info-load-btn,#positionsPanel,#viewPayoff{scroll-margin-top:190px}body.floatDim80 #railToggle79{opacity:.16!important;pointer-events:none!important}body.floatDim80 #railToggle79:hover,body.floatDim80 #railToggle79:focus-visible{opacity:1!important;pointer-events:auto!important}.adj-scroll84{scroll-padding-right:170px}</style><style id="adjust87Layout">
+/* adjust87/master-fix layout: no page-wide sideways scroll, no clipped
+   panels, wide tables scroll inside their own wrap, detail under clicked. */
+html,body{max-width:100%;overflow-x:clip}
+.shell{box-sizing:border-box}
+.topnav{flex-wrap:wrap!important;row-gap:6px}
+.nav-actions{flex-wrap:wrap!important;justify-content:flex-end}
+.main-tabs{flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:thin}
+.main-tab{flex:0 0 auto}
+.dash-strip{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px}
+.dash-strip .ds{min-width:0}
+.market-row,.panel-head,.heading-actions{flex-wrap:wrap!important}
+[id^="mainPanel-"],[id^="mainPanel-"]>*{min-width:0;max-width:100%;box-sizing:border-box}
+[id^="mainPanel-"] .board,[id^="mainPanel-"] details{max-width:100%;box-sizing:border-box;min-width:0}
+.table-wrap{overflow-x:auto!important;max-width:100%;-webkit-overflow-scrolling:touch}
+.table-wrap table{min-width:0}
+[id^="mainPanel-"] canvas,[id^="mainPanel-"] svg,[id^="mainPanel-"] img{max-width:100%}
+[id^="mainPanel-"] pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+.strat-selector-bar select{min-width:0!important}
+.strat-selector-bar input[type="search"]{min-width:0!important;flex:1 1 130px}
+.embed-wrap{height:min(760px,calc(100vh - 190px))!important;min-height:420px!important}
+#positionsPanel,#viewPayoff,#paperPayoff67,#stkPayoffPane{scroll-margin-top:190px}
+.sim-info .v{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
+.rail-sum-item{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
+.loaded87{outline:3px solid var(--teal,#0f766e)!important;outline-offset:2px;transition:outline-color .3s}
+@media(max-width:900px){.main-tabs{top:0}.embed-wrap{min-height:360px!important;height:calc(100vh - 170px)!important}}
+</style>
+</head>
 <body class="light"><a class="skip-link" href="#mainContent" style="position:absolute;left:-9999px" onfocus="this.style.left='8px'" onblur="this.style.left='-9999px'">Skip to main content</a>
   <header class="topnav">
     <div class="brand">
@@ -3622,6 +3649,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
                 <label class="field tight"><span>BE σ</span><input id="optWBe" type="number" min="0" step="0.5" value="1" style="width:56px;"></label>
                 <label class="field tight" title="Keep only candidates whose expiry max profit is at least this (₹). Unlimited passes. Empty = off."><span>Max Profit ≥ ₹</span><input id="optMinMaxProfit" type="number" step="1000" placeholder="off" style="width:96px;"></label>
                 <label class="field tight" title="Keep only candidates whose min profit (worst expiry payoff / max loss) is at least this (₹, e.g. -30000). Uncapped loss fails. Empty = off."><span>Min Profit ≥ ₹</span><input id="optMinMinProfit" type="number" step="1000" placeholder="off" style="width:96px;"></label>
+                <label class="field tight" title="Keep only candidates whose NEAREST expiry breakeven is at least this many pts from spot. No breakeven fails. Empty = off. Research/model filter — not validated."><span>Nearest BE ≥ pts</span><input id="optMinBeDist" type="number" min="0" step="50" placeholder="off" style="width:84px;"></label>
+                <label class="field tight" title="Keep only candidates whose NEAREST expiry breakeven is at most this many pts from spot. Empty = off."><span>Nearest BE ≤ pts</span><input id="optMaxBeDist" type="number" min="0" step="50" placeholder="off" style="width:84px;"></label>
+                <button class="btn" id="optBePresetBtn" type="button" title="Research preset: nearest BE 1300–1500 pts from spot and max profit at least ₹15,000 per set. Model candidates only — backtest before any deploy decision.">BE 1300–1500 + MaxP ≥ ₹15,000</button>
                 <button class="btn primary" id="optRunBtn" type="button">Run optimizer</button>
               </div>
               <div id="optBody" style="font-size:12px;">Load a strategy, then run the optimizer. Grid: ≤3 distinct strike groups shift independently (±range; step scales 50/100/150 pts at ±500/±1000/±1500 so sets stay ≤9,261); larger structures use shift-all (100-pt steps) × widen/narrow (50-pt steps).</div>
@@ -5945,7 +5975,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           <label>Days to expiry<br><input id="stkDays" type="number" step="1" min="1" value="30" style="width:70px;"></label>
           <button class="btn" id="stkSuggestBtn" type="button">Suggest strikes (−5% put / +10% call, heuristic)</button>
         </div>
-        <style>.stk-payoff-pane{scroll-margin-top:140px}.stk-opt-wrap{overflow-x:auto}.stk-opt-wrap th:last-child,.stk-opt-wrap td:last-child{position:sticky;right:0;background:#fff;box-shadow:-6px 0 8px rgba(0,0,0,.08);z-index:2}@media(min-width:1101px){.stk-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,46%);gap:14px;align-items:start}.stk-payoff-pane{position:sticky;top:132px}}@media(max-width:1100px){.stk-grid{display:flex;flex-direction:column;gap:14px}.stk-payoff-pane{position:static;order:-1;width:100%}}</style>
+        <style>.stk-payoff-pane{scroll-margin-top:190px}.stk-opt-wrap{overflow-x:auto}.stk-opt-wrap th:last-child,.stk-opt-wrap td:last-child{position:sticky;right:0;background:#fff;box-shadow:-6px 0 8px rgba(0,0,0,.08);z-index:2}@media(min-width:1101px){.stk-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,46%);gap:14px;align-items:start}.stk-payoff-pane{position:sticky;top:132px}}@media(max-width:1100px){.stk-grid{display:flex;flex-direction:column;gap:14px}.stk-payoff-pane{position:static;order:-1;width:100%}}</style>
         <div class="stk-grid"><div>
         <div id="stkSummary" style="font-size:12px; margin:10px 0;">Enter spot (manual or server quote), then strikes/premiums from your broker chain.</div>
         <div id="stkAdvisor" style="font-size:12px; margin:10px 0; padding:10px; border:1px solid var(--border); border-radius:8px;">Adjustment Advisor (heuristic — not backtested): enter spot/strikes.</div>
@@ -9215,6 +9245,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           entryIv: l.entryIv ?? null, expiry: l.expiry || null
         }));
         clearSelectedStrategy();
+        if (window.__revealLoaded87) window.__revealLoaded87('Adjustment legs', true);
         toast('Adjustment legs loaded — review strikes/prices before deploying. Heuristic, not backtested.');
         renderAll();
       }
@@ -9261,6 +9292,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         state.pendingEntrySync=false; state.legacyRestoredExpiry=null; /* adjust84 no initial-sync reprice of preview */
         persistUndo84(); /* adjust84 original + Undo survive reload; publish suppressed during preview */
         clearSelectedStrategy();
+        if (window.__revealLoaded87) window.__revealLoaded87('Adjustment preview', true);
         toast('Adjustment preview loaded: ' + reg.title + (reg.missing?' · ESTIMATE-ONLY — a leg price is missing (~₹0.05 floor in math); Book in Paper is blocked until every leg prices.':'') + ' · banked ' + formatMoney(reg.banked||0) + ' shown in adjustment row (Builder payoff = open legs only) — Undo in Adjustment Advisor restores original legs (also after reload). Monitored paper trade unchanged; saved builder legs not overwritten.');
         renderAll();
         return true;
@@ -10292,14 +10324,17 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // null = uncapped loss (fails any floor). Empty input = off.
         const optMinMaxProfit50 = numInputOr('#optMinMaxProfit', null);
         const optMinMinProfit50 = numInputOr('#optMinMinProfit', null);
-        const profitOk50 = (ev) => (optMinMaxProfit50 == null || (ev.maxProfit === null ? Infinity : ev.maxProfit) >= optMinMaxProfit50)
-          && (optMinMinProfit50 == null || (ev.maxLoss === null ? -Infinity : ev.maxLoss) >= optMinMinProfit50);
+        const optMinBeDist88 = numInputOr('#optMinBeDist', null);
+        const optMaxBeDist88 = numInputOr('#optMaxBeDist', null);
+        const profitOk50 = (ev) => PayoffMath.passesOptimizerFilters(ev, {
+          minBeDist: optMinBeDist88, maxBeDist: optMaxBeDist88,
+          minMaxProfit: optMinMaxProfit50, minMinProfit: optMinMinProfit50 });
         const filtered50 = evaluated.filter(profitOk50);
         const profitFilteredOut50 = evaluated.length - filtered50.length;
         if (!filtered50.length) {
           __optResults = [];
           body.innerHTML = `<div class="negative" style="font-weight:700;">No optimizer candidate passes the max/min profit filter</div>`
-            + `<div class="muted" style="font-size:11px; margin-top:4px;">Searched ${gen.considered.toLocaleString('en-IN')} strike sets, ${evaluated.length.toLocaleString('en-IN')} scored, all ${profitFilteredOut50.toLocaleString('en-IN')} filtered out by Max Profit ≥ ${optMinMaxProfit50 == null ? 'off' : formatMoney(optMinMaxProfit50)} / Min Profit ≥ ${optMinMinProfit50 == null ? 'off' : formatMoney(optMinMinProfit50)} (expiry extremes at current spot/IV, ~model where marked). Relax a bound or clear it (empty = off), then re-run.</div>`;
+            + `<div class="muted" style="font-size:11px; margin-top:4px;">Searched ${gen.considered.toLocaleString('en-IN')} strike sets, ${evaluated.length.toLocaleString('en-IN')} scored, all ${profitFilteredOut50.toLocaleString('en-IN')} filtered out by Max Profit ≥ ${optMinMaxProfit50 == null ? 'off' : formatMoney(optMinMaxProfit50)} / Min Profit ≥ ${optMinMinProfit50 == null ? 'off' : formatMoney(optMinMinProfit50)} / Nearest BE ${optMinBeDist88 == null ? 'off' : optMinBeDist88 + ' pts'}–${optMaxBeDist88 == null ? 'off' : optMaxBeDist88 + ' pts'} from spot (expiry extremes at current spot/IV, ~model where marked; research filter, not validated). Relax a bound or clear it (empty = off), then re-run.</div>`;
           return;
         }
         const ranked = PayoffMath.rankCandidates(filtered50, criterion, weights);
@@ -10346,7 +10381,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
             + `<td class="num">${maxTxt(s.maxProfit, tailUnl82(s.legs).profit, s.maxLoss)}</td>`
             + `<td class="num">${maxTxt(s.maxLoss, tailUnl82(s.legs).loss, s.maxProfit)}</td>`
             + `<td class="num">${s.rewardRisk === null ? '--' : s.rewardRisk.toFixed(2) + 'x'}</td>`
-            + `<td class="num">${s.breakevens.length ? s.breakevens.map((be) => format(be, 0)).join(' / ') : '--'}${s.beSigma !== null ? `<br><span class="muted">${s.beSigma.toFixed(2)}σ nearest</span>` : ''}</td>`
+            + `<td class="num">${s.breakevens.length ? s.breakevens.map((be) => format(be, 0)).join(' / ') : '--'}${s.beSigma !== null ? `<br><span class="muted">${s.beSigma.toFixed(2)}σ nearest</span>` : ''}${s.nearestBeDist != null ? `<br><span class="muted">${Math.round(s.nearestBeDist).toLocaleString('en-IN')} pts nearest</span>` : ''}</td>`
             + `<td class="num">${formatMoney(s.margin)} est.</td>`
             + `<td class="num" title="${s.breakdown ? escOptRoll(Object.entries(s.breakdown).map(([k,v])=>k+' '+v.toFixed(1)).join(' · ')) : 'single-criterion score'}">${s.score===null||s.score===undefined?'--':Number(s.score).toFixed(1)}</td>`
             + `<td class="num">${pricingTxt(s.liveCount, s.modeledCount)}</td>`
@@ -10357,7 +10392,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const sumEl = document.getElementById('optSummaryLine');
         if (sumEl) sumEl.textContent = optimizerSummaryText(bestCand ? `best candidate ${pricingTxt(bestCand.liveCount, bestCand.modeledCount)} (per-row Pricing column)` : '');
         body.innerHTML = `<div id="optStatus" class="muted" style="font-size:11px; margin-bottom:6px;"></div>`
-          + `<div style="margin-bottom:6px;">Strategy <strong>${escOptRoll(state.activeTemplateName || 'custom legs')}</strong> · for expiry <strong>${escOptRoll(expirySummaryText(baseLegs))}</strong> · spot ${format(spot, 0)}. Searched <strong>${gen.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(gen.grid)}); ${gen.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} (★ = best by that criterion)${bestVerdict ? `; ★ net credit verdict: <strong>${bestVerdict.grade}</strong> (${escOptRoll(bestVerdict.reason)}) — heuristic, model-based, not validated` : ''}, ${escOptRoll(volTxt)}, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}.${(optMinMaxProfit50 != null || optMinMinProfit50 != null) ? ` Profit filter: Max Profit ≥ ${optMinMaxProfit50 == null ? 'off' : formatMoney(optMinMaxProfit50)} / Min Profit ≥ ${optMinMinProfit50 == null ? 'off' : formatMoney(optMinMinProfit50)} — ${profitFilteredOut50.toLocaleString('en-IN')} candidate(s) filtered out before ranking.` : ''} Max Profit / Max Loss (Min Profit) are expiry payoff extremes; Unlimited is never a window number.</div>`
+          + `<div style="margin-bottom:6px;">Strategy <strong>${escOptRoll(state.activeTemplateName || 'custom legs')}</strong> · for expiry <strong>${escOptRoll(expirySummaryText(baseLegs))}</strong> · spot ${format(spot, 0)}. Searched <strong>${gen.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(gen.grid)}); ${gen.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} (★ = best by that criterion)${bestVerdict ? `; ★ net credit verdict: <strong>${bestVerdict.grade}</strong> (${escOptRoll(bestVerdict.reason)}) — heuristic, model-based, not validated` : ''}, ${escOptRoll(volTxt)}, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}.${(optMinMaxProfit50 != null || optMinMinProfit50 != null || optMinBeDist88 != null || optMaxBeDist88 != null) ? ` Profit filter: (research, ~model) Max Profit ≥ ${optMinMaxProfit50 == null ? 'off' : formatMoney(optMinMaxProfit50)} / Min Profit ≥ ${optMinMinProfit50 == null ? 'off' : formatMoney(optMinMinProfit50)} / Nearest BE ${optMinBeDist88 == null ? 'off' : optMinBeDist88 + ' pts'}–${optMaxBeDist88 == null ? 'off' : optMaxBeDist88 + ' pts'} from spot — ${profitFilteredOut50.toLocaleString('en-IN')} candidate(s) filtered out before ranking.` : ''} Max Profit / Max Loss (Min Profit) are expiry payoff extremes; Unlimited is never a window number.</div>`
           + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">#</th><th scope="col">Strikes</th><th scope="col" class="num">Expiry</th><th scope="col" class="num">POP ~model</th><th scope="col" class="num">Net credit</th><th scope="col" title="Heuristic grade of the credit vs risk (credit/max-loss, credit vs 1σ expected move, POP, breakeven σ) — model-based, not validated">Credit verdict</th><th scope="col" class="num">Max Profit</th><th scope="col" class="num">Max Loss (Min Profit)</th><th scope="col" class="num">Reward/risk</th><th scope="col" class="num">Breakeven(s)</th><th scope="col" class="num">Margin</th><th scope="col" class="num" title="Balanced score breakdown on hover (POP/reward-risk/credit/safety/BE sigma contributions)">Score</th><th scope="col" class="num">Pricing</th><th scope="col"></th></tr></thead><tbody>${rows}</tbody></table></div>`
           + `<div class="muted" style="font-size:11px; margin-top:6px;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. POP is a normal zero-drift ~model estimate, not a validated win rate. Loading strikes re-quotes entry prices live where available (~model otherwise) and loads as custom legs — no card management (PT/stop/conditional legs) is armed.</div>`;
       }
@@ -10376,15 +10411,23 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         const modeled = state.legs.filter((l) => l.type !== 'FUT' && quoteFor(l) === null).length;
         clearSelectedStrategy();
         renderAll();
-        if (typeof window.setMainTab === 'function') window.setMainTab('trade');
+        if (window.__revealLoaded87) window.__revealLoaded87('Optimizer legs', true);
         const loadDte = expiryDte(__optRunExpiry || optChosenExpiry());
         const tenorNote = (loadDte !== null && Math.abs(Math.round(loadDte) - 45) > 7)
           ? `; expiry ${__optRunExpiry} (${Math.round(loadDte)} DTE) — card validated 45-DTE figures do not apply at this expiry` : `; expiry ${expirySummaryText(state.legs)}`;
         toast(`Optimizer legs loaded as custom legs${cand.cardMatch ? ` — strikes match "${cand.cardMatch}" (management not armed)` : ''}${tenorNote}${modeled ? `; ${modeled} leg(s) at ~model entry prices` : '; entry prices live-quoted for the chosen expiry'}.`);
       }
       $('#optRunBtn')?.addEventListener('click', () => { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } });
-      ['#optCriterion', '#optRange', '#optWPpop', '#optWReward', '#optWCredit', '#optWSafety', '#optWBe', '#optMinMaxProfit', '#optMinMinProfit'].forEach((sel) => {
+      ['#optCriterion', '#optRange', '#optWPpop', '#optWReward', '#optWCredit', '#optWSafety', '#optWBe', '#optMinMaxProfit', '#optMinMinProfit', '#optMinBeDist', '#optMaxBeDist'].forEach((sel) => {
         $(sel)?.addEventListener('change', () => { if (__optResults.length) { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } } });
+      });
+      $('#optBePresetBtn')?.addEventListener('click', () => {
+        try {
+          const set88 = (sel, v) => { const el = $(sel); if (el) el.value = v; };
+          set88('#optMinBeDist', '1300'); set88('#optMaxBeDist', '1500'); set88('#optMinMaxProfit', '15000');
+          if (state.legs.length) runStrikeOptimizer();
+          else { const ob88 = $('#optBody'); if (ob88) ob88.innerHTML = '<div class="muted" style="font-size:11px;">BE 1300–1500 preset set: Nearest BE 1300–1500 pts from spot and Max Profit ≥ ₹15,000 per set (research/model filter, not validated). No legs loaded yet — load a strategy, then Run optimizer.</div>'; }
+        } catch (e) { console.warn('optBePreset failed:', e); }
       });
       $('#optStrategySearch')?.addEventListener('input', () => { try { renderOptimizerControls(); } catch (e) { console.warn('renderOptimizerControls failed:', e); } });
       $('#optStrategySelect')?.addEventListener('change', (e) => {
@@ -10538,7 +10581,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         if (r.expiry) state.expiry = r.expiry;
         clearSelectedStrategy();
         renderAll();
-        if (typeof window.setMainTab === 'function') window.setMainTab('trade');
+        if (window.__revealLoaded87) window.__revealLoaded87('Roll legs', true);
         toast(`Applied: ${r.label}; exec ${signedMoney(r.execNet)}, banked ${formatMoney(r.bankedRealized)}${modeledNote}. Loaded as custom legs.`);
       }
       ['#rollSource', '#rollCriterion', '#rollCustomShift', '#rollWingWidth'].forEach((sel) => {
@@ -16868,8 +16911,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         // Update active template name
         state.activeTemplateName = strat.name;
         
-        // Switch to appropriate tab
-        const tabMap = {
+        // adjust87: dead .tab-btn/non-directional panels removed — loaded
+        // legs live on Strategy Builder; go directly to legs + payoff.
+        if (false) { const tabMap = {
           'sell': 'non-directional',
           'overnight': 'non-directional',
           'intraday': 'non-directional',
@@ -16894,13 +16938,12 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
         
         // Update tab panels
         document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-        document.getElementById(`tab-${targetTab}`)?.classList.add('active');
-        
+        document.getElementById(`tab-${targetTab}`)?.classList.add('active'); }
         // Re-render
         renderStrategies();
         populateStrikes();
         renderAll();
-        
+        if (window.__revealLoaded87) window.__revealLoaded87(strategyName, true);
         toast(`Loaded "${strategyName}" into builder. Click "Re-estimate Prices" to get current premiums.`);
       };
 
@@ -17087,6 +17130,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
           trade.events.unshift({ at: Date.now(), text: 'Loaded paper trade legs into the builder.' });
           savePaperTrades();
           renderAll();
+          if (window.__revealLoaded87) window.__revealLoaded87(trade.name);
           toast(`Loaded "${trade.name}" into the builder.`);
         } else if (act === 'close') {
           closePaperTrade(id);
@@ -23423,6 +23467,7 @@ function finishBacktest() {
                 entryPriceManual: Number.isFinite(ep) && ep >= 0 };
             });
             renderAll();
+            if (window.__revealLoaded87) window.__revealLoaded87('Imported legs', true);
           }
         }
         if (data.calendarEvents) {
@@ -23517,6 +23562,7 @@ function finishBacktest() {
         if (!legs.length) { toast('CSV import skipped: no valid legs — current legs untouched.'); return; }
         state.legs = legs;
         renderAll();
+        if (window.__revealLoaded87) window.__revealLoaded87('Imported legs', true);
         toast(`Imported ${legs.length} leg(s) from CSV.`);
       }
 
@@ -27017,7 +27063,7 @@ window.renderTradeLedger = function() {
         __btSynced26=name; syncPanels26('select'); return out;};
       window.selectStrategyTag=selectStrategyTag;
       const __loadOrig26=loadTemplate;
-      loadTemplate=function(name){const out=__loadOrig26(name); syncPanels26('load'); return out;};
+      loadTemplate=function(name){const out=__loadOrig26(name); syncPanels26('load'); if(window.__lastTemplateLoad&&window.__lastTemplateLoad.ok&&window.__revealLoaded87)window.__revealLoaded87(name); return out;}; /* adjust87 reveal only when armed by a real Load click */
       window.loadTemplate=loadTemplate;
       syncPanels26('mount');
       window.__adjust26={syncBtSelect26,syncPanels26,
@@ -29957,7 +30003,7 @@ window.renderTradeLedger = function() {
     if($('stkOptNote')) $('stkOptNote').textContent='Loaded into stock builder + payoff graph (model premiums — replace with live chain). '+(L.note||'');
     renderWheel();
     if (window.__payoffAnim23) window.__payoffAnim23.animateCanvas23($('stkPayoffCanvas'), {});
-    var pane=$('stkPayoffPane'); if(pane&&pane.scrollIntoView){try{pane.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){console.error(e)}} }
+    var pane=$('stkPayoffPane'); if(pane){pane.classList.add('loaded87'); setTimeout(function(){pane.classList.remove('loaded87');},2600); if(pane.scrollIntoView){try{pane.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){console.error(e)}} pane.setAttribute('tabindex','-1'); try{pane.focus({preventScroll:true});}catch(e){} } } /* adjust87 stocks Load stays in Stocks, payoff highlighted + focused */
   window.loadStockOpt=loadOpt;
   function bind() {
     ['stockSearch', 'stockSort'].forEach(function (id) { if ($(id)) { $(id).addEventListener('input', renderTable); $(id).addEventListener('change', renderTable); } });
@@ -30290,7 +30336,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
  function agentStatus39(){
   const host=$('#mainPanel-more')||document.body; if(!host||$('#agentStatus39'))return;
   const d=document.createElement('div');d.id='agentStatus39';d.style.cssText='margin:10px;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px';
-  d.innerHTML='<b>Continuous improve agent:</b> daily ~8:52 PM EST — design screenshot, free-AI no-login cross-check (text/screenshot provenance reported), code audit, strategy backtest, report. <b>No upload/commit without your approval; no live trading.</b> Last verified build: adjust45 aa0cc64/374, tests 354/354 (adjust46 critique round in preparation).';
+  d.innerHTML='<b>Continuous improve agent:</b> daily ~8:52 PM EST — design screenshot, free-AI no-login cross-check (text/screenshot provenance reported), code audit, strategy backtest, report. <b>No upload/commit without your approval; no live trading.</b> Build: adjust87/master-fix (layout + Load goes directly to loaded legs and payoff graph).';
   host.appendChild(d);
  }
  setTimeout(agentStatus39,1000);
@@ -30357,7 +30403,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD85='adjust85'; /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD87='adjust87/master-fix'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -30388,7 +30434,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     out.textContent=' | Build adjust85 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     out.textContent=' | Build adjust87/master-fix | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -30971,7 +31017,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var show=rows.filter(function(x){return (filter==='all'||x.decision===filter)&&(measureF==='all'||measureKey69(x)===measureF);});
     sum.innerHTML+='<br><span class="muted">Showing '+show.length+' of '+rows.length+' strategies (decision/measure filter).</span>';
     function th69(key,label){var active=(sortKey===key)||(key==='inv'&&(sortKey==='invAsc'||sortKey==='invDesc'));var arrow=key==='inv'?(sortKey==='invAsc'?' ▲':(sortKey==='invDesc'?' ▼':'')):(active?' ▼':'');return '<th data-sort69="'+key+'" style="cursor:pointer;" title="Click to sort by '+String(label).replace(/<[^>]+>/g,' ').replace(/"/g,'')+'">'+label+arrow+'</th>';}
-    tbl.innerHTML='<div style="font-size:11px;margin:2px 0;line-height:1.5;"><strong>How to read:</strong> Total Return and win% are <strong>stored</strong> backtest figures (measure named in each row, e.g. 45-DTE after-tax) and do not change in this session. Investment is a <strong>preview</strong> estimate — est. margin/set from ~model preview legs at the current spot/IV/selected expiry — so Investment, annualized % and rank can move as chain/quotes settle, with no load/save; that is the preview denominator moving, not the stored result. Annualized % = ((1 + stored avg/trade ÷ preview Investment)^(365 ÷ hold days) − 1) × 100, hold days per row (45d for 45-DTE, 24d exit-21, 7d weekly/rolling), compounded assuming back-to-back reinvestment — exact formula also under the ROI table. Basis as of this read: spot '+esc68((function(){var sp82=((document.getElementById('dashSpot')||{}).textContent||'').trim(); if(!sp82||sp82==='--')sp82=((document.getElementById('mktSpot')||{}).textContent||'').trim(); if(!sp82||sp82==='--')return '— (no spot yet — preview not calculated)'; var lbl82=((document.getElementById('chainAgeLabel')||document.getElementById('dataFreshness')||{}).textContent||''); return sp82+(/stale|last close|cached/i.test(lbl82)?' (last close — not live)':'');})())+' · expiry '+esc68((function(){var e=document.getElementById('expirySelect');return e&&e.options[e.selectedIndex]?e.options[e.selectedIndex].textContent:'—';})())+' · '+new Date().toLocaleTimeString()+' (preview updates as quotes settle; stored total/win, measure named per row, do not). Avg/day is inside Total, win/measure inside Strategy; table scrolls sideways if needed; no pinned columns overlapping.</div><div class="table-wrap"><table class="data-table roi79" style="font-size:11.5px;min-width:1096px;width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;"><colgroup><col style="width:56px"><col style="width:260px"><col style="width:130px"><col style="width:170px"><col style="width:130px"><col style="width:190px"><col style="width:160px"></colgroup><thead><tr>'+th69('ann','Rank')+th69('win','Strategy<br><span class="muted">win · measure · trades</span>')+th69('inv','Investment ₹/set<br><span class="muted">preview est. margin — updates as quotes settle, not SPAN</span>')+th69('total','Total Return ₹<br><span class="muted">stored, fixed · avg/trade · avg/day</span>')+th69('ann','Annualized % Return<br><span class="muted">% per trade below</span>')+'<th>Blueprint Decision</th><th>Deploy today</th></tr></thead><tbody>'
+    tbl.innerHTML='<div style="font-size:11px;margin:2px 0;line-height:1.5;"><strong>How to read:</strong> Total Return and win% are <strong>stored</strong> backtest figures (measure named in each row, e.g. 45-DTE after-tax) and do not change in this session. Investment is a <strong>preview</strong> estimate — est. margin/set from ~model preview legs at the current spot/IV/selected expiry — so Investment, annualized % and rank can move as chain/quotes settle, with no load/save; that is the preview denominator moving, not the stored result. Annualized % = ((1 + stored avg/trade ÷ preview Investment)^(365 ÷ hold days) − 1) × 100, hold days per row (45d for 45-DTE, 24d exit-21, 7d weekly/rolling), compounded assuming back-to-back reinvestment — exact formula also under the ROI table. Basis as of this read: spot '+esc68((function(){var sp82=((document.getElementById('dashSpot')||{}).textContent||'').trim(); if(!sp82||sp82==='--')sp82=((document.getElementById('mktSpot')||{}).textContent||'').trim(); if(!sp82||sp82==='--')return '— (no spot yet — preview not calculated)'; var lbl82=((document.getElementById('chainAgeLabel')||document.getElementById('dataFreshness')||{}).textContent||''); return sp82+(/stale|last close|cached/i.test(lbl82)?' (last close — not live)':'');})())+' · expiry '+esc68((function(){var e=document.getElementById('expirySelect');return e&&e.options[e.selectedIndex]?e.options[e.selectedIndex].textContent:'—';})())+' · '+new Date().toLocaleTimeString()+' (preview updates as quotes settle; stored total/win, measure named per row, do not). Avg/day is inside Total, win/measure inside Strategy; table scrolls sideways if needed; no pinned columns overlapping.</div><div class="table-wrap"><table class="data-table roi79" style="font-size:11.5px;min-width:1180px;width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;"><colgroup><col style="width:56px"><col style="width:260px"><col style="width:130px"><col style="width:170px"><col style="width:130px"><col style="width:190px"><col style="width:160px"><col style="width:84px"></colgroup><thead><tr>'+th69('ann','Rank')+th69('win','Strategy<br><span class="muted">win · measure · trades</span>')+th69('inv','Investment ₹/set<br><span class="muted">preview est. margin — updates as quotes settle, not SPAN</span>')+th69('total','Total Return ₹<br><span class="muted">stored, fixed · avg/trade · avg/day</span>')+th69('ann','Annualized % Return<br><span class="muted">% per trade below</span>')+'<th>Blueprint Decision</th><th>Deploy today</th><th>Load</th></tr></thead><tbody>'
       +show.map(function(x){
         var both=x.decision==='DEPLOY'&&x.deployCls==='dep-yes';
         var dec=x.decision==='DEPLOY'?(both?'DEPLOY (blueprint) — deployable today per gate':'DEPLOY (blueprint) — not deployable today: '+x.deployToday):x.decision;
@@ -30981,7 +31027,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
         +'<td style="color:'+(x.profit>0?'#15803d':'#b91c1c')+';font-weight:700;">'+fmtINR68(x.profit)+'<br><span class="muted" style="font-weight:400;">'+fmtINR68(Math.round(x.avg))+'/trade · '+fmtINR68(Math.round(x.perDay))+'/day</span></td>'
         +'<td><strong>'+x.annText+'</strong><br><span class="muted">'+(Number.isFinite(x.perTradeROI)?((x.perTradeROI*100).toFixed(2)+'% per trade'):'— per trade')+'</span></td>'
         +'<td style="color:'+decColor+';font-weight:800;">'+esc68(dec)+'<br><span class="muted" style="font-weight:400;">'+esc68(x.reason)+'</span></td>'
-        +'<td>'+esc68(x.deployToday)+'</td></tr>';
+        +'<td>'+esc68(x.deployToday)+'</td><td><button class="btn small primary" type="button" data-roi-load87="'+esc68(x.name).replace(/"/g,'&quot;')+'" title="Load this strategy and go directly to its legs and payoff graph">Load</button></td></tr>'; /* adjust87 ROI Load */
       }).join('')+'</tbody></table></div>'
       +(show.length?'':'<div class="muted">No rows match decision/measure filter at current target/benchmark.</div>');
     tbl.querySelectorAll('[data-sort69]').forEach(function(th){th.addEventListener('click',function(){var k=th.getAttribute('data-sort69');var sel=document.getElementById('roiSort69');if(!sel)return;if(k==='inv') sel.value=(sel.value==='invAsc'?'invDesc':'invAsc');else sel.value=k;render68();});});
@@ -31059,7 +31105,7 @@ function rail75(){
        floating Top/Help move LEFT of rail, never reserve rail height. */
     +'@media(min-width:1101px){#railSummary75{position:fixed;right:14px;top:108px;width:168px;z-index:55;max-height:calc(100vh - 124px);overflow-y:auto;overflow-x:hidden}body{padding-right:198px}body.rail76 .ux32-help{right:198px;bottom:22px;z-index:56}body.rail76 .ux32-top{right:198px;bottom:84px;z-index:56}}'
     +'@media(max-width:1100px){body.rail76 .ux32-help{right:14px;bottom:78px;z-index:61}body.rail76 .ux32-top{right:14px;bottom:140px;z-index:61}}'
-    +'#roiRank68,#allTrades71,#selectedBtPanel,#paperPayoff67,#viewBacktest,#adjustmentAdvisorPanel,#selBtTradeDetail,#stratPillRow,#strategiesList77{scroll-margin-top:148px}'
+    +'#roiRank68,#allTrades71,#selectedBtPanel,#paperPayoff67,#viewBacktest,#adjustmentAdvisorPanel,#selBtTradeDetail,#stratPillRow,#strategiesList77{scroll-margin-top:190px}'
     /* adjust78 ROI geometry: pinned Rank(54)+Strategy(220,left:54) never
        overlap Investment; Blueprint/Deploy wrap, scroll affordance. */
     +'#roiTable68{overflow-x:auto;max-width:100%;scrollbar-gutter:stable}'
@@ -31089,12 +31135,13 @@ function updateRail75(){ popGuard75(); /* adjust76 guard before rail copy */
   var m=db.match(/Deploy:\s*(Yes|No|Unknown)[^\n]*/); if(m) deploy=m[0].slice(0,90);
   /* Row-tagged summary items: each stat is its own span, so the flex
      body lays them out in a row (wrapping when the rail is narrow). */
+  var item75=function(t){return '<span class="rail-sum-item" title="'+esc(t).replace(/"/g,'&quot;')+'">'+esc(t)+'</span>';};
   body.innerHTML='<b style="flex:1 1 100%;">'+esc(name||'Loaded strategy — see Positions')+'</b>'
-    +(deploy?'<span class="rail-sum-item">'+esc(deploy)+'</span>':'')
-    +'<span class="rail-sum-item">Max profit '+esc(txt75('mMaxProfit')||'—')+'</span>'
-    +'<span class="rail-sum-item">Max loss '+esc(txt75('mMaxLoss')||'—')+'</span>'
-    +'<span class="rail-sum-item">Margin est. '+esc(txt75('mMargin')||'—')+' (loaded entry basis, not broker SPAN)</span>'
-    +'<span class="rail-sum-item">POP '+esc(txt75('mPop')||'—')+' (model, not win%)</span>';
+    +(deploy?item75(deploy):'')
+    +item75('Max profit '+(txt75('mMaxProfit')||'—'))
+    +item75('Max loss '+(txt75('mMaxLoss')||'—'))
+    +item75('Margin est. '+(txt75('mMargin')||'—')+' (loaded entry basis, not broker SPAN)')
+    +item75('POP '+(txt75('mPop')||'—')+' (model, not win%)');
   var bt=$('bottomBarTxt75'); if(bt) bt.textContent=(name||'Summary')+' · '+(deploy||'');
   popGuard75();
 }
@@ -31157,18 +31204,18 @@ function detailUnderRow75(row){
 window.__detailUnderRow83=detailUnderRow75;
 document.addEventListener('click',function(e){
   if(e.target.closest&&e.target.closest('#selBtTradeDetail')) return; /* adjust78 detail controls never trigger row/simulator scroll */
-  var row=e.target.closest&&e.target.closest('tr[data-alltrade71],tr[data-trade-idx]');
+  var row=(e.target.closest&&e.target.closest('button,a'))?null:(e.target.closest&&e.target.closest('tr[data-alltrade71],tr[data-trade-idx]')); /* adjust87 Load button in row never opens detail instead */
   if(row && !window.__detailHold80 && !window.__playAllPaused80) setTimeout(function(){detailUnderRow75(row); /* adjust81 no move/scroll while paused */
     var d=$('selBtTradeDetail'); if(d&&!d.hidden) d.scrollIntoView({behavior:'smooth',block:'start'});},80);
   /* ROI row click: detail immediately under ROI table */
-  var roiRow=e.target.closest&&e.target.closest('#roiRank68 tbody tr');
+  var roiRow=(e.target.closest&&e.target.closest('button,a'))?null:(e.target.closest&&e.target.closest('#roiRank68 tbody tr')); /* adjust87 */
   if(roiRow){
     var old=$('roiDetail75'); if(old){var orow=old.closest('tr'); if(orow)orow.remove(); else old.remove();}
     var cells=[].map.call(roiRow.querySelectorAll('td'),function(c){return c.textContent.trim();});
     var div=document.createElement('div'); div.id='roiDetail75';
     div.style.cssText='border:2px solid var(--teal,#0f766e);border-radius:8px;padding:10px;margin:8px 0;font-size:12px;line-height:1.6;';
     div.innerHTML='<strong>'+esc(cells[1]||cells[0]||'Strategy')+'</strong> — detail immediately under this row:<br>'+esc(cells.join(' · '))
-      +'<br><span class="muted">Blueprint decision ≠ Deploy today. Load from STRATEGIES list; stored figures govern.</span>';
+      +'<br><span class="muted">Blueprint decision ≠ Deploy today. Use the Load button in this row to go directly to its legs and payoff graph; stored figures govern.</span>';
     var tr=document.createElement('tr'); tr.id='roiDetailRow';
     var td=document.createElement('td'); td.colSpan=roiRow.cells.length; td.style.cssText='padding:0;border:0';
     td.appendChild(div); tr.appendChild(td);
@@ -31244,7 +31291,7 @@ function css79(){
   +'#railSummary75{display:none!important}#railSummary75.open79{display:flex!important;position:fixed!important;right:14px;top:108px;width:272px;max-width:calc(100vw - 28px);z-index:90;max-height:calc(100vh - 124px);overflow-y:auto;box-shadow:0 18px 44px rgb(15 42 61/.35)}'
   +'#railToggle79{position:fixed;right:14px;bottom:146px;z-index:91;padding:9px 12px;border-radius:999px;border:2px solid var(--teal,#0f766e);background:var(--panel,#fff);font-weight:800;cursor:pointer;box-shadow:0 8px 22px rgb(15 42 61/.25)}'
   +'@media(max-width:1100px){#railToggle79{display:none}#railSummary75.open79{display:none!important}}'
-  +'#strategiesList77,#stratPillRow,.strategies-head79{scroll-margin-top:176px!important}'
+  +'#strategiesList77,#stratPillRow,.strategies-head79{scroll-margin-top:190px!important}'
   +'.workspace .strategy-list-items{grid-template-columns:minmax(0,1fr)!important}'
   +'.strategy-detail71{min-width:0;overflow-x:auto}.strategy-detail71 .sl-stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important}'
   +'.strategy-detail71 td,.strategy-detail71 th{min-width:96px;white-space:normal;overflow-wrap:break-word;word-break:normal}'
@@ -31260,7 +31307,7 @@ function css79(){
   +'.strategy-detail71{overflow-x:visible!important}.strategy-detail71 .leg-table56,.strategy-detail71 table{min-width:0!important;width:100%}'
   +'#roiRank68 th,#roiRank68 td{white-space:normal!important;overflow-wrap:break-word}'
   +'#ctx35,.jumpNav75{position:static!important}'
-  +'#roiRank68,#allTrades71,#selectedBtPanel,#paperPayoff67,#viewBacktest,#adjustmentAdvisorPanel,#selBtTradeDetail,#stratPillRow,#strategiesList77{scroll-margin-top:112px!important}';
+  +'#roiRank68,#allTrades71,#selectedBtPanel,#paperPayoff67,#viewBacktest,#adjustmentAdvisorPanel,#selBtTradeDetail,#stratPillRow,#strategiesList77{scroll-margin-top:190px!important}';
   document.head.appendChild(st);
 }
 function rail79(){
@@ -31495,7 +31542,7 @@ window.__layout82={css:css82};
 (function(){'use strict';
 function css83(){ if(document.getElementById('css83'))return; var st=document.createElement('style');st.id='css83';
   st.textContent='.detail-row83>td{background:var(--panel,#fff)}'
-  +'#selBtTradeDetail{scroll-margin-top:112px}';
+  +'#selBtTradeDetail{scroll-margin-top:190px}';
   document.head.appendChild(st); }
 css83(); setInterval(css83,1000);
 window.__layout83={css:css83};
@@ -31590,7 +31637,7 @@ html body{padding-bottom:160px!important}
     #mainPanel-stocks input, #mainPanel-stocks select { min-height:30px; padding:4px 8px; box-sizing:border-box; }
     #mainPanel-stocks .btn { min-height:30px; display:inline-flex; align-items:center; justify-content:center; }
     #mainPanel-dashboard svg, #mainPanel-dashboard canvas { max-width:100%; overflow:visible; }
-    [id^="mainPanel-"] button, [id^="mainPanel-"] .btn { scroll-margin-top:120px; }
+    [id^="mainPanel-"] button, [id^="mainPanel-"] .btn { scroll-margin-top:190px; }
     @media (prefers-reduced-motion:reduce) { *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
 
     /* Shared responsive/accessibility polish */
@@ -32055,6 +32102,80 @@ html body{padding-bottom:160px!important}
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
+})();
+</script>
+<script>
+/* adjust87/master-fix: EVERY Load goes directly to the loaded legs +
+   payoff graph, with a visible highlight. Armed only by a real user
+   Load click/change, so auto-load on start, expiry re-price reloads and
+   programmatic syncs never yank the page. Paper selector Load stays in
+   Paper (its payoff graph is there); every other Load lands on Strategy
+   Builder positions (legs left, payoff graph sticky right). Refused
+   loads (gate/regime) never jump. Paper only, no real order. */
+(function(){
+'use strict';
+var armed87=null; /* {at, origin} */
+function originOf(el){try{var p=el&&el.closest&&el.closest('[id^="mainPanel-"]');return p?p.id.replace('mainPanel-',''):'trade';}catch(_){return 'trade';}}
+function isLoadControl(el){
+  if(!el||!el.closest)return null;
+  var c=el.closest('button,a,[data-best-act],[data-opt-load],[data-roll-apply],[data-roi-load87],.info-load-btn,#execStrategy,[onclick*="loadTemplate"],[onclick*="loadStrategyFromBacktest"],[onclick*="loadAdj71"]');
+  if(!c||c.disabled)return null;
+  var t=(c.textContent||'').trim();
+  if(/book in paper|load unavailable|export|import|share|refresh/i.test(t))return null;
+  if(c.hasAttribute&&c.hasAttribute('data-roi-load87'))return c;
+  if(c.hasAttribute&&(c.hasAttribute('data-best-act')||c.hasAttribute('data-opt-load')||c.hasAttribute('data-roll-apply')))return c;
+  if(c.id==='execStrategy'||c.id==='autoLoad45Btn'||c.id==='adjLoadBtn')return c;
+  if(/^stratSelLoad-/.test(c.id||''))return c;
+  if(c.classList&&c.classList.contains('info-load-btn'))return c;
+  if(/load/i.test(t))return c;
+  var oc=c.getAttribute&&c.getAttribute('onclick');
+  if(oc&&/loadTemplate|loadStrategyFromBacktest/.test(oc))return c;
+  if(oc&&/loadAdj71/.test(oc)&&/preview/.test(oc))return c;
+  return null;
+}
+document.addEventListener('click',function(e){
+  var c=isLoadControl(e.target);
+  if(c)armed87={at:Date.now(),origin:originOf(c),id:c.id||''};
+  var roi=e.target&&e.target.closest&&e.target.closest('[data-roi-load87]');
+  if(roi){e.preventDefault();if(window.loadTemplate)window.loadTemplate(roi.getAttribute('data-roi-load87'));}
+},true);
+document.addEventListener('dblclick',function(e){
+  var s=e.target&&e.target.closest&&e.target.closest('select[id^="stratSelSelect-"],.strategy-tag');
+  if(s)armed87={at:Date.now(),origin:originOf(s),id:s.id||''};
+},true);
+document.addEventListener('change',function(e){
+  if(e.target&&e.target.id==='optStrategySelect')armed87={at:Date.now(),origin:'optimizer',id:e.target.id};
+},true);
+function highlight87(els){
+  els.forEach(function(el){if(!el)return;el.classList.add('loaded87');
+    setTimeout(function(){el.classList.remove('loaded87');},2600);});
+}
+window.__revealLoaded87=function(name,force){
+  var a=armed87; armed87=null;
+  if(!force&&(!a||Date.now()-a.at>2500))return false;
+  var origin=a?a.origin:'trade';
+  var stayPaper=(origin==='paper'&&a&&/^stratSelLoad-paper$/.test(a.id||''));
+  setTimeout(function(){
+    try{
+      if(stayPaper){
+        var pp=document.getElementById('paperPayoff67');
+        if(pp){pp.scrollIntoView({behavior:'smooth',block:'start'});highlight87([pp]);}
+        return;
+      }
+      if(window.setMainTab)window.setMainTab('trade',{noScroll:true});
+      var pos=document.getElementById('positionsPanel');
+      var pf=document.getElementById('viewPayoff');
+      if(pf){pf.hidden=false;pf.removeAttribute('hidden');}
+      highlight87([pos,pf]);
+      if(pos)pos.scrollIntoView({behavior:'smooth',block:'start'});
+      var title=document.getElementById('positionTitle');
+      if(title){title.setAttribute('tabindex','-1');try{title.focus({preventScroll:true});}catch(_){}}
+      /* no toast here: the load path's own toast (tenor/model/gate) must stay readable */
+    }catch(err){if(window.console)console.error(err);}
+  },90);
+  return true;
+};
+window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust87/master-fix'};
 })();
 </script>
 </body>
