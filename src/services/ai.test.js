@@ -2,7 +2,13 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { freeRecommend, recommend, validOpenAIBase } = require('./ai');
+const {
+  freeRecommend,
+  recommend,
+  validOpenAIBase,
+  buildProviderChain,
+  clearProviderCooldowns,
+} = require('./ai');
 
 test('free AI recommendations align strikes to the supplied spot', () => {
   const result = freeRecommend({
@@ -63,10 +69,119 @@ test('validOpenAIBase validates OpenAI-compatible base URLs safely', () => {
 });
 
 test('recommend falls back to free engine when OPENAI_BASE_URL is invalid', async () => {
-  const result = await recommend(
+  clearProviderCooldowns();
+  const prev = {
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+    GROQ_API_KEY: process.env.GROQ_API_KEY,
+    OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
+    AI_AGENTS: process.env.AI_AGENTS,
+    OLLAMA_URL: process.env.OLLAMA_URL,
+  };
+  try {
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GROQ_API_KEY;
+    delete process.env.OPENROUTER_API_KEY;
+    delete process.env.AI_AGENTS;
+    delete process.env.OLLAMA_URL;
+    const result = await recommend(
+      { view: 'bullish', capital: 50000, risk: 'medium', iv: 14, spot: 25000, lotSize: 75, dte: 7 },
+      { apiKey: 'test-key', baseUrl: 'https:' + '//u:p@localhost:1234/v1' }
+    );
+    assert.equal(result.mode, 'free-rule-based');
+    assert.ok(Array.isArray(result.legs) && result.legs.length > 0);
+  } finally {
+    for (const [k, v] of Object.entries(prev)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});
+
+test('multi-provider router rotates on 429, cools down the bucket, and strips code fences', async () => {
+  clearProviderCooldowns();
+  const called = [];
+  const validPayload = {
+    strategy: 'Bull Call Spread',
+    probability: 62,
+    maxRisk: 4500,
+    expectedReturn: 6500,
+    legs: [
+      { action: 'BUY', type: 'CE', strike: 25000, qty: 1, entryPrice: 140 },
+      { action: 'SELL', type: 'CE', strike: 25150, qty: 1, entryPrice: 80 },
+    ],
+    explanation: 'Defined-risk bullish spread.',
+  };
+
+  const fetchImpl = async (url) => {
+    called.push(url);
+    if (url.includes('groq.com')) {
+      return {
+        ok: false,
+        status: 429,
+        headers: { get: (k) => (k.toLowerCase() === 'retry-after' ? '60' : null) },
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [{ message: { content: '```json\n' + JSON.stringify(validPayload) + '\n```' } }],
+      }),
+    };
+  };
+
+  const providers = [
+    { id: 'groq', bucket: 'groq', baseUrl: 'https://api.groq.com/openai/v1', apiKey: 'g-key', model: 'openai/gpt-oss-20b' },
+    { id: 'openrouter', bucket: 'openrouter_free', baseUrl: 'https://openrouter.ai/api/v1', apiKey: 'or-key', model: 'openrouter/free' },
+  ];
+
+  const first = await recommend(
     { view: 'bullish', capital: 50000, risk: 'medium', iv: 14, spot: 25000, lotSize: 75, dte: 7 },
-    { apiKey: 'test-key', baseUrl: 'https:' + '//u:p@localhost:1234/v1' }
+    { providers, fetchImpl }
   );
-  assert.equal(result.mode, 'free-rule-based');
-  assert.ok(Array.isArray(result.legs) && result.legs.length > 0);
+  assert.equal(first.mode, 'openrouter');
+  assert.equal(first.strategy, 'Bull Call Spread');
+  assert.deepEqual(called, [
+    'https://api.groq.com/openai/v1/chat/completions',
+    'https://openrouter.ai/api/v1/chat/completions',
+  ]);
+
+  called.length = 0;
+  const second = await recommend(
+    { view: 'bullish', capital: 50000, risk: 'medium', iv: 14, spot: 25000, lotSize: 75, dte: 7 },
+    { providers, fetchImpl }
+  );
+  assert.equal(second.mode, 'openrouter');
+  // Cooldown bucket skips Groq on the subsequent call
+  assert.deepEqual(called, ['https://openrouter.ai/api/v1/chat/completions']);
+  clearProviderCooldowns();
+});
+
+test('buildProviderChain auto-discovers free providers in fast-first order', () => {
+  const prev = {
+    AI_AGENTS: process.env.AI_AGENTS,
+    OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+    GROQ_API_KEY: process.env.GROQ_API_KEY,
+    OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+    OLLAMA_URL: process.env.OLLAMA_URL,
+  };
+  try {
+    process.env.AI_AGENTS = '{not-valid-json';
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.OLLAMA_URL;
+    process.env.GROQ_API_KEY = 'g-key';
+    process.env.OPENROUTER_API_KEY = 'or-key';
+    process.env.GEMINI_API_KEY = 'gem-key';
+    const chain = buildProviderChain({});
+    assert.deepEqual(chain.map((p) => p.id), ['groq', 'openrouter', 'gemini']);
+    assert.equal(chain[0].baseUrl, 'https://api.groq.com/openai/v1');
+    assert.equal(chain[1].baseUrl, 'https://openrouter.ai/api/v1');
+    assert.equal(chain[2].baseUrl, 'https://generativelanguage.googleapis.com/v1beta/openai');
+  } finally {
+    for (const [k, v] of Object.entries(prev)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
 });

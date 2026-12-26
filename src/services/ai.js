@@ -525,33 +525,50 @@ function netCredit(longPrice, shortPrice) {
   return Math.max(1, shortPrice - longPrice);
 }
 
-// ── Optional LLM hook ───────────────────────────────────
+// ── Optional Multi-Provider LLM Router & Fallback ──────
 
 const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
+const DEFAULT_GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
+const DEFAULT_OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
+const DEFAULT_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
+const DEFAULT_TOTAL_TIMEOUT_MS = 9000;
+const MIN_ATTEMPT_BUDGET_MS = 1500;
+const DEFAULT_COOLDOWN_MS = 60000;
 
-async function llmRecommend(input, opts) {
-  const apiKey = opts.apiKey || process.env.OPENAI_API_KEY;
-  const openAiBaseUrl = opts.baseUrl || process.env.OPENAI_BASE_URL || DEFAULT_OPENAI_BASE_URL;
-  const ollamaUrl = opts.ollamaUrl || process.env.OLLAMA_URL;
-  const model = opts.model || process.env.AI_MODEL || 'gpt-4o-mini';
+// In-memory rate-limit cooldowns keyed by bucket (e.g. "groq", "openrouter_free")
+// so rotating between two models on the same free-tier account won't thrash 429s.
+const providerCooldowns = new Map();
 
-  if (apiKey) {
-    const base = validOpenAIBase(openAiBaseUrl);
-    if (!base) {
-      console.warn('Ignoring invalid OPENAI_BASE_URL (must be http(s) without userinfo); falling back to free engine');
-      return null;
-    }
-    return callOpenAI(apiKey, model, input, base);
+function clearProviderCooldowns() {
+  providerCooldowns.clear();
+}
+
+function isCoolingDown(bucket, now = Date.now()) {
+  const until = providerCooldowns.get(bucket);
+  if (!until) return false;
+  if (now >= until) {
+    providerCooldowns.delete(bucket);
+    return false;
   }
-  if (ollamaUrl) {
-    const base = validOllamaBase(ollamaUrl);
-    if (!base) {
-      console.warn('Ignoring invalid OLLAMA_URL (must be http(s) without userinfo); falling back to free engine');
-      return null;
-    }
-    return callOllama(base, opts.ollamaModel || 'llama3', input);
+  return true;
+}
+
+function parseRetryAfterMs(resp) {
+  const raw = resp?.headers?.get?.('retry-after');
+  if (!raw) return DEFAULT_COOLDOWN_MS;
+  const secs = Number(raw);
+  if (Number.isFinite(secs) && secs >= 0) return Math.min(secs * 1000, 300000);
+  const dateMs = Date.parse(raw);
+  if (Number.isFinite(dateMs)) return Math.min(Math.max(1000, dateMs - Date.now()), 300000);
+  return DEFAULT_COOLDOWN_MS;
+}
+
+function stripJsonFences(text) {
+  const trimmed = String(text || '').trim();
+  if (trimmed.startsWith('```')) {
+    return trimmed.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
   }
-  return null; // no LLM configured → fall back to free engine
+  return trimmed;
 }
 
 function validOllamaBase(url) {
@@ -571,11 +588,197 @@ function validOpenAIBase(url) {
   return base.replace(/\/chat\/completions$/, '');
 }
 
-async function callOpenAI(apiKey, model, input, baseUrl = DEFAULT_OPENAI_BASE_URL) {
-  const fetch = require('node-fetch');
-  const resp = await fetch(`${baseUrl}/chat/completions`, {
+function buildProviderChain(opts = {}) {
+  const chain = [];
+
+  const pushOpenAI = (entry) => {
+    if (!entry || !entry.apiKey) return;
+    const base = validOpenAIBase(entry.baseUrl || DEFAULT_OPENAI_BASE_URL);
+    if (!base) {
+      console.warn(`Ignoring invalid base URL for ${entry.id || 'openai'} (must be http(s) without userinfo)`);
+      return;
+    }
+    chain.push({
+      kind: 'openai',
+      id: entry.id || 'openai',
+      bucket: entry.bucket || entry.id || 'openai',
+      baseUrl: base,
+      apiKey: entry.apiKey,
+      model: entry.model || 'gpt-4o-mini',
+      timeoutMs: Number.isFinite(entry.timeoutMs) && entry.timeoutMs > 0 ? entry.timeoutMs : 4000,
+    });
+  };
+
+  // 1. Explicit runtime providers array (tests or programmatic multi-agent callers)
+  if (Array.isArray(opts.providers)) {
+    for (const entry of opts.providers) {
+      if (entry.kind === 'ollama') {
+        const base = validOllamaBase(entry.baseUrl || entry.url);
+        if (base) {
+          chain.push({
+            kind: 'ollama',
+            id: entry.id || 'ollama',
+            bucket: entry.bucket || 'ollama',
+            baseUrl: base,
+            model: entry.model || 'llama3',
+            timeoutMs: Number.isFinite(entry.timeoutMs) && entry.timeoutMs > 0 ? entry.timeoutMs : 4000,
+          });
+        }
+      } else {
+        const apiKey = entry.apiKey || (entry.apiKeyEnv ? process.env[entry.apiKeyEnv] : '');
+        pushOpenAI({ ...entry, apiKey });
+      }
+    }
+    return chain;
+  }
+
+  // 2. Declarative AI_AGENTS JSON env var for zero-redeploy multi-provider routing
+  if (process.env.AI_AGENTS) {
+    try {
+      const parsed = JSON.parse(process.env.AI_AGENTS);
+      if (Array.isArray(parsed)) {
+        for (const entry of parsed) {
+          const apiKey = entry.apiKey || (entry.apiKeyEnv ? process.env[entry.apiKeyEnv] : '');
+          if (entry.kind === 'ollama') {
+            const base = validOllamaBase(entry.baseUrl || process.env.OLLAMA_URL);
+            if (base) {
+              chain.push({
+                kind: 'ollama',
+                id: entry.id || 'ollama',
+                bucket: entry.bucket || 'ollama',
+                baseUrl: base,
+                model: entry.model || 'llama3',
+                timeoutMs: Number.isFinite(entry.timeoutMs) && entry.timeoutMs > 0 ? entry.timeoutMs : 4000,
+              });
+            }
+          } else {
+            pushOpenAI({ ...entry, apiKey });
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Ignoring malformed AI_AGENTS env var:', e.message);
+    }
+  }
+
+  // 3. Explicit single-endpoint opt/env overrides (respects existing OPENAI_BASE_URL behavior)
+  const explicitOpenAIKey = opts.apiKey || process.env.OPENAI_API_KEY;
+  if (explicitOpenAIKey) {
+    pushOpenAI({
+      id: 'openai',
+      bucket: 'openai',
+      baseUrl: opts.baseUrl || process.env.OPENAI_BASE_URL || DEFAULT_OPENAI_BASE_URL,
+      apiKey: explicitOpenAIKey,
+      model: opts.model || process.env.AI_MODEL || 'gpt-4o-mini',
+      timeoutMs: 4000,
+    });
+  }
+
+  // 4. Free-tier multi-provider auto-discovery (fast-first, no-card perpetual tiers)
+  if (process.env.GROQ_API_KEY) {
+    pushOpenAI({
+      id: 'groq',
+      bucket: 'groq',
+      baseUrl: process.env.GROQ_BASE_URL || DEFAULT_GROQ_BASE_URL,
+      apiKey: process.env.GROQ_API_KEY,
+      model: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
+      timeoutMs: 3500,
+    });
+  }
+  if (process.env.OPENROUTER_API_KEY) {
+    pushOpenAI({
+      id: 'openrouter',
+      bucket: 'openrouter_free',
+      baseUrl: process.env.OPENROUTER_BASE_URL || DEFAULT_OPENROUTER_BASE_URL,
+      apiKey: process.env.OPENROUTER_API_KEY,
+      model: process.env.OPENROUTER_MODEL || 'openrouter/free',
+      timeoutMs: 4000,
+    });
+  }
+  if (process.env.GEMINI_API_KEY) {
+    pushOpenAI({
+      id: 'gemini',
+      bucket: 'gemini',
+      baseUrl: process.env.GEMINI_BASE_URL || DEFAULT_GEMINI_BASE_URL,
+      apiKey: process.env.GEMINI_API_KEY,
+      model: process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
+      timeoutMs: 4000,
+    });
+  }
+
+  // 5. Local/self-hosted Ollama fallback
+  const ollamaUrl = opts.ollamaUrl || process.env.OLLAMA_URL;
+  if (ollamaUrl) {
+    const base = validOllamaBase(ollamaUrl);
+    if (!base) {
+      console.warn('Ignoring invalid OLLAMA_URL (must be http(s) without userinfo); falling back to free engine');
+    } else {
+      chain.push({
+        kind: 'ollama',
+        id: 'ollama',
+        bucket: 'ollama',
+        baseUrl: base,
+        model: opts.ollamaModel || 'llama3',
+        timeoutMs: 4000,
+      });
+    }
+  }
+
+  return chain;
+}
+
+async function llmRecommend(input, opts = {}) {
+  const chain = buildProviderChain(opts);
+  if (chain.length === 0) return null; // no LLM configured → fall back to free engine
+
+  const totalBudgetMs = Number.isFinite(opts.totalTimeoutMs) && opts.totalTimeoutMs > 0
+    ? opts.totalTimeoutMs
+    : DEFAULT_TOTAL_TIMEOUT_MS;
+  const deadline = Date.now() + totalBudgetMs;
+  const fetchFn = opts.fetchImpl || require('node-fetch');
+
+  for (const provider of chain) {
+    if (isCoolingDown(provider.bucket)) continue;
+    const remainingMs = deadline - Date.now();
+    if (remainingMs < MIN_ATTEMPT_BUDGET_MS) break;
+    const attemptTimeoutMs = Math.min(provider.timeoutMs, remainingMs);
+
+    try {
+      if (provider.kind === 'ollama') {
+        return await callOllama(provider.baseUrl, provider.model, input, attemptTimeoutMs, fetchFn);
+      }
+      return await callOpenAI(
+        provider.apiKey,
+        provider.model,
+        input,
+        provider.baseUrl,
+        attemptTimeoutMs,
+        fetchFn,
+        provider.id
+      );
+    } catch (e) {
+      if (e && e.status === 429) {
+        const retryMs = Number.isFinite(e.retryAfterMs) ? e.retryAfterMs : DEFAULT_COOLDOWN_MS;
+        providerCooldowns.set(provider.bucket, Date.now() + retryMs);
+      }
+      console.warn(`AI provider ${provider.id} failed, trying next fallback:`, e.message);
+    }
+  }
+  return null;
+}
+
+async function callOpenAI(
+  apiKey,
+  model,
+  input,
+  baseUrl = DEFAULT_OPENAI_BASE_URL,
+  timeoutMs = 10000,
+  fetchFn = require('node-fetch'),
+  mode = 'openai'
+) {
+  const resp = await fetchFn(`${baseUrl}/chat/completions`, {
     method: 'POST',
-    timeout: 10000,
+    timeout: timeoutMs,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model,
@@ -587,18 +790,28 @@ async function callOpenAI(apiKey, model, input, baseUrl = DEFAULT_OPENAI_BASE_UR
       response_format: { type: 'json_object' },
     }),
   });
-  if (!resp.ok) throw new Error(`OpenAI HTTP ${resp.status}`);
+  if (!resp.ok) {
+    const err = new Error(`${mode} HTTP ${resp.status}`);
+    err.status = resp.status;
+    if (resp.status === 429) err.retryAfterMs = parseRetryAfterMs(resp);
+    throw err;
+  }
   const json = await resp.json();
   const content = json.choices?.[0]?.message?.content;
-  if (!content) throw new Error('OpenAI empty response');
-  return validateLlmRecommendation(JSON.parse(content), 'openai');
+  if (!content) throw new Error(`${mode} empty response`);
+  return validateLlmRecommendation(JSON.parse(stripJsonFences(content)), mode);
 }
 
-async function callOllama(url, model, input) {
-  const fetch = require('node-fetch');
-  const resp = await fetch(`${url}/api/chat`, {
+async function callOllama(
+  url,
+  model,
+  input,
+  timeoutMs = 10000,
+  fetchFn = require('node-fetch')
+) {
+  const resp = await fetchFn(`${url}/api/chat`, {
     method: 'POST',
-    timeout: 10000,
+    timeout: timeoutMs,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model,
@@ -610,11 +823,16 @@ async function callOllama(url, model, input) {
       format: 'json',
     }),
   });
-  if (!resp.ok) throw new Error(`Ollama HTTP ${resp.status}`);
+  if (!resp.ok) {
+    const err = new Error(`Ollama HTTP ${resp.status}`);
+    err.status = resp.status;
+    if (resp.status === 429) err.retryAfterMs = parseRetryAfterMs(resp);
+    throw err;
+  }
   const json = await resp.json();
   const content = json.message?.content;
   if (!content) throw new Error('Ollama empty response');
-  return validateLlmRecommendation(JSON.parse(content), 'ollama');
+  return validateLlmRecommendation(JSON.parse(stripJsonFences(content)), 'ollama');
 }
 
 function validateLlmRecommendation(result, mode) {
@@ -657,10 +875,11 @@ function validateLlmRecommendation(result, mode) {
 
 /**
  * Get an AI recommendation.
- * Tries LLM first (if configured); falls back to the free rule-based engine.
+ * Tries configured LLM providers in order (skipping rate-limited cooldown buckets);
+ * falls back to the deterministic free rule-based engine.
  *
  * @param {object} input { view, capital, risk, iv, spot, lotSize, dte }
- * @param {object} [opts] { apiKey, ollamaUrl, model }
+ * @param {object} [opts] { apiKey, baseUrl, ollamaUrl, model, providers, totalTimeoutMs, fetchImpl }
  * @returns {Promise<object>} recommendation
  */
 async function recommend(input, opts = {}) {
@@ -672,4 +891,4 @@ async function recommend(input, opts = {}) {
   return freeRecommend(input);
 }
 
-module.exports = { recommend, freeRecommend, validOpenAIBase };
+module.exports = { recommend, freeRecommend, validOpenAIBase, buildProviderChain, clearProviderCooldowns };
