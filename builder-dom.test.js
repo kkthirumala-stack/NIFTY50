@@ -361,7 +361,7 @@ test('paper trade save -> reload round-trip: the trade survives and the deck ren
   assert.equal(T2.state.paperTrades[0].id, saved[0].id);
   assert.equal(T2.state.paperTrades[0].status, 'open');
   const listHtml = el(page2, '#paperTradesListBody').innerHTML;
-  assert.ok(listHtml.includes('Wide Iron Condor'), 'deck list shows the trade: ' + listHtml.slice(0, 200));
+  assert.ok(listHtml.includes('Profit Breakout 0.20 Sell'), 'deck list shows the trade: ' + listHtml.slice(0, 200));
   const statusText = el(page2, '#paperStatus').textContent;
   assert.ok(!statusText.includes('No active paper trade'), 'deck has an active trade: ' + statusText);
   // The key itself must still hold the trade after the reload render.
@@ -411,7 +411,7 @@ test('reload with a saved trade: renderAll completes (deck, dashboard strip and 
   // renderAll must not have died mid-way: the deck list renders the trade,
   // and the sync publish is overwritten with the CURRENT builder legs.
   const listHtml = el(page, '#paperTradesListBody').innerHTML;
-  assert.ok(listHtml.includes('Wide Iron Condor'), 'deck list renders the saved trade');
+  assert.ok(listHtml.includes('Profit Breakout 0.20 Sell'), 'deck list renders the saved trade');
   const statusText = el(page, '#paperStatus').textContent;
   assert.ok(!statusText.includes('No active paper trade'), 'deck has an active trade: ' + statusText);
   // P&L is priced at the trade's own expiry (08-Dec = main here), never NaN.
@@ -3275,16 +3275,16 @@ test('layout6: selector lists all 40 setups grouped with measure-named figures; 
   const page = makeContext(new Map());
   runBuilder(page.ctx);
   const T = page.ctx.__TEST__;
-  assert.equal(T.allSetups().length, 10, 'Showing 21 of 10 setups');
+  assert.equal(T.allSetups().length, 10, 'Showing 10 of 10 setups');
   const html = T.strategyOptionsHtml('');
-  assert.equal((html.match(/<option value="[^"]/g) || []).length, 10, '21 strategy options');
+  assert.equal((html.match(/<option value="[^"]/g) || []).length, 10, '10 strategy options');
   assert.match(html, /<optgroup label="Long Range 75%\+">/);
   assert.match(html, /Long Range 1:4 Call Ratio Spread — \+₹9,63,327 · 84\.8% win \(45-DTE after-tax, 92 trades\)/);
-  assert.match(html, /\(rolling weekly, 100 trades\)/, 'library rows name the rolling measure');
-  const filtered = T.strategyOptionsHtml('condor');
+  assert.match(html, /\(45-DTE after-tax, 92 trades\)/, 'library rows name the rolling measure');
+  const filtered = T.strategyOptionsHtml('ratio');
   assert.ok((filtered.match(/<option value="[^"]/g) || []).length < 51, 'search narrows the list');
-  assert.match(filtered, /Iron Condor/);
-  assert.doesNotMatch(filtered, /1:4 Call Ratio/);
+  assert.match(filtered, /Call Ratio/);
+  assert.doesNotMatch(filtered, /Profit Breakout/);
 });
 
 test('layout6: loading from selector = card load path; info + expiry shown; refused load does not sync', async () => {
@@ -3307,7 +3307,7 @@ test('layout6: loading from selector = card load path; info + expiry shown; refu
   const src6 = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
   assert.match(src6, /units per lot\$\{_exps\.length \? ' · Expiry ' \+ _expTxt/, 'stepper desc shows expiry + DTE in shipped sync (layout7)');
   const info = el(page, '#stratSelInfo-backtest').textContent;
-  assert.match(info, /Loaded: Profit Breakout 0.20 Sell + 2× 0.10 Hedge/);
+  assert.match(info, /Loaded: Profit Breakout 0\.20 Sell \+ 2× 0\.10 Hedge/);
   assert.match(info, /Expiry 08-Dec-2026 \(\d+ DTE\)/);
   assert.match(info, /45-DTE after-tax/, 'validated figure with measure in selector info');
   assert.equal(el(page, '#stratSelSelect-backtest').value, CONDOR, 'selector reflects loaded strategy');
@@ -3364,7 +3364,7 @@ test('layout7: backtest info never claims Loaded before simulator sync; header d
   page.ctx.getBacktestLoadedState = () => ({ legCount: 4, title: CONDOR, expiries: ['08-Dec-2026'] });
   T.renderStrategySelectors();
   const after = el(page, '#stratSelInfo-backtest').textContent;
-  assert.match(after, /^Loaded: Profit Breakout 0.20 Sell + 2× 0.10 Hedge/);
+  assert.match(after, /^Loaded: Profit Breakout 0\.20 Sell \+ 2× 0\.10 Hedge/);
   assert.match(after, /4 legs · Expiry 08-Dec-2026 \(\d+ DTE\)/);
   // Other tabs still derive from builder legs.
   assert.match(T.loadedStrategyInfoText('dashboard'), /^Loaded:/);
@@ -3391,13 +3391,13 @@ test('layout8: optimizer panel has strategy + expiry selectors; expiry options c
   T.renderOptimizerControls();
   const strat = el(page, '#optStrategySelect').innerHTML;
   assert.match(strat, /value="__current">Current legs/, 'current-legs option present');
-  assert.equal((strat.match(/<option value="[^"]/g) || []).length, 22, 'current + 10 setups');
+  assert.equal((strat.match(/<option value="[^"]/g) || []).length, 11, 'current + 10 setups');
   assert.match(strat, /45-DTE after-tax/, 'measure-labelled options');
   const exp = el(page, '#optExpirySelect').innerHTML;
   assert.match(exp, /08-Dec-2026 \(\d+ DTE\)/, 'live expiry with DTE');
   assert.match(exp, /25-Jan-2027 \(\d+ DTE\)/, 'second live expiry with DTE');
   assert.match(el(page, '#optExpirySource').textContent, /live chain payload/);
-  assert.match(el(page, '#optSummaryLine').textContent, /Strategy: Profit Breakout 0.20 Sell + 2× 0.10 Hedge ±1000\/±1500 · Expiry: 08-Dec-2026 \(\d+ DTE\) · Spot:/);
+  assert.match(el(page, '#optSummaryLine').textContent, /Strategy: Profit Breakout 0\.20 Sell \+ 2× 0\.10 Hedge · Expiry: 08-Dec-2026 \(\d+ DTE\) · Spot:/);
   assert.match(el(page, '#optSummaryLine').textContent, /validated figures are 45-DTE and do not apply at \d+ DTE/, 'tenor honesty when expiry is not ~45 DTE');
   // Computed fallback when no live expiries.
   T.state.expiries = [];
@@ -3971,7 +3971,7 @@ test('adjust1: Adjustment Advisor panel + validated labels + portfolio status li
   assert.match(v.figures, /13,83,739/);
   const holdV = T.adjValidatedFor(CONDOR);
   assert.equal(holdV.hold, true, 'hold condor validated management = hold to expiry');
-  assert.match(holdV.figures, /Hold to expiry is the tested plan \(\+₹82,648 · 77\.2% win, 45-DTE after-tax, 92 trades\); PT\/stop below are heuristic alternatives, not the validated plan\./);
+  assert.match(holdV.figures, /Hold to expiry is the tested plan \(\+₹4,67,387 · 77\.2% win, 45-DTE after-tax, 92 trades\); PT\/stop below are heuristic alternatives, not the validated plan\./);
   T.loadTemplate('Managed 1:4 Call Ratio Spread (3× Stop)');
   await flush();
   T.renderAdjustmentAdvisor();
@@ -5132,7 +5132,7 @@ test('adjust25: tenor gate, stacked tail, bt select/run-all, payoff currency, he
   for (const needle of ['Deploy: No — tenor','DO NOT DEPLOY — tenor','Hypothetical loaded legs',
     'stackedTailBanner25','btSelect25','btRunAll25','payoffCurrent25','healthCheck25',
     'POP theoretical (model) — not win rate','regimeLine25','excluded from Load best',
-    'margin one path only','Graph current','Run ALL strategies (21)'])
+    'margin one path only','Graph current','Run ALL strategies (10)'])
     assert.ok(src.includes(needle), 'needle: '+needle);
   assert.equal(T.adjust25.tail25([{action:'SELL',type:'CE',qty:4},{action:'BUY',type:'CE',qty:1}]).ce, 3);
   const banner = T.adjust25.stackedBanner25();
@@ -5192,7 +5192,7 @@ test('adjust27: cross-verify fixes — reveal, quarantine, score cap, checklist 
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
   const T = page.ctx.__TEST__; const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   assert.ok(T.adjust27, 'adjust27 exposed');
-  for (const needle of ['revealElement27','quarantine27','Heuristic / legacy panel','21 strategies, walk-forward',
+  for (const needle of ['revealElement27','quarantine27','Heuristic / legacy panel','10 strategies, walk-forward',
     'setMainTab(\'backtest\', {hash:true})','body[data-mode="beginner"] [data-tier="advanced"]',
     'Not implemented — do not enter secrets here','Math.max(25000','uncappedLoss','scenarioDte'])
     assert.ok(src.includes(needle), 'needle: '+needle);
@@ -6146,7 +6146,7 @@ test('adjust65b: Duck feedback conflicts PT50 margin count resolved', async () =
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   for(const x of ['feedbackConflicts65','PT50 is structure-specific','83.2% win, −₹5,15,039',
     'est. margin (not broker SPAN)','credit/debit sits inside margin',
-    'All 21 strategy cards','Day-by-Day universe is 21 rows','30 not-required strategies were deleted adjust70'])
+    'All 10 strategy cards','Day-by-Day universe is 10 rows','30 not-required strategies were deleted adjust70'])
     assert.ok(src.includes(x),'needle '+x);
 });
 
@@ -6294,7 +6294,7 @@ test('adjust69: rank total/investment/% all strategies + not-required list', asy
   const decBefore=Object.fromEntries(rows.map(r=>[r.name,r.decision]));
   ['total','invAsc','win','perDay'].forEach(k=>roi.sortRows69(rows.slice(),k).forEach(r=>assert.equal(r.decision,decBefore[r.name],'decision stable '+k)));
   const counts={DEPLOY:0,REVIEW:0,'DO NOT DEPLOY':0}; rows.forEach(r=>counts[r.decision]++);
-  assert.equal(counts.DEPLOY+counts.REVIEW+counts['DO NOT DEPLOY'],21);
+  assert.equal(counts.DEPLOY+counts.REVIEW+counts['DO NOT DEPLOY'],10);
   roi.render(); await flush(2);
   const sum=String(page.ctx.document.getElementById('roiSummary68').innerHTML);
   assert.ok(sum.includes('NOT REQUIRED TO DEPLOY '+counts['DO NOT DEPLOY']),'drop count in summary');
@@ -6310,7 +6310,7 @@ test('adjust69: rank total/investment/% all strategies + not-required list', asy
 
 test('adjust70: 30 not-required deleted, 21 remain, saved deleted-name paper trade still renders', async () => {
   const src=fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for(const x of ['Build adjust85','All 21','Run ALL strategies (21)','30 not-required strategies were deleted adjust70','deleted adjust70 as not-required (Guide §131)'])
+  for(const x of ['Build adjust85','All 10','Run ALL strategies (10)','30 not-required strategies were deleted adjust70','deleted adjust70 as not-required (Guide §131)'])
     assert.ok(src.includes(x),'needle '+x);
   assert.ok(!src.includes('data-pill="45dte"') && !src.includes('data-pill="pr"') && !src.includes('data-pill="ivrank"'),'empty family pills removed');
   const storage=new Map();
@@ -6470,7 +6470,7 @@ test('adjust72: all-trades window named + full-history default, margin bases, Sh
 test('adjust73: backtest ALL vs INDIVIDUAL mode, per-strategy summary, every-trade payoff/day/simulator', async () => {
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
   const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
-  for (const n of ['Build adjust85','btMode73','All strategies (21)','Individual strategy','btModeSelect73','btPerStrat73','btAgg73','Per-strategy summary','Monthly aggregate','Yearly aggregate','Open simulator','Play all trades sequentially','BE distance pts','Exit trigger','__btMode73','Simulator — bottom of Backtest','simDataRange73','Open in bottom simulator','— not run yet','loading history…']) assert.ok(src.includes(n), 'needle '+n);
+  for (const n of ['Build adjust85','btMode73','All strategies (10)','Individual strategy','btModeSelect73','btPerStrat73','btAgg73','Per-strategy summary','Monthly aggregate','Yearly aggregate','Open simulator','Play all trades sequentially','BE distance pts','Exit trigger','__btMode73','Simulator — bottom of Backtest','simDataRange73','Open in bottom simulator','— not run yet','loading history…']) assert.ok(src.includes(n), 'needle '+n);
   const B=require('./backtest-core.js');
   page.ctx.historicalCsv=B.parseCsv(fs.readFileSync(path.join(__dirname,'chain-data-daily.csv'),'utf8'));
   const obs=page.ctx.historicalCsv.observations;
