@@ -7456,3 +7456,18 @@ test('data states: Dashboard/Backtest/Optimizer say loading, error or degraded i
   assert.equal(card.hidden, true, 'settled notice hides');
   console.log('DATA90 states: loading/error/degraded/ready x3 views, retry wired, scope bugs pinned');
 });
+
+test('DOMContentLoaded handlers reference functions defined in the same script scope', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
+  let checked = 0;
+  for (const script of scripts) {
+    for (const m of script.matchAll(/addEventListener\('DOMContentLoaded',\s*([A-Za-z_$][\w$]*)\)/g)) {
+      const name = m[1];
+      const def = script.search(new RegExp(`function\\s+${name}\\s*\\(`));
+      assert.ok(def >= 0 && def < m.index, `${name} must be defined in its own script scope before the DOMContentLoaded registration`);
+      checked++;
+    }
+  }
+  assert.ok(checked >= 4, 'init handlers are covered');
+});
