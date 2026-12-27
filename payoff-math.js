@@ -504,17 +504,34 @@
   // Pass options.asOf (trade date) for historical backtests; omit for current rates.
   // Returns per-leg and total costs for both entry and exit.
   function computeStrategyCosts(legs, lotSize = CONFIG.LOT_SIZE, premiums = null, options = {}) {
-    const BROKERAGE_PER_ORDER = Number.isFinite(options.brokerage) ? options.brokerage : FEES.brokeragePerOrder;
+    // adjust93 (L3): validate instead of silently costing garbage — a
+    // negative/NaN premium used to produce negative STT/exchange, an
+    // invalid lot fell back to CONFIG, missing entryPrice costed as 0.
+    if (!Array.isArray(legs)) throw new Error('computeStrategyCosts: legs must be an array.');
+    const opts93 = options || {};
+    if (!(Number(lotSize) > 0) || !Number.isFinite(Number(lotSize))) throw new Error('computeStrategyCosts: lotSize must be a positive number.');
+    if (opts93.brokerage !== undefined && !(Number.isFinite(Number(opts93.brokerage)) && Number(opts93.brokerage) >= 0)) throw new Error('computeStrategyCosts: brokerage must be a nonnegative number.');
+    if (opts93.asOf !== undefined && opts93.asOf !== null && opts93.asOf !== '' && !parseDateToIso(opts93.asOf)) throw new Error('computeStrategyCosts: asOf must be a valid trade date.');
+    if (premiums !== null && premiums !== undefined && (!Array.isArray(premiums) || premiums.length !== legs.length)) throw new Error('computeStrategyCosts: premiums must align 1:1 with legs.');
+    legs.forEach((leg, i) => {
+      if (!leg || !['BUY', 'SELL'].includes(leg.action) || !['CE', 'PE', 'FUT'].includes(leg.type)) throw new Error(`computeStrategyCosts: leg ${i} needs a valid action (BUY/SELL) and type (CE/PE/FUT).`);
+      const rawPrem = (premiums && premiums[i] !== undefined) ? premiums[i] : leg.entryPrice;
+      if (rawPrem === null || rawPrem === undefined || rawPrem === '' || !Number.isFinite(Number(rawPrem)) || Number(rawPrem) < 0 || (leg.type === 'FUT' && !(Number(rawPrem) > 0))) throw new Error(`computeStrategyCosts: leg ${i} premium must be a ${leg.type === 'FUT' ? 'positive traded value' : 'nonnegative premium'} (got ${JSON.stringify(rawPrem)}).`);
+      if (!(Number(leg.qty) > 0) || !Number.isFinite(Number(leg.qty))) throw new Error(`computeStrategyCosts: leg ${i} qty must be positive.`);
+      if (leg.type !== 'FUT' && !(Number(leg.strike) > 0)) throw new Error(`computeStrategyCosts: leg ${i} strike must be positive.`);
+    });
+    options = opts93;
+    const BROKERAGE_PER_ORDER = options.brokerage !== undefined ? Number(options.brokerage) : FEES.brokeragePerOrder;
     const STT_RATES = sttRatesForDate(options.asOf);
     const EXCHANGE_RATE = FEES.exchange;
     const SEBI_PER_CR = FEES.sebiPerCrore;
     const STAMP_RATE = FEES.stampDuty;
     const GST_RATE = FEES.gst;
 
-    const lots = Number(lotSize) || CONFIG.LOT_SIZE;
+    const lots = Number(lotSize);
     const legCosts = legs.map((leg, i) => {
-      const premium = (premiums && premiums[i] !== undefined) ? Number(premiums[i]) : Number(leg.entryPrice || 0);
-      const qty = Number(leg.qty) || 1;
+      const premium = (premiums && premiums[i] !== undefined) ? Number(premiums[i]) : Number(leg.entryPrice);
+      const qty = Number(leg.qty);
       const contractValue = premium * qty * lots;
       const isBuy = leg.action === 'BUY';
 
@@ -577,6 +594,8 @@
   // For defined-risk spreads: margin ≈ (max loss per lot) × lots + SPAN buffer.
   // For naked sells: margin ≈ (spot × lotSize × margin%) − premium received.
   function estimateMargin(legs, spot, lotSize = CONFIG.LOT_SIZE) {
+    if (!Array.isArray(legs) || !legs.length) return { spnMargin: 0, exposureMargin: 0, totalMargin: 0, netCreditPerLot: 0, marginToCreditRatio: null };
+    legs = legs.filter((l) => l && typeof l === 'object');
     const lots = Number(lotSize) || CONFIG.LOT_SIZE;
     const s = Number(spot) || CONFIG.FALLBACK_SPOT;
 
@@ -598,7 +617,11 @@
     // For naked short straddle/strangle: SPAN ≈ (spot × lotSize × 15%) − credit
     // For spreads: margin ≈ max loss per leg set × lots
     let margin = 0;
-    const sellQty = sells.reduce((n, l) => n + Math.abs(Number(l.qty || 1)), 0);
+    // adjust93 (M1): SPAN charges the HEAVIER side of a naked strangle/
+    // straddle, not CE+PE summed (summing doubled a 1x1 strangle).
+    const sellQty = Math.max(
+      sells.filter(l => l.type === 'CE').reduce((n, l) => n + Math.abs(Number(l.qty || 1)), 0),
+      sells.filter(l => l.type === 'PE').reduce((n, l) => n + Math.abs(Number(l.qty || 1)), 0));
     const netShortQty = (type) => optLegs.filter(l => l.type === type)
       .reduce((n, l) => n + (l.action === 'SELL' ? 1 : -1) * Math.abs(Number(l.qty || 1)), 0);
 
@@ -620,7 +643,7 @@
       } else {
         // Loss is unbounded (e.g. unhedged short call leg): scale the naked heuristic by net short tail qty
         const atm = Math.round(s / CONFIG.STRIKE_STEP) * CONFIG.STRIKE_STEP;
-        const tailQty = Math.max(0, netShortQty('CE')) + Math.max(0, netShortQty('PE'));
+        const tailQty = Math.max(Math.max(0, netShortQty('CE')), Math.max(0, netShortQty('PE'))); // heavier side (M1)
         margin = Math.max(0, atm * lots * Math.max(1, tailQty) * 0.12 - netCreditPerLot * lots);
       }
     } else {
@@ -1000,7 +1023,14 @@
   // downside, a short FUT uncapped upside.
   function tailRisk(legs, yearsList) {
     const list = Array.isArray(legs) ? legs : [];
-    const yrs = list.map((l,i)=>{ const y=Array.isArray(yearsList)?Number(yearsList[i]):NaN; return Number.isFinite(y)?y:null; });
+    let yrs = list.map((l,i)=>{ const y=Array.isArray(yearsList)?Number(yearsList[i]):NaN; return Number.isFinite(y)?y:null; });
+    // adjust93: without yearsList, derive segment tenors from leg expiry
+    // strings — a front hedge must not net the main tail forever.
+    if (yrs.every((y) => y === null)) {
+      const times93 = list.map((l) => expiryTime92(l && l.expiry));
+      const min93 = times93.filter((t) => t !== null).length ? Math.min(...times93.filter((t) => t !== null)) : null;
+      if (min93 !== null) yrs = times93.map((t) => t === null ? null : (t - min93) / 86400000 / 365);
+    }
     const cuts = [...new Set(yrs.filter(y=>y!==null))].sort((a,b)=>a-b);
     // Segment after each expiry: legs with years>cut (or unknown tenor) remain.
     const segments = cuts.length>1 ? cuts.map(c=>list.filter((l,i)=>yrs[i]===null||yrs[i]>c)) : [list];
@@ -1038,9 +1068,13 @@
     const optLegs = src.filter((l) => l.type !== 'FUT');
     const groups = [];
     const groupOf = new Map();
+    // adjust93: group by (type, strike, EXPIRY) — a calendar's front and
+    // back legs at one strike are different contracts and must be able
+    // to move independently; grouping by strike alone forced them together.
+    const groupKey93 = (leg) => leg.type + '|' + Number(leg.strike) + '|' + (leg.expiry || '');
     optLegs.forEach((leg) => {
-      const key = leg.type + '|' + Number(leg.strike);
-      if (!groupOf.has(key)) { groupOf.set(key, groups.length); groups.push({ type: leg.type, strike: Number(leg.strike) }); }
+      const key = groupKey93(leg);
+      if (!groupOf.has(key)) { groupOf.set(key, groups.length); groups.push({ type: leg.type, strike: Number(leg.strike), expiry: leg.expiry || null }); }
     });
     const originalTail = tailRisk(src);
     const seen = new Set();
@@ -1053,22 +1087,29 @@
         ? cloneLeg(leg)
         : cloneLeg(leg, { strike: Number(leg.strike) + shiftForLeg(leg), entryPrice: undefined }));
       candLegs.forEach((l) => { if (l.entryPrice === undefined) delete l.entryPrice; });
+      // adjust93 (L1): the original itself is always kept, even off-grid
+      // or inverted — it is the existing position, not a proposal.
+      const isOrig93 = candLegs.every((l, i) => l.type === 'FUT' || l.strike === Number(src[i].strike));
       // Positive 50-pt grid.
-      if (candLegs.some((l) => l.type !== 'FUT' && (!(l.strike > 0) || l.strike % 50 !== 0))) { rejected++; return; }
-      // Strict strike-order preservation within each type.
+      if (!isOrig93 && candLegs.some((l) => l.type !== 'FUT' && (!(l.strike > 0) || l.strike % 50 !== 0))) { rejected++; return; }
+      // Strict strike-order preservation within each (type, expiry) —
+      // front/back calendar strikes may cross, same-expiry wings may not.
       for (const type of ['CE', 'PE']) {
-        const orig = [...new Set(optLegs.filter((l) => l.type === type).map((l) => Number(l.strike)))].sort((a, b) => a - b);
-        const mapped = orig.map((k) => {
-          const leg = optLegs.find((l) => l.type === type && Number(l.strike) === k);
-          return k + shiftForLeg(leg);
-        });
-        for (let i = 1; i < mapped.length; i++) {
-          if (!(mapped[i] > mapped[i - 1])) { rejected++; return; }
+        const expiries93 = [...new Set(optLegs.filter((l) => l.type === type).map((l) => l.expiry || ''))];
+        for (const exp93 of expiries93) {
+          const orig = [...new Set(optLegs.filter((l) => l.type === type && (l.expiry || '') === exp93).map((l) => Number(l.strike)))].sort((a, b) => a - b);
+          const mapped = orig.map((k) => {
+            const leg = optLegs.find((l) => l.type === type && Number(l.strike) === k && (l.expiry || '') === exp93);
+            return k + shiftForLeg(leg);
+          });
+          for (let i = 1; i < mapped.length; i++) {
+            if (!isOrig93 && !(mapped[i] > mapped[i - 1])) { rejected++; return; }
+          }
         }
       }
       // Defined-risk originals stay defined.
-      if (originalTail.defined && !tailRisk(candLegs).defined) { rejected++; return; }
-      const key = candLegs.map((l) => l.action + l.type + l.strike + 'x' + l.qty).join(',');
+      if (!isOrig93 && originalTail.defined && !tailRisk(candLegs).defined) { rejected++; return; }
+      const key = candLegs.map((l) => l.action + l.type + l.strike + 'x' + l.qty + '@' + (l.expiry || '')).join(',');
       if (seen.has(key)) { rejected++; return; }
       seen.add(key);
       const isOriginal = candLegs.every((l, i) => l.type === 'FUT' || l.strike === Number(src[i].strike));
@@ -1082,9 +1123,14 @@
       grid = `per-strike-group ±${range} in ${step}-pt steps (${groups.length} group${groups.length === 1 ? '' : 's'})`;
       const shifts = [];
       for (let s = -range; s <= range; s += step) shifts.push(s);
+      // adjust93 (L1): 0 must be on the grid (range 750 / step 100 gave
+      // -750..-50,50..750 — the original was absent) and walked FIRST
+      // so a small maxCandidates cap cannot crowd the original out.
+      if (!shifts.includes(0)) shifts.push(0);
+      shifts.sort((a, b) => (a === 0 ? -1 : b === 0 ? 1 : a - b));
       const walk = (gi, chosen) => {
         if (gi === groups.length) {
-          accept((leg) => chosen[groupOf.get(leg.type + '|' + Number(leg.strike))],
+          accept((leg) => chosen[groupOf.get(groupKey93(leg))],
             chosen.map((s, i) => `${groups[i].type} ${groups[i].strike}${s ? (s > 0 ? '+' : '') + s : ''}`).join(' · '));
           return;
         }
@@ -1093,8 +1139,9 @@
       walk(0, []);
     } else {
       grid = `shift-all ±${range} in 100-pt steps × widen/narrow ±${range} in 50-pt steps (CE +w / PE −w)`;
-      for (let shift = -range; shift <= range; shift += 100) {
-        for (let w = -range; w <= range; w += 50) {
+      const axis93 = (step93) => { const v = []; for (let x = -range; x <= range; x += step93) v.push(x); if (!v.includes(0)) v.push(0); return v.sort((a, b) => (a === 0 ? -1 : b === 0 ? 1 : a - b)); };
+      for (const shift of axis93(100)) {
+        for (const w of axis93(50)) {
           accept((leg) => shift + (leg.type === 'CE' ? w : -w),
             `shift ${shift > 0 ? '+' : ''}${shift} · widen ${w > 0 ? '+' : ''}${w}`);
         }
@@ -1155,13 +1202,33 @@
     const strikes = (type, action) => ls.filter((l) => l.type === type && l.action === action).map((l) => Number(l.strike));
     // Ratio: one side only, unequal long/short quantities.
     if ((ceB && ceS && !peB && !peS && ceB !== ceS) || (peB && peS && !ceB && !ceS && peB !== peS)) return 'ratio';
-    // Butterfly: 1-2-1 on one side, or iron butterfly (short CE = short PE strike, wings both sides).
-    const fly = (b, s) => b === 2 && s === 2;
-    if ((fly(ceB, ceS) && !peB && !peS) || (fly(peB, peS) && !ceB && !ceS)) return 'butterfly';
+    // adjust93 (L2): butterfly is a real 1-2-1 — three strikes, short
+    // body BETWEEN the long wings, body qty = 2x each wing (broken-wing
+    // widths allowed). BUY 2x one strike / SELL 2x another is not a fly.
+    const fly93 = (type) => {
+      const buys = ls.filter((l) => l.type === type && l.action === 'BUY');
+      const sells = ls.filter((l) => l.type === type && l.action === 'SELL');
+      const bStrikes = [...new Set(buys.map((l) => Number(l.strike)))].sort((a, b) => a - b);
+      const sStrikes = [...new Set(sells.map((l) => Number(l.strike)))];
+      if (bStrikes.length !== 2 || sStrikes.length !== 1) return false;
+      const wingQty = bStrikes.map((k) => buys.filter((l) => Number(l.strike) === k).reduce((t, l) => t + (Number(l.qty) || 0), 0));
+      const bodyQty = sells.reduce((t, l) => t + (Number(l.qty) || 0), 0);
+      return wingQty[0] > 0 && wingQty[0] === wingQty[1] && bodyQty === 2 * wingQty[0]
+        && sStrikes[0] > bStrikes[0] && sStrikes[0] < bStrikes[1];
+    };
+    if ((fly93('CE') && !peB && !peS) || (fly93('PE') && !ceB && !ceS)) return 'butterfly';
     if (ceS && peS && ceB && peB) {
+      // Iron fly / condor only when wings sit OUTSIDE the shorts and
+      // each side is quantity-balanced; inverted or ratio-qty mixes
+      // fall through to ratio/other instead of wearing a condor label
+      // (the advisor's roll-untested-side suggestion assumes this shape).
       const sCe = Math.min(...strikes('CE', 'SELL')), sPe = Math.max(...strikes('PE', 'SELL'));
-      if (sCe === sPe) return 'butterfly';
-      return 'condor';
+      const wingCe = Math.max(...strikes('CE', 'BUY')), wingPe = Math.min(...strikes('PE', 'BUY'));
+      const balanced93 = ceB === ceS && peB === peS;
+      if (balanced93 && wingPe < sPe && wingCe > sCe) {
+        if (sCe === sPe) return 'butterfly';
+        if (sPe < sCe) return 'condor';
+      }
     }
     if (ceS && peS && !ceB && !peB) {
       const sCe = Math.min(...strikes('CE', 'SELL')), sPe = Math.max(...strikes('PE', 'SELL'));
@@ -1295,6 +1362,12 @@
     const mainT92 = legTimes92.length ? Math.max(...legTimes92) : null;
     const isMain92 = (l) => { const t = expiryTime92(l.expiry); return t === null || mainT92 === null || t === mainT92; };
     const frontHedge92 = legs.filter((l) => !isMain92(l) && l.action === 'BUY');
+    // adjust93: suggested MAIN legs carry the main expiry explicitly —
+    // without it the caller's priceFor defaults to the FRONT (hedge)
+    // expiry and prices a main wing at weekly tenor.
+    const mainLeg93 = legs.filter((l) => isMain92(l) && l.expiry)
+      .sort((a, b) => (expiryTime92(b.expiry) || 0) - (expiryTime92(a.expiry) || 0))[0];
+    const mainExpiry93 = c.mainExpiry || c.currentExpiry || (mainLeg93 && mainLeg93.expiry) || null;
     const excess = (type) => {
       const s = legs.filter((l) => l.type === type && l.action === 'SELL' && isMain92(l)).reduce((t, l) => t + Number(l.qty || 0), 0);
       const b = legs.filter((l) => l.type === type && l.action === 'BUY' && isMain92(l)).reduce((t, l) => t + Number(l.qty || 0), 0);
@@ -1312,12 +1385,14 @@
         // rolling THAT hedge before it expires — never closing/rolling
         // the main short, and no extra wing on top of a full hedge.
         const h = frontHedge92.find((l) => l.type === 'CE');
+        // adjust93: roll EACH hedge leg at its own strike/qty — collapsing
+        // split hedges into one leg at the first strike changed the cover.
         suggested = { mode: 'roll-hedge', description: 'Weekly hedge BUY ' + hedgeCeQty92 + '× CE ' + Number(h.strike).toLocaleString('en-IN') + ' ' + (h.expiry || '') + ' covers the naked ' + ce.net + '× main short — roll the hedge to the next weekly before it expires (tail returns unrolled); do not close the main short for this.',
-          legs: c.nextExpiry ? [{ action: 'BUY', type: 'CE', strike: Number(h.strike), qty: hedgeCeQty92, expiry: c.nextExpiry }] : [] };
+          legs: c.nextExpiry ? frontHedge92.filter((l) => l.type === 'CE').map((l) => ({ action: 'BUY', type: 'CE', strike: Number(l.strike), qty: Number(l.qty || 1), expiry: c.nextExpiry })) : [] };
       } else if (pe.net > 0 && hedgePeQty92 >= pe.net) {
         const h = frontHedge92.find((l) => l.type === 'PE');
         suggested = { mode: 'roll-hedge', description: 'Front hedge BUY ' + hedgePeQty92 + '× PE ' + Number(h.strike).toLocaleString('en-IN') + ' ' + (h.expiry || '') + ' covers the naked ' + pe.net + '× main short — roll the hedge before it expires; do not close the main short for this.',
-          legs: c.nextExpiry ? [{ action: 'BUY', type: 'PE', strike: Number(h.strike), qty: hedgePeQty92, expiry: c.nextExpiry }] : [] };
+          legs: c.nextExpiry ? frontHedge92.filter((l) => l.type === 'PE').map((l) => ({ action: 'BUY', type: 'PE', strike: Number(l.strike), qty: Number(l.qty || 1), expiry: c.nextExpiry })) : [] };
       } else if (ce.net > 0) {
         const be = bes.filter((x) => spot && x > spot).sort((a, b) => a - b)[0];
         const wingCe92 = Math.max(0, ...legs.filter((l) => l.type === 'CE' && l.action === 'BUY' && isMain92(l)).map((l) => Number(l.strike)));
@@ -1347,13 +1422,13 @@
     } else if (family === 'condor' || family === 'butterfly') {
       if (upTested && testedPe && spot) {
         const ns = snap50(spot - 0.5 * (sigma || 800));
-        const wingPe = legs.filter((l) => l.type === 'PE' && l.action === 'BUY').map((l) => Number(l.strike));
+        const wingPe = legs.filter((l) => l.type === 'PE' && l.action === 'BUY' && isMain92(l)).map((l) => Number(l.strike));
         const width = Math.max(250, wingPe.length && testedPe ? testedPe - Math.min(...wingPe) : 500);
         suggested = { mode: 'roll-untested-pe', description: 'Call side tested: roll untested put side up — close short PE ' + testedPe.toLocaleString('en-IN') + ', SELL PE ' + ns.toLocaleString('en-IN') + ' + BUY PE ' + (ns - width).toLocaleString('en-IN') + ' for a net credit; re-centres the profit zone.',
           legs: [{ action: 'SELL', type: 'PE', strike: ns, qty: excess('PE').s || 1 }, { action: 'BUY', type: 'PE', strike: ns - width, qty: excess('PE').s || 1 }] };
       } else if (dnTested && testedCe && spot) {
         const ns = snap50(spot + 0.5 * (sigma || 800));
-        const wingCe = legs.filter((l) => l.type === 'CE' && l.action === 'BUY').map((l) => Number(l.strike));
+        const wingCe = legs.filter((l) => l.type === 'CE' && l.action === 'BUY' && isMain92(l)).map((l) => Number(l.strike));
         const width = Math.max(250, wingCe.length && testedCe ? Math.max(...wingCe) - testedCe : 500);
         suggested = { mode: 'roll-untested-ce', description: 'Put side tested: roll untested call side down — close short CE ' + testedCe.toLocaleString('en-IN') + ', SELL CE ' + ns.toLocaleString('en-IN') + ' + BUY CE ' + (ns + width).toLocaleString('en-IN') + ' for a net credit; re-centres the profit zone.',
           legs: [{ action: 'SELL', type: 'CE', strike: ns, qty: excess('CE').s || 1 }, { action: 'BUY', type: 'CE', strike: ns + width, qty: excess('CE').s || 1 }] };
@@ -1379,6 +1454,9 @@
         : 'Protect the position: buy the opposite wing (PE under a long/future, CE over a short) or convert to a defined-risk vertical.',
         legs: spot ? [{ action: 'BUY', type: longCe ? 'PE' : 'CE', strike: snap50(spot + (longCe ? -500 : 500)), qty: 1 }] : [] };
     }
+    if (suggested && suggested.legs.length && mainExpiry93) {
+      suggested.legs = suggested.legs.map((l) => l.expiry ? l : { ...l, expiry: mainExpiry93 });
+    }
     // adjust45: do-nothing baseline attached even when suggestion has no
     // legs / no pricing — comparison must never vanish.
     if (suggested) suggested.doNothing = { maxProfit: stats.maxProfit, maxLoss: stats.maxLoss,
@@ -1401,7 +1479,7 @@
       if (suggested.mode === 'roll-untested-pe') closeLegs43 = legs.filter((l) => l.type === 'PE' && isMain92(l)); /* adjust92 front hedge never closed by a main-side roll */
       if (suggested.mode === 'roll-untested-ce') closeLegs43 = legs.filter((l) => l.type === 'CE' && isMain92(l));
       if (suggested.mode === 'roll-calendar') { const f = legs.filter(l=>l.action==='SELL').sort((a,b)=>(expiryTime92(a.expiry)??Infinity)-(expiryTime92(b.expiry)??Infinity))[0]; if (f) closeLegs43 = [f]; }
-      if (suggested.mode === 'roll-hedge') closeLegs43 = frontHedge92.slice(); /* adjust92 close only the front hedge */
+      if (suggested.mode === 'roll-hedge') closeLegs43 = frontHedge92.filter((l) => suggested.legs.some((nl) => nl.type === l.type)); /* adjust93 close only the rolled type's front hedge legs */
       for (const l of closeLegs43) {
         const q = c.priceFor(l);
         if (q && q.modeled) modeled = true; // adjust45: modelled close counts
@@ -1427,8 +1505,19 @@
         if (suggested.mode === 'roll-untested-pe') combined = legs.filter((l) => !(l.type === 'PE' && isMain92(l))).concat(pricedNew);
         if (suggested.mode === 'roll-untested-ce') combined = legs.filter((l) => !(l.type === 'CE' && isMain92(l))).concat(pricedNew);
         if (suggested.mode === 'roll-calendar') { const front = legs.filter(l=>l.action==='SELL').sort((a,b)=>(expiryTime92(a.expiry)??Infinity)-(expiryTime92(b.expiry)??Infinity))[0]; combined = legs.filter(l=>l!==front).concat(pricedNew); }
-        if (suggested.mode === 'roll-hedge') combined = legs.filter((l) => !frontHedge92.includes(l)).concat(pricedNew);
-        const rs = computePayoffStats({ legs: combined, lotSize: lot, spot: spot || legs[0].strike, years, vol: Number(c.ivPct) > 0 ? Number(c.ivPct) / 100 : CONFIG.DEFAULT_IV });
+        if (suggested.mode === 'roll-hedge') combined = legs.filter((l) => !closeLegs43.includes(l)).concat(pricedNew);
+        // adjust93: mixed-expiry combined (front hedge + main, rolled
+        // hedge + main) is valued at the FRONT expiry with far legs
+        // BS-modelled over their gap — expiry-intrinsic on every leg
+        // overstated a hedge that expires weeks before the main legs.
+        const combTimes93 = combined.map((l) => expiryTime92(l.expiry));
+        const combFront93 = combTimes93.filter((t) => t !== null).length ? Math.min(...combTimes93.filter((t) => t !== null)) : null;
+        const combGaps93 = combTimes93.map((t) => (t === null || combFront93 === null) ? 0 : Math.max(0, (t - combFront93) / 86400000 / 365));
+        const combMixed93 = combGaps93.some((g) => g > 1e-9);
+        const combVol93 = Number(c.ivPct) > 0 ? Number(c.ivPct) / 100 : CONFIG.DEFAULT_IV;
+        suggested.statsBasis = combMixed93 ? 'front-expiry, far legs ~model' : 'expiry';
+        const rs = computePayoffStats({ legs: combined, lotSize: lot, spot: spot || legs[0].strike, years, vol: combVol93,
+          payoffFn: combMixed93 ? (x) => modelPnlAt(combined, x, lot, combVol93, combGaps93) : undefined });
         const bank = closeOk43 ? banked43 - suggested.estCosts : 0;
         suggested.resultMaxProfit = rs.maxProfit === null ? null : rs.maxProfit + bank;
         suggested.resultMaxLoss = rs.maxLoss === null ? null : rs.maxLoss + bank;
@@ -1557,12 +1646,12 @@
     const frontYears = Math.min(...yearsList);
     const gaps = yearsList.map(y=>Math.max(0,y-frontYears));
     const mixedExpiry = gaps.some(g=>g>1e-9);
-    let modeledCount = 0, liveCount = 0;
+    let modeledCount = 0, liveCount = 0, unknownCount = 0;
     const priced = [];
     for (const leg of legs) {
       const q = c.priceFor(leg);
       if (!q || !Number.isFinite(Number(q.price)) || Number(q.price) < 0) return null;
-      if (q.modeled) modeledCount++; else liveCount++;
+      if (q.modeled) modeledCount++; else if (q.modeled === false) liveCount++; else unknownCount++; // adjust93 M6
       priced.push(cloneLeg(leg, { entryPrice: Math.round(Number(q.price) * 100) / 100 }));
     }
     const stats = computePayoffStats({ legs: priced, lotSize, spot, years: Math.max(0.001, mixedExpiry?frontYears:years), vol, payoffFn: mixedExpiry ? (x=>modelPnlAt(priced,x,lotSize,vol,gaps)) : undefined });
@@ -1597,7 +1686,7 @@
       delta, theta,
       upsideUnlimited: tail.upsideUnlimited,
       downsideUnlimited: tail.downsideUnlimited,
-      modeledCount, liveCount, mixedExpiry, horizonYears: mixedExpiry?frontYears:years, statsBasis: mixedExpiry?'front-expiry, far legs ~model':'expiry'
+      modeledCount, liveCount, unknownCount, mixedExpiry, horizonYears: mixedExpiry?frontYears:years, statsBasis: mixedExpiry?'front-expiry, far legs ~model':'expiry'
     };
   }
 
@@ -1715,9 +1804,24 @@
     const wingWidth = Math.max(50, Math.round((Number(opts.wingWidth) || 500) / 50) * 50);
     const nextExpiry = opts.nextExpiry || null;
     const daysAdded = Number.isFinite(Number(opts.daysAdded)) ? Math.round(Number(opts.daysAdded)) : 0;
+    // adjust93: roll-out preserves each leg's expiry GAP to the main
+    // expiry — a front weekly hedge rolls to the weekly before the new
+    // main expiry, not onto the main expiry itself (which silently
+    // converted hedge+ratio into a same-expiry structure). Legs with
+    // no explicit expiry follow the main expiry (nextExpiry).
+    const srcTimes93 = src.map((l) => expiryTime92(l.expiry)).filter((t) => t !== null);
+    const srcMainT93 = srcTimes93.length ? Math.max(...srcTimes93) : null;
+    const srcMainLeg93 = src.filter((l) => expiryTime92(l.expiry) === srcMainT93 && l.expiry)[0];
+    const mainExpiry93 = (srcMainLeg93 && srcMainLeg93.expiry) || opts.currentExpiry || null;
+    const rolledExpiry93 = (leg, expiry) => {
+      if (!expiry) return leg.expiry || null;
+      const t = expiryTime92(leg.expiry), nextT = expiryTime92(expiry);
+      if (t === null || srcMainT93 === null || nextT === null || t === srcMainT93) return expiry;
+      return new Date(t + (nextT - srcMainT93)).toISOString().slice(0, 10);
+    };
     const shifted = (delta, expiry) => src.map((leg) => leg.type === 'FUT'
-      ? cloneLeg(leg, expiry ? { expiry } : {})
-      : cloneLeg(leg, { strike: Number(leg.strike) + delta, ...(expiry ? { expiry } : {}) }));
+      ? cloneLeg(leg, expiry ? { expiry: rolledExpiry93(leg, expiry) } : {})
+      : cloneLeg(leg, { strike: Number(leg.strike) + delta, ...(expiry ? { expiry: rolledExpiry93(leg, expiry) } : {}) }));
     const stripEntry = (list) => list.map((l) => { const c = cloneLeg(l); delete c.entryPrice; return c; });
     const out = [];
     out.push({ id: 'hold', label: 'Hold (no change)', kind: 'hold', closeLegs: [], openLegs: [], resultLegs: src.map((l) => cloneLeg(l)), daysAdded: 0, expiry: opts.currentExpiry || null });
@@ -1749,11 +1853,11 @@
     const wings = [];
     if (netShort('CE') > 0) {
       const k = Math.max(...src.filter((l) => l.type === 'CE' && l.action === 'SELL' && isRollMain92(l)).map((l) => Number(l.strike)));
-      wings.push({ action: 'BUY', type: 'CE', strike: k + wingWidth, qty: netShort('CE'), expiry: opts.currentExpiry || null });
+      wings.push({ action: 'BUY', type: 'CE', strike: k + wingWidth, qty: netShort('CE'), expiry: mainExpiry93 });
     }
     if (netShort('PE') > 0) {
       const k = Math.min(...src.filter((l) => l.type === 'PE' && l.action === 'SELL' && isRollMain92(l)).map((l) => Number(l.strike)));
-      wings.push({ action: 'BUY', type: 'PE', strike: k - wingWidth, qty: netShort('PE'), expiry: opts.currentExpiry || null });
+      wings.push({ action: 'BUY', type: 'PE', strike: k - wingWidth, qty: netShort('PE'), expiry: mainExpiry93 });
     }
     if (wings.length && wings.every((w) => w.strike > 0)) {
       out.push({
@@ -1764,12 +1868,12 @@
       });
     }
     // Convert: D4-style defensive put spread, added immediately.
-    const longCe = src.filter((l) => l.type === 'CE' && l.action === 'BUY').map((l) => Number(l.strike));
+    const longCe = src.filter((l) => l.type === 'CE' && l.action === 'BUY' && isRollMain92(l)).map((l) => Number(l.strike)); // adjust93 main K1, not front hedge
     const k1 = longCe.length ? Math.min(...longCe) : (Number(opts.atm) > 0 ? Math.round(Number(opts.atm) / 50) * 50 : null);
     if (k1 && k1 - 500 > 0) {
       const spread = [
-        { action: 'SELL', type: 'PE', strike: k1, qty: 2, expiry: opts.currentExpiry || null },
-        { action: 'BUY', type: 'PE', strike: k1 - 500, qty: 2, expiry: opts.currentExpiry || null }
+        { action: 'SELL', type: 'PE', strike: k1, qty: 2, expiry: mainExpiry93 },
+        { action: 'BUY', type: 'PE', strike: k1 - 500, qty: 2, expiry: mainExpiry93 }
       ];
       out.push({
         id: 'convert-put-spread', label: `Convert: add D4-style put spread now (SELL 2x ${k1} PE / BUY 2x ${k1 - 500} PE)`,
@@ -1802,12 +1906,12 @@
       const y = typeof c.yearsFor === 'function' ? Number(c.yearsFor(leg)) : Number(c.yearsList);
       return Number.isFinite(y) ? Math.max(0, y) : 0;
     };
-    let modeledCount = 0, liveCount = 0, execNet = 0, bankedRealized = 0;
+    let modeledCount = 0, liveCount = 0, unknownCount = 0, execNet = 0, bankedRealized = 0;
     const execTrades = [];
     const price = (leg) => {
       const q = c.priceFor(leg);
       if (!q || !Number.isFinite(Number(q.price)) || Number(q.price) < 0) return null;
-      if (q.modeled) modeledCount++; else liveCount++;
+      if (q.modeled) modeledCount++; else if (q.modeled === false) liveCount++; else unknownCount++;
       return Math.round(Number(q.price) * 100) / 100;
     };
     for (const leg of descriptor.closeLegs || []) {
@@ -1840,10 +1944,19 @@
     }
     const priorBanked = Number(c.priorBanked) || 0;
     let stats = { maxProfit: null, maxLoss: null, breakevens: [], pop: null };
+    let statsBasis93 = 'expiry';
     let margin = 0, delta = 0, theta = 0;
     if (resultLegs.length) {
-      const years = Math.max(...resultLegs.map(yearsFor), 0);
-      stats = computePayoffStats({ legs: resultLegs, lotSize, spot, years: Math.max(0.001, years), vol });
+      // adjust93: mixed-expiry result valued at FRONT expiry, far legs
+      // BS-modelled over their gap (same basis as evaluateCandidate);
+      // expiry-intrinsic on all legs mis-stated hedge/calendar rolls.
+      const yrs93 = resultLegs.map(yearsFor);
+      const front93 = Math.min(...yrs93);
+      const gaps93 = yrs93.map((y) => Math.max(0, y - front93));
+      const mixed93 = gaps93.some((g) => g > 1e-9);
+      stats = computePayoffStats({ legs: resultLegs, lotSize, spot, years: Math.max(0.001, front93), vol,
+        payoffFn: mixed93 ? (x) => modelPnlAt(resultLegs, x, lotSize, vol, gaps93) : undefined });
+      statsBasis93 = mixed93 ? 'front-expiry, far legs ~model' : 'expiry';
       margin = estimateMargin(resultLegs, spot, lotSize).totalMargin;
       resultLegs.forEach((leg) => {
         const g = optionGreeks(leg.type, spot, leg.strike, Math.max(0.0001, yearsFor(leg)), vol);
@@ -1855,13 +1968,18 @@
       // Closed flat: the result is exactly the banked P&L.
       stats = { maxProfit: 0, maxLoss: 0, breakevens: [], pop: null };
     }
+    // adjust93: execution costs include qty-weighted slippage (default
+    // 0.5 pt, ctx.slippage overrides; 0 disables) like the advisor —
+    // statutory-only costs understated every roll/close.
+    const slip93 = c.slippage === undefined || c.slippage === null ? 0.5 : Math.max(0, Number(c.slippage) || 0);
     const estCosts = execTrades.length
-      ? computeStrategyCosts(execTrades, lotSize).totals.total : 0;
+      ? computeStrategyCosts(execTrades, lotSize, execTrades.map((l) => l.entryPrice), { brokerage: c.brokerage, asOf: c.asOf }).totals.total
+        + execTrades.reduce((n, l) => n + Math.abs(Number(l.qty) || 1), 0) * lotSize * slip93 : 0;
     // adjust92: banked/combined are NET of execution costs — a roll or
     // close cannot hide its costs outside the banked total.
     const bankedNet = bankedRealized - estCosts;
     const bankedTotal = priorBanked + bankedNet;
-    const tail = tailRisk(resultLegs);
+    const tail = tailRisk(resultLegs, resultLegs.map(yearsFor)); // segment tails after front expiry
     return {
       id: descriptor.id, label: descriptor.label, kind: descriptor.kind,
       expiry: descriptor.expiry || null, daysAdded: descriptor.daysAdded || 0,
@@ -1873,7 +1991,7 @@
       breakevens: stats.breakevens, pop: stats.pop,
       margin, delta, theta,
       upsideUnlimited: tail.upsideUnlimited, downsideUnlimited: tail.downsideUnlimited,
-      modeledCount, liveCount
+      modeledCount, liveCount, unknownCount, statsBasis: statsBasis93
     };
   }
 
@@ -1904,15 +2022,21 @@
   // No-arbitrage bounds for an option quote. A lastPrice outside them for the
   // current spot is a stale old trade, not a live quote (27000PE case).
   function quoteBounds(type, spot, strike, years) {
-    const s = Number(spot), k = Number(strike), y = Math.max(0, Number(years) || 0);
-    if (!(s > 0) || !(k > 0) || (type !== 'CE' && type !== 'PE')) return null;
+    const s = Number(spot), k = Number(strike);
+    // adjust93: invalid/negative years is unknown tenor, not 0 — silently
+    // using undiscounted bounds rejected valid PE quotes below intrinsic.
+    const y = years === undefined || years === null ? 0 : Number(years);
+    if (!(s > 0) || !(k > 0) || (type !== 'CE' && type !== 'PE') || !Number.isFinite(y) || y < 0) return null;
     const discK = k * Math.exp(-CONFIG.RISK_FREE_RATE * y);
     return type === 'CE' ? { lower: Math.max(s - discK, 0), upper: s }
       : { lower: Math.max(discK - s, 0), upper: discK };
   }
   function isStaleQuote(type, spot, strike, years, price) {
+    if (price === null || price === undefined || price === '') return true;
     const p = Number(price); const b = quoteBounds(type, spot, strike, years);
-    if (!b || !Number.isFinite(p) || p <= 0) return true;
+    if (!b || !Number.isFinite(p) || p < 0) return true;
+    // adjust93 (M7): 0 is a legitimate quote for a worthless OTM leg
+    // (lower bound 0); it is stale only below the discounted floor.
     return p < b.lower - 0.1 || p > b.upper + 0.1;
   }
   // Chain age label: never call a weekend/cached chain "live".
@@ -1934,18 +2058,29 @@
     const sameDay = istDay(t) === istDay(nowMs);
     // Weekday in IST (date-only stamps shifted a day in UTC/EST before).
     const dow = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date(t + 5.5 * 3600000).getUTCDay()];
-    if (sameDay && ageMin <= 20) return { label: 'live chain · ' + raw, stale: false, ageMin };
+    // adjust93 (M7) + adjust96: live only inside NSE market hours
+    // (Mon-Fri 09:15-15:30 IST — same bound as the builder's
+    // istMarketOpen; the old 15:35 grace made chainAge call a chain
+    // live while chainIsLive/deploy called it stale) for BOTH the
+    // stamp and now — a fresh 03:00 or Saturday stamp, or a 15:40
+    // stamp read at 15:50, is not a live chain.
+    const istMins93 = (ms) => { const d = new Date(ms + 5.5 * 3600000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+    const istDow93 = (ms) => new Date(ms + 5.5 * 3600000).getUTCDay();
+    const inHours93 = (ms) => { const dw = istDow93(ms), mn = istMins93(ms); return dw >= 1 && dw <= 5 && mn >= 9 * 60 + 15 && mn <= 15 * 60 + 30; };
+    if (sameDay && ageMin <= 20 && inHours93(t) && inHours93(nowMs)) return { label: 'live chain · ' + raw, stale: false, ageMin };
     if (!sameDay) return { label: dow + ' close · ' + raw + ' — market closed / not live', stale: true, ageMin };
+    if (!inHours93(nowMs) || !inHours93(t)) return { label: dow + ' chain · ' + raw + ' — outside market hours / not live', stale: true, ageMin };
     return { label: 'delayed chain · ' + raw + ' (' + ageMin + ' min old) — not live', stale: true, ageMin };
   }
   function markValue(text, source) {
     const s = String(source || '');
-    return (s === 'model' || s === 'stale' || s === 'default' || s === 'simulated' || s === 'cached' || s === 'last-close') ? '~' + text : String(text);
+    return (s === 'model' || s === 'stale' || s === 'default' || s === 'simulated' || s === 'cached' || s === 'last-close'
+      || s === 'unknown' || s === 'carried' || s === 'carried-forward' || s === 'interpolated') ? '~' + text : String(text);
   }
   // Dashboard aggregation over tidy trade rows {strategy,group,expiry,entry,exit,pnl,win,costs,measure}
   function dashboardAggregate(rows, filters) {
     const f = filters || {};
-    const list = (Array.isArray(rows) ? rows : []).filter((r) => r && Number.isFinite(Number(r.pnl)))
+    const list = (Array.isArray(rows) ? rows : []).filter((r) => r && r.pnl !== null && r.pnl !== undefined && r.pnl !== '' && Number.isFinite(Number(r.pnl))) // adjust93 null pnl != 0 trade
       .filter((r) => !f.group || f.group === 'all' || r.group === f.group)
       .filter((r) => !f.measure || f.measure === 'all' || r.measure === f.measure)
       .filter((r) => !f.from || String(r.expiry || r.exit || '') >= f.from)
@@ -1990,15 +2125,15 @@
       const lines = agg.byStrategy.map((o) => {
         const r0 = (rows || []).find((r) => r.strategy === o.key) || {};
         return [o.key, r0.group || '', r0.measure || '', o.trades, o.wins,
-          o.winRate === null ? '' : o.winRate.toFixed(2), Math.round(o.pnl), r0.provenance || 'stored validated / real run'].map(csvEscape).join(',');
+          o.winRate === null ? '' : o.winRate.toFixed(2), Math.round(o.pnl), r0.provenance || 'unknown — not recorded' /* adjust93 (M6) never fabricate validated provenance */].map(csvEscape).join(',');
       });
       return [head, ...lines].join('\n') + '\n';
     }
     const head = 'strategy,group,expiry,entry,exit,pnl,win,costs,measure,provenance';
     const lines = (Array.isArray(rows) ? rows : []).map((r) => [r.strategy || '', r.group || '',
-      r.expiry || '', r.entry || '', r.exit || '', Number.isFinite(Number(r.pnl)) ? Math.round(Number(r.pnl)) : '',
-      Number(r.pnl) > 0 ? 1 : 0, r.costs === undefined ? '' : r.costs, r.measure || '',
-      r.provenance || ''].map(csvEscape).join(','));
+      r.expiry || '', r.entry || '', r.exit || '', (r.pnl !== null && r.pnl !== undefined && r.pnl !== '' && Number.isFinite(Number(r.pnl))) ? Math.round(Number(r.pnl)) : '',
+      (r.pnl !== null && r.pnl !== undefined && r.pnl !== '' && Number(r.pnl) > 0) ? 1 : 0, r.costs === undefined || r.costs === null ? '' : r.costs, r.measure || '',
+      r.provenance || 'unknown — not recorded'].map(csvEscape).join(','));
     return [head, ...lines].join('\n') + '\n';
   }
   // Aggregate risk across positions: legs [{action,type,strike,qty,entryPrice,years,iv,expiry,book}]

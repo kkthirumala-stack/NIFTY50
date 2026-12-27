@@ -778,9 +778,9 @@
     }
     function syncMarketUI(skipInputs) {
       const fmt = (n) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const provMark = marketSource === 'live' && !PayoffMath.chainAgeLabel(chainTimestamp).stale ? '' : '~';
+      const provMark = marketSource === 'live' && !PayoffMath.chainAgeLabel(chainTimestamp, new Date()).stale ? '' : '~';
       document.getElementById('topSpot').textContent = provMark + fmt(SPOT);
-      document.getElementById('topSpot').title = marketSource === 'live' ? PayoffMath.chainAgeLabel(chainTimestamp).label : 'Not live (' + marketSource + ') — default/manual/stale spot';
+      document.getElementById('topSpot').title = marketSource === 'live' ? PayoffMath.chainAgeLabel(chainTimestamp, new Date()).label : 'Not live (' + marketSource + ') — default/manual/stale spot';
       document.getElementById('topIV').textContent = provMark + (BASE_IV * 100).toFixed(1) + '%';
       if (!skipInputs) {
         document.getElementById('spotInput').value = SPOT.toFixed(2);
@@ -801,7 +801,7 @@
       const badge = document.getElementById('feedBadge');
       const src = document.getElementById('marketSourceLabel');
       if (modelOnlyExpiry) { badge.textContent = 'Custom expiry — model only'; badge.className = 'badge tail'; if (src) src.textContent = 'Custom expiry: Black-Scholes model (~) pricing only — no live chain for this expiry'; }
-      else if (marketSource === 'live') { const age = PayoffMath.chainAgeLabel(chainTimestamp); badge.textContent = age.stale ? 'Last close — not live' : 'Live NSE'; badge.className = age.stale ? 'badge tail' : 'badge defined'; if (src) src.textContent = age.label + ' · ~ = model price'; }
+      else if (marketSource === 'live') { const age = PayoffMath.chainAgeLabel(chainTimestamp, new Date()); badge.textContent = age.stale ? 'Last close — not live' : 'Live NSE'; badge.className = age.stale ? 'badge tail' : 'badge defined'; if (src) src.textContent = age.label + ' · ~ = model price'; }
       else if (marketSource === 'manual') { badge.textContent = 'Manual inputs'; badge.className = 'badge tail'; if (src) src.textContent = 'Manual spot/IV inputs — not live · ~ = model price'; }
       else if (marketSource === 'stale') { badge.textContent = 'Stale chain — reload failed'; badge.className = 'badge tail'; if (src) src.textContent = 'Last live chain kept; reload failed · ~ = model price'; }
       else { badge.textContent = 'Default — not live'; badge.className = 'badge tail'; if (src) src.textContent = 'Defaults (04 Dec close) — not live; ~ = model price'; }
@@ -1009,7 +1009,7 @@ return trades;
     // last close, never "live", however it was fetched.
     function isChainStale() {
       return marketSource === 'live' && typeof chainTimestamp !== 'undefined'
-        && PayoffMath.chainAgeLabel(chainTimestamp).stale;
+        && PayoffMath.chainAgeLabel(chainTimestamp, new Date()).stale;
     }
     function isChainForSelectedExpiry() {
       return decideQuoteSource({ modelOnly: modelOnlyExpiry, marketSource, chainExpiry: liveChainExpiry, selectedExpiry: selectedExpiryValue(), livePrice: 1 }) === 'live';
@@ -1371,7 +1371,8 @@ return trades;
       const list = expiries && expiries.length ? expiries.slice(0, 8) : generateSimulatedExpiries(6);
       const prev = sel.value;
       const customOpts = [...sel.options].filter(o => o.dataset.custom);
-      sel.innerHTML = list.map(e => `<option value="${e}">${e}</option>`).join('');
+      const esc96 = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      sel.innerHTML = list.map(e => `<option value="${esc96(e)}">${esc96(e)}</option>`).join(''); /* adjust96 XSS */
       customOpts.forEach(o => sel.appendChild(o)); // custom (model-only) expiries survive a live reload
       if (prev && (list.includes(prev) || customOpts.some(o => o.value === prev))) sel.value = prev;
       const selOpt = sel.selectedOptions[0];
@@ -1406,7 +1407,7 @@ return trades;
           totalCeOi += r.CE?.openInterest || 0;
           totalPeOi += r.PE?.openInterest || 0;
         }
-        if (totalCeOi > 0) { const el = document.getElementById('msPcr'); el.textContent = (totalPeOi / totalCeOi).toFixed(2); el.title = chainTooltip(chainTimestamp, PayoffMath.chainAgeLabel(chainTimestamp).stale); }
+        if (totalCeOi > 0) { const el = document.getElementById('msPcr'); el.textContent = (totalPeOi / totalCeOi).toFixed(2); el.title = chainTooltip(chainTimestamp, PayoffMath.chainAgeLabel(chainTimestamp, new Date()).stale); }
         // Max Pain from live OI: strike minimising total option payout.
         let bestK = null, bestPain = Infinity;
         for (const r of chainRows) {
@@ -1417,7 +1418,7 @@ return trades;
           }
           if (pain < bestPain) { bestPain = pain; bestK = r.strikePrice; }
         }
-        { const el = document.getElementById('msMaxPain'); el.textContent = bestK ? bestK.toLocaleString('en-IN') : '—'; el.title = chainTooltip(chainTimestamp, PayoffMath.chainAgeLabel(chainTimestamp).stale); }
+        { const el = document.getElementById('msMaxPain'); el.textContent = bestK ? bestK.toLocaleString('en-IN') : '—'; el.title = chainTooltip(chainTimestamp, PayoffMath.chainAgeLabel(chainTimestamp, new Date()).stale); }
         marketSource = 'live';
         liveChainExpiry = payloadExpiry; // chain provenance: payload's selected expiry only
         syncMarketUI();

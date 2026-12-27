@@ -213,3 +213,28 @@ test('onepage: root V2 redirects to /classic, portfolio page to /classic#portfol
   assert.match(pf, /http-equiv="refresh" content="0; url=\/classic#portfolio"/, 'portfolio meta refresh');
   assert.match(pf, /href="\/classic#portfolio">Click here/, 'portfolio visible fallback link');
 });
+
+test('adjust96: server CSP/frame, ratio/ladder/v2 sync+escape', () => {
+  const server = read('Nifty_Option_Chain_Server.js');
+  assert.match(server, /Content-Security-Policy/);
+  assert.match(server, /frame-ancestors 'self'/);
+  assert.match(server, /'X-Frame-Options': 'SAMEORIGIN'/);
+  assert.match(server, /object-src 'none'/);
+  const ratio = read('Nifty_50_1-4_Ratio_Strategy_Builder.html');
+  assert.match(ratio, /adjust96 atomic \+ ISO year \+ badge/);
+  assert.match(ratio, /data-year=/);
+  assert.match(ratio, /esc96\(e\.id\)/);
+  const ladder = read('Nifty_Ladder_Simulator.html');
+  assert.match(ladder, /buffer = capped tail/);
+  assert.match(ladder, /true max, not fixed 26700/);
+  assert.match(ladder, /__ladderResetSync96/);
+  assert.match(ladder, /adjust96 atomic apply/);
+  const v2 = read('Nifty_Strategy_Builder_V2.html');
+  assert.match(v2, /esc96\(e\)/);
+  // ladder buffer arithmetic: baseline credit + intrinsic above cap - debit = tail
+  const legs=[{dir:1,lots:1,strike:26200,price:369.05},{dir:1,lots:1,strike:26500,price:245},
+    {dir:-1,lots:4,strike:26700,price:185},{dir:1,lots:1,strike:26900,price:135},{dir:1,lots:1,strike:27100,price:90}];
+  const tail=legs.reduce((a,l)=>a+l.dir*l.lots*65*(Math.max(0,28100-l.strike)-l.price),0);
+  const intrinsic=legs.reduce((a,l)=>a+l.dir*l.lots*65*Math.max(0,27600-l.strike),0);
+  assert.equal(Math.round(24111.75+intrinsic-(245+135+90)*65),Math.round(tail),'buffer equals capped tail');
+});

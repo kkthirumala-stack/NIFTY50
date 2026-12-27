@@ -529,11 +529,11 @@ test('DEFECTS: live wording only for a fresh chain; last-close variants otherwis
     'Last close chain 12-Dec-2026 15:30:00 — market closed / not live');
   assert.equal(H.chainTooltip('15-Dec-2026 10:00:00', false), 'Live chain 15-Dec-2026 10:00:00');
   // Freshness gate reuses payoff-math chainAgeLabel (badge helper).
-  assert.match(html, /function isChainStale\(\) \{[^}]*PayoffMath\.chainAgeLabel\(chainTimestamp\)\.stale/);
+  assert.match(html, /function isChainStale\(\) \{[^}]*PayoffMath\.chainAgeLabel\(chainTimestamp, new Date\(\)\)\.stale/);
   assert.match(html, /function isLiveChainCurrent\(\) \{ return isChainForSelectedExpiry\(\) && !isChainStale\(\); \}/);
   assert.match(html, /lastClose: isChainForSelectedExpiry\(\) && isChainStale\(\)/);
   assert.doesNotMatch(html, /el\.title = 'Live chain '/, 'no unconditional live tooltip');
-  assert.equal((html.match(/chainTooltip\(chainTimestamp, PayoffMath\.chainAgeLabel\(chainTimestamp\)\.stale\)/g) || []).length, 2,
+  assert.equal((html.match(/chainTooltip\(chainTimestamp, PayoffMath\.chainAgeLabel\(chainTimestamp, new Date\(\)\)\.stale\)/g) || []).length, 2,
     'PCR + MaxPain tooltips state-aware');
   // Stale chain quotes keep value, provenance stale (~), never live.
   assert.match(html, /if \(isChainStale\(\) \|\| isStaleQuotePrice\(/);

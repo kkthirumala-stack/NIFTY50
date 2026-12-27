@@ -832,6 +832,7 @@
     }
 
     const EXPIRY_LIST = buildDynamicNseExpiryList();
+    const esc96 = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); /* adjust96 */
 
     function populateExpiryDropdown(defaultCode = '30D Cycle') {
       const sel = document.getElementById('expirySelect');
@@ -842,8 +843,8 @@
       let defaultIdx = primaryExpiries.findIndex(e => e.id === defaultCode);
       if (defaultIdx < 0) defaultIdx = 0;
       sel.innerHTML = primaryExpiries.map((e, i) =>
-        `<option value="${e.id}" data-dte="${e.dte}" data-code="${e.id}" data-label="${e.label}" ${i === defaultIdx ? 'selected' : ''}>${e.label}</option>`
-      ).join('');
+        `<option value="${esc96(e.id)}" data-dte="${esc96(e.dte)}" data-code="${esc96(e.id)}" data-label="${esc96(e.label)}" data-year="${esc96((e.label.match(/(20\d\d)/) || [])[1] || '')}" ${i === defaultIdx ? 'selected' : ''}>${esc96(e.label)}</option>`
+      ).join(''); /* adjust96 XSS + year */
       return primaryExpiries[defaultIdx];
     }
 
@@ -1393,7 +1394,7 @@
         netVega  += sign * bs.vega * leg.qty * params.lotSize;
         netPrem  += -sign * leg.premium * leg.qty * params.lotSize;
 
-        const expOpts = EXPIRY_LIST.map(e => `<option value="${e.id}" ${leg.expiry === e.id ? 'selected' : ''}>${e.id}${e.hedgeOnly ? ' (modelled hedge)' : ''}</option>`).join('');
+        const expOpts = EXPIRY_LIST.map(e => `<option value="${esc96(e.id)}" ${leg.expiry === e.id ? 'selected' : ''}>${esc96(e.label || e.id)}${e.hedgeOnly ? ' (modelled hedge)' : ''}</option>`).join(''); /* adjust96 */
         return `
           <tr>
             <td class="py-1.5 pr-1"><button type="button" onclick="toggleSide(${i})" class="px-2 py-0.5 rounded font-bold text-[11px] ${leg.side === 'BUY' ? 'badge-buy' : 'badge-sell'}">${leg.side}</button></td>
@@ -2279,7 +2280,7 @@
         if (input.value !== '25921.80') return; // user already edited spot — don't clobber
         input.value = chainSpot.toFixed(2);
         const ts = payload.records.timestamp || 'time unknown';
-        const stale = window.PayoffMath && PayoffMath.chainAgeLabel(ts).stale;
+        const stale = window.PayoffMath && PayoffMath.chainAgeLabel(ts, new Date()).stale;
         if (label) label.textContent = `Chain spot · ${ts}${stale ? ' — last close, not live' : ''} · VIX ~15.06 default (04-Dec-2026 history, not live) · premiums ~model`;
         buildTwoStrategies(false);
       } catch (e) {
@@ -2289,34 +2290,45 @@
 
     // Parent expiry sync (adjust37): main builder posts its expiry;
     // map DD-Mon-YYYY / ISO to this page's unique option id.
-    function syncExpiry37(expiry, spot, extra93) { /* adjust93 vix/dte/stale */
+    function syncExpiry37(expiry, spot, extra93) { /* adjust93 vix/dte/stale; adjust96 atomic + ISO year + badge */
       const sel = document.getElementById('expirySelect');
       if (!sel || !expiry) return false;
       const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      let id = null;
-      let m = String(expiry).match(/(\d{1,2})[- ](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/);
-      if (m) id = String(m[1]).padStart(2, '0') + ' ' + m[2];
-      else if ((m = String(expiry).match(/(20\d\d)-(\d\d)-(\d\d)/))) id = m[3] + ' ' + months[Number(m[2]) - 1];
+      let id = null, year = null;
+      let m = String(expiry).match(/(\d{1,2})[- ](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[- ](20\d\d)/);
+      if (m) { id = String(m[1]).padStart(2, '0') + ' ' + m[2]; year = m[3]; }
+      else if ((m = String(expiry).match(/(20\d\d)-(\d\d)-(\d\d)/))) { id = m[3] + ' ' + months[Number(m[2]) - 1]; year = m[1]; }
+      else if ((m = String(expiry).match(/(\d{1,2})[- ](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/))) id = String(m[1]).padStart(2, '0') + ' ' + m[2];
       if (!id) return false;
-      if (![...sel.options].some((o) => o.value === id)) {
-        // Parent expiry may be a Monday monthly (e.g. 25-Jan-2027)
-        // absent from this Tuesday list: add it exact, never snap to
-        // a different date silently (adjust37).
-        const ym = String(expiry).match(/(20\d\d)/);
-        const target = new Date(id + ' ' + (ym ? ym[1] : new Date().getFullYear()));
-        const dte = (extra93&&Number(extra93.dte)>0)?Number(extra93.dte):Math.max(1, Math.round((target - new Date()) / 86400000));
-        const opt = document.createElement('option');
-        opt.value = id; opt.dataset.dte = dte; opt.dataset.code = id;
-        opt.dataset.label = id + ' ' + (ym ? ym[1] : '') + ' (synced from builder)';
+      /* validate everything BEFORE mutating (atomic sync) */
+      const spotVal = Number(spot) > 0 ? Number(spot) : null;
+      const vixVal = extra93 && Number(extra93.vix) > 0 ? Number(extra93.vix) : null;
+      const dteVal = extra93 && Number(extra93.dte) > 0 ? Number(extra93.dte) : null;
+      /* ISO year: same day-month in a different year is a DIFFERENT expiry */
+      let opt = [...sel.options].find((o) => o.value === id && (!year || !o.dataset.year || o.dataset.year === year));
+      if (!opt) {
+        const target = new Date(Date.UTC(Number(year || new Date().getFullYear()), months.indexOf(id.slice(3)), Number(id.slice(0, 2))));
+        const dte = dteVal || Math.max(1, Math.round((target - new Date()) / 86400000));
+        const newId = year ? id + ' ' + year : id;
+        if (!EXPIRY_LIST.some((e) => e.id === newId)) EXPIRY_LIST.push({ id: newId, label: id + ' ' + (year || '') + ' (synced from builder)', dte, isMonthly: false });
+        opt = document.createElement('option');
+        opt.value = newId; opt.dataset.dte = dte; opt.dataset.code = newId;
+        opt.dataset.year = year || '';
+        opt.dataset.label = id + ' ' + (year || '') + ' (synced from builder)';
         opt.textContent = opt.dataset.label;
         sel.appendChild(opt);
       }
-      if (sel.value !== id) { sel.value = id; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+      /* apply all, then ONE rebuild (no intermediate mixed state) */
+      sel.value = opt.value;
+      const badge = document.getElementById('selectedExpiryBadge');
+      if (badge) badge.textContent = opt.dataset.label || opt.textContent;
       const spotInput = document.getElementById('spotInput');
-      if (spotInput && Number(spot) > 0 && !spotInput.dataset.touched93) { spotInput.value = Number(spot).toFixed(2); }
-      const vix93=document.getElementById('vixInput'); if(vix93&&extra93&&Number(extra93.vix)>0&&!vix93.dataset.touched93)vix93.value=Number(extra93.vix).toFixed(2);
-      const dte93=document.getElementById('dteInput'); if(dte93&&extra93&&Number(extra93.dte)>0)dte93.value=Number(extra93.dte);
-      buildTwoStrategies(false); /* adjust93 synced spot/VIX/DTE */
+      if (spotInput && spotVal && !spotInput.dataset.touched93) spotInput.value = spotVal.toFixed(2);
+      const vix93 = document.getElementById('vixInput');
+      if (vix93 && vixVal && !vix93.dataset.touched93) vix93.value = vixVal.toFixed(2);
+      const dte93 = document.getElementById('dteInput');
+      if (dte93) dte93.value = dteVal || opt.dataset.dte || dte93.value;
+      buildTwoStrategies(false);
       return true;
     }
     window.__syncExpiry37 = syncExpiry37;

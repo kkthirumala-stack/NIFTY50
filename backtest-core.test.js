@@ -21,16 +21,9 @@ function tradeableExpiryCount(hist) {
   return expiries.filter(exp => {
     const entryIso = new Date(new Date(exp + 'T00:00:00Z').getTime() - 7 * 86400000).toISOString().slice(0, 10);
     const settle = spotOnOrBefore(observations, exp, 4);
-    // adjust95: incomplete future expiry (missing weekday between last
-    // close and expiry) is not tradeable; holiday expiry is.
-    let incomplete = false;
-    if (settle && exp > observations.at(-1).iso) {
-      for (let d = new Date(settle.iso + 'T00:00:00Z'); ; d.setUTCDate(d.getUTCDate() + 1)) {
-        const iso = d.toISOString().slice(0, 10);
-        if (iso >= exp) break;
-        if (iso > settle.iso && d.getUTCDay() > 0 && d.getUTCDay() < 6) incomplete = true;
-      }
-    }
+    // adjust93 M2: exit target after last observation is incomplete;
+    // holiday expiry trades only when a later obs proves the holiday.
+    const incomplete = exp > observations.at(-1).iso;
     return Boolean(settle) && Boolean(spotOnOrBefore(observations, entryIso, 4)) && !incomplete;
   }).length;
 }
@@ -45,7 +38,7 @@ test('parses observation dates independently of expiry and ignores ambiguous opt
   assert.equal(parsed.observations[0].iso, '2027-01-05');
   assert.ok(Math.abs(parsed.observations[0].iv - 0.16) < 1e-9);
   assert.ok(parsed.observations[0].hasIv);
-  assert.equal(parsed.observations[0].source, 'interpolated'); // date != expiry 2027-01-25
+  assert.equal(parsed.observations[0].source, 'unknown'); // adjust93 M6: no source column = unknown, not invented interpolated
   assert.equal(parsed.observations[1].iso, '2027-01-20');
   assert.ok(Math.abs(parsed.observations[1].iv - P.CONFIG.DEFAULT_IV) < 1e-9);
   assert.ok(!parsed.observations[1].hasIv);
@@ -556,7 +549,11 @@ test('historicalTrades and rollingTrades agree to the rupee on identical legs', 
 test('M2: a holiday expiry settles at the previous close instead of being skipped', () => {
   // No observation on the expiry day itself (Friday 2027-01-15 is a
   // holiday); the previous close (Thu 2027-01-14) is the settlement.
-  const series = parseCsv('Date,Spot\n2027-01-11,24500\n2027-01-12,24600\n2027-01-13,24700\n2027-01-14,24800').observations;
+  // adjust93 M2: a later observation (Mon 18th) proves Fri 15th was a
+  // holiday; without it the expiry is incomplete (data may not have arrived).
+  const seriesNoLater = parseCsv('Date,Spot\n2027-01-11,24500\n2027-01-12,24600\n2027-01-13,24700\n2027-01-14,24800').observations;
+  assert.equal(historicalTrade(seriesNoLater, '2027-01-15', 4, 0), null, 'no later obs: incomplete, not provisional settle');
+  const series = parseCsv('Date,Spot\n2027-01-11,24500\n2027-01-12,24600\n2027-01-13,24700\n2027-01-14,24800\n2027-01-18,24900').observations;
   const trade = historicalTrade(series, '2027-01-15', 4, 0);
   assert.ok(trade, 'holiday expiry still trades');
   assert.equal(trade.exit.iso, '2027-01-14', 'exit settles at the previous close');
@@ -574,6 +571,7 @@ test('M2: a holiday expiry settles at the previous close instead of being skippe
     '15-Jan-2027,12/01/2027,"24,600",12',
     '15-Jan-2027,13/01/2027,"24,700",12',
     '15-Jan-2027,14/01/2027,"24,800",12',
+    '15-Jan-2027,18/01/2027,"24,900",12', // later obs proves 15th holiday (M2)
   ].join('\n'));
   assert.deepEqual(hist.expiries, ['2027-01-15']);
   const trades = historicalTrades(hist, { strategy: 'short_straddle' });
@@ -590,7 +588,7 @@ test('M6: quotesFromSnapshots skips a stale 0 LTP where the leg has intrinsic va
       { strike: 22050, ceLtp: 0, peLtp: 5 },       // deep-ITM CE: 0 is stale, skipped; OTM PE 5 kept
       { strike: 26000, ceLtp: 0, peLtp: 0 },       // OTM CE 0 kept (worthless); ITM PE (₹301 intrinsic) 0 is stale, skipped
       { strike: 25000, ceLtp: 723.45, peLtp: 0 },  // ITM CE above intrinsic kept; OTM PE 0 kept (worthless)
-      { strike: 24000, ceLtp: 1705, peLtp: 0 },    // ITM CE above intrinsic kept; OTM PE 0 kept (worthless)
+      { strike: 24000, ceLtp: 1725, peLtp: 0 },    // ITM CE above DISCOUNTED floor (~1716, adjust93 H1) kept; OTM PE 0 kept
     ],
   };
   const q = quotesFromSnapshots(snap);
@@ -600,7 +598,7 @@ test('M6: quotesFromSnapshots skips a stale 0 LTP where the leg has intrinsic va
   assert.equal(q['2026-12-04|2026-12-08|PE|26000'], undefined, 'stale 0 on an ITM put is not stored');
   assert.equal(q['2026-12-04|2026-12-08|CE|25000'], 723.45);
   assert.equal(q['2026-12-04|2026-12-08|PE|25000'], 0);
-  assert.equal(q['2026-12-04|2026-12-08|CE|24000'], 1705);
+  assert.equal(q['2026-12-04|2026-12-08|CE|24000'], 1725);
   assert.equal(q['2026-12-04|2026-12-08|PE|24000'], 0);
 });
 
@@ -1137,5 +1135,92 @@ test('adjust95: incomplete future expiry never settles at last close; price floo
   // intrinsic/tick floor: pre-expiry far OTM floored at tick, expiry exact intrinsic (0)
   assert.equal(price('CE', 25000, 29000, 7/365, 0.12, 0.065), 0.05);
   assert.equal(price('CE', 25000, 29000, 0, 0.12, 0.065), 0);
-  assert.ok(price('CE', 26000, 25000, 30/365, 0.12, 0.065) >= 1000, 'never below intrinsic');
+  assert.ok(price('CE', 26000, 25000, 30/365, 0.12, 0.065) >= 26000 - 25000 * Math.exp(-0.065 * 30 / 365), 'never below discounted intrinsic (adjust93 H1)');
+  assert.ok(price('PE', 24000, 26000, 30/365, 0.12, 0.065) < 2000, 'PE below undiscounted intrinsic is correct');
+});
+
+test('adjust93 H1/M3: discounted price floor, quotePlausible years, invalid price null', () => {
+  const P93 = require('./payoff-math.js');
+  const pe = price('PE', 24000, 26000, 1, 0.12, 0.065);
+  assert.ok(Math.abs(pe - P93.optionModelPrice('PE', 24000, 26000, 1, 0.12)) < 1e-9, 'PE at BS, not undiscounted intrinsic 2000');
+  assert.ok(pe < 1500);
+  assert.equal(B.quotePlausible59('PE', 26000, 1500, 24000, 1), true, 'PE below intrinsic plausible with years');
+  assert.equal(B.quotePlausible59('PE', 26000, 1500, 24000, 0), false, 'same quote implausible at expiry');
+  assert.equal(B.quotePlausible59('PE', 26000, 25000, 24000, 1), false, 'above discounted cap rejected');
+  for (const bad of [['CE', NaN, 26000, 0.1, 0.12], ['XX', 25000, 26000, 0.1, 0.12],
+    ['CE', 25000, 26000, NaN, 0.12], ['CE', 25000, 26000, -1, 0.12],
+    ['CE', 25000, 26000, 0.1, NaN], ['CE', -1, 26000, 0.1, 0.12], ['PE', 25000, 0, 0.1, 0.12]]) {
+    assert.equal(price(...bad), null, `invalid ${bad} prices null`);
+  }
+});
+
+test('adjust96: unpriced leg never reaches computeStrategyCosts', () => {
+  // price() returns null on invalid inputs and computeStrategyCosts
+  // throws on a null premium; core must name the unpriced defect (or
+  // skip the expiry) instead of surfacing that opaque throw / costing 0.
+  assert.throws(() => scenario({
+    legs: [{ action: 'SELL', type: 'CE', strike: 26000, qty: 1 }],
+    start: '2026-12-21', end: '2027-01-25', startSpot: 26000, vol: 0.13,
+    lotSize: 65, slippage: 0, rate: NaN, fullCosts: true }),
+    /unpriced|risk-free rate/, 'invalid rate named, not a premium throw');
+  const hist = { expiries: ['2026-12-29'], observations: [
+    { iso: '2026-12-22', spot: NaN, iv: 0.13, hasIv: true },
+    { iso: '2026-12-29', spot: 26000, iv: 0.13, hasIv: true }] };
+  assert.deepEqual(historicalTrades(hist, {}), [], 'unpriced historical expiry skipped');
+  assert.equal(rollingTrades(hist, [['SELL', 'CE', 0, 1]]).trades.length, 0,
+    'unpriced rolling expiry skipped');
+});
+
+test('adjust93 H2: scenario anchors hedge to main end, calendar to front end', () => {
+  const hedged = scenario({
+    legs: [
+      { action: 'BUY', type: 'CE', strike: 25800, qty: 1, expiry: '2027-01-25' },
+      { action: 'SELL', type: 'CE', strike: 26750, qty: 4, expiry: '2027-01-25' },
+      { action: 'BUY', type: 'CE', strike: 27050, qty: 3, expiry: '2026-12-29' }],
+    start: '2026-12-21', end: '2027-01-25', startSpot: 26000, vol: 0.13, lotSize: 65, slippage: 0 });
+  assert.deepEqual(hedged.rows[0].legsData.map((l) => l.expiry),
+    ['2027-01-25', '2027-01-25', '2026-12-29'], 'main at end, hedge before it');
+  const cal = scenario({
+    legs: [
+      { action: 'SELL', type: 'CE', strike: 26000, qty: 1, expiry: '2026-12-29' },
+      { action: 'BUY', type: 'CE', strike: 26000, qty: 1, expiry: '2027-01-25' }],
+    start: '2026-12-21', end: '2026-12-29', startSpot: 26000, vol: 0.13, lotSize: 65, slippage: 0 });
+  assert.deepEqual(cal.terms.map((l) => l.expiry), ['2026-12-29', '2027-01-25'], 'calendar front at end, back after');
+  const longCal = scenario({
+    legs: [
+      { action: 'BUY', type: 'CE', strike: 26000, qty: 1, expiry: '2026-12-29' },
+      { action: 'SELL', type: 'CE', strike: 26000, qty: 1, expiry: '2027-01-25' }],
+    start: '2026-12-21', end: '2026-12-29', startSpot: 26000, vol: 0.13, lotSize: 65, slippage: 0 });
+  assert.deepEqual(longCal.rows[0].legsData.map((l) => l.expiry), ['2026-12-29', '2027-01-25'],
+    'long calendar still anchors front');
+});
+
+test('adjust93 M2/M4/M5/M6/M8: Mon incomplete, annotate clone, weekly planning, provenance, settlement row', () => {
+  const friOnly = parseCsv('Date,Spot,spotSource\n2026-12-14,25000,observed\n2026-12-15,25100,observed\n2026-12-16,25200,observed\n2026-12-17,25300,observed\n2026-12-18,25400,observed').observations;
+  assert.equal(friOnly[0].source, 'observed', 'spotSource header actually read (dead-code fix)');
+  assert.equal(historicalTrade(friOnly, '2026-12-21', 7, 0), null, 'Mon expiry after Fri last close incomplete');
+  const withTue = [...friOnly, { iso: '2026-12-22', spot: 25500, iv: 0.14, hasIv: true, source: 'observed' }];
+  const hol = historicalTrade(withTue, '2026-12-21', 7, 0);
+  assert.ok(hol && hol.exit.iso === '2026-12-18', 'later obs proves Mon holiday: settles Fri close');
+  const raw = [{ iso: '2026-12-18', spot: 25400, iv: 0.14, ceIv: 0.14, peIv: 0.14, hasIv: true }];
+  const ann = B.annotateMarkIv(raw);
+  assert.equal(raw[0].markIv, undefined, 'annotate does not mutate input');
+  assert.equal(ann[0].markIv, 0.14);
+  assert.ok(generateWeeklyExpiries('2027-01-01', '2027-02-01', { capToday: false }).includes('2027-01-05'),
+    'planning weeklies beyond today');
+  assert.deepEqual(generateWeeklyExpiries('2027-01-01', '2027-02-01'), [], 'default still caps at today');
+  // Weekend hedge expiry settles at Friday spot, patched onto Monday row.
+  const res = scenario({
+    legs: [
+      { action: 'BUY', type: 'CE', strike: 25800, qty: 1, expiry: '2027-01-25' },
+      { action: 'SELL', type: 'CE', strike: 26750, qty: 4, expiry: '2027-01-25' },
+      { action: 'BUY', type: 'CE', strike: 26500, qty: 3, expiry: '2027-01-02' }],
+    start: '2026-12-28', end: '2027-01-25', startSpot: 26000, vol: 0.13, lotSize: 65, slippage: 0, fullCosts: true });
+  const mon = res.rows.find((r) => r.iso === '2027-01-04');
+  const fri = res.rows.find((r) => r.iso === '2027-01-01');
+  assert.ok(mon.settledToday92 && mon.settledToday92.length === 1, 'settlement on Monday row');
+  assert.equal(mon.settledToday92[0].scheduledIso, '2027-01-02');
+  assert.equal(mon.settledToday92[0].spot, fri.spot, 'settles at Friday (expiry-eve) spot, not Monday');
+  assert.equal(mon.bankedGrossPnl, res.bankedGrossPnl, 'banked patched onto settlement row');
+  assert.ok(mon.adjustmentsToday.some((a) => a.settled), 'ledger entry on settlement row');
 });

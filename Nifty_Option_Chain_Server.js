@@ -40,13 +40,29 @@ let geminiReviewInProgress = false;
 // served by this server; file:// pages fetch the local bridge). Cross-origin
 // browser reads from other sites get no ACAO header and are blocked by the
 // browser; non-browser clients (no Origin) are unaffected.
+/* adjust96 CSP/frame headers. Inline scripts/handlers/styles are load-
+   bearing, so 'unsafe-inline' stays; object/base/form/frame are locked.
+   Ratio page additionally needs Tailwind Play CDN (+eval compile). */
+function securityHeadersFor(filePath) {
+  const isRatio = String(filePath || '').includes('Ratio');
+  const scriptSrc = "'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com"
+    + (isRatio ? " https://cdn.tailwindcss.com 'unsafe-eval'" : '');
+  return {
+    'Content-Security-Policy': "default-src 'self'; script-src " + scriptSrc
+      + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"
+      + "; connect-src 'self' http://127.0.0.1:8765 http://localhost:8765 https://query1.finance.yahoo.com"
+      + "; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
+    'X-Frame-Options': 'SAMEORIGIN'
+  };
+}
 function corsHeadersFor(request) {
   const headers = {
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     Vary: 'Origin',
     'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer'
+    'Referrer-Policy': 'no-referrer',
+    ...securityHeadersFor()
   };
   const origin = request?.headers?.origin;
   if (!origin) {
@@ -261,6 +277,7 @@ async function serveHtmlFile(response, filePath, errorMessage, request) {
     const payload = useGzip ? await gzipAsync(html) : html;
     response.writeHead(200, {
       ...corsHeadersFor(request),
+      ...securityHeadersFor(filePath),
       'Cache-Control': 'no-store',
       'Content-Type': 'text/html; charset=utf-8',
       ...(useGzip ? { 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding' } : {})

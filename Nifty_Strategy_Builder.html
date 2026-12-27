@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#3b82f6">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:8765 http://localhost:8765 https://query1.finance.yahoo.com; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f8271'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='18' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
   <title>NIFTY Strategy Builder</title>
   <style>
@@ -1591,7 +1592,7 @@
     body[data-mode="beginner"] .quick-launch,
     body[data-mode="beginner"] .risk-rail,
     body[data-mode="beginner"] #backtestStrategyBtn { display: none !important; }
-    body[data-mode="beginner"] .tab:not(#tabPayoff),
+    body[data-mode="beginner"] .tab[data-tab]:not(#tabPayoff),
     body[data-mode="beginner"] #viewFutures, body[data-mode="beginner"] #viewGreeks,
     body[data-mode="beginner"] #viewPnl, body[data-mode="beginner"] #viewChain,
     body[data-mode="beginner"] #viewTable, body[data-mode="beginner"] #viewBacktest { display: none !important; }
@@ -1831,9 +1832,10 @@
     /* Specialist pages use their own KPI panels. Keep only a compact market
        context row instead of repeating the full dashboard and executive
        summary above every tab. */
-    body[data-main-tab]:not([data-main-tab="trade"]) #dashStrip,
-    body[data-main-tab]:not([data-main-tab="trade"]) .exec-hero,
-    body[data-main-tab]:not([data-main-tab="trade"]) .free-suggest { display: none !important; }
+    body[data-main-tab]:not([data-main-tab="trade"]) #dashStrip { display: none !important; }
+    /* adjust96: .exec-hero lives in Dashboard and .free-suggest in Optimizer
+       (relocated); hiding them off-Trade hid them in their owning tabs too.
+       Their main-panel [hidden] state governs visibility. */
     body[data-main-tab]:not([data-main-tab="trade"]) .market-bar { padding: 6px 10px; margin-bottom: 4px; }
     body[data-main-tab]:not([data-main-tab="trade"]) .market-row { gap: 6px; padding: 5px; }
     body[data-main-tab]:not([data-main-tab="trade"]) .market-row .field > span { font-size: 9px; }
@@ -2441,8 +2443,18 @@
 <script>/* adjust94 refresh guard + adjust95 explicit allowlist: weekend/market-closed/stale = zero periodic repaint/fetch except IST clock, chain recovery fetch, boot settle (30s), and USER-STARTED work named explicitly below (Play-all step, simulator Play, trade Play/Replay, per-strategy poll, quotes gate/status). The old generic /anim|step\(\)/ regex froze Play-all (anonymous step fn), simulator Play (opstraRenderStep arrow), the per-strategy poll (renderPerStrat73) and the quotes gate (tick76/quotes79) on stale/weekend. No reload, no skeleton, DOM/scroll/focus/filters untouched on skipped ticks. */
 (function(){'use strict';var boot94=Date.now(),orig94=window.setInterval.bind(window);
 function open94(now){try{var parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now||new Date());var get=function(t){var x=parts.find(function(y){return y.type===t});return x&&x.value};if(get('weekday')==='Sat'||get('weekday')==='Sun')return false;var m=Number(get('hour'))*60+Number(get('minute'));return m>=555&&m<=930}catch(_){return false}}
-var diag94={ticks:0,skipped:0,allowed:0,lastSkip:'',boot:boot94,marketOpen:open94};
+var diag94={ticks:0,skipped:0,allowed:0,lastSkip:'',boot:boot94,marketOpen:open94,transitions96:0,epoch96:0,lastTransition96:'',pausedMonitors96:{}};
 window.__refresh94=diag94;window.__marketOpen94=open94;
+function istDate96(now){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(now||new Date())}catch(_){return ''}}
+var prevOpen96=open94(),prevDate96=istDate96();
+function transition96(){var o=open94(),d=istDate96(),why='';
+ if(prevOpen96&&!o)why='open-to-closed';else if(!prevOpen96&&o)why='closed-to-open';
+ if(prevDate96&&d&&d!==prevDate96)why=(why?why+'+':'')+'ist-midnight';
+ if(why){diag94.epoch96++;diag94.transitions96++;diag94.lastTransition96=why+' '+d;}
+ prevOpen96=o;if(d)prevDate96=d;return diag94.epoch96}
+function pausedLabel96(src,closed){var map=[[/autoAdj63Check/,'autoAdj63Status','Auto-adjust monitor'],[/updateTrailingSLTP|trail/i,'trailStatus','Trailing SL/TP monitor'],[/liveNse|fetchLive|liveFeed/i,'liveNseStatus','Live NSE feed monitor']];
+ for(var i=0;i<map.length;i++){if(map[i][0].test(src)){diag94.pausedMonitors96[map[i][1]]=closed?'market closed':'stale data';
+  var el=document.getElementById(map[i][1]);if(el)el.textContent='⏸ '+map[i][2]+' paused — '+(closed?'market closed':'stale data')+'; not monitoring on stale/model prices. Resumes when market is open with fresh data.';return;}}}
 window.setInterval=function(cb,delay){var src=String(cb&&cb.name||'')+' '+String(cb||'').slice(0,240);
  var clock94=/updateMarketStatus/.test(src), chain94=/fetchChain/.test(src),
  /* adjust95 EXPLICIT allowlist — user-started / settle work only, each
@@ -2453,11 +2465,16 @@ window.setInterval=function(cb,delay){var src=String(cb&&cb.name||'')+' '+String
     quotes gate/status (tick76/quotes79/quotesTick80/__quotesGate76),
     populate poll (populate73). Generic repaint/fetch stays paused. */
  anim94=/(?:__playAllPaused80|playPos73|opstraRenderStep|opstraCurrentStepIndex|selBtAnim|__replayTimer81|holdY81|renderPerStrat73|renderAgg73|tick76|quotes79|quotesTick80|__quotesGate76|populate73)/.test(src)&&Number(delay)<=3500;
+ var seenEpoch96=diag94.epoch96;
  return orig94(function(){diag94.ticks++;
   var stale94=!!(window.__globalVerdict93&&window.__globalVerdict93.stale);
   var closed94=!open94();
+  var epoch96=transition96();
+  /* adjust96: one repaint tick per interval after open->closed / closed->open
+     / IST-midnight transition, then pause again — labels/DTE/date refresh. */
+  if(epoch96!==seenEpoch96){seenEpoch96=epoch96;diag94.allowed++;return cb.apply(this,arguments);}
   if((closed94||stale94)&&!clock94&&!anim94&&Date.now()-diag94.boot>30000&&!(chain94&&!closed94)){
-    diag94.skipped++;diag94.lastSkip=closed94?'market-closed':'stale';return;}
+    diag94.skipped++;diag94.lastSkip=closed94?'market-closed':'stale';pausedLabel96(src,closed94);return;}
   diag94.allowed++;return cb.apply(this,arguments);},delay);};
 })();</script>
   <script>
@@ -4018,17 +4035,17 @@ html,body{max-width:100%;overflow-x:clip}
         <div class="selbt-grid">
           <div><h5 style="margin:0 0 6px; font-size:11px; color:var(--muted);">MONTHLY PROFIT GRAPH (ENTRY MONTH)</h5>
             <canvas role="img" aria-label="selBtMonthlyChart chart" id="selBtMonthlyChart" height="200"></canvas>
-            <div class="selbt-scroll"><table class="payoff-table"><thead><tr><th scope="col">Month</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Wins</th><th scope="col" class="num">Profit</th><th scope="col" class="num">Cumulative</th></tr></thead><tbody id="selBtMonthlyBody"><tr><td colspan="5">—</td></tr></tbody></table></div></div>
+            <div class="selbt-scroll"><table class="payoff-table"><thead><tr><th scope="col">Month</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Wins</th><th scope="col" class="num">Profit</th><th scope="col" class="num">Cumulative ₹ (entry-month)</th></tr></thead><tbody id="selBtMonthlyBody"><tr><td colspan="5">—</td></tr></tbody></table></div></div>
           <div><h5 style="margin:0 0 6px; font-size:11px; color:var(--muted);">DAY-BY-DAY PROFIT GRAPH (EXIT DATE + CUMULATIVE)</h5>
             <canvas role="img" aria-label="selBtDailyChart chart" id="selBtDailyChart" height="200"></canvas>
-            <div class="selbt-scroll"><table class="payoff-table"><thead><tr><th scope="col">Date</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Day profit</th><th scope="col" class="num">Cumulative</th></tr></thead><tbody id="selBtDailyBody"><tr><td colspan="4">—</td></tr></tbody></table></div></div>
+            <div class="selbt-scroll"><table class="payoff-table"><thead><tr><th scope="col">Date</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Day profit</th><th scope="col" class="num">Cumulative ₹ (exit-date)</th></tr></thead><tbody id="selBtDailyBody"><tr><td colspan="4">—</td></tr></tbody></table></div></div>
         </div>
         <div class="selbt-controls"><strong style="font-size:11px;">TRADE DETAILS</strong>
           <label>Show <select id="selBtFilter"><option value="all">All trades</option><option value="wins">Wins only</option><option value="losses">Losses only</option><option value="beYes">Breakeven reached</option><option value="beNo">Breakeven not reached</option></select></label>
           <label>Sort <select id="selBtSort"><option value="date">Entry date</option><option value="pnlDesc">P&amp;L high → low</option><option value="pnlAsc">P&amp;L low → high</option></select></label>
           <span id="selBtTradeCount" class="muted"></span><span class="muted">Click a trade row for its payoff + day-by-day view</span></div>
         <p class="muted" id="selBtBeNote" style="font-size:11px; margin:0 0 4px;">Breakeven stage = after the entry day, the trade's daily MTM (model marks at observed spot/IV, after costs) was negative, then recovered to ≥ ₹0. MAE = worst daily MTM (max adverse excursion).</p>
-        <div class="selbt-scroll" style="max-height:420px;"><table class="payoff-table" id="selBtTradesTable"><thead><tr><th scope="col">Entry date</th><th scope="col">Expiry (one per week)</th><th scope="col" class="num">Spot at entry</th><th scope="col">Legs: entry → exit price</th><th scope="col" class="num">Credit (+) / Debit (−)</th><th scope="col">Exit date</th><th scope="col">Exit reason</th><th scope="col" class="num">Trade P&amp;L</th><th scope="col" class="num">Cumulative P&amp;L</th><th scope="col">Breakeven stage + MAE</th></tr></thead>
+        <div class="selbt-scroll" style="max-height:420px;"><table class="payoff-table" id="selBtTradesTable"><thead><tr><th scope="col">Entry date</th><th scope="col">Expiry (one per week)</th><th scope="col" class="num">Spot at entry</th><th scope="col">Legs: entry → exit price</th><th scope="col" class="num">Credit (+) / Debit (−)</th><th scope="col">Exit date</th><th scope="col">Exit reason</th><th scope="col" class="num">Trade P&amp;L</th><th scope="col" class="num" title="Cumulative in exit-date order; filter/sort does not recompute it">Cumulative P&amp;L ₹ (exit-date order)</th><th scope="col">Breakeven stage + MAE</th></tr></thead>
         <tbody id="selBtTradesBody"><tr><td colspan="10">—</td></tr></tbody></table></div>
         <div id="selBtTradeDetail" hidden aria-label="Selected trade detail">
           <div class="panel-head"><h3 style="margin:0;font-size:13px;">Trade detail — <span id="selBtTradeTitle"></span></h3>
@@ -6935,7 +6952,7 @@ html,body{max-width:100%;overflow-x:clip}
       }
       function chainIsLive() {
         return state.dataSourceState === 'connected' && istMarketOpen()
-          && !PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale;
+          && !PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).stale;
       }
       /* adjust92 anti-flicker/refresh: repaint only changed HTML/text,
          preserve scroll+focus+typed input across renders, auto chain
@@ -7884,7 +7901,7 @@ html,body{max-width:100%;overflow-x:clip}
       function quoteEntrySource(leg) {
         if (state.chainSource === 'simulated') return 'model';
         const payload = chainPayloadFor(legExpiry(leg));
-        const age = PayoffMath.chainAgeLabel(payload?.records?.timestamp);
+        const age = PayoffMath.chainAgeLabel(payload?.records?.timestamp, new Date());
         if (!age.stale && istMarketOpen() && state.chainSource !== 'cached-nse') return 'live';
         return state.chainSource === 'cached-nse' ? 'cached' : 'last-close';
       }
@@ -8279,10 +8296,17 @@ html,body{max-width:100%;overflow-x:clip}
       // below calls it: the special-anchor branches build legs from live
       // anchors (max pain, OI, PCR), not the template's stored legs.
       function monitorMatchingSavedTrade(name) {
-        const match = (state.paperTrades || []).find((t) => t.status === 'open' && t.name === name && t.expiry === state.expiry);
+        const matches = (state.paperTrades || []).filter((t) => t.status === 'open' && t.name === name && t.expiry === state.expiry);
+        /* adjust96 identity: several same name+expiry trades — only an exact
+           structure match to the loaded legs may switch monitoring; an
+           ambiguous match never silently monitors the wrong trade. */
+        let match = matches.length === 1 ? matches[0]
+          : matches.find((t) => typeof structMatch84 === 'function' && structMatch84(t.positions, state.legs, t.expiry, state.expiry));
+        if (matches.length > 1 && !match) { toast(matches.length + ' open paper trades named "' + name + '" at ' + state.expiry + ' — monitored trade unchanged; pick one with Monitor in the Paper deck.'); return; }
         if (match && state.activePaperTradeId !== match.id) {
+          const prev96 = state.activePaperTradeId;
           state.activePaperTradeId = match.id;
-          savePaperTrades();
+          if (!savePaperTrades()) state.activePaperTradeId = prev96; /* adjust96 rollback */
         }
       }
 
@@ -9198,23 +9222,7 @@ html,body{max-width:100%;overflow-x:clip}
           return p === null ? sum : sum + p;
         }, 0);
         const hasLive = state.legs.length > 0 && state.legs.some((l) => unrealizedProfit(l) !== null);
-        const liveEl = document.getElementById('mLivePnl');
-        if (liveEl) {
-          const mtmModel = state.legs.some((l) => ltpFor(l).modeled);
-          const mtmLabel = liveEl.closest('.metric')?.querySelector('.k');
-          if (mtmLabel) mtmLabel.textContent = mtmModel ? 'MTM P&L (~model legs)' : (chainIsLive() ? 'Live P&L (MTM)' : 'P&L (MTM, last close)');
-          liveEl.textContent = hasLive ? (mtmModel ? '~' : '') + (livePnl >= 0 ? `+${formatMoney(livePnl)}` : formatMoney(livePnl)) : '--';
-          liveEl.className = `v ${hasLive ? (livePnl >= 0 ? 'positive' : 'negative') : ''}`;
-        }
-
-        // Expected Move (±1σ) to expiry — same 1σ range the dashboard strip shows.
-        const emEl = document.getElementById('mExpMove');
-        if (emEl) {
-          const spotNow = getSpot();
-          const expMove = expectedMoveSigma(spotNow);
-          emEl.textContent = expMove !== null ? `±${formatMoney(expMove)}` : '--';
-        }
-
+        /* adjust96 dead #mLivePnl/#mExpMove metric selectors removed (no such elements) */
         // Mixed-expiry note under the payoff chart: when legs sit on more
         // than one expiry, say so plainly and state the convention — the
         // expiry payoff is drawn at the latest leg expiry, legs that expired
@@ -9304,6 +9312,16 @@ html,body{max-width:100%;overflow-x:clip}
       function adjValidatedFor(name) {
         const tpl = adjTemplateByName(name);
         if (!tpl) return null;
+        /* adjust96 deleted validated gate: a deleted/archived row (or one
+           outside the current universe) never presents VALIDATED
+           management or deployable triggers, however it was loaded. */
+        const inUniverse96 = allSetups().some((t) => t.name === name);
+        if ((typeof isDeletedStrategyV1 === 'function' && isDeletedStrategyV1(name)) || !inUniverse96) {
+          return { ptPct: null, stopMultiple: null, exitDte: null, deleted96: true,
+            label: 'DELETED / NOT IN CURRENT 10 — no validated management',
+            figures: '"' + name + '" is not in the current strategy universe; any stored figure for it is history only — do not deploy from this label. Triggers below are heuristic.' };
+        }
+        const pbWarn96 = /Profit Breakout.*Hedge/.test(name || '') ? ' ' + PB_WARN95 : ''; /* adjust96 PB warning in advisor */
         if (tpl.ivRankSelector) {
           // Per-regime validated triggers: the loaded regime governs
           // (calendar debit PT25/stop50 vs credit PT50/2x, exit 21 DTE).
@@ -9314,7 +9332,7 @@ html,body{max-width:100%;overflow-x:clip}
           const fig = ADJ_VALIDATED_FIGURES.find(([re]) => re.test(name || ''));
           return { ptPct: mgmt.pt, stopPct: mgmt.stopLossPct, stopMultiple: null, exitDte: 21,
             label: 'VALIDATED management (IV-Rank ' + mgmt.regime + ' regime)',
-            figures: (fig ? fig[1] : '') + ' — ' + mgmt.regime + ': PT ' + mgmt.pt + '% / stop ' + mgmt.stopLossPct + '% of entry premium, exit at 21 DTE (front).' };
+            figures: (fig ? fig[1] : '') + pbWarn96 + ' — ' + mgmt.regime + ': PT ' + mgmt.pt + '% / stop ' + mgmt.stopLossPct + '% of entry premium, exit at 21 DTE (front).' };
         }
         const fig = ADJ_VALIDATED_FIGURES.find(([re]) => re.test(name || ''));
         const hasRule = (tpl.pt > 0) || (tpl.stopLossPct > 0) || (tpl.exitDte > 0) || !!tpl.conditionalLegs || !!fig;
@@ -9327,14 +9345,14 @@ html,body{max-width:100%;overflow-x:clip}
           if (Number.isFinite(tpl.dte45FullNet)) figures = 'Hold to expiry is the tested plan (' + signed(tpl.dte45FullNet) + ' · ' + tpl.dte45Win + '% win, 45-DTE after full costs (no income tax), ' + (tpl.dte45Trades || 92) + ' trades); PT/stop below are heuristic alternatives, not the validated plan.';
           else if (Number.isFinite(tpl.rollingNet)) figures = 'Hold to expiry is the tested plan (' + signed(tpl.rollingNet) + ' · ' + tpl.rollingWin + '% win, rolling weekly, ' + (tpl.rollingTrades || 100) + ' trades); PT/stop below are heuristic alternatives, not the validated plan.';
           else figures = 'No validated management on this card — hold to expiry is the untested default; PT/stop below are heuristic alternatives, not a validated plan.';
-          return { ptPct: null, stopMultiple: null, exitDte: null, hold: true, label: 'VALIDATED management (hold to expiry)', figures };
+          return { ptPct: null, stopMultiple: null, exitDte: null, hold: true, label: 'VALIDATED management (hold to expiry)', figures: figures + pbWarn96 };
         }
         return {
           ptPct: tpl.pt > 0 ? tpl.pt : null,
           stopMultiple: tpl.stopLossPct > 0 ? tpl.stopLossPct / 100 : null,
           exitDte: tpl.exitDte > 0 ? tpl.exitDte : null,
           label: 'VALIDATED management' + (tpl.conditionalLegs ? ' (conditional legs armed in simulator)' : ''),
-          figures: fig ? fig[1] : 'Tested management on this card — stored card figures govern (45-DTE after full costs (no income tax) unless stated).'
+          figures: (fig ? fig[1] : 'Tested management on this card — stored card figures govern (45-DTE after full costs (no income tax) unless stated).') + pbWarn96
         };
       }
       function adjEsc(v) { return String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -9346,7 +9364,12 @@ html,body{max-width:100%;overflow-x:clip}
         const src=source||(l&&(l.entryPriceSource||(l.modeled?'model':null)))||null;
         const pxTxt=(px==null||!Number.isFinite(Number(px)))?'— no quote':(((modeled||src==='model')?'~':'')+'₹'+Number(px).toFixed(2));
         return String(l.action)+' '+(Number(l.qty)||1)+'× '+Number(l.strike).toLocaleString('en-IN')+' '+String(l.type)+' '+String(l.expiry||'')+' @ '+pxTxt+(src?' ('+src+((src==='model'||src==='last-close'||src==='cached')?', not live':'')+')':''); }
-      function norm84(legs,fb){ return (legs||[]).filter(l=>l&&typeof l==='object').map(l=>({action:l.action,type:l.type,strike:Number(l.strike),qty:Number(l.qty)||1,expiry:l.expiry||fb||'',entry:(l.entryPrice==null||!Number.isFinite(Number(l.entryPrice)))?null:Number(l.entryPrice)})).sort((x,y)=>[x.action,x.type,x.strike,x.expiry,x.qty].join(':').localeCompare([y.action,y.type,y.strike,y.expiry,y.qty].join(':'))); }
+      function norm84(legs,fb){ const iso96=(v)=>{ const t=String(v||''); if(/^\d{4}-\d{2}-\d{2}$/.test(t))return t;
+          try{ return (typeof BacktestCore!=='undefined'&&BacktestCore.isoDay)?(BacktestCore.isoDay(t)||t):t; }catch(_){ return t; } };
+        /* adjust96 identity: expiry ISO-normalized (ISO == DD-Mon-YYYY same
+           date) and entry price in the sort key so duplicate legs pair by
+           entry, not arbitrarily. */
+        return (legs||[]).filter(l=>l&&typeof l==='object').map(l=>({action:l.action,type:l.type,strike:Number(l.strike),qty:Number(l.qty)||1,expiry:iso96(l.expiry||fb||''),entry:(l.entryPrice==null||!Number.isFinite(Number(l.entryPrice)))?null:Number(l.entryPrice)})).sort((x,y)=>[x.action,x.type,x.strike,x.expiry,x.qty,x.entry==null?'':x.entry].join(':').localeCompare([y.action,y.type,y.strike,y.expiry,y.qty,y.entry==null?'':y.entry].join(':'))); }
       /* Booking identity: structure + entry price (±0.10). */
       function sigMatch84(a,b,expA,expB){ const A=norm84(a,expA),B=norm84(b,expB); if(A.length!==B.length)return false;
         return A.every((x,i)=>{const y=B[i]; return x.action===y.action&&x.type===y.type&&x.strike===y.strike&&x.qty===y.qty&&x.expiry===y.expiry&&((x.entry==null&&y.entry==null)||(x.entry!=null&&y.entry!=null&&Math.abs(x.entry-y.entry)<=0.10));}); }
@@ -9374,7 +9397,8 @@ html,body{max-width:100%;overflow-x:clip}
           downgrade: state.templateDowngradeNote, previewLegs,
           conditionalLegs92: window.activeConditionalLegs?JSON.parse(JSON.stringify(window.activeConditionalLegs)):null,
           ivRankLoaded92: state.ivRankLoaded?JSON.parse(JSON.stringify(state.ivRankLoaded)):null,
-          simMgmt92:{pt:val('scenarioProfitTargetPct'),sl:val('scenarioStopLossPct'),bdPt:val('bdProfitTarget'),bdSl:val('bdStopLoss')} };
+          simMgmt92:{pt:val('scenarioProfitTargetPct'),sl:val('scenarioStopLossPct'),bdPt:val('bdProfitTarget'),bdSl:val('bdStopLoss')},
+          splitIv95: !!window.activeSplitIv95 }; /* adjust96 Undo split-IV */
       }
       function adjUndoArm92(title,bankedNet,previewLegs){
         if (!state.__adjUndo71) state.__adjUndo71 = adjUndoSnapshot92(title,bankedNet,previewLegs);
@@ -9460,12 +9484,12 @@ html,body{max-width:100%;overflow-x:clip}
         __adjLastAdvice = a;
         const __tenorBad25 = !!(state.activeTemplateName && adjValidatedFor(state.activeTemplateName)
           && a.dte != null && (a.dte < 38 || a.dte > 52));
-        const __call25 = __tenorBad25 ? 'DO NOT DEPLOY — tenor outside validated plan (not HOLD)' : a.call;
+        const __call25 = mtm === null ? 'MTM UNAVAILABLE — no adjustment call' : (__tenorBad25 ? 'DO NOT DEPLOY — tenor outside validated plan (not HOLD)' : a.call); /* adjust96 */
         const callColor = { 'HOLD': 'var(--teal)', 'TAKE PROFIT': 'var(--green)', 'STOP LOSS': 'var(--red)', 'ADJUST': 'var(--amber)', 'EXIT': 'var(--amber)' }[a.call] || 'var(--text)';
         const fmtExt = (v, unl) => (unl || v === Infinity || v === -Infinity) ? 'Unlimited (uncapped)' : (v === null || v === undefined ? 'not calculated — entry prices incomplete' : formatMoney(v)); /* adjust82 */
         const pct = (v) => v === null || v === undefined || !Number.isFinite(v) ? '--' : v.toFixed(0) + '%';
         const pctExt83 = (v, unl, what) => unl ? 'n/a — ' + what : (v === null || v === undefined || !Number.isFinite(v) ? 'n/a — not calculated' : v.toFixed(0) + '%'); /* adjust83 unlimited/uncapped is n/a, never bare -- */
-        const fresh = mtm === null || Math.abs(mtm) < 1;
+        const fresh = mtm !== null && Math.abs(mtm) < 1; /* adjust96 MTM null is unavailable, never fresh/hypothetical */
         let deployHtml = '';
         if (fresh && a.stats) {
           const verdict = PayoffMath.creditVerdict(
@@ -9503,7 +9527,8 @@ html,body{max-width:100%;overflow-x:clip}
         const costOpen71 = (action,qty,o) => (action==='BUY'?-1:1)*(o.price==null?0.05:o.price)*qty*lot71; /* adjust84 floor-consistent */
         const statsTxt71 = (legs,banked) => { if(!legs.length) return 'flat — banked '+formatMoney(banked||0)+', no open legs'; const front71=frontExpiryOf(legs.map(l=>({...l,expiry:l.expiry||mainExp71})))||mainExp71; const st=computePayoffStats({legs,lotSize:lot71,spot:getSpot()||getAtm()||25600,years:Math.max(0.001,timeToExpiryYearsFor(front71)),vol:atmIvDecimal()||0.15,payoffFn:(x)=>payoffAtFrontFor(legs,x,lot71)+(banked||0)}); const f=(v,unl)=>unl?'Unlimited (uncapped)':(v==null?'not calculated — leg price missing':formatMoney(v)); /* adjust82 */ return 'max profit '+f(st.maxProfit,st.maxProfitUnlimited)+' · max loss '+f(st.maxLoss,st.maxLossUnlimited)+' · BE '+(st.breakevens&&st.breakevens.length?st.breakevens.map(b=>Math.round(b).toLocaleString('en-IN')).join(', '):'none in range')+' @ front expiry '+front71+(front71!==mainExp71?' (weekly hedge expiry; main legs ~model-valued, tail returns after hedge expiry unless rolled)':'')+(banked?' · banked '+formatMoney(banked)+' included in this row':''); };
         const margin71 = (legs) => { try{ const m=PayoffMath.estimateMargin(legs,getSpot()||getAtm()||25600,lot71); return m&&Number.isFinite(m.totalMargin)?m.totalMargin:null; }catch(_){ return null; } };
-        const doNothing71 = statsTxt71(state.legs,0);
+        const priorBanked96 = Number(state.__adjUndo71 && state.__adjUndo71.banked) || 0; /* adjust96 cumulative banked from earlier preview */
+        const doNothing71 = statsTxt71(state.legs,priorBanked96);
         const rows71 = { hedge:[], profit:[], loss:[] };
         const reg71 = {};
         let seq71 = 0;
@@ -9533,7 +9558,7 @@ html,body{max-width:100%;overflow-x:clip}
           const bankedNet92=Math.round(((banked||0)-meta84.costs)*100)/100;
           reg71[id]={title,resultLegs,banked:bankedNet92,bankedGross:banked||0,lotSize:lot71,...meta84};
           const mBefore=margin71(state.legs), mAfter=margin71(resultLegs);
-          rows71[section].push({id,title,trigger,lines:lines.join('<br>'),cost,missing84:meta84.missing,costs84:meta84.costs,result:statsTxt71(resultLegs,bankedNet92),
+          rows71[section].push({id,title,trigger,lines:lines.join('<br>'),cost,missing84:meta84.missing,costs84:meta84.costs,result:statsTxt71(resultLegs,priorBanked96+bankedNet92), /* adjust96 cumulative */
             margin:(mBefore!=null&&mAfter!=null)?'est. margin '+formatMoney(mBefore)+' → '+formatMoney(mAfter)+' ('+(mAfter-mBefore>=0?'+':'')+formatMoney(mAfter-mBefore)+')':'est. margin n/a',
             basis,status});
         };
@@ -9543,32 +9568,47 @@ html,body{max-width:100%;overflow-x:clip}
           return {lines,banked,cost}; };
         // --- 1. Weekly hedge ---
         const nakedCE71 = Math.max(0, state.legs.filter(l=>l.type==='CE'&&legExpiry(l)===mainExp71).reduce((t,l)=>t+(l.action==='SELL'?l.qty:-l.qty),0)); // main-expiry naked only; weekly hedge does not net
-        const shortCE71 = shortStrike58('CE');
-        const hedgeLeg71 = state.legs.find(l=>l.action==='BUY'&&l.type==='CE'&&legExpiry(l)&&mainExp71&&legExpiry(l)!==mainExp71&&(expiryDte(legExpiry(l))??99)<(expiryDte(mainExp71)??99));
-        const weeklyCands92=(state.expiries||[]).filter(e=>e!==mainExp71&&(expiryDte(e)??-1)>=1&&(expiryDte(e)??99)<(expiryDte(mainExp71)??99)).sort((x,y)=>(expiryDte(x)||0)-(expiryDte(y)||0)); const weeklyExp71 = weeklyCands92.find(e=>(expiryDte(e)??0)>=5)||weeklyCands92[0]||null; /* adjust92 hedge expiry DTE>=1 */
-        const hedgeStatus71 = hedgeLeg71
-          ? 'Weekly hedge PRESENT: BUY '+hedgeLeg71.qty+'× CE '+Number(hedgeLeg71.strike).toLocaleString('en-IN')+' exp '+legExpiry(hedgeLeg71)+' ('+Math.round(expiryDte(legExpiry(hedgeLeg71))||0)+' DTE, roll before expiry) · naked CE qty uncovered: '+Math.max(0,nakedCE71-hedgeLeg71.qty)+' · hedge expiry is NOT main expiry ('+mainExp71+')'
-          : 'Weekly hedge ABSENT · naked CE qty uncovered: '+nakedCE71+(weeklyExp71?' · next weekly expiry '+weeklyExp71+' ('+Math.round(expiryDte(weeklyExp71)||0)+' DTE)':' · no weekly expiry before main expiry listed')+' · main expiry '+mainExp71;
-        if (nakedCE71>0 && shortCE71!=null && weeklyExp71 && !hedgeLeg71) {
+        /* adjust96 hedge selection: short strike from MAIN expiry only;
+           hedge = ALL front BUY CE tranches at/above that strike (a front
+           long below the short is a calendar leg, not a tail hedge);
+           expired tranches are settlement-pending, never rollable. */
+        const mainShorts96 = state.legs.filter(l=>l.type==='CE'&&l.action==='SELL'&&legExpiry(l)===mainExp71).map(l=>Number(l.strike));
+        const shortCE71 = mainShorts96.length ? Math.min(...mainShorts96) : null;
+        const frontBuys96 = state.legs.filter(l=>l.action==='BUY'&&l.type==='CE'&&legExpiry(l)&&mainExp71&&legExpiry(l)!==mainExp71&&(expiryDte(legExpiry(l))??99)<(expiryDte(mainExp71)??99));
+        const hedgeLegs96 = shortCE71==null ? [] : frontBuys96.filter(l=>Number(l.strike)>=shortCE71);
+        const expiredHedge96 = hedgeLegs96.filter(l=>(expiryDte(legExpiry(l))??0)<0);
+        const liveHedge96 = hedgeLegs96.filter(l=>(expiryDte(legExpiry(l))??0)>=0);
+        const hedgeQty96 = liveHedge96.reduce((t,l)=>t+(Number(l.qty)||0),0);
+        const hedgeLeg71 = liveHedge96[0] || null;
+        const weeklyCands92=(state.expiries||[]).filter(e=>e!==mainExp71&&(expiryDte(e)??-1)>=1&&(expiryDte(e)??99)<(expiryDte(mainExp71)??99)).sort((x,y)=>(expiryDte(x)||0)-(expiryDte(y)||0)); const weeklyExp71 = weeklyCands92.find(e=>(expiryDte(e)??0)>=5)||weeklyCands92[0]||null;
+        const shortDated96 = weeklyExp71 && (expiryDte(weeklyExp71)??99)<5 ? ' — SHORT-DATED hedge (<5 DTE), roll soon' : '';
+        const hedgeStatus71 = (expiredHedge96.length ? 'Expired hedge tranche(s) '+expiredHedge96.map(l=>'BUY '+l.qty+'× CE '+Number(l.strike).toLocaleString('en-IN')+' exp '+legExpiry(l)).join(', ')+' — settlement pending settlement spot, NOT present/rollable. ' : '')
+          + (liveHedge96.length
+          ? 'Weekly hedge PRESENT: '+liveHedge96.map(l=>'BUY '+l.qty+'× CE '+Number(l.strike).toLocaleString('en-IN')+' exp '+legExpiry(l)+' ('+Math.round(expiryDte(legExpiry(l))||0)+' DTE)').join(' + ')+' · total hedge qty '+hedgeQty96+' · naked CE qty uncovered: '+Math.max(0,nakedCE71-hedgeQty96)+' · hedge expiry is NOT main expiry ('+mainExp71+') · CE hedge does not cover any naked PE'
+          : 'Weekly hedge ABSENT · naked CE qty uncovered: '+nakedCE71+(weeklyExp71?' · next weekly expiry '+weeklyExp71+' ('+Math.round(expiryDte(weeklyExp71)||0)+' DTE)'+shortDated96:' · no weekly expiry before main expiry listed')+' · main expiry '+mainExp71+' · CE hedge does not cover any naked PE');
+        if (nakedCE71>0 && shortCE71!=null && weeklyExp71 && !liveHedge96.length) {
           const strike=snap58(shortCE71+300), line=legLine71('BUY',nakedCE71,'CE',strike,weeklyExp71);
           const result=[...clone71(),{action:'BUY',type:'CE',strike,qty:nakedCE71,entryPrice:line.px.price,entryPriceManual:true,entryPriceSource:line.px.modeled?'model':line.px.source,expiry:weeklyExp71}];
-          addRow71('hedge','Add weekly hedge','Now — naked short CE uncovered (video rule: hedge = margin rent, roll weekly or tail returns)',[line.html],costOpen71('BUY',nakedCE71,line.px),result,0,'heuristic / video research — NOT validated','DO NOW if deploying naked ratio');
+          addRow71('hedge','Add weekly hedge','Now — naked short CE uncovered (video rule: hedge = margin rent, roll weekly or tail returns)'+shortDated96,[line.html],costOpen71('BUY',nakedCE71,line.px),result,0,'heuristic / video research — NOT validated','DO NOW if deploying naked ratio');
         }
-        if (hedgeLeg71 && hedgeLeg71.qty<nakedCE71) {
-          const topQty92=nakedCE71-hedgeLeg71.qty, topExp92=(expiryDte(legExpiry(hedgeLeg71))??0)>=2?legExpiry(hedgeLeg71):weeklyExp71;
+        if (liveHedge96.length && hedgeQty96<nakedCE71) {
+          const topQty92=nakedCE71-hedgeQty96, topExp92=(expiryDte(legExpiry(hedgeLeg71))??0)>=2?legExpiry(hedgeLeg71):weeklyExp71;
           if (topExp92) { const strike=snap58(shortCE71+300), line=legLine71('BUY',topQty92,'CE',strike,topExp92);
             const result=[...clone71(),{action:'BUY',type:'CE',strike,qty:topQty92,entryPrice:line.px.price,entryPriceManual:true,entryPriceSource:line.px.modeled?'model':line.px.source,expiry:topExp92}];
-            addRow71('hedge','Top up weekly hedge','Hedge covers '+hedgeLeg71.qty+' of '+nakedCE71+' naked CE — top up uncovered qty (DTE>=1 expiry)',[line.html],costOpen71('BUY',topQty92,line.px),result,0,'heuristic / video research — NOT validated','DO NOW — uncovered naked qty'); }
+            addRow71('hedge','Top up weekly hedge','Hedge covers '+hedgeQty96+' of '+nakedCE71+' naked CE — top up uncovered qty (DTE>=1 expiry)',[line.html],costOpen71('BUY',topQty92,line.px),result,0,'heuristic / video research — NOT validated','DO NOW — uncovered naked qty'); }
         }
-        if (hedgeLeg71) {
-          const nextW=(state.expiries||[]).filter(e=>e!==legExpiry(hedgeLeg71)&&(expiryDte(e)??-1)>(expiryDte(legExpiry(hedgeLeg71))??-1)&&(expiryDte(e)??99)<(expiryDte(mainExp71)??99)).sort((x,y)=>(expiryDte(x)||0)-(expiryDte(y)||0))[0]||null;
-          if (nextW) { const closeL=legLine71('SELL',hedgeLeg71.qty,'CE',hedgeLeg71.strike,legExpiry(hedgeLeg71));
-            const openL=legLine71('BUY',Math.max(hedgeLeg71.qty,nakedCE71),'CE',hedgeLeg71.strike,nextW);
-            const result=clone71().filter((l,i)=>i!==state.legs.indexOf(hedgeLeg71)).concat([{action:'BUY',type:'CE',strike:Number(hedgeLeg71.strike),qty:Math.max(hedgeLeg71.qty,nakedCE71),entryPrice:openL.px.price,entryPriceManual:true,entryPriceSource:openL.px.modeled?'model':openL.px.source,expiry:nextW}]);
-            addRow71('hedge','Roll weekly hedge','Before hedge expiry '+legExpiry(hedgeLeg71)+' ('+Math.round(expiryDte(legExpiry(hedgeLeg71))||0)+' DTE) — roll or naked tail + margin jump returns',[closeL.html+' (close old hedge)',openL.html+' (open new hedge)'],costOpen71('SELL',hedgeLeg71.qty,closeL.px)+costOpen71('BUY',Math.max(hedgeLeg71.qty,nakedCE71),openL.px),result,bankedClose71(hedgeLeg71),'heuristic / video research — NOT validated',(expiryDte(legExpiry(hedgeLeg71))??99)<=2?'HIT NOW — roll today':'waiting');
+        if (liveHedge96.length) {
+          const hedgeIdx96 = new Set(liveHedge96.map(l=>state.legs.indexOf(l)));
+          const bankedHedge96 = liveHedge96.reduce((t,l)=>t+bankedClose71(l),0);
+          const nextW=(state.expiries||[]).filter(e=>!liveHedge96.some(l=>legExpiry(l)===e)&&(expiryDte(e)??-1)>=1&&(expiryDte(e)??99)<(expiryDte(mainExp71)??99)).sort((x,y)=>(expiryDte(x)||0)-(expiryDte(y)||0))[0]||null;
+          if (nextW) { const closeLines96=liveHedge96.map(l=>legLine71('SELL',l.qty,'CE',l.strike,legExpiry(l)));
+            const openLines96=liveHedge96.map(l=>legLine71('BUY',l.qty,'CE',l.strike,nextW));
+            const result=clone71().filter((l,i)=>!hedgeIdx96.has(i)).concat(liveHedge96.map((l,i)=>({action:'BUY',type:'CE',strike:Number(l.strike),qty:l.qty,entryPrice:openLines96[i].px.price,entryPriceManual:true,entryPriceSource:openLines96[i].px.modeled?'model':openLines96[i].px.source,expiry:nextW})));
+            const rollCost96=liveHedge96.reduce((t,l,i)=>t+costOpen71('SELL',l.qty,closeLines96[i].px)+costOpen71('BUY',l.qty,openLines96[i].px),0);
+            addRow71('hedge','Roll weekly hedge','Before earliest hedge expiry — roll every tranche (strikes/qty preserved) or naked tail + margin jump returns',[...closeLines96.map(x=>x.html+' (close old hedge)'),...openLines96.map(x=>x.html+' (open new hedge)')],rollCost96,result,bankedHedge96,'heuristic / video research — NOT validated',Math.min(...liveHedge96.map(l=>expiryDte(legExpiry(l))??99))<=2?'HIT NOW — roll today':'waiting');
           }
-          const closeL=legLine71('SELL',hedgeLeg71.qty,'CE',hedgeLeg71.strike,legExpiry(hedgeLeg71));
-          addRow71('hedge','Remove weekly hedge','Only if closing/reducing shorts too — removing alone reopens naked tail',[closeL.html],costOpen71('SELL',hedgeLeg71.qty,closeL.px),clone71().filter((l,i)=>i!==state.legs.indexOf(hedgeLeg71)),bankedClose71(hedgeLeg71),'heuristic','waiting — caution');
+          const closeLines96=liveHedge96.map(l=>legLine71('SELL',l.qty,'CE',l.strike,legExpiry(l)));
+          addRow71('hedge','Remove weekly hedge','Only if closing/reducing shorts too — removing all tranches alone reopens naked tail',closeLines96.map(x=>x.html),liveHedge96.reduce((t,l,i)=>t+costOpen71('SELL',l.qty,closeLines96[i].px),0),clone71().filter((l,i)=>!hedgeIdx96.has(i)),bankedHedge96,'heuristic','waiting — caution');
         }
         if (!rows71.hedge.length) rows71.hedge.push({id:'',title:'No weekly hedge adjustment',trigger:hedgeStatus71,lines:'No naked CE short / no weekly expiry before main expiry — nothing to hedge here.',cost:0,result:doNothing71,margin:'',basis:'—',status:'—'});
         // --- 2. Profit ---
@@ -9656,7 +9696,7 @@ html,body{max-width:100%;overflow-x:clip}
           + (a._expiryMismatch ? `<div style="margin:4px 0; color:var(--amber);">Legs at ${adjEsc(a._legExpiry)}; selector ${adjEsc(a._selectorExpiry)} — reload strategy to re-price at the selector expiry. Advisor DTE/MTM use the leg expiry.</div>` : '')
           + (fresh ? '<div style="margin:4px 0;"><b>Hypothetical loaded legs — not an open trade</b> (MTM ≈ ₹0 at entry prices).</div>' : '')
           + (__tenorBad25 ? '<div class="negative" style="margin:4px 0;"><b>Outside the validated tenor:</b> do not treat HOLD/plan levels as the validated trade — switch to a 38–52 DTE expiry first.</div>' : '')
-          + `<div style="margin:4px 0;">${adjEsc(a.reason)}</div>`
+          + `<div style="margin:4px 0;">${adjEsc(mtm === null ? 'A leg has no price, so MTM is unknown — no HOLD/TAKE PROFIT/STOP call is made and no deploy check is shown. Load the chain for every leg expiry first.' : a.reason)}</div>`
           + `<div class="muted" style="margin:4px 0;">MTM ${mtm === null ? '— n/a (no quote)' : (mtmModel ? '~' : '') + formatMoney(mtm)} (${pctExt83(a.mtmPctMaxProfit, !!(a.stats && a.stats.maxProfitUnlimited), 'max profit unlimited')} of max profit · ${pctExt83(a.mtmPctMaxLoss, !!(a.stats && a.stats.maxLossUnlimited), 'loss uncapped')} of max loss${a.mtmPctCredit !== null ? ' · ' + pct(a.mtmPctCredit) + ' of credit' : ''}) · breakeven(s) ${a.stats && a.stats.breakevens.length ? a.stats.breakevens.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : 'none in range'}${(a.beDistances||[]).length ? ' (' + (a.beDistances||[]).map((d) => (d.pts >= 0 ? '+' : '') + Math.round(d.pts).toLocaleString('en-IN') + ' pts' + (d.sigma !== null ? ' / ' + d.sigma.toFixed(2) + 'σ' : '')).join(' · ') + ')' : ''}</div>`
           + deployHtml
           + (a.validated ? `<div style="margin:4px 0;"><strong>${adjEsc(a.validated.label)}:</strong> ${adjEsc(a.validated.figures)}${a.dte !== null && a.dte !== undefined && (a.dte < 38 || a.dte > 52) ? ' <strong style="color:var(--amber);">⚠ Validated at ~45 DTE — current expiry is ' + Math.round(a.dte) + ' DTE, so entry credit/plan levels differ; select a ~45-DTE expiry for the validated trade.</strong>' : ''}</div>` : '')
@@ -9750,6 +9790,8 @@ html,body{max-width:100%;overflow-x:clip}
         state.legs = u.legs.map((l)=>({...l})); state.activeTemplateName = u.name; if(u.expiry) state.expiry=u.expiry; state.templateDowngradeNote=u.downgrade||null;
         window.activeConditionalLegs = u.conditionalLegs92 ? JSON.parse(JSON.stringify(u.conditionalLegs92)) : null; /* adjust92 */
         state.ivRankLoaded = u.ivRankLoaded92 ? JSON.parse(JSON.stringify(u.ivRankLoaded92)) : state.ivRankLoaded;
+        window.activeSplitIv95 = ('splitIv95' in u) ? !!u.splitIv95
+          : !!(adjTemplateByName(u.name) && adjTemplateByName(u.name).splitIv); /* adjust96 restore A11 split-IV */
         if (u.simMgmt92) { const set92=(id,v)=>{const e=document.getElementById(id); if(e&&v!=null)e.value=v;};
           set92('scenarioProfitTargetPct',u.simMgmt92.pt); set92('scenarioStopLossPct',u.simMgmt92.sl);
           set92('bdProfitTarget',u.simMgmt92.bdPt); set92('bdStopLoss',u.simMgmt92.bdSl); }
@@ -10255,7 +10297,7 @@ html,body{max-width:100%;overflow-x:clip}
         const freshEl85 = $('#chainFresh85');
         if (freshEl85) freshEl85.textContent = live85
           ? `Chain: live · strategy expiry ${state.expiry || '—'} · spot ${spot ? format(spot, 1) : '— n/a'} · LTP/IV live`
-          : `Chain: ~last close — not live (${PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label}) · strategy expiry ${state.expiry || '—'} · spot ${spot ? '~' + format(spot, 1) + ' (last close)' : '— n/a'} · LTP/IV are ~last close`;
+          : `Chain: ~last close — not live (${PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).label}) · strategy expiry ${state.expiry || '—'} · spot ${spot ? '~' + format(spot, 1) + ' (last close)' : '— n/a'} · LTP/IV are ~last close`;
         const ltpLab85 = live85 ? 'LTP' : '~LTP (last close)';
         const ivLab85 = live85 ? 'IV %' : '~IV % (last close)';
         if (!rows.length) {
@@ -10494,7 +10536,7 @@ html,body{max-width:100%;overflow-x:clip}
             ? `<div style="margin-top:4px;">Historical (observed daily closes, ${obs.length} obs to ${obs[obs.length - 1].iso}; overlapping 45-calendar-day windows, n=${realized.count}): |move| median ${realized.medianAbsPct.toFixed(2)}%, mean ${realized.meanAbsPct.toFixed(2)}%, p90 ${realized.p90AbsPct.toFixed(2)}%, max ${realized.maxAbsPct.toFixed(2)}%. ${realized.shareWithinBandPct !== null ? `${realized.shareWithinBandPct.toFixed(1)}% of past 45-day moves stayed inside today's straddle-implied ±${impliedPct.toFixed(2)}%.` : ''}</div>`
               + `<div class="muted" style="font-family:monospace; font-size:11px; margin-top:4px;">|45-day move| histogram<br>${histTxt}</div>`
             : '<div class="muted" style="margin-top:4px;">Historical realized moves unavailable — daily history (chain-data-daily.csv) not loaded yet.</div>')
-          + `<div style="margin-top:4px;">IV vs HV: ATM IV (CE) ${emIvPct.toFixed(1)}% (${chainAtmIvDecimal(state.chain, state.expiry) === null ? 'default IV 15% — not live' : 'chain IV, ' + escHtml66(PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label)})${hv20 !== null ? ` · HV20 ${(hv20 * 100).toFixed(1)}%` : ''}${hv45 !== null ? ` · HV45 ${(hv45 * 100).toFixed(1)}%` : ''} <span class="muted">(HV = realised close-to-close vol from observed closes)</span></div>`;
+          + `<div style="margin-top:4px;">IV vs HV: ATM IV (CE) ${emIvPct.toFixed(1)}% (${chainAtmIvDecimal(state.chain, state.expiry) === null ? 'default IV 15% — not live' : 'chain IV, ' + escHtml66(PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).label)})${hv20 !== null ? ` · HV20 ${(hv20 * 100).toFixed(1)}%` : ''}${hv45 !== null ? ` · HV45 ${(hv45 * 100).toFixed(1)}%` : ''} <span class="muted">(HV = realised close-to-close vol from observed closes)</span></div>`;
 
         // E4 — liquidity from the chain payload only.
         const liqRows = state.legs.map((leg) => {
@@ -10533,7 +10575,7 @@ html,body{max-width:100%;overflow-x:clip}
         const netAt = (prices) => prices.some((x) => x === null) ? null : PayoffMath.netPremiumAt(state.legs, prices, lot);
         const netLtp = netAt(ltpPrices), netMid = netAt(midPrices), netWorst = netAt(worstPrices);
         const netTxt = (v) => v === null ? '— n/a (incomplete feed)' : netCash84(v); /* adjust84 */
-        const liquidity = `<h4 style="margin:12px 0 4px;">Liquidity (${escHtml66(PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label)}; ~ = stale bid/ask outside no-arbitrage bounds, excluded from mid/worst)</h4>`
+        const liquidity = `<h4 style="margin:12px 0 4px;">Liquidity (${escHtml66(PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).label)}; ~ = stale bid/ask outside no-arbitrage bounds, excluded from mid/worst)</h4>`
           + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">Leg</th><th scope="col" class="num">LTP</th><th scope="col" class="num">Bid</th><th scope="col" class="num">Ask</th><th scope="col" class="num">Spread % mid</th><th scope="col" class="num">Volume</th><th scope="col" class="num">OI</th></tr></thead><tbody>${liqRows}</tbody></table></div>`
           + `<div>Net premium at LTP: <strong>${netTxt(netLtp)}</strong> · at mid: <strong>${netTxt(netMid)}</strong> · crossing the spread (sell bid / buy ask): <strong>${netTxt(netWorst)}</strong>${netMid !== null && netWorst !== null ? ` — spread cost vs mid ${formatMoney(netMid - netWorst)}` : ''}.</div>`
           + (() => {
@@ -10797,7 +10839,7 @@ html,body{max-width:100%;overflow-x:clip}
         if (!filtered50.length) {
           __optResults = [];
           body.innerHTML = `<div class="negative" style="font-weight:700;">No optimizer candidate passes the max/min profit filter</div>`
-            + `<div class="muted" style="font-size:11px; margin-top:4px;">Searched ${gen.considered.toLocaleString('en-IN')} strike sets, ${evaluated.length.toLocaleString('en-IN')} scored, all ${profitFilteredOut50.toLocaleString('en-IN')} filtered out by Max Profit ≥ ${optMinMaxProfit50 == null ? 'off' : formatMoney(optMinMaxProfit50)} / Min Profit ≥ ${optMinMinProfit50 == null ? 'off' : formatMoney(optMinMinProfit50)} / Nearest BE ${optMinBeDist88 == null ? 'off' : optMinBeDist88 + ' pts'}–${optMaxBeDist88 == null ? 'off' : optMaxBeDist88 + ' pts'} from spot, net credit &gt; 0 when a BE bound is set${optDefinedOnly88 ? ', defined risk only' : ''} (expiry extremes at current spot/IV, ~model where marked; research filter, not validated). Relax a bound or clear it (empty = off), then re-run.</div>`;
+            + `<div class="muted" style="font-size:11px; margin-top:4px;">Searched ${gen.considered.toLocaleString('en-IN')} strike sets, ${evaluated.length.toLocaleString('en-IN')} scored, all ${profitFilteredOut50.toLocaleString('en-IN')} filtered out by Max Profit ≥ ${optMinMaxProfit50 == null ? 'off' : formatMoney(optMinMaxProfit50)} / Min Profit ≥ ${optMinMinProfit50 == null ? 'off' : formatMoney(optMinMinProfit50)} / Nearest BE ${optMinBeDist88 == null ? 'off' : optMinBeDist88 + ' pts'}–${optMaxBeDist88 == null ? 'off' : optMaxBeDist88 + ' pts'} from spot, net CREDIT &gt; 0 required when a BE bound is set (debit candidates excluded by the BE filter)${optDefinedOnly88 ? ', defined risk only' : ''} (expiry extremes at current spot/IV, ~model where marked; research filter, not validated). Relax a bound or clear it (empty = off), then re-run.</div>`;
           return;
         }
         const ranked = PayoffMath.rankCandidates(filtered50, criterion, weights);
@@ -10856,7 +10898,7 @@ html,body{max-width:100%;overflow-x:clip}
         if (sumEl) sumEl.textContent = optimizerSummaryText(bestCand ? `best candidate ${pricingTxt(bestCand.liveCount, bestCand.modeledCount)} (per-row Pricing column)` : '');
         body.innerHTML = `<div id="optStatus" class="muted" style="font-size:11px; margin-bottom:6px;"></div>`
           + `<div style="margin-bottom:6px;">Strategy <strong>${escOptRoll(state.activeTemplateName || 'custom legs')}</strong> · for expiry <strong>${escOptRoll(expirySummaryText(baseLegs))}</strong> · spot ${format(spot, 0)}. Searched <strong>${gen.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(gen.grid)}); ${gen.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} (★ = best by that criterion)${bestVerdict ? `; ★ net credit verdict: <strong>${bestVerdict.grade}</strong> (${escOptRoll(bestVerdict.reason)}) — heuristic, model-based, not validated` : ''}, ${escOptRoll(volTxt)}, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}.${(optMinMaxProfit50 != null || optMinMinProfit50 != null || optMinBeDist88 != null || optMaxBeDist88 != null) ? ` Profit filter: (research, ~model) Max Profit ≥ ${optMinMaxProfit50 == null ? 'off' : formatMoney(optMinMaxProfit50)} / Min Profit ≥ ${optMinMinProfit50 == null ? 'off' : formatMoney(optMinMinProfit50)} / Nearest BE ${optMinBeDist88 == null ? 'off' : optMinBeDist88 + ' pts'}–${optMaxBeDist88 == null ? 'off' : optMaxBeDist88 + ' pts'} from spot — ${profitFilteredOut50.toLocaleString('en-IN')} candidate(s) filtered out before ranking.` : ''} Max Profit / Max Loss (Min Profit) are expiry payoff extremes; Unlimited is never a window number.</div>`
-          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">#</th><th scope="col">Strikes</th><th scope="col" class="num">Expiry</th><th scope="col" class="num">POP ~model</th><th scope="col" class="num">Net credit</th><th scope="col" title="Heuristic grade of the credit vs risk (credit/max-loss, credit vs 1σ expected move, POP, breakeven σ) — model-based, not validated">Credit verdict</th><th scope="col" class="num">Max Profit</th><th scope="col" class="num">Max Loss (Min Profit)</th><th scope="col" class="num">Reward/risk</th><th scope="col" class="num">Breakeven(s)</th><th scope="col" class="num">Margin</th><th scope="col" class="num" title="Balanced score breakdown on hover (POP/reward-risk/credit/safety/BE sigma contributions)">Score</th><th scope="col" class="num">Pricing</th><th scope="col"></th></tr></thead><tbody>${rows}</tbody></table></div>`
+          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">#</th><th scope="col">Strikes</th><th scope="col" class="num">Expiry</th><th scope="col" class="num">POP ~model</th><th scope="col" class="num">Net credit (+) / debit (−)</th><th scope="col" title="Heuristic grade of the credit vs risk (credit/max-loss, credit vs 1σ expected move, POP, breakeven σ) — model-based, not validated">Credit verdict</th><th scope="col" class="num">Max Profit</th><th scope="col" class="num">Max Loss (Min Profit)</th><th scope="col" class="num">Reward/risk</th><th scope="col" class="num">Breakeven(s)</th><th scope="col" class="num">Margin</th><th scope="col" class="num" title="Balanced score breakdown on hover (POP/reward-risk/credit/safety/BE sigma contributions)">Score</th><th scope="col" class="num">Pricing</th><th scope="col"></th></tr></thead><tbody>${rows}</tbody></table></div>`
           + `<div class="muted" style="font-size:11px; margin-top:6px;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. POP is a normal zero-drift ~model estimate, not a validated win rate. Loading strikes re-quotes entry prices live where available (~model otherwise) and loads as custom legs — no card management (PT/stop/conditional legs) is armed.</div>`;
       }
       function renderOptimizerStale() {
@@ -10867,7 +10909,17 @@ html,body{max-width:100%;overflow-x:clip}
       }
       function loadOptimizerCandidate(idx) {
         const cand = __optResults[idx];
-        if (!cand) return;
+        if (!cand) return false;
+        /* adjust96 stale block: legs/expiry/spot moved since the run —
+           loading would price stale strikes as if current. */
+        const stale96 = legsSignature(state.legs) !== __optSignature ? 'legs changed'
+          : optChosenExpiry() !== __optRunExpiry ? 'expiry changed'
+          : (window.__optRunSpot43 && Math.abs((getSpot() || 0) - window.__optRunSpot43) >= 25) ? 'spot moved ≥25 pts' : null;
+        if (stale96) { toast('Optimizer Load blocked — results are stale (' + stale96 + ' since the run). Re-run the optimizer, then Load. Nothing changed.'); renderOptimizerStale(); return false; }
+        /* adjust96 load expiry: selector/state move to the candidate expiry */
+        if (__optRunExpiry) { state.expiry = __optRunExpiry;
+          const expSel96 = document.getElementById('expirySelect');
+          if (expSel96 && [...expSel96.options].some((o) => o.value === __optRunExpiry)) expSel96.value = __optRunExpiry; }
         state.legs = cand.legs.map((l) => l.type === 'FUT'
           ? { ...l, entryPriceManual: true, entryPriceTyped: false, entryIv: null }
           : createLeg(l.action, l.type, l.strike, l.qty, l.expiry || null));
@@ -10879,11 +10931,12 @@ html,body{max-width:100%;overflow-x:clip}
         const tenorNote = (loadDte !== null && Math.abs(Math.round(loadDte) - 45) > 7)
           ? `; expiry ${__optRunExpiry} (${Math.round(loadDte)} DTE) — card validated 45-DTE figures do not apply at this expiry` : `; expiry ${expirySummaryText(state.legs)}`;
         toast(`Optimizer legs loaded as custom legs${cand.cardMatch ? ` — strikes match "${cand.cardMatch}" (management not armed)` : ''}${tenorNote}${modeled ? `; ${modeled} leg(s) at ~model entry prices` : '; entry prices live-quoted for the chosen expiry'}.`);
+        return true;
       }
       function backtestOptimizerCandidate(idx) {
         const cand = __optResults[idx];
         if (!cand) return;
-        loadOptimizerCandidate(idx);
+        if (!loadOptimizerCandidate(idx)) return; /* adjust96 stale block */
         window.__optimizerCandidateBacktest = { label: cand.label || `candidate ${idx + 1}`, expiry: __optRunExpiry || optChosenExpiry(), score: cand.score, rank: cand.rank };
         if (typeof window.openDayWiseBacktest === 'function') window.openDayWiseBacktest();
         setTimeout(() => {
@@ -11015,8 +11068,8 @@ html,body{max-width:100%;overflow-x:clip}
             + `<td class="num">${r.kind === 'hold' ? '—' : pricingTxt(r.liveCount, r.modeledCount)}</td>`
             + `<td><button class="btn small" type="button" data-roll-apply="${i}">${btnLabel}</button></td></tr>`;
         }).join('');
-        body.innerHTML = `<div style="margin-bottom:6px;">Chain: ${escOptRoll(PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label)} · ${source === 'paper' ? `Monitored paper trade <strong>${escOptRoll(trade.name)}</strong> (${escOptRoll(trade.expiry || '')}${Number(trade.realizedRollPnl) ? `, already banked ${signedMoney(Number(trade.realizedRollPnl))}` : ''})` : `Current builder legs (${escOptRoll(currentExpiry || '')})`} at spot ${format(spot, 0)}${nextExpiry ? `; next expiry ${escOptRoll(nextExpiry)} (+${daysAdded}d)` : '; no later expiry in the chain list — roll-out rows unavailable'}.</div>`
-          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">Action</th><th scope="col" class="num">Expiry</th><th scope="col" class="num">Exec net</th><th scope="col" class="num">Est. costs</th><th scope="col" class="num">Banked P&amp;L</th><th scope="col" class="num">Max profit (combined)</th><th scope="col" class="num">Max loss (combined)</th><th scope="col" class="num">Breakeven(s)</th><th scope="col" class="num">POP ~model</th><th scope="col" class="num">Margin</th><th scope="col" class="num">Δ ₹/pt</th><th scope="col" class="num">Θ ₹/day</th><th scope="col" class="num">Days added</th><th scope="col" class="num" title="Balanced score breakdown on hover (POP/reward-risk/credit/safety/BE sigma contributions)">Score</th><th scope="col" class="num">Pricing</th><th scope="col"></th></tr></thead><tbody>${rows}</tbody></table></div>`
+        body.innerHTML = `<div style="margin-bottom:6px;">Chain: ${escOptRoll(PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).label)} · ${source === 'paper' ? `Monitored paper trade <strong>${escOptRoll(trade.name)}</strong> (${escOptRoll(trade.expiry || '')}${Number(trade.realizedRollPnl) ? `, already banked ${signedMoney(Number(trade.realizedRollPnl))}` : ''})` : `Current builder legs (${escOptRoll(currentExpiry || '')})`} at spot ${format(spot, 0)}${nextExpiry ? `; next expiry ${escOptRoll(nextExpiry)} (+${daysAdded}d)` : '; no later expiry in the chain list — roll-out rows unavailable'}.</div>`
+          + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">Action</th><th scope="col" class="num">Expiry</th><th scope="col" class="num">Exec net</th><th scope="col" class="num">Est. costs</th><th scope="col" class="num">Banked P&amp;L</th><th scope="col" class="num">Max profit (combined)</th><th scope="col" class="num">Max loss (combined)</th><th scope="col" class="num">Breakeven(s)</th><th scope="col" class="num">POP ~model</th><th scope="col" class="num">Margin</th><th scope="col" class="num">Δ ₹/pt</th><th scope="col" class="num">Θ ₹/day</th><th scope="col" class="num">Days added</th><th scope="col" class="num">Pricing</th><th scope="col"></th></tr></thead><tbody>${rows}</tbody></table></div>`
           + `<div class="muted" style="font-size:11px; margin-top:6px;">Combined max profit/loss = banked realized P&amp;L NET of est. costs + resulting position at held/new entry prices. Exec net is gross; banked column is net of the est. costs shown. ~model prices are Black-Scholes estimates (r 6.5%), not fills. Applying a row ${source === 'paper' ? 'updates the paper trade (banking realized P&amp;L net of costs) and loads the resulting legs' : 'loads the resulting legs'} as custom legs with Undo for the builder legs — no card management is armed. Apply is stale-guarded: identity/prices/realized must be unchanged.</div>`;
       }
       function applyRollCandidate(idx) {
@@ -11060,8 +11113,8 @@ html,body{max-width:100%;overflow-x:clip}
           const trade = (state.paperTrades || []).find((t) => t.id === __rollPaperId && t.status === 'open');
           if (!trade) { toast('Monitored paper trade no longer open — comparator refreshed.'); renderRollComparator(); return false; }
           if (r.kind === 'close') {
+            if (!closePaperTrade(trade.id)) return false; /* adjust96 close confirm cancelled — nothing changed */
             adjUndoArm92('Roll comparator close (builder legs)', bankedNet92, []);
-            closePaperTrade(trade.id);
             state.legs = [];
             clearSelectedStrategy();
             renderAll();
@@ -11218,6 +11271,11 @@ html,body{max-width:100%;overflow-x:clip}
         if (count > 0) btn.textContent = 'Restore ' + count + ' hidden';
       }
 
+      /* adjust96: inline onclick Hide/Restore handlers run in global scope */
+      window.deleteStrategyFromUI = deleteStrategyFromUI;
+      window.restoreStrategyFromUI = restoreStrategyFromUI;
+      window.restoreAllDeletedStrategiesFromUI = restoreAllDeletedStrategiesFromUI;
+      window.updateRestoreDeletedBtn = updateRestoreDeletedBtn;
       function allSetups() { return notDeletedStrategyList([...allBucketRows(), ...templates]); }
       function strategyOptionsHtml(filter) {
         const q = String(filter || '').trim().toLowerCase();
@@ -11383,7 +11441,8 @@ html,body{max-width:100%;overflow-x:clip}
       const PF_WORKING = 'nifty-portfolio-working-v1';
       const PF_INBOX = 'nifty-portfolio-inbox-v1';
       const PF_CLOSED = 'nifty-portfolio-trades-v1';
-      const pfEsc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      const pfEsc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); /* adjust96 */
+      const jsAttrEsc96 = (v) => pfEsc(String(v ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")); /* adjust96 inline-handler name: JS-string then attr escape */
       function pfRead(key) {
         try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; }
         catch (_) { return []; }
@@ -11455,7 +11514,7 @@ html,body{max-width:100%;overflow-x:clip}
         if (!Number.isFinite(ltp85) || ltp85 <= 0) return null;
         const yrs85 = Math.max(0, timeToExpiryYearsFor(x.expiry || state.expiry) || 0);
         if (PayoffMath.isStaleQuote && PayoffMath.isStaleQuote(x.type, spot85, Number(x.strike), yrs85, ltp85)) return null;
-        return { price: ltp85, basis: chainIsLive() ? 'live LTP' : `last-close LTP (${PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label})` };
+        return { price: ltp85, basis: chainIsLive() ? 'live LTP' : `last-close LTP (${PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).label})` };
       }
       function pfIstDate85() { return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10); }
       function pfStructSig85(legs, expiry) {
@@ -12006,14 +12065,52 @@ html,body{max-width:100%;overflow-x:clip}
         if (t.ivRankSelector) bits.push('IV-Rank regime gate + per-regime PT/stop + 21-DTE exit');
         return bits.length ? 'Validated management (' + bits.join(', ') + ') is NOT applied by this engine — computed trades hold to the exit DTE. Stored validated figures govern.' : '';
       }
-      function selBtCacheKey36(t, histEnd){ const ex=getBacktestExpiries(); return [t.name,histEnd,(window.__quotesState75?window.__quotesState75.version+':'+window.__quotesState75.status+':'+window.__quotesState75.count:'quotes-unknown'),$('#btEntryDte')?.value||'',$('#btExitDte')?.value||'',$('#btBrokerage')?.value||'',$('#btSlippage')?.value||'',$('#btLotSize')?.value||'',$('#btFallbackIv')?.value||'',ex.length,ex[0]||'',ex[ex.length-1]||''].join('|'); }
+      /* adjust96 ISO day for grouping: string slice, never local Date
+         getters on a UTC-midnight ISO date (US tz shifts Jan 1 a year). */
+      window.__isoDay96 = (v) => { const t = String(v || '');
+        if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10);
+        try { return (typeof BacktestCore !== 'undefined' && BacktestCore.isoDay) ? (BacktestCore.isoDay(t) || '') : ''; } catch (_) { return ''; } };
+      function hash96(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+      window.__hash96 = hash96;
+      /* adjust96 canonical trade signature: exit/reason/costs/spots/premiums
+         + sorted legs at paise — distinct trades never collide. */
+      function tradeSig96(tr, ignoreExpiry96) {
+        const legs = (tr.legs || []).map((l) => [l.action, l.type, Number(l.strike), Number(l.qty) || 1,
+          window.__isoDay96(l.expiry || tr.expiry), Math.round(Number(l.entryPrem || 0) * 100),
+          Math.round(Number(l.exitPrem || 0) * 100)].join(':')).sort().join(';');
+        return hash96([window.__isoDay96(tr.entryDate), ignoreExpiry96 ? '' : window.__isoDay96(tr.expiry), window.__isoDay96(tr.exitDate),
+          tr.exitReason || '', Math.round(Number(tr.spotEntry || 0) * 100), Math.round(Number(tr.spotExit || 0) * 100),
+          Math.round(Number(tr.entryPremium || 0) * 100), Math.round(Number(tr.grossPnl || 0) * 100),
+          Math.round(Number(tr.costs || 0) * 100), Math.round(Number(tr.pnl || 0) * 100), legs,
+          tr.legDetails || ''].join('|'));
+      }
+      window.__tradeSig96 = tradeSig96;
+      /* adjust96 cache key: hash of full template definition + settings +
+         history fingerprint + full expiry list + quotes state. Changing
+         legs/pt/stop/conditional/split-IV/history middle changes the key. */
+      function selBtCacheKey36(t, histEnd){
+        const ex = getBacktestExpiries();
+        const obs = (window.historicalCsv && window.historicalCsv.observations) || [];
+        const histFp = obs.length + ':' + (obs[0]?.iso || '') + ':' + (obs.at(-1)?.iso || '') + ':'
+          + hash96(obs.map((o) => o.iso + ',' + o.spot + ',' + o.iv).join(';'));
+        const def = { name: t.name, legs: t.legs, pt: t.pt, stopLossPct: t.stopLossPct, exitDte: t.exitDte,
+          entryDte: t.entryDte, conditionalLegs: t.conditionalLegs, splitIv: !!t.splitIv,
+          weeklyResearch: !!t.weeklyResearch, canvasRegime: !!t.canvasRegime, ivRankSelector: !!t.ivRankSelector,
+          type: t.type, measureLabel: t.measureLabel };
+        const settings = [$('#btEntryDte')?.value || '', $('#btExitDte')?.value || '', $('#btBrokerage')?.value || '',
+          $('#btSlippage')?.value || '', $('#btLotSize')?.value || '', $('#btFallbackIv')?.value || '',
+          $('#btPeriod')?.value || '', $('#btStartDate')?.value || '', $('#btEndDate')?.value || ''];
+        const quotes = window.__quotesState75 ? window.__quotesState75.version + ':' + window.__quotesState75.status + ':' + window.__quotesState75.count : 'quotes-unknown';
+        return t.name + '|' + hash96(JSON.stringify({ def, settings, histEnd, histFp, ex, quotes }));
+      }
+      window.__selBtCacheKey96 = selBtCacheKey36;
       // Adjust38: safety net — identical entry+exit+legs is one trade,
       // never two (duplicate expiry cycle). Weekly 45-DTE entries overlap,
       // so also report max concurrent sets for the capital label.
       function dedupeTrades38(trades) {
         const seen = new Set(); const out = []; let removed = 0;
         for (const tr of trades || []) {
-          const key = [tr.entryDate, tr.exitDate, tr.legDetails || '', Math.round(Number(tr.pnl) || 0)].join('|');
+          const key = tradeSig96(tr, true); /* adjust96 canonical; expiry ignored: holiday-shifted duplicate cycle */
           if (seen.has(key)) { removed++; continue; }
           seen.add(key); out.push(tr);
         }
@@ -12235,7 +12332,7 @@ html,body{max-width:100%;overflow-x:clip}
         else if (s88 === 'pnlAsc') view88 = [...view88].sort((a, b) => a.tr.pnl - b.tr.pnl);
         if (!view88.length) { toast('No trades match the current filter to export.'); return; }
         const rows = view88.map(({ tr, cum: c88, be }) => [tr.entryDate, tr.expiry, tr.spotEntry, tr.legDetails, Math.round(tr.entryPremium), tr.exitDate, tr.exitReason, Math.round(tr.pnl), Math.round(c88), be.reached ? 'Yes' : 'No', be.beDate || '', Math.round(be.mae)]);
-        downloadCSV(['Entry', 'Expiry', 'Spot', 'Legs', 'CreditDebit', 'Exit', 'ExitReason', 'PnL', 'Cumulative', 'BreakevenStage', 'BreakevenDate', 'MaxAdverse'], rows, selBtCurrent.name.replace(/[^a-z0-9]+/gi, '_') + '_trades');
+        downloadCSV(['Entry', 'Expiry', 'Spot', 'Legs', 'CreditDebit', 'Exit', 'ExitReason', 'PnL', 'CumulativePnLINR_exitDateOrder', 'BreakevenStage', 'BreakevenDate', 'MaxAdverse'], rows, selBtCurrent.name.replace(/[^a-z0-9]+/gi, '_') + '_trades');
       });
 
 
@@ -12443,8 +12540,14 @@ html,body{max-width:100%;overflow-x:clip}
         const legs = tr.legs || [];
         if (!legs.length) { tr._bes71 = []; return []; }
         const lot = PayoffMath.lotSizeForExpiryDate(tr.expiry, Number($('#btLotSize')?.value) || 65);
+        /* adjust96 BE basis = front expiry (hedge intrinsic, main ~model) */
+        const isos96 = legs.map((l) => BacktestCore.isoDay(l.expiry) || BacktestCore.isoDay(tr.expiry)).filter(Boolean).sort();
+        const front96 = isos96[0] || BacktestCore.isoDay(tr.expiry);
         const payoff = (x) => legs.reduce((sum, l) => {
-          const val = l.type === 'CE' ? Math.max(0, x - l.strike) : Math.max(0, l.strike - x);
+          const legIso = BacktestCore.isoDay(l.expiry) || BacktestCore.isoDay(tr.expiry);
+          const gap = Math.max(0, Math.round((Date.parse(legIso) - Date.parse(front96)) / 86400000));
+          const val = gap > 0 ? managedMark(l.type, x, l.strike, gap, tr.entryIv || 0.14)
+            : (l.type === 'CE' ? Math.max(0, x - l.strike) : Math.max(0, l.strike - x));
           return sum + (l.action === 'BUY' ? val - l.entryPrem : l.entryPrem - val) * l.qty * lot;
         }, 0);
         const strikes = legs.map((l) => l.strike);
@@ -12464,6 +12567,7 @@ html,body{max-width:100%;overflow-x:clip}
       async function runAllTrades71() {
         if (allTrades71.running) return allTrades71.rows;
         allTrades71.running = true;
+        if (typeof hideStaleDetail96 === 'function') hideStaleDetail96(); /* adjust96 rerun hides stale detail */
         const sumEl = $('#allTradesSummary71');
         try {
           if (window.historyLoadPromise) await window.historyLoadPromise;
@@ -12590,7 +12694,7 @@ html,body{max-width:100%;overflow-x:clip}
            full trade set; first strategy per signature wins. */
         const uniq95 = (() => { const seen = new Set(); let trades = 0, total = 0, winsU = 0; const dupNames = [];
           const byStrat = new Map(); allTrades71.rows.forEach((r) => { if (!byStrat.has(r.strategy)) byStrat.set(r.strategy, []); byStrat.get(r.strategy).push(r); });
-          byStrat.forEach((rs, name) => { const sig = rs.map((r) => r.tr.entryDate + '|' + r.tr.expiry + '|' + Math.round(Number(r.tr.pnl) * 100) + '|' + legsTxt71(r.tr)).join(';');
+          byStrat.forEach((rs, name) => { const sig = hash96(rs.map((r) => tradeSig96(r.tr)).join(';')); /* adjust96 unique signature */
             if (seen.has(sig)) { dupNames.push(name); return; } seen.add(sig);
             trades += rs.length; total += rs.reduce((a, r) => a + Number(r.tr.pnl || 0), 0); winsU += rs.filter((r) => r.tr.pnl > 0).length; });
           return { trades, total, wins: winsU, structures: seen.size, dupNames }; })();
@@ -12640,6 +12744,11 @@ html,body{max-width:100%;overflow-x:clip}
             + '<td><button class="btn small" type="button" data-payoff94="' + pos + '" title="Open this trade clear payoff graph + day-by-day detail">📈 Payoff</button></td></tr>';
         }).join('') : '<tr><td colspan="19" class="muted">No trades match — clear filters or Run ALL.</td></tr>';
       }
+      function hideStaleDetail96() { /* adjust96 stale detail never stays open */
+        const box = $('#selBtTradeDetail'); if (box) box.hidden = true;
+        allTrades71.detailPos = -1; syncDetailPos95();
+      }
+      window.__hideStaleDetail96 = hideStaleDetail96;
       function syncDetailPos95() { /* adjust95 Prev/Next disabled state always matches detailPos + filtered list */
         const rows = allTrades71.filtered || [];
         const pv = $('#selBtPrevTrade39'), nx = $('#selBtNextTrade39'), posEl = $('#selBtTradePos39');
@@ -12654,7 +12763,7 @@ html,body{max-width:100%;overflow-x:clip}
         const rows = allTrades71.filtered.length ? allTrades71.filtered : filteredAllTrades71();
         const r = rows[pos]; if (!r) return;
         allTrades71.detailPos = pos;
-        selBtCurrent = { name: r.strategy, trades: rows.map((x) => x.tr), summary: null };
+        selBtCurrent = { name: r.strategy, trades: rows.map((x) => ({ ...x.tr, strategy: x.strategy })), summary: null }; /* adjust96 per-row strategy */
         openSelBtTrade(pos);
         const p = $('#selBtTradePos39');
         if (p) p.textContent = 'Trade ' + (pos + 1) + '/' + rows.length + ' (all-trades filtered list)';
@@ -12669,15 +12778,15 @@ html,body{max-width:100%;overflow-x:clip}
         const r2 = (v) => Math.round(Number(v || 0) * 100) / 100;
         const out = rows.map((r) => { const tr = r.tr, be = beStage71(tr), bes = expiryBes71(tr);
           return [r.strategy, tr.entryDate, tr.expiry, r2(tr.spotEntry), legsTxt71(tr), r2(tr.entryPremium), tr.exitDate, tr.exitReason, r2(tr.spotExit), r2(tr.grossPnl), r2(tr.costs), r2(tr.pnl), r2(cum94.byRow.get(r) || 0), String(tr.entryDate||'').slice(0,4), tr.pnl > 0 ? 'Win' : 'Loss', r2(be.mae), r2(be.mfe), bes.join(' '), be.reached ? 'Yes' : 'No', be.beDate || '', 'entry-date chronological over filtered rows']; });
-        downloadCSV(['Strategy','Entry','Expiry','EntrySpot','Legs','CreditDebitINR','Exit','ExitReason','ExitSpot','GrossINR','CostsINR','NetPnLINR','CumulativePnLINR_entryDateBasis','EntryYear','WinLoss','MAEINR','MFEINR','ExpiryBreakevens','BreakevenStage','RecoveryDate','CumulativeBasis'], out, 'all_backtest_trades_adjust95');
+        downloadCSV(['Strategy','Entry','Expiry','EntrySpot','Legs','CreditDebitINR','Exit','ExitReason','ExitSpot','GrossINR','CostsINR','NetPnLINR','CumulativePnLINR_entryDateBasis','EntryYear','WinLoss','MAEINR','MFEINR','ExpiryBreakevens','BreakevenStage','RecoveryDate','CumulativeBasis'], out, 'all_backtest_trades_adjust96');
       }
       $('#allTradesRun71')?.addEventListener('click', () => runAllTrades71().catch((e) => { const el = $('#allTradesSummary71'); if (el) el.textContent = 'All-trades run failed: ' + (e.message || e) + ' — click Run ALL to retry.'; }));
       /* adjust95 year listener ORDER: rebuild months BEFORE rendering —
          render-first left a stale month (e.g. 2025-03) filtering the
          2026 year view to an empty table. One listener, correct order.
          Any filter change also clears stale detailPos. */
-      ['allTradesStrategy71','allTradesWin71','allTradesMonth71','allTradesSort71','allTradesYear94'].forEach((id) => document.getElementById(id)?.addEventListener('change', () => { if (id === 'allTradesYear94') rebuildAllTradesMonths94(); allTrades71.page = 0; allTrades71.detailPos = -1; renderAllTrades71(); syncDetailPos95(); }));
-      $('#allTradesSearch71')?.addEventListener('input', () => { allTrades71.page = 0; allTrades71.detailPos = -1; renderAllTrades71(); syncDetailPos95(); });
+      ['allTradesStrategy71','allTradesWin71','allTradesMonth71','allTradesSort71','allTradesYear94'].forEach((id) => document.getElementById(id)?.addEventListener('change', () => { if (id === 'allTradesYear94') rebuildAllTradesMonths94(); allTrades71.page = 0; renderAllTrades71(); hideStaleDetail96(); })); /* adjust96 */
+      $('#allTradesSearch71')?.addEventListener('input', () => { allTrades71.page = 0; renderAllTrades71(); hideStaleDetail96(); }); /* adjust96 */
       $('#allTradesPrev71')?.addEventListener('click', () => { allTrades71.page--; renderAllTrades71(); });
       $('#allTradesNext71')?.addEventListener('click', () => { allTrades71.page++; renderAllTrades71(); });
       $('#allTradesCsv71')?.addEventListener('click', allTradesCsv71);
@@ -12703,7 +12812,7 @@ html,body{max-width:100%;overflow-x:clip}
         }
       }, true);
       document.addEventListener('change', (e) => {
-        if (['btEntryDte','btExitDte','btBrokerage','btSlippage','btLotSize','btFallbackIv','btPeriod','btStartDate','btEndDate'].includes(e.target.id) && allTrades71.rows.length) { allTrades71.stale = true; renderAllTrades71(); }
+        if (['btEntryDte','btExitDte','btBrokerage','btSlippage','btLotSize','btFallbackIv','btPeriod','btStartDate','btEndDate'].includes(e.target.id) && allTrades71.rows.length) { allTrades71.stale = true; renderAllTrades71(); hideStaleDetail96(); } /* adjust96 */
       });
       window.__allTrades71 = { run: runAllTrades71, render: renderAllTrades71, filtered: filteredAllTrades71, open: openAllTrade71, csv: allTradesCsv71, beStage: beStage71, expiryBes: expiryBes71, cumulative94: cumulativeAllTrades94, rebuildMonths94: rebuildAllTradesMonths94, syncDetailPos95,
         get rows() { return allTrades71.rows; }, get perStrategy() { return allTrades71.perStrategy; }, get state() { return allTrades71; } };
@@ -12769,9 +12878,16 @@ html,body{max-width:100%;overflow-x:clip}
         const canvas = $('#selBtTradePayoffChart'); if (!canvas || !tr.legs?.length) return [];
         const lotSize = PayoffMath.lotSizeForExpiryDate(tr.expiry, Number($('#btLotSize')?.value) || 65);
         const strikes = tr.legs.map((l) => l.strike);
+        /* adjust96 payoff basis = FRONT (earliest) leg expiry: front hedge
+           intrinsic, far/main legs ~model-valued with remaining gap. The
+           old main-expiry basis valued an expired hedge as still alive. */
+        const legIsos96 = tr.legs.map((l) => BacktestCore.isoDay(l.expiry) || BacktestCore.isoDay(tr.expiry)).filter(Boolean).sort();
+        const frontIso96 = legIsos96[0] || BacktestCore.isoDay(tr.expiry);
+        const mixed96 = legIsos96.length > 1 && legIsos96[0] !== legIsos96[legIsos96.length - 1];
+        canvas.dataset.payoffBasis96 = mixed96 ? 'front-expiry ' + frontIso96 : 'expiry ' + frontIso96;
         const payoffAt26 = (x) => tr.legs.reduce((sum, l) => {
           const legIso = BacktestCore.isoDay(l.expiry) || BacktestCore.isoDay(tr.expiry);
-          const gapDays = Math.max(0, Math.round((Date.parse(legIso) - Date.parse(BacktestCore.isoDay(tr.expiry))) / 86400000));
+          const gapDays = Math.max(0, Math.round((Date.parse(legIso) - Date.parse(frontIso96)) / 86400000));
           const val = gapDays > 0
             ? managedMark(l.type, x, l.strike, gapDays, tr.entryIv || 0.14)
             : (l.type === 'CE' ? Math.max(0, x - l.strike) : Math.max(0, l.strike - x));
@@ -12900,10 +13016,10 @@ html,body{max-width:100%;overflow-x:clip}
         const tr = selBtCurrent?.trades?.[idx]; const box = $('#selBtTradeDetail');
         if (!tr || !box) return;
         box.hidden = false;
-        window.__lastTrade73 = { name: selBtCurrent.name, tr }; // adjust73 bottom simulator loads this trade
+        window.__lastTrade73 = { name: tr.strategy || selBtCurrent.name, tr }; /* adjust96 */ // adjust73 bottom simulator loads this trade
         const _cnt83 = $('#selBtTradeCount'); /* adjust83 loaded count replaces any stale Loading label */
         if (_cnt83 && /Loading trades/.test(_cnt83.textContent || '')) _cnt83.textContent = selBtCurrent.trades.length + ' trades loaded · click a trade row for its payoff + day-by-day view';
-        $('#selBtTradeTitle').textContent = `${selBtCurrent.name} · ${tr.entryDate} → ${tr.exitDate} (expiry ${tr.expiry})`;
+        $('#selBtTradeTitle').textContent = `${tr.strategy || selBtCurrent.name} · ${tr.entryDate} → ${tr.exitDate} (expiry ${tr.expiry})`; /* adjust96 title per row */
         const credit = Number(tr.entryPremium) || 0;
         $('#selBtTradeSummary').innerHTML = [
           ['Entry', tr.entryDate], ['Exit', `${tr.exitDate} (${pfEsc(tr.exitReason || '')})`],
@@ -12917,7 +13033,7 @@ html,body{max-width:100%;overflow-x:clip}
         $('#selBtTradeLegs').innerHTML = (tr.legs || []).map((l) =>
           `<div><b>${l.action} ${l.qty}× ${l.strike} ${l.type}${l.expiry ? ' ' + l.expiry : ''}</b> entry ₹${Number(l.entryPrem).toFixed(2)} → exit ₹${Number(l.exitPrem).toFixed(2)}</div>`).join('');
         const bes = drawSelBtTradePayoff(tr);
-        $('#selBtTradePayoffNote').textContent = 'Breakeven(s) at expiry: ' +
+        $('#selBtTradePayoffNote').textContent = 'Breakeven(s) ' + (($('#selBtTradePayoffChart')?.dataset.payoffBasis96 || '').startsWith('front') ? 'at FRONT expiry ' + ($('#selBtTradePayoffChart').dataset.payoffBasis96.slice(13)) + ' — weekly hedge intrinsic, main legs ~model-valued; tail returns after hedge expiry unless rolled: ' : 'at expiry: ') +
           (bes.length ? bes.map((b) => Math.round(b).toLocaleString('en-IN')).join(', ') : 'none in range') +
           ' · max/min on graph (uncapped tail labelled, continues beyond axis) · banked/managed exit: ' + (tr.exitReason || 'expiry') + ' · POP — expired/historical trade, suppressed (not a deployable probability) · dot = realised P&L at exit spot · axis fitted to strikes/BE/max-profit zone (entry/exit off-scale shown as edge arrows); uncapped tail continues beyond axis. ▶ Play trade / Prev-Next day / scrub moves the spot/P&L dot on this graph, the day chart and the highlighted table row together (Loop replays).';
         const rows = selBtTradeDailyRows(tr);
@@ -13416,9 +13532,8 @@ html,body{max-width:100%;overflow-x:clip}
         const dte = active && active.expiry && expiryDte(active.expiry) !== null
           ? Math.max(0, expiryDte(active.expiry))
           : Math.max(0, timeToExpiryYears() * 365.25);
-        const target50 = stats.maxProfit !== null && stats.maxProfit !== Infinity && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null;
-        const stop100 = stats.maxLoss !== null && stats.maxLoss !== -Infinity && stats.maxLoss < 0 ? Math.abs(stats.maxLoss) : null;
-        const profitPct = target50 ? Math.min(100, Math.max(0, (livePnl / target50) * 100)) : 0;
+        const { target50, stopLevel } = paperTargetBasis96(active, stats); /* adjust96 banked-inclusive basis */
+        const profitPct = target50 === null ? 0 : (target50 <= 0 ? (livePnl >= target50 ? 100 : 0) : Math.min(100, Math.max(0, (livePnl / target50) * 100)));
 
         const stratName = active ? active.name : state.activeTemplateName;
         const tpl = templates.find((t) => t.name === stratName) || null;
@@ -13426,7 +13541,7 @@ html,body{max-width:100%;overflow-x:clip}
         const bots = [
           {
             icon: '',
-            title: 'Profit Target Bot (50% of max profit — not PT50 credit)',
+            title: 'Profit Target Bot (banked + 50% of remaining max profit — not PT50 credit)',
             pill: !active ? { text: 'Standby', cls: '' } :
               (target50 !== null && livePnl >= target50) ? { text: 'TARGET HIT', cls: 'positive' } : { text: 'Monitoring', cls: 'active' },
             desc: 'Tracks 50% of maximum potential profit to exit before high gamma risk.',
@@ -13440,13 +13555,13 @@ html,body{max-width:100%;overflow-x:clip}
             icon: '🛑',
             title: 'Stop Loss Protector (1x Stop)',
             pill: !active ? { text: 'Standby', cls: '' } :
-              (stop100 !== null && livePnl <= -stop100) ? { text: 'STOP TRIGGERED', cls: 'danger' } : { text: 'Safe', cls: 'positive' },
+              (stopLevel !== null && livePnl <= stopLevel) ? { text: 'STOP TRIGGERED', cls: 'danger' } : { text: 'Safe', cls: 'positive' },
             desc: 'Monitors if unrealized loss breaches 100% of initial premium/risk.',
             insight: !active ? 'No active trade running. Stop loss triggers if loss reaches 100% of initial premium.' :
-              stop100 === null ? 'Enter valid entry prices to calculate stop loss limit.' :
-              livePnl <= -stop100 ? `⛔ STOP LOSS TRIGGERED! Current loss ${formatMoney(livePnl)} exceeds limit ${formatMoney(-stop100)}. Close trade immediately!` :
-              `Safe. Current P&L ${formatMoney(livePnl)} vs max allowable drawdown ${formatMoney(-stop100)}.`,
-            action: (active && stop100 !== null && livePnl <= -stop100) ? { label: 'Close Trade Now', cls: 'danger', id: 'botClosePaperBtn2' } : null
+              stopLevel === null ? 'Enter valid entry prices to calculate stop loss limit.' :
+              livePnl <= stopLevel ? `⛔ STOP LOSS TRIGGERED! Current P&L ${formatMoney(livePnl)} breaches stop level ${formatMoney(stopLevel)} (banked minus remaining max loss). Close trade immediately!` :
+              `Safe. Current P&L ${formatMoney(livePnl)} vs stop level ${formatMoney(stopLevel)} (banked minus remaining max loss).`,
+            action: (active && stopLevel !== null && livePnl <= stopLevel) ? { label: 'Close Trade Now', cls: 'danger', id: 'botClosePaperBtn2' } : null
           },
           {
             icon: '⏰',
@@ -13723,6 +13838,16 @@ html,body{max-width:100%;overflow-x:clip}
         `;
         metricsEl2.style.display = 'block';
       }
+      /* adjust96 target/stop basis: livePnl includes banked realizedRollPnl,
+         so target = banked + 50% of REMAINING open max profit and stop level
+         = banked + remaining open max loss. Same basis both sides. */
+      function paperTargetBasis96(trade, stats) {
+        const banked = Number(trade && trade.realizedRollPnl) || 0;
+        const target50 = (stats && Number.isFinite(stats.maxProfit) && stats.maxProfit > 0) ? banked + stats.maxProfit * 0.5 : null;
+        const stopLevel = (stats && Number.isFinite(stats.maxLoss) && stats.maxLoss < 0) ? banked + stats.maxLoss : null;
+        return { banked, target50, stopLevel };
+      }
+      window.__paperTargetBasis96 = paperTargetBasis96;
       function renderPaperTrade() {
         // The monitored trade (see monitoredPaperTrade): the banner,
         // dashboard, deck list and bots all show THIS trade.
@@ -13769,7 +13894,7 @@ html,body{max-width:100%;overflow-x:clip}
           if (__bn) __bn.textContent = state.activeTemplateName || 'Custom Strategy';
           if (dashboard) dashboard.hidden = true;
           if (legsWrap) legsWrap.hidden = true;
-          if (metricsEl) metricsEl.style.display = 'none';
+          renderPaperPerformanceMetrics(); /* adjust96 closed-history metrics with no open trade */
         } else {
           startBtn.disabled = true;
           closeBtn.disabled = false;
@@ -13867,8 +13992,7 @@ html,body{max-width:100%;overflow-x:clip}
             }
 
             const stats = getPayoffStatsForPositions(active.positions, active.expiry);
-            const target50 = stats.maxProfit !== null && stats.maxProfit !== Infinity && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null;
-            const stop100 = stats.maxLoss !== null && stats.maxLoss !== -Infinity && stats.maxLoss < 0 ? Math.abs(stats.maxLoss) : null;
+            const { target50, stopLevel } = paperTargetBasis96(active, stats); /* adjust96 */
             const tpl = templates.find((t) => t.name === active.name);
 
             if (hintEl) {
@@ -13876,7 +14000,7 @@ html,body{max-width:100%;overflow-x:clip}
                 hintEl.textContent = 'Loading quotes…';
               } else if (target50 !== null && livePnl >= target50) {
                 hintEl.textContent = `🎉 Target hit! P&L ${formatMoney(livePnl)} ≥ ${formatMoney(target50)}`;
-              } else if (stop100 !== null && livePnl <= -stop100) {
+              } else if (stopLevel !== null && livePnl <= stopLevel) {
                 hintEl.textContent = `⛔ Stop loss breach! Loss ${formatMoney(livePnl)}`;
               } else {
                 hintEl.textContent = `7 bots monitoring: POP ${popLabel76(stats.pop, active.positions)}`; // adjust76: front/mixed-expiry POP suppressed
@@ -13895,10 +14019,9 @@ html,body{max-width:100%;overflow-x:clip}
           if (dashboard) {
             dashboard.hidden = false;
             const stats = getPayoffStatsForPositions(active.positions, active.expiry);
-            const target50 = stats.maxProfit !== null && stats.maxProfit !== Infinity && stats.maxProfit > 0 ? stats.maxProfit * 0.5 : null;
-            const stop100 = stats.maxLoss !== null && stats.maxLoss !== -Infinity && stats.maxLoss < 0 ? Math.abs(stats.maxLoss) : null;
+            const { target50, stopLevel, banked: banked96 } = paperTargetBasis96(active, stats); /* adjust96 */
             const dte = tradeDte === null ? null : Math.max(0, Math.round(tradeDte));
-            const progress = (pnlUnknown || !target50) ? 0 : Math.min(100, Math.max(0, (livePnl / target50) * 100));
+            const progress = (pnlUnknown || target50 === null) ? 0 : (target50 <= 0 ? (livePnl >= target50 ? 100 : 0) : Math.min(100, Math.max(0, (livePnl / target50) * 100)));
 
             const pnlEl = $('#ptLivePnl');
             if (pnlEl) {
@@ -13913,9 +14036,9 @@ html,body{max-width:100%;overflow-x:clip}
               entryEl.title = `Gross leg premiums (unsigned). Signed net premium: ${formatMoney(figs.entryNet)}.`;
             }
             const targetEl = $('#ptTarget');
-            if (targetEl) { targetEl.textContent = target50 !== null ? formatMoney(target50) : '— uncapped'; targetEl.title = target50 !== null ? '50% of max profit' : 'Max profit unlimited — use PT50% of credit / advisor trigger'; }
+            if (targetEl) { targetEl.textContent = target50 !== null ? formatMoney(target50) : '— uncapped'; targetEl.title = target50 !== null ? 'Banked ' + formatMoney(banked96) + ' + 50% of remaining open max profit (total-P&L basis, incl. banked)' : 'Max profit unlimited — use PT50% of credit / advisor trigger'; }
             const stopEl = $('#ptStop');
-            if (stopEl) { stopEl.textContent = stop100 !== null ? formatMoney(-stop100) : '— uncapped tail'; stopEl.title = stop100 !== null ? 'Max loss (defined risk)' : 'Uncapped tail: no finite max loss — use advisor stop trigger (e.g. 3x/2x credit), not this card'; }
+            if (stopEl) { stopEl.textContent = stopLevel !== null ? formatMoney(stopLevel) : '— uncapped tail'; stopEl.title = stopLevel !== null ? 'Banked ' + formatMoney(banked96) + ' minus remaining open max loss (total-P&L basis)' : 'Uncapped tail: no finite max loss — use advisor stop trigger (e.g. 3x/2x credit), not this card'; }
             const dteEl = $('#ptDte');
             if (dteEl) { dteEl.textContent = dte === null ? '— no expiry' : `${dte} Days · ${active.expiry || ''}`; dteEl.title = 'DTE computed from trade expiry ' + (active.expiry || '—') + ' (not builder selector)'; }
             const days5El = $('#ptDaysTo5Dte');
@@ -14241,7 +14364,7 @@ html,body{max-width:100%;overflow-x:clip}
         if (!state.chain?.records?.data?.length) return null;
         const skew = buildSkewData();
         const __reg29 = computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10));
-        return { vix: getLiveVix(), pcr: getPCR(), ivPct: skew ? Number(skew.ivPct) : NaN, regime: classifyRegime(), chainStale: state.dataSourceState !== 'connected' || PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale || !chainIsLive(), /* adjust85 market-closed = stale: Exec/Best-Now/Deploy agree with Option Chain chainIsLive; genuinely live fresh unchanged */ chainLabel: PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label,
+        return { vix: getLiveVix(), pcr: getPCR(), ivPct: skew ? Number(skew.ivPct) : NaN, regime: classifyRegime(), chainStale: state.dataSourceState !== 'connected' || PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).stale || !chainIsLive(), /* adjust85 market-closed = stale: Exec/Best-Now/Deploy agree with Option Chain chainIsLive; genuinely live fresh unchanged */ chainLabel: PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).label,
           trendSpot: __reg29 ? __reg29.spot : null, ema50: __reg29 ? __reg29.ema : null };
       }
       // ── Canvas regime (round 10, A1) ──
@@ -15971,7 +16094,12 @@ html,body{max-width:100%;overflow-x:clip}
         const txt = (id) => { const el = document.getElementById(id); return el ? el.textContent.trim() : ''; };
         const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
         const spot = getSpot() || 0;
-        const simMark = state.chainSource === 'simulated' ? '~sim ' : (PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale ? '~' : '');
+        // adjust96: ONE stale definition for the whole strip — spot used
+        // chainAge alone while IV/PCR also required chainIsLive, so at
+        // 15:31-15:35 (and any market-closed fresh stamp) spot read plain
+        // beside ~IV (last close). staleDash85 is hoisted here and reused.
+        const staleDash85 = PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).stale || state.dataSourceState !== 'connected' || !chainIsLive();
+        const simMark = state.chainSource === 'simulated' ? '~sim ' : (staleDash85 ? '~' : '');
         set('dashSpot', spot ? simMark + format(spot) : ((txt('mktSpot') && txt('mktSpot') !== '--' && txt('mktSpot') !== '— n/a') ? txt('mktSpot') : '— n/a'));
         set('navSpot', spot ? simMark + format(spot) : '— n/a'); /* audit88 header spot carries stale ~ like dashSpot */
         // One spot source: the backtester info strip reads the same chain
@@ -15982,7 +16110,7 @@ html,body{max-width:100%;overflow-x:clip}
         const atm = getAtm();
         const atmRow = rows.find((r) => r.strike === atm);
         const atmIv = atmRow ? (atmRow.callIv || atmRow.putIv || 0) : 0;
-        const staleDash85 = PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale || state.dataSourceState !== 'connected' || !chainIsLive(); const tilde85 = staleDash85 ? '~' : ''; window.__marketSync93={expiry:state.expiry,dte:expiryDte(state.expiry),spot:spot||null,vix:getLiveVix(),atmIvPct:atmIvCeFirstPct(),stale:staleDash85,chainLive:chainIsLive()}; window.__globalVerdict93={stale:staleDash85,headline:staleDash85?'DO NOT DEPLOY — stale/last-close data':'Deploy check — live chain'}; if(window.syncRatioExpiry37)window.syncRatioExpiry37(); /* adjust93 single verdict+sync */
+        const tilde85 = staleDash85 ? '~' : ''; window.__marketSync93={expiry:state.expiry,dte:expiryDte(state.expiry),spot:spot||null,vix:getLiveVix(),atmIvPct:atmIvCeFirstPct(),stale:staleDash85,chainLive:chainIsLive()}; window.__globalVerdict93={stale:staleDash85,headline:staleDash85?'DO NOT DEPLOY — stale/last-close data':'Deploy check — live chain'}; if(window.syncRatioExpiry37)window.syncRatioExpiry37(); /* adjust93 single verdict+sync */
         set('dashAtmIv', atmIv > 0 ? (state.chainSource === 'simulated' ? '~sim ' : tilde85) + atmIv.toFixed(1) + '%' + (staleDash85 ? ' (last close)' : '') : '~default 15.0% (not live)');
         // Keep the fetched VIX in dashVixValue: every strip refresh recomputes
         // from state, so a one-time fetch that is not stored would be wiped
@@ -15996,7 +16124,7 @@ html,body{max-width:100%;overflow-x:clip}
           fetch('/api/quote?symbol=%5EINDIAVIX').then((r) => r.json()).then((d) => {
             const v = Number(d && d.price);
             if (v > 0) {
-              dashVixValue = v; const staleVix85 = PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale || state.dataSourceState !== 'connected' || !chainIsLive(); set('dashVix', (staleVix85 ? '~' : '') + v.toFixed(2) + (staleVix85 ? ' (last close)' : '')); /* adjust85 async VIX suffix like other dash values */
+              dashVixValue = v; const staleVix85 = PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).stale || state.dataSourceState !== 'connected' || !chainIsLive(); set('dashVix', (staleVix85 ? '~' : '') + v.toFixed(2) + (staleVix85 ? ' (last close)' : '')); /* adjust85 async VIX suffix like other dash values */
               // The VIX arrives AFTER the chain load, which already rendered
               // the strategy list and the exec summary with getLiveVix() ===
               // null ("Unknown — no live VIX" / "Unknown (--)"). Refresh both
@@ -16314,15 +16442,15 @@ html,body{max-width:100%;overflow-x:clip}
             break;
           case 'connected': {
             // adjust46 critique: green Connected beside not-live was a trust leak.
-            const age46 = PayoffMath.chainAgeLabel(state.chain?.records?.timestamp);
+            const age46 = PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date());
             if (badge) badge.className = age46.stale ? 'status-badge delayed' : 'status-badge connected';
             if (badge) setHtml92(badge, '<span class="dot"></span>' + (age46.stale ? 'App connected · market data stale (last close)' : 'Live chain'));
-            if (statusEl) setText92(statusEl, `NSE snapshot · ${PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label}`);
-            if (marketChip) { const age = PayoffMath.chainAgeLabel(state.chain?.records?.timestamp); marketChip.className = age.stale ? 'chip offline' : 'chip info'; setText92(marketChip, age.stale ? 'Last close — not live' : 'NSE Snapshot'); }
+            if (statusEl) setText92(statusEl, `NSE snapshot · ${PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).label}`);
+            if (marketChip) { const age = PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()); marketChip.className = age.stale ? 'chip offline' : 'chip info'; setText92(marketChip, age.stale ? 'Last close — not live' : 'NSE Snapshot'); }
             if (banner) banner.style.display = 'none';
             break; }
           case 'delayed':
-            if (statusEl) setText92(statusEl, `Showing cached NSE snapshot · ${PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label}${state.chainCacheSavedAt ? ' · cached ' + Math.max(0, Math.round((Date.now() - state.chainCacheSavedAt) / 60000)) + ' min ago' : ''}`);
+            if (statusEl) setText92(statusEl, `Showing cached NSE snapshot · ${PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).label}${state.chainCacheSavedAt ? ' · cached ' + Math.max(0, Math.round((Date.now() - state.chainCacheSavedAt) / 60000)) + ' min ago' : ''}`);
             if (badge) badge.className = 'status-badge delayed';
             if (badge) setHtml92(badge, '<span class="dot"></span>Delayed (Cache)');
             if (marketChip) { marketChip.className = 'chip offline'; setText92(marketChip, 'Cached Snapshot'); }
@@ -16528,10 +16656,12 @@ html,body{max-width:100%;overflow-x:clip}
 
       // Quote a CSV cell when it contains a comma/quote/newline (strategy
       // names and notes do — unquoted they shifted every later column).
-      const csvCell = (v) => {
-        const t = String(v ?? '');
+      const csvCell = (v) => { /* adjust96 formula-injection guard; genuine numbers stay numeric */
+        let t = String(v ?? '');
+        if (/^\s*[=+\-@\t\r]/.test(t) && !/^\s*-?\d+(\.\d+)?\s*$/.test(t)) t = "'" + t;
         return /[",\n]/.test(t) ? '"' + t.replaceAll('"', '""') + '"' : t;
       };
+      window.__csvCell96 = csvCell;
 
       function exportCsv() {
         if (!state.legs.length) {
@@ -16553,7 +16683,7 @@ html,body{max-width:100%;overflow-x:clip}
           l.entryPriceSource || (l.entryPriceTyped ? 'manual' : ''),
           ltpFor(l).modeled ? 'model' : 'live/cached',
           state.chain?.records?.timestamp || '',
-          PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label
+          PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).label
         ]);
         const csv = [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -16567,14 +16697,14 @@ html,body{max-width:100%;overflow-x:clip}
       }
 
       // Tab Navigation
-      $$('.tab').forEach((tab) => {
+      $$('.tab[data-tab]').forEach((tab) => { /* adjust96 scope: chart .tab[data-chart] excluded */
         tab.addEventListener('click', () => {
           const target = tab.dataset.tab;
           // Chart-enhancement buttons also use class ".tab" but carry data-chart
           // (no data-tab) and are handled separately — skip them here.
           if (!target) return;
           state.activeTab = target;
-          $$('.tab').forEach((t) => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
+          $$('.tab[data-tab]').forEach((t) => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
           $$('.tab-pane').forEach((p) => {
             const isTarget = p.id === `view${target.charAt(0).toUpperCase() + target.slice(1)}`;
             // viewPayoff is the Trade tab's analysis/graph/advisor host:
@@ -16974,7 +17104,7 @@ html,body{max-width:100%;overflow-x:clip}
         const changedRows = changed.map((k) => {
           const a = cur.get(k), b = prev.get(k);
           return `<tr>
-            <td class="num">${k}</td>
+            <td class="num">${pfEsc(k)}</td>
             <td class="num">${fmtVix(a.ce.ltp)} ${delta(a.ce.ltp,b.ce.ltp)}</td>
             <td class="num">${fmtVix(a.pe.ltp)} ${delta(a.pe.ltp,b.pe.ltp)}</td>
             <td class="num">${fmtInt(a.ce.oi)} ${delta(a.ce.oi,b.ce.oi)}</td>
@@ -16984,7 +17114,7 @@ html,body{max-width:100%;overflow-x:clip}
           </tr>`;
         }).join('');
         panel.innerHTML = `<div style="margin-bottom:8px; font-size:11px; color:var(--muted);">
-          Snapshot saved <strong>${savedAt}</strong> · chain ${stored.chain.records?.timestamp||'—'}. <strong>${changed.length}</strong> strikes changed, <strong>${added.length}</strong> added since snapshot, <strong>${removed.length}</strong> removed.
+          Snapshot saved <strong>${savedAt}</strong> · chain ${pfEsc(stored.chain.records?.timestamp||'—')}. <strong>${changed.length}</strong> strikes changed, <strong>${added.length}</strong> added since snapshot, <strong>${removed.length}</strong> removed.
         </div>
         <table style="font-size:11px; width:100%; border-collapse:collapse;">
           <thead><tr>
@@ -17273,7 +17403,7 @@ html,body{max-width:100%;overflow-x:clip}
         if (!sel || !main) return;
         const opts = [...(main.options || [])].map((o) => o.value).filter(Boolean);
         const cur = main.value || state.expiry || '';
-        const html = opts.map((e) => { const d = expiryDte(e); return `<option value="${e}"${e === cur ? ' selected' : ''}>${e}${d === null ? '' : ` (${Math.round(d)} DTE)`}</option>`; }).join('');
+        const html = opts.map((e) => { const d = expiryDte(e); return `<option value="${pfEsc(e)}"${e === cur ? ' selected' : ''}>${pfEsc(e)}${d === null ? '' : ` (${Math.round(d)} DTE)`}</option>`; }).join('');
         if (sel.innerHTML !== html) sel.innerHTML = html;
         if (cur) sel.value = cur;
       }
@@ -17442,14 +17572,64 @@ html,body{max-width:100%;overflow-x:clip}
           // adjust66: stored trades are untrusted input — keep only
           // well-shaped trades, coerce leg fields, drop raw strings
           // that would reach innerHTML (id/expiry/entryDate/leg fields).
-          state.paperTrades = (Array.isArray(parsed66) ? parsed66 : []).filter((t) => t && typeof t === 'object' && Array.isArray(t.positions)).map((t) => ({
-            ...t,
-            id: String(t.id ?? ''),
-            name: String(t.name ?? 'Custom legs').slice(0, 120),
-            expiry: validExpiry66(t.expiry) || t.expiry && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(t.expiry) ? t.expiry : null,
-            entryDate: (typeof t.entryDate === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(t.entryDate)) ? t.entryDate.slice(0, 10) : null,
-            positions: t.positions.filter((l) => l && ['BUY', 'SELL'].includes(l.action) && ['CE', 'PE', 'FUT'].includes(l.type) && Number.isFinite(Number(l.strike))).map((l) => ({ ...l, strike: Number(l.strike), qty: Math.min(100, Math.max(1, Math.round(Number(l.qty) || 1))), expiry: validExpiry66(l.expiry) })),
-          }));
+          /* adjust96 schema normalize: ISO expiry -> DD-Mon-YYYY canonical
+             (precedence bug kept ISO), status whitelist, finite numbers,
+             safe arrays, unique non-empty ids, invalid legs dropped. */
+          const normExp96 = (v) => {
+            const iso = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(String(v || ''));
+            const months96 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            if (iso) { const d = new Date(Date.UTC(+iso[1], +iso[2] - 1, +iso[3]));
+              return (d.getUTCFullYear() === +iso[1] && d.getUTCMonth() === +iso[2] - 1 && d.getUTCDate() === +iso[3])
+                ? iso[3] + '-' + months96[+iso[2] - 1] + '-' + iso[1] : null; }
+            const dmy = safeExpiryDate(v);
+            if (!dmy) return null;
+            const m96 = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/.exec(String(v).trim());
+            return (m96 && dmy.getUTCDate() === +m96[1] && dmy.getUTCFullYear() === +m96[3])
+              ? String(+m96[1]).padStart(2, '0') + '-' + months96[dmy.getUTCMonth()] + '-' + m96[3] : null;
+          };
+          const fin96 = (v, dflt) => Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : dflt;
+          const normLeg96 = (l) => (l && ['BUY','SELL'].includes(l.action) && ['CE','PE','FUT'].includes(l.type)
+            && Number(l.strike) > 0 && Number.isFinite(Number(l.entryPrice)) && Number(l.entryPrice) >= 0)
+            ? { action: l.action, type: l.type, strike: Number(l.strike),
+                qty: Math.min(100, Math.max(1, Math.round(Number(l.qty) || 1))),
+                entryPrice: Number(l.entryPrice), entryPriceManual: !!l.entryPriceManual,
+                expiry: normExp96(l.expiry), autoAdj63: !!l.autoAdj63 } : null;
+          const seenIds96 = new Set();
+          state.paperTrades = (Array.isArray(parsed66) ? parsed66 : [])
+            .filter((t) => t && typeof t === 'object' && Array.isArray(t.positions)).map((t, ti) => {
+            let id96 = String(t.id ?? '').slice(0, 80);
+            if (!id96 || seenIds96.has(id96)) id96 = 'paper-restored-' + ti + '-' + Date.now().toString(36);
+            seenIds96.add(id96);
+            const ev96 = (arr, cap) => (Array.isArray(arr) ? arr : []).filter((e) => e && typeof e === 'object').slice(0, cap)
+              .map((e) => ({ at: fin96(e.at, 0), iso: typeof e.iso === 'string' ? e.iso.slice(0, 10) : undefined,
+                text: String(e.text ?? '').slice(0, 500), label: String(e.label ?? '').slice(0, 200),
+                reason: String(e.reason ?? '').slice(0, 500),
+                closed: (Array.isArray(e.closed) ? e.closed : []).map((x) => String(typeof x === 'string' ? x : '').slice(0, 200)),
+                opened: (Array.isArray(e.opened) ? e.opened : []).map((x) => String(typeof x === 'string' ? x : '').slice(0, 200)),
+                banked: fin96(e.banked, 0), costs: fin96(e.costs, 0), spot: fin96(e.spot, null),
+                source: String(e.source ?? '').slice(0, 80) }));
+            return {
+              id: id96,
+              name: String(t.name ?? 'Custom legs').slice(0, 120),
+              expiry: normExp96(t.expiry),
+              status: t.status === 'closed' ? 'closed' : 'open',
+              lotSize: Math.min(10000, Math.max(1, Math.round(fin96(t.lotSize, 65)))),
+              entryDate: (typeof t.entryDate === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(t.entryDate)) ? t.entryDate.slice(0, 10) : null,
+              closedAt: (typeof t.closedAt === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(t.closedAt)) ? t.closedAt.slice(0, 10) : null,
+              entrySpot: fin96(t.entrySpot, null), targetDte: Math.min(60, Math.max(0, fin96(t.targetDte, 5))),
+              modeledEntry: !!t.modeledEntry, autoShifted63: !!t.autoShifted63,
+              realizedRollPnl: fin96(t.realizedRollPnl, 0), entryCredit63: fin96(t.entryCredit63, null),
+              closePnl: fin96(t.closePnl, null), entryNet: fin96(t.entryNet, null),
+              closeNet: fin96(t.closeNet, null), closeCosts92: fin96(t.closeCosts92, null),
+              positions: t.positions.map(normLeg96).filter(Boolean),
+              closedPositions84: (Array.isArray(t.closedPositions84) ? t.closedPositions84 : []).map(normLeg96).filter(Boolean),
+              events: ev96(t.events, 200), autoLedger63: ev96(t.autoLedger63, 200),
+              pnlHistory: (Array.isArray(t.pnlHistory) ? t.pnlHistory : [])
+                .filter((h) => h && typeof h === 'object' && Number.isFinite(Number(h.pnl))).slice(0, 400)
+                .map((h) => ({ date: String(h.date ?? '').slice(0, 10), pnl: Number(h.pnl) })),
+            };
+          });
+          window.__paperNorm96 = { normExp: normExp96 };
         } catch (_) {
           // Corrupt stored JSON used to silently wipe the whole deck.
           // Keep the raw value under a .corrupt key for recovery and say
@@ -17475,6 +17655,18 @@ html,body{max-width:100%;overflow-x:clip}
         } catch (_) { return false; }
       }
 
+      /* adjust96 save-failure rollback: snapshot before mutation, restore
+         on storage failure so no phantom trade/state persists in memory. */
+      function paperSnapshot96() {
+        return { trades: JSON.parse(JSON.stringify(state.paperTrades || [])), activeId: state.activePaperTradeId || null };
+      }
+      function paperSaveOrRollback96(snap, what) {
+        if (savePaperTrades()) return true;
+        state.paperTrades = snap.trades; state.activePaperTradeId = snap.activeId;
+        renderPaperTrade(); renderBots();
+        toast('Could not save ' + (what || 'the paper trade') + ' — browser storage unavailable; change rolled back, nothing changed.');
+        return false;
+      }
       // Paper account parameters (starting capital, per-contract commission,
       // slippage %) persist under their own key so a reload keeps the account
       // the trader was using. Saved as a single JSON object; every field is
@@ -17588,32 +17780,7 @@ html,body{max-width:100%;overflow-x:clip}
         
         // adjust87: dead .tab-btn/non-directional panels removed — loaded
         // legs live on Strategy Builder; go directly to legs + payoff.
-        if (false) { const tabMap = {
-          'sell': 'non-directional',
-          'overnight': 'non-directional',
-          'intraday': 'non-directional',
-          'buy': 'non-directional',
-          'monthly': 'non-directional',
-          'vrp': 'non-directional',
-          'oi_put': 'non-directional',
-          'oi_call': 'non-directional',
-          'maxpain': 'non-directional',
-          'pcr': 'non-directional',
-          'vix': 'non-directional',
-          'longrange': 'non-directional',
-          'triplenested': 'non-directional',
-          'optimizedsymmetric': 'non-directional'
-        };
-        
-        const targetTab = tabMap[strat.type] || 'non-directional';
-        
-        // Update tab buttons
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelector(`[data-tab="${targetTab}"]`)?.classList.add('active');
-        
-        // Update tab panels
-        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-        document.getElementById(`tab-${targetTab}`)?.classList.add('active'); }
+        /* adjust96 dead .tab-btn/.tab-panel selector block removed */
         // Re-render
         renderStrategies();
         populateStrikes();
@@ -17675,9 +17842,13 @@ html,body{max-width:100%;overflow-x:clip}
           positions: paperPositionsForSave(),
           events: [{ at: Date.now(), text: `Entered paper trade: ${state.activeTemplateName || 'Custom Strategy'}` }]
         };
+        const prevActive96 = state.activePaperTradeId;
         state.paperTrades.unshift(trade);
         state.activePaperTradeId = trade.id;
-        if (!savePaperTrades()) { toast('Could not save the paper trade — browser storage is unavailable.'); return; }
+        if (!savePaperTrades()) { /* adjust96 rollback phantom trade */
+          state.paperTrades = state.paperTrades.filter((t) => t.id !== trade.id);
+          state.activePaperTradeId = prevActive96; renderPaperTrade();
+          toast('Could not save the paper trade — browser storage is unavailable; trade not started.'); return; }
         const deck = $('#paperTradeDeck');
         if (deck) { openAdvancedTools(); deck.open = true; }
         renderPaperTrade();
@@ -17706,9 +17877,13 @@ html,body{max-width:100%;overflow-x:clip}
           positions: paperPositionsForSave(),
           events: [{ at: Date.now(), text: `Created new paper trade: ${state.activeTemplateName || 'Custom Strategy'}` }]
         };
+        const prevActive96 = state.activePaperTradeId;
         state.paperTrades.unshift(trade);
         state.activePaperTradeId = trade.id;
-        if (!savePaperTrades()) { toast('Could not save the paper trade — browser storage is unavailable.'); return; }
+        if (!savePaperTrades()) { /* adjust96 rollback phantom trade */
+          state.paperTrades = state.paperTrades.filter((t) => t.id !== trade.id);
+          state.activePaperTradeId = prevActive96; renderPaperTrade();
+          toast('Could not save the paper trade — browser storage is unavailable; trade not started.'); return; }
         const deck = $('#paperTradeDeck');
         if (deck) { openAdvancedTools(); deck.open = true; }
         renderPaperTrade();
@@ -17740,7 +17915,19 @@ html,body{max-width:100%;overflow-x:clip}
         const active = (typeof id === 'string' && id)
           ? state.paperTrades.find((t) => t.id === id)
           : monitoredPaperTrade();
-        if (!active || active.status !== 'open') return;
+        if (!active || active.status !== 'open') return false;
+        /* adjust96 manual close: confirm with price basis; stale/model/
+           missing/pending-hedge named before anything mutates. */
+        const snap96 = paperSnapshot96();
+        const preFigs96 = paperTradeLiveFigures(active);
+        const preModeled96 = preFigs96.perLeg.some((pl) => pl.modeled);
+        const pendClose96 = (typeof expiredHedgePending96 === 'function') ? expiredHedgePending96(active) : [];
+        const basis96 = preFigs96.missing ? 'a leg is UNPRICED — close P&L will be recorded as unknown'
+          : preModeled96 ? '~model prices — close P&L will be recorded as unknown, not a frozen estimate'
+          : chainIsLive() ? 'live chain prices' : 'LAST-CLOSE / stale prices (not live)';
+        const pnlTxt96 = (preFigs96.missing || preModeled96 || preFigs96.pnl === null) ? 'unknown'
+          : formatMoney(preFigs96.pnl) + ' before close costs';
+        if (!confirm(`Close paper trade "${active.name}" (expiry ${active.expiry || '—'}) on ${pfIstDate85()} IST?\nPrice basis: ${basis96}.\nP&L: ${pnlTxt96}.${pendClose96.length ? '\nExpired hedge settlement PENDING settlement spot for ' + [...new Set(pendClose96)].join(', ') + ' — it will NOT be settled at current spot.' : ''}\nPaper only — no real order.`)) return false;
         if (typeof settleExpiredPaper92 === 'function') settleExpiredPaper92(active); /* adjust92 */
         active.status = 'closed';
         active.closedAt = localIsoDate();
@@ -17759,11 +17946,13 @@ html,body{max-width:100%;overflow-x:clip}
           active.closeNet = figs.currentNet;
         } catch (_) { active.closePnl = null; }
         if (state.activePaperTradeId === active.id) state.activePaperTradeId = null;
-        active.events.unshift({ at: Date.now(), text: 'Closed paper trade.' });
-        savePaperTrades();
+        active.events = active.events || [];
+        active.events.unshift({ at: Date.now(), text: 'Closed paper trade (' + basis96 + ').' });
+        if (!paperSaveOrRollback96(snap96, 'the paper close')) return false; /* adjust96 */
         renderPaperTrade();
         renderBots();
-        toast('Paper trade closed.');
+        toast('Paper trade closed — ' + basis96 + (active.closePnl === null ? '; close P&L unknown.' : '; close P&L ' + formatMoney(active.closePnl) + ' net of close costs.'));
+        return true;
       }
       $('#closePaperBtn').addEventListener('click', () => closePaperTrade());
 
@@ -17774,10 +17963,11 @@ html,body{max-width:100%;overflow-x:clip}
         if (!text) return;
         const active = monitoredPaperTrade();
         if (!active) { toast('No open paper trade to attach a journal event to.'); return; }
+        const snapJ96 = paperSnapshot96();
         active.events = active.events || [];
         active.events.unshift({ at: Date.now(), text: 'Manual journal: ' + text });
+        if (!paperSaveOrRollback96(snapJ96, 'the journal event')) return; /* adjust96 */
         input.value = '';
-        savePaperTrades();
         renderPaperTrade();
         toast('Journal event added.');
       });
@@ -17791,8 +17981,9 @@ html,body{max-width:100%;overflow-x:clip}
         const trade = state.paperTrades.find((t) => t.id === id);
         if (!trade) return;
         if (act === 'monitor') {
+          const snapM96 = paperSnapshot96();
           state.activePaperTradeId = id;
-          savePaperTrades();
+          if (!paperSaveOrRollback96(snapM96, 'the monitored-trade change')) return;
           renderPaperTrade();
           toast(`Monitoring "${trade.name}" in the Paper Trade Deck.`);
         } else if (act === 'legs') {
@@ -17808,7 +17999,7 @@ html,body{max-width:100%;overflow-x:clip}
           // Journal auto-link: record the load into the builder.
           trade.events = trade.events || [];
           trade.events.unshift({ at: Date.now(), text: 'Loaded paper trade legs into the builder.' });
-          savePaperTrades();
+          if (!savePaperTrades()) toast('Loaded, but the journal/monitor change could not be saved — storage unavailable.'); /* adjust96 */
           renderAll();
           if (window.__revealLoaded87) window.__revealLoaded87(trade.name);
           toast(`Loaded "${trade.name}" into the builder.`);
@@ -17822,6 +18013,7 @@ html,body{max-width:100%;overflow-x:clip}
             toast('Invalid expiry date. Use DD-MMM-YYYY (e.g. 25 Dec 2025).');
             return;
           }
+          const snapE96 = paperSnapshot96(); /* adjust96 */
           const oldExp92 = safeExpiryDate(trade.expiry);
           const deltaDays92 = oldExp92 ? Math.round((parsed - oldExp92) / 86400000) : 0;
           const mixed92 = new Set((trade.positions || []).map((p) => p.expiry).filter(Boolean)).size > 1;
@@ -17833,14 +18025,15 @@ html,body{max-width:100%;overflow-x:clip}
             p.expiry = pe ? formatExpiryDate(new Date(pe.getTime() + deltaDays92 * 86400000)) : trade.expiry;
           });
           if (mixed92) toast('Expiry updated to ' + trade.expiry + ' — front hedge leg(s) shifted by ' + deltaDays92 + 'd, offset preserved.');
-          savePaperTrades();
+          if (!paperSaveOrRollback96(snapE96, 'the expiry change')) return; /* adjust96 */
           renderPaperTradesList();
           renderPaperTrade();
           toast(`Expiry updated to ${trade.expiry}.`);
         } else if (act === 'delete') {
+          const snapD96 = paperSnapshot96();
           state.paperTrades = state.paperTrades.filter((t) => t.id !== id);
           if (state.activePaperTradeId === id) state.activePaperTradeId = null;
-          savePaperTrades();
+          if (!paperSaveOrRollback96(snapD96, 'the paper delete')) return; /* adjust96 */
           renderPaperTrade();
           renderBots();
           toast('Paper trade deleted.');
@@ -17867,9 +18060,13 @@ html,body{max-width:100%;overflow-x:clip}
           positions: paperPositionsForSave(),
           events: [{ at: Date.now(), text: `Saved paper trade: ${state.activeTemplateName || 'Custom Strategy'} (hold to 5 DTE)` }]
         };
+        const prevActive96 = state.activePaperTradeId;
         state.paperTrades.unshift(trade);
         state.activePaperTradeId = trade.id;
-        if (!savePaperTrades()) { toast('Could not save the paper trade — browser storage is unavailable.'); return; }
+        if (!savePaperTrades()) { /* adjust96 rollback phantom trade */
+          state.paperTrades = state.paperTrades.filter((t) => t.id !== trade.id);
+          state.activePaperTradeId = prevActive96; renderPaperTrade();
+          toast('Could not save the paper trade — browser storage is unavailable; trade not started.'); return; }
         const deck = $('#paperTradeDeck');
         if (deck) { if (typeof window.setMainTab === 'function') window.setMainTab('paper', { noScroll: true }); openAdvancedTools(); deck.open = true; deck.scrollIntoView({ behavior: 'smooth', block: 'start' }); } /* audit88 deck lives in Paper tab */
         addLegsToPortfolio(state.legs, trade.name, state.expiry);
@@ -17903,6 +18100,7 @@ html,body{max-width:100%;overflow-x:clip}
           realized += (p.action === 'BUY' ? closeRes.price - p.entryPrice : p.entryPrice - closeRes.price) * p.qty * lotSize;
           plan.push({ strike: reopened.strike, entryPrice: Math.round(openRes.price * 100) / 100 });
         }
+        const snapR96 = paperSnapshot96(); /* adjust96 */
         const rollCosts92 = adjCosts84((active.positions || []).filter((p) => p.type !== 'FUT').flatMap((p) => [p.qty, p.qty]), lotSize);
         realized = Math.round((realized - rollCosts92) * 100) / 100; /* adjust92 banked net of roll costs */
         (active.positions || []).forEach((p, i) => {
@@ -17913,8 +18111,9 @@ html,body{max-width:100%;overflow-x:clip}
         });
         active.realizedRollPnl = Math.round(((Number(active.realizedRollPnl) || 0) + realized) * 100) / 100;
         if (anyModeled) active.modeledEntry = true;
+        active.events = active.events || [];
         active.events.unshift({ at: Date.now(), text: `Rolled strikes ${delta > 0 ? '+' : '−'}50 pts: closed and reopened at current prices${anyModeled ? ' (modelled ~)' : ''}; banked ${formatMoney(realized)} net of est. costs ${formatMoney(rollCosts92)}.` });
-        savePaperTrades();
+        if (!paperSaveOrRollback96(snapR96, 'the paper roll')) return; /* adjust96 */
         renderPaperTrade();
         renderBots();
         toast(`Rolled ${delta > 0 ? '+' : '−'}50 pts — banked ${formatMoney(realized)}${anyModeled ? ' (modelled prices ~)' : ''}.`);
@@ -17963,23 +18162,44 @@ html,body{max-width:100%;overflow-x:clip}
       /* adjust92: expired weekly hedge (front expiry < main, expiry < today)
          cash-settles at intrinsic vs spot, is removed and banked — it must
          not sit unpriceable blocking stop/book. No closing-order costs. */
+      /* adjust96 settlement spot: expiry-day observed close from history,
+         else pending — never today's spot days after expiry. */
+      function settlementSpot96(iso) {
+        const obs = (window.historicalCsv && Array.isArray(window.historicalCsv.observations)) ? window.historicalCsv.observations : [];
+        const hit = obs.find((o) => o && o.iso === iso && Number(o.spot) > 0 && o.source !== 'interpolated');
+        if (hit) return { spot: Number(hit.spot), source: 'observed close ' + iso };
+        const ts = String(state.chain?.records?.timestamp || '');
+        const chainSpot = getSpot();
+        if (chainSpot > 0 && ts && BacktestCore.isoDay(ts) === iso) return { spot: chainSpot, source: 'chain last close ' + iso };
+        return null;
+      }
+      function expiredHedgePending96(trade) {
+        if (!trade || typeof BacktestCore === 'undefined') return [];
+        const today = pfIstDate85(), main = BacktestCore.isoDay(trade.expiry);
+        return (trade.positions || []).filter((pos) => { const e = BacktestCore.isoDay(pos.expiry || trade.expiry);
+          return e && main && e < today && e < main && pos.type !== 'FUT' && !settlementSpot96(e); })
+          .map((pos) => BacktestCore.isoDay(pos.expiry || trade.expiry));
+      }
+      window.__expiredHedgePending96 = expiredHedgePending96;
       function settleExpiredPaper92(trade) {
         if (!trade || trade.status !== 'open' || typeof BacktestCore === 'undefined') return [];
-        const today92 = localIsoDate(), main92 = BacktestCore.isoDay(trade.expiry);
-        const spot92 = getSpot();
-        if (!(spot92 > 0) || !main92) return [];
+        const today92 = pfIstDate85(), main92 = BacktestCore.isoDay(trade.expiry); /* adjust96 IST */
+        if (!main92) return [];
         const lot92 = Number(trade.lotSize) || number($('#lotSize')?.value) || 65;
         const settled92 = [];
         trade.positions = (trade.positions || []).filter((pos) => {
           const e92 = BacktestCore.isoDay(pos.expiry || trade.expiry);
           if (!e92 || e92 >= today92 || e92 >= main92 || pos.type === 'FUT') return true;
+          const settle96 = settlementSpot96(e92);
+          if (!settle96) return true; /* adjust96 pending settlement spot — leg kept, not settled at current spot */
+          const spot92 = settle96.spot;
           const intrinsic92 = pos.type === 'CE' ? Math.max(0, spot92 - Number(pos.strike)) : Math.max(0, Number(pos.strike) - spot92);
           const banked92 = Math.round(((pos.action === 'BUY' ? intrinsic92 - Number(pos.entryPrice || 0) : Number(pos.entryPrice || 0) - intrinsic92) * (Number(pos.qty) || 1) * lot92) * 100) / 100;
           trade.realizedRollPnl = Math.round(((Number(trade.realizedRollPnl) || 0) + banked92) * 100) / 100;
           const entry92 = { at: Date.now(), iso: today92, label: 'Weekly hedge settled at expiry ' + e92,
-            reason: 'Expired front hedge cash-settled at intrinsic ' + intrinsic92.toFixed(2) + ' (spot ' + Math.round(spot92) + '), removed and banked; stop/book unblocked.',
-            closed: [legStr84({action:pos.action==='BUY'?'SELL':'BUY',qty:pos.qty,strike:pos.strike,type:pos.type,expiry:pos.expiry||trade.expiry}, intrinsic92, 'settlement', false)],
-            opened: [], banked: banked92, costs: 0, spot: spot92, source: 'settlement intrinsic' };
+            reason: 'Expired front hedge cash-settled at intrinsic ' + intrinsic92.toFixed(2) + ' (settlement spot ' + Math.round(spot92) + ', ' + settle96.source + '), removed and banked; stop/book unblocked.',
+            closed: [legStr84({action:pos.action==='BUY'?'SELL':'BUY',qty:pos.qty,strike:pos.strike,type:pos.type,expiry:pos.expiry||trade.expiry}, intrinsic92, 'settlement ' + settle96.source, false)],
+            opened: [], banked: banked92, costs: 0, spot: spot92, source: 'settlement intrinsic · ' + settle96.source };
           trade.autoLedger63 = [...(trade.autoLedger63 || []), entry92];
           trade.events = trade.events || [];
           trade.events.unshift({ at: Date.now(), text: '🤖 ' + entry92.label + ': ' + entry92.closed[0] + ' — banked ' + formatMoney(banked92) + '.' });
@@ -18071,6 +18291,8 @@ html,body{max-width:100%;overflow-x:clip}
           for (const trade of open) {
             const settled92 = settleExpiredPaper92(trade);
             if (settled92.length) notes.push(`"${trade.name}": expired weekly hedge settled + banked ${formatMoney(settled92.reduce((a, e) => a + e.banked, 0))} — stop/book unblocked.`);
+            const pend96 = expiredHedgePending96(trade);
+            if (pend96.length) notes.push(`"${trade.name}": expired hedge settlement PENDING settlement spot for ${[...new Set(pend96)].join(', ')} — not settled at current spot; stop/book figures exclude it until the expiry close is available.`); /* adjust96 */
             const figs = paperTradeLiveFigures(trade);
             if (figs.missing) { notes.push(`"${trade.name}": waiting for leg prices.`); continue; }
             if (trade.entryCredit63 === undefined || trade.entryCredit63 === null) {
@@ -18647,7 +18869,7 @@ function finishBacktest() {
           const yearVal = $('#btYearFilter') ? $('#btYearFilter').value : 'all';
           const sourceTrades = yearVal === 'all'
             ? allTrades
-            : allTrades.filter(t => String(new Date(t.expiry).getFullYear()) === yearVal);
+            : allTrades.filter(t => window.__isoDay96(t.expiry).slice(0, 4) === yearVal) /* adjust96 TZ */;
           const sourceResults = yearVal === 'all'
             ? allResults
             : aggregateStrategyRows(sourceTrades, filteredStrategies);
@@ -18723,8 +18945,8 @@ function finishBacktest() {
             returns.forEach(v => { if (v < 0) { streak++; maxStreak = Math.max(maxStreak, streak); } else { streak = 0; } });
             
             return `
-            <tr class="${r.totalPnl < 0 && !isTop ? 'tr-loss' : ''}" style="cursor:pointer;${isTop ? ' background:#e8f5f1;' : ''}" onclick="loadStrategyFromBacktest('${r.name.replace(/'/g, "\\'")}')">
-              <td><strong style="color:var(--accent); text-decoration:underline;">${isTop ? '★ ' : ''}${r.name}</strong></td>
+            <tr class="${r.totalPnl < 0 && !isTop ? 'tr-loss' : ''}" style="cursor:pointer;${isTop ? ' background:#e8f5f1;' : ''}" onclick="loadStrategyFromBacktest('${jsAttrEsc96(r.name)}')">
+              <td><strong style="color:var(--accent); text-decoration:underline;">${isTop ? '★ ' : ''}${pfEsc(r.name)}</strong></td>
               <td class="num ${r.score >= 50 ? 'positive' : ''}" style="font-weight:700;">${(r.score || 0).toFixed(1)}</td>
               <td class="num">${r.dte}</td>
               <td class="num">${r.trades}</td>
@@ -18808,8 +19030,8 @@ function finishBacktest() {
             const wrNum = Number(r.winRate) || 0;
             const signal = Number.isFinite(popNum) ? popWinSignal(popNum, wrNum) : 'No stored POP';
             return `
-            <tr class="${r.totalPnl < 0 ? 'tr-loss' : ''}" style="cursor:pointer;" onclick="loadStrategyFromBacktest('${r.name.replace(/'/g, "\\'")}')">
-              <td><strong style="color:var(--accent); text-decoration:underline;">${idx + 1}. ${r.name}</strong></td>
+            <tr class="${r.totalPnl < 0 ? 'tr-loss' : ''}" style="cursor:pointer;" onclick="loadStrategyFromBacktest('${jsAttrEsc96(r.name)}')">
+              <td><strong style="color:var(--accent); text-decoration:underline;">${idx + 1}. ${pfEsc(r.name)}</strong></td>
               <td class="num">${Number.isFinite(popNum) ? popNum + '%<div class="mini-bar"><div class="mini-bar-fill" style="width:' + Math.min(100, Math.max(0, popNum)) + '%;background:' + (popNum >= 80 ? '#22c55e' : popNum >= 50 ? '#3b82f6' : '#ef4444') + '"></div></div>' : '—'}</td>
               <td class="num">${wrNum}%<div class="mini-bar"><div class="mini-bar-fill" style="width:${Math.min(100, Math.max(0, wrNum))}%;background:${wrNum >= 50 ? '#22c55e' : '#ef4444'}"></div></div></td>
               <td class="num">${r.trades}</td>
@@ -18869,7 +19091,7 @@ function finishBacktest() {
         const recentTrades = [...allTrades].sort((a,b)=>String(a.exitDate||a.expiry||'').localeCompare(String(b.exitDate||b.expiry||''))).slice(-20).reverse();
         $('#btTradeLogBody').innerHTML = recentTrades.map(t => `
           <tr class="${t.pnl < 0 ? 'tr-loss' : ''}">
-            <td>${new Date(t.expiry).toLocaleDateString()}</td>
+            <td>${pfEsc(window.__isoDay96(t.expiry) || t.expiry || '')}</td> /* adjust96 TZ display */
             <td>${t.strategy}</td>
             <td>${t.expiry}</td>
             <td>${formatMoney(t.entryPremium)}</td>
@@ -19001,7 +19223,7 @@ function finishBacktest() {
       function populateYearFilter() {
         const sel = $('#btYearFilter');
         if (!sel || !window.lastBacktestResults) return;
-        const years = [...new Set((window.lastBacktestResults.allTrades || []).map((t) => String(new Date(t.expiry).getFullYear())))].sort().reverse();
+        const years = [...new Set((window.lastBacktestResults.allTrades || []).map((t) => window.__isoDay96(t.expiry).slice(0, 4)))].filter(Boolean).sort().reverse(); /* adjust96 TZ */
         const prev = sel.value;
         sel.innerHTML = '<option value="all">All Years</option>' + years.map((y) => `<option value="${y}">${y}</option>`).join('');
         if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
@@ -19015,7 +19237,7 @@ function finishBacktest() {
         const trades = window.lastBacktestResults.allTrades || [];
         const names = [...new Set(trades.map((t) => t.strategy))].sort();
         const prev = sel.value;
-        sel.innerHTML = names.map((n) => `<option value="${n}">${n}</option>`).join('');
+        sel.innerHTML = names.map((n) => `<option value="${pfEsc(n)}">${pfEsc(n)}</option>`).join('');
         if (prev && names.includes(prev)) sel.value = prev;
         const populateTrades = () => {
           if (!tradeSel) return;
@@ -19353,12 +19575,12 @@ function finishBacktest() {
         const prevStrat = strategyFilter.value;
         const uniqueStrategies = [...new Set(allTrades.map(t => t.strategy))];
         strategyFilter.innerHTML = '<option value="all">All Strategies</option>' +
-          uniqueStrategies.map(s => `<option value="${s}">${s}</option>`).join('');
+          uniqueStrategies.map(s => `<option value="${pfEsc(s)}">${pfEsc(s)}</option>`).join('');
         if (prevStrat && [...strategyFilter.options].some((o) => o.value === prevStrat)) strategyFilter.value = prevStrat;
 
         // Populate year filter (same preservation as populateYearFilter).
         const prevYear = yearFilter.value;
-        const years = [...new Set(allTrades.map(t => new Date(t.entryDate).getFullYear()))].sort((a,b) => b-a);
+        const years = [...new Set(allTrades.map(t => window.__isoDay96(t.entryDate).slice(0, 4)))].filter(Boolean).sort((a,b) => b-a); /* adjust96 TZ */
         yearFilter.innerHTML = '<option value="all">All Years</option>' +
           years.map(y => `<option value="${y}">${y}</option>`).join('');
         if (prevYear && [...yearFilter.options].some((o) => o.value === prevYear)) yearFilter.value = prevYear;
@@ -19414,7 +19636,7 @@ function finishBacktest() {
           
           let filtered = allTrades;
           if (stratFilter !== 'all') filtered = filtered.filter(t => t.strategy === stratFilter);
-          if (yearFilterVal !== 'all') filtered = filtered.filter(t => new Date(t.entryDate).getFullYear() == yearFilterVal);
+          if (yearFilterVal !== 'all') filtered = filtered.filter(t => window.__isoDay96(t.entryDate).slice(0, 4) == yearFilterVal); /* adjust96 TZ */
           
           currentFiltered = filtered;
           renderSummaryCards(filtered);
@@ -19477,8 +19699,7 @@ function finishBacktest() {
         function renderMonthlyBreakdown(trades) {
           const monthlyMap = {};
           trades.forEach(t => {
-            const date = new Date(t.entryDate);
-            const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+            const key = window.__isoDay96(t.entryDate).slice(0, 7); /* adjust96 TZ */
             if (!monthlyMap[key]) monthlyMap[key] = [];
             monthlyMap[key].push(t);
           });
@@ -19518,7 +19739,7 @@ function finishBacktest() {
         function renderYearlyBreakdown(trades) {
           const yearlyMap = {};
           trades.forEach(t => {
-            const year = new Date(t.entryDate).getFullYear();
+            const year = window.__isoDay96(t.entryDate).slice(0, 4); /* adjust96 TZ */
             if (!yearlyMap[year]) yearlyMap[year] = [];
             yearlyMap[year].push(t);
           });
@@ -19541,7 +19762,7 @@ function finishBacktest() {
             // Monthly P&L for best/worst month
             const monthlyPnL = {};
             yTrades.forEach(t => {
-              const m = new Date(t.entryDate).getMonth();
+              const m = Number(window.__isoDay96(t.entryDate).slice(5, 7)) - 1; /* adjust96 TZ */
               monthlyPnL[m] = (monthlyPnL[m] || 0) + t.pnl;
             });
             const months = Object.keys(monthlyPnL).map(k => monthlyPnL[k]);
@@ -19615,8 +19836,7 @@ function finishBacktest() {
       function exportMonthlyCSV(trades) {
         const monthlyMap = {};
         trades.forEach(t => {
-          const date = new Date(t.entryDate);
-          const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+          const key = window.__isoDay96(t.entryDate).slice(0, 7); /* adjust96 TZ */
           if (!monthlyMap[key]) monthlyMap[key] = [];
           monthlyMap[key].push(t);
         });
@@ -19639,12 +19859,12 @@ function finishBacktest() {
       }
 
       function downloadCSV(headers, rows, filename) {
-        const esc36 = (v) => { let t = v === null || v === undefined ? '' : String(v); if (/^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t)) t = "'" + t; /* adjust88 negative numbers stay numeric in CSV, formula text still guarded */ return '"' + t.replace(/"/g, '""') + '"'; };
+        const esc36 = (v) => { let t = v === null || v === undefined ? '' : String(v); if (/^\s*[=+\-@\t\r]/.test(t) && !/^\s*-?\d+(\.\d+)?\s*$/.test(t)) t = "'" + t; /* adjust96 leading-space formula */ /* adjust88 negative numbers stay numeric in CSV, formula text still guarded */ return '"' + t.replace(/"/g, '""') + '"'; };
         /* adjust95 BOM (Excel ₹/×) + provenance comment header: source,
            window, basis — a CSV detached from the page must not read as
            stored validated figures. Comment lines start with #. */
         const obs95 = window.historicalCsv?.observations || [];
-        const prov95 = ['# NIFTY Strategy Builder adjust95/master-fix — COMPUTED backtest export (not stored validated figures; stored governs deploy)',
+        const prov95 = ['# NIFTY Strategy Builder adjust96 — COMPUTED backtest export (not stored validated figures; stored governs deploy)',
           '# Exported ' + new Date().toISOString() + ' · history ' + (obs95[0]?.iso || 'unknown') + ' to ' + (obs95.at(-1)?.iso || 'unknown') + ' (' + obs95.length + ' obs: 484 observed + 1 carried, 0 interpolated at adjust95; pre-Sep-2025 Tuesday expiries synthetic; tail snapshots/Yahoo not bhavcopies)',
           '# Cumulative (where present) is ENTRY-DATE chronological over exported filtered rows, exact paise. Costs: brokerage/STT/exchange/SEBI/stamp/GST/slippage — no income tax. Identical computed rows (LR=D1=D4=A9=A11) counted per strategy. PB Hedge stored figure not reproduced (adjust95).'];
         const csv = '\ufeff' + [...prov95, headers.map(esc36).join(','), ...rows.map(r => r.map(esc36).join(','))].join('\n');
@@ -20262,7 +20482,7 @@ function finishBacktest() {
         // Group by strategy and month
         const strategyNames = [...new Set(allTrades.map(t => t.strategy))].sort();
         const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const years = [...new Set(allTrades.map(t => new Date(t.expiry).getFullYear()))].sort((a, b) => a - b);
+        const years = [...new Set(allTrades.map(t => window.__isoDay96(t.expiry).slice(0, 4)))].filter(Boolean).sort((a, b) => a - b); /* adjust96 TZ */
         const periodKeys = years.flatMap(y => months.map(m => `${m} ${y}`));
 
         const cellW = (width - 120) / periodKeys.length;
@@ -20271,8 +20491,8 @@ function finishBacktest() {
         // Calculate P&L per strategy per period
         const data = {};
         allTrades.forEach(t => {
-          const date = new Date(t.expiry);
-          const key = `${months[date.getMonth()]} ${date.getFullYear()}`;
+          const iso96 = window.__isoDay96(t.expiry); /* adjust96 TZ */
+          const key = `${months[Number(iso96.slice(5, 7)) - 1]} ${iso96.slice(0, 4)}`;
           const strat = t.strategy;
           if (!data[strat]) data[strat] = {};
           if (!data[strat][key]) data[strat][key] = 0;
@@ -20371,10 +20591,10 @@ function finishBacktest() {
       function chartMonthlyPnl(trades, dateField) {
         const map = {};
         (trades || []).forEach((t) => {
-          const d = new Date(t[dateField]);
-          if (Number.isNaN(d.getTime())) return;
-          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-          const m = map[key] || (map[key] = { key, label: `${CHART_MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`, pnl: 0, trades: 0, wins: 0 });
+          const iso96 = window.__isoDay96(t[dateField]); /* adjust96 TZ */
+          if (!iso96) return;
+          const key = iso96.slice(0, 7);
+          const m = map[key] || (map[key] = { key, label: `${CHART_MONTHS[Number(iso96.slice(5, 7)) - 1]} ${iso96.slice(2, 4)}`, pnl: 0, trades: 0, wins: 0 });
           m.pnl += Number(t.pnl) || 0;
           m.trades += 1;
           if ((Number(t.pnl) || 0) > 0) m.wins += 1;
@@ -20386,9 +20606,9 @@ function finishBacktest() {
       function chartYearlyPnl(trades, dateField) {
         const map = {};
         (trades || []).forEach((t) => {
-          const d = new Date(t[dateField]);
-          if (Number.isNaN(d.getTime())) return;
-          const key = String(d.getFullYear());
+          const iso96 = window.__isoDay96(t[dateField]); /* adjust96 TZ */
+          if (!iso96) return;
+          const key = iso96.slice(0, 4);
           const y = map[key] || (map[key] = { key, label: key, pnl: 0, trades: 0, wins: 0 });
           y.pnl += Number(t.pnl) || 0;
           y.trades += 1;
@@ -21381,7 +21601,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         if (!data) return;
         const headers = ['Strategy', 'Trades', 'Win Rate %', 'Total P&L', 'Avg P&L', 'Max DD', 'Sharpe', 'Profit Factor', 'Cost %'];
         const rows = data.allResults.map(r => [r.name, r.trades, r.winRate, r.totalPnl, r.avgPnl, r.maxDD, r.sharpe, r.profitFactor, r.costPct]);
-        const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+        const csv = [headers.map(csvCell).join(','), ...rows.map(r => r.map(csvCell).join(','))].join('\n'); /* adjust96 */
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
@@ -21580,7 +21800,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         let suggestion = generateBotSuggestion(botId, regime, vix, pcr, spot, maxPain, atm, strikes);
         
         if (!suggestion || !suggestion.legs.length) {
-          panel.innerHTML = `<div style="color:var(--muted);">No actionable suggestion for current regime (${regime}). Bot is on standby.</div>`;
+          panel.innerHTML = `<div style="color:var(--muted);">No actionable suggestion for current regime (${pfEsc(regime)}). Bot is on standby.</div>`;
           panel.style.display = 'block';
           return;
         }
@@ -22695,7 +22915,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
           const c = conf(r.win);
           return `
           <tr>
-            <td>${r.name}</td>
+            <td>${pfEsc(r.name)}</td>
             <td>${r.source === 'library' ? 'Library · rolling' : 'Bucket · 45-DTE after full costs (no income tax)'}</td>
             <td>${viewPill(r.view)}</td>
             <td><span class="scr-conf" style="color:${c.color}; background:${c.bg};" title="Rank #${i + 1} by Total P&L in this view · win ${r.win.toFixed(1)}% on the row's own measure">#${i + 1} · ${c.lbl}</span></td>
@@ -24366,7 +24586,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         const tbody = $('#comparisonMatrixBody');
         tbody.innerHTML = strategies.map(s => `
           <tr>
-            <td>${s.name}</td>
+            <td>${pfEsc(s.name)}</td>
             <td class="num">${s.legs}</td>
             <td class="num">${formatMoney(s.credit)}</td>
             <td class="num positive">${moneyOrUnlimited(s.maxProfit, s.maxProfitUnlimited)}</td>
@@ -24392,7 +24612,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         if (!data || !data.length) return;
         const headers = Object.keys(data[0]);
         const rows = data.map(obj => headers.map(h => obj[h]));
-        const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+        const csv = [headers.map(csvCell).join(','), ...rows.map(r => r.map(csvCell).join(','))].join('\n'); /* adjust96 quoted+formula-safe */
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
@@ -24563,7 +24783,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         // If it's a tab-pane, activate the corresponding tab button
         if (el.classList.contains('tab-pane')) {
           const dataTab = el.id.replace('view', '').toLowerCase();
-          document.querySelectorAll('.tab').forEach(b => {
+          document.querySelectorAll('.tab[data-tab]').forEach(b => {
             b.classList.remove('active');
             b.setAttribute('aria-selected', 'false');
           });
@@ -25399,7 +25619,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
           // to the first row while prior replay results remain on screen.
           const wantedStrategy = stratEl.value || state.activeTemplateName || '';
           stratEl.innerHTML = simulatorTemplates
-            .map((t) => `<option value="${t.name}">${t.name}${t.canvasRegime ? ' (entry-day regime gate applies)' : t.ivRankSelector ? ' (entry-day IV-Rank regime applies)' : ''}</option>`)
+            .map((t) => `<option value="${pfEsc(t.name)}">${pfEsc(t.name)}${t.canvasRegime ? ' (entry-day regime gate applies)' : t.ivRankSelector ? ' (entry-day IV-Rank regime applies)' : ''}</option>`)
             .join('');
           if (wantedStrategy && simulatorTemplates.some((t) => t.name === wantedStrategy)) {
             stratEl.value = wantedStrategy;
@@ -25430,7 +25650,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
             ![0, 6].includes(new Date(iso + 'T00:00:00Z').getUTCDay())
           );
           expiryEl.innerHTML = '<option value="">Choose expiry</option>' +
-            expiries.map((iso) => `<option value="${iso}">${iso}</option>`).join('');
+            expiries.map((iso) => `<option value="${pfEsc(iso)}">${pfEsc(iso)}</option>`).join('');
           if (selectedExpiry && expiries.includes(selectedExpiry)) expiryEl.value = selectedExpiry;
           else if (expiries.length) expiryEl.value = expiries[0];
         }
@@ -25718,7 +25938,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
           const ev = PayoffMath.evaluateCandidate(legs, { spot, lotSize: lot, vol, yearsList: legs.map(() => years), priceFor });
           return ev ? { t, ev } : null;
         }).filter(Boolean).filter(({ ev }) => {
-          if (ev.pop === null || ev.pop < minPop) return false;
+          if (ev.pop === null || ev.pop >= 99.5 || ev.pop < minPop) return false; /* adjust96 POP guard: >=99.5 suppressed, never passes */
           const defined = !ev.upsideUnlimited && !ev.downsideUnlimited;
           if (risk === 'defined' && !defined) return false;
           if (risk === 'undefined' && defined) return false;
@@ -25731,25 +25951,52 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
           if (view === 'bearish' && dir !== 'bearish' && !name.includes('bear') && !name.includes('put')) return false;
           if (view === 'neutral' && dir !== 'none') return false;
           return true;
+        })
+        /* adjust96 finder ranking: defined risk first, then reward/risk,
+           then POP — never template order. POP >=99.5 suppressed/excluded
+           by the guard below, so it cannot top the ranking. */
+        .sort((a, b) => {
+          const defA = (!a.ev.upsideUnlimited && !a.ev.downsideUnlimited) ? 0 : 1;
+          const defB = (!b.ev.upsideUnlimited && !b.ev.downsideUnlimited) ? 0 : 1;
+          if (defA !== defB) return defA - defB;
+          const rrA = a.ev.rewardRisk == null ? -1 : a.ev.rewardRisk;
+          const rrB = b.ev.rewardRisk == null ? -1 : b.ev.rewardRisk;
+          if (rrB !== rrA) return rrB - rrA;
+          return (b.ev.pop || 0) - (a.ev.pop || 0);
         }).slice(0, 10);
         const candidates = evaluated;
         const body = $('#algoBody');
         const money = (v) => v === null || v === undefined ? 'Unlimited' : '₹' + Math.round(v).toLocaleString('en-IN');
-        body.innerHTML = candidates.length ? candidates.map(({ t, ev }) => `<tr>
-            <td><strong>${pfEsc(t.name)}</strong><br><span class="muted">${ev.modeledCount ? '~model' : 'live/last-close'} pricing · expiry ${pfEsc(state.expiry || '--')}</span></td>
+        window.__algoCandidates96 = candidates; /* adjust96 exact evaluated legs for Load */
+        body.innerHTML = candidates.length ? candidates.map(({ t, ev }, ci96) => `<tr>
+            <td><strong>${pfEsc(t.name)}</strong>${/Profit Breakout.*Hedge/.test(t.name) ? '<br><span class="negative"><b>' + pfEsc(window.__PB_WARN95 || '') + '</b></span>' : ''}<br><span class="muted">${ev.modeledCount ? '~model' : 'live/last-close'} pricing · expiry ${pfEsc(state.expiry || '--')}</span><br><span class="muted">${pfEsc(ev.legs.map((l) => l.action + ' ' + l.qty + '× ' + l.type + ' ' + Number(l.strike).toLocaleString('en-IN') + ' @₹' + Number(l.entryPrice || 0).toFixed(2)).join(' · '))}</span></td>
             <td class="num">${t.legs.length}</td>
-            <td class="num">${ev.pop === null ? '--' : ev.pop.toFixed(1)}%</td>
+            <td class="num">${ev.pop === null ? '--' : ev.pop >= 99.5 ? '— ≥99.5% suppressed' : ev.pop.toFixed(1) + '%'}</td>
             <td class="num">₹${Math.round(ev.netPremium).toLocaleString('en-IN')}</td>
             <td class="num positive">${money(ev.maxProfit)}</td>
             <td class="num negative">${money(ev.maxLoss)}</td>
             <td class="num">${ev.breakevens.length ? ev.breakevens.map(be => Math.round(be).toLocaleString('en-IN')).join(' / ') : '--'}${ev.nearestBeDist != null ? `<br><span class="muted">${Math.round(ev.nearestBeDist).toLocaleString('en-IN')} pts nearest</span>` : '<br><span class="muted">no BE</span>'}<br><span class="muted">${(!ev.upsideUnlimited && !ev.downsideUnlimited) ? 'defined risk' : 'TAIL RISK (unlimited)'}</span></td>
-            <td><button class="btn small primary" onclick="loadStrategyFromBacktest('${t.name.replace(/'/g, "\\'")}')" style="padding:2px 6px; font-size:10px;">Load</button></td>
+            <td><button class="btn small primary" data-algo-load96="${ci96}" style="padding:2px 6px; font-size:10px;">Load exact legs</button></td>
           </tr>`).join('')
           : `<tr><td colspan="8">No priced candidate passes these filters at the selected expiry — Nearest BE ${algoMinBe89 == null ? 'off' : algoMinBe89 + ' pts'}–${algoMaxBe89 == null ? 'off' : algoMaxBe89 + ' pts'} from spot, Max Profit ≥ ${algoMinMaxP89 == null ? 'off' : '₹' + algoMinMaxP89.toLocaleString('en-IN')}, Net Credit ≥ ${algoMinCredit89 == null ? 'off' : '₹' + algoMinCredit89.toLocaleString('en-IN')}. Relax/clear a bound (empty = off) or load that expiry chain. Nothing is estimated from template targets.</td></tr>`;
         $('#algoInsight').textContent = `Found ${candidates.length} priced opportunities matching: ${view} view, ${risk} risk, ${dir} bias, POP ≥${minPop}% (~model POP, not a win rate), ≤${maxLegs} legs, Nearest BE ${algoMinBe89 == null ? 'off' : algoMinBe89 + ' pts'}–${algoMaxBe89 == null ? 'off' : algoMaxBe89 + ' pts'} from spot, Max Profit ≥ ${algoMinMaxP89 == null ? 'off' : '₹' + algoMinMaxP89.toLocaleString('en-IN')}, Net Credit ≥ ${algoMinCredit89 == null ? 'off' : '₹' + algoMinCredit89.toLocaleString('en-IN')} (research/model filter, not validated). Spot ${Math.round(spot).toLocaleString('en-IN')}, expiry ${state.expiry || '--'}; credit/max/BE are expiry extremes at live-or-~model entry prices, not backtest results.`;
         $('#algoInsight').className = 'status-line';
       }
       $('#algoFindBtn')?.addEventListener('click', findTradeOpportunities);
+      /* adjust96 Load exact evaluated legs (strikes/prices shown), not a
+         re-anchored template load that could differ from the row. */
+      $('#algoBody')?.addEventListener('click', (e) => {
+        const btn = e.target.closest ? e.target.closest('[data-algo-load96]') : null;
+        if (!btn) return;
+        const cand = (window.__algoCandidates96 || [])[Number(btn.getAttribute('data-algo-load96'))];
+        if (!cand) { toast('Finder results are stale — re-run Find, then Load.'); return; }
+        state.legs = cand.ev.legs.map((l) => ({ action: l.action, type: l.type, strike: Number(l.strike), qty: Number(l.qty) || 1,
+          entryPrice: Number(l.entryPrice), entryPriceManual: true, entryPriceTyped: false, entryIv: null, expiry: l.expiry || state.expiry }));
+        clearSelectedStrategy();
+        renderAll();
+        if (window.__revealLoaded87) window.__revealLoaded87('Finder exact legs', true);
+        toast('Loaded exact finder legs for "' + cand.t.name + '" as custom legs at the evaluated strikes/prices — no card management armed.');
+      });
       $('#algoBePresetBtn')?.addEventListener('click', () => { const set89=(id,v)=>{const e=document.getElementById(id); if(e)e.value=v;}; set89('algoMinBeDist','1300'); set89('algoMaxBeDist','1500'); set89('algoMinMaxProfit','15000'); findTradeOpportunities(); });
       $('#algoBeClearBtn')?.addEventListener('click', () => { ['algoMinBeDist','algoMaxBeDist'].forEach(id=>{const e=document.getElementById(id); if(e)e.value='';}); });
       $('#algoBeResetBtn')?.addEventListener('click', () => { const a=document.getElementById('algoMinBeDist'),b=document.getElementById('algoMaxBeDist'); if(a)a.value='1300'; if(b)b.value='1500'; });
@@ -26029,7 +26276,7 @@ window.runStrategyComparison = function() {
       });
       return '<tr><td><strong>' + m + '</strong></td>' + vals.map(v=>'<td class="num">' + v + '</td>').join('') + '</tr>';
     }).join('') + '</tbody></table>';
-  const basis = '<div style="font-size:11px; color:var(--muted); margin-bottom:6px;">Priced at ' + pfEsc(state.expiry || '—') + ' (' + Math.round(years * 365) + ' DTE), ATM IV ' + (vol * 100).toFixed(1) + '% — ~model premiums at current spot/IV (IV source: ' + (chainAtmIvDecimal(state.chain, state.expiry) === null ? 'default 15% — not live' : pfEsc(PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label)) + ').</div>';
+  const basis = '<div style="font-size:11px; color:var(--muted); margin-bottom:6px;">Priced at ' + pfEsc(state.expiry || '—') + ' (' + Math.round(years * 365) + ' DTE), ATM IV ' + (vol * 100).toFixed(1) + '% — ~model premiums at current spot/IV (IV source: ' + (chainAtmIvDecimal(state.chain, state.expiry) === null ? 'default 15% — not live' : pfEsc(PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).label)) + ').</div>';
    const badge = (label, row, value) => row ? '<span style="display:inline-flex;align-items:center;gap:4px;padding:5px 8px;border:1px solid var(--border);border-radius:999px;background:var(--panel-alt);font-size:10.5px;"><strong>' + label + '</strong> ' + pfEsc(row.name) + ' <span style="color:var(--muted);">(' + value + ')</span></span>' : '';
    const summary = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;">' +
      badge('Max profit', bestProfit, bestProfit ? '+' + Math.round(bestProfit.maxProfit).toLocaleString('en-IN') : '') +
@@ -26075,18 +26322,19 @@ window.runAIRecommendations = function() {
   }).sort((a,b) => b.score - a.score);
   const top3 = scored.slice(0, 3);
   const unsuit = scored.filter(s => s.unsuitable.length).slice(0, 5);
+  const esc96 = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let html = '<h4 style="margin:0 0 6px;">Top Recommendations</h4>';
   top3.forEach((s, i) => {
     html += '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:6px;">' +
-      '<div style="font-weight:700;">' + (i+1) + '. ' + s.name + ' <span style="color:#3b82f6;">(Score ' + s.score.toFixed(0) + ', POP ' + (s.pop||'--') + '%)</span></div>' +
-      '<div style="font-size:10.5px; color:var(--muted); margin-top:2px;">Suitable for ' + regime + ' regime at VIX ' + (vix === null ? 'n/a' : vix.toFixed(1)) + '.</div>' +
+      '<div style="font-weight:700;">' + (i+1) + '. ' + esc96(s.name) + ' <span style="color:#3b82f6;">(Score ' + s.score.toFixed(0) + ', POP ' + (s.pop||'--') + '%)</span></div>' +
+      '<div style="font-size:10.5px; color:var(--muted); margin-top:2px;">Suitable for ' + esc96(regime) + ' regime at VIX ' + (vix === null ? 'n/a' : vix.toFixed(1)) + '.</div>' +
       '</div>';
   });
   if (unsuit.length) {
     html += '<h4 style="margin:10px 0 6px;">Flagged Unsuitable</h4>';
     unsuit.forEach(s => {
       html += '<div style="background:#fdeaec; border:1px solid #f5c6cb; border-radius:6px; padding:6px 10px; margin-bottom:4px; font-size:11px;">' +
-        '<strong>' + s.name + '</strong>: ' + s.unsuitable.join('; ') + '</div>';
+        '<strong>' + esc96(s.name) + '</strong>: ' + esc96(s.unsuitable.join('; ')) + '</div>';
     });
   }
   document.getElementById('aiRecResult').innerHTML = html;
@@ -26108,9 +26356,9 @@ window.setUserMode = function(mode) {
   // the board never shows a blank pane.
   const hiddenTabs = m === 'beginner' ? ['futures', 'greeks', 'pnl', 'chain', 'table', 'backtest']
     : m === 'intermediate' ? ['futures', 'greeks', 'pnl', 'chain'] : [];
-  const activeTab = document.querySelector('.tab[aria-selected="true"]');
+  const activeTab = document.querySelector('.tab[data-tab][aria-selected="true"]');
   if (activeTab && hiddenTabs.includes(activeTab.dataset.tab)) {
-    document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', t.dataset.tab === 'payoff' ? 'true' : 'false'));
+    document.querySelectorAll('.tab[data-tab]').forEach((t) => t.setAttribute('aria-selected', t.dataset.tab === 'payoff' ? 'true' : 'false'));
     document.querySelectorAll('.tab-pane').forEach((pane) => { pane.hidden = pane.id !== 'viewPayoff'; });
   }
 };
@@ -30959,6 +31207,7 @@ var TOPICS=[
 ['Monte Carlo','analytics','Run Monte Carlo in Chart Enhancements for the P&L distribution of loaded legs; MC 20x in Day-by-Day Backtest replays 20 paths. Model simulation, not a forecast - check worst path and drawdown, not only the mean.'],
 ['Keyboard shortcuts','trade','Ctrl+K search help. ? opens help. 1-9,0,a,p,s,m switch tabs. Esc closes help.'],
 ['Guide \u00a7147: backtest defects + Study Guide (adjust95)','backtest','STUDY GUIDE panel in Backtest (near All trades) explains row/detail/payoff/day-by-day, entry year/month filters, entry-date cumulative + overlapping capital (~7 concurrent sets, est. margin not SPAN), stored vs computed, identical LR=D1=D4=A9=A11 counted 5x with unique-structures subtotal (480 beside 864), PB Hedge stored +4,67,387/77.2% NOT reproduced (scenario +4,074/48.9%, computed +1,48,695/44.8%; stored unchanged, ranking/Best-Now caution), data provenance (485 obs 484+1 carried 0 interpolated, synthetic pre-Sep-2025 Tuesdays, tail snapshots/Yahoo not bhavcopies, matched-quote % named), costs with NO income tax (after full costs relabel everywhere), study checklist. Fixes: incomplete future expiry never settles at last close; generic entry priced at actual 46/47 DTE; managed holiday expiry intrinsic settlement; scenario intrinsic/0.05 tick floor; A11 split-IV + Replay conditional legs wired; explicit exitDte 0; methodology next-bar/Sharpe/ELM corrected; year-filter listener order; refresh guard explicit allowlist (Play-all/simulator/per-strategy poll/quotes gate run on stale/weekend); detailPos cleared on filter/rerun with disabled Prev/Next; strategy filter preserved on rerun; CSV exact paise + BOM + provenance header; search strike commas optional; payoff canvas 360 draw = CSS height; Computed trade P&L label; no +variant title. Stored validated figures unchanged (zero). Paper only.'],
+['Guide \u00a7148: defect round (adjust96)','builder','Hide/Restore exposed; Dashboard exec-hero + Optimizer free-suggest visible in owning tabs; tab selectors scoped to data-tab; refresh guard one repaint on open->closed/IST-midnight + user monitors labelled paused; XSS expiry/snapshot/names + CSV formula guard; CSP/frame SAMEORIGIN server+meta; paper expired hedge settlement-spot pending (never current spot), manual close stale confirm, save-failure rollback, schema normalize, closed metrics with no open trade, banked-inclusive target/stop basis, identity signature ISO+entry; advisor MTM-null no call, cumulative banked, Undo split-IV, deleted validated gate + PB warning, hedge tranches/main-strike/expired; backtest front-expiry payoff/BE, detail title per row, stale detail hides, cumulative basis labels, cache-key hash, TZ-safe grouping, canonical unique signature; optimizer load expiry + stale block, BE credit label, finder ranking/exact legs/POP guard, roll Score cell removed; Ratio/Ladder atomic sync + ISO year + badge, Ladder buffer=tail/true max/dynamic range/reset; dead selectors removed. Stored validated figures unchanged (zero). Paper only.'],
 ['Guide \u00a7146: adjustment defects fixed (adjust92)','trade','Classify: 1:4 + weekly hedge is a ratio with a front hedge (never a calendar rolling the main short); defined BUY1/SELL4/BUY3 is a defined ratio (never a vertical buying inside the wing). Auto rules net ALL main-expiry CE for naked qty, defined wing gets no extra hedge, shift moves the main buy below the short (not the wing) and stays reachable with a hedge present, insufficient hedge tops up, hedge expiry DTE>=1. Backtest plan skips holiday triggers to the next observed day, entry credit is the fixed original main-expiry credit excl. hedge, book80/stop are gross like scenario/paper and book80 needs day>7 on paper too. Expired paper weekly hedge cash-settles at intrinsic, is removed and banked, unblocking stop/book. Roll comparator Apply is stale-guarded (identity/prices/realized/lot/settings unchanged, else block + rerender) and builder Apply creates Undo. Costs are qty-weighted per lot-unit and banked is net of costs on close/roll/comparator/preview (second preview cumulative); lot identity UI vs trade blocks booking; auto hedge/shift/roll blocked on ~model/weekend like close-all; save while a preview is loaded is blocked; advisor partial MTM is unavailable, never a partial sum; scenario partial-close over qty errors (no clamp), holiday adjustment executes next observed or errors, SL-day hedge settlement is banked; auto-plan signature covers expiry/entry/spot/IV/lot/slippage/settings; edit-expiry shifts front legs preserving offset; preview Undo restores conditional stash; suggested Load creates Undo. Stored validated figures unchanged (zero); modelled ~ never live; paper only, no real order. Anti-refresh: no page reload; 60s auto chain refresh is single-flight, pauses hidden/market-closed/while editing, backs off on failure, unchanged payload repaints nothing, skeletons only on first load, panels repaint only changed HTML, scroll/focus/typed inputs preserved, canvas resizes only on real size change, pills fade opacity only with hysteresis.'],
 ['Guide \u00a7145: weekly measure, deploy win gate, stale chain/portfolio safety (adjust85)','chain','Weekly Strangle rows keep their Weekly 7-DTE entry measure everywhere (dashboard, summary and Power BI CSV) and are never labelled 45-DTE after full costs (no income tax); the 90.1% weekly win stays weekly. Deploy Yes now requires stored win at least 75% AND profit on the row named measure (45-DTE after full costs (no income tax) or rolling, named in the reason); below 75%, unprofitable or unknown win is Deploy No, while Managed 1:4 82.6% and Profit Breakout Hedge 77.2% (both 45-DTE after full costs (no income tax)) can still be Yes when fresh, in 38-52 DTE band and other gates pass. On a stale/last-close chain the Executive Summary and Best-Now are preview-only: Deploy Unknown, no BEST TO DEPLOY, confidence heuristic/unvalidated or suppressed, spot/PCR marked ~last close, volatility labelled VIX. Option Chain shows its own freshness line inside the tab; stale LTP/IV are ~last close, missing LTP is an em dash not 0.00, flat Change 0.00 is not missing, Refresh/OI wording is neutral chain unless actually live, and the chain expiry control is labelled Strategy expiry - moves and reprices legs with a toast naming the new expiry. Chain B/S toast names BUY/SELL 1x strike CE/PE expiry at the exact entry price and basis (live/last close/~model) plus view-in-builder hint. Greeks: Gamma shows more decimals, Theta is rupees/day, Vega rupees/IV-pt, ITM Prob is approx |delta| and duplicates the Greek ITM column when selected. Dashboard strip marks ATM IV/VIX/PCR/Max Pain/Expected Range ~last close when stale and futures stays Unavailable - no futures feed. PCR wording is one labelled heuristic (PCR over 1.3 = put-OI heavy, contrarian caution, no auto legs, no invented pin probability). Portfolio mixed-expiry aggregate max profit/loss and expiry P&L are n/a (mixed expiry - per-expiry groups below), never single-expiry intrinsic as exact; net premium says credit received/debit paid, fallback spot is labelled, realized excludes unpriced closed rows when any, bare dashes are labelled, delta shows decimals. Portfolio Close confirms price basis and IST date, LTP 0/missing/bounds-stale is unpriced (never fake rupee-0 exit), Remove confirms, Add-current duplicate structure warns with no duplicate and FUT legs are warned as excluded. Floating Summary/Jumps/Top/Help fade smaller and click-through over chain/portfolio tables; Summary hover/focus restores opacity and click while dimmed, dimmed Top/Help stay click-through over tables. Bounds-stale LTP keeps its ~ even on a live chain (fresh LTP plain, both chain views); market-closed counts as stale for Executive Summary, Best-Now and Deploy exactly as on the Option Chain, so surfaces agree after the close and genuinely live fresh data is unchanged; the async dashboard VIX carries the (last close) suffix when stale like the other dashboard values. Dashboard stored-figures equity/monthly placeholders say no backtest run yet, not dead charts. Stored validated figures unchanged; modelled ~ never live; paper only, no real order.'],
 ['Guide \u00a7144: paper adjustments atomic, ledger, preview undo (adjust84)','paper','Auto and manual paper adjustments are atomic: if any leg cannot be priced, the paper trade is unchanged (legs, banked P&L and status) and the message says so. Manual Book in Paper writes exact closed/opened leg strings (BUY/SELL qty strike type expiry @ price, source) in the ledger, deducts the same est. costs as auto (₹20/leg + 0.5pt slippage per lot-unit), and close-all booking records realized close P&L with entry/close nets and keeps closed legs recoverable. Load preview never overwrites your saved builder legs: the original legs and Undo are persisted, so reload restores the preview with Undo available (close-all preview does not write an empty tombstone). Preview detection is by leg structure (action/type/strike/qty/expiry) only, so chain repricing drifting a preview entry price never destroys Undo or publishes the preview over the saved original; only loading a structurally different strategy clears the stale Undo. Booking is blocked while a preview is loaded (Undo first, then book from original legs), when paper legs differ from builder legs in action/strike/qty/expiry/entry price, or when any adjustment leg price is missing (preview is estimate-only at the ~₹0.05 model floor, never booked with a null entry). Paper headings say live only in market hours with a live chain; otherwise last close — not live. Cashflow reads net credit ₹X (received) / net debit ₹X (paid), never a negative debit. Adjustment LOAD column stays pinned at the right (scroll → for LOAD if the table overflows) and floating pills fade click-through over adjustment/paper tables. Stored validated figures govern (measure named per row, e.g. 45-DTE after full costs (no income tax)). Paper only — no real order.'],
@@ -31236,7 +31485,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD90='adjust95/master-fix'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD90='adjust96'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -31267,7 +31516,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust95/master-fix | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust96 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -31813,7 +32062,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     return '45';
   }
   function csv69(rows){
-    function q(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
+    function q(v){v=String(v==null?'':v);if(/^\s*[=+\-@\t\r]/.test(v)&&!/^\s*-?\d+(\.\d+)?\s*$/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;} /* adjust96 formula guard */
     var head=['Rank','Strategy','InvestmentINR','TotalReturnINR','AvgPerTradeINR','ROIPerTradePct','AnnualizedPct','WinPct','Trades','Measure','Decision','DeployToday'];
     return [head.join(',')].concat(rows.map(function(x){return [x.displayRank69||'',x.name,x.margin==null?'':Math.round(x.margin),Math.round(x.profit),Number.isFinite(x.avg)?Math.round(x.avg):'',Number.isFinite(x.perTradeROI)?(x.perTradeROI*100).toFixed(2):'',Number.isFinite(x.ann)?x.ann.toFixed(2):'',Number.isFinite(x.win)?x.win.toFixed(1):'',x.trades,x.measure,x.decision,x.deployToday].map(q).join(',');})).join('\n');
   }
@@ -33010,7 +33259,7 @@ window.__revealLoaded87=function(name,force){
   },90);
   return true;
 };
-window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust95/master-fix'};
+window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust96'};
 })();
 </script>
 <style id="stable92">

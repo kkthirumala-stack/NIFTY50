@@ -11,8 +11,15 @@ test('master provenance: stale quote + chain age never call weekend live', () =>
   assert.equal(P.isStaleQuote('CE', 25600, 25600, 30 / 365, 200), false);
   const sat = P.chainAgeLabel('04-Dec-2026 15:40:14', new Date('2026-12-05T10:00:00+05:30'));
   assert.equal(sat.stale, true); assert.match(sat.label, /Friday close/); assert.match(sat.label, /not live/);
-  const live = P.chainAgeLabel('04-Dec-2026 15:40:14', new Date('2026-12-04T15:45:00+05:30')) // adjust36 IST;
-  assert.equal(live.stale, false);
+  // adjust93/96: after the 15:30 close a fresh stamp is NOT live (the
+  // adjust36 same-day<=20min rule and the 15:35 grace are gone — chainAge
+  // and istMarketOpen share the 15:30 bound).
+  const afterClose = P.chainAgeLabel('04-Dec-2026 15:40:14', new Date('2026-12-04T15:45:00+05:30'));
+  assert.equal(afterClose.stale, true); assert.match(afterClose.label, /not live/);
+  const grace = P.chainAgeLabel('04-Dec-2026 15:32:00', new Date('2026-12-04T15:33:00+05:30'));
+  assert.equal(grace.stale, true, '15:32 stamp read 15:33 is stale, no 15:35 grace');
+  const live = P.chainAgeLabel('04-Dec-2026 15:20:14', new Date('2026-12-04T15:25:00+05:30'));
+  assert.equal(live.stale, false); assert.match(live.label, /live chain/);
   assert.equal(P.markValue('100', 'model'), '~100');
   assert.equal(P.markValue('100', 'live'), '100');
 });
@@ -133,7 +140,7 @@ test('master2 classic defects: state-aware live, one toggle set, calendar past s
   const classic = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
   assert.match(classic, /function chainIsLive\(\)/);
   assert.match(classic, /PAPER TRADE \(last close\)/);
-  assert.match(classic, /P&L \(MTM, last close\)/);
+  assert.match(classic, /paper P&L \(last close\)/, 'adjust84/85 heading replaced the old P&L (MTM, last close) label; state-aware live/last-close kept');
   assert.doesNotMatch(classic, /Spot at live price|IV at live level|today's chain/);
   assert.match(classic, /hideToggles: true/, 'payoff helper toggles hidden — checkboxes are the one set');
   assert.match(classic, /modeledPnlAt\(x, number\(\$\('#scenarioDte'\)\.value\)/, 'pin/readout uses tooltip scenario inputs');

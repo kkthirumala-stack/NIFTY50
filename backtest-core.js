@@ -56,7 +56,10 @@
     return '';
   }
   function annotateMarkIv(observations, fallbackIv = math.CONFIG.DEFAULT_IV) {
-    const list = [...(observations || [])].sort((a, b) => String(a.iso).localeCompare(String(b.iso)));
+    // adjust93 (M4): clone — annotating must not mutate the caller's
+    // observation objects (a shared series gained markIv fields and a
+    // second call with a different fallback silently rewrote them).
+    const list = [...(observations || [])].map((o) => ({ ...o })).sort((a, b) => String(a.iso).localeCompare(String(b.iso)));
     const reliable = [];
     const median59 = (vals) => { const a = [...vals].sort((x, y) => x - y); return a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2; };
     for (const o of list) {
@@ -89,14 +92,26 @@
   // stale/untraded print, not a mark: below intrinsic (by more than a
   // tick) or above the underlying/strike cap. Reject it so the caller
   // falls back to the labelled model price instead of booking phantom P&L.
-  function quotePlausible59(type, strike, value, spot) {
-    if (!Number.isFinite(value) || value < 0) return false;
+  // adjust93 (H1): bounds are DISCOUNTED — a PE can legitimately trade
+  // far below undiscounted intrinsic (26000PE, spot 24000, 1y: floor
+  // ~364, not 2000) and its cap is K*e^-rT, not K. `years` is time to
+  // the quote's expiry; omitted/invalid years = expiry-day bounds.
+  function quotePlausible59(type, strike, value, spot, years, rate = math.CONFIG.RISK_FREE_RATE) {
+    const v = (value === null || value === undefined || value === '') ? NaN : Number(value);
+    if (!Number.isFinite(v) || v < 0 || (type !== 'CE' && type !== 'PE')) return false;
     if (!Number.isFinite(spot) || spot <= 0 || !Number.isFinite(strike) || strike <= 0) return true;
-    const intrinsic = type === 'CE' ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
-    const cap = type === 'CE' ? spot : strike;
-    const tol = Math.max(0.1, intrinsic * 0.005);
-    return value >= intrinsic - tol && value <= cap + tol;
+    const y = Number.isFinite(Number(years)) && Number(years) > 0 ? Number(years) : 0;
+    const r = Number.isFinite(Number(rate)) ? Number(rate) : math.CONFIG.RISK_FREE_RATE;
+    const discK = strike * Math.exp(-r * y);
+    const lower = type === 'CE' ? Math.max(0, spot - discK) : Math.max(0, discK - spot);
+    const cap = type === 'CE' ? spot : discK;
+    const tol = Math.max(0.1, lower * 0.005);
+    return v >= lower - tol && v <= cap + tol;
   }
+  const yearsBetween93 = (fromIso, toIso) => {
+    const a = Date.parse(fromIso), b = Date.parse(toIso);
+    return Number.isFinite(a) && Number.isFinite(b) ? Math.max(0, (b - a) / DAY / 365) : 0;
+  };
 
   function parseCsv(text, fallbackIv = math.CONFIG.DEFAULT_IV) {
     const records = [];
@@ -135,9 +150,9 @@
     const ivColCe    = col('ceiv', 'calliv', 'ceimpliedvolatility');
     const ivColPe    = col('peiv', 'putiv', 'peimpliedvolatility');
     const ivCols = [ivColMain, ivColCe, ivColPe];
-    const sourceCol = col('source', 'datasource', 'spotSource');
+    const sourceCol = col('source', 'datasource', 'spotsource'); // adjust93 header is normalised lowercase — 'spotSource' never matched (dead)
     const strikeCol = col('strike', 'strikeprice');
-    const typeCol = col('optiontype', 'optiontype', 'instrumenttype', 'type');
+    const typeCol = col('optiontype', 'instrumenttype', 'type');
     const closeCol = col('close', 'closingprice', 'settleprice', 'ltp', 'lastprice');
     if (dateCol < 0 || spotCol < 0) throw new Error('CSV requires an observation Date and a NIFTY Spot column. Expiry and IV are optional.');
 
@@ -164,7 +179,7 @@
       const peIv = Number.isFinite(peIvRaw) ? peIvRaw : ceIv;
       const atmIv = ceIv && peIv ? (ceIv + peIv) / 2 : (ceIv || iv);
       const srcRaw = sourceCol >= 0 ? (row[sourceCol] || '').trim().toLowerCase() : '';
-      const src = srcRaw || (expiry && expiry === iso ? 'observed' : 'interpolated');
+      const src = srcRaw || 'unknown'; // adjust93 (M6): no source column = unknown provenance, never invented observed/interpolated
       const previous = observations.get(iso);
       // IV provenance: for multi-strike chain CSVs the first row of a date is
       // usually a far strike whose IV carries skew. Keep replacing the day's
@@ -191,7 +206,7 @@
       if (expiry && type && Number.isFinite(strike) && strike > 0 && Number.isFinite(close) && close >= 0) {
         // A stale 0 close on an in-the-money leg is missing data, not a real
         // free option: never let it overwrite/be stored as an observed quote.
-        if (quotePlausible59(type, strike, close, spot)) {
+        if (quotePlausible59(type, strike, close, spot, yearsBetween93(iso, expiry))) {
           optionQuotes[`${iso}|${expiry}|${type}|${strike}`] = close;
         }
       }
@@ -237,9 +252,11 @@
     for (const observation of (additional.observations || [])) observations.set(observation.iso, observation);
     for (const observation of (primary.observations || [])) {
       const previous = observations.get(observation.iso);
-      observations.set(observation.iso, previous && !observation.hasIv && previous.hasIv
+      let merged93 = previous && !observation.hasIv && previous.hasIv
         ? { ...observation, iv: previous.iv, ceIv: previous.ceIv, peIv: previous.peIv, hasIv: true }
-        : observation); // primary wins on spot/source
+        : { ...observation };
+      if (previous && (!merged93.source || merged93.source === 'unknown') && previous.source && previous.source !== 'unknown') merged93.source = previous.source; // adjust93 M6
+      observations.set(observation.iso, merged93); // primary wins on spot, known provenance wins on source
     }
     const optionQuotes = { ...(additional.optionQuotes || {}) };
     // Primary source wins, except a stale 0 never overwrites a positive quote.
@@ -291,6 +308,18 @@
     return null;
   }
 
+  // adjust93 (M2) decision: an exit target AFTER the last observation
+  // is incomplete — full stop. The adjust95 provisional exception
+  // (expiry = next weekday after last close settles at that close,
+  // e.g. last Fri / expiry Mon) is removed: Monday may be a trading
+  // day whose data simply has not arrived. A holiday expiry settles
+  // at the previous close only when a LATER observation proves the
+  // expiry day was a holiday (exit target <= last observation).
+  const exitIncomplete93 = (series, exitTargetIso) => {
+    if (!series || !series.length || !exitTargetIso) return false;
+    return exitTargetIso > series[series.length - 1].iso;
+  };
+
   function historicalTrade(series, expiry, entryDte, exitDte) {
     const date = isoDay(expiry);
     if (!date || exitDte >= entryDte) return null;
@@ -300,31 +329,17 @@
     // `exitDte === 0 ? 0 : 4` demanded an exact observation on the expiry
     // day itself and skipped the 6 holiday expiries (86 vs 92 trades).
     const exit = spotOnOrBefore(series, shiftDay(date, -exitDte), 4);
-    // adjust95: an exit target after the last observation is an
-    // INCOMPLETE trade — spotOnOrBefore would settle it early at the
-    // last close (e.g. expiry 2026-12-22 settled at 2026-12-18).
-    // A holiday expiry INSIDE coverage still settles at the previous
-    // close (later observations prove the expiry day was a holiday).
-    const lastIso95 = series && series.length ? series[series.length - 1].iso : null;
-    // A holiday expiry whose previous close is the immediate prior
-    // weekday still settles (M2); missing weekday(s) between the last
-    // close and the exit target mean data has not reached it yet.
-    if (lastIso95 && exit && shiftDay(date, -exitDte) > lastIso95) {
-      let missingWeekday95 = false;
-      for (let d = shiftDay(exit.iso, 1); d < shiftDay(date, -exitDte); d = shiftDay(d, 1)) {
-        const wd = new Date(d + 'T00:00:00Z').getUTCDay();
-        if (wd > 0 && wd < 6) missingWeekday95 = true;
-      }
-      if (missingWeekday95) return null;
-    }
+    if (exitIncomplete93(series, shiftDay(date, -exitDte))) return null; // M2: exit must be <= last obs
     return entry && exit && entry.iso < exit.iso ? { entry, exit } : null;
   }
 
-  function optionQuoteAt(quotes, iso, expiry, type, strike, spot) {
+  function optionQuoteAt(quotes, iso, expiry, type, strike, spot, years) {
     if (!quotes || !iso || !expiry) return null;
     const key = `${iso}|${expiry}|${type}|${strike}`;
-    const value = quotes instanceof Map ? quotes.get(key) : quotes[key];
-    return quotePlausible59(type, Number(strike), value, Number(spot)) ? value : null;
+    const raw = quotes instanceof Map ? quotes.get(key) : quotes[key];
+    const value = (raw === null || raw === undefined || raw === '') ? null : Number(raw);
+    const y = years === undefined ? yearsBetween93(iso, expiry) : years;
+    return value !== null && quotePlausible59(type, Number(strike), value, Number(spot), y) ? value : null;
   }
 
   /**
@@ -343,7 +358,9 @@
     const list = Array.isArray(snapshots) ? snapshots : (snapshots ? [snapshots] : []);
     const quotes = {};
     for (const snap of list) {
-      if (!snap || !snap.date || !snap.expiry || !Array.isArray(snap.strikes)) continue;
+      if (!snap || !Array.isArray(snap.strikes)) continue;
+      const snapIso93 = isoDay(snap.date), snapExp93 = isoDay(snap.expiry);
+      if (!snapIso93 || !snapExp93) continue;
       for (const row of snap.strikes) {
         const strike = Number(row && row.strike);
         if (!Number.isFinite(strike) || strike <= 0) continue;
@@ -357,10 +374,9 @@
         // (4 Dec 2026: 25 CE + 25 PE stored as 0, incl. deep-ITM CE 22050.)
         // A 0 on a worthless (zero-intrinsic) leg is a legitimate LTP.
         const spot = Number(snap.spot);
-        const ceIntrinsic = Number.isFinite(spot) && spot > 0 ? Math.max(0, spot - strike) : 0;
-        const peIntrinsic = Number.isFinite(spot) && spot > 0 ? Math.max(0, strike - spot) : 0;
-        if (quotePlausible59('CE', strike, ce, spot)) quotes[`${snap.date}|${snap.expiry}|CE|${strike}`] = ce;
-        if (quotePlausible59('PE', strike, pe, spot)) quotes[`${snap.date}|${snap.expiry}|PE|${strike}`] = pe;
+        const yrs93 = yearsBetween93(snapIso93, snapExp93);
+        if (quotePlausible59('CE', strike, ce, spot, yrs93)) quotes[`${snapIso93}|${snapExp93}|CE|${strike}`] = ce;
+        if (quotePlausible59('PE', strike, pe, spot, yrs93)) quotes[`${snapIso93}|${snapExp93}|PE|${strike}`] = pe;
       }
     }
     return quotes;
@@ -387,20 +403,27 @@
       const legYears = legExpiry && entryIso ? Math.max(0, (Date.parse(legExpiry) - Date.parse(entryIso)) / DAY / 365) : years;
       const quote = repriceEntry ? optionQuoteAt(quotes, entryIso, legExpiry, type, strike, startSpot) : null;
       const legVol = splitVols ? (type === 'CE' ? splitVols.ce : splitVols.pe) : vol;
-      return { action, type, strike, qty, expiry: legExpiry, entryPrice: quote ?? (observed ? premium : price(type, startSpot, strike, legYears, legVol, rate)), entryPriceSource: quote != null ? 'historical' : 'model' };
+      return { action, type, strike, qty, expiry: legExpiry, entryPrice: quote ?? (observed ? premium : price(type, startSpot, strike, legYears, legVol, rate)), entryPriceSource: quote != null ? 'historical' : observed ? 'entry' : 'model' }; // adjust93 supplied entry is not a model price
     });
   }
 
-  const price = (type, spot, strike, years, vol, rate) => {
-    // adjust95 intrinsic/tick floor, same as managedMark/generic engine:
-    // at expiry exact intrinsic (worthless = 0, no tick floor — it
-    // cash-settles, no closing order); before expiry a model mark is
-    // never below intrinsic and never below the ₹0.05 tick (a far-OTM
-    // BS price of ₹0.001 displayed ₹0.00 and understated closing cost).
-    const intrinsic95 = type === 'CE' ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
-    if (!(years > 0)) return intrinsic95;
-    const px95 = math.optionModelPrice(type, spot, strike, years, vol, rate);
-    return Math.max(intrinsic95, Number.isFinite(px95) ? px95 : 0, 0.05);
+  const price = (type, spot, strike, years, vol, rate = math.CONFIG.RISK_FREE_RATE) => {
+    // adjust93 (H1+M3): invalid inputs price as null, never a fabricated
+    // intrinsic/tick number. The pre-expiry floor is the DISCOUNTED
+    // intrinsic (CE max(S-Ke^-rT,0), PE max(Ke^-rT-S,0)) — the old
+    // undiscounted floor overstated a 1y ITM PE by ~650 pts vs BS.
+    // At expiry exact intrinsic (worthless = 0, no tick floor — it
+    // cash-settles); before expiry never below the ₹0.05 tick.
+    if ((type !== 'CE' && type !== 'PE') || !Number.isFinite(spot) || spot <= 0
+      || !Number.isFinite(strike) || strike <= 0 || !Number.isFinite(years) || years < 0
+      || !Number.isFinite(rate) || rate < -1 || rate > 1) return null;
+    if (years === 0) return type === 'CE' ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
+    if (!Number.isFinite(vol) || vol < 0) return null;
+    const px93 = math.optionModelPrice(type, spot, strike, years, vol, rate);
+    if (px93 === null || !Number.isFinite(px93)) return null;
+    const discK93 = strike * Math.exp(-rate * years);
+    const floor93 = type === 'CE' ? Math.max(0, spot - discK93) : Math.max(0, discK93 - spot);
+    return Math.max(floor93, px93, 0.05);
   };
 
   function scenario({ legs, start, end, startSpot, vol, lotSize, slippage, brokerage = 20, rate = math.CONFIG.RISK_FREE_RATE, drift = 0, sample, series, quotes, repriceEntry = false, stopLossPct = 0, profitTargetPct = 0, fullCosts = false, conditionalLegs = null, splitIv = false, adjustments = null }) {
@@ -415,7 +438,7 @@
     // If historical series is provided, automatically pull startSpot and vol from series on start date
     let entryObs = null;
     if (series && Array.isArray(series) && series.length) {
-      annotateMarkIv(series, vol);
+      series = annotateMarkIv(series, vol); // adjust93 clone: use annotated copy
       entryObs = spotOnOrBefore(series, start);
       if (entryObs) {
         startSpot = entryObs.spot;
@@ -430,6 +453,9 @@
     }
     if (![stopLossPct, profitTargetPct].every(n => Number.isFinite(Number(n)) && Number(n) >= 0)) {
       throw new Error('Enter nonnegative stop-loss and profit-target percentages.');
+    }
+    if (!Number.isFinite(rate) || rate < -1 || rate > 1) {
+      throw new Error('Enter a valid risk-free rate (unpriced legs cannot be costed).');
     }
     if (!legs.length) throw new Error('Load a strategy with at least one option leg.');
     const dates = [];
@@ -460,14 +486,43 @@
     // even though the builder legs carry future expiry strings.
     const parsedLegExpiries = legs.map((leg) => isoDay(leg && leg.expiry) || null);
     const frontLegExpiry = parsedLegExpiries.filter(Boolean).sort()[0] || null;
-    const legExpiries = parsedLegExpiries.map((iso) => iso && frontLegExpiry
-      ? shiftDay(end, Math.round((Date.parse(iso) - Date.parse(frontLegExpiry)) / DAY)) : end);
+    const mainLegExpiry93 = parsedLegExpiries.filter(Boolean).sort().at(-1) || null;
+    // adjust93 (H2): anchor depends on structure. A front-expiry BUY
+    // hedge over a main-expiry structure anchors the MAIN expiry to
+    // `end` and the hedge before it; anchoring the front (hedge) to
+    // end pushed the main legs weeks past the scenario end. A true
+    // calendar (front SHORT, or long-calendar front buy matching a
+    // back sell at the same type/strike with no main buy that type)
+    // anchors the FRONT to end, far legs after it.
+    let anchorExpiry93 = frontLegExpiry;
+    if (frontLegExpiry && mainLegExpiry93 && frontLegExpiry < mainLegExpiry93) {
+      const frontLegs93 = legs.filter((l, i) => parsedLegExpiries[i] === frontLegExpiry);
+      const mainLegs93 = legs.filter((l, i) => parsedLegExpiries[i] === mainLegExpiry93);
+      const frontAllBuy93 = frontLegs93.length > 0 && frontLegs93.every((l) => l.action === 'BUY');
+      const mainHasSell93 = mainLegs93.some((l) => l.action === 'SELL');
+      const longCalendar93 = frontAllBuy93 && frontLegs93.every((fl) =>
+        mainLegs93.some((ml) => ml.action === 'SELL' && ml.type === fl.type && Number(ml.strike) === Number(fl.strike))
+        && !mainLegs93.some((ml) => ml.action === 'BUY' && ml.type === fl.type));
+      if (frontAllBuy93 && mainHasSell93 && !longCalendar93) anchorExpiry93 = mainLegExpiry93;
+    }
+    const legExpiries = parsedLegExpiries.map((iso) => iso && anchorExpiry93
+      ? shiftDay(end, Math.round((Date.parse(iso) - Date.parse(anchorExpiry93)) / DAY)) : end);
     const terms = resolveTerms(legs, startSpot, (Date.parse(end) - Date.parse(entryIso)) / DAY / 365, vol, rate, repriceEntry, quotes, entryIso, end, splitVols, legExpiries);
     const slipCost = (legList) => legList.reduce((n, leg) => n + slippage * lotSize * leg.qty, 0);
     // fullCosts: brokerage + STT + exchange + SEBI + stamp + GST via the shared FEES table, on entry AND on exit.
-    const costToOpen = (legList, asOf = entryIso) => fullCosts
-      ? math.computeStrategyCosts(legList, lotSize, legList.map(t => t.entryPrice), { brokerage, asOf }).totals.total + slipCost(legList)
-      : legList.reduce((n, leg) => n + brokerage + slippage * lotSize * leg.qty, 0);
+    // adjust96: price() returns null for unpriceable legs (invalid
+    // spot/IV/rate); computeStrategyCosts now throws on a null premium.
+    // Name the real defect here instead of surfacing that opaque throw
+    // (or, with fullCosts off, silently costing an unpriced leg).
+    const costToOpen = (legList, asOf = entryIso) => {
+      if (legList.some(t => t.entryPrice === null || t.entryPrice === undefined
+        || !Number.isFinite(Number(t.entryPrice)) || Number(t.entryPrice) < 0)) {
+        throw new Error('A leg could not be priced (unpriced) — check spot, IV and expiry inputs; no costs or P&L were computed for it.');
+      }
+      return fullCosts
+        ? math.computeStrategyCosts(legList, lotSize, legList.map(t => t.entryPrice), { brokerage, asOf }).totals.total + slipCost(legList)
+        : legList.reduce((n, leg) => n + brokerage + slippage * lotSize * leg.qty, 0);
+    };
     let entryCost = costToOpen(terms);
     const premiumRef = Math.abs(terms.reduce((sum, leg) => sum + leg.entryPrice * leg.qty * lotSize * (leg.action === 'BUY' ? 1 : -1), 0));
     const stopThreshold = premiumRef * (Number(stopLossPct) || 0) / 100;
@@ -632,17 +687,43 @@
         const t = terms[ti];
         const tExpiry = t.expiry || end;
         if (tExpiry <= iso && tExpiry < end) {
-          const intrinsic = t.type === 'CE' ? Math.max(0, spotNow - t.strike) : Math.max(0, t.strike - spotNow);
+          // adjust93 (M8): settle at the expiry-day spot — the last row
+          // on/before expiry (holiday expiry = previous close) — not at
+          // a later row's spot when expiry fell on a weekend/holiday
+          // gap with no row of its own.
+          const expiryRow93 = [...rows].reverse().find((r) => r.iso <= tExpiry);
+          const settleSpot93 = tExpiry === iso ? spotNow : (expiryRow93 ? expiryRow93.spot : spotNow);
+          const intrinsic = t.type === 'CE' ? Math.max(0, settleSpot93 - t.strike) : Math.max(0, t.strike - settleSpot93);
           const sign = t.action === 'BUY' ? 1 : -1;
           const realised = (intrinsic - t.entryPrice) * sign * t.qty * lotSize;
           bankedGross += realised;
-          const entry92 = { iso, scheduledIso: tExpiry, label: `Weekly hedge settled at expiry ${tExpiry}`, spot: spotNow, closed: [{ action: t.action === 'BUY' ? 'SELL' : 'BUY', type: t.type, strike: t.strike, qty: t.qty, expiry: tExpiry, price: intrinsic, priceSource: 'settlement', entryPrice: t.entryPrice, realisedGross: realised }], opened: [], realisedGross: realised, costs: 0, netCash: sign * intrinsic * t.qty * lotSize, bankedGross, settled: true };
+          const entry92 = { iso, scheduledIso: tExpiry, label: `Weekly hedge settled at expiry ${tExpiry}`, spot: settleSpot93, closed: [{ action: t.action === 'BUY' ? 'SELL' : 'BUY', type: t.type, strike: t.strike, qty: t.qty, expiry: tExpiry, price: intrinsic, priceSource: 'settlement', entryPrice: t.entryPrice, realisedGross: realised }], opened: [], realisedGross: realised, costs: 0, netCash: sign * intrinsic * t.qty * lotSize, bankedGross, settled: true };
           adjustmentLedger.push(entry92);
           settled.push(entry92);
           terms.splice(ti, 1);
         }
       }
       return settled;
+    };
+    // adjust93 (M8): patch a row after settlement so banked/ledger and
+    // cum P&L agree on THIS row. Delta corrects a weekend/holiday-gap
+    // expiry whose row mark used a later spot than settlement spot.
+    const patchSettlementRow93 = (row, settled) => {
+      if (!settled.length) return 0;
+      let delta93 = 0;
+      for (const entry of settled) {
+        const cl = entry.closed[0];
+        const mark93 = (row.legsData || []).find((l) => l.type === cl.type && l.strike === cl.strike && (l.expiry || end) === cl.expiry);
+        if (mark93) delta93 += entry.realisedGross - mark93.pnl;
+      }
+      row.bankedGrossPnl = bankedGross;
+      row.adjustmentsToday = (row.adjustmentsToday || []).concat(settled);
+      row.settledToday92 = settled;
+      if (delta93) {
+        row.cumGrossPnl += delta93; row.cumNetPnl += delta93;
+        row.dailyGrossPnl += delta93; row.dailyNetPnl += delta93;
+      }
+      return delta93;
     };
     let stage = 0; // shared adjustment stage for this trade (see comment above)
     let spot = startSpot, prevSpot = startSpot, prevNet = 0, prevGross = 0, peak = 0, maxDrawdown = 0;
@@ -682,9 +763,8 @@
           // carries the previous close forward ('carried-forward'), never
           // a straight-line interpolation.
           spotSource = histObs.iso === iso
-            ? (histObs.source === 'interpolated' ? 'interpolated' : histObs.source === 'carried' ? 'carried' : 'observed')
-            : series[0].iso > iso ? 'backfilled'
-            : series[series.length - 1].iso < iso ? 'carried-forward' : 'carried-forward';
+            ? (['interpolated', 'carried', 'unknown'].includes(histObs.source) ? histObs.source : 'observed')
+            : 'carried-forward'; // adjust93 unknown provenance stays unknown (M6); dead backfilled branch removed
         } else if (i) {
           const dt = (Date.parse(iso) - Date.parse(dates[i - 1])) / DAY / 365;
           spot *= Math.exp((drift - vol ** 2 / 2) * dt + vol * Math.sqrt(dt) * randSample());
@@ -773,11 +853,11 @@
         return { ...leg, dte: legDte, currentPrice, priceSource: quote != null ? 'historical' : 'model', pnl: (currentPrice - leg.entryPrice) * units,
           delta: g.delta * sign * leg.qty, gamma: g.gamma * units, theta: g.theta * units, vega: g.vega * units };
       });
-      const cumGrossPnl = bankedGross + legsData.reduce((n, leg) => n + leg.pnl, 0); // adjust61: banked realised + open marks
+      let cumGrossPnl = bankedGross + legsData.reduce((n, leg) => n + leg.pnl, 0); // adjust61: banked realised + open marks
       // Cost of closing everything at this day's marks. Legs expiring worthless need no closing order.
       let exitCost = 0;
       if (fullCosts) {
-        const closing = legsData.filter(l => !(((l.dte != null ? l.dte : dte) === 0) && (l.currentPrice === 0 || (l.expiry && l.expiry < end)))) // adjust61: weekly-hedge legs cash-settle at their expiry, no closing order; front-expiry cost convention unchanged
+        const closing = legsData.filter(l => !(((l.dte != null ? l.dte : dte) <= 0) && (l.currentPrice === 0 || (l.expiry && l.expiry < end)))) // adjust93 expired hedge (dte<0 after weekend expiry) cash-settles, no closing order
           .map(l => ({ action: l.action === 'BUY' ? 'SELL' : 'BUY', type: l.type, strike: l.strike, qty: l.qty, entryPrice: l.currentPrice }));
         exitCost = closing.length ? math.computeStrategyCosts(closing, lotSize, closing.map(l => l.entryPrice), { brokerage, asOf: iso }).totals.total + slipCost(closing) : 0;
       }
@@ -813,12 +893,7 @@
         // adjust92 SL/PT/close-all settlement bookkeeping: bank any
         // front leg expiring today before breaking (row cum P&L already
         // includes its intrinsic mark, so totals stay continuous).
-        const settled92 = settleExpired92(iso, spot);
-        if (settled92.length) {
-          row.bankedGrossPnl = bankedGross;
-          row.adjustmentsToday = (row.adjustmentsToday || []).concat(settled92);
-          row.settledToday92 = settled92;
-        }
+        patchSettlementRow93(row, settleExpired92(iso, spot));
         row.closedEarly = true;
         row.closeReason = closeReason;
         row.closeDay = i;
@@ -884,7 +959,11 @@
         }
       }
       // adjust61/92: legs expiring today cash-settle (see settleExpired92).
-      settleExpired92(iso, spot);
+      // adjust93 (M8): patch the row like the SL/PT path does — banked
+      // P&L and the settlement ledger entry belong on THIS row, not
+      // silently only in the next row's banked figure.
+      const delta93 = patchSettlementRow93(row, settleExpired92(iso, spot));
+      cumGrossPnl += delta93; cumNetPnl += delta93;
       rows.push(row);
       prevNet = cumNetPnl;
       prevGross = cumGrossPnl;
@@ -939,8 +1018,8 @@
    */
   function historicalTrades(hist, { strategy='short_straddle', lotSize=65, brokerage=20, slippage=0.5, step=50 }={}) {
     if(!['short_straddle','iron_condor','bull_call_spread','short_put'].includes(strategy)) throw new Error('Unknown strategy: '+strategy);
-    const { observations, expiries } = hist;
-    annotateMarkIv(observations || []);
+    const { expiries } = hist;
+    const observations = annotateMarkIv(hist.observations || []);
     if (!expiries || !expiries.length) return [];
     const r = 0.065, results = [];
     for (const exp of expiries) {
@@ -955,19 +1034,7 @@
       // exact observation on the expiry day.
       const entryObs = spotOnOrBefore(observations, entryIso, 4);
       const settleObs = spotOnOrBefore(observations, exp, 4);
-      // adjust95: never settle an expiry after the last observation at
-      // that last close — the trade is incomplete, not an expiry trade
-      // (2026-12-22 expiry vs 2026-12-18 last close). Holiday expiries
-      // inside coverage still settle at the previous close.
-      const lastIso95 = observations && observations.length ? observations[observations.length - 1].iso : null;
-      let incomplete95 = false;
-      if (lastIso95 && settleObs && exp > lastIso95) {
-        for (let d = shiftDay(settleObs.iso, 1); d < exp; d = shiftDay(d, 1)) {
-          const wd = new Date(d + 'T00:00:00Z').getUTCDay();
-          if (wd > 0 && wd < 6) incomplete95 = true; // missing weekday = data not there yet; immediate-prior-weekday = holiday expiry
-        }
-      }
-      if (!entryObs || !settleObs || incomplete95) continue;
+      if (!entryObs || !settleObs || exitIncomplete93(observations, exp)) continue; // adjust93 M2
       const sp=entryObs.spot, ss=settleObs.spot, iv=(entryObs.markIv||entryObs.iv)||0.15, T=Math.max(1,(Date.parse(isoDay(exp))-Date.parse(entryObs.iso))/DAY)/365;
       const atm=Math.round(sp/step)*step;
       // Use the shared Black-Scholes price (math.optionModelPrice via the
@@ -1009,6 +1076,7 @@
         payoff=Math.max(0,atm-ss)*effLotSize;
         legsDef=[{action:'SELL',type:'PE',strike:atm,qty:1,entryPrice:peP}];
       }
+      if (legsDef.some(l => l.entryPrice === null || !Number.isFinite(l.entryPrice))) continue; // adjust96 unpriced leg: skip this expiry, never cost it as 0 / throw
       const legs = legsDef.length;
       // Full statutory costs via the shared engine: entry legs as traded, plus
       // flipped closing legs at settlement premiums (worthless expiry legs
@@ -1043,8 +1111,8 @@
    * Black-Scholes at entry IV; settlement is intrinsic at expiry spot.
    */
   function rollingTrades(hist, templateLegs, { lotSize=65, brokerage=20, slippage=0.5, step=50 }={}) {
-    const { observations, expiries } = hist;
-    annotateMarkIv(observations || []);
+    const { expiries } = hist;
+    const observations = annotateMarkIv(hist.observations || []);
     if (!expiries || !expiries.length || !Array.isArray(templateLegs) || !templateLegs.length) return { trades: [], wins: 0, winRate: 0, totalNet: 0, avgNet: 0, best: 0, worst: 0, maxDrawdown: 0 };
     const r = 0.065, trades = [];
     for (const exp of expiries) {
@@ -1056,19 +1124,7 @@
       // the previous close).
       const entryObs = spotOnOrBefore(observations, entryIso, 4);
       const settleObs = spotOnOrBefore(observations, exp, 4);
-      // adjust95: never settle an expiry after the last observation at
-      // that last close — the trade is incomplete, not an expiry trade
-      // (2026-12-22 expiry vs 2026-12-18 last close). Holiday expiries
-      // inside coverage still settle at the previous close.
-      const lastIso95 = observations && observations.length ? observations[observations.length - 1].iso : null;
-      let incomplete95 = false;
-      if (lastIso95 && settleObs && exp > lastIso95) {
-        for (let d = shiftDay(settleObs.iso, 1); d < exp; d = shiftDay(d, 1)) {
-          const wd = new Date(d + 'T00:00:00Z').getUTCDay();
-          if (wd > 0 && wd < 6) incomplete95 = true; // missing weekday = data not there yet; immediate-prior-weekday = holiday expiry
-        }
-      }
-      if (!entryObs || !settleObs || incomplete95) continue;
+      if (!entryObs || !settleObs || exitIncomplete93(observations, exp)) continue; // adjust93 M2
       const sp=entryObs.spot, ss=settleObs.spot, iv=(entryObs.markIv||entryObs.iv)||0.15, T=Math.max(1,(Date.parse(isoDay(exp))-Date.parse(entryObs.iso))/DAY)/365;
       const effLotSize = math.lotSizeForExpiryDate(exp, lotSize);
       const atm=Math.round(sp/step)*step;
@@ -1092,6 +1148,7 @@
       // credit is net premium received (negative = debit paid); payoff is
       // net settlement value received. Net = credit + payoff for all.
       const grossPnl = credit + payoff;
+      if (entryPremiums.some(v => v === null || !Number.isFinite(v))) continue; // adjust96 unpriced leg: skip, never throw in computeStrategyCosts
       const closingLegs = legs.map((l, i) => ({ action: l.action==='BUY' ? 'SELL' : 'BUY', type: l.type, strike: l.strike, qty: l.qty, entryPrice: settlePremiums[i] }))
         .filter(l => l.entryPrice > 0);
       const slipFor = (list) => list.reduce((n, l) => n + l.qty, 0) * slippage * effLotSize;
@@ -1134,13 +1191,18 @@
    * stepped month-by-month and returned only ~1 expiry per month (11 for
    * all of 2025) and skipped the expiry when the 1st fell on the weekday.
    */
-  function generateWeeklyExpiries(startStr, endStr) {
+  function generateWeeklyExpiries(startStr, endStr, options) {
     const out = [];
     const start = new Date(`${isoDay(startStr)}T00:00:00Z`);
     const end = new Date(`${isoDay(endStr)}T00:00:00Z`);
     if (!isoDay(startStr) || !isoDay(endStr) || !(start < end)) return out;
+    // adjust93 (M5): capToday defaults true (historical cadence must not
+    // invent future expiries), but PLANNING (auto hedge rolls over a
+    // future window) passes { capToday: false } — capping there left
+    // no weekly to roll a hedge to.
+    const capToday93 = !options || options.capToday !== false;
     const today = new Date();
-    const hardEnd = end < today ? end : today;
+    const hardEnd = capToday93 && end > today ? today : end;
     const switchDate = new Date('2025-09-01T00:00:00Z');
     for (let d = new Date(start); d <= hardEnd; d.setUTCDate(d.getUTCDate() + 1)) {
       const target = d < switchDate ? 4 : 2; // Thu pre-Sep-2025, Tue after
@@ -1247,7 +1309,11 @@
       if (hExp <= shiftDay(today, 1)) {
         const ne = weeklies.find((w) => w > hExp && w > today && (!mainExp || w < mainExp));
         if (ne) return { id: 'rollhedge', label: 'Auto roll weekly hedge', close: hedges92.map(ref),
-          open: [{ action: 'BUY', type: 'CE', strike: Number(hedge.strike), qty: naked92, expiry: ne }],
+          // adjust93: roll each hedge leg at its own strike/qty (shortfall
+          // to full naked cover added to the first leg), never collapse
+          // split hedges onto the first strike.
+          open: hedges92.map((h, hi) => ({ action: 'BUY', type: 'CE', strike: Number(h.strike),
+            qty: Number(h.qty) + (hi === 0 ? Math.max(0, naked92 - hedgeQty92) : 0), expiry: ne })),
           reason: `Weekly hedge expires ${hExp} — roll full naked ${naked92}x to ${ne} (DTE>=1) before naked tail returns (video)` };
         return { id: 'closehedge', label: 'Auto close expiring weekly hedge', close: hedges92.map(ref), open: [],
           reason: `Weekly hedge expires ${hExp} and no later weekly (DTE>=1) falls before the main expiry` };
@@ -1259,8 +1325,8 @@
         const he = hExp > shiftDay(today, 1) ? hExp
           : (weeklies.find((w) => w > today && (!mainExp || w < mainExp)) || null);
         if (he) return { id: 'hedge', label: 'Auto top up weekly hedge', close: [],
-          open: [{ action: 'BUY', type: 'CE', strike: Number(sellCe.strike) + 300, qty: topQty92, expiry: he }],
-          reason: `Weekly hedge covers ${hedgeQty92} of ${naked92} naked CE — top up ${topQty92}x at short+300 exp ${he}` };
+          open: [{ action: 'BUY', type: 'CE', strike: Number(hedge.strike), qty: topQty92, expiry: he }],
+          reason: `Weekly hedge covers ${hedgeQty92} of ${naked92} naked CE — top up ${topQty92}x at hedge strike ${Number(hedge.strike)} exp ${he}` };
       }
       // Hedge in place and sufficient: fall through — shift stays reachable.
     }
@@ -1301,7 +1367,7 @@
           .reduce((n, l) => n + l.entryPrice * l.qty * first.lotSize * (l.action === 'BUY' ? 1 : -1), 0));
       }
       const credit = originalCredit92;
-      const weeklies = generateWeeklyExpiries(first.iso, endIso);
+      const weeklies = generateWeeklyExpiries(first.iso, endIso, { capToday: false }); // planning: future weeklies allowed (M5)
       let next = null;
       for (const r of rows) {
         if (!r.legsData || !r.legsData.length) continue;

@@ -937,8 +937,10 @@ test('adjust38: chain age label — garbage/future never live, IST weekday', () 
   assert.equal(fut.stale, true); assert.ok(/future timestamp/.test(fut.label), fut.label);
   const fri = P.chainAgeLabel('18-Dec-2026 15:40:14', now);
   assert.equal(fri.stale, true); assert.ok(/^Friday close/.test(fri.label), fri.label);
-  const live = P.chainAgeLabel('18-Dec-2026 15:40:14', new Date('2026-12-18T10:20:00Z'));
+  const live = P.chainAgeLabel('18-Dec-2026 15:20:14', new Date('2026-12-18T09:55:00Z')); // 15:25 IST, in hours
   assert.equal(live.stale, false); assert.ok(/^live chain/.test(live.label), live.label);
+  const afterClose = P.chainAgeLabel('18-Dec-2026 15:40:14', new Date('2026-12-18T10:20:00Z')); // 15:50 IST
+  assert.equal(afterClose.stale, true, 'adjust93 M7: fresh but after close is not live');
 });
 
 test('adjust39: oiContext side-aware S/R, PCR definition, zero-OI null', () => {
@@ -1118,4 +1120,97 @@ test('adjust92: classify 1:4+weekly hedge ratio not calendar; defined BUY1/SELL4
   // roll candidates: defined wing gets no add-wing; hedged main still naked for wing candidate
   const defRolls = P.buildRollCandidates([L('BUY',25800,1),L('SELL',26750,4),L('BUY',27600,3)], { currentExpiry:'25-Jan-2027' });
   assert.ok(!defRolls.some(r=>r.id==='add-wing'),'defined: no extra wing candidate');
+});
+
+test('adjust93 H1/M7: quoteBounds PE discounted, isStale 0, chain market hours', () => {
+  const b = P.quoteBounds('PE', 24000, 26000, 1);
+  assert.ok(Math.abs(b.lower - (26000 * Math.exp(-0.065) - 24000)) < 1e-9, 'PE lower is discounted intrinsic, not 2000');
+  assert.ok(Math.abs(b.upper - 26000 * Math.exp(-0.065)) < 1e-9, 'PE upper is discounted strike');
+  assert.equal(P.quoteBounds('PE', 24000, 26000, NaN), null, 'invalid years unknown tenor');
+  assert.equal(P.isStaleQuote('PE', 24000, 26000, 1, 1500), false, 'valid PE below undiscounted intrinsic');
+  assert.equal(P.isStaleQuote('CE', 24000, 26000, 0.1, 0), false, '0 legit for worthless OTM');
+  assert.equal(P.isStaleQuote('PE', 24000, 26000, 0.1, 0), true, '0 stale below discounted floor');
+  // Market hours: fresh stamps outside Mon-Fri 09:15-15:30 IST are not live (adjust96: no 15:35 grace).
+  assert.equal(P.chainAgeLabel('18-Dec-2026 02:50:00', new Date('2026-12-17T21:20:00Z')).stale, true, '03:00 IST not live');
+  assert.equal(P.chainAgeLabel('19-Dec-2026 10:50:00', new Date('2026-12-19T05:25:00Z')).stale, true, 'Saturday not live');
+  assert.equal(P.chainAgeLabel('18-Dec-2026 09:00:00', new Date('2026-12-18T03:40:00Z')).stale, true, 'pre-open not live');
+  assert.equal(P.chainAgeLabel('18-Dec-2026 10:50:00', new Date('2026-12-18T05:25:00Z')).stale, false, 'in-hours fresh is live');
+});
+
+test('adjust93 M1/L2/L3/M6: margin heavier side, classify shapes, costs validate, provenance', () => {
+  const single = P.estimateMargin([{ action: 'SELL', type: 'CE', strike: 26000, qty: 1, entryPrice: 100 }], 25500, 65);
+  const strangle = P.estimateMargin([
+    { action: 'SELL', type: 'CE', strike: 26000, qty: 1, entryPrice: 100 },
+    { action: 'SELL', type: 'PE', strike: 25000, qty: 1, entryPrice: 100 }], 25500, 65);
+  assert.equal(strangle.spnMargin, single.spnMargin - 100 * 65, 'strangle SPAN = heavier side minus both credits, not 2x');
+  const L = (action, type, strike, qty = 1) => ({ action, type, strike, qty });
+  assert.notEqual(P.classifyStructure([L('BUY', 'CE', 25000, 2), L('SELL', 'CE', 26000, 2)]), 'butterfly', '2x2 two-strike is not a fly');
+  assert.equal(P.classifyStructure([L('BUY', 'CE', 25000), L('SELL', 'CE', 26000, 2), L('BUY', 'CE', 26800)]), 'butterfly', 'broken-wing 1-2-1 is a fly');
+  assert.notEqual(P.classifyStructure([L('SELL', 'PE', 26000), L('BUY', 'PE', 26500), L('SELL', 'CE', 25500), L('BUY', 'CE', 25000)]), 'condor', 'inverted wings not condor');
+  assert.notEqual(P.classifyStructure([L('SELL', 'PE', 24900), L('BUY', 'PE', 24400), L('SELL', 'CE', 26900, 4), L('BUY', 'CE', 27400)]), 'condor', 'ratio-qty side not condor');
+  assert.equal(P.classifyStructure([L('SELL', 'PE', 26000), L('BUY', 'PE', 25500), L('SELL', 'CE', 26000), L('BUY', 'CE', 26500)]), 'butterfly', 'iron fly');
+  assert.throws(() => P.computeStrategyCosts([{ action: 'SELL', type: 'CE', strike: 26000, qty: 1, entryPrice: -5 }], 65), /premium/);
+  assert.throws(() => P.computeStrategyCosts([{ action: 'SELL', type: 'CE', strike: 26000, qty: 1 }], 65), /premium/, 'missing entryPrice not costed as 0');
+  assert.throws(() => P.computeStrategyCosts([{ action: 'SELL', type: 'CE', strike: 26000, qty: 0, entryPrice: 5 }], 65), /qty/);
+  assert.throws(() => P.computeStrategyCosts([{ action: 'SELL', type: 'CE', strike: 26000, qty: 1, entryPrice: 5 }], 0), /lotSize/);
+  assert.throws(() => P.computeStrategyCosts([{ action: 'SELL', type: 'CE', strike: 26000, qty: 1, entryPrice: 5 }], 65, [5, 6]), /premiums/);
+  assert.throws(() => P.computeStrategyCosts([{ action: 'SELL', type: 'CE', strike: 26000, qty: 1, entryPrice: 5 }], 65, null, { asOf: 'garbage' }), /asOf/);
+  assert.match(P.powerBiCsv([{ strategy: 'X', pnl: 100 }], true), /unknown — not recorded/, 'no fabricated validated provenance');
+  assert.equal(P.dashboardAggregate([{ strategy: 'X', pnl: null }, { strategy: 'X', pnl: 50 }], {}).trades, 1, 'null pnl is not a 0 trade');
+});
+
+test('adjust93 L1: optimizer original on odd range, grouping by expiry', () => {
+  const ratio = [{ action: 'BUY', type: 'CE', strike: 25900, qty: 1 }, { action: 'SELL', type: 'CE', strike: 26400, qty: 4 }];
+  assert.ok(P.optimizerCandidates(ratio, { range: 750 }).candidates.some((c) => c.isOriginal), 'original present at ±750');
+  assert.ok(P.optimizerCandidates(ratio, { range: 750, maxCandidates: 3 }).candidates.some((c) => c.isOriginal), 'cap cannot crowd out original');
+  const cal = [
+    { action: 'SELL', type: 'CE', strike: 26000, qty: 1, expiry: '2026-12-29' },
+    { action: 'BUY', type: 'CE', strike: 26000, qty: 1, expiry: '2027-01-25' }];
+  const gen = P.optimizerCandidates(cal, { range: 100 });
+  assert.match(gen.grid, /2 groups/, 'front/back same strike are separate groups');
+  assert.ok(gen.candidates.some((c) => c.legs[0].strike !== c.legs[1].strike), 'calendar legs move independently');
+});
+
+test('adjust93: adjustment suggested expiry, per-hedge roll, front-expiry basis', () => {
+  const priceFor = () => ({ price: 10, modeled: true });
+  const hedged = P.adjustmentAdvice({
+    legs: [
+      { action: 'BUY', type: 'CE', strike: 25800, qty: 1, entryPrice: 400, expiry: '2027-01-25' },
+      { action: 'SELL', type: 'CE', strike: 26750, qty: 4, entryPrice: 120, expiry: '2027-01-25' },
+      { action: 'BUY', type: 'CE', strike: 27050, qty: 2, entryPrice: 5, expiry: '2026-12-29' },
+      { action: 'BUY', type: 'CE', strike: 27250, qty: 1, entryPrice: 3, expiry: '2026-12-29' }],
+    lotSize: 65, spot: 26000, mtm: 0, dte: 2, sigma: 500, ivPct: 13,
+    nextExpiry: '2027-01-05', priceFor });
+  assert.equal(hedged.suggested.mode, 'roll-hedge');
+  assert.deepEqual(hedged.suggested.legs.map((l) => [l.strike, l.qty, l.expiry]),
+    [[27050, 2, '2027-01-05'], [27250, 1, '2027-01-05']], 'each hedge leg rolls at its own strike/qty');
+  assert.equal(hedged.suggested.statsBasis, 'front-expiry, far legs ~model');
+  const naked = P.adjustmentAdvice({
+    legs: [
+      { action: 'BUY', type: 'CE', strike: 25800, qty: 1, entryPrice: 400, expiry: '2027-01-25' },
+      { action: 'SELL', type: 'CE', strike: 26750, qty: 4, entryPrice: 120, expiry: '2027-01-25' }],
+    lotSize: 65, spot: 26000, mtm: 0, dte: 29, sigma: 500, ivPct: 13, priceFor });
+  assert.ok(naked.suggested.legs.length && naked.suggested.legs.every((l) => l.expiry === '2027-01-25'),
+    'suggested main wing carries main expiry, not front/default');
+});
+
+test('adjust93: roll-out preserves hedge gap, mixed-expiry eval, slippage costs', () => {
+  const legs = [
+    { action: 'BUY', type: 'CE', strike: 25800, qty: 1, entryPrice: 400, expiry: '2027-01-25' },
+    { action: 'SELL', type: 'CE', strike: 26750, qty: 4, entryPrice: 120, expiry: '2027-01-25' },
+    { action: 'BUY', type: 'CE', strike: 27050, qty: 3, entryPrice: 5, expiry: '2026-12-29' }];
+  const rolls = P.buildRollCandidates(legs, { nextExpiry: '2027-02-23', currentExpiry: '2027-01-25', daysAdded: 29, atm: 26000 });
+  const out = rolls.find((r) => r.id === 'roll-out');
+  assert.deepEqual(out.resultLegs.map((l) => l.expiry), ['2027-02-23', '2027-02-23', '2027-01-27'],
+    'hedge keeps its gap before the new main expiry');
+  const priceFor = (l) => ({ price: l.action === 'SELL' ? 100 : 120, modeled: true });
+  const hold = rolls.find((r) => r.id === 'hold');
+  const evHold = P.evaluateRollCandidate(hold, { spot: 26000, lotSize: 65, vol: 0.13, priceFor,
+    yearsFor: (l) => l.expiry === '2026-12-29' ? 2 / 365 : 29 / 365 });
+  assert.equal(evHold.statsBasis, 'front-expiry, far legs ~model');
+  const close = rolls.find((r) => r.id === 'close');
+  const evSlip = P.evaluateRollCandidate(close, { spot: 26000, lotSize: 65, vol: 0.13, priceFor, yearsFor: () => 29 / 365 });
+  const evNoSlip = P.evaluateRollCandidate(close, { spot: 26000, lotSize: 65, vol: 0.13, priceFor, yearsFor: () => 29 / 365, slippage: 0 });
+  assert.ok(evSlip.estCosts > evNoSlip.estCosts, 'default 0.5pt slippage in roll costs');
+  assert.ok(Math.abs((evSlip.estCosts - evNoSlip.estCosts) - 8 * 65 * 0.5) < 1e-6, 'qty-weighted slippage');
 });

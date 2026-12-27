@@ -727,7 +727,7 @@
             <div class="stat-value" id="statTheoPnl">₹0</div>
           </div>
           <div class="stat-box">
-            <div class="stat-label">Max Profit (26,700)</div>
+            <div class="stat-label" id="statMaxProfitLabel">Max Profit (26,700)</div>
             <div class="stat-value pos" id="statMaxProfit">₹0</div>
           </div>
           <div class="stat-box">
@@ -962,7 +962,10 @@
         return acc + leg.dir * leg.lots * LOT_SIZE * Math.max(0, (highestStrike + 500) - leg.strike);
       }, 0);
       const baselineCredit = 24111.75;
-      const totalBufferINR = baselineCredit + intrinsicAboveCap;
+      /* adjust96 buffer = capped tail P&L: baseline credit + intrinsic
+         above cap MINUS smoothing debit (old formula omitted the debit
+         and overstated the buffer by the full added debit). */
+      const totalBufferINR = baselineCredit + intrinsicAboveCap - (inp.p1 + inp.p2 + inp.p3) * LOT_SIZE;
       const totalBufferPts = totalBufferINR / LOT_SIZE;
 
       const addedPts = inp.p1 + inp.p2 + inp.p3;
@@ -993,7 +996,11 @@
 
       const expPnl = calcLadderExpiry(inp.spot, legs);
       const snap = calcPortfolioSnapshot(inp.spot, inp.dte, inp.iv, legs);
-      const maxProfit = calcLadderExpiry(26700, legs);
+      const maxCandidates96 = [0, 26200, 26700, inp.s1, inp.s2, inp.s3, highestStrike + 1000];
+      const maxProfit = Math.max(...maxCandidates96.map((x) => calcLadderExpiry(x, legs))); /* adjust96 true max, not fixed 26700 */
+      const maxAt96 = maxCandidates96.reduce((b, x) => calcLadderExpiry(x, legs) > calcLadderExpiry(b, legs) ? x : b, maxCandidates96[0]);
+      const maxLabel96 = document.getElementById("statMaxProfitLabel");
+      if (maxLabel96) maxLabel96.textContent = "Max Profit (" + Number(maxAt96).toLocaleString("en-IN") + ")";
       const capUpside = calcLadderExpiry(highestStrike + 300, legs);
       const basePnl = calcBaselineExpiry(inp.spot);
 
@@ -1081,8 +1088,8 @@
       const plotW = width - pad.left - pad.right;
       const plotH = height - pad.top - pad.bottom;
 
-      const minSpot = 25200;
-      const maxSpot = 27800;
+      const minSpot = Math.min(25200, Math.floor((Math.min(inp.spot, 26200, inp.s1) - 700) / 100) * 100); /* adjust96 range follows spot/strikes */
+      const maxSpot = Math.max(27800, Math.ceil((Math.max(inp.spot, highestStrike) + 700) / 100) * 100); /* adjust96 range */
       const step = 20;
 
       const points = [];
@@ -1239,7 +1246,10 @@
     });
 
     document.getElementById("resetBtn").addEventListener("click", () => {
-      document.getElementById("spotSlider").value = 25922;
+      const ss96 = document.getElementById("spotSlider");
+      ss96.min = 25200; ss96.max = 27800; /* adjust96 reset range */
+      ss96.value = 25922;
+      if (window.__ladderResetSync96) window.__ladderResetSync96(); /* adjust96 reset touched/note */
       document.getElementById("dteSlider").value = 31;
       document.getElementById("ivSlider").value = 13.0;
       document.getElementById("s1").value = "26500";
@@ -1259,7 +1269,10 @@
       attachCrosshair(document.getElementById('payoffCanvas'), {
         xLabel: 'Spot', xStep: 100, pngName: 'ladder-payoff',
         getPlot: () => { const c = document.getElementById('payoffCanvas');
-          return { left: 0, width: c.clientWidth || 600, minX: 25200, maxX: 27800 }; },
+          const inp96 = getInputs(); const hi96 = Math.max(27100, inp96.s1, inp96.s2, inp96.s3);
+          return { left: 0, width: c.clientWidth || 600,
+            minX: Math.min(25200, Math.floor((Math.min(inp96.spot, 26200) - 700) / 100) * 100),
+            maxX: Math.max(27800, Math.ceil((Math.max(inp96.spot, hi96) + 700) / 100) * 100) }; }, /* adjust96 */
         series: () => { const inp = getInputs(); const legs = getLegs(inp); return [
           { label: 'Expiry payoff', color: '#059669', valueAt: (x) => calcLadderExpiry(x, legs) },
           { label: 'T+N ~model', color: '#2563eb', valueAt: (x) => calcPortfolioSnapshot(x, inp.dte, inp.iv, legs).theoPnl },
@@ -1272,14 +1285,16 @@
       const rows = [['role','dir','lots','strike','entry_price','provenance'],
         ...legs.map(l => [l.role, l.dir, l.lots, l.strike, l.price, 'undated default — edit to fill']),
         [], ['spot','expiry_pnl','tn_model_pnl','provenance']];
-      for (let x = 25200; x <= 27800; x += 100)
+      const lo96 = Math.min(25200, Math.floor((Math.min(inp.spot, 26200) - 700) / 100) * 100);
+      const hiCsv96 = Math.max(27800, Math.ceil((Math.max(inp.spot, inp.s1, inp.s2, inp.s3) + 700) / 100) * 100);
+      for (let x = lo96; x <= hiCsv96; x += 100) /* adjust96 range */
         rows.push([x, Math.round(calcLadderExpiry(x, legs)), Math.round(calcPortfolioSnapshot(x, inp.dte, inp.iv, legs).theoPnl), 'expiry exact given entries; T+N ~model']);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' }));
       a.download = 'ladder-payoff.csv'; a.click(); URL.revokeObjectURL(a.href);
     });
 </script>
-<script>/* adjust45: builder sync (spot + expiry DTE), only if untouched */
+<script>/* adjust45 builder sync; adjust96 atomic apply, reset hook, query onload */
 (function(){
  var touched={};
  ['spotSlider','dteSlider','ivSlider'].forEach(function(id){var e=document.getElementById(id);
@@ -1287,18 +1302,33 @@
  var note=document.createElement('p');note.id='ladderSync45';note.style.cssText='font-size:11px;color:#64748b';
  note.textContent='Defaults — not synced yet (open from builder Ladder tab to sync spot/expiry).';
  var anchor=document.getElementById('spotSlider'); if(anchor&&anchor.parentNode)anchor.parentNode.appendChild(note);
+ window.__ladderResetSync96=function(){ touched={};
+   note.textContent='Defaults reset — not synced; builder sync will apply again when embedded.'; };
+ function applySync96(d){
+   /* validate all first, apply all, ONE updateUI (atomic) */
+   var spot=Number(d.spot), applied=[];
+   var ss=document.getElementById('spotSlider'), ds=document.getElementById('dteSlider'), ivs=document.getElementById('ivSlider');
+   var dte=null;
+   if(d.expiry){ dte=(Number(d.dte)>=0&&d.dte!==undefined&&d.dte!==null&&d.dte!=='')?Number(d.dte)
+     :Math.round((Date.parse(String(d.expiry).replace(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/,'$1 $2 $3'))-Date.now())/86400000); }
+   if(ss&&spot>1000&&!touched.spotSlider){ss.min=Math.min(Number(ss.min),Math.floor(spot*0.92));ss.max=Math.max(Number(ss.max),Math.ceil(spot*1.08));ss.value=Math.round(spot);applied.push('spot '+Math.round(spot));}
+   if(ds&&dte!==null&&Number.isFinite(dte)&&dte>=0&&dte<=60&&!touched.dteSlider){ds.value=dte;applied.push('DTE '+dte+' ('+d.expiry+')');}
+   if(ivs&&Number(d.atmIvPct)>0&&!touched.ivSlider){ivs.value=Math.min(30,Math.max(6,Number(d.atmIvPct)));applied.push('IV '+Number(d.atmIvPct).toFixed(1)+'%');}
+   if(applied.length&&typeof updateUI==='function')updateUI();
+   note.textContent=applied.length?('Synced from builder: '+applied.join(' · ')+(d.stale?' — stale/last-close in builder; premiums ~model.':' — live chain in builder; premiums ~model.'))
+     :'Builder sync received but sliders were edited — your values kept.';
+   return applied.length>0;
+ }
+ window.__ladderSync96=applySync96;
  window.addEventListener('message',function(ev){
    if(ev.origin!==window.location.origin)return;
    var d=ev.data||{}; if(d.type!=='nifty-expiry-sync37')return;
-   var spot=Number(d.spot), applied=[];
-   var ss=document.getElementById('spotSlider');
-   if(ss&&spot>1000&&!touched.spotSlider){ss.min=Math.min(Number(ss.min),Math.floor(spot*0.92));ss.max=Math.max(Number(ss.max),Math.ceil(spot*1.08));ss.value=Math.round(spot);ss.dispatchEvent(new Event('input',{bubbles:true}));delete touched.spotSlider;applied.push('spot '+Math.round(spot));}
-   if(d.expiry){var dte=(Number(d.dte)>=0?Number(d.dte):Math.round((new Date(d.expiry)-Date.now())/86400000)); /* adjust93 parent DTE verbatim */
-     var ds=document.getElementById('dteSlider');
-     if(ds&&dte>=0&&dte<=60&&!touched.dteSlider){ds.value=dte;ds.dispatchEvent(new Event('input',{bubbles:true}));delete touched.dteSlider;applied.push('DTE '+dte+' ('+d.expiry+')');}}
-   var ivs=document.getElementById('ivSlider'); if(ivs&&Number(d.atmIvPct)>0&&!touched.ivSlider){ivs.value=Math.min(30,Math.max(6,Number(d.atmIvPct)));ivs.dispatchEvent(new Event('input',{bubbles:true}));delete touched.ivSlider;applied.push('IV '+Number(d.atmIvPct).toFixed(1)+'%');} note.textContent=applied.length?('Synced from builder: '+applied.join(' · ')+(d.stale?' — stale/last-close in builder; premiums ~model.':' — live chain in builder; premiums ~model.'))
-     :'Builder sync received but sliders were edited — your values kept.';
+   applySync96(d);
  });
+ /* onload sync from query params (standalone open with builder values) */
+ try{var q=new URLSearchParams(window.location.search);
+   if(q.get('spot')||q.get('expiry'))applySync96({spot:q.get('spot'),expiry:q.get('expiry'),dte:q.get('dte'),atmIvPct:q.get('iv'),stale:q.get('stale')==='1'});
+ }catch(_){}
 })();
 </script>
 </body>

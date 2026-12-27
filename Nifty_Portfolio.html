@@ -562,7 +562,7 @@
         const years = Math.max(0, (new Date(expiry) - Date.now()) / (365 * 86400000));
         return PayoffMath.isStaleQuote(position.type, spot(), Number(position.strike), years, value);
       };
-      const chainMark = () => (state.chainStale || (window.PayoffMath && PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale)) ? '~' : '';
+      const chainMark = () => (state.chainStale || (window.PayoffMath && PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).stale)) ? '~' : '';
       // "Live" only while NSE is open (Mon-Fri 09:15-15:30 IST) AND the chain
       // is fresh; otherwise the figure is a last-close mark, labelled so.
       const marketOpenIST = () => {
@@ -575,7 +575,7 @@
         } catch (e) { return false; }
       };
       const openPnlLive = () => marketOpenIST() && !state.chainStale
-        && Boolean(state.chain) && !(window.PayoffMath && PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).stale);
+        && Boolean(state.chain) && !(window.PayoffMath && PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).stale);
       const openPnlLabel = () => openPnlLive() ? 'Open P&L (live)' : 'Open P&L (last close)';
       const validEntry = (position) => Number.isFinite(Number(position.entryPrice))
         && position.entryPrice !== null && Number(position.entryPrice) >= 0;
@@ -1016,8 +1016,8 @@
           state.expiry = payload.records.selectedExpiry || state.expiry;
           setExpiryOptions(payload.records.expiryDates, state.expiry);
           $('#spotValue').textContent = fmt(spot());
-          $('#marketTime').textContent = (payload.records.timestamp || 'Unavailable') + (window.PayoffMath && PayoffMath.chainAgeLabel(payload.records.timestamp).stale ? ' — last close, not live' : '');
-          setStatus(`${window.PayoffMath ? PayoffMath.chainAgeLabel(payload.records.timestamp).label : 'NSE data loaded'} · ${strikes().length} strikes for ${state.expiry}.`);
+          $('#marketTime').textContent = (payload.records.timestamp || 'Unavailable') + (window.PayoffMath && PayoffMath.chainAgeLabel(payload.records.timestamp, new Date()).stale ? ' — last close, not live' : '');
+          setStatus(`${window.PayoffMath ? PayoffMath.chainAgeLabel(payload.records.timestamp, new Date()).label : 'NSE data loaded'} · ${strikes().length} strikes for ${state.expiry}.`);
           renderAll();
         } catch (error) {
           if (requestId !== state.requestId) return;
@@ -1098,7 +1098,7 @@
             validEntry(position) ? Number(position.entryPrice).toFixed(2) : '', ltp ?? '', pnl === '' ? '' : pnl.toFixed(2),
             position.entrySource || 'manual/imported', quoteStale(position) ? 'stale-rejected' : (state.chainStale ? 'cached-stale' : 'live'),
             state.chain?.records?.timestamp || '',
-            window.PayoffMath ? PayoffMath.chainAgeLabel(state.chain?.records?.timestamp).label : ''];
+            window.PayoffMath ? PayoffMath.chainAgeLabel(state.chain?.records?.timestamp, new Date()).label : ''];
         });
         const csv = [header, ...rows].map((row) => row.map((cell) =>
           `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\r\n');
