@@ -238,3 +238,20 @@ test('adjust96: server CSP/frame, ratio/ladder/v2 sync+escape', () => {
   const intrinsic=legs.reduce((a,l)=>a+l.dir*l.lots*65*Math.max(0,27600-l.strike),0);
   assert.equal(Math.round(24111.75+intrinsic-(245+135+90)*65),Math.round(tail),'buffer equals capped tail');
 });
+
+test('adjust98: ladder drawChart defines highestStrike (CI cf2089f pageerror)', () => {
+  const s = read('Nifty_Ladder_Simulator.html');
+  const start = s.indexOf('function drawChart(inp, legs)');
+  assert.ok(start > 0, 'drawChart present');
+  const body = s.slice(start, s.indexOf('// Tab Switching', start));
+  // Execute drawChart with stubbed canvas/DOM/deps: must not throw
+  // ReferenceError for highestStrike (it was updateUI-local).
+  const ctxStub = new Proxy({}, { get: (t, p) => (p in t ? t[p] : () => {}), set: (t, p, v) => (t[p] = v, true) });
+  const canvas = { getBoundingClientRect: () => ({ width: 800, height: 320 }), clientWidth: 800, clientHeight: 320, parentElement: { clientWidth: 800 }, getContext: () => ctxStub, width: 0, height: 0 };
+  const documentStub = { getElementById: () => canvas };
+  const windowStub = { devicePixelRatio: 1 };
+  const fn = new Function('document', 'window', 'calcBaselineExpiry', 'calcLadderExpiry', 'calcPortfolioSnapshot', 'formatINR',
+    body + '; return drawChart;')(
+    documentStub, windowStub, () => 0, () => 0, () => ({ theoPnl: 0, deltaLots: 0, thetaINR: 0 }), (v) => String(v));
+  assert.doesNotThrow(() => fn({ spot: 25280, dte: 37, iv: 0.144, s1: 26500, s2: 26900, s3: 27100 }, []));
+});
