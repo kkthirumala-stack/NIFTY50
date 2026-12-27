@@ -10594,7 +10594,7 @@ html,body{max-width:100%;overflow-x:clip}
             + `<td class="num">${formatMoney(s.margin)} est.</td>`
             + `<td class="num" title="${s.breakdown ? escOptRoll(Object.entries(s.breakdown).map(([k,v])=>k+' '+v.toFixed(1)).join(' · ')) : 'single-criterion score'}">${s.score===null||s.score===undefined?'--':Number(s.score).toFixed(1)}</td>`
             + `<td class="num">${pricingTxt(s.liveCount, s.modeledCount)}</td>`
-            + `<td><button class="btn small" type="button" data-opt-load="${i}">Load legs</button></td></tr>`;
+            + `<td><button class="btn small" type="button" data-opt-load="${i}">Load legs</button> <button class="btn small primary" type="button" data-opt-backtest="${i}" title="Load this candidate as custom legs and open the historical simulator">Backtest</button></td></tr>`;
         }).join('');
         const bestCand = shown.find((x) => x.rank === 1) || shown[0];
         const bestVerdict = bestCand ? PayoffMath.creditVerdict(bestCand, { lotSize: lot, sigma }) : null;
@@ -10625,6 +10625,19 @@ html,body{max-width:100%;overflow-x:clip}
         const tenorNote = (loadDte !== null && Math.abs(Math.round(loadDte) - 45) > 7)
           ? `; expiry ${__optRunExpiry} (${Math.round(loadDte)} DTE) — card validated 45-DTE figures do not apply at this expiry` : `; expiry ${expirySummaryText(state.legs)}`;
         toast(`Optimizer legs loaded as custom legs${cand.cardMatch ? ` — strikes match "${cand.cardMatch}" (management not armed)` : ''}${tenorNote}${modeled ? `; ${modeled} leg(s) at ~model entry prices` : '; entry prices live-quoted for the chosen expiry'}.`);
+      }
+      function backtestOptimizerCandidate(idx) {
+        const cand = __optResults[idx];
+        if (!cand) return;
+        loadOptimizerCandidate(idx);
+        window.__optimizerCandidateBacktest = { label: cand.label || `candidate ${idx + 1}`, expiry: __optRunExpiry || optChosenExpiry(), score: cand.score, rank: cand.rank };
+        if (typeof window.openDayWiseBacktest === 'function') window.openDayWiseBacktest();
+        setTimeout(() => {
+          const banner = document.getElementById('backtestPromptBanner');
+          const name = document.getElementById('btPromptStratName');
+          if (banner && name) { name.textContent = `Optimizer candidate — ${cand.label || `#${idx + 1}`}`; banner.style.display = 'flex'; }
+          toast('Optimizer candidate opened in the historical simulator. Run it to validate the model-ranked strikes against history.');
+        }, 120);
       }
       $('#optRunBtn')?.addEventListener('click', () => { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } });
       ['#optCriterion', '#optRange', '#optWPpop', '#optWReward', '#optWCredit', '#optWSafety', '#optWBe', '#optMinMaxProfit', '#optMinMinProfit', '#optMinBeDist', '#optMaxBeDist', '#optDefinedOnly'].forEach((sel) => {
@@ -10672,6 +10685,8 @@ html,body{max-width:100%;overflow-x:clip}
       $('#optBody')?.addEventListener('click', (e) => {
         const btn = e.target.closest ? e.target.closest('[data-opt-load]') : null;
         if (btn) loadOptimizerCandidate(Number(btn.getAttribute('data-opt-load')));
+        const bt = e.target.closest ? e.target.closest('[data-opt-backtest]') : null;
+        if (bt) backtestOptimizerCandidate(Number(bt.getAttribute('data-opt-backtest')));
       });
 
       function renderRollComparator() {
