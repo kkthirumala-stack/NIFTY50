@@ -300,6 +300,23 @@
     // `exitDte === 0 ? 0 : 4` demanded an exact observation on the expiry
     // day itself and skipped the 6 holiday expiries (86 vs 92 trades).
     const exit = spotOnOrBefore(series, shiftDay(date, -exitDte), 4);
+    // adjust95: an exit target after the last observation is an
+    // INCOMPLETE trade — spotOnOrBefore would settle it early at the
+    // last close (e.g. expiry 2026-12-22 settled at 2026-12-18).
+    // A holiday expiry INSIDE coverage still settles at the previous
+    // close (later observations prove the expiry day was a holiday).
+    const lastIso95 = series && series.length ? series[series.length - 1].iso : null;
+    // A holiday expiry whose previous close is the immediate prior
+    // weekday still settles (M2); missing weekday(s) between the last
+    // close and the exit target mean data has not reached it yet.
+    if (lastIso95 && exit && shiftDay(date, -exitDte) > lastIso95) {
+      let missingWeekday95 = false;
+      for (let d = shiftDay(exit.iso, 1); d < shiftDay(date, -exitDte); d = shiftDay(d, 1)) {
+        const wd = new Date(d + 'T00:00:00Z').getUTCDay();
+        if (wd > 0 && wd < 6) missingWeekday95 = true;
+      }
+      if (missingWeekday95) return null;
+    }
     return entry && exit && entry.iso < exit.iso ? { entry, exit } : null;
   }
 
@@ -375,8 +392,15 @@
   }
 
   const price = (type, spot, strike, years, vol, rate) => {
-    if (years === 0) return type === 'CE' ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
-    return math.optionModelPrice(type, spot, strike, years, vol, rate);
+    // adjust95 intrinsic/tick floor, same as managedMark/generic engine:
+    // at expiry exact intrinsic (worthless = 0, no tick floor — it
+    // cash-settles, no closing order); before expiry a model mark is
+    // never below intrinsic and never below the ₹0.05 tick (a far-OTM
+    // BS price of ₹0.001 displayed ₹0.00 and understated closing cost).
+    const intrinsic95 = type === 'CE' ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
+    if (!(years > 0)) return intrinsic95;
+    const px95 = math.optionModelPrice(type, spot, strike, years, vol, rate);
+    return Math.max(intrinsic95, Number.isFinite(px95) ? px95 : 0, 0.05);
   };
 
   function scenario({ legs, start, end, startSpot, vol, lotSize, slippage, brokerage = 20, rate = math.CONFIG.RISK_FREE_RATE, drift = 0, sample, series, quotes, repriceEntry = false, stopLossPct = 0, profitTargetPct = 0, fullCosts = false, conditionalLegs = null, splitIv = false, adjustments = null }) {
@@ -931,7 +955,19 @@
       // exact observation on the expiry day.
       const entryObs = spotOnOrBefore(observations, entryIso, 4);
       const settleObs = spotOnOrBefore(observations, exp, 4);
-      if (!entryObs || !settleObs) continue;
+      // adjust95: never settle an expiry after the last observation at
+      // that last close — the trade is incomplete, not an expiry trade
+      // (2026-12-22 expiry vs 2026-12-18 last close). Holiday expiries
+      // inside coverage still settle at the previous close.
+      const lastIso95 = observations && observations.length ? observations[observations.length - 1].iso : null;
+      let incomplete95 = false;
+      if (lastIso95 && settleObs && exp > lastIso95) {
+        for (let d = shiftDay(settleObs.iso, 1); d < exp; d = shiftDay(d, 1)) {
+          const wd = new Date(d + 'T00:00:00Z').getUTCDay();
+          if (wd > 0 && wd < 6) incomplete95 = true; // missing weekday = data not there yet; immediate-prior-weekday = holiday expiry
+        }
+      }
+      if (!entryObs || !settleObs || incomplete95) continue;
       const sp=entryObs.spot, ss=settleObs.spot, iv=(entryObs.markIv||entryObs.iv)||0.15, T=Math.max(1,(Date.parse(isoDay(exp))-Date.parse(entryObs.iso))/DAY)/365;
       const atm=Math.round(sp/step)*step;
       // Use the shared Black-Scholes price (math.optionModelPrice via the
@@ -1020,7 +1056,19 @@
       // the previous close).
       const entryObs = spotOnOrBefore(observations, entryIso, 4);
       const settleObs = spotOnOrBefore(observations, exp, 4);
-      if (!entryObs || !settleObs) continue;
+      // adjust95: never settle an expiry after the last observation at
+      // that last close — the trade is incomplete, not an expiry trade
+      // (2026-12-22 expiry vs 2026-12-18 last close). Holiday expiries
+      // inside coverage still settle at the previous close.
+      const lastIso95 = observations && observations.length ? observations[observations.length - 1].iso : null;
+      let incomplete95 = false;
+      if (lastIso95 && settleObs && exp > lastIso95) {
+        for (let d = shiftDay(settleObs.iso, 1); d < exp; d = shiftDay(d, 1)) {
+          const wd = new Date(d + 'T00:00:00Z').getUTCDay();
+          if (wd > 0 && wd < 6) incomplete95 = true; // missing weekday = data not there yet; immediate-prior-weekday = holiday expiry
+        }
+      }
+      if (!entryObs || !settleObs || incomplete95) continue;
       const sp=entryObs.spot, ss=settleObs.spot, iv=(entryObs.markIv||entryObs.iv)||0.15, T=Math.max(1,(Date.parse(isoDay(exp))-Date.parse(entryObs.iso))/DAY)/365;
       const effLotSize = math.lotSizeForExpiryDate(exp, lotSize);
       const atm=Math.round(sp/step)*step;

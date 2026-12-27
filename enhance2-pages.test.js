@@ -34,7 +34,7 @@ test('enhance2 R-1/R-2/R-3: ratio page honesty labels', () => {
   assert.match(s, /hardcoded sample, not verified history/i);
   assert.match(s, /16 of its 52 spots disagree/);
   assert.match(s, /not<\/strong> the validated 1:4/);
-  assert.match(s, /\+₹9,63,327 at 84\.8% win \(45-DTE after-tax, 92 trades\)/);
+  assert.match(s, /\+₹9,63,327 at 84\.8% win \(45-DTE after full costs \(no income tax\), 92 trades\)/);
   assert.match(s, /not comparable/);
   // OI: default off, model-labelled datasets.
   assert.match(s, /id="toggleOiBars" class=/);

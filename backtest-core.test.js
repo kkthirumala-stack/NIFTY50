@@ -20,7 +20,18 @@ function tradeableExpiryCount(hist) {
   const { observations, expiries } = hist;
   return expiries.filter(exp => {
     const entryIso = new Date(new Date(exp + 'T00:00:00Z').getTime() - 7 * 86400000).toISOString().slice(0, 10);
-    return Boolean(spotOnOrBefore(observations, exp, 4)) && Boolean(spotOnOrBefore(observations, entryIso, 4));
+    const settle = spotOnOrBefore(observations, exp, 4);
+    // adjust95: incomplete future expiry (missing weekday between last
+    // close and expiry) is not tradeable; holiday expiry is.
+    let incomplete = false;
+    if (settle && exp > observations.at(-1).iso) {
+      for (let d = new Date(settle.iso + 'T00:00:00Z'); ; d.setUTCDate(d.getUTCDate() + 1)) {
+        const iso = d.toISOString().slice(0, 10);
+        if (iso >= exp) break;
+        if (iso > settle.iso && d.getUTCDay() > 0 && d.getUTCDay() < 6) incomplete = true;
+      }
+    }
+    return Boolean(settle) && Boolean(spotOnOrBefore(observations, entryIso, 4)) && !incomplete;
   }).length;
 }
 
@@ -1110,4 +1121,21 @@ test('adjust92: plan holiday skip, fixed credit excl hedge, gross basis', () => 
   assert.ok(plan.every(a=>a.iso!=='2026-11-19'),'no adjustment booked on holiday');
   const withAdj=B.scenario({...cfg,adjustments:plan});
   assert.ok(Number.isFinite(withAdj.rows.at(-1).cumGrossPnl));
+});
+
+test('adjust95: incomplete future expiry never settles at last close; price floor', () => {
+  const fs95 = require('node:fs'); const path95 = require('node:path');
+  const hist = parseCsv(fs95.readFileSync(path95.join(__dirname, 'chain-data-daily.csv'), 'utf8'));
+  assert.equal(hist.observations.length, 485);
+  assert.equal(historicalTrade(hist.observations, '2026-12-22', 45, 0), null, 'future expiry incomplete');
+  assert.ok(historicalTrade(hist.observations, '2026-12-15', 45, 0), 'complete expiry still trades');
+  const roll = rollingTrades(hist, [['BUY','CE',300,1],['SELL','CE',800,4]]);
+  assert.ok(roll.trades.every(t => t.expiry <= '2026-12-18'), 'rolling never settles future expiry');
+  assert.equal(roll.trades.at(-1).expiry, '2026-12-15');
+  const ht = historicalTrades(hist, { strategy: 'short_straddle' });
+  assert.ok(ht.every(t => t.expiry <= '2026-12-18'), 'historicalTrades same guard');
+  // intrinsic/tick floor: pre-expiry far OTM floored at tick, expiry exact intrinsic (0)
+  assert.equal(price('CE', 25000, 29000, 7/365, 0.12, 0.065), 0.05);
+  assert.equal(price('CE', 25000, 29000, 0, 0.12, 0.065), 0);
+  assert.ok(price('CE', 26000, 25000, 30/365, 0.12, 0.065) >= 1000, 'never below intrinsic');
 });

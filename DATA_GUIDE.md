@@ -1,3 +1,5 @@
+> **adjust95 provenance correction:** current `chain-data-daily.csv` = 485 obs days (2025-01-01→2026-12-18; 484 observed + 1 carried 2026-12-08; 0 interpolated), 108 Tuesday expiries — **Tuesdays before Sep-2025 are synthetic** (NSE weekly expiry was Thursday until Sep-2025); last ~15 trading days appended from chain snapshots/Yahoo, **not** bhavcopies. Sections below describing older files/interpolation are historical and do not describe the shipped daily CSV. Costs include no income tax ('after full costs (no income tax)').
+
 # NIFTY Historical Data Guide
 
 ## What is in this folder

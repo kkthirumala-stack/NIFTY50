@@ -36,7 +36,7 @@ test('master dashboard aggregation: slicers, equity/DD, histogram, heatmap', () 
 });
 
 test('master Power BI CSV pack: flat tidy trades + summary, provenance column', () => {
-  const rows = [{ strategy: 'A, x', group: 'G', expiry: '2026-01-06', entry: '2025-11-22', exit: '2026-01-06', pnl: 123.6, costs: 10, measure: '45-DTE after-tax (stored validated)', provenance: 'stored validated figure' }];
+  const rows = [{ strategy: 'A, x', group: 'G', expiry: '2026-01-06', entry: '2025-11-22', exit: '2026-01-06', pnl: 123.6, costs: 10, measure: '45-DTE after full costs (no income tax) (stored validated)', provenance: 'stored validated figure' }];
   const csv = P.powerBiCsv(rows, false);
   assert.match(csv, /^strategy,group,expiry,entry,exit,pnl,win,costs,measure,provenance\n/);
   assert.match(csv, /"A, x",G,2026-01-06,2025-11-22,2026-01-06,124,1,10,/);

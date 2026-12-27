@@ -2438,14 +2438,21 @@
     .disabled-reason65[hidden]{display:none}
   </style>
   <script src="./libs/chart.umd.min.js"></script>
-<script>/* adjust94 refresh guard: weekend/market-closed/stale = zero periodic repaint/fetch except IST clock, chain recovery fetch, boot settle (30s), and user-started animation. No reload, no skeleton, DOM/scroll/focus/filters untouched on skipped ticks. */
+<script>/* adjust94 refresh guard + adjust95 explicit allowlist: weekend/market-closed/stale = zero periodic repaint/fetch except IST clock, chain recovery fetch, boot settle (30s), and USER-STARTED work named explicitly below (Play-all step, simulator Play, trade Play/Replay, per-strategy poll, quotes gate/status). The old generic /anim|step\(\)/ regex froze Play-all (anonymous step fn), simulator Play (opstraRenderStep arrow), the per-strategy poll (renderPerStrat73) and the quotes gate (tick76/quotes79) on stale/weekend. No reload, no skeleton, DOM/scroll/focus/filters untouched on skipped ticks. */
 (function(){'use strict';var boot94=Date.now(),orig94=window.setInterval.bind(window);
 function open94(now){try{var parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now||new Date());var get=function(t){var x=parts.find(function(y){return y.type===t});return x&&x.value};if(get('weekday')==='Sat'||get('weekday')==='Sun')return false;var m=Number(get('hour'))*60+Number(get('minute'));return m>=555&&m<=930}catch(_){return false}}
 var diag94={ticks:0,skipped:0,allowed:0,lastSkip:'',boot:boot94,marketOpen:open94};
 window.__refresh94=diag94;window.__marketOpen94=open94;
 window.setInterval=function(cb,delay){var src=String(cb&&cb.name||'')+' '+String(cb||'').slice(0,240);
  var clock94=/updateMarketStatus/.test(src), chain94=/fetchChain/.test(src),
- anim94=/selBtAnim|opstraPlay|__replayTimer|playTimer73|holdY81|step\(\)|anim/i.test(src)&&Number(delay)<=3500;
+ /* adjust95 EXPLICIT allowlist — user-started / settle work only, each
+    named: Play-all step (__playAllPaused80/open(playPos), 3500ms),
+    simulator Play (opstraRenderStep/opstraCurrentStepIndex),
+    trade Play/Replay (selBtAnim/__replayTimer81/holdY81),
+    per-strategy poll (renderPerStrat73/renderAgg73, 700ms),
+    quotes gate/status (tick76/quotes79/quotesTick80/__quotesGate76),
+    populate poll (populate73). Generic repaint/fetch stays paused. */
+ anim94=/(?:__playAllPaused80|playPos73|opstraRenderStep|opstraCurrentStepIndex|selBtAnim|__replayTimer81|holdY81|renderPerStrat73|renderAgg73|tick76|quotes79|quotesTick80|__quotesGate76|populate73)/.test(src)&&Number(delay)<=3500;
  return orig94(function(){diag94.ticks++;
   var stale94=!!(window.__globalVerdict93&&window.__globalVerdict93.stale);
   var closed94=!open94();
@@ -2840,7 +2847,7 @@ html,body{max-width:100%;overflow-x:clip}
         <div id="bestNowPanel" aria-label="Best strategy now" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0 0 12px;background:var(--panel-alt,#f8fafc);">
           <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;">
             <strong style="font-size:13px;">⭐ Best strategy now</strong>
-            <span class="muted" style="font-size:10.5px;">regime-ranked · stored 45-DTE after-tax figures govern</span>
+            <span class="muted" style="font-size:10.5px;">regime-ranked · stored 45-DTE after full costs (no income tax) figures govern</span>
           </div>
           <div id="bestNowBody" class="loading-state" style="font-size:11.5px;line-height:1.55;margin-top:6px;"><div class="spinner"></div>Loading regime…</div>
         </div>
@@ -2909,7 +2916,7 @@ html,body{max-width:100%;overflow-x:clip}
             <select id="stratSortBy" style="padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card);">
               <option value="bucketProfit" selected>Bucket profit — most to least (within each bucket)</option>
               <option value="deploy">Trade Suggestion (Yes first)</option>
-              <option value="rowPnl">P&amp;L — after-tax 45-DTE / rolling (High to Low)</option>
+              <option value="rowPnl">P&amp;L — after full costs (no income tax) 45-DTE / rolling (High to Low)</option>
               <option value="rowWin">Win Rate — 45-DTE / rolling (High to Low)</option>
               <option value="rowWorst">Worst Loss (Lowest Loss First)</option>
               <option value="name">Name (A-Z)</option>
@@ -2961,7 +2968,7 @@ html,body{max-width:100%;overflow-x:clip}
     <button type="button" class="btn small" id="stratCompactToggle" style="margin-left:8px;" title="Expand strategy list to show all rows">Show all</button>
     <span class="muted" style="font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px; margin-left:8px;">click a strategy to expand its details · click again to collapse · Load applies it</span>
     <span class="sl-iv sl-iv-head" id="strategyListIv" title="Share of chain strikes with IV below ATM IV — not a historical percentile">IV share —</span>
-    <div class="muted" style="flex:1 1 100%; font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px;">Bucket: 45-DTE after-tax (92 expiries unless stated) · Library: rolling 100 · POP theoretical, win realised</div>
+    <div class="muted" style="flex:1 1 100%; font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px;">Bucket: 45-DTE after full costs (no income tax) (92 expiries unless stated) · Library: rolling 100 · POP theoretical, win realised</div>
   </div>
   <div class="strategy-list-items" id="strategyListItems"></div>
 </div>
@@ -3384,7 +3391,7 @@ html,body{max-width:100%;overflow-x:clip}
                 <!-- Back-Dated Trade Simulator (Opstra-style): replay any past date with real history -->
                 <div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:10px 12px; margin-bottom:10px;">
                   <div style="font-size:13px; font-weight:800; color:var(--text);">Back-Dated Trade Simulator</div>
-                  <p id="scenarioCaption" style="margin:4px 0 0; font-size:11px; color:var(--muted);">Replay any past trade date using real NIFTY daily closes from NSE bhavcopies (daily data <span id="simDataRange73">loading history…</span>; a market holiday carries the previous trading day's close &mdash; never interpolated). Pick a start date and expiry, load a strategy, then Run &mdash; or step day by day / week by week through the historical path. Entry prices are re-modelled at the start date's spot &amp; IV, so they differ from the builder's live prices. Leg prices are Black-Scholes model prices, not historical option closes.</p>
+                  <p id="scenarioCaption" style="margin:4px 0 0; font-size:11px; color:var(--muted);">Replay any past trade date on daily NIFTY closes (daily data <span id="simDataRange73">loading history…</span>; 484 observed + 1 carried, 0 interpolated; pre-Sep-2025 Tuesday expiries are synthetic — NSE expiry was Thursday then; last ~15 trading days appended from chain snapshots/Yahoo, not bhavcopies; a market holiday carries the previous trading day's close). Pick a start date and expiry, load a strategy, then Run &mdash; or step day by day / week by week through the historical path. Entry prices are re-modelled at the start date's spot &amp; IV, so they differ from the builder's live prices. Leg prices: exact matched option-history closes where available, Black-Scholes model elsewhere (source named per run) — not wholly model, not wholly real closes.</p>
                 </div>
 
                 <!-- 3. Parameter Controls -->
@@ -3914,7 +3921,7 @@ html,body{max-width:100%;overflow-x:clip}
           <tr><td>Set &amp; Forget far strangle ±2000 (45-DTE proxy)</td><td>Hold</td><td>80.0%</td><td>−₹1,44,865</td><td>−₹83,041</td><td>−₹3,05,016</td><td>−₹2,53,665</td><td>TRAP: high win, loses</td></tr>
           </tbody></table>
           <div class="muted" style="font-size:11px;">Verdict: 2:3 is a debit, low-win structure — even its best ₹30k-loss-stop version wins only ~40–45% and loses in 2026, so no 2:3 row is built. 1:4 Managed +300/+700 with the validated 3× stop remains the channel winner. Credit-multiple stops do not suit debit ratios (tiny/negative credit); fixed ₹ loss stops were tested instead. Double-calendar / weekly-hedge channel variants are multi-expiry and not in this single-expiry harness.</div>
-          <div class="muted" id="feedbackConflicts65" style="font-size:11px;margin-top:4px;"><strong>Feedback conflicts resolved (adjust65):</strong> PT50 is structure-specific, not universally good or bad — Managed 1:4 PT50 alone is a trap (83.2% win, −₹5,15,039, adjust58 scenario harness, 95 trades) while the deleted S5 PT50 row stored profitable (93.5%, +₹2,48,466, 45-DTE after-tax, deleted adjust70 as not-required) and Call-OI Wing 3× stop passes; always read PT50 with its structure, stop and measure. Margin shown is est. margin (not broker SPAN) and moves with expiry/IV/spot, so different panels at different expiries legitimately differ — credit/debit sits inside margin, never added on top. PT50 bases differ by panel: advisor/paper target = 50% of max profit, checklist/validated PT50 = 50% of entry credit — both now labelled, never compare the two rupee values as one rule. Margin card vs analysis can differ by expiry/IV basis (est., not SPAN). Count: All 10 strategy cards (adjust70 deleted the 30 not-required DO NOT DEPLOY rows; list in Guide §131, git history preserves them); Day-by-Day universe is 9 replay rows (9 cards replayed; Canvas A1 stored-only, no replay trades). Deleted rows (incl. Weekly, Call-OI Bear Call, Long Range 10-Leg) are not replayed.</div>
+          <div class="muted" id="feedbackConflicts65" style="font-size:11px;margin-top:4px;"><strong>Feedback conflicts resolved (adjust65):</strong> PT50 is structure-specific, not universally good or bad — Managed 1:4 PT50 alone is a trap (83.2% win, −₹5,15,039, adjust58 scenario harness, 95 trades) while the deleted S5 PT50 row stored profitable (93.5%, +₹2,48,466, 45-DTE after full costs (no income tax), deleted adjust70 as not-required) and Call-OI Wing 3× stop passes; always read PT50 with its structure, stop and measure. Margin shown is est. margin (not broker SPAN) and moves with expiry/IV/spot, so different panels at different expiries legitimately differ — credit/debit sits inside margin, never added on top. PT50 bases differ by panel: advisor/paper target = 50% of max profit, checklist/validated PT50 = 50% of entry credit — both now labelled, never compare the two rupee values as one rule. Margin card vs analysis can differ by expiry/IV basis (est., not SPAN). Count: All 10 strategy cards (adjust70 deleted the 30 not-required DO NOT DEPLOY rows; list in Guide §131, git history preserves them); Day-by-Day universe is 9 replay rows (9 cards replayed; Canvas A1 stored-only, no replay trades). Deleted rows (incl. Weekly, Call-OI Bear Call, Long Range 10-Leg) are not replayed.</div>
         </div>
         <div id="videoStrategy62" aria-label="TOS video 1:4 weekly hedge strategy backtest" style="margin:8px 0;">
           <strong>TOS Video 1:4 + Weekly Hedge — backtest (adjust62 research; row since DELETED from current 10, not loadable/replayed)</strong>
@@ -3931,7 +3938,7 @@ html,body{max-width:100%;overflow-x:clip}
         </div>
         <div id="roiRank68" aria-label="Indian Rupees ROI ranking blueprint" style="margin:8px 0;border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
           <strong>₹ ROI Ranking — Total Return, Investment &amp; % Return, all strategies ranked (adjust70)</strong>
-          <div class="muted" style="font-size:11px;">Rank by Annualized % Return (default), Total Return ₹, Investment ₹, % Return per trade, Avg ₹/day or Win % — use Rank-by or click a column header. Decision buckets are rule-based and do NOT change with sort; rank is order-based. Stored figures are already after full costs (brokerage/STT/GST/stamp in stored totals — not deducted again); computed figures are labelled separately elsewhere and do not govern. Benchmarks: Bank FD / liquid fund ~6.5–7.5% p.a., Nifty index ~12–14% p.a. — below benchmark annualized loses vs zero-effort. Cross-measure comparison is indicative only: every row names its measure, trades and win%; stored governs.</div>
+          <div class="muted" style="font-size:11px;">Rank by Annualized % Return (default), Total Return ₹, Investment ₹, % Return per trade, Avg ₹/day or Win % — use Rank-by or click a column header. Decision buckets are rule-based and do NOT change with sort; rank is order-based. Stored figures are already after full costs (brokerage/STT/GST/stamp in stored totals — not deducted again); computed figures are labelled separately elsewhere and do not govern. Benchmarks: Bank FD / liquid fund ~6.5–7.5% p.a., Nifty index ~12–14% p.a. — below benchmark annualized loses vs zero-effort. Cross-measure comparison is indicative only: every row names its measure, trades and win% (stored sample dates not recorded); stored governs. <b class="negative">⚠ Profit Breakout Hedge stored +₹4,67,387/77.2% NOT reproduced (adjust95 audit: scenario ≈+₹4,074/48.9%, audit computed ≈+₹1,48,695/44.8%) — its #1-% ranking is caution-flagged, stored figure unchanged.</b></div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0;font-size:11.5px;">
             <label>Target % p.a. <input id="roiTarget68" type="number" value="15" min="0" step="0.5" style="width:64px;"></label>
             <label>Benchmark % p.a. <input id="roiBench68" type="number" value="7" min="0" step="0.5" style="width:64px;"></label>
@@ -3964,8 +3971,24 @@ html,body{max-width:100%;overflow-x:clip}
         </div>
 
         <div id="allTrades71" aria-label="All backtest trades, all strategies" style="margin:10px 0;border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
-          <strong>📋 All backtest trades — every trade, all remaining strategies (adjust94)</strong>
+          <strong>📋 All backtest trades — every trade, all remaining strategies (adjust95)</strong>
           <div class="muted" style="font-size:11px;">COMPUTED Day-by-Day / managed simulation — stored validated figures govern deploy, computed ≠ stored. Universe: replayable cards only (trades/row from the actual run, named in the summary below — it depends on the loaded history window, never assume a fixed count); Canvas A1 is stored-only (regime-gated, manual retry) — stored summary shown in summary line, NO replay trades invented for it. Deleted Weekly/library rows are not replayed. Only Managed +700 + Call-OI Wing run tested management; D1/D4/A9/A11 managed rows run unmanaged (disclosed per row). MAE/MFE here = daily-close model MTM net of costs on observed days, deterministic (not the Detailed report's seeded synthetic intraday MAE/MFE — never compare the two). Expiry breakeven(s) gross of costs. Click a trade for payoff + day-by-day detail; Prev/Next trade steps within the filtered list.</div>
+          <details id="btStudyGuide95" style="margin:8px 0;border:2px solid var(--teal,#0f766e);border-radius:10px;padding:8px 12px;background:var(--panel);">
+            <summary style="cursor:pointer;font-weight:800;font-size:13px;">📖 STUDY GUIDE — how to read this backtest (adjust95) · click to open/close</summary>
+            <div style="font-size:11.5px;line-height:1.65;margin-top:6px;">
+            <p><b>1 · One trade row</b> = one weekly entry of one strategy, 1 set. Read left→right: Strategy · Entry date (actual priced close, 46 DTE normally / 47 after a holiday for nominal 45-DTE Tuesday entry) · Expiry · Entry spot · Legs exact BUY/SELL qty strike CE/PE @entry→exit price · Credit(+)/Debit(−) ₹ at entry · Exit date + reason (Expiry / Stop 3× credit) · Exit spot · Gross ₹ · Costs+slip ₹ · <b>Net P&amp;L ₹ = Gross − Costs</b> · Cumulative ₹ (see §4) · Win/Loss (Net&gt;0) · MAE/MFE = worst/best daily-close model MTM net of costs during the hold (deterministic here; Detailed report MAE/MFE is seeded synthetic intraday — never compare) · Expiry BE(s) gross of costs · BE stage = was MTM negative after entry then recovered to ≥₹0, with recovery date · 📈 Payoff button.</p>
+            <p><b>2 · Trade detail</b> (click a row): payoff graph = expiry P&amp;L ₹ vs NIFTY at expiry for THIS trade's legs/entry premiums (dot = realised P&amp;L at exit spot; BE/max-profit labelled; uncapped tail continues beyond axis; entry/exit off-scale = edge arrows). Day-by-day table = daily-close model marks on observed trading days only (spot, IV, day change, MTM P&amp;L, BE distance, source; unreliable IV labelled, triggers only on observed days). Prev/Next trade steps within the CURRENT filtered list; Play trade animates entry→exit. 'Computed trade P&amp;L' in the reconciliation is this engine's recorded net for the trade — not a stored validated figure.</p>
+            <p><b>3 · Filters</b>: Strategy / Result (Win+Loss) / <b>Year and Month are ENTRY year/month</b> (a Dec-entry trade expiring in Jan counts in Dec) / Search (strategy, date, strike — commas optional: 26400 = 26,400) / Sort. Every summary, cumulative chart, aggregate and CSV export recomputes from the filtered rows. Changing any filter clears the open-trade position (Prev/Next disabled until you click a trade in the new list).</p>
+            <p><b>4 · Cumulative = entry-date basis.</b> Trades are summed chronologically by ENTRY date (not exit/cash date), so the curve credits a trade's full P&amp;L ~46 days before it settles. Peak/drawdown are on that basis. Monthly/yearly aggregates are also entry-period. CSV CumulativePnLINR uses the same entry-date order over the exported filtered rows (exact paise, sums to the filtered total).</p>
+            <p><b>5 · Cash / hold — overlapping capital.</b> Hold ≈46 days, new entry every week ⇒ <b>up to 7 sets open at once per strategy</b> (avg ≈6.3 unmanaged). Per-set P&amp;L totals therefore need ~7× the per-set est. margin in cash (est. margin = builder heuristic, NOT broker SPAN; credit sits inside margin). Example peaks (adjust94 audit, 1 set/week): Managed +300/+700 peak cash ≈₹57.2L, Call-OI Wing ≈₹18.5L, Profit Breakout ≈₹6.6L. Running all 9 replay rows together is an arithmetic sum (up to 63 sets), not a sensible portfolio.</p>
+            <p><b>6 · Stored vs computed.</b> STORED = validated card figures (mostly 92-trade samples; <b>sample dates are not recorded on the rows — do not assume they end at the current data end</b>; 45-DTE after full costs (no income tax) unless the row names another measure) — stored governs deploy. COMPUTED = this panel's replay on the loaded window (96 trades/row full history, different costs/conventions/sample) — computed ≠ stored and totals are not directly comparable. Only Managed +300/+700 and Call-OI Wing run tested management here (3× stop); D1/D4/A9/A11/Long Range run unmanaged.</p>
+            <p><b>7 · Identical rows counted 5×.</b> Long Range = D1 = D4 = A9 = A11 in this engine (same BUY +300 / SELL 4× +800 legs, management not applied), so the all-rows total counts that one structure five times (864 = 9×96). Use the <b>unique-structures subtotal (480 = 5×96)</b> shown beside the all-rows total for a de-duplicated view. Their stored figures differ because stored includes each row's tested management.</p>
+            <p><b>8 · ⚠ Profit Breakout Hedge warning.</b> Stored +₹4,67,387 / 77.2% was NOT reproduced in the adjust95 audit (scenario replay ≈ +₹4,074 / 48.9%; audit computed ≈ +₹1,48,695 / 44.8%; live computed row in the summary moves with quotes/engine). Stored figure is unchanged, but treat its ROI #1-% and Best-Now ranking with caution until re-validated.</p>
+            <p><b>9 · Data provenance.</b> 485 observation days 2025-01-01→2026-12-18 = 484 observed + 1 carried (2026-12-08), 0 interpolated. 108 Tuesday expiries: <b>Tuesdays before Sep-2025 are synthetic</b> (NSE expiry was Thursday until Sep-2025). Last ~15 trading days appended from chain snapshots/Yahoo closes, not NSE bhavcopies. Option marks: exact matched option-history closes reprice those legs, Black-Scholes model elsewhere — the summary names the matched entry-leg %. One ATM IV/day (flat, no smile/term). An expiry after the last observation is incomplete and never settled at the last close.</p>
+            <p><b>10 · Costs.</b> Brokerage ₹20/order default + date-aware STT on sell premium (0.10% pre-Apr-2026, 0.15% from Apr-2026) + exchange 0.03553% + SEBI ₹10/cr + stamp 0.003% buy-side + GST 18% on (brokerage+exchange+SEBI) + slippage pts/leg/side (default 1.0 here vs 0.5 validated). <b>No income tax anywhere.</b> Worthless expiry legs need no closing order. Lot 75 pre-2026 expiries / 65 after in computed; stored validated flat 65.</p>
+            <p><b>11 · Checklist to study one trade:</b> ① filter Strategy+Year/Month, note filtered total/win/DD first; ② click the trade — check legs/credit vs entry spot and BE distance; ③ payoff graph: where is max profit, BE, tail? ④ day-by-day: when was MAE, did it recover (BE stage), what fired the exit? ⑤ compare Net vs Gross−Costs by hand; ⑥ ask: would the stored management (stop/conditional legs) have changed this trade? ⑦ check cash: 7 concurrent sets × est. margin — could you actually hold it? ⑧ never deploy from computed alone: stored figure, Deploy gate, live chain, broker margin/prices first. Paper only — no real order.</p>
+            </div>
+          </details>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;font-size:11.5px;">
             <button class="btn small primary" id="allTradesRun71" type="button">▶ Run ALL — show all trades</button>
             <button class="btn small ghost" id="allTradesFull72" type="button" title="Set Backtest Period to Full history (all observed data) and run all trades">Full history</button>
@@ -3988,7 +4011,7 @@ html,body{max-width:100%;overflow-x:clip}
             <span id="allTradesCount71" class="muted"></span>
           </div>
           <div class="selbt-scroll" style="max-height:520px;"><table class="payoff-table" id="allTradesTable71" style="min-width:1720px;width:100%;"><thead><tr>
-            <th scope="col">Strategy</th><th scope="col">Entry</th><th scope="col">Expiry</th><th scope="col" class="num">Entry spot</th><th scope="col">Legs exact BUY/SELL qty strike CE/PE @ entry→exit</th><th scope="col" class="num">Credit (+) / Debit (−) ₹</th><th scope="col">Exit</th><th scope="col">Exit reason</th><th scope="col" class="num">Exit spot</th><th scope="col" class="num">Gross ₹</th><th scope="col" class="num">Costs+slip ₹</th><th scope="col" class="num">Net P&amp;L ₹</th><th scope="col" class="num">Cumulative P&amp;L ₹</th><th scope="col">Win/Loss</th><th scope="col" class="num">MAE ₹</th><th scope="col" class="num">MFE ₹</th><th scope="col">Expiry BE(s) gross</th><th scope="col">BE stage / recovery</th><th scope="col">Payoff graph</th>
+            <th scope="col">Strategy</th><th scope="col">Entry</th><th scope="col">Expiry</th><th scope="col" class="num">Entry spot</th><th scope="col">Legs exact BUY/SELL qty strike CE/PE @ entry→exit</th><th scope="col" class="num">Credit (+) / Debit (−) ₹</th><th scope="col">Exit</th><th scope="col">Exit reason</th><th scope="col" class="num">Exit spot</th><th scope="col" class="num">Gross ₹</th><th scope="col" class="num">Costs+slip ₹</th><th scope="col" class="num">Net P&amp;L ₹</th><th scope="col" class="num" title="Cumulative by ENTRY date over filtered trades (not exit/cash date)">Cumulative P&amp;L ₹ (entry-date)</th><th scope="col">Win/Loss</th><th scope="col" class="num">MAE ₹</th><th scope="col" class="num">MFE ₹</th><th scope="col">Expiry BE(s) gross</th><th scope="col">BE stage / recovery</th><th scope="col">Payoff graph</th>
           </tr></thead><tbody id="allTradesBody71"><tr><td colspan="19" class="muted"><div class="empty-state"><span class="empty-icon">📄</span>No all-trades run yet.</div></td></tr></tbody></table></div>
         </div>
         <div id="selBtSummary" class="selbt-summary"></div>
@@ -4307,7 +4330,7 @@ html,body{max-width:100%;overflow-x:clip}
             <!-- Methodology note: transparency about how the backtest is priced -->
             <div id="btMethodNote" style="display:flex; gap:8px; align-items:flex-start; font-size:10px; line-height:1.5; color:var(--muted); background:var(--panel-alt); border:1px solid var(--border); border-left:3px solid var(--teal); border-radius:6px; padding:7px 10px; margin-bottom:12px;">
               <span style="flex:0 0 auto;">ℹ️</span>
-              <span><strong style="color:var(--text);">Methodology:</strong> Option prices and costs are modeled, not executed fills. Without a CSV, spots and dates are simulated. With a CSV, only trades with dated entry and exit spot coverage are included; missing IV uses the fallback. This mode cannot verify intraday trades or stops. <strong style="color:var(--text);">Management is applied only where stated</strong> — Managed 1:4 +300/+700 (3×-credit stop on daily marks) and the remaining Call-OI BE 1:4 Wing row (3×-credit stop, daily marks) run managed here; other managed variants (D1/D4, A9/A11 conditional legs) run their legs unmanaged, so their rows can match the plain 1:4. Computed totals use this engine's costs/conventions and can differ from the stored card figures (45-DTE after-tax), which govern. Universe: current replayable cards only; Canvas A1 remains stored-only and deleted rows are not replayed.</span>
+              <span><strong style="color:var(--text);">Methodology:</strong> Option prices and costs are modeled, not executed fills. Without a CSV, spots and dates are simulated. With a CSV, only trades with dated entry and exit spot coverage are included; missing IV uses the fallback. This mode cannot verify intraday trades or stops. <strong style="color:var(--text);">Management is applied only where stated</strong> — Managed 1:4 +300/+700 (3×-credit stop on daily marks) and the remaining Call-OI BE 1:4 Wing row (3×-credit stop, daily marks) run managed here; other managed variants (D1/D4, A9/A11 conditional legs) run their legs unmanaged, so their rows can match the plain 1:4. Computed totals use this engine's costs/conventions and can differ from the stored card figures (45-DTE after full costs (no income tax)), which govern. Universe: current replayable cards only; Canvas A1 remains stored-only and deleted rows are not replayed.</span>
             </div>
 
             <!-- Timeline playback bar -->
@@ -4657,7 +4680,7 @@ html,body{max-width:100%;overflow-x:clip}
               <p class="muted" style="font-size:11px; margin:0 0 8px;">Scope: stored validated figures (strategy / win-rate charts) or this session's real backtest run (all charts incl. month/year/equity/histogram/heatmap). No fabricated per-trade data: stored rows have no per-trade series, so time charts need a run. Hover any chart for values; every chart names its measure. Public Power BI embedding is not free (publish-to-web exposes data; secure embed needs paid capacity) — use the free Power BI Desktop route below.</p>
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:end; margin-bottom:8px;">
                 <label class="field tight"><span>Measure</span><select id="dashMeasure">
-                  <option value="stored45">45-DTE after-tax (stored validated)</option>
+                  <option value="stored45">45-DTE after full costs (no income tax) (stored validated)</option>
                   <option value="storedRolling">Rolling (stored validated)</option>
                   <option value="run">Backtest run (this session)</option>
                 </select></label>
@@ -4891,14 +4914,14 @@ html,body{max-width:100%;overflow-x:clip}
             <hr style="margin:16px 0; border-color:var(--border);">
             <h3>Backtest Methodology & Cost Model</h3>
             <ul style="font-size:11px; color:#4f5d6b; line-height:1.7; padding-left:18px;">
-              <li><strong>Data Source:</strong> Historical NIFTY spot &amp; IV from the daily CSV (real daily closes from NSE bhavcopies; a market holiday carries the previous trading day's close &mdash; never interpolated) + Black-Scholes model prices for option marks. No live option closes are used for history.</li>
+              <li><strong>Data Source (adjust95 provenance):</strong> Data: 485 observation days 2025-01-01→2026-12-18 = 484 observed + 1 carried (2026-12-08, previous close), 0 interpolated; 108 Tuesday expiries in file — Tuesdays before Sep-2025 are SYNTHETIC (NSE weekly expiry was Thursday until Sep-2025), so pre-Sep-2025 trades settle at Tuesday closes that were not expiry days; the last ~15 trading days (late-Nov→18-Dec 2026) were appended from chain snapshots/Yahoo closes, not NSE bhavcopies. Option marks: exact matched option-history closes reprice those legs, Black-Scholes model elsewhere (matched % named in the all-trades summary) — never call the whole run real closes or wholly model. A market holiday carries the previous trading day's close &mdash; never interpolated. An expiry after the last observation is incomplete and is NOT settled at the last close.</li>
               <li><strong>Cost Model (current engine):</strong> Brokerage (₹20/order default), date-aware STT on sell premium (0.10% before Apr-2026, 0.15% from Apr-2026), Exchange 0.03553%, SEBI ₹10/cr, Stamp 0.003% buy-side, GST 18% on (brokerage+exchange+SEBI), slippage per unit. Stored validated card figures used the earlier flat-STT convention — stored figures govern; re-runs can differ (see bucket notes).</li>
               <li><strong>Data limits:</strong> one ATM IV per day (flat term structure, no smile) — validated prices are Black-Scholes model prices at that IV, not option closes. Expiry calendar is synthetic Tuesdays before Sep-2025 (NSE weekly expiry was Thursday until Sep-2025), so pre-Sep-2025 trades settle at Tuesday closes that were not expiry days. Day-by-Day also differs from the validated convention: lot 75 for pre-2026 expiries (validated flat 65), slippage default 1.0 (validated 0.5), date-aware STT and worthless-leg closing skip — its totals are not comparable to the cards.</li>
-              <li><strong>Execution:</strong> Signal at bar close → fill at next bar open. No look-ahead bias. Expired legs settled at intrinsic value.</li>
-              <li><strong>Capital:</strong> Margin-based for selling strategies (SPAN + Exposure + ELM), premium-based for buying.</li>
-              <li><strong>Metrics:</strong> Sharpe = (CAGR - RF) / Annualized Vol. Profit Factor = Gross Profit / |Gross Loss|. Cost % = Total Costs / Gross Credit.</li>
-              <li><strong>Walk-Forward:</strong> Expanding window (train 70% → test 30%), retrain monthly. Reports OOS vs IS performance gap.</li>
-              <li><strong>Deflated Sharpe:</strong> Adjusts for multiple strategy variants tested (Bailey & López de Prado).</li>
+              <li><strong>Execution (adjust95 corrected):</strong> daily-close engine — entry/exit/stop/PT evaluate AT that day's close (entry priced at the actual entry observation, 46 DTE normally / 47 after a holiday for a nominal 45-DTE Tuesday expiry; no next-bar-open fill exists in this data, intraday gaps through a stop are not modelled). Expired legs settle at intrinsic value at the settlement close; a holiday expiry inside coverage settles at the previous close.</li>
+              <li><strong>Capital (adjust95 corrected):</strong> est. margin per set from PayoffMath.estimateMargin (defined-risk: max loss + 3% exposure; naked/uncapped: 12%-of-notional heuristic − net credit + 3% exposure) — NOT broker SPAN+ELM, check broker margin. Weekly entries overlap (~7 sets open per strategy at once), so cash = est. margin × concurrent sets.</li>
+              <li><strong>Metrics (adjust95 corrected):</strong> the Detailed report's Sharpe is mean(trade P&amp;L)/stdev(trade P&amp;L)×√52 — a per-trade approximation, NOT (CAGR−RF)/annualized vol, and overlapping weekly trades are not independent. Profit Factor = Gross Profit / |Gross Loss|. Cost % = Total Costs / Gross Credit. No income tax is deducted anywhere — 'after full costs (no income tax)' means brokerage/STT/exchange/SEBI/stamp/GST/slippage only.</li>
+              <li><strong>Walk-Forward panel:</strong> a separate heuristic split of the computed trades (not a retrained model — these are fixed rules, nothing is fitted); read it as in-sample vs later-sample stability only.</li>
+              <li><strong>Multiple-testing:</strong> many variants were grid-searched in-sample; no deflated-Sharpe adjustment is computed by this page — grid-selected rows are labelled as such and their stored figures are in-sample.</li>
             </ul>
             <h3>Research Consensus Strategies — NOT validated by this builder</h3>
             <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Research-consensus figures from published studies — not backtests of this builder's data. See the strategy guide for sources and the verified 100-week / 45-DTE results.</div>
@@ -5717,7 +5740,7 @@ html,body{max-width:100%;overflow-x:clip}
         <summary><span> Strategy Screener</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Screen the library by validated figures</h3>
-          <p class="muted" style="font-size:11px;">Library rows show rolling 100-week figures; validated bucket rows show 45-DTE after-tax figures (92 trades). Backtesting Period and Liquidity filters are not offered — our history starts Jan 2025 and we carry no per-strategy liquidity data. BACKTEST runs the Day-by-Day backtest for that strategy.</p>
+          <p class="muted" style="font-size:11px;">Library rows show rolling 100-week figures; validated bucket rows show 45-DTE after full costs (no income tax) figures (92 trades). Backtesting Period and Liquidity filters are not offered — our history starts Jan 2025 and we carry no per-strategy liquidity data. BACKTEST runs the Day-by-Day backtest for that strategy.</p>
           <div class="oi-summary" id="ivScreenerRow" aria-label="IV screener">
             <div class="oi-sum" title="CE+PE average ATM IV from the live chain — the same average the 1y history uses for IV Rank / IV Percentile. The dashboard's ATM IV is the CE-first IV instead, so the two can differ by a point or so."><span class="k">Current IV (ATM avg)</span><span class="v" id="scrCurIv">--</span></div>
             <div class="oi-sum"><span class="k">IV Rank (1y)</span><span class="v" id="scrIvr">--</span></div>
@@ -5740,7 +5763,7 @@ html,body{max-width:100%;overflow-x:clip}
         </div>
         <!-- Footer note sits OUTSIDE the 700px scroll area above, so it is
              always fully visible instead of cut off below the fold. -->
-        <div class="muted" style="font-size:11px; padding:8px 14px 16px;" id="screenerNote">Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. Library P&L is rolling measure, Bucket P&L is 45-DTE after-tax — different measures, ranking mixes them (labelled per row). IV Rank / IV Percentile / HV from daily closes + IVs (stale history makes them stale; IV Rank/Percentile hidden when current IV is ~default).</div>
+        <div class="muted" style="font-size:11px; padding:8px 14px 16px;" id="screenerNote">Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. Library P&L is rolling measure, Bucket P&L is 45-DTE after full costs (no income tax) — different measures, ranking mixes them (labelled per row). IV Rank / IV Percentile / HV from daily closes + IVs (stale history makes them stale; IV Rank/Percentile hidden when current IV is ~default).</div>
       </details>
 
       <!-- Collapsible 12: Options Simulator -->
@@ -6315,7 +6338,7 @@ html,body{max-width:100%;overflow-x:clip}
     <footer class="footnote">
       NIFTY Strategy Builder is an educational decision-support tool. It does not provide financial or investment advice and does not execute real-money brokerage orders. Market data from the NSE India bridge — check the freshness chip (live / last close / cached).
       <br>More tools: <a href="#paper" onclick="event.preventDefault(); switchTab('paperTradeDeck');">Paper Trading</a> · <a href="#surface" onclick="event.preventDefault(); switchTab('section-surface');">Volatility Surface</a> · <a href="#quant" onclick="event.preventDefault(); switchTab('section-quant');">Quant Engine</a> · <a href="#payoff" onclick="event.preventDefault(); switchTab('viewPayoff');">Payoff Chart</a>
-      <br><span id="footerBuild93"></span> · <span id="refreshDiag94">Refresh guard adjust94: market-closed/stale periodic repaint paused (clock only)</span><br>Free and open — built on real NSE end-of-day data (daily-history source, range and observed/carried counts named in the Backtest panel). Source: github.com/kkthirumala-stack/NIFTY50 · Contact: kkthirumala@gmail.com
+      <br><span id="footerBuild93"></span> · <span id="refreshDiag94">Refresh guard adjust95: market-closed/stale periodic repaint paused (clock + user-started Play/simulator/quotes-gate only)</span><br>Free and open — built on real NSE end-of-day data (daily-history source, range and observed/carried counts named in the Backtest panel). Source: github.com/kkthirumala-stack/NIFTY50 · Contact: kkthirumala@gmail.com
     </footer>
   </div>
 
@@ -7026,7 +7049,7 @@ html,body{max-width:100%;overflow-x:clip}
       // tax, 29.3% win). Research base: tastytrade 45-DTE/16-delta framework
       // (enter 45 DTE, 50% profit target, exit at 21 DTE, 2x-credit stop).
       // dte45* figures are the 92-trade 45-DTE validation (dte45FullNet is
-      // after-tax, the number shown in the list). pop is the theoretical POP
+      // after full costs (no income tax), the number shown in the list). pop is the theoretical POP
       // at live values (spot 25607, ATM IV 12.24%, 45 DTE).
       const templates45 = [
                   ];
@@ -7056,7 +7079,7 @@ html,body{max-width:100%;overflow-x:clip}
         adjustmentNote: "Unlimited upside risk past the short calls: if NIFTY rallies toward the +800 shorts, close the trade or buy the weekly OTM-call hedge the channel teaches — do not wait for expiry. The channel's hedge is multi-expiry and cannot be priced in this builder. Hard stop: close if the loss reaches 2× the credit collected.",
         adjustShort: "⚠ Worst trade −₹3,74,253 · tested WITHOUT the weekly hedge — the hedged version will differ.",
         dte45Net: 983802, dte45FullNet: 963327, dte45Win: 84.8, dte45Trades: 92, dte45DD: 897534, dte45Worst: -374253,
-        pt: 0,
+        pt: 0, exitDte: 0, /* adjust95 explicit */
         maxProfit: 61831, maxLoss: 0, netCreditTarget: 29331,
         legs: [
           ["BUY","CE",300,1],
@@ -7096,17 +7119,25 @@ html,body{max-width:100%;overflow-x:clip}
       // hedge IMPROVED (+₹4,67,387), the ratio call fell to +₹4,07,450,
       // and the median offsets narrowed ~50–100 pts ([1050, −550, 1450,
       // −950] / [200, 450, 1450]).
+      /* adjust95 PB Hedge stored-figure warning (labels only — stored
+         +₹4,67,387 / 77.2% NOT changed): audit could not reproduce it.
+         Scenario-engine 92-trade replay ≈ +₹4,074 / 48.9% and computed
+         Day-by-Day 96-trade ≈ +₹1,48,695 / 44.8% (adjust94 run; computed
+         moves with engine fixes). Treat stored PB ranking/Best-Now/ROI
+         #1-% with caution until re-validated from source. */
+      const PB_WARN95 = '⚠ PB HEDGE STORED FIGURE NOT REPRODUCED (adjust95 audit): stored +₹4,67,387 · 77.2% win (92 trades, sample dates not recorded) could not be reproduced — scenario replay ≈ +₹4,074 / 48.9%, audit computed Day-by-Day ≈ +₹1,48,695 / 44.8% (computed moves with quotes/engine fixes — read the live per-strategy computed row). Stored figure unchanged, but do NOT trust its ROI #1-% / Best-Now ranking until re-validated.';
+      window.__PB_WARN95 = PB_WARN95;
       const templatesPB = [
       {
         name: "Profit Breakout 0.20 Sell + 2× 0.10 Hedge",
         group: "Profit Breakout",
         pop: 71.7,
         risk: 'Defined',
-        note: "Profit Breakout monthly 0.20-delta sell + 2× 0.10-delta hedge, validated at 45 DTE on 92 weekly expiries: 77.2% win, +₹4,67,387 after full costs on real NSE data. Legs are the median 45-DTE delta-equivalent offsets — the true 0.20/0.10 strikes need ±1,450 on the call side, so this does NOT fit a ±1,000 envelope. Tested UNADJUSTED (hold to expiry); the channel's delta re-entries are not in these numbers. Defined risk: worst trade −₹36,644, max drawdown ₹1,18,999, max loss −₹30,434. Entry credit ₹2,066; payoff is uncapped beyond the hedges, so there is no true max profit.",
+        note: "⚠ STORED FIGURE NOT REPRODUCED (adjust95 audit — see PB warning; scenario ≈ +₹4,074/48.9%, audit computed ≈ +₹1,48,695/44.8% vs stored +₹4,67,387/77.2%; ranking/Best-Now caution). Profit Breakout monthly 0.20-delta sell + 2× 0.10-delta hedge, validated at 45 DTE on 92 weekly expiries: 77.2% win, +₹4,67,387 after full costs on real NSE data. Legs are the median 45-DTE delta-equivalent offsets — the true 0.20/0.10 strikes need ±1,450 on the call side, so this does NOT fit a ±1,000 envelope. Tested UNADJUSTED (hold to expiry); the channel's delta re-entries are not in these numbers. Defined risk: worst trade −₹36,644, max drawdown ₹1,18,999, max loss −₹30,434. Entry credit ₹2,066; payoff is uncapped beyond the hedges, so there is no true max profit.",
         adjustmentNote: "Delta rules from the channel (NOT backtested — the validation holds to expiry): exit a short when its delta collapses to 0.08–0.15, re-enter at 0.20–0.30; book the long hedge when its combined delta reaches 0.80, re-enter at ~0.25 per lot. Close or roll at 21 DTE; inside 14 DTE, close rather than adjust; hard stop at 2× the credit collected.",
         adjustShort: "Delta rules (not backtested): exit short at 0.08–0.15Δ, re-enter 0.20–0.30Δ; book hedge at combined Δ 0.80.",
         dte45Net: 480209, dte45FullNet: 467387, dte45Win: 77.2, dte45Trades: 92, dte45DD: 118999, dte45Worst: -36644,
-        pt: 0,
+        pt: 0, exitDte: 0, /* adjust95 explicit hold-to-expiry, no global exit-DTE leak */
         maxProfit: 2066, maxLoss: 30434, netCreditTarget: 2066,
         legs: [
           ["SELL","CE",1050,1],
@@ -7223,7 +7254,7 @@ html,body{max-width:100%;overflow-x:clip}
       // dte45Net is the brokerage-only total (scripts/round9-brokerage-only.js,
       // scenario fullCosts:false — entry costs only, no exit charge, the
       // same convention as every other bucket row); dte45FullNet is the
-      // after-tax total shown in the list.
+      // after full costs (no income tax) total shown in the list.
       const templatesMG = [
       {
         name: "Managed 1:4 Call Ratio Spread (3× Stop)",
@@ -7297,7 +7328,7 @@ html,body{max-width:100%;overflow-x:clip}
       ];
       // Canvas Keepers bucket (added 2026-12-05, round 10): the three
       // Canvas-agent keepers validated in scripts/test-canvas-agent.js
-      // (92 weekly expiries, 45-DTE after-tax, full costs, lot 65,
+      // (92 weekly expiries, 45-DTE after full costs (no income tax), full costs, lot 65,
       // r=6.5%) and re-derived under the Monday convention in
       // scripts/round10-conventions.json. A1 is the regime-gated EM
       // 1:4 (28 trades, no stop, no fixed legs); A9 is the fixed 1:4 +
@@ -7306,7 +7337,7 @@ html,body{max-width:100%;overflow-x:clip}
       // NOT built: no regime+Boost+LDA combined row (the full agent F1
       // is breakeven at +₹24,070), no auto-retry, no RANGE iron condor.
       // dte45Net is the brokerage-only total (scripts/round10-nets.js,
-      // scenario fullCosts:false); dte45FullNet is the after-tax total
+      // scenario fullCosts:false); dte45FullNet is the after full costs (no income tax) total
       // shown in the list. pop 84.3 on A9/A11 is the BASE structure's
       // theoretical POP (same legs as the Smooth S5 row): the conditional
       // legs do not change the expiry payoff's breakevens.
@@ -7342,7 +7373,7 @@ html,body{max-width:100%;overflow-x:clip}
         adjustmentNote: "Tested management is the Profit Boost put spread only: loading this arms the rule in the Back-Dated Simulator — once, when spot < the long-call strike, DTE > 20, IV Rank > 45 and stage == 0, the simulator adds SELL 2x PE at spot−1.0EM + BUY 2x PE at spot−1.5EM. No stop-loss and no profit target were tested. CONCENTRATED edge: two-thirds of the gain sits in 5 trades, and the Mar–Apr 2026 failure mode cost −₹1,79,798 — size it as a concentrated bet, not a diversified one. Day-by-Day holds this row to exit DTE with no Boost; the stored 45-DTE figures above and the Back-Dated Simulator are the faithful surfaces. Unlimited upside risk above the breakeven — close it rather than adjust or roll.",
         adjustShort: "Boost put spread armed (SELL 2x PE spot−1.0EM / BUY 2x PE spot−1.5EM when spot < K1, DTE > 20, IVR > 45). Edge CONCENTRATED — top 5 = 66.7% of the gain; Mar–Apr 2026 failure mode −₹1,79,798.",
         dte45Net: 1179071, dte45FullNet: 1156289, dte45Win: 81.5, dte45Trades: 92, dte45DD: 878366, dte45Worst: -369410,
-        pt: 0, exitDte: 0,
+        pt: 0, exitDte: 0, splitIv: true, /* adjust95: stored A11 figures are split-IV; simulator/Replay must price CE/PE at their own IVs */
         conditionalLegs: [{ once: true, minIvr: 45,
           when: { type: 'spotBelow', ref: 'K1', minDte: 20, stageEq: 0 },
           legs: [ { action: 'SELL', type: 'PE', strike: 'spot-1.0EM', qty: 2 },
@@ -7378,7 +7409,7 @@ html,body{max-width:100%;overflow-x:clip}
       // (profitable but LESS than the originals, no wider zone — the
       // originals stay untouched). dte45Net is the brokerage-only total
       // (scripts/d45-brokerage-only-adj.js, same method, fullCosts: false);
-      // dte45FullNet is the after-tax total shown in the list.
+      // dte45FullNet is the after full costs (no income tax) total shown in the list.
       const templatesADJ = [
                               {
         name: "2.5-SD Deca-Condor (Adjusted, Wide Iron Condor)",
@@ -7405,7 +7436,7 @@ html,body{max-width:100%;overflow-x:clip}
       // Calendar 0.16Δ is GRID-SELECTED (best-legs grid, in-sample) —
       // labelled as such; base 0.25Δ figures kept on the row.
       // dte45Net (brokerage-only) not computed for adjust19 rows: omitted
-      // rather than invented (after-tax dte45FullNet governs).
+      // rather than invented (after full costs (no income tax) dte45FullNet governs).
       const templatesIV = [
             ];
       // Call-OI Breakeven bucket (adjust40, 2026-12-19): user asked for
@@ -7415,7 +7446,7 @@ html,body{max-width:100%;overflow-x:clip}
       // +1001 at 18-Dec spot 25,728.55 / IV 11.15%, model prices) —
       // map today's highest Call-OI strike above spot to that distance
       // before entry; OI concentration is a positioning level, NOT
-      // guaranteed resistance. Backtest: 45-DTE after-tax, full costs +
+      // guaranteed resistance. Backtest: 45-DTE after full costs (no income tax), full costs +
       // 0.5pt/leg/side slippage, 95 trades, real NSE daily; management
       // GRID-SELECTED in-sample (label travels with both rows).
       // Spread = defined risk (max loss capped); ratio = UNCAPPED
@@ -7427,7 +7458,7 @@ html,body{max-width:100%;overflow-x:clip}
         view: 'bearish',
         pop: 89.7,
         risk: 'Defined',
-        note: "Breakeven at the Call-OI wall, defined-risk version: SELL 1 CE ATM+1200 / BUY 1 CE ATM+1700 (500-wide bear call spread), 2x-credit loss-only stop, hold otherwise. At 18-Dec spot 25,728.55 (ATM 25,750, IV 11.15%, model prices flat-IV, not live): SELL 26,950 / BUY 27,450, credit/max profit \u20b93,563, breakeven 27,005 (ATM+1255), max loss capped -\u20b928,937. Sellers profit if expiry < 27,005; call buyers profit above it \u2014 the wall is the invalidation line, not a guarantee. Validated 45-DTE after-tax, full costs + 0.5pt slippage, 95 trades: 77.9% win (74/95), +\u20b91,24,777, worst -\u20b916,603, max DD -\u20b965,405, H1 +\u20b942,163 / H2 +\u20b982,614; robust at 2pt slippage 77.9% / +\u20b91,02,157. Management GRID-SELECTED in-sample. On load (adjust41) strikes iterate to the ACTUAL highest Call-OI wall above spot in the selected expiry chain so BE \u2248 wall; backtest itself is distance-anchored (no historical OI), so stored figures do not validate every wall distance. Small premium is the price of defined risk.",
+        note: "Breakeven at the Call-OI wall, defined-risk version: SELL 1 CE ATM+1200 / BUY 1 CE ATM+1700 (500-wide bear call spread), 2x-credit loss-only stop, hold otherwise. At 18-Dec spot 25,728.55 (ATM 25,750, IV 11.15%, model prices flat-IV, not live): SELL 26,950 / BUY 27,450, credit/max profit \u20b93,563, breakeven 27,005 (ATM+1255), max loss capped -\u20b928,937. Sellers profit if expiry < 27,005; call buyers profit above it \u2014 the wall is the invalidation line, not a guarantee. Validated 45-DTE after full costs (no income tax), full costs + 0.5pt slippage, 95 trades: 77.9% win (74/95), +\u20b91,24,777, worst -\u20b916,603, max DD -\u20b965,405, H1 +\u20b942,163 / H2 +\u20b982,614; robust at 2pt slippage 77.9% / +\u20b91,02,157. Management GRID-SELECTED in-sample. On load (adjust41) strikes iterate to the ACTUAL highest Call-OI wall above spot in the selected expiry chain so BE \u2248 wall; backtest itself is distance-anchored (no historical OI), so stored figures do not validate every wall distance. Small premium is the price of defined risk.",
         adjustmentNote: "Tested management is the 2x FIXED-credit stop only: loading sets Back-Dated Simulator Stop Loss 200% \u2014 close ALL legs when live gross loss reaches 2x entry credit, loss-only, no PT, no 21-DTE exit (PT50 and 21-DTE variants were far worse). Max loss is capped by the +1700 wing even if the stop gaps. If spot breaks and holds above the breakeven/Call-OI wall, buyers are winning \u2014 honour the stop, do not roll a stopped spread.",
         adjustShort: "2\u00d7 stop set on load. Defined risk, max loss -\u20b928,937, BE ~ATM+1255 at Call-OI wall: 77.9% / +\u20b91,24,777 (95 trades, grid-selected mgmt).",
         dte45FullNet: 124777, dte45Win: 77.9, dte45Trades: 95, dte45DD: 65405, dte45Worst: -16603,
@@ -7444,7 +7475,7 @@ html,body{max-width:100%;overflow-x:clip}
         view: 'bullish',
         pop: 85.3,
         risk: 'Defined',
-        note: "Breakeven at the high Call-OI wall, defined-risk 1:4 (adjust52): BUY 1 CE ATM+650 / SELL 4x CE ATM+1050 / BUY 3x CE ATM+2150 wing. At 18-Dec spot 25,728.55 (ATM 25,750, IV 11.15%, model flat-IV, not live): BUY 26,400 / SELL 4x 26,800 / BUY 3x 27,900, credit \u20b913,433, max profit \u20b939,339 at 26,800, breakeven 27,002 (ATM+1252) \u2248 highest Call-OI wall 27,000, max loss capped -\u20b91,75,067, downside flat +\u20b913,433. Backtest 45-DTE after-tax, full costs + 0.5pt slippage, 95 trades, real NSE daily, BE anchored at wall DISTANCE +1250 (no historical OI): 3x stop 75.8% win (72/95), +\u20b96,19,544, worst -\u20b91,16,523, DD -\u20b93,04,682, H1 +\u20b91,97,028 / H2 +\u20b94,22,516; slip2 75.8% / +\u20b95,25,456. Management GRID-SELECTED in-sample (PT50+3x variant 81.1% / +\u20b91,91,308, H1 negative \u2014 not chosen). On load strikes iterate to ACTUAL highest Call-OI wall above spot so BE \u2248 wall (error shown), wing stays short+1100; stored figures do not validate every wall distance. Wing is far OTM \u2014 live wing price can differ from flat-IV model.",
+        note: "Breakeven at the high Call-OI wall, defined-risk 1:4 (adjust52): BUY 1 CE ATM+650 / SELL 4x CE ATM+1050 / BUY 3x CE ATM+2150 wing. At 18-Dec spot 25,728.55 (ATM 25,750, IV 11.15%, model flat-IV, not live): BUY 26,400 / SELL 4x 26,800 / BUY 3x 27,900, credit \u20b913,433, max profit \u20b939,339 at 26,800, breakeven 27,002 (ATM+1252) \u2248 highest Call-OI wall 27,000, max loss capped -\u20b91,75,067, downside flat +\u20b913,433. Backtest 45-DTE after full costs (no income tax), full costs + 0.5pt slippage, 95 trades, real NSE daily, BE anchored at wall DISTANCE +1250 (no historical OI): 3x stop 75.8% win (72/95), +\u20b96,19,544, worst -\u20b91,16,523, DD -\u20b93,04,682, H1 +\u20b91,97,028 / H2 +\u20b94,22,516; slip2 75.8% / +\u20b95,25,456. Management GRID-SELECTED in-sample (PT50+3x variant 81.1% / +\u20b91,91,308, H1 negative \u2014 not chosen). On load strikes iterate to ACTUAL highest Call-OI wall above spot so BE \u2248 wall (error shown), wing stays short+1100; stored figures do not validate every wall distance. Wing is far OTM \u2014 live wing price can differ from flat-IV model.",
         adjustmentNote: "Tested management 3x FIXED-credit stop only, set on load; loss capped by wing even if stop gaps. Spot holding above BE/wall = buyers winning: honour stop, do not roll.",
         adjustShort: "3\u00d7 stop set on load. Defined, max loss -\u20b91,75,067, BE ~ATM+1252 at Call-OI wall: 75.8% / +\u20b96,19,544 (95 trades, grid-selected).",
         dte45FullNet: 619544, dte45Win: 75.8, dte45Trades: 95, dte45DD: 304682, dte45Worst: -116523,
@@ -8313,6 +8344,7 @@ html,body{max-width:100%;overflow-x:clip}
         if (bdSel && tpl.name && [...(bdSel.options || [])].some((o) => o.value === tpl.name)) bdSel.value = tpl.name;
         clearStaleReplayResults(tpl.name);
         window.activeConditionalLegs = tpl.conditionalLegs || null;
+        window.activeSplitIv95 = !!tpl.splitIv; /* adjust95 A11 split-IV pricing in simulator */
         if (typeof window.updateScenarioCaption === 'function') window.updateScenarioCaption();
       }
 
@@ -8864,7 +8896,7 @@ html,body{max-width:100%;overflow-x:clip}
         // fresh strategy) funnels through here, so one clear covers
         // them all; template loads set the stash themselves.
         // Round 10: the stash lives on window (see loadTemplate).
-        window.activeConditionalLegs = null;
+        window.activeConditionalLegs = null; window.activeSplitIv95 = false; /* adjust95 hand-edit clears split-IV stash */
         if (typeof window.updateScenarioCaption === 'function') window.updateScenarioCaption();
         const banner = $('#adjustmentBanner');
         if (banner) banner.style.display = 'none';
@@ -9251,16 +9283,16 @@ html,body{max-width:100%;overflow-x:clip}
       // other rule is PayoffMath heuristic, labelled not backtested.
       const ADJ_VALIDATED_FIGURES = [
         [/Managed 1:4 Call Ratio \+300\/\+700/, 'Grid-selected +300/+700 validated: +₹17,10,008 · 82.6% win (45-DTE after full costs, 92 trades) — 3× loss-only stop, DD −₹6,52,143, H2-concentrated; D1 +300/+800 unchanged'],
-        [/Call-OI BE Bear Call Spread/, 'Call-OI BE spread (defined): +₹1,24,777 · 77.9% win (45-DTE after-tax, 95 trades, grid-selected 2× stop) — BE ~ATM+1255 at Call-OI wall, max loss −₹28,937, DD −₹65,405'],
-        [/Call-OI BE 1:5/, 'Call-OI BE 1:5 ratio (UNCAPPED): +₹7,94,034 · 80.0% win (45-DTE after-tax, 95 trades, grid-selected PT50+3× stop, H2-concentrated) — BE ~ATM+1001, DD −₹4,87,412'],
-        [/IV-Rank Selector/, 'IV-Rank Selector was deleted adjust70 as not-required (stored was +₹3,11,563 · 92.6% win, 45-DTE after-tax, 81 trades) — not in the current 10, do not deploy from this label'], 
-        [/Managed 1:4.*3× Stop \+ Put Spread/, 'D4 validated: +₹13,36,953 · 66.3% win (45-DTE after-tax, 92 trades) — 3× stop + conditional put spread'],
-        [/Managed 1:4.*3× Stop/, 'D1 validated: +₹13,83,739 · 76.1% win (45-DTE after-tax, 92 trades) — 3× loss-only stop'],
-        [/Canvas A9/, 'A9 validated: +₹9,92,646 · 70.7% win (45-DTE after-tax, 92 trades) — LDA put spread, no stop/PT tested'],
-        [/Canvas A11/, 'A11 validated: +₹11,56,289 · 81.5% win (45-DTE after-tax split-IV, 92 trades) — Profit Boost, edge concentrated, no stop/PT tested'],
+        [/Call-OI BE Bear Call Spread/, 'Call-OI BE spread (defined): +₹1,24,777 · 77.9% win (45-DTE after full costs (no income tax), 95 trades, grid-selected 2× stop) — BE ~ATM+1255 at Call-OI wall, max loss −₹28,937, DD −₹65,405'],
+        [/Call-OI BE 1:5/, 'Call-OI BE 1:5 ratio (UNCAPPED): +₹7,94,034 · 80.0% win (45-DTE after full costs (no income tax), 95 trades, grid-selected PT50+3× stop, H2-concentrated) — BE ~ATM+1001, DD −₹4,87,412'],
+        [/IV-Rank Selector/, 'IV-Rank Selector was deleted adjust70 as not-required (stored was +₹3,11,563 · 92.6% win, 45-DTE after full costs (no income tax), 81 trades) — not in the current 10, do not deploy from this label'], 
+        [/Managed 1:4.*3× Stop \+ Put Spread/, 'D4 validated: +₹13,36,953 · 66.3% win (45-DTE after full costs (no income tax), 92 trades) — 3× stop + conditional put spread'],
+        [/Managed 1:4.*3× Stop/, 'D1 validated: +₹13,83,739 · 76.1% win (45-DTE after full costs (no income tax), 92 trades) — 3× loss-only stop'],
+        [/Canvas A9/, 'A9 validated: +₹9,92,646 · 70.7% win (45-DTE after full costs (no income tax), 92 trades) — LDA put spread, no stop/PT tested'],
+        [/Canvas A11/, 'A11 validated: +₹11,56,289 · 81.5% win (45-DTE after full costs (no income tax) split-IV, 92 trades) — Profit Boost, edge concentrated, no stop/PT tested'],
         [/Canvas A1/, 'A1 validated: +₹6,32,605 · 100% win (28 trades only) — regime-gated entry, hold to expiry, no adjustment tested'],
-        [/Smooth Profile 1:4.*PT 50%/, 'S5 validated: +₹2,48,466 · 93.5% win (45-DTE after-tax, 92 trades) — PT50 exit only, no stop tested'],
-        [/Wide Iron Condor.*PT 50%/, 'Validated: +₹28,594 · 87.0% win (45-DTE after-tax, 92 trades) — PT50 exit'],
+        [/Smooth Profile 1:4.*PT 50%/, 'S5 validated: +₹2,48,466 · 93.5% win (45-DTE after full costs (no income tax), 92 trades) — PT50 exit only, no stop tested'],
+        [/Wide Iron Condor.*PT 50%/, 'Validated: +₹28,594 · 87.0% win (45-DTE after full costs (no income tax), 92 trades) — PT50 exit'],
         [/PR Sundar/, 'Validated: +₹2,22,001 · 75.6% win (45 bullish trades) — PT50 + 21-DTE exit, no stop tested']
       ];
       function adjTemplateByName(name) {
@@ -9292,7 +9324,7 @@ html,body{max-width:100%;overflow-x:clip}
           // as the validated plan.
           const signed = (n) => (n >= 0 ? '+' : '−') + formatMoney(Math.abs(n));
           let figures;
-          if (Number.isFinite(tpl.dte45FullNet)) figures = 'Hold to expiry is the tested plan (' + signed(tpl.dte45FullNet) + ' · ' + tpl.dte45Win + '% win, 45-DTE after-tax, ' + (tpl.dte45Trades || 92) + ' trades); PT/stop below are heuristic alternatives, not the validated plan.';
+          if (Number.isFinite(tpl.dte45FullNet)) figures = 'Hold to expiry is the tested plan (' + signed(tpl.dte45FullNet) + ' · ' + tpl.dte45Win + '% win, 45-DTE after full costs (no income tax), ' + (tpl.dte45Trades || 92) + ' trades); PT/stop below are heuristic alternatives, not the validated plan.';
           else if (Number.isFinite(tpl.rollingNet)) figures = 'Hold to expiry is the tested plan (' + signed(tpl.rollingNet) + ' · ' + tpl.rollingWin + '% win, rolling weekly, ' + (tpl.rollingTrades || 100) + ' trades); PT/stop below are heuristic alternatives, not the validated plan.';
           else figures = 'No validated management on this card — hold to expiry is the untested default; PT/stop below are heuristic alternatives, not a validated plan.';
           return { ptPct: null, stopMultiple: null, exitDte: null, hold: true, label: 'VALIDATED management (hold to expiry)', figures };
@@ -9302,7 +9334,7 @@ html,body{max-width:100%;overflow-x:clip}
           stopMultiple: tpl.stopLossPct > 0 ? tpl.stopLossPct / 100 : null,
           exitDte: tpl.exitDte > 0 ? tpl.exitDte : null,
           label: 'VALIDATED management' + (tpl.conditionalLegs ? ' (conditional legs armed in simulator)' : ''),
-          figures: fig ? fig[1] : 'Tested management on this card — stored card figures govern (45-DTE after-tax unless stated).'
+          figures: fig ? fig[1] : 'Tested management on this card — stored card figures govern (45-DTE after full costs (no income tax) unless stated).'
         };
       }
       function adjEsc(v) { return String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -11110,7 +11142,7 @@ html,body{max-width:100%;overflow-x:clip}
         return 'no validated figure stored';
       }
       function isWeekly86(t){return !!(t&&(t.weeklyResearch||/weekly/i.test(t.measureLabel||'')||t.measureShort==='weekly'));}
-      function rowMeasure86(t){if(isWeekly86(t))return 'Weekly 7-DTE entry';if(t&&(Number.isFinite(t.dte45FullNet)||Number.isFinite(t.dte45Win)))return '45-DTE after-tax';if(t&&(Number.isFinite(t.rollingNet)||Number.isFinite(t.rollingWin)))return 'rolling';return 'no validated figure stored';}
+      function rowMeasure86(t){if(isWeekly86(t))return 'Weekly 7-DTE entry';if(t&&(Number.isFinite(t.dte45FullNet)||Number.isFinite(t.dte45Win)))return '45-DTE after full costs (no income tax)';if(t&&(Number.isFinite(t.rollingNet)||Number.isFinite(t.rollingWin)))return 'rolling';return 'no validated figure stored';}
       window.__isWeekly86=isWeekly86;window.__rowMeasure86=rowMeasure86;
       // ── Deleted-strategy universe reduction (10 kept, 11 removed) ──
       // Strategies removed from the runtime universe (kept as archive in source).
@@ -11706,6 +11738,7 @@ html,body{max-width:100%;overflow-x:clip}
         if (!series.length) return null;
         const expiryIso = BacktestCore.isoDay(expiry);
         if (!expiryIso) return null;
+        if (expiryIso > series[series.length - 1].iso) return null; /* adjust95 incomplete expiry never settles at last close */
         const entryTarget = new Date(Date.parse(expiryIso) - 45 * 86400000).toISOString().slice(0, 10);
         const entryObs = BacktestCore.spotOnOrBefore(series, entryTarget);
         if (!entryObs || entryObs.iso < series[0].iso) return null;
@@ -11760,7 +11793,14 @@ html,body{max-width:100%;overflow-x:clip}
           // previous close, so its exit date is the observation date.
           const exactDay59 = obs.iso === iso;
           const markIso59 = exactDay59 ? iso : obs.iso;
-          const prems = premAt(markIso59, obs);
+          /* adjust95 holiday-expiry intrinsic settlement: on the expiry
+             date itself with no exact observation, legs cash-settle at
+             intrinsic vs the previous close (NSE rule) — premAt at the
+             previous day's tenor kept 1-4d of BS time value in the
+             settlement. Non-expiry carried days keep prior behaviour. */
+          const prems = (iso === expiryIso && !exactDay59)
+            ? legsSpec.map((l) => Math.round((l.type === 'CE' ? Math.max(0, obs.spot - l.strike) : Math.max(0, l.strike - obs.spot)) * 20) / 20)
+            : premAt(markIso59, obs);
           const gross = entryPremium - signed(prems);
           if (exactDay59 && iso > entryObs.iso) { mae = Math.min(mae, gross); mfe = Math.max(mfe, gross); }
           const frontDte = dteAt(iso, expiryIso);
@@ -11799,7 +11839,7 @@ html,body{max-width:100%;overflow-x:clip}
           entryDate: entryObs.iso, exitDate: exitIso,
           entryPremium, exitPremium, pnl: grossPnl - costs, grossPnl, costs,
           credit: base, investment,
-          entryDte: 45, exitDte: Math.max(0, dteAt(exitIso, expiryIso)),
+          entryDte: dteAt(entryObs.iso, expiryIso), /* adjust95 actual entry tenor (46/47), nominal target 45 */ exitDte: Math.max(0, dteAt(exitIso, expiryIso)),
           holdDays: Math.max(1, Math.round((Date.parse(exitIso) - Date.parse(entryObs.iso)) / 86400000)),
           spotEntry: entryObs.spot, spotExit: exitObs.spot,
           spotChgPct: ((exitObs.spot - entryObs.spot) / entryObs.spot * 100).toFixed(2),
@@ -11859,6 +11899,7 @@ html,body{max-width:100%;overflow-x:clip}
           mk(iv, ivFit + ivTrend, [
             regStale44 ? `IV Rank stale — daily history ends ${regRaw44.iso} (${regimeAgeDays44(regRaw44)}d old); regime unknown, not today's` : regime ? `IV Rank ${ivr.toFixed(1)}% → ${regime} IV regime (delta-hedge structure, defined risk)` : 'IV Rank unknown — daily history not loaded',
             'defined risk, lowest DD/worst of the three, #1 % return in ROI ranking; median delta offsets, hold-to-expiry validated',
+            PB_WARN95, /* adjust95 ranking caution */
           ]),
           mk(r700, ratioRegime + ratioTrend700, [
             trend === 'bullish' ? 'bullish trend fits the call ratio' : trend === 'bearish' ? 'bearish trend fights the bullish call ratio — demoted' : 'neutral trend: ratio needs spot to stay under the shorts',
@@ -11893,7 +11934,7 @@ html,body{max-width:100%;overflow-x:clip}
           const pdBn55 = t.dte45Trades ? t.dte45FullNet / t.dte45Trades / (t.exitDte === 21 ? 24 : 45) : null;
           return `<div style="border-top:1px solid var(--border);border-left:4px solid ${i === 0 ? (deployOk90(t) ? '#16a34a' : '#d97706') : '#dc2626'};background:${i === 0 ? (deployOk90(t) ? 'rgba(34,197,94,0.12)' : 'rgba(217,119,6,0.10)') : 'rgba(239,68,68,0.05)'} /* adjust90 green only Deploy Yes */;padding:6px 8px;">
             <div><b>#${i + 1} ${pfEsc(t.name)}</b> <span class="muted">score ${Number(row.score).toLocaleString('en-IN')}</span>${i === 0 ? (deployOk90(t) ? ' <strong style="color:#15803d;">★ BEST TO DEPLOY (stored governs, Deploy gate Yes)</strong>' : ' <strong style="color:#b45309;">★ HIGHEST RANKED — stored governs, preview only (Deploy gate not Yes)</strong>') : ''}${t.name===state.activeTemplateName ? ' <strong>● LOADED</strong>' : ''}</div>
-            <div>Stored 45-DTE after-tax: <b class="${t.dte45FullNet >= 0 ? 'positive' : 'negative'}">${formatMoney(t.dte45FullNet)}</b> · ${Number(t.dte45Win).toFixed(1)}% win · ${t.dte45Trades} trades · worst ${formatMoney(t.dte45Worst)} · DD ${formatMoney(-Math.abs(t.dte45DD))}${pdBn55 != null ? ` · <strong style="color:${i === 0 ? '#15803d' : '#dc2626'};">avg ${pdBn55 >= 0 ? '+' : ''}${formatMoney(Math.round(pdBn55))}/day</strong>` : ''}</div>
+            <div>Stored 45-DTE after full costs (no income tax): <b class="${t.dte45FullNet >= 0 ? 'positive' : 'negative'}">${formatMoney(t.dte45FullNet)}</b> · ${Number(t.dte45Win).toFixed(1)}% win · ${t.dte45Trades} trades · worst ${formatMoney(t.dte45Worst)} · DD ${formatMoney(-Math.abs(t.dte45DD))}${pdBn55 != null ? ` · <strong style="color:${i === 0 ? '#15803d' : '#dc2626'};">avg ${pdBn55 >= 0 ? '+' : ''}${formatMoney(Math.round(pdBn55))}/day</strong>` : ''}</div>
             <div class="muted">${row.reasons.map(pfEsc).join(' · ')}</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
               <button class="btn small" type="button" data-best-act="load" data-best-name="${enc}">Load positions</button>
@@ -12456,7 +12497,9 @@ html,body{max-width:100%;overflow-x:clip}
           }
           allTrades71.stale = false; allTrades71.page = 0;
           const stratSel = $('#allTradesStrategy71');
-          if (stratSel) stratSel.innerHTML = '<option value="all">All strategies</option>' + allTrades71.perStrategy.map((x) => '<option value="' + pfEsc(x.name) + '">' + pfEsc(x.name) + ' (' + x.trades + ')</option>').join('');
+          const keepStrat95 = stratSel?.value || 'all'; /* adjust95 rerun must not silently reset Individual strategy filter to All */
+          if (stratSel) { stratSel.innerHTML = '<option value="all">All strategies</option>' + allTrades71.perStrategy.map((x) => '<option value="' + pfEsc(x.name) + '">' + pfEsc(x.name) + ' (' + x.trades + ')</option>').join(''); stratSel.value = allTrades71.perStrategy.some((x) => x.name === keepStrat95) ? keepStrat95 : 'all'; }
+          allTrades71.detailPos = -1; /* adjust95 new run: old detail position is stale */
           const years94 = [...new Set(allTrades71.rows.map((r) => String(r.tr.entryDate || '').slice(0, 4)).filter(Boolean))].sort();
           const yearSel94 = $('#allTradesYear94'); const keepYear94 = yearSel94?.value || 'all';
           if (yearSel94) { yearSel94.innerHTML = '<option value="all">All years</option>' + years94.map((y) => '<option value="' + y + '">' + y + '</option>').join(''); yearSel94.value = years94.includes(keepYear94) ? keepYear94 : 'all'; }
@@ -12508,14 +12551,14 @@ html,body{max-width:100%;overflow-x:clip}
         const win = $('#allTradesWin71')?.value || 'all';
         const month = $('#allTradesMonth71')?.value || 'all';
         const year94 = $('#allTradesYear94')?.value || 'all';
-        const q = ($('#allTradesSearch71')?.value || '').trim().toLowerCase();
+        const q = ($('#allTradesSearch71')?.value || '').trim().toLowerCase().replace(/,/g, ''); /* adjust95 strike commas optional: 26400 matches 26,400 */
         const sort = $('#allTradesSort71')?.value || 'date';
         let rows = allTrades71.rows.filter((r) =>
           (strat === 'all' || r.strategy === strat)
           && (win === 'all' || (win === 'wins' ? r.tr.pnl > 0 : r.tr.pnl <= 0))
           && (year94 === 'all' || String(r.tr.entryDate || '').slice(0, 4) === year94)
           && (month === 'all' || String(r.tr.entryDate || '').slice(0, 7) === month)
-          && (!q || (r.strategy + ' ' + r.tr.entryDate + ' ' + r.tr.expiry + ' ' + legsTxt71(r.tr)).toLowerCase().includes(q)));
+          && (!q || (r.strategy + ' ' + r.tr.entryDate + ' ' + r.tr.expiry + ' ' + legsTxt71(r.tr)).toLowerCase().replace(/,/g, '').includes(q)));
         if (sort === 'pnlDesc') rows = [...rows].sort((a, b) => b.tr.pnl - a.tr.pnl);
         else if (sort === 'pnlAsc') rows = [...rows].sort((a, b) => a.tr.pnl - b.tr.pnl);
         else if (sort === 'strategy') rows = [...rows].sort((a, b) => a.strategy.localeCompare(b.strategy) || String(a.tr.entryDate).localeCompare(String(b.tr.entryDate)));
@@ -12542,15 +12585,30 @@ html,body{max-width:100%;overflow-x:clip}
         const replayableCards = allTrades71.perStrategy.filter((x) => !x.isVariant && x.trades > 0).length;
         const cardTrades = allTrades71.perStrategy.filter((x) => !x.isVariant).reduce((a, x) => a + x.trades, 0);
         const varTrades = allTrades71.perStrategy.filter((x) => x.isVariant).reduce((a, x) => a + x.trades, 0);
+        /* adjust95 unique-structures subtotal: identical computed rows
+           (LR=D1=D4=A9=A11 unmanaged +300/+800) counted once. Signature =
+           full trade set; first strategy per signature wins. */
+        const uniq95 = (() => { const seen = new Set(); let trades = 0, total = 0, winsU = 0; const dupNames = [];
+          const byStrat = new Map(); allTrades71.rows.forEach((r) => { if (!byStrat.has(r.strategy)) byStrat.set(r.strategy, []); byStrat.get(r.strategy).push(r); });
+          byStrat.forEach((rs, name) => { const sig = rs.map((r) => r.tr.entryDate + '|' + r.tr.expiry + '|' + Math.round(Number(r.tr.pnl) * 100) + '|' + legsTxt71(r.tr)).join(';');
+            if (seen.has(sig)) { dupNames.push(name); return; } seen.add(sig);
+            trades += rs.length; total += rs.reduce((a, r) => a + Number(r.tr.pnl || 0), 0); winsU += rs.filter((r) => r.tr.pnl > 0).length; });
+          return { trades, total, wins: winsU, structures: seen.size, dupNames }; })();
+        allTrades71.unique95 = uniq95;
+        const quote95 = (() => { let matched = 0, legsN = 0; allTrades71.rows.forEach((r) => { legsN += (r.tr.legs || []).length; matched += Number(r.tr.historicalEntryQuotes || 0); });
+          return { matched, legsN, pct: legsN ? (matched / legsN * 100) : 0 }; })();
         const setEl72 = $('#allTradesSettings72');
         if (setEl72) setEl72.innerHTML = btSettingsHtml72(allTrades71.settings72 || btSettings72());
         const sumEl = $('#allTradesSummary71');
         if (sumEl && allTrades71.rows.length) {
           const a1 = allTrades71.a1Stored;
-          sumEl.innerHTML = '<b>Filtered (all filtered rows): ' + rows.length.toLocaleString('en-IN') + ' trades · total/cumulative final ' + formatMoney(filtTotal83) + ' · max DD ' + formatMoney(cum94.maxDd) + ' · wins ' + filtWins83.toLocaleString('en-IN') + ' (' + (rows.length ? (filtWins83 / rows.length * 100).toFixed(1) : '0.0') + '% computed win, filtered)</b><br>Unfiltered all-rows: <b>COMPUTED total ' + formatMoney(total) + '</b> · ' + allTrades71.rows.length.toLocaleString('en-IN') + ' trades (' + cardTrades.toLocaleString('en-IN') + ' from ' + replayableCards + ' replayable cards, ' + (replayableCards ? Math.round(cardTrades / replayableCards) : 0) + ' trades/row in this window + ' + varTrades + ' deleted-variant trades — deleted rows are not replayed) · wins ' + wins.toLocaleString('en-IN') + ' (' + (allTrades71.rows.length ? (wins / allTrades71.rows.length * 100).toFixed(1) : '0.0') + '% computed win) · best ' + (best ? formatMoney(best.tr.pnl) + ' (' + pfEsc(best.strategy) + ' ' + best.tr.entryDate + ')' : '—') + ' · worst ' + (worst ? formatMoney(worst.tr.pnl) + ' (' + pfEsc(worst.strategy) + ' ' + worst.tr.entryDate + ')' : '—')
+          sumEl.innerHTML = '<b>Filtered (all filtered rows): ' + rows.length.toLocaleString('en-IN') + ' trades · total/cumulative final ' + formatMoney(filtTotal83) + ' · max DD ' + formatMoney(cum94.maxDd) + ' · wins ' + filtWins83.toLocaleString('en-IN') + ' (' + (rows.length ? (filtWins83 / rows.length * 100).toFixed(1) : '0.0') + '% computed win, filtered)</b><br>Unfiltered all-rows: <b>COMPUTED total ' + formatMoney(total) + '</b> · ' + allTrades71.rows.length.toLocaleString('en-IN') + ' trades (' + cardTrades.toLocaleString('en-IN') + ' from ' + replayableCards + ' replayable cards, ' + (replayableCards ? Math.round(cardTrades / replayableCards) : 0) + ' trades/row in this window' + (varTrades ? ' + ' + varTrades + ' backtest-only variant trades' : ' — no variant/deleted rows replayed') + ') · wins ' + wins.toLocaleString('en-IN') + ' (' + (allTrades71.rows.length ? (wins / allTrades71.rows.length * 100).toFixed(1) : '0.0') + '% computed win) · best ' + (best ? formatMoney(best.tr.pnl) + ' (' + pfEsc(best.strategy) + ' ' + best.tr.entryDate + ')' : '—') + ' · worst ' + (worst ? formatMoney(worst.tr.pnl) + ' (' + pfEsc(worst.strategy) + ' ' + worst.tr.entryDate + ')' : '—')
             + ' · sum check (unfiltered): table total ' + formatMoney(total) + ' = per-strategy computed totals ' + formatMoney(perSum) + ' ' + (Math.abs(total - perSum) < 0.01 ? '<span class="positive"><b>✓ sums match</b></span>' : '<span class="negative"><b>✗ SUM MISMATCH</b></span>')
-            + (a1 ? ' · Canvas A1 stored-only: stored ' + formatMoney(a1.pnl) + ' · ' + Number(a1.win).toFixed(1) + '% win (' + pfEsc(a1.measure) + ') · ' + a1.trades + ' trades — no replay trades invented' : '')
-            + ' · stored validated governs deploy; computed ≠ stored: stored rows are validated samples (mostly 92/95 trades, measure named per row in per-strategy table) while this computed full-history run is ' + (replayableCards ? Math.round(cardTrades / replayableCards) : 0) + ' trades/row over the window/source named above — different sample and measure, totals are not directly comparable (managed-row differences in panel note). Overlapping entries: per-set totals, capital multiplies.';
+            + '<br><b>Unique-structures subtotal (identical computed rows counted once): ' + uniq95.trades.toLocaleString('en-IN') + ' trades · ' + formatMoney(uniq95.total) + ' · wins ' + uniq95.wins.toLocaleString('en-IN') + ' (' + (uniq95.trades ? (uniq95.wins / uniq95.trades * 100).toFixed(1) : '0.0') + '% computed win) · ' + uniq95.structures + ' unique structures</b>' + (uniq95.dupNames.length ? ' — duplicate computed rows excluded here (counted in all-rows total above): ' + uniq95.dupNames.map(pfEsc).join(', ') + ' (Long Range = D1 = D4 = A9 = A11 unmanaged +300/+800 in this engine)' : '')
+            + ' · entry leg prices: ' + quote95.matched.toLocaleString('en-IN') + '/' + quote95.legsN.toLocaleString('en-IN') + ' (' + quote95.pct.toFixed(1) + '%) exact matched option-history closes, rest Black-Scholes model'
+            + '<br><span class="negative"><b>' + pfEsc(window.__PB_WARN95 || '') + '</b></span>'
+            + (a1 ? ' · Canvas A1 stored-only: stored ' + formatMoney(a1.pnl) + ' · ' + Number(a1.win).toFixed(1) + '% win (' + pfEsc(a1.measure) + ') · ' + a1.trades + ' trades (stored sample dates not recorded) — no replay trades invented' : '')
+            + ' · stored validated governs deploy; computed ≠ stored: stored rows are validated samples (mostly 92/95 trades, sample dates NOT recorded on rows — do not assume current data end; measure named per row in per-strategy table) while this computed full-history run is ' + (replayableCards ? Math.round(cardTrades / replayableCards) : 0) + ' trades/row over the window/source named above — different sample and measure, totals are not directly comparable (managed-row differences in panel note). Overlapping entries: per-set totals, capital multiplies.';
         }
         const staleEl = $('#allTradesStale71');
         if (staleEl) staleEl.textContent = allTrades71.stale && allTrades71.rows.length ? '⚠ Inputs changed — all-trades table stale, Run ALL again.' : '';
@@ -12582,6 +12640,16 @@ html,body{max-width:100%;overflow-x:clip}
             + '<td><button class="btn small" type="button" data-payoff94="' + pos + '" title="Open this trade clear payoff graph + day-by-day detail">📈 Payoff</button></td></tr>';
         }).join('') : '<tr><td colspan="19" class="muted">No trades match — clear filters or Run ALL.</td></tr>';
       }
+      function syncDetailPos95() { /* adjust95 Prev/Next disabled state always matches detailPos + filtered list */
+        const rows = allTrades71.filtered || [];
+        const pv = $('#selBtPrevTrade39'), nx = $('#selBtNextTrade39'), posEl = $('#selBtTradePos39');
+        const valid = allTrades71.detailPos >= 0 && allTrades71.detailPos < rows.length;
+        if (!valid) allTrades71.detailPos = -1;
+        if (pv) { pv.disabled = !valid || allTrades71.detailPos === 0; pv.title = !valid ? 'Click a trade in the filtered list first' : allTrades71.detailPos === 0 ? 'First trade in filtered list' : 'Previous trade in filtered list'; }
+        if (nx) { nx.disabled = !valid || allTrades71.detailPos >= rows.length - 1; nx.title = !valid ? 'Click a trade in the filtered list first' : allTrades71.detailPos >= rows.length - 1 ? 'Last trade in filtered list' : 'Next trade in filtered list'; }
+        if (posEl && !valid && rows.length) posEl.textContent = 'No trade open in filtered list (' + rows.length + ' trades) — click a trade';
+        return valid;
+      }
       function openAllTrade71(pos) {
         const rows = allTrades71.filtered.length ? allTrades71.filtered : filteredAllTrades71();
         const r = rows[pos]; if (!r) return;
@@ -12590,18 +12658,26 @@ html,body{max-width:100%;overflow-x:clip}
         openSelBtTrade(pos);
         const p = $('#selBtTradePos39');
         if (p) p.textContent = 'Trade ' + (pos + 1) + '/' + rows.length + ' (all-trades filtered list)';
+        syncDetailPos95();
       }
       function allTradesCsv71() {
         const rows = filteredAllTrades71();
         if (!rows.length) { toast('No filtered trades to export — Run ALL first.'); return; }
         const cum94 = cumulativeAllTrades94(rows);
+        /* adjust95 exact paise (2dp): rounding each row to ₹1 made the
+           CSV Net column disagree with its own Cumulative on 209 rows. */
+        const r2 = (v) => Math.round(Number(v || 0) * 100) / 100;
         const out = rows.map((r) => { const tr = r.tr, be = beStage71(tr), bes = expiryBes71(tr);
-          return [r.strategy, tr.entryDate, tr.expiry, Math.round(tr.spotEntry), legsTxt71(tr), Math.round(tr.entryPremium), tr.exitDate, tr.exitReason, Math.round(tr.spotExit), Math.round(tr.grossPnl), Math.round(tr.costs), Math.round(tr.pnl), Math.round(cum94.byRow.get(r) || 0), String(tr.entryDate||'').slice(0,4), tr.pnl > 0 ? 'Win' : 'Loss', Math.round(be.mae), Math.round(be.mfe), bes.join(' '), be.reached ? 'Yes' : 'No', be.beDate || '']; });
-        downloadCSV(['Strategy','Entry','Expiry','EntrySpot','Legs','CreditDebitINR','Exit','ExitReason','ExitSpot','GrossINR','CostsINR','NetPnLINR','CumulativePnLINR','EntryYear','WinLoss','MAEINR','MFEINR','ExpiryBreakevens','BreakevenStage','RecoveryDate'], out, 'all_backtest_trades_adjust94');
+          return [r.strategy, tr.entryDate, tr.expiry, r2(tr.spotEntry), legsTxt71(tr), r2(tr.entryPremium), tr.exitDate, tr.exitReason, r2(tr.spotExit), r2(tr.grossPnl), r2(tr.costs), r2(tr.pnl), r2(cum94.byRow.get(r) || 0), String(tr.entryDate||'').slice(0,4), tr.pnl > 0 ? 'Win' : 'Loss', r2(be.mae), r2(be.mfe), bes.join(' '), be.reached ? 'Yes' : 'No', be.beDate || '', 'entry-date chronological over filtered rows']; });
+        downloadCSV(['Strategy','Entry','Expiry','EntrySpot','Legs','CreditDebitINR','Exit','ExitReason','ExitSpot','GrossINR','CostsINR','NetPnLINR','CumulativePnLINR_entryDateBasis','EntryYear','WinLoss','MAEINR','MFEINR','ExpiryBreakevens','BreakevenStage','RecoveryDate','CumulativeBasis'], out, 'all_backtest_trades_adjust95');
       }
       $('#allTradesRun71')?.addEventListener('click', () => runAllTrades71().catch((e) => { const el = $('#allTradesSummary71'); if (el) el.textContent = 'All-trades run failed: ' + (e.message || e) + ' — click Run ALL to retry.'; }));
-      ['allTradesStrategy71','allTradesWin71','allTradesMonth71','allTradesSort71','allTradesYear94'].forEach((id) => document.getElementById(id)?.addEventListener('change', () => { allTrades71.page = 0; renderAllTrades71(); }));
-      $('#allTradesSearch71')?.addEventListener('input', () => { allTrades71.page = 0; renderAllTrades71(); });
+      /* adjust95 year listener ORDER: rebuild months BEFORE rendering —
+         render-first left a stale month (e.g. 2025-03) filtering the
+         2026 year view to an empty table. One listener, correct order.
+         Any filter change also clears stale detailPos. */
+      ['allTradesStrategy71','allTradesWin71','allTradesMonth71','allTradesSort71','allTradesYear94'].forEach((id) => document.getElementById(id)?.addEventListener('change', () => { if (id === 'allTradesYear94') rebuildAllTradesMonths94(); allTrades71.page = 0; allTrades71.detailPos = -1; renderAllTrades71(); syncDetailPos95(); }));
+      $('#allTradesSearch71')?.addEventListener('input', () => { allTrades71.page = 0; allTrades71.detailPos = -1; renderAllTrades71(); syncDetailPos95(); });
       $('#allTradesPrev71')?.addEventListener('click', () => { allTrades71.page--; renderAllTrades71(); });
       $('#allTradesNext71')?.addEventListener('click', () => { allTrades71.page++; renderAllTrades71(); });
       $('#allTradesCsv71')?.addEventListener('click', allTradesCsv71);
@@ -12614,7 +12690,7 @@ html,body{max-width:100%;overflow-x:clip}
         if (typeof selBtCache !== 'undefined' && selBtCache.clear) selBtCache.clear();
         runAllTrades71().catch((e) => { const el = $('#allTradesSummary71'); if (el) el.textContent = 'All-trades run failed: ' + (e.message || e) + ' — click Run ALL to retry.'; });
       });
-      document.getElementById('allTradesYear94')?.addEventListener('change', rebuildAllTradesMonths94);
+      /* adjust95 duplicate year listener removed (order bug above) */
       $('#allTradesBody71')?.addEventListener('click', (e) => { const btn = e.target.closest?.('[data-payoff94]'); if (btn) { e.stopPropagation(); openAllTrade71(Number(btn.dataset.payoff94)); document.getElementById('selBtTradeDetail')?.scrollIntoView({behavior:'smooth',block:'start'}); return; } const row = e.target.closest?.('tr[data-alltrade71]'); if (row) openAllTrade71(Number(row.dataset.alltrade71)); });
       $('#allTradesBody71')?.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; const row = e.target.closest?.('tr[data-alltrade71]'); if (row) { e.preventDefault(); openAllTrade71(Number(row.dataset.alltrade71)); } });
       document.addEventListener('click', (e) => {
@@ -12629,7 +12705,7 @@ html,body{max-width:100%;overflow-x:clip}
       document.addEventListener('change', (e) => {
         if (['btEntryDte','btExitDte','btBrokerage','btSlippage','btLotSize','btFallbackIv','btPeriod','btStartDate','btEndDate'].includes(e.target.id) && allTrades71.rows.length) { allTrades71.stale = true; renderAllTrades71(); }
       });
-      window.__allTrades71 = { run: runAllTrades71, render: renderAllTrades71, filtered: filteredAllTrades71, open: openAllTrade71, csv: allTradesCsv71, beStage: beStage71, expiryBes: expiryBes71, cumulative94: cumulativeAllTrades94, rebuildMonths94: rebuildAllTradesMonths94,
+      window.__allTrades71 = { run: runAllTrades71, render: renderAllTrades71, filtered: filteredAllTrades71, open: openAllTrade71, csv: allTradesCsv71, beStage: beStage71, expiryBes: expiryBes71, cumulative94: cumulativeAllTrades94, rebuildMonths94: rebuildAllTradesMonths94, syncDetailPos95,
         get rows() { return allTrades71.rows; }, get perStrategy() { return allTrades71.perStrategy; }, get state() { return allTrades71; } };
 
       /* Adjust12: click a trade row -> that trade's own view.
@@ -12733,7 +12809,7 @@ html,body{max-width:100%;overflow-x:clip}
         canvas.dataset.fit30 = 'strikes-be-peak';
         canvas.dataset.offscale30 = [tr.spotEntry, tr.spotExit]
           .map((x) => !Number.isFinite(x) ? '' : x < lo ? 'left' : x > hi ? 'right' : 'in').join(',');
-        const w = Math.max(320, canvas.parentElement?.getBoundingClientRect?.().width || 640), h = 240;
+        const w = Math.max(320, canvas.parentElement?.getBoundingClientRect?.().width || 640), h = 360; /* adjust95 draw height = CSS height 360, no vertical stretch */ canvas.style.height = '360px'; canvas.style.width = '100%';
         canvas.width = w * 2; canvas.height = h * 2;
         const ctx = canvas.getContext('2d'); if (!ctx) return bes;
         ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, w, h);
@@ -12849,13 +12925,13 @@ html,body{max-width:100%;overflow-x:clip}
         $('#selBtTradeDailyBody').innerHTML = rows.length ? rows.map((r) =>
           `<tr class="${r.iso === beDay ? 'tr-breakeven' : (r.dailyNet < 0 ? 'tr-loss' : '')}"><td>${r.day}</td><td>${r.iso}${r.iso === beDay ? ' · <b>Breakeven</b>' : ''}${r.isExit ? ' · <b>Exit trigger: ' + pfEsc(r.exitReason || tr.exitReason || 'exit') + '</b>' : ''}</td><td class="num">${Math.max(0, Math.round((Date.parse(BacktestCore.isoDay(tr.expiry) || tr.exitDate) - Date.parse(r.iso)) / 86400000))}</td><td class="num">${Number(r.spot).toLocaleString('en-IN')}</td><td class="num">${(r.iv * 100).toFixed(1)}%</td><td class="num ${r.dailyNet >= 0 ? 'positive' : 'negative'}">${formatMoney(r.dailyNet)}</td><td class="num ${r.cumNet >= 0 ? 'positive' : 'negative'}"><b>${formatMoney(r.cumNet)}</b></td><td class="num">${bes.length ? Math.round(bes.reduce((a,b)=>Math.abs(b-r.spot)<Math.abs(a-r.spot)?b:a,bes[0]) - r.spot).toLocaleString('en-IN') : '—'}</td><td>${r.isExit ? '<b>Exit: ' + pfEsc(r.exitReason || tr.exitReason || '') + '</b> · ' : ''}${r.src}</td></tr>`).join('')
           : '<tr><td colspan="9">No observed days in this trade window.</td></tr>';
-        // v1.3: 3-row reconciliation — Replay MTM vs stored trade P&L
+        // v1.3: reconciliation — Replay MTM vs computed trade P&L (adjust95: was mislabelled 'Stored')
         const replayMtm = rows.length ? rows[rows.length - 1].cumNet : 0;
         const storedPnl = Number(tr.pnl) || 0;
         const diff = replayMtm - storedPnl;
         const recHtml = '<div style="margin-top:8px; padding:8px 10px; background:var(--panel); border:1px solid var(--border); border-radius:6px; font-size:11px;">' +
           '<strong>Replay final MTM:</strong> ' + formatMoney(replayMtm) + ' | ' +
-          '<strong>Stored trade P&L:</strong> ' + formatMoney(storedPnl) + ' | ' +
+          '<strong>Computed trade P&L (this engine, not stored validated):</strong> ' + formatMoney(storedPnl) + ' | ' +
           '<strong>Difference:</strong> ' + (diff >= 0 ? '+' : '') + formatMoney(diff) +
           '</div>';
         const scrollDiv = $('#selBtTradeDailyBody').closest('.selbt-scroll');
@@ -14369,11 +14445,11 @@ html,body{max-width:100%;overflow-x:clip}
         // stored win >=75% AND profit on the row's NAMED measure.
         {
           const has45_85 = Number.isFinite(t.dte45FullNet) || Number.isFinite(t.dte45Win);
-          const meas85 = has45_85 ? '45-DTE after-tax' : (Number.isFinite(t.rollingNet) || Number.isFinite(t.rollingWin)) ? 'rolling' : null;
+          const meas85 = has45_85 ? '45-DTE after full costs (no income tax)' : (Number.isFinite(t.rollingNet) || Number.isFinite(t.rollingWin)) ? 'rolling' : null;
           const win85 = has45_85 ? Number(t.dte45Win) : Number(t.rollingWin);
           const pnl85 = has45_85 ? Number(t.dte45FullNet) : Number(t.rollingNet);
           const gate85 = (reason85) => ({ cls: 'dep-no', text: 'Deploy: No — ' + reason85, title: reason85 + '. Gate: win ≥75% and profitable after full costs on the named measure; win rate alone never passes.', deployText: 'Deploy: No — ' + reason85, ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Deploy band for this row: ≥75% win + profit on named measure.' });
-          if (!meas85 || !Number.isFinite(win85)) return gate85('win unknown on named measure (no stored 45-DTE after-tax or rolling win) — cannot Deploy Yes');
+          if (!meas85 || !Number.isFinite(win85)) return gate85('win unknown on named measure (no stored 45-DTE after full costs (no income tax) or rolling win) — cannot Deploy Yes');
           if (win85 < 75) return gate85(`win ${win85.toFixed(1)}% (${meas85}) below 75% gate`);
           if (!Number.isFinite(pnl85) || pnl85 <= 0) return gate85(`unprofitable on ${meas85} (${Number.isFinite(pnl85) ? formatMoney(pnl85) : 'profit unknown'}) despite ${win85.toFixed(1)}% win (${meas85})`);
         }
@@ -14478,7 +14554,7 @@ html,body{max-width:100%;overflow-x:clip}
       window.__adjust29 = { deployGateAudit29 };
 
       // A row's own validated figures (round 7 sort + ratio): bucket rows
-      // show 45-DTE after-tax, library rows their rolling figures — never
+      // show 45-DTE after full costs (no income tax), library rows their rolling figures — never
       // the other measure. Worst loss exists only on bucket rows.
       function rowPnl(t) { return t.dte45FullNet ?? t.rollingNet; }
       function rowWin(t) { return t.dte45Win ?? t.rollingWin; }
@@ -14907,14 +14983,14 @@ html,body{max-width:100%;overflow-x:clip}
         // Adjust40 POP buckets: cross-cutting bands on the row's stored
         // theoretical POP (not win rate): >70, 60-70, Others (<60 or
         // no stored POP). Selecting one renders a flat list sorted by
-        // stored backtest profit (rowPnl: 45-DTE after-tax bucket /
+        // stored backtest profit (rowPnl: 45-DTE after full costs (no income tax) bucket /
         // rolling library), highest first.
         const popBand = (t) => { const v = Number(t.pop); if (!Number.isFinite(v) || v <= 0) return 'popother'; return v > 70 ? 'pop70' : (v >= 60 ? 'pop6070' : 'popother'); };
         // Adjust48 win bucket (user: 80% profit strategies in one bucket,
         // others in a different bracket): stored win >= 80% AND stored
         // profit > 0. Win alone never passes — a high-win losing row
         // (PT50 trap pattern) stays in Below 80% / Other. Measure is the
-        // row's own stored measure: bucket rows 45-DTE after-tax, library
+        // row's own stored measure: bucket rows 45-DTE after full costs (no income tax), library
         // rows rolling — named on every tag and in the heading.
         const winBand48 = (t) => { const w = rowWin(t), pnl = rowPnl(t); return (w != null && Number(w) >= 80 && pnl != null && Number(pnl) > 0) ? 'win80' : 'winother'; };
         const isPopPill = pill === 'pop70' || pill === 'pop6070' || pill === 'popother';
@@ -14929,13 +15005,13 @@ html,body{max-width:100%;overflow-x:clip}
           switch (sortBy) {
             case 'deploy': return (deploySortRank(a, mkt) - deploySortRank(b, mkt)) || ((b.rollingNet ?? b.dte45FullNet ?? 0) - (a.rollingNet ?? a.dte45FullNet ?? 0));
             // Round 7: sort by the row's own validated figures — bucket
-            // rows 45-DTE after-tax, library rows rolling. Worst loss
+            // rows 45-DTE after full costs (no income tax), library rows rolling. Worst loss
             // sorts least-loss first (largest value first); rows with no
             // worst figure (library rows) sort last.
             // Adjust54 (user: arrange most profit to least in the bucket
             // list itself): default grouped order — every bucket (and the
             // library section) sorted by the row's own stored profit
-            // (45-DTE after-tax bucket / rolling library / weekly),
+            // (45-DTE after full costs (no income tax) bucket / rolling library / weekly),
             // highest first, least last; ties by win rate then name.
             // Group headings stay; choosing another Sort-by overrides.
             case 'bucketProfit':
@@ -15148,7 +15224,7 @@ html,body{max-width:100%;overflow-x:clip}
           const poor = hasPoorBacktest(t);
           const pop = m ? `${m.winRate}% WR (Day-by-Day) (POP (28 Nov) theoretical ${t.pop || 0}%)` : (t.pop ? `${t.pop}% POP (28 Nov) theoretical${t.pop >= 90 ? ' ⭐' : ''}` : '—');
           const warn = poor ? `<span style="color:#ef4444; font-weight:800;" title="High theoretical POP but poor historical performance">⚠</span>` : '';
-          // Hero stats: bucket rows show the validated 45-DTE after-tax
+          // Hero stats: bucket rows show the validated 45-DTE after full costs (no income tax)
           // figures, library rows their stored rolling figures. The P&L
           // label names the measure, and the win-rate bar below names its
           // measure too — no figure is ever restated under the other
@@ -15158,7 +15234,7 @@ html,body{max-width:100%;overflow-x:clip}
           const win = isBucket ? t.dte45Win : t.rollingWin;
           const trades = isBucket ? t.dte45Trades : t.rollingTrades;
           const worst = isBucket ? t.dte45Worst : null;
-          const pnlCell = (pnl != null) ? `<div class="sl-stat hero"><div class="v ${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${formatMoney(pnl)}</div><div class="k">${isBucket ? ('After-tax P&L (' + (t.measureShort || '45-DTE') + ')') : 'Rolling P&L'}</div></div>` : '';
+          const pnlCell = (pnl != null) ? `<div class="sl-stat hero"><div class="v ${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${formatMoney(pnl)}</div><div class="k">${isBucket ? ('After full costs (no income tax) P&L (' + (t.measureShort || '45-DTE') + ')') : 'Rolling P&L'}</div></div>` : '';
           const winCell = (win != null) ? `<div class="sl-stat"><div class="v">${Number(win).toFixed(1)}%</div><div class="k">Win Rate (${isBucket ? (t.measureShort || '45-DTE') : 'rolling'})</div></div>` : '';
           const tradeCell = (trades != null) ? `<div class="sl-stat"><div class="v">${trades}</div><div class="k">Trades (${isBucket ? (t.measureShort || '45-DTE') : 'rolling'})</div></div>` : '';
           // Reward-to-worst-loss ratio (round 7): P&L ÷ |worst loss| on
@@ -15171,7 +15247,7 @@ html,body{max-width:100%;overflow-x:clip}
           // The rule is generic: any row whose worst figure is positive
           // gets the smallest-win label.
           const worstIsWin = worst != null && worst > 0;
-          const worstCell = (worst != null) ? `<div class="sl-stat"><div class="v ${worstIsWin ? 'pos' : 'neg'}">${formatMoney(worst)}${ratio != null ? `<span class="sl-ratio ${ratio >= 1 ? 'ratio-good' : 'ratio-bad'}" title="Reward-to-worst-loss: ${isBucket ? 'after-tax P&L' : 'rolling P&L'} ÷ worst loss — above 1.0x the total profit exceeds the worst single trade.">${ratio.toFixed(2)}x reward/worst</span>` : ''}</div><div class="k">${worstIsWin ? 'Smallest Win' : 'Worst Loss'} (${isBucket ? (t.measureShort || '45-DTE') : 'rolling'})</div></div>` : '';
+          const worstCell = (worst != null) ? `<div class="sl-stat"><div class="v ${worstIsWin ? 'pos' : 'neg'}">${formatMoney(worst)}${ratio != null ? `<span class="sl-ratio ${ratio >= 1 ? 'ratio-good' : 'ratio-bad'}" title="Reward-to-worst-loss: ${isBucket ? 'after full costs (no income tax) P&L' : 'rolling P&L'} ÷ worst loss — above 1.0x the total profit exceeds the worst single trade.">${ratio.toFixed(2)}x reward/worst</span>` : ''}</div><div class="k">${worstIsWin ? 'Smallest Win' : 'Worst Loss'} (${isBucket ? (t.measureShort || '45-DTE') : 'rolling'})</div></div>` : '';
           const pdInfo55 = perDay55(t);
           const isBestInfo55 = best55 && best55.name === t.name;
           const perDayCell55 = pdInfo55 ? `<div class="sl-stat" style="border:2px solid ${isBestInfo55 ? '#16a34a' : '#dc2626'};background:${isBestInfo55 ? 'rgba(34,197,94,0.14)' : 'rgba(239,68,68,0.06)'};"><div class="v" style="color:${isBestInfo55 ? '#15803d' : '#dc2626'};">${pdInfo55.perDay >= 0 ? '+' : ''}${formatMoney(Math.round(pdInfo55.perDay))}/day</div><div class="k">${isBestInfo55 ? (best55.deployable ? '★ BEST TO DEPLOY — avg profit/day' : '★ BEST PER-DAY — NOT deployable today (gate)') : 'Avg profit/day (not best)'} (${pdInfo55.measure}, ${pdInfo55.hold}d hold, per set)</div></div>` : '';
@@ -15216,7 +15292,7 @@ html,body{max-width:100%;overflow-x:clip}
           const fullNote = t.note ? `<details class="info-full-note"><summary>Full note / management</summary><div style="margin-top:4px;">${escHtml66(t.note)}</div></details>` : '';
           return `<div class="strategy-list-row info-card ${sel}" aria-label="Selected strategy: ${escHtml66(t.name)}">
             <div class="sl-card-top"><div class="sl-name"><span class="sl-name-text">${escHtml66(t.name)} ${warn}</span>
-            <div class="muted" style="font-size:10.5px; margin-top:2px;">${GROUP_LABELS[groupKey] || ''} · ${isBucket ? '45-DTE after-tax' : 'rolling'} figures</div></div>
+            <div class="muted" style="font-size:10.5px; margin-top:2px;">${GROUP_LABELS[groupKey] || ''} · ${isBucket ? '45-DTE after full costs (no income tax)' : 'rolling'} figures</div></div>
             <div class="sl-mini" title="Expiry payoff diagram">${miniPayoffSvg(t)}</div></div>
             <div class="sl-card-pills"><div class="sl-deploy ${sig.cls}">${escHtml66(sig.deployText)}</div><span class="sl-fit-badge ${sig.cls === 'dep-yes' ? 'recommended' : sig.cls === 'dep-unk' ? 'viable' : sig.cls === 'dep-no' ? 'caution' : 'avoid'}" title="${sig.cls === 'dep-yes' ? 'RECOMMENDED — deploy gate passes' : sig.cls === 'dep-unk' ? 'UNKNOWN — stale data, no deploy verdict' : sig.cls === 'dep-no' ? 'CAUTION — gate blocks deployment' : 'AVOID — not deployable'}">● ${sig.cls === 'dep-yes' ? 'RECOMMENDED' : sig.cls === 'dep-unk' ? 'UNKNOWN' : sig.cls === 'dep-no' ? 'CAUTION' : 'AVOID'}</span>${viewTag}${riskTagHtml}${badgeHtml}</div>
             ${stats}${wrBar}${risk}${note}
@@ -15317,10 +15393,10 @@ html,body{max-width:100%;overflow-x:clip}
           // the Sort-by select says; metric sorts keep their own order.
           if (isPopPill || isWinPill || isFavPill) flat.sort((a, b) => (rowPnl(b[0]) ?? -Infinity) - (rowPnl(a[0]) ?? -Infinity));
           else flat.sort((a, b) => sortFn(a[0], b[0]));
-          const flatLabel = isWinPill ? ((pill === 'win80' ? 'Win ≥80% + Profit bucket (stored win rate ≥ 80% AND stored profit > ₹0)' : 'Below 80% / Other bucket (stored win rate < 80%, or not profitable, or no stored win/profit)') + ' · sorted by backtest profit — stored 45-DTE after-tax (bucket rows) / rolling (library rows), high to low · win rate and profit are each row\'s own stored measure, named on its tag — the two measures are not the same backtest, and win rate alone never passes: check P&L, worst loss and drawdown on each row')
-            : isFavPill ? '★ Favourites · sorted by backtest profit — stored 45-DTE after-tax / rolling, high to low · star a tag to add/remove'
-            : isPopPill ? ((pill === 'pop70' ? 'POP >70% bucket (POP > 70)' : pill === 'pop6070' ? 'POP 60–70% bucket (60 ≤ POP ≤ 70)' : 'Others bucket (POP < 60 or no stored POP)') + ' · sorted by backtest profit — stored 45-DTE after-tax / rolling, high to low · POP = theoretical probability of NET profit at expiry (profit zone between/inside the breakeven interval(s), model IV) — not win rate, not a guarantee: high POP can still lose money after costs/tails, check the P&L and worst loss on each row')
-            : sortBy === 'rowPnl' ? 'Ranked by P&L — after-tax 45-DTE / rolling (High to Low)'
+          const flatLabel = isWinPill ? ((pill === 'win80' ? 'Win ≥80% + Profit bucket (stored win rate ≥ 80% AND stored profit > ₹0)' : 'Below 80% / Other bucket (stored win rate < 80%, or not profitable, or no stored win/profit)') + ' · sorted by backtest profit — stored 45-DTE after full costs (no income tax) (bucket rows) / rolling (library rows), high to low · win rate and profit are each row\'s own stored measure, named on its tag — the two measures are not the same backtest, and win rate alone never passes: check P&L, worst loss and drawdown on each row')
+            : isFavPill ? '★ Favourites · sorted by backtest profit — stored 45-DTE after full costs (no income tax) / rolling, high to low · star a tag to add/remove'
+            : isPopPill ? ((pill === 'pop70' ? 'POP >70% bucket (POP > 70)' : pill === 'pop6070' ? 'POP 60–70% bucket (60 ≤ POP ≤ 70)' : 'Others bucket (POP < 60 or no stored POP)') + ' · sorted by backtest profit — stored 45-DTE after full costs (no income tax) / rolling, high to low · POP = theoretical probability of NET profit at expiry (profit zone between/inside the breakeven interval(s), model IV) — not win rate, not a guarantee: high POP can still lose money after costs/tails, check the P&L and worst loss on each row')
+            : sortBy === 'rowPnl' ? 'Ranked by P&L — after full costs (no income tax) 45-DTE / rolling (High to Low)'
             : sortBy === 'rowWin' ? 'Ranked by Win Rate — 45-DTE / rolling (High to Low)'
             : 'Ranked by Worst Loss (Lowest Loss First)';
           bodyHtml = flat.length
@@ -19564,7 +19640,14 @@ function finishBacktest() {
 
       function downloadCSV(headers, rows, filename) {
         const esc36 = (v) => { let t = v === null || v === undefined ? '' : String(v); if (/^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t)) t = "'" + t; /* adjust88 negative numbers stay numeric in CSV, formula text still guarded */ return '"' + t.replace(/"/g, '""') + '"'; };
-        const csv = [headers.map(esc36).join(','), ...rows.map(r => r.map(esc36).join(','))].join('\n');
+        /* adjust95 BOM (Excel ₹/×) + provenance comment header: source,
+           window, basis — a CSV detached from the page must not read as
+           stored validated figures. Comment lines start with #. */
+        const obs95 = window.historicalCsv?.observations || [];
+        const prov95 = ['# NIFTY Strategy Builder adjust95/master-fix — COMPUTED backtest export (not stored validated figures; stored governs deploy)',
+          '# Exported ' + new Date().toISOString() + ' · history ' + (obs95[0]?.iso || 'unknown') + ' to ' + (obs95.at(-1)?.iso || 'unknown') + ' (' + obs95.length + ' obs: 484 observed + 1 carried, 0 interpolated at adjust95; pre-Sep-2025 Tuesday expiries synthetic; tail snapshots/Yahoo not bhavcopies)',
+          '# Cumulative (where present) is ENTRY-DATE chronological over exported filtered rows, exact paise. Costs: brokerage/STT/exchange/SEBI/stamp/GST/slippage — no income tax. Identical computed rows (LR=D1=D4=A9=A11) counted per strategy. PB Hedge stored figure not reproduced (adjust95).'];
+        const csv = '\ufeff' + [...prov95, headers.map(esc36).join(','), ...rows.map(r => r.map(esc36).join(','))].join('\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
@@ -19714,7 +19797,14 @@ function finishBacktest() {
         const expiryIso = BacktestCore.isoDay(expiry);
         const entryIso = history.entryIso || BacktestCore.isoDay(entryDate.toISOString().slice(0, 10));
         const exitIso = history.exitIso || BacktestCore.isoDay(exitDate.toISOString().slice(0, 10));
-        const holdDays = Math.max(1, entryDte - exitDte);
+        /* adjust95 actual-tenor pricing: nominal 45-DTE entry for a
+           Tuesday expiry targets Saturday, so the priced observation is
+           Friday = 46 DTE (47 after a holiday). Pricing at nominal 45
+           understated entry premium vs every other engine. Exit tenor
+           likewise actual (holiday exit settles previous close). */
+        const actualEntryDte95 = (expiryIso && entryIso) ? Math.max(0, Math.round((Date.parse(expiryIso) - Date.parse(entryIso)) / 86400000)) : entryDte;
+        const actualExitDte95 = (expiryIso && exitIso) ? Math.max(0, Math.round((Date.parse(expiryIso) - Date.parse(exitIso)) / 86400000)) : exitDte;
+        const holdDays = Math.max(1, (entryIso && exitIso) ? Math.round((Date.parse(exitIso) - Date.parse(entryIso)) / 86400000) : entryDte - exitDte);
 
         // Build legs with strikes relative to ATM
         // Fixed offsets, not random: the same strategy + expiry must price
@@ -19768,7 +19858,7 @@ function finishBacktest() {
             historicalEntryQuotes += 1;
             return quote;
           }
-          return Math.round(calcPremium(spot, leg.strike, entryDte, expiryIV, leg.type) * 20) / 20;
+          return Math.round(calcPremium(spot, leg.strike, actualEntryDte95, expiryIV, leg.type) * 20) / 20; /* adjust95 actual tenor */
         });
 
         const entryPremium = entryPremiums.reduce((sum, p, i) => {
@@ -19821,7 +19911,7 @@ function finishBacktest() {
           // At expiry (exitDte <= 0) options settle to intrinsic; otherwise mark to market.
           const raw = exitDte <= 0
             ? settlePremium(spotAtExit, leg.strike, leg.type)
-            : calcPremium(spotAtExit, leg.strike, exitDte, exitIV, leg.type);
+            : calcPremium(spotAtExit, leg.strike, actualExitDte95, exitIV, leg.type); /* adjust95 actual exit tenor */
           return Math.round(raw * 20) / 20;
         });
 
@@ -19924,7 +20014,7 @@ function finishBacktest() {
         ).join(' | ');
 
         const entryDeltas = legs.map((leg, i) => {
-          const tau = Math.max(0.001, entryDte / 365);
+          const tau = Math.max(0.001, actualEntryDte95 / 365); /* adjust95 */
           const iv = Math.max(0.01, expiryIV);
           return PayoffMath.optionGreeks(leg.type, spot, leg.strike, tau, iv).delta;
         });
@@ -19941,8 +20031,9 @@ function finishBacktest() {
           costs: totalCosts,
           credit,
           investment,
-          entryDte: entryDte,
-          exitDte: exitDte,
+          entryDte: actualEntryDte95, /* adjust95 actual (46/47), nominal in nominalEntryDte */
+          exitDte: actualExitDte95,
+          nominalEntryDte: entryDte, nominalExitDte: exitDte,
           holdDays,
           spotEntry: spot,
           spotExit: spotAtExit,
@@ -21050,7 +21141,7 @@ function finishBacktest() {
           // therefore runs managed rows unmanaged (same documented
           // limitation as PT50 rows); the stop and the conditional legs
           // live in the Back-Dated Simulator via scenarioConfig().
-          .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, pop: t.pop, pt: t.pt, exitDte: t.exitDte, stopLossPct: t.stopLossPct, conditionalLegs: t.conditionalLegs, ivRankSelector: !!t.ivRankSelector, callOiBE: !!t.callOiBE, managedSim: isManagedSimRow(t), entryDte: t.entryDte, weeklyResearch: !!t.weeklyResearch, measureShort: t.measureShort }));
+          .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, pop: t.pop, pt: t.pt, exitDte: t.exitDte, stopLossPct: t.stopLossPct, conditionalLegs: t.conditionalLegs, splitIv: !!t.splitIv, ivRankSelector: !!t.ivRankSelector, callOiBE: !!t.callOiBE, managedSim: isManagedSimRow(t), entryDte: t.entryDte, weeklyResearch: !!t.weeklyResearch, measureShort: t.measureShort }));
       }
 
       // Curated single-strategy picks (always testable), plus every template strategy
@@ -21891,7 +21982,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
          // Condor, Bull Call Spread, Bear Put Spread, Long Straddle) do not exist
          // as templates. The library holds no directional template, so every
          // trending/breakout regime points at the only verified trend winner.
-         let rec = 'Profit Breakout 0.20 Sell + 2× 0.10 Hedge', conf = 60, rationale = 'Neutral regime \u2014 defined-risk hedge, check Deploy gate (45-DTE after-tax stored row).'; /* adjust93 kept rows only */
+         let rec = 'Profit Breakout 0.20 Sell + 2× 0.10 Hedge', conf = 60, rationale = 'Neutral regime \u2014 defined-risk hedge, check Deploy gate (45-DTE after full costs (no income tax) stored row).'; /* adjust93 kept rows only */
          if (regime === 'CRASH' || regime === 'HIGH_VOL') { rec = 'Profit Breakout 0.20 Sell + 2× 0.10 Hedge'; conf = 65; rationale = 'High volatility \u2014 defined-risk delta hedge only; check Deploy gate, no naked premium selling.'; }
          else if (regime === 'TRENDING_UP') { rec = 'Managed 1:4 Call Ratio +300/+700 (3× Stop)'; conf = 70; rationale = 'Uptrend \u2014 bullish 1:4 with validated 3x stop; uncapped rally tail, check Deploy gate and tenor.'; }
          else if (regime === 'TRENDING_DOWN') { rec = 'Call-OI BE 1:4 + Wing (Defined, 3× Stop)'; conf = 65; rationale = 'Downtrend \u2014 defined-risk bear call spread, BE at Call-OI wall, 2x stop; check Deploy gate.'; }
@@ -22605,7 +22696,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
           return `
           <tr>
             <td>${r.name}</td>
-            <td>${r.source === 'library' ? 'Library · rolling' : 'Bucket · 45-DTE after-tax'}</td>
+            <td>${r.source === 'library' ? 'Library · rolling' : 'Bucket · 45-DTE after full costs (no income tax)'}</td>
             <td>${viewPill(r.view)}</td>
             <td><span class="scr-conf" style="color:${c.color}; background:${c.bg};" title="Rank #${i + 1} by Total P&L in this view · win ${r.win.toFixed(1)}% on the row's own measure">#${i + 1} · ${c.lbl}</span></td>
             <td class="num" style="color:${r.pnl >= 0 ? 'var(--green)' : 'var(--red)'}; font-weight:700;">${fmt(r.pnl)}<div style="height:5px; background:#e8ecf0; border-radius:3px; margin-top:3px; overflow:hidden;" title="Total P&L vs the largest in this view"><div style="height:100%; width:${(chartHBarFrac(r.pnl, scrMaxAbsPnl) * 100).toFixed(1)}%; background:${r.pnl >= 0 ? '#22c55e' : '#ef4444'};"></div></div></td>
@@ -22617,7 +22708,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
             <td><button class="btn small" type="button" data-scr-backtest="${r.name.replace(/"/g, '"')}">BACKTEST</button></td>
           </tr>`; }).join('') || '<tr><td colspan="11" style="text-align:center; padding:16px;">No strategies match the filters.</td></tr>';
         const note = document.getElementById('screenerNote');
-        if (note) note.textContent = `Showing ${filtered.length} of ${rows.length} strategies. Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. Library P&L is rolling measure, Bucket P&L is 45-DTE after-tax — different measures, ranking mixes them (labelled per row). IV Rank / IV Percentile / HV from daily closes + IVs (HV/IV history through ${st.asOf||'unknown'}, ${st.closes} closes; stale history makes them stale; IV Rank/Percentile hidden when current IV is ~default). Current IV is the chain CE+PE-average ATM IV when a chain is loaded (default 15% otherwise — not live); the dashboard's ATM IV is the CE-first IV and its IV share is across the loaded chain's strikes, not 1y history. Rows ranked by Total P&L (largest first). View: BULLISH / BEARISH / VOLATILE / NEUTRAL per strategy's algoView. Confidence: HIGH (≥75% win) / MEDIUM (≥60% win) / LOW (<60% win) on the row's own win measure.`;
+        if (note) note.textContent = `Showing ${filtered.length} of ${rows.length} strategies. Capital is the template margin where published, else the defined max loss; '--' for unlimited rows. Library P&L is rolling measure, Bucket P&L is 45-DTE after full costs (no income tax) — different measures, ranking mixes them (labelled per row). IV Rank / IV Percentile / HV from daily closes + IVs (HV/IV history through ${st.asOf||'unknown'}, ${st.closes} closes; stale history makes them stale; IV Rank/Percentile hidden when current IV is ~default). Current IV is the chain CE+PE-average ATM IV when a chain is loaded (default 15% otherwise — not live); the dashboard's ATM IV is the CE-first IV and its IV share is across the loaded chain's strikes, not 1y history. Rows ranked by Total P&L (largest first). View: BULLISH / BEARISH / VOLATILE / NEUTRAL per strategy's algoView. Confidence: HIGH (≥75% win) / MEDIUM (≥60% win) / LOW (<60% win) on the row's own win measure.`;
       }
 
       document.getElementById('section-screener')?.addEventListener('toggle', (e) => { if (e.target.open) renderScreener(); });
@@ -25505,7 +25596,13 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
             const result = BacktestCore.scenario({
               legs: inputLegs, start, end, startSpot: spot, vol: iv, lotSize: lot,
               slippage: 0.5, series, quotes: history.optionQuotes, repriceEntry: scenarioLegsSource !== 'trade90', /* adjust90 clicked entryPrem honoured */ fullCosts: true,
-              stopLossPct, profitTargetPct
+              stopLossPct, profitTargetPct,
+              /* adjust95: Replay must run the row's tested conditional
+                 legs (D4/A9/A11 put spreads) and A11 split-IV pricing —
+                 previously dropped, so Replay held unmanaged at mean IV
+                 while claiming the validated row. */
+              conditionalLegs: tpl.conditionalLegs || undefined,
+              splitIv: !!tpl.splitIv
             });
             const legs = result.terms;
             const years = dte / 365;
@@ -25718,7 +25815,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         groups.forEach(([group, arr]) => notDeletedStrategyList(arr || []).forEach((t) => { /* adjust93 dashboard 10 only */
           // adjust85: weekly rows reuse dte45* fields for plumbing ONLY.
           // Their measure is Weekly 7-DTE entry in every surface
-          // (dashboard + summary/Power BI CSV) — never 45-DTE after-tax.
+          // (dashboard + summary/Power BI CSV) — never 45-DTE after full costs (no income tax).
           const weekly85 = !!(t.weeklyResearch || /weekly/i.test(t.measureLabel || ''));
           if (weekly85 && measure === 'storedRolling') return; // no rolling figure exists
           const pnl = measure === 'storedRolling' ? t.rollingNet : t.dte45FullNet;
@@ -25726,7 +25823,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
           const trades = measure === 'storedRolling' ? t.rollingTrades : t.dte45Trades;
           if (!Number.isFinite(Number(pnl))) return;
           const rowMeasure85 = weekly85 ? 'Weekly 7-DTE entry (weekly research, stored)'
-            : measure === 'storedRolling' ? 'rolling (stored validated)' : '45-DTE after-tax (stored validated)';
+            : measure === 'storedRolling' ? 'rolling (stored validated)' : '45-DTE after full costs (no income tax) (stored validated)';
           rows.push({ strategy: t.name, group: t.group || group, expiry: '', entry: '', exit: '',
             pnl: Number(pnl), winRate: Number.isFinite(Number(win)) ? Number(win) : null,
             trades: Number(trades) || null, costs: '', measure: rowMeasure85, measureLabel: rowMeasure85,
@@ -25762,7 +25859,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         const measureSel = $('#dashMeasure'); if (!measureSel || !window.MasterCharts) return;
         const measure = measureSel.value;
         const measureLabel = measure === 'run' ? 'backtest run (this session)'
-          : measure === 'storedRolling' ? 'rolling (stored validated)' : '45-DTE after-tax (stored validated)';
+          : measure === 'storedRolling' ? 'rolling (stored validated)' : '45-DTE after full costs (no income tax) (stored validated)';
         const groupSel = $('#dashGroup');
         const stored = dashboardStoredRows(measure === 'run' ? 'stored45' : measure);
         const groups = [...new Set([...stored.map((r) => r.group),
@@ -26795,7 +26892,7 @@ window.renderTradeLedger = function() {
 
 
       // adjust51: auto-load most-profit 45-DTE legs. Top stored
-      // 45-DTE after-tax profit row with fixed legs (weekly research
+      // 45-DTE after full costs (no income tax) profit row with fixed legs (weekly research
       // rows excluded — different measure). Switches to in-band
       // expiry closest to 45 DTE first; if none in band, loads at
       // current expiry as preview and says so (Deploy gate unchanged).
@@ -26813,7 +26910,7 @@ window.renderTradeLedger = function() {
         }
         loadTemplate(top.name);
         const dte = expiryDte(state.expiry);
-        toast('Auto-loaded most-profit 45-DTE legs: ' + top.name + ' (+' + formatMoney(top.dte45FullNet) + ' · ' + top.dte45Win + '% win, 45-DTE after-tax, ' + top.dte45Trades + ' trades) at ' + state.expiry + (dte != null ? ' (' + Math.round(dte) + ' DTE' + (dte >= 38 && dte <= 52 ? ', in band' : ', OUTSIDE 38–52 band — preview only, Deploy No') + ')' : '') + '. Check Deploy gate/regime before entry — highest profit also carries its worst/DD on the card.');
+        toast('Auto-loaded most-profit 45-DTE legs: ' + top.name + ' (+' + formatMoney(top.dte45FullNet) + ' · ' + top.dte45Win + '% win, 45-DTE after full costs (no income tax), ' + top.dte45Trades + ' trades) at ' + state.expiry + (dte != null ? ' (' + Math.round(dte) + ' DTE' + (dte >= 38 && dte <= 52 ? ', in band' : ', OUTSIDE 38–52 band — preview only, Deploy No') + ')' : '') + '. Check Deploy gate/regime before entry — highest profit also carries its worst/DD on the card.');
         return top;
       }
       $('#autoLoad45Btn')?.addEventListener('click', autoLoadMostProfit45);
@@ -27861,7 +27958,8 @@ window.renderTradeLedger = function() {
     var cards=per.filter(function(x){return !x.isVariant;});
     var total=per.reduce(function(a,x){return a+x.total;},0);
     var rows=per.map(function(x){
-      var stored=x.stored&&x.stored.pnl!=null?money73(x.stored.pnl)+' ('+esc73(x.stored.measure)+', '+Number(x.stored.win).toFixed(1)+'% win, '+x.stored.trades+' trades)':'—';
+      var stored=x.stored&&x.stored.pnl!=null?money73(x.stored.pnl)+' ('+esc73(x.stored.measure)+', '+Number(x.stored.win).toFixed(1)+'% win, '+x.stored.trades+' trades, sample dates not recorded)':'—'; /* adjust95 stored sample label */
+      if(/Profit Breakout/.test(x.name)) stored+='<br><span class="negative"><b>'+esc73(window.__PB_WARN95||'PB stored not reproduced')+'</b></span>'; /* adjust95 PB warning on row */
       if(x.isVariant) stored='— backtest-only variant, not a card';
       if(!x.trades&&x.stored) stored=money73(x.stored.pnl)+' ('+esc73(x.stored.measure)+') · stored-only, no replay trades invented';
       return '<tr data-btstrat73="'+esc73(x.name)+'" tabindex="0" role="button" title="Click for Individual mode: '+esc73(x.name)+'" style="cursor:pointer;" class="'+(x.total<0?'tr-loss':'')+'">'
@@ -27874,7 +27972,7 @@ window.renderTradeLedger = function() {
     }).join('');
     box.innerHTML='<strong style="font-size:12px;">Per-strategy summary — ALL '+cards.length+' strategies (9 replay rows, Canvas A1 stored-only) · COMPUTED, stored governs · click row = Individual</strong>'
       +'<div class="selbt-scroll" style="max-height:420px;margin-top:6px;"><table class="payoff-table" style="min-width:1100px;width:100%;"><thead><tr><th scope="col">Strategy</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Win%</th><th scope="col" class="num">Computed total ₹</th><th scope="col" class="num">Avg ₹</th><th scope="col" class="num">Best ₹</th><th scope="col" class="num">Worst ₹</th><th scope="col" class="num">Max DD ₹</th><th scope="col">Stored total + measure</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
-      +'<div class="muted" style="font-size:11px;">Sum per-strategy computed totals = '+money73(total)+' · sums match all-trades table total (see summary below) · overlapping entries per-set, capital multiplies · Canvas A1 stored-only.</div>';
+      +'<div class="muted" style="font-size:11px;">Sum per-strategy computed totals = '+money73(total)+' (identical LR=D1=D4=A9=A11 counted 5× — unique-structures subtotal in all-trades summary below) · overlapping entries per-set, ~7 concurrent, capital multiplies · Canvas A1 stored-only · stored sample dates not recorded.</div>';
     box.querySelectorAll('tr[data-btstrat73]').forEach(function(row){
       var go=function(){var n=row.getAttribute('data-btstrat73');
         if(/backtest-only variant/.test(n)){var st=$73('btModeStatus73'); if(st) st.textContent=n+' is not a strategy card — its trades are in the all-trades table filter; no Individual card mode.'; return;}
@@ -27898,7 +27996,7 @@ window.renderTradeLedger = function() {
       +data.map(function(x){return '<tr class="'+(x.pnl<0?'tr-loss':'')+'"><td>'+esc73(x.k)+'</td><td class="num">'+x.trades+'</td><td class="num">'+x.wins+'</td><td class="num '+(x.pnl>=0?'positive':'negative')+'">'+money73(x.pnl)+'</td><td class="num">'+money73(x.cum)+'</td></tr>';}).join('')
       +'</tbody></table></div></div>';
     }
-    box.innerHTML='<div style="display:flex;gap:14px;flex-wrap:wrap;">'+tbl('Monthly aggregate — All strategies + variant',months)+tbl('Yearly aggregate — All strategies + variant',years)+'</div>';
+    box.innerHTML='<div style="display:flex;gap:14px;flex-wrap:wrap;">'+tbl('Monthly aggregate — All strategies (entry month, computed; identical rows counted per strategy)',months)+tbl('Yearly aggregate — All strategies (entry year, computed)',years)+'</div>'; /* adjust95 no '+variant' — no variant rows exist */
   }
   async function runAll73(){
     setMode73('all');
@@ -28514,6 +28612,7 @@ window.renderTradeLedger = function() {
       // later block; reading state here threw ReferenceError and
       // killed every simulator run (round 9 live verification).
       conditionalLegs: window.activeConditionalLegs || undefined,
+      splitIv: !!window.activeSplitIv95, /* adjust95 A11: CE/PE legs at their own IVs, as validated */
       // Full costs: entry AND exit now charge brokerage + STT + exchange +
       // SEBI + stamp + GST via the shared FEES table (BacktestCore.scenario
       // fullCosts), not just brokerage + slippage. Day-wise P&L is lower by
@@ -29673,7 +29772,7 @@ window.renderTradeLedger = function() {
 
     // Honest one-line caption: what the graph is, and what it is not.
     if (caption) {
-      let txt = 'Leg prices are Black-Scholes model prices, not historical option closes; daily spot & IV rows are real NSE closes (holidays carry the previous trading day\'s close).';
+      let txt = 'Leg prices: exact matched option-history closes where available, Black-Scholes model elsewhere; daily spot & IV are observed closes (484 observed + 1 carried, 0 interpolated; pre-Sep-2025 Tuesdays synthetic; tail appended from snapshots/Yahoo, not bhavcopies).';
       if (lastRow && lastRow.closedEarly) txt += ` Closed early on ${lastRow.iso} (${lastRow.closeReason === 'SL' ? 'stop loss' : 'profit target'}); expiry ${expiryIso || '\u2014'} was not reached.`;
       else if (expiryIso) txt += ` Held to expiry ${expiryIso}.`;
       caption.textContent = txt;
@@ -30859,11 +30958,12 @@ var TOPICS=[
 ['One-click paper','paper','Load + Add to Paper from Best strategy, or Save Paper Trade. Monitor stop/target daily.'],
 ['Monte Carlo','analytics','Run Monte Carlo in Chart Enhancements for the P&L distribution of loaded legs; MC 20x in Day-by-Day Backtest replays 20 paths. Model simulation, not a forecast - check worst path and drawdown, not only the mean.'],
 ['Keyboard shortcuts','trade','Ctrl+K search help. ? opens help. 1-9,0,a,p,s,m switch tabs. Esc closes help.'],
+['Guide \u00a7147: backtest defects + Study Guide (adjust95)','backtest','STUDY GUIDE panel in Backtest (near All trades) explains row/detail/payoff/day-by-day, entry year/month filters, entry-date cumulative + overlapping capital (~7 concurrent sets, est. margin not SPAN), stored vs computed, identical LR=D1=D4=A9=A11 counted 5x with unique-structures subtotal (480 beside 864), PB Hedge stored +4,67,387/77.2% NOT reproduced (scenario +4,074/48.9%, computed +1,48,695/44.8%; stored unchanged, ranking/Best-Now caution), data provenance (485 obs 484+1 carried 0 interpolated, synthetic pre-Sep-2025 Tuesdays, tail snapshots/Yahoo not bhavcopies, matched-quote % named), costs with NO income tax (after full costs relabel everywhere), study checklist. Fixes: incomplete future expiry never settles at last close; generic entry priced at actual 46/47 DTE; managed holiday expiry intrinsic settlement; scenario intrinsic/0.05 tick floor; A11 split-IV + Replay conditional legs wired; explicit exitDte 0; methodology next-bar/Sharpe/ELM corrected; year-filter listener order; refresh guard explicit allowlist (Play-all/simulator/per-strategy poll/quotes gate run on stale/weekend); detailPos cleared on filter/rerun with disabled Prev/Next; strategy filter preserved on rerun; CSV exact paise + BOM + provenance header; search strike commas optional; payoff canvas 360 draw = CSS height; Computed trade P&L label; no +variant title. Stored validated figures unchanged (zero). Paper only.'],
 ['Guide \u00a7146: adjustment defects fixed (adjust92)','trade','Classify: 1:4 + weekly hedge is a ratio with a front hedge (never a calendar rolling the main short); defined BUY1/SELL4/BUY3 is a defined ratio (never a vertical buying inside the wing). Auto rules net ALL main-expiry CE for naked qty, defined wing gets no extra hedge, shift moves the main buy below the short (not the wing) and stays reachable with a hedge present, insufficient hedge tops up, hedge expiry DTE>=1. Backtest plan skips holiday triggers to the next observed day, entry credit is the fixed original main-expiry credit excl. hedge, book80/stop are gross like scenario/paper and book80 needs day>7 on paper too. Expired paper weekly hedge cash-settles at intrinsic, is removed and banked, unblocking stop/book. Roll comparator Apply is stale-guarded (identity/prices/realized/lot/settings unchanged, else block + rerender) and builder Apply creates Undo. Costs are qty-weighted per lot-unit and banked is net of costs on close/roll/comparator/preview (second preview cumulative); lot identity UI vs trade blocks booking; auto hedge/shift/roll blocked on ~model/weekend like close-all; save while a preview is loaded is blocked; advisor partial MTM is unavailable, never a partial sum; scenario partial-close over qty errors (no clamp), holiday adjustment executes next observed or errors, SL-day hedge settlement is banked; auto-plan signature covers expiry/entry/spot/IV/lot/slippage/settings; edit-expiry shifts front legs preserving offset; preview Undo restores conditional stash; suggested Load creates Undo. Stored validated figures unchanged (zero); modelled ~ never live; paper only, no real order. Anti-refresh: no page reload; 60s auto chain refresh is single-flight, pauses hidden/market-closed/while editing, backs off on failure, unchanged payload repaints nothing, skeletons only on first load, panels repaint only changed HTML, scroll/focus/typed inputs preserved, canvas resizes only on real size change, pills fade opacity only with hysteresis.'],
-['Guide \u00a7145: weekly measure, deploy win gate, stale chain/portfolio safety (adjust85)','chain','Weekly Strangle rows keep their Weekly 7-DTE entry measure everywhere (dashboard, summary and Power BI CSV) and are never labelled 45-DTE after-tax; the 90.1% weekly win stays weekly. Deploy Yes now requires stored win at least 75% AND profit on the row named measure (45-DTE after-tax or rolling, named in the reason); below 75%, unprofitable or unknown win is Deploy No, while Managed 1:4 82.6% and Profit Breakout Hedge 77.2% (both 45-DTE after-tax) can still be Yes when fresh, in 38-52 DTE band and other gates pass. On a stale/last-close chain the Executive Summary and Best-Now are preview-only: Deploy Unknown, no BEST TO DEPLOY, confidence heuristic/unvalidated or suppressed, spot/PCR marked ~last close, volatility labelled VIX. Option Chain shows its own freshness line inside the tab; stale LTP/IV are ~last close, missing LTP is an em dash not 0.00, flat Change 0.00 is not missing, Refresh/OI wording is neutral chain unless actually live, and the chain expiry control is labelled Strategy expiry - moves and reprices legs with a toast naming the new expiry. Chain B/S toast names BUY/SELL 1x strike CE/PE expiry at the exact entry price and basis (live/last close/~model) plus view-in-builder hint. Greeks: Gamma shows more decimals, Theta is rupees/day, Vega rupees/IV-pt, ITM Prob is approx |delta| and duplicates the Greek ITM column when selected. Dashboard strip marks ATM IV/VIX/PCR/Max Pain/Expected Range ~last close when stale and futures stays Unavailable - no futures feed. PCR wording is one labelled heuristic (PCR over 1.3 = put-OI heavy, contrarian caution, no auto legs, no invented pin probability). Portfolio mixed-expiry aggregate max profit/loss and expiry P&L are n/a (mixed expiry - per-expiry groups below), never single-expiry intrinsic as exact; net premium says credit received/debit paid, fallback spot is labelled, realized excludes unpriced closed rows when any, bare dashes are labelled, delta shows decimals. Portfolio Close confirms price basis and IST date, LTP 0/missing/bounds-stale is unpriced (never fake rupee-0 exit), Remove confirms, Add-current duplicate structure warns with no duplicate and FUT legs are warned as excluded. Floating Summary/Jumps/Top/Help fade smaller and click-through over chain/portfolio tables; Summary hover/focus restores opacity and click while dimmed, dimmed Top/Help stay click-through over tables. Bounds-stale LTP keeps its ~ even on a live chain (fresh LTP plain, both chain views); market-closed counts as stale for Executive Summary, Best-Now and Deploy exactly as on the Option Chain, so surfaces agree after the close and genuinely live fresh data is unchanged; the async dashboard VIX carries the (last close) suffix when stale like the other dashboard values. Dashboard stored-figures equity/monthly placeholders say no backtest run yet, not dead charts. Stored validated figures unchanged; modelled ~ never live; paper only, no real order.'],
-['Guide \u00a7144: paper adjustments atomic, ledger, preview undo (adjust84)','paper','Auto and manual paper adjustments are atomic: if any leg cannot be priced, the paper trade is unchanged (legs, banked P&L and status) and the message says so. Manual Book in Paper writes exact closed/opened leg strings (BUY/SELL qty strike type expiry @ price, source) in the ledger, deducts the same est. costs as auto (₹20/leg + 0.5pt slippage per lot-unit), and close-all booking records realized close P&L with entry/close nets and keeps closed legs recoverable. Load preview never overwrites your saved builder legs: the original legs and Undo are persisted, so reload restores the preview with Undo available (close-all preview does not write an empty tombstone). Preview detection is by leg structure (action/type/strike/qty/expiry) only, so chain repricing drifting a preview entry price never destroys Undo or publishes the preview over the saved original; only loading a structurally different strategy clears the stale Undo. Booking is blocked while a preview is loaded (Undo first, then book from original legs), when paper legs differ from builder legs in action/strike/qty/expiry/entry price, or when any adjustment leg price is missing (preview is estimate-only at the ~₹0.05 model floor, never booked with a null entry). Paper headings say live only in market hours with a live chain; otherwise last close — not live. Cashflow reads net credit ₹X (received) / net debit ₹X (paid), never a negative debit. Adjustment LOAD column stays pinned at the right (scroll → for LOAD if the table overflows) and floating pills fade click-through over adjustment/paper tables. Stored validated figures govern (measure named per row, e.g. 45-DTE after-tax). Paper only — no real order.'],
-['Guide \u00a7143: trade detail, simulator load, pills, filtered totals (adjust83)','backtest','Clicking a trade row opens its detail in a row directly under that trade (not below the whole table); the trade count shows loaded trades, never a stale Loading label. Open in bottom simulator loads that trade entry date, expiry, entry spot and legs and scrolls the simulator into view; entry premiums are re-modelled at start spot/IV, so simulator P&L can differ from the trade recorded P&L (labelled in simulator status). Floating Top/Help fade and stop intercepting clicks over strategy/backtest tables (keyboard focus restores them); Summary stays clickable. Estimated Outcome and the Time-Stepper P&L read not run yet until you run them, never a bare -- or fake zero. Advisor percentages read n/a when max profit is unlimited or loss is uncapped. DEFINED RISK means max loss is capped; profit may still be uncapped (see Max Profit). The all-trades summary shows a filtered subtotal for all filtered rows (not just the page shown) plus the unfiltered all-rows sum-check, each labelled. Prev/Next trade navigation counts trade rows only, never the detail row under a trade, and switching to a not-replayable strategy preserves the detail panel. Chain-quote tooltips: live in market hours, ~last-close/~model otherwise; modelled ~ prices are never live. Stored validated figures govern (measure named per row, e.g. 45-DTE after-tax). Paper only.'],
-['Guide \u00a7142: max profit, margins, ROI preview (adjust82)','trade','Max Profit Unlimited (uncapped) means the payoff keeps rising beyond the hedge (e.g. Profit Breakout Hedge net +1 CE) while max loss stays capped; it is never a blank. Two margins can both be right: list-row Margin ~ / ROI Investment are the ~model preview basis (same number), the expanded tile is chain LTP/~model per leg and shows its true margin basis — defined-risk: max loss + 3% exposure; naked/uncapped: 12% of notional − net credit + 3% exposure; long-only: debit paid — with credit/debit inside and no buffer added; the difference between bases is mainly the net-premium difference, plus any anchored/loaded strike/width difference, and agreement is claimed only when both bases are calculated and equal. Unpriced legs read not calculated, never Unlimited and never a ₹0-entry margin. Find Best Margin est. and the comparison matrix are ~model preview basis; the rail margin is loaded entry basis. ROI Investment/annualized/rank are preview figures and move as quotes settle; stored Total Return and win% (measure named per row, e.g. 45-DTE after-tax) do not. Modelled ~ prices are never live. Paper only.']];
+['Guide \u00a7145: weekly measure, deploy win gate, stale chain/portfolio safety (adjust85)','chain','Weekly Strangle rows keep their Weekly 7-DTE entry measure everywhere (dashboard, summary and Power BI CSV) and are never labelled 45-DTE after full costs (no income tax); the 90.1% weekly win stays weekly. Deploy Yes now requires stored win at least 75% AND profit on the row named measure (45-DTE after full costs (no income tax) or rolling, named in the reason); below 75%, unprofitable or unknown win is Deploy No, while Managed 1:4 82.6% and Profit Breakout Hedge 77.2% (both 45-DTE after full costs (no income tax)) can still be Yes when fresh, in 38-52 DTE band and other gates pass. On a stale/last-close chain the Executive Summary and Best-Now are preview-only: Deploy Unknown, no BEST TO DEPLOY, confidence heuristic/unvalidated or suppressed, spot/PCR marked ~last close, volatility labelled VIX. Option Chain shows its own freshness line inside the tab; stale LTP/IV are ~last close, missing LTP is an em dash not 0.00, flat Change 0.00 is not missing, Refresh/OI wording is neutral chain unless actually live, and the chain expiry control is labelled Strategy expiry - moves and reprices legs with a toast naming the new expiry. Chain B/S toast names BUY/SELL 1x strike CE/PE expiry at the exact entry price and basis (live/last close/~model) plus view-in-builder hint. Greeks: Gamma shows more decimals, Theta is rupees/day, Vega rupees/IV-pt, ITM Prob is approx |delta| and duplicates the Greek ITM column when selected. Dashboard strip marks ATM IV/VIX/PCR/Max Pain/Expected Range ~last close when stale and futures stays Unavailable - no futures feed. PCR wording is one labelled heuristic (PCR over 1.3 = put-OI heavy, contrarian caution, no auto legs, no invented pin probability). Portfolio mixed-expiry aggregate max profit/loss and expiry P&L are n/a (mixed expiry - per-expiry groups below), never single-expiry intrinsic as exact; net premium says credit received/debit paid, fallback spot is labelled, realized excludes unpriced closed rows when any, bare dashes are labelled, delta shows decimals. Portfolio Close confirms price basis and IST date, LTP 0/missing/bounds-stale is unpriced (never fake rupee-0 exit), Remove confirms, Add-current duplicate structure warns with no duplicate and FUT legs are warned as excluded. Floating Summary/Jumps/Top/Help fade smaller and click-through over chain/portfolio tables; Summary hover/focus restores opacity and click while dimmed, dimmed Top/Help stay click-through over tables. Bounds-stale LTP keeps its ~ even on a live chain (fresh LTP plain, both chain views); market-closed counts as stale for Executive Summary, Best-Now and Deploy exactly as on the Option Chain, so surfaces agree after the close and genuinely live fresh data is unchanged; the async dashboard VIX carries the (last close) suffix when stale like the other dashboard values. Dashboard stored-figures equity/monthly placeholders say no backtest run yet, not dead charts. Stored validated figures unchanged; modelled ~ never live; paper only, no real order.'],
+['Guide \u00a7144: paper adjustments atomic, ledger, preview undo (adjust84)','paper','Auto and manual paper adjustments are atomic: if any leg cannot be priced, the paper trade is unchanged (legs, banked P&L and status) and the message says so. Manual Book in Paper writes exact closed/opened leg strings (BUY/SELL qty strike type expiry @ price, source) in the ledger, deducts the same est. costs as auto (₹20/leg + 0.5pt slippage per lot-unit), and close-all booking records realized close P&L with entry/close nets and keeps closed legs recoverable. Load preview never overwrites your saved builder legs: the original legs and Undo are persisted, so reload restores the preview with Undo available (close-all preview does not write an empty tombstone). Preview detection is by leg structure (action/type/strike/qty/expiry) only, so chain repricing drifting a preview entry price never destroys Undo or publishes the preview over the saved original; only loading a structurally different strategy clears the stale Undo. Booking is blocked while a preview is loaded (Undo first, then book from original legs), when paper legs differ from builder legs in action/strike/qty/expiry/entry price, or when any adjustment leg price is missing (preview is estimate-only at the ~₹0.05 model floor, never booked with a null entry). Paper headings say live only in market hours with a live chain; otherwise last close — not live. Cashflow reads net credit ₹X (received) / net debit ₹X (paid), never a negative debit. Adjustment LOAD column stays pinned at the right (scroll → for LOAD if the table overflows) and floating pills fade click-through over adjustment/paper tables. Stored validated figures govern (measure named per row, e.g. 45-DTE after full costs (no income tax)). Paper only — no real order.'],
+['Guide \u00a7143: trade detail, simulator load, pills, filtered totals (adjust83)','backtest','Clicking a trade row opens its detail in a row directly under that trade (not below the whole table); the trade count shows loaded trades, never a stale Loading label. Open in bottom simulator loads that trade entry date, expiry, entry spot and legs and scrolls the simulator into view; entry premiums are re-modelled at start spot/IV, so simulator P&L can differ from the trade recorded P&L (labelled in simulator status). Floating Top/Help fade and stop intercepting clicks over strategy/backtest tables (keyboard focus restores them); Summary stays clickable. Estimated Outcome and the Time-Stepper P&L read not run yet until you run them, never a bare -- or fake zero. Advisor percentages read n/a when max profit is unlimited or loss is uncapped. DEFINED RISK means max loss is capped; profit may still be uncapped (see Max Profit). The all-trades summary shows a filtered subtotal for all filtered rows (not just the page shown) plus the unfiltered all-rows sum-check, each labelled. Prev/Next trade navigation counts trade rows only, never the detail row under a trade, and switching to a not-replayable strategy preserves the detail panel. Chain-quote tooltips: live in market hours, ~last-close/~model otherwise; modelled ~ prices are never live. Stored validated figures govern (measure named per row, e.g. 45-DTE after full costs (no income tax)). Paper only.'],
+['Guide \u00a7142: max profit, margins, ROI preview (adjust82)','trade','Max Profit Unlimited (uncapped) means the payoff keeps rising beyond the hedge (e.g. Profit Breakout Hedge net +1 CE) while max loss stays capped; it is never a blank. Two margins can both be right: list-row Margin ~ / ROI Investment are the ~model preview basis (same number), the expanded tile is chain LTP/~model per leg and shows its true margin basis — defined-risk: max loss + 3% exposure; naked/uncapped: 12% of notional − net credit + 3% exposure; long-only: debit paid — with credit/debit inside and no buffer added; the difference between bases is mainly the net-premium difference, plus any anchored/loaded strike/width difference, and agreement is claimed only when both bases are calculated and equal. Unpriced legs read not calculated, never Unlimited and never a ₹0-entry margin. Find Best Margin est. and the comparison matrix are ~model preview basis; the rail margin is loaded entry basis. ROI Investment/annualized/rank are preview figures and move as quotes settle; stored Total Return and win% (measure named per row, e.g. 45-DTE after full costs (no income tax)) do not. Modelled ~ prices are never live. Paper only.']];
 function el(id){return document.getElementById(id)}
 function go(tab){var b=el('mainTab-'+tab);if(b){b.click();b.scrollIntoView({block:'nearest'});}closeHelp();}
 function renderHelp(q){var box=el('ux32Results');if(!box)return;q=(q||'').toLowerCase();
@@ -31136,7 +31236,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD90='adjust94/master-fix'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD90='adjust95/master-fix'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -31167,7 +31267,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust94/master-fix | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust95/master-fix | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -31657,8 +31757,8 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
       var win=is45?t.dte45Win:t.rollingWin;
       var trades=is45?t.dte45Trades:t.rollingTrades;
       var hold=t.weeklyResearch?7:(is45?(t.exitDte===21?24:45):7);
-      var measure=t.weeklyResearch?'Weekly 7-DTE entry':(is45?(t.measureShort||'45-DTE after-tax'):'rolling');
-      if(is45&&!t.measureShort) measure='45-DTE after-tax';
+      var measure=t.weeklyResearch?'Weekly 7-DTE entry':(is45?(t.measureShort||'45-DTE after full costs (no income tax)'):'rolling');
+      if(is45&&!t.measureShort) measure='45-DTE after full costs (no income tax)';
       var margin=null; try{ margin=(typeof window.cardMarginValue68==='function')?window.cardMarginValue68(t):null; }catch(e){console.error(e)}
       if(!(margin>0)||!Number.isFinite(margin)) margin=null;
       var avg=(Number.isFinite(profit)&&trades>0)?profit/trades:NaN;
@@ -31750,7 +31850,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var show=rows.filter(function(x){return (filter==='all'||x.decision===filter)&&(measureF==='all'||measureKey69(x)===measureF);});
     sum.innerHTML+='<br><span class="muted">Showing '+show.length+' of '+rows.length+' strategies (decision/measure filter).</span>';
     function th69(key,label){var active=(sortKey===key)||(key==='inv'&&(sortKey==='invAsc'||sortKey==='invDesc'));var arrow=key==='inv'?(sortKey==='invAsc'?' ▲':(sortKey==='invDesc'?' ▼':'')):(active?' ▼':'');return '<th data-sort69="'+key+'" style="cursor:pointer;" title="Click to sort by '+String(label).replace(/<[^>]+>/g,' ').replace(/"/g,'')+'">'+label+arrow+'</th>';}
-    tbl.innerHTML='<div style="font-size:11px;margin:2px 0;line-height:1.5;"><strong>How to read:</strong> Total Return and win% are <strong>stored</strong> backtest figures (measure named in each row, e.g. 45-DTE after-tax) and do not change in this session. Investment is a <strong>preview</strong> estimate — est. margin/set from ~model preview legs at the current spot/IV/selected expiry — so Investment, annualized % and rank can move as chain/quotes settle, with no load/save; that is the preview denominator moving, not the stored result. Annualized % = ((1 + stored avg/trade ÷ preview Investment)^(365 ÷ hold days) − 1) × 100, hold days per row (45d for 45-DTE, 24d exit-21, 7d weekly/rolling), compounded assuming back-to-back reinvestment — exact formula also under the ROI table. Basis as of this read: spot '+esc68((function(){var sp82=((document.getElementById('dashSpot')||{}).textContent||'').trim(); if(!sp82||sp82==='--'||sp82==='— n/a')sp82=((document.getElementById('mktSpot')||{}).textContent||'').trim(); if(!sp82||sp82==='--'||sp82==='— n/a')return '— (no spot yet — preview not calculated)'; var lbl82=((document.getElementById('chainAgeLabel')||document.getElementById('dataFreshness')||{}).textContent||''); return sp82+(/stale|last close|cached/i.test(lbl82)?' (last close — not live)':'');})())+' · expiry '+esc68((function(){var e=document.getElementById('expirySelect');return e&&e.options[e.selectedIndex]?e.options[e.selectedIndex].textContent:'—';})())+' · '+new Date().toLocaleTimeString()+' (preview updates as quotes settle; stored total/win, measure named per row, do not). Avg/day is inside Total, win/measure inside Strategy; table scrolls sideways if needed; no pinned columns overlapping.</div><div class="table-wrap"><table class="data-table roi79" style="font-size:11.5px;min-width:1180px;width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;"><colgroup><col style="width:56px"><col style="width:260px"><col style="width:130px"><col style="width:170px"><col style="width:130px"><col style="width:190px"><col style="width:160px"><col style="width:84px"></colgroup><thead><tr>'+th69('ann','Rank')+th69('win','Strategy<br><span class="muted">win · measure · trades</span>')+th69('inv','Investment ₹/set<br><span class="muted">preview est. margin — updates as quotes settle, not SPAN</span>')+th69('total','Total Return ₹<br><span class="muted">stored, fixed · avg/trade · avg/day</span>')+th69('ann','Annualized % Return<br><span class="muted">% per trade below</span>')+'<th>Blueprint Decision</th><th>Deploy today</th><th>Load</th></tr></thead><tbody>'
+    tbl.innerHTML='<div style="font-size:11px;margin:2px 0;line-height:1.5;"><strong>How to read:</strong> Total Return and win% are <strong>stored</strong> backtest figures (measure named in each row, e.g. 45-DTE after full costs (no income tax)) and do not change in this session. Investment is a <strong>preview</strong> estimate — est. margin/set from ~model preview legs at the current spot/IV/selected expiry — so Investment, annualized % and rank can move as chain/quotes settle, with no load/save; that is the preview denominator moving, not the stored result. Annualized % = ((1 + stored avg/trade ÷ preview Investment)^(365 ÷ hold days) − 1) × 100, hold days per row (45d for 45-DTE, 24d exit-21, 7d weekly/rolling), compounded assuming back-to-back reinvestment — exact formula also under the ROI table. Basis as of this read: spot '+esc68((function(){var sp82=((document.getElementById('dashSpot')||{}).textContent||'').trim(); if(!sp82||sp82==='--'||sp82==='— n/a')sp82=((document.getElementById('mktSpot')||{}).textContent||'').trim(); if(!sp82||sp82==='--'||sp82==='— n/a')return '— (no spot yet — preview not calculated)'; var lbl82=((document.getElementById('chainAgeLabel')||document.getElementById('dataFreshness')||{}).textContent||''); return sp82+(/stale|last close|cached/i.test(lbl82)?' (last close — not live)':'');})())+' · expiry '+esc68((function(){var e=document.getElementById('expirySelect');return e&&e.options[e.selectedIndex]?e.options[e.selectedIndex].textContent:'—';})())+' · '+new Date().toLocaleTimeString()+' (preview updates as quotes settle; stored total/win, measure named per row, do not). Avg/day is inside Total, win/measure inside Strategy; table scrolls sideways if needed; no pinned columns overlapping.</div><div class="table-wrap"><table class="data-table roi79" style="font-size:11.5px;min-width:1180px;width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;"><colgroup><col style="width:56px"><col style="width:260px"><col style="width:130px"><col style="width:170px"><col style="width:130px"><col style="width:190px"><col style="width:160px"><col style="width:84px"></colgroup><thead><tr>'+th69('ann','Rank')+th69('win','Strategy<br><span class="muted">win · measure · trades</span>')+th69('inv','Investment ₹/set<br><span class="muted">preview est. margin — updates as quotes settle, not SPAN</span>')+th69('total','Total Return ₹<br><span class="muted">stored, fixed · avg/trade · avg/day</span>')+th69('ann','Annualized % Return<br><span class="muted">% per trade below</span>')+'<th>Blueprint Decision</th><th>Deploy today</th><th>Load</th></tr></thead><tbody>'
       +show.map(function(x){
         var both=x.decision==='DEPLOY'&&x.deployCls==='dep-yes';
         var dec=x.decision==='DEPLOY'?(both?'DEPLOY (blueprint) — deployable today per gate':'DEPLOY (blueprint) — not deployable today: '+x.deployToday):x.decision;
@@ -32910,7 +33010,7 @@ window.__revealLoaded87=function(name,force){
   },90);
   return true;
 };
-window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust94/master-fix'};
+window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust95/master-fix'};
 })();
 </script>
 <style id="stable92">

@@ -915,7 +915,7 @@ test('adjust2: nearest spot (sigma) vs nearest money, 0.11sigma BE is nearest ri
     { action:'SELL', type:'CE', strike:26900, qty:1, entryPrice:100 },
     { action:'BUY', type:'CE', strike:27400, qty:1, entryPrice:40 }];
   const a = PM.adjustmentAdvice({ legs: condor, lotSize: 65, spot: 25860, mtm: 0, dte: 43, sigma: 1300, ivPct: 13,
-    validated: { hold: true, label: 'VALIDATED management (hold to expiry)', figures: 'Validated management: hold to expiry (+₹82,648 · 77.2% win, 45-DTE after-tax, 92 trades); PT/stop below are heuristic alternatives, not the validated plan.' },
+    validated: { hold: true, label: 'VALIDATED management (hold to expiry)', figures: 'Validated management: hold to expiry (+₹82,648 · 77.2% win, 45-DTE after full costs (no income tax), 92 trades); PT/stop below are heuristic alternatives, not the validated plan.' },
     pop: 63.4 });
   assert.ok(a.nearestSpot, 'nearest spot trigger present');
   assert.ok(Math.abs(a.nearestSpot.sigmaDist) < 0.5, 'BE within 0.5σ: ' + a.nearestSpot.sigmaDist);
@@ -923,7 +923,7 @@ test('adjust2: nearest spot (sigma) vs nearest money, 0.11sigma BE is nearest ri
   assert.ok(a.nearestMoney && (a.nearestMoney.kind === 'take-profit' || a.nearestMoney.kind === 'stop-loss'), 'nearest ₹ trigger separate');
   assert.equal(a.stats.pop, 63.4, 'POP override = analysis POP, one computation path');
   assert.equal(a.validated.hold, true);
-  assert.match(a.validated.figures, /hold to expiry \(\+₹82,648 · 77\.2% win, 45-DTE after-tax, 92 trades\); PT\/stop below are heuristic/);
+  assert.match(a.validated.figures, /hold to expiry \(\+₹82,648 · 77\.2% win, 45-DTE after full costs \(no income tax\), 92 trades\); PT\/stop below are heuristic/);
   assert.equal(a.heuristic, true, 'PT/stop remain heuristic under hold-validated');
   assert.ok(a.triggers.every((x) => x.validated === false), 'no trigger labelled validated under hold');
 });
