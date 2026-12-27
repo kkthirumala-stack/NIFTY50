@@ -966,6 +966,15 @@
     .trade-command-kpi .v { display:block; margin-top:3px; font-size:14px; font-weight:850; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .trade-command-actions { display:flex; gap:7px; flex-wrap:wrap; margin-top:10px; }
     @media (max-width:760px) { .trade-command-center { margin-left:8px; margin-right:8px; } .trade-command-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    .builder-workflow { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; margin:10px 12px 0; padding:8px; border:1px solid var(--border); border-radius:10px; background:var(--panel-alt); }
+    .builder-step { display:flex; align-items:center; gap:7px; min-width:0; padding:7px 8px; border-radius:8px; color:var(--muted); font-size:10.5px; font-weight:750; }
+    .builder-step .num { display:grid; place-items:center; flex:0 0 21px; width:21px; height:21px; border-radius:50%; border:1px solid var(--border-strong); font-size:10px; }
+    .builder-step .label { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .builder-step.done { color:#166534; background:#ecfdf3; }
+    .builder-step.done .num { color:#fff; border-color:#16a34a; background:#16a34a; }
+    .builder-step.current { color:var(--teal-dark); background:var(--teal-soft); box-shadow:inset 0 0 0 1px var(--teal); }
+    .builder-step.current .num { color:#fff; border-color:var(--teal); background:var(--teal); }
+    @media(max-width:760px){.builder-workflow{grid-template-columns:repeat(2,minmax(0,1fr));}.builder-step:last-child{grid-column:1/-1}}
     #dataFreshness { display:flex; align-items:flex-start; gap:7px; flex-wrap:wrap; }
     #dataFreshness .freshness-pill { display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px; font-size:9px; font-weight:850; letter-spacing:.05em; text-transform:uppercase; white-space:nowrap; }
     #dataFreshness.fresh-state .freshness-pill { color:#166534; background:#dcfce7; }
@@ -2914,6 +2923,13 @@ html,body{max-width:100%;overflow-x:clip}
             </div>
             <div class="trade-command-actions"><button class="btn small primary" type="button" onclick="openDayWiseBacktest()">Run day-by-day backtest</button><button class="btn small ghost" type="button" onclick="document.getElementById('scenarioRiskPanel')?.scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('scenarioRiskPanel')?.setAttribute('open','')">Open risk stress test</button><button class="btn small ghost" type="button" onclick="document.getElementById('savePaperTradeBtn')?.click()">Save paper trade</button></div>
           </section>
+          <nav id="builderWorkflow" class="builder-workflow" aria-label="Strategy Builder workflow">
+            <div class="builder-step current" data-builder-step="strategy"><span class="num">1</span><span class="label">Choose strategy</span></div>
+            <div class="builder-step" data-builder-step="legs"><span class="num">2</span><span class="label">Check legs &amp; prices</span></div>
+            <div class="builder-step" data-builder-step="risk"><span class="num">3</span><span class="label">Review payoff &amp; risk</span></div>
+            <div class="builder-step" data-builder-step="backtest"><span class="num">4</span><span class="label">Backtest history</span></div>
+            <div class="builder-step" data-builder-step="paper"><span class="num">5</span><span class="label">Paper trade</span></div>
+          </nav>
           <div id="adjustmentBanner" style="display:none; padding:9px 13px; background:var(--amber-soft); border-bottom:1px solid #efdcb4; color:var(--amber); font-size:11.5px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
             <div id="adjustmentText"></div>
             <button class="btn small" id="applyAdjustmentBtn" type="button" style="background:#fff; border-color:#d4a757; color:#874f07; font-weight:700;">Apply Adjustment</button>
@@ -8968,6 +8984,26 @@ html,body{max-width:100%;overflow-x:clip}
           commandBreakeven.textContent = stats.breakevens.length ? stats.breakevens.map((b) => Math.round(b)).join(' / ') : commandHasLegs ? 'None / pending' : '—';
           commandAction.textContent = commandActionText;
           commandSub.textContent = commandHasLegs ? `${effectiveExpiry() || state.expiry || 'Expiry pending'} · ${commandModeled ? 'model/mixed pricing' : 'observed pricing'} · ${commandStaleHistory ? 'historical data stale' : 'history current'}` : 'Load a strategy to see decision-grade metrics.';
+        }
+
+        const workflow = document.getElementById('builderWorkflow');
+        if (workflow) {
+          const workflowDone = {
+            strategy: !!(state.activeTemplateName || state.legs.length),
+            legs: !!(state.legs.length && state.legs.every(hasEntryPrice)),
+            risk: !!(state.legs.length && stats.maxLoss !== null),
+            backtest: !!(document.getElementById('selBtSummary') && !/not run yet|no trades/i.test(document.getElementById('selBtSummary').textContent || '')),
+            paper: !!(typeof monitoredPaperTrade === 'function' && monitoredPaperTrade())
+          };
+          const order = ['strategy', 'legs', 'risk', 'backtest', 'paper'];
+          const firstOpen = order.find((key) => !workflowDone[key]) || 'paper';
+          order.forEach((key) => {
+            const step = workflow.querySelector(`[data-builder-step="${key}"]`);
+            if (!step) return;
+            step.classList.toggle('done', workflowDone[key]);
+            step.classList.toggle('current', key === firstOpen);
+            step.setAttribute('aria-current', key === firstOpen ? 'step' : 'false');
+          });
         }
 
         if (premium !== null) {
