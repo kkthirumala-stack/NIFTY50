@@ -1773,6 +1773,10 @@
     .main-tab:hover { color: var(--text); background: var(--panel-alt); }
     .main-tab[aria-selected="true"] { background: var(--teal); color: #fff; }
     .main-tab:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+    .tab-context { display:flex; align-items:center; gap:8px; min-height:28px; margin:-4px 0 10px; padding:0 4px; color:var(--muted); font-size:10.5px; }
+    .tab-context strong { color:var(--text); font-size:11.5px; }
+    .tab-context .tab-context-dot { width:7px; height:7px; border-radius:50%; background:var(--teal); box-shadow:0 0 0 3px var(--teal-soft); }
+    @media(max-width:800px){.tab-context{margin-top:-2px;margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tab-context strong{font-size:11px}}
     .main-panel[hidden] { display: none !important; }
     .main-panel { display: grid; gap: 12px; align-items: start; }
     .main-panel > * { min-width: 0; max-width: 100%; }
@@ -2677,6 +2681,7 @@ html,body{max-width:100%;overflow-x:clip}
       <button class="main-tab" type="button" role="tab" id="mainTab-stocks" data-main-tab="stocks" aria-selected="false" aria-controls="mainPanel-stocks" tabindex="-1">NIFTY 50 Stocks</button>
       <button class="main-tab" type="button" role="tab" id="mainTab-more" data-main-tab="more" aria-selected="false" aria-controls="mainPanel-more" tabindex="-1">More Tools</button>
     </nav>
+    <div id="activeTabContext" class="tab-context" aria-live="polite"><span class="tab-context-dot" aria-hidden="true"></span><strong>Strategy Builder</strong><span>Build positions, inspect payoff, then validate with history.</span></div>
     <details class="board quick-launch" aria-label="Quick launch features">
       <summary class="section-head">
         <h3>Quick Launch</h3>
@@ -6361,10 +6366,29 @@ html,body{max-width:100%;overflow-x:clip}
         } catch (e) { window.location.hash = tab; }
       }
       document.body.setAttribute('data-main-tab', tab);
+      var tabContext = document.getElementById('activeTabContext');
+      if (tabContext) {
+        var tabCopy = {
+          trade: ['Strategy Builder', 'Build positions, inspect payoff, then validate with history.'],
+          chain: ['Option Chain', 'Inspect strikes, liquidity, OI walls, and quote provenance.'],
+          portfolio: ['Portfolio', 'Track saved paper positions, realized P&L, and exposure.'],
+          backtest: ['Backtest', 'Replay observed history with costs, exits, and daily marks.'],
+          dashboard: ['Dashboard', 'Compare performance, drawdown, and risk across strategies.'],
+          scenario: ['Scenario & Risk', 'Stress spot, IV, time decay, sizing, and tail risk.'],
+          optimizer: ['Optimizer & Roll', 'Search model candidates, then backtest the exact strikes.'],
+          ratio: ['Ratio', 'Build and compare ratio structures with explicit tail risk.'],
+          ladder: ['Ladder', 'Review multi-strike ladders and their payoff shape.'],
+          analytics: ['Analytics', 'Inspect historical distributions, charts, and diagnostics.'],
+          paper: ['Paper Trade', 'Monitor paper positions and adjustment decisions.'],
+          stocks: ['NIFTY 50 Stocks', 'Screen stock structures with the same risk disclosures.'],
+          more: ['More Tools', 'Open supporting utilities and advanced workflows.']
+        }[tab] || ['Strategy Builder', 'Build positions, inspect payoff, then validate with history.'];
+        tabContext.innerHTML = '<span class="tab-context-dot" aria-hidden="true"></span><strong>' + tabCopy[0] + '</strong><span>' + tabCopy[1] + '</span>';
+      }
       TABS.forEach(function (t) {
         var btn = document.getElementById('mainTab-' + t);
         var pnl = panel(t);
-        if (btn) { btn.setAttribute('aria-selected', t === tab ? 'true' : 'false'); btn.tabIndex = t === tab ? 0 : -1; }
+        if (btn) { btn.setAttribute('aria-selected', t === tab ? 'true' : 'false'); btn.setAttribute('aria-current', t === tab ? 'page' : 'false'); btn.tabIndex = t === tab ? 0 : -1; }
         if (pnl) pnl.hidden = t !== tab;
       });
       try { localStorage.setItem('niftyMainTabV1', tab); } catch (e) { /* storage unavailable */ }
