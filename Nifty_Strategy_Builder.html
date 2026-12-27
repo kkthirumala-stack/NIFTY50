@@ -966,6 +966,10 @@
     .trade-command-kpi .v { display:block; margin-top:3px; font-size:14px; font-weight:850; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .trade-command-actions { display:flex; gap:7px; flex-wrap:wrap; margin-top:10px; }
     @media (max-width:760px) { .trade-command-center { margin-left:8px; margin-right:8px; } .trade-command-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    #dataFreshness { display:flex; align-items:flex-start; gap:7px; flex-wrap:wrap; }
+    #dataFreshness .freshness-pill { display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px; font-size:9px; font-weight:850; letter-spacing:.05em; text-transform:uppercase; white-space:nowrap; }
+    #dataFreshness.fresh-state .freshness-pill { color:#166534; background:#dcfce7; }
+    #dataFreshness.stale-state .freshness-pill { color:#92400e; background:#fef3c7; }
 
     /* ===== Options Simulator style (backtest dashboard) ===== */
     .sim-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 2px 0 14px; }
@@ -26233,7 +26237,9 @@ window.renderTradeLedger = function() {
       function renderDataFreshness22() {
         const el = $('#dataFreshness'); if (!el) return null;
         const f = dataFreshness22();
-        el.innerHTML = f.text;
+        el.innerHTML = `<span class="freshness-pill">${f.stale ? 'Stale data' : 'Fresh enough'}</span><span>${f.text}</span>`;
+        el.classList.toggle('stale-state', f.stale);
+        el.classList.toggle('fresh-state', !f.stale);
         el.style.borderColor = f.stale ? '#d97706' : 'var(--border)';
         return f;
       }
