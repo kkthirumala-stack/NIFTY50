@@ -1786,6 +1786,12 @@
     .main-tab:hover { color: var(--text); background: var(--panel-alt); }
     .main-tab[aria-selected="true"] { background: var(--teal); color: #fff; }
     .main-tab:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+    /* Grouped navigation: labels act as compact section dividers and each
+       destination gets equal visual weight, so the tab bar does not leave a
+       large dead zone after the last tool. */
+    .main-tabs { align-items: stretch; }
+    .main-tab { flex: 1 1 106px; min-width: 92px; text-align: center; }
+    .tab-group-label67 { display: inline-flex; align-items: center; flex: 0 0 auto; padding: 0 8px; border-left: 1px solid var(--border-strong); color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
     .tab-context { display:flex; align-items:center; gap:8px; min-height:28px; margin:-4px 0 10px; padding:0 4px; color:var(--muted); font-size:10.5px; }
     .tab-context strong { color:var(--text); font-size:11.5px; }
     .tab-context .tab-context-dot { width:7px; height:7px; border-radius:50%; background:var(--teal); box-shadow:0 0 0 3px var(--teal-soft); }
@@ -1813,9 +1819,12 @@
       #positionsPanel .panel-head, #viewPayoff .panel-head { position: sticky; top: 0; z-index: 4; background: color-mix(in srgb, var(--panel) 94%, transparent); backdrop-filter: blur(8px); }
     }
     .main-panel[hidden] { display: none !important; }
-    .main-panel { display: grid; gap: 12px; align-items: start; }
+    .main-panel { display: grid; gap: 10px; align-items: start; }
     .main-panel > * { min-width: 0; max-width: 100%; }
-    .main-panel .tab-pane[hidden] { display: block !important; }
+    /* Hidden inner panes must stay hidden after relocation. The old rule
+       forced every legacy pane open, creating blank vertical gaps inside
+       the new top-level tabs. */
+    .main-panel .tab-pane[hidden] { display: none !important; }
     /* Ratio/Ladder specialist tabs: same-origin embed, explicit height
        contract (never content-derived, so no stretch/blank feedback). */
     .embed-wrap { position: relative; height: calc(100vh - 210px); min-height: 640px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #fff; }
@@ -1823,8 +1832,11 @@
     .embed-status { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; text-align: center; padding: 20px; background: var(--panel); color: var(--muted); font-size: 13px; }
     .embed-status[hidden] { display: none !important; }
     #advancedTools.relocated-empty { display: none !important; }
-    /* Trade two-column grid (all legacy layout values; focus = graph only) */
-    body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(460px, 5fr) minmax(520px, 7fr); align-items: start; }
+    /* Trade workbench: dense two-column composition. Positions and strategy
+       selection own the left rail; payoff, analysis and simulator own the
+       right canvas. The columns fill the available width instead of leaving
+       an unused third-track gutter. */
+    body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(390px, .82fr) minmax(0, 1.18fr); align-items: start; }
     body:not([data-layout="focus"]) #positionsPanel { grid-column: 1; grid-row: 1; }
     body:not([data-layout="focus"]) .workspace .rail { grid-column: 1; grid-row: 2; position: static; height: auto; max-height: none; overflow: visible; }
     body:not([data-layout="focus"]) .risk-rail { grid-column: 1; grid-row: 3; }
@@ -1832,7 +1844,7 @@
     body[data-layout="focus"] .workspace { grid-template-columns: minmax(0, 1fr); }
     body[data-layout="focus"] .workspace .street { grid-column: 1; position: static; max-height: none; overflow: visible; }
     /* Strategy cards read as a 2-col grid in the left column (was Single-only) */
-    .workspace .strategy-list-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; overflow: visible; padding: 12px; }
+    .workspace .strategy-list-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; overflow: visible; padding: 10px; }
     .workspace .strategy-list-items > .strat-group-head,
     .workspace .strategy-list-items > .bucket-note,
     .workspace .strategy-list-items > .bucket-adjust,
@@ -1846,10 +1858,10 @@
     body[data-mode="beginner"] .main-tab:not([data-main-tab="trade"]) { display: none; }
     body[data-mode="beginner"] [data-tier="advanced"] { display: none !important; }
     @media (max-width: 1270px) {
-      body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(420px, 1fr) minmax(460px, 1.15fr); }
+      body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(340px, .9fr) minmax(0, 1.1fr); }
     }
     @media (max-width: 1024px) {
-      body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(400px, 1fr) minmax(440px, 1.1fr); }
+      body:not([data-layout="focus"]) .workspace { grid-template-columns: minmax(320px, .88fr) minmax(0, 1.12fr); }
       .main-tab { padding: 7px 10px; font-size: 12px; }
     }
     /* Stack: positions, then payoff graph, then strategies, then risk */
@@ -31914,7 +31926,7 @@ function css79(){
   +'.strategy-detail71{min-width:0;overflow-x:auto}.strategy-detail71 .sl-stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important}'
   +'.strategy-detail71 td,.strategy-detail71 th{min-width:96px;white-space:normal;overflow-wrap:break-word;word-break:normal}'
   +'.strategy-tag .sl-name-text,.sl-detail-name71{overflow-wrap:break-word;word-break:normal;min-width:160px}'
-  +'@media(min-width:1280px){body:not([data-layout="focus"]) .workspace{grid-template-columns:minmax(600px,5fr) minmax(520px,7fr)!important}}'
+  +'@media(min-width:1280px){body:not([data-layout="focus"]) .workspace{grid-template-columns:minmax(390px,.82fr) minmax(0,1.18fr)!important}}'
   +'#roiTable68{overflow-x:auto!important;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;max-width:100%}'
   +'.roi79 th,.roi79 td{position:static!important;white-space:normal;overflow-wrap:break-word;word-break:normal;vertical-align:top;padding:6px 8px}'
   +'#quotesStatus79{font-size:11.5px;font-weight:700;margin:6px 0;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--panel,#fff)}'
