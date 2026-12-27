@@ -2620,7 +2620,17 @@ html,body{max-width:100%;overflow-x:clip}
 @media(max-width:900px){.main-tabs{top:0}.embed-wrap{min-height:360px!important;height:calc(100vh - 170px)!important}}
 @media(max-width:420px){[id^="mainPanel-"] div[style*="minmax(320px"]{grid-template-columns:1fr!important}} /* audit88 narrow dashboard grids */
 </style>
-</head>
+<style id="clarity97">/* adjust97 clarity: hierarchy, readable tables, no truncation/overlap */
+body{font-size:14px;line-height:1.45}.panel,.board{margin:14px 0;padding:14px;border-radius:12px}
+.panel-head,h2,h3{letter-spacing:.01em}.panel-head{font-size:16px;font-weight:800;margin-bottom:10px}
+table{border-collapse:collapse}th,td{padding:7px 9px;vertical-align:top}th{white-space:normal}
+.trade-command-kpi .v,.trade-decision-item .v,.builder-step .label,.tab-context,.stat .v,.metric .v{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
+.ux32-help,.ux32-top{z-index:93!important;opacity:.92}
+.main-tabs{scrollbar-width:thin}.tab{white-space:nowrap}
+details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:pointer}
+.key97{font-size:18px;font-weight:800}.src97{font-size:11px;color:var(--muted)}
+@media(max-width:1400px){.tab-group-label{display:none}.main-tabs .tab{min-width:76px}}
+</style></head>
 <body class="light"><a class="skip-link" href="#mainContent" style="position:absolute;left:-9999px" onfocus="this.style.left='8px'" onblur="this.style.left='-9999px'">Skip to main content</a>
   <header class="topnav">
     <div class="brand">
@@ -2982,7 +2992,7 @@ html,body{max-width:100%;overflow-x:clip}
 <div class="strategy-name-list" id="strategiesList77" role="list" aria-label="Select a strategy">
   <div class="strategy-list-head">
     <span id="strategyListCount"></span> strategies
-    <button type="button" class="btn small" id="stratCompactToggle" style="margin-left:8px;" title="Expand strategy list to show all rows">Show all</button>
+    <button type="button" class="btn small" id="stratCompactToggle" style="margin-left:8px;" title="Expand strategy list to show all rows">Show all 10</button>
     <span class="muted" style="font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px; margin-left:8px;">click a strategy to expand its details · click again to collapse · Load applies it</span>
     <span class="sl-iv sl-iv-head" id="strategyListIv" title="Share of chain strikes with IV below ATM IV — not a historical percentile">IV share —</span>
     <div class="muted" style="flex:1 1 100%; font-weight:400; text-transform:none; letter-spacing:normal; font-size:10px;">Bucket: 45-DTE after full costs (no income tax) (92 expiries unless stated) · Library: rolling 100 · POP theoretical, win realised</div>
@@ -3512,7 +3522,7 @@ html,body{max-width:100%;overflow-x:clip}
                   <div style="font-size:12.5px; font-weight:800; color:var(--text);">🔧 Adjustment Trades in this Backtest (like the video)</div>
                   <p style="margin:4px 0 8px; font-size:11px; color:var(--muted); line-height:1.5;">Step to any day (+1D / +7D / Play), then click an adjustment below. It is a <b>booked trade at that day's close</b>: the old leg is closed @ that day's ~model price, the new leg opens @ that day's ~model price, realised P&amp;L is banked, full costs + slippage are charged, and the replay continues with the new legs. This is <b>not</b> the old ±50 scenario reprice (that reset to Day 0). Weekly hedge legs carry their own expiry and cash-settle. Prices are Black-Scholes ~model marks on real observed spot/IV, not historical option closes.</p>
                   <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:11.5px; margin-bottom:8px; padding:7px 9px; border:1px solid #f2c94c; border-radius:4px; background:#fff8e1; color:#5b4a00;">
-                    <label style="font-weight:800;" title="When ON, running the simulation automatically books the adjustment trades (weekly hedge, rolls, shift, book profit) — same rules as paper trading (live only in market hours with a live chain; otherwise last close)"><input type="checkbox" id="autoAdj63BtOn" checked onchange="autoAdj63BtToggle()"> 🤖 AUTO-ADD adjustment trades in this backtest</label>
+                    <label style="font-weight:800;" title="When ON, running the simulation automatically books the adjustment trades (weekly hedge, rolls, shift, book profit) — same rules as paper trading (live only in market hours with a live chain; otherwise last close)"><input type="checkbox" id="autoAdj63BtOn" onchange="autoAdj63BtToggle()"> 🤖 AUTO-ADD adjustment trades in this backtest</label>
                     <label title="Validated for Managed 1:4; OFF by default — the video had no stop"><input type="checkbox" id="autoAdj63BtStop" onchange="autoAdj63BtToggle()"> + 3×-credit stop</label>
                     <span id="autoAdj63BtStatus">Auto ON: Run Simulation and the hedge/roll/shift/book trades are booked for you in the ledger below. Untick for the plain backtest.</span>
                   </div>
@@ -4125,7 +4135,7 @@ html,body{max-width:100%;overflow-x:clip}
             <div id="paperLiveHead84" style="font-size:12.5px; font-weight:800;">🤖 Auto adjustment trades — paper trading (last close — not live)</div>
             <p style="margin:4px 0 8px; font-size:11px; color:var(--muted); line-height:1.5;">When ON, the builder checks every open paper trade every 15 seconds (tab open) and <b>automatically books the adjustment trade</b> when a rule triggers — same rules as the backtest auto mode and the video: <b>add weekly hedge</b> BUY naked-qty CE short+300 · <b>roll hedge</b> before its weekly expiry · <b>shift bought call +100</b> after a 300-pt fall · <b>book profit</b> (close all) at 80% of entry credit. Optional <b>3×-credit stop</b> (validated for the 1:4) is OFF by default — the video had no stop. Booked legs, prices (~ = model/last-close, never called live), banked P&amp;L and costs are written in the ledger below and saved with the trade. Paper only — no real order is placed.</p>
             <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:11.5px; margin-bottom:8px;">
-              <label style="font-weight:800;"><input type="checkbox" id="autoAdj63On" checked> 🤖 AUTO-ADD adjustment trades</label>
+              <label style="font-weight:800;"><input type="checkbox" id="autoAdj63On"> 🤖 AUTO-ADD adjustment trades</label>
               <label><input type="checkbox" id="autoAdj63Hedge" checked> 🛡 Weekly hedge + roll</label>
               <label><input type="checkbox" id="autoAdj63Shift" checked> 💰 Shift +100 on −300 fall (lock profit)</label>
               <label><input type="checkbox" id="autoAdj63Book" checked> 💰 Book profit at 80% credit</label>
@@ -4482,7 +4492,7 @@ html,body{max-width:100%;overflow-x:clip}
               <button class="sim-tab" data-pane="pane-results" role="tab" aria-selected="true" type="button">Strategies</button>
               <button class="sim-tab" data-pane="pane-trades" role="tab" aria-selected="false" type="button">Trade Log</button>
               <button class="sim-tab" data-pane="pane-detailed" role="tab" aria-selected="false" type="button">Detailed</button>
-              <button class="sim-tab" data-pane="pane-daywise" role="tab" aria-selected="false" type="button">Day-by-Day</button>
+              <button class="sim-tab" data-pane="pane-daywise-sim" role="tab" aria-selected="false" type="button">Day-by-Day</button>
             </div>
 
             <div class="sim-pane" id="pane-results">
@@ -4809,7 +4819,7 @@ html,body{max-width:100%;overflow-x:clip}
             </div>
           </div>
           <div class="sim-pane" id="pane-daywise-sim" hidden>
-            <div id="dayWiseSimResults" style="padding:20px;"></div>
+            <div id="dayWiseSimResults" style="padding:20px;">Run Day-by-Day above to see results here, or <button class="btn" type="button" onclick="openDayWiseBacktest()">Open interactive stepper</button></div>
           </div>
           <div class="sim-pane" id="pane-detailed" hidden>
             <!-- DETAILED PER-TRADE REPORT (ORATS/QuantConnect Style) -->
@@ -5028,7 +5038,7 @@ html,body{max-width:100%;overflow-x:clip}
               </div>
 
               <div style="display:flex; gap:8px; margin-top:16px; flex-wrap:wrap;">
-                <button class="btn primary" id="loadLongRangeBtn" type="button"> Long Range 10-Leg — deleted, not loadable</button>
+                <button class="btn ghost" id="loadLongRangeBtn" type="button" disabled title="Deleted 2026-12-26 — not loadable">Long Range 10-Leg — deleted</button>
                 <button class="btn accent" id="run45DTEBacktestBtn" type="button"> Run 45 DTE Focused Backtest</button>
               </div>
             </div>
@@ -5852,9 +5862,9 @@ html,body{max-width:100%;overflow-x:clip}
         </div>
       </details>
 
-      <!-- Enhanced Paper Trading Dashboard (PRD Phase 3) -->
+      <!-- Paper Trading Dashboard (paper trades; backtest figures labelled separately) (PRD Phase 3) -->
       <details class="board extra" id="section-paper" aria-label="Paper Trading Dashboard" data-tier="intermediate">
-        <summary><span> Enhanced Paper Trading Dashboard</span></summary>
+        <summary><span> Paper Trading Dashboard (paper trades; backtest figures labelled separately)</span></summary>
         <div class="doc-body" style="padding:12px;">
           <button class="btn primary" type="button" onclick="renderPaperDashboard()">Refresh</button>
           <div id="paperDash" style="margin-top:10px; display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px;"></div>
@@ -5876,9 +5886,9 @@ html,body{max-width:100%;overflow-x:clip}
         <summary><span> Walk-Forward Validation</span></summary>
         <div class="doc-body" style="padding:12px;">
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
-            <label class="field tight"><span>Train</span><input type="text" id="wfTrain" value="2023-01-01 to 2023-12-31" style="width:180px;"></label>
-            <label class="field tight"><span>Validate</span><input type="text" id="wfValidate" value="2024-01-01 to 2024-06-30" style="width:180px;"></label>
-            <label class="field tight"><span>OOS</span><input type="text" id="wfOOS" value="2024-07-01 to 2024-12-31" style="width:180px;"></label>
+            <label class="field tight"><span>Train</span><input type="text" id="wfTrain" value="2025-01-01 to 2025-12-31" style="width:180px;"></label>
+            <label class="field tight"><span>Validate</span><input type="text" id="wfValidate" value="2026-01-01 to 2026-06-30" style="width:180px;"></label>
+            <label class="field tight"><span>OOS</span><input type="text" id="wfOOS" value="2026-07-01 to 2026-12-18" style="width:180px;"></label>
             <button class="btn primary" type="button" onclick="runWalkForward()">Run</button>
           </div>
           <div id="wfResult" style="font-size:11px;">Not run yet — Run uses the loaded daily history (real closes, model option marks).</div>
@@ -6355,7 +6365,7 @@ html,body{max-width:100%;overflow-x:clip}
     <footer class="footnote">
       NIFTY Strategy Builder is an educational decision-support tool. It does not provide financial or investment advice and does not execute real-money brokerage orders. Market data from the NSE India bridge — check the freshness chip (live / last close / cached).
       <br>More tools: <a href="#paper" onclick="event.preventDefault(); switchTab('paperTradeDeck');">Paper Trading</a> · <a href="#surface" onclick="event.preventDefault(); switchTab('section-surface');">Volatility Surface</a> · <a href="#quant" onclick="event.preventDefault(); switchTab('section-quant');">Quant Engine</a> · <a href="#payoff" onclick="event.preventDefault(); switchTab('viewPayoff');">Payoff Chart</a>
-      <br><span id="footerBuild93"></span> · <span id="refreshDiag94">Refresh guard adjust95: market-closed/stale periodic repaint paused (clock + user-started Play/simulator/quotes-gate only)</span><br>Free and open — built on real NSE end-of-day data (daily-history source, range and observed/carried counts named in the Backtest panel). Source: github.com/kkthirumala-stack/NIFTY50 · Contact: kkthirumala@gmail.com
+      <br><span id="footerBuild93"></span> · <span id="refreshDiag94">Refresh guard adjust97: market-closed/stale periodic repaint paused (clock + user-started Play/simulator/quotes-gate only)</span><br>Free and open — built on real NSE end-of-day data (daily-history source, range and observed/carried counts named in the Backtest panel). Source: github.com/kkthirumala-stack/NIFTY50 · Contact: kkthirumala@gmail.com
     </footer>
   </div>
 
@@ -6449,7 +6459,7 @@ html,body{max-width:100%;overflow-x:clip}
         if (frame.dataset.started !== '1') return;
         frame.dataset.loaded = '1';
         if (status) status.hidden = true;
-        if (tab === 'ratio') window.syncRatioExpiry37();
+        window.syncRatioExpiry37(); /* adjust97 both ratio+ladder onload */
       };
       frame.onerror = function () { embedFailed(tab); };
       frame.src = src + (force ? (src.indexOf('?') < 0 ? '?' : '&') + 'r=' + Date.now() : '');
@@ -7735,11 +7745,10 @@ html,body{max-width:100%;overflow-x:clip}
           pe_chg: Number(row.PE?.change) || 0
         })).sort((a, b) => a.strike - b.strike);
 
-      function toast(msg) {
-        const el = $('#toast');
-        el.textContent = msg;
-        el.hidden = false;
-        setTimeout(() => { el.hidden = true; }, 3200);
+      function toast(msg, ms) { /* adjust97 honour duration, reset timer */
+        const el = $('#toast'); el.setAttribute('aria-live','polite');
+        el.textContent = msg; el.hidden = false;
+        clearTimeout(window.__toast97); window.__toast97=setTimeout(() => { el.hidden = true; }, Number(ms)>0?Number(ms):3200);
       }
       // Expose to the other script blocks (Day-by-Day engine checks
       // `typeof toast === 'function'`); without this every simulator message
@@ -8413,7 +8422,7 @@ html,body{max-width:100%;overflow-x:clip}
       function loadTemplate(name) {
         state.pickerSelectedName = name;
         window.__lastTemplateLoad = { name, ok: false, modelOnly: false };
-        const tpl = templates.find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesMG !== 'undefined' ? templatesMG.find((t) => t.name === name) : undefined) || (typeof templatesCV !== 'undefined' ? templatesCV.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined) || (typeof templatesIV !== 'undefined' ? templatesIV.find((t) => t.name === name) : undefined) || (typeof templatesOI !== 'undefined' ? templatesOI.find((t) => t.name === name) : undefined) || (typeof templatesWK !== 'undefined' ? templatesWK.find((t) => t.name === name) : undefined);
+        const tpl = allSetups().find((t) => t.name === name) || (typeof templates45 !== 'undefined' ? templates45.find((t) => t.name === name) : undefined) || (typeof templates75 !== 'undefined' ? templates75.find((t) => t.name === name) : undefined) || (typeof templatesPB !== 'undefined' ? templatesPB.find((t) => t.name === name) : undefined) || (typeof templatesPR !== 'undefined' ? templatesPR.find((t) => t.name === name) : undefined) || (typeof templatesSM !== 'undefined' ? templatesSM.find((t) => t.name === name) : undefined) || (typeof templatesMG !== 'undefined' ? templatesMG.find((t) => t.name === name) : undefined) || (typeof templatesCV !== 'undefined' ? templatesCV.find((t) => t.name === name) : undefined) || (typeof templatesADJ !== 'undefined' ? templatesADJ.find((t) => t.name === name) : undefined) || (typeof templatesIV !== 'undefined' ? templatesIV.find((t) => t.name === name) : undefined) || (typeof templatesOI !== 'undefined' ? templatesOI.find((t) => t.name === name) : undefined) || (typeof templatesWK !== 'undefined' ? templatesWK.find((t) => t.name === name) : undefined);
         if (!tpl || (typeof isDeletedStrategyV1==='function' && isDeletedStrategyV1(name))) { toast('Strategy not in the current 10 — it may have been deleted adjust70 as not-required (Guide §131). Saved paper/portfolio legs are unchanged.'); return; }
         if (!tpl.canvasRegime) state.canvasA1Inspection50 = null; // adjust50
         const liveAnchor = getStrategyAnchor();
@@ -10314,7 +10323,7 @@ html,body{max-width:100%;overflow-x:clip}
           if (state.chainGreek === 'delta') return v.toFixed(3);
           return v.toFixed(2); // theta ₹/day, vega ₹/IV-pt per share
         };
-        const q = (state.chainSearch || '').trim();
+        const q = (state.chainSearch || '').replace(/[,\s]/g,'').trim(); /* adjust97 */
         let visible = rows;
         if (q) visible = rows.filter((r) => String(r.strike).includes(q));
         else if (state.chainScope === 'near') {
@@ -10591,7 +10600,7 @@ html,body{max-width:100%;overflow-x:clip}
 
         // E5 — position sizing.
         const capital = Number($('#srCapital')?.value);
-        const riskPct = Number($('#srRiskPct')?.value);
+        const riskPct = Math.min(100,Math.max(0,Number($('#srRiskPct')?.value)||0)); /* adjust97 clamp */
         const ddPct = Number($('#srDdPct')?.value);
         const marginPerSet = PayoffMath.estimateMargin(state.legs, spot, lot).totalMargin;
         const maxLossPerSet = (stats.maxLoss !== null && Number.isFinite(stats.maxLoss)) ? Math.abs(stats.maxLoss) : null;
@@ -10888,7 +10897,7 @@ html,body{max-width:100%;overflow-x:clip}
             + `<td class="num">${s.rewardRisk === null ? '--' : s.rewardRisk.toFixed(2) + 'x'}</td>`
             + `<td class="num">${s.breakevens.length ? s.breakevens.map((be) => format(be, 0)).join(' / ') : '--'}${s.beSigma !== null ? `<br><span class="muted">${s.beSigma.toFixed(2)}σ nearest</span>` : ''}${s.nearestBeDist != null ? `<br><span class="muted">${Math.round(s.nearestBeDist).toLocaleString('en-IN')} pts nearest</span>` : ''}</td>`
             + `<td class="num">${formatMoney(s.margin)} est.</td>`
-            + `<td class="num" title="${s.breakdown ? escOptRoll(Object.entries(s.breakdown).map(([k,v])=>k+' '+v.toFixed(1)).join(' · ')) : 'single-criterion score'}">${s.score===null||s.score===undefined?'--':Number(s.score).toFixed(1)}</td>`
+            + `<td class="num" title="${s.breakdown ? escOptRoll(Object.entries(s.breakdown).map(([k,v])=>k+' '+v.toFixed(1)).join(' · ')) : 'single-criterion score'}">${s.score===null||s.score===undefined?'--':(Number.isFinite(Number(s.score)) ? Number(s.score).toFixed(1) : 'Unlimited') /* adjust97 */}</td>`
             + `<td class="num">${pricingTxt(s.liveCount, s.modeledCount)}</td>`
             + `<td><button class="btn small" type="button" data-opt-load="${i}">Load legs</button> <button class="btn small primary" type="button" data-opt-backtest="${i}" title="Load this candidate as custom legs and open the historical simulator">Backtest</button></td></tr>`;
         }).join('');
@@ -10953,7 +10962,7 @@ html,body{max-width:100%;overflow-x:clip}
       $('#optBePresetBtn')?.addEventListener('click', () => {
         try {
           const set88 = (sel, v) => { const el = $(sel); if (el) el.value = v; };
-          set88('#optMinBeDist', '1300'); set88('#optMaxBeDist', '1500'); set88('#optMinMaxProfit', '15000'); const def88 = $('#optDefinedOnly'); if (def88) def88.checked = true;
+          set88('#optMinBeDist', '1300'); set88('#optMaxBeDist', '1500'); set88('#optMinMaxProfit', '15000'); /* adjust97 preset must not silently check defined-only (0/305 on uncapped) */
           if (state.legs.length) runStrikeOptimizer();
           else { const ob88 = $('#optBody'); if (ob88) ob88.innerHTML = '<div class="muted" style="font-size:11px;">BE 1300–1500 preset set: Nearest BE 1300–1500 pts from spot and Max Profit ≥ ₹15,000 per set (research/model filter, not validated). No legs loaded yet — load a strategy, then Run optimizer.</div>'; }
         } catch (e) { console.warn('optBePreset failed:', e); }
@@ -13536,7 +13545,7 @@ html,body{max-width:100%;overflow-x:clip}
         const profitPct = target50 === null ? 0 : (target50 <= 0 ? (livePnl >= target50 ? 100 : 0) : Math.min(100, Math.max(0, (livePnl / target50) * 100)));
 
         const stratName = active ? active.name : state.activeTemplateName;
-        const tpl = templates.find((t) => t.name === stratName) || null;
+        const tpl = allSetups().find((t) => t.name === stratName) || null;
 
         const bots = [
           {
@@ -13637,9 +13646,9 @@ html,body{max-width:100%;overflow-x:clip}
               const nearest = stats.breakevens.reduce((n, be) => Math.abs(be - spot) < Math.abs(n - spot) ? be : n, stats.breakevens[0]);
               const dist = Math.abs(nearest - spot);
               const pct = (dist / spot * 100).toFixed(2);
-              if (dist < 100) return `🚨 Spot ${format(spot, 0)} is only ${format(dist, 0)} pts from breakeven ${nearest}! Defend tested wing.`;
-              if (dist < 300) return `⚠️ Approaching breakeven ${nearest} (${pct}% away). Monitor for adjustment triggers.`;
-              return `✅ Nearest breakeven ${nearest} is ${format(dist, 0)} pts (${pct}%) away. Within comfortable profit tent.`;
+              if (dist < 100) return `🚨 Spot ${format(spot, 0)} is only ${format(dist, 0)} pts from breakeven ${format(Math.round(nearest))}! Defend tested wing.`;
+              if (dist < 300) return `⚠️ Approaching breakeven ${format(Math.round(nearest))} (${pct}% away). Monitor for adjustment triggers.`;
+              return `✅ Nearest breakeven ${format(Math.round(nearest))} is ${format(dist, 0)} pts (${pct}%) away. Within comfortable profit tent.`;
             })()
           }
         ];
@@ -13954,7 +13963,7 @@ html,body{max-width:100%;overflow-x:clip}
             ? ` · Target: hold to 5 DTE — ${daysTo5} day${daysTo5 === 1 ? '' : 's'} left`
             : ` · <strong>Reached 5 DTE — close the trade</strong>`);
           const entryNote = active.entryDate ? ` · Entered ${pfEsc(active.entryDate)}${active.entrySpot ? ' @ ' + format(active.entrySpot) : ''}` : '';
-          statusEl.innerHTML = `Active Paper Trade: <strong>${pfEsc(active.name)}</strong> · ${chainIsLive() ? 'Live' : 'Last-close'} P&L: <strong class="${pnlUnknown ? '' : (livePnl >= 0 ? 'positive' : 'negative')}">${pnlUnknown ? '— loading quotes…' : formatMoney(livePnl)}</strong>${entryNote}${targetNote}`;
+          statusEl.innerHTML = `Active Paper Trade: <strong>${pfEsc(active.name)}</strong> · ${chainIsLive() ? 'Live' : 'Last-close'} P&L: <strong class="${pnlUnknown ? '' : (livePnl >= 0 ? 'positive' : 'negative')}">${pnlUnknown ? '— quote unavailable (~model legs below, P&L withheld)' : formatMoney(livePnl)}</strong>${entryNote}${targetNote}`;
           statusEl.className = 'paper-status';
 
           // Update global Live Paper Banner
@@ -13993,11 +14002,11 @@ html,body{max-width:100%;overflow-x:clip}
 
             const stats = getPayoffStatsForPositions(active.positions, active.expiry);
             const { target50, stopLevel } = paperTargetBasis96(active, stats); /* adjust96 */
-            const tpl = templates.find((t) => t.name === active.name);
+            const tpl = allSetups().find((t) => t.name === active.name);
 
             if (hintEl) {
               if (pnlUnknown) {
-                hintEl.textContent = 'Loading quotes…';
+                hintEl.textContent = 'Quote unavailable — ~model legs, P&L withheld'; /* adjust97 settle */
               } else if (target50 !== null && livePnl >= target50) {
                 hintEl.textContent = `🎉 Target hit! P&L ${formatMoney(livePnl)} ≥ ${formatMoney(target50)}`;
               } else if (stopLevel !== null && livePnl <= stopLevel) {
@@ -15160,7 +15169,7 @@ html,body{max-width:100%;overflow-x:clip}
         // profit (rowPnl). Rows outside the set are hidden from every
         // surface; the "Showing X of Y" denominator keeps the universe (21).
         const top5 = top5SetupNames();
-        let list = templates.filter((t) => top5.has(t.name) && viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('library') && pillDeployOk(t));
+        let list = templates.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('library') && pillDeployOk(t));
         list.sort(sortFn);
         // 45-DTE bucket: its own section at the top of the list, same sort.
         // Both survivors are non-directional, so the bucket shows under All /
@@ -15172,24 +15181,24 @@ html,body{max-width:100%;overflow-x:clip}
         // filter (All shows everything). The 17 library templates are all
         // non-directional (see strategyView), so Bullish/Bearish views show
         // only the directional bucket rows tagged above.
-        const bucket = templates45.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('45dte') && top5.has(t.name) && pillDeployOk(t));
+        const bucket = templates45.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('45dte') && pillDeployOk(t));
         bucket.sort(sortFn);
         // Long Range · 75%+ Win bucket: same view rules as the 45-DTE
         // bucket (view-filtered, same sort).
-        const bucket75 = templates75.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('longrange') && top5.has(t.name) && pillDeployOk(t));
+        const bucket75 = templates75.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('longrange') && pillDeployOk(t));
         bucket75.sort(sortFn);
         // Profit Breakout bucket: same section rules. Only 2 of 6 tested
         // structures pass (0.20 hedge 77.2% / +₹4,67,387; Ratio Call 80.4%
         // / +₹4,07,450 after full costs on real NSE data). Excluded: Ratio
         // Put side, Iron Condor 0.20Δ/±1000, and any ±1000-capped 0.20 trade.
-        const bucketPB = templatesPB.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('pb') && top5.has(t.name) && pillDeployOk(t));
+        const bucketPB = templatesPB.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('pb') && pillDeployOk(t));
         bucketPB.sort(sortFn);
         // PR Sundar bucket: 1 keeper (the report-spec PT50+21DTE row,
         // bullish-only, 34/45 = 75.6% win). The 21-DTE exit is wired
         // per-template (exitDte field; runBacktest honours strat.exitDte
         // — the global #btExitDte select is deliberately NOT changed on
         // load, so a 21 never leaks into other rows).
-        const bucketPR = templatesPR.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('pr') && top5.has(t.name) && pillDeployOk(t));
+        const bucketPR = templatesPR.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('pr') && pillDeployOk(t));
         bucketPR.sort(sortFn);
         // Smooth Profile bucket: 2 keepers from the smooth-profile round
         // (28 Nov 2026), re-validated on real NSE data the same evening.
@@ -15201,7 +15210,7 @@ html,body{max-width:100%;overflow-x:clip}
         // win, +₹8,21,854, the bucket's top earner on real data. Both
         // hold to expiry (explicit exitDte: 0); only the PT50 row
         // carries a PT.
-        const bucketSM = templatesSM.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('smooth') && top5.has(t.name) && pillDeployOk(t));
+        const bucketSM = templatesSM.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('smooth') && pillDeployOk(t));
         bucketSM.sort(sortFn);
         // Managed 1:4 bucket (round 9, re-derived round 10 under the
         // Monday convention): the 1:4 ratio with a hard 3x loss-only
@@ -15211,30 +15220,30 @@ html,body{max-width:100%;overflow-x:clip}
         // +₹13,25,889, spread on 56 — now 54) — below the 75% bar,
         // built with eyes open. Both load the stop into the Back-Dated
         // Simulator; Day-by-Day holds them to exit DTE.
-        const bucketMG = templatesMG.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('managed') && top5.has(t.name) && pillDeployOk(t));
+        const bucketMG = templatesMG.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('managed') && pillDeployOk(t));
         bucketMG.sort(sortFn);
         // Canvas Keepers bucket (round 10): A1 (regime-gated EM 1:4,
         // 28 trades), A9 (1:4 + LDA) and A11 (1:4 + Profit Boost).
         // Same view rules as the other buckets. A1 carries no view tag
         // (its direction is the day's regime) so it shows under All
         // and Non-Directional; A9/A11 are bullish like the base ratio.
-        const bucketCV = templatesCV.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('canvas') && top5.has(t.name) && pillDeployOk(t));
+        const bucketCV = templatesCV.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('canvas') && pillDeployOk(t));
         bucketCV.sort(sortFn);
         // Adjusted Wide-Range bucket: 7 adjusted variants that pass the
         // gate at 45 DTE (profitable after full costs AND a wider central
         // zone or more profit than the original), validated 2026-12-05 on
         // the same 92 weekly expiries. All hold to expiry (no PT, no
         // 21-DTE exit); none is validated for a 5-DTE exit.
-        const bucketADJ = templatesADJ.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('adjusted') && top5.has(t.name) && pillDeployOk(t));
+        const bucketADJ = templatesADJ.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('adjusted') && pillDeployOk(t));
         bucketADJ.sort(sortFn);
         // IV-Rank Selector bucket (adjust19): 1 regime-gated row, legs
         // computed at load from today's IV Rank (like Canvas A1).
-        const bucketIV = templatesIV.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('ivrank') && top5.has(t.name) && pillDeployOk(t));
+        const bucketIV = templatesIV.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('ivrank') && pillDeployOk(t));
         bucketIV.sort(sortFn);
         // Call-OI BE bucket (adjust40): defined spread + uncapped 1:5.
-        const bucketOI = templatesOI.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('calloi') && top5.has(t.name) && pillDeployOk(t));
+        const bucketOI = templatesOI.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('calloi') && pillDeployOk(t));
         bucketOI.sort(sortFn);
-        const bucketWK = templatesWK.filter((t) => viewOk(t) && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('weekly') && top5.has(t.name) && pillDeployOk(t));
+        const bucketWK = templatesWK.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('weekly') && pillDeployOk(t));
         bucketWK.sort(sortFn);
         // Heading counter (round 7): counts the rows actually displayed,
         // across all groups — not the filter's input size. Unfiltered the
@@ -15737,7 +15746,7 @@ html,body{max-width:100%;overflow-x:clip}
         const favs49 = pill === 'favorites' ? favSet40() : null;
         const universe = groupedRows
           .filter(([t, g]) => (pill === 'all' || pill === 'deployable' || isPop49 || isWin49 || pill === 'favorites' || pill === g)
-            && top5dc.has(t.name) // global top‑5
+            && (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5dc.has(t.name)) /* adjust97 */
             && (!(pill === 'deployable' || state.stratDeployableOnly) || deploySignal(t, mkt).cls === 'dep-yes')
             && (!isPop49 || popBand49(t) === pill) && (!isWin49 || winBand49(t) === pill)
             && (!favs49 || favs49.has(t.name))
@@ -15751,7 +15760,7 @@ html,body{max-width:100%;overflow-x:clip}
         };
       }
 
-      function renderStrategies() {
+      function renderStrategies() { window.__renderStrategies97=renderStrategies; /* adjust97 */
         const filter = state.activeFilter;
         const sortBy = $('#stratSortBy')?.value || 'bucketProfit'; // adjust54 default
         const filterBy = $('#stratFilterBy')?.value || 'all';
@@ -16110,7 +16119,7 @@ html,body{max-width:100%;overflow-x:clip}
         const atm = getAtm();
         const atmRow = rows.find((r) => r.strike === atm);
         const atmIv = atmRow ? (atmRow.callIv || atmRow.putIv || 0) : 0;
-        const tilde85 = staleDash85 ? '~' : ''; window.__marketSync93={expiry:state.expiry,dte:expiryDte(state.expiry),spot:spot||null,vix:getLiveVix(),atmIvPct:atmIvCeFirstPct(),stale:staleDash85,chainLive:chainIsLive()}; window.__globalVerdict93={stale:staleDash85,headline:staleDash85?'DO NOT DEPLOY — stale/last-close data':'Deploy check — live chain'}; if(window.syncRatioExpiry37)window.syncRatioExpiry37(); /* adjust93 single verdict+sync */
+        const tilde85 = staleDash85 ? '~' : ''; window.__marketSync93={expiry:state.expiry,dte:expiryDte(state.expiry),spot:spot||null,vix:getLiveVix(),atmIvPct:atmIvCeFirstPct(),stale:staleDash85,chainLive:chainIsLive()}; window.__globalVerdict93={asOf:Date.now(),stale:staleDash85, /* adjust97 */headline:staleDash85?'DO NOT DEPLOY — stale/last-close data':'Deploy check — live chain'}; if(window.syncRatioExpiry37)window.syncRatioExpiry37(); /* adjust93 single verdict+sync */
         set('dashAtmIv', atmIv > 0 ? (state.chainSource === 'simulated' ? '~sim ' : tilde85) + atmIv.toFixed(1) + '%' + (staleDash85 ? ' (last close)' : '') : '~default 15.0% (not live)');
         // Keep the fetched VIX in dashVixValue: every strip refresh recomputes
         // from state, so a one-time fetch that is not stored would be wiped
@@ -16332,12 +16341,13 @@ html,body{max-width:100%;overflow-x:clip}
           safe(renderFuturesChart, 'redraw futures history');
           safe(renderGreeks, 'redraw greeks');
           safe(renderPnlTab, 'redraw pnl');
-          safe(renderPayoffTable, 'redraw payoff table');
+          safe(renderPayoffTable, 'redraw payoff table'); safe(() => window.renderAIBots && window.renderAIBots(), 'redraw bots'); /* adjust97 */
         } else if (tab === 'paper') {
           safe(drawPaperPnlBars, 'redraw paper pnl');
           safe(drawPaperHistChart, 'redraw paper history');
         } else if (tab === 'dashboard') safe(renderBacktestDashboard, 'redraw dashboard');
         else if (tab === 'portfolio') safe(renderOnePagePortfolio, 'redraw portfolio');
+        else if (tab === 'stocks') safe(() => window.renderStockWheel && window.renderStockWheel(), 'redraw stocks payoff'); /* adjust97 */
       };
 
       // Publish the builder's CURRENT legs for the standalone simulator
@@ -17233,7 +17243,7 @@ html,body{max-width:100%;overflow-x:clip}
       }
 
       $('#applyAdjustmentBtn').addEventListener('click', () => {
-        const tpl = templates.find((t) => t.name === state.activeTemplateName);
+        const tpl = allSetups().find((t) => t.name === state.activeTemplateName);
         if (!tpl || !tpl.adjustmentLegs) return;
         const anchor = getStrategyAnchor();
         const strikes = getStrikes();
@@ -17370,9 +17380,10 @@ html,body{max-width:100%;overflow-x:clip}
         toast(`Added ${action} 1× ${strike} ${type} ${state.expiry || ''} @ ${px85} — view in Strategy Builder Positions.`); /* adjust85 exact B/S */
       });
 
-      $('#jumpAtmBtn').addEventListener('click', () => {
+      $('#jumpAtmBtn').addEventListener('click', () => { /* adjust97 clear search, never silent */
+        state.chainSearch=''; const si=$('#chainSearchInput'); if(si)si.value=''; state.chainScope='near'; renderOptionChain();
         const atmRow = $('#chainBody tr.atm');
-        if (atmRow) atmRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (atmRow) atmRow.scrollIntoView({ behavior: 'smooth', block: 'center' }); else toast('No ATM row — chain not loaded, Refresh first.');
       });
 
       // Option-chain view controls (Trade / Full chain, Near / All,
@@ -17733,7 +17744,7 @@ html,body{max-width:100%;overflow-x:clip}
         let strat = testStrategies.find(s => s.name === strategyName);
         let isTemplate = false;
         if (!strat && typeof templates !== 'undefined') {
-          const t = notDeletedStrategyList(templates).find(t => t.name === strategyName); /* adjust88 */
+          const t = allSetups() /* adjust97 current universe */.find(t => t.name === strategyName); /* adjust88 */
           if (t) {
             const g = (t.group || 'Non-Directional');
             const typeMap = { 'Non-Directional': 'sell', 'Quant Lab': 'sell', Bullish: 'bullish', Bearish: 'bearish' };
@@ -18133,9 +18144,9 @@ html,body{max-width:100%;overflow-x:clip}
       function autoAdj63Settings() {
         try {
           const v = JSON.parse(localStorage.getItem(autoAdj63Key) || 'null');
-          if (v && typeof v === 'object') return { on: true, hedge: true, shift: true, book80: true, stop3x: false, ...v };
+          if (v && typeof v === 'object') { const b=(x,d)=>typeof x==='boolean'?x:d; return { on:b(v.on,false), hedge:b(v.hedge,true), shift:b(v.shift,true), book80:b(v.book80,true), stop3x:b(v.stop3x,false) }; } /* adjust97 */
         } catch (_) {}
-        return { on: true, hedge: true, shift: true, book80: true, stop3x: false };
+        return { on: false, hedge: true, shift: true, book80: true, stop3x: false }; /* adjust97 opt-in */
       }
       function autoAdj63SyncControls() {
         const cfg = autoAdj63Settings();
@@ -18146,7 +18157,7 @@ html,body{max-width:100%;overflow-x:clip}
       }
       function autoAdj63ReadControls() {
         const get = (id, dflt) => { const el = $('#' + id); return el ? !!el.checked : dflt; };
-        const cfg = { on: get('autoAdj63On', true), hedge: get('autoAdj63Hedge', true), shift: get('autoAdj63Shift', true),
+        const cfg = { on: get('autoAdj63On', false), /* adjust97 opt-in */ hedge: get('autoAdj63Hedge', true), shift: get('autoAdj63Shift', true),
           book80: get('autoAdj63Book', true), stop3x: get('autoAdj63Stop', false) };
         try { localStorage.setItem(autoAdj63Key, JSON.stringify(cfg)); } catch (_) {}
         return cfg;
@@ -18580,13 +18591,13 @@ html,body{max-width:100%;overflow-x:clip}
         if (speedMode === 'sample20' && allExpiries.length > 20) {
           // Evenly sample 20 expiries across the period
           const step = allExpiries.length / 20;
-          expiries = Array.from({length: 20}, (_, i) => allExpiries[Math.floor(i * step)]);
+          expiries = Array.from({length: 20}, (_, i) => allExpiries[Math.min(allExpiries.length-1,Math.floor((i+0.5) * step))]); /* adjust97 eligible midpoint */
         } else if (speedMode === 'sample10' && allExpiries.length > 10) {
           const step = allExpiries.length / 10;
-          expiries = Array.from({length: 10}, (_, i) => allExpiries[Math.floor(i * step)]);
+          expiries = Array.from({length: 10}, (_, i) => allExpiries[Math.min(allExpiries.length-1,Math.floor((i+0.5) * step))]); /* adjust97 eligible midpoint */
         } else if (speedMode === 'sample5' && allExpiries.length > 5) {
           const step = allExpiries.length / 5;
-          expiries = Array.from({length: 5}, (_, i) => allExpiries[Math.floor(i * step)]);
+          expiries = Array.from({length: 5}, (_, i) => allExpiries[Math.min(allExpiries.length-1,Math.floor((i+0.5) * step))]); /* adjust97 eligible midpoint */
         }
         
         const totalTrades = expiries.length;
@@ -18967,7 +18978,7 @@ function finishBacktest() {
           }).join('') : '<tr><td colspan="17" style="text-align:center; color:var(--muted); padding:14px;">No strategies match the current filters.</td></tr>';
 
           const resCount = $('#btResCount');
-          if (resCount) resCount.textContent = 'Showing ' + displayed.length + ' of ' + sourceResults.length;
+          if (resCount) resCount.textContent = 'Showing ' + displayed.length + ' filtered (' + sourceResults.length + ' in run)'; /* adjust97 */
 
           // Render POP & Win Rate compact list (same sorted data as before —
           // NOT narrowed by the results-table filters above).
@@ -19020,7 +19031,7 @@ function finishBacktest() {
             return true;
           }).sort((a, b) => (b.pop == null ? -Infinity : Number(b.pop)) - (a.pop == null ? -Infinity : Number(a.pop)));
           const countEl = $('#btPopCount');
-          if (countEl) countEl.textContent = 'Showing ' + rows.length + ' of ' + renderPopWinList.lastRows.length;
+          if (countEl) countEl.textContent = 'Showing ' + rows.length + ' of ' + renderPopWinList.lastRows.length + ' (POP list, own filters)'; /* adjust97 */
           if (!rows.length) {
             listBody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--muted); padding:14px;">No strategies match the current filters.</td></tr>';
             return;
@@ -19157,7 +19168,7 @@ function finishBacktest() {
             runAt: Date.now()
           };
           window.strategyBacktests[r.name] = entry;
-          const tpl = templates.find((t) => t.name === r.name);
+          const tpl = allSetups().find((t) => t.name === r.name);
           if (tpl) tpl.backtest = entry;
         });
         try { localStorage.setItem('niftyCsvBacktestsV1', JSON.stringify(window.strategyBacktests)); } catch (e) { /* storage unavailable */ }
@@ -21368,7 +21379,7 @@ function finishBacktest() {
       // so "one strategy at a time" backtesting can target ALL strategies.
       const curatedStrategyNames = [
 ]; /* adjust88 deleted Long Range 10-Leg removed from backtest universe */
-      const templateStrategyNames = notDeletedStrategyList(templates) /* adjust88 */
+      const templateStrategyNames = allSetups() /* adjust97 current universe */ /* adjust88 */
         .filter((t) => Array.isArray(t.legs) && t.legs.length && t.name)
         .map((t) => t.name);
       // Bucket rows too: the Day-by-Day engine already runs them (via
@@ -21411,7 +21422,7 @@ function finishBacktest() {
         const data = window.lastBacktestResults;
         runWalkForwardAnalysis(data.allResults, data.allTrades, 
           (data.params.expiries || getBacktestExpiries()),
-          [], data.params);
+          (data.params.strategies || [...new Set((data.allTrades||[]).map(t=>t.strategy).filter(Boolean))].map(name=>({name}))), data.params); /* adjust97 */
         $('#btWfBox').style.display = 'block';
         toast('Walk-forward analysis complete. See chart below.');
       });
@@ -22632,7 +22643,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
 
       // Paper auto-trade: executes active bot signals with stop-loss/target tracking
       function runPaperAutoTrade() {
-        if (!state.chain) { toast('Load option chain first.'); return; }
+        if (!state.chain) { document.getElementById('aiRecResult').innerHTML='<div class="src97">No chain loaded — AI heuristic unavailable. Refresh chain first; no recommendation on stale/model data.</div>'; toast('Load option chain first.'); return; } /* adjust97 */
         const regime = classifyRegime();
         const vix = getLiveVix();
         const pcr = getPCR();
@@ -22898,7 +22909,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         // Global top-5 (Option B): only top-5 rows appear in the screener;
         // the "Showing X of Y" denominator stays at the universe count.
         const top5scr = top5SetupNames();
-        const shownAll = rows.filter((r) => top5scr.has(r.name));
+        const shownAll = rows.filter((r) => window.__showAll97 ? !isDeletedStrategyV1(r.name) : top5scr.has(r.name)); /* adjust97 */
         const filtered = shownAll.filter((r) => (bias === 'all' || r.view === bias) && (risk === 'all' || r.risk === risk) && (source === 'all' || r.source === source));
         filtered.sort((a, b) => b.pnl - a.pnl);
         // Round 3: per-row profit bars scale against the largest |P&L| in
@@ -23227,10 +23238,10 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         // Map the strategy filter to real template legs. Templates store legs
         // as [action, type, offsetFromAtm, qty] — exactly what rollingTrades()
         // expects (it re-anchors per week from the offset), so pass them as-is.
-        const findTemplate = (frag) => templates.find((t) => t.name && t.name.toLowerCase().includes(frag));
+        const findTemplate = (frag) => allSetups().find((t) => t.name && t.name.toLowerCase().includes(frag));
         let strategySets = [];
         if (strategyFilter === 'all') {
-          strategySets = notDeletedStrategyList(templates).filter((t) => Array.isArray(t.legs) && t.legs.length) /* audit88 regime backtest: deleted excluded */
+          strategySets = allSetups() /* adjust97 current universe */.filter((t) => Array.isArray(t.legs) && t.legs.length) /* audit88 regime backtest: deleted excluded */
             .map((t) => ({ name: t.name, legs: t.legs }));
         } else if (strategyFilter === 'ironcondor') {
           strategySets = [{ name: 'Iron Condor (±400/±800)', legs: [['SELL', 'CE', 400, 1], ['SELL', 'PE', -400, 1], ['BUY', 'CE', 800, 1], ['BUY', 'PE', -800, 1]] }];
@@ -24285,7 +24296,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         // Strategies
         if (includeAll) {
           const stratHeaders = ['Name', 'Group', 'Legs', 'Type', 'Note'];
-          const stratRows = notDeletedStrategyList(templates).map(t => [t.name, t.group, t.legs.length, /* audit88 deleted rows never exported as current */ t.isHighPop ? 'High-POP' : 'Standard', t.note || '']);
+          const stratRows = allSetups() /* adjust97 current universe */.map(t => [t.name, t.group, t.legs.length, /* audit88 deleted rows never exported as current */ t.isHighPop ? 'High-POP' : 'Standard', t.note || '']);
           sections.push({ name: 'Strategies', headers: stratHeaders, rows: stratRows });
         }
 
@@ -24545,7 +24556,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         const years = Math.max(0.001, timeToExpiryYears());
         const vol = atmIvDecimal();
         const lot = number($('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE;
-        const strategies = notDeletedStrategyList(templates).map((t) => { /* audit88 comparison matrix: current 10 only */
+        const strategies = allSetups() /* adjust97 current universe */.map((t) => { /* audit88 comparison matrix: current 10 only */
           const legs = t.legs.map(([action, type, offset, qty]) => {
             const leg = createLeg(action, type, anchor + offset, qty);
             if (leg.entryPrice === null || !Number.isFinite(Number(leg.entryPrice))) {
@@ -24664,7 +24675,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         }
       } catch (e) { /* storage unavailable */ }
       Object.keys(window.strategyBacktests || {}).forEach((name) => {
-        const tpl = templates.find((t) => t.name === name);
+        const tpl = allSetups().find((t) => t.name === name);
         if (tpl) tpl.backtest = window.strategyBacktests[name];
       });
 
@@ -25815,7 +25826,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
             }
             const result = BacktestCore.scenario({
               legs: inputLegs, start, end, startSpot: spot, vol: iv, lotSize: lot,
-              slippage: 0.5, series, quotes: history.optionQuotes, repriceEntry: scenarioLegsSource !== 'trade90', /* adjust90 clicked entryPrem honoured */ fullCosts: true,
+              slippage: 0.5, series, quotes: history.optionQuotes, repriceEntry: true, /* adjust97 Replay template legs always reprice; scenarioLegsSource is simulator-private */ fullCosts: true,
               stopLossPct, profitTargetPct,
               /* adjust95: Replay must run the row's tested conditional
                  legs (D4/A9/A11 put spreads) and A11 split-IV pricing —
@@ -25908,7 +25919,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
 
       // ── Options Algorithm / Trade Finder ──
       function findTradeOpportunities() {
-        if (!state.chain) { toast('Load option chain first.'); return; }
+        if (!state.chain) { document.getElementById('aiRecResult').innerHTML='<div class="src97">No chain loaded — AI heuristic unavailable. Refresh chain first; no recommendation on stale/model data.</div>'; toast('Load option chain first.'); return; } /* adjust97 */
         const view = $('#algoView').value;
         const risk = $('#algoRisk').value;
         const dir = $('#algoDir').value;
@@ -25930,7 +25941,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         const years = timeToExpiryYearsFor(state.expiry);
         const vol = expiryAtmIvDecimal(state.expiry) ?? atmIvDecimal();
         const priceFor = cachedPriceFor();
-        const evaluated = notDeletedStrategyList(templates).map(t => { /* audit88 algo finder: deleted excluded */
+        const evaluated = allSetups() /* adjust97 current universe */.map(t => { /* audit88 algo finder: deleted excluded */
           if (!Array.isArray(t.legs) || !t.legs.length || t.legs.length > maxLegs) return null;
           const legs = t.legs.filter(d => Array.isArray(d) && (d[1] === 'CE' || d[1] === 'PE'))
             .map(d => ({ action: d[0], type: d[1], strike: anchor + Number(d[2]), qty: Number(d[3]) || 1, expiry: state.expiry }));
@@ -26228,7 +26239,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
   const sel2 = document.getElementById('cmpStrat2');
   const sel3 = document.getElementById('cmpStrat3');
   if (!sel1) return;
-  const opts = notDeletedStrategyList(templates).filter(t => Array.isArray(t.legs) && t.legs.length) /* audit88 comparison: deleted excluded */
+  const opts = allSetups() /* adjust97 current universe */.filter(t => Array.isArray(t.legs) && t.legs.length) /* audit88 comparison: deleted excluded */
     .map(t => '<option value="' + t.name + '">' + t.name + '</option>').join('');
   sel1.innerHTML = opts; sel2.innerHTML = opts; sel3.innerHTML = '<option value="">(none)</option>' + opts;
   if (sel2.options.length > 1) sel2.selectedIndex = 1;
@@ -26236,7 +26247,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
 
 window.runStrategyComparison = function() {
   const names = [document.getElementById('cmpStrat1').value, document.getElementById('cmpStrat2').value, document.getElementById('cmpStrat3').value].filter(Boolean);
-  const chosen = names.map(n => notDeletedStrategyList(templates).find(t => t.name === n)).filter(Boolean);
+  const chosen = names.map(n => allSetups() /* adjust97 current universe */.find(t => t.name === n)).filter(Boolean);
   if (chosen.length < 2) { toast('Pick at least 2 current strategies.'); return; }
   const spot = getSpot();
   if (!(spot > 1000)) { toast('No spot yet — refresh the chain first. Comparison not run on an invented spot.'); return; } /* audit88 */
@@ -26287,14 +26298,14 @@ window.runStrategyComparison = function() {
 };
 
 window.runAIRecommendations = function() {
-  if (!state.chain) { toast('Load option chain first.'); return; }
+  if (!state.chain) { document.getElementById('aiRecResult').innerHTML='<div class="src97">No chain loaded — AI heuristic unavailable. Refresh chain first; no recommendation on stale/model data.</div>'; toast('Load option chain first.'); return; } /* adjust97 */
   const regime = classifyRegime();
   const vix = getLiveVix();
   const pcr = getPCR();
   const spot = getSpot() || PayoffMath.CONFIG.FALLBACK_SPOT;
   const maxPain = getMaxPain() || spot;
   // Score each strategy
-  const scored = notDeletedStrategyList(templates).filter(t => Array.isArray(t.legs) && t.legs.length).map(t => { /* audit88 AI rec: deleted excluded */
+  const scored = allSetups() /* adjust97 current universe */.filter(t => Array.isArray(t.legs) && t.legs.length).map(t => { /* audit88 AI rec: deleted excluded */
     let score = t.pop || 50;
     const name = t.name.toLowerCase();
     // Regime fit
@@ -26323,7 +26334,7 @@ window.runAIRecommendations = function() {
   const top3 = scored.slice(0, 3);
   const unsuit = scored.filter(s => s.unsuitable.length).slice(0, 5);
   const esc96 = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  let html = '<h4 style="margin:0 0 6px;">Top Recommendations</h4>';
+  let html = '<h4 style="margin:0 0 6px;">Top Recommendations</h4><div class="src97">Heuristic name/regime score — not validated. Check Deploy gate, stored figures and PB warning before use.</div>'; /* adjust97 */
   top3.forEach((s, i) => {
     html += '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:6px;">' +
       '<div style="font-weight:700;">' + (i+1) + '. ' + esc96(s.name) + ' <span style="color:#3b82f6;">(Score ' + s.score.toFixed(0) + ', POP ' + (s.pop||'--') + '%)</span></div>' +
@@ -26422,7 +26433,7 @@ window.renderBacktestViz = function() {
 };
 
 window.runStressTest = function(scenario) {
-  if (!state.chain) { toast('Load option chain first.'); return; }
+  if (!state.chain) { document.getElementById('aiRecResult').innerHTML='<div class="src97">No chain loaded — AI heuristic unavailable. Refresh chain first; no recommendation on stale/model data.</div>'; toast('Load option chain first.'); return; } /* adjust97 */
   const spot = getSpot();
   if (!(spot > 1000)) { toast('No spot yet — refresh the chain first. Stress test not run on an invented spot.'); return; } /* audit88 */
   const atm = Math.round(spot / 50) * 50;
@@ -26444,7 +26455,7 @@ window.runStressTest = function(scenario) {
       stripRows.push({ strike: K, entry: price, pnl: (Math.max(0, testSpot - K) - price) * lotSize });
     }
   } else {
-    const kept88 = notDeletedStrategyList(templates); const t = kept88.find(x => x.name === state.activeTemplateName) || kept88[0]; /* audit88 stress names its strategy, never deleted templates[0] */
+    const kept88 = allSetups() /* adjust97 current universe */; const t = kept88.find(x => x.name === state.activeTemplateName) || kept88[0]; /* audit88 stress names its strategy, never deleted templates[0] */
     if (!t) { toast('No strategy template.'); return; }
     if (scenario === 'gapup') testSpot = spot * 1.05;
     else if (scenario === 'gapdown') testSpot = spot * 0.95;
@@ -26573,13 +26584,13 @@ window.renderPaperDashboard = function() {
 (function initScorecard() {
   const sel = document.getElementById('scorecardStrat');
   if (!sel) return;
-  sel.innerHTML = notDeletedStrategyList(templates).filter(t => Array.isArray(t.legs) && t.legs.length) /* audit88 scorecard: deleted excluded */
+  sel.innerHTML = allSetups() /* adjust97 current universe */.filter(t => Array.isArray(t.legs) && t.legs.length) /* audit88 scorecard: deleted excluded */
     .map(t => '<option value="' + t.name + '">' + t.name + '</option>').join('');
 })();
 
 window.renderScorecard = function() {
   const name = document.getElementById('scorecardStrat').value;
-  const t = templates.find(x => x.name === name);
+  const t = allSetups().find(x => x.name === name);
   if (!t) return;
   const risk = t.legs.length > 8 ? 'High' : t.legs.length > 4 ? 'Medium' : 'Low';
   const capital = t.netCreditTarget || null; /* audit88: no invented capital */
@@ -27774,7 +27785,7 @@ window.renderTradeLedger = function() {
       /* Backtest select + Run All */
       function btPicker25(name){
         const b=allBucketRows().find(t=>t.name===name);if(b)return[b,true];
-        const l=notDeletedStrategyList(templates).find(t=>t.name===name);return l?[l,false]:null; /* adjust88 */
+        const l=allSetups() /* adjust97 current universe */.find(t=>t.name===name);return l?[l,false]:null; /* adjust88 */
       }
       function mountBtSelect25(){
         const panel=document.getElementById('selectedBtPanel');if(!panel||document.getElementById('btSelect25'))return;
@@ -27785,7 +27796,7 @@ window.renderTradeLedger = function() {
           +'<span class="muted">Select any strategy to backtest it here, or run all 10 ranked below. Monthly entries at 45 DTE overlap in time — totals are per-set, not a single-capital portfolio.</span>';
         const head=panel.querySelector('.panel-head');head.after(bar);
         const sel=document.getElementById('btSelect25');
-        const names=[...allBucketRows().map(t=>t.name),...notDeletedStrategyList(templates).map(t=>t.name)]; /* adjust88 10 options, deleted excluded */
+        const names=[...allBucketRows().map(t=>t.name),...allSetups() /* adjust97 current universe */.map(t=>t.name)]; /* adjust88 10 options, deleted excluded */
         sel.innerHTML=[...new Set(names)].map(n=>'<option value="'+pfEsc(n)+'">'+pfEsc(n)+'</option>').join('');
         const runSel=()=>{const row=btPicker25(sel.value);if(!row)return;
           try{selectStrategyTag(sel.value);}catch(_){console.error(_)}
@@ -29702,7 +29713,7 @@ window.renderTradeLedger = function() {
     // when the toggle is ON, no manual adjustments exist, and the user
     // has not cleared/undone auto trades for this window.
     try {
-      const autoOn63 = ui('autoAdj63BtOn') ? ui('autoAdj63BtOn').checked : true;
+      const autoOn63 = ui('autoAdj63BtOn') ? ui('autoAdj63BtOn').checked : false; /* adjust97 */
       /* adjust92 signature: expiry/entry/spot/IV/lot/slippage/settings —
          any change replans instead of reusing a stale auto plan. */
       const autoSettings92 = { hedge: true, shift: true, book80: true, stop3x: !!(ui('autoAdj63BtStop') && ui('autoAdj63BtStop').checked) };
@@ -31485,7 +31496,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD90='adjust96'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD90='adjust97'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -31516,7 +31527,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust96 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust97 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -32542,7 +32553,7 @@ function floatCss80(){
   if($('css80'))return;
   var st=document.createElement('style');st.id='css80';st.textContent=
    '.ux32-top,.ux32-help,#railToggle79{transition:opacity .25s}'
-  +'body.floatDim80 .ux32-top,body.floatDim80 .ux32-help,body.floatDim80 #railToggle79{opacity:.28;pointer-events:none}'
+  +'body.floatDim80 #railToggle79{opacity:.28;pointer-events:none} body.floatDim80 .ux32-top,body.floatDim80 .ux32-help{opacity:.85} /* adjust97 Help clickable */'
   +'body.floatDim80 .ux32-top:hover,body.floatDim80 .ux32-help:hover,body.floatDim80 #railToggle79:hover,body.floatDim80 .ux32-top:focus,body.floatDim80 .ux32-help:focus,body.floatDim80 #railToggle79:focus{opacity:1}';
   document.head.appendChild(st);
 }
@@ -32610,7 +32621,7 @@ function css82(){ if(document.getElementById('css82'))return; var st=document.cr
   +'.strategy-tag .tag-fig{flex:1 1 130px!important;min-width:0;max-width:none!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;text-align:right}'
   +'.ux32-top,.ux32-help,#railToggle79{opacity:.45;transition:opacity .2s}'
   +'.ux32-top:hover,.ux32-help:hover,#railToggle79:hover,.ux32-top:focus-visible,.ux32-help:focus-visible,#railToggle79:focus-visible{opacity:1}'
-  +'body.floatDim80 .ux32-top,body.floatDim80 .ux32-help{opacity:.3;pointer-events:none!important}' /* adjust83 dimmed pills never cover/intercept table cells; adjust82 auto!important overrode adjust80 none */
+  +'body.floatDim80 .ux32-top,body.floatDim80 .ux32-help{opacity:.3;}' /* adjust83 dimmed pills never cover/intercept table cells; adjust82 auto!important overrode adjust80 none */
   +'body.floatDim80 #railToggle79{opacity:.45;pointer-events:auto!important}' /* adjust83 Summary/rail toggle stays clickable */
   +'body.floatDim80 .ux32-top:focus-visible,body.floatDim80 .ux32-help:focus-visible{opacity:1;pointer-events:auto!important}' /* adjust83 keyboard focus restores */
   +'@media(min-width:1101px){html{scroll-padding-bottom:170px}body{padding-bottom:170px}}'; /* adjust82 ≤1100px keeps the 60px bottom-bar padding, not 170px */
@@ -32653,7 +32664,7 @@ window.__layout84={css:css84};
 function css85(){ if(document.getElementById('css85'))return; var st=document.createElement('style');st.id='css85';
   st.textContent='.ux32-top,.ux32-help,#railToggle79{opacity:.35;transform:scale(.92);transform-origin:bottom right;transition:opacity .2s,transform .2s}'
   +'.ux32-top:hover,.ux32-help:hover,#railToggle79:hover,.ux32-top:focus-visible,.ux32-help:focus-visible,#railToggle79:focus-visible{opacity:1;transform:scale(1)}'
-  +'body.floatDim80 .ux32-top,body.floatDim80 .ux32-help{opacity:.16!important;pointer-events:none!important;transform:scale(.88)}'
+  +'body.floatDim80 .ux32-top,body.floatDim80 .ux32-help{opacity:.16!important;transform:scale(.88)}'
   +'body.floatDim80 #railToggle79{opacity:.30!important;pointer-events:auto!important;transform:scale(.92)}'
   +'body.floatDim80 #railToggle79:hover,body.floatDim80 #railToggle79:focus-visible{opacity:1!important;pointer-events:auto!important;transform:scale(1)}' /* adjust85 Summary hover/focus restores while dimmed; dimmed Top/Help stay click-through over tables */
   +'body.floatDim80 .ux32-top:focus-visible,body.floatDim80 .ux32-help:focus-visible{opacity:1!important;pointer-events:auto!important;transform:scale(1)}';
@@ -32902,10 +32913,10 @@ html body{padding-bottom:160px!important}
   var expanded = false;
   function apply87() {
     list.classList.toggle('compact87', !expanded);
-    btn.textContent = expanded ? 'Show less' : 'Show all';
+    btn.textContent = expanded ? 'Show less' : 'Show all 10'; btn.setAttribute('aria-expanded', expanded?'true':'false');
     btn.title = expanded ? 'Collapse the strategy list back to two rows' : 'Expand strategy list to show all rows';
   }
-  btn.addEventListener('click', function () { expanded = !expanded; apply87(); });
+  btn.addEventListener('click', function () { expanded = !expanded; window.__showAll97=expanded; apply87(); if(window.__renderStrategies97)window.__renderStrategies97(); }); /* adjust97 real Show all */
   apply87();
 })();
 </script>
@@ -33254,12 +33265,12 @@ window.__revealLoaded87=function(name,force){
       if(pos)pos.scrollIntoView({behavior:'smooth',block:'start'});
       var title=document.getElementById('positionTitle');
       if(title){title.setAttribute('tabindex','-1');try{title.focus({preventScroll:true});}catch(_){}}
-      /* no toast here: the load path's own toast (tenor/model/gate) must stay readable */
+      var tt=document.getElementById('toast'); if(tt&&tt.hidden&&window.toast)window.toast('Loaded '+(name||'strategy')+' — legs and payoff shown below.'); /* adjust97 never silent, keep gate toast if visible */
     }catch(err){if(window.console)console.error(err);}
   },90);
   return true;
 };
-window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust96'};
+window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust97'};
 })();
 </script>
 <style id="stable92">
