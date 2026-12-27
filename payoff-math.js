@@ -2018,7 +2018,7 @@
       if (Number.isFinite(entry)) {
         bankedRealized += (leg.action === 'BUY' ? px - entry : entry - px) * qty * lotSize;
       }
-      execTrades.push({ action: leg.action === 'BUY' ? 'SELL' : 'BUY', type: leg.type, strike: leg.strike, qty, entryPrice: px, expiry: leg.expiry || null });
+      execTrades.push({ action: leg.action === 'BUY' ? 'SELL' : 'BUY', priceAction: leg.action, type: leg.type, strike: leg.strike, qty, entryPrice: px, expiry: leg.expiry || null }); /* adjust106 priceAction: stale-guard reprices same book side */
     }
     const openPriced = [];
     for (const leg of descriptor.openLegs || []) {
@@ -2027,7 +2027,7 @@
       const qty = Math.abs(Number(leg.qty) || 1);
       execNet += (leg.action === 'SELL' ? 1 : -1) * px * qty * lotSize;
       openPriced.push(cloneLeg(leg, { entryPrice: px }));
-      execTrades.push({ action: leg.action, type: leg.type, strike: leg.strike, qty, entryPrice: px, expiry: leg.expiry || null });
+      execTrades.push({ action: leg.action, priceAction: leg.action, type: leg.type, strike: leg.strike, qty, entryPrice: px, expiry: leg.expiry || null });
     }
     // Result legs: held legs keep entry, opened legs take their exec price
     // (matched in order — openLegs are the tail of resultLegs for adds and
@@ -2674,6 +2674,40 @@
       tolerance: Math.round(tol * 100) / 100, flagged, rows: out,
       basis: 'CE-PE vs S-Ke^-rT (q=0); flagged = stale/misaligned quote suspect, not proof' };
   }
+
+  /* adjust106 Grok pricing diff: defaults verified — suggested premium is
+     mid only; errors block use-mid (suggested=null, never auto LTP),
+     warnings (wide spread/delayed/LTP outside book) label but do not block. */
+  const PRICING_DEFAULTS106 = Object.freeze({ basis: 'mid', maxLiveAgeMs: 90000,
+    maxDelayedAgeMs: 15 * 60 * 1000, wideSpreadPct: 0.08, fallback: 'none' });
+  function validateQuote106(q, nowMs = Date.now(), opts = PRICING_DEFAULTS106) {
+    const o = { ...PRICING_DEFAULTS106, ...(opts || {}) };
+    const num = v => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+    if (!q || typeof q !== 'object') return { ok: false, useMidBlocked: true, suggestedPremium: null,
+      issues: [{ level: 'error', code: 'MISSING_QUOTE', message: 'missing quote' }] };
+    const bid = num(q.bid ?? q.buyPrice1), ask = num(q.ask ?? q.sellPrice1);
+    const ltp = num(q.ltp ?? q.lastPrice), vol = num(q.volume ?? q.totalTradedVolume);
+    const ts = num(q.timestampMs), source = q.source || 'historical', issues = [];
+    const err = (code, message) => issues.push({ level: 'error', code, message });
+    const warn = (code, message) => issues.push({ level: 'warning', code, message });
+    if (ts !== null && source === 'live' && nowMs - ts > o.maxLiveAgeMs) err('STALE', `live quote ${Math.round((nowMs-ts)/1000)}s old (limit ${o.maxLiveAgeMs/1000}s)`);
+    if (ts !== null && source === 'delayed' && nowMs - ts > o.maxDelayedAgeMs) err('STALE', 'delayed quote too old');
+    if (source === 'delayed') warn('DELAYED_SOURCE', 'delayed data — not live');
+    if (bid === null && ask === null) err('MISSING_BID_ASK', 'bid/ask missing — use-mid blocked, no silent LTP');
+    else if (bid === null || ask === null) err('ONE_SIDED_BOOK', 'one-sided book — use-mid blocked');
+    if ((bid !== null && bid <= 0) || (ask !== null && ask <= 0) || (ltp !== null && ltp < 0)) err('INVALID_PRICE', 'zero/negative price');
+    if (bid !== null && ask !== null && bid > ask) err('CROSSED', `crossed bid ${bid} > ask ${ask}`);
+    let mid = null;
+    if (bid !== null && ask !== null && bid > 0 && ask >= bid) {
+      mid = Math.round(((bid + ask) / 2) * 100) / 100;
+      if ((ask - bid) / mid > o.wideSpreadPct) warn('WIDE_SPREAD', `spread ${(((ask-bid)/mid)*100).toFixed(1)}% > ${o.wideSpreadPct*100}% — liquidity risk`);
+      if (ltp !== null && ltp > 0 && (ltp < bid || ltp > ask)) warn('LTP_OUTSIDE_BOOK', 'LTP outside bid/ask — stale LTP suspect');
+    }
+    if (vol === 0) warn('ZERO_VOLUME', 'zero traded volume');
+    const hasError = issues.some(i => i.level === 'error');
+    return { ok: !hasError && mid !== null, useMidBlocked: hasError || mid === null,
+      suggestedPremium: hasError ? null : mid, issues, defaults: o };
+  }
   function chargesLabel103(costs) {
     const t = costs?.totals || costs || {};
     const f = v => '₹' + Math.round(Number(v) || 0).toLocaleString('en-IN');
@@ -2682,7 +2716,7 @@
 
 
   return {
-    CONTRACT_CALENDAR103, MODEL_ASSUMPTIONS103, contractFor103, isTradingDay103, shiftToTradingDay103, quoteEnvelope103, parityCheck103, chargesLabel103,
+    CONTRACT_CALENDAR103, MODEL_ASSUMPTIONS103, contractFor103, isTradingDay103, shiftToTradingDay103, quoteEnvelope103, parityCheck103, chargesLabel103, PRICING_DEFAULTS106, validateQuote106,
     scenarioHeatmap101, volContext101, gexProfile101, robustness101, marginSkip101, shareRun101, validateShare101,
     oiContext, anchorCallOiBE, pcrBand,
     CONFIG,

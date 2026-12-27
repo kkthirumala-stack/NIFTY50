@@ -1418,3 +1418,25 @@ test('adjust105 chainFreshness105: server meta used, downgrade-only, fallback on
     assert.equal(f.source, 'client-fallback'); assert.equal(f.stale, true);
   }
 });
+
+test('adjust106 Grok pricing defaults verified + validateQuote106', () => {
+  assert.deepEqual({...P.PRICING_DEFAULTS106}, {basis:'mid',maxLiveAgeMs:90000,maxDelayedAgeMs:900000,wideSpreadPct:0.08,fallback:'none'});
+  const now=1000000;
+  const ok=P.validateQuote106({bid:98,ask:102,ltp:100,timestampMs:now-1000,source:'live'},now);
+  assert.equal(ok.ok,true); assert.equal(ok.suggestedPremium,100); assert.equal(ok.useMidBlocked,false);
+  // NSE field names
+  assert.equal(P.validateQuote106({buyPrice1:98,sellPrice1:102,lastPrice:100,source:'historical'},now).suggestedPremium,100);
+  for (const q of [{ltp:100,source:'live',timestampMs:now}, // missing book: no silent LTP
+    {bid:98,source:'live',timestampMs:now}, // one-sided
+    {bid:103,ask:102,source:'live',timestampMs:now}, // crossed
+    {bid:0,ask:102,source:'live',timestampMs:now}, // invalid
+    {bid:98,ask:102,source:'live',timestampMs:now-91000}, // stale live >90s
+    {bid:98,ask:102,source:'delayed',timestampMs:now-901000}, // stale delayed >15m
+    null]) { const v=P.validateQuote106(q,now); assert.equal(v.ok,false); assert.equal(v.suggestedPremium,null); assert.equal(v.useMidBlocked,true); }
+  // warnings label, do not block: wide spread, delayed fresh, LTP outside book
+  const wide=P.validateQuote106({bid:90,ask:110,ltp:130,source:'delayed',timestampMs:now-1000},now);
+  assert.equal(wide.ok,true); assert.equal(wide.suggestedPremium,100);
+  assert.ok(wide.issues.some(i=>i.code==='WIDE_SPREAD'&&i.level==='warning'));
+  assert.ok(wide.issues.some(i=>i.code==='LTP_OUTSIDE_BOOK'));
+  assert.ok(wide.issues.some(i=>i.code==='DELAYED_SOURCE'));
+});
