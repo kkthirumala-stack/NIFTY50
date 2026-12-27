@@ -2438,6 +2438,21 @@
     .disabled-reason65[hidden]{display:none}
   </style>
   <script src="./libs/chart.umd.min.js"></script>
+<script>/* adjust94 refresh guard: weekend/market-closed/stale = zero periodic repaint/fetch except IST clock, chain recovery fetch, boot settle (30s), and user-started animation. No reload, no skeleton, DOM/scroll/focus/filters untouched on skipped ticks. */
+(function(){'use strict';var boot94=Date.now(),orig94=window.setInterval.bind(window);
+function open94(now){try{var parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now||new Date());var get=function(t){var x=parts.find(function(y){return y.type===t});return x&&x.value};if(get('weekday')==='Sat'||get('weekday')==='Sun')return false;var m=Number(get('hour'))*60+Number(get('minute'));return m>=555&&m<=930}catch(_){return false}}
+var diag94={ticks:0,skipped:0,allowed:0,lastSkip:'',boot:boot94,marketOpen:open94};
+window.__refresh94=diag94;window.__marketOpen94=open94;
+window.setInterval=function(cb,delay){var src=String(cb&&cb.name||'')+' '+String(cb||'').slice(0,240);
+ var clock94=/updateMarketStatus/.test(src), chain94=/fetchChain/.test(src),
+ anim94=/selBtAnim|opstraPlay|__replayTimer|playTimer73|holdY81|step\(\)|anim/i.test(src)&&Number(delay)<=3500;
+ return orig94(function(){diag94.ticks++;
+  var stale94=!!(window.__globalVerdict93&&window.__globalVerdict93.stale);
+  var closed94=!open94();
+  if((closed94||stale94)&&!clock94&&!anim94&&Date.now()-diag94.boot>30000&&!(chain94&&!closed94)){
+    diag94.skipped++;diag94.lastSkip=closed94?'market-closed':'stale';return;}
+  diag94.allowed++;return cb.apply(this,arguments);},delay);};
+})();</script>
   <script>
     // Local copy first (offline-safe); fall back to the CDN; warn visibly if neither loads.
     if (typeof Chart === 'undefined') { var _cs=document.createElement('script');_cs.src='https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js';_cs.async=true;document.head.appendChild(_cs); }
@@ -2553,7 +2568,7 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
   .view-data-state .vds-actions,.view-data-state .vds-bars{grid-column:1 / -1}
   .view-data-state .vds-icon{grid-row:1 / span 2}
 }
-</style><style id="masterFix86">.strategy-tag{flex-wrap:wrap!important;height:auto!important}.strategy-tag .sl-name-text{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:break-word}.metric .k,.metric .v,.strategy-list-row .sl-stat .v{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}.strategy-detail71,.strategy-detail71 .info-load-btn,#positionsPanel,#viewPayoff{scroll-margin-top:190px}body.floatDim80 #railToggle79{opacity:.16!important;pointer-events:none!important}body.floatDim80 #railToggle79:hover,body.floatDim80 #railToggle79:focus-visible{opacity:1!important;pointer-events:auto!important}.adj-scroll84{scroll-padding-right:170px}</style><style id="adjust93">.toast{bottom:168px!important;z-index:95!important}.stat .k,.stat .v{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}.legs th{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}#mainPanel-stocks .table-wrap thead th,.selbt-scroll thead th{position:sticky;top:0;z-index:3;background:var(--panel,#fff);box-shadow:0 1px 0 var(--border)}html body #railToggle79,html body #helpBtn,html body #topBtn{opacity:.45}</style><style id="adjust87Layout">
+</style><style id="masterFix86">.strategy-tag{flex-wrap:wrap!important;height:auto!important}.strategy-tag .sl-name-text{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:break-word}.metric .k,.metric .v,.strategy-list-row .sl-stat .v{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}.strategy-detail71,.strategy-detail71 .info-load-btn,#positionsPanel,#viewPayoff{scroll-margin-top:190px}body.floatDim80 #railToggle79{opacity:.16!important;pointer-events:none!important}body.floatDim80 #railToggle79:hover,body.floatDim80 #railToggle79:focus-visible{opacity:1!important;pointer-events:auto!important}.adj-scroll84{scroll-padding-right:170px}</style><style id="adjust94">#allTradesCumWrap94{margin:8px 0;border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--panel)}#allTradesCumChart94{width:100%;height:300px;display:block}#selBtTradeDetail .selbt-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}#selBtTradeDetail #selBtTradePayoffChart{height:360px!important;width:100%}@media(max-width:900px){#selBtTradeDetail .selbt-grid{grid-template-columns:1fr}}</style><style id="adjust93">.toast{bottom:168px!important;z-index:95!important}.stat .k,.stat .v{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}.legs th{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}#mainPanel-stocks .table-wrap thead th,.selbt-scroll thead th{position:sticky;top:0;z-index:3;background:var(--panel,#fff);box-shadow:0 1px 0 var(--border)}html body #railToggle79,html body #helpBtn,html body #topBtn{opacity:.45}</style><style id="adjust87Layout">
 /* adjust87/master-fix layout: no page-wide sideways scroll, no clipped
    panels, wide tables scroll inside their own wrap, detail under clicked. */
 html,body{max-width:100%;overflow-x:clip}
@@ -3949,13 +3964,14 @@ html,body{max-width:100%;overflow-x:clip}
         </div>
 
         <div id="allTrades71" aria-label="All backtest trades, all strategies" style="margin:10px 0;border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
-          <strong>📋 All backtest trades — every trade, all remaining strategies (adjust71)</strong>
+          <strong>📋 All backtest trades — every trade, all remaining strategies (adjust94)</strong>
           <div class="muted" style="font-size:11px;">COMPUTED Day-by-Day / managed simulation — stored validated figures govern deploy, computed ≠ stored. Universe: replayable cards only (trades/row from the actual run, named in the summary below — it depends on the loaded history window, never assume a fixed count); Canvas A1 is stored-only (regime-gated, manual retry) — stored summary shown in summary line, NO replay trades invented for it. Deleted Weekly/library rows are not replayed. Only Managed +700 + Call-OI Wing run tested management; D1/D4/A9/A11 managed rows run unmanaged (disclosed per row). MAE/MFE here = daily-close model MTM net of costs on observed days, deterministic (not the Detailed report's seeded synthetic intraday MAE/MFE — never compare the two). Expiry breakeven(s) gross of costs. Click a trade for payoff + day-by-day detail; Prev/Next trade steps within the filtered list.</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;font-size:11.5px;">
             <button class="btn small primary" id="allTradesRun71" type="button">▶ Run ALL — show all trades</button>
             <button class="btn small ghost" id="allTradesFull72" type="button" title="Set Backtest Period to Full history (all observed data) and run all trades">Full history</button>
             <label>Strategy <select id="allTradesStrategy71"><option value="all">All strategies</option></select></label>
             <label>Result <select id="allTradesWin71"><option value="all">Win + Loss</option><option value="wins">Wins only</option><option value="losses">Losses only</option></select></label>
+            <label>Year <select id="allTradesYear94"><option value="all">All years</option></select></label>
             <label>Month <select id="allTradesMonth71"><option value="all">All months</option></select></label>
             <label>Search <input id="allTradesSearch71" type="text" placeholder="strategy / date / strike…" style="min-width:150px;"></label>
             <label>Sort <select id="allTradesSort71"><option value="date">Entry date</option><option value="pnlDesc">P&amp;L high → low</option><option value="pnlAsc">P&amp;L low → high</option><option value="strategy">Strategy A–Z</option></select></label>
@@ -3964,15 +3980,16 @@ html,body{max-width:100%;overflow-x:clip}
           </div>
           <div id="allTradesSettings72" style="font-size:11.5px;line-height:1.55;margin:6px 0;"></div>
           <div id="allTradesSummary71" style="font-size:11.5px;line-height:1.55;">Not run yet — click Run ALL (or Run ALL strategies (10) above) to display every trade.</div>
-          <div style="display:flex;gap:8px;align-items:center;margin:6px 0;font-size:11.5px;">
+          <div id="allTradesCumWrap94"><strong style="font-size:12px;">📈 Cumulative P&amp;L — filtered trades, chronological by entry date</strong><div id="allTradesCumNote94" class="muted" style="font-size:11px;margin:3px 0;">Run ALL to see cumulative profit, peak and drawdown.</div><canvas id="allTradesCumChart94" height="300" role="img" aria-label="Cumulative profit chart for filtered backtest trades"></canvas></div>
+                    <div style="display:flex;gap:8px;align-items:center;margin:6px 0;font-size:11.5px;">
             <button class="btn small ghost" id="allTradesPrev71" type="button">◀ Prev page</button>
             <span id="allTradesPage71" class="muted"></span>
             <button class="btn small ghost" id="allTradesNext71" type="button">Next page ▶</button>
             <span id="allTradesCount71" class="muted"></span>
           </div>
-          <div class="selbt-scroll" style="max-height:520px;"><table class="payoff-table" id="allTradesTable71" style="min-width:1500px;width:100%;"><thead><tr>
-            <th scope="col">Strategy</th><th scope="col">Entry</th><th scope="col">Expiry</th><th scope="col" class="num">Entry spot</th><th scope="col">Legs exact BUY/SELL qty strike CE/PE @ entry→exit</th><th scope="col" class="num">Credit (+) / Debit (−) ₹</th><th scope="col">Exit</th><th scope="col">Exit reason</th><th scope="col" class="num">Exit spot</th><th scope="col" class="num">Gross ₹</th><th scope="col" class="num">Costs+slip ₹</th><th scope="col" class="num">Net P&amp;L ₹</th><th scope="col">Win/Loss</th><th scope="col" class="num">MAE ₹</th><th scope="col" class="num">MFE ₹</th><th scope="col">Expiry BE(s) gross</th><th scope="col">BE stage / recovery</th>
-          </tr></thead><tbody id="allTradesBody71"><tr><td colspan="17" class="muted"><div class="empty-state"><span class="empty-icon">📄</span>No all-trades run yet.</div></td></tr></tbody></table></div>
+          <div class="selbt-scroll" style="max-height:520px;"><table class="payoff-table" id="allTradesTable71" style="min-width:1720px;width:100%;"><thead><tr>
+            <th scope="col">Strategy</th><th scope="col">Entry</th><th scope="col">Expiry</th><th scope="col" class="num">Entry spot</th><th scope="col">Legs exact BUY/SELL qty strike CE/PE @ entry→exit</th><th scope="col" class="num">Credit (+) / Debit (−) ₹</th><th scope="col">Exit</th><th scope="col">Exit reason</th><th scope="col" class="num">Exit spot</th><th scope="col" class="num">Gross ₹</th><th scope="col" class="num">Costs+slip ₹</th><th scope="col" class="num">Net P&amp;L ₹</th><th scope="col" class="num">Cumulative P&amp;L ₹</th><th scope="col">Win/Loss</th><th scope="col" class="num">MAE ₹</th><th scope="col" class="num">MFE ₹</th><th scope="col">Expiry BE(s) gross</th><th scope="col">BE stage / recovery</th><th scope="col">Payoff graph</th>
+          </tr></thead><tbody id="allTradesBody71"><tr><td colspan="19" class="muted"><div class="empty-state"><span class="empty-icon">📄</span>No all-trades run yet.</div></td></tr></tbody></table></div>
         </div>
         <div id="selBtSummary" class="selbt-summary"></div>
         <div class="selbt-grid">
@@ -3996,8 +4013,8 @@ html,body{max-width:100%;overflow-x:clip}
           <div id="selBtTradeSummary" class="selbt-summary"></div>
           <div id="selBtTradeLegs" style="font-size:11px;line-height:1.6;margin:6px 0;"></div>
           <div class="selbt-grid">
-            <div><h5 style="margin:0 0 6px;font-size:11px;color:var(--muted);">PAYOFF AT EXPIRY (THIS TRADE'S LEGS / ENTRY)</h5>
-              <canvas role="img" aria-label="selBtTradePayoffChart chart" id="selBtTradePayoffChart" height="240"></canvas>
+            <div><h5 style="margin:0 0 6px;font-size:11px;color:var(--muted);">PAYOFF AT EXPIRY — CLEAR VIEW (THIS TRADE'S LEGS / ENTRY, ₹ vs NIFTY at expiry)</h5>
+              <canvas role="img" aria-label="selBtTradePayoffChart chart" id="selBtTradePayoffChart" height="360"></canvas>
               <div id="selBtTradePayoffNote" class="muted" style="font-size:11px;margin-top:4px;"></div></div>
             <div><h5 style="margin:0 0 6px;font-size:11px;color:var(--muted);">DAY-BY-DAY P&amp;L (ENTRY → EXIT DAILY MARKS — observed trading days only; unreliable IV labelled)</h5>
               <canvas role="img" aria-label="selBtTradeDailyChart chart" id="selBtTradeDailyChart" height="240"></canvas>
@@ -6298,7 +6315,7 @@ html,body{max-width:100%;overflow-x:clip}
     <footer class="footnote">
       NIFTY Strategy Builder is an educational decision-support tool. It does not provide financial or investment advice and does not execute real-money brokerage orders. Market data from the NSE India bridge — check the freshness chip (live / last close / cached).
       <br>More tools: <a href="#paper" onclick="event.preventDefault(); switchTab('paperTradeDeck');">Paper Trading</a> · <a href="#surface" onclick="event.preventDefault(); switchTab('section-surface');">Volatility Surface</a> · <a href="#quant" onclick="event.preventDefault(); switchTab('section-quant');">Quant Engine</a> · <a href="#payoff" onclick="event.preventDefault(); switchTab('viewPayoff');">Payoff Chart</a>
-      <br><span id="footerBuild93"></span><br>Free and open — built on real NSE end-of-day data (daily-history source, range and observed/carried counts named in the Backtest panel). Source: github.com/kkthirumala-stack/NIFTY50 · Contact: kkthirumala@gmail.com
+      <br><span id="footerBuild93"></span> · <span id="refreshDiag94">Refresh guard adjust94: market-closed/stale periodic repaint paused (clock only)</span><br>Free and open — built on real NSE end-of-day data (daily-history source, range and observed/carried counts named in the Backtest panel). Source: github.com/kkthirumala-stack/NIFTY50 · Contact: kkthirumala@gmail.com
     </footer>
   </div>
 
@@ -12440,22 +12457,63 @@ html,body{max-width:100%;overflow-x:clip}
           allTrades71.stale = false; allTrades71.page = 0;
           const stratSel = $('#allTradesStrategy71');
           if (stratSel) stratSel.innerHTML = '<option value="all">All strategies</option>' + allTrades71.perStrategy.map((x) => '<option value="' + pfEsc(x.name) + '">' + pfEsc(x.name) + ' (' + x.trades + ')</option>').join('');
-          const months = [...new Set(allTrades71.rows.map((r) => String(r.tr.entryDate || '').slice(0, 7)).filter(Boolean))].sort();
-          const monthSel = $('#allTradesMonth71');
-          if (monthSel) monthSel.innerHTML = '<option value="all">All months</option>' + months.map((m) => '<option value="' + m + '">' + m + '</option>').join('');
+          const years94 = [...new Set(allTrades71.rows.map((r) => String(r.tr.entryDate || '').slice(0, 4)).filter(Boolean))].sort();
+          const yearSel94 = $('#allTradesYear94'); const keepYear94 = yearSel94?.value || 'all';
+          if (yearSel94) { yearSel94.innerHTML = '<option value="all">All years</option>' + years94.map((y) => '<option value="' + y + '">' + y + '</option>').join(''); yearSel94.value = years94.includes(keepYear94) ? keepYear94 : 'all'; }
+          rebuildAllTradesMonths94();
           renderAllTrades71();
           return allTrades71.rows;
         } finally { allTrades71.running = false; }
+      }
+      function rebuildAllTradesMonths94() {
+        const year = $('#allTradesYear94')?.value || 'all';
+        const months = [...new Set(allTrades71.rows.filter((r) => year === 'all' || String(r.tr.entryDate || '').slice(0, 4) === year).map((r) => String(r.tr.entryDate || '').slice(0, 7)).filter(Boolean))].sort();
+        const monthSel = $('#allTradesMonth71'); const keep = monthSel?.value || 'all';
+        if (monthSel) { monthSel.innerHTML = '<option value="all">All months</option>' + months.map((m) => '<option value="' + m + '">' + m + '</option>').join(''); monthSel.value = months.includes(keep) ? keep : 'all'; }
+      }
+      function cumulativeAllTrades94(rows) {
+        const chrono = [...rows].sort((a,b) => String(a.tr.entryDate).localeCompare(String(b.tr.entryDate)) || String(a.tr.expiry).localeCompare(String(b.tr.expiry)) || a.strategy.localeCompare(b.strategy));
+        let run = 0, peak = 0, maxDd = 0; const byRow = new Map(); const series = [];
+        chrono.forEach((r) => { run += Number(r.tr.pnl || 0); peak = Math.max(peak, run); maxDd = Math.min(maxDd, run - peak); byRow.set(r, run); series.push({ date: r.tr.entryDate, pnl: Number(r.tr.pnl || 0), cum: run, strategy: r.strategy }); });
+        return { byRow, series, final: run, peak, maxDd };
+      }
+      function drawAllTradesCum94(series) {
+        const canvas = $('#allTradesCumChart94'); if (!canvas) return;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = Math.max(320, canvas.clientWidth || canvas.parentElement?.clientWidth || 900), h = 300;
+        if (canvas.width !== Math.round(w*dpr) || canvas.height !== Math.round(h*dpr)) { canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr); }
+        const ctx = canvas.getContext('2d'); if (!ctx) return; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+        const pad={l:78,r:18,t:28,b:38}, pw=w-pad.l-pad.r, ph=h-pad.t-pad.b;
+        ctx.fillStyle='#1d2733'; ctx.font='bold 12px "Segoe UI",sans-serif'; ctx.textAlign='left';
+        ctx.fillText('Cumulative P&L (₹) — filtered trades in entry-date order', pad.l, 17);
+        if (!series.length) { ctx.font='12px "Segoe UI",sans-serif'; ctx.fillText('No filtered trades — clear filters or Run ALL.', pad.l, pad.t+30); return; }
+        let lo=Math.min(0,...series.map(x=>x.cum)), hi=Math.max(0,...series.map(x=>x.cum)); if (hi===lo){hi+=1;lo-=1;} const padY=(hi-lo)*0.08; hi+=padY; lo-=padY;
+        const xOf=i=>pad.l+(series.length===1?pw/2:i/(series.length-1)*pw), yOf=v=>pad.t+(hi-v)/(hi-lo)*ph;
+        ctx.font='10px "Segoe UI",sans-serif';
+        for(let i=0;i<=5;i++){const v=lo+(hi-lo)*i/5,y=yOf(v);ctx.strokeStyle='#e2e8f0';ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();ctx.fillStyle='#55636f';ctx.textAlign='right';ctx.fillText(formatMoney(v),pad.l-6,y+3);}
+        ctx.strokeStyle='#94a3b8';ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(pad.l,yOf(0));ctx.lineTo(w-pad.r,yOf(0));ctx.stroke();ctx.setLineDash([]);
+        // drawdown shading from running peak
+        let peak=0; ctx.beginPath(); series.forEach((pt,i)=>{peak=Math.max(peak,pt.cum); const x=xOf(i); if(i===0)ctx.moveTo(x,yOf(peak));else ctx.lineTo(x,yOf(peak));});
+        for(let i=series.length-1;i>=0;i--)ctx.lineTo(xOf(i),yOf(series[i].cum)); ctx.closePath(); ctx.fillStyle='rgba(220,38,38,.10)'; ctx.fill();
+        ctx.strokeStyle=series.at(-1).cum>=0?'#15803d':'#dc2626';ctx.lineWidth=2.5;ctx.beginPath();series.forEach((pt,i)=>{const x=xOf(i),y=yOf(pt.cum);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();
+        const last=series.at(-1);ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.arc(xOf(series.length-1),yOf(last.cum),4,0,7);ctx.fill();
+        ctx.font='bold 11px "Segoe UI",sans-serif';ctx.textAlign='right';ctx.fillText('Final '+formatMoney(last.cum),w-pad.r,17);
+        ctx.fillStyle='#55636f';ctx.font='10px "Segoe UI",sans-serif';ctx.textAlign='center';
+        const step=Math.max(1,Math.ceil(series.length/8));series.forEach((pt,i)=>{if(i%step===0||i===series.length-1)ctx.fillText(String(pt.date).slice(0,7),xOf(i),h-18);});
+        ctx.fillText('Entry date (trade # in filtered chronological order: 1 → '+series.length+')',pad.l+pw/2,h-4);
+        canvas.setAttribute('aria-label','Cumulative P&L chart, '+series.length+' filtered trades, final '+formatMoney(last.cum));
       }
       function filteredAllTrades71() {
         const strat = $('#allTradesStrategy71')?.value || 'all';
         const win = $('#allTradesWin71')?.value || 'all';
         const month = $('#allTradesMonth71')?.value || 'all';
+        const year94 = $('#allTradesYear94')?.value || 'all';
         const q = ($('#allTradesSearch71')?.value || '').trim().toLowerCase();
         const sort = $('#allTradesSort71')?.value || 'date';
         let rows = allTrades71.rows.filter((r) =>
           (strat === 'all' || r.strategy === strat)
           && (win === 'all' || (win === 'wins' ? r.tr.pnl > 0 : r.tr.pnl <= 0))
+          && (year94 === 'all' || String(r.tr.entryDate || '').slice(0, 4) === year94)
           && (month === 'all' || String(r.tr.entryDate || '').slice(0, 7) === month)
           && (!q || (r.strategy + ' ' + r.tr.entryDate + ' ' + r.tr.expiry + ' ' + legsTxt71(r.tr)).toLowerCase().includes(q)));
         if (sort === 'pnlDesc') rows = [...rows].sort((a, b) => b.tr.pnl - a.tr.pnl);
@@ -12477,6 +12535,8 @@ html,body{max-width:100%;overflow-x:clip}
         const wins = allTrades71.rows.filter((r) => r.tr.pnl > 0).length;
         const filtTotal83 = rows.reduce((a, r) => a + Number(r.tr.pnl || 0), 0); /* adjust83 filtered subtotal */
         const filtWins83 = rows.filter((r) => r.tr.pnl > 0).length;
+        const cum94 = cumulativeAllTrades94(rows); allTrades71.cum94 = cum94; drawAllTradesCum94(cum94.series);
+        const cumNote94 = $('#allTradesCumNote94'); if (cumNote94) cumNote94.innerHTML = rows.length ? ('Filtered chronological cumulative: <b class="' + (cum94.final>=0?'positive':'negative') + '">final ' + formatMoney(cum94.final) + '</b> · peak ' + formatMoney(cum94.peak) + ' · max drawdown <b class="negative">' + formatMoney(cum94.maxDd) + '</b> · ' + rows.length.toLocaleString('en-IN') + ' trades (entry-year filter: ' + pfEsc($('#allTradesYear94')?.value || 'all') + '). Red shading = below running peak. Overlapping per-set trades — capital multiplies.') : 'No filtered trades — cumulative ₹0. Clear filters or Run ALL.';
         const best = allTrades71.rows.length ? allTrades71.rows.reduce((a, r) => r.tr.pnl > a.tr.pnl ? r : a) : null;
         const worst = allTrades71.rows.length ? allTrades71.rows.reduce((a, r) => r.tr.pnl < a.tr.pnl ? r : a) : null;
         const replayableCards = allTrades71.perStrategy.filter((x) => !x.isVariant && x.trades > 0).length;
@@ -12487,7 +12547,7 @@ html,body{max-width:100%;overflow-x:clip}
         const sumEl = $('#allTradesSummary71');
         if (sumEl && allTrades71.rows.length) {
           const a1 = allTrades71.a1Stored;
-          sumEl.innerHTML = '<b>Filtered (all filtered rows): ' + rows.length.toLocaleString('en-IN') + ' trades · total ' + formatMoney(filtTotal83) + ' · wins ' + filtWins83.toLocaleString('en-IN') + ' (' + (rows.length ? (filtWins83 / rows.length * 100).toFixed(1) : '0.0') + '% computed win, filtered)</b><br>Unfiltered all-rows: <b>COMPUTED total ' + formatMoney(total) + '</b> · ' + allTrades71.rows.length.toLocaleString('en-IN') + ' trades (' + cardTrades.toLocaleString('en-IN') + ' from ' + replayableCards + ' replayable cards, ' + (replayableCards ? Math.round(cardTrades / replayableCards) : 0) + ' trades/row in this window + ' + varTrades + ' variant trades) · wins ' + wins.toLocaleString('en-IN') + ' (' + (allTrades71.rows.length ? (wins / allTrades71.rows.length * 100).toFixed(1) : '0.0') + '% computed win) · best ' + (best ? formatMoney(best.tr.pnl) + ' (' + pfEsc(best.strategy) + ' ' + best.tr.entryDate + ')' : '—') + ' · worst ' + (worst ? formatMoney(worst.tr.pnl) + ' (' + pfEsc(worst.strategy) + ' ' + worst.tr.entryDate + ')' : '—')
+          sumEl.innerHTML = '<b>Filtered (all filtered rows): ' + rows.length.toLocaleString('en-IN') + ' trades · total/cumulative final ' + formatMoney(filtTotal83) + ' · max DD ' + formatMoney(cum94.maxDd) + ' · wins ' + filtWins83.toLocaleString('en-IN') + ' (' + (rows.length ? (filtWins83 / rows.length * 100).toFixed(1) : '0.0') + '% computed win, filtered)</b><br>Unfiltered all-rows: <b>COMPUTED total ' + formatMoney(total) + '</b> · ' + allTrades71.rows.length.toLocaleString('en-IN') + ' trades (' + cardTrades.toLocaleString('en-IN') + ' from ' + replayableCards + ' replayable cards, ' + (replayableCards ? Math.round(cardTrades / replayableCards) : 0) + ' trades/row in this window + ' + varTrades + ' deleted-variant trades — deleted rows are not replayed) · wins ' + wins.toLocaleString('en-IN') + ' (' + (allTrades71.rows.length ? (wins / allTrades71.rows.length * 100).toFixed(1) : '0.0') + '% computed win) · best ' + (best ? formatMoney(best.tr.pnl) + ' (' + pfEsc(best.strategy) + ' ' + best.tr.entryDate + ')' : '—') + ' · worst ' + (worst ? formatMoney(worst.tr.pnl) + ' (' + pfEsc(worst.strategy) + ' ' + worst.tr.entryDate + ')' : '—')
             + ' · sum check (unfiltered): table total ' + formatMoney(total) + ' = per-strategy computed totals ' + formatMoney(perSum) + ' ' + (Math.abs(total - perSum) < 0.01 ? '<span class="positive"><b>✓ sums match</b></span>' : '<span class="negative"><b>✗ SUM MISMATCH</b></span>')
             + (a1 ? ' · Canvas A1 stored-only: stored ' + formatMoney(a1.pnl) + ' · ' + Number(a1.win).toFixed(1) + '% win (' + pfEsc(a1.measure) + ') · ' + a1.trades + ' trades — no replay trades invented' : '')
             + ' · stored validated governs deploy; computed ≠ stored: stored rows are validated samples (mostly 92/95 trades, measure named per row in per-strategy table) while this computed full-history run is ' + (replayableCards ? Math.round(cardTrades / replayableCards) : 0) + ' trades/row over the window/source named above — different sample and measure, totals are not directly comparable (managed-row differences in panel note). Overlapping entries: per-set totals, capital multiplies.';
@@ -12514,11 +12574,13 @@ html,body{max-width:100%;overflow-x:clip}
             + '<td class="num">' + Number(tr.spotExit || 0).toLocaleString('en-IN') + '</td>'
             + '<td class="num">' + formatMoney(tr.grossPnl) + '</td><td class="num">' + formatMoney(tr.costs) + '</td>'
             + '<td class="num ' + (tr.pnl >= 0 ? 'positive' : 'negative') + '"><b>' + formatMoney(tr.pnl) + '</b></td>'
+            + '<td class="num ' + ((cum94.byRow.get(r)||0) >= 0 ? 'positive' : 'negative') + '"><b>' + formatMoney(cum94.byRow.get(r) || 0) + '</b></td>'
             + '<td class="' + (tr.pnl > 0 ? 'positive' : 'negative') + '"><b>' + (tr.pnl > 0 ? 'Win' : 'Loss') + '</b></td>'
             + '<td class="num negative">' + formatMoney(be.mae) + '</td><td class="num positive">' + formatMoney(be.mfe) + '</td>'
             + '<td>' + (bes.length ? bes.map((b) => b.toLocaleString('en-IN')).join(', ') : '— none in range') + '</td>'
-            + '<td>' + (be.reached ? '<span class="positive"><b>Yes</b> · recovered ' + fmtDate38(be.beDate) + '</span>' : (be.wasNeg ? 'No — never recovered' : 'No — never negative')) + '</td></tr>';
-        }).join('') : '<tr><td colspan="17" class="muted">No trades match — clear filters or Run ALL.</td></tr>';
+            + '<td>' + (be.reached ? '<span class="positive"><b>Yes</b> · recovered ' + fmtDate38(be.beDate) + '</span>' : (be.wasNeg ? 'No — never recovered' : 'No — never negative')) + '</td>'
+            + '<td><button class="btn small" type="button" data-payoff94="' + pos + '" title="Open this trade clear payoff graph + day-by-day detail">📈 Payoff</button></td></tr>';
+        }).join('') : '<tr><td colspan="19" class="muted">No trades match — clear filters or Run ALL.</td></tr>';
       }
       function openAllTrade71(pos) {
         const rows = allTrades71.filtered.length ? allTrades71.filtered : filteredAllTrades71();
@@ -12532,12 +12594,13 @@ html,body{max-width:100%;overflow-x:clip}
       function allTradesCsv71() {
         const rows = filteredAllTrades71();
         if (!rows.length) { toast('No filtered trades to export — Run ALL first.'); return; }
+        const cum94 = cumulativeAllTrades94(rows);
         const out = rows.map((r) => { const tr = r.tr, be = beStage71(tr), bes = expiryBes71(tr);
-          return [r.strategy, tr.entryDate, tr.expiry, Math.round(tr.spotEntry), legsTxt71(tr), Math.round(tr.entryPremium), tr.exitDate, tr.exitReason, Math.round(tr.spotExit), Math.round(tr.grossPnl), Math.round(tr.costs), Math.round(tr.pnl), tr.pnl > 0 ? 'Win' : 'Loss', Math.round(be.mae), Math.round(be.mfe), bes.join(' '), be.reached ? 'Yes' : 'No', be.beDate || '']; });
-        downloadCSV(['Strategy','Entry','Expiry','EntrySpot','Legs','CreditDebitINR','Exit','ExitReason','ExitSpot','GrossINR','CostsINR','NetPnLINR','WinLoss','MAEINR','MFEINR','ExpiryBreakevens','BreakevenStage','RecoveryDate'], out, 'all_backtest_trades_adjust71');
+          return [r.strategy, tr.entryDate, tr.expiry, Math.round(tr.spotEntry), legsTxt71(tr), Math.round(tr.entryPremium), tr.exitDate, tr.exitReason, Math.round(tr.spotExit), Math.round(tr.grossPnl), Math.round(tr.costs), Math.round(tr.pnl), Math.round(cum94.byRow.get(r) || 0), String(tr.entryDate||'').slice(0,4), tr.pnl > 0 ? 'Win' : 'Loss', Math.round(be.mae), Math.round(be.mfe), bes.join(' '), be.reached ? 'Yes' : 'No', be.beDate || '']; });
+        downloadCSV(['Strategy','Entry','Expiry','EntrySpot','Legs','CreditDebitINR','Exit','ExitReason','ExitSpot','GrossINR','CostsINR','NetPnLINR','CumulativePnLINR','EntryYear','WinLoss','MAEINR','MFEINR','ExpiryBreakevens','BreakevenStage','RecoveryDate'], out, 'all_backtest_trades_adjust94');
       }
       $('#allTradesRun71')?.addEventListener('click', () => runAllTrades71().catch((e) => { const el = $('#allTradesSummary71'); if (el) el.textContent = 'All-trades run failed: ' + (e.message || e) + ' — click Run ALL to retry.'; }));
-      ['allTradesStrategy71','allTradesWin71','allTradesMonth71','allTradesSort71'].forEach((id) => document.getElementById(id)?.addEventListener('change', () => { allTrades71.page = 0; renderAllTrades71(); }));
+      ['allTradesStrategy71','allTradesWin71','allTradesMonth71','allTradesSort71','allTradesYear94'].forEach((id) => document.getElementById(id)?.addEventListener('change', () => { allTrades71.page = 0; renderAllTrades71(); }));
       $('#allTradesSearch71')?.addEventListener('input', () => { allTrades71.page = 0; renderAllTrades71(); });
       $('#allTradesPrev71')?.addEventListener('click', () => { allTrades71.page--; renderAllTrades71(); });
       $('#allTradesNext71')?.addEventListener('click', () => { allTrades71.page++; renderAllTrades71(); });
@@ -12551,7 +12614,8 @@ html,body{max-width:100%;overflow-x:clip}
         if (typeof selBtCache !== 'undefined' && selBtCache.clear) selBtCache.clear();
         runAllTrades71().catch((e) => { const el = $('#allTradesSummary71'); if (el) el.textContent = 'All-trades run failed: ' + (e.message || e) + ' — click Run ALL to retry.'; });
       });
-      $('#allTradesBody71')?.addEventListener('click', (e) => { const row = e.target.closest?.('tr[data-alltrade71]'); if (row) openAllTrade71(Number(row.dataset.alltrade71)); });
+      document.getElementById('allTradesYear94')?.addEventListener('change', rebuildAllTradesMonths94);
+      $('#allTradesBody71')?.addEventListener('click', (e) => { const btn = e.target.closest?.('[data-payoff94]'); if (btn) { e.stopPropagation(); openAllTrade71(Number(btn.dataset.payoff94)); document.getElementById('selBtTradeDetail')?.scrollIntoView({behavior:'smooth',block:'start'}); return; } const row = e.target.closest?.('tr[data-alltrade71]'); if (row) openAllTrade71(Number(row.dataset.alltrade71)); });
       $('#allTradesBody71')?.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; const row = e.target.closest?.('tr[data-alltrade71]'); if (row) { e.preventDefault(); openAllTrade71(Number(row.dataset.alltrade71)); } });
       document.addEventListener('click', (e) => {
         if (e.target.id === 'btRunAll25' || e.target.id === 'findBestRunBtn') setTimeout(() => runAllTrades71().catch(() => {}), 0);
@@ -12565,7 +12629,7 @@ html,body{max-width:100%;overflow-x:clip}
       document.addEventListener('change', (e) => {
         if (['btEntryDte','btExitDte','btBrokerage','btSlippage','btLotSize','btFallbackIv','btPeriod','btStartDate','btEndDate'].includes(e.target.id) && allTrades71.rows.length) { allTrades71.stale = true; renderAllTrades71(); }
       });
-      window.__allTrades71 = { run: runAllTrades71, render: renderAllTrades71, filtered: filteredAllTrades71, open: openAllTrade71, csv: allTradesCsv71, beStage: beStage71, expiryBes: expiryBes71,
+      window.__allTrades71 = { run: runAllTrades71, render: renderAllTrades71, filtered: filteredAllTrades71, open: openAllTrade71, csv: allTradesCsv71, beStage: beStage71, expiryBes: expiryBes71, cumulative94: cumulativeAllTrades94, rebuildMonths94: rebuildAllTradesMonths94,
         get rows() { return allTrades71.rows; }, get perStrategy() { return allTrades71.perStrategy; }, get state() { return allTrades71; } };
 
       /* Adjust12: click a trade row -> that trade's own view.
@@ -31072,7 +31136,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD90='adjust93/master-fix'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD90='adjust94/master-fix'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -31103,7 +31167,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust93/master-fix | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust94/master-fix | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -32846,7 +32910,7 @@ window.__revealLoaded87=function(name,force){
   },90);
   return true;
 };
-window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust93/master-fix'};
+window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust94/master-fix'};
 })();
 </script>
 <style id="stable92">
