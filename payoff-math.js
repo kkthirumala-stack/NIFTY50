@@ -2569,7 +2569,87 @@
     return{ok:true,value:shareRun101(obj)};
   }
 
+  /* adjust103 Grok-verified gaps: versioned contract calendar, quote
+     envelope, put-call parity. Holidays are NOT invented: list is empty
+     and provisional until populated from an NSE holiday circular, so
+     computed expiries must be labelled holiday-unverified. */
+  const CONTRACT_CALENDAR103 = Object.freeze({
+    version: '2026-12-27.1', verifiedOn: '2026-12-27', validThrough: '2027-12-31',
+    source: 'NSE/FAOP/70616 lot era; NSE/FAOP/68589 expiry weekday era; holidays provisional (no circular list loaded)',
+    symbol: 'NIFTY', tickSize: 0.05, strikeStep: 50,
+    marketHoursIST: { open: '09:15', close: '15:30' },
+    lotEras: [
+      { from: null, to: '2025-12-30', lot: 75, ref: 'NSE/FAOP/70616' },
+      { from: '2025-12-31', to: null, lot: 65, ref: 'NSE/FAOP/70616' }
+    ],
+    expiryWeekdayEras: [
+      { from: null, to: '2025-08-31', weekday: 4, label: 'Thursday', ref: 'pre-Sep-2025' },
+      { from: '2025-09-01', to: null, weekday: 2, label: 'Tuesday', ref: 'NSE/FAOP/68589' }
+    ],
+    holidays: [], holidaysProvisional: true
+  });
+  const MODEL_ASSUMPTIONS103 = 'Black-Scholes European, r 6.5% continuous, q=0 (spot, not futures forward), per-leg IV (published chain IV, else solved, else ATM fallback, else default 15% — fallback marked ~), theta/day, vega per 1 IV pt. NSE published IVs use a forward basis, so model/solved IV can differ.';
+  function contractFor103(expiry) {
+    const iso = parseDateToIso(expiry);
+    const lotEra = CONTRACT_CALENDAR103.lotEras.find(e => (!e.from || (iso && iso >= e.from)) && (!e.to || (iso && iso <= e.to))) || CONTRACT_CALENDAR103.lotEras[1];
+    const wdEra = CONTRACT_CALENDAR103.expiryWeekdayEras.find(e => (!e.from || (iso && iso >= e.from)) && (!e.to || (iso && iso <= e.to))) || CONTRACT_CALENDAR103.expiryWeekdayEras[1];
+    return { symbol: 'NIFTY', expiry: iso || null, lot: iso ? lotEra.lot : CONFIG.LOT_SIZE, lotRef: lotEra.ref,
+      expiryWeekday: wdEra.weekday, expiryWeekdayLabel: wdEra.label, tickSize: 0.05, strikeStep: 50,
+      calendarVersion: CONTRACT_CALENDAR103.version, holidaysProvisional: true,
+      verified: !!iso && iso <= CONTRACT_CALENDAR103.validThrough };
+  }
+  function isTradingDay103(isoDate) {
+    const iso = parseDateToIso(isoDate); if (!iso) return false;
+    const d = new Date(iso + 'T00:00:00Z'); const wd = d.getUTCDay();
+    return wd >= 1 && wd <= 5 && !CONTRACT_CALENDAR103.holidays.includes(iso);
+  }
+  function shiftToTradingDay103(isoDate, dir = -1) {
+    let iso = parseDateToIso(isoDate); if (!iso) return '';
+    for (let i = 0; i < 10 && !isTradingDay103(iso); i++) {
+      const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + (dir < 0 ? -1 : 1));
+      iso = d.toISOString().slice(0, 10);
+    }
+    return iso;
+  }
+  function quoteEnvelope103(quote, meta = {}) {
+    const num = v => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+    const ltp = num(quote?.lastPrice), bid = num(quote?.buyPrice1), ask = num(quote?.sellPrice1);
+    const spread = (bid !== null && ask !== null && ask >= bid) ? Math.round((ask - bid) * 100) / 100 : null;
+    return { ltp: ltp > 0 ? ltp : null, bid: bid > 0 ? bid : null, ask: ask > 0 ? ask : null, spread,
+      volume: num(quote?.totalTradedVolume), oi: num(quote?.openInterest), iv: num(quote?.impliedVolatility),
+      chainTimestamp: meta.chainTimestamp || null, fetchedAt: meta.fetchedAt || null,
+      source: meta.source || 'unknown', modeled: !!meta.modeled,
+      executable: !meta.modeled && bid > 0 && ask > 0 && ask >= bid };
+  }
+  function parityCheck103(rows, spot, years, r = CONFIG.RISK_FREE_RATE) {
+    const S = Number(spot), T = Math.max(0, Number(years) || 0);
+    if (!(S > 0) || !Array.isArray(rows)) return { available: false, reason: 'spot/rows unavailable', flagged: [], n: 0 };
+    const disc = Math.exp(-r * T), out = [];
+    for (const row of rows) {
+      const K = Number(row.strike ?? row.strikePrice);
+      const ce = Number(row.callLtp ?? row.CE?.lastPrice), pe = Number(row.putLtp ?? row.PE?.lastPrice);
+      if (!(K > 0) || !(ce > 0) || !(pe > 0)) continue;
+      const residual = (ce - pe) - (S - K * disc);
+      out.push({ strike: K, ce, pe, residual: Math.round(residual * 100) / 100, impliedForward: Math.round((ce - pe + K * disc) * 100) / 100 });
+    }
+    if (!out.length) return { available: false, reason: 'no CE+PE pairs', flagged: [], n: 0 };
+    const sorted = out.map(o => o.impliedForward).sort((a, b) => a - b);
+    const medianForward = sorted[Math.floor(sorted.length / 2)];
+    const tol = Math.max(2, S * 0.005);
+    const flagged = out.filter(o => Math.abs(o.residual) > tol);
+    return { available: true, n: out.length, medianForward, medianOffsetPts: Math.round((medianForward - S) * 100) / 100,
+      tolerance: Math.round(tol * 100) / 100, flagged, rows: out,
+      basis: 'CE-PE vs S-Ke^-rT (q=0); flagged = stale/misaligned quote suspect, not proof' };
+  }
+  function chargesLabel103(costs) {
+    const t = costs?.totals || costs || {};
+    const f = v => '₹' + Math.round(Number(v) || 0).toLocaleString('en-IN');
+    return `Charges est.: brokerage ${f(t.brokerage)} + STT ${f(t.stt)} + exchange ${f(t.exchange)} + SEBI ${f(t.sebi)} + stamp ${f(t.stampDuty ?? t.stamp)} + GST ${f(t.gst)} = ${f(t.total)} (brokerage ₹20/order assumed; exercise STT at expiry not modelled; no income tax)`;
+  }
+
+
   return {
+    CONTRACT_CALENDAR103, MODEL_ASSUMPTIONS103, contractFor103, isTradingDay103, shiftToTradingDay103, quoteEnvelope103, parityCheck103, chargesLabel103,
     scenarioHeatmap101, volContext101, gexProfile101, robustness101, marginSkip101, shareRun101, validateShare101,
     oiContext, anchorCallOiBE, pcrBand,
     CONFIG,

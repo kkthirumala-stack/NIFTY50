@@ -1294,3 +1294,49 @@ test('adjust101 share JSON validate refuses secrets', () => {
   assert.equal(P.validateShare101({...s,apiKey:'x'}).ok,false);
   assert.equal(P.validateShare101({schema:'x'}).ok,false);
 });
+
+test('adjust103 contract calendar versioned lot/expiry eras provisional holidays', () => {
+  assert.equal(P.CONTRACT_CALENDAR103.holidaysProvisional, true);
+  assert.equal(P.contractFor103('2025-12-30').lot, 75);
+  assert.equal(P.contractFor103('2026-02-02').lot, 65);
+  assert.equal(P.contractFor103('2026-02-02').expiryWeekdayLabel, 'Tuesday');
+  assert.equal(P.isTradingDay103('2026-12-26'), false); // Saturday
+  assert.equal(P.shiftToTradingDay103('2026-12-27'), '2026-12-25');
+  assert.match(P.MODEL_ASSUMPTIONS103, /q=0/);
+});
+test('adjust103 quote envelope bid/ask spread executable, no silent LTP', () => {
+  const q = P.quoteEnvelope103({lastPrice:100,buyPrice1:98,sellPrice1:102,totalTradedVolume:5},{source:'NSE',chainTimestamp:'t'});
+  assert.equal(q.spread,4); assert.equal(q.executable,true); assert.equal(q.chainTimestamp,'t');
+  assert.equal(P.quoteEnvelope103({lastPrice:0},{source:'NSE'}).ltp,null);
+  assert.equal(P.quoteEnvelope103({lastPrice:100},{modeled:true}).executable,false);
+});
+test('adjust103 parity check flags misaligned CE/PE', () => {
+  const S=25000,T=0.1,K=25000,disc=Math.exp(-0.065*T);
+  const fairCe=300, fairPe=fairCe-(S-K*disc);
+  const ok=P.parityCheck103([{strike:K,callLtp:fairCe,putLtp:fairPe}],S,T);
+  assert.equal(ok.flagged.length,0);
+  const bad=P.parityCheck103([{strike:K,callLtp:fairCe+500,putLtp:fairPe}],S,T);
+  assert.equal(bad.flagged.length,1);
+});
+test('adjust103 golden BS table + seeded property invariants', () => {
+  // golden point values (r=6.5%)
+  assert.ok(Math.abs(P.optionModelPrice('CE',25000,25000,0.1,0.14)-525.80)<1.5);
+  assert.ok(Math.abs(P.optionModelPrice('PE',25000,25000,0.1,0.14)-363.83)<1.5);
+  let seed=103; const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  for(let i=0;i<300;i++){
+    const S=20000+rnd()*10000,K=S*(0.85+rnd()*0.3),T=0.01+rnd()*0.4,iv=0.08+rnd()*0.25;
+    const ce=P.optionModelPrice('CE',S,K,T,iv),pe=P.optionModelPrice('PE',S,K,T,iv);
+    assert.ok(ce>=0&&pe>=0);
+    assert.ok(Math.abs((ce-pe)-(S-K*Math.exp(-0.065*T)))<0.5,'parity');
+    const g=P.optionGreeks('CE',S,K,T,iv);
+    assert.ok(g.delta>=0&&g.delta<=1&&g.gamma>=0&&g.vega>=0);
+    const legs=[{action:'BUY',type:'CE',strike:Math.round(K/50)*50,qty:1,entryPrice:ce}];
+    const p1=P.payoffAt(legs,S,65),p2=P.payoffAt([{...legs[0],qty:2}],S,65);
+    assert.ok(Math.abs(p2-2*p1)<0.01,'qty linearity');
+    const ivBack=P.impliedVolatility('CE',S,K,T,ce);
+    if(ivBack && Math.abs(K/S-1)<0.05 && ce>1) assert.ok(Math.abs(ivBack-iv)<0.02,'IV round-trip');
+  }
+});
+test('adjust103 charges label breakdown', () => {
+  assert.match(P.chargesLabel103({totals:{brokerage:20,stt:100,exchange:10,sebi:1,stampDuty:2,gst:6,total:139}}),/STT ₹100/);
+});
