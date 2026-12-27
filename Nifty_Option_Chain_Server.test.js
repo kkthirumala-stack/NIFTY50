@@ -395,3 +395,65 @@ test('rejects payload exceeding MAX_PAYLOAD_BYTES in readJsonBody', async (t) =>
   // Request should fail or return 500 error because socket was destroyed or error caught
   assert.ok(res.error || res.status === 500);
 });
+
+test('adjust105: option-chain + nse carry server meta freshness; cache hit flagged', async (t) => {
+  const port = await getAvailablePort();
+  const preload = `
+    globalThis.fetch = async (input) => {
+      if (String(input).includes('option-chain-contract-info')) {
+        return { ok: true, json: async () => ({ expiryDates: ['05-Jun-2027'] }) };
+      }
+      return { ok: true, json: async () => ({ records: {
+        underlyingValue: 24000, timestamp: '02-Jan-2020 15:40:14',
+        data: [{ expiryDates: '05-Jun-2027' }] } }) };
+    };
+  `;
+  const { child, baseUrl } = await startServer({ preload, port });
+  t.after(() => child.kill());
+  const first = await (await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY`)).json();
+  assert.equal(first.records.timestamp, '02-Jan-2020 15:40:14', 'records unchanged');
+  assert.equal(first.meta.schema, 'nifty-chain-meta-v1');
+  assert.equal(first.meta.build, 'adjust105');
+  assert.equal(first.meta.source, 'NSE');
+  assert.equal(first.meta.expiry, '05-Jun-2027');
+  assert.equal(first.meta.chainTimestamp, '02-Jan-2020 15:40:14');
+  assert.equal(first.meta.chainTimestampIso, '2020-01-02T10:10:14.000Z'); // IST -> UTC
+  assert.ok(Number.isFinite(Date.parse(first.meta.fetchedAt)));
+  assert.ok(Number.isFinite(Date.parse(first.meta.servedAt)));
+  assert.equal(first.meta.cache.hit, false);
+  assert.equal(first.meta.cache.ttlMs, 5000);
+  assert.equal(first.meta.freshness.state, 'last-close');
+  assert.equal(first.meta.freshness.stale, true);
+  assert.equal(first.meta.freshness.live, false);
+  assert.match(first.meta.freshness.label, /Thursday close/);
+  assert.ok(first.meta.freshness.ageMin > 0);
+  const second = await (await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY`)).json();
+  assert.equal(second.meta.cache.hit, true, 'second serve within TTL is cache hit');
+  assert.equal(second.meta.fetchedAt, first.meta.fetchedAt, 'fetchedAt is upstream fetch, not serve');
+  const nse = await (await fetch(`${baseUrl}/api/nse`)).json();
+  assert.equal(nse.spot, 24000); assert.equal(nse.timestamp, '02-Jan-2020 15:40:14');
+  assert.equal(nse.meta.schema, 'nifty-chain-meta-v1');
+  assert.equal(nse.meta.freshness.stale, true);
+});
+
+test('adjust105: garbage chain timestamp meta is unknown/stale, never live', async (t) => {
+  const port = await getAvailablePort();
+  const preload = `
+    globalThis.fetch = async (input) => {
+      if (String(input).includes('option-chain-contract-info')) {
+        return { ok: true, json: async () => ({ expiryDates: ['05-Jun-2027'] }) };
+      }
+      return { ok: true, json: async () => ({ records: {
+        underlyingValue: 24000, timestamp: 'chain-1',
+        data: [{ expiryDates: '05-Jun-2027' }] } }) };
+    };
+  `;
+  const { child, baseUrl } = await startServer({ preload, port });
+  t.after(() => child.kill());
+  const payload = await (await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY`)).json();
+  assert.equal(payload.meta.chainTimestampIso, null);
+  assert.equal(payload.meta.freshness.state, 'unknown');
+  assert.equal(payload.meta.freshness.stale, true);
+  assert.equal(payload.meta.freshness.live, false);
+  assert.equal(payload.meta.freshness.ageMin, null);
+});

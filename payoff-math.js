@@ -2167,6 +2167,32 @@
     if (!inHours93(nowMs) || !inHours93(t)) return { label: dow + ' chain · ' + raw + ' — outside market hours / not live', stale: true, ageMin };
     return { label: 'delayed chain · ' + raw + ' (' + ageMin + ' min old) — not live', stale: true, ageMin };
   }
+  /* adjust105 (Grok server-meta diff): client freshness from server meta.
+     Meta is validated (schema + label + timestamp match); anything
+     missing/malformed/mismatched falls back to chainAgeLabel. Server
+     verdict can only DOWNGRADE: live requires meta fresh AND a local
+     recompute at `now` fresh, so a cached payload whose meta said live
+     can never stay live after close / past the 20-min window. */
+  function chainFreshness105(chain, now) {
+    const ts = String(chain?.records?.timestamp || '');
+    const local = chainAgeLabel(ts, now);
+    const fallback = { ...local, live: !local.stale, state: local.stale ? 'stale' : 'live',
+      source: 'client-fallback', fetchedAt: null, servedAt: null, cacheHit: false, marketOpen: null };
+    const meta = chain?.meta, f = meta?.freshness;
+    const servedMs = Date.parse(meta?.servedAt || '');
+    if (!meta || meta.schema !== 'nifty-chain-meta-v1' || !f
+      || typeof f.stale !== 'boolean' || typeof f.label !== 'string' || !f.label
+      || String(meta.chainTimestamp || '') !== ts
+      || !Number.isFinite(servedMs)) return fallback;
+    const stale = f.stale || local.stale;
+    return { label: (stale && !f.stale) ? local.label : f.label,
+      stale, live: !stale,
+      ageMin: local.ageMin !== null ? local.ageMin : (Number.isFinite(f.ageMin) ? f.ageMin : null),
+      state: stale ? (f.stale ? (f.state || 'stale') : 'stale') : 'live',
+      source: 'server-meta', fetchedAt: meta.fetchedAt || null,
+      servedAt: meta.servedAt || null, cacheHit: !!(meta.cache && meta.cache.hit),
+      marketOpen: typeof f.marketOpen === 'boolean' ? f.marketOpen : null };
+  }
   function markValue(text, source) {
     const s = String(source || '');
     return (s === 'model' || s === 'stale' || s === 'default' || s === 'simulated' || s === 'cached' || s === 'last-close'
@@ -2699,7 +2725,7 @@
     buildRollCandidates,
     evaluateRollCandidate,
     bestRollCandidate,
-    quoteBounds, isStaleQuote, chainAgeLabel, markValue,
+    quoteBounds, isStaleQuote, chainAgeLabel, chainFreshness105, markValue,
     dashboardAggregate, powerBiCsv, aggregateRisk, crosshairData,
     EVENT_SEEDS, eventsInWindow
   };

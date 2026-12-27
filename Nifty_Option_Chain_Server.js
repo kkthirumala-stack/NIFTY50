@@ -157,6 +157,56 @@ async function fetchNseJson(url) {
   }
 }
 
+/* adjust105 (Grok server-meta diff): every chain response carries meta
+   {schema, source, expiry, chainTimestamp(+ISO), fetchedAt, servedAt,
+   cache{hit,ageMs,ttlMs}, freshness{state,stale,live,ageMs,ageMin,label,
+   marketOpen,sameIstDay}} computed on the SERVER clock, so the client
+   no longer derives live/stale from its own clock alone. Freshness rule
+   mirrors PayoffMath.chainAgeLabel: live only same IST day, <=20 min,
+   stamp and now both Mon-Fri 09:15-15:30 IST; garbage/future = stale. */
+function parseNseTimestamp105(ts) {
+  const raw = String(ts || '').trim();
+  if (!/^(\d{1,2})-([A-Za-z]{3})-(\d{4})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.test(raw)) return null;
+  const t = Date.parse(raw.replace(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})/, '$1 $2 $3') + ' GMT+0530');
+  return Number.isFinite(t) ? t : null;
+}
+function chainFreshness105(ts, nowMs) {
+  const raw = String(ts || '').trim();
+  const istDay = (ms) => new Date(ms + 5.5 * 3600000).toISOString().slice(0, 10);
+  const inHours = (ms) => { const d = new Date(ms + 5.5 * 3600000); const dw = d.getUTCDay();
+    const mn = d.getUTCHours() * 60 + d.getUTCMinutes();
+    return dw >= 1 && dw <= 5 && mn >= 555 && mn <= 930; };
+  const marketOpen = inHours(nowMs);
+  const base = { stale: true, live: false, ageMs: null, ageMin: null, marketOpen, sameIstDay: false };
+  if (!raw) return { ...base, state: 'unknown', label: 'chain time unknown — not labelled live' };
+  const t = parseNseTimestamp105(raw);
+  if (t === null) return { ...base, state: 'unknown', label: 'chain ' + raw + ' — age unknown, not labelled live' };
+  if (t > nowMs + 5 * 60000) return { ...base, state: 'future', label: 'chain ' + raw + ' — future timestamp, not labelled live' };
+  const ageMs = Math.max(0, nowMs - t), ageMin = Math.round(ageMs / 60000);
+  const sameIstDay = istDay(t) === istDay(nowMs);
+  const dow = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date(t + 5.5 * 3600000).getUTCDay()];
+  const out = { ...base, ageMs, ageMin, sameIstDay };
+  if (sameIstDay && ageMin <= 20 && inHours(t) && marketOpen)
+    return { ...out, state: 'live', stale: false, live: true, label: 'live chain · ' + raw };
+  if (!sameIstDay) return { ...out, state: 'last-close', label: dow + ' close · ' + raw + ' — market closed / not live' };
+  if (!marketOpen || !inHours(t)) return { ...out, state: 'outside-hours', label: dow + ' chain · ' + raw + ' — outside market hours / not live' };
+  return { ...out, state: 'delayed', label: 'delayed chain · ' + raw + ' (' + ageMin + ' min old) — not live' };
+}
+function withChainMeta105(data, { expiry, fetchedAt, cacheHit, nowMs = Date.now() }) {
+  const ts = data?.records?.timestamp || '';
+  const t = parseNseTimestamp105(ts);
+  return { ...data, meta: {
+    schema: 'nifty-chain-meta-v1', build: 'adjust105', source: 'NSE', symbol: 'NIFTY',
+    expiry: expiry || data?.records?.selectedExpiry || null,
+    chainTimestamp: ts || null,
+    chainTimestampIso: t === null ? null : new Date(t).toISOString(),
+    fetchedAt: fetchedAt ? new Date(fetchedAt).toISOString() : null,
+    servedAt: new Date(nowMs).toISOString(),
+    cache: { hit: !!cacheHit, ageMs: fetchedAt ? Math.max(0, nowMs - fetchedAt) : null, ttlMs: chainCacheTtl },
+    freshness: chainFreshness105(ts, nowMs)
+  } };
+}
+
 async function getExpiryDates() {
   if (expiryCache && expiryCache.expiresAt > Date.now()) {
     return expiryCache.expiryDates;
@@ -183,7 +233,7 @@ async function getExpiryDates() {
 async function getOptionChain(expiry) {
   const cached = chainCache.get(expiry);
   if (cached && cached.expiresAt > Date.now()) {
-    return cached.data;
+    return { data: cached.data, fetchedAt: cached.fetchedAt, cacheHit: true };
   }
   const failedAt = chainFailures.get(expiry);
   if (failedAt && Date.now() - failedAt < 10_000) {
@@ -221,9 +271,10 @@ async function getOptionChain(expiry) {
         data: rows
       }
     };
-    chainCache.set(expiry, { data, expiresAt: Date.now() + chainCacheTtl });
+    const fetchedAt = Date.now();
+    chainCache.set(expiry, { data, fetchedAt, expiresAt: fetchedAt + chainCacheTtl });
     chainFailures.delete(expiry);
-    return data;
+    return { data, fetchedAt, cacheHit: false };
   })();
   chainRequests.set(expiry, request);
   try {
@@ -252,7 +303,12 @@ async function fetchYahooQuote(symbol) {
     const data = await response.json();
     const meta = data && data.chart && data.chart.result && data.chart.result[0] && data.chart.result[0].meta;
     if (!meta || typeof meta.regularMarketPrice !== 'number') throw new Error('Yahoo Finance returned no market price.');
-    return { symbol: meta.symbol || symbol, price: meta.regularMarketPrice, prevClose: meta.previousClose, currency: meta.currency, exchange: meta.exchangeName };
+    const quoteTs = Number(meta.regularMarketTime) > 0 ? new Date(Number(meta.regularMarketTime) * 1000).toISOString() : null;
+    return { symbol: meta.symbol || symbol, price: meta.regularMarketPrice, prevClose: meta.previousClose, currency: meta.currency, exchange: meta.exchangeName,
+      meta: { schema: 'nifty-quote-meta-v1', build: 'adjust105', source: 'Yahoo Finance',
+        quoteTimestamp: quoteTs, fetchedAt: new Date().toISOString(),
+        freshness: { state: quoteTs ? 'timestamped' : 'unknown', stale: !quoteTs,
+          label: quoteTs ? 'quote ' + quoteTs : 'quote time unknown — not labelled live' } } };
   } finally {
     clearTimeout(timeout);
   }
@@ -688,8 +744,9 @@ async function handleRequest(request, response) {
   if (url.pathname === '/api/nse') {
     try {
       const expiryDates = await getExpiryDates();
-      const data = await getOptionChain(expiryDates[0]);
-      replyJson(200, { spot: data.records.underlyingValue, source: 'NSE', timestamp: data.records.timestamp || '' });
+      const got = await getOptionChain(expiryDates[0]);
+      const withMeta = withChainMeta105(got.data, { expiry: expiryDates[0], fetchedAt: got.fetchedAt, cacheHit: got.cacheHit });
+      replyJson(200, { spot: got.data.records.underlyingValue, source: 'NSE', timestamp: got.data.records.timestamp || '', meta: withMeta.meta });
     } catch (error) {
       replyJson(502, { error: error.message });
     }
@@ -721,8 +778,8 @@ async function handleRequest(request, response) {
         replyJson(400, { error: 'The selected expiry is not in the current NSE contract list. Refresh and try again.' });
         return;
       }
-      const data = await getOptionChain(expiry);
-      replyJson(200, data);
+      const got = await getOptionChain(expiry);
+      replyJson(200, withChainMeta105(got.data, { expiry, fetchedAt: got.fetchedAt, cacheHit: got.cacheHit }));
     } catch (error) {
       const message = error.name === 'AbortError'
         ? 'NSE did not respond within 15 seconds.'

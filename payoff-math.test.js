@@ -1386,3 +1386,35 @@ test('adjust103 golden BS table + seeded property invariants', () => {
 test('adjust103 charges label breakdown', () => {
   assert.match(P.chargesLabel103({totals:{brokerage:20,stt:100,exchange:10,sebi:1,stampDuty:2,gst:6,total:139}}),/STT ₹100/);
 });
+
+test('adjust105 chainFreshness105: server meta used, downgrade-only, fallback on bad meta', () => {
+  const ts = '18-Dec-2026 15:20:14'; // Friday 15:20 IST
+  const meta = { schema: 'nifty-chain-meta-v1', chainTimestamp: ts,
+    servedAt: '2026-12-18T09:55:00Z', fetchedAt: '2026-12-18T09:54:00Z',
+    cache: { hit: true },
+    freshness: { stale: false, live: true, state: 'live', ageMin: 5, marketOpen: true,
+      label: 'live chain · ' + ts } };
+  const chain = { records: { timestamp: ts }, meta };
+  const live = P.chainFreshness105(chain, new Date('2026-12-18T09:55:00Z')); // 15:25 IST
+  assert.equal(live.stale, false); assert.equal(live.live, true);
+  assert.equal(live.source, 'server-meta'); assert.equal(live.cacheHit, true);
+  assert.equal(live.fetchedAt, meta.fetchedAt);
+  // Cached payload read next day: meta said live, local recompute downgrades.
+  const later = P.chainFreshness105(chain, new Date('2026-12-19T14:00:00Z'));
+  assert.equal(later.stale, true); assert.equal(later.live, false);
+  assert.match(later.label, /Friday close/);
+  // Server stale verdict is honoured even if local clock would say live.
+  const serverStale = P.chainFreshness105({ records: { timestamp: ts },
+    meta: { ...meta, freshness: { ...meta.freshness, stale: true, live: false,
+      state: 'delayed', label: 'delayed chain · ' + ts + ' — not live' } } },
+    new Date('2026-12-18T09:55:00Z'));
+  assert.equal(serverStale.stale, true); assert.match(serverStale.label, /delayed/);
+  // Missing / malformed / mismatched meta -> client fallback, never live-by-meta.
+  for (const bad of [null, {}, { schema: 'x' },
+    { ...meta, chainTimestamp: 'other' }, { ...meta, servedAt: 'junk' },
+    { ...meta, freshness: { stale: 'no', label: 'live' } }]) {
+    const f = P.chainFreshness105({ records: { timestamp: ts }, meta: bad },
+      new Date('2026-12-19T14:00:00Z'));
+    assert.equal(f.source, 'client-fallback'); assert.equal(f.stale, true);
+  }
+});
