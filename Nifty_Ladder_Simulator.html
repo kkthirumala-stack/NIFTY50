@@ -1293,10 +1293,10 @@
    var spot=Number(d.spot), applied=[];
    var ss=document.getElementById('spotSlider');
    if(ss&&spot>1000&&!touched.spotSlider){ss.min=Math.min(Number(ss.min),Math.floor(spot*0.92));ss.max=Math.max(Number(ss.max),Math.ceil(spot*1.08));ss.value=Math.round(spot);ss.dispatchEvent(new Event('input',{bubbles:true}));delete touched.spotSlider;applied.push('spot '+Math.round(spot));}
-   if(d.expiry){var exp=new Date(d.expiry), dte=Math.round((exp-Date.now())/86400000);
+   if(d.expiry){var dte=(Number(d.dte)>=0?Number(d.dte):Math.round((new Date(d.expiry)-Date.now())/86400000)); /* adjust93 parent DTE verbatim */
      var ds=document.getElementById('dteSlider');
      if(ds&&dte>=0&&dte<=60&&!touched.dteSlider){ds.value=dte;ds.dispatchEvent(new Event('input',{bubbles:true}));delete touched.dteSlider;applied.push('DTE '+dte+' ('+d.expiry+')');}}
-   note.textContent=applied.length?('Synced from builder: '+applied.join(' · ')+' — chain age in builder governs; premiums still ~model defaults.')
+   var ivs=document.getElementById('ivSlider'); if(ivs&&Number(d.atmIvPct)>0&&!touched.ivSlider){ivs.value=Math.min(30,Math.max(6,Number(d.atmIvPct)));ivs.dispatchEvent(new Event('input',{bubbles:true}));delete touched.ivSlider;applied.push('IV '+Number(d.atmIvPct).toFixed(1)+'%');} note.textContent=applied.length?('Synced from builder: '+applied.join(' · ')+(d.stale?' — stale/last-close in builder; premiums ~model.':' — live chain in builder; premiums ~model.'))
      :'Builder sync received but sliders were edited — your values kept.';
  });
 })();

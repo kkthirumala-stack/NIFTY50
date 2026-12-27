@@ -2262,7 +2262,7 @@
       runHistoricalBacktest();
     });
 
-    ['spotInput', 'vixInput', 'dteInput', 'lotSizeInput'].forEach(id => {
+    ['spotInput', 'vixInput', 'dteInput', 'lotSizeInput'].forEach(id => { document.getElementById(id)?.addEventListener('input',e=>e.target.dataset.touched93='1');
       document.getElementById(id).addEventListener('change', () => buildTwoStrategies(false));
     });
 
@@ -2289,7 +2289,7 @@
 
     // Parent expiry sync (adjust37): main builder posts its expiry;
     // map DD-Mon-YYYY / ISO to this page's unique option id.
-    function syncExpiry37(expiry, spot) {
+    function syncExpiry37(expiry, spot, extra93) { /* adjust93 vix/dte/stale */
       const sel = document.getElementById('expirySelect');
       if (!sel || !expiry) return false;
       const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -2304,7 +2304,7 @@
         // a different date silently (adjust37).
         const ym = String(expiry).match(/(20\d\d)/);
         const target = new Date(id + ' ' + (ym ? ym[1] : new Date().getFullYear()));
-        const dte = Math.max(1, Math.round((target - new Date()) / 86400000));
+        const dte = (extra93&&Number(extra93.dte)>0)?Number(extra93.dte):Math.max(1, Math.round((target - new Date()) / 86400000));
         const opt = document.createElement('option');
         opt.value = id; opt.dataset.dte = dte; opt.dataset.code = id;
         opt.dataset.label = id + ' ' + (ym ? ym[1] : '') + ' (synced from builder)';
@@ -2313,15 +2313,16 @@
       }
       if (sel.value !== id) { sel.value = id; sel.dispatchEvent(new Event('change', { bubbles: true })); }
       const spotInput = document.getElementById('spotInput');
-      if (spotInput && Number(spot) > 0 && spotInput.value === '25921.80') {
-        spotInput.value = Number(spot).toFixed(2); buildTwoStrategies(false);
-      }
+      if (spotInput && Number(spot) > 0 && !spotInput.dataset.touched93) { spotInput.value = Number(spot).toFixed(2); }
+      const vix93=document.getElementById('vixInput'); if(vix93&&extra93&&Number(extra93.vix)>0&&!vix93.dataset.touched93)vix93.value=Number(extra93.vix).toFixed(2);
+      const dte93=document.getElementById('dteInput'); if(dte93&&extra93&&Number(extra93.dte)>0)dte93.value=Number(extra93.dte);
+      buildTwoStrategies(false); /* adjust93 synced spot/VIX/DTE */
       return true;
     }
     window.__syncExpiry37 = syncExpiry37;
     window.addEventListener('message', (e) => {
       if (e.origin !== window.location.origin) return;
-      if (e.data && e.data.type === 'nifty-expiry-sync37') syncExpiry37(e.data.expiry, e.data.spot);
+      if (e.data && e.data.type === 'nifty-expiry-sync37') syncExpiry37(e.data.expiry, e.data.spot, e.data);
     });
     window.addEventListener('DOMContentLoaded', () => {
       const initialExp = populateExpiryDropdown('30D Cycle');
