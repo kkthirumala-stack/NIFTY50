@@ -974,6 +974,10 @@
     .builder-step.done .num { color:#fff; border-color:#16a34a; background:#16a34a; }
     .builder-step.current { color:var(--teal-dark); background:var(--teal-soft); box-shadow:inset 0 0 0 1px var(--teal); }
     .builder-step.current .num { color:#fff; border-color:var(--teal); background:var(--teal); }
+    .strike-controls { display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin:10px 12px 0; padding:8px 10px; border:1px solid var(--border); border-radius:9px; background:var(--panel-alt); }
+    .strike-controls strong { font-size:11px; margin-right:3px; }
+    .strike-controls .group-label { color:var(--muted); font-size:10px; font-weight:750; margin-left:5px; }
+    .strike-controls .btn { min-height:28px; padding:3px 8px; font-size:10.5px; }
     @media(max-width:760px){.builder-workflow{grid-template-columns:repeat(2,minmax(0,1fr));}.builder-step:last-child{grid-column:1/-1}}
     #dataFreshness { display:flex; align-items:flex-start; gap:7px; flex-wrap:wrap; }
     #dataFreshness .freshness-pill { display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px; font-size:9px; font-weight:850; letter-spacing:.05em; text-transform:uppercase; white-space:nowrap; }
@@ -2930,6 +2934,9 @@ html,body{max-width:100%;overflow-x:clip}
             <div class="builder-step" data-builder-step="backtest"><span class="num">4</span><span class="label">Backtest history</span></div>
             <div class="builder-step" data-builder-step="paper"><span class="num">5</span><span class="label">Paper trade</span></div>
           </nav>
+          <div class="strike-controls" id="strikeControls" aria-label="Quick strike controls">
+            <strong>Quick strike controls</strong><span class="group-label">Shift</span><button class="btn small ghost" type="button" data-strike-control="shift:-50">−50</button><button class="btn small ghost" type="button" data-strike-control="shift:50">+50</button><span class="group-label">Width</span><button class="btn small ghost" type="button" data-strike-control="width:-50">Narrow</button><button class="btn small ghost" type="button" data-strike-control="width:50">Widen</button><span class="group-label">Hedge</span><button class="btn small ghost" type="button" data-strike-control="hedge:-50">Closer</button><button class="btn small ghost" type="button" data-strike-control="hedge:50">Farther</button><span class="muted" style="font-size:10px;">Changes strikes, clears stale premiums, and marks the setup custom.</span>
+          </div>
           <div id="adjustmentBanner" style="display:none; padding:9px 13px; background:var(--amber-soft); border-bottom:1px solid #efdcb4; color:var(--amber); font-size:11.5px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
             <div id="adjustmentText"></div>
             <button class="btn small" id="applyAdjustmentBtn" type="button" style="background:#fff; border-color:#d4a757; color:#874f07; font-weight:700;">Apply Adjustment</button>
@@ -8116,6 +8123,43 @@ html,body{max-width:100%;overflow-x:clip}
         if (target < lo || target > hi) return Math.round(target / 50) * 50;
         return strikes.reduce((c, x) => Math.abs(x - target) < Math.abs(c - target) ? x : c, strikes[0]);
       }
+
+      function applyStrikeControl(mode, amount) {
+        if (!state.legs.length) { toast('Load a strategy before using strike controls.'); return; }
+        const spot = getSpot() || getStrategyAnchor();
+        const options = state.legs.filter((l) => l.type !== 'FUT');
+        if (!options.length) { toast('Strike controls apply to option legs; futures legs stay unchanged.'); return; }
+        const strikes = state.chain?.strikes || [];
+        const original = state.activeTemplateName || 'current strategy';
+        if (mode === 'shift') {
+          options.forEach((l) => { l.strike = snapToChainStrike(Number(l.strike) + amount, strikes); });
+        } else if (mode === 'width') {
+          options.forEach((l) => {
+            const direction = Number(l.strike) >= spot ? 1 : -1;
+            l.strike = snapToChainStrike(Number(l.strike) + direction * amount, strikes);
+          });
+        } else if (mode === 'hedge') {
+          const byType = ['CE', 'PE'];
+          byType.forEach((type) => {
+            const legs = options.filter((l) => l.type === type);
+            if (!legs.length) return;
+            const wing = legs.reduce((far, l) => Math.abs(Number(l.strike) - spot) > Math.abs(Number(far.strike) - spot) ? l : far, legs[0]);
+            const direction = Number(wing.strike) >= spot ? 1 : -1;
+            wing.strike = snapToChainStrike(Number(wing.strike) + direction * amount, strikes);
+          });
+        }
+        options.forEach((l) => { l.entryPrice = null; l.entryPriceSource = null; l.entryPriceTyped = false; l.entryPriceManual = false; });
+        state.activeTemplateName = null;
+        state.templateDowngradeNote = `${mode} control applied to ${original}; re-price the modified legs before backtesting.`;
+        renderAll();
+        toast(`${mode[0].toUpperCase() + mode.slice(1)} applied: strikes changed by ${Math.abs(amount)} points. Entry prices cleared for re-pricing.`);
+      }
+      document.getElementById('strikeControls')?.addEventListener('click', (event) => {
+        const btn = event.target.closest ? event.target.closest('[data-strike-control]') : null;
+        if (!btn) return;
+        const [mode, raw] = btn.getAttribute('data-strike-control').split(':');
+        applyStrikeControl(mode, Number(raw));
+      });
 
       // Monitoring follows template selection: an open saved trade with
       // the same name + expiry becomes the monitored trade (banner,
