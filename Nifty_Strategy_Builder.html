@@ -3897,7 +3897,7 @@ html,body{max-width:100%;overflow-x:clip}
 
         <div id="allTrades71" aria-label="All backtest trades, all strategies" style="margin:10px 0;border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
           <strong>📋 All backtest trades — every trade, all remaining strategies (adjust71)</strong>
-          <div class="muted" style="font-size:11px;">COMPUTED Day-by-Day / managed simulation — stored validated figures govern deploy, computed ≠ stored. Universe: 9 replayable cards (trades/row from the actual run, named in the summary below — it depends on the loaded history window, never assume a fixed count) + Multi-Tier Fortress 10-Leg backtest-only variant (not a card, labelled) = 10 replay rows (11 universe entries incl. Canvas A1 stored-only); Canvas A1 is stored-only (regime-gated, manual retry) — stored summary shown in summary line, NO replay trades invented for it. Deleted Weekly/library rows are not replayed. Only Managed +700 + Call-OI Wing run tested management; D1/D4/A9/A11 managed rows run unmanaged (disclosed per row). MAE/MFE here = daily-close model MTM net of costs on observed days, deterministic (not the Detailed report's seeded synthetic intraday MAE/MFE — never compare the two). Expiry breakeven(s) gross of costs. Click a trade for payoff + day-by-day detail; Prev/Next trade steps within the filtered list.</div>
+          <div class="muted" style="font-size:11px;">COMPUTED Day-by-Day / managed simulation — stored validated figures govern deploy, computed ≠ stored. Universe: replayable cards only (trades/row from the actual run, named in the summary below — it depends on the loaded history window, never assume a fixed count); Canvas A1 is stored-only (regime-gated, manual retry) — stored summary shown in summary line, NO replay trades invented for it. Deleted Weekly/library rows are not replayed. Only Managed +700 + Call-OI Wing run tested management; D1/D4/A9/A11 managed rows run unmanaged (disclosed per row). MAE/MFE here = daily-close model MTM net of costs on observed days, deterministic (not the Detailed report's seeded synthetic intraday MAE/MFE — never compare the two). Expiry breakeven(s) gross of costs. Click a trade for payoff + day-by-day detail; Prev/Next trade steps within the filtered list.</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;font-size:11.5px;">
             <button class="btn small primary" id="allTradesRun71" type="button">▶ Run ALL — show all trades</button>
             <button class="btn small ghost" id="allTradesFull72" type="button" title="Set Backtest Period to Full history (all observed data) and run all trades">Full history</button>
@@ -9531,7 +9531,19 @@ html,body{max-width:100%;overflow-x:clip}
           suggHtml = `<div style="margin:6px 0;"><strong>Suggested adjustment:</strong> ${adjEsc(s.description)}`;
           if (s.legs && s.legs.length) {
             suggHtml += '<br>' + s.legs.map((l) => `${adjEsc(l.action)} ${adjEsc(l.qty)}× ${adjEsc(l.type)} ${Number(l.strike).toLocaleString('en-IN')}${l.expiry ? ' ' + adjEsc(l.expiry) : ''} @ ${l.entryPrice === null || l.entryPrice === undefined ? '— no quote' : (l.modeled ? '~' : '') + '₹' + Number(l.entryPrice).toFixed(2)}`).join(' · ');
-            if (s.estNet !== null && s.estNet !== undefined) suggHtml += `<br>Est. cashflow to adjust now: <strong>${s.modeled ? '~' : ''}${netCash84(s.estNet)}</strong>${s.modeled ? ' (~model prices)' : ''} · resulting max profit <strong>${fmtExt(s.resultMaxProfit,s.resultMaxProfitUnlimited)}</strong> / max loss <strong>${fmtExt(s.resultMaxLoss,s.resultMaxLossUnlimited)}</strong> (expiry, incl. banked ${s.bankedRealized==null?'— n/a (no quote)':formatMoney(s.bankedRealized)} from closing old legs, est. costs ${formatMoney(s.estCosts||0)}). Do-nothing: max profit <strong>${fmtExt(s.doNothing&&s.doNothing.maxProfit,s.doNothing&&s.doNothing.maxProfitUnlimited)}</strong> / max loss <strong>${fmtExt(s.doNothing&&s.doNothing.maxLoss,s.doNothing&&s.doNothing.maxLossUnlimited)}</strong> — adjust only if resulting beats do-nothing after costs.`;
+            if (s.estNet !== null && s.estNet !== undefined) {
+              const dn = s.doNothing || {};
+              const rp = Number(s.resultMaxProfit), dp = Number(dn.maxProfit);
+              const rl = Number(s.resultMaxLoss), dl = Number(dn.maxLoss);
+              const profitDelta = Number.isFinite(rp) && Number.isFinite(dp) ? rp - dp : 0;
+              const riskImproves = Number.isFinite(rl) && Number.isFinite(dl) && rl > dl;
+              const cost = Math.abs(Number(s.estCosts || 0));
+              const netBenefit = profitDelta > cost || riskImproves;
+              const gate = netBenefit
+                ? '<span class="positive"><b>ADJUST gate passes:</b> the proposed payoff improves profit or reduces worst loss versus do-nothing after estimated costs; act only when the listed trigger is actually hit.</span>'
+                : '<span class="muted"><b>HOLD gate:</b> do-nothing is at least as good after estimated costs, so keep the profitable trade unchanged and reassess only at a listed trigger.</span>';
+              suggHtml += `<br>Est. cashflow to adjust now: <strong>${s.modeled ? '~' : ''}${netCash84(s.estNet)}</strong>${s.modeled ? ' (~model prices)' : ''} · resulting max profit <strong>${fmtExt(s.resultMaxProfit,s.resultMaxProfitUnlimited)}</strong> / max loss <strong>${fmtExt(s.resultMaxLoss,s.resultMaxLossUnlimited)}</strong> (expiry, incl. banked ${s.bankedRealized==null?'— n/a (no quote)':formatMoney(s.bankedRealized)} from closing old legs, est. costs ${formatMoney(s.estCosts||0)}). Do-nothing: max profit <strong>${fmtExt(dn.maxProfit,dn.maxProfitUnlimited)}</strong> / max loss <strong>${fmtExt(dn.maxLoss,dn.maxLossUnlimited)}</strong> — adjust only if resulting beats do-nothing after costs.<br>${gate}`;
+            }
             suggHtml += ` <button class="btn small" type="button" id="adjLoadBtn">Load adjustment legs (preview)</button>`;
           }
           suggHtml += '</div>';
@@ -12263,8 +12275,7 @@ html,body{max-width:100%;overflow-x:clip}
 
       /* adjust71: ALL backtest trades — every computed trade, all
          remaining strategies, paginated. Universe assembled deliberately:
-         9 replayable cards + Multi-Tier 10-leg backtest-only variant (adjust88);
-         Canvas A1 stored-only, no invented trades. */
+         replayable cards only; Canvas A1 stored-only, no invented trades. */
       const allTrades71 = { rows: [], filtered: [], page: 0, perPage: 100, running: false, stale: false, detailPos: -1, perStrategy: [], a1Stored: null, settings72: null };
       // adjust72: name the exact window/settings behind every all-trades
       // total. Live adjust71 showed a Last-1-Year total (-₹62,81,906,
@@ -12310,8 +12321,6 @@ html,body{max-width:100%;overflow-x:clip}
           + (st.quotes75 && st.quotes75.status==='ready' ? ' · <b>quotes state at run start: option-history quotes: ' + Number(st.quotes75.count||0).toLocaleString('en-IN') + ' real closes (' + pfEsc(st.quotes75.first||'—') + ' → ' + pfEsc(st.quotes75.last||'—') + ') reprice matched legs, model elsewhere — same quotes version = same total on rerun</b>' : ' · <span class="negative"><b>⚠ quotes state at run start: option-history quotes ' + pfEsc((st.quotes75&&st.quotes75.status)||'unknown') + ' — legs model-priced; total NOT comparable to a quotes run</b></span>') + '.';
       }
       window.__btSettings72 = btSettings72;
-      const VARIANT71 = { name: 'Multi-Tier Fortress 10-Leg (backtest-only variant — not a card)', type: 'sell',
-        legs: [['SELL','PE',-750,2],['BUY','PE',-1050,2],['SELL','PE',-1800,6],['BUY','PE',-2400,4],['BUY','PE',-3000,1],['SELL','CE',750,2],['BUY','CE',1050,2],['SELL','CE',1800,6],['BUY','CE',2400,4],['BUY','CE',3000,1]] };
       function beStage71(tr) {
         if (tr._be71) return tr._be71;
         const be = selBtBreakeven(tr);
@@ -12351,7 +12360,7 @@ html,body{max-width:100%;overflow-x:clip}
           if (window.historyLoadPromise) await window.historyLoadPromise;
           allTrades71.settings72 = btSettings72(); // adjust75 snapshot settings+quotes at run start
           const cards = [...allBucketRows().map((t) => [t, true, false]), ...notDeletedStrategyList(templates).map((t) => [t, false, false])];
-          const universe = [...cards, [VARIANT71, false, true]];
+          const universe = cards;
           allTrades71.rows = []; allTrades71.perStrategy = []; allTrades71.a1Stored = null;
           let done = 0;
           for (const [t, isBucket, isVariant] of universe) {
@@ -17335,7 +17344,6 @@ html,body{max-width:100%;overflow-x:clip}
       // Load strategy from backtest results into builder
       window.loadStrategyFromBacktest = function(strategyName) {
         const testStrategies = [
-{ name: 'Multi-Tier Fortress 10-Leg (backtest-only variant — not a card)', legs: [['SELL','PE',-750,2],['BUY','PE',-1050,2],['SELL','PE',-1800,6],['BUY','PE',-2400,4],['BUY','PE',-3000,1],['SELL','CE',750,2],['BUY','CE',1050,2],['SELL','CE',1800,6],['BUY','CE',2400,4],['BUY','CE',3000,1        ]], type: 'sell' },
 ];
         getExtraTemplateStrategies(testStrategies).forEach((s) => testStrategies.push(s));
 
@@ -18178,7 +18186,6 @@ html,body{max-width:100%;overflow-x:clip}
         }
 
         const testStrategies = [
-{ name: 'Multi-Tier Fortress 10-Leg (backtest-only variant — not a card)', legs: [['SELL','PE',-750,2],['BUY','PE',-1050,2],['SELL','PE',-1800,6],['BUY','PE',-2400,4],['BUY','PE',-3000,1],['SELL','CE',750,2],['BUY','CE',1050,2],['SELL','CE',1800,6],['BUY','CE',2400,4],['BUY','CE',3000,1        ]], type: 'sell' },
 ];
         getExtraTemplateStrategies(testStrategies).forEach((s) => testStrategies.push(s));
 
@@ -20934,7 +20941,6 @@ function finishBacktest() {
       // Curated single-strategy picks (always testable), plus every template strategy
       // so "one strategy at a time" backtesting can target ALL strategies.
       const curatedStrategyNames = [
-    "Multi-Tier Fortress 10-Leg (backtest-only variant — not a card)",
 ]; /* adjust88 deleted Long Range 10-Leg removed from backtest universe */
       const templateStrategyNames = notDeletedStrategyList(templates) /* adjust88 */
         .filter((t) => Array.isArray(t.legs) && t.legs.length && t.name)
@@ -20994,7 +21000,6 @@ function finishBacktest() {
         const expiries = getBacktestExpiries();
         
         const testStrategies = [
-{ name: 'Multi-Tier Fortress 10-Leg (backtest-only variant — not a card)', legs: [['SELL','PE',-750,2],['BUY','PE',-1050,2],['SELL','PE',-1800,6],['BUY','PE',-2400,4],['BUY','PE',-3000,1],['SELL','CE',750,2],['BUY','CE',1050,2],['SELL','CE',1800,6],['BUY','CE',2400,4],['BUY','CE',3000,1        ]], type: 'sell' },
 ];
         getExtraTemplateStrategies(testStrategies).forEach((s) => testStrategies.push(s));
 
