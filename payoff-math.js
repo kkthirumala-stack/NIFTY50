@@ -2438,7 +2438,139 @@
     return best;
   }
 
+  // adjust101 clean-room enhancements (ideas only, original code).
+  const fin101=(v)=>{const n=Number(v);return Number.isFinite(n)?n:null;};
+  function scenarioHeatmap101(legs,spot,lot,vol,yearsList,opts={}){
+    if(!Array.isArray(legs)||!legs.length||!(spot>0)||!(lot>0)||!(vol>0))return null;
+    const spotPcts=opts.spotPcts||[-5,-2.5,0,2.5,5];
+    const ivShifts=opts.ivShifts||[-0.03,0,0.03]; // decimal IV points
+    const dayShifts=opts.dayShifts||[0,7,14];
+    const baseYears=Array.isArray(yearsList)?yearsList:legs.map(()=>Number(yearsList)||0);
+    const slices=dayShifts.map(days=>({days,rows:spotPcts.map(pct=>{const s=spot*(1+pct/100);return{pct,spot:s,cells:ivShifts.map(ivShift=>{
+      const v=Math.max(0.01,vol+ivShift);
+      const yrs=baseYears.map(y=>Math.max(0,(Number(y)||0)-days/365.25));
+      return{ivShift,vol:v,pnl:modelPnlAt(legs,s,lot,v,yrs)};
+    })};})}));
+    return{spotPcts,ivShifts,dayShifts,slices,basis:'Black-Scholes ~model, r 6.5%; expiry intrinsic only when years reach 0'};
+  }
+  function volContext101(input={}){
+    const iv=fin101(input.iv); const hist=(Array.isArray(input.ivHistory)?input.ivHistory:[]).map(fin101).filter(v=>v!==null&&v>0);
+    let ivRank=null,ivPercentile=null;
+    if(iv!==null&&hist.length>=20){const lo=Math.min(...hist),hi=Math.max(...hist);ivRank=hi>lo?Math.max(0,Math.min(100,(iv-lo)/(hi-lo)*100)):null;ivPercentile=hist.filter(v=>v<=iv).length/hist.length*100;}
+    const hv20=input.series?historicalVol(input.series,20):fin101(input.hv20);
+    const hv45=input.series?historicalVol(input.series,45):fin101(input.hv45);
+    const vrp=(iv!==null&&hv20!==null)?iv-hv20:null;
+    const term=(fin101(input.frontIv)!==null&&fin101(input.backIv)!==null)?fin101(input.backIv)-fin101(input.frontIv):null;
+    const skew=(fin101(input.putIv)!==null&&fin101(input.callIv)!==null)?fin101(input.putIv)-fin101(input.callIv):null;
+    const em=(fin101(input.spot)>0&&iv>0&&fin101(input.years)>0)?expectedMove(input.spot,iv,input.years):null;
+    return{iv,ivRank,ivPercentile,ivHistoryCount:hist.length,hv20,hv45,vrp,term,skew,expectedMove:em,
+      labels:{iv:input.ivSource||'source not supplied',history:input.historySource||'daily history',term:term===null?'unavailable — need two expiries observed':'front/back IV supplied',skew:skew===null?'unavailable — need OTM put/call IV':'OTM put minus call IV supplied'}};
+  }
+  function gexProfile101(rows,spot,years,lot){
+    const clean=(Array.isArray(rows)?rows:[]).map(r=>({strike:fin101(r.strike??r.strikePrice),callOi:fin101(r.callOi??r.CE?.openInterest)??0,putOi:fin101(r.putOi??r.PE?.openInterest)??0,callIv:fin101(r.callIv??r.CE?.impliedVolatility),putIv:fin101(r.putIv??r.PE?.impliedVolatility)})).filter(r=>r.strike>0&&(r.callOi>0||r.putOi>0));
+    if(!(spot>0)||!(lot>0)||clean.length<5)return{available:false,reason:'GEX unavailable — need spot, lot and at least 5 strikes with OI',rows:[]};
+    if(!(years>1/365.25/24))return{available:false,reason:'GEX unavailable — expiry-day gamma unstable (under 1 hour to expiry)',rows:[]};
+    const normIv=v=>{if(v===null)return null;const d=v>1?v/100:v;return d>0&&d<=2?d:null;};
+    const totalAt=(S)=>clean.reduce((sum,r)=>{
+      const civ=normIv(r.callIv),piv=normIv(r.putIv);
+      const cg=civ?optionGreeks('CE',S,r.strike,years,civ).gamma:0;
+      const pg=piv?optionGreeks('PE',S,r.strike,years,piv).gamma:0;
+      return sum+(cg*r.callOi-pg*r.putOi)*lot*S*S*0.01;
+    },0);
+    let usable=0,oiTotal=0,oiCovered=0;
+    const out=clean.map(r=>{
+      const civ=normIv(r.callIv),piv=normIv(r.putIv);
+      const cg=civ?optionGreeks('CE',spot,r.strike,years,civ).gamma:0;
+      const pg=piv?optionGreeks('PE',spot,r.strike,years,piv).gamma:0;
+      oiTotal+=r.callOi+r.putOi;
+      if(r.callOi>0&&cg>0)oiCovered+=r.callOi;
+      if(r.putOi>0&&pg>0)oiCovered+=r.putOi;
+      if((r.callOi>0&&cg>0)||(r.putOi>0&&pg>0))usable++;
+      const gex=(cg*r.callOi-pg*r.putOi)*lot*spot*spot*0.01;
+      return{...r,callGamma:cg,putGamma:pg,gex};
+    }).sort((a,b)=>a.strike-b.strike);
+    const coverage=oiTotal>0?oiCovered/oiTotal*100:0;
+    if(usable<5||coverage<50)return{available:false,reason:'GEX unavailable — IV missing on OI strikes (coverage '+coverage.toFixed(0)+'%)',rows:out,coverage};
+    const totalGex=totalAt(spot);
+    // Gamma flip: hypothetical spot where total GEX = 0, gamma recomputed.
+    let gammaFlip=null,prevS=spot*0.9,prevV=totalAt(prevS);
+    for(let S=spot*0.9+10;S<=spot*1.1;S+=10){
+      const v=totalAt(S);
+      if((prevV<0&&v>=0)||(prevV>0&&v<=0)){
+        let lo=prevS,hi=S;
+        for(let i=0;i<40;i++){const mid=(lo+hi)/2;const mv=totalAt(mid);if((prevV<0&&mv<0)||(prevV>0&&mv>0))lo=mid;else hi=mid;}
+        const cand=(lo+hi)/2;
+        if(gammaFlip===null||Math.abs(cand-spot)<Math.abs(gammaFlip-spot))gammaFlip=cand;
+      }
+      prevS=S;prevV=v;
+    }
+    const callWall=out.reduce((a,b)=>b.callOi>a.callOi?b:a,out[0]);
+    const putWall=out.reduce((a,b)=>b.putOi>a.putOi?b:a,out[0]);
+    return{available:true,rows:out,totalGex,gammaFlip,coverage,callWall:{strike:callWall.strike,oi:callWall.callOi},putWall:{strike:putWall.strike,oi:putWall.putOi},basis:'selected expiry only; OI assumed contracts × contract lot; OI × BS gamma × lot × spot² × 1% (₹ per 1% move); dealer sign assumed calls + / puts −, not observed positioning; heuristic, not backtested'};
+  }
+  function stats101(trades){
+    const pnls=trades.map(t=>fin101(t.pnl??t.netPnl??t.profit)).filter(v=>v!==null);
+    if(!pnls.length)return{n:0,total:0,winRate:null,avg:null,sharpe:null,maxDrawdown:0};
+    const total=pnls.reduce((a,b)=>a+b,0),mean=total/pnls.length;
+    const sd=pnls.length>1?Math.sqrt(pnls.reduce((s,v)=>s+(v-mean)**2,0)/(pnls.length-1)):0;
+    let cum=0,peak=0,dd=0;pnls.forEach(v=>{cum+=v;peak=Math.max(peak,cum);dd=Math.min(dd,cum-peak);});
+    return{n:pnls.length,total,winRate:pnls.filter(v=>v>0).length/pnls.length*100,avg:mean,sharpe:sd>0?mean/sd*Math.sqrt(52):null,maxDrawdown:dd};
+  }
+  function robustness101(trades,opts={}){
+    const rows=(Array.isArray(trades)?trades:[]).filter(t=>t&&(t.entryDate||t.entry||t.date)).slice().sort((a,b)=>String(a.entryDate||a.entry||a.date).localeCompare(String(b.entryDate||b.entry||b.date)));
+    if(rows.length<10)return{available:false,reason:'Need at least 10 dated trades for train/validation split'};
+    const split=Math.max(1,Math.min(rows.length-1,Math.floor(rows.length*(opts.trainFraction||0.7))));
+    const splitDate=String(rows[split].entryDate||rows[split].entry||rows[split].date);const trainRows=rows.slice(0,split).filter(t=>String(t.exitDate||t.expiry||t.exit||'')<splitDate);const purged=split-trainRows.length;const train=stats101(trainRows),validation=stats101(rows.slice(split)),all=stats101(rows);
+    const trials=Math.max(1,Math.floor(Number(opts.trials)||1));
+    // Deflated-Sharpe style penalty: expected max Sharpe grows with trials; labelled approximation.
+    const sr=all.sharpe;
+    let dsr=null;
+    if(sr!==null&&all.n>2){
+      const perTradeSr=sr/Math.sqrt(52);
+      const expectedMax=trials>1?Math.sqrt(2*Math.log(trials)/all.n):0;
+      const se=Math.sqrt(Math.max(1e-12,(1+0.5*perTradeSr*perTradeSr)/(all.n-1)));
+      dsr=normalCdf((perTradeSr-expectedMax)/se)*100;
+    }
+    const decay=(train.avg!==null&&validation.avg!==null&&train.avg!==0)?validation.avg/train.avg:null;
+    const pboWarning=(decay!==null&&decay<0.5)||(validation.total<0&&train.total>0)
+      ?'HIGH overfit risk: validation decayed vs train — do not deploy on train figures'
+      :(decay!==null&&decay<0.8?'MEDIUM overfit risk: validation weaker than train':'No strong decay in this split — still not proof; grid-selected rows remain in-sample');
+    return{available:true,splitDate,purged,train,validation,all,trials,dsrApproxPct:dsr,decay,pboWarning,basis:'70/30 chronological split by entry date, train purged of trades open at split; DSR is an approximation, PBO is a warning heuristic not CSCV'};
+  }
+  function marginSkip101(trades,capital){
+    const cap=fin101(capital); if(!(cap>0))return{available:false,reason:'Enter capital to simulate margin skips',skipped:[],taken:0};
+    const rows=(Array.isArray(trades)?trades:[]).slice().sort((a,b)=>String(a.entryDate||a.entry||a.date||'').localeCompare(String(b.entryDate||b.entry||b.date||'')));
+    const open=[],skipped=[];let taken=0,peakUsed=0,realized=0,takenTotal=0,foregoneTotal=0;
+    rows.forEach((t,i)=>{
+      const entry=String(t.entryDate||t.entry||t.date||''),exit=String(t.exitDate||t.expiry||t.exit||entry);
+      for(let j=open.length-1;j>=0;j--)if(open[j].exit<entry){realized+=open[j].pnl||0;open.splice(j,1);}
+      const margin=fin101(t.margin??t.marginPerSet??t.capitalRequired??t.investment);
+      if(margin===null||margin<=0){skipped.push({index:i,entry,strategy:t.strategy||t.name||'',reason:'margin unknown — not assumed'});return;}
+      const used=open.reduce((s,o)=>s+o.margin,0);
+      if(used+margin>cap+realized){skipped.push({index:i,entry,strategy:t.strategy||t.name||'',margin,used,available:cap+realized-used,capital:cap,foregonePnl:fin101(t.pnl),reason:'margin exceeds free capital'});foregoneTotal+=fin101(t.pnl)||0;return;}
+      open.push({exit,margin,pnl:fin101(t.pnl)||0});taken++;takenTotal+=fin101(t.pnl)||0;peakUsed=Math.max(peakUsed,used+margin);
+    });
+    return{available:true,capital:cap,taken,skipped,skipCount:skipped.length,peakUsed,takenTotal,foregoneTotal,basis:'est. margin per set, overlapping trades hold capital until exit; not broker SPAN'};
+  }
+  function shareRun101(payload){
+    const clean={schema:'nifty-builder-share-v1',build:'adjust101',createdAt:new Date().toISOString(),
+      strategyName:String(payload?.strategyName||'custom').slice(0,120),expiry:String(payload?.expiry||'').slice(0,30),
+      spot:fin101(payload?.spot),legs:(Array.isArray(payload?.legs)?payload.legs:[]).slice(0,24).map(l=>({action:l.action==='SELL'?'SELL':'BUY',type:['CE','PE','FUT'].includes(l.type)?l.type:'CE',strike:fin101(l.strike),qty:Math.max(1,Math.min(100,Math.floor(Number(l.qty)||1))),expiry:String(l.expiry||payload?.expiry||'').slice(0,30),entryPrice:fin101(l.entryPrice)})),
+      backtest:payload?.backtest?{label:String(payload.backtest.label||'').slice(0,120),trades:fin101(payload.backtest.trades),total:fin101(payload.backtest.total),winRate:fin101(payload.backtest.winRate),measure:String(payload.backtest.measure||'').slice(0,120)}:null,
+      note:'Shareable research JSON — no secrets, no order. Verify live prices/margin before any trade.'};
+    return clean;
+  }
+  function validateShare101(obj){
+    if(!obj||typeof obj!=='object'||obj.schema!=='nifty-builder-share-v1')return{ok:false,reason:'Not a nifty-builder-share-v1 file'};
+    if(!Array.isArray(obj.legs)||!obj.legs.length||obj.legs.length>24)return{ok:false,reason:'Legs missing or too many'};
+    for(const l of obj.legs){if(!['BUY','SELL'].includes(l.action)||!['CE','PE','FUT'].includes(l.type)||!(Number(l.strike)>0)||!(Number(l.qty)>0))return{ok:false,reason:'Invalid leg in share file'};}
+    const text=JSON.stringify(obj); if(text.length>200000)return{ok:false,reason:'Share file too large'};
+    if(/"(api[_-]?key|password|secret|token)"\s*:/i.test(text))return{ok:false,reason:'Share file contains secret-like fields — refused'};
+    return{ok:true,value:shareRun101(obj)};
+  }
+
   return {
+    scenarioHeatmap101, volContext101, gexProfile101, robustness101, marginSkip101, shareRun101, validateShare101,
     oiContext, anchorCallOiBE, pcrBand,
     CONFIG,
     FEES,

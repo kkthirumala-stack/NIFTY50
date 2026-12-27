@@ -1255,3 +1255,42 @@ test('adjust98 optimizer leg finder: diagnostics, provenance, costs, cash, payof
   assert.match(diag.nearest[0].reasons.join(';'), /too near/);
   assert.ok(diag.nearest[1].reasons.length >= 3, 'multiple reasons named');
 });
+
+test('adjust101 scenario heatmap spot x IV x days', () => {
+  const legs=[{action:'BUY',type:'CE',strike:25500,qty:1,entryPrice:300},{action:'SELL',type:'CE',strike:26000,qty:1,entryPrice:120}];
+  const h=P.scenarioHeatmap101(legs,25280,65,0.13,[38/365.25,38/365.25]);
+  assert.equal(h.slices.length,3); assert.equal(h.slices[0].rows.length,5); assert.equal(h.slices[0].rows[0].cells.length,3);
+  assert.ok(h.slices.every(s=>s.rows.every(r=>r.cells.every(c=>Number.isFinite(c.pnl)))));
+  assert.match(h.basis,/model/);
+});
+test('adjust101 vol context labels and unavailable term/skew', () => {
+  const series=Array.from({length:80},(_,i)=>({spot:25000+i*10}));
+  const v=P.volContext101({iv:0.14,ivHistory:Array.from({length:50},(_,i)=>0.10+i*0.001),series,spot:25280,years:38/365,ivSource:'chain last close'});
+  assert.ok(v.ivRank>0&&v.ivPercentile>0&&v.hv20!==null&&v.vrp!==null&&v.expectedMove.move>0);
+  assert.equal(v.term,null); assert.match(v.labels.term,/unavailable/);
+});
+test('adjust101 GEX profile, flip scan, coverage guard', () => {
+  const rows=Array.from({length:21},(_,i)=>({strike:24000+i*100,callOi:i>10?2000:200,putOi:i<10?2000:200,callIv:13,putIv:13}));
+  const g=P.gexProfile101(rows,25000,0.1,65);
+  assert.equal(g.available,true); assert.ok(Number.isFinite(g.totalGex)); assert.equal(g.callWall.strike,25100);
+  assert.match(g.basis,/assumed/);
+  assert.equal(P.gexProfile101(rows.map(r=>({...r,callIv:0,putIv:0})),25000,0.1,65).available,false);
+  assert.equal(P.gexProfile101(rows,25000,0,65).available,false);
+});
+test('adjust101 robustness split DSR PBO warning', () => {
+  const trades=Array.from({length:40},(_,i)=>({entryDate:'2025-'+String(1+Math.floor(i/28)).padStart(2,'0')+'-'+String(1+i%28).padStart(2,'0'),pnl:i<28?1000+(i%5)*100:-800}));
+  const r=P.robustness101(trades,{trials:500});
+  assert.equal(r.available,true); assert.equal(r.train.n,28); assert.equal(r.validation.n,12);
+  assert.ok(r.dsrApproxPct>=0&&r.dsrApproxPct<=100); assert.match(r.pboWarning,/HIGH|MEDIUM|No strong/);
+});
+test('adjust101 margin skip log overlapping capital', () => {
+  const trades=[{entryDate:'2026-01-01',exitDate:'2026-02-15',strategy:'A',margin:600000},{entryDate:'2026-01-08',exitDate:'2026-02-22',strategy:'B',margin:600000},{entryDate:'2026-03-01',exitDate:'2026-04-15',strategy:'C',margin:600000}];
+  const m=P.marginSkip101(trades,1000000);
+  assert.equal(m.taken,2); assert.equal(m.skipCount,1); assert.equal(m.skipped[0].strategy,'B');
+});
+test('adjust101 share JSON validate refuses secrets', () => {
+  const s=P.shareRun101({strategyName:'Test',expiry:'02-Feb-2027',spot:25280,legs:[{action:'BUY',type:'CE',strike:25500,qty:1,entryPrice:300}]});
+  assert.equal(P.validateShare101(s).ok,true);
+  assert.equal(P.validateShare101({...s,apiKey:'x'}).ok,false);
+  assert.equal(P.validateShare101({schema:'x'}).ok,false);
+});
