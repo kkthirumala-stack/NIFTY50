@@ -1214,3 +1214,44 @@ test('adjust93: roll-out preserves hedge gap, mixed-expiry eval, slippage costs'
   assert.ok(evSlip.estCosts > evNoSlip.estCosts, 'default 0.5pt slippage in roll costs');
   assert.ok(Math.abs((evSlip.estCosts - evNoSlip.estCosts) - 8 * 65 * 0.5) < 1e-6, 'qty-weighted slippage');
 });
+
+test('adjust98 optimizer leg finder: diagnostics, provenance, costs, cash, payoff preview', () => {
+  const legs = [
+    { action: 'BUY', type: 'CE', strike: 25900, qty: 1 },
+    { action: 'SELL', type: 'CE', strike: 26400, qty: 4 },
+    { action: 'BUY', type: 'CE', strike: 26900, qty: 3 }];
+  const prices = [266.39, 157.76, 24.26];
+  const sources = [
+    { modeled: false, source: 'last-close' },
+    { modeled: false, executable: true, spread: 2.5 },
+    { modeled: true, source: 'model' }];
+  const ev = P.evaluateCandidate(legs, { spot: 25280, lotSize: 65, vol: 0.144, yearsList: [38 / 365, 38 / 365, 38 / 365],
+    priceFor: (l) => { const i = legs.findIndex((x) => x.strike === l.strike); return { price: prices[i], ...sources[i] }; } });
+  assert.equal(ev.sourceCounts.lastClose, 1, 'last-close not lumped as live');
+  assert.equal(ev.sourceCounts.executable, 1);
+  assert.equal(ev.sourceCounts.model, 1);
+  assert.equal(ev.sourceCounts.live, 0, 'no live claim on last-close/executable/model mix');
+  assert.equal(ev.maxSpread, 2.5);
+  assert.equal(ev.defined, true);
+  assert.ok(ev.entryCosts > 0, 'entry costs estimated');
+  assert.ok(Math.abs(ev.maxProfitAfterEntryCosts - (ev.maxProfit - ev.entryCosts)) < 1e-9, 'maxP after entry costs');
+  assert.ok(Math.abs(ev.netPremiumAfterEntryCosts - (ev.netPremium - ev.entryCosts)) < 1e-9);
+  assert.equal(ev.peakCash7Sets, ev.margin * 7, 'peak 7 concurrent sets');
+  assert.equal(ev.avgCash6Sets, ev.margin * 6);
+  assert.ok(ev.payoffPreview.length >= 5 && ev.payoffPreview.every((pt) => Number.isFinite(pt.pnl)), 'payoff preview points');
+  assert.ok(ev.payoffPreview.some((pt) => Math.abs(pt.spot - 25280) <= 1), 'preview includes spot');
+
+  const f = { minBeDist: 1300, maxBeDist: 1500, minMaxProfit: 15000, requireCredit: true, definedOnly: true };
+  const near = { nearestBeDist: 1250, maxProfit: 20000, maxLoss: -30000, netPremium: 5000 };
+  const far = { nearestBeDist: 900, maxProfit: 5000, maxLoss: null, netPremium: -1000, upsideUnlimited: true };
+  const pass = { nearestBeDist: 1400, maxProfit: 20000, maxLoss: -30000, netPremium: 5000 };
+  const diag = P.optimizerDiagnostics([far, near, pass], f, { limit: 5 });
+  assert.equal(diag.total, 3); assert.equal(diag.pass, 1);
+  assert.equal(diag.failCounts.beTooNear, 2);
+  assert.equal(diag.failCounts.maxProfit, 1);
+  assert.equal(diag.failCounts.credit, 1);
+  assert.equal(diag.failCounts.defined, 1);
+  assert.equal(diag.nearest[0].candidate, near, 'closest miss first');
+  assert.match(diag.nearest[0].reasons.join(';'), /too near/);
+  assert.ok(diag.nearest[1].reasons.length >= 3, 'multiple reasons named');
+});

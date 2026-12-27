@@ -2620,7 +2620,7 @@ html,body{max-width:100%;overflow-x:clip}
 @media(max-width:900px){.main-tabs{top:0}.embed-wrap{min-height:360px!important;height:calc(100vh - 170px)!important}}
 @media(max-width:420px){[id^="mainPanel-"] div[style*="minmax(320px"]{grid-template-columns:1fr!important}} /* audit88 narrow dashboard grids */
 </style>
-<style id="clarity97">/* adjust97 clarity: hierarchy, readable tables, no truncation/overlap */
+<style id="clarity97">#strikeOptimizerPanel,#section-algo{grid-column:1/-1;width:100%;max-width:100%;box-sizing:border-box;scroll-margin-top:190px}#section-algo .doc-body{max-height:none!important;overflow:visible!important}#strikeOptimizerPanel .table-wrap,#section-algo .table-wrap{overflow-x:auto;max-width:100%;scroll-padding-right:150px}#strikeOptimizerPanel table,#section-algo table{min-width:980px;width:100%}#strikeOptimizerPanel td,#section-algo td{white-space:normal;overflow-wrap:anywhere}body{padding-bottom:150px}.ux32-top,.ux32-help{opacity:.55}.ux32-top:hover,.ux32-help:hover,.ux32-top:focus-visible,.ux32-help:focus-visible{opacity:1}.opt98-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}.opt98-card{border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--panel)}.opt98-card .k{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.opt98-card .v{font-size:15px;font-weight:800}.opt98-card .s{font-size:10.5px;color:var(--muted)}/* adjust97 clarity: hierarchy, readable tables, no truncation/overlap */
 body{font-size:14px;line-height:1.45}.panel,.board{margin:14px 0;padding:14px;border-radius:12px}
 .panel-head,h2,h3{letter-spacing:.01em}.panel-head{font-size:16px;font-weight:800;margin-bottom:10px}
 table{border-collapse:collapse}th,td{padding:7px 9px;vertical-align:top}th{white-space:normal}
@@ -2838,8 +2838,8 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
         </div>
       </summary>
       <div class="feature-grid">
-        <a href="#algo" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-algo');" title="Trade finder algorithm">
-          <span class="f-title">Strategy Finder</span>
+        <a href="#algo" class="feature-card primary" onclick="event.preventDefault(); switchTab('section-algo');" title="Leg Finder algorithm">
+          <span class="f-title">Leg Finder</span>
           <span class="f-sub">Filter by view, risk bias, POP%</span>
         </a>
         <a href="#market" class="feature-card secondary" onclick="event.preventDefault(); switchTab('dashStrip');" title="Market overview — spot, VIX, PCR, IV share (chain), Max Pain">
@@ -3822,7 +3822,7 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
                  ~model otherwise) — never backtest results. Validated
                  card figures apply to a card's exact strikes only. -->
             <details id="strikeOptimizerPanel" style="margin:10px 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--card);">
-              <summary style="cursor:pointer; font-weight:700; font-size:13px;">Strike Optimizer — search strike shifts for the loaded structure (~model scores, not backtested) <span id="optExpirySummary" style="color:var(--teal);"></span></summary>
+              <summary style="cursor:pointer; font-weight:700; font-size:13px;">Optimizer Leg Finder — search strike shifts for the loaded structure (~model scores, not backtested; gate ≥75% + profitable in Backtest) <span id="optExpirySummary" style="color:var(--teal);"></span></summary>
               <div id="optExpiryLine" style="font-size:12px; font-weight:700; margin:8px 0 2px;">Expiry: load a strategy to see its expiry date.</div>
               <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
                 <label class="field tight"><span>Strategy</span>
@@ -3893,7 +3893,7 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
                     <option value="theta">Highest theta (₹/day)</option>
                     <option value="delta">Delta closest to 0</option>
                   </select></label>
-                <label class="field tight"><span>Custom shift (pts)</span><input id="rollCustomShift" type="number" step="50" value="0" style="width:80px;"></label>
+                <label class="field tight"><span>Custom roll shift (pts; + up / − down, 0 = none)</span><input id="rollCustomShift" type="number" step="50" value="0" style="width:80px;"></label>
                 <label class="field tight"><span>Wing width (pts)</span><input id="rollWingWidth" type="number" min="50" step="50" value="500" style="width:80px;"></label>
               </div>
               <div id="rollBody" style="font-size:12px;">Load a strategy (or save/monitor a paper trade) to compare hold / close / roll / hedge actions.</div>
@@ -5926,11 +5926,11 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
         </div>
       </details>
 
-      <!-- Collapsible 13: Options Algorithm / Trade Finder -->
-      <details class="board extra" id="section-algo" aria-label="Options Algorithm Trade Finder" data-tier="advanced">
-        <summary><span> Options Algorithm / Trade Finder</span></summary>
+      <!-- Collapsible 13: Leg Finder -->
+      <details class="board extra" id="section-algo" aria-label="Leg Finder" data-tier="advanced">
+        <summary><span> Leg Finder</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
-          <h3>Strategy Opportunity Finder</h3>
+          <h3>Leg Finder — exact legs, priced (not backtested)</h3>
           <p class="muted" style="font-size:11px;">Scan for option trading opportunities based on market view, risk bias, and directional bias. Returns pre-configured multi-leg strategies matching your criteria.</p>
           <div class="rule-grid">
             <label class="field tight"><span>Market View</span><select id="algoView" style="min-width:160px;"><option value="neutral">Neutral / Range-bound</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="volatile">High Volatility Expected</option><option value="lowvol">Low Volatility Expected</option></select></label>
@@ -6365,7 +6365,7 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
     <footer class="footnote">
       NIFTY Strategy Builder is an educational decision-support tool. It does not provide financial or investment advice and does not execute real-money brokerage orders. Market data from the NSE India bridge — check the freshness chip (live / last close / cached).
       <br>More tools: <a href="#paper" onclick="event.preventDefault(); switchTab('paperTradeDeck');">Paper Trading</a> · <a href="#surface" onclick="event.preventDefault(); switchTab('section-surface');">Volatility Surface</a> · <a href="#quant" onclick="event.preventDefault(); switchTab('section-quant');">Quant Engine</a> · <a href="#payoff" onclick="event.preventDefault(); switchTab('viewPayoff');">Payoff Chart</a>
-      <br><span id="footerBuild93"></span> · <span id="refreshDiag94">Refresh guard adjust97: market-closed/stale periodic repaint paused (clock + user-started Play/simulator/quotes-gate only)</span><br>Free and open — built on real NSE end-of-day data (daily-history source, range and observed/carried counts named in the Backtest panel). Source: github.com/kkthirumala-stack/NIFTY50 · Contact: kkthirumala@gmail.com
+      <br><span id="footerBuild93"></span> · <span id="refreshDiag94">Refresh guard adjust98: market-closed/stale periodic repaint paused (clock + user-started Play/simulator/quotes-gate only)</span><br>Free and open — built on real NSE end-of-day data (daily-history source, range and observed/carried counts named in the Backtest panel). Source: github.com/kkthirumala-stack/NIFTY50 · Contact: kkthirumala@gmail.com
     </footer>
   </div>
 
@@ -10701,6 +10701,49 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
       const signedMoney = (v) => v === null || v === undefined || !Number.isFinite(v) ? '--'
         : (v >= 0 ? '+' : '') + formatMoney(v);
       const legsTxt = (legs) => { const mixed = new Set(legs.map((l) => legExpiry(l)).filter(Boolean)).size > 1; return legs.map((l) => `${escOptRoll(l.action)} ${escOptRoll(l.qty)}x ${format(l.strike, 0)} ${escOptRoll(l.type)}${mixed ? ' @ ' + escOptRoll(legExpiry(l)) : ''}`).join(' · '); };
+      // adjust98: provenance / payoff preview / summary cards — shared by
+      // Optimizer Leg Finder and Leg Finder so both label identically.
+      const provenanceTxt98 = (ev) => {
+        const c = ev.sourceCounts || {};
+        const bits = [];
+        if (c.executable) bits.push(`executable bid/ask ${c.executable}`);
+        if (c.live) bits.push(`live ${c.live}`);
+        if (c.lastClose) bits.push(`~last close ${c.lastClose}`);
+        if (c.cached) bits.push(`~cached ${c.cached}`);
+        if (c.manual) bits.push(`manual ${c.manual}`);
+        if (c.model) bits.push(`~model ${c.model}`);
+        if (c.unknown) bits.push(`unknown ${c.unknown}`);
+        return (bits.join(' · ') || pricingTxt(ev.liveCount, ev.modeledCount))
+          + (ev.maxSpread != null ? ` · max spread ${Number(ev.maxSpread).toFixed(2)}` : '');
+      };
+      const payoffPreviewHtml98 = (ev) => {
+        const pts = ev.payoffPreview || [];
+        if (!pts.length) return '';
+        const cells = pts.map((pt) => `<td class="num">${format(pt.spot, 0)}<br><strong class="${pt.pnl >= 0 ? 'positive' : 'negative'}">${signedMoney(pt.pnl)}</strong></td>`).join('');
+        return `<div style="margin-top:4px;"><strong>Payoff preview</strong> <span class="muted">(${escOptRoll(ev.statsBasis || 'expiry')} basis, gross of exit costs; spots −2σ/−1σ/spot/+1σ/+2σ + breakevens)</span><div class="table-wrap"><table class="payoff-table" style="font-size:10.5px;"><tbody><tr>${cells}</tr></tbody></table></div></div>`;
+      };
+      const cashHint98 = (ev) => ev.margin == null ? '--'
+        : `${formatMoney(ev.margin)} est./set<br><span class="muted">peak 7 sets ${formatMoney(ev.peakCash7Sets)} · avg 6 ${formatMoney(ev.avgCash6Sets)} (weekly overlap, est. margin ≠ broker SPAN)</span>`;
+      const afterCosts98 = (v) => v == null ? '' : `<br><span class="muted">${signedMoney(v)} after entry costs*</span>`;
+      const optCards98 = (cards) => `<div class="opt98-cards">${cards.map((c) => `<div class="opt98-card"><div class="k">${escOptRoll(c[0])}</div><div class="v">${c[1]}</div><div class="s">${escOptRoll(c[2] || '')}</div></div>`).join('')}</div>`;
+      const beBandTxt98 = (lo, hi) => lo == null && hi == null ? 'BE filter off'
+        : lo != null && hi != null ? `nearest BE ${lo}–${hi} pts from spot`
+        : lo != null ? `nearest BE ≥ ${lo} pts from spot` : `nearest BE ≤ ${hi} pts from spot`;
+      // adjust98: ONE BE/MaxP filter, two panels — keep inputs synced so
+      // Optimizer and Leg Finder can never silently disagree.
+      const syncFilterPair98 = (a, b) => {
+        const ea = document.getElementById(a), eb = document.getElementById(b);
+        if (!ea || !eb || ea.dataset.sync98) return;
+        ea.dataset.sync98 = eb.dataset.sync98 = '1';
+        ea.addEventListener('input', () => { eb.value = ea.value; });
+        eb.addEventListener('input', () => { ea.value = eb.value; });
+      };
+      const syncLegFinderFilters98 = () => {
+        syncFilterPair98('optMinBeDist', 'algoMinBeDist');
+        syncFilterPair98('optMaxBeDist', 'algoMaxBeDist');
+        syncFilterPair98('optMinMaxProfit', 'algoMinMaxProfit');
+      };
+      const setSyncedFilter98 = (ids, v) => ids.forEach((id) => { const e = document.getElementById(id); if (e) e.value = v; });
       // Name of a validated card whose exact strikes (anchor + stored
       // offsets, same action/type/qty multiset) the candidate equals.
       function validatedCardMatch(candLegs) {
@@ -10846,9 +10889,43 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
         const filtered50 = evaluated.filter(profitOk50);
         const profitFilteredOut50 = evaluated.length - filtered50.length;
         if (!filtered50.length) {
-          __optResults = [];
-          body.innerHTML = `<div class="negative" style="font-weight:700;">No optimizer candidate passes the max/min profit filter</div>`
-            + `<div class="muted" style="font-size:11px; margin-top:4px;">Searched ${gen.considered.toLocaleString('en-IN')} strike sets, ${evaluated.length.toLocaleString('en-IN')} scored, all ${profitFilteredOut50.toLocaleString('en-IN')} filtered out by Max Profit ≥ ${optMinMaxProfit50 == null ? 'off' : formatMoney(optMinMaxProfit50)} / Min Profit ≥ ${optMinMinProfit50 == null ? 'off' : formatMoney(optMinMinProfit50)} / Nearest BE ${optMinBeDist88 == null ? 'off' : optMinBeDist88 + ' pts'}–${optMaxBeDist88 == null ? 'off' : optMaxBeDist88 + ' pts'} from spot, net CREDIT &gt; 0 required when a BE bound is set (debit candidates excluded by the BE filter)${optDefinedOnly88 ? ', defined risk only' : ''} (expiry extremes at current spot/IV, ~model where marked; research filter, not validated). Relax a bound or clear it (empty = off), then re-run.</div>`;
+          // adjust98: near-miss explanation — which filter killed how
+          // many, and the closest candidates with exact legs + reasons.
+          const diag98 = PayoffMath.optimizerDiagnostics(evaluated, {
+            minBeDist: optMinBeDist88, maxBeDist: optMaxBeDist88,
+            minMaxProfit: optMinMaxProfit50, minMinProfit: optMinMinProfit50,
+            requireCredit: optMinBeDist88 != null || optMaxBeDist88 != null,
+            definedOnly: optDefinedOnly88 }, { limit: 5 });
+          __optResults = diag98.nearest.map((m) => ({ ...m.candidate, nearMissReasons98: m.reasons }));
+          __optSignature = legsSignature(state.legs); window.__optRunSpot43 = spot;
+          __optRunExpiry = chosenExpiry;
+          const fc98 = diag98.failCounts;
+          const failTxt98 = [
+            fc98.beTooNear ? `BE too near ${fc98.beTooNear.toLocaleString('en-IN')}` : '',
+            fc98.beTooFar ? `BE too far ${fc98.beTooFar.toLocaleString('en-IN')}` : '',
+            fc98.noBe ? `no BE ${fc98.noBe.toLocaleString('en-IN')}` : '',
+            fc98.maxProfit ? `max profit below floor ${fc98.maxProfit.toLocaleString('en-IN')}` : '',
+            fc98.minProfit ? `max loss below floor ${fc98.minProfit.toLocaleString('en-IN')}` : '',
+            fc98.credit ? `not credit-positive ${fc98.credit.toLocaleString('en-IN')}` : '',
+            fc98.defined ? `unlimited tail ${fc98.defined.toLocaleString('en-IN')}` : ''
+          ].filter(Boolean).join(' · ');
+          const nearRows98 = __optResults.map((s, i) => `<tr><td>${legsTxt(s.legs)}<br><span class="muted" style="font-size:10.5px;">${escOptRoll(s.label || '')} · ${s.defined ? 'defined risk' : '<strong style="color:var(--amber)">TAIL RISK (unlimited)</strong>'} · ${escOptRoll(provenanceTxt98(s))}</span>${payoffPreviewHtml98(s)}</td>`
+            + `<td class="num">${s.nearestBeDist == null ? 'no BE' : Math.round(s.nearestBeDist).toLocaleString('en-IN') + ' pts'}</td>`
+            + `<td class="num">${signedMoney(s.netPremium)}${afterCosts98(s.netPremiumAfterEntryCosts)}</td>`
+            + `<td class="num">${maxTxt(s.maxProfit, tailUnl82(s.legs).profit, s.maxLoss)}${afterCosts98(s.maxProfitAfterEntryCosts)}</td>`
+            + `<td class="num">${maxTxt(s.maxLoss, tailUnl82(s.legs).loss, s.maxProfit)}</td>`
+            + `<td class="num">${cashHint98(s)}</td>`
+            + `<td class="negative">${escOptRoll((s.nearMissReasons98 || []).join('; '))}</td>`
+            + `<td><button class="btn small" type="button" data-opt-load="${i}" title="Load these exact legs anyway — they FAIL the current filter">Load near-miss</button> <button class="btn small primary" type="button" data-opt-backtest="${i}">Backtest</button></td></tr>`).join('');
+          body.innerHTML = `<div class="negative" style="font-weight:700;">No optimizer candidate passes ${(optMinBeDist88 === 1300 && optMaxBeDist88 === 1500 && optMinMaxProfit50 === 15000) ? 'the BE 1300–1500 + MaxP ≥ ₹15,000 preset' : 'the current filters (' + beBandTxt98(optMinBeDist88, optMaxBeDist88) + (optMinMaxProfit50 == null ? '' : ', Max Profit ≥ ' + formatMoney(optMinMaxProfit50)) + (optDefinedOnly88 ? ', defined risk only' : '') + ')'}</div>`
+            + optCards98([
+                ['Searched', gen.considered.toLocaleString('en-IN') + ' sets', gen.grid],
+                ['Scored', evaluated.length.toLocaleString('en-IN'), unpriced + ' unpriced, ' + gen.rejected.toLocaleString('en-IN') + ' rejected'],
+                ['Pass', '0', 'filter is a hard gate — not relaxed for you'],
+                ['Nearest BE in search', (() => { const ds = evaluated.map((e) => e.nearestBeDist).filter((d) => d != null); return ds.length ? Math.round(Math.min(...ds)).toLocaleString('en-IN') + '–' + Math.round(Math.max(...ds)).toLocaleString('en-IN') + ' pts' : 'none'; })(), 'try wider Search range / different expiry']
+              ])
+            + `<div class="muted" style="font-size:11px; margin-top:4px;">All ${profitFilteredOut50.toLocaleString('en-IN')} filtered out by Max Profit ≥ ${optMinMaxProfit50 == null ? 'off' : formatMoney(optMinMaxProfit50)} / Min Profit ≥ ${optMinMinProfit50 == null ? 'off' : formatMoney(optMinMinProfit50)} / ${beBandTxt98(optMinBeDist88, optMaxBeDist88)}, net CREDIT &gt; 0 required when a BE bound is set${optDefinedOnly88 ? ', defined risk only' : ''}. Fail counts (a candidate can fail several): ${escOptRoll(failTxt98 || 'none')}. Research filter, not validated. Relax a bound, widen Search range, or clear BE (empty = off), then re-run. *After entry costs = gross − est. entry costs only (exit costs excluded).</div>`
+            + (nearRows98 ? `<div style="font-weight:700; margin:8px 0 4px;">Nearest misses — these FAIL the filter above (shown so you can see how close the search got)</div><div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">Exact legs</th><th scope="col" class="num">Nearest BE</th><th scope="col" class="num">Net credit</th><th scope="col" class="num">Max Profit</th><th scope="col" class="num">Max Loss</th><th scope="col" class="num">Margin / cash</th><th scope="col">Why it failed</th><th scope="col"></th></tr></thead><tbody>${nearRows98}</tbody></table></div>` : '');
           return;
         }
         const ranked = PayoffMath.rankCandidates(filtered50, criterion, weights);
@@ -10887,18 +10964,18 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
                 return `<tr><td><strong>${escOptRoll(l.action)} ${escOptRoll(l.qty)}× ${escOptRoll(l.type)} ${format(l.strike, 0)}</strong></td><td>${legExpiry(l) ? escOptRoll(legExpiry(l)) : '--'}</td><td class="num">${Number(l.entryPrice || 0).toFixed(2)}</td><td class="num">${dist50 >= 0 ? '+' : ''}${Math.round(dist50)} pts (${(dist50 / spot * 100).toFixed(1)}%)</td><td class="num">${g50 ? (g50.delta * mult50).toFixed(0) : '--'}</td><td class="num">${g50 ? formatMoney(g50.theta * mult50) : '--'}</td><td class="num">${contrib50 >= 0 ? '+' : ''}${formatMoney(contrib50)}</td></tr>`;
               }).join('')
             + `<tr style="font-weight:800;"><td>Net</td><td></td><td class="num"></td><td class="num"></td><td class="num">${Number(s.delta || 0).toFixed(0)}</td><td class="num">${formatMoney(s.theta || 0)}</td><td class="num">${signedMoney(s.netPremium)}</td></tr></tbody></table></div>`
-            + `<div><strong>Max profit</strong> ${maxTxt(s.maxProfit, tailUnl82(s.legs).profit, s.maxLoss)} · <strong>min profit (max loss)</strong> ${maxTxt(s.maxLoss, tailUnl82(s.legs).loss, s.maxProfit)}</div></details></td>`
+            + `<div><strong>Max profit</strong> ${maxTxt(s.maxProfit, tailUnl82(s.legs).profit, s.maxLoss)} · <strong>min profit (max loss)</strong> ${maxTxt(s.maxLoss, tailUnl82(s.legs).loss, s.maxProfit)} · <strong>entry costs est.</strong> ${s.entryCosts == null ? '--' : formatMoney(s.entryCosts)} (exit excluded)</div>${payoffPreviewHtml98(s)}<div class="muted">Gate: NOT backtested — use Backtest; pass = ≥75% win + profitable after full costs (measure named there). POP here is ~model, not that win rate.</div></details></td>`
             + `<td class="num">${escOptRoll(expirySummaryText(s.legs))}</td>`
             + `<td class="num">${s.pop === null ? '--' : s.pop>=99.5 ? '— ≥99.5% suppressed' : s.pop.toFixed(1) + '%'}</td>`
-            + `<td class="num">${signedMoney(s.netPremium)}</td>`
+            + `<td class="num">${signedMoney(s.netPremium)}${afterCosts98(s.netPremiumAfterEntryCosts)}</td>`
             + (() => { const v = PayoffMath.creditVerdict(s, { lotSize: lot, sigma }); const col = v.grade === 'Good' ? 'var(--green)' : v.grade === 'Fair' ? 'var(--amber)' : 'var(--red)'; return `<td title="${escOptRoll(v.reason)} — heuristic, model-based, not validated"><strong style="color:${col}">${v.grade}</strong><br><span class="muted" style="font-size:10px;">${escOptRoll(v.reason)}</span></td>`; })()
-            + `<td class="num">${maxTxt(s.maxProfit, tailUnl82(s.legs).profit, s.maxLoss)}</td>`
-            + `<td class="num">${maxTxt(s.maxLoss, tailUnl82(s.legs).loss, s.maxProfit)}</td>`
+            + `<td class="num">${maxTxt(s.maxProfit, tailUnl82(s.legs).profit, s.maxLoss)}${afterCosts98(s.maxProfitAfterEntryCosts)}${s.returnOnMarginPct != null ? `<br><span class="muted">${s.returnOnMarginPct.toFixed(1)}% on margin est.</span>` : ''}</td>`
+            + `<td class="num">${maxTxt(s.maxLoss, tailUnl82(s.legs).loss, s.maxProfit)}${afterCosts98(s.maxLossAfterEntryCosts)}</td>`
             + `<td class="num">${s.rewardRisk === null ? '--' : s.rewardRisk.toFixed(2) + 'x'}</td>`
             + `<td class="num">${s.breakevens.length ? s.breakevens.map((be) => format(be, 0)).join(' / ') : '--'}${s.beSigma !== null ? `<br><span class="muted">${s.beSigma.toFixed(2)}σ nearest</span>` : ''}${s.nearestBeDist != null ? `<br><span class="muted">${Math.round(s.nearestBeDist).toLocaleString('en-IN')} pts nearest</span>` : ''}</td>`
-            + `<td class="num">${formatMoney(s.margin)} est.</td>`
+            + `<td class="num">${cashHint98(s)}</td>`
             + `<td class="num" title="${s.breakdown ? escOptRoll(Object.entries(s.breakdown).map(([k,v])=>k+' '+v.toFixed(1)).join(' · ')) : 'single-criterion score'}">${s.score===null||s.score===undefined?'--':(Number.isFinite(Number(s.score)) ? Number(s.score).toFixed(1) : 'Unlimited') /* adjust97 */}</td>`
-            + `<td class="num">${pricingTxt(s.liveCount, s.modeledCount)}</td>`
+            + `<td class="num">${escOptRoll(provenanceTxt98(s))}</td>`
             + `<td><button class="btn small" type="button" data-opt-load="${i}">Load legs</button> <button class="btn small primary" type="button" data-opt-backtest="${i}" title="Load this candidate as custom legs and open the historical simulator">Backtest</button></td></tr>`;
         }).join('');
         const bestCand = shown.find((x) => x.rank === 1) || shown[0];
@@ -10906,9 +10983,16 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
         const sumEl = document.getElementById('optSummaryLine');
         if (sumEl) sumEl.textContent = optimizerSummaryText(bestCand ? `best candidate ${pricingTxt(bestCand.liveCount, bestCand.modeledCount)} (per-row Pricing column)` : '');
         body.innerHTML = `<div id="optStatus" class="muted" style="font-size:11px; margin-bottom:6px;"></div>`
-          + `<div style="margin-bottom:6px;">Strategy <strong>${escOptRoll(state.activeTemplateName || 'custom legs')}</strong> · for expiry <strong>${escOptRoll(expirySummaryText(baseLegs))}</strong> · spot ${format(spot, 0)}. Searched <strong>${gen.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(gen.grid)}); ${gen.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} (★ = best by that criterion)${bestVerdict ? `; ★ net credit verdict: <strong>${bestVerdict.grade}</strong> (${escOptRoll(bestVerdict.reason)}) — heuristic, model-based, not validated` : ''}, ${escOptRoll(volTxt)}, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}.${(optMinMaxProfit50 != null || optMinMinProfit50 != null || optMinBeDist88 != null || optMaxBeDist88 != null) ? ` Profit filter: (research, ~model) Max Profit ≥ ${optMinMaxProfit50 == null ? 'off' : formatMoney(optMinMaxProfit50)} / Min Profit ≥ ${optMinMinProfit50 == null ? 'off' : formatMoney(optMinMinProfit50)} / Nearest BE ${optMinBeDist88 == null ? 'off' : optMinBeDist88 + ' pts'}–${optMaxBeDist88 == null ? 'off' : optMaxBeDist88 + ' pts'} from spot — ${profitFilteredOut50.toLocaleString('en-IN')} candidate(s) filtered out before ranking.` : ''} Max Profit / Max Loss (Min Profit) are expiry payoff extremes; Unlimited is never a window number.</div>`
+          + `<div style="margin-bottom:6px;">Strategy <strong>${escOptRoll(state.activeTemplateName || 'custom legs')}</strong> · for expiry <strong>${escOptRoll(expirySummaryText(baseLegs))}</strong> · spot ${format(spot, 0)}. Searched <strong>${gen.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(gen.grid)}); ${gen.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} (★ = best by that criterion)${bestVerdict ? `; ★ net credit verdict: <strong>${bestVerdict.grade}</strong> (${escOptRoll(bestVerdict.reason)}) — heuristic, model-based, not validated` : ''}, ${escOptRoll(volTxt)}, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}.${(optMinMaxProfit50 != null || optMinMinProfit50 != null || optMinBeDist88 != null || optMaxBeDist88 != null) ? ` Profit filter: (research, ~model) Max Profit ≥ ${optMinMaxProfit50 == null ? 'off' : formatMoney(optMinMaxProfit50)} / Min Profit ≥ ${optMinMinProfit50 == null ? 'off' : formatMoney(optMinMinProfit50)} / ${beBandTxt98(optMinBeDist88, optMaxBeDist88)} — ${profitFilteredOut50.toLocaleString('en-IN')} candidate(s) filtered out before ranking.` : ''} Max Profit / Max Loss (Min Profit) are expiry payoff extremes; Unlimited is never a window number.</div>`
+          + (bestCand ? optCards98([
+              ['Pass / scored', filtered50.length.toLocaleString('en-IN') + ' / ' + evaluated.length.toLocaleString('en-IN'), profitFilteredOut50.toLocaleString('en-IN') + ' filtered out (hard gate)'],
+              ['★ Nearest BE', bestCand.nearestBeDist == null ? 'no BE' : Math.round(bestCand.nearestBeDist).toLocaleString('en-IN') + ' pts', bestCand.beSigma == null ? '' : bestCand.beSigma.toFixed(2) + 'σ from spot'],
+              ['★ Max profit', maxTxt(bestCand.maxProfit, tailUnl82(bestCand.legs).profit, bestCand.maxLoss), bestCand.maxProfitAfterEntryCosts == null ? 'gross of costs' : signedMoney(bestCand.maxProfitAfterEntryCosts) + ' after entry costs*'],
+              ['★ Cash (est.)', formatMoney(bestCand.margin) + '/set', 'peak 7 sets ' + formatMoney(bestCand.peakCash7Sets) + ' · margin ≠ broker SPAN'],
+              ['★ Pricing', escOptRoll(provenanceTxt98(bestCand)), 'per-row Pricing column for all rows']
+            ]) : '')
           + `<div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">#</th><th scope="col">Strikes</th><th scope="col" class="num">Expiry</th><th scope="col" class="num">POP ~model</th><th scope="col" class="num">Net credit (+) / debit (−)</th><th scope="col" title="Heuristic grade of the credit vs risk (credit/max-loss, credit vs 1σ expected move, POP, breakeven σ) — model-based, not validated">Credit verdict</th><th scope="col" class="num">Max Profit</th><th scope="col" class="num">Max Loss (Min Profit)</th><th scope="col" class="num">Reward/risk</th><th scope="col" class="num">Breakeven(s)</th><th scope="col" class="num">Margin</th><th scope="col" class="num" title="Balanced score breakdown on hover (POP/reward-risk/credit/safety/BE sigma contributions)">Score</th><th scope="col" class="num">Pricing</th><th scope="col"></th></tr></thead><tbody>${rows}</tbody></table></div>`
-          + `<div class="muted" style="font-size:11px; margin-top:6px;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. POP is a normal zero-drift ~model estimate, not a validated win rate. Loading strikes re-quotes entry prices live where available (~model otherwise) and loads as custom legs — no card management (PT/stop/conditional legs) is armed.</div>`;
+          + `<div class="muted" style="font-size:11px; margin-top:6px;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. POP is a normal zero-drift ~model estimate, not a validated win rate. *After entry costs deducts est. entry costs only (brokerage/STT/exchange/SEBI/stamp/GST; exit costs excluded) — filter floors above are gross. Loading strikes re-quotes entry prices live where available (~model otherwise) and loads as custom legs — no card management (PT/stop/conditional legs) is armed.</div>`;
       }
       function renderOptimizerStale() {
         const status = $('#optStatus');
@@ -10957,20 +11041,21 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
       }
       $('#optRunBtn')?.addEventListener('click', () => { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } });
       ['#optCriterion', '#optRange', '#optWPpop', '#optWReward', '#optWCredit', '#optWSafety', '#optWBe', '#optMinMaxProfit', '#optMinMinProfit', '#optMinBeDist', '#optMaxBeDist', '#optDefinedOnly'].forEach((sel) => {
-        $(sel)?.addEventListener('change', () => { if (__optResults.length) { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } } });
+        $(sel)?.addEventListener('change', () => { syncLegFinderFilters98(); if (state.legs.length) { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } } else { __optResults = []; const ob98 = $('#optBody'); if (ob98) ob98.innerHTML = '<div class="muted">Filters changed — previous results cleared. Load a strategy, then Run optimizer.</div>'; } });
       });
       $('#optBePresetBtn')?.addEventListener('click', () => {
         try {
           const set88 = (sel, v) => { const el = $(sel); if (el) el.value = v; };
-          set88('#optMinBeDist', '1300'); set88('#optMaxBeDist', '1500'); set88('#optMinMaxProfit', '15000'); /* adjust97 preset must not silently check defined-only (0/305 on uncapped) */
+          setSyncedFilter98(['optMinBeDist','algoMinBeDist'],'1300'); setSyncedFilter98(['optMaxBeDist','algoMaxBeDist'],'1500'); setSyncedFilter98(['optMinMaxProfit','algoMinMaxProfit'],'15000'); /* adjust97 preset must not silently check defined-only (0/305 on uncapped) */
           if (state.legs.length) runStrikeOptimizer();
           else { const ob88 = $('#optBody'); if (ob88) ob88.innerHTML = '<div class="muted" style="font-size:11px;">BE 1300–1500 preset set: Nearest BE 1300–1500 pts from spot and Max Profit ≥ ₹15,000 per set (research/model filter, not validated). No legs loaded yet — load a strategy, then Run optimizer.</div>'; }
         } catch (e) { console.warn('optBePreset failed:', e); }
       });
       // BE filter defaults 1300-1500 (also value= attrs; JS covers restored DOM).
       [['#optMinBeDist','1300'],['#optMaxBeDist','1500'],['#algoMinBeDist','1300'],['#algoMaxBeDist','1500'],['#algoMinMaxProfit','15000']].forEach(([sel89,v89])=>{const e89=$(sel89); if(e89 && e89.value==='') e89.value=v89;});
-      $('#optBeClearBtn')?.addEventListener('click', () => { const a=$('#optMinBeDist'),b=$('#optMaxBeDist'); if(a)a.value=''; if(b)b.value=''; if (__optResults.length && state.legs.length) { try { runStrikeOptimizer(); } catch(e){ console.warn('optBeClear failed:',e); } } });
-      $('#optBeResetBtn')?.addEventListener('click', () => { const a=$('#optMinBeDist'),b=$('#optMaxBeDist'); if(a)a.value='1300'; if(b)b.value='1500'; if (state.legs.length) { try { runStrikeOptimizer(); } catch(e){ console.warn('optBeReset failed:',e); } } });
+      syncLegFinderFilters98();
+      $('#optBeClearBtn')?.addEventListener('click', () => { setSyncedFilter98(['optMinBeDist','algoMinBeDist'],''); setSyncedFilter98(['optMaxBeDist','algoMaxBeDist'],''); if (state.legs.length) { try { runStrikeOptimizer(); } catch(e){ console.warn('optBeClear failed:',e); } } else { __optResults=[]; const ob=$('#optBody'); if(ob) ob.innerHTML='<div class="muted">BE filter cleared (off). Load a strategy, then Run optimizer — previous results cleared, not stale.</div>'; } });
+      $('#optBeResetBtn')?.addEventListener('click', () => { setSyncedFilter98(['optMinBeDist','algoMinBeDist'],'1300'); setSyncedFilter98(['optMaxBeDist','algoMaxBeDist'],'1500'); if (state.legs.length) { try { runStrikeOptimizer(); } catch(e){ console.warn('optBeReset failed:',e); } } else { __optResults=[]; const ob=$('#optBody'); if(ob) ob.innerHTML='<div class="muted">BE filter reset to 1300–1500 pts. Load a strategy, then Run optimizer — previous results cleared, not stale.</div>'; } });
       $('#optStrategySearch')?.addEventListener('input', () => { try { renderOptimizerControls(); } catch (e) { console.warn('renderOptimizerControls failed:', e); } });
       $('#optStrategySelect')?.addEventListener('change', (e) => {
         try {
@@ -25113,7 +25198,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
       });
 
       /* ═══════════════════════════════════════════════════════════════════
-         OPSTRA-STYLE FEATURES — Vol Skew, Vol Surface, Simulator, Trade Finder, Futures
+         OPSTRA-STYLE FEATURES — Vol Skew, Vol Surface, Simulator, Leg Finder, Futures
          ═══════════════════════════════════════════════════════════════════ */
 
       // ── Volatility Skew Analysis ──
@@ -25917,7 +26002,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         window.addEventListener('load', initialize, { once: true });
       })();
 
-      // ── Options Algorithm / Trade Finder ──
+      // ── Leg Finder ──
       function findTradeOpportunities() {
         if (!state.chain) { document.getElementById('aiRecResult').innerHTML='<div class="src97">No chain loaded — AI heuristic unavailable. Refresh chain first; no recommendation on stale/model data.</div>'; toast('Load option chain first.'); return; } /* adjust97 */
         const view = $('#algoView').value;
@@ -25941,14 +26026,15 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         const years = timeToExpiryYearsFor(state.expiry);
         const vol = expiryAtmIvDecimal(state.expiry) ?? atmIvDecimal();
         const priceFor = cachedPriceFor();
-        const evaluated = allSetups() /* adjust97 current universe */.map(t => { /* audit88 algo finder: deleted excluded */
+        const pricedAll98 = allSetups() /* adjust97 current universe */.map(t => { /* audit88 algo finder: deleted excluded */
           if (!Array.isArray(t.legs) || !t.legs.length || t.legs.length > maxLegs) return null;
           const legs = t.legs.filter(d => Array.isArray(d) && (d[1] === 'CE' || d[1] === 'PE'))
             .map(d => ({ action: d[0], type: d[1], strike: anchor + Number(d[2]), qty: Number(d[3]) || 1, expiry: state.expiry }));
           if (legs.length !== t.legs.length) return null;
           const ev = PayoffMath.evaluateCandidate(legs, { spot, lotSize: lot, vol, yearsList: legs.map(() => years), priceFor });
           return ev ? { t, ev } : null;
-        }).filter(Boolean).filter(({ ev }) => {
+        }).filter(Boolean);
+        const evaluated = pricedAll98.filter(({ ev }) => {
           if (ev.pop === null || ev.pop >= 99.5 || ev.pop < minPop) return false; /* adjust96 POP guard: >=99.5 suppressed, never passes */
           const defined = !ev.upsideUnlimited && !ev.downsideUnlimited;
           if (risk === 'defined' && !defined) return false;
@@ -25980,37 +26066,60 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         const money = (v) => v === null || v === undefined ? 'Unlimited' : '₹' + Math.round(v).toLocaleString('en-IN');
         window.__algoCandidates96 = candidates; /* adjust96 exact evaluated legs for Load */
         body.innerHTML = candidates.length ? candidates.map(({ t, ev }, ci96) => `<tr>
-            <td><strong>${pfEsc(t.name)}</strong>${/Profit Breakout.*Hedge/.test(t.name) ? '<br><span class="negative"><b>' + pfEsc(window.__PB_WARN95 || '') + '</b></span>' : ''}<br><span class="muted">${ev.modeledCount ? '~model' : 'live/last-close'} pricing · expiry ${pfEsc(state.expiry || '--')}</span><br><span class="muted">${pfEsc(ev.legs.map((l) => l.action + ' ' + l.qty + '× ' + l.type + ' ' + Number(l.strike).toLocaleString('en-IN') + ' @₹' + Number(l.entryPrice || 0).toFixed(2)).join(' · '))}</span></td>
+            <td><strong>${pfEsc(t.name)}</strong>${/Profit Breakout.*Hedge/.test(t.name) ? '<br><span class="negative"><b>' + pfEsc(window.__PB_WARN95 || '') + '</b></span>' : ''}<br><span class="muted">${pfEsc(provenanceTxt98(ev))} · expiry ${pfEsc(state.expiry || '--')} · ${ev.defined ? 'defined risk' : 'TAIL RISK (unlimited)'}</span><br><span class="muted">${pfEsc(ev.legs.map((l) => l.action + ' ' + l.qty + '× ' + l.type + ' ' + Number(l.strike).toLocaleString('en-IN') + ' @₹' + Number(l.entryPrice || 0).toFixed(2)).join(' · '))}</span></td>
             <td class="num">${t.legs.length}</td>
             <td class="num">${ev.pop === null ? '--' : ev.pop >= 99.5 ? '— ≥99.5% suppressed' : ev.pop.toFixed(1) + '%'}</td>
-            <td class="num">₹${Math.round(ev.netPremium).toLocaleString('en-IN')}</td>
-            <td class="num positive">${money(ev.maxProfit)}</td>
-            <td class="num negative">${money(ev.maxLoss)}</td>
+            <td class="num">₹${Math.round(ev.netPremium).toLocaleString('en-IN')}${afterCosts98(ev.netPremiumAfterEntryCosts)}</td>
+            <td class="num positive">${money(ev.maxProfit)}${afterCosts98(ev.maxProfitAfterEntryCosts)}</td>
+            <td class="num negative">${money(ev.maxLoss)}${afterCosts98(ev.maxLossAfterEntryCosts)}<br><span class="muted">margin ${cashHint98(ev)}</span></td>
             <td class="num">${ev.breakevens.length ? ev.breakevens.map(be => Math.round(be).toLocaleString('en-IN')).join(' / ') : '--'}${ev.nearestBeDist != null ? `<br><span class="muted">${Math.round(ev.nearestBeDist).toLocaleString('en-IN')} pts nearest</span>` : '<br><span class="muted">no BE</span>'}<br><span class="muted">${(!ev.upsideUnlimited && !ev.downsideUnlimited) ? 'defined risk' : 'TAIL RISK (unlimited)'}</span></td>
-            <td><button class="btn small primary" data-algo-load96="${ci96}" style="padding:2px 6px; font-size:10px;">Load exact legs</button></td>
+            <td><button class="btn small primary" data-algo-load96="${ci96}" style="padding:2px 6px; font-size:10px;">Load exact legs</button> <button class="btn small" data-algo-backtest98="${ci96}" style="padding:2px 6px; font-size:10px;" title="Load exact legs and open historical simulator — gate ≥75% + profitable">Backtest</button><details style="font-size:10.5px;"><summary>Payoff preview</summary>${payoffPreviewHtml98(ev)}<div class="muted">Gate: NOT backtested here.</div></details></td>
           </tr>`).join('')
-          : `<tr><td colspan="8">No priced candidate passes these filters at the selected expiry — Nearest BE ${algoMinBe89 == null ? 'off' : algoMinBe89 + ' pts'}–${algoMaxBe89 == null ? 'off' : algoMaxBe89 + ' pts'} from spot, Max Profit ≥ ${algoMinMaxP89 == null ? 'off' : '₹' + algoMinMaxP89.toLocaleString('en-IN')}, Net Credit ≥ ${algoMinCredit89 == null ? 'off' : '₹' + algoMinCredit89.toLocaleString('en-IN')}. Relax/clear a bound (empty = off) or load that expiry chain. Nothing is estimated from template targets.</td></tr>`;
-        $('#algoInsight').textContent = `Found ${candidates.length} priced opportunities matching: ${view} view, ${risk} risk, ${dir} bias, POP ≥${minPop}% (~model POP, not a win rate), ≤${maxLegs} legs, Nearest BE ${algoMinBe89 == null ? 'off' : algoMinBe89 + ' pts'}–${algoMaxBe89 == null ? 'off' : algoMaxBe89 + ' pts'} from spot, Max Profit ≥ ${algoMinMaxP89 == null ? 'off' : '₹' + algoMinMaxP89.toLocaleString('en-IN')}, Net Credit ≥ ${algoMinCredit89 == null ? 'off' : '₹' + algoMinCredit89.toLocaleString('en-IN')} (research/model filter, not validated). Spot ${Math.round(spot).toLocaleString('en-IN')}, expiry ${state.expiry || '--'}; credit/max/BE are expiry extremes at live-or-~model entry prices, not backtest results.`;
+          : `<tr><td colspan="8">No priced candidate passes these filters at the selected expiry — ${beBandTxt98(algoMinBe89, algoMaxBe89)}, Max Profit ≥ ${algoMinMaxP89 == null ? 'off' : '₹' + algoMinMaxP89.toLocaleString('en-IN')}, Net Credit ≥ ${algoMinCredit89 == null ? 'off' : '₹' + algoMinCredit89.toLocaleString('en-IN')}. Relax/clear a bound (empty = off) or load that expiry chain. Nothing is estimated from template targets.</td></tr>`;
+        // adjust98: finder diagnostics — fail counts + nearest misses on 0.
+        const diagF98 = PayoffMath.optimizerDiagnostics(pricedAll98.map((x) => x.ev), {
+          minBeDist: algoMinBe89, maxBeDist: algoMaxBe89, minMaxProfit: algoMinMaxP89,
+          minCredit: algoMinCredit89, minPop, definedOnly: risk === 'defined',
+          requireCredit: algoMinBe89 != null || algoMaxBe89 != null }, { limit: 5 });
+        if (!candidates.length && diagF98.nearest.length) {
+          const nameOf98 = (ev) => (pricedAll98.find((x) => x.ev === ev) || {}).t?.name || 'candidate';
+          body.innerHTML += diagF98.nearest.map((m) => `<tr><td><strong>Near-miss: ${pfEsc(nameOf98(m.candidate))}</strong><br><span class="muted">${pfEsc(m.candidate.legs.map((l) => l.action + ' ' + l.qty + '× ' + l.type + ' ' + Number(l.strike).toLocaleString('en-IN') + ' @₹' + Number(l.entryPrice || 0).toFixed(2)).join(' · '))}</span></td><td class="num">${m.candidate.legs.length}</td><td class="num">${m.candidate.pop == null ? '--' : m.candidate.pop.toFixed(1) + '%'}</td><td class="num">₹${Math.round(m.candidate.netPremium).toLocaleString('en-IN')}</td><td class="num">${money(m.candidate.maxProfit)}</td><td class="num">${money(m.candidate.maxLoss)}</td><td class="num">${m.candidate.nearestBeDist == null ? 'no BE' : Math.round(m.candidate.nearestBeDist).toLocaleString('en-IN') + ' pts nearest'}</td><td class="negative">Fails: ${pfEsc(m.reasons.join('; '))}</td></tr>`).join('');
+        }
+        $('#algoInsight').innerHTML = optCards98([
+            ['Priced setups', String(pricedAll98.length), 'current 10 universe, exact legs'],
+            ['Pass', String(candidates.length), 'hard gate — not relaxed'],
+            ['Fail counts', escOptRoll(Object.entries(diagF98.failCounts).filter(([, v]) => v).map(([k, v]) => k + ' ' + v).join(' · ') || 'none'), 'a setup can fail several'],
+            ['Cash hint', candidates.length ? formatMoney(candidates[0].ev.margin) + '/set' : '--', candidates.length ? 'peak 7 sets ' + formatMoney(candidates[0].ev.peakCash7Sets) + ' est.' : 'no passing candidate']
+          ]) + `<div>Found ${candidates.length} priced opportunities matching: ${view} view, ${risk} risk, ${dir} bias, POP ≥${minPop}% (~model POP, not a win rate), ≤${maxLegs} legs, ${beBandTxt98(algoMinBe89, algoMaxBe89)}, Max Profit ≥ ${algoMinMaxP89 == null ? 'off' : '₹' + algoMinMaxP89.toLocaleString('en-IN')}, Net Credit ≥ ${algoMinCredit89 == null ? 'off' : '₹' + algoMinCredit89.toLocaleString('en-IN')} (research/model filter, not validated). Spot ${Math.round(spot).toLocaleString('en-IN')}, expiry ${state.expiry || '--'}; credit/max/BE are expiry extremes at live-or-~model entry prices, not backtest results. *After entry costs = gross − est. entry costs only (exit excluded); filter floors are gross.</div>`;
         $('#algoInsight').className = 'status-line';
       }
       $('#algoFindBtn')?.addEventListener('click', findTradeOpportunities);
       /* adjust96 Load exact evaluated legs (strikes/prices shown), not a
          re-anchored template load that could differ from the row. */
       $('#algoBody')?.addEventListener('click', (e) => {
+        const bt98 = e.target.closest ? e.target.closest('[data-algo-backtest98]') : null;
         const btn = e.target.closest ? e.target.closest('[data-algo-load96]') : null;
-        if (!btn) return;
-        const cand = (window.__algoCandidates96 || [])[Number(btn.getAttribute('data-algo-load96'))];
+        if (!btn && !bt98) return;
+        const btnEl98 = btn || bt98;
+        const cand = (window.__algoCandidates96 || [])[Number(btnEl98.getAttribute(btn ? 'data-algo-load96' : 'data-algo-backtest98'))];
         if (!cand) { toast('Finder results are stale — re-run Find, then Load.'); return; }
         state.legs = cand.ev.legs.map((l) => ({ action: l.action, type: l.type, strike: Number(l.strike), qty: Number(l.qty) || 1,
-          entryPrice: Number(l.entryPrice), entryPriceManual: true, entryPriceTyped: false, entryIv: null, expiry: l.expiry || state.expiry }));
+          entryPrice: Number(l.entryPrice), entryPriceManual: true, entryPriceTyped: false, entryPriceSource: l.entryPriceSource || null, entryIv: null, expiry: l.expiry || state.expiry }));
         clearSelectedStrategy();
         renderAll();
         if (window.__revealLoaded87) window.__revealLoaded87('Finder exact legs', true);
         toast('Loaded exact finder legs for "' + cand.t.name + '" as custom legs at the evaluated strikes/prices — no card management armed.');
+        if (bt98 && typeof window.openDayWiseBacktest === 'function') { window.__optimizerCandidateBacktest = { label: cand.t.name, expiry: state.expiry }; window.openDayWiseBacktest(); toast('Finder candidate opened in historical simulator — gate ≥75% win + profitable after full costs.'); }
       });
-      $('#algoBePresetBtn')?.addEventListener('click', () => { const set89=(id,v)=>{const e=document.getElementById(id); if(e)e.value=v;}; set89('algoMinBeDist','1300'); set89('algoMaxBeDist','1500'); set89('algoMinMaxProfit','15000'); findTradeOpportunities(); });
-      $('#algoBeClearBtn')?.addEventListener('click', () => { ['algoMinBeDist','algoMaxBeDist'].forEach(id=>{const e=document.getElementById(id); if(e)e.value='';}); });
-      $('#algoBeResetBtn')?.addEventListener('click', () => { const a=document.getElementById('algoMinBeDist'),b=document.getElementById('algoMaxBeDist'); if(a)a.value='1300'; if(b)b.value='1500'; });
+      $('#algoBePresetBtn')?.addEventListener('click', () => { setSyncedFilter98(['algoMinBeDist','optMinBeDist'],'1300'); setSyncedFilter98(['algoMaxBeDist','optMaxBeDist'],'1500'); setSyncedFilter98(['algoMinMaxProfit','optMinMaxProfit'],'15000'); findTradeOpportunities(); });
+      const finderRerunOrClear98 = (msg) => { if ((window.__algoCandidates96 || []).length || document.getElementById('algoBody')?.innerHTML) findTradeOpportunities(); else { const i98=document.getElementById('algoInsight'); if(i98) i98.textContent=msg; } };
+      $('#algoBeClearBtn')?.addEventListener('click', () => { setSyncedFilter98(['algoMinBeDist','optMinBeDist'],''); setSyncedFilter98(['algoMaxBeDist','optMaxBeDist'],''); finderRerunOrClear98('BE filter cleared (off) — previous results cleared, not stale. Find again.'); });
+      $('#algoBeResetBtn')?.addEventListener('click', () => { setSyncedFilter98(['algoMinBeDist','optMinBeDist'],'1300'); setSyncedFilter98(['algoMaxBeDist','optMaxBeDist'],'1500'); finderRerunOrClear98('BE filter reset to 1300–1500 pts — Find again.'); });
+      // Consistent auto-run: any Leg Finder filter change reruns if
+      // results are shown, otherwise clears stale insight.
+      ['algoView','algoRisk','algoDir','algoPop','algoLegs','algoMinBeDist','algoMaxBeDist','algoMinMaxProfit','algoMinCredit'].forEach((id98) => {
+        document.getElementById(id98)?.addEventListener('change', () => { syncLegFinderFilters98(); finderRerunOrClear98('Filters changed — previous results cleared. Find again.'); });
+      });
 
       // ── Futures Dashboard & Heatmap ──
       function updateFuturesData() {
@@ -31496,7 +31605,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD90='adjust97'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD90='adjust98'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -31527,7 +31636,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust97 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust98 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -33270,7 +33379,7 @@ window.__revealLoaded87=function(name,force){
   },90);
   return true;
 };
-window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust97'};
+window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust98'};
 })();
 </script>
 <style id="stable92">

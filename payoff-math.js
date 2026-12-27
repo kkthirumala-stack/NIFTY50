@@ -1647,12 +1647,24 @@
     const gaps = yearsList.map(y=>Math.max(0,y-frontYears));
     const mixedExpiry = gaps.some(g=>g>1e-9);
     let modeledCount = 0, liveCount = 0, unknownCount = 0;
+    // adjust98: pricing provenance is never lumped as "live": executable
+    // bid/ask, fresh live, last-close, cached, ~model and manual are
+    // counted separately so a weekend/last-close candidate cannot read
+    // as live-priced. liveCount/modeledCount kept for compatibility.
+    const sourceCounts = { executable: 0, live: 0, lastClose: 0, cached: 0, model: 0, manual: 0, unknown: 0 };
+    const spreads = [];
     const priced = [];
     for (const leg of legs) {
       const q = c.priceFor(leg);
       if (!q || !Number.isFinite(Number(q.price)) || Number(q.price) < 0) return null;
       if (q.modeled) modeledCount++; else if (q.modeled === false) liveCount++; else unknownCount++; // adjust93 M6
-      priced.push(cloneLeg(leg, { entryPrice: Math.round(Number(q.price) * 100) / 100 }));
+      const src98 = q.executable ? 'executable'
+        : q.modeled ? 'model'
+        : ({ live: 'live', 'last-close': 'lastClose', cached: 'cached', model: 'model', manual: 'manual' })[q.source]
+          || (q.modeled === false ? 'unknown' : 'unknown');
+      sourceCounts[src98]++;
+      if (Number.isFinite(Number(q.spread)) && Number(q.spread) >= 0) spreads.push(Number(q.spread));
+      priced.push(cloneLeg(leg, { entryPrice: Math.round(Number(q.price) * 100) / 100, entryPriceSource: q.source || (q.modeled ? 'model' : null) }));
     }
     const stats = computePayoffStats({ legs: priced, lotSize, spot, years: Math.max(0.001, mixedExpiry?frontYears:years), vol, payoffFn: mixedExpiry ? (x=>modelPnlAt(priced,x,lotSize,vol,gaps)) : undefined });
     const netPremium = netPremiumAt(priced, priced.map((l) => l.entryPrice), lotSize);
@@ -1672,6 +1684,21 @@
       theta += g.theta * mult;
     });
     const tail = tailRisk(priced, yearsList);
+    // adjust98: entry-cost honesty + cash hint + payoff preview. Entry
+    // costs use the same full-cost model as backtests (brokerage/STT/
+    // exchange/SEBI/stamp/GST, current rates); exit costs are NOT
+    // included (exit premiums unknown) and the UI labels it entry-only.
+    let entryCosts = null;
+    try { entryCosts = computeStrategyCosts(priced, lotSize).totals.total; } catch (_) { entryCosts = null; }
+    const afterEntry = (v) => (v === null || v === undefined || entryCosts === null ? null : v - entryCosts);
+    // Payoff preview points on the same basis as the stats (front-expiry
+    // ~model for mixed expiry, expiry intrinsic otherwise).
+    const payoffFn98 = mixedExpiry ? (x) => modelPnlAt(priced, x, lotSize, vol, gaps) : (x) => payoffAt(priced, x, lotSize);
+    const previewSpots = [spot - 2 * sigma, spot - sigma, spot, spot + sigma, spot + 2 * sigma]
+      .concat(stats.breakevens).filter((x) => Number.isFinite(x) && x > 0)
+      .sort((a, b) => a - b).filter((x, i, a) => i === 0 || Math.abs(x - a[i - 1]) > 1);
+    const payoffPreview = previewSpots.map((x) => ({ spot: Math.round(x), pnl: payoffFn98(x) }))
+      .filter((pt) => Number.isFinite(pt.pnl));
     return {
       legs: priced,
       netPremium,
@@ -1686,7 +1713,21 @@
       delta, theta,
       upsideUnlimited: tail.upsideUnlimited,
       downsideUnlimited: tail.downsideUnlimited,
-      modeledCount, liveCount, unknownCount, mixedExpiry, horizonYears: mixedExpiry?frontYears:years, statsBasis: mixedExpiry?'front-expiry, far legs ~model':'expiry'
+      modeledCount, liveCount, unknownCount, sourceCounts,
+      maxSpread: spreads.length ? Math.max(...spreads) : null,
+      defined: !tail.upsideUnlimited && !tail.downsideUnlimited,
+      entryCosts,
+      netPremiumAfterEntryCosts: afterEntry(netPremium),
+      maxProfitAfterEntryCosts: afterEntry(stats.maxProfit),
+      maxLossAfterEntryCosts: afterEntry(stats.maxLoss),
+      // Cash hint: weekly 45-DTE entries overlap ~6 sets, peak 7 (see
+      // cash-hold study); margin is an estimate, never broker SPAN.
+      peakCash7Sets: margin === null || margin === undefined ? null : margin * 7,
+      avgCash6Sets: margin === null || margin === undefined ? null : margin * 6,
+      returnOnMarginPct: (stats.maxProfit !== null && margin > 0) ? stats.maxProfit / margin * 100 : null,
+      creditOnMarginPct: margin > 0 ? netPremium / margin * 100 : null,
+      payoffPreview,
+      mixedExpiry, horizonYears: mixedExpiry?frontYears:years, statsBasis: mixedExpiry?'front-expiry, far legs ~model':'expiry'
     };
   }
 
@@ -1716,6 +1757,53 @@
     if (f.requireCredit && !(Number(ev.netPremium) > 0)) return false;
     if (f.definedOnly && (ev.upsideUnlimited || ev.downsideUnlimited)) return false;
     return true;
+  }
+
+  // adjust98: why did candidates fail, and which are nearest misses?
+  // Pure diagnostics over evaluated candidates + the same filter shape
+  // as passesOptimizerFilters (plus optional minCredit / minPop /
+  // definedOnly). Near-miss violation is a transparent normalised
+  // distance (BE pts/100, rupee shortfall/1000, credit shortfall/1000,
+  // POP shortfall, +5 per hard flag) — a sorting aid, never a score
+  // that makes a failing candidate pass.
+  function optimizerDiagnostics(candidates, filters, options) {
+    const list = (Array.isArray(candidates) ? candidates : []).filter(Boolean);
+    const f = filters || {};
+    const limit = Math.max(1, Math.floor(Number(options && options.limit) || 5));
+    const bound = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+    const minBe = bound(f.minBeDist), maxBe = bound(f.maxBeDist);
+    const minMaxP = bound(f.minMaxProfit), minMinP = bound(f.minMinProfit);
+    const minCredit = bound(f.minCredit), minPop = bound(f.minPop);
+    const failCounts = { beTooNear: 0, beTooFar: 0, noBe: 0, maxProfit: 0, minProfit: 0, credit: 0, defined: 0, pop: 0 };
+    let pass = 0;
+    const misses = [];
+    list.forEach((ev) => {
+      const reasons = [];
+      let violation = 0;
+      if (minBe !== null || maxBe !== null) {
+        const d = (ev.nearestBeDist === null || ev.nearestBeDist === undefined || ev.nearestBeDist === '')
+          ? null : Number(ev.nearestBeDist);
+        if (d === null || !Number.isFinite(d)) { failCounts.noBe++; reasons.push('no breakeven'); violation += 5; }
+        else if (minBe !== null && d < minBe) { failCounts.beTooNear++; reasons.push(`nearest BE ${Math.round(d)} pts < ${minBe} pts (too near)`); violation += (minBe - d) / 100; }
+        else if (maxBe !== null && d > maxBe) { failCounts.beTooFar++; reasons.push(`nearest BE ${Math.round(d)} pts > ${maxBe} pts (too far)`); violation += (d - maxBe) / 100; }
+      }
+      if (minMaxP !== null) {
+        const mp = (ev.maxProfit === null || ev.maxProfit === undefined) ? Infinity : Number(ev.maxProfit);
+        if (!(mp >= minMaxP)) { failCounts.maxProfit++; reasons.push(`max profit ${Number.isFinite(mp) ? '₹' + Math.round(mp).toLocaleString('en-IN') : 'n/a'} < ₹${Math.round(minMaxP).toLocaleString('en-IN')}`); violation += Number.isFinite(mp) ? (minMaxP - mp) / 1000 : 5; }
+      }
+      if (minMinP !== null) {
+        const ml = (ev.maxLoss === null || ev.maxLoss === undefined) ? -Infinity : Number(ev.maxLoss);
+        if (!(ml >= minMinP)) { failCounts.minProfit++; reasons.push(ml === -Infinity ? 'unlimited max loss' : `max loss ₹${Math.round(ml).toLocaleString('en-IN')} below floor ₹${Math.round(minMinP).toLocaleString('en-IN')}`); violation += Number.isFinite(ml) ? (minMinP - ml) / 1000 : 5; }
+      }
+      if (f.requireCredit && !(Number(ev.netPremium) > 0)) { failCounts.credit++; reasons.push('net debit (credit > 0 required)'); violation += Math.abs(Number(ev.netPremium) || 0) / 1000 + 1; }
+      if (minCredit !== null && !(Number(ev.netPremium) >= minCredit)) { failCounts.credit++; reasons.push(`net credit ₹${Math.round(Number(ev.netPremium) || 0).toLocaleString('en-IN')} < ₹${Math.round(minCredit).toLocaleString('en-IN')}`); violation += Math.max(0, minCredit - (Number(ev.netPremium) || 0)) / 1000; }
+      if (f.definedOnly && (ev.upsideUnlimited || ev.downsideUnlimited)) { failCounts.defined++; reasons.push('unlimited tail (defined risk only)'); violation += 5; }
+      if (minPop !== null && !(Number(ev.pop) >= minPop && Number(ev.pop) < 99.5)) { failCounts.pop++; reasons.push(ev.pop === null || ev.pop === undefined ? 'POP n/a' : `POP ~${Number(ev.pop).toFixed(1)}% < ${minPop}%`); violation += ev.pop == null ? 5 : Math.max(0, minPop - Number(ev.pop)); }
+      if (!reasons.length) pass++;
+      else misses.push({ candidate: ev, reasons, violation });
+    });
+    misses.sort((a, b) => a.violation - b.violation);
+    return { total: list.length, pass, failCounts, nearest: misses.slice(0, limit) };
   }
 
   // Rank evaluated candidates by a transparent criterion. Single-metric
@@ -2387,6 +2475,7 @@
     adjustmentAdvice,
     evaluateCandidate,
     passesOptimizerFilters,
+    optimizerDiagnostics,
     rankCandidates,
     buildRollCandidates,
     evaluateRollCandidate,
