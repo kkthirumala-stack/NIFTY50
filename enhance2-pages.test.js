@@ -255,3 +255,10 @@ test('adjust98: ladder drawChart defines highestStrike (CI cf2089f pageerror)', 
     documentStub, windowStub, () => 0, () => 0, () => ({ theoPnl: 0, deltaLots: 0, thetaINR: 0 }), (v) => String(v));
   assert.doesNotThrow(() => fn({ spot: 25280, dte: 37, iv: 0.144, s1: 26500, s2: 26900, s3: 27100 }, []));
 });
+
+test('adjust104 ratio ladder sync labels', () => {
+  assert.match(read('Nifty_50_1-4_Ratio_Strategy_Builder.html'), /Synced from builder/);
+  assert.match(read('Nifty_50_1-4_Ratio_Strategy_Builder.html'), /legs NOT transferred/);
+  assert.match(read('Nifty_Ladder_Simulator.html'), /adjust104-ladder/);
+  assert.match(read('Nifty_Ladder_Simulator.html'), /ATM IV from builder/);
+});

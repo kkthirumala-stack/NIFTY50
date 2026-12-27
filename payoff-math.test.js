@@ -83,6 +83,52 @@ test('payoffAt ignores legs without a valid entry price', () => {
   assert.equal(payoffAt(legs, 23500, LOT), (100 - (23800 - 23500)) * LOT);
 });
 
+test('payoffAt adjust104: long call, short put, iron condor (Grok cases)', () => {
+  // Long call: BUY 22000 CE @150, lot 50
+  const longCall = [{ action: 'BUY', type: 'CE', strike: 22000, qty: 1, entryPrice: 150 }];
+  assert.equal(payoffAt(longCall, 22500, 50), (500 - 150) * 50);
+  assert.equal(payoffAt(longCall, 21500, 50), -150 * 50);
+  assert.equal(payoffAt(longCall, 22000, 50), -150 * 50);
+  // Short put: SELL 22000 PE @120, lot 50
+  const shortPut = [{ action: 'SELL', type: 'PE', strike: 22000, qty: 1, entryPrice: 120 }];
+  assert.equal(payoffAt(shortPut, 21500, 50), (120 - 500) * 50);
+  assert.equal(payoffAt(shortPut, 22500, 50), 120 * 50);
+  // Iron condor: net credit 80 pts, wings 500 wide, lot 50
+  const condor = [
+    { action: 'BUY', type: 'PE', strike: 21000, qty: 1, entryPrice: 30 },
+    { action: 'SELL', type: 'PE', strike: 21500, qty: 1, entryPrice: 70 },
+    { action: 'SELL', type: 'CE', strike: 22500, qty: 1, entryPrice: 65 },
+    { action: 'BUY', type: 'CE', strike: 23000, qty: 1, entryPrice: 25 }
+  ];
+  assert.equal(payoffAt(condor, 22000, 50), 80 * 50); // between shorts: full credit
+  assert.equal(payoffAt(condor, 20500, 50), (80 - 500) * 50); // below put wing: capped
+  assert.equal(payoffAt(condor, 23500, 50), (80 - 500) * 50); // above call wing: capped
+});
+
+test('payoffAt adjust104: invalid lotSize, negative premium, non-positive qty skipped', () => {
+  const call = [{ action: 'BUY', type: 'CE', strike: 22000, qty: 1, entryPrice: 150 }];
+  assert.equal(payoffAt(call, 22500, 0), 0);
+  assert.equal(payoffAt(call, 22500, -50), 0);
+  assert.equal(payoffAt(call, 22500, NaN), 0);
+  // Negative CE/PE entry: leg skipped, other legs still count
+  assert.equal(payoffAt([{ ...call[0], entryPrice: -150 }], 22500, 50), 0);
+  const mixed = [
+    { action: 'SELL', type: 'PE', strike: 22000, qty: 1, entryPrice: -120 },
+    { action: 'BUY', type: 'CE', strike: 22000, qty: 1, entryPrice: 150 }
+  ];
+  assert.equal(payoffAt(mixed, 22500, 50), (500 - 150) * 50);
+  // qty <= 0 skipped (negative qty must not invert the leg)
+  assert.equal(payoffAt([{ ...call[0], qty: 0 }], 22500, 50), 0);
+  assert.equal(payoffAt([{ ...call[0], qty: -2 }], 22500, 50), 0);
+  assert.equal(payoffAt([{ ...call[0], qty: NaN }], 22500, 50), 0);
+  // FUT unaffected by premium gate; still gated by lotSize/qty
+  const fut = { action: 'BUY', type: 'FUT', strike: 25600, qty: 1, entryPrice: 25600 };
+  assert.equal(payoffAt([fut], 26000, 65), 400 * 65);
+  assert.equal(payoffAt([{ ...fut, action: 'SELL' }], 25200, 65), 400 * 65);
+  assert.equal(payoffAt([fut], 26000, 0), 0);
+  assert.equal(payoffAt([{ ...fut, qty: -1 }], 26000, 65), 0);
+});
+
 test('computePayoffStats returns nulls when no entry prices', () => {
   const stats = computePayoffStats({
     legs: [{ action: 'BUY', type: 'CE', strike: 24000, qty: 1, entryPrice: null }],

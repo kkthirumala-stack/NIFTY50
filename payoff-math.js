@@ -246,14 +246,21 @@
   // Expiry P/L of a leg list at a given spot. Legs with no usable entry
   // price contribute nothing, matching the UI behaviour.
   function payoffAt(legs, spot, lotSize) {
-    if (!Array.isArray(legs) || !Number.isFinite(spot) || !Number.isFinite(lotSize)) return 0;
+    // adjust104 (Grok payoff diff): non-positive lot size is bad data, not
+    // a multiplier — never invert or zero-flip a payoff through it.
+    if (!Array.isArray(legs) || !Number.isFinite(spot)
+      || !Number.isFinite(lotSize) || lotSize <= 0) return 0;
     return legs.reduce((sum, leg) => {
       if (!leg || typeof leg !== 'object') return sum;
       const entry = Number(leg.entryPrice);
       if (leg.entryPrice === null || leg.entryPrice === undefined
         || !Number.isFinite(entry)) return sum;
+      // Negative option premium is impossible (bad quote/import); skip the
+      // leg like an unpriced one, matching rightSlopeOf/computePayoffStats.
+      // FUT entry is a price level, not a premium, so it is not gated here.
+      if ((leg.type === 'CE' || leg.type === 'PE') && entry < 0) return sum;
       const qty = Number(leg.qty);
-      if (!Number.isFinite(qty) || qty === 0) return sum;
+      if (!Number.isFinite(qty) || qty <= 0) return sum;
       // Futures settle at the underlying: P/L is (spot − entry) long,
       // (entry − spot) short. No strike is needed for a future leg.
       if (leg.type === 'FUT') {
