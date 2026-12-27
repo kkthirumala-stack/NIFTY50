@@ -3003,6 +3003,7 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
       </aside>
 
         <section class="board" id="positionsPanel" aria-label="Positions">
+          <div id="loadedBanner99" role="status" style="display:none; margin:8px 0; padding:12px 14px; border:2px solid #16a34a; border-radius:10px; background:#dcfce7; color:#14532d; font-size:13px; font-weight:700;"></div>
           <div class="panel-head">
             <h2 id="positionTitle">Positions</h2>
             <div class="heading-actions">
@@ -3834,6 +3835,7 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
                   <select id="optExpirySelect" aria-label="Optimizer expiry date" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);"></select></label>
                 <span id="optExpirySource" class="muted" style="font-size:11px;"></span>
               </div>
+              <div class="muted" style="font-size:11px;">Build <strong>adjust99</strong> — if the page footer shows an older build, this is a cached page: hard-refresh (Ctrl+Shift+R) before using Load.</div>
               <div id="optSummaryLine" style="font-size:12px; margin:4px 0;">Select a strategy and expiry date, then run the optimizer to find optimized legs with max profit / max loss (min profit).</div>
               <div class="muted" style="font-size:11px; margin:8px 0;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. Leg sides/types/quantities/expiries are preserved; only strikes move. Candidates that collapse or invert strike order (wings inside shorts) are rejected; defined-risk structures stay defined.</div>
               <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
@@ -5931,6 +5933,7 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
         <summary><span> Leg Finder</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Leg Finder — exact legs, priced (not backtested)</h3>
+          <p class="muted" style="font-size:11px;">Build <strong>adjust99</strong> — if the page footer shows an older build, hard-refresh (Ctrl+Shift+R); a cached page can make Load look dead.</p>
           <p class="muted" style="font-size:11px;">Scan for option trading opportunities based on market view, risk bias, and directional bias. Returns pre-configured multi-leg strategies matching your criteria.</p>
           <div class="rule-grid">
             <label class="field tight"><span>Market View</span><select id="algoView" style="min-width:160px;"><option value="neutral">Neutral / Range-bound</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="volatile">High Volatility Expected</option><option value="lowvol">Low Volatility Expected</option></select></label>
@@ -6365,7 +6368,7 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
     <footer class="footnote">
       NIFTY Strategy Builder is an educational decision-support tool. It does not provide financial or investment advice and does not execute real-money brokerage orders. Market data from the NSE India bridge — check the freshness chip (live / last close / cached).
       <br>More tools: <a href="#paper" onclick="event.preventDefault(); switchTab('paperTradeDeck');">Paper Trading</a> · <a href="#surface" onclick="event.preventDefault(); switchTab('section-surface');">Volatility Surface</a> · <a href="#quant" onclick="event.preventDefault(); switchTab('section-quant');">Quant Engine</a> · <a href="#payoff" onclick="event.preventDefault(); switchTab('viewPayoff');">Payoff Chart</a>
-      <br><span id="footerBuild93"></span> · <span id="refreshDiag94">Refresh guard adjust98: market-closed/stale periodic repaint paused (clock + user-started Play/simulator/quotes-gate only)</span><br>Free and open — built on real NSE end-of-day data (daily-history source, range and observed/carried counts named in the Backtest panel). Source: github.com/kkthirumala-stack/NIFTY50 · Contact: kkthirumala@gmail.com
+      <br><span id="footerBuild93"></span> · <span id="refreshDiag94">Refresh guard adjust99: market-closed/stale periodic repaint paused (clock + user-started Play/simulator/quotes-gate only)</span><br>Free and open — built on real NSE end-of-day data (daily-history source, range and observed/carried counts named in the Backtest panel). Source: github.com/kkthirumala-stack/NIFTY50 · Contact: kkthirumala@gmail.com
     </footer>
   </div>
 
@@ -10836,6 +10839,7 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
         }
         const sum = document.getElementById('optSummaryLine');
         if (sum && !__optResults.length) sum.textContent = optimizerSummaryText();
+        try { renderOptimizerStale(); } catch (_) {} /* adjust99 stale Load state */
       }
       function runStrikeOptimizer() {
         const body = $('#optBody');
@@ -10996,19 +11000,35 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
       }
       function renderOptimizerStale() {
         const status = $('#optStatus');
-        if (!status || !__optResults.length) return;
-        status.textContent = (legsSignature(state.legs) === __optSignature && optChosenExpiry() === __optRunExpiry && (!window.__optRunSpot43 || Math.abs((getSpot()||0)-window.__optRunSpot43) < 25))
-          ? '' : 'Legs/expiry changed since this optimizer run — results below are for the previous structure/expiry. Re-run for the current legs and expiry.';
+        if (!__optResults.length) return;
+        /* adjust99: stale Load buttons are DISABLED with the reason on
+           the button + status line — never a click that silently does
+           nothing. Spot drift alone only warns (prices re-quote). */
+        const hardStale99 = legsSignature(state.legs) !== __optSignature ? 'legs changed since run'
+          : optChosenExpiry() !== __optRunExpiry ? 'expiry changed since run' : null;
+        const spotStale99 = !hardStale99 && window.__optRunSpot43 && Math.abs((getSpot() || 0) - window.__optRunSpot43) >= 25;
+        document.querySelectorAll('#optBody [data-opt-load], #optBody [data-opt-backtest]').forEach((b) => {
+          b.disabled = !!hardStale99;
+          b.title = hardStale99 ? 'Disabled — ' + hardStale99 + '. Re-run the optimizer, then Load.' : '';
+          b.style.opacity = hardStale99 ? '0.45' : '';
+        });
+        if (status) status.textContent = hardStale99
+          ? '⛔ Load disabled — ' + hardStale99 + '. Results below are for the previous structure/expiry. Re-run the optimizer, then Load.'
+          : spotStale99 ? 'Spot moved ≥25 pts since this run — Load still works (prices re-quote), re-run to refresh ranking.' : '';
       }
       function loadOptimizerCandidate(idx) {
         const cand = __optResults[idx];
-        if (!cand) return false;
+        if (!cand) { toast('Optimizer Load: no candidate #' + (idx + 1) + ' in the current results — re-run the optimizer, then Load. Nothing changed.'); return false; } /* adjust99 never silent */
         /* adjust96 stale block: legs/expiry/spot moved since the run —
            loading would price stale strikes as if current. */
-        const stale96 = legsSignature(state.legs) !== __optSignature ? 'legs changed'
+        /* adjust99: Load must load. Candidate legs are absolute strikes,
+           so a spot move / legs change since the run is a warning, not a
+           refusal — entry prices are re-quoted by createLeg below and
+           the expiry is set to the run expiry. (adjust96 blocked here,
+           which read as "Load not loading".) */
+        const stale99 = legsSignature(state.legs) !== __optSignature ? 'legs changed'
           : optChosenExpiry() !== __optRunExpiry ? 'expiry changed'
           : (window.__optRunSpot43 && Math.abs((getSpot() || 0) - window.__optRunSpot43) >= 25) ? 'spot moved ≥25 pts' : null;
-        if (stale96) { toast('Optimizer Load blocked — results are stale (' + stale96 + ' since the run). Re-run the optimizer, then Load. Nothing changed.'); renderOptimizerStale(); return false; }
         /* adjust96 load expiry: selector/state move to the candidate expiry */
         if (__optRunExpiry) { state.expiry = __optRunExpiry;
           const expSel96 = document.getElementById('expirySelect');
@@ -11019,11 +11039,12 @@ details.board>summary{font-size:15px;font-weight:800;padding:10px 4px;cursor:poi
         const modeled = state.legs.filter((l) => l.type !== 'FUT' && quoteFor(l) === null).length;
         clearSelectedStrategy();
         renderAll();
+        if (window.__showLoaded99) window.__showLoaded99('Optimizer legs loaded', legsTxt(state.legs));
         if (window.__revealLoaded87) window.__revealLoaded87('Optimizer legs', true);
         const loadDte = expiryDte(__optRunExpiry || optChosenExpiry());
         const tenorNote = (loadDte !== null && Math.abs(Math.round(loadDte) - 45) > 7)
           ? `; expiry ${__optRunExpiry} (${Math.round(loadDte)} DTE) — card validated 45-DTE figures do not apply at this expiry` : `; expiry ${expirySummaryText(state.legs)}`;
-        toast(`Optimizer legs loaded as custom legs${cand.cardMatch ? ` — strikes match "${cand.cardMatch}" (management not armed)` : ''}${tenorNote}${modeled ? `; ${modeled} leg(s) at ~model entry prices` : '; entry prices live-quoted for the chosen expiry'}.`);
+        toast(`Optimizer legs loaded as custom legs${stale99 ? ` (note: ${stale99} since the run — strikes loaded as shown, prices re-quoted; re-run to refresh ranking)` : ''}${cand.cardMatch ? ` — strikes match "${cand.cardMatch}" (management not armed)` : ''}${tenorNote}${modeled ? `; ${modeled} leg(s) at ~model entry prices` : '; entry prices live-quoted for the chosen expiry'}.`);
         return true;
       }
       function backtestOptimizerCandidate(idx) {
@@ -26083,7 +26104,13 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
           requireCredit: algoMinBe89 != null || algoMaxBe89 != null }, { limit: 5 });
         if (!candidates.length && diagF98.nearest.length) {
           const nameOf98 = (ev) => (pricedAll98.find((x) => x.ev === ev) || {}).t?.name || 'candidate';
-          body.innerHTML += diagF98.nearest.map((m) => `<tr><td><strong>Near-miss: ${pfEsc(nameOf98(m.candidate))}</strong><br><span class="muted">${pfEsc(m.candidate.legs.map((l) => l.action + ' ' + l.qty + '× ' + l.type + ' ' + Number(l.strike).toLocaleString('en-IN') + ' @₹' + Number(l.entryPrice || 0).toFixed(2)).join(' · '))}</span></td><td class="num">${m.candidate.legs.length}</td><td class="num">${m.candidate.pop == null ? '--' : m.candidate.pop.toFixed(1) + '%'}</td><td class="num">₹${Math.round(m.candidate.netPremium).toLocaleString('en-IN')}</td><td class="num">${money(m.candidate.maxProfit)}</td><td class="num">${money(m.candidate.maxLoss)}</td><td class="num">${m.candidate.nearestBeDist == null ? 'no BE' : Math.round(m.candidate.nearestBeDist).toLocaleString('en-IN') + ' pts nearest'}</td><td class="negative">Fails: ${pfEsc(m.reasons.join('; '))}</td></tr>`).join('');
+          /* adjust99: near-misses are loadable too — append them to the
+             candidate store so the Load handler can find exact legs.
+             (Before, near-miss rows had no Load button at all, and with
+             the default preset they are the only rows shown.) */
+          const nearBase99 = window.__algoCandidates96.length;
+          diagF98.nearest.forEach((m) => { const src99 = pricedAll98.find((x) => x.ev === m.candidate); window.__algoCandidates96.push({ t: src99 ? src99.t : { name: nameOf98(m.candidate) }, ev: m.candidate, nearMiss99: m.reasons }); });
+          body.innerHTML += diagF98.nearest.map((m, mi99) => `<tr><td><strong>Near-miss: ${pfEsc(nameOf98(m.candidate))}</strong><br><span class="muted">${pfEsc(m.candidate.legs.map((l) => l.action + ' ' + l.qty + '× ' + l.type + ' ' + Number(l.strike).toLocaleString('en-IN') + ' @₹' + Number(l.entryPrice || 0).toFixed(2)).join(' · '))}</span></td><td class="num">${m.candidate.legs.length}</td><td class="num">${m.candidate.pop == null ? '--' : m.candidate.pop.toFixed(1) + '%'}</td><td class="num">₹${Math.round(m.candidate.netPremium).toLocaleString('en-IN')}</td><td class="num">${money(m.candidate.maxProfit)}</td><td class="num">${money(m.candidate.maxLoss)}</td><td class="num">${m.candidate.nearestBeDist == null ? 'no BE' : Math.round(m.candidate.nearestBeDist).toLocaleString('en-IN') + ' pts nearest'}</td><td class="negative">Fails: ${pfEsc(m.reasons.join('; '))}<br><button class="btn small primary" data-algo-load96="${nearBase99 + mi99}" style="padding:2px 6px; font-size:10px;" title="Load these exact legs anyway — they FAIL the current filter">Load near-miss</button> <button class="btn small" data-algo-backtest98="${nearBase99 + mi99}" style="padding:2px 6px; font-size:10px;">Backtest</button></td></tr>`).join('');
         }
         $('#algoInsight').innerHTML = optCards98([
             ['Priced setups', String(pricedAll98.length), 'current 10 universe, exact legs'],
@@ -26107,8 +26134,9 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
           entryPrice: Number(l.entryPrice), entryPriceManual: true, entryPriceTyped: false, entryPriceSource: l.entryPriceSource || null, entryIv: null, expiry: l.expiry || state.expiry }));
         clearSelectedStrategy();
         renderAll();
+        if (window.__showLoaded99) window.__showLoaded99('Leg Finder legs loaded: ' + cand.t.name, cand.ev.legs.map((l) => l.action + ' ' + l.qty + '× ' + l.type + ' ' + Number(l.strike).toLocaleString('en-IN')).join(' · '));
         if (window.__revealLoaded87) window.__revealLoaded87('Finder exact legs', true);
-        toast('Loaded exact finder legs for "' + cand.t.name + '" as custom legs at the evaluated strikes/prices — no card management armed.');
+        toast('Loaded exact finder legs for "' + cand.t.name + '"' + (cand.nearMiss99 ? ' (near-miss — FAILS filter: ' + cand.nearMiss99.join('; ') + ')' : '') + ' as custom legs at the evaluated strikes/prices — no card management armed.'); /* adjust99 */
         if (bt98 && typeof window.openDayWiseBacktest === 'function') { window.__optimizerCandidateBacktest = { label: cand.t.name, expiry: state.expiry }; window.openDayWiseBacktest(); toast('Finder candidate opened in historical simulator — gate ≥75% win + profitable after full costs.'); }
       });
       $('#algoBePresetBtn')?.addEventListener('click', () => { setSyncedFilter98(['algoMinBeDist','optMinBeDist'],'1300'); setSyncedFilter98(['algoMaxBeDist','optMaxBeDist'],'1500'); setSyncedFilter98(['algoMinMaxProfit','optMinMaxProfit'],'15000'); findTradeOpportunities(); });
@@ -31605,7 +31633,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD90='adjust98'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD90='adjust99'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -31636,7 +31664,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust98 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust99 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -33322,12 +33350,12 @@ var armed87=null; /* {at, origin} */
 function originOf(el){try{var p=el&&el.closest&&el.closest('[id^="mainPanel-"]');return p?p.id.replace('mainPanel-',''):'trade';}catch(_){return 'trade';}}
 function isLoadControl(el){
   if(!el||!el.closest)return null;
-  var c=el.closest('button,a,[data-best-act],[data-opt-load],[data-roll-apply],[data-roi-load87],.info-load-btn,#execStrategy,[onclick*="loadTemplate"],[onclick*="loadStrategyFromBacktest"],[onclick*="loadAdj71"]');
+  var c=el.closest('button,a,[data-best-act],[data-opt-load],[data-opt-backtest],[data-algo-load96],[data-algo-backtest98],[data-roll-apply],[data-roi-load87],.info-load-btn,#execStrategy,[onclick*="loadTemplate"],[onclick*="loadStrategyFromBacktest"],[onclick*="loadAdj71"]');
   if(!c||c.disabled)return null;
   var t=(c.textContent||'').trim();
   if(/book in paper|load unavailable|export|import|share|refresh/i.test(t))return null;
   if(c.hasAttribute&&c.hasAttribute('data-roi-load87'))return c;
-  if(c.hasAttribute&&(c.hasAttribute('data-best-act')||c.hasAttribute('data-opt-load')||c.hasAttribute('data-roll-apply')))return c;
+  if(c.hasAttribute&&(c.hasAttribute('data-best-act')||c.hasAttribute('data-opt-load')||c.hasAttribute('data-opt-backtest')||c.hasAttribute('data-algo-load96')||c.hasAttribute('data-algo-backtest98')||c.hasAttribute('data-roll-apply')))return c;
   if(c.id==='execStrategy'||c.id==='autoLoad45Btn'||c.id==='adjLoadBtn')return c;
   if(/^stratSelLoad-/.test(c.id||''))return c;
   if(c.classList&&c.classList.contains('info-load-btn'))return c;
@@ -33379,7 +33407,19 @@ window.__revealLoaded87=function(name,force){
   },90);
   return true;
 };
-window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust98'};
+window.__showLoaded99=function(label,legs){
+  try{
+    var b=document.getElementById('loadedBanner99');
+    if(b){b.style.display='block';
+      b.innerHTML='✅ '+label+' — now in Positions below (payoff graph right).<br><span style="font-weight:600;">'+legs+'</span><br><span style="font-size:11px;">adjust99 build · custom legs, no card management armed · <a href="#" onclick="document.getElementById(\'loadedBanner99\').style.display=\'none\';return false;">dismiss</a></span>';
+      b.setAttribute('tabindex','-1');}
+    var pos=document.getElementById('positionsPanel');
+    if(pos){pos.classList.add('loaded99');pos.style.outline='3px solid #16a34a';pos.style.outlineOffset='2px';
+      setTimeout(function(){pos.style.outline='';},6000);}
+    window.__lastLoaded99={label:label,legs:legs,at:Date.now()};
+  }catch(err){if(window.console)console.error(err);}
+};
+window.__adjust87={reveal:window.__revealLoaded87,isLoadControl:isLoadControl,build:'adjust99'};
 })();
 </script>
 <style id="stable92">
