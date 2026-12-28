@@ -948,15 +948,17 @@
     }
 
     function getMarketParams() {
-      const spot = parseFloat(document.getElementById('spotInput').value) || 25921.80; // Friday 11-Dec close fallback
+      // Zero or negative inputs fall back like empty ones (they broke the cost calculation).
+      const positive = (id, fallback, max) => { const v = parseFloat(document.getElementById(id).value); return v > 0 && v <= max ? v : fallback; };
+      const spot = positive('spotInput', 25921.80, 200000); // Friday 11-Dec close fallback
       const expSelect = document.getElementById('expirySelect');
       const primaryExpCode = expSelect.options[expSelect.selectedIndex]?.dataset?.code || EXPIRY_LIST[0].id;
       document.getElementById('headerSpotDisplay').textContent = spot.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       return {
         spot,
         primaryExpCode,
-        iv: (parseFloat(document.getElementById('vixInput').value) || 15.06) / 100,
-        dte: Math.max(1, parseInt(document.getElementById('dteInput').value) || 30),
+        iv: positive('vixInput', 15.06, 200) / 100,
+        dte: Math.max(1, Math.round(positive('dteInput', 30, 1000))),
         lotSize: Math.max(1, parseInt(document.getElementById('lotSizeInput').value) || 65),
         riskFree: 0.065 // 6.5% — same as payoff-math CONFIG.RISK_FREE_RATE (was 7%)
       };

@@ -4009,7 +4009,7 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
                   <select id="optExpirySelect" aria-label="Optimizer expiry date" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);"></select></label>
                 <span id="optExpirySource" class="muted" style="font-size:11px;"></span>
               </div>
-              <div class="muted" style="font-size:11px;">Build <strong>adjust112</strong> — if the page footer shows an older build, this is a cached page: hard-refresh (Ctrl+Shift+R) before using Load.</div>
+              <div class="muted" style="font-size:11px;">Build <strong>adjust113</strong> — if the page footer shows an older build, this is a cached page: hard-refresh (Ctrl+Shift+R) before using Load.</div>
               <div id="optSummaryLine" style="font-size:12px; margin:4px 0;">Select a strategy and expiry date, then run the optimizer to compare strike shifts. Each result shows its max profit and max loss (~model, not backtested).</div>
               <div class="muted" style="font-size:11px; margin:8px 0;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. Leg sides/types/quantities/expiries are preserved; only strikes move. Candidates that collapse or invert strike order (wings inside shorts) are rejected; defined-risk structures stay defined.</div>
               <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
@@ -6108,7 +6108,7 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
         <summary><span> Leg Finder</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Leg Finder — exact legs, priced (not backtested)</h3>
-          <p class="muted" style="font-size:11px;">Build <strong>adjust112</strong> — if the page footer shows an older build, hard-refresh (Ctrl+Shift+R); a cached page can make Load look dead.</p>
+          <p class="muted" style="font-size:11px;">Build <strong>adjust113</strong> — if the page footer shows an older build, hard-refresh (Ctrl+Shift+R); a cached page can make Load look dead.</p>
           <p class="muted" style="font-size:11px;">Scan for option trading opportunities based on market view, risk bias, and directional bias. Returns pre-configured multi-leg strategies matching your criteria.</p>
           <div class="rule-grid">
             <label class="field tight"><span>Market View</span><select id="algoView" style="min-width:160px;"><option value="neutral">Neutral / Range-bound</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="volatile">High Volatility Expected</option><option value="lowvol">Low Volatility Expected</option></select></label>
@@ -9804,6 +9804,7 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
       function renderAdjustmentAdvisor() {
         const body = document.getElementById('adjBody');
         if (!body) return;
+        if (Number(document.getElementById('lotSize')?.value) < 0) { body.textContent = 'Lot size must be a whole number of 1 or more to show the adjustment plan.'; return; }
         if (!state.legs.length) {
           setHtml92(body, (state.__adjUndo71 ? '<div><b>Adjustment preview loaded: '+adjEsc(state.__adjUndo71.title)+'</b> — all legs closed in preview, banked '+formatMoney(state.__adjUndo71.banked||0)+'. <button class="btn small" type="button" onclick="undoAdj71()">↩ Undo — restore original legs</button></div>' : 'Load a strategy (or add custom legs) to see its adjustment plan — weekly hedge, profit and loss adjustments with exact legs and Load options.'));
           __adjLastAdvice = null;
@@ -11465,6 +11466,7 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
       function renderRollComparator() {
         const body = $('#rollBody');
         if (!body) return;
+        if (Number($('#lotSize')?.value) < 0) { body.textContent = 'Lot size must be a whole number of 1 or more to compare rolls.'; return; }
         const spot = getSpot();
         const source = $('#rollSource')?.value === 'paper' ? 'paper' : 'builder';
         const trade = source === 'paper' ? monitoredPaperTrade() : null;
@@ -17849,7 +17851,7 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
             b.addEventListener('click', () => {
               const enc = btoa(unescape(encodeURIComponent(JSON.stringify(state.legs))));
               const url = location.origin + location.pathname + '#legs=' + enc;
-              if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(() => toast('Share link copied (legs encoded in URL).'));
+              if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(() => toast('Share link copied (legs encoded in URL).'), () => toast(url));
               else toast(url);
             });
             controls.appendChild(b);
@@ -26975,6 +26977,7 @@ window.runStressTest = function(scenario) {
   const lotSize = PayoffMath.getLotSize();
   let testSpot = spot, testVol = 0.16;
   let mathLegs = null;
+  let stressName = 'strategy', stressPnl = null;
   let stripRows = null;
   let isStrip = false;
   if (scenario === 'ce14') {
@@ -26991,18 +26994,27 @@ window.runStressTest = function(scenario) {
     }
   } else {
     const kept88 = allSetups() /* adjust97 current universe */; const t = kept88.find(x => x.name === state.activeTemplateName) || kept88[0]; /* audit88 stress names its strategy, never deleted templates[0] */
-    if (!t) { toast('No strategy template.'); return; }
+    const own = (state.legs || []).filter(l => l.type === 'CE' || l.type === 'PE');
+    const useOwn = own.length > 0 && own.length === state.legs.length;
+    if (!useOwn && !t) { toast('No strategy template.'); return; }
     if (scenario === 'gapup') testSpot = spot * 1.05;
     else if (scenario === 'gapdown') testSpot = spot * 0.95;
     else if (scenario === 'ivcrush') testVol = 0.06;
     else if (scenario === 'ivspike') testVol = 0.26;
     else if (scenario === 'blackswan') testSpot = spot * 0.80;
-    mathLegs = t.legs.map(leg => {
+    mathLegs = useOwn ? own.map(l => ({ action: l.action, type: l.type, strike: Number(l.strike), qty: Number(l.qty) || 1,
+      entryPrice: PayoffMath.optionModelPrice(l.type, spot, Number(l.strike), 30/365, 0.16, 0.065) ?? 0 })) : t.legs.map(leg => {
       const action = leg[0], type = leg[1], offset = leg[2], qty = leg[3];
       const strike = atm + offset;
       const bs = PayoffMath.optionModelPrice(type, spot, strike, 30/365, 0.16, 0.065);
       return { action, type, strike, qty: qty||1, entryPrice: bs !== null ? bs : 0 };
     });
+    stressName = useOwn ? (state.activeTemplateName || 'your loaded legs') : t.name + ' (example — no option-only position loaded)';
+    // Model P&L of the position repriced at once at the shocked spot / IV.
+    stressPnl = mathLegs.reduce((sum, l) => {
+      const now = PayoffMath.optionModelPrice(l.type, testSpot, l.strike, 30/365, testVol, 0.065);
+      return sum + (l.action === 'BUY' ? 1 : -1) * ((now ?? l.entryPrice) - l.entryPrice) * l.qty * lotSize;
+    }, 0);
   }
   const statsLegs = isStrip ? stripRows.map(r => ({ action: 'BUY', type: 'CE', strike: r.strike, qty: 1, entryPrice: r.entry })) : mathLegs;
   const stats = PayoffMath.computePayoffStats({ legs: statsLegs, lotSize, spot: testSpot, years: 30/365, vol: testVol });
@@ -27032,13 +27044,13 @@ window.runStressTest = function(scenario) {
     if (isStrip) {
       head = '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:4px;">' +
         '<strong>' + scenario.toUpperCase() + '</strong> — Spot: ' + Math.round(testSpot).toLocaleString() + ' | IV: ' + (testVol*100).toFixed(1) + '% | ' +
-        'Max Profit: ' + Math.round(maxProfit).toLocaleString() + ' | ' +
-        'Max Loss: ' + Math.round(maxLoss).toLocaleString() + ' | ' +
+        'Best strike P&amp;L: ' + Math.round(maxProfit).toLocaleString() + ' | ' +
+        'Worst strike P&amp;L: ' + Math.round(maxLoss).toLocaleString() + ' | ' +
         'POP: ' + popText +
         '</div>';
     } else {
       head = '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:4px;">' +
-        '<strong>' + scenario.toUpperCase() + '</strong> — ' + pfEsc(t ? t.name : 'strategy') + ' (model marks, 30 DTE, IV 16% base) — Spot: ' + Math.round(testSpot).toLocaleString() + ' | IV: ' + (testVol*100).toFixed(1) + '% | ' +
+        '<strong>' + scenario.toUpperCase() + '</strong> — ' + pfEsc(stressName) + ' (model marks, 30 DTE, IV 16% base) — <strong>Instant shock P&amp;L: ' + (stressPnl >= 0 ? '+' : '−') + '₹' + Math.abs(Math.round(stressPnl)).toLocaleString('en-IN') + '</strong> | Spot: ' + Math.round(testSpot).toLocaleString() + ' | IV: ' + (testVol*100).toFixed(1) + '% | ' +
         'Max Profit: ' + (stats && stats.maxProfitUnlimited ? 'Unlimited (uncapped)' : (stats && stats.maxProfit !== null ? Math.round(stats.maxProfit).toLocaleString() : 'not calculated')) + ' | ' +
         'Max Loss: ' + (stats && stats.maxLossUnlimited ? 'Unlimited (uncapped)' : (stats && stats.maxLoss !== null ? Math.round(stats.maxLoss).toLocaleString() : 'not calculated')) + ' | ' +
         'POP: ' + (stats && stats.pop !== null ? (stats.pop>=99.5?'>99.5% (model scenario)':stats.pop.toFixed(1) + '%') : '--') +
@@ -31964,7 +31976,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
  function agentStatus39(){
   const host=$('#mainPanel-more')||document.body; if(!host||$('#agentStatus39'))return;
   const d=document.createElement('div');d.id='agentStatus39';d.style.cssText='margin:10px;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px';
-  d.innerHTML='<b>Continuous improve agent:</b> daily ~8:52 PM EST — design screenshot, free-AI no-login cross-check (text/screenshot provenance reported), code audit, strategy backtest, report. <b>No upload/commit without your approval; no live trading.</b> Build: adjust112 (risk-guidance fixes; finder110 any-DTE BE>=1500 maxP>=25k alert/load/paper; grok109 research rows; ai.js sanitize+disclaimer; server-meta freshness; layout + Load goes directly to loaded legs and payoff graph).';
+  d.innerHTML='<b>Continuous improve agent:</b> daily ~8:52 PM EST — design screenshot, free-AI no-login cross-check (text/screenshot provenance reported), code audit, strategy backtest, report. <b>No upload/commit without your approval; no live trading.</b> Build: adjust113 (stress loaded position + bad-input/clipboard fixes; risk-guidance fixes; finder110 any-DTE BE>=1500 maxP>=25k alert/load/paper; grok109 research rows; ai.js sanitize+disclaimer; server-meta freshness; layout + Load goes directly to loaded legs and payoff graph).';
   host.appendChild(d);
  }
  setTimeout(agentStatus39,1000);
@@ -32031,7 +32043,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD90='adjust112'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD90='adjust113'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -32062,7 +32074,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust112 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust113 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -32666,7 +32678,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
   }
   window.__roi68={calc:calc68,bucket:bucket68,sortRows69:sortRows69,csv69:csv69,measureKey69:measureKey69,rows:function(){var t=parseFloat((document.getElementById('roiTarget68')||{}).value),b=parseFloat((document.getElementById('roiBench68')||{}).value);return rows68(Number.isFinite(t)?t:15,Number.isFinite(b)?b:7);},render:render68,fmtINR:fmtINR68,annFromPerTrade:annFromPerTrade68};
   ['roiTarget68','roiBench68','roiFilter68','roiSort69','roiMeasure69'].forEach(function(id){var el=document.getElementById(id); if(el){el.addEventListener('input',render68); el.addEventListener('change',render68);}});
-  var csvBtn=document.getElementById('roiCsv69'); if(csvBtn) csvBtn.addEventListener('click',function(){var rows=window.__roi69lastShow||sortRows69(rows68(15,7),'ann');var txt=csv69(rows);try{var blob=new Blob([txt],{type:'text/csv'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nifty-roi-ranking.csv';a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);}catch(e){console.error(e)} try{if(navigator.clipboard)navigator.clipboard.writeText(txt);}catch(e){console.error(e)}});
+  var csvBtn=document.getElementById('roiCsv69'); if(csvBtn) csvBtn.addEventListener('click',function(){var rows=window.__roi69lastShow||sortRows69(rows68(15,7),'ann');var txt=csv69(rows);try{var blob=new Blob([txt],{type:'text/csv'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nifty-roi-ranking.csv';a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);}catch(e){console.error(e)} try{if(navigator.clipboard)navigator.clipboard.writeText(txt).catch(function(){});}catch(e){console.error(e)}});
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(render68,800);}); else setTimeout(render68,800);
   setTimeout(render68,4000);
 })();
