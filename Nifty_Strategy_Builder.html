@@ -2443,7 +2443,9 @@
 <script>/* adjust94 refresh guard + adjust95 explicit allowlist: weekend/market-closed/stale = zero periodic repaint/fetch except IST clock, chain recovery fetch, boot settle (30s), and USER-STARTED work named explicitly below (Play-all step, simulator Play, trade Play/Replay, per-strategy poll, quotes gate/status). The old generic /anim|step\(\)/ regex froze Play-all (anonymous step fn), simulator Play (opstraRenderStep arrow), the per-strategy poll (renderPerStrat73) and the quotes gate (tick76/quotes79) on stale/weekend. No reload, no skeleton, DOM/scroll/focus/filters untouched on skipped ticks. */
 (function(){'use strict';var boot94=Date.now(),orig94=window.setInterval.bind(window);
 function open94(now){try{var parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now||new Date());var get=function(t){var x=parts.find(function(y){return y.type===t});return x&&x.value};if(get('weekday')==='Sat'||get('weekday')==='Sun')return false;var m=Number(get('hour'))*60+Number(get('minute'));return m>=555&&m<=930}catch(_){return false}}
-var diag94={ticks:0,skipped:0,allowed:0,lastSkip:'',boot:boot94,marketOpen:open94,transitions96:0,epoch96:0,lastTransition96:'',pausedMonitors96:{}};
+var diag94={ticks:0,skipped:0,allowed:0,lastSkip:'',boot:boot94,marketOpen:open94,transitions96:0,epoch96:0,lastTransition96:'',pausedMonitors96:{},interact114:0,throttled114:0,lastRun114:{}};
+/* adjust114 single-scheduler guard: pause generic painters while user interacts; throttle known repaint loops (Ollama plan: single scheduler + diff-before-write) */
+if(window.addEventListener)['pointerdown','keydown','wheel','touchmove','focusin'].forEach(function(ev){window.addEventListener(ev,function(){diag94.interact114=Date.now()},{passive:true,capture:true});});
 window.__refresh94=diag94;window.__marketOpen94=open94;
 function istDate96(now){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(now||new Date())}catch(_){return ''}}
 var prevOpen96=open94(),prevDate96=istDate96();
@@ -2473,6 +2475,10 @@ window.setInterval=function(cb,delay){var src=String(cb&&cb.name||'')+' '+String
   /* adjust96: one repaint tick per interval after open->closed / closed->open
      / IST-midnight transition, then pause again — labels/DTE/date refresh. */
   if(epoch96!==seenEpoch96){seenEpoch96=epoch96;diag94.allowed++;return cb.apply(this,arguments);}
+  var paint114=/render\(\)|payoffCurrent25|stackedBanner25|syncPanels26|updateRail75|disabledReasons45|renderBestLegs39|floatTick80|css8[1-5]\(\)/.test(src);
+  if(paint114&&!clock94&&Date.now()-diag94.interact114<1500&&Date.now()-diag94.boot>30000){diag94.skipped++;diag94.lastSkip='interacting114';return;}
+  var gap114=/render\(\)/.test(src)?4000:/payoffCurrent25/.test(src)?4000:/disabledReasons45|refresh43/.test(src)?8000:/updateRail75/.test(src)?5000:0;
+  if(gap114){var k114=src.slice(0,80);if(Date.now()-(diag94.lastRun114[k114]||0)<gap114){diag94.throttled114++;return;}diag94.lastRun114[k114]=Date.now();}
   if((closed94||stale94)&&!clock94&&!anim94&&Date.now()-diag94.boot>30000&&!(chain94&&!closed94)){
     diag94.skipped++;diag94.lastSkip=closed94?'market-closed':'stale';pausedLabel96(src,closed94);return;}
   diag94.allowed++;return cb.apply(this,arguments);},delay);};
@@ -4009,7 +4015,7 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
                   <select id="optExpirySelect" aria-label="Optimizer expiry date" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);"></select></label>
                 <span id="optExpirySource" class="muted" style="font-size:11px;"></span>
               </div>
-              <div class="muted" style="font-size:11px;">Build <strong>adjust113</strong> — if the page footer shows an older build, this is a cached page: hard-refresh (Ctrl+Shift+R) before using Load.</div>
+              <div class="muted" style="font-size:11px;">Build <strong>adjust114</strong> — if the page footer shows an older build, this is a cached page: hard-refresh (Ctrl+Shift+R) before using Load.</div>
               <div id="optSummaryLine" style="font-size:12px; margin:4px 0;">Select a strategy and expiry date, then run the optimizer to compare strike shifts. Each result shows its max profit and max loss (~model, not backtested).</div>
               <div class="muted" style="font-size:11px; margin:8px 0;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. Leg sides/types/quantities/expiries are preserved; only strikes move. Candidates that collapse or invert strike order (wings inside shorts) are rejected; defined-risk structures stay defined.</div>
               <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
@@ -4141,7 +4147,7 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
         </div>
         <div id="roiRank68" aria-label="Indian Rupees ROI ranking blueprint" style="margin:8px 0;border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
           <strong>₹ ROI Ranking — Total Return, Investment &amp; % Return, all strategies ranked (adjust70)</strong>
-          <div class="muted" style="font-size:11px;">Rank by Annualized % Return (default), Total Return ₹, Investment ₹, % Return per trade, Avg ₹/day or Win % — use Rank-by or click a column header. Decision buckets are rule-based and do NOT change with sort; rank is order-based. Stored figures are already after full costs (brokerage/STT/GST/stamp in stored totals — not deducted again); computed figures are labelled separately elsewhere and do not govern. Benchmarks: Bank FD / liquid fund ~6.5–7.5% p.a., Nifty index ~12–14% p.a. — below benchmark annualized loses vs zero-effort. Cross-measure comparison is indicative only: every row names its measure, trades and win% (stored sample dates not recorded); stored governs. <b class="negative">⚠ Profit Breakout Hedge stored +₹4,67,387/77.2% NOT reproduced (adjust95 audit: scenario ≈+₹4,074/48.9%, audit computed ≈+₹1,48,695/44.8%) — its #1-% ranking is caution-flagged, stored figure unchanged.</b></div>
+          <div class="muted" style="font-size:11px;">Rank by Annualized % Return (default), Total Return ₹, Investment ₹, % Return per trade, Avg ₹/day or Win % — use Rank-by or click a column header. Decision buckets are rule-based and do NOT change with sort; rank is order-based. Stored figures are already after full costs (brokerage/STT/GST/stamp in stored totals — not deducted again); computed figures are labelled separately elsewhere and do not govern. Benchmarks: Bank FD / liquid fund ~6.5–7.5% p.a., Nifty index ~12–14% p.a. — below benchmark annualized loses vs zero-effort. Cross-measure comparison is indicative only: every row names its measure, trades and win% (stored sample dates not recorded); stored governs. <b class="negative">⚠ Profit Breakout Hedge stored +₹4,67,387/77.2% NOT reproduced (adjust95 audit: scenario ≈+₹4,074/48.9%, audit computed ≈+₹1,48,695/44.8%) — adjust114: excluded from ranking/headlines (UNVERIFIED — not ranked), stored figure unchanged.</b></div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0;font-size:11.5px;">
             <label>Target % p.a. <input id="roiTarget68" type="number" value="15" min="0" step="0.5" style="width:64px;"></label>
             <label>Benchmark % p.a. <input id="roiBench68" type="number" value="7" min="0" step="0.5" style="width:64px;"></label>
@@ -6108,7 +6114,7 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
         <summary><span> Leg Finder</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Leg Finder — exact legs, priced (not backtested)</h3>
-          <p class="muted" style="font-size:11px;">Build <strong>adjust113</strong> — if the page footer shows an older build, hard-refresh (Ctrl+Shift+R); a cached page can make Load look dead.</p>
+          <p class="muted" style="font-size:11px;">Build <strong>adjust114</strong> — if the page footer shows an older build, hard-refresh (Ctrl+Shift+R); a cached page can make Load look dead.</p>
           <p class="muted" style="font-size:11px;">Scan for option trading opportunities based on market view, risk bias, and directional bias. Returns pre-configured multi-leg strategies matching your criteria.</p>
           <div class="rule-grid">
             <label class="field tight"><span>Market View</span><select id="algoView" style="min-width:160px;"><option value="neutral">Neutral / Range-bound</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="volatile">High Volatility Expected</option><option value="lowvol">Low Volatility Expected</option></select></label>
@@ -15035,6 +15041,7 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
         if (t.weeklyResearch) return { cls: 'dep-no', text: 'Deploy: No — weekly research row, not deploy-validated (7-DTE entry, grid-selected, model marks); preview/paper load only', title: 'Weekly Strangle bucket is research only: 101 weekly expiries, grid-selected management, model marks, uncapped tails. Not validated for deploy; load for preview/paper only.', deployText: 'Deploy: No — weekly research', ivText: 'IV share ' + ivTxt, ivTitle: ivDef + 'Weekly research row: no deploy gate passes.' };
         if (mkt.chainStale) { const __reg47=(t.canvasRegime||t.ivRankSelector)?computeCanvasRegime(new Date(Date.now()+5.5*3600*1000).toISOString().slice(0,10)):null; const __histStale47=__reg47&&typeof regimeStale44==='function'&&regimeStale44(__reg47);
           return { cls:'dep-unk', loadBlocked: !!__histStale47, loadBlockReason: __histStale47?`Regime data stale — history ends ${__reg47.iso}; today's gate unknown.`:'', text:'Deploy: Unknown — market data stale ('+(mkt.chainLabel||'last close')+'); preview/paper load only', title:'Chain is not live ('+(mkt.chainLabel||'stale')+'), so no Deploy Yes can be issued. Load preview/paper only; re-check on live chain.', deployText:'Deploy: Unknown — stale data', ivText:'IV share '+ivTxt, ivTitle:ivDef+'Stale chain: deploy verdict withheld.' }; }
+        if (name==='Profit Breakout Hedge') return { cls:'dep-unk', text:'Deploy: Unknown — stored figure NOT reproduced (adjust95 audit); re-validation required before deploy', title:'Stored +₹4,67,387/77.2% (45-DTE after full costs) was NOT reproduced (scenario ≈+₹4,074/48.9%, computed ≈+₹1,48,695/44.8%). Figure unchanged; preview/paper load only until re-validated.', deployText:'Deploy: Unknown — PB figure not reproduced', ivText:'IV share '+ivTxt, ivTitle:ivDef+'Irreproducible stored figure blocks Deploy Yes.' }; /* adjust114 */
         // adjust85 win/profit gate (hard numeric gate): Deploy Yes needs
         // stored win >=75% AND profit on the row's NAMED measure.
         {
@@ -31767,7 +31774,7 @@ var TOPICS=[
 ['Guide \u00a7147: backtest defects + Study Guide (adjust95)','backtest','STUDY GUIDE panel in Backtest (near All trades) explains row/detail/payoff/day-by-day, entry year/month filters, entry-date cumulative + overlapping capital (~7 concurrent sets, est. margin not SPAN), stored vs computed, identical LR=D1=D4=A9=A11 counted 5x with unique-structures subtotal (480 beside 864), PB Hedge stored +4,67,387/77.2% NOT reproduced (scenario +4,074/48.9%, computed +1,48,695/44.8%; stored unchanged, ranking/Best-Now caution), data provenance (485 obs 484+1 carried 0 interpolated, synthetic pre-Sep-2025 Tuesdays, tail snapshots/Yahoo not bhavcopies, matched-quote % named), costs with NO income tax (after full costs relabel everywhere), study checklist. Fixes: incomplete future expiry never settles at last close; generic entry priced at actual 46/47 DTE; managed holiday expiry intrinsic settlement; scenario intrinsic/0.05 tick floor; A11 split-IV + Replay conditional legs wired; explicit exitDte 0; methodology next-bar/Sharpe/ELM corrected; year-filter listener order; refresh guard explicit allowlist (Play-all/simulator/per-strategy poll/quotes gate run on stale/weekend); detailPos cleared on filter/rerun with disabled Prev/Next; strategy filter preserved on rerun; CSV exact paise + BOM + provenance header; search strike commas optional; payoff canvas 360 draw = CSS height; Computed trade P&L label; no +variant title. Stored validated figures unchanged (zero). Paper only.'],
 ['Guide \u00a7148: defect round (adjust96)','builder','Hide/Restore exposed; Dashboard exec-hero + Optimizer free-suggest visible in owning tabs; tab selectors scoped to data-tab; refresh guard one repaint on open->closed/IST-midnight + user monitors labelled paused; XSS expiry/snapshot/names + CSV formula guard; CSP/frame SAMEORIGIN server+meta; paper expired hedge settlement-spot pending (never current spot), manual close stale confirm, save-failure rollback, schema normalize, closed metrics with no open trade, banked-inclusive target/stop basis, identity signature ISO+entry; advisor MTM-null no call, cumulative banked, Undo split-IV, deleted validated gate + PB warning, hedge tranches/main-strike/expired; backtest front-expiry payoff/BE, detail title per row, stale detail hides, cumulative basis labels, cache-key hash, TZ-safe grouping, canonical unique signature; optimizer load expiry + stale block, BE credit label, finder ranking/exact legs/POP guard, roll Score cell removed; Ratio/Ladder atomic sync + ISO year + badge, Ladder buffer=tail/true max/dynamic range/reset; dead selectors removed. Stored validated figures unchanged (zero). Paper only.'],
 ['Guide \u00a7146: adjustment defects fixed (adjust92)','trade','Classify: 1:4 + weekly hedge is a ratio with a front hedge (never a calendar rolling the main short); defined BUY1/SELL4/BUY3 is a defined ratio (never a vertical buying inside the wing). Auto rules net ALL main-expiry CE for naked qty, defined wing gets no extra hedge, shift moves the main buy below the short (not the wing) and stays reachable with a hedge present, insufficient hedge tops up, hedge expiry DTE>=1. Backtest plan skips holiday triggers to the next observed day, entry credit is the fixed original main-expiry credit excl. hedge, book80/stop are gross like scenario/paper and book80 needs day>7 on paper too. Expired paper weekly hedge cash-settles at intrinsic, is removed and banked, unblocking stop/book. Roll comparator Apply is stale-guarded (identity/prices/realized/lot/settings unchanged, else block + rerender) and builder Apply creates Undo. Costs are qty-weighted per lot-unit and banked is net of costs on close/roll/comparator/preview (second preview cumulative); lot identity UI vs trade blocks booking; auto hedge/shift/roll blocked on ~model/weekend like close-all; save while a preview is loaded is blocked; advisor partial MTM is unavailable, never a partial sum; scenario partial-close over qty errors (no clamp), holiday adjustment executes next observed or errors, SL-day hedge settlement is banked; auto-plan signature covers expiry/entry/spot/IV/lot/slippage/settings; edit-expiry shifts front legs preserving offset; preview Undo restores conditional stash; suggested Load creates Undo. Stored validated figures unchanged (zero); modelled ~ never live; paper only, no real order. Anti-refresh: no page reload; 60s auto chain refresh is single-flight, pauses hidden/market-closed/while editing, backs off on failure, unchanged payload repaints nothing, skeletons only on first load, panels repaint only changed HTML, scroll/focus/typed inputs preserved, canvas resizes only on real size change, pills fade opacity only with hysteresis.'],
-['Guide \u00a7145: weekly measure, deploy win gate, stale chain/portfolio safety (adjust85)','chain','Weekly Strangle rows keep their Weekly 7-DTE entry measure everywhere (dashboard, summary and Power BI CSV) and are never labelled 45-DTE after full costs (no income tax); the 90.1% weekly win stays weekly. Deploy Yes now requires stored win at least 75% AND profit on the row named measure (45-DTE after full costs (no income tax) or rolling, named in the reason); below 75%, unprofitable or unknown win is Deploy No, while Managed 1:4 82.6% and Profit Breakout Hedge 77.2% (both 45-DTE after full costs (no income tax)) can still be Yes when fresh, in 38-52 DTE band and other gates pass. On a stale/last-close chain the Executive Summary and Best-Now are preview-only: Deploy Unknown, no BEST TO DEPLOY, confidence heuristic/unvalidated or suppressed, spot/PCR marked ~last close, volatility labelled VIX. Option Chain shows its own freshness line inside the tab; stale LTP/IV are ~last close, missing LTP is an em dash not 0.00, flat Change 0.00 is not missing, Refresh/OI wording is neutral chain unless actually live, and the chain expiry control is labelled Strategy expiry - moves and reprices legs with a toast naming the new expiry. Chain B/S toast names BUY/SELL 1x strike CE/PE expiry at the exact entry price and basis (live/last close/~model) plus view-in-builder hint. Greeks: Gamma shows more decimals, Theta is rupees/day, Vega rupees/IV-pt, ITM Prob is approx |delta| and duplicates the Greek ITM column when selected. Dashboard strip marks ATM IV/VIX/PCR/Max Pain/Expected Range ~last close when stale and futures stays Unavailable - no futures feed. PCR wording is one labelled heuristic (PCR over 1.3 = put-OI heavy, contrarian caution, no auto legs, no invented pin probability). Portfolio mixed-expiry aggregate max profit/loss and expiry P&L are n/a (mixed expiry - per-expiry groups below), never single-expiry intrinsic as exact; net premium says credit received/debit paid, fallback spot is labelled, realized excludes unpriced closed rows when any, bare dashes are labelled, delta shows decimals. Portfolio Close confirms price basis and IST date, LTP 0/missing/bounds-stale is unpriced (never fake rupee-0 exit), Remove confirms, Add-current duplicate structure warns with no duplicate and FUT legs are warned as excluded. Floating Summary/Jumps/Top/Help fade smaller and click-through over chain/portfolio tables; Summary hover/focus restores opacity and click while dimmed, dimmed Top/Help stay click-through over tables. Bounds-stale LTP keeps its ~ even on a live chain (fresh LTP plain, both chain views); market-closed counts as stale for Executive Summary, Best-Now and Deploy exactly as on the Option Chain, so surfaces agree after the close and genuinely live fresh data is unchanged; the async dashboard VIX carries the (last close) suffix when stale like the other dashboard values. Dashboard stored-figures equity/monthly placeholders say no backtest run yet, not dead charts. Stored validated figures unchanged; modelled ~ never live; paper only, no real order.'],
+['Guide \u00a7145: weekly measure, deploy win gate, stale chain/portfolio safety (adjust85)','chain','Weekly Strangle rows keep their Weekly 7-DTE entry measure everywhere (dashboard, summary and Power BI CSV) and are never labelled 45-DTE after full costs (no income tax); the 90.1% weekly win stays weekly. Deploy Yes now requires stored win at least 75% AND profit on the row named measure (45-DTE after full costs (no income tax) or rolling, named in the reason); below 75%, unprofitable or unknown win is Deploy No, while Managed 1:4 82.6% Managed 1:4 can still be Yes when fresh, in 38-52 DTE band and other gates pass; Profit Breakout Hedge is Deploy Unknown (adjust114, stored figure NOT reproduced) and unranked in ROI until re-validated. On a stale/last-close chain the Executive Summary and Best-Now are preview-only: Deploy Unknown, no BEST TO DEPLOY, confidence heuristic/unvalidated or suppressed, spot/PCR marked ~last close, volatility labelled VIX. Option Chain shows its own freshness line inside the tab; stale LTP/IV are ~last close, missing LTP is an em dash not 0.00, flat Change 0.00 is not missing, Refresh/OI wording is neutral chain unless actually live, and the chain expiry control is labelled Strategy expiry - moves and reprices legs with a toast naming the new expiry. Chain B/S toast names BUY/SELL 1x strike CE/PE expiry at the exact entry price and basis (live/last close/~model) plus view-in-builder hint. Greeks: Gamma shows more decimals, Theta is rupees/day, Vega rupees/IV-pt, ITM Prob is approx |delta| and duplicates the Greek ITM column when selected. Dashboard strip marks ATM IV/VIX/PCR/Max Pain/Expected Range ~last close when stale and futures stays Unavailable - no futures feed. PCR wording is one labelled heuristic (PCR over 1.3 = put-OI heavy, contrarian caution, no auto legs, no invented pin probability). Portfolio mixed-expiry aggregate max profit/loss and expiry P&L are n/a (mixed expiry - per-expiry groups below), never single-expiry intrinsic as exact; net premium says credit received/debit paid, fallback spot is labelled, realized excludes unpriced closed rows when any, bare dashes are labelled, delta shows decimals. Portfolio Close confirms price basis and IST date, LTP 0/missing/bounds-stale is unpriced (never fake rupee-0 exit), Remove confirms, Add-current duplicate structure warns with no duplicate and FUT legs are warned as excluded. Floating Summary/Jumps/Top/Help fade smaller and click-through over chain/portfolio tables; Summary hover/focus restores opacity and click while dimmed, dimmed Top/Help stay click-through over tables. Bounds-stale LTP keeps its ~ even on a live chain (fresh LTP plain, both chain views); market-closed counts as stale for Executive Summary, Best-Now and Deploy exactly as on the Option Chain, so surfaces agree after the close and genuinely live fresh data is unchanged; the async dashboard VIX carries the (last close) suffix when stale like the other dashboard values. Dashboard stored-figures equity/monthly placeholders say no backtest run yet, not dead charts. Stored validated figures unchanged; modelled ~ never live; paper only, no real order.'],
 ['Guide \u00a7144: paper adjustments atomic, ledger, preview undo (adjust84)','paper','Auto and manual paper adjustments are atomic: if any leg cannot be priced, the paper trade is unchanged (legs, banked P&L and status) and the message says so. Manual Book in Paper writes exact closed/opened leg strings (BUY/SELL qty strike type expiry @ price, source) in the ledger, deducts the same est. costs as auto (₹20/leg + 0.5pt slippage per lot-unit), and close-all booking records realized close P&L with entry/close nets and keeps closed legs recoverable. Load preview never overwrites your saved builder legs: the original legs and Undo are persisted, so reload restores the preview with Undo available (close-all preview does not write an empty tombstone). Preview detection is by leg structure (action/type/strike/qty/expiry) only, so chain repricing drifting a preview entry price never destroys Undo or publishes the preview over the saved original; only loading a structurally different strategy clears the stale Undo. Booking is blocked while a preview is loaded (Undo first, then book from original legs), when paper legs differ from builder legs in action/strike/qty/expiry/entry price, or when any adjustment leg price is missing (preview is estimate-only at the ~₹0.05 model floor, never booked with a null entry). Paper headings say live only in market hours with a live chain; otherwise last close — not live. Cashflow reads net credit ₹X (received) / net debit ₹X (paid), never a negative debit. Adjustment LOAD column stays pinned at the right (scroll → for LOAD if the table overflows) and floating pills fade click-through over adjustment/paper tables. Stored validated figures govern (measure named per row, e.g. 45-DTE after full costs (no income tax)). Paper only — no real order.'],
 ['Guide \u00a7143: trade detail, simulator load, pills, filtered totals (adjust83)','backtest','Clicking a trade row opens its detail in a row directly under that trade (not below the whole table); the trade count shows loaded trades, never a stale Loading label. Open in bottom simulator loads that trade entry date, expiry, entry spot and legs and scrolls the simulator into view; entry premiums are re-modelled at start spot/IV, so simulator P&L can differ from the trade recorded P&L (labelled in simulator status). Floating Top/Help fade and stop intercepting clicks over strategy/backtest tables (keyboard focus restores them); Summary stays clickable. Estimated Outcome and the Time-Stepper P&L read not run yet until you run them, never a bare -- or fake zero. Advisor percentages read n/a when max profit is unlimited or loss is uncapped. DEFINED RISK means max loss is capped; profit may still be uncapped (see Max Profit). The all-trades summary shows a filtered subtotal for all filtered rows (not just the page shown) plus the unfiltered all-rows sum-check, each labelled. Prev/Next trade navigation counts trade rows only, never the detail row under a trade, and switching to a not-replayable strategy preserves the detail panel. Chain-quote tooltips: live in market hours, ~last-close/~model otherwise; modelled ~ prices are never live. Stored validated figures govern (measure named per row, e.g. 45-DTE after full costs (no income tax)). Paper only.'],
 ['Guide \u00a7142: max profit, margins, ROI preview (adjust82)','trade','Max Profit Unlimited (uncapped) means the payoff keeps rising beyond the hedge (e.g. Profit Breakout Hedge net +1 CE) while max loss stays capped; it is never a blank. Two margins can both be right: list-row Margin ~ / ROI Investment are the ~model preview basis (same number), the expanded tile is chain LTP/~model per leg and shows its true margin basis — defined-risk: max loss + 3% exposure; naked/uncapped: 12% of notional − net credit + 3% exposure; long-only: debit paid — with credit/debit inside and no buffer added; the difference between bases is mainly the net-premium difference, plus any anchored/loaded strike/width difference, and agreement is claimed only when both bases are calculated and equal. Unpriced legs read not calculated, never Unlimited and never a ₹0-entry margin. Find Best Margin est. and the comparison matrix are ~model preview basis; the rail margin is loaded entry basis. ROI Investment/annualized/rank are preview figures and move as quotes settle; stored Total Return and win% (measure named per row, e.g. 45-DTE after full costs (no income tax)) do not. Modelled ~ prices are never live. Paper only.']];
@@ -31976,7 +31983,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
  function agentStatus39(){
   const host=$('#mainPanel-more')||document.body; if(!host||$('#agentStatus39'))return;
   const d=document.createElement('div');d.id='agentStatus39';d.style.cssText='margin:10px;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px';
-  d.innerHTML='<b>Continuous improve agent:</b> daily ~8:52 PM EST — design screenshot, free-AI no-login cross-check (text/screenshot provenance reported), code audit, strategy backtest, report. <b>No upload/commit without your approval; no live trading.</b> Build: adjust113 (stress loaded position + bad-input/clipboard fixes; risk-guidance fixes; finder110 any-DTE BE>=1500 maxP>=25k alert/load/paper; grok109 research rows; ai.js sanitize+disclaimer; server-meta freshness; layout + Load goes directly to loaded legs and payoff graph).';
+  d.innerHTML='<b>Continuous improve agent:</b> daily ~8:52 PM EST — design screenshot, free-AI no-login cross-check (text/screenshot provenance reported), code audit, strategy backtest, report. <b>No upload/commit without your approval; no live trading.</b> Build: adjust114 (stress loaded position + bad-input/clipboard fixes; risk-guidance fixes; finder110 any-DTE BE>=1500 maxP>=25k alert/load/paper; grok109 research rows; ai.js sanitize+disclaimer; server-meta freshness; layout + Load goes directly to loaded legs and payoff graph).';
   host.appendChild(d);
  }
  setTimeout(agentStatus39,1000);
@@ -32019,7 +32026,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var spot=txt(el('dashSpot'));if(!spot||spot==='--'||spot==='— n/a')spot=txt(el('mktSpot'));
     var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
     var age=''; var m=document.body.textContent.match(/Last close[^\n·]{0,60}|(\d+(?:\.\d+)?)\s*min old/); if(m)age=m[0].trim();
-    return; /* adjust78 dead writer: refresh43 sole stamp path */ var anch=window.__callOiAnchor42; out.textContent=' | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+    return; /* adjust78 dead writer: refresh43 sole stamp path */ var anch=window.__callOiAnchor42; out.textContent=' | Spot '+(spot||'--')+' | Expiry '+(exTxt||'--')+(age?' | Data: '+age:' | Data as-of: check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):''); if(out.textContent!==_out114)out.textContent=_out114; /* adjust114 */
   }
   /* adjust45: single context writer — adjust43 refresh43 owns #ctx42; adjust42 writer disabled (definitions alternated). */
   // Recents (Duck UX): last 5 selected strategy names, persisted
@@ -32043,7 +32050,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD90='adjust113'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD90='adjust114'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -32067,14 +32074,14 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
    var loaded=txt(el('positionTitle')||el('positionsTitle')).replace(/^positions\s*[—-]\s*/i,'');
    if(!loaded||/^positions$/i.test(loaded))loaded=null;
    var ct=el('ctxText35');
-   if(ct&&window.__adjust35)ct.textContent=window.__adjust35.contextText(sel,loaded,bt);
+   if(ct&&window.__adjust35){var _ct114=window.__adjust35.contextText(sel,loaded,bt);if(ct.textContent!==_ct114)ct.textContent=_ct114;} /* adjust114 diff-before-write */
    var out=el('ctx42');
    if(out){
      var spotTxt=txt(el('dashSpot')); if(!spotTxt||spotTxt==='--'||spotTxt==='— n/a')spotTxt=txt(el('mktSpot'));
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust113 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     var fb93=document.getElementById('footerBuild93'); if(fb93&&fb93.textContent!=='Build '+window.__BUILD90+' · paper only — no real order')fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; var _out114=' | Build adjust114 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -32548,7 +32555,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
   function calc68(initial,finalValue,days){ var net=finalValue-initial; var roi=initial>0?net/initial*100:NaN; var ann=(initial>0&&days>0&&finalValue>=0)?(Math.pow(finalValue/initial,365/days)-1)*100:NaN; return {net:net,roi:roi,ann:ann}; }
   function annFromPerTrade68(r,hold){ if(!Number.isFinite(r)||!(hold>0)) return NaN; if(r<=-1) return -100; return (Math.pow(1+r,365/hold)-1)*100; }
   function annText68(ann,r){ if(r!=null&&r<-1) return '≤−100% (loss ≥ margin, ann. n/a)'; if(!Number.isFinite(ann)) return '—'; if(ann>999) return '>999%'; if(ann<=-100) return '−100%'; return (ann>=0?'+':'')+ann.toFixed(ann>99?0:2)+'%'; }
-  function bucket68(x,target,bench){
+  function bucket68(x,target,bench){ if(x&&x.name==='Profit Breakout Hedge') return {decision:'REVIEW',reason:'UNVERIFIED — stored figure NOT reproduced (adjust95); not ranked, figure unchanged'}; /* adjust114 */
     if(!x||x.margin==null||!(x.margin>0)||!Number.isFinite(x.margin)||!(x.trades>0)||!(x.hold>0)||!Number.isFinite(x.profit)||!Number.isFinite(x.win)) return {decision:'DO NOT DEPLOY',reason:'insufficient data — margin unavailable, unranked, never invented'};
     if(x.profit<=0) return {decision:'DO NOT DEPLOY',reason:'Net Profit ≤ ₹0'};
     if(!(x.ann>bench)) return {decision:'DO NOT DEPLOY',reason:'annualized ≤ benchmark '+bench+'% (FD/liquid)'};
@@ -32581,7 +32588,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
       var b=bucket68(x,target,bench); x.decision=b.decision; x.reason=b.reason; x.annText=annText68(ann,r);
       return x;
     });
-    var ranked=rows.filter(function(x){return x.margin!=null&&Number.isFinite(x.score);}).sort(function(a,b){
+    var ranked=rows.filter(function(x){return x.name!=='Profit Breakout Hedge'&&x.margin!=null&&Number.isFinite(x.score);}).sort(function(a,b){ /* adjust114 PB unranked */
       if(b.score!==a.score) return b.score-a.score;
       if(b.profit!==a.profit) return b.profit-a.profit;
       if(b.win!==a.win) return b.win-a.win;
@@ -32595,8 +32602,8 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
 
   var sortLabels69={ann:'Annualized % Return ▼',total:'Total Return ₹ ▼',invAsc:'Investment ₹ ▲ low→high',invDesc:'Investment ₹ ▼ high→low',perTrade:'% Return per trade ▼',perDay:'Avg ₹/day ▼',win:'Win % ▼'};
   function sortRows69(rows,key){
-    var ranked=rows.filter(function(x){return x.margin!=null&&Number.isFinite(x.score);});
-    var unranked=rows.filter(function(x){return !(x.margin!=null&&Number.isFinite(x.score));});
+    var ranked=rows.filter(function(x){return x.name!=='Profit Breakout Hedge'&&x.margin!=null&&Number.isFinite(x.score);}); /* adjust114 */
+    var unranked=rows.filter(function(x){return x.name==='Profit Breakout Hedge'||!(x.margin!=null&&Number.isFinite(x.score));});
     function num(v){return Number.isFinite(v)?v:-Infinity;}
     ranked.sort(function(a,b){
       var d=0;
@@ -32640,11 +32647,11 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     if(!rows.length){ sum.textContent='Strategy rows not loaded yet — ROI ranking will appear here (never blank).'; tbl.innerHTML=''; return; }
     var counts={DEPLOY:0,REVIEW:0,'DO NOT DEPLOY':0}; rows.forEach(function(x){counts[x.decision]++;});
     var byPct=rows.filter(function(x){return x.rank;}).sort(function(a,b){return a.rank-b.rank;})[0]||null; /* summary independent of display sort */
-    var byRs=rows.slice().sort(function(a,b){return b.profit-a.profit;})[0]||null;
+    var byRs=rows.filter(function(x){return x.name!=='Profit Breakout Hedge';}).sort(function(a,b){return b.profit-a.profit;})[0]||null; /* adjust114 headline excludes PB */
     var byDay=rows.filter(function(x){return Number.isFinite(x.perDay);}).sort(function(a,b){return b.perDay-a.perDay;})[0]||null;
     var drops=rows.filter(function(x){return x.decision==='DO NOT DEPLOY';});
     var freed=drops.reduce(function(s,x){return s+(x.margin||0);},0);
-    var eff=rows.filter(function(x){return x.profit>0&&x.win>=75&&x.margin>0&&Number.isFinite(x.perDay);}).map(function(x){x.perLakh69=x.perDay/(x.margin/100000);return x;}).sort(function(a,b){return b.perLakh69-a.perLakh69;})[0]||null;
+    var eff=rows.filter(function(x){return x.name!=='Profit Breakout Hedge'&&x.profit>0&&x.win>=75&&x.margin>0&&Number.isFinite(x.perDay);}).map(function(x){x.perLakh69=x.perDay/(x.margin/100000);return x;}).sort(function(a,b){return b.perLakh69-a.perLakh69;})[0]||null;
     var keeps=rows.filter(function(x){return x.decision==='DEPLOY';});
     var reviews=rows.filter(function(x){return x.decision==='REVIEW';});
     function line69(x,extra){return x?('<strong>'+esc68(x.name)+'</strong> — Total '+fmtINR68(x.profit)+' · Investment '+fmtINR68(x.margin)+'/set · '+x.annText+' annualized · '+x.win.toFixed(1)+'% win · '+esc68(x.measure)+' · '+x.trades+' trades'+(extra||'')):'—';}
@@ -32665,7 +32672,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
         var both=x.decision==='DEPLOY'&&x.deployCls==='dep-yes';
         var dec=x.decision==='DEPLOY'?(both?'DEPLOY (blueprint) — deployable today per gate':'DEPLOY (blueprint) — not deployable today: '+x.deployToday):x.decision;
         var decColor=both?'#15803d':(x.decision==='DO NOT DEPLOY'?'#b91c1c':'#92400e');
-        return '<tr><td>'+(x.displayRank69?('#'+x.displayRank69):'— unranked')+'</td><td><strong>'+esc68(x.name)+'</strong>'+(x.research?' <span class="muted">(research)</span>':'')+'<br><span class="muted">'+(Number.isFinite(x.win)?x.win.toFixed(1)+'% win':'win —')+' · gate '+(x.win>=75&&x.profit>0?'PASS':'FAIL')+' · '+esc68(x.measure)+' · '+x.trades+' trades · '+x.hold+'d hold</span></td>'
+        return '<tr><td>'+(x.displayRank69?('#'+x.displayRank69):'— unranked')+'</td><td><strong>'+esc68(x.name)+'</strong>'+(x.name==='Profit Breakout Hedge'?' <span class="negative"><b>⚠ UNVERIFIED — not ranked</b></span>':'')+(x.research?' <span class="muted">(research)</span>':'')+'<br><span class="muted">'+(Number.isFinite(x.win)?x.win.toFixed(1)+'% win':'win —')+' · gate '+(x.win>=75&&x.profit>0?'PASS':'FAIL')+' · '+esc68(x.measure)+' · '+x.trades+' trades · '+x.hold+'d hold</span></td>'
         +'<td>'+(x.margin!=null?fmtINR68(x.margin):'— margin unavailable')+'</td>'
         +'<td style="color:'+(x.profit>0?'#15803d':'#b91c1c')+';font-weight:700;">'+fmtINR68(x.profit)+'<br><span class="muted" style="font-weight:400;">'+fmtINR68(Math.round(x.avg))+'/trade · '+fmtINR68(Math.round(x.perDay))+'/day</span></td>'
         +'<td><strong>'+x.annText+'</strong><br><span class="muted">'+(Number.isFinite(x.perTradeROI)?((x.perTradeROI*100).toFixed(2)+'% per trade'):'— per trade')+'</span></td>'
@@ -33013,7 +33020,7 @@ document.addEventListener('click',function(e){
   stopAll79(); /* adjust79 Pause trade also stops Play-all advancing trades */
   var y=window.scrollY;
   setTimeout(function(){if(Math.abs(window.scrollY-y)>8)window.scrollTo(0,y);},30);
-  setTimeout(function(){if(Math.abs(window.scrollY-y)>8)window.scrollTo(0,y);},120);
+  setTimeout(function(){if(Math.abs(window.scrollY-y)>8)window.scrollTo(0,y);},500); /* adjust114 was 120ms */
 },true);
 /* DTE IST rollover */
 function istDay79(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}catch(_){return new Date().toISOString().slice(0,10);}}
@@ -33033,7 +33040,7 @@ window.__dteTick79=dteTick79;
 function mount79(){rail79();quotes79();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount79);else mount79();
 setTimeout(mount79,1600);
-setInterval(quotes79,500);
+setInterval(quotes79,1000); /* adjust114 */
 setInterval(function(){if(document.hidden)return;dteTick79(false);},30000); /* adjust79 minute-scale IST rollover check */
 document.addEventListener('visibilitychange',function(){if(!document.hidden){quotes79();dteTick79(false);}});
 window.__stopAll79=stopAll79; window.__layout79={rail:rail79,quotes:quotes79,dteTick:dteTick79,stopAll:stopAll79};
@@ -33120,7 +33127,7 @@ function floatTick80(){
 function mount80(){floatCss80();quotesTick80();floatTick80();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount80);else mount80();
 setTimeout(mount80,1700);
-setInterval(quotesTick80,500);
+setInterval(quotesTick80,1000); /* adjust114 */
 setInterval(floatTick80,1500); /* adjust92 */
 var floatRaf92=0;
 window.addEventListener('scroll',function(){if(floatRaf92)return;floatRaf92=requestAnimationFrame(function(){floatRaf92=0;floatTick80();});},{passive:true}); /* adjust92 rAF-throttled scroll */
@@ -33176,7 +33183,7 @@ function css82(){ if(document.getElementById('css82'))return; var st=document.cr
   +'body.floatDim80 .ux32-top:focus-visible,body.floatDim80 .ux32-help:focus-visible{opacity:1;pointer-events:auto!important}' /* adjust83 keyboard focus restores */
   +'@media(min-width:1101px){html{scroll-padding-bottom:170px}body{padding-bottom:170px}}'; /* adjust82 ≤1100px keeps the 60px bottom-bar padding, not 170px */
   document.head.appendChild(st); }
-css82(); setInterval(css82,10000) /* adjust92 */;
+css82(); /* adjust114 css82 once only — was 10s re-inject timer (idempotent but wasteful) */
 window.__layout82={css:css82};
 })();
 </script>
@@ -33189,7 +33196,7 @@ function css83(){ if(document.getElementById('css83'))return; var st=document.cr
   st.textContent='.detail-row83>td{background:var(--panel,#fff)}'
   +'#selBtTradeDetail{scroll-margin-top:190px}';
   document.head.appendChild(st); }
-css83(); setInterval(css83,10000) /* adjust92 */;
+css83(); /* adjust114 css83 once only — was 10s re-inject timer (idempotent but wasteful) */
 window.__layout83={css:css83};
 })();
 </script>
@@ -33203,7 +33210,7 @@ function css84(){ if(document.getElementById('css84'))return; var st=document.cr
   +'.adj-scroll84{overflow-x:auto;max-width:100%}'
   +'.adj71-table td.adj-load84 .btn{white-space:normal;margin:2px 0}';
   document.head.appendChild(st); }
-css84(); setInterval(css84,10000) /* adjust92 */;
+css84(); /* adjust114 css84 once only — was 10s re-inject timer (idempotent but wasteful) */
 window.__layout84={css:css84};
 })();
 </script>
@@ -33219,7 +33226,7 @@ function css85(){ if(document.getElementById('css85'))return; var st=document.cr
   +'body.floatDim80 #railToggle79:hover,body.floatDim80 #railToggle79:focus-visible{opacity:1!important;pointer-events:auto!important;transform:scale(1)}' /* adjust85 Summary hover/focus restores while dimmed; dimmed Top/Help stay click-through over tables */
   +'body.floatDim80 .ux32-top:focus-visible,body.floatDim80 .ux32-help:focus-visible{opacity:1!important;pointer-events:auto!important;transform:scale(1)}';
   document.head.appendChild(st); }
-css85(); setInterval(css85,10000) /* adjust92 */;
+css85(); /* adjust114 css85 once only — was 10s re-inject timer (idempotent but wasteful) */
 window.__layout85={css:css85};
 })();
 </script>
@@ -34027,6 +34034,36 @@ function mount(){
  canvas.addEventListener('keydown',function(e){if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;var sel=document.querySelector('.legs select[data-field="strike"], .legs input[data-field="strike"]');if(sel){e.preventDefault();var v=Number(sel.value)||0;sel.value=v+(e.key==='ArrowRight'?50:-50);sel.dispatchEvent(new Event('change',{bubbles:true}))}})}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
+})();
+</script>
+<script>/* adjust114 master fix: layout density, visible disabled reasons, stale ~last-close spot badge. Ollama qwen2.5-coder:3b plan patterns (single scheduler/diff-before-write) implemented by Muse; zero stored figures changed. */
+(function(){'use strict';
+var st=document.createElement('style');st.id='css114';st.textContent=
+ '#roiTable68 table{min-width:1080px!important}'+
+ '@media(max-width:1200px){#roiTable68 table{min-width:980px!important}}'+
+ '.table-wrap{overflow-x:auto;max-width:100%}'+
+ '#roiTable68 td,#roiTable68 th{overflow-wrap:break-word;word-break:normal;white-space:normal}'+
+ '.disabled-reason114{display:inline-block;margin-left:6px;font-size:11px;color:#92400e;font-weight:700}'+
+ '@media(max-width:900px){.main-tabs{overflow-x:auto;flex-wrap:nowrap}.main-tab{flex:0 0 auto}}';
+document.head.appendChild(st);
+function sweep114(){
+ document.querySelectorAll('button[disabled]').forEach(function(b){
+  var r=b.getAttribute('data-disabled-reason')||b.title||'';
+  var sib=b.nextElementSibling;
+  if(r&&!(sib&&sib.classList&&sib.classList.contains('disabled-reason114'))){
+   var sp=document.createElement('span');sp.className='disabled-reason114';sp.textContent=r;b.parentNode.insertBefore(sp,b.nextSibling);}
+ });
+ document.querySelectorAll('.disabled-reason114').forEach(function(sp){
+  var b=sp.previousElementSibling; if(!b||!b.disabled)sp.remove();});
+ var stale=window.__globalVerdict93&&window.__globalVerdict93.stale;
+ ['dashSpot','mktSpot'].forEach(function(id){var e=document.getElementById(id);if(!e)return;
+  var t=(e.textContent||'').trim();
+  if(stale&&t&&t!=='--'&&t.indexOf('~')!==0&&!/last close/i.test(t))e.textContent='~'+t+' last close';
+  if(!stale&&/last close$/i.test(t))e.textContent=t.replace(/^~/,'').replace(/\s*last close$/i,'');});
+}
+window.__adjust114={sweep:sweep114,version:'adjust114'};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(sweep114,900)});else setTimeout(sweep114,900);
+document.addEventListener('click',function(){setTimeout(sweep114,350)},true);
 })();
 </script>
 </body>
