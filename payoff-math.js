@@ -219,8 +219,12 @@
     // A future trades at the underlying (cost of carry ignored — the
     // builder has no live futures feed; the UI labels it as the spot).
     if (type === 'FUT') return Number.isFinite(spot) && spot > 0 ? spot : null;
+    // adjust122: invalid type / non-positive spot|strike / NaN years must
+    // return null, never fabricate a PE intrinsic from bad inputs.
+    if (type !== 'CE' && type !== 'PE') return null;
+    if (!Number.isFinite(years)) return null;
     if (years <= 0) {
-      if (!Number.isFinite(spot) || !Number.isFinite(strike)) return null;
+      if (!Number.isFinite(spot) || !Number.isFinite(strike) || spot <= 0 || strike <= 0) return null;
       return type === 'CE' ? Math.max(spot - strike, 0) : Math.max(strike - spot, 0);
     }
     if (!Number.isFinite(spot) || !Number.isFinite(strike) || spot <= 0 || strike <= 0) return null;

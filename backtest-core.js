@@ -138,7 +138,7 @@
         value += c;
       }
     }
-    if (quoted) throw new Error('The CSV has an unclosed quotation mark.');
+    if (quoted) throw new Error('parseCsv: the CSV has an unclosed quotation mark.');
     flush();
 
     const header = (records.shift() || []).map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
@@ -154,7 +154,7 @@
     const strikeCol = col('strike', 'strikeprice');
     const typeCol = col('optiontype', 'instrumenttype', 'type');
     const closeCol = col('close', 'closingprice', 'settleprice', 'ltp', 'lastprice');
-    if (dateCol < 0 || spotCol < 0) throw new Error('CSV requires an observation Date and a NIFTY Spot column. Expiry and IV are optional.');
+    if (dateCol < 0 || spotCol < 0) throw new Error('parseCsv: CSV requires an observation Date and a NIFTY Spot column. Expiry and IV are optional.');
 
     const observations = new Map(), expiries = new Set(), optionQuotes = {};
     const atmDistByIso = new Map();
@@ -211,7 +211,7 @@
         }
       }
     }
-    if (!observations.size) throw new Error('No valid dated NIFTY spot observations were found. Check the CSV dates and prices.');
+    if (!observations.size) throw new Error('parseCsv: no valid dated NIFTY spot observations were found. Check the CSV dates and prices.');
     const obsList = annotateMarkIv([...observations.values()], fallbackIv);
     const result = { observations: obsList, expiries: dedupeWeeklyExpiries([...expiries], obsList) };
     if (Object.keys(optionQuotes).length) result.optionQuotes = optionQuotes;
@@ -395,7 +395,7 @@
       const strike = Number(leg.strike), qty = Number(leg.qty);
       if (!['BUY', 'SELL'].includes(action) || !['CE', 'PE'].includes(type) ||
         !(Number.isFinite(strike) && strike > 0) || !(Number.isInteger(qty) && qty > 0)) {
-        throw new Error('Every leg needs a valid side, option type, positive strike and whole-number quantity.');
+        throw new Error('scenario: every leg needs a valid side, option type, positive strike and whole-number quantity.');
       }
       const premium = Number(leg.entryPrice);
       const observed = !repriceEntry && leg.entryPrice != null && leg.entryPrice !== '' && Number.isFinite(premium) && premium >= 0;
@@ -431,9 +431,9 @@
     // Comparing the original strings makes DD/MM/YYYY inputs compare incorrectly.
     start = isoDay(start);
     end = isoDay(end);
-    if (!start || !end || start >= end) throw new Error('Choose an end date after the start date.');
+    if (!start || !end || start >= end) throw new Error('scenario: choose an end date after the start date.');
     const days = (Date.parse(end) - Date.parse(start)) / DAY;
-    if (days > 366) throw new Error('Choose a scenario of no more than 366 calendar days.');
+    if (days > 366) throw new Error('scenario: choose a scenario of no more than 366 calendar days.');
 
     // If historical series is provided, automatically pull startSpot and vol from series on start date
     let entryObs = null;
@@ -449,22 +449,22 @@
 
     if (![startSpot, vol, lotSize].every(n => Number.isFinite(n) && n > 0) ||
       !Number.isInteger(lotSize) || ![slippage, brokerage].every(n => Number.isFinite(n) && n >= 0)) {
-      throw new Error('Enter a positive spot, IV and whole lot size, and nonnegative trading costs.');
+      throw new Error('scenario: enter a positive spot, IV and whole lot size, and nonnegative trading costs.');
     }
     if (![stopLossPct, profitTargetPct].every(n => Number.isFinite(Number(n)) && Number(n) >= 0)) {
-      throw new Error('Enter nonnegative stop-loss and profit-target percentages.');
+      throw new Error('scenario: enter nonnegative stop-loss and profit-target percentages.');
     }
     if (!Number.isFinite(rate) || rate < -1 || rate > 1) {
-      throw new Error('Enter a valid risk-free rate (unpriced legs cannot be costed).');
+      throw new Error('scenario: enter a valid risk-free rate (unpriced legs cannot be costed).');
     }
-    if (!legs.length) throw new Error('Load a strategy with at least one option leg.');
+    if (!legs.length) throw new Error('scenario: load a strategy with at least one option leg.');
     const dates = [];
     for (let i = 0; i <= days; i++) {
       const iso = shiftDay(start, i);
       const weekday = new Date(iso).getUTCDay();
       if (weekday > 0 && weekday < 6) dates.push(iso);
     }
-    if (dates.length < 2 || dates.at(-1) !== end) throw new Error('Choose at least two weekdays and a weekday expiry date.');
+    if (dates.length < 2 || dates.at(-1) !== end) throw new Error('scenario: choose at least two weekdays and a weekday expiry date.');
     // Entry is priced at the ACTUAL pricing observation's time-to-expiry
     // (entryIso: Friday's close for a Saturday start, i.e. 46/365 for a
     // Tuesday expiry 45 days after the intended Saturday entry). This matches
@@ -517,7 +517,7 @@
     const costToOpen = (legList, asOf = entryIso) => {
       if (legList.some(t => t.entryPrice === null || t.entryPrice === undefined
         || !Number.isFinite(Number(t.entryPrice)) || Number(t.entryPrice) < 0)) {
-        throw new Error('A leg could not be priced (unpriced) — check spot, IV and expiry inputs; no costs or P&L were computed for it.');
+        throw new Error('scenario: a leg could not be priced (unpriced) — check spot, IV and expiry inputs; no costs or P&L were computed for it.');
       }
       return fullCosts
         ? math.computeStrategyCosts(legList, lotSize, legList.map(t => t.entryPrice), { brokerage, asOf }).totals.total + slipCost(legList)
@@ -980,7 +980,7 @@
   }
 
   function monteCarlo(config, count = 20) {
-    if (!Number.isInteger(count) || count < 1) throw new Error('Monte Carlo path count must be a positive whole number.');
+    if (!Number.isInteger(count) || count < 1) throw new Error('monteCarlo: path count must be a positive whole number.');
     // Seeded PRNG (mulberry32) by default so runs are reproducible; a custom
     // config.sample still wins (tests inject deterministic samplers).
     let seedState = (Number.isFinite(config.seed) ? Math.floor(config.seed) : 123456789) >>> 0;
@@ -1017,7 +1017,7 @@
    * Matching observed entry closes are used; missing contracts are model-priced.
    */
   function historicalTrades(hist, { strategy='short_straddle', lotSize=65, brokerage=20, slippage=0.5, step=50 }={}) {
-    if(!['short_straddle','iron_condor','bull_call_spread','short_put'].includes(strategy)) throw new Error('Unknown strategy: '+strategy);
+    if(!['short_straddle','iron_condor','bull_call_spread','short_put'].includes(strategy)) throw new Error('historicalTrades: unknown strategy: '+strategy);
     const { expiries } = hist;
     const observations = annotateMarkIv(hist.observations || []);
     if (!expiries || !expiries.length) return [];

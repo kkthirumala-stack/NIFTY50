@@ -1461,3 +1461,11 @@ test('adjust110 finder110 any-DTE maxP>=25k BE>=1500 defined wing', () => {
   assert.ok(plan.some(row => /50% of max profit/.test(row[0])));
   assert.ok(plan.some(row => /100% of max profit/.test(row[0])));
 });
+
+test('adjust122: optionModelPrice never fabricates on invalid inputs', () => {
+  assert.equal(optionModelPrice('XX', 95, 100, 0, 0.2), null);
+  assert.equal(optionModelPrice('PE', -5, 100, 0, 0.2), null);
+  assert.equal(optionModelPrice('CE', 105, 0, 0, 0.2), null);
+  assert.equal(optionModelPrice('CE', 105, 100, NaN, 0.2), null);
+  assert.equal(optionModelPrice('CE', 105, 100, 0, 0.2), 5);
+});

@@ -1224,3 +1224,19 @@ test('adjust93 M2/M4/M5/M6/M8: Mon incomplete, annotate clone, weekly planning, 
   assert.equal(mon.bankedGrossPnl, res.bankedGrossPnl, 'banked patched onto settlement row');
   assert.ok(mon.adjustmentsToday.some((a) => a.settled), 'ledger entry on settlement row');
 });
+
+test('adjust122: price null invalid, discounted quote floor, no mutation, dedupe anchor, named errors', () => {
+  assert.equal(price('XX', 24000, 26000, 1, 0.12), null);
+  assert.equal(price('PE', NaN, 26000, 1, 0.12), null);
+  assert.equal(price('PE', 24000, 26000, -1, 0.12), null);
+  // 1y ITM PE floor discounted ~364, quote 500 plausible, 200 not
+  assert.equal(B.quotePlausible59('PE', 26000, 500, 24000, 1, 0.065), true);
+  assert.equal(B.quotePlausible59('PE', 26000, 200, 24000, 1, 0.065), false);
+  const src = [{ iso: '2026-12-01', iv: 0.12, ceIv: 0.12, peIv: 0.12, hasIv: true }];
+  const out = B.annotateMarkIv(src);
+  assert.equal(src[0].markIv, undefined, 'caller not mutated');
+  assert.equal(out[0].markIv, 0.12);
+  // anchor = first date: 01,04 cluster; 07 is >3d from anchor, new cycle
+  assert.deepEqual(B.dedupeWeeklyExpiries(['2026-12-01','2026-12-04','2026-12-07'], []), ['2026-12-01','2026-12-07']);
+  assert.throws(() => parseCsv('Date,Spot\n2027-01-05,"24100'), /parseCsv: .*unclosed quotation/);
+});
