@@ -77,22 +77,23 @@ function freeRecommend(rawInput) {
 
   // Score helper: combines regime fit, IV fit, and payoff efficiency
   function scoreStrategy(t, viewMatch, isHighIV, isLowIV, iv) {
+    const name123=String(t.name||'').toLowerCase(); // adjust123 Title-Case names never matched
     let score = 50;
     // Base score from template's own score if any
     if (t.score != null && Number.isFinite(t.score)) score = t.score;
 
     // Regime fit bonus
-    if (viewMatch === 'bullish' && (t.name.includes('bull') || t.name.includes('call'))) score += 10;
-    if (viewMatch === 'bearish' && (t.name.includes('bear') || t.name.includes('put'))) score += 10;
-    if (viewMatch === 'neutral' && (t.name.includes('iron') || t.name.includes('butterfly') || t.name.includes('condor'))) score += 10;
-    if (viewMatch === 'volatile' && (t.name.includes('straddle') || t.name.includes('strangle') || t.name.includes('calendar'))) score += 10;
+    if (viewMatch === 'bullish' && (name123.includes('bull') || name123.includes('call'))) score += 10;
+    if (viewMatch === 'bearish' && (name123.includes('bear') || name123.includes('put'))) score += 10;
+    if (viewMatch === 'neutral' && (name123.includes('iron') || name123.includes('butterfly') || name123.includes('condor'))) score += 10;
+    if (viewMatch === 'volatile' && (name123.includes('straddle') || name123.includes('strangle') || name123.includes('calendar'))) score += 10;
 
     // IV fit
-    if (isHighIV && (t.name.includes('short') || t.name.includes('sell') || t.name.includes('iron') || t.name.includes('calendar'))) score += 8;
-    if (isLowIV && (t.name.includes('long') || t.name.includes('buy') || t.name.includes('straddle') || t.name.includes('strangle'))) score += 8;
+    if (isHighIV && (name123.includes('short') || name123.includes('sell') || name123.includes('iron') || name123.includes('calendar'))) score += 8;
+    if (isLowIV && (name123.includes('long') || name123.includes('buy') || name123.includes('straddle') || name123.includes('strangle'))) score += 8;
 
     // Penalty for undefined-risk in high-risk mode
-    if (risk === 'low' && t.name.includes('straddle') && !t.name.includes('calendar')) score -= 10;
+    if (risk === 'low' && name123.includes('straddle') && !name123.includes('calendar')) score -= 10;
 
     // Penalty for undefined-risk templates (naked sell): prefer defined-risk engines
     try {
