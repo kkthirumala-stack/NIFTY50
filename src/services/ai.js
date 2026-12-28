@@ -2,6 +2,44 @@
 
 const pricing = require('./pricing');
 
+/* adjust107 (Grok review): sanitize + disclaimer.
+   LLM/free text is untrusted: strip markup/handlers/control chars before it
+   can reach any innerHTML sink, whitelist+clamp inputs before they are sent
+   to a provider (no extra fields/secrets/prompt-injection text leaves), and
+   attach one canonical disclaimer the model cannot override. */
+const DISCLAIMER107 = 'Educational only — not financial or investment advice, not a recommendation to trade, and no real order is placed. Model/heuristic figures (~) are not live quotes; verify spot, expiry, lot size, bid/ask, margin (est., not broker SPAN) and max loss with your broker before any real trade. Options can lose more than the premium; past/backtested performance does not guarantee future results.';
+
+function sanitizeText107(value, max = 1000) {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/<\s*(script|style|iframe|object|embed|form)[\s\S]*?<\/\s*\1\s*>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\b(?:javascript|vbscript|data)\s*:/gi, '')
+    .replace(/\bon\w+\s*=/gi, '')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
+    .replace(/[ \t]+/g, ' ')
+    .trim()
+    .slice(0, max);
+}
+
+const VIEWS107 = ['bullish', 'bearish', 'neutral', 'range', 'volatile', 'trending-up', 'trending-down'];
+function clamp107(v, lo, hi, dflt) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
+}
+function sanitizeInput107(input) {
+  const raw = input && typeof input === 'object' ? input : {};
+  return {
+    view: VIEWS107.includes(raw.view) ? raw.view : 'neutral',
+    capital: clamp107(raw.capital, 1, 1e9, 50000),
+    risk: ['low', 'medium', 'high'].includes(raw.risk) ? raw.risk : 'medium',
+    iv: clamp107(raw.iv, 1, 300, 14),
+    spot: clamp107(raw.spot, 100, 1e7, 25000),
+    lotSize: Math.round(clamp107(raw.lotSize, 1, 10000, 65)),
+    dte: clamp107(raw.dte, 0, 365, 7),
+  };
+}
+
 /**
  * AI Recommendation Layer
  *
@@ -20,7 +58,8 @@ const pricing = require('./pricing');
  * Score each candidate strategy for the given market view.
  * Returns the best-matching strategy template with full payoff stats.
  */
-function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot = 25000, lotSize = 65, dte = 7 }) {
+function freeRecommend(rawInput) {
+  const { view, capital, risk, iv, spot, lotSize, dte } = sanitizeInput107(rawInput); /* adjust107 */
   const isHighIV = iv >= 18;
   const isLowIV = iv <= 12;
   const riskMult = risk === 'high' ? 1.4 : risk === 'low' ? 0.7 : 1.0;
@@ -237,6 +276,7 @@ function freeRecommend({ view, capital = 50000, risk = 'medium', iv = 14, spot =
     capital,
     risk,
     dte,
+    disclaimer: DISCLAIMER107, /* adjust107 */
   };
 }
 
@@ -784,7 +824,7 @@ async function callOpenAI(
       model,
       messages: [
         { role: 'system', content: 'You are a NIFTY options strategy advisor. Return ONLY a JSON object with keys: strategy (string), probability (number 0-100), maxRisk (number), expectedReturn (number), legs (array of {action,type,strike,qty,entryPrice}), explanation (string).' },
-        { role: 'user', content: JSON.stringify(input) },
+        { role: 'user', content: JSON.stringify(sanitizeInput107(input)) }, /* adjust107 whitelist only */
       ],
       temperature: 0.3,
       response_format: { type: 'json_object' },
@@ -817,7 +857,7 @@ async function callOllama(
       model,
       messages: [
         { role: 'system', content: 'Return ONLY JSON: {strategy, probability, maxRisk, expectedReturn, legs, explanation}' },
-        { role: 'user', content: JSON.stringify(input) },
+        { role: 'user', content: JSON.stringify(sanitizeInput107(input)) }, /* adjust107 whitelist only */
       ],
       stream: false,
       format: 'json',
@@ -856,17 +896,20 @@ function validateLlmRecommendation(result, mode) {
       !Number.isFinite(result.probability) || result.probability < 0 || result.probability > 100) {
     throw new Error('LLM returned invalid risk metrics');
   }
-  // Whitelist fields and cap free-text length — never pass through arbitrary
-  // extra keys or unbounded strings from the model.
+  // Whitelist fields, sanitize free text (adjust107) — never pass through
+  // arbitrary extra keys, markup, or unbounded strings from the model.
+  const strategy = sanitizeText107(result.strategy, 200);
+  if (!strategy) throw new Error('LLM returned an empty strategy after sanitization');
   return {
-    strategy: result.strategy.slice(0, 200),
+    strategy,
     probability: result.probability,
     maxRisk: result.maxRisk,
     expectedReturn: result.expectedReturn,
     legs: result.legs.map((leg) => ({
       action: leg.action, type: leg.type, strike: leg.strike, qty: leg.qty, entryPrice: leg.entryPrice
     })),
-    explanation: typeof result.explanation === 'string' ? result.explanation.slice(0, 1000) : '',
+    explanation: sanitizeText107(result.explanation, 1000),
+    disclaimer: DISCLAIMER107, /* adjust107 canonical, model cannot override */
     mode
   };
 }
@@ -882,7 +925,8 @@ function validateLlmRecommendation(result, mode) {
  * @param {object} [opts] { apiKey, baseUrl, ollamaUrl, model, providers, totalTimeoutMs, fetchImpl }
  * @returns {Promise<object>} recommendation
  */
-async function recommend(input, opts = {}) {
+async function recommend(rawInput, opts = {}) {
+  const input = sanitizeInput107(rawInput); /* adjust107 */
   const llmResult = await llmRecommend(input, opts).catch((e) => {
     console.warn('LLM recommendation failed, falling back to free engine:', e.message);
     return null;
@@ -891,4 +935,4 @@ async function recommend(input, opts = {}) {
   return freeRecommend(input);
 }
 
-module.exports = { recommend, freeRecommend, validOpenAIBase, buildProviderChain, clearProviderCooldowns };
+module.exports = { recommend, freeRecommend, validOpenAIBase, buildProviderChain, clearProviderCooldowns, sanitizeText107, sanitizeInput107, validateLlmRecommendation, DISCLAIMER107 }; /* adjust107 */
