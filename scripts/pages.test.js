@@ -67,12 +67,12 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       for (const { url, label, sigmaId } of pagesToCheck) {
         const errors = [];
         page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-        // Ignore browser-generated noise that is not app behaviour: a favicon
-        // probe (the server has no icon to serve, so it 404s) and failed NSE
-        // fetches, which the app is expected to tolerate.
+        // adjust112: upstream failures use a soft 200 envelope and all
+        // libraries are vendored locally, so ANY console error (incl.
+        // 502 / DNS) is a real failure now. Only favicon noise is ignored.
         page.on('console', (msg) => {
           const fromFavicon = /favicon/i.test(msg.location()?.url || '') || /favicon/i.test(msg.text());
-          if (msg.type() === 'error' && !fromFavicon && !/status of 502|ERR_NAME_NOT_RESOLVED/.test(msg.text())) {
+          if (msg.type() === 'error' && !fromFavicon) {
             errors.push('console: ' + msg.text());
           }
         });
@@ -265,9 +265,9 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       // optimizer and the Backtest leg hand-off together.
       const offlinePage = await browser.newPage({ viewport: { width: 1440, height: 900 } });
       await offlinePage.route('**/api/option-chain*', (route) => route.fulfill({
-        status: 502,
+        status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ error: 'NSE unavailable (test fixture)' })
+        body: JSON.stringify({ ok: false, upstreamStatus: 502, stale: true, error: 'NSE unavailable (test fixture)' })
       }));
       await offlinePage.goto(`${baseUrl}/classic`, { waitUntil: 'load', timeout: 60000 });
       await offlinePage.waitForFunction(
