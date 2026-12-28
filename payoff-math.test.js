@@ -1440,3 +1440,24 @@ test('adjust106 Grok pricing defaults verified + validateQuote106', () => {
   assert.ok(wide.issues.some(i=>i.code==='LTP_OUTSIDE_BOOK'));
   assert.ok(wide.issues.some(i=>i.code==='DELAYED_SOURCE'));
 });
+
+test('adjust110 finder110 any-DTE maxP>=25k BE>=1500 defined wing', () => {
+  const r = P.finder110({spot:25280.4, vol:0.152, expiries:[{expiry:'a',dte:45},{expiry:'b',dte:30},{expiry:'c',dte:36}]});
+  assert.ok(r.searched > 500);
+  assert.ok(r.candidates.length > 0, 'candidates at 45/30/any');
+  for (const c of r.candidates) {
+    assert.ok(c.maxProfit >= 25000, 'maxP gate');
+    assert.ok(c.beDist >= 1500, 'BE gate');
+    assert.ok(c.credit > 0 && c.defined && c.maxLoss < 0);
+    assert.equal(c.legs.length, 3);
+    assert.ok(c.legs[2].strike > c.legs[1].strike && c.legs[1].strike > c.legs[0].strike, 'wing outside short');
+  }
+  const r45 = P.finder110({spot:25280.4, vol:0.152, targetDte:45, expiries:[{expiry:'a',dte:45},{expiry:'b',dte:30}]});
+  assert.ok(r45.candidates.every(c => Math.abs(c.dte - 45) <= 10));
+  const none = P.finder110({spot:25280.4, vol:0.152, minProfit:500000, expiries:[{expiry:'a',dte:45}]});
+  assert.equal(none.candidates.length, 0); assert.ok(none.misses.length > 0);
+  const plan = P.finder110Plan(r.candidates[0]);
+  assert.ok(plan.some(row => /NO TRADE/.test(row[1])));
+  assert.ok(plan.some(row => /50% of max profit/.test(row[0])));
+  assert.ok(plan.some(row => /100% of max profit/.test(row[0])));
+});

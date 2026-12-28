@@ -3132,6 +3132,19 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
 <tr><td style="border:1px solid #bfdbfe;padding:4px">Gap-up overnight</td><td style="border:1px solid #bfdbfe;padding:4px">Stop cannot protect gap (+3% gap ≈ −₹98,657/set uncapped vs −₹36,660 wing) — size small / prefer B</td></tr></table></div>
 <div style="margin-top:6px"><b>Grok ladder tested &amp; REJECTED:</b> breach&gt;SL&gt;PT&gt;time7&gt;IV-spike&gt;MTM (+25 trail BE, −100 hedge, −200 buyback, −300 close) turned naked +₹14,01,822 into −₹3,59,541 and wing +₹5,00,104 into −₹28,126. IV-spike/trail/time exits kill theta profit. <b>Use only PT50 + SL3×; wing at entry, never late hedge.</b></div><div class="muted" style="margin-top:6px">Backtest: real daily spot/IV 2025-01-01–2026-12-18, ~45 DTE entry, BS ~model marks, full Indian costs + 0.5pt slip, daily-close management, grid-selected research — not validated, stored figures unchanged. Load sets PT50/SL3× in simulator; A may BE-anchor to Call-OI wall (anchored legs not separately backtested).</div>
 </div>
+<div id="finder110Panel" style="margin-top:10px;padding:12px;border:2px solid #b45309;border-radius:10px;background:#fffbeb;font-size:12.5px;line-height:1.55">
+<strong>Finder (adjust110): any DTE · max profit ≥ ₹25,000–30,000 · breakeven ≥1,500 pts from spot</strong>
+<div class="muted">Defined 1:4 wing only (BUY 1 CE / SELL 4 CE / BUY 3 CE wing at entry). Search is ~model-priced (BS at ATM IV) across listed expiries; <b>Load re-prices and re-verifies</b> — model pass ≠ live pass. Research, Deploy No, paper only. <span id="finder110BacktestNote"><b>Backtest (adjust110, real daily spot/IV, BS ~model, full costs):</b> 45/30 DTE fail robustness (45DTE monthly 73.9%/−₹97,487); 60–90 DTE monthly defined pass on model — best tail 90DTE +1100/+1400/+1800 PT50maxP+SL1xMaxP monthly 90.9%/+₹1,78,136 (n22, small sample, far-weekly liquidity absent, flat-IV overstates far credit). Paper only, verify BE/maxP on real fills.</span></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:8px 0">
+<label>DTE <select id="finder110Dte"><option value="any" selected>Any DTE</option><option value="45">~45 DTE</option><option value="30">~30 DTE</option><option value="60">~60 DTE</option><option value="75">~75 DTE</option><option value="90">~90 DTE</option></select></label>
+<label>Min max-profit ₹ <input id="finder110MinProfit" type="number" step="1000" min="1000" value="25000" style="width:100px"></label>
+<label>Min BE pts <input id="finder110MinBe" type="number" step="50" min="0" value="1500" style="width:84px"></label>
+<button class="btn small primary" type="button" onclick="window.runFinder110&&window.runFinder110()">Find strategy</button>
+</div>
+<div id="finder110Alert" role="alert" style="display:none;padding:10px;border-radius:8px;font-weight:700;margin:8px 0"></div>
+<div id="finder110Results"><span class="muted">Press Find strategy — alert shows here if a candidate passes both gates.</span></div>
+<div id="finder110Plan"></div>
+</div>
       </aside>
 
         <section class="board" id="positionsPanel" aria-label="Positions">
@@ -3995,7 +4008,7 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
                   <select id="optExpirySelect" aria-label="Optimizer expiry date" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);"></select></label>
                 <span id="optExpirySource" class="muted" style="font-size:11px;"></span>
               </div>
-              <div class="muted" style="font-size:11px;">Build <strong>adjust109</strong> — if the page footer shows an older build, this is a cached page: hard-refresh (Ctrl+Shift+R) before using Load.</div>
+              <div class="muted" style="font-size:11px;">Build <strong>adjust110</strong> — if the page footer shows an older build, this is a cached page: hard-refresh (Ctrl+Shift+R) before using Load.</div>
               <div id="optSummaryLine" style="font-size:12px; margin:4px 0;">Select a strategy and expiry date, then run the optimizer to find optimized legs with max profit / max loss (min profit).</div>
               <div class="muted" style="font-size:11px; margin:8px 0;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. Leg sides/types/quantities/expiries are preserved; only strikes move. Candidates that collapse or invert strike order (wings inside shorts) are rejected; defined-risk structures stay defined.</div>
               <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
@@ -6093,7 +6106,7 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
         <summary><span> Leg Finder</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Leg Finder — exact legs, priced (not backtested)</h3>
-          <p class="muted" style="font-size:11px;">Build <strong>adjust109</strong> — if the page footer shows an older build, hard-refresh (Ctrl+Shift+R); a cached page can make Load look dead.</p>
+          <p class="muted" style="font-size:11px;">Build <strong>adjust110</strong> — if the page footer shows an older build, hard-refresh (Ctrl+Shift+R); a cached page can make Load look dead.</p>
           <p class="muted" style="font-size:11px;">Scan for option trading opportunities based on market view, risk bias, and directional bias. Returns pre-configured multi-leg strategies matching your criteria.</p>
           <div class="rule-grid">
             <label class="field tight"><span>Market View</span><select id="algoView" style="min-width:160px;"><option value="neutral">Neutral / Range-bound</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="volatile">High Volatility Expected</option><option value="lowvol">Low Volatility Expected</option></select></label>
@@ -8634,6 +8647,88 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
         const credit109=(state.legs||[]).reduce((t,l)=>t+((l.action==='SELL'?1:-1)*(Number(l.entryPrice)||0)*(Number(l.qty)||0)*lot109),0);
         toast(credit109>=25000?('Loaded A: credit \u20b9'+Math.round(credit109).toLocaleString('en-IN')+' \u2265 \u20b925,000 gate PASS, PT50+SL3x set. Research, uncapped, paper only.'):('Loaded A but credit \u20b9'+Math.round(credit109).toLocaleString('en-IN')+' < \u20b925,000 gate \u2014 NO TRADE per backtest rule. PT50+SL3x set for paper study.'),9000);
         renderAll();
+      };
+      window.__finder110 = [];
+      window.runFinder110 = function(){
+        const alertEl = document.getElementById('finder110Alert');
+        const resEl = document.getElementById('finder110Results');
+        const planEl = document.getElementById('finder110Plan');
+        const showAlert110 = (msg, ok) => { if(alertEl){ alertEl.style.display='block'; alertEl.style.background=ok?'#dcfce7':'#fee2e2'; alertEl.style.border='2px solid '+(ok?'#16a34a':'#dc2626'); alertEl.textContent=msg; } };
+        const spot110 = getSpot() || getStrategyAnchor();
+        const expiries110 = ((state.expiries && state.expiries.length) ? state.expiries : [state.expiry].filter(Boolean))
+          .map(e => ({ expiry: e, dte: expiryDte(e) })).filter(e => e.dte !== null);
+        const r110 = PayoffMath.finder110({ spot: spot110, vol: atmIvDecimal(),
+          expiries: expiries110,
+          targetDte: document.getElementById('finder110Dte')?.value || 'any',
+          minProfit: Number(document.getElementById('finder110MinProfit')?.value) || 25000,
+          minBeDist: Number(document.getElementById('finder110MinBe')?.value) || 1500,
+          lotSize: Number(document.getElementById('lotSize')?.value) || 65 });
+        window.__finder110 = r110.candidates;
+        const fm110 = v => '₹' + Math.round(v).toLocaleString('en-IN');
+        if (!r110.candidates.length) {
+          const miss110 = r110.misses[0];
+          showAlert110('⚠ NO candidate passes max profit ≥ ' + fm110(r110.minProfit || 25000) + ' AND breakeven ≥ ' + (r110.minBeDist || 1500) + ' pts at searched expiries (~model). ' +
+            (miss110 ? 'Closest: ' + miss110.expiry + ' (' + miss110.dte + ' DTE) maxP ' + fm110(miss110.maxProfit) + ', BE ' + miss110.beDist + ' pts — still FAIL, do not load as pass.' : (r110.error || 'No priced candidates.')), false);
+          window.__finder110 = r110.misses;
+          if (resEl) resEl.innerHTML = '<div><b>Closest ranked recommendation (FAIL — best profit/BE available, not a pass):</b> searched ' + r110.searched + ' defined 1:4 wing sets.</div>' +
+            r110.misses.map((c, i) => '<div style="border:1px solid #fca5a5;border-radius:8px;padding:8px;margin:6px 0;background:#fff">' +
+            '<b>Closest #' + (i + 1) + ' ' + escHtml66(c.expiry) + ' (' + c.dte + ' DTE) — FAIL</b> BUY 1× CE ' + c.legs[0].strike.toLocaleString('en-IN') +
+            ' / SELL 4× CE ' + c.legs[1].strike.toLocaleString('en-IN') + ' / BUY 3× CE ' + c.legs[2].strike.toLocaleString('en-IN') +
+            '<br>Max profit <b>' + fm110(c.maxProfit) + '</b> · Max loss <b>' + fm110(c.maxLoss) + '</b> · BE <b>' + c.breakeven.toLocaleString('en-IN') +
+            ' (' + c.beDist.toLocaleString('en-IN') + ' pts)</b> · Credit ' + fm110(c.credit) + ' · POP ~model ' + (c.pop == null ? 'n/a' : c.pop.toFixed(1) + '%') +
+            ' <button class="btn small" type="button" onclick="window.loadFinder110(' + i + ',false)">Load for inspection (FAIL)</button></div>').join('');
+          if (planEl && r110.misses[0]) planEl.innerHTML = '<b>Adjustment plan if inspected (closest #1; paper save blocked until gates pass on re-check):</b><table style="width:100%;border-collapse:collapse;margin-top:4px">' +
+            PayoffMath.finder110Plan(r110.misses[0]).map(row => '<tr><td style="border:1px solid #fcd34d;padding:4px"><b>' + escHtml66(row[0]) + '</b></td><td style="border:1px solid #fcd34d;padding:4px">' + escHtml66(row[1]) + '</td></tr>').join('') + '</table>';
+          toast('Finder110: no candidate passes both gates (~model). Closest miss shown — NO TRADE.', 9000);
+          return r110;
+        }
+        showAlert110('🔔 ALERT: ' + r110.candidates.length + ' candidate(s) pass ~model gates — max profit ≥ ' + fm110(r110.minProfit) + ' AND breakeven ≥ ' + r110.minBeDist + ' pts from spot ' + Math.round(spot110).toLocaleString('en-IN') + '. Load re-verifies with live/~model prices before paper save.', true);
+        if (resEl) resEl.innerHTML = r110.candidates.map((c, i) =>
+          '<div style="border:1px solid #fcd34d;border-radius:8px;padding:8px;margin:6px 0;background:#fff">' +
+          '<b>#' + (i + 1) + ' ' + escHtml66(c.expiry) + ' (' + c.dte + ' DTE)</b> BUY 1× CE ' + c.legs[0].strike.toLocaleString('en-IN') +
+          ' / SELL 4× CE ' + c.legs[1].strike.toLocaleString('en-IN') + ' / BUY 3× CE ' + c.legs[2].strike.toLocaleString('en-IN') +
+          '<br>Max profit <b>' + fm110(c.maxProfit) + '</b> · Max loss <b>' + fm110(c.maxLoss) + '</b> · BE <b>' + c.breakeven.toLocaleString('en-IN') +
+          ' (' + c.beDist.toLocaleString('en-IN') + ' pts)</b> · Credit ' + fm110(c.credit) + ' · POP ~model ' + (c.pop == null ? 'n/a' : c.pop.toFixed(1) + '%') +
+          ' · Margin est. ' + (c.margin == null ? 'n/a' : fm110(c.margin)) + ' · Entry costs est. ' + (c.entryCosts == null ? 'n/a' : fm110(c.entryCosts)) +
+          ' <button class="btn small primary" type="button" onclick="window.loadFinder110(' + i + ',false)">Load</button>' +
+          ' <button class="btn small" type="button" onclick="window.loadFinder110(' + i + ',true)">Load + Save Paper</button></div>').join('');
+        const top110 = r110.candidates[0];
+        if (planEl) planEl.innerHTML = '<b>Clear adjustment plan (#1; same rules per candidate):</b><table style="width:100%;border-collapse:collapse;margin-top:4px">' +
+          PayoffMath.finder110Plan(top110).map(row => '<tr><td style="border:1px solid #fcd34d;padding:4px"><b>' + escHtml66(row[0]) + '</b></td><td style="border:1px solid #fcd34d;padding:4px">' + escHtml66(row[1]) + '</td></tr>').join('') + '</table>';
+        toast('Finder110 ALERT: ' + r110.candidates.length + ' candidate(s) pass ~model gates. Load to re-verify.', 9000);
+        return r110;
+      };
+      window.loadFinder110 = function(idx110, savePaper110){
+        const c110 = (window.__finder110 || [])[idx110];
+        const alertEl = document.getElementById('finder110Alert');
+        if (!c110) { toast('Finder110 Load: run Find first — no candidate #' + (idx110 + 1) + '. Nothing changed.'); return false; }
+        if (c110.expiry) state.expiry = c110.expiry;
+        state.activeTemplateName = 'Finder110 1:4 Wing BE>=' + c110.beDist + ' MaxP>=' + c110.maxProfit + ' ' + c110.expiry + ' (research)';
+        state.legs = c110.legs.map(l => createLeg(l.action, l.type, l.strike, l.qty));
+        renderAll();
+        const spot110 = getSpot() || getStrategyAnchor();
+        const lot110 = Number(document.getElementById('lotSize')?.value) || 65;
+        const st110 = computePayoffStats({ legs: state.legs, lotSize: lot110, spot: spot110,
+          years: Math.max(0.001, timeToExpiryYearsFor(state.expiry)), vol: atmIvDecimal() });
+        const upBe110 = (st110.breakevens || []).filter(b => b > spot110);
+        const beDist110 = upBe110.length ? Math.min(...upBe110) - spot110 : null;
+        const minP110 = Number(document.getElementById('finder110MinProfit')?.value) || 25000;
+        const minBe110 = Number(document.getElementById('finder110MinBe')?.value) || 1500;
+        const pass110 = st110.maxProfit !== null && st110.maxProfit >= minP110 && beDist110 !== null && beDist110 >= minBe110;
+        const msg110 = (pass110 ? '🔔 Finder110 loaded & re-verified PASS: ' : '⚠ Finder110 loaded but re-check FAIL — NO TRADE / not saved: ') +
+          'max profit ' + (st110.maxProfit === null ? 'n/a' : '₹' + Math.round(st110.maxProfit).toLocaleString('en-IN')) +
+          ', BE ' + (beDist110 === null ? 'none' : Math.round(beDist110).toLocaleString('en-IN') + ' pts') +
+          ' at ' + c110.expiry + ' (' + c110.dte + ' DTE). Adjustment: PT close at +50% max profit, SL close at −100% max profit (daily close), optional BE-breach close, no late hedge. Research, paper only.';
+        if (alertEl) { alertEl.style.display = 'block'; alertEl.style.background = pass110 ? '#dcfce7' : '#fee2e2';
+          alertEl.style.border = '2px solid ' + (pass110 ? '#16a34a' : '#dc2626'); alertEl.textContent = msg110; }
+        if (window.__showLoaded99) window.__showLoaded99('Finder110 legs loaded', state.legs.map(l => l.action + ' ' + l.qty + '× ' + l.type + ' ' + Number(l.strike).toLocaleString('en-IN')).join(' · '));
+        if (window.__revealLoaded87) window.__revealLoaded87('Finder110 legs', true);
+        toast(msg110, 10000);
+        if (savePaper110 && pass110) {
+          const btn110 = document.getElementById('savePaperTradeBtn');
+          if (btn110) btn110.click(); else toast('Finder110: Save Paper button not found — legs loaded, save manually from Positions.');
+        }
+        return pass110;
       };
       function loadTemplate(name) {
         state.pickerSelectedName = name;
@@ -31854,7 +31949,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
  function agentStatus39(){
   const host=$('#mainPanel-more')||document.body; if(!host||$('#agentStatus39'))return;
   const d=document.createElement('div');d.id='agentStatus39';d.style.cssText='margin:10px;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px';
-  d.innerHTML='<b>Continuous improve agent:</b> daily ~8:52 PM EST — design screenshot, free-AI no-login cross-check (text/screenshot provenance reported), code audit, strategy backtest, report. <b>No upload/commit without your approval; no live trading.</b> Build: adjust109 (grok109 research rows; ai.js sanitize+disclaimer; server-meta freshness; layout + Load goes directly to loaded legs and payoff graph).';
+  d.innerHTML='<b>Continuous improve agent:</b> daily ~8:52 PM EST — design screenshot, free-AI no-login cross-check (text/screenshot provenance reported), code audit, strategy backtest, report. <b>No upload/commit without your approval; no live trading.</b> Build: adjust110 (finder110 any-DTE BE>=1500 maxP>=25k alert/load/paper; grok109 research rows; ai.js sanitize+disclaimer; server-meta freshness; layout + Load goes directly to loaded legs and payoff graph).';
   host.appendChild(d);
  }
  setTimeout(agentStatus39,1000);
@@ -31921,7 +32016,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD90='adjust109'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD90='adjust110'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -31952,7 +32047,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust109 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     var fb93=document.getElementById('footerBuild93'); if(fb93)fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; out.textContent=' | Build adjust110 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));

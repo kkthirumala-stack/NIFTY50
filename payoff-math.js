@@ -2715,7 +2715,85 @@
   }
 
 
+  // adjust110: any-DTE finder — defined 1:4 wing, max profit >= floor
+  // (default ₹25,000), upside breakeven >=1500 pts from spot, net credit
+  // >0. Model-priced search (~BS at supplied vol); Load re-prices live/
+  // ~model and re-verifies — a model pass is never a live pass.
+  function finder110(opts) {
+    const o = opts || {};
+    const spot = Number(o.spot), vol = Number(o.vol) > 0 ? Number(o.vol) : CONFIG.DEFAULT_IV;
+    const lot = Number(o.lotSize) > 0 ? Number(o.lotSize) : CONFIG.LOT_SIZE;
+    const minProfit = Number(o.minProfit) > 0 ? Number(o.minProfit) : 25000;
+    const minBeDist = Number(o.minBeDist) > 0 ? Number(o.minBeDist) : 1500;
+    const targetDte = (o.targetDte === null || o.targetDte === undefined || o.targetDte === '' || o.targetDte === 'any') ? null : Number(o.targetDte);
+    const expiries = (Array.isArray(o.expiries) ? o.expiries : [])
+      .map(e => ({ expiry: e.expiry || e.date || '', dte: Number(e.dte) }))
+      .filter(e => Number.isFinite(e.dte) && e.dte >= 5 && e.dte <= 90)
+      .filter(e => targetDte === null || Math.abs(e.dte - targetDte) <= 10)
+      .sort((a, b) => targetDte === null ? a.dte - b.dte : Math.abs(a.dte - targetDte) - Math.abs(b.dte - targetDte));
+    if (!(spot > 0) || !expiries.length) return { candidates: [], misses: [], searched: 0, expiries: [], error: !(spot > 0) ? 'spot unavailable' : 'no expiry in DTE range' };
+    const anchor = Math.round(spot / 50) * 50;
+    const out = []; let searched = 0;
+    for (const ex of expiries) {
+      const years = Math.max(1, ex.dte) / 365;
+      for (let buyOff = 200; buyOff <= 1600; buyOff += 100)
+      for (let width = 200; width <= 800; width += 100)
+      for (let wingDist = 400; wingDist <= 1500; wingDist += 100) {
+        searched++;
+        const strikes = [anchor + buyOff, anchor + buyOff + width, anchor + buyOff + width + wingDist];
+        const spec = [['BUY', 1, strikes[0]], ['SELL', 4, strikes[1]], ['BUY', 3, strikes[2]]];
+        const legs = spec.map(([action, qty, strike]) => ({ action, type: 'CE', strike, qty,
+          entryPrice: Math.round(optionModelPrice('CE', spot, strike, years, vol) * 100) / 100, expiry: ex.expiry || null }));
+        if (legs.some(l => !(l.entryPrice >= 0.05))) continue;
+        const credit = legs.reduce((t, l) => t + (l.action === 'SELL' ? 1 : -1) * l.entryPrice * l.qty * lot, 0);
+        if (!(credit > 0)) continue;
+        const st = computePayoffStats({ legs, lotSize: lot, spot, years, vol });
+        if (st.incomplete || st.maxProfit === null || st.maxLoss === null) continue;
+        const upBes = (st.breakevens || []).filter(b => b > spot);
+        if (!upBes.length) continue;
+        const be = Math.min(...upBes), beDist = be - spot;
+        let entryCosts = null;
+        try { entryCosts = computeStrategyCosts(legs, lot).totals.total; } catch (_) {}
+        const cand = { expiry: ex.expiry, dte: ex.dte, buyOff, width, wingDist, legs,
+          credit: Math.round(credit), maxProfit: Math.round(st.maxProfit), maxLoss: Math.round(st.maxLoss),
+          breakeven: Math.round(be), beDist: Math.round(beDist), pop: st.pop,
+          entryCosts: entryCosts === null ? null : Math.round(entryCosts),
+          margin: (() => { try { return Math.round(estimateMargin(legs, spot, lot).totalMargin); } catch (_) { return null; } })(),
+          defined: true, modelPriced: true };
+        cand.pass = cand.maxProfit >= minProfit && cand.beDist >= minBeDist;
+        cand.shortfall = Math.max(0, minProfit - cand.maxProfit) / 1000 + Math.max(0, minBeDist - cand.beDist) / 50;
+        out.push(cand);
+      }
+    }
+    const rank = (a, b) => {
+      // adjust110 backtest: tiny-credit far tents cannot pay costs —
+      // prefer real credit first, then smaller defined tail.
+      const band = c => (c.maxProfit >= minProfit && c.maxProfit <= minProfit + 25000) ? 0 : 1;
+      const cred = c => c.credit >= 10000 ? 0 : c.credit >= 5000 ? 1 : 2;
+      return band(a) - band(b) || cred(a) - cred(b)
+        || Math.abs(a.maxLoss) - Math.abs(b.maxLoss) || b.credit - a.credit || (b.pop || 0) - (a.pop || 0);
+    };
+    const candidates = out.filter(c => c.pass).sort(rank).slice(0, 8);
+    const misses = out.filter(c => !c.pass).sort((a, b) => a.shortfall - b.shortfall || b.maxProfit - a.maxProfit || b.beDist - a.beDist).slice(0, 8);
+    return { candidates, misses, searched, expiries, minProfit, minBeDist, targetDte, spot, vol, lotSize: lot };
+  }
+  function finder110Plan(c) {
+    if (!c) return [];
+    const credit = Number(c.credit) || 0;
+    const f = v => '₹' + Math.round(Math.abs(v)).toLocaleString('en-IN');
+    return [
+      ['Entry gate', `Load only if live/~model re-check still shows max profit ≥ ${f(25000)} AND breakeven ≥1500 pts from spot AND net credit > 0 (model credit ${f(credit)}). Else NO TRADE.`],
+      ['Profit ≥ 50% of max profit', `Close ALL legs (PT ≈ +${f((Number(c.maxProfit)||0) * 0.5)} before exit costs; entry credit is small on far-BE tents, so PT is max-profit based, not credit based). Do not wait for expiry pin.`],
+      ['Profit 0–50% / loss < 1× credit', 'Hold. No adjustment, no late hedge (backtest: hedge-on-breach lost money).'],
+      ['Loss up to 100% of max profit', `Alert only, prepare exit. Wing is already bought at entry (defined max loss ${f(c.maxLoss)}); do not add legs, no late hedge / buyback ladder (backtest: mixed, not proven).`],
+      ['Loss ≥ 100% of max profit', `Close ALL legs immediately (SL1xMaxP ≈ −${f(Number(c.maxProfit)||0)} before exit costs, daily-close rule backtested adjust110). No roll, no averaging.`],
+      ['Spot reaches breakeven / DTE ≤ 7', `Close all — breakeven ${Number(c.breakeven).toLocaleString('en-IN')} (${Number(c.beDist).toLocaleString('en-IN')} pts from spot at entry) or 7 DTE, whichever first.`],
+      ['Gap-up overnight', 'Stop cannot protect a gap; defined wing caps expiry loss but MTM/margin can spike — 1 set, paper first.'],
+    ];
+  }
+
   return {
+    finder110, finder110Plan,
     CONTRACT_CALENDAR103, MODEL_ASSUMPTIONS103, contractFor103, isTradingDay103, shiftToTradingDay103, quoteEnvelope103, parityCheck103, chargesLabel103, PRICING_DEFAULTS106, validateQuote106,
     scenarioHeatmap101, volContext101, gexProfile101, robustness101, marginSkip101, shareRun101, validateShare101,
     oiContext, anchorCallOiBE, pcrBand,
