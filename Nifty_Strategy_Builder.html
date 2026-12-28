@@ -4062,7 +4062,7 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
                   <select id="optExpirySelect" aria-label="Optimizer expiry date" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);"></select></label>
                 <span id="optExpirySource" class="muted" style="font-size:11px;"></span>
               </div>
-              <div class="muted" style="font-size:11px;">Build <strong>adjust117</strong> — if the page footer shows an older build, this is a cached page: hard-refresh (Ctrl+Shift+R) before using Load.</div>
+              <div class="muted" style="font-size:11px;">Build <strong>adjust118</strong> — if the page footer shows an older build, this is a cached page: hard-refresh (Ctrl+Shift+R) before using Load.</div>
               <div id="optSummaryLine" style="font-size:12px; margin:4px 0;">Select a strategy and expiry date, then run the optimizer to compare strike shifts. Each result shows its max profit and max loss (~model, not backtested).</div>
               <div class="muted" style="font-size:11px; margin:8px 0;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. Leg sides/types/quantities/expiries are preserved; only strikes move. Candidates that collapse or invert strike order (wings inside shorts) are rejected; defined-risk structures stay defined.</div>
               <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
@@ -11740,6 +11740,11 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
           const ls = (typeof localStorage !== 'undefined' && localStorage) ||
                      (typeof window !== 'undefined' && window.localStorage);
           if (!ls) return new Set();
+          // adjust118: one-time clear of stale pre-118 hidden rows — a
+          // hidden plain Managed 1:4 shrank ROI/backtest to 9 while the
+          // list still showed 10 ("Showing 10 of 9"). Future hides (after
+          // this migration) apply consistently everywhere + Restore.
+          if (ls.getItem('niftySchemaV118') !== '118') { ls.removeItem('niftyDeletedStrategiesV1'); ls.setItem('niftySchemaV118', '118'); }
           const raw = ls.getItem('niftyDeletedStrategiesV1');
           if (!raw) return new Set();
           const arr = JSON.parse(raw);
@@ -15683,7 +15688,8 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
         // profit (rowPnl). Rows outside the set are hidden from every
         // surface; the "Showing X of Y" denominator keeps the universe (21).
         const top5 = top5SetupNames();
-        let list = templates.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('library') && pillDeployOk(t));
+        const hidden118 = deletedNamesFromStorageV1(); // adjust118: list counts = allSetups counts
+        let list = templates.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) && !hidden118.has(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('library') && pillDeployOk(t));
         list.sort(sortFn);
         // 45-DTE bucket: its own section at the top of the list, same sort.
         // Both survivors are non-directional, so the bucket shows under All /
@@ -15695,24 +15701,24 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
         // filter (All shows everything). The 17 library templates are all
         // non-directional (see strategyView), so Bullish/Bearish views show
         // only the directional bucket rows tagged above.
-        const bucket = templates45.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('45dte') && pillDeployOk(t));
+        const bucket = templates45.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) && !hidden118.has(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('45dte') && pillDeployOk(t));
         bucket.sort(sortFn);
         // Long Range · 75%+ Win bucket: same view rules as the 45-DTE
         // bucket (view-filtered, same sort).
-        const bucket75 = templates75.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('longrange') && pillDeployOk(t));
+        const bucket75 = templates75.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) && !hidden118.has(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('longrange') && pillDeployOk(t));
         bucket75.sort(sortFn);
         // Profit Breakout bucket: same section rules. Only 2 of 6 tested
         // structures pass (0.20 hedge 77.2% / +₹4,67,387; Ratio Call 80.4%
         // / +₹4,07,450 after full costs on real NSE data). Excluded: Ratio
         // Put side, Iron Condor 0.20Δ/±1000, and any ±1000-capped 0.20 trade.
-        const bucketPB = templatesPB.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('pb') && pillDeployOk(t));
+        const bucketPB = templatesPB.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) && !hidden118.has(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('pb') && pillDeployOk(t));
         bucketPB.sort(sortFn);
         // PR Sundar bucket: 1 keeper (the report-spec PT50+21DTE row,
         // bullish-only, 34/45 = 75.6% win). The 21-DTE exit is wired
         // per-template (exitDte field; runBacktest honours strat.exitDte
         // — the global #btExitDte select is deliberately NOT changed on
         // load, so a 21 never leaks into other rows).
-        const bucketPR = templatesPR.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('pr') && pillDeployOk(t));
+        const bucketPR = templatesPR.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) && !hidden118.has(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('pr') && pillDeployOk(t));
         bucketPR.sort(sortFn);
         // Smooth Profile bucket: 2 keepers from the smooth-profile round
         // (28 Nov 2026), re-validated on real NSE data the same evening.
@@ -15724,7 +15730,7 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
         // win, +₹8,21,854, the bucket's top earner on real data. Both
         // hold to expiry (explicit exitDte: 0); only the PT50 row
         // carries a PT.
-        const bucketSM = templatesSM.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('smooth') && pillDeployOk(t));
+        const bucketSM = templatesSM.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) && !hidden118.has(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('smooth') && pillDeployOk(t));
         bucketSM.sort(sortFn);
         // Managed 1:4 bucket (round 9, re-derived round 10 under the
         // Monday convention): the 1:4 ratio with a hard 3x loss-only
@@ -15734,30 +15740,30 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
         // +₹13,25,889, spread on 56 — now 54) — below the 75% bar,
         // built with eyes open. Both load the stop into the Back-Dated
         // Simulator; Day-by-Day holds them to exit DTE.
-        const bucketMG = templatesMG.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('managed') && pillDeployOk(t));
+        const bucketMG = templatesMG.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) && !hidden118.has(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('managed') && pillDeployOk(t));
         bucketMG.sort(sortFn);
         // Canvas Keepers bucket (round 10): A1 (regime-gated EM 1:4,
         // 28 trades), A9 (1:4 + LDA) and A11 (1:4 + Profit Boost).
         // Same view rules as the other buckets. A1 carries no view tag
         // (its direction is the day's regime) so it shows under All
         // and Non-Directional; A9/A11 are bullish like the base ratio.
-        const bucketCV = templatesCV.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('canvas') && pillDeployOk(t));
+        const bucketCV = templatesCV.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) && !hidden118.has(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('canvas') && pillDeployOk(t));
         bucketCV.sort(sortFn);
         // Adjusted Wide-Range bucket: 7 adjusted variants that pass the
         // gate at 45 DTE (profitable after full costs AND a wider central
         // zone or more profit than the original), validated 2026-12-05 on
         // the same 92 weekly expiries. All hold to expiry (no PT, no
         // 21-DTE exit); none is validated for a 5-DTE exit.
-        const bucketADJ = templatesADJ.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('adjusted') && pillDeployOk(t));
+        const bucketADJ = templatesADJ.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) && !hidden118.has(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('adjusted') && pillDeployOk(t));
         bucketADJ.sort(sortFn);
         // IV-Rank Selector bucket (adjust19): 1 regime-gated row, legs
         // computed at load from today's IV Rank (like Canvas A1).
-        const bucketIV = templatesIV.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('ivrank') && pillDeployOk(t));
+        const bucketIV = templatesIV.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) && !hidden118.has(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('ivrank') && pillDeployOk(t));
         bucketIV.sort(sortFn);
         // Call-OI BE bucket (adjust40): defined spread + uncapped 1:5.
-        const bucketOI = templatesOI.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('calloi') && pillDeployOk(t));
+        const bucketOI = templatesOI.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) && !hidden118.has(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('calloi') && pillDeployOk(t));
         bucketOI.sort(sortFn);
-        const bucketWK = templatesWK.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('weekly') && pillDeployOk(t));
+        const bucketWK = templatesWK.filter((t) => (window.__showAll97 ? !isDeletedStrategyV1(t.name) && !hidden118.has(t.name) : top5.has(t.name)) && viewOk(t) /* adjust97 Show all 10 */ && strategyNameMatches(t, nameFilter) && matchesFilterBy(t, filterBy) && pillGroupOk('weekly') && pillDeployOk(t));
         bucketWK.sort(sortFn);
         // Heading counter (round 7): counts the rows actually displayed,
         // across all groups — not the filter's input size. Unfiltered the
@@ -32095,7 +32101,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     lot.setAttribute('aria-invalid',bad?'true':'false');
     if(err)err.textContent=bad?' Lot size must be a whole number ≥ 1 (NIFTY = 65).':'';
   });}
-  window.__BUILD90='adjust117'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
+  window.__BUILD90='adjust118'; /* adjust87 audit: single build-var writer, no __BUILD85 alias */ /* adjust78 one build stamp: refresh43 is the only ctx42 writer; adjust42 refreshCtx is dead code, never called */
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init42,600)});else setTimeout(init42,600);
 })();
@@ -32126,7 +32132,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      var chainLbl=txt(el('chainAgeLabel')||el('dataFreshness')||el('chainStatus'));
      var ex=el('expirySelect'); var exTxt=ex&&ex.options[ex.selectedIndex]?txt(ex.options[ex.selectedIndex]):'';
      var anch=window.__callOiAnchor42;
-     var fb93=document.getElementById('footerBuild93'); if(fb93&&fb93.textContent!=='Build '+window.__BUILD90+' · paper only — no real order')fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; var _out114=' | Build adjust117 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
+     var fb93=document.getElementById('footerBuild93'); if(fb93&&fb93.textContent!=='Build '+window.__BUILD90+' · paper only — no real order')fb93.textContent='Build '+window.__BUILD90+' · paper only — no real order'; var _out114=' | Build adjust118 | Spot '+(spotTxt||'--')+' | Expiry '+(exTxt||'--')+' | Data: '+(chainLbl||'check chain label above')+(anch?(' | Call-OI anchor: wall '+anch.wall+' BE '+Math.round(anch.breakeven)+' ('+(anch.error>=0?'+':'')+Math.round(anch.error)+' pts, '+anch.expiry+') — reload row after chain/expiry change to re-anchor'):'');
    }
    // badge from analysis max loss text
    var badge=el('enh34Badge'), ml=txt(el('mMaxLoss'));
@@ -32368,7 +32374,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
      btn.setAttribute('aria-expanded','false');
      var show=false;try{show=localStorage.getItem('niftyKpiMore46')==='1'}catch(_){console.error(_)}
      function apply(){cards.forEach(function(c){c.style.display=show?'':'none'});
-       btn.textContent=show?'Less market data':'More market data (IV share, futures, lot, payoff date)';
+       btn.textContent=show?'Less market data':'More market data';btn.title='IV share, futures, lot, payoff date'; /* adjust118 label fits grid cell, detail in title */
        btn.setAttribute('aria-expanded',show?'true':'false');}
      btn.onclick=function(){show=!show;try{localStorage.setItem('niftyKpiMore46',show?'1':'0')}catch(_){console.error(_)}apply();};
      strip.appendChild(btn);apply();
@@ -34139,5 +34145,15 @@ document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e
 window.__exportNote117=function(){return 'Export parity adjust117: rows reflect current filter/sort; stored figures 45-DTE after full costs (no income tax) govern; Profit Breakout Hedge stored +467387/77.2% NOT reproduced — UNVERIFIED, not ranked; computed replay labelled separately.';};
 })();
 </script>
+<style id="css118">/* adjust118: KPI toggle fits, floating pills clear right-edge content */
+#kpiMore46{grid-column:1/-1;justify-self:center;white-space:normal;overflow-wrap:break-word;max-width:100%;min-height:36px}
+.dash-strip{overflow:visible}
+@media(min-width:1101px){body{padding-right:132px!important}}
+html body #railToggle79,html body .ux32-top,html body #ux32HelpFloat,html body .ux32-help{right:14px!important;max-width:118px;white-space:normal;text-align:center}
+html body #railToggle79{bottom:132px!important}
+html body .ux32-top{bottom:76px!important}
+html body #ux32HelpFloat,html body .ux32-help{bottom:14px!important}
+@media(max-width:1100px){body{padding-right:0!important;padding-bottom:150px!important}html body #railToggle79{display:none!important}}
+</style>
 </body>
 </html>
