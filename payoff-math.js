@@ -55,13 +55,13 @@
       return `${y}-${m}-${d}`;
     }
     const text = String(value ?? '').trim();
-    const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
-    if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+    const iso = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/.exec(text);
+    if (iso) { const key=`${iso[1]}-${iso[2]}-${iso[3]}`; const dt=new Date(key+'T00:00:00Z'); return Number.isFinite(dt.getTime()) && dt.toISOString().slice(0,10)===key ? key : ''; } // adjust123 calendar validation
     const local = /^(\d{1,2})[-/]([A-Za-z]{3})[-/](\d{4})$/.exec(text);
     if (local) {
       const months = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
       const mm = months[local[2].toLowerCase()];
-      if (mm) return `${local[3]}-${mm}-${local[1].padStart(2, '0')}`;
+      if (mm) { const key=`${local[3]}-${mm}-${local[1].padStart(2, '0')}`; const dt=new Date(key+'T00:00:00Z'); return Number.isFinite(dt.getTime()) && dt.toISOString().slice(0,10)===key ? key : ''; }
     }
     return '';
   }
@@ -219,7 +219,7 @@
     // A future trades at the underlying (cost of carry ignored — the
     // builder has no live futures feed; the UI labels it as the spot).
     if (type === 'FUT') return Number.isFinite(spot) && spot > 0 ? spot : null;
-    // adjust122: invalid type / non-positive spot|strike / NaN years must
+    // adjust123: invalid type / non-positive spot|strike / NaN years must
     // return null, never fabricate a PE intrinsic from bad inputs.
     if (type !== 'CE' && type !== 'PE') return null;
     if (!Number.isFinite(years)) return null;
@@ -2268,7 +2268,7 @@
     const list = (Array.isArray(legs) ? legs : []).filter((l) => l && Number(l.strike) > 0);
     const lot = Number(lotSize) || CONFIG.LOT_SIZE; const s = Number(spot);
     const out = { delta: 0, gamma: 0, theta: 0, vega: 0, legs: list.length,
-      maxProfit: null, maxLoss: null, margin: null, modeledIvLegs: 0, byExpiry: {}, byBook: {} };
+      maxProfit: null, maxLoss: null, margin: null, modeledIvLegs: 0, byExpiry: Object.create(null), byBook: Object.create(null) }; // adjust123 prototype-pollution guard
     if (!list.length || !(s > 0)) return out;
     list.forEach((leg) => {
       const years = Math.max(0.0001, Number(leg.years) || 0.0001);

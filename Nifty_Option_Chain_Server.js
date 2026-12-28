@@ -86,7 +86,7 @@ function corsHeadersFor(request) {
 const RATE_WINDOW_MS = 60_000;
 const rateBuckets = new Map();
 function rateLimited(request, limit) {
-  const key = request.socket?.remoteAddress || 'unknown';
+  const key = (request.socket?.remoteAddress || 'unknown') + '|' + limit; // adjust123 per-limit bucket, health hits cannot exhaust quote
   const now = Date.now();
   const hits = (rateBuckets.get(key) || []).filter(t => now - t < RATE_WINDOW_MS);
   if (hits.length >= limit) {

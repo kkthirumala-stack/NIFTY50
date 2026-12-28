@@ -99,7 +99,7 @@
   function quotePlausible59(type, strike, value, spot, years, rate = math.CONFIG.RISK_FREE_RATE) {
     const v = (value === null || value === undefined || value === '') ? NaN : Number(value);
     if (!Number.isFinite(v) || v < 0 || (type !== 'CE' && type !== 'PE')) return false;
-    if (!Number.isFinite(spot) || spot <= 0 || !Number.isFinite(strike) || strike <= 0) return true;
+    if (!Number.isFinite(spot) || spot <= 0 || !Number.isFinite(strike) || strike <= 0) return false; // adjust123: missing spot cannot validate a quote
     const y = Number.isFinite(Number(years)) && Number(years) > 0 ? Number(years) : 0;
     const r = Number.isFinite(Number(rate)) ? Number(rate) : math.CONFIG.RISK_FREE_RATE;
     const discK = strike * Math.exp(-r * y);
@@ -375,8 +375,8 @@
         // A 0 on a worthless (zero-intrinsic) leg is a legitimate LTP.
         const spot = Number(snap.spot);
         const yrs93 = yearsBetween93(snapIso93, snapExp93);
-        if (quotePlausible59('CE', strike, ce, spot, yrs93)) quotes[`${snapIso93}|${snapExp93}|CE|${strike}`] = ce;
-        if (quotePlausible59('PE', strike, pe, spot, yrs93)) quotes[`${snapIso93}|${snapExp93}|PE|${strike}`] = pe;
+        if (Number.isFinite(spot)&&spot>0 ? quotePlausible59('CE', strike, ce, spot, yrs93) : (Number.isFinite(ce)&&ce>0)) quotes[`${snapIso93}|${snapExp93}|CE|${strike}`] = ce;
+        if (Number.isFinite(spot)&&spot>0 ? quotePlausible59('PE', strike, pe, spot, yrs93) : (Number.isFinite(pe)&&pe>0)) quotes[`${snapIso93}|${snapExp93}|PE|${strike}`] = pe;
       }
     }
     return quotes;
@@ -787,7 +787,7 @@
           const legDte = Math.max(0, Math.round((Date.parse(expiryIso) - Date.parse(iso)) / DAY));
           const q = optionQuoteAt(quotes, iso, expiryIso, type, strike, spot);
           const mv = splitIv ? (type === 'CE' ? dayCeIv : dayPeIv) : dayVol;
-          return { price: q ?? price(type, spot, strike, legDte / 365, mv, rate), source: q != null ? 'historical' : 'model' };
+          const px123=q ?? price(type, spot, strike, legDte / 365, mv, rate); if(px123===null||!Number.isFinite(px123)) throw new Error('scenario: adjustment leg could not be priced (unpriced).'); return { price: px123, source: q != null ? 'historical' : 'model' };
         };
         for (const spec of adjustmentSpecs) {
           if (spec.done || spec.iso > iso) continue;
@@ -847,6 +847,7 @@
         // PE IV; otherwise every leg marks at the ATM (mean) IV.
         const legVol = splitIv ? (leg.type === 'CE' ? dayCeIv : dayPeIv) : dayVol;
         const currentPrice = quote ?? price(leg.type, spot, leg.strike, legYears, legVol, rate);
+        if (currentPrice === null || !Number.isFinite(currentPrice)) throw new Error('scenario: a leg could not be priced (unpriced) — check spot/IV inputs.'); // adjust123: null must not coerce to 0 profit
         const g = math.optionGreeks(leg.type, spot, leg.strike, legYears, legVol, rate);
         const sign = leg.action === 'BUY' ? 1 : -1;
         const units = sign * leg.qty * lotSize;
@@ -940,7 +941,7 @@
             const strike = leg.strikeRef.kind === 'static' ? leg.strikeRef.value : resolveEmRef(leg.strikeRef, spot, em);
             const quote = optionQuoteAt(quotes, iso, end, leg.type, strike, spot);
             const markVol = splitIv ? (leg.type === 'CE' ? dayCeIv : dayPeIv) : dayVol;
-            const mark = quote ?? price(leg.type, spot, strike, years, markVol, rate);
+            const mark = quote ?? price(leg.type, spot, strike, years, markVol, rate); if(mark===null||!Number.isFinite(mark)) throw new Error('scenario: conditional leg could not be priced (unpriced).');
             return { action: leg.action, type: leg.type, strike, qty: leg.qty, expiry: end, entryPrice: mark, entryPriceSource: quote != null ? 'historical' : 'model', addedOn: iso };
           });
           entryCost += costToOpen(added, iso);

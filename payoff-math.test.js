@@ -1462,10 +1462,16 @@ test('adjust110 finder110 any-DTE maxP>=25k BE>=1500 defined wing', () => {
   assert.ok(plan.some(row => /100% of max profit/.test(row[0])));
 });
 
-test('adjust122: optionModelPrice never fabricates on invalid inputs', () => {
+test('adjust123: optionModelPrice never fabricates on invalid inputs', () => {
   assert.equal(optionModelPrice('XX', 95, 100, 0, 0.2), null);
   assert.equal(optionModelPrice('PE', -5, 100, 0, 0.2), null);
   assert.equal(optionModelPrice('CE', 105, 0, 0, 0.2), null);
   assert.equal(optionModelPrice('CE', 105, 100, NaN, 0.2), null);
   assert.equal(optionModelPrice('CE', 105, 100, 0, 0.2), 5);
+});
+
+test('adjust123: invalid calendar date and prototype pollution guard', () => {
+  const P2 = require('./payoff-math.js');
+  if (P2.parseDateToIso) { assert.equal(P2.parseDateToIso('2026-02-31'),''); assert.equal(P2.parseDateToIso('31-Feb-2026'),''); }
+  if (P2.aggregateRisk) { P2.aggregateRisk([{action:'BUY',type:'CE',strike:26000,qty:1,entryPrice:10,expiry:'__proto__'}],25000,0.12,30/365,65); assert.equal({}.delta, undefined); }
 });

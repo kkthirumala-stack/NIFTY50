@@ -1225,7 +1225,7 @@ test('adjust93 M2/M4/M5/M6/M8: Mon incomplete, annotate clone, weekly planning, 
   assert.ok(mon.adjustmentsToday.some((a) => a.settled), 'ledger entry on settlement row');
 });
 
-test('adjust122: price null invalid, discounted quote floor, no mutation, dedupe anchor, named errors', () => {
+test('adjust123: price null invalid, discounted quote floor, no mutation, dedupe anchor, named errors', () => {
   assert.equal(price('XX', 24000, 26000, 1, 0.12), null);
   assert.equal(price('PE', NaN, 26000, 1, 0.12), null);
   assert.equal(price('PE', 24000, 26000, -1, 0.12), null);
@@ -1239,4 +1239,17 @@ test('adjust122: price null invalid, discounted quote floor, no mutation, dedupe
   // anchor = first date: 01,04 cluster; 07 is >3d from anchor, new cycle
   assert.deepEqual(B.dedupeWeeklyExpiries(['2026-12-01','2026-12-04','2026-12-07'], []), ['2026-12-01','2026-12-07']);
   assert.throws(() => parseCsv('Date,Spot\n2027-01-05,"24100'), /parseCsv: .*unclosed quotation/);
+});
+
+test('adjust123: quote without spot not plausible; scenario null price throws', () => {
+  assert.equal(B.quotePlausible59('CE',24000,0,undefined,0.1), false);
+  assert.throws(()=>B.scenario({legs:[{action:'SELL',type:'CE',strike:26000,qty:1,entryPrice:100}],start:'2026-01-01',end:'2026-01-10',startSpot:25000,vol:0.12,lotSize:65,slippage:0,drift:NaN}),/scenario:/);
+});
+
+test('adjust123 Groq-verified: quote caps, dedupe sort/guard, annotate frozen input', () => {
+  assert.equal(B.quotePlausible59('CE',26000,25001,25000,0.1), false); // CE cap = spot
+  assert.equal(B.quotePlausible59('PE',26000,26000,25000,1,0.065), false); // PE cap = discounted K
+  assert.deepEqual(B.dedupeWeeklyExpiries(['2026-12-07','garbage','2026-12-01','2026-12-01',null],[]),['2026-12-01','2026-12-07']);
+  const frozen=Object.freeze([Object.freeze({iso:'2026-12-01',iv:0.12,ceIv:0.12,peIv:0.12,hasIv:true})]);
+  const out=B.annotateMarkIv(frozen); assert.equal(out[0].markIv,0.12); assert.equal(frozen[0].markIv,undefined);
 });

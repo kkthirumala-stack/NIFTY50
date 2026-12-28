@@ -865,7 +865,7 @@
         strike: Number(l.strike),
         type: l.type,
         qty: Number(l.qty),
-        premium: Number(l.price)
+        entryPrice: Number(l.price)
       }));
       const { totals } = PayoffMath.computeStrategyCosts(storeLegs, lotSize || 65);
       const newTrade = {
@@ -929,9 +929,8 @@
         };
       });
       const simulatedExitLegs = legDetails.map((l) => ({
-        action: l.side === 'BUY' ? 'SELL' : 'BUY',
-        qty: l.qty,
-        premium: l.currentLTP
+        action: l.side === 'BUY' ? 'SELL' : 'BUY', type: l.type, strike: Number(l.strike),
+        qty: l.qty, entryPrice: l.currentLTP
       }));
       const { totals: estTotals } = PayoffMath.computeStrategyCosts(simulatedExitLegs, trade.lotSize);
       const netMTM = Math.round(grossMTM - trade.entryCharges - estTotals.total);
@@ -955,9 +954,8 @@
       const evaluation = evaluatePaperTradeMTM({ trade, currentSpot, currentDTE, livePricesMap });
       const closedLegs = evaluation.legDetails.map((l) => ({ ...l, exitPrice: l.currentLTP }));
       const exitOrderLegs = closedLegs.map((l) => ({
-        action: l.side === 'BUY' ? 'SELL' : 'BUY',
-        qty: l.qty,
-        premium: l.exitPrice
+        action: l.side === 'BUY' ? 'SELL' : 'BUY', type: l.type, strike: Number(l.strike),
+        qty: l.qty, entryPrice: l.exitPrice
       }));
       const exitCharges = PayoffMath.computeStrategyCosts(exitOrderLegs, trade.lotSize).totals.total;
       trades[idx] = {
