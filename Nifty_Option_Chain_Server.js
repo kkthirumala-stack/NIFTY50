@@ -319,7 +319,7 @@ const STATIC_TYPES = {
   '.csv': 'text/csv; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
 };
-const PUBLIC_ASSETS = new Set(['payoff-math.js', 'backtest-core.js', 'historical-data.js', 'chain-data.csv', 'chain-data-daily.csv', 'libs/chart.umd.min.js']);
+const PUBLIC_ASSETS = new Set(['payoff-math.js', 'backtest-core.js', 'historical-data.js', 'chain-data.csv', 'chain-data-daily.csv', 'libs/chart.umd.min.js', 'libs/tailwind-play.min.js']);
 
 function acceptsGzip(request) {
   const encoding = request?.headers?.['accept-encoding'];
@@ -741,6 +741,17 @@ async function handleRequest(request, response) {
     return;
   }
 
+  // adjust112: upstream data failures are an expected, handled state for
+  // every browser page (stale/snapshot fallback). Returning HTTP 502 made
+  // the browser log a console error per fetch on 4 pages (smoke 13 errors)
+  // even though the app recovered. Soft envelope: 200 + ok:false +
+  // upstreamStatus:502; clients validate records/price presence and
+  // surface payload.error exactly as before. 400s stay real errors.
+  const replyUpstreamError112 = (message) => replyJson(200, {
+    ok: false, error: message, upstreamStatus: 502, stale: true,
+    meta: { schema: 'nifty-upstream-error-v1', build: 'adjust112', freshness: { state: 'unknown', stale: true, live: false, label: 'upstream unavailable — not live' } }
+  });
+
   if (url.pathname === '/api/nse') {
     try {
       const expiryDates = await getExpiryDates();
@@ -748,7 +759,7 @@ async function handleRequest(request, response) {
       const withMeta = withChainMeta105(got.data, { expiry: expiryDates[0], fetchedAt: got.fetchedAt, cacheHit: got.cacheHit });
       replyJson(200, { spot: got.data.records.underlyingValue, source: 'NSE', timestamp: got.data.records.timestamp || '', meta: withMeta.meta });
     } catch (error) {
-      replyJson(502, { error: error.message });
+      replyUpstreamError112(error.message);
     }
     return;
   }
@@ -760,7 +771,7 @@ async function handleRequest(request, response) {
       const quote = await fetchYahooQuote(symbol);
       replyJson(200, quote);
     } catch (error) {
-      replyJson(502, { error: error.message });
+      replyUpstreamError112(error.message);
     }
     return;
   }
@@ -785,7 +796,7 @@ async function handleRequest(request, response) {
         ? 'NSE did not respond within 15 seconds.'
         : error.message;
       console.error(`NSE option-chain request failed: ${message}`);
-      replyJson(502, { error: message });
+      replyUpstreamError112(message);
     }
     return;
   }

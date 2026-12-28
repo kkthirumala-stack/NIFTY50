@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NIFTY 50 1:4 Ratio Strategy Builder, Backtester & Simulator (2025–2026)</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="./libs/tailwind-play.min.js"></script><!-- adjust112 vendored Tailwind Play (MIT), no CDN -->
   <script src="./libs/chart.umd.min.js"></script>
-  <script>if (typeof Chart === 'undefined') { document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"><\/script>'); }</script>
+  <!-- adjust112 local Chart.js only; no CDN fallback (offline console errors) -->
   <script src="./payoff-math.js"></script>
 <script>
 /* Master round shared UI: attachCrosshair + dashboard chart painters.
@@ -1761,6 +1761,7 @@
 
       const btCtx = document.getElementById('backtestChart').getContext('2d');
       if (backtestChart) backtestChart.destroy();
+      if (typeof Chart === 'undefined') { btCtx.fillStyle = '#55647a'; btCtx.font = '13px sans-serif'; btCtx.textAlign = 'center'; btCtx.fillText('Chart library failed to load — table below still shows every trade.', (btCtx.canvas.width || 600) / 2, 60); return; }
       backtestChart = new Chart(btCtx, {
         type: 'line',
         data: {
@@ -2276,7 +2277,7 @@
         const res = await fetch('/api/option-chain?symbol=NIFTY', { headers: { Accept: 'application/json' }, cache: 'no-store' });
         const payload = await res.json().catch(() => null);
         const chainSpot = Number(payload?.records?.underlyingValue);
-        if (!res.ok || !Number.isFinite(chainSpot) || chainSpot <= 0) throw new Error('no chain spot');
+        if (!res.ok || payload?.ok === false || !Number.isFinite(chainSpot) || chainSpot <= 0) throw new Error(payload?.error || 'no chain spot');
         if (input.value !== '25921.80') return; // user already edited spot — don't clobber
         input.value = chainSpot.toFixed(2);
         const ts = payload.records.timestamp || 'time unknown';

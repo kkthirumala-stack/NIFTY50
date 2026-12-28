@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NIFTY Strategy Builder — Sensibull Terminal</title>
-  <script src="./libs/chart.umd.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js';document.head.appendChild(s);"></script>
+  <script src="./libs/chart.umd.min.js"></script><!-- adjust112 local only, no CDN fallback -->
   <script src="payoff-math.js"></script>
 <script>
 /* Master round shared UI: attachCrosshair + dashboard chart painters.
@@ -1388,8 +1388,8 @@ return trades;
       badge.textContent = 'Syncing...';
       try {
         const res = await fetch('/api/option-chain?symbol=NIFTY' + (expiry ? '&expiry=' + encodeURIComponent(expiry) : ''));
-        if (!res.ok) throw new Error('NSE unavailable');
-        const data = await res.json();
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data || data.ok === false) throw new Error((data && data.error) || 'NSE unavailable');
         if (!data?.records?.underlyingValue || !(data.records.data || []).length) throw new Error('Empty NSE chain');
         SPOT = Number(data.records.underlyingValue); chainTimestamp = data.records.timestamp || ''; pcrMaxPainAt = chainTimestamp;
         populateExpiries(data?.records?.expiryDates);

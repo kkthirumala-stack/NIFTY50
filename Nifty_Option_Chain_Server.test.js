@@ -144,7 +144,7 @@ test('accepts an ephemeral port value of 0', async (t) => {
   assert.equal(response.status, 200);
 });
 
-test('returns 502 with the NSE error message when NSE fails', async (t) => {
+test('adjust112 soft envelope: 200 ok:false upstreamStatus 502 when NSE fails (no browser console error)', async (t) => {
   const port = await getAvailablePort();
   const preload = `
     globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({}) });
@@ -153,8 +153,12 @@ test('returns 502 with the NSE error message when NSE fails', async (t) => {
   t.after(() => child.kill());
 
   const response = await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY`);
-  assert.equal(response.status, 502);
+  assert.equal(response.status, 200, 'soft envelope, not HTTP 502');
   const payload = await response.json();
+  assert.equal(payload.ok, false);
+  assert.equal(payload.upstreamStatus, 502);
+  assert.equal(payload.stale, true);
+  assert.equal(payload.meta.freshness.live, false);
   assert.equal(payload.error, 'NSE returned HTTP 503.');
 });
 

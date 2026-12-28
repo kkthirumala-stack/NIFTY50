@@ -1007,7 +1007,7 @@
           if (state.expiry) query.set('expiry', state.expiry);
           const response = await fetch(`/api/option-chain?${query}`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
           const payload = await response.json().catch(() => null);
-          if (!response.ok) throw new Error(payload?.error || `Option-chain service returned HTTP ${response.status}.`);
+          if (!response.ok || payload?.ok === false) throw new Error(payload?.error || `Option-chain service returned HTTP ${response.status}.`);
           if (!payload?.records || !Array.isArray(payload.records.expiryDates) || !Array.isArray(payload.records.data)) {
             throw new Error('The option-chain response is missing required data.');
           }
