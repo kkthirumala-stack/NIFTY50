@@ -1,6 +1,18 @@
 """
-Strategy Optimizer with Genetic Algorithm
-Optimizes strategy parameters using evolutionary algorithms
+Strategy Optimizer with Genetic Algorithm (adjust108 — Grok optimizer audit step 1)
+Optimizes strategy parameters using evolutionary algorithms.
+
+Safety contract (adjust108):
+- DEFINED-RISK ONLY: naked/uncapped structures (short strangle, jade lizard
+  with naked put, ratio spread) are refused, not optimized.
+- NO SILENT MOCK: mock/synthetic data requires explicit allow_mock=True and
+  every result is labelled; the default data_source is None and raises.
+- Fitness is computed AFTER full Indian trading costs + slippage (enforced
+  on, cannot be switched off through the optimizer), and is penalized /
+  rejected on max drawdown, worst trade vs capital, and credit-to-max-loss
+  when the backtest reports them.
+- Walk-forward is implemented (train optimize -> test evaluate, rolling);
+  it never returns a silent stub.
 """
 import random
 import numpy as np
@@ -146,7 +158,15 @@ class GeneticOptimizer:
     
     def evaluate_population(self):
         """Evaluate fitness for all individuals"""
-        # Parallel evaluation
+        if self.n_jobs is None or self.n_jobs <= 1:
+            # Sequential path: fitness closures (the normal case) are not
+            # picklable, so ProcessPool would fail every evaluation silently.
+            for ind in self.population:
+                fitness, metrics = self._evaluate_individual(ind)
+                ind.fitness, ind.metrics = fitness, metrics
+                self.total_evaluations += 1
+            return
+        # Parallel evaluation (fitness_fn must be picklable)
         with ProcessPoolExecutor(max_workers=self.n_jobs) as executor:
             futures = {
                 executor.submit(self._evaluate_individual, ind): ind 
@@ -280,26 +300,66 @@ class GeneticOptimizer:
         )
 
 
+# adjust108: only structures whose max loss is capped by long wings may be
+# optimized. Naked short strangle / jade lizard (naked put) / ratio spread
+# (uncapped tail) were previously in default_spaces — removed and refused.
+DEFINED_RISK_STRATEGIES = ("iron_condor", "iron_butterfly")
+UNDEFINED_RISK_STRATEGIES = ("short_strangle", "jade_lizard", "ratio_spread",
+                             "short_straddle", "short_put", "short_call")
+
+
+def _is_mock_source(data_source) -> bool:
+    return str(getattr(data_source, "value", data_source)).strip().lower() in (
+        "mock", "synthetic", "simulated", "random")
+
+
 class StrategyOptimizer:
     """
-    High-level strategy optimizer using genetic algorithm
+    High-level strategy optimizer using genetic algorithm.
+
+    adjust108 safety contract: defined-risk only, no silent mock data,
+    fitness after full costs + slippage with drawdown / worst-trade /
+    credit-to-max-loss penalties.
     """
-    
+
     def __init__(
         self,
         symbol: str = "NIFTY",
         start_date: date = None,
         end_date: date = None,
         capital: float = 10_00_000,
-        data_source: str = "mock"
+        data_source: str = None,
+        allow_mock: bool = False,
+        max_drawdown_pct: float = 15.0,
+        min_credit_to_max_loss: float = 0.10,
+        slippage_bps: float = None,
     ):
+        if data_source is None:
+            raise ValueError(
+                "data_source is required (adjust108: no silent mock default). "
+                "Pass a real source, or data_source='mock', allow_mock=True "
+                "for an explicitly-labelled synthetic run.")
+        if _is_mock_source(data_source) and not allow_mock:
+            raise ValueError(
+                "Mock/synthetic data refused (adjust108). Pass allow_mock=True "
+                "to run an explicitly-labelled synthetic optimization; its "
+                "results must never be quoted as historical validation.")
+        if capital <= 0:
+            raise ValueError("capital must be positive")
         self.symbol = symbol
         self.start_date = start_date or date(2023, 1, 1)
         self.end_date = end_date or date(2024, 12, 31)
+        if self.end_date <= self.start_date:
+            raise ValueError("end_date must be after start_date")
         self.capital = capital
         self.data_source = data_source
-        
-        # Default parameter spaces for common strategies
+        self.allow_mock = allow_mock
+        self.is_mock = _is_mock_source(data_source)
+        self.max_drawdown_pct = max_drawdown_pct
+        self.min_credit_to_max_loss = min_credit_to_max_loss
+        self.slippage_bps = slippage_bps
+
+        # Defined-risk parameter spaces only (adjust108).
         self.default_spaces = {
             "iron_condor": {
                 "short_delta": ParameterSpace("short_delta", 0.15, 0.40),
@@ -313,41 +373,106 @@ class StrategyOptimizer:
                 "profit_target_pct": ParameterSpace("profit_target_pct", 0.30, 0.70),
                 "stop_loss_pct": ParameterSpace("stop_loss_pct", 0.50, 2.0),
             },
-            "short_strangle": {
-                "call_delta": ParameterSpace("call_delta", 0.10, 0.30),
-                "put_delta": ParameterSpace("put_delta", 0.10, 0.30),
-                "profit_target_pct": ParameterSpace("profit_target_pct", 0.30, 0.70),
-                "stop_loss_pct": ParameterSpace("stop_loss_pct", 0.50, 3.0),
-            },
-            "jade_lizard": {
-                "put_delta": ParameterSpace("put_delta", 0.20, 0.40),
-                "call_delta": ParameterSpace("call_delta", 0.05, 0.20),
-                "profit_target_pct": ParameterSpace("profit_target_pct", 0.30, 0.60),
-            },
-            "ratio_spread": {
-                "ratio": ParameterSpace("ratio", 1, 3, param_type=int, choices=[1, 2]),
-                "profit_target_pct": ParameterSpace("profit_target_pct", 0.30, 0.60),
-                "stop_loss_pct": ParameterSpace("stop_loss_pct", 0.50, 2.0),
-            },
         }
-    
+
+    def _check_strategy(self, strategy_name: str):
+        if strategy_name in UNDEFINED_RISK_STRATEGIES:
+            raise ValueError(
+                f"{strategy_name} is undefined/uncapped risk — refused "
+                f"(adjust108 defined-risk only: {', '.join(DEFINED_RISK_STRATEGIES)}).")
+        if strategy_name not in self.default_spaces:
+            raise ValueError(f"Unknown strategy: {strategy_name}")
+
+    @staticmethod
+    def _params_valid(strategy_name: str, params: Dict) -> bool:
+        # Iron condor wings must sit outside the shorts: long delta < short
+        # delta, otherwise the "hedge" is inside the short (inverted).
+        if strategy_name == "iron_condor":
+            return 0 < params.get("long_delta", 0.16) < params.get("short_delta", 0.30) < 0.5
+        if strategy_name == "iron_butterfly":
+            return params.get("wing_width", 200) >= 50
+        return True
+
+    def _fitness_from_result(self, result, metric: str, min_trades: int) -> Dict:
+        """Fitness AFTER costs/slippage, with DD / worst / credit penalties.
+
+        Pure function of the backtest result so it is unit-testable without
+        running a backtest. Rejection is -inf with a named reason, never a
+        quietly scaled-down score.
+        """
+        def g(name, default=None):
+            v = getattr(result, name, default)
+            return default if v is None else v
+        total_trades = g("total_trades", 0)
+        metrics = {
+            "sharpe": g("sharpe_ratio", 0.0), "sortino": g("sortino_ratio", 0.0),
+            "calmar": g("calmar_ratio", 0.0), "cagr": g("cagr", 0.0),
+            "return": g("total_return_pct", 0.0),
+            "profit_factor": g("profit_factor", 0.0),
+            "max_drawdown_pct": g("max_drawdown_pct", 0.0),
+            "win_rate": g("win_rate", 0.0), "total_trades": total_trades,
+            "worst_trade": g("worst_trade", None),
+            "avg_credit": g("avg_credit", None),
+            "max_loss_per_trade": g("max_loss_per_trade", None),
+            "total_costs": g("total_costs", None),
+            "total_slippage": g("total_slippage", None),
+            "data_source": str(self.data_source), "is_mock": self.is_mock,
+            "costs_included": True, "slippage_included": True,
+        }
+        if total_trades < min_trades:
+            return {"fitness": -np.inf, "reject_reason": f"only {total_trades} trades < {min_trades}", **metrics}
+        if metrics["max_drawdown_pct"] > self.max_drawdown_pct:
+            return {"fitness": -np.inf,
+                    "reject_reason": f"max drawdown {metrics['max_drawdown_pct']:.1f}% > cap {self.max_drawdown_pct:.1f}%",
+                    **metrics}
+        # Credit must be a sane fraction of defined max loss, when reported.
+        credit, max_loss = metrics["avg_credit"], metrics["max_loss_per_trade"]
+        if credit is not None and max_loss:
+            ratio = abs(credit) / abs(max_loss)
+            metrics["credit_to_max_loss"] = ratio
+            if ratio < self.min_credit_to_max_loss:
+                return {"fitness": -np.inf,
+                        "reject_reason": f"credit/max-loss {ratio:.3f} < floor {self.min_credit_to_max_loss:.3f}",
+                        **metrics}
+        fitness = float(metrics.get(metric, -np.inf))
+        if not np.isfinite(fitness):
+            return {"fitness": -np.inf, "reject_reason": f"metric {metric} not finite", **metrics}
+        # Penalize drawdown and worst-trade severity continuously, so a
+        # high-Sharpe-but-deep-DD candidate cannot win on Sharpe alone.
+        fitness -= 0.05 * metrics["max_drawdown_pct"]
+        if metrics["worst_trade"] is not None and self.capital > 0:
+            fitness -= 2.0 * abs(min(0.0, metrics["worst_trade"])) / self.capital
+        metrics["fitness"] = fitness
+        return metrics
+
     def create_fitness_function(
         self,
         strategy_name: str,
         metric: str = "sharpe",
-        min_trades: int = 10
+        min_trades: int = 10,
+        start_date: date = None,
+        end_date: date = None,
     ) -> Callable[[Dict], float]:
-        """Create fitness function for a strategy"""
-        
+        """Create fitness function; costs + slippage are forced ON."""
+        self._check_strategy(strategy_name)
+        run_start = start_date or self.start_date
+        run_end = end_date or self.end_date
+
         def fitness_fn(params: Dict) -> float:
+            if not self._params_valid(strategy_name, params):
+                return {"fitness": -np.inf, "reject_reason": "invalid params (wing inside short / bad width)"}
             try:
-                # Setup backtest with params
-                SETTINGS.data.source = "mock"
-                SETTINGS.data.start_date = self.start_date.isoformat()
-                SETTINGS.data.end_date = self.end_date.isoformat()
+                # Explicit source — never the old hardcoded "mock".
+                SETTINGS.data.source = self.data_source
+                SETTINGS.data.start_date = run_start.isoformat()
+                SETTINGS.data.end_date = run_end.isoformat()
                 SETTINGS.backtest.initial_capital = self.capital
-                
-                # Apply strategy-specific params
+                # adjust108: fitness is meaningless gross of costs.
+                SETTINGS.backtest.include_costs = True
+                SETTINGS.backtest.include_slippage = True
+                if self.slippage_bps is not None:
+                    SETTINGS.costs.slippage_bps = self.slippage_bps
+
                 if strategy_name == "iron_condor":
                     SETTINGS.strategy.strategy_type = "iron_condor"
                     SETTINGS.strategy.short_delta = params.get("short_delta", 0.30)
@@ -355,83 +480,64 @@ class StrategyOptimizer:
                     SETTINGS.strategy.profit_target_pct = params.get("profit_target_pct", 0.50)
                     SETTINGS.strategy.stop_loss_pct = params.get("stop_loss_pct", 1.00)
                     SETTINGS.strategy.vix_max_threshold = params.get("vix_max_threshold", 35)
-                
-                # Create and run backtest
+                elif strategy_name == "iron_butterfly":
+                    SETTINGS.strategy.strategy_type = "iron_butterfly"
+                    SETTINGS.strategy.profit_target_pct = params.get("profit_target_pct", 0.50)
+                    SETTINGS.strategy.stop_loss_pct = params.get("stop_loss_pct", 1.00)
+
                 dm = create_data_manager(SETTINGS.data)
                 ge = create_greeks_engine()
                 rd = create_regime_detector()
                 sm = create_strategy_manager(ge, rd, SETTINGS.strategy)
                 ps = create_position_sizer()
-                
                 engine = create_backtest_engine(
-                    data_manager=dm,
-                    config=SETTINGS.backtest,
-                    strategy_config=SETTINGS.strategy
-                )
+                    data_manager=dm, config=SETTINGS.backtest,
+                    strategy_config=SETTINGS.strategy)
                 engine.greeks_engine = ge
                 engine.regime_detector = rd
                 engine.strategy_manager = sm
                 engine.position_sizer = ps
-                
-                result = engine.run_backtest(self.symbol, self.start_date, self.end_date)
-                
-                # Penalize insufficient trades
-                if result.total_trades < min_trades:
-                    return -1000.0
-                
-                # Return metric
-                metrics = {
-                    "sharpe": result.sharpe_ratio,
-                    "sortino": result.sortino_ratio,
-                    "calmar": result.calmar_ratio,
-                    "cagr": result.cagr,
-                    "return": result.total_return_pct,
-                    "profit_factor": result.profit_factor,
-                    "max_drawdown": result.max_drawdown_pct,
-                    "win_rate": result.win_rate,
-                    "total_trades": result.total_trades
-                }
-                
-                fitness = metrics.get(metric, -np.inf)
-                
-                # Penalize excessive drawdown
-                if result.max_drawdown_pct > 20:
-                    fitness *= 0.5
-                
-                return {"fitness": fitness, **metrics}
-                
+                result = engine.run_backtest(self.symbol, run_start, run_end)
+                return self._fitness_from_result(result, metric, min_trades)
             except Exception as e:
                 logger.error(f"Fitness evaluation error: {e}")
-                return -np.inf
-        
+                return {"fitness": -np.inf, "reject_reason": f"evaluation error: {e}"}
+
         return fitness_fn
-    
+
     def optimize(
         self,
         strategy_name: str,
         metric: str = "sharpe",
         population_size: int = 30,
         max_generations: int = 50,
-        n_jobs: int = 4
+        n_jobs: int = 1,
+        seed: int = None,
     ) -> OptimizationResult:
-        """Optimize strategy parameters"""
-        
-        if strategy_name not in self.default_spaces:
-            raise ValueError(f"Unknown strategy: {strategy_name}")
-        
-        param_spaces = self.default_spaces[strategy_name]
-        fitness_fn = self.create_fitness_function(strategy_name, metric)
-        
+        """Optimize strategy parameters (defined-risk only)."""
+        self._check_strategy(strategy_name)
+        if seed is not None:
+            random.seed(seed); np.random.seed(seed)
         optimizer = GeneticOptimizer(
-            param_spaces=param_spaces,
-            fitness_fn=fitness_fn,
+            param_spaces=self.default_spaces[strategy_name],
+            fitness_fn=self.create_fitness_function(strategy_name, metric),
             population_size=population_size,
             max_generations=max_generations,
-            n_jobs=n_jobs
+            n_jobs=n_jobs,
         )
-        
-        return optimizer.optimize()
-    
+        result = optimizer.optimize()
+        result.config.update({
+            "strategy": strategy_name, "metric": metric,
+            "data_source": str(self.data_source), "is_mock": self.is_mock,
+            "costs_included": True, "slippage_included": True,
+            "max_drawdown_pct_cap": self.max_drawdown_pct,
+            "min_credit_to_max_loss": self.min_credit_to_max_loss,
+            "defined_risk_only": True,
+        })
+        if self.is_mock:
+            logger.warning("MOCK optimization — synthetic data, NOT historical validation")
+        return result
+
     def walk_forward_optimize(
         self,
         strategy_name: str,
@@ -440,9 +546,46 @@ class StrategyOptimizer:
         metric: str = "sharpe",
         **ga_kwargs
     ) -> List[Dict]:
-        """Walk-forward optimization"""
-        # Similar to backtest engine's WalkForwardOptimizer but with GA
-        pass
+        """Walk-forward: optimize on train window, evaluate best on the
+        following unseen test window, roll forward. Returns one dict per
+        fold with train/test fitness and the chosen params. Raises if the
+        date range cannot fit even one fold (never a silent stub)."""
+        self._check_strategy(strategy_name)
+        from datetime import timedelta
+        folds, cursor = [], self.start_date
+        while True:
+            train_end = cursor + timedelta(days=train_window)
+            test_end = train_end + timedelta(days=test_window)
+            if test_end > self.end_date:
+                break
+            train_fn = self.create_fitness_function(
+                strategy_name, metric, start_date=cursor, end_date=train_end)
+            optimizer = GeneticOptimizer(
+                param_spaces=self.default_spaces[strategy_name],
+                fitness_fn=train_fn,
+                population_size=ga_kwargs.get("population_size", 20),
+                max_generations=ga_kwargs.get("max_generations", 10),
+                n_jobs=ga_kwargs.get("n_jobs", 1))
+            best = optimizer.optimize().best_individual
+            test_fn = self.create_fitness_function(
+                strategy_name, metric, start_date=train_end, end_date=test_end)
+            test_metrics = test_fn(best.genes)
+            if not isinstance(test_metrics, dict):
+                test_metrics = {"fitness": float(test_metrics)}
+            folds.append({
+                "train_start": cursor.isoformat(), "train_end": train_end.isoformat(),
+                "test_start": train_end.isoformat(), "test_end": test_end.isoformat(),
+                "params": dict(best.genes), "train_fitness": best.fitness,
+                "test_fitness": test_metrics.get("fitness", -np.inf),
+                "test_metrics": test_metrics,
+                "data_source": str(self.data_source), "is_mock": self.is_mock,
+            })
+            cursor = train_end  # roll by train window; test stays unseen per fold
+        if not folds:
+            raise ValueError(
+                f"Date range {self.start_date}..{self.end_date} too short for "
+                f"train {train_window}d + test {test_window}d walk-forward fold")
+        return folds
 
 
 # Predefined optimization configs
@@ -470,7 +613,9 @@ def create_strategy_optimizer(
     start_date: date = None,
     end_date: date = None,
     capital: float = 10_00_000,
-    data_source: str = "mock"
+    data_source: str = None,
+    allow_mock: bool = False,
 ) -> StrategyOptimizer:
-    """Factory function"""
-    return StrategyOptimizer(symbol, start_date, end_date, capital, data_source)
+    """Factory function (adjust108: no silent mock default)."""
+    return StrategyOptimizer(symbol, start_date, end_date, capital,
+                             data_source, allow_mock=allow_mock)
