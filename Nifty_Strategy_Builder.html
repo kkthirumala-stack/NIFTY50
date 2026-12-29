@@ -2806,6 +2806,20 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
 .whatif-row input[type=range]{accent-color:var(--teal);min-height:28px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
+<style id="adjust127">
+/* adjust127: mobile fit for the strategy picker sort control, the payoff/Greeks
+   table, the backtest strategy selector and the data-source status badge.
+   Desktop layout is unchanged (rules live inside max-width:900px). */
+@media(max-width:900px){
+  .workspace .rail-controls>label{max-width:100%;min-width:0;flex-wrap:wrap}
+  .workspace .rail-controls>label select{width:100%;max-width:100%;min-width:0;flex:1 1 auto}
+  .workspace #payoffGreekTable{border-spacing:2px 4px!important;table-layout:fixed}
+  .workspace #payoffGreekTable td,.workspace #payoffGreekTable .v{white-space:normal;overflow-wrap:anywhere}
+  #btMode73>div>label{max-width:100%;min-width:0;flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px}
+  #btMode73>div>label select{width:100%;max-width:100%;min-width:0!important}
+  body .status-badge{white-space:normal;max-width:100%;line-height:1.25}
+}
+</style>
 </head>
 <body class="light"><a class="skip-link" href="#mainContent" style="position:absolute;left:-9999px" onfocus="this.style.left='8px'" onblur="this.style.left='-9999px'">Skip to main content</a>
   <header class="topnav">
@@ -3120,7 +3134,6 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
           <button class="strat-pill" type="button" data-axis="status" data-pill="favorites" aria-pressed="false" aria-label="Show favourite strategies only, sorted by backtest profit" title="Star a strategy tag to add it here">★ Favourites</button>
           <button class="strat-pill deployable" type="button" data-axis="status" data-pill="deployable" aria-pressed="false" title="Only rows whose Deploy signal is Yes">Deployable</button>
         </div>
-        <div style="font-size:10.5px; color:var(--muted); margin:10px 0 0;"></div>
         <div class="rail-controls" style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; font-size:12px; align-items:center;">
         <div class="dir-filter-row" style="display:flex; gap:6px; flex-wrap:wrap; margin:0;" role="group" aria-label="Filter strategies by direction">
           <button class="dir-btn" type="button" data-dir="All" aria-pressed="true">All <span class="count"></span></button>
@@ -28600,7 +28613,7 @@ window.renderTradeLedger = function() {
             +(c.credit?' ('+(/3× Stop|3x Stop/.test(c.name||'')?'3× credit validated':'2× credit')+'; validated rows: use card stop)':'')+' · spot crossing BE = thesis invalid, close/adjust.</div>'
           +'<div>'+yn(c.tenorOk&&!c.stale)+' <b>Entry timing:</b> tenor '+(c.dte==null?'—':Math.round(c.dte)+' DTE')+' (validated 38–52) · data '+(c.stale?'STALE — wait/commit fresh data':'fresh')
             +' · enter only if regime/deploy Yes and live leg prices match preview.</div>'
-          +'<div><b>Loss rules:</b> honor the stop — no averaging down. Size 0.5–1% risk: capital ₹<input id="chkCapital25" type="number" value="'+c.capital+'" step="50000" style="width:110px">'
+          +'<div><b>Loss rules:</b> honor the stop — no averaging down. Size 0.5–1% risk: capital ₹<input id="chkCapital25" type="number" aria-label="Capital for position sizing in rupees" value="'+c.capital+'" step="50000" style="width:110px">'
             +' → risk budget '+formatMoney(c.risk05)+'–'+formatMoney(c.risk1)+' · stop/set '+(c.stopAmt?formatMoney(c.stopAmt):'—')
             +' → max <b>'+c.sets+' set(s)</b> at 1%.</div>'
           +'<div><b>Profit rules:</b> partial PT at 1R '+(c.oneR?'(+'+formatMoney(c.oneR)+')':'')+' / PT50 '+(c.ptAmt?'+'+formatMoney(c.ptAmt):'—')

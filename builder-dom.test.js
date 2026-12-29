@@ -8454,3 +8454,21 @@ test('adjust125: stamp consistency + ctx42 writer actually writes', () => {
   assert.ok(src.includes('Export parity adjust125:'),'export note stamp');
   assert.ok(src.includes("if(out.textContent!==_out114)out.textContent=_out114; /* adjust125"),'ctx42 diff-before-write present');
 });
+
+test('adjust127: mobile fit for sort control, payoff table, backtest selector and status badge', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(src.includes('id="adjust127"'), 'adjust127 style block present');
+  const block = src.slice(src.indexOf('<style id="adjust127">'), src.indexOf('</style>', src.indexOf('<style id="adjust127">')));
+  for (const n of [
+    '.workspace .rail-controls>label{max-width:100%;min-width:0;flex-wrap:wrap}',
+    '.workspace .rail-controls>label select{width:100%;max-width:100%;min-width:0;flex:1 1 auto}',
+    '.workspace #payoffGreekTable{border-spacing:2px 4px!important;table-layout:fixed}',
+    '.workspace #payoffGreekTable td,.workspace #payoffGreekTable .v{white-space:normal;overflow-wrap:anywhere}',
+    '#btMode73>div>label{max-width:100%;min-width:0;flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px}',
+    '#btMode73>div>label select{width:100%;max-width:100%;min-width:0!important}',
+    'body .status-badge{white-space:normal;max-width:100%;line-height:1.25}',
+    'aria-label="Capital for position sizing in rupees"'
+  ]) assert.ok(block.includes(n) || src.includes(n), 'adjust127 needle ' + n);
+  assert.ok(src.includes('@media(max-width:900px)'), 'fixes scoped to narrow viewports');
+  assert.ok(!src.includes('<div style="font-size:10.5px; color:var(--muted); margin:10px 0 0;"></div>'), 'empty toolbar spacer removed');
+});
