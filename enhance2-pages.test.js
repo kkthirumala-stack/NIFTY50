@@ -262,3 +262,22 @@ test('adjust104 ratio ladder sync labels', () => {
   assert.match(read('Nifty_Ladder_Simulator.html'), /adjust104-ladder/);
   assert.match(read('Nifty_Ladder_Simulator.html'), /ATM IV from builder/);
 });
+
+test('adjust127: playback speed, ladder sliders and ratio controls have accessible labels', () => {
+  assert.match(read('backtest_simulator.html'), /id="opstraPlaySpeed" aria-label="Playback speed"/);
+  const ladder = read('Nifty_Ladder_Simulator.html');
+  for (const id of ['spotSlider', 'dteSlider', 'ivSlider']) {
+    assert.match(ladder, new RegExp(`id="${id}" aria-label="[^"]+"`), 'ladder slider label ' + id);
+  }
+  const ratio = read('Nifty_50_1-4_Ratio_Strategy_Builder.html');
+  for (const f of ['spotInput', 'expirySelect', 'dteInput', 'vixInput', 'lotSizeInput', 'btYearSelect', 'btWindowSelect', 'btTpSelect', 'btSlSelect']) {
+    assert.ok(ratio.includes(`for="${f}"`), 'label for ' + f);
+  }
+  assert.match(ratio, /id="ratioModeSelect" aria-label="Ratio strategy direction"/);
+  assert.match(ratio, /id="beWidenerSelect" aria-label="Breakeven mode"/);
+  for (const id of ['simMoveSlider', 'simDaysSlider', 'simIvSlider']) {
+    assert.match(ratio, new RegExp(`id="${id}" aria-label="[^"]+"`), 'ratio slider label ' + id);
+  }
+  assert.match(ratio, /aria-label="Leg strike price"/);
+  assert.match(ratio, /aria-label="Remove leg"/);
+});
