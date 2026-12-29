@@ -461,3 +461,31 @@ test('adjust105: garbage chain timestamp meta is unknown/stale, never live', asy
   assert.equal(payload.meta.freshness.live, false);
   assert.equal(payload.meta.freshness.ageMin, null);
 });
+
+test('adjust128: /api/history returns dated closes from Yahoo chart and rejects a missing symbol', async (t) => {
+  const port = await getAvailablePort();
+  const preload = `
+    globalThis.fetch = async (input) => {
+      if (String(input).includes('finance.yahoo.com') && String(input).includes('interval=1d')) {
+        return { ok: true, json: async () => ({ chart: { result: [{
+          meta: { symbol: 'RELIANCE.NS', gmtoffset: 19800 },
+          timestamp: [1766764800, 1766851200, 1766937600, 1767024000],
+          indicators: { quote: [{ close: [1210.5, null, 1234.25, 1240] }] } }] } }) };
+      }
+      return { ok: false, status: 500, json: async () => ({}) };
+    };
+  `;
+  const { child, baseUrl } = await startServer({ preload, port });
+  t.after(() => child.kill());
+  const history = await (await fetch(`${baseUrl}/api/history?symbol=RELIANCE.NS`)).json();
+  assert.equal(history.symbol, 'RELIANCE.NS');
+  assert.equal(history.rows.length, 3, 'null close dropped');
+  assert.deepEqual(history.rows[0], { date: '2025-12-26', close: 1210.5 });
+  assert.ok(history.rows[1].date < history.rows[2].date, 'dates ascending');
+  assert.equal(history.meta.schema, 'nifty-history-meta-v1');
+  assert.equal(history.meta.source, 'Yahoo Finance');
+  const missing = await fetch(`${baseUrl}/api/history`);
+  assert.equal(missing.status, 400);
+  const body = await missing.json();
+  assert.match(body.error, /symbol is required/);
+});
