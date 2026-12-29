@@ -18,6 +18,18 @@
 // /api/free-recommendation and the pricing POSTs are NOT ported yet
 // (src/services/ai.js is CommonJS + node-fetch). The client already
 // shows "Suggestions unavailable" + Retry on an error response.
+//
+// Expiry-day roll-forward (2026-12-29): after the close on expiry day
+// NSE still lists that expiry first in expiryDates but returns an
+// empty chain for it ("no option rows for 29-Dec-2026"), while the
+// next expiry (05-Jan-2027) returns rows. So when the NEAREST expiry
+// has no rows, try the next ones (max 3) and serve the first with
+// rows. The returned expiryDates list is sliced to start at the
+// expiry actually served, because the client defaults its selector
+// to expiryDates[0] and ignores selectedExpiry — serving 05-Jan
+// prices under a 29-Dec label would misstate DTE. An explicitly
+// requested non-nearest expiry with no rows (e.g. far 02-Feb-2027)
+// still errors honestly instead of silently jumping tenor.
 
 const NSE_BASE = 'https://www.nseindia.in';
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36';
@@ -27,8 +39,16 @@ const FAIL_TTL_MS = 10_000;
 
 let expiryCache = null; // { expiryDates, expiresAt }
 const chainCache = new Map(); // expiry -> { text, timestamp, spot, fetchedAt, expiresAt }
-const chainFailures = new Map(); // expiry -> failedAt
+const chainFailures = new Map(); // expiry -> { failedAt, code, message }
 let nseCookie = '';
+
+// Test-only: module caches otherwise leak between node --test cases.
+export function __resetCachesForTests() {
+  expiryCache = null;
+  chainCache.clear();
+  chainFailures.clear();
+  nseCookie = '';
+}
 
 function allowedOrigins(env) {
   const raw = (env && env.ALLOWED_ORIGINS) ||
@@ -152,11 +172,16 @@ function chainFreshness(ts, nowMs) {
   if (!marketOpen || !inHours(t)) return { ...out, state: 'outside-hours', label: dow + ' chain · ' + raw + ' — outside market hours / not live' };
   return { ...out, state: 'delayed', label: 'delayed chain · ' + raw + ' (' + ageMin + ' min old) — not live' };
 }
-function chainMeta({ expiry, timestamp, fetchedAt, cacheHit, nowMs = Date.now() }) {
+function chainMeta({ expiry, timestamp, fetchedAt, cacheHit, requestedExpiry, nowMs = Date.now() }) {
   const t = parseNseTimestamp(timestamp);
   return {
     schema: 'nifty-chain-meta-v1', build: 'adjust105-cloudflare', source: 'NSE', symbol: 'NIFTY',
     expiry: expiry || null,
+    // Expiry-day roll-forward disclosure: requestedExpiry is what the
+    // client asked for (or the nearest listed), expiry is what was
+    // actually served. expiryFallback=true means they differ.
+    requestedExpiry: requestedExpiry || expiry || null,
+    expiryFallback: !!(requestedExpiry && expiry && requestedExpiry !== expiry),
     chainTimestamp: timestamp || null,
     chainTimestampIso: t === null ? null : new Date(t).toISOString(),
     fetchedAt: fetchedAt ? new Date(fetchedAt).toISOString() : null,
@@ -172,9 +197,14 @@ function chainMeta({ expiry, timestamp, fetchedAt, cacheHit, nowMs = Date.now() 
 async function getChainText(expiry) {
   const cached = chainCache.get(expiry);
   if (cached && cached.expiresAt > Date.now()) return { ...cached, cacheHit: true };
-  const failedAt = chainFailures.get(expiry);
-  if (failedAt && Date.now() - failedAt < FAIL_TTL_MS) {
-    throw new Error('NSE temporarily unavailable (recent failure); retry shortly.');
+  const failure = chainFailures.get(expiry);
+  if (failure && Date.now() - failure.failedAt < FAIL_TTL_MS) {
+    // Re-throw the SAME coded error: roll-forward keys off code
+    // 'NO_ROWS', so a generic retry message would break fallback
+    // for every request inside the 10 s failure-cache window.
+    const err = new Error(failure.message);
+    err.code = failure.code;
+    throw err;
   }
   try {
     const url = new URL(`${NSE_BASE}/api/option-chain-v3`);
@@ -185,7 +215,9 @@ async function getChainText(expiry) {
     const spotMatch = /"underlyingValue"\s*:\s*([0-9]+(?:\.[0-9]+)?)/.exec(text);
     const spot = spotMatch ? Number(spotMatch[1]) : NaN;
     if (!Number.isFinite(spot) || spot <= 0 || !/"data"\s*:\s*\[\s*\{/.test(text)) {
-      throw new Error(`NSE returned no option rows for ${expiry}.`);
+      const err = new Error(`NSE returned no option rows for ${expiry}.`);
+      err.code = 'NO_ROWS';
+      throw err;
     }
     const tsMatch = /"timestamp"\s*:\s*"([^"]*)"/.exec(text);
     const entry = {
@@ -196,17 +228,41 @@ async function getChainText(expiry) {
     chainFailures.delete(expiry);
     return { ...entry, cacheHit: false };
   } catch (error) {
-    chainFailures.set(expiry, Date.now());
+    chainFailures.set(expiry, {
+      failedAt: Date.now(), code: error && error.code, message: error && error.message,
+    });
     throw error;
   }
+}
+
+// Nearest-expiry roll-forward: try expiryDates[startIdx..] (max 3)
+// while failures are NO_ROWS only. Any other failure (403, timeout)
+// throws immediately — do not hammer NSE across the expiry list.
+// Returns { chain, expiry, expiryDates } with expiryDates sliced to
+// start at the expiry actually served (see header note).
+async function getChainWithRollForward(expiryDates, startIdx) {
+  const maxTries = Math.min(3, expiryDates.length - startIdx);
+  let lastError = null;
+  for (let i = 0; i < maxTries; i++) {
+    const expiry = expiryDates[startIdx + i];
+    try {
+      const chain = await getChainText(expiry);
+      return { chain, expiry, expiryDates: expiryDates.slice(startIdx + i) };
+    } catch (error) {
+      if (!error || error.code !== 'NO_ROWS') throw error;
+      lastError = error;
+    }
+  }
+  throw lastError;
 }
 
 // Inject expiryDates/selectedExpiry into records and meta at top level,
 // textually. Upstream shape: {"records":{...},"filtered":{...}} — the
 // client reads records.* only, so `filtered` is dropped to save CPU/bandwidth.
-function buildChainBody(chain, expiry, expiryDates) {
+function buildChainBody(chain, expiry, expiryDates, requestedExpiry) {
   const meta = chainMeta({
     expiry, timestamp: chain.timestamp, fetchedAt: chain.fetchedAt, cacheHit: chain.cacheHit,
+    requestedExpiry,
   });
   const recordsStart = chain.text.indexOf('"records"');
   const filteredStart = chain.text.indexOf('"filtered"');
@@ -274,27 +330,36 @@ export default {
           return json(request, env, 400, { error: 'Only the NIFTY option chain is supported.' });
         }
         const expiryDates = await getExpiryDates();
-        const expiry = url.searchParams.get('expiry') || expiryDates[0];
-        if (!expiryDates.includes(expiry)) {
+        const requestedExpiry = url.searchParams.get('expiry') || expiryDates[0];
+        const requestedIdx = expiryDates.indexOf(requestedExpiry);
+        if (requestedIdx < 0) {
           return json(request, env, 400, {
             error: 'The selected expiry is not in the current NSE contract list. Refresh and try again.',
           });
         }
-        const chain = await getChainText(expiry);
-        return new Response(buildChainBody(chain, expiry, expiryDates), {
-          status: 200,
-          headers: { ...corsHeaders(request, env), 'Content-Type': 'application/json; charset=utf-8' },
-        });
+        // Roll forward only from the nearest expiry (expiry-day empty
+        // chain). Explicit farther expiry: serve exactly that or
+        // error honestly — never silently change the user's tenor.
+        const served = requestedIdx === 0
+          ? await getChainWithRollForward(expiryDates, 0)
+          : { chain: await getChainText(requestedExpiry), expiry: requestedExpiry, expiryDates };
+        return new Response(
+          buildChainBody(served.chain, served.expiry, served.expiryDates, requestedExpiry), {
+            status: 200,
+            headers: { ...corsHeaders(request, env), 'Content-Type': 'application/json; charset=utf-8' },
+          });
       }
 
       if (url.pathname === '/api/nse') {
         const expiryDates = await getExpiryDates();
-        const chain = await getChainText(expiryDates[0]);
+        const served = await getChainWithRollForward(expiryDates, 0);
         return json(request, env, 200, {
-          spot: chain.spot, source: 'NSE', timestamp: chain.timestamp || '',
+          spot: served.chain.spot, source: 'NSE', timestamp: served.chain.timestamp || '',
+          expiry: served.expiry,
           meta: chainMeta({
-            expiry: expiryDates[0], timestamp: chain.timestamp,
-            fetchedAt: chain.fetchedAt, cacheHit: chain.cacheHit,
+            expiry: served.expiry, timestamp: served.chain.timestamp,
+            fetchedAt: served.chain.fetchedAt, cacheHit: served.chain.cacheHit,
+            requestedExpiry: expiryDates[0],
           }),
         });
       }
