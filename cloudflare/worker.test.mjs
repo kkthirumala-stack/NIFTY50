@@ -33,7 +33,7 @@ test('option-chain: textual meta injection, soft envelope on NSE 403', async () 
       return new Response(JSON.stringify({
         records: {
           underlyingValue: 25274.85, timestamp: '29-Dec-2026 15:30:00',
-          data: [{ strikePrice: 25300, CE: { lastPrice: 10 }, PE: { lastPrice: 12 } }],
+          data: [{ strikePrice: 25300, expiryDates: '06-Jan-2027', CE: { lastPrice: 10 }, PE: { lastPrice: 12 } }],
         },
         filtered: { data: [] },
       }), { headers: { 'Content-Type': 'application/json' } });
@@ -48,6 +48,10 @@ test('option-chain: textual meta injection, soft envelope on NSE 403', async () 
     assert.deepEqual(body.records.expiryDates, ['06-Jan-2027', '13-Jan-2027']);
     assert.equal(body.records.selectedExpiry, '06-Jan-2027');
     assert.equal(body.records.data.length, 1);
+    // adjust126: row expiry renamed plural->singular for the client filter,
+    // records-level expiryDates array intact (asserted above)
+    assert.equal(body.records.data[0].expiryDate, '06-Jan-2027');
+    assert.equal(body.records.data[0].expiryDates, undefined);
     assert.equal(body.filtered, undefined);
     assert.equal(body.meta.schema, 'nifty-chain-meta-v1');
     assert.equal(body.meta.freshness.live, false); // old stamp, never labelled live
@@ -86,7 +90,7 @@ test('expiry-day roll-forward: nearest empty -> next expiry, sliced list', async
         records: {
           underlyingValue: 25274.85, timestamp: '29-Dec-2026 15:45:00',
           data: hasRows
-            ? [{ strikePrice: 25300, CE: { lastPrice: 10 }, PE: { lastPrice: 12 } }] : [],
+            ? [{ strikePrice: 25300, expiryDates: expiry, CE: { lastPrice: 10 }, PE: { lastPrice: 12 } }] : [],
         },
         filtered: { data: [] },
       }), { headers: { 'Content-Type': 'application/json' } });
@@ -102,6 +106,10 @@ test('expiry-day roll-forward: nearest empty -> next expiry, sliced list', async
     assert.deepEqual(body.records.expiryDates,
       ['05-Jan-2027', '12-Jan-2027', '02-Feb-2027']);
     assert.equal(body.records.data.length, 1);
+    // adjust126: row expiry renamed plural->singular for the client filter,
+    // records-level expiryDates array intact (asserted above)
+    assert.equal(body.records.data[0].expiryDate, '05-Jan-2027');
+    assert.equal(body.records.data[0].expiryDates, undefined);
     assert.equal(body.meta.expiry, '05-Jan-2027');
     assert.equal(body.meta.requestedExpiry, '29-Dec-2026');
     assert.equal(body.meta.expiryFallback, true);

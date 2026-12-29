@@ -270,6 +270,13 @@ function buildChainBody(chain, expiry, expiryDates, requestedExpiry) {
   let records = filteredStart > recordsStart
     ? chain.text.slice(recordsStart, filteredStart).replace(/,\s*$/, '')
     : chain.text.slice(recordsStart, chain.text.lastIndexOf('}'));
+  // adjust126: NSE v3 rows name their expiry `expiryDates` (plural
+  // string); the client filters rows by `expiryDate` (singular) — the
+  // Node server normalized this, the raw pass-through did not, so the
+  // Pages Anchor Strike select read "No strikes" on a healthy chain.
+  // Rename the string form only; the records-level expiryDates ARRAY
+  // (injected below) is untouched.
+  records = records.split('"expiryDates":"').join('"expiryDate":"');
   // records currently ends with the records object's closing brace.
   records = records.replace(/\}\s*$/,
     `,"expiryDates":${JSON.stringify(expiryDates)},"selectedExpiry":${JSON.stringify(expiry)}}`);
