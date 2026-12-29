@@ -2820,6 +2820,40 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
   body .status-badge{white-space:normal;max-width:100%;line-height:1.25}
 }
 </style>
+<style id="adjust129">
+/* adjust129: visible polish — compact mobile header, collapsible context strip,
+   circular floating dock, calmer single disabled-reason labels. */
+html body.rail76 #railToggle79,html body.rail76 .ux32-top,html body.rail76 #ux32HelpFloat,html body.rail76 .ux32-help{
+  width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;border-radius:50%!important;overflow:hidden!important;
+  font-size:0!important;line-height:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  right:12px!important;left:auto!important;opacity:.72!important;box-shadow:0 3px 10px rgb(15 42 61/.18)!important;
+}
+html body.rail76 #railToggle79::before{content:"📌"!important;font-size:17px!important;line-height:1!important}
+html body.rail76 .ux32-top::before{content:"↑"!important;font-size:18px!important;line-height:1!important;font-weight:800!important;color:#0f172a!important}
+html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{content:"?"!important;font-size:17px!important;line-height:1!important;font-weight:800!important;color:#0f172a!important}
+html body.rail76 #railToggle79:hover,html body.rail76 .ux32-top:hover,html body.rail76 #ux32HelpFloat:hover{opacity:1!important}
+html body.rail76 #ux32HelpFloat,html body.rail76 .ux32-help{bottom:calc(16px + env(safe-area-inset-bottom,0px))!important}
+html body.rail76 .ux32-top{bottom:calc(64px + env(safe-area-inset-bottom,0px))!important}
+html body.rail76 #railToggle79{bottom:calc(112px + env(safe-area-inset-bottom,0px))!important}
+@media(max-width:1100px){
+  html body.rail76 #ux32HelpFloat,html body.rail76 .ux32-help{bottom:calc(62px + env(safe-area-inset-bottom,0px))!important}
+  html body.rail76 .ux32-top{bottom:calc(108px + env(safe-area-inset-bottom,0px))!important}
+  html body.rail76 #railToggle79{display:none!important}
+}
+@media(max-width:700px){
+  #densityToggle102,#layoutTradePositionsLeft,#layoutPro,#layoutSingle,#layoutFocus,#layoutDashboard{display:none!important}
+  .topnav button{min-height:32px!important;font-size:11.5px!important;padding:4px 8px!important}
+  .topnav{gap:6px!important}
+  html body #ctx35{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:3!important;overflow:hidden!important;max-height:none!important;font-size:11.5px!important;line-height:1.42!important;padding:6px 10px!important;cursor:pointer}
+  html body #ctx35.expanded{display:block!important;-webkit-line-clamp:unset!important;overflow:visible!important}
+  html body #ctx35::after{content:" ▾ more";font-weight:700;color:#b45309}
+  html body #ctx35.expanded::after{content:" ▴ less"}
+}
+@media(min-width:701px){
+  html body #ctx35{font-size:12px!important;line-height:1.45!important;padding:6px 10px!important}
+}
+html body .disabled-reason65,html body .disabled-reason114{font-size:10.5px!important;font-weight:500!important;opacity:.88!important}
+</style>
 </head>
 <body class="light"><a class="skip-link" href="#mainContent" style="position:absolute;left:-9999px" onfocus="this.style.left='8px'" onblur="this.style.left='-9999px'">Skip to main content</a>
   <header class="topnav">
@@ -34269,5 +34303,36 @@ html body #railSummary75.open79{z-index:30!important;top:150px!important;max-hei
 .main-tab:last-child{margin-right:2px!important}
 @media(max-width:1100px){html body.rail76 .ux32-top{bottom:calc(110px + env(safe-area-inset-bottom,0px))!important}html body.rail76 #ux32HelpFloat,html body.rail76 .ux32-help{bottom:calc(62px + env(safe-area-inset-bottom,0px))!important}.main-tab{flex:0 0 auto!important;padding:7px 10px!important}}
 </style>
+<script id="adjust129js">
+/* adjust129: collapsible context strip (mobile), floating-dock tooltips, one disabled reason per group */
+(function(){
+  function dedupe129(){
+    var seen=new Map();
+    document.querySelectorAll('.disabled-reason65').forEach(function(sp){
+      sp.style.display='';
+      if(sp.hidden) return;
+      var t=(sp.textContent||'').trim(); if(!t) return;
+      var p=sp.parentElement; if(!p) return;
+      var set=seen.get(p); if(!set){set=new Set();seen.set(p,set);}
+      if(set.has(t)) sp.style.display='none'; else set.add(t);
+    });
+  }
+  function polish129(){
+    var rt=document.getElementById('railToggle79');
+    if(rt&&!rt.title){rt.title='Summary / Jumps'; if(!rt.getAttribute('aria-label'))rt.setAttribute('aria-label','Open summary and section jumps');}
+    document.querySelectorAll('.ux32-top').forEach(function(b){ if(!b.title){b.title='Back to top'; if(!b.getAttribute('aria-label'))b.setAttribute('aria-label','Back to top');} });
+    var hf=document.getElementById('ux32HelpFloat'); if(hf&&!hf.title)hf.title='Help';
+    var ctx=document.getElementById('ctx35');
+    if(ctx&&!ctx.__a129){ctx.__a129=1;ctx.title='Tap to expand/collapse the status line';ctx.addEventListener('click',function(e){ if(e.target&&e.target.closest&&e.target.closest('a,button'))return; if(window.innerWidth<=700)ctx.classList.toggle('expanded'); });}
+    dedupe129();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',polish129); else polish129();
+  setTimeout(polish129,1200); setTimeout(polish129,3500);
+  document.addEventListener('click',function(){setTimeout(polish129,450)},true);
+  var t=null;
+  try{ new MutationObserver(function(){ if(t)return; t=setTimeout(function(){t=null;polish129();},400); }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','hidden']}); }catch(e){}
+  window.__adjust129={dedupe:dedupe129};
+})();
+</script>
 </body>
 </html>

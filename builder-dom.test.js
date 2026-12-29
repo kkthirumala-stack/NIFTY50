@@ -8487,3 +8487,21 @@ test('adjust128: Adjustment Plan drops the fake margin figure and the false DO N
   assert.ok(src.includes('Stored 45-DTE figures (deploy gate)'), 'collection header names the stored figures');
   assert.ok(src.includes("var hedge='—';"), 'unmatched hedge is a dash, not "See row notes"');
 });
+
+test('adjust129: visible polish — mobile header, collapsible context strip, round pill dock, deduped reasons', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  assert.ok(src.includes('id="adjust129"'), 'adjust129 style block present');
+  for (const needle of [
+    '#densityToggle102,#layoutTradePositionsLeft,#layoutPro,#layoutSingle,#layoutFocus,#layoutDashboard{display:none!important}',
+    'html body #ctx35{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:3!important',
+    'html body #ctx35.expanded{display:block!important',
+    'html body.rail76 #railToggle79::before{content:"📌"!important',
+    'html body.rail76 .ux32-top::before{content:"↑"!important',
+    'html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{content:"?"!important'
+  ]) assert.ok(src.includes(needle), 'adjust129 needle ' + needle);
+  assert.ok(src.includes('id="adjust129js"'), 'adjust129 script present');
+  assert.ok(src.includes('function dedupe129()'), 'reason dedupe function present');
+  assert.ok(src.includes("set.has(t)) sp.style.display='none'"), 'repeated disabled reason hidden within the same parent');
+  assert.ok(src.includes("ctx.classList.toggle('expanded')"), 'context strip toggles expanded on mobile tap');
+  assert.ok(src.includes("rt.title='Summary / Jumps'"), 'round pill keeps a hover label');
+});
