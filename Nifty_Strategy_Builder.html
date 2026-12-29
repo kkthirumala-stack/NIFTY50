@@ -4292,6 +4292,16 @@ table.legs select,table.legs input{min-height:30px;border-radius:6px}
           </tr></thead><tbody id="allTradesBody71"><tr><td colspan="19" class="muted"><div class="empty-state"><span class="empty-icon">📄</span>No all-trades run yet.</div></td></tr></tbody></table></div>
         </div>
         <div id="selBtSummary" class="selbt-summary"></div>
+        <details id="adjPlanPanel" class="board" aria-label="Adjustment plan — profit/loss + hedge recommendations">
+          <summary style="cursor:pointer;font-weight:800;font-size:13px;">🔧 Adjustment Plan — click to expand</summary>
+          <div class="muted" style="font-size:11px;margin:8px 0;">Per-strategy profit/loss ranking with gate decision and hedge recommendations after full costs (no income tax). Universe: 9 replayable rows + Canvas A1 stored-only. Stored figures govern Deploy gate.</div>
+          <div id="adjPlanTableContainer" style="overflow-x:auto;margin-top:6px;"></div>
+        </details>
+        <details id="bt2026View" aria-label="2026 performance view" style="border:1px solid var(--border);border-radius:8px;padding:8px 12px;margin:8px 0;">
+          <summary style="cursor:pointer;font-weight:800;font-size:13px;">📅 2026 Performance — click to expand</summary>
+          <div class="muted" style="font-size:11px;margin:8px 0;">2026-entry trades only (entry-date basis, computed). 2026 conventions apply: lot 65 for 2026 expiries, STT 0.15% on sell premium from Apr-2026, slippage 1.0 default. Stored figures govern deploy.</div>
+          <div id="bt2026ViewTable" style="overflow-x:auto;margin-top:6px;"></div>
+        </details>
         <div class="selbt-grid">
           <div><h5 style="margin:0 0 6px; font-size:11px; color:var(--muted);">MONTHLY PROFIT GRAPH (ENTRY MONTH)</h5>
             <canvas role="img" aria-label="selBtMonthlyChart chart" id="selBtMonthlyChart" height="200"></canvas>
@@ -28815,7 +28825,9 @@ window.renderTradeLedger = function() {
     if(agg) agg.style.display=mode73==='all'?'':'none';
     // Individual sections: summary/monthly/day-by-day/trade details
     ['selBtSummary'].forEach(function(id){var e=$73(id); if(e) e.style.display=mode73==='individual'?'':'none';});
-    document.querySelectorAll('#selectedBtPanel .selbt-grid').forEach(function(e){
+
+    if($73('adjPlanPanel')) $73('adjPlanPanel').style.display = mode73==='all'?'':'none';
+    if($73('bt2026View')) $73('bt2026View').style.display = mode73==='all'?'':'none';    document.querySelectorAll('#selectedBtPanel .selbt-grid').forEach(function(e){
       if(e.closest&&e.closest('#selBtTradeDetail')) return;
       e.style.display=mode73==='individual'?'':'none';
     });
@@ -28883,11 +28895,60 @@ window.renderTradeLedger = function() {
     }
     box.innerHTML='<div style="display:flex;gap:14px;flex-wrap:wrap;">'+tbl('Monthly aggregate — All strategies (entry month, computed; identical rows counted per strategy)',months)+tbl('Yearly aggregate — All strategies (entry year, computed)',years)+'</div>'; /* adjust95 no '+variant' — no variant rows exist */
   }
+  function renderAdjPlan73(){
+    var box=$73('adjPlanTableContainer'); if(!box||!window.__allTrades71) return;
+    var per=window.__allTrades71.perStrategy||[];
+    if(!per.length){ box.innerHTML='<div class="muted">Run ALL strategies first to compute per-strategy summaries.</div>'; return; }
+    var head='<tr><th scope="col">Strategy</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Win%</th><th scope="col" class="num">Total ₹</th><th scope="col" class="num">Avg ₹</th><th scope="col" class="num">Best ₹</th><th scope="col" class="num">Worst ₹</th><th scope="col" class="num">Max DD ₹</th><th scope="col">Decision</th><th scope="col">Hedge Recommendation</th><th scope="col">Margin/Set guidance</th></tr>';
+    var rows=per.map(function(t){
+      var winPct=t.winPct;
+      var decision;
+      if(winPct!=null && winPct>=75 && t.total>0) decision='DEPLOY';
+      else if(winPct!=null && winPct>=75 && t.total<=0) decision='REVIEW';
+      else decision='DO NOT';
+      var hedge='See row notes';
+      var nm=String(t.name||'');
+      if(/LDA/.test(nm)) hedge='LDA put spread';
+      else if(/Boost/.test(nm)) hedge='Boost put spread';
+      else if(/3×/.test(nm)||/credit/.test(nm)) hedge='3× credit stop';
+      var marginSet='Est. margin/set ₹29,331 (3× stop)';
+      return '<tr><td><strong>'+esc73(t.name)+'</strong></td><td class="num">'+t.trades+'</td><td class="num">'+(winPct==null?'—':winPct.toFixed(1)+'%')+'</td><td class="num '+(t.total>=0?'positive':'negative')+'">'+money73(t.total)+'</td><td class="num">'+money73(t.avg)+'</td><td class="num positive">'+money73(t.best)+'</td><td class="num negative">'+money73(t.worst)+'</td><td class="num negative">'+money73(t.dd)+'</td><td>'+decision+'</td><td>'+hedge+'</td><td>'+marginSet+'</td></tr>';
+    }).join('');
+    box.innerHTML='<table style="width:100%;border-collapse:collapse;"><thead>'+head+'</thead><tbody>'+rows+'</tbody></table>';
+  }
+  function render2026View73(){
+    var box=$73('bt2026ViewTable');
+    if(!window.__allTrades71 || !Array.isArray(window.__allTrades71.rows) || !window.__allTrades71.rows.length){
+      if(box) box.innerHTML='<div class="muted">Run ALL strategies first to compute trades.</div>';
+      return;
+    }
+    var rows=window.__allTrades71.rows.filter(function(r){
+      return r && r.tr && String(r.tr.entryDate||'').slice(0,4)==='2026';
+    });
+    var agg={};
+    rows.forEach(function(r){
+      var nm=r.strategy?String(r.strategy):String((r.tr&&r.tr.strategy)||'Unnamed');
+      if(!agg[nm]) agg[nm]={trades:0,wins:0,pnl:0};
+      agg[nm].trades++;
+      var p=Number((r.tr&&r.tr.pnl)||0);
+      agg[nm].pnl+=p;
+      if(p>0) agg[nm].wins++;
+    });
+    var keys=Object.keys(agg);
+    keys.sort(function(a,b){return agg[b].pnl-agg[a].pnl;});
+    var head='<tr><th scope="col">Strategy</th><th scope="col" class="num">Trades (2026)</th><th scope="col" class="num">Wins</th><th scope="col" class="num">Win%</th><th scope="col" class="num">Net P&amp;L &#8377; (2026)</th></tr>';
+    var body=keys.map(function(k){
+      var t=agg[k];
+      var winPct=t.trades?((t.wins/t.trades)*100).toFixed(1):'0.0';
+      return '<tr><td>'+esc73(k)+'</td><td class="num">'+t.trades+'</td><td class="num">'+t.wins+'</td><td class="num">'+winPct+'%</td><td class="num '+(t.pnl>=0?'positive':'negative')+'">'+money73(t.pnl)+'</td></tr>';
+    }).join('');
+    if(box) box.innerHTML='<table style="width:100%;border-collapse:collapse;"><thead>'+head+'</thead><tbody>'+body+'</tbody></table>';
+  }
   async function runAll73(){
     setMode73('all');
     var st=$73('btModeStatus73'); if(st) st.textContent='Running ALL — 9 replayable cards (Canvas A1 stored-only), chunked, page stays responsive…';
     await window.__allTrades71.run();
-    renderPerStrat73(); renderAgg73(); setMode73('all');
+    renderPerStrat73(); renderAgg73(); setMode73('all'); renderAdjPlan73(); render2026View73();
     var per=$73('btPerStrat73'); if(per) per.scrollIntoView({behavior:'smooth',block:'start'});
   }
   function runIndividual73(name){
