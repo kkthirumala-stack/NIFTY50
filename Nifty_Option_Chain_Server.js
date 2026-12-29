@@ -314,6 +314,39 @@ async function fetchYahooQuote(symbol) {
   }
 }
 
+async function fetchYahooHistory(symbol, range = '2y') {
+  const url = new URL('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol));
+  url.searchParams.set('range', range);
+  url.searchParams.set('interval', '1d');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+      signal: controller.signal,
+      cache: 'no-store'
+    });
+    if (!response.ok) throw new Error(`Yahoo Finance returned HTTP ${response.status}.`);
+    const data = await response.json();
+    const result = data && data.chart && data.chart.result && data.chart.result[0];
+    if (!result || !Array.isArray(result.timestamp) || !result.timestamp.length) throw new Error('Yahoo Finance returned no history.');
+    const quote = result.indicators && result.indicators.quote && Array.isArray(result.indicators.quote) ? result.indicators.quote[0] : null;
+    const closes = quote && Array.isArray(quote.close) ? quote.close : [];
+    const offsetMs = Number(result.meta && result.meta.gmtoffset) * 1000 || 0;
+    const rows = [];
+    for (let i = 0; i < result.timestamp.length; i += 1) {
+      const close = Number(closes[i]);
+      if (closes[i] == null || !Number.isFinite(close) || close <= 0) continue;
+      const date = new Date(Number(result.timestamp[i]) * 1000 + offsetMs).toISOString().slice(0, 10);
+      rows.push({ date, close });
+    }
+    if (!rows.length) throw new Error('Yahoo Finance returned no valid closes.');
+    return { symbol: (result.meta && result.meta.symbol) || symbol, rows, meta: { schema: 'nifty-history-meta-v1', source: 'Yahoo Finance', range, interval: '1d', rows: rows.length, fetchedAt: new Date().toISOString() } };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 const STATIC_TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.csv': 'text/csv; charset=utf-8',
@@ -770,6 +803,18 @@ async function handleRequest(request, response) {
     try {
       const quote = await fetchYahooQuote(symbol);
       replyJson(200, quote);
+    } catch (error) {
+      replyUpstreamError112(error.message);
+    }
+    return;
+  }
+
+  if (url.pathname === '/api/history') {
+    const symbol = url.searchParams.get('symbol');
+    if (!symbol) { replyJson(400, { error: 'symbol is required.' }); return; }
+    try {
+      const history = await fetchYahooHistory(symbol);
+      replyJson(200, history);
     } catch (error) {
       replyUpstreamError112(error.message);
     }
