@@ -28912,22 +28912,57 @@ window.renderTradeLedger = function() {
     var box=$73('adjPlanTableContainer'); if(!box||!window.__allTrades71) return;
     var per=window.__allTrades71.perStrategy||[];
     if(!per.length){ box.innerHTML='<div class="muted">Run ALL strategies first to compute per-strategy summaries.</div>'; return; }
-    var head='<tr><th scope="col">Strategy</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Win%</th><th scope="col" class="num">Total ₹</th><th scope="col" class="num">Avg ₹</th><th scope="col" class="num">Best ₹</th><th scope="col" class="num">Worst ₹</th><th scope="col" class="num">Max DD ₹</th><th scope="col">Decision</th><th scope="col">Hedge Recommendation</th><th scope="col">Margin/Set guidance</th></tr>';
-    var rows=per.map(function(t){
-      var winPct=t.winPct;
-      var decision;
-      if(winPct!=null && winPct>=75 && t.total>0) decision='DEPLOY';
-      else if(winPct!=null && winPct>=75 && t.total<=0) decision='REVIEW';
-      else decision='DO NOT';
-      var hedge='See row notes';
+    var allRows=window.__allTrades71.rows||[];
+    var p26={};
+    allRows.forEach(function(r){
+      if(!r||!r.tr) return;
+      if(String(r.tr.entryDate||'').slice(0,4)!=='2026') return;
+      var nm=r.strategy!=null?String(r.strategy):String((r.tr&&r.tr.strategy)||'Unnamed');
+      p26[nm]=(p26[nm]||0)+Number(r.tr.pnl||0);
+    });
+    var items=per.map(function(t){
       var nm=String(t.name||'');
+      var st=t.stored||null;
+      var hasStored=st&&st.pnl!=null;
+      var total=hasStored?Number(st.pnl):Number(t.total||0);
+      var basis=hasStored?'Stored':'Computed';
+      var trades=hasStored&&st.trades!=null?Number(st.trades):Number(t.trades||0);
+      var wv=st&&st.win!=null?Number(st.win):(t.winPct!=null?Number(t.winPct):null);
+      var winPct=wv!=null&&isFinite(wv)?wv:null;
+      var note=String(t.note||'');
+      var decision;
+      if(winPct!=null && winPct>=75 && total>0) decision='DEPLOY';
+      else if(winPct!=null && winPct>=75 && total<=0) decision='REVIEW';
+      else decision='DO NOT';
+      if(note.indexOf('stored-only')!==-1) decision='REVIEW';
+      var hedge='See row notes';
       if(/LDA/.test(nm)) hedge='LDA put spread';
       else if(/Boost/.test(nm)) hedge='Boost put spread';
       else if(/3×/.test(nm)||/credit/.test(nm)) hedge='3× credit stop';
       var marginSet='Est. margin/set ₹29,331 (3× stop)';
-      return '<tr><td><strong>'+esc73(t.name)+'</strong></td><td class="num">'+t.trades+'</td><td class="num">'+(winPct==null?'—':winPct.toFixed(1)+'%')+'</td><td class="num '+(t.total>=0?'positive':'negative')+'">'+money73(t.total)+'</td><td class="num">'+money73(t.avg)+'</td><td class="num positive">'+money73(t.best)+'</td><td class="num negative">'+money73(t.worst)+'</td><td class="num negative">'+money73(t.dd)+'</td><td>'+decision+'</td><td>'+hedge+'</td><td>'+marginSet+'</td></tr>';
-    }).join('');
-    box.innerHTML='<table style="width:100%;border-collapse:collapse;"><thead>'+head+'</thead><tbody>'+rows+'</tbody></table>';
+      var pctCell=winPct==null?'—':winPct.toFixed(1)+'%';
+      var dcls=decision==='DEPLOY'?'positive':decision==='REVIEW'?'muted':'negative';
+      var p26v=p26[nm]||0;
+      var row='<tr><td><strong>'+esc73(nm)+'</strong>'+(note?'<br><span class="muted" style="font-size:9px;">'+esc73(note)+'</span>':'')+'</td>'
+      +'<td class="num">'+trades+'</td>'
+      +'<td class="num">'+pctCell+'</td>'
+      +'<td class="num '+(total>=0?'positive':'negative')+'">'+money73(total)+'</td>'
+      +'<td class="num '+(p26v>=0?'positive':'negative')+'">'+money73(p26v)+'</td>'
+      +'<td class="num negative">'+(t.worst==null?'—':money73(t.worst))+'</td>'
+      +'<td class="num negative">'+(t.dd==null?'—':money73(t.dd))+'</td>'
+      +'<td><span class="'+dcls+'">'+esc73(decision)+'</span></td>'
+      +'<td>'+esc73(hedge)+'<div class="muted" style="font-size:9px;">'+esc73(marginSet)+'</div></td>'
+      +'<td class="num">'+esc73(basis)+'</td></tr>';
+      return {decision:decision,total:total,row:row};
+    });
+    var order={DEPLOY:0,REVIEW:1,'DO NOT':2};
+    items.sort(function(a,b){
+      var d=(order[a.decision]||0)-(order[b.decision]||0);
+      if(d!==0) return d;
+      return b.total-a.total;
+    });
+    var head='<tr><th scope="col">Strategy</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Win%</th><th scope="col" class="num">Total ₹</th><th scope="col" class="num">2026 P&L ₹</th><th scope="col" class="num">Worst ₹</th><th scope="col" class="num">Max DD ₹</th><th scope="col">Decision</th><th scope="col">Hedge Recommendation</th><th scope="col">Basis</th></tr>';
+    box.innerHTML='<table style="width:100%;border-collapse:collapse;"><thead>'+head+'</thead><tbody>'+items.map(function(x){return x.row;}).join('')+'</tbody></table>';
   }
   function render2026View73(){
     var box=$73('bt2026ViewTable');
@@ -28938,24 +28973,61 @@ window.renderTradeLedger = function() {
     var rows=window.__allTrades71.rows.filter(function(r){
       return r && r.tr && String(r.tr.entryDate||'').slice(0,4)==='2026';
     });
+    if(!rows.length){
+      if(box) box.innerHTML='<div class="muted">No 2026-entry trades in computed run (data ends 2026-12-18).</div>';
+      return;
+    }
     var agg={};
     rows.forEach(function(r){
-      var nm=r.strategy?String(r.strategy):String((r.tr&&r.tr.strategy)||'Unnamed');
-      if(!agg[nm]) agg[nm]={trades:0,wins:0,pnl:0};
-      agg[nm].trades++;
+      var nm=r.strategy!=null?String(r.strategy):String((r.tr&&r.tr.strategy)||'Unnamed');
       var p=Number((r.tr&&r.tr.pnl)||0);
-      agg[nm].pnl+=p;
-      if(p>0) agg[nm].wins++;
+      var d=String(r.tr.entryDate||'');
+      var a=agg[nm];
+      if(!a) a=agg[nm]={trades:0,wins:0,pnl:0,worst:null,list:[]};
+      a.trades++; a.pnl+=p;
+      if(p>0) a.wins++;
+      if(a.worst==null||p<a.worst) a.worst=p;
+      a.list.push({d:d,p:p});
+    });
+    Object.keys(agg).forEach(function(k){
+      var a=agg[k];
+      a.list.sort(function(x,y){return x.d<y.d?-1:(x.d>y.d?1:0);});
+      var cum=0,peak=0,dd=0;
+      a.list.forEach(function(x){cum+=x.p; if(cum>peak) peak=cum; var dd2=peak-cum; if(dd2>dd) dd=dd2;});
+      a.dd=dd;
     });
     var keys=Object.keys(agg);
     keys.sort(function(a,b){return agg[b].pnl-agg[a].pnl;});
-    var head='<tr><th scope="col">Strategy</th><th scope="col" class="num">Trades (2026)</th><th scope="col" class="num">Wins</th><th scope="col" class="num">Win%</th><th scope="col" class="num">Net P&amp;L &#8377; (2026)</th></tr>';
+    var head='<tr><th scope="col">Strategy</th><th scope="col" class="num">Trades (2026)</th><th scope="col" class="num">Wins</th><th scope="col" class="num">Win%</th><th scope="col" class="num">Net P&amp;L &#8377; (2026)</th><th scope="col" class="num">Worst &#8377;</th><th scope="col" class="num">Max DD &#8377;</th></tr>';
     var body=keys.map(function(k){
       var t=agg[k];
       var winPct=t.trades?((t.wins/t.trades)*100).toFixed(1):'0.0';
-      return '<tr><td>'+esc73(k)+'</td><td class="num">'+t.trades+'</td><td class="num">'+t.wins+'</td><td class="num">'+winPct+'%</td><td class="num '+(t.pnl>=0?'positive':'negative')+'">'+money73(t.pnl)+'</td></tr>';
+      return '<tr><td>'+esc73(k)+'</td>'
+      +'<td class="num">'+t.trades+'</td>'
+      +'<td class="num">'+t.wins+'</td>'
+      +'<td class="num">'+winPct+'%</td>'
+      +'<td class="num '+(t.pnl>=0?'positive':'negative')+'">'+money73(t.pnl)+'</td>'
+      +'<td class="num negative">'+money73(t.worst)+'</td>'
+      +'<td class="num negative">'+money73(t.dd)+'</td></tr>';
     }).join('');
-    if(box) box.innerHTML='<table style="width:100%;border-collapse:collapse;"><thead>'+head+'</thead><tbody>'+body+'</tbody></table>';
+    var totalTrades=rows.length;
+    var totalWins=0;
+    var totalPnl=0;
+    var totalWorst=null;
+    rows.forEach(function(r){
+      var p=Number((r.tr&&r.tr.pnl)||0);
+      totalPnl+=p;
+      if(p>0) totalWins++;
+      if(totalWorst==null||p<totalWorst) totalWorst=p;
+    });
+    var totalWinPct=totalTrades?((totalWins/totalTrades)*100).toFixed(1):'0.0';
+    var totalRow='<tr><td><strong>Total</strong></td><td class="num"><strong>'+totalTrades+'</strong></td>'
+    +'<td class="num"><strong>'+totalWins+'</strong></td>'
+    +'<td class="num"><strong>'+totalWinPct+'%</strong></td>'
+    +'<td class="num '+(totalPnl>=0?'positive':'negative')+'"><strong>'+money73(totalPnl)+'</strong></td>'
+    +'<td class="num negative"><strong>'+money73(totalWorst)+'</strong></td>'
+    +'<td class="num">—</td></tr>';
+    if(box) box.innerHTML='<table style="width:100%;border-collapse:collapse;"><thead>'+head+'</thead><tbody>'+body+totalRow+'</tbody></table>';
   }
   async function runAll73(){
     setMode73('all');
