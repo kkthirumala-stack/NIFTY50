@@ -8414,7 +8414,8 @@ test('adjust118: stale hidden plain Managed restored; counts consistent', async 
 
 test('adjust120: pill stack spacing + tab bar fit (More Tools not cut)', () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
-  for (const n of ['css120','bottom:calc(110px','bottom:calc(62px','bottom:calc(14px','height:40px!important','white-space:nowrap!important','.main-tab{flex:1 1 0!important;min-width:0!important','.main-tabs::-webkit-scrollbar{height:8px}']) assert.ok(src.includes(n), 'adjust120 needle ' + n);
+  for (const n of ['css120','bottom:calc(110px','bottom:calc(62px','bottom:calc(14px','height:40px!important','white-space:nowrap!important','.main-tab{flex:0 0 auto!important;min-width:0!important;width:auto!important','.main-tabs::-webkit-scrollbar{height:8px}']) assert.ok(src.includes(n), 'adjust120 needle ' + n);
+  assert.ok(!src.includes('.main-tab{flex:1 1 0!important'), 'tabs are content-sized, never equal-width truncated');
   assert.ok(src.indexOf('id="css120"') > src.indexOf('css118'), 'css120 after css118 wins cascade');
 });
 
@@ -8430,4 +8431,15 @@ test('adjust120 pill stack: single final writer, no overlap, below tab bar', () 
   assert.ok(html.includes('z-index:30!important;transform:none!important'), 'pills below tab bar, no scale');
   // geometry: 40px pills at 14/62/110 => 8px gaps, no overlap
   const bottoms=[14,62,110]; for(let i=1;i<bottoms.length;i++) assert.equal(bottoms[i]-bottoms[i-1]-40,8);
+});
+
+test('adjust124: positions row actions fit — action column never clipped', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
+  const block = src.slice(src.indexOf('adjust124: row action controls'));
+  assert.ok(block.length > 0, 'adjust124 block present');
+  assert.ok(src.includes('#positionsPanel .legs th:nth-child(10) { width: 15%; }'), 'actions column widened to 15%');
+  assert.ok(block.includes('#positionsPanel .legs .leg-act103'), 'row action buttons have styles');
+  assert.ok(block.includes('#positionsPanel .legs .remove { width: 22px'), 'remove button compact');
+  assert.ok(src.includes('#positionsPanel .legs td.num { font-size: 12px; white-space: nowrap; overflow-wrap: normal; letter-spacing: -.1px; }'), 'numeric cells never wrap mid-number');
+  assert.ok(src.includes('#positionsPanel .legs td input, #positionsPanel .legs td select { width: 100%; min-width: 0; max-width: 100%; }'), 'fields shrink to their cells');
 });
