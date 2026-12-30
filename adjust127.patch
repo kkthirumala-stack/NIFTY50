@@ -1,1 +1,41 @@
-PLACEHOLDER_WILL_REPLACE
+--- a/Nifty_Strategy_Builder.html	2026-12-30 02:00:57.168032847 +0000
++++ b/Nifty_Strategy_Builder.html	2026-12-30 02:00:58.528329797 +0000
+@@ -2502,6 +2502,21 @@
+     /* adjust65 visible disabled reasons (not tooltip-only) */
+     .disabled-reason65{display:inline-block;margin-left:6px;font-size:11px;color:var(--muted);font-weight:600}
+     .disabled-reason65[hidden]{display:none}
++    /* adjust127: Positions toolbar — one empty-state hint, no repeated spans */
++    .heading-actions .disabled-reason65{display:none!important}
++    #positionsEmptyHint{font-size:11px;color:var(--muted);font-weight:600;margin-left:4px}
++    #positionsEmptyHint[hidden]{display:none!important}
++    /* adjust127: collapsible global status banner */
++    #globalStatusBanner127{margin:8px 0;padding:10px 12px;border-radius:8px;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;font-size:12.5px;line-height:1.45}
++    #globalStatusBanner127 .gsb-summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
++    #globalStatusBanner127 .gsb-summary strong{font-weight:800}
++    #globalStatusBanner127 .gsb-sep{opacity:.5}
++    #globalStatusBanner127 .gsb-details{margin-top:8px;padding-top:8px;border-top:1px solid #fcd34d;font-size:11.5px;color:#78350f}
++    #globalStatusBanner127 .gsb-details[hidden]{display:none!important}
++    #globalStatusBanner127 .gsb-toggle{margin-left:auto;padding:2px 8px;font-size:11px;border:1px solid #f59e0b;background:#fff;border-radius:4px;cursor:pointer;color:#92400e;font-weight:700}
++    body.dark #globalStatusBanner127{background:#2a1f08;border-color:#b45309;color:#fcd34d}
++    body.dark #globalStatusBanner127 .gsb-details{border-color:#92400e;color:#fde68a}
++    body.dark #globalStatusBanner127 .gsb-toggle{background:#1c1917;border-color:#b45309;color:#fcd34d}
+   </style>
+   <script src="./libs/chart.umd.min.js"></script>
+ <script>/* adjust94 refresh guard + adjust95 explicit allowlist: weekend/market-closed/stale = zero periodic repaint/fetch except IST clock, chain recovery fetch, boot settle (30s), and USER-STARTED work named explicitly below (Play-all step, simulator Play, trade Play/Replay, per-strategy poll, quotes gate/status). The old generic /anim|step\(\)/ regex froze Play-all (anonymous step fn), simulator Play (opstraRenderStep arrow), the per-strategy poll (renderPerStrat73) and the quotes gate (tick76/quotes79) on stale/weekend. No reload, no skeleton, DOM/scroll/focus/filters untouched on skipped ticks. */
+@@ -3225,6 +3240,7 @@
+             <h2 id="positionTitle">Positions</h2>
+             <div class="heading-actions">
+               <span class="muted" id="positionCount">0 legs</span>
++              <span class="muted" id="positionsEmptyHint">Load or create legs to enable export / re-estimate</span>
+               <span class="muted" id="positionExpiryState" title="Leg expiry vs main selector expiry"></span>
+               <button class="btn small ghost" id="repriceAllBtn" type="button" title="Re-price every entry at its leg expiry (chain quote: live in market hours; ~last-close/~model otherwise). Overwrites hand-typed entries.">Reprice all</button>
+               <button class="btn small ghost" id="exportStrategyCsvBtn" type="button" data-disabled-reason="Load legs first to export" title="Export current strategy as CSV" disabled>Export CSV</button>
+@@ -4080,7 +4096,7 @@
+                   <select id="optExpirySelect" aria-label="Optimizer expiry date" style="padding:4px 6px; border-radius:4px; border:1px solid var(--border); background:var(--card);"></select></label>
+                 <span id="optExpirySource" class="muted" style="font-size:11px;"></span>
+               </div>
+-              <div class="muted" style="font-size:11px;">Build <strong>adjust126</strong> — if the page footer shows an older build, this is a cached page: hard-refresh (Ctrl+Shift+R) before using Load.</div>
++              <div class="muted" style="font-size:11px;">Build <strong>adjust127</strong> — if the page footer shows an older build, this is a cached page: hard-refresh (Ctrl+Shift+R) before using Load.</div>
+               <div id="optSummaryLine" style="font-size:12px; margin:4px 0;">Select a strategy and expiry date, then run the optimizer to compare strike shifts. Each result shows its max profit and max loss (~model, not backtested).</div>
+               <div class="muted" style="font-size:11px; margin:8px 0;">Optimizer scores are model estimates at current IV, not backtest results. Validated figures on cards apply to the card's exact strikes only. Leg sides/types/quantities/expiries are preserved; only strikes move. Candidates that collapse or invert strike order (wings inside shorts) are rejected; defined-risk structures stay defined.</div>
+               <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0;">
