@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#3b82f6">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:8765 http://localhost:8765 https://query1.finance.yahoo.com; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+
+  <!-- CSP is enforced by the local server's HTTP response header; omit a meta policy so injected fragments cannot create an out-of-head policy warning. -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f8271'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='18' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
   <title>NIFTY Strategy Builder</title>
   <style>
@@ -2667,6 +2668,12 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
 /* Keep intentionally wide backtest tables inside their own horizontal scroller on narrow screens. */
 .selbt-scroll{display:block;max-width:100%;min-width:0;overflow-x:auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #allTradesTable71{width:max-content!important;min-width:1720px}
+/* Constrain the all-trades scroller itself; the 19-column table may be wide,
+   but its containing block must remain viewport-sized on narrow screens. */
+#selectedBtPanel{min-width:0!important;max-width:100%!important;box-sizing:border-box}
+#selectedBtPanel .selbt-scroll{display:block!important;position:relative;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;overflow-x:auto!important;overflow-y:auto;contain:inline-size}
+#selectedBtPanel #allTradesTable71{display:table!important;width:max-content!important;min-width:1720px!important;max-width:none!important;table-layout:auto}
+#selectedBtPanel #allTradesTable71 th,#selectedBtPanel #allTradesTable71 td{white-space:nowrap}
 /* adjust87/master-fix layout: no page-wide sideways scroll, no clipped
    panels, wide tables scroll inside their own wrap, detail under clicked. */
 html,body{max-width:100%;overflow-x:clip}
