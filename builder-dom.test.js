@@ -8399,7 +8399,7 @@ test('adjust115 master fix needles', () => {
 // adjust117: schema/jump/export/random labels, PB still unranked, stamp
 {const fs=require('fs');const src=fs.readFileSync(__dirname+'/Nifty_Strategy_Builder.html','utf8');
  for(const n of ['adjust117','niftySchemaV117','__exportNote117','simulated path — varies per run','Jump target not on this tab','UNVERIFIED — not ranked'])assert.ok(src.includes(n),'adjust117 needle '+n);
- assert.ok(src.includes("window.__BUILD90='adjust126'"),'adjust117 stamp single writer');}
+ assert.ok(src.includes("window.__BUILD90='adjust127'"),'adjust117 follows the current single build-stamp writer');}
 
 test('adjust118: stale hidden plain Managed restored; counts consistent', async () => {
   const storage = new Map([['niftyDeletedStrategiesV1', JSON.stringify(['Managed 1:4 Call Ratio Spread (3× Stop)'])]]);
