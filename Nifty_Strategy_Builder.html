@@ -27481,7 +27481,13 @@ window.renderTradeLedger = function() {
           // Ready means the renderer actually stroked a finite curve. A
           // canvas containing only axes, labels, or an error message is not ready.
           const paintedPoints = Number(canvas.dataset.payoffCurvePainted22 || 0);
-          if (canPaintCurve && paintedPoints >= 2) canvas.dataset.payoffCurveReady22 = key;
+          // The renderer's finite-point marker is the authoritative signal.
+          // Re-checking the pre-render UI flags here can race with strategy-load
+          // state synchronization (the curve may already be painted while a
+          // checkbox/leg snapshot is being reconciled). Never mark axes or
+          // placeholder text ready: only drawCombinedChart sets this marker
+          // after stroking at least two finite payoff points.
+          if (paintedPoints >= 2) canvas.dataset.payoffCurveReady22 = key;
           else delete canvas.dataset.payoffCurveReady22;
         }
         return out;
