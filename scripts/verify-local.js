@@ -205,6 +205,24 @@ async function main() {
                 payoff: document.getElementById('paperPayoffMeta67')?.textContent || ''
               }));
               errors.push('paper-trading regression: starting a trade did not create/monitor a saved paper trade: ' + JSON.stringify(paperState));
+            } else {
+              // Close the test trade through the deck action and confirm the
+              // persisted row transitions to Closed. This is still paper-only.
+              page.once('dialog', (dialog) => dialog.accept());
+              const closeButton = page.locator('#paperTradesListBody tr[data-trade] button[data-pt-act="close"]').first();
+              await closeButton.evaluate((button) => button.click());
+              const paperClosed = await page.waitForFunction((name) => {
+                const row = [...document.querySelectorAll('#paperTradesListBody tr[data-trade]')]
+                  .find((item) => item.textContent.includes(name));
+                return !!(row && /\\bClosed\\b/.test(row.textContent));
+              }, paperReady.strategy, { timeout: 5000 }).then(() => true).catch(() => false);
+              if (!paperClosed) {
+                const paperState = await page.evaluate(() => ({
+                  status: document.getElementById('paperStatus')?.textContent || '',
+                  rows: document.getElementById('paperTradesListBody')?.innerText || ''
+                }));
+                errors.push('paper-trading regression: Close Trade did not mark the paper trade closed: ' + JSON.stringify(paperState));
+              }
             }
           }
         }
