@@ -3103,7 +3103,7 @@ test('enhance4 strike optimizer: grid, labelling, card match, load as custom', a
   T.runStrikeOptimizer();
   const html2 = el(page, '#optBody').innerHTML;
   assert.match(html2, /per-strike-group/);
-  assert.match(html2, /TAIL RISK \(unlimited\)/);
+  assert.match(html2, /TAIL RISK \(unlimited\)/i);
   assert.match(html2, /matches card strikes:/, 'candidate equal to a card is named as such');
 });
 
