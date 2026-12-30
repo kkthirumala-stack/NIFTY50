@@ -176,6 +176,73 @@ async function main() {
             }
           }
         }
+        if (label === 'Classic (/classic)') {
+          // Exercise the actual Paper Trade Deck workflow after the fixed-leg
+          // strategy/payoff check above. This is paper-only; no broker/order API
+          // is called. A fresh browser context keeps localStorage isolated.
+          const paperReady = await page.evaluate(() => {
+            const deck = document.getElementById('paperTradeDeck');
+            if (deck) deck.open = true;
+            const button = document.getElementById('startPaperBtn');
+            return {
+              exists: !!button,
+              disabled: !!button?.disabled,
+              strategy: window.__lastTemplateLoad?.name || ''
+            };
+          });
+          if (!paperReady.exists || paperReady.disabled || !paperReady.strategy) {
+            errors.push('paper-trading regression: Start Paper Trade is unavailable after loading a valid strategy: ' + JSON.stringify(paperReady));
+          } else {
+            await page.locator('#startPaperBtn').evaluate((button) => button.click());
+            const paperStarted = await page.waitForFunction((name) => {
+              const rows = [...document.querySelectorAll('#paperTradesListBody tr[data-trade]')];
+              return rows.some((row) => row.textContent.includes(name) && row.textContent.includes('MONITORING'));
+            }, paperReady.strategy, { timeout: 5000 }).then(() => true).catch(() => false);
+            if (!paperStarted) {
+              const paperState = await page.evaluate(() => ({
+                status: document.getElementById('paperStatus')?.textContent || '',
+                rows: document.getElementById('paperTradesListBody')?.innerText || '',
+                payoff: document.getElementById('paperPayoffMeta67')?.textContent || ''
+              }));
+              errors.push('paper-trading regression: starting a trade did not create/monitor a saved paper trade: ' + JSON.stringify(paperState));
+            }
+          }
+        }
+        if (label === 'Backtest (/backtest)') {
+          // The standalone simulator must load observed history and produce
+          // a real day-wise result table/KPI strip when its Run button is used.
+          const history = await page.evaluate(async () => {
+            try {
+              if (window.historyLoadPromise) await window.historyLoadPromise;
+              return {
+                failed: !!window.historyLoadFailed,
+                observations: window.historicalCsv?.observations?.length || 0,
+                message: window.historyStatusText || ''
+              };
+            } catch (error) {
+              return { failed: true, observations: 0, message: error.message };
+            }
+          });
+          if (history.failed || history.observations < 2) {
+            errors.push('backtest regression: historical data did not load: ' + JSON.stringify(history));
+          } else {
+            await page.locator('#runDayWiseBtBtn').evaluate((button) => button.click());
+            const backtestReady = await page.waitForFunction(() => {
+              const strip = document.getElementById('btKpiStrip');
+              const rows = document.querySelectorAll('#dayWiseBtTableBody tr');
+              return !!(strip && getComputedStyle(strip).display !== 'none' && rows.length > 1);
+            }, null, { timeout: 20000 }).then(() => true).catch(() => false);
+            if (!backtestReady) {
+              const backtestState = await page.evaluate(() => ({
+                status: document.getElementById('scenarioStatus')?.textContent || '',
+                kpis: document.getElementById('btKpiCards')?.innerText || '',
+                rows: document.querySelectorAll('#dayWiseBtTableBody tr').length,
+                historyFailed: !!window.historyLoadFailed
+              }));
+              errors.push('backtest regression: Run Full Simulation did not render historical results: ' + JSON.stringify(backtestState));
+            }
+          }
+        }
         const snapshotName = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
         await page.screenshot({ path: path.join(snapshotDir, `${snapshotName}--desktop.png`), fullPage: true, animations: 'disabled' });
         // Check tablet and narrow mobile breakpoints used by common devices. A
