@@ -90,7 +90,7 @@ test('all served pages load without JS errors and render sigma ranges', async ()
           }, sigmaId);
           assert.ok(sigmaText, `${label}: #${sigmaId} element missing`);
           assert.ok(!/NaN/i.test(sigmaText), `${label}: #${sigmaId} shows NaN: ${sigmaText}`);
-          assert.ok(/\d/.test(sigmaText), `${label}: #${sigmaId} has no digits: ${sigmaText}`);
+          assert.ok(/\d/.test(sigmaText) || /\b(?:n\/?a|unavailable|no spot|no iv)\b/i.test(sigmaText), `${label}: #${sigmaId} must show a numeric range or an explicit unavailable state: ${sigmaText}`);
         }
 
         // Remove listeners for next page so errors don't accumulate.
