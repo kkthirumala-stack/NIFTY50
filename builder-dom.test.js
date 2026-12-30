@@ -8481,6 +8481,6 @@ test('adjust127: positions empty hint + VIX empty + build stamp', () => {
   assert.ok(src.includes("window.__BUILD90='adjust127'"));
   assert.ok(src.includes('India VIX unavailable on this data source'));
   assert.ok(src.includes('globalStatusBanner127'));
-  assert.ok(!src.includes("window.__BUILD90='adjust127'"));
+  assert.ok(!src.includes("window.__BUILD90='adjust126'"));
 });
 
