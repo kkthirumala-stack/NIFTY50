@@ -1,0 +1,20 @@
+--- a/builder-dom.test.js	2026-12-30 02:00:37.288032847 +0000
++++ b/builder-dom.test.js	2026-12-30 02:01:13.685494931 +0000
+@@ -8473,3 +8473,17 @@
+   assert.equal(payload.records.data[1].expiryDate, '05-Jan-2027', 'singular untouched');
+   assert.deepEqual(payload.records.expiryDates, ['05-Jan-2027','12-Jan-2027'], 'records-level array untouched');
+ });
++
++test('adjust127: positions empty hint + no repeated Load legs spans + VIX empty + build stamp', () => {
++  const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
++  assert.ok(src.includes('id="positionsEmptyHint"'), 'empty-state hint present');
++  assert.ok(src.includes('.heading-actions .disabled-reason65{display:none!important}'), 'toolbar spans suppressed');
++  assert.ok(src.includes("window.__BUILD90='adjust127'"), 'build stamp');
++  assert.ok(src.includes('Build: adjust127'), 'agent status mentions adjust127');
++  assert.ok(src.includes('India VIX unavailable on this data source'), 'VIX empty title');
++  assert.ok(src.includes('globalStatusBanner127'), 'collapsible banner id');
++  assert.ok(src.includes('hint127.hidden'), 'empty hint sync in updateExportButtons');
++  assert.ok(src.includes('Build <strong>adjust127</strong>'), 'optimizer stamp');
++  assert.ok(!src.includes("window.__BUILD90='adjust126'"), 'old build stamp gone');
++});
++
