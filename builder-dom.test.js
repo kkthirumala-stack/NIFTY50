@@ -6780,7 +6780,7 @@ test('adjust81: one Pause/Resume/Replay toggle, Replay alone restarts, no scroll
 test('adjust82: max profit unlimited, margin bases on face, ROI preview drift, tooltips, name/pills', async () => {
   const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   assert.equal((src.match(/Build adjust126/g)||[]).length,1,'one stamp'); /* adjust97 */
-  assert.ok(src.includes("window.__BUILD90='adjust126'"),'build var');
+  assert.ok(src.includes("window.__BUILD90='adjust127'"),'build var');
   assert.ok(!src.includes('adjust81: 7 wider columns'),'no internal jargon in ROI header');
   // 1 PB Hedge payoff: uncapped above, capped loss (anchor 25750, debit 25pts)
   const PM = require('./payoff-math.js');
@@ -6867,7 +6867,7 @@ test('adjust82 blockers: unlimited flags everywhere, margin branch truth, disabl
 test('adjust83: detail under clicked row, simulator trade load, pills, not-run/n-a, defined-risk, filtered subtotal', async () => {
   const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   assert.equal((src.match(/Build adjust126/g)||[]).length,1,'one stamp'); /* adjust97 */
-  assert.ok(src.includes("window.__BUILD90='adjust126'"),'build var');
+  assert.ok(src.includes("window.__BUILD90='adjust127'"),'build var');
   for (const n of [
     // 1 detail wrapper row + rescue + loading label
     "tr.id='detailRow83'","row.parentNode.insertBefore(tr,row.nextSibling)","td.colSpan=(row.cells&&row.cells.length)||10",
@@ -7047,7 +7047,7 @@ test('adjust83 audit: non-replayable switch preserves detail; Prev/Next excludes
 test('adjust84: atomic auto, manual ledger/costs/close-all, preview persistence, identity/missing blocks', async () => {
   const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   assert.equal((src.match(/Build adjust126/g)||[]).length,1,'one stamp'); /* adjust97 */
-  assert.ok(src.includes("window.__BUILD90='adjust126'"),'build var');
+  assert.ok(src.includes("window.__BUILD90='adjust127'"),'build var');
   assert.ok(src.includes('Guide \\u00a7144'),'guide 144');
   const storage=new Map(); const page=makeContext(storage); runBuilder(page.ctx); await flush();
   const T=page.ctx.__TEST__, A=page.ctx.__adjust84;
@@ -7256,7 +7256,7 @@ test('adjust84 audit: preview entry drift (chain reprice) never destroys Undo or
 test('adjust85: weekly measure never 45-DTE, deploy win/profit gate named measure', async () => {
   const src = fs.readFileSync(path.join(__dirname,'Nifty_Strategy_Builder.html'),'utf8');
   assert.equal((src.match(/Build adjust126/g)||[]).length,1,'one stamp'); /* adjust97 */
-  assert.ok(src.includes("window.__BUILD90='adjust126'"),'build var');
+  assert.ok(src.includes("window.__BUILD90='adjust127'"),'build var');
   assert.ok(src.includes('Guide \\u00a7145'),'Guide 145');
   const page=makeContext(new Map()); runBuilder(page.ctx); await flush();
   const T=page.ctx.__TEST__;
@@ -7533,7 +7533,7 @@ test('DOMContentLoaded handlers reference functions defined in the same script s
 
 test('adjust97: stamp, Load goes to legs+payoff, ROI Load, layout guards', () => {
   const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
-  assert.ok(html.includes("window.__BUILD90='adjust126'"), 'build stamp writer');
+  assert.ok(html.includes("window.__BUILD90='adjust127'"), 'build stamp writer');
   assert.ok(html.includes('Build adjust126'), 'visible build stamp');
   assert.ok(!html.includes('Build adjust85'), 'no stale visible stamp');
   assert.ok(html.includes('id="adjust87Layout"'), 'layout CSS');
@@ -7627,7 +7627,7 @@ test('adjust87 audit: stamp has a single writer (no __BUILD85 alias, one ctx42 w
   const buildAssigns = html.match(/window\.__BUILD\d+\s*=/g) || [];
   assert.deepEqual(buildAssigns, ['window.__BUILD90='],
     'one build-var writer; a __BUILD85 alias is a second writer that can go stale: ' + buildAssigns);
-  assert.ok(html.includes("window.__BUILD90='adjust126'"), 'build var = stamp');
+  assert.ok(html.includes("window.__BUILD90='adjust127'"), 'build var = stamp');
   const ctxWriters = html.match(/var _out114=' \| Build adjust/g) || []; /* adjust114 diff-before-write */
   assert.equal(ctxWriters.length, 1, 'refresh43 is the only ctx42 stamp writer');
   assert.ok(html.includes("build:'adjust103'"), '__adjust87.build agrees with stamp');
@@ -8162,7 +8162,7 @@ test('adjust98 optimizer leg finder: cards, near-miss, provenance, payoff, gate'
   for (const n of ['Optimizer Leg Finder', 'opt98-cards', 'provenanceTxt98', 'payoffPreviewHtml98',
     'optimizerDiagnostics', 'Nearest misses — these FAIL the filter', 'Load near-miss',
     'after entry costs', 'peak 7 sets', 'Gate: NOT backtested', 'data-algo-backtest98',
-    "window.__BUILD90='adjust126'"]) assert.ok(src.includes(n), 'needle ' + n);
+    "window.__BUILD90='adjust127'"]) assert.ok(src.includes(n), 'needle ' + n);
   const page = makeContext(new Map()); runBuilder(page.ctx); await flush();
   const T = page.ctx.__TEST__;
   // Load a defined 1:4 wing, force an impossible BE band -> honest zero + near misses.
@@ -8268,7 +8268,7 @@ test('adjust100 optimizer columns: fixed layout, action 150px nowrap, payoff own
   for (const n of ['id="adjust100"', 'table.opt-near100{min-width:1360px}', 'table.opt-ranked100{min-width:1720px}',
     'table.opt-finder100{min-width:1320px}', 'table-layout:fixed', '.opt-actions100{width:150px;min-width:150px',
     '.opt-actions100 .btn{display:block;width:100%;white-space:nowrap', 'overflow-wrap:normal;word-break:normal',
-    'opt-payoff-row100"><td colspan="8"', 'Scroll table sideways if needed', "window.__BUILD90='adjust126'"])
+    'opt-payoff-row100"><td colspan="8"', 'Scroll table sideways if needed', "window.__BUILD90='adjust127'"])
     assert.ok(src.includes(n), 'needle ' + n);
   assert.ok(!src.includes('#strikeOptimizerPanel td,#section-algo td{white-space:normal;overflow-wrap:anywhere}body{padding-bottom:150px}.ux32-top,.ux32-help{opacity:.55}') || src.indexOf('id="adjust100"') > src.indexOf('overflow-wrap:anywhere'), 'adjust100 overrides anywhere-wrap');
 });
@@ -8277,7 +8277,7 @@ test('adjust101 enhancements panel: heatmap vol GEX robustness margin share', as
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
   for (const n of ['enhance101Panel','enh101Run','enh101Export','enh101Import','Scenario heatmap','Vol context','GEX / gamma flip','train/validation','Margin-skip','share JSON',
     'scenarioHeatmap101','volContext101','gexProfile101','robustness101','marginSkip101','shareRun101','validateShare101',
-    '__adjust101State','__loadShare101','__allTrades101',"window.__BUILD90='adjust126'",'Clean-room ideas only','Stored validated figures unchanged'])
+    '__adjust101State','__loadShare101','__allTrades101',"window.__BUILD90='adjust127'",'Clean-room ideas only','Stored validated figures unchanged'])
     assert.ok(src.includes(n), 'needle ' + n);
 });
 
@@ -8286,7 +8286,7 @@ test('adjust102 design: sticky header+tabs, stat cards, density, no floating cov
   for (const n of ['id="adjust103"','--headerH102','position:sticky;top:calc(var(--headerH102) + 6px)',
     'grid-template-columns:repeat(auto-fit,minmax(148px,1fr))','densityToggle102','__toggleDensity102',
     'niftyDensity102','body[data-density="compact"] th','scroll-padding-right:170px',
-    'body.floatDim80 .ux32-top','prefers-reduced-motion',"window.__BUILD90='adjust126'",'Build adjust126'])
+    'body.floatDim80 .ux32-top','prefers-reduced-motion',"window.__BUILD90='adjust127'",'Build adjust126'])
     assert.ok(src.includes(n), 'needle ' + n);
   assert.ok(src.indexOf('id="adjust103"') > src.indexOf('id="adjust100"'), 'adjust102 layer last');
 });
@@ -8302,7 +8302,7 @@ test('adjust102 stats strip shape sentiment B/S badges plain labels', async () =
 
 test('adjust103 Grok gaps: leg actions drag strike labels no silent fallback', async () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
-  for (const n of ["window.__BUILD90='adjust126'",'data-leg-action="dup"','data-leg-action="flip"','data-leg-action="close"',
+  for (const n of ["window.__BUILD90='adjust127'",'data-leg-action="dup"','data-leg-action="flip"','data-leg-action="close"',
     '_legHandles103','Drag C/P handle to change strike','Margin (est., not broker SPAN)',
     'Capital at risk (est. margin, not broker SPAN)','Assumptions:','parityNote103',
     "leg.entryPriceSource = 'model'; /* adjust103",'no silent entry-price fallback','r.CE && r.CE.buyPrice1'])
@@ -8312,14 +8312,14 @@ test('adjust103 Grok gaps: leg actions drag strike labels no silent fallback', a
 
 test('adjust104 review: counts base as-of verdict primary units floating', async () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
-  for (const n of ["window.__BUILD90='adjust126'",'id="adjust104"','9 replay + A1 stored','Offsets base:','baseExplain104','asOf104','expiryFarWarning104','definedAlt104','PRIMARY104','srKpi104','paperKpi104','Verdict:','tail uncapped','Max DD ₹ (exit-date)','small n','blank = current spot','Days forward (0 = today)','inputs changed — click Simulate','Anchor strike unavailable','legs NOT transferred','Aggregate MTM (gross','spotEntry||tr.entrySpot','anyModeled','Freshness gate','use-mid blocked','snapshotHash104','parityResidual104','Lot/calendar','keyboard','ArrowRight'])
+  for (const n of ["window.__BUILD90='adjust127'",'id="adjust104"','9 replay + A1 stored','Offsets base:','baseExplain104','asOf104','expiryFarWarning104','definedAlt104','PRIMARY104','srKpi104','paperKpi104','Verdict:','tail uncapped','Max DD ₹ (exit-date)','small n','blank = current spot','Days forward (0 = today)','inputs changed — click Simulate','Anchor strike unavailable','legs NOT transferred','Aggregate MTM (gross','spotEntry||tr.entrySpot','anyModeled','Freshness gate','use-mid blocked','snapshotHash104','parityResidual104','Lot/calendar','keyboard','ArrowRight'])
     assert.ok(src.includes(n), 'needle ' + n);
   assert.ok(!src.includes('placeholder="e.g. 24000"'));
 });
 
 test('adjust106 server meta: client freshness from meta, downgrade-only, stamp', async () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8');
-  for (const n of ["window.__BUILD90='adjust126'", 'Build adjust126',
+  for (const n of ["window.__BUILD90='adjust127'", 'Build adjust126',
     'function chainFreshness105(chain)', 'PayoffMath.chainFreshness105(chain || state.chain, new Date())',
     'window.__chainMeta105', 'chainFreshness105(payload)',
     "payload.meta?.freshness?.state", 'mf105.source'])
@@ -8481,6 +8481,6 @@ test('adjust127: positions empty hint + VIX empty + build stamp', () => {
   assert.ok(src.includes("window.__BUILD90='adjust127'"));
   assert.ok(src.includes('India VIX unavailable on this data source'));
   assert.ok(src.includes('globalStatusBanner127'));
-  assert.ok(!src.includes("window.__BUILD90='adjust126'"));
+  assert.ok(!src.includes("window.__BUILD90='adjust127'"));
 });
 
