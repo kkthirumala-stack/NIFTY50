@@ -12,7 +12,7 @@ Open <http://127.0.0.1:8765/portfolio> for the portfolio workbench. It combines 
 
 ## Gemini layout review
 
-Open <http://127.0.0.1:8765/gemini-review> for a one-click layout review. On Windows, run `.\scripts\set-gemini-api-key.ps1` in PowerShell once and enter your key at the secure prompt. The script saves it as a Windows user environment variable; restart the terminal and local server afterward. The app captures fixed-size screenshots of the Strategy Builder, Portfolio, and Options Simulator in memory and sends them to Google Gemini only after you click **Capture and review**. The local server sends the key to Google as the Gemini request credential; the browser never receives it, and screenshots are not saved locally. This feature is restricted to localhost and is disabled in production/Render. The environment variable is readable by other processes running as your Windows user, so do not configure it on a shared account. Google's API quotas or billing may apply.
+Open <http://127.0.0.1:8765/gemini-review> for a one-click layout review. On Windows, run `.\scripts\set-gemini-api-key.ps1` in PowerShell once and enter your key at the secure prompt. The script saves it as a Windows user environment variable; restart the terminal and local server afterward. The app captures fixed-size screenshots of the Strategy Builder, Portfolio, and Options Simulator in memory and sends them to Google Gemini only after you click **Capture and review**. The local server sends the key to Google as the Gemini request credential; the browser never receives it, and screenshots are not saved locally. This feature is restricted to localhost and is disabled on the public GitHub Pages site. The environment variable is readable by other processes running as your Windows user, so do not configure it on a shared account. Google's API quotas or billing may apply.
 
 Create a Gemini API key in <https://aistudio.google.com/apikey>. If Playwright Chromium is not installed, run `npm run install:pw` in the project folder. The review uses Google's Gemini Interactions API, tries `gemini-3.8-flash` first, and falls back once to `gemini-3.6-flash` if the first model is overloaded or times out. Google processes the screenshots and prompt under its API terms.
 
@@ -29,17 +29,17 @@ Create a Gemini API key in <https://aistudio.google.com/apikey>. If Playwright C
 - **Coverage:** Historical backtests use daily EOD data only; intraday execution is not represented. Expiry settlement requires an exact expiry-day spot observation. Some entry-date lookups may use a prior close within four calendar days. Option closes are actual NSE bhavcopy values only for matching contracts; missing quotes are model-priced and identified in the result status. Imported data stays in browser memory until the page closes or it is removed.
 - **NSE option history:** Run `npm run history:options -- 2024-01-01` to retrieve NIFTY CE/PE bhavcopies through today and build `history/nifty-option-history.csv.gz` plus its metadata. The importer is resumable; use `npm run history:options -- 2024-01-01 2026-12-04 --retry-missing` to retry dates previously unavailable from the archive. It includes NIFTY CE/PE contracts with positive traded volume, and retains official daily closes, expiry, strike, spot, and volume. These are EOD observations, not intraday quotes or guaranteed executable fills. A missing contract/date is never fabricated; the backtest reports model prices where an exact observed close is unavailable. Regenerate the asset before deployment to refresh its end date.
 
-## Free deployment from GitHub
+## Free deployment: GitHub Pages + Cloudflare Worker
 
-This app needs a Node.js server for `/api/option-chain`; GitHub Pages alone only hosts static files and cannot run that server. The included `render.yaml` configures a free Render web service that serves both the page and its same-origin data API.
+The public website is hosted on **GitHub Pages**. Pages serves the static HTML, JavaScript, CSS, and historical snapshots; the **Cloudflare Worker** in `cloudflare/worker.mjs` provides the browser-facing live NSE option-chain and quote API. GitHub Pages cannot run the Node.js API server itself.
 
-1. Create a GitHub repository and push the files in this project folder to it. Do not include `.env` files or credentials.
-2. In Render, choose **New → Blueprint** and connect that GitHub repository.
-3. Review the `nifty-strategy-builder` web service and deploy it using the free plan.
-4. The Blueprint targets `main` and uses `autoDeployTrigger: checksPass`: after the service is linked and the Blueprint is synced, Render deploys main-branch commits only after the repository's GitHub checks pass.
-5. Open the Render URL after the deployment health check passes.
+1. In the repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**.
+2. Deploy the Worker from the repository's `cloudflare/` folder with `npx wrangler login` and `npx wrangler deploy`. The included `cloudflare/wrangler.toml` configures the Worker name and allowed browser origins.
+3. Set the GitHub Actions repository variable `NIFTY_API_ORIGIN` to the Worker HTTPS origin (for example, `https://nifty-api.<your-subdomain>.workers.dev`). Do not include an API path or trailing slash.
+4. Push to `main`. The `pages.yml` workflow builds the static site, injects the Worker origin, and deploys the Pages artifact. The validation workflow separately runs browser and strategy checks.
+5. Verify the deployed site's `/health` API through the configured Worker and confirm that option-chain responses report their freshness honestly. NSE may block or delay requests from some network locations; the UI must show stale/unavailable states rather than label old data as live.
 
-Render's free service may sleep when idle, so the first visit or NSE refresh can take longer. Live data availability depends on NSE access and may be limited outside market hours. A GitHub merge alone cannot prove that Render is connected; confirm the service's Deploys page shows the new commit.
+The current Worker ports the public GET endpoints for health, NIFTY option-chain, and quotes. AI/recommendation POST endpoints are not ported to the Worker yet; those features should remain clearly marked unavailable rather than silently implying that they ran.
 
 ## Verification
 
