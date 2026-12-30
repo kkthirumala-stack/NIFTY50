@@ -10,11 +10,11 @@
  * snapshot exists for that date (the simulator falls back to model prices
  * for dates with no snapshot — see backtest-core.js quotesFromSnapshots).
  *
- * Source: Render server /api/option-chain?symbol=NIFTY — the server fetches
- * NSE directly (this VM gets 403 from NSE, Render does not). Gives the NSE
+ * Source: Cloudflare Worker /api/option-chain?symbol=NIFTY — the server fetches
+ * NSE directly (this VM gets 403 from NSE, the Worker does not). Gives the NSE
  * snapshot timestamp (the true trading date), the spot, and the nearest
  * expiry's chain: 149 strikes, each with CE/PE lastPrice + impliedVolatility.
- * There is NO Yahoo fallback: Yahoo has no option chain. If Render fails,
+ * There is NO Yahoo fallback: Yahoo has no option chain. If the Worker fails,
  * the run fails (exit 1) and nothing is written.
  *
  * Storage: one compact JSON file per trading day under snapshots/
@@ -44,7 +44,7 @@
  *
  * Usage:
  *   node scripts/capture-chain-snapshot.js [--dry-run] [--date YYYY-MM-DD]
- *   NIFTY_RENDER_BASE=https://...   (override the Render base URL, for testing)
+ *   NIFTY_API_BASE=https://...   (override the Worker base URL, for testing; NIFTY_RENDER_BASE still honoured)
  *
  * Exit codes: 0 = ok / skipped with a logged reason, 1 = error (fetch failed
  * or data invalid — nothing written).
@@ -58,7 +58,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const RENDER_BASE = process.env.NIFTY_RENDER_BASE || 'https://nifty-strategy-builder.onrender.com';
+const API_BASE = process.env.NIFTY_API_BASE || process.env.NIFTY_RENDER_BASE || 'https://nifty-api.kkthirumala.workers.dev';
 const SNAP_DIR = path.join(__dirname, '..', 'snapshots');
 const INDEX_PATH = path.join(SNAP_DIR, 'index.json');
 const LOG_PATH = path.join(__dirname, 'capture-chain-snapshot.log');
@@ -136,18 +136,18 @@ function writeIndex(dates) {
 }
 
 // ── Sources ──
-async function fetchChainFromRender() {
-  const data = await fetchJson(`${RENDER_BASE}/api/option-chain?symbol=NIFTY`, 'Render /api/option-chain');
+async function fetchChainFromWorker() {
+  const data = await fetchJson(`${API_BASE}/api/option-chain?symbol=NIFTY`, 'Worker /api/option-chain');
   const rec = data && data.records;
   if (!rec || typeof rec.underlyingValue !== 'number' || !Array.isArray(rec.data) || !rec.data.length) {
-    throw new Error('Render /api/option-chain returned no usable chain');
+    throw new Error('Worker /api/option-chain returned no usable chain');
   }
   const spot = Number(rec.underlyingValue);
   const snapshotDate = parseNseTimestamp(rec.timestamp);
-  if (!Number.isFinite(spot) || spot <= 0) throw new Error('Render chain has no valid spot');
-  if (!snapshotDate) throw new Error(`Render chain timestamp not parseable: ${JSON.stringify(rec.timestamp)}`);
-  const expiry = parseNseDate(rec.data[0] && rec.data[0].expiryDate);
-  if (!expiry) throw new Error(`Render chain expiry not parseable: ${JSON.stringify(rec.data[0] && rec.data[0].expiryDate)}`);
+  if (!Number.isFinite(spot) || spot <= 0) throw new Error('Worker chain has no valid spot');
+  if (!snapshotDate) throw new Error(`Worker chain timestamp not parseable: ${JSON.stringify(rec.timestamp)}`);
+  const expiry = parseNseDate(rec.data[0] && (rec.data[0].expiryDate || rec.data[0].expiryDates));
+  if (!expiry) throw new Error(`Worker chain expiry not parseable: ${JSON.stringify(rec.data[0] && (rec.data[0].expiryDate || rec.data[0].expiryDates))}`);
   const strikes = [];
   for (const row of rec.data) {
     const strike = Number(row.strikePrice);
@@ -168,7 +168,7 @@ async function fetchChainFromRender() {
     });
   }
   strikes.sort((a, b) => a.strike - b.strike);
-  if (!strikes.length) throw new Error('Render chain has no usable strikes');
+  if (!strikes.length) throw new Error('Worker chain has no usable strikes');
   return { date: snapshotDate, spot, expiry, strikes };
 }
 
@@ -199,13 +199,13 @@ async function main() {
     return 0;
   }
 
-  // No Yahoo fallback: Yahoo has no option chain. A Render failure fails the run.
+  // No Yahoo fallback: Yahoo has no option chain. A Worker failure fails the run.
   let snap;
   try {
-    snap = await fetchChainFromRender();
-    log('INFO', `Render chain: spot ${snap.spot}, snapshot ${snap.date}, expiry ${snap.expiry}, ${snap.strikes.length} strikes`);
+    snap = await fetchChainFromWorker();
+    log('INFO', `Worker chain: spot ${snap.spot}, snapshot ${snap.date}, expiry ${snap.expiry}, ${snap.strikes.length} strikes`);
   } catch (e) {
-    log('ERROR', `Render /api/option-chain failed (${e.message}) — nothing captured.`);
+    log('ERROR', `Worker /api/option-chain failed (${e.message}) — nothing captured.`);
     return 1;
   }
 

@@ -11,8 +11,8 @@
  * Day-by-day backtests then replay real closes instead of smoothed values.
  *
  * Sources (in order):
- *   1. Render server /api/option-chain?symbol=NIFTY — the server fetches NSE
- *      directly (this VM gets 403 from NSE, Render does not). Gives spot,
+ *   1. Cloudflare Worker /api/option-chain?symbol=NIFTY — the server fetches NSE
+ *      directly (this VM gets 403 from NSE, the Worker does not). Gives spot,
  *      the NSE snapshot timestamp (the true trading date) and ATM CE/PE IVs.
  *   2. Fallback: Yahoo Finance daily chart for ^NSEI (direct, verified 200 from
  *      this VM). Gives the close + the bar date (the true trading date). IVs
@@ -33,19 +33,19 @@
  *
  * Usage:
  *   node scripts/append-daily-close.js [--dry-run] [--date YYYY-MM-DD]
- *   NIFTY_RENDER_BASE=https://...   (override the Render base URL, for testing)
+ *   NIFTY_API_BASE=https://...   (override the Worker base URL, for testing; NIFTY_RENDER_BASE still honoured)
  *
  * Exit codes: 0 = ok / skipped with a logged reason, 1 = error (fetch failed
  * or data invalid — nothing appended).
  *
  * Suggested schedule: weekdays 06:00 EST = 16:30 IST (market closes 15:30 IST).
- * The live site serves the repo CSV, so appended rows reach Render only after
+ * The live site serves the repo CSV, so appended rows reach the live site only after
  * the CSV is committed to GitHub (see the report for the weekly-commit plan).
  */
 const fs = require('node:fs');
 const path = require('node:path');
 
-const RENDER_BASE = process.env.NIFTY_RENDER_BASE || 'https://nifty-strategy-builder.onrender.com';
+const API_BASE = process.env.NIFTY_API_BASE || process.env.NIFTY_RENDER_BASE || 'https://nifty-api.kkthirumala.workers.dev';
 const CSV_PATH = path.join(__dirname, '..', 'chain-data-daily.csv');
 const LOG_PATH = path.join(__dirname, 'append-daily-close.log');
 const YAHOO_CHART_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/%5ENSEI?range=5d&interval=1d';
@@ -134,16 +134,16 @@ function readCsv() {
 }
 
 // ── Sources ──
-async function fetchChainFromRender() {
-  const data = await fetchJson(`${RENDER_BASE}/api/option-chain?symbol=NIFTY`, 'Render /api/option-chain');
+async function fetchChainFromWorker() {
+  const data = await fetchJson(`${API_BASE}/api/option-chain?symbol=NIFTY`, 'Worker /api/option-chain');
   const rec = data && data.records;
   if (!rec || typeof rec.underlyingValue !== 'number' || !Array.isArray(rec.data) || !rec.data.length) {
-    throw new Error('Render /api/option-chain returned no usable chain');
+    throw new Error('Worker /api/option-chain returned no usable chain');
   }
   const spot = Number(rec.underlyingValue);
   const snapshotDate = parseNseTimestamp(rec.timestamp);
-  if (!Number.isFinite(spot) || spot <= 0) throw new Error('Render chain has no valid spot');
-  if (!snapshotDate) throw new Error(`Render chain timestamp not parseable: ${JSON.stringify(rec.timestamp)}`);
+  if (!Number.isFinite(spot) || spot <= 0) throw new Error('Worker chain has no valid spot');
+  if (!snapshotDate) throw new Error(`Worker chain timestamp not parseable: ${JSON.stringify(rec.timestamp)}`);
   const atm = Math.round(spot / 50) * 50;
   let atmRow = rec.data.find(r => Number(r.strikePrice) === atm);
   if (!atmRow) {
@@ -154,7 +154,7 @@ async function fetchChainFromRender() {
   const ceIv = atmRow ? Number(atmRow.CE && atmRow.CE.impliedVolatility) : NaN;
   const peIv = atmRow ? Number(atmRow.PE && atmRow.PE.impliedVolatility) : NaN;
   return {
-    source: 'render-chain', spot, snapshotDate,
+    source: 'worker-chain', spot, snapshotDate,
     ceIv: Number.isFinite(ceIv) && ceIv > 0 ? ceIv : null,
     peIv: Number.isFinite(peIv) && peIv > 0 ? peIv : null
   };
@@ -209,13 +209,13 @@ async function main() {
     return 0;
   }
 
-  // Fetch the latest verified close. Primary: Render/NSE chain. Fallback: Yahoo.
+  // Fetch the latest verified close. Primary: Worker/NSE chain. Fallback: Yahoo.
   let snap = null;
   try {
-    snap = await fetchChainFromRender();
-    log('INFO', `Render chain: spot ${snap.spot}, snapshot ${snap.snapshotDate}, ATM IV CE ${snap.ceIv ?? 'n/a'} / PE ${snap.peIv ?? 'n/a'}`);
+    snap = await fetchChainFromWorker();
+    log('INFO', `Worker chain: spot ${snap.spot}, snapshot ${snap.snapshotDate}, ATM IV CE ${snap.ceIv ?? 'n/a'} / PE ${snap.peIv ?? 'n/a'}`);
   } catch (e) {
-    log('WARN', `Render /api/option-chain failed (${e.message}) — falling back to Yahoo.`);
+    log('WARN', `Worker /api/option-chain failed (${e.message}) — falling back to Yahoo.`);
     try {
       snap = await fetchCloseFromYahoo();
       log('INFO', `Yahoo fallback: spot ${snap.spot}, last bar ${snap.snapshotDate} (IVs will fall back to previous observed row).`);
