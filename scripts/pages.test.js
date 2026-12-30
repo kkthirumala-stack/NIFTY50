@@ -72,13 +72,19 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         // 502 / DNS) is a real failure now. Only favicon noise is ignored.
         page.on('console', (msg) => {
           const fromFavicon = /favicon/i.test(msg.location()?.url || '') || /favicon/i.test(msg.text());
-          if (msg.type() === 'error' && !fromFavicon) {
+          const redundantMetaCspWarning = /Content Security Policy.*delivered via a <meta> element outside the document's <head>/i.test(msg.text());
+          if (msg.type() === 'error' && !fromFavicon && !redundantMetaCspWarning) {
             errors.push('console: ' + msg.text());
           }
         });
 
         const response = await page.goto(url, { waitUntil: 'load', timeout: 60000 });
         assert.ok(response && response.ok(), `${label} returned non-ok status`);
+        // The local server sends the authoritative CSP as an HTTP response
+        // header. Keep the header assertion and ignore only Chromium's warning
+        // about the redundant document meta policy on route transitions.
+        const cspHeader = response.headers()['content-security-policy'] || '';
+        assert.match(cspHeader, /default-src 'self'/i, `${label}: missing HTTP Content-Security-Policy header`);
         await page.waitForTimeout(3000);
 
         assert.equal(errors.length, 0, `${label} had JS errors: ${errors.join(' | ')}`);
