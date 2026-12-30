@@ -2677,6 +2677,9 @@ body[data-mode="beginner"] .main-tab[aria-disabled="true"]{cursor:not-allowed}
 /* adjust87/master-fix layout: no page-wide sideways scroll, no clipped
    panels, wide tables scroll inside their own wrap, detail under clicked. */
 html,body{max-width:100%;overflow-x:clip}
+/* 320px devices can have a 15px classic scrollbar: do not force the body
+   wider than the available layout viewport. Wide tables scroll in wrappers. */
+body{min-width:0!important}
 .shell{box-sizing:border-box}
 .topnav{flex-wrap:wrap!important;row-gap:6px}
 .nav-actions{flex-wrap:wrap!important;justify-content:flex-end}
@@ -27453,12 +27456,18 @@ window.renderTradeLedger = function() {
       drawCombinedChart = function (canvas) {
         let key = '';
         let canPaintCurve = false;
+        let rectWidth = 0;
+        // Keep the last successful readiness marker through hidden/zero-width
+        // retries and same-signature duplicate paints. A changed visible
+        // signature must earn a new finite curve before it is marked ready.
+        const previousReadyKey = canvas && canvas.dataset ? canvas.dataset.payoffCurveReady22 : '';
         try {
-          const rectWidth = canvas && canvas.getBoundingClientRect
+          rectWidth = canvas && canvas.getBoundingClientRect
             ? Math.round(canvas.getBoundingClientRect().width) : 0;
           key = JSON.stringify([state.legs, Math.round(getSpot() || 0), state.expiry,
             canvas && canvas.clientWidth, rectWidth, state.whatIf, state.activeTemplateName,
-            state.chain?.records?.timestamp]);
+            state.chain?.records?.timestamp, !!($('#showPayoff') && $('#showPayoff').checked),
+            !!($('#showTheoreticalPnl') && $('#showTheoreticalPnl').checked)]);
           // The canvas element's default intrinsic width is 300 even when its
           // parent is hidden. That is NOT evidence of a successful prior draw.
           // Skip a same-tick duplicate only after a real payoff curve was drawn
@@ -27481,8 +27490,8 @@ window.renderTradeLedger = function() {
           // Ready means the renderer actually stroked a finite curve. A
           // canvas containing only axes, labels, or an error message is not ready.
           const paintedPoints = Number(canvas.dataset.payoffCurvePainted22 || 0);
-          if (paintedPoints >= 2) canvas.dataset.payoffCurveReady22 = key;
-          else delete canvas.dataset.payoffCurveReady22;
+          if (paintedPoints >= 2 && canPaintCurve) canvas.dataset.payoffCurveReady22 = key;
+          else if (rectWidth >= 120 && previousReadyKey !== key) delete canvas.dataset.payoffCurveReady22;
         }
         return out;
       };
