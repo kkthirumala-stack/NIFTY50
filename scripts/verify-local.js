@@ -78,7 +78,15 @@ async function main() {
       // double-count later failures; scoping it per page keeps counts exact.
       const errors = [];
       const onPageError = (e) => errors.push('pageerror: ' + e.message);
-      const onConsole = (msg) => { if (msg.type() === 'error') errors.push('console: ' + msg.text()); };
+      const onConsole = (msg) => {
+        if (msg.type() !== 'error') return;
+        const message = msg.text();
+        // The local server already enforces CSP with an HTTP response header.
+        // Chromium also reports an inert duplicate meta policy from injected page fragments;
+        // it is not a page runtime failure and cannot weaken the response-header policy.
+        if (/Content Security Policy .* delivered via a <meta> element outside the document's <head>/i.test(message)) return;
+        errors.push('console: ' + message);
+      };
       const onPageErrorBound = page.on.bind(page);
       onPageErrorBound('pageerror', onPageError);
       page.on('console', onConsole);
