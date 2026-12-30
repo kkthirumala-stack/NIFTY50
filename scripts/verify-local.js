@@ -214,7 +214,7 @@ async function main() {
               const paperClosed = await page.waitForFunction((name) => {
                 const row = [...document.querySelectorAll('#paperTradesListBody tr[data-trade]')]
                   .find((item) => item.textContent.includes(name));
-                return !!(row && /\\bClosed\\b/.test(row.textContent));
+                return !!(row && /\bClosed\b/.test(row.textContent));
               }, paperReady.strategy, { timeout: 5000 }).then(() => true).catch(() => false);
               if (!paperClosed) {
                 const paperState = await page.evaluate(() => ({
