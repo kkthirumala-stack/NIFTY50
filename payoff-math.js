@@ -1365,12 +1365,21 @@
       if (min93 !== null)
         yrs = times93.map((t) => (t === null ? null : (t - min93) / 86400000 / 365))
     }
-    const cuts = [...new Set(yrs.filter((y) => y !== null))].sort((a, b) => a - b)
-    // Segment after each expiry: legs with years>cut (or unknown tenor) remain.
-    const segments =
-      cuts.length > 1
-        ? cuts.map((c) => list.filter((l, i) => yrs[i] === null || yrs[i] > c))
-        : [list]
+    // Callers compute years per leg from the clock, so legs sharing an expiry
+    // can differ by a few milliseconds. Under an hour apart is one expiry.
+    const HOUR = 1 / (24 * 365)
+    const cuts = yrs
+      .filter((y) => y !== null)
+      .sort((a, b) => a - b)
+      .filter((y, i, all) => i === 0 || y - all[i - 1] > HOUR)
+    // Every leg is open until the first expiry; after each expiry, only the
+    // later ones (or those of unknown tenor) remain. All of these must be safe.
+    const segments = [
+      list,
+      ...(cuts.length > 1
+        ? cuts.map((c) => list.filter((l, i) => yrs[i] === null || yrs[i] > c + HOUR))
+        : []),
+    ]
     let up = false,
       down = false
     for (const seg of segments) {
