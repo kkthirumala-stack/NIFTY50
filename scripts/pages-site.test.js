@@ -395,3 +395,22 @@ test('Open Day-by-Day Backtest shows the simulator', async () => {
   assert.equal(await page.locator('#selectedBtPanel').isVisible(), false)
   await page.close()
 })
+
+test('loading a strategy does not pull you back after you change tab', async () => {
+  const page = await open(1440, 900)
+  await page.waitForFunction(() => window.__layout132?.tabs.trade)
+  const load = (then) =>
+    page.evaluate(async (next) => {
+      window.setUserMode('advanced')
+      window.setMainTab('backtest')
+      const bar = document.getElementById('stratSel-backtest')
+      bar.querySelector('select').value = 'Managed 1:4 Call Ratio +300/+700 (3× Stop)'
+      ;[...bar.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Load').click()
+      if (next) window.setMainTab(next)
+      await new Promise((done) => setTimeout(done, 1500))
+      return document.body.dataset.mainTab
+    }, then)
+  assert.equal(await load('chain'), 'chain')
+  assert.equal(await load(null), 'trade', 'without a tab change, the loaded trade is shown')
+  await page.close()
+})
