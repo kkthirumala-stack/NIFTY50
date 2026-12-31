@@ -1253,3 +1253,35 @@ test('adjust123 Groq-verified: quote caps, dedupe sort/guard, annotate frozen in
   const frozen=Object.freeze([Object.freeze({iso:'2026-12-01',iv:0.12,ceIv:0.12,peIv:0.12,hasIv:true})]);
   const out=B.annotateMarkIv(frozen); assert.equal(out[0].markIv,0.12); assert.equal(frozen[0].markIv,undefined);
 });
+
+test('backtestMetrics: computes winRate, profitFactor, expectancy, drawdown, sharpe, calmar, streaks', () => {
+  const empty = B.backtestMetrics([]);
+  assert.equal(empty.count, 0);
+  assert.equal(empty.totalPnl, 0);
+  assert.equal(empty.maxDrawdown, 0);
+  assert.equal(empty.maxConsecutiveLosses, 0);
+
+  const m = B.backtestMetrics([1000, -400, -200, 1600]);
+  assert.equal(m.count, 4);
+  assert.equal(m.totalPnl, 2000);
+  assert.equal(m.winRate, 50);
+  within(m.profitFactor, 2600 / 600);
+  assert.equal(m.expectancy, 500);
+  assert.equal(m.maxDrawdown, 600);
+  assert.equal(m.avgWin, 1300);
+  assert.equal(m.avgLoss, 300);
+  assert.equal(m.maxConsecutiveLosses, 2);
+  within(m.calmar, 2000 / 600);
+  assert.ok(m.sharpe > 0.6 && m.sharpe < 0.61);
+
+  const objForm = B.backtestMetrics([{ pnl: 500 }, { netPnl: 300 }, { net: -200 }, { pnl: NaN }]);
+  assert.equal(objForm.count, 3);
+  assert.equal(objForm.totalPnl, 600);
+  assert.equal(objForm.profitFactor, 4);
+
+  const allWins = B.backtestMetrics([100, 200]);
+  assert.equal(allWins.profitFactor, Infinity);
+  assert.equal(allWins.calmar, Infinity);
+  assert.equal(allWins.maxDrawdown, 0);
+  assert.equal(allWins.maxConsecutiveLosses, 0);
+});
