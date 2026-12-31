@@ -1,4 +1,4 @@
-// The figures printed on the strategy cards must be reproducible. This runs
+// The saved figures Run ALL compares itself with must be reproducible. This runs
 // scripts/validate_backtests.py, an independent engine that shares no code
 // with the site, and compares it with what the cards say.
 const test = require('node:test')
@@ -17,7 +17,7 @@ function saved(name) {
   const at = Math.max(...quoted.map((q) => html.indexOf(q)))
   assert.ok(at > 0, name + ' card exists')
   const m =
-    /dte45FullNet: (-?\d+), dte45Win: ([\d.]+), dte45Trades: (\d+), dte45DD: (\d+), dte45Worst: (-?\d+)/.exec(
+    /model45: \{ net: (-?\d+), win: ([\d.]+), trades: (\d+), dd: (\d+), worst: (-?\d+) \}/.exec(
       html.slice(at)
     )
   const [total, win, trades, dd, worst] = m.slice(1).map(Number)
@@ -44,6 +44,6 @@ test('saved backtest figures match an independent replay', (t) => {
     assert.equal(s.win, r.win, name + ' win rate')
     // The site rounds premiums to 5 paise, so totals differ by a few rupees.
     for (const k of ['total', 'worst', 'dd'])
-      assert.ok(Math.abs(s[k] - r[k]) <= 250, `${name} ${k}: card ${s[k]}, replay ${r[k]}`)
+      assert.ok(Math.abs(s[k] - r[k]) <= 250, `${name} ${k}: saved ${s[k]}, replay ${r[k]}`)
   }
 })

@@ -328,3 +328,120 @@ test('a link into a hidden section opens that section', async () => {
   assert.ok(opened)
   await page.close()
 })
+
+for (const [width, height] of [
+  [1912, 912],
+  [390, 844],
+]) {
+  test(`each section button shows only its own panels at ${width}px`, async () => {
+    const page = await open(width, height)
+    await page.evaluate(() => window.setUserMode('advanced'))
+    await page.waitForFunction(() => window.__layout132?.tabs.trade && window.__layout132.tabs.more)
+    // Loading from a tab's own dropdown un-hides the simulator pane, which
+    // used to sit under every Strategy Builder section.
+    await page.evaluate(() => {
+      window.setMainTab('backtest')
+      const bar = document.getElementById('stratSel-backtest')
+      const pick = bar.querySelector('select')
+      pick.value = 'Managed 1:4 Call Ratio +300/+700 (3× Stop)'
+      pick.dispatchEvent(new Event('change', { bubbles: true }))
+      ;[...bar.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Load').click()
+    })
+    await page.waitForFunction(() => !document.getElementById('viewBacktest').hidden)
+    const problems = await page.evaluate(async () => {
+      const bad = []
+      const { tabs } = window.__layout132
+      const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+      // Twice: opening one section must not leave its panels in the next.
+      for (let round = 0; round < 2; round++)
+        for (const tab of Object.keys(tabs)) {
+          window.setMainTab(tab)
+          await wait(80)
+          for (const p of tabs[tab].pages) {
+            if (p.button.hidden) continue
+            p.button.click()
+            await wait(120)
+            const at = `${tab} / ${p.name}`
+            if (document.body.dataset.mainTab !== tab) bad.push(`${at}: jumped to another tab`)
+            if (p.button.getAttribute('aria-selected') !== 'true') bad.push(`${at}: not selected`)
+            if (!p.items.some((e) => e.offsetParent && e.offsetHeight > 20))
+              bad.push(`${at}: empty`)
+            const mine = new Set(p.items)
+            const root = tabs[tab].pages[0].items[0].parentNode
+            for (const e of root.children) {
+              const shared = /strat-selector-bar|sub132|jumpNav|view-data-state/.test(e.className)
+              const heading = tab === 'chain' || (tab === 'stocks' && /^(H2|P)$/.test(e.tagName))
+              if (e.offsetParent && e.offsetHeight > 4 && !mine.has(e) && !shared && !heading)
+                bad.push(`${at}: also shows ${e.id || e.className || e.tagName}`)
+            }
+          }
+        }
+      return [...new Set(bad)]
+    })
+    assert.deepEqual(problems, [])
+    assert.deepEqual(page.pageErrors, [])
+    await page.close()
+  })
+}
+
+test('Open Day-by-Day Backtest shows the simulator', async () => {
+  const page = await open(1440, 900)
+  await page.waitForFunction(() => window.__layout132?.tabs.trade)
+  await page.evaluate(() => {
+    window.loadTemplate('Managed 1:4 Call Ratio +300/+700 (3× Stop)')
+    window.openDayWiseBacktest()
+  })
+  await page.waitForFunction(() => document.getElementById('viewBacktest').offsetHeight > 200)
+  assert.equal(await page.locator('#selectedBtPanel').isVisible(), false)
+  await page.close()
+})
+
+test('loading a strategy does not pull you back after you change tab', async () => {
+  const page = await open(1440, 900)
+  await page.waitForFunction(() => window.__layout132?.tabs.trade)
+  const load = (then) =>
+    page.evaluate(async (next) => {
+      window.setUserMode('advanced')
+      window.setMainTab('backtest')
+      const bar = document.getElementById('stratSel-backtest')
+      bar.querySelector('select').value = 'Managed 1:4 Call Ratio +300/+700 (3× Stop)'
+      ;[...bar.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Load').click()
+      if (next) window.setMainTab(next)
+      await new Promise((done) => setTimeout(done, 1500))
+      return document.body.dataset.mainTab
+    }, then)
+  assert.equal(await load('chain'), 'chain')
+  assert.equal(await load(null), 'trade', 'without a tab change, the loaded trade is shown')
+  await page.close()
+})
+
+test('real-price check: the calm-market gate follows the price history', async () => {
+  const page = await open(1440, 900)
+  await page.evaluate(() => window.historyLoadPromise)
+  await page.waitForFunction(() =>
+    /20-day volatility/.test(document.getElementById('gate134')?.textContent || '')
+  )
+  const result = await page.evaluate(() => {
+    const { volatility, gate } = window.__real134
+    const text = () => document.getElementById('gate134').textContent
+    const real = window.historicalCsv
+    const flat = Array.from({ length: 21 }, (_, i) => ({ iso: 'x', spot: 25000 + (i % 2) * 50 }))
+    const wild = Array.from({ length: 21 }, (_, i) => ({ iso: 'x', spot: 25000 + (i % 2) * 500 }))
+    const out = { short: volatility(flat.slice(1)), flat: volatility(flat) }
+    window.historicalCsv = { ...real, observations: flat }
+    gate()
+    out.calm = text()
+    window.historicalCsv = { ...real, observations: wild }
+    gate()
+    out.rough = text()
+    window.historicalCsv = real
+    gate()
+    return out
+  })
+  assert.equal(result.short, null)
+  assert.ok(Math.abs(result.flat - Math.log(25050 / 25000) * Math.sqrt(252)) < 1e-9)
+  assert.match(result.calm, /^Calm: .*buy 1 CE 25,300, sell 4 CE 25,700, buy 3 CE 26,500/)
+  assert.match(result.rough, /^Not calm: no entry/)
+  assert.doesNotMatch(result.rough, /buy 1 CE/)
+  await page.close()
+})

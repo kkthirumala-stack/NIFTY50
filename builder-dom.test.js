@@ -1068,10 +1068,10 @@ test('round 7.1: metric sorts render one flat ranked list across all setups', as
   // never full universe; bucket group headings stay under grouped sorts.
   const top5Names = [
     'Managed 1:4 Call Ratio +300/+700 (3× Stop)',
-    'Managed 1:4 Call Ratio Spread (3× Stop)',
     'Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)',
+    'Managed 1:4 Call Ratio Spread (3× Stop)',
     'Canvas A1: Regime-Gated EM 1:4 Ratio',
-    'Call-OI BE 1:4 + Wing Defined (3× Stop)',
+    'Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)',
   ]
   el(page, '#stratSortBy').value = 'rowPnl'
   T.renderStrategies()
@@ -1192,7 +1192,10 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   setFilter('credit')
   names = rowNames()
   assert.equal(names.length, 3, 'credit shows 3 of the top-5 rows')
-  assert.ok(names.includes('Call-OI BE 1:4 + Wing Defined (3× Stop)'), 'credit Call-OI shown')
+  assert.ok(
+    names.includes('Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)'),
+    'credit CE wing shown'
+  )
   assert.ok(
     !names.includes('Managed 1:4 Call Ratio +300/+700 (3× Stop)'),
     'the debit +300/+700 row hidden by credit'
@@ -1206,16 +1209,16 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
     'the debit +300/+700 row shown by debit'
   )
   assert.ok(
-    !names.includes('Call-OI BE 1:4 + Wing Defined (3× Stop)'),
-    'credit Call-OI hidden by debit'
+    !names.includes('Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)'),
+    'credit CE wing hidden by debit'
   )
   // Margin-based option: exactly one top-5 row passes the lowmargin predicate.
   setFilter('lowmargin')
   names = rowNames()
-  assert.equal(names.length, 1, 'lowmargin matches one of the top-5')
+  assert.equal(names.length, 0, 'lowmargin matches none of the top-5')
   setFilter('highroc')
   names = rowNames()
-  assert.equal(names.length, 4, 'highroc shows 4 of the top-5 rows')
+  assert.equal(names.length, 3, 'highroc shows 3 of the top-5 rows')
   assert.ok(
     names.includes('Managed 1:4 Call Ratio +300/+700 (3× Stop)'),
     '+300/+700 shown by highroc'
@@ -1232,12 +1235,12 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   )
   // Composes with the name filter: the intersection, not a replacement.
   setFilter('credit')
-  T.state.stratNameFilter = 'call-oi'
+  T.state.stratNameFilter = 'smooth'
   T.renderStrategies()
   names = rowNames()
   assert.equal(names.length, 1, 'name filter narrows the credit top-5 list: ' + names.length)
   assert.ok(
-    names.every((n) => n.toLowerCase().includes('call-oi')),
+    names.every((n) => n.toLowerCase().includes('smooth')),
     'every row matches the name filter'
   )
   assert.ok(everyPasses(names, 'credit'), 'every row still passes the Filter select')
@@ -2531,7 +2534,7 @@ test('round 8 (group F): group pills narrow the list to that group; All restores
   const cases = [
     ['longrange', 0, []],
     ['pb', 0, []],
-    ['smooth', 0, []],
+    ['smooth', 1, ['Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)']],
     [
       'managed',
       3,
@@ -2629,56 +2632,16 @@ test('round 8 (group F): Deployable Only shows only Deploy: Yes rows', async () 
         .replace(/&amp;/g, '&')
     ) // adjust66: names HTML-escaped in markup, decode like a browser
   const depYes = (h) => (h.match(/tag-dot dep-yes/g) || []).length
-  // Re-test (build132): +300/+700 and Call-OI are deployable. D1 (74.5%) and
-  // D4 (65.3%) miss the 75% win gate; A1 needs a passing regime day.
-  assert.equal(depYes(html()), 2, 'unfiltered list has 2 Deploy: Yes rows')
+  // Real prices (build134): no strategy clears 30+ trades and a t-score of 2.
+  assert.equal(depYes(html()), 0, 'no row is Deploy: Yes')
   T.state.stratPillFilter = 'deployable'
   T.renderStrategies()
-  assert.equal(rowNames().length, 2, 'deployable shows 2 rows (top-5 deployable set)')
+  assert.equal(rowNames().length, 0, 'deployable is empty')
+  assert.ok(html().includes('No strategies match'), 'empty state shown')
   assert.equal(
     el(page, '#templateCount').textContent,
-    'Showing 2 of 10 setups',
+    'Showing 0 of 10 setups',
     'deployable counter'
-  )
-  assert.equal(depYes(html()), 2, 'every visible row is Deploy: Yes')
-  assert.ok(
-    !/tag-dot dep-(no|unk|none)/.test(html()),
-    'no Deploy: No / Unknown / — row survives the pill'
-  )
-  assert.ok(
-    !rowNames().includes('Managed 1:4 Call Ratio Spread (3× Stop)'),
-    'MG_D1 hidden (win 74.5% below 75% gate)'
-  )
-  assert.ok(
-    rowNames().includes('Call-OI BE 1:4 + Wing Defined (3× Stop)'),
-    'Call-OI wing is deployable'
-  )
-  assert.ok(
-    !rowNames().includes('Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)'),
-    'MG_D4 hidden (win 65.3% below 75% gate)'
-  )
-  assert.ok(
-    !rowNames().includes('Canvas A9: 1:4 + Loss Defense A (LDA)'),
-    'A9 hidden (win 69.4% below 75% gate)'
-  )
-  assert.ok(
-    !rowNames().includes('NIFTY Weekly ATM Short Straddle 9:20'),
-    'weekly straddle hidden (not in top-5)'
-  )
-  assert.ok(
-    !rowNames().includes('Optimized Symmetric 12-Leg (REVERSE - Ratio Wings 1:2)'),
-    'ratio wings hidden (not in top-5)'
-  )
-  // The pill reuses the row's own Deploy signal: every visible row's
-  // deploySignal agrees with its green badge.
-  const byName = new Map([...T.templates, ...T.allBucketRows()].map((t) => [t.name, t]))
-  assert.ok(
-    rowNames().every(
-      (n) =>
-        T.deploySignal(byName.get(n), { vix: null, pcr: 1, ivPct: 0, regime: 'RANGING' }).cls ===
-        'dep-yes'
-    ),
-    'every visible row is dep-yes under the same signal the pill tests'
   )
   // Back to all: the top-5 set returns.
   T.state.stratPillFilter = 'all'
@@ -2760,16 +2723,16 @@ test('round 8 (group F): pills compose with the name filter and with a metric so
   const names = rowNames()
   assert.equal(names.length, 0, 'flat list shows 0 rows under longrange pill + rowPnl sort')
   assert.equal(el(page, '#templateCount').textContent, 'Showing 0 of 10 setups', 'counter counts 0')
-  // deployable + metric sort: flat list of 2 deployable rows, all dep-yes
+  // deployable + metric sort: still empty
   T.state.stratPillFilter = 'deployable'
   T.renderStrategies()
-  assert.equal(rowNames().length, 2, 'deployable flat list has 2 rows (top-5 deployable set)')
+  assert.equal(rowNames().length, 0, 'deployable flat list is empty')
   assert.ok(!/sl-deploy dep-(no|unk|none)/.test(html()), 'flat deployable list has no non-Yes row')
   assert.ok(
     !html().includes('45-DTE Range · ±1000 pts'),
     'no group headings under deployable + metric sort'
   )
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 2 of 10 setups', 'counter counts 2')
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 0 of 10 setups', 'counter counts 0')
   // Reset: all restores the top-5 grouped layout
   el(page, '#stratSortBy').value = 'deploy'
   T.state.stratPillFilter = 'all'
@@ -3073,7 +3036,7 @@ test('round 8 figures: "Most Profitable" badge follows the 100-trade top total (
 // The two rows were validated at 45 DTE on 92 weekly expiries after FULL
 // costs (scripts/test-14-adjustments.js, phase 3 D1/D4) and RE-DERIVED in
 // round 10 under the Monday convention (scripts/round10-conventions.json).
-// D1: +₹12,89,131 / 74.5%; D4: +₹12,50,174 /
+// D1: +₹1,56,879 / 74.5%; D4: +₹1,72,761 /
 // 65.3% (was +₹13,25,889) — below the 75% bar, built with eyes open.
 // dte45Net is the brokerage-only companion (scripts/round10-nets.js /
 // verify-round9-d1.js brokerage-only section, fullCosts:false).
@@ -3104,8 +3067,8 @@ test('round 9 (managed 1:4): D1/D4 rows load with the tested legs and stored fig
   // re-validation under the new convention is its own round.
   const byName = new Map(T.allBucketRows().map((t) => [t.name, t]))
   const stored = {
-    [MG_D1]: { total: 1289131, winPct: 74.5, trades: 98, worst: -147489, dd: 585452 },
-    [MG_D4]: { total: 1250174, winPct: 65.3, trades: 98, worst: -182494, dd: 594187 },
+    [MG_D1]: { total: 156879, winPct: 81.8, trades: 33, worst: -191498, dd: 321876 },
+    [MG_D4]: { total: 172761, winPct: 69.7, trades: 33, worst: -176645, dd: 283943 },
   }
   for (const [name, key] of [
     [MG_D1, 'D1'],
@@ -3274,7 +3237,7 @@ test('round 9 (managed 1:4): Managed pill shows exactly the 2 rows; counter read
   assert.equal(rowNames().length, 5, 'All restores the top-5 list')
 })
 
-test('round 9 (managed 1:4): D4 row renders 65.3% — below the 75% bar, shown as-is', async () => {
+test('round 9 (managed 1:4): D4 row renders 69.7% — below the 75% bar, shown as-is', async () => {
   const storage = new Map()
   const page = makeContext(storage)
   runBuilder(page.ctx)
@@ -3285,8 +3248,8 @@ test('round 9 (managed 1:4): D4 row renders 65.3% — below the 75% bar, shown a
   const seg = (name) => infoFor(page, name)
   const html = seg(MG_D4)
   // The rendered win text, not just the stored field.
-  assert.ok(seg(MG_D4).includes('65.3%'), 'D4 row shows 65.3%')
-  assert.ok(seg(MG_D1).includes('74.5%'), 'D1 row shows 74.5% (validated Monday)')
+  assert.ok(seg(MG_D4).includes('69.7%'), 'D4 row shows 69.7%')
+  assert.ok(seg(MG_D1).includes('81.8%'), 'D1 row shows 81.8% (real prices)')
   assert.ok(html.includes('below the 75% bar'), 'the shortfall is disclosed on the row, not hidden')
   assert.ok(
     seg(MG_D4).includes('<strong>3× stop set on load</strong>'),
@@ -3345,11 +3308,11 @@ test('round 9 (managed 1:4): flat P&L sort puts D1 first overall — the highest
     'Managed 1:4 Call Ratio +300/+700 (3× Stop)',
     '+700 grid row is highest bucket total (adjust19)'
   )
-  assert.equal(bestBucket.dte45FullNet, 1488971, '+700 total +₹14,88,971')
+  assert.equal(bestBucket.dte45FullNet, 384172, '+700 total +₹3,84,172')
   assert.equal(
     T.allBucketRows().find((t) => t.name === MG_D1).dte45FullNet,
-    1289131,
-    'D1 total unchanged +₹12,89,131'
+    156879,
+    'D1 total unchanged +₹1,56,879'
   )
   el(page, '#stratSortBy').value = 'rowPnl'
   T.renderStrategies()
@@ -3461,37 +3424,29 @@ test('round 10 (canvas keepers): A1/A9/A11 rows carry the validated Monday figur
   const a9 = byName.get(CV_A9)
   const a11 = byName.get(CV_A11)
   assert.ok(a1 && a9 && a11, 'all three Canvas Keepers rows exist')
-  // Re-tested to 31-Dec-2026; backtest-saved.test.js recomputes these.
-  assert.equal(a1.dte45FullNet, 700832, 'A1 total')
-  assert.equal(a1.dte45Win, 96.7, 'A1 win rate: the 100% record is broken')
-  assert.equal(a1.dte45Trades, 30, 'A1 30 trades')
-  assert.equal(a1.dte45Worst, -37277, 'A1 worst trade')
-  assert.equal(a1.dte45DD, 37277, 'A1 drawdown')
+  // Real NSE prices; real-prices.test.js compares these with the study.
+  assert.equal(a1.dte45FullNet, 123282, 'A1 total')
+  assert.equal(a1.dte45Win, 100, 'A1 win rate')
+  assert.equal(a1.dte45Trades, 5, 'A1 only 5 trades')
+  assert.equal(a1.dte45Worst, 6494, 'A1 worst trade is a win')
+  assert.equal(a1.dte45DD, 0, 'A1 drawdown')
   assert.equal(JSON.stringify(a1.legs), '[]', 'A1 carries no fixed legs (cross-realm JSON compare)')
   assert.equal(a1.canvasRegime, true, 'A1 is regime-gated')
   // A9 validated Monday figures (enhance round restore).
-  assert.equal(
-    a9.dte45FullNet,
-    278633,
-    'A9 after-full-costs-no-income-tax total matches validated Monday figure'
-  )
-  assert.equal(a9.dte45Win, 69.4, 'A9 win rate 69.4%')
-  assert.equal(a9.dte45Worst, -409653, 'A9 worst trade')
-  assert.equal(a9.dte45DD, 1912770, 'A9 drawdown')
+  assert.equal(a9.dte45FullNet, -59575, 'A9 total on real prices')
+  assert.equal(a9.dte45Win, 69.7, 'A9 win rate 69.7%')
+  assert.equal(a9.dte45Worst, -329860, 'A9 worst trade')
+  assert.equal(a9.dte45DD, 329860, 'A9 drawdown')
   assert.equal(
     JSON.stringify(a9.conditionalLegs),
     JSON.stringify(CV_LDA_SPEC),
     'A9 arms the LDA spec verbatim'
   )
   // A11 split-IV validated Monday figures (enhance round restore).
-  assert.equal(
-    a11.dte45FullNet,
-    304611,
-    'A11 after-full-costs-no-income-tax total matches validated Monday figure'
-  )
-  assert.equal(a11.dte45Win, 79.6, 'A11 win rate 79.6%')
-  assert.equal(a11.dte45Worst, -442272, 'A11 worst trade')
-  assert.equal(a11.dte45DD, 2021785, 'A11 drawdown')
+  assert.equal(a11.dte45FullNet, 20686, 'A11 total on real prices')
+  assert.equal(a11.dte45Win, 81.8, 'A11 win rate 81.8%')
+  assert.equal(a11.dte45Worst, -345804, 'A11 worst trade')
+  assert.equal(a11.dte45DD, 345804, 'A11 drawdown')
   assert.ok(a11.note.includes('TAIL RISK'), 'A11 row states the tail risk')
   assert.equal(
     JSON.stringify(a11.conditionalLegs),
@@ -3504,7 +3459,7 @@ test('round 10 (canvas keepers): A1/A9/A11 rows carry the validated Monday figur
   // handler quotes the name first, so a bare indexOf lands before the
   // name span and a slice to the next span ends before the worst cell.
   const seg = (name) => infoFor(page, name)
-  assert.ok(seg(CV_A1).includes('Worst Loss'), 'A1 has a losing trade, so Worst Loss')
+  assert.ok(seg(CV_A1).includes('Smallest Win'), 'A1 has no losing trade, so Smallest Win')
   assert.equal(
     el(page, '#templateCount').textContent,
     'Showing 5 of 10 setups',
@@ -3689,8 +3644,11 @@ test('round 10 (canvas A1): load builds EM legs on BULL, inspection-only on NO_T
     const savedExpiry29 = T.state.expiry
     T.state.expiry = '21-Dec-2026' // 45 DTE: tenor gate in band
     const yes = T.deploySignal(a1Row, mkt)
+    const proven = T.deploySignal({ ...a1Row, dte45Trades: 40 }, mkt)
+    assert.equal(proven.cls, 'dep-yes', 'Yes once the evidence bar is met')
     T.state.expiry = savedExpiry29
-    assert.equal(yes.cls, 'dep-yes', 'deploy pill is Yes on BULL')
+    assert.equal(yes.cls, 'dep-no', 'too few real trades for a Yes even on BULL')
+    assert.match(yes.text, /only 5 real trades, needs 30/)
     assert.ok(yes.title.includes('BULL'), 'deploy title names the BULL regime')
     T.loadTemplate(CV_A1)
     await flush()
@@ -3999,11 +3957,7 @@ test('fix1 defects 4+5: direction counts sum to the universe; aliases find coded
   T.setStratPill('deployable')
   assert.equal(T.state.stratPillFilter, 'managed', 'deployable toggle keeps group pill')
   assert.equal(T.state.stratDeployableOnly, true)
-  assert.equal(
-    rowNames().length,
-    1,
-    'managed + deployable shows +700 only (D1 74.5% and D4 65.3% miss the 75% gate)'
-  )
+  assert.equal(rowNames().length, 0, 'managed + deployable is empty: none is proven on real prices')
   T.setStratPill('longrange')
   assert.equal(T.state.stratDeployableOnly, true, 'group pill keeps deployable toggle')
   T.setStratPill('deployable')
@@ -5025,11 +4979,11 @@ test('layout6: selector lists all 40 setups grouped with measure-named figures; 
   assert.match(html, /<optgroup label="Long Range 75%\+">/)
   assert.match(
     html,
-    /Long Range 1:4 Call Ratio Spread — \+₹1,30,781 · 82\.7% win \(45-DTE after full costs \(no income tax\), 98 trades\)/
+    /Long Range 1:4 Call Ratio Spread — \+₹20,286 · 84\.8% win \(45-DTE after full costs \(no income tax\), 33 trades\)/
   )
   assert.match(
     html,
-    /\(45-DTE after full costs \(no income tax\), 98 trades\)/,
+    /\(45-DTE after full costs \(no income tax\), 33 trades\)/,
     'library rows name the rolling measure'
   )
   const filtered = T.strategyOptionsHtml('ratio')
@@ -6030,19 +5984,19 @@ test('adjust1: Adjustment Advisor panel + validated labels + portfolio status li
   // D1: validated 3x stop with figures.
   const v = T.adjValidatedFor('Managed 1:4 Call Ratio Spread (3× Stop)')
   assert.equal(v.stopMultiple, 3)
-  assert.match(v.figures, /12,89,131/)
+  assert.match(v.figures, /1,56,879/)
   const holdV = T.adjValidatedFor(CONDOR)
   assert.equal(holdV.hold, true, 'hold condor validated management = hold to expiry')
   assert.match(
     holdV.figures,
-    /Hold to expiry is the tested plan \(\+₹1,06,289 · 41\.8% win, 45-DTE after full costs \(no income tax\), 98 trades\); PT\/stop below are heuristic alternatives, not the validated plan\./
+    /Hold to expiry is the tested plan \(−₹9,799 · 9\.1% win, 45-DTE after full costs \(no income tax\), 33 trades\); PT\/stop below are heuristic alternatives, not the validated plan\./
   )
   T.loadTemplate('Managed 1:4 Call Ratio Spread (3× Stop)')
   await flush()
   T.renderAdjustmentAdvisor()
   html = el(page, '#adjBody').innerHTML
   assert.match(html, /VALIDATED/, 'validated label on D1')
-  assert.match(html, /74\.5%/, 'validated figures shown')
+  assert.match(html, /81\.8%/, 'validated figures shown')
   assert.match(
     html,
     /Validated at ~45 DTE/,
@@ -6141,7 +6095,7 @@ test('adjust3: expiry pin keeps validated identity; strike change downgrades wit
   T.renderAdjustmentAdvisor()
   let html = el(page, '#adjBody').innerHTML
   assert.ok(html.includes(D1), 'advisor still names D1, not Custom legs')
-  assert.match(html, /D1 re-tested: \+₹12,89,131/, 'validated D1 line survives pinning')
+  assert.match(html, /D1 re-tested: \+₹1,56,879/, 'validated D1 line survives pinning')
   assert.match(html, /3×|3x/, 'validated 3x stop, not heuristic 2x')
   assert.ok(!/Custom legs — legs changed/.test(html), 'no downgrade note after pinning')
   // Structural edit: change a strike -> downgrade WITH reason.
@@ -6191,7 +6145,7 @@ test('adjust4: A11 at short DTE renders analysis, graph box, advisor + tenor war
     /CALL: (HOLD|ADJUST|TAKE PROFIT|STOP LOSS|EXIT|DO NOT DEPLOY)/,
     'advisor call renders at short DTE'
   )
-  assert.match(adj, /A11 re-tested: \+₹3,04,611/, 'validated A11 line renders')
+  assert.match(adj, /A11[^<]*\+₹20,686/, 'validated A11 line renders')
   assert.match(adj, /Validated at ~45 DTE/, 'advisor tenor note visible')
   const tenor = el(page, '#tenorWarning')
   assert.equal(tenor.hidden, false, 'tenor warning banner shown')
@@ -6853,7 +6807,7 @@ test('adjust10: selected strategy backtest panel — summary, monthly/day graphs
       'Worst',
       'Max DD',
       'Profit factor',
-      'Stored validated',
+      'Real prices:',
     ]) {
       assert.ok(summary.includes(k), name + ' summary has ' + k)
     }
@@ -6897,9 +6851,7 @@ test('adjust10: selected strategy backtest panel — summary, monthly/day graphs
   await page.ctx.renderSelectedBacktest(rowFor('Canvas A1: Regime-Gated EM 1:4 Ratio'))
   assert.ok(el(page, '#selBtStatus').innerHTML.includes('Not replayable'), 'A1 not replayable note')
   assert.ok(
-    el(page, '#selBtSummary').innerHTML.includes(
-      'Stored validated (45-DTE after full costs (no income tax))'
-    ),
+    el(page, '#selBtSummary').innerHTML.includes('Stored (saved model run, 45-DTE)'),
     'A1 stored figures shown'
   )
   assert.ok(
@@ -7522,7 +7474,7 @@ test('adjust19/70: IV-Rank row deleted; +700 row figures/load/advisor unchanged'
   assert.equal(T.allSetups().length, 10, 'All 10 after adjust70')
   assert.deepEqual(
     [r700.dte45FullNet, r700.dte45Win, r700.dte45Trades, r700.dte45DD, r700.dte45Worst],
-    [1488971, 80.6, 98, 731110, -215794],
+    [384172, 84.8, 33, 243768, -198670],
     '+700 stored figures unchanged'
   )
   assert.ok(
@@ -7531,7 +7483,7 @@ test('adjust19/70: IV-Rank row deleted; +700 row figures/load/advisor unchanged'
   )
   assert.equal(
     rows.find((t) => t.name === 'Managed 1:4 Call Ratio Spread (3× Stop)').dte45FullNet,
-    1289131,
+    156879,
     'D1 unchanged'
   )
   const extra = T.getExtraTemplateStrategies([])
@@ -7728,8 +7680,8 @@ test('adjust21/70: best-strategy-now PB Hedge + managed simulation +700', async 
     '#1',
     'Stored 45-DTE after full costs (no income tax)',
     'FAILED RE-TEST — not ranked',
-    '80.6% win',
-    '74.5% win',
+    '84.8% win',
+    '81.8% win',
     'Load positions',
     'Load + Add to Paper/Portfolio',
     'IV Rank',
@@ -7756,10 +7708,8 @@ test('adjust21/70: best-strategy-now PB Hedge + managed simulation +700', async 
   assert.ok(status.includes('✓ sums match total'), '+700 sums match')
   const summary = el(page, '#selBtSummary').innerHTML
   assert.ok(summary.includes('(computed, managed simulation)'), '+700 win measure labelled')
-  assert.ok(
-    summary.includes('Stored validated (45-DTE after full costs (no income tax))'),
-    '+700 stored beside computed'
-  )
+  assert.ok(summary.includes('Real prices:'), 'real-price result shown beside the model')
+  assert.ok(summary.includes('Stored (saved model run, 45-DTE)'), '+700 stored beside computed')
   assert.ok(
     (el(page, '#selBtMonthlyBody').innerHTML.match(/<tr/g) || []).length >= 10,
     '+700 monthly rows'
@@ -8173,7 +8123,7 @@ test('adjust27: cross-verify fixes — reveal, quarantine, score cap, checklist 
     'quarantine27',
     'Heuristic / legacy panel',
     '10 strategies, walk-forward',
-    "setMainTab('backtest', {hash:true})",
+    "setMainTab('trade', {hash:true})",
     'body[data-mode="beginner"] [data-tier="advanced"]',
     'No secret-entry fields exist in this page',
     'Math.max(25000',
@@ -8241,7 +8191,11 @@ test('adjust29: deploy gates by type — 1:4 allowed at IV share 77, defined ran
     'Managed 1:4 Call Ratio +300/+700 (3× Stop)',
     'Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)',
   ]) {
-    const sig = T.deploySignal(byName.get(name), mktBull)
+    const real = T.deploySignal(byName.get(name), mktBull)
+    assert.equal(real.cls, 'dep-no', name)
+    assert.match(real.text, /not proven on real prices \(t-score \d\.\d\d, needs 2\)/)
+    // With the evidence supplied, only the market gates decide.
+    const sig = T.deploySignal({ ...byName.get(name), dte45T: 2.5 }, mktBull)
     assert.equal(sig.cls, 'dep-yes', name + ' deploy Yes at 40DTE bullish IVshare77: ' + sig.text)
     assert.ok(/warning only|not a block/.test(sig.title), name + ' IV share warning not block')
   }
@@ -8275,7 +8229,7 @@ test('adjust29: deploy gates by type — 1:4 allowed at IV share 77, defined ran
     audit
       .filter((r) => r.cls === 'dep-no')
       .every((r) =>
-        /IV share|VIX|flat|tenor|NO_TRADE|RANGE|calendar|weekly research|video research|below 75% gate|failed its re-test|unprofitable|win unknown/.test(
+        /IV share|VIX|flat|tenor|NO_TRADE|RANGE|calendar|weekly research|video research|below 75% gate|failed its re-test|unprofitable|win unknown|not proven on real prices|real trades, needs 30/.test(
           r.reason
         )
       ),
@@ -8812,7 +8766,7 @@ test('adjust38: duplicate trades deduped, Find Best rank/load, tenor preview loa
     'Weekly entries overlap',
     'duplicate trade(s) removed',
     'COMPUTED = this panel replay',
-    'STORED VALIDATED',
+    'STORED = this same model run',
     'Rank all 10',
     'Load positions',
     'Load preview/paper',
@@ -8913,11 +8867,7 @@ test('adjust40: Call-OI BE both built + POP buckets sorted by backtest profit', 
   assert.equal(T.allSetups().length, 10, 'Showing 21 of 10 setups')
   // Call-OI BE bucket: under top-5 neither Call-OI BE row is in the visible set, so 0 rows.
   setPill('calloi')
-  assert.deepEqual(
-    [...rowNames()],
-    ['Call-OI BE 1:4 + Wing Defined (3× Stop)'],
-    'calloi pill shows the one Call-OI row, now in the top five'
-  )
+  assert.deepEqual([...rowNames()], [], 'calloi pill is empty: that row is outside the top five')
   // Stored figures + management carried, managed sim on.
   const byName = new Map(T.getExtraTemplateStrategies([]).map((s) => [s.name, s]))
   const spread = byName.get('Call-OI BE 1:4 + Wing Defined (3× Stop)')
@@ -8930,7 +8880,7 @@ test('adjust40: Call-OI BE both built + POP buckets sorted by backtest profit', 
       rows.get(spread.name).dte45Win,
       rows.get(spread.name).dte45Trades,
     ],
-    [688223, 76.5, 98],
+    [-4142, 81.8, 33],
     'wing ratio stored'
   )
   assert.ok(rows.get(spread.name).note.includes('GRID-SELECTED'), 'labels travel')
@@ -8951,7 +8901,7 @@ test('adjust40: Call-OI BE both built + POP buckets sorted by backtest profit', 
       'Managed 1:4 Call Ratio Spread (3× Stop)',
       'Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)',
       'Canvas A1: Regime-Gated EM 1:4 Ratio',
-      'Call-OI BE 1:4 + Wing Defined (3× Stop)',
+      'Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)',
     ])
     const expect = T.allSetups()
       .filter((t) => band(t) === pill && top5Names.has(t.name))
@@ -9319,10 +9269,10 @@ test('adjust48: Win >=80% + Profit bucket, others separate, bucket rows included
   }
   const top5Names = new Set([
     'Managed 1:4 Call Ratio +300/+700 (3× Stop)',
-    'Managed 1:4 Call Ratio Spread (3× Stop)',
     'Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)',
+    'Managed 1:4 Call Ratio Spread (3× Stop)',
     'Canvas A1: Regime-Gated EM 1:4 Ratio',
-    'Call-OI BE 1:4 + Wing Defined (3× Stop)',
+    'Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)',
   ])
   let total = 0
   for (const pill of ['win80', 'winother']) {
@@ -9440,7 +9390,7 @@ test('adjust50: A1 payoff preview + inspection load + inline NO_TRADE reason', a
   assert.ok(pv.longStrike < pv.shortStrike, 'bull-side CE strikes ordered')
   const a1 = T.allSetups().find((t) => t.canvasRegime)
   assert.ok(a1, 'A1 row exists')
-  assert.equal(a1.dte45FullNet, 700832, 'stored figure unchanged')
+  assert.equal(a1.dte45FullNet, 123282, 'stored figure unchanged')
   const svg = T.miniPayoffSvg(a1)
   assert.ok(svg.includes('<polyline'), 'mini payoff not blank: ' + svg.slice(0, 80))
   const info = infoFor(page, a1.name)
@@ -9684,7 +9634,7 @@ test('adjust51: auto-load most-profit 45-DTE legs', async () => {
   const TD = page.ctx.__tradeDates51
   const top = TD.mostProfit45Row51()
   assert.ok(top && !top.weeklyResearch, 'top is 45-DTE row')
-  assert.equal(top.dte45FullNet, 1488971, 'Managed +700 top profit')
+  assert.equal(top.dte45FullNet, 384172, 'Managed +700 top profit')
   const loaded = TD.autoLoadMostProfit45()
   await flush()
   assert.equal(loaded.name, top.name, 'auto-loaded top row')
@@ -9713,7 +9663,7 @@ test('adjust52: 1:4 BE at high Call-OI wall rows + anchor kinds', async () => {
   const wing = rows.find((t) => t.name === 'Call-OI BE 1:4 + Wing Defined (3× Stop)')
   assert.deepEqual(
     [wing.dte45FullNet, wing.dte45Win, wing.dte45Trades, wing.dte45DD, wing.dte45Worst],
-    [688223, 76.5, 98, 303165, -134883],
+    [-4142, 81.8, 33, 220614, -118564],
     'wing stored'
   )
   assert.equal(
@@ -9732,8 +9682,8 @@ test('adjust52: 1:4 BE at high Call-OI wall rows + anchor kinds', async () => {
   const shown = [
     ...el(page, '#strategyListItems').innerHTML.matchAll(/sl-name-text">([^<]+)/g),
   ].map((m) => m[1])
-  assert.equal(shown.length, 1, 'calloi pill 1 row under top-5')
-  assert.equal(T.computeDirectionCounts().All, 1, 'direction counts mirror calloi top-5')
+  assert.equal(shown.length, 0, 'the Call-OI row is outside the top five')
+  assert.equal(T.computeDirectionCounts().All, 0, 'direction counts mirror calloi top-5')
   T.state.stratPillFilter = 'all'
   T.renderStrategies()
 })
@@ -9896,8 +9846,13 @@ test('adjust55: credit/profit/gamma tiles, per-day green best red others, take a
     info.includes('/day') || info.includes('Avg profit/day') || info.includes('BEST'),
     'info per-day cell'
   )
-  // per-day math spot check via stored figures: Managed +700 1488971/98/45=338
-  assert.equal(Math.round(1488971 / 98 / 45), 338)
+  // per-day math spot check via stored figures: Managed +700 384172/33/45=259
+  assert.equal(Math.round(384172 / 33 / 45), 259)
+  // Five trades never earn the badge, whatever the average.
+  const best = html.split('class="strategy-tag').filter((x) => x.includes('BEST PER-DAY'))
+  assert.equal(best.length, 1)
+  assert.ok(best[0].includes('+300/+700'), 'badge goes to a row with 30+ trades')
+  assert.ok(html.includes('· 5 trades'), 'trade count shown on the row')
 })
 
 test('adjust56: best legs + PCR details in tables (screenshot wall of text)', async () => {
@@ -10414,7 +10369,7 @@ test('adjust68: Indian Rupees ROI ranking blueprint', async () => {
   assert.ok(Math.abs(ex.roi - 45) < 1e-9)
   assert.ok(Math.abs(ex.ann - 112.4313) < 0.001, 'ann ' + ex.ann)
   // Indian formatting
-  assert.equal(roi.fmtINR(1488971), '₹14,88,971')
+  assert.equal(roi.fmtINR(384172), '₹3,84,172')
   assert.equal(roi.fmtINR(-123456), '−₹1,23,456'.replace('−', '-'))
   assert.equal(roi.fmtINR(100000), '₹1,00,000')
   // boundaries: per-trade r for ann exactly 7 / 15 at 45d
@@ -10486,7 +10441,7 @@ test('adjust68: Indian Rupees ROI ranking blueprint', async () => {
   // stored figure spot-check from same row objects (no drift copy)
   const managed = rows.find((r) => r.name.includes('Managed 1:4 Call Ratio +300/+700'))
   assert.ok(
-    managed && managed.profit === 1488971,
+    managed && managed.profit === 384172,
     'Managed stored total from row object, got ' + (managed && managed.profit)
   )
   // render produces summary + table with Indian format
@@ -10547,7 +10502,7 @@ test('adjust69: rank total/investment/% all strategies + not-required list', asy
     'total #1 is max stored'
   )
   const managed = rows.find((r) => r.name.includes('Managed 1:4 Call Ratio +300/+700'))
-  assert.equal(managed.profit, 1488971)
+  assert.equal(managed.profit, 384172)
   assert.ok(
     byTotal.findIndex((r) => r.name === managed.name) < 3,
     'Managed near top by total, rank ' + (byTotal.findIndex((r) => r.name === managed.name) + 1)
@@ -10682,9 +10637,9 @@ test('adjust70: 30 not-required deleted, 21 remain, saved deleted-name paper tra
     assert.ok(!extra.some((s) => s.name === n), 'deleted absent from backtest universe: ' + n)
   // stored figures unchanged spot-checks
   const byName = new Map(T.allSetups().map((t) => [t.name, t]))
-  assert.equal(byName.get('Managed 1:4 Call Ratio +300/+700 (3× Stop)').dte45FullNet, 1488971)
-  assert.equal(byName.get('Managed 1:4 Call Ratio Spread (3× Stop)').dte45FullNet, 1289131)
-  assert.equal(byName.get('Profit Breakout 0.20 Sell + 2× 0.10 Hedge').dte45FullNet, 106289)
+  assert.equal(byName.get('Managed 1:4 Call Ratio +300/+700 (3× Stop)').dte45FullNet, 384172)
+  assert.equal(byName.get('Managed 1:4 Call Ratio Spread (3× Stop)').dte45FullNet, 156879)
+  assert.equal(byName.get('Profit Breakout 0.20 Sell + 2× 0.10 Hedge').dte45FullNet, -9799)
   // favourites purge: only remaining favourite shows
   T.state.stratPillFilter = 'favorites'
   T.renderStrategies()
@@ -10748,7 +10703,7 @@ test('adjust71: compact list accordion + all-trades + clear adjustments with Loa
   T.selectStrategyTag('Managed 1:4 Call Ratio +300/+700 (3× Stop)')
   list = el(page, '#strategyListItems').innerHTML
   assert.equal((list.match(/strategy-detail71/g) || []).length, 1, 'exactly one expanded')
-  assert.ok(list.includes('14,88,971'), 'expanded stored total same row object')
+  assert.ok(list.includes('3,84,172'), 'expanded stored total same row object')
   assert.ok(list.includes('aria-expanded="true"'), 'aria-expanded true')
   assert.ok(/Load/.test(list), 'Load button in expanded detail')
   assert.equal(
@@ -10756,15 +10711,15 @@ test('adjust71: compact list accordion + all-trades + clear adjustments with Loa
     legsBefore,
     'expanding does not change loaded legs'
   )
-  T.selectStrategyTag('Call-OI BE 1:4 + Wing Defined (3× Stop)')
+  T.selectStrategyTag('Managed 1:4 Call Ratio Spread (3× Stop)')
   list = el(page, '#strategyListItems').innerHTML
   assert.equal(
     (list.match(/strategy-detail71/g) || []).length,
     1,
     'second click collapses first, one open'
   )
-  assert.ok(list.includes('6,88,223'), 'Call-OI stored total in detail')
-  T.selectStrategyTag('Call-OI BE 1:4 + Wing Defined (3× Stop)')
+  assert.ok(list.includes('1,56,879'), 'stored total in detail')
+  T.selectStrategyTag('Managed 1:4 Call Ratio Spread (3× Stop)')
   assert.ok(
     !el(page, '#strategyListItems').innerHTML.includes('strategy-detail71'),
     'click open row collapses'
@@ -10976,7 +10931,7 @@ test('adjust73: backtest ALL vs INDIVIDUAL mode, per-strategy summary, every-tra
     'BE distance pts',
     'Exit trigger',
     '__btMode73',
-    'Simulator — bottom of Backtest',
+    '🎬 Simulator</div>',
     'simDataRange73',
     'Open in bottom simulator',
     '— not run yet',
@@ -11003,7 +10958,7 @@ test('adjust73: backtest ALL vs INDIVIDUAL mode, per-strategy summary, every-tra
   const perHtml = el(page, '#btPerStrat73').innerHTML
   assert.equal((perHtml.match(/data-btstrat73=/g) || []).length, 10, '10 cards rows')
   assert.ok(perHtml.includes('Managed 1:4 Call Ratio +300/+700'), 'managed row')
-  assert.ok(perHtml.includes('14,88,971'), 'stored total beside computed')
+  assert.ok(perHtml.includes('14,88,971'), 'saved model total beside computed')
   assert.ok(perHtml.includes('Canvas A1'), 'A1 row stored-only')
   assert.ok(!perHtml.includes('IV-Rank Selector (Calendar'), 'deleted absent')
   const aggHtml = el(page, '#btAgg73').innerHTML
@@ -11105,7 +11060,7 @@ test('adjust74: history provenance, source counts, quotes-only merge guard, dyna
     'USER-IMPORTED CSV',
     'WEEKLY-expiry fallback',
     "cache: 'no-store'",
-    'saved figures are this same run as of 31-Dec-2026',
+    'STORED = this same model run as of 31-Dec-2026',
     'only days labelled observed are observed closes',
   ])
     assert.ok(src.includes(n), 'needle ' + n)
@@ -11140,7 +11095,7 @@ test('adjust74: history provenance, source counts, quotes-only merge guard, dyna
   assert.ok(setHtml.includes('option-history quotes only'), 'quotes-only named')
   const sumHtml = el(page, '#allTradesSummary71').innerHTML
   assert.ok(sumHtml.includes('98 trades/row'), 'dynamic trades/row')
-  assert.ok(sumHtml.includes('saved figures are this same run'), 'saved figures explained')
+  assert.ok(sumHtml.includes('saved figures are this same model run'), 'saved figures explained')
   // custom full-span is not Full history
   page.ctx.document.getElementById('btPeriod').value = 'custom'
   assert.equal(page.ctx.__btSettings72().isFull, false, 'custom full-span not full')
@@ -12602,9 +12557,12 @@ test('adjust85: weekly measure never 45-DTE, deploy win/profit gate named measur
     chainStale: false,
   }
   assert.equal(
-    T.deploySignal(byName.get('Managed 1:4 Call Ratio +300/+700 (3× Stop)'), mkt).cls,
+    T.deploySignal(
+      { ...byName.get('Managed 1:4 Call Ratio +300/+700 (3× Stop)'), dte45T: 2.5 },
+      mkt
+    ).cls,
     'dep-yes',
-    'Managed 80.6% 45-DTE still Yes'
+    'Yes once the evidence bar is met'
   )
   assert.equal(
     T.deploySignal(byName.get('Profit Breakout 0.20 Sell + 2× 0.10 Hedge'), mkt).cls,
@@ -12620,11 +12578,11 @@ test('adjust85: weekly measure never 45-DTE, deploy win/profit gate named measur
     )
   assert.match(
     T.deploySignal(byName.get('Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)'), mkt).text,
-    /win 65\.3% \(45-DTE after full costs \(no income tax\)\) below 75% gate/
+    /win 69\.7% \(45-DTE after full costs \(no income tax\)\) below 75% gate/
   )
   assert.match(
     T.deploySignal(byName.get('Canvas A9: 1:4 + Loss Defense A (LDA)'), mkt).text,
-    /win 69\.4% \(45-DTE after full costs \(no income tax\)\) below 75% gate/
+    /win 69\.7% \(45-DTE after full costs \(no income tax\)\) below 75% gate|unprofitable/
   )
   assert.match(T.deploySignal(T.templates[0], mkt).text, /win 51\.0% \(rolling\) below 75% gate/)
   assert.match(
