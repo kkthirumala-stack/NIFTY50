@@ -176,10 +176,9 @@ async function fetchOptionChain(symbol = 'NIFTY', expiry = '') {
   } catch (e) {
     console.error('Playwright fetch failed, trying with cookies:', e.message)
 
-    // Fallback: use node-fetch with cookies from browser
+    // Fallback: use Node's fetch with cookies from browser
     if (nseCookies) {
       try {
-        const fetch = (await import('node-fetch')).default
         const headers = {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',

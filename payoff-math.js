@@ -3563,6 +3563,56 @@
       marketOpen: typeof f.marketOpen === 'boolean' ? f.marketOpen : null,
     }
   }
+  /* A saved daily snapshot (scripts/capture-chain-snapshot.js) as an
+     NSE-shaped chain. Returns null if it is malformed, dated in the future,
+     or its expiry has passed. The timestamp is date-only because capture
+     time is not recorded; chainAgeLabel can therefore never call it live. */
+  function chainFromSnapshot(snapshot, now) {
+    const isoRe = /^(\d{4})-(\d{2})-(\d{2})$/
+    const spot = Number(snapshot?.spot)
+    const rows = snapshot?.strikes
+    if (!isoRe.test(snapshot?.date || '') || !isoRe.test(snapshot?.expiry || '')) return null
+    if (!(spot > 0) || !Array.isArray(rows)) return null
+    const nowMs = now instanceof Date ? now.getTime() : Number(now) || Date.now()
+    const today = new Date(nowMs + 5.5 * 3600000).toISOString().slice(0, 10)
+    if (snapshot.date > today || snapshot.expiry < today) return null
+    const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
+    const nseDate = (iso) => {
+      const [, y, m, d] = isoRe.exec(iso)
+      return `${d}-${months[Number(m) - 1]}-${y}`
+    }
+    const expiry = nseDate(snapshot.expiry)
+    const side = (ltp, iv) =>
+      Number(ltp) > 0 ? { lastPrice: Number(ltp), impliedVolatility: Number(iv) || 0 } : undefined
+    const data = rows
+      .filter((r) => Number(r?.strike) > 0)
+      .map((r) => ({
+        expiryDate: expiry,
+        strikePrice: Number(r.strike),
+        CE: side(r.ceLtp, r.ceIv),
+        PE: side(r.peLtp, r.peIv),
+      }))
+      .filter((r) => r.CE || r.PE)
+    if (!data.length) return null
+    // Only the captured expiry has quotes. The following Tuesdays (NIFTY's
+    // weekly expiry day) stay selectable and are model-priced by the caller.
+    const expiryDates = [expiry]
+    const next = new Date(`${snapshot.expiry}T00:00:00Z`)
+    while (expiryDates.length < 10) {
+      next.setUTCDate(next.getUTCDate() + 1)
+      if (next.getUTCDay() === 2 && next - Date.parse(snapshot.expiry) > 3 * 86400000)
+        expiryDates.push(nseDate(next.toISOString().slice(0, 10)))
+    }
+    return {
+      records: {
+        underlyingValue: spot,
+        timestamp: nseDate(snapshot.date),
+        expiryDates,
+        selectedExpiry: expiry,
+        data,
+      },
+    }
+  }
   function markValue(text, source) {
     const s = String(source || '')
     return s === 'model' ||
@@ -5003,6 +5053,7 @@
     isStaleQuote,
     chainAgeLabel,
     chainFreshness105,
+    chainFromSnapshot,
     markValue,
     dashboardAggregate,
     powerBiCsv,

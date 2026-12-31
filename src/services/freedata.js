@@ -12,7 +12,6 @@ const BacktestCore = require('../../backtest-core.js')
 async function getFreeSpot() {
   // 1. Try Yahoo Finance for live free spot (NIFTY)
   try {
-    const fetch = require('node-fetch')
     const resp = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/NIFTY', {
       headers: {
         'User-Agent':

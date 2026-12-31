@@ -20,23 +20,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate:
+    name: Validate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/validation.yml
+
   deploy:
     name: Build and deploy Pages site
+    needs: validate
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+          cache: npm
       - name: Install dependencies
-        run: npm install
+        run: npm ci
+      - name: Warn if the live API is not configured
+        if: vars.NIFTY_API_ORIGIN == ''
+        run: echo "::warning title=No live data::Repo variable NIFTY_API_ORIGIN is not set. The site will only show saved snapshots."
       - name: Build static site (public assets only)
         env:
+          # GitHub Pages compresses responses itself and never serves .gz/.br copies.
+          PAGES_COMPRESS: "0"
           NIFTY_API_ORIGIN: ${{ vars.NIFTY_API_ORIGIN }}
         run: node scripts/build-pages.js _site
       - name: Configure Pages

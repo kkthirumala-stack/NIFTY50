@@ -1,7 +1,6 @@
 'use strict'
 const fs = require('node:fs')
 const path = require('node:path')
-const fetch = require('node-fetch')
 
 ;(async () => {
   const outPath = path.join(__dirname, 'gemini-review-latest.json')
