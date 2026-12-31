@@ -8,6 +8,7 @@ module.exports = [
       'node_modules/**',
       '_site/**',
       '_site-minified/**',
+      '_site-final/**',
       'history/**',
       'snapshots/**',
       'data/**',

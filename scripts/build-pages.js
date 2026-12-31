@@ -23,6 +23,7 @@
  */
 const fs = require('node:fs')
 const path = require('node:path')
+const zlib = require('node:zlib')
 const { minify } = require('html-minifier-terser')
 const { minify: minifyJs } = require('terser')
 
@@ -31,6 +32,7 @@ const OUT = path.resolve(process.argv[2] || path.join(ROOT, '_site'))
 const API_ORIGIN = (process.env.NIFTY_API_ORIGIN || '').replace(/\/$/, '')
 const PAGES_URL = 'https://kkthirumala-stack.github.io/NIFTY50/'
 const MINIFY = process.env.PAGES_MINIFY !== '0'
+const COMPRESS = process.env.PAGES_COMPRESS !== '0'
 
 if (API_ORIGIN && !/^https:\/\/[a-z0-9.-]+$/i.test(API_ORIGIN)) {
   console.error(`NIFTY_API_ORIGIN must be a bare https origin, got: ${API_ORIGIN}`)
@@ -176,10 +178,56 @@ async function copyFile(rel) {
   return fs.statSync(dest).size
 }
 
+// Write .gz and .br copies for every compressible output file so any
+// gzip/brotli-negotiating CDN (Pages via _headers, Render, nginx) can serve
+// pre-compressed bytes without on-the-fly CPU cost.
+function addCompressedCopies() {
+  let n = 0
+  let raw = 0
+  let zipped = 0
+  const walk = (dir) =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+      const full = path.join(dir, d.name)
+      if (d.isDirectory()) return walk(full)
+      if (!/\.(html|js|css|json|csv|txt|svg|xml)$/.test(d.name)) return []
+      return [full]
+    })
+  for (const file of walk(OUT)) {
+    const buf = fs.readFileSync(file)
+    raw += buf.length
+    const gz = zlib.gzipSync(buf, { level: 9 })
+    fs.writeFileSync(`${file}.gz`, gz)
+    const br = zlib.brotliCompressSync(buf, {
+      params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 },
+    })
+    fs.writeFileSync(`${file}.br`, br)
+    zipped += Math.min(gz.length, br.length)
+    n += 1
+  }
+  if (n) {
+    console.log(
+      `  compressed copies: ${n} files, wire size ~${((zipped / raw) * 100).toFixed(0)}% of raw`
+    )
+  }
+}
+
+function writeHeadersFile() {
+  // Security headers for Pages (metas already cover CSP; HTTP-level hardening
+  // here). _headers only affects the Pages deployment, never the local server.
+  const headers = `/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+`
+  fs.writeFileSync(path.join(OUT, '_headers'), headers)
+}
+
 async function main() {
   fs.rmSync(OUT, { recursive: true, force: true })
   fs.mkdirSync(OUT, { recursive: true })
   fs.writeFileSync(path.join(OUT, '.nojekyll'), '')
+  writeHeadersFile()
 
   let total = 0
   const written = []
@@ -228,6 +276,8 @@ async function main() {
       written.push(path.join(dir, name))
     }
   }
+
+  if (COMPRESS) addCompressedCopies()
 
   console.log(
     `Pages site built: ${written.length} files, ${(total / 1048576).toFixed(2)} MB -> ${OUT}`
