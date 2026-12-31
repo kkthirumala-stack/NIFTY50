@@ -165,3 +165,72 @@ test('Start here step 3 opens Backtest from Beginner mode', async () => {
   assert.equal(await page.locator('#ux33BeginnerBlock').isVisible(), false)
   await page.close()
 })
+
+test('header Add Leg opens the leg form, and a huge lot size cannot freeze the page', async () => {
+  const page = await open(1440, 900)
+  await page.click('#addLegBtn')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'chainStrikeSelect')
+  await page.evaluate(() => {
+    window.loadTemplate('Managed 1:4 Call Ratio +300/+700 (3× Stop)')
+    const lot = document.getElementById('lotSize')
+    lot.value = '999999999'
+    lot.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  assert.deepEqual(page.pageErrors, [])
+  await page.close()
+})
+
+test('real option history loads from the .gz a static host serves', async () => {
+  const page = await open(1440, 900)
+  await page.waitForFunction(() => window.__quotesState75?.status === 'ready', null, {
+    timeout: 60000,
+  })
+  assert.ok((await page.evaluate(() => window.__quotesState75.count)) > 600000)
+  await page.close()
+})
+
+test('risk metrics read Indian-grouped amounts and compute correctly', async () => {
+  const page = await open(1440, 900)
+  const read = (text) =>
+    page.evaluate((t) => {
+      const { parse, metrics } = window.__riskMetrics131
+      const parsed = parse(t)
+      return { ...parsed, metrics: parsed.values.length ? metrics(parsed.values) : null }
+    }, text)
+  const values = async (text) => (await read(text)).values
+  assert.deepEqual(await values('1,25,000 -500, 2000,-1500 abc'), [125000, -500, 2000, -1500])
+  assert.deepEqual(await values('1000,-500,2000'), [1000, -500, 2000])
+  assert.deepEqual(await values('1000, -500, 2000, −1500, 500'), [1000, -500, 2000, -1500, 500])
+  assert.deepEqual(await values(''), [])
+  const { metrics } = await read('1000 -500 2000 -1500 500')
+  assert.deepEqual(
+    [metrics.total, metrics.win, metrics.pf, metrics.dd, metrics.var95],
+    [1500, 60, 1.75, 1500, -1500]
+  )
+  await page.close()
+})
+
+for (const [width, height, gutter] of [
+  [1440, 900, 18],
+  [390, 844, 10],
+]) {
+  test(`every tab keeps its gutter and fits the screen at ${width}px`, async () => {
+    const page = await open(width, height)
+    await page.evaluate(() => window.setUserMode('advanced'))
+    const tabs = await page.$$eval('.main-tab', (els) => els.map((e) => e.dataset.mainTab))
+    assert.equal(tabs.length, 13)
+    for (const tab of tabs.filter((t) => t !== 'trade')) {
+      const box = await page.evaluate((t) => {
+        window.setMainTab(t)
+        const lefts = [...document.getElementById(`mainPanel-${t}`).children]
+          .filter((e) => e.offsetParent && e.offsetHeight > 4)
+          .map((e) => e.getBoundingClientRect().left)
+        const root = document.documentElement
+        return { left: Math.min(...lefts), over: root.scrollWidth - root.clientWidth }
+      }, tab)
+      assert.ok(box.left >= gutter - 1, `${tab}: content starts at ${box.left}px`)
+      assert.ok(box.over <= 0, `${tab}: ${box.over}px wider than the screen`)
+    }
+    await page.close()
+  })
+}

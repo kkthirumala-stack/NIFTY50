@@ -297,9 +297,9 @@
             </button>
           </div>
           <p class="text-xs text-gray-400 mt-1">
-            <strong>1:4 Call & Put Ratios</strong> + <strong>Downside Structures</strong> • <strong>Sample-data backtest — not verified history</strong> • <strong>All-6 Leaderboard</strong>
+            <strong>1:4 Call & Put Ratios</strong> + <strong>Downside Structures</strong> • <strong>Sample-data backtest — estimated option prices</strong> • <strong>All-6 Leaderboard</strong>
           </p>
-          <p class="text-[11px] text-rose-300 mt-1">⚠ Backtest figures on this page use a <strong>hardcoded sample, not verified history</strong> (16 of 52 spots disagree with observed NSE closes) and are <strong>not comparable</strong> to the validated 1:4 result — see the data-honesty note in the backtester section.</p>
+          <p class="text-[11px] text-rose-300 mt-1">⚠ Backtest figures on this page use a <strong>small sample</strong> (52 dates, observed NSE closes, unverified volatility) and are <strong>not comparable</strong> to the validated 1:4 result — see the data-honesty note in the backtester section.</p>
         </div>
 
         <div class="bg-gray-900 border border-emerald-500/40 rounded-lg px-3.5 py-2 flex flex-wrap items-center gap-3 min-w-0 max-w-full">
@@ -595,7 +595,7 @@
             Model-priced backtest: Black–Scholes marks on sampled closes (~26/year), overlapping cycles summed into cumulative P&amp;L — indicative only, not traded fills.
           </p>
           <p class="text-[11px] text-rose-300 mt-1">
-            ⚠ Data honesty (12 Dec 2026 audit): the spot/VIX series behind this backtest is a <strong>hardcoded sample, not verified history</strong> — 16 of its 52 spots disagree with observed NSE closes. This page's default structure (BUY CE ATM+100 / SELL 4× CE ATM+~0.85σ) is <strong>not</strong> the validated 1:4 (BUY CE +300 / SELL 4× CE +800), which returned <strong>+₹9,63,327 at 84.8% win (45-DTE after full costs (no income tax), 92 trades)</strong> on real NSE data. Figures here are <strong>not comparable</strong> to that validated result.
+            ⚠ About this data: this backtest samples 52 dates. Its spots are observed NSE closes (17 were corrected on 31 Dec 2026), but its <strong>volatility column is not verified</strong>, so option prices are estimates. Stop-losses fill at the next sampled price, about 15 days apart, so losses can exceed the stop. This page's default structure (BUY CE ATM+100 / SELL 4× CE ATM+~0.85σ) is <strong>not</strong> the validated 1:4 (BUY CE +300 / SELL 4× CE +800), which returned <strong>+₹9,63,327 at 84.8% win (45-DTE after full costs (no income tax), 92 trades)</strong> on real NSE data. Figures here are <strong>not comparable</strong> to that validated result.
           </p>
         </div>
 
@@ -724,20 +724,19 @@
       const n = Math.round(Number(v));
       return Number.isFinite(n) ? (n < 0 ? '-₹' : '₹') + Math.abs(n).toLocaleString('en-IN') : '--';
     };
+    const fmtBe = (list, sep) => list.map((b) => Math.round(b).toLocaleString('en-IN')).join(sep);
     const fmtINRSigned = (v) => {
       const n = Math.round(Number(v));
       return Number.isFinite(n) ? (n < 0 ? '-₹' : '+₹') + Math.abs(n).toLocaleString('en-IN') : '--';
     };
     // =========================================================================
-    // 1. HARDCODED SAMPLE SERIES (2025 & 2026) — NOT verified market data.
-// Phase A audit (12 Dec 2026) checked all 52 spots against the observed
-// NSE closes in chain-data-daily.csv: 16 of 52 disagree by >1 pt (worst
-// 30 Mar 2026: 23,415.60 here vs 22,331.40 observed). The VIX column is
-// unverifiable from our data. Every backtest/leaderboard figure on this
-// page derives from this sample series — treat them as illustrative.
+    // 1. SAMPLE SERIES (2025 & 2026), about two dates a month.
+    // Spots are the observed NSE closes from chain-data-daily.csv (checked by
+    // ratio-page.test.js). The VIX column has no source in this repo, so every
+    // option price derived from it is an estimate.
     // =========================================================================
     let NIFTY_HISTORY = [
-      { year: '2025', date: '01 Jan 2025', spot: 23644.80, vix: 14.45 },
+      { year: '2025', date: '01 Jan 2025', spot: 23742.90, vix: 14.45 },
       { year: '2025', date: '15 Jan 2025', spot: 23213.20, vix: 15.20 },
       { year: '2025', date: '31 Jan 2025', spot: 23508.40, vix: 16.15 },
       { year: '2025', date: '14 Feb 2025', spot: 22929.25, vix: 15.02 },
@@ -763,22 +762,22 @@
       { year: '2025', date: '15 Dec 2025', spot: 26027.30, vix: 10.25 },
       { year: '2025', date: '26 Dec 2025', spot: 26042.30, vix: 9.15 },
       { year: '2025', date: '31 Dec 2025', spot: 26129.60, vix: 9.48 },
-      { year: '2026', date: '02 Jan 2026', spot: 26329.00, vix: 9.85 },
-      { year: '2026', date: '16 Jan 2026', spot: 25840.20, vix: 12.40 },
-      { year: '2026', date: '30 Jan 2026', spot: 25410.50, vix: 14.90 },
-      { year: '2026', date: '16 Feb 2026', spot: 25120.80, vix: 15.65 },
-      { year: '2026', date: '27 Feb 2026', spot: 24680.40, vix: 16.80 },
-      { year: '2026', date: '16 Mar 2026', spot: 23950.15, vix: 19.45 },
-      { year: '2026', date: '30 Mar 2026', spot: 23415.60, vix: 27.89 },
-      { year: '2026', date: '15 Apr 2026', spot: 24180.35, vix: 18.60 },
-      { year: '2026', date: '30 Apr 2026', spot: 24590.75, vix: 15.80 },
-      { year: '2026', date: '15 May 2026', spot: 24210.40, vix: 16.40 },
-      { year: '2026', date: '29 May 2026', spot: 23890.25, vix: 15.89 },
-      { year: '2026', date: '15 Jun 2026', spot: 24340.60, vix: 14.20 },
-      { year: '2026', date: '30 Jun 2026', spot: 24785.90, vix: 13.10 },
-      { year: '2026', date: '15 Jul 2026', spot: 24510.30, vix: 12.85 },
-      { year: '2026', date: '31 Jul 2026', spot: 24190.45, vix: 13.45 },
-      { year: '2026', date: '14 Aug 2026', spot: 24480.70, vix: 12.90 },
+      { year: '2026', date: '02 Jan 2026', spot: 26328.55, vix: 9.85 },
+      { year: '2026', date: '16 Jan 2026', spot: 25694.35, vix: 12.40 },
+      { year: '2026', date: '30 Jan 2026', spot: 25320.65, vix: 14.90 },
+      { year: '2026', date: '16 Feb 2026', spot: 25682.75, vix: 15.65 },
+      { year: '2026', date: '27 Feb 2026', spot: 25178.65, vix: 16.80 },
+      { year: '2026', date: '16 Mar 2026', spot: 23408.80, vix: 19.45 },
+      { year: '2026', date: '30 Mar 2026', spot: 22331.40, vix: 27.89 },
+      { year: '2026', date: '15 Apr 2026', spot: 24231.30, vix: 18.60 },
+      { year: '2026', date: '30 Apr 2026', spot: 23997.55, vix: 15.80 },
+      { year: '2026', date: '15 May 2026', spot: 23643.50, vix: 16.40 },
+      { year: '2026', date: '29 May 2026', spot: 23547.75, vix: 15.89 },
+      { year: '2026', date: '15 Jun 2026', spot: 23853.90, vix: 14.20 },
+      { year: '2026', date: '30 Jun 2026', spot: 23865.75, vix: 13.10 },
+      { year: '2026', date: '15 Jul 2026', spot: 24078.50, vix: 12.85 },
+      { year: '2026', date: '31 Jul 2026', spot: 24383.60, vix: 13.45 },
+      { year: '2026', date: '14 Aug 2026', spot: 24366.00, vix: 12.90 },
       { year: '2026', date: '26 Aug 2026', spot: 24207.75, vix: 13.20 },
       { year: '2026', date: '18 Sep 2026', spot: 23346.40, vix: 11.39 },
       { year: '2026', date: '30 Sep 2026', spot: 22620.45, vix: 13.49 },
@@ -891,7 +890,7 @@
           theta = (-S * this.pdf(d1) * v / (2 * sqrtT) + r * K * Math.exp(-r * T) * this.cnd(-d2)) / 365;
         }
         return {
-          price: Math.max(0.5, Math.round(price * 20) / 20),
+          price: Math.max(0.05, Math.round(price * 20) / 20) /* NSE tick */,
           delta,
           theta,
           vega: (S * sqrtT * this.pdf(d1)) / 100
@@ -1007,25 +1006,37 @@
       const legDtes = legs.map(l => getExpiryDte(l.expiry, dte));
       const minLegDte = legDtes.length ? Math.min(...legDtes) : dte;
       const T = Math.max(1, minLegDte) / 365;
+      const minS = 0;
       // Include the true lower bound of the underlying. Short puts have finite,
       // but potentially very large, losses at spot = 0; scanning only 80–120%
       // of spot understated max loss and could make a dangerous ratio look safe.
-      const minS = 0;
-      const maxS = Math.ceil((spot * 1.20) / 10) * 10;
+      const sdT = iv * Math.sqrt(T);
+      const strikes = legs.map(l => Number(l.strike)).filter(k => k > 0);
+      const maxS = Math.ceil(Math.max(spot * 1.20, Math.max(0, ...strikes) * 1.10) / 10) * 10;
+      const pnlAt = (s) => legs.reduce((sum, leg) => sum + (leg.side === 'BUY' ? 1 : -1)
+        * (calcLegPayoffAtNearestExpiry(leg, s, minLegDte, params) - leg.premium) * leg.qty * lotSize, 0);
+      // Net calls set the slope above the last strike, so the scan keeps going
+      // until the curve has had room to cross zero there.
+      const tailQty = legs.reduce((q, l) => l.type === 'CE' ? q + (l.side === 'BUY' ? l.qty : -l.qty) : q, 0);
+      const edge = pnlAt(maxS);
+      const tailRoom = tailQty !== 0 && edge * tailQty < 0 ? Math.abs(edge / (tailQty * lotSize)) * 1.05 + 500 : 0;
+      const lastS = Math.ceil((maxS + tailRoom) / 10) * 10;
 
-      let maxProfit = -Infinity, maxLoss = Infinity, prevPnL = null;
+      let maxProfit = -Infinity, maxLoss = Infinity, prevPnL = null, prevS = 0;
       const breakevens = [];
-
-      for (let s = minS; s <= maxS; s += 10) {
-        let pnl = 0;
-        legs.forEach(leg => {
-          const sign = leg.side === 'BUY' ? 1 : -1;
-          pnl += sign * (calcLegPayoffAtNearestExpiry(leg, s, minLegDte, params) - leg.premium) * leg.qty * lotSize;
-        });
+      const grid = strikes.filter(k => k % 10 !== 0);
+      for (let s = minS; s <= lastS; s += 10) grid.push(s);
+      grid.sort((x, y) => x - y);
+      for (const s of grid) {
+        const pnl = pnlAt(s);
         maxProfit = Math.max(maxProfit, pnl);
         maxLoss = Math.min(maxLoss, pnl);
-        if (prevPnL !== null && ((prevPnL < 0 && pnl >= 0) || (prevPnL >= 0 && pnl < 0))) breakevens.push(s);
+        if (prevPnL !== null && ((prevPnL < 0 && pnl >= 0) || (prevPnL >= 0 && pnl < 0))) {
+          // Interpolate the crossing instead of rounding it up to the grid.
+          breakevens.push(Math.round((prevS - prevPnL * (s - prevS) / (pnl - prevPnL)) * 100) / 100);
+        }
         prevPnL = pnl;
+        prevS = s;
       }
 
       const netCallQty = legs.filter(l => l.type === 'CE').reduce((a, l) => a + (l.side === 'BUY' ? l.qty : -l.qty), 0);
@@ -1035,46 +1046,22 @@
       // loss is bounded at spot = 0, so it is high-risk but not unlimited.
       const unlimitedLoss   = netCallQty < 0;
 
-      let pop = 0.50;
-      if (breakevens.length === 0) {
-        pop = maxProfit <= 0 ? 0.01 : (maxLoss >= 0 ? 0.99 : 0.50);
-      } else if (breakevens.length === 1) {
-        const z = (Math.log(breakevens[0] / spot) - 0.5 * iv * iv * T) / (iv * Math.sqrt(T));
-        let pnlAbove = 0;
-        legs.forEach(l => {
-          const sign = l.side === 'BUY' ? 1 : -1;
-          pnlAbove += sign * (calcLegPayoffAtNearestExpiry(l, breakevens[0] + 100, minLegDte, params) - l.premium) * l.qty * lotSize;
-        });
-        pop = pnlAbove > 0 ? (1 - BlackScholes.cnd(z)) : BlackScholes.cnd(z);
-      } else if (breakevens.length === 2) {
-        const b0 = Math.min(breakevens[0], breakevens[1]);
-        const b1 = Math.max(breakevens[0], breakevens[1]);
-        const z1 = (Math.log(b0 / spot) - 0.5 * iv * iv * T) / (iv * Math.sqrt(T));
-        const z2 = (Math.log(b1 / spot) - 0.5 * iv * iv * T) / (iv * Math.sqrt(T));
-        const midS = (b0 + b1) / 2;
-        let midPnL = 0;
-        legs.forEach(l => {
-          const sign = l.side === 'BUY' ? 1 : -1;
-          midPnL += sign * (calcLegPayoffAtNearestExpiry(l, midS, minLegDte, params) - l.premium) * l.qty * lotSize;
-        });
-        const insideProb = Math.max(0.01, Math.min(0.99, Math.abs(BlackScholes.cnd(z2) - BlackScholes.cnd(z1))));
-        pop = midPnL >= 0 ? insideProb : (1 - insideProb);
-      } else {
-        const sortedBe = [...breakevens].sort((a, b) => a - b);
-        let prob = 0;
-        const stdDev = spot * iv * Math.sqrt(T);
-        const evalSpot = (s) => legs.reduce((acc, l) => acc + (l.side === 'BUY' ? 1 : -1) * (calcLegPayoffAtNearestExpiry(l, s, minLegDte, params) - l.premium) * l.qty * lotSize, 0);
-        for (let i = 0; i <= sortedBe.length; i++) {
-          const low = i === 0 ? -Infinity : sortedBe[i - 1];
-          const high = i === sortedBe.length ? Infinity : sortedBe[i];
-          const probe = low === -Infinity ? high - Math.max(stdDev, 10) : high === Infinity ? low + Math.max(stdDev, 10) : (low + high) / 2;
-          if (evalSpot(probe) > 0) {
-            const pLow = low === -Infinity ? 0 : BlackScholes.cnd((Math.log(low / spot) - 0.5 * iv * iv * T) / (iv * Math.sqrt(T)));
-            const pHigh = high === Infinity ? 1 : BlackScholes.cnd((Math.log(high / spot) - 0.5 * iv * iv * T) / (iv * Math.sqrt(T)));
-            prob += Math.max(0, pHigh - pLow);
-          }
-        }
-        pop = Math.min(0.99, Math.max(0.01, prob));
+      // POP and EV use a zero-drift lognormal spot at expiry:
+      // ln(S_T/S) ~ N(-sd²/2, sd²). POP sums the profitable ranges between
+      // breakevens; EV integrates the actual payoff.
+      const probBelow = (s) => s <= 0 ? 0 : s === Infinity ? 1 : BlackScholes.cnd((Math.log(s / spot) + 0.5 * sdT * sdT) / sdT);
+      const bounds = [0, ...breakevens, Infinity];
+      let pop = 0, meanPnl = 0;
+      for (let i = 1; i < bounds.length; i++) {
+        const lo = bounds[i - 1], hi = bounds[i];
+        const probe = hi === Infinity ? lo + Math.max(spot * sdT, 10) : (lo + hi) / 2;
+        if (pnlAt(probe) > 0) pop += Math.max(0, probBelow(hi) - probBelow(lo));
+      }
+      const STEPS = 600, dz = 12 / STEPS;
+      for (let i = 0; i < STEPS; i++) {
+        const z = -6 + (i + 0.5) * dz;
+        const weight = BlackScholes.pdf(z) * dz;
+        meanPnl += weight * pnlAt(spot * Math.exp(sdT * z - 0.5 * sdT * sdT));
       }
       pop = Math.min(0.99, Math.max(0.01, pop));
 
@@ -1087,7 +1074,7 @@
       const estCharges = estimate2026Charges(legs, lotSize); // entry-only KPI
       const expectedExitMarks = legs.map((leg) => calcLegPayoffAtNearestExpiry(leg, spot, minLegDte, params));
       const roundTripCharges = estimate2026Charges(legs, lotSize, expectedExitMarks);
-      const ev = Math.round((pop * finiteMaxProf) - ((1 - pop) * finiteMaxLoss * 0.70) - roundTripCharges);
+      const ev = Math.round(meanPnl - roundTripCharges);
 
       return {
         maxProfit: unlimitedProfit ? 'Unlimited' : Math.round(maxProfit),
@@ -1335,7 +1322,7 @@
             </div>
             <p class="text-[11px] text-gray-300 mt-1.5 font-medium truncate">${legStr}</p>
             <div class="grid grid-cols-3 gap-2 mt-2.5 pt-2 border-t border-gray-800 text-xs">
-              <div><span class="text-gray-500 block text-[11px]">Breakeven(s)</span><strong class="text-amber-300">${c.evalRes.breakevens.join(' / ') || 'None'}</strong></div>
+              <div><span class="text-gray-500 block text-[11px]">Breakeven(s)</span><strong class="text-amber-300">${fmtBe(c.evalRes.breakevens, ' / ') || 'None'}</strong></div>
               <div><span class="text-gray-500 block text-[11px]">Max P / L</span><strong class="text-emerald-400">${mp}</strong> / <strong class="text-rose-400">${ml}</strong></div>
               <div><span class="text-gray-500 block text-[11px]">POP / Net EV (model est.)</span><strong class="text-white">${(c.evalRes.pop * 100).toFixed(1)}%</strong> | <strong class="text-blue-400">${fmtINRSigned(c.evalRes.ev)}</strong></div>
             </div>
@@ -1356,7 +1343,7 @@
             <p class="text-[11px] text-gray-300 mt-1.5 truncate">${legStr}</p>
             <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-gray-800 text-[11px]">
               <span class="text-gray-400">Peak: <strong class="text-emerald-400">${mp}</strong></span>
-              <span class="text-gray-400">BE: <strong class="text-amber-300">${c.evalRes.breakevens.join('/') || '-'}</strong></span>
+              <span class="text-gray-400">BE: <strong class="text-amber-300">${fmtBe(c.evalRes.breakevens, ' / ') || '-'}</strong></span>
             </div>
           </div>
         `;
@@ -1433,7 +1420,7 @@
       const aggMark = activeLegs.some(l => (l.premiumSource || 'model') === 'model') ? '~' : '';
       document.getElementById('kpiMaxProfit').textContent = typeof res.maxProfit === 'number' ? aggMark + fmtINR(res.maxProfit) : res.maxProfit;
       document.getElementById('kpiMaxLoss').textContent = typeof res.maxLoss === 'number' ? aggMark + fmtINR(res.maxLoss) : res.maxLoss;
-      document.getElementById('kpiBreakevens').textContent = res.breakevens.length ? res.breakevens.join(' / ') : 'None';
+      document.getElementById('kpiBreakevens').textContent = res.breakevens.length ? fmtBe(res.breakevens, ' / ') : 'None';
       document.getElementById('kpiPopEv').textContent = `${(res.pop * 100).toFixed(1)}% | ${fmtINRSigned(res.ev)}`;
 
       document.getElementById('greekDelta').textContent = '~' + netDelta.toFixed(2);
@@ -1631,7 +1618,8 @@
           dayPath.push(`D${s * 15}: ${fmtINRSigned(tradePnl)}`);
 
           if (tradePnl <= -slCap) {
-            tradePnl = -Math.round(slCap);
+            // Prices are ~15 days apart, so the stop fills at the observed
+            // loss. Booking the cap itself would hide every gap past it.
             exitRow = dayRow;
             exitTag = ' (SL)';
             break;

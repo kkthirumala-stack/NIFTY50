@@ -13609,7 +13609,10 @@ test('adjust88: backtest audit — deleted rows out of every universe, CSV negat
     '20 replayable cards',
   ])
     assert.ok(!src.includes(bad), 'stale gone: ' + bad)
-  assert.ok(hist.includes('quotes-only guard at the source'), 'historical-data guard')
+  assert.ok(
+    hist.includes('Quotes only: option history must never expand the backtest'),
+    'historical-data guard'
+  )
   assert.ok(
     src.includes('adjust88 10 options, deleted excluded'),
     'btSelect25 source guard (late script not in harness)'

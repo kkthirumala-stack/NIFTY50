@@ -40,8 +40,9 @@ test('enhance2: all pages inline scripts parse; r = 6.5% everywhere', () => {
 test('enhance2 R-1/R-2/R-3: ratio page honesty labels', () => {
   const s = read('Nifty_50_1-4_Ratio_Strategy_Builder.html')
   assert.doesNotMatch(s, /VERIFIED 2025/)
-  assert.match(s, /hardcoded sample, not verified history/i)
-  assert.match(s, /16 of its 52 spots disagree/)
+  // Spots are checked against observed closes in ratio-page.test.js.
+  assert.match(s, /volatility column is not verified/)
+  assert.match(s, /losses can exceed the stop/)
   assert.match(s, /not<\/strong> the validated 1:4/)
   assert.match(
     s,
@@ -122,11 +123,11 @@ test('enhance3: portfolio Total = Realized when no open trades; paper labelled',
 test('enhance3: ratio honesty at top + sign-before-rupee formatting', () => {
   const s = read('Nifty_50_1-4_Ratio_Strategy_Builder.html')
   assert.doesNotMatch(s, /2026 & 2025 Historical Backtest/)
-  assert.match(s, /Sample-data backtest — not verified history/)
+  assert.match(s, /Sample-data backtest — estimated option prices/)
   // Short honesty line sits under the header, before the backtester section.
   const topNote = s.indexOf('Backtest figures on this page use a')
   assert.ok(topNote > 0 && topNote < s.indexOf('Strategy Backtester:'), 'honesty line near top')
-  assert.match(s, /hardcoded sample, not verified history<\/strong> \(16 of 52 spots/)
+  assert.match(s, /small sample<\/strong> \(52 dates, observed NSE closes, unverified volatility\)/)
   // No +₹${...} / sign-after-₹ patterns remain for signed money.
   assert.doesNotMatch(s, /\+₹\$\{/)
   assert.doesNotMatch(s, />= 0 \? '\+' : ''\}₹/)
