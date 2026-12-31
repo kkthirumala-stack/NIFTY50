@@ -1,3 +1,5 @@
+> **Superseded.** The figures here were not re-run on 31-Dec-2026. See [BACKTEST_RETEST.md](BACKTEST_RETEST.md).
+
 # Grok A/B — Managed 1:4 +300/+700 management variants
 
 Research only. **No stored figure changed**; stored Managed +300/+700

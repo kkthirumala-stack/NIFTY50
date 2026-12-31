@@ -240,3 +240,91 @@ for (const [width, height, gutter] of [
     await page.close()
   })
 }
+
+for (const [width, height] of [
+  [1440, 900],
+  [1025, 768],
+  [390, 844],
+]) {
+  test(`every section of every tab fits in two screens at ${width}px`, async () => {
+    const page = await open(width, height)
+    await page.evaluate(() => {
+      window.setUserMode('advanced')
+      window.loadTemplate('Managed 1:4 Call Ratio +300/+700 (3× Stop)')
+    })
+    await page.waitForFunction(
+      () =>
+        window.__layout132?.tabs.trade &&
+        window.__layout132.tabs.stocks &&
+        window.__layout132.tabs.more
+    )
+    const tabs = await page.$$eval('.main-tab', (els) => els.map((e) => e.dataset.mainTab))
+    for (const tab of tabs) {
+      await page.evaluate((t) => window.setMainTab(t), tab)
+      const count = await page.evaluate((t) => window.__layout132.tabs[t]?.pages.length || 1, tab)
+      for (let i = 0; i < count; i++) {
+        const seen = await page.evaluate(
+          async ([t, n]) => {
+            const { tabs: all, show, fit } = window.__layout132
+            if (all[t]) show(t, n, true)
+            await new Promise((done) => setTimeout(done, 250))
+            fit()
+            const root = document.documentElement
+            const panel = document.getElementById(`mainPanel-${t}`)
+            const nav = all[t]?.nav
+            const active = nav
+              ? all[t].pages.filter((p) => p.button.getAttribute('aria-selected') === 'true')
+              : []
+            return {
+              name: all[t]?.pages[n].name || t,
+              height: root.scrollHeight,
+              over: root.scrollWidth - root.clientWidth,
+              shown: panel.offsetHeight,
+              active: active.length,
+              navAbove:
+                !nav ||
+                !all[t].pages[n].items[0].offsetParent ||
+                nav.getBoundingClientRect().top <=
+                  all[t].pages[n].items[0].getBoundingClientRect().top,
+            }
+          },
+          [tab, i]
+        )
+        const at = `${tab} / ${seen.name}`
+        assert.ok(seen.height <= 2 * height, `${at}: ${seen.height}px is more than two screens`)
+        assert.ok(seen.over <= 0, `${at}: ${seen.over}px wider than the screen`)
+        assert.ok(seen.shown > 60, `${at}: empty`)
+        assert.ok(seen.navAbove, `${at}: section buttons sit below the content`)
+        if (count > 1) assert.equal(seen.active, 1, `${at}: one active section`)
+      }
+    }
+    assert.deepEqual(page.pageErrors, [])
+    await page.close()
+  })
+}
+
+test('a link into a hidden section opens that section', async () => {
+  const page = await open(1440, 900)
+  await page.evaluate(() => window.setUserMode('advanced'))
+  await page.waitForFunction(
+    () => window.__layout132?.tabs.trade && window.__layout132.tabs.optimizer
+  )
+  for (const id of ['allTrades71', 'roiRank68', 'adjustmentAdvisorPanel', 'positionsPanel']) {
+    const visible = await page.evaluate((x) => {
+      window.setMainTab('trade')
+      const el = document.getElementById(x)
+      el.scrollIntoView()
+      return el.offsetParent !== null
+    }, id)
+    assert.ok(visible, id)
+  }
+  const opened = await page.evaluate(async () => {
+    window.setMainTab('optimizer')
+    const d = document.getElementById('section-algo')
+    d.scrollIntoView()
+    await new Promise((done) => setTimeout(done, 100))
+    return d.open && d.offsetParent !== null
+  })
+  assert.ok(opened)
+  await page.close()
+})

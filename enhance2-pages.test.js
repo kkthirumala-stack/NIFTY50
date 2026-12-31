@@ -46,7 +46,7 @@ test('enhance2 R-1/R-2/R-3: ratio page honesty labels', () => {
   assert.match(s, /not<\/strong> the validated 1:4/)
   assert.match(
     s,
-    /\+₹9,63,327 at 84\.8% win \(45-DTE after full costs \(no income tax\), 92 trades\)/
+    /\+₹1,30,781 at 82\.7% win \(45-DTE after full costs \(no income tax\), 98 trades\)/
   )
   assert.match(s, /not comparable/)
   // OI: default off, model-labelled datasets.
