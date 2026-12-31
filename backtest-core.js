@@ -1407,5 +1407,53 @@
     return plan;
   }
 
-  return { isoDay, autoAdjDecision63, planAutoAdjustments63, historicalTrades, rollingTrades, parseCsv, mergeHistoricalData, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt, quotesFromSnapshots, reanchorLegs, generateWeeklyExpiries, resolveTradeLegExpiry, nextUniqueName, dedupeWeeklyExpiries, annotateMarkIv, ivIssue59, quotePlausible59 };
+  /**
+   * Compute institutional risk/return metrics from an array of trade P&Ls or { pnl } objects.
+   */
+  function backtestMetrics(trades) {
+    const list = Array.isArray(trades) ? trades : [];
+    const pnls = list.map((t) => (typeof t === 'number' ? t : Number(t && (t.pnl ?? t.netPnl ?? t.net))))
+      .filter((v) => Number.isFinite(v));
+    const n = pnls.length;
+    if (!n) {
+      return { count: 0, totalPnl: 0, winRate: 0, profitFactor: 0, expectancy: 0, maxDrawdown: 0, sharpe: 0, calmar: 0, avgWin: 0, avgLoss: 0, maxConsecutiveLosses: 0 };
+    }
+    let totalPnl = 0, wins = 0, losses = 0, grossWin = 0, grossLoss = 0;
+    let equity = 0, peak = 0, maxDrawdown = 0, consecLoss = 0, maxConsecutiveLosses = 0;
+    for (const p of pnls) {
+      totalPnl += p;
+      equity += p;
+      if (equity > peak) peak = equity;
+      const dd = peak - equity;
+      if (dd > maxDrawdown) maxDrawdown = dd;
+      if (p > 0) {
+        wins++;
+        grossWin += p;
+        consecLoss = 0;
+      } else if (p < 0) {
+        losses++;
+        grossLoss += Math.abs(p);
+        consecLoss++;
+        if (consecLoss > maxConsecutiveLosses) maxConsecutiveLosses = consecLoss;
+      }
+    }
+    const mean = totalPnl / n;
+    const variance = pnls.reduce((acc, p) => acc + (p - mean) ** 2, 0) / n;
+    const std = Math.sqrt(variance);
+    return {
+      count: n,
+      totalPnl,
+      winRate: (wins / n) * 100,
+      profitFactor: grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? Infinity : 0),
+      expectancy: mean,
+      maxDrawdown,
+      sharpe: std > 0 ? mean / std : 0,
+      calmar: maxDrawdown > 0 ? totalPnl / maxDrawdown : (totalPnl > 0 ? Infinity : 0),
+      avgWin: wins > 0 ? grossWin / wins : 0,
+      avgLoss: losses > 0 ? grossLoss / losses : 0,
+      maxConsecutiveLosses
+    };
+  }
+
+  return { isoDay, autoAdjDecision63, planAutoAdjustments63, historicalTrades, rollingTrades, parseCsv, mergeHistoricalData, historicalTrade, spotOnOrBefore, spotAtDate, scenario, monteCarlo, monteCarloSummary, price, defaultRange, optionQuoteAt, quotesFromSnapshots, reanchorLegs, generateWeeklyExpiries, resolveTradeLegExpiry, nextUniqueName, dedupeWeeklyExpiries, annotateMarkIv, ivIssue59, quotePlausible59, backtestMetrics };
 });
