@@ -2118,9 +2118,9 @@ test('adjust95: incomplete future expiry never settles at last close; price floo
   const fs95 = require('node:fs')
   const path95 = require('node:path')
   const hist = parseCsv(fs95.readFileSync(path95.join(__dirname, 'chain-data-daily.csv'), 'utf8'))
-  assert.equal(hist.observations.length, 485)
+  assert.equal(hist.observations.length, 489)
   assert.equal(
-    historicalTrade(hist.observations, '2026-12-22', 45, 0),
+    historicalTrade(hist.observations, '2027-01-05', 45, 0),
     null,
     'future expiry incomplete'
   )
@@ -2130,13 +2130,13 @@ test('adjust95: incomplete future expiry never settles at last close; price floo
     ['SELL', 'CE', 800, 4],
   ])
   assert.ok(
-    roll.trades.every((t) => t.expiry <= '2026-12-18'),
+    roll.trades.every((t) => t.expiry <= '2026-12-31'),
     'rolling never settles future expiry'
   )
-  assert.equal(roll.trades.at(-1).expiry, '2026-12-15')
+  assert.equal(roll.trades.at(-1).expiry, '2026-12-29')
   const ht = historicalTrades(hist, { strategy: 'short_straddle' })
   assert.ok(
-    ht.every((t) => t.expiry <= '2026-12-18'),
+    ht.every((t) => t.expiry <= '2026-12-31'),
     'historicalTrades same guard'
   )
   // intrinsic/tick floor: pre-expiry far OTM floored at tick, expiry exact intrinsic (0)

@@ -9036,7 +9036,7 @@ test('adjust42 Duck: context fields, recents, validation, favourites empty, auto
     'maxProfitUnlimited',
     'None in range — front/short-DTE model basis',
     'normal zero-drift',
-    'Build adjust125',
+    'Build adjust127',
     '__callOiAnchor42',
     'any side — not necessarily support',
   ])
@@ -9053,7 +9053,7 @@ test('adjust43 Duck verify: tbody, managed note, PCR single path, context, score
     '#selBtTradesBody',
     'stopLossPct / 100',
     'single oiContext definition',
-    'Build adjust125',
+    'Build adjust127',
     '__adjust43',
     'data-recent43',
     'aria-modal',
@@ -9087,7 +9087,7 @@ test('adjust44 live caveats: enhancements refresh, health stale, stale A1 load d
     'auto-refreshes every 60s while visible',
     'Load unavailable — gate',
     'regime data stale',
-    'Build adjust125',
+    'Build adjust127',
     'adjust97',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9156,7 +9156,7 @@ test('adjust45 Duck transcription data-trust/design (screenshot NOT uploaded)', 
     'consensus not labelled validated'
   )
   assert.ok(html.includes('synthetic formula — not market data'), 'surface synthetic labelled')
-  assert.ok(html.includes('Build adjust125'), 'build stamp')
+  assert.ok(html.includes('Build adjust127'), 'build stamp')
   assert.ok(html.includes('disabled-reason45'), 'visible disabled reasons')
   assert.ok(html.includes("formatValue: (v) => v.toFixed(1) + '%'"), 'dashboard % formatter')
   assert.ok(!html.includes('winRate * 1000'), 'no x1000 win-rate hack')
@@ -9175,7 +9175,7 @@ test('adjust46 critique: stale badge/truth row, KPI condense, beginner, anchor',
     'More market data',
     'anchorNote46',
     'Unavailable — no futures feed',
-    'Build adjust125',
+    'Build adjust127',
     'adjust97',
     'Expected range = spot',
     'PCR (OI) = total put OI',
@@ -9307,7 +9307,7 @@ test('adjust47 feedback loop: null PCR, stale deploy, IST regime, reversible gat
     'Date.now()+5.5*3600*1000',
     'b.disabled=false',
     'HV/IV history through',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -9385,7 +9385,7 @@ test('adjust49: stale label fresh window, direction counts cross pills, computed
     'within fresh window; regime/IV-Rank as of last close, not live',
     'remaining Call-OI BE 1:4 Wing row run WITH their tested management',
     'Weekly Strangle and Call-OI Bear Call Spread rows were deleted',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -9432,7 +9432,7 @@ test('adjust50: A1 payoff preview + inspection load + inline NO_TRADE reason', a
     'Load A1 preview for inspection',
     'INSPECTION ONLY, DO NOT DEPLOY',
     'Canvas NO_TRADE today',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -9640,7 +9640,7 @@ test('adjust51: weekly strangle bucket rows, deploy No, measure label', async ()
     'weeklyResearch',
     'Long Range 1:4 Call Ratio Spread',
     'not deploy-validated',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -9724,7 +9724,7 @@ test('adjust52: 1:4 BE at high Call-OI wall rows + anchor kinds', async () => {
     'Call-OI BE 1:4 + Wing Defined (3× Stop)',
     'ratio14wing',
     'BE at Call-OI wall',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -9773,7 +9773,7 @@ test('adjust53: plain 1:4 loads BE anchored to Call-OI wall (screenshot BE26845)
     'BE anchored to Call-OI wall',
     'wall-anchored legs are not separately backtested',
     'preview = load',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -9833,7 +9833,7 @@ test('adjust54: bucket list most-to-least profit + stale 44 count fixed to 50', 
     'most \\u2192 least profit',
     'Search 10 setups',
     'all 10 ranked',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -9895,7 +9895,7 @@ test('adjust55: credit/profit/gamma tiles, per-day green best red others, take a
     'perDay55',
     'BEST PER-DAY',
     'avg profit/day',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -9937,7 +9937,7 @@ test('adjust56: best legs + PCR details in tables (screenshot wall of text)', as
     '<th scope="col">Leg</th>',
     'Net (per set)',
     'Avg profit/day',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -10001,7 +10001,7 @@ test('adjust57: below payoff only loaded trade + adjustment trades table', async
     'loaded-only57',
     'Show all ranked',
     'Loaded row only',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -10050,7 +10050,7 @@ test('adjust58: adjustment table exact leg and price buy/sell', async () => {
     'closeAll71',
     'hedgeLeg71',
     'Roll weekly hedge',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -10088,7 +10088,7 @@ test('adjust59: daily marks reliable + previous-month loss adjustment panel', as
     'observed trading days only; unreliable IV labelled',
     'exactDay59',
     'markIv',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -10113,7 +10113,7 @@ test('adjust60: 2:3 vs 1:4 + channel strategies research panel', async () => {
     'TOS 1:3:2 Put Ladder',
     'TRAP: high win, loses',
     'no 2:3 row is built',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -10134,7 +10134,7 @@ test('adjust61: adjustment trades in simulation + secret fields disabled', async
     'no adjustment',
     'No secret-entry fields exist in this page',
     'No secret-entry fields (broker/feed credentials never collected)',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -10174,7 +10174,7 @@ test('adjust62: TOS video strategy row + backtest panel, Deploy No', async () =>
     'Deploy: No — video research',
     'All 5',
     'Managed 1:4 3',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -10199,7 +10199,7 @@ test('adjust63: auto adjustment trades in paper live + backtest', async () => {
     'planAutoAdjustments63',
     'autoAdjDecision63',
     'Paper only — no real order is placed',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -10228,7 +10228,7 @@ test('adjust64: free-AI feedback + left empty space full width', async () => {
     'axisClipped64',
     'SELECTED ≠ LOADED',
     'other ranked row hidden',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -10254,7 +10254,7 @@ test('adjust65: free-AI remaining — pill axes, tag wrap, disabled reasons, nes
     'Load legs first to export',
     '__syncDisabledReasons65',
     'reason never tooltip-only',
-    'Build adjust125',
+    'Build adjust127',
     // user commits 9bcdb11/68f9822 on adjust65 (preserved in adjust66 base):
     '.pill-axis65.active',
     'data-dis-reason65-id',
@@ -10296,7 +10296,7 @@ test('adjust66: adjust44 stale wiring deterministic + innerHTML hardening', asyn
     'share-link expiry is attacker-controlled',
     'imported events untrusted',
     'stored trades are untrusted input',
-    'Build adjust125',
+    'Build adjust127',
     'pfEsc(s.name)',
     'pfEsc(e.notes)',
     'pfEsc(rec.error',
@@ -10347,7 +10347,7 @@ test('adjust67: paper payoff bottom + robo + tab groups', async () => {
     '>Analyze</span>',
     '>Tools</span>',
     '>Manage</span>',
-    'Build adjust125',
+    'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
@@ -10415,7 +10415,7 @@ test('adjust68: Indian Rupees ROI ranking blueprint', async () => {
     'Exactly benchmark = DO NOT, exactly target = REVIEW',
     'win &lt;75% at best',
     'capital freed if dropped',
-    'Build adjust125',
+    'Build adjust127',
     'allSetups68',
     'cardMarginValue68',
     '__roi68',
@@ -10549,7 +10549,7 @@ test('adjust69: rank total/investment/% all strategies + not-required list', asy
     'Showing ',
     'strategies (decision/measure filter)',
     'per ₹1,00,000 invested',
-    'Build adjust125',
+    'Build adjust127',
     'same banked total as auto-adjust ledger',
     'Banked total (same value included in Paper payoff graph)',
     'one trade, two labelled bases, not two truths',
@@ -10631,7 +10631,7 @@ test('adjust69: rank total/investment/% all strategies + not-required list', asy
 test('adjust70: 30 not-required deleted, 21 remain, saved deleted-name paper trade still renders', async () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   for (const x of [
-    'Build adjust125',
+    'Build adjust127',
     'All 10',
     'Run ALL — 9 replay + A1 stored',
     'Deleted rows (incl. Weekly, Call-OI Bear Call, Long Range 10-Leg) are not replayed',
@@ -10751,7 +10751,7 @@ test('adjust71: compact list accordion + all-trades + clear adjustments with Loa
   const T = page.ctx.__TEST__
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   for (const n of [
-    'Build adjust125',
+    'Build adjust127',
     'strategy-detail71',
     'allTrades71',
     'WEEKLY HEDGE adjustments',
@@ -10808,7 +10808,7 @@ test('adjust71: compact list accordion + all-trades + clear adjustments with Loa
   const cardTrades = at.perStrategy.filter((x) => !x.isVariant).reduce((a, x) => a + x.trades, 0)
   const varTrades = at.perStrategy.filter((x) => x.isVariant).reduce((a, x) => a + x.trades, 0)
   assert.equal(at.rows.length, cardTrades + varTrades, 'trade count = sum per-row')
-  assert.ok(cardTrades === 864 && varTrades === 0, '9 replay cards, no variant trades')
+  assert.ok(cardTrades === 882 && varTrades === 0, '9 replay cards, no variant trades')
   assert.equal(
     at.perStrategy.find((x) => /Canvas A1:/.test(x.name)).trades,
     0,
@@ -10907,7 +10907,7 @@ test('adjust72: all-trades window named + full-history default, margin bases, Sh
   const T = page.ctx.__TEST__
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   for (const n of [
-    'Build adjust125',
+    'Build adjust127',
     'Full history (all observed data)',
     'allTradesFull72',
     'allTradesSettings72',
@@ -10949,10 +10949,10 @@ test('adjust72: all-trades window named + full-history default, margin bases, Sh
   assert.equal(st.obs, obs.length, 'obs count named')
   await page.ctx.__allTrades71.run()
   const at = page.ctx.__allTrades71
-  assert.equal(at.rows.length, 864, 'full-history rows reconcile live repo CSV (485 obs, 96/row)')
+  assert.equal(at.rows.length, 882, 'full-history rows reconcile live repo CSV (489 obs, 98/row)')
   assert.equal(
     Math.round(at.rows.reduce((a, r) => a + r.tr.pnl, 0)),
-    2814515,
+    3729634,
     'full-history total reconcile live repo CSV (adjust95 actual 46/47-DTE entry pricing; was 2261389 at nominal 45)'
   )
   assert.ok(
@@ -10960,7 +10960,7 @@ test('adjust72: all-trades window named + full-history default, margin bases, Sh
     'settings line full'
   )
   assert.ok(el(page, '#allTradesSettings72').innerHTML.includes(obs.at(-1).iso), 'data as-of named')
-  assert.ok(el(page, '#allTradesSummary71').innerHTML.includes('96 trades/row'), 'trades/row named')
+  assert.ok(el(page, '#allTradesSummary71').innerHTML.includes('98 trades/row'), 'trades/row named')
   assert.ok(el(page, '#allTradesSummary71').innerHTML.includes('sums match'), 'sums match full')
   // partial window labelled not full (settings only, no rerun needed)
   page.ctx.document.getElementById('btPeriod').value = '1y'
@@ -10988,7 +10988,7 @@ test('adjust73: backtest ALL vs INDIVIDUAL mode, per-strategy summary, every-tra
   await flush()
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   for (const n of [
-    'Build adjust125',
+    'Build adjust127',
     'btMode73',
     'All cards (10 · 9 replay + A1 stored)',
     'Individual strategy',
@@ -11026,7 +11026,7 @@ test('adjust73: backtest ALL vs INDIVIDUAL mode, per-strategy summary, every-tra
   // run ALL
   await page.ctx.__btMode73.runAll()
   const at = page.ctx.__allTrades71
-  assert.equal(at.rows.length, 864, 'all trades full history live repo CSV')
+  assert.equal(at.rows.length, 882, 'all trades full history live repo CSV')
   const perHtml = el(page, '#btPerStrat73').innerHTML
   assert.equal((perHtml.match(/data-btstrat73=/g) || []).length, 10, '10 cards rows')
   assert.ok(perHtml.includes('Managed 1:4 Call Ratio +300/+700'), 'managed row')
@@ -11124,7 +11124,7 @@ test('adjust74: history provenance, source counts, quotes-only merge guard, dyna
   await flush()
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   for (const n of [
-    'Build adjust125',
+    'Build adjust127',
     '__historyProvenance74',
     'quotes only',
     'EXCLUDED from backtest universe',
@@ -11145,9 +11145,9 @@ test('adjust74: history provenance, source counts, quotes-only merge guard, dyna
   )
   const obs = page.ctx.historicalCsv.observations
   // stage CSV must match live repo CSV universe
-  assert.equal(obs.length, 485, 'live repo obs')
+  assert.equal(obs.length, 489, 'live repo obs')
   assert.equal(obs[0].iso, '2025-01-01')
-  assert.equal(obs.at(-1).iso, '2026-12-18')
+  assert.equal(obs.at(-1).iso, '2026-12-31')
   assert.equal(page.ctx.historicalCsv.expiries.length, 108, 'live repo expiries')
   page.ctx.__historyProvenance74 = {
     label: 'chain-data-daily.csv (repo daily NSE closes, auto-loaded) + option-history quotes only',
@@ -11156,17 +11156,17 @@ test('adjust74: history provenance, source counts, quotes-only merge guard, dyna
   page.ctx.document.getElementById('btStartDate').value = obs[0].iso
   page.ctx.document.getElementById('btEndDate').value = obs.at(-1).iso
   const st = page.ctx.__btSettings72()
-  assert.equal(st.srcCounts74.observed, 484, 'observed counted')
-  assert.equal(st.srcCounts74.carried, 1, 'carried counted')
+  assert.equal(st.srcCounts74.observed, 487, 'observed counted')
+  assert.equal(st.srcCounts74.carried, 2, 'carried counted')
   await page.ctx.__allTrades71.run()
   const at = page.ctx.__allTrades71
-  assert.equal(at.rows.length, 864, '864 trades live universe (9 replay rows x 96)')
+  assert.equal(at.rows.length, 882, '882 trades live universe (9 replay rows x 98)')
   const setHtml = el(page, '#allTradesSettings72').innerHTML
   assert.ok(setHtml.includes('data source:'), 'source named')
-  assert.ok(setHtml.includes('484 observed + 1 carried'), 'source counts named')
+  assert.ok(setHtml.includes('487 observed + 2 carried'), 'source counts named')
   assert.ok(setHtml.includes('option-history quotes only'), 'quotes-only named')
   const sumHtml = el(page, '#allTradesSummary71').innerHTML
-  assert.ok(sumHtml.includes('96 trades/row'), 'dynamic trades/row')
+  assert.ok(sumHtml.includes('98 trades/row'), 'dynamic trades/row')
   assert.ok(sumHtml.includes('92/95 trades'), 'stored sample explained')
   // custom full-span is not Full history
   page.ctx.document.getElementById('btPeriod').value = 'custom'
@@ -11179,7 +11179,7 @@ test('adjust75: demo defects + layout right-rail/bottom/immediately-bottom', asy
   await flush()
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   for (const n of [
-    'Build adjust125',
+    'Build adjust127',
     '▶ Run backtest',
     '▶ Play trade',
     '⏸ Pause trade',
@@ -11241,7 +11241,7 @@ test('adjust76: rail inset, paper POP suppressed, quotes progress/timeout, ratio
   await flush()
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   for (const n of [
-    'Build adjust125',
+    'Build adjust127',
     'right:14px',
     'body{padding-right:198px}',
     'body.rail76 .ux32-help',
@@ -11281,7 +11281,7 @@ test('adjust77: demo layout/state defects', async () => {
   await flush()
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   for (const n of [
-    'Build adjust125',
+    'Build adjust127',
     'max-height:calc(100vh - 124px)',
     '#railSummary75{display:none}',
     'min-width:1180px',
@@ -11315,7 +11315,7 @@ test('adjust78: re-demo failures — stamp, rail/jumps, ROI, quotes, replay, DTE
   await flush()
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   // one build stamp path
-  assert.equal((src.match(/Build adjust125/g) || []).length, 1, 'exactly one Build stamp in code')
+  assert.equal((src.match(/Build adjust127/g) || []).length, 1, 'exactly one Build stamp in code')
   assert.ok(!/Build adjust(7[0-8]|85)\b/.test(src), 'no stale build stamp')
   assert.ok(src.includes('dead writer: refresh43 sole stamp path'), 'dead writer neutralised')
   // rail geometry contract at 1536x800 and narrow
@@ -11391,7 +11391,7 @@ test('adjust78: re-demo failures — stamp, rail/jumps, ROI, quotes, replay, DTE
 
 test('adjust79: decisive layout — drawer rail, full width, ROI 7col, quotes single, pause, DTE', async () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
-  assert.equal((src.match(/Build adjust125/g) || []).length, 1, 'one stamp') /* adjust97 */
+  assert.equal((src.match(/Build adjust127/g) || []).length, 1, 'one stamp') /* adjust97 */
   for (const n of [
     'railToggle79',
     'Summary / Jumps',
@@ -11444,7 +11444,7 @@ test('adjust80: loading notices cleared on settle, pause freezes, detail hold, f
   runBuilder(page.ctx)
   await flush()
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
-  assert.equal((src.match(/Build adjust125/g) || []).length, 1, 'one stamp') /* adjust97 */
+  assert.equal((src.match(/Build adjust127/g) || []).length, 1, 'one stamp') /* adjust97 */
   assert.ok(!/Build adjust7[0-9]/.test(src), 'no stale stamp')
   for (const n of [
     'clearLoading80',
@@ -11488,9 +11488,9 @@ test('adjust80: loading notices cleared on settle, pause freezes, detail hold, f
 
 test('adjust81: one Pause/Resume/Replay toggle, Replay alone restarts, no scroll while held', async () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
-  assert.equal((src.match(/Build adjust125/g) || []).length, 1, 'one stamp') /* adjust97 */
+  assert.equal((src.match(/Build adjust127/g) || []).length, 1, 'one stamp') /* adjust97 */
   assert.ok(
-    !/Build adjust(8[0-9]|9[0-9]|1[01][0-9]|12[0-4])/.test(src.replace('Build adjust125', '')),
+    !/Build adjust(8[0-9]|9[0-9]|1[01][0-9]|12[0-4])/.test(src.replace('Build adjust127', '')),
     'no stale stamp'
   )
   // exactly one control element + one Pause label writer
@@ -11529,8 +11529,8 @@ test('adjust81: one Pause/Resume/Replay toggle, Replay alone restarts, no scroll
 
 test('adjust82: max profit unlimited, margin bases on face, ROI preview drift, tooltips, name/pills', async () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
-  assert.equal((src.match(/Build adjust125/g) || []).length, 1, 'one stamp') /* adjust97 */
-  assert.ok(src.includes("window.__BUILD90='adjust125'"), 'build var')
+  assert.equal((src.match(/Build adjust127/g) || []).length, 1, 'one stamp') /* adjust97 */
+  assert.ok(src.includes("window.__BUILD90='adjust127'"), 'build var')
   assert.ok(!src.includes('adjust81: 7 wider columns'), 'no internal jargon in ROI header')
   // 1 PB Hedge payoff: uncapped above, capped loss (anchor 25750, debit 25pts)
   const PM = require('./payoff-math.js')
@@ -11709,8 +11709,8 @@ test('adjust82 blockers: unlimited flags everywhere, margin branch truth, disabl
 
 test('adjust83: detail under clicked row, simulator trade load, pills, not-run/n-a, defined-risk, filtered subtotal', async () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
-  assert.equal((src.match(/Build adjust125/g) || []).length, 1, 'one stamp') /* adjust97 */
-  assert.ok(src.includes("window.__BUILD90='adjust125'"), 'build var')
+  assert.equal((src.match(/Build adjust127/g) || []).length, 1, 'one stamp') /* adjust97 */
+  assert.ok(src.includes("window.__BUILD90='adjust127'"), 'build var')
   for (const n of [
     // 1 detail wrapper row + rescue + loading label
     "tr.id='detailRow83'",
@@ -11841,12 +11841,12 @@ test('adjust83: detail under clicked row, simulator trade load, pills, not-run/n
   assert.equal(el(page, '#scenarioEndDate').value, '2025-02-18', 'expiry survives organize')
   await page.ctx.__allTrades71.run()
   const at = page.ctx.__allTrades71
-  assert.equal(at.rows.length, 864, 'all rows')
+  assert.equal(at.rows.length, 882, 'all rows')
   el(page, '#allTradesStrategy71').value = 'Managed 1:4 Call Ratio +300/+700 (3× Stop)'
   at.render()
   const sum = el(page, '#allTradesSummary71').innerHTML
   const filt = at.filtered()
-  assert.ok(filt.length > 0 && filt.length < 864, 'filtered subset ' + filt.length)
+  assert.ok(filt.length > 0 && filt.length < 882, 'filtered subset ' + filt.length)
   assert.ok(
     sum.includes('Filtered (all filtered rows): ' + filt.length + ' trades'),
     'filtered count in summary'
@@ -12040,8 +12040,8 @@ test('adjust83 audit: non-replayable switch preserves detail; Prev/Next excludes
 
 test('adjust84: atomic auto, manual ledger/costs/close-all, preview persistence, identity/missing blocks', async () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
-  assert.equal((src.match(/Build adjust125/g) || []).length, 1, 'one stamp') /* adjust97 */
-  assert.ok(src.includes("window.__BUILD90='adjust125'"), 'build var')
+  assert.equal((src.match(/Build adjust127/g) || []).length, 1, 'one stamp') /* adjust97 */
+  assert.ok(src.includes("window.__BUILD90='adjust127'"), 'build var')
   assert.ok(src.includes('Guide \\u00a7144'), 'guide 144')
   const storage = new Map()
   const page = makeContext(storage)
@@ -12587,8 +12587,8 @@ test('adjust84 audit: preview entry drift (chain reprice) never destroys Undo or
 
 test('adjust85: weekly measure never 45-DTE, deploy win/profit gate named measure', async () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
-  assert.equal((src.match(/Build adjust125/g) || []).length, 1, 'one stamp') /* adjust97 */
-  assert.ok(src.includes("window.__BUILD90='adjust125'"), 'build var')
+  assert.equal((src.match(/Build adjust127/g) || []).length, 1, 'one stamp') /* adjust97 */
+  assert.ok(src.includes("window.__BUILD90='adjust127'"), 'build var')
   assert.ok(src.includes('Guide \\u00a7145'), 'Guide 145')
   const page = makeContext(new Map())
   runBuilder(page.ctx)
@@ -13191,8 +13191,8 @@ test('DOMContentLoaded handlers reference functions defined in the same script s
 
 test('adjust97: stamp, Load goes to legs+payoff, ROI Load, layout guards', () => {
   const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
-  assert.ok(html.includes("window.__BUILD90='adjust125'"), 'build stamp writer')
-  assert.ok(html.includes('Build adjust125'), 'visible build stamp')
+  assert.ok(html.includes("window.__BUILD90='adjust127'"), 'build stamp writer')
+  assert.ok(html.includes('Build adjust127'), 'visible build stamp')
   assert.ok(!html.includes('Build adjust85'), 'no stale visible stamp')
   assert.ok(html.includes('id="adjust87Layout"'), 'layout CSS')
   assert.ok(html.includes('data-roi-load87'), 'ROI rows have a Load button')
@@ -13303,7 +13303,7 @@ function fakeTarget87(control) {
 
 test('adjust87 audit: stamp has a single writer (no __BUILD85 alias, one ctx42 writer)', () => {
   const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
-  assert.ok((html.match(/Build adjust125/g) || []).length >= 1, 'exactly one visible Build stamp')
+  assert.ok((html.match(/Build adjust127/g) || []).length >= 1, 'exactly one visible Build stamp')
   assert.ok(!/Build adjust8[0-6]\b/.test(html), 'no stale Build stamp')
   const buildAssigns = html.match(/window\.__BUILD\d+\s*=/g) || []
   assert.deepEqual(
@@ -13311,7 +13311,7 @@ test('adjust87 audit: stamp has a single writer (no __BUILD85 alias, one ctx42 w
     ['window.__BUILD90='],
     'one build-var writer; a __BUILD85 alias is a second writer that can go stale: ' + buildAssigns
   )
-  assert.ok(html.includes("window.__BUILD90='adjust125'"), 'build var = stamp')
+  assert.ok(html.includes("window.__BUILD90='adjust127'"), 'build var = stamp')
   const ctxWriters =
     html.match(/var _out114=' \| Build adjust/g) || [] /* adjust114 diff-before-write */
   assert.equal(ctxWriters.length, 1, 'refresh43 is the only ctx42 stamp writer')
@@ -13624,10 +13624,10 @@ test('adjust88: backtest audit — deleted rows out of every universe, CSV negat
     fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
   )
   const obs = page.ctx.historicalCsv.observations
-  assert.equal(obs.length, 485)
+  assert.equal(obs.length, 489)
   assert.equal(page.ctx.historicalCsv.expiries.length, 108)
-  assert.equal(obs.filter((o) => o.source === 'observed').length, 484)
-  assert.equal(obs.filter((o) => o.source === 'carried').length, 1)
+  assert.equal(obs.filter((o) => o.source === 'observed').length, 487)
+  assert.equal(obs.filter((o) => o.source === 'carried').length, 2)
   assert.equal(obs.filter((o) => /interpol/i.test(o.source || '')).length, 0, 'no interpolation')
   page.ctx.document.getElementById('btPeriod').value = 'full'
   page.ctx.document.getElementById('btStartDate').value = obs[0].iso
@@ -13635,15 +13635,15 @@ test('adjust88: backtest audit — deleted rows out of every universe, CSV negat
   await page.ctx.__allTrades71.run()
   const at = page.ctx.__allTrades71
   assert.equal(at.perStrategy.length, 10, '10 cards')
-  assert.equal(at.rows.length, 864, '864 computed trades')
+  assert.equal(at.rows.length, 882, '882 computed trades')
   assert.equal(
     Math.round(at.rows.reduce((a, r) => a + r.tr.pnl, 0)),
-    2814515,
+    3729634,
     'computed total adjust95 actual-tenor (stored unchanged)'
   )
   assert.ok(
-    at.perStrategy.every((x) => x.isVariant || x.trades === 96 || x.trades === 0),
-    '96/row replayable, A1 zero'
+    at.perStrategy.every((x) => x.isVariant || x.trades === 98 || x.trades === 0),
+    '98/row replayable, A1 zero'
   )
   const deleted = [
     'Multi-Tier Fortress 12-Leg (POP >92%)',
@@ -13782,7 +13782,7 @@ test('adjust90: replay stop only managed rows, no exit mutation, exact sim legs,
     assert.ok(html.includes(x), 'needle ' + x)
   assert.ok(!html.includes("tr.exitReason = 'Stop 3× credit'"), 'replay never mutates exitReason')
   assert.ok(!html.includes('BEST TO DEPLOY (check Deploy gate)'), 'no unconditional best-to-deploy')
-  assert.ok(html.includes('Build adjust125'), 'stamp91')
+  assert.ok(html.includes('Build adjust127'), 'stamp91')
 })
 
 test('adjust91: payoff labels/axis/T0/pills/responsive all surfaces', () => {
@@ -13799,16 +13799,16 @@ test('adjust91: payoff labels/axis/T0/pills/responsive all surfaces', () => {
     'adjust91 ticks',
     'adjust91 labels',
     "'payoffChartBox','paperPayoff67','selBtTradePayoffChart','btPayoffChart'",
-    'Build adjust125',
+    'Build adjust127',
   ])
     assert.ok(html.includes(x), 'needle ' + x)
-  assert.equal((html.match(/Build adjust125/g) || []).length, 1, 'one stamp')
+  assert.equal((html.match(/Build adjust127/g) || []).length, 1, 'one stamp')
 })
 
 test('adjust92: adjustment defects — costs qty, settle hedge, preview cumulative/stash/save-block, suggested+comparator undo/stale', async () => {
   const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   for (const x of [
-    'Build adjust125',
+    'Build adjust127',
     'Guide \\u00a7146',
     'partial MTM = unavailable',
     'auto hedge/shift/roll/close blocked',
@@ -13826,7 +13826,7 @@ test('adjust92: adjustment defects — costs qty, settle hedge, preview cumulati
     'fixed original credit excl. front hedge',
   ])
     assert.ok(html.includes(x), 'needle ' + x)
-  assert.ok((html.match(/Build adjust125/g) || []).length >= 1, 'one stamp')
+  assert.ok((html.match(/Build adjust127/g) || []).length >= 1, 'one stamp')
   const page = makeContext(new Map())
   runBuilder(page.ctx)
   await flush()
@@ -14048,7 +14048,7 @@ test('adjust94 year filter cumulative payoff', async () => {
   page.ctx.document.getElementById('btEndDate').value = obs.at(-1).iso
   await page.ctx.__allTrades71.run()
   const at = page.ctx.__allTrades71
-  assert.equal(at.rows.length, 864, '864 no variant')
+  assert.equal(at.rows.length, 882, '882 no variant')
   assert.ok(
     at.perStrategy.every((x) => !x.isVariant),
     'no variant rows'
@@ -14145,7 +14145,7 @@ test('adjust95 study guide, unique subtotal, PB warning, search commas, detailPo
     assert.ok(src.includes(x), x)
   assert.ok(!/after[\s-]tax/i.test(src), 'no after-tax wording remains (adjust112)')
   assert.ok(!src.includes('All strategies + variant'), 'no +variant title')
-  assert.equal((src.match(/Build adjust125/g) || []).length, 1, 'one stamp') /* adjust97 */
+  assert.equal((src.match(/Build adjust127/g) || []).length, 1, 'one stamp') /* adjust97 */
   const page = makeContext(new Map())
   runBuilder(page.ctx)
   await flush()
@@ -14158,12 +14158,12 @@ test('adjust95 study guide, unique subtotal, PB warning, search commas, detailPo
   page.ctx.document.getElementById('btEndDate').value = obs.at(-1).iso
   await page.ctx.__allTrades71.run()
   const at = page.ctx.__allTrades71
-  assert.equal(at.rows.length, 864, '864 all rows')
-  assert.equal(at.state.unique95.trades, 480, 'unique structures 480')
+  assert.equal(at.rows.length, 882, '882 all rows')
+  assert.equal(at.state.unique95.trades, 490, 'unique structures 490')
   assert.equal(at.state.unique95.structures, 5, '5 unique structures')
   assert.equal(at.state.unique95.dupNames.length, 4, '4 duplicate rows named')
   const sum = el(page, '#allTradesSummary71').innerHTML
-  assert.ok(sum.includes('Unique-structures subtotal') && sum.includes('480'), 'unique in summary')
+  assert.ok(sum.includes('Unique-structures subtotal') && sum.includes('490'), 'unique in summary')
   assert.ok(sum.includes('PB HEDGE STORED FIGURE NOT REPRODUCED'), 'PB warning in summary')
   assert.ok(
     /entry leg prices: [\d,]+\/[\d,]+ \([\d.]+%\) exact matched/.test(sum),
@@ -14334,7 +14334,7 @@ test('adjust98 optimizer leg finder: cards, near-miss, provenance, payoff, gate'
     'peak 7 sets',
     'Gate: NOT backtested',
     'data-algo-backtest98',
-    "window.__BUILD90='adjust125'",
+    "window.__BUILD90='adjust127'",
   ])
     assert.ok(src.includes(n), 'needle ' + n)
   const page = makeContext(new Map())
@@ -14501,7 +14501,7 @@ test('adjust100 optimizer columns: fixed layout, action 150px nowrap, payoff own
     'overflow-wrap:normal;word-break:normal',
     'opt-payoff-row100"><td colspan="8"',
     'Scroll table sideways if needed',
-    "window.__BUILD90='adjust125'",
+    "window.__BUILD90='adjust127'",
   ])
     assert.ok(src.includes(n), 'needle ' + n)
   assert.ok(
@@ -14535,7 +14535,7 @@ test('adjust101 enhancements panel: heatmap vol GEX robustness margin share', as
     '__adjust101State',
     '__loadShare101',
     '__allTrades101',
-    "window.__BUILD90='adjust125'",
+    "window.__BUILD90='adjust127'",
     'Clean-room ideas only',
     'Stored validated figures unchanged',
   ])
@@ -14556,8 +14556,8 @@ test('adjust102 design: sticky header+tabs, stat cards, density, no floating cov
     'scroll-padding-right:170px',
     'body.floatDim80 .ux32-top',
     'prefers-reduced-motion',
-    "window.__BUILD90='adjust125'",
-    'Build adjust125',
+    "window.__BUILD90='adjust127'",
+    'Build adjust127',
   ])
     assert.ok(src.includes(n), 'needle ' + n)
   assert.ok(src.indexOf('id="adjust103"') > src.indexOf('id="adjust100"'), 'adjust102 layer last')
@@ -14595,7 +14595,7 @@ test('adjust102 stats strip shape sentiment B/S badges plain labels', async () =
 test('adjust103 Grok gaps: leg actions drag strike labels no silent fallback', async () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   for (const n of [
-    "window.__BUILD90='adjust125'",
+    "window.__BUILD90='adjust127'",
     'data-leg-action="dup"',
     'data-leg-action="flip"',
     'data-leg-action="close"',
@@ -14616,7 +14616,7 @@ test('adjust103 Grok gaps: leg actions drag strike labels no silent fallback', a
 test('adjust104 review: counts base as-of verdict primary units floating', async () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   for (const n of [
-    "window.__BUILD90='adjust125'",
+    "window.__BUILD90='adjust127'",
     'id="adjust104"',
     '9 replay + A1 stored',
     'Offsets base:',
@@ -14654,8 +14654,8 @@ test('adjust104 review: counts base as-of verdict primary units floating', async
 test('adjust106 server meta: client freshness from meta, downgrade-only, stamp', async () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   for (const n of [
-    "window.__BUILD90='adjust125'",
-    'Build adjust125',
+    "window.__BUILD90='adjust127'",
+    'Build adjust127',
     'function chainFreshness105(chain)',
     'PayoffMath.chainFreshness105(chain || state.chain, new Date())',
     'window.__chainMeta105',
@@ -14688,7 +14688,7 @@ test('adjust106 Grok pricing wired: validated mid entry, no silent LTP paths', (
     'PRICING_DEFAULTS106',
     'entry default is validated mid',
     'no silent LTP',
-    'Build adjust125',
+    'Build adjust127',
     '__pricing106',
   ])
     assert.ok(src.includes(n), 'needle ' + n)
@@ -14767,7 +14767,7 @@ test('adjust112 smoke+master: soft envelope, local libs, single verdict, tab fit
     "analytics:'#enhance101Panel'",
     'stale — history ends',
     'payload.ok === false',
-    'Build adjust125',
+    'Build adjust127',
   ])
     assert.ok(h.includes(x), 'classic ' + x)
   assert.ok(!/after[\s-]tax/i.test(h), 'after-tax wording killed')
@@ -14811,7 +14811,7 @@ test('adjust115 master fix needles', () => {
     'Deploy: Unknown — PB figure not reproduced',
     'css115',
     'disabled-reason114',
-    'Build adjust125',
+    'Build adjust127',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
   assert.ok(!src.includes('setInterval(css82'), 'css82 timer removed')
@@ -14838,7 +14838,7 @@ test('adjust115 master fix needles', () => {
     'UNVERIFIED — not ranked',
   ])
     assert.ok(src.includes(n), 'adjust117 needle ' + n)
-  assert.ok(src.includes("window.__BUILD90='adjust125'"), 'adjust117 stamp single writer')
+  assert.ok(src.includes("window.__BUILD90='adjust127'"), 'adjust117 stamp single writer')
 }
 
 test('adjust118: stale hidden plain Managed restored; counts consistent', async () => {
@@ -14857,7 +14857,7 @@ test('adjust118: stale hidden plain Managed restored; counts consistent', async 
   assert.equal(storage.get('niftyDeletedStrategiesV1'), undefined, 'stale hidden cleared once')
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   for (const n of [
-    'Build adjust125',
+    'Build adjust127',
     'hidden118',
     'niftySchemaV118',
     '#kpiMore46{grid-column:1/-1',
@@ -14937,17 +14937,17 @@ test('adjust124: positions row actions fit — action column never clipped', () 
 
 test('adjust125: stamp consistency + ctx42 writer actually writes', () => {
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
-  assert.ok(src.includes("window.__BUILD90='adjust125'"), 'build var adjust125')
-  assert.equal((src.match(/Build adjust125/g) || []).length, 1, 'exactly one Build stamp literal')
+  assert.ok(src.includes("window.__BUILD90='adjust127'"), 'build var adjust125')
+  assert.equal((src.match(/Build adjust127/g) || []).length, 1, 'exactly one Build stamp literal')
   assert.ok(
     !/adjust12[34](?![0-9])/.test(
       src.replace(/adjust124: row action controls|adjust124 tab\/positions fit/g, '')
     ),
     'no stale adjust123/124 stamp text'
   )
-  assert.ok(src.includes('Build <strong>adjust125</strong>'), 'optimizer help stamp')
-  assert.ok(src.includes('Build: adjust125 ('), 'agent status stamp')
-  assert.ok(src.includes('Export parity adjust125:'), 'export note stamp')
+  assert.ok(src.includes('Build <strong>adjust127</strong>'), 'optimizer help stamp')
+  assert.ok(src.includes('Build: adjust127 ('), 'agent status stamp')
+  assert.ok(src.includes('Export parity adjust127:'), 'export note stamp')
   assert.ok(
     src.includes('if(out.textContent!==_out114)out.textContent=_out114; /* adjust125'),
     'ctx42 diff-before-write present'
