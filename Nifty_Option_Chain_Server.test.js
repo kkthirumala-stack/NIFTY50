@@ -1,57 +1,66 @@
-'use strict';
+'use strict'
 
-const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
-const { once } = require('node:events');
-const net = require('node:net');
-const path = require('node:path');
-const test = require('node:test');
+const assert = require('node:assert/strict')
+const { spawn } = require('node:child_process')
+const { once } = require('node:events')
+const net = require('node:net')
+const path = require('node:path')
+const test = require('node:test')
 
 async function getAvailablePort() {
-  const listener = net.createServer();
-  listener.listen(0, '127.0.0.1');
-  await once(listener, 'listening');
-  const { port } = listener.address();
-  listener.close();
-  await once(listener, 'close');
-  return port;
+  const listener = net.createServer()
+  listener.listen(0, '127.0.0.1')
+  await once(listener, 'listening')
+  const { port } = listener.address()
+  listener.close()
+  await once(listener, 'close')
+  return port
 }
 
 async function startServer({ preload = '', port, env = {} }) {
-  const nodeArgs = [];
+  const nodeArgs = []
   if (preload) {
-    nodeArgs.push('--import', `data:text/javascript,${encodeURIComponent(preload)}`);
+    nodeArgs.push('--import', `data:text/javascript,${encodeURIComponent(preload)}`)
   }
-  nodeArgs.push(path.join(__dirname, 'Nifty_Option_Chain_Server.js'));
+  nodeArgs.push(path.join(__dirname, 'Nifty_Option_Chain_Server.js'))
   const child = spawn(process.execPath, nodeArgs, {
     env: {
-      ...process.env, HOST: '127.0.0.1', PORT: String(port), REDIS_URL: '', REDIS_HOST: '',
-      GEMINI_ANALYSIS_ENABLED: 'false', GEMINI_API_KEY: '', GEMINI_MODEL: '', ...env
+      ...process.env,
+      HOST: '127.0.0.1',
+      PORT: String(port),
+      REDIS_URL: '',
+      REDIS_HOST: '',
+      GEMINI_ANALYSIS_ENABLED: 'false',
+      GEMINI_API_KEY: '',
+      GEMINI_MODEL: '',
+      ...env,
     },
-    stdio: ['ignore', 'ignore', 'pipe']
-  });
-  let stderr = '';
-  child.stderr.setEncoding('utf8');
-  child.stderr.on('data', (chunk) => { stderr += chunk; });
+    stdio: ['ignore', 'ignore', 'pipe'],
+  })
+  let stderr = ''
+  child.stderr.setEncoding('utf8')
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
 
-  const baseUrl = `http://127.0.0.1:${port}`;
-  let ready = false;
+  const baseUrl = `http://127.0.0.1:${port}`
+  let ready = false
   for (let attempt = 0; attempt < 50 && !ready; attempt += 1) {
     if (child.exitCode !== null) {
-      throw new Error(`Server exited before becoming ready: ${stderr}`);
+      throw new Error(`Server exited before becoming ready: ${stderr}`)
     }
     try {
-      ready = (await fetch(`${baseUrl}/health`)).ok;
+      ready = (await fetch(`${baseUrl}/health`)).ok
     } catch {
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => setTimeout(resolve, 20))
     }
   }
-  assert.equal(ready, true, `Server did not become ready: ${stderr}`);
-  return { child, stderr, baseUrl };
+  assert.equal(ready, true, `Server did not become ready: ${stderr}`)
+  return { child, stderr, baseUrl }
 }
 
 test('coalesces simultaneous option-chain requests for the same expiry', async (t) => {
-  const port = await getAvailablePort();
+  const port = await getAvailablePort()
   const preload = `
     let chainFetchCount = 0;
     globalThis.fetch = async (input) => {
@@ -71,23 +80,20 @@ test('coalesces simultaneous option-chain requests for the same expiry', async (
         })
       };
     };
-  `;
-  const { child, baseUrl } = await startServer({ preload, port });
-  t.after(() => child.kill());
+  `
+  const { child, baseUrl } = await startServer({ preload, port })
+  t.after(() => child.kill())
 
-  const endpoint = `${baseUrl}/api/option-chain?symbol=NIFTY`;
-  const [firstResponse, secondResponse] = await Promise.all([
-    fetch(endpoint),
-    fetch(endpoint)
-  ]);
-  assert.equal(firstResponse.status, 200);
-  assert.equal(secondResponse.status, 200);
+  const endpoint = `${baseUrl}/api/option-chain?symbol=NIFTY`
+  const [firstResponse, secondResponse] = await Promise.all([fetch(endpoint), fetch(endpoint)])
+  assert.equal(firstResponse.status, 200)
+  assert.equal(secondResponse.status, 200)
 
-  const first = await firstResponse.json();
-  const second = await secondResponse.json();
-  assert.equal(first.records.timestamp, 'chain-1');
-  assert.equal(second.records.timestamp, first.records.timestamp);
-});
+  const first = await firstResponse.json()
+  const second = await secondResponse.json()
+  assert.equal(first.records.timestamp, 'chain-1')
+  assert.equal(second.records.timestamp, first.records.timestamp)
+})
 
 test('accepts an ephemeral port value of 0', async (t) => {
   const preload = `
@@ -106,64 +112,72 @@ test('accepts an ephemeral port value of 0', async (t) => {
         })
       };
     };
-  `;
+  `
 
-  const child = spawn(process.execPath, [
-    '--import',
-    `data:text/javascript,${encodeURIComponent(preload)}`,
-    path.join(__dirname, 'Nifty_Option_Chain_Server.js')
-  ], {
-    env: { ...process.env, HOST: '127.0.0.1', PORT: '0' },
-    stdio: ['ignore', 'pipe', 'pipe']
-  });
+  const child = spawn(
+    process.execPath,
+    [
+      '--import',
+      `data:text/javascript,${encodeURIComponent(preload)}`,
+      path.join(__dirname, 'Nifty_Option_Chain_Server.js'),
+    ],
+    {
+      env: { ...process.env, HOST: '127.0.0.1', PORT: '0' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }
+  )
 
-  let stdout = '';
-  let stderr = '';
-  child.stdout.setEncoding('utf8');
-  child.stderr.setEncoding('utf8');
-  child.stdout.on('data', (chunk) => { stdout += chunk; });
-  child.stderr.on('data', (chunk) => { stderr += chunk; });
-  t.after(() => child.kill());
+  let stdout = ''
+  let stderr = ''
+  child.stdout.setEncoding('utf8')
+  child.stderr.setEncoding('utf8')
+  child.stdout.on('data', (chunk) => {
+    stdout += chunk
+  })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
+  t.after(() => child.kill())
 
-  let port = null;
+  let port = null
   for (let attempt = 0; attempt < 50 && !port; attempt += 1) {
     if (child.exitCode !== null) {
-      throw new Error(`Server exited before becoming ready: ${stderr}`);
+      throw new Error(`Server exited before becoming ready: ${stderr}`)
     }
-    const match = stdout.match(/http:\/\/127\.0\.0\.1:(\d+)\//);
+    const match = stdout.match(/http:\/\/127\.0\.0\.1:(\d+)\//)
     if (match) {
-      port = Number(match[1]);
-      break;
+      port = Number(match[1])
+      break
     }
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 20))
   }
 
-  assert.equal(child.exitCode, null, `Server exited before ready: ${stderr}`);
-  assert.ok(port > 0, `Server did not report a real port: ${stdout || stderr}`);
-  const response = await fetch(`http://127.0.0.1:${port}/health`);
-  assert.equal(response.status, 200);
-});
+  assert.equal(child.exitCode, null, `Server exited before ready: ${stderr}`)
+  assert.ok(port > 0, `Server did not report a real port: ${stdout || stderr}`)
+  const response = await fetch(`http://127.0.0.1:${port}/health`)
+  assert.equal(response.status, 200)
+})
 
 test('adjust112 soft envelope: 200 ok:false upstreamStatus 502 when NSE fails (no browser console error)', async (t) => {
-  const port = await getAvailablePort();
+  const port = await getAvailablePort()
   const preload = `
     globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({}) });
-  `;
-  const { child, baseUrl } = await startServer({ preload, port });
-  t.after(() => child.kill());
+  `
+  const { child, baseUrl } = await startServer({ preload, port })
+  t.after(() => child.kill())
 
-  const response = await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY`);
-  assert.equal(response.status, 200, 'soft envelope, not HTTP 502');
-  const payload = await response.json();
-  assert.equal(payload.ok, false);
-  assert.equal(payload.upstreamStatus, 502);
-  assert.equal(payload.stale, true);
-  assert.equal(payload.meta.freshness.live, false);
-  assert.equal(payload.error, 'NSE returned HTTP 503.');
-});
+  const response = await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY`)
+  assert.equal(response.status, 200, 'soft envelope, not HTTP 502')
+  const payload = await response.json()
+  assert.equal(payload.ok, false)
+  assert.equal(payload.upstreamStatus, 502)
+  assert.equal(payload.stale, true)
+  assert.equal(payload.meta.freshness.live, false)
+  assert.equal(payload.error, 'NSE returned HTTP 503.')
+})
 
 test('rejects a non-NIFTY symbol and an unknown expiry with 400', async (t) => {
-  const port = await getAvailablePort();
+  const port = await getAvailablePort()
   const preload = `
     globalThis.fetch = async (input) => {
       if (String(input).includes('option-chain-contract-info')) {
@@ -180,228 +194,248 @@ test('rejects a non-NIFTY symbol and an unknown expiry with 400', async (t) => {
         })
       };
     };
-  `;
-  const { child, baseUrl } = await startServer({ preload, port });
-  t.after(() => child.kill());
+  `
+  const { child, baseUrl } = await startServer({ preload, port })
+  t.after(() => child.kill())
 
-  const wrongSymbol = await fetch(`${baseUrl}/api/option-chain?symbol=BANKNIFTY`);
-  assert.equal(wrongSymbol.status, 400);
-  assert.equal((await wrongSymbol.json()).error, 'Only the NIFTY option chain is supported.');
+  const wrongSymbol = await fetch(`${baseUrl}/api/option-chain?symbol=BANKNIFTY`)
+  assert.equal(wrongSymbol.status, 400)
+  assert.equal((await wrongSymbol.json()).error, 'Only the NIFTY option chain is supported.')
 
-  const unknownExpiry = await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY&expiry=01-Jan-2099`);
-  assert.equal(unknownExpiry.status, 400);
+  const unknownExpiry = await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY&expiry=01-Jan-2099`)
+  assert.equal(unknownExpiry.status, 400)
   assert.equal(
     (await unknownExpiry.json()).error,
     'The selected expiry is not in the current NSE contract list. Refresh and try again.'
-  );
-});
+  )
+})
 
 test('serves the portfolio workbench route', async (t) => {
-  const port = await getAvailablePort();
-  const { child, baseUrl } = await startServer({ port });
-  t.after(() => child.kill());
+  const port = await getAvailablePort()
+  const { child, baseUrl } = await startServer({ port })
+  t.after(() => child.kill())
 
-  const response = await fetch(`${baseUrl}/portfolio`);
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type'), /text\/html/);
-  assert.match(await response.text(), /NIFTY Portfolio Workbench/);
-});
+  const response = await fetch(`${baseUrl}/portfolio`)
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-type'), /text\/html/)
+  assert.match(await response.text(), /NIFTY Portfolio Workbench/)
+})
 
 test('serves the backtest simulator route in separate window', async (t) => {
-  const port = await getAvailablePort();
-  const { child, baseUrl } = await startServer({ port });
-  t.after(() => child.kill());
+  const port = await getAvailablePort()
+  const { child, baseUrl } = await startServer({ port })
+  t.after(() => child.kill())
 
-  const response = await fetch(`${baseUrl}/backtest`);
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type'), /text\/html/);
-  assert.match(await response.text(), /OPTIONS SIMULATOR &amp; BACKTESTER/);
-});
+  const response = await fetch(`${baseUrl}/backtest`)
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-type'), /text\/html/)
+  assert.match(await response.text(), /OPTIONS SIMULATOR &amp; BACKTESTER/)
+})
 
 test('serves the automatic Gemini layout review page', async (t) => {
-  const port = await getAvailablePort();
-  const { child, baseUrl } = await startServer({ port });
-  t.after(() => child.kill());
+  const port = await getAvailablePort()
+  const { child, baseUrl } = await startServer({ port })
+  t.after(() => child.kill())
 
-  const page = await fetch(`${baseUrl}/gemini-review`);
-  assert.equal(page.status, 200);
-  assert.match(page.headers.get('content-type'), /text\/html/);
-  const html = await page.text();
-  assert.match(html, /Get layout feedback from Gemini/);
-  assert.match(html, /Capture and review/);
-  assert.match(html, /set-gemini-api-key\.ps1/);
-  assert.doesNotMatch(html, /type="password"|type="file"/);
+  const page = await fetch(`${baseUrl}/gemini-review`)
+  assert.equal(page.status, 200)
+  assert.match(page.headers.get('content-type'), /text\/html/)
+  const html = await page.text()
+  assert.match(html, /Get layout feedback from Gemini/)
+  assert.match(html, /Capture and review/)
+  assert.match(html, /set-gemini-api-key\.ps1/)
+  assert.doesNotMatch(html, /type="password"|type="file"/)
 
-  const helper = await fetch(`${baseUrl}/gemini-layout-review.js`);
-  assert.equal(helper.status, 404);
-});
+  const helper = await fetch(`${baseUrl}/gemini-layout-review.js`)
+  assert.equal(helper.status, 404)
+})
 
 test('keeps automatic Gemini review disabled until a local API key is configured', async (t) => {
-  const port = await getAvailablePort();
+  const port = await getAvailablePort()
   const { child, baseUrl } = await startServer({
     port,
-    env: { GEMINI_API_KEY: '', NODE_ENV: 'development' }
-  });
-  t.after(() => child.kill());
+    env: { GEMINI_API_KEY: '', NODE_ENV: 'development' },
+  })
+  t.after(() => child.kill())
 
-  const status = await fetch(`${baseUrl}/api/gemini/review-status`);
-  assert.equal(status.status, 200);
-  const statusPayload = await status.json();
-  assert.equal(statusPayload.enabled, false);
-  assert.match(statusPayload.message, /set-gemini-api-key\.ps1/);
+  const status = await fetch(`${baseUrl}/api/gemini/review-status`)
+  assert.equal(status.status, 200)
+  const statusPayload = await status.json()
+  assert.equal(statusPayload.enabled, false)
+  assert.match(statusPayload.message, /set-gemini-api-key\.ps1/)
 
-  const review = await fetch(`${baseUrl}/api/gemini/layout-review`, { method: 'POST' });
-  assert.equal(review.status, 503);
-  assert.match((await review.json()).error, /Set GEMINI_API_KEY/);
-});
+  const review = await fetch(`${baseUrl}/api/gemini/layout-review`, { method: 'POST' })
+  assert.equal(review.status, 503)
+  assert.match((await review.json()).error, /Set GEMINI_API_KEY/)
+})
 
 test('keeps automatic Gemini review disabled in production even when configured', async (t) => {
-  const port = await getAvailablePort();
+  const port = await getAvailablePort()
   const { child, baseUrl } = await startServer({
     port,
-    env: { GEMINI_API_KEY: 'test-key', NODE_ENV: 'production' }
-  });
-  t.after(() => child.kill());
+    env: { GEMINI_API_KEY: 'test-key', NODE_ENV: 'production' },
+  })
+  t.after(() => child.kill())
 
-  const status = await fetch(`${baseUrl}/api/gemini/review-status`);
-  assert.equal((await status.json()).enabled, false);
+  const status = await fetch(`${baseUrl}/api/gemini/review-status`)
+  assert.equal((await status.json()).enabled, false)
 
   const review = await fetch(`${baseUrl}/api/gemini/layout-review`, {
     method: 'POST',
-    headers: { Origin: baseUrl }
-  });
-  assert.equal(review.status, 503);
-  assert.match((await review.json()).error, /only from a local development server/);
-});
+    headers: { Origin: baseUrl },
+  })
+  assert.equal(review.status, 503)
+  assert.match((await review.json()).error, /only from a local development server/)
+})
 
 test('rejects cross-origin requests for automatic Gemini review', async (t) => {
-  const port = await getAvailablePort();
+  const port = await getAvailablePort()
   const { child, baseUrl } = await startServer({
     port,
-    env: { GEMINI_API_KEY: 'test-key', NODE_ENV: 'development' }
-  });
-  t.after(() => child.kill());
+    env: { GEMINI_API_KEY: 'test-key', NODE_ENV: 'development' },
+  })
+  t.after(() => child.kill())
 
   const review = await fetch(`${baseUrl}/api/gemini/layout-review`, {
     method: 'POST',
-    headers: { Origin: 'https://example.com' }
-  });
-  assert.equal(review.status, 403);
-  assert.match((await review.json()).error, /must come from this local app/);
-});
+    headers: { Origin: 'https://example.com' },
+  })
+  assert.equal(review.status, 403)
+  assert.match((await review.json()).error, /must come from this local app/)
+})
 
 test('serves the daily historical CSV the back-dated simulator replays', async (t) => {
-  const port = await getAvailablePort();
-  const { child, baseUrl } = await startServer({ port });
-  t.after(() => child.kill());
+  const port = await getAvailablePort()
+  const { child, baseUrl } = await startServer({ port })
+  t.after(() => child.kill())
 
-  const response = await fetch(`${baseUrl}/chain-data-daily.csv`);
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type'), /text\/csv/);
-  const text = await response.text();
-  assert.match(text, /^date,expiry,spot,ce_iv,pe_iv,source/m);
-  assert.ok(text.includes('2025-01-08'), 'daily series starts 2025-01-08');
-  assert.ok(text.includes('2026-11-17'), 'daily series ends 2026-11-17');
-});
+  const response = await fetch(`${baseUrl}/chain-data-daily.csv`)
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-type'), /text\/csv/)
+  const text = await response.text()
+  assert.match(text, /^date,expiry,spot,ce_iv,pe_iv,source/m)
+  assert.ok(text.includes('2025-01-08'), 'daily series starts 2025-01-08')
+  assert.ok(text.includes('2026-11-17'), 'daily series ends 2026-11-17')
+})
 
 test('serves the compressed NSE option history with browser-decompressed CSV headers', async (t) => {
-  const port = await getAvailablePort();
-  const { child, baseUrl } = await startServer({ port });
-  t.after(() => child.kill());
+  const port = await getAvailablePort()
+  const { child, baseUrl } = await startServer({ port })
+  t.after(() => child.kill())
 
-  const response = await fetch(`${baseUrl}/history/nifty-option-history.csv.gz`);
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type'), /text\/csv/);
-  assert.equal(response.headers.get('content-encoding'), 'gzip');
-  assert.match(await response.text(), /^date,expiry,spot,iv,ce_iv,pe_iv,strike,option_type,close,volume,source/m);
+  const response = await fetch(`${baseUrl}/history/nifty-option-history.csv.gz`)
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-type'), /text\/csv/)
+  assert.equal(response.headers.get('content-encoding'), 'gzip')
+  assert.match(
+    await response.text(),
+    /^date,expiry,spot,iv,ce_iv,pe_iv,strike,option_type,close,volume,source/m
+  )
 
-  const metadata = await fetch(`${baseUrl}/history/nifty-option-history.json`);
-  assert.equal(metadata.status, 200);
-  assert.match(metadata.headers.get('content-type'), /application\/json/);
-});
+  const metadata = await fetch(`${baseUrl}/history/nifty-option-history.json`)
+  assert.equal(metadata.status, 200)
+  assert.match(metadata.headers.get('content-type'), /application\/json/)
+})
 
 test('serves only browser runtime assets and does not offer a URL proxy', async (t) => {
-  const port = await getAvailablePort();
-  const { child, baseUrl } = await startServer({ port });
-  t.after(() => child.kill());
+  const port = await getAvailablePort()
+  const { child, baseUrl } = await startServer({ port })
+  t.after(() => child.kill())
 
-  for (const asset of ['payoff-math.js', 'backtest-core.js', 'historical-data.js', 'libs/chart.umd.min.js']) {
-    const response = await fetch(`${baseUrl}/${asset}`);
-    assert.equal(response.status, 200);
-    assert.match(response.headers.get('content-type'), /text\/javascript/);
+  for (const asset of [
+    'payoff-math.js',
+    'backtest-core.js',
+    'historical-data.js',
+    'libs/chart.umd.min.js',
+  ]) {
+    const response = await fetch(`${baseUrl}/${asset}`)
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('content-type'), /text\/javascript/)
   }
-  for (const route of ['/api/proxy', '/package.json', '/Nifty_Option_Chain_Server.js', '/gemini-layout-review.js', '/user_12leg_strategy.json']) {
-    assert.equal((await fetch(baseUrl + route)).status, 404);
+  for (const route of [
+    '/api/proxy',
+    '/package.json',
+    '/Nifty_Option_Chain_Server.js',
+    '/gemini-layout-review.js',
+    '/user_12leg_strategy.json',
+  ]) {
+    assert.equal((await fetch(baseUrl + route)).status, 404)
   }
-});
+})
 
 test('serves analytical endpoints and handles OPTIONS preflight', async (t) => {
-  const port = await getAvailablePort();
-  const { child, baseUrl } = await startServer({ port });
-  t.after(() => child.kill());
+  const port = await getAvailablePort()
+  const { child, baseUrl } = await startServer({ port })
+  t.after(() => child.kill())
 
   // Test OPTIONS preflight
-  const optRes = await fetch(`${baseUrl}/api/greeks`, { method: 'OPTIONS' });
-  assert.equal(optRes.status, 204);
-  assert.equal(optRes.headers.get('access-control-allow-origin'), '*');
+  const optRes = await fetch(`${baseUrl}/api/greeks`, { method: 'OPTIONS' })
+  assert.equal(optRes.status, 204)
+  assert.equal(optRes.headers.get('access-control-allow-origin'), '*')
 
   // Test /api/greeks
   const greeksRes = await fetch(`${baseUrl}/api/greeks`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ type: 'CE', spot: 24000, strike: 24000, years: 0.1, vol: 0.15 })
-  });
-  assert.equal(greeksRes.status, 200);
-  const greeks = await greeksRes.json();
-  assert.ok(greeks.delta > 0.4 && greeks.delta < 0.6);
+    body: JSON.stringify({ type: 'CE', spot: 24000, strike: 24000, years: 0.1, vol: 0.15 }),
+  })
+  assert.equal(greeksRes.status, 200)
+  const greeks = await greeksRes.json()
+  assert.ok(greeks.delta > 0.4 && greeks.delta < 0.6)
 
   // Test /api/expected-move
   const emRes = await fetch(`${baseUrl}/api/expected-move`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ spot: 24000, vol: 0.15, years: 30 / 365 })
-  });
-  assert.equal(emRes.status, 200);
-  const em = await emRes.json();
-  assert.ok(em.move > 0);
+    body: JSON.stringify({ spot: 24000, vol: 0.15, years: 30 / 365 }),
+  })
+  assert.equal(emRes.status, 200)
+  const em = await emRes.json()
+  assert.ok(em.move > 0)
 
   // Invalid numeric inputs (spot <= 0) must be 400, not a 200 zero-move
   const emBadRes = await fetch(`${baseUrl}/api/expected-move`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ spot: -1, vol: 0.15, years: 30 / 365 })
-  });
-  assert.equal(emBadRes.status, 400);
+    body: JSON.stringify({ spot: -1, vol: 0.15, years: 30 / 365 }),
+  })
+  assert.equal(emBadRes.status, 400)
 
   // Test /api/pop
   const popRes = await fetch(`${baseUrl}/api/pop`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ breakevens: [23500, 24500], spot: 24000, years: 30 / 365, vol: 0.15, profitInside: true })
-  });
-  assert.equal(popRes.status, 200);
-  const popData = await popRes.json();
-  assert.ok(popData.pop > 10 && popData.pop < 99);
-});
+    body: JSON.stringify({
+      breakevens: [23500, 24500],
+      spot: 24000,
+      years: 30 / 365,
+      vol: 0.15,
+      profitInside: true,
+    }),
+  })
+  assert.equal(popRes.status, 200)
+  const popData = await popRes.json()
+  assert.ok(popData.pop > 10 && popData.pop < 99)
+})
 
 test('rejects payload exceeding MAX_PAYLOAD_BYTES in readJsonBody', async (t) => {
-  const port = await getAvailablePort();
-  const { child, baseUrl } = await startServer({ port });
-  t.after(() => child.kill());
+  const port = await getAvailablePort()
+  const { child, baseUrl } = await startServer({ port })
+  t.after(() => child.kill())
 
-  const oversized = 'x'.repeat(1024 * 1024 + 50);
+  const oversized = 'x'.repeat(1024 * 1024 + 50)
   const res = await fetch(`${baseUrl}/api/greeks`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ large: oversized })
-  }).catch((err) => ({ error: err.message }));
+    body: JSON.stringify({ large: oversized }),
+  }).catch((err) => ({ error: err.message }))
 
   // Request should fail or return 500 error because socket was destroyed or error caught
-  assert.ok(res.error || res.status === 500);
-});
+  assert.ok(res.error || res.status === 500)
+})
 
 test('adjust105: option-chain + nse carry server meta freshness; cache hit flagged', async (t) => {
-  const port = await getAvailablePort();
+  const port = await getAvailablePort()
   const preload = `
     globalThis.fetch = async (input) => {
       if (String(input).includes('option-chain-contract-info')) {
@@ -411,37 +445,42 @@ test('adjust105: option-chain + nse carry server meta freshness; cache hit flagg
         underlyingValue: 24000, timestamp: '02-Jan-2020 15:40:14',
         data: [{ expiryDates: '05-Jun-2027' }] } }) };
     };
-  `;
-  const { child, baseUrl } = await startServer({ preload, port });
-  t.after(() => child.kill());
-  const first = await (await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY`)).json();
-  assert.equal(first.records.timestamp, '02-Jan-2020 15:40:14', 'records unchanged');
-  assert.equal(first.meta.schema, 'nifty-chain-meta-v1');
-  assert.equal(first.meta.build, 'adjust105');
-  assert.equal(first.meta.source, 'NSE');
-  assert.equal(first.meta.expiry, '05-Jun-2027');
-  assert.equal(first.meta.chainTimestamp, '02-Jan-2020 15:40:14');
-  assert.equal(first.meta.chainTimestampIso, '2020-01-02T10:10:14.000Z'); // IST -> UTC
-  assert.ok(Number.isFinite(Date.parse(first.meta.fetchedAt)));
-  assert.ok(Number.isFinite(Date.parse(first.meta.servedAt)));
-  assert.equal(first.meta.cache.hit, false);
-  assert.equal(first.meta.cache.ttlMs, 5000);
-  assert.equal(first.meta.freshness.state, 'last-close');
-  assert.equal(first.meta.freshness.stale, true);
-  assert.equal(first.meta.freshness.live, false);
-  assert.match(first.meta.freshness.label, /Thursday close/);
-  assert.ok(first.meta.freshness.ageMin > 0);
-  const second = await (await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY`)).json();
-  assert.equal(second.meta.cache.hit, true, 'second serve within TTL is cache hit');
-  assert.equal(second.meta.fetchedAt, first.meta.fetchedAt, 'fetchedAt is upstream fetch, not serve');
-  const nse = await (await fetch(`${baseUrl}/api/nse`)).json();
-  assert.equal(nse.spot, 24000); assert.equal(nse.timestamp, '02-Jan-2020 15:40:14');
-  assert.equal(nse.meta.schema, 'nifty-chain-meta-v1');
-  assert.equal(nse.meta.freshness.stale, true);
-});
+  `
+  const { child, baseUrl } = await startServer({ preload, port })
+  t.after(() => child.kill())
+  const first = await (await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY`)).json()
+  assert.equal(first.records.timestamp, '02-Jan-2020 15:40:14', 'records unchanged')
+  assert.equal(first.meta.schema, 'nifty-chain-meta-v1')
+  assert.equal(first.meta.build, 'adjust105')
+  assert.equal(first.meta.source, 'NSE')
+  assert.equal(first.meta.expiry, '05-Jun-2027')
+  assert.equal(first.meta.chainTimestamp, '02-Jan-2020 15:40:14')
+  assert.equal(first.meta.chainTimestampIso, '2020-01-02T10:10:14.000Z') // IST -> UTC
+  assert.ok(Number.isFinite(Date.parse(first.meta.fetchedAt)))
+  assert.ok(Number.isFinite(Date.parse(first.meta.servedAt)))
+  assert.equal(first.meta.cache.hit, false)
+  assert.equal(first.meta.cache.ttlMs, 5000)
+  assert.equal(first.meta.freshness.state, 'last-close')
+  assert.equal(first.meta.freshness.stale, true)
+  assert.equal(first.meta.freshness.live, false)
+  assert.match(first.meta.freshness.label, /Thursday close/)
+  assert.ok(first.meta.freshness.ageMin > 0)
+  const second = await (await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY`)).json()
+  assert.equal(second.meta.cache.hit, true, 'second serve within TTL is cache hit')
+  assert.equal(
+    second.meta.fetchedAt,
+    first.meta.fetchedAt,
+    'fetchedAt is upstream fetch, not serve'
+  )
+  const nse = await (await fetch(`${baseUrl}/api/nse`)).json()
+  assert.equal(nse.spot, 24000)
+  assert.equal(nse.timestamp, '02-Jan-2020 15:40:14')
+  assert.equal(nse.meta.schema, 'nifty-chain-meta-v1')
+  assert.equal(nse.meta.freshness.stale, true)
+})
 
 test('adjust105: garbage chain timestamp meta is unknown/stale, never live', async (t) => {
-  const port = await getAvailablePort();
+  const port = await getAvailablePort()
   const preload = `
     globalThis.fetch = async (input) => {
       if (String(input).includes('option-chain-contract-info')) {
@@ -451,19 +490,19 @@ test('adjust105: garbage chain timestamp meta is unknown/stale, never live', asy
         underlyingValue: 24000, timestamp: 'chain-1',
         data: [{ expiryDates: '05-Jun-2027' }] } }) };
     };
-  `;
-  const { child, baseUrl } = await startServer({ preload, port });
-  t.after(() => child.kill());
-  const payload = await (await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY`)).json();
-  assert.equal(payload.meta.chainTimestampIso, null);
-  assert.equal(payload.meta.freshness.state, 'unknown');
-  assert.equal(payload.meta.freshness.stale, true);
-  assert.equal(payload.meta.freshness.live, false);
-  assert.equal(payload.meta.freshness.ageMin, null);
-});
+  `
+  const { child, baseUrl } = await startServer({ preload, port })
+  t.after(() => child.kill())
+  const payload = await (await fetch(`${baseUrl}/api/option-chain?symbol=NIFTY`)).json()
+  assert.equal(payload.meta.chainTimestampIso, null)
+  assert.equal(payload.meta.freshness.state, 'unknown')
+  assert.equal(payload.meta.freshness.stale, true)
+  assert.equal(payload.meta.freshness.live, false)
+  assert.equal(payload.meta.freshness.ageMin, null)
+})
 
 test('adjust128: /api/history returns dated closes from Yahoo chart and rejects a missing symbol', async (t) => {
-  const port = await getAvailablePort();
+  const port = await getAvailablePort()
   const preload = `
     globalThis.fetch = async (input) => {
       if (String(input).includes('finance.yahoo.com') && String(input).includes('interval=1d')) {
@@ -474,18 +513,18 @@ test('adjust128: /api/history returns dated closes from Yahoo chart and rejects 
       }
       return { ok: false, status: 500, json: async () => ({}) };
     };
-  `;
-  const { child, baseUrl } = await startServer({ preload, port });
-  t.after(() => child.kill());
-  const history = await (await fetch(`${baseUrl}/api/history?symbol=RELIANCE.NS`)).json();
-  assert.equal(history.symbol, 'RELIANCE.NS');
-  assert.equal(history.rows.length, 3, 'null close dropped');
-  assert.deepEqual(history.rows[0], { date: '2025-12-26', close: 1210.5 });
-  assert.ok(history.rows[1].date < history.rows[2].date, 'dates ascending');
-  assert.equal(history.meta.schema, 'nifty-history-meta-v1');
-  assert.equal(history.meta.source, 'Yahoo Finance');
-  const missing = await fetch(`${baseUrl}/api/history`);
-  assert.equal(missing.status, 400);
-  const body = await missing.json();
-  assert.match(body.error, /symbol is required/);
-});
+  `
+  const { child, baseUrl } = await startServer({ preload, port })
+  t.after(() => child.kill())
+  const history = await (await fetch(`${baseUrl}/api/history?symbol=RELIANCE.NS`)).json()
+  assert.equal(history.symbol, 'RELIANCE.NS')
+  assert.equal(history.rows.length, 3, 'null close dropped')
+  assert.deepEqual(history.rows[0], { date: '2025-12-26', close: 1210.5 })
+  assert.ok(history.rows[1].date < history.rows[2].date, 'dates ascending')
+  assert.equal(history.meta.schema, 'nifty-history-meta-v1')
+  assert.equal(history.meta.source, 'Yahoo Finance')
+  const missing = await fetch(`${baseUrl}/api/history`)
+  assert.equal(missing.status, 400)
+  const body = await missing.json()
+  assert.match(body.error, /symbol is required/)
+})

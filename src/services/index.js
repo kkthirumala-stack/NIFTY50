@@ -1,9 +1,9 @@
-'use strict';
+'use strict'
 
-const pricing = require('./pricing');
-const backtest = require('./backtest');
+const pricing = require('./pricing')
+const backtest = require('./backtest')
 
 module.exports = {
   pricing,
-  backtest
-};
+  backtest,
+}

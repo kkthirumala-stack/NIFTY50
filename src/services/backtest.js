@@ -1,6 +1,6 @@
-'use strict';
+'use strict'
 
-const BacktestCore = require('../../backtest-core.js');
+const BacktestCore = require('../../backtest-core.js')
 
 /**
  * Backtesting / Strategy / Monte Carlo service layer.
@@ -31,8 +31,8 @@ const backtestService = {
    * @param {number} count number of paths (default 20)
    * @returns {{count, wins, mean, worst, best}}
    */
-  runMonteCarlo: (config, count = 20) => BacktestCore.monteCarlo(config, count)
-};
+  runMonteCarlo: (config, count = 20) => BacktestCore.monteCarlo(config, count),
+}
 
-module.exports = backtestService;
-module.exports.backtestService = backtestService;
+module.exports = backtestService
+module.exports.backtestService = backtestService

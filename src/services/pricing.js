@@ -1,6 +1,6 @@
-'use strict';
+'use strict'
 
-const PayoffMath = require('../../payoff-math.js');
+const PayoffMath = require('../../payoff-math.js')
 
 /**
  * Pricing / Greeks / POP service layer.
@@ -43,15 +43,13 @@ const pricingService = {
   computeStrategyCosts: (legs, lotSize, premiums, options) =>
     PayoffMath.computeStrategyCosts(legs, lotSize, premiums, options),
 
-  estimateMargin: (legs, spot, lotSize) =>
-    PayoffMath.estimateMargin(legs, spot, lotSize),
+  estimateMargin: (legs, spot, lotSize) => PayoffMath.estimateMargin(legs, spot, lotSize),
 
-  validateStrategy: (legs, spot, lotSize) =>
-    PayoffMath.validateStrategy(legs, spot, lotSize),
+  validateStrategy: (legs, spot, lotSize) => PayoffMath.validateStrategy(legs, spot, lotSize),
 
   normalCdf: PayoffMath.normalCdf,
-  normalInv: PayoffMath.normalInv
-};
+  normalInv: PayoffMath.normalInv,
+}
 
-module.exports = pricingService;
-module.exports.pricingService = pricingService;
+module.exports = pricingService
+module.exports.pricingService = pricingService
