@@ -35,5 +35,18 @@ test('real-price panel figures come from the research script', (t) => {
       assert.deepEqual(shown[group][name], row(s), name)
   }
   // Claims made in the panel's text.
-  assert.ok(Object.values(out.current).every((s) => s.all.t < 2 && s.chosen_on.total < 0))
+  for (const [name, s] of Object.entries(out.current)) {
+    if (name.startsWith('Canvas A1 ')) assert.equal(s.all.n, 5)
+    else assert.ok(s.all.t < 2 && s.chosen_on.total < 0, name)
+  }
+  // Every strategy card carries its real-price result.
+  const cards = [
+    ...html.matchAll(
+      /dte45FullNet: (-?\d+), dte45Win: ([\d.]+), dte45Trades: (\d+), dte45DD: (\d+), dte45Worst: (-?\d+), dte45T: (-?[\d.]+)/g
+    ),
+  ].map((m) => m.slice(1).map(Number).join())
+  const real = Object.values(out.current).map(({ all: a }) =>
+    [a.total, a.win, a.n, a.drawdown, a.worst, a.t].join()
+  )
+  assert.deepEqual(cards.sort(), real.sort())
 })

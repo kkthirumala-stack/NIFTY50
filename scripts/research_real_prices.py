@@ -119,7 +119,62 @@ def costs(orders, day, slip=1.0):
     return total
 
 
-def play(m, expiry, before, legs, stop=0, puts=False):
+def load_iv_rank():
+    """IV Rank from the site's daily file (starts Jan 2025), as the site has it."""
+    days, seen, rank = {}, [], {}
+    with open(ROOT / "chain-data-daily.csv", encoding="utf-8") as handle:
+        for r in csv.DictReader(handle):
+            days[DAY(r["date"])] = (float(r["ce_iv"]) / 100, float(r["pe_iv"]) / 100)
+    last = None
+    for day in sorted(days):
+        low, high = sorted(days[day])
+        mid = (low + high) / 2
+        if 0.05 <= mid <= 1.5 and not (low > 0 and (low < 0.03 or high / low > 3)):
+            last = mid
+        seen.append(last)
+        window = [v for v in seen[-252:] if v]
+        spread = max(window) - min(window) if window else 0
+        rank[day] = (last - min(window)) / spread * 100 if spread else 50.0
+    return rank
+
+
+IV_RANK = load_iv_rank()
+
+
+def expected_move(m, day, expiry):
+    """One standard deviation to expiry, from that day's at-the-money straddle."""
+    atm = math.floor(m.spot[day] / 50 + 0.5) * 50
+    ends = [m.price(day, expiry, k, atm) for k in ("CE", "PE")]
+    return None if None in ends else sum(ends) / 0.8
+
+
+def regime_trade(m, expiry):
+    """Canvas A1: first passing day from 45 to 39 days before expiry."""
+    for before in range(45, 38, -1):
+        day = expiry - timedelta(before)
+        if day not in m.at or day not in IV_RANK or m.at[day] < 60:
+            continue
+        i = m.at[day]
+        moves = [m.spot[m.days[j]] - m.spot[m.days[j - 1]] for j in range(i - 12, i + 1)]
+        up, down = sum(max(x, 0) for x in moves), sum(max(-x, 0) for x in moves)
+        trend = 100 * abs(up - down) / (up + down) if up + down else 20
+        move = expected_move(m, day, expiry)
+        if move is None or IV_RANK[day] < 35 or (trend < 20 and IV_RANK[day] >= 50):
+            continue
+        ema = m.spot[m.days[0]]
+        for d in m.days[1 : i + 1]:
+            ema = m.spot[d] * 2 / 51 + ema * 49 / 51
+        side, kind = (1, "CE") if m.spot[day] >= ema else (-1, "PE")
+        atm = math.floor(m.spot[day] / 50 + 0.5) * 50
+        k1, k2 = (math.floor((m.spot[day] + side * x * move) / 50 + 0.5) * 50 for x in (0.25, 0.85))
+        a, b = m.price(day, expiry, kind, k1), m.price(day, expiry, kind, k2)
+        if a is None or b is None or 4 * b - a < 0.10 * abs(k2 - k1):
+            continue
+        return play(m, expiry, before, [(1, kind, k1 - atm), (-4, kind, k2 - atm)])
+    return None
+
+
+def play(m, expiry, before, legs, stop=0, puts=""):
     """legs: (signed quantity, kind, offset from ATM). Returns (entry day, P&L)."""
     day = m.entry_day(expiry, before)
     if not day:
@@ -140,10 +195,21 @@ def play(m, expiry, before, legs, stop=0, puts=False):
         if now >= expiry or (stop and gross <= -limit):
             orders = [(-q, v) for (q, *_), v in zip(book, marks) if not (now >= expiry and v == 0)]
             return day, gross - paid - costs(orders, now)
-        if puts and long_k < m.spot[now] < short_k and (expiry - now).days > 7:
-            puts = False
-            pair = [(-2, "PE", k, m.price(now, expiry, "PE", k)) if i == 0 else (2, "PE", k, m.price(now, expiry, "PE", k)) for i, k in enumerate((long_k, long_k - 500))]
+        left, spot, strikes = (expiry - now).days, m.spot[now], None
+        if puts in ("500", "half move") and long_k < spot < short_k and left > 7:
+            move = expected_move(m, now, expiry)
+            if puts == "500":
+                strikes = long_k, long_k - 500
+            elif move:
+                strikes = long_k, math.floor((long_k - move / 2) / 50 + 0.5) * 50
+        elif puts == "boost" and spot < long_k and left > 20 and IV_RANK.get(now, 0) > 45:
+            move = expected_move(m, now, expiry)
+            if move:
+                strikes = tuple(math.floor((spot - x * move) / 50 + 0.5) * 50 for x in (1, 1.5))
+        if strikes:
+            pair = [(q, "PE", k, m.price(now, expiry, "PE", k)) for q, k in zip((-2, 2), strikes)]
             if all(p for *_, p in pair):
+                puts = ""
                 paid += costs([(q, p) for q, _, _, p in pair], now)
                 book += pair
     return None
@@ -172,13 +238,15 @@ C, P = "CE", "PE"
 RATIO = [(1, C, 300), (-4, C, 800)]
 SHORT = [(1, C, 300), (-4, C, 700)]
 CURRENT = {
-    "+300/+700 (3× stop)": (SHORT, 3, False),
-    "1:4 (3× stop + put spread)": (RATIO, 3, True),
-    "1:4 (3× stop)": (RATIO, 3, False),
-    "1:4 + CE wing": ([*RATIO, (1, C, 1500)], 0, False),
-    "1:4 plain": (RATIO, 0, False),
-    "Call-OI + wing (3× stop)": ([(1, C, 650), (-4, C, 1050), (3, C, 2150)], 3, False),
-    "Profit Breakout Hedge": ([(-1, C, 1050), (-1, P, -550), (2, C, 1450), (2, P, -950)], 0, False),
+    "+300/+700 (3× stop)": (SHORT, 3, ""),
+    "1:4 (3× stop + put spread)": (RATIO, 3, "500"),
+    "1:4 (3× stop)": (RATIO, 3, ""),
+    "1:4 + CE wing": ([*RATIO, (1, C, 1500)], 0, ""),
+    "1:4 plain": (RATIO, 0, ""),
+    "Canvas A9 (put spread)": (RATIO, 0, "half move"),
+    "Canvas A11 (Profit Boost)": (RATIO, 0, "boost"),
+    "Call-OI + wing (3× stop)": ([(1, C, 650), (-4, C, 1050), (3, C, 2150)], 3, ""),
+    "Profit Breakout Hedge": ([(-1, C, 1050), (-1, P, -550), (2, C, 1450), (2, P, -950)], 0, ""),
 }
 CAPPED = [*SHORT, (3, C, 1500)]
 
@@ -239,6 +307,7 @@ def main(args):
     out["listed"] = {"expiries": len(reach), "tradeable_at_45": sum(bool(m.entry_day(e, 45)) for e in reach)}
     for name, (legs, stop, puts) in CURRENT.items():
         out["current"][name] = split(trades(m.monthly, lambda e: play(m, e, 45, legs, stop, puts)))
+    out["current"]["Canvas A1 (regime gate)"] = split(trades(m.monthly, lambda e: regime_trade(m, e)))
     for name, legs in (("capped", CAPPED), ("uncapped", SHORT)):
         rows = trades(m.expiries, lambda e: play(m, e, 28, legs))
         vol = {e: m.volatility(d) for e, d, _ in rows}
