@@ -2974,9 +2974,13 @@
     const list = (Array.isArray(candidates) ? candidates : []).filter(Boolean)
     const w = weights || {}
     const weight = (k) => (w[k] === undefined || w[k] === null ? 1 : Math.max(0, Number(w[k]) || 0))
+    // Unlimited profit against a capped loss has no finite ratio, but it is
+    // the best possible one, so it ranks first instead of last.
+    const rewardRisk132 = (x) =>
+      x.rewardRisk ?? (x.maxProfit == null && x.maxLoss != null && x.maxLoss < 0 ? Infinity : null)
     const metric = {
       pop: (x) => x.pop,
-      rewardRisk: (x) => x.rewardRisk,
+      rewardRisk: rewardRisk132,
       credit: (x) => x.netPremium,
       beSigma: (x) => x.beSigma,
       margin: (x) => (x.margin === null || x.margin === undefined ? null : -x.margin),
@@ -3006,7 +3010,7 @@
     }
     const components = [
       ['pop', (x) => x.pop],
-      ['rewardRisk', (x) => x.rewardRisk],
+      ['rewardRisk', rewardRisk132],
       ['credit', (x) => x.netPremium],
       ['safety', (x) => x.maxLoss],
       ['beSigma', (x) => x.beSigma],
@@ -3028,11 +3032,13 @@
         ranges.forEach(({ k, f, lo, hi }) => {
           const v = f(candidate)
           const norm =
-            v === null || v === undefined || !Number.isFinite(v)
-              ? 0
-              : hi === lo
-                ? 0.5
-                : (v - lo) / (hi - lo)
+            v === Infinity
+              ? 1
+              : v === null || v === undefined || !Number.isFinite(v)
+                ? 0
+                : hi === lo
+                  ? 0.5
+                  : (v - lo) / (hi - lo)
           breakdown[k] = ((weight(k) * norm) / totalWeight) * 100
           score += weight(k) * norm
         })
@@ -4844,8 +4850,10 @@
     const spot = Number(o.spot),
       vol = Number(o.vol) > 0 ? Number(o.vol) : CONFIG.DEFAULT_IV
     const lot = Number(o.lotSize) > 0 ? Number(o.lotSize) : CONFIG.LOT_SIZE
-    const minProfit = Number(o.minProfit) > 0 ? Number(o.minProfit) : 25000
-    const minBeDist = Number(o.minBeDist) > 0 ? Number(o.minBeDist) : 1500
+    const gate132 = (v, fallback) =>
+      v === null || v === undefined || v === '' || !(Number(v) >= 0) ? fallback : Number(v)
+    const minProfit = gate132(o.minProfit, 25000)
+    const minBeDist = gate132(o.minBeDist, 1500)
     const targetDte =
       o.targetDte === null ||
       o.targetDte === undefined ||
@@ -4978,14 +4986,16 @@
       lotSize: lot,
     }
   }
-  function finder110Plan(c) {
+  function finder110Plan(c, gates) {
     if (!c) return []
     const credit = Number(c.credit) || 0
+    const minProfit = gates && Number.isFinite(gates.minProfit) ? gates.minProfit : 25000
+    const minBeDist = gates && Number.isFinite(gates.minBeDist) ? gates.minBeDist : 1500
     const f = (v) => '₹' + Math.round(Math.abs(v)).toLocaleString('en-IN')
     return [
       [
         'Entry gate',
-        `Load only if live/~model re-check still shows max profit ≥ ${f(25000)} AND breakeven ≥1500 pts from spot AND net credit > 0 (model credit ${f(credit)}). Else NO TRADE.`,
+        `Load only if live/~model re-check still shows max profit ≥ ${f(minProfit)} AND breakeven ≥${minBeDist} pts from spot AND net credit > 0 (model credit ${f(credit)}). Else NO TRADE.`,
       ],
       [
         'Profit ≥ 50% of max profit',
