@@ -328,3 +328,70 @@ test('a link into a hidden section opens that section', async () => {
   assert.ok(opened)
   await page.close()
 })
+
+for (const [width, height] of [
+  [1912, 912],
+  [390, 844],
+]) {
+  test(`each section button shows only its own panels at ${width}px`, async () => {
+    const page = await open(width, height)
+    await page.evaluate(() => window.setUserMode('advanced'))
+    await page.waitForFunction(() => window.__layout132?.tabs.trade && window.__layout132.tabs.more)
+    // Loading from a tab's own dropdown un-hides the simulator pane, which
+    // used to sit under every Strategy Builder section.
+    await page.evaluate(() => {
+      window.setMainTab('backtest')
+      const bar = document.getElementById('stratSel-backtest')
+      const pick = bar.querySelector('select')
+      pick.value = 'Managed 1:4 Call Ratio +300/+700 (3× Stop)'
+      pick.dispatchEvent(new Event('change', { bubbles: true }))
+      ;[...bar.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Load').click()
+    })
+    await page.waitForFunction(() => !document.getElementById('viewBacktest').hidden)
+    const problems = await page.evaluate(async () => {
+      const bad = []
+      const { tabs } = window.__layout132
+      const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+      // Twice: opening one section must not leave its panels in the next.
+      for (let round = 0; round < 2; round++)
+        for (const tab of Object.keys(tabs)) {
+          window.setMainTab(tab)
+          await wait(80)
+          for (const p of tabs[tab].pages) {
+            if (p.button.hidden) continue
+            p.button.click()
+            await wait(120)
+            const at = `${tab} / ${p.name}`
+            if (document.body.dataset.mainTab !== tab) bad.push(`${at}: jumped to another tab`)
+            if (p.button.getAttribute('aria-selected') !== 'true') bad.push(`${at}: not selected`)
+            if (!p.items.some((e) => e.offsetParent && e.offsetHeight > 20))
+              bad.push(`${at}: empty`)
+            const mine = new Set(p.items)
+            const root = tabs[tab].pages[0].items[0].parentNode
+            for (const e of root.children) {
+              const shared = /strat-selector-bar|sub132|jumpNav|view-data-state/.test(e.className)
+              const heading = tab === 'chain' || (tab === 'stocks' && /^(H2|P)$/.test(e.tagName))
+              if (e.offsetParent && e.offsetHeight > 4 && !mine.has(e) && !shared && !heading)
+                bad.push(`${at}: also shows ${e.id || e.className || e.tagName}`)
+            }
+          }
+        }
+      return [...new Set(bad)]
+    })
+    assert.deepEqual(problems, [])
+    assert.deepEqual(page.pageErrors, [])
+    await page.close()
+  })
+}
+
+test('Open Day-by-Day Backtest shows the simulator', async () => {
+  const page = await open(1440, 900)
+  await page.waitForFunction(() => window.__layout132?.tabs.trade)
+  await page.evaluate(() => {
+    window.loadTemplate('Managed 1:4 Call Ratio +300/+700 (3× Stop)')
+    window.openDayWiseBacktest()
+  })
+  await page.waitForFunction(() => document.getElementById('viewBacktest').offsetHeight > 200)
+  assert.equal(await page.locator('#selectedBtPanel').isVisible(), false)
+  await page.close()
+})

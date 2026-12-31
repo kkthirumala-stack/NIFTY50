@@ -36,6 +36,9 @@ the day's observed volatility. Stops are checked on daily closes only.
 
 ## Limits
 
+- Daily data for 21-24 December 2026 is missing. The 22-Dec expiry therefore
+  settles at the 18-Dec close, and stops could not fire on those days. This
+  affects the last two of the 98 trades.
 - Trades overlap (about seven open at once), so 98 trades are far fewer
   independent results.
 - The +300/+700 and Call-OI rows were chosen as the best of many variants on
