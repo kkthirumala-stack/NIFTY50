@@ -834,7 +834,7 @@ async function llmRecommend(input, opts = {}) {
       ? opts.totalTimeoutMs
       : DEFAULT_TOTAL_TIMEOUT_MS
   const deadline = Date.now() + totalBudgetMs
-  const fetchFn = opts.fetchImpl || require('node-fetch')
+  const fetchFn = opts.fetchImpl || fetch
 
   for (const provider of chain) {
     if (isCoolingDown(provider.bucket)) continue
@@ -872,12 +872,12 @@ async function callOpenAI(
   input,
   baseUrl = DEFAULT_OPENAI_BASE_URL,
   timeoutMs = 10000,
-  fetchFn = require('node-fetch'),
+  fetchFn = fetch,
   mode = 'openai'
 ) {
   const resp = await fetchFn(`${baseUrl}/chat/completions`, {
     method: 'POST',
-    timeout: timeoutMs,
+    signal: AbortSignal.timeout(timeoutMs),
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model,
@@ -908,10 +908,10 @@ async function callOpenAI(
   return validateLlmRecommendation(JSON.parse(stripJsonFences(content)), mode)
 }
 
-async function callOllama(url, model, input, timeoutMs = 10000, fetchFn = require('node-fetch')) {
+async function callOllama(url, model, input, timeoutMs = 10000, fetchFn = fetch) {
   const resp = await fetchFn(`${url}/api/chat`, {
     method: 'POST',
-    timeout: timeoutMs,
+    signal: AbortSignal.timeout(timeoutMs),
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model,

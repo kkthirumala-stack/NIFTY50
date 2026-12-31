@@ -3,9 +3,11 @@
 const fs = require('fs')
 const path = require('path')
 const BacktestCore = require('../../backtest-core.js')
-const { insertOptionChainHistory, getDbOrNull } = require('./repo')
+const { getDbOrNull } = require('./client')
 
 async function seedOptionChainHistory() {
+  // repo.js requires this file, so load it on use rather than in a cycle.
+  const { insertOptionChainHistory } = require('./repo')
   const csvPath = path.resolve(process.cwd(), 'chain-data.csv')
   if (!fs.existsSync(csvPath)) {
     console.warn('chain-data.csv not found, skipping seed')
