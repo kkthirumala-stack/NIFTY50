@@ -216,7 +216,7 @@
     }
     .badge { padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; border: 1px solid var(--border); }
     .badge.defined { color: var(--green); background: var(--green-soft); }
-    .badge.tail { color: var(--amber); background: var(--amber-soft); }
+    .badge.tail { color: var(--bg); background: var(--amber); border-color: var(--amber); }
     @media (max-width: 800px) { .optimizer-grid, .playbook-grid { grid-template-columns: 1fr !important; } }
     .hidden { display: none !important; }
     .positive { color: var(--green); }
@@ -488,11 +488,11 @@
 
     <!-- MARKET DASHBOARD STRIP -->
     <div class="market-strip">
-      <div class="ms-item">Lot Size: <input id="lotSizeInput" class="cell-input" type="number" min="1" step="1" value="65" style="width:54px;"></div>
+      <div class="ms-item">Lot Size: <input id="lotSizeInput" aria-label="Lot Size" class="cell-input" type="number" min="1" step="1" value="65" style="width:54px;"></div>
       <div class="ms-item">Expiry: <strong id="msExpiry">—</strong></div>
       <div class="ms-item">DTE: <strong id="msDte">—</strong></div>
-      <div class="ms-item">Spot: <input id="spotInput" class="ctrl-input" type="number" step="10" value="25698.90" style="width:90px;"></div>
-      <div class="ms-item">Model IV % (flat): <input id="vixInput" class="ctrl-input" type="number" step="0.1" value="15.1" style="width:60px;"></div>
+      <div class="ms-item">Spot: <input id="spotInput" aria-label="Spot price" class="ctrl-input" type="number" step="10" value="25698.90" style="width:90px;"></div>
+      <div class="ms-item">Model IV % (flat): <input id="vixInput" aria-label="Model IV percent flat" class="ctrl-input" type="number" step="0.1" value="15.1" style="width:60px;"></div>
       <div class="ms-item">±1σ Range: <strong id="msRange">—</strong></div>
       <div class="ms-item">Max Pain: <strong id="msMaxPain">—</strong></div>
       <div class="ms-item" id="marketSourceLabel">Defaults (04 Dec close) — not live; ~ = model price</div>
@@ -663,10 +663,12 @@
 
           <div class="panel payoff-panel">
             <div class="sub-tabs" id="rightSubTabs">
-        <button class="sub-tab active" data-pane="pane-payoff" role="tab" aria-selected="true">Payoff Graph</button>
-        <button class="sub-tab" data-pane="pane-pnl" role="tab" aria-selected="false">P&amp;L Table</button>
-        <button class="sub-tab" data-pane="pane-greeks" role="tab" aria-selected="false">Greeks</button>
-        <button class="sub-tab" data-pane="pane-chain" role="tab" aria-selected="false">Option Chain</button>
+              <div role="tablist" style="display:flex; gap:6px; flex-wrap:wrap">
+                <button class="sub-tab active" data-pane="pane-payoff" role="tab" aria-selected="true">Payoff Graph</button>
+                <button class="sub-tab" data-pane="pane-pnl" role="tab" aria-selected="false">P&L Table</button>
+                <button class="sub-tab" data-pane="pane-greeks" role="tab" aria-selected="false">Greeks</button>
+                <button class="sub-tab" data-pane="pane-chain" role="tab" aria-selected="false">Option Chain</button>
+              </div>
               <div class="spacer"></div>
               <button class="pill" id="resetZoomBtn" style="padding:2px 8px;font-size:11px;">Reset Zoom</button>
             </div>
@@ -1731,13 +1733,13 @@ if (el) el.addEventListener('change', () => findBestStrategies());
       document.getElementById('legsBody').innerHTML = activeLegs.map((l, i) => `
         <tr>
           <td><button class="side-btn ${l.side === 'BUY' ? 'buy' : 'sell'}" onclick="toggleSide(${i})">${l.side}</button></td>
-          <td><input class="cell-input" type="number" min="1" value="${l.qty}" onchange="updateLeg(${i},'qty',+this.value)"></td>
+          <td><input class="cell-input" aria-label="Leg quantity" type="number" min="1" value="${l.qty}" onchange="updateLeg(${i},'qty',+this.value)"></td>
           <td><span class="text-sm" style="color:var(--muted);">${document.getElementById('expirySelect').value}</span></td>
-          <td><input class="cell-input" type="number" step="50" value="${l.strike}" onchange="updateLeg(${i},'strike',+this.value)"></td>
-          <td><select class="cell-input" onchange="updateLeg(${i},'type',this.value)"><option ${l.type==='CE'?'selected':''}>CE</option><option ${l.type==='PE'?'selected':''}>PE</option></select></td>
+          <td><input class="cell-input" aria-label="Leg strike price" type="number" step="50" value="${l.strike}" onchange="updateLeg(${i},'strike',+this.value)"></td>
+          <td><select class="cell-input" onchange="updateLeg(${i},'type',this.value)" aria-label="Leg option type"><option ${l.type==='CE'?'selected':''}>CE</option><option ${l.type==='PE'?'selected':''}>PE</option></select></td>
           <td>${legPremiumCellHtml(l, i)}</td>
           <td>${((l.side === 'BUY' ? 1 : -1) * PayoffMath.optionGreeks(l.type, SPOT, l.strike, Math.max(1, BASE_DTE) / 365, BASE_IV).delta).toFixed(2)}</td>
-          <td><button class="pill" onclick="removeLeg(${i})">✕</button></td>
+          <td><button class="pill" aria-label="Remove leg" onclick="removeLeg(${i})">✕</button></td>
         </tr>
       `).join('');
       const netCred = activeLegs.reduce((acc, l) => acc + (l.side === 'SELL' ? 1 : -1) * l.price * l.qty * LOT, 0);
