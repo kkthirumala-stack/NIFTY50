@@ -352,9 +352,9 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       assert.equal(regimeStrategy.dynamicKind, 'regime-gated')
       assert.equal(regimeStrategy.risk, 'Unlimited')
 
-      // Canvas A1 has no fixed legs. With the checked-in daily series now stale,
-      // its generated legs are inspection-only and must not be mistaken for a
-      // validated live entry.
+      // Canvas A1 has no fixed legs. On a stale daily series its generated legs
+      // are inspection-only and must not be mistaken for a validated live entry.
+      // Read it 30 days from now so staleness never depends on the last data update.
       await page.waitForFunction(
         () =>
           window.historicalCsv &&
@@ -363,7 +363,23 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         null,
         { timeout: 30000 }
       )
-      const a1Preview = await page.evaluate(() => window.canvasA1Preview50())
+      const a1Preview = await page.evaluate(() => {
+        const RealDate = Date
+        const later = RealDate.now() + 30 * 86400000
+        window.Date = class extends RealDate {
+          constructor(...args) {
+            super(...(args.length ? args : [later]))
+          }
+          static now() {
+            return later
+          }
+        }
+        try {
+          return window.canvasA1Preview50()
+        } finally {
+          window.Date = RealDate
+        }
+      })
       assert.ok(
         a1Preview && !a1Preview.error,
         'Canvas A1 should produce a guarded inspection preview'
@@ -371,7 +387,7 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       assert.equal(
         a1Preview.stale,
         true,
-        'the checked-in daily history should be recognized as stale'
+        'daily history 30+ days old should be recognized as stale'
       )
       assert.equal(
         a1Preview.inspectionOnly,
@@ -390,6 +406,10 @@ test('all served pages load without JS errors and render sigma ranges', async ()
       // preview. Loading must update positions, payoff, adjustment advice,
       // optimizer and the Backtest leg hand-off together.
       const offlinePage = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+      // No saved snapshot either, so the page has no quotes of any kind.
+      await offlinePage.route('**/snapshots/index.json', (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+      )
       await offlinePage.route('**/api/option-chain*', (route) =>
         route.fulfill({
           status: 200,

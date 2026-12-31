@@ -7277,6 +7277,9 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         return PayoffMath.chainFreshness105(chain || state.chain, new Date());
       }
       window.__chainMeta105 = () => chainFreshness105();
+      // The ROI blueprint only grades stored returns. Its 'DEPLOY' bucket is
+      // never shown bare, because the live-data gate may say the opposite.
+      window.blueprintLabel = (decision) => decision === 'DEPLOY' ? 'BLUEPRINT PASS (not a deploy verdict)' : decision;
       function chainIsLive() {
         return state.dataSourceState === 'connected' && istMarketOpen()
           && !chainFreshness105().stale;
@@ -16034,7 +16037,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
             ${liveStrategyInfoHtml(t)}
             ${groupNote}${fullNote}
             <div class="sl-pop">${pop}</div>
-            ${(() => { try { const r71 = (window.__roi68 && window.__roi68.rows) ? window.__roi68.rows().find((x) => x.name === t.name) : null; return r71 ? `${/Profit Breakout.*Hedge/.test(t.name||'') ? '<div class="negative" style="font-size:11px;margin-top:6px;"><b>⚠ UNVERIFIED — not ranked</b> (stored figure not reproduced; Deploy Unknown)</div>' : ''}<div class="muted" style="font-size:11px;margin-top:6px;">Blueprint ROI: rank ${r71.rank ? '#' + r71.rank : '— unranked'} · ${escHtml66(r71.decision)} · annualized ${escHtml66(r71.annText || '—')} · investment ${r71.margin != null ? formatMoney(r71.margin) + '/set est. margin' : '— margin unavailable'} — blueprint never overrides Deploy today gate above.</div>` : ''; } catch (_) { return ''; } })()}
+            ${(() => { try { const r71 = (window.__roi68 && window.__roi68.rows) ? window.__roi68.rows().find((x) => x.name === t.name) : null; return r71 ? `${/Profit Breakout.*Hedge/.test(t.name||'') ? '<div class="negative" style="font-size:11px;margin-top:6px;"><b>⚠ UNVERIFIED — not ranked</b> (stored figure not reproduced; Deploy Unknown)</div>' : ''}<div class="muted" style="font-size:11px;margin-top:6px;">Blueprint ROI: rank ${r71.rank ? '#' + r71.rank : '— unranked'} · ${escHtml66(window.blueprintLabel(r71.decision))} · annualized ${escHtml66(r71.annText || '—')} · investment ${r71.margin != null ? formatMoney(r71.margin) + '/set est. margin' : '— margin unavailable'} — blueprint never overrides Deploy today gate above.</div>` : ''; } catch (_) { return ''; } })()}
             <div class="info-actions">${(() => {
               // Adjust50: A1 inspection load stays enabled on NO_TRADE so
               // the payoff displays, with the reason inline (not tooltip-only).
@@ -17062,6 +17065,13 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
             if (banner) banner.style.display = 'none';
             break; }
           case 'delayed':
+            if (state.chainSource === 'snapshot') {
+              if (statusEl) setText92(statusEl, `NSE feed unreachable · saved daily snapshot · ${chainFreshness105().label}`);
+              if (badge) { badge.className = 'status-badge delayed'; setHtml92(badge, '<span class="dot"></span>Saved daily snapshot — not live'); }
+              if (marketChip) { marketChip.className = 'chip offline'; setText92(marketChip, 'Saved snapshot — not live'); }
+              if (banner) banner.style.display = 'none';
+              break;
+            }
             if (statusEl) setText92(statusEl, `Showing cached NSE snapshot · ${chainFreshness105().label}${state.chainCacheSavedAt ? ' · cached ' + Math.max(0, Math.round((Date.now() - state.chainCacheSavedAt) / 60000)) + ' min ago' : ''}`);
             if (badge) badge.className = 'status-badge delayed';
             if (badge) setHtml92(badge, '<span class="dot"></span>Delayed (Cache)');
@@ -17097,6 +17107,33 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           const surfaceData = buildSurfaceData();
           if (surfaceData) renderSurfaceChart(surfaceData);
         }).catch(() => {});
+      }
+
+      // Newest snapshots/<date>.json as an NSE-shaped chain, or null when
+      // none is usable (missing, malformed, or its expiry has passed).
+      // The stamp is date-only on purpose: the capture time is not stored,
+      // and a date-only stamp can never be labelled live. Bid/ask and OI
+      // are not in the snapshot, so they stay absent rather than zero.
+      async function loadLatestSnapshotChain() {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        try {
+          const getJson = async (url) => {
+            const res = await fetch(url, { signal: controller.signal });
+            return res.ok ? res.json() : null;
+          };
+          const dates = await getJson('snapshots/index.json');
+          if (!Array.isArray(dates)) return null;
+          const latest = dates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().at(-1);
+          if (!latest) return null;
+          const snapshot = await getJson(`snapshots/${latest}.json`);
+          return PayoffMath.chainFromSnapshot(snapshot, new Date());
+        } catch (err) {
+          console.warn('Saved snapshot unavailable:', err && err.message);
+          return null;
+        } finally {
+          clearTimeout(timer);
+        }
       }
 
       async function fetchChainOnce92(opts92) {
@@ -17210,6 +17247,22 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
             setDataSourceState(state.chain && state.chainSource !== 'simulated' ? 'delayed' : 'failed');
           }
           
+          // No API and no cached chain: use the newest saved daily NSE
+          // snapshot shipped with the site before inventing any prices.
+          if (!state.chain) {
+            const snapChain = await loadLatestSnapshotChain();
+            if (snapChain && !state.chain) {
+              state.chain = snapChain;
+              state.chainSource = 'snapshot';
+              populateExpiries(snapChain.records.expiryDates);
+              updateMarketHeader();
+              renderAll();
+              initSkewSurface();
+              renderStrategyList();
+              setDataSourceState('delayed');
+            }
+          }
+
           // Fallback: If no chain data at all, generate simulated expiries for offline mode
           if (!state.chain) {
             const simulatedExpiries = generateSimulatedExpiries();
@@ -32110,7 +32163,7 @@ function init(){
  syncStartBar33(bar,showBtn);
  el('ux32Pick').addEventListener('click',function(){go('trade');window.scrollTo({top:0,behavior:'smooth'})});
  el('ux32Check').addEventListener('click',function(){go('trade');var h=document.querySelector('[id*=health i],[class*=health i]');if(h)h.scrollIntoView({behavior:'smooth',block:'center'})});
- el('ux32Bt').addEventListener('click',function(){go('backtest')});
+ el('ux32Bt').addEventListener('click',function(){if(document.body.getAttribute('data-mode')==='beginner'&&window.setUserMode)window.setUserMode('intermediate');go('backtest')});
  el('ux32HelpBtn').addEventListener('click',openHelp);
  bar.querySelectorAll('[data-ux32-starter]').forEach(function(b){b.addEventListener('click',function(){go('trade');var q=b.getAttribute('data-ux32-starter');var inp=el('stratNameFilter');if(inp){inp.value=q==='defined'?'condor':q==='bullish'?'1:4':'strangle';inp.dispatchEvent(new Event('input',{bubbles:true}));inp.focus();}})});
  el('ux32Dismiss').addEventListener('click',hideStartBar33);
@@ -32786,7 +32839,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
         html+='<div style="margin-top:4px;"><strong>Trade suggestion:</strong> #1 regime-ranked <strong>'+esc67(top.t.name)+'</strong> — Deploy gate: <strong style="color:'+(yes?'#15803d':'#b91c1c')+';">'+esc67(sig?sig.deployText:'unknown')+'</strong>'
           +(yes?' — deployable per gate (still check legs/prices before any real order; paper first).':' — <strong>do not deploy today</strong>; load preview/paper only. Ranking is not a deploy verdict.')
           +'<div class="muted" style="font-size:10.5px;">Regime '+esc67(r.regime||'—')+' · IV Rank '+(r.ivr==null?'—':Number(r.ivr).toFixed(1)+'%')+(r.regStale44?' · ⚠ regime history stale (last '+esc67(r.regLastIso44||'—')+')':'')+' · stored figures govern, measure named on card.</div></div>';
-        try{ var roi68=(window.__roi68&&window.__roi68.rows)?window.__roi68.rows().find(function(x){return x.name===top.t.name;}):null; if(roi68) html+='<div style="margin-top:2px;">Blueprint ROI: rank '+(roi68.rank?('#'+roi68.rank):'— unranked')+' · '+esc67(roi68.decision)+' · annualized '+(roi68.annText||'—')+' — Deploy today gate above governs first, blueprint rank second.</div>'; }catch(e68){console.error(e68)}
+        try{ var roi68=(window.__roi68&&window.__roi68.rows)?window.__roi68.rows().find(function(x){return x.name===top.t.name;}):null; if(roi68) html+='<div style="margin-top:2px;">Blueprint ROI: rank '+(roi68.rank?('#'+roi68.rank):'— unranked')+' · '+esc67(window.blueprintLabel(roi68.decision))+' · annualized '+(roi68.annText||'—')+' — Deploy today gate above governs first, blueprint rank second.</div>'; }catch(e68){console.error(e68)}
       }
     }catch(e){ html+='<div>Trade suggestion error: '+esc67(e.message)+'</div>'; }
     body.innerHTML=html;
@@ -34235,7 +34288,7 @@ function mount104(){
  if(anchor&&!el('definedAlt104')){var d=document.createElement('div');d.id='definedAlt104';d.innerHTML='<strong>Defined-risk alternative:</strong> if tail is uncapped, use Buy wing cap in Adjustment Advisor (heuristic, not separately validated) or load Call-OI BE 1:4 + Wing Defined row — never use the uncapped row stored figures for the wing variant.';anchor.parentNode.insertBefore(d,anchor.nextSibling)}
  var fresh=el('dataFreshness');
  if(fresh&&!el('asOf104')){var c=document.createElement('div');c.id='asOf104';c.innerHTML='<strong>As of</strong> · Chain: <span id="asOfChain104"></span> · History: <span id="asOfHist104"></span> · Spot/expiry: <span id="asOfSpot104"></span>';fresh.parentNode.insertBefore(c,fresh.nextSibling)}
- update104();
+ update104();follow104();
  // KPI spans in summaries
  document.querySelectorAll('.exec-hero details > summary').forEach(function(s){kpi(s,'execKpi104','regime/confidence/range inside')});
  var sr=el('scenarioRiskPanel');if(sr)kpi(sr.querySelector('summary'),'srKpi104','loaded strategy · max loss · est. margin inside');
@@ -34250,12 +34303,24 @@ function mount104(){
  var j={SPAN:'Exchange margin framework; here est. margin, not broker SPAN',PT50:'Profit target at 50% of entry credit',DD:'Drawdown: peak-to-trough fall','OI wall':'Strike with highest open interest','~model':'Modelled price, not a live quote',stale:'Old/last-close data, not live'};
  document.querySelectorAll('th,button,label,summary').forEach(function(e){Object.keys(j).forEach(function(k){if(e.textContent.indexOf(k)>=0&&!e.title)e.title=j[k]})});
 }
+function put104(e,v){if(e&&e.textContent!==v)e.textContent=v}
 function update104(){
- var c=el('asOfChain104');if(c){var mf105=window.__chainMeta105?window.__chainMeta105():null;c.textContent=(txt('status')||txt('dataSourceStatus')||'check chain label')+(mf105?' · freshness: '+mf105.source+(mf105.fetchedAt?' · fetched '+mf105.fetchedAt:'')+(mf105.cacheHit?' · server cache':''):'' )}
- var h=el('asOfHist104');if(h)h.textContent=txt('dataFreshness')||'history through date in Backtest panel';
- var sp=el('asOfSpot104');if(sp){var ex=el('expirySelect');sp.textContent=(txt('dashSpot')||'spot —')+' · '+(ex&&ex.selectedOptions[0]?ex.selectedOptions[0].textContent:'expiry —')}
+ var c=el('asOfChain104');if(c){var mf105=window.__chainMeta105?window.__chainMeta105():null;put104(c,(txt('status')||txt('dataSourceStatus')||'check chain label')+(mf105?' · freshness: '+mf105.source+(mf105.fetchedAt?' · fetched '+mf105.fetchedAt:'')+(mf105.cacheHit?' · server cache':''):'' ))}
+ var h=el('asOfHist104');put104(h,txt('dataFreshness')||'history through date in Backtest panel');
+ var sp=el('asOfSpot104');if(sp){var ex=el('expirySelect');put104(sp,(txt('dashSpot')||'spot —')+' · '+(ex&&ex.selectedOptions[0]?ex.selectedOptions[0].textContent:'expiry —'))}
  var w=el('expiryFarWarning104');if(w){var ex2=el('expirySelect');var m=ex2&&ex2.selectedOptions[0]?ex2.selectedOptions[0].textContent.match(/(\d+)\s*DTE/):null;var dte=m?Number(m[1]):null;var tenor=el('tenorWarning');var show=dte!==null&&dte>52&&!(tenor&&!tenor.hidden);w.hidden=!show;if(show)w.textContent='⚠ Far expiry ('+dte+' DTE) — validated rows are 38–52 DTE; preview prices/margin at this tenor are not the card basis.'}
+ // Hash the values on screen; before data arrives there is nothing to identify.
+ var hs=el('snapshotHash104'),spot=txt('dashSpot');
+ if(hs)put104(hs,/\d/.test(spot||'')&&window.__grok104?window.__grok104.snapshotHash({expiry:(el('expirySelect')||{}).value,spot:spot,iv:txt('dashAtmIv'),pcr:txt('dashPcr'),maxPain:txt('dashMaxPain'),chain:window.__chainMeta105?window.__chainMeta105().label:''}):'pending data');
 }
+// The card is mounted before the chain and history load, so follow the
+// elements it quotes instead of keeping the first "Loading…" text.
+function follow104(){
+ if(typeof MutationObserver!=='function')return;
+ var queued=false,mo=new MutationObserver(function(){if(queued)return;queued=true;setTimeout(function(){queued=false;update104()},50)});
+ ['status','dataFreshness','dashSpot','dashAtmIv','expirySelect'].forEach(function(id){var e=el(id);if(e)mo.observe(e,{childList:true,characterData:true,subtree:true})});
+}
+
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount104);else mount104();
 window.__adjust104={mount:mount104,update:update104,smallN:smallN104};
 })();
@@ -34287,7 +34352,7 @@ function mount(){
  if(anchor&&!document.getElementById('grok104Card')){var d=document.createElement('div');d.id='grok104Card';d.style.cssText='margin:6px 14px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:11.5px';
  d.innerHTML='<strong>Freshness gate:</strong> stale/last-close = Deploy NO/Unknown, never live. <strong>Lot/calendar:</strong> lot 65 current (75 pre-2026), expiry Tue (Thu pre-Sep-2025), holidays provisional — computed expiries holiday-unverified. <strong>Quote validity:</strong> entry default = validated mid (adjust106: 90s live/15m delayed/8% wide-spread warning); missing/crossed/one-sided/stale book blocks use-mid, ~model fallback labelled, no silent LTP. <strong>Assumptions:</strong> BS European r6.5% q=0, per-leg IV fallback ~model. <strong>Margin:</strong> est. margin, not broker SPAN. <strong>Parity residual:</strong> <span id="parityResidual104">see OI parity note — residual flags stale/misaligned CE/PE</span> · <strong>Snapshot hash:</strong> <span id="snapshotHash104"></span>';
  anchor.parentNode.insertBefore(d,anchor.nextSibling);
- var h=document.getElementById('snapshotHash104');if(h)h.textContent=snapshotHash104({expiry:(document.getElementById('expirySelect')||{}).value,spot:(document.getElementById('dashSpot')||{}).textContent});}
+ if(window.__adjust104)window.__adjust104.update();}
  var canvas=document.getElementById('payoffChart');
  if(canvas&&!canvas.dataset.kb104){canvas.dataset.kb104='1';canvas.tabIndex=0;canvas.setAttribute('aria-label','Payoff chart. Focus and use Left/Right arrows to move first leg strike by 50.');
  canvas.addEventListener('keydown',function(e){if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;var sel=document.querySelector('.legs select[data-field="strike"], .legs input[data-field="strike"]');if(sel){e.preventDefault();var v=Number(sel.value)||0;sel.value=v+(e.key==='ArrowRight'?50:-50);sel.dispatchEvent(new Event('change',{bubbles:true}))}})}
@@ -34458,5 +34523,37 @@ html body .ux32-help:focus-visible{opacity:1!important}
 <button class="btn small primary" type="button" id="risk127btn">Calculate risk metrics</button>
 <div id="risk127out" style="margin-top:8px">No calculation yet — enter trade P&amp;L values.</div></section>
 <script id="adjust127risk">(function(){var b=document.getElementById('risk127btn');if(!b)return;b.onclick=function(){var v=document.getElementById('risk127in').value.split(/[\s,]+/).map(Number).filter(isFinite);var o=document.getElementById('risk127out');if(!v.length){o.textContent='Enter at least one numeric trade P&L.';return;}var tot=v.reduce(function(a,x){return a+x},0),wins=v.filter(function(x){return x>0}),loss=v.filter(function(x){return x<0}),gp=wins.reduce(function(a,x){return a+x},0),gl=-loss.reduce(function(a,x){return a+x},0),cum=0,peak=0,dd=0;v.forEach(function(x){cum+=x;peak=Math.max(peak,cum);dd=Math.min(dd,cum-peak)});var sorted=v.slice().sort(function(a,b){return a-b}),k=Math.max(1,Math.ceil(v.length*0.05)),tail=sorted.slice(0,k),cvar=tail.reduce(function(a,x){return a+x},0)/k;o.textContent='Trades '+v.length+' · Total ₹'+tot.toLocaleString('en-IN')+' · Win '+(wins.length/v.length*100).toFixed(1)+'% · Expectancy ₹'+Math.round(tot/v.length).toLocaleString('en-IN')+'/trade · Profit factor '+(gl?(gp/gl).toFixed(2):'∞ (no losses)')+' · Max drawdown ₹'+dd.toLocaleString('en-IN')+' · VaR95 (worst 5% threshold) ₹'+sorted[k-1].toLocaleString('en-IN')+' · CVaR95 ₹'+Math.round(cvar).toLocaleString('en-IN');};})();</script>
+<style id="polish131">
+/* Status strip: clamp really clips (it used to paint over the bar below); the button shows the rest. */
+html body #ctx35:not(.expanded){overflow:hidden!important;padding-bottom:0!important;border-bottom-width:3px!important}
+html body #ctx35.expanded{overflow:visible!important;-webkit-line-clamp:unset!important}
+#ctxToggle131{display:block;margin:-4px 0 8px auto;min-height:32px;padding:4px 10px;font-size:12px}
+#ctxToggle131[hidden]{display:none}
+/* Floating pills already carry their icon in the label. */
+html body.rail76 #railToggle79#railToggle79::before,html body.rail76 .ux32-top.ux32-top::before,html body.rail76 #ux32HelpFloat#ux32HelpFloat::before{content:none!important}
+</style>
+<script id="polish131js">
+(function(){
+  function mount(){
+    var strip=document.getElementById('ctx35');
+    if(!strip||!strip.parentNode||document.getElementById('ctxToggle131'))return;
+    strip.classList.remove('expanded');
+    var btn=document.createElement('button');
+    btn.id='ctxToggle131';btn.type='button';btn.className='btn small';btn.setAttribute('aria-controls','ctx35');
+    function sync(){
+      var open=strip.classList.contains('expanded');
+      btn.textContent=open?'Show less':'Show full status';
+      btn.setAttribute('aria-expanded',String(open));
+      btn.hidden=!open&&strip.scrollHeight<=strip.clientHeight+2;
+    }
+    btn.addEventListener('click',function(){strip.classList.toggle('expanded');sync()});
+    strip.parentNode.insertBefore(btn,strip.nextSibling);
+    if(typeof MutationObserver==='function')new MutationObserver(sync).observe(strip,{childList:true,characterData:true,subtree:true});
+    window.addEventListener('resize',sync);
+    sync();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
+})();
+</script>
 </body>
 </html>

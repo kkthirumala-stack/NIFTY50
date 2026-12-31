@@ -1,0 +1,167 @@
+'use strict'
+// Browser regression tests for the static Pages build with no API behind it:
+// the situation every visitor is in when the live feed is down.
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { execFileSync } = require('node:child_process')
+const fs = require('node:fs')
+const http = require('node:http')
+const os = require('node:os')
+const path = require('node:path')
+const { chromium } = require('playwright')
+
+const ROOT = path.join(__dirname, '..')
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' }
+const nseDate = (iso) => {
+  const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
+  const [y, m, d] = iso.split('-')
+  return `${d}-${months[m - 1]}-${y}`
+}
+
+let site, server, browser, url, snapshot
+
+test.before(async () => {
+  site = fs.mkdtempSync(path.join(os.tmpdir(), 'nifty-pages-'))
+  execFileSync(process.execPath, [path.join(__dirname, 'build-pages.js'), site], {
+    env: { ...process.env, NIFTY_API_ORIGIN: '', PAGES_COMPRESS: '0' },
+    stdio: 'ignore',
+  })
+  // Pin the snapshot dates to today so the test does not expire with the data.
+  const day = (n) => new Date(Date.now() + 5.5 * 3600000 + n * 86400000).toISOString().slice(0, 10)
+  const dates = JSON.parse(fs.readFileSync(path.join(ROOT, 'snapshots', 'index.json'), 'utf8'))
+  snapshot = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'snapshots', `${dates.at(-1)}.json`), 'utf8')
+  )
+  snapshot = { ...snapshot, date: day(0), expiry: day(5) }
+  fs.writeFileSync(path.join(site, 'snapshots', 'index.json'), JSON.stringify([snapshot.date]))
+  fs.writeFileSync(path.join(site, 'snapshots', `${snapshot.date}.json`), JSON.stringify(snapshot))
+
+  server = http.createServer((req, res) => {
+    const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\//, '') || 'index.html'
+    fs.readFile(path.join(site, rel), (err, body) => {
+      res.writeHead(err ? 404 : 200, { 'content-type': TYPES[path.extname(rel)] || 'text/plain' })
+      res.end(err ? '' : body)
+    })
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  url = `http://127.0.0.1:${server.address().port}/`
+  browser = await chromium.launch()
+})
+
+test.after(async () => {
+  if (browser) await browser.close()
+  if (server) server.close()
+  if (site) fs.rmSync(site, { recursive: true, force: true })
+})
+
+async function open(width, height) {
+  const page = await browser.newPage({ viewport: { width, height } })
+  page.pageErrors = []
+  page.on('pageerror', (e) => page.pageErrors.push(e.message))
+  await page.goto(url, { waitUntil: 'load' })
+  await page.waitForFunction(
+    () => /\d/.test(document.getElementById('dashSpot')?.textContent || ''),
+    null,
+    { timeout: 30000 }
+  )
+  await page.waitForFunction(
+    () => /\d{4}-\d{2}-\d{2}/.test(document.getElementById('asOfHist104')?.textContent || ''),
+    null,
+    { timeout: 30000 }
+  )
+  return page
+}
+
+test('API down: shows the saved NSE snapshot, never invented prices or a live label', async () => {
+  const page = await open(1440, 900)
+  const ui = await page.evaluate(() => {
+    const text = (id) => document.getElementById(id)?.textContent || ''
+    return {
+      spot: text('dashSpot'),
+      status: text('status'),
+      chip: text('mktStatusChip'),
+      pcr: text('dashPcr'),
+      asOf: text('asOf104'),
+      hash: text('snapshotHash104'),
+      expiry: document.getElementById('expirySelect').value,
+      body: document.body.innerText,
+      source: window.__adjust101State().chainSource,
+    }
+  })
+  assert.equal(ui.source, 'snapshot')
+  assert.equal(Number(ui.spot.replace(/[^\d.]/g, '')), snapshot.spot)
+  assert.doesNotMatch(ui.spot, /sim/)
+  assert.equal(ui.expiry, nseDate(snapshot.expiry))
+  assert.match(ui.status, /not live/)
+  assert.match(ui.chip, /not live/)
+  assert.doesNotMatch(ui.pcr, /\d/, 'snapshots have no OI, so no PCR may be shown')
+  assert.doesNotMatch(ui.asOf, /Loading|Checking/, 'as-of card must follow the data')
+  assert.match(ui.hash, /^snap104-[0-9a-f]+$/)
+  assert.doesNotMatch(ui.body, /rank #\d+ · DEPLOY ·/, 'no bare DEPLOY beside a closed gate')
+  assert.deepEqual(page.pageErrors, [])
+  await page.close()
+})
+
+test('API down: a ~45 DTE strategy still loads, priced by the model', async () => {
+  const page = await open(1440, 900)
+  const legs = await page.evaluate(async () => {
+    const select = document.getElementById('expirySelect')
+    const far = [...select.options].find((o) => /\((3[89]|4\d|5[0-2]) DTE\)/.test(o.textContent))
+    select.value = far.value
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    const row = window.__NIFTY_STRATEGY_CATALOGUE().find((t) => /\+300\/\+700/.test(t.name))
+    window.loadTemplate(row.name)
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    return window.__adjust101State().legs.map((l) => ({ ...l, wanted: far.value }))
+  })
+  assert.ok(legs.length >= 2)
+  for (const leg of legs) {
+    assert.ok(leg.entryPrice > 0, JSON.stringify(leg))
+    assert.equal(leg.entryPriceSource, 'model')
+  }
+  assert.deepEqual(page.pageErrors, [])
+  await page.close()
+})
+
+for (const [width, height] of [
+  [1440, 900],
+  [1025, 900],
+  [390, 844],
+]) {
+  test(`status strip never paints over the start bar at ${width}px`, async () => {
+    const page = await open(width, height)
+    const measure = () =>
+      page.evaluate(() => {
+        const strip = document.getElementById('ctx35')
+        const bar = document.getElementById('ux32Bar').getBoundingClientRect()
+        const range = document.createRange()
+        range.selectNodeContents(strip)
+        return {
+          clipped: getComputedStyle(strip).overflowY === 'hidden',
+          stripBottom: strip.getBoundingClientRect().bottom,
+          textBottom: range.getBoundingClientRect().bottom,
+          barTop: bar.top,
+        }
+      })
+    const closed = await measure()
+    assert.ok(closed.clipped && closed.stripBottom <= closed.barTop, JSON.stringify(closed))
+    const toggle = page.locator('#ctxToggle131')
+    if (await toggle.isVisible()) {
+      await toggle.click()
+      const opened = await measure()
+      assert.ok(opened.textBottom <= opened.barTop, JSON.stringify(opened))
+    }
+    await page.close()
+  })
+}
+
+test('Start here step 3 opens Backtest from Beginner mode', async () => {
+  const page = await open(1440, 900)
+  assert.equal(await page.evaluate(() => document.body.dataset.mode), 'beginner')
+  await page.click('#ux32Bt')
+  await page.waitForFunction(
+    () => document.getElementById('mainTab-backtest')?.getAttribute('aria-selected') === 'true'
+  )
+  assert.equal(await page.locator('#ux33BeginnerBlock').isVisible(), false)
+  await page.close()
+})
