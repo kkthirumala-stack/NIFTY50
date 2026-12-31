@@ -1,5 +1,9 @@
 # Backtest re-test, 31 December 2026
 
+> **Read first.** Most weekly contracts are not listed 45 days before expiry, so
+> many of these trades could not have been placed. Results on real prices and
+> real contracts are in [REAL_PRICE_RESEARCH.md](REAL_PRICE_RESEARCH.md).
+
 Every strategy was replayed on daily NSE data to 31-Dec-2026 with its own rules
 applied, by the site's engine and by a separate Python engine that shares no
 code with it. The two agree on trade counts and win rates, and on totals to

@@ -34773,6 +34773,74 @@ details.group131>.body131{padding:10px 12px}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 </script>
+<style id="real134">
+#realPrice134 h3{margin:0 0 4px;font-size:16px}
+#realPrice134 h4{margin:16px 0 6px;font-size:14px}
+#realPrice134 p{margin:0 0 8px;max-width:95ch;font-size:13px;line-height:1.5}
+#realPrice134 .gate134{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:12.5px;border:1px solid currentColor}
+#realPrice134 .on{color:#15803d}#realPrice134 .off{color:#b45309}
+#realPrice134 table{width:100%;font-size:12.5px;border-collapse:collapse}
+#realPrice134 th,#realPrice134 td{padding:6px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--border,#cbd5e1)}
+#realPrice134 th:first-child,#realPrice134 td:first-child{text-align:left;white-space:normal;min-width:170px}
+</style>
+<script id="real134js">
+/* Real NSE closes, from scripts/research_real_prices.py; real-prices.test.js
+   fails if these figures and that script ever disagree. */
+window.__REAL134={"listed":[34,147],"current":{"+300/+700 (3× stop)":[33,84.8,384172,-198670,243768,1.07,-27090,411262],"1:4 (3× stop + put spread)":[33,69.7,172761,-176645,283943,0.54,-76415,249175],"1:4 (3× stop)":[33,81.8,156879,-191498,321876,0.47,-149021,305901],"1:4 + CE wing":[33,84.8,49674,-262093,262093,0.13,-69361,119035],"1:4 plain":[33,84.8,20286,-345804,345804,0.04,-77801,98087],"Call-OI + wing (3× stop)":[33,81.8,-4142,-118564,220614,-0.02,-149475,145333],"Profit Breakout Hedge":[33,9.1,-9799,-29039,130633,-0.07,-92156,82358]},"calm":{"capped":[95,91.6,667820,-103799,103799,3.32,332563,335258],"uncapped":[95,92.6,1061285,-90937,90937,5.29,545055,516229]},"notCalm":-547563,"weekly":{"Short straddle":[152,59.2,198852,-56899,111005,0.97,98945,99908],"Short strangle at 1.5× expected move":[152,83.6,77097,-40488,86260,0.8,30799,46298],"Iron condor at 1×, 400 wide":[152,68.4,-40786,-22573,122523,-0.4,-58369,17583],"Iron fly, wings at 1×":[152,46.7,44935,-13480,75257,0.48,53192,-8257],"Bull put spread at 1×, 400 wide":[152,81.6,-58005,-24485,91517,-0.72,-38680,-19325],"Bear call spread at 1×, 400 wide":[152,82.9,17220,-24119,64632,0.22,-19689,36908],"Long straddle":[152,38.2,-291178,-38650,330502,-1.42,-145040,-146139]}};
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id)},R=window.__REAL134,CALM=0.13;
+  var money=function(v){return (v<0?'−':'')+'₹'+Math.abs(Math.round(v)).toLocaleString('en-IN')};
+  // close-to-close volatility of the last 20 moves, annualised
+  function volatility(obs){
+    var s=(obs||[]).slice(-21).map(function(o){return Number(o.spot)});
+    if(s.length<21||s.some(function(x){return !(x>0)}))return null;
+    var t=0;for(var i=1;i<21;i++)t+=Math.pow(Math.log(s[i]/s[i-1]),2);
+    return Math.sqrt(t/20*252);
+  }
+  function table(rows){
+    return '<div class="table-wrap"><table><thead><tr><th scope="col">Trade</th><th scope="col">Trades</th><th scope="col">Won</th><th scope="col">Total</th><th scope="col">To Jun 2025</th><th scope="col">From Jul 2025</th><th scope="col">Worst trade</th><th scope="col">Drawdown</th><th scope="col" title="Above about 2 is unlikely to be luck alone">t-score</th></tr></thead><tbody>'
+      +Object.keys(rows).map(function(k){var r=rows[k],c=function(v){return '<td class="'+(v<0?'negative':'positive')+'">'+money(v)+'</td>'};
+        return '<tr><td>'+k+'</td><td>'+r[0]+'</td><td>'+r[1]+'%</td>'+c(r[2])+c(r[6])+c(r[7])+'<td>'+money(r[3])+'</td><td>'+money(r[4])+'</td><td>'+r[5].toFixed(2)+'</td></tr>'}).join('')
+      +'</tbody></table></div>';
+  }
+  function gate(){
+    var el=$('gate134');if(!el)return;
+    var obs=window.historicalCsv&&window.historicalCsv.observations,v=volatility(obs);
+    if(v==null){el.innerHTML='<span class="gate134 off">Waiting for price history</span>';return}
+    var on=v<=CALM,last=obs[obs.length-1],atm=Math.round(last.spot/50)*50,f=function(k){return (atm+k).toLocaleString('en-IN')};
+    var html='<span class="gate134 '+(on?'on':'off')+'">'+(on?'Calm: the rule allows an entry':'Not calm: no entry')+'</span> 20-day volatility <strong>'+(v*100).toFixed(1)+'%</strong>, limit 13%, using closes to '+last.iso+'.'
+      +(on?' At the last close the legs would be: buy 1 CE '+f(300)+', sell 4 CE '+f(700)+', buy 3 CE '+f(1500)+', in the expiry nearest 28 days.':'');
+    if(el.innerHTML!==html)el.innerHTML=html;
+  }
+  function mount(){
+    if($('realPrice134')||!$('mainPanel-trade'))return;
+    var d=document.createElement('section');d.id='realPrice134';d.setAttribute('aria-label','Real-price check');
+    d.innerHTML='<h3>Real-price check</h3>'
+      +'<p>These results use the official NSE closing prices of contracts that really traded, Jan 2024 to Dec 2026: one lot of 65, after all charges, 1 point slippage a side. Rules were chosen on trades to June 2025; the later column is the fair test.</p>'
+      +'<p class="negative"><strong>The 45-day figures on the strategy cards could not have been traded in full.</strong> NSE lists weekly contracts about five weeks ahead: only '+R.listed[0]+' of '+R.listed[1]+' expiries had a contract trading 45 days before. The cards price the rest with a model.</p>'
+      +'<h4>Today\u2019s strategies on contracts you could buy (monthly expiries, 45 days)</h4>'+table(R.current)
+      +'<p class="muted" style="margin-top:6px">None reaches a t-score of 2, so none is clearly better than luck. All of them lost money to June 2025.</p>'
+      +'<h4>Best rule found: enter only after a calm market, with a capped loss</h4>'
+      +'<p id="gate134"></p>'
+      +'<p>Buy 1 CE +300, sell 4 CE +700, buy 3 CE +1500, about 28 days before expiry, held to expiry. Enter only when 20-day volatility is 13% or less. The same trade entered in rougher markets lost '+money(Math.abs(R.notCalm))+'.</p>'
+      +table({'Capped loss (the version above)':R.calm.capped,'Without the +1500 calls (unlimited loss)':R.calm.uncapped})
+      +'<p class="muted" style="margin-top:6px">Treat it as something to paper trade, not a proven system. Trades overlap by up to four weeks; split into four separate monthly sequences, two made most of the money and two made little. It was picked from 600 variants. One bad trade (about ₹1 lakh) wipes out the average profit of about 15 trades, and a sharp rally from a calm market is what causes it.</p>'
+      +'<h4>Weekly expiry trades (6 days, held to expiry)</h4>'+table(R.weekly)
+      +'<p class="muted" style="margin-top:6px">3,268 weekly combinations of strikes, stops, targets, rolls and filters were tested. Results in one period said almost nothing about the next (correlation 0.12), so no weekly trade here has a dependable edge.</p>';
+    $('mainPanel-trade').appendChild(d);
+    var note=document.querySelector('.strategy-list-head>div.muted');
+    if(note&&!note.querySelector('button')){
+      var b=document.createElement('button');b.type='button';b.className='btn small';b.style.marginLeft='6px';b.textContent='Model prices: see the real-price check';
+      b.addEventListener('click',function(){$('realPrice134').scrollIntoView({block:'start'})});note.appendChild(b);
+    }
+    gate();
+    if(window.historyLoadPromise)window.historyLoadPromise.then(gate,gate);
+  }
+  window.__real134={volatility:volatility,gate:gate};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
+})();
+</script>
 <style id="layout132">
 /* ---- layout132: every tab fits two screens ----
    One slim header, one row of section buttons per tab, long blocks scroll
@@ -34838,7 +34906,7 @@ html body footer.footnote br{display:none}
 html body .topnav .dock132.dock132.dock132#railToggle79,html body .topnav .dock132.dock132.dock132#ux32HelpFloat{position:static!important;height:34px!important;min-height:34px!important;opacity:1!important;transform:none!important;box-shadow:none!important;border-radius:8px!important}
 html body .topnav .dock132.dock132.dock132.dock132#railToggle79,html body .topnav .dock132.dock132.dock132.dock132#ux32HelpFloat{display:inline-flex!important;align-items:center!important;justify-content:center!important;padding:0 12px!important;line-height:1!important;max-height:34px!important}
 html body .topnav .dock132.dock132.ux32-top{display:none!important}
-html body #mainPanel-trade>#viewBacktest{grid-column:1/-1!important;width:100%}
+html body #mainPanel-trade>#viewBacktest,html body #mainPanel-trade>#realPrice134{grid-column:1/-1!important;width:100%;box-sizing:border-box;margin:0}
 html body #railToggle79#railToggle79,html body .ux32-top.ux32-top,html body #ux32HelpFloat#ux32HelpFloat{right:8px!important;left:auto!important;top:auto!important;min-height:30px!important;height:30px!important;width:auto!important;padding:2px 10px!important;font-size:11.5px!important;border-width:1px!important;opacity:.94}
 html body #ux32HelpFloat#ux32HelpFloat{bottom:8px!important}
 html body .ux32-top.ux32-top{bottom:42px!important}
@@ -34865,7 +34933,7 @@ html body #strikeControls#strikeControls{margin:0 0 8px!important}
 .pg132.one132{grid-template-columns:minmax(0,1fr)}
 .pg132>.col132{display:flex;flex-direction:column;gap:12px;min-width:0}
 html body .pg132>.col132>*{margin:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box;min-width:0}
-html body .pg132 .card132{padding:12px 14px!important;border:1px solid var(--border,#cbd5e1)!important;border-radius:12px!important;background:var(--panel,#fff)!important}
+html body .pg132 .card132,html body #realPrice134.card132{padding:12px 14px!important;border:1px solid var(--border,#cbd5e1)!important;border-radius:12px!important;background:var(--panel,#fff)!important}
 html body #roiTable68 .table-wrap{max-height:none!important;overflow:auto!important}
 html body #viewPayoff>div:first-child{padding:8px 10px!important;gap:2px 12px!important}
 html body #viewPayoff>div:first-child *{margin-block:0!important}
@@ -35093,6 +35161,7 @@ html body .two132.two132{display:grid!important;grid-template-columns:repeat(aut
     var plan=page('pgPlan132','Plan',[['backtestPromptBanner','tradeCommandCenter','adjustmentAdvisorPanel'],['tradeChecklist25',scen,what,'bestLegs39','payoffGreekTable']],{card:true});
     var market=page('pgMarket132','Market',[['niftyTrendStrip','eventBanner','dataFreshness'],['grpData131','grpResearch131','enhance101Panel','enh34Panel','enh34Gemini']],{card:true});
     var rank=page('pgRank132','Compare',[['roiRank68']],{one:true,card:true});
+    var real=$('realPrice134');if(real)real.classList.add('card132');
     var rank2=page('pgBest132','Compare',[['bestNowPanel','roboPanel67'],['findBestPanel']],{card:true});
     var trades=page('pgTrades132','Trades',[['allTrades71','adjPlanPanel']],{one:true,card:true});
     var flow=$('builderWorkflow');if(flow&&flow.parentNode!==host){flow.classList.add('hide132')}
@@ -35108,9 +35177,9 @@ html body .two132.two132{display:grid!important;grid-template-columns:repeat(aut
     var street=host.querySelector(':scope>.street'),sim=wake('viewBacktest');
     if(phone)make('trade',[['Strategies',[rail]],['Positions',['#positionsPanel']],['Payoff',[street,vp]],
       ['Adjust',[plan,'#backtestPromptBanner','#adjustmentAdvisorPanel']],['Checklist',[plan,'#tradeCommandCenter','#tradeChecklist25']],['What if',[plan,scen,what,'#payoffGreekTable']],['Levels',[plan,'#bestLegs39']],
-      ['Backtest',['#selectedBtPanel']],['Simulator',[sim]],['All trades',[trades]],['ROI ranking',[rank]],['Best now',[rank2,'#bestNowPanel','#roboPanel67']],['Find best',[rank2,'#findBestPanel']],
+      ['Backtest',['#selectedBtPanel']],['Simulator',[sim]],['All trades',[trades]],['ROI ranking',[rank]],['Best now',[rank2,'#bestNowPanel','#roboPanel67']],['Find best',[rank2,'#findBestPanel']],['Real-price check',[real]],
       ['Market',[market,'#niftyTrendStrip','#eventBanner','#dataFreshness']],['Tools',[market,'#grpData131','#grpResearch131','#enhance101Panel','#enh34Panel']],['Guided check',[market,'#enh34Gemini']]]);
-    else make('trade',[['Build and payoff',[rail,$('positionsPanel'),street,vp]],['Plan and adjust',[plan]],['Backtest',['#selectedBtPanel']],['Simulator',[sim]],['All trades',[trades]],['ROI ranking',[rank]],['Best now',[rank2]],['Market and tools',[market]]]);
+    else make('trade',[['Build and payoff',[rail,$('positionsPanel'),street,vp]],['Plan and adjust',[plan]],['Backtest',['#selectedBtPanel']],['Simulator',[sim]],['All trades',[trades]],['ROI ranking',[rank]],['Best now',[rank2]],['Real-price check',[real]],['Market and tools',[market]]]);
     if(tabs.trade)tabs.trade.phone=phone;
   }
   function others(){

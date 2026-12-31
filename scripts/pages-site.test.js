@@ -414,3 +414,34 @@ test('loading a strategy does not pull you back after you change tab', async () 
   assert.equal(await load(null), 'trade', 'without a tab change, the loaded trade is shown')
   await page.close()
 })
+
+test('real-price check: the calm-market gate follows the price history', async () => {
+  const page = await open(1440, 900)
+  await page.evaluate(() => window.historyLoadPromise)
+  await page.waitForFunction(() =>
+    /20-day volatility/.test(document.getElementById('gate134')?.textContent || '')
+  )
+  const result = await page.evaluate(() => {
+    const { volatility, gate } = window.__real134
+    const text = () => document.getElementById('gate134').textContent
+    const real = window.historicalCsv
+    const flat = Array.from({ length: 21 }, (_, i) => ({ iso: 'x', spot: 25000 + (i % 2) * 50 }))
+    const wild = Array.from({ length: 21 }, (_, i) => ({ iso: 'x', spot: 25000 + (i % 2) * 500 }))
+    const out = { short: volatility(flat.slice(1)), flat: volatility(flat) }
+    window.historicalCsv = { ...real, observations: flat }
+    gate()
+    out.calm = text()
+    window.historicalCsv = { ...real, observations: wild }
+    gate()
+    out.rough = text()
+    window.historicalCsv = real
+    gate()
+    return out
+  })
+  assert.equal(result.short, null)
+  assert.ok(Math.abs(result.flat - Math.log(25050 / 25000) * Math.sqrt(252)) < 1e-9)
+  assert.match(result.calm, /^Calm: .*buy 1 CE 25,300, sell 4 CE 25,700, buy 3 CE 26,500/)
+  assert.match(result.rough, /^Not calm: no entry/)
+  assert.doesNotMatch(result.rough, /buy 1 CE/)
+  await page.close()
+})
