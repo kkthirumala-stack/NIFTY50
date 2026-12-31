@@ -191,6 +191,7 @@
       vol <= 0
     )
       return g
+    vol = Math.min(vol, 3) // same IV clamp as optionModelPrice
     const sigmaTime = vol * Math.sqrt(years)
     const d1 = (Math.log(spot / strike) + (rate + (vol * vol) / 2) * years) / sigmaTime
     const d2 = d1 - sigmaTime
@@ -811,9 +812,19 @@
         netCreditPerLot: 0,
         marginToCreditRatio: null,
       }
-    legs = legs.filter((l) => l && typeof l === 'object')
-    const lots = Number(lotSize) || CONFIG.LOT_SIZE
-    const s = Number(spot) || CONFIG.FALLBACK_SPOT
+    // Unreadable quantities or premiums count as the 1-lot / no-credit case,
+    // which can only raise the estimate, never as NaN.
+    legs = legs
+      .filter((l) => l && typeof l === 'object')
+      .map((l) => ({
+        ...l,
+        qty: Math.abs(Number(l.qty)) > 0 && Number.isFinite(Number(l.qty)) ? l.qty : 1,
+        entryPrice: Number.isFinite(Number(l.entryPrice)) ? l.entryPrice : 0,
+      }))
+    const lots =
+      Number(lotSize) > 0 && Number.isFinite(Number(lotSize)) ? Number(lotSize) : CONFIG.LOT_SIZE
+    const s =
+      Number(spot) > 0 && Number.isFinite(Number(spot)) ? Number(spot) : CONFIG.FALLBACK_SPOT
 
     // Separate sells and buys (options only — a future's entry price is
     // not a premium, so futures never enter the credit math below).
@@ -1133,7 +1144,8 @@
       // 2%-wide buckets of |move| for a text histogram.
       histogram: (() => {
         const buckets = []
-        for (let lo = 0; lo < Math.max(2, Math.ceil(sorted[sorted.length - 1] / 2) * 2); lo += 2) {
+        // `<=`: a largest move of exactly 4% belongs in 4–6%, not in no bucket.
+        for (let lo = 0; lo <= sorted[sorted.length - 1]; lo += 2) {
           buckets.push({ lo, hi: lo + 2, count: moves.filter((m) => m >= lo && m < lo + 2).length })
         }
         return buckets
@@ -3760,7 +3772,10 @@
   // Per-leg years/IV (caller supplies; ivSource labels model IV). Greeks in
   // ₹ terms: delta ₹/pt, theta ₹/day, vega ₹/IV-pt (optionGreeks vega is /100).
   function aggregateRisk(legs, spot, lotSize) {
-    const list = (Array.isArray(legs) ? legs : []).filter((l) => l && Number(l.strike) > 0)
+    // A future has no strike but carries the largest delta and tail risk.
+    const list = (Array.isArray(legs) ? legs : []).filter(
+      (l) => l && (l.type === 'FUT' || Number(l.strike) > 0)
+    )
     const lot = Number(lotSize) || CONFIG.LOT_SIZE
     const s = Number(spot)
     const out = {
@@ -3785,7 +3800,10 @@
             ? Number(leg.iv) / 100
             : Number(leg.iv)
           : CONFIG.DEFAULT_IV
-      if (!(Number(leg.iv) > 0) || leg.ivSource === 'model' || leg.ivSource === 'default')
+      if (
+        leg.type !== 'FUT' &&
+        (!(Number(leg.iv) > 0) || leg.ivSource === 'model' || leg.ivSource === 'default')
+      )
         out.modeledIvLegs++
       const g = optionGreeks(leg.type, s, Number(leg.strike), years, iv)
       const mult = (leg.action === 'BUY' ? 1 : -1) * (Number(leg.qty) || 1) * lot
@@ -3812,6 +3830,8 @@
     const stats = computePayoffStats({ legs: list, lotSize: lot, spot: s, years: 30 / 365 })
     out.maxProfit = stats.maxProfit
     out.maxLoss = stats.maxLoss
+    out.maxProfitUnlimited = stats.maxProfitUnlimited
+    out.maxLossUnlimited = stats.maxLossUnlimited
     try {
       out.margin = estimateMargin(list, s, lot).totalMargin
     } catch (e) {
@@ -3944,7 +3964,7 @@
     // adjust42 (Duck): missing OI stays missing (null), never zero;
     // negative OI is invalid; duplicate strikes are NOT summed (first
     // kept, duplicates flagged); concentration share uses same-side total.
-    const raw = (rows || []).filter(
+    const raw = (Array.isArray(rows) ? rows : []).filter(
       (r) => r && Number.isFinite(Number(r.strike)) && Number(r.strike) > 0
     )
     const seen = new Set()

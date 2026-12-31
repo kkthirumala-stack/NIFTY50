@@ -2877,7 +2877,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
       <div class="spot-pill"><span class="k">NIFTY</span> <span id="navSpot">--</span> <span id="navChg">--</span></div>
       <button class="theme-toggle" id="themeToggle" type="button" title="Toggle dark mode">Theme</button>
       <button class="nav-btn solid" id="createStrategyBtn" type="button" title="Start a fresh strategy — clears the current legs">＋ Create</button>
-<button class="nav-btn" id="addLegBtn" type="button" title="Add a new option leg to the current strategy" onclick="addLeg()">＋ Add Leg</button>
+<button class="nav-btn" id="addLegBtn" type="button" title="Go to the add-leg form">＋ Add Leg</button>
       <button class="nav-btn" id="refreshBtn" type="button" title="Re-fetch NSE chain/history (disabled while a fetch is already running)">Refresh NSE data</button>
       <button class="nav-btn solid" id="exportBtn" type="button" style="display:none;" title="Duplicate of Positions Export CSV — hidden in enhance round">Export CSV</button>
       <button class="nav-btn solid" id="exportPdfBtn" type="button" title="Export strategy plan as PDF">Export PDF</button>
@@ -9523,7 +9523,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           $('#mRiskReward').textContent = stats.maxProfitUnlimited ? '1 : ∞ (unlimited profit)' : (stats.maxLossUnlimited ? '— (unlimited loss)' : '--');
         }
 
-        $('#mBreakeven').textContent = stats.breakevens.length ? aggMark + stats.breakevens.map((b) => String(Math.round(b))).join(', ') : (legsComplete ? (stats.pop>=99?'None in range — front/short-DTE model basis':'None — always loss/flat') : '--');
+        $('#mBreakeven').textContent = stats.breakevens.length ? aggMark + stats.breakevens.map((b) => Math.round(b).toLocaleString('en-IN')).join(' / ') : (legsComplete ? (stats.pop>=99?'None in range — front/short-DTE model basis':'None — always loss/flat') : '--');
         $('#mPop').textContent = stats.pop !== null ? (stats.pop>=99.5?'— ≥99.5% model suppressed (front/short-DTE, not deployable)':`${aggMark || ivMark}${stats.pop.toFixed(1)}%`) : '--'; // adjust76
 
         // Margin Required (est.): PayoffMath.estimateMargin total — SPAN
@@ -9617,8 +9617,8 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           commandBadge.className = `trade-decision-status ${commandClass}`;
           commandBadge.textContent = commandLabel;
           commandStrategy.textContent = commandName;
-          commandLoss.textContent = !commandHasLegs ? '—' : commandUnlimited ? 'Open-tail' : stats.maxLoss !== null ? formatMoney(Math.abs(stats.maxLoss)) : 'Needs prices';
-          commandBreakeven.textContent = stats.breakevens.length ? stats.breakevens.map((b) => Math.round(b)).join(' / ') : commandHasLegs ? 'None / pending' : '—';
+          commandLoss.textContent = !commandHasLegs ? '—' : commandUnlimited ? 'Unlimited' : stats.maxLoss !== null ? formatMoney(Math.abs(stats.maxLoss)) : 'Needs prices';
+          commandBreakeven.textContent = stats.breakevens.length ? stats.breakevens.map((b) => Math.round(b).toLocaleString('en-IN')).join(' / ') : commandHasLegs ? 'None / pending' : '—';
           commandAction.textContent = commandActionText;
           commandSub.textContent = commandHasLegs ? `${effectiveExpiry() || state.expiry || 'Expiry pending'} · ${commandModeled ? 'model/mixed pricing' : 'observed pricing'} · ${commandStaleHistory ? 'historical data stale' : 'history current'}` : 'Load a strategy to see decision-grade metrics.';
         }
@@ -10122,7 +10122,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const beTxt71=a.stats&&a.stats.breakevens&&a.stats.breakevens.length?a.stats.breakevens.map(b=>Math.round(b).toLocaleString('en-IN')).join(', '):'—';
         addRow71('loss','Breakeven-cross close','Spot crosses BE '+beTxt71+' — thesis invalid, close rather than hope-hold',ca71.lines,ca71.cost,[],ca71.banked,'heuristic (BE-cross close backtested in adjust58 scenario — stored row governs)','watch');
         window.__adj71={rows:rows71,reg:reg71,hedgeStatus:hedgeStatus71,doNothing:doNothing71};
-        const section71=(key,head,note)=>'<details open style="margin:8px 0;border:1px solid var(--border);border-radius:8px;padding:8px;"><summary style="cursor:pointer;font-weight:800;">'+head+'</summary>'
+        const section71=(key,head,note)=>'<details data-adj131="'+key+'"'+(document.querySelector('details[data-adj131="'+key+'"]')?.open?' open':'')+' style="margin:8px 0;border:1px solid var(--border);border-radius:8px;padding:8px;"><summary style="cursor:pointer;font-weight:800;">'+head+'</summary>'
           +(note?'<div class="muted" style="font-size:11px;margin:4px 0;">'+note+'</div>':'')
           +'<div class="muted" style="font-size:10.5px;">LOAD column stays pinned at right — scroll → for LOAD if the table overflows.</div><div class="table-wrap adj-scroll84" style="overflow-x:auto;"><table class="payoff-table adj-trades-table57 adj-exact58 adj71-table" style="width:100%;margin:4px 0;font-size:11px;"><thead><tr><th scope="col">Adjustment</th><th scope="col">When / trigger</th><th scope="col">Exact leg to BUY/SELL @ price</th><th scope="col">Cashflow</th><th scope="col">Resulting max / BE (vs do-nothing)</th><th scope="col">Basis</th><th scope="col">Status</th><th scope="col" class="adj-load84">Load</th></tr></thead><tbody>'
           +rows71[key].map(r=>'<tr'+(r.status.startsWith('HIT NOW')||r.status.startsWith('DO NOW')?' style="background:rgba(220,38,38,0.12);font-weight:700;"':'')+'><td><b>'+adjEsc(r.title)+'</b></td><td>'+r.trigger+'</td><td>'+r.lines+'</td><td class="'+(r.cost>=0?'positive':'negative')+'">'+netCash84(r.cost)+(r.missing84?'<br><span class="muted">estimate-only — leg price missing (~₹0.05 floor in math); Book in Paper blocked</span>':'')+'</td><td>'+adjEsc(r.result)+'<br><span class="muted">Do-nothing: '+adjEsc(doNothing71)+'</span>'+(r.margin?'<br><span class="muted">'+adjEsc(r.margin)+'</span>':'')+'</td><td>'+adjEsc(r.basis)+'</td><td>'+adjEsc(r.status)+'</td><td class="adj-load84">'+(r.id?'<button class="btn small" type="button" onclick="loadAdj71(\''+r.id+'\',\'preview\')">Load preview</button> <button class="btn small ghost" type="button" onclick="loadAdj71(\''+r.id+'\',\'paper\')" title="Book into monitored paper trade only after explicit confirm — never a real order">Book in Paper…</button>':'—')+'</td></tr>').join('')
@@ -10406,6 +10406,14 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         if (minY < focusFloor64) { minY = focusFloor64; axisClipped64 = true; }
         state.axisClipped64 = axisClipped64;
 
+        // Four intervals on round amounts, so labels read ₹50,000 rather than
+        // ₹30,750 and ₹0 always sits on a gridline.
+        for (let e = Math.floor(Math.log10((maxY - minY) / 4)), found = false; !found; e++) {
+          for (const k of [1, 2, 2.5, 5]) {
+            const size = k * Math.pow(10, e), low = Math.floor(minY / size) * size;
+            if (low + 4 * size >= maxY) { minY = low; maxY = low + 4 * size; found = true; break; }
+          }
+        }
         const yPnl = (pnl) => pad.top + (maxY - pnl) / (maxY - minY) * plotH;
         if (state.chartPlot) { state.chartPlot.minY = minY; state.chartPlot.maxY = maxY; canvas._cross31 = { kind: 'mainPayoff', left: pad.left, top: pad.top, width: plotW, height: plotH, minX, maxX, minY, maxY, cssW: width, cssH: height }; }
 
@@ -10477,7 +10485,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
             ctx.fillStyle = '#fff'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center';
             ctx.fillText(leg.type === 'CE' ? 'C' : 'P', hx, hy + 3);
           });
-          if (canvas._legHandles103.length) { ctx.fillStyle = '#64748b'; ctx.font = '9px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('Drag C/P handle to change strike', pad.left + 4, pad.top + plotH - 4); }
+          if (canvas._legHandles103.length) { ctx.fillStyle = '#64748b'; ctx.font = '9px sans-serif'; ctx.textAlign = 'right'; ctx.fillText('Drag C/P handle to change strike', width - pad.right - 4, pad.top + plotH - 4); }
         }
 
         // Expected-move bands (±1σ / ±2σ around the spot, from the ATM IV
@@ -10610,7 +10618,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           // Sit the label beside its own marker instead of centring it on
           // the marker: the dashed line runs straight through the glyphs
           // when centred and reads as a strikethrough.
-          const beTxt = `BE ${Math.round(be)}`;
+          const beTxt = `BE ${Math.round(be).toLocaleString('en-IN')}`;
           // measureText is not available on every canvas double (the DOM
           // tests stub one), so fall back to a per-character estimate.
           const beMetrics = typeof ctx.measureText === 'function' ? ctx.measureText(beTxt) : null;
@@ -12210,15 +12218,16 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const fmtExt = (v, unl) => unl ? 'Unlimited (uncapped)' : (v === null || v === undefined ? 'not calculated — entry prices incomplete' : (v === Infinity || v === -Infinity ? 'Unlimited (uncapped)' : formatMoney(v))); /* adjust82 */
         const sumEl = $('#pfSummary');
         if (sumEl) {
+          const none = !livePositions.length;
           sumEl.innerHTML = [
             ['Open strategies', String(groups.filter((g) => !pfIsExpired(g.expiry)).length) + (groups.some((g) => pfIsExpired(g.expiry)) ? ' (+' + groups.filter((g) => pfIsExpired(g.expiry)).length + ' expired — close/remove)' : '')],
             ['Open legs', String(livePositions.length)],
             ['Aggregate MTM (gross, before exit costs)', livePositions.length ? 'see per-group payoff below — aggregate withheld if any leg unpriced/modelled' : '— no live legs'],
             ['Margin est. (live legs, not broker SPAN)', livePositions.length ? 'per-group estimate in payoff/ROI — overlapping sets multiply capital' : '— no live legs'],
-            ['Net premium (live legs only; mixed-expiry cash sum)', agg.netPremium === null ? '— unpriced (entry prices incomplete)' : agg.netPremium > 0 ? formatMoney(agg.netPremium) + ' (net credit — received)' : agg.netPremium < 0 ? formatMoney(Math.abs(agg.netPremium)) + ' (net debit — paid)' : '₹0 (flat)'],
-            ['Max profit (current legs/prices)', agg.mixedExpiry ? 'n/a (mixed expiry — per-expiry groups below)' : fmtExt(agg.maxProfit, agg.maxProfitUnlimited)],
-            ['Max loss (current legs/prices)', agg.mixedExpiry ? 'n/a (mixed expiry — per-expiry groups below)' : fmtExt(agg.maxLoss, agg.maxLossUnlimited)],
-            ['Expiry P&L @ spot' + (agg.spotFallback ? ' (fallback spot — no chain)' : ''), agg.mixedExpiry ? 'n/a (mixed expiry — per-expiry groups below)' : agg.pnlAtSpot === null ? '— unpriced (entry prices incomplete)' : formatMoney(agg.pnlAtSpot)],
+            ['Net premium (live legs only; mixed-expiry cash sum)', none ? '— no live legs' : agg.netPremium === null ? '— unpriced (entry prices incomplete)' : agg.netPremium > 0 ? formatMoney(agg.netPremium) + ' (net credit — received)' : agg.netPremium < 0 ? formatMoney(Math.abs(agg.netPremium)) + ' (net debit — paid)' : '₹0 (flat)'],
+            ['Max profit (current legs/prices)', none ? '— no live legs' : agg.mixedExpiry ? 'n/a (mixed expiry — per-expiry groups below)' : fmtExt(agg.maxProfit, agg.maxProfitUnlimited)],
+            ['Max loss (current legs/prices)', none ? '— no live legs' : agg.mixedExpiry ? 'n/a (mixed expiry — per-expiry groups below)' : fmtExt(agg.maxLoss, agg.maxLossUnlimited)],
+            ['Expiry P&L @ spot' + (agg.spotFallback ? ' (fallback spot — no chain)' : ''), none ? '— no live legs' : agg.mixedExpiry ? 'n/a (mixed expiry — per-expiry groups below)' : agg.pnlAtSpot === null ? '— unpriced (entry prices incomplete)' : formatMoney(agg.pnlAtSpot)],
             ['Closed trades', String(closed.length)],
             ['Realized (closed)', formatMoney(closed.reduce((t, x) => t + (x.finalNetPnl !== null && x.finalNetPnl !== undefined && Number.isFinite(Number(x.finalNetPnl)) ? Number(x.finalNetPnl) : 0), 0)) + (() => { const u85 = closed.filter((x) => x.finalNetPnl === null || x.finalNetPnl === undefined || !Number.isFinite(Number(x.finalNetPnl))).length; return u85 ? ` (excludes ${u85} unpriced closed row${u85 === 1 ? '' : 's'})` : ''; })()]
           ].map((kv) => `<span><span class="muted">${kv[0]}:</span> <strong>${kv[1]}</strong></span>`).join('');
@@ -14760,10 +14769,10 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const L=88,R=W<640?44:64,T=36,B=48, pw=W-L-R, ph=H-T-B; /* adjust91 label room + pill side */
         const X=x=>L+(x-lo)/(hi-lo)*pw, Y=y=>T+(yMax-Math.max(yMin,Math.min(yMax,y)))/(yMax-yMin)*ph;
         ctx.strokeStyle='#cbd5e1';ctx.fillStyle='#64748b';ctx.font='10.5px system-ui';ctx.textAlign='right';
-        const yStep91=[5000,10000,20000,25000,50000,100000].find(v=>(yMax-yMin)/v<=5)||100000;
+        const niceStep=(range,n)=>{const m=Math.pow(10,Math.floor(Math.log10(range/n)));return [1,2,2.5,5,10].map(k=>k*m).find(v=>range/v<=n)||10*m;}; const yStep91=niceStep(yMax-yMin,5);
         for(let y=Math.ceil(yMin/yStep91)*yStep91;y<=yMax;y+=yStep91){const yy=Y(y);ctx.beginPath();ctx.moveTo(L,yy);ctx.lineTo(W-R,yy);ctx.stroke();ctx.fillText(formatMoney(y),L-6,yy+3);} /* adjust91 nice y ticks */
         ctx.textAlign='center';
-        const xStep91=[100,250,500,1000].find(v=>(hi-lo)/v<=7)||1000;
+        const xStep91=Math.max(50,niceStep(hi-lo,W<640?3:7));
         for(let x=Math.ceil(lo/xStep91)*xStep91;x<=hi;x+=xStep91){ctx.beginPath();ctx.moveTo(X(x),H-B);ctx.lineTo(X(x),H-B+5);ctx.stroke();ctx.fillText(Math.round(x).toLocaleString('en-IN'),Math.max(L+28,Math.min(W-R-28,X(x))),H-24);} /* adjust91 strike ticks */
         ctx.fillText('NIFTY at expiry →',L+pw/2,H-8);
         ctx.strokeStyle='#94a3b8';ctx.beginPath();ctx.moveTo(L,Y(0));ctx.lineTo(W-R,Y(0));ctx.stroke();
@@ -16948,6 +16957,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           safe(renderPnlTab, 'redraw pnl');
           safe(renderPayoffTable, 'redraw payoff table'); safe(() => window.renderAIBots && window.renderAIBots(), 'redraw bots'); /* adjust97 */
         } else if (tab === 'paper') {
+          safe(renderPaperPayoff67, 'redraw paper payoff'); // it was sized while hidden
           safe(drawPaperPnlBars, 'redraw paper pnl');
           safe(drawPaperHistChart, 'redraw paper history');
         } else if (tab === 'dashboard') safe(renderBacktestDashboard, 'redraw dashboard');
@@ -27710,7 +27720,8 @@ window.renderTradeLedger = function() {
         legs.forEach((l) => { const k = l.expiry || state.expiry || '—'; byExp[k] = (byExp[k] || 0) + 1; });
         const cal = Object.keys(byExp).sort().map((k) => {
           const yrs = timeToExpiryYearsFor(k);
-          const dte = yrs == null ? '—' : Math.round(yrs * 365);
+          const days = expiryDte(k); // same calendar-day count as the header
+          const dte = yrs == null || days == null ? '—' : Math.round(days);
           return '<b>' + pfEsc(k) + '</b> (' + (typeof pfIsExpired === 'function' && pfIsExpired(k) ? '<span class="negative"><strong>EXPIRED</strong></span>' : dte + ' DTE') + ', ' + byExp[k] + ' leg(s))';
         }).join(' · ');
         el.innerHTML =
@@ -31521,7 +31532,7 @@ window.renderTradeLedger = function() {
     var overlays = [{ x: i.spot, color: '#111', label: 'Spot ' + Math.round(i.spot), row: 0 },
       { x: i.spot - sigma, color: '#7c3aed', label: '-1σ ' + Math.round(i.spot - sigma), dash: [4, 4], row: 1 },
       { x: i.spot + sigma, color: '#7c3aed', label: '+1σ ' + Math.round(i.spot + sigma), dash: [4, 4], row: 1 }];
-    stats.bes.forEach(function (b) { overlays.push({ x: b, color: '#f59e0b', label: 'BE ' + Math.round(b), row: 2 }); });
+    stats.bes.forEach(function (b) { overlays.push({ x: b, color: '#f59e0b', label: 'BE ' + Math.round(b).toLocaleString('en-IN'), row: 2 }); });
     if (isFinite(num('stkOiSupport'))) overlays.push({ x: num('stkOiSupport'), color: '#16a34a', label: 'PutOI sup ' + Math.round(num('stkOiSupport')), dash: [2, 3], row: 3 });
     if (isFinite(num('stkOiResist'))) overlays.push({ x: num('stkOiResist'), color: '#dc2626', label: 'CallOI res ' + Math.round(num('stkOiResist')), dash: [2, 3], row: 3 });
     if (isFinite(num('stkMaxPain'))) overlays.push({ x: num('stkMaxPain'), color: '#0891b2', label: 'MaxPain ' + Math.round(num('stkMaxPain')), dash: [6, 3], row: 4 });
@@ -32162,7 +32173,7 @@ function init(){
  showBtn.addEventListener('click',showStartBar33);
  syncStartBar33(bar,showBtn);
  el('ux32Pick').addEventListener('click',function(){go('trade');window.scrollTo({top:0,behavior:'smooth'})});
- el('ux32Check').addEventListener('click',function(){go('trade');var h=document.querySelector('[id*=health i],[class*=health i]');if(h)h.scrollIntoView({behavior:'smooth',block:'center'})});
+ el('ux32Check').addEventListener('click',function(){go('trade');var h=el('tenorWarning');if(!h||!h.offsetParent)h=el('bestNowPanel')||el('healthPanel25');if(h)h.scrollIntoView({behavior:'smooth',block:'center'})});
  el('ux32Bt').addEventListener('click',function(){if(document.body.getAttribute('data-mode')==='beginner'&&window.setUserMode)window.setUserMode('intermediate');go('backtest')});
  el('ux32HelpBtn').addEventListener('click',openHelp);
  bar.querySelectorAll('[data-ux32-starter]').forEach(function(b){b.addEventListener('click',function(){go('trade');var q=b.getAttribute('data-ux32-starter');var inp=el('stratNameFilter');if(inp){inp.value=q==='defined'?'condor':q==='bullish'?'1:4':'strangle';inp.dispatchEvent(new Event('input',{bubbles:true}));inp.focus();}})});
@@ -34516,13 +34527,53 @@ html body #ux32HelpFloat:focus-visible,
 html body .ux32-help:focus-visible{opacity:1!important}
 </style>
 
-<section id="risk127" style="margin:16px;padding:14px;border:1px solid #cbd5e1;border-radius:10px">
-<h3>Verified Risk Metrics (adjust127)</h3>
-<p class="muted">Caller-input only: paste trade P&amp;L values (₹, comma/space separated, in order). Computes win rate, expectancy, profit factor, max drawdown, VaR95/CVaR95 from your inputs only — no simulated or synthetic figures. Expiry payoff/risk only; costs count only if included in inputs.</p>
-<textarea id="risk127in" rows="3" style="width:100%" placeholder="1000, -500, 2000, -1500, 500"></textarea>
+<section id="risk127" class="board risk131">
+<h3>Risk metrics from your own trades</h3>
+<p class="muted">Paste each trade's profit or loss in ₹, in the order you closed them, separated by spaces, commas or new lines. Amounts like 1,25,000 are read as one number. Nothing is simulated; costs count only if your figures include them.</p>
+<textarea id="risk127in" rows="3" aria-label="Trade profit and loss values" placeholder="1000, -500, 2000, -1500, 500"></textarea>
 <button class="btn small primary" type="button" id="risk127btn">Calculate risk metrics</button>
-<div id="risk127out" style="margin-top:8px">No calculation yet — enter trade P&amp;L values.</div></section>
-<script id="adjust127risk">(function(){var b=document.getElementById('risk127btn');if(!b)return;b.onclick=function(){var v=document.getElementById('risk127in').value.split(/[\s,]+/).map(Number).filter(isFinite);var o=document.getElementById('risk127out');if(!v.length){o.textContent='Enter at least one numeric trade P&L.';return;}var tot=v.reduce(function(a,x){return a+x},0),wins=v.filter(function(x){return x>0}),loss=v.filter(function(x){return x<0}),gp=wins.reduce(function(a,x){return a+x},0),gl=-loss.reduce(function(a,x){return a+x},0),cum=0,peak=0,dd=0;v.forEach(function(x){cum+=x;peak=Math.max(peak,cum);dd=Math.min(dd,cum-peak)});var sorted=v.slice().sort(function(a,b){return a-b}),k=Math.max(1,Math.ceil(v.length*0.05)),tail=sorted.slice(0,k),cvar=tail.reduce(function(a,x){return a+x},0)/k;o.textContent='Trades '+v.length+' · Total ₹'+tot.toLocaleString('en-IN')+' · Win '+(wins.length/v.length*100).toFixed(1)+'% · Expectancy ₹'+Math.round(tot/v.length).toLocaleString('en-IN')+'/trade · Profit factor '+(gl?(gp/gl).toFixed(2):'∞ (no losses)')+' · Max drawdown ₹'+dd.toLocaleString('en-IN')+' · VaR95 (worst 5% threshold) ₹'+sorted[k-1].toLocaleString('en-IN')+' · CVaR95 ₹'+Math.round(cvar).toLocaleString('en-IN');};})();</script>
+<div id="risk127out" aria-live="polite">No calculation yet — enter trade P&amp;L values.</div></section>
+<script id="adjust127risk">
+(function(){
+  var GROUPED=/^[+-]?\d{1,3}(,\d{2,3})*,\d{3}(\.\d+)?$/;
+  // Returns {values, ignored}. A comma inside one unbroken token is a
+  // thousands separator only when the digit groups fit; otherwise it separates.
+  function parse(text){
+    var values=[],ignored=[];
+    String(text||'').replace(/[−–]/g,'-').replace(/₹/g,'').split(/[\s;]+|,(?=\s)|,(?=[+-])/).forEach(function(tok){
+      tok=tok.replace(/^,+|,+$/g,'');if(!tok)return;
+      (GROUPED.test(tok)?[tok.replace(/,/g,'')]:tok.split(',')).forEach(function(t){
+        if(t==='')return;var n=Number(t);if(isFinite(n))values.push(n);else ignored.push(t);});
+    });
+    return {values:values,ignored:ignored};
+  }
+  function metrics(v){
+    var n=v.length,sum=function(a){return a.reduce(function(x,y){return x+y},0)};
+    var total=sum(v),wins=v.filter(function(x){return x>0}),losses=v.filter(function(x){return x<0});
+    var gp=sum(wins),gl=-sum(losses),cum=0,peak=0,dd=0;
+    v.forEach(function(x){cum+=x;peak=Math.max(peak,cum);dd=Math.max(dd,peak-cum)});
+    var sorted=v.slice().sort(function(a,b){return a-b}),k=Math.max(1,Math.ceil(n*0.05));
+    return {n:n,total:total,win:wins.length/n*100,avg:total/n,pf:gl>0?gp/gl:null,gp:gp,dd:dd,var95:sorted[k-1],cvar:sum(sorted.slice(0,k))/k};
+  }
+  window.__riskMetrics131={parse:parse,metrics:metrics};
+  var b=document.getElementById('risk127btn');if(!b)return;
+  function money(x){var r=Math.round(x);return (r<0?'-₹':'₹')+Math.abs(r).toLocaleString('en-IN')}
+  b.onclick=function(){
+    var o=document.getElementById('risk127out'),r=parse(document.getElementById('risk127in').value);
+    if(!r.values.length){o.textContent='Enter at least one numeric trade P&L.';return;}
+    var m=metrics(r.values);
+    var cards=[['Total P&L',money(m.total),m.n+(m.n===1?' trade':' trades'),m.total],
+      ['Win rate',m.win.toFixed(1)+'%','trades above ₹0'],
+      ['Average per trade',money(m.avg),'expectancy',m.avg],
+      ['Profit factor',m.pf===null?(m.gp>0?'No losses':'—'):m.pf.toFixed(2),'gross profit ÷ gross loss; above 1 is profitable'],
+      ['Max drawdown',money(-m.dd),'largest fall from a peak',-m.dd],
+      ['Worst 5% (VaR 95)',money(m.var95),'the best of your worst 5% of trades',m.var95],
+      ['Average of worst 5%',money(m.cvar),'CVaR 95',m.cvar]];
+    o.innerHTML='<div class="cards131">'+cards.map(function(c){return '<div class="card131"><span>'+c[0]+'</span><strong class="'+(c[3]>0?'positive':c[3]<0?'negative':'')+'">'+c[1]+'</strong><small>'+c[2]+'</small></div>'}).join('')+'</div><p class="muted"></p>';
+    o.querySelector('p').textContent='Read as: '+r.values.slice(0,12).map(money).join(', ')+(m.n>12?' … ('+m.n+' values)':'')+(r.ignored.length?'. Ignored (not a number): '+r.ignored.slice(0,5).join(', '):'')+(m.n<20?'. With under 20 trades, the worst-5% figures are just your single worst trade.':'');
+  };
+})();
+</script>
 <style id="polish131">
 /* Status strip: clamp really clips (it used to paint over the bar below); the button shows the rest. */
 html body #ctx35:not(.expanded){overflow:hidden!important;padding-bottom:0!important;border-bottom-width:3px!important}
@@ -34531,6 +34582,56 @@ html body #ctx35.expanded{overflow:visible!important;-webkit-line-clamp:unset!im
 #ctxToggle131[hidden]{display:none}
 /* Floating pills already carry their icon in the label. */
 html body.rail76 #railToggle79#railToggle79::before,html body.rail76 .ux32-top.ux32-top::before,html body.rail76 #ux32HelpFloat#ux32HelpFloat::before{content:none!important}
+/* ---- layout131: one gutter, one gap, grouped sections ---- */
+:root{--gap131:12px}
+html body.light[data-main-tab]:not([data-main-tab="trade"]) .main-panel,
+html body[data-main-tab]:not([data-main-tab="trade"]) .main-panel{padding-inline:18px!important;gap:var(--gap131)!important;box-sizing:border-box}
+html body[data-main-tab]:not([data-main-tab="trade"]) .main-panel>*{margin-block:0!important;max-width:100%}
+html body[data-main-tab]:not([data-main-tab="trade"]) .main-panel>.view-data-state{grid-column:1/-1}
+html body .jumpNav75.jumpNav75{align-items:center;padding:6px 12px;margin:0}
+html body .main-panel .jumpNav75.single131{display:none!important}
+.footnote{padding:14px 18px 96px!important;margin:0!important;max-width:none}
+/* settings: narrow the fixed index box, align fields on one row */
+.risk131{margin:0;padding:14px 16px}
+.risk131 h3{margin:0 0 6px}
+.risk131 textarea{width:100%;box-sizing:border-box;margin:6px 0 8px}
+#risk127out{margin-top:10px}
+.cards131,html body #pfSummary#pfSummary{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px!important}
+.card131,html body #pfSummary#pfSummary>*{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border:1px solid var(--border,#cbd5e1);border-radius:10px;background:var(--panel,#fff);text-align:left}
+.card131 span,.card131 small{font-size:12px;color:var(--muted)}
+.card131 strong,html body #pfSummary#pfSummary strong{font-size:18px;line-height:1.25;overflow-wrap:anywhere}
+html body #pfSummary#pfSummary{align-items:stretch;text-align:left;min-height:0!important;padding:0!important}
+#riskDashBody{text-align:left!important;align-items:stretch!important}
+html body #strategyListItems.compact87.compact87{max-height:420px!important}
+.settings131>*:has(#indexSelect),.settings131>*:has(#expirySelect){grid-column:1/-1}
+/* a hint belongs only beside a button that is actually disabled, and only once */
+button:not([disabled])+.disabled-reason114,.disabled-reason114+.disabled-reason65,#positionsPanel .panel-head .disabled-reason114,#positionsPanel .panel-head .disabled-reason65{display:none!important}
+.legHint131{display:none;flex-basis:100%;font-size:12px;color:var(--muted)}
+#positionsPanel:has(#exportStrategyCsvBtn[disabled]) .legHint131{display:block}
+/* chart labels are drawn in dark ink, so the chart needs a light surface */
+html body #viewPayoff .chart-box,html body #viewPayoff .payoff-chart-box{background:#fff!important;box-shadow:inset 0 0 0 1px #d5e1ee!important;color:#334155}
+html body #viewPayoff .chart-legend{color:var(--muted)}
+html body #viewPayoff .chart-box button{background:#fff;color:#334155;border:1px solid #cbd5e1}
+/* pill corners cut off the text of a multi-line card */
+html body .strategy-tag.strategy-list-row{border-radius:12px;padding:10px 12px}
+html body #pfSummary#pfSummary strong{color:var(--text)}
+/* collapsible groups */
+details.group131{border:1px solid var(--border,#cbd5e1);border-radius:10px;background:var(--panel,#fff);margin:0 0 var(--gap131)}
+details.group131>summary{cursor:pointer;padding:12px 14px;font-weight:700;font-size:14px;list-style-position:inside}
+details.group131>summary small{font-weight:500;color:var(--muted);margin-left:6px}
+details.group131[open]>summary{border-bottom:1px solid var(--border,#cbd5e1)}
+details.group131>.body131{padding:10px 12px}
+.exec-hero>details>summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+@media(max-width:800px){
+ html body[data-main-tab]:not([data-main-tab="trade"]) .main-panel{padding-inline:10px!important}
+ .footnote{padding-inline:12px!important}
+ .settings131{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px 10px!important}
+ .settings131>*{min-width:0!important;width:auto!important}
+ #ux32Bar{gap:6px!important}
+ #ux32Bar>span{display:none}
+ #ux32Bar button{font-size:13px}
+ #paperPayoffChart67{height:300px!important}
+}
 </style>
 <script id="polish131js">
 (function(){
@@ -34553,6 +34654,56 @@ html body.rail76 #railToggle79#railToggle79::before,html body.rail76 .ux32-top.u
     sync();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
+})();
+</script>
+<script id="layout131js">
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  function group(id,title,note,ids,before){
+    if($(id))return;
+    var nodes=ids.map($).filter(Boolean);
+    if(!nodes.length||!nodes[0].parentNode)return;
+    var d=document.createElement('details');d.id=id;d.className='group131';
+    d.innerHTML='<summary>'+title+' <small>'+note+'</small></summary><div class="body131"></div>';
+    var anchor=before&&$(before);
+    if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(d,anchor);
+    else nodes[0].parentNode.insertBefore(d,nodes[0]);
+    nodes.forEach(function(n){d.lastChild.appendChild(n)});
+  }
+  function arrange(){
+    // Pick a strategy first; background information follows it.
+    var rail=document.querySelector('#mainPanel-trade .rail'),best=$('bestNowPanel');
+    if(rail&&best&&best.parentNode===rail&&$('strategiesList77')&&$('strategiesList77').parentNode===rail){
+      ['stratPillRow'].concat([rail.querySelector('.rail-controls'),'strategiesList77','strategyInfoPanel']).forEach(function(x){
+        var n=typeof x==='string'?$(x):x;if(n&&n.parentNode===rail)rail.insertBefore(n,best)});
+    }
+    group('grpData131','Data, dates, alerts and health','freshness · 45-DTE entry windows · self-test',['asOf104','grok104Card','tradeDates51','builderToolsPanel','healthPanel25']);
+    group('grpResearch131','Research and strategy finder','backtested ideas, paper only',['grok109Panel','finder110Panel']);
+    group('grpStudies131','More backtest studies','losing month · 2:3 vs 1:4 · video strategy',['prevMonthLoss59','ratioChannel60','videoStrategy62']);
+    // This calculator used to repeat under the footer of every tab.
+    var risk=$('risk127'),sc=$('mainPanel-scenario');if(risk&&sc&&risk.parentNode!==sc)sc.appendChild(risk);
+    var idx=$('indexSelect'),row=idx&&idx.closest('label,.field')&&idx.closest('label,.field').parentNode;if(row&&row.classList)row.classList.add('settings131');
+    // The analysis board's panes live in other tabs; hide its empty frame.
+    var street=document.querySelector('#mainPanel-trade>.street');
+    if(street&&$('mainPanel-trade').offsetParent){street.style.display='';
+      if(![].some.call(street.querySelectorAll('.board *'),function(e){return e.offsetParent&&e.offsetHeight>4&&e.textContent.trim()}))street.style.display='none'}
+    // A jump bar with one target (plus Top) has nowhere to jump to.
+    document.querySelectorAll('.main-panel .jumpNav75').forEach(function(n){n.classList.toggle('single131',n.querySelectorAll('button').length<=2)});
+    var head=document.querySelector('#positionsPanel .panel-head');
+    if(head&&!head.querySelector('.legHint131')){var h=document.createElement('div');h.className='legHint131';h.textContent='Load a strategy or add a leg to enable export, re-estimate and paper trading.';head.appendChild(h)}
+  }
+  function start(){
+    var add=$('addLegBtn');
+    if(add)add.addEventListener('click',function(){
+      if(window.setMainTab)window.setMainTab('trade');
+      var strike=$('chainStrikeSelect');if(!strike)return;
+      strike.scrollIntoView({behavior:'smooth',block:'center'});strike.focus({preventScroll:true});
+    });
+    // Several panels are mounted by timers after load, so arrange as they appear.
+    var runs=0;(function again(){try{arrange()}catch(e){console.warn('layout:',e.message)}if(++runs<12)setTimeout(again,700)})();
+    document.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('[data-main-tab]'))setTimeout(arrange,400)});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 </script>
 </body>
