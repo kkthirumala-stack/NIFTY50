@@ -154,3 +154,15 @@ test('core: bad inputs never become NaN, and every move lands in a histogram buc
     stats.count
   )
 })
+
+test('core: an uncovered short call is never labelled defined risk', () => {
+  const leg = (action, qty) => ({ action, type: 'CE', strike: 25000, qty })
+  const up = (legs, years) => P.tailRisk(legs, years).upsideUnlimited
+  const tick = 0.07 + 1 / (365 * 86400000) // the same expiry, read 1 ms earlier
+  assert.equal(up([leg('BUY', 1), leg('SELL', 4)], [tick, 0.07]), true)
+  assert.equal(up([leg('BUY', 1), leg('SELL', 4)], [0.07, tick]), true)
+  assert.equal(up([leg('SELL', 4), leg('BUY', 1)], [0.05, 0.13]), true, 'before the near expiry')
+  assert.equal(up([leg('BUY', 1), leg('SELL', 1)], [0.05, 0.13]), true, 'after the near expiry')
+  assert.equal(up([leg('SELL', 1), leg('BUY', 1)], [0.05, 0.13]), false, 'plain calendar')
+  assert.equal(up([leg('SELL', 1), leg('BUY', 1)], [tick, 0.07]), false, 'plain spread')
+})

@@ -145,9 +145,15 @@ for (const [width, height] of [
       })
     const closed = await measure()
     assert.ok(closed.clipped && closed.stripBottom <= closed.barTop, JSON.stringify(closed))
-    const toggle = page.locator('#ctxToggle131')
-    if (await toggle.isVisible()) {
-      await toggle.click()
+    // The button hides itself whenever the live status text fits, so check and
+    // click in one step; separate calls can straddle a text update.
+    const expanded = await page.evaluate(() => {
+      const toggle = document.getElementById('ctxToggle131')
+      if (toggle.hidden) return false
+      toggle.click()
+      return document.getElementById('ctx35').classList.contains('expanded')
+    })
+    if (expanded) {
       const opened = await measure()
       assert.ok(opened.textBottom <= opened.barTop, JSON.stringify(opened))
     }
