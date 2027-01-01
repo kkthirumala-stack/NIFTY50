@@ -600,3 +600,42 @@ test('loaded position shows the breakeven rule, and the finder offers only posit
   )
   await page.close()
 })
+
+test('every backtest runs on NSE closes and equals its strategy card', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  // The cards cover the main price file; days added later are not part of them.
+  await page.route('**/options-index.json', (route) => route.fulfill({ status: 404, body: '' }))
+  await page.goto(url, { waitUntil: 'load' })
+  await page.waitForFunction(() => window.__quotesState75?.status === 'ready', null, {
+    timeout: 60000,
+  })
+  const rows = await page.evaluate(async () => {
+    window.setUserMode('advanced')
+    await window.__allTrades71.run()
+    return window.__allTrades71.perStrategy.map((x) => {
+      const card = window.allBucketRows().find((y) => y.name === x.name)
+      return {
+        name: x.name,
+        got: [x.trades, Math.round(x.total), Math.round(x.worst)],
+        card: [card.dte45Trades, card.dte45FullNet, card.dte45Worst],
+      }
+    })
+  })
+  const replayed = rows.filter((r) => !r.name.startsWith('Canvas A1:'))
+  assert.equal(replayed.length, 9)
+  for (const r of replayed)
+    r.got.forEach((value, i) => assert.ok(Math.abs(value - r.card[i]) <= 1, JSON.stringify(r)))
+
+  await page.evaluate(() => {
+    window.setMainTab('backtest')
+    document.getElementById('simPlayBtn').click()
+  })
+  await page.waitForFunction(
+    () => /option closes real/.test(document.getElementById('backtestStatus').textContent),
+    null,
+    { timeout: 60000 }
+  )
+  const status = await page.textContent('#backtestStatus')
+  assert.match(status, /mixed 0, modeled 0/)
+  await page.close()
+})

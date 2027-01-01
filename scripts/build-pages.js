@@ -275,7 +275,9 @@ async function main() {
   for (const dir of ASSET_DIRS) {
     for (const name of fs.readdirSync(path.join(ROOT, dir))) {
       if (
-        !/^(\d{4}-\d{2}-\d{2}\.json|index\.json|nifty-option-history\.(csv\.gz|json))$/.test(name)
+        !/^(\d{4}-\d{2}-\d{2}\.json|index\.json|nifty-option-history\.(csv\.gz|json)|options-index\.json|options-\d{4}-\d{2}\.csv\.gz)$/.test(
+          name
+        )
       )
         continue
       total += await copyFile(path.join(dir, name))

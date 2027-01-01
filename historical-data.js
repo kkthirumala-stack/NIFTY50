@@ -30,7 +30,9 @@
         const next = text.indexOf('\n', end) + 1
         end = next === 0 ? text.length : next
       }
-      const part = root.BacktestCore.parseCsv(header + text.slice(start, end))
+      const part = root.BacktestCore.parseCsv(header + text.slice(start, end), undefined, {
+        everyClose: true,
+      })
       Object.assign(optionQuotes, part.optionQuotes)
       observations.push(...part.observations)
       part.expiries.forEach((expiry) => expiries.add(expiry))
@@ -38,6 +40,28 @@
       await new Promise((resolve) => setTimeout(resolve, 0))
     }
     return { observations, expiries: [...expiries], optionQuotes }
+  }
+
+  // Days added since the big file was built, one file per month. Optional: a
+  // problem here leaves the main history usable.
+  async function addRecentMonths(history) {
+    try {
+      const response = await fetch('history/options-index.json')
+      if (!response.ok) return history
+      const { files } = await response.json()
+      for (const name of files) {
+        if (!/^options-\d{4}-\d{2}\.csv\.gz$/.test(name)) continue
+        const month = await fetch('history/' + name)
+        if (!month.ok) throw new Error(`${name} returned HTTP ${month.status}.`)
+        const part = await parseInSlices(await readCsv(month))
+        Object.assign(history.optionQuotes, part.optionQuotes)
+        history.observations.push(...part.observations)
+        history.expiries.push(...part.expiries)
+      }
+    } catch (error) {
+      console.warn('Recent NSE closes not loaded:', error.message)
+    }
+    return history
   }
 
   root.loadNiftyOptionHistory = function loadNiftyOptionHistory() {
@@ -48,10 +72,17 @@
           return readCsv(response)
         })
         .then(parseInSlices)
+        .then(addRecentMonths)
         .then((optionHistory) => {
           if (!Object.keys(optionHistory.optionQuotes).length) {
             throw new Error('NSE option history contains no traded contract closes.')
           }
+          // The replay engine works from the option file alone: its own days,
+          // contracts and closes.
+          root.__real137 = root.BacktestCore.realHistory(
+            optionHistory.observations,
+            optionHistory.optionQuotes
+          )
           // Quotes only: option history must never expand the backtest
           // universe, so observations and expiries stay the daily-CSV ones.
           const primary = root.historicalCsv

@@ -1,0 +1,42 @@
+name: Add NSE closing prices
+
+# Every weekday evening in India, after NSE publishes its daily F&O file:
+# save the day's NIFTY option closes and redeploy the site. Nothing is
+# committed on holidays or if NSE cannot be reached.
+on:
+  schedule:
+    - cron: '23 14 * * 1-5' # 7:53 pm IST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: nse-prices
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download new closing prices
+        run: node scripts/update-option-history.js
+      - name: Save and redeploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add history
+          if git diff --cached --quiet; then echo "No new prices."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Add NSE option closes to $(node -p "require('./history/options-index.json').last")"
+          git push
+          gh workflow run pages.yml

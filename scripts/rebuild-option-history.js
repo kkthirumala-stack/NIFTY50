@@ -247,6 +247,25 @@ function parseBhavcopy(buffer, date) {
   return { date, spot, quotes, iv: atmIvForDay(spot, date, quotes) }
 }
 
+const HEADER = 'date,expiry,spot,iv,ce_iv,pe_iv,strike,option_type,close,volume,source'
+
+// The CSV rows of one trading day, sorted by contract.
+function dayRows({ date, spot, quotes, iv }) {
+  const ivPct = (v) =>
+    v === null || v === undefined || !Number.isFinite(v) ? '' : (v * 100).toFixed(2)
+  const ivs = [iv?.avg, iv?.ce, iv?.pe].map(ivPct)
+  if (!quotes.length) return [[date, '', spot, ...ivs, '', '', '', '', 'observed'].join(',')]
+  return quotes
+    .slice()
+    .sort(
+      (a, b) =>
+        a.expiry.localeCompare(b.expiry) || a.strike - b.strike || a.type.localeCompare(b.type)
+    )
+    .map((q) =>
+      [date, q.expiry, spot, ...ivs, q.strike, q.type, q.close, q.volume, 'observed'].join(',')
+    )
+}
+
 function atomicWrite(filePath, data) {
   const temporary = `${filePath}.tmp`
   fs.writeFileSync(temporary, data)
@@ -334,7 +353,7 @@ async function main() {
     await new Promise((resolve) => setTimeout(resolve, DELAY_MS))
   }
 
-  const output = ['date,expiry,spot,iv,ce_iv,pe_iv,strike,option_type,close,volume,source']
+  const output = [HEADER]
   let quoteCount = 0
   const observedDates = []
   for (const date of dates) {
@@ -362,25 +381,9 @@ async function main() {
       )
     }
     observedDates.push(date)
-    const ivPct = (v) =>
-      v === null || v === undefined || !Number.isFinite(v) ? '' : (v * 100).toFixed(2)
-    const ivAvg = day.iv ? ivPct(day.iv.avg) : ''
-    const ivCe = day.iv ? ivPct(day.iv.ce) : ''
-    const ivPe = day.iv ? ivPct(day.iv.pe) : ''
-    const quotes = day.quotes
-      .slice()
-      .sort(
-        (a, b) =>
-          a.expiry.localeCompare(b.expiry) || a.strike - b.strike || a.type.localeCompare(b.type)
-      )
-    for (const quote of quotes) {
-      output.push(
-        `${date},${quote.expiry},${day.spot},${ivAvg},${ivCe},${ivPe},${quote.strike},${quote.type},${quote.close},${quote.volume},observed`
-      )
-      quoteCount += 1
-    }
-    if (!quotes.length)
-      output.push([date, '', day.spot, ivAvg, ivCe, ivPe, '', '', '', '', 'observed'].join(','))
+    const rows = dayRows(day)
+    output.push(...rows)
+    quoteCount += day.quotes.length
   }
   // Publish ONLY when every requested date succeeded: previously a partial
   // dataset was written (metadata claiming the full range) before the throw.
@@ -418,4 +421,13 @@ if (require.main === module) {
   })
 }
 
-module.exports = { parseBhavcopy, parseCsvLine, weekdays, lastCompletedIstWeekday }
+module.exports = {
+  HEADER,
+  atomicWrite,
+  dayRows,
+  fetchDay,
+  lastCompletedIstWeekday,
+  parseBhavcopy,
+  parseCsvLine,
+  weekdays,
+}
