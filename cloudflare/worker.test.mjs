@@ -1,4 +1,3 @@
-// Standalone tests (not in npm test yet): node --test cloudflare/worker.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { __resetCachesForTests } from './worker.mjs';
@@ -144,4 +143,106 @@ test('POST endpoints honestly not ported yet', async () => {
   const res = await worker.fetch(req('/api/free-recommendation', { method: 'POST' }), ENV);
   assert.equal(res.status, 501);
   assert.match((await res.json()).error, /not available/);
+});
+
+// A pretend NSE: `mode` decides how it answers, `calls` counts chain requests.
+async function withNse(run) {
+  __resetCachesForTests();
+  const real = { fetch: globalThis.fetch, now: Date.now };
+  const nse = { mode: 'ok', calls: 0, skipMs: 0, timestamp: '01-Jan-2027 11:00:00' };
+  // Friday 1 Jan 2027, 11:01 am IST
+  Date.now = () => Date.parse('2027-01-01T11:01:00+05:30') + nse.skipMs;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('/api/option-chain-v3')) nse.calls++;
+    if (nse.mode === '403') return new Response('blocked', { status: 403 });
+    if (nse.mode === 'page') return new Response('<html>maintenance</html>');
+    if (nse.mode === 'hang') {
+      nse.skipMs += 6000;
+      throw Object.assign(new Error('The operation timed out'), { name: 'TimeoutError' });
+    }
+    if (u.includes('yahoo')) {
+      nse.calls++;
+      return Response.json({ chart: { result: [{ meta: { symbol: '^INDIAVIX', regularMarketPrice: 9.5 } }] } });
+    }
+    if (u.includes('contract-info')) return Response.json({ expiryDates: ['05-Jan-2027', '12-Jan-2027'] });
+    const data = nse.mode === 'empty' ? [] : [{ strikePrice: 25300, CE: { lastPrice: 10 } }];
+    return Response.json({ records: { underlyingValue: 25300, timestamp: nse.timestamp, data }, filtered: {} });
+  };
+  const get = async (path) => (await worker.fetch(req(path), ENV)).json();
+  try {
+    await run(nse, get);
+  } finally {
+    globalThis.fetch = real.fetch;
+    Date.now = real.now;
+    __resetCachesForTests();
+  }
+}
+const CHAIN = '/api/option-chain?symbol=NIFTY';
+
+test('when NSE stops answering, the last chain is served and never called live', async () => {
+  await withNse(async (nse, get) => {
+    const first = await get(CHAIN);
+    assert.equal(first.meta.freshness.live, true);
+    assert.equal(first.meta.cache.stale, false);
+    for (const mode of ['403', 'page', 'hang']) {
+      nse.mode = mode;
+      nse.skipMs += 2 * 60_000; // both lists expired
+      const body = await get(CHAIN);
+      assert.equal(body.records.underlyingValue, 25300, mode);
+      assert.equal(body.meta.cache.stale, true, mode);
+      assert.equal(body.meta.freshness.live, false, mode);
+      assert.match(body.meta.freshness.label, /NSE not answering — last chain 01-Jan-2027 11:00:00/);
+      assert.ok(body.meta.upstreamError, mode);
+    }
+    nse.skipMs += 25 * 3600_000;
+    assert.equal((await get(CHAIN)).ok, false, 'a day-old chain is not served');
+    nse.mode = 'ok';
+    nse.skipMs += 60_000;
+    assert.equal((await get(CHAIN)).meta.cache.stale, false, 'recovers');
+  });
+});
+
+test('a failing NSE is not asked again for ten seconds', async () => {
+  await withNse(async (nse, get) => {
+    await get(CHAIN);
+    nse.mode = '403';
+    nse.skipMs = 2 * 60_000;
+    await get(CHAIN);
+    const { calls } = nse;
+    await get(CHAIN);
+    assert.equal(nse.calls, calls);
+  });
+});
+
+test('an expiry NSE says is over is not served from the last chain', async () => {
+  await withNse(async (nse, get) => {
+    await get(CHAIN);
+    nse.mode = 'empty';
+    nse.skipMs = 10_000;
+    assert.match((await get(CHAIN)).error, /no option rows/);
+  });
+});
+
+test('one request never outlasts the page, which gives up after 10 s', async () => {
+  await withNse(async (nse, get) => {
+    nse.mode = 'hang';
+    const body = await get(CHAIN);
+    assert.equal(body.ok, false);
+    assert.match(body.error, /did not respond in time/);
+    assert.ok(nse.skipMs < 10_000);
+  });
+});
+
+test('quotes: only Indian symbols, and repeats within 30 s come from memory', async () => {
+  await withNse(async (nse, get) => {
+    for (const bad of ['BTC-USD', '../v7/quote', 'AAPL', 'x'.repeat(40)]) {
+      const res = await worker.fetch(req('/api/quote?symbol=' + encodeURIComponent(bad)), ENV);
+      assert.equal(res.status, 400, bad);
+    }
+    assert.equal(nse.calls, 0);
+    for (const good of ['^INDIAVIX', '^INDIAVIX', 'M&M.NS', 'BAJAJ-AUTO.NS'])
+      assert.equal((await get('/api/quote?symbol=' + encodeURIComponent(good))).price, 9.5);
+    assert.equal(nse.calls, 3);
+  });
 });
