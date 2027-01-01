@@ -8,6 +8,11 @@ on:
     - cron: '23 14 * * 1-5' # 7:53 pm IST
     - cron: '47 17 * * 1-5' # 11:17 pm IST, in case the file was late or NSE refused
   workflow_dispatch:
+    inputs:
+      check_only:
+        description: Only check saved prices against NSE (changes nothing)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -20,7 +25,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -28,9 +33,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check saved prices against NSE
+        if: inputs.check_only
+        run: node scripts/verify-nse-prices.js
       - name: Download new closing prices
+        if: ${{ !inputs.check_only }}
         run: node scripts/update-option-history.js
       - name: Save and redeploy
+        if: ${{ !inputs.check_only }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
