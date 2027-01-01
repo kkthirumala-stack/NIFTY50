@@ -34,6 +34,21 @@ test('real-price panel figures come from the research script', (t) => {
     for (const [name, s] of Object.entries(out[group]))
       assert.deepEqual(shown[group][name], row(s), name)
   }
+  const rule = JSON.parse(/window\.__RULE135=(\{.*?\});\n/.exec(html)[1])
+  assert.deepEqual(Object.keys(rule), Object.keys(out.rule))
+  for (const [name, s] of Object.entries(out.rule))
+    assert.deepEqual(
+      rule[name],
+      [
+        ...['n', 'win', 'total', 'worst'].map((k) => s.all[k]),
+        s.chosen_on.total,
+        s.judged_on.total,
+        s.worst_expiry,
+        s.adjusted,
+        s.t_expiry,
+      ],
+      name
+    )
   // Claims made in the panel's text.
   for (const [name, s] of Object.entries(out.current)) {
     if (name.startsWith('Canvas A1 ')) assert.equal(s.all.n, 5)

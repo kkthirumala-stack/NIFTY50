@@ -215,6 +215,75 @@ def play(m, expiry, before, legs, stop=0, puts=""):
     return None
 
 
+# The breakeven rule. Name: (bought call, sold call, number sold).
+RULE = {
+    "Calmer": (300, 700, 3),
+    "Standard": (300, 700, 4),
+    "More premium": (400, 800, 5),
+}
+GAP = (0.035, 0.05)
+
+
+def first_days(m):
+    """First trading day of each week with the monthly expiry nearest 45 days."""
+    weeks = {}
+    for day in m.days:
+        weeks.setdefault(day.isocalendar()[:2], day)
+    out = []
+    for day in weeks.values():
+        reach = [e for e in m.monthly if 25 <= (e - day).days <= 66]
+        if reach:
+            expiry = min(reach, key=lambda e: abs((e - day).days - 45))
+            if expiry != m.monthly[-1] or (expiry - day).days >= 31:
+                out.append((expiry, day))
+    return out
+
+
+def rule_trade(m, expiry, day, long_off, short_off, sold, gap=GAP, adjust=True):
+    """Buy 1 call, sell several higher; buy back all but one on the first close
+    at or above breakeven. Returns (day, P&L, adjusted) or None when skipped."""
+    spot, atm = m.spot[day], math.floor(m.spot[day] / 50 + 0.5) * 50
+    low, high = atm + long_off, atm + short_off
+    a, b = m.price(day, expiry, "CE", low), m.price(day, expiry, "CE", high)
+    if a is None or b is None:
+        return None
+    credit = sold * b - a
+    even = high + (credit + high - low) / (sold - 1)
+    if credit <= 0 or (gap and not gap[0] <= even / spot - 1 <= gap[1]):
+        return None
+    book = [(1, low, a), (-sold, high, b)]
+    paid, adjusted = costs([(1, a), (-sold, b)], day), False
+    for now in m.days[m.at[day] + 1 :]:
+        marks = [m.price(now, expiry, "CE", k) for _, k, _ in book]
+        if None in marks:
+            continue
+        if now >= expiry:
+            gross = sum(q * (v - p) * LOT for (q, _, p), v in zip(book, marks))
+            orders = [(-q, v) for (q, *_), v in zip(book, marks) if v]
+            return day, gross - paid - costs(orders, now), adjusted
+        if adjust and not adjusted and m.spot[now] >= even:
+            adjusted = True
+            paid += costs([(sold - 1, marks[1])], now)
+            book.append((sold - 1, high, marks[1]))
+    return None
+
+
+def rule_row(m, shape, **how):
+    rows = [(e, *t) for e, d in first_days(m) if d in m.at and (d, e) in m.quotes and (t := rule_trade(m, e, d, *shape, **how))]
+    months = defaultdict(float)
+    for e, _, p, _ in rows:
+        months[e] += p
+    by_month = stats([months[e] for e in sorted(months)])
+    return {
+        **split([r[:3] for r in rows]),
+        # Trades in one expiry move together, so the t-score counts expiries.
+        "expiries": by_month["n"],
+        "worst_expiry": by_month["worst"],
+        "t_expiry": by_month["t"],
+        "adjusted": sum(r[3] for r in rows),
+    }
+
+
 def stats(pnl):
     if not pnl:
         return {"n": 0, "total": 0, "win": 0, "worst": 0, "drawdown": 0, "t": 0}
@@ -302,7 +371,7 @@ def main(args):
     def trades(expiries, make):
         return [(e, *t) for e in expiries if (t := make(e))]
 
-    out = {"listed": {}, "current": {}, "calm": {}, "weekly": {}}
+    out = {"listed": {}, "current": {}, "calm": {}, "weekly": {}, "rule": {}}
     reach = [e for e in m.expiries if e - timedelta(45) >= m.days[0]]
     out["listed"] = {"expiries": len(reach), "tradeable_at_45": sum(bool(m.entry_day(e, 45)) for e in reach)}
     for name, (legs, stop, puts) in CURRENT.items():
@@ -316,6 +385,10 @@ def main(args):
         out["calm"][name] = {**split(calm), "not_calm": stats([p for *_, p in rough])}
     for shape in SHAPES:
         out["weekly"][shape] = split(trades(m.expiries, lambda e: weekly(m, e, shape)))
+    for name, shape in RULE.items():
+        out["rule"][name] = rule_row(m, shape)
+    out["rule"]["Standard, over 5% away"] = rule_row(m, RULE["Standard"], gap=(GAP[1], 1))
+    out["rule"]["Standard, never adjusted"] = rule_row(m, RULE["Standard"], adjust=False)
     if "--json" in args:
         print(json.dumps(out, ensure_ascii=False))
         return
@@ -331,6 +404,10 @@ def main(args):
         for name, s in out[key].items():
             line(name, s)
         print()
+    print("Breakeven rule, one trade a week, monthly expiry nearest 45 days\n" + head)
+    for name, s in out["rule"].items():
+        line(name, s)
+        print(f"{'':38}adjusted {s['adjusted']}, worst expiry {s['worst_expiry']:,}, t by expiry {s['t_expiry']} over {s['expiries']}")
 
 
 if __name__ == "__main__":

@@ -12332,6 +12332,52 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         return pfWrite(PF_WORKING, positions);
       }
       window.addLegsToPortfolio = addLegsToPortfolio;
+      /* build135: what the Trade signal section may read and do. Paper only. */
+      const ruleLegs135 = (c, expiry) => [createLeg('BUY', 'CE', c.k1, 1, expiry), createLeg('SELL', 'CE', c.k2, c.n, expiry)];
+      window.__ruleApi135 = {
+        spot: () => getSpot(), lot: () => number($('#lotSize').value) || 65, expiries: () => state.expiries || [], dte: (e) => expiryDte(e),
+        live: () => chainIsLive(), price: (strike, expiry) => entryPriceFor({ type: 'CE', action: 'BUY', strike, qty: 1, expiry }),
+        need: (expiry) => ensureLegChain({ type: 'CE', expiry }), trades: () => state.paperTrades || [], toast: (t) => toast(t),
+        load(c, expiry, quiet) {
+          state.legs = ruleLegs135(c, expiry);
+          const sel = $('#expirySelect'); if (sel) sel.value = expiry;
+          clearSelectedStrategy();
+          if (state.expiry !== expiry) handleMainExpiryChange(expiry); else renderAll();
+          if (!quiet) { if (window.__revealLoaded87) window.__revealLoaded87('Breakeven rule', true); toast(`Loaded: buy 1 CE ${c.k1}, sell ${c.n} CE ${c.k2}, ${expiry}.`); }
+        },
+        paper(c, expiry) {
+          const legs = ruleLegs135(c, expiry);
+          if (!legs.every(hasEntryPrice)) { toast('These strikes have no price yet.'); return false; }
+          const modeled = legs.some((l) => entryPriceFor(l)?.modeled), lot = number($('#lotSize').value) || 65, prev = state.activePaperTradeId;
+          const trade = { id: nextTradeId(), name: `Breakeven rule 1:${c.n} (${c.name})`, expiry, lotSize: lot, entryDate: localIsoDate(), entrySpot: getSpot(), targetDte: 0, status: 'open', modeledEntry: modeled,
+            entryCredit63: Math.round((c.n * legs[1].entryPrice - legs[0].entryPrice) * lot), positions: JSON.parse(JSON.stringify(legs)),
+            events: [{ at: Date.now(), text: `Added by the breakeven rule: breakeven ${Math.round(c.even)}, ${(c.gap * 100).toFixed(1)}% from spot${modeled ? ' (estimated prices ~)' : ''}` }] };
+          state.paperTrades.unshift(trade); state.activePaperTradeId = trade.id;
+          if (!savePaperTrades()) { state.paperTrades = state.paperTrades.filter((t) => t.id !== trade.id); state.activePaperTradeId = prev; toast('Could not save the paper trade: browser storage is unavailable.'); return false; }
+          addLegsToPortfolio(legs, trade.name, expiry); renderPaperTrade(); renderBots();
+          toast(`Paper trade added: ${trade.name}, ${expiry}.`); return true;
+        },
+        buyBack(id, realOnly) {
+          const t = state.paperTrades.find((x) => String(x.id) === String(id) && x.status === 'open'), s = t?.positions.find((p) => p.action === 'SELL' && p.type === 'CE' && p.qty >= 3);
+          if (!s) return false;
+          const q = paperLtpFor(t, s), n = s.qty - 1;
+          if (q.price === null) { toast('No price for the sold call yet; nothing changed.'); return false; }
+          if (realOnly && q.modeled) return false;
+          const snap = paperSnapshot96(), costs = adjCosts84([n], t.lotSize), pnl = Math.round(((s.entryPrice - q.price) * n * t.lotSize - costs) * 100) / 100;
+          s.qty = 1; t.realizedRollPnl = Math.round(((Number(t.realizedRollPnl) || 0) + pnl) * 100) / 100;
+          (t.events = t.events || []).unshift({ at: Date.now(), text: `Breakeven rule: bought back ${n} of ${n + 1} CE ${s.strike} at ${q.price}${q.modeled ? ' (estimated ~)' : ''}; banked ${formatMoney(pnl)} after costs` });
+          if (!paperSaveOrRollback96(snap, 'the breakeven buy-back')) return false;
+          renderPaperTrade(); renderBots(); toast(`Bought back ${n} sold calls in the paper trade: ${formatMoney(pnl)} banked. The portfolio copy is not changed.`); return true;
+        },
+        optimize(expiry, low, high) {
+          renderOptimizerControls();
+          const e = $('#optExpirySelect'); if (e && [...e.options].some((o) => o.value === expiry)) { e.value = expiry; __optExpiry = expiry; window.__optExpiryTouched43 = true; }
+          const range = $('#optRange'); if (range) range.value = '250';
+          setSyncedFilter98(['optMinBeDist', 'algoMinBeDist'], String(low)); setSyncedFilter98(['optMaxBeDist', 'algoMaxBeDist'], String(high));
+          runStrikeOptimizer();
+          fetchChainForExpiry(expiry).then((ok) => { if (ok && optChosenExpiry() === expiry) runStrikeOptimizer(); }).catch((err) => console.warn('optimizer chain fetch failed:', err));
+        }
+      };
       $('#pfAddCurrentBtn')?.addEventListener('click', () => {
         if (previewSaveBlock92()) return; /* adjust92 */
         if (!state.legs.length) { toast('Load a strategy in Strategy Builder first.'); return; }
@@ -19162,7 +19208,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
       });
       $('#autoAdj63RunBtn')?.addEventListener('click', () => autoAdj63Check(true));
       autoAdj63SyncControls();
-      setInterval(() => { try { if (!document.hidden) autoAdj63Check(false); } catch (_) {} }, 15000);
+      setInterval(() => { try { if (!document.hidden) { autoAdj63Check(false); window.__rule135?.render(); } } catch (_) {} }, 15000);
       setTimeout(() => { try { autoAdj63Check(false); } catch (_) {} }, 4000);
 
 
@@ -34866,6 +34912,150 @@ window.__REAL134={"listed":[34,147],"current":{"+300/+700 (3× stop)":[33,84.8,3
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
 })();
 </script>
+<style id="rule135css">
+#rule135 h3{margin:0 0 4px;font-size:16px}#rule135 h4{margin:16px 0 6px;font-size:14px}
+#rule135 p{margin:0 0 8px;max-width:95ch;font-size:13px;line-height:1.5}
+#rule135 .sig135{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:12.5px;border:1px solid currentColor;white-space:nowrap}
+#rule135 .take{color:#15803d}#rule135 .wait{color:#b45309}#rule135 .skip{color:#b91c1c}
+#rule135 .cards135{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}
+#rule135 .card135{border:1px solid var(--border,#cbd5e1);border-radius:10px;padding:12px}
+#rule135 dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:10px 0;font-size:13px}#rule135 dt{color:var(--muted,#64748b)}#rule135 dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+#rule135 .acts135{display:flex;gap:8px;flex-wrap:wrap}
+#rule135 table{width:100%;font-size:12.5px;border-collapse:collapse}#rule135 th,#rule135 td{padding:6px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--border,#cbd5e1)}
+#rule135 th:first-child,#rule135 td:first-child{text-align:left}
+#rule135 .alert135{border:1px solid currentColor;border-radius:8px;padding:8px 10px;margin:0 0 8px;font-size:13px}
+#rule135 label{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:12px;max-width:95ch}#rule135 label input{margin-top:3px}
+</style>
+<script id="rule135js">
+/* Breakeven rule: 1 call bought, several sold higher, entered about 45 days
+   before a monthly expiry when breakeven is 3.5-5% above spot; all but one sold
+   call bought back on the first close at breakeven. Figures come from
+   scripts/research_real_prices.py (checked by real-prices.test.js). Paper only. */
+window.__RULE135={"Calmer":[132,84.1,1329525,-79103,670704,658821,-142801,21,3.6],"Standard":[129,81.4,2094225,-95873,1009997,1084227,-219050,23,3.35],"More premium":[133,84.2,2554551,-141183,1112497,1442053,-293063,21,3.32],"Standard, over 5% away":[11,27.3,-243672,-103112,-146820,-96852,-180156,8,-1.03],"Standard, never adjusted":[129,87.6,1230938,-395214,1005771,225167,-1347619,0,0.75]};
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id)},R=window.__RULE135,LOW=0.035,HIGH=0.05,DAYS=[38,52];
+  var SHAPES=[['Calmer',300,700,3],['Standard',300,700,4],['More premium',400,800,5]];
+  var money=function(v){return (v<0?'−':'')+'₹'+Math.abs(Math.round(v)).toLocaleString('en-IN')},num=function(v){return Math.round(v).toLocaleString('en-IN')};
+  var api=function(){return window.__ruleApi135};
+  // ---- maths, no page state ----
+  function check(shape,spot,longPrice,shortPrice,lot){
+    var atm=Math.floor(spot/50+0.5)*50,k1=atm+shape[1],k2=atm+shape[2],n=shape[3];
+    var credit=n*shortPrice-longPrice,width=k2-k1,even=k2+(credit+width)/(n-1),gap=even/spot-1;
+    return {name:shape[0],k1:k1,k2:k2,n:n,credit:credit,even:even,gap:gap,premium:credit*lot,best:(credit+width)*lot,
+      why:!(credit>0)?'no net premium':gap>HIGH?'breakeven is more than 5% away: option prices are unusually high':gap<LOW?'breakeven is less than 3.5% away: too close':''};
+  }
+  // last expiry of each month that is late enough to be the monthly contract
+  function monthly(list,dte){
+    var last={};list.forEach(function(e){var p=e.split('-');if(p.length===3&&(!last[p[1]+p[2]]||dte(e)>dte(last[p[1]+p[2]])))last[p[1]+p[2]]=e});
+    return Object.keys(last).map(function(k){return last[k]}).filter(function(e){return parseInt(e,10)>=22&&dte(e)!=null});
+  }
+  function pick(list,dte){return monthly(list,dte).sort(function(a,b){return Math.abs(dte(a)-45)-Math.abs(dte(b)-45)})[0]||null}
+  // an open 1-by-n call ratio, whoever added it
+  function ratio(t){
+    var p=(t.positions||[]);if(t.status!=='open'||p.length!==2)return null;
+    var b=p.filter(function(x){return x.action==='BUY'&&x.type==='CE'&&Number(x.qty)===1})[0],s=p.filter(function(x){return x.action==='SELL'&&x.type==='CE'&&Number(x.qty)>=3})[0];
+    if(!b||!s||!(Number(s.strike)>Number(b.strike))||(b.expiry||t.expiry)!==(s.expiry||t.expiry))return null;
+    var n=Number(s.qty),c=n*Number(s.entryPrice)-Number(b.entryPrice);
+    return {trade:t,n:n,sold:Number(s.strike),even:Number(s.strike)+(c+Number(s.strike)-Number(b.strike))/(n-1)};
+  }
+  function ist(){var p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).split(':');return Number(p[0])*60+Number(p[1])}
+  var nearClose=function(){return api().live()&&ist()>=915};
+  // ---- state from the builder ----
+  function signal(){
+    var a=api();if(!a)return null;
+    var spot=a.spot(),list=a.expiries(),exp=pick(list,a.dte);
+    if(!(spot>0)||!exp)return {wait:'Waiting for the option chain'};
+    var days=a.dte(exp),live=a.live(),lot=a.lot(),timely=days>=DAYS[0]&&days<=DAYS[1];
+    a.need(exp);
+    return {spot:spot,expiry:exp,days:days,live:live,timely:timely,cards:SHAPES.map(function(s){
+      var atm=Math.floor(spot/50+0.5)*50,p=a.price(atm+s[1],exp),q=a.price(atm+s[2],exp);
+      if(!p||!q||!(p.price>0)||!(q.price>0))return {name:s[0],none:true};
+      var c=check(s,spot,p.price,q.price,lot);c.model=p.modeled||q.modeled;
+      c.state=c.why?'skip':!timely||!live||c.model?'wait':'take';
+      c.note=c.why?c.why:!timely?(days>DAYS[1]?'passes, but '+days+' days is too early; enter at 38–52 days':'passes, but '+days+' days is too late; enter at 38–52 days')
+        :c.model?'passes on estimated prices; wait for real quotes':!live?'passes at the last close; check again in market hours':'passes every check';
+      return c;
+    })};
+  }
+  function past(name){var r=R[name];return r[1]+'% of '+r[0]+' won'}
+  function card(c,i){
+    if(c.none)return '<div class="card135"><strong>'+c.name+'</strong><p class="muted">No price for these strikes yet.</p></div>';
+    var w=c.state==='take'?'Take':c.state==='skip'?'Skip':'Wait',f=function(k){return k.toLocaleString('en-IN')};
+    return '<div class="card135"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>'+c.name+'</strong><span class="sig135 '+c.state+'">'+w+'</span></div>'
+      +'<p style="margin:6px 0 0"><strong>Buy 1</strong> '+f(c.k1)+' CE, <strong>sell '+c.n+'</strong> '+f(c.k2)+' CE</p><p class="muted" style="margin:2px 0 0">'+c.note.charAt(0).toUpperCase()+c.note.slice(1)+'.</p>'
+      +'<dl><dt>Premium collected</dt><dd>'+(c.model?'~':'')+money(c.premium)+'</dd><dt>Breakeven</dt><dd>'+num(c.even)+'</dd><dt>Distance from spot</dt><dd>'+(c.gap*100).toFixed(1)+'%</dd><dt>Best case at expiry</dt><dd>'+money(c.best)+'</dd><dt>Largest loss</dt><dd class="negative">No limit</dd><dt>Past trades</dt><dd>'+past(c.name)+'</dd><dt>Worst past trade</dt><dd class="negative">'+money(R[c.name][3])+'</dd></dl>'
+      +'<div class="acts135"><button type="button" class="btn small" data-load135="'+i+'">Load legs</button><button type="button" class="btn small primary" data-paper135="'+i+'"'+(c.state==='skip'?' disabled title="The rule says skip"':'')+'>Add paper trade</button></div></div>';
+  }
+  function alerts(){
+    var a=api();if(!a)return '';var spot=a.spot();
+    return a.trades().map(ratio).filter(Boolean).map(function(r){
+      var hit=spot>=r.even,left=r.even-spot,name=String(r.trade.name).replace(/[<>&"]/g,'');
+      return '<div class="alert135 '+(hit?'skip':left/spot<0.01?'wait':'take')+'"><strong>'+name+' ('+r.trade.expiry+')</strong>: breakeven '+num(r.even)+', NIFTY '+num(spot)+'. '
+        +(!hit?num(left)+' points to go; nothing to do.':nearClose()?'<strong>Act now:</strong> buy back '+(r.n-1)+' of the '+r.n+' sold '+r.sold.toLocaleString('en-IN')+' calls.':'At or above breakeven. If it is still there at 3:15 pm, buy back '+(r.n-1)+' of the '+r.n+' sold calls.')
+        +(hit?' <button type="button" class="btn small" data-back135="'+r.trade.id+'">Buy back in paper trade</button>':'')+'</div>';
+    }).join('');
+  }
+  function put(el,html){if(el&&el.__h135!==html){el.__h135=html;el.innerHTML=html}}
+  var now=null,told={};
+  function render(){
+    if(!$('rule135'))return;
+    try{now=signal()}catch(e){console.warn('rule135:',e.message);return}
+    if(!now)return;
+    if(now.wait){put($('sig135'),'<span class="sig135 wait">'+now.wait+'</span>');return}
+    put($('sig135'),'NIFTY <strong>'+num(now.spot)+'</strong> · monthly expiry <strong>'+now.expiry+'</strong> · <strong>'+now.days+' days</strong> left'+(now.timely?'':' (enter at 38–52)')+' · '+(now.live?'live prices':'last close, not live'));
+    put($('cards135'),now.cards.map(card).join(''));
+    put($('alerts135'),alerts()||'<p class="muted">No open paper trade of this kind.</p>');
+    var a=api();
+    a.trades().map(ratio).filter(Boolean).forEach(function(r){var k=r.trade.id;if(a.live()&&a.spot()>=r.even&&!told[k]){told[k]=1;a.toast('NIFTY is at breakeven '+num(r.even)+' for '+r.trade.name+'. Open Trade signal.')}});
+    if(auto())run();
+  }
+  function auto(v){try{if(v===undefined)return localStorage.getItem('rule135-auto')==='1';localStorage.setItem('rule135-auto',v?'1':'0')}catch(e){return false}}
+  // Paper only, last 15 minutes of the session, one trade per expiry.
+  function run(){
+    var a=api();if(!nearClose())return;
+    a.trades().map(ratio).filter(function(r){return r&&/^Breakeven rule/.test(r.trade.name)&&a.spot()>=r.even}).forEach(function(r){a.buyBack(r.trade.id,ist()<925)}); // a real quote until 3:25 pm, then an estimate
+    var c=now.cards[1];
+    if(c&&c.state==='take'&&!a.trades().some(function(t){return /^Breakeven rule/.test(t.name)&&t.expiry===now.expiry}))a.paper(c,now.expiry);
+  }
+  function optimize(){
+    var a=api(),s=signal();if(!a||!s||s.wait){a&&a.toast('The option chain has not loaded yet.');return}
+    var c=s.cards[1];if(c.none){a.toast('No price for these strikes yet.');return}
+    a.load(c,s.expiry,true);a.optimize(s.expiry,Math.ceil(s.spot*LOW),Math.floor(s.spot*HIGH));
+  }
+  function history(){
+    return '<div class="table-wrap"><table><thead><tr><th scope="col">Version</th><th scope="col">Trades</th><th scope="col">Won</th><th scope="col">Total</th><th scope="col">To Jun 2025</th><th scope="col">From Jul 2025</th><th scope="col">Worst trade</th><th scope="col">Worst expiry</th><th scope="col">Adjusted</th><th scope="col" title="Above about 2 is unlikely to be luck alone. Counted by expiry, because trades in one expiry move together.">t-score</th></tr></thead><tbody>'
+      +Object.keys(R).map(function(k){var r=R[k],c=function(v){return '<td class="'+(v<0?'negative':'positive')+'">'+money(v)+'</td>'};return '<tr><td>'+k+'</td><td>'+r[0]+'</td><td>'+r[1]+'%</td>'+c(r[2])+c(r[4])+c(r[5])+c(r[3])+c(r[6])+'<td>'+r[7]+'</td><td>'+r[8].toFixed(2)+'</td></tr>'}).join('')+'</tbody></table></div>';
+  }
+  function mount(){
+    var host=$('mainPanel-trade');if($('rule135')||!host)return;
+    var d=document.createElement('section');d.id='rule135';d.className='card132';d.setAttribute('aria-label','Trade signal');
+    d.innerHTML='<h3>Trade signal: breakeven rule</h3>'
+      +'<p>Enter about 45 days before a monthly expiry, only when breakeven is 3.5% to 5% above NIFTY. If NIFTY closes at or above breakeven, buy back all but one of the sold calls that day. Close the rest by expiry.</p>'
+      +'<p id="sig135"><span class="sig135 wait">Waiting for the option chain</span></p><div id="cards135" class="cards135"></div>'
+      +'<label><input type="checkbox" id="auto135"> <span><strong>Automatic paper trades.</strong> After 3:15 pm in market hours, while this page is open and in view: add the Standard trade when it says Take (one per expiry), and buy back at breakeven. No real order is ever sent.</span></label>'
+      +'<h4>Open paper trades</h4><div id="alerts135"></div>'
+      +'<h4>Past results, one trade a week, real NSE closes, Jan 2024 to Nov 2026</h4>'+history()
+      +'<p class="muted" style="margin-top:6px">One lot, after charges. The strikes, the 5% limit and the adjustment were all chosen on these same trades, so expect less in future. Up to nine of these trades overlap. More premium means more sold calls and a larger loss when NIFTY jumps. The adjustment needs you to act the same day; an overnight jump can pass breakeven before you can.</p>';
+    host.appendChild(d);
+    $('auto135').checked=auto();
+    $('auto135').addEventListener('change',function(e){auto(e.target.checked);render()});
+    d.addEventListener('click',function(e){
+      var b=e.target.closest&&e.target.closest('button');if(!b||!now||!now.cards&&!b.dataset.back135)return;
+      if(b.dataset.load135)api().load(now.cards[b.dataset.load135],now.expiry);
+      else if(b.dataset.paper135){if(api().paper(now.cards[b.dataset.paper135],now.expiry))render()}
+      else if(b.dataset.back135){api().buyBack(b.dataset.back135);render()}
+    });
+    var o=$('optBePresetBtn');
+    if(o&&!$('optRule135')){var x=document.createElement('button');x.type='button';x.id='optRule135';x.className='btn primary';x.textContent='Breakeven rule (3.5–5%)';x.title='Loads buy 1 CE +300, sell 4 CE +700 for the monthly expiry nearest 45 days, keeps only breakevens 3.5% to 5% above NIFTY, and runs the search';x.addEventListener('click',optimize);o.parentNode.insertBefore(x,o)}
+    // The builder's 15-second paper-trade timer calls render; these cover loading and opening the section.
+    render();[2000,5000,9000].forEach(function(ms){setTimeout(render,ms)});
+    document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('.sub132'))setTimeout(render,0)});
+  }
+  window.__rule135={check:check,pick:pick,ratio:ratio,signal:signal,render:render};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
+})();
+</script>
 <style id="layout132">
 /* ---- layout132: every tab fits two screens ----
    One slim header, one row of section buttons per tab, long blocks scroll
@@ -34931,7 +35121,7 @@ html body footer.footnote br{display:none}
 html body .topnav .dock132.dock132.dock132#railToggle79,html body .topnav .dock132.dock132.dock132#ux32HelpFloat{position:static!important;height:34px!important;min-height:34px!important;opacity:1!important;transform:none!important;box-shadow:none!important;border-radius:8px!important}
 html body .topnav .dock132.dock132.dock132.dock132#railToggle79,html body .topnav .dock132.dock132.dock132.dock132#ux32HelpFloat{display:inline-flex!important;align-items:center!important;justify-content:center!important;padding:0 12px!important;line-height:1!important;max-height:34px!important}
 html body .topnav .dock132.dock132.ux32-top{display:none!important}
-html body #mainPanel-trade>#viewBacktest,html body #mainPanel-trade>#realPrice134{grid-column:1/-1!important;width:100%;box-sizing:border-box;margin:0}
+html body #mainPanel-trade>#viewBacktest,html body #mainPanel-trade>#realPrice134,html body #mainPanel-trade>#rule135{grid-column:1/-1!important;width:100%;box-sizing:border-box;margin:0}
 html body #railToggle79#railToggle79,html body .ux32-top.ux32-top,html body #ux32HelpFloat#ux32HelpFloat{right:8px!important;left:auto!important;top:auto!important;min-height:30px!important;height:30px!important;width:auto!important;padding:2px 10px!important;font-size:11.5px!important;border-width:1px!important;opacity:.94}
 html body #ux32HelpFloat#ux32HelpFloat{bottom:8px!important}
 html body .ux32-top.ux32-top{bottom:42px!important}
@@ -34958,7 +35148,7 @@ html body #strikeControls#strikeControls{margin:0 0 8px!important}
 .pg132.one132{grid-template-columns:minmax(0,1fr)}
 .pg132>.col132{display:flex;flex-direction:column;gap:12px;min-width:0}
 html body .pg132>.col132>*{margin:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box;min-width:0}
-html body .pg132 .card132,html body #realPrice134.card132{padding:12px 14px!important;border:1px solid var(--border,#cbd5e1)!important;border-radius:12px!important;background:var(--panel,#fff)!important}
+html body .pg132 .card132,html body #realPrice134.card132,html body #rule135.card132{padding:12px 14px!important;border:1px solid var(--border,#cbd5e1)!important;border-radius:12px!important;background:var(--panel,#fff)!important}
 html body #roiTable68 .table-wrap{max-height:none!important;overflow:auto!important}
 html body #viewPayoff>div:first-child{padding:8px 10px!important;gap:2px 12px!important}
 html body #viewPayoff>div:first-child *{margin-block:0!important}
@@ -35202,9 +35392,9 @@ html body .two132.two132{display:grid!important;grid-template-columns:repeat(aut
     var street=host.querySelector(':scope>.street'),sim=wake('viewBacktest');
     if(phone)make('trade',[['Strategies',[rail]],['Positions',['#positionsPanel']],['Payoff',[street,vp]],
       ['Adjust',[plan,'#backtestPromptBanner','#adjustmentAdvisorPanel']],['Checklist',[plan,'#tradeCommandCenter','#tradeChecklist25']],['What if',[plan,scen,what,'#payoffGreekTable']],['Levels',[plan,'#bestLegs39']],
-      ['Backtest',['#selectedBtPanel']],['Simulator',[sim]],['All trades',[trades]],['ROI ranking',[rank]],['Best now',[rank2,'#bestNowPanel','#roboPanel67']],['Find best',[rank2,'#findBestPanel']],['Real-price check',[real]],
+      ['Backtest',['#selectedBtPanel']],['Simulator',[sim]],['All trades',[trades]],['ROI ranking',[rank]],['Best now',[rank2,'#bestNowPanel','#roboPanel67']],['Find best',[rank2,'#findBestPanel']],['Trade signal',['#rule135']],['Real-price check',[real]],
       ['Market',[market,'#niftyTrendStrip','#eventBanner','#dataFreshness']],['Tools',[market,'#grpData131','#grpResearch131','#enhance101Panel','#enh34Panel']],['Guided check',[market,'#enh34Gemini']]]);
-    else make('trade',[['Build and payoff',[rail,$('positionsPanel'),street,vp]],['Plan and adjust',[plan]],['Backtest',['#selectedBtPanel']],['Simulator',[sim]],['All trades',[trades]],['ROI ranking',[rank]],['Best now',[rank2]],['Real-price check',[real]],['Market and tools',[market]]]);
+    else make('trade',[['Build and payoff',[rail,$('positionsPanel'),street,vp]],['Plan and adjust',[plan]],['Backtest',['#selectedBtPanel']],['Simulator',[sim]],['All trades',[trades]],['ROI ranking',[rank]],['Best now',[rank2]],['Trade signal',['#rule135']],['Real-price check',[real]],['Market and tools',[market]]]);
     if(tabs.trade)tabs.trade.phone=phone;
   }
   function others(){

@@ -445,3 +445,125 @@ test('real-price check: the calm-market gate follows the price history', async (
   assert.doesNotMatch(result.rough, /buy 1 CE/)
   await page.close()
 })
+
+test('trade signal: takes, skips, adds one paper trade and buys back at breakeven', async () => {
+  const page = await open(1440, 900)
+  await page.waitForFunction(() => window.__rule135 && window.__layout132?.tabs.trade)
+  const out = await page.evaluate(() => {
+    const { check, pick, ratio, render } = window.__rule135
+    const shape = ['Standard', 300, 700, 4]
+    const r = {
+      // The 13 Nov 2026 example, real closes.
+      ok: check(shape, 25144.3, 401.2, 241.8, 65),
+      wide: check(shape, 23151, 560, 455, 65).why,
+      debit: check(shape, 25000, 400, 90, 65).why,
+      pick: pick(
+        ['26-Jan-2027', '02-Feb-2027', '23-Feb-2027', '30-Mar-2027'],
+        (e) => ({ 26: 18, 2: 25, 23: 46, 30: 81 })[parseInt(e, 10)]
+      ),
+    }
+    // Live, 3:20 pm in India, 46 days to go.
+    const real = window.__ruleApi135
+    const RealDate = Date
+    const fixed = RealDate.parse('2027-01-08T09:50:00Z')
+    window.Date = class extends RealDate {
+      constructor(...a) {
+        super(...(a.length ? a : [fixed]))
+      }
+      static now() {
+        return fixed
+      }
+    }
+    const trades = []
+    let spot = 25144.3
+    window.__ruleApi135 = {
+      ...real,
+      spot: () => spot,
+      lot: () => 65,
+      live: () => true,
+      expiries: () => ['23-Feb-2027'],
+      dte: () => 46,
+      need() {},
+      toast() {},
+      price: (k) => ({ price: k < 25500 ? 401.2 : 241.8 }),
+      trades: () => trades,
+      paper: (c, expiry) =>
+        trades.push({
+          id: trades.length,
+          name: `Breakeven rule 1:${c.n}`,
+          status: 'open',
+          expiry,
+          positions: [
+            { action: 'BUY', type: 'CE', qty: 1, strike: c.k1, entryPrice: 401.2 },
+            { action: 'SELL', type: 'CE', qty: c.n, strike: c.k2, entryPrice: 241.8 },
+          ],
+        }),
+      buyBack: (id) => (trades[id].positions[1].qty = 1),
+    }
+    render()
+    r.signal = document.querySelector('#cards135 .card135:nth-child(2)').textContent
+    r.before = trades.length
+    document.getElementById('auto135').click()
+    render()
+    r.added = trades.length
+    spot = 26171
+    render()
+    r.waiting = trades[0].positions[1].qty
+    r.even = ratio(trades[0]).even
+    spot = 26172
+    render()
+    r.bought = trades[0].positions[1].qty
+    document.getElementById('auto135').click()
+    window.__ruleApi135 = real
+    window.Date = RealDate
+    render()
+    return r
+  })
+  assert.equal(Math.round(out.ok.even), 26172)
+  assert.equal((out.ok.gap * 100).toFixed(1), '4.1')
+  assert.equal(Math.round(out.ok.premium), 36790)
+  assert.equal(Math.round(out.ok.best), 62790)
+  assert.equal(out.ok.why, '')
+  assert.match(out.wide, /more than 5%/)
+  assert.match(out.debit, /no net premium/)
+  assert.equal(out.pick, '23-Feb-2027')
+  assert.match(out.signal, /^StandardTake/)
+  assert.equal(out.before, 0, 'nothing is added until the box is ticked')
+  assert.equal(out.added, 1, 'one trade per expiry')
+  assert.equal(out.waiting, 4)
+  assert.equal(Math.round(out.even), 26172)
+  assert.equal(out.bought, 1)
+  await page.close()
+})
+
+test('trade signal: buying back banks the loss and the optimizer preset runs', async () => {
+  const page = await open(1440, 900)
+  await page.waitForFunction(() => window.__ruleApi135?.spot() > 0 && window.__rule135)
+  const out = await page.evaluate(() => {
+    const a = window.__ruleApi135
+    const atm = Math.floor(a.spot() / 50 + 0.5) * 50
+    const expiry = a.expiries().at(-1)
+    a.paper({ name: 'Standard', k1: atm + 300, k2: atm + 700, n: 4, even: 1, gap: 0.04 }, expiry)
+    const t = a.trades()[0]
+    const sold = t.positions[1]
+    const now = a.price(sold.strike, expiry).price
+    sold.entryPrice = now - 100
+    a.buyBack(t.id)
+    window.__rule135.render()
+    document.getElementById('optRule135').click()
+    return {
+      qty: sold.qty,
+      banked: t.realizedRollPnl,
+      again: a.buyBack(t.id),
+      low: Number(document.getElementById('optMinBeDist').value) / a.spot(),
+      high: Number(document.getElementById('optMaxBeDist').value) / a.spot(),
+      result: document.getElementById('optBody').textContent,
+    }
+  })
+  assert.equal(out.qty, 1)
+  assert.ok(out.banked < -19000 && out.banked > -20500, String(out.banked))
+  assert.equal(out.again, false, 'a second buy-back does nothing')
+  assert.ok(Math.abs(out.low - 0.035) < 1e-3 && Math.abs(out.high - 0.05) < 1e-3)
+  assert.match(out.result, /strike sets|No optimizer candidate/)
+  await page.close()
+})
