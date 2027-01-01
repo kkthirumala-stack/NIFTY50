@@ -13,6 +13,9 @@ on:
         description: Only check saved prices against NSE (changes nothing)
         type: boolean
         default: false
+      days:
+        description: Extra days to download, YYYY-MM-DD separated by spaces
+        default: ''
 
 permissions:
   contents: write
@@ -38,7 +41,9 @@ jobs:
         run: node scripts/verify-nse-prices.js
       - name: Download new closing prices
         if: ${{ !inputs.check_only }}
-        run: node scripts/update-option-history.js
+        env:
+          DAYS: ${{ inputs.days }}
+        run: node scripts/update-option-history.js $DAYS
       - name: Save and redeploy
         if: ${{ !inputs.check_only }}
         env:
@@ -51,4 +56,4 @@ jobs:
           git commit -m "Add NSE option closes to $(node -p "require('./history/options-index.json').last")"
           git pull --rebase --quiet
           git push
-          gh workflow run pages.yml
+          if [ "$GITHUB_REF_NAME" = main ]; then gh workflow run pages.yml; fi

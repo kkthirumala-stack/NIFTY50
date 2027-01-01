@@ -1,7 +1,7 @@
 'use strict'
 // Add the trading days since the last run from NSE's official daily file.
 //
-//   node scripts/update-option-history.js
+//   node scripts/update-option-history.js [YYYY-MM-DD ...]   (extra days to download again)
 //
 // The big file (history/nifty-option-history.csv.gz) never changes, so the
 // published backtest figures stay reproducible. New days go into one small file
@@ -17,12 +17,18 @@ const {
   fetchDay,
   ivFromPrice,
   lastCompletedIstWeekday,
-  weekdays,
 } = require('./rebuild-option-history.js')
 
 const DIR = path.join(__dirname, '..', 'history')
 
 const next = (iso) => new Date(Date.parse(iso) + 86400000).toISOString().slice(0, 10)
+
+// Every calendar day: NSE also trades on some weekends (Budget day, Diwali, drills).
+function calendar(from, to) {
+  const days = []
+  for (let day = from; day <= to; day = next(day)) days.push(day)
+  return days
+}
 
 // A day NSE has no file for is a holiday or a late file, so ask again for this long.
 const RECHECK_DAYS = 10
@@ -88,16 +94,18 @@ async function update({
   snapshots = path.join(dir, '..', 'snapshots'),
   until = lastCompletedIstWeekday(),
   fetch = fetchDay,
+  days = [], // also (re)download these
 } = {}) {
   const indexPath = path.join(dir, 'options-index.json')
   const base = JSON.parse(fs.readFileSync(path.join(dir, 'nifty-option-history.json'), 'utf8'))
   const index = fs.existsSync(indexPath)
     ? JSON.parse(fs.readFileSync(indexPath, 'utf8'))
     : { source: base.source, last: base.lastObservedDate, files: [] }
-  const again = (index.missing || []).filter((d) => daysBetween(d, until) <= RECHECK_DAYS)
+  const recent = (index.missing || []).filter((d) => daysBetween(d, until) <= RECHECK_DAYS)
+  const again = [...new Set([...recent, ...days])].sort()
   const missing = new Set(again)
   const added = []
-  for (const date of [...again, ...weekdays(next(index.last), until)]) {
+  for (const date of [...again, ...calendar(next(index.last), until)]) {
     const day = await fetch(date)
     if (!day) {
       missing.add(date)
@@ -129,7 +137,8 @@ async function update({
 }
 
 if (require.main === module) {
-  update().then(
+  const days = process.argv.slice(2).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+  update({ days }).then(
     (added) => console.log(added.length ? `Added ${added.length} day(s).` : 'Already up to date.'),
     (error) => {
       console.error('FATAL', error.message)
