@@ -378,18 +378,7 @@ export default {
       return json(request, env, 200, { status: 'ok', ok: true, host: 'cloudflare-worker' });
     }
 
-    if (url.pathname === '/api/free-recommendation' && request.method === 'POST') {
-      return suggestion(request, env);
-    }
-
-    if (request.method !== 'GET') {
-      // Honest not-ported-yet for the POST endpoints (client degrades visibly).
-      return json(request, env, 501, {
-        error: 'This endpoint is not available on the free Cloudflare Worker yet.',
-      });
-    }
-
-    if (url.pathname === '/api/history') {
+    if (url.pathname === '/api/history' && request.method === 'GET') {
       const symbol = (url.searchParams.get('symbol') || '').trim().toUpperCase();
       if (!HISTORY_SYMBOL.test(symbol)) {
         return json(request, env, 400, { error: 'symbol must be an index (^NSEI) or an NSE or BSE share (RELIANCE.NS).' });
@@ -400,6 +389,17 @@ export default {
         return upstreamError(request, env, error.name === 'TimeoutError'
           ? 'Yahoo Finance did not respond in time.' : error.message);
       }
+    }
+
+    if (url.pathname === '/api/free-recommendation' && request.method === 'POST') {
+      return suggestion(request, env);
+    }
+
+    if (request.method !== 'GET') {
+      // Honest not-ported-yet for the POST endpoints (client degrades visibly).
+      return json(request, env, 501, {
+        error: 'This endpoint is not available on the free Cloudflare Worker yet.',
+      });
     }
 
     try {
