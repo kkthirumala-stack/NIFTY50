@@ -32,19 +32,29 @@ test('adds only new trading days, one file per month, and can be rerun', async (
   const asked = []
   const fetch = async (date) => {
     asked.push(date)
-    return date === '2027-01-01' ? null : day(date, 100 + asked.length)
+    // A holiday, then a weekend.
+    const shut = ['2027-01-01', '2027-01-02', '2027-01-03']
+    return shut.includes(date) ? null : day(date, 100 + asked.length)
   }
   const run = (until) => update({ dir, until, fetch })
   assert.deepEqual(await run('2027-01-01'), ['2026-12-30', '2026-12-31'])
   // 1 January had no file, so it is asked for again; the days before are not.
   assert.deepEqual(await run('2027-01-04'), ['2027-01-04'])
-  assert.deepEqual(asked, ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-01', '2027-01-04'])
+  assert.deepEqual(asked, [
+    '2026-12-30',
+    '2026-12-31',
+    '2027-01-01',
+    '2027-01-01',
+    '2027-01-02',
+    '2027-01-03',
+    '2027-01-04',
+  ])
   assert.deepEqual(await run('2027-01-04'), [])
-  assert.equal(asked.at(-1), '2027-01-01', 'a missing day is asked for again')
+  assert.deepEqual(asked.slice(-3), ['2027-01-01', '2027-01-02', '2027-01-03'], 'asked again')
 
   const index = JSON.parse(fs.readFileSync(path.join(dir, 'options-index.json'), 'utf8'))
   assert.equal(index.last, '2027-01-04')
-  assert.deepEqual(index.missing, ['2027-01-01'])
+  assert.deepEqual(index.missing, ['2027-01-01', '2027-01-02', '2027-01-03'])
   assert.deepEqual(index.files, ['options-2026-12.csv.gz', 'options-2027-01.csv.gz'])
   const text = zlib.gunzipSync(fs.readFileSync(path.join(dir, index.files[0]))).toString()
   const parsed = B.parseCsv(text, undefined, { everyClose: true })

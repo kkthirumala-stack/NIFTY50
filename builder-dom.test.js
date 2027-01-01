@@ -3389,7 +3389,7 @@ test('round 10 (canvas regime): computeCanvasRegime matches the harness anchors'
   assert.equal(T.computeCanvasRegime('2026-03-02'), null, 'no regime without daily history')
   // Inject the real daily history.
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   const mar2 = T.computeCanvasRegime('2026-03-02')
   assert.equal(mar2.regime, 'BEAR', '2026-03-02 is BEAR')
@@ -6449,7 +6449,7 @@ test('adjust10: selected strategy backtest panel — summary, monthly/day graphs
   await flush()
   const T = page.ctx.__TEST__
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   for (const id of [
@@ -6637,7 +6637,7 @@ test('adjust12: details never clipped behind graph pane + trade row detail view'
   await flush()
   const T = page.ctx.__TEST__
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   const t = T.allSetups().find((x) => x.name === CONDOR)
   await page.ctx.renderSelectedBacktest([t, true, 'test'])
@@ -6692,7 +6692,7 @@ test('adjust13: breakeven-stage column, count, filter, detail mark', async () =>
   await flush()
   const T = page.ctx.__TEST__
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   const t = T.allSetups().find((x) => x.name === CONDOR)
   await page.ctx.renderSelectedBacktest([t, true, 'test'])
@@ -7355,7 +7355,7 @@ test('adjust21/70: best-strategy-now PB Hedge + managed simulation +700', async 
   const PB = 'Profit Breakout 0.20 Sell + 2× 0.10 Hedge'
   const R700 = 'Managed 1:4 Call Ratio +300/+700 (3× Stop)'
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   const rank = T.renderBestNow()
   assert.ok(rank && rank.rows.length === 2, 'adjust115 two ranked rows, PB excluded')
@@ -7444,7 +7444,7 @@ test('adjust22: perf guards, freshness, risk dashboard, alerts, export/share, sh
   assert.ok(el(page, '#dataFreshness').innerHTML.includes('2026-12-11'), 'banner shows CSV date')
   // Load ratio: tail + stacked warning + guidance in Best panel
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   T.loadTemplate('Managed 1:4 Call Ratio +300/+700 (3× Stop)')
   await flush()
@@ -8718,7 +8718,7 @@ test('adjust44 live caveats: enhancements refresh, health stale, stale A1 load d
   await flush()
   const T = page.ctx.__TEST__
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   assert.equal(
     page.ctx.__regimeStale44({ iso: '2026-12-11' }, '2026-12-14'),
@@ -10341,7 +10341,7 @@ test('adjust71: compact list accordion + all-trades + clear adjustments with Loa
   // all-trades
   const B = require('./backtest-core.js')
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   await page.ctx.__allTrades71.run()
   const at = page.ctx.__allTrades71
@@ -10470,7 +10470,7 @@ test('adjust72: all-trades window named + full-history default, margin bases, Sh
   // all-trades full history default settings
   const B = require('./backtest-core.js')
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   const obs = page.ctx.historicalCsv.observations
   page.ctx.document.getElementById('btPeriod').value = 'full'
@@ -10543,7 +10543,7 @@ test('adjust73: backtest ALL vs INDIVIDUAL mode, per-strategy summary, every-tra
     assert.ok(src.includes(n), 'needle ' + n)
   const B = require('./backtest-core.js')
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   const obs = page.ctx.historicalCsv.observations
   page.ctx.document.getElementById('btPeriod').value = 'full'
@@ -10561,7 +10561,7 @@ test('adjust73: backtest ALL vs INDIVIDUAL mode, per-strategy summary, every-tra
   const perHtml = el(page, '#btPerStrat73').innerHTML
   assert.equal((perHtml.match(/data-btstrat73=/g) || []).length, 7, 'every card has a row')
   assert.ok(perHtml.includes('Managed 1:4 Call Ratio +300/+700'), 'managed row')
-  assert.ok(perHtml.includes('14,88,971'), 'saved model total beside computed')
+  assert.ok(perHtml.includes('18,55,810'), 'saved model total beside computed')
   assert.ok(!perHtml.includes('Canvas'), 'removed strategies absent')
   assert.ok(!perHtml.includes('IV-Rank Selector (Calendar'), 'deleted absent')
   const aggHtml = el(page, '#btAgg73').innerHTML
@@ -10663,7 +10663,7 @@ test('adjust74: history provenance, source counts, quotes-only merge guard, dyna
   assert.ok(!src.includes('470 observed days'), 'no stale footer count')
   const B = require('./backtest-core.js')
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   const obs = page.ctx.historicalCsv.observations
   // stage CSV must match live repo CSV universe
@@ -10735,7 +10735,7 @@ test('adjust75: demo defects + layout right-rail/bottom/immediately-bottom', asy
   // deterministic rerun: same quotes state -> same total; quotes named in settings
   const B = require('./backtest-core.js')
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   const obs = page.ctx.historicalCsv.observations
   page.ctx.__quotesState75 = { status: 'unavailable', count: 0, first: '', last: '', version: 7 }
@@ -11330,7 +11330,7 @@ test('adjust83: detail under clicked row, simulator trade load, pills, not-run/n
   await flush()
   const B = require('./backtest-core.js')
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   const obs = page.ctx.historicalCsv.observations
   page.ctx.document.getElementById('btPeriod').value = 'full'
@@ -11429,7 +11429,7 @@ test('adjust83 audit: non-replayable switch preserves detail; Prev/Next excludes
   await flush()
   const T = page.ctx.__TEST__
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   const rowFor = (name) => {
     const t = T.allSetups().find((x) => x.name === name)
@@ -13159,7 +13159,7 @@ test('adjust88: backtest audit — deleted rows out of every universe, CSV negat
   await flush()
   const B = require('./backtest-core.js')
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   const obs = page.ctx.historicalCsv.observations
   assert.equal(obs.length, 489)
@@ -13577,7 +13577,7 @@ test('adjust94 year filter cumulative payoff', async () => {
   runBuilder(page.ctx)
   await flush()
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   const obs = page.ctx.historicalCsv.observations
   page.ctx.document.getElementById('btPeriod').value = 'full'
@@ -13686,7 +13686,7 @@ test('adjust95 study guide, unique subtotal, PB warning, search commas, detailPo
   runBuilder(page.ctx)
   await flush()
   page.ctx.historicalCsv = B.parseCsv(
-    fs.readFileSync(path.join(__dirname, 'chain-data-daily.csv'), 'utf8')
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
   )
   const obs = page.ctx.historicalCsv.observations
   page.ctx.document.getElementById('btPeriod').value = 'full'

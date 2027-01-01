@@ -425,6 +425,7 @@ module.exports = {
   HEADER,
   atomicWrite,
   dayRows,
+  fetchBuffer,
   fetchDay,
   ivFromPrice,
   lastCompletedIstWeekday,
