@@ -172,6 +172,33 @@ test('Start here step 3 opens Backtest from Beginner mode', async () => {
   await page.close()
 })
 
+test('loading one optimizer result keeps its price and leaves the others usable', async () => {
+  const page = await open(1440, 900)
+  await page.evaluate(() => {
+    window.setUserMode('advanced')
+    window.setMainTab('optimizer')
+  })
+  await page.fill('#optMinCredit', '1000')
+  await page.press('#optMinCredit', 'Tab') // leaving the box applies it and redraws the table
+  await page.selectOption('#optRatio', '2,3,4,5')
+  await page.waitForSelector('#optBody [data-opt-load="1"]')
+  const credit = (text) => /[+]₹([\d,]+)/.exec(text)[1]
+  const row = await page.innerText('#optBody tr:has([data-opt-load="1"])')
+  await page.click('#optBody [data-opt-load="1"]')
+  await page.waitForTimeout(1000)
+  const after = await page.evaluate(() => ({
+    off: [...document.querySelectorAll('#optBody [data-opt-load]')].filter((b) => b.disabled)
+      .length,
+    legs: document.querySelectorAll('#legsBody tr').length,
+    money: document.querySelector('#viewPayoff .payoff-layout').textContent,
+  }))
+  assert.equal(after.off, 0, 'the other results can still be loaded')
+  assert.equal(after.legs, 2)
+  assert.ok(after.money.includes(credit(row)), `${credit(row)} in the position`)
+  assert.deepEqual(page.pageErrors, [])
+  await page.close()
+})
+
 test('Free Suggestions opens its section from Beginner mode and shows rounded prices', async () => {
   const ai = require('../src/services/ai')
   for (const [width, height] of [
