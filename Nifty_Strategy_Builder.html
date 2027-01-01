@@ -25639,8 +25639,14 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         if (!panel || !list || freeSuggestInFlight) return;
         // Panel was relocated into the Optimizer tab: reveal it there
         // instead of toggling a hidden panel (looked like a no-op).
+        // Beginner mode keeps every tab but the first closed.
+        if (document.body.dataset.mode === 'beginner') window.setUserMode('intermediate');
         if (typeof window.setMainTab === 'function') window.setMainTab('optimizer');
         panel.style.display = 'block';
+        // A section counts as usable only once its panel is displayed.
+        const section = [...document.querySelectorAll('#mainPanel-optimizer [role="tab"]')]
+          .find((tab) => tab.textContent.trim() === 'Suggestions');
+        if (section) section.click();
         panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
         freeSuggestInFlight = true;
         list.innerHTML = '<p>Loading suggestions…</p>';
@@ -25683,20 +25689,20 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
           const ev = rec.expectedReturn;
           const bes = rec.breakevens || [];
           const legs = rec.legs || [];
-          const fmt = (v) => v == null ? 'N/A' : (v === Infinity || v === null ? 'Unlimited' : '₹' + Number(v).toLocaleString('en-IN'));
+          const fmt = (v) => v == null ? 'N/A' : (v === Infinity || v === null ? 'Unlimited' : '₹' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 }));
           let html = '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px;">';
           html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">STRATEGY</div><div class="v" style="font-size:13px; font-weight:800;">' + pfEsc(strategyName) + '</div></div>';
           html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">MAX RISK</div><div class="v" style="font-size:13px; font-weight:800;">' + fmt(maxRisk) + '</div></div>';
-          html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">MAX PROFIT</div><div class="v" style="font-size:13px; font-weight:800;">' + fmt(maxProfit) + '</div></div>';
+          html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">MAX PROFIT</div><div class="v" style="font-size:13px; font-weight:800;">' + fmt(maxProfit == null ? Infinity : maxProfit) + '</div></div>';
           if (prob != null) html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">PROBABILITY</div><div class="v" style="font-size:13px; font-weight:800;">' + pfEsc(prob) + '%</div></div>';
-          if (ev != null) html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">EXPECTED RETURN</div><div class="v" style="font-size:13px; font-weight:800; color:' + (ev >= 0 ? '#16a34a' : '#dc2626') + ';">' + fmt(ev) + '</div></div>';
+          if (ev != null && maxProfit != null) html += '<div style="background:var(--card); padding:10px; border:1px solid var(--border); border-radius:8px; text-align:center;"><div class="k" style="font-size:10px; color:var(--muted); font-weight:700;">EXPECTED RETURN</div><div class="v" style="font-size:13px; font-weight:800; color:' + (ev >= 0 ? '#16a34a' : '#dc2626') + ';">' + fmt(ev) + '</div></div>';
           html += '</div>';
           if (explanation) html += '<p style="margin:8px 0; font-size:11px; color:var(--muted);">' + pfEsc(explanation) + '</p>';
-          if (bes.length) html += '<p style="margin:4px 0; font-size:11px;"><b>Breakevens:</b> ' + bes.map((b) => pfEsc(b)).join(' / ') + '</p>';
+          if (bes.length) html += '<p style="margin:4px 0; font-size:11px;"><b>Breakevens:</b> ' + bes.map((b) => pfEsc(Math.round(b).toLocaleString('en-IN'))).join(' / ') + '</p>';
           if (legs.length) {
             html += '<div style="margin-top:8px; font-size:11px;"><div style="font-weight:700; margin-bottom:4px;">Legs:</div><ul style="margin:0; padding-left:16px;">';
             for (const leg of legs) {
-              html += '<li>' + pfEsc(leg.action || '') + ' ' + pfEsc(leg.type || '') + ' ' + pfEsc(leg.strike || '--') + ' ×' + pfEsc(leg.qty || 1) + ' @ ₹' + pfEsc(leg.entryPrice != null ? leg.entryPrice : '?') + '</li>';
+              html += '<li>' + pfEsc(leg.action || '') + ' ' + pfEsc(leg.type || '') + ' ' + pfEsc(leg.strike || '--') + ' ×' + pfEsc(leg.qty || 1) + ' @ ₹' + pfEsc(leg.entryPrice != null ? Number(leg.entryPrice).toFixed(2) : '?') + '</li>';
             }
             html += '</ul></div>';
           }
@@ -34421,7 +34427,7 @@ function mount104(){
  var op=el('strikeOptimizerPanel');if(op)kpi(op.querySelector('summary'),'optKpi104','optimizer KPIs inside');
  var pp=el('paperTradeDeck');if(pp)kpi(pp.querySelector('summary'),'paperKpi104','open paper trades · MTM gross before exit costs inside');
  // primary open first visit via tab buttons
- document.querySelectorAll('[data-main-tab]').forEach(function(btn){btn.addEventListener('click',function(){var sel=PRIMARY104[btn.getAttribute('data-main-tab')];if(!sel)return;setTimeout(function(){var t=document.querySelector(sel);if(t&&!t.dataset.opened104){t.dataset.opened104='1';t.open=true}},350)})});
+ document.querySelectorAll('[data-main-tab]').forEach(function(btn){btn.addEventListener('click',function(){var sel=PRIMARY104[btn.getAttribute('data-main-tab')];if(!sel)return;setTimeout(function(){var t=document.querySelector(sel);if(t&&!t.dataset.opened104&&!t.closest('.off132')/* another section is on show: opening this would switch back to it */){t.dataset.opened104='1';t.open=true}},350)})});
  // scenario invalidation
  ['scenarioSpot','scenarioDte','scenarioIvShift'].forEach(function(id){var e=el(id);if(e)e.addEventListener('input',function(){var r=el('scenarioResult');if(r&&!/not run|inputs changed/.test(r.textContent))r.textContent='inputs changed — click Simulate P&L'})});
  var ex=el('expirySelect');if(ex)ex.addEventListener('change',update104);
