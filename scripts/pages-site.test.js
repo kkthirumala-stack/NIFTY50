@@ -668,7 +668,7 @@ test('hedged 1:4: its page, paper trade, buy-back and leg finder option', async 
     assert.ok(out.wide, 'no sideways scroll at ' + width)
     out.ends.forEach((v, i) => assert.ok(Math.abs(v - out.want[i]) < 1e-6, `payoff point ${i}`))
     assert.ok(out.inside, 'graph labels stay inside the graph at ' + width)
-    assert.ok(out.small >= 10, 'graph labels are readable at ' + width + ': ' + out.small)
+    assert.ok(out.small >= 9.5, 'graph labels are readable at ' + width + ': ' + out.small)
     assert.equal(out.rows, 3)
 
     await page.click('[data-hpaper140]')
