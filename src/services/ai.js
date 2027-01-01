@@ -86,6 +86,10 @@ function freeRecommend(rawInput) {
     // Base score from template's own score if any
     if (t.score != null && Number.isFinite(t.score)) score = t.score
 
+    // A trade built for another market view must not win: "neutral" used to give
+    // a bull call spread, and "volatile" an iron condor.
+    if (viewMatch !== (view === 'range' ? 'neutral' : view)) score -= 30
+
     // Regime fit bonus
     if (viewMatch === 'bullish' && (name123.includes('bull') || name123.includes('call')))
       score += 10

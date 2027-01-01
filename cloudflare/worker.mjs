@@ -15,9 +15,8 @@
 //   the adjust112 soft envelope (200 + ok:false) so pages fall back to
 //   snapshot/stale instead of logging console errors.
 //
-// /api/free-recommendation and the pricing POSTs are NOT ported yet
-// (src/services/ai.js is CommonJS + node-fetch). The client already
-// shows "Suggestions unavailable" + Retry on an error response.
+// /api/free-recommendation and /api/history use the local server's own rules.
+// The pricing POSTs are not ported: no page calls them.
 //
 // Expiry-day roll-forward (2026-12-29): after the close on expiry day
 // NSE still lists that expiry first in expiryDates but returns an
@@ -30,6 +29,8 @@
 // prices under a 29-Dec label would misstate DTE. An explicitly
 // requested non-nearest expiry with no rows (e.g. far 02-Feb-2027)
 // still errors honestly instead of silently jumping tenor.
+
+import ai from '../src/services/ai.js';
 
 const NSE_BASE = 'https://www.nseindia.in';
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36';
@@ -312,6 +313,59 @@ async function fetchYahooQuote(symbol) {
   };
 }
 
+// Daily closes for the NIFTY 50 Stocks backtest, same answer as the local server.
+const HISTORY_SYMBOL = /^(\^[A-Z0-9]{2,15}|[A-Z0-9][A-Z0-9&-]{0,19}\.(NS|BO))$/;
+const HISTORY_TTL_MS = 30 * 60_000;
+const historyCache = new Map(); // symbol -> { history, fetchedAt }
+
+async function getHistory(symbol) {
+  const saved = historyCache.get(symbol);
+  if (saved && Date.now() - saved.fetchedAt < HISTORY_TTL_MS) return saved.history;
+  const url = 'https://query1.finance.yahoo.com/v8/finance/chart/' +
+    encodeURIComponent(symbol) + '?range=2y&interval=1d';
+  const response = await fetch(url, {
+    headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+    signal: AbortSignal.timeout(5_000), // the page waits 6 s, then uses its bundled closes
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error(`Yahoo Finance returned HTTP ${response.status}.`);
+  const result = (await response.json())?.chart?.result?.[0];
+  const closes = result?.indicators?.quote?.[0]?.close || [];
+  const offset = Number(result?.meta?.gmtoffset) || 0;
+  const rows = (result?.timestamp || []).flatMap((at, i) => closes[i] > 0
+    ? [{ date: new Date((at + offset) * 1000).toISOString().slice(0, 10), close: closes[i] }] : []);
+  if (!rows.length) throw new Error('Yahoo Finance returned no history.');
+  const history = {
+    symbol: result.meta?.symbol || symbol, rows,
+    meta: {
+      schema: 'nifty-history-meta-v1', source: 'Yahoo Finance', range: '2y', interval: '1d',
+      rows: rows.length, fetchedAt: new Date().toISOString(),
+    },
+  };
+  historyCache.delete(symbol);
+  historyCache.set(symbol, { history, fetchedAt: Date.now() });
+  if (historyCache.size > 20) historyCache.delete(historyCache.keys().next().value);
+  return history;
+}
+
+// Rule-based suggestion for the "Free Suggestions" button.
+async function suggestion(request, env) {
+  const text = await request.text();
+  let body = null;
+  try { body = text.length <= 10_000 ? JSON.parse(text) : null; } catch { /* answered below */ }
+  const { dte, capPerLot, riskMult, spot, view } = body || {};
+  if (![dte, capPerLot, riskMult, spot].every((n) => n != null && Number.isFinite(Number(n))) ||
+    Number(spot) <= 0) {
+    return json(request, env, 400, {
+      error: 'Missing or invalid parameters: dte, capPerLot, riskMult, spot',
+    });
+  }
+  return json(request, env, 200, ai.freeRecommend({
+    view: view || 'neutral', capital: Number(capPerLot), spot: Number(spot), dte: Number(dte),
+    risk: riskMult === 1.4 ? 'high' : riskMult === 0.7 ? 'low' : 'medium',
+  }));
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -324,11 +378,28 @@ export default {
       return json(request, env, 200, { status: 'ok', ok: true, host: 'cloudflare-worker' });
     }
 
+    if (url.pathname === '/api/free-recommendation' && request.method === 'POST') {
+      return suggestion(request, env);
+    }
+
     if (request.method !== 'GET') {
       // Honest not-ported-yet for the POST endpoints (client degrades visibly).
       return json(request, env, 501, {
         error: 'This endpoint is not available on the free Cloudflare Worker yet.',
       });
+    }
+
+    if (url.pathname === '/api/history') {
+      const symbol = (url.searchParams.get('symbol') || '').trim().toUpperCase();
+      if (!HISTORY_SYMBOL.test(symbol)) {
+        return json(request, env, 400, { error: 'symbol must be an index (^NSEI) or an NSE or BSE share (RELIANCE.NS).' });
+      }
+      try {
+        return json(request, env, 200, await getHistory(symbol));
+      } catch (error) {
+        return upstreamError(request, env, error.name === 'TimeoutError'
+          ? 'Yahoo Finance did not respond in time.' : error.message);
+      }
     }
 
     try {
