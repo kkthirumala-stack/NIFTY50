@@ -6,6 +6,7 @@ name: Add NSE closing prices
 on:
   schedule:
     - cron: '23 14 * * 1-5' # 7:53 pm IST
+    - cron: '47 17 * * 1-5' # 11:17 pm IST, in case the file was late or NSE refused
   workflow_dispatch:
 
 permissions:
@@ -33,10 +34,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add history
+          git add history snapshots
           if git diff --cached --quiet; then echo "No new prices."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Add NSE option closes to $(node -p "require('./history/options-index.json').last")"
+          git pull --rebase --quiet
           git push
           gh workflow run pages.yml

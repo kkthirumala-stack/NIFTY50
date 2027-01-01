@@ -426,6 +426,7 @@ module.exports = {
   atomicWrite,
   dayRows,
   fetchDay,
+  ivFromPrice,
   lastCompletedIstWeekday,
   parseBhavcopy,
   parseCsvLine,

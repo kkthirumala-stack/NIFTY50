@@ -36,8 +36,22 @@ const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
 const EXPIRY_TTL_MS = 60_000;
 const CHAIN_TTL_MS = 5_000;
 const FAIL_TTL_MS = 10_000;
+// The page gives up after 10 s (see fetchChainOnce92), so every NSE call made
+// for one request has to fit inside this, retry and roll-forward included.
+const REQUEST_BUDGET_MS = 9_000;
+const CALL_TIMEOUT_MS = 6_000;
+// When NSE does not answer, the last chain it did send is better than none, as
+// long as it is labelled. Older than this it is not served.
+const STALE_MAX_MS = 24 * 3600_000;
+const CHAINS_KEPT = 6; // each is up to ~1 MB of isolate memory
+const QUOTE_TTL_MS = 30_000;
+const QUOTES_KEPT = 50;
+// NSE/BSE shares and indices only, so this is not an open Yahoo proxy.
+const QUOTE_SYMBOL = /^(\^[A-Z0-9]{2,15}|[A-Z0-9][A-Z0-9&-]{0,19}\.(NS|BO))$/;
 
-let expiryCache = null; // { expiryDates, expiresAt }
+let expiryCache = null; // { expiryDates, fetchedAt, expiresAt }
+let expiryFailure = null; // { failedAt, message }
+const quoteCache = new Map(); // symbol -> { quote, fetchedAt }
 const chainCache = new Map(); // expiry -> { text, timestamp, spot, fetchedAt, expiresAt }
 const chainFailures = new Map(); // expiry -> { failedAt, code, message }
 let nseCookie = '';
@@ -45,6 +59,8 @@ let nseCookie = '';
 // Test-only: module caches otherwise leak between node --test cases.
 export function __resetCachesForTests() {
   expiryCache = null;
+  expiryFailure = null;
+  quoteCache.clear();
   chainCache.clear();
   chainFailures.clear();
   nseCookie = '';
@@ -119,26 +135,67 @@ async function fetchNseTextOnce(url, timeoutMs) {
   return text;
 }
 
-async function fetchNseText(url) {
+// Newest last; the oldest entries go once there are more than `max`.
+function remember(map, key, value, max) {
+  map.delete(key);
+  map.set(key, value);
+  while (map.size > max) map.delete(map.keys().next().value);
+}
+
+const isTimeout = (error) =>
+  !!error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+
+function timeLeft(deadline, capMs) {
+  const left = Math.min(capMs, deadline - Date.now());
+  if (left > 0) return left;
+  const error = new Error('NSE did not respond in time.');
+  error.name = 'TimeoutError';
+  throw error;
+}
+
+async function fetchNseText(url, deadline) {
   try {
-    return await fetchNseTextOnce(url, 15_000);
+    return await fetchNseTextOnce(url, timeLeft(deadline, CALL_TIMEOUT_MS));
   } catch (error) {
-    if (error && error.name === 'TimeoutError') throw error;
+    if (isTimeout(error)) throw error;
     // One primed retry: NSE commonly 403s until a session cookie exists.
-    try { await fetchNseTextOnce(`${NSE_BASE}/option-chain`, 8_000); } catch { /* priming */ }
-    return fetchNseTextOnce(url, 15_000);
+    try { await fetchNseTextOnce(`${NSE_BASE}/option-chain`, timeLeft(deadline, 3_000)); } catch { /* priming */ }
+    return fetchNseTextOnce(url, timeLeft(deadline, CALL_TIMEOUT_MS));
   }
 }
 
-async function getExpiryDates() {
-  if (expiryCache && expiryCache.expiresAt > Date.now()) return expiryCache.expiryDates;
-  const text = await fetchNseText(`${NSE_BASE}/api/option-chain-contract-info?symbol=NIFTY`);
-  const data = JSON.parse(text); // small payload
-  if (!Array.isArray(data.expiryDates) || !data.expiryDates.length) {
-    throw new Error('NSE returned no NIFTY expiry dates.');
+// Requests in flight are deliberately not shared: a Worker may not await I/O
+// that another request started.
+async function getExpiryDates(deadline) {
+  const now = Date.now();
+  if (expiryCache && expiryCache.expiresAt > now) return expiryCache.expiryDates;
+  const stale = expiryCache && now - expiryCache.fetchedAt < STALE_MAX_MS ? expiryCache.expiryDates : null;
+  if (expiryFailure && now - expiryFailure.failedAt < FAIL_TTL_MS) {
+    if (stale) return stale;
+    throw new Error(expiryFailure.message);
   }
-  expiryCache = { expiryDates: data.expiryDates, expiresAt: Date.now() + EXPIRY_TTL_MS };
-  return expiryCache.expiryDates;
+  try {
+    const text = await fetchNseText(`${NSE_BASE}/api/option-chain-contract-info?symbol=NIFTY`, deadline);
+    const data = JSON.parse(text); // small payload
+    if (!Array.isArray(data.expiryDates) || !data.expiryDates.length) {
+      throw new Error('NSE returned no NIFTY expiry dates.');
+    }
+    const at = Date.now();
+    expiryCache = { expiryDates: data.expiryDates, fetchedAt: at, expiresAt: at + EXPIRY_TTL_MS };
+    expiryFailure = null;
+    return expiryCache.expiryDates;
+  } catch (error) {
+    expiryFailure = { failedAt: Date.now(), message: errorText(error) };
+    if (stale) return stale;
+    throw error;
+  }
+}
+
+function errorText(error) {
+  if (isTimeout(error)) return 'NSE did not respond in time.';
+  // A block page or maintenance page instead of JSON.
+  if (error instanceof SyntaxError) return 'NSE sent a page instead of data.';
+  return (error && error.message) || 'Upstream unavailable.';
 }
 
 // --- adjust105 freshness meta (ported verbatim in behaviour) ---
@@ -172,8 +229,15 @@ function chainFreshness(ts, nowMs) {
   if (!marketOpen || !inHours(t)) return { ...out, state: 'outside-hours', label: dow + ' chain · ' + raw + ' — outside market hours / not live' };
   return { ...out, state: 'delayed', label: 'delayed chain · ' + raw + ' (' + ageMin + ' min old) — not live' };
 }
-function chainMeta({ expiry, timestamp, fetchedAt, cacheHit, requestedExpiry, nowMs = Date.now() }) {
+function chainMeta({ expiry, timestamp, fetchedAt, cacheHit, upstreamError: failed, requestedExpiry, nowMs = Date.now() }) {
   const t = parseNseTimestamp(timestamp);
+  let freshness = chainFreshness(timestamp, nowMs);
+  if (failed && freshness.live) {
+    freshness = {
+      ...freshness, state: 'delayed', stale: true, live: false,
+      label: 'NSE not answering — last chain ' + timestamp + ', not live',
+    };
+  }
   return {
     schema: 'nifty-chain-meta-v1', build: 'adjust105-cloudflare', source: 'NSE', symbol: 'NIFTY',
     expiry: expiry || null,
@@ -186,15 +250,16 @@ function chainMeta({ expiry, timestamp, fetchedAt, cacheHit, requestedExpiry, no
     chainTimestampIso: t === null ? null : new Date(t).toISOString(),
     fetchedAt: fetchedAt ? new Date(fetchedAt).toISOString() : null,
     servedAt: new Date(nowMs).toISOString(),
-    cache: { hit: !!cacheHit, ageMs: fetchedAt ? Math.max(0, nowMs - fetchedAt) : null, ttlMs: CHAIN_TTL_MS },
-    freshness: chainFreshness(timestamp, nowMs),
+    cache: { hit: !!cacheHit, ageMs: fetchedAt ? Math.max(0, nowMs - fetchedAt) : null, ttlMs: CHAIN_TTL_MS, stale: !!failed },
+    upstreamError: failed || null,
+    freshness,
   };
 }
 
 // Fetch (or reuse) the raw NSE chain text for one expiry. Validation is
 // regex-based to stay inside the free CPU budget; the client validates
 // records.data itself before using any figure.
-async function getChainText(expiry) {
+async function getChainText(expiry, deadline) {
   const cached = chainCache.get(expiry);
   if (cached && cached.expiresAt > Date.now()) return { ...cached, cacheHit: true };
   const failure = chainFailures.get(expiry);
@@ -202,6 +267,7 @@ async function getChainText(expiry) {
     // Re-throw the SAME coded error: roll-forward keys off code
     // 'NO_ROWS', so a generic retry message would break fallback
     // for every request inside the 10 s failure-cache window.
+    if (lastGood(expiry, failure)) return lastGood(expiry, failure);
     const err = new Error(failure.message);
     err.code = failure.code;
     throw err;
@@ -211,7 +277,9 @@ async function getChainText(expiry) {
     url.searchParams.set('type', 'Indices');
     url.searchParams.set('symbol', 'NIFTY');
     url.searchParams.set('expiry', expiry);
-    const text = await fetchNseText(url.toString());
+    const text = await fetchNseText(url.toString(), deadline);
+    // A block or maintenance page is an outage, not an expiry without rows.
+    if (!/^\s*\{/.test(text)) throw new Error('NSE sent a page instead of data.');
     const spotMatch = /"underlyingValue"\s*:\s*([0-9]+(?:\.[0-9]+)?)/.exec(text);
     const spot = spotMatch ? Number(spotMatch[1]) : NaN;
     if (!Number.isFinite(spot) || spot <= 0 || !/"data"\s*:\s*\[\s*\{/.test(text)) {
@@ -224,15 +292,24 @@ async function getChainText(expiry) {
       text, spot, timestamp: tsMatch ? tsMatch[1] : '',
       fetchedAt: Date.now(), expiresAt: Date.now() + CHAIN_TTL_MS,
     };
-    chainCache.set(expiry, entry);
+    remember(chainCache, expiry, entry, CHAINS_KEPT);
     chainFailures.delete(expiry);
     return { ...entry, cacheHit: false };
   } catch (error) {
-    chainFailures.set(expiry, {
-      failedAt: Date.now(), code: error && error.code, message: error && error.message,
-    });
+    const failed = { failedAt: Date.now(), code: error && error.code, message: errorText(error) };
+    chainFailures.set(expiry, failed);
+    const saved = lastGood(expiry, failed);
+    if (saved) return saved;
     throw error;
   }
+}
+
+// The last chain NSE sent for this expiry, for when it stops answering. Not
+// after NO_ROWS: there NSE did answer, and the expiry is over.
+function lastGood(expiry, failure) {
+  const saved = chainCache.get(expiry);
+  if (!saved || failure.code === 'NO_ROWS' || Date.now() - saved.fetchedAt > STALE_MAX_MS) return null;
+  return { ...saved, cacheHit: true, upstreamError: failure.message };
 }
 
 // Nearest-expiry roll-forward: try expiryDates[startIdx..] (max 3)
@@ -240,13 +317,13 @@ async function getChainText(expiry) {
 // throws immediately — do not hammer NSE across the expiry list.
 // Returns { chain, expiry, expiryDates } with expiryDates sliced to
 // start at the expiry actually served (see header note).
-async function getChainWithRollForward(expiryDates, startIdx) {
+async function getChainWithRollForward(expiryDates, startIdx, deadline) {
   const maxTries = Math.min(3, expiryDates.length - startIdx);
   let lastError = null;
   for (let i = 0; i < maxTries; i++) {
     const expiry = expiryDates[startIdx + i];
     try {
-      const chain = await getChainText(expiry);
+      const chain = await getChainText(expiry, deadline);
       return { chain, expiry, expiryDates: expiryDates.slice(startIdx + i) };
     } catch (error) {
       if (!error || error.code !== 'NO_ROWS') throw error;
@@ -262,7 +339,7 @@ async function getChainWithRollForward(expiryDates, startIdx) {
 function buildChainBody(chain, expiry, expiryDates, requestedExpiry) {
   const meta = chainMeta({
     expiry, timestamp: chain.timestamp, fetchedAt: chain.fetchedAt, cacheHit: chain.cacheHit,
-    requestedExpiry,
+    upstreamError: chain.upstreamError, requestedExpiry,
   });
   const recordsStart = chain.text.indexOf('"records"');
   const filteredStart = chain.text.indexOf('"filtered"');
@@ -287,7 +364,7 @@ async function fetchYahooQuote(symbol) {
   const url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol);
   const response = await fetch(url, {
     headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
     cache: 'no-store',
   });
   if (!response.ok) throw new Error(`Yahoo Finance returned HTTP ${response.status}.`);
@@ -312,6 +389,14 @@ async function fetchYahooQuote(symbol) {
   };
 }
 
+async function getQuote(symbol) {
+  const saved = quoteCache.get(symbol);
+  if (saved && Date.now() - saved.fetchedAt < QUOTE_TTL_MS) return saved.quote;
+  const quote = await fetchYahooQuote(symbol);
+  remember(quoteCache, symbol, { quote, fetchedAt: Date.now() }, QUOTES_KEPT);
+  return quote;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -331,12 +416,13 @@ export default {
       });
     }
 
+    const deadline = Date.now() + REQUEST_BUDGET_MS;
     try {
       if (url.pathname === '/api/option-chain') {
         if (url.searchParams.get('symbol') !== 'NIFTY') {
           return json(request, env, 400, { error: 'Only the NIFTY option chain is supported.' });
         }
-        const expiryDates = await getExpiryDates();
+        const expiryDates = await getExpiryDates(deadline);
         const requestedExpiry = url.searchParams.get('expiry') || expiryDates[0];
         const requestedIdx = expiryDates.indexOf(requestedExpiry);
         if (requestedIdx < 0) {
@@ -348,8 +434,8 @@ export default {
         // chain). Explicit farther expiry: serve exactly that or
         // error honestly — never silently change the user's tenor.
         const served = requestedIdx === 0
-          ? await getChainWithRollForward(expiryDates, 0)
-          : { chain: await getChainText(requestedExpiry), expiry: requestedExpiry, expiryDates };
+          ? await getChainWithRollForward(expiryDates, 0, deadline)
+          : { chain: await getChainText(requestedExpiry, deadline), expiry: requestedExpiry, expiryDates };
         return new Response(
           buildChainBody(served.chain, served.expiry, served.expiryDates, requestedExpiry), {
             status: 200,
@@ -358,31 +444,34 @@ export default {
       }
 
       if (url.pathname === '/api/nse') {
-        const expiryDates = await getExpiryDates();
-        const served = await getChainWithRollForward(expiryDates, 0);
+        const expiryDates = await getExpiryDates(deadline);
+        const served = await getChainWithRollForward(expiryDates, 0, deadline);
         return json(request, env, 200, {
           spot: served.chain.spot, source: 'NSE', timestamp: served.chain.timestamp || '',
           expiry: served.expiry,
           meta: chainMeta({
             expiry: served.expiry, timestamp: served.chain.timestamp,
             fetchedAt: served.chain.fetchedAt, cacheHit: served.chain.cacheHit,
+            upstreamError: served.chain.upstreamError,
             requestedExpiry: expiryDates[0],
           }),
         });
       }
 
       if (url.pathname === '/api/quote') {
-        const symbol = url.searchParams.get('symbol');
+        const symbol = (url.searchParams.get('symbol') || '').trim().toUpperCase();
         if (!symbol) return json(request, env, 400, { error: 'symbol is required.' });
-        return json(request, env, 200, await fetchYahooQuote(symbol));
+        if (!QUOTE_SYMBOL.test(symbol)) {
+          return json(request, env, 400, {
+            error: 'Only indices (^NSEI) and NSE or BSE shares (RELIANCE.NS) are supported.',
+          });
+        }
+        return json(request, env, 200, await getQuote(symbol));
       }
 
       return json(request, env, 404, { error: 'Not found.' });
     } catch (error) {
-      const message = error && (error.name === 'TimeoutError' || error.name === 'AbortError')
-        ? 'Upstream did not respond within 15 seconds.'
-        : (error && error.message) || 'Upstream unavailable.';
-      return upstreamError(request, env, message);
+      return upstreamError(request, env, errorText(error).replace(/^NSE(?= did not)/, 'The price source'));
     }
   },
 };
