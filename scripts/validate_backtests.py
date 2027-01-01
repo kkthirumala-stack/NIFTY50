@@ -64,16 +64,6 @@ def load_days():
             o["mark"] = {k: median(x[k] for x in good[-5:]) for k in ("iv", "ce", "pe")}
         else:
             o["mark"] = dict.fromkeys(("iv", "ce", "pe"), 0.15)
-        ivs.append(last)
-        window = [v for v in ivs[max(0, i - 251) :] if v]
-        spread = max(window) - min(window) if window else 0
-        o["ivr"] = (last - min(window)) / spread * 100 if spread else 50.0
-        if i:
-            ema = o["s"] * 2 / 51 + ema * 49 / 51
-        o["ema"] = ema
-        moves = [obs[j]["s"] - obs[j - 1]["s"] for j in range(max(1, i - 13), i + 1)]
-        up, down = sum(max(m, 0) for m in moves), sum(max(-m, 0) for m in moves)
-        o["adx"] = 100 * abs(up - down) / (up + down) if up + down else 20.0
     return obs, sorted(expiries)
 
 
@@ -141,47 +131,21 @@ def to_50(x):
     return math.floor(x / 50 + 0.5) * 50
 
 
-def regime_entry(expiry):
-    """A1: first passing day from 45 down to 39 days before expiry."""
-    for dte in range(45, 38, -1):
-        o = BY_DAY.get(expiry - timedelta(dte))
-        if not o or o["ivr"] < 35 or (o["adx"] < 20 and o["ivr"] >= 50):
-            continue
-        side, kind = (1, "CE") if o["s"] >= o["ema"] else (-1, "PE")
-        move = o["s"] * o["mark"]["iv"] * math.sqrt(dte / 365)
-        k1, k2 = to_50(o["s"] + side * 0.25 * move), to_50(o["s"] + side * 0.85 * move)
-        credit = sum(
-            n * price(kind, o["s"], k, dte / 365, o["mark"]["iv"]) for n, k in ((4, k2), (-1, k1))
-        )
-        if abs(k2 - k1) > 0 and credit >= 0.10 * abs(k2 - k1):
-            return o, [(1, kind, k1, 1), (-1, kind, k2, 4)]
-    return None
-
-
 def trade(rules, expiry, end, slip=1.0):
     target = expiry - timedelta(45)
     if expiry > end or target < OBS[0]["d"]:
         return None
     lot = 75 if expiry <= DAY("2025-12-30") else 65
-    if rules.get("regime"):
-        found = regime_entry(expiry)
-        if not found:
-            return None
-        entry, legs = found
-    else:
-        entry = on_or_before(target)
-        if (target - entry["d"]).days > 4:
-            return None
-        atm = to_50(entry["s"])
-        legs = [(1 if a == "BUY" else -1, t, atm + off, q) for a, t, off, q in rules["legs"]]
-
-    def vol(kind, mark):
-        return mark[kind.lower()] if rules.get("split_iv") else mark["iv"]
+    entry = on_or_before(target)
+    if (target - entry["d"]).days > 4:
+        return None
+    atm = to_50(entry["s"])
+    legs = [(1 if a == "BUY" else -1, t, atm + off, q) for a, t, off, q in rules["legs"]]
 
     def value(o, kind, strike, dte):
-        return price(kind, o["s"], strike, dte / 365, vol(kind, o["mark"]))
+        return price(kind, o["s"], strike, dte / 365, o["mark"]["iv"])
 
-    hold_only = not (rules.get("stop") or rules.get("add") or rules.get("regime"))
+    hold_only = not (rules.get("stop") or rules.get("add"))
     dte0 = (expiry - entry["d"]).days
     book = []
     for sign, kind, strike, qty in legs:
@@ -208,12 +172,9 @@ def trade(rules, expiry, end, slip=1.0):
             break
         rule = rules.get("add")
         if rule and traded and not added:
-            move = spot * vol("CE", o["mark"]) * math.sqrt(max(dte, 1) / 365)
             pair = None
-            if rule in ("put500", "putEM") and k1 < spot < k2 and dte > 7:
-                pair = (k1, k1 - 500 if rule == "put500" else to_50(k1 - 0.5 * move))
-            elif rule == "boost" and spot < k1 and dte > 20 and o["ivr"] > 45:
-                pair = (to_50(spot - move), to_50(spot - 1.5 * move))
+            if k1 < spot < k2 and dte > 7:
+                pair = (k1, k1 - 500)
             if pair:
                 added = str(day)
                 new = [(s, "PE", k, 2, value(o, "PE", k, dte)) for s, k in ((-1, pair[0]), (1, pair[1]))]
@@ -242,9 +203,6 @@ STRATEGIES = {
     "Managed 1:4 Call Ratio Spread (3× Stop)": {"legs": RATIO, "stop": 3},
     "Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)": {"legs": RATIO, "stop": 3, "add": "put500"},
     "Managed 1:4 Call Ratio +300/+700 (3× Stop)": {"legs": [RATIO[0], ("SELL", "CE", 700, 4)], "stop": 3},
-    "Canvas A9: 1:4 + Loss Defense A (LDA)": {"legs": RATIO, "add": "putEM"},
-    "Canvas A11: 1:4 + Profit Boost (split-IV)": {"legs": RATIO, "add": "boost", "split_iv": True},
-    "Canvas A1: Regime-Gated EM 1:4 Ratio": {"regime": True},
     "Call-OI BE 1:4 + Wing Defined (3× Stop)": {
         "legs": [("BUY", "CE", 650, 1), ("SELL", "CE", 1050, 4), ("BUY", "CE", 2150, 3)],
         "stop": 3,

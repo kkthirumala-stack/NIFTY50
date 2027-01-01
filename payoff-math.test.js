@@ -289,20 +289,19 @@ test('estimatePop sums profitable intervals across three breakevens', () => {
   // Profit below 100 or above 300; the middle interval and interval after 500 lose.
   const payoffFn = (s) => (s < 100 || (s > 300 && s < 500) ? 1 : -1)
   const actual = estimatePop([100, 300, 500], 300, 0.1, 0.3, payoffFn)
-  const sigma = 300 * 0.3 * Math.sqrt(0.1)
-  const expected =
-    (normalCdf((100 - 300) / sigma) +
-      normalCdf((500 - 300) / sigma) -
-      normalCdf((300 - 300) / sigma)) *
-    100
+  // Lognormal, growing at 6.5%, like the option prices.
+  const below = (x) =>
+    normalCdf((Math.log(x / 300) - (0.065 - 0.045) * 0.1) / (0.3 * Math.sqrt(0.1)))
+  const expected = (below(100) + below(500) - below(300)) * 100
   assert.ok(Math.abs(actual - expected) < 0.01, `expected ${expected}, got ${actual}`)
 })
 
 test('estimatePop handles disjoint profitable regions and clamps bounds', () => {
   const payoffFn = (s) => (s < 190 || s > 210 ? 1 : -1)
   const pop = estimatePop([190, 210], 200, 0.1, 0.3, payoffFn)
-  const sigma = 200 * 0.3 * Math.sqrt(0.1)
-  const expected = (normalCdf((190 - 200) / sigma) + 1 - normalCdf((210 - 200) / sigma)) * 100
+  const below = (x) =>
+    normalCdf((Math.log(x / 200) - (0.065 - 0.045) * 0.1) / (0.3 * Math.sqrt(0.1)))
+  const expected = (below(190) + 1 - below(210)) * 100
   assert.ok(Math.abs(pop - expected) < 0.01, `expected ${expected}, got ${pop}`)
 
   const clamped = estimatePop([99999], 24000, 0.001, 0.15, () => -1)
@@ -1557,7 +1556,7 @@ test('adjust43 Duck verify: flat-zero BE/POP, missing PCR, invalid legs, rank br
     vol: 0.5,
   })
   assert.deepEqual(st.breakevens, [100])
-  assert.ok(Math.abs(st.pop - 41.2) < 0.5, 'POP ' + st.pop)
+  assert.ok(Math.abs(st.pop - 37.0) < 0.5, 'POP ' + st.pop)
   assert.equal(
     P.oiContext(
       [

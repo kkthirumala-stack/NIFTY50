@@ -485,7 +485,9 @@ test('trade signal: takes, skips, adds one paper trade and buys back at breakeve
       dte: () => 46,
       need() {},
       toast() {},
-      price: (k) => ({ price: k < 25500 ? 401.2 : 241.8 }),
+      price: (k) => ({ price: window.TradeOptimizer.call(25144.3, k, 46 / 365, 0.125) }),
+      depth: (k) => ({ bid: 99.9, ask: 100, volume: k }),
+      closes: () => Array.from({ length: 300 }, (_, i) => 25000 + 200 * Math.sin(i * 1.7)),
       trades: () => trades,
       paper: (c, expiry) =>
         trades.push({
@@ -494,23 +496,26 @@ test('trade signal: takes, skips, adds one paper trade and buys back at breakeve
           status: 'open',
           expiry,
           positions: [
-            { action: 'BUY', type: 'CE', qty: 1, strike: c.k1, entryPrice: 401.2 },
-            { action: 'SELL', type: 'CE', qty: c.n, strike: c.k2, entryPrice: 241.8 },
+            { action: 'BUY', type: 'CE', qty: 1, strike: c.k1, entryPrice: c.prices[0] },
+            { action: 'SELL', type: 'CE', qty: c.n, strike: c.k2, entryPrice: c.prices[1] },
           ],
         }),
       buyBack: (id) => (trades[id].positions[1].qty = 1),
     }
     render()
-    r.signal = document.querySelector('#cards135 .card135:nth-child(2)').textContent
+    r.signal = document.getElementById('best138').textContent
+    r.proof = document.getElementById('proof138').textContent
+    r.sets = document.getElementById('sets138').textContent
     r.before = trades.length
     document.getElementById('auto135').click()
     render()
     r.added = trades.length
-    spot = 26171
+    r.even = ratio(trades[0]).even
+    r.sold = trades[0].positions[1].qty
+    spot = r.even - 1
     render()
     r.waiting = trades[0].positions[1].qty
-    r.even = ratio(trades[0]).even
-    spot = 26172
+    spot = r.even + 1
     render()
     r.bought = trades[0].positions[1].qty
     document.getElementById('auto135').click()
@@ -527,11 +532,12 @@ test('trade signal: takes, skips, adds one paper trade and buys back at breakeve
   assert.match(out.wide, /more than 5%/)
   assert.match(out.debit, /no net premium/)
   assert.equal(out.pick, '23-Feb-2027')
-  assert.match(out.signal, /^StandardTake/)
+  assert.match(out.signal, /^Best position nowRule met/)
+  assert.match(out.proof, /of 132 trades.*% of 2,000/)
+  assert.match(out.sets, /set/)
   assert.equal(out.before, 0, 'nothing is added until the box is ticked')
   assert.equal(out.added, 1, 'one trade per expiry')
-  assert.equal(out.waiting, 4)
-  assert.equal(Math.round(out.even), 26172)
+  assert.equal(out.waiting, out.sold, 'nothing is bought back below breakeven')
   assert.equal(out.bought, 1)
   await page.close()
 })
@@ -621,9 +627,8 @@ test('every backtest runs on NSE closes and equals its strategy card', async () 
       }
     })
   })
-  const replayed = rows.filter((r) => !r.name.startsWith('Canvas A1:'))
-  assert.equal(replayed.length, 9)
-  for (const r of replayed)
+  assert.equal(rows.length, 7)
+  for (const r of rows)
     r.got.forEach((value, i) => assert.ok(Math.abs(value - r.card[i]) <= 1, JSON.stringify(r)))
 
   await page.evaluate(() => {
@@ -637,5 +642,48 @@ test('every backtest runs on NSE closes and equals its strategy card', async () 
   )
   const status = await page.textContent('#backtestStatus')
   assert.match(status, /mixed 0, modeled 0/)
+  await page.close()
+})
+
+test('one click on a strategy loads the monthly expiry, its legs and the payoff graph', async () => {
+  const page = await open(1440, 900)
+  await page.evaluate(() => window.setUserMode('advanced'))
+  const cards = page.locator('#strategyListItems .strategy-tag')
+  const tops = await cards.evaluateAll((e) =>
+    e.map((x) => Math.round(x.getBoundingClientRect().top))
+  )
+  assert.equal(new Set(tops).size, 1, 'all strategies in one row')
+  assert.equal(tops.length, 7)
+  await cards.filter({ hasText: '+300/+700' }).click()
+  await page.waitForFunction(() => document.querySelectorAll('#legsBody tr').length === 2, null, {
+    timeout: 20000,
+  })
+  const at = (id) => page.locator(id).boundingBox()
+  const [list, legs, graph] = [
+    await at('#strategyListItems'),
+    await at('#positionsPanel'),
+    await at('#payoffChart'),
+  ]
+  assert.ok(legs.y > list.y && graph.y > list.y, 'both under the strategies')
+  assert.ok(graph.x >= legs.x + legs.width, 'graph to the right of the positions')
+  await cards.filter({ hasText: '+300/+700' }).getByRole('button', { name: 'Details' }).click()
+  assert.match(await page.textContent('#strategyInfoPanel'), /3,84,172/)
+  assert.deepEqual(page.pageErrors, [])
+  await page.close()
+})
+
+test('the payoff panel is still when nothing changes', async () => {
+  const page = await open(1440, 900)
+  await page.evaluate(() => window.setUserMode('advanced'))
+  await page.waitForTimeout(4000)
+  const changes = await page.evaluate(async () => {
+    let n = 0
+    const watch = new MutationObserver((m) => (n += m.length))
+    const on = { subtree: true, attributes: true, childList: true }
+    watch.observe(document.getElementById('viewPayoff'), on)
+    await new Promise((done) => setTimeout(done, 3000))
+    return n
+  })
+  assert.ok(changes < 60, changes + ' changes in 3 seconds')
   await page.close()
 })

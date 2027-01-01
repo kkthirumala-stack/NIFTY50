@@ -57,6 +57,7 @@ const PAGES = {
 const ASSETS = [
   'payoff-math.js',
   'backtest-core.js',
+  'trade-optimizer.js',
   'historical-data.js',
   'chain-data.csv',
   'chain-data-daily.csv',
