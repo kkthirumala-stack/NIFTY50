@@ -456,6 +456,7 @@ const STATIC_TYPES = {
 const PUBLIC_ASSETS = new Set([
   'payoff-math.js',
   'backtest-core.js',
+  'trade-optimizer.js',
   'historical-data.js',
   'chain-data.csv',
   'chain-data-daily.csv',

@@ -37,7 +37,7 @@ test('saved backtest figures match an independent replay', (t) => {
     throw e
   }
   const replay = JSON.parse(out)
-  assert.equal(Object.keys(replay).length, 10, 'all ten strategies replayed')
+  assert.equal(Object.keys(replay).length, 7, 'every strategy replayed')
   for (const [name, r] of Object.entries(replay)) {
     const s = saved(name)
     assert.equal(s.trades, r.trades, name + ' trade count')

@@ -342,64 +342,8 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         { timeout: 30000 }
       )
       const mainCatalogue = await page.evaluate(() => window.__NIFTY_STRATEGY_CATALOGUE())
-      const regimeStrategy = mainCatalogue.find((item) =>
-        /Canvas A1: Regime-Gated EM 1:4 Ratio/.test(item.name)
-      )
-      assert.ok(
-        regimeStrategy,
-        'regime-gated Canvas A1 strategy should be in the runtime catalogue'
-      )
-      assert.equal(regimeStrategy.dynamicKind, 'regime-gated')
-      assert.equal(regimeStrategy.risk, 'Unlimited')
-
-      // Canvas A1 has no fixed legs. On a stale daily series its generated legs
-      // are inspection-only and must not be mistaken for a validated live entry.
-      // Read it 30 days from now so staleness never depends on the last data update.
-      await page.waitForFunction(
-        () =>
-          window.historicalCsv &&
-          Array.isArray(window.historicalCsv.observations) &&
-          window.historicalCsv.observations.length > 200,
-        null,
-        { timeout: 30000 }
-      )
-      const a1Preview = await page.evaluate(() => {
-        const RealDate = Date
-        const later = RealDate.now() + 30 * 86400000
-        window.Date = class extends RealDate {
-          constructor(...args) {
-            super(...(args.length ? args : [later]))
-          }
-          static now() {
-            return later
-          }
-        }
-        try {
-          return window.canvasA1Preview50()
-        } finally {
-          window.Date = RealDate
-        }
-      })
-      assert.ok(
-        a1Preview && !a1Preview.error,
-        'Canvas A1 should produce a guarded inspection preview'
-      )
-      assert.equal(
-        a1Preview.stale,
-        true,
-        'daily history 30+ days old should be recognized as stale'
-      )
-      assert.equal(
-        a1Preview.inspectionOnly,
-        true,
-        'stale Canvas regime must never be presented as deployable'
-      )
-      assert.match(a1Preview.reason, /stale/i)
-      assert.equal(
-        a1Preview.legsSpec.length,
-        2,
-        'inspection preview should still expose its hypothetical legs'
-      )
+      assert.equal(mainCatalogue.length, 7)
+      assert.ok(!mainCatalogue.some((item) => /Canvas/.test(item.name)))
 
       // Offline regression: a failed NSE request must not block a normal
       // fixed-strike strategy from loading as an explicitly model-priced
@@ -463,18 +407,12 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         offlineChoice,
         'offline builder should expose a loadable fixed-leg strategy with a rendered row'
       )
-      // Exercise the same visible strategy-row -> Load button path as a user,
+      // Click the visible strategy row as a user would,
       // rather than bypassing it with a direct global function call.
       const strategyRow = offlinePage
         .locator(`.strategy-tag[title^="${offlineChoice.name} —"]`)
         .first()
       await strategyRow.click()
-      const loadButton = offlinePage
-        .locator('.info-load-btn')
-        .filter({ hasText: 'Load strategy' })
-        .first()
-      await loadButton.waitFor({ state: 'visible', timeout: 10000 })
-      await loadButton.click()
       await offlinePage.waitForFunction(
         (name) => window.__lastTemplateLoad?.name === name && window.__lastTemplateLoad.ok === true,
         offlineChoice.name,

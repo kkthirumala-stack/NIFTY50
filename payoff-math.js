@@ -399,6 +399,9 @@
   // Estimate probability of profit across all intervals separated by the
   // breakevens. `payoffFn` classifies each interval as profitable or not.
   // Returns a clamped percentage in [0.1, 99.9], or null without valid inputs.
+  // NIFTY at expiry is lognormal and grows at the risk-free rate, the same
+  // assumption the option prices make. (Before 1 Jan 2027 this used a bell curve
+  // around today's spot, which read about 5 points too high for 45-day sold calls.)
   function estimatePop(breakevens, spot, years, vol, payoffFn) {
     if (
       !(spot > 0) ||
@@ -423,6 +426,17 @@
     const points = Array.from(new Set(breakevens.filter(Number.isFinite))).sort((a, b) => a - b)
     if (!points.length) return null
 
+    const t = Math.max(0.001, years)
+    const below = (x) =>
+      x === Infinity
+        ? 1
+        : x <= 0
+          ? 0
+          : normalCdf(
+              (Math.log(x / spot) - (CONFIG.RISK_FREE_RATE - (vol * vol) / 2) * t) /
+                (vol * Math.sqrt(t))
+            )
+
     let profitableProbability = 0
     for (let index = 0; index <= points.length; index += 1) {
       const low = index === 0 ? -Infinity : points[index - 1]
@@ -437,8 +451,8 @@
             : [(low + high) / 2, low + (high - low) * 0.25, low + (high - low) * 0.75]
       if (!probes.some((x) => x > 0 && payoffFn(x) > 0)) continue
 
-      const lowerProbability = low === -Infinity ? 0 : normalCdf((low - spot) / stdDev)
-      const upperProbability = high === Infinity ? 1 : normalCdf((high - spot) / stdDev)
+      const lowerProbability = below(low)
+      const upperProbability = below(high)
       profitableProbability += Math.max(0, upperProbability - lowerProbability) * 100
     }
 

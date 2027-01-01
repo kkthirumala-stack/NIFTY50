@@ -49,16 +49,6 @@ test('real-price panel figures come from the research script', (t) => {
       ],
       name
     )
-  const found = JSON.parse(/window\.__FIND135=(\{.*?\});\n/.exec(html)[1])
-  assert.deepEqual(
-    found,
-    Object.fromEntries(
-      Object.entries(out.finder).map(([k, s]) => [
-        k,
-        [...['n', 'win', 'total', 'worst'].map((f) => s.all[f]), s.worst_expiry],
-      ])
-    )
-  )
   // A second engine that shares no code must agree to the rupee.
   const { run } = require('./scripts/validate-breakeven-rule.js')
   for (const [name, ...shape] of [
@@ -76,8 +66,7 @@ test('real-price panel figures come from the research script', (t) => {
   }
   // Claims made in the panel's text.
   for (const [name, s] of Object.entries(out.current)) {
-    if (name.startsWith('Canvas A1 ')) assert.equal(s.all.n, 5)
-    else assert.ok(s.all.t < 2 && s.chosen_on.total < 0, name)
+    assert.ok(s.all.t < 2 && s.chosen_on.total < 0, name)
   }
   // Every strategy card carries its real-price result.
   const cards = [
@@ -120,5 +109,49 @@ test('the site replay engine gives the research figures on the same closes', (t)
     assert.equal(pnl.length, n, name)
     assert.ok(Math.abs(pnl.reduce((a, b) => a + b, 0) - total) < 1, name)
     assert.ok(Math.abs(Math.min(...pnl) - worst) < 1, name)
+  }
+})
+
+test('the position finder shows the optimizer study, and a second engine agrees', (t) => {
+  let out
+  try {
+    out = JSON.parse(
+      execFileSync('python3', ['scripts/research_optimizer.py', '--json'], {
+        cwd: __dirname,
+        encoding: 'utf8',
+        maxBuffer: 64e6,
+      })
+    )
+  } catch (e) {
+    if (e.code === 'ENOENT') return t.skip('python3 is not installed')
+    throw e
+  }
+  assert.deepEqual(JSON.parse(/window\.__OPT138=(\{.*?\});\n/.exec(html)[1]), out)
+  // What the page says about it.
+  assert.ok(out.luck.p < 0.06 && out.walk.open.total > 0)
+  assert.ok(out.walk.open.total < out.walk.open.standard.total, 'searching did not beat Standard')
+  assert.ok(out.walk.capped.total < out.walk.capped.standard.total / 2, 'capping costs most of it')
+  assert.ok(
+    Object.values(out.market).every((m) => m[2] > 0),
+    'every market group made money'
+  )
+  const { run } = require('./scripts/validate-breakeven-rule.js')
+  for (const key of ['100/700/4/0', '400/800/5/0', '300/600/2/0', '400/800/4/1000']) {
+    const [a, b, n, wing] = key.split('/').map(Number)
+    const [count, , worst, lateWorst, lateMean, perExpiry] = out.shapes[key]
+    const rows = run(a, b, n, { wing })
+    const late = run(a, b, n, { wing, late: true })
+    assert.equal(rows.length, count, key)
+    const groups = new Map()
+    for (const [e, pnl] of rows) groups.set(e, [...(groups.get(e) || []), pnl])
+    const means = [...groups].sort((x, y) => x[0] - y[0]).map(([, v]) => v)
+    means.forEach((v, i) => {
+      const m = v.reduce((x, y) => x + y, 0) / v.length
+      assert.ok(Math.abs(m - perExpiry[i]) < 2, `${key} expiry ${i}: ${m} ${perExpiry[i]}`)
+    })
+    assert.ok(Math.abs(Math.min(...rows.map((r) => r[1])) - worst) < 2, key + ' worst')
+    assert.ok(Math.abs(Math.min(...late.map((r) => r[1])) - lateWorst) < 2, key + ' late worst')
+    const avg = late.reduce((x, r) => x + r[1], 0) / late.length
+    assert.ok(Math.abs(avg - lateMean) < 2, key + ' late mean')
   }
 })

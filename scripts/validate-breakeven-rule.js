@@ -120,7 +120,8 @@ for (const d of D) {
   const w = Math.floor((d + 3) / 7)
   if (!wk.has(w)) wk.set(w, d)
 }
-function run(a, b, n) {
+// wing: also buy n-1 calls this far above the sold ones. late: buy back a day after the signal.
+function run(a, b, n, { wing = 0, late = false } = {}) {
   let r = []
   for (const d of wk.values()) {
     const c = M.filter((e) => e - d >= 25 && e - d <= 66).sort(
@@ -134,46 +135,45 @@ function run(a, b, n) {
       k1 = at + a,
       k2 = at + b,
       p = px(d, e, k1),
-      q = px(d, e, k2)
-    if (p == null || q == null) continue
-    const cr = n * q - p,
+      q = px(d, e, k2),
+      k3 = k2 + wing,
+      z0 = wing ? px(d, e, k3) : 0
+    if (p == null || q == null || z0 == null) continue
+    const cr = n * q - p - (wing ? (n - 1) * z0 : 0),
       be = k2 + (cr + b - a) / (n - 1),
       g = be / s - 1
     if (cr <= 0 || g < 0.035 || g > 0.05) continue
-    let cost = fee(
-        [
-          [1, p],
-          [-n, q],
-        ],
-        d
-      ),
+    let cost = fee([[1, p], [-n, q], ...(wing ? [[n - 1, z0]] : [])], d),
       pnl = null,
       held = n,
       bank = 0,
-      adj = 0
+      adj = 0,
+      due = false
     for (const x of D.filter((x) => x > d)) {
       const u = px(x, e, k1),
-        w = px(x, e, k2)
-      if (u == null || w == null) continue
+        w = px(x, e, k2),
+        y = wing ? px(x, e, k3) : 0
+      if (u == null || w == null || y == null) continue
       if (x >= e) {
         pnl =
-          65 * (u - p - held * (w - q) + bank) -
+          65 * (u - p - held * (w - q) + bank + (wing && held > 1 ? (n - 1) * (y - z0) : 0)) -
           cost -
           fee(
-            [
-              [-1, u],
-              [held, w],
-            ].filter((o) => o[1] && o[0]),
+            [[-1, u], [held, w], ...(wing && held > 1 ? [[1 - n, y]] : [])].filter(
+              (o) => o[1] && o[0]
+            ),
             x
           )
         break
       }
-      if (!adj && S.get(x) >= be) {
+      const hit = S.get(x) >= be
+      if (!adj && (late ? due : hit)) {
         adj = 1
-        bank = (n - 1) * (q - w)
+        bank = (n - 1) * (q - w + (wing ? y - z0 : 0))
         held = 1
-        cost += fee([[n - 1, w]], x)
+        cost += fee([[n - 1, w], ...(wing ? [[1 - n, y]] : [])], x)
       }
+      due = hit
     }
     if (pnl != null) r.push([e, pnl, adj])
   }
