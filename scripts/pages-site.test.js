@@ -172,6 +172,36 @@ test('Start here step 3 opens Backtest from Beginner mode', async () => {
   await page.close()
 })
 
+test('Free Suggestions opens its section from Beginner mode and shows rounded prices', async () => {
+  const ai = require('../src/services/ai')
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ]) {
+    const page = await open(width, height)
+    await page.route('**/api/free-recommendation', (route) => {
+      const { view, capPerLot, spot, dte } = route.request().postDataJSON()
+      route.fulfill({ json: ai.freeRecommend({ view, capital: capPerLot, spot, dte }) })
+    })
+    await page.evaluate(() => {
+      window.setUserMode('beginner')
+      document.getElementById('freeSuggestionsBtn').click()
+    })
+    await page.waitForSelector('#freeSuggestList li', { state: 'visible', timeout: 10000 })
+    const neutral = await page.innerText('#freeSuggestList')
+    assert.match(neutral, /Iron Condor/)
+    assert.doesNotMatch(neutral, /\.\d{3}/, 'no long decimals')
+    await page.waitForTimeout(700) // the tab's first-visit opener runs after 350 ms
+    await page.selectOption('#freeSuggestView', 'volatile')
+    await page.waitForFunction(() =>
+      /Long Strangle/.test(document.getElementById('freeSuggestList').innerText)
+    )
+    assert.match(await page.innerText('#freeSuggestList'), /MAX PROFIT\s+Unlimited/)
+    assert.deepEqual(page.pageErrors, [])
+    await page.close()
+  }
+})
+
 test('header Add Leg opens the leg form, and a huge lot size cannot freeze the page', async () => {
   const page = await open(1440, 900)
   await page.click('#addLegBtn')
