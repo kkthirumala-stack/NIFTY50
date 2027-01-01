@@ -49,3 +49,23 @@ For the capped version (three +1500 calls added): ₹6.68 lakh, 95 trades, t 3.3
   repeats the main tables, not every variant.
 
 Use it for paper trading first. Nothing here predicts the market.
+
+## Breakeven rule (31 December 2026)
+
+One 1:4 call ratio a week (+300/+700, monthly expiry nearest 45 days). Enter only
+when breakeven is 3.5% to 5% above spot; on the first close at or above it, buy
+back three of the four sold calls.
+
+| Version                          | Trades | Won   | Total      | Worst trade | Worst expiry | t by expiry |
+| -------------------------------- | ------ | ----- | ---------- | ----------- | ------------ | ----------- |
+| Calmer (+300/+700, sell 3)       | 132    | 84.1% | ₹13,29,525 | −₹79,103    | −₹1,42,801   | 3.60        |
+| Standard (+300/+700, sell 4)     | 129    | 81.4% | ₹20,94,225 | −₹95,873    | −₹2,19,050   | 3.35        |
+| More premium (+400/+800, sell 5) | 133    | 84.2% | ₹25,54,551 | −₹1,41,183  | −₹2,93,063   | 3.32        |
+| Standard, over 5% away           | 11     | 27.3% | −₹2,43,672 | −₹1,03,112  | −₹1,80,156   | −1.03       |
+| Standard, never adjusted         | 129    | 87.6% | ₹12,30,938 | −₹3,95,214  | −₹13,47,619  | 0.75        |
+
+- Adjusting one day late cut the unfiltered total from ₹18.7 to ₹15.2 lakh
+  (closing everything). The rule needs same-day action.
+- Strikes, limit and adjustment were all picked on these trades. 23 of the 129
+  were adjusted, and most of the benefit came from two rallies.
+- Trades overlap, up to nine at once, so t-scores count expiries, not trades.
