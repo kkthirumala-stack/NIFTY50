@@ -3314,6 +3314,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           </nav>
           <div class="strike-controls" id="strikeControls" aria-label="Quick strike controls">
             <strong>Quick strike controls</strong><span class="group-label">Shift</span><button class="btn small ghost" type="button" data-strike-control="shift:-50">−50</button><button class="btn small ghost" type="button" data-strike-control="shift:50">+50</button><span class="group-label">Width</span><button class="btn small ghost" type="button" data-strike-control="width:-50">Narrow</button><button class="btn small ghost" type="button" data-strike-control="width:50">Widen</button><span class="group-label">Hedge</span><button class="btn small ghost" type="button" data-strike-control="hedge:-50">Closer</button><button class="btn small ghost" type="button" data-strike-control="hedge:50">Farther</button><span class="muted" style="font-size:10px;">Changes strikes, clears stale premiums, and marks the setup custom.</span>
+            <button class="btn small ghost" type="button" onclick="loadAtWall139()" title="Moves the strikes so breakeven sits at the call strike with most open interest. Those strikes were not backtested.">Breakeven at call-OI wall (untested)</button>
           </div>
           <div id="adjustmentBanner" style="display:none; padding:9px 13px; background:var(--amber-soft); border-bottom:1px solid #efdcb4; color:var(--amber); font-size:11.5px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
             <div id="adjustmentText"></div>
@@ -8937,7 +8938,9 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           window.__lastTemplateLoad = { name, ok: true, modelOnly: modelOnlyPreview }; renderAll();
           return;
         }
-        if (tpl.callOiBE) {
+        const useWall = state.useWall139 === true; // otherwise load exactly the strikes that were tested
+        if (!useWall) state.callOiAnchor = window.__callOiAnchor42 = null;
+        if (tpl.callOiBE && useWall) {
           // adjust41: anchor to ACTUAL highest Call-OI strike above spot
           // in loaded expiry chain, iterate strikes so BE ~= wall.
           const spot41 = getSpot() || anchor;
@@ -9140,7 +9143,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         }
 
         // adjust53: plain 1:4 CE rows load wall-anchored (see helper).
-        const anch53 = anchor14For53(tpl);
+        const anch53 = useWall ? anchor14For53(tpl) : null;
         if (anch53) {
           if (anch53.built) {
             state.activeTemplateName = name;
@@ -15538,6 +15541,13 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         if (window.innerWidth <= 1100) window.__layout132?.tabs.trade?.pages.find((x) => x.name === 'Payoff')?.button.click();
       }
       window.openStrategy138 = openStrategy138;
+      // Same strategy, strikes moved so breakeven sits at the call strike with most open interest.
+      window.loadAtWall139 = () => {
+        const t = allSetups().find((x) => x.name === state.activeTemplateName);
+        if (!t || !(t.callOiBE || anchor14For53(t))) { toast('Load a 1:4 strategy first.'); return; }
+        state.useWall139 = true;
+        try { window.loadTemplate(t.name); } finally { state.useWall139 = false; }
+      };
       // Adjust40 favourites (Duck UX): star on a tag, persisted, plain
       // aria labels; Favourites pill lists them sorted by backtest profit.
       function favSet40() { try { const keep70=new Set(allSetups().map((t)=>t.name)); return new Set(JSON.parse(localStorage.getItem('niftyFavV1') || '[]').filter((n)=>keep70.has(n))); } catch (_) { return new Set(); } } // adjust70: favourites of deleted strategies purged
@@ -15594,7 +15604,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
               else legs = built.legsSpec.map((l) => ({ ...l, entryPrice: null }));
             }
           } else if (Array.isArray(t.legs) && t.legs.length) {
-            const anch53 = (typeof anchor14For53 === 'function') ? anchor14For53(t) : null;
+            const anch53 = state.useWall139 === true ? anchor14For53(t) : null;
             if (anch53 && anch53.built) {
               // adjust53: preview = load — wall-anchored legs, not fixed offsets
               legs = anch53.built.legs.map((l) => ({ action: l[0], type: l[1], strike: l[2], qty: l[3], expiry: null, entryPrice: null }));
@@ -16043,7 +16053,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           const isBest55 = best55 && best55.name === t.name;
           const pdHtml55 = pd55 ? `<span class="${pd55.perDay >= 0 ? 'pos' : 'neg'}" style="font-weight:800;" title="Stored avg profit/day = stored total / trades / ${pd55.hold}d hold (${pd55.measure}); per set, overlapping entries multiply capital">${isBest55 ? (best55.deployable ? '★ BEST PER-DAY ' : '★ BEST PER-DAY (not deployable today) ') : ''}${pd55.perDay >= 0 ? '+' : ''}${formatMoney(Math.round(pd55.perDay))}/day</span>` : '';
           const expanded71 = state.expandedStrategyName71 === t.name;
-if (expanded71) openDetail138 = `<div class="strategy-detail71" role="region" aria-label="Details for ${escHtml66(t.name)}">${infoHtml(t, isBucket, groupKey || (isBucket ? '' : 'library')).replace('sl-name-text','sl-detail-name71')}</div>`;
+if (expanded71) openDetail138 = `<div class="strategy-detail71" role="region" aria-label="Details for ${escHtml66(t.name)}"><button type="button" class="btn small close139" onclick="selectStrategyTag('${esc(t.name)}')">Close</button>${infoHtml(t, isBucket, groupKey || (isBucket ? '' : 'library')).replace('sl-name-text','sl-detail-name71')}</div>`;
           return `<div class="strategy-tag strategy-list-row ${sel}${expanded71 ? ' expanded71' : ''}" role="option" aria-selected="${sel === 'selected'}" aria-expanded="${expanded71}" tabindex="0" style="border-left:4px solid ${isBest55 ? '#16a34a' : '#dc2626'};${isBest55 ? 'background:rgba(34,197,94,0.14);' : 'background:rgba(239,68,68,0.05);'}" title="${escHtml66(t.name)} — click to load it into Positions and the payoff graph"
             onclick="event.stopPropagation();openStrategy138('${esc(t.name)}')"
             onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openStrategy138('${esc(t.name)}');}">
@@ -35236,6 +35246,11 @@ html body:not([data-main-tab="trade"]) .sub132.trade132{display:none!important}
 html body #mainPanel-trade .rail.rail,html body #mainPanel-trade #positionsPanel#positionsPanel,html body #mainPanel-trade #viewPayoff#viewPayoff{margin:0!important}
 html body #mainPanel-trade .rail.rail{order:-3;padding:10px 14px!important}
 
+/* strategy details open in a side panel, so nothing below moves */
+html body #strategyInfoPanel#strategyInfoPanel:has(.strategy-detail71){position:fixed!important;inset:0 0 0 auto;width:min(600px,100vw);max-height:none!important;height:auto!important;z-index:1200;overflow:auto;margin:0!important;padding:16px!important;box-sizing:border-box;background:var(--panel,#fff)!important;border:0!important;border-left:1px solid var(--border)!important;border-radius:0!important;box-shadow:-12px 0 40px rgba(15,23,42,.25)}
+html body #strategyInfoPanel .strategy-detail71{border:0!important;margin:0!important;padding:0!important;background:none!important}
+html body #strategyInfoPanel .close139{position:sticky;top:0;display:block;margin:0 0 8px auto!important;z-index:2}
+html body #viewPayoff>.more139{order:3;margin:8px 0 0;border:1px solid var(--border);border-radius:10px;background:var(--panel,#fff);padding:8px 12px}html body #viewPayoff>.more139>summary{cursor:pointer;font-weight:600;font-size:13px}html body #viewPayoff>.more139>*{margin-top:8px!important}
 /* strategies header on one line */
 html body #mainPanel-trade>.rail.rail{padding:8px 12px!important}
 html body #mainPanel-trade>.rail :is(.panel-head,.rail-head):has(#templateCount){border:0!important;padding:2px 10px 0!important;margin:0!important;min-height:0!important}
@@ -35608,6 +35623,7 @@ html body .positive.pos,html body .pos{color:var(--green)}
   }
   var BLOCKS=['.table-wrap','.selbt-scroll','.pg132>.col132>*','#positionsPanel','#strategyListItems','.stk-grid>*',
     '.main-panel>.page132','.page132:not(.pg132)','.embed-wrap','#viewPayoff .payoff-layout','#btDashboard','.main-panel>section.board','.bot-grid','#tradeDecisionCard'].join(',');
+  document.addEventListener('keydown',function(e){var b=e.key==='Escape'&&document.querySelector('#strategyInfoPanel .close139');if(b)b.click()});
   window.__layout132={fit:fit,show:show,tabs:tabs};
 
   // ---- building the pages ----
@@ -35637,6 +35653,9 @@ html body .positive.pos,html body .pos{color:var(--green)}
       var f=document.createElement('details');f.className='filters132';f.innerHTML='<summary>Filter and sort strategies</summary>';
       pills.parentNode.insertBefore(f,pills);f.appendChild(pills);if(ctl)f.appendChild(ctl);
     }
+    // secondary notes and controls go in one closed box under the graph
+    var more=$('payoffMore139');if(!more){more=document.createElement('details');more.id='payoffMore139';more.className='more139';more.innerHTML='<summary>Notes, legend and animation</summary>';vp.appendChild(more)}
+    [vp.querySelector('.pills102'),$('tradeDecisionCard'),$('payoffAnimBar'),vp.querySelector('.chart-legend'),$('pcrDef86'),$('definedAlt104'),$('baseExplain104')].forEach(function(e){if(e&&!more.contains(e))more.appendChild(e)});
     var scen=vp.querySelector('.scenario-row'),what=vp.querySelector('.whatif-row'),tip=all(':scope>.muted',vp).filter(function(e){return /^\s*What-if sliders/.test(e.textContent)})[0];
     if(what&&tip)what.appendChild(tip);
     var plan=page('pgPlan132','Plan',[['backtestPromptBanner','tradeCommandCenter','adjustmentAdvisorPanel'],['tradeChecklist25',scen,what,'bestLegs39','payoffGreekTable']],{card:true});
