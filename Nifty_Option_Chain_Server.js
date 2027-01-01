@@ -29,7 +29,18 @@ const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36'
 const expiryCacheTtl = 60_000
 const chainCacheTtl = 5_000
+const failureTtl = 10_000
+// The page gives up after 10 s, so all NSE calls for one request must fit in this.
+const requestBudgetMs = 9_000
+const callTimeoutMs = 6_000
+// When NSE does not answer, serve the last chain it sent, labelled, up to this age.
+const staleMaxMs = 24 * 3600_000
+const quoteTtl = 30_000
+// NSE/BSE shares and indices only, so this is not an open Yahoo proxy.
+const QUOTE_SYMBOL = /^(\^[A-Z0-9]{2,15}|[A-Z0-9][A-Z0-9&-]{0,19}\.(NS|BO))$/
 let expiryCache = null
+let expiryFailure = null
+const quoteCache = new Map()
 let expiryRequest = null
 const chainCache = new Map()
 const chainRequests = new Map()
@@ -149,22 +160,30 @@ async function fetchNseJsonOnce(url, timeoutMs) {
   }
 }
 
-async function primeNseSession() {
-  try {
-    await fetchNseJsonOnce(`${NSE_BASE}/option-chain`, 8_000)
-  } catch {
-    /* best-effort session priming */
-  }
+const isTimeout = (error) => error?.name === 'AbortError'
+const errorText = (error) =>
+  isTimeout(error) ? 'NSE did not respond in time.' : error?.message || 'Upstream unavailable.'
+
+function timeLeft(deadline, capMs) {
+  const left = Math.min(capMs, deadline - Date.now())
+  if (left > 0) return left
+  const error = new Error('NSE did not respond in time.')
+  error.name = 'AbortError'
+  throw error
 }
 
-async function fetchNseJson(url) {
+async function fetchNseJson(url, deadline) {
   try {
-    return await fetchNseJsonOnce(url, 15_000)
+    return await fetchNseJsonOnce(url, timeLeft(deadline, callTimeoutMs))
   } catch (error) {
-    if (error.name === 'AbortError') throw error
+    if (isTimeout(error)) throw error
     // One primed retry: NSE commonly 403s until a session cookie exists.
-    await primeNseSession()
-    return fetchNseJsonOnce(url, 15_000)
+    try {
+      await fetchNseJsonOnce(`${NSE_BASE}/option-chain`, timeLeft(deadline, 3_000))
+    } catch {
+      /* best-effort session priming */
+    }
+    return fetchNseJsonOnce(url, timeLeft(deadline, callTimeoutMs))
   }
 }
 
@@ -241,9 +260,21 @@ function chainFreshness105(ts, nowMs) {
     label: 'delayed chain · ' + raw + ' (' + ageMin + ' min old) — not live',
   }
 }
-function withChainMeta105(data, { expiry, fetchedAt, cacheHit, nowMs = Date.now() }) {
+function withChainMeta105(
+  data,
+  { expiry, requestedExpiry, fetchedAt, cacheHit, upstreamError, nowMs = Date.now() }
+) {
   const ts = data?.records?.timestamp || ''
   const t = parseNseTimestamp105(ts)
+  let freshness = chainFreshness105(ts, nowMs)
+  if (upstreamError && freshness.live)
+    freshness = {
+      ...freshness,
+      state: 'delayed',
+      stale: true,
+      live: false,
+      label: 'NSE not answering — last chain ' + ts + ', not live',
+    }
   return {
     ...data,
     meta: {
@@ -252,6 +283,8 @@ function withChainMeta105(data, { expiry, fetchedAt, cacheHit, nowMs = Date.now(
       source: 'NSE',
       symbol: 'NIFTY',
       expiry: expiry || data?.records?.selectedExpiry || null,
+      requestedExpiry: requestedExpiry || expiry || null,
+      expiryFallback: !!(requestedExpiry && expiry && requestedExpiry !== expiry),
       chainTimestamp: ts || null,
       chainTimestampIso: t === null ? null : new Date(t).toISOString(),
       fetchedAt: fetchedAt ? new Date(fetchedAt).toISOString() : null,
@@ -260,43 +293,102 @@ function withChainMeta105(data, { expiry, fetchedAt, cacheHit, nowMs = Date.now(
         hit: !!cacheHit,
         ageMs: fetchedAt ? Math.max(0, nowMs - fetchedAt) : null,
         ttlMs: chainCacheTtl,
+        stale: !!upstreamError,
       },
-      freshness: chainFreshness105(ts, nowMs),
+      upstreamError: upstreamError || null,
+      freshness,
     },
   }
 }
 
-async function getExpiryDates() {
-  if (expiryCache && expiryCache.expiresAt > Date.now()) {
-    return expiryCache.expiryDates
+async function getExpiryDates(deadline) {
+  const now = Date.now()
+  if (expiryCache && expiryCache.expiresAt > now) return expiryCache.expiryDates
+  const stale =
+    expiryCache && now - expiryCache.fetchedAt < staleMaxMs ? expiryCache.expiryDates : null
+  if (expiryFailure && now - expiryFailure.failedAt < failureTtl) {
+    if (stale) return stale
+    throw new Error(expiryFailure.message)
   }
-  if (expiryRequest) {
-    return expiryRequest
+  if (!expiryRequest) {
+    expiryRequest = (async () => {
+      try {
+        const data = await fetchNseJson(
+          `${NSE_BASE}/api/option-chain-contract-info?symbol=NIFTY`,
+          deadline
+        )
+        if (!Array.isArray(data.expiryDates) || !data.expiryDates.length) {
+          throw new Error('NSE returned no NIFTY expiry dates.')
+        }
+        const fetchedAt = Date.now()
+        expiryCache = {
+          expiryDates: data.expiryDates,
+          fetchedAt,
+          expiresAt: fetchedAt + expiryCacheTtl,
+        }
+        expiryFailure = null
+        return expiryCache.expiryDates
+      } catch (error) {
+        expiryFailure = { failedAt: Date.now(), message: errorText(error) }
+        throw error
+      } finally {
+        expiryRequest = null
+      }
+    })()
   }
-
-  expiryRequest = (async () => {
-    const data = await fetchNseJson(`${NSE_BASE}/api/option-chain-contract-info?symbol=NIFTY`)
-    if (!Array.isArray(data.expiryDates) || !data.expiryDates.length) {
-      throw new Error('NSE returned no NIFTY expiry dates.')
-    }
-    expiryCache = { expiryDates: data.expiryDates, expiresAt: Date.now() + expiryCacheTtl }
-    return expiryCache.expiryDates
-  })()
   try {
     return await expiryRequest
-  } finally {
-    expiryRequest = null
+  } catch (error) {
+    if (stale) return stale
+    throw error
   }
 }
 
-async function getOptionChain(expiry) {
+// The last chain NSE sent for this expiry. Not when NSE did answer and said the
+// expiry has no rows: that expiry is over.
+function lastGoodChain(expiry, failure) {
+  const saved = chainCache.get(expiry)
+  if (!saved || failure.code === 'NO_ROWS' || Date.now() - saved.fetchedAt > staleMaxMs) return null
+  return {
+    data: saved.data,
+    fetchedAt: saved.fetchedAt,
+    cacheHit: true,
+    upstreamError: failure.message,
+  }
+}
+
+// After the close on expiry day NSE still lists that expiry first but sends no
+// rows for it. Then use the next one that has rows (at most three tries), with
+// the list starting there because the page selects its first entry. An expiry
+// further out is never swapped for another.
+async function getChainFor(expiryDates, requestedExpiry, deadline) {
+  const start = expiryDates.indexOf(requestedExpiry)
+  const tries = start === 0 ? Math.min(3, expiryDates.length) : 1
+  for (let i = start; ; i += 1) {
+    const expiry = expiryDates[i]
+    try {
+      const { data, ...rest } = await getOptionChain(expiry, deadline)
+      const records = {
+        ...data.records,
+        expiryDates: start === 0 ? expiryDates.slice(i) : expiryDates,
+      }
+      return withChainMeta105({ ...data, records }, { ...rest, expiry, requestedExpiry })
+    } catch (error) {
+      if (error.code !== 'NO_ROWS' || i + 1 >= start + tries) throw error
+    }
+  }
+}
+
+async function getOptionChain(expiry, deadline) {
   const cached = chainCache.get(expiry)
   if (cached && cached.expiresAt > Date.now()) {
     return { data: cached.data, fetchedAt: cached.fetchedAt, cacheHit: true }
   }
-  const failedAt = chainFailures.get(expiry)
-  if (failedAt && Date.now() - failedAt < 10_000) {
-    throw new Error('NSE temporarily unavailable (recent failure); retry shortly.')
+  const failure = chainFailures.get(expiry)
+  if (failure && Date.now() - failure.failedAt < failureTtl) {
+    const saved = lastGoodChain(expiry, failure)
+    if (saved) return saved
+    throw Object.assign(new Error(failure.message), { code: failure.code })
   }
   if (chainRequests.has(expiry)) {
     return chainRequests.get(expiry)
@@ -307,10 +399,12 @@ async function getOptionChain(expiry) {
     url.searchParams.set('type', 'Indices')
     url.searchParams.set('symbol', 'NIFTY')
     url.searchParams.set('expiry', expiry)
-    const source = await fetchNseJson(url)
+    const source = await fetchNseJson(url, deadline)
     const records = source.records
     if (!records || !Array.isArray(records.data) || !records.data.length) {
-      throw new Error(`NSE returned no option rows for ${expiry}.`)
+      throw Object.assign(new Error(`NSE returned no option rows for ${expiry}.`), {
+        code: 'NO_ROWS',
+      })
     }
     const spot = Number(records.underlyingValue)
     if (!Number.isFinite(spot) || spot <= 0) {
@@ -325,7 +419,6 @@ async function getOptionChain(expiry) {
       records: {
         underlyingValue: spot,
         timestamp: records.timestamp || '',
-        expiryDates: await getExpiryDates(),
         selectedExpiry: expiry,
         data: rows,
       },
@@ -339,7 +432,10 @@ async function getOptionChain(expiry) {
   try {
     return await request
   } catch (error) {
-    chainFailures.set(expiry, Date.now())
+    const failed = { failedAt: Date.now(), code: error.code, message: errorText(error) }
+    chainFailures.set(expiry, failed)
+    const saved = lastGoodChain(expiry, failed)
+    if (saved) return saved
     throw error
   } finally {
     if (chainRequests.get(expiry) === request) {
@@ -353,7 +449,7 @@ async function fetchYahooQuote(symbol) {
     'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol)
   )
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 15_000)
+  const timeout = setTimeout(() => controller.abort(), callTimeoutMs)
   try {
     const response = await fetch(url, {
       headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
@@ -394,6 +490,16 @@ async function fetchYahooQuote(symbol) {
   }
 }
 
+async function getQuote(symbol) {
+  const saved = quoteCache.get(symbol)
+  if (saved && Date.now() - saved.fetchedAt < quoteTtl) return saved.quote
+  const quote = await fetchYahooQuote(symbol)
+  quoteCache.delete(symbol)
+  quoteCache.set(symbol, { quote, fetchedAt: Date.now() })
+  if (quoteCache.size > 50) quoteCache.delete(quoteCache.keys().next().value)
+  return quote
+}
+
 async function fetchYahooHistory(symbol, range = '2y') {
   const url = new URL(
     'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol)
@@ -401,7 +507,7 @@ async function fetchYahooHistory(symbol, range = '2y') {
   url.searchParams.set('range', range)
   url.searchParams.set('interval', '1d')
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 15_000)
+  const timeout = setTimeout(() => controller.abort(), callTimeoutMs)
   try {
     const response = await fetch(url, {
       headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
@@ -980,53 +1086,46 @@ async function handleRequest(request, response) {
       },
     })
 
+  const deadline = Date.now() + requestBudgetMs
+
   if (url.pathname === '/api/nse') {
     try {
-      const expiryDates = await getExpiryDates()
-      const got = await getOptionChain(expiryDates[0])
-      const withMeta = withChainMeta105(got.data, {
-        expiry: expiryDates[0],
-        fetchedAt: got.fetchedAt,
-        cacheHit: got.cacheHit,
-      })
+      const expiryDates = await getExpiryDates(deadline)
+      const { records, meta } = await getChainFor(expiryDates, expiryDates[0], deadline)
       replyJson(200, {
-        spot: got.data.records.underlyingValue,
+        spot: records.underlyingValue,
         source: 'NSE',
-        timestamp: got.data.records.timestamp || '',
-        meta: withMeta.meta,
+        timestamp: records.timestamp || '',
+        expiry: meta.expiry,
+        meta,
       })
     } catch (error) {
-      replyUpstreamError112(error.message)
+      replyUpstreamError112(errorText(error))
     }
     return
   }
 
-  if (url.pathname === '/api/quote') {
-    const symbol = url.searchParams.get('symbol')
+  if (url.pathname === '/api/quote' || url.pathname === '/api/history') {
+    const symbol = (url.searchParams.get('symbol') || '').trim().toUpperCase()
     if (!symbol) {
       replyJson(400, { error: 'symbol is required.' })
       return
     }
-    try {
-      const quote = await fetchYahooQuote(symbol)
-      replyJson(200, quote)
-    } catch (error) {
-      replyUpstreamError112(error.message)
-    }
-    return
-  }
-
-  if (url.pathname === '/api/history') {
-    const symbol = url.searchParams.get('symbol')
-    if (!symbol) {
-      replyJson(400, { error: 'symbol is required.' })
+    if (!QUOTE_SYMBOL.test(symbol)) {
+      replyJson(400, {
+        error: 'Only indices (^NSEI) and NSE or BSE shares (RELIANCE.NS) are supported.',
+      })
       return
     }
     try {
-      const history = await fetchYahooHistory(symbol)
-      replyJson(200, history)
+      replyJson(
+        200,
+        url.pathname === '/api/quote' ? await getQuote(symbol) : await fetchYahooHistory(symbol)
+      )
     } catch (error) {
-      replyUpstreamError112(error.message)
+      replyUpstreamError112(
+        isTimeout(error) ? 'Yahoo Finance did not respond in time.' : error.message
+      )
     }
     return
   }
@@ -1037,7 +1136,7 @@ async function handleRequest(request, response) {
       return
     }
     try {
-      const expiryDates = await getExpiryDates()
+      const expiryDates = await getExpiryDates(deadline)
       const requestedExpiry = url.searchParams.get('expiry')
       const expiry = requestedExpiry || expiryDates[0]
       if (!expiryDates.includes(expiry)) {
@@ -1047,14 +1146,9 @@ async function handleRequest(request, response) {
         })
         return
       }
-      const got = await getOptionChain(expiry)
-      replyJson(
-        200,
-        withChainMeta105(got.data, { expiry, fetchedAt: got.fetchedAt, cacheHit: got.cacheHit })
-      )
+      replyJson(200, await getChainFor(expiryDates, expiry, deadline))
     } catch (error) {
-      const message =
-        error.name === 'AbortError' ? 'NSE did not respond within 15 seconds.' : error.message
+      const message = errorText(error)
       console.error(`NSE option-chain request failed: ${message}`)
       replyUpstreamError112(message)
     }

@@ -528,3 +528,98 @@ test('adjust128: /api/history returns dated closes from Yahoo chart and rejects 
   const body = await missing.json()
   assert.match(body.error, /symbol is required/)
 })
+
+// A pretend NSE and clock inside the server. Asking /api/quote for ^MODE… or
+// ^SKIP… (seconds) changes them.
+const PRETEND_NSE = `
+  const now = Date.now.bind(Date), start = now();
+  let skip = 0, mode = 'OK', chains = 0;
+  // Friday 1 Jan 2027, 11:01 am IST
+  Date.now = () => Date.parse('2027-01-01T11:01:00+05:30') + (now() - start) + skip;
+  const reply = (body) => ({ ok: true, status: 200, headers: new Headers(), json: async () => body });
+  globalThis.fetch = async (input) => {
+    const u = decodeURIComponent(String(input));
+    if (u.includes('yahoo')) {
+      const m = /\\^(MODE|SKIP)([A-Z0-9]+)/.exec(u);
+      if (m && m[1] === 'MODE') mode = m[2];
+      if (m && m[1] === 'SKIP') skip += Number(m[2]) * 1000;
+      return reply({ chart: { result: [{ meta: { regularMarketPrice: chains } }] } });
+    }
+    if (u.includes('option-chain-v3')) chains += 1;
+    if (mode === '403') return { ok: false, status: 403, headers: new Headers() };
+    if (mode === 'PAGE') return { ...reply(), json: async () => { throw new SyntaxError('<html>') } };
+    if (mode === 'HANG') {
+      skip += 6000;
+      throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+    }
+    if (u.includes('contract-info'))
+      return reply({ expiryDates: ['05-Jan-2027', '12-Jan-2027', '19-Jan-2027'] });
+    const first = u.includes('05-Jan-2027');
+    return reply({ records: { underlyingValue: 25300, timestamp: '01-Jan-2027 11:00:00',
+      data: mode === 'EMPTY' && first ? [] : [{ strikePrice: 25300 }] } });
+  };
+`
+async function pretendNse(t) {
+  const port = await getAvailablePort()
+  const { child, baseUrl } = await startServer({ preload: PRETEND_NSE, port })
+  t.after(() => child.kill())
+  const get = async (route) => (await fetch(baseUrl + route)).json()
+  const tell = (what) => get(`/api/quote?symbol=${encodeURIComponent('^' + what)}`)
+  return { get, tell, baseUrl, chain: () => get('/api/option-chain?symbol=NIFTY') }
+}
+
+test('when NSE stops answering, the last chain is served and never called live', async (t) => {
+  const { tell, chain } = await pretendNse(t)
+  const first = await chain()
+  assert.equal(first.meta.freshness.live, true)
+  assert.equal(first.meta.cache.stale, false)
+  let wait = 120 // a new number each time: quotes are remembered by symbol
+  for (const mode of ['403', 'PAGE', 'HANG']) {
+    await tell('MODE' + mode)
+    await tell('SKIP' + wait++)
+    const body = await chain()
+    assert.equal(body.records.underlyingValue, 25300, mode)
+    assert.equal(body.meta.cache.stale, true, mode)
+    assert.equal(body.meta.freshness.live, false, mode)
+    assert.match(body.meta.freshness.label, /NSE not answering/)
+    assert.ok(body.meta.upstreamError, mode)
+  }
+  const { price } = await tell('COUNT')
+  await chain()
+  assert.equal((await tell('COUNT2')).price, price, 'not asked again for ten seconds')
+  await tell('SKIP90000')
+  assert.equal((await chain()).ok, false, 'a day-old chain is not served')
+  await tell('MODEOK')
+  await tell('SKIP60')
+  assert.equal((await chain()).meta.cache.stale, false, 'recovers')
+})
+
+test('an expiry that is over gives the next one; a later one is never swapped', async (t) => {
+  const { get, tell, chain } = await pretendNse(t)
+  await chain()
+  await tell('MODEEMPTY')
+  await tell('SKIP20')
+  const body = await chain()
+  assert.equal(body.records.selectedExpiry, '12-Jan-2027')
+  assert.deepEqual(body.records.expiryDates, ['12-Jan-2027', '19-Jan-2027'])
+  assert.equal(body.meta.requestedExpiry, '05-Jan-2027')
+  assert.equal(body.meta.expiryFallback, true)
+  assert.equal((await get('/api/nse')).expiry, '12-Jan-2027')
+  const later = await get('/api/option-chain?symbol=NIFTY&expiry=19-Jan-2027')
+  assert.equal(later.records.selectedExpiry, '19-Jan-2027')
+  assert.equal(later.records.expiryDates.length, 3)
+})
+
+test('quotes and histories are only for Indian symbols', async (t) => {
+  const { baseUrl } = await pretendNse(t)
+  for (const route of ['quote', 'history'])
+    for (const bad of ['BTC-USD', '../v7/quote', 'AAPL']) {
+      const url = `${baseUrl}/api/${route}?symbol=${encodeURIComponent(bad)}`
+      assert.equal((await fetch(url)).status, 400, `${route} ${bad}`)
+    }
+  for (const good of ['^INDIAVIX', 'M&M.NS', 'BAJAJ-AUTO.NS'])
+    assert.equal(
+      (await fetch(`${baseUrl}/api/quote?symbol=${encodeURIComponent(good)}`)).status,
+      200
+    )
+})
