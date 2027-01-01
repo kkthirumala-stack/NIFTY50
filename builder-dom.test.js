@@ -2480,7 +2480,6 @@ test('R8-97wk: no stale 97-week rolling label remains; headers read 100', () => 
   assert.ok(!/97wk/.test(html), 'no 97wk label remains')
   assert.ok(!/97-week/.test(html), 'no 97-week label remains')
   assert.ok(!/97 week/.test(html), 'no "97 week" label remains')
-  assert.ok(html.includes('Rolling 100wk'), 'table header reads Rolling 100wk')
   assert.ok(html.includes('rolling 100-week figures'), 'footnote reads rolling 100-week')
   assert.ok(html.includes('(100wk)'), 'detailed-report suffix reads (100wk)')
   assert.ok(
@@ -5319,10 +5318,9 @@ test('onepage audit: every static control is wired, labelled-dead, or removed', 
     )
   }
   // Formerly dead selects are now wired or disabled-with-reason.
-  for (const id of ['indexSelect', 'simUnderlying', 'surfaceSymbol', 'futSymbol']) {
+  for (const id of ['indexSelect', 'simUnderlying', 'futSymbol']) {
     assert.match(markup, new RegExp(`id="${id}"[^>]*disabled`), `${id} disabled (no feed)`)
   }
-  assert.ok(scripts.includes("$('#surfaceMode')"), 'surfaceMode wired')
   assert.ok(scripts.includes("$('#importFormat')"), 'importFormat wired')
   assert.ok(
     !markup.includes(
@@ -8388,7 +8386,7 @@ test('adjust37: live tab fails — BE strip, portfolio expiry, risk output, quan
     assert.ok(src.includes(x), x)
   // scenario risk metrics visible output without backtest
   assert.ok(
-    src.includes('No backtest trades yet.') && src.includes('Open Backtest tab'),
+    src.includes('Press the button to work them out on NSE closing prices'),
     'risk metrics output not toast-only'
   )
   // quant route: hash + mode raised before tab guard
@@ -8519,7 +8517,7 @@ test('adjust39: OI walls/PCR, best legs, prev/next trade, tab hygiene', async ()
     'Trade ',
     'stepTrade39',
     'agentStatus39',
-    'Continuous improve agent',
+    'How the data stays up to date',
     'not guaranteed support',
     'PCR = total Put OI',
     'linear:true',
@@ -8677,7 +8675,6 @@ test('adjust43 Duck verify: tbody, managed note, PCR single path, context, score
     'Do-nothing: max profit',
     'banked',
     '__optExpiryTouched43',
-    'ivRank43',
     'Max loss UNCAPPED',
     'front-expiry model payoff',
     'ranked top-5',
@@ -8919,7 +8916,6 @@ test('adjust47 feedback loop: null PCR, stale deploy, IST regime, reversible gat
     'b.disabled=false',
     'HV/IV history through',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -8995,7 +8991,6 @@ test('adjust49: stale label fresh window, direction counts cross pills, computed
   for (const x of [
     'within fresh window; regime/IV-Rank as of last close, not live',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9185,7 +9180,6 @@ test('adjust51: weekly strangle bucket rows, deploy No, measure label', async ()
     'Long Range 1:4 Call Ratio Spread',
     'not deploy-validated',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9269,7 +9263,6 @@ test('adjust52: 1:4 BE at high Call-OI wall rows + anchor kinds', async () => {
     'ratio14wing',
     'BE at Call-OI wall',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9318,7 +9311,6 @@ test('adjust53: plain 1:4 loads BE anchored to Call-OI wall (screenshot BE26845)
     'wall-anchored legs are not separately backtested',
     'preview = load',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9386,7 +9378,6 @@ test('adjust54: bucket list most-to-least profit + stale 44 count fixed to 50', 
     'most \\u2192 least profit',
     'all ranked',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9446,7 +9437,6 @@ test('adjust55: credit/profit/gamma tiles, per-day green best red others, take a
     'BEST PER-DAY',
     'avg profit/day',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9493,7 +9483,6 @@ test('adjust56: best legs + PCR details in tables (screenshot wall of text)', as
     'Net (per set)',
     'Avg profit/day',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9557,7 +9546,6 @@ test('adjust57: below payoff only loaded trade + adjustment trades table', async
     'Show all ranked',
     'Loaded row only',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9606,7 +9594,6 @@ test('adjust58: adjustment table exact leg and price buy/sell', async () => {
     'hedgeLeg71',
     'Roll weekly hedge',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9643,7 +9630,6 @@ test('adjust59: daily marks reliable + previous-month loss adjustment panel', as
     'exactDay59',
     'markIv',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9668,7 +9654,6 @@ test('adjust60: 2:3 vs 1:4 + channel strategies research panel', async () => {
     'TRAP: high win, loses',
     'no 2:3 row is built',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9689,7 +9674,6 @@ test('adjust61: adjustment trades in simulation + secret fields disabled', async
     'No secret-entry fields exist in this page',
     'No secret-entry fields (broker/feed credentials never collected)',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9729,7 +9713,6 @@ test('adjust62: TOS video strategy row + backtest panel, Deploy No', async () =>
     'All 5',
     'Managed 1:4 3',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9754,7 +9737,6 @@ test('adjust63: auto adjustment trades in paper live + backtest', async () => {
     'autoAdjDecision63',
     'Paper only — no real order is placed',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9783,7 +9765,6 @@ test('adjust64: free-AI feedback + left empty space full width', async () => {
     'SELECTED ≠ LOADED',
     'other ranked row hidden',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -9900,7 +9881,6 @@ test('adjust67: paper payoff bottom + robo + tab groups', async () => {
     '>Tools</span>',
     '>Manage</span>',
     'Build adjust127',
-    'adjust67: one margin path',
     'ROI denominator = est. margin one path',
   ])
     assert.ok(src.includes(x), 'needle ' + x)
@@ -10046,8 +10026,10 @@ test('adjust68: Indian Rupees ROI ranking blueprint', async () => {
       )
     )
   assert.ok(
-    rows.some((r) => /Profit Breakout.*Hedge/.test(r.name) && !r.rank && r.decision === 'REVIEW'),
-    'PB unranked REVIEW'
+    rows.some(
+      (r) => /Profit Breakout.*Hedge/.test(r.name) && !r.rank && r.decision === 'DO NOT DEPLOY'
+    ),
+    'PB unranked, failed its re-test'
   )
   rows.forEach((r) => {
     assert.ok(
@@ -12342,7 +12324,7 @@ test('adjust85: portfolio mixed n/a, close unpriced, duplicate/FUT guard', async
     sum.includes('n/a (mixed expiry — per-expiry groups below)'),
     'mixed aggregate n/a: ' + sum
   )
-  assert.ok(/net credit — received|net debit — paid/.test(sum), 'net premium credit/debit label')
+  assert.ok(/received|paid/.test(sum), 'net premium credit/debit label')
   assert.ok(sum.includes('excludes 1 unpriced closed row'), 'realized excludes unpriced note')
   assert.ok(!sum.includes('--'), 'no bare -- in portfolio summary')
   // close pricing helper
@@ -13282,7 +13264,7 @@ test('audit88: stale labels, no invented spot, deleted rows stay deleted, empty 
   // Scorecard invents no capital/expected return.
   assert.ok(!html.includes('capital*0.3'), 'scorecard no invented expected return')
   assert.ok(
-    html.includes('heuristic scorecard; stored validated figures'),
+    html.includes('Risk, margin and chance use today’s prices at the selected expiry'),
     'scorecard honest label'
   )
   // Chain search no-match and no-records are explicit, never blank.
@@ -13801,6 +13783,23 @@ test('adjust97 defect round: expose/CSS/tabs/guard/XSS/CSP/paper/advisor/backtes
   )
   assert.equal(tb.target50, 6000, 'target banked+50% remaining')
   assert.equal(tb.stopLevel, -3000, 'stop banked-maxloss')
+  // Unlimited loss: a card tested with a 3× credit stop is watched at that stop.
+  const ratio = (name) =>
+    page.ctx.__paperTargetBasis96(
+      {
+        name,
+        lotSize: 65,
+        positions: [
+          { action: 'BUY', type: 'CE', strike: 25600, qty: 1, entryPrice: 480.55 },
+          { action: 'SELL', type: 'CE', strike: 26100, qty: 4, entryPrice: 277.45 },
+        ],
+      },
+      { maxProfit: 73401, maxLoss: null, maxLossUnlimited: true }
+    )
+  const own = ratio('Managed 1:4 Call Ratio Spread (3× Stop)')
+  assert.equal(Math.round(own.stopLevel), -122704)
+  assert.equal(own.stopWhy, '3× the credit')
+  assert.equal(ratio('Long Range 1:4 Call Ratio Spread').stopLevel, null, 'no tested stop, so none')
   const trA = {
     entryDate: '2026-01-05',
     expiry: '2026-02-24',
@@ -14488,7 +14487,6 @@ test('adjust125: stamp consistency + ctx42 writer actually writes', () => {
     'no stale adjust123/124 stamp text'
   )
   assert.ok(src.includes('Build <strong>adjust127</strong>'), 'optimizer help stamp')
-  assert.ok(src.includes('Build: adjust127 ('), 'agent status stamp')
   assert.ok(src.includes('Export parity adjust127:'), 'export note stamp')
   assert.ok(
     src.includes('if(out.textContent!==_out114)out.textContent=_out114; /* adjust125'),

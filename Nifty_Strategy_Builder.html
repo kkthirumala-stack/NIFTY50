@@ -4619,7 +4619,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
                 <button class="sim-btn" id="runBacktestBtn" type="button">▶ Run Expiry Simulation</button>
                 <button class="sim-btn outline" type="button" onclick="openDayWiseBacktest()" title="Switch to interactive Day-by-Day Opstra Stepper" style="border-color:var(--teal); color:var(--teal); font-weight:700;">⏱ Day-by-Day Stepper</button>
                 <button class="sim-btn outline" type="button" onclick="openOpstraInSeparateWindow()" title="Open simulator in a detached separate window" style="border-color:var(--teal); color:var(--teal); font-weight:700;">⧉ Separate Window</button>
-                <button class="sim-btn outline" id="exportBacktestBtn" type="button" disabled>Export results CSV</button></div>
+                <button class="sim-btn outline" id="exportBacktestBtn" type="button" disabled data-disabled-reason="Run a backtest first" title="Run a backtest first">Export results CSV</button></div>
             </div>
 
             <!-- Control bar: material-style outlined fields -->
@@ -4766,7 +4766,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
                   <option value="45">45 DTE</option>
                 </select>
               </label>
-              <div style="flex:1 1 100%; font-size:10.5px; color:var(--muted);">Named strategies use their own entry&rarr;exit DTE (Workbench 45&rarr;5, Long Range 45&rarr;21, Triple-Nested 30&rarr;7, Monthly 30&rarr;0) &mdash; the DTE shown per strategy in the results. The Back-Dated Trade Simulator always runs the exact start&rarr;expiry you pick.</div>
+              <div style="flex:1 1 100%; font-size:10.5px; color:var(--muted);">The seven strategies enter 45 days before a monthly expiry; the days are shown per strategy in the results. The Back-Dated Trade Simulator always runs the exact start&rarr;expiry you pick.</div>
               <label class="sim-field" style="flex:1 1 100px;">
                 <span class="sim-label">Brokerage ₹/order</span>
                 <input id="btBrokerage" type="number" min="0" max="100" step="1" value="20">
@@ -5015,7 +5015,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
             <!-- Master round: Power BI-style Backtest Dashboard (in-builder;
                  public Power BI embed is not free — export pack below). -->
             <div id="btDashboard" style="margin-top:18px; padding-top:12px; border-top:1px dashed var(--border);">
-              <h4 style="font-size:13px; margin:0 0 4px;">Backtest Dashboard (Power BI-style)</h4>
+              <h4 style="font-size:13px; margin:0 0 4px;">Results by strategy</h4>
               <p class="muted" style="font-size:11px; margin:0 0 8px;">Scope: stored validated figures (strategy / win-rate charts) or this session's real backtest run (all charts incl. month/year/equity/histogram/heatmap). No fabricated per-trade data: stored rows have no per-trade series, so time charts need a run. Hover any chart for values; every chart names its measure. Public Power BI embedding is not free (publish-to-web exposes data; secure embed needs paid capacity) — use the free Power BI Desktop route below.</p>
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:end; margin-bottom:8px;">
                 <label class="field tight"><span>Measure</span><select id="dashMeasure">
@@ -5139,9 +5139,9 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
                 <h3 style="margin:0;"> Detailed Trade Report (Per Expiry)</h3>
                 <div style="display:flex; gap:8px;">
-                  <button class="btn ghost" id="exportDetailedBtn" type="button" disabled> Export Detailed CSV</button>
-                  <button class="btn ghost" id="exportTradesBtn" type="button" disabled> Export All Trades CSV</button>
-                  <button class="btn ghost" id="exportMonthlyBtn" type="button" disabled> Export Monthly CSV</button>
+                  <button class="btn ghost" id="exportDetailedBtn" type="button" disabled data-disabled-reason="Run a backtest first" title="Run a backtest first"> Export Detailed CSV</button>
+                  <button class="btn ghost" id="exportTradesBtn" type="button" disabled data-disabled-reason="Run a backtest first" title="Run a backtest first"> Export All Trades CSV</button>
+                  <button class="btn ghost" id="exportMonthlyBtn" type="button" disabled data-disabled-reason="Run a backtest first" title="Run a backtest first"> Export Monthly CSV</button>
                 </div>
               </div>
 
@@ -5345,7 +5345,6 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
                   <li><strong>VIX Filter:</strong> Only enter when India VIX 13-22 (avoid VIX >25 crash regime, VIX <13 low premium)</li>
                   <li><strong>Adjustment:</strong> Roll tested side 50-100 points further OTM when spot breaches short strike</li>
                   <li><strong>Cost Control:</strong> Target Cost % < 5% of credit (Indian STT+GST+brokerage = ~3-4% baseline)</li>
-                  <li><strong>Capital Efficiency (historical, deleted strategy):</strong> Long Range 10-Leg used 8.5L margin for ₹65k max profit (7.6% ROC) vs IC 5L for ₹12k (2.4% ROC)</li>
                 </ul>
               </div>
 
@@ -5407,10 +5406,11 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         <details class="board extra" aria-label="AI multi-bot engine" data-tier="advanced">
           <summary><span>AI Multi-Bot Engine & OI/PCR/Max Pain Analytics (check data-age label — not live on stale data)</span></summary>
           <div class="doc-body" style="max-height:600px; overflow-y:auto;">
-            <h3>AI Multi-Bot Architecture (22 Engines)</h3>
+            <h3>Bot ideas</h3>
+            <p class="muted" style="font-size:11px;">Rules of thumb only. None of these bots was backtested, and none places an order.</p>
             <div class="bot-grid" id="aiBotGrid" style="margin-bottom:16px;"></div>
 
-            <h3>Market Regime Classifier (Real-Time)</h3>
+            <h3>Market regime</h3>
             <div class="rule-grid" style="margin-bottom:16px;">
               <label class="field tight">
                 <span>Regime</span>
@@ -5476,7 +5476,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
               </div>
             </div>
 
-            <h3>Adjustment Decision Engine (Automated)</h3>
+            <h3>Adjustment rules of thumb</h3>
             <div class="table-wrap">
             <table class="legs" style="font-size:11px; margin-bottom:16px;">
               <thead>
@@ -5491,7 +5491,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
             </table>
             </div>
 
-            <h3>Profit Optimization Rules (Research-Backed)</h3>
+            <h3>Profit-taking rules of thumb</h3>
             <div class="rule-grid" style="margin-bottom:16px;">
               <div style="grid-column:1/-1;">
                 <strong> Entry Filters (ALL must pass):</strong>
@@ -5625,7 +5625,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
               <label class="field tight"><span>Stop Loss (₹)</span><input type="number" id="simStopLoss" value="2000" min="0" step="500" style="min-width:110px;"></label>
               <label class="field tight"><span>Target (₹)</span><input type="number" id="simTarget" value="5000" min="0" step="500" style="min-width:110px;"></label>
               <button class="btn primary" id="runAIBotsBtn" type="button"> Run All Bots (Analyze)</button>
-              <button class="btn" id="autoTradeBtn" type="button" disabled>⚡ Auto-Trade (Paper)</button>
+              <button class="btn" id="autoTradeBtn" type="button" disabled data-disabled-reason="Needs an active bot" title="Needs an active bot">⚡ Auto-Trade (Paper)</button>
               <button class="btn ghost" id="exportBotSignalsBtn" type="button"> Export Signals</button>
               <button class="btn small ghost" id="resetBotPerfBtn" type="button">🔄 Reset Perf</button>
             </div>
@@ -5677,7 +5677,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
                 <span><strong>Confidence:</strong> <span id="consensusConf">--%</span></span>
               </div>
               <div style="margin-top:8px;">
-                <button class="btn small" id="applyConsensusBtn" type="button" disabled>✅ Apply Consensus to Builder</button>
+                <button class="btn small" id="applyConsensusBtn" type="button" disabled data-disabled-reason="Needs 3 active bots that agree" title="Needs 3 active bots that agree">✅ Apply Consensus to Builder</button>
               </div>
             </div>
 
@@ -5793,7 +5793,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           </div>
           <div style="display:flex; gap:10px; margin-bottom:16px;">
             <button class="btn primary" id="runRegimeBacktestBtn" type="button">Run 52-Week Regime Backtest</button>
-            <button class="btn ghost" id="exportRegimeBtn" type="button" disabled>Export CSV</button>
+            <button class="btn ghost" id="exportRegimeBtn" type="button" disabled data-disabled-reason="Run the regime backtest first" title="Run the regime backtest first">Export CSV</button>
           </div>
           <div id="regimeBacktestStatus" class="status-line">Configure and run to see regime-specific performance.</div>
           <div class="table-wrap">
@@ -5888,7 +5888,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           <p class="muted" style="font-size:11px; margin:0 0 10px;">~Model: daily GBM paths at drift r = 6.5%, position Black-Scholes-marked at the horizon (time value included — not expiry intrinsic unless the horizon reaches expiry). Vol scenarios are one vol draw per path, held flat — not GARCH/mean-reversion path models. P50/touch probabilities are within the simulated horizon; set Days ≥ DTE for full trade life.</p>
           <div style="display:flex; gap:10px; margin-bottom:16px;">
             <button class="btn primary" id="runMonteCarloBtn" type="button">Run Monte Carlo</button>
-            <button class="btn ghost" id="exportMCBtn" type="button" disabled>Export Distribution CSV</button>
+            <button class="btn ghost" id="exportMCBtn" type="button" disabled data-disabled-reason="Run Monte Carlo first" title="Run Monte Carlo first">Export Distribution CSV</button>
           </div>
           <p class="muted" style="font-size:11px;">Distribution draws on the Chart Enhancements canvas when Monte Carlo runs.</p>
           <div id="mcStats" style="display:none; margin-top:12px; padding:12px; background:var(--panel-alt); border-radius:8px; font-size:11px;"></div>
@@ -5948,7 +5948,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
             <div>
               <h4>Export Strategies</h4>
               <div class="rule-grid">
-                <label class="field tight"><input type="checkbox" id="expIncludeAllStrategies" checked> Include All Library Strategies (17)</label>
+                <label class="field tight"><input type="checkbox" id="expIncludeAllStrategies" checked> Include all strategies</label>
                 <label class="field tight"><input type="checkbox" id="expIncludeBacktest" checked> Include Backtest Results</label>
                 <label class="field tight"><input type="checkbox" id="expIncludeAI" checked> Include AI Bot Signals</label>
                 <label class="field tight"><input type="checkbox" id="expIncludeOI" checked> Include OI/PCR/Max Pain Data</label>
@@ -5974,10 +5974,10 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           </div>
 
           <h3>Strategy Comparison Matrix</h3>
-          <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Current values — computed from the 2 library templates at current spot/IV/expiry (model entries marked ~ where no chain quote; check chain age) (Net Credit, Max Profit/Loss, breakevens, POP and margin are the live payoff panel's own math; the last column is each template's verified rolling 100-week result).</div>
+          <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Current values — for the seven strategies at current spot/IV/expiry (model entries marked ~ where no chain quote; check chain age) (Net Credit, Max Profit/Loss, breakevens, POP and margin are the live payoff panel's own math; the last column is the past result of 45-day trades on NSE closes, after charges).</div>
           <div style="display:flex; gap:10px; margin-bottom:12px;">
             <button class="btn primary" id="genComparisonBtn" type="button">Generate Comparison</button>
-            <button class="btn ghost" id="exportComparisonBtn" type="button" disabled>Export Matrix CSV</button>
+            <button class="btn ghost" id="exportComparisonBtn" type="button" disabled data-disabled-reason="Generate the comparison first" title="Generate the comparison first">Export Matrix CSV</button>
           </div>
           <div class="table-wrap">
           <table class="payoff-table" id="comparisonMatrixTable" style="display:none; margin-top:12px; font-size:10px;">
@@ -5993,7 +5993,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
                 <th scope="col" class="num">POP %</th>
                 <th scope="col" class="num">Margin est. (₹L, ~model preview legs)</th>
                 <th scope="col" class="num">Regime</th>
-                <th scope="col" class="num">Rolling 100wk</th>
+                <th scope="col" class="num">Past result</th>
               </tr>
             </thead>
             <tbody id="comparisonMatrixBody"></tbody>
@@ -6049,26 +6049,16 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
       <details class="board extra" id="section-surface" aria-label="Volatility Surface" data-tier="advanced">
         <summary><span>🏔️ Volatility Surface (3D)</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
-          <h3>IV Surface: Strike × DTE × Implied Volatility</h3>
-          <p class="muted" style="font-size:11px;">The volatility surface shows IV across different strikes and expiries. Term structure = IV curve over time (horizontal axis). Skew = IV curve across strikes at fixed DTE.</p>
-          <div class="rule-grid">
-            <label class="field tight"><span>Underlying</span><select id="surfaceSymbol" disabled title="Surface is computed from the loaded NIFTY chain" style="min-width:160px;"><option value="NIFTY">NIFTY</option></select></label>
-            <label class="field tight"><span>View Mode</span><select id="surfaceMode" style="min-width:160px;"><option value="surface">3D Surface</option><option value="term">Term Structure Only</option><option value="skew">Skew Only</option></select></label>
+          <h3>Implied volatility by strike and days to expiry</h3>
+          <p class="muted" style="font-size:11px;">Darker means options are dearer. Read down a column to compare expiries, and across a row to compare strikes.</p>
+          <div id="termStructureTable" class="table-wrap">
+            <table class="payoff-table">
+              <thead><tr id="termStructureHead"></tr></thead>
+              <tbody id="termStructureBody"></tbody>
+            </table>
           </div>
-          <div style="position:relative; height:400px; margin-top:12px; background:#fafafa; border:1px solid var(--border); border-radius:8px; display:flex; align-items:center; justify-content:center; font-family:monospace;">
-            <canvas role="img" aria-label="surfaceChart chart" id="surfaceChart"></canvas>
-            <div id="surfaceInfo" style="position:absolute; bottom:10px; left:10px; right:10px; background:rgba(255,255,255,0.95); padding:10px; border-radius:6px; font-size:10px; color:var(--muted); border:1px solid var(--border);">
-              <strong>Surface Stats:</strong> ATM IV: <span id="surfaceAtmIV">--</span> | Term Slope: <span id="surfaceTermSlope">--</span> | Skew Slope: <span id="surfaceSkewSlope">--</span><br><span id="surfaceCaption">Single-expiry chain: ATM column is chain IV (check chain age above — may be last close, not live); other DTE rows repeat/model it — term structure is NOT market-observed, and table rank/percentile are across these synthetic rows, not 1y IV Rank.</span>
-            </div>
-          </div>
-          <div style="margin-top:16px;">
-            <h4 style="font-size:12px;">Term Structure (ATM IV by DTE)</h4>
-            <div id="termStructureTable" style="font-size:11px; overflow-x:auto;">
-              <table class="payoff-table" style="margin-top:8px;">
-                <thead><tr><th scope="col">DTE</th><th scope="col">ATM IV %</th><th scope="col">IV Rank</th><th scope="col">IV Percentile</th></tr></thead>
-                <tbody id="termStructureBody"></tbody>
-              </table>
-            </div>
+          <div id="surfaceInfo" style="margin-top:10px; font-size:11px; color:var(--muted);">
+            Average ATM volatility: <span id="surfaceAtmIV">--</span> · Long expiries against short: <span id="surfaceTermSlope">--</span> · Calls 500 up against puts 500 down: <span id="surfaceSkewSlope">--</span><br><span id="surfaceCaption"></span>
           </div>
           <button class="btn primary" id="refreshSurfaceBtn" type="button" style="margin-top:12px;">Refresh Volatility Surface</button>
         </div>
@@ -6079,7 +6069,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         <summary><span> Strategy Screener</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
           <h3>Screen the library by validated figures</h3>
-          <p class="muted" style="font-size:11px;">Library rows show rolling 100-week figures; validated bucket rows show 45-DTE after full costs (no income tax) figures (92 trades). Backtesting Period and Liquidity filters are not offered — our history starts Jan 2025 and we carry no per-strategy liquidity data. BACKTEST runs the Day-by-Day backtest for that strategy.</p>
+          <p class="muted" style="font-size:11px;">Library rows show rolling 100-week figures; validated bucket rows show 45-DTE after full costs (no income tax) figures (33 trades). Backtesting Period and Liquidity filters are not offered — our history starts Jan 2025 and we carry no per-strategy liquidity data. BACKTEST runs the Day-by-Day backtest for that strategy.</p>
           <div class="oi-summary" id="ivScreenerRow" aria-label="IV screener">
             <div class="oi-sum" title="CE+PE average ATM IV from the live chain — the same average the 1y history uses for IV Rank / IV Percentile. The dashboard's ATM IV is the CE-first IV instead, so the two can differ by a point or so."><span class="k">Current IV (ATM avg)</span><span class="v" id="scrCurIv">--</span></div>
             <div class="oi-sum"><span class="k">IV Rank (1y)</span><span class="v" id="scrIvr">--</span></div>
@@ -6152,6 +6142,8 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
       <details class="board extra" id="section-stress" aria-label="Stress Testing" data-tier="advanced">
         <summary><span> Stress Testing Engine</span></summary>
         <div class="doc-body" style="padding:12px;">
+          <div id="stressTable"></div>
+          <p class="muted" style="margin:0 0 6px;">Textbook version: the same legs at 30 days and 16% volatility.</p>
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
             <button class="btn small" type="button" onclick="runStressTest('gapup')">Gap Up +5%</button>
             <button class="btn small" type="button" onclick="runStressTest('gapdown')">Gap Down -5%</button>
@@ -6169,14 +6161,14 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
       <details class="board extra" id="section-risk" aria-label="Advanced Risk Analytics" data-tier="advanced">
         <summary><span> Advanced Risk Analytics</span></summary>
         <div class="doc-body" style="padding:12px;">
-          <button class="btn primary" type="button" onclick="runRiskAnalytics()">Compute Risk Metrics</button>
+          <button class="btn primary" type="button" onclick="backtestThen(runRiskAnalytics, 'riskResult')">Run the backtest and show risk</button>
           <div id="riskResult" style="margin-top:10px; display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px;"></div>
         </div>
       </details>
 
       <!-- Paper Trading Dashboard (paper trades; backtest figures labelled separately) (PRD Phase 3) -->
       <details class="board extra" id="section-paper" aria-label="Paper Trading Dashboard" data-tier="intermediate">
-        <summary><span> Paper Trading Dashboard (paper trades; backtest figures labelled separately)</span></summary>
+        <summary><span> Paper trade summary</span></summary>
         <div class="doc-body" style="padding:12px;">
           <button class="btn primary" type="button" onclick="renderPaperDashboard()">Refresh</button>
           <div id="paperDash" style="margin-top:10px; display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px;"></div>
@@ -6189,7 +6181,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         <div class="doc-body" style="padding:12px;">
           <select id="scorecardStrat" aria-label="Scorecard strategy" style="min-width:240px;"></select>
           <button class="btn primary" type="button" onclick="renderScorecard()" style="margin-left:8px;">Show Card</button>
-          <div id="scorecardResult" style="margin-top:10px;">Pick a current strategy, then Show Card. Heuristic summary only — stored validated figures on the strategy card govern.</div>
+          <div id="scorecardResult" style="margin-top:10px;">Pick a strategy, then Show Card.</div>
         </div>
       </details>
 
@@ -6198,12 +6190,12 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         <summary><span> Walk-Forward Validation</span></summary>
         <div class="doc-body" style="padding:12px;">
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
-            <label class="field tight"><span>Train</span><input type="text" id="wfTrain" value="2025-01-01 to 2025-12-31" style="width:180px;"></label>
-            <label class="field tight"><span>Validate</span><input type="text" id="wfValidate" value="2026-01-01 to 2026-06-30" style="width:180px;"></label>
-            <label class="field tight"><span>OOS</span><input type="text" id="wfOOS" value="2026-07-01 to 2026-12-18" style="width:180px;"></label>
+            <label class="field tight"><span>Period 1</span><input type="text" id="wfTrain" value="2024-01-01 to 2024-12-31" style="width:180px;"></label>
+            <label class="field tight"><span>Period 2</span><input type="text" id="wfValidate" value="2025-01-01 to 2025-12-31" style="width:180px;"></label>
+            <label class="field tight"><span>Period 3</span><input type="text" id="wfOOS" value="2026-01-01 to 2026-12-31" style="width:180px;"></label>
             <button class="btn primary" type="button" onclick="runWalkForward()">Run</button>
           </div>
-          <div id="wfResult" style="font-size:11px;">Not run yet — Run uses the loaded daily history (real closes, model option marks).</div>
+          <div id="wfResult" style="font-size:11px;">See whether the loaded strategy did as well in each period. Uses NSE closing prices.</div>
         </div>
       </details>
 
@@ -6211,8 +6203,9 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
       <details class="board extra" id="section-margin" aria-label="Margin Engine" data-tier="advanced">
         <summary><span> Margin Engine</span></summary>
         <div class="doc-body" style="padding:12px;">
-          <button class="btn primary" type="button" onclick="runMarginEngine()">Compute Margin</button>
-          <div id="marginResult" style="margin-top:10px; font-size:11px;">Not computed yet — run a backtest first, then Compute Margin (est. margin, not broker SPAN).</div>
+          <div id="marginNow"></div>
+          <button class="btn" type="button" onclick="backtestThen(runMarginEngine, 'marginResult')">Margin used in the backtest</button>
+          <div id="marginResult" style="margin-top:10px; font-size:11px;"></div>
         </div>
       </details>
 
@@ -6234,7 +6227,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         <summary><span> Trade Ledger</span></summary>
         <div class="doc-body" style="padding:12px;">
           <button class="btn primary" type="button" onclick="renderTradeLedger()">Refresh</button>
-          <div id="ledgerResult" style="margin-top:10px; max-height:200px; overflow-y:auto; font-size:10.5px;">Not loaded yet — Refresh shows saved paper-trade ledger entries from this browser.</div>
+          <div id="ledgerResult" style="margin-top:10px;"></div>
         </div>
       </details>
 
@@ -6280,7 +6273,8 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
       <details class="board extra" id="section-futures" aria-label="Futures Dashboard Heatmap" data-tier="advanced">
         <summary><span>📊 Futures Dashboard & Heatmap</span></summary>
         <div class="doc-body" style="max-height:700px; overflow-y:auto;">
-          <h3>Futures Buildup & OI</h3>
+          <h3>Futures estimate and option open interest</h3>
+          <p class="muted" style="font-size:11px;">There is no futures feed on this site. The futures price below is estimated from NIFTY, and the signal uses option open interest, so it is not a true futures buildup.</p>
           <p class="muted" style="font-size:11px;">Futures open interest buildup indicates market sentiment. Long buildup = price + OI rising (bullish). Short buildup = price falling + OI rising (bearish). Long unwinding = price falling + OI falling.</p>
           <div class="rule-grid">
             <label class="field tight"><span>Instrument</span><select id="futSymbol" disabled title="NIFTY futures only — no other feed" style="min-width:160px;"><option value="NIFTY">NIFTY Futures</option></select><!-- BANKNIFTY/FINNIFTY removed: the panel has no live chain for them, and the selector did nothing --></label>
@@ -9540,7 +9534,8 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           const commandPriced = commandHasLegs && state.legs.every(hasEntryPrice);
           const commandUnlimited = stats.maxLossUnlimited || stats.maxLoss === -Infinity;
           const commandModeled = state.legs.some((l) => ltpFor(l).modeled || entrySourceMark(l.entryPriceSource));
-          const commandStaleHistory = /stale|behind|last close|carried/i.test((document.getElementById('dataFreshness')?.textContent || '').trim());
+          const historyNote = (document.getElementById('dataFreshness')?.textContent || '').trim();
+          const commandStaleHistory = !/fresh enough/i.test(historyNote) && /stale|behind|last close|carried/i.test(historyNote);
           const commandName = state.activeTemplateName || (commandHasLegs ? 'Custom strategy' : 'Not loaded');
           const commandActionText = !commandHasLegs ? 'Load strategy' : !commandPriced ? 'Price all legs' : commandUnlimited ? 'Stress-test risk' : 'Run backtest';
           const commandLabel = !commandHasLegs ? 'No position' : !commandPriced ? 'Needs pricing' : commandUnlimited ? 'Risk review' : commandModeled ? 'Model review' : 'Ready to test';
@@ -12194,18 +12189,28 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const sumEl = $('#pfSummary');
         if (sumEl) {
           const none = !livePositions.length;
+          const pfNow = { mtm: 0, modeled: false, margin: 0 };
+          groups.filter((g) => !pfIsExpired(g.expiry)).forEach((g) => {
+            const own = pfStats(g.positions);
+            pfNow.margin += PayoffMath.estimateMargin(own.legs, own.spot, own.lot).totalMargin;
+            own.legs.forEach((l, n) => {
+              const q = ltpFor({ ...l, expiry: g.positions[n]?.expiry || g.expiry || state.expiry });
+              if (q.price === null || !Number.isFinite(l.entryPrice)) pfNow.mtm = null;
+              else if (pfNow.mtm !== null) { pfNow.mtm += (l.action === 'SELL' ? -1 : 1) * (q.price - l.entryPrice) * l.qty * own.lot; pfNow.modeled = pfNow.modeled || !!q.modeled; }
+            });
+          });
           sumEl.innerHTML = [
             ['Open strategies', String(groups.filter((g) => !pfIsExpired(g.expiry)).length) + (groups.some((g) => pfIsExpired(g.expiry)) ? ' (+' + groups.filter((g) => pfIsExpired(g.expiry)).length + ' expired — close/remove)' : '')],
             ['Open legs', String(livePositions.length)],
-            ['Aggregate MTM (gross, before exit costs)', livePositions.length ? 'see per-group payoff below — aggregate withheld if any leg unpriced/modelled' : '— no live legs'],
-            ['Margin est. (live legs, not broker SPAN)', livePositions.length ? 'per-group estimate in payoff/ROI — overlapping sets multiply capital' : '— no live legs'],
-            ['Net premium (live legs only; mixed-expiry cash sum)', none ? '— no live legs' : agg.netPremium === null ? '— unpriced (entry prices incomplete)' : agg.netPremium > 0 ? formatMoney(agg.netPremium) + ' (net credit — received)' : agg.netPremium < 0 ? formatMoney(Math.abs(agg.netPremium)) + ' (net debit — paid)' : '₹0 (flat)'],
-            ['Max profit (current legs/prices)', none ? '— no live legs' : agg.mixedExpiry ? 'n/a (mixed expiry — per-expiry groups below)' : fmtExt(agg.maxProfit, agg.maxProfitUnlimited)],
-            ['Max loss (current legs/prices)', none ? '— no live legs' : agg.mixedExpiry ? 'n/a (mixed expiry — per-expiry groups below)' : fmtExt(agg.maxLoss, agg.maxLossUnlimited)],
-            ['Expiry P&L @ spot' + (agg.spotFallback ? ' (fallback spot — no chain)' : ''), none ? '— no live legs' : agg.mixedExpiry ? 'n/a (mixed expiry — per-expiry groups below)' : agg.pnlAtSpot === null ? '— unpriced (entry prices incomplete)' : formatMoney(agg.pnlAtSpot)],
+            ['P&L now', none ? '—' : pfNow.mtm === null ? 'Waiting for prices' : (pfNow.modeled ? '~' : '') + formatMoney(pfNow.mtm), 'Aggregate MTM (gross, before exit costs). ~ means a leg uses an estimated price.'],
+            ['Margin (estimate)', none ? '—' : formatMoney(pfNow.margin), 'Added up over the open strategies. Not your broker’s figure.'],
+            ['Net premium', none ? '— no live legs' : agg.netPremium === null ? '— unpriced (entry prices incomplete)' : agg.netPremium > 0 ? formatMoney(agg.netPremium) + ' received' : agg.netPremium < 0 ? formatMoney(Math.abs(agg.netPremium)) + ' paid' : '₹0 (flat)'],
+            ['Max profit', none ? '— no live legs' : agg.mixedExpiry ? 'n/a (mixed expiry — per-expiry groups below)' : fmtExt(agg.maxProfit, agg.maxProfitUnlimited)],
+            ['Max loss', none ? '— no live legs' : agg.mixedExpiry ? 'n/a (mixed expiry — per-expiry groups below)' : fmtExt(agg.maxLoss, agg.maxLossUnlimited)],
+            ['P&L at expiry if NIFTY stays here' + (agg.spotFallback ? ' (fallback spot — no chain)' : ''), none ? '— no live legs' : agg.mixedExpiry ? 'n/a (mixed expiry — per-expiry groups below)' : agg.pnlAtSpot === null ? '— unpriced (entry prices incomplete)' : formatMoney(agg.pnlAtSpot)],
             ['Closed trades', String(closed.length)],
             ['Realized (closed)', formatMoney(closed.reduce((t, x) => t + (x.finalNetPnl !== null && x.finalNetPnl !== undefined && Number.isFinite(Number(x.finalNetPnl)) ? Number(x.finalNetPnl) : 0), 0)) + (() => { const u85 = closed.filter((x) => x.finalNetPnl === null || x.finalNetPnl === undefined || !Number.isFinite(Number(x.finalNetPnl))).length; return u85 ? ` (excludes ${u85} unpriced closed row${u85 === 1 ? '' : 's'})` : ''; })()]
-          ].map((kv) => `<span><span class="muted">${kv[0]}:</span> <strong>${kv[1]}</strong></span>`).join('');
+          ].map((kv) => `<span${kv[2] ? ` title="${kv[2]}"` : ''}><span class="muted">${kv[0]}:</span> <strong>${kv[1]}</strong></span>`).join('');
         }
         const body = $('#pfOpenBody');
         if (body) {
@@ -14272,7 +14277,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const dte = active && active.expiry && expiryDte(active.expiry) !== null
           ? Math.max(0, expiryDte(active.expiry))
           : Math.max(0, timeToExpiryYears() * 365.25);
-        const { target50, stopLevel } = paperTargetBasis96(active, stats); /* adjust96 banked-inclusive basis */
+        const { target50, stopLevel, stopWhy } = paperTargetBasis96(active, stats); /* adjust96 banked-inclusive basis */
         const profitPct = (target50 === null || livePnl === null) ? 0 : (target50 <= 0 ? (livePnl >= target50 ? 100 : 0) : Math.min(100, Math.max(0, (livePnl / target50) * 100)));
 
         const stratName = active ? active.name : state.activeTemplateName;
@@ -14293,14 +14298,14 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           },
           {
             icon: '🛑',
-            title: 'Stop Loss Protector (1x Stop)',
+            title: 'Stop Loss Protector',
             pill: !active ? { text: 'Standby', cls: '' } :
-              (stopLevel !== null && livePnl <= stopLevel) ? { text: 'STOP TRIGGERED', cls: 'danger' } : { text: 'Safe', cls: 'positive' },
-            desc: 'Monitors if unrealized loss breaches 100% of initial premium/risk.',
-            insight: !active ? 'No active trade running. Stop loss triggers if loss reaches 100% of initial premium.' :
-              stopLevel === null ? 'Enter valid entry prices to calculate stop loss limit.' :
-              livePnl <= stopLevel ? `⛔ STOP LOSS TRIGGERED! Current P&L ${formatMoney(livePnl)} breaches stop level ${formatMoney(stopLevel)} (banked minus remaining max loss). Close trade immediately!` :
-              `Safe. Current P&L ${formatMoney(livePnl)} vs stop level ${formatMoney(stopLevel)} (banked minus remaining max loss).`,
+              (stopLevel !== null && livePnl <= stopLevel) ? { text: 'STOP TRIGGERED', cls: 'danger' } : stopLevel === null ? { text: 'No stop', cls: 'warning' } : { text: 'Safe', cls: 'positive' },
+            desc: 'Watches the strategy’s own stop, or its maximum loss if it has none.',
+            insight: !active ? 'No active trade running. Start one to watch its stop.' :
+              stopLevel === null ? (stats && stats.maxLossUnlimited ? 'This position has no stop and its loss is unlimited. Nothing here will warn you; set your own exit level.' : 'Enter an entry price for every leg to work out the stop.') :
+              livePnl <= stopLevel ? `⛔ STOP LOSS TRIGGERED! Current P&L ${formatMoney(livePnl)} breaches stop level ${formatMoney(stopLevel)} (${stopWhy}). Close trade immediately!` :
+              `Safe. Current P&L ${formatMoney(livePnl)} vs stop level ${formatMoney(stopLevel)} (${stopWhy}).`,
             action: (active && stopLevel !== null && livePnl <= stopLevel) ? { label: 'Close Trade Now', cls: 'danger', id: 'botClosePaperBtn2' } : null
           },
           {
@@ -14584,8 +14589,16 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
       function paperTargetBasis96(trade, stats) {
         const banked = Number(trade && trade.realizedRollPnl) || 0;
         const target50 = (stats && Number.isFinite(stats.maxProfit) && stats.maxProfit > 0) ? banked + stats.maxProfit * 0.5 : null;
-        const stopLevel = (stats && Number.isFinite(stats.maxLoss) && stats.maxLoss < 0) ? banked + stats.maxLoss : null;
-        return { banked, target50, stopLevel };
+        let stopLevel = (stats && Number.isFinite(stats.maxLoss) && stats.maxLoss < 0) ? banked + stats.maxLoss : null;
+        let stopWhy = stopLevel === null ? '' : 'maximum loss';
+        // A strategy tested with a stop at so many times its credit uses that stop.
+        const times = trade && trade.name ? Number(adjValidatedFor(trade.name)?.stopMultiple) : 0;
+        if (times > 0) {
+          const lot = Number(trade.lotSize) || number($('#lotSize')?.value) || PayoffMath.CONFIG.LOT_SIZE;
+          const credit = (trade.positions || []).reduce((t, p) => t + (p.action === 'SELL' ? 1 : -1) * Number(p.entryPrice) * Number(p.qty) * lot, 0);
+          if (credit > 0 && (stopLevel === null || banked - times * credit > stopLevel)) { stopLevel = banked - times * credit; stopWhy = `${times}× the credit`; }
+        }
+        return { banked, target50, stopLevel, stopWhy };
       }
       window.__paperTargetBasis96 = paperTargetBasis96;
       function renderPaperTrade() {
@@ -14759,7 +14772,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           if (dashboard) {
             dashboard.hidden = false;
             const stats = getPayoffStatsForPositions(active.positions, active.expiry);
-            const { target50, stopLevel, banked: banked96 } = paperTargetBasis96(active, stats); /* adjust96 */
+            const { target50, stopLevel, stopWhy, banked: banked96 } = paperTargetBasis96(active, stats); /* adjust96 */
             const dte = tradeDte === null ? null : Math.max(0, Math.round(tradeDte));
             const progress = (pnlUnknown || target50 === null) ? 0 : (target50 <= 0 ? (livePnl >= target50 ? 100 : 0) : Math.min(100, Math.max(0, (livePnl / target50) * 100)));
 
@@ -14778,7 +14791,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
             const targetEl = $('#ptTarget');
             if (targetEl) { targetEl.textContent = target50 !== null ? formatMoney(target50) : '— uncapped'; targetEl.title = target50 !== null ? 'Banked ' + formatMoney(banked96) + ' + 50% of remaining open max profit (total-P&L basis, incl. banked)' : 'Max profit unlimited — use PT50% of credit / advisor trigger'; }
             const stopEl = $('#ptStop');
-            if (stopEl) { stopEl.textContent = stopLevel !== null ? formatMoney(stopLevel) : '— uncapped tail'; stopEl.title = stopLevel !== null ? 'Banked ' + formatMoney(banked96) + ' minus remaining open max loss (total-P&L basis)' : 'Uncapped tail: no finite max loss — use advisor stop trigger (e.g. 3x/2x credit), not this card'; }
+            if (stopEl) { stopEl.textContent = stopLevel !== null ? formatMoney(stopLevel) : 'None: unlimited loss'; stopEl.title = stopLevel !== null ? 'Banked ' + formatMoney(banked96) + ' less ' + stopWhy : 'Uncapped tail: no finite max loss — use advisor stop trigger (e.g. 3x/2x credit), not this card'; }
             const dteEl = $('#ptDte');
             if (dteEl) { dteEl.textContent = dte === null ? '— no expiry' : `${dte} Days · ${active.expiry || ''}`; dteEl.title = 'DTE computed from trade expiry ' + (active.expiry || '—') + ' (not builder selector)'; }
             const days5El = $('#ptDaysTo5Dte');
@@ -22618,7 +22631,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
 
       // ===================== AI MULTI-BOT ENGINE & OI/PCR/MAX PAIN ANALYTICS =====================
 
-      // AI Bot Definitions (22 Engines)
+      // Bot definitions
       const aiBots = [
         { id: 'meanRev', name: 'Mean Reversion Bot', regime: ['RANGING'], desc: 'Sells strangles at OI extremes, buys back at mean', color: 'var(--teal)', active: false },
         { id: 'trendFollow', name: 'Trend Following Bot', regime: ['TRENDING_UP', 'TRENDING_DOWN'], desc: 'Buys pullbacks in trend direction, trails stops', color: 'var(--blue)', active: false },
@@ -23182,7 +23195,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         if (highestPut) {
           $('#highestPutOIStrike').textContent = `${highestPut.strike} (${formatOi(highestPut.putOi)})`;
           const putOiChg = highestPut.putChgOi >= 0 ? '+' : '';
-          $('#putOIAnalysis').innerHTML = `Strongest support. ${putOiChg}${formatOi(highestPut.putChgOi)} OI change today. ${highestPut.putChgOi > 0 ? '🟢 Fresh put writing (bullish)' : '🔴 Put unwinding (bearish)'}. PCR ${pcr > 1.2 ? '>1.2 (put-OI heavy, heuristic)' : pcr < 0.8 ? '<0.8 (call-OI heavy, heuristic)' : 'neutral (heuristic)'}.`;
+          $('#putOIAnalysis').innerHTML = `Strike with the most put open interest. ${putOiChg}${formatOi(highestPut.putChgOi)} OI change today. ${highestPut.putChgOi > 0 ? '🟢 Fresh put writing (bullish)' : '🔴 Put unwinding (bearish)'}. PCR ${pcr > 1.2 ? '>1.2 (put-OI heavy, heuristic)' : pcr < 0.8 ? '<0.8 (call-OI heavy, heuristic)' : 'neutral (heuristic)'}.`;
           $('#sellPutAtSupportBtn').disabled = false;
           $('#rollPutDownBtn').disabled = highestPut.putChgOi >= 0;
           $('#sellPutAtSupportBtn').onclick = () => {
@@ -23195,7 +23208,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         if (highestCall) {
           $('#highestCallOIStrike').textContent = `${highestCall.strike} (${formatOi(highestCall.callOi)})`;
           const callOiChg = highestCall.callChgOi >= 0 ? '+' : '';
-          $('#callOIAnalysis').innerHTML = `Strongest resistance. ${callOiChg}${formatOi(highestCall.callChgOi)} OI change today. ${highestCall.callChgOi > 0 ? '🟢 Fresh call writing (bearish)' : '🔴 Call unwinding (bullish)'}. PCR ${pcr > 1.2 ? '>1.2 (put-OI heavy, heuristic)' : pcr < 0.8 ? '<0.8 (call-OI heavy, heuristic)' : 'neutral (heuristic)'}.`;
+          $('#callOIAnalysis').innerHTML = `Strike with the most call open interest. ${callOiChg}${formatOi(highestCall.callChgOi)} OI change today. ${highestCall.callChgOi > 0 ? '🟢 Fresh call writing (bearish)' : '🔴 Call unwinding (bullish)'}. PCR ${pcr > 1.2 ? '>1.2 (put-OI heavy, heuristic)' : pcr < 0.8 ? '<0.8 (call-OI heavy, heuristic)' : 'neutral (heuristic)'}.`;
           $('#sellCallAtResistBtn').disabled = false;
           $('#rollCallUpBtn').disabled = highestCall.callChgOi >= 0;
           $('#sellCallAtResistBtn').onclick = () => {
@@ -23614,11 +23627,11 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         const distToMaxPain = maxPain ? Math.round((spot - maxPain) * 100) / 100 : 0;
         if (highestPut) {
           const putOiChg = highestPut.putChgOi >= 0 ? '+' : '';
-          $('#putOIAnalysis').innerHTML = `Strongest support. ${putOiChg}${formatOi(highestPut.putChgOi)} OI change today. ${highestPut.putChgOi > 0 ? '🟢 Fresh put writing (bullish)' : '🔴 Put unwinding (bearish)'}. PCR ${pcr > 1.2 ? '>1.2 (put-OI heavy, heuristic)' : pcr < 0.8 ? '<0.8 (call-OI heavy, heuristic)' : 'neutral (heuristic)'}.`;
+          $('#putOIAnalysis').innerHTML = `Strike with the most put open interest. ${putOiChg}${formatOi(highestPut.putChgOi)} OI change today. ${highestPut.putChgOi > 0 ? '🟢 Fresh put writing (bullish)' : '🔴 Put unwinding (bearish)'}. PCR ${pcr > 1.2 ? '>1.2 (put-OI heavy, heuristic)' : pcr < 0.8 ? '<0.8 (call-OI heavy, heuristic)' : 'neutral (heuristic)'}.`;
         }
         if (highestCall) {
           const callOiChg = highestCall.callChgOi >= 0 ? '+' : '';
-          $('#callOIAnalysis').innerHTML = `Strongest resistance. ${callOiChg}${formatOi(highestCall.callChgOi)} OI change today. ${highestCall.callChgOi > 0 ? '🟢 Fresh call writing (bearish)' : '🔴 Call unwinding (bullish)'}. PCR ${pcr > 1.2 ? '>1.2 (put-OI heavy, heuristic)' : pcr < 0.8 ? '<0.8 (call-OI heavy, heuristic)' : 'neutral (heuristic)'}.`;
+          $('#callOIAnalysis').innerHTML = `Strike with the most call open interest. ${callOiChg}${formatOi(highestCall.callChgOi)} OI change today. ${highestCall.callChgOi > 0 ? '🟢 Fresh call writing (bearish)' : '🔴 Call unwinding (bullish)'}. PCR ${pcr > 1.2 ? '>1.2 (put-OI heavy, heuristic)' : pcr < 0.8 ? '<0.8 (call-OI heavy, heuristic)' : 'neutral (heuristic)'}.`;
         }
         if (maxPain) {
           $('#maxPainAnalysis').innerHTML = `Magnet level for expiry. Distance: ${distToMaxPain >= 0 ? '+' : ''}${distToMaxPain} pts. ${Math.abs(distToMaxPain) < 100 ? 'Near Max Pain (reference level, heuristic — no pin probability claimed)' : 'Away from Max Pain (heuristic reference only)'}.`;
@@ -23794,7 +23807,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         // Round 3: per-row profit bars scale against the largest |P&L| in
         // this filtered view, so the bars always match the rows shown.
         const scrMaxAbsPnl = Math.max(1, ...filtered.map((r) => Math.abs(r.pnl || 0)));
-        const fmt = (v) => (v >= 0 ? '+' : '') + '₹' + Math.round(v).toLocaleString('en-IN');
+        const fmt = (v) => (v >= 0 ? '+' : '') + formatMoney(Math.round(v));
         // options-strategy-radar screener parity: per-row view pill + confidence badge.
         // View pill uses the same colours as the payoff-tab market-view pill.
         const VIEW_PILL = { bullish: { lbl: 'BULLISH', color: '#16a34a' }, bearish: { lbl: 'BEARISH', color: '#dc2626' }, volatile: { lbl: 'VOLATILE', color: '#f59e0b' } };
@@ -25467,7 +25480,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
             pop: stats.pop,
             margin: Number.isFinite(margin?.totalMargin) ? margin.totalMargin / 100000 : null,
             regime: /Ratio Wings 1:2/.test(t.name) ? 'TRENDING_UP' : 'RANGING',
-            research: rolling,
+            research: Number.isFinite(t.dte45FullNet) ? `${formatMoney(t.dte45FullNet)}, ${t.dte45Win}% won` : '—',
             rollingNet: t.rollingNet,
           };
         });
@@ -25482,8 +25495,8 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
             <td class="num">${formatMoney(s.credit)}</td>
             <td class="num positive">${moneyOrUnlimited(s.maxProfit, s.maxProfitUnlimited)}</td>
             <td class="num negative">${moneyOrUnlimited(s.maxLoss, s.maxLossUnlimited)}</td>
-            <td class="num">${typeof s.beLow === 'number' ? s.beLow.toLocaleString('en-IN') : s.beLow}</td>
-            <td class="num">${typeof s.beHigh === 'number' ? s.beHigh.toLocaleString('en-IN') : s.beHigh}</td>
+            <td class="num">${typeof s.beLow === 'number' ? Math.round(s.beLow).toLocaleString('en-IN') : s.beLow}</td>
+            <td class="num">${typeof s.beHigh === 'number' ? Math.round(s.beHigh).toLocaleString('en-IN') : s.beHigh}</td>
             <td class="num ${s.pop !== null && s.pop >= 75 ? 'positive' : s.pop !== null && s.pop < 60 ? 'negative' : ''}">${s.pop !== null ? (s.pop>=99.5?'— ≥99.5% suppressed':s.pop.toFixed(1) + '%') : '--'}</td>
             <td class="num">${s.margin !== null ? s.margin.toFixed(1) + 'L' : '--'}</td>
             <td><span class="bot-pill" style="background:${getRegimeColor(s.regime)}22; color:${getRegimeColor(s.regime)};">${s.regime}</span></td>
@@ -25849,7 +25862,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         $('#resVolSize').textContent = volCapped.toFixed(2) + 'x';
         $('#resRiskQty').textContent = Math.max(1, riskQty);
         $('#resRecommended').textContent = recommended;
-        $('#resNotional').textContent = notional === null ? '— n/a (no spot yet)' : (chainIsLive() ? '₹' : '~₹') + notional.toLocaleString() + (chainIsLive() ? '' : ' (last-close spot)');
+        $('#resNotional').textContent = notional === null ? '— n/a (no spot yet)' : (chainIsLive() ? '₹' : '~₹') + Math.round(notional).toLocaleString('en-IN') + (chainIsLive() ? '' : ' (last-close spot)');
 
         if (fullKelly <= 0) note = 'No positive edge (Kelly ≤ 0) — do not trade.';
         else if (method === 'kelly') note = 'Fractional Kelly: conservative sizing based on edge/variance.';
@@ -26348,55 +26361,6 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
       }
 
       function renderSurfaceChart(data) {
-        const canvas = $('#surfaceChart');
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        const rect = canvas.parentElement.getBoundingClientRect();
-        canvas.width = rect.width * 2;
-        canvas.height = rect.height * 2;
-        ctx.scale(2, 2);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-        const w = rect.width, h = rect.height;
-        const pad = 50;
-        const plotW = w - pad * 2;
-        const plotH = h - pad * 2;
-
-        const ivs = data.surface.map(s => s.iv);
-        const minIV = Math.min(...ivs), maxIV = Math.max(...ivs);
-
-        // Draw surface as heatmap grid
-        data.dtes.forEach((dte, di) => {
-          data.strikes.forEach((offset, si) => {
-            const pt = data.surface.find(s => s.dte === dte && s.strike === (data.atmStrike || Math.round(data.spot / 50) * 50) + offset);
-            if (!pt) return;
-            const x = pad + (si / (data.strikes.length - 1)) * plotW;
-            const y = pad + (di / (data.dtes.length - 1)) * plotH;
-            const intensity = (pt.iv - minIV) / (maxIV - minIV);
-            const r = Math.round(255 * (1 - intensity));
-            const g = Math.round(50 + 150 * intensity);
-            const b = Math.round(100 + 100 * intensity);
-            ctx.fillStyle = `rgba(${r},${g},${b},0.7)`;
-            ctx.fillRect(x - plotW / (data.strikes.length * 2), y - plotH / (data.dtes.length * 2), plotW / data.strikes.length, plotH / data.dtes.length);
-          });
-        });
-
-        // Labels
-        ctx.fillStyle = '#55647a'; ctx.font = '10px system-ui';
-        ctx.textAlign = 'center';
-        data.strikes.forEach((offset, si) => {
-          const x = pad + (si / (data.strikes.length - 1)) * plotW;
-          const label = offset >= 0 ? '+' + offset : offset;
-          ctx.fillText(label, x, h - pad + 15);
-        });
-        ctx.textAlign = 'right';
-        data.dtes.forEach((dte, di) => {
-          const y = pad + (di / (data.dtes.length - 1)) * plotH;
-          ctx.fillText(dte + 'D', pad - 8, y + 3);
-        });
-        ctx.fillText('Strike Offset', w / 2, h - 3);
-        ctx.save(); ctx.translate(15, h / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText('DTE', 0, 0); ctx.restore();
-
         let termText = '';
         if (data.termSlope > 5) termText = 'Contango term structure (IV rises with DTE) — normal.';
         else if (data.termSlope < -5) termText = 'Backwardation (IV falls with DTE) — event near.';
@@ -26429,36 +26393,28 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         const surfaceCaptionEl = document.getElementById('surfaceCaption');
         if (surfaceCaptionEl) {
           surfaceCaptionEl.textContent = data.termLive
-            ? "Term structure: ATM IV fetched for " + data.termCount + " expiries (check chain age — may be last close); off-ATM cells use selected expiry skew shape scaled to each row ATM IV (~model)."
-            : 'Single-expiry chain: ATM column is chain IV (check chain age above — may be last close, not live); other DTE rows repeat/model it — term structure is NOT market-observed, and table rank/percentile are across these synthetic rows, not 1y IV Rank.';
+            ? 'The ATM column comes from ' + data.termCount + ' expiries of the option chain. Other strikes are estimated from the selected expiry.'
+            : 'Only one expiry is loaded, so the other rows are estimates.';
         }
 
         // Populate the Term Structure (ATM IV by DTE) table.
         const termBody = $('#termStructureBody');
         if (termBody && Array.isArray(data.dtes)) {
           const atmStrike = data.atmStrike || Math.round(data.spot / 50) * 50;
-          const atmPts = data.dtes.map((dte) => data.surface.find((s) => s.dte === dte && Math.abs(s.strike - atmStrike) < 1));
-          const ivs = atmPts.map((p) => (p ? p.iv : 0)).filter((v) => v > 0);
-          const sorted = [...ivs].sort((a, b) => a - b);
-          const rankPct = (iv) => { // percentile: share below
-            if (!sorted.length) return 0;
-            const below = sorted.filter((v) => v < iv).length;
-            return Math.round((below / sorted.length) * 100);
-          };
-          const ivRank43 = (iv) => { // rank: (iv-min)/(max-min)
-            if (!sorted.length) return 0;
-            const lo = sorted[0], hi = sorted[sorted.length - 1];
-            return hi === lo ? 50 : Math.round((iv - lo) / (hi - lo) * 100);
-          };
-          termBody.innerHTML = data.dtes.map((dte, i) => {
-            const p = atmPts[i];
-            const iv = p ? p.iv : 0;
-            return `<tr><td>${dte}D</td><td class="num">${iv ? iv.toFixed(1) + '%' : '--'}</td><td class="num">${iv ? ivRank43(iv) + '%' : '--'}</td><td class="num">${iv ? rankPct(iv) + '%' : '--'}</td></tr>`;
+          const ivAt = (dte, strike) => data.surface.find((x) => x.dte === dte && Math.abs(x.strike - strike) < 1)?.iv || 0;
+          const all = data.surface.map((x) => x.iv).filter((v) => v > 0), lo = Math.min(...all), hi = Math.max(...all);
+          const month = ivAt(30, atmStrike);
+          const head = $('#termStructureHead');
+          if (head) head.innerHTML = '<th scope="col">Days to expiry</th>' + data.strikes.map((o) => `<th scope="col" class="num">${format(atmStrike + o, 0)}${o ? '' : ' (ATM)'}</th>`).join('') + '<th scope="col" class="num">ATM against 30 days</th>';
+          termBody.innerHTML = data.dtes.map((dte) => {
+            const gap = ivAt(dte, atmStrike) - month;
+            return `<tr><td>${dte}</td>` + data.strikes.map((o) => {
+              const iv = ivAt(dte, atmStrike + o), share = hi > lo ? Math.round(6 + 34 * (iv - lo) / (hi - lo)) : 6;
+              return iv ? `<td class="num" style="background:color-mix(in srgb, var(--teal) ${share}%, transparent)">${iv.toFixed(1)}%</td>` : '<td class="num">--</td>';
+            }).join('') + `<td class="num">${!month ? '--' : Math.abs(gap) < 0.05 ? 'same' : `${gap > 0 ? '+' : '−'}${Math.abs(gap).toFixed(1)} pts`}</td></tr>`;
           }).join('');
         }
       }
-
-      $('#surfaceMode')?.addEventListener('change', () => { $('#refreshSurfaceBtn')?.click(); });
       $('#importFormat')?.addEventListener('change', (e) => {
         const f = $('#batchImportFile');
         if (f) f.accept = e.target.value === 'csv' ? '.csv' : '.json';
@@ -26865,13 +26821,13 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         }).slice(0, 10);
         const candidates = evaluated;
         const body = $('#algoBody');
-        const money = (v) => v === null || v === undefined ? 'Unlimited' : '₹' + Math.round(v).toLocaleString('en-IN');
+        const money = (v) => v === null || v === undefined ? 'Unlimited' : formatMoney(Math.round(v));
         window.__algoCandidates96 = candidates; /* adjust96 exact evaluated legs for Load */
         body.innerHTML = candidates.length ? candidates.map(({ t, ev }, ci96) => `<tr>
             <td><strong>${pfEsc(t.name)}</strong>${/Profit Breakout.*Hedge/.test(t.name) ? '<br><span class="negative"><b>' + pfEsc(window.__PB_WARN95 || '') + '</b></span>' : ''}<br><span class="muted">${pfEsc(provenanceTxt98(ev))} · expiry ${pfEsc(state.expiry || '--')} · ${ev.defined ? 'defined risk' : 'TAIL RISK (unlimited)'}</span><br><span class="muted">${pfEsc(ev.legs.map((l) => l.action + ' ' + l.qty + '× ' + l.type + ' ' + Number(l.strike).toLocaleString('en-IN') + ' @₹' + Number(l.entryPrice || 0).toFixed(2)).join(' · '))}</span></td>
             <td class="num">${t.legs.length}</td>
             <td class="num">${ev.pop === null ? '--' : ev.pop >= 99.5 ? '— ≥99.5% suppressed' : ev.pop.toFixed(1) + '%'}</td>
-            <td class="num">₹${Math.round(ev.netPremium).toLocaleString('en-IN')}${afterCosts98(ev.netPremiumAfterEntryCosts)}</td>
+            <td class="num">${money(ev.netPremium)}${afterCosts98(ev.netPremiumAfterEntryCosts)}</td>
             <td class="num positive">${money(ev.maxProfit)}${afterCosts98(ev.maxProfitAfterEntryCosts)}</td>
             <td class="num negative">${money(ev.maxLoss)}${afterCosts98(ev.maxLossAfterEntryCosts)}<br><span class="muted">margin ${cashHint98(ev)}</span></td>
             <td class="num">${ev.breakevens.length ? ev.breakevens.map(be => Math.round(be).toLocaleString('en-IN')).join(' / ') : '--'}${ev.nearestBeDist != null ? `<br><span class="muted">${Math.round(ev.nearestBeDist).toLocaleString('en-IN')} pts nearest</span>` : '<br><span class="muted">no BE</span>'}<br><span class="muted">${(!ev.upsideUnlimited && !ev.downsideUnlimited) ? 'defined risk' : 'TAIL RISK (unlimited)'}</span></td>
@@ -27348,7 +27304,7 @@ window.renderBacktestViz = function() {
   draw('btvizDrawdown', dd, '#ef4444', 'Drawdown');
   const wins = trades.filter(t => t.pnl > 0).length;
   const stats = document.getElementById('btvizStats');
-  if (stats) stats.innerHTML = 'Trades: ' + trades.length + ' | Wins: ' + wins + ' (' + (wins/trades.length*100).toFixed(1) + '%) | Final P&L: ' + (cum>=0?'+':'') + Math.round(cum).toLocaleString() + ' | Max Drawdown: ' + Math.round(maxDD).toLocaleString();
+  if (stats) stats.innerHTML = 'Trades: ' + trades.length + ' | Wins: ' + wins + ' (' + (wins/trades.length*100).toFixed(1) + '%) | Final P&L: ' + formatMoney(Math.round(cum)) + ' | Biggest fall: ' + formatMoney(Math.round(maxDD)) + ' | ' + new Set(trades.map((t) => t.strategy)).size + ' strategies added together';
 };
 
 window.runStressTest = function(scenario) {
@@ -27446,13 +27402,11 @@ window.runRiskAnalytics = function() {
   if (!window.lastBacktestResults || !window.lastBacktestResults.allTrades || !window.lastBacktestResults.allTrades.length) {
     // Visible output, never toast-only blank (adjust37 live fail).
     const box = document.getElementById('riskResult');
-    if (box) box.innerHTML = '<div style="grid-column:1/-1; padding:10px; border:1px solid var(--border); border-radius:6px;">'
-      + '<strong>No backtest trades yet.</strong> Risk metrics (risk/reward, EV, Kelly, win rate) need the full Day-by-Day backtest run; the selected-strategy replay does not feed these metrics. '
-      + 'Run a backtest first: <button class="btn small" type="button" onclick="setMainTab(\'backtest\')">Open Backtest tab</button> '
-      + 'then return here and click Compute Risk Metrics again.</div>';
-    toast('Run a backtest first — risk metrics need its trades.'); return;
+    if (box) box.innerHTML = '<p class="muted" style="grid-column:1/-1;margin:0;">Win rate, average trade and other risk figures come from past trades. Press the button to work them out on NSE closing prices.</p>';
+    return;
   }
-  const trades = window.lastBacktestResults.allTrades;
+  const all = window.lastBacktestResults.allTrades, own = all.filter((t) => t.strategy === state.activeTemplateName);
+  const trades = own.length ? own : all;
   const totalPnl = trades.reduce((s,t) => s + t.pnl, 0);
   const wins = trades.filter(t => t.pnl > 0);
   const losses = trades.filter(t => t.pnl < 0);
@@ -27467,47 +27421,39 @@ window.runRiskAnalytics = function() {
   // it as such and refuse the ratio when there is no losing trade (the
   // old code divided by 1 and printed e.g. -7449.2% as "efficiency").
   const capEff = worstTrade < 0 ? (totalPnl / Math.abs(worstTrade) * 100).toFixed(1) : null;
-  const riskScore = Math.min(100, Math.max(0, 50 + (winRate - 0.5)*100 - (avgWin > 0 ? (avgLoss/avgWin)*20 : 20))).toFixed(0);
   const cards = [
     { label: 'Risk/Reward', val: rr },
     { label: 'P&L / Worst Trade', val: capEff === null ? 'n/a (no losing trade)' : capEff + '%' },
-    { label: 'Expected Value (EV)', val: '₹' + Number(ev).toLocaleString() },
+    { label: 'Average per trade', val: formatMoney(Number(ev)) },
     { label: 'Kelly Fraction', val: kelly + '%' },
-    { label: 'Overall Risk Score', val: riskScore + '/100' },
     { label: 'Win Rate', val: (winRate*100).toFixed(1) + '%' },
   ];
   const el = document.getElementById('riskResult');
-  if (el) el.innerHTML = cards.map(c => '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">' + c.label + '</div><div style="font-size:13px; font-weight:800;">' + c.val + '</div></div>').join('');
+  if (el) el.innerHTML = cards.map(c => '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">' + c.label + '</div><div style="font-size:13px; font-weight:800;">' + c.val + '</div></div>').join('')
+    + `<p class="muted" style="grid-column:1/-1;margin:4px 0 0;">${own.length ? pfEsc(state.activeTemplateName) : 'All strategies together'}: ${trades.length} past trades on NSE closing prices. Past results, not a forecast.</p>`;
 };
 
 window.renderPaperDashboard = function() {
-  const trades = (window.lastBacktestResults && window.lastBacktestResults.allTrades) || [];
-  if (!trades.length) { toast('Run a backtest first.'); return; }
-  const totalPnl = trades.reduce((s,t) => s + t.pnl, 0);
-  const wins = trades.filter(t => t.pnl > 0).length;
-  const winRate = (wins / trades.length * 100).toFixed(1);
-  const maxDD = (()=>{let _p=0,_c=0,_d=0;for(const _t of trades){_c+=Number(_t.pnl)||0;_p=Math.max(_p,_c);_d=Math.min(_d,_c-_p)}return _d})();
-  const best = trades.reduce((a,b) => a.pnl > b.pnl ? a : b);
-  const worst = trades.reduce((a,b) => a.pnl < b.pnl ? a : b);
-  // Monthly grouping
-  const monthly = {};
-  trades.forEach(t => {
-    const m = (t.expiry || '').slice(0,7);
-    if (!monthly[m]) monthly[m] = 0;
-    monthly[m] += t.pnl;
-  });
-  const cards = [
-    { label: 'Cumulative P&L', val: (totalPnl>=0?'+':'') + Math.round(totalPnl).toLocaleString() },
-    { label: 'Win Rate', val: winRate + '%' },
-    { label: 'Max Drawdown', val: Math.round(maxDD).toLocaleString() },
-    { label: 'Best Strategy', val: best.strategy + ' (' + Math.round(best.pnl).toLocaleString() + ')' },
-    { label: 'Worst Strategy', val: worst.strategy + ' (' + Math.round(worst.pnl).toLocaleString() + ')' },
-    { label: 'Total Trades', val: trades.length },
-  ];
   const el = document.getElementById('paperDash');
-  if (el) el.innerHTML = cards.map(c => '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">' + c.label + '</div><div style="font-size:12px; font-weight:800;">' + c.val + '</div></div>').join('') +
-    '<div style="grid-column:1/-1; margin-top:8px; font-size:11px;"><strong>Monthly:</strong> ' +
-    Object.entries(monthly).map(([m,v]) => m + ': ' + (v>=0?'+':'') + Math.round(v).toLocaleString()).join(' | ') + '</div>';
+  if (!el) return;
+  const trades = state.paperTrades || [];
+  if (!trades.length) { el.innerHTML = '<p class="muted" style="grid-column:1/-1;margin:0;">No paper trades yet. Load a strategy, then press Save Paper Trade.</p>'; return; }
+  const open = trades.filter((t) => t.status === 'open').map((t) => ({ name: t.name, figs: paperTradeLiveFigures(t) }));
+  const closed = trades.filter((t) => t.status === 'closed'), done = closed.filter((t) => Number.isFinite(t.closePnl));
+  const now = open.some((t) => t.figs.pnl === null) ? null : open.reduce((sum, t) => sum + t.figs.pnl, 0);
+  const guess = open.some((t) => t.figs.perLeg.some((l) => l.modeled));
+  const order = done.slice().sort((a, b) => b.closePnl - a.closePnl);
+  const cards = [
+    ['Open trades', String(open.length)],
+    ['P&L of open trades', !open.length ? '—' : now === null ? 'Waiting for prices' : (guess ? '~' : '') + formatMoney(now)],
+    ['Closed trades', String(closed.length)],
+    ['P&L of closed trades', done.length ? formatMoney(done.reduce((sum, t) => sum + t.closePnl, 0)) : '—'],
+    ['Closed at a profit', done.length ? `${done.filter((t) => t.closePnl > 0).length} of ${done.length}` : '—'],
+    ['Best closed trade', order.length ? `${formatMoney(order[0].closePnl)} · ${order[0].name}` : '—'],
+    ['Worst closed trade', order.length ? `${formatMoney(order.at(-1).closePnl)} · ${order.at(-1).name}` : '—'],
+  ];
+  el.innerHTML = cards.map(([k, v]) => `<div class="stat"><span class="k">${pfEsc(k)}</span><span class="v">${pfEsc(v)}</span></div>`).join('')
+    + `<p class="muted" style="grid-column:1/-1;margin:4px 0 0;">From the paper trades saved in this browser. Closed figures are after closing costs.${closed.length > done.length ? ` ${closed.length - done.length} closed without a real price, so left out of the totals.` : ''}</p>`;
 };
 
 (function initScorecard() {
@@ -27518,98 +27464,53 @@ window.renderPaperDashboard = function() {
 })();
 
 window.renderScorecard = function() {
-  const name = document.getElementById('scorecardStrat').value;
-  const t = allSetups().find(x => x.name === name);
-  if (!t) return;
-  const risk = t.legs.length > 8 ? 'High' : t.legs.length > 4 ? 'Medium' : 'Low';
-  const capital = t.netCreditTarget || null; /* audit88: no invented capital */
-  const complexity = t.legs.length > 10 ? 'Advanced' : t.legs.length > 5 ? 'Intermediate' : 'Beginner';
-  const regime = t.name.toLowerCase().includes('bull') ? 'Trending Up' : t.name.toLowerCase().includes('bear') ? 'Trending Down' : 'Ranging/Neutral';
-  const el = document.getElementById('scorecardResult');
-  if (el) el.innerHTML = '<div style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px;">' +
-    '<div style="font-size:14px; font-weight:800; margin-bottom:8px;">' + t.name + '</div>' +
-    '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; font-size:11px;">' +
-    '<div><strong>POP (model, not win%):</strong> ' + (t.pop ? t.pop + '%' : '— n/a') + '</div>' +
-    '<div><strong>Risk Level:</strong> ' + risk + '</div>' +
-    '<div><strong>Capital Required:</strong> ' + (capital ? '₹' + capital.toLocaleString() + ' (template net-credit target, not broker margin)' : '— n/a (use est. margin on the strategy card)') + '</div>' +
-    '<div><strong>Expected Return:</strong> — not stated here (heuristic scorecard; stored validated figures on the strategy card govern)</div>' +
-    '<div><strong>Suitable Regime:</strong> ' + regime + '</div>' +
-    '<div><strong>Complexity:</strong> ' + complexity + '</div>' +
-    '<div><strong>Legs:</strong> ' + t.legs.length + '</div>' +
-    '</div></div>';
+  const t = allSetups().find((x) => x.name === document.getElementById('scorecardStrat').value), el = document.getElementById('scorecardResult');
+  if (!t || !el) return;
+  const spot = getSpot() || getAtm(), years = Math.max(0.001, timeToExpiryYears()), lot = PayoffMath.CONFIG.LOT_SIZE;
+  const legs = spot > 0 ? pricedTemplateLegs(t, getAtm() || spot, atmIvDecimal(), years) : null;
+  const stats = legs?.length ? PayoffMath.computePayoffStats({ legs, lotSize: lot, spot, years, vol: atmIvDecimal() }) : null;
+  const open = stats?.maxLossUnlimited;
+  const facts = [
+    ['Risk', !stats ? 'Waiting for prices' : open ? 'High: loss is unlimited' : `Limited: at most ${formatMoney(Math.abs(stats.maxLoss))}`],
+    ['Margin (estimate)', legs?.length ? formatMoney(PayoffMath.estimateMargin(legs, spot, lot).totalMargin) : '—'],
+    ['Chance of profit (model)', stats && stats.pop !== null ? stats.pop.toFixed(1) + '%' : '—'],
+    ['Past trades', Number.isFinite(t.dte45Win) ? `${t.dte45Win}% won, ${formatMoney(t.dte45FullNet)} in total after charges` : 'None'],
+    ['Worst past trade', Number.isFinite(t.dte45Worst) ? formatMoney(-Math.abs(t.dte45Worst)) : '—'],
+    ['Legs', String(t.legs.length)],
+  ];
+  el.innerHTML = `<p style="margin:0 0 6px;"><strong>${pfEsc(t.name)}</strong></p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;">` + facts.map(([k, v]) => `<div class="stat ${k === 'Risk' && open ? 'red' : ''}"><span class="k">${k}</span><span class="v" style="font-size:14px;">${pfEsc(v)}</span></div>`).join('') + '</div><p class="muted" style="margin:6px 0 0;">Risk, margin and chance use today’s prices at the selected expiry. Past trades use NSE closes, 45 days before monthly expiries.</p>';
 };
 
-window.runWalkForward = async function() {
-  if (window.historyLoadPromise) await window.historyLoadPromise;
-  if (!window.historicalCsv || !window.historicalCsv.observations || !window.historicalCsv.observations.length) {
-    toast('Load historical CSV first.'); return;
-  }
-  const obs = window.historicalCsv.observations;
-  const parseRange = (str) => {
-    const parts = str.split('to').map(x => x.trim());
-    return { start: parts[0], end: parts[1] };
-  };
-  const tr = parseRange(document.getElementById('wfTrain').value);
-  const va = parseRange(document.getElementById('wfValidate').value);
-  const oo = parseRange(document.getElementById('wfOOS').value);
-  const legs = [{action:'BUY',type:'CE',strike:0,qty:1},{action:'SELL',type:'PE',strike:0,qty:1}];
-  const runSplit = (r) => {
-    const sub = obs.filter(o => o.iso >= r.start && o.iso <= r.end);
-    if (sub.length < 2) return null;
-    const spot = sub[0].spot;
-    const atm = Math.round(spot / 50) * 50;
-    const lgs = legs.map(l => ({...l, strike: l.type==='CE' ? atm+500 : atm-500, entryPrice: null}));
-    try {
-      const res = BacktestCore.scenario({legs:lgs, start:sub[0].iso, end:sub[sub.length-1].iso, startSpot:spot, vol:sub[0].markIv||sub[0].iv||0.16, lotSize:PayoffMath.getLotSize(), slippage:0.5, series:sub, quotes:window.historicalCsv?.optionQuotes, repriceEntry:true, sample:()=>0.5});
-      const last = res.rows[res.rows.length-1];
-      return {
-        n: res.rows.length, finalPnl: last.cumNetPnl, maxDD: res.maxDrawdown,
-        historicalMarks: res.historicalMarks,
-        totalMarks: res.rows.reduce((total, row) => total + row.legsData.length, 0)
-      };
-    } catch(e) { return { error: e.message }; }
-  };
-  const trR = runSplit(tr), vaR = runSplit(va), ooR = runSplit(oo);
-  const fmt = (r) => r ? (r.error ? 'Error: ' + r.error : 'Days: ' + r.n + ' | Final P&L: ' + (r.finalPnl>=0?'+':'') + Math.round(r.finalPnl).toLocaleString() + ' | MaxDD: ' + Math.round(r.maxDD).toLocaleString() + ' | Actual option closes: ' + r.historicalMarks + '/' + r.totalMarks) : 'N/A';
-  const el = document.getElementById('wfResult');
-  if (el) el.innerHTML = '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:4px;"><strong>Train:</strong> ' + fmt(trR) + '</div>' +
-    '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:4px;"><strong>Validate:</strong> ' + fmt(vaR) + '</div>' +
-    '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px;"><strong>Out-of-Sample:</strong> ' + fmt(ooR) + '</div>';
+// The loaded strategy's own trades on NSE closes, period by period. Nothing is
+// fitted in one period and tested in the next: it shows whether results held up.
+window.runWalkForward = function() {
+  window.backtestThen(() => {
+    const el = document.getElementById('wfResult'), everything = window.lastBacktestResults.allTrades;
+    const own = everything.filter((t) => t.strategy === state.activeTemplateName);
+    if (!own.length) { el.textContent = 'Load one of the seven strategies first, then press Run.'; return; }
+    const rows = ['wfTrain', 'wfValidate', 'wfOOS'].map((id) => {
+      const [from, to] = (document.getElementById(id).value.match(/\d{4}-\d{2}-\d{2}/g) || []);
+      if (!from || !to) return '<tr><td colspan="7">Enter a period as YYYY-MM-DD to YYYY-MM-DD.</td></tr>';
+      const trades = own.filter((t) => t.entryDate >= from && t.entryDate <= to).sort((a, b) => a.exitDate < b.exitDate ? -1 : 1);
+      if (!trades.length) return `<tr><td>${from} to ${to}</td><td class="num">0</td><td colspan="5">No trades entered in this period.</td></tr>`;
+      let total = 0, top = 0, fall = 0;
+      trades.forEach((t) => { total += t.pnl; top = Math.max(top, total); fall = Math.min(fall, total - top); });
+      return `<tr><td>${from} to ${to}</td><td class="num">${trades.length}</td><td class="num">${Math.round(trades.filter((t) => t.pnl > 0).length / trades.length * 100)}%</td>`
+        + [total, total / trades.length, Math.min(...trades.map((t) => t.pnl)), fall].map((v) => `<td class="num ${v < 0 ? 'negative' : 'positive'}">${formatMoney(Math.round(v))}</td>`).join('') + '</tr>';
+    });
+    el.innerHTML = `<p style="margin:0 0 6px;"><strong>${pfEsc(state.activeTemplateName)}</strong></p><div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">Entered in</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Total</th><th scope="col" class="num">Average</th><th scope="col" class="num">Worst trade</th><th scope="col" class="num">Biggest fall</th></tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="muted" style="margin:6px 0 0;">NSE closing prices, one lot, after charges. About a dozen trades a year, so one bad trade can decide a period.</p>`;
+  }, 'wfResult');
 };
 
 window.runMarginEngine = function() {
-  if (!window.lastBacktestResults || !window.lastBacktestResults.allTrades || !window.lastBacktestResults.allTrades.length) {
-    toast('Run a backtest first.'); return;
-  }
-  const trades = window.lastBacktestResults.allTrades;
-  const lotSize = (window.lastBacktestResults.params && window.lastBacktestResults.params.lotSize) || PayoffMath.getLotSize();
-  // adjust67: one margin path — per-trade investment is already
-  // PayoffMath.estimateMargin at entry (SPAN-style + 3% exposure).
-  // The old credit/pnl-derived formula is retired; trades without an
-  // investment estimate are counted unavailable, never invented.
-  let totalSpan = 0, totalExposure = 0, peakMargin = 0, running = 0, unavailable67 = 0;
-  const rows = trades.map(t => {
-    const inv = Number(t.investment);
-    if (!(inv > 0)) { unavailable67++; return { strategy: t.strategy, span: null, exposure: null, total: null }; }
-    const exposure = Number(t.investmentExposure) > 0 ? Number(t.investmentExposure) : 0;
-    const span = Math.max(0, inv - exposure);
-    totalSpan += span; totalExposure += exposure;
-    running += inv;
-    peakMargin = Math.max(peakMargin, running);
-    return { strategy: t.strategy, span: Math.round(span), exposure: Math.round(exposure), total: Math.round(inv) };
-  });
-  const totalMargin = totalSpan + totalExposure;
-  const capEffRaw = totalMargin > 0 ? trades.reduce((s,t)=>s+t.pnl,0) / totalMargin * 100 : null;
-  const capEff = (capEffRaw === null || !Number.isFinite(capEffRaw) || Math.abs(capEffRaw) > 1000)
-    ? 'n/a' : capEffRaw.toFixed(2) + '%';
-  const el = document.getElementById('marginResult');
-  if (el) el.innerHTML = '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; margin-bottom:8px;">' +
-    '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">Est. SPAN-style Margin</div><div style="font-size:13px; font-weight:800;">₹' + Math.round(totalSpan).toLocaleString() + '</div></div>' +
-    '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">Exposure Margin</div><div style="font-size:13px; font-weight:800;">₹' + Math.round(totalExposure).toLocaleString() + '</div></div>' +
-    '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">Summed Est. Margin (all trades, not peak concurrent)</div><div style="font-size:13px; font-weight:800;">₹' + Math.round(peakMargin).toLocaleString() + '</div></div>' +
-    '<div style="background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px; text-align:center;"><div style="font-size:9.5px; color:var(--muted); font-weight:700;">P&L / Est. Margin (all trades summed)</div><div style="font-size:13px; font-weight:800;">' + capEff + '</div></div>' +
-    '</div>' +
-    '<div style="font-size:10px; color:var(--muted);">Est. margin per trade = PayoffMath.estimateMargin at entry (SPAN-style + 3% exposure), not broker SPAN — check broker before ordering. Trades without an estimate: ' + unavailable67 + ' (excluded, not invented).</div>';
+  const el = document.getElementById('marginResult'), all = window.lastBacktestResults?.allTrades || [];
+  const own = all.filter((t) => t.strategy === state.activeTemplateName);
+  const used = (own.length ? own : all).map((t) => ({ margin: Number(t.investment), pnl: t.pnl })).filter((t) => t.margin > 0);
+  if (!el) return;
+  if (!own.length || !used.length) { el.textContent = 'Load one of the seven strategies to see the margin its past trades needed.'; return; }
+  const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length, margin = mean(used.map((t) => t.margin));
+  const cards = [['Average margin for one trade', formatMoney(margin)], ['Most any trade needed', formatMoney(Math.max(...used.map((t) => t.margin)))], ['Average profit for each trade', formatMoney(mean(used.map((t) => t.pnl)))], ['Average profit on margin', (mean(used.map((t) => t.pnl)) / margin * 100).toFixed(2) + '%']];
+  el.innerHTML = `<p style="margin:0 0 6px;"><strong>${pfEsc(state.activeTemplateName)}</strong>: ${used.length} past trades on NSE closing prices</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">` + cards.map(([k, v]) => `<div class="stat"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('') + '</div><p class="muted" style="margin:6px 0 0;">Margin is estimated at entry, not your broker’s figure.</p>';
 };
 
 window.exportStrategyJson = function() {
@@ -27661,20 +27562,72 @@ window.importStrategyJson = function() {
 };
 
 window.renderTradeLedger = function() {
-  if (!window.lastBacktestResults || !window.lastBacktestResults.allTrades || !window.lastBacktestResults.allTrades.length) {
-    toast('Run a backtest first.'); return;
-  }
-  const trades = window.lastBacktestResults.allTrades;
   const el = document.getElementById('ledgerResult');
   if (!el) return;
-  let html = '<table class="payoff-table" style="width:100%; font-size:10px;"><thead><tr><th scope="col">Date</th><th scope="col">Strategy</th><th scope="col">Action</th><th scope="col">Instrument</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Price</th><th scope="col" class="num">Fees</th></tr></thead><tbody>';
-  trades.slice(0, 50).forEach(t => {
-    html += '<tr><td>' + (t.expiry||'').slice(0,10) + '</td><td>' + t.strategy + '</td><td>TRADE</td><td>' + t.strategy + '</td><td class="num">' + (t.qty||1) + '</td><td class="num">' + Math.round(t.pnl).toLocaleString() + '</td><td class="num">' + (t.costs||0).toLocaleString() + '</td></tr>';
+  const trades = state.paperTrades || [];
+  if (!trades.length) { el.innerHTML = '<p class="muted" style="margin:0;">No paper trades yet. Load a strategy, then press Save Paper Trade.</p>'; return; }
+  const rows = trades.flatMap((t) => {
+    const legs = (t.positions?.length ? t.positions : t.closedPositions84 || []).map((p) => `${p.action} ${p.qty} × ${p.strike} ${p.type} @ ${Number.isFinite(Number(p.entryPrice)) ? Number(p.entryPrice).toFixed(2) : '—'}`).join(', ');
+    const figs = t.status === 'open' ? paperTradeLiveFigures(t) : null, pnl = figs ? figs.pnl : t.closePnl;
+    const head = `<tr><td>${pfEsc(t.entryDate || '—')}</td><td><strong>${pfEsc(t.name)}</strong></td><td>${pfEsc(legs)}</td><td>${pfEsc(t.expiry || '—')}</td><td>${t.status === 'closed' ? 'Closed ' + pfEsc(t.closedAt || '') : 'Open'}</td><td class="num">${Number.isFinite(pnl) ? (figs?.perLeg.some((l) => l.modeled) ? '~' : '') + formatMoney(pnl) : '—'}</td></tr>`;
+    const notes = (t.events || []).slice(0, 20).map((e) => `<tr><td class="muted">${pfEsc(new Date(e.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }))}</td><td></td><td class="muted" colspan="4">${pfEsc(e.text)}</td></tr>`);
+    return [head, ...notes];
   });
-  html += '</tbody></table>';
-  if (trades.length > 50) html += '<div style="margin-top:4px; color:var(--muted);">Showing 50 of ' + trades.length + ' trades.</div>';
-  el.innerHTML = html;
+  el.innerHTML = `<div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">Date (IST)</th><th scope="col">Trade</th><th scope="col">Legs at entry, and what happened</th><th scope="col">Expiry</th><th scope="col">Status</th><th scope="col" class="num">P&amp;L</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 };
+// What each shock would do to the loaded position today, priced like the stress matrix.
+window.renderStressTable = function() {
+  const el = document.getElementById('stressTable');
+  if (!el) return;
+  const legs = state.legs.filter((l) => l.type !== 'FUT'), spot = getSpot(), vol = atmIvDecimal(), lot = number($('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE;
+  if (!legs.length || legs.length < state.legs.length || !(spot > 0) || !legs.every((l) => Number(l.entryPrice) > 0)) { el.innerHTML = '<p class="muted" style="margin:0 0 8px;">Load an options position with prices to see how each shock would change it.</p>'; return; }
+  const value = (level, iv) => legs.reduce((sum, l) => {
+    const price = PayoffMath.optionModelPrice(l.type, level, Number(l.strike), Math.max(0.001, timeToExpiryYearsFor(legExpiry(l))), Math.max(0.03, iv), PayoffMath.CONFIG.RISK_FREE_RATE);
+    return sum + (l.action === 'SELL' ? -1 : 1) * (price - Number(l.entryPrice)) * Number(l.qty) * lot;
+  }, 0);
+  const rows = [['No change', 1, 0], ['NIFTY opens 5% up', 1.05, 0], ['NIFTY opens 5% up, volatility +5 points', 1.05, 0.05], ['NIFTY opens 5% down', 0.95, 0], ['NIFTY opens 5% down, volatility +10 points', 0.95, 0.1], ['Volatility falls 5 points', 1, -0.05], ['Volatility rises 10 points', 1, 0.1], ['Crash: NIFTY 20% down, volatility +25 points', 0.8, 0.25]];
+  const title = state.activeTemplateName || 'Your loaded legs';
+  el.innerHTML = `<p style="margin:0 0 6px;"><strong>${pfEsc(title)}</strong>, ${pfEsc(legExpiry(legs[0]))}: estimated P&amp;L if it happened today</p><div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">Shock</th><th scope="col" class="num">NIFTY</th><th scope="col" class="num">Volatility</th><th scope="col" class="num">P&amp;L</th></tr></thead><tbody>`
+    + rows.map(([name, move, shift]) => { const pnl = value(spot * move, vol + shift); return `<tr><td>${name}</td><td class="num">${format(spot * move, 0)}</td><td class="num">${(Math.max(0.03, vol + shift) * 100).toFixed(1)}%</td><td class="num ${pnl < 0 ? 'negative' : 'positive'}">${formatMoney(pnl)}</td></tr>`; }).join('')
+    + '</tbody></table></div><p class="muted" style="margin:6px 0 12px;">Estimated prices, not quotes. “No change” differs from the position’s P&amp;L because every strike uses one volatility here.</p>';
+};
+// Margin for what is loaded; the backtest’s margin stays behind its button.
+window.renderPositionMargin = function() {
+  const el = document.getElementById('marginNow');
+  if (!el) return;
+  const spot = getSpot(), lot = number($('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE;
+  if (!state.legs.length || !(spot > 0) || !state.legs.every(hasEntryPrice)) { el.innerHTML = '<p class="muted" style="margin:0 0 8px;">Load a position with prices to see its margin.</p>'; return; }
+  const m = PayoffMath.estimateMargin(state.legs, spot, lot), sets = [1, 2, 3, 5];
+  el.innerHTML = `<p style="margin:0 0 6px;"><strong>${pfEsc(state.activeTemplateName || 'Your loaded legs')}</strong></p><div class="table-wrap"><table class="payoff-table"><thead><tr><th scope="col">Estimated margin</th>${sets.map((n) => `<th scope="col" class="num">${n} ${n === 1 ? 'set' : 'sets'}</th>`).join('')}</tr></thead><tbody>`
+    + [['SPAN-style', m.spnMargin], ['Exposure (3%)', m.exposureMargin], ['Total', m.totalMargin], ['Total with 15% spare', m.totalMargin * 1.15]].map(([k, v]) => `<tr><td>${k}</td>${sets.map((n) => `<td class="num">${formatMoney(v * n)}</td>`).join('')}</tr>`).join('')
+    + '</tbody></table></div><p class="muted" style="margin:6px 0 12px;">An estimate. Your broker’s margin is the one that counts, and it rises when NIFTY moves against you.</p>';
+};
+// Run the backtest, then show the figures that need it.
+window.backtestThen = function(show, box) {
+  const el = document.getElementById(box), before = window.lastBacktestResults;
+  if (el) el.innerHTML = '<p class="muted" style="margin:0;">Running the backtest on NSE closing prices…</p>';
+  document.getElementById('runBacktestBtn').click();
+  const wait = (left) => setTimeout(() => {
+    const now = window.lastBacktestResults;
+    if (now && now !== before && now.allTrades?.length) show();
+    else if (left) wait(left - 1);
+    else if (el) el.textContent = 'The backtest did not finish. Open the Backtest tab to see why.';
+  }, 500);
+  wait(120);
+};
+// Sections that fill themselves when they are opened.
+window.addEventListener('section132', ({ detail: { tab, name } }) => setTimeout(() => {
+  try {
+    const at = `${tab}/${name}`;
+    if (at === 'analytics/Volatility surface') document.getElementById('refreshSurfaceBtn')?.click();
+    else if (at === 'scenario/Stress test') window.renderStressTable();
+    else if (at === 'scenario/Margin') window.renderPositionMargin();
+    else if (at === 'scenario/Risk analytics') window.runRiskAnalytics();
+    else if (at === 'paper/Summary') window.renderPaperDashboard();
+    else if (at === 'paper/Ledger') window.renderTradeLedger();
+    else if (at === 'optimizer/Compare strategies' && getSpot() > 0 && !document.getElementById('cmpResult')?.innerHTML) window.runStrategyComparison();
+  } catch (e) { console.warn('section', name, e); }
+}, 60));
 
 
       /* ── Adjust22 master round ────────────────────────────────
@@ -28894,7 +28847,7 @@ window.renderTradeLedger = function() {
           +' · <b>'+(c.rrPass?'✅ RR gate PASS':'⛔ RR gate FAIL — do not deploy')+'</b>'
           +' <span class="muted">Gate judged on structure RR; managed PT50 vs 2×-credit stop is a win-rate trade (managed RR &lt;1 by design) — judge it with win rate/expectancy, not alone.</span></div>'
           +'<div>Payoff graph: <b>solid = expiry payoff</b> · <b>dotted = current (T+0/target-date) P&amp;L</b> — verify both drawn, graph current badge above.</div>'
-          +'<div>'+yn(c.rrPass)+' <b>Reward:risk ≥ 1 gate:</b> '+(c.rr==null?(c.maxPUnl?'max profit Unlimited (uncapped) vs max loss '+fmt(c.maxL,c.maxLUnl)+' — pass on structure, tail still uncapped':'— load legs / entry prices incomplete')
+          +'<div>'+yn(c.rrPass)+' <b>Reward:risk ≥ 1 gate:</b> '+(c.rr==null?(c.maxPUnl?'max profit Unlimited (uncapped) vs max loss '+fmt(c.maxL,c.maxLUnl)+' — pass on structure, tail still uncapped':(c.maxLUnl?'max loss is unlimited, so there is no ratio':'— load legs / entry prices incomplete'))
             :c.rr.toFixed(2)+' (max profit '+fmt(c.maxP,c.maxPUnl)+' / max loss '+fmt(c.maxL,c.maxLUnl)+')')+(c.rrPass?'':' — FAIL: do not deploy, improve credit/width or skip')+'</div>'
           +'<div><b>Invalidation / stop level:</b> breakeven(s) '+c.bes+' · hard stop '+(c.stopAmt?'−'+formatMoney(c.stopAmt):'—')
             +(c.credit?' ('+(/3× Stop|3x Stop/.test(c.name||'')?'3× credit validated':'2× credit')+'; validated rows: use card stop)':'')+' · spot crossing BE = thesis invalid, close/adjust.</div>'
@@ -29067,7 +29020,7 @@ window.renderTradeLedger = function() {
       if(__savePaperOrig27)__savePaperOrig27.addEventListener('click',()=>{
         setTimeout(()=>revealElement27(document.getElementById('paperTradeDeck')),350);});
       function quarantine27(){
-        const bad=['section-algo','section-ai-rec','section-stress','section-quant','section-scorecards','section-paper','section-ledger'];
+        const bad=['section-algo','section-ai-rec','section-quant'];
         bad.forEach(id=>{const el=document.getElementById(id);if(!el||el.querySelector('.quarantine27'))return;
           const d=document.createElement('div');d.className='quarantine27';
           d.style.cssText='background:#fff3cd;border:1px solid #e6c200;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:12px';
@@ -32502,7 +32455,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
  function agentStatus39(){
   const host=$('#mainPanel-more')||document.body; if(!host||$('#agentStatus39'))return;
   const d=document.createElement('div');d.id='agentStatus39';d.style.cssText='margin:10px;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px';
-  d.innerHTML='<b>Continuous improve agent:</b> daily ~8:52 PM EST — design screenshot, free-AI no-login cross-check (text/screenshot provenance reported), code audit, strategy backtest, report. <b>No upload/commit without your approval; no live trading.</b> Build: adjust127 (master round: single Deploy verdict wording, PB ROI suppression, verified risk panel, 28-31 Dec observed data; adjust125 stamp consistency + ctx42 context writer fix; adjust124 tab/positions fit; stress loaded position + bad-input/clipboard fixes; risk-guidance fixes; finder110 any-DTE BE>=1500 maxP>=25k alert/load/paper; grok109 research rows; ai.js sanitize+disclaimer; server-meta freshness; layout + Load goes directly to loaded legs and payoff graph).';
+  d.innerHTML='<b>How the data stays up to date:</b> NSE closing prices are added every weekday evening (India time), after NSE publishes its file. Live quotes load while the market is open. Everything here is for paper trading; no real order is ever sent.';
   host.appendChild(d);
  }
  setTimeout(agentStatus39,1000);
@@ -33074,7 +33027,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
   function calc68(initial,finalValue,days){ var net=finalValue-initial; var roi=initial>0?net/initial*100:NaN; var ann=(initial>0&&days>0&&finalValue>=0)?(Math.pow(finalValue/initial,365/days)-1)*100:NaN; return {net:net,roi:roi,ann:ann}; }
   function annFromPerTrade68(r,hold){ if(!Number.isFinite(r)||!(hold>0)) return NaN; if(r<=-1) return -100; return (Math.pow(1+r,365/hold)-1)*100; }
   function annText68(ann,r){ if(r!=null&&r<-1) return '≤−100% (loss ≥ margin, ann. n/a)'; if(!Number.isFinite(ann)) return '—'; if(ann>999) return '>999%'; if(ann<=-100) return '−100%'; return (ann>=0?'+':'')+ann.toFixed(ann>99?0:2)+'%'; }
-  function bucket68(x,target,bench){ if(x&&/Profit Breakout.*Hedge/.test(x.name||'')) return {decision:'REVIEW',reason:'Failed its re-test (9.1% win) — not ranked'}; /* adjust115 */
+  function bucket68(x,target,bench){ if(x&&/Profit Breakout.*Hedge/.test(x.name||'')) return {decision:'DO NOT DEPLOY',reason:'Failed its re-test (9.1% win) — not ranked'}; /* adjust115 */
     if(!x||x.margin==null||!(x.margin>0)||!Number.isFinite(x.margin)||!(x.trades>0)||!(x.hold>0)||!Number.isFinite(x.profit)||!Number.isFinite(x.win)) return {decision:'DO NOT DEPLOY',reason:'insufficient data — margin unavailable, unranked, never invented'};
     if(x.profit<=0) return {decision:'DO NOT DEPLOY',reason:'Net Profit ≤ ₹0'};
     if(!(x.ann>bench)) return {decision:'DO NOT DEPLOY',reason:'annualized ≤ benchmark '+bench+'% (FD/liquid)'};
@@ -34572,6 +34525,7 @@ function sweep114(){
   var sib=b.nextElementSibling;
   if(r&&!(sib&&sib.classList&&sib.classList.contains('disabled-reason114'))){
    var sp=document.createElement('span');sp.className='disabled-reason114';sp.textContent=r;b.parentNode.insertBefore(sp,b.nextSibling);}
+  else if(r&&sib.textContent!==r)sib.textContent=r;
  });
  document.querySelectorAll('.disabled-reason114').forEach(function(sp){
   var b=sp.previousElementSibling; if(!b||!b.disabled)sp.remove();});
@@ -35255,6 +35209,9 @@ html body .main-panel details.page132.page132{grid-column:1/-1!important;width:1
 html body .main-panel details.page132.page132>summary{display:none!important}
 html body .main-panel .page132{grid-column:1/-1!important}
 html body .main-panel .jumpNav75.jumpNav75,html body #mainPanel-trade .jumpNav75.jumpNav75{display:none!important}
+html body .page132 .doc-body:not(.fit132){max-height:none!important;overflow:visible!important}
+html body .split132.split132{padding:12px 16px!important}.split132[hidden]{display:none!important}.split132>h3:first-child{margin-top:0}
+html body #calendarEvents#calendarEvents{max-height:none!important}
 .fit132{overflow:auto!important;overscroll-behavior:auto;scrollbar-width:thin}
 .fit132:focus-visible{outline:2px solid #60a5fa;outline-offset:-2px}
 
@@ -35596,6 +35553,14 @@ html body .positive.pos,html body .pos{color:var(--green)}
   var tabs={};
   function bySummary(panel,re){return all(':scope>details',panel).filter(function(d){var s=d.querySelector('summary');return s&&re.test(s.textContent)})[0]||null}
 
+  // Move the parts of a long panel under the given headings into a panel of their own.
+  function split(panel,id,titles){
+    if($(id))return $(id);if(!panel)return null;
+    var heads=all('h3',panel).filter(function(h){return titles.some(function(t){return t.test(h.textContent)})});if(!heads.length)return null;
+    var box=document.createElement('section');box.id=id;box.className='board extra split132';if(panel.dataset.tier)box.dataset.tier=panel.dataset.tier;
+    heads.forEach(function(h){var e=h,n;do{n=e.nextElementSibling;box.appendChild(e);e=n}while(e&&e.tagName!=='H3'&&e.tagName!=='HR')});
+    panel.parentNode.insertBefore(box,panel.nextSibling);return box;
+  }
   function visible(item){
     // hidden by its own rules (Beginner mode, empty state), not by us
     var off=item.classList.contains('off132');item.classList.remove('off132');
@@ -35629,6 +35594,7 @@ html body .positive.pos,html body .pos{color:var(--green)}
     if(user&&tab==='chain'){var oi=document.querySelector('[data-oi-tab][aria-pressed="true"]')||document.querySelector('[data-oi-tab]');if(oi)setTimeout(function(){oi.click()},30)}
     if(user){store(tab,t.pages[i]&&t.pages[i].name);window.dispatchEvent(new Event('resize'))}
     fitSoon();
+    if(t.pages[i]&&(document.body.getAttribute('data-main-tab')||'trade')===tab)window.dispatchEvent(new CustomEvent('section132',{detail:{tab:tab,name:t.pages[i].name}}));
   }
   function make(tab,defs,before){
     var panel=$('mainPanel-'+tab);if(!panel||tabs[tab])return;
@@ -35778,12 +35744,19 @@ html body .positive.pos,html body .pos{color:var(--green)}
   }
   function others(){
     var a=$('mainPanel-analytics'),p=$('mainPanel-paper'),m=$('mainPanel-more'),d=$('mainPanel-dashboard');
-    make('backtest',[['Backtester','#section-backtest'],['Simulator','#section-simulator'],['Charts','#section-btviz'],['Walk-forward','#section-walkfwd']]);
+    var bots=a&&bySummary(a,/Multi-Bot Engine/),more=a&&bySummary(a,/Advanced Analytics/),data=a&&bySummary(a,/NSE Chain Data/);
+    var oiPcr=split(bots,'pgOi140',[/^Market regime/,/^OI\/PCR\/Max Pain/]),rules=split(bots,'pgRules140',[/^Adjustment rules/,/^Profit-taking rules/,/^Strategy Selection Matrix/]);
+    var events=split(more,'pgEvents140',[/^Calendar Nodes/]);
+    // a drawn-by-formula volatility picture and a feed that could only connect on a developer's own computer
+    [split(more,'pgOld140',[/^IV Skew Warp/]),split(data,'pgOldFeed140',[/^Live NSE Feed/])].forEach(function(e){if(e)e.hidden=true});
+    var method=split($('section-backtest'),'pgMethod140',[/^Backtest Methodology/,/^Research Consensus/]);
+    var gone=$('run45DTEBacktestBtn');if(gone&&method&&method.contains(gone))while(gone.parentNode!==method)gone=gone.parentNode;if(gone)gone.hidden=true;
+    make('backtest',[['Backtester','#section-backtest'],['Simulator','#section-simulator'],['Charts','#section-btviz'],['Walk-forward','#section-walkfwd'],['Method and research',method]]);
     if(d)make('dashboard',[['Backtest charts','#btDashboard'],['Executive summary',d.querySelector('.exec-hero')],['Quick launch',d.querySelector('.quick-launch')]]);
     make('scenario',[['Scenario and risk','#scenarioRiskPanel'],['Stress test','#section-stress'],['Risk analytics','#section-risk'],['Margin','#section-margin'],['Sizing and regime','#section-quant'],['Your own trades','#risk127']]);
     make('optimizer',[['Optimizer leg finder','#strikeOptimizerPanel'],['Leg finder','#section-algo'],['Roll comparator','#rollComparatorPanel'],['Compare strategies','#section-compare'],['Suggestions',['#freeSuggestPanel','#section-ai-rec']]]);
-    if(a)make('analytics',[['Volatility skew','#section-skew'],['Volatility surface','#section-surface'],['Screener','#section-screener'],['Futures','#section-futures'],['Chain data and export',bySummary(a,/NSE Chain Data/)],['OI and PCR',bySummary(a,/Multi-Bot Engine/)],['Dashboard',bySummary(a,/Advanced Analytics/)],['Chart tools',bySummary(a,/Chart Enhancements/)],['Greeks',[wake('viewGreeks','tabGreeks')]],['P&L',[wake('viewPnl','tabPnl')]],['Payoff table',[wake('viewTable','tabTable')]],['Price history',[wake('viewFutures','tabFutures')]]]);
-    if(p)make('paper',[['Paper trades','#paperTradeDeck'],['Payoff','#paperPayoff67'],['Dashboard','#section-paper'],['Ledger','#section-ledger'],['Bots',bySummary(p,/Multi-Bot/)]]);
+    if(a)make('analytics',[['Volatility skew','#section-skew'],['Volatility surface','#section-surface'],['Screener','#section-screener'],['Futures','#section-futures'],['OI and PCR',oiPcr],['Events',events],['Regime backtest',more],['Bot ideas',bots],['Rules by regime',rules],['Export and compare',data],['Chart tools',bySummary(a,/Chart Enhancements/)],['Greeks',[wake('viewGreeks','tabGreeks')]],['P&L',[wake('viewPnl','tabPnl')]],['Payoff table',[wake('viewTable','tabTable')]],['Price history',[wake('viewFutures','tabFutures')]]]);
+    if(p)make('paper',[['Paper trades','#paperTradeDeck'],['Payoff','#paperPayoff67'],['Summary','#section-paper'],['Ledger','#section-ledger'],['Bots',bySummary(p,/Multi-Bot/)]]);
     if(m)make('more',[['Strategy JSON','#section-stratjson'],['Rules check',bySummary(m,/Rules Validation/)],['Guide',bySummary(m,/Education Guide/)],['Scorecards','#section-scorecards'],['About',[m.querySelector(':scope>section.board'),$('agentStatus39')]]]);
     adopt('more','About',$('agentStatus39'));
     stocks();

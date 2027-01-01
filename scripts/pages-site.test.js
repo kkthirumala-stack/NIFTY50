@@ -778,6 +778,74 @@ test('quick strike controls keep every price, and width and hedge move the right
   await page.close()
 })
 
+test('sections fill themselves with the right data when opened', async () => {
+  const page = await open(1440, 900)
+  await page.evaluate(() => {
+    window.setUserMode('advanced')
+    window.loadTemplate('Managed 1:4 Call Ratio Spread (3× Stop)')
+  })
+  await page.waitForTimeout(1000)
+  await page.click('#savePaperTradeBtn')
+  await page.waitForTimeout(1000)
+  const section = async (tab, name) => {
+    await page.evaluate((t) => window.setMainTab(t), tab)
+    await page.waitForTimeout(300)
+    await page.click(`#mainPanel-${tab} .sub132 button:text-is("${name}")`)
+    await page.waitForTimeout(500)
+    return page.evaluate((t) => document.getElementById(`mainPanel-${t}`).innerText, tab)
+  }
+  // Paper pages show the saved paper trade, not the backtest.
+  assert.match(await section('paper', 'Summary'), /Open trades\s+1\s/i)
+  assert.match(
+    await section('paper', 'Ledger'),
+    /Managed 1:4.*\s+BUY 1 × \d+ CE @ [\d.]+, SELL 4 ×/
+  )
+  // Bought for a debit here, so a stop at 3 times the credit does not exist: never "safe".
+  assert.match(
+    await section('paper', 'Bots'),
+    /Stop Loss Protector\s+NO STOP|stop level -₹[\d,]+ \(3× the credit\)/i
+  )
+  assert.match(
+    await section('scenario', 'Stress test'),
+    /NIFTY opens 5% up\s+[\d,]+\s+[\d.]+%\s+-₹/
+  )
+  assert.match(await section('scenario', 'Margin'), /Total with 15% spare\s+₹/)
+  assert.match(await section('analytics', 'Volatility surface'), /\(ATM\)/)
+  const oi = await section('analytics', 'OI and PCR')
+  assert.match(oi, /Max Pain/)
+  assert.doesNotMatch(oi, /Mean Reversion Bot/)
+  assert.doesNotMatch(await section('analytics', 'Export and compare'), /Live NSE Feed/)
+  // Periods use the strategy's own trades on NSE closes, and add up to its backtest.
+  await section('backtest', 'Walk-forward')
+  await page.click('#section-walkfwd button:text-is("Run")')
+  await page.waitForSelector('#wfResult table', { timeout: 60000 })
+  const periods = await page.evaluate(() => {
+    const own = window.lastBacktestResults.allTrades.filter(
+      (x) => x.strategy === 'Managed 1:4 Call Ratio Spread (3× Stop)'
+    )
+    const rows = [...document.querySelectorAll('#wfResult tbody tr')].map((r) =>
+      Number(r.cells[1].textContent)
+    )
+    return { rows, trades: own.length }
+  })
+  assert.equal(periods.rows.length, 3)
+  assert.equal(
+    periods.rows.reduce((x, y) => x + y, 0),
+    periods.trades
+  )
+  await section('more', 'Scorecards')
+  await page.selectOption('#scorecardStrat', 'Long Range 1:4 Call Ratio Spread')
+  await page.click('#section-scorecards button:text-is("Show Card")')
+  assert.match(await page.innerText('#scorecardResult'), /High: loss is unlimited/)
+  await page.evaluate(() => window.setMainTab('portfolio'))
+  await page.waitForTimeout(500)
+  const sums = await page.innerText('#pfSummary')
+  assert.match(sums, /P&L now:\s+~?-?₹/)
+  assert.match(sums, /Margin \(estimate\):\s+₹/)
+  assert.deepEqual(page.pageErrors, [])
+  await page.close()
+})
+
 test('graph and position rows come first, notes and figures below, no inner scrollbars', async () => {
   for (const [width, height] of [
     [1883, 873],
