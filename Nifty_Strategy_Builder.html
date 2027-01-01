@@ -9468,7 +9468,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
                   ? `keep <strong style="font-size:15px;">${formatMoney(marginEst)}</strong> est. margin blocked`
                     + ` · with +15% buffer <strong>${formatMoney(Math.round(marginEst * 1.15))}</strong>`
                   : 'margin -- (spot/entry incomplete)')
-              + ` · ${creditTxt55} · Max profit/loss: see stats strip above (same loaded legs)`
+              + ` · ${creditTxt55} · Max profit/loss: see the figures below (same loaded legs)`
               + `<div class="muted" style="font-size:10.5px;">Est. margin (SPAN-style + 3% exposure), not broker SPAN — check broker margin before ordering. Credit/debit is inside the margin figure, not extra. Per set; multiply by sets, overlapping weekly entries multiply capital.</div>`;
           }
         }
@@ -35366,6 +35366,23 @@ html body .two132.two132{display:grid!important;grid-template-columns:repeat(aut
  html body .market-bar .note132{flex-basis:100%}
  html body #strategyListItems.compact87.compact87.compact87{max-height:none!important}
 }
+/* graph and position rows first; buttons, notes, figures and chart options below them */
+html body #positionsPanel#positionsPanel:not([hidden]):not(.off132){display:flex!important;flex-direction:column}
+html body #positionsPanel>*{order:5;flex:0 0 auto;min-width:0}
+html body #positionsPanel>.panel-head{display:contents!important}
+html body #positionsPanel>.panel-head>h2{order:0;margin:0 0 8px!important}
+html body #positionsPanel>#loadedBanner99{order:0}
+html body #positionsPanel>.position-bar{order:1}
+html body #positionsPanel>.table-wrap{order:2}
+html body #positionsPanel>.panel-head>.heading-actions{order:3;margin:12px 0 8px!important;justify-content:flex-start}
+html body #positionsPanel>#ruleStrip135{order:4}
+html body #mainPanel-trade #viewPayoff#viewPayoff>.payoff-layout{order:0}
+html body #mainPanel-trade #viewPayoff#viewPayoff>.analysis-alert{order:1;margin:8px 0 0!important}
+html body #mainPanel-trade #viewPayoff#viewPayoff>.stats-strip102{order:2;margin:8px 0!important}
+html body #mainPanel-trade #viewPayoff#viewPayoff>div:first-child{order:3}
+html body #mainPanel-trade #viewPayoff#viewPayoff>.more139{order:4}
+html body #mainPanel-trade #positionsPanel#positionsPanel>#adjustmentBanner{max-height:none!important;overflow:visible!important}
+html body #mainPanel-trade #viewPayoff#viewPayoff>div:first-child{max-height:none;overflow:visible}
 </style>
 <style id="theme136">
 /* ---- theme136: one look for every tab ----
@@ -35603,11 +35620,11 @@ html body .positive.pos,html body .pos{color:var(--green)}
       e.style.setProperty('max-height',h+'px','important');
     };
     while(root.scrollHeight>limit&&rounds++<60){
-      var over=root.scrollHeight-limit,list=all(BLOCKS,panel).filter(function(e){return e.offsetParent&&e.offsetHeight>min+20&&skip.indexOf(e)<0})
+      var over=root.scrollHeight-limit,list=all(BLOCKS,panel).filter(function(e){return e.offsetParent&&!e.closest('#positionsPanel,#viewPayoff')/* never scroll inside these */&&e.offsetHeight>min+20&&skip.indexOf(e)<0})
         .sort(function(a,b){return b.offsetHeight-a.offsetHeight});
       var best=list[0];
       if(!best){ // two columns of equal height: only shrinking both helps
-        list=all(BLOCKS,panel).filter(function(e){return e.offsetParent&&e.offsetHeight>min+20});if(!list.length)break;
+        list=all(BLOCKS,panel).filter(function(e){return e.offsetParent&&!e.closest('#positionsPanel,#viewPayoff')/* never scroll inside these */&&e.offsetHeight>min+20});if(!list.length)break;
         var h1=root.scrollHeight;list.forEach(function(e){set(e,Math.max(min,Math.round(e.offsetHeight*0.9)))});skip=[];if(root.scrollHeight>=h1)break;continue;
       }
       var before=root.scrollHeight,h0=best.offsetHeight,was=best.classList.contains('fit132')?best.style.maxHeight:null;
@@ -35627,8 +35644,8 @@ html body .positive.pos,html body .pos{color:var(--green)}
     level();
     keep.forEach(function(k){k[0].scrollTop=k[1]});
   }
-  var BLOCKS=['.table-wrap','.selbt-scroll','.pg132>.col132>*','#positionsPanel','#strategyListItems','.stk-grid>*',
-    '.main-panel>.page132','.page132:not(.pg132)','.embed-wrap','#viewPayoff .payoff-layout','#btDashboard','.main-panel>section.board','.bot-grid','#tradeDecisionCard'].join(',');
+  var BLOCKS=['.table-wrap','.selbt-scroll','.pg132>.col132>*','#strategyListItems','.stk-grid>*',
+    '.main-panel>.page132','.page132:not(.pg132)','.embed-wrap','#btDashboard','.main-panel>section.board','.bot-grid','#tradeDecisionCard'].join(',');
   document.addEventListener('keydown',function(e){var b=e.key==='Escape'&&document.querySelector('#strategyInfoPanel .close139');if(b)b.click()});
   window.__layout132={fit:fit,show:show,tabs:tabs};
 
