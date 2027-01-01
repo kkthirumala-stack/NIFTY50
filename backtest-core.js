@@ -525,6 +525,21 @@
     return { days, spot, traded, quotes, expiries, monthly, first: days[0], last: days.at(-1) }
   }
 
+  // Breakeven of 1 call bought and n sold higher, with any calls bought above them.
+  // legs: { action, strike, qty, entry }
+  function ratioBreakeven(legs) {
+    const sold = legs.find((l) => l.action === 'SELL')
+    const low = legs.find((l) => l.action === 'BUY' && l.strike < sold.strike)
+    const credit = legs.reduce((n, l) => n + (l.action === 'BUY' ? -1 : 1) * l.entry * l.qty, 0)
+    return { credit, at: sold.strike + (credit + sold.strike - low.strike) / (sold.qty - 1) }
+  }
+  // Is the breakeven, before any hedge, this far above the spot price?
+  function ratioInRange(legs, spot, [low, high]) {
+    const sold = legs.find((l) => l.action === 'SELL')
+    const { credit, at } = ratioBreakeven(legs.filter((l) => l.strike <= sold.strike))
+    return credit > 0 && at / spot - 1 >= low && at / spot - 1 <= high
+  }
+
   const grid50 = (x) => Math.floor(x / 50 + 0.5) * 50
 
   function realTrade(real, spec) {
@@ -552,6 +567,28 @@
     })
     if (book.some((l) => l.entry === null)) return null
     const sign = (l) => (l.action === 'BUY' ? 1 : -1)
+    // Judged before the hedge: a hedge moves breakeven closer.
+    if (spec.evenRange && !ratioInRange(book, real.spot.get(entry), spec.evenRange)) return null
+    let even = spec.buyBack ? ratioBreakeven(book).at : Infinity
+    if (spec.buyBack) {
+      // The calls bought back, and the hedge sold with them, are lines of their own.
+      const i = book.findIndex((l) => l.action === 'SELL')
+      const sold = book[i]
+      book.splice(i, 1, { ...sold, qty: 1 }, { ...sold, qty: sold.qty - 1, early: true })
+      book.forEach((l) => {
+        if (l.action === 'BUY' && l.strike > sold.strike) l.early = true
+      })
+    }
+    // One order for lines with the same strike and side.
+    const legsOf = (lines) =>
+      lines.reduce((out, l) => {
+        const same = out.find(
+          (o) => o.strike === l.strike && o.type === l.type && o.action === l.action
+        )
+        if (same) same.qty += l.qty
+        else out.push({ ...l })
+        return out
+      }, [])
     const flip = (l, value) => ({ ...l, action: l.action === 'BUY' ? 'SELL' : 'BUY', entry: value })
     const cost = (orders, iso) =>
       orders.length
@@ -566,7 +603,8 @@
             0
           )
         : 0
-    let paid = cost(book, entry)
+    const orders0 = spec.buyBack ? legsOf(book) : book
+    let paid = cost(orders0, entry)
     const credit = Math.abs(book.reduce((n, l) => n + sign(l) * l.entry * l.qty, 0)) * lotSize
     const stop = spec.stopLossPct ? (credit * spec.stopLossPct) / 100 : Infinity
     const goal = spec.pt ? (credit * spec.pt) / 100 : Infinity
@@ -574,6 +612,7 @@
     const k2 = book.find((l) => l.action === 'SELL' && l.type === 'CE')?.strike
     let rule = (spec.conditionalLegs || [])[0] || null
     let addedOn = null
+    let boughtBackOn = null
     const expectedMove = (iso) => {
       const at = grid50(real.spot.get(iso))
       const ends = ['CE', 'PE'].map((type) => mark(iso, type, at))
@@ -588,7 +627,7 @@
         spot = real.spot.get(iso)
       const marks = book.map((l) => mark(iso, l.type, l.strike))
       if (marks.some((m) => m === null)) continue
-      const prices = marks.map((m) => m.price)
+      const prices = marks.map((m, j) => book[j].closed ?? m.price)
       const gross =
         book.reduce((n, l, j) => n + sign(l) * (prices[j] - l.entry) * l.qty, 0) * lotSize
       daily.push({ iso, spot, prices, gross })
@@ -603,9 +642,10 @@
                 ? `${exitDte}-DTE exit`
                 : null
       if (reason) {
-        const orders = book
+        const left = book
           .map((l, j) => flip(l, prices[j]))
-          .filter((l) => !(iso >= expiry && l.entry === 0))
+          .filter((l) => l.closed === undefined && !(iso >= expiry && l.entry === 0))
+        const orders = spec.buyBack ? legsOf(left) : left
         const costs = paid + cost(orders, iso)
         return {
           expiry,
@@ -620,7 +660,18 @@
           pnl: gross - costs,
           daily,
           addedOn,
+          ...(spec.buyBack ? { boughtBackOn } : {}),
         }
+      }
+      if (spot >= even) {
+        const now = book.filter((l) => l.early)
+        paid += cost(
+          now.map((l) => flip(l, prices[book.indexOf(l)])),
+          iso
+        )
+        now.forEach((l) => (l.closed = prices[book.indexOf(l)]))
+        boughtBackOn = iso
+        even = Infinity
       }
       if (!rule) continue
       const w = rule.when || {},
@@ -2537,6 +2588,8 @@
     realMark,
     realHistory,
     realTrade,
+    ratioBreakeven,
+    ratioInRange,
     quotesFromSnapshots,
     reanchorLegs,
     generateWeeklyExpiries,

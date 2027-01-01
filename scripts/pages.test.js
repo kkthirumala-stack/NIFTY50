@@ -342,7 +342,7 @@ test('all served pages load without JS errors and render sigma ranges', async ()
         { timeout: 30000 }
       )
       const mainCatalogue = await page.evaluate(() => window.__NIFTY_STRATEGY_CATALOGUE())
-      assert.equal(mainCatalogue.length, 7)
+      assert.equal(mainCatalogue.length, 8)
       assert.ok(!mainCatalogue.some((item) => /Canvas/.test(item.name)))
 
       // Offline regression: a failed NSE request must not block a normal

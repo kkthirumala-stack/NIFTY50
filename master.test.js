@@ -165,7 +165,7 @@ test('master event seeds: only audit-verified dates, budget expected-not-officia
 test('master pages: dashboard, crosshair helper, dead items removed, disclosures', () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8')
   const classic = read('Nifty_Strategy_Builder.html')
-  assert.match(classic, /Backtest Dashboard \(Power BI-style\)/)
+  assert.match(classic, /Results by strategy/)
   assert.match(classic, /Power BI pack: trades CSV/)
   assert.match(classic, /attachCrosshair/)
   assert.doesNotMatch(classic, /mcDistributionChart/)
