@@ -221,6 +221,8 @@ RULE = {
     "Standard": (300, 700, 4),
     "More premium": (400, 800, 5),
 }
+# Shapes the position finder may offer, each with its own history.
+FINDER = [(a, a + w, n) for a in range(0, 601, 100) for w in (300, 400, 500, 600) for n in (3, 4, 5)]
 GAP = (0.035, 0.05)
 
 
@@ -252,7 +254,7 @@ def rule_trade(m, expiry, day, long_off, short_off, sold, gap=GAP, adjust=True):
     if credit <= 0 or (gap and not gap[0] <= even / spot - 1 <= gap[1]):
         return None
     book = [(1, low, a), (-sold, high, b)]
-    paid, adjusted = costs([(1, a), (-sold, b)], day), False
+    paid, banked, adjusted = costs([(1, a), (-sold, b)], day), 0.0, False
     for now in m.days[m.at[day] + 1 :]:
         marks = [m.price(now, expiry, "CE", k) for _, k, _ in book]
         if None in marks:
@@ -260,11 +262,12 @@ def rule_trade(m, expiry, day, long_off, short_off, sold, gap=GAP, adjust=True):
         if now >= expiry:
             gross = sum(q * (v - p) * LOT for (q, _, p), v in zip(book, marks))
             orders = [(-q, v) for (q, *_), v in zip(book, marks) if v]
-            return day, gross - paid - costs(orders, now), adjusted
+            return day, banked + gross - paid - costs(orders, now), adjusted
         if adjust and not adjusted and m.spot[now] >= even:
             adjusted = True
             paid += costs([(sold - 1, marks[1])], now)
-            book.append((sold - 1, high, marks[1]))
+            banked = (sold - 1) * (b - marks[1]) * LOT
+            book[1] = (-1, high, b)
     return None
 
 
@@ -390,6 +393,9 @@ def main(args):
     out["rule"]["Standard, over 5% away"] = rule_row(m, RULE["Standard"], gap=(GAP[1], 1))
     out["rule"]["Standard, never adjusted"] = rule_row(m, RULE["Standard"], adjust=False)
     if "--json" in args:
+        rows = {"/".join(map(str, shape)): rule_row(m, shape) for shape in FINDER}
+        # Offer only shapes with 100+ trades, a t-score of 2 and a profit in both halves.
+        out["finder"] = {k: v for k, v in rows.items() if v["all"]["n"] >= 100 and v["t_expiry"] >= 2 and min(v["chosen_on"]["total"], v["judged_on"]["total"]) > 0}
         print(json.dumps(out, ensure_ascii=False))
         return
 

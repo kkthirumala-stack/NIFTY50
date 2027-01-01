@@ -450,6 +450,8 @@ const STATIC_TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.csv': 'text/csv; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.woff2': 'font/woff2',
+  '.css': 'text/css; charset=utf-8',
 }
 const PUBLIC_ASSETS = new Set([
   'payoff-math.js',
@@ -459,6 +461,11 @@ const PUBLIC_ASSETS = new Set([
   'chain-data-daily.csv',
   'libs/chart.umd.min.js',
   'libs/tailwind-play.min.js',
+  'libs/theme.css',
+  'libs/fonts/plex-400.woff2',
+  'libs/fonts/plex-600.woff2',
+  'libs/fonts/plex-rupee-400.woff2',
+  'libs/fonts/plex-rupee-600.woff2',
 ])
 
 function acceptsGzip(request) {

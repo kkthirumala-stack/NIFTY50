@@ -58,14 +58,19 @@ back three of the four sold calls.
 
 | Version                          | Trades | Won   | Total      | Worst trade | Worst expiry | t by expiry |
 | -------------------------------- | ------ | ----- | ---------- | ----------- | ------------ | ----------- |
-| Calmer (+300/+700, sell 3)       | 132    | 84.1% | ₹13,29,525 | −₹79,103    | −₹1,42,801   | 3.60        |
-| Standard (+300/+700, sell 4)     | 129    | 81.4% | ₹20,94,225 | −₹95,873    | −₹2,19,050   | 3.35        |
-| More premium (+400/+800, sell 5) | 133    | 84.2% | ₹25,54,551 | −₹1,41,183  | −₹2,93,063   | 3.32        |
-| Standard, over 5% away           | 11     | 27.3% | −₹2,43,672 | −₹1,03,112  | −₹1,80,156   | −1.03       |
-| Standard, never adjusted         | 129    | 87.6% | ₹12,30,938 | −₹3,95,214  | −₹13,47,619  | 0.75        |
+| Calmer (+300/+700, sell 3) | 132 | 84.1% | ₹13,39,310 | −₹79,103 | −₹1,39,201 | 3.66 |
+| Standard (+300/+700, sell 4) | 129 | 81.4% | ₹21,09,101 | −₹95,873 | −₹2,13,697 | 3.4 |
+| More premium (+400/+800, sell 5) | 133 | 84.2% | ₹25,72,215 | −₹1,41,183 | −₹2,86,204 | 3.37 |
+| Standard, over 5% away | 11 | 27.3% | −₹2,37,762 | −₹1,02,299 | −₹1,78,807 | −1.01 |
+| Standard, never adjusted | 129 | 87.6% | ₹12,30,938 | −₹3,95,214 | −₹13,47,619 | 0.75 |
 
 - Adjusting one day late cut the unfiltered total from ₹18.7 to ₹15.2 lakh
   (closing everything). The rule needs same-day action.
 - Strikes, limit and adjustment were all picked on these trades. 23 of the 129
   were adjusted, and most of the benefit came from two rallies.
 - Trades overlap, up to nine at once, so t-scores count expiries, not trades.
+- `scripts/validate-breakeven-rule.js` is a second engine that shares no code with the
+  study. It agrees to the rupee, and found that the study had charged expiry costs on
+  calls already bought back; the figures above include that fix.
+- The position finder offers 30 of 84 shapes: 100+ trades, t of 2 or more, and a profit
+  both before and after July 2025.
