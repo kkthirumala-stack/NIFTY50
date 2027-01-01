@@ -194,6 +194,10 @@ test('loading one optimizer result keeps its price and leaves the others usable'
   }))
   assert.equal(after.off, 0, 'the other results can still be loaded')
   assert.equal(after.legs, 2)
+  const box = page.locator('#loadedBanner99')
+  assert.equal(await box.isVisible(), true)
+  await page.evaluate(() => document.querySelector('[data-strike-control="shift:50"]').click())
+  assert.equal(await box.isVisible(), false, 'no box with the strikes as they were')
   assert.ok(after.money.includes(credit(row)), `${credit(row)} in the position`)
   assert.deepEqual(page.pageErrors, [])
   await page.close()
@@ -725,6 +729,51 @@ test('one click on a strategy loads the monthly expiry, its legs and the payoff 
   assert.ok(graph.x >= legs.x + legs.width, 'graph to the right of the positions')
   await cards.filter({ hasText: '+300/+700' }).getByRole('button', { name: 'Details' }).click()
   assert.match(await page.textContent('#strategyInfoPanel'), /3,84,172/)
+  assert.deepEqual(page.pageErrors, [])
+  await page.close()
+})
+
+test('quick strike controls keep every price, and width and hedge move the right legs', async () => {
+  const page = await open(1440, 900)
+  await page.evaluate(() => window.setUserMode('advanced'))
+  const press = async (control) => {
+    await page.click(`[data-strike-control="${control}"]`)
+    await page.waitForTimeout(400)
+    return page.evaluate(() => ({
+      strikes: [...document.querySelectorAll('#legsBody .strike-select')].map((e) => +e.value),
+      entries: [...document.querySelectorAll('#legsBody .entry-price-input')].map((e) => +e.value),
+      profit: document.getElementById('mMaxProfit').textContent,
+      rule: document.getElementById('ruleStrip135').textContent,
+      note: document.getElementById('adjustmentBanner').style.display,
+    }))
+  }
+  const load = async (name) => {
+    await page.evaluate((n) => window.loadTemplate(n), name)
+    await page.waitForTimeout(800)
+    return page.$$eval('#legsBody .strike-select', (all) => all.map((e) => +e.value))
+  }
+  const [low, high] = await load('Managed 1:4 Call Ratio Spread (3× Stop)')
+  for (const [control, want] of [
+    ['shift:50', [low + 50, high + 50]],
+    ['shift:-50', [low, high]],
+    ['width:50', [low, high + 50]],
+    ['width:-50', [low, high]],
+    ['hedge:50', [low, high]], // nothing bought beyond the sold calls
+  ]) {
+    const got = await press(control)
+    assert.deepEqual(got.strikes, want, control)
+    assert.ok(
+      got.entries.every((v) => v > 0),
+      `${control}: ${got.entries}`
+    )
+    assert.match(got.profit, /₹[\d,]+/, control)
+    assert.match(got.rule, /Breakeven rule: /, control)
+    if (control !== 'hedge:50') assert.equal(got.note, 'none', 'the old strategy note is gone')
+  }
+  const wing = await load('Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)')
+  const closer = await press('hedge:-50')
+  assert.deepEqual(closer.strikes, [wing[0], wing[1], wing[2] - 50])
+  assert.ok(closer.entries.every((v) => v > 0))
   assert.deepEqual(page.pageErrors, [])
   await page.close()
 })

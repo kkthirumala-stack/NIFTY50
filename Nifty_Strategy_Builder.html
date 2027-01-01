@@ -3313,7 +3313,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
             <div class="builder-step" data-builder-step="paper"><span class="num">5</span><span class="label">Paper trade</span></div>
           </nav>
           <div class="strike-controls" id="strikeControls" aria-label="Quick strike controls">
-            <strong>Quick strike controls</strong><span class="group-label">Shift</span><button class="btn small ghost" type="button" data-strike-control="shift:-50">−50</button><button class="btn small ghost" type="button" data-strike-control="shift:50">+50</button><span class="group-label">Width</span><button class="btn small ghost" type="button" data-strike-control="width:-50">Narrow</button><button class="btn small ghost" type="button" data-strike-control="width:50">Widen</button><span class="group-label">Hedge</span><button class="btn small ghost" type="button" data-strike-control="hedge:-50">Closer</button><button class="btn small ghost" type="button" data-strike-control="hedge:50">Farther</button><span class="muted" style="font-size:10px;">Changes strikes, clears stale premiums, and marks the setup custom.</span>
+            <strong>Quick strike controls</strong><span class="group-label">Shift</span><button class="btn small ghost" type="button" data-strike-control="shift:-50">−50</button><button class="btn small ghost" type="button" data-strike-control="shift:50">+50</button><span class="group-label">Width</span><button class="btn small ghost" type="button" data-strike-control="width:-50">Narrow</button><button class="btn small ghost" type="button" data-strike-control="width:50">Widen</button><span class="group-label">Hedge</span><button class="btn small ghost" type="button" data-strike-control="hedge:-50">Closer</button><button class="btn small ghost" type="button" data-strike-control="hedge:50">Farther</button><span class="muted" style="font-size:10px;">Moves the strikes and updates their prices. Tested results no longer apply.</span>
             <button class="btn small ghost" type="button" onclick="loadAtWall139()" title="Moves the strikes so breakeven sits at the call strike with most open interest. Those strikes were not backtested.">Breakeven at call-OI wall (untested)</button>
           </div>
           <div id="adjustmentBanner" style="display:none; padding:9px 13px; background:var(--amber-soft); border-bottom:1px solid #efdcb4; color:var(--amber); font-size:11.5px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
@@ -8563,29 +8563,41 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const options = state.legs.filter((l) => l.type !== 'FUT');
         if (!options.length) { toast('Strike controls apply to option legs; futures legs stay unchanged.'); return; }
         const strikes = state.chain?.strikes || [];
-        const original = state.activeTemplateName || 'current strategy';
+        const original = state.activeTemplateName;
+        const at = (l) => Number(l.strike), out = (l) => l.type === 'CE' ? 1 : -1;
+        let steps; // how far each leg moves, in points
         if (mode === 'shift') {
-          options.forEach((l) => { l.strike = snapToChainStrike(Number(l.strike) + amount, strikes); });
+          steps = options.map(() => amount);
         } else if (mode === 'width') {
-          options.forEach((l) => {
-            const direction = Number(l.strike) >= spot ? 1 : -1;
-            l.strike = snapToChainStrike(Number(l.strike) + direction * amount, strikes);
+          // Calls and puts: move them apart. One type only: the strike nearest
+          // NIFTY stays and the others move away from it.
+          const near = options.reduce((a, l) => Math.abs(at(l) - spot) < Math.abs(at(a) - spot) ? l : a);
+          const both = options.some((l) => l.type !== near.type);
+          steps = options.map((l) => amount * (both ? out(l) : Math.sign(at(l) - at(near))));
+        } else {
+          // A hedge is an option bought beyond the furthest one sold.
+          steps = options.map((l) => {
+            const sold = options.filter((x) => x.type === l.type && x.action === 'SELL');
+            return l.action === 'BUY' && sold.length && sold.every((x) => (at(l) - at(x)) * out(l) > 0) ? amount * out(l) : 0;
           });
-        } else if (mode === 'hedge') {
-          const byType = ['CE', 'PE'];
-          byType.forEach((type) => {
-            const legs = options.filter((l) => l.type === type);
-            if (!legs.length) return;
-            const wing = legs.reduce((far, l) => Math.abs(Number(l.strike) - spot) > Math.abs(Number(far.strike) - spot) ? l : far, legs[0]);
-            const direction = Number(wing.strike) >= spot ? 1 : -1;
-            wing.strike = snapToChainStrike(Number(wing.strike) + direction * amount, strikes);
-          });
+          if (!steps.some(Boolean)) { toast('No hedge to move: this position has no bought option beyond the ones sold.'); return; }
         }
-        options.forEach((l) => { l.entryPrice = null; l.entryPriceSource = null; l.entryPriceTyped = false; l.entryPriceManual = false; });
-        state.activeTemplateName = null;
-        state.templateDowngradeNote = `${mode} control applied to ${original}; re-price the modified legs before backtesting.`;
+        const next = options.map((l, n) => steps[n] ? snapToChainStrike(at(l) + steps[n], strikes) : at(l));
+        if (next.every((k, n) => k === at(options[n]))) { toast('Nothing to change: there is no other strike to move to.'); return; }
+        const crossed = options.some((a, n) => options.some((b, m) => a.type === b.type && at(a) < at(b) && next[n] >= next[m]));
+        if (crossed) { toast('Not changed: two strikes would meet or cross.'); return; }
+        clearSelectedStrategy();
+        let unpriced = 0;
+        options.forEach((l, n) => {
+          if (next[n] === at(l)) return;
+          l.strike = next[n];
+          l.entryPrice = null; l.entryPriceSource = null; l.entryPriceTyped = false; l.entryPriceManual = false;
+          if (!repriceLegEntry(l, true)) unpriced++;
+          ensureLegChain(l);
+        });
+        if (original) state.templateDowngradeNote = `${mode} control applied to ${original}; its tested results no longer apply.`;
         renderAll();
-        toast(`${mode[0].toUpperCase() + mode.slice(1)} applied: strikes changed by ${Math.abs(amount)} points. Entry prices cleared for re-pricing.`);
+        toast(`Strikes moved by ${Math.abs(amount)} points. ${unpriced ? 'Some prices are not available yet: press Refresh NSE data.' : 'Entry prices updated.'}`);
       }
       document.getElementById('strikeControls')?.addEventListener('click', (event) => {
         const btn = event.target.closest ? event.target.closest('[data-strike-control]') : null;
@@ -9297,6 +9309,9 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         if (typeof window.updateScenarioCaption === 'function') window.updateScenarioCaption();
         const banner = $('#adjustmentBanner');
         if (banner) banner.style.display = 'none';
+        // The "legs loaded" box lists the strikes as loaded, not as edited.
+        const loaded = $('#loadedBanner99');
+        if (loaded) loaded.style.display = 'none';
         // A hand-edited position is no longer the loaded template: the
         // "Strategy X loaded" prompt and any batch-execution state must
         // not keep claiming the old row (e.g. "24-Leg loaded").
@@ -15593,7 +15608,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
       // Same strategy, strikes moved so breakeven sits at the call strike with most open interest.
       window.loadAtWall139 = () => {
         const t = allSetups().find((x) => x.name === state.activeTemplateName);
-        if (!t || !(t.callOiBE || anchor14For53(t))) { toast('Load a 1:4 strategy first.'); return; }
+        if (!t || !(t.callOiBE || anchor14For53(t))) { toast('This works on a saved 1:4 strategy, not edited legs. Click one in the strategies row first.'); return; }
         state.useWall139 = true;
         try { window.loadTemplate(t.name); } finally { state.useWall139 = false; }
       };
@@ -35121,6 +35136,7 @@ window.__OPT138={"shapes":{"0/400/2/0":[106,73.6,-47010,-48831,5723,[15210,19523
     var legs=a.legs(),spot=a.spot(),button='<button type="button" class="btn small" id="stripFind135">Find best position</button>',cls='none',html;
     var r=(legs.length===2||legs.length===3)&&ratio({status:'open',positions:legs,expiry:legs[0].expiry});
     if(!legs.length)html='<strong>Breakeven rule.</strong> Load a position to check it, or let the rule find one.';
+    else if(legs.some(function(x){return !(Number(x.entryPrice)>0)}))html='<strong>Breakeven rule.</strong> Waiting for entry prices. Press Reprice all, or type them in.';
     else if(!r||!(spot>0))html='<strong>Breakeven rule.</strong> This position is not 1 call bought against 2 or more sold higher, so the rule does not apply to it.';
     else{
       var b=legs.filter(function(x){return x.action==='BUY'&&Number(x.strike)<r.sold})[0],s=legs.filter(function(x){return x.action==='SELL'})[0],days=a.dte(s.expiry),atm=Math.floor(spot/50+0.5)*50;
