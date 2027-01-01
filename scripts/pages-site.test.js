@@ -567,3 +567,36 @@ test('trade signal: buying back banks the loss and the optimizer preset runs', a
   assert.match(out.result, /strike sets|No optimizer candidate/)
   await page.close()
 })
+
+test('loaded position shows the breakeven rule, and the finder offers only positions in range', async () => {
+  const page = await open(1440, 900)
+  await page.waitForFunction(() => window.__ruleApi135?.spot() > 0 && window.__rule135)
+  const out = await page.evaluate(() => {
+    const a = window.__ruleApi135
+    const atm = Math.floor(a.spot() / 50 + 0.5) * 50
+    const expiry = window.__rule135.pick(a.expiries(), a.dte) || a.expiries().at(-1)
+    const text = () => document.querySelector('#ruleStrip135>div').textContent
+    a.load({ k1: atm + 300, k2: atm + 700, n: 4 }, expiry, true)
+    const ratio = text()
+    a.load({ k1: atm + 300, k2: atm + 700, n: 1 }, expiry, true)
+    const spread = text()
+    const real = a.price
+    a.price = (k) => ({ price: Math.max(5, 420 - (k - atm) * 0.42) })
+    const found = window.__rule135.find({ spot: a.spot(), expiry }, 'premium')
+    a.price = real
+    return { ratio, spread, found }
+  })
+  assert.match(out.ratio, /^Breakeven rule: (take|wait|skip|adjust)\./)
+  assert.match(out.spread, /does not apply/)
+  assert.ok(out.found.seen >= out.found.fit)
+  for (const r of out.found.rows) {
+    assert.ok(r.gap >= 0.035 && r.gap <= 0.05, String(r.gap))
+    assert.ok(Math.abs(r.premium - r.n * (r.credit / r.n) * 65) < 1)
+  }
+  const sorted = out.found.rows.map((r) => r.premium)
+  assert.deepEqual(
+    sorted,
+    [...sorted].sort((x, y) => y - x)
+  )
+  await page.close()
+})

@@ -49,6 +49,31 @@ test('real-price panel figures come from the research script', (t) => {
       ],
       name
     )
+  const found = JSON.parse(/window\.__FIND135=(\{.*?\});\n/.exec(html)[1])
+  assert.deepEqual(
+    found,
+    Object.fromEntries(
+      Object.entries(out.finder).map(([k, s]) => [
+        k,
+        [...['n', 'win', 'total', 'worst'].map((f) => s.all[f]), s.worst_expiry],
+      ])
+    )
+  )
+  // A second engine that shares no code must agree to the rupee.
+  const { run } = require('./scripts/validate-breakeven-rule.js')
+  for (const [name, ...shape] of [
+    ['Calmer', 300, 700, 3],
+    ['Standard', 300, 700, 4],
+    ['More premium', 400, 800, 5],
+  ]) {
+    const rows = run(...shape)
+    const pnl = rows.map((r) => r[1])
+    const s = out.rule[name]
+    assert.equal(rows.length, s.all.n, name)
+    assert.ok(Math.abs(pnl.reduce((a, b) => a + b, 0) - s.all.total) < 2, name + ' total')
+    assert.ok(Math.abs(Math.min(...pnl) - s.all.worst) < 2, name + ' worst')
+    assert.equal(rows.filter((r) => r[2]).length, s.adjusted, name + ' adjusted')
+  }
   // Claims made in the panel's text.
   for (const [name, s] of Object.entries(out.current)) {
     if (name.startsWith('Canvas A1 ')) assert.equal(s.all.n, 5)

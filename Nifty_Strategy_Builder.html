@@ -12335,7 +12335,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
       /* build135: what the Trade signal section may read and do. Paper only. */
       const ruleLegs135 = (c, expiry) => [createLeg('BUY', 'CE', c.k1, 1, expiry), createLeg('SELL', 'CE', c.k2, c.n, expiry)];
       window.__ruleApi135 = {
-        spot: () => getSpot(), lot: () => number($('#lotSize').value) || 65, expiries: () => state.expiries || [], dte: (e) => expiryDte(e),
+        legs: () => state.legs.map((l) => ({ ...l, expiry: legExpiry(l) })), spot: () => getSpot(), lot: () => number($('#lotSize').value) || 65, expiries: () => state.expiries || [], dte: (e) => expiryDte(e),
         live: () => chainIsLive(), price: (strike, expiry) => entryPriceFor({ type: 'CE', action: 'BUY', strike, qty: 1, expiry }),
         need: (expiry) => ensureLegChain({ type: 'CE', expiry }), trades: () => state.paperTrades || [], toast: (t) => toast(t),
         load(c, expiry, quiet) {
@@ -16073,7 +16073,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
             : '';
           const pd55 = perDay55(t);
           const isBest55 = best55 && best55.name === t.name;
-          const pdHtml55 = pd55 ? `<span style="font-weight:800;color:${isBest55 ? '#15803d' : '#dc2626'};" title="Stored avg profit/day = stored total / trades / ${pd55.hold}d hold (${pd55.measure}); per set, overlapping entries multiply capital">${isBest55 ? (best55.deployable ? '★ BEST PER-DAY ' : '★ BEST PER-DAY (not deployable today) ') : ''}${pd55.perDay >= 0 ? '+' : ''}${formatMoney(Math.round(pd55.perDay))}/day</span>` : '';
+          const pdHtml55 = pd55 ? `<span class="${pd55.perDay >= 0 ? 'pos' : 'neg'}" style="font-weight:800;" title="Stored avg profit/day = stored total / trades / ${pd55.hold}d hold (${pd55.measure}); per set, overlapping entries multiply capital">${isBest55 ? (best55.deployable ? '★ BEST PER-DAY ' : '★ BEST PER-DAY (not deployable today) ') : ''}${pd55.perDay >= 0 ? '+' : ''}${formatMoney(Math.round(pd55.perDay))}/day</span>` : '';
           const expanded71 = state.expandedStrategyName71 === t.name;
           const detail71 = expanded71 ? `<div class="strategy-detail71" role="region" aria-label="Details for ${escHtml66(t.name)}">${infoHtml(t, isBucket, groupKey || (isBucket ? '' : 'library')).replace('sl-name-text','sl-detail-name71')}</div>` : '';
           return `<div class="strategy-tag strategy-list-row ${sel}${expanded71 ? ' expanded71' : ''}" role="option" aria-selected="${sel === 'selected'}" aria-expanded="${expanded71}" tabindex="0" style="border-left:4px solid ${isBest55 ? '#16a34a' : '#dc2626'};${isBest55 ? 'background:rgba(34,197,94,0.14);' : 'background:rgba(239,68,68,0.05);'}" title="${escHtml66(t.name)} — click to ${expanded71 ? 'collapse' : 'expand'} details, double-click to load"
@@ -16115,7 +16115,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           const worstCell = (worst != null) ? `<div class="sl-stat"><div class="v ${worstIsWin ? 'pos' : 'neg'}">${formatMoney(worst)}${ratio != null ? `<span class="sl-ratio ${ratio >= 1 ? 'ratio-good' : 'ratio-bad'}" title="Reward-to-worst-loss: ${isBucket ? 'after full costs (no income tax) P&L' : 'rolling P&L'} ÷ worst loss — above 1.0x the total profit exceeds the worst single trade.">${ratio.toFixed(2)}x reward/worst</span>` : ''}</div><div class="k">${worstIsWin ? 'Smallest Win' : 'Worst Loss'} (${isBucket ? (t.measureShort || '45-DTE') : 'rolling'})</div></div>` : '';
           const pdInfo55 = perDay55(t);
           const isBestInfo55 = best55 && best55.name === t.name;
-          const perDayCell55 = pdInfo55 ? `<div class="sl-stat" style="border:2px solid ${isBestInfo55 ? '#16a34a' : '#dc2626'};background:${isBestInfo55 ? 'rgba(34,197,94,0.14)' : 'rgba(239,68,68,0.06)'};"><div class="v" style="color:${isBestInfo55 ? '#15803d' : '#dc2626'};">${pdInfo55.perDay >= 0 ? '+' : ''}${formatMoney(Math.round(pdInfo55.perDay))}/day</div><div class="k">${isBestInfo55 ? (best55.deployable ? '★ BEST TO DEPLOY — avg profit/day' : '★ BEST PER-DAY — NOT deployable today (gate)') : 'Avg profit/day (not best)'} (${pdInfo55.measure}, ${pdInfo55.hold}d hold, per set)</div></div>` : '';
+          const perDayCell55 = pdInfo55 ? `<div class="sl-stat" style="border:2px solid ${isBestInfo55 ? '#16a34a' : '#dc2626'};background:${isBestInfo55 ? 'rgba(34,197,94,0.14)' : 'rgba(239,68,68,0.06)'};"><div class="v ${pdInfo55.perDay >= 0 ? 'pos' : 'neg'}">${pdInfo55.perDay >= 0 ? '+' : ''}${formatMoney(Math.round(pdInfo55.perDay))}/day</div><div class="k">${isBestInfo55 ? (best55.deployable ? '★ BEST TO DEPLOY — avg profit/day' : '★ BEST PER-DAY — NOT deployable today (gate)') : 'Avg profit/day (not best)'} (${pdInfo55.measure}, ${pdInfo55.hold}d hold, per set)</div></div>` : '';
           const stats = (pnlCell || winCell) ? `<div class="sl-stats">${pnlCell}${winCell}${tradeCell}${worstCell}${perDayCell55}</div>` : '';
           // Win-rate bar on the visible row. Rolling for library rows,
           // 45-DTE for validated bucket rows — the measure is labelled on
@@ -17006,6 +17006,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         // visible in the console via console.warn.
         try {
           guardedRender(renderLegs, 'renderLegs');
+          guardedRender(() => window.__rule135?.strip(), 'rule strip');
           // Round 7: the strategy list is state-derived (the selected ring
           // follows state.activeTemplateName), so it refreshes with every
           // renderAll — a template load shows its ring immediately and a
@@ -23108,7 +23109,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         const pcr = getPCR();
         const maxPain = getMaxPain();
         const spot = getSpot();
-        const distToMaxPain = maxPain ? spot - maxPain : 0;
+        const distToMaxPain = maxPain ? Math.round((spot - maxPain) * 100) / 100 : 0;
 
         // Update UI
         $('#regimeSelect').value = regime;
@@ -23558,7 +23559,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         // to be written only by Run All Bots, which died on a null VIX before
         // reaching them. (runAIBots writes the same text and additionally
         // wires the action buttons.) (5 Dec 2026.)
-        const distToMaxPain = maxPain ? spot - maxPain : 0;
+        const distToMaxPain = maxPain ? Math.round((spot - maxPain) * 100) / 100 : 0;
         if (highestPut) {
           const putOiChg = highestPut.putChgOi >= 0 ? '+' : '';
           $('#putOIAnalysis').innerHTML = `Strongest support. ${putOiChg}${formatOi(highestPut.putChgOi)} OI change today. ${highestPut.putChgOi > 0 ? '🟢 Fresh put writing (bullish)' : '🔴 Put unwinding (bearish)'}. PCR ${pcr > 1.2 ? '>1.2 (put-OI heavy, heuristic)' : pcr < 0.8 ? '<0.8 (call-OI heavy, heuristic)' : 'neutral (heuristic)'}.`;
@@ -34924,6 +34925,10 @@ window.__REAL134={"listed":[34,147],"current":{"+300/+700 (3× stop)":[33,84.8,3
 #rule135 table{width:100%;font-size:12.5px;border-collapse:collapse}#rule135 th,#rule135 td{padding:6px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--border,#cbd5e1)}
 #rule135 th:first-child,#rule135 td:first-child{text-align:left}
 #rule135 .alert135{border:1px solid currentColor;border-radius:8px;padding:8px 10px;margin:0 0 8px;font-size:13px}
+#ruleStrip135{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;margin:0 0 10px;padding:10px 12px;border:1px solid var(--border,#cbd5e1);border-left:4px solid currentColor;border-radius:8px;font-size:13px;line-height:1.5}
+#ruleStrip135>div{color:var(--text,#0f172a)}#ruleStrip135.take{color:#15803d}#ruleStrip135.wait{color:#b45309}#ruleStrip135.skip{color:#b91c1c}#ruleStrip135.none{color:var(--border-strong,#94a3b8)}
+#rule135 .find135{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 8px;font-size:13px}#rule135 .find135 label{margin:0;align-items:center}
+@media(max-width:700px){#ruleStrip135{grid-template-columns:minmax(0,1fr)}}
 #rule135 label{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:12px;max-width:95ch}#rule135 label input{margin-top:3px}
 </style>
 <script id="rule135js">
@@ -34931,12 +34936,13 @@ window.__REAL134={"listed":[34,147],"current":{"+300/+700 (3× stop)":[33,84.8,3
    before a monthly expiry when breakeven is 3.5-5% above spot; all but one sold
    call bought back on the first close at breakeven. Figures come from
    scripts/research_real_prices.py (checked by real-prices.test.js). Paper only. */
-window.__RULE135={"Calmer":[132,84.1,1329525,-79103,670704,658821,-142801,21,3.6],"Standard":[129,81.4,2094225,-95873,1009997,1084227,-219050,23,3.35],"More premium":[133,84.2,2554551,-141183,1112497,1442053,-293063,21,3.32],"Standard, over 5% away":[11,27.3,-243672,-103112,-146820,-96852,-180156,8,-1.03],"Standard, never adjusted":[129,87.6,1230938,-395214,1005771,225167,-1347619,0,0.75]};
+window.__RULE135={"Calmer":[132,84.1,1339310,-79103,675002,664307,-139201,21,3.66],"Standard":[129,81.4,2109101,-95873,1016750,1092350,-213697,23,3.4],"More premium":[133,84.2,2572215,-141183,1120440,1451775,-286204,21,3.37],"Standard, over 5% away":[11,27.3,-237762,-102299,-143040,-94722,-178807,8,-1.01],"Standard, never adjusted":[129,87.6,1230938,-395214,1005771,225167,-1347619,0,0.75]};
+window.__FIND135={"0/500/3":[101,73.3,1379267,-78628,-141609],"0/600/3":[125,79.2,1217664,-79546,-141317],"0/600/4":[118,76.3,2097602,-109800,-199587],"0/600/5":[110,73.6,2670965,-136386,-292589],"100/600/3":[128,77.3,1357361,-75915,-134651],"100/600/4":[112,74.1,1958849,-103418,-211064],"100/600/5":[106,72.6,2469847,-132755,-332262],"100/700/4":[132,84.1,2036651,-120190,-213190],"100/700/5":[131,81.7,2786241,-131179,-312570],"200/600/3":[123,77.2,1379882,-72169,-129651],"200/600/4":[107,73.8,1939459,-99672,-222653],"200/700/3":[128,82.8,1119392,-82332,-125399],"200/700/4":[132,82.6,2083867,-99101,-224778],"200/700/5":[129,79.8,2883944,-127433,-290980],"200/800/5":[128,83.6,1935838,-147294,-258710],"300/600/3":[112,74.1,1309358,-67106,-143453],"300/700/3":[132,84.1,1339310,-79103,-139201],"300/700/4":[129,81.4,2109101,-95873,-213697],"300/700/5":[125,78.4,2839365,-129025,-304783],"300/800/4":[122,82.8,1142308,-111479,-184898],"300/800/5":[131,84.0,2294144,-144286,-272512],"400/700/3":[133,82.7,1451439,-64647,-152893],"400/700/4":[125,78.4,2129958,-96397,-227389],"400/700/5":[123,77.2,2882443,-132027,-287729],"400/800/4":[130,83.8,1625739,-108376,-198590],"400/800/5":[133,84.2,2572215,-141183,-286204],"500/800/3":[124,83.1,868915,-72825,-126353],"500/800/4":[133,84.2,1922003,-105621,-213967],"500/800/5":[132,84.1,2735339,-138418,-301581],"600/900/5":[114,84.2,1373259,-183621,-260034]};
 (function(){
   'use strict';
   var $=function(id){return document.getElementById(id)},R=window.__RULE135,LOW=0.035,HIGH=0.05,DAYS=[38,52];
   var SHAPES=[['Calmer',300,700,3],['Standard',300,700,4],['More premium',400,800,5]];
-  var money=function(v){return (v<0?'−':'')+'₹'+Math.abs(Math.round(v)).toLocaleString('en-IN')},num=function(v){return Math.round(v).toLocaleString('en-IN')};
+  var money=function(v){return (v<0?'−\u2060':'')+'₹'+Math.abs(Math.round(v)).toLocaleString('en-IN')},num=function(v){return Math.round(v).toLocaleString('en-IN')};
   var api=function(){return window.__ruleApi135};
   // ---- maths, no page state ----
   function check(shape,spot,longPrice,shortPrice,lot){
@@ -34978,6 +34984,46 @@ window.__RULE135={"Calmer":[132,84.1,1329525,-79103,670704,658821,-142801,21,3.6
       return c;
     })};
   }
+  // Every shape with a good enough history, priced now; only those inside the
+  // breakeven range are offered. See FINDER in the study script.
+  var ORDER={steady:['Steadiest: profit per ₹1 of worst expiry',function(x){return x.past[2]/-x.past[4]}],premium:['Most premium',function(x){return x.premium}],far:['Furthest breakeven',function(x){return x.gap}],won:['Most trades won',function(x){return x.past[1]}]};
+  function find(s,by){
+    var a=api(),atm=Math.floor(s.spot/50+0.5)*50,seen=0,rows=[];
+    Object.keys(window.__FIND135).forEach(function(k){
+      var v=k.split('/').map(Number),p=a.price(atm+v[0],s.expiry),q=a.price(atm+v[1],s.expiry);
+      if(!p||!q||!(p.price>0)||!(q.price>0))return;
+      seen++;var c=check([k].concat(v),s.spot,p.price,q.price,a.lot());if(c.why)return;
+      c.model=p.modeled||q.modeled;c.past=window.__FIND135[k];c.name='+'+v[0]+'/+'+v[1]+', sell '+v[2];rows.push(c);
+    });
+    rows.sort(function(x,y){return ORDER[by][1](y)-ORDER[by][1](x)});
+    return {seen:seen,fit:rows.length,rows:rows.slice(0,6)};
+  }
+  function findTable(f){
+    if(!f.seen)return '<p class="muted">Waiting for option prices.</p>';
+    if(!f.fit)return '<p><strong>No position fits right now.</strong> '+f.seen+' were priced and none has its breakeven 3.5% to 5% above NIFTY. Check again tomorrow.</p>';
+    return '<div class="table-wrap"><table><thead><tr><th scope="col">Position</th><th scope="col">Premium</th><th scope="col">Breakeven</th><th scope="col">Distance</th><th scope="col">Best case</th><th scope="col">Past trades won</th><th scope="col">Past total</th><th scope="col">Worst trade</th><th scope="col">Worst expiry</th><th scope="col">Add</th></tr></thead><tbody>'
+      +f.rows.map(function(c,i){return '<tr><td>'+(i?'':'<strong>')+'Buy 1 × '+num(c.k1)+' CE, sell '+c.n+' × '+num(c.k2)+' CE'+(i?'':'</strong>')+'</td><td>'+(c.model?'~':'')+money(c.premium)+'</td><td>'+num(c.even)+'</td><td>'+(c.gap*100).toFixed(1)+'%</td><td>'+money(c.best)+'</td><td>'+c.past[1]+'% of '+c.past[0]+'</td><td class="positive">'+money(c.past[2])+'</td><td class="negative">'+money(c.past[3])+'</td><td class="negative">'+money(c.past[4])+'</td><td><button type="button" class="btn small" data-fload135="'+i+'">Load</button> <button type="button" class="btn small primary" data-fpaper135="'+i+'">Paper trade</button></td></tr>'}).join('')
+      +'</tbody></table></div><p class="muted" style="margin-top:6px">'+f.fit+' of '+f.seen+' positions fit the range now'+(f.fit>6?'; the top 6 are shown':'')+'. Each one shown made money in both halves of the test with a t-score of at least 2. Losses have no limit if NIFTY jumps past breakeven.</p>';
+  }
+  // ---- the rule applied to whatever is loaded in the builder ----
+  function strip(){
+    var el=$('ruleStrip135'),a=api();if(!el||!a)return;
+    var legs=a.legs(),spot=a.spot(),button='<button type="button" class="btn small" id="stripFind135">Find best position</button>',cls='none',html;
+    var r=legs.length===2&&ratio({status:'open',positions:legs,expiry:legs[0].expiry});
+    if(!legs.length)html='<strong>Breakeven rule.</strong> Load a position to check it, or let the rule find one.';
+    else if(!r||!(spot>0))html='<strong>Breakeven rule.</strong> This position is not 1 call bought against 3 or more sold higher, so the rule does not apply to it.';
+    else{
+      var b=legs.filter(function(x){return x.action==='BUY'})[0],s=legs.filter(function(x){return x.action==='SELL'})[0],days=a.dte(s.expiry),atm=Math.floor(spot/50+0.5)*50;
+      var c=check(['',Number(b.strike)-atm,Number(s.strike)-atm,r.n],spot,Number(b.entryPrice),Number(s.entryPrice),a.lot()),timely=days>=DAYS[0]&&days<=DAYS[1];
+      var hist=window.__FIND135[(c.k1-atm)+'/'+(c.k2-atm)+'/'+c.n],month=pick(a.expiries(),a.dte)===s.expiry,hit=spot>=c.even;
+      cls=hit||c.why?'skip':timely&&a.live()&&month?'take':'wait';
+      html='<strong>Breakeven rule: '+(hit?'adjust':cls==='take'?'take':cls==='skip'?'skip':'wait')+'.</strong> '
+        +(hit?'NIFTY is at or above breakeven '+num(c.even)+'. If it is still there at 3:15 pm, buy back '+(c.n-1)+' of the '+c.n+' sold calls.'
+          :'Breakeven '+num(c.even)+' is '+(c.gap*100).toFixed(1)+'% above NIFTY'+(c.why?': '+(c.credit>0?c.why.replace(/^breakeven is /,''):c.why)+'.':', inside the 3.5% to 5% range. '+(!month?'Use the monthly expiry nearest 45 days. ':'')+(timely?'':days+' days left; enter at 38 to 52. ')+(a.live()?'':'Prices are from the last close. ')+'Buy back '+(c.n-1)+' of the '+c.n+' sold calls if NIFTY closes at '+num(c.even)+'.'))
+        +(hist&&!hit?' Past: '+hist[1]+'% of '+hist[0]+' won, worst '+money(hist[3])+'.':'');
+    }
+    el.className=cls;put(el,'<div>'+html+'</div>'+button);
+  }
   function past(name){var r=R[name];return r[1]+'% of '+r[0]+' won'}
   function card(c,i){
     if(c.none)return '<div class="card135"><strong>'+c.name+'</strong><p class="muted">No price for these strikes yet.</p></div>';
@@ -34997,7 +35043,7 @@ window.__RULE135={"Calmer":[132,84.1,1329525,-79103,670704,658821,-142801,21,3.6
     }).join('');
   }
   function put(el,html){if(el&&el.__h135!==html){el.__h135=html;el.innerHTML=html}}
-  var now=null,told={};
+  var now=null,found=null,told={};
   function render(){
     if(!$('rule135'))return;
     try{now=signal()}catch(e){console.warn('rule135:',e.message);return}
@@ -35005,6 +35051,7 @@ window.__RULE135={"Calmer":[132,84.1,1329525,-79103,670704,658821,-142801,21,3.6
     if(now.wait){put($('sig135'),'<span class="sig135 wait">'+now.wait+'</span>');return}
     put($('sig135'),'NIFTY <strong>'+num(now.spot)+'</strong> · monthly expiry <strong>'+now.expiry+'</strong> · <strong>'+now.days+' days</strong> left'+(now.timely?'':' (enter at 38–52)')+' · '+(now.live?'live prices':'last close, not live'));
     put($('cards135'),now.cards.map(card).join(''));
+    found=find(now,$('by135').value);put($('find135'),findTable(found));strip();
     put($('alerts135'),alerts()||'<p class="muted">No open paper trade of this kind.</p>');
     var a=api();
     a.trades().map(ratio).filter(Boolean).forEach(function(r){var k=r.trade.id;if(a.live()&&a.spot()>=r.even&&!told[k]){told[k]=1;a.toast('NIFTY is at breakeven '+num(r.even)+' for '+r.trade.name+'. Open Trade signal.')}});
@@ -35033,6 +35080,7 @@ window.__RULE135={"Calmer":[132,84.1,1329525,-79103,670704,658821,-142801,21,3.6
     d.innerHTML='<h3>Trade signal: breakeven rule</h3>'
       +'<p>Enter about 45 days before a monthly expiry, only when breakeven is 3.5% to 5% above NIFTY. If NIFTY closes at or above breakeven, buy back all but one of the sold calls that day. Close the rest by expiry.</p>'
       +'<p id="sig135"><span class="sig135 wait">Waiting for the option chain</span></p><div id="cards135" class="cards135"></div>'
+      +'<h4>Best positions now</h4><div class="find135"><label for="by135">Rank by</label><select id="by135">'+Object.keys(ORDER).map(function(k){return '<option value="'+k+'">'+ORDER[k][0]+'</option>'}).join('')+'</select></div><div id="find135"></div>'
       +'<label><input type="checkbox" id="auto135"> <span><strong>Automatic paper trades.</strong> After 3:15 pm in market hours, while this page is open and in view: add the Standard trade when it says Take (one per expiry), and buy back at breakeven. No real order is ever sent.</span></label>'
       +'<h4>Open paper trades</h4><div id="alerts135"></div>'
       +'<h4>Past results, one trade a week, real NSE closes, Jan 2024 to Nov 2026</h4>'+history()
@@ -35044,15 +35092,21 @@ window.__RULE135={"Calmer":[132,84.1,1329525,-79103,670704,658821,-142801,21,3.6
       var b=e.target.closest&&e.target.closest('button');if(!b||!now||!now.cards&&!b.dataset.back135)return;
       if(b.dataset.load135)api().load(now.cards[b.dataset.load135],now.expiry);
       else if(b.dataset.paper135){if(api().paper(now.cards[b.dataset.paper135],now.expiry))render()}
+      else if(b.dataset.fload135)api().load(found.rows[b.dataset.fload135],now.expiry);
+      else if(b.dataset.fpaper135){if(api().paper(found.rows[b.dataset.fpaper135],now.expiry))render()}
       else if(b.dataset.back135){api().buyBack(b.dataset.back135);render()}
     });
+    $('by135').addEventListener('change',render);
+    var head=document.querySelector('#positionsPanel .panel-head');
+    if(head){var st=document.createElement('div');st.id='ruleStrip135';st.className='none';head.insertAdjacentElement('afterend',st);
+      st.addEventListener('click',function(e){if(e.target.id!=='stripFind135')return;var t=window.__layout132.tabs.trade,g=t.pages.filter(function(x){return x.name==='Trade signal'})[0];if(g){g.button.click();$('by135').scrollIntoView({block:'center'})}})}
     var o=$('optBePresetBtn');
     if(o&&!$('optRule135')){var x=document.createElement('button');x.type='button';x.id='optRule135';x.className='btn primary';x.textContent='Breakeven rule (3.5–5%)';x.title='Loads buy 1 CE +300, sell 4 CE +700 for the monthly expiry nearest 45 days, keeps only breakevens 3.5% to 5% above NIFTY, and runs the search';x.addEventListener('click',optimize);o.parentNode.insertBefore(x,o)}
     // The builder's 15-second paper-trade timer calls render; these cover loading and opening the section.
     render();[2000,5000,9000].forEach(function(ms){setTimeout(render,ms)});
     document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('.sub132'))setTimeout(render,0)});
   }
-  window.__rule135={check:check,pick:pick,ratio:ratio,signal:signal,render:render};
+  window.__rule135={check:check,pick:pick,ratio:ratio,signal:signal,render:render,strip:strip,find:find};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
 })();
 </script>
@@ -35174,6 +35228,8 @@ html body #strategiesList77 .strategy-list-head{background:var(--panel-alt,#eef4
  html body #viewBacktest>div:has(>#btKpiStrip){grid-area:5/1/auto/3!important}
 }
 html body #viewBacktest #scenarioStatus{font-size:12.5px!important;line-height:1.5!important}
+/* late panels stay out of sight until they are filed under Market and tools */
+html body #mainPanel-trade>:is(#enh34Panel,#enh34Gemini,#enhance101Panel):not(.page132):not(.pg132 *){display:none!important}
 /* boxes with nothing in them */
 .hide132{display:none!important}
 html body #mainPanel-stocks .stk-grid{align-items:start}
@@ -35207,6 +35263,134 @@ html body .two132.two132{display:grid!important;grid-template-columns:repeat(aut
  html body .market-bar .note132{flex-basis:100%}
  html body #strategyListItems.compact87.compact87.compact87{max-height:none!important}
 }
+</style>
+<style id="theme136">
+/* ---- theme136: one look for every tab ----
+   Petrol header that carries the market numbers, petrol for actions, marigold
+   for "you are here", green and red only for profit and loss. */
+@font-face{font-family:"Plex";src:url(libs/fonts/plex-400.woff2) format("woff2");font-weight:400 500;font-display:swap}
+@font-face{font-family:"Plex";src:url(libs/fonts/plex-600.woff2) format("woff2");font-weight:600 900;font-display:swap}
+@font-face{font-family:"Plex";src:url(libs/fonts/plex-rupee-400.woff2) format("woff2");font-weight:400 500;unicode-range:U+20B9;font-display:swap}
+@font-face{font-family:"Plex";src:url(libs/fonts/plex-rupee-600.woff2) format("woff2");font-weight:600 900;unicode-range:U+20B9;font-display:swap}
+html body.light,html body:not(.dark){--bg:#e9eff0;--panel:#fff;--panel-alt:#f4f7f7;--border:#d3dddf;--border-strong:#a9babe;--text:#12262c;--muted:#4d626a;--teal:#0b6470;--teal-dark:#084c56;--teal-soft:#dcedef;--blue:#0b6470;--blue-soft:#dcedef;--blue-dark:#084c56;--green:#11704a;--green-soft:#e0f2e9;--green-dark:#0d5a3b;--red:#b3261e;--red-soft:#fbe9e7;--danger:#b3261e;--ok:#11704a;--amber:#8f5600;--amber-soft:#fdf1d9;--deck:#0d2b33;--deck2:#163d47;--gold:#f0a823}
+html body.dark{--bg:#0a181c;--panel:#10242a;--panel-alt:#162e35;--border:#254249;--border-strong:#3c5f68;--text:#e6f0f1;--muted:#9bb1b7;--teal:#12808e;--teal-dark:#0e6a76;--teal-soft:#153b43;--blue:#5fbac6;--blue-soft:#153b43;--blue-dark:#0e6a76;--green:#4cc38a;--red:#ff8a80;--amber:#f0b95b;--deck:#06151a;--deck2:#12333c;--gold:#f0a823}
+html body,html body :is(button,select,input,textarea,summary,table){font-family:"Plex","Segoe UI",Roboto,"Noto Sans",sans-serif}
+html body{background:var(--bg)!important;color:var(--text);font-variant-numeric:tabular-nums}
+html body :is(h1,h2,h3,h4,h5,th,label,.k,.field>span,.label,.sub,.brand-sub,.strategy-risk-flag,.chip,.pill,summary,legend,dt){text-transform:none!important;letter-spacing:0!important}
+html body :is(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid var(--gold)!important;outline-offset:1px!important}
+
+/* header and market tape */
+html body .topnav.topnav{background:var(--deck)!important;color:#eaf4f5!important;border:0!important;box-shadow:none!important}
+html body .topnav .brand-mark{background:var(--gold)!important;color:#1d1400!important;border:0!important;border-radius:6px!important}
+html body .topnav .brand-name{color:#fff!important;font-size:16px!important;font-weight:600!important}
+html body .topnav .brand-sub{color:#a9c3c8!important;font-size:12px!important}
+html body .topnav .nav-actions :is(button,.nav-btn,.theme-toggle,.layout-btn){background:transparent!important;color:#eaf4f5!important;border:1px solid #3d6570!important;border-radius:6px!important;box-shadow:none!important;font-size:13px!important;font-weight:400!important;min-height:34px!important}
+html body .topnav .nav-actions :is(button,.nav-btn,.theme-toggle,.layout-btn):hover:not(:disabled){background:var(--deck2)!important;border-color:#6f99a3!important}
+html body .topnav .nav-actions #createStrategyBtn#createStrategyBtn{background:var(--gold)!important;border-color:var(--gold)!important;color:#1d1400!important;font-weight:600!important}
+html body .topnav .nav-actions button:disabled{opacity:.55}
+html body .topnav .chip.chip{background:transparent!important;border:1px solid #3d6570!important;color:#eaf4f5!important;font-size:12px!important;font-weight:400!important;border-radius:6px!important}
+html body .topnav #mktStatusChip.offline{border-color:var(--gold)!important;color:#ffd98f!important}
+html body .topnav .disabled-reason65{display:none!important}
+html body #dashStrip#dashStrip{width:auto!important;gap:0!important;margin:-10px calc(50% - 50vw) 12px!important;padding:0 18px!important;background:var(--deck)!important;border-top:1px solid #234a54!important;border-radius:0!important}
+html body #dashStrip#dashStrip>.ds{background:transparent!important;border:0!important;border-left:1px solid #234a54!important;border-radius:0!important;box-shadow:none!important;padding:8px 16px 10px!important}
+html body #dashStrip#dashStrip>.ds:first-child{border-left:0!important;padding-left:6px!important}
+html body #dashStrip#dashStrip>.ds>:first-child{color:#a9c3c8!important;font-size:12px!important;font-weight:400!important}
+html body #dashStrip#dashStrip>.ds>:not(:first-child){color:#fff!important;font-size:15px!important;font-weight:600!important}
+html body #dashStrip#dashStrip>.ds:first-child>:not(:first-child){color:var(--gold)!important;font-size:19px!important;line-height:1.1!important}
+html body #dashStrip#dashStrip>.ds input{background:var(--deck2)!important;color:#fff!important;border-color:#3d6570!important;color-scheme:dark}
+html body #kpiMore46#kpiMore46{align-self:center!important;max-width:none!important;white-space:nowrap!important;background:transparent!important;color:#eaf4f5!important;border:1px solid #3d6570!important;margin-left:12px!important}
+
+/* surfaces: one border, no shadows */
+html body :is(.board,.market-bar,nav.main-tabs,.sub132,.card132,.strat-selector-bar,details.page132,.tab-pane,.stat,.metric,.kpi,.trade-command-kpi,.opt98-card,.chart-card,.pf-card).market-bar,
+html body :is(.board,.sub132,.card132,.strat-selector-bar,details.page132,.tab-pane,.chart-card){border-color:var(--border)!important;box-shadow:none!important;border-radius:10px!important}
+html body .market-bar.market-bar{background:var(--panel)!important}
+html body :is(.stat,.metric,.trade-command-kpi,.opt98-card,.dash-card){box-shadow:none!important;border-radius:8px!important}
+
+/* main tabs: a flat bar with a marigold marker */
+html body nav.main-tabs.main-tabs{background:transparent!important;border:0!important;border-bottom:1px solid var(--border-strong)!important;border-radius:0!important;box-shadow:none!important;padding:0!important;gap:0!important;margin:0 0 10px!important;position:static!important}
+html body nav.main-tabs .main-tab.main-tab{background:transparent!important;color:var(--muted)!important;border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;box-shadow:none!important;font-size:14px!important;font-weight:400!important;min-height:40px!important;padding:8px 13px!important}
+html body nav.main-tabs .main-tab.main-tab:hover{color:var(--text)!important;border-bottom-color:var(--border-strong)!important}
+html body nav.main-tabs .main-tab.main-tab[aria-selected="true"]{color:var(--text)!important;font-weight:600!important;border-bottom-color:var(--gold)!important}
+html body .sub132{background:transparent!important;border:0!important;padding:0!important;gap:6px!important}
+html body .sub132 button{font-size:13.5px!important;font-weight:400!important;border-radius:6px!important;background:var(--panel)!important;border:1px solid var(--border)!important;color:var(--text)!important;padding:6px 13px!important}
+html body .sub132 button:hover{border-color:var(--teal)!important}
+html body .sub132 button[aria-selected="true"]{background:var(--teal)!important;border-color:var(--teal)!important;color:#fff!important;font-weight:600!important}
+html body #ctx35#ctx35{background:var(--panel)!important;border:1px solid var(--border)!important;border-left:4px solid var(--gold)!important;border-radius:6px!important;color:var(--muted)!important}
+html body #ctxToggle131#ctxToggle131{border-color:var(--border)!important;border-radius:5px!important;background:var(--panel)!important;color:var(--text)!important}
+
+/* controls */
+html body :is(.shell,.main-panel) :is(.btn,button.btn,.mode-btn,.icon-btn){border-radius:6px!important;box-shadow:none!important;font-weight:400;font-size:13px!important;border-color:var(--border-strong)}
+html body :is(.shell,.main-panel) :is(.btn.primary,button.primary,.btn.solid,[style*="background:#3b82f6"]:is(button,.btn),[style*="background:#6b46c1"]:is(button,.btn),[style*="background:#2563eb"]:is(button,.btn)){background:var(--teal)!important;border:1px solid var(--teal)!important;color:#fff!important;font-weight:600!important}
+html body :is(.shell,.main-panel) :is(.btn.primary,button.primary,.btn.solid):hover:not(:disabled){background:var(--teal-dark)!important}
+html body :is(.shell,.main-panel) button:disabled{opacity:.5!important;cursor:not-allowed}
+html body :is(.shell,.main-panel) button:not([class]):not([style*="background"]):not([role]){min-height:30px;padding:4px 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--panel);color:var(--text);cursor:pointer}
+html body :is(.shell,.main-panel) :is(input:not([type]),input[type=text],input[type=number],input[type=date],input[type=search],select,textarea){border:1px solid var(--border-strong)!important;border-radius:6px!important;min-height:32px;padding:4px 8px;background-color:var(--panel)!important;color:var(--text);box-sizing:border-box}
+html body :is(.shell,.main-panel) :is(input[type=checkbox],input[type=radio],input[type=range]){accent-color:var(--teal)}
+html body :is(.shell,.main-panel) input[type=checkbox]:not([class]){width:16px;height:16px;min-height:0;flex:0 0 auto}
+html body .market-bar .settings131 .field>span:first-child{font-size:12px!important;font-weight:400!important;color:var(--muted)!important}
+
+/* tables */
+html body :is(.shell,.main-panel) table th{font-size:12px!important;font-weight:600!important;color:var(--muted)!important;background:var(--panel-alt)!important;line-height:1.3!important}
+html body :is(.shell,.main-panel) table td{font-size:13px;color:var(--text)}
+html body :is(.shell,.main-panel) table tbody tr:hover>td{background-color:color-mix(in srgb,var(--teal) 6%,var(--panel))}
+html body .table-wrap{border-color:var(--border)!important;border-radius:8px!important}
+html body :is(.positive,.pos){color:var(--green)!important}html body :is(.negative,.neg){color:var(--red)!important}
+html body .muted{color:var(--muted)!important}
+
+/* strategy cards */
+html body .strategy-tag.strategy-list-row.strategy-list-row{background:var(--panel)!important;border:1px solid var(--border)!important;border-left:4px solid var(--border-strong)!important;border-radius:8px!important;box-shadow:none!important;color:var(--text)!important}
+html body .strategy-tag.strategy-list-row.strategy-list-row:hover{border-color:var(--teal)!important}
+html body .strategy-tag.strategy-list-row.strategy-list-row.selected{background:var(--teal-soft)!important;border-color:var(--teal)!important;border-left-color:var(--gold)!important}
+html body .strategy-tag.strategy-list-row.selected *:not(.strategy-risk-flag):not(.pos):not(.neg):not(.tag-dot){color:var(--text)!important}
+html body .strategy-risk-flag{font-weight:600!important;font-size:11px!important}
+html body #rule135 h3,html body #realPrice134 h3{font-size:19px;font-weight:600}
+html body :is(.shell,.main-panel) :is(.board,.panel-head,.rail) h2,html body :is(.shell,.main-panel) .panel-head h2{font-size:17px!important;font-weight:600!important;color:var(--text)!important}
+html body :is(.shell,.main-panel) :is(.strategy-list-head,.strategy-group-head,.bucket-head,.status,.source-badge,.badge,.pill) ,html body :is(.shell,.main-panel) .strategy-list-head *,html body :is(.shell,.main-panel) #strategyListItems *{text-transform:none!important;letter-spacing:0!important}
+html body :is(.shell,.main-panel) #status~*,html body .note132 *{text-transform:none!important;letter-spacing:0!important}
+html body .mode132 button{background:var(--panel)!important;color:var(--text)!important;border:1px solid var(--border-strong)!important;border-radius:6px!important;font-weight:400!important}
+html body .mode132 button[aria-pressed="true"],html body .mode132 button.active{background:var(--teal)!important;border-color:var(--teal)!important;color:#fff!important;font-weight:600!important}
+html body :is(.shell,.main-panel) button[data-oi-tab]{min-height:30px!important;padding:4px 12px!important;border:1px solid var(--border-strong)!important;border-radius:6px!important;background:var(--panel)!important;color:var(--text)!important;font-size:13px!important;cursor:pointer}
+html body :is(.shell,.main-panel) button[data-oi-tab][aria-pressed="true"]{background:var(--teal)!important;border-color:var(--teal)!important;color:#fff!important}
+/* leg rows: room for five-digit strikes and prices */
+html body #positionsPanel table :is(select,input){padding:2px 3px!important;min-height:30px!important;font-size:12.5px!important;text-overflow:clip}
+html body #positionsPanel table select{appearance:none;background-image:none!important;text-align:center}
+html body #positionsPanel table :is(th,td){padding-inline:4px!important}
+.more136{position:relative;display:inline-block}.more136>summary{list-style:none;cursor:pointer;padding:5px 12px;border:1px solid var(--border-strong);border-radius:6px;font-size:13px;background:var(--panel);color:var(--text)}
+.more136>summary::-webkit-details-marker{display:none}
+.more136>div{position:absolute;right:0;top:calc(100% + 4px);z-index:30;display:grid;gap:4px;min-width:190px;padding:8px;border:1px solid var(--border-strong);border-radius:8px;background:var(--panel);box-shadow:0 8px 24px rgb(13 43 51/.18)}
+html body .more136>div>button{width:100%;text-align:left!important;justify-content:flex-start!important;background:transparent!important;border-color:transparent!important;color:var(--text)!important;font-weight:400!important}
+html body .more136>div>button:hover:not(:disabled){background:var(--teal-soft)!important}
+html body #rule135 .card135{background:var(--panel-alt);border-color:var(--border)}
+html body #rule135 dd{font-size:14px}
+html body footer.footnote.footnote{color:var(--muted)!important;background:transparent!important;border-top:1px solid var(--border)!important}
+@media(max-width:800px){html body #dashStrip#dashStrip{margin:-10px calc(50% - 50vw) 10px!important;padding:0 8px!important}html body #dashStrip#dashStrip>.ds{padding:7px 12px 9px!important}}
+@media(prefers-reduced-motion:reduce){html body *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* the reason is already in the button's tooltip and the note beside it */
+html body .disabled-reason65{display:none!important}
+html body .strategy-tag.strategy-list-row.selected .pos.pos{color:var(--green)!important}html body .strategy-tag.strategy-list-row.selected .neg.neg{color:var(--red)!important}
+html body .toast{background:var(--deck)!important;border:0!important;border-left:4px solid var(--gold)!important;border-radius:8px!important;color:#fff!important}
+html body #positionsPanel .action-select.buy{background-color:var(--green-soft)!important;color:var(--green)!important;font-weight:600}
+html body #positionsPanel .action-select.sell{background-color:var(--red-soft)!important;color:var(--red)!important;font-weight:600}
+@media(min-width:1101px){
+ html body #mainPanel-trade#mainPanel-trade{grid-template-columns:minmax(0,44fr) minmax(0,56fr)!important}
+ html body #positionsPanel table.legs{table-layout:fixed;width:100%!important;min-width:0!important}
+ html body #positionsPanel table.legs :is(th,td){width:auto!important;min-width:0!important;padding-inline:3px!important}
+ html body #positionsPanel table.legs :is(select,input){font-size:12px!important;padding-inline:2px!important;width:100%!important;min-width:0!important;box-sizing:border-box}
+ html body #positionsPanel table.legs :is(th,td):nth-child(1){width:9%!important}html body #positionsPanel table.legs :is(th,td):nth-child(2){width:7%!important}html body #positionsPanel table.legs :is(th,td):nth-child(3){width:7.5%!important}
+ html body #positionsPanel table.legs :is(th,td):nth-child(4){width:10.5%!important}html body #positionsPanel table.legs :is(th,td):nth-child(5){width:16%!important}html body #positionsPanel table.legs :is(th,td):nth-child(6){width:11%!important}
+ html body #positionsPanel table.legs :is(th,td):nth-child(7){width:11%!important}html body #positionsPanel table.legs :is(th,td):nth-child(8){width:9%!important}html body #positionsPanel table.legs :is(th,td):nth-child(9){display:none!important}
+ html body #positionsPanel table.legs :is(th,td):nth-child(10){width:19%!important;position:static!important;overflow:visible!important;text-overflow:clip!important}
+ html body #positionsPanel table.legs td:nth-child(6)>span{display:none}
+ html body #positionsPanel table.legs td:nth-child(10) button{padding:3px!important;margin:0 1px 0 0!important;min-width:18px!important;width:auto!important;min-height:28px!important;font-size:12px!important}
+}
+html body.dark .chain-table td{background-color:transparent!important;color:var(--text)!important}
+html body.dark .chain-table tr.atm>td{background-color:var(--teal-soft)!important;font-weight:600}
+html body.dark :is(.shell,.main-panel) a{color:var(--blue)}
+html body.dark :is(.shell,.main-panel) button[style*="color:var(--teal)"],html body.dark :is(.shell,.main-panel) .btn:not(.primary):not(:disabled):not([style*="background:#"]){color:var(--text)!important}
+html body.dark #strategyListItems .pos{color:var(--green)!important}html body.dark :is(#rule135,#ruleStrip135).take,html body.dark #rule135 .take{color:var(--green)}html body.dark #rule135 .wait,html body.dark #ruleStrip135.wait{color:var(--amber)}html body.dark #rule135 .skip,html body.dark #ruleStrip135.skip{color:var(--red)}
+html body #viewPayoff .stats-strip102.stats-strip102{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+@media(max-width:800px){html body #viewPayoff .stats-strip102.stats-strip102{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+html body .positive.pos,html body .pos{color:var(--green)}
 </style>
 <script id="layout132js">
 (function(){
@@ -35451,7 +35635,17 @@ html body .two132.two132{display:grid!important;grid-template-columns:repeat(aut
     var none=/^\s*0\s*$/.test((document.querySelector('#pfSummary>*:nth-child(2) strong')||{}).textContent||'');
     if(c&&c.parentNode)c.parentNode.classList.toggle('hide132',none);
   }
-  function arrange(){header();dock();trade();others();empties();var t=document.body.getAttribute('data-main-tab')||'trade';if(tabs[t])show(t,tabs[t].at)}
+  // everyday leg actions stay out; the rest sit under one menu
+  function menu(){
+    var bar=document.querySelector('#positionsPanel .heading-actions');if(!bar||bar.querySelector('.more136'))return;
+    var ids=['exportStrategyCsvBtn','exportStrategyJsonBtn','exportStrategyIcsBtn','importStrategyJsonBtn','saveChainSnapshotBtn','diffChainSnapshotBtn','reestimatePricesBtn'],box=document.createElement('div'),d=document.createElement('details');
+    d.className='more136';d.innerHTML='<summary>More</summary>';d.appendChild(box);
+    ids.forEach(function(id){if($(id))box.appendChild($(id))});
+    bar.insertBefore(d,$('clearBtn'));
+    document.addEventListener('click',function(e){if(d.open&&!d.contains(e.target)||box.contains(e.target))setTimeout(function(){d.open=false},0)});
+    d.addEventListener('keydown',function(e){if(e.key==='Escape'){d.open=false;d.firstChild.focus()}});
+  }
+  function arrange(){menu();header();dock();trade();others();empties();var t=document.body.getAttribute('data-main-tab')||'trade';if(tabs[t])show(t,tabs[t].at)}
   function start(){
     var runs=0;(function again(){try{arrange()}catch(e){console.warn('layout132:',e.message)}if(++runs<14)setTimeout(again,600)})();
     new MutationObserver(function(){var t=document.body.getAttribute('data-main-tab');empties();if(tabs[t])show(t,tabs[t].at);else fitSoon();setTimeout(empties,60)}).observe(document.body,{attributes:true,attributeFilter:['data-main-tab','data-mode']});

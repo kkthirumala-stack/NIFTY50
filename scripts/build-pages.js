@@ -62,6 +62,12 @@ const ASSETS = [
   'chain-data-daily.csv',
   'libs/chart.umd.min.js',
   'libs/tailwind-play.min.js',
+  'libs/theme.css',
+  'libs/fonts/plex-400.woff2',
+  'libs/fonts/plex-600.woff2',
+  'libs/fonts/plex-rupee-400.woff2',
+  'libs/fonts/plex-rupee-600.woff2',
+  'libs/fonts/IBM-Plex-Sans-LICENSE.txt',
 ]
 const ASSET_DIRS = ['snapshots', 'history']
 
