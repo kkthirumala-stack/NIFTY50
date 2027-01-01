@@ -19,6 +19,8 @@ const {
   lastCompletedIstWeekday,
 } = require('./rebuild-option-history.js')
 
+const { writeDaily } = require('./build-daily-history.js')
+
 const DIR = path.join(__dirname, '..', 'history')
 
 const next = (iso) => new Date(Date.parse(iso) + 86400000).toISOString().slice(0, 10)
@@ -82,10 +84,12 @@ function saveSnapshot(dir, day) {
   const file = path.join(dir, `${day.date}.json`)
   const data = snapshot(day)
   if (!data || fs.existsSync(file)) return
-  atomicWrite(file, JSON.stringify(data))
   const listPath = path.join(dir, 'index.json')
   const list = fs.existsSync(listPath) ? JSON.parse(fs.readFileSync(listPath, 'utf8')) : []
+  // Not for an old day downloaded again.
+  if (list.length && daysBetween(day.date, list.at(-1)) > RECHECK_DAYS) return
   const dates = [...new Set([...list, day.date])].sort()
+  atomicWrite(file, JSON.stringify(data))
   atomicWrite(listPath, `${JSON.stringify(dates, null, 2)}\n`)
 }
 
@@ -139,7 +143,10 @@ async function update({
 if (require.main === module) {
   const days = process.argv.slice(2).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
   update({ days }).then(
-    (added) => console.log(added.length ? `Added ${added.length} day(s).` : 'Already up to date.'),
+    (added) => {
+      if (writeDaily()) console.log('chain-data-daily.csv updated.')
+      console.log(added.length ? `Added ${added.length} day(s).` : 'Already up to date.')
+    },
     (error) => {
       console.error('FATAL', error.message)
       process.exitCode = 1

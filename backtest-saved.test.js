@@ -29,7 +29,7 @@ test('saved backtest figures match an independent replay', (t) => {
   try {
     out = execFileSync(
       'python3',
-      ['scripts/validate_backtests.py', '--json', '--end', '2026-12-31'],
+      ['scripts/validate_backtests.py', '--json', '--estimates', '--end', '2026-12-31'],
       { cwd: __dirname, encoding: 'utf8', maxBuffer: 64e6 }
     )
   } catch (e) {

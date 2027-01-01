@@ -7,6 +7,8 @@ put spread, profit boost, regime gate) and charges full costs.
     python3 scripts/validate_backtests.py                  table
     python3 scripts/validate_backtests.py --json           machine readable
     python3 scripts/validate_backtests.py --end 2026-12-31 last expiry included
+    python3 scripts/validate_backtests.py --estimates      no real option closes,
+        which is what the site does while they are not loaded
 
 Settings match the site's Run ALL: 45-day entry, lot 75 for expiries up to
 30-Dec-2025 then 65, slippage 1 point per side, Rs 20 per order, real option
@@ -233,7 +235,8 @@ def summarise(trades):
 def main(args):
     end = DAY(args[args.index("--end") + 1]) if "--end" in args else OBS[-1]["d"]
     weeks = weekly_expiries()
-    load_quotes({(str(on_or_before(e - timedelta(45))["d"]), str(e)) for e in weeks if e - timedelta(45) >= OBS[0]["d"]})
+    if "--estimates" not in args:
+        load_quotes({(str(on_or_before(e - timedelta(45))["d"]), str(e)) for e in weeks if e - timedelta(45) >= OBS[0]["d"]})
     out = {}
     for name, rules in STRATEGIES.items():
         trades = [t for e in weeks if (t := trade(rules, e, end))]

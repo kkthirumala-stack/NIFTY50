@@ -2081,6 +2081,19 @@
    * stepped month-by-month and returned only ~1 expiry per month (11 for
    * all of 2025) and skipped the expiry when the 1st fell on the weekday.
    */
+  // On an NSE holiday the contract expires the trading day before.
+  const MOVED_EXPIRIES = {
+    '2025-04-10': '2025-04-09',
+    '2025-05-01': '2025-04-30',
+    '2025-10-21': '2025-10-20',
+    '2026-03-03': '2026-03-02',
+    '2026-03-31': '2026-03-30',
+    '2026-04-14': '2026-04-13',
+    '2026-10-20': '2026-10-19',
+    '2026-11-10': '2026-11-09',
+    '2026-11-24': '2026-11-23',
+    '2027-01-26': '2027-01-25',
+  }
   function generateWeeklyExpiries(startStr, endStr, options) {
     const out = []
     const start = new Date(`${isoDay(startStr)}T00:00:00Z`)
@@ -2097,7 +2110,8 @@
     for (let dayMs = start.getTime(); dayMs <= hardEnd.getTime(); dayMs += 86400000) {
       const d = new Date(dayMs)
       const target = d < switchDate ? 4 : 2 // Thu pre-Sep-2025, Tue after
-      if (d.getUTCDay() === target) out.push(d.toISOString().slice(0, 10))
+      const iso = d.toISOString().slice(0, 10)
+      if (d.getUTCDay() === target) out.push(MOVED_EXPIRIES[iso] || iso)
     }
     return out
   }

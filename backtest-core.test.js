@@ -387,7 +387,7 @@ test('scenario tags each row quoteSource real/model/mixed from snapshot coverage
 
 test('historicalTrades prices options with the shared Black-Scholes price, not the old erf() helper', () => {
   const fs = require('node:fs')
-  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'))
+  const hist = parseCsv(fs.readFileSync('fixtures/daily-2026-12-31.csv', 'utf8'))
   const straddle = historicalTrades(hist, { strategy: 'short_straddle' })
   const condor = historicalTrades(hist, { strategy: 'iron_condor' })
   // After the fix these must match rollingTrades exactly (same legs, same price).
@@ -410,7 +410,7 @@ test('historicalTrades prices options with the shared Black-Scholes price, not t
 
 test('historicalTrades bull call spread can win (debit sign fixed)', () => {
   const fs = require('node:fs')
-  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'))
+  const hist = parseCsv(fs.readFileSync('fixtures/daily-2026-12-31.csv', 'utf8'))
   const bull = historicalTrades(hist, { strategy: 'bull_call_spread' })
   assert.equal(bull.length, tradeableExpiryCount(hist)) // same weekly base as above
   assert.ok(bull.filter((r) => r.netPnl > 0).length > 0, 'a debit spread must win on up weeks')
@@ -422,7 +422,7 @@ test('historicalTrades bull call spread can win (debit sign fixed)', () => {
 
 test('rollingTrades backtests any template over all weekly expiries', () => {
   const fs = require('node:fs')
-  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'))
+  const hist = parseCsv(fs.readFileSync('fixtures/daily-2026-12-31.csv', 'utf8'))
   const workbench = [
     ['SELL', 'PE', -500, 1],
     ['BUY', 'PE', -1100, 1],
@@ -475,7 +475,7 @@ test('weekly expiry backtests use matched historical option closes before model 
 
 test('scenario labels backfilled and carried-forward marks honestly', () => {
   const fs = require('node:fs')
-  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'))
+  const hist = parseCsv(fs.readFileSync('fixtures/daily-2026-12-31.csv', 'utf8'))
   const legs = [
     { action: 'SELL', type: 'CE', strike: 23600, qty: 1 },
     { action: 'SELL', type: 'PE', strike: 23600, qty: 1 },
@@ -675,26 +675,16 @@ test('generateWeeklyExpiries returns Thursdays before Sep-2025 and Tuesdays afte
   const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'))
   const list = generateWeeklyExpiries('2025-01-08', '2026-11-17')
   assert.ok(list.length > 90, `expected ~97 weekly expiries, got ${list.length}`)
-  assert.ok(
-    list.filter((d) => d < '2025-09-01').every((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 4),
-    'Thursdays before Sep-2025'
-  )
-  assert.ok(
-    list
-      .filter((d) => d >= '2025-09-01')
-      .every((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 2),
-    'Tuesdays from Sep-2025'
-  )
+  const weekday = (d) => new Date(`${d}T00:00:00Z`).getUTCDay()
+  const early = list.filter((d) => d < '2025-09-01')
+  assert.ok(early.filter((d) => weekday(d) === 4).length >= early.length - 2, 'Thursdays')
   assert.ok(list.includes('2025-04-03'), 'Apr 3 2025 (Thursday) must be present')
   assert.ok(list.includes('2025-07-03'), 'Jul 3 2025 (Thursday) must be present')
   assert.ok(list.includes('2025-09-02'), 'Sep 2 2025 (first Tuesday-era expiry) must be present')
-  // The CSV labels every 2025 expiry as a Tuesday (collector-normalized), so
-  // full-range equality no longer holds; compare only the Tuesday-era slice.
-  // The CSV is a living file (daily cron appends), so compare inside the range.
+  // Holidays included, these are exactly the contracts NSE settled.
   assert.deepEqual(
-    list.filter((e) => e >= '2025-09-01'),
-    hist.expiries.filter((e) => e >= '2025-09-01' && e <= '2026-11-17'),
-    'Tuesday-era expiries match the CSV weekly expiries'
+    list,
+    hist.expiries.filter((e) => e >= '2025-01-08' && e <= '2026-11-17')
   )
   assert.deepEqual(generateWeeklyExpiries('2025-03-03', '2025-03-03'), [])
   assert.deepEqual(generateWeeklyExpiries('not-a-date', '2025-03-03'), [])
@@ -718,7 +708,7 @@ test('parseCsv keeps the ATM row IV when a far-strike row comes first', () => {
 
 test('re-anchored 2025 scenario prices the strategy at the past date ATM, not today strikes', () => {
   const fs = require('node:fs')
-  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'))
+  const hist = parseCsv(fs.readFileSync('fixtures/daily-2026-12-31.csv', 'utf8'))
   const workbenchAbs = [
     { action: 'SELL', type: 'PE', strike: 25100, qty: 1 },
     { action: 'BUY', type: 'PE', strike: 24500, qty: 1 },
@@ -768,7 +758,7 @@ test('re-anchored 2025 scenario prices the strategy at the past date ATM, not to
 
 test('scenario runs clean in 2025 and 2026 windows, including the year boundary', () => {
   const fs = require('node:fs')
-  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'))
+  const hist = parseCsv(fs.readFileSync('fixtures/daily-2026-12-31.csv', 'utf8'))
   const legs = [
     { action: 'SELL', type: 'CE', strike: 23600, qty: 1 },
     { action: 'SELL', type: 'PE', strike: 23600, qty: 1 },
@@ -813,7 +803,7 @@ test('scenario runs clean in 2025 and 2026 windows, including the year boundary'
 
 test('historicalTrades and rollingTrades agree to the rupee on identical legs', () => {
   const fs = require('node:fs')
-  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'))
+  const hist = parseCsv(fs.readFileSync('fixtures/daily-2026-12-31.csv', 'utf8'))
   const cases = [
     [
       'short_straddle',
@@ -1242,7 +1232,7 @@ test('conditionalLegs validates its spec instead of silently ignoring it', () =>
 
 test('D1 and D4 totals from the real CSV match the Monday re-derivation', () => {
   const fs = require('node:fs')
-  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'))
+  const hist = parseCsv(fs.readFileSync('fixtures/daily-2026-12-31.csv', 'utf8'))
   const obs = hist.observations
   const DAY = 86400000
   const iso = (d) => d.toISOString().slice(0, 10)
@@ -1350,7 +1340,7 @@ test('D1 and D4 totals from the real CSV match the Monday re-derivation', () => 
 // aggregates are inline so the suite is independent of scratch reports.
 test('Monday convention: A9 LDA and A11 Boost totals + Monday trigger days', () => {
   const fs = require('node:fs')
-  const hist = parseCsv(fs.readFileSync('chain-data-daily.csv', 'utf8'))
+  const hist = parseCsv(fs.readFileSync('fixtures/daily-2026-12-31.csv', 'utf8'))
   const obs = hist.observations
   const DAY = 86400000
   const iso = (d) => d.toISOString().slice(0, 10)
@@ -2117,7 +2107,9 @@ test('adjust92: plan holiday skip, fixed credit excl hedge, gross basis', () => 
 test('adjust95: incomplete future expiry never settles at last close; price floor', () => {
   const fs95 = require('node:fs')
   const path95 = require('node:path')
-  const hist = parseCsv(fs95.readFileSync(path95.join(__dirname, 'chain-data-daily.csv'), 'utf8'))
+  const hist = parseCsv(
+    fs95.readFileSync(path95.join(__dirname, 'fixtures', 'daily-2026-12-31.csv'), 'utf8')
+  )
   assert.equal(hist.observations.length, 489)
   assert.equal(
     historicalTrade(hist.observations, '2027-01-05', 45, 0),
