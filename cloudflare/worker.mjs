@@ -284,35 +284,6 @@ function buildChainBody(chain, expiry, expiryDates, requestedExpiry) {
   return `{${records},"meta":${JSON.stringify(meta)}}`;
 }
 
-async function fetchYahooQuote(symbol) {
-  const url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol);
-  const response = await fetch(url, {
-    headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
-    signal: AbortSignal.timeout(15_000),
-    cache: 'no-store',
-  });
-  if (!response.ok) throw new Error(`Yahoo Finance returned HTTP ${response.status}.`);
-  const data = await response.json(); // small payload
-  const meta = data?.chart?.result?.[0]?.meta;
-  if (!meta || typeof meta.regularMarketPrice !== 'number') {
-    throw new Error('Yahoo Finance returned no market price.');
-  }
-  const quoteTs = Number(meta.regularMarketTime) > 0
-    ? new Date(Number(meta.regularMarketTime) * 1000).toISOString() : null;
-  return {
-    symbol: meta.symbol || symbol, price: meta.regularMarketPrice,
-    prevClose: meta.previousClose, currency: meta.currency, exchange: meta.exchangeName,
-    meta: {
-      schema: 'nifty-quote-meta-v1', build: 'adjust105-cloudflare', source: 'Yahoo Finance',
-      quoteTimestamp: quoteTs, fetchedAt: new Date().toISOString(),
-      freshness: {
-        state: quoteTs ? 'timestamped' : 'unknown', stale: !quoteTs,
-        label: quoteTs ? 'quote ' + quoteTs : 'quote time unknown — not labelled live',
-      },
-    },
-  };
-}
-
 // Daily closes for the NIFTY 50 Stocks backtest, same answer as the local server.
 const HISTORY_SYMBOL = /^(\^[A-Z0-9]{2,15}|[A-Z0-9][A-Z0-9&-]{0,19}\.(NS|BO))$/;
 const HISTORY_TTL_MS = 30 * 60_000;
@@ -364,6 +335,35 @@ async function suggestion(request, env) {
     view: view || 'neutral', capital: Number(capPerLot), spot: Number(spot), dte: Number(dte),
     risk: riskMult === 1.4 ? 'high' : riskMult === 0.7 ? 'low' : 'medium',
   }));
+}
+
+async function fetchYahooQuote(symbol) {
+  const url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol);
+  const response = await fetch(url, {
+    headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+    signal: AbortSignal.timeout(15_000),
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error(`Yahoo Finance returned HTTP ${response.status}.`);
+  const data = await response.json(); // small payload
+  const meta = data?.chart?.result?.[0]?.meta;
+  if (!meta || typeof meta.regularMarketPrice !== 'number') {
+    throw new Error('Yahoo Finance returned no market price.');
+  }
+  const quoteTs = Number(meta.regularMarketTime) > 0
+    ? new Date(Number(meta.regularMarketTime) * 1000).toISOString() : null;
+  return {
+    symbol: meta.symbol || symbol, price: meta.regularMarketPrice,
+    prevClose: meta.previousClose, currency: meta.currency, exchange: meta.exchangeName,
+    meta: {
+      schema: 'nifty-quote-meta-v1', build: 'adjust105-cloudflare', source: 'Yahoo Finance',
+      quoteTimestamp: quoteTs, fetchedAt: new Date().toISOString(),
+      freshness: {
+        state: quoteTs ? 'timestamped' : 'unknown', stale: !quoteTs,
+        label: quoteTs ? 'quote ' + quoteTs : 'quote time unknown — not labelled live',
+      },
+    },
+  };
 }
 
 export default {

@@ -1,8 +1,8 @@
 // Standalone tests (not in npm test yet): node --test cloudflare/worker.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import ai from '../src/services/ai.js';
 import worker, { __resetCachesForTests } from './worker.mjs';
+import ai from '../src/services/ai.js';
 
 const ENV = { ALLOWED_ORIGINS: 'https://kkthirumala-stack.github.io' };
 const req = (path, init = {}) =>
@@ -67,6 +67,55 @@ test('option-chain: textual meta injection, soft envelope on NSE 403', async () 
     const softBody = await soft.json();
     assert.equal(softBody.ok, false);
     assert.equal(softBody.meta.freshness.live, false);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+const suggest = (body) => worker.fetch(
+  req('/api/free-recommendation', { method: 'POST', body: JSON.stringify(body) }), ENV);
+
+test('Free Suggestions: same answer as the local server, bad input refused', async () => {
+  const ask = { dte: 53, capPerLot: 50000, riskMult: 1.5, spot: 25300 };
+  for (const view of ['neutral', 'bullish', 'bearish', 'volatile']) {
+    const res = await suggest({ ...ask, view });
+    assert.equal(res.status, 200);
+    const want = ai.freeRecommend({ view, capital: 50000, risk: 'medium', spot: 25300, dte: 53 });
+    assert.deepEqual(await res.json(), JSON.parse(JSON.stringify(want)));
+    assert.ok(want.legs.length > 1);
+  }
+  for (const bad of [{}, null, { ...ask, spot: 0 }, { ...ask, dte: 'x' }, { ...ask, pad: 'x'.repeat(20000) }])
+    assert.equal((await suggest(bad)).status, 400);
+});
+
+test('/api/history: dated closes, remembered; only Indian symbols', async () => {
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  let ok = true;
+  globalThis.fetch = async () => {
+    calls++;
+    if (!ok) return new Response('', { status: 429 });
+    return Response.json({ chart: { result: [{
+      meta: { symbol: 'M&M.NS', gmtoffset: 19800 },
+      timestamp: [1766764800, 1766851200, 1766937600],
+      indicators: { quote: [{ close: [1210.5, null, 1234.25] }] },
+    }] } });
+  };
+  const get = (symbol) => worker.fetch(req('/api/history?symbol=' + encodeURIComponent(symbol)), ENV);
+  try {
+    for (let i = 0; i < 2; i++) {
+      const body = await (await get('M&M.NS')).json();
+      assert.deepEqual(body.rows, [
+        { date: '2025-12-26', close: 1210.5 },
+        { date: '2025-12-28', close: 1234.25 },
+      ]);
+    }
+    assert.equal(calls, 1);
+    for (const bad of ['', 'AAPL', 'BTC-USD', '../x.NS']) assert.equal((await get(bad)).status, 400);
+    ok = false;
+    const down = await (await get('TCS.NS')).json();
+    assert.equal(down.ok, false);
+    assert.match(down.error, /HTTP 429/);
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -145,53 +194,4 @@ test('POST endpoints honestly not ported yet', async () => {
   const res = await worker.fetch(req('/api/greeks', { method: 'POST' }), ENV);
   assert.equal(res.status, 501);
   assert.match((await res.json()).error, /not available/);
-});
-
-const suggest = (body) => worker.fetch(
-  req('/api/free-recommendation', { method: 'POST', body: JSON.stringify(body) }), ENV);
-
-test('Free Suggestions: same answer as the local server, bad input refused', async () => {
-  const ask = { dte: 53, capPerLot: 50000, riskMult: 1.5, spot: 25300 };
-  for (const view of ['neutral', 'bullish', 'bearish', 'volatile']) {
-    const res = await suggest({ ...ask, view });
-    assert.equal(res.status, 200);
-    const want = ai.freeRecommend({ view, capital: 50000, risk: 'medium', spot: 25300, dte: 53 });
-    assert.deepEqual(await res.json(), JSON.parse(JSON.stringify(want)));
-    assert.ok(want.legs.length > 1);
-  }
-  for (const bad of [{}, null, { ...ask, spot: 0 }, { ...ask, dte: 'x' }, { ...ask, pad: 'x'.repeat(20000) }])
-    assert.equal((await suggest(bad)).status, 400);
-});
-
-test('/api/history: dated closes, remembered; only Indian symbols', async () => {
-  const realFetch = globalThis.fetch;
-  let calls = 0;
-  let ok = true;
-  globalThis.fetch = async () => {
-    calls++;
-    if (!ok) return new Response('', { status: 429 });
-    return Response.json({ chart: { result: [{
-      meta: { symbol: 'M&M.NS', gmtoffset: 19800 },
-      timestamp: [1766764800, 1766851200, 1766937600],
-      indicators: { quote: [{ close: [1210.5, null, 1234.25] }] },
-    }] } });
-  };
-  const get = (symbol) => worker.fetch(req('/api/history?symbol=' + encodeURIComponent(symbol)), ENV);
-  try {
-    for (let i = 0; i < 2; i++) {
-      const body = await (await get('M&M.NS')).json();
-      assert.deepEqual(body.rows, [
-        { date: '2025-12-26', close: 1210.5 },
-        { date: '2025-12-28', close: 1234.25 },
-      ]);
-    }
-    assert.equal(calls, 1);
-    for (const bad of ['', 'AAPL', 'BTC-USD', '../x.NS']) assert.equal((await get(bad)).status, 400);
-    ok = false;
-    const down = await (await get('TCS.NS')).json();
-    assert.equal(down.ok, false);
-    assert.match(down.error, /HTTP 429/);
-  } finally {
-    globalThis.fetch = realFetch;
-  }
 });
