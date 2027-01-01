@@ -35051,7 +35051,7 @@ window.__FIND135={"0/500/3":[101,73.3,1379267,-78628,-141609],"0/600/3":[125,79.
   }
   // Every shape with a good enough history, priced now; only those inside the
   // breakeven range are offered. See FINDER in the study script.
-  var ORDER={steady:['Steadiest: profit per ₹1 of worst expiry',function(x){return x.past[2]/-x.past[4]}],premium:['Most premium',function(x){return x.premium}],far:['Furthest breakeven',function(x){return x.gap}],won:['Most trades won',function(x){return x.past[1]}]};
+  var ORDER={farprofit:['Furthest breakeven, best case at least ₹20,000',function(x){return x.gap}],steady:['Steadiest: profit per ₹1 of worst expiry',function(x){return x.past[2]/-x.past[4]}],premium:['Most premium',function(x){return x.premium}],far:['Furthest breakeven',function(x){return x.gap}],won:['Most trades won',function(x){return x.past[1]}]};
   function find(s,by){
     var a=api(),atm=Math.floor(s.spot/50+0.5)*50,seen=0,rows=[];
     Object.keys(window.__FIND135).forEach(function(k){
@@ -35060,6 +35060,7 @@ window.__FIND135={"0/500/3":[101,73.3,1379267,-78628,-141609],"0/600/3":[125,79.
       seen++;var c=check([k].concat(v),s.spot,p.price,q.price,a.lot());if(c.why)return;
       c.model=p.modeled||q.modeled;c.past=window.__FIND135[k];c.name='+'+v[0]+'/+'+v[1]+', sell '+v[2];rows.push(c);
     });
+    if(by==='farprofit')rows=rows.filter(function(c){return c.best>=20000});
     rows.sort(function(x,y){return ORDER[by][1](y)-ORDER[by][1](x)});
     return {seen:seen,fit:rows.length,rows:rows.slice(0,6)};
   }
@@ -35252,6 +35253,13 @@ html body #mainPanel-trade#mainPanel-trade{gap:10px!important;padding-bottom:0!i
 html body:not([data-main-tab="trade"]) .sub132.trade132{display:none!important}
 html body #mainPanel-trade .rail.rail,html body #mainPanel-trade #positionsPanel#positionsPanel,html body #mainPanel-trade #viewPayoff#viewPayoff{margin:0!important}
 html body #mainPanel-trade .rail.rail{order:-3;padding:10px 14px!important}
+/* strategies across the top; positions and payoff side by side below */
+@media (min-width:1101px){
+html body #mainPanel-trade>.rail.rail{grid-column:1/-1!important;grid-row:1!important;order:-3!important;width:100%!important;min-width:0}
+html body #mainPanel-trade>.rail.rail #strategyListItems{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))!important;max-height:460px;overflow:auto}
+html body #mainPanel-trade>#positionsPanel{grid-column:1!important;grid-row:2!important;order:-2!important;min-width:0}
+html body #mainPanel-trade>#viewPayoff{grid-column:2!important;grid-row:2!important;order:-2!important;min-width:0}
+}
 html body #mainPanel-trade #positionsPanel#positionsPanel{padding:10px 14px!important}
 html body #strategyListItems.compact87.compact87.compact87{max-height:300px!important}
 html body #strategiesList77#strategiesList77{max-height:none!important;height:auto!important;margin:0!important}
