@@ -635,6 +635,84 @@ test('trade signal: buying back banks the loss and the optimizer preset runs', a
   await page.close()
 })
 
+test('hedged 1:4: its page, paper trade, buy-back and leg finder option', async () => {
+  for (const width of [1440, 390]) {
+    const page = await open(width, 900)
+    await page.waitForFunction(() => window.__ruleApi135?.spot() > 0 && window.__rule135)
+    await page.evaluate(() => {
+      window.setUserMode('advanced')
+      window.setMainTab('trade')
+      ;[...document.querySelectorAll('.sub132 button')]
+        .find((b) => b.textContent === 'Hedged 1:4')
+        .click()
+    })
+    await page.waitForSelector('#hnow140 svg', { timeout: 30000 })
+    const out = await page.evaluate(() => {
+      const a = window.__ruleApi135
+      const s = window.__rule135.signal()
+      const c = window.__rule135.hedge({ spot: a.spot(), expiry: s.expiry })
+      const text = [...document.querySelectorAll('#hedged140 svg text')].map((e) => {
+        const r = e.getBoundingClientRect()
+        return [r.left, r.right, r.height]
+      })
+      const box = document.querySelector('#hedged140 svg').getBoundingClientRect()
+      return {
+        wide: document.documentElement.scrollWidth <= window.innerWidth,
+        ends: [c.at(0), c.at(c.k2), c.at(c.even), c.at(1e6), c.at(c.k3)],
+        want: [c.premium, c.best, 0, -c.maxLoss, -c.maxLoss],
+        inside: text.every(([l, r]) => l >= box.left - 1 && r <= box.right + 1),
+        small: Math.min(...text.map((t) => t[2])),
+        rows: document.querySelectorAll('#hedged140 tbody tr').length,
+      }
+    })
+    assert.ok(out.wide, 'no sideways scroll at ' + width)
+    out.ends.forEach((v, i) => assert.ok(Math.abs(v - out.want[i]) < 1e-6, `payoff point ${i}`))
+    assert.ok(out.inside, 'graph labels stay inside the graph at ' + width)
+    assert.ok(out.small >= 10, 'graph labels are readable at ' + width + ': ' + out.small)
+    assert.equal(out.rows, 3)
+
+    await page.click('[data-hpaper140]')
+    const trade = await page.evaluate(() => {
+      const a = window.__ruleApi135
+      const t = a.trades()[0]
+      const before = t.positions.map((p) => [p.action, p.qty])
+      const r = window.__rule135.ratio(t)
+      a.buyBack(t.id)
+      return { before, wing: r.wing - r.sold, after: t.positions.map((p) => [p.action, p.qty]) }
+    })
+    assert.deepEqual(trade.before, [
+      ['BUY', 1],
+      ['SELL', 4],
+      ['BUY', 3],
+    ])
+    assert.equal(trade.wing, 800)
+    assert.deepEqual(
+      trade.after.filter((p) => p[1]),
+      [
+        ['BUY', 1],
+        ['SELL', 1],
+      ]
+    )
+
+    await page.click('[data-hload140]')
+    await page.waitForFunction(() => window.__ruleApi135.legs().length === 3, null, {
+      timeout: 20000,
+    })
+    assert.match(
+      await page.textContent('#ruleStrip135'),
+      /Before the hedge|before the hedge|adjust/
+    )
+    await page.evaluate(() => {
+      window.setMainTab('optimizer')
+      document.getElementById('optHedgedBtn').click()
+    })
+    const found = await page.evaluate(() => document.getElementById('optBody').textContent)
+    assert.match(found, /buy one fewer 800 above those|No optimizer candidate/)
+    assert.doesNotMatch(found, /Unlimited loss/i)
+    await page.close()
+  }
+})
+
 test('loaded position shows the breakeven rule, and the finder offers only positions in range', async () => {
   const page = await open(1440, 900)
   await page.waitForFunction(() => window.__ruleApi135?.spot() > 0 && window.__rule135)
@@ -688,7 +766,7 @@ test('every backtest runs on NSE closes and equals its strategy card', async () 
       }
     })
   })
-  assert.equal(rows.length, 7)
+  assert.equal(rows.length, 8)
   for (const r of rows)
     r.got.forEach((value, i) => assert.ok(Math.abs(value - r.card[i]) <= 1, JSON.stringify(r)))
 
@@ -714,7 +792,7 @@ test('one click on a strategy loads the monthly expiry, its legs and the payoff 
     e.map((x) => Math.round(x.getBoundingClientRect().top))
   )
   assert.equal(new Set(tops).size, 1, 'all strategies in one row')
-  assert.equal(tops.length, 7)
+  assert.equal(tops.length, 8)
   await cards.filter({ hasText: '+300/+700' }).click()
   await page.waitForFunction(() => document.querySelectorAll('#legsBody tr').length === 2, null, {
     timeout: 20000,

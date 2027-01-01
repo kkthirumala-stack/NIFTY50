@@ -4163,6 +4163,8 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
                 <label class="field tight" title="Keep only candidates that take in at least this at entry (₹ per set): what you keep if NIFTY ends below the bought strike. Empty = off."><span>Credit ≥ ₹</span><input id="optMinCredit" type="number" step="1000" placeholder="off" style="width:96px;"></label>
                 <label class="field tight" title="Reject candidates with an unlimited tail (either side)."><span>Defined risk only</span><input id="optDefinedOnly" type="checkbox"></label>
                 <label class="field tight" title="Ignore the loaded strategy: try every pair of strikes at this call ratio."><span>Call ratio</span><select id="optRatio"><option value="">loaded legs</option><option value="2">1:2</option><option value="3">1:3</option><option value="4">1:4</option><option value="5">1:5</option><option value="2,3,4,5">any 1:2–1:5</option></select></label>
+                <label class="field tight" title="With a call ratio: also buy calls this far above the sold ones, one fewer than are sold. That limits the loss."><span>Hedge above</span><select id="optHedge"><option value="">none</option><option value="400">400 pts</option><option value="600">600 pts</option><option value="800">800 pts</option><option value="1000">1,000 pts</option></select></label>
+                <button class="btn primary" id="optHedgedBtn" type="button" title="Every buy 1, sell 4, buy 3 with the last calls 800 points above the sold ones, in the monthly expiry nearest 45 days. Loss is limited. Best reward for the largest loss first.">1:4 + hedge · limited loss</button>
                 <button class="btn primary" id="optTargetBtn" type="button" title="Credit at least ₹25,000 per set, breakeven at least 1,500 points above NIFTY, highest probability of profit first. Searches every 1:4 call ratio; change Call ratio for others.">1:4 · ₹25,000 credit · breakeven 1,500+ away · best POP</button>
                 <button class="btn" id="optBePresetBtn" type="button" title="Research preset: nearest BE 1300–1500 pts from spot and max profit at least ₹15,000 per set. Model candidates only — backtest before any deploy decision.">BE 1300–1500 + MaxP ≥ ₹15,000</button>
                 <button class="btn" id="optBeClearBtn" type="button" title="Clear Min/Max BE pts (empty = BE filter off); credit/max-profit filters stay as set">Clear BE filter</button>
@@ -4766,7 +4768,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
                   <option value="45">45 DTE</option>
                 </select>
               </label>
-              <div style="flex:1 1 100%; font-size:10.5px; color:var(--muted);">The seven strategies enter 45 days before a monthly expiry; the days are shown per strategy in the results. The Back-Dated Trade Simulator always runs the exact start&rarr;expiry you pick.</div>
+              <div style="flex:1 1 100%; font-size:10.5px; color:var(--muted);">The strategies enter 45 days before a monthly expiry; the days are shown per strategy in the results. The Back-Dated Trade Simulator always runs the exact start&rarr;expiry you pick.</div>
               <label class="sim-field" style="flex:1 1 100px;">
                 <span class="sim-label">Brokerage ₹/order</span>
                 <input id="btBrokerage" type="number" min="0" max="100" step="1" value="20">
@@ -5974,7 +5976,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           </div>
 
           <h3>Strategy Comparison Matrix</h3>
-          <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Current values — for the seven strategies at current spot/IV/expiry (model entries marked ~ where no chain quote; check chain age) (Net Credit, Max Profit/Loss, breakevens, POP and margin are the live payoff panel's own math; the last column is the past result of 45-day trades on NSE closes, after charges).</div>
+          <div style="font-size:11px; color:var(--muted); margin:4px 0 8px;">Current values — for every strategy at current spot/IV/expiry (model entries marked ~ where no chain quote; check chain age) (Net Credit, Max Profit/Loss, breakevens, POP and margin are the live payoff panel's own math; the last column is the past result of 45-day trades on NSE closes, after charges).</div>
           <div style="display:flex; gap:10px; margin-bottom:12px;">
             <button class="btn primary" id="genComparisonBtn" type="button">Generate Comparison</button>
             <button class="btn ghost" id="exportComparisonBtn" type="button" disabled data-disabled-reason="Generate the comparison first" title="Generate the comparison first">Export Matrix CSV</button>
@@ -7607,6 +7609,25 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
       // same convention as every other bucket row); dte45FullNet is the
       // after full costs (no income tax) total shown in the list.
       const templatesMG = [
+      {
+        name: "Hedged 1:4 + Buy-back at Breakeven",
+        group: "Managed 1:4",
+        view: 'bullish',
+        pop: 73.2,
+        risk: 'Defined',
+        cardNote: 'entered weekly: 78.3% of 129',
+        note: "BUY 1 CE ATM+300 / SELL 4x CE ATM+700 / BUY 3x CE ATM+1500 in a monthly expiry about 45 days away. Enter only when breakeven WITHOUT the three far calls is 3.5% to 5% above NIFTY. On the first daily close at or above breakeven, buy back 3 of the sold calls and sell the 3 far ones; hold the rest to expiry. The far calls cap the loss even if NIFTY jumps overnight. Real NSE prices, Jan 2024 to Dec 2026, monthly expiries at 45 days, after full costs: +₹5,33,456, 27/30 = 90.0% win, worst trade −₹34,840; 3 were bought back. FLATTERING: entering exactly 45 days before expiry was a lucky choice. Entered on the first trading day of every week instead, the same rule won 78.3% of 129 trades, averaged ₹9,427 and lost up to ₹1,42,992 in one expiry. Chosen from 192 ways of managing this trade on the same history, so paper trade it first.",
+        adjustmentNote: "Tested management: on the first daily close at or above breakeven, BUY BACK 3 of the 4 sold calls and SELL the 3 far calls that day, then hold 1 bought and 1 sold call to expiry. Otherwise hold everything to expiry. No profit target and no credit stop. The Backtester, the strategy backtest and the All trades list apply this rule; the Back-Dated Simulator and the Day-by-Day stepper hold to expiry, so buy back there by hand.",
+        adjustShort: "Buy back 3 sold calls on the first close at breakeven. Loss capped. 90.0% / +₹5,33,456 on real prices (30 trades), but entry day was lucky: weekly entries won 78.3%.",
+        dte45FullNet: 533456, dte45Win: 90.0, dte45Trades: 30, dte45DD: 34840, dte45Worst: -34840, dte45T: 5.42,
+        pt: 0, exitDte: 0, stopLossPct: 0, buyBack: true, evenRange: [0.035, 0.05], paperFirst: true,
+        maxProfit: 53775, maxLoss: -102225, netCreditTarget: 27775,
+        legs: [
+          ["BUY","CE",300,1],
+          ["SELL","CE",700,4],
+          ["BUY","CE",1500,3]
+        ]
+      },
       {
         name: "Managed 1:4 Call Ratio Spread (3× Stop)",
         group: "Managed 1:4",
@@ -9726,6 +9747,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
             figures: (fig ? fig[1] : '') + pbWarn96 + ' — ' + mgmt.regime + ': PT ' + mgmt.pt + '% / stop ' + mgmt.stopLossPct + '% of entry premium, exit at 21 DTE (front).' };
         }
         const fig = ADJ_VALIDATED_FIGURES.find(([re]) => re.test(name || ''));
+        if (tpl.buyBack) return { ptPct: null, stopMultiple: null, exitDte: null, hold: true, label: 'TESTED management (buy back at breakeven)', figures: `On the first daily close at or above breakeven, buy back 3 of the sold calls and sell the 3 far calls; otherwise hold to expiry. Real prices: ${formatMoney(tpl.dte45FullNet)}, ${tpl.dte45Win}% of ${tpl.dte45Trades} won. PT/stop below are rules of thumb, not the tested plan.` };
         const hasRule = (tpl.pt > 0) || (tpl.stopLossPct > 0) || (tpl.exitDte > 0) || !!tpl.conditionalLegs || !!fig;
         if (!hasRule) {
           // Validated management is HOLD TO EXPIRY (no PT/stop/exit tested):
@@ -11270,7 +11292,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         };
         const lot = number($('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE;
         const chosenExpiry = optChosenExpiry();
-        const gen = anyRatio ? PayoffMath.ratioCandidates(spot, chosenExpiry, anyRatio.split(',').map(Number)) : null;
+        const gen = anyRatio ? PayoffMath.ratioCandidates(spot, chosenExpiry, anyRatio.split(',').map(Number), Number($('#optHedge')?.value) || 0) : null;
         const baseLegs = anyRatio ? gen.candidates[0].legs : shiftedLegsForOptimizer(state.legs, chosenExpiry);
         const yearsList = baseLegs.map((l) => timeToExpiryYearsFor(legExpiry(l)));
         const chainVol = expiryAtmIvDecimal(chosenExpiry);
@@ -11499,25 +11521,10 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           }
         } catch (e) { console.warn('runStrikeOptimizer failed:', e); }
       });
-      ['#optCriterion', '#optRange', '#optWPpop', '#optWReward', '#optWCredit', '#optWSafety', '#optWBe', '#optMinMaxProfit', '#optMinMinProfit', '#optMinBeDist', '#optMaxBeDist', '#optDefinedOnly', '#optMinCredit', '#optRatio'].forEach((sel) => {
+      ['#optCriterion', '#optRange', '#optWPpop', '#optWReward', '#optWCredit', '#optWSafety', '#optWBe', '#optMinMaxProfit', '#optMinMinProfit', '#optMinBeDist', '#optMaxBeDist', '#optDefinedOnly', '#optMinCredit', '#optRatio', '#optHedge'].forEach((sel) => {
         $(sel)?.addEventListener('change', () => { $('#optTargetNote').hidden = true; syncLegFinderFilters98(); if (state.legs.length || $('#optRatio')?.value) { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } } else { __optResults = []; const ob98 = $('#optBody'); if (ob98) ob98.innerHTML = '<div class="muted">Filters changed — previous results cleared. Load a strategy, then Run optimizer.</div>'; } });
       });
-      const TARGET_HISTORY = {"weeks":144,"held":{"trades":26,"expiries":14,"won":23,"typical":25377,"total":304007,"worst":[-164515,-121082,-16864]},"bought_back":{"trades":26,"expiries":14,"won":23,"typical":25377,"total":443018,"worst":[-104959,-41627,-16864]}};
-      $('#optTargetBtn')?.addEventListener('click', () => {
-        setSyncedFilter98(['optMinBeDist', 'algoMinBeDist'], '1500');
-        setSyncedFilter98(['optMaxBeDist', 'algoMaxBeDist'], '');
-        setSyncedFilter98(['optMinMaxProfit', 'algoMinMaxProfit'], '');
-        $('#optMinMinProfit').value = '';
-        $('#optMinCredit').value = '25000';
-        $('#optDefinedOnly').checked = false;
-        $('#optRatio').value = '4';
-        $('#optCriterion').value = 'pop';
-        const h = TARGET_HISTORY, b = h.bought_back;
-        const note = $('#optTargetNote');
-        note.hidden = false;
-        note.innerHTML = `<strong>How this 1:4 target did on real NSE closes, 2024–26:</strong> ${b.trades} of ${h.weeks} weeks had such a trade about 45 days out; ${b.won} made money, typically ${formatMoney(b.typical)}. `
-          + `The worst lost ${formatMoney(-b.worst[0])} even after buying back all but one sold call at breakeven, and ${formatMoney(-h.held.worst[0])} if simply held. `
-          + `One bad trade undoes about ${Math.round(-b.worst[0] / b.typical)} good ones, loss above breakeven is unlimited, and ${b.expiries} expiries are too few to prove an edge.`;
+      function useMonthly45() {
         // The monthly expiry nearest 45 days, as in the history test.
         const select = $('#optExpirySelect');
         const months = new Map();
@@ -11529,10 +11536,41 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           fetchChainForExpiry(expiry).then((ok) => { if (ok && optChosenExpiry() === expiry && $('#optRatio').value) runStrikeOptimizer(); })
             .catch((err) => console.warn('optimizer chain fetch failed:', err));
         }
+      }
+      $('#optHedgedBtn')?.addEventListener('click', () => {
+        const spot = getSpot() || 0, h = window.__HEDGED140.weekly;
+        setSyncedFilter98(['optMinBeDist', 'algoMinBeDist'], spot ? String(Math.ceil(spot * 0.035)) : '');
+        setSyncedFilter98(['optMaxBeDist', 'algoMaxBeDist'], '');
+        setSyncedFilter98(['optMinMaxProfit', 'algoMinMaxProfit'], '');
+        $('#optMinMinProfit').value = ''; $('#optMinCredit').value = '10000'; $('#optDefinedOnly').checked = true;
+        $('#optRatio').value = '4'; $('#optHedge').value = '800'; $('#optCriterion').value = 'rewardRisk';
+        const note = $('#optTargetNote');
+        note.hidden = false;
+        note.innerHTML = `<strong>Every row has a limited loss.</strong> Only one of these shapes was tested for three years: buy 1 at +300, sell 4 at +700, buy 3 at +1,500, buying back at breakeven. Entered every week on real NSE closes it won ${h.all.win}% of ${h.all.n} trades, averaged ${formatMoney(Math.round(h.all.total / h.all.n))} and lost up to ${formatMoney(-h.worst_expiry)} in one expiry. The others are today’s prices only. See Strategy Builder, Hedged 1:4.`;
+        useMonthly45();
+        runStrikeOptimizer();
+      });
+      const TARGET_HISTORY = {"weeks":144,"held":{"trades":26,"expiries":14,"won":23,"typical":25377,"total":304007,"worst":[-164515,-121082,-16864]},"bought_back":{"trades":26,"expiries":14,"won":23,"typical":25377,"total":443018,"worst":[-104959,-41627,-16864]}};
+      $('#optTargetBtn')?.addEventListener('click', () => {
+        setSyncedFilter98(['optMinBeDist', 'algoMinBeDist'], '1500');
+        setSyncedFilter98(['optMaxBeDist', 'algoMaxBeDist'], '');
+        setSyncedFilter98(['optMinMaxProfit', 'algoMinMaxProfit'], '');
+        $('#optMinMinProfit').value = '';
+        $('#optMinCredit').value = '25000';
+        $('#optDefinedOnly').checked = false;
+        $('#optRatio').value = '4'; $('#optHedge').value = '';
+        $('#optCriterion').value = 'pop';
+        const h = TARGET_HISTORY, b = h.bought_back;
+        const note = $('#optTargetNote');
+        note.hidden = false;
+        note.innerHTML = `<strong>How this 1:4 target did on real NSE closes, 2024–26:</strong> ${b.trades} of ${h.weeks} weeks had such a trade about 45 days out; ${b.won} made money, typically ${formatMoney(b.typical)}. `
+          + `The worst lost ${formatMoney(-b.worst[0])} even after buying back all but one sold call at breakeven, and ${formatMoney(-h.held.worst[0])} if simply held. `
+          + `One bad trade undoes about ${Math.round(-b.worst[0] / b.typical)} good ones, loss above breakeven is unlimited, and ${b.expiries} expiries are too few to prove an edge.`;
+        useMonthly45();
         runStrikeOptimizer();
       });
       $('#optBePresetBtn')?.addEventListener('click', () => {
-        $('#optMinCredit').value = ''; $('#optRatio').value = ''; $('#optTargetNote').hidden = true;
+        $('#optMinCredit').value = ''; $('#optRatio').value = ''; $('#optHedge').value = ''; $('#optTargetNote').hidden = true;
         try {
           const set88 = (sel, v) => { const el = $(sel); if (el) el.value = v; };
           setSyncedFilter98(['optMinBeDist','algoMinBeDist'],'1300'); setSyncedFilter98(['optMaxBeDist','algoMaxBeDist'],'1500'); setSyncedFilter98(['optMinMaxProfit','algoMinMaxProfit'],'15000'); /* adjust97 preset must not silently check defined-only (0/305 on uncapped) */
@@ -12440,7 +12478,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
            were replayed unmanaged and all showed the Long Range result. */
         return !!(t && (t.ivRankSelector || t.callOiBE || t.name === MANAGED_SIM_700
           || (!t.weeklyResearch && !t.canvasRegime && Array.isArray(t.legs) && t.legs.length
-            && (Number(t.stopLossPct) > 0 || t.splitIv || (Array.isArray(t.conditionalLegs) && t.conditionalLegs.length)))));
+            && (Number(t.stopLossPct) > 0 || t.buyBack || t.splitIv || (Array.isArray(t.conditionalLegs) && t.conditionalLegs.length)))));
       }
       function managedMark(type, spot, strike, dteDays, iv) {
         const intrinsic = type === 'CE' ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
@@ -12480,7 +12518,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const brokerage = opts?.brokerage ?? (Number($('#btBrokerage')?.value) || 20), slippage = opts?.slippage ?? (Number($('#btSlippage')?.value) || 0);
         const lotSize = opts?.lotSize ?? (Number($('#btLotSize')?.value) || 65);
         const x = BacktestCore.realTrade(real, { expiry: iso, legs: t.legs || [], entryDte, exitDte, lotSize, brokerage, slippage,
-          stopLossPct: t.stopLossPct || 0, pt: t.pt || 0, conditionalLegs: t.conditionalLegs, ivRank: (d) => computeCanvasRegime(d)?.ivr ?? 0 });
+          stopLossPct: t.stopLossPct || 0, pt: t.pt || 0, conditionalLegs: t.conditionalLegs, buyBack: t.buyBack, evenRange: t.evenRange, ivRank: (d) => computeCanvasRegime(d)?.ivr ?? 0 });
         if (!x) return null;
         const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000), side = (l) => (l.action === 'BUY' ? -1 : 1);
         const net = (prices) => x.book.reduce((n, l, i) => n + side(l) * prices[i] * l.qty, 0) * lotSize;
@@ -12488,14 +12526,14 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const gross = x.daily.slice(1).map((d) => d.gross), mae = Math.min(0, ...gross), mfe = Math.max(0, ...gross);
         let investment = null;
         try { const m = PayoffMath.estimateMargin(x.book.filter((l) => !l.addedOn).map((l) => ({ action: l.action, type: l.type, strike: l.strike, qty: l.qty, entryPrice: l.entry })), spotEntry, lotSize); if (m?.totalMargin > 0) investment = Math.round(m.totalMargin); } catch (_) {}
-        const legs = x.book.map((l, i) => ({ action: l.action, type: l.type, strike: l.strike, qty: l.qty, expiry, entryPrem: l.entry, exitPrem: x.prices[i], ...(l.addedOn ? { addedOn: l.addedOn } : {}),
+        const legs = x.book.map((l, i) => ({ action: l.action, type: l.type, strike: l.strike, qty: l.qty, expiry, entryPrem: l.entry, exitPrem: x.prices[i], ...(l.addedOn ? { addedOn: l.addedOn } : {}), ...(l.closed !== undefined ? { closedOn: x.boughtBackOn } : {}),
           delta: PayoffMath.optionGreeks(l.type, real.spot.get(l.addedOn || x.entry), l.strike, Math.max(0.001, days(l.addedOn || x.entry, iso) / 365), 0.14).delta.toFixed(2) }));
         return { strategy: t.name, expiry, expirySpot: spotEntry, entryDate: x.entry, exitDate: x.exit, entryPremium, exitPremium: net(x.prices), pnl: x.pnl, grossPnl: x.gross, costs: x.costs, credit: x.credit, investment,
           entryDte: days(x.entry, iso), exitDte: Math.max(0, days(x.exit, iso)), holdDays: Math.max(1, days(x.entry, x.exit)), spotEntry, spotExit, spotChgPct: ((spotExit - spotEntry) / spotEntry * 100).toFixed(2),
           entryPremiums, exitPremiums: x.prices, quoteSource: 'real', historicalEntryQuotes: x.book.filter((l) => l.source === 'close').length, historicalExitQuotes: x.book.length,
           legs, exitReason: x.reason, mae, mfe, maePct: (mae / x.credit * 100).toFixed(1), mfePct: (mfe / x.credit * 100).toFixed(1), pnlPct: (x.pnl / x.credit * 100).toFixed(1),
-          regime: null, entryIv: 0.14, splitIv: false, adjustedOn: x.addedOn, daily137: x.daily, lot137: lotSize,
-          legDetails: legs.map((l) => `${l.addedOn ? 'added ' + l.addedOn + ' ' : ''}${l.action} ${l.type} ${l.strike} x${l.qty} ${l.expiry} @₹${l.entryPrem.toFixed(2)}→₹${l.exitPrem.toFixed(2)}`).join(' | ') };
+          regime: null, entryIv: 0.14, splitIv: false, adjustedOn: x.addedOn || x.boughtBackOn || null, daily137: x.daily, lot137: lotSize,
+          legDetails: legs.map((l) => `${l.addedOn ? 'added ' + l.addedOn + ' ' : ''}${l.action} ${l.type} ${l.strike} x${l.qty} ${l.expiry} @₹${l.entryPrem.toFixed(2)}→₹${l.exitPrem.toFixed(2)}${l.closedOn ? ' closed ' + l.closedOn : ''}`).join(' | ') };
       }
       function computeManagedTrade(t, expiry, expiryList, opts) {
         if (real137() && !t.ivRankSelector) return realTrade137(t, expiry, 45, t.exitDte || 0, opts);
@@ -12526,8 +12564,17 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           const atm = Math.round(entryObs.spot / 50) * 50;
           legsSpec = (t.legs || []).map(([action, type, offset, qty]) => ({ action, type, strike: atm + offset, qty, expiry }));
           mgmt = { pt: t.pt || 0, stopLossPct: t.stopLossPct || 0, exitDte: t.exitDte || 0 };
+          if (t.buyBack) { /* calls closed at breakeven, and the hedge above them, are lines of their own */
+            const sold = legsSpec.find((l) => l.action === 'SELL');
+            legsSpec = legsSpec.flatMap((l) => l === sold ? [{ ...l, qty: 1 }, { ...l, qty: l.qty - 1, early: true }] : [l.strike > sold.strike ? { ...l, early: true } : l]);
+          }
         }
         if (!legsSpec.length) return null;
+        const oneOrder140 = (lines) => !t.buyBack ? lines : lines.reduce((out, l) => {
+          const same = out.find((o) => o.strike === l.strike && o.action === l.action);
+          if (same) same.qty += l.qty; else out.push({ ...l });
+          return out;
+        }, []);
         const legExpiryIso = legsSpec.map((l) => BacktestCore.isoDay(l.expiry) || expiryIso);
         const dteAt = (iso, legIso) => Math.round((Date.parse(legIso) - Date.parse(iso)) / 86400000);
         /* build132: split-IV rows price calls and puts at their own IV. */
@@ -12543,6 +12590,10 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         let entryPremium = signed(entryPremiums);
         const base = Math.abs(entryPremium);
         if (!(base > 0)) return null;
+        const priced140 = oneOrder140(legsSpec.map((l, i) => ({ ...l, entry: entryPremiums[i] })));
+        if (t.evenRange && !BacktestCore.ratioInRange(priced140, entryObs.spot, t.evenRange)) return null;
+        const even140 = t.buyBack ? BacktestCore.ratioBreakeven(priced140).at : Infinity;
+        let back140 = null; // the day those lines were closed, and its prices
         const ptLevel = mgmt.pt ? (mgmt.pt / 100) * base : Infinity;
         const stopLevel = mgmt.stopLossPct ? -(mgmt.stopLossPct / 100) * base : -Infinity;
         // Daily marks entry -> front expiry (weekdays, observed or
@@ -12570,9 +12621,10 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
              intrinsic vs the previous close (NSE rule) — premAt at the
              previous day's tenor kept 1-4d of BS time value in the
              settlement. Non-expiry carried days keep prior behaviour. */
-          const prems = (iso === expiryIso && !exactDay59)
+          const now140 = (iso === expiryIso && !exactDay59)
             ? legsSpec.map((l) => Math.round((l.type === 'CE' ? Math.max(0, obs.spot - l.strike) : Math.max(0, l.strike - obs.spot)) * 20) / 20)
             : premAt(markIso59, obs);
+          const prems = back140 ? now140.map((p, i) => legsSpec[i].early ? back140.prems[i] : p) : now140;
           const gross = entryPremium - signed(prems);
           if (exactDay59 && iso > entryObs.iso) { mae = Math.min(mae, gross); mfe = Math.max(mfe, gross); }
           const frontDte = dteAt(iso, expiryIso);
@@ -12584,6 +12636,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           else if (iso === expiryIso) reason = 'Expiry';
           if (reason) { exitIso = markIso59; exitObs = obs; exitPremiums = prems; exitReason = reason; break; }
           exitObs = obs; exitPremiums = prems; exitIso = iso;
+          if (!back140 && exactDay59 && iso > entryObs.iso && obs.spot >= even140) back140 = { iso, prems };
           /* build132: the add-on spread, checked after the stop, once per
              trade, entered at that day's close (so P&L is 0 that day). */
           if (rule132 && !ruleObs132 && exactDay59 && iso > entryObs.iso) {
@@ -12604,10 +12657,11 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const entryLegsC = legsSpec.map((l, i) => ({ action: l.action, type: l.type, strike: l.strike, qty: l.qty, entryPrice: entryPremiums[i] }));
         const closingLegsC = legsSpec.map((l, i) => ({ action: l.action === 'BUY' ? 'SELL' : 'BUY', type: l.type, strike: l.strike, qty: l.qty, entryPrice: exitPremiums[i] }))
           .filter((l, i) => !(l.entryPrice === 0 && (dteAt(exitIso, legExpiryIso[i]) <= 0 || (exitReason === 'Expiry' && legExpiryIso[i] <= expiryIso)))); /* build132: a leg worthless at a holiday expiry needs no closing order either */
+        const opened140 = oneOrder140(entryLegsC.slice(0, baseLegs132)), closed140 = back140 ? closingLegsC : oneOrder140(closingLegsC);
         const slipFor = (list) => list.reduce((sum, l) => sum + l.qty, 0) * slippage * lotSize;
-        const costs = PayoffMath.computeStrategyCosts(entryLegsC.slice(0, baseLegs132), lotSize, entryPremiums.slice(0, baseLegs132), { brokerage, asOf: entryObs.iso }).totals.total
+        const costs = PayoffMath.computeStrategyCosts(opened140, lotSize, opened140.map((l) => l.entryPrice), { brokerage, asOf: entryObs.iso }).totals.total
           + (ruleObs132 ? PayoffMath.computeStrategyCosts(entryLegsC.slice(baseLegs132), lotSize, entryPremiums.slice(baseLegs132), { brokerage, asOf: ruleObs132.iso }).totals.total : 0)
-          + (closingLegsC.length ? PayoffMath.computeStrategyCosts(closingLegsC, lotSize, closingLegsC.map((l) => l.entryPrice), { brokerage, asOf: exitIso }).totals.total : 0)
+          + (closingLegsC.length ? PayoffMath.computeStrategyCosts(closed140, lotSize, closed140.map((l) => l.entryPrice), { brokerage, asOf: exitIso }).totals.total : 0)
           + slipFor(entryLegsC) + slipFor(closingLegsC);
         let investment = null;
         try {
@@ -12616,7 +12670,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         } catch (e) { investment = null; }
         const legs = legsSpec.map((l, i) => ({
           action: l.action, type: l.type, strike: l.strike, qty: l.qty,
-          expiry: l.expiry, entryPrem: entryPremiums[i], exitPrem: exitPremiums[i], ...(l.addedOn ? { addedOn: l.addedOn } : {}),
+          expiry: l.expiry, entryPrem: entryPremiums[i], exitPrem: exitPremiums[i], ...(l.addedOn ? { addedOn: l.addedOn } : {}), ...(l.early && back140 ? { closedOn: back140.iso } : {}),
           delta: PayoffMath.optionGreeks(l.type, (l.addedOn ? ruleObs132 : entryObs).spot, l.strike,
             Math.max(0.001, dteAt(l.addedOn || entryObs.iso, legExpiryIso[i]) / 365), Math.max(0.01, sideIv132(l.type, l.addedOn ? ruleObs132 : entryObs))).delta.toFixed(2),
         }));
@@ -12634,8 +12688,8 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           legs, exitReason, mae, mfe,
           maePct: (mae / base * 100).toFixed(1), mfePct: (mfe / base * 100).toFixed(1),
           pnlPct: ((grossPnl - costs) / base * 100).toFixed(1),
-          regime, entryIv, splitIv: !!t.splitIv, adjustedOn: ruleObs132 ? ruleObs132.iso : null,
-          legDetails: legs.map((l) => `${l.addedOn ? 'added ' + l.addedOn + ' ' : ''}${l.action} ${l.type} ${l.strike} x${l.qty} ${l.expiry} @₹${l.entryPrem}→₹${l.exitPrem}`).join(' | '),
+          regime, entryIv, splitIv: !!t.splitIv, adjustedOn: ruleObs132 ? ruleObs132.iso : back140 ? back140.iso : null,
+          legDetails: legs.map((l) => `${l.addedOn ? 'added ' + l.addedOn + ' ' : ''}${l.action} ${l.type} ${l.strike} x${l.qty} ${l.expiry} @₹${l.entryPrem}→₹${l.exitPrem}${l.closedOn ? ' closed ' + l.closedOn : ''}`).join(' | '),
         };
       }
       function computeManagedTrades(t, expiries, opts) {
@@ -12781,7 +12835,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
       function selBtManagedNote(t) {
         if (isManagedSimRow(t)) return t.ivRankSelector
           ? 'Management APPLIED in this simulation: entry-day IV-Rank regime legs (calendar per-leg-expiry daily marks), PT25/stop50 of debit or PT50/2× of credit, 21-DTE exit. Computed costs/conventions differ from stored — stored validated figures govern.'
-          : 'Management APPLIED in this simulation: ' + (t.pt ? 'PT' + t.pt + ' profit target + ' : '') + (t.stopLossPct ? (t.stopLossPct / 100) + '×-credit loss-only stop on daily marks' : 'no stop') + (Array.isArray(t.conditionalLegs) && t.conditionalLegs.length ? ' + the add-on put spread when its rule fires' : '') + (t.splitIv ? ' + calls and puts priced at their own IV' : '') + (t.pt ? '' : ', hold otherwise') + '.';
+          : 'Management APPLIED in this simulation: ' + (t.pt ? 'PT' + t.pt + ' profit target + ' : '') + (t.stopLossPct ? (t.stopLossPct / 100) + '×-credit loss-only stop on daily marks' : t.buyBack ? 'enters only when breakeven is 3.5% to 5% away, and buys back 3 sold calls on the first close at breakeven' : 'no stop') + (Array.isArray(t.conditionalLegs) && t.conditionalLegs.length ? ' + the add-on put spread when its rule fires' : '') + (t.splitIv ? ' + calls and puts priced at their own IV' : '') + (t.pt ? '' : ', hold otherwise') + '.';
         const bits = [];
         if (t.pt) bits.push('PT' + t.pt + ' profit target');
         if (t.stopLossPct) bits.push(t.stopLossPct + '% stop');
@@ -12819,7 +12873,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const histFp = obs.length + ':' + (obs[0]?.iso || '') + ':' + (obs.at(-1)?.iso || '') + ':'
           + hash96(obs.map((o) => o.iso + ',' + o.spot + ',' + o.iv).join(';'));
         const def = { name: t.name, legs: t.legs, pt: t.pt, stopLossPct: t.stopLossPct, exitDte: t.exitDte,
-          entryDte: t.entryDte, conditionalLegs: t.conditionalLegs, splitIv: !!t.splitIv,
+          entryDte: t.entryDte, conditionalLegs: t.conditionalLegs, buyBack: !!t.buyBack, evenRange: t.evenRange, splitIv: !!t.splitIv,
           weeklyResearch: !!t.weeklyResearch, canvasRegime: !!t.canvasRegime, ivRankSelector: !!t.ivRankSelector,
           type: t.type, measureLabel: t.measureLabel };
         const settings = [$('#btEntryDte')?.value || '', $('#btExitDte')?.value || '', $('#btBrokerage')?.value || '',
@@ -13441,7 +13495,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const sumEl = $('#allTradesSummary71');
         if (sumEl && allTrades71.rows.length) {
           const a1 = allTrades71.a1Stored;
-          sumEl.innerHTML = '<b>Filtered (all filtered rows): ' + rows.length.toLocaleString('en-IN') + ' trades · total/cumulative final ' + formatMoney(filtTotal83) + ' · max DD ' + formatMoney(cum94.maxDd) + ' · wins ' + filtWins83.toLocaleString('en-IN') + ' (' + (rows.length ? (filtWins83 / rows.length * 100).toFixed(1) : '0.0') + '% computed win, filtered)</b><br>Unfiltered all-rows: <b>COMPUTED total ' + formatMoney(total) + '</b> · ' + allTrades71.rows.length.toLocaleString('en-IN') + ' trades (' + cardTrades.toLocaleString('en-IN') + ' from ' + replayableCards + ' replayable cards, ' + (replayableCards ? Math.round(cardTrades / replayableCards) : 0) + ' trades/row in this window' + (varTrades ? ' + ' + varTrades + ' backtest-only variant trades' : ' — no variant/deleted rows replayed') + ') · wins ' + wins.toLocaleString('en-IN') + ' (' + (allTrades71.rows.length ? (wins / allTrades71.rows.length * 100).toFixed(1) : '0.0') + '% computed win) · best ' + (best ? formatMoney(best.tr.pnl) + ' (' + pfEsc(best.strategy) + ' ' + best.tr.entryDate + ')' : '—') + ' · worst ' + (worst ? formatMoney(worst.tr.pnl) + ' (' + pfEsc(worst.strategy) + ' ' + worst.tr.entryDate + ')' : '—')
+          sumEl.innerHTML = '<b>Filtered (all filtered rows): ' + rows.length.toLocaleString('en-IN') + ' trades · total/cumulative final ' + formatMoney(filtTotal83) + ' · max DD ' + formatMoney(cum94.maxDd) + ' · wins ' + filtWins83.toLocaleString('en-IN') + ' (' + (rows.length ? (filtWins83 / rows.length * 100).toFixed(1) : '0.0') + '% computed win, filtered)</b><br>Unfiltered all-rows: <b>COMPUTED total ' + formatMoney(total) + '</b> · ' + allTrades71.rows.length.toLocaleString('en-IN') + ' trades (' + cardTrades.toLocaleString('en-IN') + ' from ' + replayableCards + ' replayable cards, about ' + (replayableCards ? Math.round(cardTrades / replayableCards) : 0) + ' trades/row in this window' + (varTrades ? ' + ' + varTrades + ' backtest-only variant trades' : ' — no variant/deleted rows replayed') + ') · wins ' + wins.toLocaleString('en-IN') + ' (' + (allTrades71.rows.length ? (wins / allTrades71.rows.length * 100).toFixed(1) : '0.0') + '% computed win) · best ' + (best ? formatMoney(best.tr.pnl) + ' (' + pfEsc(best.strategy) + ' ' + best.tr.entryDate + ')' : '—') + ' · worst ' + (worst ? formatMoney(worst.tr.pnl) + ' (' + pfEsc(worst.strategy) + ' ' + worst.tr.entryDate + ')' : '—')
             + ' · sum check (unfiltered): table total ' + formatMoney(total) + ' = per-strategy computed totals ' + formatMoney(perSum) + ' ' + (Math.abs(total - perSum) < 0.01 ? '<span class="positive"><b>✓ sums match</b></span>' : '<span class="negative"><b>✗ SUM MISMATCH</b></span>')
             + '<br><b>Unique-structures subtotal (identical computed rows counted once): ' + uniq95.trades.toLocaleString('en-IN') + ' trades · ' + formatMoney(uniq95.total) + ' · wins ' + uniq95.wins.toLocaleString('en-IN') + ' (' + (uniq95.trades ? (uniq95.wins / uniq95.trades * 100).toFixed(1) : '0.0') + '% computed win) · ' + uniq95.structures + ' unique structures</b>' + (uniq95.dupNames.length ? ' — duplicate computed rows excluded here (counted in all-rows total above): ' + uniq95.dupNames.map(pfEsc).join(', ') : '')
             + ' · entry leg prices: ' + quote95.matched.toLocaleString('en-IN') + '/' + quote95.legsN.toLocaleString('en-IN') + ' (' + quote95.pct.toFixed(1) + '%) at their own NSE close, ' + (allTrades71.rows.some((x) => x.tr.daily137) ? 'the rest priced from traded neighbours that day' : 'the rest estimated')
@@ -13595,6 +13649,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
             // a stop day) use MTM marks — the stop is evaluated after marks.
             if (isExit && !stopTriggered) return Number(l.exitPrem) || 0;
             if (l.addedOn && iso <= l.addedOn) return Number(l.entryPrem) || 0; /* build132: not open yet, no P&L */
+            if (l.closedOn && iso >= l.closedOn) return Number(l.exitPrem) || 0;
             const own132 = tr.splitIv ? (l.type === 'CE' ? obs.markCeIv : obs.markPeIv) : 0;
             const legIso = BacktestCore.isoDay(l.expiry) || expiryIso;
             const legDte = Math.round((Date.parse(legIso) - Date.parse(iso)) / 86400000);
@@ -15311,7 +15366,8 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const sig = deployRules134(t, mkt);
         if (sig.cls !== 'dep-yes' || !Number.isFinite(t.dte45T)) return sig;
         const why = t.dte45Trades < 30 ? `only ${t.dte45Trades} real trades, needs 30`
-          : t.dte45T < 2 ? `not proven on real prices (t-score ${t.dte45T.toFixed(2)}, needs 2)` : '';
+          : t.dte45T < 2 ? `not proven on real prices (t-score ${t.dte45T.toFixed(2)}, needs 2)`
+          : t.paperFirst ? 'paper trade first: chosen on the same history that it is judged on' : '';
         return why ? { ...sig, cls: 'dep-no', text: 'Deploy: No — ' + why, title: why + '. Other checks passed: ' + sig.text.replace(/^Deploy: Yes( — | • )?/, '') + '. See the Real-price check section.', deployText: 'Deploy: No — ' + why } : sig;
       }
       function deployRules134(t, mkt) {
@@ -16109,7 +16165,8 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const best55 = (() => {
           const all55 = allSetups().map((t) => ({ t, pd: perDay55(t), dep: deploySignal(t, mkt).cls === 'dep-yes' })).filter((x) => x.pd && (x.t.dte45Trades ?? x.t.rollingTrades) >= 30); /* build134: a handful of trades is never "best" */
           const dep55 = all55.filter((x) => x.dep);
-          const pool55 = dep55.length ? dep55 : all55;
+          // a result picked on its own history never carries the star
+          const pool55 = (dep55.length ? dep55 : all55).filter((x) => !x.t.paperFirst);
           const top55 = pool55.slice().sort((a, b) => b.pd.perDay - a.pd.perDay)[0] || null;
           return top55 ? { name: top55.t.name, perDay: top55.pd.perDay, deployable: dep55.length > 0 } : null;
         })();
@@ -16121,11 +16178,11 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           const win = isBucket ? t.dte45Win : t.rollingWin;
           const fig = (pnl != null ? `<span class="${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${formatMoney(pnl)}</span>` : '')
             + (win != null ? ` · ${Number(win).toFixed(1)}% win (${isBucket ? (t.measureShort || '45-DTE') : 'rolling'})` : '')
-            + (isBucket && t.dte45Trades ? ` · ${t.dte45Trades} trades` : '');
+            + (isBucket && t.dte45Trades ? ` · ${t.dte45Trades} trades` : '') + (t.cardNote ? ` · ${escHtml66(t.cardNote)}` : '');
           const loaded = active === t.name ? '<span class="tag-loaded">LOADED</span>' : '';
           const riskFlag = String(t.risk || '').toLowerCase() === 'unlimited'
             ? '<span class="strategy-risk-flag" role="note" title="Unlimited loss exposure: inspect the payoff, size conservatively, and use a defined-risk alternative when appropriate">UNLIMITED LOSS</span>'
-            : '';
+            : t.cardNote ? `<span class="strategy-risk-flag" role="note" title="The figure above uses one lucky entry day a month. This is the same rule entered on the first trading day of every week.">PAPER TRADE FIRST</span>` : '';
           const pd55 = perDay55(t);
           const isBest55 = best55 && best55.name === t.name;
           const pdHtml55 = pd55 ? `<span class="${pd55.perDay >= 0 ? 'pos' : 'neg'}" style="font-weight:800;" title="Stored avg profit/day = stored total / trades / ${pd55.hold}d hold (${pd55.measure}); per set, overlapping entries multiply capital">${isBest55 ? (best55.deployable ? '★ BEST PER-DAY ' : '★ BEST PER-DAY (not deployable today) ') : ''}${pd55.perDay >= 0 ? '+' : ''}${formatMoney(Math.round(pd55.perDay))}/day</span>` : '';
@@ -22264,7 +22321,7 @@ function finishBacktest() {
           // jump) and has no daily marks, so a daily MTM stop cannot be
           // evaluated there, and it cannot add legs mid-trade. Managed
           // rows therefore go through computeManagedTrade (build132).
-          .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, pop: t.pop, pt: t.pt, exitDte: t.exitDte, stopLossPct: t.stopLossPct, conditionalLegs: t.conditionalLegs, splitIv: !!t.splitIv, ivRankSelector: !!t.ivRankSelector, callOiBE: !!t.callOiBE, managedSim: isManagedSimRow(t), entryDte: t.entryDte, weeklyResearch: !!t.weeklyResearch, measureShort: t.measureShort }));
+          .map((t) => ({ name: t.name, legs: t.legs, type: t.type || 'sell', group: t.group, pop: t.pop, pt: t.pt, exitDte: t.exitDte, stopLossPct: t.stopLossPct, conditionalLegs: t.conditionalLegs, buyBack: !!t.buyBack, evenRange: t.evenRange, splitIv: !!t.splitIv, ivRankSelector: !!t.ivRankSelector, callOiBE: !!t.callOiBE, managedSim: isManagedSimRow(t), entryDte: t.entryDte, weeklyResearch: !!t.weeklyResearch, measureShort: t.measureShort }));
       }
 
       // Curated single-strategy picks (always testable), plus every template strategy
@@ -27005,7 +27062,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         const group = groupSel ? groupSel.value : 'all';
         const from = $('#dashFrom')?.value || '', to = $('#dashTo')?.value || '';
         const scopeEl = $('#dashScope');
-        const shortName132 = (n) => { const m = [[/\+300\/\+700/, '+300/+700 stop'], [/Stop \+ Put Spread/, 'Stop + puts'], [/Managed 1:4/, '1:4 with stop'], [/Long Range/, '1:4 plain'], [/Smooth/, '1:4 + wing'], [/Profit Breakout/, 'PB hedge'], [/Call-OI/, 'Call-OI wing']].find(([re]) => re.test(n)); return m ? (m[1] || n.match(m[0])[0]) : n; };
+        const shortName132 = (n) => { const m = [[/^Hedged 1:4/, 'Hedged 1:4'], [/\+300\/\+700/, '+300/+700 stop'], [/Stop \+ Put Spread/, 'Stop + puts'], [/Managed 1:4/, '1:4 with stop'], [/Long Range/, '1:4 plain'], [/Smooth/, '1:4 + wing'], [/Profit Breakout/, 'PB hedge'], [/Call-OI/, 'Call-OI wing']].find(([re]) => re.test(n)); return m ? (m[1] || n.match(m[0])[0]) : n; };
         if (measure !== 'run') {
           const rows = stored.filter((r) => group === 'all' || r.group === group);
           if (scopeEl) scopeEl.textContent = `Scope: ${rows.length} stored rows · measure: ${measureLabel}${measure === 'stored45' ? ' + Weekly Strangle rows separately labelled Weekly 7-DTE entry (never 45-DTE)' : ''} · group: ${group}. Stored-figures view — no backtest run yet for time charts: month/year/equity/histogram/heatmap need per-trade run data, switch Measure to "Backtest run" after running a backtest (stored rows are not split into invented trades). Date slicers apply to run rows only.`;
@@ -27487,7 +27544,7 @@ window.runWalkForward = function() {
   window.backtestThen(() => {
     const el = document.getElementById('wfResult'), everything = window.lastBacktestResults.allTrades;
     const own = everything.filter((t) => t.strategy === state.activeTemplateName);
-    if (!own.length) { el.textContent = 'Load one of the seven strategies first, then press Run.'; return; }
+    if (!own.length) { el.textContent = 'Load one of the strategies first, then press Run.'; return; }
     const rows = ['wfTrain', 'wfValidate', 'wfOOS'].map((id) => {
       const [from, to] = (document.getElementById(id).value.match(/\d{4}-\d{2}-\d{2}/g) || []);
       if (!from || !to) return '<tr><td colspan="7">Enter a period as YYYY-MM-DD to YYYY-MM-DD.</td></tr>';
@@ -27507,7 +27564,7 @@ window.runMarginEngine = function() {
   const own = all.filter((t) => t.strategy === state.activeTemplateName);
   const used = (own.length ? own : all).map((t) => ({ margin: Number(t.investment), pnl: t.pnl })).filter((t) => t.margin > 0);
   if (!el) return;
-  if (!own.length || !used.length) { el.textContent = 'Load one of the seven strategies to see the margin its past trades needed.'; return; }
+  if (!own.length || !used.length) { el.textContent = 'Load one of the strategies to see the margin its past trades needed.'; return; }
   const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length, margin = mean(used.map((t) => t.margin));
   const cards = [['Average margin for one trade', formatMoney(margin)], ['Most any trade needed', formatMoney(Math.max(...used.map((t) => t.margin)))], ['Average profit for each trade', formatMoney(mean(used.map((t) => t.pnl)))], ['Average profit on margin', (mean(used.map((t) => t.pnl)) / margin * 100).toFixed(2) + '%']];
   el.innerHTML = `<p style="margin:0 0 6px;"><strong>${pfEsc(state.activeTemplateName)}</strong>: ${used.length} past trades on NSE closing prices</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">` + cards.map(([k, v]) => `<div class="stat"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('') + '</div><p class="muted" style="margin:6px 0 0;">Margin is estimated at entry, not your broker’s figure.</p>';
@@ -33034,6 +33091,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     if(x.margin>=300000&&x.perDay<100) return {decision:'REVIEW',reason:'high capital locked (est. margin ≥₹3,00,000) for low ₹/day (<₹100/day)'};
     if(x.trades<30) return {decision:'REVIEW',reason:'only '+x.trades+' trades — too few to judge, needs 30'};
     if(Number.isFinite(x.tScore)&&x.tScore<2&&x.ann>target&&x.win>=75) return {decision:'REVIEW',reason:'not proven on real prices (t-score '+x.tScore.toFixed(2)+', needs 2)'};
+    if(x.paperFirst) return {decision:'REVIEW',reason:'paper trade first: chosen on the same history that it is judged on'};
     if(x.ann>target&&x.win>=75) return {decision:'DEPLOY',reason:'annualized > target '+target+'%, profit >₹0, win ≥75%'};
     if(x.win<75) return {decision:'REVIEW',reason:'win '+x.win.toFixed(1)+'% < 75% gate — REVIEW at best, ROI alone never deploys'};
     return {decision:'REVIEW',reason:'annualized ≤ target '+target+'% (above benchmark)'};
@@ -33058,7 +33116,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
       var ann=annFromPerTrade68(r,hold);
       var score=(Number.isFinite(r)&&r>-1)?(365/hold)*Math.log(1+r):(r<=-1?-Infinity:NaN);
       var sig=null; try{ sig=(typeof window.deploySignal==='function')?window.deploySignal(t,mkt):null; }catch(e){console.error(e)}
-      var x={name:t.name,profit:profit,win:Number(win),trades:trades,tScore:t.dte45T,hold:hold,measure:measure,margin:margin,avg:avg,perDay:perDay,perTradeROI:r,ann:ann,score:score,deployToday:sig?sig.deployText:'Deploy: —',deployCls:sig?sig.cls:'dep-none',research:!!(t.weeklyResearch||t.videoResearch62)};
+      var x={name:t.name,profit:profit,win:Number(win),trades:trades,tScore:t.dte45T,hold:hold,measure:measure,margin:margin,avg:avg,perDay:perDay,perTradeROI:r,ann:ann,score:score,deployToday:sig?sig.deployText:'Deploy: —',deployCls:sig?sig.cls:'dep-none',research:!!(t.weeklyResearch||t.videoResearch62),paperFirst:!!t.paperFirst};
       var b=bucket68(x,target,bench); x.decision=b.decision; x.reason=b.reason; x.annText=annText68(ann,r);
       return x;
     });
@@ -33120,18 +33178,20 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
     var sn=document.getElementById('roiSortName69'); if(sn) sn.textContent='Current sort: '+(sortLabels69[sortKey]||sortKey)+' · decision unchanged by sort';
     if(!rows.length){ sum.textContent='Strategy rows not loaded yet — ROI ranking will appear here (never blank).'; tbl.innerHTML=''; return; }
     var counts={DEPLOY:0,REVIEW:0,'DO NOT DEPLOY':0}; rows.forEach(function(x){counts[x.decision]++;});
-    var byPct=rows.filter(function(x){return x.rank&&x.trades>=30;}).sort(function(a,b){return a.rank-b.rank;})[0]||null; /* summary independent of display sort */
-    var byRs=rows.filter(function(x){return !/Profit Breakout.*Hedge/.test(x.name||'');}).sort(function(a,b){return b.profit-a.profit;})[0]||null; /* adjust115 headline excludes PB */
-    var byDay=rows.filter(function(x){return !/Profit Breakout.*Hedge/.test(x.name||'')&&Number.isFinite(x.perDay);}) /* adjust115 */.sort(function(a,b){return b.perDay-a.perDay;})[0]||null;
+    var paper140=rows.filter(function(x){return x.paperFirst});
+    var byPct=rows.filter(function(x){return !x.paperFirst&&x.rank&&x.trades>=30;}).sort(function(a,b){return a.rank-b.rank;})[0]||null; /* summary independent of display sort */
+    var byRs=rows.filter(function(x){return !x.paperFirst&&!/Profit Breakout.*Hedge/.test(x.name||'');}).sort(function(a,b){return b.profit-a.profit;})[0]||null; /* adjust115 headline excludes PB */
+    var byDay=rows.filter(function(x){return !x.paperFirst&&!/Profit Breakout.*Hedge/.test(x.name||'')&&Number.isFinite(x.perDay);}) /* adjust115 */.sort(function(a,b){return b.perDay-a.perDay;})[0]||null;
     var drops=rows.filter(function(x){return x.decision==='DO NOT DEPLOY';});
     var freed=drops.reduce(function(s,x){return s+(x.margin||0);},0);
-    var eff=rows.filter(function(x){return !/Profit Breakout.*Hedge/.test(x.name||'')&&x.profit>0&&x.trades>=30&&x.win>=75&&x.margin>0&&Number.isFinite(x.perDay);}).map(function(x){x.perLakh69=x.perDay/(x.margin/100000);return x;}).sort(function(a,b){return b.perLakh69-a.perLakh69;})[0]||null;
+    var eff=rows.filter(function(x){return !x.paperFirst&&!/Profit Breakout.*Hedge/.test(x.name||'')&&x.profit>0&&x.trades>=30&&x.win>=75&&x.margin>0&&Number.isFinite(x.perDay);}).map(function(x){x.perLakh69=x.perDay/(x.margin/100000);return x;}).sort(function(a,b){return b.perLakh69-a.perLakh69;})[0]||null;
     var keeps=rows.filter(function(x){return x.decision==='DEPLOY';});
     var reviews=rows.filter(function(x){return x.decision==='REVIEW';});
     function line69(x,extra){return x?('<strong>'+esc68(x.name)+'</strong> — Total '+fmtINR68(x.profit)+' · Investment '+fmtINR68(x.margin)+'/set · '+x.annText+' annualized · '+x.win.toFixed(1)+'% win · '+esc68(x.measure)+' · '+x.trades+' trades'+(extra||'')):'—';}
     sum.innerHTML='<strong>Decision summary — which is more profit, which is not required to deploy:</strong>'
       +'<br>🏆 Most profit by <strong>Total Return ₹</strong>: '+line69(byRs)
       +'<br>🏆 Most profit by <strong>% Return (annualized)</strong> (30+ trades): '+line69(byPct)
+      +paper140.map(function(x){return '<br>🧪 Paper trade first: <strong>'+esc68(x.name)+'</strong>. Its '+fmtINR68(x.profit)+' comes from one lucky entry day a month, so it is left out of these headlines'}).join('')
       +'<br>💰 Least capital for profit (best avg ₹/day per ₹1,00,000 invested, profit&gt;0, win ≥75%, 30+ trades; formula = avg ₹/day ÷ (est. margin/set ÷ ₹1,00,000)): '+(eff?line69(eff,' · '+fmtINR68(Math.round(eff.perLakh69))+'/day per ₹1 lakh'):'—')
       +'<br>Buckets: BLUEPRINT PASS (not a deploy verdict) '+counts.DEPLOY+' · REVIEW '+counts.REVIEW+' · DO NOT DEPLOY '+counts['DO NOT DEPLOY']+' = '+(counts.DEPLOY+counts.REVIEW+counts['DO NOT DEPLOY'])+' of '+rows.length+' cards · Current sort: <strong>'+esc68(sortLabels69[sortKey]||sortKey)+'</strong> (rank changes with sort, decision does not)'
       +'<br><strong>✅ KEEP (blueprint only — not deploy today) '+keeps.length+':</strong> '+(keeps.length?keeps.map(function(x){return esc68(x.name)+(x.deployCls==='dep-yes'?' (deployable today per gate)':' (not deployable today: '+esc68(x.deployToday)+')');}).join('; '):'none')
@@ -33149,7 +33209,7 @@ window.__adjust35={staleDowngrade:staleDowngrade,beDistances:beDistances,rrRecon
         return '<tr><td>'+(x.displayRank69?('#'+x.displayRank69):'— unranked')+'</td><td><strong>'+esc68(x.name)+'</strong>'+(/Profit Breakout.*Hedge/.test(x.name||'')?' <span class="negative"><b>⚠ FAILED RE-TEST — not ranked</b></span>':'')+(x.research?' <span class="muted">(research)</span>':'')+'<br><span class="muted">'+(Number.isFinite(x.win)?x.win.toFixed(1)+'% win':'win —')+' · gate '+(x.win>=75&&x.profit>0?'PASS':'FAIL')+' · '+esc68(x.measure)+' · '+x.trades+' trades · '+x.hold+'d hold</span></td>'
         +'<td>'+(x.margin!=null?fmtINR68(x.margin):'— margin unavailable')+'</td>'
         +(isPB127?'<td><b>Failed re-test</b><br><span class="muted">9.1% win over 33 real trades; do not deploy from it</span></td>':'<td style="color:'+(x.profit>0?'#15803d':'#b91c1c')+';font-weight:700;">'+fmtINR68(x.profit)+'<br><span class="muted" style="font-weight:400;">'+fmtINR68(Math.round(x.avg))+'/trade · '+fmtINR68(Math.round(x.perDay))+'/day</span></td>')
-        +(isPB127?'<td><b>— suppressed</b></td>':'<td><strong>'+x.annText+'</strong><br><span class="muted">'+(Number.isFinite(x.perTradeROI)?((x.perTradeROI*100).toFixed(2)+'% per trade'):'— per trade')+'</span></td>')
+        +(isPB127?'<td><b>— suppressed</b></td>':'<td><strong>'+(x.paperFirst?'Not annualized':x.annText)+'</strong><br><span class="muted">'+(Number.isFinite(x.perTradeROI)?((x.perTradeROI*100).toFixed(2)+'% per trade'):'— per trade')+'</span></td>')
         +'<td style="color:'+decColor+';font-weight:800;">'+esc68(dec)+'<br><span class="muted" style="font-weight:400;">'+esc68(x.reason)+'</span></td>'
         + '<td>'+esc68(x.deployToday)+'</td><td>'+(isPB127?'<button class="btn small" type="button" disabled title="Failed its re-test — load it from the strategy list for paper use only">Load blocked</button>':'<button class="btn small primary" type="button" data-roi-load87="'+esc68(x.name).replace(/"/g,'&quot;')+'" title="Load this strategy and go directly to its legs and payoff graph">Load</button>')+'</td></tr>'; /* adjust87 ROI Load; adjust127 PB blocked */
       }).join('')+'</tbody></table></div>'
@@ -34858,6 +34918,7 @@ details.group131>.body131{padding:10px 12px}
 <script id="real134js">
 /* Real NSE closes, from scripts/research_real_prices.py; real-prices.test.js
    fails if these figures and that script ever disagree. */
+window.__HEDGED140={"card":{"all":{"n":30,"total":533456,"win":90.0,"worst":-34840,"drawdown":34840,"t":5.42},"chosen_on":{"n":14,"total":259577,"win":85.7,"worst":-34840,"drawdown":34840,"t":3.01},"judged_on":{"n":16,"total":273879,"win":93.8,"worst":-24162,"drawdown":24162,"t":5.37},"years":{"2024":[11,162491],"2025":[10,230424],"2026":[9,140541]},"worst_expiry":-34840,"expiries":30,"losing_expiries":3,"bought_back":3},"weekly":{"all":{"n":129,"total":1216113,"win":78.3,"worst":-69124,"drawdown":199976,"t":4.13},"chosen_on":{"n":64,"total":631864,"win":75.0,"worst":-69124,"drawdown":199976,"t":2.69},"judged_on":{"n":65,"total":584249,"win":81.5,"worst":-50875,"drawdown":174541,"t":3.26},"years":{"2024":[47,347358],"2025":[46,523705],"2026":[36,345051]},"worst_expiry":-142992,"expiries":34,"losing_expiries":10,"bought_back":25},"alone":{"all":{"n":129,"total":1041411,"win":86.0,"worst":-118543,"drawdown":456865,"t":2.42},"chosen_on":{"n":64,"total":561234,"win":82.8,"worst":-115110,"drawdown":390385,"t":1.77},"judged_on":{"n":65,"total":480176,"win":89.2,"worst":-118543,"drawdown":456865,"t":1.63},"years":{"2024":[47,390239],"2025":[46,492308],"2026":[36,158864]},"worst_expiry":-456865,"expiries":34,"losing_expiries":6,"bought_back":0}};
 window.__REAL134={"listed":[34,147],"current":{"+300/+700 (3× stop)":[33,84.8,384172,-198670,243768,1.07,-27090,411262],"1:4 (3× stop + put spread)":[33,69.7,172761,-176645,283943,0.54,-76415,249175],"1:4 (3× stop)":[33,81.8,156879,-191498,321876,0.47,-149021,305901],"1:4 + CE wing":[33,84.8,49674,-262093,262093,0.13,-69361,119035],"1:4 plain":[33,84.8,20286,-345804,345804,0.04,-77801,98087],"Call-OI + wing (3× stop)":[33,81.8,-4142,-118564,220614,-0.02,-149475,145333],"Profit Breakout Hedge":[33,9.1,-9799,-29039,130633,-0.07,-92156,82358]},"calm":{"capped":[95,91.6,674698,-103799,103799,3.35,345181,329517],"uncapped":[95,92.6,1069637,-90937,90937,5.33,561902,507735]},"notCalm":-554441,"weekly":{"Short straddle":[152,59.2,198852,-56899,111005,0.97,98945,99908],"Short strangle at 1.5× expected move":[152,83.6,77097,-40488,86260,0.8,30799,46298],"Iron condor at 1×, 400 wide":[152,68.4,-40786,-22573,122523,-0.4,-58369,17583],"Iron fly, wings at 1×":[152,46.7,44935,-13480,75257,0.48,53192,-8257],"Bull put spread at 1×, 400 wide":[152,81.6,-58005,-24485,91517,-0.72,-38680,-19325],"Bear call spread at 1×, 400 wide":[152,82.9,17220,-24119,64632,0.22,-19689,36908],"Long straddle":[152,38.2,-291178,-38650,330502,-1.42,-145040,-146139]}};
 (function(){
   'use strict';
@@ -34876,6 +34937,7 @@ window.__REAL134={"listed":[34,147],"current":{"+300/+700 (3× stop)":[33,84.8,3
         return '<tr><td>'+k+'</td><td>'+r[0]+'</td><td>'+r[1]+'%</td>'+c(r[2])+c(r[6])+c(r[7])+'<td>'+money(r[3])+'</td><td>'+money(r[4])+'</td><td>'+r[5].toFixed(2)+'</td></tr>'}).join('')
       +'</tbody></table></div>';
   }
+  function hedgedRow(){var c=window.__HEDGED140.card,a=c.all;return [a.n,a.win,a.total,a.worst,a.drawdown,a.t,c.chosen_on.total,c.judged_on.total]}
   function gate(){
     var el=$('gate134');if(!el)return;
     var obs=window.historicalCsv&&window.historicalCsv.observations,v=volatility(obs);
@@ -34891,8 +34953,8 @@ window.__REAL134={"listed":[34,147],"current":{"+300/+700 (3× stop)":[33,84.8,3
     d.innerHTML='<h3>Real-price check</h3>'
       +'<p>These results use the official NSE closing prices of contracts that really traded, Jan 2024 to Dec 2026: one lot of 65, after all charges, 1 point slippage a side. Rules were chosen on trades to June 2025; the later column is the fair test.</p>'
       +'<p class="negative"><strong>The strategy cards now show these results.</strong> They used to price every weekly expiry with a model, but NSE lists weekly contracts about five weeks ahead: only '+R.listed[0]+' of '+R.listed[1]+' expiries had a contract trading 45 days before. Run ALL, the Backtester and each strategy\u2019s backtest now replay these same prices. The Simulator uses them for every listed contract and marks anything else as an estimate.</p>'
-      +'<h4>Today\u2019s strategies on contracts you could buy (monthly expiries, 45 days)</h4>'+table(R.current)
-      +'<p class="muted" style="margin-top:6px">None of these passes a t-score of 2, so none is clearly better than luck, and all of them lost money to June 2025. “Deploy: Yes” needs 30 real trades and a t-score of 2, so none qualifies.</p>'
+      +'<h4>Today\u2019s strategies on contracts you could buy (monthly expiries, 45 days)</h4>'+table(Object.assign({'Hedged 1:4 + buy-back':hedgedRow()},R.current))
+      +'<p class="muted" style="margin-top:6px">The first seven tested, listed below the hedged one, all score under 2, so none is clearly better than luck, and all of them lost money to June 2025. The hedged 1:4 scores higher, but it was picked from 192 methods on this same history and this entry day was lucky: see Hedged 1:4 for the same rule entered every week. “Deploy: Yes” needs 30 real trades, a t-score of 2 and a rule that was not chosen on the same trades, so none qualifies.</p>'
       +'<h4>Best rule found: enter only after a calm market, with a capped loss</h4>'
       +'<p id="gate134"></p>'
       +'<p>Buy 1 CE +300, sell 4 CE +700, buy 3 CE +1500, about 28 days before expiry, held to expiry. Enter only when 20-day volatility is 13% or less. The same trade entered in rougher markets lost '+money(Math.abs(R.notCalm))+'.</p>'
@@ -34914,35 +34976,36 @@ window.__REAL134={"listed":[34,147],"current":{"+300/+700 (3× stop)":[33,84.8,3
 })();
 </script>
 <style id="rule135css">
-#rule135 h3{margin:0 0 4px;font-size:16px}#rule135 h4{margin:16px 0 6px;font-size:14px}
-#rule135 p{margin:0 0 8px;max-width:95ch;font-size:13px;line-height:1.5}
-#rule135 .sig135{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:12.5px;border:1px solid currentColor;white-space:nowrap}
-#rule135 .take{color:#15803d}#rule135 .wait{color:#b45309}#rule135 .skip{color:#b91c1c}
-#rule135 .cards135{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}
-#rule135 .card135{border:1px solid var(--border,#cbd5e1);border-radius:10px;padding:12px}
-#rule135 dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:10px 0;font-size:13px}#rule135 dt{color:var(--muted,#64748b)}#rule135 dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
-#rule135 .acts135{display:flex;gap:8px;flex-wrap:wrap}
-#rule135 table{width:100%;font-size:12.5px;border-collapse:collapse}#rule135 th,#rule135 td{padding:6px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--border,#cbd5e1)}
-#rule135 th:first-child,#rule135 td:first-child{text-align:left}
-#rule135 .alert135{border:1px solid currentColor;border-radius:8px;padding:8px 10px;margin:0 0 8px;font-size:13px}
+:is(#rule135,#hedged140) h3{margin:0 0 4px;font-size:16px}:is(#rule135,#hedged140) h4{margin:16px 0 6px;font-size:14px}
+:is(#rule135,#hedged140) p{margin:0 0 8px;max-width:95ch;font-size:13px;line-height:1.5}
+:is(#rule135,#hedged140) .sig135{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:12.5px;border:1px solid currentColor;white-space:nowrap}
+:is(#rule135,#hedged140) .take{color:#15803d}:is(#rule135,#hedged140) .wait{color:#b45309}:is(#rule135,#hedged140) .skip{color:#b91c1c}
+:is(#rule135,#hedged140) .cards135{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}
+:is(#rule135,#hedged140) .card135{border:1px solid var(--border,#cbd5e1);border-radius:10px;padding:12px}
+:is(#rule135,#hedged140) dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:10px 0;font-size:13px}:is(#rule135,#hedged140) dt{color:var(--muted,#64748b)}:is(#rule135,#hedged140) dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+:is(#rule135,#hedged140) .acts135{display:flex;gap:8px;flex-wrap:wrap}
+:is(#rule135,#hedged140) table{width:100%;font-size:12.5px;border-collapse:collapse}:is(#rule135,#hedged140) th,:is(#rule135,#hedged140) td{padding:6px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--border,#cbd5e1)}
+:is(#rule135,#hedged140) th:first-child,:is(#rule135,#hedged140) td:first-child{text-align:left}
+:is(#rule135,#hedged140) .alert135{border:1px solid currentColor;border-radius:8px;padding:8px 10px;margin:0 0 8px;font-size:13px}
 #ruleStrip135{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;margin:0 0 10px;padding:10px 12px;border:1px solid var(--border,#cbd5e1);border-left:4px solid currentColor;border-radius:8px;font-size:13px;line-height:1.5}
 #ruleStrip135>div{color:var(--text,#0f172a)}#ruleStrip135.take{color:#15803d}#ruleStrip135.wait{color:#b45309}#ruleStrip135.skip{color:#b91c1c}#ruleStrip135.none{color:var(--border-strong,#94a3b8)}
-#rule135 .find135{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 8px;font-size:13px}#rule135 .find135 label{margin:0;align-items:center}
+:is(#rule135,#hedged140) .find135{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 8px;font-size:13px}:is(#rule135,#hedged140) .find135 label{margin:0;align-items:center}
 @media(max-width:700px){#ruleStrip135{grid-template-columns:minmax(0,1fr)}}
-#rule135 label{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:12px;max-width:95ch}#rule135 label input{margin-top:3px}
-#rule135 .now138{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;align-items:start}
-#rule135 .now138>div{border:1px solid var(--border,#cbd5e1);border-radius:10px;padding:14px;min-width:0}
-#rule135 .now138 .pos138{font-size:19px;font-weight:700;line-height:1.35;margin:4px 0 10px}
-#rule135 .facts138{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px 14px;margin:0 0 12px}
-#rule135 .facts138 dt{font-size:12px}#rule135 .facts138 dd{text-align:left;font-size:16px}
-#rule135 .checks138{list-style:none;margin:0 0 12px;padding:0;font-size:13px;line-height:1.55}
-#rule135 .checks138 li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:4px}
-#rule135 .size138{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0 0 8px}#rule135 .size138 label,#rule135 .find135 label{margin:0;align-items:center}
-#rule135 .size138 input{width:120px}#rule135 .find135 input{width:96px}#rule135 .size138 #risk138{width:64px}
-#rule135 details{margin-top:14px;border-top:1px solid var(--border,#cbd5e1);padding-top:10px}#rule135 summary{cursor:pointer;font-weight:600;font-size:14px}
-@media(max-width:1000px){#rule135 .now138{grid-template-columns:minmax(0,1fr)}}
-#rule135 .now138 table{min-width:0!important}#rule135 .now138 :is(th,td){white-space:normal}
-@media(max-width:700px){#rule135 .now138 :is(th,td){padding:6px!important;min-width:0!important}#rule135 .find135 label{flex-wrap:wrap}#rule135 .find135 select{max-width:100%}}
+:is(#rule135,#hedged140) label{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:12px;max-width:95ch}:is(#rule135,#hedged140) label input{margin-top:3px}
+:is(#rule135,#hedged140) .now138{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;align-items:start}
+:is(#rule135,#hedged140) .now138>div{border:1px solid var(--border,#cbd5e1);border-radius:10px;padding:14px;min-width:0}
+:is(#rule135,#hedged140) .now138 .pos138{font-size:19px;font-weight:700;line-height:1.35;margin:4px 0 10px}
+:is(#rule135,#hedged140) .facts138{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px 14px;margin:0 0 12px}
+:is(#rule135,#hedged140) .facts138 dt{font-size:12px}:is(#rule135,#hedged140) .facts138 dd{text-align:left;font-size:16px}
+:is(#rule135,#hedged140) .checks138{list-style:none;margin:0 0 12px;padding:0;font-size:13px;line-height:1.55}
+:is(#rule135,#hedged140) .checks138 li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:4px}
+:is(#rule135,#hedged140) .size138{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0 0 8px}:is(#rule135,#hedged140) .size138 label,:is(#rule135,#hedged140) .find135 label{margin:0;align-items:center}
+:is(#rule135,#hedged140) .size138 input{width:120px}:is(#rule135,#hedged140) .find135 input{width:96px}:is(#rule135,#hedged140) .size138 #risk138{width:64px}
+:is(#rule135,#hedged140) details{margin-top:14px;border-top:1px solid var(--border,#cbd5e1);padding-top:10px}:is(#rule135,#hedged140) summary{cursor:pointer;font-weight:600;font-size:14px}
+@media(max-width:1000px){:is(#rule135,#hedged140) .now138{grid-template-columns:minmax(0,1fr)}}
+:is(#rule135,#hedged140) .now138 table{min-width:0!important}:is(#rule135,#hedged140) .now138 :is(th,td){white-space:normal}
+@media(max-width:700px){:is(#rule135,#hedged140) .now138 :is(th,td){padding:6px!important;min-width:0!important}:is(#rule135,#hedged140) .find135 label{flex-wrap:wrap}:is(#rule135,#hedged140) .find135 select{max-width:100%}}
+#hedged140 svg{display:block;width:100%;height:auto;max-height:330px}#hedged140 svg text{font:12px system-ui,sans-serif;fill:var(--text)}
 </style>
 <script id="rule135js">
 /* Breakeven rule: 1 call bought, several sold higher, entered about 45 days
@@ -34954,7 +35017,7 @@ window.__RULE135={"Calmer":[132,84.1,1339310,-79103,675002,664307,-139201,21,3.6
 window.__OPT138={"shapes":{"0/400/2/0":[106,73.6,-47010,-48831,5723,[15210,19523,21341,11401,-7953,-14758,10451,-15668,-10155,7934,-1220,9084,12230,10819,10801,-9308,15941,16933,7532,6277,-10261,-25061,29155,8844,11288,10379,4476,12909,18803,-4030,15155,3991,4592,-16880]],"0/600/3/0":[125,79.2,-79546,-105030,8002,[15488,35386,35084,15600,-1349,-23107,29760,-24557,-11468,14646,-3195,15654,21433,18899,34012,-9201,39766,20089,7693,7788,-6529,-24474,21667,10964,12792,8888,29626,21436,29650,14199,19364,6061,7705,-35329]],"0/600/4/0":[118,76.3,-109800,-133845,17069,[29626,49670,50464,22337,-17842,-45417,35223,-49778,-15863,31896,2965,33505,41876,25063,41419,-20345,50857,45565,23478,25133,-36398,-60446,56624,32243,27402,26770,16073,41525,51923,18587,32468,19022,21290,-49897]],"0/600/4/1000":[112,70.5,-81966,-84405,9656,[22434,40316,42859,17495,-26403,-39191,28246,-34169,-13644,21943,-5889,23079,27180,17370,35819,-23028,37121,33880,20631,17072,-30335,-47113,39841,24807,23215,24446,-2074,4636,34900,-7429,26151,13655,14608,-41173]],"0/600/5/0":[110,73.6,-136386,-157515,22685,[40295,63953,65845,34493,-24490,-61585,40686,-60301,-13433,49146,3144,51355,62320,31227,48826,-51628,61948,66944,46709,39819,-42752,-106530,76357,49766,47142,56015,22128,61615,74195,-13767,47606,31837,34876,-73147]],"100/500/2/0":[120,78.3,-46823,-52913,4375,[11315,17418,19121,6588,-1381,-11875,15287,-15141,-8049,6092,-2440,6946,10023,9149,14975,-2322,19635,8827,3951,4341,-7046,-17221,11526,4573,5730,4624,25371,9330,13643,6509,9356,2209,2980,-14976]],"100/600/3/0":[128,77.3,-75915,-105146,9321,[18354,32701,32337,11010,-8370,-25776,24864,-32899,-7626,18561,-807,19541,25132,16303,30893,-8577,37141,26872,11428,14140,-16478,-25864,22466,14926,15342,15208,10610,23605,30624,14810,18305,9832,8914,-33663]],"100/600/4/0":[112,74.1,-103418,-116001,16674,[27741,46985,47718,23165,-20791,-47823,32568,-52294,-11050,35811,733,37391,45576,22467,38300,-37045,48231,48250,34033,28826,-29757,-62954,54467,36259,33441,31700,16665,43694,52897,17342,32597,23033,25143,-52766]],"100/600/4/1000":[109,70.6,-78334,-83344,10161,[20549,37631,40113,18322,-29340,-41597,25591,-36707,-9747,25858,-4011,26966,30879,14774,32700,-26630,34496,36178,24421,20765,-32700,-47251,37864,29007,26459,28062,-1455,5143,35874,-16046,25263,17666,18461,-34574]],"100/600/5/0":[106,72.6,-132755,-160416,21922,[38410,61268,63098,40745,-27419,-63991,38031,-70960,-9537,53061,5022,55241,66019,28630,45707,-66452,59322,78926,50498,43512,-41249,-109089,74201,57762,48905,59631,22719,63784,75169,-29470,46718,35847,38729,-76017]],"100/700/3/0":[109,78.9,-86077,-96109,3882,[22785,13334,25805,9674,-25059,32556,-34947,-15635,11366,-22665,12161,17667,15958,45109,-6337,36980,11553,5486,7526,-11311,-6556,15047,7906,8700,8546,22723,11670,16928,-3898,11716,3919,5138,-28453]],"100/700/4/0":[132,84.1,-120190,-154082,12855,[33574,43917,38452,15012,2029,-33985,35447,-34858,-10242,26218,-144,27551,36219,21968,57247,-18105,48015,32857,16374,16334,-5178,-9208,28939,21073,21096,18207,44649,33522,43091,15295,22619,10922,12866,-53297]],"100/700/4/1000":[139,75.5,-81986,-99765,7400,[15803,35980,32086,14152,-24501,-31001,26154,-31018,-7518,17510,-4739,18831,23320,15339,52768,-10315,36150,21397,10619,10563,-8830,-22172,21396,14887,14658,11899,-3702,8120,28506,11293,17306,9602,10838,-39915]],"100/700/5/0":[131,81.7,-131179,-212056,18097,[31790,57433,51516,25129,-4100,-53022,42581,-53333,-7535,41069,4947,42941,54324,27979,69384,-29873,59050,49736,27263,27504,-13939,-51729,42830,34239,33492,30249,66574,51068,62912,20199,33356,19967,22908,-78142]],"100/700/5/1000":[136,73.5,-103349,-140497,10120,[21539,46859,43036,19767,-39377,-44949,30198,-48196,-7887,29467,-1170,31322,37132,19150,63421,-16695,43238,39423,19596,23244,-17113,-42136,38174,25999,24916,25105,-3907,13951,43474,-14983,26281,14749,16362,-60283]],"200/500/2/0":[116,75.9,-43077,-49167,5296,[10014,14578,16960,5588,-5727,-13962,12197,-18074,-7698,9742,-412,10765,13552,6501,11733,-2667,17002,14272,7337,7875,-11548,-18429,18296,9887,8838,8712,11146,13265,15479,5949,10430,5881,6718,-15605]],"200/500/2/1000":[109,70.6,-30033,-31080,2937,[7188,10863,13900,3609,-7936,-10139,9660,-8965,-6116,5767,-3793,6587,7776,3609,9395,-4792,11661,9214,5843,4691,-8317,-12972,7682,7126,5891,6862,-1903,3758,8795,-2487,7478,3708,4053,-8849]],"200/600/3/0":[123,77.2,-72169,-88199,10693,[17052,29861,29818,12893,-11049,-29504,24016,-35831,-3986,22212,1221,23360,28662,13655,27652,-13428,34508,30340,14960,17674,-23413,-39468,32140,18494,17665,18861,11037,27540,32460,11666,18492,13019,12608,-32413]],"200/600/4/0":[107,73.8,-99672,-119016,17058,[27401,44144,45199,25048,-19111,-47294,29478,-52051,-7360,39462,2109,41210,49105,19819,35059,-40049,45599,58686,37777,32360,-29820,-80726,51873,39708,34909,44456,17092,47629,54733,-22047,33671,26569,28882,-55663]],"200/700/3/0":[128,82.8,-82332,-98743,7100,[21633,27560,22869,8846,-28418,25195,-22081,-9147,15017,-8567,15980,21645,13310,41868,-9341,34347,19420,9018,8743,722,-6937,15585,8603,11023,9860,26286,19911,21594,10085,12068,7106,8876,-31350]],"200/700/3/1000":[134,78.4,-56878,-65103,4359,[17315,22261,18617,7973,-9100,-20745,18992,-17930,-7340,9204,-6281,10159,13037,8881,38874,-5256,26429,11773,5173,4887,-1724,-3992,10549,7342,6723,5646,6851,13013,15375,7407,8656,4050,5038,-25543]],"200/700/4/0":[132,82.6,-99101,-156717,13185,[16509,41076,35933,16895,-348,-36749,32330,-37766,-3099,29868,1884,31370,39749,19321,54005,-21109,45382,36300,19906,19912,-8039,-9588,29477,24641,23419,21901,48212,37457,44927,14988,22805,14160,16560,-56195]],"200/700/4/1000":[139,75.5,-78241,-102913,7554,[14501,33140,29567,12867,-27128,-34425,23037,-33925,-6771,21161,-2711,22650,26850,12692,49527,-12478,33517,24840,14151,14141,-6264,-30418,21935,18455,16981,15594,-3173,27123,30342,-11408,17493,10241,11645,-42812]],"200/700/5/0":[129,79.8,-127433,-211185,19931,[29708,54593,48997,27012,-6477,-56381,39464,-56240,-3895,44720,6975,46761,57853,25331,66143,-27034,56418,53179,30795,36023,-9419,-53098,43369,37807,35815,38652,18081,55004,64748,23166,33543,27618,26602,-72745]],"200/800/4/0":[116,81.0,-114498,-140963,4896,[14046,14404,30761,12830,-39831,34912,-48251,-12444,20308,-27399,23062,25238,15757,42296,-18498,43675,21267,13007,12639,59,-10021,21136,12490,15103,14246,39372,22409,24153,13137,15861,7485,9356,-56218]],"200/800/5/0":[128,83.6,-147294,-195130,11882,[37227,37801,39326,18434,-59764,42692,-60147,-11168,32769,-8494,36375,45225,20854,51507,-29804,54283,42209,22170,21991,-7252,-15139,32943,22148,25420,24374,59087,43710,46532,-4789,24863,14862,17597,-64677]],"200/800/5/1000":[136,81.6,-120202,-132663,8314,[30625,37374,31961,13884,-16953,-49423,32569,-44370,-11286,23005,-11583,26361,31592,13059,46759,-15375,40650,29265,15565,15282,-4375,-12054,24366,16421,18172,16969,-3651,32180,36819,8899,18870,10414,11814,-56601]],"300/600/2/0":[132,81.8,-46701,-52162,4071,[10919,14774,14508,4446,-110,-10663,12609,-11404,-4992,8334,-3075,8935,11428,7003,17481,-4624,20452,10473,5062,5126,-1998,-2224,8737,6653,6178,5671,15130,10649,13204,6810,6436,3001,3820,-16954]],"300/600/3/0":[112,74.1,-67106,-77990,11147,[17006,29058,29889,15645,-14372,-32269,20949,-35614,-5626,25584,-819,26785,31872,13167,24888,-25841,31543,33722,24371,21008,-20171,-42412,32939,26023,22296,23000,11514,30738,35476,11689,21461,17130,18653,-35863]],"300/700/3/0":[132,84.1,-79103,-102184,8116,[20856,26757,22939,9530,2202,-24736,22044,-23645,-5830,18389,-1390,19405,24855,12822,39104,-12424,31382,22712,11989,12065,-2275,-5319,17683,15140,14146,13309,30104,23109,28122,10108,12891,8324,9802,-34800]],"300/700/3/1000":[142,76.8,-55404,-65547,4954,[8899,21458,18687,6837,-15485,-19353,15841,-19983,-4024,12577,-4416,13583,16247,8393,36110,-6712,23464,15064,8144,8209,-4721,-4396,12647,11008,9846,9096,-2616,5529,18391,7430,9341,5703,6517,-25894]],"300/700/4/0":[129,81.4,-95873,-156922,14381,[15000,40273,36004,19647,-3927,-40830,29178,-41002,-3206,33241,3748,34795,42959,18832,51242,-19810,42417,39591,22877,23235,-11035,-38889,31575,28306,26542,28870,52029,40655,47943,15011,23628,17369,19844,-53424]],"300/700/4/1000":[135,73.3,-77580,-106280,7887,[14455,32337,29637,15619,-30361,-36885,19885,-37162,-2507,24534,-847,26074,30060,12203,46763,-13746,30552,31831,17122,19936,-13428,-31705,27006,22120,20104,21443,-2821,11360,33358,-11385,18316,16064,14928,-46263]],"300/700/5/0":[125,78.4,-129025,-214551,20497,[29661,53790,49068,29764,-18012,-59588,36312,-63897,-601,48093,8840,50185,61063,24843,63379,-33073,53452,64282,33766,39357,-36226,-80539,51090,41473,38938,42097,18558,58202,67763,17571,34366,30893,29885,-76196]],"300/800/4/0":[122,82.8,-111479,-144403,6763,[26859,16087,26894,12785,-42199,31760,-41266,-9128,23680,-25990,26487,32839,15269,39533,-21581,40709,24558,15978,15962,-2937,-10425,23234,16110,18226,17695,43189,25602,26831,-3183,16684,10694,12639,-46225]],"300/800/4/1000":[135,82.2,-95531,-97695,6333,[21901,26954,22737,9367,-1676,-36929,24162,-31011,-9223,16351,-10700,18970,22678,9415,35966,-10768,30479,21101,11018,10924,-787,-8120,16795,11809,12784,12136,-3966,22968,26427,6666,12184,7352,8297,-40179]],"300/800/5/0":[131,84.0,-144286,-198571,14104,[36450,45784,39397,21187,-62971,39540,-63384,-7852,36141,-6629,39800,49469,20365,48743,-32888,51317,45500,25141,25313,-2868,-15543,35041,25768,28543,27823,62905,46908,49461,16435,25686,18071,20880,-68128]],"300/800/5/1000":[137,80.3,-116973,-136104,9931,[29848,36571,32032,16637,-20276,-51883,29417,-41802,-7969,26377,-3022,29785,34802,12571,43996,-18458,37685,32556,18536,18605,-7371,-12458,26464,20041,21295,20419,19024,35379,39835,11703,19693,13623,15098,-60052]],"400/600/2/0":[126,77.0,-35793,-43807,5330,[7362,14765,14263,6600,-5359,-14296,10285,-17633,-1632,11762,265,11989,14597,6835,14886,-7242,17022,15500,7991,9213,-9404,-19424,11717,9668,9084,9842,5802,14069,16316,6001,7807,6982,6844,-16036]],"400/700/2/0":[112,81.2,-44347,-47118,1889,[3567,3651,11458,3392,-11210,12585,-16440,-5369,6965,-12183,7069,8831,6643,24371,-4017,16917,6852,4030,3752,924,-2495,5491,3677,4656,4298,11803,6608,7406,3994,3524,3040,3848,-13378]],"400/700/2/1000":[130,78.5,-37473,-37284,1898,[7006,10570,7493,2647,-162,-8444,9472,-8704,-5302,4047,-6483,4146,5603,4413,22863,184,12946,5078,2096,1813,1662,-1597,2961,2911,2494,2179,-2839,5523,6536,2891,2357,1500,1917,-10499]],"400/700/3/0":[133,82.7,-64647,-105092,9210,[13602,26748,22695,12641,-959,-24609,19720,-25771,-478,21816,1997,22459,28023,12653,36509,-15785,27952,25793,14918,14922,-5858,-10124,19382,18155,17052,16340,33729,26530,31234,9789,14262,11168,12826,-38223]],"400/700/3/1000":[139,74.8,-52301,-69330,5111,[8462,21449,18443,9948,-18994,-22971,13517,-23227,-2995,16004,-1077,16638,19416,8224,33515,-8676,20034,18145,11073,11067,-4686,-20473,14346,14023,12752,13668,-2223,8111,21503,-7823,10712,8547,9541,-29317]],"400/700/4/0":[125,78.4,-96397,-160704,15376,[21308,40264,35759,22758,-13224,-43950,26854,-47573,-199,36668,7088,37849,46127,18664,48646,-25388,38987,48499,25806,29767,-27041,-60496,37115,31321,29448,31854,13333,44076,51055,12934,24999,23552,22868,-56847]],"400/700/5/0":[123,77.2,-132027,-146964,22365,[29404,53781,48823,32875,-21420,-58953,37434,-67061,2406,51520,12179,53240,64232,24674,60784,-36434,50022,67438,36694,42249,-49060,-84010,59557,44488,41844,45081,18901,61622,70876,17252,35736,33808,32909,-71932]],"400/800/3/1000":[135,81.5,-64953,-66396,3379,[13591,17328,13198,5207,1909,-21646,16583,-32654,-7436,9752,-8342,11209,13721,6091,25342,-6438,19843,12727,6429,6101,-1404,-4620,8827,6612,7179,6884,-4416,13977,16132,4091,6046,3926,4520,-23730]],"400/800/4/0":[130,83.8,-108376,-147311,10112,[26495,33861,28022,15896,-45318,29436,-46075,-6088,27107,-5036,29541,36852,15100,36937,-24942,37279,33896,18906,18819,-6520,-11264,24934,19146,21132,20726,46814,35041,36761,-2465,18055,13539,15663,-49648]],"400/800/4/1000":[137,81.8,-88068,-100473,7039,[21537,26945,22492,12477,-13928,-37587,21838,-31441,-6182,19778,-2260,22024,25846,9247,33371,-14129,27049,24182,13947,13782,-4371,-8958,18495,14845,15690,15167,13248,26388,29540,6347,13555,10197,11321,-43602]],"400/800/5/0":[133,84.2,-141183,-201479,16279,[36086,45775,39152,24297,7415,-66091,37216,-49921,-4812,39569,-3290,42854,52638,20197,46148,-36249,47887,48582,28070,28170,-6451,-16382,36740,28804,31449,30854,66530,50329,59612,16116,27056,20915,23904,-71551]],"400/800/5/1000":[140,79.3,-93392,-139012,10469,[32089,36562,31787,19747,-22439,-54487,27093,-45045,-791,29804,317,32840,37971,12402,41400,-29706,34255,35637,21465,21462,-10954,-13297,28163,23077,24201,23449,20468,38799,42947,10394,21064,16467,18122,-63475]],"500/700/2/0":[133,84.2,-41450,-50715,4020,[9387,12951,9197,5454,1256,-15208,10022,-11699,-2540,9849,-2902,10087,12878,6161,20742,-7518,13775,11797,6564,6476,-963,-2880,8493,6650,7474,7209,15299,11864,14488,4334,5981,4768,5427,-17222]],"500/700/2/1000":[141,77.3,-27227,-32702,2464,[3555,10290,7059,4096,-7638,-9558,6908,-10483,-1651,6931,-1773,7164,8562,3932,19234,-5216,9804,7961,4629,4537,-2204,-2435,5964,5961,5312,5091,4058,2897,9610,2980,4194,3446,3772,-12793]],"500/700/3/0":[128,78.1,-64134,-107180,10063,[13950,26467,22261,15572,-9017,-29190,17156,-26721,19,24701,4869,25477,30982,12172,32880,-17842,24810,32561,17452,20105,-8835,-27683,24923,21205,19870,21590,7948,29410,34308,8065,16718,16027,15468,-37920]],"500/700/4/0":[122,77.9,-99764,-111123,17313,[22046,39984,35326,25689,-17212,-49808,26425,-51383,2624,39552,9961,40867,49086,18182,45018,-28889,35845,51500,28340,32587,-37907,-64696,45514,34371,32266,34817,13516,46957,54129,12383,27456,26283,25510,-54927]],"500/700/5/0":[117,76.1,-135393,-150720,23195,[30142,53500,48390,35806,-25408,-63061,33702,-70871,-3245,54404,15052,56258,67190,24193,57155,-39935,46880,70439,42936,45069,-52935,-88210,62617,54950,44662,48044,19084,64503,73950,16700,42501,38080,40925,-75776]],"500/800/3/0":[124,83.1,-72825,-96740,5334,[16589,12476,14268,10425,-28544,19093,-29366,-4534,17530,-3909,19246,23537,9522,24098,-17136,23529,22094,12277,12191,-3074,-7543,16130,12461,13633,13510,30594,18674,19499,-1542,11510,8807,10065,-31588]],"500/800/3/1000":[136,81.6,-62056,-65531,4196,[13276,17048,12764,8138,-8161,-24824,14019,-19626,-4607,12636,-5469,14227,16680,5610,21713,-9939,16701,15610,8963,8825,-1653,-6017,11829,9586,9997,9796,-4232,16858,19206,3539,8502,6571,7162,-27574]],"500/800/4/0":[133,84.2,-105621,-150908,12155,[26180,33581,27589,18826,5503,-49317,26872,-37389,-3258,29991,-2163,32559,39811,14618,33309,-28443,34137,36780,21440,21543,-4850,-12660,27936,22119,23950,23637,50310,37922,45118,11438,20512,16184,18306,-53492]],"500/800/4/1000":[140,79.3,-69798,-104070,7902,[23727,26665,22059,15408,-16512,-40004,19274,-33743,-250,22662,535,25042,28805,8765,29742,-23184,23907,27065,16481,16506,-8237,-8558,21498,17818,18508,18078,15253,29269,32614,7138,16012,12842,13963,-47446]],"500/800/5/0":[132,84.1,-138418,-205076,17064,[35771,45495,38719,27228,3500,-56888,34652,-53765,-1982,42453,9058,45872,55596,19715,42519,-39749,44745,51465,30603,30894,-10317,-17778,39743,37131,34267,33765,70025,53210,62686,15565,29513,23560,26546,-75395]],"500/800/5/1000":[141,77.3,-90638,-142002,11409,[18295,36281,31354,22678,-34291,-54190,24529,-47824,2038,32689,3190,35858,40930,11920,37772,-33043,31113,38520,23998,24186,-14820,-12297,31166,30313,27019,26361,22472,14850,46022,9842,23521,19112,20764,-61339]],"500/900/5/1000":[126,83.3,-111370,-131335,6713,[18380,18757,16876,15315,-52895,26854,-63530,-6935,24653,-8104,27710,31997,12279,27951,-24443,30292,31359,17595,17207,-7806,-15705,23325,18821,20293,19056,41506,33304,37871,5922,17142,12875,14087,-54791]],"600/800/3/0":[132,84.1,-70270,-100588,8004,[17319,21216,17809,12854,-32943,17038,-24820,-1989,19925,-1101,21878,26697,9016,19859,-19438,20419,24643,14420,14567,-3223,-8695,18847,14970,16136,15936,33520,25548,30202,6949,13918,11020,12444,-35696]],"600/800/3/1000":[140,79.3,-46403,-69378,5084,[15673,16597,14115,10567,-10782,-26599,11964,-22405,7,15031,688,16859,19352,5104,17473,-15857,13592,18159,11105,11201,-5492,-7169,14547,12094,12501,12222,8418,19772,21858,4073,10910,8784,9541,-31682]],"600/800/4/0":[132,84.1,-103066,-154755,13085,[26911,33130,28939,21255,1904,-43814,24818,-41196,-713,32386,7851,35192,42483,14112,29069,-30745,31028,39328,23583,23919,-8690,-13813,30654,28628,26453,26064,53236,40836,47770,11076,22919,18397,20685,-57600]],"600/800/4/1000":[141,77.3,-67242,-107574,8499,[13870,26214,23409,17837,-26527,-38912,17219,-36752,2295,25057,3343,27675,31477,8259,25503,-22886,20797,29614,18623,18882,-12076,-9711,24215,23509,21012,20505,15637,11580,35265,6777,18419,15055,16342,-47069]],"600/800/5/0":[132,83.3,-135862,-208923,18536,[36502,45044,40069,29657,-99,-55009,32598,-55094,563,44847,11999,48505,58268,19209,38280,-42051,41636,54013,32746,33270,-14156,-18931,42460,39713,36770,36192,72952,56124,65338,15203,31920,25774,28926,-79503]],"600/800/5/1000":[142,76.1,-88082,-146295,11057,[18441,35831,32704,25107,-37909,-54791,22474,-51630,4583,35083,5999,38490,43602,11414,33532,-32653,28003,41069,26141,26562,-18659,-30302,33883,32895,29523,28787,-4519,16242,48673,9480,25928,21325,23143,-65447]],"600/900/5/0":[114,84.2,-183621,-181139,10899,[25515,26625,20806,21553,-60200,33379,-62371,-3906,35935,-23202,38983,43502,18569,27479,-59750,39010,36227,25412,25522,-7772,-19156,33381,25986,28855,28090,60960,37965,39029,26304,24617,18870,21660,-86678]],"600/900/5/1000":[134,82.8,-108742,-135628,8145,[23460,24669,24629,17744,6068,-53560,24800,-67337,-4390,27048,-5295,30343,34669,11773,23712,-26745,27182,33908,19737,19583,-11645,-16858,26043,21330,22797,21483,-4217,36218,40523,5560,19549,15088,16466,-58899]],"700/900/4/0":[116,83.6,-93104,-140217,7390,[19838,20794,16381,16814,-46578,24335,-47690,-2126,27659,-16699,30039,31114,13742,15863,-30144,29030,27813,19699,19839,-7511,-15056,25868,20212,22339,21789,47125,29425,29900,20371,19223,14740,16907,-61339]],"700/900/4/1000":[135,83.0,-80935,-102725,6551,[17184,21083,19207,13951,3473,-41989,17894,-51357,-2496,20987,-3291,23553,26588,8637,13032,-21216,20153,26113,15438,15379,-10425,-13340,20358,16714,17790,16827,-2145,27934,31081,4393,15416,11897,13006,-45169]],"700/900/5/0":[121,82.6,-122707,-189701,10385,[30047,28929,27650,23594,-63979,32270,-67772,-1534,38337,-21007,41447,48954,18661,22913,-40967,39113,38439,27396,27641,-12156,-20090,35859,28210,31073,30297,64442,40614,41225,-1859,26764,20736,23694,-68263]],"700/900/5/1000":[135,83.0,-106590,-140084,9306,[23892,29287,26949,19785,1860,-58333,23691,-58906,-2018,29450,-3001,32807,37012,11864,19146,-29051,27285,36233,21721,21702,-16029,-17791,28520,23554,25015,23689,-1092,38768,42980,6220,21696,16953,18501,-63130]]},"tested":320,"walk":{"open":{"expiries":19,"total":300071,"won":79,"worst":-53297,"t":2.85,"shapes_used":1,"standard":{"expiries":19,"total":336734,"won":79,"worst":-53424,"t":2.69}},"capped":{"expiries":15,"total":34207,"won":73,"worst":-60052,"t":0.46,"shapes_used":5,"standard":{"expiries":15,"total":251659,"won":80,"worst":-53424,"t":2.19}}},"luck":{"shapes":131,"best_t":3.79,"p":0.046},"market":{"falling":[34,76.5,8409,-88181],"flat":[45,82.2,9265,-95873],"rising":[46,84.8,23142,-93395],"calm":[45,88.9,14616,-95873],"normal":[37,81.1,10441,-93395],"rough":[43,74.4,23477,-70809]}};
 (function(){
   'use strict';
-  var $=function(id){return document.getElementById(id)},R=window.__RULE135,LOW=0.035,HIGH=0.05,DAYS=[38,52];
+  var $=function(id){return document.getElementById(id)},R=window.__RULE135,HEDGED=window.__HEDGED140,LOW=0.035,HIGH=0.05,DAYS=[38,52];
   var SHAPES=[['Calmer',300,700,3],['Standard',300,700,4],['More premium',400,800,5]];
   var money=function(v){return (v<0?'−\u2060':'')+'₹'+Math.abs(Math.round(v)).toLocaleString('en-IN')},num=function(v){return Math.round(v).toLocaleString('en-IN')};
   var api=function(){return window.__ruleApi135};
@@ -35095,13 +35158,15 @@ window.__OPT138={"shapes":{"0/400/2/0":[106,73.6,-47010,-48831,5723,[15210,19523
     else{
       var b=legs.filter(function(x){return x.action==='BUY'&&Number(x.strike)<r.sold})[0],s=legs.filter(function(x){return x.action==='SELL'})[0],days=a.dte(s.expiry),atm=Math.floor(spot/50+0.5)*50;
       var c=check(['',Number(b.strike)-atm,Number(s.strike)-atm,r.n],spot,Number(b.entryPrice),Number(s.entryPrice),a.lot()),timely=days>=DAYS[0]&&days<=DAYS[1];
-      if(r.wing){c.even=r.even;c.gap=r.even/spot-1;c.why=c.gap>HIGH?'breakeven is more than 5% away: option prices are unusually high':c.gap<LOW?'breakeven is less than 3.5% away: too close':''}
-      var hist=OPT.shapes[(c.k1-atm)+'/'+(c.k2-atm)+'/'+c.n+'/'+(r.wing?r.wing-c.k2:0)],month=pick(a.expiries(),a.dte)===s.expiry,hit=spot>=c.even;
+      var hedged=r.wing===r.sold+800&&r.n===4&&Number(b.strike)===r.sold-400;
+      if(hedged)c.even=r.even;
+      else if(r.wing){c.even=r.even;c.gap=r.even/spot-1;c.why=c.gap>HIGH?'breakeven is more than 5% away: option prices are unusually high':c.gap<LOW?'breakeven is less than 3.5% away: too close':''}
+      var hist=hedged?[HEDGED.weekly.all.n,HEDGED.weekly.all.win,0,0]:OPT.shapes[(c.k1-atm)+'/'+(c.k2-atm)+'/'+c.n+'/'+(r.wing?r.wing-c.k2:0)],month=pick(a.expiries(),a.dte)===s.expiry,hit=spot>=c.even;
       cls=hit||c.why?'skip':timely&&a.live()&&month?'take':'wait';
       html='<strong>Breakeven rule: '+(hit?'adjust':cls==='take'?'take':cls==='skip'?'skip':'wait')+'.</strong> '
         +(hit?'NIFTY is at or above breakeven '+num(c.even)+'. If it is still there at 3:15 pm, buy back '+(c.n-1)+' of the '+c.n+' sold calls.'
-          :'Breakeven '+num(c.even)+' is '+(c.gap*100).toFixed(1)+'% above NIFTY'+(c.why?': '+(c.credit>0?c.why.replace(/^breakeven is /,''):c.why)+'.':', inside the 3.5% to 5% range. '+(!month?'Use the monthly expiry nearest 45 days. ':'')+(timely?'':days+' days left; enter at 38 to 52. ')+(a.live()?'':'Prices are from the last close. ')+'Buy back '+(c.n-1)+' of the '+c.n+' sold calls if NIFTY closes at '+num(c.even)+'.'))
-        +(hist&&!hit?' Past: '+hist[1]+'% of '+hist[0]+' won, worst '+money(hist[2])+'.':'');
+          :'Breakeven '+num(c.even)+' is '+((c.even/spot-1)*100).toFixed(1)+'% above NIFTY'+(c.why?': '+(c.credit>0?c.why.replace(/^breakeven is /,''):c.why)+'.':(hedged?'. Before the hedge it is '+(c.gap*100).toFixed(1)+'%, ':', ')+'inside the 3.5% to 5% range. '+(!month?'Use the monthly expiry nearest 45 days. ':'')+(timely?'':days+' days left; enter at 38 to 52. ')+(a.live()?'':'Prices are from the last close. ')+'Buy back '+(c.n-1)+' of the '+c.n+' sold calls if NIFTY closes at '+num(c.even)+'.'))
+        +(hist&&!hit?' Past: '+hist[1]+'% of '+hist[0]+' won, worst '+money(hedged?HEDGED.weekly.all.worst:hist[2])+'.':'');
     }
     el.className=cls;put(el,'<div>'+html+'</div>'+button);
   }
@@ -35125,6 +35190,7 @@ window.__OPT138={"shapes":{"0/400/2/0":[106,73.6,-47010,-48831,5723,[15210,19523
     found=find(now,$('by135').value,{least:Number($('least138').value)||0,limited:$('limit138').value==='yes'});
     var c=found.rows[0];put($('best138'),bestCard(c,now));put($('proof138'),proof(c));put($('sets138'),size(c));put($('find135'),findTable(found));
     var m=marketNow();put($('market138'),m?'NIFTY is '+(m.trend==='flat'?'close to':(Math.abs(m.t)*100).toFixed(1)+'% '+(m.t>0?'above':'below'))+' its 20-day average and daily moves are '+m.vol+' ('+(m.v*100).toFixed(0)+'% a year). Standard trades entered in a '+m.trend+' market made '+money(OPT.market[m.trend][2])+' on average; in '+m.vol+' markets, '+money(OPT.market[m.vol][2])+'.':'');
+    put($('hnow140'),hedgeBox(now));
     strip();
     put($('alerts135'),alerts()||'<p class="muted">No open paper trade of this kind.</p>');
     var a=api();
@@ -35135,9 +35201,53 @@ window.__OPT138={"shapes":{"0/400/2/0":[106,73.6,-47010,-48831,5723,[15210,19523
   // Paper only, last 15 minutes of the session, one trade per expiry.
   function run(){
     var a=api();if(!nearClose())return;
-    a.trades().map(ratio).filter(function(r){return r&&/^Breakeven rule/.test(r.trade.name)&&a.spot()>=r.even}).forEach(function(r){a.buyBack(r.trade.id,ist()<925)}); // a real quote until 3:25 pm, then an estimate
+    a.trades().map(ratio).filter(function(r){return r&&/^Breakeven rule|Buy-back at Breakeven/.test(r.trade.name)&&a.spot()>=r.even}).forEach(function(r){a.buyBack(r.trade.id,ist()<925)}); // a real quote until 3:25 pm, then an estimate
     var c=found&&found.rows[0];
     if(c&&state(c,now)==='take'&&!a.trades().some(function(t){return /^Breakeven rule/.test(t.name)&&t.expiry===now.expiry}))a.paper(c,now.expiry);
+  }
+  // ---- the hedged 1:4: 3 calls bought 800 above the sold ones cap the loss ----
+  var HNAME='Hedged 1:4 + Buy-back at Breakeven';
+  function hedge(s){
+    var a=api(),atm=Math.floor(s.spot/50+0.5)*50,ks=[atm+300,atm+700,atm+1500],q=ks.map(function(k){return a.price(k,s.expiry)}),lot=a.lot();
+    if(q.some(function(x){return !x||!(x.price>0)}))return null;
+    var p=q.map(function(x){return x.price}),plain=check(['',300,700,4],s.spot,p[0],p[1],lot),credit=plain.credit-3*p[2],even=ks[1]+(credit+400)/3;
+    return {name:'Hedged',k1:ks[0],k2:ks[1],k3:ks[2],n:4,strikes:ks,prices:p,credit:credit,premium:credit*lot,even:even,gap:plain.gap,why:plain.why||(credit>0?'':'the hedge costs more than the premium'),best:(credit+400)*lot,maxLoss:(2000-credit)*lot,model:q.some(function(x){return x.modeled}),
+      at:function(x){return (credit+Math.max(0,x-ks[0])-4*Math.max(0,x-ks[1])+3*Math.max(0,x-ks[2]))*lot}};
+  }
+  function hedgeGraph(c,spot){
+    var W=window.innerWidth<700?400:680,lo=Math.min(spot,c.k1)-500,hi=c.k3+400,top=c.best*1.25,low=-c.maxLoss*1.15,X=function(v){return 74+(v-lo)/(hi-lo)*(W-90)},Y=function(v){return 20+(top-v)/(top-low)*250};
+    var pts=[lo,c.k1,c.k2,c.even,c.k3,hi].map(function(v){return X(v).toFixed(1)+','+Y(c.at(v)).toFixed(1)}),text=function(x,y,t,o){return '<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'"'+(o||'')+'>'+t+'</text>'},mid=' text-anchor="middle"',end=' text-anchor="end"';
+    return '<svg viewBox="0 0 '+W+' 318" role="img" aria-label="Payoff at expiry. Up to '+num(c.k1)+': '+money(c.premium)+'. Best at '+num(c.k2)+': '+money(c.best)+'. Breakeven '+num(c.even)+'. From '+num(c.k3)+' up: '+money(-c.maxLoss)+'.">'
+      +'<polygon points="'+X(lo)+','+Y(0)+' '+pts.slice(0,4).join(' ')+'" fill="#16a34a" fill-opacity=".14"/><polygon points="'+pts.slice(3).join(' ')+' '+X(hi)+','+Y(0)+'" fill="#dc2626" fill-opacity=".14"/>'
+      +'<line x1="74" x2="'+(W-16)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="#878787"/><line x1="'+X(spot)+'" x2="'+X(spot)+'" y1="20" y2="270" stroke="#878787" stroke-dasharray="6 4"/>'
+      +'<polyline points="'+pts.join(' ')+'" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round"/>'
+      +[[c.k2,c.best],[c.even,0]].map(function(q){return '<circle cx="'+X(q[0])+'" cy="'+Y(q[1])+'" r="5" fill="#2563eb"/>'}).join('')
+      +text(68,Y(c.premium)+4,money(c.premium),end)+text(68,Y(0)+4,'₹0',end)+text(68,Y(-c.maxLoss)+4,money(-c.maxLoss),end)
+      +text(X(c.k2),Y(c.best)-10,'Best '+money(c.best),mid)+text(X(c.even)+10,Y(0)-8,'Buy back at '+num(c.even))+text(W-16,Y(-c.maxLoss)+18,'Loss stops here',end)+text(X(spot)+6,266,'NIFTY '+num(spot))
+      +[c.k1,c.k2,c.k3].map(function(k){return text(X(k),292,num(k),mid)}).join('')+text((W+58)/2,312,'NIFTY at expiry',mid)+'</svg>';
+  }
+  function hedgeBox(s){
+    var c=hedge(s);if(!c)return '<p class="muted">Waiting for prices of all three strikes.</p>';
+    var list=c.why?[[false,'Breakeven before the hedge: '+c.why]]:checks(c,s).map(function(x){return [x[0],x[1].replace('Breakeven is','Breakeven before the hedge is')]}),st=c.why?'skip':list.some(function(x){return x[0]===false})?'wait':'take';
+    var mark=function(p){return p===true?'<span class="take" aria-label="Yes">✓</span>':p===false?'<span class="skip" aria-label="No">✕</span>':'<span class="muted" aria-label="Unknown">–</span>'},m=c.model?'~':'';
+    return '<div class="now138"><div><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>'+s.expiry+', '+s.days+' days left</strong><span class="sig135 '+st+'">'+(st==='take'?'Rule met':st==='skip'?'Skip':'Wait')+'</span></div>'
+      +'<p class="pos138">'+legsText(c)+'</p><dl class="facts138"><div><dt>You receive</dt><dd>'+m+money(c.premium)+'</dd></div><div><dt>Most you can make</dt><dd class="positive">'+m+money(c.best)+'</dd></div><div><dt>Most you can lose</dt><dd class="negative">'+m+money(-c.maxLoss)+'</dd></div><div><dt>Buy back if NIFTY closes at</dt><dd>'+num(c.even)+'</dd></div><div><dt>Margin (estimate)</dt><dd>'+money(api().margin(c))+'</dd></div></dl>'
+      +'<ul class="checks138">'+list.map(function(x){return '<li>'+mark(x[0])+'<span>'+x[1]+'</span></li>'}).join('')+'</ul><div class="acts135"><button type="button" class="btn small primary" data-hload140>Load into Positions</button><button type="button" class="btn small" data-hpaper140>Add paper trade</button></div></div><div>'+hedgeGraph(c,s.spot)+'</div></div>';
+  }
+  function hedgePast(){
+    var w=HEDGED.weekly,o=HEDGED.alone,k=HEDGED.card,ys=Object.keys(w.years),cell=function(v){return '<td class="'+(v<0?'negative':'positive')+'">'+money(v)+'</td>'},line=function(t,x){return '<tr><td>'+t+'</td><td>'+x.all.n+'</td><td>'+x.all.win+'%</td>'+ys.map(function(y){return cell(x.years[y][1])}).join('')+cell(x.all.total)+cell(x.all.worst)+cell(x.worst_expiry)+'</tr>'};
+    return '<div class="table-wrap"><table><thead><tr><th scope="col">One set, after charges</th><th scope="col">Trades</th><th scope="col">Won</th>'+ys.map(function(y){return '<th scope="col">'+y+'</th>'}).join('')+'<th scope="col">Total</th><th scope="col">Worst trade</th><th scope="col">Worst expiry</th></tr></thead><tbody>'+line('Every week, with the buy-back',w)+line('Every week, left alone to expiry',o)+line('Once a month, exactly 45 days before',k)+'</tbody></table></div>'
+      +'<p class="muted" style="margin-top:6px">Real NSE closes, entries Jan 2024 to Oct 2026, up to nine weekly sets open at once. All '+w.bought_back+' weekly trades that reached breakeven lost. The once-a-month row looks best because that entry day was lucky. This method was picked from 192 on the same history, so paper trade it first.</p>';
+  }
+  function mountHedge(host){
+    var d=document.createElement('section');d.id='hedged140';d.className='card132';d.setAttribute('aria-label','Hedged 1:4');
+    d.innerHTML='<h3>Hedged 1:4 with buy-back</h3><p>Buy 1 call 300 points above NIFTY, sell 4 at 700 above, buy 3 at 1,500 above. If NIFTY closes at breakeven, buy back 3 sold calls and sell the 3 far ones that day. Otherwise hold to expiry.</p><div id="hnow140"><p class="muted">Waiting for option prices.</p></div><h4>Past three years</h4>'+hedgePast();
+    host.appendChild(d);
+    d.addEventListener('click',function(e){
+      var b=e.target.closest&&e.target.closest('button');if(!b||!now||now.wait)return;
+      if(b.hasAttribute('data-hload140'))window.openStrategy138(HNAME);
+      else if(b.hasAttribute('data-hpaper140')){var c=hedge(now);if(c&&api().paper(c,now.expiry))render()}
+    });
   }
   function optimize(){
     var a=api(),s=signal();if(!a||!s||s.wait){a&&a.toast('The option chain has not loaded yet.');return}
@@ -35168,7 +35278,7 @@ window.__OPT138={"shapes":{"0/400/2/0":[106,73.6,-47010,-48831,5723,[15210,19523
       +'<div class="table-wrap"><table><thead><tr><th scope="col">Standard trades entered when NIFTY was</th><th scope="col">Trades</th><th scope="col">Won</th><th scope="col">Average</th><th scope="col">Worst</th></tr></thead><tbody>'+Object.keys(K).map(rowOf).join('')+'</tbody></table></div><p class="muted" style="margin-top:6px">Rising and falling: more than 1% from the 20-day average. Calm is under 10% volatility, rough over 13%. Every group made money, so none is a reason to skip.</p></details>'
       +'<details><summary>Past results of the fixed versions</summary><div style="margin-top:8px">'+history()
       +'<p class="muted" style="margin-top:6px">One lot, one trade a week, after charges, Jan 2024 to Nov 2026. The 5% limit and the adjustment were chosen on these same trades, so expect less in future. Up to nine trades overlap. An overnight jump can pass breakeven before you can act.</p></div></details>';
-    host.appendChild(d);
+    host.appendChild(d);mountHedge(host);
     $('auto135').checked=auto();
     var keep=function(id,start){var e=$(id),k='rule138-'+id;try{e.value=localStorage.getItem(k)||start}catch(x){e.value=start}e.addEventListener('input',function(){try{localStorage.setItem(k,e.value)}catch(x){}render()})};
     keep('cap138','1000000');keep('risk138','10');keep('least138','20000');$('limit138').addEventListener('change',render);
@@ -35189,7 +35299,7 @@ window.__OPT138={"shapes":{"0/400/2/0":[106,73.6,-47010,-48831,5723,[15210,19523
     render();[2000,5000,9000].forEach(function(ms){setTimeout(render,ms)});
     document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('.sub132'))setTimeout(render,0)});
   }
-  window.__rule135={check:check,pick:pick,ratio:ratio,signal:signal,render:render,strip:strip,find:find,order:ORDER};
+  window.__rule135={check:check,pick:pick,ratio:ratio,signal:signal,render:render,strip:strip,find:find,order:ORDER,hedge:hedge};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
 })();
 </script>
@@ -35261,7 +35371,7 @@ html body footer.footnote br{display:none}
 html body .topnav .dock132.dock132.dock132#railToggle79,html body .topnav .dock132.dock132.dock132#ux32HelpFloat{position:static!important;height:34px!important;min-height:34px!important;opacity:1!important;transform:none!important;box-shadow:none!important;border-radius:8px!important}
 html body .topnav .dock132.dock132.dock132.dock132#railToggle79,html body .topnav .dock132.dock132.dock132.dock132#ux32HelpFloat{display:inline-flex!important;align-items:center!important;justify-content:center!important;padding:0 12px!important;line-height:1!important;max-height:34px!important}
 html body .topnav .dock132.dock132.ux32-top{display:none!important}
-html body #mainPanel-trade>#viewBacktest,html body #mainPanel-trade>#realPrice134,html body #mainPanel-trade>#rule135{grid-column:1/-1!important;width:100%;box-sizing:border-box;margin:0}
+html body #mainPanel-trade>#viewBacktest,html body #mainPanel-trade>#realPrice134,html body #mainPanel-trade>:is(#rule135,#hedged140){grid-column:1/-1!important;width:100%;box-sizing:border-box;margin:0}
 html body #railToggle79#railToggle79,html body .ux32-top.ux32-top,html body #ux32HelpFloat#ux32HelpFloat{right:8px!important;left:auto!important;top:auto!important;min-height:30px!important;height:30px!important;width:auto!important;padding:2px 10px!important;font-size:11.5px!important;border-width:1px!important;opacity:.94}
 html body #ux32HelpFloat#ux32HelpFloat{bottom:8px!important}
 html body .ux32-top.ux32-top{bottom:42px!important}
@@ -35327,7 +35437,7 @@ html body #strikeControls#strikeControls{margin:0 0 8px!important}
 .pg132.one132{grid-template-columns:minmax(0,1fr)}
 .pg132>.col132{display:flex;flex-direction:column;gap:12px;min-width:0}
 html body .pg132>.col132>*{margin:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box;min-width:0}
-html body .pg132 .card132,html body #realPrice134.card132,html body #rule135.card132{padding:12px 14px!important;border:1px solid var(--border,#cbd5e1)!important;border-radius:12px!important;background:var(--panel,#fff)!important}
+html body .pg132 .card132,html body #realPrice134.card132,html body :is(#rule135,#hedged140).card132{padding:12px 14px!important;border:1px solid var(--border,#cbd5e1)!important;border-radius:12px!important;background:var(--panel,#fff)!important}
 html body #roiTable68 .table-wrap{max-height:none!important;overflow:auto!important}
 html body #viewPayoff>div:first-child{padding:8px 10px!important;gap:2px 12px!important}
 html body #viewPayoff>div:first-child *{margin-block:0!important}
@@ -35491,7 +35601,7 @@ html body .strategy-tag.strategy-list-row.strategy-list-row:hover{border-color:v
 html body .strategy-tag.strategy-list-row.strategy-list-row.selected{background:var(--teal-soft)!important;border-color:var(--teal)!important;border-left-color:var(--gold)!important}
 html body .strategy-tag.strategy-list-row.selected *:not(.strategy-risk-flag):not(.pos):not(.neg):not(.tag-dot){color:var(--text)!important}
 html body .strategy-risk-flag{font-weight:600!important;font-size:11px!important}
-html body #rule135 h3,html body #realPrice134 h3{font-size:19px;font-weight:600}
+html body :is(#rule135,#hedged140) h3,html body #realPrice134 h3{font-size:19px;font-weight:600}
 html body :is(.shell,.main-panel) :is(.board,.panel-head,.rail) h2,html body :is(.shell,.main-panel) .panel-head h2{font-size:17px!important;font-weight:600!important;color:var(--text)!important}
 html body :is(.shell,.main-panel) :is(.strategy-list-head,.strategy-group-head,.bucket-head,.status,.source-badge,.badge,.pill) ,html body :is(.shell,.main-panel) .strategy-list-head *,html body :is(.shell,.main-panel) #strategyListItems *{text-transform:none!important;letter-spacing:0!important}
 html body :is(.shell,.main-panel) #status~*,html body .note132 *{text-transform:none!important;letter-spacing:0!important}
@@ -35737,9 +35847,9 @@ html body .positive.pos,html body .pos{color:var(--green)}
     var street=host.querySelector(':scope>.street'),sim=wake('viewBacktest');
     if(phone)make('trade',[['Strategies',[rail]],['Positions',['#positionsPanel']],['Payoff',[street,vp]],
       ['Adjust',[plan,'#backtestPromptBanner','#adjustmentAdvisorPanel']],['Checklist',[plan,'#tradeCommandCenter','#tradeChecklist25']],['What if',[plan,scen,what,'#payoffGreekTable']],['Levels',[plan,'#bestLegs39']],
-      ['Backtest',['#selectedBtPanel']],['Simulator',[sim]],['All trades',[trades]],['ROI ranking',[rank]],['Best now',[rank2,'#bestNowPanel','#roboPanel67']],['Find best',[rank2,'#findBestPanel']],['Trade signal',['#rule135']],['Real-price check',[real]],
+      ['Backtest',['#selectedBtPanel']],['Simulator',[sim]],['All trades',[trades]],['ROI ranking',[rank]],['Best now',[rank2,'#bestNowPanel','#roboPanel67']],['Find best',[rank2,'#findBestPanel']],['Hedged 1:4',['#hedged140']],['Trade signal',['#rule135']],['Real-price check',[real]],
       ['Market',[market,'#niftyTrendStrip','#eventBanner','#dataFreshness']],['Tools',[market,'#grpData131','#grpResearch131','#enhance101Panel','#enh34Panel']],['Guided check',[market,'#enh34Gemini']]]);
-    else make('trade',[['Build and payoff',[rail,$('positionsPanel'),street,vp]],['Plan and adjust',[plan]],['Backtest',['#selectedBtPanel']],['Simulator',[sim]],['All trades',[trades]],['ROI ranking',[rank]],['Best now',[rank2]],['Trade signal',['#rule135']],['Real-price check',[real]],['Market and tools',[market]]]);
+    else make('trade',[['Build and payoff',[rail,$('positionsPanel'),street,vp]],['Plan and adjust',[plan]],['Backtest',['#selectedBtPanel']],['Simulator',[sim]],['All trades',[trades]],['ROI ranking',[rank]],['Best now',[rank2]],['Hedged 1:4',['#hedged140']],['Trade signal',['#rule135']],['Real-price check',[real]],['Market and tools',[market]]]);
     if(tabs.trade)tabs.trade.phone=phone;
   }
   function others(){
