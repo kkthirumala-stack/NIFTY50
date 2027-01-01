@@ -1428,6 +1428,26 @@
   // leaves the positive 50-pt grid, or when a defined-risk original would
   // become undefined. Duplicates are removed; the original (all-zero
   // shift) is always present and flagged isOriginal.
+  // Every "buy 1 call, sell 2 to 5 higher" on round-hundred strikes above spot.
+  function ratioCandidates(spot, expiry) {
+    const candidates = []
+    const first = Math.ceil(spot / 100) * 100
+    const last = spot * 1.12
+    for (let low = first; low < last; low += 100)
+      for (let high = low + 100; high < last; high += 100)
+        for (const qty of [2, 3, 4, 5])
+          candidates.push({
+            legs: [
+              { action: 'BUY', type: 'CE', strike: low, qty: 1, expiry },
+              { action: 'SELL', type: 'CE', strike: high, qty, expiry },
+            ],
+            label: `1:${qty} call ratio`,
+            isOriginal: false,
+          })
+    const grid = 'buy 1 call, sell 2–5 higher, round-hundred strikes'
+    return { candidates, grid, considered: candidates.length, rejected: 0 }
+  }
+
   function optimizerCandidates(legs, options) {
     const opts = options || {}
     const range = Math.min(1500, Math.max(50, Math.round((Number(opts.range) || 500) / 50) * 50))
@@ -2865,6 +2885,7 @@
     // BE-band research definition is credit-positive: a debit "lottery
     // tent" can pass BE-distance + max-profit while losing at spot.
     if (f.requireCredit && !(Number(ev.netPremium) > 0)) return false
+    if (bound(f.minCredit) !== null && !(Number(ev.netPremium) >= bound(f.minCredit))) return false
     if (f.definedOnly && (ev.upsideUnlimited || ev.downsideUnlimited)) return false
     return true
   }
@@ -5090,6 +5111,7 @@
     positionSizing,
     simulatePaths,
     tailRisk,
+    ratioCandidates,
     optimizerCandidates,
     creditVerdict,
     classifyStructure,

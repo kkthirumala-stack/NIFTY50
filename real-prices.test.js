@@ -155,3 +155,35 @@ test('the position finder shows the optimizer study, and a second engine agrees'
     assert.ok(Math.abs(avg - lateMean) < 2, key + ' late mean')
   }
 })
+
+test('the optimizer target: its history comes from the script, and today it finds every match', (t) => {
+  const P = require('./payoff-math.js')
+  // 1 Jan 2027, 23 Feb expiry: NSE bid and ask.
+  const book = { 26500: [171, 173.6], 26800: [112.75, 117.05], 26700: [128.2, 132] }
+  const { candidates } = P.ratioCandidates(25275.5, '23-Feb-2027')
+  assert.ok(candidates.every(({ legs: [a, b] }) => a.strike < b.strike && a.strike > 25275.5))
+  const priceFor = (l) => {
+    const q = book[l.strike]
+    return q ? { price: l.action === 'SELL' ? q[0] : q[1], modeled: false } : null
+  }
+  const ctx = { spot: 25275.5, lotSize: 65, vol: 0.13, yearsList: [53 / 365, 53 / 365], priceFor }
+  const passed = candidates
+    .map((c) => P.evaluateCandidate(c.legs, ctx))
+    .filter((e) => P.passesOptimizerFilters(e, { minBeDist: 1500, minCredit: 25000 }))
+  const found = passed.map((e) => [e.legs[0].strike, e.legs[1].strike, e.legs[1].qty].join('/'))
+  assert.deepEqual(found.sort(), ['26500/26700/5', '26500/26800/5', '26700/26800/5'])
+  const top = passed.find((e) => e.legs[1].strike === 26800 && e.legs[0].strike === 26500)
+  assert.equal(Math.round(top.netPremium), 25360)
+  assert.equal(Math.round(top.maxProfit), 44860)
+  assert.equal(Math.round(top.breakevens[0]), 26973)
+
+  let out
+  try {
+    out = execFileSync('python3', ['scripts/research_target.py', '--json'], { cwd: __dirname })
+  } catch (e) {
+    if (e.code === 'ENOENT') return t.skip('python3 is not installed')
+    throw e
+  }
+  const shownHistory = JSON.parse(/const TARGET_HISTORY = (\{.*?\});\n/.exec(html)[1])
+  assert.deepEqual(shownHistory, JSON.parse(out))
+})
