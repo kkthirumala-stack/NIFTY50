@@ -145,7 +145,9 @@
     return Number.isFinite(a) && Number.isFinite(b) ? Math.max(0, (b - a) / DAY / 365) : 0
   }
 
-  function parseCsv(text, fallbackIv = math.CONFIG.DEFAULT_IV) {
+  // everyClose keeps all positive closes, as in the official NSE file;
+  // optionQuoteAt still screens each one when a model-based engine reads it.
+  function parseCsv(text, fallbackIv = math.CONFIG.DEFAULT_IV, { everyClose = false } = {}) {
     const records = []
     let record = [],
       value = '',
@@ -282,7 +284,11 @@
       ) {
         // A stale 0 close on an in-the-money leg is missing data, not a real
         // free option: never let it overwrite/be stored as an observed quote.
-        if (quotePlausible59(type, strike, close, spot, yearsBetween93(iso, expiry))) {
+        if (
+          everyClose
+            ? close > 0
+            : quotePlausible59(type, strike, close, spot, yearsBetween93(iso, expiry))
+        ) {
           optionQuotes[`${iso}|${expiry}|${type}|${strike}`] = close
         }
       }
@@ -433,6 +439,14 @@
     return entry && exit && entry.iso < exit.iso ? { entry, exit } : null
   }
 
+  // That day's close of the contract, else a price from its traded neighbours.
+  function marketPriceAt(quotes, iso, expiry, type, strike, spot) {
+    const own = optionQuoteAt(quotes, iso, expiry, type, strike, spot)
+    if (own !== null || !quotes || quotes instanceof Map || iso >= expiry) return own
+    const near = realMark(quotes, iso, expiry, type, Number(strike), Number(spot))
+    return near && Number.isFinite(near.price) ? near.price : null
+  }
+
   function optionQuoteAt(quotes, iso, expiry, type, strike, spot, years) {
     if (!quotes || !iso || !expiry) return null
     const key = `${iso}|${expiry}|${type}|${strike}`
@@ -442,6 +456,206 @@
     return value !== null && quotePlausible59(type, Number(strike), value, Number(spot), y)
       ? value
       : null
+  }
+
+  // ---- real-price replay (build137) ----
+  // Every price is the official NSE close of that contract on that day. A strike
+  // that did not trade is priced from the volatility of its nearest traded
+  // neighbours on the same day and expiry. No neighbours: no price, no trade.
+  function realMark(quotes, iso, expiry, type, strike, spot) {
+    if (iso >= expiry) {
+      const value = type === 'CE' ? Math.max(0, spot - strike) : Math.max(0, strike - spot)
+      return { price: value, source: 'settlement' }
+    }
+    const close = (k) => {
+      const v = Number(quotes[`${iso}|${expiry}|${type}|${k}`])
+      return v > 0 ? v : null
+    }
+    const own = close(strike)
+    if (own !== null) return { price: own, source: 'close' }
+    const years = (Date.parse(expiry) - Date.parse(iso)) / DAY / 365
+    const volatility = (k, value) => {
+      let low = 0.01,
+        high = 3
+      const at = (v) => math.optionModelPrice(type, spot, k, years, v)
+      if (!(at(low) + 0.05 < value && value < at(high))) return null
+      for (let i = 0; i < 40; i++) {
+        const mid = (low + high) / 2
+        if (at(mid) > value) high = mid
+        else low = mid
+      }
+      return low
+    }
+    const nearest = (step) => {
+      for (let i = 1, found = 0; i <= 100 && found < 3; i++) {
+        const k = strike + step * i * 50
+        if (k <= 0) break
+        const value = close(k)
+        if (value === null) continue
+        found += 1
+        const vol = volatility(k, value)
+        if (vol !== null) return [k, vol]
+      }
+      return null
+    }
+    const below = nearest(-1),
+      above = nearest(1)
+    if (!below && !above) return null
+    const vol =
+      below && above
+        ? below[1] + ((above[1] - below[1]) * (strike - below[0])) / (above[0] - below[0])
+        : (below || above)[1]
+    return { price: math.optionModelPrice(type, spot, strike, years, vol), source: 'neighbours' }
+  }
+
+  // Trading days, contracts and prices of the option history, ready to replay.
+  function realHistory(observations, quotes, until = '9999') {
+    const spot = new Map()
+    for (const o of observations) if (o.iso <= until) spot.set(o.iso, o.spot)
+    const traded = new Set()
+    for (const key in quotes) traded.add(key.slice(0, 21))
+    const days = [...spot.keys()].sort()
+    // A contract that traded on its own expiry day really settled then.
+    const expiries = [...new Set([...traded].map((k) => k.slice(11)))]
+      .filter((e) => e <= until && spot.has(e) && traded.has(`${e}|${e}`))
+      .sort()
+    const last = {}
+    for (const e of expiries) last[e.slice(0, 7)] = e
+    const monthly = Object.values(last).filter((e) => Number(e.slice(8)) >= 22)
+    return { days, spot, traded, quotes, expiries, monthly, first: days[0], last: days.at(-1) }
+  }
+
+  const grid50 = (x) => Math.floor(x / 50 + 0.5) * 50
+
+  function realTrade(real, spec) {
+    const { expiry, legs, entryDte = 45, exitDte = 0, lotSize = 65, brokerage = 20 } = spec
+    const slippage = spec.slippage ?? 1
+    // Weekly contracts are listed about five weeks ahead, so long trades use monthlies.
+    if (!(entryDte >= 38 ? real.monthly : real.expiries).includes(expiry)) return null
+    const onOrBefore = (target) => {
+      let i = real.days.length - 1
+      while (i >= 0 && real.days[i] > target) i--
+      return i
+    }
+    const target = shiftDay(expiry, -entryDte)
+    const start = onOrBefore(target)
+    const entry = real.days[start]
+    if (!entry || (Date.parse(target) - Date.parse(entry)) / DAY > 4) return null
+    if (!real.traded.has(`${entry}|${expiry}`)) return null
+    const mark = (iso, type, strike) =>
+      realMark(real.quotes, iso, expiry, type, strike, real.spot.get(iso))
+    const atm = grid50(real.spot.get(entry))
+    const book = legs.map(([action, type, offset, qty]) => {
+      const strike = grid50(atm + Number(offset))
+      const m = mark(entry, type, strike)
+      return { action, type, strike, qty: Number(qty), entry: m && m.price, source: m && m.source }
+    })
+    if (book.some((l) => l.entry === null)) return null
+    const sign = (l) => (l.action === 'BUY' ? 1 : -1)
+    const flip = (l, value) => ({ ...l, action: l.action === 'BUY' ? 'SELL' : 'BUY', entry: value })
+    const cost = (orders, iso) =>
+      orders.length
+        ? math.computeStrategyCosts(
+            orders,
+            lotSize,
+            orders.map((l) => l.entry),
+            { brokerage, asOf: iso }
+          ).totals.total +
+          orders.reduce(
+            (n, l) => n + Math.min(slippage, Math.max(0.05, l.entry / 2)) * l.qty * lotSize,
+            0
+          )
+        : 0
+    let paid = cost(book, entry)
+    const credit = Math.abs(book.reduce((n, l) => n + sign(l) * l.entry * l.qty, 0)) * lotSize
+    const stop = spec.stopLossPct ? (credit * spec.stopLossPct) / 100 : Infinity
+    const goal = spec.pt ? (credit * spec.pt) / 100 : Infinity
+    const k1 = book.find((l) => l.action === 'BUY' && l.type === 'CE')?.strike
+    const k2 = book.find((l) => l.action === 'SELL' && l.type === 'CE')?.strike
+    let rule = (spec.conditionalLegs || [])[0] || null
+    let addedOn = null
+    const expectedMove = (iso) => {
+      const at = grid50(real.spot.get(iso))
+      const ends = ['CE', 'PE'].map((type) => mark(iso, type, at))
+      return ends.every(Boolean) ? (ends[0].price + ends[1].price) / 0.8 : null
+    }
+    const leave = exitDte > 0 ? real.days[onOrBefore(shiftDay(expiry, -exitDte))] : expiry
+    const daily = [
+      { iso: entry, spot: real.spot.get(entry), prices: book.map((l) => l.entry), gross: 0 },
+    ]
+    for (let i = start + 1; i < real.days.length; i++) {
+      const iso = real.days[i],
+        spot = real.spot.get(iso)
+      const marks = book.map((l) => mark(iso, l.type, l.strike))
+      if (marks.some((m) => m === null)) continue
+      const prices = marks.map((m) => m.price)
+      const gross =
+        book.reduce((n, l, j) => n + sign(l) * (prices[j] - l.entry) * l.qty, 0) * lotSize
+      daily.push({ iso, spot, prices, gross })
+      const reason =
+        iso >= expiry
+          ? 'Expiry'
+          : gross <= -stop
+            ? `Stop ${spec.stopLossPct / 100}× credit`
+            : gross >= goal
+              ? `PT${spec.pt}% of credit`
+              : iso >= leave
+                ? `${exitDte}-DTE exit`
+                : null
+      if (reason) {
+        const orders = book
+          .map((l, j) => flip(l, prices[j]))
+          .filter((l) => !(iso >= expiry && l.entry === 0))
+        const costs = paid + cost(orders, iso)
+        return {
+          expiry,
+          entry,
+          exit: iso,
+          reason,
+          book,
+          prices,
+          credit,
+          gross,
+          costs,
+          pnl: gross - costs,
+          daily,
+          addedOn,
+        }
+      }
+      if (!rule) continue
+      const w = rule.when || {},
+        left = (Date.parse(expiry) - Date.parse(iso)) / DAY
+      const fires =
+        left > (w.minDte || 0) &&
+        (w.type === 'spotBelow' ? spot < k1 : spot > k1 && spot < k2) &&
+        (rule.minIvr == null || (spec.ivRank ? spec.ivRank(iso) : 0) > rule.minIvr)
+      if (!fires) continue
+      const move = expectedMove(iso)
+      const added = rule.legs.map((l) => {
+        const m = /^(K1|K2|spot)(?:([+-]\d+(?:\.\d+)?)(EM)?)?$/.exec(String(l.strike))
+        const from = m[1] === 'K1' ? k1 : m[1] === 'K2' ? k2 : spot
+        if (m[3] && !move) return null
+        const strike = grid50(from + Number(m[2] || 0) * (m[3] ? move : 1))
+        const at = mark(iso, l.type, strike)
+        return (
+          at && {
+            action: l.action,
+            type: l.type,
+            strike,
+            qty: l.qty,
+            entry: at.price,
+            source: at.source,
+            addedOn: iso,
+          }
+        )
+      })
+      if (added.some((l) => !l)) continue
+      paid += cost(added, iso)
+      book.push(...added)
+      addedOn = iso
+      rule = null
+    }
+    return null
   }
 
   /**
@@ -543,7 +757,7 @@
           ? Math.max(0, (Date.parse(legExpiry) - Date.parse(entryIso)) / DAY / 365)
           : years
       const quote = repriceEntry
-        ? optionQuoteAt(quotes, entryIso, legExpiry, type, strike, startSpot)
+        ? marketPriceAt(quotes, entryIso, legExpiry, type, strike, startSpot)
         : null
       const legVol = splitVols ? (type === 'CE' ? splitVols.ce : splitVols.pe) : vol
       return {
@@ -1137,7 +1351,7 @@
       if (adjustmentSpecs.length && triggerEligible59) {
         const markOf = (type, strike, expiryIso) => {
           const legDte = Math.max(0, Math.round((Date.parse(expiryIso) - Date.parse(iso)) / DAY))
-          const q = optionQuoteAt(quotes, iso, expiryIso, type, strike, spot)
+          const q = marketPriceAt(quotes, iso, expiryIso, type, strike, spot)
           const mv = splitIv ? (type === 'CE' ? dayCeIv : dayPeIv) : dayVol
           const px123 = q ?? price(type, spot, strike, legDte / 365, mv, rate)
           if (px123 === null || !Number.isFinite(px123))
@@ -1272,7 +1486,7 @@
         const legExpiry = leg.expiry || end
         const legDte = Math.round((Date.parse(legExpiry) - Date.parse(iso)) / DAY)
         const legYears = Math.max(0, legDte / 365)
-        const quote = optionQuoteAt(quotes, iso, legExpiry, leg.type, leg.strike, spot)
+        const quote = marketPriceAt(quotes, iso, legExpiry, leg.type, leg.strike, spot)
         // splitIv: CE legs mark at the day's CE IV, PE legs at the day's
         // PE IV; otherwise every leg marks at the ATM (mean) IV.
         const legVol = splitIv ? (leg.type === 'CE' ? dayCeIv : dayPeIv) : dayVol
@@ -1432,7 +1646,7 @@
               leg.strikeRef.kind === 'static'
                 ? leg.strikeRef.value
                 : resolveEmRef(leg.strikeRef, spot, em)
-            const quote = optionQuoteAt(quotes, iso, end, leg.type, strike, spot)
+            const quote = marketPriceAt(quotes, iso, end, leg.type, strike, spot)
             const markVol = splitIv ? (leg.type === 'CE' ? dayCeIv : dayPeIv) : dayVol
             const mark = quote ?? price(leg.type, spot, strike, years, markVol, rate)
             if (mark === null || !Number.isFinite(mark))
@@ -2306,6 +2520,9 @@
     price,
     defaultRange,
     optionQuoteAt,
+    realMark,
+    realHistory,
+    realTrade,
     quotesFromSnapshots,
     reanchorLegs,
     generateWeeklyExpiries,

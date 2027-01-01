@@ -90,3 +90,35 @@ test('real-price panel figures come from the research script', (t) => {
   )
   assert.deepEqual(cards.sort(), real.sort())
 })
+
+test('the site replay engine gives the research figures on the same closes', (t) => {
+  const zlib = require('node:zlib')
+  const B = require('./backtest-core.js')
+  const packed = fs.readFileSync(path.join(__dirname, 'history', 'nifty-option-history.csv.gz'))
+  const csv = B.parseCsv(zlib.gunzipSync(packed).toString(), undefined, { everyClose: true })
+  const real = B.realHistory(csv.observations, csv.optionQuotes)
+  const spread = [
+    ['BUY', 'CE', 300, 1],
+    ['SELL', 'CE', 800, 4],
+  ]
+  const puts = {
+    when: { type: 'spotBetween', minDte: 7 },
+    legs: [
+      { action: 'SELL', type: 'PE', strike: 'K1', qty: 2 },
+      { action: 'BUY', type: 'PE', strike: 'K1-500', qty: 2 },
+    ],
+  }
+  const specs = {
+    '1:4 plain': { legs: spread },
+    '1:4 (3× stop)': { legs: spread, stopLossPct: 300 },
+    '1:4 (3× stop + put spread)': { legs: spread, stopLossPct: 300, conditionalLegs: [puts] },
+  }
+  for (const [name, spec] of Object.entries(specs)) {
+    const trades = real.expiries.map((expiry) => B.realTrade(real, { expiry, ...spec }))
+    const pnl = trades.filter(Boolean).map((x) => x.pnl)
+    const [n, , total, worst] = shown.current[name]
+    assert.equal(pnl.length, n, name)
+    assert.ok(Math.abs(pnl.reduce((a, b) => a + b, 0) - total) < 1, name)
+    assert.ok(Math.abs(Math.min(...pnl) - worst) < 1, name)
+  }
+})

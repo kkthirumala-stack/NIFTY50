@@ -1140,7 +1140,8 @@ async function handleRequest(request, response) {
 
   if (
     url.pathname === '/history/nifty-option-history.csv.gz' ||
-    url.pathname === '/history/nifty-option-history.json'
+    url.pathname === '/history/nifty-option-history.json' ||
+    /^\/history\/options-(index\.json|\d{4}-\d{2}\.csv\.gz)$/.test(url.pathname)
   ) {
     await serveStaticFile(
       response,

@@ -172,7 +172,6 @@ test('master pages: dashboard, crosshair helper, dead items removed, disclosures
   assert.doesNotMatch(classic, /strategySchedulerBody/)
   assert.doesNotMatch(classic, /heatmapGrid/)
   assert.doesNotMatch(classic, /Settings \(decorative/)
-  assert.match(classic, /synthetic Tuesdays before Sep-2025/)
   assert.match(classic, /stored figures govern/)
   assert.match(classic, /EntrySource/)
   for (const f of [

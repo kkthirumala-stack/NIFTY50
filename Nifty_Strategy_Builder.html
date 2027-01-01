@@ -3753,7 +3753,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
                     <button class="btn primary" id="runDayWiseBtBtn" type="button" onclick="runDayWiseSimulation()" style="font-weight:700; flex:1; padding:5px 10px;">▶ Run Simulation</button>
                     <button class="btn ghost" type="button" onclick="clearDayWiseSimulation()" style="padding:5px 8px;">🗑</button>
                   </div>
-                  <p id="scenarioStatus" role="status" style="margin:6px 0 0; color:var(--muted)">Choose a start date and expiry, then run. Historical spot/IV and matching option closes are used when available; unmatched marks are model-priced. Costs include brokerage, slippage, STT, exchange, SEBI, stamp duty and GST.</p>
+                  <p id="scenarioStatus" role="status" style="margin:6px 0 0; color:var(--muted)">Choose a start date and expiry, then run. Prices are official NSE closes for listed contracts. A strike that did not trade is priced from its traded neighbours that day; anything else is an estimate, marked Model. Costs include brokerage, slippage, STT, exchange, SEBI, stamp duty and GST.</p>
                 </div>
 
                 <!-- 4. Position Legs Valuation & Adjustments Table -->
@@ -4222,7 +4222,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         </div>
         <details id="btBacktestNote" aria-label="Backtest results explanation">
           <summary style="cursor:pointer;font-weight:800;font-size:13px;">ℹ️ Backtest details — click to expand</summary>
-          <p class="muted" style="font-size:11px; margin:0 0 4px;">Auto-updates when you select a strategy tag above. Monthly profit by entry month · day-by-day profit by exit date with cumulative line · every trade below. Computed on real observed NSE daily spot/IV (option marks modelled, Black-Scholes; adjust59: collapsed expiry-day IV never marks a leg — median of last 5 reliable IVs carried and labelled, triggers only on observed trading days, stale quotes outside no-arbitrage bounds rejected) with the Day-by-Day engine — Managed 1:4 +300/+700 and the remaining Call-OI BE 1:4 Wing row run WITH their tested management here (3× stop each); other managed rows (D1/D4 3× stop, A9/A11 conditional legs) run WITHOUT that management, so computed totals can differ from the stored validated figures, which govern. Weekly Strangle and Call-OI Bear Call Spread rows were deleted (current 10) and are not replayed here.</p>
+          <p class="muted" style="font-size:11px; margin:0 0 4px;">Auto-updates when you select a strategy tag above. Monthly profit by entry month · day-by-day profit by exit date with cumulative line · every trade below. Every price is an official NSE close: one trade per monthly expiry, entered about 45 days ahead, with the strategy's own stop and add-on rules. A strike that did not trade is priced from its traded neighbours that day. If the price file cannot load, estimates are used and labelled.</p>
         </details>
         <div id="selBtStatus" style="font-size:11.5px; margin:6px 0;">Loading backtest…</div>
         <div id="prevMonthLoss59" aria-label="Previous month losing trade adjustment profit loss reduction" style="margin:8px 0;"></div>
@@ -4297,21 +4297,21 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
 
         <div id="allTrades71" aria-label="All backtest trades, all strategies" style="margin:10px 0;border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
           <strong>📋 All backtest trades — every trade, all remaining strategies (adjust95)</strong>
-          <div class="muted" style="font-size:11px;">COMPUTED Day-by-Day / managed simulation — stored validated figures govern deploy, computed ≠ stored. Universe: replayable cards only (trades/row from the actual run, named in the summary below — it depends on the loaded history window, never assume a fixed count); Canvas A1 is stored-only (regime-gated, manual retry) — stored summary shown in summary line, NO replay trades invented for it. Deleted Weekly/library rows are not replayed. Every row runs its own tested management (stop, add-on spread, Profit Boost, split IV). MAE/MFE here = daily-close model MTM net of costs on observed days, deterministic (not the Detailed report's seeded synthetic intraday MAE/MFE — never compare the two). Expiry breakeven(s) gross of costs. Click a trade for payoff + day-by-day detail; Prev/Next trade steps within the filtered list.</div>
+          <div class="muted" style="font-size:11px;">Every trade of the 9 strategies that can be replayed, one per monthly expiry, priced from official NSE closes with each strategy's own stop and add-on rules. Canvas A1 shows its stored result only. MAE and MFE are the worst and best daily close during the trade, after costs. Click a trade for its payoff and day-by-day values.</div>
           <details id="btStudyGuide95" style="margin:8px 0;border:2px solid var(--teal,#0f766e);border-radius:10px;padding:8px 12px;background:var(--panel);">
             <summary style="cursor:pointer;font-weight:800;font-size:13px;">📖 STUDY GUIDE — how to read this backtest (adjust95) · click to open/close</summary>
             <div style="font-size:11.5px;line-height:1.65;margin-top:6px;">
-            <p><b>1 · One trade row</b> = one weekly entry of one strategy, 1 set. Read left→right: Strategy · Entry date (actual priced close, 46 DTE normally / 47 after a holiday for nominal 45-DTE Tuesday entry) · Expiry · Entry spot · Legs exact BUY/SELL qty strike CE/PE @entry→exit price · Credit(+)/Debit(−) ₹ at entry · Exit date + reason (Expiry / Stop 3× credit) · Exit spot · Gross ₹ · Costs+slip ₹ · <b>Net P&amp;L ₹ = Gross − Costs</b> · Cumulative ₹ (see §4) · Win/Loss (Net&gt;0) · MAE/MFE = worst/best daily-close model MTM net of costs during the hold (deterministic here; Detailed report MAE/MFE is seeded synthetic intraday — never compare) · Expiry BE(s) gross of costs · BE stage = was MTM negative after entry then recovered to ≥₹0, with recovery date · 📈 Payoff button.</p>
-            <p><b>2 · Trade detail</b> (click a row): payoff graph = expiry P&amp;L ₹ vs NIFTY at expiry for THIS trade's legs/entry premiums (dot = realised P&amp;L at exit spot; BE/max-profit labelled; uncapped tail continues beyond axis; entry/exit off-scale = edge arrows). Day-by-day table = daily-close model marks on observed trading days only (spot, IV, day change, MTM P&amp;L, BE distance, source; unreliable IV labelled, triggers only on observed days). Prev/Next trade steps within the CURRENT filtered list; Play trade animates entry→exit. 'Computed trade P&amp;L' in the reconciliation is this engine's recorded net for the trade — not a stored validated figure.</p>
+            <p><b>1 · One trade row</b> = one monthly expiry of one strategy, 1 set, entered about 45 days ahead. Legs show strike and entry→exit price. Credit is ₹ received at entry (debit if negative). <b>Net P&amp;L ₹ = Gross − Costs</b>. MAE/MFE = worst/best daily close during the hold, after costs. Expiry BE is before costs. BE stage = the trade was negative after entry and later recovered to ₹0 or more, with the date.</p>
+            <p><b>2 · Trade detail</b> (click a row): the payoff graph shows expiry P&amp;L against NIFTY for this trade; the dot is its actual result. The day-by-day table values every leg at that day's NSE close. Prev/Next trade steps within the filtered list; Play trade animates entry→exit.</p>
             <p><b>3 · Filters</b>: Strategy / Result (Win+Loss) / <b>Year and Month are ENTRY year/month</b> (a Dec-entry trade expiring in Jan counts in Dec) / Search (strategy, date, strike — commas optional: 26400 = 26,400) / Sort. Every summary, cumulative chart, aggregate and CSV export recomputes from the filtered rows. Changing any filter clears the open-trade position (Prev/Next disabled until you click a trade in the new list).</p>
             <p><b>4 · Cumulative = entry-date basis.</b> Trades are summed chronologically by ENTRY date (not exit/cash date), so the curve credits a trade's full P&amp;L ~46 days before it settles. Peak/drawdown are on that basis. Monthly/yearly aggregates are also entry-period. CSV CumulativePnLINR uses the same entry-date order over the exported filtered rows (exact paise, sums to the filtered total).</p>
-            <p><b>5 · Cash / hold — overlapping capital.</b> Hold ≈46 days, new entry every week ⇒ <b>up to 7 sets open at once per strategy</b> (avg ≈6.3 unmanaged). Per-set P&amp;L totals therefore need ~7× the per-set est. margin in cash (est. margin = builder heuristic, NOT broker SPAN; credit sits inside margin). Example peaks (adjust94 audit, 1 set/week): Managed +300/+700 peak cash ≈₹57.2L, Call-OI Wing ≈₹18.5L, Profit Breakout ≈₹6.6L. Running all 9 replay rows together is an arithmetic sum (up to 63 sets), not a sensible portfolio.</p>
-            <p><b>6 · Stored vs computed.</b> STORED = this same model run as of 31-Dec-2026 at the default settings (45-DTE entry, after full costs, no income tax), checked trade by trade against a separate engine (scripts/validate_backtests.py). COMPUTED = this panel's replay now. The two match until new market data arrives or you change a setting. The strategy cards do NOT use either: most weekly contracts are not listed 45 days ahead, so the cards show real prices on monthly contracts. Every row runs its own tested management; Long Range and the CE Wing row have none and are held to expiry.</p>
+            <p><b>5 · Cash.</b> Each trade is held about 45 days and a new one starts each month, so <b>up to 2 sets are open at once per strategy</b> and need about twice the margin of one set. Margin here is an estimate, not your broker's figure. Running all 9 strategies together is only an arithmetic sum, not a sensible portfolio.</p>
+            <p><b>6 · Stored vs computed.</b> STORED = the strategy card: official NSE closes, Jan 2024 to 3 Dec 2026. COMPUTED = this panel's replay now, on the same closes. The two match until new prices arrive or you change a setting. Every row runs its own tested management; Long Range and the CE Wing row have none and are held to expiry. If the price file cannot load, the replay uses estimated prices and STORED shows the saved estimate instead.</p>
             <p><b>7 · Every row runs its own rules.</b> Stops, the add-on put spread, Profit Boost and split IV are applied on daily closes, so Long Range, D1, D4, A9 and A11 now give different results even though they start with the same legs. If two rows ever match trade for trade, the summary counts them once in the unique-structures subtotal.</p>
             <p><b>8 · ⚠ Profit Breakout Hedge warning.</b> It failed its re-test: −₹9,799 / 9.1% win over 33 trades on real prices. It is not ranked in ROI, Best-Now, Robo or Blueprint, and Deploy is No.</p>
-            <p><b>9 · Data provenance.</b> 489 observation days 2025-01-01→2026-12-31 = 487 observed + 2 carried (2026-12-08, 2026-12-29), 0 interpolated; 21–24 Dec 2026 are missing, so the 22-Dec expiry settles at the 18-Dec close. 108 Tuesday expiries: <b>Tuesdays before Sep-2025 are synthetic</b> (NSE expiry was Thursday until Sep-2025). Last ~15 trading days appended from chain snapshots/Yahoo closes, not NSE bhavcopies. Option marks: exact matched option-history closes reprice those legs, Black-Scholes model elsewhere — the summary names the matched entry-leg %. One ATM IV/day (flat, no smile/term). An expiry after the last observation is incomplete and never settled at the last close.</p>
-            <p><b>10 · Costs.</b> Brokerage ₹20/order default + date-aware STT on sell premium (0.10% pre-Apr-2026, 0.15% from Apr-2026) + exchange 0.03553% + SEBI ₹10/cr + stamp 0.003% buy-side + GST 18% on (brokerage+exchange+SEBI) + slippage pts/leg/side (default 1.0 here vs 0.5 validated). <b>No income tax anywhere.</b> Worthless expiry legs need no closing order. Lot 75 pre-2026 expiries / 65 after in computed; stored validated flat 65.</p>
-            <p><b>11 · Checklist to study one trade:</b> ① filter Strategy+Year/Month, note filtered total/win/DD first; ② click the trade — check legs/credit vs entry spot and BE distance; ③ payoff graph: where is max profit, BE, tail? ④ day-by-day: when was MAE, did it recover (BE stage), what fired the exit? ⑤ compare Net vs Gross−Costs by hand; ⑥ ask: would the stored management (stop/conditional legs) have changed this trade? ⑦ check cash: 7 concurrent sets × est. margin — could you actually hold it? ⑧ never deploy from computed alone: stored figure, Deploy gate, live chain, broker margin/prices first. Paper only — no real order.</p>
+            <p><b>9 · Prices.</b> Official NSE daily closes from 1 Jan 2024, only for contracts that traded that day. A strike that did not trade is priced from its traded neighbours on the same day and expiry; the summary shows how many entry legs used their own close. Closing prices are not fills, and intraday moves are not seen. A trade still open on the last day of the file is left out.</p>
+            <p><b>10 · Costs.</b> Brokerage ₹20/order, STT at the rate in force that day, exchange, SEBI and stamp charges, GST, and slippage of up to 1 point per leg per side (less on options under ₹2). Legs that expire worthless need no closing order. Lot 65 throughout. <b>No income tax.</b></p>
+            <p><b>11 · Checklist to study one trade:</b> ① filter Strategy+Year/Month, note filtered total/win/DD first; ② click the trade — check legs/credit vs entry spot and BE distance; ③ payoff graph: where is max profit, BE, tail? ④ day-by-day: when was MAE, did it recover (BE stage), what fired the exit? ⑤ compare Net vs Gross−Costs by hand; ⑥ check cash: 2 concurrent sets × est. margin — could you actually hold it? ⑦ before any trade check the Deploy gate, the live chain and your broker's margin. Paper only — no real order.</p>
             </div>
           </details>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;font-size:11.5px;">
@@ -4362,7 +4362,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           <label>Show <select id="selBtFilter"><option value="all">All trades</option><option value="wins">Wins only</option><option value="losses">Losses only</option><option value="beYes">Breakeven reached</option><option value="beNo">Breakeven not reached</option></select></label>
           <label>Sort <select id="selBtSort"><option value="date">Entry date</option><option value="pnlDesc">P&amp;L high → low</option><option value="pnlAsc">P&amp;L low → high</option></select></label>
           <span id="selBtTradeCount" class="muted"></span><span class="muted">Click a trade row for its payoff + day-by-day view</span></div>
-        <p class="muted" id="selBtBeNote" style="font-size:11px; margin:0 0 4px;">Breakeven stage = after the entry day, the trade's daily MTM (model marks at observed spot/IV, after costs) was negative, then recovered to ≥ ₹0. MAE = worst daily MTM (max adverse excursion).</p>
+        <p class="muted" id="selBtBeNote" style="font-size:11px; margin:0 0 4px;">Breakeven stage = after the entry day, the trade's daily MTM (NSE closes, after costs) was negative, then recovered to ≥ ₹0. MAE = worst daily MTM (max adverse excursion).</p>
         <div class="selbt-scroll" tabindex="0" style="max-height:420px;"><table class="payoff-table" id="selBtTradesTable"><thead><tr><th scope="col">Entry date</th><th scope="col">Expiry (one per week)</th><th scope="col" class="num">Spot at entry</th><th scope="col">Legs: entry → exit price</th><th scope="col" class="num">Credit (+) / Debit (−)</th><th scope="col">Exit date</th><th scope="col">Exit reason</th><th scope="col" class="num">Trade P&amp;L</th><th scope="col" class="num" title="Cumulative in exit-date order; filter/sort does not recompute it">Cumulative P&amp;L ₹ (exit-date order)</th><th scope="col">Breakeven stage + MAE</th></tr></thead>
         <tbody id="selBtTradesBody"><tr><td colspan="10">—</td></tr></tbody></table></div>
         <div id="selBtTradeDetail" hidden aria-label="Selected trade detail">
@@ -4666,7 +4666,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
             <!-- Methodology note: transparency about how the backtest is priced -->
             <div id="btMethodNote" style="display:flex; gap:8px; align-items:flex-start; font-size:10px; line-height:1.5; color:var(--muted); background:var(--panel-alt); border:1px solid var(--border); border-left:3px solid var(--teal); border-radius:6px; padding:7px 10px; margin-bottom:12px;">
               <span style="flex:0 0 auto;">ℹ️</span>
-              <span><strong style="color:var(--text);">Methodology:</strong> Option prices and costs are modeled, not executed fills. Without a CSV, spots and dates are simulated. With a CSV, only trades with dated entry and exit spot coverage are included; missing IV uses the fallback. This mode cannot verify intraday trades or stops. <strong style="color:var(--text);">Management is applied only where stated</strong> — Managed 1:4 +300/+700 (3×-credit stop on daily marks) and the remaining Call-OI BE 1:4 Wing row (3×-credit stop, daily marks) run managed here; D1 and D4 apply their 3× stop, D4 and A9 their put spread, and A11 its Profit Boost. These are model prices, including weekly contracts that were not listed 45 days ahead; the strategy cards use real prices and are much lower. Universe: current replayable cards only; Canvas A1 remains stored-only and deleted rows are not replayed.</span>
+              <span><strong style="color:var(--text);">Methodology:</strong> Every option price is the official NSE close of a contract that traded; a strike that did not trade is priced from its traded neighbours that day. Trades entered 38 or more days ahead use monthly expiries, because weekly contracts are listed only about five weeks ahead. Closing prices are not fills, and intraday moves are not seen. Each strategy runs its own stop and add-on rules. Canvas A1 shows its stored result. If the price file cannot load, estimates are used and counted as “modeled”.</span>
             </div>
 
             <!-- Timeline playback bar -->
@@ -4708,7 +4708,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
                 <span class="sim-label">Re-entry (n/a)</span>
                 <input type="text" value="Off" disabled style="opacity:.5;">
               </label>
-              <div class="muted" style="flex:1 1 100%; font-size:11px; line-height:1.5;">Stop-loss / profit-target are applied by the Simulator's scenario replay (its own fields take precedence; these Day-by-Day fields are the fallback) and shown as amounts on the Risk Dashboard. The Day-by-Day engine itself holds every trade to the exit DTE and never exits early on SL/PT. Trailing stops and re-entries are not supported by the engine.</div>
+              <div class="muted" style="flex:1 1 100%; font-size:11px; line-height:1.5;">Stop-loss / profit-target are applied by the Simulator's scenario replay (its own fields take precedence; these Day-by-Day fields are the fallback) and shown as amounts on the Risk Dashboard. The Backtester does not use them: each strategy runs its own stop and add-on rules. Trailing stops and re-entries are not supported by the engine.</div>
               <label class="sim-field" style="flex:2 1 260px;">
                 <span class="sim-label">Strategy Filter</span>
                 <select id="btStrategyFilter" style="width:100%;">
@@ -5072,7 +5072,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
               <div id="btPayoffStats" style="display:flex; gap:14px; flex-wrap:wrap; font-size:11px;">Run a backtest to plot a trade's payoff.</div>
               <div id="btPayoffDaywise" style="display:none; margin-top:14px; padding-top:12px; border-top:1px dashed var(--border);">
                 <h4 style="font-size:12px; margin:0 0 8px;">Day-wise P&amp;L — replayed on historical prices</h4>
-                <p class="muted" style="font-size:11px; margin:0 0 8px;">Each day's mark uses that day's historical NIFTY spot &amp; ATM IV from the daily series (Black-Scholes, same pricing as the backtest). Entry and exit use the trade's recorded premiums, so the final day matches the backtest's realized P&amp;L. Option marks are model prices — the CSV holds spot/IV only, not historical option closes.</p>
+                <p class="muted" style="font-size:11px; margin:0 0 8px;">Each day's mark is that day's NSE closing price, and the final day matches the backtest's result. Estimated prices appear only if the price file could not load.</p>
                 <div style="position:relative; height:300px; background:#fafafa; border:1px solid var(--border); border-radius:8px;">
                   <canvas role="img" aria-label="btPayoffDaywiseChart chart" id="btPayoffDaywiseChart"></canvas>
                 </div>
@@ -5250,9 +5250,9 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
             <hr style="margin:16px 0; border-color:var(--border);">
             <h3>Backtest Methodology & Cost Model</h3>
             <ul style="font-size:11px; color:#4f5d6b; line-height:1.7; padding-left:18px;">
-              <li><strong>Data Source (adjust95 provenance):</strong> Data: 489 observation days 2025-01-01→2026-12-31 = 487 observed + 2 carried (2026-12-08, 2026-12-29), 0 interpolated; 21–24 Dec 2026 are missing, so the 22-Dec expiry settles at the 18-Dec close; 108 Tuesday expiries in file — Tuesdays before Sep-2025 are SYNTHETIC (NSE weekly expiry was Thursday until Sep-2025), so pre-Sep-2025 trades settle at Tuesday closes that were not expiry days; the last ~15 trading days (late-Nov→18-Dec 2026) were appended from chain snapshots/Yahoo closes, not NSE bhavcopies. Option marks: exact matched option-history closes reprice those legs, Black-Scholes model elsewhere (matched % named in the all-trades summary) — never call the whole run real closes or wholly model. A market holiday carries the previous trading day's close &mdash; never interpolated. An expiry after the last observation is incomplete and is NOT settled at the last close.</li>
+              <li><strong>Data source:</strong> option prices are official NSE daily closes from 1 Jan 2024. Each day's NIFTY level comes from the same NSE file. The Simulator also uses the daily spot and IV file (489 days, 2025-01-01→2026-12-31; 2 carried, 21–24 Dec 2026 missing) and labels every price that is an estimate.</li>
               <li><strong>Cost Model (current engine):</strong> Brokerage (₹20/order default), date-aware STT on sell premium (0.10% before Apr-2026, 0.15% from Apr-2026), Exchange 0.03553%, SEBI ₹10/cr, Stamp 0.003% buy-side, GST 18% on (brokerage+exchange+SEBI), slippage per unit. Card figures use real NSE option prices with date-aware charges.</li>
-              <li><strong>Data limits:</strong> one ATM IV per day (flat term structure, no smile) — validated prices are Black-Scholes model prices at that IV, not option closes. Expiry calendar is synthetic Tuesdays before Sep-2025 (NSE weekly expiry was Thursday until Sep-2025), so pre-Sep-2025 trades settle at Tuesday closes that were not expiry days. Day-by-Day also differs from the validated convention: lot 75 for pre-2026 expiries (validated flat 65), slippage default 1.0 (validated 0.5), date-aware STT and worthless-leg closing skip — its totals are not comparable to the cards.</li>
+              <li><strong>Data limits:</strong> official NSE closes run from Jan 2024; only contracts that traded are used, so a few far strikes are priced from their neighbours. Results assume one lot of 65 throughout, all charges, and 1 point slippage per side.</li>
               <li><strong>Execution (adjust95 corrected):</strong> daily-close engine — entry/exit/stop/PT evaluate AT that day's close (entry priced at the actual entry observation, 46 DTE normally / 47 after a holiday for a nominal 45-DTE Tuesday expiry; no next-bar-open fill exists in this data, intraday gaps through a stop are not modelled). Expired legs settle at intrinsic value at the settlement close; a holiday expiry inside coverage settles at the previous close.</li>
               <li><strong>Capital (adjust95 corrected):</strong> est. margin per set from PayoffMath.estimateMargin (defined-risk: max loss + 3% exposure; naked/uncapped: 12%-of-notional heuristic − net credit + 3% exposure) — NOT broker SPAN+ELM, check broker margin. Weekly entries overlap (~7 sets open per strategy at once), so cash = est. margin × concurrent sets.</li>
               <li><strong>Metrics (adjust95 corrected):</strong> the Detailed report's Sharpe is mean(trade P&amp;L)/stdev(trade P&amp;L)×√52 — a per-trade approximation, NOT (CAGR−RF)/annualized vol, and overlapping weekly trades are not independent. Profit Factor = Gross Profit / |Gross Loss|. Cost % = Total Costs / Gross Credit. No income tax is deducted anywhere — 'after full costs (no income tax)' means brokerage/STT/exchange/SEBI/stamp/GST/slippage only.</li>
@@ -12497,7 +12497,40 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           return { action: l.action, type: l.type, qty: l.qty, strike: Math.round((from + Number(m[2] || 0) * (m[3] ? em : 1)) / 50) * 50 };
         });
       }
+      /* build137: historical backtests replay official NSE closes. Null until
+         the option file has loaded (or if the user chose estimated prices). */
+      const real137 = () => (window.__quotesState75?.status === 'ready' && window.__real137) || null;
+      // Square root of trades per year, for annual ratios: monthly trades are 12 a year, not 52.
+      const yearly137 = (trades) => {
+        if (!trades?.[0]?.daily137) return Math.sqrt(52);
+        const dates = trades.map((x) => Date.parse(BacktestCore.isoDay(x.expiry))), years = (Math.max(...dates) - Math.min(...dates)) / 31557600000;
+        return Math.sqrt(years > 0.5 ? (trades.length - 1) / years : 12);
+      };
+      const lotOf137 = (tr, lot) => tr.lot137 || PayoffMath.lotSizeForExpiryDate(tr.expiry, lot);
+      function realTrade137(t, expiry, entryDte, exitDte, opts) {
+        const real = real137(), iso = BacktestCore.isoDay(expiry);
+        const brokerage = opts?.brokerage ?? (Number($('#btBrokerage')?.value) || 20), slippage = opts?.slippage ?? (Number($('#btSlippage')?.value) || 0);
+        const lotSize = opts?.lotSize ?? (Number($('#btLotSize')?.value) || 65);
+        const x = BacktestCore.realTrade(real, { expiry: iso, legs: t.legs || [], entryDte, exitDte, lotSize, brokerage, slippage,
+          stopLossPct: t.stopLossPct || 0, pt: t.pt || 0, conditionalLegs: t.conditionalLegs, ivRank: (d) => computeCanvasRegime(d)?.ivr ?? 0 });
+        if (!x) return null;
+        const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000), side = (l) => (l.action === 'BUY' ? -1 : 1);
+        const net = (prices) => x.book.reduce((n, l, i) => n + side(l) * prices[i] * l.qty, 0) * lotSize;
+        const entryPremiums = x.book.map((l) => l.entry), entryPremium = net(entryPremiums), spotEntry = real.spot.get(x.entry), spotExit = real.spot.get(x.exit);
+        const gross = x.daily.slice(1).map((d) => d.gross), mae = Math.min(0, ...gross), mfe = Math.max(0, ...gross);
+        let investment = null;
+        try { const m = PayoffMath.estimateMargin(x.book.filter((l) => !l.addedOn).map((l) => ({ action: l.action, type: l.type, strike: l.strike, qty: l.qty, entryPrice: l.entry })), spotEntry, lotSize); if (m?.totalMargin > 0) investment = Math.round(m.totalMargin); } catch (_) {}
+        const legs = x.book.map((l, i) => ({ action: l.action, type: l.type, strike: l.strike, qty: l.qty, expiry, entryPrem: l.entry, exitPrem: x.prices[i], ...(l.addedOn ? { addedOn: l.addedOn } : {}),
+          delta: PayoffMath.optionGreeks(l.type, real.spot.get(l.addedOn || x.entry), l.strike, Math.max(0.001, days(l.addedOn || x.entry, iso) / 365), 0.14).delta.toFixed(2) }));
+        return { strategy: t.name, expiry, expirySpot: spotEntry, entryDate: x.entry, exitDate: x.exit, entryPremium, exitPremium: net(x.prices), pnl: x.pnl, grossPnl: x.gross, costs: x.costs, credit: x.credit, investment,
+          entryDte: days(x.entry, iso), exitDte: Math.max(0, days(x.exit, iso)), holdDays: Math.max(1, days(x.entry, x.exit)), spotEntry, spotExit, spotChgPct: ((spotExit - spotEntry) / spotEntry * 100).toFixed(2),
+          entryPremiums, exitPremiums: x.prices, quoteSource: 'real', historicalEntryQuotes: x.book.filter((l) => l.source === 'close').length, historicalExitQuotes: x.book.length,
+          legs, exitReason: x.reason, mae, mfe, maePct: (mae / x.credit * 100).toFixed(1), mfePct: (mfe / x.credit * 100).toFixed(1), pnlPct: (x.pnl / x.credit * 100).toFixed(1),
+          regime: null, entryIv: 0.14, splitIv: false, adjustedOn: x.addedOn, daily137: x.daily, lot137: lotSize,
+          legDetails: legs.map((l) => `${l.addedOn ? 'added ' + l.addedOn + ' ' : ''}${l.action} ${l.type} ${l.strike} x${l.qty} ${l.expiry} @₹${l.entryPrem.toFixed(2)}→₹${l.exitPrem.toFixed(2)}`).join(' | ') };
+      }
       function computeManagedTrade(t, expiry, expiryList, opts) {
+        if (real137() && !t.ivRankSelector) return realTrade137(t, expiry, 45, t.exitDte || 0, opts);
         const series = window.historicalCsv?.observations || [];
         if (!series.length) return null;
         const expiryIso = BacktestCore.isoDay(expiry);
@@ -12772,7 +12805,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
       let selBtToken = 0;
       function selBtStored(t, isBucket) {
         return isBucket
-          ? t.model45 /* build134: Run ALL re-prices with a model, so it is compared with the saved model run, not the card */
+          ? t.model45 && !real137() /* estimates are compared with the saved estimate, real prices with the card */
             ? { pnl: t.model45.net, win: t.model45.win, trades: t.model45.trades, worst: t.model45.worst, dd: t.model45.dd, measure: 'saved model run, 45-DTE' }
             : { pnl: t.dte45FullNet, win: t.dte45Win, trades: t.dte45Trades, worst: t.dte45Worst, dd: t.dte45DD, measure: rowMeasure86(t) }
           : { pnl: t.rollingNet, win: t.rollingWin, trades: t.rollingTrades, worst: null, dd: t.rollingDD, measure: 'rolling' };
@@ -12898,6 +12931,11 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const trades = [];
         let skipped = 0;
         getBacktestExpiries().forEach((expiry) => {
+          if (real137()) {
+            const found = simulateStrategy(strat, expiry, 0, 0, [], entryDte, exitDte, brokerage, slippage, lotSize, 0);
+            if (found.length) { found[0].strategy = strat.name; trades.push(found[0]); } else skipped++;
+            return;
+          }
           const observed = BacktestCore.historicalTrade(series, expiry, entryDte, exitDte);
           if (!observed) { skipped++; return; }
           const atm = Math.round(observed.entry.spot / 50) * 50;
@@ -12987,7 +13025,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const status = $('#selBtStatus'), retry = $('#selBtRetryBtn');
         const stored = selBtStored(t, isBucket);
         const storedTxt = stored.pnl != null
-          ? `${Number.isFinite(t.dte45T) ? `<b>Real prices: ${formatMoney(t.dte45FullNet)}</b> · ${Number(t.dte45Win).toFixed(1)}% win · ${t.dte45Trades} trades. ` : ''}Stored (${stored.measure}): <b class="${stored.pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(stored.pnl)}</b> · ${Number(stored.win).toFixed(1)}% win (${stored.measure}) · ${stored.trades} trades${stored.worst != null ? ' · worst ' + formatMoney(stored.worst) : ''}${stored.dd != null ? ' · DD ' + formatMoney(-Math.abs(stored.dd)) : ''}`
+          ? `${Number.isFinite(t.dte45T) && stored.pnl !== t.dte45FullNet ? `<b>Real prices: ${formatMoney(t.dte45FullNet)}</b> · ${Number(t.dte45Win).toFixed(1)}% win · ${t.dte45Trades} trades. ` : ''}Stored (${stored.measure}): <b class="${stored.pnl >= 0 ? 'positive' : 'negative'}">${formatMoney(stored.pnl)}</b> · ${Number(stored.win).toFixed(1)}% win (${stored.measure}) · ${stored.trades} trades${stored.worst != null ? ' · worst ' + formatMoney(stored.worst) : ''}${stored.dd != null ? ' · DD ' + formatMoney(-Math.abs(stored.dd)) : ''}`
           : 'No stored figures for this row.';
         try {
           if (window.historyLoadPromise) { if (status) status.textContent = 'Loading backtest for ' + t.name + '…'; await window.historyLoadPromise; }
@@ -13016,7 +13054,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           const b = s.breakdown;
           const sumsOk = Math.abs(b.monthSum - b.total) < 0.01 && Math.abs(b.daySum - b.total) < 0.01;
           const diff = stored.pnl != null ? b.total - stored.pnl : null;
-          if (status) status.innerHTML = `Computed (${result.managedSim ? 'managed daily-mark simulation' : 'Day-by-Day engine'}, ${result.entryDte}→${result.exitDte} DTE, real observed spot/IV, after backtest costs; monthly by entry month, day-by-day by exit day): monthly sum ${formatMoney(b.monthSum)} · day-by-day sum ${formatMoney(b.daySum)} · ${sumsOk ? '<span class="positive"><strong>✓ sums match total</strong></span>' : '<span class="negative"><strong>✗ SUM MISMATCH</strong></span>'}${diff != null ? (Math.abs(diff) < 250 ? ' · Matches the saved total ✓' : ' · Differs from the saved total by ' + formatMoney(diff) + ' (saved 31-Dec-2026 at default settings with real option prices loaded; new data or changed settings move this)') : ''} · Weekly entries overlap: up to ${maxConcurrent38(result.trades)} sets open at once (per-set totals; capital/margin multiply by concurrent sets)${result.duplicatesRemoved ? ' · ' + result.duplicatesRemoved + ' duplicate trade(s) removed (same entry/exit/legs — holiday-shifted expiry listed twice)' : ''}${result.skipped ? ' · ' + result.skipped + ' expiries skipped (no observed coverage)' : ''} ${pfEsc(selBtManagedNote(t))}`;
+          if (status) status.innerHTML = `Computed (${result.managedSim ? 'managed daily-mark simulation' : 'Day-by-Day engine'}, ${result.entryDte}→${result.exitDte} DTE, ${result.trades[0]?.daily137 ? 'official NSE closes' : 'estimated option prices'}, after backtest costs; monthly by entry month, day-by-day by exit day): monthly sum ${formatMoney(b.monthSum)} · day-by-day sum ${formatMoney(b.daySum)} · ${sumsOk ? '<span class="positive"><strong>✓ sums match total</strong></span>' : '<span class="negative"><strong>✗ SUM MISMATCH</strong></span>'}${diff != null ? (Math.abs(diff) < 250 ? ' · Matches the saved total ✓' : ' · Differs from the saved total by ' + formatMoney(diff) + ' (new data or changed settings move this)') : ''} · Entries overlap: up to ${maxConcurrent38(result.trades)} sets open at once (per-set totals; capital/margin multiply by concurrent sets)${result.duplicatesRemoved ? ' · ' + result.duplicatesRemoved + ' duplicate trade(s) removed (same entry/exit/legs — holiday-shifted expiry listed twice)' : ''}${result.skipped ? ' · ' + result.skipped + (result.trades[0]?.daily137 ? ' expiries had no contract to trade that far ahead' : ' expiries skipped (no observed coverage)') : ''} ${pfEsc(selBtManagedNote(t))}`;
           const sum = $('#selBtSummary');
           if (sum) sum.innerHTML = `<span>Trades <b>${s.trades}</b></span><span>Win <b>${s.winPct.toFixed(1)}%</b> (computed${result.managedSim ? ', managed simulation' : ', Day-by-Day'})</span><span>Total P&L <b class="${s.total >= 0 ? 'positive' : 'negative'}">${formatMoney(s.total)}</b></span><span>Avg <b>${formatMoney(s.avg)}</b></span><span>Best <b class="positive">${formatMoney(s.best)}</b></span><span>Worst <b class="negative">${formatMoney(s.worst)}</b></span><span>Max DD <b class="negative">${formatMoney(s.dd)}</b></span><span>Profit factor <b>${Number.isFinite(s.pf) ? s.pf.toFixed(2) : '∞'}</b></span><span>Breakeven reached <b>${result.trades.filter((tr) => selBtBreakeven(tr).reached).length} of ${result.trades.length} trades</b></span><span>${storedTxt}</span>`;
           const mb = $('#selBtMonthlyBody');
@@ -13242,6 +13280,10 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const sc74 = st.srcCounts74 || {};
         const srcTxt74 = Object.keys(sc74).sort((a,b)=>(a==='observed'?-1:b==='observed'?1:a.localeCompare(b))).map((k) => sc74[k].toLocaleString('en-IN') + ' ' + pfEsc(k)).join(' + ') || 'source unknown';
         const provTxt74 = st.prov74 && st.prov74.label ? pfEsc(st.prov74.label) : 'loaded history (provenance not recorded — reload page; if you imported a CSV, totals are from that file, not the repo daily CSV)';
+        if (allTrades71.rows.some((x) => x.tr.daily137)) { // build137
+          const real = real137();
+          return warn + ' <b>Official NSE option closes, ' + pfEsc(real.first) + ' → ' + pfEsc(real.last) + '</b> (' + Number(st.quotes75?.count || 0).toLocaleString('en-IN') + ' closes) · entry ' + pfEsc(st.entryDte) + ' days before expiry, exit at ' + pfEsc(st.exitDte) + ' · brokerage ₹' + pfEsc(st.brokerage) + '/order · slippage up to ' + pfEsc(st.slippage) + ' pt per leg per side · lot ' + pfEsc(st.lot) + '.';
+        }
         return warn + ' Window <b>' + pfEsc(st.start || '—') + ' → ' + pfEsc(st.end || '—') + '</b>'
           + ' · <b>data source: ' + provTxt74 + '</b>'
           + ' · data as-of ' + pfEsc(st.last || '—') + ' (' + st.obs.toLocaleString('en-IN') + ' observation days: ' + srcTxt74 + ', ' + pfEsc(st.first || '—') + ' → ' + pfEsc(st.last || '—') + '; only days labelled observed are observed closes — carried = previous close, interpolated = NOT observed)'
@@ -13264,7 +13306,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         if (tr._bes71) return tr._bes71;
         const legs = tr.legs || [];
         if (!legs.length) { tr._bes71 = []; return []; }
-        const lot = PayoffMath.lotSizeForExpiryDate(tr.expiry, Number($('#btLotSize')?.value) || 65);
+        const lot = lotOf137(tr, Number($('#btLotSize')?.value) || 65);
         /* adjust96 BE basis = front expiry (hedge intrinsic, main ~model) */
         const isos96 = legs.map((l) => BacktestCore.isoDay(l.expiry) || BacktestCore.isoDay(tr.expiry)).filter(Boolean).sort();
         const front96 = isos96[0] || BacktestCore.isoDay(tr.expiry);
@@ -13434,10 +13476,10 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           sumEl.innerHTML = '<b>Filtered (all filtered rows): ' + rows.length.toLocaleString('en-IN') + ' trades · total/cumulative final ' + formatMoney(filtTotal83) + ' · max DD ' + formatMoney(cum94.maxDd) + ' · wins ' + filtWins83.toLocaleString('en-IN') + ' (' + (rows.length ? (filtWins83 / rows.length * 100).toFixed(1) : '0.0') + '% computed win, filtered)</b><br>Unfiltered all-rows: <b>COMPUTED total ' + formatMoney(total) + '</b> · ' + allTrades71.rows.length.toLocaleString('en-IN') + ' trades (' + cardTrades.toLocaleString('en-IN') + ' from ' + replayableCards + ' replayable cards, ' + (replayableCards ? Math.round(cardTrades / replayableCards) : 0) + ' trades/row in this window' + (varTrades ? ' + ' + varTrades + ' backtest-only variant trades' : ' — no variant/deleted rows replayed') + ') · wins ' + wins.toLocaleString('en-IN') + ' (' + (allTrades71.rows.length ? (wins / allTrades71.rows.length * 100).toFixed(1) : '0.0') + '% computed win) · best ' + (best ? formatMoney(best.tr.pnl) + ' (' + pfEsc(best.strategy) + ' ' + best.tr.entryDate + ')' : '—') + ' · worst ' + (worst ? formatMoney(worst.tr.pnl) + ' (' + pfEsc(worst.strategy) + ' ' + worst.tr.entryDate + ')' : '—')
             + ' · sum check (unfiltered): table total ' + formatMoney(total) + ' = per-strategy computed totals ' + formatMoney(perSum) + ' ' + (Math.abs(total - perSum) < 0.01 ? '<span class="positive"><b>✓ sums match</b></span>' : '<span class="negative"><b>✗ SUM MISMATCH</b></span>')
             + '<br><b>Unique-structures subtotal (identical computed rows counted once): ' + uniq95.trades.toLocaleString('en-IN') + ' trades · ' + formatMoney(uniq95.total) + ' · wins ' + uniq95.wins.toLocaleString('en-IN') + ' (' + (uniq95.trades ? (uniq95.wins / uniq95.trades * 100).toFixed(1) : '0.0') + '% computed win) · ' + uniq95.structures + ' unique structures</b>' + (uniq95.dupNames.length ? ' — duplicate computed rows excluded here (counted in all-rows total above): ' + uniq95.dupNames.map(pfEsc).join(', ') : '')
-            + ' · entry leg prices: ' + quote95.matched.toLocaleString('en-IN') + '/' + quote95.legsN.toLocaleString('en-IN') + ' (' + quote95.pct.toFixed(1) + '%) exact matched option-history closes, rest Black-Scholes model'
+            + ' · entry leg prices: ' + quote95.matched.toLocaleString('en-IN') + '/' + quote95.legsN.toLocaleString('en-IN') + ' (' + quote95.pct.toFixed(1) + '%) at their own NSE close, ' + (allTrades71.rows.some((x) => x.tr.daily137) ? 'the rest priced from traded neighbours that day' : 'the rest estimated')
             + '<br><span class="negative"><b>' + pfEsc(window.__PB_WARN95 || '') + '</b></span>'
             + (a1 ? ' · Canvas A1 stored-only: stored ' + formatMoney(a1.pnl) + ' · ' + Number(a1.win).toFixed(1) + '% win (' + pfEsc(a1.measure) + ') · ' + a1.trades + ' trades — no replay trades invented' : '')
-            + ' · saved figures are this same model run as of 31-Dec-2026 at the default settings. The strategy cards use real prices instead, and are much lower. Overlapping entries: per-set totals, capital multiplies.';
+            + ' · ' + (allTrades71.rows.some((x) => x.tr.daily137) ? 'at the default settings the totals match the strategy cards' : 'the NSE price file did not load, so these are estimates and do not match the strategy cards') + '. Overlapping entries: per-set totals, capital multiplies.';
         }
         const staleEl = $('#allTradesStale71');
         if (staleEl) staleEl.textContent = allTrades71.stale && allTrades71.rows.length ? '⚠ Inputs changed — all-trades table stale, Run ALL again.' : '';
@@ -13548,8 +13590,15 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
          pricing as simulateStrategy); final day uses recorded exit
          premiums + recorded costs, so cumulative ends at trade P&L. */
       function selBtTradeDailyRows(tr) {
+        if (tr.daily137) { // build137: each day's mark is that day's NSE close
+          let before = 0;
+          return tr.daily137.map((d, i) => {
+            const isExit = i === tr.daily137.length - 1, cumNet = d.gross - tr.costs, row = { day: i + 1, iso: d.iso, spot: d.spot, iv: tr.entryIv, dailyNet: i ? cumNet - before : cumNet, cumNet, src: 'NSE close', isExit, exitReason: isExit ? tr.exitReason : null };
+            before = cumNet; return row;
+          });
+        }
         const series = window.historicalCsv?.observations || [];
-        const lotSize = PayoffMath.lotSizeForExpiryDate(tr.expiry, Number($('#btLotSize')?.value) || 65);
+        const lotSize = lotOf137(tr, Number($('#btLotSize')?.value) || 65);
         const expiryIso = BacktestCore.isoDay(tr.expiry) || tr.exitDate;
         const entryObs = BacktestCore.spotOnOrBefore(series, tr.entryDate);
         const fallbackIv = (entryObs && entryObs.markIv > 0) ? entryObs.markIv : 0.14; // adjust59
@@ -13603,7 +13652,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
       }
       function drawSelBtTradePayoff(tr, marker30) {
         const canvas = $('#selBtTradePayoffChart'); if (!canvas || !tr.legs?.length) return [];
-        const lotSize = PayoffMath.lotSizeForExpiryDate(tr.expiry, Number($('#btLotSize')?.value) || 65);
+        const lotSize = lotOf137(tr, Number($('#btLotSize')?.value) || 65);
         const strikes = tr.legs.map((l) => l.strike);
         /* adjust96 payoff basis = FRONT (earliest) leg expiry: front hedge
            intrinsic, far/main legs ~model-valued with remaining gap. The
@@ -19556,7 +19605,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
               let entryIso = null, exitIso = null;
               let exitIvUse = null;
               let ivUse = Number($('#btFallbackIv').value) / 100;
-              if (realSeries.length) {
+              if (realSeries.length && !real137()) {
                 const observed = BacktestCore.historicalTrade(realSeries, expiry, stratEntryDte, stratExitDte);
                 if (!observed) { skippedForCoverage++; return; }
                 entrySpot = observed.entry.spot;
@@ -19579,6 +19628,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
                 quotes: window.historicalCsv?.optionQuotes,
                 entryIso, exitIso
               }, exitIvUse);
+              if (!trades.length) skippedForCoverage++;
               trades.forEach(t => { t.strategy = strat.name; t.group = strat.group; t.expiry = expiry; allTrades.push(t); });
             });
 
@@ -19635,11 +19685,11 @@ function finishBacktest() {
             const returns = stratTrades.map(t => t.pnl);
             const meanRet = returns.reduce((s, r) => s + r, 0) / returns.length;
             const stdRet = Math.sqrt(returns.reduce((s, r) => s + Math.pow(r - meanRet, 2), 0) / returns.length);
-            const sharpe = stdRet > 0 ? (meanRet / stdRet * Math.sqrt(52)).toFixed(2) : 'N/A';
+            const sharpe = stdRet > 0 ? (meanRet / stdRet * yearly137(stratTrades)).toFixed(2) : 'N/A';
 
             // Risk-adjusted composites (industry practice: Sortino/PF/Calmar + payoff vs win rate, trade-count weighted)
             const downsideRet = Math.sqrt(returns.filter(v => v < meanRet).reduce((s, v) => s + Math.pow(v - meanRet, 2), 0) / returns.length || 0);
-            const sortinoVal = downsideRet > 0 ? (meanRet / downsideRet * Math.sqrt(52)) : 0;
+            const sortinoVal = downsideRet > 0 ? (meanRet / downsideRet * yearly137(stratTrades)) : 0;
             const calmarVal = maxDD !== 0 ? (totalPnl / Math.abs(maxDD)) : 0;
             const winsArr = stratTrades.filter(t => t.pnl > 0).map(t => t.pnl);
             const lossArr = stratTrades.filter(t => t.pnl < 0).map(t => t.pnl);
@@ -19778,7 +19828,7 @@ function finishBacktest() {
             const stdRet = Math.sqrt(returns.reduce((s, v) => s + Math.pow(v - meanRet, 2), 0) / returns.length || 1);
             const downsideRet = Math.sqrt(returns.filter(v => v < meanRet).reduce((s, v) => s + Math.pow(v - meanRet, 2), 0) / returns.length || 1);
             const calmar = r.maxDD !== 0 ? (r.totalPnl / Math.abs(r.maxDD)).toFixed(2) : 'N/A';
-            const sortino = downsideRet > 0 ? (meanRet / downsideRet * Math.sqrt(52)).toFixed(2) : 'N/A';
+            const sortino = downsideRet > 0 ? (meanRet / downsideRet * yearly137(stratTrades)).toFixed(2) : 'N/A';
             const isTop = sortBy === 'score' && idx === 0;
             // Longest losing streak
             let streak = 0, maxStreak = 0;
@@ -19959,7 +20009,7 @@ function finishBacktest() {
         const mixedOptionTrades = allTrades.filter(t => t.quoteSource === 'mixed').length;
         const modeledOptionTrades = allTrades.filter(t => t.quoteSource === 'model').length;
         statusEl.textContent = realSeries.length
-          ? `Historical spot backtest: ${allTrades.length} trades; option closes real ${actualOptionTrades}, mixed ${mixedOptionTrades}, modeled ${modeledOptionTrades}; ${skippedForCoverage} skipped for missing dated coverage or intraday data.${pastDataNote}`
+          ? `Historical spot backtest: ${allTrades.length} trades; option closes real ${actualOptionTrades}, mixed ${mixedOptionTrades}, modeled ${modeledOptionTrades}; ${skippedForCoverage} skipped ${actualOptionTrades ? 'because no such contract was listed that far ahead' : 'for missing dated coverage or intraday data'}.${pastDataNote}`
           : `Synthetic simulation: ${allTrades.length} modeled trades across ${expiries.length} dates. No observed spot data.`;
         statusEl.className = 'status-line';
 
@@ -20033,9 +20083,9 @@ function finishBacktest() {
           const returns = st.map((t) => t.pnl);
           const meanRet = returns.reduce((s, v) => s + v, 0) / returns.length;
           const stdRet = Math.sqrt(returns.reduce((s, v) => s + Math.pow(v - meanRet, 2), 0) / returns.length);
-          const sharpe = stdRet > 0 ? (meanRet / stdRet * Math.sqrt(52)).toFixed(2) : 'N/A';
+          const sharpe = stdRet > 0 ? (meanRet / stdRet * yearly137(st)).toFixed(2) : 'N/A';
           const downside = Math.sqrt(returns.filter((v) => v < meanRet).reduce((s, v) => s + Math.pow(v - meanRet, 2), 0) / returns.length || 0);
-          const sortinoVal = downside > 0 ? (meanRet / downside * Math.sqrt(52)) : 0;
+          const sortinoVal = downside > 0 ? (meanRet / downside * yearly137(st)) : 0;
           const calmarVal = maxDD !== 0 ? (totalPnl / Math.abs(maxDD)) : 0;
           const winsArr = st.filter((t) => t.pnl > 0).map((t) => t.pnl);
           const lossArr = st.filter((t) => t.pnl < 0).map((t) => t.pnl);
@@ -20244,11 +20294,11 @@ function finishBacktest() {
         const list = (window.lastBacktestResults.allTrades || []).filter((t) => t.strategy === sel.value);
         const trade = list[Number(tradeSel && tradeSel.value) || 0];
         if (!trade || !Array.isArray(trade.legs) || !trade.legs.length) { toast('No trade selected.'); return; }
-        const lotSize = PayoffMath.lotSizeForExpiryDate(trade.expiry, params.lotSize || PayoffMath.getLotSize());
+        const lotSize = lotOf137(trade, params.lotSize || PayoffMath.getLotSize());
         const series = window.historicalCsv?.observations || [];
         if (!series.length) { toast('Historical series not loaded — the day-wise replay needs it.'); return; }
         const lastObs = series[series.length - 1].iso;
-        if (trade.exitDate > lastObs) { toast(`Trade exits ${trade.exitDate}, past the last observed close ${lastObs}. Pick an earlier trade.`); return; }
+        if (!trade.daily137 && trade.exitDate > lastObs) { toast(`Trade exits ${trade.exitDate}, past the last observed close ${lastObs}. Pick an earlier trade.`); return; }
         const expiryIso = BacktestCore.isoDay(trade.expiry) || trade.exitDate;
         const entryObs = BacktestCore.spotOnOrBefore(series, trade.entryDate);
         const fallbackIv = (entryObs && entryObs.markIv > 0) ? entryObs.markIv : 0.14; // adjust59
@@ -20266,7 +20316,11 @@ function finishBacktest() {
         const entryPremium = Number(trade.entryPremium) || 0;
         const rows = [];
         let peak = -Infinity, maxDD = 0, prevNet = null;
-        days.forEach((iso, i) => {
+        if (trade.daily137) selBtTradeDailyRows(trade).forEach((d, i) => { // build137: NSE closes
+          peak = Math.max(peak, d.cumNet); maxDD = Math.max(maxDD, peak - d.cumNet);
+          rows.push({ ...d, gross: trade.daily137[i].gross, costs: trade.costs });
+        });
+        else days.forEach((iso, i) => {
           const obs = BacktestCore.spotAtDate(series, iso) || BacktestCore.spotOnOrBefore(series, iso);
           if (!obs) return;
           // adjust59: holiday weekday = carried previous close; do not
@@ -20613,7 +20667,7 @@ function finishBacktest() {
             const returns = yTrades.map(t => t.pnl);
             const meanR = returns.reduce((s, r) => s + r, 0) / returns.length;
             const stdR = Math.sqrt(returns.reduce((s, r) => s + Math.pow(r - meanR, 2), 0) / returns.length);
-            const sharpe = stdR > 0 ? (meanR / stdR * Math.sqrt(52)).toFixed(2) : 'N/A';
+            const sharpe = stdR > 0 ? (meanR / stdR * yearly137(yTrades)).toFixed(2) : 'N/A';
 
             return `
               <tr class="${total < 0 ? 'tr-loss' : ''}">
@@ -20768,6 +20822,12 @@ function finishBacktest() {
       function getBacktestExpiries() {
         const sEl = $('#btStartDate');
         const eEl = $('#btEndDate');
+        const real = real137();
+        if (real) { // contracts that really traded, in the chosen dates
+          const full = ($('#btPeriod')?.value || 'full') === 'full';
+          const from = full ? real.first : sEl?.value || real.first, to = full ? real.last : eEl?.value || real.last;
+          return real.expiries.filter((e) => e >= from && e <= to).map((e) => formatExpiryDate(new Date(`${e}T12:00:00`)));
+        }
         if (historicalCsv) {
           const first = historicalCsv.observations[0].iso;
           const last = historicalCsv.observations.at(-1).iso;
@@ -20849,6 +20909,10 @@ function finishBacktest() {
 
       // Normalize an expiry label like "24-Mar-2026", "2025-03-24", "24/03/2025" → "2025-03-24"
       function simulateStrategy(strat, expiry, spot, atm, strikes, entryDte, exitDte, brokerage, slippage, lotSize, iv, exitSpotOverride, history = {}, exitIv = null) {
+        if (real137() && !strat.legSLPct && !/^oi_/.test(strat.type || '')) {
+          const x = realTrade137(strat, expiry, entryDte, exitDte, { brokerage, slippage, lotSize: Number($('#btLotSize')?.value) || 65 });
+          return x ? [x] : [];
+        }
         const trades = [];
         const entryDate = new Date(expiry);
         entryDate.setDate(entryDate.getDate() - entryDte);
@@ -21836,7 +21900,7 @@ function finishBacktest() {
         const returns = trades.map(t => t.pnl);
         const mean = returns.reduce((s, r) => s + r, 0) / returns.length;
         const std = Math.sqrt(returns.reduce((s, r) => s + Math.pow(r - mean, 2), 0) / returns.length);
-        return std > 0 ? mean / std * Math.sqrt(52) : -999;
+        return std > 0 ? mean / std * yearly137(trades) : -999;
       }
 
       function drawWalkForwardChart(wfResults) {
@@ -22067,7 +22131,7 @@ function finishBacktest() {
         const rets = trades.map(t => t.pnl);
         const mean = rets.reduce((a, b) => a + b, 0) / n;
         const std = Math.sqrt(rets.reduce((a, b) => a + (b - mean) * (b - mean), 0) / n);
-        const sharpe = std > 0 ? (mean / std) * Math.sqrt(52) : 0;
+        const sharpe = std > 0 ? (mean / std) * yearly137(trades) : 0;
         // Equity-curve max drawdown (peak-to-trough on cumulative P&L)
         let cum = 0, peak = 0, maxDD = 0;
         rets.forEach(v => { cum += v; if (cum > peak) peak = cum; const dd = cum - peak; if (dd < maxDD) maxDD = dd; });
@@ -22340,7 +22404,7 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
                 let entryIso = null, exitIso = null;
                 let exitIvUse = null;
                 let ivUse = Number($('#btFallbackIv').value) / 100;
-                if (sweepRealSeries.length) {
+                if (sweepRealSeries.length && !real137()) {
                   const observed = BacktestCore.historicalTrade(sweepRealSeries, expiry, stratEntryDte, stratExitDte);
                   if (!observed) continue;
                   entrySpot = observed.entry.spot;
@@ -24087,8 +24151,9 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
         const perRegimeTemplate = {};
         const optionQuoteCounts = { real: 0, mixed: 0, model: 0 };
         // Last N weekly expiries (or all available if fewer).
-        const exps = hist.expiries.slice(-weeks);
-        const obsByIso = new Map(hist.observations.map((o) => [o.iso, o]));
+        const obsByIso = new Map(hist.observations.map((o) => [o.iso, o])), real = real137();
+        const calendar137 = real ? real.expiries.filter((e) => obsByIso.has(e)) : hist.expiries;
+        const exps = calendar137.slice(-weeks);
         const classifyWeek = (exp, prevExp) => {
           const cur = obsByIso.get(exp), prev = prevExp ? obsByIso.get(prevExp) : null;
           const ret = (cur && prev && prev.spot) ? (cur.spot - prev.spot) / prev.spot : 0;
@@ -24100,10 +24165,10 @@ filteredStrategies = testStrategies.filter(s => Number(s.pop) >= 75); /* adjust8
           return 'RANGING';
         };
         const regimeByExpiry = {};
-        hist.expiries.forEach((exp, i) => { regimeByExpiry[exp] = classifyWeek(exp, hist.expiries[i - 1]); });
+        calendar137.forEach((exp, i) => { regimeByExpiry[exp] = classifyWeek(exp, calendar137[i - 1]); });
         // Real weekly trades per strategy, aggregated by regime.
         strategySets.forEach(({ name, legs }) => {
-          const res = BacktestCore.rollingTrades(hist, legs);
+          const res = real ? { trades: exps.map((expiry) => BacktestCore.realTrade(real, { expiry, legs, entryDte: 7, slippage: 1 })).filter(Boolean).map((x) => ({ expiry: x.expiry, netPnl: x.pnl, quoteSource: 'real' })) } : BacktestCore.rollingTrades(hist, legs);
           res.trades.forEach((tr) => {
             if (!exps.includes(tr.expiry)) return;
             const regime = regimeByExpiry[tr.expiry] || 'RANGING';
@@ -32374,7 +32439,7 @@ function refresh(){var b=el('ctx35');if(!b)return;var sel=txt(el('selBtName'))||
 var ageM=document.body.textContent.match(/(\d+(?:\.\d+)?)\s*min old/)||document.body.textContent.match(/(\d+)\s*day\(s\) behind/);var age=ageM?parseFloat(ageM[1])*(/day/.test(ageM[0])?1440:1):NaN;var dep=null;/* adjust112 single deploy verdict: adjust46 refresh46 is sole deploy35 writer; adjust35 body-text regex verdict retired */
 var spot=num(txt(el('dashSpot')));if(!(spot>1000))spot=num(txt(el('mktSpot')));var bes=(txt(el('mBreakeven')).match(/[\d,]+/g)||[]).map(function(x){return num(x)}).filter(function(x){return x>1000});var out=el('enh34Out');if(out&&bes.length&&spot>1000)out.textContent=out.textContent.replace(/(?:Breakeven distance:|Breakeven\(s\):)[^·]*/,'Breakeven(s): '+beDistances(spot,bes)+' ');
 var h=el('healthBody25');if(h&&/✅|PASS/.test(h.textContent)&&!/not a deploy/i.test(h.textContent))h.innerHTML+='<div>⚠ Health = UI checks only, not a deploy signal — check tenor/regime/stale above.</div>';
-var btPanel=el('selectedBtPanel');if(btPanel&&!el('recon35')){var r=document.createElement('p');r.id='recon35';r.textContent='How to read: COMPUTED = this panel replay (Day-by-Day/managed engine, its costs/management). STORED = this same model run as of 31-Dec-2026 at the default settings, checked against a separate engine (the strategy cards use real prices instead). A gap means new data arrived or a setting changed. One trade per weekly expiry; weekly 45-DTE entries overlap, so several sets are open together.';btPanel.appendChild(r)}
+var btPanel=el('selectedBtPanel');if(btPanel&&!el('recon35')){var r=document.createElement('p');r.id='recon35';r.textContent='How to read: COMPUTED = this panel replay (Day-by-Day/managed engine, its costs/management). STORED = the strategy card. Both use official NSE closes, so they match until new prices arrive or you change a setting. One trade per monthly expiry; 45-day entries overlap, so up to two sets are open together.';btPanel.appendChild(r)}
 syncQuick();prunePastExpiries(el('expirySelect'),new Date().toISOString().slice(0,10));}
 function initCtx35(){if(el('ctx35'))return;var st=document.createElement('style');st.textContent='#ctx35{position:sticky;top:48px;z-index:31;background:var(--panel-alt,#fff7ed);color:var(--text,#431407);border:1px solid #fdba74;padding:8px 12px;margin:8px 0;border-radius:8px;font-weight:600;white-space:normal;overflow-wrap:anywhere}.strategy-tag{flex-wrap:nowrap;overflow:hidden}.strategy-tag .sl-name-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}';document.head.appendChild(st);
 var b=document.createElement('div');b.id='ctx35';b.setAttribute('aria-live','polite');b.innerHTML='<span id="ctxText35"></span> <span id="deploy35"></span>';var nav=el('mainTabs');if(nav)nav.parentNode.insertBefore(b,nav.nextSibling);else document.body.prepend(b);
@@ -34890,7 +34955,7 @@ window.__REAL134={"listed":[34,147],"current":{"+300/+700 (3× stop)":[33,84.8,3
     var d=document.createElement('section');d.id='realPrice134';d.setAttribute('aria-label','Real-price check');
     d.innerHTML='<h3>Real-price check</h3>'
       +'<p>These results use the official NSE closing prices of contracts that really traded, Jan 2024 to Dec 2026: one lot of 65, after all charges, 1 point slippage a side. Rules were chosen on trades to June 2025; the later column is the fair test.</p>'
-      +'<p class="negative"><strong>The strategy cards now show these results.</strong> They used to price every weekly expiry with a model, but NSE lists weekly contracts about five weeks ahead: only '+R.listed[0]+' of '+R.listed[1]+' expiries had a contract trading 45 days before. “Run ALL” and the Simulator still use the model, so their totals are not achievable.</p>'
+      +'<p class="negative"><strong>The strategy cards now show these results.</strong> They used to price every weekly expiry with a model, but NSE lists weekly contracts about five weeks ahead: only '+R.listed[0]+' of '+R.listed[1]+' expiries had a contract trading 45 days before. Run ALL, the Backtester and each strategy\u2019s backtest now replay these same prices. The Simulator uses them for every listed contract and marks anything else as an estimate.</p>'
       +'<h4>Today\u2019s strategies on contracts you could buy (monthly expiries, 45 days)</h4>'+table(R.current)
       +'<p class="muted" style="margin-top:6px">Only Canvas A1 passes a t-score of 2, and it has five trades, too few to judge. The rest are not clearly better than luck, and all of them lost money to June 2025. “Deploy: Yes” needs 30 real trades and a t-score of 2, so none qualifies.</p>'
       +'<h4>Best rule found: enter only after a calm market, with a capped loss</h4>'

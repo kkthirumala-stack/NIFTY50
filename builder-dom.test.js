@@ -4021,7 +4021,7 @@ test('fix1 defects 3/6/7/8/9/10: source guards for sticky, themes, focus, POP, s
   )
   // Backtester honesty.
   assert.ok(
-    src.includes('Management is applied only where stated'),
+    src.includes('Every row runs its own tested management'),
     'management disclosure on panel (adjust21 managed rows)'
   )
   assert.ok(!src.includes('pop: strat.pop || ((wins'), 'POP never falls back to win rate (run)')
@@ -8766,7 +8766,7 @@ test('adjust38: duplicate trades deduped, Find Best rank/load, tenor preview loa
     'Weekly entries overlap',
     'duplicate trade(s) removed',
     'COMPUTED = this panel replay',
-    'STORED = this same model run',
+    'STORED = the strategy card',
     'Rank all 10',
     'Load positions',
     'Load preview/paper',
@@ -9309,8 +9309,6 @@ test('adjust49: stale label fresh window, direction counts cross pills, computed
   const src = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
   for (const x of [
     'within fresh window; regime/IV-Rank as of last close, not live',
-    'remaining Call-OI BE 1:4 Wing row run WITH their tested management',
-    'Weekly Strangle and Call-OI Bear Call Spread rows were deleted',
     'Build adjust127',
     'adjust67: one margin path',
     'ROI denominator = est. margin one path',
@@ -10011,7 +10009,6 @@ test('adjust59: daily marks reliable + previous-month loss adjustment panel', as
     'prev-month-loss-table59',
     'Previous-month losing trade — adjustment profit/loss reduction',
     'Loss reduction vs hold',
-    'collapsed expiry-day IV never marks a leg',
     'median of last 5 reliable',
     'observed trading days only; unreliable IV labelled',
     'exactDay59',
@@ -11056,11 +11053,10 @@ test('adjust74: history provenance, source counts, quotes-only merge guard, dyna
     '__historyProvenance74',
     'quotes only',
     'EXCLUDED from backtest universe',
-    'trades/row from the actual run',
     'USER-IMPORTED CSV',
     'WEEKLY-expiry fallback',
     "cache: 'no-store'",
-    'STORED = this same model run as of 31-Dec-2026',
+    'Both use official NSE closes',
     'only days labelled observed are observed closes',
   ])
     assert.ok(src.includes(n), 'needle ' + n)
@@ -11095,7 +11091,7 @@ test('adjust74: history provenance, source counts, quotes-only merge guard, dyna
   assert.ok(setHtml.includes('option-history quotes only'), 'quotes-only named')
   const sumHtml = el(page, '#allTradesSummary71').innerHTML
   assert.ok(sumHtml.includes('98 trades/row'), 'dynamic trades/row')
-  assert.ok(sumHtml.includes('saved figures are this same model run'), 'saved figures explained')
+  assert.ok(sumHtml.includes('these are estimates and do not match'), 'estimates named')
   // custom full-span is not Full history
   page.ctx.document.getElementById('btPeriod').value = 'custom'
   assert.equal(page.ctx.__btSettings72().isFull, false, 'custom full-span not full')
@@ -14106,7 +14102,7 @@ test('adjust95 study guide, unique subtotal, PB warning, search commas, detailPo
   )
   assert.ok(sum.includes('PROFIT BREAKOUT HEDGE FAILED ITS RE-TEST'), 'PB warning in summary')
   assert.ok(
-    /entry leg prices: [\d,]+\/[\d,]+ \([\d.]+%\) exact matched/.test(sum),
+    /entry leg prices: [\d,]+\/[\d,]+ \([\d.]+%\) at their own NSE close/.test(sum),
     'quote % named: ' + sum.slice(0, 200)
   )
   // search strike without commas matches comma-formatted legs
