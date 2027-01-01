@@ -9345,6 +9345,15 @@ test('adjust53: plain 1:4 loads BE anchored to Call-OI wall (screenshot BE26845)
     r.CE.openInterest = r.strikePrice === 27000 ? 999999 : 1000
   T.loadTemplate(managed.name)
   await flush()
+  const atm = T.state.legs[0].strike - 300
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(T.state.legs.map((l) => l.strike - atm))),
+    [300, 800],
+    'a click loads the tested strikes'
+  )
+  assert.equal(page.ctx.__callOiAnchor42, null)
+  page.ctx.loadAtWall139()
+  await flush()
   const anch = page.ctx.__callOiAnchor42
   assert.ok(anch && anch.wall > 0, 'anchor recorded on Managed load: ' + JSON.stringify(anch))
   assert.ok(
