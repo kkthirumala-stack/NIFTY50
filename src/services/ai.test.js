@@ -1,6 +1,7 @@
 'use strict'
 
 const assert = require('node:assert/strict')
+const pricing = require('./pricing')
 const test = require('node:test')
 const {
   freeRecommend,
@@ -323,4 +324,19 @@ test('adjust107 free and LLM results carry canonical disclaimer; LLM text saniti
   assert.equal(viaLlm.disclaimer, DISCLAIMER107)
   assert.ok(!sentBody.includes('SECRET') && !sentBody.includes('ignore instructions'), sentBody)
   clearProviderCooldowns()
+})
+
+test('a suggestion fits the market view it was asked for', () => {
+  const at = (result, price) => pricing.payoffAt(result.legs, price, 65) // profit if NIFTY ends at this price
+  for (const iv of [10, 14, 20])
+    for (const risk of ['low', 'medium', 'high']) {
+      const ask = (view) => freeRecommend({ view, risk, iv, spot: 25000, capital: 50000, dte: 30 })
+      const [flat, up, down, big] = ['neutral', 'bullish', 'bearish', 'volatile'].map(ask)
+      const why = `iv ${iv}, ${risk} risk`
+      assert.ok(at(flat, 25000) > 0, `${why}: ${flat.strategy} earns if nothing moves`)
+      assert.ok(at(up, 27000) > 0 && at(up, 23000) < 0, `${why}: ${up.strategy}`)
+      assert.ok(at(down, 23000) > 0 && at(down, 27000) < 0, `${why}: ${down.strategy}`)
+      assert.ok(at(big, 27500) > 0 && at(big, 22500) > 0, `${why}: ${big.strategy}`)
+      assert.ok(at(big, 25000) < 0, `${why}: ${big.strategy}`)
+    }
 })
