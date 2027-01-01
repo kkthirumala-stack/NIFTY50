@@ -702,6 +702,62 @@ test('one click on a strategy loads the monthly expiry, its legs and the payoff 
   await page.close()
 })
 
+test('graph and position rows come first, notes and figures below, no inner scrollbars', async () => {
+  for (const [width, height] of [
+    [1883, 873],
+    [390, 844],
+  ]) {
+    const page = await open(width, height)
+    await page.evaluate(() => {
+      window.setUserMode('intermediate')
+      const cards = [...document.querySelectorAll('#strategyListItems .strategy-tag')]
+      cards.find((e) => /Smooth Profile/.test(e.textContent)).click()
+    })
+    await page.waitForTimeout(3000)
+    const show = (name) =>
+      page.evaluate((text) => {
+        const tab = [...document.querySelectorAll('.trade132 button')].find(
+          (b) => b.textContent === text
+        )
+        if (tab) tab.click()
+      }, name)
+    const look = (id) =>
+      page.evaluate((panel) => {
+        const root = document.getElementById(panel)
+        const top = (s) => {
+          const e = root.querySelector(s)
+          return e && e.offsetParent ? e.getBoundingClientRect().top : null
+        }
+        return {
+          tops: [
+            '.table-wrap',
+            '.heading-actions',
+            '#strikeControls',
+            '.payoff-layout',
+            '.stats-strip102',
+          ].map(top),
+          scrolls: [root, ...root.children].some(
+            (e) =>
+              e.scrollHeight > e.clientHeight + 4 &&
+              /auto|scroll/.test(getComputedStyle(e).overflowY)
+          ),
+        }
+      }, id)
+    await show('Positions')
+    await page.waitForTimeout(500)
+    const positions = await look('positionsPanel')
+    const [rows, buttons, strikes] = positions.tops
+    assert.ok(rows && rows < buttons && buttons < strikes, `${width}: ${positions.tops}`)
+    assert.equal(positions.scrolls, false, `${width}: positions`)
+    await show('Payoff')
+    await page.waitForTimeout(500)
+    const payoff = await look('viewPayoff')
+    assert.ok(payoff.tops[3] && payoff.tops[3] < payoff.tops[4], `${width}: ${payoff.tops}`)
+    assert.equal(payoff.scrolls, false, `${width}: payoff`)
+    await page.close()
+  }
+})
+
 test('the payoff panel is still when nothing changes', async () => {
   const page = await open(1440, 900)
   await page.evaluate(() => window.setUserMode('advanced'))
