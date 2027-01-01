@@ -713,6 +713,58 @@ test('hedged 1:4: its page, paper trade, buy-back and leg finder option', async 
   }
 })
 
+test('the rule is judged on closing prices when the market is shut', async () => {
+  const page = await open(1440, 900)
+  await page.waitForFunction(() => window.__rule135?.signal()?.expiry)
+  const out = await page.evaluate(() => {
+    const a = window.__ruleApi135
+    const rule = window.__rule135
+    const expiry = rule.signal().expiry
+    const atm = Math.floor(a.spot() / 50 + 0.5) * 50
+    const text = (id) => document.getElementById(id).textContent
+    // good quotes for the three strikes, in the entry window
+    a.live = () => false
+    a.dte = (e) => (e === expiry ? 45 : 10)
+    a.price = (k) => ({
+      price: { 300: 490, 700: 317, 1500: 117 }[k - atm] || Math.max(5, 600 - (k - atm) * 0.4),
+    })
+    a.depth = (k) => ({ bid: a.price(k).price - 0.5, ask: a.price(k).price + 0.5, volume: 10 })
+    a.closed = () => '2027-01-01'
+    rule.render()
+    const met = text('hnow140')
+    a.closed = () => null
+    rule.render()
+    const old = text('hnow140')
+    // an open trade: a close at breakeven counts even if NIFTY is lower now
+    a.paper(rule.hedge({ spot: a.spot(), expiry }), expiry)
+    const t = a.trades()[0]
+    t.entryDate = '2026-12-28'
+    const even = rule.ratio(t).even
+    a.closesAfter = () => [
+      ['2026-12-29', even - 1],
+      ['2026-12-30', even + 5],
+      ['2026-12-31', even - 50],
+    ]
+    rule.render()
+    const over = text('alerts135')
+    a.closesAfter = () => []
+    rule.render()
+    return { met, old, over, none: text('alerts135') }
+  })
+  assert.match(out.met, /Rule met at close/)
+  assert.match(out.met, /Checked on Fri,? 1 Jan closing prices/)
+  assert.match(out.met, /next opening price can differ/)
+  assert.match(out.old, /Wait/)
+  assert.match(out.old, /not the latest closing prices/)
+  assert.match(out.over, /NIFTY closed at [\d,]+ on Wed,? 30 Dec, at or above breakeven/)
+  assert.match(
+    out.over,
+    /buy back 3 of the 4 sold calls and sell the 3 bought at .* when the market opens/
+  )
+  assert.match(out.none, /nothing to do/)
+  await page.close()
+})
+
 test('loaded position shows the breakeven rule, and the finder offers only positions in range', async () => {
   const page = await open(1440, 900)
   await page.waitForFunction(() => window.__ruleApi135?.spot() > 0 && window.__rule135)
@@ -862,34 +914,44 @@ test('sections fill themselves with the right data when opened', async () => {
     window.setUserMode('advanced')
     window.loadTemplate('Managed 1:4 Call Ratio Spread (3× Stop)')
   })
+  await page.waitForFunction(() => {
+    const legs = window.__ruleApi135?.legs() || []
+    return legs.length === 2 && legs.every((l) => l.entryPrice > 0)
+  })
   await page.waitForTimeout(1000)
   await page.click('#savePaperTradeBtn')
-  await page.waitForTimeout(1000)
-  const section = async (tab, name) => {
+  await page.waitForFunction(() => window.__ruleApi135.trades().length === 1)
+  // Opens a section; with a pattern, waits for that text (a busy machine fills it late).
+  const section = async (tab, name, want) => {
     await page.evaluate((t) => window.setMainTab(t), tab)
     await page.waitForTimeout(300)
     await page.click(`#mainPanel-${tab} .sub132 button:text-is("${name}")`)
-    await page.waitForTimeout(500)
+    if (want)
+      await page
+        .waitForFunction(
+          ([t, source, flags]) =>
+            new RegExp(source, flags).test(document.getElementById(`mainPanel-${t}`).innerText),
+          [tab, want.source, want.flags],
+          { timeout: 10000 }
+        )
+        .catch(() => {}) // the check below reports what was shown
+    else await page.waitForTimeout(500)
     return page.evaluate((t) => document.getElementById(`mainPanel-${t}`).innerText, tab)
   }
+  const shows = async (tab, name, want) => assert.match(await section(tab, name, want), want)
   // Paper pages show the saved paper trade, not the backtest.
-  assert.match(await section('paper', 'Summary'), /Open trades\s+1\s/i)
-  assert.match(
-    await section('paper', 'Ledger'),
-    /Managed 1:4.*\s+BUY 1 × \d+ CE @ [\d.]+, SELL 4 ×/
-  )
+  await shows('paper', 'Summary', /Open trades\s+1\s/i)
+  await shows('paper', 'Ledger', /Managed 1:4.*\s+BUY 1 × \d+ CE @ [\d.]+, SELL 4 ×/)
   // Bought for a debit here, so a stop at 3 times the credit does not exist: never "safe".
-  assert.match(
-    await section('paper', 'Bots'),
+  await shows(
+    'paper',
+    'Bots',
     /Stop Loss Protector\s+NO STOP|stop level -₹[\d,]+ \(3× the credit\)/i
   )
-  assert.match(
-    await section('scenario', 'Stress test'),
-    /NIFTY opens 5% up\s+[\d,]+\s+[\d.]+%\s+-₹/
-  )
-  assert.match(await section('scenario', 'Margin'), /Total with 15% spare\s+₹/)
-  assert.match(await section('analytics', 'Volatility surface'), /\(ATM\)/)
-  const oi = await section('analytics', 'OI and PCR')
+  await shows('scenario', 'Stress test', /NIFTY opens 5% up\s+[\d,]+\s+[\d.]+%\s+-₹/)
+  await shows('scenario', 'Margin', /Total with 15% spare\s+₹/)
+  await shows('analytics', 'Volatility surface', /\(ATM\)/)
+  const oi = await section('analytics', 'OI and PCR', /Max Pain/)
   assert.match(oi, /Max Pain/)
   assert.doesNotMatch(oi, /Mean Reversion Bot/)
   assert.doesNotMatch(await section('analytics', 'Export and compare'), /Live NSE Feed/)
