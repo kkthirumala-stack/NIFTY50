@@ -4,7 +4,7 @@
     python3 scripts/research_target.py --json   figures shown by the optimizer
 
 On the first trading day of each week, in the monthly expiry nearest 45 days:
-buy 1 call, sell 2 to 5 higher, strikes in hundreds. Keep those that take in at
+buy 1 call, sell 4 higher, strikes in hundreds. Keep those that take in at
 least ₹25,000 per lot of 65 and break even at least 5.9% above NIFTY (1,500
 points at 25,276), then take the one with the farthest breakeven: the highest
 probability of profit. Same real closes, charges and slippage as
@@ -17,7 +17,7 @@ import sys
 
 import research_real_prices as study
 
-CREDIT, AWAY = 25000, 0.059
+CREDIT, AWAY, SOLD = 25000, 0.059, 4
 
 
 def pick(m, expiry, day):
@@ -26,11 +26,10 @@ def pick(m, expiry, day):
     best = None
     for i, low in enumerate(strikes):
         for high in strikes[i + 1 :]:
-            for sold in (2, 3, 4, 5):
-                credit = sold * chain[high] - chain[low]
-                even = high + (credit + high - low) / (sold - 1)
-                if credit * study.LOT >= CREDIT and even >= spot * (1 + AWAY):
-                    best = max(best or (0,), (even, low, high, sold))
+            credit = SOLD * chain[high] - chain[low]
+            even = high + (credit + high - low) / (SOLD - 1)
+            if credit * study.LOT >= CREDIT and even >= spot * (1 + AWAY):
+                best = max(best or (0,), (even, low, high))
     return best
 
 
@@ -40,9 +39,9 @@ def results(m):
     picks = [(e, d, p) for e, d in weeks if (p := pick(m, e, d))]
     for name, adjust in (("held", False), ("bought_back", True)):
         rows = []
-        for e, d, (_, low, high, sold) in picks:
+        for e, d, (_, low, high) in picks:
             atm = math.floor(m.spot[d] / 50 + 0.5) * 50
-            t = study.rule_trade(m, e, d, low - atm, high - atm, sold, gap=None, adjust=adjust)
+            t = study.rule_trade(m, e, d, low - atm, high - atm, SOLD, gap=None, adjust=adjust)
             if t:
                 rows.append((e, t[1]))
         pnl = [p for _, p in rows]

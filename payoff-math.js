@@ -1429,13 +1429,13 @@
   // become undefined. Duplicates are removed; the original (all-zero
   // shift) is always present and flagged isOriginal.
   // Every "buy 1 call, sell 2 to 5 higher" on round-hundred strikes above spot.
-  function ratioCandidates(spot, expiry) {
+  function ratioCandidates(spot, expiry, sold = [2, 3, 4, 5]) {
     const candidates = []
     const first = Math.ceil(spot / 100) * 100
     const last = spot * 1.12
     for (let low = first; low < last; low += 100)
       for (let high = low + 100; high < last; high += 100)
-        for (const qty of [2, 3, 4, 5])
+        for (const qty of sold)
           candidates.push({
             legs: [
               { action: 'BUY', type: 'CE', strike: low, qty: 1, expiry },
@@ -1444,7 +1444,7 @@
             label: `1:${qty} call ratio`,
             isOriginal: false,
           })
-    const grid = 'buy 1 call, sell 2–5 higher, round-hundred strikes'
+    const grid = `buy 1 call, sell ${sold.length > 1 ? '2–5' : sold[0]} higher, round-hundred strikes`
     return { candidates, grid, considered: candidates.length, rejected: 0 }
   }
 

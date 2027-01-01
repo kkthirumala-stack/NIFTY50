@@ -4162,8 +4162,8 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
                 <label class="field tight" title="Keep only candidates whose NEAREST expiry breakeven is at most this many pts from spot. Empty = off."><span>Max BE pts</span><input id="optMaxBeDist" type="number" min="0" step="50" placeholder="off" style="width:84px;"></label>
                 <label class="field tight" title="Keep only candidates that take in at least this at entry (₹ per set): what you keep if NIFTY ends below the bought strike. Empty = off."><span>Credit ≥ ₹</span><input id="optMinCredit" type="number" step="1000" placeholder="off" style="width:96px;"></label>
                 <label class="field tight" title="Reject candidates with an unlimited tail (either side)."><span>Defined risk only</span><input id="optDefinedOnly" type="checkbox"></label>
-                <label class="field tight" title="Ignore the loaded strategy: try every buy 1 call, sell 2 to 5 higher."><span>Any 1:2–1:5 ratio</span><input id="optAnyRatio" type="checkbox"></label>
-                <button class="btn primary" id="optTargetBtn" type="button" title="Credit at least ₹25,000 per set, breakeven at least 1,500 points above NIFTY, highest probability of profit first. Searches every 1:2 to 1:5 call ratio.">₹25,000 credit · breakeven 1,500+ away · best POP</button>
+                <label class="field tight" title="Ignore the loaded strategy: try every pair of strikes at this call ratio."><span>Call ratio</span><select id="optRatio"><option value="">loaded legs</option><option value="2">1:2</option><option value="3">1:3</option><option value="4">1:4</option><option value="5">1:5</option><option value="2,3,4,5">any 1:2–1:5</option></select></label>
+                <button class="btn primary" id="optTargetBtn" type="button" title="Credit at least ₹25,000 per set, breakeven at least 1,500 points above NIFTY, highest probability of profit first. Searches every 1:4 call ratio; change Call ratio for others.">1:4 · ₹25,000 credit · breakeven 1,500+ away · best POP</button>
                 <button class="btn" id="optBePresetBtn" type="button" title="Research preset: nearest BE 1300–1500 pts from spot and max profit at least ₹15,000 per set. Model candidates only — backtest before any deploy decision.">BE 1300–1500 + MaxP ≥ ₹15,000</button>
                 <button class="btn" id="optBeClearBtn" type="button" title="Clear Min/Max BE pts (empty = BE filter off); credit/max-profit filters stay as set">Clear BE filter</button>
                 <button class="btn" id="optBeResetBtn" type="button" title="Reset BE filter to Min 1300 / Max 1500 pts from spot">Reset BE 1300–1500</button>
@@ -11246,7 +11246,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const body = $('#optBody');
         if (!body) return;
         const spot = getSpot() || number(state.modelPreviewSpot);
-        const anyRatio = !!$('#optAnyRatio')?.checked;
+        const anyRatio = $('#optRatio')?.value || '';
         if ((!state.legs.length && !anyRatio) || !(spot > 0)) {
           body.innerHTML = 'Load a strategy (with a live spot) first, then run the optimizer.';
           return;
@@ -11260,7 +11260,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         };
         const lot = number($('#lotSize').value) || PayoffMath.CONFIG.LOT_SIZE;
         const chosenExpiry = optChosenExpiry();
-        const gen = anyRatio ? PayoffMath.ratioCandidates(spot, chosenExpiry) : null;
+        const gen = anyRatio ? PayoffMath.ratioCandidates(spot, chosenExpiry, anyRatio.split(',').map(Number)) : null;
         const baseLegs = anyRatio ? gen.candidates[0].legs : shiftedLegsForOptimizer(state.legs, chosenExpiry);
         const yearsList = baseLegs.map((l) => timeToExpiryYearsFor(legExpiry(l)));
         const chainVol = expiryAtmIvDecimal(chosenExpiry);
@@ -11391,7 +11391,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const sumEl = document.getElementById('optSummaryLine');
         if (sumEl) sumEl.textContent = optimizerSummaryText(bestCand ? `best candidate ${pricingTxt(bestCand.liveCount, bestCand.modeledCount)} (per-row Pricing column)` : '');
         body.innerHTML = `<div id="optStatus" class="muted" style="font-size:11px; margin-bottom:6px;"></div>`
-          + `<div style="margin-bottom:6px;">Strategy <strong>${anyRatio ? 'any 1-by-n call ratio' : escOptRoll(state.activeTemplateName || 'custom legs')}</strong> · for expiry <strong>${escOptRoll(expirySummaryText(baseLegs))}</strong> · spot ${format(spot, 0)}. Searched <strong>${found.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(found.grid)}); ${found.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} (★ = best by that criterion)${bestVerdict ? `; ★ net credit verdict: <strong>${bestVerdict.grade}</strong> (${escOptRoll(bestVerdict.reason)}) — heuristic, model-based, not validated` : ''}, ${escOptRoll(volTxt)}, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}.${(optMinMaxProfit50 != null || optMinMinProfit50 != null || optMinBeDist88 != null || optMaxBeDist88 != null) ? ` Profit filter: (research, ~model) Max Profit ≥ ${optMinMaxProfit50 == null ? 'off' : formatMoney(optMinMaxProfit50)} / Min Profit ≥ ${optMinMinProfit50 == null ? 'off' : formatMoney(optMinMinProfit50)} / ${beBandTxt98(optMinBeDist88, optMaxBeDist88)} — ${profitFilteredOut50.toLocaleString('en-IN')} candidate(s) filtered out before ranking.` : ''} Max Profit / Max Loss (Min Profit) are expiry payoff extremes; Unlimited is never a window number.</div>`
+          + `<div style="margin-bottom:6px;">Strategy <strong>${anyRatio ? (anyRatio.length === 1 ? `any 1:${anyRatio} call ratio` : 'any 1:2–1:5 call ratio') : escOptRoll(state.activeTemplateName || 'custom legs')}</strong> · for expiry <strong>${escOptRoll(expirySummaryText(baseLegs))}</strong> · spot ${format(spot, 0)}. Searched <strong>${found.considered.toLocaleString('en-IN')}</strong> strike sets (${escOptRoll(found.grid)}); ${found.rejected.toLocaleString('en-IN')} rejected (collapsed/inverted/duplicate), ${unpriced} unpriced, ${evaluated.length.toLocaleString('en-IN')} scored. Ranked by ${escOptRoll(critLabel)} (★ = best by that criterion)${bestVerdict ? `; ★ net credit verdict: <strong>${bestVerdict.grade}</strong> (${escOptRoll(bestVerdict.reason)}) — heuristic, model-based, not validated` : ''}, ${escOptRoll(volTxt)}, r 6.5%${state.chain?.records?.timestamp ? `, chain ${escOptRoll(state.chain.records.timestamp)}` : ''}. Top ${Math.min(10, shown.length)} shown${original && shown.length > 10 ? ' plus your current strikes' : ''}.${(optMinMaxProfit50 != null || optMinMinProfit50 != null || optMinBeDist88 != null || optMaxBeDist88 != null) ? ` Profit filter: (research, ~model) Max Profit ≥ ${optMinMaxProfit50 == null ? 'off' : formatMoney(optMinMaxProfit50)} / Min Profit ≥ ${optMinMinProfit50 == null ? 'off' : formatMoney(optMinMinProfit50)} / ${beBandTxt98(optMinBeDist88, optMaxBeDist88)} — ${profitFilteredOut50.toLocaleString('en-IN')} candidate(s) filtered out before ranking.` : ''} Max Profit / Max Loss (Min Profit) are expiry payoff extremes; Unlimited is never a window number.</div>`
           + (bestCand ? optCards98([
               ['Pass / scored', filtered50.length.toLocaleString('en-IN') + ' / ' + evaluated.length.toLocaleString('en-IN'), profitFilteredOut50.toLocaleString('en-IN') + ' filtered out (hard gate)'],
               ['★ Nearest BE', bestCand.nearestBeDist == null ? 'no BE' : Math.round(bestCand.nearestBeDist).toLocaleString('en-IN') + ' pts', bestCand.beSigma == null ? '' : bestCand.beSigma.toFixed(2) + 'σ from spot'],
@@ -11489,10 +11489,10 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           }
         } catch (e) { console.warn('runStrikeOptimizer failed:', e); }
       });
-      ['#optCriterion', '#optRange', '#optWPpop', '#optWReward', '#optWCredit', '#optWSafety', '#optWBe', '#optMinMaxProfit', '#optMinMinProfit', '#optMinBeDist', '#optMaxBeDist', '#optDefinedOnly', '#optMinCredit', '#optAnyRatio'].forEach((sel) => {
-        $(sel)?.addEventListener('change', () => { $('#optTargetNote').hidden = true; syncLegFinderFilters98(); if (state.legs.length || $('#optAnyRatio')?.checked) { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } } else { __optResults = []; const ob98 = $('#optBody'); if (ob98) ob98.innerHTML = '<div class="muted">Filters changed — previous results cleared. Load a strategy, then Run optimizer.</div>'; } });
+      ['#optCriterion', '#optRange', '#optWPpop', '#optWReward', '#optWCredit', '#optWSafety', '#optWBe', '#optMinMaxProfit', '#optMinMinProfit', '#optMinBeDist', '#optMaxBeDist', '#optDefinedOnly', '#optMinCredit', '#optRatio'].forEach((sel) => {
+        $(sel)?.addEventListener('change', () => { $('#optTargetNote').hidden = true; syncLegFinderFilters98(); if (state.legs.length || $('#optRatio')?.value) { try { runStrikeOptimizer(); } catch (e) { console.warn('runStrikeOptimizer failed:', e); } } else { __optResults = []; const ob98 = $('#optBody'); if (ob98) ob98.innerHTML = '<div class="muted">Filters changed — previous results cleared. Load a strategy, then Run optimizer.</div>'; } });
       });
-      const TARGET_HISTORY = {"weeks":144,"held":{"trades":38,"expiries":21,"won":34,"typical":25175,"total":255165,"worst":[-319393,-172393,-121972]},"bought_back":{"trades":38,"expiries":21,"won":34,"typical":25175,"total":455178,"worst":[-146951,-145412,-144891]}};
+      const TARGET_HISTORY = {"weeks":144,"held":{"trades":26,"expiries":14,"won":23,"typical":25377,"total":304007,"worst":[-164515,-121082,-16864]},"bought_back":{"trades":26,"expiries":14,"won":23,"typical":25377,"total":443018,"worst":[-104959,-41627,-16864]}};
       $('#optTargetBtn')?.addEventListener('click', () => {
         setSyncedFilter98(['optMinBeDist', 'algoMinBeDist'], '1500');
         setSyncedFilter98(['optMaxBeDist', 'algoMaxBeDist'], '');
@@ -11500,12 +11500,12 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         $('#optMinMinProfit').value = '';
         $('#optMinCredit').value = '25000';
         $('#optDefinedOnly').checked = false;
-        $('#optAnyRatio').checked = true;
+        $('#optRatio').value = '4';
         $('#optCriterion').value = 'pop';
         const h = TARGET_HISTORY, b = h.bought_back;
         const note = $('#optTargetNote');
         note.hidden = false;
-        note.innerHTML = `<strong>How this target did on real NSE closes, 2024–26:</strong> ${b.trades} of ${h.weeks} weeks had such a trade about 45 days out; ${b.won} made money, typically ${formatMoney(b.typical)}. `
+        note.innerHTML = `<strong>How this 1:4 target did on real NSE closes, 2024–26:</strong> ${b.trades} of ${h.weeks} weeks had such a trade about 45 days out; ${b.won} made money, typically ${formatMoney(b.typical)}. `
           + `The worst lost ${formatMoney(-b.worst[0])} even after buying back all but one sold call at breakeven, and ${formatMoney(-h.held.worst[0])} if simply held. `
           + `One bad trade undoes about ${Math.round(-b.worst[0] / b.typical)} good ones, loss above breakeven is unlimited, and ${b.expiries} expiries are too few to prove an edge.`;
         // The monthly expiry nearest 45 days, as in the history test.
@@ -11516,13 +11516,13 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
         const expiry = [...months.values()].sort((x, y) => Math.abs(expiryDte(x) - 45) - Math.abs(expiryDte(y) - 45))[0];
         if (expiry) {
           select.value = expiry; __optExpiry = expiry; window.__optExpiryTouched43 = true;
-          fetchChainForExpiry(expiry).then((ok) => { if (ok && optChosenExpiry() === expiry && $('#optAnyRatio').checked) runStrikeOptimizer(); })
+          fetchChainForExpiry(expiry).then((ok) => { if (ok && optChosenExpiry() === expiry && $('#optRatio').value) runStrikeOptimizer(); })
             .catch((err) => console.warn('optimizer chain fetch failed:', err));
         }
         runStrikeOptimizer();
       });
       $('#optBePresetBtn')?.addEventListener('click', () => {
-        $('#optMinCredit').value = ''; $('#optAnyRatio').checked = false; $('#optTargetNote').hidden = true;
+        $('#optMinCredit').value = ''; $('#optRatio').value = ''; $('#optTargetNote').hidden = true;
         try {
           const set88 = (sel, v) => { const el = $(sel); if (el) el.value = v; };
           setSyncedFilter98(['optMinBeDist','algoMinBeDist'],'1300'); setSyncedFilter98(['optMaxBeDist','algoMaxBeDist'],'1500'); setSyncedFilter98(['optMinMaxProfit','algoMinMaxProfit'],'15000'); /* adjust97 preset must not silently check defined-only (0/305 on uncapped) */

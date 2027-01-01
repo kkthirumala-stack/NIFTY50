@@ -179,7 +179,8 @@ test('loading one optimizer result keeps its price and leaves the others usable'
     window.setMainTab('optimizer')
   })
   await page.fill('#optMinCredit', '1000')
-  await page.check('#optAnyRatio')
+  await page.press('#optMinCredit', 'Tab') // leaving the box applies it and redraws the table
+  await page.selectOption('#optRatio', '2,3,4,5')
   await page.waitForSelector('#optBody [data-opt-load="1"]')
   const credit = (text) => /[+]₹([\d,]+)/.exec(text)[1]
   const row = await page.innerText('#optBody tr:has([data-opt-load="1"])')

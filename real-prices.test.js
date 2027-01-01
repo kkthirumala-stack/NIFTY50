@@ -177,6 +177,9 @@ test('the optimizer target: its history comes from the script, and today it find
   assert.equal(Math.round(top.maxProfit), 44860)
   assert.equal(Math.round(top.breakevens[0]), 26973)
 
+  const four = P.ratioCandidates(25275.5, '23-Feb-2027', [4]).candidates
+  assert.ok(four.length > 100 && four.every((c) => c.legs[1].qty === 4))
+
   let out
   try {
     out = execFileSync('python3', ['scripts/research_target.py', '--json'], { cwd: __dirname })
