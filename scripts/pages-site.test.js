@@ -635,83 +635,120 @@ test('trade signal: buying back banks the loss and the optimizer preset runs', a
   await page.close()
 })
 
-test('hedged 1:4: its page, paper trade, buy-back and leg finder option', async () => {
-  for (const width of [1440, 390]) {
-    const page = await open(width, 900)
-    await page.waitForFunction(() => window.__ruleApi135?.spot() > 0 && window.__rule135)
-    await page.evaluate(() => {
-      window.setUserMode('advanced')
-      window.setMainTab('trade')
-      ;[...document.querySelectorAll('.sub132 button')]
-        .find((b) => b.textContent === 'Hedged 1:4')
-        .click()
-    })
-    await page.waitForSelector('#hnow140 svg', { timeout: 30000 })
-    const out = await page.evaluate(() => {
-      const a = window.__ruleApi135
-      const s = window.__rule135.signal()
-      const c = window.__rule135.hedge({ spot: a.spot(), expiry: s.expiry })
-      const text = [...document.querySelectorAll('#hedged140 svg text')].map((e) => {
-        const r = e.getBoundingClientRect()
-        return [r.left, r.right, r.height]
+for (const [name, side] of Object.entries({
+  'Hedged 1:4': {
+    id: 'hedged140',
+    type: 'CE',
+    way: 1,
+    wing: 800,
+    button: 'optHedgedBtn',
+    grid: /buy one fewer 800 above those/,
+    what: 'calls',
+  },
+  'Put 1:4': {
+    id: 'put141',
+    type: 'PE',
+    way: -1,
+    wing: 900,
+    button: 'optPutBtn',
+    grid: /buy one fewer 900 below those/,
+    what: 'puts',
+  },
+}))
+  test(`${name}: its page, paper trade, buy-back and leg finder option`, async () => {
+    for (const width of [1440, 390]) {
+      const page = await open(width, 900)
+      await page.waitForFunction(() => window.__ruleApi135?.spot() > 0 && window.__rule135)
+      await page.evaluate((name) => {
+        window.setUserMode('advanced')
+        window.setMainTab('trade')
+        ;[...document.querySelectorAll('.sub132 button')]
+          .find((b) => b.textContent === name)
+          .click()
+      }, name)
+      await page.waitForSelector(`#${side.id} svg`, { timeout: 30000 })
+      const out = await page.evaluate((side) => {
+        const a = window.__ruleApi135
+        const s = window.__rule135.signal()
+        const c = window.__rule135.hedge({ spot: a.spot(), expiry: s.expiry }, side.type)
+        const text = [...document.querySelectorAll(`#${side.id} svg text`)].map((e) => {
+          const r = e.getBoundingClientRect()
+          return [r.left, r.right, r.height]
+        })
+        const box = document.querySelector(`#${side.id} svg`).getBoundingClientRect()
+        return {
+          wide: document.documentElement.scrollWidth <= window.innerWidth,
+          ends: [
+            c.at(side.way > 0 ? 0 : 1e6),
+            c.at(c.k2),
+            c.at(c.even),
+            c.at(side.way > 0 ? 1e6 : 0),
+            c.at(c.k3),
+          ],
+          want: [c.premium, c.best, 0, -c.maxLoss, -c.maxLoss],
+          inside: text.every(([l, r]) => l >= box.left - 1 && r <= box.right + 1),
+          small: Math.min(...text.map((t) => t[2])),
+          rows: document.querySelectorAll(`#${side.id} tbody tr`).length,
+        }
+      }, side)
+      assert.ok(out.wide, 'no sideways scroll at ' + width)
+      out.ends.forEach((v, i) => assert.ok(Math.abs(v - out.want[i]) < 1e-6, `payoff point ${i}`))
+      assert.ok(out.inside, 'graph labels stay inside the graph at ' + width)
+      assert.ok(out.small >= 9.5, 'graph labels are readable at ' + width + ': ' + out.small)
+      assert.equal(out.rows, 3)
+
+      await page.click(`[data-hpaper140="${side.type}"]`)
+      const trade = await page.evaluate(() => {
+        const a = window.__ruleApi135
+        const t = a.trades()[0]
+        const before = t.positions.map((p) => [p.action, p.qty])
+        const r = window.__rule135.ratio(t)
+        a.buyBack(t.id)
+        return {
+          before,
+          what: r.what,
+          wing: Math.abs(r.wing - r.sold),
+          after: t.positions.map((p) => [p.action, p.qty]),
+        }
       })
-      const box = document.querySelector('#hedged140 svg').getBoundingClientRect()
-      return {
-        wide: document.documentElement.scrollWidth <= window.innerWidth,
-        ends: [c.at(0), c.at(c.k2), c.at(c.even), c.at(1e6), c.at(c.k3)],
-        want: [c.premium, c.best, 0, -c.maxLoss, -c.maxLoss],
-        inside: text.every(([l, r]) => l >= box.left - 1 && r <= box.right + 1),
-        small: Math.min(...text.map((t) => t[2])),
-        rows: document.querySelectorAll('#hedged140 tbody tr').length,
-      }
-    })
-    assert.ok(out.wide, 'no sideways scroll at ' + width)
-    out.ends.forEach((v, i) => assert.ok(Math.abs(v - out.want[i]) < 1e-6, `payoff point ${i}`))
-    assert.ok(out.inside, 'graph labels stay inside the graph at ' + width)
-    assert.ok(out.small >= 9.5, 'graph labels are readable at ' + width + ': ' + out.small)
-    assert.equal(out.rows, 3)
-
-    await page.click('[data-hpaper140]')
-    const trade = await page.evaluate(() => {
-      const a = window.__ruleApi135
-      const t = a.trades()[0]
-      const before = t.positions.map((p) => [p.action, p.qty])
-      const r = window.__rule135.ratio(t)
-      a.buyBack(t.id)
-      return { before, wing: r.wing - r.sold, after: t.positions.map((p) => [p.action, p.qty]) }
-    })
-    assert.deepEqual(trade.before, [
-      ['BUY', 1],
-      ['SELL', 4],
-      ['BUY', 3],
-    ])
-    assert.equal(trade.wing, 800)
-    assert.deepEqual(
-      trade.after.filter((p) => p[1]),
-      [
+      assert.deepEqual(trade.before, [
         ['BUY', 1],
-        ['SELL', 1],
-      ]
-    )
+        ['SELL', 4],
+        ['BUY', 3],
+      ])
+      assert.equal(trade.wing, side.wing)
+      assert.equal(trade.what, side.what)
+      assert.deepEqual(
+        trade.after.filter((p) => p[1]),
+        [
+          ['BUY', 1],
+          ['SELL', 1],
+        ]
+      )
 
-    await page.click('[data-hload140]')
-    await page.waitForFunction(() => window.__ruleApi135.legs().length === 3, null, {
-      timeout: 20000,
-    })
-    assert.match(
-      await page.textContent('#ruleStrip135'),
-      /Before the hedge|before the hedge|adjust/
-    )
-    await page.evaluate(() => {
-      window.setMainTab('optimizer')
-      document.getElementById('optHedgedBtn').click()
-    })
-    const found = await page.evaluate(() => document.getElementById('optBody').textContent)
-    assert.match(found, /buy one fewer 800 above those|No optimizer candidate/)
-    assert.doesNotMatch(found, /Unlimited loss/i)
-    await page.close()
-  }
-})
+      await page.click(`[data-hload140="${side.type}"]`)
+      await page.waitForFunction(() => window.__ruleApi135.legs().length === 3, null, {
+        timeout: 20000,
+      })
+      assert.match(
+        await page.textContent('#ruleStrip135'),
+        side.way > 0 ? /before the hedge|adjust/i : /Breakeven rule \(puts\)/
+      )
+      // The advisor follows the tested rule, not a generic stop.
+      assert.match(
+        await page.evaluate(() => document.getElementById('mainPanel-trade').textContent),
+        new RegExp(`buy back 3 of the 4 sold ${side.what} and sell the 3 far ones`)
+      )
+      await page.evaluate((id) => {
+        window.setMainTab('optimizer')
+        document.getElementById(id).click()
+      }, side.button)
+      const found = await page.evaluate(() => document.getElementById('optBody').textContent)
+      assert.ok(side.grid.test(found) || /No optimizer candidate/.test(found))
+      assert.doesNotMatch(found, /Unlimited loss/i)
+      await page.close()
+    }
+  })
 
 test('the rule is judged on closing prices when the market is shut', async () => {
   const page = await open(1440, 900)
@@ -721,7 +758,9 @@ test('the rule is judged on closing prices when the market is shut', async () =>
     const rule = window.__rule135
     const expiry = rule.signal().expiry
     const atm = Math.floor(a.spot() / 50 + 0.5) * 50
-    const text = (id) => document.getElementById(id).textContent
+    const text = (id) =>
+      (id === 'hnow' ? document.querySelector('[data-hnow140="CE"]') : document.getElementById(id))
+        .textContent
     // good quotes for the three strikes, in the entry window
     a.live = () => false
     a.dte = (e) => (e === expiry ? 45 : 10)
@@ -731,10 +770,10 @@ test('the rule is judged on closing prices when the market is shut', async () =>
     a.depth = (k) => ({ bid: a.price(k).price - 0.5, ask: a.price(k).price + 0.5, volume: 10 })
     a.closed = () => '2027-01-01'
     rule.render()
-    const met = text('hnow140')
+    const met = text('hnow')
     a.closed = () => null
     rule.render()
-    const old = text('hnow140')
+    const old = text('hnow')
     // an open trade: a close at breakeven counts even if NIFTY is lower now
     a.paper(rule.hedge({ spot: a.spot(), expiry }), expiry)
     const t = a.trades()[0]
@@ -753,7 +792,7 @@ test('the rule is judged on closing prices when the market is shut', async () =>
   })
   assert.match(out.met, /Rule met at close/)
   assert.match(out.met, /Checked on Fri,? 1 Jan closing prices/)
-  assert.match(out.met, /next opening price can differ/)
+  assert.match(out.met, /Check again at the open/)
   assert.match(out.old, /Wait/)
   assert.match(out.old, /not the latest closing prices/)
   assert.match(out.over, /NIFTY closed at [\d,]+ on Wed,? 30 Dec, at or above breakeven/)
@@ -818,7 +857,7 @@ test('every backtest runs on NSE closes and equals its strategy card', async () 
       }
     })
   })
-  assert.equal(rows.length, 8)
+  assert.equal(rows.length, 9)
   for (const r of rows)
     r.got.forEach((value, i) => assert.ok(Math.abs(value - r.card[i]) <= 1, JSON.stringify(r)))
 
@@ -844,7 +883,7 @@ test('one click on a strategy loads the monthly expiry, its legs and the payoff 
     e.map((x) => Math.round(x.getBoundingClientRect().top))
   )
   assert.equal(new Set(tops).size, 1, 'all strategies in one row')
-  assert.equal(tops.length, 8)
+  assert.equal(tops.length, 9)
   await cards.filter({ hasText: '+300/+700' }).click()
   await page.waitForFunction(() => document.querySelectorAll('#legsBody tr').length === 2, null, {
     timeout: 20000,

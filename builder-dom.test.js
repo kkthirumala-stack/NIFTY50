@@ -1024,7 +1024,7 @@ test('round 7: split deploy pill + IV chip, risk tags, ratio, bold note prefixes
   // 7. Counter counts the rows actually displayed: top-5 set.
   assert.equal(
     el(page, '#templateCount').textContent,
-    'Showing 5 of 8 setups',
+    'Showing 5 of 9 setups',
     'unfiltered count is 40 setups'
   )
   assert.equal(el(page, '#strategyListCount').textContent, '5', 'list count is 40')
@@ -1038,7 +1038,7 @@ test('round 7: split deploy pill + IV chip, risk tags, ratio, bold note prefixes
   T.renderStrategies()
   const filteredCount = el(page, '#templateCount').textContent
   assert.ok(
-    /^Showing \d+ of 8 setups$/.test(filteredCount),
+    /^Showing \d+ of 9 setups$/.test(filteredCount),
     'filtered counter format: ' + filteredCount
   )
   const n = Number(filteredCount.match(/\d+/)[0])
@@ -1070,7 +1070,7 @@ test('round 7.1: metric sorts render one flat ranked list across all setups', as
     'Managed 1:4 Call Ratio +300/+700 (3× Stop)',
     'Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)',
     'Managed 1:4 Call Ratio Spread (3× Stop)',
-    'Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)',
+    'Put 1:4 + Buy-back at Breakeven',
   ]
   el(page, '#stratSortBy').value = 'rowPnl'
   T.renderStrategies()
@@ -1088,7 +1088,7 @@ test('round 7.1: metric sorts render one flat ranked list across all setups', as
   assert.equal(rowNames().length, 5, 'top-5 filter shows exactly five rows')
   assert.equal(
     el(page, '#templateCount').textContent,
-    'Showing 5 of 8 setups',
+    'Showing 5 of 9 setups',
     'counter counts the top-5 list'
   )
   // Win rate high→low: over the top-5 set the +300/+700 row has the
@@ -1123,7 +1123,7 @@ test('round 7.1: metric sorts render one flat ranked list across all setups', as
     'every flat row matches the name filter'
   )
   assert.ok(
-    /^Showing \d+ of 8 setups$/.test(el(page, '#templateCount').textContent),
+    /^Showing \d+ of 9 setups$/.test(el(page, '#templateCount').textContent),
     'counter counts the filtered flat list'
   )
   T.state.stratNameFilter = ''
@@ -1170,7 +1170,7 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   // Adjust87: under the global top-5 filter only the five highest-profit
   // setups are visible. The filter select composes over that top-5 set.
   assert.equal(rowNames().length, 5, 'default filter shows the top-5 set')
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 5 of 8 setups', 'default counter')
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 5 of 9 setups', 'default counter')
   // Multi-Leg (6+ legs): none of the global top-5 is a multileg structure.
   setFilter('multileg')
   let names = rowNames()
@@ -1181,17 +1181,14 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   )
   assert.equal(
     el(page, '#templateCount').textContent,
-    'Showing 0 of 8 setups',
+    'Showing 0 of 9 setups',
     'counter counts the filtered top-5'
   )
   // Credit vs debit split on netCreditTarget.
   setFilter('credit')
   names = rowNames()
   assert.equal(names.length, 4, 'credit shows 4 of the top-5 rows')
-  assert.ok(
-    names.includes('Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)'),
-    'credit CE wing shown'
-  )
+  assert.ok(names.includes('Put 1:4 + Buy-back at Breakeven'), 'the put 1:4 is a credit')
   assert.ok(
     !names.includes('Managed 1:4 Call Ratio +300/+700 (3× Stop)'),
     'the debit +300/+700 row hidden by credit'
@@ -1213,12 +1210,12 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   names = rowNames()
   assert.deepEqual(
     [...names],
-    ['Hedged 1:4 + Buy-back at Breakeven'],
-    'only the hedged row needs under ₹5 lakh'
+    ['Hedged 1:4 + Buy-back at Breakeven', 'Put 1:4 + Buy-back at Breakeven'],
+    'only the two hedged rows need under ₹5 lakh'
   )
   setFilter('highroc')
   names = rowNames()
-  assert.equal(names.length, 4, 'highroc shows 4 of the top-5 rows')
+  assert.equal(names.length, 5, 'highroc shows 5 of the top-5 rows')
   assert.ok(
     names.includes('Managed 1:4 Call Ratio +300/+700 (3× Stop)'),
     '+300/+700 shown by highroc'
@@ -1230,22 +1227,22 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   assert.ok(html().includes('No strategies match'), 'empty state shown for zero matches')
   assert.equal(
     el(page, '#templateCount').textContent,
-    'Showing 0 of 8 setups',
+    'Showing 0 of 9 setups',
     'counter counts zero'
   )
   // Composes with the name filter: the intersection, not a replacement.
   setFilter('credit')
-  T.state.stratNameFilter = 'smooth'
+  T.state.stratNameFilter = 'put 1:4'
   T.renderStrategies()
   names = rowNames()
   assert.equal(names.length, 1, 'name filter narrows the credit top-5 list: ' + names.length)
   assert.ok(
-    names.every((n) => n.toLowerCase().includes('smooth')),
+    names.every((n) => n.toLowerCase().includes('put 1:4')),
     'every row matches the name filter'
   )
   assert.ok(everyPasses(names, 'credit'), 'every row still passes the Filter select')
   assert.ok(
-    /^Showing \d+ of 8 setups$/.test(el(page, '#templateCount').textContent),
+    /^Showing \d+ of 9 setups$/.test(el(page, '#templateCount').textContent),
     'counter counts the composed filter'
   )
   T.state.stratNameFilter = ''
@@ -1267,7 +1264,7 @@ test('round 7.2: Filter select narrows the visible list and composes with name f
   el(page, '#stratSortBy').value = 'deploy'
   setFilter('all')
   assert.equal(rowNames().length, 5, 'all restores the top-5 list')
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 5 of 8 setups', 'counter restored')
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 5 of 9 setups', 'counter restored')
 })
 
 test('round 7 helpers: boldNotePrefix, rowRiskTag, deploySignal split', async () => {
@@ -1997,7 +1994,7 @@ test('round 8 figures: PR Sundar row deleted adjust70 (historical figures in Gui
     undefined,
     'PR Sundar deleted adjust70'
   )
-  assert.equal(T.allSetups().length, 8, '10 remain')
+  assert.equal(T.allSetups().length, 9, '10 remain')
 })
 
 // ── Round 8 merged from /tmp/r8-tests/pop.test.js ──
@@ -2533,11 +2530,12 @@ test('round 8 (group F): group pills narrow the list to that group; All restores
   const cases = [
     ['longrange', 0, []],
     ['pb', 0, []],
-    ['smooth', 1, ['Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)']],
+    ['smooth', 0, []],
     [
       'managed',
-      4,
+      5,
       [
+        'Put 1:4 + Buy-back at Breakeven',
         'Hedged 1:4 + Buy-back at Breakeven',
         'Managed 1:4 Call Ratio Spread (3× Stop)',
         'Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)',
@@ -2555,7 +2553,7 @@ test('round 8 (group F): group pills narrow the list to that group; All restores
     )
     assert.equal(
       el(page, '#templateCount').textContent,
-      `Showing ${count} of 8 setups`,
+      `Showing ${count} of 9 setups`,
       `${pill} counter`
     )
     assert.equal(el(page, '#strategyListCount').textContent, String(count), `${pill} list count`)
@@ -2571,22 +2569,22 @@ test('round 8 (group F): group pills narrow the list to that group; All restores
     !rowNames().includes('Long Range 1:4 Call Ratio Spread'),
     'no bucket row under the library pill'
   )
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 0 of 8 setups', 'library counter')
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 0 of 9 setups', 'library counter')
   // Group headings follow the pill: the Long Range group is empty under
   // top-5, so its heading is gone under its own pill, and the pill state
   // survives a second re-render.
-  setPill('smooth')
-  assert.ok(html().includes('Smooth Profile'), 'the Smooth row under its own pill')
+  setPill('managed')
+  assert.ok(html().includes('Managed 1:4 · 45-DTE'), 'the Managed heading under its own pill')
   assert.ok(
     !html().includes('45-DTE Range · ±1000 pts'),
-    '45-DTE heading gone under the Smooth pill'
+    '45-DTE heading gone under the Managed pill'
   )
   T.renderStrategies()
-  assert.equal(rowNames().length, 1, 'pill filter survives a second re-render')
+  assert.equal(rowNames().length, 5, 'pill filter survives a second re-render')
   // All restores everything.
   setPill('all')
   assert.equal(rowNames().length, 5, 'all restores the top-5 list')
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 5 of 8 setups', 'counter restored')
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 5 of 9 setups', 'counter restored')
   assert.equal(el(page, '#strategyListCount').textContent, '5', 'list count restored')
 })
 
@@ -2637,7 +2635,7 @@ test('round 8 (group F): Deployable Only shows only Deploy: Yes rows', async () 
   assert.ok(html().includes('No strategies match'), 'empty state shown')
   assert.equal(
     el(page, '#templateCount').textContent,
-    'Showing 0 of 8 setups',
+    'Showing 0 of 9 setups',
     'deployable counter'
   )
   // Back to all: the top-5 set returns.
@@ -2690,12 +2688,12 @@ test('round 8 (group F): pills compose with the name filter and with a metric so
   T.state.stratNameFilter = 'condor'
   T.renderStrategies()
   assert.equal(rowNames().length, 0, 'longrange + condor shows 0 of top-5 (no longrange in top-5)')
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 0 of 8 setups', 'composed counter')
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 0 of 9 setups', 'composed counter')
   T.state.stratPillFilter = 'library'
   T.state.stratNameFilter = 'fortress'
   T.renderStrategies()
   assert.equal(rowNames().length, 0, 'library + fortress shows 0 of top-5 (no library in top-5)')
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 0 of 8 setups', 'composed counter')
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 0 of 9 setups', 'composed counter')
   // managed pill: top-5 has 3 managed rows; debit filter keeps only +300/+700
   T.state.stratPillFilter = 'managed'
   T.state.stratNameFilter = ''
@@ -2706,20 +2704,20 @@ test('round 8 (group F): pills compose with the name filter and with a metric so
     ['Managed 1:4 Call Ratio +300/+700 (3× Stop)'].sort(),
     'managed + debit shows only the +300/+700 row (debit filter)'
   )
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 1 of 8 setups', 'composed counter')
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 1 of 9 setups', 'composed counter')
   // Pill + metric sort: flat list, no group headings.
   el(page, '#stratFilterBy').value = 'all'
   // longrange + rowPnl sort: no Long Range rows in top-5 flat list
   el(page, '#stratSortBy').value = 'rowPnl'
-  T.state.stratPillFilter = 'smooth'
+  T.state.stratPillFilter = 'managed'
   T.renderStrategies()
   assert.ok(
     !html().includes('Long Range · 75%+ Win'),
     'no group headings under a metric sort + pill'
   )
   const names = rowNames()
-  assert.equal(names.length, 1, 'flat list shows the Smooth row')
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 1 of 8 setups', 'counter counts 0')
+  assert.equal(names.length, 5, 'flat list shows the managed rows')
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 5 of 9 setups', 'counter counts 0')
   // deployable + metric sort: still empty
   T.state.stratPillFilter = 'deployable'
   T.renderStrategies()
@@ -2729,13 +2727,13 @@ test('round 8 (group F): pills compose with the name filter and with a metric so
     !html().includes('45-DTE Range · ±1000 pts'),
     'no group headings under deployable + metric sort'
   )
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 0 of 8 setups', 'counter counts 0')
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 0 of 9 setups', 'counter counts 0')
   // Reset: all restores the top-5 grouped layout
   el(page, '#stratSortBy').value = 'deploy'
   T.state.stratPillFilter = 'all'
   T.renderStrategies()
   assert.equal(rowNames().length, 5, 'all restores the top-5 list')
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 5 of 8 setups', 'counter restored')
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 5 of 9 setups', 'counter restored')
   // Grouped layout under top-5: only groups with visible rows show headings
   assert.ok(html().includes('Managed 1:4 · 45-DTE'), 'Managed heading under top-5')
   assert.ok(!html().includes('Library · rolling (100 trades)'), 'no Library heading under top-5')
@@ -3212,7 +3210,7 @@ test('round 9 (managed 1:4): Managed pill shows exactly the 2 rows; counter read
   assert.equal(rowNames().length, 5, 'unfiltered list shows the global top-5')
   assert.equal(
     el(page, '#templateCount').textContent,
-    'Showing 5 of 8 setups',
+    'Showing 5 of 9 setups',
     'unfiltered counter is 40 setups'
   )
   T.state.stratPillFilter = 'managed'
@@ -3224,11 +3222,12 @@ test('round 9 (managed 1:4): Managed pill shows exactly the 2 rows; counter read
       MG_D4,
       'Managed 1:4 Call Ratio +300/+700 (3× Stop)',
       'Hedged 1:4 + Buy-back at Breakeven',
+      'Put 1:4 + Buy-back at Breakeven',
     ].sort(),
     'managed pill shows the top-5 managed rows'
   )
-  assert.equal(el(page, '#templateCount').textContent, 'Showing 4 of 8 setups', 'managed counter')
-  assert.equal(el(page, '#strategyListCount').textContent, '4', 'managed list count')
+  assert.equal(el(page, '#templateCount').textContent, 'Showing 5 of 9 setups', 'managed counter')
+  assert.equal(el(page, '#strategyListCount').textContent, '5', 'managed list count')
   assert.ok(html().includes('Managed 1:4 · 45-DTE'), 'Managed section heading present')
   assert.ok(
     infoFor(page, MG_D1).includes('3× loss-only stop'),
@@ -3444,8 +3443,8 @@ test('merge: every setup has a distinct name and a visible difference strip', as
   await flush()
   const T = page.ctx.__TEST__
   const rows = T.allSetups()
-  assert.equal(rows.length, 8, '10 kept setups')
-  assert.equal(new Set(rows.map((t) => t.name)).size, 8, 'all names distinct')
+  assert.equal(rows.length, 9, '10 kept setups')
+  assert.equal(new Set(rows.map((t) => t.name)).size, 9, 'all names distinct')
   for (const t of rows) {
     assert.ok(
       typeof t.adjustShort === 'string' && t.adjustShort.length > 10,
@@ -3798,7 +3797,7 @@ test('polish (a): historical replay dropdown lists every card', async () => {
   await flush()
   const html = el(page, '#bdStrategy').innerHTML
   const options = [...html.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)]
-  assert.equal(options.length, 8, 'replay dropdown has 40 options, got ' + options.length)
+  assert.equal(options.length, 9, 'replay dropdown has 40 options, got ' + options.length)
   assert.ok(!html.includes('Canvas'), 'the removed strategies are not offered')
 })
 
@@ -3906,7 +3905,7 @@ test('polish (f): futures price is spot-derived estimate; backtest universe alig
   assert.equal(futTxt, expected, 'sim futures = spot +0.2% est. from same spot source')
   assert.ok(!futTxt.includes('24,150'), 'not the stale constant')
   // 39 card rows with fixed legs via getExtra (A1 excluded by design).
-  assert.equal(T.getExtraTemplateStrategies([]).length, 8, 'every card has fixed legs')
+  assert.equal(T.getExtraTemplateStrategies([]).length, 9, 'every card has fixed legs')
 })
 
 test('polish (g): skew ATM IV uses dashboard CE-first source', async () => {
@@ -4701,9 +4700,9 @@ test('layout6: selector lists all 40 setups grouped with measure-named figures; 
   const page = makeContext(new Map())
   runBuilder(page.ctx)
   const T = page.ctx.__TEST__
-  assert.equal(T.allSetups().length, 8, 'Showing 5 of 8 setups')
+  assert.equal(T.allSetups().length, 9, 'Showing 5 of 9 setups')
   const html = T.strategyOptionsHtml('')
-  assert.equal((html.match(/<option value="[^"]/g) || []).length, 8, '7 strategy options')
+  assert.equal((html.match(/<option value="[^"]/g) || []).length, 9, '7 strategy options')
   assert.match(html, /<optgroup label="Long Range 75%\+">/)
   assert.match(
     html,
@@ -4866,7 +4865,7 @@ test('layout8: optimizer panel has strategy + expiry selectors; expiry options c
   T.renderOptimizerControls()
   const strat = el(page, '#optStrategySelect').innerHTML
   assert.match(strat, /value="__current">Current legs/, 'current-legs option present')
-  assert.equal((strat.match(/<option value="[^"]/g) || []).length, 9, 'current + 7 setups')
+  assert.equal((strat.match(/<option value="[^"]/g) || []).length, 10, 'current + 7 setups')
   assert.match(strat, /45-DTE after full costs \(no income tax\)/, 'measure-labelled options')
   const exp = el(page, '#optExpirySelect').innerHTML
   assert.match(exp, /08-Dec-2026 \(\d+ DTE\)/, 'live expiry with DTE')
@@ -6252,7 +6251,7 @@ test('adjust7: bucket tags with counts, compact strategy tags, one info panel, l
   assert.ok(list().includes('strategy-tag strategy-list-row selected'), 'selected tag highlighted')
   // Bucket filter narrows tags; selection persists across re-renders (tab switches).
   T.setStratPill('smooth')
-  assert.equal((list().match(/class="strategy-tag /g) || []).length, 1, 'one Smooth row')
+  assert.equal((list().match(/class="strategy-tag /g) || []).length, 0, 'not in the top 5')
   T.setStratPill('all')
   T.renderStrategies()
   // Load from info panel applies legs + management wiring unchanged.
@@ -7167,7 +7166,7 @@ test('adjust19/70: IV-Rank row deleted; +700 row figures/load/advisor unchanged'
   )
   const r700 = rows.find((t) => t.name === R700)
   assert.ok(r700, '+700 row present')
-  assert.equal(T.allSetups().length, 8, 'All 10 after adjust70')
+  assert.equal(T.allSetups().length, 9, 'All 10 after adjust70')
   assert.deepEqual(
     [r700.dte45FullNet, r700.dte45Win, r700.dte45Trades, r700.dte45DD, r700.dte45Worst],
     [384172, 84.8, 33, 243768, -198670],
@@ -7630,7 +7629,7 @@ test('adjust24: paper deck fixes + find best strategy', async () => {
   T.renderPaperTrade()
   assert.ok(el(page, '#paperStartReason').textContent.length > 3, 'start reason shown')
   await T.adjust24.runFindBest()
-  assert.equal(T.adjust24.rows.length, 8, 'all ranked (adjust88 deleted excluded)')
+  assert.equal(T.adjust24.rows.length, 9, 'all ranked (adjust88 deleted excluded)')
   assert.ok(el(page, '#findBestBody').innerHTML.includes('★'), 'best highlighted')
   assert.ok(el(page, '#findBestCompare').innerHTML.includes('Top 5'), 'top5 compare')
   el(page, '#fbWin75').checked = true
@@ -7915,7 +7914,7 @@ test('adjust29: deploy gates by type — 1:4 allowed at IV share 77, defined ran
       'unlimited non-dir warning only: ' + strangle.name
     )
   const audit = T.adjust29.deployGateAudit29(mktBull)
-  assert.equal(audit.length, 8, 'all 21 gates audited (adjust70)')
+  assert.equal(audit.length, 9, 'all 21 gates audited (adjust70)')
   assert.ok(
     audit.every((r) => r.deployText && r.reason),
     'every row has gate reason'
@@ -8483,7 +8482,7 @@ test('adjust38: duplicate trades deduped, Find Best rank/load, tenor preview loa
   rankEl.value = 'profit'
   ;(rankEl._listeners.change || []).forEach((f) => f.call(rankEl, { target: rankEl }))
   await flush(30)
-  assert.equal(A.rows.length, 8, 'rank-by auto-runs ranking (adjust88)')
+  assert.equal(A.rows.length, 9, 'rank-by auto-runs ranking (adjust88)')
   assert.ok(
     el(page, '#findBestBody').innerHTML.includes('Load positions'),
     'row load buttons labelled'
@@ -8559,7 +8558,7 @@ test('adjust40: Call-OI BE both built + POP buckets sorted by backtest profit', 
     T.state.stratPillFilter = v
     T.renderStrategies()
   }
-  assert.equal(T.allSetups().length, 8, 'Showing 21 of 8 setups')
+  assert.equal(T.allSetups().length, 9, 'Showing 21 of 9 setups')
   // Call-OI BE bucket: under top-5 neither Call-OI BE row is in the visible set, so 0 rows.
   setPill('calloi')
   assert.deepEqual([...rowNames()], [], 'calloi pill is empty: that row is outside the top five')
@@ -8596,7 +8595,7 @@ test('adjust40: Call-OI BE both built + POP buckets sorted by backtest profit', 
       'Managed 1:4 Call Ratio +300/+700 (3× Stop)',
       'Managed 1:4 Call Ratio Spread (3× Stop)',
       'Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)',
-      'Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)',
+      'Put 1:4 + Buy-back at Breakeven',
     ])
     const expect = T.allSetups()
       .filter((t) => band(t) === pill && top5Names.has(t.name))
@@ -8959,7 +8958,7 @@ test('adjust48: Win >=80% + Profit bucket, others separate, bucket rows included
     'Managed 1:4 Call Ratio +300/+700 (3× Stop)',
     'Managed 1:4 Call Ratio Spread (3× Stop + Put Spread)',
     'Managed 1:4 Call Ratio Spread (3× Stop)',
-    'Smooth Profile 1:4 Call Ratio Spread + CE Wing (+1500)',
+    'Put 1:4 + Buy-back at Breakeven',
   ])
   let total = 0
   for (const pill of ['win80', 'winother']) {
@@ -9194,7 +9193,7 @@ test('adjust51: weekly strangle bucket rows, deploy No, measure label', async ()
   await flush()
   const T = page.ctx.__TEST__
   const rows = T.allSetups()
-  assert.equal(rows.length, 8, 'Showing 5 of 8 setups')
+  assert.equal(rows.length, 9, 'Showing 5 of 9 setups')
   const wk = rows.filter((t) => t.weeklyResearch)
   assert.equal(wk.length, 0, 'weekly rows removed (weekly strategies deleted adjust70)')
   assert.equal(wk.length, 0, 'weekly rows removed adjust70')
@@ -9277,7 +9276,7 @@ test('adjust52: 1:4 BE at high Call-OI wall rows + anchor kinds', async () => {
   await flush()
   const T = page.ctx.__TEST__
   const rows = T.allSetups()
-  assert.equal(rows.length, 8, 'Showing 21 of 8 setups')
+  assert.equal(rows.length, 9, 'Showing 21 of 9 setups')
   const plain = rows.find((t) => t.name === 'Call-OI BE 1:4 Call Ratio (PT50 + 3× Stop)')
   assert.equal(plain, undefined, 'plain Call-OI 1:4 deleted adjust70')
   const wing = rows.find((t) => t.name === 'Call-OI BE 1:4 + Wing Defined (3× Stop)')
@@ -9411,7 +9410,7 @@ test('adjust54: bucket list most-to-least profit + stale 44 count fixed to 50', 
   const parts = html.split('strat-group-head').slice(1)
   assert.equal(
     parts.length,
-    2,
+    1,
     'grouped buckets kept (top-5: managed, canvas, call-OI): ' + parts.length
   )
   let checked = 0
@@ -10015,10 +10014,10 @@ test('adjust68: Indian Rupees ROI ranking blueprint', async () => {
   assert.equal(roi.annFromPerTrade(-1.5, 45), -100, 'loss>=margin floored, no NaN')
   // rows: all 51 accounted, counts sum, rank order + tie-break field, deploy separate
   const rows = roi.rows()
-  assert.equal(rows.length, 8, 'all 51 cards accounted, got ' + rows.length)
+  assert.equal(rows.length, 9, 'all 51 cards accounted, got ' + rows.length)
   const counts = { DEPLOY: 0, REVIEW: 0, 'DO NOT DEPLOY': 0 }
   rows.forEach((r) => counts[r.decision]++)
-  assert.equal(counts.DEPLOY + counts.REVIEW + counts['DO NOT DEPLOY'], 8, 'counts sum')
+  assert.equal(counts.DEPLOY + counts.REVIEW + counts['DO NOT DEPLOY'], 9, 'counts sum')
   const ranked = rows.filter((r) => r.rank)
   ranked.forEach((r, i) => assert.equal(r.rank, i + 1))
   for (let i = 1; i < ranked.length; i++)
@@ -10104,7 +10103,7 @@ test('adjust69: rank total/investment/% all strategies + not-required list', asy
   vm.runInContext(src.slice(lateStart + '<script>'.length, lateEnd), page.ctx)
   const roi = page.ctx.__roi68
   const rows = roi.rows()
-  assert.equal(rows.length, 8)
+  assert.equal(rows.length, 9)
   const byTotal = roi.sortRows69(rows.slice(), 'total').filter((r) => r.displayRank69)
   for (let i = 1; i < byTotal.length; i++)
     assert.ok(byTotal[i - 1].profit >= byTotal[i].profit, 'total desc')
@@ -10139,7 +10138,7 @@ test('adjust69: rank total/investment/% all strategies + not-required list', asy
   )
   const counts = { DEPLOY: 0, REVIEW: 0, 'DO NOT DEPLOY': 0 }
   rows.forEach((r) => counts[r.decision]++)
-  assert.equal(counts.DEPLOY + counts.REVIEW + counts['DO NOT DEPLOY'], 8)
+  assert.equal(counts.DEPLOY + counts.REVIEW + counts['DO NOT DEPLOY'], 9)
   roi.render()
   await flush(2)
   const sum = String(page.ctx.document.getElementById('roiSummary68').innerHTML)
@@ -10201,8 +10200,8 @@ test('adjust70: 30 not-required deleted, 21 remain, saved deleted-name paper tra
   await flush()
   const T = page.ctx.__TEST__
   const names = T.allSetups().map((t) => t.name)
-  assert.equal(names.length, 8, '7 remain')
-  assert.equal(new Set(names).size, 8, 'names distinct')
+  assert.equal(names.length, 9, '7 remain')
+  assert.equal(new Set(names).size, 9, 'names distinct')
   const deleted = [
     'Call-OI BE 1:5 Call Ratio (PT50 + 3× Stop)',
     'Call-OI BE 1:4 Call Ratio (PT50 + 3× Stop)',
@@ -10231,12 +10230,12 @@ test('adjust70: 30 not-required deleted, 21 remain, saved deleted-name paper tra
   })
   assert.equal(
     Object.values(fam).reduce((a, b) => a + b, 0),
-    8,
+    9,
     'family counts sum'
   )
   // backtest selector / Day-by-Day universe: 20 cards + 1 variant, A1 excluded
   const extra = T.getExtraTemplateStrategies([])
-  assert.equal(extra.length, 8, 'every card can be replayed')
+  assert.equal(extra.length, 9, 'every card can be replayed')
   for (const n of deleted)
     assert.ok(!extra.some((s) => s.name === n), 'deleted absent from backtest universe: ' + n)
   // stored figures unchanged spot-checks
@@ -10333,11 +10332,11 @@ test('adjust71: compact list accordion + all-trades + clear adjustments with Loa
   )
   await page.ctx.__allTrades71.run()
   const at = page.ctx.__allTrades71
-  assert.equal(at.perStrategy.length, 8, '10 cards universe (9 replay + A1 stored)')
+  assert.equal(at.perStrategy.length, 9, '10 cards universe (9 replay + A1 stored)')
   const cardTrades = at.perStrategy.filter((x) => !x.isVariant).reduce((a, x) => a + x.trades, 0)
   const varTrades = at.perStrategy.filter((x) => x.isVariant).reduce((a, x) => a + x.trades, 0)
   assert.equal(at.rows.length, cardTrades + varTrades, 'trade count = sum per-row')
-  assert.ok(cardTrades === 766 && varTrades === 0, '9 replay cards, no variant trades')
+  assert.ok(cardTrades === 832 && varTrades === 0, '9 replay cards, no variant trades')
   const total = at.rows.reduce((a, r) => a + r.tr.pnl, 0)
   const perSum = at.perStrategy.reduce((a, x) => a + x.total, 0)
   assert.ok(Math.abs(total - perSum) < 0.01, 'P&L sum matches per-strategy totals')
@@ -10444,7 +10443,7 @@ test('adjust72: all-trades window named + full-history default, margin bases, Sh
   T.renderStrategies()
   assert.equal(
     el(page, '#templateCount').textContent,
-    'Showing 5 of 8 setups',
+    'Showing 5 of 9 setups',
     'header unfiltered (global top-5)'
   )
   // margin basis labels in expanded detail
@@ -10469,10 +10468,10 @@ test('adjust72: all-trades window named + full-history default, margin bases, Sh
   assert.equal(st.obs, obs.length, 'obs count named')
   await page.ctx.__allTrades71.run()
   const at = page.ctx.__allTrades71
-  assert.equal(at.rows.length, 766, 'full-history rows reconcile live repo CSV (489 obs, 98/row)')
+  assert.equal(at.rows.length, 832, 'full-history rows reconcile live repo CSV (489 obs, 98/row)')
   assert.equal(
     Math.round(at.rows.reduce((a, r) => a + r.tr.pnl, 0)),
-    6146449,
+    6200322,
     'full-history total reconcile live repo CSV (adjust95 actual 46/47-DTE entry pricing; was 2261389 at nominal 45)'
   )
   assert.ok(
@@ -10481,7 +10480,7 @@ test('adjust72: all-trades window named + full-history default, margin bases, Sh
   )
   assert.ok(el(page, '#allTradesSettings72').innerHTML.includes(obs.at(-1).iso), 'data as-of named')
   assert.ok(
-    el(page, '#allTradesSummary71').innerHTML.includes('about 96 trades/row'),
+    el(page, '#allTradesSummary71').innerHTML.includes('about 92 trades/row'),
     'trades/row named'
   )
   assert.ok(el(page, '#allTradesSummary71').innerHTML.includes('sums match'), 'sums match full')
@@ -10548,9 +10547,9 @@ test('adjust73: backtest ALL vs INDIVIDUAL mode, per-strategy summary, every-tra
   // run ALL
   await page.ctx.__btMode73.runAll()
   const at = page.ctx.__allTrades71
-  assert.equal(at.rows.length, 766, 'all trades full history live repo CSV')
+  assert.equal(at.rows.length, 832, 'all trades full history live repo CSV')
   const perHtml = el(page, '#btPerStrat73').innerHTML
-  assert.equal((perHtml.match(/data-btstrat73=/g) || []).length, 8, 'every card has a row')
+  assert.equal((perHtml.match(/data-btstrat73=/g) || []).length, 9, 'every card has a row')
   assert.ok(perHtml.includes('Managed 1:4 Call Ratio +300/+700'), 'managed row')
   assert.ok(perHtml.includes('18,55,810'), 'saved model total beside computed')
   assert.ok(!perHtml.includes('Canvas'), 'removed strategies absent')
@@ -10673,13 +10672,13 @@ test('adjust74: history provenance, source counts, quotes-only merge guard, dyna
   assert.equal(st.srcCounts74.carried, 2, 'carried counted')
   await page.ctx.__allTrades71.run()
   const at = page.ctx.__allTrades71
-  assert.equal(at.rows.length, 766, '686 trades live universe (9 replay rows x 98)')
+  assert.equal(at.rows.length, 832, '686 trades live universe (9 replay rows x 98)')
   const setHtml = el(page, '#allTradesSettings72').innerHTML
   assert.ok(setHtml.includes('data source:'), 'source named')
   assert.ok(setHtml.includes('487 observed + 2 carried'), 'source counts named')
   assert.ok(setHtml.includes('option-history quotes only'), 'quotes-only named')
   const sumHtml = el(page, '#allTradesSummary71').innerHTML
-  assert.ok(sumHtml.includes('about 96 trades/row'), 'dynamic trades/row')
+  assert.ok(sumHtml.includes('about 92 trades/row'), 'dynamic trades/row')
   assert.ok(sumHtml.includes('these are estimates and do not match'), 'estimates named')
   // custom full-span is not Full history
   page.ctx.document.getElementById('btPeriod').value = 'custom'
@@ -11354,7 +11353,7 @@ test('adjust83: detail under clicked row, simulator trade load, pills, not-run/n
   assert.equal(el(page, '#scenarioEndDate').value, '2025-02-18', 'expiry survives organize')
   await page.ctx.__allTrades71.run()
   const at = page.ctx.__allTrades71
-  assert.equal(at.rows.length, 766, 'all rows')
+  assert.equal(at.rows.length, 832, 'all rows')
   el(page, '#allTradesStrategy71').value = 'Managed 1:4 Call Ratio +300/+700 (3× Stop)'
   at.render()
   const sum = el(page, '#allTradesSummary71').innerHTML
@@ -12121,7 +12120,7 @@ test('adjust85: weekly measure never 45-DTE, deploy win/profit gate named measur
   const rows45 = T.dashboardStoredRows('stored45')
   assert.equal(
     rows45.length,
-    8,
+    9,
     'adjust93 dashboard stored45 exactly 7 kept rows: ' + rows45.length
   )
   assert.ok(
@@ -13163,16 +13162,19 @@ test('adjust88: backtest audit — deleted rows out of every universe, CSV negat
   page.ctx.document.getElementById('btEndDate').value = obs.at(-1).iso
   await page.ctx.__allTrades71.run()
   const at = page.ctx.__allTrades71
-  assert.equal(at.perStrategy.length, 8, '10 cards')
-  assert.equal(at.rows.length, 766, '686 computed trades')
+  assert.equal(at.perStrategy.length, 9, '10 cards')
+  assert.equal(at.rows.length, 832, '686 computed trades')
   assert.equal(
     Math.round(at.rows.reduce((a, r) => a + r.tr.pnl, 0)),
-    6146449,
+    6200322,
     'computed total adjust95 actual-tenor (stored unchanged)'
   )
   assert.ok(
-    at.perStrategy.every((x) => x.isVariant || x.trades === (/^Hedged/.test(x.name) ? 80 : 98)),
-    '98 a row; the hedged rule skips 18 entries whose breakeven is out of range'
+    at.perStrategy.every(
+      (x) =>
+        x.isVariant || x.trades === (/^Hedged/.test(x.name) ? 80 : /^Put/.test(x.name) ? 66 : 98)
+    ),
+    '98 a row; the two hedged rules skip entries without the breakeven or credit they need'
   )
   const deleted = [
     'Multi-Tier Fortress 12-Leg (POP >92%)',
@@ -13185,7 +13187,7 @@ test('adjust88: backtest audit — deleted rows out of every universe, CSV negat
     assert.ok(!at.perStrategy.some((x) => x.name === d), 'deleted absent all-trades ' + d)
   // Find Best ranks exactly 10, no deleted
   const fb = await page.ctx.__adjust24.runFindBest()
-  assert.equal(fb.length, 8, 'Find Best lists every card')
+  assert.equal(fb.length, 9, 'Find Best lists every card')
   for (const d of deleted)
     assert.ok(!fb.some((r) => r.t.name === d), 'deleted absent FindBest ' + d)
   // selectors: btSelect25 + btModeSelect73 + btCustomStrategy contain no deleted
@@ -13576,7 +13578,7 @@ test('adjust94 year filter cumulative payoff', async () => {
   page.ctx.document.getElementById('btEndDate').value = obs.at(-1).iso
   await page.ctx.__allTrades71.run()
   const at = page.ctx.__allTrades71
-  assert.equal(at.rows.length, 766, '686 no variant')
+  assert.equal(at.rows.length, 832, '686 no variant')
   assert.ok(
     at.perStrategy.every((x) => !x.isVariant),
     'no variant rows'
@@ -13685,17 +13687,17 @@ test('adjust95 study guide, unique subtotal, PB warning, search commas, detailPo
   page.ctx.document.getElementById('btEndDate').value = obs.at(-1).iso
   await page.ctx.__allTrades71.run()
   const at = page.ctx.__allTrades71
-  assert.equal(at.rows.length, 766, '686 all rows')
+  assert.equal(at.rows.length, 832, '686 all rows')
   assert.equal(
     at.state.unique95.trades,
-    766,
+    832,
     'every row runs its own rules, so none are duplicates'
   )
-  assert.equal(at.state.unique95.structures, 8, '7 unique structures')
+  assert.equal(at.state.unique95.structures, 9, '7 unique structures')
   assert.equal(at.state.unique95.dupNames.length, 0, 'no duplicate rows')
   const sum = el(page, '#allTradesSummary71').innerHTML
   assert.ok(
-    sum.includes('Unique-structures subtotal') && sum.includes('8 unique structures'),
+    sum.includes('Unique-structures subtotal') && sum.includes('9 unique structures'),
     'unique in summary'
   )
   assert.ok(sum.includes('PROFIT BREAKOUT HEDGE FAILED ITS RE-TEST'), 'PB warning in summary')
@@ -14399,7 +14401,7 @@ test('adjust118: stale hidden plain Managed restored; counts consistent', async 
   runBuilder(page.ctx)
   await flush()
   const T = page.ctx.__TEST__
-  assert.equal(T.allSetups().length, 8, 'ROI/backtest universe back to 10')
+  assert.equal(T.allSetups().length, 9, 'ROI/backtest universe back to 10')
   assert.ok(
     T.allSetups().some((t) => t.name === 'Managed 1:4 Call Ratio Spread (3× Stop)'),
     'plain Managed present'

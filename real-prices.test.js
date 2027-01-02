@@ -7,6 +7,7 @@ const { execFileSync } = require('node:child_process')
 
 const html = fs.readFileSync(path.join(__dirname, 'Nifty_Strategy_Builder.html'), 'utf8')
 const hedged = JSON.parse(/window\.__HEDGED140=(\{.*?\});\n/.exec(html)[1])
+const puts = JSON.parse(/window\.__PUT141=(\{.*?\});\n/.exec(html)[1])
 const shown = JSON.parse(/window\.__REAL134=(\{.*?\});\n/.exec(html)[1])
 
 test('real-price panel figures come from the research script', (t) => {
@@ -75,7 +76,7 @@ test('real-price panel figures come from the research script', (t) => {
       /dte45FullNet: (-?\d+), dte45Win: ([\d.]+), dte45Trades: (\d+), dte45DD: (\d+), dte45Worst: (-?\d+), dte45T: (-?[\d.]+)/g
     ),
   ].map((m) => m.slice(1).map(Number).join())
-  const real = [...Object.values(out.current), hedged.card].map(({ all: a }) =>
+  const real = [...Object.values(out.current), hedged.card, puts.card].map(({ all: a }) =>
     [a.total, a.win, a.n, a.drawdown, a.worst, a.t].join()
   )
   assert.deepEqual(cards.sort(), real.sort())
@@ -206,31 +207,22 @@ test('the hedged 1:4 shows its study, and the site engine gives the same rupees'
     if (e.code === 'ENOENT') return t.skip('python3 is not installed')
     throw e
   }
-  assert.deepEqual(hedged, out)
+  assert.deepEqual(hedged, out.calls)
+  assert.deepEqual(puts, out.puts)
+  // What the page says about the puts.
+  assert.ok(out.puts.weekly.t_expiry < 2 && out.puts.card.all.t < 2, 'not proven')
+  assert.ok(Object.values(out.puts.weekly.years).every(([, total]) => total > 0))
   const zlib = require('node:zlib')
   const B = require('./backtest-core.js')
   const packed = fs.readFileSync(path.join(__dirname, 'history', 'nifty-option-history.csv.gz'))
   const csv = B.parseCsv(zlib.gunzipSync(packed).toString(), undefined, { everyClose: true })
   const real = B.realHistory(csv.observations, csv.optionQuotes)
-  const rule = {
-    legs: [
-      ['BUY', 'CE', 300, 1],
-      ['SELL', 'CE', 700, 4],
-      ['BUY', 'CE', 1500, 3],
-    ],
-    evenRange: [0.035, 0.05],
-  }
   const same = (trades, want, name) => {
     const pnl = trades.map((x) => x.pnl)
     assert.equal(pnl.length, want.all.n, name)
     assert.ok(Math.abs(pnl.reduce((a, b) => a + b, 0) - want.all.total) < 2, name + ' total')
     assert.ok(Math.abs(Math.min(...pnl) - want.all.worst) < 2, name + ' worst')
   }
-  const card = real.expiries
-    .map((expiry) => B.realTrade(real, { ...rule, expiry, buyBack: true }))
-    .filter(Boolean)
-  same(card, out.card, 'card')
-  assert.equal(card.filter((x) => x.boughtBackOn).length, out.card.bought_back)
   // Every week: the first close of each week, in the monthly expiry nearest 45 days.
   const days = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5
   const first = new Map()
@@ -245,23 +237,39 @@ test('the hedged 1:4 shows its study, and the site engine gives the same rupees'
       .sort((a, b) => Math.abs(days(d, a) - 45) - Math.abs(days(d, b) - 45))[0]
     return near && (near !== last || days(d, near) >= 31) ? [[d, near]] : []
   })
-  for (const [name, buyBack] of [
-    ['weekly', true],
-    ['alone', false],
+  const shape = (type, near, far, last) => [
+    ['BUY', type, near, 1],
+    ['SELL', type, far, 4],
+    ['BUY', type, last, 3],
+  ]
+  for (const [side, rule] of [
+    ['calls', { legs: shape('CE', 300, 700, 1500), evenRange: [0.035, 0.05] }],
+    ['puts', { legs: shape('PE', -300, -900, -1800), evenRange: [0, 1] }],
   ]) {
-    const trades = entries
-      .map(([d, expiry]) =>
-        B.realTrade(real, { ...rule, expiry, entryDte: days(d, expiry), buyBack })
-      )
-      .filter((x, i) => x && x.entry === entries[i][0])
-    same(trades, out[name], name)
-    if (buyBack) {
-      const back = trades.filter((x) => x.boughtBackOn)
-      assert.equal(back.length, out.weekly.bought_back)
-      assert.ok(
-        back.every((x) => x.pnl < 0),
-        'the page says every one of those lost'
-      )
+    const want = out[side]
+    const card = real.expiries
+      .map((expiry) => B.realTrade(real, { ...rule, expiry, buyBack: true }))
+      .filter(Boolean)
+    same(card, want.card, side + ' card')
+    assert.equal(card.filter((x) => x.boughtBackOn).length, want.card.bought_back)
+    for (const [name, buyBack] of [
+      ['weekly', true],
+      ['alone', false],
+    ]) {
+      const trades = entries
+        .map(([d, expiry]) =>
+          B.realTrade(real, { ...rule, expiry, entryDte: days(d, expiry), buyBack })
+        )
+        .filter((x, i) => x && x.entry === entries[i][0])
+      same(trades, want[name], `${side} ${name}`)
+      if (buyBack) {
+        const back = trades.filter((x) => x.boughtBackOn)
+        assert.equal(back.length, want.weekly.bought_back)
+        assert.ok(
+          back.every((x) => x.pnl < 0),
+          'the page says every one of those lost'
+        )
+      }
     }
   }
 })

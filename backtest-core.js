@@ -525,19 +525,23 @@
     return { days, spot, traded, quotes, expiries, monthly, first: days[0], last: days.at(-1) }
   }
 
-  // Breakeven of 1 call bought and n sold higher, with any calls bought above them.
-  // legs: { action, strike, qty, entry }
+  // Is this option further from the money than that one? Calls go up, puts down.
+  const beyond = (leg, than) => (leg.type === 'PE' ? -1 : 1) * (leg.strike - than.strike) > 0
+  // Breakeven of 1 option bought and n sold further out, with any bought beyond them.
+  // legs: { action, type, strike, qty, entry }
   function ratioBreakeven(legs) {
     const sold = legs.find((l) => l.action === 'SELL')
-    const low = legs.find((l) => l.action === 'BUY' && l.strike < sold.strike)
+    const near = legs.find((l) => l.action === 'BUY' && beyond(sold, l))
     const credit = legs.reduce((n, l) => n + (l.action === 'BUY' ? -1 : 1) * l.entry * l.qty, 0)
-    return { credit, at: sold.strike + (credit + sold.strike - low.strike) / (sold.qty - 1) }
+    const away = (credit + Math.abs(sold.strike - near.strike)) / (sold.qty - 1)
+    return { credit, at: sold.strike + (sold.type === 'PE' ? -away : away) }
   }
-  // Is the breakeven, before any hedge, this far above the spot price?
+  // A net credit, and a breakeven, before any hedge, this far from the spot price?
   function ratioInRange(legs, spot, [low, high]) {
     const sold = legs.find((l) => l.action === 'SELL')
-    const { credit, at } = ratioBreakeven(legs.filter((l) => l.strike <= sold.strike))
-    return credit > 0 && at / spot - 1 >= low && at / spot - 1 <= high
+    const { credit, at } = ratioBreakeven(legs.filter((l) => !beyond(l, sold)))
+    const gap = (sold.type === 'PE' ? -1 : 1) * (at / spot - 1)
+    return credit > 0 && ratioBreakeven(legs).credit > 0 && gap >= low && gap <= high
   }
 
   const grid50 = (x) => Math.floor(x / 50 + 0.5) * 50
@@ -569,14 +573,15 @@
     const sign = (l) => (l.action === 'BUY' ? 1 : -1)
     // Judged before the hedge: a hedge moves breakeven closer.
     if (spec.evenRange && !ratioInRange(book, real.spot.get(entry), spec.evenRange)) return null
-    let even = spec.buyBack ? ratioBreakeven(book).at : Infinity
+    let even = spec.buyBack ? ratioBreakeven(book).at : null
+    const down = book[0].type === 'PE'
     if (spec.buyBack) {
       // The calls bought back, and the hedge sold with them, are lines of their own.
       const i = book.findIndex((l) => l.action === 'SELL')
       const sold = book[i]
       book.splice(i, 1, { ...sold, qty: 1 }, { ...sold, qty: sold.qty - 1, early: true })
       book.forEach((l) => {
-        if (l.action === 'BUY' && l.strike > sold.strike) l.early = true
+        if (l.action === 'BUY' && beyond(l, sold)) l.early = true
       })
     }
     // One order for lines with the same strike and side.
@@ -663,7 +668,7 @@
           ...(spec.buyBack ? { boughtBackOn } : {}),
         }
       }
-      if (spot >= even) {
+      if (even !== null && (down ? spot <= even : spot >= even)) {
         const now = book.filter((l) => l.early)
         paid += cost(
           now.map((l) => flip(l, prices[book.indexOf(l)])),
@@ -671,7 +676,7 @@
         )
         now.forEach((l) => (l.closed = prices[book.indexOf(l)]))
         boughtBackOn = iso
-        even = Infinity
+        even = null
       }
       if (!rule) continue
       const w = rule.when || {},
@@ -2588,6 +2593,7 @@
     realMark,
     realHistory,
     realTrade,
+    beyond,
     ratioBreakeven,
     ratioInRange,
     quotesFromSnapshots,
