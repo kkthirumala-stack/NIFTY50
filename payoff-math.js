@@ -3515,6 +3515,26 @@
   }
   // Chain age label: never call a weekend/cached chain "live".
   // ts: NSE "04-Dec-2026 15:40:14" or ISO/date; now: Date/ms (injectable).
+  /* The day whose closing prices this NSE timestamp carries, as YYYY-MM-DD, but
+     only when the market is shut and no later session has closed since. NSE
+     holidays are not listed here, so after one this returns null. */
+  function sessionClose(ts, now) {
+    const m = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})(?:[ ,]+(\d{1,2}):(\d{2}))?/.exec(
+      String(ts || '').trim()
+    )
+    if (!m) return null
+    if (m[4] && Number(m[4]) * 60 + Number(m[5]) < 930) return null // taken during the session
+    const day = Date.parse(`${m[1]} ${m[2]} ${m[3]} UTC`)
+    if (!Number.isFinite(day)) return null
+    const ist = (now instanceof Date ? now.getTime() : Number(now) || Date.now()) + 5.5 * 3600000
+    const weekday = (ms) => ![0, 6].includes(new Date(ms).getUTCDay())
+    const mins = Math.floor((ist % 86400000) / 60000)
+    let last = Math.floor(ist / 86400000) * 86400000
+    if (weekday(last) && mins >= 555 && mins < 930) return null // open now
+    if (mins < 930) last -= 86400000
+    while (!weekday(last)) last -= 86400000
+    return day === last ? new Date(day).toISOString().slice(0, 10) : null
+  }
   function chainAgeLabel(ts, now) {
     const raw = String(ts || '').trim()
     if (!raw) return { label: 'chain time unknown — not labelled live', stale: true, ageMin: null }
@@ -5130,6 +5150,7 @@
     quoteBounds,
     isStaleQuote,
     chainAgeLabel,
+    sessionClose,
     chainFreshness105,
     chainFromSnapshot,
     markValue,

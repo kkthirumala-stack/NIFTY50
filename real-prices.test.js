@@ -265,3 +265,19 @@ test('the hedged 1:4 shows its study, and the site engine gives the same rupees'
     }
   }
 })
+
+test('closing prices count for the rule only when they are the latest close', () => {
+  const { sessionClose } = require('./payoff-math.js')
+  const at = (ts, now) => sessionClose(ts, new Date(now + '+05:30'))
+  const friday = '01-Jan-2027 15:30:00'
+  assert.equal(at(friday, '2027-01-01T15:30:00'), '2027-01-01', 'straight after the close')
+  assert.equal(at(friday, '2027-01-03T12:00:00'), '2027-01-01', 'all weekend')
+  assert.equal(at(friday, '2027-01-04T09:14:00'), '2027-01-01', 'until Monday opens')
+  assert.equal(at(friday, '2027-01-04T09:15:00'), null, 'not while the market is open')
+  assert.equal(at(friday, '2027-01-04T15:30:00'), null, 'Monday has closed since')
+  assert.equal(at('01-Jan-2027', '2027-01-02T10:00:00'), '2027-01-01', 'a saved daily close')
+  assert.equal(at('01-Jan-2027 14:59:00', '2027-01-02T10:00:00'), null, 'taken mid-session')
+  assert.equal(at('04-Jan-2027 15:30:00', '2027-01-02T10:00:00'), null, 'a future stamp')
+  for (const bad of ['', null, 'not-a-date', '2027-01-01'])
+    assert.equal(at(bad, '2027-01-02T10:00:00'), null)
+})

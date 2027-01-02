@@ -12339,7 +12339,16 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
       const ruleLegs135 = (c, expiry) => [createLeg('BUY', 'CE', c.k1, 1, expiry), createLeg('SELL', 'CE', c.k2, c.n, expiry), ...(c.k3 ? [createLeg('BUY', 'CE', c.k3, c.n - 1, expiry)] : [])];
       window.__ruleApi135 = {
         legs: () => state.legs.map((l) => ({ ...l, expiry: legExpiry(l) })), spot: () => getSpot(), lot: () => number($('#lotSize').value) || 65, expiries: () => state.expiries || [], dte: (e) => expiryDte(e),
-        live: () => chainIsLive(), price: (strike, expiry) => entryPriceFor({ type: 'CE', action: 'BUY', strike, qty: 1, expiry }),
+        live: () => chainIsLive(),
+        // the day these closing prices belong to, or null when they are not the latest close
+        closed: (expiry) => {
+          const own = expiry && expiry !== state.expiry ? state.chainByExpiry[expiry]?.payload : state.chain;
+          const days = [state.chain, own].map((x) => PayoffMath.sessionClose(x?.records?.timestamp, new Date()));
+          return days[0] && days[0] === days[1] ? days[0] : null;
+        },
+        // NIFTY closes after a day: [[day, close], ...]
+        closesAfter: (day) => { const h = window.__real137; return h ? h.days.filter((d) => d > day).map((d) => [d, h.spot.get(d)]) : []; },
+        price: (strike, expiry) => entryPriceFor({ type: 'CE', action: 'BUY', strike, qty: 1, expiry }),
         depth: (strike, expiry) => { const q = optionQuoteFor({ type: 'CE', action: 'BUY', strike, qty: 1, expiry }); return q ? { bid: Number(q.buyPrice1) || 0, ask: Number(q.sellPrice1) || 0, volume: Number(q.totalTradedVolume) || 0 } : null; },
         closes: () => { const h = window.__real137; return h ? h.days.map((d) => h.spot.get(d)) : []; },
         margin: (c) => PayoffMath.estimateMargin([['BUY', c.k1, 1, c.prices[0]], ['SELL', c.k2, c.n, c.prices[1]], ...(c.k3 ? [['BUY', c.k3, c.n - 1, c.prices[2]]] : [])].map(([action, strike, qty, entryPrice]) => ({ action, type: 'CE', strike, qty, entryPrice })), getSpot(), number($('#lotSize').value) || 65).totalMargin,
@@ -16182,7 +16191,7 @@ html body.rail76 #ux32HelpFloat::before,html body.rail76 .ux32-help::before{cont
           const loaded = active === t.name ? '<span class="tag-loaded">LOADED</span>' : '';
           const riskFlag = String(t.risk || '').toLowerCase() === 'unlimited'
             ? '<span class="strategy-risk-flag" role="note" title="Unlimited loss exposure: inspect the payoff, size conservatively, and use a defined-risk alternative when appropriate">UNLIMITED LOSS</span>'
-            : t.cardNote ? `<span class="strategy-risk-flag" role="note" title="The figure above uses one lucky entry day a month. This is the same rule entered on the first trading day of every week.">PAPER TRADE FIRST</span>` : '';
+            : t.cardNote ? `<span class="strategy-risk-flag" role="note" title="The figure above uses one lucky entry day a month. This is the same rule entered on the first trading day of every week.">PAPER FIRST</span>` : '';
           const pd55 = perDay55(t);
           const isBest55 = best55 && best55.name === t.name;
           const pdHtml55 = pd55 ? `<span class="${pd55.perDay >= 0 ? 'pos' : 'neg'}" style="font-weight:800;" title="Stored avg profit/day = stored total / trades / ${pd55.hold}d hold (${pd55.measure}); per set, overlapping entries multiply capital">${isBest55 ? (best55.deployable ? '★ BEST PER-DAY ' : '★ BEST PER-DAY (not deployable today) ') : ''}${pd55.perDay >= 0 ? '+' : ''}${formatMoney(Math.round(pd55.perDay))}/day</span>` : '';
@@ -35047,20 +35056,21 @@ window.__OPT138={"shapes":{"0/400/2/0":[106,73.6,-47010,-48831,5723,[15210,19523
   }
   function ist(){var p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).split(':');return Number(p[0])*60+Number(p[1])}
   var nearClose=function(){return api().live()&&ist()>=915};
+  var dayName=function(iso){return new Date(iso+'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})};
   // ---- state from the builder ----
   function signal(){
     var a=api();if(!a)return null;
     var spot=a.spot(),list=a.expiries(),exp=pick(list,a.dte);
     if(!(spot>0)||!exp)return {wait:'Waiting for the option chain'};
-    var days=a.dte(exp),live=a.live(),lot=a.lot(),timely=days>=DAYS[0]&&days<=DAYS[1];
+    var days=a.dte(exp),live=a.live(),closed=live?null:a.closed(exp),lot=a.lot(),timely=days>=DAYS[0]&&days<=DAYS[1];
     a.need(exp);
-    return {spot:spot,expiry:exp,days:days,live:live,timely:timely,cards:SHAPES.map(function(s){
+    return {spot:spot,expiry:exp,days:days,live:live,closed:closed,timely:timely,cards:SHAPES.map(function(s){
       var atm=Math.floor(spot/50+0.5)*50,p=a.price(atm+s[1],exp),q=a.price(atm+s[2],exp);
       if(!p||!q||!(p.price>0)||!(q.price>0))return {name:s[0],none:true};
       var c=check(s,spot,p.price,q.price,lot);c.model=p.modeled||q.modeled;
-      c.state=c.why?'skip':!timely||!live||c.model?'wait':'take';
+      c.state=c.why?'skip':!timely||!live&&!closed||c.model?'wait':'take';
       c.note=c.why?c.why:!timely?(days>DAYS[1]?'passes, but '+days+' days is too early; enter at 38–52 days':'passes, but '+days+' days is too late; enter at 38–52 days')
-        :c.model?'passes on estimated prices; wait for real quotes':!live?'passes at the last close; check again in market hours':'passes every check';
+        :c.model?'passes on estimated prices; wait for real quotes':closed?'passes at the '+dayName(closed)+' close':!live?'these prices are not the latest close; refresh':'passes every check';
       return c;
     })};
   }
@@ -35108,7 +35118,7 @@ window.__OPT138={"shapes":{"0/400/2/0":[106,73.6,-47010,-48831,5723,[15210,19523
   }
   // the entry checks for one position, as [pass, text]; pass is null when unknown
   function checks(c,s){
-    var a=api(),out=[[s.timely,s.days+' days to the monthly expiry; the rule enters at 38 to 52'],[s.live,s.live?'Prices are live':'Market closed: these are the last closing prices'],[true,'Breakeven is '+(c.gap*100).toFixed(1)+'% above NIFTY, inside 3.5% to 5%']];
+    var a=api(),out=[[s.timely,s.days+' days to the monthly expiry; the rule enters at 38 to 52'],[s.live||!!s.closed,s.live?'Prices are live':s.closed?'Checked on '+dayName(s.closed)+' closing prices, as in the past tests':'These are not the latest closing prices; press Refresh NSE data'],[true,'Breakeven is '+(c.gap*100).toFixed(1)+'% above NIFTY, inside 3.5% to 5%']];
     if(c.model)out.push([false,'A price here is an estimate; wait for a real quote']);
     var cost=0,thin=false,known=true;
     c.strikes.forEach(function(k,i){var d=a.depth(k,s.expiry),q=[1,c.n,c.n-1][i];if(!d||!(d.bid>0)||!(d.ask>0))known=false;else cost+=(d.ask-d.bid)/2*q*a.lot();if(d&&!(d.volume>0))thin=true});
@@ -35122,13 +35132,15 @@ window.__OPT138={"shapes":{"0/400/2/0":[106,73.6,-47010,-48831,5723,[15210,19523
     for(var i=1;i<21;i++)v+=Math.pow(Math.log(w[i]/w[i-1]),2);v=Math.sqrt(v/20*252);
     return {trend:t<-0.01?'falling':t>0.01?'rising':'flat',t:t,vol:v<0.10?'calm':v>0.13?'rough':'normal',v:v};
   }
+  function badge(st,s){return '<span class="sig135 '+st+'">'+(st==='take'?s.closed?'Rule met at close':'Rule met':st==='skip'?'Skip':'Wait')+'</span>'}
+  function atOpen(st,s){return st==='take'&&s.closed?'<p class="muted">The next opening price can differ. Check this again before you order.</p>':''}
   function bestCard(c,s){
     if(!c)return '<p class="muted">No position passes the rule and your limits right now.</p>';
     var st=state(c,s),mark=function(p){return p===true?'<span class="take" aria-label="Yes">✓</span>':p===false?'<span class="skip" aria-label="No">✕</span>':'<span class="muted" aria-label="Unknown">–</span>'};
-    return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>Best position now</strong><span class="sig135 '+st+'">'+(st==='take'?'Rule met':'Wait')+'</span></div>'
+    return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>Best position now</strong>'+badge(st,s)+'</div>'
       +'<p class="pos138">'+legsText(c)+'</p>'
       +'<dl class="facts138"><div><dt>Premium collected</dt><dd>'+(c.model?'~':'')+money(c.premium)+'</dd></div><div><dt>Best case</dt><dd class="positive">'+money(c.best)+'</dd></div><div><dt>Breakeven</dt><dd>'+num(c.even)+'</dd></div><div><dt>Above NIFTY</dt><dd>'+num(c.even-s.spot)+' points</dd></div><div><dt>Largest loss</dt><dd class="negative">'+(c.k3?money(-c.maxLoss):'No limit')+'</dd></div><div><dt>If NIFTY opens 5% up</dt><dd class="negative">'+(c.jump==null?'–':money(c.jump))+'</dd></div></dl>'
-      +'<ul class="checks138">'+checks(c,s).map(function(x){return '<li>'+mark(x[0])+'<span>'+x[1]+'</span></li>'}).join('')+'</ul>'
+      +'<ul class="checks138">'+checks(c,s).map(function(x){return '<li>'+mark(x[0])+'<span>'+x[1]+'</span></li>'}).join('')+'</ul>'+atOpen(st,s)
       +'<div class="acts135"><button type="button" class="btn small primary" data-fload135="0">Load into Positions</button><button type="button" class="btn small" data-fpaper135="0">Add paper trade</button></div>';
   }
   function proof(c){
@@ -35161,21 +35173,28 @@ window.__OPT138={"shapes":{"0/400/2/0":[106,73.6,-47010,-48831,5723,[15210,19523
       var hedged=r.wing===r.sold+800&&r.n===4&&Number(b.strike)===r.sold-400;
       if(hedged)c.even=r.even;
       else if(r.wing){c.even=r.even;c.gap=r.even/spot-1;c.why=c.gap>HIGH?'breakeven is more than 5% away: option prices are unusually high':c.gap<LOW?'breakeven is less than 3.5% away: too close':''}
-      var hist=hedged?[HEDGED.weekly.all.n,HEDGED.weekly.all.win,0,0]:OPT.shapes[(c.k1-atm)+'/'+(c.k2-atm)+'/'+c.n+'/'+(r.wing?r.wing-c.k2:0)],month=pick(a.expiries(),a.dte)===s.expiry,hit=spot>=c.even;
-      cls=hit||c.why?'skip':timely&&a.live()&&month?'take':'wait';
+      var hist=hedged?[HEDGED.weekly.all.n,HEDGED.weekly.all.win,0,0]:OPT.shapes[(c.k1-atm)+'/'+(c.k2-atm)+'/'+c.n+'/'+(r.wing?r.wing-c.k2:0)],month=pick(a.expiries(),a.dte)===s.expiry,hit=spot>=c.even,shut=a.live()?null:a.closed(s.expiry);
+      cls=hit||c.why?'skip':timely&&(a.live()||shut)&&month?'take':'wait';
       html='<strong>Breakeven rule: '+(hit?'adjust':cls==='take'?'take':cls==='skip'?'skip':'wait')+'.</strong> '
-        +(hit?'NIFTY is at or above breakeven '+num(c.even)+'. If it is still there at 3:15 pm, buy back '+(c.n-1)+' of the '+c.n+' sold calls.'
-          :'Breakeven '+num(c.even)+' is '+((c.even/spot-1)*100).toFixed(1)+'% above NIFTY'+(c.why?': '+(c.credit>0?c.why.replace(/^breakeven is /,''):c.why)+'.':(hedged?'. Before the hedge it is '+(c.gap*100).toFixed(1)+'%, ':', ')+'inside the 3.5% to 5% range. '+(!month?'Use the monthly expiry nearest 45 days. ':'')+(timely?'':days+' days left; enter at 38 to 52. ')+(a.live()?'':'Prices are from the last close. ')+'Buy back '+(c.n-1)+' of the '+c.n+' sold calls if NIFTY closes at '+num(c.even)+'.'))
+        +(hit?(shut?'NIFTY closed at '+num(spot)+' on '+dayName(shut)+', at or above breakeven '+num(c.even)+'. Buy back ':'NIFTY is at or above breakeven '+num(c.even)+'. If it is still there at 3:15 pm, buy back ')+(c.n-1)+' of the '+c.n+' sold calls'+(shut?' when the market opens.':'.')
+          :'Breakeven '+num(c.even)+' is '+((c.even/spot-1)*100).toFixed(1)+'% above NIFTY'+(c.why?': '+(c.credit>0?c.why.replace(/^breakeven is /,''):c.why)+'.':(hedged?'. Before the hedge it is '+(c.gap*100).toFixed(1)+'%, ':', ')+'inside the 3.5% to 5% range. '+(!month?'Use the monthly expiry nearest 45 days. ':'')+(timely?'':days+' days left; enter at 38 to 52. ')+(a.live()?'':shut?'Checked on '+dayName(shut)+' closing prices. ':'These are not the latest closing prices. ')+'Buy back '+(c.n-1)+' of the '+c.n+' sold calls if NIFTY closes at '+num(c.even)+'.'))
         +(hist&&!hit?' Past: '+hist[1]+'% of '+hist[0]+' won, worst '+money(hedged?HEDGED.weekly.all.worst:hist[2])+'.':'');
     }
     el.className=cls;put(el,'<div>'+html+'</div>'+button);
   }
+  // the first close at or above breakeven since the trade was opened: [day, close]
+  function closedOver(r){
+    var a=api(),from=String(r.trade.entryDate||'').slice(0,10);if(!/^\d{4}-\d\d-\d\d$/.test(from))return null;
+    var days=a.closesAfter(from),shut=a.live()?null:a.closed(r.trade.expiry);
+    if(shut&&shut>from&&!days.some(function(d){return d[0]===shut}))days=days.concat([[shut,a.spot()]]);
+    return days.filter(function(d){return d[1]>=r.even})[0]||null;
+  }
   function alerts(){
     var a=api();if(!a)return '';var spot=a.spot();
     return a.trades().map(ratio).filter(Boolean).map(function(r){
-      var hit=spot>=r.even,left=r.even-spot,name=String(r.trade.name).replace(/[<>&"]/g,'');
+      var past=closedOver(r),hit=spot>=r.even||!!past,sell=r.wing?' and sell the '+(r.n-1)+' bought at '+r.wing.toLocaleString('en-IN'):'',left=r.even-spot,name=String(r.trade.name).replace(/[<>&"]/g,'');
       return '<div class="alert135 '+(hit?'skip':left/spot<0.01?'wait':'take')+'"><strong>'+name+' ('+r.trade.expiry+')</strong>: breakeven '+num(r.even)+', NIFTY '+num(spot)+'. '
-        +(!hit?num(left)+' points to go; nothing to do.':nearClose()?'<strong>Act now:</strong> buy back '+(r.n-1)+' of the '+r.n+' sold '+r.sold.toLocaleString('en-IN')+' calls'+(r.wing?' and sell the '+(r.n-1)+' bought at '+r.wing.toLocaleString('en-IN'):'')+'.':'At or above breakeven. If it is still there at 3:15 pm, buy back '+(r.n-1)+' of the '+r.n+' sold calls.')
+        +(!hit?num(left)+' points to go; nothing to do.':nearClose()?'<strong>Act now:</strong> buy back '+(r.n-1)+' of the '+r.n+' sold '+r.sold.toLocaleString('en-IN')+' calls'+sell+'.':past?'<strong>NIFTY closed at '+num(past[1])+' on '+dayName(past[0])+', at or above breakeven.</strong> The rule is to buy back '+(r.n-1)+' of the '+r.n+' sold calls'+sell+(a.live()?' now.':' when the market opens.'):'At or above breakeven. If it is still there at 3:15 pm, buy back '+(r.n-1)+' of the '+r.n+' sold calls.')
         +(hit?' <button type="button" class="btn small" data-back135="'+r.trade.id+'">Buy back in paper trade</button>':'')+'</div>';
     }).join('');
   }
@@ -35186,7 +35205,7 @@ window.__OPT138={"shapes":{"0/400/2/0":[106,73.6,-47010,-48831,5723,[15210,19523
     try{now=signal()}catch(e){console.warn('rule135:',e.message);return}
     if(!now)return;
     if(now.wait){put($('sig135'),'<span class="sig135 wait">'+now.wait+'</span>');return}
-    put($('sig135'),'NIFTY <strong>'+num(now.spot)+'</strong> · monthly expiry <strong>'+now.expiry+'</strong> · <strong>'+now.days+' days</strong> left'+(now.timely?'':' (enter at 38–52)')+' · '+(now.live?'live prices':'last close, not live'));
+    put($('sig135'),'NIFTY <strong>'+num(now.spot)+'</strong> · monthly expiry <strong>'+now.expiry+'</strong> · <strong>'+now.days+' days</strong> left'+(now.timely?'':' (enter at 38–52)')+' · '+(now.live?'live prices':now.closed?dayName(now.closed)+' closing prices':'older prices, not the latest close'));
     found=find(now,$('by135').value,{least:Number($('least138').value)||0,limited:$('limit138').value==='yes'});
     var c=found.rows[0];put($('best138'),bestCard(c,now));put($('proof138'),proof(c));put($('sets138'),size(c));put($('find135'),findTable(found));
     var m=marketNow();put($('market138'),m?'NIFTY is '+(m.trend==='flat'?'close to':(Math.abs(m.t)*100).toFixed(1)+'% '+(m.t>0?'above':'below'))+' its 20-day average and daily moves are '+m.vol+' ('+(m.v*100).toFixed(0)+'% a year). Standard trades entered in a '+m.trend+' market made '+money(OPT.market[m.trend][2])+' on average; in '+m.vol+' markets, '+money(OPT.market[m.vol][2])+'.':'');
@@ -35194,14 +35213,14 @@ window.__OPT138={"shapes":{"0/400/2/0":[106,73.6,-47010,-48831,5723,[15210,19523
     strip();
     put($('alerts135'),alerts()||'<p class="muted">No open paper trade of this kind.</p>');
     var a=api();
-    a.trades().map(ratio).filter(Boolean).forEach(function(r){var k=r.trade.id;if(a.live()&&a.spot()>=r.even&&!told[k]){told[k]=1;a.toast('NIFTY is at breakeven '+num(r.even)+' for '+r.trade.name+'. Open Trade signal.')}});
+    a.trades().map(ratio).filter(Boolean).forEach(function(r){var k=r.trade.id,past=closedOver(r);if((past||a.live()&&a.spot()>=r.even)&&!told[k]){told[k]=1;a.toast('NIFTY '+(past?'closed':'is')+' at or above breakeven '+num(r.even)+' for '+r.trade.name+'. Open Trade signal.')}});
     if(auto())run();
   }
   function auto(v){try{if(v===undefined)return localStorage.getItem('rule135-auto')==='1';localStorage.setItem('rule135-auto',v?'1':'0')}catch(e){return false}}
   // Paper only, last 15 minutes of the session, one trade per expiry.
   function run(){
     var a=api();if(!nearClose())return;
-    a.trades().map(ratio).filter(function(r){return r&&/^Breakeven rule|Buy-back at Breakeven/.test(r.trade.name)&&a.spot()>=r.even}).forEach(function(r){a.buyBack(r.trade.id,ist()<925)}); // a real quote until 3:25 pm, then an estimate
+    a.trades().map(ratio).filter(function(r){return r&&/^Breakeven rule|Buy-back at Breakeven/.test(r.trade.name)&&(a.spot()>=r.even||closedOver(r))}).forEach(function(r){a.buyBack(r.trade.id,ist()<925)}); // a real quote until 3:25 pm, then an estimate
     var c=found&&found.rows[0];
     if(c&&state(c,now)==='take'&&!a.trades().some(function(t){return /^Breakeven rule/.test(t.name)&&t.expiry===now.expiry}))a.paper(c,now.expiry);
   }
@@ -35230,9 +35249,9 @@ window.__OPT138={"shapes":{"0/400/2/0":[106,73.6,-47010,-48831,5723,[15210,19523
     var c=hedge(s);if(!c)return '<p class="muted">Waiting for prices of all three strikes.</p>';
     var list=c.why?[[false,'Breakeven before the hedge: '+c.why]]:checks(c,s).map(function(x){return [x[0],x[1].replace('Breakeven is','Breakeven before the hedge is')]}),st=c.why?'skip':list.some(function(x){return x[0]===false})?'wait':'take';
     var mark=function(p){return p===true?'<span class="take" aria-label="Yes">✓</span>':p===false?'<span class="skip" aria-label="No">✕</span>':'<span class="muted" aria-label="Unknown">–</span>'},m=c.model?'~':'';
-    return '<div class="now138"><div><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>'+s.expiry+', '+s.days+' days left</strong><span class="sig135 '+st+'">'+(st==='take'?'Rule met':st==='skip'?'Skip':'Wait')+'</span></div>'
+    return '<div class="now138"><div><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>'+s.expiry+', '+s.days+' days left</strong>'+badge(st,s)+'</div>'
       +'<p class="pos138">'+legsText(c)+'</p><dl class="facts138"><div><dt>You receive</dt><dd>'+m+money(c.premium)+'</dd></div><div><dt>Most you can make</dt><dd class="positive">'+m+money(c.best)+'</dd></div><div><dt>Most you can lose</dt><dd class="negative">'+m+money(-c.maxLoss)+'</dd></div><div><dt>Buy back if NIFTY closes at</dt><dd>'+num(c.even)+'</dd></div><div><dt>Margin (estimate)</dt><dd>'+money(api().margin(c))+'</dd></div></dl>'
-      +'<ul class="checks138">'+list.map(function(x){return '<li>'+mark(x[0])+'<span>'+x[1]+'</span></li>'}).join('')+'</ul><div class="acts135"><button type="button" class="btn small primary" data-hload140>Load into Positions</button><button type="button" class="btn small" data-hpaper140>Add paper trade</button></div></div><div>'+hedgeGraph(c,s.spot)+'</div></div>';
+      +'<ul class="checks138">'+list.map(function(x){return '<li>'+mark(x[0])+'<span>'+x[1]+'</span></li>'}).join('')+'</ul>'+atOpen(st,s)+'<div class="acts135"><button type="button" class="btn small primary" data-hload140>Load into Positions</button><button type="button" class="btn small" data-hpaper140>Add paper trade</button></div></div><div>'+hedgeGraph(c,s.spot)+'</div></div>';
   }
   function hedgePast(){
     var w=HEDGED.weekly,o=HEDGED.alone,k=HEDGED.card,ys=Object.keys(w.years),cell=function(v){return '<td class="'+(v<0?'negative':'positive')+'">'+money(v)+'</td>'},line=function(t,x){return '<tr><td>'+t+'</td><td>'+x.all.n+'</td><td>'+x.all.win+'%</td>'+ys.map(function(y){return cell(x.years[y][1])}).join('')+cell(x.all.total)+cell(x.all.worst)+cell(x.worst_expiry)+'</tr>'};
@@ -35299,7 +35318,7 @@ window.__OPT138={"shapes":{"0/400/2/0":[106,73.6,-47010,-48831,5723,[15210,19523
     render();[2000,5000,9000].forEach(function(ms){setTimeout(render,ms)});
     document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('.sub132'))setTimeout(render,0)});
   }
-  window.__rule135={check:check,pick:pick,ratio:ratio,signal:signal,render:render,strip:strip,find:find,order:ORDER,hedge:hedge};
+  window.__rule135={check:check,pick:pick,ratio:ratio,signal:signal,render:render,strip:strip,find:find,order:ORDER,hedge:hedge,closedOver:closedOver};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
 })();
 </script>
