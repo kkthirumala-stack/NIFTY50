@@ -1429,25 +1429,27 @@
   // become undefined. Duplicates are removed; the original (all-zero
   // shift) is always present and flagged isOriginal.
   // Every "buy 1 call, sell 2 to 5 higher" on round-hundred strikes above spot.
-  function ratioCandidates(spot, expiry, sold = [2, 3, 4, 5], hedge = 0) {
+  function ratioCandidates(spot, expiry, sold = [2, 3, 4, 5], hedge = 0, type = 'CE') {
     const candidates = []
-    const first = Math.ceil(spot / 100) * 100
-    const last = spot * 1.12
-    for (let low = first; low < last; low += 100)
-      for (let high = low + 100; high < last; high += 100)
+    const put = type === 'PE'
+    const way = put ? -1 : 1
+    const first = put ? Math.floor(spot / 100) * 100 : Math.ceil(spot / 100) * 100
+    const inside = (k) => way * (k - spot * (1 + way * 0.12)) < 0
+    for (let near = first; inside(near); near += way * 100)
+      for (let far = near + way * 100; inside(far); far += way * 100)
         for (const qty of sold)
           candidates.push({
             legs: [
-              { action: 'BUY', type: 'CE', strike: low, qty: 1, expiry },
-              { action: 'SELL', type: 'CE', strike: high, qty, expiry },
+              { action: 'BUY', type, strike: near, qty: 1, expiry },
+              { action: 'SELL', type, strike: far, qty, expiry },
               ...(hedge
-                ? [{ action: 'BUY', type: 'CE', strike: high + hedge, qty: qty - 1, expiry }]
+                ? [{ action: 'BUY', type, strike: far + way * hedge, qty: qty - 1, expiry }]
                 : []),
             ],
-            label: `1:${qty} call ratio${hedge ? `, hedged ${hedge} higher` : ''}`,
+            label: `1:${qty} ${put ? 'put' : 'call'} ratio${hedge ? `, hedged ${hedge} ${put ? 'lower' : 'higher'}` : ''}`,
             isOriginal: false,
           })
-    const grid = `buy 1 call, sell ${sold.length > 1 ? '2–5' : sold[0]} higher${hedge ? `, buy one fewer ${hedge} above those` : ''}, round-hundred strikes`
+    const grid = `buy 1 ${put ? 'put' : 'call'}, sell ${sold.length > 1 ? '2–5' : sold[0]} ${put ? 'lower' : 'higher'}${hedge ? `, buy one fewer ${hedge} ${put ? 'below' : 'above'} those` : ''}, round-hundred strikes`
     return { candidates, grid, considered: candidates.length, rejected: 0 }
   }
 
@@ -1886,6 +1888,16 @@
       stopBasis += ', capped at defined max loss'
     }
 
+    // A card tested with one rule only: on the first close at breakeven, buy
+    // back all but one sold option and sell the hedge. Nothing else applies
+    // unless the person typed a target or stop.
+    const soldLeg = v && v.buyBack ? legs.find((l) => l.action === 'SELL' && l.qty > 1) : null
+    const backAt = soldLeg && (stats.breakevens || []).length === 1 ? stats.breakevens[0] : null
+    const backHit =
+      backAt !== null && !!spot && (soldLeg.type === 'PE' ? spot <= backAt : spot >= backAt)
+    if (backAt !== null && !userPt) ptAmt = null
+    if (backAt !== null && !userStop) stopAmt = null
+
     const bes = stats.breakevens || []
     const shortCe = legs
       .filter((l) => l.type === 'CE' && l.action === 'SELL')
@@ -1932,6 +1944,18 @@
       })
     bes.forEach((be) => {
       if (!spot) return
+      if (backAt !== null) {
+        const put = soldLeg.type === 'PE'
+        triggers.push({
+          kind: 'adjust-spot',
+          label: `If NIFTY closes at or ${put ? 'below' : 'above'} ${Math.round(be).toLocaleString('en-IN')}, buy back ${soldLeg.qty - 1} of the ${soldLeg.qty} sold ${put ? 'puts' : 'calls'} and sell the ${soldLeg.qty - 1} far ones`,
+          level: be,
+          distance: Math.abs(be - spot),
+          sigmaDist: sigma ? Math.abs(be - spot) / sigma : null,
+          validated: true,
+        })
+        return
+      }
       triggers.push({
         kind: 'adjust-spot',
         label:
@@ -1945,7 +1969,7 @@
         validated: false,
       })
     })
-    if (testedCe && spot && spot < testedCe)
+    if (backAt === null && testedCe && spot && spot < testedCe)
       triggers.push({
         kind: 'adjust-spot',
         label:
@@ -1957,7 +1981,7 @@
         sigmaDist: sigma ? (testedCe - spot) / sigma : null,
         validated: false,
       })
-    if (testedPe && spot && spot > testedPe)
+    if (backAt === null && testedPe && spot && spot > testedPe)
       triggers.push({
         kind: 'adjust-spot',
         label:
@@ -2514,6 +2538,11 @@
         ' stop (−' +
         Math.round(stopAmt).toLocaleString('en-IN') +
         '). Close ALL legs; do not average or roll a stopped trade.'
+    } else if (backAt !== null) {
+      if (backHit) {
+        call = 'ADJUST'
+        reason = `NIFTY is at or past breakeven ${Math.round(backAt).toLocaleString('en-IN')}. If it closes there, the tested rule is to buy back ${soldLeg.qty - 1} of the ${soldLeg.qty} sold ${soldLeg.type === 'PE' ? 'puts' : 'calls'} and sell the ${soldLeg.qty - 1} far ones that day.`
+      }
     } else if (v && v.exitDte && dte !== null && dte <= v.exitDte) {
       call = 'EXIT'
       reason =
@@ -2574,7 +2603,7 @@
       nearest,
       nearestSpot,
       nearestMoney,
-      suggested,
+      suggested: backAt === null ? suggested : null,
       validated: v
         ? {
             label: v.label || 'Validated management',
@@ -2584,7 +2613,7 @@
             hold: !!v.hold,
           }
         : null,
-      heuristic: !(ptValidated || stopValidated || (v && v.exitDte)),
+      heuristic: !(ptValidated || stopValidated || backAt !== null || (v && v.exitDte)),
       plan: {
         ptAmt,
         ptBasis,
